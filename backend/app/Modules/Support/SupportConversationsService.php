@@ -33,6 +33,9 @@ class SupportConversationsService
 
     public const RATING_TEXT = 'Seu atendimento foi encerrado. Como você avalia o atendimento do *Orvya*? Toque em *Dar nota* e escolha de 1 a 5.';
 
+    /** Encerramento no canal sem botões (o site), que não pede nota nesta versão. */
+    public const CLOSED_TEXT = 'Atendimento encerrado. Se precisar, é só escrever de novo.';
+
     public function __construct(
         private SupportChannels $channels,
         private SupportContactsService $contacts,
@@ -76,7 +79,19 @@ class SupportConversationsService
     public function receive(string $channel, string $key, array $identity, array $message): ?SupportMessage
     {
         $contact = $this->contacts->resolve($identity);
-        $c = $this->conversation($channel, $key, $contact->id);
+
+        return $this->receiveIn($this->conversation($channel, $key, $contact->id), $message);
+    }
+
+    /**
+     * A mesma entrada para a conversa que o canal já identificou (no site, pelo token do visitante, sem número): linha
+     * do tempo, nota, ação, avisos automáticos (só nos canais com modelos, que são os que enviam esses avisos),
+     * atendimento e a resposta pela fila.
+     *
+     * @param  array<string, mixed>  $message  colunas de SupportMessage (type, body, media, interactive, wamid…)
+     */
+    public function receiveIn(SupportConversation $c, array $message): ?SupportMessage
+    {
         $m = $this->recorder->incoming($c, $message);
         if (! $m) {
             return null;
@@ -102,9 +117,11 @@ class SupportConversationsService
 
             return $m;
         }
-        // Avisos automáticos: o botão do aviso (o envio é conferido na resposta) ou o pedido para parar de receber.
-        $outreach = SupportIntents::parseOutreach($replyId);
-        $optOut = $outreach ? $outreach[1] === 'stop' : SupportIntents::optOutScope($m->body) !== null;
+        // Avisos automáticos: o botão do aviso (o envio é conferido na resposta) ou o pedido para parar de receber. Só
+        // nos canais com modelos: no site, "parar" ou "sair" é mensagem comum.
+        $notices = $this->channel($c) instanceof SupportTemplateChannel;
+        $outreach = $notices ? SupportIntents::parseOutreach($replyId) : null;
+        $optOut = $notices && ($outreach ? $outreach[1] === 'stop' : SupportIntents::optOutScope($m->body) !== null);
         $intent = match (true) {
             $optOut => 'optout',
             $outreach !== null && $outreach[1] === 'team' => 'handoff',
@@ -112,11 +129,13 @@ class SupportConversationsService
             default => SupportIntents::isHandoff($m->body, $replyId) ? 'handoff' : 'text',
         };
         $m->update(['intent' => $intent]);
-        try {
-            $service = app(OutreachService::class);
-            $service->noteReply($c, $outreach ? $service->find($c, $outreach[0]) : null, $outreach[1] ?? ($optOut ? 'stop' : 'text'));
-        } catch (Throwable $e) {
-            Log::info('Atendimento: resposta ao aviso automático não registrada', ['message' => $m->id, 'error' => $e->getMessage()]);
+        if ($notices) {
+            try {
+                $service = app(OutreachService::class);
+                $service->noteReply($c, $outreach ? $service->find($c, $outreach[0]) : null, $outreach[1] ?? ($optOut ? 'stop' : 'text'));
+            } catch (Throwable $e) {
+                Log::info('Atendimento: resposta ao aviso automático não registrada', ['message' => $m->id, 'error' => $e->getMessage()]);
+            }
         }
         if ($c->closedAt || ! $c->openedAt) {
             $this->open($c);
@@ -226,7 +245,8 @@ class SupportConversationsService
 
     /**
      * A equipe encerra o atendimento: a conversa volta para o atendimento automático e, com a janela aberta, a pessoa
-     * recebe a lista de 1 a 5 para dar a nota.
+     * recebe a lista de 1 a 5 para dar a nota. No canal sem botões (o site), não há nota nesta versão: sai só o aviso
+     * curto de encerramento.
      */
     public function closeByTeam(SupportConversation $c, User $by): SupportConversation
     {
@@ -236,10 +256,14 @@ class SupportConversationsService
         $this->close($c, 'equipe');
         $c->update(['mode' => 'AI', 'assignedToId' => null, 'handoffReason' => null, 'handoffAt' => null]);
         $channel = $this->channel($c);
-        if ($channel->ready() && ! $channel->replyBlocked($c) && $channel->capabilities()['buttons']) {
-            $m = $channel->sendInteractive($c, $channel->format(self::RATING_TEXT), ['type' => 'list', 'button' => 'Dar nota', 'sections' => [['title' => 'Nota do atendimento', 'rows' => SupportIntents::ratingRows()]]], ['author' => 'SYSTEM', 'senderId' => $by->id, 'action' => 'rating_request']);
-            if ($m->status !== 'failed') {
-                $this->requestRating($c);
+        if ($channel->ready() && ! $channel->replyBlocked($c)) {
+            if ($channel->capabilities()['buttons']) {
+                $m = $channel->sendInteractive($c, $channel->format(self::RATING_TEXT), ['type' => 'list', 'button' => 'Dar nota', 'sections' => [['title' => 'Nota do atendimento', 'rows' => SupportIntents::ratingRows()]]], ['author' => 'SYSTEM', 'senderId' => $by->id, 'action' => 'rating_request']);
+                if ($m->status !== 'failed') {
+                    $this->requestRating($c);
+                }
+            } else {
+                $channel->sendText($c, $channel->format(self::CLOSED_TEXT), ['author' => 'SYSTEM', 'senderId' => $by->id, 'action' => 'closed_notice']);
             }
         }
 
@@ -287,6 +311,11 @@ class SupportConversationsService
         if ($text === '') {
             throw Errors::field('text', 'Escreva a mensagem.');
         }
+        // O limite do canal (no site, 1.000 caracteres) recusa antes de assumir, em vez de cortar a mensagem.
+        $max = (int) $this->channel($c)->capabilities()['maxText'];
+        if (mb_strlen($text) > $max) {
+            throw Errors::field('text', 'A mensagem passa de '.number_format($max, 0, ',', '.').' caracteres.');
+        }
         $channel = $this->claim($c, $by);
         $m = $channel->sendText($c, $channel->format($text), ['author' => 'TEAM', 'senderId' => $by->id, 'action' => 'chat_reply']);
 
@@ -296,6 +325,9 @@ class SupportConversationsService
     /** Arquivo da equipe (imagem, vídeo, áudio ou documento) com a legenda; o áudio não leva legenda. */
     public function sendMedia(SupportConversation $c, User $by, UploadFile $file, ?string $caption = null): SupportMessage
     {
+        if (! $this->channel($c)->capabilities()['media']) {
+            throw Errors::rule('SUPPORT_MEDIA_UNAVAILABLE', 'Este canal só aceita texto: o arquivo não foi enviado.');
+        }
         [$type, $mime] = SupportMedia::detect($file->buffer, $file->originalname) ?? throw Errors::field('file', 'Formato que o WhatsApp não aceita. Envie JPG, PNG ou WEBP (imagem), MP4 ou 3GP (vídeo), MP3, M4A, OGG, AAC ou AMR (áudio), ou PDF, Word, Excel, PowerPoint ou TXT (documento).');
         $max = SupportMedia::TYPES[$type]['max'];
         if ($file->size > $max * 1024 * 1024) {

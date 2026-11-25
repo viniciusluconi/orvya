@@ -59,11 +59,11 @@ type Action =
   | { kind: 'close' };
 
 /**
- * Super Admin › Atendimento: as conversas do WhatsApp do Orvya. O chat ocupa a área toda do conteúdo, sem título
- * visível nem espaçamento (`data-full-bleed`): ficam só o menu lateral e o cabeçalho do painel. Duas colunas a partir de
- * `lg` (lista e conversa); no celular, uma de cada vez, com o botão de voltar. Sem SSE no painel, a tela consulta: a
- * lista a cada 10 s e a conversa aberta a cada 4 s, só com a aba visível, pedindo só o que é novo. `?conversation=` abre
- * a conversa (link do aviso por e-mail).
+ * Super Admin › Atendimento: as conversas do WhatsApp do Orvya e do chat do site. O chat ocupa a área toda do
+ * conteúdo, sem título visível nem espaçamento (`data-full-bleed`): ficam só o menu lateral e o cabeçalho do painel.
+ * Duas colunas a partir de `lg` (lista e conversa); no celular, uma de cada vez, com o botão de voltar. Sem SSE no
+ * painel, a tela consulta: a lista a cada 10 s e a conversa aberta a cada 4 s, só com a aba visível, pedindo só o que é
+ * novo. `?conversation=` abre a conversa (link do aviso por e-mail).
  */
 export default function SupportRoute() {
   const me = useMe();
@@ -250,9 +250,12 @@ function SupportPage() {
     if (!thread) return;
     const ok = await confirm({
       title: 'Encerrar o atendimento?',
-      message: thread.conversation.windowOpen
-        ? 'A pessoa recebe o pedido de nota de 1 a 5 para este atendimento. Uma nova mensagem dela abre outro atendimento.'
-        : 'A janela de 24 h está fechada: o pedido de nota não é enviado. Uma nova mensagem da pessoa abre outro atendimento.',
+      // O chat do site não pede nota nesta versão: a pessoa vê só o aviso de encerramento.
+      message: !thread.conversation.capabilities.buttons
+        ? 'A pessoa vê no chat do site o aviso de que o atendimento foi encerrado. Uma nova mensagem dela abre outro atendimento.'
+        : thread.conversation.windowOpen
+          ? 'A pessoa recebe o pedido de nota de 1 a 5 para este atendimento. Uma nova mensagem dela abre outro atendimento.'
+          : 'A janela de 24 h está fechada: o pedido de nota não é enviado. Uma nova mensagem da pessoa abre outro atendimento.',
       confirmLabel: 'Encerrar atendimento',
     });
     if (ok) await act({ kind: 'close' });

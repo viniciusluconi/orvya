@@ -1,44 +1,94 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { DescriptionList, Field, FormModal, Spinner, TextInput, useToast } from '@orvya/ui';
+import { Checkbox, DescriptionList, Field, FormModal, Select, Spinner, Switch, TextInput, useConfirm, useToast } from '@orvya/ui';
 import { Link } from 'react-router-dom';
 import { ApiError, api, errorMessage } from '@/lib/api';
+import { useMe } from '@/lib/auth';
 import { ErrorCard } from '@/components/ErrorCard';
 import { settingsPath } from '../../paths';
-import type { SupportSettings } from './types';
+import type { SiteChatSettings, SupportSettings } from './types';
 import { WaText } from './wa';
 
 /** Resposta ao pedido de falar com a equipe (a mesma do servidor), para ver como o horário entra nela. */
 const handoffText = (hours: string, email: string) => `Certo, a sua conversa foi passada para a equipe do *Orvya*. Ela responde por aqui em ${hours}. Se preferir, escreva para ${email}.`;
 
+/** Dias da semana como o servidor guarda: 1 = segunda … 7 = domingo. */
+const SITE_DAYS: [number, string][] = [[1, 'Seg'], [2, 'Ter'], [3, 'Qua'], [4, 'Qui'], [5, 'Sex'], [6, 'Sáb'], [7, 'Dom']];
+const pad = (n: number) => String(n).padStart(2, '0');
+/** De meia em meia hora; o fim vai até 23:59 (o dia todo). */
+const STARTS = Array.from({ length: 48 }, (_, i) => `${pad(Math.floor(i / 2))}:${i % 2 ? '30' : '00'}`);
+const ENDS = [...STARTS.slice(1), '23:59'];
+const options = (times: string[], current: string) => (times.includes(current) ? times : [...times, current].sort()).map((t) => ({ value: t, label: t }));
+
+interface SiteForm { enabled: boolean; days: number[]; start: string; end: string }
+const toSiteForm = (s: SiteChatSettings): SiteForm => ({ enabled: s.enabled, days: [...s.days].sort((a, b) => a - b), start: s.start, end: s.end });
+
 /**
  * Ajustes do Atendimento: o horário da equipe, que entra na resposta ao pedido de falar com a equipe ("responde por
- * aqui em …"), e por quanto tempo as conversas ficam guardadas (em Configurações › Retenção). Salvar pede
- * `platform.write`.
+ * aqui em …") e aparece no chat do site, por quanto tempo as conversas ficam guardadas (em Configurações › Retenção) e,
+ * com `features.siteChat`, o chat do site: ligar ou desligar e a agenda da equipe nele (dias e horário, que dizem ao
+ * site se a equipe está disponível agora). Salvar pede `platform.write`; ligar o chat pede confirmação.
  */
 export function SettingsDrawer({ canEdit, onClose }: { canEdit: boolean; onClose: () => void }) {
   const toast = useToast();
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
+  const me = useMe();
+  const siteFeature = me.features?.siteChat === true;
   const settings = useQuery({ queryKey: ['sa', 'support', 'settings'], queryFn: ({ signal }) => api.get<SupportSettings>('/superadmin/support/settings', undefined, { signal }) });
   const [hours, setHours] = useState('');
-  const [error, setError] = useState<string | undefined>();
+  const [site, setSite] = useState<SiteForm | null>(null);
+  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [saving, setSaving] = useState(false);
   useEffect(() => {
-    if (settings.data) setHours(settings.data.hours === settings.data.defaultHours ? '' : settings.data.hours);
+    if (!settings.data) return;
+    setHours(settings.data.hours === settings.data.defaultHours ? '' : settings.data.hours);
+    setSite(settings.data.siteChat ? toSiteForm(settings.data.siteChat) : null);
   }, [settings.data]);
   const shown = hours.trim() || settings.data?.defaultHours || '';
+  const siteChat = siteFeature && site ? site : null;
+
+  const setSiteField = <K extends keyof SiteForm>(key: K, value: SiteForm[K]) => {
+    setSite((s) => (s ? { ...s, [key]: value } : s));
+    setErrors((e) => ({ ...e, [`siteChat.${key}`]: undefined }));
+  };
+  const toggleDay = (day: number, on: boolean) => {
+    if (!site) return;
+    setSiteField('days', on ? [...new Set([...site.days, day])].sort((a, b) => a - b) : site.days.filter((d) => d !== day));
+  };
 
   const save = async () => {
+    if (siteChat) {
+      const problems: Record<string, string> = {};
+      if (!siteChat.days.length) problems['siteChat.days'] = 'Escolha pelo menos um dia.';
+      if (siteChat.end <= siteChat.start) problems['siteChat.end'] = 'O fim do horário precisa ser depois do começo.';
+      if (Object.keys(problems).length) {
+        setErrors(problems);
+        toast.error('Confira os campos destacados.');
+        return;
+      }
+      if (siteChat.enabled && !settings.data?.siteChat?.enabled) {
+        const ok = await confirm({
+          title: 'Ligar o chat do site?',
+          message: 'O chat passa a aparecer no orvya.net para os visitantes, e as mensagens chegam aqui no Atendimento, sem o assistente de IA. Antes de ligar em produção, publique a Política de Privacidade com o trecho do chat do site.',
+          confirmLabel: 'Ligar o chat',
+        });
+        if (!ok) return;
+      }
+    }
     setSaving(true);
-    setError(undefined);
+    setErrors({});
     try {
-      const data = await api.put<SupportSettings>('/superadmin/support/settings', { hours: hours.trim() || null });
+      const data = await api.put<SupportSettings>('/superadmin/support/settings', {
+        hours: hours.trim() || null,
+        ...(siteChat ? { siteChat: { enabled: siteChat.enabled, days: siteChat.days, start: siteChat.start, end: siteChat.end } } : {}),
+      });
       queryClient.setQueryData(['sa', 'support', 'settings'], data);
       void queryClient.invalidateQueries({ queryKey: ['sa', 'support', 'list'] });
       toast.success('Ajustes do atendimento salvos.');
       onClose();
     } catch (e) {
-      if (e instanceof ApiError) setError(e.fieldErrors.hours);
+      if (e instanceof ApiError) setErrors(e.fieldErrors);
       toast.error(errorMessage(e));
     } finally {
       setSaving(false);
@@ -51,7 +101,7 @@ export function SettingsDrawer({ canEdit, onClose }: { canEdit: boolean; onClose
       {settings.isError && <ErrorCard title="Não foi possível carregar os ajustes." error={settings.error} onRetry={() => void settings.refetch()} />}
       {settings.data && (
         <div className="flex flex-col gap-5">
-          <Field label="Horário da equipe" htmlFor="support-hours" error={error} hint={`Vazio usa o padrão: ${settings.data.defaultHours}.`}>
+          <Field label="Horário da equipe" htmlFor="support-hours" error={errors.hours} hint={`Vazio usa o padrão: ${settings.data.defaultHours}.`}>
             <TextInput id="support-hours" value={hours} maxLength={80} readOnly={!canEdit} placeholder={settings.data.defaultHours} autoComplete="off" onChange={(e) => setHours(e.target.value)} />
           </Field>
           <div className="rounded-md bg-muted px-3 py-2.5 text-sm">
@@ -62,6 +112,30 @@ export function SettingsDrawer({ canEdit, onClose }: { canEdit: boolean; onClose
             ['Guarda das conversas', <>{settings.data.retentionDays} dias depois da última mensagem · <Link to={`${settingsPath()}#setting-retention`} className="text-primary-text underline-offset-2 hover:underline">Retenção</Link></>],
             ['E-mail indicado às pessoas', settings.data.supportEmail],
           ]} />
+
+          {siteChat && settings.data.siteChat && (
+            <section aria-labelledby="support-site-chat" className="flex flex-col gap-4 border-t border-border pt-5">
+              <h3 id="support-site-chat" className="m-0 text-sm font-normal">Chat do site</h3>
+              <Switch checked={siteChat.enabled} disabled={!canEdit} onChange={(on) => setSiteField('enabled', on)} label="Atender pelo chat do site (orvya.net)" />
+              <p className="m-0 text-xs text-muted-foreground">As mensagens do site chegam aqui, como as do WhatsApp, e só a equipe responde: o assistente de IA não atende o site. O visitante vê o horário da equipe escrito acima.</p>
+              <Field label="Dias da equipe no chat" error={errors['siteChat.days']}>
+                <div className="flex flex-wrap gap-x-4 gap-y-2" role="group" aria-label="Dias da equipe no chat">
+                  {SITE_DAYS.map(([day, label]) => <Checkbox key={day} label={label} disabled={!canEdit} checked={siteChat.days.includes(day)} onCheckedChange={(checked) => toggleDay(day, checked === true)} />)}
+                </div>
+              </Field>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Começa às" htmlFor="site-chat-start" error={errors['siteChat.start']} hint={settings.data.siteChat.timezone === 'America/Sao_Paulo' ? 'Horário de Brasília.' : `Fuso ${settings.data.siteChat.timezone}.`}>
+                  <Select id="site-chat-start" value={siteChat.start} disabled={!canEdit} options={options(STARTS, siteChat.start)} onChange={(e) => setSiteField('start', e.target.value)} />
+                </Field>
+                <Field label="Termina às" htmlFor="site-chat-end" error={errors['siteChat.end']}>
+                  <Select id="site-chat-end" value={siteChat.end} disabled={!canEdit} options={options(ENDS, siteChat.end)} onChange={(e) => setSiteField('end', e.target.value)} />
+                </Field>
+              </div>
+              <DescriptionList inline items={[
+                ['Agora', !settings.data.siteChat.enabled ? 'Desligado' : settings.data.siteChat.online ? 'No horário: o site mostra a equipe disponível' : 'Fora do horário: as mensagens continuam chegando'],
+              ]} />
+            </section>
+          )}
         </div>
       )}
     </FormModal>

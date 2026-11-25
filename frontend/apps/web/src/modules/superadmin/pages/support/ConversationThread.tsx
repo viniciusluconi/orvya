@@ -7,7 +7,7 @@ import { officePath, userPath } from '../../paths';
 import { useSaPerms } from '../../ui';
 import { Composer, type ComposerHandle } from './Composer';
 import { MessageMedia } from './MessageMedia';
-import { avatarName, chatDay, chatTime, firstName, modeBadge, sameDay, type OutItem, type QuickReply, type SupportItem, type SupportThread } from './types';
+import { CHANNELS, avatarName, chatDay, chatTime, firstName, modeBadge, sameDay, type OutItem, type QuickReply, type SupportItem, type SupportThread } from './types';
 import { WaText } from './wa';
 
 export type ThreadBusy = 'send' | 'media' | 'contact' | 'take' | 'release' | 'close' | null;
@@ -38,17 +38,22 @@ const STATUS_ICON: Record<NonNullable<OutItem['status']>, IconName> = { queued: 
 const AUTHOR_ICON: Record<OutItem['author'], IconName> = { TEAM: 'support_agent', AI: 'auto_awesome', SYSTEM: 'bolt' };
 
 /**
- * Conversa aberta: quem é (contato, cadastro, escritórios, identidade confirmada), quem atende (Assumir, Devolver e
- * Encerrar), as mensagens com os arquivos e a situação de cada envio, e a resposta da equipe: texto, emoji e arquivo só
- * quando o canal deixa (no WhatsApp, a janela de 24 h); fora dela, e para começar a conversa, um modelo aprovado.
- * Arquivo arrastado para a conversa vai para a caixa de mensagem.
+ * Conversa aberta: quem é (contato, cadastro, escritórios, identidade confirmada), o canal, quem atende (Assumir,
+ * Devolver e Encerrar), as mensagens com os arquivos e a situação de cada envio, e a resposta da equipe: texto, emoji e
+ * arquivo só quando o canal deixa (no WhatsApp, a janela de 24 h); fora dela, e para começar a conversa, um modelo
+ * aprovado. Arquivo arrastado para a conversa vai para a caixa de mensagem. No chat do site: o e-mail informado no lugar
+ * do celular, a página em que a conversa começou, se o visitante está com o chat aberto e a resposta só em texto.
  */
 export function ConversationThread(props: ThreadProps) {
   const { thread, me, busy, loadingOlder, replies } = props;
   const c = thread.conversation;
   const perms = useSaPerms();
   const canReply = perms.canSupportReply;
-  const badge = modeBadge(c, me, !!props.assistantActive);
+  const site = c.channel === 'SITE';
+  const channel = CHANNELS[c.channel] ?? CHANNELS.WHATSAPP;
+  // O assistente de IA não responde o chat do site: lá o atendimento automático é só o sem IA.
+  const badge = modeBadge(c, me, !!props.assistantActive && c.capabilities.assistant !== false);
+  const files = Object.values(c.capabilities.media).some(Boolean);
   const items = thread.items;
   const scroller = useRef<HTMLDivElement>(null);
   const composer = useRef<ComposerHandle>(null);
@@ -95,7 +100,7 @@ export function ConversationThread(props: ThreadProps) {
   }, [loadingOlder, items.length]);
 
   const blocked = c.replyBlocked;
-  const canDrop = canReply && !blocked;
+  const canDrop = canReply && !blocked && files;
   const onDrop = (e: DragEvent<HTMLElement>) => {
     e.preventDefault();
     setDragging(false);
@@ -104,7 +109,7 @@ export function ConversationThread(props: ThreadProps) {
   };
 
   const editContact = () => {
-    setContactName(c.contact?.saved ?? (c.title.startsWith('+') || c.title.startsWith('@') ? (c.contact?.profileName ?? '') : c.title));
+    setContactName(c.contact?.saved ?? (c.title.startsWith('+') || c.title.includes('@') ? (c.contact?.profileName ?? '') : c.title));
     setEditing(true);
   };
   useEffect(() => setEditing(false), [c.id]);
@@ -116,11 +121,15 @@ export function ConversationThread(props: ThreadProps) {
     if (!prev || prev.kind !== it.kind || !sameDay(prev.at, it.at)) return true;
     return it.kind === 'out' && prev.kind === 'out' && prev.label !== it.label;
   };
-  const windowText = !c.hasInbound
-    ? 'A pessoa ainda não escreveu: a conversa começa com um modelo aprovado.'
-    : c.windowEndsAt
-      ? (c.windowOpen ? `Janela de 24 h aberta até ${dateTime(c.windowEndsAt)}` : `Janela de 24 h fechada desde ${dateTime(c.windowEndsAt)}`)
-      : null;
+  // Janela de atendimento só no canal que tem (o WhatsApp); o chat do site não tem janela nem modelos.
+  const windowText = c.capabilities.windowHours === null
+    ? null
+    : !c.hasInbound
+      ? 'A pessoa ainda não escreveu: a conversa começa com um modelo aprovado.'
+      : c.windowEndsAt
+        ? (c.windowOpen ? `Janela de 24 h aberta até ${dateTime(c.windowEndsAt)}` : `Janela de 24 h fechada desde ${dateTime(c.windowEndsAt)}`)
+        : null;
+  const contactLine = site ? (c.contact?.email ?? c.email ?? 'Sem e-mail') : (c.contact?.phone ?? (c.username ? `@${c.username}` : 'Sem número'));
   const menu = [
     { label: c.contact?.saved ? 'Editar contato' : 'Salvar contato', onClick: editContact, hidden: !canReply },
     { label: 'Encerrar atendimento', onClick: props.onCloseService, hidden: !canReply || c.closed || !c.hasInbound },
@@ -145,7 +154,7 @@ export function ConversationThread(props: ThreadProps) {
             {canReply && <IconButton label={c.contact?.saved ? 'Editar contato' : 'Salvar contato'} onClick={editContact}><Icon name={c.contact?.saved ? 'person_edit' : 'person_add'} aria-hidden /></IconButton>}
           </p>
           <p className="m-0 truncate text-xs text-muted-foreground">
-            {c.contact?.phone ?? (c.username ? `@${c.username}` : 'Sem número')}
+            {contactLine}
             {c.contact?.profileName && <> · ~{c.contact.profileName}</>}
             {c.contact?.phone && c.username && <> · @{c.username}</>}
           </p>
@@ -159,6 +168,17 @@ export function ConversationThread(props: ThreadProps) {
       </header>
 
       <div className="flex flex-wrap gap-x-5 gap-y-1 border-b border-border px-4 py-2 text-xs text-muted-foreground">
+        <span className="inline-flex items-center gap-1"><Icon name={channel.icon} size="xs" aria-hidden />{channel.label}</span>
+        {site && (
+          <>
+            <span className="inline-flex items-start gap-1"><Icon name="mail" size="xs" aria-hidden /><span>E-mail informado no chat, sem confirmação</span></span>
+            {c.site?.page && <span className="inline-flex items-start gap-1"><Icon name="link" size="xs" aria-hidden /><span>Começou na página <span className="break-all text-foreground">{c.site.page}</span></span></span>}
+            <span className="inline-flex items-center gap-1">
+              <Icon name={c.site?.present ? 'visibility' : 'visibility_off'} size="xs" aria-hidden />
+              {c.site?.present ? 'Com o chat aberto agora' : 'Com o chat fechado (sem consulta há 2 min)'}
+            </span>
+          </>
+        )}
         {c.verifiedUser
           ? <span className="inline-flex items-center gap-1 text-success"><Icon name="verified_user" filled size="xs" aria-hidden />Identidade confirmada: {c.verifiedUser.name} · {c.verifiedUser.email}</span>
           : c.user && (
@@ -196,7 +216,7 @@ export function ConversationThread(props: ThreadProps) {
         {!canReply
           ? <p className="m-0 rounded-md bg-card px-4 py-3 text-sm text-muted-foreground shadow-sm">Somente leitura: o seu acesso não responde no Atendimento.</p>
           : !blocked
-            ? <Composer ref={composer} conversationId={c.id} busy={busy === 'send' || busy === 'media' ? busy : null} replies={replies} media={c.capabilities.media} maxText={c.capabilities.maxText} firstName={firstName(c.title)}
+            ? <Composer ref={composer} conversationId={c.id} busy={busy === 'send' || busy === 'media' ? busy : null} replies={replies} media={c.capabilities.media} templates={c.capabilities.templates} maxText={c.capabilities.maxText} firstName={firstName(c.title)}
                 onSend={props.onSend} onMedia={props.onMedia} onTemplate={props.onTemplate} onReplies={props.onReplies} onTyping={props.onTyping} />
             : (
               <div className="flex flex-wrap items-center gap-3 rounded-md bg-card px-4 py-3 shadow-sm">
@@ -215,10 +235,10 @@ export function ConversationThread(props: ThreadProps) {
         loading={busy === 'contact'}
         onConfirm={async () => { if (await props.onContact(contactName)) setEditing(false); }}
       >
-        <Field label="Nome completo" htmlFor="support-contact-name" hint="Aparece no lugar do nome do cadastro e do perfil do WhatsApp. Vazio volta para o nome do cadastro.">
+        <Field label="Nome completo" htmlFor="support-contact-name" hint={site ? 'Aparece no lugar do nome informado no chat do site.' : 'Aparece no lugar do nome do cadastro e do perfil do WhatsApp. Vazio volta para o nome do cadastro.'}>
           <TextInput id="support-contact-name" value={contactName} maxLength={120} autoComplete="off" onChange={(e) => setContactName(e.target.value)} />
         </Field>
-        <p className="m-0 mt-3 text-sm text-muted-foreground">{c.contact?.phone ?? (c.username ? `@${c.username}` : '')}</p>
+        <p className="m-0 mt-3 text-sm text-muted-foreground">{site ? (c.contact?.email ?? '') : (c.contact?.phone ?? (c.username ? `@${c.username}` : ''))}</p>
       </FormModal>
     </section>
   );

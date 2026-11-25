@@ -73,7 +73,7 @@ class WhatsAppChannel implements SupportTemplateChannel
 
     public function capabilities(): array
     {
-        return ['windowHours' => self::WINDOW_HOURS, 'templates' => true, 'buttons' => true, 'media' => SupportMedia::rules(), 'maxText' => self::MAX_TEXT];
+        return ['windowHours' => self::WINDOW_HOURS, 'templates' => true, 'buttons' => true, 'media' => SupportMedia::rules(), 'maxText' => self::MAX_TEXT, 'assistant' => true];
     }
 
     /** Destinatário da conversa: o celular (E.164) ou o BSUID. */

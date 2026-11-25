@@ -130,6 +130,10 @@ class SupportAssistant
             if ($c->mode !== 'AI') {
                 return 'SKIPPED';
             }
+            // Canal sem o assistente (o chat do site): a mensagem fica para a equipe, sem chamar o modelo.
+            if (! ($this->conversations->channel($c)->capabilities()['assistant'] ?? true)) {
+                return 'INACTIVE';
+            }
             if (! $outcome && $c->answeredSeq !== null && (int) $c->answeredSeq >= (int) $m->seq) {
                 return 'SKIPPED';
             }
@@ -448,7 +452,7 @@ class SupportAssistant
         try {
             $c->refresh();
             $channel = $this->conversations->channel($c);
-            if ($c->mode !== 'AI' || $c->closedAt || $c->nudgedAt || $c->lastDirection !== 'OUT' || ! $channel->ready() || $channel->replyBlocked($c)) {
+            if ($c->mode !== 'AI' || $c->closedAt || $c->nudgedAt || $c->lastDirection !== 'OUT' || ! $channel->ready() || $channel->replyBlocked($c) || ! ($channel->capabilities()['assistant'] ?? true)) {
                 return false;
             }
             $text = '';

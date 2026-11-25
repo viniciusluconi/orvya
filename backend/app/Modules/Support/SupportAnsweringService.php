@@ -33,6 +33,8 @@ use Illuminate\Support\Facades\Cache;
  * - Sem a IA (desligada, não pronta ou pausada pelo teto do dia): a mensagem comum não recebe resposta automática (a
  *   confirmação de recebimento foi retirada em 11/2026) e passa a conversa para "Aguardando a equipe", com o motivo e
  *   o aviso na hora. A conversa fica na fila até alguém assumir, mesmo depois de aberta.
+ * - Canal sem o assistente (o chat do site, `capabilities()['assistant']` false): a IA nunca responde, mesmo ligada
+ *   para o WhatsApp; valem só as respostas automáticas sem IA e a passagem para a equipe, como com a IA desligada.
  * - Por conversa, no máximo AUTO_PER_HOUR mensagens automáticas por hora, contra robôs em loop.
  */
 class SupportAnsweringService
@@ -141,7 +143,7 @@ class SupportAnsweringService
             $outcome = $reply
                 ? $this->actions->confirm($c, $reply[0], $reply[1])
                 : ($pending ? $this->actions->confirm($c, $pending->id, SupportIntents::isYes($m->body)) : ['status' => 'NOT_FOUND', 'texto' => 'Não há ação esperando confirmação nesta conversa.']);
-            if ($this->assistant->active()) {
+            if ($this->aiFor($c)) {
                 $this->assistant->enqueue($m, $outcome);
 
                 return 'ACTION_AI';
@@ -150,16 +152,31 @@ class SupportAnsweringService
 
             return 'ACTION';
         }
-        if ($this->assistant->active()) {
+        if ($this->aiFor($c)) {
             $this->assistant->enqueue($m);
 
             return 'AI';
         }
-        if ($this->assistantSettings->get()['enabled'] && ! $this->assistantSettings->issues() && $this->assistantSettings->overBudget()) {
+        if (self::aiChannel($channel) && $this->assistantSettings->get()['enabled'] && ! $this->assistantSettings->issues() && $this->assistantSettings->overBudget()) {
             $this->budgetNotice();
         }
 
         return $this->toTeam($c, $m);
+    }
+
+    /**
+     * O canal aceita o assistente de IA. O site não aceita (a política de privacidade não cobre IA no site): lá valem
+     * só as respostas automáticas sem IA e a passagem para a equipe, mesmo com o assistente ligado para o WhatsApp.
+     */
+    private static function aiChannel(SupportChannel $channel): bool
+    {
+        return (bool) ($channel->capabilities()['assistant'] ?? true);
+    }
+
+    /** O assistente responde esta conversa: ligado, pronto, dentro do teto e num canal que o aceita. */
+    private function aiFor(SupportConversation $c): bool
+    {
+        return self::aiChannel($this->conversations->channel($c)) && $this->assistant->active();
     }
 
     /**
@@ -212,7 +229,7 @@ class SupportAnsweringService
 
             return 'TEAM';
         }
-        if ($this->assistant->active()) {
+        if ($this->aiFor($c)) {
             $this->assistant->enqueue($m);
 
             return 'AI';
@@ -243,15 +260,18 @@ class SupportAnsweringService
      */
     private function toTeam(SupportConversation $c, SupportMessage $m, string $reason = 'message'): string
     {
-        $queued = ! $this->assistant->active() && $this->conversations->handoff($c, $this->queueReason());
+        $queued = ! $this->aiFor($c) && $this->conversations->handoff($c, $this->queueReason($c));
         $this->notifier->notify($c, $m, $queued || $reason === 'ai_failed', $reason);
 
         return $queued ? 'QUEUED' : 'NOTIFIED';
     }
 
     /** Por que a IA não atende: o motivo do "Aguardando a equipe" na conversa e no evento. */
-    private function queueReason(): string
+    private function queueReason(SupportConversation $c): string
     {
+        if (! self::aiChannel($this->conversations->channel($c))) {
+            return 'Chat do site (sem assistente de IA)';
+        }
         if (! $this->assistantSettings->get()['enabled']) {
             return 'Assistente de IA desligado';
         }
@@ -287,7 +307,8 @@ class SupportAnsweringService
                 $this->auto($c, $this->conversations->channel($c), (string) $outcome['texto'], 'action_reply');
                 $result = 'ACTION';
             } else {
-                $result = $this->toTeam($c, $m, $why === 'FAILED' ? 'ai_failed' : 'message');
+                // No canal sem IA (o site), a mensagem que ficou sem resposta vai para a equipe como mensagem comum.
+                $result = $this->toTeam($c, $m, $why === 'FAILED' && self::aiChannel($this->conversations->channel($c)) ? 'ai_failed' : 'message');
             }
             $this->markAnswered($c, $m);
 

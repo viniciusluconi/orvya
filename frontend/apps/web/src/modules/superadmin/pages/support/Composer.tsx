@@ -9,7 +9,8 @@ import type { MediaRule, MediaType, QuickReply } from './types';
  * Caixa de mensagem do Atendimento no formato do WhatsApp: "+" com Documento, Fotos e vídeos, Áudio, Modelo de mensagem e
  * Respostas rápidas; emojis; texto que cresce até 6 linhas (Enter envia, Shift+Enter quebra a linha) e "/atalho" para as
  * respostas rápidas ({nome} vira o primeiro nome da pessoa). Arquivo também entra colado (Ctrl+V) ou arrastado para a
- * conversa (`attach`); antes de sair, a prévia com a legenda. Escrever avisa "digitando…" no máximo a cada 20 s.
+ * conversa (`attach`); antes de sair, a prévia com a legenda. Escrever avisa "digitando…" no máximo a cada 20 s. O "+"
+ * mostra só o que o canal aceita: no chat do site, só as respostas rápidas (sem arquivos nem modelos).
  */
 export interface ComposerHandle { attach: (file: File) => void; focus: () => void }
 
@@ -17,7 +18,10 @@ interface ComposerProps {
   conversationId: string;
   busy: 'send' | 'media' | null;
   replies: QuickReply[];
-  media: Record<MediaType, MediaRule>;
+  /** Arquivos que o canal aceita (vazio no chat do site). */
+  media: Partial<Record<MediaType, MediaRule>>;
+  /** O canal tem modelos de mensagem (o WhatsApp). */
+  templates?: boolean;
   firstName: string | null;
   maxText: number;
   onSend: (text: string) => Promise<boolean>;
@@ -34,12 +38,12 @@ const TYPING_EVERY_MS = 20_000;
 const FORMAT_HELP = 'Formato que o WhatsApp não aceita. Envie JPG, PNG ou WEBP (imagem), MP4 ou 3GP (vídeo), MP3, M4A, OGG, AAC ou AMR (áudio), ou PDF, Word, Excel, PowerPoint ou TXT (documento).';
 
 /** Tipo pelo formato ou pela extensão, como o servidor confere (ele confere de novo pelo conteúdo). */
-export function classify(file: File, media: Record<MediaType, MediaRule>): MediaType | null {
+export function classify(file: File, media: Partial<Record<MediaType, MediaRule>>): MediaType | null {
   const ext = `.${(file.name.split('.').pop() ?? '').toLowerCase()}`;
-  return TYPES.find((t) => media[t].accept.split(',').some((a) => a === ext || (!!file.type && a === file.type.toLowerCase()))) ?? null;
+  return TYPES.find((t) => !!media[t]?.accept.split(',').some((a) => a === ext || (!!file.type && a === file.type.toLowerCase()))) ?? null;
 }
 
-export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Composer({ conversationId, busy, replies, media, firstName, maxText, onSend, onMedia, onTemplate, onReplies, onTyping }, ref) {
+export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Composer({ conversationId, busy, replies, media, templates = true, firstName, maxText, onSend, onMedia, onTemplate, onReplies, onTyping }, ref) {
   const [text, setText] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const [emojiOpen, setEmojiOpen] = useState(false);
@@ -52,6 +56,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   const textarea = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const typedAt = useRef(0);
+  const files = TYPES.some((t) => !!media[t]);
 
   const focus = () => textarea.current?.focus();
   const release = () => {
@@ -64,14 +69,19 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   };
   const attach = (file: File) => {
     const type = classify(file, media);
+    const rule = type ? media[type] : undefined;
     setProblem(null);
     release();
-    if (!type) {
+    if (!files) {
+      setProblem('Este canal só aceita texto: o arquivo não foi enviado.');
+      return;
+    }
+    if (!type || !rule) {
       setProblem(FORMAT_HELP);
       return;
     }
-    if (file.size > media[type].maxMb * 1048576) {
-      setProblem(`${media[type].label} de até ${media[type].maxMb} MB: o arquivo tem ${bytes(file.size)}.`);
+    if (file.size > rule.maxMb * 1048576) {
+      setProblem(`${rule.label} de até ${rule.maxMb} MB: o arquivo tem ${bytes(file.size)}.`);
       return;
     }
     setCaption(text.trim());
@@ -151,7 +161,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     });
   };
   const choose = (kinds: MediaType[]) => {
-    setAccept(kinds.map((k) => media[k].accept).join(','));
+    setAccept(kinds.map((k) => media[k]?.accept).filter(Boolean).join(','));
     requestAnimationFrame(() => picker.current?.click());
   };
   const sendMedia = async () => {
@@ -167,12 +177,13 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     requestAnimationFrame(focus);
   };
 
-  const MENU: { key: MenuKey; label: string; run: () => void; hint?: string }[] = [
-    { key: 'document', label: 'Documento', run: () => choose(['document']) },
-    { key: 'media', label: 'Fotos e vídeos', run: () => choose(['image', 'video']) },
-    { key: 'audio', label: 'Áudio', run: () => choose(['audio']) },
-    { key: 'template', label: 'Modelo de mensagem', run: onTemplate },
-    { key: 'replies', label: 'Respostas rápidas', hint: '/', run: onReplies },
+  // Só o que o canal aceita (no chat do site, as respostas rápidas).
+  const MENU: { key: MenuKey; label: string; run: () => void; hint?: string; show: boolean }[] = [
+    { key: 'document', label: 'Documento', run: () => choose(['document']), show: !!media.document },
+    { key: 'media', label: 'Fotos e vídeos', run: () => choose(['image', 'video']), show: !!media.image || !!media.video },
+    { key: 'audio', label: 'Áudio', run: () => choose(['audio']), show: !!media.audio },
+    { key: 'template', label: 'Modelo de mensagem', run: onTemplate, show: templates },
+    { key: 'replies', label: 'Respostas rápidas', hint: '/', run: onReplies, show: true },
   ];
 
   return (
@@ -207,7 +218,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       <div className={cn('flex items-end gap-1 rounded-[24px] border bg-card px-2 py-1.5 shadow-sm', problem ? 'border-destructive' : 'border-transparent')}>
         {/* Menu "Anexar" do design system (Dropdown): setas, Home/End, Esc devolve o foco ao "+", que gira aberto. */}
         <Dropdown
-          items={MENU.map((m) => ({
+          items={MENU.filter((m) => m.show).map((m) => ({
             icon: <Icon name={MENU_ICON[m.key]} aria-hidden />,
             label: m.hint
               ? <>{m.label}<kbd title="Digite / na caixa de mensagem" className="ml-auto rounded-sm border border-border px-1.5 font-sans text-xs text-muted-foreground">{m.hint}</kbd></>
@@ -237,7 +248,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
           placeholder="Digite uma mensagem"
           onChange={(e) => change(e.target.value)}
           onKeyDown={onKeyDown}
-          onPaste={(e) => { const file = e.clipboardData?.files?.[0]; if (!file) return; e.preventDefault(); attach(file); }}
+          onPaste={(e) => { const file = e.clipboardData?.files?.[0]; if (!file || !files) return; e.preventDefault(); attach(file); }}
           className="max-h-36 min-h-9.5 min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-2 text-sm leading-5 text-foreground outline-none! [field-sizing:content] placeholder:text-muted-foreground"
         />
         {/* Enviar: botão só de ícone, primário (redondo) quando há texto; enquanto envia, o carregamento do Button. */}
@@ -250,7 +261,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       <Modal
         open={!!pending}
         onClose={() => { if (busy !== 'media') release(); }}
-        title={pending ? `Enviar ${media[pending.type].label.toLowerCase()}` : ''}
+        title={pending ? `Enviar ${(media[pending.type]?.label ?? 'arquivo').toLowerCase()}` : ''}
         size="medium"
         footer={<>
           <Button variant="outline" disabled={busy === 'media'} onClick={release}>Cancelar</Button>

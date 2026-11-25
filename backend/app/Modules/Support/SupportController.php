@@ -18,6 +18,7 @@ use App\Modules\Reviews\Ai\OpenAiService;
 use App\Modules\Support\Assistant\AssistantSettings;
 use App\Modules\Support\Assistant\AssistantUsage;
 use App\Modules\Support\Reference\ProductReference;
+use App\Modules\Support\Site\SiteChatSettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -30,8 +31,9 @@ use Symfony\Component\HttpFoundation\Response;
  * (texto, emoji, arquivo e modelo aprovado), agenda e contatos, assumir, devolver e encerrar, e respostas rápidas.
  *
  * Área Clientes. Ler: `platform.read`. Responder, assumir, devolver, salvar contato, enviar modelo e editar respostas
- * rápidas: `platform.support.reply` (Super Admin e Suporte). Ajustes (também os do assistente de IA) e exclusão a pedido
- * do titular: `platform.write`.
+ * rápidas: `platform.support.reply` (Super Admin e Suporte). Ajustes (também os do assistente de IA e os do chat do
+ * site) e exclusão a pedido do titular: `platform.write`. O chat do site em si (o lado do visitante) fica em
+ * `Site/SiteChatController`, pelas rotas com a chave do site.
  */
 #[RequirePlatformAreas('CLIENTS')]
 class SupportController extends Controller
@@ -283,17 +285,33 @@ class SupportController extends Controller
         return ['replies' => $this->settings->saveQuickReplies($input['replies'], Ctx::userId())];
     }
 
+    /** Ajustes: horário da equipe em texto, retenção e chat do site (ligado, dias, horário e se está no horário agora). */
     #[RequirePlatform('platform.read')]
     public function settingsView()
     {
-        return ['hours' => $this->settings->hours(), 'defaultHours' => SupportSettings::DEFAULT_HOURS, 'retentionDays' => $this->settings->retentionDays(), 'supportEmail' => SupportSettings::SUPPORT_EMAIL];
+        $site = app(SiteChatSettings::class);
+
+        return [
+            'hours' => $this->settings->hours(), 'defaultHours' => SupportSettings::DEFAULT_HOURS, 'retentionDays' => $this->settings->retentionDays(), 'supportEmail' => SupportSettings::SUPPORT_EMAIL,
+            'siteChat' => $site->get() + ['online' => $site->online()],
+        ];
     }
 
+    /** Salva o que veio: o horário em texto (vazio volta ao padrão) e o chat do site (com auditoria). */
     #[RequirePlatform('platform.write')]
     public function saveSettings()
     {
         $input = $this->body(Schemas::settings());
-        $this->settings->saveHours($input['hours'] ?? null, Ctx::userId());
+        // O chat do site primeiro: o horário que não fecha recusa tudo, sem salvar só metade.
+        if (isset($input['siteChat'])) {
+            $saved = app(SiteChatSettings::class)->save($input['siteChat'], Ctx::userId());
+            if ($saved['before'] !== $saved['after']) {
+                $this->audit->log(['action' => 'support.siteChat.update', 'entity' => 'GlobalSetting', 'entityId' => SiteChatSettings::KEY, 'tenantId' => null, 'before' => $saved['before'], 'after' => $saved['after']]);
+            }
+        }
+        if (array_key_exists('hours', $input)) {
+            $this->settings->saveHours($input['hours'], Ctx::userId());
+        }
 
         return $this->settingsView();
     }

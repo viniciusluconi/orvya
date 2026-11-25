@@ -11,6 +11,7 @@ use App\Models\Membership;
 use App\Models\SupportConversation;
 use App\Models\SupportMessage;
 use App\Models\User;
+use App\Modules\Support\Site\SiteChatChannel;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -19,7 +20,8 @@ use Throwable;
  * Aviso à equipe por e-mail (modelo `support.message`, categoria "Operação da plataforma"): quem escreveu, o usuário e
  * os escritórios ligados, a mensagem e o botão "Responder no Atendimento". Vai para quem está ativo, tem a área
  * Clientes e a permissão de responder. No máximo um e-mail por conversa a cada GROUP_MINUTES enquanto ninguém da equipe
- * responde (a resposta da equipe recomeça a contagem).
+ * responde (a resposta da equipe recomeça a contagem). No chat do site, o texto diz o canal e traz o e-mail informado
+ * e a página em vez do celular; a pessoa não recebe e-mail nesta versão.
  */
 class SupportNotifier
 {
@@ -68,22 +70,31 @@ class SupportNotifier
             $title = $contact ? SupportContactsService::title($contact, $user) : 'Contato';
             $tenants = $user ? Membership::admin()->where('userId', $user->id)->where('status', 'ACTIVE')->with('tenant:id,name')->get()
                 ->map(static fn ($ms) => ($ms->tenant?->name ?? '').($ms->isCustomerPortal ? ' (cliente do portal)' : ''))->filter()->unique()->values()->all() : [];
+            // Chat do site: o e-mail informado pelo visitante (sem confirmação) e a página em que a conversa começou.
+            $site = $c->channel === SiteChatChannel::KEY;
+            $page = $site && is_array($c->origin) && is_string($c->origin['page'] ?? null) ? $c->origin['page'] : null;
             $rows = array_values(array_filter([
                 ['Quem escreveu', $title],
-                ['Celular', $contact?->phone ? Phone::formatE164($contact->phone) : ($contact?->username ? 'Sem número (nome de usuário @'.$contact->username.')' : 'Sem número')],
+                $site
+                    ? ['E-mail', ($contact?->email ?: 'Sem e-mail').' (informado no chat, sem confirmação)']
+                    : ['Celular', $contact?->phone ? Phone::formatE164($contact->phone) : ($contact?->username ? 'Sem número (nome de usuário @'.$contact->username.')' : 'Sem número')],
+                $page ? ['Página', $page] : null,
                 $user ? ['Usuário', $user->name.' · '.$user->email.($contact?->userLink === 'VERIFIED' ? '' : ' (pelo celular, identidade não confirmada)')] : null,
                 $tenants ? ['Escritórios', implode(', ', $tenants)] : null,
                 $m && $m->body ? ['Mensagem', mb_strimwidth((string) $m->body, 0, 500, '…')] : null,
             ]));
             $who = MailTemplates::escapeHtml($title);
+            $via = $site ? 'pelo chat do site' : 'pelo WhatsApp';
             [$headline, $lead] = match ($reason) {
-                'handoff' => ['Pedido para falar com a equipe', "<p>{$who} pediu para falar com a equipe do suporte do Orvya pelo WhatsApp.</p>"],
+                'handoff' => ['Pedido para falar com a equipe', "<p>{$who} pediu para falar com a equipe do suporte do Orvya {$via}.</p>"],
                 'request' => ['Pedido registrado pelo assistente', "<p>{$who} registrou um pedido pelo assistente de IA do Atendimento. O tipo e o protocolo estão no histórico da conversa; quem executa é a equipe.</p>"],
                 'ai_failed' => ['O assistente não conseguiu responder', "<p>{$who} escreveu e o assistente de IA não conseguiu responder: a mensagem ficou para a equipe.</p>"],
-                default => ['Nova mensagem no Atendimento', "<p>{$who} escreveu para o suporte do Orvya pelo WhatsApp.</p>"],
+                default => ['Nova mensagem no Atendimento', "<p>{$who} escreveu para o suporte do Orvya {$via}.</p>"],
             };
             $html = MailTemplates::mailTemplate('support.message', $headline, $lead.MailTemplates::mailDetails($rows)
-                .'<p>Responda pelo Atendimento do Super Admin em até 24 horas da última mensagem da pessoa. Depois disso, a conversa só pode ser retomada com um modelo aprovado.</p>',
+                .($site
+                    ? '<p>Responda pelo Atendimento do Super Admin. A resposta aparece para a pessoa no chat do site; ela não recebe e-mail.</p>'
+                    : '<p>Responda pelo Atendimento do Super Admin em até 24 horas da última mensagem da pessoa. Depois disso, a conversa só pode ser retomada com um modelo aprovado.</p>'),
                 ['label' => 'Responder no Atendimento', 'url' => rtrim((string) config('orvya.app_url'), '/').'/superadmin/support?conversation='.$c->id]);
             foreach ($to as $email) {
                 $this->mail->send(['to' => $email, 'subject' => 'Atendimento: '.match ($reason) {
@@ -91,7 +102,7 @@ class SupportNotifier
                     'request' => 'pedido registrado por '.$title,
                     'ai_failed' => 'o assistente não respondeu '.$title,
                     default => 'mensagem de '.$title,
-                }, 'template' => 'support.message', 'html' => $html]);
+                }.($site ? ' pelo site' : ''), 'template' => 'support.message', 'html' => $html]);
             }
 
             return true;

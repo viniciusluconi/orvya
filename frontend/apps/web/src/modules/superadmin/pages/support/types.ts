@@ -1,8 +1,19 @@
 // Tipos da API do Atendimento (Super Admin › Atendimento, GET/POST /superadmin/support/...).
-import type { BadgeTone } from '@orvya/ui';
+import type { BadgeTone, IconName } from '@orvya/ui';
 
 export type SupportMode = 'AI' | 'HUMAN';
 export type MediaType = 'image' | 'video' | 'audio' | 'document';
+export type SupportChannelKey = 'WHATSAPP' | 'SITE' | 'APP';
+
+/** Canal da conversa como a lista e a conversa mostram (ícone e nome). */
+export const CHANNELS: Record<SupportChannelKey, { label: string; icon: IconName }> = {
+  WHATSAPP: { label: 'WhatsApp', icon: 'chat_bubble' },
+  SITE: { label: 'Site', icon: 'travel_explore' },
+  APP: { label: 'App', icon: 'desktop_windows' },
+};
+
+/** O assistente de IA nunca responde o chat do site (lá, só a equipe e as respostas automáticas sem IA). */
+export const assistantChannel = (channel: SupportChannelKey) => channel !== 'SITE';
 
 export interface SupportCounts {
   /** Com a equipe, sem ninguém atribuído. */
@@ -15,10 +26,12 @@ export interface SupportCounts {
 
 export interface SupportRow {
   id: string;
-  channel: 'WHATSAPP' | 'SITE' | 'APP';
+  channel: SupportChannelKey;
   title: string;
   phone: string | null;
   username: string | null;
+  /** E-mail do contato; no chat do site, o informado pelo visitante (sem confirmação), no lugar do celular. */
+  email?: string | null;
   preview: string | null;
   direction: 'IN' | 'OUT' | null;
   lastMessageAt: string | null;
@@ -72,7 +85,10 @@ export interface SupportDetail extends SupportRow {
   channelReady: boolean;
   channelReason: string | null;
   replyBlocked: string | null;
-  capabilities: { windowHours: number | null; templates: boolean; buttons: boolean; media: Record<MediaType, MediaRule>; maxText: number };
+  /** O que o canal aceita: no chat do site, só texto (sem janela, modelos, botões, arquivos nem o assistente de IA). */
+  capabilities: { windowHours: number | null; templates: boolean; buttons: boolean; media: Partial<Record<MediaType, MediaRule>>; maxText: number; assistant?: boolean };
+  /** Só no chat do site: a página em que a conversa começou e se o visitante está com o chat aberto (últimos 2 min). */
+  site?: { page: string | null; present: boolean } | null;
 }
 
 export interface ItemMedia {
@@ -243,7 +259,17 @@ export interface SendableTemplate {
   blocked: string | null;
 }
 
-export interface SupportSettings { hours: string; defaultHours: string; retentionDays: number; supportEmail: string }
+/** Chat do site: ligado, a agenda da equipe (dias de 1 = segunda a 7 = domingo, HH:MM) e se está no horário agora. */
+export interface SiteChatSettings { enabled: boolean; days: number[]; start: string; end: string; timezone: string; online: boolean }
+
+export interface SupportSettings {
+  hours: string;
+  defaultHours: string;
+  retentionDays: number;
+  supportEmail: string;
+  /** Sem o chat do site no servidor, não vem. */
+  siteChat?: SiteChatSettings;
+}
 
 /** Selo de quem atende, como na lista do Atendimento. */
 export function modeBadge(c: Pick<SupportRow, 'mode' | 'assignee' | 'waiting'>, me: string, assistantActive = false): { label: string; tone: BadgeTone } {
@@ -277,10 +303,10 @@ export const sameDay = (a: string | null | undefined, b: string | null | undefin
 /** Hora para hoje; antes, "Ontem", o dia da semana ou a data (lista de conversas). */
 export const listWhen = (iso: string | null | undefined) => (chatDay(iso) === 'Hoje' ? chatTime(iso) : chatDay(iso));
 
-/** Primeiro nome para as respostas rápidas ({nome}): nunca o número nem o nome de usuário. */
+/** Primeiro nome para as respostas rápidas ({nome}): nunca o número, o nome de usuário nem o e-mail. */
 export function firstName(title: string): string | null {
   const t = title.trim();
-  if (!t || t.startsWith('+') || t.startsWith('@') || t === 'Sem número') return null;
+  if (!t || t.startsWith('+') || t.includes('@') || t === 'Sem número') return null;
   return t.split(/\s+/)[0] ?? null;
 }
 

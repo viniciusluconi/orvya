@@ -3,7 +3,7 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { cn } from '@orvya/ui/lib/utils';
 import { assistantState } from './AssistantDrawer';
 import { outreachState } from './OutreachDrawer';
-import { avatarName, listWhen, modeBadge, type AssistantStatus, type SupportRow } from './types';
+import { CHANNELS, assistantChannel, avatarName, listWhen, modeBadge, type AssistantStatus, type SupportRow } from './types';
 
 interface ListProps {
   rows: SupportRow[];
@@ -34,8 +34,8 @@ interface ListProps {
 
 /**
  * Lista de conversas no formato do WhatsApp para computador: Nova conversa, respostas rápidas e ajustes no topo, busca
- * (nome, celular, e-mail, usuário ou escritório), e em cada linha a pessoa, a última mensagem, a hora, as não lidas,
- * quem atende e a nota do último atendimento. A conversa aberta fica destacada.
+ * (nome, celular, e-mail, usuário ou escritório), e em cada linha a pessoa, a última mensagem, a hora, as não lidas, o
+ * canal (WhatsApp ou Site), quem atende e a nota do último atendimento. A conversa aberta fica destacada.
  */
 export function ConversationList({ rows, more, loading, fetching, failure, q, openId, opening, me, canReply, ready, assistant, outreach, onSearch, onMore, onOpen, onNew, onReplies, onSettings, onAssistant, onOutreach }: ListProps) {
   const state = assistantState(assistant);
@@ -72,8 +72,10 @@ export function ConversationList({ rows, more, loading, fetching, failure, q, op
       {loading ? <Spinner label="Carregando as conversas…" /> : rows.length > 0 && (
         <ul className="m-0 min-h-0 flex-1 list-none overflow-y-auto p-0 px-2 pb-2" aria-label="Conversas" aria-busy={fetching}>
           {rows.map((c) => {
-            const badge = modeBadge(c, me, !!assistant?.active);
+            // O assistente de IA não responde o chat do site.
+            const badge = modeBadge(c, me, !!assistant?.active && assistantChannel(c.channel));
             const current = openId === c.id;
+            const channel = CHANNELS[c.channel] ?? CHANNELS.WHATSAPP;
             return (
               <li key={c.id}>
                 <button
@@ -90,18 +92,17 @@ export function ConversationList({ rows, more, loading, fetching, failure, q, op
                     </span>
                     <span className="mt-0.5 flex items-center gap-2">
                       {c.direction === 'OUT' && <Icon name="done_all" size="xs" className="shrink-0 text-muted-foreground" aria-label="Enviada" />}
-                      <span className="truncate text-sm text-muted-foreground">{c.preview || c.phone || 'Sem mensagens'}</span>
+                      <span className="truncate text-sm text-muted-foreground">{c.preview || c.phone || c.email || 'Sem mensagens'}</span>
                       {c.unread > 0
                         ? <Counter className="ml-auto" tone="success" value={c.unread} label={`${c.unread} não ${c.unread === 1 ? 'lida' : 'lidas'}`} />
                         : opening === c.id && <span className="ml-auto text-xs text-muted-foreground">Abrindo…</span>}
                     </span>
-                    {c.hasInbound && (
-                      <span className="mt-1 flex items-center gap-1.5">
-                        {c.closed ? <Badge>Encerrado</Badge> : <Badge tone={badge.tone}>{badge.label}</Badge>}
-                        {c.rating && <span className="inline-flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground"><Icon name="star" filled size="xs" className="text-priority-gold" aria-hidden />{c.rating}</span>}
-                        {c.tenants[0] && <span className="truncate text-xs text-muted-foreground">{c.tenants[0]}{c.tenants.length > 1 ? ` +${c.tenants.length - 1}` : ''}</span>}
-                      </span>
-                    )}
+                    <span className="mt-1 flex items-center gap-1.5">
+                      <span className="inline-flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground"><Icon name={channel.icon} size="xs" aria-hidden />{channel.label}</span>
+                      {c.hasInbound && (c.closed ? <Badge>Encerrado</Badge> : <Badge tone={badge.tone}>{badge.label}</Badge>)}
+                      {c.hasInbound && c.rating && <span className="inline-flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground"><Icon name="star" filled size="xs" className="text-priority-gold" aria-hidden />{c.rating}</span>}
+                      {c.hasInbound && c.tenants[0] && <span className="truncate text-xs text-muted-foreground">{c.tenants[0]}{c.tenants.length > 1 ? ` +${c.tenants.length - 1}` : ''}</span>}
+                    </span>
                   </span>
                 </button>
               </li>

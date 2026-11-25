@@ -10,6 +10,8 @@ use App\Models\SupportContact;
 use App\Models\SupportConversation;
 use App\Models\SupportMessage;
 use App\Models\User;
+use App\Modules\Support\Site\SiteChatChannel;
+use App\Modules\Support\Site\SiteChatService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -115,6 +117,8 @@ class SupportTimelineService
             'title' => $contact ? SupportContactsService::title($contact, $user) : 'Contato',
             'phone' => $contact?->phone ? Phone::formatE164($contact->phone) : null,
             'username' => $contact?->username,
+            // No chat do site, o e-mail informado pelo visitante fica no lugar do celular.
+            'email' => $contact?->email,
             'preview' => $c->lastPreview,
             'direction' => $c->lastDirection,
             'lastMessageAt' => $c->lastMessageAt,
@@ -194,6 +198,11 @@ class SupportTimelineService
             'channelReason' => $channel->unavailableReason(),
             'replyBlocked' => $channel->replyBlocked($c),
             'capabilities' => $channel->capabilities(),
+            // Chat do site: a página em que a conversa começou (só o caminho) e se o visitante consultou há menos de 2 min.
+            'site' => $c->channel === SiteChatChannel::KEY ? [
+                'page' => is_array($c->origin) && is_string($c->origin['page'] ?? null) ? $c->origin['page'] : null,
+                'present' => SiteChatService::present($c->id),
+            ] : null,
         ];
     }
 
@@ -279,6 +288,7 @@ class SupportTimelineService
             'AI' => 'IA',
             default => match ($m->action) {
                 'rating_request' => 'Pedido de nota',
+                'closed_notice' => 'Aviso de encerramento',
                 default => 'Resposta automática',
             },
         };

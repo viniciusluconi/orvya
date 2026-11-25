@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Core\Services\RateLimitService;
 use App\Core\Services\SettingsService;
 use App\Models\SiteHitDaily;
+use App\Modules\Support\SupportSettings;
 use Tests\TestCase;
 
 /**
@@ -110,7 +111,8 @@ class PublicSiteApiTest extends TestCase
             'privacy' => $site.'/privacidade',
         ], $body['links']);
         $this->assertSame(['oabPreview' => false], $body['tools']);
-        $this->assertSame(['enabled' => false], $body['chat']);
+        // Chat do site: desligado por padrão, com o horário da equipe em texto (o resto dele está em SupportSiteChatTest).
+        $this->assertSame(['enabled' => false, 'hours' => app(SupportSettings::class)->hours()], $body['chat']);
 
         // O mesmo catálogo de GET /plans.
         $plans = AcessoAgent::guest($this)->get('/plans')->assertOk()->json();

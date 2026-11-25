@@ -10,16 +10,18 @@ use App\Modules\Support\Assistant\SupportAssistant;
 use App\Modules\Support\Console\AssistantEvalCommand;
 use App\Modules\Support\Console\AssistantReferenceCommand;
 use App\Modules\Support\Outreach\OutreachService;
+use App\Modules\Support\Site\SiteChatChannel;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\ServiceProvider;
 use Throwable;
 
 /**
- * Núcleo do atendimento: o registro dos canais (os módulos de canal registram os seus no boot), a resposta às
- * mensagens recebidas (`support.answer`, pela fila), o assistente de IA (`support.assistant.reply`, na fila própria
- * `orvya-support`; lembretes e encerramentos em `support.followups`, a cada 5 min; a referência do produto em
- * `support.reference`, diária, pelo executor de revisões), as mensagens automáticas (`support.outreach`, a cada 10
- * min, e as boas-vindas em `support.outreach.welcome`) e a retenção diária (`support.prune`).
+ * Núcleo do atendimento: o registro dos canais (os módulos de canal registram os seus no boot; o chat do site, que não
+ * tem provedor, é registrado aqui, em `Site/`), a resposta às mensagens recebidas (`support.answer`, pela fila), o
+ * assistente de IA (`support.assistant.reply`, na fila própria `orvya-support`; lembretes e encerramentos em
+ * `support.followups`, a cada 5 min; a referência do produto em `support.reference`, diária, pelo executor de
+ * revisões), as mensagens automáticas (`support.outreach`, a cada 10 min, e as boas-vindas em
+ * `support.outreach.welcome`) e a retenção diária (`support.prune`).
  */
 class SupportModule extends ServiceProvider
 {
@@ -30,6 +32,7 @@ class SupportModule extends ServiceProvider
 
     public function boot(): void
     {
+        $this->app->make(SupportChannels::class)->register(SiteChatChannel::KEY, SiteChatChannel::class);
         $jobs = $this->app->make(JobsService::class);
         $answering = fn (): SupportAnsweringService => $this->app->make(SupportAnsweringService::class);
         $retention = fn (): SupportRetentionService => $this->app->make(SupportRetentionService::class);

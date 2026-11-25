@@ -7,8 +7,10 @@ use App\Core\Validation\Z;
 use App\Modules\Reviews\Ai\AnthropicService;
 use App\Modules\Reviews\Ai\OpenAiService;
 use App\Modules\Support\Assistant\AssistantSettings;
+use App\Modules\Support\Site\SiteChatSettings;
+use DateTimeZone;
 
-/** Validação do Atendimento (Super Admin › Atendimento). */
+/** Validação do Atendimento (Super Admin › Atendimento) e do chat do site (pelo servidor do site). */
 final class Schemas
 {
     public static function listQuery(): Schema
@@ -81,9 +83,54 @@ final class Schemas
         ]);
     }
 
+    /** Ajustes do atendimento: o horário da equipe em texto e, com `siteChat`, o chat do site (ligado, dias, horário). */
     public static function settings(): Schema
     {
-        return Z::object(['hours' => Z::string()->trim()->max(80, 'Use até 80 caracteres.')->optional()->nullable()]);
+        $day = 'Use dias de 1 (segunda) a 7 (domingo).';
+
+        return Z::object([
+            'hours' => Z::string()->trim()->max(80, 'Use até 80 caracteres.')->optional()->nullable(),
+            'siteChat' => Z::object([
+                'enabled' => Z::boolean()->optional(),
+                'days' => Z::array(Z::coerceNumber()->int($day)->min(1, $day)->max(7, $day))->min(1, 'Escolha pelo menos um dia.')->max(7, 'Escolha até 7 dias.')->optional(),
+                'start' => Z::string()->regex(SiteChatSettings::TIME, 'Use o horário no formato 09:00.')->optional(),
+                'end' => Z::string()->regex(SiteChatSettings::TIME, 'Use o horário no formato 18:00.')->optional(),
+                'timezone' => Z::string()->refine(static fn ($tz) => in_array($tz, DateTimeZone::listIdentifiers(), true), 'Fuso horário desconhecido.')->optional(),
+            ])->refine(static fn ($v) => ! isset($v['start'], $v['end']) || $v['end'] > $v['start'], ['path' => ['end'], 'message' => 'O fim do horário precisa ser depois do começo.'])->optional(),
+        ]);
+    }
+
+    // ---------------------------------------------------------------- chat do site (servidor do site, com a chave)
+
+    /**
+     * Começo da conversa no chat do site. A mensagem é conferida de novo depois de limpa (1 a 1.000 caracteres, até 3
+     * links); a página fora do formato de caminho é descartada sem recusar a mensagem; `website` é o campo isca.
+     */
+    public static function siteChatStart(): Schema
+    {
+        return Z::object([
+            'name' => Z::string('Informe o nome em texto.')->trim()->max(80, 'Use até 80 caracteres no nome.')->optional()->nullable(),
+            'email' => Z::string('Informe o e-mail.')->trim()->toLowerCase()->min(1, 'Informe o e-mail.')->max(160, 'Use até 160 caracteres no e-mail.')->email('Informe um e-mail válido.'),
+            'message' => Z::string('Escreva a mensagem.')->max(4000, 'A mensagem passa de 1.000 caracteres.'),
+            'page' => Z::any()->optional(),
+            'website' => Z::any()->optional(),
+            'altcha' => Z::string('Confirme que você não é um robô.')->min(10, 'Confirme que você não é um robô.')->max(2000, 'Confirme que você não é um robô.'),
+        ]);
+    }
+
+    /** Consulta do visitante: as mensagens com `seq` maior que `after` (padrão 0). */
+    public static function siteChatPoll(): Schema
+    {
+        return Z::object(['after' => Z::string()->regex('/^\d{1,18}$/D', 'Cursor inválido.')->optional()]);
+    }
+
+    /** Mensagem do visitante numa conversa já começada (conferida de novo depois de limpa). */
+    public static function siteChatMessage(): Schema
+    {
+        return Z::object([
+            'text' => Z::string('Escreva a mensagem.')->max(4000, 'A mensagem passa de 1.000 caracteres.'),
+            'website' => Z::any()->optional(),
+        ]);
     }
 
     public static function assistant(): Schema

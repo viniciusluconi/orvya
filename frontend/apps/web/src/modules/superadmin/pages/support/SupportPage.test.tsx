@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FeedbackProvider } from '@orvya/ui';
 import { api, ApiError } from '@/lib/api';
 import SupportPage, { lastSeq, mergeThread } from './SupportPage';
-import type { InItem, OutItem, SupportDetail, SupportList, SupportRow, SupportThread } from './types';
+import { firstName, type AssistantStatus, type InItem, type OutItem, type SupportDetail, type SupportList, type SupportRow, type SupportThread } from './types';
 import { WaText } from './wa';
 
 const auth = vi.hoisted(() => ({ features: { support: true } as Record<string, boolean>, role: 'SUPER_ADMIN' }));
@@ -46,14 +46,29 @@ const outbound = (seq: string, text: string, extra: Partial<OutItem> = {}): OutI
 const THREAD: SupportThread = { conversation: DETAIL, counts: COUNTS, items: [inbound('1', 'Oi, preciso de ajuda'), outbound('2', 'Obrigado pela avaliação!')], hasMore: false, since: '2026-11-13T12:00:00.000Z' };
 const LIST: SupportList = { conversations: [ROW], more: false, counts: COUNTS, quickReplies: [{ shortcut: 'oi', text: 'Olá, {nome}! Como posso ajudar?' }], hours: 'dias úteis, das 9h às 18h', channel: { ready: true, reason: null } };
 
+// Chat do site: e-mail no lugar do celular, sem janela, modelos, botões, arquivos nem o assistente de IA.
+const SITE_ROW: SupportRow = {
+  ...ROW, id: 's1', channel: 'SITE', title: 'Joana Lima', phone: null, email: 'joana@exemplo.com.br', preview: 'Quero saber dos planos', unread: 0,
+  mode: 'HUMAN', waiting: true, tenants: [],
+};
+const SITE_DETAIL: SupportDetail = {
+  ...SITE_ROW,
+  contact: { id: 'k2', name: 'Joana Lima', nameSource: null, saved: null, profileName: null, number: null, phone: null, bsuid: null, username: null, email: 'joana@exemplo.com.br' },
+  user: null, verifiedUser: null, windowEndsAt: null, handoffReason: 'Chat do site (sem assistente de IA)', handoffAt: '2026-11-13T12:00:00.000000Z', openedAt: '2026-11-13T12:00:00.000000Z', closedAt: null,
+  awaitingRating: false, ratingComment: null, channelReady: true, channelReason: null, replyBlocked: null,
+  capabilities: { windowHours: null, templates: false, buttons: false, media: {}, maxText: 1000, assistant: false },
+  site: { page: '/precos', present: true },
+};
+const ASSISTANT: AssistantStatus = { enabled: true, ready: true, issues: [], paused: false, active: true, model: 'claude-opus-5-5', modelLabel: 'Claude Opus 5.5', effort: 'medium', dailyBudgetUsd: 5, spentToday: 0 };
+
 function Location() {
   const location = useLocation();
   return <output aria-label="Endereço">{location.pathname}{location.search}</output>;
 }
 
-function renderPage(path = '/superadmin/support', thread: SupportThread = THREAD) {
+function renderPage(path = '/superadmin/support', thread: SupportThread = THREAD, list: SupportList = LIST) {
   const get = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
-    if (url === '/superadmin/support/conversations') return LIST as never;
+    if (url === '/superadmin/support/conversations') return list as never;
     if (url === '/superadmin/support/conversations/c1') return thread as never;
     throw new Error(`consulta inesperada: ${url}`);
   });
@@ -196,12 +211,59 @@ describe('Super Admin › Atendimento', () => {
     expect((box as HTMLTextAreaElement).value).toBe('Olá, Maria! Como posso ajudar?');
   });
 
+  it('a lista diz o canal de cada conversa, e no site o atendimento automático nunca é o assistente de IA', async () => {
+    renderPage('/superadmin/support', THREAD, { ...LIST, conversations: [ROW, SITE_ROW, { ...SITE_ROW, id: 's2', title: 'Pedro Alves', mode: 'AI', waiting: false }], assistant: ASSISTANT });
+    const list = within(await screen.findByRole('list', { name: 'Conversas' }));
+    const whatsapp = within(list.getByRole('button', { name: /Maria Silva/ }));
+    expect(whatsapp.getByText('WhatsApp')).toBeTruthy();
+    expect(whatsapp.getByText('Assistente de IA')).toBeTruthy();
+    const site = within(list.getByRole('button', { name: /Joana Lima/ }));
+    expect(site.getByText('Site')).toBeTruthy();
+    expect(site.getByText('Aguardando a equipe')).toBeTruthy();
+    const automatic = within(list.getByRole('button', { name: /Pedro Alves/ }));
+    expect(automatic.getByText('Automático')).toBeTruthy();
+    expect(automatic.queryByText('Assistente de IA')).toBeNull();
+  });
+
+  it('conversa do chat do site: e-mail no lugar do celular, a página, só texto e sem a janela de 24 h', async () => {
+    const thread: SupportThread = { ...THREAD, conversation: { ...SITE_DETAIL, id: 'c1' }, items: [inbound('1', 'Quero saber dos planos')] };
+    renderPage('/superadmin/support?conversation=c1', thread, { ...LIST, conversations: [{ ...SITE_ROW, id: 'c1' }] });
+    const view = await conversation();
+    expect(await view.findByText('Quero saber dos planos')).toBeTruthy();
+    expect(view.getByText('joana@exemplo.com.br')).toBeTruthy();
+    expect(view.getByText('Site')).toBeTruthy();
+    expect(view.getByText('/precos')).toBeTruthy();
+    expect(view.getByText('Com o chat aberto agora')).toBeTruthy();
+    expect(view.getByText('E-mail informado no chat, sem confirmação')).toBeTruthy();
+    expect(view.queryByText(/Janela de 24 h/)).toBeNull();
+    // No "+", só as respostas rápidas: sem arquivos nem modelos.
+    fireEvent.click(view.getByRole('button', { name: 'Anexar' }));
+    expect(await screen.findByRole('menuitem', { name: /Respostas rápidas/ })).toBeTruthy();
+    expect(screen.getAllByRole('menuitem')).toHaveLength(1);
+    fireEvent.keyDown(screen.getByRole('menuitem', { name: /Respostas rápidas/ }), { key: 'Escape' });
+    // Encerrar no site não pede nota: a pessoa vê o aviso de encerramento.
+    fireEvent.click(view.getByRole('button', { name: 'Mais ações para Joana Lima' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Encerrar atendimento' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Encerrar o atendimento?' });
+    expect(within(confirm).getByText(/A pessoa vê no chat do site o aviso de que o atendimento foi encerrado/)).toBeTruthy();
+  });
+
   it('o suporte só lê quando não responde no Atendimento', async () => {
     auth.role = 'NONE';
     renderPage('/superadmin/support?conversation=c1');
     expect(await (await conversation()).findByText('Somente leitura: o seu acesso não responde no Atendimento.')).toBeTruthy();
     expect((await conversation()).queryByRole('textbox', { name: 'Resposta' })).toBeNull();
     expect((await conversation()).queryByRole('button', { name: /Assumir/ })).toBeNull();
+  });
+});
+
+describe('nome para as respostas rápidas', () => {
+  it('usa o primeiro nome, nunca o número, o nome de usuário nem o e-mail do chat do site', () => {
+    expect(firstName('Maria Silva')).toBe('Maria');
+    expect(firstName('+55 45 99182-7364')).toBeNull();
+    expect(firstName('@mariasouza')).toBeNull();
+    expect(firstName('joana@exemplo.com.br')).toBeNull();
+    expect(firstName('Sem número')).toBeNull();
   });
 });
 

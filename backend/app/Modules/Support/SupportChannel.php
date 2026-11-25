@@ -6,10 +6,10 @@ use App\Models\SupportConversation;
 use App\Models\SupportMessage;
 
 /**
- * O que cada canal do atendimento fornece ao núcleo (WhatsApp agora; site e app depois): a entrega das mensagens, o
- * formato do texto, o que ele sabe fazer (janela de atendimento, modelos aprovados, botões, arquivos), a seção do
- * prompt com as regras do canal e o histórico para o modelo (fase 2). O núcleo cuida do resto: conversas, contatos,
- * linha do tempo, quem atende, ciclo do atendimento e avisos à equipe.
+ * O que cada canal do atendimento fornece ao núcleo (WhatsApp e o chat do site; o app depois): a entrega das
+ * mensagens, o formato do texto, o que ele sabe fazer (janela de atendimento, modelos aprovados, botões, arquivos e se
+ * o assistente de IA pode responder), a seção do prompt com as regras do canal e o histórico para o modelo (fase 2). O
+ * núcleo cuida do resto: conversas, contatos, linha do tempo, quem atende, ciclo do atendimento e avisos à equipe.
  *
  * As entregas nunca assumem a conversa nem conferem quem envia: isso é do núcleo (SupportConversationsService::claim).
  * Toda entrega grava a mensagem na linha do tempo, inclusive quando a Meta (ou outro provedor) recusa: o registro
@@ -32,7 +32,10 @@ interface SupportChannel
     public function unavailableReason(): ?string;
 
     /**
-     * @return array{windowHours: int|null, templates: bool, buttons: bool, media: array<string, array{label: string, maxMb: int, accept: string}>, maxText: int}
+     * `assistant`: o assistente de IA pode responder neste canal (no site, não: lá só a equipe e as respostas
+     * automáticas sem IA).
+     *
+     * @return array{windowHours: int|null, templates: bool, buttons: bool, media: array<string, array{label: string, maxMb: int, accept: string}>, maxText: int, assistant: bool}
      */
     public function capabilities(): array;
 

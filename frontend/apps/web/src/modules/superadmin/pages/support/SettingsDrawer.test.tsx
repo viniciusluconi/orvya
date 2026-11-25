@@ -1,0 +1,87 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { FeedbackProvider } from '@orvya/ui';
+import { api } from '@/lib/api';
+import { SettingsDrawer } from './SettingsDrawer';
+import type { SupportSettings } from './types';
+
+const auth = vi.hoisted(() => ({ features: { support: true, siteChat: true } as Record<string, boolean> }));
+vi.mock('@/lib/auth', () => ({
+  useMe: () => ({ user: { id: 'me', name: 'Ana', platformRole: 'SUPER_ADMIN', platformAreas: ['CLIENTS', 'PLATFORM'], isPrimarySuperAdmin: false }, memberships: [], features: auth.features }),
+}));
+
+const clients: QueryClient[] = [];
+afterEach(() => {
+  cleanup();
+  clients.splice(0).forEach((client) => client.clear());
+  vi.restoreAllMocks();
+  auth.features = { support: true, siteChat: true };
+});
+
+const SITE_CHAT = { enabled: false, days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00', timezone: 'America/Sao_Paulo', online: false };
+const SETTINGS: SupportSettings = { hours: 'dias úteis, das 9h às 18h', defaultHours: 'dias úteis, das 9h às 18h', retentionDays: 365, supportEmail: 'suporte@orvya.net', siteChat: SITE_CHAT };
+
+function renderDrawer(settings: SupportSettings = SETTINGS, canEdit = true) {
+  vi.spyOn(api, 'get').mockResolvedValue(settings as never);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  clients.push(client);
+  const onClose = vi.fn();
+  render(<QueryClientProvider client={client}><MemoryRouter><FeedbackProvider><SettingsDrawer canEdit={canEdit} onClose={onClose} /></FeedbackProvider></MemoryRouter></QueryClientProvider>);
+  return { onClose };
+}
+
+const drawer = async () => within(await screen.findByRole('dialog', { name: 'Ajustes do atendimento' }));
+
+describe('Atendimento › Ajustes › Chat do site', () => {
+  it('sem a chave do servidor, a seção não aparece e salvar manda só o horário', async () => {
+    auth.features = { support: true };
+    const put = vi.spyOn(api, 'put').mockResolvedValue(SETTINGS as never);
+    renderDrawer();
+    const dialog = await drawer();
+    await dialog.findByLabelText('Horário da equipe');
+    expect(dialog.queryByText('Chat do site')).toBeNull();
+    expect(dialog.queryByRole('switch')).toBeNull();
+    fireEvent.click(dialog.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/superadmin/support/settings', { hours: null }));
+  });
+
+  it('ligar pede a confirmação e salva os dias e o horário da equipe no chat', async () => {
+    const put = vi.spyOn(api, 'put').mockResolvedValue({ ...SETTINGS, siteChat: { ...SITE_CHAT, enabled: true, days: [1, 2, 3, 4, 5, 6], end: '17:30', online: true } } as never);
+    const { onClose } = renderDrawer();
+    const dialog = await drawer();
+    expect(await dialog.findByText('Chat do site')).toBeTruthy();
+    expect(dialog.getByText('Agora').nextSibling?.textContent).toBe('Desligado');
+    fireEvent.click(dialog.getByRole('switch', { name: /Atender pelo chat do site/ }));
+    fireEvent.click(dialog.getByRole('checkbox', { name: 'Sáb' }));
+    fireEvent.change(dialog.getByLabelText('Termina às'), { target: { value: '17:30' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Salvar' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Ligar o chat do site?' });
+    expect(within(confirm).getByText(/sem o assistente de IA/)).toBeTruthy();
+    expect(put).not.toHaveBeenCalled();
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Ligar o chat' }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/superadmin/support/settings', { hours: null, siteChat: { enabled: true, days: [1, 2, 3, 4, 5, 6], start: '09:00', end: '17:30' } }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it('sem nenhum dia ou com o fim antes do começo, não salva e mostra o erro no campo', async () => {
+    const put = vi.spyOn(api, 'put');
+    renderDrawer({ ...SETTINGS, siteChat: { ...SITE_CHAT, enabled: true, days: [1] } });
+    const dialog = await drawer();
+    fireEvent.click(await dialog.findByRole('checkbox', { name: 'Seg' }));
+    fireEvent.change(dialog.getByLabelText('Termina às'), { target: { value: '08:00' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Salvar' }));
+    expect(await dialog.findByText('Escolha pelo menos um dia.')).toBeTruthy();
+    expect(dialog.getByText('O fim do horário precisa ser depois do começo.')).toBeTruthy();
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it('ligado e no horário, diz que o site mostra a equipe disponível; sem platform.write, só leitura', async () => {
+    renderDrawer({ ...SETTINGS, siteChat: { ...SITE_CHAT, enabled: true, online: true } }, false);
+    const dialog = await drawer();
+    expect(await dialog.findByText('No horário: o site mostra a equipe disponível')).toBeTruthy();
+    expect((dialog.getByRole('switch', { name: /Atender pelo chat do site/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect((dialog.getByRole('button', { name: 'Salvar' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});

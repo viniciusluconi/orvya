@@ -223,7 +223,10 @@ class SupportContactsService
         return true;
     }
 
-    /** Nome para as telas, como na agenda do celular. */
+    /**
+     * Nome para as telas, como na agenda do celular. O contato do chat do site (sem número) tem o nome que o visitante
+     * informou (`nameSource` vazio) ou, sem ele, o e-mail.
+     */
     public static function title(SupportContact $c, ?User $user = null): string
     {
         if ($c->nameSource === 'MANUAL' && $c->name) {
@@ -241,8 +244,11 @@ class SupportContactsService
         if ($c->phone) {
             return Phone::formatE164($c->phone);
         }
+        if ($c->username) {
+            return '@'.$c->username;
+        }
 
-        return $c->username ? '@'.$c->username : 'Sem número';
+        return ! $c->bsuid && $c->email ? $c->email : 'Sem número';
     }
 
     // ---------------------------------------------------------------- agenda da Nova conversa
