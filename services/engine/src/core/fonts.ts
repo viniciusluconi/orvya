@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import PDFDocument from 'pdfkit';
 
-/** Faces da Akzidenz Grotesk registradas no documento, pelo nome usado em `doc.font()`. */
+/** Faces da Roboto registradas no documento, pelo nome usado em `doc.font()`. */
 export interface BrandFaces {
   regular: string;
   italic: string;
@@ -11,34 +11,33 @@ export interface BrandFaces {
 }
 
 /**
- * Akzidenz Grotesk (Berthold), a fonte única da identidade visual, em public/fonts: os TrueType da Roman e da Bold, lidos
- * direto pelo PDFKit e embutidos em subconjunto. Roman no texto e nos títulos e Bold nos destaques e cabeçalhos de
- * tabela; a família não tem itálicas, e o itálico usa o mesmo desenho reto. Cobrem travessões, §, º, ª, reticências e os
- * acentos do português; não têm o sinal de menos tipográfico (−), setas, ○ nem ✓.
+ * Roboto, a fonte única da identidade visual, em public/fonts (licença OFL ao lado): Regular 400 no texto e nos títulos,
+ * SemiBold 600 nos destaques e cabeçalhos de tabela e as itálicas dos dois pesos, lidos direto pelo PDFKit e embutidos em
+ * subconjunto. Cobrem o sinal de menos tipográfico, travessões, §, º, ª, reticências e os acentos do português.
  */
 const FILES = {
-  regular: 'AkzidenzGrotesk-Roman.ttf',
-  italic: 'AkzidenzGrotesk-Roman.ttf',
-  semibold: 'AkzidenzGrotesk-Bold.ttf',
-  semiboldItalic: 'AkzidenzGrotesk-Bold.ttf',
+  regular: 'Roboto-Regular.ttf',
+  italic: 'Roboto-Italic.ttf',
+  semibold: 'Roboto-SemiBold.ttf',
+  semiboldItalic: 'Roboto-SemiBoldItalic.ttf',
 } as const;
 
 export const FONT_DIR = join(process.cwd(), 'public/fonts');
 export const fontPath = (face: keyof typeof FILES) => join(FONT_DIR, FILES[face]);
 
 /** Nome da fonte indicado nos DOCX e nas planilhas XLSX (onde não estiver instalada, o editor usa a de substituição). */
-export const FONT_NAME = 'Akzidenz Grotesk';
+export const FONT_NAME = 'Roboto';
 
-/** Registra a Akzidenz Grotesk no documento; sem os arquivos, o PDFKit falha em vez de trocar de fonte. */
+/** Registra a Roboto no documento; sem os arquivos, o PDFKit falha em vez de trocar de fonte. */
 export function brandFonts(doc: PDFKit.PDFDocument): BrandFaces {
-  doc.registerFont('AkzidenzGrotesk', fontPath('regular'));
-  doc.registerFont('AkzidenzGrotesk-Italic', fontPath('italic'));
-  doc.registerFont('AkzidenzGrotesk-Bold', fontPath('semibold'));
-  doc.registerFont('AkzidenzGrotesk-BoldItalic', fontPath('semiboldItalic'));
-  return { regular: 'AkzidenzGrotesk', italic: 'AkzidenzGrotesk-Italic', semibold: 'AkzidenzGrotesk-Bold', semiboldItalic: 'AkzidenzGrotesk-BoldItalic', heading: 'AkzidenzGrotesk' };
+  doc.registerFont('Roboto', fontPath('regular'));
+  doc.registerFont('Roboto-Italic', fontPath('italic'));
+  doc.registerFont('Roboto-SemiBold', fontPath('semibold'));
+  doc.registerFont('Roboto-SemiBoldItalic', fontPath('semiboldItalic'));
+  return { regular: 'Roboto', italic: 'Roboto-Italic', semibold: 'Roboto-SemiBold', semiboldItalic: 'Roboto-SemiBoldItalic', heading: 'Roboto' };
 }
 
-/** Gera um PDF com o PDFKit tendo a Akzidenz Grotesk como fonte padrão do documento e devolve o arquivo pronto. */
+/** Gera um PDF com o PDFKit tendo a Roboto como fonte padrão do documento e devolve o arquivo pronto. */
 export function brandPdf(options: PDFKit.PDFDocumentOptions, draw: (doc: PDFKit.PDFDocument, F: BrandFaces) => void): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ ...options, font: fontPath('regular') });

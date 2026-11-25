@@ -31,6 +31,10 @@ WORKDIR /app
 COPY --from=prod-deps /repo/services/engine/node_modules ./node_modules
 COPY --from=build /repo/services/engine/dist ./dist
 COPY services/engine/public ./public
+# A Roboto dos PDFs também instalada no sistema: o LibreOffice converte os DOCX gerados pelo Orvya (que indicam a
+# Roboto como fonte padrão) sem trocar de fonte; o build falha se ela não ficar disponível.
+RUN mkdir -p /usr/local/share/fonts/orvya && cp /app/public/fonts/Roboto-*.ttf /usr/local/share/fonts/orvya/ \
+ && fc-cache -f /usr/local/share/fonts/orvya && fc-list | grep -q 'Roboto'
 # O código roda como `node` e precisa ler o que veio do contexto do Windows com permissões restritas.
 RUN chmod -R a+rX /app && test -r /app/dist/main.js
 USER node

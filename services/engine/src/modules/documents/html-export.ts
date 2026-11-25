@@ -3,7 +3,7 @@ import PDFDocument from 'pdfkit';
 import { brandFonts, FONT_NAME, fontPath, type BrandFaces } from '../../core/fonts';
 import { tokenValues } from '../../core/tokens';
 
-// Conversão do HTML (já sanitizado por cleanHtml) dos documentos padrão para PDF (pdfkit) e DOCX (docx), em Akzidenz Grotesk.
+// Conversão do HTML (já sanitizado por cleanHtml) dos documentos padrão para PDF (pdfkit) e DOCX (docx), em Roboto.
 // Suporta o subconjunto produzido pelo RichTextEditor: parágrafos, títulos, negrito/itálico/sublinhado/tachado, listas,
 // quebras de linha, alinhamento e tabelas simples (células separadas por " | ").
 

@@ -4,8 +4,8 @@ import { brandFonts, fontPath } from '../../core/fonts';
 import { tokenValues } from '../../core/tokens';
 import type { ColumnKey, Sheet, SheetColumn } from '@orvya/shared/calc/presentation/sheet';
 
-// Planilha de débitos em A4 retrato no design system do Orvya (docs/identidade-visual): Akzidenz Grotesk Roman no título e
-// no texto (Bold nos destaques) com algarismos tabulares, Marinho e Grafite, painel dos parâmetros no fundo de campo, tabela com o cabeçalho sem caixa
+// Planilha de débitos em A4 retrato no design system do Orvya (docs/identidade-visual): Roboto Regular no título e
+// no texto (SemiBold nos destaques) com algarismos tabulares, Marinho e Grafite, painel dos parâmetros no fundo de campo, tabela com o cabeçalho sem caixa
 // alta, bordas #DCDCDC e divisórias #E8E8E8, números à direita, resumo à direita com o total em Bruma e rodapé paginado.
 
 const C = {
@@ -48,8 +48,8 @@ export function renderCalculationPdf(sheet: Sheet, user: string): Promise<Buffer
     doc.on('error', reject);
 
     const F = brandFonts(doc);
-    // A Akzidenz Grotesk não tem o sinal de menos tipográfico (−): negativos e o "(−)" do resumo usam o hífen.
-    const plain = (s: string) => s.replace(/−/g, '-');
+    // Negativos com o sinal de menos tipográfico da Roboto, que alinha com os algarismos tabulares.
+    const plain = (s: string) => s.replace(/(^|\s)-(?=\d)/g, '$1−');
     const numeric: PDFKit.Mixins.OpenTypeFeatures[] = ['tnum'];
     type Style = { font: string; size: number; color?: string; width?: number; align?: 'left' | 'right' | 'center'; tabular?: boolean };
     const write = (s: string, x: number, y: number, o: Style) => {
