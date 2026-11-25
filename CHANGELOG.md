@@ -1,5 +1,15 @@
 # Histórico de versões
 
+## [1.7.2] — 25/11/2026
+
+### Notas da revisão
+
+...
+
+### Alterações realizadas
+
+- ...
+
 ## [1.7.1] — 24/11/2026
 
 ### Notas da revisão
@@ -43,6 +53,11 @@ Na publicação, há migração: a tabela das análises com IA, a opção no esc
 - [App] Ícones de fechar (X) e de busca (lupa) com peso 600
 - [App] Checkbox da lista de processos com o mesmo recuo da borda das demais listas, como em Contatos
 - [App] Logo centralizado acima dos campos nas telas de acesso (login, cadastro, recuperação de senha e convite), também no computador
+- [App] Andamentos do processo num quadro com borda e cantos arredondados, como as listas, na aba Andamentos, na página de andamentos e nos Últimos andamentos da capa
+- [App] Todas as listas com o mesmo quadro (borda externa e cantos de 8 px, também dentro de cartões e modais), o mesmo recuo das linhas, 16 px entre o checkbox e o conteúdo e os ícones no centro da altura da linha
+- [App] Botão primário azul sem a borda externa
+- [App] Listas de seleção abertas no menu compartilhado do app (o mesmo do Adicionar), com a opção atual marcada, no lugar da lista do navegador; no celular e no tablet, continua a lista do aparelho
+- [App] Mural de notícias das telas de acesso sem as notas das versões e com 18 novidades dos módulos e funções do Orvya, com as datas em que cada recurso chegou ao app (migration `2026_11_25_120000_publish_module_news`)
 - [App] Exportar CSV e Configurações do ODSign como os botões só de ícone do cabeçalho do app
 - Roboto na pilha de fontes dos e-mails e e-mails no desenho do app: cartão, quadros e botão com 8 px de raio e o botão principal em 12 px, semibold e caixa alta, como os botões com fundo
 - Super Admin com a nova fonte, os cinzas, o foco, os ícones e os controles do Astrea
