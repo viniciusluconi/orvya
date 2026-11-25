@@ -26,11 +26,15 @@ export type ChatAuthor = 'VISITOR' | 'TEAM' | 'ASSISTANT' | 'SYSTEM';
 export interface ChatMessage { id: string; seq: number; author: ChatAuthor; text: string; at: string }
 
 /** `GET /support/chat/status`. `phone`: o último telefone do chat ou o celular do perfil, só com dígitos. */
-export interface ChatStatus { enabled: boolean; online: boolean; hours: string; assistant: boolean; open: boolean; phone: string | null }
+/** `preview`: a equipe da plataforma no próprio escritório vê o painel, mas não começa nem envia atendimento. */
+export interface ChatStatus { enabled: boolean; online: boolean; hours: string; assistant: boolean; open: boolean; phone: string | null; preview: boolean }
 /** `POST /support/chat`. */
 export interface ChatStarted { status: 'open' | 'closed'; online: boolean; messages: ChatMessage[] }
 /** `GET /support/chat/messages?after=`. */
 export interface ChatPoll extends ChatStarted { typing: boolean }
+
+/** Resposta da prévia da equipe da plataforma ao tentar enviar. */
+export const PREVIEW_NOTICE = 'Prévia da equipe do Orvya: a mensagem não é enviada.';
 
 const AUTHORS: ChatAuthor[] = ['VISITOR', 'TEAM', 'ASSISTANT', 'SYSTEM'];
 
@@ -48,6 +52,7 @@ export function normalizeStatus(raw: Partial<ChatStatus> | null | undefined): Ch
     assistant: raw?.assistant === true,
     open: raw?.open === true,
     phone: typeof raw?.phone === 'string' && raw.phone.trim() ? raw.phone.trim() : null,
+    preview: raw?.preview === true,
   };
 }
 

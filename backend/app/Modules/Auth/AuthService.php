@@ -447,9 +447,10 @@ class AuthService
         if ($user->platformRole === 'NONE' && ($session?->kind ?? 'APP') === 'APP' && app(OutreachSettings::class)->active()) {
             $features['whatsappNotices'] = true;
         }
-        // Chat de suporte dentro do app (o ícone no canto, docs/modulos/atendimento-whatsapp.md): só para a própria
-        // pessoa de escritório, sem impersonação, com o chat do site e a chave `app` ligados nos ajustes do Atendimento.
-        if ($user->platformRole === 'NONE' && ($session?->kind ?? 'APP') === 'APP' && ! $session?->impersonatedBy && app(SiteChatSettings::class)->appEnabled()) {
+        // Chat de suporte dentro do app (o ícone no canto, docs/modulos/atendimento-whatsapp.md): para a própria pessoa,
+        // sem impersonação, com o chat do site e a chave `app` ligados nos ajustes do Atendimento. A equipe da plataforma
+        // o vê só no próprio escritório, como prévia: o painel abre, mas nada é enviado (`preview` no status do chat).
+        if (($user->platformRole === 'NONE' || $office) && ($session?->kind ?? 'APP') === 'APP' && ! $session?->impersonatedBy && app(SiteChatSettings::class)->appEnabled()) {
             $features['supportChat'] = true;
         }
         $isPrimary = $install?->firstSuperAdminId === $user->id;

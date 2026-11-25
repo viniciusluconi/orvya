@@ -240,14 +240,15 @@ class SiteChatService
 
     /**
      * Situação para o ícone do app: ligado, equipe no horário, o horário em texto, a IA, se o usuário tem atendimento
-     * aberto e o telefone a sugerir (o último informado no chat ou o celular do perfil).
+     * aberto, o telefone a sugerir (o último informado no chat ou o celular do perfil) e se é a prévia da equipe da
+     * plataforma (sem atendimento: o painel não começa nem envia).
      *
-     * @return array{enabled: bool, online: bool, hours: string, assistant: bool, open: bool, phone: string|null}
+     * @return array{enabled: bool, online: bool, hours: string, assistant: bool, open: bool, phone: string|null, preview: bool}
      */
-    public function appStatus(User $user): array
+    public function appStatus(User $user, bool $preview = false): array
     {
         $enabled = $this->settings->appEnabled();
-        $c = $enabled ? $this->appConversation($user->id) : null;
+        $c = $enabled && ! $preview ? $this->appConversation($user->id) : null;
         $saved = $c && is_array($c->origin) && is_string($c->origin['phone'] ?? null) ? $c->origin['phone'] : null;
 
         return [
@@ -257,6 +258,7 @@ class SiteChatService
             'assistant' => $enabled && $this->settings->assistantActive(),
             'open' => $c !== null && $c->closedAt === null,
             'phone' => $saved ?? ($user->phone ? Phone::e164($user->phone) : null),
+            'preview' => $preview,
         ];
     }
 

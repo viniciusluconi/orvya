@@ -4,7 +4,7 @@ import {
   sendGate, statusLine, textError, type ChatMessage, type ChatStatus,
 } from './chat';
 
-const STATUS: ChatStatus = { enabled: true, online: false, hours: 'dias úteis, das 8h às 18h', assistant: false, open: false, phone: null };
+const STATUS: ChatStatus = { enabled: true, online: false, hours: 'dias úteis, das 8h às 18h', assistant: false, open: false, phone: null, preview: false };
 const msg = (id: string, seq: number, author: ChatMessage['author'] = 'TEAM'): ChatMessage => ({ id, seq, author, text: id, at: '2026-11-25T12:00:00Z' });
 
 describe('chat de suporte: regras', () => {

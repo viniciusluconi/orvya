@@ -332,7 +332,7 @@ class SupportSiteChatTest extends TestCase
         $this->enable();
         $sa = $this->createSuperAdmin();
         ['conversation' => $c] = $this->startChat(['account' => 'trial', 'phone' => '(45) 99999-1234']);
-        $this->assertSame(['page' => '/precos', 'account' => 'trial', 'phone' => '5545999991234'], $c->origin, 'o telefone em E.164, só com dígitos');
+        $this->assertEquals(['page' => '/precos', 'account' => 'trial', 'phone' => '5545999991234'], $c->origin, 'o telefone em E.164, só com dígitos');
         $this->assertNull(SupportContact::admin()->findOrFail($c->contactId)->phone, 'o telefone do contato é a chave do WhatsApp: fica só na origem');
 
         $detail = $sa['client']->get("/superadmin/support/conversations/{$c->id}")->assertOk()->json('conversation.site');
@@ -346,7 +346,7 @@ class SupportSiteChatTest extends TestCase
 
         // Outro país só com "+"; sem conta nem telefone (a versão anterior do site), a origem fica só com a página.
         ['conversation' => $abroad] = $this->startChat(['account' => 'none', 'phone' => '+351 912 345 678', 'email' => 'pt@exemplo.com.br'], '2001:db8:1::'.dechex(random_int(1, 0xFFFF)));
-        $this->assertSame(['page' => '/precos', 'account' => 'none', 'phone' => '351912345678'], $abroad->origin);
+        $this->assertEquals(['page' => '/precos', 'account' => 'none', 'phone' => '351912345678'], $abroad->origin);
         ['conversation' => $old] = $this->startChat(['email' => 'antigo@exemplo.com.br'], '2001:db8:2::'.dechex(random_int(1, 0xFFFF)));
         $this->assertSame(['page' => '/precos'], $old->origin);
 
@@ -368,8 +368,17 @@ class SupportSiteChatTest extends TestCase
         $sa = $this->createSuperAdmin();
         $sa['client']->put('/superadmin/support/settings', ['siteChat' => ['app' => true]])->assertOk()->assertJsonPath('siteChat.app', true);
         $this->assertTrue((bool) $member->get('/auth/me')->json('features.supportChat'));
-        $this->assertNull($sa['client']->get('/auth/me')->json('features.supportChat'), 'a equipe da plataforma não usa o chat do app');
+        $this->assertNull($sa['client']->get('/auth/me')->json('features.supportChat'), 'fora de um escritório, a equipe da plataforma não vê o chat do app');
         $sa['client']->get('/support/chat/status')->assertNotFound();
+
+        // No próprio escritório, a equipe da plataforma vê o painel como prévia: lê o status, mas não começa nem envia.
+        $own = $this->createTenantWithOwner();
+        User::admin()->where('id', $own['user']->id)->update(['platformRole' => 'SUPER_ADMIN']);
+        $this->assertTrue((bool) $own['client']->get('/auth/me')->json('features.supportChat'));
+        $this->assertSame([true, false], [$own['client']->get('/support/chat/status')->assertOk()->json('preview'), $own['client']->get('/support/chat/status')->json('open')]);
+        $own['client']->post('/support/chat', ['phone' => '45999991234', 'message' => 'Oi'])->assertNotFound();
+        $own['client']->post('/support/chat/messages', ['text' => 'Oi'])->assertNotFound();
+        $this->assertFalse($member->get('/support/chat/status')->json('preview'));
 
         // O chat no app é o mesmo canal: com o chat do site desligado, ele também some.
         $sa['client']->put('/superadmin/support/settings', ['siteChat' => ['enabled' => false]])->assertOk();
@@ -384,7 +393,7 @@ class SupportSiteChatTest extends TestCase
         ['client' => $member, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
 
         $status = $member->get('/support/chat/status')->assertOk()->json();
-        $this->assertSame(['enabled', 'online', 'hours', 'assistant', 'open', 'phone'], array_keys($status));
+        $this->assertSame(['enabled', 'online', 'hours', 'assistant', 'open', 'phone', 'preview'], array_keys($status));
         $this->assertSame([true, false], [$status['enabled'], $status['open']]);
         $member->get('/support/chat/messages')->assertNotFound()->assertJsonPath('error.code', 'CHAT_NOT_FOUND');
 
@@ -395,7 +404,7 @@ class SupportSiteChatTest extends TestCase
 
         $c = SupportConversation::admin()->where('channel', SiteChatChannel::KEY)->where('channelKey', SiteChatService::APP_KEY.$user->id)->firstOrFail();
         $this->assertNull($c->visitorTokenHash, 'no app, a sessão faz o papel do token');
-        $this->assertSame(['source' => 'app', 'page' => '/app/calendar', 'account' => 'client', 'phone' => '5545999991234', 'tenantId' => $tenant->id, 'tenantName' => $tenant->name], $c->origin);
+        $this->assertEquals(['source' => 'app', 'page' => '/app/calendar', 'account' => 'client', 'phone' => '5545999991234', 'tenantId' => $tenant->id, 'tenantName' => $tenant->name], $c->origin);
         $contact = SupportContact::admin()->findOrFail($c->contactId);
         $this->assertSame([$user->name, $user->email, $user->id, 'APP', 'USER', null], [$contact->name, $contact->email, $contact->userId, $contact->userLink, $contact->nameSource, $contact->phone]);
         $this->assertNull($c->verifiedUserId, 'a sessão do app não confirma a identidade para a IA: ações seguem pedindo o código');

@@ -13,9 +13,10 @@ use Illuminate\Http\Request;
 
 /**
  * Chat de suporte dentro do app (o ícone no canto, `/support/chat*`): o mesmo canal SITE do chat do site, para quem
- * está logado no app. Só a própria pessoa, de um escritório (fora da equipe da plataforma e sem impersonação), e só com
- * a chave `app` dos ajustes do chat do site; vale também com o escritório em modo leitura ou bloqueado, porque é por
- * aqui que a pessoa pede ajuda para regularizar.
+ * está logado no app. Só a própria pessoa, de um escritório (sem impersonação), e só com a chave `app` dos ajustes do
+ * chat do site; vale também com o escritório em modo leitura ou bloqueado, porque é por aqui que a pessoa pede ajuda para
+ * regularizar. A equipe da plataforma, no próprio escritório, só lê o status (`preview`): o painel abre como prévia e
+ * não começa nem envia atendimento.
  */
 #[NoTenant]
 #[AllowReadOnly]
@@ -25,7 +26,7 @@ class AppChatController extends Controller
 
     public function status()
     {
-        return $this->chat->appStatus($this->user());
+        return $this->chat->appStatus($this->user(preview: true), Ctx::get()->platformRole !== 'NONE');
     }
 
     public function start(Request $request)
@@ -55,11 +56,14 @@ class AppChatController extends Controller
         return $this->chat->appSend($user, $input);
     }
 
-    /** A própria pessoa, de escritório: a equipe da plataforma e a impersonação recebem 404, como rota que não existe. */
-    private function user(): User
+    /**
+     * A própria pessoa, de escritório: a impersonação recebe 404, como rota que não existe. A equipe da plataforma também,
+     * menos no status do próprio escritório (`$preview`), que alimenta a prévia do painel.
+     */
+    private function user(bool $preview = false): User
     {
         $ctx = Ctx::get();
-        if ($ctx->impersonatedBy || $ctx->platformRole !== 'NONE') {
+        if ($ctx->impersonatedBy || ($ctx->platformRole !== 'NONE' && ! ($preview && $ctx->tenantId))) {
             throw Errors::notFound();
         }
 

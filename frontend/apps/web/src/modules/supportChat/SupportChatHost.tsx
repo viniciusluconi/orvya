@@ -30,7 +30,7 @@ export default function SupportChatHost() {
   useEffect(() => {
     const root = document.documentElement;
     root.style.setProperty('--support-chat-clearance', CLEARANCE);
-    return () => root.style.removeProperty('--support-chat-clearance');
+    return () => { root.style.removeProperty('--support-chat-clearance'); };
   }, []);
 
   const show = () => {
@@ -38,10 +38,14 @@ export default function SupportChatHost() {
     setOpen(true);
     if (chat.phase === 'failed') void chat.retry();
   };
-  const close = useCallback(() => {
-    setOpen(false);
-    launcher.current?.focus();
-  }, []);
+  const close = useCallback(() => setOpen(false), []);
+  // O foco volta ao botão depois que o painel fecha: um foco pendente do painel (o campo da pergunta que acabou de
+  // aparecer) não fica num campo escondido.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !open) launcher.current?.focus();
+    wasOpen.current = open;
+  }, [open]);
 
   const label = open
     ? 'Fechar o chat de suporte'
@@ -73,7 +77,7 @@ export default function SupportChatHost() {
           open && 'max-[520px]:hidden',
         )}
       >
-        <Icon name={open ? 'keyboard_arrow_down' : 'chat'} size="lg" />
+        <Icon name={open ? 'angle-down' : 'comment-lines'} size="lg" />
         {!open && unread > 0 && (
           <span aria-hidden data-slot="support-chat-unread" className="pointer-events-none absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-background bg-destructive px-1 text-[11px] leading-none font-semibold text-(--identity-primary-foreground) tabular-nums">
             {unread > 9 ? '9+' : unread}

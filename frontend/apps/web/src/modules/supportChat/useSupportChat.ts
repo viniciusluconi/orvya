@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, errorMessage } from '@/lib/api';
 import { chatApi, isAborted, isChatDisabled, isChatNotFound } from './api';
 import {
-  ASSISTANT_WAIT, POLL_CLOSED, POLL_OPEN, cleanText, isMessage, mergeMessages, normalizeStatus, receivedNotice, sendGate, textError,
+  ASSISTANT_WAIT, POLL_CLOSED, POLL_OPEN, PREVIEW_NOTICE, cleanText, isMessage, mergeMessages, normalizeStatus, receivedNotice, sendGate, textError,
   type ChatMessage, type ChatStatus,
 } from './chat';
 
@@ -56,7 +56,7 @@ function writeSeen(user: string, seq: number) {
   try { localStorage.setItem(SEEN_KEY, JSON.stringify({ user, seq })); } catch { /* Sem armazenamento: as não lidas valem só nesta página. */ }
 }
 
-const OFF: ChatStatus = { enabled: false, online: false, hours: '', assistant: false, open: false, phone: null };
+const OFF: ChatStatus = { enabled: false, online: false, hours: '', assistant: false, open: false, phone: null, preview: false };
 
 /**
  * Estado do chat de suporte (fica no botão do canto, que é leve; o painel vem depois). Busca a situação ao montar e,
@@ -217,6 +217,7 @@ export function useSupportChat({ open, userId }: { open: boolean; userId: string
   const start = useCallback(async (phone: string, raw: string, bubbles: IntroBubble[]): Promise<StartProblem | null> => {
     const problem = check(raw);
     if (problem) return { field: 'message', message: problem };
+    if (statusRef.current?.preview) return { field: 'message', message: PREVIEW_NOTICE };
     const text = cleanText(raw);
     sent.current.push(Date.now());
     setPending(text);
@@ -253,6 +254,7 @@ export function useSupportChat({ open, userId }: { open: boolean; userId: string
   const send = useCallback(async (raw: string): Promise<string | null> => {
     const problem = check(raw);
     if (problem) return problem;
+    if (statusRef.current?.preview) return PREVIEW_NOTICE;
     const text = cleanText(raw);
     sent.current.push(Date.now());
     setPending(text);

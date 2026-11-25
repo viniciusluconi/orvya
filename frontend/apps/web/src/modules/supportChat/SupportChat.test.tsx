@@ -11,7 +11,7 @@ vi.mock('@/lib/auth', () => ({
   useMe: () => ({ user: { id: 'u1', name: 'Maria Souza', nickname: null, phone: auth.phone }, features: auth.features }),
 }));
 
-const STATUS: ChatStatus = { enabled: true, online: true, hours: 'dias úteis, das 8h às 18h', assistant: false, open: false, phone: null };
+const STATUS: ChatStatus = { enabled: true, online: true, hours: 'dias úteis, das 8h às 18h', assistant: false, open: false, phone: null, preview: false };
 const msg = (id: string, seq: number, author: ChatMessage['author'], text: string): ChatMessage => ({ id, seq, author, text, at: '2026-11-25T13:05:00.000Z' });
 
 // Sem animação: os pontinhos antes de cada pergunta não atrasam a conversa guiada.
@@ -64,12 +64,12 @@ describe('chat de suporte no app', () => {
     const button = await screen.findByRole('button', { name: 'Abrir o chat de suporte' });
     // Só o ícone, sem texto.
     expect(button.textContent).toBe('');
-    expect(button.querySelector('[data-icon="chat"]')).toBeTruthy();
+    expect(button.querySelector('[data-icon="comment-lines"]')).toBeTruthy();
     expect(button.getAttribute('aria-expanded')).toBe('false');
     const panel = await openPanel();
     expect(button.getAttribute('aria-expanded')).toBe('true');
     expect(button.getAttribute('aria-label')).toBe('Fechar o chat de suporte');
-    expect(button.querySelector('[data-icon="keyboard_arrow_down"]')).toBeTruthy();
+    expect(button.querySelector('[data-icon="angle-down"]')).toBeTruthy();
     expect(await panel.findByText('Equipe online')).toBeTruthy();
     // Esc fecha o painel e devolve o foco ao botão.
     fireEvent.keyDown(screen.getByRole('dialog', { name: 'Suporte Orvya' }), { key: 'Escape' });
@@ -111,6 +111,21 @@ describe('chat de suporte no app', () => {
     expect(bubble('Recebemos a sua mensagem.')?.dataset.from).toBe('support');
     expect(panel.getByRole('textbox', { name: 'Mensagem' })).toBeTruthy();
     expect(panel.queryByRole('textbox', { name: 'Telefone' })).toBeNull();
+  });
+
+  it('prévia da equipe do Orvya: percorre a conversa guiada, mas não envia nada', async () => {
+    const { post } = mockApi({ status: { ...STATUS, phone: '5545999991234', preview: true } });
+    render(<SupportChatHost />);
+    const panel = await openPanel();
+    expect(await panel.findByText('Olá, Maria! Qual é o melhor telefone para falarmos com você?')).toBeTruthy();
+    fireEvent.click(panel.getByRole('button', { name: '(45) 99999-1234' }));
+    expect(await panel.findByText('Obrigado! Em que podemos ajudar?')).toBeTruthy();
+    const message = panel.getByRole('textbox', { name: 'Mensagem' });
+    fireEvent.change(message, { target: { value: 'Testando a prévia' } });
+    fireEvent.keyDown(message, { key: 'Enter' });
+    expect(await panel.findByText('Prévia da equipe do Orvya: a mensagem não é enviada.')).toBeTruthy();
+    expect(post).not.toHaveBeenCalled();
+    expect((panel.getByRole('textbox', { name: 'Mensagem' }) as HTMLTextAreaElement).value).toBe('Testando a prévia');
   });
 
   it('sem o assistente virtual, avisa que recebeu a mensagem até a equipe responder', async () => {

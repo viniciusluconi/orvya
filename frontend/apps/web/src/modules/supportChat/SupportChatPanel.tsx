@@ -58,7 +58,7 @@ export default function SupportChatPanel({ chat, open, onClose, name, phone }: S
     >
       <header className="flex shrink-0 items-center gap-3 bg-linear-to-br from-(--identity-navy) to-(--identity-deep) px-4 py-3.5 text-(--identity-primary-foreground)">
         <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white/15">
-          <Icon name="support_agent" filled size="lg" />
+          <Icon name="user-headset" filled size="lg" />
         </span>
         <div className="min-w-0 flex-1">
           <h2 id={titleId} className="m-0 text-base leading-6 font-medium">Suporte Orvya</h2>
@@ -77,7 +77,7 @@ export default function SupportChatPanel({ chat, open, onClose, name, phone }: S
           onClick={onClose}
           className="flex size-9 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-reduce:transition-none"
         >
-          <Icon name="close" size="md" />
+          <Icon name="times" size="md" />
         </button>
       </header>
 
@@ -314,7 +314,7 @@ const FIELD = 'min-h-9.5 min-w-0 flex-1 border-0 bg-transparent py-2 text-sm lea
 const ERROR = 'm-0 px-3 text-xs text-destructive';
 
 function SendButton({ label, disabled }: { label: string; disabled?: boolean }) {
-  return <IconButton type="submit" label={label} variant="default" className="shrink-0 rounded-full" disabled={disabled}><Icon name="send" /></IconButton>;
+  return <IconButton type="submit" label={label} variant="default" className="shrink-0 rounded-full" disabled={disabled}><Icon name="paper-plane" /></IconButton>;
 }
 
 function PhoneForm({ inputRef, value, known, problem, disabled, onChange, onChoose, onSubmit }: {
@@ -426,8 +426,8 @@ function Unavailable({ failed, hours, onRetry }: { failed: boolean; hours: strin
         {failed ? 'Não foi possível abrir o chat agora.' : 'O chat está indisponível agora.'} Fale com a equipe pelo e-mail ou consulte a central de ajuda.
       </p>
       <ul className="m-0 flex list-none flex-col items-center gap-2 p-0">
-        <li><a href={`mailto:${SUPPORT_EMAIL}`} className={link}><Icon name="mail" size="sm" />{SUPPORT_EMAIL}</a></li>
-        <li><a href={siteUrl('/ajuda')} target="_blank" rel="noopener noreferrer" className={link}><Icon name="menu_book" size="sm" />Central de ajuda</a></li>
+        <li><a href={`mailto:${SUPPORT_EMAIL}`} className={link}><Icon name="envelope" size="sm" />{SUPPORT_EMAIL}</a></li>
+        <li><a href={siteUrl('/ajuda')} target="_blank" rel="noopener noreferrer" className={link}><Icon name="book-open" size="sm" />Central de ajuda</a></li>
       </ul>
       {hours && <p className="m-0 text-xs text-muted-foreground">Atendimento em {hours}.</p>}
       {failed && <Button variant="outline" size="sm" onClick={onRetry}>Tentar de novo</Button>}
