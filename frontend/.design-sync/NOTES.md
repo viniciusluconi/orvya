@@ -38,7 +38,7 @@ Projeto Claude Design: "Orvya UI" (`projectId` em config.json). Shape: package (
 
 ## Known render warns
 
-- `[FONT_MISSING] "-apple-system"`, `"BlinkMacSystemFont"` ou `"system-ui"`: são só as reservas da pilha (`'Akzidenz-Grotesk BE', -apple-system, BlinkMacSystemFont, system-ui, sans-serif`). A família principal, `Akzidenz-Grotesk BE`, é enviada em `fonts/` (TrueType Regular, Medium e Bold, com as itálicas). Legítimo (desde 24/11/2026 a Akzidenz-Grotesk BE é a fonte única, no lugar da Source Sans 3).
+- `[FONT_MISSING] "-apple-system"`, `"BlinkMacSystemFont"` ou `"system-ui"`: são só as reservas da pilha (`'Akzidenz Grotesk', -apple-system, BlinkMacSystemFont, system-ui, sans-serif`). A família principal, `Akzidenz Grotesk`, é enviada em `fonts/` (TrueType Light, Roman e Bold, sem itálicas). Legítimo (desde 24/11/2026 a Akzidenz Grotesk é a fonte única, no lugar da Source Sans 3).
 - `[TOKENS_MISSING]` (`--shell-top-offset`, `--shell-header-h`, `--sidebar-width`, `--skeleton-width`, `--type-color`, `--color-bg`, `--sidebar-width-icon`, …): variáveis do shell do app, definidas em runtime ou por tela. Não afetam os componentes sincronizados.
 - `[RENDER_THIN]` no Logo é falso positivo: o logotipo é um SVG sem texto (renderiza corretamente).
 - Cards básicos com warn `[RENDER_THIN]`/`[RENDER_ERRORS]` (Disclosure, Kpi, FilterSection; SearchBox/DescriptionList com erro no floor card): são cards básicos não escritos. Somem quando ganharem preview.

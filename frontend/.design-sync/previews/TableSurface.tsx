@@ -2,9 +2,10 @@ import { TableSurface } from '@orvya/ui';
 
 // TableSurface owns the <table> + caption; header/body rows are plain table
 // elements styled like the DS's own table parts (the same classes @orvya/ui uses).
-// Cabeçalho como o TableHead do design system: Akzidenz-Grotesk BE de 13 px em semibold, na cor do texto e sem caixa alta.
-const th = 'h-10 px-[var(--size-list-cell-padding)] first:pl-[var(--size-list-inset)] last:pr-[var(--size-list-inset)] text-left align-middle font-sans text-[13px] font-semibold whitespace-nowrap text-foreground';
-const td = 'px-[var(--size-list-cell-padding)] py-2 first:pl-[var(--size-list-inset)] last:pr-[var(--size-list-inset)] align-middle whitespace-nowrap';
+// Cabeçalho como o TableHead do design system (listas do Astrea): Akzidenz Grotesk de 12 px em semibold, caixa alta e Grafite.
+const th = 'h-11.5 px-[var(--size-list-cell-padding)] first:pl-[var(--size-list-inset)] last:pr-[var(--size-list-inset)] text-left align-middle font-sans text-xs font-semibold uppercase whitespace-nowrap text-muted-foreground';
+// Células com o respiro de 16 px do TableCell.
+const td = 'px-[var(--size-list-cell-padding)] py-4 first:pl-[var(--size-list-inset)] last:pr-[var(--size-list-inset)] align-middle whitespace-nowrap';
 // Divisória entre as linhas (`--divider`), como o TableRow.
 const tr = 'border-b border-divider transition-colors hover:bg-list-hover';
 

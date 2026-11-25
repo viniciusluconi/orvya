@@ -1,5 +1,5 @@
 // design-sync: compiles the app's real stylesheet (Tailwind v4 + shadcn preset +
-// @orvya/tokens + Akzidenz-Grotesk BE) into one static CSS file with its fonts,
+// @orvya/tokens + Akzidenz Grotesk) into one static CSS file with its fonts,
 // for the design-sync converter (cfg.cssEntry). Mirrors apps/web's production
 // build: same vite + @tailwindcss/vite, same root (apps/web, so automatic source
 // detection covers the app) and the same @source '../../packages/ui/src'.

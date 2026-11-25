@@ -126,13 +126,15 @@ const swatch = (v, label, utilName) => {
   const weights = [['font-normal', 400], ['font-medium', 500], ['font-semibold', 600], ['font-bold', 700]]
     .map(([c, w]) => { const u = util(c); return u ? `<div class="row"><div class="k"><code>${u}</code></div><div style="font-weight:${w}">Honorários contratuais · R$ 32.400,00</div></div>` : ''; }).join('');
   const roles = [
-    ['Título de página (PageHeader, font-heading)', 'font-family:var(--font-heading);font-size:var(--text-xl);font-weight:400;letter-spacing:-0.01em', 'Processos'],
-    ['Título de card/modal (font-heading)', 'font-family:var(--font-heading);font-size:var(--text-base);font-weight:400;letter-spacing:-0.01em', 'Adicionar tarefa'],
+    ['Título de página (PageHeader, font-heading)', 'font-family:var(--font-heading);font-size:var(--text-2xl);font-weight:400;letter-spacing:-0.01em', 'Processos'],
+    ['Título de modal (font-heading)', 'font-family:var(--font-heading);font-size:var(--text-2xl);font-weight:400;letter-spacing:-0.01em', 'Adicionar tarefa'],
+    ['Título de card e aba', 'font-family:var(--font-heading);font-size:var(--text-base);font-weight:400;letter-spacing:-0.01em', 'Dados do processo'],
     ['Corpo (padrão do app)', 'font-size:var(--text-sm)', 'Cliente relatou atraso no pagamento das parcelas do contrato.'],
-    ['Cabeçalho de tabela', 'font-size:13px;font-weight:600', 'Distribuído em'],
+    ['Cabeçalho de tabela', 'font-size:var(--text-xs);font-weight:600;text-transform:uppercase;color:var(--muted-foreground)', 'Distribuído em'],
+    ['Botão com fundo', 'font-size:var(--text-xs);font-weight:600;text-transform:uppercase;letter-spacing:0.04375rem', 'Adicionar tarefa'],
     ['Texto auxiliar', 'font-size:var(--text-xs);color:var(--muted-foreground)', 'Atualizado às 18:38'],
   ].map(([k, s, t]) => `<div class="row"><div class="k">${k}</div><div style="${s}">${t}</div></div>`).join('');
-  const body = `<h2>Tipografia</h2><p class="lead"><strong>Akzidenz-Grotesk BE</strong>, a fonte única, em textos, interface, dados e códigos, com algarismos tabulares (<code>font-sans</code> / <code>var(--font-sans)</code>, já aplicada ao corpo), e também em títulos, destaques e números grandes (<code>font-heading</code>, com o espaçamento de −1%). Pesos 400, 500 e 600; ícones Material Symbols Rounded em SVG (peso 300, GRAD 200, tamanho óptico 24; close e search com peso 400 e GRAD 0), na escala de 16, 18, 20, 24, 32 e 40 px. Corpo padrão: <code>text-sm</code> (14px).</p>
+  const body = `<h2>Tipografia</h2><p class="lead"><strong>Akzidenz Grotesk</strong>, a fonte única, em textos, interface, dados e códigos, com algarismos tabulares (<code>font-sans</code> / <code>var(--font-sans)</code>, já aplicada ao corpo), e também em títulos, destaques e números grandes (<code>font-heading</code>, com o espaçamento de −1%). Arquivos Light 300, Roman 400 (também os 500) e Bold 700 (também os 600), sem itálicas; ícones Material Symbols Rounded em SVG (peso 200, GRAD 200, tamanho óptico 24; close e search com peso 700 e GRAD 0), na escala de 16, 18, 20, 24, 32 e 40 px. Corpo padrão: <code>text-sm</code> (14px).</p>
 <h3>Escala</h3>${rows}<h3>Pesos</h3>${weights}<h3>Papéis no app</h3>${roles}`;
   mkdirSync(join(cardsOut, 'Typography'), { recursive: true });
   writeFileSync(join(cardsOut, 'Typography/Typography.html'), page('Type', 'Tipografia', body, 1000));
