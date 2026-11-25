@@ -38,6 +38,7 @@ import { ShellProfileButton, ShellVersion } from './ShellUser';
 import { OfficePlanCard } from './PlanCard';
 import { APP_NAV_ICONS, navIcon } from './navIcons';
 import { CompletionPromptProvider } from '../modules/activities/ActivityCompletion';
+import { SupportChat } from '../modules/supportChat/SupportChat';
 
 const loadComments = () => import('../modules/activities/CommentsPanel');
 const CommentsPanel = lazy(loadComments);
@@ -179,7 +180,7 @@ function MainNavigation() {
             <SidebarMenuSub className="mx-0 translate-x-0 border-l-0 px-0">
               {children.map((child) => (
                 <SidebarMenuSubItem key={child.to}>
-                  <SidebarMenuSubButton asChild className="h-auto translate-x-0 rounded-sm py-2 pl-10.5 text-sm font-normal hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-accent-foreground" isActive={isActive(child, true)}>
+                  <SidebarMenuSubButton asChild className="h-auto translate-x-0 rounded-sm py-2 pl-10.5 text-sm font-medium hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-accent-foreground" isActive={isActive(child, true)}>
                     <NavLink to={child.to} className={() => undefined} aria-current={isActive(child, true) ? 'page' : 'false'}>
                       <span>{child.label}</span>
                     </NavLink>
@@ -481,6 +482,7 @@ export function AppShell() {
         <OnboardingHost />
         <WelcomeOabHost />
       </Suspense>
+      <SupportChat />
     </CompletionPromptProvider></ShellProvider>
   );
 }

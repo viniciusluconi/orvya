@@ -29,6 +29,10 @@ export interface Me {
     limits: { planCode: string | null; planName: string | null; features: Record<string, boolean>; maxUsers: number; monitoredLawsuits: number; publicationNames: number };
     usage: { suspendedMonitorings?:number;users: number; monitoredLawsuits: number; publicationNames: number };
   } | null;
+  /**
+   * Chaves do servidor que ligam telas e recursos. Entre elas, `supportChat`: o chat de suporte no canto do app (pessoa
+   * de escritório, sessão do app, sem impersonação e o chat no app ligado em Super Admin › Atendimento › Ajustes).
+   */
   features: Record<string, boolean>;
   /** Versão do app exibida no rodapé (Super Admin › Visão geral). */
   appVersion?: string;
