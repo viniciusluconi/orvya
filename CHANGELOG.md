@@ -1,5 +1,18 @@
 # Histórico de versões
 
+## [1.8.5] — 25/11/2026
+
+- Chat de suporte dentro do app, pelo ícone no canto, para quem está logado, com uma conversa por usuário
+- Opção Chat no app nos ajustes do Chat do site do Atendimento, desligada por padrão e dependente do chat do site
+- Chat do site passa a guardar a conta (cliente, teste grátis ou ainda não) e o telefone informados nas etapas
+- Atendimento mostra a origem (site ou app), a conta, o telefone e o escritório, também no aviso por e-mail à equipe
+- Assistente de IA recebe as respostas das etapas do chat e não pergunta de novo o que a pessoa já informou
+- Botão Cancelar que só fecha modais, diálogos e gavetas passa a aparecer só em texto
+- Menus, listas suspensas e popovers mais compactos, com cantos menores, sombra curta e opções em 13 px
+- Atividades Concluída e Cancelada em selo cheio na lista e no Kanban; data, responsável e prioridade sem moldura
+- Menu lateral com texto em peso médio, X de fechar maior e ícones de entidade sem fundo
+- Publicação sem migration; depois de publicar, ligue Chat no app em Atendimento › Ajustes › Chat do site
+
 ## [1.8.4] — 25/11/2026
 
 - Texto dos botões com fundo (primário, outline, secundário, filtro e destrutivo) passa a 11 px em negrito (700)
