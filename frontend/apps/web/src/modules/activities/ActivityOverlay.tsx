@@ -5,7 +5,6 @@ import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { draftRegistry } from '@orvya/ui';
 import { TabPanel } from '@orvya/ui';
-import { crmText } from '@/lib/crm';
 import { ActivityTypeIcon } from '@/components/ActivityTypeIcon';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useRef, useState, type ReactNode } from 'react';
@@ -14,7 +13,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ACTIVITY_STATUS_LABEL, ACTIVITY_TYPE_LABEL, ACTIVITY_TYPES, MODALITY_LABEL, PRIORITY_LABEL, PRIORITY_LEVELS, RECURRENCE_LABEL } from '@orvya/shared';
 import { PriorityFlag } from './PriorityFlag';
 import {
-  actionHover,
+  rowActionHover,
   Icon,
   Avatar, avatarInitials,
   Badge,
@@ -24,7 +23,7 @@ import {
   Dropdown,
   EmptyState,
   Field,
-  IconButton,
+  RowActionButton,
   MiniCalendar,
   Modal,
   Popover,
@@ -152,7 +151,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
       return <EmptyState illustration="not-found" title="Atividade não encontrada" description="Ela pode ter sido excluída ou você não tem acesso a ela." />;
     const p = a.permissions;
     const dateLabel = whenLabel(a) || 'Sem data';
-    const dateBadge = <Badge className={fieldBadgeClass} wrap tone={a.overdue ? 'danger' : 'neutral'}><Icon name="calendar_month" />{dateLabel}</Badge>;
+    const dateBadge = <Badge className={fieldBadgeClass} wrap tone={a.overdue ? 'danger' : 'neutral'}><Icon name="calendar-alt" />{dateLabel}</Badge>;
     // Registro: só o texto, a data informada, o responsável e quem inseriu e quando.
     if (a.type === 'RECORD')
       return (
@@ -185,7 +184,6 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
             <Meta label="Prioridade">
               <PriorityEditor value={a.priority} disabled={!p.canEdit} onChange={(priority) => quick({ priority })} />
             </Meta>
-            <Meta label="Quadro CRM">{a.kanbanColumn ? `${crmText(a.kanbanColumn.board.name)} › ${a.kanbanColumn.name}` : '—'}</Meta>
             <Meta label="Criado por">{name(a.createdById)}</Meta>
             {a.participantIds.length > 0 && <Meta label="Envolvidos">{a.participantIds.map((u) => name(u)).join(', ')}</Meta>}
             {(a.location || a.modality) && <Meta label="Local">{[a.location, a.modality ? MODALITY_LABEL[a.modality as keyof typeof MODALITY_LABEL] : null].filter(Boolean).join(' · ')}</Meta>}
@@ -244,8 +242,8 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
     if (a.type === 'RECORD')
       return (
         <div role="toolbar" aria-label="Ações do registro" className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end [&>:last-child:nth-child(odd)]:col-span-2">
-          <Button variant="outline" className="sm:mr-auto" icon={<Icon name="delete" />} disabled={!p.canDelete} onClick={remove}>Excluir</Button>
-          <Button variant="default" icon={<Icon name="edit" />} disabled={!p.canEdit} onClick={() => quickAdd('RECORD', { editId: a.id })}>Editar</Button>
+          <Button variant="outline" className="sm:mr-auto" icon={<Icon name="trash-alt" />} disabled={!p.canDelete} onClick={remove}>Excluir</Button>
+          <Button variant="default" icon={<Icon name="pencil" />} disabled={!p.canEdit} onClick={() => quickAdd('RECORD', { editId: a.id })}>Editar</Button>
         </div>
       );
     // Concluída ou cancelada: a ação é reabrir (a API devolve as duas para OPEN), como na lista de atividades.
@@ -257,9 +255,9 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
     };
     return (
       <div role="toolbar" aria-label="Ações da atividade" className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end [&>:last-child:nth-child(odd)]:col-span-2">
-        <Button variant="outline" className="sm:mr-auto" icon={<Icon name="delete" />} disabled={!p.canDelete} onClick={remove}>Excluir</Button>
-        <Button variant="outline" icon={<Icon name="edit" />} disabled={!p.canEdit} onClick={() => quickAdd(a.type, { editId: a.id })}>Editar</Button>
-        {a.status !== 'CANCELED' && <Button variant="outline" icon={<Icon name="cancel" />} disabled={!p.canComplete || run.isPending} onClick={() => void cancelCurrent(a)}>{`Cancelar ${TYPE_NOUN[a.type].noun}`}</Button>}
+        <Button variant="outline" className="sm:mr-auto" icon={<Icon name="trash-alt" />} disabled={!p.canDelete} onClick={remove}>Excluir</Button>
+        <Button variant="outline" icon={<Icon name="pencil" />} disabled={!p.canEdit} onClick={() => quickAdd(a.type, { editId: a.id })}>Editar</Button>
+        {a.status !== 'CANCELED' && <Button variant="outline" icon={<Icon name="times-circle" />} disabled={!p.canComplete || run.isPending} onClick={() => void cancelCurrent(a)}>{`Cancelar ${TYPE_NOUN[a.type].noun}`}</Button>}
         <Button variant="default" icon={<Icon name={done ? 'undo' : 'check'} />} disabled={!p.canComplete || run.isPending} onClick={() => void toggleDone()}>
           {done ? 'Reabrir' : 'Concluir'}
         </Button>
@@ -337,13 +335,13 @@ export function ScheduleButton({ activity, onPick, compact, label }: {
   return (
     <>
       {compact ? (
-        <IconButton ref={ref} label="Reagendar" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)} size="icon-sm">
-          <Icon name="calendar_month" />
-        </IconButton>
+        <RowActionButton ref={ref} label="Reagendar" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)} size="icon-sm">
+          <Icon name="calendar-alt" />
+        </RowActionButton>
       ) : (
         <Badge className={fieldBadgeClass} wrap asChild>
           <button ref={ref} type="button" aria-label={label ? `Reagendar: ${label}` : undefined} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-            <Icon name="calendar_month" />{label ?? 'Agendar'}<Icon name="keyboard_arrow_down" />
+            <Icon name="calendar-alt" />{label ?? 'Agendar'}<Icon name="angle-down" />
           </button>
         </Badge>
       )}
@@ -368,16 +366,16 @@ export function ResponsibleEditor({ id, teamId, label, meId, onChange, disabled,
         {...props}
         variant="ghost"
         size={icon ? 'icon-sm' : undefined}
-        className={cn('disabled:cursor-default disabled:opacity-100', icon && ['rounded-full', actionHover])}
+        className={cn('disabled:cursor-default disabled:opacity-100', icon && rowActionHover)}
         disabled={disabled || members.isLoading}
         aria-label={icon ? `Alterar responsável (atual: ${label})` : `Trocar responsável ${avatarInitials(label, id === meId)} (atual: ${label})`}
       >
-        {icon ? <Icon name="person_edit" /> : <Avatar name={label} me={id === meId} decorative />}
+        {icon ? <Icon name="user-edit" /> : <Avatar name={label} me={id === meId} decorative />}
       </ShadButton></Tooltip>
     ) : (
       <Badge className={fieldBadgeClass} wrap asChild>
         <button type="button" {...props} disabled={members.isLoading} aria-label={`Responsável: ${label}`}>
-          {label}<Icon name="keyboard_arrow_down" />
+          {label}<Icon name="angle-down" />
         </button>
       </Badge>
     )} items={[
@@ -390,7 +388,7 @@ export function ResponsibleEditor({ id, teamId, label, meId, onChange, disabled,
       ...(teamOptions.length ? [{ group: 'Equipes' }] : []),
       ...teamOptions.map((team) => ({
         label: `${team.name}${team.id === teamId ? ' · atual' : ''}`,
-        icon: <Icon name="group" />,
+        icon: <Icon name="users" />,
         disabled: team.id === teamId,
         onClick: () => onChange({ responsibleTeamId: team.id }),
       })),
@@ -405,7 +403,7 @@ function PriorityEditor({ value, onChange, disabled }: { value: number; onChange
     <Dropdown
       trigger={(tp) => (
         <Badge className={fieldBadgeClass} wrap asChild>
-          <button type="button" {...tp}>{priority}<Icon name="keyboard_arrow_down" /></button>
+          <button type="button" {...tp}>{priority}<Icon name="angle-down" /></button>
         </Badge>
       )}
       items={PRIORITY_LEVELS.map((v) => ({ label: PRIORITY_LABEL[v], icon: <PriorityFlag value={v} size="sm" />, onClick: () => onChange(v), disabled: v === value }))}
@@ -423,7 +421,7 @@ function SubActivities({ a, onOpen, onToggle }: { a: ActivityDetail; onOpen: (id
     <Dropdown
       align="end"
       trigger={(tp) => (
-        <Button variant="link" size="sm" iconRight={<Icon name="keyboard_arrow_down" />} {...tp}>
+        <Button variant="link" size="sm" iconRight={<Icon name="angle-down" />} {...tp}>
           Adicionar atividade
         </Button>
       )}
@@ -549,9 +547,9 @@ function ChecklistCard({ activityId, c, can, onChanged, onDelete }: { activityId
         <h4 className="m-0 min-w-0 flex-1 text-sm font-normal! [overflow-wrap:anywhere]">{c.title}</h4>
         <span className="muted text-sm">{doneCount} de {c.items.length}</span>
         {can && (
-          <IconButton label="Excluir checklist" variant="ghost" onClick={onDelete} size="icon-sm">
-            <Icon name="delete" />
-          </IconButton>
+          <RowActionButton label="Excluir checklist" variant="ghost" onClick={onDelete} size="icon-sm">
+            <Icon name="trash-alt" />
+          </RowActionButton>
         )}
       </div>
       <ProgressBar className="h-1.5" tone="success" label={`Progresso de ${c.title}`} value={c.items.length ? (doneCount / c.items.length) * 100 : 0} />
@@ -573,9 +571,9 @@ function ChecklistCard({ activityId, c, can, onChanged, onDelete }: { activityId
           />
           <span className="spacer" />
           {can && (
-            <IconButton label="Remover item" aria-label={`Remover item ${i.text}`} variant="ghost" disabled={pending} onClick={() => save(c.items.filter((x) => x.id !== i.id))} size="icon-sm">
-              <Icon name="close" />
-            </IconButton>
+            <RowActionButton label="Remover item" aria-label={`Remover item ${i.text}`} variant="ghost" disabled={pending} onClick={() => save(c.items.filter((x) => x.id !== i.id))} size="icon-sm">
+              <Icon name="times" />
+            </RowActionButton>
           )}
         </div>
       ))}

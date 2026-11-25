@@ -229,7 +229,7 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
             <FileDrop files={files} onChange={(f) => (clear('files'), setFiles(f))} {...UPLOAD_LIMITS} label="Arraste os arquivos aqui ou clique para selecionar" />
           </Field>
         ) : (
-          <Field label="Substituir arquivo"><p className="row [overflow-wrap:anywhere]" style={{ margin: 0 }}><Icon name="description" size="sm" /> {existing.data?.fileName}</p><FileDrop files={files} multiple={false} maxSize={UPLOAD_MAX_FILE_BYTES} onChange={setFiles} label="Arraste o novo arquivo aqui ou clique para substituir" /></Field>
+          <Field label="Substituir arquivo"><p className="row [overflow-wrap:anywhere]" style={{ margin: 0 }}><Icon name="file-alt" size="sm" /> {existing.data?.fileName}</p><FileDrop files={files} multiple={false} maxSize={UPLOAD_MAX_FILE_BYTES} onChange={setFiles} label="Arraste o novo arquivo aqui ou clique para substituir" /></Field>
         )}
         {descField()}
         {linkFields}

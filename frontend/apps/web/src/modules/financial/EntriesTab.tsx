@@ -188,8 +188,8 @@ export default function EntriesTab() {
               const meta = [e.bill ? `Fatura nº ${e.bill.number}` : null, e.documentNumber ? `Doc. ${e.documentNumber}` : null, e.costCenter?.name].filter(Boolean).join(' · ');
               return (
                 <>
-                  <span className="row" style={{ gap: 'var(--space-2)' }}>
-                    {e.isTransfer && <Icon name="swap_horiz" size="xs" aria-label="Transferência" />}
+                  <span className="row font-semibold" style={{ gap: 'var(--space-2)' }}>
+                    {e.isTransfer && <Icon name="exchange" size="xs" aria-label="Transferência" />}
                     {e.recurrenceGroupId && <Icon name="repeat" size="xs" aria-label="Lançamento mensal" />}
                     {e.description}
                   </span>
@@ -224,11 +224,11 @@ export default function EntriesTab() {
         ]}
         actions={(e) => (
           <>
-            {chargeFromRecord(e) && <IconButton label="Ver cobrança" variant="ghost" onClick={() => setCharge(chargeFromRecord(e))} size="icon-sm"><Icon name="receipt_long" /></IconButton>}
-            {!e.isTransfer && !e.settled && <IconButton label={e.direction === 'IN' ? 'Marcar como recebida' : 'Marcar como paga'} variant="ghost" className="completion-action" onClick={() => setSettling(e)} size="icon-sm"><Icon name="done_outline" /></IconButton>}
-            {!e.isTransfer && e.settled && <IconButton label="Desfazer baixa" variant="ghost" onClick={async () => { if (await confirm({ title: 'Desfazer baixa deste lançamento?', message: 'O lançamento voltará a ficar em aberto. O saldo da conta será recalculado; esta ação não estorna um pagamento no provedor.', confirmLabel: 'Desfazer baixa' })) unsettle.mutate(e.id); }} size="icon-sm"><Icon name="restart_alt" /></IconButton>}
-            {!e.isTransfer && <IconButton label="Editar" variant="ghost" onClick={() => quickAdd(e.direction === 'IN' ? 'FINANCIAL_IN' : 'FINANCIAL_OUT', { editId: e.id })} size="icon-sm"><Icon name="edit" /></IconButton>}
-            <IconButton label="Excluir" variant="ghost" onClick={() => askDelete(e)} size="icon-sm"><Icon name="delete" /></IconButton>
+            {chargeFromRecord(e) && <IconButton label="Ver cobrança" variant="ghost" onClick={() => setCharge(chargeFromRecord(e))} size="icon-sm"><Icon name="receipt" /></IconButton>}
+            {!e.isTransfer && !e.settled && <IconButton label={e.direction === 'IN' ? 'Marcar como recebida' : 'Marcar como paga'} variant="ghost" className="completion-action" onClick={() => setSettling(e)} size="icon-sm"><Icon name="check" /></IconButton>}
+            {!e.isTransfer && e.settled && <IconButton label="Desfazer baixa" variant="ghost" onClick={async () => { if (await confirm({ title: 'Desfazer baixa deste lançamento?', message: 'O lançamento voltará a ficar em aberto. O saldo da conta será recalculado; esta ação não estorna um pagamento no provedor.', confirmLabel: 'Desfazer baixa' })) unsettle.mutate(e.id); }} size="icon-sm"><Icon name="undo-alt" /></IconButton>}
+            {!e.isTransfer && <IconButton label="Editar" variant="ghost" onClick={() => quickAdd(e.direction === 'IN' ? 'FINANCIAL_IN' : 'FINANCIAL_OUT', { editId: e.id })} size="icon-sm"><Icon name="pencil" /></IconButton>}
+            <IconButton label="Excluir" variant="ghost" onClick={() => askDelete(e)} size="icon-sm"><Icon name="trash-alt" /></IconButton>
           </>
         )}
         empty={<EmptyState compact illustration="filter" title="Nenhum lançamento encontrado" description="Verifique os filtros selecionados." />}

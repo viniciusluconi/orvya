@@ -8,7 +8,7 @@ import { useNavigate } from 'react-router-dom';
 import type { CourtHearingDetection } from '@orvya/shared';
 
 /**
- * Registro de "adicionar rápido" (menu + do header, menus + do processo/contato/kanban).
+ * Registro de "adicionar rápido" (menu + do header, menus + do processo/contato).
  * Cada tipo abre um modal implementado pelo módulo dono; tipos de página navegam.
  */
 export type QuickAddKind =
@@ -26,8 +26,6 @@ export interface QuickAddContext {
   consultationLabel?: string;
   contactId?: string;
   contactLabel?: string;
-  kanbanBoardId?: string;
-  kanbanColumnId?: string;
   date?: string;
   time?: string;
   parentActivityId?: string;

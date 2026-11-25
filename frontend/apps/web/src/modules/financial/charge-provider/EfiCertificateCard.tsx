@@ -95,7 +95,7 @@ export function EfiCertificateCard({ accountId, canEdit }: { accountId: string; 
           </p>
           {canEdit ? (
             <div>
-              <Button icon={<Icon name="upload_file" />} loading={upload.isPending} onClick={pick}>Enviar certificado (.p12)</Button>
+              <Button icon={<Icon name="file-upload" />} loading={upload.isPending} onClick={pick}>Enviar certificado (.p12)</Button>
             </div>
           ) : (
             <Banner tone="gray">Somente administradores podem enviar o certificado.</Banner>

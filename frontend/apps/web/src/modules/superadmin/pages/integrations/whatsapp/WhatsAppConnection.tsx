@@ -116,7 +116,7 @@ export function WhatsAppConnection({ config }: { config: WhatsAppConfig }) {
           <Field label="Token de verificação" htmlFor="wa-verify" hint={config.fields.verifyToken.source === 'env' ? `Definido no servidor (${config.fields.verifyToken.env}).` : 'Gerado pelo Orvya ao salvar as credenciais. Não aparece na tela: copie e cole na Meta.'}>
             <div className="flex gap-2">
               <TextInput id="wa-verify" value={config.fields.verifyToken.masked ?? 'Salve as credenciais para gerar'} readOnly className="font-mono text-xs" />
-              {perms.canWrite && <Button variant="outline" loading={copyVerify.isPending} disabled={!config.fields.verifyToken.masked} icon={<Icon name="content_copy" />} onClick={() => copyVerify.mutate()}>Copiar</Button>}
+              {perms.canWrite && <Button variant="outline" loading={copyVerify.isPending} disabled={!config.fields.verifyToken.masked} icon={<Icon name="copy" />} onClick={() => copyVerify.mutate()}>Copiar</Button>}
             </div>
           </Field>
         </div>

@@ -152,11 +152,11 @@ function FieldsEditor({ fields, setFields, recipients, docs, errors }: { fields:
           <Field label="Largura"><TextInput type="number" min={8} placeholder={String(FIELD_TYPES.find((t) => t.value === f.type)?.width)} value={f.width ?? ''} onChange={(e) => update(i, { width: e.target.value ? Number(e.target.value) : null })} /></Field>
           <Field label="Altura"><TextInput type="number" min={8} placeholder={String(FIELD_TYPES.find((t) => t.value === f.type)?.height)} value={f.height ?? ''} onChange={(e) => update(i, { height: e.target.value ? Number(e.target.value) : null })} /></Field>
           <Checkbox className="pb-2" checked={f.required} onCheckedChange={(c) => update(i, { required: c === true })} label="Obrigatório" />
-          <IconButton label={`Remover campo ${i + 1}`} variant="ghost" onClick={() => setFields(fields.filter((_, j) => j !== i))}><Icon name="delete" /></IconButton>
+          <IconButton label={`Remover campo ${i + 1}`} variant="ghost" onClick={() => setFields(fields.filter((_, j) => j !== i))}><Icon name="trash-alt" /></IconButton>
         </div>
       ))}
       <div>
-        <Button variant="outline" icon={<Icon name="add" />} onClick={() => setFields([...fields, { key: key(), recipientIndex: 0, documentIndex: 0, type: 'signature', page: 1, x: 72, y: 740, width: null, height: null, required: true }])}>
+        <Button variant="outline" icon={<Icon name="plus" />} onClick={() => setFields([...fields, { key: key(), recipientIndex: 0, documentIndex: 0, type: 'signature', page: 1, x: 72, y: 740, width: null, height: null, required: true }])}>
           Adicionar campo
         </Button>
       </div>
@@ -436,8 +436,8 @@ export default function EnvelopeComposePage() {
         actions={
           <>
             <Button variant="cancel" onClick={() => void draft.close(() => navigate('/app/odsign'))}>Cancelar</Button>
-            <Button variant="outline" icon={<Icon name="drafts" />} loading={submitting === 'draft'} disabled={!!submitting || perms.readOnly} onClick={() => void submit(false)}>Salvar rascunho</Button>
-            <Button type="submit" icon={<Icon name="send" />} loading={submitting === 'send'} disabled={!!submitting || perms.readOnly}>Enviar para assinatura</Button>
+            <Button variant="outline" icon={<Icon name="envelope-open" />} loading={submitting === 'draft'} disabled={!!submitting || perms.readOnly} onClick={() => void submit(false)}>Salvar rascunho</Button>
+            <Button type="submit" icon={<Icon name="paper-plane" />} loading={submitting === 'send'} disabled={!!submitting || perms.readOnly}>Enviar para assinatura</Button>
           </>
         }
       />
@@ -460,9 +460,9 @@ export default function EnvelopeComposePage() {
             <span aria-hidden className="flex size-12 items-center justify-center rounded-lg bg-background text-foreground"><Icon name="upload" size="lg" /></span>
             <p className="m-0 text-base">Arraste os arquivos aqui ou</p>
             <div className="flex flex-wrap justify-center gap-2">
-              <Button onClick={() => fileInput.current?.click()} icon={<Icon name="upload_file" />}>Carregar</Button>
+              <Button onClick={() => fileInput.current?.click()} icon={<Icon name="file-upload" />}>Carregar</Button>
               {/* No celular o rótulo longo quebra dentro do botão em vez de passar da área de arraste. */}
-              <Button variant="outline" className="max-w-full max-sm:h-auto max-sm:min-h-(--control-h-md) max-sm:py-1.5 max-sm:whitespace-normal" icon={<Icon name="description" />} onClick={() => setPickingDocs(true)}>Escolher dos documentos do Orvya</Button>
+              <Button variant="outline" className="max-w-full max-sm:h-auto max-sm:min-h-(--control-h-md) max-sm:py-1.5 max-sm:whitespace-normal" icon={<Icon name="file-alt" />} onClick={() => setPickingDocs(true)}>Escolher dos documentos do Orvya</Button>
             </div>
             <p className="m-0 text-xs text-muted-foreground">{rules.label} · até {rules.maxMb} MB por arquivo e {rules.maxFiles} documentos por envelope</p>
             <input ref={fileInput} type="file" multiple accept={rules.extensions.map((e) => `.${e}`).join(',')} className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { if (e.target.files) addFiles(e.target.files); e.target.value = ''; }} />
@@ -481,9 +481,9 @@ export default function EnvelopeComposePage() {
                     </span>
                     {errors[`documents.${i}`] && <span role="alert" className="text-xs text-destructive">{errors[`documents.${i}`]}</span>}
                   </span>
-                  <IconButton label={`Mover ${d.name} para cima`} variant="ghost" size="icon-xs" disabled={i === 0} onClick={() => moveDoc(i, -1)}><Icon name="arrow_upward" /></IconButton>
-                  <IconButton label={`Mover ${d.name} para baixo`} variant="ghost" size="icon-xs" disabled={i === docs.length - 1} onClick={() => moveDoc(i, 1)}><Icon name="arrow_downward" /></IconButton>
-                  <IconButton label={`Remover ${d.name}`} variant="ghost" size="icon-xs" onClick={() => { touch(); setDocs(docs.filter((x) => x.key !== d.key)); }}><Icon name="close" /></IconButton>
+                  <IconButton label={`Mover ${d.name} para cima`} variant="ghost" size="icon-xs" disabled={i === 0} onClick={() => moveDoc(i, -1)}><Icon name="arrow-up" /></IconButton>
+                  <IconButton label={`Mover ${d.name} para baixo`} variant="ghost" size="icon-xs" disabled={i === docs.length - 1} onClick={() => moveDoc(i, 1)}><Icon name="arrow-down" /></IconButton>
+                  <IconButton label={`Remover ${d.name}`} variant="ghost" size="icon-xs" onClick={() => { touch(); setDocs(docs.filter((x) => x.key !== d.key)); }}><Icon name="times" /></IconButton>
                 </li>
               ))}
             </ul>
@@ -519,11 +519,11 @@ export default function EnvelopeComposePage() {
             ))}
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <Button variant="outline" icon={<Icon name="person_add" />} disabled={soleSigner || recipients.length >= 50} onClick={() => { touch(); setRecipients([...recipients, newRecipient({ routingOrder: signingOrder ? recipients.length + 1 : null })]); }}>
+            <Button variant="outline" icon={<Icon name="user-plus" />} disabled={soleSigner || recipients.length >= 50} onClick={() => { touch(); setRecipients([...recipients, newRecipient({ routingOrder: signingOrder ? recipients.length + 1 : null })]); }}>
               Adicionar destinatário
             </Button>
             <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-              <Icon name="schedule" size="xs" aria-hidden />
+              <Icon name="clock" size="xs" aria-hidden />
               Lembretes e validade seguem os padrões da conta no ODSign.
             </span>
           </div>
@@ -561,8 +561,8 @@ export default function EnvelopeComposePage() {
         </FormSection>
 
         <div className="flex flex-wrap justify-end gap-2 pb-6">
-          <Button variant="outline" icon={<Icon name="drafts" />} loading={submitting === 'draft'} disabled={!!submitting || perms.readOnly} onClick={() => void submit(false)}>Salvar rascunho</Button>
-          <Button type="submit" icon={<Icon name="send" />} loading={submitting === 'send'} disabled={!!submitting || perms.readOnly}>Enviar para assinatura</Button>
+          <Button variant="outline" icon={<Icon name="envelope-open" />} loading={submitting === 'draft'} disabled={!!submitting || perms.readOnly} onClick={() => void submit(false)}>Salvar rascunho</Button>
+          <Button type="submit" icon={<Icon name="paper-plane" />} loading={submitting === 'send'} disabled={!!submitting || perms.readOnly}>Enviar para assinatura</Button>
         </div>
       </div>
       <OrvyaDocumentsModal

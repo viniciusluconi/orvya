@@ -220,7 +220,7 @@ export function ChargeFormModal({ accountId, charge, template, onClose, onSaved,
           {caps.postalService && (
             <div className="flex items-center gap-1">
               <Checkbox checked={postal} onCheckedChange={(v) => setPostal(v === true)} label={<>Enviar via <strong>Correios</strong></>} />
-              <IconButton label={`O ${providerName} imprime e envia o boleto pelos Correios ao endereço do cliente, mediante tarifa. O cadastro do cliente precisa ter endereço completo.`} variant="ghost" size="icon-xs"><Icon name="help" /></IconButton>
+              <IconButton label={`O ${providerName} imprime e envia o boleto pelos Correios ao endereço do cliente, mediante tarifa. O cadastro do cliente precisa ter endereço completo.`} variant="ghost" size="icon-xs"><Icon name="question-circle" /></IconButton>
             </div>
           )}
         </div>

@@ -143,7 +143,7 @@ export default function FeaturesPage() {
         <div className="flex items-start gap-3 lg:min-w-64">
           <EntityIcon active={f.enabledGlobal !== false}>{f.control === 'plan' ? <ShieldCheckIcon /> : <SlidersHorizontalIcon />}</EntityIcon>
           <div className="min-w-0">
-            <p className="m-0">{f.label}</p>
+            <p className="m-0 font-semibold">{f.label}</p>
             <p className="m-0 font-mono text-xs text-muted-foreground">{f.key}</p>
             <p className="m-0 mt-0.5 max-w-md text-xs text-muted-foreground">{f.description}</p>
           </div>

@@ -15,16 +15,16 @@ import type { SearchResult } from '@/modules/search/types';
 /** Valor do `Command` sem opção ativa (nenhum item tem esse valor). */
 const NONE = '-';
 const RESULT_ICONS = {
-  task: 'check_circle',
-  deadline: 'timer',
+  task: 'check-circle',
+  deadline: 'stopwatch',
   hearing: 'gavel',
-  event: 'calendar_today',
+  event: 'calendar',
   lawsuit: 'gavel',
   case: 'folder',
-  appeal: 'layers',
-  incident: 'account_tree',
-  consultation: 'chat_bubble',
-  contact: 'person',
+  appeal: 'layer-group',
+  incident: 'sitemap',
+  consultation: 'comment-alt',
+  contact: 'user',
 } as const;
 
 export type HeaderSearchResult = Omit<SearchResult, 'type'> & { type: string };

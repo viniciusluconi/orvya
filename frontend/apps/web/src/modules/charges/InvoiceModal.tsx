@@ -39,7 +39,7 @@ export function InvoiceModal({ accountId, charge, onClose, onSaved, review }: { 
           />
           <div className="flex flex-wrap gap-2">
             {v.invoice.pdfUrl && <Button variant="outline" size="sm" icon={<Icon name="download" />} onClick={() => window.open(v.invoice!.pdfUrl!, '_blank', 'noopener')}>Baixar PDF</Button>}
-            {v.invoice.xmlUrl && <Button variant="outline" size="sm" icon={<Icon name="data_object" />} onClick={() => window.open(v.invoice!.xmlUrl!, '_blank', 'noopener')}>Baixar XML</Button>}
+            {v.invoice.xmlUrl && <Button variant="outline" size="sm" icon={<Icon name="brackets-curly" />} onClick={() => window.open(v.invoice!.xmlUrl!, '_blank', 'noopener')}>Baixar XML</Button>}
           </div>
           {v.invoice.status === 'SCHEDULED' && <p className="m-0 text-sm text-muted-foreground">Cancelamentos e alterações são feitos no painel do provedor.</p>}
         </div>

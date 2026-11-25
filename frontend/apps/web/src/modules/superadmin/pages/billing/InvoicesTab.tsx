@@ -124,7 +124,7 @@ export function InvoicesTab() {
         rowLabel={(r) => `Abrir cobrança: ${r.description ?? INVOICE_KIND_LABEL[r.kind]}${r.tenant ? ` · ${r.tenant.name}` : ''}`}
         columns={[
           { key: 'due', header: 'Vencimento', width: COLUMN_WIDTH.date, render: (r) => <span className={r.status === 'OVERDUE' ? 'text-destructive' : undefined}>{date(r.dueDate)}</span> },
-          { key: 'tenant', header: 'Escritório', render: (r) => <TenantLink tenant={r.tenant} /> },
+          { key: 'tenant', header: 'Escritório', render: (r) => <span className="font-semibold"><TenantLink tenant={r.tenant} /></span> },
           {
             key: 'desc',
             header: 'Descrição / tipo',
@@ -160,7 +160,7 @@ export function InvoicesTab() {
           <>
             {r.invoiceUrl && (
               <IconButton label="Abrir link da fatura" onClick={() => window.open(r.invoiceUrl!, '_blank', 'noopener')}>
-                <Icon name="open_in_new" />
+                <Icon name="external-link" />
               </IconButton>
             )}
             <CopyButton iconOnly text={r.invoiceUrl} label="Copiar link" message="Link copiado." />

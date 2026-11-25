@@ -33,7 +33,7 @@ interface ComposerProps {
 
 const TYPES: MediaType[] = ['image', 'video', 'audio', 'document'];
 type MenuKey = 'document' | 'media' | 'audio' | 'template' | 'replies';
-const MENU_ICON: Record<MenuKey, IconName> = { document: 'description', media: 'photo_camera', audio: 'mic', template: 'chat_bubble', replies: 'bolt' };
+const MENU_ICON: Record<MenuKey, IconName> = { document: 'file-alt', media: 'camera', audio: 'microphone', template: 'comment-alt', replies: 'bolt' };
 const TYPING_EVERY_MS = 20_000;
 const FORMAT_HELP = 'Formato que o WhatsApp não aceita. Envie JPG, PNG ou WEBP (imagem), MP4 ou 3GP (vídeo), MP3, M4A, OGG, AAC ou AMR (áudio), ou PDF, Word, Excel, PowerPoint ou TXT (documento).';
 
@@ -227,12 +227,12 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
           }))}
           trigger={({ onClick, ...props }) => (
             <IconButton label="Anexar" className="transition-transform duration-150 aria-expanded:rotate-45 motion-reduce:transition-none" onClick={() => { setEmojiOpen(false); onClick(); }} {...props}>
-              <Icon name="add" />
+              <Icon name="plus" />
             </IconButton>
           )}
         />
         <IconButton label="Emojis" data-emoji-toggle aria-expanded={emojiOpen} onClick={() => setEmojiOpen((v) => !v)}>
-          <Icon name="mood" />
+          <Icon name="smile" />
         </IconButton>
         <textarea
           ref={textarea}
@@ -253,7 +253,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
         />
         {/* Enviar: botão só de ícone, primário (redondo) quando há texto; enquanto envia, o carregamento do Button. */}
         <IconButton type="submit" label="Enviar" variant={text.trim() ? 'default' : 'ghost'} className="rounded-full" loading={busy === 'send'} disabled={!text.trim()}>
-          {busy === 'send' ? null : <Icon name="send" />}
+          {busy === 'send' ? null : <Icon name="paper-plane" />}
         </IconButton>
       </div>
       {problem && <p id="support-composer-problem" role="alert" className="m-0 mt-1.5 px-3 text-xs text-destructive">{problem}</p>}
@@ -272,7 +272,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
             {pending.type === 'audio' && <audio src={pending.url ?? undefined} controls className="w-full" />}
             {pending.type === 'document' && (
               <div className="flex items-center gap-3 rounded-md bg-muted px-4 py-3">
-                <Icon name="description" size="2xl" aria-hidden />
+                <Icon name="file-alt" size="2xl" aria-hidden />
                 <span className="min-w-0">
                   <span className="block truncate font-medium">{pending.file.name}</span>
                   <span className="block text-sm text-muted-foreground">{bytes(pending.file.size)}</span>

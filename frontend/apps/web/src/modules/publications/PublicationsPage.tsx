@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import { Link, useNavigate } from 'react-router-dom';
 import { PUBLICATION_STATUS_LABEL, type PublicationSuggestion } from '@orvya/shared';
-import { ActionChip, Icon, Badge, BulkBar, rowActionsClass, Checkbox, Banner, Button, Dropdown, EmptyState, FilterButton, FilterChips, IconButton, PageHeader, Pagination, Skeleton, Tabs, Toolbar, useConfirm, useToast, type FilterGroup } from '@orvya/ui';
+import { ActionChip, Icon, Badge, BulkBar, rowActionsClass, Checkbox, Banner, Button, Dropdown, EmptyState, FilterButton, FilterChips, IconButton, RowActionButton, PageHeader, Pagination, Skeleton, Tabs, Toolbar, useConfirm, useToast, type FilterGroup } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import { collectCursorResults } from '@/lib/bulkSelection';
@@ -125,7 +125,7 @@ export default function PublicationsPage() {
   const bulkActions = [
     ...(status === 'RECEIVED'
       ? [
-          { label: 'Adicionar atividades', icon: <Icon name="add_task" />, onClick: () => setActivitiesQueue([...selected]) },
+          { label: 'Adicionar atividades', icon: <Icon name="ph-list-plus" />, onClick: () => setActivitiesQueue([...selected]) },
           { label: 'Concluir', onClick: () => runBulk('complete') },
           { label: 'Dispensar', onClick: async () => (await confirmDiscard(selected.length)) && runBulk('discard') },
         ]
@@ -172,11 +172,11 @@ export default function PublicationsPage() {
         title="Publicações"
         actions={
           <>
-            <Button variant="outline" icon={<Icon name="upload_file" />} onClick={() => setImporting(true)} disabled={perms.readOnly}>
+            <Button variant="outline" icon={<Icon name="file-upload" />} onClick={() => setImporting(true)} disabled={perms.readOnly}>
               Importar
             </Button>
             <IconButton label="Configurar publicações" onClick={() => navigate('/app/publications/settings')}>
-              <Icon name="settings" />
+              <Icon name="cog" />
             </IconButton>
           </>
         }
@@ -372,14 +372,15 @@ function PublicationListItem({
             <strong className="inline-flex h-8 items-center">{date(p.publishedAt)}</strong>
             {p.journal && <span className="muted">{p.journal}</span>}
             {p.cnjFormatted && (
-              <span className="inline-flex flex-wrap items-center gap-0.5 tabular-nums">
+              <span className="inline-flex flex-wrap items-center gap-0.5 font-semibold tabular-nums">
                 <Icon name="gavel" size="xs" aria-hidden /> {p.cnjFormatted}
               </span>
             )}
-            <Badge tone={p.status === 'RECEIVED' ? 'info' : p.status === 'ASSIGNED' ? 'success' : 'neutral'}>{PUBLICATION_STATUS_LABEL[p.status]}</Badge>
-            {/* Sempre visível, logo depois da situação: o mesmo chip das sugestões de audiência, no degradê da IA. */}
+            {/* As recebidas não levam selo de situação; concluídas e dispensadas, sim. */}
+            {p.status !== 'RECEIVED' && <Badge tone={p.status === 'ASSIGNED' ? 'success' : 'neutral'}>{PUBLICATION_STATUS_LABEL[p.status]}</Badge>}
+            {/* Sempre visível, logo depois da situação (ou do número): o mesmo chip das sugestões de audiência, no degradê da IA. */}
             {ai && (
-              <ActionChip tone="ai" icon={<Icon name="auto_awesome" gradient="ai" aria-hidden />} aria-expanded={showAi} disabled={readOnly} onClick={() => setShowAi((v) => !v)}>
+              <ActionChip tone="ai" icon={<Icon name="sparkles" gradient="ai" aria-hidden />} aria-expanded={showAi} disabled={readOnly} onClick={() => setShowAi((v) => !v)}>
                 {showAi ? 'Fechar análise' : 'Analisar com IA'}
               </ActionChip>
             )}
@@ -388,31 +389,31 @@ function PublicationListItem({
           <div className={`${rowActionsClass} ml-auto flex flex-none items-center`}>
             {p.status === 'RECEIVED' && (
               <>
-                <IconButton label={p.matter ? `Concluir no processo ${p.matter.label}` : 'Concluir'} variant="ghost" size="icon-sm" onClick={onComplete} disabled={disabled}>
-                  <Icon name="done_outline" />
-                </IconButton>
-                <IconButton label="Adicionar atividade" variant="ghost" size="icon-sm" onClick={onAddActivity} disabled={disabled}>
-                  <Icon name="calendar_add_on" />
-                </IconButton>
-                <IconButton label="Dispensar" variant="ghost" size="icon-sm" onClick={onDiscard} disabled={disabled}>
-                  <Icon name="check_indeterminate_small" />
-                </IconButton>
+                <RowActionButton label={p.matter ? `Concluir no processo ${p.matter.label}` : 'Concluir'} variant="ghost" size="icon-sm" onClick={onComplete} disabled={disabled}>
+                  <Icon name="check" />
+                </RowActionButton>
+                <RowActionButton label="Adicionar atividade" variant="ghost" size="icon-sm" onClick={onAddActivity} disabled={disabled}>
+                  <Icon name="calendar-plus" />
+                </RowActionButton>
+                <RowActionButton label="Dispensar" variant="ghost" size="icon-sm" onClick={onDiscard} disabled={disabled}>
+                  <Icon name="fa4-window-minimize" />
+                </RowActionButton>
               </>
             )}
             {p.status === 'REJECTED' && (
-              <IconButton label="Restaurar" variant="ghost" size="icon-sm" onClick={onRestore} disabled={disabled}>
-                <Icon name="restart_alt" />
-              </IconButton>
+              <RowActionButton label="Restaurar" variant="ghost" size="icon-sm" onClick={onRestore} disabled={disabled}>
+                <Icon name="undo-alt" />
+              </RowActionButton>
             )}
             {p.status !== 'ASSIGNED' && (
               <Dropdown
                 align="end"
                 trigger={(tp) => (
-                  <IconButton label="Mais ações" variant="ghost" size="icon-sm" disabled={disabled} {...tp}>
-                    <Icon name="more_vert" />
-                  </IconButton>
+                  <RowActionButton label="Mais ações" variant="ghost" size="icon-sm" disabled={disabled} {...tp}>
+                    <Icon name="ellipsis-v" />
+                  </RowActionButton>
                 )}
-                items={[{ label: 'Não é do escritório (excluir)', icon: <Icon name="delete" />, danger: true, onClick: onNotOurs }]}
+                items={[{ label: 'Não é do escritório (excluir)', icon: <Icon name="trash-alt" />, danger: true, onClick: onNotOurs }]}
               />
             )}
           </div>

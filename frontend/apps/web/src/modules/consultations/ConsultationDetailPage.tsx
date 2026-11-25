@@ -104,7 +104,6 @@ export default function ConsultationDetailPage() {
     { label: 'Prazo', onClick: () => add('DEADLINE'), hidden: !perms.canCreateActivity('DEADLINE') },
     { separator: true },
     { label: 'Documento', onClick: () => add('DOCUMENT_FILE') },
-    { label: 'Link', onClick: () => add('DOCUMENT_LINK') },
     { separator: true, hidden: !perms.can('honoraries.access') },
     { label: 'Honorário', onClick: () => add('HONORARY'), hidden: !perms.can('honoraries.access') },
   ];
@@ -184,12 +183,12 @@ export default function ConsultationDetailPage() {
                 <div className={timelineActions}>
                   {n.permissions.canEdit && editing?.id !== n.id && (
                     <IconButton label="Editar registro" variant="ghost" disabled={busy || perms.readOnly} onClick={() => void editGuard.close(() => { editGuard.hydrate(); setEditing({ id: n.id, html: n.contentHtml }); })} size="icon-sm">
-                      <Icon name="edit" />
+                      <Icon name="pencil" />
                     </IconButton>
                   )}
                   {n.permissions.canDelete && c.notes.length > 1 && (
                     <IconButton label="Excluir registro" variant="ghost" disabled={busy || perms.readOnly} onClick={() => removeNote(n)} size="icon-sm">
-                      <Icon name="delete" />
+                      <Icon name="trash-alt" />
                     </IconButton>
                   )}
                 </div>

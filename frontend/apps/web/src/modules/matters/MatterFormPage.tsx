@@ -541,11 +541,11 @@ export default function MatterFormPage({
           />
         </div>
         <IconButton label={`Mover para o ${POLE_NAME[target]}`} onClick={() => updateParty(i, { pole: target })}>
-          <Icon name="swap_horiz" />
+          <Icon name="exchange" />
         </IconButton>
         {removable ? (
           <IconButton label={`Remover parte ${where}`} onClick={() => parties.remove(i)}>
-            <Icon name="delete" />
+            <Icon name="trash-alt" />
           </IconButton>
         ) : (
           <span className="size-9.5" aria-hidden />
@@ -623,19 +623,8 @@ export default function MatterFormPage({
             disabled={perms.readOnly || !values.cnjNumber?.trim()}
             onClick={lookupByNumber}
           >
-            {!lookup.isPending && (
-              <svg className="size-(--icon-md) -translate-y-0.5 self-center" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                <g fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-                  <rect x="4" y="7.5" width="16" height="13" rx="4" />
-                  <path d="M12 4v3.5M2 12.5v3m20-3v3M10 17h4" />
-                </g>
-                <g fill="currentColor">
-                  <circle cx="12" cy="3.5" r="1.5" />
-                  <circle cx="8.5" cy="12.5" r="1.3" />
-                  <circle cx="15.5" cy="12.5" r="1.3" />
-                </g>
-              </svg>
-            )}
+            {/* Dentro de um span: o CSS global esconde os ícones soltos dos botões com texto, e este fica visível. */}
+            {!lookup.isPending && <span className="inline-flex -translate-y-0.5 self-center"><Icon name="robot" size="md" /></span>}
             {lookup.isPending ? 'Buscando…' : 'Buscar dados'}
           </Button>
         )}

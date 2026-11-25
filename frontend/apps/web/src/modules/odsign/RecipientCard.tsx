@@ -30,7 +30,7 @@ function ContactFill({ onPick }: { onPick: (c: ContactDetail) => void }) {
   return (
     <>
       <IconButton ref={anchor} label="Preencher com um contato do Orvya" variant="ghost" size="icon-xs" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <Icon name="contacts" />
+        <Icon name="address-book" />
       </IconButton>
       <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} align="end" className="w-80 max-w-[calc(100vw-2rem)] p-3">
         <Field label="Contato do Orvya">
@@ -86,7 +86,7 @@ function MoreOptions({ index, value, onChange, errors, plan }: { index: number; 
               />
             ))}
             {!action && value.signAs.length > 0 && value.signAs.length < MAX_SIGN_AS && (
-              <Button variant="ghost" size="sm" className="self-start" icon={<Icon name="add" />} onClick={() => onChange({ signAs: [...value.signAs, ''] })}>Outro papel</Button>
+              <Button variant="ghost" size="sm" className="self-start" icon={<Icon name="plus" />} onClick={() => onChange({ signAs: [...value.signAs, ''] })}>Outro papel</Button>
             )}
           </div>
         </Field>
@@ -109,7 +109,7 @@ function MoreOptions({ index, value, onChange, errors, plan }: { index: number; 
               {e('attachmentRequests') && <p className="m-0 text-destructive">{e('attachmentRequests')}</p>}
               {requests.length < MAX_ATTACHMENT_REQUESTS && unused.length > 0 && (
                 <div className="flex flex-wrap gap-1.5" aria-label="Sugestões de documentos">
-                  {unused.map((sg) => <Button key={sg} variant="outline" size="sm" icon={<Icon name="add" />} onClick={() => addRequest(sg)}>{sg}</Button>)}
+                  {unused.map((sg) => <Button key={sg} variant="outline" size="sm" icon={<Icon name="plus" />} onClick={() => addRequest(sg)}>{sg}</Button>)}
                 </div>
               )}
               {requests.map((a, at) => (
@@ -119,13 +119,13 @@ function MoreOptions({ index, value, onChange, errors, plan }: { index: number; 
                       <TextInput value={a.name} maxLength={80} placeholder="Ex.: Comprovante de residência" onChange={(ev) => setRequest(at, { name: ev.target.value })} />
                     </Field>
                     <Checkbox checked={a.required} onCheckedChange={(c) => setRequest(at, { required: c === true })} label="Obrigatório" />
-                    <IconButton label={`Tirar ${a.name || 'este documento'}`} variant="ghost" size="icon-xs" onClick={() => onChange({ attachmentRequests: requests.filter((_, i) => i !== at) })}><Icon name="delete" /></IconButton>
+                    <IconButton label={`Tirar ${a.name || 'este documento'}`} variant="ghost" size="icon-xs" onClick={() => onChange({ attachmentRequests: requests.filter((_, i) => i !== at) })}><Icon name="trash-alt" /></IconButton>
                   </div>
                   <TextInput aria-label="Instrução para a pessoa" value={a.help} maxLength={200} placeholder="Instrução (opcional). Ex.: dos últimos 3 meses" onChange={(ev) => setRequest(at, { help: ev.target.value })} />
                 </div>
               ))}
               {requests.length < MAX_ATTACHMENT_REQUESTS && (
-                <Button variant="outline" size="sm" className="max-w-full self-start max-sm:h-auto max-sm:min-h-(--control-h-md) max-sm:py-1.5 max-sm:whitespace-normal" icon={<Icon name="attach_file" />} onClick={() => addRequest()}>{requests.length ? 'Outro documento' : 'Pedir documentos (RG, comprovante…)'}</Button>
+                <Button variant="outline" size="sm" className="max-w-full self-start max-sm:h-auto max-sm:min-h-(--control-h-md) max-sm:py-1.5 max-sm:whitespace-normal" icon={<Icon name="paperclip" />} onClick={() => addRequest()}>{requests.length ? 'Outro documento' : 'Pedir documentos (RG, comprovante…)'}</Button>
               )}
             </>
           )}
@@ -181,7 +181,7 @@ export function RecipientCard({
       <span aria-hidden className="absolute inset-y-0 left-0 w-1.5 rounded-l-lg" style={{ background: color }} />
       {onRemove && (
         <IconButton label={`Remover destinatário ${index + 1}`} variant="ghost" size="icon-xs" className="absolute top-2 right-2" onClick={onRemove}>
-          <Icon name="close" />
+          <Icon name="times" />
         </IconButton>
       )}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_220px] md:items-start">
@@ -295,7 +295,7 @@ export function RecipientCard({
       {value.contactId && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           {/* A etiqueta removível do design system, com o "x" nomeado pela ação. */}
-          <Chip icon={<Icon name="person" aria-hidden />} onRemove={onUnlinkContact} removeLabel="Desvincular o contato">
+          <Chip icon={<Icon name="user" aria-hidden />} onRemove={onUnlinkContact} removeLabel="Desvincular o contato">
             {`Contato do Orvya: ${contactName ?? 'vinculado'}`}
           </Chip>
         </div>

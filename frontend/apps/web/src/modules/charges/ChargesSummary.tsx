@@ -29,13 +29,13 @@ export function SummaryControls({ filters, onFilters }: { filters: SummaryFilter
       <Dropdown
         align="end"
         trigger={(p) => (
-          <Button variant="outline" icon={<Icon name="calendar_today" />} iconRight={<Icon name="keyboard_arrow_down" />} aria-label={`Período: ${PERIOD_LABEL[filters.period]}`} {...p}>
+          <Button variant="outline" icon={<Icon name="calendar" />} iconRight={<Icon name="angle-down" />} aria-label={`Período: ${PERIOD_LABEL[filters.period]}`} {...p}>
             {PERIOD_LABEL[filters.period]}
           </Button>
         )}
         items={(Object.keys(PERIOD_LABEL) as ChargePeriod[]).map((period) => ({
           label: PERIOD_LABEL[period],
-          icon: <Icon name={period === filters.period ? 'check' : 'radio_button_unchecked'} />,
+          icon: <Icon name={period === filters.period ? 'check' : 'circle'} />,
           onClick: () => onFilters({ ...filters, period }),
         }))}
       />

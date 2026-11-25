@@ -9,7 +9,7 @@ export function AiDisclaimer({ analysis }: { analysis: AiAnalysis }) {
   const used = analysis.creditsCharged ? ` Usou ${credits(analysis.creditsCharged)}.` : '';
   return (
     <p className="m-0 flex items-start gap-1.5 text-xs text-muted-foreground">
-      <Icon name="auto_awesome" size="xs" aria-hidden />
+      <Icon name="sparkles" size="xs" aria-hidden />
       <span>Gerado por IA{when}.{used}</span>
     </p>
   );
@@ -104,10 +104,10 @@ export function AiFeedback({ analysis, kind, subjectId }: { analysis: AiAnalysis
   return (
     <div className="flex items-center gap-0.5">
       <IconButton label="A análise foi útil" variant="ghost" size="icon-sm" aria-pressed={analysis.feedback === 'UP'} disabled={feedback.isPending} onClick={() => set('UP')}>
-        <Icon name={analysis.feedback === 'UP' ? 'thumb_up_filled' : 'thumb_up'} />
+        <Icon name="thumbs-up" filled={analysis.feedback === 'UP'} />
       </IconButton>
       <IconButton label="A análise não ajudou" variant="ghost" size="icon-sm" aria-pressed={analysis.feedback === 'DOWN'} disabled={feedback.isPending} onClick={() => set('DOWN')}>
-        <Icon name={analysis.feedback === 'DOWN' ? 'thumb_down_filled' : 'thumb_down'} />
+        <Icon name="thumbs-down" filled={analysis.feedback === 'DOWN'} />
       </IconButton>
     </div>
   );
@@ -117,7 +117,7 @@ export function AiFeedback({ analysis, kind, subjectId }: { analysis: AiAnalysis
 export function AiBlocked({ reason }: { reason: string }) {
   return (
     <p className="m-0 flex items-start gap-1.5 text-sm text-muted-foreground">
-      <Icon name="block" size="xs" aria-hidden />
+      <Icon name="ban" size="xs" aria-hidden />
       <span>{reason}</span>
     </p>
   );

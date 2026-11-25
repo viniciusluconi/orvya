@@ -193,7 +193,7 @@ function PlanRow({ plan: p, draggable, onOpen, actions }: { plan: PlanAdmin; dra
       <MatrixCell>
         {draggable ? (
           <Button variant="ghost" className="cursor-grab active:cursor-grabbing" aria-label={`Arrastar ${p.name}`} {...attributes} {...listeners} size="icon-sm">
-            <Icon name="drag_indicator" />
+            <Icon name="grip-vertical" />
           </Button>
         ) : (
           <span className="muted">{p.sortOrder + 1}</span>

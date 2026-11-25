@@ -313,7 +313,7 @@ export function PlanFormDrawer({ planId, onClose, onCreated }: { planId: string;
                 </Field>
                 {!ro && (
                   <IconButton label="Remover adicional" onClick={() => addons.remove(i)}>
-                    <Icon name="delete" />
+                    <Icon name="trash-alt" />
                   </IconButton>
                 )}
               </div>

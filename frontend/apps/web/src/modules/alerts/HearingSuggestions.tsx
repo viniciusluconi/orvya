@@ -124,16 +124,16 @@ export function HearingSuggestionBadges({ origin, suggestions, onSelect }: { ori
           // O chip de ação do design system, o mesmo do "Analisar com IA" das publicações: 24 px de altura, o rótulo e os
           // polegares ocupando toda a altura, e o tracejado quando a sugestão pede conferência.
           <ActionChip key={suggestion.movementId} dashed={low} groupLabel={`Sugestão de audiência: ${label}`}
-            icon={<Icon name="event_available" aria-hidden />}
+            icon={<Icon name="calendar-check" aria-hidden />}
             aria-label={`Sugestão: ${label}`}
             title={low ? 'Sugestão com baixa confiança: confira a data no andamento.' : undefined}
             onClick={() => onSelect ? onSelect(suggestion) : action.open(origin, suggestion)}
             actions={<>
               <ActionChipButton label="Sugestão correta" disabled={busy} aria-pressed={suggestion.feedback === 'UP'} onClick={() => void feedback.vote(suggestion, 'UP')}>
-                <Icon name={suggestion.feedback === 'UP' ? 'thumb_up_filled' : 'thumb_up'} aria-hidden />
+                <Icon name="thumbs-up" filled={suggestion.feedback === 'UP'} aria-hidden />
               </ActionChipButton>
               <ActionChipButton label="Sugestão incorreta" disabled={busy} aria-pressed={suggestion.feedback === 'DOWN'} onClick={() => void feedback.vote(suggestion, 'DOWN')}>
-                <Icon name={suggestion.feedback === 'DOWN' ? 'thumb_down_filled' : 'thumb_down'} aria-hidden />
+                <Icon name="thumbs-down" filled={suggestion.feedback === 'DOWN'} aria-hidden />
               </ActionChipButton>
             </>}>
             {label}

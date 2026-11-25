@@ -64,7 +64,7 @@ it('compacta a sidebar temporariamente e restaura a preferência anterior ao sai
   expect(screen.getByRole('button', { name: 'Recolher menu' })).toBeTruthy();
 });
 
-it('o botão da pessoa é o mesmo nos dois shells: nome acessível do conteúdo, iniciais do nome completo e menu', () => {
+it('o botão da pessoa é o mesmo nos shells: nome acessível do conteúdo, ícone user-circle da v4 e menu', () => {
   const view = (showName?: boolean) => (
     <DropdownMenu>
       <DropdownMenuTrigger asChild><ShellProfileButton name="Maria da Silva" label="Mari" showName={showName} /></DropdownMenuTrigger>
@@ -72,17 +72,21 @@ it('o botão da pessoa é o mesmo nos dois shells: nome acessível do conteúdo,
     </DropdownMenu>
   );
   const { rerender } = render(view());
-  // Escritório: o apelido só para leitores de tela; as iniciais saem do nome completo e são decorativas.
+  // Sem `showName`: o rótulo só para leitores de tela; o ícone de pessoa é decorativo.
   const button = screen.getByRole('button', { name: 'Mari' });
   expect(button.hasAttribute('aria-label')).toBe(false);
   expect(button.getAttribute('aria-haspopup')).toBe('menu');
-  expect(button.textContent).toContain('MS');
+  expect(button.querySelector('[data-symbol="fa4-user-circle"]')).not.toBeNull();
+  expect(button.querySelector('[data-slot="avatar"]')).toBeNull();
   expect(button.querySelector('.sr-only')?.textContent).toBe('Mari');
-  // Super Admin: o mesmo botão com o nome visível ao lado da foto (só no celular ele fica para leitores de tela).
+  // Com `showName` (escritório, Super Admin e Portal): o nome visível ao lado da foto (só no celular ele fica para leitores
+  // de tela), sem fundo no hover e no azul dos links no hover e com o menu aberto.
   rerender(view(true));
   const label = screen.getByRole('button', { name: 'Mari' }).querySelector('span.truncate')!;
   expect(label.classList.contains('sr-only')).toBe(false);
   expect(label.classList.contains('max-md:sr-only')).toBe(true);
+  expect(label.className).toContain('group-hover/button:text-primary-text');
+  expect(screen.getByRole('button', { name: 'Mari' }).className).toContain('hover:bg-transparent!');
   fireEvent.keyDown(screen.getByRole('button', { name: 'Mari' }), { key: 'Enter' });
   expect(screen.getByRole('menuitem', { name: 'Meu perfil' })).toBeTruthy();
 });
@@ -107,10 +111,10 @@ it('no desktop, recolhe e expande pelo topo do próprio menu e lembra o menu rec
   expect(screen.queryByRole('button', { name: 'Abrir menu' })).toBeNull();
   const navigation = screen.getByRole('navigation', { name: 'Menu de teste' });
   const collapse = screen.getByRole('button', { name: 'Recolher menu' });
-  expect(collapse.querySelector('[data-symbol="menu"]')).toBeTruthy();
+  expect(collapse.querySelector('[data-symbol="bars"]')).toBeTruthy();
   fireEvent.click(collapse);
   const expand = screen.getByRole('button', { name: 'Expandir menu' });
-  expect(expand.querySelector('[data-symbol="menu"]')).toBeTruthy();
+  expect(expand.querySelector('[data-symbol="bars"]')).toBeTruthy();
   expect(navigation.contains(expand)).toBe(true);
   unmount();
   render(shell());

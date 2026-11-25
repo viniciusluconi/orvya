@@ -49,18 +49,18 @@ function EnvelopeName({ e }: { e: EnvelopeItem }) {
   const contact = e.contact && !recipients.includes(e.contact.name.toLocaleLowerCase('pt-BR')) ? e.contact : null;
   return (
     <>
-      <Link to={envelopePath(e.id)} className="font-normal text-foreground no-underline underline-offset-2 hover:text-foreground hover:underline" onClick={(ev) => ev.stopPropagation()}>{e.subject}</Link>
+      <Link to={envelopePath(e.id)} className="font-semibold text-foreground no-underline underline-offset-2 hover:text-foreground hover:underline" onClick={(ev) => ev.stopPropagation()}>{e.subject}</Link>
       <Sub>{e.recipientsText ? `Para: ${e.recipientsText}` : 'Sem destinatários'}</Sub>
       {(contact || e.matter || e.deletedBy?.name) && (
         <span className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
           {contact && (
-            <span className={LINK_ITEM}><Icon name="person" size="xs" aria-hidden className={LINK_ICON} /><span><span className="sr-only">Contato: </span>{contact.name}</span></span>
+            <span className={LINK_ITEM}><Icon name="user" size="xs" aria-hidden className={LINK_ICON} /><span><span className="sr-only">Contato: </span>{contact.name}</span></span>
           )}
           {e.matter && (
             <span className={LINK_ITEM}><Icon name="folder" size="xs" aria-hidden className={LINK_ICON} /><span><span className="sr-only">Processo: </span>{e.matter.title}</span></span>
           )}
           {e.deletedBy?.name && (
-            <span className={LINK_ITEM}><Icon name="delete" size="xs" aria-hidden className={LINK_ICON} /><span>{`Excluído por ${e.deletedBy.name}`}</span></span>
+            <span className={LINK_ITEM}><Icon name="trash-alt" size="xs" aria-hidden className={LINK_ICON} /><span>{`Excluído por ${e.deletedBy.name}`}</span></span>
           )}
         </span>
       )}
@@ -155,7 +155,7 @@ export default function EnvelopesPage() {
 
   const lastSyncAt = connection.data?.lastSyncAt;
   const newEnvelope = (
-    <Button icon={<Icon name="send" />} disabled={perms.readOnly} title={perms.readOnly ? 'Escritório em modo somente leitura' : undefined} onClick={() => navigate('/app/odsign/new')}>
+    <Button icon={<Icon name="paper-plane" />} disabled={perms.readOnly} title={perms.readOnly ? 'Escritório em modo somente leitura' : undefined} onClick={() => navigate('/app/odsign/new')}>
       Enviar para assinatura
     </Button>
   );
@@ -175,7 +175,7 @@ export default function EnvelopesPage() {
               onClick={() => toast.promise(api.download('/odsign/envelopes/export', filters, 'envelopes.csv'), { loading: 'Gerando o CSV…', success: 'CSV baixado.' }).catch(() => undefined)}
             />
             {connection.data?.canManage && (
-              <IconButton label="Configurações do ODSign" onClick={() => navigate('/app/odsign/settings')}><Icon name="settings" /></IconButton>
+              <IconButton label="Configurações do ODSign" onClick={() => navigate('/app/odsign/settings')}><Icon name="cog" /></IconButton>
             )}
             {newEnvelope}
           </>
@@ -218,7 +218,7 @@ export default function EnvelopesPage() {
           {(lastSyncAt || connected) && (
             <span className="inline-flex items-center gap-1">
               <span aria-live="polite">{sync.isPending ? 'Atualizando…' : lastSyncAt ? `Atualizado ${relative(lastSyncAt)}` : ''}</span>
-              {connected && <IconButton label="Atualizar" size="icon-xs" loading={sync.isPending} onClick={() => sync.mutate()}><Icon name="refresh" /></IconButton>}
+              {connected && <IconButton label="Atualizar" size="icon-xs" loading={sync.isPending} onClick={() => sync.mutate()}><Icon name="sync-alt" /></IconButton>}
             </span>
           )}
         </div>

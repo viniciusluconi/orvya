@@ -9,8 +9,8 @@ import './PublicNews.css';
 export const publicNewsKey = ['public', 'news'] as const;
 type Category = PublishedNewsItem['category'];
 const categoryStyles = {
-  NEWS: { icon: 'rocket_launch', tone: 'success' }, GUIDE: { icon: 'menu_book', tone: 'info' },
-  ANNOUNCEMENT: { icon: 'campaign', tone: 'warning' },
+  NEWS: { icon: 'rocket-launch', tone: 'success' }, GUIDE: { icon: 'book-open', tone: 'info' },
+  ANNOUNCEMENT: { icon: 'bullhorn', tone: 'warning' },
 } satisfies Record<Category, { icon: IconName; tone: BadgeTone }>;
 const categories = Object.keys(NEWS_CATEGORIES) as Category[];
 const normalizeSearch = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();

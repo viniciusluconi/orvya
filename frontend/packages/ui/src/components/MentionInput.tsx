@@ -167,7 +167,7 @@ export function MentionInput({ value, onChange, options, disabled, loading, fail
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={submit}
               >
-                {submitting ? <Spinner role={undefined} aria-label={undefined} aria-hidden /> : <Icon name="send" />}
+                {submitting ? <Spinner role={undefined} aria-label={undefined} aria-hidden /> : <Icon name="paper-plane" />}
               </InputGroupButton>
             </Tooltip>
           </InputGroupAddon>

@@ -48,14 +48,14 @@ export default function CalculationMemoryPage() {
         subtitle={detail.data.input.description || undefined}
         actions={
           <>
-            <Button variant="outline" icon={<Icon name="edit" />} onClick={edit}>
+            <Button variant="outline" icon={<Icon name="pencil" />} onClick={edit}>
               Editar cálculo
             </Button>
             {sheet && (
               <>
                 <Button
                   variant="outline"
-                  icon={<Icon name="description" />}
+                  icon={<Icon name="file-alt" />}
                   disabled={busy || perms.readOnly}
                   onClick={() =>
                     run('Salvando PDF em Documentos…', async () => {

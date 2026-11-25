@@ -1,6 +1,6 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { Icon, ICONS, MATERIAL_SYMBOLS } from '@orvya/ui';
+import { Icon, ICON_PATHS } from '@orvya/ui';
 import { APP_NAV_ICONS, navIcon } from './navIcons';
 import { ADMIN_NAV } from './superAdminNav';
 
@@ -23,24 +23,24 @@ describe('ícones do menu lateral', () => {
       expect(symbol?.dataset.filled, symbol?.dataset.symbol).toBeUndefined();
       unmount();
     }
-    for (const [item, name] of Object.entries(APP_NAV_ICONS)) expect(ICONS[name] in MATERIAL_SYMBOLS, item).toBe(true);
+    for (const [item, name] of Object.entries(APP_NAV_ICONS)) expect(name in ICON_PATHS, item).toBe(true);
   });
 
   it('não repetem o desenho entre destinos, nem entre os dois menus para funções diferentes', () => {
-    const app = Object.values(APP_NAV_ICONS).map((name) => ICONS[name]);
+    const app: string[] = Object.values(APP_NAV_ICONS);
     expect(new Set(app).size).toBe(app.length);
     const admin = adminSymbols();
     expect(new Set(admin).size).toBe(admin.length);
     // Só a página inicial e as configurações têm o mesmo desenho nos dois menus: são a mesma função.
-    expect(app.filter((symbol) => admin.includes(symbol)).sort()).toEqual(['settings', 'space_dashboard']);
+    expect(app.filter((symbol) => admin.includes(symbol)).sort()).toEqual(['cog', 'th-large']);
     // Atendimentos (conversas com os clientes) não usa o fone do suporte, que é do Atendimento do Super Admin.
-    expect(ICONS[APP_NAV_ICONS.consultations]).toBe('record_voice_over');
-    expect(admin).toContain('support_agent');
+    expect(APP_NAV_ICONS.consultations).toBe('ph-user-sound');
+    expect(admin).toContain('user-headset');
   });
 
   it('tira o preenchimento de quem chega preenchido e mantém outros conteúdos intactos', () => {
     expect(navIcon('texto')).toBe('texto');
-    const { container } = render(<>{navIcon(<Icon name="folder" filled />)}</>);
-    expect(container.querySelector('[data-symbol="folder"]')?.hasAttribute('data-filled')).toBe(false);
+    const { container } = render(<>{navIcon(<Icon name="star" filled />)}</>);
+    expect(container.querySelector('[data-symbol="star"]')?.hasAttribute('data-filled')).toBe(false);
   });
 });

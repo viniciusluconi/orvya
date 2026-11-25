@@ -40,7 +40,7 @@ export default function TeamsTab() {
           title="Nenhuma equipe cadastrada"
           description="Use equipes para restringir o acesso aos processos."
           action={
-            <Button icon={<Icon name="add" />} onClick={() => setModal('new')}>
+            <Button icon={<Icon name="plus" />} onClick={() => setModal('new')}>
               Adicionar equipe
             </Button>
           }
@@ -69,7 +69,7 @@ export default function TeamsTab() {
         actions={(r) => (
           <>
             <IconButton label="Editar equipe" variant="ghost" onClick={() => setModal(r)} size="icon-sm">
-              <Icon name="edit" />
+              <Icon name="pencil" />
             </IconButton>
             <IconButton
               label="Excluir equipe"
@@ -78,7 +78,7 @@ export default function TeamsTab() {
                 if (await confirm({ title: 'Excluir equipe', message: `Os processos com acesso "Equipe" deixarão de estar vinculados a ${r.name}.`, confirmLabel: 'Excluir', danger: true })) del.mutate(r.id);
               }} size="icon-sm"
             >
-              <Icon name="delete" />
+              <Icon name="trash-alt" />
             </IconButton>
           </>
         )}

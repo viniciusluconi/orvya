@@ -56,7 +56,7 @@ export function MatterRelationships({
           <Dropdown
             align="end"
             trigger={(p) => (
-              <SectionAction icon="add" label="Adicionar processo relacionado" {...p} />
+              <SectionAction icon="plus" label="Adicionar processo relacionado" {...p} />
             )}
             items={[
               { label: 'Recurso', onClick: () => onAdd('APPEAL') },

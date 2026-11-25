@@ -9,8 +9,8 @@ export type TemplateDrawerMode = 'create' | 'edit' | 'duplicate';
 
 const FOOTER = 'Suporte Orvya · suporte@orvya.net';
 const CATEGORIES = [
-  { value: 'UTILITY', label: 'Utilidade', icon: 'chat_bubble', description: 'Avisos da conta, da assinatura ou do atendimento.' },
-  { value: 'MARKETING', label: 'Marketing', icon: 'campaign', description: 'Novidades, dicas e ofertas, com o botão para parar.' },
+  { value: 'UTILITY', label: 'Utilidade', icon: 'comment-alt', description: 'Avisos da conta, da assinatura ou do atendimento.' },
+  { value: 'MARKETING', label: 'Marketing', icon: 'bullhorn', description: 'Novidades, dicas e ofertas, com o botão para parar.' },
   { value: 'AUTHENTICATION', label: 'Autenticação', icon: 'key', description: 'Código de verificação com o texto padrão da Meta.' },
 ] as const;
 
@@ -228,11 +228,11 @@ export function WhatsAppTemplateDrawer({ mode, source, catalog, onClose, onSaved
                       <TextInput id={`wa-button-url-${i}`} value={b.url ?? ''} placeholder="https://orvya.net/ajuda" inputMode="url" onChange={(e) => setButton(i, { url: e.target.value })} />
                     </Field>
                   )}
-                  <IconButton label={`Remover o botão ${i + 1}`} onClick={() => set({ buttons: form.buttons.filter((_, n) => n !== i) })}><Icon name="close" aria-hidden /></IconButton>
+                  <IconButton label={`Remover o botão ${i + 1}`} onClick={() => set({ buttons: form.buttons.filter((_, n) => n !== i) })}><Icon name="times" aria-hidden /></IconButton>
                 </div>
               ))}
               {buttonError && <p className="m-0 text-xs text-destructive">{buttonError}</p>}
-              <Button size="sm" variant="outline" className="self-start" disabled={form.buttons.length >= 3} onClick={() => set({ buttons: [...form.buttons, { type: 'reply', text: '' }] })}><Icon name="add" aria-hidden />Adicionar botão</Button>
+              <Button size="sm" variant="outline" className="self-start" disabled={form.buttons.length >= 3} onClick={() => set({ buttons: [...form.buttons, { type: 'reply', text: '' }] })}><Icon name="plus" aria-hidden />Adicionar botão</Button>
             </div>
             <p className="m-0 text-xs text-muted-foreground">
               {marketing

@@ -18,7 +18,7 @@ const session = (kind: 'office' | 'admin') => ({
     canAccessFinancial: true, canAccessHonoraries: true, teamIds: [],
   } : null,
   memberships: [], impersonation: null, plan: null,
-  features: { kanban: true, workflows: true, publications: true },
+  features: { workflows: true, publications: true },
   preferences: {
     timezone: 'America/Sao_Paulo', notificationPrefs: {}, widgetsConfig: {},
     helpTipsSeen: ['contacts', 'matters', 'invite-colleagues'],
@@ -67,15 +67,11 @@ test('perfil: foto ampliada, apelido oculto e espaçamento do cabeçalho', async
   await expect(page.getByRole('textbox', { name: 'Apelido', exact: true })).toHaveCount(0);
   await expect(page.locator('#p-nick')).toBeHidden();
   await expect(page.locator('#p-nick')).toHaveValue('Apelido preservado');
-  const profile = page.getByRole('banner').getByRole('button', { name: 'Apelido preservado', exact: true });
-  await expect(profile.locator('[data-slot="avatar"]')).toHaveCSS('width', '32px');
-  await expect(profile.locator('[data-slot="avatar"]')).toHaveCSS('height', '32px');
-  await expect(profile.locator('[data-slot="avatar-fallback"]')).toHaveCSS('font-size', '12px');
-  await expect(profile.locator('[data-slot="avatar-fallback"]')).toHaveCSS('font-weight', '600');
-  await expect(profile.locator('[data-slot="avatar-fallback"]')).toHaveCSS('line-height', '18px');
-  await expect(profile.locator('[data-slot="avatar-fallback"]')).toHaveCSS('width', '32px');
-  await expect(profile.locator('[data-slot="avatar-fallback"]')).toHaveCSS('height', '28px');
-  await expect(profile.locator('[data-slot="avatar-fallback"]')).toHaveCSS('align-self', 'center');
+  const profile = page.getByRole('banner').getByRole('button', { name: session('office').user.name, exact: true });
+  // No cabeçalho, a pessoa é o ícone user-circle da Font Awesome 4 (24 px), sem o avatar.
+  await expect(profile.locator('[data-symbol="fa4-user-circle"]')).toHaveCSS('width', '24px');
+  await expect(profile.locator('[data-symbol="fa4-user-circle"]')).toHaveCSS('height', '24px');
+  await expect(profile.locator('[data-slot="avatar"]')).toHaveCount(0);
   await expect(page.getByRole('banner').locator('button[aria-label="Comentários"]')).toBeHidden();
   const currentTab = page.locator('a[data-slot="navigation-menu-link"]', { hasText: 'Identificação' });
   await expect(currentTab).toHaveAttribute('aria-current', 'page');

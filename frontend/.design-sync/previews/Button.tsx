@@ -22,10 +22,10 @@ export const Sizes = () => (
 
 export const WithIcons = () => (
   <div className="flex flex-wrap items-center gap-3">
-    <Button icon={<Icon name="add" size={16} />}>Novo cliente</Button>
+    <Button icon={<Icon name="plus" size={16} />}>Novo cliente</Button>
     <Button variant="outline" icon={<Icon name="download" size={16} />}>Exportar</Button>
-    <Button variant="filter" iconRight={<Icon name="keyboard_arrow_down" size={20} />}>Responsável</Button>
-    <Button variant="link" size="sm" icon={<Icon name="add" size={16} />}>Adicionar tarefa</Button>
+    <Button variant="filter" iconRight={<Icon name="angle-down" size={20} />}>Responsável</Button>
+    <Button variant="link" size="sm" icon={<Icon name="plus" size={16} />}>Adicionar tarefa</Button>
   </div>
 );
 

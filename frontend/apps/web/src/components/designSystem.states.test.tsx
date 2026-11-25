@@ -127,11 +127,11 @@ describe('selos, contadores, avatares e etiquetas', () => {
     const open = vi.fn();
     const vote = vi.fn();
     render(<>
-      <ActionChip icon={<Icon name="event_available" aria-hidden />} groupLabel="Sugestão de audiência: Criar audiência" aria-label="Sugestão: Criar audiência" onClick={open}
-        actions={<ActionChipButton label="Sugestão correta" aria-pressed={false} onClick={vote}><Icon name="thumb_up" aria-hidden /></ActionChipButton>}>
+      <ActionChip icon={<Icon name="calendar-check" aria-hidden />} groupLabel="Sugestão de audiência: Criar audiência" aria-label="Sugestão: Criar audiência" onClick={open}
+        actions={<ActionChipButton label="Sugestão correta" aria-pressed={false} onClick={vote}><Icon name="thumbs-up" aria-hidden /></ActionChipButton>}>
         Criar audiência
       </ActionChip>
-      <ActionChip tone="ai" icon={<Icon name="auto_awesome" gradient="ai" aria-hidden />} aria-expanded={false}>Analisar com IA</ActionChip>
+      <ActionChip tone="ai" icon={<Icon name="sparkles" gradient="ai" aria-hidden />} aria-expanded={false}>Analisar com IA</ActionChip>
     </>);
     const group = screen.getByRole('group', { name: 'Sugestão de audiência: Criar audiência' });
     fireEvent.click(within(group).getByRole('button', { name: 'Sugestão: Criar audiência' }));
@@ -173,12 +173,12 @@ describe('selos, contadores, avatares e etiquetas', () => {
     const unlink = vi.fn();
     render(<>
       <Chip filter onRemove={remove}>Responsável: Eu</Chip>
-      <Chip icon={<Icon name="person" aria-hidden />} onRemove={unlink} removeLabel="Desvincular o contato">{`Contato do Orvya: ${'Ana Lima'}`}</Chip>
+      <Chip icon={<Icon name="user" aria-hidden />} onRemove={unlink} removeLabel="Desvincular o contato">{`Contato do Orvya: ${'Ana Lima'}`}</Chip>
     </>);
     fireEvent.click(screen.getByRole('button', { name: 'Remover Responsável: Eu' }));
     expect(remove).toHaveBeenCalledOnce();
     const linked = screen.getByText('Contato do Orvya: Ana Lima').closest('[data-slot="badge"]')!;
-    expect(linked.querySelector('[data-symbol="person"]')).toBeTruthy();
+    expect(linked.querySelector('[data-symbol="user"]')).toBeTruthy();
     fireEvent.click(within(linked as HTMLElement).getByRole('button', { name: 'Desvincular o contato' }));
     expect(unlink).toHaveBeenCalledOnce();
   });
@@ -257,7 +257,7 @@ describe('controles de navegação e de formulário', () => {
     function View() {
       const [value, setValue] = useState('PIX');
       return <Field label="Forma de pagamento"><RadioGroup variant="cards" value={value} onChange={setValue} options={[
-        { value: 'PIX', label: 'Pix', icon: <Icon name="info" />, description: 'Confirmação em segundos' },
+        { value: 'PIX', label: 'Pix', icon: <Icon name="info-circle" />, description: 'Confirmação em segundos' },
         { value: 'CARD', label: 'Cartão', disabled: true }, { value: 'BOLETO', label: 'Boleto' },
       ]} /></Field>;
     }
@@ -328,7 +328,7 @@ describe('estruturas de lista e navegação secundária', () => {
       const [value, setValue] = useState<'office' | 'team' | 'security'>('office');
       return (
         <SecondarySidebar ariaLabel="Seções das configurações" value={value} onChange={setValue} items={[
-          { key: 'office', label: 'Escritório', group: 'Geral', icon: <Icon name="apartment" /> },
+          { key: 'office', label: 'Escritório', group: 'Geral', icon: <Icon name="building" /> },
           { key: 'team', label: 'Equipe', count: 4, group: 'Geral' },
           { key: 'security', label: 'Segurança', group: 'Acesso' },
         ]}>
@@ -341,7 +341,7 @@ describe('estruturas de lista e navegação secundária', () => {
     const office = nav.getByRole('button', { name: /^Escritório/ });
     const security = nav.getByRole('button', { name: /^Segurança/ });
     expect(office.getAttribute('aria-current')).toBe('true');
-    expect(office.querySelector('[data-symbol="apartment"]')?.closest('[aria-hidden="true"]')).toBeTruthy();
+    expect(office.querySelector('[data-symbol="building"]')?.closest('[aria-hidden="true"]')).toBeTruthy();
     expect(office.classList.contains('hover:bg-sidebar-accent')).toBe(true);
     // A seção atual ganha o fundo do hover pelo aria-current, sem mudar o peso do rótulo.
     expect(office.classList.contains('aria-[current=true]:bg-sidebar-accent')).toBe(true);

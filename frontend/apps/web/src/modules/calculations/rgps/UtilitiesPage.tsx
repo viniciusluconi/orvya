@@ -55,11 +55,11 @@ import { brl, todayIso, useRgpsIntegration, ymBR } from './api';
 type Tool = 'tempo-especial' | 'calculadoras' | 'simuladores' | 'segmentador' | 'extrator';
 
 const TOOLS: { key: Tool; label: string; icon: ReactNode }[] = [
-  { key: 'tempo-especial', label: 'Tempo especial', icon: <Icon name="menu_book" size="sm" /> },
-  { key: 'calculadoras', label: 'Calculadoras', icon: <Icon name="calculate" size="sm" /> },
-  { key: 'simuladores', label: 'Simuladores', icon: <Icon name="trending_up" size="sm" /> },
-  { key: 'segmentador', label: 'Segmentador PDF', icon: <Icon name="layers" size="sm" /> },
-  { key: 'extrator', label: 'Extrator de padrões', icon: <Icon name="data_object" size="sm" /> },
+  { key: 'tempo-especial', label: 'Tempo especial', icon: <Icon name="book-open" size="sm" /> },
+  { key: 'calculadoras', label: 'Calculadoras', icon: <Icon name="calculator" size="sm" /> },
+  { key: 'simuladores', label: 'Simuladores', icon: <Icon name="ph-trend-up" size="sm" /> },
+  { key: 'segmentador', label: 'Segmentador PDF', icon: <Icon name="layer-group" size="sm" /> },
+  { key: 'extrator', label: 'Extrator de padrões', icon: <Icon name="brackets-curly" size="sm" /> },
 ];
 
 /**
@@ -387,7 +387,7 @@ function TcSimulator() {
                   <TableCell><Checkbox aria-label={`Contar carência no período ${i + 1}`} checked={p.countsForGrace} onCheckedChange={(c) => set(i, { countsForGrace: c === true })} /></TableCell>
                   <TableCell><Checkbox aria-label={`Período ${i + 1} prioritário`} checked={p.priority === true} onCheckedChange={(c) => set(i, { priority: c === true })} /></TableCell>
                   <TableCell className="text-right whitespace-nowrap tabular-nums">{row ? `${formatDuration(row.simple, 'full')}${row.concurrent ? ' *' : ''}` : '—'}</TableCell>
-                  <TableCell><IconButton label={`Remover o período ${i + 1}`} onClick={() => setPeriods((ps) => (ps.length === 1 ? [newTcPeriod()] : ps.filter((_, j) => j !== i)))}><Icon name="delete" /></IconButton></TableCell>
+                  <TableCell><IconButton label={`Remover o período ${i + 1}`} onClick={() => setPeriods((ps) => (ps.length === 1 ? [newTcPeriod()] : ps.filter((_, j) => j !== i)))}><Icon name="trash-alt" /></IconButton></TableCell>
                 </TableRow>
               );
             })}
@@ -449,7 +449,7 @@ function RmaSimulator() {
             <Checkbox label="Limitar ao teto" checked={ceiling} onCheckedChange={(c) => setCeiling(c === true)} />
           </div>
         </FormRow>
-        <Button icon={<Icon name="trending_up" />} loading={loading} disabled={integration.data?.tables === false} onClick={() => void project()}>Projetar renda</Button>
+        <Button icon={<Icon name="ph-trend-up" />} loading={loading} disabled={integration.data?.tables === false} onClick={() => void project()}>Projetar renda</Button>
         {result && !result.ok && <p className="m-0 text-sm text-destructive">{result.error}</p>}
         {result?.ok && (
           <>
@@ -518,13 +518,13 @@ function PdfSplitter() {
       <FormStack>
         <div className="flex flex-wrap items-center gap-2">
           <input ref={input} type="file" accept="application/pdf,.pdf" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { setFile(e.target.files?.[0] ?? null); e.target.value = ''; }} />
-          <Button type="button" variant="outline" icon={<Icon name="upload_file" />} onClick={() => input.current?.click()}>{file ? 'Trocar PDF' : 'Selecionar PDF'}</Button>
+          <Button type="button" variant="outline" icon={<Icon name="file-upload" />} onClick={() => input.current?.click()}>{file ? 'Trocar PDF' : 'Selecionar PDF'}</Button>
           {file && <span className="min-w-0 text-sm [overflow-wrap:anywhere]">{file.name} · {(file.size / 1024 / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB</span>}
         </div>
         <Field label="Intervalos de páginas" htmlFor="rgps-split-ranges" hint="Um intervalo gera um PDF; vários, um ZIP.">
           <TextInput id="rgps-split-ranges" value={ranges} onChange={(e) => setRanges(e.target.value)} placeholder="1-3, 4, 5-12" />
         </Field>
-        <div><Button icon={<Icon name="layers" />} loading={busy} disabled={busy} onClick={() => void run()}>Gerar segmentos</Button></div>
+        <div><Button icon={<Icon name="layer-group" />} loading={busy} disabled={busy} onClick={() => void run()}>Gerar segmentos</Button></div>
       </FormStack>
     </Card>
   );

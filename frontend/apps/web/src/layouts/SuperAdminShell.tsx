@@ -31,7 +31,7 @@ function useAdminSearchSource(): HeaderSearchSource {
   return {
     key: 'superadmin',
     hint: full ? 'Digite para buscar escritórios, usuários, cobranças e páginas do painel.' : 'Digite o nome de uma página do painel.',
-    icons: { page: 'link', tenant: 'account_balance', user: 'person', invoice: 'receipt_long' },
+    icons: { page: 'link', tenant: 'landmark', user: 'user', invoice: 'receipt' },
     search: async (term, signal) => {
       const pages = visibleNav(me.user, term, me.features).slice(0, 6)
         .map((item) => ({ id: item.to, type: 'page', typeLabel: 'Página', title: item.label, subtitle: null, link: item.to }));
@@ -64,7 +64,7 @@ function AdminMobileSearch() {
  * Item do menu escuro, no mesmo desenho do menu do escritório: 40 px de altura, 16 px de padding lateral, ícone de 18 px
  * (24 px no menu recuado) a 8 px do rótulo em regular, e a página atual com o fundo do hover.
  */
-const NAV_ROW = 'relative h-10 gap-2 rounded-sm px-4 py-2 text-sm font-medium text-sa-sidebar-foreground transition-colors hover:bg-sa-sidebar-hover hover:text-primary-foreground aria-[current=page]:bg-sa-sidebar-hover aria-[current=page]:text-primary-foreground data-[active=true]:font-medium [&>:is(svg,[data-symbol])]:size-4.5! group-data-[collapsible=icon]:[&>:is(svg,[data-symbol])]:size-6!';
+const NAV_ROW = 'sidebar-nav-item data-[active=true]:font-normal relative h-10 gap-2 rounded-sm px-4 py-2 text-sm font-normal text-sa-sidebar-foreground transition-colors hover:bg-sa-sidebar-hover hover:text-primary-foreground aria-[current=page]:bg-sa-sidebar-hover aria-[current=page]:text-primary-foreground data-[active=true]:font-medium [&>:is(svg,[data-symbol])]:size-4.5! group-data-[collapsible=icon]:[&>:is(svg,[data-symbol])]:size-6!';
 
 /** Item do menu; `count` é o contador vermelho do que pede a equipe (no menu recolhido, um selo sobre o ícone). */
 function NavRow({ item, count = 0, countLabel }: { item: AdminNavItem; count?: number; countLabel?: string }) {
@@ -99,7 +99,7 @@ function UserMenu() {
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         {/* O mesmo botão do aplicativo, com o nome visível ao lado da foto. */}
-        <ShellProfileButton name={me.user.name} photo={me.user.hasPhoto ? '/api/v1/me/photo' : undefined} showName />
+        <ShellProfileButton name={me.user.name} showName />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-56">
         <DropdownMenuLabel className="font-normal">

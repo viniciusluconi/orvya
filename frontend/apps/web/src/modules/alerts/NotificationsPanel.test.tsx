@@ -141,7 +141,7 @@ describe('painel de notificações do sino (padrão do Efí)', () => {
     await panel.findByText('Novo andamento no processo');
     fireEvent.click(panel.getByRole('button', { name: 'Marcar todas como lidas' }));
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/alerts/read-all', {}));
-    fireEvent.click(panel.getByRole('button', { name: 'Ver todas as notificações' }));
+    fireEvent.click(panel.getByRole('button', { name: 'Ver todas' }));
     expect(screen.getByTestId('where').textContent).toBe('/app/alerts');
   });
 
@@ -166,4 +166,39 @@ describe('painel de notificações do sino (padrão do Efí)', () => {
     expect(await panel.findByText('Tudo em dia')).toBeTruthy();
     await waitFor(() => expect((panel.getByRole('button', { name: 'Marcar todas como lidas' }) as HTMLButtonElement).disabled).toBe(true));
   });
+});
+
+it('carrega a página seguinte só quando a rolagem chega ao fim da lista, sem botão "Mostrar mais"', async () => {
+  vi.mocked(api.get).mockImplementation(async (path: string, params?: unknown) => {
+    if (path === '/alerts/counts') return { unread: 0, important: 0, byCategory: {} } as never;
+    const cursor = (params as { cursor?: string } | undefined)?.cursor;
+    return (cursor === 'p2'
+      ? { items: [alert({ id: 'b1', title: 'Notificação antiga', readAt: '2026-11-10T12:00:00Z' })], nextCursor: null, total: 4 }
+      : { items: rows, nextCursor: 'p2', total: 4 }) as never;
+  });
+  // A lista transborda o painel: 1.000 px de conteúdo em 400 px visíveis.
+  const proto = HTMLElement.prototype;
+  const original = { scrollHeight: Object.getOwnPropertyDescriptor(proto, 'scrollHeight'), clientHeight: Object.getOwnPropertyDescriptor(proto, 'clientHeight') };
+  Object.defineProperty(proto, 'scrollHeight', { configurable: true, get: () => 1000 });
+  Object.defineProperty(proto, 'clientHeight', { configurable: true, get: () => 400 });
+  try {
+    const { openPanel } = renderPanel();
+    const panel = within(await openPanel());
+    await panel.findByText('Novo andamento no processo');
+    expect(panel.queryByRole('button', { name: 'Mostrar mais' })).toBeNull();
+    const scroller = panel.getByText('Novo andamento no processo').closest('ul')!.parentElement!;
+    const nextPageCalls = () => vi.mocked(api.get).mock.calls.filter(([path, params]) => path === '/alerts' && (params as { cursor?: string }).cursor === 'p2');
+    Object.defineProperty(scroller, 'scrollTop', { configurable: true, value: 300 });
+    fireEvent.scroll(scroller);
+    expect(nextPageCalls()).toHaveLength(0);
+    Object.defineProperty(scroller, 'scrollTop', { configurable: true, value: 600 });
+    fireEvent.scroll(scroller);
+    expect(await panel.findByText('Notificação antiga')).toBeTruthy();
+    expect(nextPageCalls()).toHaveLength(1);
+  } finally {
+    for (const [key, descriptor] of Object.entries(original)) {
+      if (descriptor) Object.defineProperty(proto, key, descriptor);
+      else delete (proto as unknown as Record<string, unknown>)[key];
+    }
+  }
 });

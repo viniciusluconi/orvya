@@ -80,10 +80,10 @@ export function EntryViewModal({ id, onClose, readOnly = false }: { id: string; 
     <Modal open dividers={false} unpadded size="wide" onClose={requestClose} title={entry?.description ?? 'Lançamento financeiro'}
       ariaLabel={entry ? `Lançamento: ${entry.description}` : 'Lançamento financeiro'} accent={entry?.direction === 'OUT' ? 'var(--destructive)' : 'var(--primary)'}
       footer={entry && !query.isError ? <div role="toolbar" aria-label="Ações do lançamento" className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end [&>:last-child:nth-child(odd)]:col-span-2">
-        <Button variant="outline" className="sm:mr-auto" icon={<Icon name="delete" />} disabled={readOnly || pending || !!entry.billId} onClick={() => void askDelete()}>Excluir</Button>
-        {charge && <Button variant="outline" icon={<Icon name="receipt_long" />} disabled={pending} onClick={() => setShowCharge(true)}>Ver cobrança</Button>}
+        <Button variant="outline" className="sm:mr-auto" icon={<Icon name="trash-alt" />} disabled={readOnly || pending || !!entry.billId} onClick={() => void askDelete()}>Excluir</Button>
+        {charge && <Button variant="outline" icon={<Icon name="receipt" />} disabled={pending} onClick={() => setShowCharge(true)}>Ver cobrança</Button>}
         {!entry.isTransfer && <>
-          <Button variant="outline" icon={<Icon name="edit" />} disabled={readOnly || pending} onClick={() => quickAdd(entry.direction === 'IN' ? 'FINANCIAL_IN' : 'FINANCIAL_OUT', { editId: id })}>Editar</Button>
+          <Button variant="outline" icon={<Icon name="pencil" />} disabled={readOnly || pending} onClick={() => quickAdd(entry.direction === 'IN' ? 'FINANCIAL_IN' : 'FINANCIAL_OUT', { editId: id })}>Editar</Button>
           <Button variant="default" icon={<Icon name={entry.settled ? 'undo' : 'check'} />} disabled={readOnly || pending} onClick={() => void complete()}>
             {entry.settled ? 'Desfazer baixa' : entry.direction === 'IN' ? 'Marcar como recebida' : 'Marcar como paga'}
           </Button>

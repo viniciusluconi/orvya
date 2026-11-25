@@ -144,8 +144,8 @@ export default function ContactsListPage() {
               <AddActionButton text="Adicionar" label="Adicionar contato" disabled={perms.readOnly} title={perms.readOnly ? 'Escritório em modo somente leitura' : undefined} {...p} />
             )}
             items={[
-              { label: 'Adicionar contato', icon: <Icon name="person_add" />, onClick: () => navigate('/app/contacts/new') },
-              { label: 'Importar planilha', icon: <Icon name="upload_file" />, onClick: () => setImportOpen(true) },
+              { label: 'Adicionar contato', icon: <Icon name="user-plus" />, onClick: () => navigate('/app/contacts/new') },
+              { label: 'Importar planilha', icon: <Icon name="file-upload" />, onClick: () => setImportOpen(true) },
             ]}
           />
         }
@@ -180,17 +180,17 @@ export default function ContactsListPage() {
         disabled={batch.isPending || perms.readOnly || query.isLoading || q !== urlQuery}
         actions={[
 
-          { label: 'Definir como clientes', icon: <Icon name="person" />, onClick: () => batch.mutate('SET_CLIENT') },
-          { label: 'Definir como contatos', icon: <Icon name="person" />, onClick: () => batch.mutate('SET_CONTACT') },
+          { label: 'Definir como clientes', icon: <Icon name="user" />, onClick: () => batch.mutate('SET_CLIENT') },
+          { label: 'Definir como contatos', icon: <Icon name="user" />, onClick: () => batch.mutate('SET_CONTACT') },
           { separator: true },
           {
             label: selected.length > 10 ? 'Mesclar contatos (no máximo 10)' : selected.length < 2 ? 'Mesclar contatos (ao menos 2)' : 'Mesclar contatos',
-            icon: <Icon name="merge" />,
+            icon: <Icon name="code-merge" />,
             disabled: selected.length < 2 || selected.length > 10 || perms.readOnly,
             onClick: () => navigate(`/app/contacts/merge?ids=${selected.join(',')}`),
           },
           { separator: true },
-          { label: 'Excluir selecionados', icon: <Icon name="delete" />, danger: true, onClick: async () => {
+          { label: 'Excluir selecionados', icon: <Icon name="trash-alt" />, danger: true, onClick: async () => {
             if (await confirm({ title: `Excluir ${contactsCount(selected.length)}?`, message: 'Contatos vinculados a processos ativos não serão excluídos e continuarão selecionados.', confirmLabel: 'Excluir', danger: true })) batch.mutate('DELETE');
           } },
         ]}
@@ -202,10 +202,10 @@ export default function ContactsListPage() {
           description="Cadastre clientes, partes contrárias e parceiros."
           action={
             <div className="row" style={{ justifyContent: 'center' }}>
-              <Button icon={<Icon name="add" />} onClick={() => navigate('/app/contacts/new')}>
+              <Button icon={<Icon name="plus" />} onClick={() => navigate('/app/contacts/new')}>
                 Adicionar contato
               </Button>
-              <Button variant="outline" icon={<Icon name="upload_file" />} onClick={() => setImportOpen(true)}>
+              <Button variant="outline" icon={<Icon name="file-upload" />} onClick={() => setImportOpen(true)}>
                 Importar planilha
               </Button>
             </div>
@@ -232,7 +232,7 @@ export default function ContactsListPage() {
               width: 64,
               render: (r) => (
                 <Tooltip content={`${r.kind === 'PERSON' ? 'Pessoa física' : 'Pessoa jurídica'} · ${r.isClient ? 'Cliente' : 'Contato'}`}><span className="inline-flex">
-                  <EntityIcon size="sm" active={r.isClient}>{r.kind === 'PERSON' ? <Icon name="person" /> : <Icon name="apartment" />}</EntityIcon>
+                  <EntityIcon size="sm" active={r.isClient}>{r.kind === 'PERSON' ? <Icon name="user" /> : <Icon name="building" />}</EntityIcon>
                   <span className="sr-only">{r.kind === 'PERSON' ? 'Pessoa física' : 'Pessoa jurídica'}, {r.isClient ? 'cliente' : 'contato'}</span>
                 </span></Tooltip>
               ),
@@ -242,7 +242,7 @@ export default function ContactsListPage() {
               header: 'Nome',
               render: (r) => (
                 <div>
-                  <div className="font-normal text-foreground">{r.name}</div>
+                  <div className="font-semibold text-foreground">{r.name}</div>
                   {r.nickname && <Sub>{r.nickname}</Sub>}
                 </div>
               ),
@@ -254,13 +254,13 @@ export default function ContactsListPage() {
           actions={(r) => (
             <>
               <IconButton label={r.notificationsCount ? `Notificações (${r.notificationsCount})` : 'Notificações'} variant="ghost" onClick={() => navigate(`/app/contacts/${r.id}/notifications`)} size="icon-sm">
-                <Icon name="notifications" className={r.notificationsCount ? 'text-primary-text' : undefined} />
+                <Icon name="bell" className={r.notificationsCount ? 'text-primary-text' : undefined} />
               </IconButton>
               <IconButton disabled={perms.readOnly || !r.canEdit} label="Editar" variant="ghost" onClick={() => navigate(`/app/contacts/${r.id}/edit`)} size="icon-sm">
-                <Icon name="edit" />
+                <Icon name="pencil" />
               </IconButton>
               <IconButton disabled={perms.readOnly || !r.canDelete} label="Excluir" variant="ghost" onClick={() => remove(r)} size="icon-sm">
-                <Icon name="delete" />
+                <Icon name="trash-alt" />
               </IconButton>
             </>
           )}

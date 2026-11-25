@@ -43,7 +43,7 @@ export const completeActivity = <T = unknown>(id: string, input: CompletionInput
 /** Cancela a atividade com o motivo informado no diálogo; documentos seguem no mesmo envio. */
 export const cancelActivity = <T = unknown>(id: string, input: CompletionInput) => closeActivity<T>(id, 'cancel', input);
 
-/** Diálogo único de conclusão e cancelamento, usado em toda a aplicação (lista, modal, subatividades e kanban). */
+/** Diálogo único de conclusão e cancelamento, usado em toda a aplicação (lista, modal e subatividades). */
 export function CompletionPromptProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const toast = useToast();

@@ -227,14 +227,14 @@ function SettingCard({ section, item, plans }: { section: Section; item?: Settin
                         <TextInput aria-label="URL do vídeo" className="max-sm:flex-1" placeholder="https://" value={v.url} disabled={disabled} onChange={(e) => set(f.name, vids.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)))} />
                         {!disabled && (
                           <IconButton label="Remover vídeo" onClick={() => set(f.name, vids.filter((_, j) => j !== i))}>
-                            <Icon name="delete" />
+                            <Icon name="trash-alt" />
                           </IconButton>
                         )}
                       </div>
                     ))}
                     {!disabled && (
                       <div>
-                        <Button variant="link" size="sm" icon={<Icon name="add" />} onClick={() => set(f.name, [...vids, { title: '', url: '' }])}>
+                        <Button variant="link" size="sm" icon={<Icon name="plus" />} onClick={() => set(f.name, [...vids, { title: '', url: '' }])}>
                           Adicionar vídeo
                         </Button>
                       </div>

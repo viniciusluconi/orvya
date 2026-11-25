@@ -60,7 +60,7 @@ function FinancialRecords({
       title="Lançamentos do escritório"
       action={
         canAdd && (
-          <SectionAction icon="add" label={kind === 'honoraries' ? 'Adicionar honorário' : 'Adicionar despesa'} onClick={() => onAdd(config.add)} />
+          <SectionAction icon="plus" label={kind === 'honoraries' ? 'Adicionar honorário' : 'Adicionar despesa'} onClick={() => onAdd(config.add)} />
         )
       }
     >
@@ -92,7 +92,7 @@ function FinancialRecords({
           ) : undefined
         }
         columns={[
-          { key: 'description', header: 'Descrição', render: (r) => r.description },
+          { key: 'description', header: 'Descrição', render: (r) => <span className="font-semibold">{r.description}</span> },
           {
             key: 'status',
             header: 'Situação', width: COLUMN_WIDTH.status,
@@ -121,7 +121,7 @@ function FinancialRecords({
                       })
                     }
                   >
-                    <Icon name="edit" />
+                    <Icon name="pencil" />
                   </IconButton>
                 ) : null
             : undefined

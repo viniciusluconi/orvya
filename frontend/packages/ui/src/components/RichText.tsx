@@ -2,6 +2,7 @@ import { InputGroup, InputGroupAddon } from '@orvya/ui/shadcn/input-group';
 import { Empty, EmptyDescription, EmptyHeader } from '@orvya/ui/shadcn/empty';
 import { Input } from '@orvya/ui/shadcn/input';
 import { Tooltip } from './Tooltip';
+import { Icon } from './Icon';
 import type React from 'react';
 import { Button, IconButton } from './Button';
 import { Field, TextInput } from './Form';
@@ -18,7 +19,7 @@ import Placeholder from '@tiptap/extension-placeholder';
 import TextAlign from '@tiptap/extension-text-align';
 import {
   Bold, Highlighter, Italic, Link as LinkIcon, List, ListOrdered, Palette, TextAlignCenter, TextAlignEnd, TextAlignJustify, TextAlignStart,
-  Trash2, Underline as UnderlineIcon, Upload,
+  Trash2, Underline as UnderlineIcon,
 } from '@orvya/ui/icons';
 import { Button as ShadcnButton, buttonVariants } from '@orvya/ui/shadcn/button';
 import { Separator } from '@orvya/ui/shadcn/separator';
@@ -160,7 +161,11 @@ const sizeNumber = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 /** Tamanho em KB ou MB com vírgula decimal e sem ",0" (25 MB, 2,5 MB, 1 MB, e não 1024 KB). */
 const fmtSize = (n: number) => (n >= 1048576 ? `${sizeNumber.format(n / 1048576)} MB` : `${Math.ceil(n / 1024)} KB`);
 
-/** Lista de arquivos com remoção acima da caixa tracejada de arrastar e soltar com botão central de envio (doc 02 §4.2). */
+/**
+ * Lista de arquivos com remoção acima da caixa tracejada de arrastar e soltar (doc 02 §4.2). No centro, só o ícone de envio
+ * (`fa4-upload`, 32 px) na cor do botão primário, com o mesmo hover do botão (desde 25/11/2026, no lugar do botão com texto).
+ * A caixa é baixa: 12 px acima e abaixo e 8 px entre o texto e o ícone (cerca de 86 px de altura).
+ */
 export function FileDrop({ files, onChange, multiple = true, accept, maxSize, maxFiles, maxTotalSize, variant = 'default', label = 'Arraste o arquivo aqui ou clique para carregar', buttonLabel = multiple ? 'Enviar documentos' : 'Enviar documento', hideList = false }: { files: File[]; onChange: (f: File[]) => void; multiple?: boolean; accept?: string; maxSize?: number; maxFiles?: number; maxTotalSize?: number; variant?: 'default' | 'link'; label?: string; buttonLabel?: string; /** A tela mostra os arquivos na própria lista. */ hideList?: boolean }) {
   const DropZone = variant === 'link' ? 'div' : Empty;
   const input = useRef<HTMLInputElement>(null);
@@ -206,7 +211,7 @@ export function FileDrop({ files, onChange, multiple = true, accept, maxSize, ma
         data-active={active || undefined}
         className={variant === 'link'
           ? cn(buttonVariants({ variant: 'link', size: 'sm' }), 'cursor-pointer data-active:underline')
-          : 'cursor-pointer rounded-lg border border-dashed border-input transition-colors outline-none hover:border-primary hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/30 data-active:border-primary data-active:bg-primary/5'}
+          : 'group cursor-pointer gap-2 rounded-lg border border-dashed border-input py-3 transition-colors outline-none hover:border-primary hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/30 data-active:border-primary data-active:bg-primary/5'}
         role="button"
         tabIndex={0}
         onClick={() => input.current?.click()}
@@ -223,12 +228,12 @@ export function FileDrop({ files, onChange, multiple = true, accept, maxSize, ma
         }}
       >
         {variant === 'default' && <EmptyHeader><EmptyDescription>{label}</EmptyDescription></EmptyHeader>}
-        {/* Só a aparência de botão: a zona inteira é o botão acessível, sem controles aninhados. O texto fica na leitura
-            para o nome da zona conter o rótulo visível do botão (WCAG 2.5.3, ex.: "Enviar documentos" por voz). */}
+        {/* Só o ícone de envio: a zona inteira é o botão acessível, sem controles aninhados. O rótulo do antigo botão fica
+            para leitores de tela, no nome da zona (ex.: "Enviar documentos" por voz). */}
         {variant === 'link' ? buttonLabel : (
-          <span data-slot="button" data-variant="default" data-size="sm" className={buttonVariants()}>
-            <Upload />
-            {buttonLabel}
+          <span data-slot="file-drop-icon" className="inline-flex text-button-primary transition-opacity group-hover:opacity-80 group-data-active:opacity-80">
+            <Icon name="fa4-upload" size="xl" />
+            <span className="sr-only">{buttonLabel}</span>
           </span>
         )}
         <Input data-slot="file-drop-input" ref={input} type="file" hidden multiple={multiple} accept={accept} onChange={(e) => { add(e.target.files); e.target.value = ''; }} />

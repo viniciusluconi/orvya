@@ -27,7 +27,7 @@ const SA = '/superadmin';
 export const ADMIN_NAV: AdminNavItem[] = [
   { to: SA, label: 'Painel', icon: <LayoutDashboardIcon />, end: true, keywords: 'início visão geral serviços sistema versão erros servidor' },
   { to: `${SA}/accounts`, label: 'Contas e usuários', icon: <Building2Icon />, keywords: 'escritórios clientes contas usuários pessoas sessões membros exportações limites uso teste grátis estender renovar' },
-  { to: `${SA}/acquisition`, label: 'Aquisição', icon: <Icon name="ads_click" />, keywords: 'origem campanha anúncio utm google ads meta microsoft funil conversão cadastro custo por cliente gasto marketing' },
+  { to: `${SA}/acquisition`, label: 'Aquisição', icon: <Icon name="bullseye-pointer" />, keywords: 'origem campanha anúncio utm google ads meta microsoft funil conversão cadastro custo por cliente gasto marketing' },
   { to: `${SA}/support`, label: 'Atendimento', icon: <SupportAgentIcon />, feature: 'support', keywords: 'suporte whatsapp conversas mensagens chat ajuda respostas rápidas modelos' },
   { to: `${SA}/plans`, label: 'Planos', icon: <LayersIcon />, keywords: 'preços ciclos cupons descontos adicionais limites promoções funções recursos incluídos' },
   { to: `${SA}/billing`, label: 'Cobranças', icon: <ReceiptTextIcon />, keywords: 'faturas boletos pix assinaturas inadimplência conciliação conferência webhooks notificações de pagamento regras multa juros resultados receita' },

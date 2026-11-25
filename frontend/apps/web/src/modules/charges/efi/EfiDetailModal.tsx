@@ -161,21 +161,21 @@ export function useChargeActions(accountId: string, onChanged?: () => void) {
     const name = extra.parcel ? 'parcela' : 'cobrança';
     const shareText = `Olá! Segue o link para pagamento (${formatBRL(r.value)}, vencimento ${date(r.dueDate)}): ${links.view ?? links.pdf ?? ''}`;
     return [
-      { label: 'Marcar como pago', icon: <Icon name="check_circle" />, hidden: !open, onClick: async () => {
+      { label: 'Marcar como pago', icon: <Icon name="check-circle" />, hidden: !open, onClick: async () => {
         if (await confirm({ title: 'Marcar como paga?', message: 'A Efí registra a baixa manual; nenhum valor é movimentado na conta Efí.', confirmLabel: 'Marcar como paga' })) settle.mutate(r);
       } },
-      { label: 'Alterar vencimento', icon: <Icon name="calendar_month" />, hidden: !open, onClick: () => setDueDateFor(r) },
-      { label: `Cancelar ${name}`, icon: <Icon name="cancel" />, danger: true, hidden: !open, onClick: async () => {
+      { label: 'Alterar vencimento', icon: <Icon name="calendar-alt" />, hidden: !open, onClick: () => setDueDateFor(r) },
+      { label: `Cancelar ${name}`, icon: <Icon name="times-circle" />, danger: true, hidden: !open, onClick: async () => {
         if (await confirm({ title: `Cancelar ${name}?`, message: 'O boleto deixa de valer. Um boleto já impresso ainda pode ser pago.', confirmLabel: `Cancelar ${name}`, danger: true })) cancel.mutate(r);
       } },
       { separator: true },
       { label: 'Detalhar', icon: <Icon name="search" />, hidden: !extra.detail, onClick: extra.detail },
-      { label: extra.parcel ? 'Visualizar carnê digital' : r.billingType === 'CREDIT_CARD' ? 'Abrir link de pagamento' : 'Visualizar boleto', icon: <Icon name="open_in_new" />, disabled: !links.view, onClick: () => openExternal(links.view) },
-      { label: 'Baixar PDF', icon: <Icon name="description" />, disabled: !links.pdf, onClick: () => openExternal(links.pdf) },
+      { label: extra.parcel ? 'Visualizar carnê digital' : r.billingType === 'CREDIT_CARD' ? 'Abrir link de pagamento' : 'Visualizar boleto', icon: <Icon name="external-link" />, disabled: !links.view, onClick: () => openExternal(links.view) },
+      { label: 'Baixar PDF', icon: <Icon name="file-alt" />, disabled: !links.pdf, onClick: () => openExternal(links.pdf) },
       { separator: true },
       { group: 'Compartilhar' },
-      { label: 'Enviar por e-mail', icon: <Icon name="mail" />, hidden: !open || r.billingType === 'CREDIT_CARD', onClick: () => setEmailFor({ path: `/financial/charges/${encodeURIComponent(r.id)}/resend`, email: customer?.email ?? r.customerEmail }) },
-      { label: 'Compartilhar por WhatsApp', icon: <Icon name="chat_bubble" />, disabled: !links.view && !links.pdf, onClick: () => openExternal(whatsAppLink(customer?.phone ?? null, shareText)) },
+      { label: 'Enviar por e-mail', icon: <Icon name="envelope" />, hidden: !open || r.billingType === 'CREDIT_CARD', onClick: () => setEmailFor({ path: `/financial/charges/${encodeURIComponent(r.id)}/resend`, email: customer?.email ?? r.customerEmail }) },
+      { label: 'Compartilhar por WhatsApp', icon: <Icon name="comment-alt" />, disabled: !links.view && !links.pdf, onClick: () => openExternal(whatsAppLink(customer?.phone ?? null, shareText)) },
     ];
   };
   const dialogs = (
@@ -323,7 +323,7 @@ export function EfiDetailModal({ accountId, initial, onClose, onReplicate }: { a
       size="wide"
       title={
         <span className="flex items-center gap-2">
-          {back && <IconButton label="Voltar ao carnê" variant="ghost" size="icon-sm" onClick={back}><Icon name="arrow_back" /></IconButton>}
+          {back && <IconButton label="Voltar ao carnê" variant="ghost" size="icon-sm" onClick={back}><Icon name="arrow-left" /></IconButton>}
           {title}
         </span>
       }

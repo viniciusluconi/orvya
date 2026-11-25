@@ -2,11 +2,11 @@ import type { ComponentProps } from 'react';
 import { Icon, IconButton } from '@orvya/ui';
 
 /** Ação no cabeçalho de uma seção, com o nome da ação na dica e no rótulo acessível. */
-export function SectionAction({ icon = 'edit', ...props }: Omit<ComponentProps<typeof IconButton>, 'children' | 'icon' | 'variant'> & { icon?: 'edit' | 'add' }) {
+export function SectionAction({ icon = 'pencil', ...props }: Omit<ComponentProps<typeof IconButton>, 'children' | 'icon' | 'variant'> & { icon?: 'pencil' | 'plus' }) {
   return (
     <IconButton {...props} variant="icon-link">
-      {/* Na grade de 960 unidades, o mais ocupa 560 e o lápis ocupa 720. */}
-      <Icon name={icon} className={icon === 'add' ? 'scale-[calc(720/560)]' : undefined} />
+      {/* Na grade de 640 unidades, o mais ocupa 384 e o lápis, cerca de 493: a escala iguala os dois. */}
+      <Icon name={icon} className={icon === 'plus' ? 'scale-[calc(493/384)]' : undefined} />
     </IconButton>
   );
 }

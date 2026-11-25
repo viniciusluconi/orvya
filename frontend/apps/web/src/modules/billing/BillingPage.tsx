@@ -74,7 +74,7 @@ function BillingPage({ embedded }: { embedded: boolean }) {
           illustration="finance"
           title="Aprimore sua gestão de honorários"
           description="Lance honorários e despesas, acompanhe o que falta faturar e gere faturas para os clientes."
-          action={<Button icon={<Icon name="add" />} onClick={() => add('HONORARY')}>Adicionar honorário</Button>}
+          action={<Button icon={<Icon name="plus" />} onClick={() => add('HONORARY')}>Adicionar honorário</Button>}
           learnMore={<a href="/app/support">Saiba mais sobre honorários</a>}
         />
       ) : (
@@ -141,7 +141,7 @@ function HonorariesTab({ summary }: { summary?: BillingSummary }) {
   const columns: Column<Honorary>[] = [
     { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (h) => <Badge tone={STATUS_TONE[h.status] ?? 'neutral'}>{HONORARY_STATUS_LABEL[h.status] ?? h.status}</Badge> },
     { key: 'due', header: 'Vencimento', width: COLUMN_WIDTH.date, render: (h) => date(h.dueDate) || '—' },
-    { key: 'desc', header: 'Descrição', render: (h) => <>{h.description}{h.kind === 'SUCCESS_PERCENTAGE' && <Sub>{Number(h.successPct)}% no êxito</Sub>}</> },
+    { key: 'desc', header: 'Descrição', render: (h) => <><span className="font-semibold">{h.description}</span>{h.kind === 'SUCCESS_PERCENTAGE' && <Sub>{Number(h.successPct)}% no êxito</Sub>}</> },
     { key: 'case', header: 'Processo/cliente', render: (h) => { const c = caseClient(h); return <>{c.main}<Sub>{c.sub}</Sub></>; } },
     { key: 'resp', header: 'Responsável', width: COLUMN_WIDTH.person, render: (h) => members.name(h.responsibleId) },
     { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (h) => (h.value ? formatBRL(h.value) : '—') },
@@ -171,8 +171,8 @@ function HonorariesTab({ summary }: { summary?: BillingSummary }) {
         actions={(h) =>
           h.status === 'TO_BILL' || h.status === 'PENDING_SUCCESS' ? (
             <>
-              <IconButton label="Editar" variant="ghost" onClick={() => quickAdd(h.kind === 'SUCCESS_PERCENTAGE' ? 'HONORARY_SUCCESS' : 'HONORARY', { editId: h.id })} size="icon-sm"><Icon name="edit" /></IconButton>
-              <IconButton label="Excluir" variant="ghost" onClick={async () => (await confirm({ title: 'Deseja excluir este honorário?', message: h.description, danger: true, confirmLabel: 'Excluir' })) && remove.mutate(h.id)} size="icon-sm"><Icon name="delete" /></IconButton>
+              <IconButton label="Editar" variant="ghost" onClick={() => quickAdd(h.kind === 'SUCCESS_PERCENTAGE' ? 'HONORARY_SUCCESS' : 'HONORARY', { editId: h.id })} size="icon-sm"><Icon name="pencil" /></IconButton>
+              <IconButton label="Excluir" variant="ghost" onClick={async () => (await confirm({ title: 'Deseja excluir este honorário?', message: h.description, danger: true, confirmLabel: 'Excluir' })) && remove.mutate(h.id)} size="icon-sm"><Icon name="trash-alt" /></IconButton>
             </>
           ) : null
         }
@@ -225,7 +225,7 @@ function ExpensesTab({ summary }: { summary?: BillingSummary }) {
         columns={[
           { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (e) => <Badge tone={STATUS_TONE[e.status] ?? 'neutral'}>{EXPENSE_STATUS_LABEL[e.status] ?? e.status}</Badge> },
           { key: 'date', header: 'Data', width: COLUMN_WIDTH.date, render: (e) => date(e.date) },
-          { key: 'desc', header: 'Descrição', render: (e) => <span className="row" style={{ gap: 'var(--space-2)' }}>{e.description}{e.attachments.length > 0 && <Icon name="attach_file" size="xs" aria-label={`${e.attachments.length} anexo(s)`} />}</span> },
+          { key: 'desc', header: 'Descrição', render: (e) => <span className="row" style={{ gap: 'var(--space-2)' }}>{e.description}{e.attachments.length > 0 && <Icon name="paperclip" size="xs" aria-label={`${e.attachments.length} anexo(s)`} />}</span> },
           { key: 'case', header: 'Processo/cliente', render: (e) => { const c = caseClient(e); return <>{c.main}<Sub>{c.sub}</Sub></>; } },
           { key: 'resp', header: 'Responsável', width: COLUMN_WIDTH.person, render: (e) => members.name(e.responsibleId) },
           { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (e) => formatBRL(e.value) },
@@ -233,8 +233,8 @@ function ExpensesTab({ summary }: { summary?: BillingSummary }) {
         actions={(e) =>
           e.status === 'TO_REIMBURSE' || e.status === 'ADVANCED' ? (
             <>
-              <IconButton label="Editar" variant="ghost" onClick={() => quickAdd('EXPENSE', { editId: e.id })} size="icon-sm"><Icon name="edit" /></IconButton>
-              <IconButton label="Excluir" variant="ghost" onClick={async () => (await confirm({ title: kind === 'ADVANCE' ? 'Deseja excluir este adiantamento?' : 'Deseja excluir esta despesa?', message: e.description, danger: true, confirmLabel: 'Excluir' })) && remove.mutate(e.id)} size="icon-sm"><Icon name="delete" /></IconButton>
+              <IconButton label="Editar" variant="ghost" onClick={() => quickAdd('EXPENSE', { editId: e.id })} size="icon-sm"><Icon name="pencil" /></IconButton>
+              <IconButton label="Excluir" variant="ghost" onClick={async () => (await confirm({ title: kind === 'ADVANCE' ? 'Deseja excluir este adiantamento?' : 'Deseja excluir esta despesa?', message: e.description, danger: true, confirmLabel: 'Excluir' })) && remove.mutate(e.id)} size="icon-sm"><Icon name="trash-alt" /></IconButton>
             </>
           ) : null
         }

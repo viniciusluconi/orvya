@@ -4,7 +4,7 @@ import type { BillingType } from '@orvya/shared';
 import { BoletoGlyph, PixLogo } from './PaymentBrands';
 
 const METHODS: { value: BillingType; label: string; icon: ReactNode; description: string }[] = [
-  { value: 'CREDIT_CARD', label: 'Cartão de crédito', icon: <Icon name="credit_card" size="md" />, description: 'Aprovação imediata' },
+  { value: 'CREDIT_CARD', label: 'Cartão de crédito', icon: <Icon name="credit-card" size="md" />, description: 'Aprovação imediata' },
   { value: 'PIX', label: 'Pix', icon: <PixLogo />, description: 'Confirmação em segundos' },
   { value: 'BOLETO', label: 'Boleto', icon: <BoletoGlyph />, description: 'Até 3 dias úteis' },
 ];

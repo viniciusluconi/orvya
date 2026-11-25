@@ -58,7 +58,7 @@ export default function AccessTab() {
   const sub = params.get('section') === 'clients' ? 'clients' : 'users';
   const setSub = (value: 'users' | 'clients') => setParams((previous) => { const next = new URLSearchParams(previous); if (value === 'clients') next.set('section', value); else next.delete('section'); return next; }, { replace: true });
   return (
-    <SecondarySidebar value={sub} onChange={setSub} items={[{ key: 'users', label: 'Usuários', icon: <Icon name="group" /> }, { key: 'clients', label: 'Clientes', icon: <Icon name="contacts" /> }]} ariaLabel="Tipo de acesso">
+    <SecondarySidebar value={sub} onChange={setSub} items={[{ key: 'users', label: 'Usuários', icon: <Icon name="users" /> }, { key: 'clients', label: 'Clientes', icon: <Icon name="address-book" /> }]} ariaLabel="Tipo de acesso">
       {sub === 'users' ? <UsersPane /> : <ClientsPane />}
     </SecondarySidebar>
   );
@@ -162,7 +162,7 @@ function UsersPane() {
             render: (r) => (
               <div>
                 <div>
-                  {r.name} {r.isMe && <span className="muted">(você)</span>}
+                  <span className="font-semibold">{r.name}</span> {r.isMe && <span className="muted">(você)</span>}
                 </div>
                 <Sub>{r.email}</Sub>
               </div>
@@ -193,14 +193,14 @@ function UsersPane() {
         actions={(r) => (
           <>
             <IconButton label="Editar" variant="ghost" onClick={() => setModal(r)} size="icon-sm">
-              <Icon name="edit" />
+              <Icon name="pencil" />
             </IconButton>
             {!r.isMe && <IconButton label="Excluir usuário" size="icon-sm" disabled={remove.isPending} onClick={async () => {
               if (await confirm({ title: 'Excluir usuário do escritório', message: `Excluir o vínculo de ${r.name} agora? O acesso será encerrado imediatamente. Os registros serão mantidos e as responsabilidades serão transferidas para um administrador. O acesso a outros escritórios será preservado.`, confirmLabel: 'Excluir usuário', danger: true })) remove.mutate(r.id);
-            }}><Icon name="delete" /></IconButton>}
+            }}><Icon name="trash-alt" /></IconButton>}
             {(r.status === 'INVITED' || r.inviteCancelled) && (
               <IconButton loading={resend.isPending && resend.variables === r.id} label="Reenviar convite" variant="ghost" onClick={() => resend.mutate(r.id)} size="icon-sm">
-                <Icon name="send" />
+                <Icon name="paper-plane" />
               </IconButton>
             )}
             {r.status !== 'INACTIVE' && !r.isMe && (
@@ -212,12 +212,12 @@ function UsersPane() {
                     status.mutate({ id: r.id, status: 'INACTIVE' });
                 }} size="icon-sm"
               >
-                <Icon name="person_cancel" />
+                <Icon name="user-times" />
               </IconButton>
             )}
             {r.status === 'INACTIVE' && !r.inviteCancelled && (
               <IconButton label="Reativar" variant="ghost" onClick={() => status.mutate({ id: r.id, status: 'ACTIVE' })} size="icon-sm">
-                <Icon name="person_check" />
+                <Icon name="user-check" />
               </IconButton>
             )}
           </>
@@ -383,7 +383,7 @@ function ClientsPane() {
         loading={list.isLoading || list.isPlaceholderData} error={list.isError ? <ErrorCard error={list.error} onRetry={() => list.refetch()} /> : undefined}
         rowKey={(r) => r.id}
         columns={[
-          { key: 'name', header: 'Cliente/e-mail', render: (r) => <div><div>{r.contactName ?? r.name}</div><Sub>{r.email}</Sub></div> },
+          { key: 'name', header: 'Cliente/e-mail', render: (r) => <div><div className="font-semibold">{r.contactName ?? r.name}</div><Sub>{r.email}</Sub></div> },
           { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (r) => <Badge tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Badge> },
           { key: 'last', header: 'Último acesso', width: COLUMN_WIDTH.dateTime, render: (r) => (r.lastLoginAt ? date(r.lastLoginAt) : '—') },
           { key: 'created', header: 'Convidado em', width: COLUMN_WIDTH.date, render: (r) => date(r.createdAt) },
@@ -392,7 +392,7 @@ function ClientsPane() {
           <>
             {(r.status === 'INVITED' || r.inviteCancelled) && (
               <IconButton loading={resend.isPending && resend.variables === r.id} label="Reenviar convite" variant="ghost" onClick={() => resend.mutate(r.id)} size="icon-sm">
-                <Icon name="send" />
+                <Icon name="paper-plane" />
               </IconButton>
             )}
             {r.status !== 'INACTIVE' ? (
@@ -404,12 +404,12 @@ function ClientsPane() {
                     status.mutate({ id: r.id, status: 'INACTIVE' });
                 }} size="icon-sm"
               >
-                <Icon name="person_cancel" />
+                <Icon name="user-times" />
               </IconButton>
             ) : !r.inviteCancelled && (
               // Convite cancelado só volta pelo "Reenviar convite": a API recusa a reativação sem aceite.
               <IconButton loading={status.isPending && status.variables?.id === r.id} label="Reativar acesso" variant="ghost" onClick={() => status.mutate({ id: r.id, status: 'ACTIVE' })} size="icon-sm">
-                <Icon name="person_check" />
+                <Icon name="user-check" />
               </IconButton>
             )}
           </>

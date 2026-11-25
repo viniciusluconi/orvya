@@ -27,7 +27,7 @@ export const Default = () => {
   useUnshiftFixedPulse(root);
   return (
     <div ref={root} style={{ height: 320, paddingTop: 24 }}>
-      <Button id="coach-target" icon={<Icon name="add" size={16} />}>Novo processo</Button>
+      <Button id="coach-target" icon={<Icon name="plus" size={16} />}>Novo processo</Button>
       {open && (
         <Coachmark target="#coach-target" title="Cadastre seu primeiro processo" onDismiss={() => setOpen(false)}>
           Informe o número CNJ e o Orvya busca as movimentações automaticamente no tribunal.

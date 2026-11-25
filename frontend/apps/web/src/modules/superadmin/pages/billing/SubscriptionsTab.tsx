@@ -84,7 +84,7 @@ export function SubscriptionsTab() {
         {...listing.table}
         rowKey={(r) => r.id}
         columns={[
-          { key: 'tenant', header: 'Escritório', render: (r) => <TenantLink tenant={r.tenant} /> },
+          { key: 'tenant', header: 'Escritório', render: (r) => <span className="font-semibold"><TenantLink tenant={r.tenant} /></span> },
           { key: 'plan', header: 'Plano', width: COLUMN_WIDTH.short, render: (r) => r.plan.name },
           { key: 'cycle', header: 'Ciclo', width: COLUMN_WIDTH.short, render: (r) => cycleLabel(r.cycle) },
           {
@@ -105,7 +105,7 @@ export function SubscriptionsTab() {
             key: 'pending',
             header: 'Mudança agendada',
             render: (r) =>
-              r.pendingPlan ? <><Icon name="arrow_forward" size="sm" className="align-[-4px]" /> {`${r.pendingPlan.code} em ${date(r.pendingChangeAt)}`}</> : r.cancelAt && r.status !== 'CANCELED' ? `Cancela em ${date(r.cancelAt)}` : '—',
+              r.pendingPlan ? <><Icon name="arrow-right" size="sm" className="align-[-4px]" /> {`${r.pendingPlan.code} em ${date(r.pendingChangeAt)}`}</> : r.cancelAt && r.status !== 'CANCELED' ? `Cancela em ${date(r.cancelAt)}` : '—',
           },
         ]}
         rowMenuLabel={(r) => `Ações para ${r.tenant.name}`}

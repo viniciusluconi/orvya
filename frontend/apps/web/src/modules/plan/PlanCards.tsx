@@ -97,7 +97,7 @@ export function PlanCards({
                   <div className="flex min-h-6 flex-wrap items-center gap-2">
                     {current ? (
                       <Badge tone="neutral">
-                        <Icon name="check_circle" />
+                        <Icon name="check-circle" />
                         Plano atual
                       </Badge>
                     ) : p.highlightTag ? (

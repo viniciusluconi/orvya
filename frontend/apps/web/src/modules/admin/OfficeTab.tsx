@@ -84,7 +84,7 @@ function OfficeLogoCard({ hasLogo }: { hasLogo: boolean }) {
         {hasLogo ? (
           <img src={`/api/v1/office/logo?v=${version}`} alt="Logotipo do escritório" className="max-h-full max-w-full rounded-sm bg-white object-contain" />
         ) : (
-          <Icon name="photo_camera" size="2xl" aria-label="Sem logotipo" />
+          <Icon name="camera" size="2xl" aria-label="Sem logotipo" />
         )}
       </label>
       <div className="mt-3 flex flex-wrap gap-2">
@@ -94,7 +94,7 @@ function OfficeLogoCard({ hasLogo }: { hasLogo: boolean }) {
         {hasLogo && (
           <Button
             variant="outline"
-            icon={<Icon name="delete" />}
+            icon={<Icon name="trash-alt" />}
             loading={remove.isPending}
             onClick={async () => {
               if (await confirm({ title: 'Remover logotipo', message: 'Os próximos documentos saem sem o logotipo. Os já gerados não mudam.', confirmLabel: 'Remover', danger: true })) remove.mutate();

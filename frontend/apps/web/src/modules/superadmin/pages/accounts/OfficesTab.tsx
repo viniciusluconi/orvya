@@ -106,7 +106,7 @@ export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreat
         <div className="flex items-center gap-3 lg:min-w-56">
           <EntityIcon active={!t.deletedAt}><Building2Icon /></EntityIcon>
           <div className="min-w-0">
-            <Link to={officePath(t.id)} className="text-foreground no-underline hover:underline">{t.name}</Link>
+            <Link to={officePath(t.id)} className="font-semibold text-foreground no-underline hover:underline">{t.name}</Link>
             <p className="m-0 truncate text-xs text-muted-foreground">{[t.slug, t.document].filter(Boolean).join(' · ')}</p>
           </div>
         </div>

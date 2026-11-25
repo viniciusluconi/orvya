@@ -140,7 +140,7 @@ function IdentificationTab() {
                     upload.isPending && 'opacity-100',
                   )}
                 >
-                  {upload.isPending ? <Spinner role={undefined} aria-label={undefined} className="size-6" /> : <Icon name="photo_camera" size="lg" />}
+                  {upload.isPending ? <Spinner role={undefined} aria-label={undefined} className="size-6" /> : <Icon name="camera" size="lg" />}
                 </span>
               </button>
             </Tooltip>
@@ -148,7 +148,7 @@ function IdentificationTab() {
               <IconButton
                 label="Remover foto"
                 variant="default"
-                icon={<Icon name="close" />}
+                icon={<Icon name="times" />}
                 loading={removePhoto.isPending}
                 className="absolute right-0 bottom-0 size-7 rounded-full bg-black text-white ring-2 ring-card hover:bg-black/85 active:bg-black/85 dark:bg-white dark:text-black dark:hover:bg-white/85 dark:active:bg-white/85 [&_:is(svg,[data-symbol])]:size-4"
                 onClick={async () => {
@@ -417,7 +417,7 @@ export function CalendarTab() {
                 <Button
                   variant="link"
                   size="sm"
-                  icon={<Icon name="refresh" />}
+                  icon={<Icon name="sync-alt" />}
                   loading={rotate.isPending}
                   onClick={async () => {
                     if (await confirm({ title: 'Gerar novo link', message: 'O link atual deixará de funcionar e será necessário assinar novamente nos seus calendários.', confirmLabel: 'Gerar novo link' })) rotate.mutate();
@@ -498,7 +498,7 @@ function SecurityTab() {
             <Button
               variant="outline"
               size="sm"
-              icon={<Icon name="logout" />}
+              icon={<Icon name="sign-out" />}
               onClick={async () => {
                 if (await confirm({ title: 'Encerrar outras sessões', message: `Encerrar ${others.length} sessão(ões) em outros dispositivos?`, confirmLabel: 'Encerrar', danger: true })) revoke.mutate(others.map((x) => x.id));
               }}
@@ -515,7 +515,7 @@ function SecurityTab() {
             {(q.data ?? []).map((x) => (
               <div key={x.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3 last:border-b-0">
                 <div className="row">
-                  <Icon name="desktop_windows" size="md" className="text-muted-foreground" />
+                  <Icon name="desktop" size="md" className="text-muted-foreground" />
                   {/* `flex-1 min-w-0`: no celular o texto quebra ao lado do ícone, em vez de descer inteiro para baixo dele. */}
                   <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                     <div>

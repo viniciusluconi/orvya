@@ -170,8 +170,8 @@ export function RgpsHeaderActions<I extends object>({ editor }: { editor: RgpsEd
   return (
     <>
       {editor.detail.data && <Badge tone={RGPS_STATUS_TONE[editor.detail.data.status]}>{RGPS_STATUS_LABEL[editor.detail.data.status]}</Badge>}
-      <IconButton label="Duplicar" disabled={editor.busy} onClick={editor.duplicate}><Icon name="content_copy" /></IconButton>
-      {editor.editable && <IconButton label="Excluir" disabled={editor.busy || editor.running} onClick={editor.remove}><Icon name="delete" /></IconButton>}
+      <IconButton label="Duplicar" disabled={editor.busy} onClick={editor.duplicate}><Icon name="copy" /></IconButton>
+      {editor.editable && <IconButton label="Excluir" disabled={editor.busy || editor.running} onClick={editor.remove}><Icon name="trash-alt" /></IconButton>}
     </>
   );
 }
@@ -228,7 +228,7 @@ export function ReadingButton<T>({ type, label, accept, onResult, disabled }: { 
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
       <input ref={input} type="file" accept={accept} className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void start(type, f); }} />
-      <Button type="button" variant="outline" icon={<Icon name="upload_file" />} loading={running} disabled={disabled || running} onClick={() => input.current?.click()}>{label}</Button>
+      <Button type="button" variant="outline" icon={<Icon name="file-upload" />} loading={running} disabled={disabled || running} onClick={() => input.current?.click()}>{label}</Button>
       {reading.state === 'running' && <span className="min-w-0 text-sm text-muted-foreground [overflow-wrap:anywhere]">Lendo {reading.fileName} na Fábrica…</span>}
       {reading.state === 'failed' && <span className="min-w-0 text-sm text-destructive [overflow-wrap:anywhere]" role="alert">{reading.error}</span>}
     </span>
@@ -260,16 +260,16 @@ export function RgpsOutputs<I extends object>({ editor }: { editor: RgpsEditor<I
         {d.pdfs.length === 0 && <p className="m-0 text-sm text-muted-foreground">Este cálculo não gera demonstrativo em PDF.</p>}
         {d.pdfs.map((pdf) => (
           <div key={pdf.part} className="flex flex-wrap items-center gap-2">
-            <Icon name="description" aria-hidden />
+            <Icon name="file-alt" aria-hidden />
             <span className="min-w-0 flex-1">{pdf.label}{pdf.pages ? ` · ${pdf.pages} ${pdf.pages === 1 ? 'página' : 'páginas'}` : ''}</span>
             <Button variant="outline" size="sm" icon={<Icon name="download" />} onClick={() => void api.download(`/rgps-calculations/${d.id}/pdf/${pdf.part}`, undefined, pdf.name).catch((e) => toast.error(errorMessage(e)))}>Baixar</Button>
-            <Button variant="outline" size="sm" icon={<Icon name="folder_open" />} loading={saving === pdf.part} disabled={!!saving} onClick={() => void saveToDocuments(pdf.part, pdf.label)}>Salvar em Documentos</Button>
+            <Button variant="outline" size="sm" icon={<Icon name="folder-open" />} loading={saving === pdf.part} disabled={!!saving} onClick={() => void saveToDocuments(pdf.part, pdf.label)}>Salvar em Documentos</Button>
           </div>
         ))}
         {links.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
             {links.map(([part, url]) => (
-              <Button key={part} variant="ghost" size="sm" className="max-sm:h-auto max-sm:min-h-(--control-h-md) max-sm:max-w-full max-sm:py-1.5 max-sm:text-left max-sm:whitespace-normal" icon={<Icon name="open_in_new" />} onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}>
+              <Button key={part} variant="ghost" size="sm" className="max-sm:h-auto max-sm:min-h-(--control-h-md) max-sm:max-w-full max-sm:py-1.5 max-sm:text-left max-sm:whitespace-normal" icon={<Icon name="external-link" />} onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}>
                 Reabrir {part === 'rmi' ? 'a RMI' : part === 'tempo' ? 'o tempo' : 'os atrasados'} na Fábrica de Cálculos
               </Button>
             ))}

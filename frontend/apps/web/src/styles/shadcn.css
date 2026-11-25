@@ -1,4 +1,4 @@
-/* Preset shadcn b1ZzrZtU8 com ícones Material Symbols Rounded e a identidade visual Orvya v1.0 na Satoshi. */
+/* Preset shadcn b1ZzrZtU8 com os ícones do pacote Light do Orvya e a identidade visual Orvya v1.0 na Amazon Ember. */
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/preflight.css' layer(base);
@@ -7,10 +7,10 @@
 @import "shadcn/tailwind.css";
 @import "@orvya/tokens/identity.css";
 /*
- * Satoshi em tudo (app, Portal do Cliente e Super Admin): variável, com 400 no corpo e nos títulos, 500 nas legendas e
- * 600 nos destaques, números grandes, cabeçalhos e botões, e a itálica. Servida pelo próprio app (CSP font-src 'self').
+ * Amazon Ember em tudo (app, Portal do Cliente e Super Admin): regular em 300 (o 400 desenha com o Light) no corpo e nos títulos, 500 nas legendas, 600 nos
+ * destaques, números grandes, cabeçalhos e botões, 700 no texto dos botões com fundo, e as itálicas. Servida pelo próprio app (CSP font-src 'self').
  */
-@import "./fonts/satoshi.css";
+@import "./fonts/amazon-ember.css";
 
 @import "../../../../packages/ui/icons.css" layer(components);
 @import "../../../../packages/ui/illustrations.css" layer(components);
@@ -383,9 +383,9 @@
 
 @theme inline {
   --font-sans: var(--identity-font-family);
-  /* Títulos, destaques e números grandes: a mesma Satoshi, com o espaçamento da escala de títulos. */
+  /* Títulos, destaques e números grandes: a mesma Amazon Ember, com o espaçamento da escala de títulos. */
   --font-heading: var(--identity-font-family-heading);
-  /* Códigos, chaves e registros (<code>, <pre>, font-mono) também em Satoshi: nenhuma fonte do sistema. */
+  /* Códigos, chaves e registros (<code>, <pre>, font-mono) também na Amazon Ember: nenhuma fonte do sistema. */
   --font-mono: var(--identity-font-family);
   --font-serif: var(--identity-font-family);
   --radius-xs: var(--identity-radius-badge);
@@ -521,7 +521,7 @@
   body {
     @apply bg-background text-foreground;
   }
-  /* Satoshi em textos, interface e dados, com algarismos tabulares (valores, datas e números de processo alinhados). */
+  /* Amazon Ember em textos, interface e dados, com algarismos tabulares (valores, datas e números de processo alinhados). */
   html {
     @apply font-sans;
     font-variant-numeric: tabular-nums;

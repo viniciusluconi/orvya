@@ -25,10 +25,10 @@ export default function SettingsTab() {
   const [sp, setSp] = useSearchParams();
   const perms = usePerms();
   const sections: TabItem<Section>[] = [
-    { key: 'accounts', label: 'Contas', icon: <Icon name="payments" /> },
-    { key: 'categories', label: 'Categorias', icon: <Icon name="label" /> },
-    { key: 'cost-centers', label: 'Centros de custo', icon: <Icon name="account_tree" /> },
-    { key: 'billing', label: 'Faturamento', icon: <Icon name="receipt_long" />, hidden: !perms.can('admin.access') },
+    { key: 'accounts', label: 'Contas', icon: <Icon name="money-bill" /> },
+    { key: 'categories', label: 'Categorias', icon: <Icon name="tag" /> },
+    { key: 'cost-centers', label: 'Centros de custo', icon: <Icon name="sitemap" /> },
+    { key: 'billing', label: 'Faturamento', icon: <Icon name="receipt" />, hidden: !perms.can('admin.access') },
   ];
   const section = sections.find(item => !item.hidden && item.key === sp.get('section'))?.key ?? 'accounts';
   return (
@@ -106,11 +106,11 @@ function Categories() {
                       className="-my-1"
                       onClick={() => toggle(c.id)}
                     >
-                      <Icon name="keyboard_arrow_down" />
+                      <Icon name="angle-down" />
                     </IconButton>
                   ) : <span className="size-7 shrink-0" aria-hidden />)}
                   <span className="inline-block size-2.5 shrink-0 rounded-full" style={{ background: c.color }} aria-hidden />
-                  {c.name}
+                  <span className="font-semibold">{c.name}</span>
                   {c.isSystem && <Icon name="lock" size="xs" aria-label="Categoria do sistema" />}
                 </span>
               );
@@ -122,10 +122,10 @@ function Categories() {
         actionsVisibility="always"
         actions={(c) => (
           <>
-            <IconButton label="Editar" variant="ghost" onClick={() => setEditing(c)} size="icon-sm"><Icon name="edit" /></IconButton>
+            <IconButton label="Editar" variant="ghost" onClick={() => setEditing(c)} size="icon-sm"><Icon name="pencil" /></IconButton>
             {!c.isSystem && (
               <IconButton label="Excluir" variant="ghost" onClick={async () => (await confirm({ title: `Excluir a categoria "${c.name}"?`, message: 'Categorias com lançamentos não podem ser excluídas; desative-as.', danger: true, confirmLabel: 'Excluir' })) && remove.mutate(c.id)} size="icon-sm">
-                <Icon name="delete" />
+                <Icon name="trash-alt" />
               </IconButton>
             )}
           </>
@@ -218,14 +218,14 @@ function CostCenters() {
         loading={centers.isLoading || centers.isPlaceholderData} error={centers.isError ? <ErrorCard error={centers.error} onRetry={() => centers.refetch()} /> : undefined}
         onRowClick={(c) => setEditing(c)}
         columns={[
-          { key: 'name', header: 'Nome', render: (c) => c.name },
+          { key: 'name', header: 'Nome', render: (c) => <span className="font-semibold">{c.name}</span> },
           { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (c) => <Badge tone={c.status === 'ACTIVE' ? 'success' : 'neutral'}>{c.status === 'ACTIVE' ? 'Ativo' : 'Inativo'}</Badge> },
         ]}
         actionsVisibility="always"
         actions={(c) => (
           <>
-            <IconButton label="Editar" variant="ghost" onClick={() => setEditing(c)} size="icon-sm"><Icon name="edit" /></IconButton>
-            <IconButton label="Excluir" variant="ghost" onClick={async () => (await confirm({ title: `Excluir o centro de custo "${c.name}"?`, danger: true, confirmLabel: 'Excluir' })) && remove.mutate(c.id)} size="icon-sm"><Icon name="delete" /></IconButton>
+            <IconButton label="Editar" variant="ghost" onClick={() => setEditing(c)} size="icon-sm"><Icon name="pencil" /></IconButton>
+            <IconButton label="Excluir" variant="ghost" onClick={async () => (await confirm({ title: `Excluir o centro de custo "${c.name}"?`, danger: true, confirmLabel: 'Excluir' })) && remove.mutate(c.id)} size="icon-sm"><Icon name="trash-alt" /></IconButton>
           </>
         )}
         empty={<EmptyState compact illustration="settings" title="Nenhum centro de custo cadastrado" />}
@@ -305,7 +305,7 @@ function Accounts() {
             render: (a) => (
               <>
                 <span className="row" style={{ gap: 'var(--space-2)' }}>
-                  {a.name}
+                  <span className="font-semibold">{a.name}</span>
                   <Badge tone={a.isActive ? 'success' : 'neutral'}>{a.isActive ? 'Ativa' : 'Inativa'}</Badge>
                   {a.isDefault && <Badge tone="primary">Padrão</Badge>}
                 </span>
@@ -328,10 +328,10 @@ function Accounts() {
         actionsVisibility="always"
         actions={(a) => (
           <>
-            <IconButton label="Editar" variant="ghost" onClick={() => setEditing(a)} size="icon-sm"><Icon name="edit" /></IconButton>
+            <IconButton label="Editar" variant="ghost" onClick={() => setEditing(a)} size="icon-sm"><Icon name="pencil" /></IconButton>
             {!a.isDefault && (
               <IconButton label="Excluir" variant="ghost" onClick={async () => (await confirm({ title: `Excluir a conta "${a.name}"?`, message: 'Contas com lançamentos não podem ser excluídas; desative-as.', danger: true, confirmLabel: 'Excluir' })) && remove.mutate(a.id)} size="icon-sm">
-                <Icon name="delete" />
+                <Icon name="trash-alt" />
               </IconButton>
             )}
           </>

@@ -286,7 +286,7 @@ function BenefitsEditor({ title, items, onChange, paid }: { title: string; items
             <div key={b.id ?? i} className="space-y-3 rounded-md border border-border p-3">
               <div className="flex items-center gap-2">
                 <span className="text-sm font-medium">{paid ? 'Benefício pago' : 'Benefício devido'} {i + 1}</span>
-                <IconButton className="ml-auto" label={`Remover ${paid ? 'o benefício pago' : 'o benefício devido'} ${i + 1}`} onClick={() => onChange(items.filter((_, j) => j !== i))}><Icon name="delete" /></IconButton>
+                <IconButton className="ml-auto" label={`Remover ${paid ? 'o benefício pago' : 'o benefício devido'} ${i + 1}`} onClick={() => onChange(items.filter((_, j) => j !== i))}><Icon name="trash-alt" /></IconButton>
               </div>
               <FormRow cols={4}>
                 <Field label="Espécie" required>
@@ -408,7 +408,7 @@ function DebtsCard({ editor }: { editor: RgpsEditor<ArrearsInput> }) {
             <Field label="Juros desde"><DateInput aria-label={`Início dos juros do débito ${i + 1}`} value={d.inicioJuros ?? null} onChange={(v) => set(i, { inicioJuros: v })} /></Field>
             <div className="flex items-end gap-2">
               <Checkbox label="Entra na base de honorários e multa" checked={d.baseHonorariosMulta === true} onCheckedChange={(c) => set(i, { baseHonorariosMulta: c === true })} />
-              <IconButton label={`Remover o débito ${i + 1}`} onClick={() => patch({ outroDebitos: items.filter((_, j) => j !== i) })}><Icon name="delete" /></IconButton>
+              <IconButton label={`Remover o débito ${i + 1}`} onClick={() => patch({ outroDebitos: items.filter((_, j) => j !== i) })}><Icon name="trash-alt" /></IconButton>
             </div>
           </FormRow>
         ))}

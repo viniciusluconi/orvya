@@ -54,7 +54,7 @@ it('tela inicial pede e-mail e senha e, abaixo do OU, oferece só o Google', asy
   expect(await screen.findByRole('heading', { name: 'Agenda do escritório' })).toBeTruthy();
   const news = screen.getByRole('complementary', { name: 'Notícias do Orvya' });
   expect(news.contains(screen.getByText('Confira seus compromissos.'))).toBe(true);
-  expect(news.querySelector('[data-slot="badge"][data-category="NEWS"] [data-symbol="rocket_launch"]')).toBeTruthy();
+  expect(news.querySelector('[data-slot="badge"][data-category="NEWS"] [data-symbol="rocket-launch"]')).toBeTruthy();
   const entrar = screen.getByRole('button', { name: 'Entrar' });
   const google = await screen.findByRole('button', { name: 'Fazer login com o Google' });
   const or = screen.getByText('OU');

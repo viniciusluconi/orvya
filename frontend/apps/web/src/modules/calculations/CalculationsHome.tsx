@@ -18,11 +18,11 @@ const TONES: Record<Tone, { stripe: string; tile: string; title: string }> = {
 type CalculatorCard = { to: string; title: string; description: string; icon: IconName; tone: Tone };
 
 export const CALCULATOR_CARDS: CalculatorCard[] = [
-  { to: '/app/calculos/novo', title: 'Atualização judicial', description: 'Correção, juros e honorários de débitos.', icon: 'receipt_long', tone: 'navy' },
-  { to: '/app/calculos/rgps/utilidades', title: 'Utilidades', description: 'Tempo, prescrição, simuladores e PDF.', icon: 'build', tone: 'graphite' },
-  { to: '/app/calculos/rgps/beneficios', title: 'RGPS Benefícios', description: 'Tempo de contribuição e RMI.', icon: 'schedule', tone: 'primary' },
-  { to: '/app/calculos/rgps/atrasados', title: 'RGPS Atrasados', description: 'Atrasados e valor da causa.', icon: 'paid', tone: 'warning' },
-  { to: '/app/calculos/meus', title: 'Meus cálculos', description: 'Cálculos salvos do escritório.', icon: 'folder_open', tone: 'success' },
+  { to: '/app/calculos/novo', title: 'Atualização judicial', description: 'Correção, juros e honorários de débitos.', icon: 'receipt', tone: 'navy' },
+  { to: '/app/calculos/rgps/utilidades', title: 'Utilidades', description: 'Tempo, prescrição, simuladores e PDF.', icon: 'wrench', tone: 'graphite' },
+  { to: '/app/calculos/rgps/beneficios', title: 'RGPS Benefícios', description: 'Tempo de contribuição e RMI.', icon: 'clock', tone: 'primary' },
+  { to: '/app/calculos/rgps/atrasados', title: 'RGPS Atrasados', description: 'Atrasados e valor da causa.', icon: 'usd-circle', tone: 'warning' },
+  { to: '/app/calculos/meus', title: 'Meus cálculos', description: 'Cálculos salvos do escritório.', icon: 'folder-open', tone: 'success' },
 ];
 
 /** Filtros da lista de atualização judicial: com eles na URL, a lista abre direto (links antigos e dos processos). */

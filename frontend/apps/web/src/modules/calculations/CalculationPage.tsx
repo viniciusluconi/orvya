@@ -270,15 +270,15 @@ export default function CalculationPage() {
           id && (
             <>
               <IconButton label="Duplicar" disabled={busy || perms.readOnly} onClick={duplicate}>
-                <Icon name="content_copy" />
+                <Icon name="copy" />
               </IconButton>
               {editable && (
                 <IconButton label="Excluir" disabled={busy} onClick={remove}>
-                  <Icon name="delete" />
+                  <Icon name="trash-alt" />
                 </IconButton>
               )}
               {detail.data?.lastResult && (
-                <Button variant="outline" icon={<Icon name="receipt_long" />} onClick={() => navigate(`/app/calculos/${id}/memoria`)}>
+                <Button variant="outline" icon={<Icon name="receipt" />} onClick={() => navigate(`/app/calculos/${id}/memoria`)}>
                   Ver memória de cálculo
                 </Button>
               )}
@@ -607,7 +607,7 @@ function InstallmentsCard({ input, change }: SectionProps) {
                     disabled={items.length === 1}
                     onClick={() => change({ items: items.filter((_, i) => i !== n) })}
                   >
-                    <Icon name="delete" />
+                    <Icon name="trash-alt" />
                   </IconButton>
                 </MatrixCell>
               </MatrixRow>

@@ -1,10 +1,10 @@
 import { auditA11y } from './a11y';
 import { expect, test } from '@playwright/test';
 
-test('ícones Material Symbols Rounded: SVG local, sem fonte de ícones, tamanhos e estado de seleção', async ({ page }) => {
+test('ícones do pacote Light: SVG local, sem fonte de ícones, tamanhos e estado de seleção', async ({ page }) => {
   const fonts: string[] = [];
   page.on('request', (request) => {
-    if (request.resourceType() === 'font' && /(?:fontawesome|fa-(?:solid|regular|brands)|material-?symbols)/i.test(request.url())) fonts.push(request.url());
+    if (request.resourceType() === 'font' && /(?:fontawesome|fa-(?:solid|regular|light|brands))/i.test(request.url())) fonts.push(request.url());
   });
   await page.goto('/dev/styleguide');
   const examples = page.getByRole('list', { name: 'Exemplos de ícones' });
@@ -13,7 +13,7 @@ test('ícones Material Symbols Rounded: SVG local, sem fonte de ícones, tamanho
     await examples.locator('[data-slot="icon"]').evaluateAll((icons) =>
       icons.every((icon) => {
         const box = icon.getBoundingClientRect();
-        const svg = icon.querySelector(':scope > svg[viewBox="0 -960 960 960"]')?.getBoundingClientRect();
+        const svg = icon.querySelector(':scope > svg[viewBox="0 0 640 640"]')?.getBoundingClientRect();
         return box.width > 0 && !!svg && svg.width === box.width && svg.height === box.height && icon.getAttribute('aria-hidden') === 'true';
       }),
     ),
@@ -24,10 +24,13 @@ test('ícones Material Symbols Rounded: SVG local, sem fonte de ícones, tamanho
   await expect(important).toHaveAttribute('aria-pressed', 'false');
   await important.click();
   await expect(important).toHaveAttribute('aria-pressed', 'true');
-  await expect(important.locator('[data-slot="icon"]')).toHaveAttribute('data-filled', 'true');
+  // Marcada, a estrela usa o desenho cheio (pacote Solid) e fica dourada.
+  await expect(glyph).toHaveAttribute('data-filled', 'true');
+  await expect(glyph).toHaveClass(/text-priority-gold/);
   await expect(glyph).toBeVisible();
   await important.click();
-  await expect(important.locator('[data-slot="icon"]')).not.toHaveAttribute('data-filled', 'true');
+  await expect(glyph).not.toHaveAttribute('data-filled', 'true');
+  await expect(glyph).not.toHaveClass(/text-priority-gold/);
   await expect(page.getByRole('img', { name: 'Informação sobre os ícones' })).toBeVisible();
 });
 

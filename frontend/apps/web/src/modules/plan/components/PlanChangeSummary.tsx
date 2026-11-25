@@ -18,7 +18,7 @@ export function PlanChangeSummary({ quote }: { quote: PlanChangePreview }) {
         </div>
         <div className="rounded-lg border border-primary/40 bg-primary/5 p-4">
           <p className="flex items-center gap-1.5 text-xs text-primary-text">
-            <Icon name="arrow_forward" size="xs" />
+            <Icon name="arrow-right" size="xs" />
             Novo plano
           </p>
           <p className="mt-2">{quote.next.planName}</p>

@@ -48,7 +48,7 @@ export function QuickRepliesDrawer({ replies, canEdit, onClose, onSaved }: { rep
                   <TextInput id={`support-reply-shortcut-${i}`} value={r.shortcut} placeholder="boas-vindas" maxLength={30} readOnly={!canEdit} autoComplete="off"
                     onChange={(e) => set(i, { shortcut: e.target.value })} onBlur={() => set(i, { shortcut: cleanShortcut(r.shortcut) })} />
                 </Field>
-                {canEdit && <IconButton label={`Excluir a resposta ${r.shortcut ? `/${r.shortcut}` : i + 1}`} title="Excluir" className="mt-6" onClick={() => setRows((list) => list.filter((_, n) => n !== i))}><Icon name="delete" aria-hidden /></IconButton>}
+                {canEdit && <IconButton label={`Excluir a resposta ${r.shortcut ? `/${r.shortcut}` : i + 1}`} title="Excluir" className="mt-6" onClick={() => setRows((list) => list.filter((_, n) => n !== i))}><Icon name="trash-alt" aria-hidden /></IconButton>}
               </div>
               <Field label="Texto" htmlFor={`support-reply-text-${i}`} error={errors[`replies.${i}.text`]}>
                 <Textarea id={`support-reply-text-${i}`} value={r.text} rows={3} maxLength={4096} readOnly={!canEdit} placeholder="Olá, {nome}! Como posso ajudar?" onChange={(e) => set(i, { text: e.target.value })} />
@@ -56,7 +56,7 @@ export function QuickRepliesDrawer({ replies, canEdit, onClose, onSaved }: { rep
             </li>
           ))}
         </ul>
-        {canEdit && rows.length < 100 && <Button size="sm" variant="outline" className="self-start" onClick={() => setRows((list) => [...list, { shortcut: '', text: '' }])}><Icon name="add" aria-hidden />Adicionar resposta</Button>}
+        {canEdit && rows.length < 100 && <Button size="sm" variant="outline" className="self-start" onClick={() => setRows((list) => [...list, { shortcut: '', text: '' }])}><Icon name="plus" aria-hidden />Adicionar resposta</Button>}
       </div>
     </FormModal>
   );

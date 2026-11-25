@@ -16,7 +16,7 @@ const categoryOptions = Object.entries(EDITORIAL_NEWS_CATEGORIES).map(([value, l
 const columns: Column<AdminNewsItem>[] = [
   { key: 'title', header: 'Título', render: item => (
     <details className="whitespace-normal break-words">
-      <summary className="cursor-pointer font-normal text-primary-text">{item.title}</summary>
+      <summary className="cursor-pointer font-semibold text-primary-text">{item.title}</summary>
       <p className="mt-2 whitespace-pre-line text-muted-foreground">{item.body}</p>
     </details>
   ) },
@@ -54,8 +54,8 @@ export function PublicNewsPanel() {
         <BulkTable caption="Notícias públicas" rows={news.data} columns={columns} rowKey={item => item.id}
           onBulkComplete={refresh} bulkActions={canWrite ? [{ label: 'Excluir notícias', danger: true, run: row => api.del(`${endpoint}/${row.id}`) }] : []}
           actions={canWrite ? item => <>
-            <IconButton label={`Editar notícia “${item.title}”`} onClick={() => setEditing(item)}><Icon name="edit" /></IconButton>
-            <IconButton label={`Excluir notícia “${item.title}”`} disabled={remove.isPending} onClick={() => void confirmRemoval(item)}><Icon name="delete" /></IconButton>
+            <IconButton label={`Editar notícia “${item.title}”`} onClick={() => setEditing(item)}><Icon name="pencil" /></IconButton>
+            <IconButton label={`Excluir notícia “${item.title}”`} disabled={remove.isPending} onClick={() => void confirmRemoval(item)}><Icon name="trash-alt" /></IconButton>
           </> : undefined} />
       )}
       {editing && <NewsForm item={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void refresh(); }} />}

@@ -115,10 +115,10 @@ export default function IntegrationsPage() {
   };
   // A situação de cada conexão ao lado do nome: a mesma bolinha das abas (`status`), com o texto para leitores de tela.
   const items: TabItem<Item>[] = [
-    { key: 'odsign', label: 'ODSign', icon: <Icon name="ink_pen" />, group: OFFICE, hidden: !odsignEnabled, status: status.odsign },
-    { key: 'cobrancas', label: 'Cobranças', icon: <Icon name="hand_coins" />, group: OFFICE, hidden: !canFinance, status: status.cobrancas },
-    { key: 'agenda', label: 'Agenda no calendário', icon: <Icon name="calendar_month" />, group: PERSONAL },
-    { key: 'google', label: 'Conta Google', icon: <Icon name="person" />, group: PERSONAL, hidden: !showGoogle, status: status.google },
+    { key: 'odsign', label: 'ODSign', icon: <Icon name="pen-fancy" />, group: OFFICE, hidden: !odsignEnabled, status: status.odsign },
+    { key: 'cobrancas', label: 'Cobranças', icon: <Icon name="hand-holding-usd" />, group: OFFICE, hidden: !canFinance, status: status.cobrancas },
+    { key: 'agenda', label: 'Agenda no calendário', icon: <Icon name="calendar-alt" />, group: PERSONAL },
+    { key: 'google', label: 'Conta Google', icon: <Icon name="user" />, group: PERSONAL, hidden: !showGoogle, status: status.google },
   ];
   const visible = items.filter((entry) => !entry.hidden);
   const active = visible.find((entry) => entry.key === item)?.key ?? visible[0].key;
@@ -156,7 +156,7 @@ export default function IntegrationsPage() {
           </Panel>
         )}
         <p className="m-0 flex items-center gap-2 text-sm text-muted-foreground">
-          <Icon name="help" size="sm" aria-hidden />
+          <Icon name="question-circle" size="sm" aria-hidden />
           <span>Precisa de ajuda com alguma integração? <Link to="/app/support">Acesse o Suporte</Link>.</span>
         </p>
       </SecondarySidebar>

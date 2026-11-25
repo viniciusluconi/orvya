@@ -10,6 +10,12 @@ export function themeColor(name: string) {
   return `#${channels.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
 }
 
+/**
+ * Modo escuro desligado: o app, o portal e o Super Admin ficam sempre no tema claro e o alternador (`ThemeToggle`) não
+ * aparece. A preferência salva continua guardada e volta a valer se o modo escuro for religado.
+ */
+export const DARK_MODE_ENABLED: boolean = false;
+
 const THEME_KEY = 'orvya.theme';
 const THEME_EVENT = 'orvya:theme-change';
 export type AppTheme = 'light' | 'dark';
@@ -38,7 +44,7 @@ export function setAppTheme(theme: AppTheme) {
 }
 
 function applyAppTheme(theme: AppTheme) {
-  if (!/^\/(app|superadmin|portal)(\/|$)/.test(pathname) && pathname !== '/dev/styleguide') theme = 'light';
+  if (!DARK_MODE_ENABLED || (!/^\/(app|superadmin|portal)(\/|$)/.test(pathname) && pathname !== '/dev/styleguide')) theme = 'light';
   document.documentElement.classList.toggle('dark', theme === 'dark');
   document.documentElement.style.colorScheme = theme;
   // Barra do navegador no celular: o azul do botão primário, o mesmo nos dois temas (o `--primary` do escuro é o Céu,

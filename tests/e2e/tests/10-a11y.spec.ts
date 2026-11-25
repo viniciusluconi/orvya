@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext } from '@playwright/test';
 import { authedContext, coordinator } from './10-helpers';
 
-// Acessibilidade (axe): Área de trabalho, Agenda e Kanban sem violações "critical"
+// Acessibilidade (axe): Área de trabalho e Agenda sem violações "critical"
 let coord: BrowserContext;
 test.beforeAll(async ({ browser }) => {
   coord = await authedContext(browser, coordinator);
@@ -14,7 +14,6 @@ test.afterAll(async () => {
 for (const [name, path, ready] of [
   ['Área de trabalho', '/app/workspace', /^(Bom dia|Boa tarde|Boa noite), /],
   ['Agenda', '/app/calendar', 'Agenda'],
-  ['Kanban', '/app/kanban', 'CRM'],
 ] as const) {
   test(`axe: ${name} sem violações críticas`, async () => {
     const page = await coord.newPage();

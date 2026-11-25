@@ -130,7 +130,7 @@ export function WebhooksPanel() {
     <>
       {perms.canBilling && <div className="mb-4 flex justify-end"><Button
               variant="outline"
-              icon={<Icon name="restart_alt" />}
+              icon={<Icon name="undo-alt" />}
               loading={reprocessAll.isPending}
               onClick={async () => {
                 if (await confirm({ title: 'Processar novamente as notificações com falha?', message: 'As notificações com falha que atendem aos filtros atuais serão processadas outra vez.', confirmLabel: 'Processar' })) reprocessAll.mutate();

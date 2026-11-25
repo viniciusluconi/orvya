@@ -334,26 +334,6 @@ export const ILLUSTRATIONS = {
       <Dot x={184} y={58} c="i-primary" />
     </Stage>
   ),
-  /** Quadro do CRM (kanban). */
-  kanban: (
-    <Stage>
-      <rect className="i-paper s-line" x="56" y="38" width="128" height="92" rx="10" strokeWidth={1.5} />
-      {[64, 104, 144].map((x) => (
-        <g key={x}>
-          <rect className="i-bg" x={x} y="48" width="32" height="74" rx="6" />
-          <rect className="i-text" x={x + 6} y="54" width="18" height="4" rx="2" />
-        </g>
-      ))}
-      <rect className="i-paper s-line" x="68" y="64" width="24" height="16" rx="3" strokeWidth={1.2} />
-      <rect className="i-paper s-line" x="68" y="84" width="24" height="16" rx="3" strokeWidth={1.2} />
-      <rect className="i-primary" x="108" y="64" width="24" height="22" rx="3" />
-      <rect className="i-paper s-line" x="108" y="90" width="24" height="16" rx="3" strokeWidth={1.2} />
-      <rect className="i-paper s-line" x="148" y="64" width="24" height="16" rx="3" strokeWidth={1.2} />
-      <rect className="i-accent" x="140" y="96" width="28" height="18" rx="3" transform="rotate(-8 154 105)" />
-      <Spark x={50} y={52} s={4} />
-      <Dot x={190} y={52} c="i-primary" />
-    </Stage>
-  ),
   /** Workflows: etapas encadeadas. */
   workflow: (
     <Stage>

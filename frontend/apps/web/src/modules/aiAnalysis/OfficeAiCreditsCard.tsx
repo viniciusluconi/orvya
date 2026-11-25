@@ -155,7 +155,7 @@ function CreditsCard({ s }: { s: AiCreditsSummary }) {
                   header: 'Lançamento',
                   render: (m) => (
                     <div>
-                      <span>{MOVEMENT_LABEL[m.kind]}{m.taskLabel ? ` · ${m.taskLabel}` : ''}</span>
+                      <span className="font-semibold">{MOVEMENT_LABEL[m.kind]}{m.taskLabel ? ` · ${m.taskLabel}` : ''}</span>
                       {(m.note && m.kind !== 'DEBIT') || m.userName ? (
                         <span className="block text-xs text-muted-foreground">{[m.kind !== 'DEBIT' ? m.note : null, m.userName].filter(Boolean).join(' · ')}</span>
                       ) : null}

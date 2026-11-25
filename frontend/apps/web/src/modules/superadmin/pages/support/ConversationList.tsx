@@ -44,22 +44,22 @@ export function ConversationList({ rows, more, loading, fetching, failure, q, op
     <>
       <div className="flex items-center gap-1 px-4 pt-3">
         <h2 className="m-0 flex-1 font-heading text-base font-normal">Conversas</h2>
-        {canReply && <IconButton label="Nova conversa" title="Nova conversa" disabled={!ready} onClick={onNew}><Icon name="add_comment" aria-hidden /></IconButton>}
+        {canReply && <IconButton label="Nova conversa" title="Nova conversa" disabled={!ready} onClick={onNew}><Icon name="comment-plus" aria-hidden /></IconButton>}
         <IconButton label="Respostas rápidas" title="Respostas rápidas" onClick={onReplies}><Icon name="bolt" aria-hidden /></IconButton>
-        <IconButton label="Ajustes do atendimento" title="Ajustes do atendimento" onClick={onSettings}><Icon name="settings" aria-hidden /></IconButton>
+        <IconButton label="Ajustes do atendimento" title="Ajustes do atendimento" onClick={onSettings}><Icon name="cog" aria-hidden /></IconButton>
       </div>
       {(assistant || outreach) && (
         <div className="flex flex-col gap-2 px-4 pt-2">
           {assistant && (
             <button type="button" onClick={onAssistant} className="flex w-full items-center gap-2 rounded-md border border-border dark:border-ink-neutral/10 px-3 py-2 text-left text-sm hover:bg-muted/60">
-              <Icon name="auto_awesome" size="sm" className={state.tone === 'success' ? 'text-primary-text' : 'text-muted-foreground'} aria-hidden />
+              <Icon name="sparkles" size="sm" className={state.tone === 'success' ? 'text-primary-text' : 'text-muted-foreground'} aria-hidden />
               <span className="min-w-0 flex-1 truncate">Assistente de IA</span>
               <Badge tone={state.tone}>{state.label}</Badge>
             </button>
           )}
           {outreach && onOutreach && (
             <button type="button" onClick={onOutreach} className="flex w-full items-center gap-2 rounded-md border border-border dark:border-ink-neutral/10 px-3 py-2 text-left text-sm hover:bg-muted/60">
-              <Icon name="send" size="sm" className={sending.tone === 'success' ? 'text-primary-text' : 'text-muted-foreground'} aria-hidden />
+              <Icon name="paper-plane" size="sm" className={sending.tone === 'success' ? 'text-primary-text' : 'text-muted-foreground'} aria-hidden />
               <span className="min-w-0 flex-1 truncate">Mensagens automáticas</span>
               <Badge tone={sending.tone}>{sending.label}</Badge>
             </button>
@@ -87,11 +87,11 @@ export function ConversationList({ rows, more, loading, fetching, failure, q, op
                   <Avatar name={avatarName(c.title)} decorative />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline gap-2">
-                      <span className="truncate font-normal">{c.title}</span>
+                      <span className="truncate font-semibold">{c.title}</span>
                       <span className={cn('ml-auto shrink-0 text-xs', c.unread > 0 ? 'font-semibold text-success-soft-foreground' : 'text-muted-foreground')}>{listWhen(c.lastMessageAt)}</span>
                     </span>
                     <span className="mt-0.5 flex items-center gap-2">
-                      {c.direction === 'OUT' && <Icon name="done_all" size="xs" className="shrink-0 text-muted-foreground" aria-label="Enviada" />}
+                      {c.direction === 'OUT' && <Icon name="check-double" size="xs" className="shrink-0 text-muted-foreground" aria-label="Enviada" />}
                       <span className="truncate text-sm text-muted-foreground">{c.preview || c.phone || c.email || 'Sem mensagens'}</span>
                       {c.unread > 0
                         ? <Counter className="ml-auto" tone="success" value={c.unread} label={`${c.unread} não ${c.unread === 1 ? 'lida' : 'lidas'}`} />

@@ -172,7 +172,7 @@ export default function ResultsPage() {
                 header: links ? 'Processo' : 'Busca',
                 render: (search) => (
                   <>
-                    <Button variant="link" className="h-auto justify-start p-0 text-left whitespace-normal" onClick={() => open(search.id)}>{searchTitle(search)}</Button>
+                    <Button variant="link" className="h-auto justify-start p-0 text-left font-semibold whitespace-normal text-foreground hover:text-foreground" onClick={() => open(search.id)}>{searchTitle(search)}</Button>
                     <Sub>{links ? search.matterTitle : searchKindLabel(search)}</Sub>
                   </>
                 ),
@@ -183,7 +183,7 @@ export default function ResultsPage() {
             ]}
             actions={(search) => (
               <>
-                <IconButton label="Abrir resultado" aria-label={`Abrir resultado de ${searchTitle(search)}`} variant="ghost" size="icon-sm" onClick={() => open(search.id)}><Icon name="visibility" /></IconButton>
+                <IconButton label="Abrir resultado" aria-label={`Abrir resultado de ${searchTitle(search)}`} variant="ghost" size="icon-sm" onClick={() => open(search.id)}><Icon name="eye" /></IconButton>
                 {search.status === 'FAILED' && (
                   <IconButton
                     label={isLink(search) ? 'Tentar sincronizar novamente' : 'Tentar novamente'}
@@ -192,7 +192,7 @@ export default function ResultsPage() {
                     disabled={!canCreate || search.canRetry === false || retry.isPending}
                     onClick={() => retry.mutate(search.id)}
                   >
-                    <Icon name="refresh" />
+                    <Icon name="sync-alt" />
                   </IconButton>
                 )}
                 <SearchControls search={search} canCreate={canCreate} compact onRemoved={() => { if (selectedId === search.id) open(null); }} />

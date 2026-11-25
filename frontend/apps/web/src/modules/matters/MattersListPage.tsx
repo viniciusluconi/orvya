@@ -490,7 +490,7 @@ export default function MattersListPage() {
             <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
               {m.isImportant && (
                 <span className="inline-flex text-destructive" title="Importante">
-                  <Icon name="priority_high" size="sm" />
+                  <Icon name="exclamation" size="sm" />
                   <span className="sr-only">Importante</span>
                 </span>
               )}
@@ -594,8 +594,8 @@ export default function MattersListPage() {
             <Dropdown
               trigger={(p) => (
                 <Button
-                  icon={<Icon name="add" />}
-                  iconRight={<Icon name="keyboard_arrow_down" />}
+                  icon={<Icon name="plus" />}
+                  iconRight={<Icon name="angle-down" />}
                   {...p}
                 >
                   Adicionar processo
@@ -653,7 +653,7 @@ export default function MattersListPage() {
           <div className={filtering ? 'mt-5 mb-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground' : 'mt-5'}>
             {filtering && (
               <>
-                <Icon name="format_list_bulleted" size="sm" aria-hidden />
+                <Icon name="list-ul" size="sm" aria-hidden />
                 <span>
                   {total} de {grandTotal} processos
                 </span>
@@ -685,16 +685,13 @@ export default function MattersListPage() {
                 },
               },
               { separator: true },
-              { label: 'Marcar como importante', icon: <Icon name="priority_high" />, onClick: () => runBulk('MARK_IMPORTANT') },
+              { label: 'Marcar como importante', icon: <Icon name="exclamation" />, onClick: () => runBulk('MARK_IMPORTANT') },
               {
                 label: 'Remover marca de importante',
-                // Não há "priority_high_off" no Material Symbols: o mesmo "!" cortado por uma barra com o traço e as
-                // pontas arredondadas do estilo Rounded (1,67 de 20 unidades, o traço do tamanho óptico 24 com peso 200 e GRAD 200).
+                // O pacote não tem o "!" cortado: o mesmo "!" com a barra diagonal do pacote (slash) por cima.
                 icon: <span className="relative inline-flex size-4.5 shrink-0 items-center justify-center" aria-hidden="true">
-                  <Icon name="priority_high" size="100%" />
-                  <svg className="pointer-events-none absolute inset-0 size-full" viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false">
-                    <path d="M4 4 16 16" stroke="currentColor" strokeWidth="1.67" strokeLinecap="round" />
-                  </svg>
+                  <Icon name="exclamation" size="100%" />
+                  <Icon name="slash" size="100%" className="pointer-events-none absolute inset-0" />
                 </span>,
                 onClick: () => runBulk('UNMARK_IMPORTANT'),
               },

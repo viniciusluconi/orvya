@@ -334,7 +334,7 @@ function PeriodsCard({ editor, action }: { editor: RgpsEditor<BenefitsInput>; ac
                   <TableCell className="whitespace-nowrap">
                     <button type="button" className="text-primary-text underline-offset-2 hover:underline" onClick={() => setSalaryIndex(i)}>{p.salarios?.length ? `${p.salarios.length} salários` : 'Incluir'}</button>
                   </TableCell>
-                  <TableCell><IconButton label={`Remover o período ${i + 1}`} onClick={() => removePeriod(i)}><Icon name="delete" /></IconButton></TableCell>
+                  <TableCell><IconButton label={`Remover o período ${i + 1}`} onClick={() => removePeriod(i)}><Icon name="trash-alt" /></IconButton></TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -436,7 +436,7 @@ function PcdCard({ editor }: { editor: RgpsEditor<BenefitsInput> }) {
             <Field label="Início"><DateInput aria-label={`Início da deficiência ${i + 1}`} value={r.dataInicial || null} onChange={(v) => setRow(i, { dataInicial: v ?? '' })} /></Field>
             <Field label="Término"><DateInput aria-label={`Término da deficiência ${i + 1}`} value={r.dataFinal || null} onChange={(v) => setRow(i, { dataFinal: v ?? '' })} /></Field>
             <Field label="Grau"><Select aria-label={`Grau da deficiência ${i + 1}`} value={r.grauDeficiencia} onChange={(e) => setRow(i, { grauDeficiencia: e.target.value })} options={GRAU_DEFICIENCIA_OPTIONS} /></Field>
-            <div className="flex items-end"><IconButton label={`Remover o período de deficiência ${i + 1}`} onClick={() => patch({ periodosPcd: rows.filter((_, j) => j !== i) })}><Icon name="delete" /></IconButton></div>
+            <div className="flex items-end"><IconButton label={`Remover o período de deficiência ${i + 1}`} onClick={() => patch({ periodosPcd: rows.filter((_, j) => j !== i) })}><Icon name="trash-alt" /></IconButton></div>
           </FormRow>
         ))}
         <AddLink onClick={() => patch({ periodosPcd: [...rows, { dataInicial: '', dataFinal: '', grauDeficiencia: 'LEVE' }] })}>Incluir período de deficiência</AddLink>
@@ -559,7 +559,7 @@ function BenefitList({ title, items, tone, collapsed }: { title: string; items?:
               <ul className="m-0 mt-2 list-none space-y-1 p-0 text-sm">
                 {reqs.map(([key, req]) => (
                   <li key={key} className="flex gap-2">
-                    <Icon name={req?.resultado?.cumprido ? 'check_circle' : 'cancel'} size="sm" className={req?.resultado?.cumprido ? 'text-success-soft-foreground' : 'text-muted-foreground'} aria-hidden />
+                    <Icon name={req?.resultado?.cumprido ? 'check-circle' : 'times-circle'} size="sm" className={req?.resultado?.cumprido ? 'text-success-soft-foreground' : 'text-muted-foreground'} aria-hidden />
                     <span><span className="text-muted-foreground">{req?.rotulo ?? key}:</span> {req?.resultado?.porExtenso ?? ''}{req?.resultado?.nota ? ` (${req.resultado.nota})` : ''}</span>
                   </li>
                 ))}

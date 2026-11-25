@@ -387,7 +387,7 @@ const BANNER_TONES: Record<
   BannerTone,
   { variant: 'default' | 'destructive' | 'warning' | 'success' | 'neutral'; icon: ReactNode }
 > = {
-  // Status em 20 px (--icon-md), a altura da linha do texto, preenchidos (FILL 1) e na cor do tom (tokens de status).
+  // Status em 20 px (--icon-md), a altura da linha do texto, cheios (pacote Solid) e na cor do tom (tokens de status).
   info: { variant: 'default', icon: <InfoIcon filled className="size-5 text-primary-text" /> },
   // Ação em andamento: o ícone gira até a conclusão.
   progress: { variant: 'default', icon: <SpinnerIcon role={undefined} aria-label={undefined} className="size-5 text-primary-text" /> },
@@ -400,6 +400,7 @@ const BANNER_TONES: Record<
 /**
  * Aviso da página: fundo do tom (azul claro por padrão) com ícone. `progress` é a ação em
  * andamento (ícone animado, anunciado como status); `action` fica à direita, ou abaixo no celular.
+ * Só com o título, o ícone fica centrado na altura da linha (inclusive ao lado de um botão); com descrição, no topo.
  */
 export function Banner({
   title,
@@ -418,23 +419,24 @@ export function Banner({
   className?: string;
 }) {
   const config = BANNER_TONES[tone];
+  const described = children !== undefined && children !== null;
   return (
     <Alert
       role={tone === 'danger' ? 'alert' : tone === 'progress' ? 'status' : 'note'}
       aria-live={tone === 'progress' ? 'polite' : undefined}
       aria-busy={tone === 'progress' || undefined}
       variant={config.variant}
-      className={cn('flex items-start gap-3', className)}
+      className={cn('flex gap-3', described ? 'items-start' : 'items-center', className)}
     >
       {icon !== false && (
-        <span aria-hidden className="mt-px flex shrink-0">
+        <span aria-hidden className={cn('flex shrink-0', described && 'mt-px')}>
           {icon ?? config.icon}
         </span>
       )}
       <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1 [overflow-wrap:anywhere]">
           {title && <AlertTitle className="line-clamp-none">{title}</AlertTitle>}
-          {children !== undefined && children !== null && <AlertDescription>{children}</AlertDescription>}
+          {described && <AlertDescription>{children}</AlertDescription>}
         </div>
         {action && <div className="flex max-w-full flex-wrap items-center gap-2">{action}</div>}
       </div>
@@ -545,7 +547,7 @@ export const Toolbar = ({ children, className, ...props }: HTMLAttributes<HTMLDi
 );
 
 /**
- * Navegação de período com setas (mês, semana), a mesma na agenda, no CRM e no financeiro: o período fica entre os
+ * Navegação de período com setas (mês, semana), a mesma na agenda e no financeiro: o período fica entre os
  * botões só de ícone "Anterior" e "Próximo" (nomes ajustáveis, ex.: "Mês anterior") e é anunciado ao mudar.
  */
 export function PeriodNav({

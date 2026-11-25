@@ -34,7 +34,7 @@ const me = {
   memberships: [],
   impersonation: null,
   plan: null,
-  features: { kanban: true, workflows: true },
+  features: { workflows: true },
   preferences: {
     timezone: 'America/Sao_Paulo',
     notificationPrefs: {},
@@ -209,7 +209,7 @@ for (const width of [390, 768, 1366]) {
     await expect(page).toHaveURL(/tab=data/);
     const edit = page.getByRole('button', { name: 'Editar assunto e observações', exact: true });
     await expect(edit).toHaveText('');
-    await expect(edit.locator('[data-symbol="edit"]')).toBeVisible();
+    await expect(edit.locator('[data-symbol="pencil"]')).toBeVisible();
     await expect(edit).toHaveCSS('color', await themeColor(page, '--primary'));
     await edit.hover();
     await expect(edit).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
@@ -414,8 +414,8 @@ test('ícones da navegação e botão de copiar usam as proporções ajustadas',
   const copy = page.getByRole('button', { name: 'Copiar número CNJ', exact: true });
   await expect(copy).toHaveCSS('width', '16px');
   await expect(copy).toHaveCSS('height', '16px');
-  await expect(copy.locator('[data-symbol="content_copy"]')).toHaveCSS('width', '16px');
-  await expect(copy.locator('[data-symbol="content_copy"]')).toHaveCSS('height', '16px');
+  await expect(copy.locator('[data-symbol="copy"]')).toHaveCSS('width', '16px');
+  await expect(copy.locator('[data-symbol="copy"]')).toHaveCSS('height', '16px');
   // O caminho vem da rota (Área de trabalho > Processos > Processo), não do histórico da sessão.
   const separators = page.locator('[data-slot="breadcrumb"] li[role="presentation"] [data-symbol]');
   await expect(separators).toHaveCount(2);

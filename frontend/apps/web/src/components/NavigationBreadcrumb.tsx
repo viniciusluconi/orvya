@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@orvya/ui/shadcn/breadcrumb';
 
 const SECTIONS: Record<string, string> = {
-  workspace: 'Área de trabalho', crm: 'CRM', calendar: 'Agenda', contacts: 'Contatos', consultations: 'Atendimentos',
+  workspace: 'Área de trabalho', calendar: 'Agenda', contacts: 'Contatos', consultations: 'Atendimentos',
   matters: 'Processos', publications: 'Publicações', financial: 'Financeiro', charges: 'Cobranças', billing: 'Honorários',
   calculos: 'Cálculos', documents: 'Documentos', dashboards: 'Business intelligence',
   alerts: 'Notificações', search: 'Pesquisa', support: 'Suporte', config: 'Configurações', profile: 'Meu perfil', plan: 'Plano e uso',
@@ -37,7 +37,7 @@ const TABS: Record<string, string> = {
   'charge-provider': 'Provedor de cobranças', asaas: 'Provedor de cobranças', signatures: 'Assinaturas',
 };
 type Crumb = { path: string; title: string };
-const normalize = (title: string) => /^gest[aã]o\s+crm$/i.test(title.trim()) ? 'CRM' : title.trim();
+const normalize = (title: string) => title.trim();
 
 /** Trilha da estrutura da página: filtros, abas em querystring e visitas anteriores não criam repetições. */
 export function NavigationBreadcrumb() {
@@ -89,7 +89,7 @@ export function NavigationBreadcrumb() {
     } else if (!skipSecond) add(`/app/${second}`, currentTitle || TABS[parts[1]] || sectionTitle);
     if (parts.length > 2 && second !== 'workspace/lists') add(pathname, TABS[parts.at(-1)!] || currentTitle || 'Detalhes');
   }
-  // A página raiz é nomeada pelo módulo, evitando duplicar o mesmo h1 (ex.: Gestão CRM).
+  // A página raiz é nomeada pelo módulo, evitando duplicar o mesmo h1.
   return <div className="mb-4">
     <Breadcrumb>
     <BreadcrumbList>

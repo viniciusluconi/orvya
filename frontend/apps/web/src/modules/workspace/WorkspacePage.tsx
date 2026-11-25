@@ -141,7 +141,7 @@ export default function WorkspacePage() {
             {done.length > 0 && (
               <div className="mt-4">
                 <ShadButton variant="ghost" className={doneToggle} aria-expanded={showDone} onClick={() => setShowDone((v) => !v)}>
-                  <Icon name="keyboard_arrow_down" /> Concluídas ({done.length})
+                  <Icon name="angle-down" /> Concluídas ({done.length})
                 </ShadButton>
                 {showDone && <ActivityList plain items={done} onOpen={openActivity} />}
               </div>
@@ -149,7 +149,7 @@ export default function WorkspacePage() {
             {canceled.length > 0 && (
               <div className="mt-4">
                 <ShadButton variant="ghost" className={doneToggle} aria-expanded={showCanceled} onClick={() => setShowCanceled((value) => !value)}>
-                  <Icon name="keyboard_arrow_down" /> Canceladas ({canceled.length})
+                  <Icon name="angle-down" /> Canceladas ({canceled.length})
                 </ShadButton>
                 {showCanceled && <ActivityList plain items={canceled} onOpen={openActivity} />}
               </div>
@@ -199,7 +199,7 @@ function TrashList({ items, loading, onRestore }: { items: (Activity & { purgeAt
               </div>
               {!perms.readOnly && (
                 <div className={activityRowActions}>
-                  <Button variant="link" size="sm" icon={<Icon name="restart_alt" />} aria-label={`Restaurar ${a.title}`} onClick={() => onRestore(a.id)}>
+                  <Button variant="link" size="sm" icon={<Icon name="undo-alt" />} aria-label={`Restaurar ${a.title}`} onClick={() => onRestore(a.id)}>
                     Restaurar
                   </Button>
                 </div>

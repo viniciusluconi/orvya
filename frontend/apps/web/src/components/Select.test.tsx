@@ -127,7 +127,7 @@ describe('Select com o controle nativo, a lista do design system e o contrato de
   });
 
   it('a instrução fica escondida na lista e o ícone decorativo não altera o nome do campo', () => {
-    render(<Field label="Tipo"><Select leadingIcon={<Icon name="person" />} placeholderOnly placeholder="Selecione um tipo" defaultValue="c" options={options} /></Field>);
+    render(<Field label="Tipo"><Select leadingIcon={<Icon name="user" />} placeholderOnly placeholder="Selecione um tipo" defaultValue="c" options={options} /></Field>);
     const control = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Tipo' });
     expect(Array.from(control.options).find((option) => option.label === 'Selecione um tipo')?.hidden).toBe(true);
     expect(control.selectedOptions[0].label).toBe('Café');

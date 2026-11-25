@@ -168,7 +168,7 @@ export async function expectToastText(page: Page, text: string | RegExp) {
 
 export const today = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
 
-const TIP_KEYS = ['coach.matters', 'coach.kanban', 'coach.workspace', 'coach.calendar', 'coach.publications', 'coach.documents', 'coach.contacts', 'coach.financial', 'coach.billing', 'coach.consultations', 'invite-colleagues'];
+const TIP_KEYS = ['coach.matters', 'coach.workspace', 'coach.calendar', 'coach.publications', 'coach.documents', 'coach.contacts', 'coach.financial', 'coach.billing', 'coach.consultations', 'invite-colleagues'];
 /** `test` com dicas/coachmarks de onboarding já dispensadas (não interceptam cliques). */
 export const test = base.extend<{ noTips: void }>({
   noTips: [

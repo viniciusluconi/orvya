@@ -97,9 +97,9 @@ export function WhatsAppTemplates({ catalog, configured }: { catalog: TemplateCa
       key: 'name', header: 'Modelo',
       render: (t) => (
         <button type="button" onClick={() => setViewing(t)} className="flex w-full min-w-0 items-center gap-3 text-left">
-          <Icon name={t.category === 'AUTHENTICATION' ? 'key' : 'chat_bubble'} size="md" className="shrink-0 text-muted-foreground" aria-hidden />
+          <Icon name={t.category === 'AUTHENTICATION' ? 'key' : 'comment-alt'} size="md" className="shrink-0 text-muted-foreground" aria-hidden />
           <span className="min-w-0">
-            <span className="block hover:underline">{t.name}</span>
+            <span className="block font-semibold hover:underline">{t.name}</span>
             <span className="block max-w-xs truncate text-xs text-muted-foreground">{t.languageLabel} · {t.preview.body}</span>
           </span>
         </button>
@@ -127,9 +127,9 @@ export function WhatsAppTemplates({ catalog, configured }: { catalog: TemplateCa
         ]} />
         {!ro && (
           <span className="ml-auto flex flex-wrap gap-2">
-            <Button variant="outline" loading={sync.isPending} disabled={!configured} onClick={() => sync.mutate()}><Icon name="refresh" aria-hidden />Sincronizar</Button>
-            {missing.length > 0 && <Button variant="outline" disabled={!configured} onClick={() => { setPicked(missing.map((r) => r.name)); setRecommendedOpen(true); }}><Icon name="auto_awesome" aria-hidden />Recomendados ({missing.length})</Button>}
-            <Button disabled={!configured} onClick={() => setEditor({ mode: 'create', source: null })}><Icon name="add" aria-hidden />Novo modelo</Button>
+            <Button variant="outline" loading={sync.isPending} disabled={!configured} onClick={() => sync.mutate()}><Icon name="sync-alt" aria-hidden />Sincronizar</Button>
+            {missing.length > 0 && <Button variant="outline" disabled={!configured} onClick={() => { setPicked(missing.map((r) => r.name)); setRecommendedOpen(true); }}><Icon name="sparkles" aria-hidden />Recomendados ({missing.length})</Button>}
+            <Button disabled={!configured} onClick={() => setEditor({ mode: 'create', source: null })}><Icon name="plus" aria-hidden />Novo modelo</Button>
           </span>
         )}
       </Toolbar>

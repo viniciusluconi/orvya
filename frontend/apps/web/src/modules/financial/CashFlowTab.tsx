@@ -98,8 +98,8 @@ export default function CashFlowTab() {
       ) : (
         <>
           <div className="row" style={{ justifyContent: 'space-between' }}>
-            <Button variant="link" size="sm" icon={<Icon name="chevron_left" />} disabled={start === 0} onClick={() => setStart(Math.max(0, start - 1))}>Meses anteriores</Button>
-            <Button variant="link" size="sm" iconRight={<Icon name="chevron_right" />} disabled={start >= 12 - WINDOW} onClick={() => setStart(Math.min(12 - WINDOW, start + 1))}>Próximos meses</Button>
+            <Button variant="link" size="sm" icon={<Icon name="angle-left" />} disabled={start === 0} onClick={() => setStart(Math.max(0, start - 1))}>Meses anteriores</Button>
+            <Button variant="link" size="sm" iconRight={<Icon name="angle-right" />} disabled={start >= 12 - WINDOW} onClick={() => setStart(Math.min(12 - WINDOW, start + 1))}>Próximos meses</Button>
           </div>
           <SurfaceCard className="overflow-x-auto">
             <TableSurface compact caption={`Fluxo de caixa de ${year}`} className={cfTable}>

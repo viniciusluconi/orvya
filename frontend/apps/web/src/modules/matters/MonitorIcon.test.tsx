@@ -19,12 +19,12 @@ describe('ícone do monitoramento do processo', () => {
   });
 
   it('com problema em amarelo, com o Wi-Fi de menos sinal: falha na consulta ou suspenso pela cota', () => {
-    expect(icon({ monitored: true, status: 'FAILED' })).toMatchObject({ state: 'problem', symbol: 'wifi_2_bar', className: 'text-warning' });
+    expect(icon({ monitored: true, status: 'FAILED' })).toMatchObject({ state: 'problem', symbol: 'wifi-2', className: 'text-warning' });
     cleanup();
-    expect(icon({ monitored: false, status: 'SUSPENDED' })).toMatchObject({ state: 'problem', symbol: 'wifi_2_bar' });
+    expect(icon({ monitored: false, status: 'SUSPENDED' })).toMatchObject({ state: 'problem', symbol: 'wifi-2' });
   });
 
   it('desativado em cinza claro, com o Wi-Fi desligado', () => {
-    expect(icon({ monitored: false })).toMatchObject({ state: 'off', symbol: 'wifi_off', className: 'text-muted-foreground/70' });
+    expect(icon({ monitored: false })).toMatchObject({ state: 'off', symbol: 'wifi-slash', className: 'text-muted-foreground/70' });
   });
 });

@@ -66,7 +66,7 @@ export default function CalculationsPage() {
   const moduleEmpty = !query.isLoading && !query.isError && grand.data?.total === 0;
   const add = () => navigate(`/app/calculos/novo?${new URLSearchParams(Object.entries(links).filter(([, v]) => v) as [string, string][])}`);
   const addButton = (
-    <Button icon={<Icon name="add" />} disabled={perms.readOnly} onClick={add}>
+    <Button icon={<Icon name="plus" />} disabled={perms.readOnly} onClick={add}>
       Adicionar cálculo
     </Button>
   );
@@ -116,7 +116,7 @@ export default function CalculationsPage() {
           <div className={filtering ? 'mt-5 mb-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground' : 'mt-5'}>
             {filtering && (
               <>
-                <Icon name="format_list_bulleted" size="sm" aria-hidden />
+                <Icon name="list-ul" size="sm" aria-hidden />
                 <span>{total} de {grandTotal} cálculos</span>
               </>
             )}

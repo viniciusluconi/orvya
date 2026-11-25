@@ -205,7 +205,7 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
   const addControl = (onAdd: () => void) =>
     !editId && (
       <div className="row">
-        <Button variant="link" size="sm" icon={<Icon name="add" />} onClick={onAdd}>
+        <Button variant="link" size="sm" icon={<Icon name="plus" />} onClick={onAdd}>
           Adicionar linhas
         </Button>
         <TextInput aria-label="Quantidade de linhas" value={addCount} onChange={(e) => setAddCount(e.target.value.replace(/\D/g, '').slice(0, 2))} style={{ width: 56 }} />
@@ -261,7 +261,7 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
                   ) : (
                     <span />
                   )}
-                  {hon.length > 1 ? <IconButton label="Remover linha" variant="ghost" onClick={() => setHon(hon.filter((_, j) => j !== i))} size="icon-sm"><Icon name="delete" /></IconButton> : <span />}
+                  {hon.length > 1 ? <IconButton label="Remover linha" variant="ghost" onClick={() => setHon(hon.filter((_, j) => j !== i))} size="icon-sm"><Icon name="trash-alt" /></IconButton> : <span />}
                 </FormRow>
               ))}
               {errors.items && <span className="money-out" role="alert">{errors.items}</span>}
@@ -298,16 +298,16 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
                     <Field label="Descrição" required error={rowErr(i, 'description')}>
                       <TextInput value={r.description} onChange={(e) => setExp(exp.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)))} placeholder={expKind === 'ADVANCE' ? 'Ex.: Adiantamento para custas' : 'Ex.: Custas iniciais'} invalid={!!rowErr(i, 'description')} aria-label={`Descrição linha ${i + 1}`} />
                     </Field>
-                    {exp.length > 1 ? <IconButton label="Remover linha" variant="ghost" onClick={() => setExp(exp.filter((_, j) => j !== i))} size="icon-sm"><Icon name="delete" /></IconButton> : <span />}
+                    {exp.length > 1 ? <IconButton label="Remover linha" variant="ghost" onClick={() => setExp(exp.filter((_, j) => j !== i))} size="icon-sm"><Icon name="trash-alt" /></IconButton> : <span />}
                   </FormRow>
                   {i === 0 && existingAttachments.length > 0 && (
                     <ul style={{ margin: 0, paddingLeft: 'var(--space-5)' }}>
                       {existingAttachments.map((a) => (
                         <li key={a.index} className="row">
-                          <Icon name="attach_file" size="xs" />
+                          <Icon name="paperclip" size="xs" />
                           {/* No celular o nome longo do anexo quebra em linhas em vez de passar da largura do modal. */}
                           <Button variant="link" size="sm" className="max-md:h-auto max-md:min-w-0 max-md:text-left max-md:whitespace-normal max-md:[overflow-wrap:anywhere]" onClick={() => downloadAttachment(a.index, a.name)}>{a.name}</Button>
-                          <IconButton label={`Remover ${a.name}`} variant="ghost" onClick={() => removeAttachment(a.index, a.id)} size="icon-sm"><Icon name="delete" /></IconButton>
+                          <IconButton label={`Remover ${a.name}`} variant="ghost" onClick={() => removeAttachment(a.index, a.id)} size="icon-sm"><Icon name="trash-alt" /></IconButton>
                         </li>
                       ))}
                     </ul>

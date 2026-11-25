@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { PRIORITY_LEVELS, type PriorityLevel } from '@orvya/shared';
-import { Avatar, Badge, Dropdown, Icon, IconButton, useConfirm, useToast } from '@orvya/ui';
+import { Avatar, AvatarStack, Badge, Dropdown, Icon, RowActionButton, useConfirm, useToast } from '@orvya/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'react-router-dom';
 import { useQuickAdd } from '@/app/quickAdd';
@@ -98,7 +98,7 @@ export function ActivityList({ items, onOpen, plain }: { items: Activity[]; onOp
         <div className="flex items-center gap-1 max-md:self-start">
           {isRecord ? (
             <>
-              <span className="inline-flex size-7 items-center justify-center text-muted-foreground"><Icon name="description" size="md" aria-hidden /></span>
+              <span className="inline-flex size-7 items-center justify-center text-muted-foreground"><Icon name="file-alt" size="md" aria-hidden /></span>
               <span aria-hidden className={cn(control, 'invisible inline-flex items-center justify-center')}><PriorityFlag value={0} className="size-5" /></span>
             </>
           ) : (<>
@@ -111,9 +111,9 @@ export function ActivityList({ items, onOpen, plain }: { items: Activity[]; onOp
               onClick: () => changePriority(a, level),
             }))}
             trigger={(tp) => (
-              <IconButton label={`${priorityText(a.priority)}. Alterar prioridade`} title="Alterar prioridade" variant="ghost" size="icon-sm" className={control} disabled={!perm.canEdit || act.isPending} {...tp}>
+              <RowActionButton label={`${priorityText(a.priority)}. Alterar prioridade`} title="Alterar prioridade" variant="ghost" size="icon-sm" className={control} disabled={!perm.canEdit || act.isPending} {...tp}>
                 <PriorityFlag key={`priority-${priorityPulses[a.id]?.sequence ?? 0}`} value={a.priority} className={cn('size-5', priorityPulses[a.id] && 'activity-priority-pulse')} />
-              </IconButton>
+              </RowActionButton>
             )}
           />
           </>)}
@@ -141,15 +141,16 @@ export function ActivityList({ items, onOpen, plain }: { items: Activity[]; onOp
                   <ScheduleButton compact activity={a} onPick={(day, startTime) => act.mutate(() => rescheduleActivity(a.id, day, startTime))} />
                 </>
               )}
-              <IconButton label="Editar" aria-label={`Editar ${a.title}`} variant="ghost" onClick={() => quickAdd(a.type, { editId: a.id })} size="icon-sm">
-                <Icon name="edit" />
-              </IconButton>
+              <RowActionButton label="Editar" aria-label={`Editar ${a.title}`} variant="ghost" onClick={() => quickAdd(a.type, { editId: a.id })} size="icon-sm">
+                <Icon name="pencil" />
+              </RowActionButton>
             </div>
           )}
-          <div className="flex shrink-0 items-center gap-1">
+          {/* Envolvido e responsável no grupo sobreposto do design system; com uma pessoa só, o mesmo grupo (mesmo visual). */}
+          <AvatarStack>
             {participants.slice(0, 1).map(id => <Avatar key={id} name={name(id)} me={id === me.user.id} />)}
             <ResponsibleAvatar activity={a} name={name} meId={me.user.id} />
-          </div>
+          </AvatarStack>
         </div>
         <ActivityResult activity={a} className="col-start-2 -col-end-1" />
       </li>

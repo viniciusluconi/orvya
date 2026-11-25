@@ -73,7 +73,7 @@ export function DunningTab() {
         {...listing.table}
         rowKey={(r) => r.subscriptionId}
         columns={[
-          { key: 'tenant', header: 'Escritório', render: (r) => <span className="row"><TenantLink tenant={r.tenant} /><StatusBadge status={r.tenant.status} /></span> },
+          { key: 'tenant', header: 'Escritório', render: (r) => <span className="row"><span className="font-semibold"><TenantLink tenant={r.tenant} /></span><StatusBadge status={r.tenant.status} /></span> },
           { key: 'plan', header: 'Plano', width: COLUMN_WIDTH.short, render: (r) => r.plan?.code ?? '—' },
           { key: 'value', header: 'Valor vencido', width: COLUMN_WIDTH.money, align: 'right', render: (r) => money(r.overdueValue) },
           { key: 'oldest', header: 'Fatura mais antiga', width: COLUMN_WIDTH.code, render: (r) => (r.oldestDueDate ? `${date(r.oldestDueDate)} (${r.daysOverdue} dias)` : '—') },

@@ -48,7 +48,7 @@ export default function DashboardsPage() {
   if (!['overview', 'strategic', 'personal'].includes(tab)) return <Navigate to="/app/dashboards/overview" replace />;
   return (
     <>
-      <PageHeader title="Business Intelligence" actions={<PageActionLink to="/app/dashboards/activities" icon="chart_area">Análise de atividades</PageActionLink>} />
+      <PageHeader title="Business Intelligence" actions={<PageActionLink to="/app/dashboards/activities" icon="chart-area">Análise de atividades</PageActionLink>} />
       <div className="stack-sm">
         <Tabs<Tab>
           value={tab as Tab} renderLink={(item, props, content) => <Link to={`/app/dashboards/${item.key}`} {...props}>{content}</Link>}

@@ -1,6 +1,6 @@
 import type { MouseEventHandler } from 'react';
 import type { ActivityStatus } from '@orvya/shared';
-import { IconButton } from '@orvya/ui';
+import { RowActionButton } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 
 const statusColors = {
@@ -17,10 +17,10 @@ export function ActivityCompletionButton({ status, label, disabled, transitionin
   onClick: MouseEventHandler<HTMLButtonElement>;
 }) {
   return (
-    <IconButton label={label} aria-pressed={status === 'DONE'} disabled={disabled} onClick={onClick}
+    <RowActionButton label={label} aria-pressed={status === 'DONE'} disabled={disabled} onClick={onClick}
       className={cn('size-7 cursor-pointer rounded-full p-0', transitioning && 'disabled:opacity-100')}>
       <span aria-hidden="true" data-activity-completion={status}
         className={cn('size-3 shrink-0 rounded-full border-[1.5px]', statusColors[status])} />
-    </IconButton>
+    </RowActionButton>
   );
 }

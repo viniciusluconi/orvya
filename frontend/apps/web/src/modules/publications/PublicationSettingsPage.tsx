@@ -106,7 +106,7 @@ export default function PublicationSettingsPage() {
               actions={(r) => (
                 <>
                   <IconButton label="Editar" variant="ghost" onClick={() => setForm({ initial: r })} disabled={perms.readOnly} size="icon-sm">
-                    <Icon name="edit" />
+                    <Icon name="pencil" />
                   </IconButton>
                   <IconButton
                     label="Excluir"
@@ -116,7 +116,7 @@ export default function PublicationSettingsPage() {
                       if (await confirm({ title: 'Excluir pesquisa?', message: 'Você deixará de receber publicações para este nome.', confirmLabel: 'Excluir mesmo assim', danger: true })) del.mutate(r.id);
                     }} size="icon-sm"
                   >
-                    <Icon name="delete" />
+                    <Icon name="trash-alt" />
                   </IconButton>
                 </>
               )}

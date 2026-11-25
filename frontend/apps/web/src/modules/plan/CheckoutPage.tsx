@@ -644,7 +644,7 @@ function Checkout({
             </ul>
           )}
           <p className="m-0 flex items-start gap-2 border-t pt-5 text-xs leading-5 text-muted-foreground">
-            <Icon name="verified_user" size="xs" className="mt-0.5 shrink-0" />
+            <Icon name="shield-check" size="xs" className="mt-0.5 shrink-0" />
             {view.tenant.status === 'TRIAL' && !paid
               ? 'Pagamento processado pelo Asaas. Seu período de teste continua valendo até a confirmação.'
               : 'Pagamento processado pelo Asaas, instituição de pagamento autorizada pelo Banco Central.'}
@@ -692,7 +692,7 @@ function Checkout({
       <InvoicePaymentPanel invoice={openInvoice} preferred="CREDIT_CARD" />
     ) : (
       methodInfo(
-        <Icon name="credit_card" size="md" />,
+        <Icon name="credit-card" size="md" />,
         'Você informa os dados do cartão no ambiente seguro do Asaas, que abre numa nova aba. O plano é ativado assim que o pagamento for aprovado.',
       )
     )
@@ -766,7 +766,7 @@ function Checkout({
                 tone="warning"
                 title="Fatura não gerada"
                 action={
-                  <Button size="sm" icon={<Icon name="refresh" />} loading={retrying} onClick={() => void retry()}>
+                  <Button size="sm" icon={<Icon name="sync-alt" />} loading={retrying} onClick={() => void retry()}>
                     Gerar fatura novamente
                   </Button>
                 }
@@ -887,7 +887,7 @@ function BillingDetails({
         title="Dados de cobrança"
         action={
           !locked && (
-            <Button variant="ghost" icon={<Icon name="edit" />} onClick={onEdit}>
+            <Button variant="ghost" icon={<Icon name="pencil" />} onClick={onEdit}>
               Alterar
             </Button>
           )
@@ -1022,7 +1022,7 @@ function PaymentSuccess({ planName, kind }: { planName: string; kind: 'CARD' | '
     <Card>
       <div role="status" aria-live="polite" className="flex flex-col items-center gap-3 py-6 text-center">
         <span className="flex size-14 items-center justify-center rounded-full bg-success-soft text-success">
-          <Icon name="check_circle" size="xl" filled />
+          <Icon name="check-circle" size="xl" filled />
         </span>
         <h2 className="m-0 font-heading text-2xl font-normal">
           {kind === 'FREE' ? 'Plano ativado' : kind === 'CARD' ? 'Pagamento aprovado' : 'Pagamento confirmado'}

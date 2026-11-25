@@ -3,8 +3,8 @@ import { createRef, StrictMode, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   Autocomplete, Button, Card, Checkbox, DateInput, Dropdown, SearchBox, FeedbackProvider, Field, Icon, IconButton, Modal, Panel,
-  MultiAutocomplete, PasswordInput, RichTextEditor, Select, Table, Tabs, TextInput, useConfirm, MATERIAL_SYMBOLS, MATERIAL_SYMBOLS_FILLED,
-  ICON_SIZES,
+  MultiAutocomplete, PasswordInput, RichTextEditor, Select, Table, Tabs, TextInput, useConfirm, ICON_PATHS, ICON_PATHS_FILLED,
+  ICON_SIZES, Avatar, AvatarStack,
 } from '@orvya/ui';
 import { tokenValues } from '@orvya/tokens';
 
@@ -142,8 +142,8 @@ describe('campo de busca', () => {
 describe('iconografia acessível', () => {
   it('preserva o nome dos controles e anuncia apenas ícones informativos', () => {
     render(<>
-      <button type="button"><Icon name="add" />Adicionar</button>
-      <IconButton label="Fechar"><Icon name="close" /></IconButton>
+      <button type="button"><Icon name="plus" />Adicionar</button>
+      <IconButton label="Fechar"><Icon name="times" /></IconButton>
       <Icon name="star" filled aria-label="Importante" />
     </>);
     expect(screen.getByRole('button', { name: 'Adicionar' })).toBeTruthy();
@@ -151,21 +151,37 @@ describe('iconografia acessível', () => {
     expect(screen.getAllByRole('img')).toEqual([screen.getByRole('img', { name: 'Importante' })]);
   });
 
-  it('desenha o Material Symbols Rounded em SVG e a variante preenchida no estado selecionado', () => {
-    const { container } = render(<><Icon name="add" /><Icon name="star" filled /><Icon name="thumb_up_filled" /><Icon name="schedule" filled={false} /></>);
-    const [add, star, thumb, schedule] = [...container.querySelectorAll<HTMLElement>('.app-icon')];
-    expect(add.querySelector('svg')?.getAttribute('viewBox')).toBe('0 -960 960 960');
-    expect(add.querySelector('path')?.getAttribute('d')).toBe(MATERIAL_SYMBOLS.add);
+  it('desenha o X sempre no desenho cheio do pacote Solid e a lupa no desenho da Font Awesome 4.7', () => {
+    const { container } = render(<><Icon name="times" /><Icon name="search" /></>);
+    const [times, search] = container.querySelectorAll<HTMLElement>('.app-icon');
+    expect(times.dataset.filled).toBe('true');
+    expect(times.querySelector('path')?.getAttribute('d')).toBe(ICON_PATHS_FILLED.times);
+    expect(ICON_PATHS_FILLED.times).not.toBe(ICON_PATHS.times);
+    expect(search.dataset.filled).toBeUndefined();
+    expect(search.querySelector('path')?.getAttribute('d')).toBe(ICON_PATHS.search);
+    expect('search' in ICON_PATHS_FILLED).toBe(false);
+  });
+
+  it('desenha os ícones em SVG, na grade quadrada de 640, e o desenho cheio do pacote Solid com filled', () => {
+    const { container } = render(<><Icon name="plus" /><Icon name="star" filled /><Icon name="thumbs-up" /><Icon name="clock" filled={false} /><Icon name="folder" filled /></>);
+    const [add, star, thumb, schedule, folder] = [...container.querySelectorAll<HTMLElement>('.app-icon')];
+    expect(add.querySelector('svg')?.getAttribute('viewBox')).toBe('0 0 640 640');
+    expect(add.querySelector('path')?.getAttribute('d')).toBe(ICON_PATHS.plus);
     expect(add.dataset.filled).toBeUndefined();
     expect(star.dataset.filled).toBe('true');
-    expect(star.querySelector('path')?.getAttribute('d')).toBe(MATERIAL_SYMBOLS_FILLED.star);
-    expect(thumb.dataset.symbol).toBe('thumb_up');
-    expect(thumb.querySelector('path')?.getAttribute('d')).toBe(MATERIAL_SYMBOLS_FILLED.thumb_up);
-    expect(schedule.querySelector('path')?.getAttribute('d')).toBe(MATERIAL_SYMBOLS.schedule);
+    expect(star.querySelector('path')?.getAttribute('d')).toBe(ICON_PATHS_FILLED.star);
+    expect(ICON_PATHS_FILLED.star).not.toBe(ICON_PATHS.star);
+    expect(thumb.dataset.symbol).toBe('thumbs-up');
+    expect(thumb.dataset.icon).toBe('thumbs-up');
+    expect(thumb.querySelector('path')?.getAttribute('d')).toBe(ICON_PATHS['thumbs-up']);
+    expect(schedule.querySelector('path')?.getAttribute('d')).toBe(ICON_PATHS.clock);
+    // Sem desenho cheio no catálogo, `filled` mantém o traço Light.
+    expect(folder.dataset.filled).toBeUndefined();
+    expect(folder.querySelector('path')?.getAttribute('d')).toBe(ICON_PATHS.folder);
   });
 
   it('dimensiona pela escala de tokens: sem size segue o contexto, com size usa o degrau', () => {
-    const { container } = render(<><Icon name="add" /><Icon name="add" size="xs" /><Icon name="add" size="2xl" /><Icon name="add" size="100%" /></>);
+    const { container } = render(<><Icon name="plus" /><Icon name="plus" size="xs" /><Icon name="plus" size="2xl" /><Icon name="plus" size="100%" /></>);
     const [plain, xs, largest, fill] = [...container.querySelectorAll<HTMLElement>('.app-icon')];
     // Sem `size`, nenhum tamanho próprio: vale o do botão, menu ou campo em volta (ou 18 px, pelo CSS).
     expect(plain.style.getPropertyValue('--icon-size')).toBe('');
@@ -471,4 +487,14 @@ describe('integridade da data digitada', () => {
     fireEvent.submit(input.form!);
     expect(submit).toHaveBeenLastCalledWith(null);
   });
+});
+
+it('agrupa mais de um responsável em avatares de 24 px, cinza, com iniciais brancas, sobrepostos e com anel branco', () => {
+  render(<AvatarStack><Avatar name="João Pereira" /><Avatar name="Paula Almeida" /></AvatarStack>);
+  const stack = document.querySelector('[data-slot="avatar-stack"]')!;
+  expect(stack.querySelectorAll('[data-slot="avatar"]')).toHaveLength(2);
+  expect(stack.textContent).toBe('JPPA');
+  for (const name of ['-space-x-[5px]', '**:data-[slot=avatar]:size-6', '**:data-[slot=avatar]:ring-1', '**:data-[slot=avatar]:ring-white', '**:data-[slot=avatar-fallback]:bg-border', '**:data-[slot=avatar-fallback]:text-white']) {
+    expect(stack.className).toContain(name);
+  }
 });

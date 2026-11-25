@@ -10,7 +10,6 @@
     "cssVariables": true,
     "prefix": ""
   },
-  "iconLibrary": "material-icons",
   "aliases": {
     "components": "@orvya/ui/components",
     "utils": "@orvya/ui/lib/utils",

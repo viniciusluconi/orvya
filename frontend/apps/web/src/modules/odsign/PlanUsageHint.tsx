@@ -20,7 +20,7 @@ export function PlanUsageHint({ plan }: { plan: OdsignPlan | null | undefined })
   }
   return (
     <p className="m-0 flex items-start gap-2 text-sm text-muted-foreground">
-      <Icon name="receipt_long" size="xs" aria-hidden className="mt-0.5 shrink-0" />
+      <Icon name="receipt" size="xs" aria-hidden className="mt-0.5 shrink-0" />
       <span>Plano {name} do ODSign: {envelopes.limit === null ? `${envelopes.used} envelopes no mês, sem limite` : `${envelopes.used} de ${envelopes.limit} envelopes no mês`}. {link}</span>
     </p>
   );

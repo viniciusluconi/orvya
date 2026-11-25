@@ -130,8 +130,8 @@ describe('ODSign › Envelopes', () => {
     // Na vez do próprio remetente da conta ODSign, o nome dele, e não o "É necessário assinar" do app de lá.
     expect(within(table).getByText('Aguardando Ana Prado')).toBeTruthy();
     expect(within(table).queryByText('É necessário assinar')).toBeNull();
-    // Fora de curso, o estado é um selo no tom do status, com o ícone preenchido (Concluído em verde, Rascunho em cinza).
-    for (const [label, tone, symbol] of [['Concluído', 'success', 'check_circle'], ['Anulado', 'neutral', 'block'], ['Rascunho', 'neutral', 'edit_document']]) {
+    // Fora de curso, o estado é um selo no tom do status, com o ícone cheio (Concluído em verde, Rascunho em cinza).
+    for (const [label, tone, symbol] of [['Concluído', 'success', 'check-circle'], ['Anulado', 'neutral', 'ban'], ['Rascunho', 'neutral', 'file-edit']]) {
       const badge = within(table).getByText(label).closest<HTMLElement>('[data-slot="badge"]');
       expect(badge?.dataset.tone, label).toBe(tone);
       expect(badge?.querySelector(`[data-symbol="${symbol}"]`)?.getAttribute('data-filled'), label).toBe('true');

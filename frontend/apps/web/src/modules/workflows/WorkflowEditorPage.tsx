@@ -19,7 +19,7 @@ import {
   Field,
   FormRow,
   FormStack,
-  IconButton,
+  RowActionButton,
   PageHeader,
   RadioGroup,
   Select,
@@ -171,7 +171,7 @@ export default function WorkflowEditorPage() {
             title="Atividades"
             action={
               !editing && (
-                <SectionAction icon="add" label="Adicionar atividade" onClick={() => setEditing(emptyStep())} />
+                <SectionAction icon="plus" label="Adicionar atividade" onClick={() => setEditing(emptyStep())} />
               )
             }
           >
@@ -253,7 +253,7 @@ function SortableStep({ st, index, date, error, responsibleName, onEdit, onRemov
     // No celular, a data simulada e as ações descem para uma segunda linha: na mesma linha, o título ficava com ~40 px.
     <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={cn('flex items-center gap-2 rounded-md border border-border bg-card p-3 max-sm:flex-wrap', isDragging && 'relative z-[1] opacity-90 shadow-none', error && 'border-destructive')}>
       <ShadButton variant="ghost" size="icon-xs" className="cursor-grab" aria-label={`Reordenar atividade ${index + 1}`} {...attributes} {...listeners}>
-        <Icon name="drag_indicator" />
+        <Icon name="grip-vertical" />
       </ShadButton>
       <span className="inline-flex size-6 flex-none items-center justify-center rounded-full bg-accent text-sm font-normal text-primary-text">{index + 1}</span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 max-sm:basis-[calc(100%-4.5rem)]">
@@ -264,12 +264,12 @@ function SortableStep({ st, index, date, error, responsibleName, onEdit, onRemov
       </div>
       {date && <Tooltip content="Data simulada"><Badge tone="info" className="tabular-nums">{date.split('-').reverse().join('/')}</Badge></Tooltip>}
       <div className="list-actions max-sm:ml-auto">
-        <IconButton label="Editar atividade" variant="ghost" onClick={onEdit} size="icon-sm">
-          <Icon name="edit" />
-        </IconButton>
-        <IconButton label="Remover atividade" variant="ghost" onClick={onRemove} size="icon-sm">
-          <Icon name="delete" />
-        </IconButton>
+        <RowActionButton label="Editar atividade" variant="ghost" onClick={onEdit} size="icon-sm">
+          <Icon name="pencil" />
+        </RowActionButton>
+        <RowActionButton label="Remover atividade" variant="ghost" onClick={onRemove} size="icon-sm">
+          <Icon name="trash-alt" />
+        </RowActionButton>
       </div>
     </li>
   );

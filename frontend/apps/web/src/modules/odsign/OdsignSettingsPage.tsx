@@ -61,7 +61,7 @@ export function OdsignPlanCard({ plan }: { plan: OdsignPlan }) {
   const p = plan.plan;
   const situation = p.until ? `${p.status_label} até ${date(p.until)}` : p.status_label;
   return (
-    <Card title="Plano no ODSign" icon={<Icon name="receipt_long" size="lg" />} action={<Badge tone={['active', 'free', 'trial'].includes(p.status) ? 'success' : 'warning'}>{situation}</Badge>}>
+    <Card title="Plano no ODSign" icon={<Icon name="receipt" size="lg" />} action={<Badge tone={['active', 'free', 'trial'].includes(p.status) ? 'success' : 'warning'}>{situation}</Badge>}>
       <FormStack>
         <p className="m-0 text-sm">Plano <strong>{p.name ?? '—'}</strong>{p.free ? ' (gratuito)' : ''}</p>
         <div className="flex flex-col gap-3">
@@ -172,8 +172,8 @@ export function OdsignSettings() {
                   {(c.status === 'RECONNECT_REQUIRED' || c.status === 'REVOKED') && (
                     <OdsignConnectButton size="sm" busy={connect.busy} disabled={!c.oauthAvailable} onClick={() => start('connect')} />
                   )}
-                  {c.connected && <Button variant="outline" icon={<Icon name="refresh" />} loading={refresh.isPending} onClick={() => refresh.mutate()}>Atualizar dados</Button>}
-                  {c.connected && <Button variant="outline" icon={<Icon name="swap_horiz" />} disabled={connect.busy || !c.oauthAvailable} onClick={() => start('switch')}>Trocar de conta</Button>}
+                  {c.connected && <Button variant="outline" icon={<Icon name="sync-alt" />} loading={refresh.isPending} onClick={() => refresh.mutate()}>Atualizar dados</Button>}
+                  {c.connected && <Button variant="outline" icon={<Icon name="exchange" />} disabled={connect.busy || !c.oauthAvailable} onClick={() => start('switch')}>Trocar de conta</Button>}
                   <Button
                     variant="destructive"
                     loading={disconnect.isPending}
@@ -200,8 +200,8 @@ export function OdsignSettings() {
                 <p className="m-0 text-xs text-muted-foreground">Cada envelope pode mudar essa escolha.</p>
                 <DescriptionList inline items={[['Última sincronização', c.lastSyncAt ? `${dateTime(c.lastSyncAt)} (${relative(c.lastSyncAt)})` : 'Importando os envelopes da conta…']]} />
                 <div className="flex flex-wrap gap-2">
-                  <Button variant="outline" icon={<Icon name="refresh" />} loading={sync.isPending} disabled={!c.connected} onClick={() => sync.mutate()}>Sincronizar agora</Button>
-                  <Button variant="outline" icon={<Icon name="open_in_new" />} onClick={() => navigate('/app/odsign')}>Ver envelopes</Button>
+                  <Button variant="outline" icon={<Icon name="sync-alt" />} loading={sync.isPending} disabled={!c.connected} onClick={() => sync.mutate()}>Sincronizar agora</Button>
+                  <Button variant="outline" icon={<Icon name="external-link" />} onClick={() => navigate('/app/odsign')}>Ver envelopes</Button>
                 </div>
               </FormStack>
             </Card>

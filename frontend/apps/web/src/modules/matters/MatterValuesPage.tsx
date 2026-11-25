@@ -336,7 +336,7 @@ export default function MatterValuesPage({
             Atualizar valores
           </Button>
           {embedded
-            ? <SectionAction icon="add" label="Adicionar valor" onClick={() => setModal({ demand: null })} />
+            ? <SectionAction icon="plus" label="Adicionar valor" onClick={() => setModal({ demand: null })} />
             : <AddButton label="Adicionar valor" onClick={() => setModal({ demand: null })} />}
         </>
       )}
@@ -346,7 +346,7 @@ export default function MatterValuesPage({
     <div className="space-y-4">
       {!embedded && (
         <>
-          <PageActionLink to={`/app/matters/${id}?tab=financial`} icon="arrow_back">Voltar ao processo</PageActionLink>
+          <PageActionLink to={`/app/matters/${id}?tab=financial`} icon="arrow-left">Voltar ao processo</PageActionLink>
           <PageHeader title="Valores do processo" subtitle={matter.title} actions={actions} />
         </>
       )}
@@ -384,7 +384,7 @@ export default function MatterValuesPage({
               header: 'Matéria',
               render: (d) => (
                 <span>
-                  {d.subject}
+                  <span className="font-semibold">{d.subject}</span>
                   {indexMissing(d) && (
                     <span className="block text-xs text-destructive">Índice indisponível</span>
                   )}
@@ -435,7 +435,7 @@ export default function MatterValuesPage({
                       onClick={() => setModal({ demand: d })}
                       size="icon-sm"
                     >
-                      <Icon name="edit" />
+                      <Icon name="pencil" />
                     </IconButton>
                     <IconButton
                       label="Excluir valor"
@@ -443,7 +443,7 @@ export default function MatterValuesPage({
                       onClick={() => remove(d)}
                       size="icon-sm"
                     >
-                      <Icon name="delete" />
+                      <Icon name="trash-alt" />
                     </IconButton>
                   </>
                 )

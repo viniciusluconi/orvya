@@ -10,7 +10,7 @@ export const STATUS_LABEL: Record<EnvelopeStatus, string> = {
 
 /** Ícone (preenchido) do selo de estado nos envelopes fora de curso; em curso, a coluna mostra a barra de progresso. */
 export const STATUS_ICON: Partial<Record<EnvelopeStatus, IconName>> = {
-  completed: 'check_circle', declined: 'cancel', voided: 'block', expired: 'schedule', created: 'edit_document', correct: 'edit',
+  completed: 'check-circle', declined: 'times-circle', voided: 'ban', expired: 'clock', created: 'file-edit', correct: 'pencil',
 };
 
 /** Tom do selo de estado, o mesmo na coluna Estado da lista e no topo dos detalhes do envelope. */
@@ -49,7 +49,7 @@ export const CHANNELS: { value: Channel; label: string }[] = [
   { value: 'sms', label: 'SMS' },
 ];
 
-export const CHANNEL_ICON: Record<Channel, IconName> = { email: 'mail', whatsapp: 'chat', sms: 'sms' };
+export const CHANNEL_ICON: Record<Channel, IconName> = { email: 'envelope', whatsapp: 'comment-lines', sms: 'sms' };
 
 export const AUTH_METHODS: { value: AuthMethod; label: string; hint: string }[] = [
   { value: 'link', label: 'Link pessoal', hint: 'A pessoa abre o link que recebeu, clica em Assinar e confirma.' },
@@ -62,7 +62,7 @@ export const AUTH_METHODS: { value: AuthMethod; label: string; hint: string }[] 
 ];
 
 export const AUTH_METHOD_ICON: Record<AuthMethod, IconName> = {
-  link: 'link', signature: 'signature', email: 'mark_email_read', sms: 'sms', whatsapp: 'chat', document: 'badge', selfie: 'photo_camera',
+  link: 'link', signature: 'signature', email: 'fl-mail-checkmark', sms: 'sms', whatsapp: 'comment-lines', document: 'id-card', selfie: 'camera',
 };
 
 export const AUTH_METHOD_INFO =

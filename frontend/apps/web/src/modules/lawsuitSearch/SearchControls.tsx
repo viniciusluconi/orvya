@@ -37,7 +37,7 @@ export function SearchControls({ search, canCreate, compact, onRemoved }: { sear
   if (search.mode === 'LINK') return null;
   return <div className="inline-flex flex-wrap items-center gap-1">
     {canPauseSearch(search) && button('pause', 'Pausar busca', 'pause')}
-    {canResumeSearch(search) && button('resume', 'Retomar busca', 'play_arrow')}
-    {button('remove', 'Remover busca', 'delete')}
+    {canResumeSearch(search) && button('resume', 'Retomar busca', 'play')}
+    {button('remove', 'Remover busca', 'trash-alt')}
   </div>;
 }

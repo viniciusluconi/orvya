@@ -64,7 +64,7 @@ const activityTitle = 'min-w-0 truncate text-[13px] font-semibold';
 function ActivityTime({ a }: { a: Activity }) {
   return (
     <span className="inline-flex shrink-0 items-center gap-0.5 text-xs font-normal tabular">
-      <Icon name="schedule" className="size-3.5" aria-hidden />
+      <Icon name="clock" className="size-3.5" aria-hidden />
       {whenLabel(a).slice(11, 16)}
     </span>
   );
@@ -212,7 +212,7 @@ export default function CalendarPage() {
           action={
             <Dropdown
               trigger={(tp) => (
-                <Button icon={<Icon name="add" />} {...tp}>
+                <Button icon={<Icon name="plus" />} {...tp}>
                   Adicionar atividade
                 </Button>
               )}
@@ -230,7 +230,7 @@ export default function CalendarPage() {
         actions={
           <div className="flex flex-wrap items-center justify-end gap-x-6 gap-y-2 max-sm:gap-x-2">
             {/* No celular só o ícone (o nome segue para leitores de tela), para o título e as ações caberem numa linha. */}
-            <PageActionLink to="/app/dashboards" icon="chart_line" title="Business Intelligence" className="max-sm:size-9.5 max-sm:justify-center max-sm:[&>span]:sr-only">Business Intelligence</PageActionLink>
+            <PageActionLink to="/app/dashboards" icon="chart-line" title="Business Intelligence" className="max-sm:size-9.5 max-sm:justify-center max-sm:[&>span]:sr-only">Business Intelligence</PageActionLink>
             <Dropdown
               align="end"
               trigger={(tp) => (
@@ -272,7 +272,7 @@ export default function CalendarPage() {
 
       <section aria-label="Calendário"><CalendarCard className={cn('min-w-0 gap-0 overflow-hidden rounded-none border-0 pt-0 shadow-none ring-0', view === 'list' && 'py-0')} aria-label="Calendário">
           <header className="mb-0 flex py-3">
-            {/* O período fica entre as setas nas três visões, na mesma navegação de período do CRM e do financeiro. */}
+            {/* O período fica entre as setas nas três visões, na mesma navegação de período do financeiro. */}
             <PeriodNav label={title.charAt(0).toLocaleUpperCase('pt-BR') + title.slice(1)} onPrevious={() => move(-1)} onNext={() => move(1)} disabled={overdueMode} />
           </header>
           {listQ.isError ? <ErrorCard error={listQ.error} onRetry={() => listQ.refetch()} /> : listQ.isLoading ? (

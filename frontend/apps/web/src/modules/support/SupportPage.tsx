@@ -19,7 +19,7 @@ const open = (url?: string) => url && window.open(url, '_blank', 'noopener,noref
 const GUIDES: { art: IllustrationName; title: string; tip: string; to: string; action: string }[] = [
   { art: 'matters', title: 'Processos', tip: 'Andamentos, prazos e audiências.', to: '/app/matters', action: 'Abrir processos' },
   { art: 'calendar', title: 'Agenda', tip: 'Tarefas e compromissos da equipe.', to: '/app/calendar', action: 'Abrir agenda' },
-  { art: 'contacts', title: 'Contatos e CRM', tip: 'Clientes, partes e atendimentos.', to: '/app/contacts', action: 'Abrir contatos' },
+  { art: 'contacts', title: 'Contatos', tip: 'Clientes, partes e atendimentos.', to: '/app/contacts', action: 'Abrir contatos' },
   { art: 'documents', title: 'Documentos', tip: 'Modelos e arquivos.', to: '/app/documents', action: 'Abrir documentos' },
 ];
 
@@ -51,7 +51,7 @@ export default function SupportPage() {
           <Card
             title="Central de ajuda"
             meta="Guias passo a passo e soluções para problemas comuns."
-            action={<Button iconRight={<Icon name="arrow_forward" />} aria-label="Abrir a central de ajuda" onClick={() => open(siteUrl('/ajuda'))}>Abrir</Button>}
+            action={<Button iconRight={<Icon name="arrow-right" />} aria-label="Abrir a central de ajuda" onClick={() => open(siteUrl('/ajuda'))}>Abrir</Button>}
           />
 
           <section aria-labelledby="support-guides" className="flex flex-col gap-3">
@@ -63,7 +63,7 @@ export default function SupportPage() {
                     {art(g.art, 'h-auto w-full max-w-[240px] self-center')}
                     <h3 className="m-0 text-sm font-normal">{g.title}</h3>
                     <p className="m-0 flex-1 text-sm text-muted-foreground">{g.tip}</p>
-                    <Button variant="link" size="sm" className="px-0" iconRight={<Icon name="arrow_forward" />} onClick={() => navigate(g.to)}>
+                    <Button variant="link" size="sm" className="px-0" iconRight={<Icon name="arrow-right" />} onClick={() => navigate(g.to)}>
                       {g.action}
                     </Button>
                   </div>
@@ -82,7 +82,7 @@ export default function SupportPage() {
                 ) : (
                   <div className="flex w-full items-center gap-1">
                     <IconButton label="Vídeos anteriores" variant="ghost" onClick={() => scroll(-1)} size="icon-sm">
-                      <Icon name="chevron_left" />
+                      <Icon name="angle-left" />
                     </IconButton>
                     <div className="flex min-w-0 flex-1 snap-x snap-mandatory gap-3 overflow-x-auto pb-1" ref={track}>
                       {videos.map((v, i) => (
@@ -96,14 +96,14 @@ export default function SupportPage() {
                             className="flex h-28 items-center justify-center rounded-md bg-border bg-cover bg-center bg-no-repeat text-primary-text group-hover/video:outline-2 group-hover/video:outline-border dark:group-hover/video:outline-accent group-hover/video:outline-solid"
                             style={v.thumbnail ? { backgroundImage: `url(${v.thumbnail})` } : undefined}
                           >
-                            <Icon name="play_circle" size="2xl" />
+                            <Icon name="play-circle" size="2xl" />
                           </span>
                           <span className="text-sm">{v.title}</span>
                         </ShadButton>
                       ))}
                     </div>
                     <IconButton label="Próximos vídeos" variant="ghost" onClick={() => scroll(1)} size="icon-sm">
-                      <Icon name="chevron_right" />
+                      <Icon name="angle-right" />
                     </IconButton>
                   </div>
                 )}

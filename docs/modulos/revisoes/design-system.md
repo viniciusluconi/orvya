@@ -49,7 +49,7 @@ conjunto de tokens e componentes, aplicando a [identidade visual v1.0](../../ide
 - Um componente por função: o que é de uso geral fica em `packages/ui`; o kit do Super Admin só compõe o que é do
   painel. Nenhum módulo recria botão, campo, máscara, data, busca, filtro, tabela, paginação, selo, cartão, modal,
   gaveta, abas, cabeçalho ou estados de carregamento, vazio e erro. Primitivas shadcn (`@orvya/ui/shadcn/*`) só em
-  widgets próprios (grade da agenda, quadro do CRM, matrizes, linha do tempo dos andamentos, gráficos).
+  widgets próprios (grade da agenda, matrizes, linha do tempo dos andamentos, gráficos).
 - Identidade v1.0 vigente, com os cinzas e o desenho de controles do Astrea desde 25/11/2026: botões e campos compactos
   de 38 px (`--control-h-md`) com raio de 8 px; superfícies com 8 px (`rounded-lg`); botões com fundo em 11 px, negrito
   (700), caixa alta e 20 px de padding lateral, com o outline, o secundário e o filtro no cinza claro com texto no cinza 600
@@ -59,7 +59,7 @@ conjunto de tokens e componentes, aplicando a [identidade visual v1.0](../../ide
   campos com borda `--border`, que fica azul no hover e no foco (com o anel liso de 2 px, `--focus-ring`); menus sem seta,
   a 4 px do botão, no desenho compacto do Astrea (4 px de raio, sombra curta compartilhada por `[data-floating-panel]`,
   opções de 28 px (4 px acima e abaixo do texto) com texto de 14 px e 10 px de padding lateral), o mesmo em listas dos campos, selects e popovers; badges de 18 px com fundo transparente,
-  contorno de 1 px no tom do texto, cantos de 4 px e texto de 9 px em caixa alta, centralizado; Material Symbols Rounded pela escala `--icon-*` (16 px junto de texto pequeno, 18 px nos botões com texto, 20 px
+  contorno de 1 px no tom do texto, cantos de 4 px e texto de 9 px em caixa alta, centralizado; os ícones do pacote Light pela escala `--icon-*` (16 px junto de texto pequeno, 18 px nos botões com texto, 20 px
   nos botões só de ícone); abas de 15 px; cabeçalhos de tabela em 12 px semibold, caixa alta e Grafite, com células de
   16 px de padding vertical; Roboto em tudo (corpo, códigos e títulos) no aplicativo, no portal, nas telas públicas, nos
   e-mails e nos PDFs, e a Satoshi no Super Admin (desde 25/11/2026, só pela troca de `--identity-font-family` sob
@@ -95,7 +95,7 @@ conjunto de tokens e componentes, aplicando a [identidade visual v1.0](../../ide
 
 | Achado | Correção e cobertura |
 | --- | --- |
-| (alta) A verificação `frontend-tests` começou com 17 falhas em 4 arquivos. A troca do `Select` deixou os testes do formulário de atividade e das sugestões de audiência clicando em `<option>` e na pesquisa e no "Cadastrar novo “…”" da lista antiga; o mapa de ícones esperava o desenho do peso anterior. | `ActivityFormModal.test` e `HearingSuggestions.test` escolhem pelo menu compartilhado e cadastram pelo botão "+" e pelo `TitleItemModal`, verificando que a atividade só é salva com o item confirmado. `icons.coverage.test` passou a conferir o "+" e a seta do catálogo regenerado (peso 200, GRAD 200, opsz 24, também verificados pelos metadados). Nenhum teste foi removido. |
+| (alta) A verificação `frontend-tests` começou com 17 falhas em 4 arquivos. A troca do `Select` deixou os testes do formulário de atividade e das sugestões de audiência clicando em `<option>` e na pesquisa e no "Cadastrar novo “…”" da lista antiga; o mapa de ícones esperava o desenho do peso anterior. | `ActivityFormModal.test` e `HearingSuggestions.test` escolhem pelo menu compartilhado e cadastram pelo botão "+" e pelo `TitleItemModal`, verificando que a atividade só é salva com o item confirmado. `icons.coverage.test` passou a conferir o "+" e a seta do catálogo regenerado, também pelos metadados do pacote de então. Nenhum teste foi removido. |
 | (média) O menu do `Select` não tinha nome acessível: o Radix o ligava à âncora oculta e vazia, anulando o `aria-label`. | `NativeSelect` dá ao menu o rótulo do `Field` (`aria-labelledby`) ou o `aria-label` do campo. `Select.test` ganhou o caso do rótulo e simula o toque e a caneta com o `pointerType` no evento, porque o jsdom não tem `PointerEvent`. |
 | (média) Cadastro de título de atividade com código inalcançável: o "+" do `Select` sempre passa termo vazio, mas `ActivityTitleSelect` mantinha o cadastro direto por termo pesquisado e um estado pendente no formulário. | O "+" abre o `TitleItemModal` e o item salvo volta selecionado. Saíram o ramo morto, `onPendingChange` e `titlePending`. A comparação sem acentos usa `\p{M}`. |
 | (média) Ação desligada com motivo montada com `Tooltip` em volta de um `span` ("Revisar" nas revisões e "Estornar" na fatura do painel): o foco ia para o `span`, e o botão ficava fora do teclado. | Os dois usam `title` no `Button` (`aria-disabled`, focável, com a dica e sem executar). `reviewActions.test` e `ReviewsPage.test` conferem o `aria-disabled` e a dica no próprio botão. O E2E usa `toBeDisabled`, que já considera `aria-disabled`. |
@@ -104,7 +104,7 @@ conjunto de tokens e componentes, aplicando a [identidade visual v1.0](../../ide
 | (baixa) A varredura de ícones lia os rótulos do mapa de canais do Atendimento ("WhatsApp", "Site", "App") como nomes de ícone. | Os ícones dos canais ficam num mapa próprio tipado com `IconName`, ainda conferido pela varredura. `CHANNELS` não mudou para quem o usa. |
 | (baixa) O [guia de identidade](../../identidade-visual/README.md) se contradizia: Source Sans 3 como fonte padrão, 6/10 px nos cantos dos controles e superfícies, 10 px na confirmação e Source Sans 3 nos títulos dos e-mails. | O guia passou a dizer o que os tokens aplicam: Roboto no aplicativo, no portal, nas telas públicas, nos e-mails e nos PDFs, e 8 px nos controles, nas superfícies e na confirmação. |
 
-O enunciado pede controles de 36 px com raio de 6 px, superfícies de 10 px, badges em pílula, Material Symbols Sharp e cabeçalhos de tabela sem caixa alta. Foram mantidos o guia vigente e os tokens de 25/11/2026: 38 px, 8 px, selos contornados de 4 px, Rounded e cabeçalhos de 12 px em caixa alta. A galeria `/dev/styleguide` continua mostrando o `Select` com cadastro. Ficaram como estão os rodapés com três ou mais ações ou ações condicionais (pular cobrança, salvar e emitir boleto, salvar e adicionar outra, opções de pagamento do portal, sessão expirada) e os rodapés de cartão.
+O enunciado pede controles de 36 px com raio de 6 px, superfícies de 10 px, badges em pílula, ícones de cantos vivos (Sharp) e cabeçalhos de tabela sem caixa alta. Foram mantidos o guia vigente e os tokens de 25/11/2026: 38 px, 8 px, selos contornados de 4 px, ícones de cantos arredondados (Rounded) e cabeçalhos de 12 px em caixa alta. A galeria `/dev/styleguide` continua mostrando o `Select` com cadastro. Ficaram como estão os rodapés com três ou mais ações ou ações condicionais (pular cobrança, salvar e emitir boleto, salvar e adicionar outra, opções de pagamento do portal, sessão expirada) e os rodapés de cartão.
 
 **Verificações:** passaram `backend-style`, `backend-static`, `backend-tests` (1.580 testes, PostgreSQL com RLS, Redis e MinIO de teste), `frontend-types`, `frontend-lint` (tokens, 684 arquivos), `frontend-tests` (148 arquivos, 925 testes), `frontend-build`, `services-tests` e `e2e-types`. A falha da varredura de ícones nos canais do Atendimento apareceu entre a primeira e a segunda execução, por uma mudança feita fora desta revisão. Durante a validação final, outra sessão passou o Super Admin para a Satoshi (`styles/fonts/satoshi.css`, `styles/shadcn.css` e o guia). Essa decisão de identidade foi mantida: a troca vale só para o painel, pela variável `--identity-font-family` sob `data-shell="superadmin"`, sem cor nem medida fora dos tokens, e o aplicativo, o portal e as telas públicas seguem na Roboto. O pedido desta revisão falava em "Roboto em todo o app". A mesma sessão criou o `ActionChip`/`ActionChipButton` em `packages/ui` e trocou por ele o selo montado à mão das sugestões de audiência, preservando o `ModalActions` desta revisão no modal de revisão da sugestão. A acessibilidade foi revisada pelo código e pelos testes de interação, sem medição de contraste AA tela a tela. A verificação de Playwright foi de tipos.
 
@@ -119,7 +119,7 @@ O enunciado pede controles de 36 px com raio de 6 px, superfícies de 10 px, bad
 | Uma falha ao consultar a agenda do atendimento parecia lista vazia, e alguns erros de preenchimento não eram mostrados. | Agenda e conversas distinguem carregamento, vazio e `ErrorCard` com nova tentativa. O formulário usa os erros de campo e o aviso do padrão do aplicativo; as buscas respeitam os 300 px. `SupportPage.test.tsx` cobre a falha, a recuperação e a indicação do campo inválido. Ver [Atendimento](../atendimento-whatsapp.md). |
 | Na tabela em cartões, a tecla Tab ainda alcançava controles de um cabeçalho recortado. | Em `Table`, a seleção de página tem rótulo visível no celular e só o seletor **Ordenar por** oferece ordenação nesse tamanho. No desktop permanecem os botões das colunas. O teste de seleção verifica que marcar a página não perde itens escolhidos em outras páginas. A galeria demonstra uma tabela ordenável; o cenário Playwright de listagens inclui o percurso por teclado em 390 px. |
 
-As correções da etapa anterior (busca global e de página, filtros e gaveta do mural público, rádios, contadores, selos, títulos e foco) estão detalhadas na entrada das 04:15. A galeria `/dev/styleguide` também mostra o seletor com cadastro e a máscara com DDI. Para a divergência entre o enunciado e o [guia vigente](../../identidade-visual/README.md), foram mantidos os valores do guia e dos testes: controles de 38 px com raio de 6 px, superfícies de 10 px, selos contornados de 4 px e Material Symbols **Rounded**.
+As correções da etapa anterior (busca global e de página, filtros e gaveta do mural público, rádios, contadores, selos, títulos e foco) estão detalhadas na entrada das 04:15. A galeria `/dev/styleguide` também mostra o seletor com cadastro e a máscara com DDI. Para a divergência entre o enunciado e o [guia vigente](../../identidade-visual/README.md), foram mantidos os valores do guia e dos testes: controles de 38 px com raio de 6 px, superfícies de 10 px, selos contornados de 4 px e ícones de cantos arredondados (**Rounded**).
 
 **Verificações:** passaram `backend-style`, `backend-static`, `backend-tests` (1.508 testes, com PostgreSQL/RLS, Redis e MinIO de teste), `frontend-types`, `frontend-lint` (inclui tokens), `frontend-tests` (895 testes do aplicativo), `frontend-build`, `services-tests` e `e2e-types`. As falhas de backend da etapa anterior não se reproduziram. A verificação de Playwright foi de tipos, não uma execução no navegador; a revisão de acessibilidade se baseou no código e nos testes de interação, sem certificação visual AA tela a tela.
 
@@ -127,7 +127,7 @@ As correções da etapa anterior (busca global e de página, filtros e gaveta do
 
 **Escopo:** aplicativo, Super Admin, portal e acesso público. Conferidos o catálogo de tokens, os papéis claro/escuro, os exports de `@orvya/ui`, os shells, as listagens, os formulários, a galeria e o kit do painel. As cópias antigas de cabeçalho, cartão, vazio, selo de situação, busca, filtro, modal, gaveta, tabela e abas citadas no catálogo não reapareceram. `StatusBadge` continua sendo a tradução de situações do domínio para `Badge`; `adminListing` fornece dados e ações para a `Table` e a `Pagination`, não outra tabela.
 
-**Critério visual:** o guia v1.0 vigente e o teste de dimensões especificam 38 px nos controles compactos, raio de 6 px, superfícies de 10 px, selos de contorno com raio de 4 px e Material Symbols **Rounded** na escala por papel (não 36 px, selos em pílula e Sharp). Preservados esses contratos, a Roboto 400 nos títulos e a exceção editorial de fonte no mural de notícias. A largura de 300 px das buscas de página é independente da altura dos controles.
+**Critério visual:** o guia v1.0 vigente e o teste de dimensões especificam 38 px nos controles compactos, raio de 6 px, superfícies de 10 px, selos de contorno com raio de 4 px e ícones de cantos arredondados (**Rounded**) na escala por papel (não 36 px, selos em pílula e Sharp). Preservados esses contratos, a Roboto 400 nos títulos e a exceção editorial de fonte no mural de notícias. A largura de 300 px das buscas de página é independente da altura dos controles.
 
 | Achado | Correção e efeito para quem usa |
 | --- | --- |
@@ -144,7 +144,7 @@ As correções da etapa anterior (busca global e de página, filtros e gaveta do
 
 ### Revisão de 21/11/2026 12:49 (horário de Brasília)
 
-**Status: íntegro.** As antigas cópias de cabeçalho, cartão, vazio, badge, busca, filtro, modal, gaveta, tabela e abas do kit não reapareceram. O painel continua usando os componentes de `@orvya/ui`. Mantido o Material Symbols **Rounded**, conforme a seção Ícones do guia vigente. A revisão foi de código e testes; não foi uma medição visual de contraste em cada tela.
+**Status: íntegro.** As antigas cópias de cabeçalho, cartão, vazio, badge, busca, filtro, modal, gaveta, tabela e abas do kit não reapareceram. O painel continua usando os componentes de `@orvya/ui`. Mantidos os ícones de cantos arredondados (**Rounded**), conforme a seção Ícones do guia vigente. A revisão foi de código e testes; não foi uma medição visual de contraste em cada tela.
 
 - **Código de uso único:** o cadastro fornecia um componente local, mas o login e o perfil recriavam o controle. `CodeInput`, em `packages/ui`, reúne rótulo, ajuda, erro e entrada numérica de seis dígitos com preenchimento automático, sem perder zeros à esquerda. Login, cadastro, recuperação de senha, confirmação obrigatória do celular e perfil usam a mesma implementação. A galeria `/dev/styleguide` tem um exemplo editável.
 - **Categorias de emojis no Super Admin:** as abas locais só tratavam clique e não identificavam o painel correspondente. O seletor usa `Tabs`/`TabPanel`, com foco pelas setas, `Button` na grade e `EmptyState` para os recentes vazios. A escolha e o histórico local foram preservados.
@@ -209,11 +209,11 @@ cinco lugares (copiar), peças montadas à mão no lugar das do design system e 
 
 #### Observações (sem mudança de código)
 
-- Mantida a observação anterior: o pedido cita "Material Symbols Sharp", e o guia v1.0 em vigor adotou o **Rounded**, com
+- Mantida a observação anterior: o pedido cita os ícones de cantos vivos (Sharp), e o guia v1.0 em vigor adotou o **Rounded**, com
   16/18/20 px pelo papel do ícone; o código segue o guia.
 - Ficaram de propósito: a lista de adicionais vazia dentro do formulário do plano (texto de apoio do campo, não um vazio
   de página), o aviso da plataforma no topo (`NoticeBanner`, com as cores escolhidas no painel, por isso o botão de fechar
-  herda a cor do aviso) e os botões da grade da agenda, do quadro do CRM e das listas de atividades, que são widgets
+  herda a cor do aviso) e os botões da grade da agenda e das listas de atividades, que são widgets
   próprios sobre as primitivas.
 
 #### Verificações executadas
@@ -276,7 +276,7 @@ sessões; a segunda conferiu o que a primeira deixou e continuou a varredura das
    "25.0 MB", "+ Adicionar recorrência" e os placeholders antigos. Padronizados, e os artigos de ajuda acompanham a tela.
    Na sessão anterior: rótulos de carregamento com "…", títulos de vazio sem ponto final e os artigos de processos,
    cálculos e contatos.
-10. **(baixa) Raios fora da identidade.** Superfícies com `rounded-xl`/`rounded-2xl` (envelope, cartões do CRM,
+10. **(baixa) Raios fora da identidade.** Superfícies com `rounded-xl`/`rounded-2xl` (envelope e
     destinatário do ODSign) foram para 10 px; a faixa colorida do destinatário acompanha o novo raio.
 
 #### Testes acrescentados ou ajustados
@@ -296,7 +296,7 @@ sessões; a segunda conferiu o que a primeira deixou e continuou a varredura das
 
 #### Observações (sem mudança de código)
 
-- O pedido da revisão cita "Material Symbols Sharp"; o guia v1.0 em vigor adotou o **Rounded** (cantos iguais aos do
+- O pedido da revisão cita os ícones de cantos vivos (Sharp); o guia v1.0 em vigor adotou o **Rounded** (cantos iguais aos do
   logo e dos controles), com 16/18/20 px pelo papel do ícone, e o código segue o guia.
 - O vazio filtrado tem o mesmo título e texto em todas as listagens; o botão "Limpar filtros" dentro dele aparece nas
   listagens do painel montadas com `adminListing` (e em Planos e Alvos), enquanto as do aplicativo limpam pelas

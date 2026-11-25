@@ -131,7 +131,7 @@ function ChargesOverviewCard({ scope, className }: { scope: string; className?: 
           tabIndex={noAccount ? -1 : undefined}
           onClick={() => setVisibility(showValues ? 'hidden' : 'visible')}
         >
-          <Icon name={showValues ? 'visibility' : 'visibility_off'} />
+          <Icon name={showValues ? 'eye' : 'eye-slash'} />
         </IconButton>
         <div
           role="group"

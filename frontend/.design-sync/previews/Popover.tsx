@@ -8,7 +8,7 @@ export const WithCalendar = () => {
   useEffect(() => setOpen(true), []);
   return (
     <div style={{ height: 420 }}>
-      <Button ref={anchor} variant="outline" icon={<Icon name="calendar_month" size={16} />} onClick={() => setOpen(true)}>18/11/2026</Button>
+      <Button ref={anchor} variant="outline" icon={<Icon name="calendar-alt" size={16} />} onClick={() => setOpen(true)}>18/11/2026</Button>
       <Popover anchor={anchor as React.RefObject<HTMLElement>} open={open} onClose={() => setOpen(false)} align="start" label="Escolher data">
         <MiniCalendar value={date} onSelect={(d) => setDate(d ?? '')} />
       </Popover>

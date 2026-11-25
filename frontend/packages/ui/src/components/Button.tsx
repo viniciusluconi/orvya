@@ -68,6 +68,23 @@ export const IconButton = forwardRef<HTMLButtonElement, ButtonProps & { label: s
   return <Button ref={ref} variant={variant} size={size} aria-label={label} title={label} className={cn(variant === 'ghost' && ['rounded-full', actionHover], className)} {...props} />;
 });
 
+/**
+ * Fundo dos botões de ação das listagens: o cinza das ações (`--action-hover`), redondo, o mesmo do "Concluir tarefa",
+ * no hover e com o menu ou o painel aberto (`aria-expanded`). O `!` vence o cinza claro que o `Button` dá aos botões
+ * só de ícone que abrem menu.
+ */
+export const rowActionHover = 'rounded-full hover:bg-action-hover! aria-expanded:bg-action-hover!';
+
+/**
+ * Botão de ação das listagens (concluir, prioridade, responsável, reagendar, editar, excluir, "Mais ações"…): o
+ * `IconButton` com o fundo de `rowActionHover` em todos os estados, também quando é o gatilho de um menu.
+ */
+export const RowActionButton = forwardRef<HTMLButtonElement, ButtonProps & { label: string }>(function RowActionButton(
+  { className, ...props }, ref,
+) {
+  return <IconButton ref={ref} variant="ghost" size="icon-sm" {...props} className={cn(rowActionHover, className)} />;
+});
+
 /** Telas sem hover (celular, tablet): a dica não abre ao passar o dedo, só pelo toque. */
 const touchOnly = () => typeof window !== 'undefined' && !!window.matchMedia?.('(hover: none)').matches;
 

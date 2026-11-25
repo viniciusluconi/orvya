@@ -1,5 +1,5 @@
 import { useRecordSelection, type RecordBulkAction } from './BulkTable';
-import { Button, Checkbox, Icon, IconButton, rowActionsClass } from '@orvya/ui';
+import { Button, Checkbox, Icon, RowActionButton, rowActionsClass } from '@orvya/ui';
 import { FileTypeIcon } from './FileTypeIcon';
 
 /** Lista flexível: nomes longos quebram linha, sem criar uma tabela rolável no modal. */
@@ -23,7 +23,7 @@ export function AttachmentList<T extends { id: string; name: string }>({ files, 
         <FileTypeIcon fileName={file.name} /><span className="min-w-0 [overflow-wrap:anywhere]">{file.name}</span>
       </Button>
       {onRemove && <div className={`${rowActionsClass} flex w-10 shrink-0 justify-end pr-1`}>
-        <IconButton label={`Excluir ${file.name}`} size="icon-sm" disabled={disabled || selection.busy} onClick={() => onRemove(file)}><Icon name="delete" /></IconButton>
+        <RowActionButton label={`Excluir ${file.name}`} size="icon-sm" disabled={disabled || selection.busy} onClick={() => onRemove(file)}><Icon name="trash-alt" /></RowActionButton>
       </div>}
     </li>)}
   </ul></>;

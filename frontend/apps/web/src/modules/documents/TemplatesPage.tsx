@@ -68,7 +68,7 @@ function TemplateEditor({ template, onClose }: { template: DocumentTemplate | nu
           </Field>
         </FormStack>
         <aside aria-label="Variáveis">
-          <Card title="Variáveis" icon={<Icon name="data_object" />} compact className="overflow-y-auto">
+          <Card title="Variáveis" icon={<Icon name="brackets-curly" />} compact className="overflow-y-auto">
           <p className="muted">Clique numa variável para inseri-la no ponto do cursor.</p>
           {vars.isLoading && <Spinner />}
           {(vars.data ?? []).map((g) => (
@@ -146,7 +146,7 @@ export default function TemplatesPage() {
         loading={list.isLoading || list.isPlaceholderData} error={list.isError ? <ErrorCard error={list.error} onRetry={() => list.refetch()} /> : undefined}
         onRowClick={isAdmin ? (t) => setEditing(t) : undefined}
         columns={[
-          { key: 'title', header: 'Título', render: (t) => t.title },
+          { key: 'title', header: 'Título', render: (t) => <span className="font-semibold">{t.title}</span> },
           { key: 'author', header: 'Autor', width: COLUMN_WIDTH.person, render: (t) => t.authorName ?? '—' },
           { key: 'date', header: 'Data', width: COLUMN_WIDTH.date, render: (t) => date(t.updatedAt) },
         ]}

@@ -6,7 +6,7 @@ import { usePagedQuery } from '@/lib/usePagedQuery';
 import {
   Icon,
   Checkbox,
-  IconButton,
+  RowActionButton,
   Button,
   Dropdown,
   EmptyState,
@@ -253,9 +253,9 @@ function MovementActions({
         <Dropdown
           align="end"
           trigger={(p) => (
-            <IconButton label="Criar atividade a partir do andamento" size="icon-sm" {...p}>
-              <Icon name="add_task" />
-            </IconButton>
+            <RowActionButton label="Criar atividade a partir do andamento" size="icon-sm" {...p}>
+              <Icon name="ph-list-plus" />
+            </RowActionButton>
           )}
           items={kinds.map((kind) => ({
             label: `Criar ${ACTIVITY_TYPE_LABEL[kind].toLowerCase()}`,
@@ -447,7 +447,7 @@ function MovementActivityLinks({ movement }: { movement: Movement }) {
     const label = [activity.title, activity.startAt && dateTime(activity.startAt), activity.status !== 'OPEN' && ACTIVITY_STATUS_LABEL[activity.status]].filter(Boolean).join(' · ');
     return (
       <Link key={activity.id} to={{ search: next.toString() }} preventScrollReset className="mt-1.5 flex w-fit max-w-full items-center gap-1.5 text-xs font-normal">
-        <Icon name="event_available" size="xs" className="shrink-0" aria-hidden />
+        <Icon name="calendar-check" size="xs" className="shrink-0" aria-hidden />
         <span>{label}</span>
       </Link>
     );
@@ -574,7 +574,7 @@ export function MatterEvents({
         )}
         {!perms.readOnly && (
           <div className="ml-auto">
-            <SectionAction icon="add" label="Adicionar andamento" onClick={onAdd} />
+            <SectionAction icon="plus" label="Adicionar andamento" onClick={onAdd} />
           </div>
         )}
       </div>

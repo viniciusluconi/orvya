@@ -22,7 +22,7 @@ import { useMe } from '@/lib/auth';
 import { applyApiErrors } from '@/lib/forms';
 import { combineDateTime, splitDateTime, todayIso } from '@/lib/format';
 import { suggest, useMembers } from '@/lib/lookups';
-import { TYPE_NOUN, useBoards, useInvalidateActivities, useTaskLists, type ActivityDetail } from './api';
+import { TYPE_NOUN, useInvalidateActivities, useTaskLists, type ActivityDetail } from './api';
 import { ActivityTitleSelect } from './ActivityTitleSelect';
 import { ActivityAttachments } from './ActivityAttachments';
 import { PendingAttachmentsField, uploadPendingAttachments } from './PendingAttachments';
@@ -43,8 +43,6 @@ interface FormValues {
   responsible: AcOption | null;
   participants: AcOption[];
   priority: string;
-  kanbanBoardId: string;
-  kanbanColumnId: string;
   location: string;
   modality: string;
   courthouse: string;
@@ -95,7 +93,6 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
   const toast = useToast();
   const invalidate = useInvalidateActivities();
   const lists = useTaskLists();
-  const boards = useBoards();
   const { name: memberName } = useMembers();
   const noun = TYPE_NOUN[type];
 
@@ -144,8 +141,6 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
         : existing ? { id: existing.responsibleId ?? '', label: memberName(existing.responsibleId) } : { id: me.user.id, label: me.user.name },
       participants: (existing?.participantIds ?? []).map((id) => ({ id, label: memberName(id) })),
       priority: String(existing?.priority ?? 0),
-      kanbanBoardId: existing?.kanbanBoardId ?? context.kanbanBoardId ?? '',
-      kanbanColumnId: existing?.kanbanColumnId ?? context.kanbanColumnId ?? '',
       location: detected?.location ?? existing?.location ?? '',
       modality: detected?.modality ?? existing?.modality ?? '',
       courthouse: detected?.courthouse ?? existing?.courthouse ?? '',
@@ -176,7 +171,6 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
     }
   };
   const errors = formState.errors;
-  const boardId = watch('kanbanBoardId');
   const allDay = watch('allDay');
   const startClock = {
     label: 'Hora de início', value: watch('startTime'), required: type === 'HEARING',
@@ -197,19 +191,6 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lists.data]);
 
-  // Atividade nova entra no CRM em "A Fazer" do quadro padrão (o primeiro da lista); o usuário pode trocar ou tirar.
-  useEffect(() => {
-    if (existing || context.kanbanBoardId || watch('kanbanBoardId') || !boards.data?.length) return;
-    const target = boards.data[0];
-    const key = (name: string) => name.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
-    const column = target.columns.find((c) => key(c.name) === 'a fazer') ?? target.columns.find((c) => c.mapsToStatus !== 'DONE');
-    if (!column) return;
-    resetField('kanbanBoardId', { defaultValue: target.id });
-    resetField('kanbanColumnId', { defaultValue: column.id });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [boards.data]);
-
-  const board = boards.data?.find((b) => b.id === boardId);
   const dirty = formState.isDirty || pendingFiles.length > 0;
 
   const draft = useDraftGuard(dirty, saving || attachmentsPending);
@@ -239,8 +220,6 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
       responsibleId: v.responsible && v.responsible.kind !== 'TEAM' ? v.responsible.id : null,
       responsibleTeamId: v.responsible?.kind === 'TEAM' ? v.responsible.id : null,
       participantIds: v.participants.map((p) => p.id),
-      kanbanBoardId: v.kanbanBoardId || null,
-      kanbanColumnId: v.kanbanBoardId ? v.kanbanColumnId || null : null,
       location: timed && !online ? v.location || null : null,
       modality: timed ? v.modality || null : null,
       courthouse: type === 'HEARING' && !online ? v.courthouse || null : null,
@@ -370,23 +349,6 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
     </Field>
   );
 
-  const kanbanFields = (
-    <FormRow>
-      <Field label="Quadro do CRM" htmlFor="af-board">
-        <Select
-          id="af-board"
-          {...register('kanbanBoardId', { onChange: () => setValue('kanbanColumnId', '') })}
-          placeholder="Nenhum"
-          // "Nenhum" também é uma opção da lista: tira a atividade do CRM depois de escolher um quadro.
-          options={[{ value: '', label: 'Nenhum' }, ...(boards.data ?? []).map((b) => ({ value: b.id, label: b.name }))]}
-        />
-      </Field>
-      <Field label="Coluna do CRM" required={!!boardId} error={err('kanbanColumnId')} htmlFor="af-col">
-        <Select placeholderOnly id="af-col" {...register('kanbanColumnId')} disabled={!board} invalid={!!err('kanbanColumnId')} placeholder={board ? 'Selecione' : 'Nenhum'} options={(board?.columns ?? []).map((c) => ({ value: c.id, label: c.name }))} />
-      </Field>
-    </FormRow>
-  );
-
   const matterField = (label: string, required = false) => (
     <Field label={label} required={required} error={err('matter')}>
       <Controller
@@ -493,7 +455,6 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                 <Field label="Observações" htmlFor="af-desc">
                   <Textarea id="af-desc" placeholder="Digite as observações" {...register('description')} />
                 </Field>
-                {kanbanFields}
               </>
             )}
 
@@ -537,7 +498,7 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                         Alterar
                       </Button>
                       <IconButton label="Remover recorrência" size="icon-xs" onClick={() => { setValue('recurrenceRule', '', { shouldDirty: true }); setValue('recurrenceUntil', null); }}>
-                        <Icon name="close" />
+                        <Icon name="times" />
                       </IconButton>
                     </span>
                   ) : (
@@ -560,7 +521,6 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                 <Field label="Observações" htmlFor="af-desc">
                   <Textarea id="af-desc" placeholder="Digite as observações" {...register('description')} />
                 </Field>
-                {kanbanFields}
               </>
             )}
 
@@ -581,7 +541,6 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                 <Field label="Observações" htmlFor="af-desc">
                   <Textarea id="af-desc" placeholder="Digite as observações" {...register('description')} />
                 </Field>
-                {kanbanFields}
               </>
             )}
 
@@ -626,7 +585,6 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                 <Field label="Observações" htmlFor="af-desc">
                   <Textarea id="af-desc" placeholder="Digite as observações" {...register('description')} />
                 </Field>
-                {kanbanFields}
               </>
             )}
             {!existing && <PendingAttachmentsField files={pendingFiles} onChange={setPendingFiles} disabled={saving} />}

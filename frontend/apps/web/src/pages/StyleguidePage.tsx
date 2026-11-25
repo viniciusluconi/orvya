@@ -8,7 +8,7 @@ import { Icon, AddLink, Autocomplete, Avatar, BackLink, Badge, Banner, BulkBar, 
 import { Building2 } from '@orvya/ui/icons';
 
 const OPTIONS: AcOption[] = ['Mercado Bom Preço Ltda.', 'Maria Aparecida Souza', 'João Pereira Lima', 'Construtora Horizonte S.A.'].map((label, i) => ({ id: String(i), label, sublabel: i % 2 ? 'Cliente' : null }));
-const ICONS: IconName[] = ['add', 'edit', 'delete', 'search', 'calendar_month', 'person', 'description', 'folder', 'tune', 'stars_2', 'timer', 'check_circle'];
+const ICONS: IconName[] = ['plus', 'pencil', 'trash-alt', 'search', 'calendar-alt', 'user', 'file-alt', 'folder', 'sliders-h', 'stars', 'stopwatch', 'check-circle'];
 const CONTACTS = [{ id: '1', name: 'Maria Souza', phone: '(11) 98888-7777' }, { id: '2', name: 'Construtora Horizonte', phone: '' }];
 const FILTER_GROUPS: FilterGroup[] = [
   { key: 'status', title: 'Situação', allLabel: 'Todas as situações', options: [{ value: 'ACTIVE', label: 'Ativos', count: 12 }, { value: 'TRIAL', label: 'Em avaliação', count: 3 }] },
@@ -46,7 +46,7 @@ export default function StyleguidePage() {
   const [form, setForm] = useState<'center' | 'drawer' | null>(null);
   return (
     <div style={{ padding: "var(--space-9)", maxWidth: 1200, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: "var(--space-9)" }}>
-      <PageHeader title="Styleguide Orvya" subtitle="Componentes do design system (packages/ui)" actions={<IconButton label="Atualizar"><Icon name="refresh" /></IconButton>} />
+      <PageHeader title="Styleguide Orvya" subtitle="Componentes do design system (packages/ui)" actions={<IconButton label="Atualizar"><Icon name="sync-alt" /></IconButton>} />
 
       <PageHeader
         back={<BackLink to="/dev/styleguide" label="Contas e usuários" />}
@@ -90,16 +90,16 @@ export default function StyleguidePage() {
       </FormModal>
       <Card title="Botões">
         <div className="row">
-          <Button icon={<Icon name="add" />}>Adicionar primeira tarefa</Button>
+          <Button icon={<Icon name="plus" />}>Adicionar primeira tarefa</Button>
           <Button variant="default" size="sm">Contratar</Button>
           <Button variant="outline">Adicionar tarefa</Button>
-          <Button variant="outline" iconRight={<Icon name="keyboard_arrow_down" />}>Por semana</Button>
+          <Button variant="outline" iconRight={<Icon name="angle-down" />}>Por semana</Button>
           <Button variant="link">Ver detalhes</Button>
           <Button variant="destructive">Excluir mesmo assim</Button>
           <Button variant="secondary">Secundário</Button>
           <Button loading>Salvando</Button>
           <Button disabled>Desabilitado</Button>
-          <IconButton label="Mais ações"><Icon name="more_vert" /></IconButton>
+          <IconButton label="Mais ações"><Icon name="ellipsis-v" /></IconButton>
           <AddButton label="Adicionar tarefa" />
         </div>
         {/* Copiar: o mesmo botão no app, no Super Admin e no portal (só ícone ao lado do valor, ou com texto). */}
@@ -110,7 +110,7 @@ export default function StyleguidePage() {
         </div>
       </Card>
 
-      <Card title="Ícones — Material Symbols Rounded">
+      <Card title="Ícones — pacote Light">
         <div className="row" role="list" aria-label="Exemplos de ícones">
           {ICONS.map((name) => (
             <Tooltip key={name} content={name}><span role="listitem" tabIndex={0}><Icon name={name} /></span></Tooltip>
@@ -120,27 +120,27 @@ export default function StyleguidePage() {
         <div role="group" aria-label="Escala de ícones" className="mt-5 flex flex-wrap items-end gap-6">
           {(Object.entries(ICON_SIZES) as [IconSize, number][]).map(([step, px]) => (
             <span key={step} className="flex flex-col items-center gap-1 text-xs text-muted-foreground">
-              <Icon name="calendar_month" size={step} className="text-foreground" />
+              <Icon name="calendar-alt" size={step} className="text-foreground" />
               {step} · {px} px
             </span>
           ))}
         </div>
-        {/* Status preenchidos na cor do tom; no menu lateral, o item ativo mantém o ícone regular e muda só a cor. */}
+        {/* Status cheios na cor do tom; no menu lateral, o item ativo mantém o ícone regular e muda só a cor. */}
         <div role="group" aria-label="Status e seleção" className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-          <span className="inline-flex items-center gap-1.5"><Icon name="check_circle" filled size="md" className="text-success" />Em dia</span>
-          <span className="inline-flex items-center gap-1.5"><Icon name="warning" filled size="md" className="text-warning" />Atenção</span>
-          <span className="inline-flex items-center gap-1.5"><Icon name="error" filled size="md" className="text-destructive" />Atrasado</span>
-          <span className="inline-flex items-center gap-1.5"><Icon name="info" filled size="md" className="text-primary-text" />Informação</span>
+          <span className="inline-flex items-center gap-1.5"><Icon name="check-circle" filled size="md" className="text-success" />Em dia</span>
+          <span className="inline-flex items-center gap-1.5"><Icon name="exclamation-triangle" filled size="md" className="text-warning" />Atenção</span>
+          <span className="inline-flex items-center gap-1.5"><Icon name="exclamation-circle" filled size="md" className="text-destructive" />Atrasado</span>
+          <span className="inline-flex items-center gap-1.5"><Icon name="info-circle" filled size="md" className="text-primary-text" />Informação</span>
           <span className="inline-flex items-center gap-1.5"><Icon name="folder" size="md" /><Icon name="folder" size="md" className="text-primary-text" />Item do menu inativo e ativo</span>
         </div>
         <div className="row" style={{ marginTop: 'var(--space-5)' }}>
-          {/* Alternador marcado: a estrela preenchida e dourada; sem prioridade, em Grafite. */}
+          {/* Alternador marcado: a estrela cheia e dourada; sem prioridade, em Grafite. */}
           <IconButton label="Marcar como importante" aria-pressed={important} onClick={() => setImportant((value) => !value)}>
             <Icon name="star" filled={important} className={important ? 'text-priority-gold' : 'text-muted-foreground'} />
           </IconButton>
           <span>Alternar destaque</span>
-          <span className="inline-flex items-center gap-1"><Icon name="star_half" filled className="text-priority-gold" />Avaliação parcial</span>
-          <Icon name="info" aria-label="Informação sobre os ícones" />
+          <span className="inline-flex items-center gap-1"><Icon name="star-half-alt" filled className="text-priority-gold" />Avaliação parcial</span>
+          <Icon name="info-circle" aria-label="Informação sobre os ícones" />
         </div>
       </Card>
 
@@ -216,10 +216,10 @@ export default function StyleguidePage() {
       </Card>
 
       <Card title="Abas, chips e badges">
-        <Tabs idPrefix="tabs-styleguidepage-1" value={tab} onChange={setTab} items={[{ key: 'a', label: 'Resumo' }, { key: 'b', label: 'Atividades', icon: <Icon name="description" />, count: 1234, status: { tone: 'warning', label: '3 atividades atrasadas' } }, { key: 'c', label: 'Histórico' }]} /><TabPanel idPrefix="tabs-styleguidepage-1" value={tab}>
+        <Tabs idPrefix="tabs-styleguidepage-1" value={tab} onChange={setTab} items={[{ key: 'a', label: 'Resumo' }, { key: 'b', label: 'Atividades', icon: <Icon name="file-alt" />, count: 1234, status: { tone: 'warning', label: '3 atividades atrasadas' } }, { key: 'c', label: 'Histórico' }]} /><TabPanel idPrefix="tabs-styleguidepage-1" value={tab}>
         <div className="row" style={{ marginTop: "var(--space-5)" }}>
           <Chip filter onRemove={() => undefined}>Responsável: Eu</Chip>
-          <Chip icon={<Icon name="person" aria-hidden />} onRemove={() => undefined} removeLabel="Desvincular o contato">Contato do Orvya: Ana Lima</Chip>
+          <Chip icon={<Icon name="user" aria-hidden />} onRemove={() => undefined} removeLabel="Desvincular o contato">Contato do Orvya: Ana Lima</Chip>
           <Badge tone="success">Ativo</Badge>
           <Badge tone="neutral">Cliente principal</Badge>
           <Badge asChild tone="info"><button type="button" onClick={() => setDrawer(true)}>Ver detalhes</button></Badge>
@@ -254,7 +254,7 @@ export default function StyleguidePage() {
           </KpiRow>
           <KpiRow label="Indicadores de exemplo" className="mt-4">
             <Kpi label="Receita mensal" tone="accent" value="R$ 12.400,00" hint="+8% no mês" to="/dev/styleguide" />
-            <Kpi label="Em avaliação" tone="warning" value="3" hint="1 termina em 7 dias" icon={<Icon name="timer" />} />
+            <Kpi label="Em avaliação" tone="warning" value="3" hint="1 termina em 7 dias" icon={<Icon name="stopwatch" />} />
             <Kpi label="Carregando" value="" loading />
           </KpiRow>
         </Card>
@@ -309,7 +309,7 @@ export default function StyleguidePage() {
           <Button variant="outline" onClick={() => confirm({ title: 'Deseja excluir este processo?', message: 'Esta ação não pode ser desfeita.', confirmLabel: 'Excluir mesmo assim', danger: true })}>Confirmação</Button>
           <Button variant="outline" onClick={() => confirm({ title: 'Excluir escritório?', typeToConfirm: 'Silva & Associados', danger: true, confirmLabel: 'Excluir' })}>Digite para confirmar</Button>
           <Button variant="outline" onClick={() => setModal(true)}>Modal de tarefa</Button>
-          <Dropdown trigger={(p) => <Button variant="outline" iconRight={<Icon name="keyboard_arrow_down" />} {...p}>Menu</Button>} items={[{ label: 'Editar' }, { label: 'Editar quadro', disabled: true }, { separator: true }, { label: 'Excluir', danger: true }]} />
+          <Dropdown trigger={(p) => <Button variant="outline" iconRight={<Icon name="angle-down" />} {...p}>Menu</Button>} items={[{ label: 'Editar' }, { label: 'Duplicar', disabled: true }, { separator: true }, { label: 'Excluir', danger: true }]} />
         </div>
         <div style={{ marginTop: "var(--space-5)" }} className="stack-sm">
           <Banner action={<Button>Conhecer planos</Button>}>Módulo exclusivo dos planos pagos, mas você pode testar agora.</Banner>
@@ -321,7 +321,7 @@ export default function StyleguidePage() {
       </Card>
 
       <Card title="Estado vazio">
-        <EmptyState illustration="tasks" title="Comece adicionando suas atividades" description="Organize o seu dia a dia e o da sua equipe." action={<Button icon={<Icon name="add" />}>Adicionar atividade</Button>} learnMore={<a href="#saiba">Saiba mais sobre a Área de trabalho</a>} />
+        <EmptyState illustration="tasks" title="Comece adicionando suas atividades" description="Organize o seu dia a dia e o da sua equipe." action={<Button icon={<Icon name="plus" />}>Adicionar atividade</Button>} learnMore={<a href="#saiba">Saiba mais sobre a Área de trabalho</a>} />
         {/* Todas as ilustrações, com o nome usado em `illustration`. */}
         <div data-testid="illustration-gallery" className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-6">
           {(Object.keys(ILLUSTRATIONS) as IllustrationName[]).map((n) => (

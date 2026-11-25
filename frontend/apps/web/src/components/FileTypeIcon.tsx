@@ -11,7 +11,7 @@ const FILE_ICON: Record<string, string> = {
 export function FileTypeIcon({ fileName, size = 'md' }: { fileName: string; size?: IconSize }) {
   const ext = fileName.split('.').pop()?.toLowerCase() ?? '';
   const src = fileName.includes('.') ? FILE_ICON[ext] : undefined;
-  if (!src) return <Icon name="attach_file" size={size} aria-hidden />;
+  if (!src) return <Icon name="paperclip" size={size} aria-hidden />;
   const px = ICON_SIZES[size];
   return <img src={src} alt="" aria-hidden width={px} height={px} className="shrink-0" style={{ width: px, height: px }} />;
 }

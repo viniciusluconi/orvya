@@ -12,7 +12,6 @@ const office = [
   'workspace',
   'workspace/lists',
   'calendar',
-  'crm',
   'workflows',
   'workflows/new',
   'contacts',

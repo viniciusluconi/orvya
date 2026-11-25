@@ -38,7 +38,7 @@ it('é uma barra de uma linha com o placeholder curto e o botão de enviar só c
   const send = sendButton();
   expect(send.closest('[data-slot="mention-input-control"]')).toBe(box.closest('[data-slot="mention-input-control"]'));
   expect(send.textContent).toBe('');
-  expect(send.querySelector('[data-icon="send"]')).toBeTruthy();
+  expect(send.querySelector('[data-icon="paper-plane"]')).toBeTruthy();
   expect(send.disabled).toBe(true);
 });
 
@@ -93,7 +93,7 @@ it('durante o envio fica somente leitura, com o botão ocupado e sem enviar de n
   const send = sendButton();
   expect(send.disabled).toBe(true);
   expect(send.getAttribute('aria-busy')).toBe('true');
-  expect(send.querySelector('[data-icon="send"]')).toBeNull();
+  expect(send.querySelector('[data-icon="paper-plane"]')).toBeNull();
   expect(box.getAttribute('contenteditable')).toBe('false');
   fireEvent.keyDown(box, { key: 'Enter' });
   expect(submit).not.toHaveBeenCalled();

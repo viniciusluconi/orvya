@@ -203,7 +203,7 @@ export function OutreachDrawer({ canEdit, onClose, onOpenConversation }: { canEd
               ['Aceites no app', `${count(v.consents.account)} ${v.consents.account === 1 ? 'número' : 'números'} com os avisos da conta · ${count(v.consents.marketing)} com novidades`],
             ]} />
             {canEdit && status.active && (
-              <div><Button variant="outline" size="sm" loading={running} onClick={() => void runNow()}><Icon name="send" aria-hidden />Rodar agora</Button></div>
+              <div><Button variant="outline" size="sm" loading={running} onClick={() => void runNow()}><Icon name="paper-plane" aria-hidden />Rodar agora</Button></div>
             )}
           </section>
 

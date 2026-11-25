@@ -31,7 +31,7 @@ export function IntegrationsTab({ id }: { id: string }) {
   if (!q.data) return <Skeleton count={3} />;
   if (q.data.length === 0) return <EmptyState compact illustration="bank" title="Nenhuma conta financeira credenciada em um provedor de cobrança" />;
   const cols: Column<IntegrationRow>[] = [
-    { key: 'name', header: 'Conta', render: (r) => r.name },
+    { key: 'name', header: 'Conta', render: (r) => <span className="font-semibold">{r.name}</span> },
     { key: 'provider', header: 'Provedor', render: (r) => CHARGE_PROVIDER_LABEL[r.provider] ?? r.provider },
     { key: 'env', header: 'Ambiente', width: COLUMN_WIDTH.short, render: (r) => (r.environment ? chargeEnvironmentLabel(r.provider, r.environment) : '—') },
     { key: 'key', header: 'Chave', width: COLUMN_WIDTH.code, render: (r) => r.keyMasked ?? '—' },

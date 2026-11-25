@@ -161,11 +161,11 @@ export function useEnvelopeActions({ connected, onChanged, onDeleted }: { connec
   };
 
   const primary = (e: EnvelopeItem): PrimaryAction | null => {
-    if (!active(e)) return perms.readOnly ? null : { key: 'restore', label: 'Restaurar', icon: 'restart_alt', run: () => void restore(e) };
-    if (e.status === 'created') return writable ? { key: 'send', label: 'Enviar', icon: 'send', run: () => void send(e) } : null;
-    if (inProgress(e.status)) return writable ? { key: 'resend', label: 'Reenviar', icon: 'send', run: () => void resend(e) } : null;
+    if (!active(e)) return perms.readOnly ? null : { key: 'restore', label: 'Restaurar', icon: 'undo-alt', run: () => void restore(e) };
+    if (e.status === 'created') return writable ? { key: 'send', label: 'Enviar', icon: 'paper-plane', run: () => void send(e) } : null;
+    if (inProgress(e.status)) return writable ? { key: 'resend', label: 'Reenviar', icon: 'paper-plane', run: () => void resend(e) } : null;
     if (e.status === 'completed') return connected ? { key: 'download', label: 'Baixar', icon: 'download', run: () => void download(e) } : null;
-    return perms.readOnly ? null : { key: 'copy', label: 'Copiar', icon: 'content_copy', run: () => copy(e) };
+    return perms.readOnly ? null : { key: 'copy', label: 'Copiar', icon: 'copy', run: () => copy(e) };
   };
 
   /**
@@ -174,24 +174,24 @@ export function useEnvelopeActions({ connected, onChanged, onDeleted }: { connec
    */
   const menu = (e: EnvelopeItem, opts: { details?: boolean; withPrimary?: boolean } = {}): MenuItem[] => {
     const shown = opts.withPrimary ? primary(e)?.key : undefined;
-    const details: MenuItem = { label: 'Abrir detalhes', icon: <Icon name="open_in_new" />, onClick: () => navigate(envelopePath(e.id)), hidden: opts.details };
+    const details: MenuItem = { label: 'Abrir detalhes', icon: <Icon name="external-link" />, onClick: () => navigate(envelopePath(e.id)), hidden: opts.details };
     const downloadItem: MenuItem = { label: 'Baixar documento', icon: <Icon name="download" />, onClick: () => void download(e), hidden: !connected || e.status !== 'completed' || shown === 'download' };
     const history: MenuItem = { label: 'Histórico', icon: <Icon name="history" />, onClick: () => navigate(`${envelopePath(e.id)}?aba=historico`) };
     // Nos excluídos, como no envelope eliminado do app do ODSign: restaurar, mais os downloads e o histórico.
-    if (!active(e)) return [details, { label: 'Restaurar', icon: <Icon name="restart_alt" />, onClick: () => void restore(e), hidden: perms.readOnly || shown === 'restore' }, downloadItem, history];
+    if (!active(e)) return [details, { label: 'Restaurar', icon: <Icon name="undo-alt" />, onClick: () => void restore(e), hidden: perms.readOnly || shown === 'restore' }, downloadItem, history];
     const canVoid = writable && voidable(e.status);
     return [
       details,
-      { label: 'Enviar', icon: <Icon name="send" />, onClick: () => void send(e), hidden: !writable || e.status !== 'created' || shown === 'send' },
-      { label: 'Reenviar', icon: <Icon name="send" />, onClick: () => void resend(e), hidden: !writable || !inProgress(e.status) || shown === 'resend' },
+      { label: 'Enviar', icon: <Icon name="paper-plane" />, onClick: () => void send(e), hidden: !writable || e.status !== 'created' || shown === 'send' },
+      { label: 'Reenviar', icon: <Icon name="paper-plane" />, onClick: () => void resend(e), hidden: !writable || !inProgress(e.status) || shown === 'resend' },
       downloadItem,
       { label: 'Salvar nos documentos do Orvya', icon: <Icon name="archive" />, onClick: () => void archive(e), hidden: !writable || e.status !== 'completed' || !!e.signedDocumentId },
-      { label: 'Copiar', icon: <Icon name="content_copy" />, onClick: () => copy(e), hidden: perms.readOnly || shown === 'copy' },
+      { label: 'Copiar', icon: <Icon name="copy" />, onClick: () => copy(e), hidden: perms.readOnly || shown === 'copy' },
       { label: 'Vincular contato ou processo', icon: <Icon name="link" />, onClick: () => void openLink(e), hidden: perms.readOnly },
       history,
       { separator: true, hidden: !canVoid && !canDelete(e) },
-      { label: 'Anular', icon: <Icon name="block" />, danger: true, onClick: () => openVoid(e, false), hidden: !canVoid },
-      { label: voidable(e.status) ? 'Anular e excluir' : 'Excluir', icon: <Icon name="delete" />, danger: true, onClick: () => void remove(e), hidden: !canDelete(e) },
+      { label: 'Anular', icon: <Icon name="ban" />, danger: true, onClick: () => openVoid(e, false), hidden: !canVoid },
+      { label: voidable(e.status) ? 'Anular e excluir' : 'Excluir', icon: <Icon name="trash-alt" />, danger: true, onClick: () => void remove(e), hidden: !canDelete(e) },
     ];
   };
 

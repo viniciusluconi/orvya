@@ -14,7 +14,7 @@ export function MonitorIcon({ monitored, status, size = 'xs', iconClassName }: {
   const active = monitored && !problem;
   return (
     <Tooltip content={label}><span aria-label={label} role="img" data-state={active ? 'active' : problem ? 'problem' : 'off'} className={active ? 'text-success' : problem ? 'text-warning' : 'text-muted-foreground/70'} style={{ display: 'inline-flex' }}>
-      <Icon name={active ? 'wifi' : problem ? 'wifi_2_bar' : 'wifi_off'} size={iconClassName ? undefined : size} className={iconClassName} />
+      <Icon name={active ? 'wifi' : problem ? 'wifi-2' : 'wifi-slash'} size={iconClassName ? undefined : size} className={iconClassName} />
     </span></Tooltip>
   );
 }

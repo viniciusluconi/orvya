@@ -90,7 +90,7 @@ export default function PortalMatterPage() {
               ]}
             />
           </Card>
-          <Card title="Próximas audiências" icon={<Icon name="calendar_month" />}>
+          <Card title="Próximas audiências" icon={<Icon name="calendar-alt" />}>
             {d.hearings.length === 0 ? (
               <EmptyState compact illustration="calendar" title="Nenhuma audiência agendada" />
             ) : (
@@ -114,7 +114,7 @@ export default function PortalMatterPage() {
                 {d.documents.map((doc) => (
                   <li key={doc.id} className={timelineItem}>
                     <a href={`/api/v1/portal/documents/${doc.id}/download`} target="_blank" rel="noopener noreferrer" className="row">
-                      {doc.kind === 'LINK' ? <Icon name="open_in_new" size="xs" aria-hidden /> : <Icon name="download" size="xs" aria-hidden />}
+                      {doc.kind === 'LINK' ? <Icon name="external-link" size="xs" aria-hidden /> : <Icon name="download" size="xs" aria-hidden />}
                       {doc.description}
                     </a>
                     <div className={muted}>{date(doc.createdAt)}</div>

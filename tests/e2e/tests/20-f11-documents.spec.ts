@@ -55,17 +55,15 @@ test.describe('F-11 Documentos', () => {
   test('link externo salvo e aberto em nova aba', async ({ page }) => {
     const sfx = uid();
     const a = api(page);
-    await createContact(a, `Cliente Link ${sfx}`);
+    const client = await createContact(a, `Cliente Link ${sfx}`);
+    // O "Novo documento" da página Documentos não cria link (só "Enviar documento" e "Gerar documento"); o link vem da API.
     await page.goto('/app/documents');
     await page.locator('main').getByRole('button', { name: 'Novo documento' }).first().click();
-    await page.getByRole('menuitem', { name: 'Link' }).click();
-    const dlg = page.getByRole('dialog', { name: 'Adicionar link' });
-    const url = `https://example.com/orvya-${sfx}`;
-    await dlg.locator('#doc-url').fill(url);
-    await dlg.locator('#doc-desc').fill(`Link externo ${sfx}`);
-    await pickIn(page, dlg.getByLabel('Pessoa'), `Cliente Link ${sfx}`);
-    await dlg.getByRole('button', { name: 'Salvar' }).click();
-    await expectToastText(page, 'O link foi adicionado.');
+    await expect(page.getByRole('menuitem', { name: 'Enviar documento', exact: true })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Link' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await a.post('/documents/link', { url: `https://example.com/orvya-${sfx}`, description: `Link externo ${sfx}`, contactId: client.id });
+    await page.reload();
     await (await openPageSearch(page, 'Buscar documentos')).fill(`Link externo ${sfx}`);
     const row = page.getByRole('row').filter({ hasText: `Link externo ${sfx}` });
     await expect(row).toBeVisible();

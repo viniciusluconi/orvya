@@ -12,7 +12,7 @@ import {
 import { Button as ShadButton } from '@orvya/ui/shadcn/button';
 import { Skeleton } from '@orvya/ui/shadcn/skeleton';
 import { cn } from '@orvya/ui/lib/utils';
-import { Button, IconButton } from './Button';
+import { Button, IconButton, RowActionButton } from './Button';
 import { Checkbox, Select } from './Form';
 import { EmptyState } from './Layout';
 import { Icon } from './Icon';
@@ -139,9 +139,9 @@ export function RowMenu({ items, label }: { items: MenuItem[]; label: string }) 
       align="end"
       items={visible}
       trigger={(props) => (
-        <IconButton label={label} {...props}>
-          <Icon name="more_vert" />
-        </IconButton>
+        <RowActionButton label={label} {...props}>
+          <Icon name="ellipsis-v" />
+        </RowActionButton>
       )}
     />
   );
@@ -461,7 +461,7 @@ export function BulkBar({
                   variant="secondary"
                   size="sm"
                   className="bg-border hover:bg-[color-mix(in_oklch,var(--border),var(--ink-neutral)_6%)] aria-expanded:bg-[color-mix(in_oklch,var(--border),var(--ink-neutral)_6%)]"
-                  iconRight={<Icon name="keyboard_arrow_down" />}
+                  iconRight={<Icon name="angle-down" />}
                   disabled={disabled || selectingAll}
                   {...p}
                 >
@@ -473,7 +473,7 @@ export function BulkBar({
           )}
           {children}
           <IconButton label="Limpar seleção" className="ml-auto" disabled={disabled || selectingAll} onClick={onClear}>
-            <Icon name="close" />
+            <Icon name="times" />
           </IconButton>
         </div>
       </div>

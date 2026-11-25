@@ -87,8 +87,8 @@ export function NotificationItem({ alert: a, onOpen, onToggleRead, onToggleImpor
   return (
     <li data-unread={unread || undefined} data-selected={selection?.checked || undefined} className="group/alert relative flex items-start border-b border-border hover:bg-list-hover data-[selected]:bg-list-selected">
       {selection && (
-        // Centralizada com o ícone (32 px, a 12 px do topo).
-        <div className="flex-none pt-4.5 pl-4">
+        // Centralizada com o ícone (24 px de altura, a 12 px do topo).
+        <div className="flex-none pt-3.5 pl-4">
           <Checkbox aria-label={`Selecionar ${formatAlertText(a.title)}`} checked={selection.checked} disabled={selection.disabled} onCheckedChange={(checked) => selection.onChange(checked === true)} />
         </div>
       )}
@@ -98,7 +98,8 @@ export function NotificationItem({ alert: a, onOpen, onToggleRead, onToggleImpor
           className={cn('flex min-h-16 w-full min-w-0 cursor-pointer items-start gap-3 bg-transparent py-3 pr-12 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring', selection ? 'pl-3' : 'pl-4')}
           onClick={onOpen}
         >
-          <span aria-hidden className="inline-flex size-8 flex-none items-center justify-center rounded-full bg-muted text-muted-foreground group-data-[unread]/alert:bg-accent group-data-[unread]/alert:text-primary-text">
+          {/* Ícone da categoria sem fundo, numa caixa de 24 × 18 px (altura × largura) alinhada à primeira linha. */}
+          <span aria-hidden className="inline-flex h-6 w-4.5 flex-none items-center justify-center text-muted-foreground group-data-[unread]/alert:text-primary-text">
             <Icon name={ALERT_ICON[a.category] ?? ALERT_ICON.OTHER} size="sm" />
           </span>
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -112,20 +113,20 @@ export function NotificationItem({ alert: a, onOpen, onToggleRead, onToggleImpor
                 <time tabIndex={-1} dateTime={a.createdAt} className="flex-none pt-0.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums">{alertTime(a.createdAt)}</time>
               </Tooltip>
             </span>
-            <AlertContext alert={a} className="line-clamp-2 text-xs [overflow-wrap:anywhere] text-foreground" />
-            {a.body && <span className="line-clamp-2 text-xs [overflow-wrap:anywhere] text-muted-foreground">{formatAlertText(a.body)}</span>}
+            <AlertContext alert={a} className="line-clamp-2 text-sm leading-snug [overflow-wrap:anywhere] text-foreground" />
+            {a.body && <span className="line-clamp-2 text-sm leading-snug [overflow-wrap:anywhere] text-muted-foreground">{formatAlertText(a.body)}</span>}
           </span>
         </button>
         {!!a.matter && !!a.hearingSuggestions?.length && (
           // Alinhadas ao texto, depois do ícone.
-          <div className={cn('-mt-2 pr-4 pb-3', selection ? 'pl-14' : 'pl-15')}>
+          <div className={cn('-mt-2 pr-4 pb-3', selection ? 'pl-10.5' : 'pl-11.5')}>
             <HearingSuggestions alert={a} onSelect={onHearingSuggestion} />
           </div>
         )}
       </div>
       <NotificationReadButton unread={unread} className="absolute top-2 right-3" onClick={onToggleRead} />
       <IconButton label={a.important ? 'Remover dos importantes' : 'Marcar como importante'} variant="ghost" size="icon-xs" className={cn('absolute top-9 right-3 size-7', !a.important && ON_HOVER)} onClick={onToggleImportant}>
-        <Icon name="priority_high" className={a.important ? 'text-destructive' : 'text-muted-foreground'} />
+        <Icon name="exclamation" className={a.important ? 'text-destructive' : 'text-muted-foreground'} />
       </IconButton>
     </li>
   );

@@ -101,7 +101,7 @@ export default function ContactDetailPage() {
               <Dropdown
                 align="end"
                 trigger={(p) => (
-                  <Button variant="outline" icon={<Icon name="add" />} iconRight={<Icon name="keyboard_arrow_down" />} {...p}>
+                  <Button variant="outline" icon={<Icon name="plus" />} iconRight={<Icon name="angle-down" />} {...p}>
                     Adicionar ao contato
                   </Button>
                 )}
@@ -116,7 +116,7 @@ export default function ContactDetailPage() {
               />
               {c.canEdit && (
                 <IconButton label="Editar contato" onClick={() => navigate(`/app/contacts/${id}/edit`)}>
-                  <Icon name="edit" />
+                  <Icon name="pencil" />
                 </IconButton>
               )}
               {c.canDelete && (
@@ -126,7 +126,7 @@ export default function ContactDetailPage() {
                     if (await confirm({ title: 'Excluir contato', message: `Confirma a exclusão do contato ${c.name}?`, confirmLabel: 'Excluir', danger: true })) del.mutate();
                   }}
                 >
-                  <Icon name="delete" />
+                  <Icon name="trash-alt" />
                 </IconButton>
               )}
             </>
@@ -253,7 +253,7 @@ function DataTab({ c }: { c: Contact }) {
 
 const AddBar = ({ onAdd, label }: { onAdd: () => void; label: string }) => (
   <div className="row" style={{ justifyContent: 'flex-end' }}>
-    <Button variant="outline" icon={<Icon name="add" />} onClick={onAdd}>
+    <Button variant="outline" icon={<Icon name="plus" />} onClick={onAdd}>
       {label}
     </Button>
   </div>
@@ -277,7 +277,7 @@ function DocumentsTab({ id, onAdd }: { id: string; onAdd: () => void }) {
         loading={q.isLoading} error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
         rowKey={(r) => r.id}
         columns={[
-          { key: 'desc', header: 'Descrição', render: (r) => <div><div className="font-normal text-foreground">{r.description}</div>{r.fileName && <Sub>{r.fileName}</Sub>}</div> },
+          { key: 'desc', header: 'Descrição', render: (r) => <div><div className="font-semibold text-foreground">{r.description}</div>{r.fileName && <Sub>{r.fileName}</Sub>}</div> },
           { key: 'kind', header: 'Tipo', width: COLUMN_WIDTH.short, render: (r) => (r.url ? 'Link' : r.fileName ? 'Arquivo' : 'Documento') },
           { key: 'resp', header: 'Responsável', width: COLUMN_WIDTH.person, render: (r) => r.responsibleName ?? '—' },
           { key: 'date', header: 'Data', width: COLUMN_WIDTH.date, render: (r) => date(r.createdAt) },
@@ -285,11 +285,11 @@ function DocumentsTab({ id, onAdd }: { id: string; onAdd: () => void }) {
         actions={(r) =>
           r.url ? (
             <IconButton label="Abrir link" variant="ghost" onClick={() => window.open(r.url!, '_blank', 'noopener')} size="icon-sm">
-              <Icon name="open_in_new" />
+              <Icon name="external-link" />
             </IconButton>
           ) : (
             <IconButton label="Abrir documento" variant="ghost" onClick={() => open(r)} size="icon-sm">
-              <Icon name="open_in_new" />
+              <Icon name="external-link" />
             </IconButton>
           )
         }
@@ -312,7 +312,7 @@ function ConsultationsTab({ id, onAdd }: { id: string; onAdd: () => void }) {
         rowKey={(r) => r.id}
         onRowClick={(r) => navigate(`/app/consultations/${r.id}`)}
         columns={[
-          { key: 'subject', header: 'Assunto', render: (r) => <span className="font-normal text-foreground">{r.subject}</span> },
+          { key: 'subject', header: 'Assunto', render: (r) => <span className="font-semibold text-foreground">{r.subject}</span> },
           { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (r) => <Badge tone={r.status === 'ACTIVE' ? 'success' : 'neutral'}>{r.status === 'ACTIVE' ? 'Ativo' : 'Encerrado'}</Badge> },
           { key: 'resp', header: 'Responsável', width: COLUMN_WIDTH.person, render: (r) => r.responsibleName ?? '—' },
           { key: 'last', header: 'Último registro', width: COLUMN_WIDTH.dateTime, render: (r) => date(r.lastNoteAt ?? r.createdAt) },
@@ -336,7 +336,7 @@ function MattersTab({ id, onAdd }: { id: string; onAdd: () => void }) {
         rowKey={(r) => r.id}
         onRowClick={(r) => navigate(`/app/matters/${r.id}`)}
         columns={[
-          { key: 'title', header: 'Título', width: COLUMN_WIDTH.primary, render: (r) => <div><div className="font-normal text-foreground">{r.title}</div>{r.cnjNumber && <Sub>{formatCnj(r.cnjNumber)}</Sub>}</div> },
+          { key: 'title', header: 'Título', width: COLUMN_WIDTH.primary, render: (r) => <div><div className="font-semibold text-foreground">{r.title}</div>{r.cnjNumber && <Sub>{formatCnj(r.cnjNumber)}</Sub>}</div> },
           { key: 'type', header: 'Tipo', width: COLUMN_WIDTH.short, render: (r) => MATTER_TYPE_LABEL[r.type] },
           { key: 'part', header: 'Participação', render: (r) => (r.isClient ? 'Cliente' : 'Envolvido') },
           { key: 'resp', header: 'Responsável', width: COLUMN_WIDTH.person, render: (r) => r.responsibleName ?? '—' },
@@ -363,7 +363,7 @@ function ExpensesTab({ id, sm, onAdd }: { id: string; sm?: ContactSummary; onAdd
       <div className="row">
         <Tabs idPrefix="tabs-contactdetailpage-2" value={sub} onChange={setSub} ariaLabel="Adiantamentos ou despesas" items={[{ key: 'ADVANCE', label: 'Adiantamentos' }, { key: 'CLIENT_EXPENSE', label: 'Despesas' }]} />
         <span className="spacer" />
-        <Button variant="outline" icon={<Icon name="add" />} onClick={onAdd}>
+        <Button variant="outline" icon={<Icon name="plus" />} onClick={onAdd}>
           Adicionar despesa
         </Button>
       </div><TabPanel idPrefix="tabs-contactdetailpage-2" value={sub}>
@@ -374,7 +374,7 @@ function ExpensesTab({ id, sm, onAdd }: { id: string; sm?: ContactSummary; onAdd
         columns={[
           { key: 'kind', header: 'Tipo', width: COLUMN_WIDTH.short, render: (r) => (r.kind === 'ADVANCE' ? 'Adiantamento' : 'Despesa') },
           { key: 'date', header: 'Data', width: COLUMN_WIDTH.date, render: (r) => date(r.date) },
-          { key: 'desc', header: 'Descrição', render: (r) => <div><div>{r.description}</div>{r.matterTitle && <Sub>{r.matterTitle}</Sub>}</div> },
+          { key: 'desc', header: 'Descrição', render: (r) => <div><div className="font-semibold">{r.description}</div>{r.matterTitle && <Sub>{r.matterTitle}</Sub>}</div> },
           { key: 'bill', header: 'Número da fatura', width: COLUMN_WIDTH.code, render: (r) => r.billNumber ?? '—' },
           { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <span className="tabular">{money(r.value)}</span> },
           { key: 'bal', header: 'Saldo do cliente', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <span className={`tabular ${Number(r.clientBalance) < 0 ? 'money-out' : ''}`}>{money(r.clientBalance)}</span> },
@@ -403,7 +403,7 @@ function HonorariesTab({ id, sm, onAdd }: { id: string; sm?: ContactSummary; onA
         columns={[
           { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (r) => statusBadge(r.status) },
           { key: 'due', header: 'Vencimento', width: COLUMN_WIDTH.date, render: (r) => date(r.dueDate) || '—' },
-          { key: 'desc', header: 'Descrição', render: (r) => r.description },
+          { key: 'desc', header: 'Descrição', render: (r) => <span className="font-semibold">{r.description}</span> },
           { key: 'case', header: 'Processo/cliente', render: (r) => r.matterTitle ?? '—' },
           { key: 'resp', header: 'Responsável', width: COLUMN_WIDTH.person, render: (r) => r.responsibleName ?? '—' },
           { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <span className="tabular">{r.value ? money(r.value) : '—'}</span> },
@@ -488,7 +488,7 @@ function NotificationsTab({ c, onChange }: { c: Contact; onChange: () => void })
               if (await confirm({ title: 'Remover notificação', message: `Deixar de enviar "${CONTACT_NOTIFICATION_TYPE_LABEL[r.type as keyof typeof CONTACT_NOTIFICATION_TYPE_LABEL] ?? r.type}" para ${r.email}?`, confirmLabel: 'Remover', danger: true })) del.mutate(r.id);
             }} size="icon-sm"
           >
-            <Icon name="delete" />
+            <Icon name="trash-alt" />
           </IconButton>
         )}
         empty={<EmptyState compact illustration="notifications" title="Nenhuma notificação cadastrada" description="Envie ao cliente, por e-mail, as novidades dos processos." />}

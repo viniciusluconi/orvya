@@ -32,14 +32,15 @@ export const EMPTY_LIST_FILTERS: ListFilters = { status: '', billingType: '', pe
 type SortKey = 'name' | 'value' | 'description' | 'billingType' | 'dueDate' | 'created';
 type Sort = { key: SortKey; dir: 'asc' | 'desc' };
 
-const STATUS_ICON: Record<ChargeGroup, 'check_circle' | 'schedule' | 'error'> = { RECEIVED: 'check_circle', CONFIRMED: 'check_circle', PENDING: 'schedule', OVERDUE: 'error' };
+const STATUS_ICON: Record<ChargeGroup, 'check-circle' | 'clock' | 'exclamation-circle'> = { RECEIVED: 'check-circle', CONFIRMED: 'check-circle', PENDING: 'clock', OVERDUE: 'exclamation-circle' };
 const STATUS_COLOR: Record<ChargeGroup, string> = { RECEIVED: 'text-success', CONFIRMED: 'text-primary-text', PENDING: 'text-warning', OVERDUE: 'text-destructive' };
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** Nome do cliente; vinculado a um contato, abre o cadastro (sem abrir o detalhe da linha). */
+/** Nome do cliente, título da linha da lista (peso 600), com o link para o contato quando há um vinculado. */
 function CustomerName({ r }: { r: ChargeRow }) {
-  if (!r.contactId) return <>{r.customerName}</>;
-  return <Link to={`/app/contacts/${r.contactId}/data`} className="text-foreground no-underline hover:underline" onClick={(e) => e.stopPropagation()}>{r.customerName}</Link>;
+  if (!r.contactId) return <span className="font-semibold">{r.customerName}</span>;
+  return <Link to={`/app/contacts/${r.contactId}/data`} className="font-semibold text-foreground no-underline hover:underline" onClick={(e) => e.stopPropagation()}>{r.customerName}</Link>;
 }
 
 /** Bloco 2 — Listagem das cobranças: busca, filtros, ações em lote e ações por cobrança. A emissão (`creating`) é controlada pela página, que tem o botão no cabeçalho. */
@@ -214,7 +215,7 @@ export function ChargesList({ accountId, filters, onFilters, creating, setCreati
   const contactLinks = !!providerInfo?.contactLinks;
   const unlinked = (r: ChargeRow) => contactLinks && !r.contactId;
   const contactLabel = (r: ChargeRow) => (r.contactId ? 'Trocar o contato vinculado' : 'Vincular ao cadastro de contatos');
-  const contactItem = (r: ChargeRow) => ({ label: contactLabel(r), icon: <Icon name="person" />, hidden: perms.readOnly || !contactLinks, onClick: () => setLinkingContact(r) });
+  const contactItem = (r: ChargeRow) => ({ label: contactLabel(r), icon: <Icon name="user" />, hidden: perms.readOnly || !contactLinks, onClick: () => setLinkingContact(r) });
   const efiColumns = [
     {
       key: 'name', header: 'Cliente', sortable: true,
@@ -240,18 +241,18 @@ export function ChargesList({ accountId, filters, onFilters, creating, setCreati
     }
     const share = `Olá! Segue o carnê de pagamento (${formatBRL(r.value)}): ${r.invoiceUrl ?? ''}`;
     return [
-      { label: 'Visualizar carnê', icon: <Icon name="open_in_new" />, onClick: () => openDetail(r) },
+      { label: 'Visualizar carnê', icon: <Icon name="external-link" />, onClick: () => openDetail(r) },
       { label: 'Detalhar', icon: <Icon name="search" />, onClick: () => openDetail(r) },
-      { label: 'Baixar PDF', icon: <Icon name="description" />, disabled: !r.printable, onClick: () => boletos([r], 'download') },
+      { label: 'Baixar PDF', icon: <Icon name="file-alt" />, disabled: !r.printable, onClick: () => boletos([r], 'download') },
       { label: 'Imprimir', icon: <Icon name="print" />, disabled: !r.printable, onClick: () => boletos([r], 'print') },
       contactItem(r),
       { separator: true },
-      { label: 'Replicar carnê', icon: <Icon name="content_copy" />, onClick: () => (setTemplate({ billingType: 'CARNET', value: r.value, installmentCount: r.carnet!.parcels, description: r.description }), setCreating(true)) },
-      { label: 'Cancelar carnê', icon: <Icon name="cancel" />, danger: true, hidden: !r.removable, onClick: () => askRemove([r]) },
+      { label: 'Replicar carnê', icon: <Icon name="copy" />, onClick: () => (setTemplate({ billingType: 'CARNET', value: r.value, installmentCount: r.carnet!.parcels, description: r.description }), setCreating(true)) },
+      { label: 'Cancelar carnê', icon: <Icon name="times-circle" />, danger: true, hidden: !r.removable, onClick: () => askRemove([r]) },
       { separator: true },
       { group: 'Compartilhar' },
-      { label: 'Enviar por e-mail', icon: <Icon name="mail" />, hidden: !r.removable, onClick: () => rowActions.setEmailFor({ path: `/financial/charges/carnets/${encodeURIComponent(r.carnet!.id)}/resend`, email: r.customerEmail }) },
-      { label: 'Compartilhar por WhatsApp', icon: <Icon name="chat_bubble" />, disabled: !r.invoiceUrl, onClick: () => openExternal(whatsAppLink(null, share)) },
+      { label: 'Enviar por e-mail', icon: <Icon name="envelope" />, hidden: !r.removable, onClick: () => rowActions.setEmailFor({ path: `/financial/charges/carnets/${encodeURIComponent(r.carnet!.id)}/resend`, email: r.customerEmail }) },
+      { label: 'Compartilhar por WhatsApp', icon: <Icon name="comment-alt" />, disabled: !r.invoiceUrl, onClick: () => openExternal(whatsAppLink(null, share)) },
     ];
   };
 
@@ -280,10 +281,10 @@ export function ChargesList({ accountId, filters, onFilters, creating, setCreati
                 disabled={sync.run.isPending}
                 onClick={runSync}
               >
-                <Icon name="refresh" className={sync.run.isPending ? 'animate-spin motion-reduce:animate-none' : undefined} />
+                <Icon name="sync-alt" className={sync.run.isPending ? 'animate-spin motion-reduce:animate-none' : undefined} />
               </IconButton>
             ) : (
-              <IconButton label="Atualizar com o provedor" variant="ghost" onClick={() => { fresh.current = true; refresh(); }}><Icon name="refresh" /></IconButton>
+              <IconButton label="Atualizar com o provedor" variant="ghost" onClick={() => { fresh.current = true; refresh(); }}><Icon name="sync-alt" /></IconButton>
             )}
           </div>
         </div>
@@ -296,20 +297,20 @@ export function ChargesList({ accountId, filters, onFilters, creating, setCreati
           selectingAll={allResults.loading}
           disabled={remove.isPending || !!bulkAction || !!bulkReview || perms.readOnly}
           actions={[
-            { label: 'Editar cobranças', icon: <Icon name="edit" />, hidden: efi, disabled: !chosen.some(row => row.editable), onClick: () => startReview('EDIT', row => row.editable) },
-            { label: 'Alterar vencimentos', icon: <Icon name="calendar_month" />, disabled: !chosen.some(row => row.removable && row.kind !== 'CARNET'), onClick: () => setBulkAction({ action: 'DUE_DATE', rows: [...chosen] }) },
-            { label: 'Emitir ou consultar notas fiscais', icon: <Icon name="receipt_long" />, hidden: !invoices, onClick: () => startReview('INVOICE', () => true) },
-            { label: 'Marcar como pagas', icon: <Icon name="check_circle" />, hidden: !efi, disabled: !chosen.some(row => row.removable && row.kind !== 'CARNET'), onClick: () => setBulkAction({ action: 'SETTLE', rows: [...chosen] }) },
-            { label: 'Adicionar anotação', icon: <Icon name="edit" />, hidden: !efi, onClick: () => setBulkAction({ action: 'NOTE', rows: [...chosen] }) },
-            { label: 'Enviar por e-mail', icon: <Icon name="mail" />, hidden: !efi, disabled: !chosen.some(row => row.removable), onClick: () => setBulkAction({ action: 'EMAIL', rows: [...chosen] }) },
-            { label: 'Compartilhar por WhatsApp', icon: <Icon name="chat_bubble" />, onClick: () => setBulkAction({ action: 'SHARE', rows: [...chosen] }) },
-            { label: 'Replicar carnês', icon: <Icon name="content_copy" />, hidden: !efi, disabled: !chosen.some(row => row.kind === 'CARNET'), onClick: () => startReview('REPLICATE', row => row.kind === 'CARNET') },
+            { label: 'Editar cobranças', icon: <Icon name="pencil" />, hidden: efi, disabled: !chosen.some(row => row.editable), onClick: () => startReview('EDIT', row => row.editable) },
+            { label: 'Alterar vencimentos', icon: <Icon name="calendar-alt" />, disabled: !chosen.some(row => row.removable && row.kind !== 'CARNET'), onClick: () => setBulkAction({ action: 'DUE_DATE', rows: [...chosen] }) },
+            { label: 'Emitir ou consultar notas fiscais', icon: <Icon name="receipt" />, hidden: !invoices, onClick: () => startReview('INVOICE', () => true) },
+            { label: 'Marcar como pagas', icon: <Icon name="check-circle" />, hidden: !efi, disabled: !chosen.some(row => row.removable && row.kind !== 'CARNET'), onClick: () => setBulkAction({ action: 'SETTLE', rows: [...chosen] }) },
+            { label: 'Adicionar anotação', icon: <Icon name="pencil" />, hidden: !efi, onClick: () => setBulkAction({ action: 'NOTE', rows: [...chosen] }) },
+            { label: 'Enviar por e-mail', icon: <Icon name="envelope" />, hidden: !efi, disabled: !chosen.some(row => row.removable), onClick: () => setBulkAction({ action: 'EMAIL', rows: [...chosen] }) },
+            { label: 'Compartilhar por WhatsApp', icon: <Icon name="comment-alt" />, onClick: () => setBulkAction({ action: 'SHARE', rows: [...chosen] }) },
+            { label: 'Replicar carnês', icon: <Icon name="copy" />, hidden: !efi, disabled: !chosen.some(row => row.kind === 'CARNET'), onClick: () => startReview('REPLICATE', row => row.kind === 'CARNET') },
             { label: 'Vincular a lançamentos', icon: <Icon name="link" />, hidden: !efi, disabled: !chosen.some(row => row.source === 'PROVIDER' && !row.installment && row.kind !== 'CARNET'), onClick: () => startReview('LINK', row => row.source === 'PROVIDER' && !row.installment && row.kind !== 'CARNET' && (row.removable || row.group === 'RECEIVED' || row.group === 'CONFIRMED')) },
             { separator: true },
             { label: 'Imprimir boletos', icon: <Icon name="print" />, disabled: !chosen.some((r) => r.printable), onClick: () => boletos(chosen, 'print') },
-            { label: 'Baixar boletos', icon: <Icon name="cloud_download" />, disabled: !chosen.some((r) => r.printable), onClick: () => boletos(chosen, 'download') },
+            { label: 'Baixar boletos', icon: <Icon name="cloud-download" />, disabled: !chosen.some((r) => r.printable), onClick: () => boletos(chosen, 'download') },
             { separator: true },
-            { label: 'Remover cobranças', icon: <Icon name="delete" />, danger: true, disabled: !chosen.some((r) => r.removable), onClick: () => askRemove(chosen) },
+            { label: 'Remover cobranças', icon: <Icon name="trash-alt" />, danger: true, disabled: !chosen.some((r) => r.removable), onClick: () => askRemove(chosen) },
           ]}
         />
         <Table
@@ -331,7 +332,7 @@ export function ChargesList({ accountId, filters, onFilters, creating, setCreati
               key: 'name', header: 'Nome', sortable: true,
               render: (r) => (
                 <span className="flex items-start gap-2">
-                  <Icon name="person" size="sm" className={cn('mt-0.5 shrink-0', r.group ? STATUS_COLOR[r.group] : 'text-muted-foreground')} />
+                  <Icon name="user" size="sm" className={cn('mt-0.5 shrink-0', r.group ? STATUS_COLOR[r.group] : 'text-muted-foreground')} />
                   <span className="min-w-0"><CustomerName r={r} />{(r.customerEmail || unlinked(r)) && <Sub>{[r.customerEmail, unlinked(r) ? 'Sem contato vinculado' : null].filter(Boolean).join(' · ')}</Sub>}</span>
                 </span>
               ),
@@ -352,7 +353,7 @@ export function ChargesList({ accountId, filters, onFilters, creating, setCreati
               render: (r) => (
                 <span className="flex items-center gap-2 whitespace-nowrap">
                   {date(r.dueDate)}
-                  <Icon name={r.group ? STATUS_ICON[r.group] : 'info'} size="sm" filled className={r.group ? STATUS_COLOR[r.group] : 'text-muted-foreground'} aria-label={r.statusLabel} />
+                  <Icon name={r.group ? STATUS_ICON[r.group] : 'info-circle'} size="sm" filled className={r.group ? STATUS_COLOR[r.group] : 'text-muted-foreground'} aria-label={r.statusLabel} />
                   {r.paymentDate && r.group && ['RECEIVED', 'CONFIRMED'].includes(r.group) && <span className="sr-only">pago em {date(r.paymentDate)}</span>}
                 </span>
               ),
@@ -362,13 +363,13 @@ export function ChargesList({ accountId, filters, onFilters, creating, setCreati
           ]}
           actions={(r) => efi ? (
             <Dropdown align="end" items={efiMenu(r)} trigger={(p) => (
-              <IconButton label={`Ações de ${r.customerName}`} variant="ghost" size="icon-sm" {...p} onClick={(e?: unknown) => { (e as { stopPropagation?: () => void } | undefined)?.stopPropagation?.(); p.onClick(); }}><Icon name="more_vert" /></IconButton>
+              <IconButton label={`Ações de ${r.customerName}`} variant="ghost" size="icon-sm" {...p} onClick={(e?: unknown) => { (e as { stopPropagation?: () => void } | undefined)?.stopPropagation?.(); p.onClick(); }}><Icon name="ellipsis-v" /></IconButton>
             )} />
           ) : (
             <>
               {!perms.readOnly && contactLinks && (
                 <IconButton label={contactLabel(r)} variant="ghost" size="icon-sm" onClick={() => setLinkingContact(r)}>
-                  <Icon name="person" />
+                  <Icon name="user" />
                 </IconButton>
               )}
               {invoices && <IconButton
@@ -376,25 +377,25 @@ export function ChargesList({ accountId, filters, onFilters, creating, setCreati
                 variant="ghost" size="icon-sm" onClick={() => setInvoicing(r)}
                 className={r.invoice && !['CANCELED', 'ERROR'].includes(r.invoice.status) ? 'text-primary-text' : undefined}
               >
-                <Icon name="receipt_long" />
+                <Icon name="receipt" />
               </IconButton>}
               <IconButton
                 label={r.editable ? 'Editar cobrança' : r.origin ? 'Edite pelo lançamento ou fatura de origem' : 'Somente cobranças em aberto podem ser editadas'}
                 variant="ghost" size="icon-sm" disabled={!r.editable} onClick={() => setEditing(r)}
               >
-                <Icon name="edit" />
+                <Icon name="pencil" />
               </IconButton>
               <IconButton label={r.printable ? 'Imprimir boleto' : 'Boleto indisponível'} variant="ghost" size="icon-sm" disabled={!r.printable} onClick={() => boletos([r], 'print')}>
                 <Icon name="print" />
               </IconButton>
               <IconButton label={r.removable ? 'Remover cobrança' : 'Cobranças pagas ou encerradas não podem ser removidas'} variant="ghost" size="icon-sm" disabled={!r.removable} onClick={() => askRemove([r])}>
-                <Icon name="delete" />
+                <Icon name="trash-alt" />
               </IconButton>
             </>
           )}
           empty={
             firstEmpty ? (
-              <EmptyState compact illustration="charges" title="Nenhuma cobrança emitida" action={<Button icon={<Icon name="add" />} onClick={() => setCreating(true)}>Adicionar cobrança</Button>} />
+              <EmptyState compact illustration="charges" title="Nenhuma cobrança emitida" action={<Button icon={<Icon name="plus" />} onClick={() => setCreating(true)}>Adicionar cobrança</Button>} />
             ) : (
               <EmptyState compact illustration="filter" title="Nenhuma cobrança encontrada" description="Verifique os filtros selecionados." />
             )

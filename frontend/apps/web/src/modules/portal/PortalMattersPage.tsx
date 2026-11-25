@@ -38,7 +38,7 @@ function OtherDocuments() {
         {q.data.map((doc) => (
           <li key={doc.id} className="min-w-0 border-l-3 border-border dark:border-accent pl-3 [overflow-wrap:anywhere]">
             <a href={`/api/v1/portal/documents/${doc.id}/download`} target="_blank" rel="noopener noreferrer" className="row">
-              {doc.kind === 'LINK' ? <Icon name="open_in_new" size="xs" aria-hidden /> : <Icon name="download" size="xs" aria-hidden />}
+              {doc.kind === 'LINK' ? <Icon name="external-link" size="xs" aria-hidden /> : <Icon name="download" size="xs" aria-hidden />}
               {doc.description}
             </a>
             <div className="text-sm text-muted-foreground">{date(doc.createdAt)}</div>
@@ -67,7 +67,7 @@ export default function PortalMattersPage() {
             <Card key={m.id} compact>
               <Link to={`/portal/matters/${m.id}`} data-slot="link" className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0 [overflow-wrap:anywhere]">
-                  <div className="text-sm font-normal text-primary-text">{m.title}</div>
+                  <div className="text-sm font-semibold text-primary-text">{m.title}</div>
                   <div className="text-sm text-muted-foreground">
                     Ficha {m.recordNumber} ·{' '}
                     {MATTER_TYPE_LABEL[m.type]}
@@ -79,7 +79,7 @@ export default function PortalMattersPage() {
                 </div>
                 <div className="row">
                   <Badge tone={m.status === 'ACTIVE' ? 'success' : 'neutral'}>{MATTER_STATUS_LABEL[m.status]}</Badge>
-                  <Icon name="chevron_right" size="sm" className="text-muted-foreground" aria-hidden />
+                  <Icon name="angle-right" size="sm" className="text-muted-foreground" aria-hidden />
                 </div>
               </Link>
             </Card>

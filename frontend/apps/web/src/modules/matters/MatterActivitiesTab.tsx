@@ -140,7 +140,7 @@ export function MatterActivitiesTab({
             <Dropdown
               align="end"
               trigger={(p) => (
-                <SectionAction icon="add" label="Adicionar atividade" {...p} />
+                <SectionAction icon="plus" label="Adicionar atividade" {...p} />
               )}
               items={types.map((t) => ({ label: ACTIVITY_TYPE_LABEL[t], onClick: () => onAdd(t) }))}
             />

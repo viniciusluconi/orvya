@@ -35,5 +35,5 @@ export { useDraftGuard, draftRegistry } from './components/drafts';
 
 export { FormErrorSummary } from './components/FormErrorSummary';
 
-export { MATERIAL_SYMBOLS, MATERIAL_SYMBOLS_FILLED, MATERIAL_SYMBOLS_SOURCE, type MaterialSymbolName } from './material-symbols';
-export { ICON_SIZES, type IconSize, type SemanticIconName } from './icons';
+export { ICON_GRID, ICON_PATHS, ICON_PATHS_FILLED } from './icon-paths';
+export { ICON_SIZES, type IconSize } from './icons';

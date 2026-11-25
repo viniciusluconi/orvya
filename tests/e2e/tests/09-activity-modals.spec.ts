@@ -141,15 +141,12 @@ test('lembrete fica no cabeçalho e as ações de edição e conclusão ficam no
     (window as any).__reminderUrls = [];
     window.open = (url) => { (window as any).__reminderUrls.push(String(url)); return null; };
   });
-  for (const [name, protocol] of [['WhatsApp Web', 'https:'], ['WhatsApp App (Windows)', 'whatsapp:']]) {
-    await reminder.click();
-    await expect(page.getByRole('menuitem', { name: 'WhatsApp Web', exact: true })).toBeVisible();
-    await expect(page.getByRole('menuitem', { name: 'WhatsApp App (Windows)', exact: true })).toBeVisible();
-    await page.getByRole('menuitem', { name, exact: true }).click();
-    const url = new URL(await page.evaluate(() => (window as any).__reminderUrls.at(-1)));
-    expect(url.protocol).toBe(protocol);
-    expect(url.searchParams.get('text')).toContain(`*Lembrete*\n\nTarefa: ${original.title}`);
-  }
+  // O clique abre direto a página do WhatsApp (wa.me), que oferece o app ou o WhatsApp Web; não há menu no Orvya.
+  await reminder.click();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  const url = new URL(await page.evaluate(() => (window as any).__reminderUrls.at(-1)));
+  expect(url.origin).toBe('https://wa.me');
+  expect(url.searchParams.get('text')).toContain(`*Lembrete*\n\nTarefa: ${original.title}`);
   await toolbar.getByRole('button', { name: 'Concluir', exact: true }).click();
   await page.getByRole('dialog', { name: 'Concluir tarefa' }).getByRole('button', { name: 'Concluir', exact: true }).click();
   // Concluir fecha o detalhe; a atividade reabre com a ação de reabrir.

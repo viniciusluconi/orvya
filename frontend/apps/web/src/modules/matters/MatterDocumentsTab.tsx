@@ -96,7 +96,7 @@ export function MatterDocumentsTab({
             <Dropdown
               align="end"
               trigger={(p) => (
-                <SectionAction icon="add" label="Adicionar documento" {...p} />
+                <SectionAction icon="plus" label="Adicionar documento" {...p} />
               )}
               items={[
                 { label: 'Arquivo', onClick: () => onAdd('DOCUMENT_FILE') },

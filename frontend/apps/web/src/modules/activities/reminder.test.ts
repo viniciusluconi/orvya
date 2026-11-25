@@ -24,15 +24,12 @@ it('monta a audiência com todas as partes por polo e campos opcionais preenchid
   ].join('\n'));
 });
 
-it('gera links distintos para Web e App preservando acentos, quebras e parâmetros', () => {
-  const message = activityReminderMessage(hearing);
-  for (const target of ['web', 'app'] as const) {
-    const url = new URL(activityReminderUrl(hearing, target));
-    expect(url.protocol).toBe(target === 'web' ? 'https:' : 'whatsapp:');
-    expect(url.host).toBe(target === 'web' ? 'web.whatsapp.com' : 'send');
-    expect(url.searchParams.get('text')).toBe(message);
-    expect(url.searchParams.has('phone')).toBe(false);
-  }
+it('gera um link do wa.me sem destinatário, preservando acentos, quebras e parâmetros', () => {
+  const url = new URL(activityReminderUrl(hearing));
+  expect(url.origin).toBe('https://wa.me');
+  expect(url.pathname).toBe('/');
+  expect(url.searchParams.get('text')).toBe(activityReminderMessage(hearing));
+  expect(url.searchParams.has('phone')).toBe(false);
 });
 
 it.each(['TASK', 'DEADLINE', 'EVENT', 'HEARING'] as const)('omite campos vazios em %s sem data', (type) => {

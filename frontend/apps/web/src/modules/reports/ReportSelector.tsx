@@ -5,9 +5,9 @@ import { APP_NAV_ICONS } from '@/layouts/navIcons';
 import { REPORT_GROUPS, REPORT_TABS, type ReportType } from './config';
 
 const reportIcons: Record<ReportType, IconName> = {
-  activities: 'checklist', matters: APP_NAV_ICONS.matters, contacts: APP_NAV_ICONS.contacts,
-  consultations: APP_NAV_ICONS.consultations, parties: 'group', values: 'attach_money',
-  'cash-flow': 'show_chart', charges: APP_NAV_ICONS.charges, statement: 'receipt_long',
+  activities: 'tasks', matters: APP_NAV_ICONS.matters, contacts: APP_NAV_ICONS.contacts,
+  consultations: APP_NAV_ICONS.consultations, parties: 'users', values: 'dollar-sign',
+  'cash-flow': 'chart-line', charges: APP_NAV_ICONS.charges, statement: 'receipt',
 };
 
 export function ReportSelector({ type, reports, children }: { type: ReportType; reports: (typeof REPORT_TABS)[number][]; children: ReactNode }) {

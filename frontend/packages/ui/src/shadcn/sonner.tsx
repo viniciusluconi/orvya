@@ -19,7 +19,7 @@ const Toaster = ({ toastOptions, ...props }: ToasterProps) => {
       theme={theme}
       className="toaster group"
       icons={{
-        // Status em 20 px (--icon-md), a altura da linha do texto, e preenchidos (FILL 1): a forma cheia identifica o
+        // Status em 20 px (--icon-md), a altura da linha do texto, e cheios (pacote Solid): a forma cheia identifica o
         // tipo do aviso de relance; o fechar segue os ícones junto de texto (18 px).
         success: (
           <CircleCheckIcon filled className="size-5" />

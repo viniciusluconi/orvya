@@ -55,7 +55,7 @@ describe('CopyButton', () => {
     render(<FeedbackProvider><CopyButton iconOnly text="0000.1111" label="Copiar linha digitável" message="Linha digitável copiada." /></FeedbackProvider>);
     const button = screen.getByRole('button', { name: 'Copiar linha digitável' });
     expect(button.getAttribute('aria-label')).toBe('Copiar linha digitável');
-    expect(button.querySelector('[data-symbol="content_copy"]')).toBeTruthy();
+    expect(button.querySelector('[data-symbol="copy"]')).toBeTruthy();
     vi.useFakeTimers({ shouldAdvanceTime: true });
     fireEvent.click(button);
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('0000.1111'));
@@ -63,7 +63,7 @@ describe('CopyButton', () => {
     expect(button.hasAttribute('data-copied')).toBe(true);
     expect(await screen.findByText('Linha digitável copiada.')).toBeTruthy();
     await act(async () => { vi.advanceTimersByTime(COPY_DONE_MS + 10); });
-    expect(button.querySelector('[data-symbol="content_copy"]')).toBeTruthy();
+    expect(button.querySelector('[data-symbol="copy"]')).toBeTruthy();
     expect(button.hasAttribute('data-copied')).toBe(false);
   });
 

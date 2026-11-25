@@ -8,7 +8,7 @@ export const Toolbar = () => {
   const [types, setTypes] = useState<string[]>([]);
   return (
     <div className="page-toolbar">
-      <MultiSelectFilter icon={<Icon name="person" size={18} />} label="Responsável" title="Responsáveis" value={people} onChange={setPeople} options={[{ value: 'ana', label: 'Ana Lima' }, { value: 'joao', label: 'João Pereira' }, { value: 'marina', label: 'Marina Costa' }]} />
+      <MultiSelectFilter icon={<Icon name="user" size={18} />} label="Responsável" title="Responsáveis" value={people} onChange={setPeople} options={[{ value: 'ana', label: 'Ana Lima' }, { value: 'joao', label: 'João Pereira' }, { value: 'marina', label: 'Marina Costa' }]} />
       <MultiSelectFilter label="Tipos" title="Tipos" value={types} onChange={setTypes} options={TYPES} />
     </div>
   );

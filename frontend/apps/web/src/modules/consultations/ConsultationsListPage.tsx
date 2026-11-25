@@ -93,7 +93,7 @@ export default function ConsultationsListPage() {
           illustration="consultations"
           title="Agilize e organize seus atendimentos"
           description="Registre as conversas com clientes e vincule documentos e atividades."
-          action={<Button icon={<Icon name="add" />} onClick={add}>Adicionar atendimento</Button>}
+          action={<Button icon={<Icon name="plus" />} onClick={add}>Adicionar atendimento</Button>}
           learnMore={<a href="/app/support">Saiba mais sobre o módulo de atendimentos</a>}
         />
       </>

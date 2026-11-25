@@ -41,7 +41,7 @@ export function BillingTab({ t }: { t: TenantDetail }) {
   const s = t.subscription;
   const cols: Column<InvoiceRow>[] = [
     { key: 'due', header: 'Vencimento', width: COLUMN_WIDTH.date, render: (i) => <span className={i.status === 'OVERDUE' ? 'text-destructive' : undefined}>{date(i.dueDate)}</span> },
-    { key: 'desc', header: 'Descrição', render: (i) => <span>{i.description ?? '—'} {i.kind !== 'SUBSCRIPTION' && <Badge tone="info">{INVOICE_KIND_LABEL[i.kind] ?? i.kind}</Badge>}</span> },
+    { key: 'desc', header: 'Descrição', render: (i) => <span><span className="font-semibold">{i.description ?? '—'}</span> {i.kind !== 'SUBSCRIPTION' && <Badge tone="info">{INVOICE_KIND_LABEL[i.kind] ?? i.kind}</Badge>}</span> },
     { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (i) => money(i.value) },
     { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (i) => <StatusBadge status={i.status} kind="invoice" /> },
     { key: 'type', header: 'Forma', width: COLUMN_WIDTH.short, render: (i) => invoiceBillingTypeLabel(i.billingType, s?.billingType) },

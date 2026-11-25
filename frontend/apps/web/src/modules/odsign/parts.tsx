@@ -46,7 +46,7 @@ export function StatusCell({ e }: { e: Pick<EnvelopeItem, 'status' | 'statusLabe
   const label = e.statusLabel || STATUS_LABEL[e.status] || e.status;
   return (
     <Badge tone={STATUS_TONE[e.status] ?? 'neutral'}>
-      <Icon name={STATUS_ICON[e.status] ?? 'info'} filled aria-hidden />
+      <Icon name={STATUS_ICON[e.status] ?? 'info-circle'} filled aria-hidden />
       {label}
     </Badge>
   );
@@ -210,7 +210,7 @@ export function OdsignAppLink({ url, children }: { url: string; children: string
   return (
     <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary-text hover:underline">
       {children}
-      <Icon name="open_in_new" size="xs" aria-hidden />
+      <Icon name="external-link" size="xs" aria-hidden />
     </a>
   );
 }

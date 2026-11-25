@@ -115,7 +115,7 @@ export function ReconciliationTab() {
       <p className="mt-0 mb-4 text-sm text-muted-foreground">Conferência diária com os provedores (03:00 e 03:30); o que não se corrige sozinho aparece aqui.</p>
       {perms.canBilling && <div className="mb-4 flex justify-end"><div className="row">
               <Select aria-label="O que conferir" value={scope} onChange={(e) => setScope(e.target.value as 'PLATFORM')} options={[{ value: 'PLATFORM', label: 'Assinaturas do Orvya' }, { value: 'TENANTS', label: 'Cobranças dos escritórios' }]} className="w-56" />
-              <Button icon={<Icon name="play_arrow" />} loading={run.isPending} onClick={() => run.mutate()}>
+              <Button icon={<Icon name="play" />} loading={run.isPending} onClick={() => run.mutate()}>
                 Conferir agora
               </Button>
             </div></div>}

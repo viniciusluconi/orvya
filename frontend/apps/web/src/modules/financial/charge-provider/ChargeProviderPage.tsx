@@ -446,12 +446,12 @@ export function ChargeProviderSettings({ accountId: id, embedded = false }: { ac
             {test &&
               (test.ok ? (
                 <span className="row">
-                  <Icon name="check_circle" size="sm" /> {efi ? 'Conectado — credenciais válidas' : `Conectado — Wallet ${test.walletId ?? '—'}`}
+                  <Icon name="check-circle" size="sm" /> {efi ? 'Conectado — credenciais válidas' : `Conectado — Wallet ${test.walletId ?? '—'}`}
                   {test.balance !== undefined && test.balance !== null && <span className="muted">· saldo disponível {formatBRL(test.balance)}</span>}
                 </span>
               ) : (
                 <span className="row">
-                  <Icon name="cancel" size="sm" /> {test.error ?? 'Falha na conexão.'}
+                  <Icon name="times-circle" size="sm" /> {test.error ?? 'Falha na conexão.'}
                 </span>
               ))}
           </div>

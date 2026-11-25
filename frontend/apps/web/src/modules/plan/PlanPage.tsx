@@ -294,7 +294,7 @@ export default function PlanPage() {
           (current.status !== 'TRIAL' || current.cancelAt || current.pendingPlan || current.pendingCycle) && (
             <Card
               title="Sua assinatura"
-              icon={<Icon name="stars_2" />}
+              icon={<Icon name="stars" />}
               action={<StatusBadge kind="subscription" status={current.status} />}
             >
               <div className="grid gap-5 border-b pb-5 sm:grid-cols-3">
@@ -422,7 +422,7 @@ export default function PlanPage() {
                 {subscribed && !current.isComplimentary && (
                   <Button
                     variant="outline"
-                    icon={<Icon name="credit_card" />}
+                    icon={<Icon name="credit-card" />}
                     disabled={busy}
                     onClick={() => setPaymentOpen(true)}
                   >
@@ -570,7 +570,7 @@ export default function PlanPage() {
                     header: 'Descrição',
                     render: (r) => (
                       <div className="max-w-80">
-                        <span className="font-normal">
+                        <span className="font-semibold">
                           {r.description ?? INVOICE_KIND_LABEL[r.kind] ?? r.kind}
                         </span>
                         {r.failureReason && (

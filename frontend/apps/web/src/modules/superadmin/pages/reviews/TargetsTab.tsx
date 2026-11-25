@@ -43,7 +43,7 @@ export function TargetsTab({ catalog, loading, onOpen }: { catalog?: ReviewCatal
       key: 'target', header: 'Alvo', width: '100%',
       render: (t) => (
         <div className="min-w-0 lg:min-w-64">
-          <p className="m-0">{t.name}</p>
+          <p className="m-0 font-semibold">{t.name}</p>
           <p className="m-0 max-w-xl text-xs text-muted-foreground">{t.scope}</p>
         </div>
       ),

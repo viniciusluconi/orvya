@@ -57,11 +57,11 @@ function RecipientRow({ r, e, links }: { r: EnvelopeRecipient; e: EnvelopeDetail
         {r.phone && r.channel !== 'email' ? (
           <span className="flex items-center gap-1.5"><Icon name={r.channel ? CHANNEL_ICON[r.channel] : 'sms'} size="xs" aria-hidden />{formatPhone(r.phone)}<span className="text-xs text-muted-foreground">{via?.label}</span></span>
         ) : r.email ? (
-          <span className="flex min-w-0 items-center gap-1.5"><Icon name="mail" size="xs" aria-hidden /><span className="min-w-0 [overflow-wrap:anywhere]">{r.email}</span></span>
+          <span className="flex min-w-0 items-center gap-1.5"><Icon name="envelope" size="xs" aria-hidden /><span className="min-w-0 [overflow-wrap:anywhere]">{r.email}</span></span>
         ) : null}
         {r.authMethod && (
           <span className="flex flex-wrap items-center gap-1.5">
-            <Icon name={r.authMethod ? AUTH_METHOD_ICON[r.authMethod] : 'verified_user'} size="xs" aria-hidden />
+            <Icon name={r.authMethod ? AUTH_METHOD_ICON[r.authMethod] : 'shield-check'} size="xs" aria-hidden />
             {r.authLabel ?? method?.label}
             {r.authMethod && r.phone && r.channel === 'email' && (r.authMethod === 'sms' || r.authMethod === 'whatsapp') && <span className="text-muted-foreground">· {formatPhone(r.phone)}</span>}
           </span>
@@ -77,7 +77,7 @@ function RecipientRow({ r, e, links }: { r: EnvelopeRecipient; e: EnvelopeDetail
         {r.privateMessage && <span className="text-xs text-muted-foreground">Mensagem privada: {r.privateMessage}</span>}
         {r.contact && (
           <span className="flex items-center gap-1.5 text-xs">
-            <Icon name="person" size="xs" aria-hidden />
+            <Icon name="user" size="xs" aria-hidden />
             <Link to={`/app/contacts/${r.contact.id}/data`} className="text-primary-text hover:underline">{r.contact.name}</Link>
           </span>
         )}
@@ -89,7 +89,7 @@ function RecipientRow({ r, e, links }: { r: EnvelopeRecipient; e: EnvelopeDetail
         )}
         {links && e.signedDocument && (
           <span className="flex items-center gap-1.5 text-xs">
-            <Icon name="description" size="xs" aria-hidden />
+            <Icon name="file-alt" size="xs" aria-hidden />
             <Link to={`/app/documents/${e.signedDocument.id}/edit`} className="text-primary-text hover:underline">{e.signedDocument.description}</Link>
           </span>
         )}
@@ -149,7 +149,7 @@ function HistoryTab({ e }: { e: EnvelopeDetail }) {
         count={chosen.length}
         onClear={() => setSelected([])}
         actions={[
-          { label: 'Copiar eventos', icon: <Icon name="content_copy" />, onClick: copyEvents },
+          { label: 'Copiar eventos', icon: <Icon name="copy" />, onClick: copyEvents },
           { label: 'Exportar CSV', icon: <Icon name="download" />, onClick: exportEvents },
         ]}
       />

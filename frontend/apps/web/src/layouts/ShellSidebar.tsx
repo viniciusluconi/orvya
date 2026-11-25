@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { Counter, HEADER_LOGO_OFFSET, IconButton, Logo, SIDEBAR_LOGO_WIDTH, useOverlayFocus, useModalNavigation } from '@orvya/ui';
 import { MobileMenuButton, MobileNavigation } from './MobileNavigation';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { DARK_MODE_ENABLED } from '@/lib/theme';
 import { Menu } from '@orvya/ui/icons';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarProvider, SidebarTrigger, useSidebar } from '@orvya/ui/shadcn/sidebar';
 import { closeButtonClass, cn } from '@orvya/ui/lib/utils';
@@ -109,7 +110,7 @@ export function ShellSidebar({ id, label, home = '/app/workspace', homeLabel = '
   useOverlayFocus({ open: navigation.state.active, content: nav, onClose: close, modal: true });
   const content = <>
     <SidebarContent className="gap-3 px-0 pt-1 pb-4 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:[&_[data-sidebar=menu-button]>span:not([data-slot=icon],[data-slot=nav-badge])]:sr-only group-data-[collapsible=icon]:[&_[data-sidebar=menu-button]]:mx-auto">{children}</SidebarContent>
-    {isMobile && <div className="flex items-center justify-between px-4 py-2 text-sm"><span>Modo escuro</span><ThemeToggle /></div>}
+    {isMobile && DARK_MODE_ENABLED && <div className="flex items-center justify-between px-4 py-2 text-sm"><span>Modo escuro</span><ThemeToggle /></div>}
     {notice}
     {footer && <SidebarFooter className="p-0 group-data-[collapsible=icon]:hidden">{footer}</SidebarFooter>}
   </>;

@@ -34,7 +34,7 @@ async function openAdd(p: Page, item: keyof typeof COLORS) {
 test('cada tipo abre o modal sem borda colorida e com os campos do doc 01', async () => {
   await page.goto('/app/workspace');
   const fields: Record<keyof typeof COLORS, string[]> = {
-    Tarefa: ['Título da tarefa', 'Lista de tarefas', 'Prioridade', 'Observações', "Quadro do CRM"],
+    Tarefa: ['Título da tarefa', 'Lista de tarefas', 'Prioridade', 'Observações'],
     Evento: ['Título do evento', 'Data de início', 'Hora de início', 'Endereço ou local', 'Modalidade'],
     Prazo: ['Título do prazo', 'Data limite', 'Processo'],
     Audiência: ['Título da audiência', 'Data da audiência', 'Fórum', 'Sala do fórum', 'Processo'],

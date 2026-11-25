@@ -1,12 +1,13 @@
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import { ICONS, MATERIAL_SYMBOLS, MATERIAL_SYMBOLS_FILLED, MATERIAL_SYMBOLS_SOURCE } from '@orvya/ui';
+import { ICON_GRID, ICON_PATHS, ICON_PATHS_FILLED } from '@orvya/ui';
+import { ALWAYS_SOLID } from '@orvya/ui/icons';
 import { NOTICE_ICONS } from '@orvya/shared';
 
 /**
- * Cobertura do mapa de ícones: todo nome passado a `<Icon name>` (literal, ternário, mapa local
- * como TOAST_ICON ou lista tipada com IconName) precisa existir em ICONS, senão a tela cai no ícone
- * de fallback.
+ * Cobertura do catálogo de ícones: todo nome passado a `<Icon name>` (literal, ternário, mapa local
+ * como TOAST_ICON ou lista tipada com IconName) precisa existir em ICON_PATHS, senão a tela cai no
+ * ícone de fallback.
  */
 // Fontes lidos pelo Vite (sem APIs do Node, que não fazem parte dos tipos do app).
 const sources: Record<string, string> = {
@@ -54,9 +55,13 @@ const values = (node: ts.Expression, scope: Map<string, ts.Expression>, seen = n
   return [];
 };
 
+// Atalhos de @orvya/ui/icons (ChevronDown, CircleCheckIcon…) e o ícone de cada um.
+const ADAPTERS = new Map(Object.entries(sources).filter(([file]) => file.endsWith('/packages/ui/src/icons.tsx'))
+  .flatMap(([, text]) => [...text.matchAll(/^export const (\w+) = icon\('([a-z0-9-]+)'\);$/gm)].map((match) => [match[1], match[2]] as const)));
+
 function collect() {
   const used = new Map<string, Set<string>>();
-  // Nomes exibidos com `filled`, que precisam da variante preenchida (FILL 1) do símbolo.
+  // Nomes exibidos com `filled`, que precisam do desenho cheio em ICON_PATHS_FILLED.
   const filled = new Map<string, Set<string>>();
   const unresolved: string[] = [];
   const add = (name: string, where: string, isFilled = false) => {
@@ -64,7 +69,7 @@ function collect() {
     if (isFilled) filled.set(name, (filled.get(name) ?? new Set()).add(where));
   };
   for (const [file, text] of Object.entries(sources)) {
-    if (!/\bIcon\b|\bIconName\b/.test(text)) continue;
+    if (!/\bIcon\b|\bIconName\b|\bfilled\b/.test(text)) continue;
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
     const where = (node: ts.Node) => `${file.replace(/^(\.\.\/)+/, '')}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`;
     const declarations = new Map<string, ts.Expression>();
@@ -86,22 +91,25 @@ function collect() {
         // Listas e mapas tipados com IconName contam como nomes usados.
         if (node.type && /\bIconName\b/.test(node.type.getText())) values(node.initializer, declarations).forEach((name) => add(name, where(node)));
       }
-      if ((ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) && node.tagName.getText() === 'Icon') {
-        // `filled`, `filled={cond}` ou `filled={true}` pedem a variante preenchida; só `filled={false}` dispensa.
+      if (ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) {
+        const tag = node.tagName.getText();
+        // `filled`, `filled={cond}` ou `filled={true}` pedem o desenho cheio; só `filled={false}` dispensa.
         const isFilled = node.attributes.properties.some((attribute) => ts.isJsxAttribute(attribute) && attribute.name.getText() === 'filled'
           && !(attribute.initializer && ts.isJsxExpression(attribute.initializer) && attribute.initializer.expression?.kind === ts.SyntaxKind.FalseKeyword));
-        for (const attribute of node.attributes.properties) {
-          if (!ts.isJsxAttribute(attribute) || attribute.name.getText() !== 'name' || !attribute.initializer) continue;
-          if (ts.isStringLiteral(attribute.initializer)) add(attribute.initializer.text, where(attribute), isFilled);
-          else if (ts.isJsxExpression(attribute.initializer) && attribute.initializer.expression) pending.push({ node: attribute.initializer.expression, at: where(attribute), isFilled });
-        }
+        if (tag === 'Icon') {
+          for (const attribute of node.attributes.properties) {
+            if (!ts.isJsxAttribute(attribute) || attribute.name.getText() !== 'name' || !attribute.initializer) continue;
+            if (ts.isStringLiteral(attribute.initializer)) add(attribute.initializer.text, where(attribute), isFilled);
+            else if (ts.isJsxExpression(attribute.initializer) && attribute.initializer.expression) pending.push({ node: attribute.initializer.expression, at: where(attribute), isFilled });
+          }
+        } else if (isFilled && ADAPTERS.has(tag)) add(ADAPTERS.get(tag)!, where(node), true);
       }
       ts.forEachChild(node, visit);
     };
     visit(source);
     for (const { node, at, isFilled } of pending) {
       // NoticeInput.icon vem de um enum Zod importado; conferir todos os nomes
-      // desse enum em ICONS em vez de tratar o contrato como expressão livre.
+      // desse enum em ICON_PATHS em vez de tratar o contrato como expressão livre.
       const noticeIcon = file.endsWith('/components/GlobalNoticeBanner.tsx') && node.getText() === 'notice.icon';
       const literals = noticeIcon ? Object.keys(NOTICE_ICONS) : values(node, declarations).concat(ts.isIdentifier(node) ? parameterValues.get(node.text) ?? [] : []);
       const found = literals.length ? literals : typedValues(file, node);
@@ -113,39 +121,44 @@ function collect() {
   return { used, filled, unresolved };
 }
 
-describe('mapa de ícones Material Symbols Rounded', () => {
+describe('catálogo de ícones do app', () => {
   const { used, filled, unresolved } = collect();
 
   it('encontra os nomes usados no repositório', () => {
     expect(used.size).toBeGreaterThan(50);
     // Literal em ternário e lista tipada com IconName (StyleguidePage) também entram na varredura.
-    expect([...used.keys()]).toEqual(expect.arrayContaining(['undo', 'check', 'tune']));
+    expect([...used.keys()]).toEqual(expect.arrayContaining(['undo', 'check', 'sliders-h']));
     expect(unresolved).toEqual([]);
   });
 
   it('cobre todos os nomes passados a <Icon name>', () => {
-    const missing = [...used].filter(([name]) => !(name in ICONS)).map(([name, where]) => `${name} (${[...where].join(', ')})`);
+    const missing = [...used].filter(([name]) => !(name in ICON_PATHS)).map(([name, where]) => `${name} (${[...where].join(', ')})`);
     expect(missing).toEqual([]);
   });
 
-  it('aponta cada nome para um símbolo do catálogo, no Material Symbols Rounded de tamanho óptico 24', () => {
-    for (const [name, symbol] of Object.entries(ICONS)) expect(symbol in MATERIAL_SYMBOLS, name).toBe(true);
-    // Desenhos compactados pelo gerador: coordenadas inteiras da grade de 960, só com os comandos M, L, H, V, Q, T e Z.
-    for (const [name, d] of [...Object.entries(MATERIAL_SYMBOLS), ...Object.entries(MATERIAL_SYMBOLS_FILLED)]) expect(d, name).toMatch(/^[Mm][MmLlHhVvQqTtZz0-9 -]+$/);
-    expect(MATERIAL_SYMBOLS_SOURCE).toMatchObject({ family: 'Material Symbols Rounded', axes: { FILL: 0, wght: 200, GRAD: 200, opsz: 24 }, exceptions: { close: { wght: 400, GRAD: 0 }, search: { wght: 600, GRAD: 0 } } });
-    expect(MATERIAL_SYMBOLS_SOURCE.version).toMatch(/^v\d+$/);
-    // Tamanho óptico 24 (o padrão), e não o 20, de traço fino e glifo pequeno nos 16–20 px da interface, nem o 48 dos
-    // pacotes npm. Com o peso 200 e o GRAD 200 (desde 25/11/2026), o traço do "+" tem 66 unidades da grade de 960 (de
-    // -448 a -514) e as pontas continuam arredondadas (q).
-    expect(MATERIAL_SYMBOLS.add).toBe('M447-448H241q-13 0-23-10T208-481q0-14 10-23Q228-514 241-514h206v-206q0-13 10-23t23-10q14 0 23 10Q513-733 513-720v206h206q14 0 23 10t10 23q0 14-10 23Q733-448 719-448H513v206q0 14-10 23T480-209q-14 0-23-10Q447-228 447-242v-206Z');
-    expect(MATERIAL_SYMBOLS.keyboard_arrow_down).toBe('M464-375q-7-3-15-10L270-565q-10-9-10-23-1-13 10-23 10-11 23-11 13 0 23 11L481-446l165-165q9-10 23-10 13-1 23 10 11 10 11 23 0 13-11 23L513-385q-8 7-15 10-8 3-17 3t-17-3Z');
+  it('tem o desenho cheio de todo ícone exibido com filled', () => {
+    const missing = [...filled].filter(([name]) => !(name in ICON_PATHS_FILLED)).map(([name, where]) => `${name} (${[...where].join(', ')})`);
+    expect(missing).toEqual([]);
+    // Literais, ternários e atalhos (como CircleCheckIcon filled nos toasts) entram na varredura.
+    expect([...filled.keys()]).toEqual(expect.arrayContaining(['star', 'star-half-alt', 'thumbs-up', 'check-circle', 'info-circle']));
+    for (const name of Object.keys(ICON_PATHS_FILLED)) expect(name in ICON_PATHS, name).toBe(true);
+    // Os sempre cheios (X, check e reticências verticais) têm o desenho do pacote Solid.
+    expect([...ALWAYS_SOLID]).toEqual(expect.arrayContaining(['times', 'check', 'ellipsis-v']));
+    for (const name of ALWAYS_SOLID) expect(name in ICON_PATHS_FILLED, name).toBe(true);
   });
 
-  it('tem a variante preenchida de todo ícone exibido com filled', () => {
-    const missing = [...filled].filter(([name]) => !((ICONS as Record<string, string>)[name] in MATERIAL_SYMBOLS_FILLED)).map(([name, where]) => `${name} (${[...where].join(', ')})`);
-    expect(missing).toEqual([]);
-    expect([...filled.keys()]).toEqual(expect.arrayContaining(['star', 'star_half']));
-    for (const name of Object.keys(ICONS).filter((name) => name.endsWith('_filled'))) expect(ICONS[name as keyof typeof ICONS] in MATERIAL_SYMBOLS_FILLED, name).toBe(true);
+  it('guarda cada desenho na grade quadrada de 640, como o gerador converte', () => {
+    expect(ICON_GRID).toBe(640);
+    // Nomes dos arquivos dos pacotes (com ph- no Phosphor e fl- no Fluent) e desenhos convertidos por
+    // packages/ui/scripts/icons.mjs: só M, l, h, v, c, s, q, a e z, com uma casa decimal.
+    for (const [name, d] of [...Object.entries(ICON_PATHS), ...Object.entries(ICON_PATHS_FILLED)]) {
+      expect(name).toMatch(/^(?:ph-|fl-)?[a-z0-9]+(?:-[a-z0-9]+)*$/);
+      expect(d, name).toMatch(/^M[Mlhvcsqaz0-9 .-]+$/);
+      expect(d, name).not.toMatch(/\.\d{2}/);
+    }
+    // Na escala original (512 de altura) e centrado na caixa: o "+" de 384 de largura vai de 136 a 504.
+    expect(ICON_PATHS.plus).toBe('M504 296c4.4 0 8 3.6 8 8v32c0 4.4-3.6 8-8 8h-160v160c0 4.4-3.6 8-8 8h-32c-4.4 0-8-3.6-8-8v-160h-160c-4.4 0-8-3.6-8-8v-32c0-4.4 3.6-8 8-8h160v-160c0-4.4 3.6-8 8-8h32c4.4 0 8 3.6 8 8v160h160z');
+    expect(ICON_PATHS['angle-down']).toBe('M311.5 390.9l-116-117.8c-4.7-4.7-4.7-12.3 0-17l7.1-7.1c4.7-4.7 12.3-4.7 17 0l100.4 102.3 100.4-102.2c4.7-4.7 12.3-4.7 17 0l7.1 7.1c4.7 4.7 4.7 12.3 0 17l-116 117.8c-4.7 4.6-12.3 4.6-17-0.1z');
   });
 
   it('desenha os ícones em SVG embutido, sem lucide-react nem fonte de ícones', () => {
@@ -153,6 +166,6 @@ describe('mapa de ícones Material Symbols Rounded', () => {
     const ui = JSON.parse(ts.sys.readFile(`${cwd}/../../packages/ui/package.json`)!);
     expect(ui.dependencies['lucide-react']).toBeUndefined();
     const css = ts.sys.readFile(`${cwd}/../../packages/ui/icons.css`)!;
-    expect(css).not.toMatch(/@font-face|Font Awesome/);
+    expect(css).not.toMatch(/@font-face/);
   });
 });

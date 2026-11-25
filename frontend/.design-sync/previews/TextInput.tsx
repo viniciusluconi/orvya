@@ -10,13 +10,13 @@ export const Default = () => (
 export const WithIcon = () => (
   <div className="flex w-80 flex-col gap-3">
     <TextInput icon={<Icon name="search" />} iconPosition="left" placeholder="Pesquisar clientes" />
-    <TextInput icon={<Icon name="mail" />} iconPosition="right" placeholder="nome@escritorio.com.br" />
+    <TextInput icon={<Icon name="envelope" />} iconPosition="right" placeholder="nome@escritorio.com.br" />
   </div>
 );
 
 export const ClickableIcon = () => (
   <div className="w-80">
-    <TextInput icon={<Icon name="calendar_month" />} onIconClick={() => undefined} iconLabel="Abrir calendário" placeholder="dd/mm/aaaa" />
+    <TextInput icon={<Icon name="calendar-alt" />} onIconClick={() => undefined} iconLabel="Abrir calendário" placeholder="dd/mm/aaaa" />
   </div>
 );
 

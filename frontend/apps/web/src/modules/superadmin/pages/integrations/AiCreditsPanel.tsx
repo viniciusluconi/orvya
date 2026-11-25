@@ -153,7 +153,7 @@ export function AiCreditsPanel() {
               </div>
               {!ro && (
                 <IconButton label="Remover o pacote" variant="ghost" onClick={() => setPacks((list) => list.filter((_, j) => j !== i))}>
-                  <Icon name="delete" />
+                  <Icon name="trash-alt" />
                 </IconButton>
               )}
             </div>

@@ -36,7 +36,10 @@ export function activityReminderMessage(activity: ReminderActivity): string {
   return lines.join('\n');
 }
 
-export function activityReminderUrl(activity: ReminderActivity, target: 'web' | 'app'): string {
-  const base = target === 'web' ? 'https://web.whatsapp.com/send' : 'whatsapp://send';
-  return `${base}?text=${encodeURIComponent(activityReminderMessage(activity))}`;
+/**
+ * Link do WhatsApp com o lembrete e sem destinatário (`wa.me/?text=`): a página do próprio WhatsApp oferece abrir o app
+ * instalado ou o WhatsApp Web, e lá a pessoa escolhe a conversa.
+ */
+export function activityReminderUrl(activity: ReminderActivity): string {
+  return `https://wa.me/?text=${encodeURIComponent(activityReminderMessage(activity))}`;
 }

@@ -29,7 +29,7 @@ export function MatterConsultations({ matterId, onAdd }: { matterId: string; onA
       title="Atendimentos"
       action={
         !perms.readOnly && (
-          <SectionAction icon="add" label="Adicionar atendimento" onClick={onAdd} />
+          <SectionAction icon="plus" label="Adicionar atendimento" onClick={onAdd} />
         )
       }
     >

@@ -44,7 +44,7 @@ function StatusList({ items, empty }: { items: ServiceStatus[]; empty: string })
           <>
             <StatusDot tone={STATUS_TONE[item.status]} label={STATUS_LABEL[item.status]} />
             <span className="min-w-0 flex-1">
-              <span className="block text-sm">{item.label}</span>
+              <span className="block text-sm font-semibold">{item.label}</span>
               <span className="block truncate text-xs text-muted-foreground">{item.detail}</span>
             </span>
             {item.link && <ChevronRight size="sm" aria-hidden className="shrink-0 text-muted-foreground" />}

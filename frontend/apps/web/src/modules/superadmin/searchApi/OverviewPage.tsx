@@ -68,7 +68,7 @@ export default function OverviewPage() {
     {
       key: 'court',
       header: 'Tribunal',
-      render: (r) => <Link to={`${BASE}/tribunais/${r.slug}`} className="text-foreground no-underline hover:underline">{r.label}</Link>,
+      render: (r) => <Link to={`${BASE}/tribunais/${r.slug}`} className="font-semibold text-foreground no-underline hover:underline">{r.label}</Link>,
     },
     { key: 'system', header: 'Sistema', width: COLUMN_WIDTH.short, render: (r) => r.systemLabel },
     { key: 'status', header: 'Situação', width: COLUMN_WIDTH.status, render: (r) => <span title={r.message}><Status value={r.status} /></span> },

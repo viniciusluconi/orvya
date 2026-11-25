@@ -55,7 +55,7 @@ export default function SecurityTab() {
           <Button
             variant="destructive"
             size="sm"
-            icon={<Icon name="logout" />}
+            icon={<Icon name="sign-out" />}
             // A lista só mostra as sessões abertas neste escritório, mas a ação também encerra as dos membros paradas em
             // outro escritório (voltariam pela troca de escritório): não depende de haver outra sessão na lista.
             disabled={!q.data}
@@ -75,7 +75,7 @@ export default function SecurityTab() {
           loading={q.isLoading} error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
           rowKey={(r) => r.id}
           columns={[
-            { key: 'user', header: 'Usuário', width: COLUMN_WIDTH.primary, render: (r) => <div><div>{r.userName} {r.current && <Badge tone="success">Você</Badge>}</div><Sub>{r.email}</Sub></div> },
+            { key: 'user', header: 'Usuário', width: COLUMN_WIDTH.primary, render: (r) => <div><div><span className="font-semibold">{r.userName}</span> {r.current && <Badge tone="success">Você</Badge>}</div><Sub>{r.email}</Sub></div> },
             { key: 'device', header: 'Dispositivo', render: (r) => describeUserAgent(r.userAgent) },
             { key: 'ip', header: 'IP', width: COLUMN_WIDTH.code, render: (r) => r.ip ?? '—' },
             { key: 'last', header: 'Último acesso', width: COLUMN_WIDTH.dateTime, render: (r) => <Tooltip content={dateTime(r.lastSeenAt)}><span>{relative(r.lastSeenAt)}</span></Tooltip> },

@@ -359,7 +359,6 @@ export default function MatterDetailPage() {
     { label: 'Atendimento', onClick: () => add('CONSULTATION') },
     { separator: true },
     { label: 'Documento', onClick: () => add('DOCUMENT_FILE') },
-    { label: 'Link', onClick: () => add('DOCUMENT_LINK') },
     { separator: true, hidden: isCase || !canChange },
     { label: 'Recurso', onClick: () => add('APPEAL'), hidden: isCase || !canChange },
     { label: 'Desdobramento', onClick: () => add('INCIDENT'), hidden: isCase || !canChange },
@@ -410,7 +409,7 @@ export default function MatterDetailPage() {
                       title="Abrir no tribunal"
                       className="relative inline-flex size-4 items-center justify-center text-muted-foreground hover:text-foreground pointer-coarse:before:absolute pointer-coarse:before:-inset-1.5"
                     >
-                      <Icon name="open_in_new" size="xs" />
+                      <Icon name="external-link" size="xs" />
                     </a>
                   )}
                 </span>
@@ -435,7 +434,7 @@ export default function MatterDetailPage() {
           actions={
           <>
             {!perms.readOnly && (
-              <Button variant="outline" icon={<Icon name="edit_document" />} onClick={() => add('DOCUMENT_STANDARD')}>
+              <Button variant="outline" icon={<Icon name="file-edit" />} onClick={() => add('DOCUMENT_STANDARD')}>
                 Gerar documento
               </Button>
             )}
@@ -460,7 +459,7 @@ export default function MatterDetailPage() {
                     moreActions.current = el;
                   }}
                 >
-                  <Icon name="more_vert" />
+                  <Icon name="ellipsis-v" />
                 </IconButton>
               )}
               items={menu}

@@ -103,7 +103,7 @@ export function WhatsAppOverview({ overview: o, onTab }: { overview: Overview; o
       key: 'number', header: 'Número',
       render: (n) => (
         <span className="block">
-          <span className="block tabular-nums">{n.displayPhoneNumber || n.id}</span>
+          <span className="block font-semibold tabular-nums">{n.displayPhoneNumber || n.id}</span>
           <span className="block text-xs text-muted-foreground">{n.verifiedName || '—'}{n.accountMode === 'SANDBOX' ? ' · teste' : ''}</span>
         </span>
       ),
@@ -147,8 +147,8 @@ export function WhatsAppOverview({ overview: o, onTab }: { overview: Overview; o
             {steps.map((s, i) => (
               <li key={s.title} className="flex flex-wrap items-center gap-4 py-3 first:pt-0 last:pb-0">
                 {s.done
-                  ? <Icon name="check_circle" size="md" filled className="text-success" aria-label="Concluído" />
-                  : <Icon name="radio_button_unchecked" size="md" className="text-muted-foreground" aria-label="Pendente" />}
+                  ? <Icon name="check-circle" size="md" filled className="text-success" aria-label="Concluído" />
+                  : <Icon name="circle" size="md" className="text-muted-foreground" aria-label="Pendente" />}
                 <span className="min-w-48 flex-1">
                   <span className="block text-sm font-normal">{i + 1}. {s.title}</span>
                   <span className="block text-xs text-muted-foreground">{s.text}</span>
@@ -168,7 +168,7 @@ export function WhatsAppOverview({ overview: o, onTab }: { overview: Overview; o
           action={(
             <span className="flex items-center gap-2 text-xs text-muted-foreground">
               {o.snapshot.fetchedAt && <span title={dateTime(o.snapshot.fetchedAt)}>atualizado {relative(o.snapshot.fetchedAt)}{o.snapshot.stale ? ' · há mudanças na Meta' : ''}</span>}
-              {!ro && <IconButton label="Atualizar a conta, os números e os modelos" disabled={!o.configured || refresh.isPending} onClick={() => refresh.mutate()}><Icon name="refresh" aria-hidden /></IconButton>}
+              {!ro && <IconButton label="Atualizar a conta, os números e os modelos" disabled={!o.configured || refresh.isPending} onClick={() => refresh.mutate()}><Icon name="sync-alt" aria-hidden /></IconButton>}
             </span>
           )}
         >
@@ -178,7 +178,7 @@ export function WhatsAppOverview({ overview: o, onTab }: { overview: Overview; o
             rowKey={(n) => n.id}
             empty={<EmptyState compact illustration="integrations" title={o.configured ? 'Nenhum número lido ainda' : 'Conta da Meta não conectada'} description={o.configured ? 'Use Atualizar para ler os números da conta.' : 'Conecte a conta da Meta para ver os números.'} />}
           />
-          {o.configured && o.numbers.length > 0 && !inUse && <p className="m-0 flex items-center gap-2 border-t border-border px-5 py-3 text-xs text-destructive"><Icon name="error" size="xs" filled aria-hidden />O ID do número salvo não está nesta conta: escolha um número acima.</p>}
+          {o.configured && o.numbers.length > 0 && !inUse && <p className="m-0 flex items-center gap-2 border-t border-border px-5 py-3 text-xs text-destructive"><Icon name="exclamation-circle" size="xs" filled aria-hidden />O ID do número salvo não está nesta conta: escolha um número acima.</p>}
         </Card>
 
         <div className="flex flex-col gap-6">
@@ -189,7 +189,7 @@ export function WhatsAppOverview({ overview: o, onTab }: { overview: Overview; o
           <Card title="Webhook">
             <div className="flex flex-col gap-4">
               <p className="m-0 flex items-start gap-2 text-sm">
-                <Icon name={o.webhook.lastAt ? 'check_circle' : 'error'} size="sm" filled className={o.webhook.lastAt ? 'text-success' : 'text-warning-soft-foreground'} aria-hidden />
+                <Icon name={o.webhook.lastAt ? 'check-circle' : 'exclamation-circle'} size="sm" filled className={o.webhook.lastAt ? 'text-success' : 'text-warning-soft-foreground'} aria-hidden />
                 <span>
                   {o.webhook.lastAt ? `Último evento ${relative(o.webhook.lastAt)}.` : 'Nenhum evento recebido ainda.'}
                   {o.webhook.subscribed === false && <span className="block text-xs text-warning-soft-foreground">O app não está inscrito na conta WhatsApp Business.</span>}
@@ -203,7 +203,7 @@ export function WhatsAppOverview({ overview: o, onTab }: { overview: Overview; o
                     <RadioGroup<WebhookMode> vertical value={mode} onChange={setMode} options={o.webhook.modes.map((m) => ({ value: m, label: WEBHOOK_MODE_LABEL[m].label, disabled: m === 'app' && !o.appReady }))} />
                   </Field>
                   <p className="m-0 text-xs text-muted-foreground">{WEBHOOK_MODE_LABEL[mode].description}</p>
-                  <Button className="w-full" loading={webhook.isPending} disabled={!o.configured} onClick={() => webhook.mutate({ mode })}><Icon name="webhook" aria-hidden />Configurar webhook</Button>
+                  <Button className="w-full" loading={webhook.isPending} disabled={!o.configured} onClick={() => webhook.mutate({ mode })}><Icon name="ph-webhooks-logo" aria-hidden />Configurar webhook</Button>
                 </>
               )}
               {o.webhook.failures.length > 0 && (

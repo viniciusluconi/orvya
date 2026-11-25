@@ -70,7 +70,7 @@ export function CopyButton({
       timer.current = setTimeout(() => setDone(false), COPY_DONE_MS);
     }
   };
-  const icon = <Icon name={done ? 'check' : 'content_copy'} />;
+  const icon = <Icon name={done ? 'check' : 'copy'} />;
   const off = disabled || !text;
   if (iconOnly)
     return (

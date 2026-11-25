@@ -9,7 +9,7 @@ import { DocumentAiModal } from '@/modules/aiAnalysis/DocumentAiModal';
 import { aiReadable, useAiAnalysisEnabled } from '@/modules/aiAnalysis/api';
 import type { DocumentItem } from './types';
 
-const KIND_ICON = { FILE: <Icon name="description" size="md" />, LINK: <Icon name="link" size="md" />, STANDARD: <Icon name="edit_document" size="md" /> };
+const KIND_ICON = { FILE: <Icon name="file-alt" size="md" />, LINK: <Icon name="link" size="md" />, STANDARD: <Icon name="file-edit" size="md" /> };
 /** Ícone pela extensão do arquivo, para arquivos e documentos padrão; o padrão em HTML usa o PDF que o download gera. */
 function DocumentIcon({ d }: { d: DocumentItem }) {
   const fileName = d.kind === 'LINK' ? null : d.fileName ?? (d.kind === 'STANDARD' ? 'documento.pdf' : null);
@@ -45,7 +45,7 @@ export function DocumentList({ memberName, onOpen, onDownload = onOpen, onEdit, 
             header: 'Descrição',
             render: (d) => (
               <>
-                <span>{d.description}</span>
+                <span className="font-semibold">{d.description}</span>
                 <Sub>{d.kind === 'FILE' ? `${d.fileName ?? ''}${d.sizeBytes ? ` · ${bytes(d.sizeBytes)}` : ''}` : d.kind === 'LINK' ? d.url : d.template ? `Modelo: ${d.template.title}` : 'Documento padrão'}</Sub>
               </>
             ),
@@ -60,20 +60,20 @@ export function DocumentList({ memberName, onOpen, onDownload = onOpen, onEdit, 
               <>
                 {/* Os botões de IA mantêm o desenho dos demais; só o ícone ganha o degradê de roxo para azul da IA. */}
                 <IconButton label="Ler com IA" variant="ghost" onClick={() => setReading({ document: d, kind: 'DOCUMENT' })} size="icon-sm">
-                  <Icon name="auto_awesome" gradient="ai" />
+                  <Icon name="sparkles" gradient="ai" />
                 </IconButton>
                 <IconButton label="Revisar peça com IA" variant="ghost" onClick={() => setReading({ document: d, kind: 'DOCUMENT_REVIEW' })} size="icon-sm">
-                  <Icon name="fact_check" gradient="ai" />
+                  <Icon name="file-check" gradient="ai" />
                 </IconButton>
               </>
             )}
             <IconButton label={d.kind === 'LINK' ? 'Abrir link' : 'Baixar'} variant="ghost" onClick={() => { void onDownload(d); }} size="icon-sm">
-              <Icon name={d.kind === 'LINK' ? 'open_in_new' : 'download'} />
+              <Icon name={d.kind === 'LINK' ? 'external-link' : 'download'} />
             </IconButton>
             {canManage(d) && (
               <>
-                {onEdit && <IconButton label="Editar" variant="ghost" onClick={() => { void onEdit(d); }} size="icon-sm"><Icon name="edit" /></IconButton>}
-                {onDelete && <IconButton label="Excluir" variant="ghost" onClick={() => { void onDelete(d); }} size="icon-sm"><Icon name="delete" /></IconButton>}
+                {onEdit && <IconButton label="Editar" variant="ghost" onClick={() => { void onEdit(d); }} size="icon-sm"><Icon name="pencil" /></IconButton>}
+                {onDelete && <IconButton label="Excluir" variant="ghost" onClick={() => { void onDelete(d); }} size="icon-sm"><Icon name="trash-alt" /></IconButton>}
               </>
             )}
           </>

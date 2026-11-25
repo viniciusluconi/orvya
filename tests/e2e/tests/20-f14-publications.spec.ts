@@ -51,7 +51,8 @@ test.describe('F-14 Publicações', () => {
       await search.press('Enter');
       const card1 = page.getByRole('list', { name: 'Publicações', exact: true }).getByRole('listitem').filter({ hasText: p1 });
       await expect(card1).toBeVisible();
-      await expect(card1.getByText('Recebida', { exact: true })).toBeVisible();
+      // As recebidas não levam o selo de situação.
+      await expect(card1.getByText('Recebida', { exact: true })).toHaveCount(0);
 
       // Adicionar atividade (prazo) no processo e concluir
       await card1.hover();

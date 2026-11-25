@@ -61,7 +61,7 @@ export default function InvoiceDetailPage() {
         back={back}
         actions={
           inv.invoiceUrl ? (
-            <Button variant="outline" icon={<Icon name="open_in_new" />} onClick={() => window.open(inv.invoiceUrl!, '_blank', 'noopener')}>
+            <Button variant="outline" icon={<Icon name="external-link" />} onClick={() => window.open(inv.invoiceUrl!, '_blank', 'noopener')}>
               Abrir fatura
             </Button>
           ) : undefined

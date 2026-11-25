@@ -19,7 +19,7 @@ export default function NewSearchPage() {
   // Aceita os nomes antigos das abas (`COURT_SELECTION`, `OAB_BATCH`) em links salvos.
   const kind = lawsuitSearchKindOf(sp.get('mode')) ?? 'CNJ';
   const results = (
-    <Button variant="outline" icon={<Icon name="travel_explore" />} onClick={() => navigate('/app/lawsuit-search/results')}>
+    <Button variant="outline" icon={<Icon name="globe" />} onClick={() => navigate('/app/lawsuit-search/results')}>
       Ver resultados
     </Button>
   );

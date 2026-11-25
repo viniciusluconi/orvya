@@ -36,7 +36,7 @@ export function MembersTab({ t }: { t: TenantDetail }) {
       render: (m) => (
         <div>
           {/* Papel, e não situação: o selo com o tom direto (o StatusBadge fica para as situações). */}
-          {m.name} {m.isOwner && <Badge tone="info">Titular</Badge>}
+          <span className="font-semibold">{m.name}</span> {m.isOwner && <Badge tone="info">Titular</Badge>}
           <div className="muted" >
             {m.email}
           </div>

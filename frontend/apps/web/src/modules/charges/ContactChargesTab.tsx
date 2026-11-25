@@ -43,7 +43,7 @@ export function ContactChargesTab({ contactId }: { contactId: string }) {
             key: 'description', header: 'Descrição', width: COLUMN_WIDTH.primary,
             render: (r) => (
               <>
-                <span>{r.description || r.billingTypeLabel}</span>
+                <span className="font-semibold">{r.description || r.billingTypeLabel}</span>
                 <Sub>{[r.kind === 'CARNET' && r.carnet ? `Carnê · ${r.carnet.paid} de ${r.carnet.parcels} pagas` : r.billingTypeLabel, manyAccounts ? r.accountName : null].filter(Boolean).join(' · ')}</Sub>
               </>
             ),

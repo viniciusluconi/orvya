@@ -3,13 +3,13 @@ import type { IconName } from '@orvya/ui';
 
 /** Ícone de cada categoria de notificação: o mesmo na página de notificações e no painel do sino. */
 export const ALERT_ICON: Record<AlertCategory, IconName> = {
-  PUBLICATION: 'description',
-  MOVEMENT: 'trending_up',
+  PUBLICATION: 'file-alt',
+  MOVEMENT: 'ph-trend-up',
   LAWSUIT: 'folder',
-  TASK: 'checklist',
-  CALENDAR: 'calendar_month',
-  FINANCIAL: 'paid',
-  CUSTOMER_PORTAL: 'group',
-  INTEGRATION: 'power',
-  OTHER: 'notifications',
+  TASK: 'tasks',
+  CALENDAR: 'calendar-alt',
+  FINANCIAL: 'usd-circle',
+  CUSTOMER_PORTAL: 'users',
+  INTEGRATION: 'plug',
+  OTHER: 'bell',
 };

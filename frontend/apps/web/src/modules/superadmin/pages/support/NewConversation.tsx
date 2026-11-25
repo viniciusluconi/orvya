@@ -57,7 +57,7 @@ export function NewConversation({ onBack, onOpen, onOpened }: { onBack: () => vo
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center gap-2 px-4 pt-3">
-        <IconButton label="Voltar para as conversas" onClick={onBack}><Icon name="arrow_back" aria-hidden /></IconButton>
+        <IconButton label="Voltar para as conversas" onClick={onBack}><Icon name="arrow-left" aria-hidden /></IconButton>
         <p className="m-0 flex-1 font-normal">Nova conversa</p>
       </div>
       <div className="px-4 pt-3 pb-2">
@@ -66,14 +66,14 @@ export function NewConversation({ onBack, onOpen, onOpened }: { onBack: () => vo
       <ul className="m-0 min-h-0 flex-1 list-none overflow-y-auto p-0 px-2 pb-2">
         <li>
           <button type="button" onClick={newContact} className={ROW}>
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-action text-primary-foreground"><Icon name="person_add" aria-hidden /></span>
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-action text-primary-foreground"><Icon name="user-plus" aria-hidden /></span>
             <span>Novo contato</span>
           </button>
         </li>
         {data.typed && (
           <li>
             <button type="button" disabled={!!starting} aria-busy={starting === data.typed.number} onClick={() => void start(data.typed!.number)} className={cn(ROW, starting === data.typed.number && 'opacity-60')}>
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-action text-primary-foreground"><Icon name="chat" aria-hidden /></span>
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-action text-primary-foreground"><Icon name="comment-lines" aria-hidden /></span>
               <span className="min-w-0">
                 <span className="block">Conversar com <span className="whitespace-nowrap">{data.typed.phone}</span></span>
                 <span className="block text-sm text-muted-foreground">Número fora da agenda</span>
@@ -87,7 +87,7 @@ export function NewConversation({ onBack, onOpen, onOpened }: { onBack: () => vo
             <button type="button" disabled={!!starting} aria-busy={!!c.number && starting === c.number} onClick={() => pick(c)} className={cn(ROW, !!c.number && starting === c.number && 'opacity-60')}>
               <Avatar name={avatarName(c.name)} decorative />
               <span className="min-w-0 flex-1">
-                <span className="block truncate">{c.name}</span>
+                <span className="block truncate font-semibold">{c.name}</span>
                 <span className="block truncate text-sm text-muted-foreground">{[c.phone, c.detail].filter(Boolean).join(' · ')}</span>
               </span>
             </button>

@@ -33,7 +33,7 @@ export function ChargeInfo({ c }: { c: Pick<ChargeResult, 'invoiceUrl' | 'bankSl
           </Button>
         )}
         {c.invoiceUrl && (
-          <Button variant="outline" size="sm" icon={<Icon name="open_in_new" />} onClick={() => window.open(c.invoiceUrl!, '_blank', 'noopener')}>
+          <Button variant="outline" size="sm" icon={<Icon name="external-link" />} onClick={() => window.open(c.invoiceUrl!, '_blank', 'noopener')}>
             Abrir fatura
           </Button>
         )}

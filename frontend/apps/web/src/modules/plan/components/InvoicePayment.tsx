@@ -42,7 +42,7 @@ export function InvoicePayment({
   return (
     <div className="flex flex-wrap items-center gap-2">
       {onPay && open && !analyzing ? (
-        <Button size="sm" icon={<Icon name="payments" />} onClick={() => onPay(invoice)}>
+        <Button size="sm" icon={<Icon name="money-bill" />} onClick={() => onPay(invoice)}>
           Pagar fatura
         </Button>
       ) : (
@@ -50,7 +50,7 @@ export function InvoicePayment({
           <Button
             size="sm"
             variant={open && !analyzing ? 'default' : 'outline'}
-            icon={<Icon name="open_in_new" />}
+            icon={<Icon name="external-link" />}
             onClick={() => window.open(invoice.invoiceUrl!, '_blank', 'noopener,noreferrer')}
           >
             {open && !analyzing ? 'Pagar fatura' : 'Ver fatura'}
@@ -71,13 +71,13 @@ export function InvoicePayment({
               size="icon-sm"
               aria-label="Mais opções da fatura"
             >
-              <Icon name="more_vert" />
+              <Icon name="ellipsis-v" />
             </Button>
           )}
           items={[
             {
               label: 'PIX copia e cola',
-              icon: <Icon name="qr_code" />,
+              icon: <Icon name="qrcode" />,
               hidden: !canPix,
               onClick: () => {
                 trigger.current?.focus({ preventScroll: true });
@@ -86,7 +86,7 @@ export function InvoicePayment({
             },
             {
               label: '2ª via boleto',
-              icon: <Icon name="description" />,
+              icon: <Icon name="file-alt" />,
               hidden: !canSlip,
               onClick: () => {
                 trigger.current?.focus({ preventScroll: true });
@@ -100,7 +100,7 @@ export function InvoicePayment({
         <Button
           size="sm"
           variant="outline"
-          icon={<Icon name="description" />}
+          icon={<Icon name="file-alt" />}
           onClick={() => window.open(invoice.bankSlipUrl!, '_blank', 'noopener,noreferrer')}
         >
           2ª via boleto
@@ -110,7 +110,7 @@ export function InvoicePayment({
         <Button
           size="sm"
           variant="outline"
-          icon={<Icon name="qr_code" />}
+          icon={<Icon name="qrcode" />}
           onClick={() => onPix(invoice.id)}
         >
           PIX copia e cola
@@ -270,7 +270,7 @@ export function BoletoPanel({ invoice }: { invoice: PlanInvoice }) {
         <Button
           block
           variant="outline"
-          icon={<Icon name="description" />}
+          icon={<Icon name="file-alt" />}
           onClick={() => window.open(slipUrl, '_blank', 'noopener,noreferrer')}
         >
           Baixar boleto em PDF
@@ -312,7 +312,7 @@ export function InvoicePaymentPanel({
     );
   if (!method)
     return invoice.invoiceUrl ? (
-      <Button block icon={<Icon name="open_in_new" />} onClick={() => window.open(invoice.invoiceUrl!, '_blank', 'noopener,noreferrer')}>
+      <Button block icon={<Icon name="external-link" />} onClick={() => window.open(invoice.invoiceUrl!, '_blank', 'noopener,noreferrer')}>
         Pagar fatura
       </Button>
     ) : null;
@@ -330,7 +330,7 @@ export function InvoicePaymentPanel({
           </p>
           <Button
             block
-            icon={<Icon name="credit_card" />}
+            icon={<Icon name="credit-card" />}
             onClick={() => window.open(invoice.invoiceUrl!, '_blank', 'noopener,noreferrer')}
           >
             Pagar com cartão
@@ -395,7 +395,7 @@ export function InvoicePayModal({
         {method === 'PIX' && <PixPanel invoiceId={invoice.id} />}
         {method === 'BOLETO' && <BoletoPanel invoice={invoice} />}
         {!method && invoice.invoiceUrl && (
-          <Button block icon={<Icon name="open_in_new" />} onClick={() => window.open(invoice.invoiceUrl!, '_blank', 'noopener,noreferrer')}>
+          <Button block icon={<Icon name="external-link" />} onClick={() => window.open(invoice.invoiceUrl!, '_blank', 'noopener,noreferrer')}>
             Abrir fatura
           </Button>
         )}

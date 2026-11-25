@@ -97,11 +97,11 @@ export default function AlertsPage() {
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Segmented<ReadStatus> ariaLabel="Filtrar por leitura" value={status} onChange={setStatus} options={[{ value: 'UNREAD', label: 'Não lidas' }, { value: 'READ', label: 'Lidas' }]} />
         {status === 'UNREAD' ? (
-          <Button variant="secondary" icon={<Icon name="done_all" />} disabled={!q.data?.total || busy} onClick={() => void markAll('/alerts/read-all', 'Marcando notificações como lidas…', 'Notificações marcadas como lidas.')}>
+          <Button variant="secondary" icon={<Icon name="check-double" />} disabled={!q.data?.total || busy} onClick={() => void markAll('/alerts/read-all', 'Marcando notificações como lidas…', 'Notificações marcadas como lidas.')}>
             Marcar todas como lidas
           </Button>
         ) : (
-          <Button variant="secondary" icon={<Icon name="mail" />} disabled={!q.data?.total || busy} onClick={() => void markAll('/alerts/unread-all', 'Marcando notificações como não lidas…', 'Notificações marcadas como não lidas.')}>
+          <Button variant="secondary" icon={<Icon name="envelope" />} disabled={!q.data?.total || busy} onClick={() => void markAll('/alerts/unread-all', 'Marcando notificações como não lidas…', 'Notificações marcadas como não lidas.')}>
             Marcar todas como não lidas
           </Button>
         )}

@@ -113,10 +113,10 @@ export default function SavedCalculationsPage() {
     <>
       <PageHeader
         title="Meus cálculos"
-        actions={<Button icon={<Icon name="add" />} onClick={() => navigate('/app/calculos')}>Novo cálculo</Button>}
+        actions={<Button icon={<Icon name="plus" />} onClick={() => navigate('/app/calculos')}>Novo cálculo</Button>}
       />
       {empty && !filtering ? (
-        <EmptyState illustration="calculations" title="Nenhum cálculo salvo" action={<Button icon={<Icon name="calculate" />} onClick={() => navigate('/app/calculos')}>Escolher calculadora</Button>} />
+        <EmptyState illustration="calculations" title="Nenhum cálculo salvo" action={<Button icon={<Icon name="calculator" />} onClick={() => navigate('/app/calculos')}>Escolher calculadora</Button>} />
       ) : (
         <>
           <SearchField
@@ -128,7 +128,7 @@ export default function SavedCalculationsPage() {
           />
           <FilterChips className="mt-2" groups={FILTER_GROUPS} value={{ type }} onRemove={() => setParam('type', '')} />
           <div className={filtering ? 'mt-5 mb-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground' : 'mt-5'}>
-            {filtering && <><Icon name="format_list_bulleted" size="sm" aria-hidden /><span>{total} de {grand.data?.total ?? total} cálculos</span></>}
+            {filtering && <><Icon name="list-ul" size="sm" aria-hidden /><span>{total} de {grand.data?.total ?? total} cálculos</span></>}
           </div>
           <Table
             caption="Meus cálculos"

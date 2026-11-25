@@ -8,11 +8,11 @@ const activity = {
   status: 'OPEN', priority: 0, responsibleId: 'ui-user', createdById: 'ui-user', participantIds: ['colleague'],
   startAt: null, endAt: null, allDay: false, dueDate: '2026-10-30', location: 'Fórum Regional de Pinheiros', modality: 'VIRTUAL',
   courthouse: null, courtRoom: null, alertAmount: null, alertUnit: null, externalEmails: [],
-  taskListId: null, matterId: 'matter', consultationId: null, parentActivityId: null, kanbanBoardId: null, kanbanColumnId: null,
-  kanbanPosition: 0, recurrenceRule: null, recurrenceUntil: null, recurrenceParentId: null, completedAt: null,
+  taskListId: null, matterId: 'matter', consultationId: null, parentActivityId: null,
+  recurrenceRule: null, recurrenceUntil: null, recurrenceParentId: null, completedAt: null,
   version: 1, createdAt: '2026-10-28T12:00:00Z', updatedAt: '2026-10-28T12:00:00Z', overdue: false, commentCount: 0, checklistCount: 0,
   matter: { id: 'matter', title: 'Metalúrgica Aço Forte S.A. x Thiago Vieira Rocha', type: 'LAWSUIT', cnjNumber: null },
-  consultation: null, kanbanColumn: null, permissions: { canEdit: true, canDelete: true, canComplete: true },
+  consultation: null, permissions: { canEdit: true, canDelete: true, canComplete: true },
   breadcrumbs: [{ id: 'matter', title: 'Metalúrgica Aço Forte S.A. x Thiago Vieira Rocha', type: 'LAWSUIT' }], checklists: [], children: [], seriesId: null,
 };
 const me = {
@@ -88,8 +88,8 @@ for (const width of [390, 1366]) {
     await expect(status).toHaveCSS('outline-style', 'none');
     const dateButton = modal.getByRole('button', { name: /^Reagendar: .+/ });
     const borderRadius = await dateButton.evaluate(element => getComputedStyle(element).borderRadius);
-    await expect(dateButton.locator('[data-symbol="calendar_month"]')).toBeVisible();
-    await expect(dateButton.locator('[data-symbol="keyboard_arrow_down"]:last-child')).toBeVisible();
+    await expect(dateButton.locator('[data-symbol="calendar-alt"]')).toBeVisible();
+    await expect(dateButton.locator('[data-symbol="angle-down"]:last-child')).toBeVisible();
     for (const button of [
       dateButton,
       modal.getByRole('button', { name: 'Responsável: Revisão da interface', exact: true }),
@@ -114,10 +114,11 @@ for (const width of [390, 1366]) {
     await close.click();
     await expect(modal).not.toBeVisible();
     const flag = priority.locator('[data-priority]');
-    const flagIcon = flag.locator('[data-symbol="flag"]');
+    // A prioridade é o ponto de exclamação da Font Awesome 4, na cor do nível.
+    const flagIcon = flag.locator('[data-symbol="fa4-exclamation"]');
     await expect(flagIcon).toHaveCSS('color', await themeColor(page, '--muted-foreground'));
     await priority.click();
-    await expect(page.getByRole('menuitem', { name: 'Prioridade baixa', exact: true }).locator('[data-symbol="flag"]')).toHaveCSS('color', await themeColor(page, '--primary-text'));
+    await expect(page.getByRole('menuitem', { name: 'Prioridade baixa', exact: true }).locator('[data-symbol="fa4-exclamation"]')).toHaveCSS('color', await themeColor(page, '--primary-text'));
     await page.getByRole('menuitem', { name: 'Prioridade alta', exact: true }).click();
     await expect(flag).toHaveAttribute('data-priority', '3');
     await expect(flagIcon).toHaveCSS('color', await themeColor(page, '--destructive'));
@@ -337,19 +338,33 @@ for (const width of [390, 1366]) {
     await expect(modal.getByRole('button', { name: 'Mais ações', exact: true })).toHaveCount(0);
     const remindButton = modal.getByRole('button', { name: 'Lembrar', exact: true });
     const closeButton = modal.getByRole('button', { name: 'Fechar', exact: true });
-    const whatsappIcon = remindButton.locator('span[aria-hidden="true"]');
-    await expect(whatsappIcon).toHaveCSS('width', '15px');
-    await expect(whatsappIcon).toHaveCSS('height', '15px');
+    const whatsappIcon = remindButton.locator('svg[data-slot="whatsapp-icon"]');
+    // O logo do WhatsApp e o X têm a mesma caixa de 24 px no cabeçalho do modal (`data-icon-size="lg"`).
+    for (const icon of [whatsappIcon, closeButton.locator('[data-symbol="times"]')]) {
+      await expect(icon).toHaveCSS('width', '24px');
+      await expect(icon).toHaveCSS('height', '24px');
+    }
     await expect(remindButton).toHaveCSS('border-radius', await closeButton.evaluate(button => getComputedStyle(button).borderRadius));
-    await expect(whatsappIcon).toHaveCSS('background-color', await closeButton.evaluate((button) => getComputedStyle(button).color));
     const reminder = (await remindButton.boundingBox())!;
     const close = (await closeButton.boundingBox())!;
     for (const button of [reminder, close]) {
       expect(button.width).toBe(28);
       expect(button.height).toBe(28);
     }
-    expect(Math.abs(reminder.y + reminder.height / 2 - close.y - close.height / 2)).toBeLessThanOrEqual(1);
     expect(reminder.x + reminder.width).toBeLessThanOrEqual(close.x);
+    if (width >= 640) {
+      // A partir de 640 px, o X fica no canto superior direito da tela (20 px do topo e 32 px da direita), fora do modal,
+      // em branco sobre o fundo escuro.
+      const box = (await modal.boundingBox())!;
+      expect(close.x).toBeGreaterThanOrEqual(box.x + box.width);
+      expect(Math.abs(close.y - 20)).toBeLessThanOrEqual(1);
+      expect(Math.abs(close.x + close.width - (width - 32))).toBeLessThanOrEqual(1);
+      await expect(closeButton).toHaveCSS('color', 'rgb(255, 255, 255)');
+    } else {
+      // No celular, o X segue no cabeçalho, ao lado do lembrete e na mesma cor.
+      expect(Math.abs(reminder.y + reminder.height / 2 - close.y - close.height / 2)).toBeLessThanOrEqual(1);
+      await expect(whatsappIcon).toHaveCSS('color', await closeButton.evaluate((button) => getComputedStyle(button).color));
+    }
     const chooser = page.waitForEvent('filechooser');
     await modal.getByRole('button', { name: 'Adicionar documento', exact: true }).click();
     await (await chooser).setFiles({ name: 'anexo.txt', mimeType: 'text/plain', buffer: Buffer.from('Arquivo de teste') });

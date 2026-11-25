@@ -147,7 +147,7 @@ it('editar tarefa carrega e grava as observações', async () => {
   const existing = {
     id: 'task-1', type: 'TASK', version: 7, title: 'Tarefa existente', titleItemId: null, description: 'Antes', status: 'OPEN', priority: 0,
     dueDate: '2026-12-01', startAt: null, endAt: null, allDay: false, taskListId: 'list', responsibleId: 'owner', createdById: 'owner',
-    participantIds: [], matter: null, consultation: null, kanbanBoardId: null, kanbanColumnId: null, location: null, modality: null,
+    participantIds: [], matter: null, consultation: null, location: null, modality: null,
     courthouse: null, courtRoom: null, meetingUrl: null, alertAmount: null, alertUnit: null, externalEmails: [], recurrenceRule: null,
     recurrenceUntil: null, recurrenceParentId: null,
   };
@@ -167,7 +167,7 @@ it('editar tarefa de uma equipe mantém a equipe como responsável', async () =>
     id: 'task-2', type: 'TASK', version: 3, title: 'Tarefa da equipe', titleItemId: null, description: null, status: 'OPEN', priority: 0,
     dueDate: '2026-12-01', startAt: null, endAt: null, allDay: false, taskListId: 'list', responsibleId: null, responsibleTeamId: 'team-1',
     responsibleTeam: { id: 'team-1', name: 'Contencioso' }, createdById: 'owner', participantIds: [], matter: null, consultation: null,
-    kanbanBoardId: null, kanbanColumnId: null, location: null, modality: null, courthouse: null, courtRoom: null, meetingUrl: null, alertAmount: null,
+    location: null, modality: null, courthouse: null, courtRoom: null, meetingUrl: null, alertAmount: null,
     alertUnit: null, externalEmails: [], recurrenceRule: null, recurrenceUntil: null, recurrenceParentId: null,
   };
   const get = vi.mocked(api.get).getMockImplementation()!;
@@ -211,7 +211,7 @@ it('edita os anexos imediatamente sem salvar ou perder as observações da ativi
   const existing = {
     id: 'task-files', type: 'TASK', version: 7, title: 'Tarefa com documentos', titleItemId: null, description: 'Antes', status: 'OPEN', priority: 0,
     dueDate: '2026-12-01', startAt: null, endAt: null, allDay: false, taskListId: 'list', responsibleId: 'owner', createdById: 'owner',
-    participantIds: [], matter: null, consultation: null, kanbanBoardId: null, kanbanColumnId: null, location: null, modality: null,
+    participantIds: [], matter: null, consultation: null, location: null, modality: null,
     courthouse: null, courtRoom: null, meetingUrl: null, alertAmount: null, alertUnit: null, externalEmails: [], recurrenceRule: null,
     recurrenceUntil: null, recurrenceParentId: null, attachments: [oldFile], permissions: { canEdit: true },
   };
@@ -231,25 +231,4 @@ it('edita os anexos imediatamente sem salvar ou perder as observações da ativi
   expect(screen.getByRole('button', { name: 'Excluir anterior.pdf' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
   await waitFor(() => expect(put).toHaveBeenCalledWith('/activities/task-files?scope=this', expect.objectContaining({ description: 'Observações ainda não salvas' }), { 'If-Match': '7' }));
-});
-
-it('o quadro do CRM tem a opção "Nenhum", que tira do CRM a atividade que entrou no quadro padrão', async () => {
-  const get = vi.mocked(api.get).getMockImplementation()!;
-  vi.mocked(api.get).mockImplementation(async (url, ...rest) => url === '/kanban/boards'
-    ? [{ id: 'board', name: 'CRM padrão', columns: [{ id: 'todo', name: 'A Fazer', mapsToStatus: 'OPEN' }, { id: 'done', name: 'Concluído', mapsToStatus: 'DONE' }] }] as never
-    : get(url, ...rest));
-  open('TASK');
-  const title = screen.getByRole('combobox', { name: 'Título da tarefa' });
-  await waitFor(() => expect((title as HTMLSelectElement).disabled).toBe(false));
-  await choose(title, 'Título cadastrado');
-  // A atividade nova entra em "A Fazer" do quadro padrão.
-  const board = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Quadro do CRM' });
-  await waitFor(() => expect(board.selectedOptions[0]?.label).toBe('CRM padrão'));
-  expect(board.value).toBe('board');
-  await choose(board, 'Nenhum');
-  // Sem quadro, o campo volta a mostrar "Nenhum" como marcador.
-  await waitFor(() => expect(board.value).toBe(''));
-  expect(board.selectedOptions[0].label).toBe('Nenhum');
-  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
-  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/activities', expect.objectContaining({ kanbanBoardId: null, kanbanColumnId: null })));
 });

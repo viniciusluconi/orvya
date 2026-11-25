@@ -306,6 +306,27 @@ export function Avatar({
 }
 
 /**
+ * Pessoas de um registro nas listas (desde 25/11/2026): avatares de 24 px no cinza das bordas (`--border`)
+ * com as iniciais brancas de 12 px em 600, sobrepostos 5 px, cada um com um anel branco de 1 px que o separa do
+ * anterior. Com uma pessoa só, a lista usa o mesmo grupo, para o avatar ter o mesmo visual.
+ */
+export function AvatarStack({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div
+      data-slot="avatar-stack"
+      className={cn(
+        'flex shrink-0 items-center -space-x-[5px]',
+        '**:data-[slot=avatar]:size-6 **:data-[slot=avatar]:ring-1 **:data-[slot=avatar]:ring-white',
+        '**:data-[slot=avatar-fallback]:bg-border **:data-[slot=avatar-fallback]:text-xs **:data-[slot=avatar-fallback]:text-white',
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+/**
  * Iniciais do avatar, as mesmas em todas as telas: a primeira letra do primeiro e do último nome, em maiúsculas
  * ("Maria da Silva" → "MS"; "Ana" → "A"); `me` mostra "EU" e, sem nome, "?".
  */

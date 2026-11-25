@@ -124,7 +124,7 @@ function UpcomingActivities({
         <div className="mt-4">
           <Dropdown
             trigger={(p) => (
-              <SectionAction icon="add" label="Adicionar atividade" {...p} />
+              <SectionAction icon="plus" label="Adicionar atividade" {...p} />
             )}
             items={types.map((t) => ({ label: ACTIVITY_TYPE_LABEL[t], onClick: () => onAdd(t) }))}
           />
@@ -151,7 +151,7 @@ export function RecentMovements({ data, onAdd, onNavigate }: { data: Overview; o
       action={
         <div className="flex flex-wrap items-center gap-1">
           {!perms.readOnly && (
-            <SectionAction icon="add" label="Adicionar andamento manual" onClick={() => onAdd('MOVEMENT')} />
+            <SectionAction icon="plus" label="Adicionar andamento manual" onClick={() => onAdd('MOVEMENT')} />
           )}
           {total > 0 && (
             <Button variant="link" size="sm" onClick={() => onNavigate('events')}>
@@ -216,7 +216,7 @@ export function MatterOverview({
           title={overdue === 1 ? '1 atividade vencida neste processo' : `${overdue} atividades vencidas neste processo`}
           action={
             <Button
-              variant="outline"
+              variant="destructive"
               size="sm"
               onClick={() => onNavigate('activities', { activityStatus: 'OVERDUE' })}
             >

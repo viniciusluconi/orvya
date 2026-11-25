@@ -87,7 +87,7 @@ export default function UserDetailPage() {
   const canManage = perms.canWrite && (u.platformRole === 'NONE' || perms.canManageAdmins);
   const locked = !!u.lockedUntil && new Date(u.lockedUntil) > new Date();
   const mCols: Column<UserDetail['memberships'][number]>[] = [
-    { key: 't', header: 'Escritório', render: (m) => <TenantLink tenant={{ id: m.tenantId, name: m.tenantName }} /> },
+    { key: 't', header: 'Escritório', render: (m) => <span className="font-semibold"><TenantLink tenant={{ id: m.tenantId, name: m.tenantName }} /></span> },
     { key: 'p', header: 'Perfil', width: COLUMN_WIDTH.short, render: (m) => PROFILE_LABEL[m.profile] ?? m.profile },
     { key: 'a', header: 'Admin', width: COLUMN_WIDTH.short, render: (m) => yn(m.isAdmin) },
     { key: 'f', header: 'Financeiro', width: COLUMN_WIDTH.short, render: (m) => yn(m.canAccessFinancial) },

@@ -15,7 +15,7 @@ const CATEGORIES = [
   { key: 'symbols', label: 'Símbolos', tab: '❤️', emojis: '❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 ❣️ 💕 💞 💓 💗 💖 💘 💝 💯 💢 💥 💫 💦 💨 💬 💭 💤 ✨ 🌟 🔥 ✅ ☑️ ✔️ ❌ ❎ ➕ ➖ ❗ ❓ ⚠️ 🚫 ⛔ 🔴 🟠 🟡 🟢 🔵 🟣 ⚫ ⚪ 🔺 🔻 ▶️ ⏸️ ⏹️ 🔁 🔄 🆗 🆕 🆓 🔝 🔜 ℹ️ 📌 📍 🏁 🚩' },
 ].map((c) => ({ ...c, list: c.emojis.split(' ') }));
 
-const tabs = [{ value: 'recent', label: <span title="Recentes"><Icon name="schedule" aria-hidden /><span className="sr-only">Recentes</span></span> },
+const tabs = [{ value: 'recent', label: <span title="Recentes"><Icon name="clock" aria-hidden /><span className="sr-only">Recentes</span></span> },
   ...CATEGORIES.map((c) => ({ value: c.key, label: <span title={c.label}><span aria-hidden>{c.tab}</span><span className="sr-only">{c.label}</span></span> }))];
 
 const STORE = 'orvya.support.emojis';

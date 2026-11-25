@@ -20,7 +20,7 @@ test.beforeAll(async ({ browser }) => {
 });
 test.afterAll(async () => {
   // A exceção da funcionalidade fica na própria chave (não some com o escritório): remove se o SA-32 parou no meio.
-  if (T) await sa.api.put(`/superadmin/feature-flags/kanban/tenants/${T.id}`, { enabled: null }).catch(() => undefined);
+  if (T) await sa.api.put(`/superadmin/feature-flags/publications/tenants/${T.id}`, { enabled: null }).catch(() => undefined);
   for (const t of created) await deleteTenant(sa.api, t).catch(() => undefined);
   // Plano criado pela UI: já excluído pelo próprio teste quando ele termina; aqui só se ele parar no meio.
   for (const id of plans) await sa.api.del(`/superadmin/plans/${id}`).catch(() => undefined);
@@ -256,9 +256,9 @@ test('SA-32 funcionalidade: exceção por escritório desliga o recurso só nele
   const p = sa.page;
   await p.goto('/superadmin/features');
   await expect(p.getByRole('heading', { level: 1, name: 'Funcionalidades' })).toBeVisible();
-  const row = p.getByRole('row').filter({ has: p.getByText('kanban', { exact: true }) });
+  const row = p.getByRole('row').filter({ has: p.getByText('publications', { exact: true }) });
   await row.getByRole('button', { name: /escritório\(s\)$/ }).click();
-  const drawer = p.getByRole('dialog', { name: 'Exceções · CRM (kanban)' });
+  const drawer = p.getByRole('dialog', { name: 'Exceções · Publicações' });
   await drawer.getByRole('combobox', { name: 'Escritório' }).click();
   await p.getByRole('combobox', { name: 'Escritório' }).fill(T.name.slice(0, 20));
   await p.getByRole('option', { name: new RegExp(T.name) }).click();
@@ -266,17 +266,17 @@ test('SA-32 funcionalidade: exceção por escritório desliga o recurso só nele
   const exception = drawer.getByRole('listitem').filter({ hasText: T.name });
   await expect(exception).toContainText('Desligada só aqui');
   const owner = await inTenant(browser, T.users.owner.email, T.id);
-  expect((await owner.api.json('/auth/me')).features.kanban).toBe(false);
+  expect((await owner.api.json('/auth/me')).features.publications).toBe(false);
   await owner.page.goto('/app/workspace');
-  await expect(owner.page.getByRole('navigation', { name: 'Menu principal' }).getByRole('link', { name: 'CRM', exact: true })).toHaveCount(0);
-  // outro escritório (Silva) continua com kanban
+  await expect(owner.page.getByRole('navigation', { name: 'Menu principal' }).getByRole('link', { name: 'Publicações', exact: true })).toHaveCount(0);
+  // outro escritório (Silva) continua com publicações
   const silva = await as(browser, U.silva);
-  expect((await silva.api.json('/auth/me')).features.kanban).toBe(true);
+  expect((await silva.api.json('/auth/me')).features.publications).toBe(true);
   await silva.ctx.close();
   // remove a exceção pela mesma gaveta
   await exception.getByRole('button', { name: 'Remover' }).click();
   await expect(exception).toHaveCount(0);
-  expect((await owner.api.json('/auth/me')).features.kanban).toBe(true);
+  expect((await owner.api.json('/auth/me')).features.publications).toBe(true);
   await owner.ctx.close();
 });
 
@@ -355,7 +355,7 @@ test('SA logout com falha preserva a sessão e informa o erro', async ({ browser
     await page.goto('/superadmin');
     await ctx.route('**/api/v1/auth/logout', route => route.fulfill({ status: 503, json: { error: { code: 'UPSTREAM_ERROR', message: 'Falha controlada ao encerrar sessão.' } } }));
     // Botão da pessoa no cabeçalho (o mesmo do aplicativo): o nome acessível é o nome visível, ao lado da foto.
-    await page.getByRole('banner').locator('button[aria-haspopup="menu"]').filter({ has: page.locator('[data-slot="avatar"]') }).click();
+    await page.getByRole('banner').locator('button[aria-haspopup="menu"]').filter({ has: page.locator('[data-symbol="fa4-user-circle"]') }).click();
     await page.getByRole('menuitem', { name: 'Sair', exact: true }).click();
     await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Falha controlada ao encerrar sessão.' })).toBeVisible();
     await expect(page).toHaveURL(/\/superadmin$/);

@@ -82,7 +82,7 @@ function ToBillList({ switcher, onOpen }: { switcher: ReactNode; onOpen: (client
         loading={list.isLoading || list.isPlaceholderData} error={list.isError ? <ErrorCard error={list.error} onRetry={() => list.refetch()} /> : undefined}
         onRowClick={(r) => onOpen(r.clientId)}
         columns={[
-          { key: 'client', header: 'Cliente', render: (r) => <>{r.clientName}<Sub>{r.itemsCount} item(ns)</Sub></> },
+          { key: 'client', header: 'Cliente', render: (r) => <><span className="font-semibold">{r.clientName}</span><Sub>{r.itemsCount} item(ns)</Sub></> },
           { key: 'exp', header: 'Despesas', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <span className="whitespace-nowrap">{formatBRL(r.expenses)}</span> },
           { key: 'hon', header: 'Honorários', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <span className="whitespace-nowrap">{formatBRL(r.honoraries)}</span> },
           { key: 'total', header: 'Total', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <strong className="whitespace-nowrap">{formatBRL(r.total)}</strong> },
@@ -121,7 +121,7 @@ function ToBillClientView({ clientId, onBack, onIssued }: { clientId: string; on
   return (
     <div className="stack-sm">
       <div className="row">
-        <Button variant="link" size="sm" icon={<Icon name="arrow_back" />} onClick={onBack}>A faturar</Button>
+        <Button variant="link" size="sm" icon={<Icon name="arrow-left" />} onClick={onBack}>A faturar</Button>
       </div>
       <h2 style={{ margin: 0 }}>{d.client.name}</h2>
       {d.honoraries.length > 0 && (
@@ -137,7 +137,7 @@ function ToBillClientView({ clientId, onBack, onIssued }: { clientId: string; on
             rows={d.honoraries}
             columns={[
               { key: 'due', header: 'Vencimento', width: COLUMN_WIDTH.date, render: (h) => date(h.dueDate) },
-              { key: 'desc', header: 'Descrição', render: (h) => <>{h.description}<Sub>{h.matter?.title ?? ''}</Sub></> },
+              { key: 'desc', header: 'Descrição', render: (h) => <><span className="font-semibold">{h.description}</span><Sub>{h.matter?.title ?? ''}</Sub></> },
               { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (h) => <span className="whitespace-nowrap">{formatBRL(h.value)}</span> },
             ]}
           />
@@ -155,7 +155,7 @@ function ToBillClientView({ clientId, onBack, onIssued }: { clientId: string; on
             rows={d.expenses}
             columns={[
               { key: 'date', header: 'Data', width: COLUMN_WIDTH.date, render: (e) => date(e.date) },
-              { key: 'desc', header: 'Descrição', render: (e) => <>{e.description}<Sub>{e.matter?.title ?? ''}</Sub></> },
+              { key: 'desc', header: 'Descrição', render: (e) => <><span className="font-semibold">{e.description}</span><Sub>{e.matter?.title ?? ''}</Sub></> },
               { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (e) => <span className="whitespace-nowrap">{formatBRL(e.value)}</span> },
             ]}
           />
@@ -166,7 +166,7 @@ function ToBillClientView({ clientId, onBack, onIssued }: { clientId: string; on
         <span>
           {count} item(ns) · <strong>{formatBRL(sum)}</strong> bruto
         </span>
-        <Button icon={<Icon name="description" />} disabled={!count || perms.readOnly} onClick={() => setGenerating(true)}>Gerar fatura</Button>
+        <Button icon={<Icon name="file-alt" />} disabled={!count || perms.readOnly} onClick={() => setGenerating(true)}>Gerar fatura</Button>
       </div>
       {generating && <GenerateBillModal clientId={clientId} clientName={d.client.name} honoraryIds={hon} expenseIds={exp} onClose={() => setGenerating(false)} onIssued={onIssued} />}
     </div>
@@ -355,7 +355,7 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
               <Button
                 variant="outline"
                 className="sm:mr-auto"
-                icon={<Icon name="block" />}
+                icon={<Icon name="ban" />}
                 onClick={async () => (await confirm({ title: `Cancelar a fatura nº ${b.number}?`, message: 'Os itens voltam para "A faturar" e o lançamento a receber é excluído. O número não será reutilizado.', danger: true, confirmLabel: 'Cancelar fatura', cancelLabel: 'Voltar' })) && action.mutate({ path: 'cancel' })}
               >
                 Cancelar fatura
@@ -363,15 +363,15 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
             )}
             <Dropdown
               align="end"
-              trigger={(p) => <Button variant="outline" iconRight={<Icon name="keyboard_arrow_down" />} {...p}>Imprimir</Button>}
+              trigger={(p) => <Button variant="outline" iconRight={<Icon name="angle-down" />} {...p}>Imprimir</Button>}
               items={[
                 { label: 'Agrupada', icon: <Icon name="print" />, onClick: () => print('grouped') },
                 { label: 'Separada', icon: <Icon name="print" />, onClick: () => print('separated') },
               ]}
             />
-            {b.status === 'PAID' && <Button variant="outline" icon={<Icon name="restart_alt" />} onClick={async () => { if (await confirm({ title: `Desfazer pagamento da fatura nº ${b.number}?`, message: 'A fatura voltará a ficar em aberto. Pagamentos no provedor precisam ser tratados no fluxo de estorno.', confirmLabel: 'Desfazer pagamento' })) action.mutate({ path: 'reopen' }); }}>Desfazer pagamento</Button>}
-            {open && !existingCharge && <Button variant="outline" icon={<Icon name="qr_code" />} loading={emit.isPending} onClick={() => emit.mutate()}>Emitir boleto/PIX</Button>}
-            {open && <Button icon={<Icon name="done_outline" />} onClick={() => setPaying(true)}>Marcar paga</Button>}
+            {b.status === 'PAID' && <Button variant="outline" icon={<Icon name="undo-alt" />} onClick={async () => { if (await confirm({ title: `Desfazer pagamento da fatura nº ${b.number}?`, message: 'A fatura voltará a ficar em aberto. Pagamentos no provedor precisam ser tratados no fluxo de estorno.', confirmLabel: 'Desfazer pagamento' })) action.mutate({ path: 'reopen' }); }}>Desfazer pagamento</Button>}
+            {open && !existingCharge && <Button variant="outline" icon={<Icon name="qrcode" />} loading={emit.isPending} onClick={() => emit.mutate()}>Emitir boleto/PIX</Button>}
+            {open && <Button icon={<Icon name="check" />} onClick={() => setPaying(true)}>Marcar paga</Button>}
           </>
         )
       }

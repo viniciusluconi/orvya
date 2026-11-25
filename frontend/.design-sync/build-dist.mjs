@@ -32,7 +32,6 @@ const tsc = join(root, 'node_modules/typescript/bin/tsc');
 // bundles the real, unmodified src/.
 const stagedSrc = join(out, 'dts-src');
 cpSync(join(pkgDir, 'src'), stagedSrc, { recursive: true });
-for (const f of ['fa-symbols.json']) cpSync(join(pkgDir, f), join(out, f));
 const FWD = /export const (\w+) = forwardRef<\n[ \t]+([\w.]+),\n[ \t]+([^\n]+)\n>\(/g;
 const walkSrc = (d) => readdirSync(d).flatMap((n) => {
   const p = join(d, n);

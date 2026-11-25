@@ -1,7 +1,7 @@
 import {
   BadgeDollarSign, Banknote, Bell, Calculator, ChartColumn, CircleAlert, CircleCheck, CirclePlay, Contact, Download, FileText, Folder,
   Funnel, History, Inbox, Landmark, ListChecks, Lock, MessageSquareText, MessagesSquare, Monitor, Newspaper, Paperclip, ReceiptText,
-  Search, Server, Settings, ShieldCheck, Sparkles, SquareKanban, Tag, Users, Wallet, Workflow, CalendarDays, CircleHelp, ICON_SIZES,
+  Search, Server, Settings, ShieldCheck, Sparkles, Tag, Users, Wallet, Workflow, CalendarDays, CircleHelp, ICON_SIZES,
   type AppIcon, type IconSize,
 } from '@orvya/ui/icons';
 import { IllustrationArt, type IllustrationName } from './illustrations';
@@ -34,7 +34,6 @@ const symbols: Record<IllustrationName, AppIcon> = {
   filter: Funnel,
   'not-found': CircleHelp,
   error: CircleAlert,
-  kanban: SquareKanban,
   workflow: Workflow,
   chart: ChartColumn,
   appeals: Landmark,

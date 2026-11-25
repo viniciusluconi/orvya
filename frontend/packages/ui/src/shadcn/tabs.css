@@ -28,7 +28,7 @@
   flex: none;
   /*
    * 40 px de aba e os 4 px da borda inferior, transparente fora da aba atual, com 24 px de padding lateral: o texto de
-   * 15 px fica centrado. Em regular (400), da Satoshi variável.
+   * 15 px fica centrado. Em regular (400), da Amazon Ember.
    */
   height: 44px;
   padding: 0 24px;

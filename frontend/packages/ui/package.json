@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "tsc --noEmit -p tsconfig.json",
     "test": "node --test promotions/*.test.mjs",
-    "icons": "node scripts/material-symbols.mjs"
+    "icons": "node scripts/icons.mjs"
   },
   "peerDependencies": {
     "react": "^19.0.0",
