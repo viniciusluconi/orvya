@@ -193,7 +193,7 @@ voltaram sem SSH: agentes no servidor disparados pelo systemd. Ver "Operação" 
 | `GET/PUT/DELETE /superadmin/integrations/whatsapp`, `…/overview`, `…/templates`, `PUT …/enabled`, `POST …/test`, `…/verify-token`, `…/refresh`, `…/webhook`, `…/numbers/{id}/use\|register`, `…/templates…` | Plataforma; alterar exige `platform.write` |
 | `GET/PUT/DELETE /superadmin/integrations/github`, `PUT …/enabled`, `POST …/test`, `POST/GET …/github/tasks` | Operação; commit, envio e pull exigem `platform.ops.write` |
 | `GET /superadmin/system`, `GET …/system/resources`, `GET …/system/releases/status`, `GET …/system/releases/notes/{id}`, `GET …/system/vps` | Operação, `platform.ops.read` |
-| `POST /superadmin/system/actions/{action}`, `DELETE …/system/errors`, `POST …/system/releases`, `POST …/system/releases/{id}/cancel`, `POST …/system/releases/notes`, `POST …/system/vps/hostname`, `POST …/system/vps/dns` | Operação, `platform.ops.write` |
+| `POST /superadmin/system/actions/{action}`, `DELETE …/system/errors`, `POST …/system/releases`, `POST …/system/releases/{id}/cancel`, `POST …/system/releases/notes` (gerar), `PUT …/system/releases/notes` (salvar no CHANGELOG.md), `POST …/system/vps/hostname`, `POST …/system/vps/dns` | Operação, `platform.ops.write` |
 
 Filtros novos em `GET /superadmin/tenants`: `deleted=only`, `ids` (exportação da seleção) e `status=PENDING_PAYMENT`
 (situação da assinatura). `GET /superadmin/api-buscas/reference` foi removida com a tela.
@@ -209,18 +209,29 @@ Filtros novos em `GET /superadmin/tenants`: `deleted=only`, `ids` (exportação 
   `HOST_BRIDGE_DIR`) e lê situação e log. No servidor, como root, uma vez: `sudo scripts/install-host-agents.sh`, que
   instala `orvya-deploy.path` e `orvya-host.path` (systemd). Nada do pedido é executado como comando; os agentes
   validam de novo.
-  - **Troca de versão** (`scripts/deploy-agent.sh`, tabela `AppRelease`): grava `APP_VERSION` e `GIT_SHA` no `.env`,
+  - **Troca de versão** (`scripts/deploy-agent.sh`, tabela `AppRelease`). A gaveta **Alterar versão** segue três
+    etapas, nessa ordem: (1) as **notas da versão**, num campo só (curtas e objetivas, uma alteração por linha),
+    geradas pela IA (opcional) e salvas no `CHANGELOG.md` da pasta da instalação pelo executor de revisões (tarefa
+    `release.changelog`, `ReleaseChangelog`: a entrada da mesma versão é trocada, nunca repetida, e a de outra versão
+    salva antes e não publicada sai); (2) o **commit e o envio ao GitHub**, liberados só depois de salvar as notas,
+    para a entrada entrar no commit; (3) a **publicação**, liberada com as notas salvas e nada a commitar ou enviar
+    (quando o commit e o envio pelo painel estão disponíveis). As notas salvas ficam em `system.release.notes` até a
+    versão ser publicada (a gaveta reabre com elas), e o pedido com notas diferentes das salvas é recusado. Sem o
+    executor de revisões, as notas vão com o pedido e o agente as acrescenta ao `CHANGELOG.md` depois da publicação,
+    fora do commit. As versões até a 1.8.1 têm "Notas da revisão" e "Alterações realizadas" separadas; o histórico
+    continua mostrando as duas. O agente grava `APP_VERSION` e `GIT_SHA` no `.env`,
     reconstrói as imagens a partir do código da pasta da instalação (`docker compose build`, com `COMPOSE_FILE` e
     `COMPOSE_PROFILES` do `.env`), recria todos os contêineres (o `setup` aplica as migrations), espera
-    `/api/v1/readyz` e acrescenta a entrada ao `CHANGELOG.md`. Em falha, volta à versão anterior (as imagens são
-    marcadas por versão). Cada imagem é construída por um só serviço do Compose (backend pelo `app`, engine pelo
+    `/api/v1/readyz` e, se a versão ainda não estiver no `CHANGELOG.md`, acrescenta a entrada do pedido. Em falha,
+    volta à versão anterior (as imagens são marcadas por versão). Cada imagem é construída por um só serviço do Compose (backend pelo `app`, engine pelo
     `engine`); os demais a usam com `pull_policy: never`. Duas construções da mesma imagem em paralelo derrubaram a
     troca para a 1.2.6 (14/11/2026: `image "orvya-php/engine:1.2.6": already exists`). Uma troca por vez (índice
     único parcial); só se cancela antes de o agente começar. Ao
     concluir, a versão informada aos aplicativos (`app.version`) acompanha. As notas das versões não aparecem mais no mural das telas
     públicas (desde 25/11/2026): ficam no histórico interno, e o que for novidade para os escritórios entra como notícia em
-    Configurações › Comunicação › Notícias públicas. Os textos podem ser gerados
-    pela IA (tarefa `release.notes` do executor de revisões, que lê commits e diff desde a última versão concluída).
+    Configurações › Comunicação › Notícias públicas. As notas podem ser geradas
+    pela IA (tarefa `release.notes` do executor de revisões, que lê commits e diff desde a última versão concluída,
+    inclusive o que ainda não tem commit, sem o `CHANGELOG.md`).
   - **Nome do host e DNS** (`scripts/host-agent.sh`): nome RFC 1123 em `/etc/hostname` e `/etc/hosts` e até 4
     servidores DNS pelo netplan, com backup, teste de resolução e reversão; o cloud-init fica impedido de desfazer.
   - **Uso e detalhes do servidor:** `/proc` (CPU, memória, uptime) e, somente leitura, a rede do host
@@ -232,7 +243,7 @@ Filtros novos em `GET /superadmin/tenants`: `deleted=only`, `ids` (exportação 
 - **Commit e envio ao GitHub** ficam sempre visíveis para quem tem escrita na área Operação (Integrações › GitHub e a
   troca de versão). O estado do repositório é lido automaticamente ao abrir quando está desatualizado; sem o executor
   de revisões (`docker compose --profile review up -d`), com o GitHub desligado ou sem token, os botões ficam
-  desligados com o motivo ao lado.
+  desligados com o motivo ao lado. Na troca de versão, o commit e o envio esperam as notas salvas no `CHANGELOG.md`.
 - **Trazer do GitHub** (tarefa `git.pull` do executor), só na troca de versão: busca o GitHub e integra na pasta da
   instalação os commits novos da branch atual, por merge (avanço direto quando não há commits locais; conflitos
   resolvidos pela IA e validados, como no envio; sem solução segura, o merge é desfeito). Nunca envia nada, nunca usa
@@ -259,14 +270,16 @@ assinaturas comerciais. Ver [descontinuados](descontinuados.md).
 
 Backend (`backend/tests/Feature`): `SuperadminTest`, `SuperadminAccessTest`, `SuperadminOperationsTest`,
 `SuperadminPanelTest` (indicadores, lotes, equipe, cobranças, funcionalidades e integrações), `SuperadminSystemTest`
-(uso do servidor, ações, últimos erros, troca de versão com o agente, VPS e notas geradas), `SubscriptionAdminTest` e
+(uso do servidor, ações, últimos erros, troca de versão com o agente, VPS, notas geradas e salvas no `CHANGELOG.md`
+antes do commit), `SubscriptionAdminTest` e
 `Reviews/*` (área de trabalho, agente, servidor MCP e Claude Code, API das revisões, Anthropic e GitHub, operações de
 Git com repositório real em pastas temporárias), `SupportChatTest` e `WhatsAppIntegrationTest` (Atendimento e
 Integrações › WhatsApp, com a Meta simulada em `WhatsAppMetaFake`), `SupportAssistantTest` e `SupportAssistantInviteTest`
 (assistente de IA, com o modelo roteirizado e a Anthropic sem rede). Frontend (`frontend/apps/web/src/modules/superadmin`): testes das
 telas (entre eles `pages/reviews/ReviewsPage.test.tsx`, com a divisão dos alvos, os filtros, a revisão em andamento,
 os pré-requisitos e o repositório, e `pages/billing/BillingPage.test.tsx`, com a aba Regras), das rotas e dos
-redirecionamentos (`routes.test.tsx`), do Atendimento (`pages/support/SupportPage.test.tsx` e `AssistantDrawer.test.tsx`) e do WhatsApp
+redirecionamentos (`routes.test.tsx`), da troca de versão (`pages/system/ReleaseDrawer.test.tsx`: notas salvas antes do
+commit, do envio e da publicação), do Atendimento (`pages/support/SupportPage.test.tsx` e `AssistantDrawer.test.tsx`) e do WhatsApp
 (`pages/integrations/whatsapp/WhatsAppPanel.test.tsx`), do menu (`src/layouts/superAdminNav.test.ts` e `SuperAdminShell.test.tsx`), das listagens montadas com `Table`/`Pagination`/`SearchBox`/`BulkBar` e `useListParams`
 (`kit/listing.test.tsx`), das abas com `useUrlTab` (`kit/tabs.test.tsx`) e, em `src/components/formModal.test.tsx`, da
 gaveta e do `FormModal`.

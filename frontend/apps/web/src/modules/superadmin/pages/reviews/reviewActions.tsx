@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Banner, Button, Field, Modal, RadioGroup, Select, Tooltip, useToast } from '@orvya/ui';
+import { Banner, Button, Field, Modal, ModalActions, RadioGroup, Select, useToast } from '@orvya/ui';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { useSaPerms } from '../../ui';
@@ -68,14 +68,13 @@ export function StartReviewButton({ target, catalog, onStarted, size = 'sm' }: {
   const ready = !providers.length || (!!chosen?.available && !!chosenModel && chosenModel.efforts.includes(effort));
   return (
     <>
-      <Tooltip content={reason ?? undefined}>
-        <span className="inline-flex"><Button size={size} variant="outline" disabled={!!reason} onClick={open}>Revisar</Button></span>
-      </Tooltip>
+      {/* Desligado com motivo: o próprio botão continua focável e mostra a dica (padrão do `Button`). */}
+      <Button size={size} variant="outline" disabled={!!reason} title={reason ?? undefined} onClick={open}>Revisar</Button>
       <Modal
         open={confirming}
         onClose={() => setConfirming(false)}
         title={`Revisar ${text.title} · ${target.name}`}
-        footer={<><Button variant="outline" onClick={() => setConfirming(false)}>Cancelar</Button><Button loading={start.isPending} disabled={!ready} onClick={() => start.mutate()}>Iniciar revisão</Button></>}
+        footer={<ModalActions onCancel={() => setConfirming(false)} confirmLabel="Iniciar revisão" loading={start.isPending} disabled={!ready} onConfirm={() => start.mutate()} />}
       >
         <div className="space-y-4 text-sm">
           {providers.length > 0 && (
@@ -100,7 +99,7 @@ export function StartReviewButton({ target, catalog, onStarted, size = 'sm' }: {
                   <Field label="Modelo" required error={errors.model}>
                     <Select aria-label="Modelo" value={model} onChange={(e) => { const next = e.target.value; setModel(next); setEffort((current) => effortFor(chosen.models.find((m) => m.id === next), current)); }} options={chosen.models.map((m) => ({ value: m.id, label: m.label }))} />
                   </Field>
-                  <Field label="Força do raciocínio" required error={errors.effort} hint="Alta é a recomendada. Acima dela a revisão fica mais lenta e consome mais créditos ou limite da assinatura.">
+                  <Field label="Força do raciocínio" required error={errors.effort} hint="Alta é a recomendada; acima dela, fica mais lenta e consome mais créditos.">
                     <Select aria-label="Força do raciocínio" value={effort} onChange={(e) => setEffort(e.target.value)} options={(chosenModel?.efforts ?? []).map((id) => ({ value: id, label: effortLabel(id) }))} />
                   </Field>
                 </div>
@@ -109,10 +108,10 @@ export function StartReviewButton({ target, catalog, onStarted, size = 'sm' }: {
               )}
             </div>
           )}
-          <p className="m-0">A IA lê o código {text.of} no repositório local ({target.scope}), corrige o que encontrar, roda as verificações e registra a integridade em <code>{target.docPath}</code>.</p>
-          {target.kind === 'design' && <p className="m-0">A revisão abrange o aplicativo, o Super Admin e as telas públicas: junta componentes duplicados em um só (em packages/ui), migra todos os usos e padroniza tokens, componentes, UI e UX pela identidade visual, sem mudar regras de negócio nem o backend.</p>}
-          <p className="m-0">Nada é commitado, enviado ao GitHub ou publicado. Os originais dos arquivos alterados ficam guardados e o relatório mostra as diferenças. Sem terminal livre: a IA só usa as ferramentas da revisão, fora de segredos, dependências e infraestrutura.</p>
-          <p className="m-0">Uma revisão por vez; depois de concluída, {text.noun} só pode ser {text.reviewed} de novo após o intervalo mínimo. A revisão usa a conexão escolhida acima e consome créditos da API ou o limite da assinatura.</p>
+          <p className="m-0">A IA corrige o código {text.of} ({target.scope}), roda as verificações e registra a integridade em <code>{target.docPath}</code>.</p>
+          {target.kind === 'design' && <p className="m-0">Abrange o app, o Super Admin e as telas públicas: junta componentes duplicados e padroniza pela identidade visual, sem mudar regras de negócio nem o backend.</p>}
+          <p className="m-0">Nada é commitado, enviado ao GitHub ou publicado; o relatório mostra as diferenças.</p>
+          <p className="m-0">Uma revisão por vez, com intervalo mínimo entre elas. Consome créditos da API ou o limite da assinatura.</p>
         </div>
       </Modal>
     </>

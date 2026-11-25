@@ -7,23 +7,27 @@ use App\Core\Validation\Z;
 
 final class SystemSchemas
 {
+    /** Notas da versão: um campo só, curto e objetivo (uma alteração por linha). */
+    public const NOTES_MAX = 5000;
+
     public static function release(): Schema
     {
         return Z::object([
             'version' => Z::string()->trim()->min(1, 'Informe a nova versão.')->max(20),
-            'notes' => Z::string()->trim()->min(1, 'Informe as notas da revisão.')->max(5000),
-            'changes' => Z::string()->trim()->min(1, 'Informe ao menos uma alteração.')->max(10000),
+            'notes' => Z::string()->trim()->min(1, 'Informe as notas da versão.')->max(self::NOTES_MAX, 'Use no máximo '.self::NOTES_MAX.' caracteres nas notas.'),
         ]);
     }
 
     public static function releaseNotes(): Schema
     {
         return Z::object([
-            'kind' => Z::enum(['notes', 'changes']),
             'version' => Z::string()->max(20)->optional()->nullable(),
-            'notes' => Z::string()->max(5000)->optional()->nullable(),
-            'changes' => Z::string()->max(10000)->optional()->nullable(),
         ]);
+    }
+
+    public static function saveReleaseNotes(): Schema
+    {
+        return self::release();
     }
 
     public static function hostname(): Schema

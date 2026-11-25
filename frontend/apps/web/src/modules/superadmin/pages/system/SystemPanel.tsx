@@ -216,8 +216,8 @@ export function ReleaseHistory() {
                 </button>
                 {expanded === r.id && (
                   <div className="px-5 pb-3">
-                    <p className="m-0 whitespace-pre-line">{r.notes}</p>
-                    <ul className="mt-1 mb-0 list-disc pl-5">{r.changes.map((c, i) => <li key={i}>{c}</li>)}</ul>
+                    <p className="m-0 whitespace-pre-line [overflow-wrap:anywhere]">{r.notes}</p>
+                    {r.changes.length > 0 && <ul className="mt-1 mb-0 list-disc pl-5">{r.changes.map((c, i) => <li key={i}>{c}</li>)}</ul>}
                     {r.log && !(d.active && d.active.id === r.id) && <LogBox log={r.log} className="max-h-80" />}
                   </div>
                 )}

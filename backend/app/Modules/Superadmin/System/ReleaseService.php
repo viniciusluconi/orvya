@@ -13,7 +13,9 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\File;
 
 /**
- * Troca de versão do aplicativo. O painel não tem acesso ao Docker: grava o pedido em deploy/requests da pasta
+ * Troca de versão do aplicativo, na ordem da gaveta Alterar versão: as notas da versão (um campo só) são geradas e
+ * salvas no CHANGELOG.md antes (ReleaseChangelog, pelo executor de revisões), depois vêm o commit e o envio ao GitHub
+ * e só então o pedido de troca. O painel não tem acesso ao Docker: grava o pedido em deploy/requests da pasta
  * compartilhada e o agente no servidor (scripts/deploy-agent.sh, via systemd) faz o build, recria todos os contêineres
  * com a nova versão e devolve situação e log em deploy/status. Em falha, o agente volta à versão anterior.
  */
@@ -24,6 +26,9 @@ class ReleaseService
     public const STATUS_LABEL = ['PENDING' => 'Aguardando o agente', 'RUNNING' => 'Em andamento', 'SUCCESS' => 'Concluída', 'FAILED' => 'Falhou (revertida)', 'CANCELED' => 'Cancelada'];
 
     public const ACTIVE = ['PENDING', 'RUNNING'];
+
+    /** Notas salvas no CHANGELOG.md para a próxima versão: {version, notes, savedAt, savedBy}. */
+    public const NOTES_DRAFT = 'system.release.notes';
 
     public function __construct(protected HostBridge $bridge, protected AuditService $audit, protected SettingsService $settings) {}
 
@@ -42,8 +47,8 @@ class ReleaseService
         return is_file($this->dir('agent-installed'));
     }
 
-    /** @param  string[]  $changes */
-    public function request(string $version, string $notes, array $changes): array
+    /** Formato MAIOR.MENOR.CORREÇÃO e maior que a versão em execução. */
+    public function validateVersion(string $version): string
     {
         $current = $this->currentVersion();
         if (! preg_match(self::SEMVER, $version)) {
@@ -52,16 +57,62 @@ class ReleaseService
         if (version_compare($version, $current, '<=')) {
             throw Errors::field('version', "A nova versão deve ser maior que a atual ({$current}).");
         }
-        if (! $changes) {
-            throw Errors::field('changes', 'Informe ao menos uma alteração.');
+
+        return $version;
+    }
+
+    /** Versão ainda não publicada: maior que a em execução e sem troca concluída. */
+    public function unpublished(string $version): bool
+    {
+        return version_compare($version, $this->currentVersion(), '>')
+            && ! AppRelease::admin()->where('version', $version)->where('status', 'SUCCESS')->exists();
+    }
+
+    /**
+     * Notas salvas no CHANGELOG.md para a próxima versão, enquanto ela não é publicada (a gaveta volta com elas).
+     *
+     * @return array{version: string, notes: string, savedAt: string|null, savedBy: string|null}|null
+     */
+    public function notesDraft(): ?array
+    {
+        $this->settings->invalidate(self::NOTES_DRAFT);
+        $draft = $this->settings->get(self::NOTES_DRAFT);
+        if (! is_array($draft) || ! is_string($draft['version'] ?? null) || ! preg_match(self::SEMVER, $draft['version']) || ! $this->unpublished($draft['version'])) {
+            return null;
+        }
+
+        return ['version' => $draft['version'], 'notes' => (string) ($draft['notes'] ?? ''), 'savedAt' => $draft['savedAt'] ?? null, 'savedBy' => $draft['savedBy'] ?? null];
+    }
+
+    /** Executor: registra as notas que acabaram de ser gravadas no CHANGELOG.md. */
+    public function saveNotesDraft(string $version, string $notes): array
+    {
+        $draft = ['version' => $version, 'notes' => trim($notes), 'savedAt' => now()->utc()->format('Y-m-d\TH:i:s.v\Z'), 'savedBy' => Ctx::get()->userName];
+        $this->settings->set(self::NOTES_DRAFT, $draft, Ctx::get()->userId);
+
+        return $draft;
+    }
+
+    public function request(string $version, string $notes): array
+    {
+        $current = $this->currentVersion();
+        $this->validateVersion($version);
+        $notes = trim($notes);
+        if ($notes === '') {
+            throw Errors::field('notes', 'Informe as notas da versão.');
+        }
+        // Salvas no CHANGELOG.md (e no commit), as notas da publicação são as mesmas.
+        $draft = $this->notesDraft();
+        if ($draft && $draft['version'] === $version && $draft['notes'] !== $notes) {
+            throw Errors::field('notes', 'As notas mudaram depois de salvas no CHANGELOG.md. Salve de novo antes de publicar.');
         }
         $this->sync();
         try {
             $release = Db::adminTx(fn () => AppRelease::admin()->create([
                 'version' => $version,
                 'previousVersion' => $current,
-                'notes' => trim($notes),
-                'changes' => array_values($changes),
+                'notes' => $notes,
+                'changes' => [],
                 'status' => 'PENDING',
                 'requestedById' => Ctx::userId(),
             ]));
@@ -73,6 +124,8 @@ class ReleaseService
         }
 
         File::ensureDirectoryExists($this->dir('requests'));
+        // A entrada vai junto para o agente, que só a acrescenta se ela ainda não estiver no CHANGELOG.md (notas
+        // salvas sem o executor de revisões no ar).
         File::put($this->dir("requests/{$release->id}.changelog.md"), $this->changelogEntry($release));
         // O arquivo .version é o gatilho do agente: escrito por último, depois do changelog.
         File::put($this->dir("requests/{$release->id}.version"), $version."\n");
@@ -166,12 +219,6 @@ class ReleaseService
 
     public function changelogEntry(AppRelease $release): string
     {
-        $date = Carbon::parse($release->createdAt)->setTimezone(config('orvya.commercial_timezone', 'America/Sao_Paulo'))->format('d/m/Y');
-        $lines = ["## [{$release->version}] — {$date}", '', '### Notas da revisão', '', trim($release->notes), '', '### Alterações realizadas', ''];
-        foreach ((array) $release->changes as $c) {
-            $lines[] = '- '.$c;
-        }
-
-        return implode("\n", $lines)."\n";
+        return ReleaseChangelog::entry($release->version, $release->notes, Carbon::parse($release->createdAt));
     }
 }

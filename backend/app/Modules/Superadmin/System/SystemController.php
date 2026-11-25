@@ -58,6 +58,7 @@ class SystemController extends Controller
             'errors' => $this->errors->list(),
             'releases' => $this->releases->history(),
             'active' => $this->releases->active(),
+            'releaseNotes' => $this->releases->notesDraft(),
             'ai' => ['usable' => $ai->usable(), 'model' => $ai->modelLabel()],
             'executor' => ['available' => app(ExecutorStatus::class)->get()['available']],
             'github' => ['enabled' => $github->enabled(), 'configured' => $github->configured()],
@@ -114,16 +115,13 @@ class SystemController extends Controller
         return ['cleared' => true];
     }
 
+    /** Pedido de troca de versão, depois de as notas serem salvas no CHANGELOG.md e do commit e envio. */
     #[RequirePlatform('platform.ops.write')]
     public function release()
     {
         $input = $this->body(SystemSchemas::release());
-        $changes = array_values(array_filter(array_map(
-            static fn ($l) => trim((string) preg_replace('/^\s*[-*•]\s*/u', '', $l)),
-            preg_split('/\R/', $input['changes']) ?: [],
-        )));
 
-        return $this->releases->request(trim($input['version']), $input['notes'], $changes);
+        return $this->releases->request(trim($input['version']), $input['notes']);
     }
 
     #[RequirePlatform('platform.ops.write')]
@@ -142,7 +140,7 @@ class SystemController extends Controller
         return ['version' => $this->releases->currentVersion(), 'active' => $this->releases->active()];
     }
 
-    /** Pede ao executor de revisões o texto das notas ou das alterações (lido do histórico do repositório). */
+    /** Pede ao executor de revisões as notas da versão, geradas com a IA a partir do histórico do repositório. */
     #[RequirePlatform('platform.ops.write')]
     public function releaseNotes()
     {
@@ -151,11 +149,27 @@ class SystemController extends Controller
         return app(AdminTaskService::class)->enqueue('release.notes', array_filter($input, static fn ($v) => $v !== null && $v !== ''));
     }
 
+    /**
+     * Salva as notas no CHANGELOG.md da instalação, pelo executor de revisões (que tem o repositório), antes do commit,
+     * do envio ao GitHub e da troca de versão.
+     */
+    #[RequirePlatform('platform.ops.write')]
+    #[HttpCode(200)]
+    public function saveReleaseNotes()
+    {
+        $input = $this->body(SystemSchemas::saveReleaseNotes());
+
+        return app(AdminTaskService::class)->enqueue('release.changelog', [
+            'version' => $this->releases->validateVersion(trim($input['version'])),
+            'notes' => $input['notes'],
+        ]);
+    }
+
     #[RequirePlatform('platform.ops.read')]
     public function releaseNotesTask(string $id)
     {
         $task = app(AdminTaskService::class)->get($id);
-        if ($task['kind'] !== 'release.notes') {
+        if (! in_array($task['kind'], ['release.notes', 'release.changelog'], true)) {
             throw Errors::notFound();
         }
 

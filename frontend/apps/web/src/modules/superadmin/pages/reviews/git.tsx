@@ -73,10 +73,12 @@ function gitBlocker(c: GitHubConfig): string | null {
  * Estado do repositório local, commit e envio ao GitHub, sempre por ação explícita (Revisões por IA › Repositório e a
  * troca de versão). `pull` mostra também "Trazer do GitHub" (só na troca de versão: atualiza a pasta da instalação com
  * os commits novos do GitHub, sem enviar nada). A leitura do estado vale para todos da área Operação; commit e envio (`canOperate`) ficam sempre
- * visíveis para quem tem escrita e, quando algo impede a operação, desligados com o motivo ao lado. Com o estado antigo
- * (ou nunca lido) e o executor no ar, lê de novo uma vez ao abrir.
+ * visíveis para quem tem escrita e, quando algo impede a operação, desligados com o motivo ao lado. `lock` desliga o
+ * commit e o envio enquanto falta uma etapa anterior da tela, com o motivo (a troca de versão pede as notas salvas no
+ * CHANGELOG.md antes); o pull continua livre. Com o estado antigo (ou nunca lido) e o executor no ar, lê de novo uma
+ * vez ao abrir.
  */
-export function GitOperations({ config: c, title = 'Repositório', summary = false, canOperate = true, pull = false, onSettled }: { config: GitHubConfig; title?: string; summary?: boolean; canOperate?: boolean; pull?: boolean; onSettled?: () => void }) {
+export function GitOperations({ config: c, title = 'Repositório', summary = false, canOperate = true, pull = false, lock = null, onSettled }: { config: GitHubConfig; title?: string; summary?: boolean; canOperate?: boolean; pull?: boolean; lock?: string | null; onSettled?: () => void }) {
   const confirm = useConfirm();
   const qc = useQueryClient();
   const [message, setMessage] = useState('');
@@ -84,6 +86,7 @@ export function GitOperations({ config: c, title = 'Repositório', summary = fal
   const git = useGitTask(() => { void qc.invalidateQueries({ queryKey: ['sa', 'integrations'] }); onSettled?.(); });
   const repo = c.repository;
   const blocker = gitBlocker(c);
+  const commitBlocker = blocker ?? lock;
   const stale = !repo || Date.now() - new Date(repo.checkedAt).getTime() > 10 * 60_000;
   // Com uma operação já em andamento no executor, espera ela terminar em vez de enfileirar outra leitura.
   const autoRefresh = c.executor.available && !c.executor.task && stale;
@@ -124,16 +127,16 @@ export function GitOperations({ config: c, title = 'Repositório', summary = fal
         {repo?.problem && <Banner tone="warning">{repo.problem}</Banner>}
         {canOperate && (
           <>
-            <Field label="Mensagem do commit" htmlFor={messageId} hint="Sem mensagem, o commit agrupa as alterações por assunto com a IA (precisa da Anthropic configurada).">
-              <Textarea id={messageId} rows={3} maxLength={2000} value={message} disabled={!!blocker} onChange={(e) => setMessage(e.target.value)} />
+            <Field label="Mensagem do commit" htmlFor={messageId} hint="Sem mensagem, a IA agrupa por assunto (precisa da Anthropic).">
+              <Textarea id={messageId} rows={3} maxLength={2000} value={message} disabled={!!commitBlocker} onChange={(e) => setMessage(e.target.value)} />
             </Field>
-            <Checkbox label="Agrupar as alterações em commits por assunto com a IA" checked={useAi || !message} disabled={!message || !!blocker} onCheckedChange={(checked) => setUseAi(checked === true)} />
+            <Checkbox label="Agrupar as alterações em commits por assunto com a IA" checked={useAi || !message} disabled={!message || !!commitBlocker} onCheckedChange={(checked) => setUseAi(checked === true)} />
             <div className="flex flex-wrap gap-2">
-              <Button disabled={git.busy || !!blocker || !repo?.pending} onClick={async () => {
+              <Button disabled={git.busy || !!commitBlocker || !repo?.pending} onClick={async () => {
                 if (!repo) return;
                 if (await confirm({ title: 'Criar commit das alterações pendentes?', message: `${repo.pending} arquivo(s) entram no commit na branch ${repo.branch ?? 'atual'}. Nada é enviado ao GitHub nesta etapa.`, confirmLabel: 'Criar commit' })) git.run({ kind: 'git.commit', message: message || undefined, useAi: !message || useAi });
               }}>Criar commit</Button>
-              <Button variant="outline" disabled={git.busy || !!blocker || !!repo?.pending || !c.configured || synced} onClick={async () => {
+              <Button variant="outline" disabled={git.busy || !!commitBlocker || !!repo?.pending || !c.configured || synced} onClick={async () => {
                 if (!repo) return;
                 if (await confirm({ title: 'Enviar ao GitHub?', message: `Envia os commits da branch ${repo.branch ?? 'atual'} para o GitHub. Sem força: se o GitHub tiver commits novos, eles são integrados antes, e qualquer conflito sem solução segura cancela a operação.`, confirmLabel: 'Enviar' })) git.run({ kind: 'git.push' });
               }}>Enviar ao GitHub</Button>
@@ -147,7 +150,12 @@ export function GitOperations({ config: c, title = 'Repositório', summary = fal
             </div>
             {blocker
               ? <p className="m-0 text-xs text-warning">{blocker}</p>
-              : !c.configured && <p className="m-0 text-xs text-muted-foreground">Para enviar ao GitHub, salve um token em <Link to={integrationPath('github')}>Integrações › GitHub</Link>.</p>}
+              : (
+                <>
+                  {lock && <p className="m-0 text-xs text-muted-foreground">{lock}</p>}
+                  {!c.configured && <p className="m-0 text-xs text-muted-foreground">Para enviar ao GitHub, salve um token em <Link to={integrationPath('github')}>Integrações › GitHub</Link>.</p>}
+                </>
+              )}
           </>
         )}
       </div>

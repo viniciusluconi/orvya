@@ -14,7 +14,9 @@ export interface Release {
   id: string;
   version: string;
   previousVersion: string | null;
+  /** Notas da versão (um campo só desde 25/11/2026). */
   notes: string;
+  /** "Alterações realizadas" das versões anteriores ao campo único; vazio nas novas. */
   changes: string[];
   status: ReleaseStatus;
   statusLabel: string;
@@ -32,6 +34,14 @@ export interface RecentError {
   exception: string | null;
 }
 
+/** Notas salvas no CHANGELOG.md para a próxima versão, enquanto ela não é publicada. */
+export interface ReleaseNotesDraft {
+  version: string;
+  notes: string;
+  savedAt: string | null;
+  savedBy: string | null;
+}
+
 export interface SystemPanelData {
   version: { current: string; gitSha: string | null; laravel: string; php: string; environment: string; debug: boolean };
   deployAgent: boolean;
@@ -40,6 +50,7 @@ export interface SystemPanelData {
   errors: RecentError[];
   releases: Release[];
   active: Release | null;
+  releaseNotes: ReleaseNotesDraft | null;
   ai: { usable: boolean; model: string };
   executor: { available: boolean };
   github: { enabled: boolean; configured: boolean };

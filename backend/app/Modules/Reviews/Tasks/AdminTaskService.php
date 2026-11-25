@@ -18,6 +18,7 @@ use App\Modules\Reviews\Ai\OpenAiService;
 use App\Modules\Reviews\Git\GitAssistant;
 use App\Modules\Reviews\Git\GitHubService;
 use App\Modules\Reviews\Git\GitRepository;
+use App\Modules\Superadmin\System\ReleaseChangelog;
 use App\Modules\Superadmin\System\ReleaseNotesGenerator;
 use App\Modules\Superadmin\System\ReleaseService;
 use App\Modules\Support\Reference\ProductReference;
@@ -28,13 +29,14 @@ use Throwable;
 /**
  * Tarefas pedidas por um administrador e executadas pelo executor de revisões, que tem o repositório, o Claude Code e o
  * Codex CLI: estado do repositório, commit, envio ao GitHub e pull do GitHub (sempre por ação explícita), teste do token do GitHub,
- * teste do modo Claude Code, conexão e teste da assinatura do ChatGPT pelo Codex CLI e os textos da troca de versão
- * (release.notes, gerados a partir do histórico do repositório). Uma operação de Git por vez (índice único parcial em
- * "AdminTask"); commit e envio esperam a revisão em andamento terminar.
+ * teste do modo Claude Code, conexão e teste da assinatura do ChatGPT pelo Codex CLI e as notas da troca de versão
+ * (release.notes, geradas a partir do histórico do repositório, e release.changelog, que as grava no CHANGELOG.md antes
+ * do commit). Uma operação de Git por vez (índice único parcial em "AdminTask"); commit e envio esperam a revisão em
+ * andamento terminar.
  */
 class AdminTaskService
 {
-    public const KINDS = ['git.status', 'git.commit', 'git.push', 'git.pull', 'github.test', 'anthropic.test', 'codex.login', 'codex.test', 'release.notes', 'assistant.reference'];
+    public const KINDS = ['git.status', 'git.commit', 'git.push', 'git.pull', 'github.test', 'anthropic.test', 'codex.login', 'codex.test', 'release.notes', 'release.changelog', 'assistant.reference'];
 
     /** Tarefas que alteram o repositório. */
     public const WRITES = ['git.commit', 'git.push', 'git.pull'];
@@ -207,6 +209,7 @@ class AdminTaskService
             'codex.login' => $this->codexLogin($task),
             'codex.test' => $this->testCodex(),
             'release.notes' => $this->releaseNotes($repo, $input),
+            'release.changelog' => $this->saveReleaseNotes($task, $repo, $input),
             'assistant.reference' => $this->assistantReference($repo, $input),
             default => throw new \RuntimeException('Operação desconhecida.'),
         };
@@ -243,16 +246,46 @@ class AdminTaskService
      */
     protected function releaseNotes(GitRepository $repo, array $input): array
     {
-        $kind = ($input['kind'] ?? null) === 'changes' ? 'changes' : 'notes';
         $releases = app(ReleaseService::class);
-        $text = (new ReleaseNotesGenerator($this->ai, $repo->path(), $releases->lastSuccessAt()))->generate($kind, [
+        $text = (new ReleaseNotesGenerator($this->ai, $repo->path(), $releases->lastSuccessAt()))->generate([
             'version' => $input['version'] ?? null,
             'current' => $releases->currentVersion(),
-            'notes' => $input['notes'] ?? null,
-            'changes' => $input['changes'] ?? null,
         ]);
 
-        return ['kind' => $kind, 'text' => $text, 'model' => $this->ai->modelLabel(), 'message' => $kind === 'notes' ? 'Notas da revisão geradas.' : 'Alterações realizadas geradas.'];
+        return ['text' => $text, 'model' => $this->ai->modelLabel(), 'message' => 'Notas da versão geradas. Revise e salve antes do commit.'];
+    }
+
+    /**
+     * Grava as notas da próxima versão no CHANGELOG.md da instalação (Super Admin › Alterar versão), antes do commit, do
+     * envio e da publicação, e as guarda para o pedido de troca. A entrada salva antes para outra versão ainda não
+     * publicada sai do arquivo.
+     *
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    protected function saveReleaseNotes(AdminTask $task, GitRepository $repo, array $input): array
+    {
+        $releases = app(ReleaseService::class);
+        $version = trim((string) ($input['version'] ?? ''));
+        $notes = trim((string) ($input['notes'] ?? ''));
+        if (! preg_match(ReleaseService::SEMVER, $version) || $notes === '') {
+            throw new \RuntimeException('Informe a nova versão e as notas.');
+        }
+        if (! $releases->unpublished($version)) {
+            throw new \RuntimeException("A versão {$version} já foi publicada. Informe uma versão maior que a atual.");
+        }
+        $previous = $releases->notesDraft()['version'] ?? null;
+        (new ReleaseChangelog($repo->path()))->save($version, $notes, now(), $previous !== $version ? $previous : null);
+        $releases->saveNotesDraft($version, $notes);
+        $this->audit->log(['action' => 'system.release.notes', 'entity' => 'AdminTask', 'entityId' => $task->id, 'tenantId' => null, 'after' => ['version' => $version, 'replaced' => $previous !== $version ? $previous : null]]);
+        try {
+            // O CHANGELOG.md passa a constar das alterações sem commit.
+            $this->refreshStatus($repo);
+        } catch (Throwable) {
+            // As notas valem mesmo se a releitura do estado falhar.
+        }
+
+        return ['version' => $version, 'notes' => $notes, 'message' => "Notas da versão {$version} salvas no CHANGELOG.md. Agora faça o commit e o envio ao GitHub."];
     }
 
     /**

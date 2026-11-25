@@ -28,11 +28,15 @@ function wrap(children: ReactNode) {
   return render(<QueryClientProvider client={client}><MemoryRouter><FeedbackProvider>{children}</FeedbackProvider></MemoryRouter></QueryClientProvider>);
 }
 
+/** Desligado com motivo: `aria-disabled`, sem o `disabled` nativo, para o botão seguir alcançável pelo teclado. */
+function isOff(button: HTMLElement) {
+  return button.getAttribute('aria-disabled') === 'true' && !(button as HTMLButtonElement).disabled;
+}
+
 async function reasonOf(button: HTMLElement) {
-  // O motivo fica no balão do contêiner do botão, alcançável pelo teclado mesmo com o botão desligado.
-  const trigger = button.parentElement!;
-  expect(trigger.tabIndex).toBe(0);
-  act(() => trigger.focus());
+  // O motivo fica na dica do próprio botão, que recebe o foco mesmo desligado.
+  act(() => button.focus());
+  expect(document.activeElement).toBe(button);
   return (await screen.findByRole('tooltip')).textContent;
 }
 
@@ -54,7 +58,7 @@ describe('botão Revisar', () => {
     const onStarted = vi.fn();
     wrap(<StartReviewButton target={FINANCIAL} catalog={{ ...CATALOG, blockers: ['Configure a chave da Anthropic.'] }} onStarted={onStarted} />);
     const button = screen.getByRole('button', { name: 'Revisar' });
-    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(isOff(button)).toBe(true);
     expect(await reasonOf(button)).toBe('Indisponível: há pré-requisito pendente (veja o aviso acima).');
     fireEvent.click(button);
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -67,7 +71,7 @@ describe('botão Revisar', () => {
     const cooling = { ...FINANCIAL, lastReview: { id: 'r0', status: 'INTEGRO' as const, finishedAt: '2026-11-09T10:00:00Z', startedAt: '2026-11-09T09:00:00Z', availableAt: future } };
     wrap(<StartReviewButton target={cooling} catalog={CATALOG} onStarted={vi.fn()} />);
     const button = screen.getByRole('button', { name: 'Revisar' });
-    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(isOff(button)).toBe(true);
     expect(await reasonOf(button)).toBe(`Disponível a partir de ${dateTime(future)}`);
   });
 

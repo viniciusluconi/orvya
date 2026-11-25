@@ -46,4 +46,4 @@ A produção roda de uma cópia deste repositório no servidor, e o Super Admin 
 
 ## Versões
 
-Cada versão ganha uma entrada no `CHANGELOG.md` (notas da revisão e alterações realizadas). Commits em português, no presente, um por tema ("Registra…", "Atualiza…", "Monitora…").
+Cada versão ganha uma entrada no `CHANGELOG.md` com as notas da versão (um campo só, curto e objetivo, uma alteração por linha), salva em Super Admin › Alterar versão antes do commit e do envio. Commits em português, no presente, um por tema ("Registra…", "Atualiza…", "Monitora…").

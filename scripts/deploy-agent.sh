@@ -5,6 +5,8 @@
 # contêineres (o serviço setup aplica as migrations a cada subida) e devolve a situação e o log em
 # storage/host-bridge/deploy/status/<id>.{status,log}. Em falha, volta à versão anterior (as imagens ficam marcadas
 # com a versão, então a anterior continua disponível).
+# As notas da versão já vêm salvas no CHANGELOG.md (e no commit) pela gaveta Alterar versão, antes do pedido; a entrada
+# do pedido só é acrescentada quando a versão ainda não está no arquivo (notas salvas sem o executor de revisões).
 #
 # O docker compose usa COMPOSE_FILE e COMPOSE_PROFILES do .env, como na instalação.
 # Variáveis: DEPLOY_DRY_RUN=1 (não executa o docker), HEALTH_URL (padrão http://127.0.0.1:<APP_PORT>/api/v1/readyz).
@@ -94,8 +96,13 @@ rollback() {
     wait_healthy || true
 }
 
-prepend_changelog() { # prepend_changelog <arquivo-da-entrada>
-    local entry="$1" tmp
+prepend_changelog() { # prepend_changelog <arquivo-da-entrada> <versão>
+    local entry="$1" version="$2" tmp
+    # Entrada já salva antes do commit: nunca repete a versão.
+    if [[ -f CHANGELOG.md ]] && grep -q "^## \[${version//./\\.}\]" CHANGELOG.md; then
+        echo "CHANGELOG.md já tem a entrada da versão $version."
+        return 0
+    fi
     tmp="$(mktemp)"
     {
         printf '# Histórico de versões\n\n'
@@ -126,7 +133,7 @@ for req in "$REQ"/*.version; do
         echo "Versão inválida: $version" >> "$log"
         echo failed > "$status"
     elif deploy "$version" >> "$log" 2>&1; then
-        [[ -f "$entry" ]] && prepend_changelog "$entry"
+        [[ -f "$entry" ]] && prepend_changelog "$entry" "$version" >> "$log"
         step "Concluído: versão $version no ar" >> "$log"
         echo success > "$status"
     else
