@@ -12,7 +12,7 @@ antes de agir. Não é o assistente Otto removido: não há chat no site nem sup
 
 | Tarefa (`kind`) | Onde aparece | O que devolve |
 | --- | --- | --- |
-| `PUBLICATION` | Publicações: botão **Analisar com IA** na linha | Resumo, tipo de ato, providência, prazo e audiência sugeridos, urgência, confiança e pontos de atenção. **Adicionar atividades sugeridas** abre o formulário de sempre (`AssignModal`) com as sugestões da IA antes das sugestões por regra; nada é criado sem salvar. |
+| `PUBLICATION` | Publicações: chip **Analisar com IA**, sempre visível logo depois da situação, no degradê de roxo para azul da IA | Resumo, tipo de ato, providência, prazo e audiência sugeridos, urgência, confiança e pontos de atenção. **Adicionar atividades sugeridas** abre o formulário de sempre (`AssignModal`) com as sugestões da IA antes das sugestões por regra; nada é criado sem salvar. |
 | `MATTER_SUMMARY` | Processo › Visão geral: cartão **Resumo com IA** | Do que trata o processo, a situação atual, a linha do tempo dos marcos (até 15), os próximos passos e os pontos de atenção, a partir do cadastro, dos andamentos (até 200 dos mais recentes) e das publicações vinculadas. |
 | `MOVEMENT_CLIENT` | Andamentos: menu **Mais ações › Explicar ao cliente com IA** | Texto simples para o cliente, que o advogado revisa e edita. Só quem pode editar o processo publica no Portal do Cliente. |
 | `DOCUMENT` | Documentos (processo e página geral): botão **Ler com IA** | Resumo, partes e pessoas, valores, datas e prazos e pontos de atenção, em seções. Cada afirmação traz o trecho e a página citados (citações da API da Anthropic). |
@@ -63,6 +63,9 @@ O `/auth/me` publica `features.aiAnalysisSetup` (o Orvya oferece a análise ao e
 `features.aiAnalysis` (com 3 também). A SPA só mostra as telas com `true`.
 
 ## Gasto e limites
+
+Com a chave `aiCredits`, cada pedido também debita créditos do escritório, e a análise que falha devolve os créditos
+([créditos da análise com IA](creditos-ia.md)). Os tetos abaixo continuam valendo.
 
 - **Modelo e esforço por tarefa** (Super Admin): sem escolha, Claude Opus 5.5, com esforço baixo em publicações e
   explicações, médio no resumo, nos documentos, na revisão e na jurisprudência, e alto na minuta. Haiku 5.5 e Sonnet 5.5 custam bem menos. A troca deve passar antes
@@ -129,10 +132,12 @@ tirar ficam na auditoria (`aiAnalysis.publish`, `aiAnalysis.clientText`, `aiAnal
 2. Ligar a integração, liberar a chave `aiAnalysis` só para os escritórios do beta e acompanhar o custo e as avaliações
    no painel.
 3. Conferir um lote de publicações reais (prazo e ato) e de documentos antes de trocar o modelo de alguma tarefa.
-4. Decidir preço e créditos por plano (decisão do dono): a fase 1 só tem tetos técnicos de gasto.
+4. Decidir preço e créditos por plano (decisão do dono). A cobrança por créditos está pronta e desligada: ver
+   [créditos da análise com IA](creditos-ia.md).
 
 ## Próximos passos
 
 - Base de jurisprudência parceira (Jusbrasil, Escavador, JUIT, Turivius) para conferir o inteiro teor sem sair do Orvya:
   depende de contrato e credenciais.
-- Preço e créditos por plano (decisão do dono): hoje só há tetos técnicos de gasto.
+- Preço e créditos por plano (decisão do dono): a cobrança por créditos está pronta atrás da chave `aiCredits`
+  ([créditos da análise com IA](creditos-ia.md)); sem ela, só os tetos técnicos de gasto.

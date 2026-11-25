@@ -2,21 +2,21 @@ import { useEffect } from 'react';
 import { Button, Modal, Skeleton, useToast } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { errorMessage } from '@/lib/api';
-import { AiBlocked, AiDisclaimer, AiFailed, AiFeedback, AiNotes, AiPending, AiStale, CaseLawFlags } from './AiParts';
+import { AiBlocked, AiCreditsHint, AiDisclaimer, AiFailed, AiFeedback, AiNotes, AiPending, AiStale, CaseLawFlags } from './AiParts';
 import { AiSectionsView } from './AiSections';
 import { type DocumentAiResult, isPending, useAiAnalysis, useRequestAiAnalysis } from './api';
 
 const TEXT = {
   DOCUMENT: {
     title: 'Leitura com IA',
-    intro: 'A IA lê o documento e organiza o resumo, as partes, os valores, as datas e os pontos de atenção, com o trecho e a página de cada informação.',
+    intro: 'Resumo, partes, valores, datas e pontos de atenção, com o trecho e a página de cada informação.',
     start: 'Ler com IA',
     again: 'Ler de novo',
     error: 'Não foi possível carregar a leitura com IA.',
   },
   DOCUMENT_REVIEW: {
     title: 'Revisão de peça com IA',
-    intro: 'A IA revisa a peça como um revisor antes do protocolo: pontos a corrigir, pedidos e fundamentos, datas, valores e partes, citações a conferir e linguagem, com o trecho de cada apontamento.',
+    intro: 'Pontos a corrigir, pedidos e fundamentos, datas, valores, partes, citações e linguagem, com o trecho de cada apontamento.',
     start: 'Revisar com IA',
     again: 'Revisar de novo',
     error: 'Não foi possível carregar a revisão com IA.',
@@ -50,6 +50,7 @@ export function DocumentAiModal({ document, kind = 'DOCUMENT', onClose }: { docu
         <div>
           <Button loading={request.isPending} onClick={() => run()}>{t.start}</Button>
         </div>
+        <AiCreditsHint kinds={[kind]} />
       </div>
     );
   else if (isPending(a)) body = <AiPending />;

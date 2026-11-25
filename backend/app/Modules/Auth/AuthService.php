@@ -426,6 +426,9 @@ class AuthService
         $offered = $office && ($session?->kind ?? 'APP') === 'APP' && app(AiAnalysisService::class)->offeredTo($office->id, $features['aiAnalysis'] ?? true);
         $features['aiAnalysisSetup'] = $offered;
         $features['aiAnalysis'] = $offered && (bool) $office->aiAnalysisEnabled;
+        // Créditos da análise com IA (docs/modulos/creditos-ia.md): só com a análise oferecida e a chave `aiCredits`
+        // (nasce desligada). Sem ela, a análise segue só com os tetos diários e a SPA não mostra saldo nem compra.
+        $features['aiCredits'] = $offered && ($features['aiCredits'] ?? false) === true;
         // Atendimento do suporte do Orvya (Super Admin › Atendimento): a SPA só mostra o menu quando a chave vem `true`,
         // então uma API anterior ao módulo não exibe o item.
         if ($user->platformRole !== 'NONE') {

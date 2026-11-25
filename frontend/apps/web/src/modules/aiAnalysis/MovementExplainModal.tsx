@@ -3,7 +3,7 @@ import { Banner, Button, Field, Modal, Skeleton, Textarea, useConfirm, useToast 
 import { ErrorCard } from '@/components/ErrorCard';
 import { errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
-import { AiBlocked, AiDisclaimer, AiFailed, AiNotes, AiPending } from './AiParts';
+import { AiBlocked, AiCreditsHint, AiDisclaimer, AiFailed, AiNotes, AiPending } from './AiParts';
 import { isPending, type MovementAiResult, useAiAnalysis, useRequestAiAnalysis, useSaveClientText, useUnpublishClientText } from './api';
 
 const MAX = 3000;
@@ -64,7 +64,15 @@ export function MovementExplainModal({ movement, onClose }: { movement: { id: st
   if (q.isLoading || (!a && request.isPending)) body = <Skeleton count={3} height={18} />;
   else if (q.isError) body = <ErrorCard error={q.error} onRetry={() => q.refetch()} title="Não foi possível carregar a explicação." />;
   else if (blocked && !a) body = <AiBlocked reason={blocked} />;
-  else if (!a) body = <Button onClick={() => run()} loading={request.isPending}>Explicar com IA</Button>;
+  else if (!a)
+    body = (
+      <div className="stack-sm">
+        <div>
+          <Button onClick={() => run()} loading={request.isPending}>Explicar com IA</Button>
+        </div>
+        <AiCreditsHint kinds={['MOVEMENT_CLIENT']} />
+      </div>
+    );
   else if (isPending(a)) body = <AiPending />;
   else if (a.status === 'FAILED') body = <AiFailed analysis={a} onRetry={() => run(true)} retrying={request.isPending} />;
   else
@@ -82,7 +90,7 @@ export function MovementExplainModal({ movement, onClose }: { movement: { id: st
           </Banner>
         )}
         {a.stale && <Banner tone="warning" title="O andamento mudou depois desta explicação" action={<Button variant="outline" size="sm" onClick={() => run(true)}>Explicar de novo</Button>} />}
-        <Field label="Explicação para o cliente" htmlFor="ai-client-text" hint={`Revise e edite à vontade: o cliente vê exatamente este texto. ${value.length.toLocaleString('pt-BR')} de ${MAX.toLocaleString('pt-BR')} caracteres.`}>
+        <Field label="Explicação para o cliente" htmlFor="ai-client-text" hint={`O cliente vê exatamente este texto. ${value.length.toLocaleString('pt-BR')} de ${MAX.toLocaleString('pt-BR')} caracteres.`}>
           <Textarea id="ai-client-text" rows={7} value={value} maxLength={MAX} disabled={!a.canPublish} onChange={(e) => setText(e.target.value)} />
         </Field>
         {!a.canPublish && <p className="m-0 text-sm text-muted-foreground">Só quem pode editar o processo publica a explicação no portal.</p>}

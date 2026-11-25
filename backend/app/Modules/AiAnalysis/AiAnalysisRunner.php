@@ -3,8 +3,10 @@
 namespace App\Modules\AiAnalysis;
 
 use Anthropic\Lib\Streaming\MessageAccumulator;
+use App\Core\Errors\AppError;
 use App\Core\Jobs\JobHandle;
 use App\Models\AiAnalysis;
+use App\Modules\AiAnalysis\Credits\AiCreditsService;
 use App\Modules\Reviews\Ai\AnthropicService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -20,6 +22,8 @@ use Throwable;
  * - Minuta: resposta longa por streaming. Jurisprudência: busca na web só nos domínios oficiais, com a continuação
  *   quando a API pausa a resposta (`pause_turn`) e o custo das buscas somado ao dos tokens.
  * - Análise já concluída ou de item apagado: nada a fazer.
+ * - Créditos: a leitura e a revisão de documento cobram o adicional por página depois de montar a entrada e antes de
+ *   chamar o modelo; a análise que termina FAILED devolve os créditos que debitou.
  */
 class AiAnalysisRunner
 {
@@ -49,6 +53,7 @@ class AiAnalysisRunner
         protected AiAnalysisSettings $settings,
         protected AiAnalysisContext $context,
         protected AiAnalysisResults $results,
+        protected AiCreditsService $credits,
     ) {}
 
     public static function jobTimeout(string $kind): int
@@ -75,6 +80,15 @@ class AiAnalysisRunner
         try {
             $input = $this->context->build($a);
         } catch (AiAnalysisException $e) {
+            return $this->fail($a, $e->getMessage());
+        }
+        try {
+            $this->credits->settle($a, (array) ($input['meta'] ?? []));
+        } catch (AppError $e) {
+            if ($e->errorCode !== 'AI_CREDITS') {
+                throw $e;
+            }
+
             return $this->fail($a, $e->getMessage());
         }
 
@@ -144,6 +158,7 @@ class AiAnalysisRunner
     /** @param  array<string, mixed>  $extra */
     protected function fail(AiAnalysis $a, string $message, array $extra = []): string
     {
+        $this->credits->refund($a);
         $a->update($extra + ['status' => 'FAILED', 'errorMessage' => mb_substr($message, 0, 500), 'finishedAt' => Carbon::now()]);
 
         return 'FAILED';

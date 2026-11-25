@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import type { ReactNode } from 'react';
@@ -31,7 +31,7 @@ function analysis<R>(kind: AiAnalysis['kind'], result: R, extra: Partial<AiAnaly
 }
 
 describe('análise com IA', () => {
-  it('só pede o resumo do processo quando a pessoa clica e mostra a linha do tempo', async () => {
+  it('só pede o resumo do processo quando a pessoa clica e mostra a linha do tempo numa gaveta', async () => {
     vi.spyOn(api, 'get').mockResolvedValue({ analysis: null } as never);
     const done = analysis<MatterAiResult>('MATTER_SUMMARY', {
       summary: 'Ação de cobrança na fase de citação.', current: 'A ré foi citada.', timeline: [{ date: '2026-10-01', event: 'Citação da ré.' }],
@@ -41,11 +41,13 @@ describe('análise com IA', () => {
     wrap(<MatterAiSummaryCard matterId="m1" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Gerar resumo com IA' }));
     await waitFor(() => expect(post).toHaveBeenCalledWith('/ai-analyses', { kind: 'MATTER_SUMMARY', id: 'm1', refresh: false }));
-    expect(await screen.findByText('Ação de cobrança na fase de citação.')).toBeTruthy();
+    const drawer = await screen.findByRole('dialog', { name: 'Resumo com IA' });
+    expect(await within(drawer).findByText('Ação de cobrança na fase de citação.')).toBeTruthy();
     expect(screen.getByText(/Citação da ré\./)).toBeTruthy();
     expect(screen.getByText('Aguardar a contestação.')).toBeTruthy();
     expect(screen.getByText(/considerou os 200 mais recentes/)).toBeTruthy();
-    expect(screen.getByText(/Gerado por IA \(Claude Opus 5\.5\)/)).toBeTruthy();
+    expect(screen.getByText(/^Gerado por IA em .+\.$/)).toBeTruthy();
+    expect(screen.queryByText(/Claude Opus 5\.5|a pedido de|Pode conter erros/)).toBeNull();
   });
 
   it('a explicação do andamento é revisada antes de ir ao portal', async () => {

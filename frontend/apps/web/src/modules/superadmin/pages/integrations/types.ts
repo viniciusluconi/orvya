@@ -166,3 +166,39 @@ export interface AiAnalysisAdminView {
   limits: { maxPages: number; maxMb: number };
   integrationMode: 'api' | 'claude_code';
 }
+
+/** Super Admin › Integrações › IA dos escritórios › Créditos (GET /superadmin/ai-credits). */
+export interface AiCreditsAdminView {
+  settings: {
+    costs: Record<AiAnalysisTask, { base: number; perStep: number; pageStep: number; includedPages: number }>;
+    plans: Record<string, number>;
+    offices: Record<string, number>;
+    trialCredits: number;
+    packs: { id: string; credits: number; price: string; active: boolean }[];
+    packValidityMonths: number;
+    packDueDays: number;
+  };
+  costs: { kind: AiAnalysisTask; label: string; base: number; perStep: number; pageStep: number; includedPages: number }[];
+  plans: { code: string; name: string; isPublic: boolean; monthly: number }[];
+  offices: { tenantId: string; name: string; monthly: number }[];
+  stats: {
+    days: number;
+    debited: number;
+    refunded: number;
+    tasks: { kind: AiAnalysisTask; label: string; count: number; credits: number; cost: number; costPerCredit: number | null; p90Cost: number | null; maxCost: number | null }[];
+    packsSold: number;
+    packsRevenue: string | null;
+  };
+  pageKinds: AiAnalysisTask[];
+  featureGlobal: boolean;
+}
+
+/** Créditos de um escritório no Super Admin (GET /superadmin/ai-credits/offices/:tenantId). */
+export interface AiCreditsOfficeView {
+  tenant: { id: string; name: string; status: string; planCode: string | null; planName: string | null };
+  active: boolean;
+  balance: number;
+  monthly: number;
+  monthlyOverride: number | null;
+  movements: { id: string; kind: string; amount: number; balanceAfter: number; source: string | null; analysisKind: string | null; note: string | null; userName: string | null; createdAt: string }[];
+}

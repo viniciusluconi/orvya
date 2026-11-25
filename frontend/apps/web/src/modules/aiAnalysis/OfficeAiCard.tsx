@@ -58,7 +58,7 @@ function OfficeAiCardBody() {
         <div className="stack-sm">
           <Switch checked={s.enabled} disabled={!s.canManage || save.isPending} onChange={(v) => void change(v)} label="Permitir a análise com IA no escritório" />
           <p className="m-0 text-sm text-muted-foreground">
-            Resumo e prazo sugerido das publicações, resumo do processo, explicação de andamentos para o Portal do Cliente e leitura de documentos. A análise só roda a pedido, e o resultado precisa ser conferido antes de qualquer uso.
+            Resumos, prazos sugeridos, explicação de andamentos para o portal e leitura de documentos. Só roda a pedido, e o resultado precisa ser conferido.
           </p>
           {!s.canManage && <p className="m-0 text-sm text-muted-foreground">Só um administrador do escritório pode mudar esta opção.</p>}
         </div>

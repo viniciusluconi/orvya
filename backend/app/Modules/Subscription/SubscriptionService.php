@@ -209,7 +209,8 @@ class SubscriptionService
         $t = Tenant::admin()->findOrFail($tenantId);
         $summary = $this->limits->summary($tenantId);
         $mode = $this->asaas()->platformConfig()['mode'];
-        $open = PlatformInvoice::admin()->where('tenantId', $tenantId)->whereIn('status', B::OPEN_STATUSES)->orderBy('dueDate')->get();
+        // Os pedidos de créditos de IA têm a própria tela (Configurações › Escritório) e não são a fatura do plano.
+        $open = PlatformInvoice::admin()->where('tenantId', $tenantId)->where('kind', '!=', 'AI_CREDITS')->whereIn('status', B::OPEN_STATUSES)->orderBy('dueDate')->get();
         $daysLeft = $t->trialEndsAt ? max(0, (int) ceil(($t->trialEndsAt->getTimestampMs() - Js::now()) / 86400000)) : null;
         $overdue = $open->firstWhere('status', 'OVERDUE');
 

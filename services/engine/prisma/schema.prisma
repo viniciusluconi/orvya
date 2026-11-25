@@ -297,6 +297,8 @@ model Tenant {
   debtCalculations DebtCalculation[]
   rgpsCalculations RgpsCalculation[]
   aiAnalyses       AiAnalysis[]
+  aiCreditBuckets  AiCreditBucket[]
+  aiCreditMovements AiCreditMovement[]
   id                 String                 @id @default(cuid())
   slug               String                 @unique
   name               String
@@ -1964,6 +1966,8 @@ model AiAnalysis {
   cacheReadTokens  Int       @default(0)
   cacheWriteTokens Int       @default(0)
   costUsd          Decimal   @default(0) @db.Decimal(12, 6)
+  /// Créditos debitados pela análise (0 sem a cobrança por créditos ou depois da devolução).
+  creditsCharged   Int       @default(0)
   durationMs       Int?
   requestedById    String?
   /// UP ou DOWN: avaliação de quem leu a análise.
@@ -1990,6 +1994,54 @@ model AiAnalysis {
   @@index([createdAt])
   @@index([tenantId, createdAt])
   @@index([status, createdAt])
+}
+
+/// Lote de créditos da análise com IA de um escritório (docs/modulos/creditos-ia.md).
+model AiCreditBucket {
+  id          String    @id @default(cuid())
+  tenantId    String
+  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  /// TRIAL (avaliação, uma vez), PLAN (franquia do mês), PURCHASE (pacote pago) ou GRANT (concessão do Super Admin).
+  source      String
+  amount      Int
+  remaining   Int
+  /// PLAN: o mês (AAAA-MM); TRIAL: "trial"; PURCHASE: a fatura; GRANT: vazio.
+  periodKey   String?
+  /// Fatura do pacote (PlatformInvoice, kind AI_CREDITS).
+  invoiceId   String?   @unique
+  expiresAt   DateTime? @db.Timestamptz(3)
+  /// Pacote estornado ou contestado: os créditos que restavam saíram.
+  revokedAt   DateTime? @db.Timestamptz(3)
+  note        String?
+  createdById String?
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@unique([tenantId, source, periodKey])
+  @@index([tenantId, expiresAt])
+}
+
+/// Lançamento do extrato de créditos da análise com IA (só acréscimos).
+model AiCreditMovement {
+  id           String   @id @default(cuid())
+  tenantId     String
+  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  /// GRANT, DEBIT, REFUND, EXPIRE ou REVOKE.
+  kind         String
+  /// Positivo na concessão e na devolução; negativo no débito, no vencimento e no estorno.
+  amount       Int
+  balanceAfter Int
+  bucketId     String?
+  source       String?
+  analysisId   String?
+  analysisKind String?
+  userId       String?
+  note         String?
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([tenantId, createdAt(sort: Desc)])
+  @@index([analysisId])
+  @@index([createdAt])
 }
 
 model CalculationSyncState {

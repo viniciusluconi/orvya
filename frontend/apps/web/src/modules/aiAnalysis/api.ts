@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { PublicationSuggestion } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { AuthCtx } from '@/lib/authContext';
+import type { PlanInvoice } from '@/modules/plan/shared';
 
 /**
  * Análise com IA (docs/modulos/analise-ia.md): o pedido grava a análise e a fila a processa; a tela consulta a mais
@@ -105,6 +106,8 @@ export interface AiAnalysis<R = unknown> {
   /** Pedido da minuta ou pergunta da pesquisa. */
   options?: Record<string, unknown> | null;
   feedback: 'UP' | 'DOWN' | null;
+  /** Créditos debitados (0 sem a cobrança por créditos ou depois da devolução). Ausente nas versões anteriores. */
+  creditsCharged?: number;
   requestedByName: string | null;
   createdAt: string;
   finishedAt: string | null;
@@ -132,14 +135,97 @@ export function useAiAnalysisOffered(): boolean {
   return useContext(AuthCtx)?.features?.aiAnalysisSetup === true;
 }
 
+/** Cobrança por créditos ligada para o escritório (`features.aiCredits`): mostra o custo, o saldo e a compra. */
+export function useAiCreditsEnabled(): boolean {
+  return useContext(AuthCtx)?.features?.aiCredits === true;
+}
+
+export interface AiCreditCost {
+  kind: AiKind;
+  label: string;
+  base: number;
+  /** Só na leitura e na revisão de documento: créditos a cada `pageStep` páginas além das `includedPages`. */
+  perStep: number;
+  pageStep: number;
+  includedPages: number;
+}
+
+export interface AiCreditMovement {
+  id: string;
+  kind: 'GRANT' | 'DEBIT' | 'REFUND' | 'EXPIRE' | 'REVOKE';
+  amount: number;
+  balanceAfter: number;
+  source: string | null;
+  analysisKind: AiKind | null;
+  taskLabel?: string | null;
+  note: string | null;
+  userName: string | null;
+  createdAt: string;
+}
+
+export interface AiCreditPack {
+  id: string;
+  credits: number;
+  price: string;
+  active: boolean;
+}
+
+export interface AiCreditsSummary {
+  active: boolean;
+  balance?: number;
+  buckets?: { id: string; source: string; sourceLabel: string; amount: number; remaining: number; expiresAt: string | null; note: string | null }[];
+  monthly?: number;
+  planName?: string | null;
+  renewsAt?: string | null;
+  usedThisMonth?: number;
+  costs?: AiCreditCost[];
+  packs?: AiCreditPack[];
+  packValidityMonths?: number;
+  openPurchases?: PlanInvoice[];
+  movements?: AiCreditMovement[];
+  canBuy?: boolean;
+}
+
+export const AI_CREDITS_KEY = ['office', 'ai-credits'] as const;
+
+/** Saldo, custos e extrato de créditos do escritório (só com `features.aiCredits`). */
+export function useAiCredits(enabled = true) {
+  const on = useAiCreditsEnabled();
+  return useQuery({
+    queryKey: AI_CREDITS_KEY,
+    queryFn: ({ signal }) => api.get<AiCreditsSummary>('/office/ai-credits', undefined, { signal }),
+    enabled: enabled && on,
+    staleTime: 30_000,
+    retry: false,
+  });
+}
+
+export const credits = (n: number) => (n === 1 ? '1 crédito' : `${n.toLocaleString('pt-BR')} créditos`);
+
+/** Custo da tarefa em texto: "2 créditos" ou, por página, "2 créditos até 10 páginas, +2 a cada 10 páginas". */
+export function costText(c: AiCreditCost): string {
+  if (c.perStep > 0) {
+    const extra = `+${c.perStep} a cada ${c.pageStep === 1 ? 'página' : `${c.pageStep} páginas`}`;
+    return c.includedPages > 0 ? `${credits(c.base)} até ${c.includedPages === 1 ? '1 página' : `${c.includedPages} páginas`}, ${extra}` : `${credits(c.base)}, ${extra}`;
+  }
+  return credits(c.base);
+}
+
 export const aiAnalysisKey = (kind: AiKind, id: string) => ['ai-analysis', kind, id] as const;
 
 export const isPending = (a: AiAnalysis | null | undefined) => !!a && (a.status === 'QUEUED' || a.status === 'RUNNING');
 
 export function useAiAnalysis<R>(kind: AiKind, id: string, enabled = true) {
+  const qc = useQueryClient();
   return useQuery({
     queryKey: aiAnalysisKey(kind, id),
-    queryFn: ({ signal }) => api.get<AiLatest<R>>('/ai-analyses/latest', { kind, id }, { signal }),
+    queryFn: async ({ signal }) => {
+      const before = qc.getQueryData<AiLatest<R>>(aiAnalysisKey(kind, id))?.analysis;
+      const data = await api.get<AiLatest<R>>('/ai-analyses/latest', { kind, id }, { signal });
+      // Terminou agora: a que falhou devolveu os créditos e a de documento pode ter cobrado o adicional por página.
+      if (isPending(before) && !isPending(data.analysis)) void qc.invalidateQueries({ queryKey: AI_CREDITS_KEY });
+      return data;
+    },
     enabled: enabled && !!id,
     retry: false,
     refetchInterval: (q) => (isPending(q.state.data?.analysis) ? 2000 : false),
@@ -157,6 +243,8 @@ export function useRequestAiAnalysis<R>(kind: AiKind, id: string) {
       return api.post<AiAnalysis<R>>('/ai-analyses', { kind, id, refresh, ...(options ? { options } : {}) });
     },
     onSuccess: (a) => qc.setQueryData<AiLatest<R>>(aiAnalysisKey(kind, id), (old) => ({ analysis: a, blockedReason: old?.blockedReason ?? null })),
+    // O pedido debita créditos (ou foi recusado por falta deles): o saldo da tela volta a ser consultado.
+    onSettled: () => void qc.invalidateQueries({ queryKey: AI_CREDITS_KEY }),
   });
 }
 

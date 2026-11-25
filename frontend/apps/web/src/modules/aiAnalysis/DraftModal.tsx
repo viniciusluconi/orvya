@@ -80,7 +80,7 @@ export function DraftModal({ matterId, onClose }: { matterId: string; onClose: (
         <Field label="Tipo de documento" required htmlFor="ai-draft-type" error={errors['options.type']}>
           <Select id="ai-draft-type" placeholder="Escolha" value={form.type} options={DRAFT_TYPES} invalid={!!errors['options.type']} onChange={(e) => setForm({ ...form, type: e.target.value })} />
         </Field>
-        <Field label="Orientações para a minuta" htmlFor="ai-draft-instructions" error={errors['options.instructions']} hint="Teses, pedidos, fatos a destacar, o que rebater. Quanto mais específico, melhor a minuta.">
+        <Field label="Orientações para a minuta" htmlFor="ai-draft-instructions" error={errors['options.instructions']} hint="Teses, pedidos, fatos a destacar, o que rebater.">
           <Textarea id="ai-draft-instructions" rows={6} maxLength={4000} value={form.instructions} onChange={(e) => setForm({ ...form, instructions: e.target.value })} />
         </Field>
         <Field label={`Documentos do processo para a IA ler (até ${MAX_DOCS})`} error={errors['options.documentIds']}>
@@ -102,10 +102,10 @@ export function DraftModal({ matterId, onClose }: { matterId: string; onClose: (
             <p className="m-0 text-sm text-muted-foreground">Nenhum documento em PDF, Word ou texto neste processo.</p>
           )}
         </Field>
-        <Field label="Modelo do escritório" htmlFor="ai-draft-template" error={errors['options.templateId']} hint="A minuta segue a estrutura e o estilo do modelo escolhido.">
+        <Field label="Modelo do escritório" htmlFor="ai-draft-template" error={errors['options.templateId']} hint="A minuta segue a estrutura e o estilo dele.">
           <Select id="ai-draft-template" value={form.templateId} options={[{ value: '', label: 'Nenhum' }, ...(templates.data ?? []).map((t) => ({ value: t.id, label: t.title }))]} onChange={(e) => setForm({ ...form, templateId: e.target.value })} />
         </Field>
-        <p className="m-0 text-sm text-muted-foreground">A IA não cita jurisprudência de memória: deixa [inserir precedente] no lugar. Use a pesquisa de jurisprudência para achar os julgados com fonte.</p>
+        <p className="m-0 text-sm text-muted-foreground">A IA não cita jurisprudência: deixa [inserir precedente] no lugar.</p>
       </div>
     );
   else if (!a) body = null;

@@ -3,6 +3,7 @@
 namespace App\Modules\AiAnalysis;
 
 use App\Core\Context\Ctx;
+use App\Core\Database\Db;
 use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Jobs\JobsService;
@@ -20,10 +21,13 @@ use App\Models\Publication;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
+use App\Modules\AiAnalysis\Credits\AiCreditsService;
+use App\Modules\AiAnalysis\Credits\AiCreditsSettings;
 use App\Modules\Documents\DocumentsService;
 use App\Modules\Matters\MattersService;
 use App\Modules\Reviews\Ai\AnthropicService;
 use Illuminate\Support\Carbon;
+use Throwable;
 
 /**
  * Pedidos de análise com IA do escritório (docs/modulos/analise-ia.md).
@@ -38,6 +42,8 @@ use Illuminate\Support\Carbon;
  *   documento do processo quando a pessoa salva, e a explicação ao cliente só vai para o portal quando quem pode editar
  *   o processo revisa e publica.
  * - Segredo de justiça no processo e cliente que pediu para não usar IA bloqueiam a análise (fase 4).
+ * - Com a funcionalidade `aiCredits`, o pedido novo debita os créditos da tarefa junto com a gravação da análise; sem
+ *   saldo, nada é gravado nem enfileirado (docs/modulos/creditos-ia.md).
  */
 class AiAnalysisService
 {
@@ -61,6 +67,8 @@ class AiAnalysisService
         private MattersService $matters,
         private AnthropicService $ai,
         private DocumentsService $documents,
+        private AiCreditsService $credits,
+        private AiCreditsSettings $creditSettings,
     ) {}
 
     /** O Orvya oferece a análise a este escritório (ligada, pronta e com a funcionalidade): o administrador pode ligá-la. */
@@ -150,23 +158,39 @@ class AiAnalysisService
         }
         $this->rate->hit('ai-analysis:user:'.Ctx::userId(), self::RATE_MAX, self::RATE_WINDOW);
         $task = $this->settings->task($kind);
-        $row = AiAnalysis::query()->create($subject['columns'] + [
-            'tenantId' => $tenantId,
-            'kind' => $kind,
-            'status' => 'QUEUED',
-            'inputHash' => $subject['hash'],
-            'options' => $options ?: new \stdClass,
-            'model' => $task['model'],
-            'effort' => $task['effort'],
-            'requestedById' => Ctx::userId(),
-        ]);
-        $this->jobs->enqueue(AiAnalysisRunner::JOB, ['analysisId' => $row->id], [
-            'jobId' => 'ai-analysis-'.$row->id,
-            'attempts' => 2,
-            'backoff' => ['type' => 'exponential', 'delay' => 15000],
-            'timeout' => AiAnalysisRunner::jobTimeout($kind),
-        ]);
-        $this->audit->log(['action' => 'aiAnalysis.request', 'entity' => 'AiAnalysis', 'entityId' => $row->id, 'after' => ['kind' => $kind, 'subjectId' => $input['id'], 'model' => $task['model']]]);
+        // Créditos: o custo fixo da tarefa sai junto com a gravação; sem saldo, nada fica gravado.
+        $credits = AiCreditsService::active($tenantId) ? $this->creditSettings->cost($kind) : 0;
+        $row = Db::tx(function () use ($subject, $tenantId, $kind, $options, $task, $credits) {
+            $row = AiAnalysis::query()->create($subject['columns'] + [
+                'tenantId' => $tenantId,
+                'kind' => $kind,
+                'status' => 'QUEUED',
+                'inputHash' => $subject['hash'],
+                'options' => $options ?: new \stdClass,
+                'model' => $task['model'],
+                'effort' => $task['effort'],
+                'requestedById' => Ctx::userId(),
+                'creditsCharged' => 0,
+            ]);
+            $this->credits->charge($row, $credits);
+
+            return $row;
+        });
+        try {
+            $this->jobs->enqueue(AiAnalysisRunner::JOB, ['analysisId' => $row->id], [
+                'jobId' => 'ai-analysis-'.$row->id,
+                'attempts' => 2,
+                'backoff' => ['type' => 'exponential', 'delay' => 15000],
+                'timeout' => AiAnalysisRunner::jobTimeout($kind),
+            ]);
+        } catch (Throwable $e) {
+            // Sem fila, a análise não roda: os créditos voltam e a análise termina com o motivo.
+            $this->credits->refund($row);
+            $row->update(['status' => 'FAILED', 'errorMessage' => 'A fila da análise com IA está indisponível. Tente de novo em instantes.', 'finishedAt' => Carbon::now()]);
+
+            throw $e;
+        }
+        $this->audit->log(['action' => 'aiAnalysis.request', 'entity' => 'AiAnalysis', 'entityId' => $row->id, 'after' => ['kind' => $kind, 'subjectId' => $input['id'], 'model' => $task['model'], 'credits' => $credits]]);
 
         return $this->view($row, $subject);
     }
@@ -509,6 +533,7 @@ class AiAnalysisService
             'stale' => $a->status === 'DONE' && ! in_array($a->kind, self::SNAPSHOT_KINDS, true) && $a->inputHash !== $subject['hash'],
             'options' => in_array($a->kind, self::SNAPSHOT_KINDS, true) && is_array($a->options) ? $a->options : null,
             'feedback' => $a->feedback,
+            'creditsCharged' => (int) $a->creditsCharged,
             'requestedByName' => $a->requestedById ? ($names[$a->requestedById] ?? null) : null,
             'createdAt' => $a->createdAt,
             'finishedAt' => $a->finishedAt,

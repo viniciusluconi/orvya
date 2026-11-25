@@ -88,6 +88,16 @@ class Tenant extends Model
         return $this->hasMany(AiAnalysis::class, 'tenantId', 'id');
     }
 
+    public function aiCreditBuckets(): HasMany
+    {
+        return $this->hasMany(AiCreditBucket::class, 'tenantId', 'id');
+    }
+
+    public function aiCreditMovements(): HasMany
+    {
+        return $this->hasMany(AiCreditMovement::class, 'tenantId', 'id');
+    }
+
     public function memberships(): HasMany
     {
         return $this->hasMany(Membership::class, 'tenantId', 'id');

@@ -613,6 +613,16 @@ ALTER TABLE "AiAnalysis" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "AiAnalysis" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "AiAnalysis";
 CREATE POLICY tenant_isolation ON "AiAnalysis" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+-- Créditos da análise com IA: lotes (franquia, avaliação, pacote, concessão) e extrato, que o runtime só acrescenta.
+ALTER TABLE "AiCreditBucket" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "AiCreditBucket" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "AiCreditBucket";
+CREATE POLICY tenant_isolation ON "AiCreditBucket" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+ALTER TABLE "AiCreditMovement" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "AiCreditMovement" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "AiCreditMovement";
+CREATE POLICY tenant_isolation ON "AiCreditMovement" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+REVOKE UPDATE, DELETE ON "AiCreditMovement" FROM orvya_app;
 
 -- Integração ODSign: conexão da conta (segredos cifrados) e espelho dos envelopes, por escritório.
 ALTER TABLE "OdsignConnection" ENABLE ROW LEVEL SECURITY;

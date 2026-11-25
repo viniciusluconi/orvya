@@ -1,44 +1,67 @@
-import { Button, Card, Skeleton, useToast } from '@orvya/ui';
+import { useState } from 'react';
+import { Button, Card, Modal, Skeleton, useToast } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { errorMessage } from '@/lib/api';
 import { date } from '@/lib/format';
-import { AiBlocked, AiDisclaimer, AiFailed, AiFeedback, AiList, AiNotes, AiPending, AiStale } from './AiParts';
-import { isPending, type MatterAiResult, useAiAnalysis, useRequestAiAnalysis } from './api';
+import { AiBlocked, AiCreditsHint, AiDisclaimer, AiFailed, AiFeedback, AiList, AiNotes, AiPending, AiStale } from './AiParts';
+import { type AiAnalysis, isPending, type MatterAiResult, useAiAnalysis, useRequestAiAnalysis } from './api';
 
 /**
- * Resumo com IA do processo, no topo da visão geral: do que trata, em que pé está, a linha do tempo dos marcos, os
- * próximos passos e os pontos de atenção, a partir do cadastro, dos andamentos e das publicações. Só roda quando a
- * pessoa pede; andamento novo deixa o resumo marcado como desatualizado.
+ * Resumo com IA do processo, na coluna lateral da visão geral: o card só tem o botão, e o resumo (do que trata, em que pé
+ * está, a linha do tempo dos marcos, os próximos passos e os pontos de atenção, a partir do cadastro, dos andamentos e das
+ * publicações) abre numa gaveta. Só roda quando a pessoa pede; andamento novo deixa o resumo marcado como desatualizado.
  */
 export function MatterAiSummaryCard({ matterId }: { matterId: string }) {
   const toast = useToast();
   const q = useAiAnalysis<MatterAiResult>('MATTER_SUMMARY', matterId);
   const request = useRequestAiAnalysis<MatterAiResult>('MATTER_SUMMARY', matterId);
+  const [open, setOpen] = useState(false);
   const run = (refresh = false) => request.mutate(refresh, { onError: (e) => toast.error(errorMessage(e)) });
   const a = q.data?.analysis ?? null;
   const blocked = q.data?.blockedReason ?? null;
-  const done = a?.status === 'DONE' && a.result;
 
   let body;
-  if (q.isLoading) body = <Skeleton count={3} height={18} />;
+  if (q.isLoading) body = <Skeleton count={2} height={18} />;
   else if (q.isError) body = <ErrorCard error={q.error} onRetry={() => q.refetch()} title="Não foi possível carregar o resumo com IA." />;
   else if (blocked) body = <AiBlocked reason={blocked} />;
-  else if (!a)
+  else
     body = (
       <div className="stack-sm">
-        <p className="m-0 text-sm text-muted-foreground">Um resumo do processo a partir do cadastro, dos andamentos e das publicações, com a linha do tempo e os pontos de atenção.</p>
+        <p className="m-0 text-sm text-muted-foreground">Linha do tempo e pontos de atenção, a partir do cadastro, dos andamentos e das publicações.</p>
         <div>
-          <Button size="sm" loading={request.isPending} onClick={() => run()}>Gerar resumo com IA</Button>
+          {a
+            ? <Button size="sm" onClick={() => setOpen(true)}>Ver resumo</Button>
+            : <Button size="sm" loading={request.isPending} onClick={() => { run(); setOpen(true); }}>Gerar resumo com IA</Button>}
         </div>
+        {!a && <AiCreditsHint kinds={['MATTER_SUMMARY']} />}
       </div>
     );
-  else if (isPending(a)) body = <AiPending />;
-  else if (a.status === 'FAILED') body = <AiFailed analysis={a} onRetry={() => run(true)} retrying={request.isPending} />;
+
+  return (
+    <Card title="Resumo com IA">
+      {body}
+      {open && <MatterAiSummaryModal matterId={matterId} analysis={a} refreshing={request.isPending} onRefresh={() => run(true)} onClose={() => setOpen(false)} />}
+    </Card>
+  );
+}
+
+function MatterAiSummaryModal({ matterId, analysis: a, refreshing, onRefresh, onClose }: {
+  matterId: string;
+  analysis: AiAnalysis<MatterAiResult> | null;
+  refreshing: boolean;
+  onRefresh: () => void;
+  onClose: () => void;
+}) {
+  const done = a?.status === 'DONE' && a.result ? a : null;
+
+  let body;
+  if (!a || isPending(a)) body = <AiPending />;
+  else if (a.status === 'FAILED') body = <AiFailed analysis={a} onRetry={onRefresh} retrying={refreshing} />;
   else if (done) {
-    const r = a.result!;
+    const r = done.result!;
     body = (
       <div className="stack">
-        {a.stale && <AiStale onRefresh={() => run(true)} refreshing={request.isPending} />}
+        {done.stale && <AiStale onRefresh={onRefresh} refreshing={refreshing} />}
         {r.summary && <p className="m-0 text-sm">{r.summary}</p>}
         {r.current && (
           <p className="m-0 text-sm">
@@ -61,22 +84,27 @@ export function MatterAiSummaryCard({ matterId }: { matterId: string }) {
         <AiList title="Próximos passos" items={r.nextSteps} />
         <AiList title="Pontos de atenção" items={r.attention} />
         <AiNotes notes={r.notes} />
-        <AiDisclaimer analysis={a} />
+        <AiDisclaimer analysis={done} />
       </div>
     );
   }
 
   return (
-    <Card
+    <Modal
+      open
+      onClose={onClose}
       title="Resumo com IA"
-      action={done && !blocked ? (
-        <div className="flex items-center gap-1">
-          <AiFeedback analysis={a!} kind="MATTER_SUMMARY" subjectId={matterId} />
-          <Button variant="link" size="sm" loading={request.isPending} onClick={() => run(true)}>Atualizar</Button>
+      placement="drawer"
+      size="medium"
+      headerActions={done ? <AiFeedback analysis={done} kind="MATTER_SUMMARY" subjectId={matterId} /> : undefined}
+      footer={
+        <div className="flex w-full flex-wrap items-center justify-between gap-2">
+          <div>{done && <Button variant="ghost" loading={refreshing} onClick={onRefresh}>Atualizar</Button>}</div>
+          <Button variant="outline" onClick={onClose}>Fechar</Button>
         </div>
-      ) : undefined}
+      }
     >
       {body}
-    </Card>
+    </Modal>
   );
 }

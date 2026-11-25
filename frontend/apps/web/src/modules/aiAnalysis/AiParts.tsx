@@ -1,18 +1,35 @@
 import { Banner, Button, Icon, IconButton, Spinner, useToast } from '@orvya/ui';
 import { errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
-import { type AiAnalysis, type AiKind, type CaseLawFlag, useAiFeedback } from './api';
+import { type AiAnalysis, type AiKind, type CaseLawFlag, costText, credits, useAiCredits, useAiCreditsEnabled, useAiFeedback } from './api';
 
-/** Aviso fixo de toda análise: é sugestão, com o modelo e quem pediu, e precisa de conferência. */
+/** Aviso fixo de toda análise: foi gerada por IA, com a data e a hora e, com a cobrança por créditos, quanto usou. */
 export function AiDisclaimer({ analysis }: { analysis: AiAnalysis }) {
   const when = analysis.finishedAt ? ` em ${dateTime(analysis.finishedAt)}` : '';
-  const who = analysis.requestedByName ? `, a pedido de ${analysis.requestedByName}` : '';
+  const used = analysis.creditsCharged ? ` Usou ${credits(analysis.creditsCharged)}.` : '';
   return (
     <p className="m-0 flex items-start gap-1.5 text-xs text-muted-foreground">
       <Icon name="auto_awesome" size="xs" aria-hidden />
-      <span>
-        Gerado por IA ({analysis.modelLabel}){when}{who}. Pode conter erros: confira no texto original antes de usar.
-      </span>
+      <span>Gerado por IA{when}.{used}</span>
+    </p>
+  );
+}
+
+/**
+ * Custo das tarefas e o saldo do escritório, perto do botão que pede a análise. Só com a cobrança por créditos ligada
+ * (`features.aiCredits`); a análise reaproveitada (item sem mudança) não cobra de novo.
+ */
+export function AiCreditsHint({ kinds }: { kinds: AiKind[] }) {
+  const enabled = useAiCreditsEnabled();
+  const q = useAiCredits(enabled);
+  const s = q.data;
+  if (!enabled || !s?.active) return null;
+  const costs = (s.costs ?? []).filter((c) => kinds.includes(c.kind));
+  if (!costs.length) return null;
+  const parts = costs.map((c) => (costs.length > 1 ? `${c.label}: ${costText(c)}` : `Usa ${costText(c)}`));
+  return (
+    <p className="m-0 text-xs text-muted-foreground">
+      {parts.join(' · ')} · saldo de {credits(s.balance ?? 0)}
     </p>
   );
 }

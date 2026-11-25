@@ -13,6 +13,7 @@ import { AccountsTab, AsaasTab, EmailTab, GoogleTab, OdsignTab, StorageTab } fro
 import { MailOutbox } from './MailOutbox';
 import { AnthropicPanel } from './AnthropicPanel';
 import { AiOfficesPanel } from './AiOfficesPanel';
+import { AiCreditsPanel } from './AiCreditsPanel';
 import { OpenAiPanel } from './OpenAiPanel';
 import { GitHubPanel } from './GitHubPanel';
 import { WhatsAppPanel } from './whatsapp/WhatsAppPanel';
@@ -103,7 +104,12 @@ export default function IntegrationDetailPage() {
       />
       {['asaas', 'office-charges', 'smtp', 'storage', 'google', 'odsign'].includes(k) && <LegacyIntegration k={k} />}
       {k === 'anthropic' && <AnthropicPanel />}
-      {k === 'ai-offices' && <AiOfficesPanel />}
+      {k === 'ai-offices' && (
+        <div className="space-y-6">
+          <AiOfficesPanel />
+          <AiCreditsPanel />
+        </div>
+      )}
       {k === 'openai' && <OpenAiPanel />}
       {k === 'github' && <GitHubPanel />}
       {k === 'whatsapp' && <WhatsAppPanel />}

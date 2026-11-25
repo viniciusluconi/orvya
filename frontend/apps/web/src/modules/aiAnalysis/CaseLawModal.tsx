@@ -52,10 +52,9 @@ export function CaseLawModal({ matterId, onClose }: { matterId: string; onClose:
   else if (editing)
     body = (
       <div className="stack">
-        <Field label="O que você quer saber" htmlFor="ai-caselaw-question" error={error ?? undefined} hint="Escreva a tese, sem nomes nem dados do cliente. Exemplo: prescrição intercorrente na execução fiscal após a Lei 14.195/2021 no STJ.">
+        <Field label="O que você quer saber" htmlFor="ai-caselaw-question" error={error ?? undefined} hint="Sem nomes nem dados do cliente. Ex.: prescrição intercorrente na execução fiscal no STJ.">
           <Textarea id="ai-caselaw-question" rows={4} maxLength={1000} value={question} invalid={!!error} onChange={(e) => setQuestion(e.target.value)} />
         </Field>
-        <p className="m-0 text-sm text-muted-foreground">A busca roda só em sites oficiais (tribunais e conselhos em jus.br e a legislação em planalto.gov.br), e cada julgado vem com o link da fonte.</p>
       </div>
     );
   else if (!a) body = null;

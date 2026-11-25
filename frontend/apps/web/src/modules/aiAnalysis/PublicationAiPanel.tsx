@@ -3,7 +3,7 @@ import { Badge, Button, Skeleton, useToast } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { errorMessage } from '@/lib/api';
 import { date, dateTime } from '@/lib/format';
-import { AiBlocked, AiDisclaimer, AiFailed, AiFeedback, AiList, AiNotes, AiPending, AiStale } from './AiParts';
+import { AiBlocked, AiCreditsHint, AiDisclaimer, AiFailed, AiFeedback, AiList, AiNotes, AiPending, AiStale } from './AiParts';
 import { isPending, LEVEL_LABEL, type PublicationAiResult, useAiAnalysis, useRequestAiAnalysis } from './api';
 
 const URGENCY_TONE = { ALTA: 'danger', MEDIA: 'warning', BAIXA: 'neutral' } as const;
@@ -31,9 +31,12 @@ export function PublicationAiPanel({ publicationId, canAssign, onAssign }: { pub
   else if (blocked && !a) body = <AiBlocked reason={blocked} />;
   else if (!a)
     body = (
-      <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" loading={request.isPending} onClick={() => run()}>Analisar com IA</Button>
-        <span className="text-sm text-muted-foreground">Resumo, providência e prazo sugerido, para você conferir.</span>
+      <div className="stack-sm">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" loading={request.isPending} onClick={() => run()}>Analisar com IA</Button>
+          <span className="text-sm text-muted-foreground">Resumo, providência e prazo sugerido, para você conferir.</span>
+        </div>
+        <AiCreditsHint kinds={['PUBLICATION']} />
       </div>
     );
   else if (isPending(a)) body = <AiPending />;

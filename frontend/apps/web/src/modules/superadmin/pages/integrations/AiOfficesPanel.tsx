@@ -93,7 +93,7 @@ export function AiOfficesPanel() {
       )}
       {v.integrationMode === 'claude_code' && (
         <Banner tone="info" title="A análise usa a chave de API">
-          A integração com a Anthropic está no modo Claude Code para as revisões. A análise dos escritórios usa sempre a chave de API, cobrada por uso: a assinatura Claude é do operador e não atende outras pessoas.
+          Cobrada por uso, mesmo com a Anthropic no modo Claude Code para as revisões.
         </Banner>
       )}
       <Card title="Situação" flush>

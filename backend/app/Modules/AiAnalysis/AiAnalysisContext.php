@@ -356,8 +356,11 @@ class AiAnalysisContext
     /**
      * Bloco de documento para a API: PDF (o Word passa a PDF pelo engine) ou texto, com as citações quando pedidas.
      *
+     * As páginas (lidas do PDF ou estimadas no texto, {@see self::TEXT_PAGE_CHARS} caracteres por página) entram no
+     * débito de créditos das tarefas cobradas por página.
+     *
      * @param  list<string>  $notes
-     * @return array{block: array<string, mixed>, bytes: int}
+     * @return array{block: array<string, mixed>, bytes: int, pages: int}
      */
     private function documentBlock(Document $d, bool $citations, array &$notes): array
     {
@@ -372,6 +375,7 @@ class AiAnalysisContext
             $text = self::clip(PublicationRules::stripHtml((string) $d->contentHtml), self::MAX_TEXT_DOCUMENT_CHARS, 'o documento', $notes);
             $source = ['type' => 'text', 'mediaType' => 'text/plain', 'data' => $text !== '' ? $text : '(documento vazio)'];
             $bytes = strlen($source['data']);
+            $pages = self::textPages($source['data']);
         } else {
             if ((int) ($d->sizeBytes ?? 0) > $maxBytes) {
                 throw new AiAnalysisException("\"$title\" tem mais de {$limits['maxDocumentMb']} MB, o limite da leitura com IA.");
@@ -399,16 +403,19 @@ class AiAnalysisContext
                 }
                 $source = ['type' => 'base64', 'mediaType' => self::PDF, 'data' => base64_encode($raw)];
                 $bytes = strlen($raw);
+                // Sem a contagem no arquivo, estima pelo tamanho (cerca de 100 KB por página).
+                $pages = $pages ?? max(1, (int) ceil($bytes / 102400));
             } else {
                 $decoded = mb_convert_encoding($raw, 'UTF-8', mb_check_encoding($raw, 'UTF-8') ? 'UTF-8' : 'Windows-1252');
                 $text = str_contains(strtolower((string) $d->mimeType), 'html') || preg_match('/\.html?$/i', (string) $d->fileName) ? PublicationRules::stripHtml($decoded) : trim($decoded);
                 $text = self::clip($text, self::MAX_TEXT_DOCUMENT_CHARS, 'o documento', $notes);
                 $source = ['type' => 'text', 'mediaType' => 'text/plain', 'data' => $text !== '' ? $text : '(documento vazio)'];
                 $bytes = strlen($source['data']);
+                $pages = self::textPages($source['data']);
             }
         }
 
-        return ['block' => ['type' => 'document', 'source' => $source, 'title' => $title] + ($citations ? ['citations' => ['enabled' => true]] : []), 'bytes' => $bytes];
+        return ['block' => ['type' => 'document', 'source' => $source, 'title' => $title] + ($citations ? ['citations' => ['enabled' => true]] : []), 'bytes' => $bytes, 'pages' => $pages];
     }
 
     /** Leitura ($review = false) ou revisão de peça, com o trecho citado. @return array{content: list<array<string, mixed>>, meta: array<string, mixed>} */
@@ -431,7 +438,7 @@ class AiAnalysisContext
 
         return [
             'content' => [$doc['block'], ['type' => 'text', 'text' => implode("\n", $ask)]],
-            'meta' => ['notes' => $notes, 'format' => $doc['block']['source']['type'] === 'base64' ? 'pdf' : 'text'],
+            'meta' => ['notes' => $notes, 'format' => $doc['block']['source']['type'] === 'base64' ? 'pdf' : 'text', 'pages' => $doc['pages']],
         ];
     }
 
@@ -514,6 +521,14 @@ class AiAnalysisContext
     }
 
     /** Número de páginas de um PDF pelo dicionário raiz (/Type /Pages … /Count N); null quando não dá para saber. */
+    /** Caracteres de uma página de texto, para estimar as páginas de um documento sem PDF. */
+    public const TEXT_PAGE_CHARS = 3000;
+
+    public static function textPages(string $text): int
+    {
+        return max(1, (int) ceil(mb_strlen($text) / self::TEXT_PAGE_CHARS));
+    }
+
     public static function pdfPages(string $bytes): ?int
     {
         if (! preg_match_all('/\/Type\s*\/Pages\b[^>]*?\/Count\s+(\d+)|\/Count\s+(\d+)[^>]*?\/Type\s*\/Pages\b/s', $bytes, $m)) {

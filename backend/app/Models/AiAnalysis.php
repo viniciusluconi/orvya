@@ -29,6 +29,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $cacheReadTokens
  * @property int $cacheWriteTokens
  * @property string $costUsd
+ * @property int $creditsCharged
  * @property int|null $durationMs
  * @property string|null $requestedById
  * @property string|null $feedback
@@ -61,6 +62,7 @@ class AiAnalysis extends Model
         'cacheReadTokens' => 'integer',
         'cacheWriteTokens' => 'integer',
         'costUsd' => DecimalValue::class,
+        'creditsCharged' => 'integer',
         'durationMs' => 'integer',
         'publishedAt' => 'datetime',
         'startedAt' => 'datetime',
