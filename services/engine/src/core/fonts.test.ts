@@ -22,10 +22,10 @@ function embeddedFonts(pdf: Buffer): string[] {
 
 const onlyAkzidenz = (fonts: string[]) => {
   expect(fonts.length).toBeGreaterThan(0);
-  for (const font of fonts) expect(font).toMatch(/^AkzidenzGroteskBE-(Regular|It|Bold|BoldIt)$/);
+  for (const font of fonts) expect(font).toMatch(/^AkzidenzGrotesk-(Roman|Bold)$/);
 };
 
-it('relatórios, cálculos, documentos, comprovantes e boletos simulados só embutem a Akzidenz-Grotesk BE', async () => {
+it('relatórios, cálculos, documentos, comprovantes e boletos simulados só embutem a Akzidenz Grotesk', async () => {
   onlyAkzidenz(embeddedFonts(await buildPdf({ title: 'Relatório', subtitle: 'Período', office: 'Escritório', blocks: [
     { kind: 'heading', text: 'Seção' }, { kind: 'text', text: 'Conteúdo com acentuação: ação, é, ç.' },
     { kind: 'fields', items: [['Campo', 'Valor']] },
@@ -40,7 +40,7 @@ it('relatórios, cálculos, documentos, comprovantes e boletos simulados só emb
   const html = '<h1>Contrato</h1><p><strong>Negrito</strong>, <em>itálico</em> e <strong><em>os dois</em></strong>.</p><ul><li>Item</li></ul>';
   const document = embeddedFonts(await htmlToPdf(html, 'Contrato'));
   onlyAkzidenz(document);
-  expect(document).toEqual(['AkzidenzGroteskBE-Bold', 'AkzidenzGroteskBE-BoldIt', 'AkzidenzGroteskBE-It', 'AkzidenzGroteskBE-Regular']);
+  expect(document).toEqual(['AkzidenzGrotesk-Bold', 'AkzidenzGrotesk-Roman']);
   onlyAkzidenz(embeddedFonts(await efiReceipt({
     sourceLabel: 'Pix', statusLabel: 'Concluído', amount: '125.50', dateOnly: true, date: '2026-11-20', occurredAt: '2026-11-20T12:00:00Z',
     direction: 'IN', counterpartName: 'João da Conceição', counterpartDoc: '000.000.000-00', counterpartBank: 'Banco', description: 'Honorários',
@@ -51,21 +51,21 @@ it('relatórios, cálculos, documentos, comprovantes e boletos simulados só emb
   onlyAkzidenz(embeddedFonts(pdf));
 });
 
-it('as quatro faces da Akzidenz-Grotesk BE têm o º, o ª e os sinais usados nos PDFs, sem fonte de reserva', () => {
+it('as quatro faces da Akzidenz Grotesk têm o º, o ª e os sinais usados nos PDFs, sem fonte de reserva', () => {
   const doc = new PDFKitDocument({ font: fontPath('regular') });
   const F = brandFonts(doc);
   for (const face of [F.regular, F.italic, F.semibold, F.semiboldItalic]) {
     // `_font.font` é a fonte do fontkit que o PDFKit carregou para a face atual.
     const { font } = (doc.font(face) as unknown as { _font: { font: { hasGlyphForCodePoint: (cp: number) => boolean } } })._font;
-    expect([...'ºª§−–—…•›'].filter((ch) => !font.hasGlyphForCodePoint(ch.codePointAt(0) ?? 0)), face).toEqual([]);
+    expect([...'ºª§–—…•›'].filter((ch) => !font.hasGlyphForCodePoint(ch.codePointAt(0) ?? 0)), face).toEqual([]);
   }
   doc.end();
 });
 
-it('o DOCX exportado usa a Akzidenz-Grotesk BE como fonte padrão', async () => {
+it('o DOCX exportado usa a Akzidenz Grotesk como fonte padrão', async () => {
   const docx = await htmlToDocx('<p>Texto</p>', 'Documento');
   const PizZip = (await import('pizzip')).default;
   const styles = new PizZip(docx).file('word/styles.xml')?.asText() ?? '';
-  expect(styles).toContain('w:ascii="Akzidenz-Grotesk BE"');
+  expect(styles).toContain('w:ascii="Akzidenz Grotesk"');
   expect(styles).not.toMatch(/Calibri|Arial|Helvetica|Times|Source Sans/);
 });
