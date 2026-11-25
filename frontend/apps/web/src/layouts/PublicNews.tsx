@@ -10,7 +10,7 @@ export const publicNewsKey = ['public', 'news'] as const;
 type Category = PublishedNewsItem['category'];
 const categoryStyles = {
   NEWS: { icon: 'rocket_launch', tone: 'success' }, GUIDE: { icon: 'menu_book', tone: 'info' },
-  ANNOUNCEMENT: { icon: 'campaign', tone: 'warning' }, RELEASE: { icon: 'history', tone: 'neutral' },
+  ANNOUNCEMENT: { icon: 'campaign', tone: 'warning' },
 } satisfies Record<Category, { icon: IconName; tone: BadgeTone }>;
 const categories = Object.keys(NEWS_CATEGORIES) as Category[];
 const normalizeSearch = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
@@ -40,10 +40,7 @@ function NewsStory({ item }: { item: PublishedNewsItem }) {
   return <article className="public-news-story">
     <NewsDate iso={item.publishedAt} />
     <NewsTag category={item.category} />
-    {item.category === 'RELEASE' ? <>
-      {item.body && <><h3>Notas da revisão</h3><p>{item.body}</p></>}
-      {item.changes.length > 0 && <><h3>Alterações realizadas</h3><ul>{item.changes.map((change, index) => <li key={index}>{change}</li>)}</ul></>}
-    </> : <p>{item.body}</p>}
+    <p>{item.body}</p>
   </article>;
 }
 
@@ -78,7 +75,7 @@ function NewsFeed({ archive = false }: { archive?: boolean }) {
           <NewsDate iso={item.publishedAt} />
           <NewsTag category={item.category} />
           <h3><Button variant="link" size="inline" className="public-news-open" aria-haspopup="dialog" onClick={() => setPane(item)}>{item.title}</Button></h3>
-          <p className="public-news-preview">{item.body || (item.category === 'RELEASE' && item.changes[0])}</p>
+          <p className="public-news-preview">{item.body}</p>
         </article></li>)}
       </ol>
     ) : news.isError ? <ErrorState title="Não foi possível carregar as notícias." onRetry={() => void news.refetch()} />

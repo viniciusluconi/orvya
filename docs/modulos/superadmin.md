@@ -217,9 +217,9 @@ Filtros novos em `GET /superadmin/tenants`: `deleted=only`, `ids` (exportação 
     `engine`); os demais a usam com `pull_policy: never`. Duas construções da mesma imagem em paralelo derrubaram a
     troca para a 1.2.6 (14/11/2026: `image "orvya-php/engine:1.2.6": already exists`). Uma troca por vez (índice
     único parcial); só se cancela antes de o agente começar. Ao
-    concluir, a versão informada aos aplicativos (`app.version`) acompanha, e a categoria **Versão do app** do login publica apenas as
-    linhas das notas e alterações marcadas com `[App]`. Marque as novidades do aplicativo do escritório e do portal do cliente.
-    Versões sem linhas marcadas ficam apenas no histórico interno. Os textos podem ser gerados
+    concluir, a versão informada aos aplicativos (`app.version`) acompanha. As notas das versões não aparecem mais no mural das telas
+    públicas (desde 25/11/2026): ficam no histórico interno, e o que for novidade para os escritórios entra como notícia em
+    Configurações › Comunicação › Notícias públicas. Os textos podem ser gerados
     pela IA (tarefa `release.notes` do executor de revisões, que lê commits e diff desde a última versão concluída).
   - **Nome do host e DNS** (`scripts/host-agent.sh`): nome RFC 1123 em `/etc/hostname` e `/etc/hosts` e até 4
     servidores DNS pelo netplan, com backup, teste de resolução e reversão; o cloud-init fica impedido de desfazer.

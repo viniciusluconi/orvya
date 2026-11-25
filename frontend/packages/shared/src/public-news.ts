@@ -6,7 +6,8 @@ export const EDITORIAL_NEWS_CATEGORIES = {
   ANNOUNCEMENT: 'Comunicado',
 } as const;
 
-export const NEWS_CATEGORIES = { ...EDITORIAL_NEWS_CATEGORIES, RELEASE: 'Versão do app' } as const;
+/** Categorias do mural das telas públicas: só as notícias do Super Admin (as notas das versões não aparecem mais). */
+export const NEWS_CATEGORIES = EDITORIAL_NEWS_CATEGORIES;
 
 export const publicNewsInputSchema = z.object({
   title: z.string().trim().min(1, 'Informe o título.').max(120, 'Use até 120 caracteres.'),
@@ -20,14 +21,7 @@ const editorialNewsItem = publicNewsInputSchema.omit({ published: true }).extend
   publishedAt: z.string().datetime(),
 });
 
-const releaseNewsItem = editorialNewsItem.extend({
-  category: z.literal('RELEASE'),
-  body: z.string(),
-  version: z.string(),
-  changes: z.array(z.string()),
-});
-
-const publishedNewsItem = z.discriminatedUnion('category', [editorialNewsItem, releaseNewsItem]);
+const publishedNewsItem = editorialNewsItem;
 
 export const publicNewsPageSchema = z.object({ items: z.array(publishedNewsItem), nextCursor: z.string().nullable() });
 export type PublicNewsInput = z.infer<typeof publicNewsInputSchema>;

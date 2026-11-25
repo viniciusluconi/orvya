@@ -12,12 +12,12 @@ vi.mock('@/components/GoogleIdentityButton', () => ({ GoogleIdentityButton: () =
 const clients: QueryClient[] = [];
 const email = 'pessoa@example.com';
 const agenda = { id: 'agenda', title: 'Agenda do escritório', category: 'NEWS', body: 'Confira seus compromissos.', publishedAt: '2026-11-22T12:00:00.000Z' };
-const release = { ...agenda, id: 'release-1.6.1', title: 'Orvya 1.6.1', category: 'RELEASE', version: '1.6.1', body: `${'Melhorias na interface. '.repeat(60)}Fim das notas.`, changes: ['Novo filtro da agenda', 'Ajustes na busca'] };
+const notice = { ...agenda, id: 'manutencao', title: 'Manutenção programada', category: 'ANNOUNCEMENT', body: `${'O Orvya pode ficar indisponível por alguns minutos. '.repeat(20)}Fim do comunicado.` };
 const settings = ({ google = true } = {}) => vi.mocked(api.get).mockImplementation(async (url, query) => {
   if (url === '/public/settings') return { signupEnabled: true, googleLoginEnabled: google } as never;
   if (url === '/version') return { version: '1.1.4' } as never;
   if (url === '/public/news' && query?.category === 'GUIDE') return { items: [], nextCursor: null } as never;
-  if (url === '/public/news' && query?.category === 'RELEASE') return { items: [release], nextCursor: null } as never;
+  if (url === '/public/news' && query?.category === 'ANNOUNCEMENT') return { items: [notice], nextCursor: null } as never;
   if (url === '/public/news') return query?.cursor
     ? { items: [{ ...agenda, id: 'anterior', title: 'Notícia anterior' }], nextCursor: null } as never
     : { items: [agenda], nextCursor: 'anteriores' } as never;
@@ -133,17 +133,16 @@ it('distingue falha de vazio e tenta carregar as notícias de novo sem apagar o 
   expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'E-mail' }).value).toBe(email);
 });
 
-it('abre a leitura completa das notas e da lista de alterações de uma versão', async () => {
+it('filtra por categoria, sem as notas das versões, e abre a leitura completa da notícia', async () => {
   open();
   fireEvent.click(screen.getByRole('button', { name: 'Filtrar notícias por categoria' }));
   const categories = await screen.findByRole('dialog', { name: 'Categorias de notícias' });
-  fireEvent.click(within(categories).getByRole('button', { name: 'Versão do app' }));
-  fireEvent.click(await screen.findByRole('button', { name: release.title }));
-  const reader = within(await screen.findByRole('dialog', { name: release.title }));
-  expect(reader.getByRole('heading', { name: 'Notas da revisão' })).toBeTruthy();
-  expect(reader.getByText(/Fim das notas\./)).toBeTruthy();
-  expect(reader.getByRole('heading', { name: 'Alterações realizadas' })).toBeTruthy();
-  expect(reader.getAllByRole('listitem').map(item => item.textContent)).toEqual(release.changes);
+  expect(within(categories).queryByRole('button', { name: 'Versão do app' })).toBeNull();
+  fireEvent.click(within(categories).getByRole('button', { name: 'Comunicado' }));
+  fireEvent.click(await screen.findByRole('button', { name: notice.title }));
+  const reader = within(await screen.findByRole('dialog', { name: notice.title }));
+  expect(reader.getByText(/Fim do comunicado\./)).toBeTruthy();
+  expect(reader.queryByRole('heading', { name: 'Notas da revisão' })).toBeNull();
 });
 
 it('confere e-mail e senha antes de enviar e mostra a recusa da API na senha', async () => {

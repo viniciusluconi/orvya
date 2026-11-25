@@ -7,7 +7,6 @@ use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Support\Pagination;
 use App\Models\PlatformNews;
-use App\Modules\Superadmin\System\ReleaseNews;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 
@@ -15,40 +14,19 @@ class PublicNewsService
 {
     public const EDITORIAL_CATEGORIES = ['NEWS', 'GUIDE', 'ANNOUNCEMENT'];
 
-    public const CATEGORIES = [...self::EDITORIAL_CATEGORIES, ReleaseNews::CATEGORY];
+    /** O mural das telas públicas só tem as notícias do Super Admin: as notas das versões não aparecem mais nele. */
+    public const CATEGORIES = self::EDITORIAL_CATEGORIES;
 
-    public function __construct(private AuditService $audit, private ReleaseNews $releases) {}
+    public function __construct(private AuditService $audit) {}
 
     public function published(?string $cursor, ?string $category = null, int $limit = 3): array
     {
         $offset = Pagination::decodeCursor($cursor);
-        $includeReleases = $category === null || $category === ReleaseNews::CATEGORY;
-        $editorial = Db::admin()->table('PlatformNews')->select(['id', 'title', 'category', 'body', 'publishedAt'])
-            ->selectRaw('NULL::text AS version, NULL::jsonb AS changes')
+        $items = Db::admin()->table('PlatformNews')->select(['id', 'title', 'category', 'body', 'publishedAt'])
             ->when($category !== null, fn ($query) => $query->where('category', $category))
-            ->whereRaw('"publishedAt" <= CURRENT_TIMESTAMP');
-        $feed = $editorial;
-        if ($includeReleases) {
-            $versions = $editorial->newQuery()->fromRaw(
-                'jsonb_to_recordset(?::jsonb) AS releases(id text, title text, category text, body text, "publishedAt" timestamp, version text, changes jsonb)',
-                [json_encode($this->releases->published(), JSON_THROW_ON_ERROR)],
-            )->whereRaw('"publishedAt" <= CURRENT_TIMESTAMP');
-            $feed = $category === null ? $editorial->newQuery()->fromSub($editorial->unionAll($versions), 'feed') : $versions;
-        }
-
-        $items = $feed->orderByDesc('publishedAt')
-            ->when($includeReleases, fn ($query) => $query->orderByRaw("string_to_array(version, '.')::int[] DESC NULLS LAST"))
-            ->orderByDesc('id')->offset($offset)->limit($limit + 1)->get()->map(static function ($row) {
-                $item = (array) $row;
-                $item['publishedAt'] = Carbon::parse($row->publishedAt)->toISOString();
-                if ($row->category === ReleaseNews::CATEGORY) {
-                    $item['changes'] = json_decode($row->changes, true, flags: JSON_THROW_ON_ERROR);
-                } else {
-                    unset($item['version'], $item['changes']);
-                }
-
-                return $item;
-            });
+            ->whereRaw('"publishedAt" <= CURRENT_TIMESTAMP')
+            ->orderByDesc('publishedAt')->orderByDesc('id')->offset($offset)->limit($limit + 1)->get()
+            ->map(static fn ($row) => [...(array) $row, 'publishedAt' => Carbon::parse($row->publishedAt)->toISOString()]);
 
         return Pagination::toPage($items->all(), $offset, $limit);
     }
