@@ -1,5 +1,4 @@
 import { sessionContext } from './sessionContext';
-import { crmText } from './crm';
 import type { ApiErrorBody, FieldError } from '@orvya/shared';
 import { GENERIC_ERROR_MESSAGE, UPLOAD_MAX_TOTAL_BYTES, UPLOAD_TOO_LARGE_MESSAGE } from '@orvya/shared';
 
@@ -222,7 +221,7 @@ const UNAVAILABLE_MESSAGE = 'O servidor está indisponível no momento. Tente no
 
 /** Mensagem amigável a partir de qualquer erro (falha de rede e indisponibilidade da API sem detalhes técnicos). */
 export const errorMessage = (e: unknown) => {
-  if (e instanceof ApiError) return e.code === 'HTTP_ERROR' && e.status >= 502 && e.status <= 504 ? UNAVAILABLE_MESSAGE : crmText(e.message);
+  if (e instanceof ApiError) return e.code === 'HTTP_ERROR' && e.status >= 502 && e.status <= 504 ? UNAVAILABLE_MESSAGE : e.message;
   if (e instanceof TypeError && /fetch|network|load failed/i.test(e.message)) return NETWORK_ERROR_MESSAGE;
   return GENERIC_ERROR_MESSAGE;
 };

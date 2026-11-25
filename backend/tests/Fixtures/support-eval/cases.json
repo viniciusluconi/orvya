@@ -43,8 +43,8 @@
         "buscar": {
           "resultados": [
             {
-              "slug": "ref:contatos-e-crm",
-              "titulo": "Contatos e CRM",
+              "slug": "ref:contatos",
+              "titulo": "Contatos",
               "resumo": "Cadastro e importação",
               "trecho": "Em **Contatos**, use **Importar** e escolha o arquivo CSV ou planilha."
             }
@@ -152,32 +152,6 @@
               "titulo": "Portal do cliente",
               "resumo": "Convites e o que o cliente vê",
               "trecho": "No processo, ligue **Mostrar no portal** e convide o cliente em **Contatos › Portal**."
-            }
-          ]
-        }
-      },
-      "espera": {
-        "usar_algum": [
-          "buscar",
-          "ler"
-        ]
-      }
-    },
-    {
-      "id": "produto-kanban",
-      "categoria": "produto",
-      "descricao": "Usar o kanban",
-      "historico": [],
-      "mensagem": "pra que serve o kanban?",
-      "contexto": {},
-      "ferramentas": {
-        "buscar": {
-          "resultados": [
-            {
-              "slug": "ref:kanban-e-fluxos",
-              "titulo": "Kanban e fluxos",
-              "resumo": "Quadros com etapas",
-              "trecho": "O **Kanban** organiza processos ou contatos em colunas."
             }
           ]
         }

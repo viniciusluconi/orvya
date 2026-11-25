@@ -7,7 +7,7 @@ final class Modules
 {
     public const ALL = [
         'Reports', 'Calculations', 'Tenants', 'Health', 'Install', 'Auth', 'Office', 'Me', 'Contacts', 'Search',
-        'Matters', 'Consultations', 'Activities', 'Kanban', 'Workflows', 'Alerts', 'Ical', 'Workspace', 'Documents', 'Billing',
+        'Matters', 'Consultations', 'Activities', 'Workflows', 'Alerts', 'Ical', 'Workspace', 'Documents', 'Billing',
         'Financial', 'Superadmin', 'Plans', 'Coupons', 'Subscription', 'Asaas', 'Efi', 'Charges', 'Publications', 'Monitors',
         'SearchApi', 'Dashboards', 'Portal', 'Reviews', 'Odsign', 'Support', 'WhatsApp', 'Marketing', 'PublicTools',
         'PublicSite', 'Rgps', 'AiAnalysis',

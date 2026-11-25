@@ -120,10 +120,10 @@ class MeTest extends TestCase
         $d->assertOk();
         $this->assertContains('matters-list', $d->json('helpTipsSeen'));
         $a->post('/me/help-tips/matters-list/dismiss')->assertOk();
-        $o = $a->post('/me/onboarding/kanban/move-card');
+        $o = $a->post('/me/onboarding/matters/create');
         $o->assertOk();
-        $this->assertNotEmpty($o->json('state.kanban.move-card'));
-        $this->assertNotEmpty($a->get('/me/onboarding')->json('state.kanban.move-card'));
+        $this->assertNotEmpty($o->json('state.matters.create'));
+        $this->assertNotEmpty($a->get('/me/onboarding')->json('state.matters.create'));
         $this->assertSame(['matters-list'], $a->get('/me/onboarding')->json('helpTipsSeen'));
         $i = $a->get('/me/ical-url');
         $i->assertOk();
@@ -150,10 +150,10 @@ class MeTest extends TestCase
         $this->assertNotEmpty($mesmo['state']['contacts']['create']);
         $this->assertSame(['coach.contacts'], $mesmo['helpTipsSeen']);
         // A resposta de um passo concluído tem o formato de GET /me/onboarding: só as dicas do escritório, sem prefixo.
-        $passoOutro = $inTenant($other['tenant']->id, static fn () => $service->completeOnboardingStep('kanban', 'move-card'));
+        $passoOutro = $inTenant($other['tenant']->id, static fn () => $service->completeOnboardingStep('matters', 'create'));
         $this->assertSame([], $passoOutro['helpTipsSeen']);
         $this->assertArrayNotHasKey('contacts', $passoOutro['state']);
-        $passoMesmo = $inTenant($tenant->id, static fn () => $service->completeOnboardingStep('kanban', 'move-card'));
+        $passoMesmo = $inTenant($tenant->id, static fn () => $service->completeOnboardingStep('matters', 'create'));
         $this->assertSame(['coach.contacts'], $passoMesmo['helpTipsSeen']);
         $inTenant($other['tenant']->id, static fn () => $service->dismissHelpTip('coach.other'));
         foreach ([$agent->get('/auth/me')->assertOk()->json('preferences'), $agent->get('/me/preferences')->assertOk()->json()] as $prefs) {
@@ -172,7 +172,7 @@ class MeTest extends TestCase
         ['agent' => $a, 'user' => $user] = $this->superAdmin();
         $this->assertNull(Session::admin()->where('userId', $user->id)->value('tenantId'));
         $antes = UserPreference::admin()->find($user->id)?->only(['helpTipsSeen', 'onboardingState']);
-        foreach ([['get', '/me/onboarding'], ['post', '/me/help-tips/matters-list/dismiss'], ['post', '/me/onboarding/kanban/move-card']] as [$m, $url]) {
+        foreach ([['get', '/me/onboarding'], ['post', '/me/help-tips/matters-list/dismiss'], ['post', '/me/onboarding/matters/create']] as [$m, $url]) {
             $a->{$m}($url)->assertStatus(403)
                 ->assertJsonPath('error.code', 'NO_TENANT')
                 ->assertJsonPath('error.message', 'Selecione um escritório para continuar.');

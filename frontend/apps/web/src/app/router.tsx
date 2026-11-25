@@ -13,7 +13,6 @@ import { PortalShell } from '@/layouts/PortalShell';
 import { siteOnThisHost, siteUrl } from '@/lib/siteLinks';
 import { QuickAddProvider } from './quickAdd';
 import { routes as workspace } from '@/modules/workspace/routes';
-import { routes as kanban } from '@/modules/kanban/routes';
 import { routes as calendar } from '@/modules/calendar/routes';
 import { routes as workflows } from '@/modules/workflows/routes';
 import { routes as contacts } from '@/modules/contacts/routes';
@@ -137,7 +136,7 @@ function RequirePlatform() {
 
 const appRoutes: RouteObject[] = [
   { index: true, element: <Navigate to="workspace" replace /> },
-  ...workspace, ...kanban, ...calendar, ...workflows, ...contacts, ...consultations, ...matters, ...lawsuitSearch, ...publications,
+  ...workspace, ...calendar, ...workflows, ...contacts, ...consultations, ...matters, ...lawsuitSearch, ...publications,
   ...calculations, ...reports, ...financial, ...charges, ...billing, ...documents, ...dashboards, ...alerts, ...support, ...admin, ...profile, ...plan, ...search, ...integrations, ...odsign,
   { path: '*', element: <NotFoundPage /> },
 ];

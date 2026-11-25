@@ -4,8 +4,6 @@ namespace Tests\Feature;
 
 use App\Core\Context\Ctx;
 use App\Core\Database\Db;
-use App\Models\KanbanBoard;
-use App\Models\KanbanColumn;
 use App\Models\Matter;
 use App\Models\Team;
 use App\Models\TeamMember;
@@ -16,7 +14,7 @@ use Illuminate\Support\Facades\Http;
 use ReflectionProperty;
 use Tests\ApiClient;
 
-/** Cenários compartilhados dos testes da rotina (atividades, kanban, alertas e indicadores), como helpers.ts do original. */
+/** Cenários compartilhados dos testes da rotina (atividades, alertas e indicadores), como helpers.ts do original. */
 trait ActivitiesHelpers
 {
     /** Cadastra explicitamente um título usado pelo cenário, sem popular catálogos na criação do escritório. */
@@ -57,17 +55,6 @@ trait ActivitiesHelpers
     protected function addDays(string $iso, int $days): string
     {
         return gmdate('Y-m-d', strtotime("{$iso}T12:00:00Z") + $days * 86400);
-    }
-
-    /** Quadro padrão de um escritório, como na criação do escritório (provisioning.service.ts). */
-    protected function defaultBoard(string $tenantId): KanbanBoard
-    {
-        $board = KanbanBoard::admin()->create(['tenantId' => $tenantId, 'name' => 'Kanban Padrão', 'isDefault' => true]);
-        foreach ([['A Fazer', 1, null], ['Fazendo', 2, null], ['Concluído', 3, 'DONE']] as [$name, $position, $status]) {
-            KanbanColumn::admin()->create(['tenantId' => $tenantId, 'boardId' => $board->id, 'name' => $name, 'position' => $position, 'mapsToStatus' => $status]);
-        }
-
-        return $board;
     }
 
     /** @param list<string> $userIds */

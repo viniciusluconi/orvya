@@ -5,15 +5,13 @@ namespace Database\Seeders\Demo;
 use App\Models\Activity;
 use App\Models\ActivityParticipant;
 use App\Models\Comment;
-use App\Models\KanbanBoard;
-use App\Models\KanbanColumn;
 use App\Models\TaskList;
 use App\Models\Workflow;
 use App\Models\WorkflowStep;
 use App\Modules\Activities\TaskTitle;
 use Illuminate\Support\Carbon;
 
-/** seed/demo/activities.ts: 60 atividades por unidade de escala no mês corrente, 2 workflows e um quadro kanban personalizado. */
+/** seed/demo/activities.ts: 60 atividades por unidade de escala no mês corrente e 2 workflows. */
 final class DemoActivities
 {
     private const TASKS = [
@@ -44,12 +42,6 @@ final class DemoActivities
         }
     }
 
-    /** @return array{id: string, columns: list<KanbanColumn>}|null */
-    private static function board(?KanbanBoard $board): ?array
-    {
-        return $board ? ['id' => $board->id, 'columns' => KanbanColumn::query()->where('boardId', $board->id)->orderBy('position')->get()->all()] : null;
-    }
-
     public static function seed(DemoContext $c): void
     {
         $nowMs = (int) floor(microtime(true) * 1000) - 3 * 3600000;
@@ -70,14 +62,6 @@ final class DemoActivities
         }
         TaskList::query()->create(['tenantId' => $c->tenantId, 'ownerId' => $c->ownerId, 'name' => 'Pendências administrativas', 'isDefault' => false, 'sortOrder' => 1]);
 
-        // Quadro kanban personalizado.
-        $custom = KanbanBoard::query()->create(['tenantId' => $c->tenantId, 'name' => $c->index === 0 ? 'Contencioso cível' : 'Trabalhista', 'isDefault' => false]);
-        foreach ([['Triagem', 1, null], ['Em elaboração', 2, null], ['Revisão', 3, null], ['Protocolado', 4, 'DONE']] as [$name, $position, $maps]) {
-            KanbanColumn::query()->create(['tenantId' => $c->tenantId, 'boardId' => $custom->id, 'name' => $name, 'position' => $position, 'mapsToStatus' => $maps]);
-        }
-        $board = self::board($custom);
-        $defBoard = self::board(KanbanBoard::query()->where('isDefault', true)->first());
-
         // Workflows.
         self::workflow($c, 'Contestação — rito comum', 'Passos padrão para preparar e protocolar a contestação.', [
             ['position' => 1, 'title' => 'Solicitar documentos ao cliente', 'offsetSign' => -1, 'offsetDays' => 10, 'priority' => 2, 'responsibleMode' => 'ACTIVITY_RESPONSIBLE'],
@@ -97,7 +81,6 @@ final class DemoActivities
         for ($i = 0; $i < $total; $i++) {
             $types[] = $i % 10 < 4 ? 'TASK' : ($i % 10 < 6 ? 'EVENT' : ($i % 10 < 8 ? 'DEADLINE' : 'HEARING'));
         }
-        $pos = 0;
         for ($i = 0; $i < $total; $i++) {
             $type = $types[$i];
             $day = 1 + intdiv($i * $daysInMonth, $total);
@@ -115,12 +98,6 @@ final class DemoActivities
             $status = $past ? ($c->rand() < 0.7 ? 'DONE' : ($c->rand() < 0.15 ? 'CANCELED' : 'OPEN')) : ($c->rand() < 0.1 ? 'DONE' : 'OPEN');
             $hour = 9 + (int) floor($c->rand() * 8);
             $startAt = $type === 'EVENT' || $type === 'HEARING' ? Carbon::parse("{$dateIso}T".self::pad($hour + 3).':'.($c->rand() < 0.5 ? '00' : '30').':00.000Z')->utc() : null;
-            $onBoard = $i % 4 === 0 ? $board : ($i % 7 === 0 ? $defBoard : null);
-            $col = null;
-            if ($onBoard) {
-                $cols = $onBoard['columns'];
-                $col = $status === 'DONE' ? ($cols[count($cols) - 1] ?? null) : ($cols[(int) floor($c->rand() * (count($cols) - 1))] ?? null);
-            }
             $participants = $c->rand() < 0.3 ? array_values(array_filter([$c->pick($people)], static fn ($p) => $p !== $responsibleId)) : [];
             $title = match ($type) {
                 'TASK' => $c->pick(self::TASKS),
@@ -150,9 +127,6 @@ final class DemoActivities
             $d['createdById'] = $createdById;
             $d['taskListId'] = $type === 'TASK' ? ($lists[$responsibleId] ?? null) : null;
             $d['matterId'] = $matterId;
-            $d['kanbanBoardId'] = $col ? $onBoard['id'] : null;
-            $d['kanbanColumnId'] = $col?->id;
-            $d['kanbanPosition'] = $pos++;
             $d['completedAt'] = $status === 'DONE' ? Carbon::parse("{$dateIso}T20:00:00.000Z")->utc() : null;
             $d['completedById'] = $status === 'DONE' ? $responsibleId : null;
             $a = Activity::query()->create($d);

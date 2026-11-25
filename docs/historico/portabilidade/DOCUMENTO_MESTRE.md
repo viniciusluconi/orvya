@@ -4,7 +4,7 @@ Reconstrução tecnológica do Orvya original (NestJS, Prisma, BullMQ) em Larave
 
 ## 1. Visão geral
 
-SaaS jurídico multiescritório em pt-BR: processos e casos, contatos, atendimentos, atividades e prazos, agenda, CRM, documentos, publicações, buscas e monitoramento processual, cálculos jurídicos, relatórios, financeiro, faturamento e cobranças (Asaas e Efí Bank), portal do cliente, painel Super Admin (com o Atendimento do suporte do Orvya pelo WhatsApp da plataforma), assinaturas da plataforma e central de ajuda (o website institucional, o assistente Otto, a assinatura digital de documentos, os certificados A1 do escritório, o WhatsApp por escritório e as intimações eletrônicas individuais foram removidos; ver seção 3 e [descontinuados](../../modulos/descontinuados.md)).
+SaaS jurídico multiescritório em pt-BR: processos e casos, contatos, atendimentos, atividades e prazos, agenda, documentos, publicações, buscas e monitoramento processual, cálculos jurídicos, relatórios, financeiro, faturamento e cobranças (Asaas e Efí Bank), portal do cliente, painel Super Admin (com o Atendimento do suporte do Orvya pelo WhatsApp da plataforma), assinaturas da plataforma e central de ajuda (o website institucional, o assistente Otto, a assinatura digital de documentos, os certificados A1 do escritório, o WhatsApp por escritório e as intimações eletrônicas individuais foram removidos; ver seção 3 e [descontinuados](../../modulos/descontinuados.md)).
 
 ## 2. Arquitetura
 
@@ -37,7 +37,7 @@ Código original: 765 rotas em 53 controllers, 126 models, 70 migrations, 67 job
 | Domínio | Módulos de origem (`apps/api/src/modules`) | Documento |
 | --- | --- | --- |
 | Acesso e plataforma | auth, me, install, tenants, office, health | [acesso](../../modulos/acesso.md) |
-| Rotina jurídica | contacts, matters, consultations, activities, kanban, workflows, workspace, ical, alerts, dashboards, reports, search | [contatos](../../modulos/contatos.md), [processos](../../modulos/processos.md), [rotina](../../modulos/rotina.md) |
+| Rotina jurídica | contacts, matters, consultations, activities, workflows, workspace, ical, alerts, dashboards, reports, search | [contatos](../../modulos/contatos.md), [processos](../../modulos/processos.md), [rotina](../../modulos/rotina.md) |
 | Documentos e publicações | documents, publications, monitors, search-api | ver `docs/modulos` |
 | Financeiro | financial, billing, charges, asaas, efi | ver `docs/modulos` |
 | Planos | subscription, plans, coupons | ver `docs/modulos` |
@@ -64,7 +64,7 @@ A fonte das regras é o código. Regras transversais já implementadas no núcle
 
 ## 6. Modelo de dados
 
-122 models em `database/prisma/schema.prisma` (os do assistente, da aquisição antiga, da assinatura digital, dos certificados A1 e os 9 do Ops, arquivados em 18/11/2026, foram removidos; entraram os do ODSign, do atendimento pelo WhatsApp, do assistente do Atendimento e, em 18/11/2026, os da medição de origem, das conversões de anúncios e dos convênios), nos domínios: plataforma, infraestrutura, referência global, escritório e acesso, contatos, processos e atendimentos, atividades e kanban, documentos, faturamento e financeiro, publicações e monitoramento, cálculos e cupons. 68 tabelas têm `tenantId`: as 11 de `RlsCoberturaTest::ADMIN_ONLY` (sessões, assinaturas e faturas da plataforma, caixa de saída, webhooks e outras) ficam sem nenhum privilégio para o papel de runtime e são tratadas por caminhos administrativos, como no original; as demais têm RLS forçado com a política por escritório (`tenant_isolation`, ou a dos catálogos globais). `tests/Feature/RlsCoberturaTest.php` confere essa divisão no banco aplicado. Identificadores cuid, nomes de tabela e coluna em PascalCase/camelCase, e todos os triggers e funções são os das migrations originais.
+122 models em `database/prisma/schema.prisma` (os do assistente, da aquisição antiga, da assinatura digital, dos certificados A1 e os 9 do Ops, arquivados em 18/11/2026, foram removidos; entraram os do ODSign, do atendimento pelo WhatsApp, do assistente do Atendimento e, em 18/11/2026, os da medição de origem, das conversões de anúncios e dos convênios), nos domínios: plataforma, infraestrutura, referência global, escritório e acesso, contatos, processos e atendimentos, atividades, documentos, faturamento e financeiro, publicações e monitoramento, cálculos e cupons. 68 tabelas têm `tenantId`: as 11 de `RlsCoberturaTest::ADMIN_ONLY` (sessões, assinaturas e faturas da plataforma, caixa de saída, webhooks e outras) ficam sem nenhum privilégio para o papel de runtime e são tratadas por caminhos administrativos, como no original; as demais têm RLS forçado com a política por escritório (`tenant_isolation`, ou a dos catálogos globais). `tests/Feature/RlsCoberturaTest.php` confere essa divisão no banco aplicado. Identificadores cuid, nomes de tabela e coluna em PascalCase/camelCase, e todos os triggers e funções são os das migrations originais.
 
 ## 7. Contratos de API
 

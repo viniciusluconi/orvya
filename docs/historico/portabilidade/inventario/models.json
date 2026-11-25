@@ -280,16 +280,6 @@
   "fields": 7
  },
  {
-  "name": "KanbanBoard",
-  "tenant": true,
-  "fields": 6
- },
- {
-  "name": "KanbanColumn",
-  "tenant": true,
-  "fields": 8
- },
- {
   "name": "ActivityTitleItem",
   "tenant": true,
   "fields": 6

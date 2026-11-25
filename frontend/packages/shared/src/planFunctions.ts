@@ -39,7 +39,6 @@ export const PLAN_FUNCTION_GROUPS: PlanFunctionGroup[] = [
     key: 'routine',
     label: 'Rotina e atendimento',
     functions: [
-      { key: 'kanban', label: 'CRM (kanban)', description: 'Quadros de oportunidades e atendimentos.', kind: 'module', defaultIncluded: true },
       { key: 'workflows', label: 'Workflows', description: 'Atividades encadeadas aplicadas a processos e publicações.', kind: 'module', defaultIncluded: true },
     ],
   },

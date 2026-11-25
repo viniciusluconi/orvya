@@ -23,7 +23,6 @@ use App\Models\ActivityTitleItem;
 use App\Models\Checklist;
 use App\Models\Comment;
 use App\Models\Consultation;
-use App\Models\KanbanColumn;
 use App\Models\Matter;
 use App\Models\Membership;
 use App\Models\Movement;
@@ -62,7 +61,7 @@ class ActivitiesService
 
     private const COPY_FIELDS = [
         'type', 'title', 'titleItemId', 'description', 'priority', 'allDay', 'location', 'modality', 'courthouse', 'courtRoom', 'meetingUrl', 'alertAmount', 'alertUnit',
-        'externalEmails', 'responsibleId', 'responsibleTeamId', 'createdById', 'taskListId', 'matterId', 'restrictedMatterId', 'consultationId', 'kanbanBoardId', 'kanbanColumnId',
+        'externalEmails', 'responsibleId', 'responsibleTeamId', 'createdById', 'taskListId', 'matterId', 'restrictedMatterId', 'consultationId',
         'recurrenceRule', 'recurrenceUntil',
     ];
 
@@ -83,7 +82,6 @@ class ActivitiesService
         ['key' => 'matterId', 'label' => 'o processo/caso', 'kind' => 'skip'],
         ['key' => 'consultationId', 'label' => 'o atendimento', 'kind' => 'skip'],
         ['key' => 'taskListId', 'label' => 'a lista de tarefas', 'kind' => 'skip'],
-        ['key' => 'kanbanColumnId', 'label' => 'a coluna do kanban', 'kind' => 'skip'],
         ['key' => 'participantIds', 'label' => 'os envolvidos', 'kind' => 'list'],
         ['key' => 'alertAmount', 'label' => 'o alerta', 'kind' => null],
         ['key' => 'recurrenceRule', 'label' => 'a recorrência', 'kind' => 'skip'],
@@ -105,8 +103,6 @@ class ActivitiesService
             'responsibleTeam:id,name',
             'matter:id,title,type,cnjNumber',
             'consultation:id,subject',
-            'kanbanColumn:id,name,mapsToStatus,boardId',
-            'kanbanColumn.board:id,name',
         ];
     }
 
@@ -126,11 +122,11 @@ class ActivitiesService
         return Errors::conflict('VERSION_CONFLICT', 'Esta atividade foi alterada por outra pessoa. Recarregue para ver a versão mais recente.', ['version' => $version]);
     }
 
-    /** Registro só muda pelo próprio formulário: não tem conclusão, data de vencimento, kanban, checklists nem workflows. */
+    /** Registro só muda pelo próprio formulário: não tem conclusão, data de vencimento, checklists nem workflows. */
     private static function assertNotRecord(Activity $a): void
     {
         if ($a->type === 'RECORD') {
-            throw Errors::rule('RECORD_READONLY', 'Registros não têm conclusão, prazo nem kanban. Use “Editar” para alterar o registro.');
+            throw Errors::rule('RECORD_READONLY', 'Registros não têm conclusão nem prazo. Use “Editar” para alterar o registro.');
         }
     }
 
@@ -177,9 +173,6 @@ class ActivitiesService
         $row = $a->toArray();
         $due = ActivityUtils::isoOf($a->dueDate);
         unset($row['participants'], $row['restrictedMatterId']);
-        if (isset($row['kanbanColumn'])) {
-            unset($row['kanbanColumn']['boardId']);
-        }
         $row['dueDate'] = $due;
         $row['recurrenceUntil'] = ActivityUtils::isoOf($a->recurrenceUntil);
         $row['participantIds'] = $a->relationLoaded('participants') ? $a->participants->pluck('userId')->all() : [];
@@ -263,11 +256,11 @@ class ActivitiesService
     }
 
     /**
-     * Valida referências (responsável, envolvidos, lista, processo, atendimento, kanban, pai) e completa o quadro pela coluna.
+     * Valida referências (responsável, envolvidos, lista, processo, atendimento, pai).
      *
      * @param  array<string, mixed>  $a
      */
-    private function assertRefs(MemberCtx $m, array &$a, ?Closure $changed = null): ?KanbanColumn
+    private function assertRefs(MemberCtx $m, array $a, ?Closure $changed = null): void
     {
         $changed ??= static fn (string $key) => true;
         $has = static fn (string $key) => Js::truthy($a[$key] ?? null);
@@ -314,20 +307,6 @@ class ActivitiesService
                 throw Errors::field('sourcePublicationId', 'Publicação não encontrada.');
             }
         }
-        if ($has('kanbanColumnId') && ($changed('kanbanColumnId') || $changed('kanbanBoardId'))) {
-            $col = KanbanColumn::query()->where('id', $a['kanbanColumnId'])->first();
-            if (! $col || ($has('kanbanBoardId') && $col->boardId !== $a['kanbanBoardId'])) {
-                throw Errors::field('kanbanColumnId', 'Coluna do kanban não encontrada.');
-            }
-            $a['kanbanBoardId'] = $col->boardId;
-
-            return $col;
-        }
-        if (! $has('kanbanColumnId')) {
-            $a['kanbanBoardId'] = null;
-        }
-
-        return null;
     }
 
     /**
@@ -380,8 +359,6 @@ class ActivitiesService
             'matterId' => $a['matterId'] ?? null,
             'consultationId' => $a['consultationId'] ?? null,
             'parentActivityId' => $a['parentActivityId'] ?? null,
-            'kanbanBoardId' => $has('kanbanColumnId') ? ($a['kanbanBoardId'] ?? null) : null,
-            'kanbanColumnId' => $a['kanbanColumnId'] ?? null,
             'recurrenceRule' => $a['recurrenceRule'] ?? null,
             'recurrenceUntil' => $has('recurrenceUntil') ? ActivityUtils::pureDate($a['recurrenceUntil']) : null,
             'sourcePublicationId' => $a['sourcePublicationId'] ?? null,
@@ -481,13 +458,6 @@ class ActivitiesService
         return $item;
     }
 
-    private function nextKanbanPosition(string $columnId): int
-    {
-        $max = Activity::query()->where('kanbanColumnId', $columnId)->whereNull('deletedAt')->max('kanbanPosition');
-
-        return ($max ?? -1) + 1;
-    }
-
     // ---------------------------------------------------------------- listagem
 
     /**
@@ -511,7 +481,7 @@ class ActivitiesService
             if ($list('types')) {
                 $w->whereIn('type', $types);
             }
-            // Registros só aparecem na aba Atividades do processo (fora da agenda, kanban e área de trabalho).
+            // Registros só aparecem na aba Atividades do processo (fora da agenda e da área de trabalho).
             if (! $has('matterId') && ! in_array('RECORD', $types ?? [], true)) {
                 $w->where('type', '!=', 'RECORD');
             }
@@ -714,29 +684,17 @@ class ActivitiesService
         if (! array_key_exists('description', $input) && Js::truthy($titleItem->defaultDescription)) {
             $input['description'] = $titleItem->defaultDescription;
         }
-        // Sem coluna informada (nem "nenhuma" explícita), a atividade entra no CRM em "A Fazer" do quadro padrão.
-        if (! array_key_exists('kanbanColumnId', $input) && ! array_key_exists('kanbanBoardId', $input)) {
-            $placement = ActivityUtils::defaultKanbanPlacement();
-            if (! empty($placement['kanbanColumnId'])) {
-                $input['kanbanBoardId'] = $placement['kanbanBoardId'];
-                $input['kanbanColumnId'] = $placement['kanbanColumnId'];
-            }
-        }
-        $col = $this->assertRefs($m, $input);
+        $this->assertRefs($m, $input);
         $data = $this->dataOf($input['type'], $input);
-        $status = $col?->mapsToStatus === 'DONE' ? 'DONE' : 'OPEN';
         /** @var Activity $created */
-        $created = $this->saveHearingSuggestion($input['type'], $input, null, function () use ($data, $input, $status, $m) {
-            return Db::tx(function () use ($data, $input, $status, $m) {
+        $created = $this->saveHearingSuggestion($input['type'], $input, null, function () use ($data, $input, $m) {
+            return Db::tx(function () use ($data, $input, $m) {
                 $row = Activity::query()->create(array_merge($data, [
                     'tenantId' => Ctx::tenantId(),
                     'title' => $input['title'],
                     'type' => $input['type'],
-                    'status' => $status,
-                    'completedAt' => $status === 'DONE' ? Carbon::now() : null,
-                    'completedById' => $status === 'DONE' ? $m->userId : null,
+                    'status' => 'OPEN',
                     'createdById' => $m->userId,
-                    'kanbanPosition' => Js::truthy($data['kanbanColumnId']) ? $this->nextKanbanPosition($data['kanbanColumnId']) : 0,
                 ]));
                 $this->syncParticipants($row->id, $input['participantIds'] ?? []);
 
@@ -793,7 +751,7 @@ class ActivitiesService
         return ['title' => $title, 'description' => $description, 'matterId' => $b['matterId'], 'responsibleId' => $responsibleId, 'startAt' => MattersUtil::localDateTime($b['date'], $b['time'] ?? null), 'allDay' => ! Js::truthy($b['time'] ?? null)];
     }
 
-    /** Registro (igual ao andamento manual): sem conclusão, prazo, alertas, kanban nem notificações. @param array<string, mixed> $b */
+    /** Registro (igual ao andamento manual): sem conclusão, prazo, alertas nem notificações. @param array<string, mixed> $b */
     public function createRecord(array $b): array
     {
         $m = Ctx::member();
@@ -926,9 +884,6 @@ class ActivitiesService
             $patch['responsibleId'] = null;
         }
         $merged = array_merge($current, $patch);
-        if (array_key_exists('kanbanColumnId', $patch) && $patch['kanbanColumnId'] === null) {
-            $merged['kanbanBoardId'] = null;
-        }
         $issues = Activities::validateActivityByType($a->type, $merged);
         if ($issues !== []) {
             throw Errors::validation($issues);
@@ -942,9 +897,8 @@ class ActivitiesService
             $patch['title'] = $merged['title'];
             $patch['titleItemId'] = $merged['titleItemId'];
         }
-        $col = $this->assertRefs($m, $merged, $changed);
+        $this->assertRefs($m, $merged, $changed);
         $data = $this->dataOf($a->type, $merged);
-        $columnChanged = $data['kanbanColumnId'] !== $a->kanbanColumnId;
         $extra = [];
         foreach (['startAt', 'dueDate', 'alertAmount', 'alertUnit'] as $k) {
             if ($changed($k)) {
@@ -952,15 +906,9 @@ class ActivitiesService
                 break;
             }
         }
-        if ($columnChanged && Js::truthy($data['kanbanColumnId'])) {
-            $extra['kanbanPosition'] = $this->nextKanbanPosition($data['kanbanColumnId']);
-            if ($col?->mapsToStatus === 'DONE' && $a->status === 'OPEN') {
-                $extra += ['status' => 'DONE', 'completedAt' => Carbon::now(), 'completedById' => $m->userId];
-            }
-        }
         $participantsChanged = array_key_exists('participantIds', $patch) && $changed('participantIds');
         // A gravação reescreve a linha a partir da leitura acima: só vale se ninguém a alterou no intervalo
-        // (edição, conclusão ou movimento no kanban incrementam a versão).
+        // (edição e conclusão incrementam a versão).
         try {
             /** @var Activity $updated */
             $updated = $this->saveHearingSuggestion($a->type, array_merge($merged, ['sourceMovementId' => $body['sourceMovementId'] ?? null]), $a, function () use ($a, $data, $extra, $participantsChanged, $patch) {
@@ -1028,8 +976,6 @@ class ActivitiesService
             'matterId' => $a->matterId,
             'consultationId' => $a->consultationId,
             'parentActivityId' => $a->parentActivityId,
-            'kanbanBoardId' => $a->kanbanBoardId,
-            'kanbanColumnId' => $a->kanbanColumnId,
             'recurrenceRule' => $a->recurrenceRule,
             'recurrenceUntil' => ActivityUtils::isoOf($a->recurrenceUntil),
             'sourcePublicationId' => $a->sourcePublicationId,
@@ -1203,7 +1149,7 @@ class ActivitiesService
 
     // ---------------------------------------------------------------- status
 
-    /** @param array{columnId?: ?string, result?: ?string, sourceMovementId?: ?string} $opts */
+    /** @param array{result?: ?string, sourceMovementId?: ?string} $opts */
     public function setStatus(string $id, string $status, array $opts = []): array
     {
         $m = Ctx::member();
@@ -1230,8 +1176,7 @@ class ActivitiesService
             }
             $cancellation = ['movement' => $movement, 'detection' => $detection];
         }
-        $hasColumn = array_key_exists('columnId', $opts);
-        if ($a->status === $status && ! $hasColumn) {
+        if ($a->status === $status) {
             return $this->detail($a->id);
         }
         $data = ['status' => $status, 'version' => Database::raw('"version" + 1')];
@@ -1244,93 +1189,24 @@ class ActivitiesService
         } else {
             $data += ['completedAt' => null, 'completedById' => null, 'completionResult' => $status === 'CANCELED' ? $result : null];
         }
-        // Sincroniza com o kanban: concluída → coluna mapeada como concluída; reaberta saindo dela → primeira coluna.
-        if (! $hasColumn && $a->kanbanBoardId) {
-            $cols = KanbanColumn::query()->where('boardId', $a->kanbanBoardId)->orderBy('position')->get();
-            $current = $cols->firstWhere('id', $a->kanbanColumnId);
-            if ($status === 'DONE') {
-                $done = $cols->firstWhere('mapsToStatus', 'DONE');
-                if ($done && $done->id !== $a->kanbanColumnId) {
-                    $data += ['kanbanColumnId' => $done->id, 'kanbanPosition' => $this->nextKanbanPosition($done->id)];
-                }
-            } elseif ($current?->mapsToStatus === 'DONE') {
-                $first = $cols->first(static fn ($c) => $c->mapsToStatus !== 'DONE');
-                if ($first) {
-                    $data += ['kanbanColumnId' => $first->id, 'kanbanPosition' => $this->nextKanbanPosition($first->id)];
-                }
+        // Conclusões simultâneas: só a que muda o estado registra histórico e notifica.
+        $count = Activity::query()->where('id', $a->id)->where('version', $a->version)->where('status', $a->status)->update($data);
+        if (! $count) {
+            $latest = $this->findVisible($id);
+            if ($latest->status === $status) {
+                return $this->detail($a->id);
             }
+            throw self::versionConflict($latest->version);
         }
-        if ($a->status !== $status) {
-            // Conclusões simultâneas: só a que muda o estado registra histórico e notifica.
-            $count = Activity::query()->where('id', $a->id)->where('version', $a->version)->where('status', $a->status)->update($data);
-            if (! $count) {
-                $latest = $this->findVisible($id);
-                if ($latest->status === $status) {
-                    return $this->detail($a->id);
-                }
-                throw self::versionConflict($latest->version);
-            }
-            // Cancelar pela badge confirma a sugestão de cancelamento do andamento.
-            if ($cancellation) {
-                HearingFeedback::recordHearingFeedback(['tenantId' => Ctx::tenantId(), 'userId' => $m->userId, 'action' => 'CANCEL', 'vote' => 'UP', 'source' => 'APPLIED', 'activityId' => $a->id] + $cancellation);
-            }
-            $verb = $status === 'DONE' ? 'concluiu' : ($status === 'CANCELED' ? 'cancelou' : 'reabriu');
-            $note = Js::truthy($result) && $status !== 'OPEN' ? ' '.($status === 'DONE' ? 'Resultado' : 'Motivo').": $result" : '';
-            $this->history($a->id, $this->actorName()." $verb a atividade.$note");
-            if ($status === 'DONE' && $a->createdById !== $m->userId) {
-                $this->notifyInvolved($a, [$a->createdById], 'Uma atividade foi concluída', Enums::ACTIVITY_TYPE_LABEL[$a->type].": {$a->title} — ".Enums::ACTIVITY_STATUS_LABEL['DONE']);
-            }
+        // Cancelar pela badge confirma a sugestão de cancelamento do andamento.
+        if ($cancellation) {
+            HearingFeedback::recordHearingFeedback(['tenantId' => Ctx::tenantId(), 'userId' => $m->userId, 'action' => 'CANCEL', 'vote' => 'UP', 'source' => 'APPLIED', 'activityId' => $a->id] + $cancellation);
         }
-
-        return $this->detail($a->id);
-    }
-
-    /** Move o cartão no kanban: coluna mapeada como concluída conclui; sair dela reabre. */
-    public function moveCard(string $id, string $columnId, int $position): array
-    {
-        $m = Ctx::member();
-        $a = $this->findVisible($id);
-        self::assertNotRecord($a);
-        $col = KanbanColumn::query()->where('id', $columnId)->with('board')->first();
-        if (! $col) {
-            throw Errors::field('columnId', 'Coluna do kanban não encontrada.');
-        }
-        $r = $this->ref($a);
-        $fromCol = $a->kanbanColumnId ? KanbanColumn::query()->where('id', $a->kanbanColumnId)->first() : null;
-        $status = null;
-        if ($col->mapsToStatus === 'DONE' && $a->status !== 'DONE') {
-            $status = 'DONE';
-        } elseif ($col->mapsToStatus !== 'DONE' && $a->status === 'DONE' && ($fromCol?->mapsToStatus === 'DONE' || ! $fromCol)) {
-            $status = 'OPEN';
-        }
-        $allowed = $status ? Permissions::canCompleteActivity($m, $r) : Permissions::canEditActivity($m, $r) || Permissions::canCompleteActivity($m, $r);
-        if (! $allowed) {
-            throw Errors::forbidden();
-        }
-        $siblings = Activity::query()->where('kanbanColumnId', $col->id)->whereNull('deletedAt')->where('id', '!=', $a->id)
-            ->orderBy('kanbanPosition')->orderBy('createdAt')->get(['id', 'kanbanPosition']);
-        $pos = max(0, min($position, $siblings->count()));
-        $ids = $siblings->pluck('id')->all();
-        $order = [...array_slice($ids, 0, $pos), $a->id, ...array_slice($ids, $pos)];
-        $data = ['kanbanBoardId' => $col->boardId, 'kanbanColumnId' => $col->id, 'kanbanPosition' => $pos, 'version' => Database::raw('"version" + 1')];
-        // Uma cancelada solta na coluna de concluídas não leva o motivo do cancelamento como resultado.
-        if ($status === 'DONE') {
-            $data += ['status' => $status, 'completedAt' => Carbon::now(), 'completedById' => $m->userId, 'completionResult' => null];
-        }
-        if ($status === 'OPEN') {
-            $data += ['status' => $status, 'completedAt' => null, 'completedById' => null, 'completionResult' => null];
-        }
-        Activity::query()->where('id', $a->id)->update($data);
-        $byId = $siblings->keyBy('id');
-        foreach ($order as $i => $itemId) {
-            $sib = $byId[$itemId] ?? null;
-            if ($sib && $sib->kanbanPosition !== $i) {
-                Activity::query()->where('id', $sib->id)->update(['kanbanPosition' => $i]);
-            }
-        }
-        if ($a->kanbanColumnId !== $col->id) {
-            $suffix = $status === 'DONE' ? ' e concluiu a atividade' : ($status === 'OPEN' ? ' e reabriu a atividade' : '');
-            $this->history($a->id, $this->actorName()." moveu o cartão para a coluna \"{$col->name}\" do quadro \"{$col->board->name}\"$suffix.");
+        $verb = $status === 'DONE' ? 'concluiu' : ($status === 'CANCELED' ? 'cancelou' : 'reabriu');
+        $note = Js::truthy($result) && $status !== 'OPEN' ? ' '.($status === 'DONE' ? 'Resultado' : 'Motivo').": $result" : '';
+        $this->history($a->id, $this->actorName()." $verb a atividade.$note");
+        if ($status === 'DONE' && $a->createdById !== $m->userId) {
+            $this->notifyInvolved($a, [$a->createdById], 'Uma atividade foi concluída', Enums::ACTIVITY_TYPE_LABEL[$a->type].": {$a->title} — ".Enums::ACTIVITY_STATUS_LABEL['DONE']);
         }
 
         return $this->detail($a->id);
@@ -1584,7 +1460,6 @@ class ActivitiesService
         );
         $defaultLists = TaskList::query()->where('isDefault', true)->pluck('id', 'ownerId')->all();
         $created = [];
-        $placement = ActivityUtils::defaultKanbanPlacements();
         foreach ($wf->steps as $i => $s) {
             $responsibleId = match (true) {
                 $s->responsibleMode === 'CREATOR' => $m->userId,
@@ -1620,7 +1495,6 @@ class ActivitiesService
                     'consultationId' => $a->consultationId,
                     'parentActivityId' => $a->id,
                 ],
-                $placement(),
             ));
             $created[] = $child->id;
             $this->history($child->id, $this->actorName()." criou a tarefa pelo workflow \"{$wf->title}\".");

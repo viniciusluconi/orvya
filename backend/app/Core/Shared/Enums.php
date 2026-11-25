@@ -5,7 +5,7 @@ namespace App\Core\Shared;
 /** Enums de domínio e rótulos pt-BR (packages/shared/src/enums.ts). */
 final class Enums
 {
-    /** Tipos agendáveis (agenda, kanban, workflows, publicações). O Registro só existe na aba Atividades do processo. */
+    /** Tipos agendáveis (agenda, workflows, publicações). O Registro só existe na aba Atividades do processo. */
     public const ACTIVITY_TYPES = ['TASK', 'EVENT', 'DEADLINE', 'HEARING'];
 
     public const RECORD_TYPE = 'RECORD';

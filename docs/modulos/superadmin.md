@@ -113,7 +113,7 @@ voltaram sem SSH: agentes no servidor disparados pelo systemd. Ver "Operação" 
   cada: na gaveta do plano (card **Funções do plano**, com "Incluir todas" e "Tirar todas") e na aba **Funções**, uma
   tabela por grupo com os planos ativos lado a lado (à venda primeiro, internos por último), em que cada interruptor
   grava na hora. Sem marcação, vale o padrão da função (só o Financeiro completo fica de fora). Para os módulos
-  (busca automática, publicações, CRM, workflows e ODSign), a regra é a de `Core\Services\FeatureAccess`: a exceção do
+  (busca automática, publicações, workflows e ODSign), a regra é a de `Core\Services\FeatureAccess`: a exceção do
   escritório decide; sem ela, o módulo precisa estar ligado na chave global e no plano — o plano tira o módulo dos
   escritórios dele, mas não liga o que está desligado para todos (a função aparece como "Desligada para todos").
   Sem cotas de envelopes, WhatsApp ou armazenamento: o espaço é ilimitado em todos os planos, sem exceção a conceder

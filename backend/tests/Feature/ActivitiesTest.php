@@ -13,8 +13,6 @@ use App\Models\ActivityAttachment;
 use App\Models\Alert;
 use App\Models\Comment;
 use App\Models\Contact;
-use App\Models\KanbanBoard;
-use App\Models\KanbanColumn;
 use App\Models\Matter;
 use App\Models\MatterParty;
 use App\Models\OutboundMessage;
@@ -380,26 +378,6 @@ class ActivitiesTest extends TestCase
         $this->assertSame(0, Comment::admin()->where('activityId', $t)->where('kind', 'MANUAL')->count());
     }
 
-    /** §10.7: sem coluna informada, a atividade entra em "A Fazer" do quadro padrão; `null` explícito continua sem coluna. */
-    public function test_criacao_sem_coluna_entra_em_a_fazer_e_null_explicito_fica_fora_do_kanban(): void
-    {
-        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
-        $board = KanbanBoard::admin()->create(['tenantId' => $tenant->id, 'name' => 'Kanban Padrão', 'isDefault' => true]);
-        $todo = KanbanColumn::admin()->create(['tenantId' => $tenant->id, 'boardId' => $board->id, 'name' => 'A Fazer', 'position' => 1]);
-        KanbanColumn::admin()->create(['tenantId' => $tenant->id, 'boardId' => $board->id, 'name' => 'Concluído', 'position' => 2, 'mapsToStatus' => 'DONE']);
-        $body = $this->catalogTitle($c, 'TASK', 'Peticionar') + ['taskListId' => $this->defaultList($c), 'responsibleId' => $user->id];
-
-        $first = $c->post('/activities', $body)->assertStatus(201);
-        $this->assertSame([$board->id, $todo->id, 'OPEN'], [$first->json('kanbanBoardId'), $first->json('kanbanColumnId'), $first->json('status')]);
-        $second = $c->post('/activities', $body)->assertStatus(201);
-        $this->assertSame($todo->id, $second->json('kanbanColumnId'));
-        $positions = Activity::admin()->whereIn('id', [$first->json('id'), $second->json('id')])->orderBy('kanbanPosition')->pluck('id')->all();
-        $this->assertSame([$first->json('id'), $second->json('id')], $positions, 'a segunda entra depois da primeira');
-
-        $none = $c->post('/activities', $body + ['kanbanColumnId' => null])->assertStatus(201);
-        $this->assertSame([null, null], [$none->json('kanbanBoardId'), $none->json('kanbanColumnId')]);
-    }
-
     public function test_delegar_e_envolver_pessoas_geram_alertas(): void
     {
         ['client' => $c, 'tenant' => $tenant] = $this->createTenantWithOwner();
@@ -644,7 +622,7 @@ class ActivitiesTest extends TestCase
         $matter = $this->newMatter($tenant->id, $user->id);
         $r = $c->post('/activities/records', ['matterId' => $matter->id, 'contentHtml' => '<p>Cliente ligou &amp; pediu <strong>cópia</strong> da inicial.</p><p>Enviada por e-mail.</p><script>alert(1)</script>', 'date' => '2026-11-03', 'time' => '14:30']);
         $r->assertStatus(201);
-        foreach (['type' => 'RECORD', 'status' => 'OPEN', 'matterId' => $matter->id, 'responsibleId' => $user->id, 'createdById' => $user->id, 'allDay' => false, 'dueDate' => null, 'kanbanColumnId' => null, 'overdue' => false] as $key => $value) {
+        foreach (['type' => 'RECORD', 'status' => 'OPEN', 'matterId' => $matter->id, 'responsibleId' => $user->id, 'createdById' => $user->id, 'allDay' => false, 'dueDate' => null, 'overdue' => false] as $key => $value) {
             $this->assertSame($value, $r->json($key), $key);
         }
         $this->assertSame('Cliente ligou & pediu cópia da inicial. Enviada por e-mail.', $r->json('title'));

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   activityListQuery, billListQuery, contactSchema, documentFileFieldsSchema, documentLinkSchema, documentUpdateSchema,
-  activityUpdateSchema, entryListQuery, isoDate, isValidISODate, kanbanCardsQuery, planUpdateSchema, publicationImportItem, workspaceStatisticsSchema, workspaceSummarySchema,
+  activityUpdateSchema, entryListQuery, isoDate, isValidISODate, planUpdateSchema, publicationImportItem, workspaceStatisticsSchema, workspaceSummarySchema,
 } from './index';
 
 describe('contratos de datas', () => {
@@ -17,10 +17,8 @@ describe('contratos de datas', () => {
   });
 
   it('valida intervalos, meses e datas de importação', () => {
-    for (const schema of [activityListQuery, kanbanCardsQuery]) {
-      expect(schema.safeParse({ from: 'não-é-data' }).success).toBe(false);
-      expect(schema.safeParse({ from: '2026-10-27', to: '2026-10-28T23:59:59-03:00' }).success).toBe(true);
-    }
+    expect(activityListQuery.safeParse({ from: 'não-é-data' }).success).toBe(false);
+    expect(activityListQuery.safeParse({ from: '2026-10-27', to: '2026-10-28T23:59:59-03:00' }).success).toBe(true);
     expect(billListQuery.safeParse({ month: '2026-99' }).success).toBe(false);
     expect(billListQuery.safeParse({ month: '2026-10' }).success).toBe(true);
     for (const publishedAt of ['31/02/2026', '2026-10-27lixo'])

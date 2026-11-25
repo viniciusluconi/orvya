@@ -4,7 +4,7 @@ Gerada por `scripts/tools/coverage.mjs`: compara as rotas e jobs do código orig
 
 **Removido:** acquisition (8 rotas), assistant (56 rotas), ops (74 rotas), signatures (26 rotas), rotas avulsas em office (3), search-api (1), superadmin (19) e 17 models; não entram nos totais.
 
-**Rotas:** 622 de 622 presentes; 2 com divergência de autorização ou status. **Jobs:** 51 de 51 registrados. **Models:** 109 de 109 gerados.
+**Rotas:** 614 de 614 presentes; 2 com divergência de autorização ou status. **Jobs:** 51 de 51 registrados. **Models:** 107 de 107 gerados.
 
 | Módulo | Rotas originais | Presentes | Divergências | Estado |
 | --- | ---: | ---: | ---: | --- |
@@ -26,7 +26,6 @@ Gerada por `scripts/tools/coverage.mjs`: compara as rotas e jobs do código orig
 | health | 5 | 5 | 0 | implementado |
 | ical | 1 | 1 | 0 | implementado |
 | install | 7 | 7 | 0 | implementado |
-| kanban | 8 | 8 | 0 | implementado |
 | matters | 45 | 45 | 0 | implementado |
 | me | 14 | 14 | 0 | implementado |
 | monitors | 14 | 14 | 0 | implementado |

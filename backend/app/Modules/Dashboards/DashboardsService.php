@@ -448,17 +448,14 @@ class DashboardsService
                 EXISTS(SELECT 1 FROM "Matter" WHERE "tenantId" = ? AND '.$visibleSql.' AND "isImportant") AS "hasImportantMatter",
                 EXISTS(SELECT 1 FROM "LawsuitMonitor" WHERE "tenantId" = ?) AS "hasMonitor",
                 EXISTS(SELECT 1 FROM "Activity" WHERE "tenantId" = ? AND "createdById" = ?) AS "hasActivity",
-                EXISTS(SELECT 1 FROM "Activity" a JOIN "KanbanColumn" c ON c.id = a."kanbanColumnId"
-                  WHERE a."tenantId" = ? AND a."deletedAt" IS NULL AND c.position > 0) AS "hasMovedCard",
                 EXISTS(SELECT 1 FROM "Contact" WHERE "tenantId" = ? AND "deletedAt" IS NULL) AS "hasContact",
                 EXISTS(SELECT 1 FROM "Matter" WHERE "tenantId" = ? AND '.$visibleSql.') AS "hasMatter",
                 EXISTS(SELECT 1 FROM "Document" WHERE "tenantId" = ? AND "deletedAt" IS NULL) AS "hasDocument",
                 EXISTS(SELECT 1 FROM "PublicationSearch" WHERE "tenantId" = ?) AS "hasPublicationSearch",
                 EXISTS(SELECT 1 FROM "Publication" WHERE "tenantId" = ? AND status IN (\'ASSIGNED\', \'REJECTED\')) AS "hasTreatedPublication",
                 EXISTS(SELECT 1 FROM "Membership" WHERE "tenantId" = ? AND NOT "isCustomerPortal" OFFSET 1) AS "hasInvitedUser",
-                EXISTS(SELECT 1 FROM "Activity" WHERE "tenantId" = ? AND status = \'DONE\' AND "completedById" = ?) AS "hasCompletedActivity",
-                false AS "hasFilteredKanban"',
-            [$tenantId, ...$visibleBindings, $tenantId, $tenantId, $userId, $tenantId, $tenantId, $tenantId, ...$visibleBindings, $tenantId, $tenantId, $tenantId, $tenantId, $tenantId, $userId],
+                EXISTS(SELECT 1 FROM "Activity" WHERE "tenantId" = ? AND status = \'DONE\' AND "completedById" = ?) AS "hasCompletedActivity"',
+            [$tenantId, ...$visibleBindings, $tenantId, $tenantId, $userId, $tenantId, $tenantId, ...$visibleBindings, $tenantId, $tenantId, $tenantId, $tenantId, $tenantId, $userId],
         ));
 
         return (array) $status;

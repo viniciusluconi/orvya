@@ -83,7 +83,6 @@ class DashboardsTest extends TestCase
 
         $ob = $c->get('/dashboards/onboarding-status');
         $this->assertSame([true, true, true, false], [$ob->json('hasActivity'), $ob->json('hasMatter'), $ob->json('hasInvitedUser'), $ob->json('hasMonitor')]);
-        $this->assertFalse($ob->json('hasFilteredKanban'));
 
         // outro escritório não enxerga nada
         ['client' => $other] = $this->createTenantWithOwner();

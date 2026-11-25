@@ -1063,7 +1063,7 @@ model ConsultationNote {
 }
 
 // ----------------------------------------------------------------------------
-// ATIVIDADES, KANBAN, WORKFLOWS
+// ATIVIDADES, WORKFLOWS
 // ----------------------------------------------------------------------------
 
 enum ActivityType {
@@ -1071,7 +1071,7 @@ enum ActivityType {
   EVENT
   DEADLINE
   HEARING
-  /// Registro: texto livre no processo, sem conclusão, prazo, alerta ou kanban.
+  /// Registro: texto livre no processo, sem conclusão, prazo nem alerta.
   RECORD
 }
 
@@ -1091,26 +1091,6 @@ model TaskList {
   activities Activity[]
 
   @@index([tenantId, ownerId])
-}
-
-model KanbanBoard {
-  id        String         @id @default(cuid())
-  tenantId  String
-  name      String
-  isDefault Boolean        @default(false)
-  createdAt DateTime       @default(now())
-  columns   KanbanColumn[]
-}
-
-model KanbanColumn {
-  id           String          @id @default(cuid())
-  tenantId     String
-  boardId      String
-  name         String
-  position     Int
-  mapsToStatus ActivityStatus?
-  board        KanbanBoard     @relation(fields: [boardId], references: [id], onDelete: Cascade)
-  activities   Activity[]
 }
 
 model ActivityTitleItem {
@@ -1159,9 +1139,6 @@ model Activity {
   restrictedMatterId  String?
   consultationId      String?
   parentActivityId    String?
-  kanbanBoardId       String?
-  kanbanColumnId      String?
-  kanbanPosition      Int                   @default(0)
   recurrenceRule      String?
   recurrenceUntil     DateTime?
   recurrenceParentId  String?
@@ -1181,7 +1158,6 @@ model Activity {
   matter              Matter?               @relation(fields: [matterId], references: [id], onDelete: SetNull)
   restrictedMatter    Matter?               @relation("ActivityRestriction", fields: [restrictedMatterId], references: [id], onDelete: Restrict)
   consultation        Consultation?         @relation(fields: [consultationId], references: [id], onDelete: SetNull)
-  kanbanColumn        KanbanColumn?         @relation(fields: [kanbanColumnId], references: [id], onDelete: SetNull)
   participants        ActivityParticipant[]
   attachments         ActivityAttachment[]
   checklists          Checklist[]

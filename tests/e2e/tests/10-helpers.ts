@@ -74,7 +74,7 @@ export function guardCoachmarks(ctx: BrowserContext) {
 }
 
 async function dismissCoachmarks(ctx: BrowserContext) {
-  for (const key of ['workspace', 'calendar', 'kanban', 'matters', 'publications', 'documents'])
+  for (const key of ['workspace', 'calendar', 'matters', 'publications', 'documents'])
     await api(ctx, 'POST', `/me/help-tips/coach.${key}/dismiss`);
   return guardCoachmarks(ctx);
 }
@@ -196,7 +196,7 @@ export async function freshUser(
   const rr = r as unknown as { ok(): boolean; status(): number; text(): Promise<string> };
   if (!rr.ok()) throw new Error(`accept-invite ${rr.status()} ${await rr.text()}`);
   // Dicas de onboarding (coachmarks) já vistas: elas sobrepõem botões da página
-  for (const k of ['workspace', 'calendar', 'kanban', 'matters', 'publications', 'documents']) await api(ctx, 'POST', `/me/help-tips/coach.${k}/dismiss`).catch(() => undefined);
+  for (const k of ['workspace', 'calendar', 'matters', 'publications', 'documents']) await api(ctx, 'POST', `/me/help-tips/coach.${k}/dismiss`).catch(() => undefined);
   const me = await api(ctx, 'GET', '/auth/me');
   return { user: { email, password: PASSWORD, name, memberId: m.id, userId: me.user.id }, ctx };
 }

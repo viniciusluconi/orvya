@@ -1065,7 +1065,7 @@ model ConsultationNote {
 }
 
 // ----------------------------------------------------------------------------
-// ATIVIDADES, KANBAN, WORKFLOWS
+// ATIVIDADES, WORKFLOWS
 // ----------------------------------------------------------------------------
 
 enum ActivityType {
@@ -1073,7 +1073,7 @@ enum ActivityType {
   EVENT
   DEADLINE
   HEARING
-  /// Registro: texto livre no processo, sem conclusão, prazo, alerta ou kanban.
+  /// Registro: texto livre no processo, sem conclusão, prazo nem alerta.
   RECORD
 }
 
@@ -1093,26 +1093,6 @@ model TaskList {
   activities Activity[]
 
   @@index([tenantId, ownerId])
-}
-
-model KanbanBoard {
-  id        String         @id @default(cuid())
-  tenantId  String
-  name      String
-  isDefault Boolean        @default(false)
-  createdAt DateTime       @default(now())
-  columns   KanbanColumn[]
-}
-
-model KanbanColumn {
-  id           String          @id @default(cuid())
-  tenantId     String
-  boardId      String
-  name         String
-  position     Int
-  mapsToStatus ActivityStatus?
-  board        KanbanBoard     @relation(fields: [boardId], references: [id], onDelete: Cascade)
-  activities   Activity[]
 }
 
 model ActivityTitleItem {
@@ -1161,9 +1141,6 @@ model Activity {
   restrictedMatterId  String?
   consultationId      String?
   parentActivityId    String?
-  kanbanBoardId       String?
-  kanbanColumnId      String?
-  kanbanPosition      Int                   @default(0)
   recurrenceRule      String?
   recurrenceUntil     DateTime?
   recurrenceParentId  String?
@@ -1183,7 +1160,6 @@ model Activity {
   matter              Matter?               @relation(fields: [matterId], references: [id], onDelete: SetNull)
   restrictedMatter    Matter?               @relation("ActivityRestriction", fields: [restrictedMatterId], references: [id], onDelete: Restrict)
   consultation        Consultation?         @relation(fields: [consultationId], references: [id], onDelete: SetNull)
-  kanbanColumn        KanbanColumn?         @relation(fields: [kanbanColumnId], references: [id], onDelete: SetNull)
   participants        ActivityParticipant[]
   attachments         ActivityAttachment[]
   checklists          Checklist[]
@@ -2729,7 +2705,7 @@ model OdsignEnvelope {
 // sem tenantId: fechadas para o papel de runtime (rls.sql) e sem nenhum dado dos escritórios.
 
 /// Pessoa atendida pelo suporte do Orvya, a mesma em todos os canais. `userLink` PHONE_MATCH é só uma pista (mesmo
-/// celular de um usuário); a identidade só vale confirmada (VERIFIED).
+/// celular de um usuário) e APP é a pessoa logada no chat do app; a identidade só vale confirmada (VERIFIED).
 model SupportContact {
   id            String                @id @default(cuid())
   name          String?

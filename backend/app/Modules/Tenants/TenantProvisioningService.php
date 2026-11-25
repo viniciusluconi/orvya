@@ -7,8 +7,6 @@ use App\Models\ActivityTitleItem;
 use App\Models\CostCenter;
 use App\Models\FinancialAccount;
 use App\Models\FinancialCategory;
-use App\Models\KanbanBoard;
-use App\Models\KanbanColumn;
 use App\Models\OfficeBillingSettings;
 use App\Models\TaskList;
 
@@ -66,10 +64,6 @@ class TenantProvisioningService
         }
         CostCenter::insertRows(array_map(static fn ($name) => ['tenantId' => $tenantId, 'name' => $name], ['Trabalhista', 'Família', 'Tributário', 'Civil']), 'admin');
         FinancialAccount::admin()->create(['tenantId' => $tenantId, 'name' => 'Conta padrão', 'kind' => 'OTHER', 'isDefault' => true]);
-        $board = KanbanBoard::admin()->create(['tenantId' => $tenantId, 'name' => 'Kanban Padrão', 'isDefault' => true]);
-        KanbanColumn::admin()->create(['tenantId' => $tenantId, 'boardId' => $board->id, 'name' => 'A Fazer', 'position' => 1]);
-        KanbanColumn::admin()->create(['tenantId' => $tenantId, 'boardId' => $board->id, 'name' => 'Fazendo', 'position' => 2]);
-        KanbanColumn::admin()->create(['tenantId' => $tenantId, 'boardId' => $board->id, 'name' => 'Concluído', 'position' => 3, 'mapsToStatus' => 'DONE']);
         $this->ensureUserDefaults($tenantId, $ownerUserId);
         OfficeBillingSettings::admin()->create(['tenantId' => $tenantId, 'nextInvoiceNumber' => 1, 'taxes' => Money::DEFAULT_TAX_RULES]);
     }

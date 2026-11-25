@@ -8,7 +8,6 @@ use App\Models\Alert;
 use App\Models\Comment;
 use App\Models\Consultation;
 use App\Models\HearingSuggestionFeedback;
-use App\Models\KanbanBoard;
 use App\Models\Matter;
 use App\Models\Membership;
 use App\Models\Movement;
@@ -92,7 +91,6 @@ class ActivitiesIsolationTest extends TestCase
         $cases = [];
         foreach ([
             ['Activity', 'parentActivityId', 'Activity'],
-            ['Activity', 'kanbanBoardId', 'KanbanBoard'],
             ['Activity', 'recurrenceParentId', 'Activity'],
             ['Activity', 'sourcePublicationId', 'Publication'],
             ['Activity', 'sourceMovementId', 'Movement'],
@@ -121,7 +119,6 @@ class ActivitiesIsolationTest extends TestCase
             'Membership' => (object) ['id' => $user->id],
             'Matter' => $matter,
             'Movement' => $movement,
-            'KanbanBoard' => KanbanBoard::admin()->create($base + ['name' => 'Quadro']),
             'Activity' => Activity::admin()->create($base + $person + ['type' => 'TASK', 'title' => 'Tarefa']),
             'Comment' => Comment::admin()->create($base + ['text' => 'Comentário']),
             'Publication' => Publication::admin()->create($base + ['source' => 'MANUAL', 'publishedAt' => Carbon::now(), 'content' => 'Publicação']),
@@ -206,20 +203,6 @@ class ActivitiesIsolationTest extends TestCase
         $collaborator->post('/workflows', ['title' => 'Meu', 'steps' => self::STEPS])->assertStatus(403);
         $collaborator->put('/workflows/'.$workflow->json('id'), ['title' => 'X', 'steps' => self::STEPS])->assertStatus(403);
         $collaborator->del('/workflows/'.$workflow->json('id'))->assertStatus(403);
-    }
-
-    public function test_quadros_integrante_cria_e_renomeia_so_administrador_apaga_quadro_ou_remove_coluna(): void
-    {
-        $o = $this->office();
-        $colleague = $o['colleague']['client'];
-        $board = $colleague->post('/kanban/boards', ['name' => 'Equipe', 'columns' => [['name' => 'A', 'position' => 1], ['name' => 'B', 'position' => 2]]]);
-        $board->assertStatus(201);
-        $id = $board->json('id');
-        $columns = array_map(static fn (array $c) => ['id' => $c['id'], 'name' => $c['name'], 'position' => $c['position'], 'mapsToStatus' => null], $board->json('columns'));
-        $colleague->put("/kanban/boards/$id", ['name' => 'Equipe 2', 'columns' => $columns])->assertStatus(200);
-        $colleague->put("/kanban/boards/$id", ['name' => 'Equipe 2', 'columns' => array_slice($columns, 0, 1)])->assertStatus(403);
-        $colleague->del("/kanban/boards/$id")->assertStatus(403);
-        $o['owner']['client']->del("/kanban/boards/$id")->assertStatus(204);
     }
 
     public function test_filho_e_pai_ocultos_nao_aparecem_e_pai_oculto_nao_vincula(): void

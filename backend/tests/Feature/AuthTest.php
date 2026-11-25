@@ -97,7 +97,7 @@ class AuthTest extends TestCase
         $this->assertNull($body['impersonation']);
         $this->assertSame('INTERNO', $body['plan']['limits']['planCode']);
         $this->assertSame(1, $body['plan']['usage']['users']);
-        $this->assertTrue($body['features']['kanban']);
+        $this->assertTrue($body['features']['workflows']);
         $this->assertArrayNotHasKey('whatsapp', $body['features']);
         $this->assertSame('America/Sao_Paulo', $body['preferences']['timezone']);
         $this->assertArrayHasKey('icalToken', $body['preferences']);

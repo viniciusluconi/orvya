@@ -399,7 +399,6 @@ class PublicationsService
             // Primeira publicação tratada do escritório: marco de ativação do funil (depois do commit).
             MarketingEvents::publicationTreated($tenantId, $now);
             $acts = [];
-            $placement = ActivityUtils::defaultKanbanPlacements($tenantId);
             $publishedOn = $pub->publishedAt->copy()->setTimezone('America/Sao_Paulo')->format('d/m/Y');
             foreach ($toCreate as $a) {
                 $startAt = Js::truthy($a['startAt']) ? Carbon::parse($a['startAt'])->utc() : null;
@@ -419,7 +418,6 @@ class PublicationsService
                     'matterId' => $matter->id,
                     'taskListId' => $a['type'] === 'TASK' ? ($listBy[$a['responsibleId']] ?? null) : null,
                     'sourcePublicationId' => $pub->id,
-                    ...$placement(),
                     'description' => "Criada a partir da publicação de $publishedOn".(Js::truthy($pub->journal) ? " ({$pub->journal})" : '').'.',
                 ]);
                 $acts[] = array_intersect_key($activity->toArray(), array_flip(['id', 'type', 'title', 'dueDate', 'startAt', 'responsibleId']));

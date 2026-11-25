@@ -3,19 +3,17 @@
 namespace Tests\Feature;
 
 use App\Core\Shared\Schemas\Activities;
-use App\Core\Shared\Schemas\Kanban;
 use App\Core\Shared\Schemas\Workspace;
 use PHPUnit\Framework\TestCase;
 
 /** Contratos compartilhados da rotina (packages/shared/src/contracts.test.ts e shared.test.ts). */
 class ActivitiesContractsTest extends TestCase
 {
-    public function test_valida_intervalos_de_atividades_e_cartoes(): void
+    public function test_valida_intervalos_de_atividades(): void
     {
-        foreach ([Activities::activityListQuery(), Kanban::kanbanCardsQuery()] as $schema) {
-            $this->assertFalse($schema->safeParse(['from' => 'não-é-data'])['success']);
-            $this->assertTrue($schema->safeParse(['from' => '2026-10-27', 'to' => '2026-10-28T23:59:59-03:00'])['success']);
-        }
+        $schema = Activities::activityListQuery();
+        $this->assertFalse($schema->safeParse(['from' => 'não-é-data'])['success']);
+        $this->assertTrue($schema->safeParse(['from' => '2026-10-27', 'to' => '2026-10-28T23:59:59-03:00'])['success']);
     }
 
     public function test_atualizacao_parcial_nao_aplica_defaults_de_criacao(): void

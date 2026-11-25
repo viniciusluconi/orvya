@@ -220,14 +220,6 @@
   "path": "integrations/whatsapp"
  },
  {
-  "file": "apps/web/src/modules/kanban/routes.tsx",
-  "path": "crm"
- },
- {
-  "file": "apps/web/src/modules/kanban/routes.tsx",
-  "path": "kanban"
- },
- {
   "file": "apps/web/src/modules/lawsuitSearch/routes.tsx",
   "path": "lawsuit-search"
  },

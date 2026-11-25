@@ -40,9 +40,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $restrictedMatterId
  * @property string|null $consultationId
  * @property string|null $parentActivityId
- * @property string|null $kanbanBoardId
- * @property string|null $kanbanColumnId
- * @property int $kanbanPosition
  * @property string|null $recurrenceRule
  * @property \Illuminate\Support\Carbon|null $recurrenceUntil
  * @property string|null $recurrenceParentId
@@ -78,7 +75,6 @@ class Activity extends Model
         'alertAt' => 'datetime',
         'alertSentAt' => 'datetime',
         'externalEmails' => PgArray::class,
-        'kanbanPosition' => 'integer',
         'recurrenceUntil' => 'datetime',
         'completedAt' => 'datetime',
         'version' => 'integer',
@@ -115,11 +111,6 @@ class Activity extends Model
     public function consultation(): BelongsTo
     {
         return $this->belongsTo(Consultation::class, 'consultationId', 'id');
-    }
-
-    public function kanbanColumn(): BelongsTo
-    {
-        return $this->belongsTo(KanbanColumn::class, 'kanbanColumnId', 'id');
     }
 
     public function participants(): HasMany

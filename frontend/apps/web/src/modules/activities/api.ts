@@ -1,10 +1,9 @@
-import { crmBoardName } from '@/lib/crm';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { ActivityStatus, ActivityType } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { combineDateTime, date, splitDateTime, time } from '@/lib/format';
 
-// Tipos e utilitários compartilhados pelos módulos de atividades (Área de trabalho, agenda, kanban, overlay).
+// Tipos e utilitários compartilhados pelos módulos de atividades (Área de trabalho, agenda, overlay).
 export interface Activity {
   id: string;
   type: ActivityType;
@@ -35,9 +34,6 @@ export interface Activity {
   matterId: string | null;
   consultationId: string | null;
   parentActivityId: string | null;
-  kanbanBoardId: string | null;
-  kanbanColumnId: string | null;
-  kanbanPosition: number;
   recurrenceRule: string | null;
   recurrenceUntil: string | null;
   recurrenceParentId: string | null;
@@ -52,7 +48,6 @@ export interface Activity {
   checklistCount: number;
   matter: { id: string; title: string; type: 'LAWSUIT' | 'CASE'; cnjNumber: string | null } | null;
   consultation: { id: string; subject: string } | null;
-  kanbanColumn: { id: string; name: string; mapsToStatus: string | null; board: { id: string; name: string } } | null;
   permissions?: Perms;
 }
 
@@ -115,19 +110,6 @@ export interface TaskList {
   openCount: number;
 }
 
-export interface KanbanColumn {
-  id: string;
-  name: string;
-  position: number;
-  mapsToStatus: string | null;
-}
-export interface KanbanBoard {
-  id: string;
-  name: string;
-  isDefault: boolean;
-  columns: KanbanColumn[];
-}
-
 export interface Page<T> {
   items: T[];
   nextCursor: string | null;
@@ -155,9 +137,9 @@ export function reopenConfirm(a: Pick<Activity, 'type' | 'title'>) {
   };
 }
 
-/** Invalida tudo que depende de atividades (listas, agenda, kanban, widgets, detalhe). */
+/** Invalida tudo que depende de atividades (listas, agenda, widgets, detalhe). */
 export function invalidateActivities(qc: QueryClient) {
-  for (const k of [['activities'], ['activity'], ['alerts'], ['kanban-cards'], ['workspace'], ['matters'], ['dashboards', 'my-activities'], ['task-lists'], ['comments-recent']])
+  for (const k of [['activities'], ['activity'], ['alerts'], ['workspace'], ['matters'], ['dashboards', 'my-activities'], ['task-lists'], ['comments-recent']])
     qc.invalidateQueries({ queryKey: k });
 }
 
@@ -168,10 +150,6 @@ export function useInvalidateActivities() {
 
 export function useTaskLists() {
   return useQuery({ queryKey: ['task-lists'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<TaskList[]>('/task-lists', undefined, { signal }), staleTime: 60_000 });
-}
-
-export function useBoards(enabled = true) {
-  return useQuery({ queryKey: ['kanban-boards'], queryFn: async () => (await api.get<KanbanBoard[]>('/kanban/boards')).map((board) => ({ ...board, name: crmBoardName(board) })), staleTime: 60_000, enabled });
 }
 
 export function hasScheduledTime(a: Pick<Activity, 'type' | 'allDay'>) {

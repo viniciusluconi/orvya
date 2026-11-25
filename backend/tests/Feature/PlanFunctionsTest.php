@@ -50,11 +50,11 @@ class PlanFunctionsTest extends TestCase
 
     public function test_plano_tira_o_modulo_e_a_api_bloqueia(): void
     {
-        $t = $this->officeOnPlan(['kanban' => false, 'lawsuitSearch' => false, 'odsign' => false, 'onboarding' => false, 'financial' => true]);
+        $t = $this->officeOnPlan(['workflows' => false, 'lawsuitSearch' => false, 'odsign' => false, 'onboarding' => false, 'financial' => true]);
         $other = $this->officeOnPlan([]);
 
         $me = $t['client']->get('/auth/me')->assertOk();
-        $this->assertFalse($me->json('features.kanban'));
+        $this->assertFalse($me->json('features.workflows'));
         $this->assertFalse($me->json('features.lawsuitSearch'));
         // Sem chave cadastrada, o ODSign também sai quando o plano o tira.
         $this->assertFalse($me->json('features.odsign'));
@@ -63,52 +63,52 @@ class PlanFunctionsTest extends TestCase
         $this->assertNotSame(false, $me->json('features.publications'));
 
         $mine = $other['client']->get('/auth/me')->assertOk();
-        $this->assertNotSame(false, $mine->json('features.kanban'));
+        $this->assertNotSame(false, $mine->json('features.workflows'));
         $this->assertTrue($mine->json('features.odsign'));
 
         $t['client']->get('/odsign/envelopes')->assertStatus(403)->assertJsonPath('error.code', 'FEATURE_DISABLED');
         $this->assertNotSame('FEATURE_DISABLED', $other['client']->get('/odsign/envelopes')->json('error.code'));
         $t['client']->post('/matters/lookup', ['cnjNumber' => self::CNJ])->assertStatus(403)->assertJsonPath('error.code', 'FEATURE_DISABLED');
-        $this->assertFalse(app(PlatformConfigService::class)->isEnabled($t['tenant']->id, 'kanban'));
-        $this->assertTrue(app(PlatformConfigService::class)->isEnabled($other['tenant']->id, 'kanban'));
+        $this->assertFalse(app(PlatformConfigService::class)->isEnabled($t['tenant']->id, 'workflows'));
+        $this->assertTrue(app(PlatformConfigService::class)->isEnabled($other['tenant']->id, 'workflows'));
     }
 
     public function test_excecao_do_escritorio_decide_e_o_plano_nao_liga_o_que_esta_desligado_para_todos(): void
     {
         $ops = $this->createSuperAdmin('SUPER_ADMIN', ['OPERATIONS']);
-        $t = $this->officeOnPlan(['kanban' => false]);
-        $other = $this->officeOnPlan(['kanban' => true]);
+        $t = $this->officeOnPlan(['workflows' => false]);
+        $other = $this->officeOnPlan(['workflows' => true]);
 
-        $this->withFlag('kanban', ['enabledGlobal' => true], function () use ($ops, $t, $other) {
+        $this->withFlag('workflows', ['enabledGlobal' => true], function () use ($ops, $t, $other) {
             // A exceção do escritório vale acima do plano.
-            $ops['client']->put("/superadmin/feature-flags/kanban/tenants/{$t['tenant']->id}", ['enabled' => true])->assertOk();
-            $this->assertTrue($t['client']->get('/auth/me')->json('features.kanban'));
+            $ops['client']->put("/superadmin/feature-flags/workflows/tenants/{$t['tenant']->id}", ['enabled' => true])->assertOk();
+            $this->assertTrue($t['client']->get('/auth/me')->json('features.workflows'));
             $office = collect($ops['client']->get("/superadmin/features/tenants/{$t['tenant']->id}")->json())->keyBy('key');
-            $this->assertSame(['enabled' => true, 'source' => 'tenant'], ['enabled' => $office['kanban']['enabled'], 'source' => $office['kanban']['source']]);
+            $this->assertSame(['enabled' => true, 'source' => 'tenant'], ['enabled' => $office['workflows']['enabled'], 'source' => $office['workflows']['source']]);
 
             // Sem a exceção, o plano tira o módulo e aparece como a origem da decisão.
-            $ops['client']->put("/superadmin/feature-flags/kanban/tenants/{$t['tenant']->id}", ['enabled' => null])->assertOk();
-            $this->assertFalse($t['client']->get('/auth/me')->json('features.kanban'));
+            $ops['client']->put("/superadmin/feature-flags/workflows/tenants/{$t['tenant']->id}", ['enabled' => null])->assertOk();
+            $this->assertFalse($t['client']->get('/auth/me')->json('features.workflows'));
             $office = collect($ops['client']->get("/superadmin/features/tenants/{$t['tenant']->id}")->json())->keyBy('key');
-            $this->assertSame(['enabled' => false, 'source' => 'plan', 'planName' => $t['plan']->name], ['enabled' => $office['kanban']['enabled'], 'source' => $office['kanban']['source'], 'planName' => $office['kanban']['planName']]);
+            $this->assertSame(['enabled' => false, 'source' => 'plan', 'planName' => $t['plan']->name], ['enabled' => $office['workflows']['enabled'], 'source' => $office['workflows']['source'], 'planName' => $office['workflows']['planName']]);
 
             // O catálogo mostra o plano de fora e, sem marcação, a função incluída.
             $catalog = collect($ops['client']->get('/superadmin/features')->assertOk()->json('items'))->keyBy('key');
-            $plans = collect($catalog['kanban']['plans'])->keyBy('code');
+            $plans = collect($catalog['workflows']['plans'])->keyBy('code');
             $this->assertFalse($plans[$t['plan']->code]['included']);
             $this->assertTrue($plans[$other['plan']->code]['included']);
-            $this->assertStringContainsString($t['plan']->name, $catalog['kanban']['rule']);
+            $this->assertStringContainsString($t['plan']->name, $catalog['workflows']['rule']);
             $this->assertTrue(collect($catalog['publications']['plans'])->keyBy('code')[$t['plan']->code]['included']);
         });
 
         // Desligado para todos: o plano que inclui o módulo não o liga.
-        $this->withFlag('kanban', ['enabledGlobal' => false], function () use ($ops, $other) {
-            $this->assertFalse($other['client']->get('/auth/me')->json('features.kanban'));
-            $this->assertFalse(FeatureAccess::enabled('kanban', $other['tenant']->id));
+        $this->withFlag('workflows', ['enabledGlobal' => false], function () use ($ops, $other) {
+            $this->assertFalse($other['client']->get('/auth/me')->json('features.workflows'));
+            $this->assertFalse(FeatureAccess::enabled('workflows', $other['tenant']->id));
             $office = collect($ops['client']->get("/superadmin/features/tenants/{$other['tenant']->id}")->json())->keyBy('key');
-            $this->assertSame('global', $office['kanban']['source']);
+            $this->assertSame('global', $office['workflows']['source']);
             $options = collect($ops['client']->get('/superadmin/options/feature-flags')->assertOk()->json())->keyBy('key');
-            $this->assertFalse($options['kanban']['enabledGlobal']);
+            $this->assertFalse($options['workflows']['enabledGlobal']);
         });
     }
 }

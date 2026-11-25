@@ -102,8 +102,6 @@ class Activities
             'matterId' => self::nullableId(),
             'consultationId' => self::nullableId(),
             'parentActivityId' => self::nullableId(),
-            'kanbanBoardId' => self::nullableId(),
-            'kanbanColumnId' => self::nullableId(),
             'recurrenceRule' => Z::union([Z::enum(Enums::RECURRENCE_RULES), Z::literal(''), Z::null()])->optional()->transform(self::emptyToNull(...)),
             'recurrenceUntil' => self::dateOrNull(),
             'sourcePublicationId' => self::nullableId(),
@@ -154,9 +152,6 @@ class Activities
         $end = $has('endAt') ? Js::date($a['endAt']) : null;
         if ($start !== null && $end !== null && $end->lt($start)) {
             $e[] = ['path' => 'endAt', 'message' => 'O término deve ser após o início'];
-        }
-        if ($has('kanbanBoardId') && ! $has('kanbanColumnId')) {
-            $e[] = ['path' => 'kanbanColumnId', 'message' => 'Obrigatório'];
         }
         if ($has('alertAmount') && ! $has('alertUnit')) {
             $e[] = ['path' => 'alertUnit', 'message' => 'Obrigatório'];

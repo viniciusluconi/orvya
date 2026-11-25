@@ -127,16 +127,6 @@ ALTER TABLE "TaskList" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "TaskList";
 CREATE POLICY tenant_isolation ON "TaskList" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
 
-ALTER TABLE "KanbanBoard" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "KanbanBoard" FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS tenant_isolation ON "KanbanBoard";
-CREATE POLICY tenant_isolation ON "KanbanBoard" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
-
-ALTER TABLE "KanbanColumn" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "KanbanColumn" FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS tenant_isolation ON "KanbanColumn";
-CREATE POLICY tenant_isolation ON "KanbanColumn" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
-
 ALTER TABLE "Activity" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "Activity" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "Activity";
@@ -365,7 +355,6 @@ BEGIN
     ('Movement', 'instanceId', 'MatterInstance', 'id', true),
     ('Movement', 'responsibleId', 'Membership', 'userId', true),
     ('Activity', 'parentActivityId', 'Activity', 'id', true),
-    ('Activity', 'kanbanBoardId', 'KanbanBoard', 'id', true),
     ('Activity', 'recurrenceParentId', 'Activity', 'id', true),
     ('Activity', 'sourcePublicationId', 'Publication', 'id', true),
     ('Activity', 'sourceMovementId', 'Movement', 'id', true),

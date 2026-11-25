@@ -17,7 +17,7 @@ class PlansTest extends TestCase
     {
         return [
             'code' => $code, 'name' => "Plano $code", 'description' => "Destaque 1\nDestaque 2", 'isPublic' => true, 'isActive' => true, 'trialDays' => 10, 'maxUsers' => 3,
-            'monitoredLawsuits' => 100, 'publicationNames' => 2, 'features' => ['kanban' => true],
+            'monitoredLawsuits' => 100, 'publicationNames' => 2, 'features' => ['workflows' => true],
             'prices' => [['cycle' => 'MONTHLY', 'value' => '199.00'], ['cycle' => 'YEARLY', 'value' => '1990.00']],
             'addons' => [['type' => 'EXTRA_USER', 'included' => 0, 'maxQuantity' => 10, 'unitPrice' => '49.90']],
         ];

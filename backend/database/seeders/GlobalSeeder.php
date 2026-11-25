@@ -27,7 +27,7 @@ class GlobalSeeder extends Seeder
     /** Fim da Black November 2026 (30/11, 23h59 de Brasília): validade das promoções publicadas na página de planos do site. */
     private const BLACK_NOVEMBER_END = '2026-12-01T03:00:00.000Z';
 
-    private const FEATURES = ['kanban' => true, 'onboarding' => true, 'calculations' => true, 'publications' => true, 'lawsuitSearch' => true, 'customerPortal' => true];
+    private const FEATURES = ['onboarding' => true, 'calculations' => true, 'publications' => true, 'lawsuitSearch' => true, 'customerPortal' => true];
 
     /**
      * Catálogo inicial de todo banco novo (configurável depois pelo Super Admin): os planos publicados no site
@@ -63,14 +63,13 @@ class GlobalSeeder extends Seeder
         [
             'code' => 'INTERNO', 'name' => 'Interno', 'audience' => null, 'highlightTag' => null,
             'isPublic' => false, 'trialDays' => 10, 'maxUsers' => 30, 'monitoredLawsuits' => 3000, 'publicationNames' => 15,
-            'features' => ['financial' => true, 'kanban' => true, 'workflows' => true, 'publications' => true, 'customerPortal' => true, 'billing' => true],
+            'features' => ['financial' => true, 'workflows' => true, 'publications' => true, 'customerPortal' => true, 'billing' => true],
             'prices' => ['MONTHLY' => ['1989.00', null], 'YEARLY' => ['21468.00', null]],
             'addons' => [['type' => 'EXTRA_USER', 'included' => 0, 'maxQuantity' => 20, 'unitPrice' => '59.00']],
         ],
     ];
 
     private const FLAGS = [
-        ['kanban', 'Gestão kanban', true],
         ['workflows', 'Workflows (modelos de atividades)', true],
         ['onboarding', 'Checklists, coachmarks e dicas de onboarding', true],
         ['publications', 'Módulo de publicações', true],

@@ -79,8 +79,6 @@ export const activityFields = z.object({
   matterId: nullableId,
   consultationId: nullableId,
   parentActivityId: nullableId,
-  kanbanBoardId: nullableId,
-  kanbanColumnId: nullableId,
   recurrenceRule: z
     .union([z.enum(RECURRENCE_RULES), z.literal(''), z.null()])
     .optional()
@@ -109,7 +107,6 @@ export function validateActivityByType(type: (typeof ACTIVITY_TYPES)[number], a:
     if (!a.endAt) e.push({ path: 'endAt', message: 'Obrigatório' });
   }
   if (a.startAt && a.endAt && new Date(a.endAt) < new Date(a.startAt)) e.push({ path: 'endAt', message: 'O término deve ser após o início' });
-  if (a.kanbanBoardId && !a.kanbanColumnId) e.push({ path: 'kanbanColumnId', message: 'Obrigatório' });
   if (a.alertAmount && !a.alertUnit) e.push({ path: 'alertUnit', message: 'Obrigatório' });
   if (a.recurrenceUntil && !a.recurrenceRule) e.push({ path: 'recurrenceRule', message: 'Obrigatório' });
   return e;

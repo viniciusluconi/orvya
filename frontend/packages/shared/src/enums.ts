@@ -1,9 +1,9 @@
 // Enums de domínio e rótulos pt-BR usados por api e web.
 
-/** Tipos agendáveis (agenda, kanban, workflows, publicações). O Registro fica de fora: só existe na aba Atividades do processo. */
+/** Tipos agendáveis (agenda, workflows, publicações). O Registro fica de fora: só existe na aba Atividades do processo. */
 export const ACTIVITY_TYPES = ['TASK', 'EVENT', 'DEADLINE', 'HEARING'] as const;
 export type ScheduledActivityType = (typeof ACTIVITY_TYPES)[number];
-/** Registro: texto livre, sem data de conclusão, alertas ou kanban — guarda quem inseriu e quando. */
+/** Registro: texto livre, sem data de conclusão nem alertas — guarda quem inseriu e quando. */
 export const RECORD_TYPE = 'RECORD' as const;
 export const ALL_ACTIVITY_TYPES = [...ACTIVITY_TYPES, RECORD_TYPE] as const;
 export type ActivityType = (typeof ALL_ACTIVITY_TYPES)[number];

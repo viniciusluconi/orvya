@@ -3,8 +3,6 @@
 namespace App\Modules\Activities;
 
 use App\Core\Context\MemberCtx;
-use App\Models\Activity;
-use App\Models\KanbanBoard;
 use App\Models\TeamMember;
 use Closure;
 use Illuminate\Support\Carbon;
@@ -248,60 +246,5 @@ final class ActivityUtils
     public static function activityLink(string $id, string $type): string
     {
         return ($type === 'TASK' ? '/app/workspace' : '/app/calendar')."?activity=$id";
-    }
-
-    /** Coluna "A Fazer" do quadro padrão; sem ela, a primeira coluna que não conclui. @param iterable<object> $columns */
-    public static function pickDefaultKanbanColumn(iterable $columns): ?object
-    {
-        $key = static fn (string $name) => strtolower(trim((string) preg_replace('/\p{Mn}/u', '', (string) \Normalizer::normalize($name, \Normalizer::FORM_D))));
-        $fallback = null;
-        foreach ($columns as $column) {
-            if ($key($column->name) === 'a fazer') {
-                return $column;
-            }
-            if ($fallback === null && $column->mapsToStatus !== 'DONE') {
-                $fallback = $column;
-            }
-        }
-
-        return $fallback;
-    }
-
-    /**
-     * Posição padrão no CRM de uma atividade nova: fim da coluna "A Fazer" do quadro padrão do escritório.
-     *
-     * @return array{kanbanBoardId?: string, kanbanColumnId?: string, kanbanPosition?: int}
-     */
-    public static function defaultKanbanPlacement(?string $tenantId = null): array
-    {
-        $board = KanbanBoard::query()
-            ->when($tenantId, static fn ($q) => $q->where('tenantId', $tenantId))
-            ->with(['columns' => static fn ($q) => $q->orderBy('position')])
-            ->orderByDesc('isDefault')->orderBy('createdAt')->first();
-        $column = $board ? self::pickDefaultKanbanColumn($board->columns) : null;
-        if (! $board || ! $column) {
-            return [];
-        }
-        $max = Activity::query()->where('kanbanColumnId', $column->id)->whereNull('deletedAt')->max('kanbanPosition');
-
-        return ['kanbanBoardId' => $board->id, 'kanbanColumnId' => $column->id, 'kanbanPosition' => ($max ?? -1) + 1];
-    }
-
-    /** Posições seguidas no fim da coluna padrão para criar várias atividades em sequência. */
-    public static function defaultKanbanPlacements(?string $tenantId = null): Closure
-    {
-        $first = null;
-        $offset = 0;
-
-        return static function () use (&$first, &$offset, $tenantId) {
-            $first ??= self::defaultKanbanPlacement($tenantId);
-            if (empty($first['kanbanColumnId'])) {
-                return [];
-            }
-            $placement = $first;
-            $placement['kanbanPosition'] += $offset++;
-
-            return $placement;
-        };
     }
 }

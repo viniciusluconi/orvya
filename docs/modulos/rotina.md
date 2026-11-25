@@ -1,4 +1,4 @@
-# Rotina: atividades, kanban, workflows, área de trabalho, iCal, alertas, painéis e relatórios
+# Rotina: atividades, workflows, área de trabalho, iCal, alertas, painéis e relatórios
 
 ## Origem → novo
 
@@ -7,14 +7,13 @@ Origem em `orvya-main/`, destino em `orvya-php/backend/`.
 | Original | Novo |
 | --- | --- |
 | `packages/shared/src/court-hearings.ts` | `app/Core/Shared/CourtHearings.php` |
-| `packages/shared/src/schemas/activities.ts`, `kanban.ts`, `workflows.ts`, `workspace.ts` | `app/Core/Shared/Schemas/Activities.php`, `Kanban.php`, `Workflows.php`, `Workspace.php` (cada módulo estende em `Schemas.php`) |
+| `packages/shared/src/schemas/activities.ts`, `workflows.ts`, `workspace.ts` | `app/Core/Shared/Schemas/Activities.php`, `Workflows.php`, `Workspace.php` (cada módulo estende em `Schemas.php`) |
 | `modules/activities/activities.controller.ts`, `activities.service.ts` | `app/Modules/Activities/ActivitiesController.php`, `ActivitiesService.php`, `routes.php` |
 | `modules/activities/activity-utils.ts` | `app/Modules/Activities/ActivityUtils.php` (já existia; conferido, sem alteração) |
 | `modules/activities/activity-attachments.service.ts` | `app/Modules/Activities/ActivityAttachmentsService.php` |
 | `modules/activities/activity-jobs.service.ts` | `app/Modules/Activities/ActivityJobsService.php`, crons em `ActivitiesModule.php` |
 | `modules/activities/activity-print.ts`, `court-hearing-match.ts`, `task-title.ts` | `app/Modules/Activities/ActivityPrint.php`, `CourtHearingMatch.php`, `TaskTitle.php` |
 | `modules/activities/holidays.*`, `task-lists.*`, `activity-title-items.*` | `app/Modules/Activities/Holidays*.php`, `TaskLists*.php`, `ActivityTitleItems*.php` |
-| `modules/kanban/*` | `app/Modules/Kanban/KanbanController.php`, `KanbanService.php`, `Schemas.php`, `routes.php` |
 | `modules/workflows/*` | `app/Modules/Workflows/WorkflowsController.php`, `WorkflowsService.php`, `Schemas.php`, `routes.php` |
 | `modules/workspace/*` | `app/Modules/Workspace/WorkspaceController.php`, `WorkspaceService.php`, `Schemas.php`, `routes.php` |
 | `modules/ical/*` | `app/Modules/Ical/IcalController.php`, `IcalService.php`, `routes.php` |
@@ -26,7 +25,7 @@ Origem em `orvya-main/`, destino em `orvya-php/backend/`.
 
 ## Rotas
 
-85 rotas, as mesmas dos controllers originais. A lista de `php artisan route:list` foi comparada por script com os decorators dos `*.controller.ts` (verbo e caminho): nenhuma diferença.
+77 rotas, as mesmas dos controllers originais destes grupos. A lista de `php artisan route:list` foi comparada por script com os decorators dos `*.controller.ts` (verbo e caminho): nenhuma diferença.
 
 | Grupo | Rotas |
 | --- | --- |
@@ -34,7 +33,6 @@ Origem em `orvya-main/`, destino em `orvya-php/backend/`.
 | `/task-lists` | 5 |
 | `/holidays` | 3 |
 | `/activity-title-items` | 4 |
-| `/kanban` | 8 |
 | `/workflows` | 7 |
 | `/workspace` | 6 |
 | `/ical/{token}.ics` (pública) | 1 |
@@ -56,22 +54,21 @@ Crons em `ActivitiesModule.php`, com os nomes e horários do original: `activiti
 
 ## Testes
 
-Executados um arquivo por vez (`php artisan test tests/Feature/<Arquivo>.php`), com Postgres, Redis, MinIO e o serviço `engine` do Compose. Resultado da última execução: 15 arquivos, 230 testes, 1.664 asserções, todos aprovados.
+Executados um arquivo por vez (`php artisan test tests/Feature/<Arquivo>.php`), com Postgres, Redis, MinIO e o serviço `engine` do Compose. 14 arquivos.
 
 | Arquivo | Testes | Asserções | Origem dos casos |
 | --- | --- | --- | --- |
-| `ActivitiesTest.php` | 54 | 470 | `activities`, `activities-team-responsible`, `activity-records`, `activity-title-items`, `activity-attachments`, `reliability` (alertas), `activity-print`, `task-title` |
+| `ActivitiesTest.php` | 53 | 470 | `activities`, `activities-team-responsible`, `activity-records`, `activity-title-items`, `activity-attachments`, `reliability` (alertas), `activity-print`, `task-title` |
 | `ActivitiesConcurrencyTest.php` | 6 | 37 | `activities-concurrency` e os casos concorrentes de `movement-hearing-suggestions` |
 | `ActivitiesContractsTest.php` | 5 | 18 | `contracts.test.ts` e `shared.test.ts` (esquemas da rotina) |
 | `ActivitiesCourtHearingsTest.php` | 39 | 232 | `court-hearings.test.ts` |
-| `ActivitiesIsolationTest.php` | 17 | 49 | `isolation.api`, `isolation.references`, `office-authorization` (casos destas rotas) |
+| `ActivitiesIsolationTest.php` | 15 | 49 | `isolation.api`, `isolation.references`, `office-authorization` (casos destas rotas) |
 | `ActivitiesJobsTest.php` | 6 | 17 | `activity-alerts.test.ts` |
 | `AlertsTest.php` | 9 | 65 | `alerts.api`, `alert-context.service.test.ts` |
 | `AlertsHearingSuggestionsTest.php` | 46 | 291 | `movement-hearing-suggestions`, `matter-hearing-suggestions`, `hearing-suggestion-feedback` |
 | `AlertsStreamTest.php` | 8 | 40 | SSE de `alerts.api` e de `isolation.api` |
 | `DashboardsTest.php` | 5 | 78 | `dashboards`, `performance` (onboarding) |
 | `IcalTest.php` | 3 | 151 | `ical` |
-| `KanbanTest.php` | 5 | 57 | `kanban` |
 | `ReportsTest.php` | 14 | 74 | `reports.test.ts` (com os três relatórios financeiros) |
 | `WorkflowsTest.php` | 6 | 37 | `workflows` |
 | `WorkspaceTest.php` | 8 | 63 | `workspace` |
@@ -89,14 +86,14 @@ Não portados aqui: `activities.seed` (o seed de demonstração não roda no amb
 1. **`AlertsService::onModuleInit`** (separação dos avisos antigos de audiência): o original roda ao iniciar a API; aqui roda ao fim de `php artisan orvya:setup`. Mesmo efeito, testado.
 2. **SSE**: a phpredis só devolve o controle por tempo de leitura, então a assinatura é refeita a cada 5 s e o servidor envia um comentário `:` nesse intervalo para perceber a saída do cliente. Uma mensagem publicada entre duas assinaturas pode se perder; a tela recarrega os dados ao reconectar. O cabeçalho sai como `Cache-Control: no-cache, no-transform, private` (o Symfony acrescenta `private`).
 3. **Vários arquivos no mesmo envio**: resolvido pelo REV-003 (`Core/Http/Multipart.php`): o campo `files` repetido sem colchetes vira lista, como no multer. Conferido pela tela em 10/11/2026: três anexos enviados de uma vez numa atividade e dois na conclusão foram todos gravados e baixados do MinIO.
-4. **Defeitos do original corrigidos com aprovação** (§11 da revisão funcional): o encaixe automático na coluna "A Fazer" na criação por `POST /activities` agora roda quando os campos de kanban não vêm (`null` explícito continua fora do kanban), e comentar em registro (`RECORD`) mencionando ou avisando alguém não responde mais 500.
+4. **Defeito do original corrigido com aprovação** (§11 da revisão funcional): comentar em registro (`RECORD`) mencionando ou avisando alguém não responde mais 500.
 5. **Tabelas de títulos padrão** (decisão do responsável, 12/11/2026): no original, o escritório novo começa com as tabelas de Configurações › Tabelas vazias. Aqui `TenantProvisioningService::ACTIVITY_TITLES` grava, na criação de todo escritório (instalação, cadastro, Super Admin e seeds), os títulos que o escritório "Orvya Digital" tinha em 12/11/2026: 7 de tarefas, 3 de eventos, 11 de prazos e 6 de audiências, sem observação padrão. Depois disso a tabela é do escritório; os títulos de tarefa registrados automaticamente (`TaskTitle::registerTaskTitle`) reaproveitam o padrão de mesmo nome. Os escritórios dos testes de rotina (`createTenantWithOwner`) continuam sem provisionamento e começam vazios.
 
 ## Pendências
 
-Situação conferida em 10/11/2026. Resolvido e retirado desta lista: os relatórios financeiros (os serviços existem; no demo `cash-flow` conta e imprime e `charges`/`statement` respondem 422 tratado sem conta credenciada; coberto em `ReportsTest`), o envio de vários anexos (REV-003) e as telas, conferidas no navegador com Playwright (área de trabalho, listas, CRM, kanban, agenda, workflows, relatórios, dashboards, alertas e busca, para os quatro perfis do Silva e o coordenador do Oliveira, sem erro de console nem resposta 4xx/5xx; §10 da revisão funcional).
+Situação conferida em 10/11/2026. Resolvido e retirado desta lista: os relatórios financeiros (os serviços existem; no demo `cash-flow` conta e imprime e `charges`/`statement` respondem 422 tratado sem conta credenciada; coberto em `ReportsTest`), o envio de vários anexos (REV-003) e as telas, conferidas no navegador com Playwright (área de trabalho, listas, agenda, workflows, relatórios, dashboards, alertas e busca, para os quatro perfis do Silva e o coordenador do Oliveira, sem erro de console nem resposta 4xx/5xx; §10 da revisão funcional).
 
-Corrigidos com aprovação em 10/11/2026 (§11 da revisão funcional): comentário com menção em registro (categoria `TASK`, comentário e avisos no mesmo commit), encaixe automático em "A Fazer" em `POST /activities` sem os campos de kanban, `dueDate` da audiência e do evento criados ao tratar publicação (com migration para as antigas) e a tela de integrações pedindo contas a quem não tem acesso financeiro.
+Corrigidos com aprovação em 10/11/2026 (§11 da revisão funcional): comentário com menção em registro (categoria `TASK`, comentário e avisos no mesmo commit), `dueDate` da audiência e do evento criados ao tratar publicação (com migration para as antigas) e a tela de integrações pedindo contas a quem não tem acesso financeiro.
 
 Em 13/11/2026, a partir dos artigos da central de ajuda, as preferências de Meu perfil › Notificações passaram a valer: **Tarefas atrasadas** tem chave própria (`overdueTasks`, antes o aviso diário seguia `tasks`) e o e-mail do resumo só sai para quem escolhe (`NotificationPrefs::EMAIL_OPT_IN_KEYS`, como `movements`); **Financeiro** (`financial`) desliga os avisos de fatura vencida (`BillsService`) e de honorário de êxito a cobrar no encerramento do processo (`MattersService::createAlerts`, novo `prefKey`), pelo filtro `AlertsService::withInApp` dos avisos gravados em lote; o aviso do certificado da Efí, marcado como importante, continua chegando aos administradores; **Comentários nas atividades** ganhou a opção na tela (a chave `comments` já era respeitada). A opção "Processos baixados na justiça" (`archived`) saiu da tela: não existe aviso de processo baixado.
 
@@ -129,7 +126,7 @@ A pedido do responsável, o resumo da manhã passou a sair às 7h com cada ativi
 - **Frequência:** `notificationPrefs.dailyDigest` e `notificationPrefs.dailyReport` (`EVERY_DAY`, `BUSINESS_DAYS` ou `NONE`), independentes, com `BUSINESS_DAYS` por padrão (`AuthService::defaultPreferences` e a falta da chave), que pula fins de semana e feriados nacionais. Meu perfil › Notificações tem uma linha para cada um.
 - **Compromissos do dia (`0 7 * * *`):** as atividades em aberto com `dueDate` de hoje, na ordem da Agenda (dia inteiro, sem horário e por horário, depois o título), sem registros.
 - **Relatório do dia (`0 19 * * *`):** as atividades com `dueDate` de hoje em qualquer situação e, depois, as de outros dias (ou sem data) concluídas hoje, pela hora da conclusão. Quadro com as contagens e três seções pela situação (`AlertMail::REPORT_SECTIONS`): **Cumpridas** (`DONE`), **Não cumpridas** (`CANCELED`) e **Pendentes** (`OPEN`); seção vazia mostra o aviso próprio. As seções dividem o mesmo limite de 70 KB. Assunto `Relatório do dia dd/mm/aaaa — Orvya` e prévia com as contagens.
-- **Cada atividade (`AlertMail::agendaEntries`):** tipo e horário, título, responsável, envolvidos, prioridade, processo ou atendimento, atividade principal (só se a pessoa também a vê), local, fórum, sala virtual, alerta, autor, **Observações**, checklists com o progresso e os itens; no relatório, primeiro **Concluída em** (data, hora e quem concluiu) e, depois das observações, **Resultado** ou **Motivo do cancelamento**. A de outro dia mostra a data no lugar do horário; a que a pessoa não vê na Agenda aparece só com o tipo e o horário. O quadro CRM e a repetição, que a página também mostra, ficaram de fora: quase toda atividade está na coluna "A Fazer" do quadro padrão e a linha só repetiria isso.
+- **Cada atividade (`AlertMail::agendaEntries`):** tipo e horário, título, responsável, envolvidos, prioridade, processo ou atendimento, atividade principal (só se a pessoa também a vê), local, fórum, sala virtual, alerta, autor, **Observações**, checklists com o progresso e os itens; no relatório, primeiro **Concluída em** (data, hora e quem concluiu) e, depois das observações, **Resultado** ou **Motivo do cancelamento**. A de outro dia mostra a data no lugar do horário; a que a pessoa não vê na Agenda aparece só com o tipo e o horário. A repetição, que a página também mostra, ficou de fora.
 - **Fuso:** os horários seguem `UserPreference.timezone`, como a Agenda (`AlertMail::zone`); o rótulo é "horário de Brasília" quando o relógio coincide com o de Brasília e, senão, a cidade do fuso ("horário de Manaus"). O dia do e-mail continua o de Brasília, como o `dueDate`.
 
 Testes em `DailyAgendaMailTest.php` (horários dos crons, atividade completa, atividade principal oculta, fuso do perfil, as três seções, a de outro dia concluída hoje, seções vazias e singular, preferências independentes e dias úteis); `ProfilePage.test.tsx` confere as duas linhas da tela e a gravação da frequência do relatório.

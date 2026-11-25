@@ -5,7 +5,6 @@ export * from './contacts';
 export * from './matters';
 export * from './consultations';
 export * from './activities';
-export * from './kanban';
 export * from './workflows';
 export * from './documents';
 export * from './billing';

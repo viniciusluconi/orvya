@@ -64,7 +64,7 @@ Problemas de ambiente já conhecidos (não reporte como bug do app, só registre
 
 ## 3. Fase 2 — Contratos de API (backend ↔ frontend ↔ original)
 
-Para **cada módulo** (`acquisition, activities, alerts, asaas, auth, billing, calculations, consultations, contacts, coupons, dashboards, documents, efi, financial, health, ical, install, kanban, matters, me, monitors, office, ops, plans, portal, publications, reports, search, search-api, signatures, subscription, superadmin, workflows, workspace`):
+Para **cada módulo** (`acquisition, activities, alerts, asaas, auth, billing, calculations, consultations, contacts, coupons, dashboards, documents, efi, financial, health, ical, install, matters, me, monitors, office, ops, plans, portal, publications, reports, search, search-api, signatures, subscription, superadmin, workflows, workspace`):
 
 - **Entrada**: o schema PHP (`Core/Shared/Schemas/*`) aceita/rejeita o mesmo que o schema TS (`packages/shared/src/schemas/*`)? Campos obrigatórios, defaults, `trim`, `lowercase`, limites, enums, coerção de número/data, `nullable` × `optional`, campos desconhecidos.
 - **Saída**: o formato de resposta bate com o que o frontend lê (tipos em `apps/web/src/modules/**`)? Nomes de campos (camelCase), datas em ISO UTC com milissegundos e `Z`, decimais como string (`"1234.56"`), BigInt como string, paginação (`items`/`nextCursor`/`total`, cursor opaco), formato de erro (`{error:{code,message,requestId,fields?}}`) e códigos (`VALIDATION_ERROR`, `NOT_FOUND`, `FORBIDDEN`, `CSRF_INVALID`…).
@@ -99,7 +99,7 @@ Execute e verifique (API + banco + e-mail no Mailpit), apontando onde quebra:
 1. Instalação (`DEV_DATA_PROFILE=empty` num ambiente descartável, se possível) e primeiro Super Admin.
 2. Cadastro de escritório (signup com código), convite de membro, aceite com senha e com Google, login por senha, por código e por link, esqueci a senha, troca de senha, sessões e revogação, troca de escritório.
 3. Processos/casos: criação, número CNJ, partes, movimentações (manuais e automáticas), publicações, monitoramento, prazos e audiências gerados, alertas.
-4. Atividades: tarefas, prazos, eventos, recorrência, participantes, anexos (quota), kanban, workflows, iCal.
+4. Atividades: tarefas, prazos, eventos, recorrência, participantes, anexos (quota), workflows, iCal.
 5. Contatos e atendimentos (consultations), portal do cliente.
 6. Documentos e modelos, geração de PDF/DOCX, assinatura digital completa (envelope sequencial, código por e-mail, fotos de documento, recusa, selo PAdES, verificação pública).
 7. Financeiro: honorários, despesas, faturamento com retenções (PCC/IRRF/Simples), contas, conciliação, fluxo de caixa, cobranças Asaas/Efí do escritório, régua de cobrança.

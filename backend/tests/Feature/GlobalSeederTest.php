@@ -92,12 +92,12 @@ class GlobalSeederTest extends TestCase
         $this->assertSame('MAIS ESCOLHIDO', $plans['PROFISSIONAL']->highlightTag);
         $this->assertSame(['PROFISSIONAL'], $plans->filter(static fn (Plan $p) => $p->highlightTag !== null)->keys()->all());
         $this->assertSame('Para advogados autônomos e profissionais que estão começando.', $plans['ESSENCIAL']->audience);
-        $site = ['kanban' => true, 'onboarding' => true, 'calculations' => true, 'publications' => true, 'lawsuitSearch' => true, 'customerPortal' => true];
+        $site = ['onboarding' => true, 'calculations' => true, 'publications' => true, 'lawsuitSearch' => true, 'customerPortal' => true];
         $this->assertEqualsCanonicalizing($site + ['billing' => true, 'financial' => true], $plans['ESSENCIAL']->features);
         foreach (['PROFISSIONAL', 'BUSINESS', 'ENTERPRISE'] as $code) {
             $this->assertEqualsCanonicalizing($site, $plans[$code]->features, $code);
         }
-        $this->assertEqualsCanonicalizing(['financial' => true, 'kanban' => true, 'workflows' => true, 'publications' => true, 'customerPortal' => true, 'billing' => true], $plans['INTERNO']->features);
+        $this->assertEqualsCanonicalizing(['financial' => true, 'workflows' => true, 'publications' => true, 'customerPortal' => true, 'billing' => true], $plans['INTERNO']->features);
         $prices = PlanPrice::admin()->get()->map(static fn (PlanPrice $x) => [$plans->firstWhere('id', $x->planId)->code, $x->cycle, BillingUtil::fixed2($x->value), $x->promoValue === null ? null : BillingUtil::fixed2($x->promoValue), $x->promoEndsAt?->utc()->toIso8601ZuluString()])->sort()->values()->all();
         $promo = '2026-12-01T03:00:00Z';
         $this->assertSame([
@@ -110,8 +110,8 @@ class GlobalSeederTest extends TestCase
         $addon = PlanAddon::admin()->sole();
         $this->assertSame([$plans['INTERNO']->id, 'EXTRA_USER', 0, 20, '59.00'], [$addon->planId, $addon->type, $addon->included, $addon->maxQuantity, BillingUtil::fixed2($addon->unitPrice)]);
 
-        $this->assertSame(6, FeatureFlag::admin()->count());
-        $this->assertTrue((bool) FeatureFlag::admin()->where('key', 'kanban')->value('enabledGlobal'));
+        $this->assertSame(5, FeatureFlag::admin()->count());
+        $this->assertTrue((bool) FeatureFlag::admin()->where('key', 'workflows')->value('enabledGlobal'));
         $this->assertNull(FeatureFlag::admin()->find('whatsapp'));
 
         $this->assertEqualsCanonicalizing(['reminderDays' => [1, 5], 'suspendAfterDays' => 15, 'cancelAfterDays' => 60], GlobalSetting::admin()->findOrFail('billing.dunning')->value);
@@ -124,7 +124,7 @@ class GlobalSeederTest extends TestCase
     {
         $before = [Court::admin()->count(), StakeholderRole::admin()->whereNull('tenantId')->count(), Holiday::admin()->whereNull('tenantId')->count(), Plan::admin()->count(), PlanPrice::admin()->count(), PlanAddon::admin()->count(), FeatureFlag::admin()->count()];
         (new GlobalSeeder)->run();
-        $this->assertSame([220, 51, 91, 5, 10, 1, 6], $before);
+        $this->assertSame([220, 51, 91, 5, 10, 1, 5], $before);
         $this->assertSame($before, [Court::admin()->count(), StakeholderRole::admin()->whereNull('tenantId')->count(), Holiday::admin()->whereNull('tenantId')->count(), Plan::admin()->count(), PlanPrice::admin()->count(), PlanAddon::admin()->count(), FeatureFlag::admin()->count()]);
     }
 

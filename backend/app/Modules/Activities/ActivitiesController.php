@@ -59,15 +59,7 @@ class ActivitiesController extends Controller
 
     public function create()
     {
-        $input = $this->body(Schemas::activityCreate());
-        // O esquema entrega `kanbanColumnId: null` também quando o campo não veio. Sem coluna informada (nem `null`
-        // explícito), a atividade entra em "A Fazer" do quadro padrão; no original esse encaixe nunca rodava (§10.7).
-        $raw = self::rawBody(request());
-        if (is_array($raw) && ! array_key_exists('kanbanColumnId', $raw) && ! array_key_exists('kanbanBoardId', $raw)) {
-            unset($input['kanbanColumnId'], $input['kanbanBoardId']);
-        }
-
-        return $this->svc->create($input);
+        return $this->svc->create($this->body(Schemas::activityCreate()));
     }
 
     public function createRecord()
