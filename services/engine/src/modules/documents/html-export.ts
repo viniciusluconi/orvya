@@ -3,7 +3,7 @@ import PDFDocument from 'pdfkit';
 import { brandFonts, FONT_NAME, fontPath, type BrandFaces } from '../../core/fonts';
 import { tokenValues } from '../../core/tokens';
 
-// Conversão do HTML (já sanitizado por cleanHtml) dos documentos padrão para PDF (pdfkit) e DOCX (docx), em Roboto.
+// Conversão do HTML (já sanitizado por cleanHtml) dos documentos padrão para PDF (pdfkit) e DOCX (docx), em Satoshi.
 // Suporta o subconjunto produzido pelo RichTextEditor: parágrafos, títulos, negrito/itálico/sublinhado/tachado, listas,
 // quebras de linha, alinhamento e tabelas simples (células separadas por " | ").
 
@@ -108,7 +108,7 @@ export function htmlToBlocks(html: string): Block[] {
 
 const FONT_SIZE: Record<Block['tag'], number> = { h1: 18, h2: 15, h3: 13, h4: 12, p: 11, li: 11, blockquote: 11, hr: 11 };
 
-/** Negrito em SemiBold 600, o peso de <strong> no editor do app. */
+/** Negrito na Satoshi Bold, o arquivo estático mais próximo do 600 de <strong> no editor do app. */
 function pdfFont(F: BrandFaces, r: Run) {
   if (r.bold) return r.italic ? F.semiboldItalic : F.semibold;
   return r.italic ? F.italic : F.regular;
