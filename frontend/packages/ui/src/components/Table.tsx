@@ -371,7 +371,9 @@ export function Table<T>({
                         data-label={labels[i]}
                         className={cn('whitespace-normal', c.align === 'right' && 'text-right tabular-nums', cardCell, labels[i] && cardLabel, c.hideBelow && HIDE_BELOW[c.hideBelow])}
                       >
-                        <div className={cn('min-w-0 [overflow-wrap:anywhere] max-lg:flex-1', c.align === 'right' && 'max-lg:text-right')}>
+                        {/* No modo cartão, o selo de situação longo (ex.: "Aguardando repasse da disputa") quebra dentro da
+                            célula em vez de passar da borda; o selo cresce em altura (badge.tsx). */}
+                        <div className={cn('min-w-0 [overflow-wrap:anywhere] max-lg:flex-1 max-lg:[&_[data-slot=badge]]:max-w-full max-lg:[&_[data-slot=badge]]:whitespace-normal', c.align === 'right' && 'max-lg:text-right')}>
                           {rowHref && (linkColumnKey ? c.key === linkColumnKey : i === 0) ? (
                             renderRowLink ? (
                               renderRowLink(r, c.render(r))

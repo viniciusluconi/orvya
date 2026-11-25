@@ -193,7 +193,7 @@ export function HeaderSearch({ className, source, inlineResults }: { className?:
             ))}
             {term && showAll && (
               <CommandItem value={`opcao-${results.length}`} className="cursor-pointer justify-between text-primary-text data-[selected=true]:text-primary-text-hover" onMouseDown={keepFocus} onSelect={() => allResults()}>
-                <span>Ver todos os resultados para “<b className="font-semibold">{term}</b>”</span> <ArrowRightIcon />
+                <span className="min-w-0 [overflow-wrap:anywhere]">Ver todos os resultados para “<b className="font-semibold">{term}</b>”</span> <ArrowRightIcon />
               </CommandItem>
             )}
           </CommandList>

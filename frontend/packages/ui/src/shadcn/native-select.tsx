@@ -175,13 +175,13 @@ function NativeSelect({ className, size = 'sm', ref, children, leadingIcon, onCr
 
   if (!onCreate) {
     return (
-      <div className={cn('group/native-select relative w-fit has-[select:disabled]:opacity-50', className)} data-slot="native-select-wrapper" data-size={size}>
+      <div className={cn('group/native-select relative w-fit max-w-full has-[select:disabled]:opacity-50', className)} data-slot="native-select-wrapper" data-size={size}>
         {field}
       </div>
     );
   }
   return (
-    <div className={cn('group/native-select flex w-fit flex-wrap items-center gap-x-2 gap-y-1', className)} data-slot="native-select-wrapper" data-size={size}>
+    <div className={cn('group/native-select flex w-fit max-w-full flex-wrap items-center gap-x-2 gap-y-1', className)} data-slot="native-select-wrapper" data-size={size}>
       <div className="relative min-w-0 flex-1 has-[select:disabled]:opacity-50">{field}</div>
       <IconButton
         type="button"

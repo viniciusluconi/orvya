@@ -114,7 +114,7 @@ export function Modal({ open, onClose, requestClose, title, description, headerE
           <div className="min-w-0 flex-[1_1_12rem] self-center space-y-2">
             {/* Título em 24 px, como os modais do Astrea; `smallTitle` mantém os 16 px. */}
             <Title className={cn('text-2xl leading-tight [overflow-wrap:anywhere]', !title && 'sr-only', smallTitle && 'text-base leading-snug')}>{title ?? ariaLabel ?? 'Detalhes'}</Title>
-            {description && !drawer && <Description>{description}</Description>}
+            {description && !drawer && <Description className="[overflow-wrap:anywhere]">{description}</Description>}
             {headerExtra && <div className="flex flex-wrap items-center gap-2">{headerExtra}</div>}
           </div>
           <div data-slot="modal-header-actions" className="ml-auto flex min-h-7 max-w-full shrink-0 items-center justify-end gap-2 [&_:is(svg,[data-symbol])]:size-5!">

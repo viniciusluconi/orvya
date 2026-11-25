@@ -426,7 +426,9 @@ export function Segmented<V extends string>({
     <List
       role={idPrefix ? 'tablist' : 'group'}
       aria-label={ariaLabel}
-      className="inline-flex h-7 w-fit max-w-full items-center overflow-x-auto rounded-full bg-muted pointer-coarse:h-9 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      // No celular, rótulos que não cabem na largura dividem a linha e quebram (a barra de rolagem fica escondida e a
+      // última opção sumiria sem sinal); quando cabem, nada muda.
+      className="inline-flex h-7 w-fit max-w-full items-center overflow-x-auto rounded-full bg-muted pointer-coarse:h-9 max-sm:h-auto! max-sm:min-h-7 max-sm:items-stretch max-sm:pointer-coarse:min-h-9 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       {options.map((o) => (
         <OptionButton
@@ -438,7 +440,7 @@ export function Segmented<V extends string>({
           aria-pressed={idPrefix ? undefined : value === o.value}
           onClick={() => onChange(o.value)}
           disabled={o.disabled}
-          className="segmented-option inline-flex h-full shrink-0 items-center justify-center gap-1.5 rounded-none bg-transparent px-4 py-1 text-[13px] first:rounded-l-full last:rounded-r-full font-normal whitespace-nowrap text-foreground transition-colors outline-none hover:bg-border/60 disabled:pointer-events-none disabled:opacity-50 aria-pressed:bg-border aria-selected:bg-border data-[state=active]:bg-border"
+          className="segmented-option inline-flex h-full shrink-0 items-center justify-center gap-1.5 rounded-none bg-transparent px-4 py-1 text-[13px] first:rounded-l-full last:rounded-r-full font-normal whitespace-nowrap max-sm:shrink max-sm:whitespace-normal max-sm:text-center max-sm:leading-tight text-foreground transition-colors outline-none hover:bg-border/60 disabled:pointer-events-none disabled:opacity-50 aria-pressed:bg-border aria-selected:bg-border data-[state=active]:bg-border"
         >
           {o.label}
         </OptionButton>
