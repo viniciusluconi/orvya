@@ -1,5 +1,32 @@
 # Histórico de versões
 
+## [1.8.0] — 25/11/2026
+
+### Notas da revisão
+
+A análise com IA dos escritórios ganha a redação, a jurisprudência com fonte e as proteções: minuta de peça a partir do processo, revisão de peça com o trecho citado, pesquisa de jurisprudência só em sites oficiais (jus.br e planalto.gov.br) com o link de cada julgado, citações marcadas para conferência e a análise desligada em processo em segredo de justiça e para cliente que pediu para não usar IA. Tudo continua desligado até a liberação em Super Admin › Integrações › IA dos escritórios e Funcionalidades › Análise com IA, e pelo administrador do escritório. A pesquisa de jurisprudência usa a busca na web da Anthropic, que precisa estar liberada na organização (Console). A migration acrescenta `options` às análises e as marcações em contatos e processos, sem reescrever tabelas. A versão leva também as respostas com IA no chat do site, já no main.
+
+### Alterações realizadas
+
+- [App] Minuta com IA a partir do processo (tipo de peça, orientações, até 5 documentos e o modelo do escritório), com os marcadores [preencher], [inserir precedente] e [conferir dispositivo], salva como documento do processo
+- [App] Revisão de peça com IA: pontos a corrigir, pedidos e fundamentos, datas, valores e partes conferidos com o processo, citações a conferir e linguagem, cada apontamento com o trecho citado
+- [App] Pesquisa de jurisprudência com IA só em jus.br e planalto.gov.br, com o link de cada julgado e sem dados do cliente nas buscas
+- [App] Súmulas, temas, recursos e processos citados na minuta e na revisão marcados para conferência, com a busca no site do tribunal
+- [App] Segredo de justiça no cadastro do processo e "não usar IA" no cadastro do cliente, que desligam a análise no pedido e de novo no job
+- Supervisor `ai` do Horizon com prazo de 900 s, para as minutas e revisões de peça
+- Respostas com IA no chat do site pela chave dos ajustes do Atendimento
+- Testes das fases 2 a 4 da análise com IA e documentação do módulo
+
+## [1.7.5] — 25/11/2026
+
+### Notas da revisão
+
+…
+
+### Alterações realizadas
+
+- …
+
 ## [1.7.4] — 25/11/2026
 
 ### Notas da revisão
