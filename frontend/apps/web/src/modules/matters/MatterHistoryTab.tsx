@@ -370,8 +370,8 @@ export function MovementList({
                   <MovementText movement={mv} parsed={parsed} query={query} />
                   {(mv.source === 'MANUAL' || mv.shareWithClient || instance || by) && (
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                      {mv.source === 'MANUAL' && <Badge>Registro manual</Badge>}
-                      {mv.shareWithClient && <Badge tone="info">Compartilhado com o cliente</Badge>}
+                      {mv.source === 'MANUAL' && <Badge wrap>Registro manual</Badge>}
+                      {mv.shareWithClient && <Badge tone="info" wrap>Compartilhado com o cliente</Badge>}
                       {instance && <span>{instance}</span>}
                       {by && <span className="@2xl:hidden">Movimentado por: {by}</span>}
                     </div>

@@ -204,7 +204,7 @@ export default function EntriesTab() {
             render: (e) => (
               <span className="row" style={{ gap: 'var(--space-2)' }}>
                 <Badge tone={TONE[e.status]}>{ENTRY_STATUS_LABEL[e.status][e.direction]}</Badge>
-                {e.chargeStatus && <Badge tone="info">Boleto: {chargeStatusLabel(e.chargeStatus)}</Badge>}
+                {e.chargeStatus && <Badge tone="info" className="max-lg:max-w-full max-lg:whitespace-normal">Boleto: {chargeStatusLabel(e.chargeStatus)}</Badge>}
               </span>
             ),
           },

@@ -456,13 +456,14 @@ export default function EnvelopeComposePage() {
             onDragLeave={() => setDragging(false)}
             onDrop={onDrop}
             aria-invalid={!!errors.documents || undefined}
-            className={`flex flex-col items-center gap-3 rounded-lg border border-dashed px-6 py-8 text-center transition-colors ${dragging ? 'border-primary-action bg-primary-soft' : errors.documents ? 'border-destructive bg-muted' : 'border-border bg-muted'}`}
+            className={`flex flex-col items-center gap-3 rounded-lg border border-dashed px-4 py-6 text-center sm:px-6 sm:py-8 transition-colors ${dragging ? 'border-primary-action bg-primary-soft' : errors.documents ? 'border-destructive bg-muted' : 'border-border bg-muted'}`}
           >
             <span aria-hidden className="flex size-12 items-center justify-center rounded-lg bg-background text-foreground"><Icon name="upload" size="lg" /></span>
             <p className="m-0 text-base">Arraste os arquivos aqui ou</p>
             <div className="flex flex-wrap justify-center gap-2">
               <Button onClick={() => fileInput.current?.click()} icon={<Icon name="upload_file" />}>Carregar</Button>
-              <Button variant="outline" icon={<Icon name="description" />} onClick={() => setPickingDocs(true)}>Escolher dos documentos do Orvya</Button>
+              {/* No celular o rótulo longo quebra dentro do botão em vez de passar da área de arraste. */}
+              <Button variant="outline" className="max-w-full max-sm:h-auto max-sm:min-h-(--control-h-md) max-sm:py-1.5 max-sm:whitespace-normal" icon={<Icon name="description" />} onClick={() => setPickingDocs(true)}>Escolher dos documentos do Orvya</Button>
             </div>
             <p className="m-0 text-xs text-muted-foreground">{rules.label} · até {rules.maxMb} MB por arquivo e {rules.maxFiles} documentos por envelope</p>
             <input ref={fileInput} type="file" multiple accept={rules.extensions.map((e) => `.${e}`).join(',')} className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { if (e.target.files) addFiles(e.target.files); e.target.value = ''; }} />

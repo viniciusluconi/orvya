@@ -147,11 +147,11 @@ export function DraftModal({ matterId, onClose }: { matterId: string; onClose: (
           <div className="flex flex-wrap gap-2">
             {!editing && !blocked && a && !isPending(a) && <Button variant="ghost" onClick={again}>Nova minuta</Button>}
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex min-w-0 max-w-full flex-wrap gap-2">
             <Button variant="outline" onClick={onClose}>Fechar</Button>
             {editing && !blocked && <Button loading={request.isPending} onClick={generate}>Gerar minuta</Button>}
             {done && a && !a.result?.savedDocumentId && (
-              <Button loading={save.isPending} onClick={() => save.mutate(a.id, { onSuccess: () => toast.success('Minuta salva nos documentos do processo.'), onError: (e) => toast.error(errorMessage(e)) })}>
+              <Button className="max-w-full max-sm:h-auto max-sm:min-h-(--control-h-md) max-sm:py-2 max-sm:whitespace-normal" loading={save.isPending} onClick={() => save.mutate(a.id, { onSuccess: () => toast.success('Minuta salva nos documentos do processo.'), onError: (e) => toast.error(errorMessage(e)) })}>
                 Salvar como documento do processo
               </Button>
             )}

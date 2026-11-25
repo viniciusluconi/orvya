@@ -79,16 +79,18 @@ export function BoardModal({ board, onClose, onSaved }: { board?: KanbanBoard; o
           {errors.columns && <p className="money-out" role="alert">{errors.columns}</p>}
           <div className="mb-3 flex flex-col gap-3">
             {cols.map((c, i) => (
-              <div key={c.id ?? `n${i}`} className="grid grid-cols-[var(--control-h-lg)_minmax(0,1fr)] items-center gap-3 md:grid-cols-[96px_minmax(0,1fr)_auto_auto]">
+              // No celular a coluna da posição cabe o rótulo "Posição*"; a caixa "Conclui a atividade" fica sob o nome e a
+              // lixeira sob a posição, em vez de espremer o rótulo da caixa na primeira coluna.
+              <div key={c.id ?? `n${i}`} className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-3 md:grid-cols-[96px_minmax(0,1fr)_auto_auto]">
                 <Field label="Posição" required error={errors[`columns.${i}.position`]} className="min-w-0">
                   <TextInput type="number" min={1} max={99} value={c.position} invalid={!!errors[`columns.${i}.position`]} aria-label={`Posição da coluna ${i + 1}`} onChange={(e) => setCols((x) => x.map((y, j) => (j === i ? { ...y, position: e.target.value } : y)))} />
                 </Field>
                 <Field label="Nome da coluna" required error={errors[`columns.${i}.name`]} counter={{ value: c.name.length, max: 25 }} className="min-w-0">
                   <TextInput maxLength={25} value={c.name} invalid={!!errors[`columns.${i}.name`]} placeholder="Nova coluna" aria-label={`Nome da coluna ${i + 1}`} onChange={(e) => setCols((x) => x.map((y, j) => (j === i ? { ...y, name: e.target.value } : y)))} />
                 </Field>
-                <Checkbox label="Conclui a atividade" checked={c.done} onCheckedChange={(checked) => setCols((x) => x.map((y, j) => (j === i ? { ...y, done: (checked === true) } : y)))} />
+                <Checkbox className="max-md:col-start-2" label="Conclui a atividade" checked={c.done} onCheckedChange={(checked) => setCols((x) => x.map((y, j) => (j === i ? { ...y, done: (checked === true) } : y)))} />
                 {(isAdmin || !c.id) && (
-                  <IconButton label={`Remover coluna ${i + 1}`} variant="ghost" onClick={() => setCols((x) => x.filter((_, j) => j !== i))} size="icon-sm">
+                  <IconButton className="max-md:col-start-1 max-md:row-start-2" label={`Remover coluna ${i + 1}`} variant="ghost" onClick={() => setCols((x) => x.filter((_, j) => j !== i))} size="icon-sm">
                     <Icon name="delete" />
                   </IconButton>
                 )}

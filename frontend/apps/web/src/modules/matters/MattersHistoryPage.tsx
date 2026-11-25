@@ -48,7 +48,7 @@ export default function MattersHistoryPage() {
                   setQ(term.trim());
                   setTerm('');
                 }
-              }} style={{ flex: 1 }} actions={<>
+              }} style={{ flex: 1 }} className="min-w-[min(100%,16rem)]" actions={<>
 </>} />
         <Segmented ariaLabel="Fonte" value={source} onChange={setSource} options={[{ value: 'ALL', label: 'Todos' }, { value: 'MANUAL', label: 'Manuais' }, { value: 'AUTOMATIC', label: 'Automáticos' }]} />
       </div>

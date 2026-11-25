@@ -25,7 +25,7 @@ function Panel({ title, description, children }: { title: string; description: s
     <section aria-label={title} className="flex min-w-0 flex-col gap-4">
       <header className="flex min-w-0 flex-col gap-1">
         <h2 className="m-0 font-heading text-xl font-normal">{title}</h2>
-        <p className="m-0 max-w-[960px] text-sm text-muted-foreground">{description}</p>
+        <p className="m-0 max-w-[960px] text-sm [overflow-wrap:anywhere] text-muted-foreground">{description}</p>
       </header>
       {children}
     </section>

@@ -91,7 +91,7 @@ export function EntryViewModal({ id, onClose, readOnly = false }: { id: string; 
       </div> : undefined}>
       {query.isPending ? <div className="p-5"><Spinner /></div> : query.isError ? <div className="p-5"><ErrorCard error={query.error} onRetry={() => query.refetch()} /></div> : entry && <>
         <div className="grid min-w-0 grid-cols-1 gap-x-6 gap-y-4 border-b border-border px-4 py-5 sm:grid-cols-2 md:px-5 lg:grid-cols-3">
-          <Meta label="Valor"><span className={entry.direction === 'IN' ? 'money-in' : 'money-out'}>{formatBRL(entry.value)}</span></Meta>
+          <Meta label="Valor"><span className={`${entry.direction === 'IN' ? 'money-in' : 'money-out'} whitespace-nowrap`}>{formatBRL(entry.value)}</span></Meta>
           <Meta label="Situação"><Badge tone={entry.status === 'settled' ? 'success' : entry.status === 'overdue' ? 'danger' : 'warning'}>{ENTRY_STATUS_LABEL[entry.status][entry.direction]}</Badge></Meta>
           <Meta label="Vencimento">{date(entry.dueDate)}</Meta>
           {entry.settledAt && <Meta label={entry.direction === 'IN' ? 'Recebida em' : 'Paga em'}>{date(entry.settledAt)}</Meta>}

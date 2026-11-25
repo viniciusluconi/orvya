@@ -290,7 +290,8 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
                       {existingAttachments.map((a) => (
                         <li key={a.index} className="row">
                           <Icon name="attach_file" size="xs" />
-                          <Button variant="link" size="sm" onClick={() => downloadAttachment(a.index, a.name)}>{a.name}</Button>
+                          {/* No celular o nome longo do anexo quebra em linhas em vez de passar da largura do modal. */}
+                          <Button variant="link" size="sm" className="max-md:h-auto max-md:min-w-0 max-md:text-left max-md:whitespace-normal max-md:[overflow-wrap:anywhere]" onClick={() => downloadAttachment(a.index, a.name)}>{a.name}</Button>
                           <IconButton label={`Remover ${a.name}`} variant="ghost" onClick={() => removeAttachment(a.index, a.id)} size="icon-sm"><Icon name="delete" /></IconButton>
                         </li>
                       ))}

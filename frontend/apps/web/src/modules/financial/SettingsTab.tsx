@@ -326,7 +326,7 @@ function Accounts() {
               ),
           },
           { key: 'transfer', header: 'Repasse', render: (a) => (a.chargeEnabled ? 'Disponível' : <span className="muted">Indisponível</span>) },
-          { key: 'balance', header: 'Saldo', width: COLUMN_WIDTH.money, align: 'right', render: (a) => <><span className={Number(a.balance) < 0 ? 'money-out' : undefined}>{formatBRL(a.balance)}</span><Sub>previsto {formatBRL(a.forecastBalance)}</Sub></> },
+          { key: 'balance', header: 'Saldo', width: COLUMN_WIDTH.money, align: 'right', render: (a) => <><span className={cn('whitespace-nowrap', Number(a.balance) < 0 && 'money-out')}>{formatBRL(a.balance)}</span><Sub>previsto {formatBRL(a.forecastBalance)}</Sub></> },
         ]}
         actionsVisibility="always"
         actions={(a) => (

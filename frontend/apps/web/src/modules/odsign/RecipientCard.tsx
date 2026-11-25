@@ -32,7 +32,7 @@ function ContactFill({ onPick }: { onPick: (c: ContactDetail) => void }) {
       <IconButton ref={anchor} label="Preencher com um contato do Orvya" variant="ghost" size="icon-xs" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <Icon name="contacts" />
       </IconButton>
-      <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} align="end" className="w-80 p-3">
+      <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} align="end" className="w-80 max-w-[calc(100vw-2rem)] p-3">
         <Field label="Contato do Orvya" hint="Preenche o nome, o e-mail e o celular cadastrados.">
           <Autocomplete aria-label="Contato do Orvya" value={null} onChange={(o) => void pick(o)} load={suggest('contact')} placeholder="Buscar contato" />
         </Field>
@@ -128,7 +128,7 @@ function MoreOptions({ index, value, onChange, errors, plan }: { index: number; 
                 </div>
               ))}
               {requests.length < MAX_ATTACHMENT_REQUESTS && (
-                <Button variant="outline" size="sm" className="self-start" icon={<Icon name="attach_file" />} onClick={() => addRequest()}>{requests.length ? 'Outro documento' : 'Pedir documentos (RG, comprovante…)'}</Button>
+                <Button variant="outline" size="sm" className="max-w-full self-start max-sm:h-auto max-sm:min-h-(--control-h-md) max-sm:py-1.5 max-sm:whitespace-normal" icon={<Icon name="attach_file" />} onClick={() => addRequest()}>{requests.length ? 'Outro documento' : 'Pedir documentos (RG, comprovante…)'}</Button>
               )}
             </>
           )}

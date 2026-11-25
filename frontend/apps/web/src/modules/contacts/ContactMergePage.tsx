@@ -81,7 +81,7 @@ export default function ContactMergePage() {
           Escolha o contato que será mantido e o valor de cada campo. Telefones, e-mails, sites, endereços de todos os contatos serão unidos.
           Processos, atendimentos, documentos, honorários, despesas e lançamentos financeiros serão transferidos para o contato mantido; os demais serão excluídos.
         </Banner>
-        <div className="overflow-x-auto">
+        <div className="min-w-0 overflow-x-auto">
           <TableSurface compact caption="Comparação dos contatos" className="[&_td]:border-b [&_td]:border-border [&_td]:p-2 [&_td]:text-left [&_td]:align-top [&_td]:text-sm [&_th]:border-b [&_th]:border-border [&_th]:p-2 [&_th]:text-left [&_th]:align-top">
             <MatrixHeader>
               <MatrixRow>

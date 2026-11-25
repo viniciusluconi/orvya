@@ -319,7 +319,7 @@ function SearchDetail({ search, results, canCreate, pagination }: { search: Laws
               </>
             ),
           },
-          { key: 'cnj', header: 'Número CNJ', width: COLUMN_WIDTH.code, render: (result) => <span className="whitespace-nowrap">{result.cnjFormatted}</span> },
+          { key: 'cnj', header: 'Número CNJ', width: COLUMN_WIDTH.code, render: (result) => <span className="lg:whitespace-nowrap">{result.cnjFormatted}</span> },
           { key: 'action', header: 'Classe / Assunto', render: (result) => formatNameCase(result.actionType) || '—' },
           { key: 'court', header: 'Juízo', render: (result) => [result.courtBranch, result.courtForum].filter(Boolean).map(formatNameCase).join(' · ') || '—' },
           { key: 'date', header: 'Distribuição', width: COLUMN_WIDTH.date, render: (result) => <span className="whitespace-nowrap">{result.distributedAt ? date(result.distributedAt) : '—'}</span> },

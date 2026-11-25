@@ -522,7 +522,7 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                   <Controller control={control} name={'allDay'} render={({ field }) => <Checkbox label="Dia inteiro" name={field.name} ref={field.ref} checked={!!field.value} onCheckedChange={(checked) => field.onChange(checked === true)} onBlur={field.onBlur} />} />
                   <span className="spacer" />
                   {recurrenceRule ? (
-                    <span className="inline-flex items-center gap-1 text-sm text-foreground">
+                    <span className="inline-flex flex-wrap items-center gap-1 text-sm text-foreground">
                       <Icon name="repeat" size="xs" /> {RECURRENCE_LABEL[recurrenceRule as keyof typeof RECURRENCE_LABEL]}
                       {recurrenceUntil ? ` até ${recurrenceUntil.split('-').reverse().join('/')}` : ''}
                       <Button variant="link" size="inline" className="ml-1" onClick={() => setRecurrenceOpen(true)}>

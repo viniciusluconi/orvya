@@ -89,7 +89,7 @@ export function PublicationAiPanel({ publicationId, canAssign, onAssign }: { pub
   }
 
   return (
-    <section aria-label="Análise com IA da publicação" className="rounded-md border border-border bg-muted/40 p-3">
+    <section aria-label="Análise com IA da publicação" className="min-w-0 rounded-md border border-border bg-muted/40 p-3 [overflow-wrap:anywhere]">
       {body}
     </section>
   );

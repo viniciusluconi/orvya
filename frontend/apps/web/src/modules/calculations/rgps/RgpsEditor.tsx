@@ -229,8 +229,8 @@ export function ReadingButton<T>({ type, label, accept, onResult, disabled }: { 
     <span className="inline-flex flex-wrap items-center gap-2">
       <input ref={input} type="file" accept={accept} className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void start(type, f); }} />
       <Button type="button" variant="outline" icon={<Icon name="upload_file" />} loading={running} disabled={disabled || running} onClick={() => input.current?.click()}>{label}</Button>
-      {reading.state === 'running' && <span className="text-sm text-muted-foreground">Lendo {reading.fileName} na Fábrica…</span>}
-      {reading.state === 'failed' && <span className="text-sm text-destructive" role="alert">{reading.error}</span>}
+      {reading.state === 'running' && <span className="min-w-0 text-sm text-muted-foreground [overflow-wrap:anywhere]">Lendo {reading.fileName} na Fábrica…</span>}
+      {reading.state === 'failed' && <span className="min-w-0 text-sm text-destructive [overflow-wrap:anywhere]" role="alert">{reading.error}</span>}
     </span>
   );
 }
@@ -269,7 +269,7 @@ export function RgpsOutputs<I extends object>({ editor }: { editor: RgpsEditor<I
         {links.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
             {links.map(([part, url]) => (
-              <Button key={part} variant="ghost" size="sm" icon={<Icon name="open_in_new" />} onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}>
+              <Button key={part} variant="ghost" size="sm" className="max-sm:h-auto max-sm:min-h-(--control-h-md) max-sm:max-w-full max-sm:py-1.5 max-sm:text-left max-sm:whitespace-normal" icon={<Icon name="open_in_new" />} onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}>
                 Reabrir {part === 'rmi' ? 'a RMI' : part === 'tempo' ? 'o tempo' : 'os atrasados'} na Fábrica de Cálculos
               </Button>
             ))}

@@ -80,9 +80,9 @@ function ToBillList({ onOpen }: { onOpen: (clientId: string) => void }) {
         onRowClick={(r) => onOpen(r.clientId)}
         columns={[
           { key: 'client', header: 'Cliente', render: (r) => <>{r.clientName}<Sub>{r.itemsCount} item(ns)</Sub></> },
-          { key: 'exp', header: 'Despesas', width: COLUMN_WIDTH.money, align: 'right', render: (r) => formatBRL(r.expenses) },
-          { key: 'hon', header: 'Honorários', width: COLUMN_WIDTH.money, align: 'right', render: (r) => formatBRL(r.honoraries) },
-          { key: 'total', header: 'Total', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <strong>{formatBRL(r.total)}</strong> },
+          { key: 'exp', header: 'Despesas', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <span className="whitespace-nowrap">{formatBRL(r.expenses)}</span> },
+          { key: 'hon', header: 'Honorários', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <span className="whitespace-nowrap">{formatBRL(r.honoraries)}</span> },
+          { key: 'total', header: 'Total', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <strong className="whitespace-nowrap">{formatBRL(r.total)}</strong> },
         ]}
         actionsVisibility="always"
         actions={(r) => <Button variant="link" size="sm" onClick={() => onOpen(r.clientId)}>Faturar</Button>}
@@ -134,7 +134,7 @@ function ToBillClientView({ clientId, onBack, onIssued }: { clientId: string; on
             columns={[
               { key: 'due', header: 'Vencimento', width: COLUMN_WIDTH.date, render: (h) => date(h.dueDate) },
               { key: 'desc', header: 'Descrição', render: (h) => <>{h.description}<Sub>{h.matter?.title ?? ''}</Sub></> },
-              { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (h) => formatBRL(h.value) },
+              { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (h) => <span className="whitespace-nowrap">{formatBRL(h.value)}</span> },
             ]}
           />
         </Card>
@@ -152,7 +152,7 @@ function ToBillClientView({ clientId, onBack, onIssued }: { clientId: string; on
             columns={[
               { key: 'date', header: 'Data', width: COLUMN_WIDTH.date, render: (e) => date(e.date) },
               { key: 'desc', header: 'Descrição', render: (e) => <>{e.description}<Sub>{e.matter?.title ?? ''}</Sub></> },
-              { key: 'value', header: 'Valor', align: 'right', render: (e) => formatBRL(e.value) },
+              { key: 'value', header: 'Valor', align: 'right', render: (e) => <span className="whitespace-nowrap">{formatBRL(e.value)}</span> },
             ]}
           />
         </Card>
@@ -213,7 +213,8 @@ function GenerateBillModal({ clientId, clientName, honoraryIds, expenseIds, onCl
         {preview.isError ? <ErrorCard error={preview.error} onRetry={() => preview.refetch()} /> : !p ? (
           <Spinner />
         ) : (
-          <div className="ml-auto flex max-w-[420px] flex-col gap-1 *:flex *:justify-between *:gap-3 *:tabular-nums" aria-label="Resumo da fatura">
+          // O corpo do modal quebra palavras em qualquer ponto: o valor não encolhe, para não partir "R$ 10.890,50".
+          <div className="ml-auto flex max-w-[420px] flex-col gap-1 *:flex *:justify-between *:gap-3 *:tabular-nums [&>div>:first-child]:min-w-0 [&>div>:last-child]:shrink-0 [&>div>:last-child]:whitespace-nowrap" aria-label="Resumo da fatura">
             <div><span>Honorários</span><span>{formatBRL(p.honoraries)}</span></div>
             <div><span>Despesas (sem retenção)</span><span>{formatBRL(p.expenses)}</span></div>
             <div><strong>Valor bruto</strong><strong>{formatBRL(p.gross)}</strong></div>
@@ -284,8 +285,8 @@ function IssuedBills({ openId, onOpen, onCloseDetail }: { openId: string | null;
           { key: 'due', header: 'Vencimento', width: COLUMN_WIDTH.date, render: (b) => date(b.dueDate) },
           { key: 'paid', header: 'Pagamento', width: COLUMN_WIDTH.date, render: (b) => (b.paidAt ? date(b.paidAt) : '—') },
           { key: 'client', header: 'Cliente', render: (b) => b.client.name },
-          { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (b) => <>{formatBRL(b.netValue)}{b.netValue !== b.grossValue && <Sub>bruto {formatBRL(b.grossValue)}</Sub>}</> },
-          { key: 'status', header: 'Situação', width: COLUMN_WIDTH.status, render: (b) => <span className="row" style={{ gap: 'var(--space-2)' }}><Badge tone={STATUS_TONE[b.status] ?? 'neutral'}>{BILL_STATUS_LABEL[b.status]}</Badge>{b.chargeStatus && <Badge tone="info">Cobrança: {chargeStatusLabel(b.chargeStatus)}</Badge>}</span> },
+          { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (b) => <><span className="whitespace-nowrap">{formatBRL(b.netValue)}</span>{b.netValue !== b.grossValue && <Sub>bruto {formatBRL(b.grossValue)}</Sub>}</> },
+          { key: 'status', header: 'Situação', width: COLUMN_WIDTH.status, render: (b) => <span className="row" style={{ gap: 'var(--space-2)' }}><Badge tone={STATUS_TONE[b.status] ?? 'neutral'}>{BILL_STATUS_LABEL[b.status]}</Badge>{b.chargeStatus && <Badge tone="info" className="max-lg:max-w-full max-lg:whitespace-normal">Cobrança: {chargeStatusLabel(b.chargeStatus)}</Badge>}</span> },
         ]}
         empty={<EmptyState compact illustration="invoice" title="Nenhuma fatura emitida neste mês" description="Gere faturas a partir da aba A faturar." />}
       />
@@ -384,11 +385,11 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
               { key: 'type', header: 'Tipo', width: COLUMN_WIDTH.short, render: (r) => r.type },
               { key: 'date', header: 'Data', width: COLUMN_WIDTH.date, render: (r) => date(r.date) },
               { key: 'desc', header: 'Descrição', render: (r) => <>{r.desc}<Sub>{r.matter ?? ''}</Sub></> },
-              { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (r) => formatBRL(r.value) },
+              { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <span className="whitespace-nowrap">{formatBRL(r.value)}</span> },
             ]}
             empty={<EmptyState compact illustration="invoice" title="Os itens desta fatura foram devolvidos para A faturar" />}
           />
-          <div className="ml-auto flex max-w-[420px] flex-col gap-1 *:flex *:justify-between *:gap-3 *:tabular-nums">
+          <div className="ml-auto flex max-w-[420px] flex-col gap-1 *:flex *:justify-between *:gap-3 *:tabular-nums [&>div>:first-child]:min-w-0 [&>div>:last-child]:shrink-0 [&>div>:last-child]:whitespace-nowrap">
             <div><strong>Valor bruto</strong><strong>{formatBRL(b.grossValue)}</strong></div>
             {(b.taxes?.items ?? []).filter((t) => t.applied).map((t) => (
               <div key={t.name}><span>Retenção {t.name} ({String(t.pct).replace('.', ',')}%)</span><span>− {formatBRL(t.value)}</span></div>

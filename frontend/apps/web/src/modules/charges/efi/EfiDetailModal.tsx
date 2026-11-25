@@ -51,7 +51,7 @@ function Summary({ items, value }: { items: [string, ReactNode][]; value: string
   return (
     <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border bg-muted/40 p-4">
       <div className="flex flex-wrap gap-8">{items.map(([l, v]) => <Info key={l} label={l}>{v}</Info>)}</div>
-      <div className="font-heading text-3xl font-semibold tabular-nums">{formatBRL(value)}</div>
+      <div className="font-heading text-3xl font-semibold whitespace-nowrap tabular-nums max-sm:text-2xl">{formatBRL(value)}</div>
     </div>
   );
 }
@@ -90,11 +90,11 @@ function Items({ rows, total }: { rows: ChargeItem[]; total: string }) {
     <Section title="Itens de cobrança">
       <Table caption="Itens de cobrança" rowKey={(r) => r.name} rows={rows} columns={[
         { key: 'n', header: 'Descrição', render: (r) => r.name },
-        { key: 'v', header: 'Valor unitário', width: COLUMN_WIDTH.money, render: (r) => formatBRL(r.value) },
+        { key: 'v', header: 'Valor unitário', width: COLUMN_WIDTH.money, render: (r) => <span className="whitespace-nowrap">{formatBRL(r.value)}</span> },
         { key: 'a', header: 'Quant.', width: COLUMN_WIDTH.number, render: (r) => r.amount },
-        { key: 's', header: 'Subtotal', width: COLUMN_WIDTH.money, render: (r) => <strong>{formatBRL(r.value * r.amount)}</strong> },
+        { key: 's', header: 'Subtotal', width: COLUMN_WIDTH.money, render: (r) => <strong className="whitespace-nowrap">{formatBRL(r.value * r.amount)}</strong> },
       ]} />
-      <div className="flex justify-end gap-6 text-sm"><span className="font-normal">Valor total</span><strong>{formatBRL(total)}</strong></div>
+      <div className="flex justify-end gap-6 text-sm"><span className="font-normal">Valor total</span><strong className="whitespace-nowrap">{formatBRL(total)}</strong></div>
     </Section>
   );
 }
@@ -284,7 +284,7 @@ export function EfiDetailModal({ accountId, initial, onClose, onReplicate }: { a
               { key: 'n', header: 'Parcela', width: COLUMN_WIDTH.short, render: (r) => r.installmentNumber ?? '—' },
               { key: 'd', header: 'Vencimento', width: COLUMN_WIDTH.date, render: (r) => date(r.dueDate) },
               { key: 's', header: 'Status', width: COLUMN_WIDTH.status, render: (r) => chargeStatusBadge(r, r.canceled) },
-              { key: 'v', header: 'Valor', width: COLUMN_WIDTH.money, render: (r) => <span className="tabular-nums">{formatBRL(r.value)}</span> },
+              { key: 'v', header: 'Valor', width: COLUMN_WIDTH.money, render: (r) => <span className="whitespace-nowrap tabular-nums">{formatBRL(r.value)}</span> },
               { key: 'id', header: 'Nº cobrança', width: COLUMN_WIDTH.code, render: (r) => r.id },
             ]}
             actions={(r) => <RowMenu label={`Ações da parcela ${r.installmentNumber ?? ''}`} items={actions.items(r, r.links, c.customer, { parcel: true, detail: () => setView({ type: 'charge', id: r.id, fromCarnet: c.id }) })} />}

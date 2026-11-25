@@ -39,7 +39,8 @@ export function GoogleLinkCard() {
           <>
             <div className="row">
               <GoogleLogo />
-              <span>
+              {/* E-mail longo quebra ao lado do logo no celular, sem descer para a linha de baixo nem estourar o card. */}
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                 {linked.email ?? 'Conta Google'}
                 {linked.linkedAt && <span className="muted"> · conectada em {dateTime(linked.linkedAt)}</span>}
               </span>

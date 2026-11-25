@@ -243,19 +243,20 @@ export default function WorkflowEditorPage() {
 function SortableStep({ st, index, date, error, responsibleName, onEdit, onRemove }: { st: Step; index: number; date?: string; error: boolean; responsibleName: string | null; onEdit: () => void; onRemove: () => void }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: st.key });
   return (
-    <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={cn('flex items-center gap-2 rounded-md border border-border bg-card p-3', isDragging && 'relative z-[1] opacity-90 shadow-none', error && 'border-destructive')}>
+    // No celular, a data simulada e as ações descem para uma segunda linha: na mesma linha, o título ficava com ~40 px.
+    <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={cn('flex items-center gap-2 rounded-md border border-border bg-card p-3 max-sm:flex-wrap', isDragging && 'relative z-[1] opacity-90 shadow-none', error && 'border-destructive')}>
       <ShadButton variant="ghost" size="icon-xs" className="cursor-grab" aria-label={`Reordenar atividade ${index + 1}`} {...attributes} {...listeners}>
         <Icon name="drag_indicator" />
       </ShadButton>
       <span className="inline-flex size-6 flex-none items-center justify-center rounded-full bg-accent text-sm font-normal text-primary-text">{index + 1}</span>
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5 max-sm:basis-[calc(100%-4.5rem)]">
         <span className="text-sm font-normal break-words text-foreground">{st.title || 'Nova tarefa'}</span>
         <span className="text-sm text-muted-foreground">
           {ruleText(st)} · {st.priority ? `Prioridade ${PRIORITY_LABEL[st.priority].toLowerCase()}` : PRIORITY_LABEL[0]} · {st.responsibleMode === 'SPECIFIC_USER' ? responsibleName ?? 'Pessoa específica' : WORKFLOW_RESPONSIBLE_LABEL[st.responsibleMode]}
         </span>
       </div>
       {date && <Tooltip content="Data simulada"><Badge tone="info" className="tabular-nums">{date.split('-').reverse().join('/')}</Badge></Tooltip>}
-      <div className="list-actions">
+      <div className="list-actions max-sm:ml-auto">
         <IconButton label="Editar atividade" variant="ghost" onClick={onEdit} size="icon-sm">
           <Icon name="edit" />
         </IconButton>

@@ -541,7 +541,7 @@ function Checkout({
         </dl>
         <div className="mt-4 flex items-baseline justify-between gap-3 border-t pt-4">
           <span className="text-base font-semibold">Total pago</span>
-          <strong className="text-2xl font-semibold tabular-nums">{money(receipt.total)}</strong>
+          <strong className="shrink-0 text-2xl font-semibold whitespace-nowrap tabular-nums">{money(receipt.total)}</strong>
         </div>
       </>
     ) : paid ? null : !registered && refusedCoupon ? (
@@ -562,7 +562,7 @@ function Checkout({
         </dl>
         <div className="mt-4 flex items-baseline justify-between gap-3 border-t pt-4">
           <span className="text-base font-semibold">Total hoje</span>
-          <strong className="text-2xl font-semibold tabular-nums">{money(total)}</strong>
+          <strong className="shrink-0 text-2xl font-semibold whitespace-nowrap tabular-nums">{money(total)}</strong>
         </div>
         <p className="m-0 mt-2 text-xs leading-5 text-muted-foreground">
           {free

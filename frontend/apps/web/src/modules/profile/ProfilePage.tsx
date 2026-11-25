@@ -394,7 +394,8 @@ export function CalendarTab() {
       <Card title="Fuso horário" meta="O fuso horário influencia os compromissos da agenda.">
         <RemoteUpdateNotice visible={editor.remoteChanged} onReview={() => void editor.close(() => { editor.hydrate(); setTz(prefs.data?.timezone ?? ''); })} />
         <div className="row" style={{ alignItems: 'flex-end' }}>
-          <Field label="Fuso horário" htmlFor="tz" className="spacer">
+          {/* No celular o seletor ocupa a linha toda e os botões descem; lado a lado, sobrava pouco para o nome do fuso. */}
+          <Field label="Fuso horário" htmlFor="tz" className="spacer max-sm:basis-full">
             <Select id="tz" value={tz} onChange={(e) => setTz(e.target.value)} options={tzOptions} />
           </Field>
           <Button variant="outline" disabled={saveTz.isPending} onClick={() => editor.close(() => { editor.hydrate(); setTz(prefs.data?.timezone ?? ''); })}>Cancelar</Button>
@@ -519,7 +520,8 @@ function SecurityTab() {
               <div key={x.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3 last:border-b-0">
                 <div className="row">
                   <Icon name="desktop_windows" size="md" className="text-muted-foreground" />
-                  <div>
+                  {/* `flex-1 min-w-0`: no celular o texto quebra ao lado do ícone, em vez de descer inteiro para baixo dele. */}
+                  <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                     <div>
                       {describeUserAgent(x.userAgent)} {x.current && <Badge tone="success">Sessão atual</Badge>}
                     </div>

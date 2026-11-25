@@ -190,7 +190,7 @@ function HearingSuggestionReview({ origin, suggestion, onClose }: { origin: Hear
     </>}>
       <div className="space-y-4 text-sm font-normal text-foreground">
         <p><strong>{EVENT[suggestion.event]}</strong><br />{origin.matter!.title}</p>
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 [&_dd]:[overflow-wrap:anywhere]">
           <dt>Tipo</dt><dd>{suggestion.title}</dd>
           <dt>Data</dt><dd>{suggestion.date ? dateLabel(suggestion.date) : 'Não identificada'}</dd>
           <dt>Horário</dt><dd>{suggestion.time ?? 'Não identificado'}</dd>

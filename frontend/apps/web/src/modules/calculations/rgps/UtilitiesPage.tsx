@@ -519,7 +519,7 @@ function PdfSplitter() {
         <div className="flex flex-wrap items-center gap-2">
           <input ref={input} type="file" accept="application/pdf,.pdf" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { setFile(e.target.files?.[0] ?? null); e.target.value = ''; }} />
           <Button type="button" variant="outline" icon={<Icon name="upload_file" />} onClick={() => input.current?.click()}>{file ? 'Trocar PDF' : 'Selecionar PDF'}</Button>
-          {file && <span className="text-sm">{file.name} · {(file.size / 1024 / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB</span>}
+          {file && <span className="min-w-0 text-sm [overflow-wrap:anywhere]">{file.name} · {(file.size / 1024 / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB</span>}
         </div>
         <Field label="Intervalos de páginas" htmlFor="rgps-split-ranges" hint="Separe por vírgula. Ex.: 1-3, 4, 5-12. Um intervalo gera um PDF; vários, um arquivo ZIP.">
           <TextInput id="rgps-split-ranges" value={ranges} onChange={(e) => setRanges(e.target.value)} placeholder="1-3, 4, 5-12" />

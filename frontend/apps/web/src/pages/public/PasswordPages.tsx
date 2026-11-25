@@ -252,7 +252,7 @@ export function AcceptInvitePage() {
     <PublicLayout>
       <PageTitle display data-slot="public-title" className="text-center">Bem-vindo(a) ao {info.data!.tenantName}</PageTitle>
       <p className={s.text}>
-        {info.data!.requiresGoogle ? 'Esta conta usa o Google. Confirme sua identidade para aceitar o convite.' : info.data!.hasPassword ? 'Confirme sua senha do Orvya para aceitar o convite.' : 'Defina seu nome e uma senha para acessar o Orvya.'} Conta: <strong>{info.data!.email}</strong>
+        {info.data!.requiresGoogle ? 'Esta conta usa o Google. Confirme sua identidade para aceitar o convite.' : info.data!.hasPassword ? 'Confirme sua senha do Orvya para aceitar o convite.' : 'Defina seu nome e uma senha para acessar o Orvya.'} Conta: <strong className="break-words">{info.data!.email}</strong>
       </p>
       <GoogleErrorBanner />
       {pub.data?.googleLoginEnabled && (

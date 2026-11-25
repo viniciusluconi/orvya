@@ -273,7 +273,7 @@ export default function InstallPage() {
 
       {step === 5 && (
         <div className="rounded-lg bg-muted p-4">
-          <dl className="m-0 grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-[180px_1fr]">
+          <dl className="m-0 grid grid-cols-1 gap-x-4 gap-y-2 text-sm [overflow-wrap:anywhere] sm:grid-cols-[180px_1fr]">
             <dt className="text-muted-foreground">Super Admin <Button variant="link" onClick={() => setStep(1)}>Editar</Button></dt>
             <dd className="m-0">{d.admin.name} ({d.admin.email})</dd>
             <dt className="text-muted-foreground">Escritório</dt>

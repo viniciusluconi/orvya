@@ -369,14 +369,14 @@ function FeesCard({ editor }: { editor: RgpsEditor<ArrearsInput> }) {
           <FormRow cols={4}>
             <Field label="Limite (R$)" htmlFor="rgps-hon-limite"><MoneyInput id="rgps-hon-limite" value={toMoney(h.limite)} onChange={(v) => setH({ limite: fromMoney(v) })} /></Field>
             <Field label="Limite em salários mínimos" htmlFor="rgps-hon-sm"><TextInput id="rgps-hon-sm" inputMode="numeric" value={h.limiteEmSalariosMinimos == null ? '' : String(h.limiteEmSalariosMinimos)} onChange={(e) => setH({ limiteEmSalariosMinimos: e.target.value ? Number(e.target.value.replace(',', '.')) : null })} /></Field>
-            <div className="col-span-2 flex flex-wrap items-end gap-x-6 gap-y-3">
+            <div className="flex flex-wrap items-end gap-x-6 gap-y-3 md:col-span-2">
               <Checkbox label="Descontar os benefícios pagos da base" checked={h.descontarBeneficio} onCheckedChange={(c) => setH({ descontarBeneficio: c === true })} />
               <Checkbox label="Faixas do art. 85, § 3º, do CPC" checked={h.aplicarFaixasArt85Cpc} onCheckedChange={(c) => setH({ aplicarFaixasArt85Cpc: c === true })} />
             </div>
           </FormRow>
         )}
         <FormRow cols={4}>
-          <div className="col-span-2 flex items-end"><Checkbox label="Destacar os honorários contratuais do resultado" checked={contract.destacar} onCheckedChange={(c) => patch({ honorariosContratuais: { ...contract, destacar: c === true } })} /></div>
+          <div className="flex items-end md:col-span-2"><Checkbox label="Destacar os honorários contratuais do resultado" checked={contract.destacar} onCheckedChange={(c) => patch({ honorariosContratuais: { ...contract, destacar: c === true } })} /></div>
           {contract.destacar && <Field label="Honorários contratuais" htmlFor="rgps-hon-contrato"><PercentInput id="rgps-hon-contrato" value={toPct(contract.percentual)} onChange={(v) => patch({ honorariosContratuais: { ...contract, percentual: fromPct(v) } })} /></Field>}
         </FormRow>
         <FormRow cols={4}>

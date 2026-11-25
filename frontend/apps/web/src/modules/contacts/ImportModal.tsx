@@ -92,7 +92,7 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
       ) : (
         <div className="stack-sm">
           <p>
-            Envie um arquivo <strong>.csv</strong> com o cabeçalho <code>nome,tipo,cliente,cpf_cnpj,email,telefone</code>. Tipo: PF ou PJ. Cliente: sim ou não.
+            Envie um arquivo <strong>.csv</strong> com o cabeçalho <code className="[overflow-wrap:anywhere]">nome,tipo,cliente,cpf_cnpj,email,telefone</code>. Tipo: PF ou PJ. Cliente: sim ou não.
           </p>
           <div>
             <Button variant="link" size="sm" onClick={downloadTemplate}>

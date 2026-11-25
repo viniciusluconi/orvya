@@ -335,7 +335,7 @@ export default function EnvelopeDetailPage() {
                         <Button variant="link" size="inline" className="self-start" onClick={() => void toast.promise(downloadEnvelopeFile(e.id, d.kind, `${e.subject}${d.suffix}`), { loading: 'Baixando do ODSign…', success: `${d.label} baixado.` }).catch(() => undefined)}>
                           {d.label}
                         </Button>
-                        {(d.kind === 'signed' || d.kind === 'original') && <span className="flex items-center gap-1 text-xs"><FileTypeIcon fileName={docName} size="xs" />{docName}</span>}
+                        {(d.kind === 'signed' || d.kind === 'original') && <span className="flex min-w-0 items-center gap-1 text-xs [overflow-wrap:anywhere]"><FileTypeIcon fileName={docName} size="xs" />{docName}</span>}
                         <span className="text-xs text-muted-foreground">{d.hint}</span>
                       </span>
                     </li>

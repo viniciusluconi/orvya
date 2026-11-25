@@ -20,7 +20,7 @@ export default function PortalNewsPage() {
           {q.data.map((n) => (
             <Card key={n.id ?? n.title} title={n.title} meta={n.date ? date(n.date) : undefined}>
               <div className="flex flex-col gap-1">
-                <p className="m-0 whitespace-pre-wrap">{n.body}</p>
+                <p className="m-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{n.body}</p>
                 {n.link && (
                   <a href={n.link} target="_blank" rel="noopener noreferrer">
                     Saiba mais
