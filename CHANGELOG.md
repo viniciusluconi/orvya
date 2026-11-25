@@ -1,5 +1,25 @@
 # Histórico de versões
 
+## [1.8.3] — 25/11/2026
+
+- Satoshi passa a ser a fonte do app e do Portal do Cliente, no lugar da Roboto, como já era no Super Admin
+- PDFs de relatórios, cálculos, documentos, comprovantes e boletos simulados saem na Satoshi, com º e ª na Roboto
+- Exportações em DOCX e planilhas XLSX passam a indicar a Satoshi como fonte padrão
+- E-mails usam a Satoshi onde estiver instalada e, nos demais casos, a fonte do sistema ou a Roboto
+- Cadastros de contato e de processo na página agrupam os campos num cartão; modal e gaveta seguem sem cartão
+- Altura das linhas de texto igual em todos os sistemas, mantendo o texto centralizado em etiquetas e abas
+- Publicação: versionar os novos arquivos Satoshi-*.ttf do engine e reconstruir a imagem dele; o build falha sem as fontes
+
+## [1.8.2] — 25/11/2026
+
+### Notas da revisão
+
+...
+
+### Alterações realizadas
+
+- ...
+
 ## [1.8.1] — 25/11/2026
 
 ### Notas da revisão
@@ -1316,4 +1336,3 @@ Na publicação, aplique as migrations 2026_11_11_100000 e 2026_11_11_110000 e i
 - Modelos de proxy HTTPS do nginx para os domínios app e admin e opção de recarga do frontend em produção com conexão segura
 - Ajuste do peso da unidade nos cards de recursos do sistema
 - Ajustes de estilo e análise estática do backend, verificações de CI, testes mais estáveis e documentação da revisão funcional e do monitoramento atualizadas
-
