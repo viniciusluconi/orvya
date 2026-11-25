@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## [1.8.4] — 25/11/2026
+
+- Texto dos botões com fundo (primário, outline, secundário, filtro e destrutivo) passa a 11 px em negrito (700)
+- Chips de ação passam a mostrar o texto em caixa alta
+- Documentação da identidade visual e do PDF de cálculos atualizada para a fonte Satoshi em todo o produto
+
 ## [1.8.3] — 25/11/2026
 
 - Satoshi passa a ser a fonte do app e do Portal do Cliente, no lugar da Roboto, como já era no Super Admin
