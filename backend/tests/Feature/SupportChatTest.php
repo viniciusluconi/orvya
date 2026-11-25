@@ -15,6 +15,7 @@ use App\Models\SupportContact;
 use App\Models\SupportConversation;
 use App\Models\SupportMessage;
 use App\Models\User;
+use App\Models\WhatsAppTemplate;
 use App\Modules\Support\Outreach\OutreachConsent;
 use App\Modules\Support\Outreach\OutreachService;
 use App\Modules\Support\SupportConversationsService;
@@ -22,6 +23,7 @@ use App\Modules\Support\SupportIntents;
 use App\Modules\Support\SupportRecorder;
 use App\Modules\Support\SupportSettings;
 use App\Modules\WhatsApp\TemplateBuilder;
+use App\Modules\WhatsApp\TemplateSchema;
 use App\Modules\WhatsApp\WhatsAppSettings;
 use App\Modules\WhatsApp\WhatsAppTemplatesService;
 use Illuminate\Support\Carbon;
@@ -456,6 +458,59 @@ class SupportChatTest extends TestCase
         $copy = $components->firstWhere('sub_type', 'copy_code');
         $this->assertSame(['0', [['type' => 'coupon_code', 'coupon_code' => 'BLACK10']]], [$copy['index'], $copy['parameters']]);
         $this->assertStringContainsString('*BLACK10*', (string) SupportMessage::admin()->where('conversationId', $c->id)->where('templateName', 'orvya_campanha_cupom')->value('body'), 'o cupom aparece no histórico');
+
+        // A conversa mostra o rodapé e os botões do modelo enviado: o Copiar código com o cupom e a resposta rápida.
+        $item = collect($sa['client']->get("/superadmin/support/conversations/{$c->id}")->assertOk()->json('items'))->firstWhere('template', 'orvya_campanha_cupom');
+        $buttons = collect($item['interactive']['buttons'])->keyBy('kind');
+        $this->assertSame('template', $item['interactive']['type']);
+        $this->assertNotEmpty($item['interactive']['footer']);
+        $this->assertSame(['Copiar código', 'BLACK10'], [$buttons['copy']['title'], $buttons['copy']['code']]);
+        $this->assertSame('Parar promoções', $buttons['reply']['title']);
+        if ($buttons->has('url')) {
+            $this->assertStringStartsWith('https://', $buttons['url']['url']);
+        }
+    }
+
+    public function test_modelo_enviado_antes_mostra_os_botoes_e_link_com_variavel_completo(): void
+    {
+        app(WhatsAppTemplatesService::class)->upsert(['id' => '7020', 'name' => 'orvya_link_'.($u = self::uid()), 'language' => 'pt_BR', 'status' => 'APPROVED', 'category' => 'UTILITY', 'components' => [
+            ['type' => 'HEADER', 'format' => 'DOCUMENT'],
+            ['type' => 'BODY', 'text' => 'Olá, {{1}}! Seu boleto está pronto.'],
+            ['type' => 'FOOTER', 'text' => 'Equipe Orvya'],
+            ['type' => 'BUTTONS', 'buttons' => [['type' => 'URL', 'text' => 'Ver boleto', 'url' => 'https://app.orvya.net/b/{{1}}'], ['type' => 'PHONE_NUMBER', 'text' => 'Ligar', 'phone_number' => '+5545999990000'], ['type' => 'URL', 'text' => 'Golpe', 'url' => 'javascript:alert(1)']]],
+        ]]);
+        $t = WhatsAppTemplate::admin()->where('name', 'orvya_link_'.$u)->firstOrFail();
+        $sent = TemplateSchema::sent($t, ['body.1' => 'Ana', 'button.0' => 'abc123']);
+        $this->assertSame(['template', 'document', 'Equipe Orvya'], [$sent['type'], $sent['media'], $sent['footer']]);
+        $this->assertSame([
+            ['kind' => 'url', 'title' => 'Ver boleto', 'url' => 'https://app.orvya.net/b/abc123'],
+            ['kind' => 'phone', 'title' => 'Ligar', 'phone' => '+5545999990000'],
+            ['kind' => 'url', 'title' => 'Golpe'],
+        ], $sent['buttons'], 'só link http(s) vira endereço clicável');
+        $this->assertArrayNotHasKey('url', TemplateSchema::sent($t)['buttons'][0], 'sem o valor do envio, o link com variável fica sem endereço');
+
+        // Mensagem gravada antes de o envio guardar os botões: a conversa busca pelo modelo.
+        $this->text('Oi');
+        $c = $this->conversation();
+        SupportMessage::admin()->create(['conversationId' => $c->id, 'direction' => 'OUT', 'author' => 'TEAM', 'action' => 'chat_template', 'type' => 'template', 'templateName' => $t->name, 'templateLanguage' => 'pt_BR', 'body' => 'Olá, Ana! Seu boleto está pronto.', 'status' => 'sent']);
+        $sa = $this->createSuperAdmin();
+        $item = collect($sa['client']->get("/superadmin/support/conversations/{$c->id}")->assertOk()->json('items'))->firstWhere('template', $t->name);
+        $this->assertSame(['Equipe Orvya', 'Ver boleto', 'Ligar'], [$item['interactive']['footer'], $item['interactive']['buttons'][0]['title'], $item['interactive']['buttons'][1]['title']]);
+    }
+
+    public function test_mensagem_nao_suportada_guarda_o_tipo_e_explica_por_que_nao_aparece(): void
+    {
+        $m = $this->inbound('wamid.U1', ['type' => 'unsupported', 'unsupported' => ['type' => 'interactive'], 'errors' => [['code' => 131051, 'title' => 'Message type unknown']]]);
+        $this->assertEquals(['unsupported' => 'interactive', 'code' => '131051'], $m->interactive);
+        $this->assertNull($m->body);
+        $this->inbound('wamid.U2', ['type' => 'unsupported', 'unsupported' => ['type' => 'poll_creation'], 'errors' => [['code' => 131051]]]);
+        $c = $this->conversation();
+        $sa = $this->createSuperAdmin();
+        $items = collect($sa['client']->get("/superadmin/support/conversations/{$c->id}")->assertOk()->json('items'))->keyBy('id');
+        $this->assertSame('Mensagem com botões', $items[$m->id]['unsupported']['label']);
+        $this->assertStringContainsString('outra conta comercial', $items[$m->id]['unsupported']['text']);
+        $this->assertNull($items[$m->id]['interactive'], 'não é resposta por botão');
+        $this->assertSame('Enquete', $items->where('type', 'unsupported')->firstWhere('id', '!=', $m->id)['unsupported']['label']);
     }
 
     public function test_botao_falar_com_a_equipe_e_encerramento_com_a_lista_de_notas(): void

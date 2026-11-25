@@ -30,6 +30,20 @@ class SupportTimelineService
 
     public const VERIFIED_HOURS = 24;
 
+    /**
+     * Mensagem recebida que o canal não repassa (no WhatsApp, `unsupported.type`): o que ela era, para a equipe saber
+     * do que se trata sem ver o conteúdo.
+     */
+    public const UNSUPPORTED_LABELS = [
+        'interactive' => 'Mensagem com botões', 'button' => 'Mensagem com botões', 'list' => 'Mensagem com lista de opções', 'hsm' => 'Mensagem de modelo de empresa',
+        'edit' => 'Mensagem editada', 'poll_creation' => 'Enquete', 'poll_update' => 'Voto em enquete', 'reaction' => 'Reação', 'gif' => 'GIF', 'image' => 'Imagem',
+        'location' => 'Localização', 'media_placeholder' => 'Arquivo', 'group_invite' => 'Convite para grupo', 'order' => 'Pedido', 'product' => 'Produto',
+        'pin' => 'Mensagem fixada', 'keep_in_chat' => 'Mensagem mantida na conversa', 'link_preview' => 'Link com prévia',
+    ];
+
+    /** @var array<string, array<string, mixed>|null> botões dos modelos já consultados nesta leitura (nome|idioma) */
+    private array $templateCache = [];
+
     public function __construct(private SupportChannels $channels, private SupportSettings $settings) {}
 
     // ---------------------------------------------------------------- lista
@@ -280,9 +294,13 @@ class SupportTimelineService
             return $base + [
                 'kind' => 'in',
                 'order' => 0,
-                'interactive' => $interactive ? ['id' => $interactive['id'] ?? null, 'title' => $interactive['title'] ?? null] : null,
+                'interactive' => $interactive && (isset($interactive['id']) || isset($interactive['title'])) ? ['id' => $interactive['id'] ?? null, 'title' => $interactive['title'] ?? null] : null,
+                'unsupported' => $m->type === 'unsupported' ? self::unsupported($interactive) : null,
                 'intent' => self::INTENT_LABELS[$m->intent ?? ''] ?? null,
             ];
+        }
+        if ($m->type === 'template' && ($interactive['type'] ?? null) !== 'template' && $m->templateName) {
+            $interactive = $this->templateExtras($c, $m->templateName, $m->templateLanguage);
         }
         $label = match ($m->author) {
             'TEAM' => $m->senderId ? ($names[$m->senderId] ?? 'Equipe') : 'Equipe',
@@ -300,12 +318,45 @@ class SupportTimelineService
             'author' => $m->author,
             'label' => $label,
             'template' => $m->templateName,
-            'interactive' => $interactive ? array_filter(['type' => $interactive['type'] ?? null, 'buttons' => $interactive['buttons'] ?? null, 'button' => $interactive['button'] ?? null, 'rows' => $interactive['rows'] ?? null], static fn ($v) => $v !== null) : null,
+            'interactive' => $interactive ? array_filter(['type' => $interactive['type'] ?? null, 'buttons' => $interactive['buttons'] ?? null, 'button' => $interactive['button'] ?? null, 'rows' => $interactive['rows'] ?? null, 'media' => $interactive['media'] ?? null, 'footer' => $interactive['footer'] ?? null], static fn ($v) => $v !== null) : null,
             'status' => $m->status,
             'statusLabel' => self::STATUS_LABELS[$m->status ?? ''] ?? $m->status,
             'error' => $m->error,
             'pricing' => $m->pricingCategory || $m->billable !== null ? ['category' => $m->pricingCategory, 'billable' => $m->billable] : null,
         ];
+    }
+
+    /**
+     * O que se sabe da mensagem não suportada: o tipo informado pelo canal e a explicação de por que o conteúdo não
+     * aparece.
+     *
+     * @param  array<string, mixed>|null  $info  `interactive` gravado (unsupported e code)
+     * @return array{label: string, text: string}
+     */
+    private static function unsupported(?array $info): array
+    {
+        $kind = is_string($info['unsupported'] ?? null) ? $info['unsupported'] : '';
+        if (($info['code'] ?? null) === '131060') {
+            return ['label' => 'Mensagem indisponível', 'text' => 'O WhatsApp ainda não liberou esta mensagem para o Atendimento. Peça para a pessoa enviar de novo.'];
+        }
+        $label = self::UNSUPPORTED_LABELS[$kind] ?? SupportMedia::TYPE_LABELS['unsupported'];
+        $business = in_array($kind, ['interactive', 'button', 'list', 'hsm'], true);
+
+        return ['label' => $label, 'text' => $business
+            ? 'Mensagem de modelo ou com botões enviada por outra conta comercial. O WhatsApp não repassa o texto, os botões nem os links desse tipo de mensagem ao Atendimento.'
+            : 'O WhatsApp não repassa o conteúdo deste tipo de mensagem ao Atendimento.'];
+    }
+
+    /** @return array<string, mixed>|null cabeçalho, rodapé e botões do modelo de uma mensagem gravada sem eles */
+    private function templateExtras(SupportConversation $c, string $name, ?string $language): ?array
+    {
+        $key = $c->channel.'|'.$name.'|'.$language;
+        if (! array_key_exists($key, $this->templateCache)) {
+            $channel = $this->channels->has($c->channel) ? $this->channels->get($c->channel) : null;
+            $this->templateCache[$key] = $channel instanceof SupportTemplateChannel ? $channel->sentTemplate($name, $language) : null;
+        }
+
+        return $this->templateCache[$key];
     }
 
     /** @return array<string, mixed>|null arquivo ou localização de uma mensagem, para a tela */

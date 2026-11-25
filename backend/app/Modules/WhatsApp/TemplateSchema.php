@@ -253,6 +253,62 @@ final class TemplateSchema
     }
 
     /**
+     * O que o modelo enviado mostra além do texto (guardado em `interactive` da mensagem): o arquivo do cabeçalho, o
+     * rodapé e os botões, com o link já completo, o telefone e o código do cupom. Sem `values` (mensagem antiga), o
+     * link com variável fica sem endereço. O código de verificação nunca é guardado.
+     *
+     * @param  array<string, string>|null  $values  campos preenchidos no envio (`button.<n>` completa o link e o cupom)
+     * @return array{type: 'template', media?: string, footer?: string, buttons?: list<array{kind: string, title: string, url?: string, phone?: string, code?: string}>}
+     */
+    public static function sent(WhatsAppTemplate $t, ?array $values = null): array
+    {
+        $header = self::component($t, 'HEADER');
+        $format = $header ? strtoupper((string) ($header['format'] ?? 'TEXT')) : 'TEXT';
+        $footer = trim((string) (self::component($t, 'FOOTER')['text'] ?? ''));
+        $buttons = [];
+        foreach (array_values((array) (self::component($t, 'BUTTONS')['buttons'] ?? [])) as $i => $b) {
+            if (! is_array($b)) {
+                continue;
+            }
+            $type = strtoupper((string) ($b['type'] ?? ''));
+            $title = mb_substr(trim((string) ($b['text'] ?? '')), 0, 60);
+            $value = trim((string) ($values["button.{$i}"] ?? ''));
+            $button = match ($type) {
+                'URL' => ['kind' => 'url', 'title' => $title !== '' ? $title : 'Abrir link'] + self::buttonUrl((string) ($b['url'] ?? ''), $value),
+                'PHONE_NUMBER' => ['kind' => 'phone', 'title' => $title !== '' ? $title : 'Ligar'] + (is_string($b['phone_number'] ?? null) && $b['phone_number'] !== '' ? ['phone' => mb_substr($b['phone_number'], 0, 30)] : []),
+                'COPY_CODE' => ['kind' => 'copy', 'title' => TemplateBuilder::COPY_CODE_TEXT] + ($value !== '' && $t->category !== 'AUTHENTICATION' ? ['code' => mb_substr($value, 0, TemplateBuilder::COUPON_MAX)] : []),
+                'OTP' => ['kind' => 'copy', 'title' => TemplateBuilder::COPY_CODE_TEXT],
+                'QUICK_REPLY' => ['kind' => 'reply', 'title' => $title],
+                default => $title !== '' ? ['kind' => 'other', 'title' => $title] : null,
+            };
+            if ($button) {
+                $buttons[] = $button;
+            }
+        }
+
+        return array_filter([
+            'type' => 'template',
+            'media' => in_array($format, ['IMAGE', 'VIDEO', 'DOCUMENT', 'LOCATION'], true) ? strtolower($format) : null,
+            'footer' => $footer !== '' ? mb_substr($footer, 0, 60) : null,
+            'buttons' => $buttons ?: null,
+        ], static fn ($v) => $v !== null);
+    }
+
+    /** @return array{url?: string} endereço do botão de link (com a variável completada), só http(s) */
+    private static function buttonUrl(string $url, string $value): array
+    {
+        if (str_contains($url, '{{')) {
+            if ($value === '') {
+                return [];
+            }
+            // A Meta completa o link com o valor como veio no envio.
+            $url = (string) preg_replace_callback('/\{\{\s*[a-z0-9_]+\s*\}\}/i', static fn () => $value, $url);
+        }
+
+        return preg_match('#^https?://[^\s<>"]+$#i', $url) && mb_strlen($url) <= 2000 ? ['url' => $url] : [];
+    }
+
+    /**
      * Texto de exemplo do modelo com as variáveis trocadas pelos exemplos (prévia nas telas).
      *
      * @return array{header: string|null, media: string|null, body: string, footer: string|null, buttons: list<array{type: string, text: string, url?: string}>}

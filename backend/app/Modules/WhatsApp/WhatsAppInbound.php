@@ -149,12 +149,31 @@ class WhatsAppInbound
     }
 
     /**
-     * Botão de modelo (`button`: payload e texto) ou de mensagem interativa (`button_reply`/`list_reply`: id e título).
+     * Mensagem que a Cloud API não repassa (`unsupported`): a Meta manda só o tipo (`unsupported.type`: interactive,
+     * button, list, hsm, edit, poll_creation…) e o código do erro (131051 tipo não suportado; 131060 indisponível), sem o
+     * conteúdo. É o que chega, por exemplo, quando outra empresa envia um modelo ou mensagem com botões para o número.
      *
-     * @return array{type: string, id: string|null, title: string|null}|null
+     * @return array{unsupported: string|null, code: string|null}
+     */
+    private static function unsupported(array $msg): array
+    {
+        $kind = $msg['unsupported']['type'] ?? null;
+        $code = $msg['errors'][0]['code'] ?? null;
+
+        return ['unsupported' => is_string($kind) && $kind !== '' ? mb_substr($kind, 0, 30) : null, 'code' => is_scalar($code) ? mb_substr((string) $code, 0, 10) : null];
+    }
+
+    /**
+     * Botão de modelo (`button`: payload e texto) ou de mensagem interativa (`button_reply`/`list_reply`: id e título);
+     * na mensagem não suportada, o tipo que a Meta informa.
+     *
+     * @return array<string, string|null>|null
      */
     private function interactive(string $type, array $msg): ?array
     {
+        if ($type === 'unsupported') {
+            return self::unsupported($msg);
+        }
         if ($type === 'button' && is_array($msg['button'] ?? null)) {
             return ['type' => 'button', 'id' => is_string($msg['button']['payload'] ?? null) ? mb_substr($msg['button']['payload'], 0, 256) : null, 'title' => is_string($msg['button']['text'] ?? null) ? mb_substr($msg['button']['text'], 0, 60) : null];
         }

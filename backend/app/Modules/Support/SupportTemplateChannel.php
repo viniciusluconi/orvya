@@ -46,6 +46,14 @@ interface SupportTemplateChannel extends SupportChannel
     public function namedTemplate(string $name): ?array;
 
     /**
+     * Cabeçalho com arquivo, rodapé e botões de um modelo pelo nome e idioma, para mostrar na conversa as mensagens
+     * de modelo gravadas antes de o envio guardar esses dados (link com variável fica sem endereço). Null: não existe.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function sentTemplate(string $name, ?string $language): ?array;
+
+    /**
      * Mensagem automática: modelo aprovado (Utilidade ou Marketing) pelo nome, com os valores por variável (nome,
      * escritorio, valor, vencimento, data) e o payload de cada botão de resposta rápida (índice => payload). Lança
      * AppError (422) quando o modelo não está aprovado ou falta um valor.

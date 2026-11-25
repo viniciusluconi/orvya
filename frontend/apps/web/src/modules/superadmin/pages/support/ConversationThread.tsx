@@ -6,6 +6,7 @@ import { dateTime } from '@/lib/format';
 import { officePath, userPath } from '../../paths';
 import { useSaPerms } from '../../ui';
 import { Composer, type ComposerHandle } from './Composer';
+import { MessageButtons, TEMPLATE_MEDIA } from './MessageButtons';
 import { MessageMedia } from './MessageMedia';
 import { formatPhone } from '@/modules/supportChat/chat';
 import { CHANNELS, SITE_CHAT_ACCOUNT, avatarName, chatDay, chatTime, firstName, modeBadge, sameDay, type OutItem, type QuickReply, type SupportItem, type SupportThread } from './types';
@@ -35,8 +36,8 @@ interface ThreadProps {
   onDeleteContact: () => void;
 }
 
-const STATUS_ICON: Record<NonNullable<OutItem['status']>, IconName> = { queued: 'schedule', accepted: 'check', sent: 'check', delivered: 'done_all', read: 'done_all', failed: 'error' };
-const AUTHOR_ICON: Record<OutItem['author'], IconName> = { TEAM: 'support_agent', AI: 'auto_awesome', SYSTEM: 'bolt' };
+const STATUS_ICON: Record<NonNullable<OutItem['status']>, IconName> = { queued: 'clock', accepted: 'check', sent: 'check', delivered: 'check-double', read: 'check-double', failed: 'exclamation-circle' };
+const AUTHOR_ICON: Record<OutItem['author'], IconName> = { TEAM: 'user-headset', AI: 'sparkles', SYSTEM: 'bolt' };
 
 /**
  * Conversa aberta: quem é (contato, cadastro, escritórios, identidade confirmada), o canal, quem atende (Assumir,
@@ -151,12 +152,12 @@ export function ConversationThread(props: ThreadProps) {
     >
       {dragging && <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center border-2 border-dashed border-primary bg-background/80 text-base">Solte o arquivo para enviar</div>}
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-3">
-        <IconButton label="Voltar para as conversas" className="lg:hidden" onClick={props.onBack}><Icon name="arrow_back" aria-hidden /></IconButton>
+        <IconButton label="Voltar para as conversas" className="lg:hidden" onClick={props.onBack}><Icon name="arrow-left" aria-hidden /></IconButton>
         <Avatar name={avatarName(c.title)} />
         <div className="min-w-36 flex-1">
           <p className="m-0 flex items-center gap-1">
             <span className="truncate font-normal" title={c.title}>{c.title}</span>
-            {canReply && <IconButton label={c.contact?.saved ? 'Editar contato' : 'Salvar contato'} onClick={editContact}><Icon name={c.contact?.saved ? 'person_edit' : 'person_add'} aria-hidden /></IconButton>}
+            {canReply && <IconButton label={c.contact?.saved ? 'Editar contato' : 'Salvar contato'} onClick={editContact}><Icon name={c.contact?.saved ? 'user-edit' : 'user-plus'} aria-hidden /></IconButton>}
           </p>
           <p className="m-0 truncate text-xs text-muted-foreground">
             {contactLine}
@@ -167,7 +168,7 @@ export function ConversationThread(props: ThreadProps) {
         {c.rating && <span className="inline-flex items-center gap-0.5 text-sm" title="Nota do último atendimento"><Icon name="star" filled size="xs" className="text-priority-gold" aria-hidden />{c.rating}</span>}
         {c.closed && c.hasInbound ? <Badge>Atendimento encerrado</Badge> : <Badge tone={badge.tone}>{badge.label}</Badge>}
         {canReply && (c.mode === 'AI'
-          ? <Button size="sm" loading={busy === 'take'} onClick={props.onTake}><Icon name="support_agent" aria-hidden />Assumir conversa</Button>
+          ? <Button size="sm" loading={busy === 'take'} onClick={props.onTake}><Icon name="user-headset" aria-hidden />Assumir conversa</Button>
           : <Button size="sm" variant="outline" loading={busy === 'release'} onClick={props.onRelease}><Icon name="undo" aria-hidden />Devolver</Button>)}
         <RowMenu items={menu} label={`Mais ações para ${c.title}`} />
       </header>
@@ -176,22 +177,22 @@ export function ConversationThread(props: ThreadProps) {
         <span className="inline-flex items-center gap-1"><Icon name={channel.icon} size="xs" aria-hidden />{channel.label}</span>
         {site && (
           <>
-            {fromApp && <span className="inline-flex items-center gap-1"><Icon name="desktop_windows" size="xs" aria-hidden />Pelo app</span>}
-            <span className="inline-flex items-start gap-1"><Icon name="mail" size="xs" aria-hidden /><span>{fromApp ? 'E-mail da conta logada no app' : 'E-mail informado no chat, sem confirmação'}</span></span>
-            {c.site?.account && SITE_CHAT_ACCOUNT[c.site.account] && <span className="inline-flex items-center gap-1"><Icon name="badge" size="xs" aria-hidden />{SITE_CHAT_ACCOUNT[c.site.account]}</span>}
-            {sitePhone && <span className="inline-flex items-center gap-1"><Icon name="call" size="xs" aria-hidden /><span>Telefone informado no chat: <span className="text-foreground tabular-nums">{sitePhone}</span></span></span>}
+            {fromApp && <span className="inline-flex items-center gap-1"><Icon name="desktop" size="xs" aria-hidden />Pelo app</span>}
+            <span className="inline-flex items-start gap-1"><Icon name="envelope" size="xs" aria-hidden /><span>{fromApp ? 'E-mail da conta logada no app' : 'E-mail informado no chat, sem confirmação'}</span></span>
+            {c.site?.account && SITE_CHAT_ACCOUNT[c.site.account] && <span className="inline-flex items-center gap-1"><Icon name="id-card" size="xs" aria-hidden />{SITE_CHAT_ACCOUNT[c.site.account]}</span>}
+            {sitePhone && <span className="inline-flex items-center gap-1"><Icon name="phone" size="xs" aria-hidden /><span>Telefone informado no chat: <span className="text-foreground tabular-nums">{sitePhone}</span></span></span>}
             {c.site?.page && <span className="inline-flex items-start gap-1"><Icon name="link" size="xs" aria-hidden /><span>Começou na página <span className="break-all text-foreground">{c.site.page}</span></span></span>}
             <span className="inline-flex items-center gap-1">
-              <Icon name={c.site?.present ? 'visibility' : 'visibility_off'} size="xs" aria-hidden />
+              <Icon name={c.site?.present ? 'eye' : 'eye-slash'} size="xs" aria-hidden />
               {c.site?.present ? 'Com o chat aberto agora' : 'Com o chat fechado (sem consulta há 2 min)'}
             </span>
           </>
         )}
         {c.verifiedUser
-          ? <span className="inline-flex items-center gap-1 text-success"><Icon name="verified_user" filled size="xs" aria-hidden />Identidade confirmada: {c.verifiedUser.name} · {c.verifiedUser.email}</span>
+          ? <span className="inline-flex items-center gap-1 text-success"><Icon name="shield-check" filled size="xs" aria-hidden />Identidade confirmada: {c.verifiedUser.name} · {c.verifiedUser.email}</span>
           : c.user && (
             <span className="inline-flex items-start gap-1">
-              <Icon name="person" size="xs" aria-hidden />
+              <Icon name="user" size="xs" aria-hidden />
               {/* No site, a conta só se liga pelo código no e-mail: passadas 24 h, a identidade precisa de um código novo. Pelo
                   app, é a conta da sessão. */}
               <span>{site ? 'Conta de ' : 'Celular do cadastro de '}{perms.canClients ? <Link to={userPath(c.user.id)}>{c.user.name}</Link> : c.user.name}{fromApp ? ' (logada no app)' : site ? ' (confirmada pelo código há mais de 24 h)' : ' (identidade não confirmada)'}</span>
@@ -199,12 +200,12 @@ export function ConversationThread(props: ThreadProps) {
           )}
         {c.user?.tenants.filter((t) => !t.portal).map((t) => (
           <span key={t.id} className="inline-flex items-center gap-1">
-            <Icon name="apartment" size="xs" aria-hidden />
+            <Icon name="building" size="xs" aria-hidden />
             {perms.canClients ? <Link to={officePath(t.id)}>{t.name}</Link> : t.name}
           </span>
         ))}
-        {c.portal.length > 0 && <span className="inline-flex items-start gap-1"><Icon name="person" size="xs" aria-hidden /><span>Cliente do portal de {c.portal.join(', ')}: o atendimento sobre processos é com o escritório</span></span>}
-        {windowText && <span className="inline-flex items-start gap-1"><Icon name="schedule" size="xs" aria-hidden /><span>{windowText}</span></span>}
+        {c.portal.length > 0 && <span className="inline-flex items-start gap-1"><Icon name="user" size="xs" aria-hidden /><span>Cliente do portal de {c.portal.join(', ')}: o atendimento sobre processos é com o escritório</span></span>}
+        {windowText && <span className="inline-flex items-start gap-1"><Icon name="clock" size="xs" aria-hidden /><span>{windowText}</span></span>}
       </div>
 
       {c.mode === 'HUMAN' && !c.assignee && c.handoffReason && <Banner tone="warning" title="Aguardando a equipe" className="mx-4 mt-3">{c.handoffReason}</Banner>}
@@ -230,9 +231,9 @@ export function ConversationThread(props: ThreadProps) {
                 onSend={props.onSend} onMedia={props.onMedia} onTemplate={props.onTemplate} onReplies={props.onReplies} onTyping={props.onTyping} />
             : (
               <div className="flex flex-wrap items-center gap-3 rounded-md bg-card px-4 py-3 shadow-sm">
-                <Icon name="schedule" size="md" className="text-muted-foreground" aria-hidden />
+                <Icon name="clock" size="md" className="text-muted-foreground" aria-hidden />
                 <p className="m-0 min-w-48 flex-1 text-sm text-muted-foreground">{blocked}</p>
-                {c.capabilities.templates && c.channelReady && <Button size="sm" onClick={props.onTemplate}><Icon name="send" aria-hidden />Enviar modelo</Button>}
+                {c.capabilities.templates && c.channelReady && <Button size="sm" onClick={props.onTemplate}><Icon name="paper-plane" aria-hidden />Enviar modelo</Button>}
               </div>
             )}
       </footer>
@@ -275,12 +276,18 @@ function Item({ item: it, newDay, starts }: { item: SupportItem; newDay: boolean
                   <Icon name={AUTHOR_ICON[it.author]} size="xs" aria-hidden />{it.label}{it.template && <> · modelo {it.template}</>}
                 </p>
               )}
-              {it.kind === 'in' && (it.intent || (it.typeLabel && !it.media)) && <p className="m-0 text-[13px] leading-[22px] font-medium text-muted-foreground">{it.intent ?? it.typeLabel}</p>}
+              {it.kind === 'in' && (it.intent || it.unsupported || it.interactive?.title || (it.typeLabel && !it.media)) && (
+                <p className="m-0 flex items-center gap-1 text-[13px] leading-[22px] font-medium text-muted-foreground">
+                  {!it.intent && !it.unsupported && it.interactive?.title && <Icon name="undo" size="xs" aria-hidden />}
+                  {it.intent ?? it.unsupported?.label ?? (it.interactive?.title ? 'Resposta pelo botão' : it.typeLabel)}
+                </p>
+              )}
+              {it.kind === 'out' && it.interactive?.media && TEMPLATE_MEDIA[it.interactive.media] && <p className="m-0 mb-1 flex items-center gap-1.5 text-xs text-muted-foreground italic"><Icon name={it.interactive.media === 'location' ? 'map-marker-alt' : 'file-alt'} size="xs" aria-hidden />{TEMPLATE_MEDIA[it.interactive.media]}</p>}
               {it.media && <MessageMedia media={it.media} />}
               <div className="flow-root break-words text-foreground">
                 {it.text
                   ? <span><WaText text={it.text} links /></span>
-                  : !it.media && <span className="text-muted-foreground italic">{it.kind === 'out' ? (it.template ? `Modelo ${it.template}` : 'Sem texto') : it.typeLabel ? `${it.typeLabel} sem visualização no Atendimento.` : 'Mensagem sem texto.'}</span>}
+                  : !it.media && <span className="text-muted-foreground italic">{it.kind === 'out' ? (it.template ? `Modelo ${it.template}` : 'Sem texto') : it.unsupported ? it.unsupported.text : it.typeLabel ? `${it.typeLabel} sem visualização no Atendimento.` : 'Mensagem sem texto.'}</span>}
                 <span className="float-right mt-2 -mb-1 ml-2.5 flex h-[15px] items-center gap-[3px] text-[11px] leading-[15px] whitespace-nowrap text-muted-foreground">
                   {chatTime(it.at)}
                   {it.kind === 'out' && it.status && (
@@ -290,16 +297,9 @@ function Item({ item: it, newDay, starts }: { item: SupportItem; newDay: boolean
                   )}
                 </span>
               </div>
+              {it.kind === 'out' && it.interactive?.footer && <p className="m-0 mt-0.5 text-xs text-muted-foreground">{it.interactive.footer}</p>}
               {it.kind === 'out' && it.error && <p className={cn('m-0 mt-1 text-xs', it.status === 'failed' ? 'text-destructive' : 'text-warning-soft-foreground')}>{it.status === 'failed' ? `${it.statusLabel}: ` : ''}{it.error}</p>}
-              {it.kind === 'out' && it.interactive && (
-                <div className="-mr-[7px] -mb-2 -ml-[9px] mt-1.5 divide-y divide-border border-t border-border">
-                  {(it.interactive.type === 'button' ? (it.interactive.buttons ?? []).map((b) => b.title) : [it.interactive.button ?? 'Escolher']).map((title) => (
-                    <span key={title} className="flex items-center justify-center gap-1.5 px-3 py-2 text-center text-sm font-medium text-primary-text">
-                      {it.interactive?.type === 'list' && <Icon name="format_list_bulleted" size="xs" aria-hidden />}{title}
-                    </span>
-                  ))}
-                </div>
-              )}
+              {it.kind === 'out' && it.interactive && (it.interactive.type === 'list' || !!it.interactive.buttons?.length) && <MessageButtons interactive={it.interactive} />}
             </div>
           </div>
         )}

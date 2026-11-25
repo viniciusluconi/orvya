@@ -16,13 +16,13 @@ export function MessageMedia({ media }: { media: ItemMedia }) {
   if (media.type === 'location') {
     return (
       <a href={media.url ?? undefined} target="_blank" rel="noopener noreferrer" className="mb-1 flex items-center gap-2 rounded-md bg-muted px-3 py-2.5 text-sm font-medium text-primary-text no-underline hover:underline">
-        <Icon name="location_on" size="md" aria-hidden />{media.name ? `${media.name} · ` : ''}Abrir no mapa<Icon name="open_in_new" size="xs" aria-hidden />
+        <Icon name="map-marker-alt" size="md" aria-hidden />{media.name ? `${media.name} · ` : ''}Abrir no mapa<Icon name="external-link" size="xs" aria-hidden />
       </a>
     );
   }
   const url = failed || !media.url ? null : fileUrl(media.url);
   if (!url) {
-    return <p className="m-0 mb-1 flex items-center gap-1.5 text-sm text-muted-foreground italic"><Icon name="description" aria-hidden />{LABELS[media.type]} indisponível{!failed && media.error ? `: ${media.error}` : ''}</p>;
+    return <p className="m-0 mb-1 flex items-center gap-1.5 text-sm text-muted-foreground italic"><Icon name="file-alt" aria-hidden />{LABELS[media.type]} indisponível{!failed && media.error ? `: ${media.error}` : ''}</p>;
   }
   if (media.type === 'image' || media.type === 'sticker') {
     return (
@@ -35,7 +35,7 @@ export function MessageMedia({ media }: { media: ItemMedia }) {
   if (media.type === 'audio') {
     return (
       <div className="mb-1">
-        {media.voice && <p className="m-0 mb-1 flex items-center gap-1 text-xs text-muted-foreground"><Icon name="mic" size="xs" aria-hidden />Mensagem de voz</p>}
+        {media.voice && <p className="m-0 mb-1 flex items-center gap-1 text-xs text-muted-foreground"><Icon name="microphone" size="xs" aria-hidden />Mensagem de voz</p>}
         <audio src={url} controls preload="none" onError={() => setFailed(true)} className="block w-72 max-w-full" />
       </div>
     );
@@ -43,7 +43,7 @@ export function MessageMedia({ media }: { media: ItemMedia }) {
   const ext = (media.name ?? '').includes('.') ? (media.name ?? '').split('.').pop() : (media.mime ?? '').split('/').pop();
   return (
     <div className="mb-1 flex min-w-56 items-center gap-3 rounded-md bg-muted py-2 pr-2 pl-3">
-      <Icon name="description" size="xl" aria-hidden />
+      <Icon name="file-alt" size="xl" aria-hidden />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium">{media.name ?? 'Documento'}</span>
         <span className="block text-xs text-muted-foreground">{[ext?.toUpperCase().slice(0, 5), media.size ? bytes(media.size) : null].filter(Boolean).join(' · ')}</span>

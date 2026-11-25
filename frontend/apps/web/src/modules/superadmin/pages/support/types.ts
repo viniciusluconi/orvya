@@ -18,9 +18,9 @@ export const SITE_CHAT_ACCOUNT: Record<SiteChatAccount, string> = {
 
 /** Ícone de cada canal: um mapa só de nomes de ícone, conferido pela varredura do mapa de ícones. */
 const CHANNEL_ICON: Record<SupportChannelKey, IconName> = {
-  WHATSAPP: 'chat_bubble',
-  SITE: 'travel_explore',
-  APP: 'desktop_windows',
+  WHATSAPP: 'comment-alt',
+  SITE: 'globe',
+  APP: 'desktop',
 };
 
 /** Canal da conversa como a lista e a conversa mostram (ícone e nome). */
@@ -88,7 +88,7 @@ export interface SupportDetail extends SupportRow {
     email: string;
     active: boolean;
     phoneVerified: boolean;
-    link: 'PHONE_MATCH' | 'VERIFIED' | null;
+    link: 'PHONE_MATCH' | 'VERIFIED' | 'APP' | null;
     tenants: { id: string; name: string | null; status: string | null; profile: string; isAdmin: boolean; portal: boolean }[];
   } | null;
   verifiedUser: { id: string; name: string; email: string; at: string } | null;
@@ -131,7 +131,10 @@ export interface InItem extends ItemBase {
   typeLabel: string | null;
   text: string | null;
   media: ItemMedia | null;
+  /** Resposta tocando um botão (de modelo, de mensagem com botões ou da lista). */
   interactive: { id: string | null; title: string | null } | null;
+  /** Mensagem que o canal não repassa: o que ela era e por que o conteúdo não aparece. */
+  unsupported?: { label: string; text: string } | null;
   intent: string | null;
 }
 
@@ -145,11 +148,28 @@ export interface OutItem extends ItemBase {
   author: 'TEAM' | 'AI' | 'SYSTEM';
   label: string;
   template: string | null;
-  interactive: { type: 'button' | 'list'; buttons?: { id: string; title: string }[]; button?: string; rows?: { id: string; title: string; description?: string }[] } | null;
+  interactive: OutInteractive | null;
   status: 'queued' | 'accepted' | 'sent' | 'delivered' | 'read' | 'failed' | null;
   statusLabel: string | null;
   error: string | null;
   pricing: { category: string | null; billable: boolean | null } | null;
+}
+
+/**
+ * Botão de uma mensagem enviada. Nas com botões e na lista, `id` e o título (a pessoa toca no WhatsApp); no modelo,
+ * `kind`: url (link já completo), phone, copy (código do cupom), reply (resposta rápida).
+ */
+export interface OutButton { id?: string; title: string; kind?: 'url' | 'phone' | 'copy' | 'reply' | 'other'; url?: string; phone?: string; code?: string }
+
+export interface OutInteractive {
+  type: 'button' | 'list' | 'template';
+  buttons?: OutButton[];
+  /** Lista: o texto do botão que abre as opções. */
+  button?: string;
+  rows?: { id: string; title: string; description?: string }[];
+  /** Modelo: arquivo do cabeçalho (image, video, document, location) e rodapé. */
+  media?: string;
+  footer?: string;
 }
 
 export interface EventItem extends ItemBase { kind: 'event'; action: string; text: string }

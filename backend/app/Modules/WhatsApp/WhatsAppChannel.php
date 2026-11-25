@@ -343,7 +343,7 @@ class WhatsAppChannel implements SupportTemplateChannel
     public function sendTemplate(SupportConversation $c, string $templateId, array $values, array $meta): SupportMessage
     {
         [$t, $filled] = $this->prepare($c, $templateId, $values);
-        $m = $this->record($c, $meta, ['type' => 'template', 'templateName' => $t->name, 'templateLanguage' => $t->language, 'body' => TemplateSchema::render($t, $filled)]);
+        $m = $this->record($c, $meta, ['type' => 'template', 'templateName' => $t->name, 'templateLanguage' => $t->language, 'body' => TemplateSchema::render($t, $filled), 'interactive' => TemplateSchema::sent($t, $filled)]);
         $to = self::target($c);
         $client = $this->settings->client();
         try {
@@ -382,6 +382,14 @@ class WhatsAppChannel implements SupportTemplateChannel
         ];
     }
 
+    public function sentTemplate(string $name, ?string $language): ?array
+    {
+        $q = WhatsAppTemplate::admin()->where('name', $name);
+        $t = ($language ? (clone $q)->where('language', $language)->first() : null) ?? $q->orderByRaw("CASE WHEN \"language\" = 'pt_BR' THEN 0 ELSE 1 END")->first();
+
+        return $t ? TemplateSchema::sent($t) : null;
+    }
+
     /**
      * Aviso automático: o modelo aprovado pelo nome, com cada parâmetro preenchido pela variável que ele representa
      * (a correspondência guardada ao criar o modelo) e os payloads dos botões de resposta rápida. Para quem nunca
@@ -409,7 +417,7 @@ class WhatsAppChannel implements SupportTemplateChannel
             }
             $filled[$p['key']] = $value;
         }
-        $m = $this->record($c, $meta, ['type' => 'template', 'templateName' => $t->name, 'templateLanguage' => $t->language, 'body' => TemplateSchema::render($t, $filled)], $c->lastInboundAt !== null);
+        $m = $this->record($c, $meta, ['type' => 'template', 'templateName' => $t->name, 'templateLanguage' => $t->language, 'body' => TemplateSchema::render($t, $filled), 'interactive' => TemplateSchema::sent($t, $filled)], $c->lastInboundAt !== null);
         $client = $this->settings->client();
         try {
             $this->accepted($m, $client, $client->sendTemplate((string) self::target($c), $t->name, $t->language, TemplateSchema::components($t, $filled, $payloads), 'orvya:'.$m->id, $c->phoneNumberId));

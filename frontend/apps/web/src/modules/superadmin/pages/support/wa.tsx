@@ -54,15 +54,15 @@ export function WaPreview({ preview, auth = false, sender, compact = false }: { 
       {sender && <p className="m-0 mb-3 flex justify-center"><span className="rounded-md bg-chat-incoming px-3 py-[5px] text-xs leading-4 text-muted-foreground shadow-sm">{sender}</span></p>}
       <div className="max-w-[340px]">
         <div className="rounded-md rounded-tl-none bg-chat-incoming px-3 pt-2 pb-1.5 shadow-sm">
-          {preview.media && <p className="m-0 mb-2 flex items-center gap-2 rounded-sm bg-muted px-3 py-6 text-sm text-muted-foreground"><Icon name="description" aria-hidden />Cabeçalho com {preview.media === 'image' ? 'imagem' : preview.media === 'video' ? 'vídeo' : 'documento'}</p>}
+          {preview.media && <p className="m-0 mb-2 flex items-center gap-2 rounded-sm bg-muted px-3 py-6 text-sm text-muted-foreground"><Icon name="file-alt" aria-hidden />Cabeçalho com {preview.media === 'image' ? 'imagem' : preview.media === 'video' ? 'vídeo' : 'documento'}</p>}
           {preview.header && <p className="m-0 mb-1 text-sm font-normal break-words">{preview.header}</p>}
           {preview.body ? <p className="m-0 text-sm leading-5 break-words text-foreground"><WaText text={preview.body} /></p> : <p className="m-0 text-sm text-muted-foreground italic">Escreva o texto da mensagem…</p>}
           {preview.footer && <p className="m-0 mt-1 text-xs text-muted-foreground">{preview.footer}</p>}
-          <p className="m-0 mt-0.5 flex items-center justify-end gap-1 text-[11px] text-muted-foreground">10:24<Icon name="done_all" size="xs" className="text-primary" aria-hidden /></p>
+          <p className="m-0 mt-0.5 flex items-center justify-end gap-1 text-[11px] text-muted-foreground">10:24<Icon name="check-double" size="xs" className="text-primary" aria-hidden /></p>
         </div>
         {preview.buttons.map((b, i) => (
           <div key={i} className="mt-0.5 flex items-center justify-center gap-2 rounded-md bg-chat-incoming px-3 py-2 text-sm font-medium text-primary-text shadow-sm">
-            <Icon name={auth || b.type === 'OTP' || b.type === 'COPY_CODE' ? 'content_copy' : b.type === 'QUICK_REPLY' ? 'undo' : 'open_in_new'} aria-hidden />{b.text}
+            <Icon name={auth || b.type === 'OTP' || b.type === 'COPY_CODE' ? 'copy' : b.type === 'QUICK_REPLY' ? 'undo' : 'external-link'} aria-hidden />{b.text}
           </div>
         ))}
       </div>
