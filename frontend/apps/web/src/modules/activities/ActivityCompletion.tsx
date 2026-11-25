@@ -1,7 +1,7 @@
 import { useRequestIntent } from '@/lib/useRequestIntent';
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Field, FileDrop, Modal, Textarea, Banner, useDraftGuard, useToast } from '@orvya/ui';
+import { Button, Field, FileDrop, Modal, ModalActions, Textarea, Banner, useDraftGuard, useToast } from '@orvya/ui';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { api, errorMessage } from '@/lib/api';
 import { UPLOAD_LIMITS, type ActivityType } from '@orvya/shared';
@@ -110,17 +110,17 @@ export function CompletionPromptProvider({ children }: { children: ReactNode }) 
           onClose={() => { if (!saving) dismiss(); }}
           title={`${canceling ? 'Cancelar' : 'Concluir'} ${noun.noun}`}
           description={pending.activity.title} size="narrow"
-          footer={canceling ? <>
-            <Button variant="outline" disabled={saving} onClick={() => { if (pending.direct) dismiss(); else { setMode('complete'); setError(''); } }}>Voltar</Button>
-            <Button variant="destructive" loading={saving} disabled={result.length > MAX_RESULT} onClick={confirm}>{`Cancelar ${noun.noun}`}</Button>
-          </> : <>
+          footer={canceling
+            ? <ModalActions danger cancelLabel="Voltar" cancelDisabled={saving} onCancel={() => { if (pending.direct) dismiss(); else { setMode('complete'); setError(''); } }}
+              confirmLabel={`Cancelar ${noun.noun}`} loading={saving} disabled={result.length > MAX_RESULT} onConfirm={confirm} />
+            : <>
             <Button variant="outline" disabled={saving} onClick={dismiss}>Cancelar</Button>
             <Button variant="outline" disabled={saving} onClick={() => { setMode('cancel'); setError(''); }}>{`Cancelar ${noun.noun}`}</Button>
             <Button variant="default" loading={saving} disabled={result.length > MAX_RESULT} onClick={confirm}>Concluir</Button>
           </>}
         >
           <fieldset disabled={saving} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" aria-busy={saving}>
-            {error && <Banner tone="danger">{error} {canceling ? 'O motivo' : 'O resultado'} e os documentos foram mantidos. Confira o estado da atividade antes de tentar novamente se a conexão foi interrompida.</Banner>}
+            {error && <Banner tone="danger">{error} {canceling ? 'O motivo' : 'O resultado'} e os documentos foram mantidos. Se a conexão caiu, confira a atividade antes de tentar de novo.</Banner>}
             <Field label={canceling ? 'Motivo' : 'Resultado'} hint="Opcional." counter={{ value: result.length, max: MAX_RESULT }} error={result.length > MAX_RESULT ? `Use até ${MAX_RESULT.toLocaleString('pt-BR')} caracteres.` : undefined}>
               <Textarea rows={4} value={result} onChange={(event) => setResult(event.target.value)} placeholder={canceling ? 'Descreva o motivo do cancelamento' : 'Descreva o resultado da atividade'} />
             </Field>

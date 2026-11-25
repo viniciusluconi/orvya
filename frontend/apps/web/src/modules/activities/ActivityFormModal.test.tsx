@@ -28,6 +28,15 @@ function open(kind: 'TASK' | 'EVENT' | 'DEADLINE' | 'HEARING', context: Record<s
   return onClose;
 }
 
+/** Abre a lista do `Select` pelo mouse e escolhe a opção no menu compartilhado, que grava no `<select>`. */
+async function choose(select: HTMLElement, option: string) {
+  fireEvent.pointerDown(select, { button: 0, pointerType: 'mouse' });
+  fireEvent.mouseDown(select, { button: 0 });
+  const menu = await screen.findByRole('menu');
+  fireEvent.click(within(menu).getByRole('menuitemradio', { name: option }));
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+}
+
 it.each([
   ['TASK', 'Título da tarefa'], ['EVENT', 'Título do evento'], ['DEADLINE', 'Título do prazo'], ['HEARING', 'Título da audiência'],
 ] as const)('salva %s com o título escolhido no catálogo', async (type, label) => {
@@ -35,8 +44,7 @@ it.each([
   const select = screen.getByRole('combobox', { name: label });
   await waitFor(() => expect((select as HTMLSelectElement).disabled).toBe(false));
   expect(screen.queryByRole('textbox', { name: label })).toBeNull();
-  fireEvent.click(select);
-  fireEvent.click(screen.getByRole('option', { name: 'Título cadastrado' }));
+  await choose(select, 'Título cadastrado');
   if (type === 'EVENT') {
     // "Até" começa em branco num evento novo e é obrigatório.
     expect((screen.getByRole('textbox', { name: 'Hora de término' }) as HTMLInputElement).value).toBe('');
@@ -61,7 +69,7 @@ it.each([
   expect(closed).toHaveBeenCalled();
 });
 
-it('aguarda o cadastro direto do título antes de salvar a atividade com o item confirmado', async () => {
+it('cadastra o título pelo botão ao lado e só salva a atividade com o item confirmado', async () => {
   const entries = [{ id: 'title-item', type: 'TASK', name: 'Título cadastrado' }];
   const get = vi.mocked(api.get).getMockImplementation()!;
   vi.mocked(api.get).mockImplementation(async (url, ...rest) => url === '/activity-title-items/TASK' ? [...entries] as never : get(url, ...rest));
@@ -72,18 +80,21 @@ it('aguarda o cadastro direto do título antes de salvar a atividade com o item 
   const closed = open('TASK');
   const input = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Título da tarefa' });
   await waitFor(() => expect(input.disabled).toBe(false));
-  fireEvent.click(input);
-  fireEvent.click(screen.getByRole('option', { name: 'Título cadastrado' }));
-  // Pesquisar e cadastrar na lista não substitui o valor selecionado enquanto a API não confirma.
-  fireEvent.click(input);
-  fireEvent.change(screen.getByRole('combobox', { name: 'Título da tarefa' }), { target: { value: 'Conferir documentação' } });
-  fireEvent.click(screen.getByRole('option', { name: 'Cadastrar novo “Conferir documentação”' }));
-  expect((screen.getByRole('button', { name: 'Salvar' }) as HTMLButtonElement).disabled).toBe(true);
-  fireEvent.submit(input.closest('form')!);
+  await choose(input, 'Título cadastrado');
+  // O cadastro pelo "+" não substitui o valor selecionado enquanto a API não confirma.
+  fireEvent.click(screen.getByRole('button', { name: 'Cadastrar novo' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Cadastrar item — Tarefa' });
+  fireEvent.change(within(dialog).getByRole('textbox', { name: 'Título' }), { target: { value: 'Conferir documentação' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/activity-title-items/TASK', { name: 'Conferir documentação', defaultDescription: null }));
+  expect(input.value).toBe('title-item');
+  // Enquanto o cadastro não termina, o formulário da atividade fica atrás do modal: o único "Salvar" alcançável é o dele.
+  expect(screen.getAllByRole('button', { name: 'Salvar' })).toEqual([within(dialog).getByRole('button', { name: 'Salvar' })]);
   expect(api.post).not.toHaveBeenCalledWith('/activities', expect.anything());
   finish();
   await waitFor(() => expect(input.selectedOptions[0].label).toBe('Conferir documentação'));
   expect(input.value).toBe('new-title');
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Cadastrar item — Tarefa' })).toBeNull());
   fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
   await waitFor(() => expect(api.post).toHaveBeenCalledWith('/activities', expect.objectContaining({ titleItemId: 'new-title', title: 'Conferir documentação' })));
   expect(closed).toHaveBeenCalled();
@@ -100,16 +111,13 @@ it.each([
   open(type);
   const select = screen.getByRole('combobox', { name: label });
   await waitFor(() => expect((select as HTMLSelectElement).disabled).toBe(false));
-  fireEvent.click(select);
-  fireEvent.click(await screen.findByRole('option', { name: 'Primeiro' }));
+  await choose(select, 'Primeiro');
   const notes = screen.getByRole('textbox', { name: 'Observações' }) as HTMLTextAreaElement;
   expect(notes.value).toBe('Conferir documentos\nAvisar o cliente');
-  fireEvent.click(select);
-  fireEvent.click(screen.getByRole('option', { name: 'Segundo' }));
+  await choose(select, 'Segundo');
   expect(notes.value).toBe('Preparar audiência');
   fireEvent.change(notes, { target: { value: 'Minha orientação' } });
-  fireEvent.click(select);
-  fireEvent.click(screen.getByRole('option', { name: 'Primeiro' }));
+  await choose(select, 'Primeiro');
   expect(notes.value).toBe('Minha orientação');
 });
 
@@ -126,8 +134,7 @@ it('tarefa nova salva as observações com as quebras de linha', async () => {
   open('TASK');
   const title = await screen.findByRole('combobox', { name: 'Título da tarefa' });
   await waitFor(() => expect((title as HTMLInputElement).disabled).toBe(false));
-  fireEvent.click(title);
-  fireEvent.click(await screen.findByRole('option', { name: 'Título cadastrado' }));
+  await choose(title, 'Título cadastrado');
   fireEvent.change(screen.getByRole('textbox', { name: 'Observações' }), { target: { value: 'Parcela 01\nTel. 9846-4222' } });
   const list = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Lista de tarefas' });
   await waitFor(() => expect(list.selectedOptions[0]?.label).toBe('Minha lista'));
@@ -177,8 +184,7 @@ it('preenche data, hora, modalidade e link detectados no andamento antes de salv
   open('HEARING', { matterId: 'matter', matterLabel: 'Processo', movementId: 'movement', hearingSuggestion });
   const select = screen.getByRole('combobox', { name: 'Título da audiência' });
   await waitFor(() => expect((select as HTMLSelectElement).disabled).toBe(false));
-  fireEvent.click(select);
-  fireEvent.click(screen.getByRole('option', { name: 'Título cadastrado' }));
+  await choose(select, 'Título cadastrado');
   expect((screen.getByRole('textbox', { name: 'Hora de início' }) as HTMLInputElement).value).toBe('14:30');
   fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
   await waitFor(() => expect(api.post).toHaveBeenCalledWith('/activities', expect.objectContaining({
@@ -192,8 +198,7 @@ it('mantém o horário ausente em branco e exige preenchimento em vez de inventa
   open('HEARING', { matterId: 'matter', matterLabel: 'Processo', movementId: 'movement', hearingSuggestion });
   const select = screen.getByRole('combobox', { name: 'Título da audiência' });
   await waitFor(() => expect((select as HTMLSelectElement).disabled).toBe(false));
-  fireEvent.click(select);
-  fireEvent.click(screen.getByRole('option', { name: 'Título cadastrado' }));
+  await choose(select, 'Título cadastrado');
   expect((screen.getByRole('textbox', { name: 'Hora de início' }) as HTMLInputElement).value).toBe('');
   fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
   await screen.findByText('Informe o horário da audiência.');
@@ -236,14 +241,12 @@ it('o quadro do CRM tem a opção "Nenhum", que tira do CRM a atividade que entr
   open('TASK');
   const title = screen.getByRole('combobox', { name: 'Título da tarefa' });
   await waitFor(() => expect((title as HTMLSelectElement).disabled).toBe(false));
-  fireEvent.click(title);
-  fireEvent.click(screen.getByRole('option', { name: 'Título cadastrado' }));
+  await choose(title, 'Título cadastrado');
   // A atividade nova entra em "A Fazer" do quadro padrão.
   const board = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Quadro do CRM' });
   await waitFor(() => expect(board.selectedOptions[0]?.label).toBe('CRM padrão'));
   expect(board.value).toBe('board');
-  fireEvent.click(board);
-  fireEvent.click(screen.getByRole('option', { name: 'Nenhum' }));
+  await choose(board, 'Nenhum');
   // Sem quadro, o campo volta a mostrar "Nenhum" como marcador.
   await waitFor(() => expect(board.value).toBe(''));
   expect(board.selectedOptions[0].label).toBe('Nenhum');

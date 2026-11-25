@@ -50,10 +50,10 @@ export function TitleItemModal({ type, item, initialName, onClose, onSaved }: { 
     <Modal dividers={false} open onClose={requestClose} title={`${item ? 'Editar' : 'Cadastrar'} item — ${ACTIVITY_TYPE_LABEL[type]}`}
       footer={<ModalActions onCancel={requestClose} cancelDisabled={save.isPending} confirmLabel="Salvar" onConfirm={submit} loading={save.isPending} />}>
       <FormStack>
-      <Field label="Título" required htmlFor="title-item-name" error={error} hint={item ? 'A alteração será usada nas próximas seleções. Os títulos das atividades já salvas serão preservados.' : undefined}>
+      <Field label="Título" required htmlFor="title-item-name" error={error} hint={item ? 'As atividades já salvas mantêm o título atual.' : undefined}>
         <TextInput id="title-item-name" value={name} maxLength={500} invalid={!!error} disabled={save.isPending} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (!save.isPending) submit(); } }} />
       </Field>
-      <Field label="Observação padrão" htmlFor="title-item-description" error={descriptionError} hint="Preenchida nas novas atividades deste título. O texto pode ser ajustado antes de salvar; atividades já salvas são preservadas.">
+      <Field label="Observação padrão" htmlFor="title-item-description" error={descriptionError} hint="Preenchida nas novas atividades deste título.">
         <Textarea id="title-item-description" value={defaultDescription} rows={5} maxLength={10000} disabled={save.isPending} aria-invalid={!!descriptionError} onChange={(e) => setDefaultDescription(e.target.value)} />
       </Field>
       </FormStack>

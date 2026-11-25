@@ -183,13 +183,14 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
             <Meta label="Prioridade">
               <PriorityEditor value={a.priority} disabled={!p.canEdit} onChange={(priority) => quick({ priority })} />
             </Meta>
-            <Meta label="Quadro CRM">{a.kanbanColumn ? `${crmText(a.kanbanColumn.board.name)} › ${a.kanbanColumn.name}` : 'Nenhum'}</Meta>
+            <Meta label="Quadro CRM">{a.kanbanColumn ? `${crmText(a.kanbanColumn.board.name)} › ${a.kanbanColumn.name}` : '—'}</Meta>
             <Meta label="Criado por">{name(a.createdById)}</Meta>
             {a.participantIds.length > 0 && <Meta label="Envolvidos">{a.participantIds.map((u) => name(u)).join(', ')}</Meta>}
             {(a.location || a.modality) && <Meta label="Local">{[a.location, a.modality ? MODALITY_LABEL[a.modality as keyof typeof MODALITY_LABEL] : null].filter(Boolean).join(' · ')}</Meta>}
             {(a.courthouse || a.courtRoom) && <Meta label="Fórum">{[a.courthouse, a.courtRoom].filter(Boolean).join(' — ')}</Meta>}
             {a.meetingUrl && <Meta label="Sala virtual"><a href={a.meetingUrl} target="_blank" rel="noopener noreferrer" className="inline-link [overflow-wrap:anywhere]">Acessar sala virtual</a></Meta>}
-            {a.alertAmount && <Meta label="Alerta">{`${a.alertAmount} ${a.alertUnit === 'HOURS' ? 'hora(s)' : 'dia(s)'} antes`}</Meta>}
+            {/* O mesmo "Avisar com antecedência" do formulário: "1 dia antes", "2 horas antes". */}
+            {a.alertAmount && <Meta label="Aviso">{`${a.alertAmount} ${a.alertUnit === 'HOURS' ? (a.alertAmount === 1 ? 'hora' : 'horas') : a.alertAmount === 1 ? 'dia' : 'dias'} antes`}</Meta>}
 
           </div>
         </div>
@@ -205,7 +206,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
               { value: 'activities', label: `Atividades${a.children.length ? ` (${a.children.length})` : ''}` },
               { value: 'checklists', label: `Checklists${a.checklists.length ? ` (${a.checklists.length})` : ''}` },
               { value: 'comments', label: `Comentários${a.commentCount ? ` (${a.commentCount})` : ''}` },
-              { value: 'history', label: 'Histórico de alterações' },
+              { value: 'history', label: 'Histórico' },
             ]}
           /><TabPanel idPrefix="tabs-activityoverlay-1" value={tab}>
           {tab === 'activities' && (
@@ -502,7 +503,7 @@ function Checklists({ a, creating, setCreating }: { a: ActivityDetail; creating:
         </SurfaceCard>
       )}
       {!a.checklists.length && !creating && (
-        <EmptyState compact illustration="tasks" title="Nenhum checklist" description="Divida a atividade em itens e acompanhe o progresso." action={addButton} />
+        <EmptyState compact illustration="tasks" title="Nenhum checklist" action={addButton} />
       )}
       {a.checklists.map((c) => (
         <ChecklistCard
@@ -636,7 +637,7 @@ function Comments({ activityId }: { activityId: string }) {
       {q.isError && <ErrorCard error={q.error} onRetry={() => q.refetch()} />}
       {q.isLoading && <Spinner />}
       {q.data?.length === 0 && (
-        <EmptyState compact illustration="comments" title="Nenhum comentário" description="Interaja com as pessoas envolvidas e mencione colegas para avisá-los." />
+        <EmptyState compact illustration="comments" title="Nenhum comentário" description="Mencione colegas para avisá-los." />
       )}
       {q.data?.map((c) => (
         <div key={c.id} className="flex max-w-full min-w-0 items-start gap-3">

@@ -86,7 +86,7 @@ for (const width of [1366, 768, 390]) {
       await expect(activities).toBeFocused();
       await activities.press('Enter');
       await expect(activities).toHaveAttribute('aria-selected', 'true');
-      for (const tab of [/^Atividades/, /^Checklists/, /^Comentários/, /^Histórico de alterações/]) {
+      for (const tab of [/^Atividades/, /^Checklists/, /^Comentários/, /^Histórico/]) {
         await dialog.getByRole('tab', { name: tab }).click();
         if (tab.source.includes('Histórico')) {
           await page.getByRole('button', { name: 'Descartar alterações', exact: true }).click();
@@ -193,7 +193,7 @@ test('observações editáveis no lugar: salvam com Ctrl+Enter, persistem e entr
     await expect(page.getByText('Atividade atualizada.')).toBeVisible();
     await page.reload();
     await expect(dialog.getByRole('button', { name: 'Editar observações', exact: true })).toHaveText(`Observações${text}`);
-    await dialog.getByRole('tab', { name: /^Histórico de alterações/ }).click();
+    await dialog.getByRole('tab', { name: /^Histórico/ }).click();
     await expect(dialog.getByText(/alterou as observações/).first()).toBeVisible();
   } finally {
     const current = await (await page.request.get(`/api/v1/activities/${id}`)).json();

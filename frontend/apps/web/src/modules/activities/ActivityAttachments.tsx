@@ -71,7 +71,7 @@ export function ActivityAttachments({ activityId, attachments, canEdit, onUpdate
   return (
     <section aria-label="Documentos da atividade" className="flex min-w-0 flex-col gap-3">
       {!attachments.length && (tabAction || !canEdit) && <EmptyState compact illustration="attach" title="Nenhum documento anexado"
-        description={tabAction && canEdit ? 'Escolha os arquivos no computador ou arraste-os para o botão.' : undefined} action={tabAction && picker} />}
+        action={tabAction && picker} />}
       {tabAction && attachments.length > 0 && picker && <div className="flex justify-end">{picker}</div>}
       <AttachmentList selectionScope={activityId}
         onBulkComplete={() => { void queryClient.invalidateQueries({ queryKey: ['activity', activityId] }); onUpdated(); }}
