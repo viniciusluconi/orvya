@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FeedbackProvider } from '@orvya/ui';
 import { api } from '@/lib/api';
 import { SettingsDrawer } from './SettingsDrawer';
-import type { SupportSettings } from './types';
+import type { SiteChatSettings, SupportSettings } from './types';
 
 const auth = vi.hoisted(() => ({ features: { support: true, siteChat: true } as Record<string, boolean> }));
 vi.mock('@/lib/auth', () => ({
@@ -20,7 +20,7 @@ afterEach(() => {
   auth.features = { support: true, siteChat: true };
 });
 
-const SITE_CHAT = { enabled: false, days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00', timezone: 'America/Sao_Paulo', online: false };
+const SITE_CHAT: SiteChatSettings = { enabled: false, days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00', timezone: 'America/Sao_Paulo', assistant: false, online: false, assistantActive: true };
 const SETTINGS: SupportSettings = { hours: 'dias úteis, das 9h às 18h', defaultHours: 'dias úteis, das 9h às 18h', retentionDays: 365, supportEmail: 'suporte@orvya.net', siteChat: SITE_CHAT };
 
 function renderDrawer(settings: SupportSettings = SETTINGS, canEdit = true) {
@@ -58,11 +58,34 @@ describe('Atendimento › Ajustes › Chat do site', () => {
     fireEvent.change(dialog.getByLabelText('Termina às'), { target: { value: '17:30' } });
     fireEvent.click(dialog.getByRole('button', { name: 'Salvar' }));
     const confirm = await screen.findByRole('dialog', { name: 'Ligar o chat do site?' });
-    expect(within(confirm).getByText(/sem o assistente de IA/)).toBeTruthy();
+    expect(within(confirm).getByText(/publique a Política de Privacidade com o trecho do chat do site/)).toBeTruthy();
     expect(put).not.toHaveBeenCalled();
     fireEvent.click(within(confirm).getByRole('button', { name: 'Ligar o chat' }));
-    await waitFor(() => expect(put).toHaveBeenCalledWith('/superadmin/support/settings', { hours: null, siteChat: { enabled: true, days: [1, 2, 3, 4, 5, 6], start: '09:00', end: '17:30' } }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/superadmin/support/settings', { hours: null, siteChat: { enabled: true, days: [1, 2, 3, 4, 5, 6], start: '09:00', end: '17:30', assistant: false } }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it('ligar as respostas com IA pede a confirmação, com a nota da política, e salva a chave', async () => {
+    const put = vi.spyOn(api, 'put').mockResolvedValue({ ...SETTINGS, siteChat: { ...SITE_CHAT, enabled: true, assistant: true } } as never);
+    renderDrawer({ ...SETTINGS, siteChat: { ...SITE_CHAT, enabled: true } });
+    const dialog = await drawer();
+    expect(await dialog.findByText('Antes de ligar, publique a Política de Privacidade com a IA no chat do site.')).toBeTruthy();
+    const ai = dialog.getByRole('switch', { name: 'Respostas com IA (assistente virtual)' });
+    expect(ai.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(ai);
+    fireEvent.click(dialog.getByRole('button', { name: 'Salvar' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Ligar as respostas com IA no chat do site?' });
+    expect(within(confirm).getByText(/Antes de ligar, publique a Política de Privacidade com a IA no chat do site/)).toBeTruthy();
+    expect(put).not.toHaveBeenCalled();
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Ligar as respostas com IA' }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/superadmin/support/settings', { hours: null, siteChat: { enabled: true, days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00', assistant: true } }));
+  });
+
+  it('com a IA no site ligada e o assistente parado, avisa que o chat segue só com a equipe', async () => {
+    renderDrawer({ ...SETTINGS, siteChat: { ...SITE_CHAT, enabled: true, assistant: true, assistantActive: false } });
+    const dialog = await drawer();
+    expect(await dialog.findByText(/O assistente de IA não está respondendo agora/)).toBeTruthy();
+    expect(dialog.getByRole('switch', { name: 'Respostas com IA (assistente virtual)' }).getAttribute('aria-checked')).toBe('true');
   });
 
   it('sem nenhum dia ou com o fim antes do começo, não salva e mostra o erro no campo', async () => {

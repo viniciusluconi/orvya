@@ -12,9 +12,6 @@ export const CHANNELS: Record<SupportChannelKey, { label: string; icon: IconName
   APP: { label: 'App', icon: 'desktop_windows' },
 };
 
-/** O assistente de IA nunca responde o chat do site (lá, só a equipe e as respostas automáticas sem IA). */
-export const assistantChannel = (channel: SupportChannelKey) => channel !== 'SITE';
-
 export interface SupportCounts {
   /** Com a equipe, sem ninguém atribuído. */
   waiting: number;
@@ -27,6 +24,8 @@ export interface SupportCounts {
 export interface SupportRow {
   id: string;
   channel: SupportChannelKey;
+  /** O assistente de IA pode responder neste canal (no chat do site, só com a IA ligada nos ajustes do chat). */
+  assistant?: boolean;
   title: string;
   phone: string | null;
   username: string | null;
@@ -259,8 +258,21 @@ export interface SendableTemplate {
   blocked: string | null;
 }
 
-/** Chat do site: ligado, a agenda da equipe (dias de 1 = segunda a 7 = domingo, HH:MM) e se está no horário agora. */
-export interface SiteChatSettings { enabled: boolean; days: number[]; start: string; end: string; timezone: string; online: boolean }
+/**
+ * Chat do site: ligado, a agenda da equipe (dias de 1 = segunda a 7 = domingo, HH:MM), as respostas com IA no site
+ * (`assistant`), se está no horário agora e se o assistente de IA está ativo (a IA no site também depende dele).
+ */
+export interface SiteChatSettings {
+  enabled: boolean;
+  days: number[];
+  start: string;
+  end: string;
+  timezone: string;
+  assistant: boolean;
+  online: boolean;
+  /** Atendimento › Assistente de IA ligado, pronto e dentro do teto do dia. */
+  assistantActive?: boolean;
+}
 
 export interface SupportSettings {
   hours: string;

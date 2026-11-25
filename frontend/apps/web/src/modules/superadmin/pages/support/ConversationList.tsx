@@ -3,7 +3,7 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { cn } from '@orvya/ui/lib/utils';
 import { assistantState } from './AssistantDrawer';
 import { outreachState } from './OutreachDrawer';
-import { CHANNELS, assistantChannel, avatarName, listWhen, modeBadge, type AssistantStatus, type SupportRow } from './types';
+import { CHANNELS, avatarName, listWhen, modeBadge, type AssistantStatus, type SupportRow } from './types';
 
 interface ListProps {
   rows: SupportRow[];
@@ -72,8 +72,8 @@ export function ConversationList({ rows, more, loading, fetching, failure, q, op
       {loading ? <Spinner label="Carregando as conversas…" /> : rows.length > 0 && (
         <ul className="m-0 min-h-0 flex-1 list-none overflow-y-auto p-0 px-2 pb-2" aria-label="Conversas" aria-busy={fetching}>
           {rows.map((c) => {
-            // O assistente de IA não responde o chat do site.
-            const badge = modeBadge(c, me, !!assistant?.active && assistantChannel(c.channel));
+            // O assistente de IA só responde o chat do site com a IA ligada nos ajustes do chat.
+            const badge = modeBadge(c, me, !!assistant?.active && c.assistant !== false);
             const current = openId === c.id;
             const channel = CHANNELS[c.channel] ?? CHANNELS.WHATSAPP;
             return (

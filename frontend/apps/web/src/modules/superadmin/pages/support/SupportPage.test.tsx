@@ -46,9 +46,9 @@ const outbound = (seq: string, text: string, extra: Partial<OutItem> = {}): OutI
 const THREAD: SupportThread = { conversation: DETAIL, counts: COUNTS, items: [inbound('1', 'Oi, preciso de ajuda'), outbound('2', 'Obrigado pela avaliação!')], hasMore: false, since: '2026-11-13T12:00:00.000Z' };
 const LIST: SupportList = { conversations: [ROW], more: false, counts: COUNTS, quickReplies: [{ shortcut: 'oi', text: 'Olá, {nome}! Como posso ajudar?' }], hours: 'dias úteis, das 9h às 18h', channel: { ready: true, reason: null } };
 
-// Chat do site: e-mail no lugar do celular, sem janela, modelos, botões, arquivos nem o assistente de IA.
+// Chat do site: e-mail no lugar do celular, sem janela, modelos, botões nem arquivos; a IA só com a chave dos ajustes.
 const SITE_ROW: SupportRow = {
-  ...ROW, id: 's1', channel: 'SITE', title: 'Joana Lima', phone: null, email: 'joana@exemplo.com.br', preview: 'Quero saber dos planos', unread: 0,
+  ...ROW, id: 's1', channel: 'SITE', assistant: false, title: 'Joana Lima', phone: null, email: 'joana@exemplo.com.br', preview: 'Quero saber dos planos', unread: 0,
   mode: 'HUMAN', waiting: true, tenants: [],
 };
 const SITE_DETAIL: SupportDetail = {
@@ -211,8 +211,10 @@ describe('Super Admin › Atendimento', () => {
     expect((box as HTMLTextAreaElement).value).toBe('Olá, Maria! Como posso ajudar?');
   });
 
-  it('a lista diz o canal de cada conversa, e no site o atendimento automático nunca é o assistente de IA', async () => {
-    renderPage('/superadmin/support', THREAD, { ...LIST, conversations: [ROW, SITE_ROW, { ...SITE_ROW, id: 's2', title: 'Pedro Alves', mode: 'AI', waiting: false }], assistant: ASSISTANT });
+  it('a lista diz o canal de cada conversa, e no site o assistente de IA só aparece com a IA ligada no chat', async () => {
+    renderPage('/superadmin/support', THREAD, { ...LIST, conversations: [
+      ROW, SITE_ROW, { ...SITE_ROW, id: 's2', title: 'Pedro Alves', mode: 'AI', waiting: false }, { ...SITE_ROW, id: 's3', title: 'Rita Souza', mode: 'AI', waiting: false, assistant: true },
+    ], assistant: ASSISTANT });
     const list = within(await screen.findByRole('list', { name: 'Conversas' }));
     const whatsapp = within(list.getByRole('button', { name: /Maria Silva/ }));
     expect(whatsapp.getByText('WhatsApp')).toBeTruthy();
@@ -223,6 +225,9 @@ describe('Super Admin › Atendimento', () => {
     const automatic = within(list.getByRole('button', { name: /Pedro Alves/ }));
     expect(automatic.getByText('Automático')).toBeTruthy();
     expect(automatic.queryByText('Assistente de IA')).toBeNull();
+    const withAi = within(list.getByRole('button', { name: /Rita Souza/ }));
+    expect(withAi.getByText('Site')).toBeTruthy();
+    expect(withAi.getByText('Assistente de IA')).toBeTruthy();
   });
 
   it('conversa do chat do site: e-mail no lugar do celular, a página, só texto e sem a janela de 24 h', async () => {

@@ -184,7 +184,8 @@ export function ConversationThread(props: ThreadProps) {
           : c.user && (
             <span className="inline-flex items-start gap-1">
               <Icon name="person" size="xs" aria-hidden />
-              <span>Celular do cadastro de {perms.canClients ? <Link to={userPath(c.user.id)}>{c.user.name}</Link> : c.user.name} (identidade não confirmada)</span>
+              {/* No site, a conta só se liga pelo código no e-mail: passadas 24 h, a identidade precisa de um código novo. */}
+              <span>{site ? 'Conta de ' : 'Celular do cadastro de '}{perms.canClients ? <Link to={userPath(c.user.id)}>{c.user.name}</Link> : c.user.name}{site ? ' (confirmada pelo código há mais de 24 h)' : ' (identidade não confirmada)'}</span>
             </span>
           )}
         {c.user?.tenants.filter((t) => !t.portal).map((t) => (

@@ -20,14 +20,15 @@ const STARTS = Array.from({ length: 48 }, (_, i) => `${pad(Math.floor(i / 2))}:$
 const ENDS = [...STARTS.slice(1), '23:59'];
 const options = (times: string[], current: string) => (times.includes(current) ? times : [...times, current].sort()).map((t) => ({ value: t, label: t }));
 
-interface SiteForm { enabled: boolean; days: number[]; start: string; end: string }
-const toSiteForm = (s: SiteChatSettings): SiteForm => ({ enabled: s.enabled, days: [...s.days].sort((a, b) => a - b), start: s.start, end: s.end });
+interface SiteForm { enabled: boolean; days: number[]; start: string; end: string; assistant: boolean }
+const toSiteForm = (s: SiteChatSettings): SiteForm => ({ enabled: s.enabled, days: [...s.days].sort((a, b) => a - b), start: s.start, end: s.end, assistant: s.assistant ?? false });
 
 /**
  * Ajustes do Atendimento: o horário da equipe, que entra na resposta ao pedido de falar com a equipe ("responde por
  * aqui em …") e aparece no chat do site, por quanto tempo as conversas ficam guardadas (em Configurações › Retenção) e,
- * com `features.siteChat`, o chat do site: ligar ou desligar e a agenda da equipe nele (dias e horário, que dizem ao
- * site se a equipe está disponível agora). Salvar pede `platform.write`; ligar o chat pede confirmação.
+ * com `features.siteChat`, o chat do site: ligar ou desligar, a agenda da equipe nele (dias e horário, que dizem ao
+ * site se a equipe está disponível agora) e as respostas com IA no site (o assistente do Atendimento). Salvar pede
+ * `platform.write`; ligar o chat e ligar a IA no site pedem confirmação.
  */
 export function SettingsDrawer({ canEdit, onClose }: { canEdit: boolean; onClose: () => void }) {
   const toast = useToast();
@@ -70,8 +71,16 @@ export function SettingsDrawer({ canEdit, onClose }: { canEdit: boolean; onClose
       if (siteChat.enabled && !settings.data?.siteChat?.enabled) {
         const ok = await confirm({
           title: 'Ligar o chat do site?',
-          message: 'O chat passa a aparecer no orvya.net para os visitantes, e as mensagens chegam aqui no Atendimento, sem o assistente de IA. Antes de ligar em produção, publique a Política de Privacidade com o trecho do chat do site.',
+          message: 'O chat passa a aparecer no orvya.net para os visitantes, e as mensagens chegam aqui no Atendimento. Antes de ligar em produção, publique a Política de Privacidade com o trecho do chat do site.',
           confirmLabel: 'Ligar o chat',
+        });
+        if (!ok) return;
+      }
+      if (siteChat.assistant && !settings.data?.siteChat?.assistant) {
+        const ok = await confirm({
+          title: 'Ligar as respostas com IA no chat do site?',
+          message: 'O assistente virtual do Orvya passa a responder primeiro as mensagens do site, como no WhatsApp, e a equipe continua podendo assumir a conversa. Antes de ligar, publique a Política de Privacidade com a IA no chat do site.',
+          confirmLabel: 'Ligar as respostas com IA',
         });
         if (!ok) return;
       }
@@ -81,7 +90,7 @@ export function SettingsDrawer({ canEdit, onClose }: { canEdit: boolean; onClose
     try {
       const data = await api.put<SupportSettings>('/superadmin/support/settings', {
         hours: hours.trim() || null,
-        ...(siteChat ? { siteChat: { enabled: siteChat.enabled, days: siteChat.days, start: siteChat.start, end: siteChat.end } } : {}),
+        ...(siteChat ? { siteChat: { enabled: siteChat.enabled, days: siteChat.days, start: siteChat.start, end: siteChat.end, assistant: siteChat.assistant } } : {}),
       });
       queryClient.setQueryData(['sa', 'support', 'settings'], data);
       void queryClient.invalidateQueries({ queryKey: ['sa', 'support', 'list'] });
@@ -117,7 +126,7 @@ export function SettingsDrawer({ canEdit, onClose }: { canEdit: boolean; onClose
             <section aria-labelledby="support-site-chat" className="flex flex-col gap-4 border-t border-border pt-5">
               <h3 id="support-site-chat" className="m-0 text-sm font-normal">Chat do site</h3>
               <Switch checked={siteChat.enabled} disabled={!canEdit} onChange={(on) => setSiteField('enabled', on)} label="Atender pelo chat do site (orvya.net)" />
-              <p className="m-0 text-xs text-muted-foreground">As mensagens do site chegam aqui, como as do WhatsApp, e só a equipe responde: o assistente de IA não atende o site. O visitante vê o horário da equipe escrito acima.</p>
+              <p className="m-0 text-xs text-muted-foreground">As mensagens do site chegam aqui, como as do WhatsApp. Sem as respostas com IA, só a equipe responde; com elas, o assistente virtual responde primeiro e a equipe pode assumir. O visitante vê o horário da equipe escrito acima.</p>
               <Field label="Dias da equipe no chat" error={errors['siteChat.days']}>
                 <div className="flex flex-wrap gap-x-4 gap-y-2" role="group" aria-label="Dias da equipe no chat">
                   {SITE_DAYS.map(([day, label]) => <Checkbox key={day} label={label} disabled={!canEdit} checked={siteChat.days.includes(day)} onCheckedChange={(checked) => toggleDay(day, checked === true)} />)}
@@ -130,6 +139,13 @@ export function SettingsDrawer({ canEdit, onClose }: { canEdit: boolean; onClose
                 <Field label="Termina às" htmlFor="site-chat-end" error={errors['siteChat.end']}>
                   <Select id="site-chat-end" value={siteChat.end} disabled={!canEdit} options={options(ENDS, siteChat.end)} onChange={(e) => setSiteField('end', e.target.value)} />
                 </Field>
+              </div>
+              <div className="flex flex-col gap-2">
+                <Switch checked={siteChat.assistant} disabled={!canEdit} onChange={(on) => setSiteField('assistant', on)} label="Respostas com IA (assistente virtual)" />
+                <p className="m-0 text-xs text-muted-foreground">Antes de ligar, publique a Política de Privacidade com a IA no chat do site.</p>
+                {siteChat.assistant && settings.data.siteChat.assistantActive === false && (
+                  <p className="m-0 text-xs text-warning-soft-foreground">O assistente de IA não está respondendo agora (desligado, não pronto ou no teto do dia, em Atendimento › Assistente de IA): enquanto isso, o chat do site segue só com a equipe.</p>
+                )}
               </div>
               <DescriptionList inline items={[
                 ['Agora', !settings.data.siteChat.enabled ? 'Desligado' : settings.data.siteChat.online ? 'No horário: o site mostra a equipe disponível' : 'Fora do horário: as mensagens continuam chegando'],
