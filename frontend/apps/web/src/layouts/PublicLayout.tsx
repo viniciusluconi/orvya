@@ -22,7 +22,10 @@ function PublicVersion() {
   return data?.version ? <span>Versão {data.version}</span> : null;
 }
 
-/** Estrutura comum das telas de acesso, com navegação, formulário e notícias da plataforma. */
+/**
+ * Estrutura comum das telas de acesso, com navegação, formulário e notícias da plataforma, no tema claro do app: fundo
+ * branco, logo no azul da marca e os mesmos campos, botões, menus e painéis das telas internas.
+ */
 export function PublicLayout({ children, below, accountLink, wide }: { children: ReactNode; below?: ReactNode; accountLink?: ReactNode; wide?: boolean }) {
   const menu = useMobileMenu();
   const accessLinks = [
@@ -34,15 +37,15 @@ export function PublicLayout({ children, below, accountLink, wide }: { children:
     <a key="privacy" href={siteUrl('/privacidade')} target="_blank" rel="noreferrer">Política de Privacidade</a>,
   ];
   return (
-    <div className="dark public-page">
+    <div className="public-page">
       <a className="skip-link" href="#conteudo">Pular para o conteúdo</a>
       <header className="public-header">
         <nav aria-label="Atalhos de acesso">
           {menu.mobile
-            ? <MobileMenuButton variant="default" controls="public-navigation" label="Menu de acesso" open={menu.open} onClick={() => menu.setOpen(!menu.open)} />
+            ? <MobileMenuButton controls="public-navigation" label="Menu de acesso" open={menu.open} onClick={() => menu.setOpen(!menu.open)} />
             : <DropdownMenu>
-              <DropdownMenuTrigger asChild><IconButton variant="default" label="Menu de acesso"><Menu /></IconButton></DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="dark">
+              <DropdownMenuTrigger asChild><IconButton label="Menu de acesso"><Menu /></IconButton></DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
                 {accessLinks.map(link => <DropdownMenuItem key={link.key} asChild>{link}</DropdownMenuItem>)}
                 <DropdownMenuSeparator />
                 {legalLinks.map(link => <DropdownMenuItem key={link.key} asChild>{link}</DropdownMenuItem>)}
@@ -61,8 +64,8 @@ export function PublicLayout({ children, below, accountLink, wide }: { children:
       <main inert={menu.open} id="conteudo" tabIndex={-1} className="public-main">
         <div className={cn('public-access', wide && 'public-access-wide')}>
           <Link to="/login" aria-label="Orvya, ir para o login" className="public-logo">
-            <span className="md:hidden"><LogoSymbol size={48} tone="white" /></span>
-            <span className="max-md:hidden"><Logo width={272} tone="white" /></span>
+            <span className="md:hidden"><LogoSymbol size={48} /></span>
+            <span className="max-md:hidden"><Logo width={272} /></span>
           </Link>
           <div className="public-form">
             {children}

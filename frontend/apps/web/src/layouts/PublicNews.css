@@ -1,6 +1,9 @@
-/* A composição editorial do SEEU (coluna, data e prévia); controles e gavetas usam o tema escuro do Orvya. */
+/*
+ * Mural das telas de acesso no tema claro e na tipografia do app: coluna em cinza claro (--field), separada por uma linha,
+ * com cartões brancos (data, categoria, título e prévia), o hover no cinza dos itens e a gaveta de leitura do app.
+ */
 .public-news, .public-news-panel {
-  --news-surface: color-mix(in srgb, var(--identity-overlay) 15%, var(--background));
+  --news-surface: var(--card);
   --news-hover: var(--muted);
   color: var(--foreground);
   overflow-wrap: anywhere;
@@ -8,7 +11,8 @@
 .public-news {
   grid-area: news;
   min-width: 0;
-  background: var(--background);
+  border-top: 1px solid var(--border);
+  background: var(--field);
 }
 .public-news-heading { margin: 0; padding: var(--space-7); font-size: var(--text-lg); font-weight: 400; }
 .public-news-list { display: grid; gap: var(--space-2); margin: var(--space-2) 0 0; padding: 0; list-style: none; }
@@ -22,15 +26,14 @@
   padding: var(--space-9) var(--space-10);
   background: var(--news-surface);
 }
-.public-news-card, .public-news-story { font-family: system-ui, sans-serif; }
 .public-news-card time, .public-news-story time {
   display: block;
-  color: var(--identity-sky);
+  color: var(--primary-text);
   font-size: var(--text-xs);
-  font-weight: 700;
+  font-weight: 600;
 }
 .public-news-card h3 { margin: 0; font-size: var(--text-sm); }
-.public-news-card .public-news-open { color: inherit; font-weight: 700; }
+.public-news-card .public-news-open { color: inherit; font-weight: 600; }
 .public-news-open::after { content: ''; position: absolute; inset: 0; }
 .public-news-card:has(.public-news-open:focus-visible) { outline: 2px solid var(--focus-outline); outline-offset: -2px; }
 .public-news-card .public-news-open:focus-visible { outline: none; }
@@ -41,7 +44,6 @@
   -webkit-line-clamp: 3;
   margin: 0;
   font-size: var(--text-xs);
-  font-weight: 300;
   color: var(--muted-foreground);
 }
 .public-news-more { width: 100%; margin-top: var(--space-2); }
@@ -57,9 +59,11 @@
     top: 0;
     align-self: start;
     height: 100dvh;
+    border-top: 0;
+    border-inline-start: 1px solid var(--border);
     overflow-y: auto;
     scrollbar-width: thin;
-    scrollbar-color: var(--scrollbar-thumb) var(--background);
+    scrollbar-color: var(--scrollbar-thumb) var(--field);
   }
   .public-news-heading {
     position: absolute;

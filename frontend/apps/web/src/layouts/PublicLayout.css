@@ -1,12 +1,16 @@
+/*
+ * Telas de acesso (login, cadastro, recuperação de senha, convite, instalação e páginas fora do app) no tema claro do
+ * app: o fundo branco das telas internas, o texto e os links nos tokens do tema e os campos, botões, menus e painéis sem
+ * nenhum ajuste próprio. O mural de notícias fica numa coluna em cinza claro, separada por uma linha.
+ */
 .public-page {
   display: grid;
   grid-template-areas: "header" "main" "news" "footer";
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr auto auto;
   min-height: 100svh;
-  background: radial-gradient(ellipse 42rem 38rem at 20vw 48vh, color-mix(in srgb, var(--identity-navy-line) 72%, transparent), transparent 80%), var(--identity-navy);
-  color: var(--identity-primary-foreground);
-  --focus-outline: var(--identity-sky);
+  background: var(--background);
+  color: var(--foreground);
 }
 
 .public-header {
@@ -27,14 +31,15 @@
   gap: .55rem;
   min-height: 2.5rem;
   padding-inline: clamp(.65rem, 1.4vw, 1.5rem);
+  color: var(--muted-foreground);
   font-size: .8125rem;
   line-height: 1.2;
 }
-.public-shortcuts a + a { border-inline-start: 1px solid color-mix(in srgb, currentColor 25%, transparent); }
+.public-shortcuts a + a { border-inline-start: 1px solid var(--border); }
 .public-shortcuts strong { display: block; font-weight: 600; }
-.public-header a:hover, .public-footer a:hover { color: var(--identity-sky); }
-.public-account-link { margin: 0; color: var(--identity-on-navy-muted); font-size: var(--text-sm); }
-.public-account-link a { color: var(--identity-sky); text-decoration: underline; text-underline-offset: .2em; }
+.public-header a:hover, .public-footer a:hover { color: var(--primary-text-hover); }
+.public-account-link { margin: 0; color: var(--muted-foreground); font-size: var(--text-sm); }
+.public-account-link a { color: var(--primary-text); text-decoration: underline; text-underline-offset: .2em; }
 
 .public-main {
   grid-area: main;
@@ -65,23 +70,12 @@
   font-size: var(--text-sm);
 }
 
-.public-form :is([data-slot='input'], [data-slot='textarea'], [data-slot='input-group'], [data-slot='native-select-wrapper']) {
-  --background: var(--identity-primary-foreground);
-  --foreground: var(--identity-text);
-  --muted: var(--background);
-  --muted-foreground: var(--identity-graphite);
-  --input: var(--identity-line);
-  --input-focus: var(--identity-primary-400);
-  --focus-outline: var(--identity-primary-400);
-  --filter-hover: var(--identity-mist);
-  --destructive: var(--identity-danger);
-  color-scheme: light;
-  color: var(--foreground);
-}
+/* Separador "OU" entre a forma principal e as alternativas: o texto entre duas linhas na cor das bordas. */
 .public-form [data-slot='field-separator'] {
   display: flex;
   align-items: center;
   gap: .75rem;
+  color: var(--muted-foreground);
 }
 .public-form [data-slot='field-separator']::before, .public-form [data-slot='field-separator']::after {
   content: '';
@@ -91,14 +85,6 @@
 .public-form [data-slot='field-separator'] [data-slot='separator'] { display: none; }
 .public-form [data-slot='field-separator-content'] { background: transparent; }
 
-.public-form .auth-password-button {
-  border-color: var(--identity-line);
-  background: var(--identity-primary-foreground);
-  color: var(--identity-text);
-}
-.public-form .auth-password-button:enabled:hover { background: var(--identity-mist); }
-.public-form .auth-password-button:disabled { opacity: .65; }
-
 .public-footer {
   grid-area: footer;
   display: flex;
@@ -106,13 +92,13 @@
   justify-content: space-between;
   gap: .5rem 1rem;
   padding: 1rem clamp(1rem, 2vw, 2rem);
-  color: var(--identity-on-navy-muted);
+  color: var(--muted-foreground);
   font-size: var(--text-xs);
 }
 .public-footer a { display: inline-flex; align-items: center; gap: .4rem; min-height: 2rem; }
 
 @media (width < 48rem) {
-  .public-header { position: sticky; top: 0; z-index: 40; background: var(--identity-navy); }
+  .public-header { position: sticky; top: 0; z-index: 40; background: var(--background); border-bottom: 1px solid var(--border); }
   .public-logo { width: 3rem; }
 }
 
@@ -123,15 +109,9 @@
     grid-template-rows: auto 1fr auto;
   }
 }
+/* Logo centralizado acima dos campos em todas as larguras (uma coluna só), um pouco maior no computador. */
 @media (min-width: 74rem) {
-  .public-access {
-    grid-template-columns: minmax(0, 18.75rem) minmax(0, 25rem);
-    justify-content: center;
-    gap: clamp(2rem, 5vw, 5rem);
-    max-width: 56.25rem;
-  }
-  .public-access-wide { grid-template-columns: minmax(8rem, 14rem) minmax(0, 42rem); max-width: 64rem; }
-  .public-logo { width: min(100%, 17rem); }
+  .public-logo { width: 11rem; }
 }
 @media (max-width: 35.99rem) {
   .public-header { padding-top: .75rem; }

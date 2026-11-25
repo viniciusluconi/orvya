@@ -67,7 +67,7 @@ function NewsFeed({ archive = false }: { archive?: boolean }) {
   const history = pane === 'history';
   return <>
     <div className="flex flex-wrap justify-end gap-2 bg-muted/50 p-2">
-      <FilterButton title="Categorias de notícias" panelClassName="dark" label="Filtrar notícias por categoria" count={category ? 1 : 0}>
+      <FilterButton title="Categorias de notícias" label="Filtrar notícias por categoria" count={category ? 1 : 0}>
         {(close) => <CategoryChoices value={category} onPick={next => { setCategory(next); close(); }} />}
       </FilterButton>
       {category && <FilterChips><Chip filter onRemove={() => setCategory(null)} removeLabel="Limpar filtro de notícias">{NEWS_CATEGORIES[category]}</Chip></FilterChips>}
@@ -91,7 +91,7 @@ function NewsFeed({ archive = false }: { archive?: boolean }) {
     ) : news.hasNextPage && (
       <Button variant="link" className="public-news-more" disabled={news.isFetching} loading={news.isFetchingNextPage} onClick={() => void news.fetchNextPage()}>Ver notícias anteriores</Button>
     )}
-    <Modal open={pane !== null} placement="drawer" size="medium" className="dark public-news-panel" unpadded={history}
+    <Modal open={pane !== null} placement="drawer" size="medium" className="public-news-panel" unpadded={history}
       onClose={() => setPane(null)} title={history ? 'Histórico de notícias' : pane?.title}
       headerActions={pane && !history && <Button variant="link" onClick={() => setPane(archive ? null : 'history')}>{archive ? 'Voltar ao histórico' : 'Acesse o Histórico'}</Button>}>
       {history ? <NewsFeed archive /> : pane && <NewsStory item={pane} />}

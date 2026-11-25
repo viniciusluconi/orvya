@@ -17,7 +17,7 @@ export const accountStyles = {
   legal: cn('m-0 text-center text-xs leading-snug text-muted-foreground', linkStyles),
   /** Link de navegação centralizado abaixo do formulário ("Voltar ao login"). */
   centerLink: cn('m-0 text-center text-sm', linkStyles),
-  /** Ações em texto (reenviar, alterar, voltar), sem a altura dos botões e no 400 de todos os botões. */
+  /** Ações em texto (reenviar, alterar, voltar), sem a altura dos botões e no 600 de todos os botões. */
   textAction: 'h-auto px-0 py-1 text-sm underline-offset-4 hover:underline focus-visible:underline',
 };
 
