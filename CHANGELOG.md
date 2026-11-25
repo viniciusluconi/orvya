@@ -4,17 +4,61 @@
 
 ### Notas da revisão
 
-[App] A Akzidenz-Grotesk BE passa a ser a fonte única do app, do Portal, do Super Admin, dos e-mails, dos PDFs gerados pelo Orvya (relatórios, cálculos, documentos padrão, comprovantes e boletos simulados) e a fonte indicada nos DOCX e nas planilhas XLSX, no lugar da Source Sans 3. Na publicação, refazer as imagens do app e do engine.
+[App] A Akzidenz Grotesk substitui a Source Sans 3 como fonte do app, do Portal do Cliente, dos e-mails e dos PDFs, documentos e planilhas gerados. O foco do teclado vira uma linha fina com um anel azul claro, e os ícones ganham um traço mais leve.
+
+[App] Nos processos, Ação passa a se chamar Classe, Objeto passa a Assunto e Última movimentação passa a Último andamento, inclusive no Portal, nos filtros e nas exportações. A lista mostra as colunas Processo, Classe / Assunto, Juízo e Últ. andamento.
+
+[App] Campos, listas, menus, botões, foco e tamanhos de texto passam a seguir o desenho do Astrea, com os cinzas do Astrea e os azuis do Orvya: botões em caixa alta, campos com a borda azul no hover e no foco, abas maiores, listas com o cabeçalho em caixa alta num quadro com borda e menus sem seta. Os e-mails e os PDFs acompanham os novos cinzas.
+
+O Super Admin também usa a nova fonte. Não há migrações nem configurações novas. Na publicação, refaça as imagens do app e do engine. O build do backend e do engine passa a instalar a Arial e falha se ela não for instalada.
 
 ### Alterações realizadas
 
-- [App] Akzidenz-Grotesk BE no app, no Portal e no Super Admin, servida pelo próprio app (Regular, Medium e Bold, com as itálicas)
-- [App] Akzidenz-Grotesk BE nos PDFs de relatórios, cálculos, documentos padrão, comprovantes e boletos simulados, com Bold nos destaques
-- Akzidenz-Grotesk BE na pilha de fontes dos e-mails e como fonte padrão dos DOCX exportados e das planilhas XLSX
+- [App] Akzidenz Grotesk no lugar da Source Sans 3 no app e no Portal do Cliente, servida pelo próprio app (só a Roman, a Light e a Bold, sem itálicas)
+- [App] Akzidenz Grotesk embutida nos PDFs de relatórios, cálculos, documentos padrão, comprovantes e boletos simulados, com Bold nos destaques, e indicada como fonte padrão dos DOCX e das planilhas XLSX exportados
+- Akzidenz Grotesk na pilha de fontes dos e-mails
+- [App] Processos com Ação renomeada para Classe, Objeto para Assunto e Última movimentação para Último andamento na ficha, no formulário, no Portal, nos filtros e nas exportações
+- [App] Lista de processos com as colunas Processo, Classe / Assunto, Juízo e Últ. andamento, e coluna Classe / Assunto nos resultados da busca de processos
+- [App] Foco no desenho do Astrea, no lugar do contorno de 2 px: linha de 1 px na cor do foco e anel liso de 2 px em azul claro em botões, abas e controles; nos campos, a borda azul com o mesmo anel por fora
+- [App] Ícones Material Symbols com peso 200 e GRAD 200, com fechar e buscar em peso 700; Cancelar atividade com o ícone de cancelar
+- [App] Listas e dropdowns no mesmo desenho: painel com borda fina e sombra suave a 4 px do campo, opções de 32 px sem divisórias, texto à esquerda e seleção em cinza claro
+- [App] Painéis de filtro sem rolagem: crescem até o espaço livre da janela e organizam os campos lado a lado nos processos, cobranças, atendimentos, agenda e documentos
+- [App] Menus sem contorno de foco: opção em foco em cinza claro, Excluir só com o texto vermelho, linha fina entre grupos e título de grupo em caixa alta
+- [App] Campos e listas com o raio igual nos quatro cantos e a lista a 4 px do campo
+- [App] Barra de pesquisa do cabeçalho com o mesmo raio das barras de pesquisa das páginas
+- [App] Seletor segmentado em pílula cinza clara, com a opção atual em cinza
+- Super Admin com a nova fonte, o novo foco e os novos ícones
+- Instalação da Arial nas imagens do backend e do engine, com o contrib do Debian e a licença do ttf-mscorefonts-installer aceita no build, que falha sem a fonte
+- Testes das fontes nos PDFs, no DOCX, nos e-mails, nas planilhas e nos ícones, sem exigir setas, ○ e ✓, que a nova fonte não tem
+- Documentação da identidade visual, dos cálculos, do design system e do design-sync, e registro da versão 1.6.11 no CHANGELOG
+- [App] Paleta de cinzas do Astrea no app, no Portal, no Super Admin, nos e-mails e nos PDFs, com os azuis do Orvya: texto `#202124`, texto secundário `#6C757D`, bordas `#DEE2E6`, superfícies claras `#F1F3F4` e fundo de campo `#F8F9FA`
+- [App] Botões com fundo em 12 px, negrito, caixa alta e 20 px de padding lateral; primário com o hover de 80% de opacidade, outline, secundário e filtro no cinza claro com o texto no cinza 600 do Astrea e destrutivo em vermelho sólido
+- [App] Campos, botões, menus e superfícies com 8 px de raio; campos com 10 px de padding lateral, borda azul no hover e rótulo em Grafite
+- [App] Menus, filtros e calendários sem seta, a 4 px do botão, com a sombra dos menus do Astrea; opções com 16 px de padding e hover cinza com o texto azul
+- [App] Listas com cabeçalho de 12 px em caixa alta e Grafite, células com 16 px de respiro e, no computador, a tabela num quadro com borda e 8 px de raio
+- [App] Abas de 16 px com 24 px de padding, a aba atual na cor do texto e a borda inferior de 4 px no azul
+- [App] Títulos de página e de modal em 24 px e itens do menu lateral em Grafite
+- [App] Texto no centro da altura de botões, badges e campos em qualquer sistema: as métricas verticais da Akzidenz Grotesk passam a ser as mesmas do Windows também no Mac e no Linux
+- [App] Badges com 18 px de altura, com ou sem ícone e com o X de remover, e o texto centralizado
+- [App] Sombra padrão compartilhada por menus, filtros, calendários, listas suspensas e seletores, mantida com o foco dentro do painel
+- [App] Botões que abrem menus, popovers e dicas também em caixa alta, e o título focado ao trocar de página sem o anel do foco
+- Testes dos tokens, dos pesos de fonte e dos contratos visuais ajustados ao desenho do Astrea, e documentação da identidade visual, do design system e do design-sync
+
+## [1.6.12] — 24/11/2026
+
+### Notas da revisão
+
+[App] A Akzidenz Grotesk passa a ser a fonte única do app, do Portal, do Super Admin, dos e-mails, dos PDFs gerados pelo Orvya (relatórios, cálculos, documentos padrão, comprovantes e boletos simulados) e a fonte indicada nos DOCX e nas planilhas XLSX, no lugar da Source Sans 3. Na publicação, refazer as imagens do app e do engine.
+
+### Alterações realizadas
+
+- [App] Akzidenz Grotesk no app, no Portal e no Super Admin, servida pelo próprio app (só a Roman, a Light e a Bold, sem itálicas)
+- [App] Akzidenz Grotesk nos PDFs de relatórios, cálculos, documentos padrão, comprovantes e boletos simulados, com Bold nos destaques
+- Akzidenz Grotesk na pilha de fontes dos e-mails e como fonte padrão dos DOCX exportados e das planilhas XLSX
 - Testes das fontes dos PDFs, do DOCX e dos e-mails e documentação da identidade visual e dos cálculos
 - [App] Lista de processos com as colunas Processo, Classe / Assunto, Juízo e Últ. andamento; Ação passa a Classe, Objeto a Assunto e Última movimentação a Último andamento na ficha, no formulário, no Portal, nos filtros e nas exportações
 - [App] Foco com linha de 1 px e brilho em degradê na cor do foco, que vai apagando, em botões, campos, painéis e menus
-- [App] Ícones Material Symbols Rounded com peso 300 e GRAD 200 (close e search nos eixos padrão); Cancelar atividade com o ícone de cancelar
+- [App] Ícones Material Symbols Rounded com peso 200 e GRAD 200 (close e search em peso 700); Cancelar atividade com o ícone de cancelar
 
 ## [1.6.11] — 24/11/2026
 
