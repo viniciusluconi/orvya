@@ -114,7 +114,7 @@ export function CompletionPromptProvider({ children }: { children: ReactNode }) 
             ? <ModalActions danger cancelLabel="Voltar" cancelDisabled={saving} onCancel={() => { if (pending.direct) dismiss(); else { setMode('complete'); setError(''); } }}
               confirmLabel={`Cancelar ${noun.noun}`} loading={saving} disabled={result.length > MAX_RESULT} onConfirm={confirm} />
             : <>
-            <Button variant="outline" disabled={saving} onClick={dismiss}>Cancelar</Button>
+            <Button variant="cancel" disabled={saving} onClick={dismiss}>Cancelar</Button>
             <Button variant="outline" disabled={saving} onClick={() => { setMode('cancel'); setError(''); }}>{`Cancelar ${noun.noun}`}</Button>
             <Button variant="default" loading={saving} disabled={result.length > MAX_RESULT} onClick={confirm}>Concluir</Button>
           </>}

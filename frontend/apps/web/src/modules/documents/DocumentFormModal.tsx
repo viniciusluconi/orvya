@@ -220,7 +220,7 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
   if (editId && existing.isError) return <Modal open onClose={requestClose} title="Editar documento"><FormErrorSummary errors={errors} /><ErrorCard error={existing.error} onRetry={() => existing.refetch()} /></Modal>;
   if (editId && existing.isLoading) {
     body = <Spinner />;
-    footer = <Button variant="outline" onClick={requestClose}>Cancelar</Button>;
+    footer = <Button variant="cancel" onClick={requestClose}>Cancelar</Button>;
   } else if (kind === 'DOCUMENT_FILE') {
     body = (
       <div className="stack-sm">
@@ -286,7 +286,7 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
         )}
         <Button variant="outline" disabled={persisting} onClick={() => download.mutate('pdf')} loading={download.isPending && download.variables === 'pdf'}>Baixar PDF</Button>
         <Button variant="outline" disabled={persisting} onClick={() => download.mutate('docx')} loading={download.isPending && download.variables === 'docx'}>Baixar DOCX</Button>
-        <Button variant="outline" onClick={requestClose}>Cancelar</Button>
+        <Button variant="cancel" onClick={requestClose}>Cancelar</Button>
         <Button variant="default" disabled={persisting} onClick={() => saveStandard.mutate()} loading={saveStandard.isPending}>Salvar</Button>
       </>
     );

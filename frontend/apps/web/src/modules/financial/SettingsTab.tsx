@@ -386,7 +386,7 @@ function AccountForm({ account, onClose }: { account: Account | null; onClose: (
       title={account ? 'Editar conta' : 'Adicionar conta'}
       footer={
         <>
-          <Button variant="outline" onClick={requestClose}>Cancelar</Button>
+          <Button variant="cancel" onClick={requestClose}>Cancelar</Button>
           {!account?.chargeEnabled && <Button variant="outline" loading={save.isPending && save.variables?.credential === true} onClick={() => submit(true)}>Salvar e credenciar</Button>}
           <Button variant="default" loading={save.isPending && save.variables?.credential === false} onClick={() => submit(false)}>Salvar</Button>
         </>

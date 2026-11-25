@@ -455,10 +455,12 @@ export function BulkBar({
           {actions && (
             <Dropdown
               trigger={(p) => (
+                // Sobre o cinza da barra (o mesmo do botão secundário), o menu fica no cinza das linhas (`--border`), com
+                // o hover um pouco mais escuro, como os demais botões neutros.
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   size="sm"
-                  className="bg-background"
+                  className="bg-border hover:bg-[color-mix(in_oklch,var(--border),var(--ink-neutral)_6%)] aria-expanded:bg-[color-mix(in_oklch,var(--border),var(--ink-neutral)_6%)]"
                   iconRight={<Icon name="keyboard_arrow_down" />}
                   disabled={disabled || selectingAll}
                   {...p}

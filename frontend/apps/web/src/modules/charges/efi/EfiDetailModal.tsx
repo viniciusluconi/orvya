@@ -109,7 +109,7 @@ function Notes({ onSave, saving }: { onSave: (text: string) => Promise<unknown>;
             <Textarea id="efi-note" rows={3} maxLength={255} value={text} onChange={(e) => setText(e.target.value)} />
           </Field>
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => (setOpen(false), setText(''))}>Cancelar</Button>
+            <Button variant="cancel" onClick={() => (setOpen(false), setText(''))}>Cancelar</Button>
             <Button loading={saving} disabled={!text.trim()} onClick={() => onSave(text.trim()).then(() => (setOpen(false), setText('')), () => undefined)}>Salvar anotação</Button>
           </div>
         </div>

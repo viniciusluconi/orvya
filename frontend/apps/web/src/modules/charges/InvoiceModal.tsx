@@ -108,7 +108,7 @@ function InvoiceForm({ accountId, charge, view, onClose, onSaved, review }: { ac
       description={`Cobrança de ${charge.customerName} — ${formatBRL(charge.value)}`} size="wide"
       footer={
         <>
-          <Button variant="outline" onClick={requestClose}>Cancelar</Button>
+          <Button variant="cancel" onClick={requestClose}>Cancelar</Button>
           {review && <Button variant="outline" disabled={save.isPending} onClick={() => editor.close(review.onSkip)}>Pular cobrança</Button>}
           <Button loading={save.isPending} onClick={submit}>Emitir nota fiscal</Button>
         </>

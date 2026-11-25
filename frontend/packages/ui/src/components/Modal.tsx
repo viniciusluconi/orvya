@@ -119,7 +119,7 @@ export function Modal({ open, onClose, requestClose, title, description, headerE
           </div>
           <div data-slot="modal-header-actions" className="ml-auto flex min-h-7 max-w-full shrink-0 items-center justify-end gap-2 [&_:is(svg,[data-symbol])]:size-5!">
             {headerActions}
-            {dismissible && <Button type="button" variant="ghost" size="icon-sm" className={closeButtonClass} aria-label="Fechar" onClick={() => void close('close-button')}><XIcon className="size-5!" /></Button>}
+            {dismissible && <Button type="button" variant="ghost" size="icon-sm" className={closeButtonClass} aria-label="Fechar" onClick={() => void close('close-button')}><XIcon className="size-6!" /></Button>}
           </div>
         </Header>
         <div ref={body} tabIndex={-1} data-slot="modal-body" className={cn('min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-4 outline-none sm:p-6 [overflow-wrap:anywhere] [&>*]:min-w-0 [&>*]:max-w-full', unpadded && 'p-0 sm:p-0')}>
@@ -152,7 +152,7 @@ export interface ModalActionsProps {
 }
 
 /**
- * Rodapé padrão dos modais e das gavetas: "Cancelar" com contorno à esquerda do botão principal (azul, ou vermelho com
+ * Rodapé padrão dos modais e das gavetas: "Cancelar" só em texto (variante `cancel`) à esquerda do botão principal (azul, ou vermelho com
  * `danger`) e, opcionalmente, uma ação no início. É o rodapé do `FormModal`; os demais modais o usam em `footer`. No
  * celular os botões dividem a linha (regra do rodapé do `Modal`).
  */
@@ -160,7 +160,7 @@ export function ModalActions({ onCancel, cancelLabel = 'Cancelar', cancelDisable
   return (
     <>
       {start && <div className="mr-auto">{start}</div>}
-      <ActionButton variant="outline" onClick={onCancel} disabled={cancelDisabled} loading={cancelLoading}>{cancelLabel}</ActionButton>
+      <ActionButton variant="cancel" onClick={onCancel} disabled={cancelDisabled} loading={cancelLoading}>{cancelLabel}</ActionButton>
       <ActionButton type={form ? 'submit' : 'button'} form={form} variant={danger ? 'destructive' : 'default'} loading={loading} disabled={disabled} onClick={onConfirm}>{confirmLabel}</ActionButton>
     </>
   );

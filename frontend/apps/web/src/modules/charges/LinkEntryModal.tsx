@@ -44,7 +44,7 @@ export function LinkEntryModal({ accountId, charge, onClose, onSaved, review }: 
       title={review ? `Vincular a lançamento — ${review.label}` : 'Vincular a lançamento'} size="medium"
       footer={
         <>
-          <Button variant="outline" onClick={onClose}>Cancelar</Button>
+          <Button variant="cancel" onClick={onClose}>Cancelar</Button>
           {review && <Button variant="outline" disabled={link.isPending} onClick={review.onSkip}>Pular cobrança</Button>}
           <Button disabled={!entryId} loading={link.isPending} onClick={() => link.mutate()}>Vincular</Button>
         </>

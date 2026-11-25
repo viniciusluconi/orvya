@@ -18,8 +18,8 @@ import { Slot } from "radix-ui"
 /** Botão neutro do Astrea: cinza claro sem borda, texto no cinza 600 (--secondary-foreground) e o hover um pouco mais escuro. */
 const neutralVariant =
   "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--ink-neutral)_6%)] aria-expanded:bg-[color-mix(in_oklch,var(--secondary),var(--ink-neutral)_6%)]"
-/** Variantes com fundo, que recebem a tipografia e o padding dos botões do Astrea. */
-const filledVariants = ["default", "outline", "secondary", "filter", "destructive"] as const
+/** Variantes com a tipografia e o padding dos botões do Astrea (as com fundo e o "Cancelar" dos modais, só texto). */
+const filledVariants = ["default", "outline", "secondary", "filter", "destructive", "cancel"] as const
 
 const buttonVariants = cva(
   "group/button inline-flex shrink-0 items-center justify-center rounded-control-md border border-transparent bg-clip-padding text-sm font-semibold whitespace-nowrap transition-none outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0",
@@ -31,6 +31,9 @@ const buttonVariants = cva(
         filter: neutralVariant,
         secondary: neutralVariant,
         ghost: "",
+        // "Cancelar" que só fecha o modal, o diálogo ou a gaveta: a mesma tipografia dos botões com fundo, só o texto no
+        // cinza 600, sem fundo, e o hover escurece o texto para a cor do texto.
+        cancel: "bg-transparent text-secondary-foreground hover:text-foreground aria-expanded:text-foreground",
         destructive:
           "bg-[color:var(--identity-danger)] text-[color:var(--identity-primary-foreground)] transition-opacity [&:hover:not([aria-disabled=true])]:opacity-80 aria-expanded:opacity-80",
         link: "text-primary-text hover:text-primary-text-hover",

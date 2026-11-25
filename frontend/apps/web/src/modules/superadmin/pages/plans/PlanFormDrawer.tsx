@@ -338,7 +338,7 @@ export function PlanFormDrawer({ planId, onClose, onCreated }: { planId: string;
       <Controller control={control} name="features" render={({ field }) => <PlanFunctionsField value={field.value ?? {}} onChange={field.onChange} disabled={ro} />} />
 
       <Modal open={!!priceReview} title="Revisar alteração de preço" onClose={() => setPriceReview(null)} footer={<>
-        <Button variant="outline" onClick={() => setPriceReview(null)}>Cancelar</Button>
+        <Button variant="cancel" onClick={() => setPriceReview(null)}>Cancelar</Button>
         <Button variant="outline" disabled={save.isPending} onClick={() => { const v = priceReview; setPriceReview(null); if (v) void run(() => save.mutateAsync({ v, applyPriceToExisting: false }).catch(() => undefined)); }}>Somente novas contratações</Button>
         <Button disabled={save.isPending || !pricePreview.data || pricePreview.isFetching} onClick={() => { const v = priceReview; setPriceReview(null); if (v) void run(() => save.mutateAsync({ v, applyPriceToExisting: true }).catch(() => undefined)); }}>Aplicar na renovação</Button>
       </>}>

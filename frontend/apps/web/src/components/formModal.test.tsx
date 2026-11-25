@@ -155,14 +155,14 @@ describe('padrões dos modais', () => {
     expect((screen.getByRole('dialog', { name: 'Escala' }) as HTMLElement).style.width).toBe('var(--size-modal-w-xl)');
   });
 
-  it('o rodapé padrão tem Cancelar com contorno antes da ação, que envia o formulário indicado', () => {
+  it('o rodapé padrão tem Cancelar só em texto antes da ação, que envia o formulário indicado', () => {
     const cancel = vi.fn();
     render(<Modal open onClose={vi.fn()} title="Rodapé" footer={<ModalActions onCancel={cancel} confirmLabel="Excluir" form="excluir" danger />}>
       <form id="excluir" />
     </Modal>);
     const dialog = within(screen.getByRole('dialog', { name: 'Rodapé' }));
     const [cancelButton, confirmButton] = [dialog.getByRole('button', { name: 'Cancelar' }), dialog.getByRole('button', { name: 'Excluir' })];
-    expect(cancelButton.getAttribute('data-variant')).toBe('outline');
+    expect(cancelButton.getAttribute('data-variant')).toBe('cancel');
     expect(confirmButton.getAttribute('data-variant')).toBe('destructive');
     expect(confirmButton.getAttribute('type')).toBe('submit');
     expect(confirmButton.getAttribute('form')).toBe('excluir');

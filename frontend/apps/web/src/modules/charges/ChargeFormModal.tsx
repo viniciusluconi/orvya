@@ -124,7 +124,7 @@ export function ChargeFormModal({ accountId, charge, template, onClose, onSaved,
       title={editing ? 'Editar cobrança' : 'Adicionar cobrança'} size="wide"
       footer={
         <>
-          <Button variant="outline" onClick={requestClose}>Cancelar</Button>
+          <Button variant="cancel" onClick={requestClose}>Cancelar</Button>
           {review && <Button variant="outline" disabled={save.isPending} onClick={() => editor.close(review.onSkip)}>Pular cobrança</Button>}
           <Button loading={save.isPending} onClick={submit}>{editing ? 'Salvar alterações' : 'Adicionar cobrança'}</Button>
         </>

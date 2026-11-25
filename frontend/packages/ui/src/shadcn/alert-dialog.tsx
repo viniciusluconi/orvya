@@ -182,7 +182,7 @@ function AlertDialogAction({
 
 function AlertDialogCancel({
   className,
-  variant = "outline",
+  variant = "cancel",
   size = "sm",
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Cancel> &

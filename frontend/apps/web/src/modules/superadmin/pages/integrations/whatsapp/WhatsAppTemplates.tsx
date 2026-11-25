@@ -201,7 +201,7 @@ export function WhatsAppTemplates({ catalog, configured }: { catalog: TemplateCa
         title="Modelos recomendados"
         footer={(
           <>
-            <Button variant="outline" onClick={() => setRecommendedOpen(false)} disabled={recommended.isPending}>Cancelar</Button>
+            <Button variant="cancel" onClick={() => setRecommendedOpen(false)} disabled={recommended.isPending}>Cancelar</Button>
             <Button loading={recommended.isPending} disabled={!picked.length} onClick={() => recommended.mutate(picked)}>{picked.length === 1 ? 'Enviar 1 para análise' : `Enviar ${picked.length} para análise`}</Button>
           </>
         )}

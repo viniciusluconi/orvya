@@ -185,7 +185,7 @@ function EntryForm({ direction: initialDirection, context, onClose }: { directio
       accent={isIn ? 'var(--primary)' : 'var(--destructive)'}
       footer={
         <>
-          <Button variant="outline" onClick={requestClose}>Cancelar</Button>
+          <Button variant="cancel" onClick={requestClose}>Cancelar</Button>
           {isIn && !settled && !editId && (
             <Button variant="outline" onClick={() => run(() => submit(true))} loading={save.isPending} disabled={!account?.chargeEnabled || (!!editId && !existing.data)} title={account?.chargeEnabled ? undefined : 'Credencie esta conta para emitir boletos'}>
               Salvar e emitir boleto
@@ -310,7 +310,7 @@ function TransferForm({ context, onClose }: { context: QuickAddProps['context'];
       accent="var(--primary)"
       footer={
         <>
-          <Button variant="outline" onClick={requestClose}>Cancelar</Button>
+          <Button variant="cancel" onClick={requestClose}>Cancelar</Button>
           <Button variant="outline" onClick={() => run(() => submit(true))} loading={save.isPending && save.variables?.another === true}>Salvar e adicionar outra</Button>
           <Button variant="default" onClick={() => run(() => submit(false))} loading={save.isPending && save.variables?.another === false}>Confirmar</Button>
         </>
