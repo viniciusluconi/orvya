@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## [1.8.6] — 25/11/2026
+
+...
+
 ## [1.8.5] — 25/11/2026
 
 - Chat de suporte dentro do app, pelo ícone no canto, para quem está logado, com uma conversa por usuário
