@@ -239,7 +239,7 @@ export function ActionChip({
       <button
         type={type}
         {...props}
-        className={cn(CHIP_SEGMENT, 'gap-[7px] px-[7px] py-1 text-left whitespace-normal [overflow-wrap:anywhere] [&>[data-symbol]]:size-[11px]')}
+        className={cn(CHIP_SEGMENT, 'gap-[7px] px-[7px] py-1 text-left uppercase whitespace-normal [overflow-wrap:anywhere] [&>[data-symbol]]:size-[11px]')}
       >
         {icon}
         <span className={cn(tone === 'ai' && AI_TEXT)}>{children}</span>
