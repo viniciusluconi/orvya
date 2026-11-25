@@ -11,9 +11,3 @@ export const GROUP_TONE: Record<ChargeGroup, { tone: KpiTone; fill: string }> = 
   PENDING: { tone: 'warning', fill: 'var(--warning)' },
   OVERDUE: { tone: 'danger', fill: 'var(--destructive)' },
 };
-export const GROUP_HELP: Record<ChargeGroup, string> = {
-  RECEIVED: 'Cobranças pagas com o valor já disponível no saldo da conta no provedor (inclui as recebidas em dinheiro ou com baixa manual).',
-  CONFIRMED: 'Pagamentos confirmados que aguardam a liberação do valor no saldo (ex.: cartão de crédito).',
-  PENDING: 'Cobranças emitidas que ainda não venceram e aguardam o pagamento.',
-  OVERDUE: 'Cobranças com o vencimento expirado e sem pagamento.',
-};

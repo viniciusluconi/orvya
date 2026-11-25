@@ -134,7 +134,6 @@ export default function EntriesTab() {
           ) : (
             <Kpi
               label="Saldo"
-              help="Saldo atual das contas financeiras ativas selecionadas e o previsto com os lançamentos em aberto, independentemente do mês e dos demais filtros."
               value={formatBRL(balance)}
               hint={`${formatBRL(forecast)} previsto`}
               srLabel={`Saldo: ${balanceAccounts.length} ${balanceAccounts.length === 1 ? 'conta' : 'contas'}, ${formatBRL(balance)}`}
@@ -147,7 +146,6 @@ export default function EntriesTab() {
             <Kpi
               key={t.label}
               label={t.label}
-              help={t.help}
               value={formatBRL(t.value)}
               hint={`${t.count} ${t.count === 1 ? 'lançamento' : 'lançamentos'}`}
               srLabel={`${t.label}: ${t.count} ${t.count === 1 ? 'lançamento' : 'lançamentos'}, ${formatBRL(t.value)}`}

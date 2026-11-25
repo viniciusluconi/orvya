@@ -10,7 +10,7 @@ import { cn } from '@orvya/ui/lib/utils';
 import { useMe, usePerms } from '@/lib/auth';
 import { useAccounts, type EntriesPage } from '../financial/api';
 import { chargeAccounts, type ChargeSummary } from '@/modules/charges/api';
-import { GROUP_HELP, GROUP_TONE } from '@/modules/charges/chargeGroups';
+import { GROUP_TONE } from '@/modules/charges/chargeGroups';
 import { financialTotals } from '../financial/financialTotals';
 
 type Period = 'DAY' | 'WEEK' | 'MONTH';
@@ -170,9 +170,7 @@ function ChargesOverviewCard({ scope, className }: { scope: string; className?: 
         <KpiRow label="Totais do período">
           <Kpi
             arrow={false}
-            helpBeside
             label="Saldo"
-            help="Saldo atual das contas financeiras ativas e o previsto com os lançamentos em aberto."
             value={showValues ? formatBRL(balance) : HIDDEN_VALUE}
             hint={showValues ? `${formatBRL(forecast)} previsto` : contas(activeAccounts.length)}
             srLabel={`Saldo: ${contas(activeAccounts.length)}, ${showValues ? formatBRL(balance) : 'valor oculto'}`}
@@ -183,10 +181,8 @@ function ChargesOverviewCard({ scope, className }: { scope: string; className?: 
           {financialTotals(totals).map((t) => (
             <Kpi
               arrow={false}
-              helpBeside
               key={t.label}
               label={t.label}
-              help={t.help}
               value={showValues ? formatBRL(t.value) : HIDDEN_VALUE}
               hint={lancamentos(t.count)}
               srLabel={`${t.label}: ${lancamentos(t.count)}, ${showValues ? formatBRL(t.value) : 'valor oculto'}`}
@@ -202,10 +198,8 @@ function ChargesOverviewCard({ scope, className }: { scope: string; className?: 
           {groups.map(({ group, count, value, net }) => (
             <Kpi
               arrow={false}
-              helpBeside
               key={group}
               label={CHARGE_GROUP_LABEL[group]}
-              help={GROUP_HELP[group]}
               value={showValues ? formatBRL(value) : HIDDEN_VALUE}
               hint={showValues ? `${formatBRL(net)} líquido` : cobrancas(count)}
               srLabel={`${CHARGE_GROUP_LABEL[group]}: ${cobrancas(count)}, ${showValues ? formatBRL(value) : 'valor oculto'}`}

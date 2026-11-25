@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import type { WorkspaceCalendar, WorkspaceSummary } from '@orvya/shared';
-import { HelpButton, MiniCalendar, PageTitle, Panel, Skeleton } from '@orvya/ui';
+import { MiniCalendar, PageTitle, Panel, Skeleton } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api } from '@/lib/api';
 import { addDaysIso, todayIso } from '@/lib/format';
@@ -44,15 +44,14 @@ function MetricCard({ label, description, value, to, alert, dangerHover, loading
 const rowLink = 'outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 /**
- * Card com borda: título com a ajuda logo ao lado e as métricas abaixo. Mesmo respiro dos cards do Financeiro (16 px
- * nas bordas e linha de título de 20 px), com 8 px até as métricas e 2 px entre elas.
+ * Card com borda: título e as métricas abaixo, sem o ícone de ajuda. Mesmo respiro dos cards do Financeiro (16 px nas
+ * bordas e linha de título de 20 px), com 8 px até as métricas e 2 px entre elas.
  */
-function SummaryBlock({ title, help, children }: { title: string; help: string; children: ReactNode }) {
+function SummaryBlock({ title, children }: { title: string; children: ReactNode }) {
   return (
     <Panel as="section" className="flex min-w-0 flex-col gap-2 p-4" aria-label={title}>
       <div className="flex h-5 min-w-0 items-center gap-1">
         <h2 className="m-0 min-w-0 truncate font-heading text-sm font-normal text-muted-foreground">{title}</h2>
-        <HelpButton help={help} className="-my-1 shrink-0 text-muted-foreground hover:bg-transparent dark:hover:bg-transparent" />
       </div>
       <div className="flex flex-col gap-0.5">{children}</div>
     </Panel>
@@ -101,12 +100,12 @@ export function WorkspaceOverview({ children }: { children?: ReactNode }) {
       <section className="@container flex min-w-0 flex-col gap-6 min-[901px]:col-start-1 min-[901px]:row-start-2" aria-label="Resumo da área de trabalho">
         {summary.isError ? <ErrorCard error={summary.error} onRetry={() => summary.refetch()} /> : (
           <div className="grid grid-cols-1 items-stretch gap-4 @2xl:grid-cols-3" aria-busy={loading}>
-            <SummaryBlock title="Compromissos" help="Prazos, tarefas, audiências e eventos em aberto.">
+            <SummaryBlock title="Compromissos">
               <MetricCard loading={loading} label="Hoje" description="Compromissos marcados para hoje" value={s?.commitments.today} to={`/app/calendar?view=list&date=${today}&from=${today}&to=${today}`} />
               <MetricCard loading={loading} alert dangerHover label="Atrasados" description="Prazos e atividades que já venceram" value={s?.commitments.overdue} to="/app/calendar?view=list&status=OVERDUE" />
               <MetricCard loading={loading} label="Próximos 7 dias" description="Agenda da próxima semana" value={s?.commitments.next7Days} to={`/app/calendar?view=list&date=${addDaysIso(today, 1)}&from=${addDaysIso(today, 1)}&to=${addDaysIso(today, 7)}`} />
             </SummaryBlock>
-            <SummaryBlock title="Processos" help="Novos andamentos de hoje e processos ativos sem movimentação.">
+            <SummaryBlock title="Processos">
               <MetricCard
                 loading={loading} label="Andamentos hoje" description="Processos com novos andamentos hoje"
                 value={s?.matters.newMovementsToday} to={matters('ALL', { kind: 'LAST_MOVEMENT', from: today, to: today })}
@@ -122,7 +121,7 @@ export function WorkspaceOverview({ children }: { children?: ReactNode }) {
             </SummaryBlock>
             {odsign && (
               // Rótulos curtos como os dos cards ao lado: com "Envelopes" em cada linha, quebravam em telas de 1366 a 1536 px.
-              <SummaryBlock title="Assinaturas eletrônicas" help="Envelopes do ODSign em curso e concluídos hoje e nesta semana (de domingo a sábado).">
+              <SummaryBlock title="Assinaturas eletrônicas">
                 <MetricCard
                   loading={envelopeCounts.isLoading} label="Em curso" description="Envelopes em curso: enviados e aguardando a assinatura dos destinatários"
                   value={envelopeCounts.data?.progress} to="/app/odsign?situacao=progress"

@@ -7,7 +7,7 @@ import { CHARGE_GROUP_LABEL, CHARGE_GROUPS, formatBRL, type ChargeGroup } from '
 import { api } from '@/lib/api';
 import { axis } from '../dashboards/charts';
 import { PERIOD_LABEL, type ChargePeriod, type ChargeSummary } from './api';
-import { GROUP_HELP, GROUP_TONE } from './chargeGroups';
+import { GROUP_TONE } from './chargeGroups';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -77,7 +77,6 @@ function GroupKpi({ group, data, onOpen }: { group: ChargeGroup; data: ChargeSum
   return (
     <Kpi
       label={label}
-      help={GROUP_HELP[group]}
       value={formatBRL(data.value)}
       hint={`${formatBRL(data.netValue)} líquido · ${customers} · ${charges}`}
       srLabel={`${label}: ${charges} de ${customers}, ${formatBRL(data.value)} (${formatBRL(data.netValue)} líquido), ${Math.round(data.share * 100)}% do valor do período`}
