@@ -1,5 +1,20 @@
 # Histórico de versões
 
+## [1.8.1] — 25/11/2026
+
+### Notas da revisão
+
+Revisão da responsividade do app, do Portal do Cliente e do Super Admin no celular e no tablet (360, 390, 768 e 1024 px), tela por tela: textos longos (e-mails, URLs, números CNJ, nomes de arquivo, hashes e JSON) passam a quebrar dentro dos cartões, modais e gavetas, linhas de campos e botões que estouravam a tela descem de linha e as opções do seletor segmentado dividem a largura no celular em vez de ficarem cortadas. O desktop não muda. Sem migrações e sem mudanças no backend; na publicação, refaça só a imagem do app.
+
+### Alterações realizadas
+
+- Seletor segmentado, listas de seleção, descrição do modal, confirmações e "Ver todos os resultados" da pesquisa sem estourar a tela no celular
+- [App] Processos, andamentos e cálculos do RGPS: busca do histórico, selos dos andamentos, campos de honorários e multa e botões da Fábrica de Cálculos ajustados ao celular
+- [App] ODSign, contatos, documentos e atividades: área de envio, pedidos de documento, nomes de arquivo, cabeçalho do CSV, popover do contato e resumo da recorrência sem estourar a tela
+- [App] CRM, fluxos de trabalho, Meu perfil, cobranças, sugestões de audiência, integrações, minuta com IA e busca automática ajustados ao celular
+- [App] Convite, instalação e Portal do Cliente com e-mails, URLs e textos longos quebrando dentro dos cartões
+- Super Admin: Atendimento, integrações, revisões, sistema, funcionalidades, configurações, cobrança e busca de processos ajustados ao celular, com gavetas que não passam da largura da tela
+
 ## [1.8.0] — 25/11/2026
 
 ### Notas da revisão
