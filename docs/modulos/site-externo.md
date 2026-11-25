@@ -12,10 +12,11 @@ O site chama a API do app servidor a servidor, pelo módulo `PublicSite` (`backe
 - `GET /api/v1/public/site` (aberta, `Cache-Control: public, max-age=60`, sem cookie): `{ version: 1, generatedAt,
   brand: { name, company, companyId, address: { street, city, region, postalCode }, supportEmail, contactEmail,
   instagram, instagramHandle, youtube }, links: { site, app, helpCenter, terms, privacy }, plans, tools: { oabPreview },
-  chat: { enabled, hours } }`. `plans` é o mesmo array de `GET /api/v1/plans`; `tools.oabPreview` diz se a busca pela
-  OAB está ligada (Super Admin › Configurações); `chat.enabled` diz se o chat do site está ligado e `chat.hours` é o
-  horário da equipe em texto (Super Admin › Atendimento › Ajustes do atendimento). Se a equipe está no horário agora
-  vem de `GET /api/v1/public/site/chat/status`, fora do cache. Desde 23/11/2026 os planos não trazem mais
+  chat: { enabled, hours, assistant } }`. `plans` é o mesmo array de `GET /api/v1/plans`; `tools.oabPreview` diz se a
+  busca pela OAB está ligada (Super Admin › Configurações); `chat.enabled` diz se o chat do site está ligado,
+  `chat.hours` é o horário da equipe em texto (Super Admin › Atendimento › Ajustes do atendimento) e `chat.assistant`
+  diz se a IA responde o chat agora (a chave das respostas com IA no site e o assistente ligado, pronto e dentro do
+  teto do dia). Se a equipe está no horário agora vem de `GET /api/v1/public/site/chat/status`, fora do cache. Desde 23/11/2026 os planos não trazem mais
   `storageBytes` nem o adicional `EXTRA_STORAGE`: o armazenamento é ilimitado em todos ([planos](planos.md)), e o site mostra
   "Armazenamento ilimitado" nos cartões e "Ilimitado" na tabela de comparação (desde 23/11/2026, com proteção: campo que
   não é um número finito some e o build do site falha se uma página sair com "NaN").
@@ -28,10 +29,12 @@ O site chama a API do app servidor a servidor, pelo módulo `PublicSite` (`backe
     `{ algorithm, challenge, number, salt, signature }`, com `sha256(salt + number) === challenge`) responde 200
     `{ status: 'done', publications, matters, since, cached }` ou 202 `{ status: 'queued', id }`, e
     `GET /api/v1/public/site/oab-preview/{id}` dá o andamento. Desligada, 503 `TOOL_DISABLED`; no limite, 429.
-  - Chat do site (canal SITE do Atendimento, respondido pela equipe em Super Admin › Atendimento, sem o assistente de
-    IA; contrato completo em [atendimento](atendimento-whatsapp.md#canal-do-site)), sempre com
-    `Cache-Control: no-store` e sem cookie, inclusive nos erros:
-    - `GET /api/v1/public/site/chat/status` → sempre 200 `{ enabled, online, hours }`.
+  - Chat do site (canal SITE do Atendimento, respondido pela equipe em Super Admin › Atendimento e, com as respostas
+    com IA no site ligadas, primeiro pelo assistente virtual; contrato completo em
+    [atendimento](atendimento-whatsapp.md#canal-do-site)), sempre com `Cache-Control: no-store` e sem cookie, inclusive
+    nos erros:
+    - `GET /api/v1/public/site/chat/status` → sempre 200 `{ enabled, online, hours, assistant }` (`assistant`: a IA
+      responde agora; a chave vem desligada e só é ligada com a Política de Privacidade cobrindo a IA no chat do site).
     - `GET /api/v1/public/site/chat/challenge` → o mesmo desafio da busca pela OAB.
     - `POST /api/v1/public/site/chat` com `{ name?, email, message, page?, website?, altcha }` → 201
       `{ token, status: 'open', online, messages }`. O `token` (43 caracteres, base64url) só sai nesta resposta e vai
@@ -39,7 +42,9 @@ O site chama a API do app servidor a servidor, pelo módulo `PublicSite` (`backe
     - `GET /api/v1/public/site/chat/messages?after=<seq>` → 200 `{ status: 'open' | 'closed', online, typing,
       messages }` (só as com `seq` maior que `after`, até 100, em ordem).
     - `POST /api/v1/public/site/chat/messages` com `{ text, website? }` → 201 `{ message }`.
-    - `Message` = `{ id, seq, author: 'VISITOR' | 'TEAM' | 'SYSTEM', text, at }` (`at` em ISO 8601, UTC).
+    - `Message` = `{ id, seq, author: 'VISITOR' | 'TEAM' | 'ASSISTANT' | 'SYSTEM', text, at }` (`at` em ISO 8601, UTC):
+      `TEAM` é a equipe (sem o nome de quem respondeu), `ASSISTANT` o assistente virtual e `SYSTEM` as respostas
+      automáticas.
     - Desligado: 503 `CHAT_DISABLED` em tudo, menos na situação; token desconhecido: 404 `CHAT_NOT_FOUND`; isca
       preenchida: 400 `MESSAGE_REJECTED`; mais de 3 links: 400 `TOO_MANY_LINKS`; prova de trabalho recusada: 403
       `CHALLENGE_FAILED`; limites (3 conversas por hora e 10 por dia por IP, 20 mensagens a cada 10 min por conversa
