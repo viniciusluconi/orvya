@@ -10,15 +10,15 @@ use App\Core\Validation\Z;
 final class Notices
 {
     public const NOTICE_ICONS = [
-        'info' => 'Informação', 'notifications' => 'Notificação', 'warning' => 'Atenção', 'error' => 'Erro',
-        'check_circle' => 'Confirmação', 'campaign' => 'Comunicado', 'schedule' => 'Prazo', 'event_available' => 'Evento',
-        'build' => 'Manutenção', 'rocket_launch' => 'Novidade', 'star' => 'Destaque', 'lightbulb' => 'Dica',
-        'help' => 'Ajuda', 'support' => 'Suporte', 'mail' => 'E-mail', 'verified_user' => 'Segurança',
+        'info-circle' => 'Informação', 'bell' => 'Notificação', 'exclamation-triangle' => 'Atenção', 'exclamation-circle' => 'Erro',
+        'check-circle' => 'Confirmação', 'bullhorn' => 'Comunicado', 'clock' => 'Prazo', 'calendar-check' => 'Evento',
+        'wrench' => 'Manutenção', 'rocket-launch' => 'Novidade', 'star' => 'Destaque', 'lightbulb' => 'Dica',
+        'question-circle' => 'Ajuda', 'life-ring' => 'Suporte', 'envelope' => 'E-mail', 'shield-check' => 'Segurança',
     ];
 
     public const NOTICE_DEFAULTS = [
         'text' => '', 'fontSize' => 14, 'textColor' => '#ffffff', 'backgroundColor' => '#2563eb',
-        'icon' => 'info', 'dismissible' => true, 'hasButton' => false, 'buttonText' => '', 'buttonUrl' => '', 'enabled' => true,
+        'icon' => 'info-circle', 'dismissible' => true, 'hasButton' => false, 'buttonText' => '', 'buttonUrl' => '', 'enabled' => true,
     ];
 
     private static function color(): Schema

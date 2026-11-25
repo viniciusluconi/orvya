@@ -30,7 +30,7 @@ it('envia todas as opções do aviso e atualiza a prévia antes de salvar', asyn
   fireEvent.click(screen.getByRole('button', { name: 'Novo aviso' }));
   fireEvent.change(screen.getByLabelText(/Texto do aviso/), { target: { value: 'Novidades disponíveis' } });
   fireEvent.change(screen.getByLabelText('Tamanho da fonte'), { target: { value: '18' } });
-  fireEvent.change(screen.getByLabelText('Ícone antes do texto'), { target: { value: 'warning' } });
+  fireEvent.change(screen.getByLabelText('Ícone antes do texto'), { target: { value: 'exclamation-triangle' } });
   fireEvent.change(screen.getByLabelText('Cor do texto'), { target: { value: '#123456' } }); // lint-allow-hex
   fireEvent.change(screen.getByLabelText('Cor de fundo'), { target: { value: '#abcdef' } }); // lint-allow-hex
   fireEvent.change(screen.getByLabelText(/Prazo da notificação/), { target: { value: '2099-01-15T12:30' } });
@@ -44,7 +44,7 @@ it('envia todas as opções do aviso e atualiza a prévia antes de salvar', asyn
   expect(within(preview).queryByRole('button', { name: 'Fechar aviso' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Salvar aviso' }));
   await waitFor(() => expect(post).toHaveBeenCalledWith('/superadmin/notices', expect.objectContaining({
-    text: 'Novidades disponíveis', fontSize: 18, icon: 'warning', dismissible: false, hasButton: true,
+    text: 'Novidades disponíveis', fontSize: 18, icon: 'exclamation-triangle', dismissible: false, hasButton: true,
     buttonText: 'Saiba mais', buttonUrl: 'https://example.com/novidades', expiresAt: new Date('2099-01-15T12:30').toISOString(),
   })));
 });

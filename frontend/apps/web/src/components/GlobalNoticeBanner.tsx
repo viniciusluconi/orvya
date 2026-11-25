@@ -39,7 +39,7 @@ export function NoticeBanner({ notice, onDismiss, dismissing = false, preview = 
       {notice.dismissible && (
         <button type="button" aria-label="Fechar aviso" disabled={dismissing || preview} onClick={onDismiss}
           className="ml-1 flex size-8 shrink-0 items-center justify-center rounded text-inherit hover:bg-black/10 focus-visible:outline-2 focus-visible:outline-current disabled:opacity-50">
-          <Icon name="close" size="sm" aria-hidden />
+          <Icon name="times" size="sm" aria-hidden />
         </button>
       )}
     </div>

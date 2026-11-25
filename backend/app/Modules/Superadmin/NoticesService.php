@@ -38,7 +38,7 @@ class NoticesService
 
         return [
             array_merge(Notices::NOTICE_DEFAULTS, [
-                'id' => 'maintenance', 'icon' => 'build', 'dismissible' => false, 'createdAt' => $now, 'updatedAt' => $now,
+                'id' => 'maintenance', 'icon' => 'wrench', 'dismissible' => false, 'createdAt' => $now, 'updatedAt' => $now,
                 'text' => $text !== '' ? $text : 'A plataforma está em manutenção. Algumas funções podem ficar indisponíveis.',
                 'expiresAt' => $now->copy()->addDay(),
             ]),

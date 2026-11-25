@@ -81,7 +81,7 @@ class SuperadminOperationsTest extends TestCase
     {
         $sa = $this->createSuperAdmin();
         $office = $this->createTenantWithOwner();
-        $input = ['text' => 'Aviso '.self::uid(), 'icon' => 'info', 'color' => 'blue', 'enabled' => true, 'dismissible' => true, 'hasButton' => false, 'buttonText' => '', 'buttonUrl' => '', 'expiresAt' => Carbon::now()->addDay()->toIso8601String()];
+        $input = ['text' => 'Aviso '.self::uid(), 'icon' => 'info-circle', 'color' => 'blue', 'enabled' => true, 'dismissible' => true, 'hasButton' => false, 'buttonText' => '', 'buttonUrl' => '', 'expiresAt' => Carbon::now()->addDay()->toIso8601String()];
         $defaults = Notices::NOTICE_DEFAULTS;
         $body = array_merge($defaults, $input);
         unset($body['id'], $body['createdAt'], $body['updatedAt']);

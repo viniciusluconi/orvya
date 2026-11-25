@@ -22,7 +22,7 @@ function renderHost(client: QueryClient) {
 it('renderiza a aparência, ícone e link e respeita a proibição de fechar', () => {
   render(<NoticeBanner notice={notice('1', { fontSize: 18, dismissible: false, hasButton: true, buttonText: 'Detalhes', buttonUrl: 'https://example.com' })} />);
   expect(screen.getByRole('region').style.fontSize).toBe('18px');
-  expect(screen.getByRole('region').querySelector('[data-icon="info"]')).toBeTruthy();
+  expect(screen.getByRole('region').querySelector('[data-icon="info-circle"]')).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Detalhes' }).getAttribute('href')).toBe('https://example.com');
   expect(screen.queryByRole('button', { name: 'Fechar aviso' })).toBeNull();
 });

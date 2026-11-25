@@ -13,7 +13,7 @@ class AcessoRegrasTest extends TestCase
 {
     private const IDENTIDADE = ['officeName' => 'Escritório', 'name' => 'Pessoa', 'email' => 'pessoa@example.com', 'password' => 'Senha-Segura-2026!', 'token' => 'convite-de-teste', 'attribution' => ['sources' => ['GOOGLE']]];
 
-    private const AVISO = ['text' => '  Manutenção programada ', 'fontSize' => 14, 'textColor' => '#ffffff', 'backgroundColor' => '#2563EB', 'icon' => 'info', 'expiresAt' => '2026-12-01T03:00:00.000Z', 'dismissible' => true, 'hasButton' => false, 'enabled' => true];
+    private const AVISO = ['text' => '  Manutenção programada ', 'fontSize' => 14, 'textColor' => '#ffffff', 'backgroundColor' => '#2563EB', 'icon' => 'info-circle', 'expiresAt' => '2026-12-01T03:00:00.000Z', 'dismissible' => true, 'hasButton' => false, 'enabled' => true];
 
     public function test_politica_de_senha(): void
     {

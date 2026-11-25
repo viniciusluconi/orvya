@@ -32,7 +32,7 @@ export function NoticesPanel() {
     onError: (error, _v, toastId) => toast.error(errorMessage(error), { id: toastId }),
   });
   const columns: Column<PlatformNotice>[] = [
-    { key: 'text', header: 'Aviso', render: item => <span className="block max-w-lg whitespace-normal break-words">{item.text}</span> },
+    { key: 'text', header: 'Aviso', render: item => <span className="block max-w-lg whitespace-normal break-words font-semibold">{item.text}</span> },
     { key: 'status', header: 'Situação', width: COLUMN_WIDTH.status, render: item => !item.enabled ? <Badge tone="danger">Desativado</Badge> : Date.parse(item.expiresAt) <= Date.now() ? <Badge tone="neutral">Expirado</Badge> : <Badge tone="success">Ativo</Badge> },
     { key: 'expiresAt', header: 'Válido até', width: COLUMN_WIDTH.date, render: item => dateTime(item.expiresAt) },
     { key: 'dismissible', header: 'Pode fechar', width: COLUMN_WIDTH.short, render: item => item.dismissible ? 'Sim' : 'Não' },
@@ -51,8 +51,8 @@ export function NoticesPanel() {
           caption="Avisos da plataforma"
           onBulkComplete={() => { void qc.invalidateQueries({ queryKey: QUERY_KEY }); void qc.invalidateQueries({ queryKey: ['notices'] }); }}
           bulkActions={perms.canWrite ? [{ label: 'Excluir avisos', danger: true, run: row => api.del(`/superadmin/notices/${row.id}`) }] : []} columns={columns} rows={q.data} rowKey={item => item.id} actions={perms.canWrite ? item => <>
-          <IconButton label="Editar aviso" onClick={() => setEditing(item)}><Icon name="edit" /></IconButton>
-          <IconButton label="Excluir aviso" onClick={() => setRemoving(item)}><Icon name="delete" /></IconButton>
+          <IconButton label="Editar aviso" onClick={() => setEditing(item)}><Icon name="pencil" /></IconButton>
+          <IconButton label="Excluir aviso" onClick={() => setRemoving(item)}><Icon name="trash-alt" /></IconButton>
         </> : undefined} />
       )}
       {editing && <NoticeForm notice={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
@@ -101,7 +101,7 @@ function NoticeForm({ notice, onClose }: { notice?: PlatformNotice; onClose: () 
       <Field label="Texto do aviso" htmlFor="notice-text" required error={errors.text} hint="Até 300 caracteres; prefira uma linha.">
         <Textarea id="notice-text" rows={2} maxLength={300} value={value.text} onChange={event => set({ text: event.target.value })} />
       </Field>
-      <Field label="Aparência"><Select aria-label="Modelo de aparência" value={value.textColor === NOTICE_DEFAULTS.textColor && value.backgroundColor === NOTICE_DEFAULTS.backgroundColor ? (value.icon === 'info' ? 'INFO' : value.icon === 'campaign' ? 'NOTICE' : '') : ''} placeholder="Personalizada" onChange={e => { if (e.target.value === 'INFO') set({ textColor: NOTICE_DEFAULTS.textColor, backgroundColor: NOTICE_DEFAULTS.backgroundColor, icon: 'info' as NoticeInput['icon'] }); if (e.target.value === 'NOTICE') set({ textColor: NOTICE_DEFAULTS.textColor, backgroundColor: NOTICE_DEFAULTS.backgroundColor, icon: 'campaign' as NoticeInput['icon'] }); }} options={[{ value: 'INFO', label: 'Informação' }, { value: 'NOTICE', label: 'Comunicado' }]} /></Field>
+      <Field label="Aparência"><Select aria-label="Modelo de aparência" value={value.textColor === NOTICE_DEFAULTS.textColor && value.backgroundColor === NOTICE_DEFAULTS.backgroundColor ? (value.icon === 'info-circle' ? 'INFO' : value.icon === 'bullhorn' ? 'NOTICE' : '') : ''} placeholder="Personalizada" onChange={e => { if (e.target.value === 'INFO') set({ textColor: NOTICE_DEFAULTS.textColor, backgroundColor: NOTICE_DEFAULTS.backgroundColor, icon: 'info-circle' as NoticeInput['icon'] }); if (e.target.value === 'NOTICE') set({ textColor: NOTICE_DEFAULTS.textColor, backgroundColor: NOTICE_DEFAULTS.backgroundColor, icon: 'bullhorn' as NoticeInput['icon'] }); }} options={[{ value: 'INFO', label: 'Informação' }, { value: 'NOTICE', label: 'Comunicado' }]} /></Field>
       <Disclosure keepMounted title="Cores, ícone e tipografia (opcional)">      <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Tamanho da fonte" htmlFor="notice-font" error={errors.fontSize}>
           <Select id="notice-font" value={String(value.fontSize)} onChange={event => set({ fontSize: Number(event.target.value) })} options={Array.from({ length: 7 }, (_, i) => ({ value: String(i + 12), label: `${i + 12} px` }))} />
