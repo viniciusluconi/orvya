@@ -62,6 +62,34 @@ Regras comuns:
 O `/auth/me` publica `features.aiAnalysisSetup` (o Orvya oferece a análise ao escritório, com 1 e 2 ligadas) e
 `features.aiAnalysis` (com 3 também). A SPA só mostra as telas com `true`.
 
+## Modelos da OpenAI (opcional, desligado ao nascer)
+
+A Anthropic é a base: a chave dela é obrigatória e é ela que atende quando a OpenAI não pode. Uma tarefa escolhida com
+um modelo da OpenAI (Super Admin › Integrações › IA dos escritórios, coluna Provedor) só atende o escritório quando:
+
+1. **Super Admin › Funcionalidades › Modelos da OpenAI na análise com IA** (chave `aiAnalysisOpenAi`, desligada pela
+   migração `2026_11_26_160000_ai_analysis_openai_flag`) vale para o escritório, global ou por exceção;
+2. **Integrações › OpenAI** está ligada e com a chave de API (aba Chave de API, cifrada no painel, ou
+   `OPENAI_API_KEY` no servidor). A assinatura do ChatGPT (Codex CLI) é do operador e não atende escritórios.
+
+Fora disso, a tarefa usa o Claude Opus 5.5 com o esforço padrão dela, sem erro para o escritório, e o painel avisa
+quais tarefas estão nessa situação (`status.warnings`).
+
+- Chamada em `AiAnalysisOpenAi` (Responses API pelo `OpenAiService`), no mesmo contrato do executor: texto em blocos com
+  citações, motivo da parada (`max_tokens`, `refusal`) e uso (tokens, cache lido e buscas na web) para o custo,
+  calculado pela mesma tabela `AssistantUsage::PRICES`. Os créditos não mudam com o provedor.
+- As mesmas instruções e os mesmos esquemas (saída estruturada no modo estrito), `store` = false e uma
+  `prompt_cache_key` por tarefa. Minuta e revisão de peça por streaming.
+- PDF vai como arquivo (`input_file`), texto como texto. A OpenAI não tem citação de documento com página: na leitura e
+  na revisão, as instruções pedem o trecho entre aspas e a página no próprio texto (sem o selo de página da tela).
+- Jurisprudência: a busca na web da OpenAI só em `jus.br` e `planalto.gov.br`, até 5 chamadas (`max_tool_calls`); as
+  citações de URL viram as fontes da pesquisa.
+- Falhas: a primeira tentativa que falha na OpenAI volta para a fila, e a nova tentativa vai pelo Claude Opus 5.5. A
+  análise que já estava na fila quando a OpenAI deixou de poder atender também roda pelo Claude. O modelo gravado na
+  análise é o que atendeu.
+- O cartão do escritório (Configurações › Escritório) diz a quais provedores os dados vão (`providers`), para o aviso
+  ao ligar.
+
 ## Gasto e limites
 
 Com a chave `aiCredits`, cada pedido também debita créditos do escritório, e a análise que falha devolve os créditos
@@ -129,6 +157,9 @@ tirar ficam na auditoria (`aiAnalysis.publish`, `aiAnalysis.clientText`, `aiAnal
 ## Antes de liberar para escritórios
 
 1. Cadastrar a chave de API em Integrações › Anthropic e conferir as cláusulas da ANPD no contrato com o fornecedor.
+   Para usar a OpenAI: o mesmo com a OpenAI (contrato de tratamento de dados, retenção da API e transferência
+   internacional), a política de privacidade com a OpenAI entre os provedores (decisão do dono) e um lote real por
+   tarefa antes de liberar a chave `aiAnalysisOpenAi`.
 2. Ligar a integração, liberar a chave `aiAnalysis` só para os escritórios do beta e acompanhar o custo e as avaliações
    no painel.
 3. Conferir um lote de publicações reais (prazo e ato) e de documentos antes de trocar o modelo de alguma tarefa.
