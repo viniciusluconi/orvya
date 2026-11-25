@@ -42,7 +42,7 @@ export function SelectContent({ children, className, viewport = true, ...props }
 export function SelectItem({ children, className, ...props }: ComponentProps<typeof Primitive.Item>) {
   return (
     <Primitive.Item data-slot="select-item"
-      className={cn('relative flex min-h-[22px] cursor-pointer items-center rounded-none py-[3px] pr-8 pl-2.5 text-left text-[13px] leading-4 outline-none select-none focus:bg-muted focus:text-foreground data-disabled:pointer-events-none data-disabled:opacity-50', className)}
+      className={cn('relative flex min-h-6 cursor-pointer items-center rounded-none py-0.5 pr-8 pl-2.5 text-left text-sm leading-5 outline-none select-none focus:bg-muted focus:text-foreground data-disabled:pointer-events-none data-disabled:opacity-50', className)}
       {...props}>
       <Primitive.ItemText>{children}</Primitive.ItemText>
       <Primitive.ItemIndicator className="absolute right-2.5"><CheckIcon size="xs" /></Primitive.ItemIndicator>

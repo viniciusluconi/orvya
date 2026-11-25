@@ -58,7 +58,7 @@ conjunto de tokens e componentes, aplicando a [identidade visual v1.0](../../ide
   altura, inclusive nos botões que abrem menu ou popover;
   campos com borda `--border`, que fica azul no hover e no foco (com o anel liso de 2 px, `--focus-ring`); menus sem seta,
   a 4 px do botão, no desenho compacto do Astrea (4 px de raio, sombra curta compartilhada por `[data-floating-panel]`,
-  opções de 22 px com texto de 13 px e 10 px de padding lateral), o mesmo em listas dos campos, selects e popovers; badges de 18 px com fundo transparente,
+  opções de 24 px com texto de 14 px e 10 px de padding lateral), o mesmo em listas dos campos, selects e popovers; badges de 18 px com fundo transparente,
   contorno de 1 px no tom do texto, cantos de 4 px e texto de 9 px em caixa alta, centralizado; Material Symbols Rounded pela escala `--icon-*` (16 px junto de texto pequeno, 18 px nos botões com texto, 20 px
   nos botões só de ícone); abas de 15 px; cabeçalhos de tabela em 12 px semibold, caixa alta e Grafite, com células de
   16 px de padding vertical; Roboto em tudo (corpo, códigos e títulos) no aplicativo, no portal, nas telas públicas, nos

@@ -264,7 +264,7 @@
 }
 
 /* Listas e dropdowns, como os menus compactos do Astrea: painel branco com borda fina, 4 px de raio e sombra curta,
-   5 px acima e abaixo, opções de 22 px sem divisórias, com texto de 13 px alinhado ao dos campos (10 px), sempre à
+   5 px acima e abaixo, opções de 24 px sem divisórias, com texto de 14 px alinhado ao dos campos (10 px), sempre à
    esquerda, e a opção ativa ou selecionada em cinza claro (--muted), na cor do texto. */
 [data-field-options] { border-radius: 0; padding: 0; }
 .field-options-list,
@@ -276,8 +276,8 @@
 .field-options-list::-webkit-scrollbar { display: block; width: 6px; height: 6px; }
 .field-option,
 [data-field-options] [data-slot='command-item'] {
-  display: flex; align-items: center; justify-content: flex-start; min-height: 22px; padding: 3px var(--space-control);
-  border: 0; border-radius: 0; font-size: 13px; line-height: 16px; text-align: left;
+  display: flex; align-items: center; justify-content: flex-start; min-height: 24px; padding: 2px var(--space-control);
+  border: 0; border-radius: 0; font-size: var(--text-sm); line-height: 20px; text-align: left;
   font-weight: normal; cursor: pointer;
 }
 /* Cadastro permanece a última ação da lista; ativo, ganha o mesmo cinza das demais opções. */
