@@ -65,17 +65,31 @@ const tones: Record<BadgeTone, { variant: 'default' | 'secondary' | 'destructive
   primary: { variant: 'default' },
 };
 
+/** Fundo dos selos cheios (Badge e contador `solid`): a cor forte do tom, a mesma nos dois temas, sob o texto branco. */
+const SOLID_COUNTER: Record<BadgeTone, string> = {
+  danger: 'bg-(--identity-danger)',
+  success: 'bg-(--identity-success)',
+  warning: 'bg-(--identity-warning)',
+  caution: 'bg-(--identity-warning)',
+  info: 'bg-(--identity-primary)',
+  primary: 'bg-(--identity-primary)',
+  neutral: 'bg-(--identity-graphite)',
+};
+
 export function Badge({
   tone = 'neutral',
   children,
   pill,
   wrap,
+  solid,
   asChild,
   className,
   ...props
 }: Omit<ComponentProps<typeof ShadBadge>, 'variant'> & {
   tone?: BadgeTone;
   pill?: boolean;
+  /** Selo cheio: fundo na cor forte do tom e texto branco, sem contorno (ex.: a situação "Concluída" das atividades). */
+  solid?: boolean;
   /** Rótulo longo pode quebrar sem esticar a superfície. */
   wrap?: boolean;
 }) {
@@ -86,7 +100,7 @@ export function Badge({
       asChild={asChild}
       variant={config.variant}
       data-tone={tone}
-      className={cn(config.className, pill && 'tabular-nums', wrap && 'max-w-full whitespace-normal [overflow-wrap:anywhere]',
+      className={cn(config.className, solid && [SOLID_COUNTER[tone], 'text-white outline-0'], pill && 'tabular-nums', wrap && 'max-w-full whitespace-normal [overflow-wrap:anywhere]',
         asChild && '[&:is(button,a)]:min-h-6 disabled:pointer-events-none disabled:opacity-50', className)}
     >
       {children}
@@ -126,8 +140,9 @@ export function StatusDot({ tone, label, className }: { tone: StatusTone; label?
 }
 
 /**
- * Círculo com o ícone que identifica a entidade da linha ou do cabeçalho (escritório, plano, integração, contato).
- * Decorativo: o nome da entidade fica no texto ao lado. `active={false}` usa o cinza (registro inativo ou excluído).
+ * Ícone que identifica a entidade da linha ou do cabeçalho (escritório, plano, integração, contato), sem fundo, no
+ * centro de uma área quadrada que mantém o alinhamento das linhas. Decorativo: o nome da entidade fica no texto ao lado.
+ * `active={false}` usa o cinza (registro inativo ou excluído).
  */
 export function EntityIcon({ children, size = 'md', active = true, className }: { children: ReactNode; size?: 'sm' | 'md' | 'lg'; active?: boolean; className?: string }) {
   return (
@@ -135,11 +150,11 @@ export function EntityIcon({ children, size = 'md', active = true, className }: 
       aria-hidden
       data-slot="entity-icon"
       className={cn(
-        'flex shrink-0 items-center justify-center rounded-full',
+        'flex shrink-0 items-center justify-center',
         size === 'sm' && 'size-7 [&_:is(svg,[data-symbol])]:size-4',
         size === 'md' && 'size-9.5 [&_:is(svg,[data-symbol])]:size-5',
         size === 'lg' && 'size-14 [&_:is(svg,[data-symbol])]:size-8',
-        active ? 'bg-primary-soft text-primary-soft-foreground' : 'bg-muted text-muted-foreground',
+        active ? 'text-primary-soft-foreground' : 'text-muted-foreground',
         className,
       )}
     >
@@ -147,17 +162,6 @@ export function EntityIcon({ children, size = 'md', active = true, className }: 
     </span>
   );
 }
-
-/** Fundo do contador sólido: a cor forte do tom, a mesma nos dois temas, sob o número em branco. */
-const SOLID_COUNTER: Record<BadgeTone, string> = {
-  danger: 'bg-(--identity-danger)',
-  success: 'bg-(--identity-success)',
-  warning: 'bg-(--identity-warning)',
-  caution: 'bg-(--identity-warning)',
-  info: 'bg-(--identity-primary)',
-  primary: 'bg-(--identity-primary)',
-  neutral: 'bg-(--identity-graphite)',
-};
 
 /**
  * Quantidade num selo. Contornado por padrão; `solid` é o selo cheio do menu lateral (ex.: Publicações) e dos dias do

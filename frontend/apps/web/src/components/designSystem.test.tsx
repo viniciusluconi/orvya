@@ -155,11 +155,12 @@ describe('situação, ícones e blocos de código', () => {
     expect(document.querySelectorAll('[data-slot="status-dot"][aria-hidden="true"]')).toHaveLength(1);
   });
 
-  it('o ícone da entidade é decorativo e fica cinza quando o registro está inativo', () => {
+  it('o ícone da entidade é decorativo, sem fundo, e fica cinza quando o registro está inativo', () => {
     render(<EntityIcon active={false}><span>x</span></EntityIcon>);
     const icon = document.querySelector('[data-slot="entity-icon"]')!;
     expect(icon.getAttribute('aria-hidden')).toBe('true');
-    expect(icon.className).toContain('bg-muted');
+    expect(icon.className).toContain('text-muted-foreground');
+    expect(icon.className).not.toMatch(/\bbg-/);
   });
 
   it('o bloco de código rola com o teclado e, com nome, vira uma região', () => {
