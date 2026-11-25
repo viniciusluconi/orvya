@@ -32,15 +32,15 @@ class ScriptedRunner extends AiAnalysisRunner
     {
         $text = (string) json_encode($data, JSON_UNESCAPED_UNICODE);
 
-        return ['blocks' => [['text' => $text, 'citations' => []]], 'text' => $text, 'stop' => 'end_turn', 'usage' => $usage + self::USAGE];
+        return ['blocks' => [['text' => $text, 'citations' => []]], 'text' => $text, 'stop' => 'end_turn', 'content' => [], 'usage' => $usage + self::USAGE];
     }
 
     /** Resposta em blocos de texto com citações (leitura de documento). @param  list<array{text: string, citations?: list<array<string, mixed>>}>  $blocks */
-    public static function blocks(array $blocks, array $usage = []): array
+    public static function blocks(array $blocks, array $usage = [], string $stop = 'end_turn'): array
     {
         $blocks = array_map(static fn (array $b) => ['text' => $b['text'], 'citations' => $b['citations'] ?? []], $blocks);
 
-        return ['blocks' => $blocks, 'text' => trim(implode('', array_column($blocks, 'text'))), 'stop' => 'end_turn', 'usage' => $usage + self::USAGE];
+        return ['blocks' => $blocks, 'text' => trim(implode('', array_column($blocks, 'text'))), 'stop' => $stop, 'content' => [['type' => 'text', 'text' => 'parcial']], 'usage' => $usage + self::USAGE];
     }
 
     protected function callModel(array $params): array

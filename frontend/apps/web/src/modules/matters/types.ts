@@ -98,6 +98,8 @@ export interface MatterDetail {
   visibility: 'PUBLIC' | 'PRIVATE' | 'TEAM';
   teamId: string | null;
   team: { id: string; name: string } | null;
+  /** Segredo de justiça: a análise com IA fica desligada (uma API anterior não envia). */
+  judicialSecrecy?: boolean;
   isImportant: boolean;
   isMonitored: boolean;
   monitorStatus: string | null;

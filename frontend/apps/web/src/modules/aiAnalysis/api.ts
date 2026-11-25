@@ -8,7 +8,7 @@ import { AuthCtx } from '@/lib/authContext';
  * Análise com IA (docs/modulos/analise-ia.md): o pedido grava a análise e a fila a processa; a tela consulta a mais
  * recente do item e, enquanto ela estiver na fila ou em andamento, consulta de novo a cada 2 s.
  */
-export type AiKind = 'PUBLICATION' | 'MATTER_SUMMARY' | 'MOVEMENT_CLIENT' | 'DOCUMENT';
+export type AiKind = 'PUBLICATION' | 'MATTER_SUMMARY' | 'MOVEMENT_CLIENT' | 'DOCUMENT' | 'DRAFT' | 'DOCUMENT_REVIEW' | 'CASE_LAW';
 export type AiStatus = 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED';
 export type AiLevel = 'ALTA' | 'MEDIA' | 'BAIXA';
 
@@ -43,15 +43,52 @@ export interface MovementAiResult {
   notes: string[];
 }
 
+/** Trecho citado: a página (PDF), só o trecho (texto) ou a página oficial encontrada (jurisprudência). */
 export interface DocumentCitation {
   quote: string;
   page: number | null;
   endPage: number | null;
+  url?: string;
+  title?: string;
+}
+
+export interface AiSection {
+  title: string;
+  parts: { text: string; citations: DocumentCitation[] }[];
+}
+
+/** Citação de jurisprudência encontrada no texto, a conferir no site do tribunal. */
+export interface CaseLawFlag {
+  text: string;
+  kind: 'SUMULA_VINCULANTE' | 'SUMULA' | 'TEMA' | 'DECISAO' | 'PROCESSO';
+  court: string | null;
+  searchUrl: string | null;
 }
 
 export interface DocumentAiResult {
-  sections: { title: string; parts: { text: string; citations: DocumentCitation[] }[] }[];
+  sections: AiSection[];
   citedParts: number;
+  /** Só na revisão de peça. */
+  flags?: CaseLawFlag[];
+  notes: string[];
+}
+
+export interface DraftAiResult {
+  title: string;
+  html: string;
+  pending: string[];
+  flags: CaseLawFlag[];
+  remarks: string;
+  typeLabel: string;
+  savedDocumentId: string | null;
+  notes: string[];
+}
+
+export interface CaseLawAiResult {
+  sections: AiSection[];
+  citedParts: number;
+  sources: { url: string; title: string }[];
+  searches: number;
   notes: string[];
 }
 
@@ -65,6 +102,8 @@ export interface AiAnalysis<R = unknown> {
   modelLabel: string;
   /** O item mudou depois da análise. */
   stale: boolean;
+  /** Pedido da minuta ou pergunta da pesquisa. */
+  options?: Record<string, unknown> | null;
   feedback: 'UP' | 'DOWN' | null;
   requestedByName: string | null;
   createdAt: string;
@@ -76,10 +115,14 @@ export interface AiAnalysis<R = unknown> {
   canPublish?: boolean;
 }
 
-/**
- * Telas da análise: só com a chave `true` (uma API anterior ao módulo não a envia). Lê o contexto direto, sem exigir o
- * AuthProvider: fora dele (telas de teste, portal), a análise simplesmente não aparece.
- */
+/** A análise mais recente do item e, quando a IA não pode rodar nele (fase 4), o motivo. */
+export interface AiLatest<R> {
+  analysis: AiAnalysis<R> | null;
+  blockedReason?: string | null;
+}
+
+/** Telas da análise: só com a chave `true` (uma API anterior ao módulo não a envia). Lê o contexto direto, sem exigir o
+ * AuthProvider: fora dele (telas de teste, portal), a análise simplesmente não aparece. */
 export function useAiAnalysisEnabled(): boolean {
   return useContext(AuthCtx)?.features?.aiAnalysis === true;
 }
@@ -96,44 +139,68 @@ export const isPending = (a: AiAnalysis | null | undefined) => !!a && (a.status 
 export function useAiAnalysis<R>(kind: AiKind, id: string, enabled = true) {
   return useQuery({
     queryKey: aiAnalysisKey(kind, id),
-    queryFn: ({ signal }) => api.get<{ analysis: AiAnalysis<R> | null }>('/ai-analyses/latest', { kind, id }, { signal }).then((r) => r.analysis),
+    queryFn: ({ signal }) => api.get<AiLatest<R>>('/ai-analyses/latest', { kind, id }, { signal }),
     enabled: enabled && !!id,
     retry: false,
-    refetchInterval: (q) => (isPending(q.state.data) ? 2000 : false),
+    refetchInterval: (q) => (isPending(q.state.data?.analysis) ? 2000 : false),
   });
 }
+
+export type AiRequest = boolean | { refresh?: boolean; options?: Record<string, unknown> };
 
 /** Pede a análise (ou recebe a que já serve); `true` pede outra mesmo sem mudança no item. */
 export function useRequestAiAnalysis<R>(kind: AiKind, id: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (refresh: boolean = false) => api.post<AiAnalysis<R>>('/ai-analyses', { kind, id, refresh }),
-    onSuccess: (a) => qc.setQueryData(aiAnalysisKey(kind, id), a),
+    mutationFn: (arg: AiRequest = false) => {
+      const { refresh = false, options } = typeof arg === 'boolean' ? { refresh: arg, options: undefined } : arg;
+      return api.post<AiAnalysis<R>>('/ai-analyses', { kind, id, refresh, ...(options ? { options } : {}) });
+    },
+    onSuccess: (a) => qc.setQueryData<AiLatest<R>>(aiAnalysisKey(kind, id), (old) => ({ analysis: a, blockedReason: old?.blockedReason ?? null })),
   });
 }
 
-export function useAiFeedback(kind: AiKind, id: string) {
+function useSetAnalysis(kind: AiKind, id: string) {
   const qc = useQueryClient();
+  return <R>(a: AiAnalysis<R>) => qc.setQueryData<AiLatest<R>>(aiAnalysisKey(kind, id), (old) => ({ analysis: a, blockedReason: old?.blockedReason ?? null }));
+}
+
+export function useAiFeedback(kind: AiKind, id: string) {
+  const set = useSetAnalysis(kind, id);
   return useMutation({
     mutationFn: ({ analysisId, value }: { analysisId: string; value: 'UP' | 'DOWN' | null }) => api.put<AiAnalysis>(`/ai-analyses/${analysisId}/feedback`, { value }),
-    onSuccess: (a) => qc.setQueryData(aiAnalysisKey(kind, id), a),
+    onSuccess: (a) => set(a),
   });
 }
 
 /** Explicação do andamento: grava o texto revisado e, com `publish`, publica no Portal do Cliente. */
 export function useSaveClientText(movementId: string) {
-  const qc = useQueryClient();
+  const set = useSetAnalysis('MOVEMENT_CLIENT', movementId);
   return useMutation({
     mutationFn: ({ analysisId, text, publish }: { analysisId: string; text: string; publish: boolean }) => api.put<AiAnalysis<MovementAiResult>>(`/ai-analyses/${analysisId}/client-text`, { text, publish }),
-    onSuccess: (a) => qc.setQueryData(aiAnalysisKey('MOVEMENT_CLIENT', movementId), a),
+    onSuccess: (a) => set(a),
   });
 }
 
 export function useUnpublishClientText(movementId: string) {
-  const qc = useQueryClient();
+  const set = useSetAnalysis('MOVEMENT_CLIENT', movementId);
   return useMutation({
     mutationFn: (analysisId: string) => api.del<AiAnalysis<MovementAiResult>>(`/ai-analyses/${analysisId}/publication`),
-    onSuccess: (a) => qc.setQueryData(aiAnalysisKey('MOVEMENT_CLIENT', movementId), a),
+    onSuccess: (a) => set(a),
+  });
+}
+
+/** Salva a minuta pronta como documento do processo (o mesmo documento, se já foi salva). */
+export function useSaveDraftDocument(matterId: string) {
+  const qc = useQueryClient();
+  const set = useSetAnalysis('DRAFT', matterId);
+  return useMutation({
+    mutationFn: (analysisId: string) => api.post<{ analysis: AiAnalysis<DraftAiResult>; document: { id: string; description: string } }>(`/ai-analyses/${analysisId}/document`),
+    onSuccess: (r) => {
+      set(r.analysis);
+      void qc.invalidateQueries({ queryKey: ['documents'] });
+      void qc.invalidateQueries({ queryKey: ['matters', matterId] });
+    },
   });
 }
 
@@ -150,3 +217,19 @@ export function aiReadable(d: { kind: 'FILE' | 'LINK' | 'STANDARD'; fileName: st
 }
 
 export const LEVEL_LABEL: Record<AiLevel, string> = { ALTA: 'Alta', MEDIA: 'Média', BAIXA: 'Baixa' };
+
+/** Tipos de documento da minuta (os mesmos do servidor, `AiPrompts::DRAFT_TYPES`). */
+export const DRAFT_TYPES: { value: string; label: string }[] = [
+  { value: 'PETICAO_INICIAL', label: 'Petição inicial' },
+  { value: 'CONTESTACAO', label: 'Contestação' },
+  { value: 'REPLICA', label: 'Réplica' },
+  { value: 'MANIFESTACAO', label: 'Manifestação' },
+  { value: 'RECURSO', label: 'Recurso' },
+  { value: 'CONTRARRAZOES', label: 'Contrarrazões' },
+  { value: 'EMBARGOS_DECLARACAO', label: 'Embargos de declaração' },
+  { value: 'ACORDO', label: 'Minuta de acordo' },
+  { value: 'NOTIFICACAO', label: 'Notificação extrajudicial' },
+  { value: 'CONTRATO_HONORARIOS', label: 'Contrato de honorários' },
+  { value: 'PROCURACAO', label: 'Procuração' },
+  { value: 'OUTRO', label: 'Outro documento' },
+];

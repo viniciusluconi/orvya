@@ -133,7 +133,7 @@ export interface AdminTask<R = unknown> {
 }
 
 /** Integrações › IA dos escritórios (GET /superadmin/ai-analysis). */
-export type AiAnalysisTask = 'PUBLICATION' | 'MATTER_SUMMARY' | 'MOVEMENT_CLIENT' | 'DOCUMENT';
+export type AiAnalysisTask = 'PUBLICATION' | 'MATTER_SUMMARY' | 'MOVEMENT_CLIENT' | 'DOCUMENT' | 'DRAFT' | 'DOCUMENT_REVIEW' | 'CASE_LAW';
 
 export interface AiAnalysisAdminSettings {
   enabled: boolean;

@@ -51,6 +51,7 @@ import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe, usePerms } from '@/lib/auth';
 import { applyApiErrors, fieldError, onInvalid } from '@/lib/forms';
 import { suggest, useMembers } from '@/lib/lookups';
+import { useAiAnalysisOffered } from '@/modules/aiAnalysis/api';
 import { ROLE_PAIRS, type MatterDetail } from './types';
 
 type FormValues = z.input<typeof matterSchema>;
@@ -255,6 +256,7 @@ export default function MatterFormPage({
   const source = initialMatter ?? existing.data;
   const editable = field ? [field] : fields;
   const show = (key: MatterEditField) => !editable || editable.includes(key);
+  const aiOffered = useAiAnalysisOffered();
 
   useEffect(() => onSubmittingChange?.(formState.isSubmitting), [formState.isSubmitting, onSubmittingChange]);
 
@@ -303,6 +305,7 @@ export default function MatterFormPage({
       responsibleTeamId: m.responsibleTeamId,
       visibility: m.visibility,
       teamId: m.teamId,
+      ...(typeof m.judicialSecrecy === 'boolean' ? { judicialSecrecy: m.judicialSecrecy } : {}),
     });
     setReady(true);
   }, [source, reset]);
@@ -794,6 +797,19 @@ export default function MatterFormPage({
     </Field>
   );
 
+  // Segredo de justiça: junto do acesso, que é onde se decide quem vê o processo.
+  const secrecyField = show('visibility') && (
+    <Field hint={aiOffered ? 'A análise com IA fica desligada para este processo.' : undefined}>
+      <Controller
+        control={control}
+        name="judicialSecrecy"
+        render={({ field }) => (
+          <Checkbox label="Processo em segredo de justiça" name={field.name} ref={field.ref} checked={!!field.value} onCheckedChange={(checked) => field.onChange(checked === true)} onBlur={field.onBlur} />
+        )}
+      />
+    </Field>
+  );
+
   return (
     <>
       {!inline && <PageHeader title={title} />}
@@ -844,6 +860,7 @@ export default function MatterFormPage({
               {notesField}
               {responsibleField}
               {visibilityField}
+              {secrecyField}
             </FormStack>
           ) : (
             // Cadastro completo: os dados do processo em cima e as partes embaixo, antes dos botões.
@@ -877,6 +894,7 @@ export default function MatterFormPage({
                   {responsibleField}
                   {visibilityField}
                 </div>
+                {secrecyField}
               </FormSection>
               <FormSection title="Partes" required>
                 <Field error={fieldError(errors, 'parties')}>{poles(false)}</Field>

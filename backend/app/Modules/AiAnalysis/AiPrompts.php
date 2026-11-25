@@ -4,13 +4,32 @@ namespace App\Modules\AiAnalysis;
 
 /**
  * Instruções e formatos de resposta de cada tarefa. As instruções ficam no `system` (iguais em toda chamada, para o
- * cache) e os dados do item vão na mensagem do usuário. Publicação, processo e andamento respondem no formato JSON
- * abaixo (saída estruturada); o documento responde em texto com citações, porque a API não junta as duas coisas.
+ * cache) e os dados do item vão na mensagem do usuário. Publicação, processo, andamento e minuta respondem no formato
+ * JSON abaixo (saída estruturada); documento, revisão de peça e jurisprudência respondem em texto com citações (do
+ * documento ou das páginas oficiais encontradas), porque a API não junta as duas coisas.
  */
 final class AiPrompts
 {
     /** Teto de tokens da resposta (o raciocínio do modelo conta junto). */
-    public const MAX_TOKENS = ['PUBLICATION' => 8000, 'MATTER_SUMMARY' => 16000, 'MOVEMENT_CLIENT' => 6000, 'DOCUMENT' => 16000];
+    public const MAX_TOKENS = ['PUBLICATION' => 8000, 'MATTER_SUMMARY' => 16000, 'MOVEMENT_CLIENT' => 6000, 'DOCUMENT' => 16000, 'DRAFT' => 48000, 'DOCUMENT_REVIEW' => 16000, 'CASE_LAW' => 16000];
+
+    /** Peças e documentos que a minuta sabe redigir. */
+    public const DRAFT_TYPES = [
+        'PETICAO_INICIAL' => 'Petição inicial', 'CONTESTACAO' => 'Contestação', 'REPLICA' => 'Réplica', 'MANIFESTACAO' => 'Manifestação',
+        'RECURSO' => 'Recurso', 'CONTRARRAZOES' => 'Contrarrazões', 'EMBARGOS_DECLARACAO' => 'Embargos de declaração', 'ACORDO' => 'Minuta de acordo',
+        'NOTIFICACAO' => 'Notificação extrajudicial', 'CONTRATO_HONORARIOS' => 'Contrato de honorários', 'PROCURACAO' => 'Procuração', 'OUTRO' => 'Outro documento',
+    ];
+
+    /** Seções da revisão de peça e da pesquisa de jurisprudência, na ordem pedida ao modelo. */
+    public const REVIEW_SECTIONS = ['Resumo da peça', 'Pontos a corrigir', 'Pedidos e fundamentos', 'Datas, valores e partes', 'Citações a conferir', 'Linguagem e forma'];
+
+    public const CASE_LAW_SECTIONS = ['Resposta', 'Julgados encontrados', 'Observações'];
+
+    /** Onde a pesquisa de jurisprudência pode buscar: tribunais e órgãos (jus.br) e a legislação (planalto.gov.br). */
+    public const CASE_LAW_DOMAINS = ['jus.br', 'planalto.gov.br'];
+
+    /** Buscas na web por pesquisa de jurisprudência. */
+    public const CASE_LAW_MAX_SEARCHES = 5;
 
     public const ACTS = ['SENTENCA', 'DECISAO', 'DESPACHO', 'ACORDAO', 'INTIMACAO', 'CITACAO', 'AUDIENCIA', 'PAUTA', 'EDITAL', 'OUTRO'];
 
@@ -67,6 +86,36 @@ final class AiPrompts
                 ## Pontos de atenção — riscos, cláusulas incomuns, inconsistências, assinaturas ou anexos faltando.
                 Em cada seção, use frases curtas ou itens começando por "- ". Apoie cada afirmação em trechos do documento (citações). Se uma seção não tiver conteúdo, escreva "Nada encontrado no documento." Não use conhecimento externo para preencher lacunas.
                 TXT,
+            'DRAFT' => <<<'TXT'
+                Tarefa: redigir a minuta de uma peça ou documento jurídico para o processo enviado, no tipo indicado e seguindo as orientações do advogado.
+                - Escreva o documento completo, para o advogado revisar: endereçamento, qualificação das partes com os dados enviados, fatos, fundamentos, pedidos e fecho, conforme o tipo. Contrato, procuração, acordo e notificação seguem a estrutura própria.
+                - Use só os fatos dos dados enviados (cadastro, andamentos, publicações e documentos). Onde faltar um dado, escreva [preencher: o que falta].
+                - Jurisprudência: não cite julgado, súmula, tema ou número de processo de memória. Onde um precedente ajudaria, escreva [inserir precedente: a tese em poucas palavras]. Só cite os precedentes que estiverem nos documentos enviados, como estão lá.
+                - Leis: cite um dispositivo legal só quando tiver certeza do número e do conteúdo; na dúvida, escreva [conferir dispositivo: o assunto].
+                - Com modelo do escritório, siga a estrutura, os títulos e o estilo dele.
+                - Linguagem formal e clara, em parágrafos curtos, sem adjetivação excessiva.
+                - titulo: o nome do documento (por exemplo, "Réplica à contestação"). secoes: na ordem do documento, cada uma com o título (vazio no cabeçalho) e os parágrafos. pendencias: tudo o que o advogado precisa completar ou conferir, incluindo cada marcador entre colchetes. observacoes: avisos curtos ao advogado (riscos, prazos, estratégia), que não entram no documento.
+                TXT,
+            'DOCUMENT_REVIEW' => <<<'TXT'
+                Tarefa: revisar uma peça ou documento jurídico, como um advogado revisor experiente faria antes do protocolo ou da assinatura.
+                Responda com estas seções, nesta ordem, cada uma começando por uma linha "## " seguida do título:
+                ## Resumo da peça — o que pede e com base em quê, em até 4 frases.
+                ## Pontos a corrigir — erros, contradições, omissões e riscos, do mais grave ao menos grave.
+                ## Pedidos e fundamentos — se os pedidos decorrem dos fatos e dos fundamentos, e se falta algum pedido usual para esse tipo de peça.
+                ## Datas, valores e partes — inconsistências no próprio texto e com os dados do processo enviados (quando houver), contas e prazos.
+                ## Citações a conferir — cada súmula, tema, julgado, número de processo ou dispositivo legal citado, para conferência no inteiro teor; não afirme se existe ou não.
+                ## Linguagem e forma — clareza, concisão, padronização e ortografia.
+                Em cada seção, use itens curtos começando por "- ". Apoie cada apontamento no trecho do documento (citações). Se uma seção não tiver conteúdo, escreva "Nada a apontar." Não reescreva a peça inteira.
+                TXT,
+            'CASE_LAW' => <<<'TXT'
+                Tarefa: pesquisar jurisprudência sobre a pergunta do advogado, com a busca na web restrita aos sites oficiais permitidos (tribunais, conselhos e legislação).
+                - Faça buscas objetivas pela tese (termos jurídicos, tribunal, tema). Nunca use nas buscas nomes de pessoas ou de empresas, números de processo do caso ou outros dados do cliente.
+                - Responda só com o que as páginas encontradas dizem e cite cada julgado (tribunal, classe e número, data quando houver e a tese) com a fonte. Não cite nada que não esteja nas páginas encontradas; se não encontrar, diga isso.
+                Responda com estas seções, nesta ordem, cada uma começando por uma linha "## " seguida do título:
+                ## Resposta — o entendimento encontrado, em até 5 frases, com as fontes.
+                ## Julgados encontrados — um item "- " por julgado: tribunal, classe e número, data e a tese em uma frase.
+                ## Observações — divergências, limites da pesquisa e o que conferir no inteiro teor.
+                TXT,
         };
     }
 
@@ -118,6 +167,15 @@ final class AiPrompts
             'MOVEMENT_CLIENT' => $object([
                 'texto' => $str('Explicação ao cliente, de 2 a 5 frases.'),
                 'observacaoInterna' => $str('Aviso curto ao advogado; vazio se não houver.'),
+            ]),
+            'DRAFT' => $object([
+                'titulo' => $str('Nome do documento.'),
+                'secoes' => ['type' => 'array', 'description' => 'Seções na ordem do documento.', 'items' => $object([
+                    'titulo' => $str('Título da seção; vazio no cabeçalho.'),
+                    'paragrafos' => $list('Parágrafos da seção.'),
+                ])],
+                'pendencias' => $list('O que o advogado precisa completar ou conferir.'),
+                'observacoes' => $str('Avisos ao advogado, fora do documento; vazio se não houver.'),
             ]),
             default => null,
         };

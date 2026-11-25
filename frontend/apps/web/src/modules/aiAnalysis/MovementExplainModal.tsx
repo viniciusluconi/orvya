@@ -3,7 +3,7 @@ import { Banner, Button, Field, Modal, Skeleton, Textarea, useConfirm, useToast 
 import { ErrorCard } from '@/components/ErrorCard';
 import { errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
-import { AiDisclaimer, AiFailed, AiNotes, AiPending } from './AiParts';
+import { AiBlocked, AiDisclaimer, AiFailed, AiNotes, AiPending } from './AiParts';
 import { isPending, type MovementAiResult, useAiAnalysis, useRequestAiAnalysis, useSaveClientText, useUnpublishClientText } from './api';
 
 const MAX = 3000;
@@ -20,7 +20,8 @@ export function MovementExplainModal({ movement, onClose }: { movement: { id: st
   const request = useRequestAiAnalysis<MovementAiResult>('MOVEMENT_CLIENT', movement.id);
   const save = useSaveClientText(movement.id);
   const unpublish = useUnpublishClientText(movement.id);
-  const a = q.data;
+  const a = q.data?.analysis ?? null;
+  const blocked = q.data?.blockedReason ?? null;
   const [text, setText] = useState<string | null>(null);
   const run = (refresh = false) => {
     setText(null);
@@ -29,7 +30,7 @@ export function MovementExplainModal({ movement, onClose }: { movement: { id: st
 
   // Abriu sem explicação: pede uma (o item já explicado reaproveita a pronta).
   useEffect(() => {
-    if (q.isSuccess && q.data === null && !request.isPending && !request.data) run();
+    if (q.isSuccess && !q.data?.analysis && !q.data?.blockedReason && !request.isPending && !request.data) run();
   }, [q.isSuccess, q.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -62,12 +63,14 @@ export function MovementExplainModal({ movement, onClose }: { movement: { id: st
   let body;
   if (q.isLoading || (!a && request.isPending)) body = <Skeleton count={3} height={18} />;
   else if (q.isError) body = <ErrorCard error={q.error} onRetry={() => q.refetch()} title="Não foi possível carregar a explicação." />;
+  else if (blocked && !a) body = <AiBlocked reason={blocked} />;
   else if (!a) body = <Button onClick={() => run()} loading={request.isPending}>Explicar com IA</Button>;
   else if (isPending(a)) body = <AiPending />;
   else if (a.status === 'FAILED') body = <AiFailed analysis={a} onRetry={() => run(true)} retrying={request.isPending} />;
   else
     body = (
       <div className="stack">
+        {blocked && <AiBlocked reason={blocked} />}
         {published && (
           <Banner tone="success" title="Publicada no Portal do Cliente">
             {`Em ${dateTime(a.publishedAt!)}${a.publishedByName ? `, por ${a.publishedByName}` : ''}. As alterações salvas aparecem para o cliente.`}
@@ -88,7 +91,7 @@ export function MovementExplainModal({ movement, onClose }: { movement: { id: st
       </div>
     );
 
-  const ready = a?.status === 'DONE';
+  const ready = a?.status === 'DONE' && !blocked;
   return (
     <Modal
       open
@@ -100,7 +103,7 @@ export function MovementExplainModal({ movement, onClose }: { movement: { id: st
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap gap-2">
             {ready && <Button variant="ghost" loading={request.isPending} onClick={() => run(true)}>Gerar outra</Button>}
-            {ready && published && a.canPublish && (
+            {a?.status === 'DONE' && published && a.canPublish && (
               <Button variant="outline" loading={unpublish.isPending} onClick={() => unpublish.mutate(a.id, { onSuccess: () => toast.success('Explicação retirada do portal.'), onError: (e) => toast.error(errorMessage(e)) })}>
                 Tirar do portal
               </Button>

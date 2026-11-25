@@ -69,8 +69,8 @@ return [
             'timeout' => 3500,
             'nice' => 0,
         ],
-        // Análise com IA dos escritórios (JobsService::AI_QUEUE, job de até 300 s): fila própria para a espera do modelo
-        // não segurar e-mails, crons nem as rotinas longas.
+        // Análise com IA dos escritórios (JobsService::AI_QUEUE, job de até 300 s; minuta e revisão de peça, até 840 s):
+        // fila própria para a espera do modelo não segurar e-mails, crons nem as rotinas longas.
         'ai' => [
             'connection' => 'redis',
             'queue' => ['orvya-ai'],
@@ -81,7 +81,7 @@ return [
             'maxJobs' => 500,
             'memory' => 256,
             'tries' => 0,
-            'timeout' => 330,
+            'timeout' => 900,
             'nice' => 0,
         ],
     ],

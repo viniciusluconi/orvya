@@ -332,6 +332,7 @@ class MattersService
             'createdById' => $m->createdById,
             'createdByName' => $names[$m->createdById] ?? null,
             'visibility' => $m->visibility,
+            'judicialSecrecy' => $m->judicialSecrecy,
             'teamId' => $m->teamId,
             'team' => $team?->toArray(),
             'isImportant' => $m->isImportant,
@@ -471,6 +472,9 @@ class MattersService
             if ($isCase || array_key_exists($field, $b)) {
                 $columns[$field] = $isCase ? null : $b[$field];
             }
+        }
+        if (array_key_exists('judicialSecrecy', $b)) {
+            $columns['judicialSecrecy'] = (bool) $b['judicialSecrecy'];
         }
 
         return $columns;

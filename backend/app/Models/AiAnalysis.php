@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $movementId
  * @property string|null $documentId
  * @property string $inputHash
+ * @property mixed $options
  * @property mixed|null $result
  * @property string|null $errorMessage
  * @property string $model
@@ -53,6 +54,7 @@ class AiAnalysis extends Model
     const UPDATED_AT = 'updatedAt';
 
     protected $casts = [
+        'options' => JsonValue::class,
         'result' => JsonValue::class,
         'inputTokens' => 'integer',
         'outputTokens' => 'integer',

@@ -158,8 +158,9 @@ class SuperadminPanelTest extends TestCase
         $this->assertSame(['courts', 'indices', 'anthropic', 'ai-offices', 'openai', 'github'], $opsKeys);
         // OpenAI: nasce desligada (sem chave nem conexão, "não configurada").
         $this->assertSame('off', collect($ops['client']->get('/superadmin/integrations/overview')->json('items'))->firstWhere('key', 'openai')['state']);
-        // As 9 da área Plataforma (com a Fábrica de Cálculos) e as 5 da Operação (o SMS+ saiu com a remoção do SMS).
-        $this->assertSame(14, count($this->createSuperAdmin()['client']->get('/superadmin/integrations/overview')->json('items')));
+        // As 9 da área Plataforma (com a Fábrica de Cálculos) e as 6 da Operação (com a IA dos escritórios; o SMS+ saiu
+        // com a remoção do SMS).
+        $this->assertSame(15, count($this->createSuperAdmin()['client']->get('/superadmin/integrations/overview')->json('items')));
         $this->assertSame(422, $platform['client']->put('/superadmin/integrations/google/enabled', ['enabled' => true])->status());
     }
 }

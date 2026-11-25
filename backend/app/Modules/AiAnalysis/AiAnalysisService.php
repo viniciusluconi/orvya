@@ -10,14 +10,17 @@ use App\Core\Services\AuditService;
 use App\Core\Services\FeatureAccess;
 use App\Core\Services\RateLimitService;
 use App\Core\Shared\Permissions;
+use App\Core\Support\Js;
 use App\Models\AiAnalysis;
 use App\Models\Document;
+use App\Models\DocumentTemplate;
 use App\Models\Matter;
 use App\Models\Movement;
 use App\Models\Publication;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
+use App\Modules\Documents\DocumentsService;
 use App\Modules\Matters\MattersService;
 use App\Modules\Reviews\Ai\AnthropicService;
 use Illuminate\Support\Carbon;
@@ -31,12 +34,17 @@ use Illuminate\Support\Carbon;
  *   (visibilidade do processo) e documento (a mesma da lista de documentos).
  * - O mesmo item sem mudança devolve a análise pronta ou a que está em andamento, sem nova chamada ao modelo; "Refazer"
  *   pede outra. Tetos diários (Orvya e escritório) e limite de pedidos por pessoa protegem o gasto.
- * - Nada é feito sozinho: o resultado é sugestão. Prazos e tarefas só nascem quando a pessoa salva, e a explicação ao
- *   cliente só vai para o portal quando quem pode editar o processo revisa e publica.
+ * - Nada é feito sozinho: o resultado é sugestão. Prazos e tarefas só nascem quando a pessoa salva, a minuta só vira
+ *   documento do processo quando a pessoa salva, e a explicação ao cliente só vai para o portal quando quem pode editar
+ *   o processo revisa e publica.
+ * - Segredo de justiça no processo e cliente que pediu para não usar IA bloqueiam a análise (fase 4).
  */
 class AiAnalysisService
 {
-    public const KINDS = ['PUBLICATION', 'MATTER_SUMMARY', 'MOVEMENT_CLIENT', 'DOCUMENT'];
+    public const KINDS = ['PUBLICATION', 'MATTER_SUMMARY', 'MOVEMENT_CLIENT', 'DOCUMENT', 'DRAFT', 'DOCUMENT_REVIEW', 'CASE_LAW'];
+
+    /** Análises feitas sob pedido com opções (minuta, pesquisa): cada uma é um retrato, sem "desatualizada". */
+    public const SNAPSHOT_KINDS = ['DRAFT', 'CASE_LAW'];
 
     /** Pedidos por pessoa na janela (análises novas; as reaproveitadas não contam). */
     public const RATE_MAX = 40;
@@ -52,6 +60,7 @@ class AiAnalysisService
         private AuditService $audit,
         private MattersService $matters,
         private AnthropicService $ai,
+        private DocumentsService $documents,
     ) {}
 
     /** O Orvya oferece a análise a este escritório (ligada, pronta e com a funcionalidade): o administrador pode ligá-la. */
@@ -113,14 +122,18 @@ class AiAnalysisService
     /**
      * Pede a análise de um item (ou devolve a que serve).
      *
-     * @param  array{kind: string, id: string, refresh?: bool}  $input
+     * @param  array{kind: string, id: string, refresh?: bool, options?: array<string, mixed>}  $input
      * @return array<string, mixed>
      */
     public function request(array $input): array
     {
         $this->assertAvailable();
         $kind = $input['kind'];
-        $subject = $this->subject($kind, $input['id']);
+        $options = $this->options($kind, (array) ($input['options'] ?? []));
+        $subject = $this->subject($kind, $input['id'], $options);
+        if ($subject['blocked'] !== null) {
+            throw Errors::rule('AI_BLOCKED', $subject['blocked']);
+        }
         $latest = $this->latestRow($kind, $subject['columns']);
         if ($latest && in_array($latest->status, ['QUEUED', 'RUNNING'], true)) {
             return $this->view($latest, $subject);
@@ -142,6 +155,7 @@ class AiAnalysisService
             'kind' => $kind,
             'status' => 'QUEUED',
             'inputHash' => $subject['hash'],
+            'options' => $options ?: new \stdClass,
             'model' => $task['model'],
             'effort' => $task['effort'],
             'requestedById' => Ctx::userId(),
@@ -150,6 +164,7 @@ class AiAnalysisService
             'jobId' => 'ai-analysis-'.$row->id,
             'attempts' => 2,
             'backoff' => ['type' => 'exponential', 'delay' => 15000],
+            'timeout' => AiAnalysisRunner::jobTimeout($kind),
         ]);
         $this->audit->log(['action' => 'aiAnalysis.request', 'entity' => 'AiAnalysis', 'entityId' => $row->id, 'after' => ['kind' => $kind, 'subjectId' => $input['id'], 'model' => $task['model']]]);
 
@@ -157,9 +172,10 @@ class AiAnalysisService
     }
 
     /**
-     * A análise mais recente do item, com a indicação de que o item mudou depois dela.
+     * A análise mais recente do item, com a indicação de que o item mudou depois dela e, no item bloqueado (segredo de
+     * justiça, cliente que não quer IA), o motivo para a tela mostrar no lugar do botão.
      *
-     * @return array{analysis: array<string, mixed>|null}
+     * @return array{analysis: array<string, mixed>|null, blockedReason: ?string}
      */
     public function latest(string $kind, string $id): array
     {
@@ -167,7 +183,88 @@ class AiAnalysisService
         $subject = $this->subject($kind, $id);
         $row = $this->latestRow($kind, $subject['columns']);
 
-        return ['analysis' => $row ? $this->view($row, $subject) : null];
+        return ['analysis' => $row ? $this->view($row, $subject) : null, 'blockedReason' => $subject['blocked']];
+    }
+
+    /**
+     * Salva a minuta pronta como documento do processo (documento padrão, editável e exportável em Word e PDF). Salvar
+     * de novo devolve o mesmo documento enquanto ele existir.
+     *
+     * @return array{analysis: array<string, mixed>, document: array<string, mixed>}
+     */
+    public function saveDraftDocument(string $id): array
+    {
+        $this->assertAvailable();
+        $row = $this->find($id);
+        if ($row->kind !== 'DRAFT' || $row->status !== 'DONE' || ! is_array($row->result)) {
+            throw Errors::rule('AI_ANALYSIS_NOT_DONE', 'A minuta ainda não terminou.');
+        }
+        $subject = $this->subject($row->kind, self::subjectId($row));
+        $result = $row->result;
+        $saved = is_string($result['savedDocumentId'] ?? null) ? $result['savedDocumentId'] : null;
+        if ($saved !== null && Document::query()->where('id', $saved)->whereNull('deletedAt')->exists()) {
+            return ['analysis' => $this->view($row, $subject), 'document' => $this->documents->get($saved)];
+        }
+        $title = (string) ($result['title'] ?? 'Minuta');
+        $document = $this->documents->createDraft([
+            'description' => mb_substr('Minuta com IA: '.$title, 0, 500),
+            'contentHtml' => (string) ($result['html'] ?? ''),
+            'matterId' => $row->matterId,
+        ]);
+        $row->update(['result' => ['savedDocumentId' => $document['id']] + $result]);
+        $this->audit->log(['action' => 'aiAnalysis.draftSaved', 'entity' => 'AiAnalysis', 'entityId' => $row->id, 'after' => ['documentId' => $document['id']]]);
+
+        return ['analysis' => $this->view($row, $subject), 'document' => $document];
+    }
+
+    /**
+     * Opções do pedido, conferidas: o tipo, as orientações, até 5 documentos legíveis que a pessoa vê e o modelo do
+     * escritório (minuta); a pergunta (jurisprudência). As demais tarefas não têm opções.
+     *
+     * @param  array<string, mixed>  $o
+     * @return array<string, mixed>
+     */
+    private function options(string $kind, array $o): array
+    {
+        if ($kind === 'DRAFT') {
+            $type = is_string($o['type'] ?? null) && isset(AiPrompts::DRAFT_TYPES[$o['type']]) ? $o['type'] : null;
+            if ($type === null) {
+                throw Errors::field('options.type', 'Escolha o tipo de documento.');
+            }
+            $ids = array_values(array_unique(array_filter((array) ($o['documentIds'] ?? []), static fn ($v) => is_string($v) && $v !== '')));
+            if (count($ids) > AiAnalysisContext::MAX_DRAFT_DOCUMENTS) {
+                throw Errors::field('options.documentIds', 'Escolha até '.AiAnalysisContext::MAX_DRAFT_DOCUMENTS.' documentos.');
+            }
+            foreach ($ids as $docId) {
+                $d = Document::query()->where('id', $docId)->whereNull('deletedAt')->where(ActivityUtils::visibleDocumentWhere(Ctx::member()))->first();
+                if (! $d) {
+                    throw Errors::field('options.documentIds', 'Documento não encontrado.');
+                }
+                if (AiAnalysisContext::documentFormat($d) === null) {
+                    throw Errors::field('options.documentIds', "\"{$d->description}\": a IA lê PDF, Word (DOCX), texto e documentos criados no Orvya.");
+                }
+                $blocked = AiAnalysisGuard::reason($d->matterId, $d->contactId);
+                if ($blocked !== null) {
+                    throw Errors::rule('AI_BLOCKED', $blocked);
+                }
+            }
+            $templateId = Js::truthy($o['templateId'] ?? null) ? (string) $o['templateId'] : null;
+            if ($templateId !== null && ! DocumentTemplate::query()->where('id', $templateId)->exists()) {
+                throw Errors::field('options.templateId', 'Modelo não encontrado.');
+            }
+
+            return ['type' => $type, 'instructions' => trim(mb_substr((string) ($o['instructions'] ?? ''), 0, 4000)), 'documentIds' => $ids, 'templateId' => $templateId];
+        }
+        if ($kind === 'CASE_LAW') {
+            $question = trim((string) ($o['question'] ?? ''));
+            if (mb_strlen($question) < 10) {
+                throw Errors::field('options.question', 'Escreva a pergunta com ao menos 10 caracteres.');
+            }
+
+            return ['question' => mb_substr($question, 0, 1000)];
+        }
+
+        return [];
     }
 
     /** @return array<string, mixed> */
@@ -262,7 +359,8 @@ class AiAnalysisService
             'PUBLICATION' => $a->publicationId,
             'MATTER_SUMMARY' => $a->matterId,
             'MOVEMENT_CLIENT' => $a->movementId,
-            'DOCUMENT' => $a->documentId,
+            'DOCUMENT', 'DOCUMENT_REVIEW' => $a->documentId,
+            'DRAFT', 'CASE_LAW' => $a->matterId,
         };
     }
 
@@ -270,21 +368,51 @@ class AiAnalysisService
     private function latestRow(string $kind, array $columns): ?AiAnalysis
     {
         $key = match ($kind) {
-            'PUBLICATION' => 'publicationId', 'MATTER_SUMMARY' => 'matterId', 'MOVEMENT_CLIENT' => 'movementId', 'DOCUMENT' => 'documentId',
+            'PUBLICATION' => 'publicationId', 'MATTER_SUMMARY', 'DRAFT', 'CASE_LAW' => 'matterId', 'MOVEMENT_CLIENT' => 'movementId', 'DOCUMENT', 'DOCUMENT_REVIEW' => 'documentId',
         };
 
         return AiAnalysis::query()->where('kind', $kind)->where($key, $columns[$key])->orderByDesc('createdAt')->orderByDesc('id')->first();
     }
 
     /**
-     * O item, se a pessoa o vê, com as colunas da análise e a impressão digital da entrada.
+     * O item, se a pessoa o vê, com as colunas da análise, a impressão digital da entrada (com as opções do pedido) e o
+     * motivo do bloqueio da fase 4, quando houver.
      *
-     * @return array{columns: array<string, string|null>, hash: string, matter: ?Matter}
+     * @param  array<string, mixed>  $options
+     * @return array{columns: array<string, string|null>, hash: string, matter: ?Matter, blocked: ?string}
      */
-    private function subject(string $kind, string $id): array
+    private function subject(string $kind, string $id, array $options = []): array
     {
         $member = Ctx::member();
+        $opts = $options !== [] ? (string) json_encode($options, JSON_UNESCAPED_UNICODE) : '';
         switch ($kind) {
+            case 'DRAFT':
+            case 'CASE_LAW':
+                $matter = $this->matters->getVisible($id);
+                $last = Movement::query()->where('matterId', $matter->id)->orderByDesc('createdAt')->orderByDesc('id')->value('id');
+
+                return [
+                    'columns' => ['matterId' => $matter->id],
+                    'hash' => AiAnalysisContext::hash($kind, $matter->id, (string) $matter->updatedAt?->toIso8601String(), (string) $last, $opts),
+                    'matter' => $matter,
+                    'blocked' => AiAnalysisGuard::reason($matter->id),
+                ];
+            case 'DOCUMENT_REVIEW':
+                $d = Document::query()->where('id', $id)->whereNull('deletedAt')->where(ActivityUtils::visibleDocumentWhere($member))->first();
+                if (! $d) {
+                    throw Errors::notFound('Documento não encontrado.');
+                }
+                if (AiAnalysisContext::documentFormat($d) === null) {
+                    throw Errors::rule('AI_DOCUMENT_FORMAT', $d->kind === 'LINK' ? 'Um link não pode ser revisado pela IA: anexe o arquivo.' : 'A revisão com IA aceita PDF, Word (DOCX), texto e documentos criados no Orvya.');
+                }
+                $matter = $d->matterId ? $this->visibleMatter($d->matterId) : null;
+
+                return [
+                    'columns' => ['documentId' => $d->id, 'matterId' => $matter?->id],
+                    'hash' => AiAnalysisContext::hash($kind, $d->id, (string) $d->storageKey, (string) $d->sizeBytes, (string) $d->updatedAt?->toIso8601String(), sha1((string) $d->contentHtml), (string) $matter?->updatedAt?->toIso8601String()),
+                    'matter' => $matter,
+                    'blocked' => AiAnalysisGuard::reason($d->matterId, $d->contactId),
+                ];
             case 'PUBLICATION':
                 if (! Permissions::can($member, 'publications.access')) {
                     throw Errors::forbidden();
@@ -299,6 +427,7 @@ class AiAnalysisService
                     'columns' => ['publicationId' => $p->id, 'matterId' => $matter?->id],
                     'hash' => AiAnalysisContext::hash($kind, $p->id, sha1($p->content), $p->publishedAt->toIso8601String(), $p->source, (string) $matter?->id, (string) $matter?->updatedAt?->toIso8601String()),
                     'matter' => $matter,
+                    'blocked' => AiAnalysisGuard::reason($p->matterId),
                 ];
             case 'MATTER_SUMMARY':
                 $matter = $this->matters->getVisible($id);
@@ -310,6 +439,7 @@ class AiAnalysisService
                     'columns' => ['matterId' => $matter->id],
                     'hash' => AiAnalysisContext::hash($kind, $matter->id, (string) $matter->updatedAt?->toIso8601String(), (string) $movements, (string) $last?->id, (string) $publications),
                     'matter' => $matter,
+                    'blocked' => AiAnalysisGuard::reason($matter->id),
                 ];
             case 'MOVEMENT_CLIENT':
                 $mv = Movement::query()->where('id', $id)->first();
@@ -322,6 +452,7 @@ class AiAnalysisService
                     'columns' => ['movementId' => $mv->id, 'matterId' => $matter->id],
                     'hash' => AiAnalysisContext::hash($kind, $mv->id, sha1($mv->contentHtml), $mv->occurredAt->toIso8601String(), (string) $matter->updatedAt?->toIso8601String()),
                     'matter' => $matter,
+                    'blocked' => AiAnalysisGuard::reason($matter->id),
                 ];
             case 'DOCUMENT':
                 $d = Document::query()->where('id', $id)->whereNull('deletedAt')->where(ActivityUtils::visibleDocumentWhere($member))->first();
@@ -341,6 +472,7 @@ class AiAnalysisService
                     'columns' => ['documentId' => $d->id],
                     'hash' => AiAnalysisContext::hash($kind, $d->id, (string) $d->storageKey, (string) $d->sizeBytes, (string) $d->updatedAt?->toIso8601String(), sha1((string) $d->contentHtml)),
                     'matter' => null,
+                    'blocked' => AiAnalysisGuard::reason($d->matterId, $d->contactId),
                 ];
         }
 
@@ -360,7 +492,7 @@ class AiAnalysisService
      * Análise para a tela: o resultado só quando pronta; na explicação ao cliente, o texto revisado, a publicação e se a
      * pessoa pode publicar.
      *
-     * @param  array{columns: array<string, string|null>, hash: string, matter: ?Matter}  $subject
+     * @param  array{columns: array<string, string|null>, hash: string, matter: ?Matter, blocked: ?string}  $subject
      * @return array<string, mixed>
      */
     public function view(AiAnalysis $a, array $subject): array
@@ -374,7 +506,8 @@ class AiAnalysisService
             'errorMessage' => $a->status === 'FAILED' ? $a->errorMessage : null,
             'model' => $a->model,
             'modelLabel' => $this->ai->modelLabel($a->model),
-            'stale' => $a->status === 'DONE' && $a->inputHash !== $subject['hash'],
+            'stale' => $a->status === 'DONE' && ! in_array($a->kind, self::SNAPSHOT_KINDS, true) && $a->inputHash !== $subject['hash'],
+            'options' => in_array($a->kind, self::SNAPSHOT_KINDS, true) && is_array($a->options) ? $a->options : null,
             'feedback' => $a->feedback,
             'requestedByName' => $a->requestedById ? ($names[$a->requestedById] ?? null) : null,
             'createdAt' => $a->createdAt,

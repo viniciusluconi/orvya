@@ -1,8 +1,12 @@
-# Análise com IA dos escritórios (fase 1)
+# Análise com IA dos escritórios
 
-Desde 25/11/2026. É uma ajuda de leitura e organização para a equipe do escritório: resume e organiza o conteúdo, e o
-advogado confere antes de agir. Não redige peças: a redação de minutas fica para a fase 2. Não é o assistente Otto
-removido: não há chat no site nem suporte por IA no app.
+Desde 25/11/2026. É uma ajuda para a equipe do escritório ler, organizar, redigir e pesquisar, e o advogado confere
+antes de agir. Não é o assistente Otto removido: não há chat no site nem suporte por IA no app.
+
+- **Fase 1, análise:** publicação, resumo do processo, explicação de andamento ao cliente e leitura de documento.
+- **Fase 2, redação:** minuta a partir do processo e revisão de peça.
+- **Fase 3, jurisprudência só com fonte:** citações marcadas para conferência e pesquisa em sites oficiais.
+- **Fase 4, proteções:** segredo de justiça no processo e cliente que pediu para não usar IA.
 
 ## O que faz
 
@@ -12,6 +16,9 @@ removido: não há chat no site nem suporte por IA no app.
 | `MATTER_SUMMARY` | Processo › Visão geral: cartão **Resumo com IA** | Do que trata o processo, a situação atual, a linha do tempo dos marcos (até 15), os próximos passos e os pontos de atenção, a partir do cadastro, dos andamentos (até 200 dos mais recentes) e das publicações vinculadas. |
 | `MOVEMENT_CLIENT` | Andamentos: menu **Mais ações › Explicar ao cliente com IA** | Texto simples para o cliente, que o advogado revisa e edita. Só quem pode editar o processo publica no Portal do Cliente. |
 | `DOCUMENT` | Documentos (processo e página geral): botão **Ler com IA** | Resumo, partes e pessoas, valores, datas e prazos e pontos de atenção, em seções. Cada afirmação traz o trecho e a página citados (citações da API da Anthropic). |
+| `DRAFT` | Processo › Visão geral: cartão **Redação e pesquisa com IA** › **Minuta com IA** | Minuta do tipo escolhido (petição inicial, contestação, réplica, manifestação, recurso, contrarrazões, embargos de declaração, acordo, notificação, contrato de honorários, procuração ou outro), a partir do cadastro, dos andamentos e publicações recentes, das orientações do advogado, de até 5 documentos do processo e, se escolhido, de um modelo do escritório. Sai com os marcadores [preencher], [inserir precedente] e [conferir dispositivo], a lista do que completar e as citações a conferir. **Salvar como documento do processo** cria um documento padrão (editável, exportável em Word e PDF, sem compartilhar com o cliente). |
+| `DOCUMENT_REVIEW` | Documentos: botão **Revisar peça com IA** | Resumo da peça, pontos a corrigir, pedidos e fundamentos, datas, valores e partes (conferidos com o processo, quando a pessoa o vê), citações a conferir e linguagem, com o trecho citado. |
+| `CASE_LAW` | Processo › Visão geral: **Pesquisar jurisprudência** | Resposta, julgados encontrados e observações, pesquisados pela busca na web da Anthropic **só** em `jus.br` (tribunais e conselhos) e `planalto.gov.br` (legislação), com o link de cada fonte. A mensagem leva a pergunta e o tema do processo (ação, assunto, juízo), nunca o título com as partes, o número ou os nomes. |
 
 Regras comuns:
 
@@ -25,7 +32,22 @@ Regras comuns:
   (`Tenant.deadlineRecessSuspension`) e a regra do DJEN (a data capturada é a da disponibilização). É o mesmo cálculo das
   sugestões por regra.
 - As instruções pedem que o modelo use só os dados enviados, sem inventar número de processo, data, nome, valor ou
-  jurisprudência, e que ignore ordens escritas dentro do conteúdo analisado.
+  jurisprudência, e que ignore ordens escritas dentro do conteúdo analisado. A minuta não cita julgado de memória: deixa
+  [inserir precedente] no lugar.
+- **Citações a conferir** (`CaseLawCitations`): súmulas, súmulas vinculantes, temas, recursos e ações (REsp, AREsp,
+  AgInt, RE, ARE, ADI, RR, AIRR…) e números de processo encontrados na minuta e na revisão aparecem numa lista com a
+  busca no site oficial (STF e STJ com a pesquisa pronta; TST e TSE na página de pesquisa). O formato certo não garante
+  que o julgado exista nem que diga o que o texto afirma: a conferência é do advogado, no inteiro teor.
+
+## Proteções (fase 4)
+
+- **Segredo de justiça** (`Matter.judicialSecrecy`, no cadastro do processo, junto do acesso): a análise fica desligada
+  para o processo e para as publicações, andamentos e documentos dele.
+- **Cliente que não quer IA** (`Contact.aiOptOut`, em Contatos › Análise com IA, visível quando o Orvya oferece a análise
+  ao escritório): a análise fica desligada nos processos em que ele é cliente e nos documentos ligados a ele.
+- A regra (`AiAnalysisGuard`) vale no pedido (`AI_BLOCKED`, e a tela mostra o motivo no lugar do botão) e de novo no job,
+  para a marcação feita depois do pedido. Ela olha o processo vinculado mesmo quando quem pede não o vê. Tirar do portal
+  uma explicação já publicada continua possível.
 
 ## Como liga (três chaves, todas desligadas ao nascer)
 
@@ -43,7 +65,7 @@ O `/auth/me` publica `features.aiAnalysisSetup` (o Orvya oferece a análise ao e
 ## Gasto e limites
 
 - **Modelo e esforço por tarefa** (Super Admin): sem escolha, Claude Opus 5.5, com esforço baixo em publicações e
-  explicações e médio no resumo e nos documentos. Haiku 5.5 e Sonnet 5.5 custam bem menos. A troca deve passar antes
+  explicações, médio no resumo, nos documentos, na revisão e na jurisprudência, e alto na minuta. Haiku 5.5 e Sonnet 5.5 custam bem menos. A troca deve passar antes
   pela avaliação de qualidade (avaliações útil/não útil e conferência de um lote real).
 - **Tetos diários em dólar** (fuso de Brasília): o do Orvya (padrão US$ 20, soma de todos os escritórios) e o de cada
   escritório (padrão US$ 2). Passou do teto, os pedidos novos são recusados até o dia seguinte (`AI_BUDGET` /
@@ -54,7 +76,8 @@ O `/auth/me` publica `features.aiAnalysisSetup` (o Orvya oferece a análise ao e
 - **Cortes avisados**: publicação acima de 60 mil caracteres, andamento acima de 20 mil, processo com mais de 200
   andamentos e documento de texto acima de 300 mil caracteres. A análise considera só o começo, e o resultado diz isso.
 - **Custo**: cada análise guarda os tokens e o custo estimado (a tabela de preços do assistente,
-  `AssistantUsage::PRICES`). O painel mostra os últimos 30 dias por tarefa, por modelo e os escritórios que mais usaram.
+  `AssistantUsage::PRICES`), mais US$ 0,01 por busca na web da pesquisa de jurisprudência (até 5 buscas por pesquisa).
+  A busca na web precisa estar liberada na organização da Anthropic (Console); sem ela, a pesquisa termina com o motivo. O painel mostra os últimos 30 dias por tarefa, por modelo e os escritórios que mais usaram.
 
 ## Portal do Cliente
 
@@ -82,13 +105,17 @@ tirar ficam na auditoria (`aiAnalysis.publish`, `aiAnalysis.clientText`, `aiAnal
   portal), `AiAnalysisRunner` (job `aiAnalysis.run`), `AiAnalysisContext` (entrada de cada tarefa), `AiPrompts`
   (instruções e formatos), `AiAnalysisResults` (validação, vencimento calculado e seções do documento),
   `AiAnalysisSettings` (GlobalSetting `aiAnalysis.settings`), `AiAnalysisUsage` (custo e números do painel).
-- Tabela `AiAnalysis` (migration `2026_11_25_100000_create_ai_analyses`), com RLS forçado por escritório e as
-  referências conferidas por escritório em `database/sql/rls.sql`. Apagar o item apaga as análises dele.
-- Fila própria `orvya-ai`, supervisor `ai` do Horizon (`HORIZON_AI_PROCESSES`, padrão 2, prazo de 330 s). O job tem
-  prazo de 300 s e cada chamada ao modelo tem 240 s. Uma falha da API ganha uma nova tentativa; na segunda, a análise
+- Tabela `AiAnalysis` (migrations `2026_11_25_100000_create_ai_analyses` e
+  `2026_11_25_140000_ai_analysis_drafting_case_law_protections`, que traz `options`, os tipos novos e as marcações da
+  fase 4), com RLS forçado por escritório e as referências conferidas por escritório em `database/sql/rls.sql`. Apagar o
+  item apaga as análises dele.
+- Fila própria `orvya-ai`, supervisor `ai` do Horizon (`HORIZON_AI_PROCESSES`, padrão 2, prazo de 900 s). O job tem
+  prazo de 300 s e cada chamada ao modelo tem 240 s; na minuta e na revisão de peça, 840 s e 780 s, com a resposta por
+  streaming. Na jurisprudência, a resposta pausada pela API durante as buscas (`pause_turn`) continua até 3 vezes. Uma falha da API ganha uma nova tentativa; na segunda, a análise
   termina FAILED com o motivo. A falha nunca trava publicação, prazo, documento ou portal.
 - Rotas: `POST /ai-analyses`, `GET /ai-analyses/latest?kind=&id=`, `GET /ai-analyses/{id}`,
   `PUT /ai-analyses/{id}/feedback`, `PUT /ai-analyses/{id}/client-text`, `DELETE /ai-analyses/{id}/publication`,
+  `POST /ai-analyses/{id}/document` (salva a minuta),
   `GET|PUT /office/ai-analysis`; no Super Admin (área Operação), `GET|PUT /superadmin/ai-analysis` e
   `PUT /superadmin/integrations/ai-offices/enabled`.
 - Frontend `apps/web/src/modules/aiAnalysis` (painel da publicação, cartão do resumo, explicação do andamento, leitura
@@ -106,7 +133,6 @@ tirar ficam na auditoria (`aiAnalysis.publish`, `aiAnalysis.clientText`, `aiAnal
 
 ## Próximos passos
 
-- **Fase 2**: minutas a partir do processo nos modelos DOCX do escritório e revisão de peças.
-- Opção "não usar IA para este cliente" no contato, e marcação de segredo de justiça no processo. Hoje não existe
-  nenhuma das duas no cadastro.
-- Jurisprudência só com fonte verificável: validador de súmulas e temas e uma base parceira.
+- Base de jurisprudência parceira (Jusbrasil, Escavador, JUIT, Turivius) para conferir o inteiro teor sem sair do Orvya:
+  depende de contrato e credenciais.
+- Preço e créditos por plano (decisão do dono): hoje só há tetos técnicos de gasto.

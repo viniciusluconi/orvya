@@ -73,6 +73,8 @@ const matterBase = z.object({
   visibility: z.enum(VISIBILITIES).default('PUBLIC'),
   teamId: optId,
   fromConsultationId: optId,
+  /** Segredo de justiça (a análise com IA fica desligada); ausente, fica como está. */
+  judicialSecrecy: z.boolean().optional(),
 });
 
 const refineMatter = (v: z.infer<typeof matterBase>, ctx: z.RefinementCtx) => {

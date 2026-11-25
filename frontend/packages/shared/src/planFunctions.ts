@@ -69,7 +69,7 @@ export const PLAN_FUNCTION_GROUPS: PlanFunctionGroup[] = [
     key: 'ai',
     label: 'Inteligência artificial',
     functions: [
-      { key: 'aiAnalysis', label: 'Análise com IA', description: 'Resumo e prazo sugerido das publicações, resumo do processo, explicação de andamentos e leitura de documentos.', kind: 'module', defaultIncluded: true },
+      { key: 'aiAnalysis', label: 'Análise com IA', description: 'Resumo e prazo sugerido das publicações, resumo do processo, explicação de andamentos, leitura e revisão de documentos, minutas e jurisprudência com fonte.', kind: 'module', defaultIncluded: true },
     ],
   },
 ];

@@ -3,7 +3,7 @@ import { Badge, Button, Skeleton, useToast } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { errorMessage } from '@/lib/api';
 import { date, dateTime } from '@/lib/format';
-import { AiDisclaimer, AiFailed, AiFeedback, AiList, AiNotes, AiPending, AiStale } from './AiParts';
+import { AiBlocked, AiDisclaimer, AiFailed, AiFeedback, AiList, AiNotes, AiPending, AiStale } from './AiParts';
 import { isPending, LEVEL_LABEL, type PublicationAiResult, useAiAnalysis, useRequestAiAnalysis } from './api';
 
 const URGENCY_TONE = { ALTA: 'danger', MEDIA: 'warning', BAIXA: 'neutral' } as const;
@@ -18,15 +18,17 @@ export function PublicationAiPanel({ publicationId, canAssign, onAssign }: { pub
   const q = useAiAnalysis<PublicationAiResult>('PUBLICATION', publicationId);
   const request = useRequestAiAnalysis<PublicationAiResult>('PUBLICATION', publicationId);
   const run = (refresh = false) => request.mutate(refresh, { onError: (e) => toast.error(errorMessage(e)) });
-  const a = q.data;
+  const a = q.data?.analysis ?? null;
+  const blocked = q.data?.blockedReason ?? null;
   // Aberto pelo botão da linha: sem análise anterior, pede uma (a pronta é reaproveitada sem nova chamada).
   useEffect(() => {
-    if (q.isSuccess && q.data === null && !request.isPending && !request.data) run();
+    if (q.isSuccess && !q.data?.analysis && !q.data?.blockedReason && !request.isPending && !request.data) run();
   }, [q.isSuccess, q.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   let body;
   if (q.isLoading) body = <Skeleton count={2} height={20} />;
   else if (q.isError) body = <ErrorCard error={q.error} onRetry={() => q.refetch()} title="Não foi possível carregar a análise com IA." />;
+  else if (blocked && !a) body = <AiBlocked reason={blocked} />;
   else if (!a)
     body = (
       <div className="flex flex-wrap items-center gap-2">

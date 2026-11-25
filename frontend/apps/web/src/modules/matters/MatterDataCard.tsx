@@ -55,6 +55,7 @@ export function MatterDataCard({ matter: m, onEdit }: { matter: MatterDetail; on
         ['Tribunal', m.court ? `${m.court.code} — ${m.court.name}` : null],
         ['Juízo', formatMatterCourt(m) || null],
         ['Instância', instanceLabel(m.instance) || null],
+        ['Segredo de justiça', m.judicialSecrecy ? 'Sim' : null],
         [
           'Distribuição',
           m.distributedAt ? (

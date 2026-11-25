@@ -16,11 +16,13 @@ use App\Models\MatterParty;
 use App\Models\Membership;
 use App\Models\Movement;
 use App\Models\Publication;
+use App\Models\StakeholderRole;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Modules\AiAnalysis\AiAnalysisContext;
 use App\Modules\AiAnalysis\AiAnalysisRunner;
 use App\Modules\AiAnalysis\AiAnalysisSettings;
+use App\Modules\AiAnalysis\CaseLawCitations;
 use App\Modules\Publications\PublicationRules;
 use App\Modules\Reviews\Ai\AnthropicService;
 use Illuminate\Support\Carbon;
@@ -186,7 +188,10 @@ class AiAnalysisTest extends TestCase
         $done = $this->a['client']->get("/ai-analyses/{$queued['id']}")->assertOk()->json();
         $this->assertSame('DONE', $done['status']);
         $this->assertSame('Intimação', $done['result']['actLabel']);
-        $this->assertSame(['days' => 15, 'business' => true, 'purpose' => 'Réplica à contestação', 'basis' => 'no prazo de 15 dias'], $done['result']['deadline']);
+        // O JSONB guarda as chaves em outra ordem: a comparação é pelo conteúdo.
+        $deadline = $done['result']['deadline'];
+        ksort($deadline);
+        $this->assertSame(['basis' => 'no prazo de 15 dias', 'business' => true, 'days' => 15, 'purpose' => 'Réplica à contestação'], $deadline);
 
         // O vencimento é do código: disponibilização no DJEN, feriados do escritório e suspensão de fim de ano.
         $holidays = PublicationRules::holidaySet($this->a['tenant']->id, [2025, 2026, 2027]);
@@ -394,7 +399,9 @@ class AiAnalysisTest extends TestCase
         $this->assertContains(JobsService::AI_QUEUE, JobsService::QUEUES, 'a pausa da manutenção de banco cobre a fila da IA');
         $this->assertSame(JobsService::AI_QUEUE, app(JobsService::class)->queueFor(AiAnalysisRunner::JOB));
         $this->assertGreaterThan(AiAnalysisRunner::JOB_TIMEOUT, config('horizon.defaults.ai.timeout'));
+        $this->assertGreaterThan(AiAnalysisRunner::LONG_JOB_TIMEOUT, config('horizon.defaults.ai.timeout'), 'a minuta e a revisão de peça cabem no prazo do supervisor');
         $this->assertGreaterThan(AiAnalysisRunner::CALL_TIMEOUT, AiAnalysisRunner::JOB_TIMEOUT);
+        $this->assertGreaterThan(AiAnalysisRunner::LONG_CALL_TIMEOUT, AiAnalysisRunner::LONG_JOB_TIMEOUT);
     }
 
     public function test_super_admin_ajusta_modelos_tetos_e_liga_pela_lista(): void
@@ -403,7 +410,8 @@ class AiAnalysisTest extends TestCase
         $view = $ops['client']->get('/superadmin/ai-analysis')->assertOk()->json();
         $this->assertFalse($view['settings']['enabled']);
         $this->assertSame(['model' => 'claude-opus-5-5', 'effort' => 'low'], $view['settings']['tasks']['PUBLICATION']);
-        $this->assertSame(['PUBLICATION', 'MATTER_SUMMARY', 'MOVEMENT_CLIENT', 'DOCUMENT'], array_column($view['tasks'], 'key'));
+        $this->assertSame(['PUBLICATION', 'MATTER_SUMMARY', 'MOVEMENT_CLIENT', 'DOCUMENT', 'DRAFT', 'DOCUMENT_REVIEW', 'CASE_LAW'], array_column($view['tasks'], 'key'));
+        $this->assertSame(['model' => 'claude-opus-5-5', 'effort' => 'high'], $view['settings']['tasks']['DRAFT']);
 
         $saved = $ops['client']->put('/superadmin/ai-analysis', ['tasks' => ['PUBLICATION' => ['model' => 'claude-haiku-5-5']], 'dailyBudgetUsd' => 5, 'maxDocumentPages' => 50])->assertOk()->json('settings');
         $this->assertSame(['model' => 'claude-haiku-5-5', 'effort' => 'low'], $saved['tasks']['PUBLICATION']);
@@ -418,5 +426,195 @@ class AiAnalysisTest extends TestCase
 
         $this->createSuperAdmin('SUPER_ADMIN', ['CLIENTS'])['client']->get('/superadmin/ai-analysis')->assertStatus(403);
         $this->a['client']->get('/superadmin/ai-analysis')->assertStatus(404);
+    }
+
+    /** Processo com o cliente como parte (polo ativo) e uma parte contrária, direto no banco. */
+    private function matterWithClient(array $t, array $client = [], array $matter = []): array
+    {
+        $tenantId = $t['tenant']->id;
+        $u = $t['user']->id;
+        $contact = Contact::admin()->create($client + ['tenantId' => $tenantId, 'kind' => 'PERSON', 'name' => 'Cliente '.self::uid(), 'isClient' => true, 'createdById' => $u]);
+        $m = Matter::admin()->create($matter + ['tenantId' => $tenantId, 'type' => 'LAWSUIT', 'title' => 'Cobrança '.self::uid(), 'actionType' => 'Procedimento comum cível', 'cnjNumber' => '10000000020268260100', 'responsibleId' => $u, 'createdById' => $u]);
+        MatterParty::admin()->create(['tenantId' => $tenantId, 'matterId' => $m->id, 'contactId' => $contact->id, 'isClient' => true, 'pole' => 'ACTIVE']);
+
+        return [$m, $contact];
+    }
+
+    public function test_minuta_do_processo_salva_como_documento(): void
+    {
+        $this->ready($this->a);
+        [$m] = $this->matterWithClient($this->a);
+        $u = $this->a['user']->id;
+        $doc = Document::admin()->create(['tenantId' => $this->a['tenant']->id, 'kind' => 'STANDARD', 'description' => 'Contestação do réu', 'contentHtml' => '<p>O réu nega a dívida.</p>', 'matterId' => $m->id, 'responsibleId' => $u, 'createdById' => $u]);
+        $this->a['client']->post('/ai-analyses', ['kind' => 'DRAFT', 'id' => $m->id])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'options.type');
+        [$queued, $job] = $this->request($this->a, 'DRAFT', $m->id, ['options' => ['type' => 'REPLICA', 'instructions' => 'Rebater a negativa da dívida com os boletos.', 'documentIds' => [$doc->id]]]);
+        $this->assertSame(AiAnalysisRunner::LONG_JOB_TIMEOUT, $job->timeout, 'a minuta tem o prazo longo da fila da IA');
+        ScriptedRunner::$script = [ScriptedRunner::json([
+            'titulo' => 'Réplica à contestação',
+            'secoes' => [
+                ['titulo' => '', 'paragrafos' => ['EXCELENTÍSSIMO SENHOR DOUTOR JUIZ DE DIREITO']],
+                ['titulo' => 'Dos fatos', 'paragrafos' => ['A dívida está provada pelos boletos <anexos>. [inserir precedente: prova da dívida por boletos]', 'Como decidiu a Súmula 7 do STJ, o reexame de provas não cabe.']],
+            ],
+            'pendencias' => ['Juntar os boletos.'],
+            'observacoes' => 'Conferir o prazo da réplica.',
+        ])];
+        $this->execute($job);
+        $result = $this->a['client']->get("/ai-analyses/{$queued['id']}")->assertOk()->json('result');
+        $this->assertSame('Réplica à contestação', $result['title']);
+        $this->assertStringStartsWith('<h1>Réplica à contestação</h1>', $result['html']);
+        $this->assertStringContainsString('boletos &lt;anexos&gt;', $result['html'], 'o texto do modelo é escapado');
+        $this->assertSame(['Juntar os boletos.', '[inserir precedente: prova da dívida por boletos]'], $result['pending']);
+        $flags = array_map(static function (array $f) {
+            ksort($f);
+
+            return $f;
+        }, $result['flags']);
+        $this->assertSame([['court' => 'STJ', 'kind' => 'SUMULA', 'searchUrl' => 'https://scon.stj.jus.br/SCON/pesquisar.jsp?livre=S%C3%BAmula%207%20do%20STJ', 'text' => 'Súmula 7 do STJ']], $flags);
+
+        $params = ScriptedRunner::$params[0];
+        $this->assertSame([48000, 'high'], [$params['maxTokens'], $params['outputConfig']['effort']]);
+        $this->assertSame('document', $params['messages'][0]['content'][0]['type']);
+        $this->assertArrayNotHasKey('citations', $params['messages'][0]['content'][0], 'os documentos da minuta vão sem citações, junto com a saída estruturada');
+        $ask = $params['messages'][0]['content'][1]['text'];
+        $this->assertStringContainsString('Tipo de documento: Réplica', $ask);
+        $this->assertStringContainsString('Rebater a negativa da dívida com os boletos.', $ask);
+
+        $saved = $this->a['client']->post("/ai-analyses/{$queued['id']}/document")->assertOk()->json();
+        $document = Document::admin()->find($saved['document']['id']);
+        $this->assertSame(['STANDARD', $m->id, false], [$document->kind, $document->matterId, $document->shareWithClient]);
+        $this->assertStringStartsWith('Minuta com IA: Réplica', $document->description);
+        $this->assertSame($document->id, $saved['analysis']['result']['savedDocumentId']);
+        $this->assertSame($document->id, $this->a['client']->post("/ai-analyses/{$queued['id']}/document")->json('document.id'), 'salvar de novo devolve o mesmo documento');
+        $this->assertTrue(AuditLog::admin()->where('tenantId', $this->a['tenant']->id)->where('action', 'aiAnalysis.draftSaved')->exists());
+    }
+
+    public function test_revisao_de_peca_com_o_processo_e_citacoes(): void
+    {
+        $this->ready($this->a);
+        [$m] = $this->matterWithClient($this->a);
+        $u = $this->a['user']->id;
+        $doc = Document::admin()->create(['tenantId' => $this->a['tenant']->id, 'kind' => 'STANDARD', 'description' => 'Petição inicial', 'contentHtml' => '<p>Valor da causa: R$ 10.000,00. Conforme o REsp 1.234.567/SP.</p>', 'matterId' => $m->id, 'responsibleId' => $u, 'createdById' => $u]);
+        [$queued, $job] = $this->request($this->a, 'DOCUMENT_REVIEW', $doc->id);
+        ScriptedRunner::$script = [ScriptedRunner::blocks([
+            ['text' => "## Pontos a corrigir\n- "],
+            ['text' => 'O valor da causa não bate com o cadastro.', 'citations' => [['type' => 'char_location', 'citedText' => 'Valor da causa: R$ 10.000,00.', 'startCharIndex' => 0, 'endCharIndex' => 29]]],
+            ['text' => "\n## Citações a conferir\n- Conferir o REsp 1.234.567/SP no inteiro teor."],
+        ])];
+        $this->execute($job);
+        $result = $this->a['client']->get("/ai-analyses/{$queued['id']}")->json('result');
+        $this->assertSame(['Pontos a corrigir', 'Citações a conferir'], array_column($result['sections'], 'title'));
+        $this->assertSame('REsp 1.234.567/SP', $result['flags'][0]['text']);
+        $this->assertSame('STJ', $result['flags'][0]['court']);
+        $ask = ScriptedRunner::$params[0]['messages'][0]['content'][1]['text'];
+        $this->assertStringContainsString('Revise o documento "Petição inicial"', $ask);
+        $this->assertStringContainsString('<processo>', $ask, 'a revisão confere datas, valores e partes com o processo');
+        $this->assertSame(['enabled' => true], ScriptedRunner::$params[0]['messages'][0]['content'][0]['citations']);
+    }
+
+    public function test_jurisprudencia_so_em_sites_oficiais_com_fonte(): void
+    {
+        $this->ready($this->a);
+        [$m, $client] = $this->matterWithClient($this->a);
+        $this->a['client']->post('/ai-analyses', ['kind' => 'CASE_LAW', 'id' => $m->id, 'options' => ['question' => 'curta']])->assertStatus(422);
+        [$queued, $job] = $this->request($this->a, 'CASE_LAW', $m->id, ['options' => ['question' => 'Prescrição intercorrente na execução fiscal no STJ']]);
+        $cite = ['type' => 'web_search_result_location', 'citedText' => 'O prazo de um ano de suspensão inicia-se automaticamente.', 'url' => 'https://scon.stj.jus.br/SCON/acordao/1', 'title' => 'REsp 1.340.553/RS'];
+        ScriptedRunner::$script = [
+            ScriptedRunner::blocks([['text' => "## Resposta\n"]], ['webSearch' => 2], 'pause_turn'),
+            ScriptedRunner::blocks([['text' => 'O STJ fixou que a suspensão começa automaticamente.', 'citations' => [$cite]], ['text' => "\n## Julgados encontrados\n- REsp 1.340.553/RS."]], ['webSearch' => 1]),
+        ];
+        $this->execute($job);
+        $row = AiAnalysis::admin()->find($queued['id']);
+        $this->assertSame('DONE', $row->status, (string) $row->errorMessage);
+        $result = $row->result;
+        $this->assertSame([['url' => 'https://scon.stj.jus.br/SCON/acordao/1', 'title' => 'REsp 1.340.553/RS']], $result['sources']);
+        $this->assertSame(3, $result['searches']);
+        $this->assertSame('https://scon.stj.jus.br/SCON/acordao/1', $result['sections'][0]['parts'][0]['citations'][0]['url']);
+
+        // Busca restrita aos domínios oficiais e sem dados do cliente na mensagem.
+        $params = ScriptedRunner::$params[0];
+        $this->assertSame([['type' => 'web_search_20260209', 'name' => 'web_search', 'maxUses' => 5, 'allowedDomains' => ['jus.br', 'planalto.gov.br']]], $params['tools']);
+        $text = $params['messages'][0]['content'][0]['text'];
+        $this->assertStringContainsString('Prescrição intercorrente', $text);
+        $this->assertStringNotContainsString($client->name, $text);
+        $this->assertStringNotContainsString($m->title, $text);
+        $this->assertStringNotContainsString('1000000-00.2026', $text);
+        // A continuação reenviou o que veio antes da pausa.
+        $this->assertSame('assistant', ScriptedRunner::$params[1]['messages'][1]['role']);
+        // Custo com as buscas (US$ 0,01 cada).
+        $this->assertGreaterThanOrEqual(0.03, (float) $row->costUsd);
+    }
+
+    public function test_segredo_de_justica_e_cliente_sem_ia_bloqueiam_a_analise(): void
+    {
+        $this->ready($this->a);
+        $t = $this->a['tenant']->id;
+        $u = $this->a['user']->id;
+        // Segredo de justiça: o pedido é recusado e a tela recebe o motivo no lugar do botão.
+        [$secret] = $this->matterWithClient($this->a, [], ['judicialSecrecy' => true]);
+        $this->a['client']->post('/ai-analyses', ['kind' => 'MATTER_SUMMARY', 'id' => $secret->id])->assertStatus(422)->assertJsonPath('error.code', 'AI_BLOCKED');
+        $this->assertStringContainsString('segredo de justiça', (string) $this->a['client']->get('/ai-analyses/latest?kind=MATTER_SUMMARY&id='.$secret->id)->json('blockedReason'));
+        $p = $this->publication($this->a, ['matterId' => $secret->id]);
+        $this->a['client']->post('/ai-analyses', ['kind' => 'PUBLICATION', 'id' => $p->id])->assertStatus(422)->assertJsonPath('error.code', 'AI_BLOCKED');
+
+        // Cliente que pediu para não usar IA: o processo e os documentos dele ficam de fora.
+        [$m, $client] = $this->matterWithClient($this->a, ['aiOptOut' => true]);
+        $this->a['client']->post('/ai-analyses', ['kind' => 'DRAFT', 'id' => $m->id, 'options' => ['type' => 'MANIFESTACAO']])->assertStatus(422)->assertJsonPath('error.code', 'AI_BLOCKED');
+        $doc = Document::admin()->create(['tenantId' => $t, 'kind' => 'STANDARD', 'description' => 'Contrato', 'contentHtml' => '<p>Contrato</p>', 'contactId' => $client->id, 'responsibleId' => $u, 'createdById' => $u]);
+        $this->a['client']->post('/ai-analyses', ['kind' => 'DOCUMENT', 'id' => $doc->id])->assertStatus(422)->assertJsonPath('error.code', 'AI_BLOCKED');
+
+        // Marcado depois do pedido: o job confere de novo e termina com o motivo.
+        [$open] = $this->matterWithClient($this->a);
+        [$queued, $job] = $this->request($this->a, 'MATTER_SUMMARY', $open->id);
+        Matter::admin()->where('id', $open->id)->update(['judicialSecrecy' => true]);
+        $this->execute($job);
+        $row = AiAnalysis::admin()->find($queued['id']);
+        $this->assertSame('FAILED', $row->status);
+        $this->assertStringContainsString('segredo de justiça', (string) $row->errorMessage);
+        $this->assertSame([], ScriptedRunner::$params, 'nada foi enviado ao modelo');
+    }
+
+    public function test_cadastros_gravam_o_bloqueio(): void
+    {
+        $client = $this->a['client']->post('/contacts', ['kind' => 'PERSON', 'name' => 'Cliente sem IA '.self::uid(), 'isClient' => true, 'aiOptOut' => true])->assertStatus(201)->json();
+        $this->assertTrue((bool) Contact::admin()->find($client['id'])->aiOptOut);
+        $tenantId = $this->a['tenant']->id;
+        $autor = StakeholderRole::admin()->create(['tenantId' => $tenantId, 'name' => 'Autor '.self::uid()]);
+        $reu = StakeholderRole::admin()->create(['tenantId' => $tenantId, 'name' => 'Réu '.self::uid(), 'oppositeId' => $autor->id]);
+        $autor->update(['oppositeId' => $reu->id]);
+        $r = $this->a['client']->post('/matters', [
+            'type' => 'LAWSUIT',
+            'title' => 'Sigiloso '.self::uid(),
+            'parties' => [['contactId' => $client['id'], 'roleId' => $autor->id, 'isClient' => true, 'isMainClient' => true], ['contactName' => 'Réu '.self::uid(), 'roleId' => $reu->id, 'isClient' => false]],
+            'instance' => 'FIRST',
+            'responsibleId' => $this->a['user']->id,
+            'judicialSecrecy' => true,
+        ]);
+        $this->assertSame(201, $r->status(), $r->getContent());
+        $this->assertTrue($this->a['client']->get('/matters/'.$r->json('id'))->json('judicialSecrecy'));
+        // Sem o campo, o processo nasce sem a marcação.
+        $plain = $this->a['client']->post('/matters', [
+            'type' => 'LAWSUIT',
+            'title' => 'Comum '.self::uid(),
+            'parties' => [['contactId' => $client['id'], 'roleId' => $autor->id, 'isClient' => true, 'isMainClient' => true], ['contactName' => 'Réu '.self::uid(), 'roleId' => $reu->id, 'isClient' => false]],
+            'instance' => 'FIRST',
+            'responsibleId' => $this->a['user']->id,
+        ])->assertStatus(201);
+        $this->assertFalse($this->a['client']->get('/matters/'.$plain->json('id'))->json('judicialSecrecy'));
+    }
+
+    public function test_citacoes_de_jurisprudencia_para_conferir(): void
+    {
+        $found = CaseLawCitations::find('Aplica-se a Súmula Vinculante 10 e a Súmula nº 297 do TST; ver o Tema 1.184 do STJ, o AgInt no AREsp 2.345.678/SP, o RE 574.706 e o processo 0001234-56.2020.8.26.0100. Súmula 7 do STJ. Súmula 7 do STJ.');
+        $byText = array_column($found, null, 'text');
+        $this->assertSame(['SUMULA_VINCULANTE', 'STF'], [$byText['Súmula Vinculante 10']['kind'], $byText['Súmula Vinculante 10']['court']]);
+        $this->assertSame('TST', $byText['Súmula nº 297 do TST']['court']);
+        $this->assertSame('https://jurisprudencia.tst.jus.br/', $byText['Súmula nº 297 do TST']['searchUrl']);
+        $this->assertSame(['TEMA', 'STJ'], [$byText['Tema 1.184 do STJ']['kind'], $byText['Tema 1.184 do STJ']['court']]);
+        $this->assertSame('STJ', $byText['AgInt no AREsp 2.345.678/SP']['court']);
+        $this->assertSame('STF', $byText['RE 574.706']['court']);
+        $this->assertStringStartsWith('https://jurisprudencia.stf.jus.br/pages/search?base=acordaos&queryString=RE%20574.706', (string) $byText['RE 574.706']['searchUrl']);
+        $this->assertSame(['PROCESSO', null], [$byText['0001234-56.2020.8.26.0100']['kind'], $byText['0001234-56.2020.8.26.0100']['court']]);
+        $this->assertCount(1, array_filter($found, static fn ($f) => $f['text'] === 'Súmula 7 do STJ'), 'a mesma citação aparece uma vez');
+        $this->assertSame([], CaseLawCitations::find('Texto sem citação de jurisprudência, com 7 itens e o artigo 1.234.'));
     }
 }

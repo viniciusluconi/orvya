@@ -9,23 +9,27 @@ use App\Core\Support\Js;
 use App\Models\AiAnalysis;
 use App\Models\Court;
 use App\Models\Document;
+use App\Models\DocumentTemplate;
 use App\Models\Matter;
 use App\Models\MatterParty;
 use App\Models\Movement;
 use App\Models\Publication;
 use App\Models\StakeholderRole;
 use App\Models\Tenant;
+use App\Models\User;
 use App\Modules\Documents\DocumentEngine;
 use App\Modules\Publications\PublicationRules;
 use Illuminate\Support\Carbon;
 use Throwable;
 
 /**
- * Entrada de cada análise: os dados do item em texto (publicação, processo com andamentos e publicações, andamento) ou
- * o documento (PDF, Word convertido em PDF pelo engine, ou texto), com os cortes de tamanho avisados no resultado.
+ * Entrada de cada análise: os dados do item em texto (publicação, processo com andamentos e publicações, andamento,
+ * pedido da minuta, pergunta de jurisprudência) e os documentos (PDF, Word convertido em PDF pelo engine, ou texto),
+ * com os cortes de tamanho avisados no resultado.
  *
  * Roda no job, no contexto do escritório e sem o vínculo de quem pediu: o pedido já conferiu que a pessoa vê o item. O
- * processo de uma publicação só entra quando a análise foi gravada com ele (a pessoa também o via).
+ * processo de uma publicação ou de um documento só entra quando a análise foi gravada com ele (a pessoa também o via).
+ * O bloqueio da fase 4 (segredo de justiça, cliente que não quer IA) é conferido de novo aqui.
  */
 class AiAnalysisContext
 {
@@ -45,6 +49,22 @@ class AiAnalysisContext
 
     public const MAX_TEXT_DOCUMENT_CHARS = 300000;
 
+    /** Minuta: andamentos e publicações recentes (o detalhe vem dos documentos escolhidos). */
+    public const MAX_DRAFT_MOVEMENTS = 60;
+
+    public const MAX_DRAFT_MOVEMENT_CHARS = 1500;
+
+    public const MAX_DRAFT_CHARS = 40000;
+
+    public const MAX_DRAFT_PUBLICATIONS = 10;
+
+    public const MAX_DRAFT_DOCUMENTS = 5;
+
+    public const MAX_TEMPLATE_CHARS = 20000;
+
+    /** Soma dos documentos de uma minuta, abaixo do limite de 32 MB da requisição. */
+    public const MAX_DRAFT_BYTES = 28 * 1024 * 1024;
+
     public const PDF = 'application/pdf';
 
     public const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -63,7 +83,7 @@ class AiAnalysisContext
     }
 
     /**
-     * Formato em que o documento seria lido (pdf, docx ou text), ou null quando não dá para ler.
+     * Formato em que o documento seria lido (pdf, docx, text ou standard), ou null quando não dá para ler.
      */
     public static function documentFormat(Document $d): ?string
     {
@@ -111,12 +131,35 @@ class AiAnalysisContext
     /** @return array{content: list<array<string, mixed>>, meta: array<string, mixed>} */
     public function build(AiAnalysis $a): array
     {
+        $blocked = $this->blockReason($a);
+        if ($blocked !== null) {
+            throw new AiAnalysisException($blocked);
+        }
+
         return match ($a->kind) {
             'PUBLICATION' => $this->publication($a),
             'MATTER_SUMMARY' => $this->matterSummary($a),
             'MOVEMENT_CLIENT' => $this->movement($a),
-            'DOCUMENT' => $this->document($a),
+            'DOCUMENT' => $this->document($a, false),
+            'DOCUMENT_REVIEW' => $this->document($a, true),
+            'DRAFT' => $this->draft($a),
+            'CASE_LAW' => $this->caseLaw($a),
         };
+    }
+
+    /** O item foi marcado depois do pedido (segredo de justiça, cliente que não quer IA)? */
+    private function blockReason(AiAnalysis $a): ?string
+    {
+        if (in_array($a->kind, ['DOCUMENT', 'DOCUMENT_REVIEW'], true)) {
+            $d = Document::query()->where('id', $a->documentId)->first(['id', 'matterId', 'contactId']);
+
+            return $d ? AiAnalysisGuard::reason($d->matterId, $d->contactId) : null;
+        }
+        if ($a->kind === 'PUBLICATION') {
+            return AiAnalysisGuard::reason(Publication::query()->where('id', $a->publicationId)->value('matterId'));
+        }
+
+        return AiAnalysisGuard::reason($a->matterId);
     }
 
     private static function today(): string
@@ -159,7 +202,7 @@ class AiAnalysisContext
     }
 
     /**
-     * Linhas do cadastro do processo; com $names, as partes vão com o nome (o resumo do processo); sem, só o papel do
+     * Linhas do cadastro do processo; com $names, as partes vão com o nome (resumo, minuta, revisão); sem, só o papel do
      * cliente do escritório.
      *
      * @return list<string>
@@ -183,6 +226,7 @@ class AiAnalysisContext
             $court !== '' ? 'Juízo: '.$court : null,
             Js::truthy($m->instance) ? 'Instância: '.$m->instance : null,
             $names && $m->distributedAt ? 'Distribuído em: '.self::date($m->distributedAt) : null,
+            $names && $m->claimValue !== null ? 'Valor da causa: R$ '.number_format((float) $m->claimValue, 2, ',', '.') : null,
         ]));
         $people = [];
         foreach ($parties as $p) {
@@ -202,65 +246,92 @@ class AiAnalysisContext
         return $lines;
     }
 
-    /** @return array{content: list<array<string, mixed>>, meta: array<string, mixed>} */
-    private function matterSummary(AiAnalysis $a): array
+    private function activeMatter(?string $id, string $gone = 'O processo foi excluído antes da análise.'): Matter
     {
-        $m = Matter::query()->where('id', $a->matterId)->whereNull('deletedAt')->first();
+        $m = $id ? Matter::query()->where('id', $id)->whereNull('deletedAt')->first() : null;
         if (! $m) {
-            throw new AiAnalysisException('O processo foi excluído antes da análise.');
+            throw new AiAnalysisException($gone);
         }
-        $notes = [];
+
+        return $m;
+    }
+
+    /**
+     * Andamentos do mais recente ao mais antigo, até o limite de itens e de caracteres, com o aviso quando sobra.
+     *
+     * @param  list<string>  $notes
+     * @return list<string>
+     */
+    private function movementLines(Matter $m, int $limit, int $itemChars, int $totalChars, array &$notes): array
+    {
         $total = Movement::query()->where('matterId', $m->id)->count();
-        $movements = Movement::query()->where('matterId', $m->id)->orderByDesc('occurredAt')->orderByDesc('createdAt')->orderByDesc('id')
-            ->limit(self::MAX_SUMMARY_MOVEMENTS)->get(['id', 'occurredAt', 'contentHtml', 'source']);
+        $rows = Movement::query()->where('matterId', $m->id)->orderByDesc('occurredAt')->orderByDesc('createdAt')->orderByDesc('id')
+            ->limit($limit)->get(['id', 'occurredAt', 'contentHtml', 'source']);
         $used = 0;
-        $sent = 0;
         $items = [];
-        foreach ($movements as $mv) {
+        foreach ($rows as $mv) {
             $text = PublicationRules::stripHtml($mv->contentHtml);
-            if (mb_strlen($text) > self::MAX_SUMMARY_MOVEMENT_CHARS) {
-                $text = mb_substr($text, 0, self::MAX_SUMMARY_MOVEMENT_CHARS).' [cortado]';
+            if (mb_strlen($text) > $itemChars) {
+                $text = mb_substr($text, 0, $itemChars).' [cortado]';
             }
-            if ($used + mb_strlen($text) > self::MAX_SUMMARY_CHARS) {
+            if ($used + mb_strlen($text) > $totalChars) {
                 break;
             }
             $used += mb_strlen($text);
-            $sent++;
             $origin = match ($mv->source) {
                 'AUTOMATIC' => 'tribunal', 'PUBLICATION' => 'publicação', default => 'escritório',
             };
             $items[] = '['.self::date($mv->occurredAt)."] ($origin) $text";
         }
-        if ($sent < $total) {
-            $notes[] = "O processo tem $total andamentos: a análise considerou os $sent mais recentes.";
+        if (count($items) < $total) {
+            $notes[] = "O processo tem $total andamentos: a análise considerou os ".count($items).' mais recentes.';
         }
-        $pubTotal = Publication::query()->where('matterId', $m->id)->where('status', '!=', 'EXCLUDED')->count();
-        $publications = Publication::query()->where('matterId', $m->id)->where('status', '!=', 'EXCLUDED')->orderByDesc('publishedAt')
-            ->limit(self::MAX_SUMMARY_PUBLICATIONS)->get(['id', 'publishedAt', 'content', 'journal']);
-        $pubUsed = 0;
-        $pubSent = 0;
-        $pubs = [];
-        foreach ($publications as $p) {
+
+        return ["<andamentos total=\"$total\" enviados=\"".count($items).'">', ...($items ?: ['Nenhum andamento cadastrado.']), '</andamentos>'];
+    }
+
+    /**
+     * Publicações vinculadas ao processo, das mais recentes, até o limite de itens e de caracteres.
+     *
+     * @param  list<string>  $notes
+     * @return list<string>
+     */
+    private function publicationLines(Matter $m, int $limit, int $itemChars, int $totalChars, array &$notes): array
+    {
+        $total = Publication::query()->where('matterId', $m->id)->where('status', '!=', 'EXCLUDED')->count();
+        $rows = Publication::query()->where('matterId', $m->id)->where('status', '!=', 'EXCLUDED')->orderByDesc('publishedAt')
+            ->limit($limit)->get(['id', 'publishedAt', 'content', 'journal']);
+        $used = 0;
+        $items = [];
+        foreach ($rows as $p) {
             $text = PublicationRules::stripHtml($p->content);
-            $text = mb_strlen($text) > 3000 ? mb_substr($text, 0, 3000).' [cortado]' : $text;
-            if ($pubUsed + mb_strlen($text) > self::MAX_SUMMARY_PUBLICATION_CHARS) {
+            $text = mb_strlen($text) > $itemChars ? mb_substr($text, 0, $itemChars).' [cortado]' : $text;
+            if ($used + mb_strlen($text) > $totalChars) {
                 break;
             }
-            $pubUsed += mb_strlen($text);
-            $pubSent++;
-            $pubs[] = '['.self::date($p->publishedAt).'] '.($p->journal ? "({$p->journal}) " : '').$text;
+            $used += mb_strlen($text);
+            $items[] = '['.self::date($p->publishedAt).'] '.($p->journal ? "({$p->journal}) " : '').$text;
         }
-        if ($pubSent < $pubTotal) {
-            $notes[] = "O processo tem $pubTotal publicações: a análise considerou as $pubSent mais recentes.";
+        if (count($items) < $total) {
+            $notes[] = "O processo tem $total publicações: a análise considerou as ".count($items).' mais recentes.';
         }
+
+        return ["<publicacoes total=\"$total\" enviadas=\"".count($items).'">', ...($items ?: ['Nenhuma publicação vinculada.']), '</publicacoes>'];
+    }
+
+    /** @return array{content: list<array<string, mixed>>, meta: array<string, mixed>} */
+    private function matterSummary(AiAnalysis $a): array
+    {
+        $m = $this->activeMatter($a->matterId);
+        $notes = [];
         $lines = [
             self::today(),
             '<processo>', ...$this->matterLines($m, true), '</processo>',
-            "<andamentos total=\"$total\" enviados=\"$sent\">", ...($items ?: ['Nenhum andamento cadastrado.']), '</andamentos>',
-            "<publicacoes total=\"$pubTotal\" enviadas=\"$pubSent\">", ...($pubs ?: ['Nenhuma publicação vinculada.']), '</publicacoes>',
+            ...$this->movementLines($m, self::MAX_SUMMARY_MOVEMENTS, self::MAX_SUMMARY_MOVEMENT_CHARS, self::MAX_SUMMARY_CHARS, $notes),
+            ...$this->publicationLines($m, self::MAX_SUMMARY_PUBLICATIONS, 3000, self::MAX_SUMMARY_PUBLICATION_CHARS, $notes),
         ];
 
-        return ['content' => [['type' => 'text', 'text' => implode("\n", $lines)]], 'meta' => ['notes' => $notes, 'movements' => $total, 'movementsSent' => $sent]];
+        return ['content' => [['type' => 'text', 'text' => implode("\n", $lines)]], 'meta' => ['notes' => $notes]];
     }
 
     /** @return array{content: list<array<string, mixed>>, meta: array<string, mixed>} */
@@ -282,64 +353,164 @@ class AiAnalysisContext
         return ['content' => [['type' => 'text', 'text' => implode("\n", $lines)]], 'meta' => ['notes' => $notes]];
     }
 
-    /** @return array{content: list<array<string, mixed>>, meta: array<string, mixed>} */
-    private function document(AiAnalysis $a): array
+    /**
+     * Bloco de documento para a API: PDF (o Word passa a PDF pelo engine) ou texto, com as citações quando pedidas.
+     *
+     * @param  list<string>  $notes
+     * @return array{block: array<string, mixed>, bytes: int}
+     */
+    private function documentBlock(Document $d, bool $citations, array &$notes): array
+    {
+        $format = self::documentFormat($d);
+        $limits = $this->settings->get();
+        $maxBytes = $limits['maxDocumentMb'] * 1024 * 1024;
+        $title = mb_substr($d->description ?: ($d->fileName ?: 'Documento'), 0, 200);
+        if ($format === null) {
+            throw new AiAnalysisException("\"$title\": a IA lê PDF, Word (DOCX), texto e documentos criados no Orvya.");
+        }
+        if ($format === 'standard') {
+            $text = self::clip(PublicationRules::stripHtml((string) $d->contentHtml), self::MAX_TEXT_DOCUMENT_CHARS, 'o documento', $notes);
+            $source = ['type' => 'text', 'mediaType' => 'text/plain', 'data' => $text !== '' ? $text : '(documento vazio)'];
+            $bytes = strlen($source['data']);
+        } else {
+            if ((int) ($d->sizeBytes ?? 0) > $maxBytes) {
+                throw new AiAnalysisException("\"$title\" tem mais de {$limits['maxDocumentMb']} MB, o limite da leitura com IA.");
+            }
+            try {
+                $raw = $this->storage->getBuffer((string) $d->storageKey);
+            } catch (Throwable) {
+                throw new AiAnalysisException("O arquivo de \"$title\" não foi encontrado no armazenamento.");
+            }
+            if ($format === 'docx') {
+                try {
+                    $raw = $this->engine->docxToPdf($raw);
+                } catch (Throwable) {
+                    throw new AiAnalysisException("Não foi possível converter \"$title\" de Word para PDF agora. Tente de novo em alguns minutos.");
+                }
+                $format = 'pdf';
+            }
+            if ($format === 'pdf') {
+                if (strlen($raw) > $maxBytes) {
+                    throw new AiAnalysisException("\"$title\" tem mais de {$limits['maxDocumentMb']} MB, o limite da leitura com IA.");
+                }
+                $pages = self::pdfPages($raw);
+                if ($pages !== null && $pages > $limits['maxDocumentPages']) {
+                    throw new AiAnalysisException("\"$title\" tem $pages páginas; a leitura com IA aceita até {$limits['maxDocumentPages']}.");
+                }
+                $source = ['type' => 'base64', 'mediaType' => self::PDF, 'data' => base64_encode($raw)];
+                $bytes = strlen($raw);
+            } else {
+                $decoded = mb_convert_encoding($raw, 'UTF-8', mb_check_encoding($raw, 'UTF-8') ? 'UTF-8' : 'Windows-1252');
+                $text = str_contains(strtolower((string) $d->mimeType), 'html') || preg_match('/\.html?$/i', (string) $d->fileName) ? PublicationRules::stripHtml($decoded) : trim($decoded);
+                $text = self::clip($text, self::MAX_TEXT_DOCUMENT_CHARS, 'o documento', $notes);
+                $source = ['type' => 'text', 'mediaType' => 'text/plain', 'data' => $text !== '' ? $text : '(documento vazio)'];
+                $bytes = strlen($source['data']);
+            }
+        }
+
+        return ['block' => ['type' => 'document', 'source' => $source, 'title' => $title] + ($citations ? ['citations' => ['enabled' => true]] : []), 'bytes' => $bytes];
+    }
+
+    /** Leitura ($review = false) ou revisão de peça, com o trecho citado. @return array{content: list<array<string, mixed>>, meta: array<string, mixed>} */
+    private function document(AiAnalysis $a, bool $review): array
     {
         $d = Document::query()->where('id', $a->documentId)->whereNull('deletedAt')->first();
         if (! $d) {
             throw new AiAnalysisException('O documento foi excluído antes da análise.');
         }
-        $format = self::documentFormat($d);
-        $limits = $this->settings->get();
-        $maxBytes = $limits['maxDocumentMb'] * 1024 * 1024;
         $notes = [];
-        $title = mb_substr($d->description ?: ($d->fileName ?: 'Documento'), 0, 200);
-        if ($format === 'standard') {
-            $text = self::clip(PublicationRules::stripHtml((string) $d->contentHtml), self::MAX_TEXT_DOCUMENT_CHARS, 'o documento', $notes);
-            $source = ['type' => 'text', 'mediaType' => 'text/plain', 'data' => $text !== '' ? $text : '(documento vazio)'];
-        } elseif ($format !== null) {
-            if ((int) ($d->sizeBytes ?? 0) > $maxBytes) {
-                throw new AiAnalysisException("O documento tem mais de {$limits['maxDocumentMb']} MB, o limite da leitura com IA.");
+        $doc = $this->documentBlock($d, true, $notes);
+        $title = $doc['block']['title'];
+        $ask = [self::today().($review ? " Revise o documento \"$title\" e responda com as seções pedidas." : " Leia o documento \"$title\" e responda com as seções pedidas.")];
+        if ($review && $a->matterId) {
+            $m = Matter::query()->where('id', $a->matterId)->whereNull('deletedAt')->first();
+            if ($m) {
+                $ask = [...$ask, 'Dados do processo do documento, para conferir datas, valores e partes:', '<processo>', ...$this->matterLines($m, true), '</processo>'];
             }
-            try {
-                $bytes = $this->storage->getBuffer((string) $d->storageKey);
-            } catch (Throwable) {
-                throw new AiAnalysisException('O arquivo do documento não foi encontrado no armazenamento.');
-            }
-            if ($format === 'docx') {
-                try {
-                    $bytes = $this->engine->docxToPdf($bytes);
-                } catch (Throwable) {
-                    throw new AiAnalysisException('Não foi possível converter o documento Word para PDF agora. Tente de novo em alguns minutos.');
-                }
-                $format = 'pdf';
-            }
-            if ($format === 'pdf') {
-                if (strlen($bytes) > $maxBytes) {
-                    throw new AiAnalysisException("O documento tem mais de {$limits['maxDocumentMb']} MB, o limite da leitura com IA.");
-                }
-                $pages = self::pdfPages($bytes);
-                if ($pages !== null && $pages > $limits['maxDocumentPages']) {
-                    throw new AiAnalysisException("O documento tem $pages páginas; a leitura com IA aceita até {$limits['maxDocumentPages']}.");
-                }
-                $source = ['type' => 'base64', 'mediaType' => self::PDF, 'data' => base64_encode($bytes)];
-            } else {
-                $raw = mb_convert_encoding($bytes, 'UTF-8', mb_check_encoding($bytes, 'UTF-8') ? 'UTF-8' : 'Windows-1252');
-                $text = str_contains(strtolower((string) $d->mimeType), 'html') || preg_match('/\.html?$/i', (string) $d->fileName) ? PublicationRules::stripHtml($raw) : trim($raw);
-                $text = self::clip($text, self::MAX_TEXT_DOCUMENT_CHARS, 'o documento', $notes);
-                $source = ['type' => 'text', 'mediaType' => 'text/plain', 'data' => $text !== '' ? $text : '(documento vazio)'];
-            }
-        } else {
-            throw new AiAnalysisException('A leitura com IA aceita PDF, Word (DOCX), texto e documentos criados no Orvya.');
         }
 
         return [
-            'content' => [
-                ['type' => 'document', 'source' => $source, 'title' => $title, 'citations' => ['enabled' => true]],
-                ['type' => 'text', 'text' => self::today()." Leia o documento \"$title\" e responda com as seções pedidas."],
-            ],
-            'meta' => ['notes' => $notes, 'format' => $source['type'] === 'base64' ? 'pdf' : 'text'],
+            'content' => [$doc['block'], ['type' => 'text', 'text' => implode("\n", $ask)]],
+            'meta' => ['notes' => $notes, 'format' => $doc['block']['source']['type'] === 'base64' ? 'pdf' : 'text'],
         ];
+    }
+
+    /** @return array{content: list<array<string, mixed>>, meta: array<string, mixed>} */
+    private function draft(AiAnalysis $a): array
+    {
+        $m = $this->activeMatter($a->matterId);
+        $o = is_array($a->options) ? $a->options : [];
+        $type = (string) ($o['type'] ?? 'OUTRO');
+        $label = AiPrompts::DRAFT_TYPES[$type] ?? AiPrompts::DRAFT_TYPES['OUTRO'];
+        $notes = [];
+        $blocks = [];
+        $bytes = 0;
+        $skipped = [];
+        foreach (array_slice(array_values(array_filter((array) ($o['documentIds'] ?? []), 'is_string')), 0, self::MAX_DRAFT_DOCUMENTS) as $id) {
+            $d = Document::query()->where('id', $id)->whereNull('deletedAt')->first();
+            if (! $d) {
+                continue;
+            }
+            $doc = $this->documentBlock($d, false, $notes);
+            if ($bytes + $doc['bytes'] > self::MAX_DRAFT_BYTES) {
+                $skipped[] = $doc['block']['title'];
+
+                continue;
+            }
+            $bytes += $doc['bytes'];
+            $blocks[] = $doc['block'];
+        }
+        if ($skipped !== []) {
+            $notes[] = 'Os documentos passaram do tamanho total aceito; ficaram de fora: '.implode(', ', $skipped).'.';
+        }
+        $office = Tenant::admin()->where('id', $a->tenantId)->first(['name', 'oabNumber']);
+        $lawyer = $a->requestedById ? User::admin()->where('id', $a->requestedById)->value('name') : null;
+        $lines = [
+            self::today(),
+            '<pedido>',
+            "Tipo de documento: $label",
+            'Orientações do advogado:',
+            trim((string) ($o['instructions'] ?? '')) !== '' ? trim((string) $o['instructions']) : '(sem orientações: siga o tipo de documento e os dados do processo)',
+            '</pedido>',
+            '<escritorio>',
+            'Escritório: '.($office?->name ?? 'não informado').(Js::truthy($office?->oabNumber) ? ' (OAB '.$office->oabNumber.')' : ''),
+            'Advogado que pediu a minuta: '.($lawyer ?? 'não informado').' (OAB do advogado: [preencher])',
+            '</escritorio>',
+            '<processo>', ...$this->matterLines($m, true), '</processo>',
+            ...$this->movementLines($m, self::MAX_DRAFT_MOVEMENTS, self::MAX_DRAFT_MOVEMENT_CHARS, self::MAX_DRAFT_CHARS, $notes),
+            ...$this->publicationLines($m, self::MAX_DRAFT_PUBLICATIONS, 2000, 15000, $notes),
+        ];
+        $templateId = $o['templateId'] ?? null;
+        if (is_string($templateId) && $templateId !== '') {
+            $t = DocumentTemplate::query()->where('id', $templateId)->first(['id', 'title', 'contentHtml']);
+            $text = $t ? PublicationRules::stripHtml((string) $t->contentHtml) : '';
+            if ($text !== '') {
+                $lines = [...$lines, "<modelo_do_escritorio titulo=\"{$t->title}\">", self::clip($text, self::MAX_TEMPLATE_CHARS, 'o modelo', $notes), '</modelo_do_escritorio>'];
+            } elseif ($t) {
+                $notes[] = "O modelo \"{$t->title}\" é um arquivo Word sem texto no Orvya: a minuta seguiu a estrutura usual do tipo de documento.";
+            }
+        }
+        if ($blocks !== []) {
+            $lines[] = 'Os documentos anexados acima são do processo: use os fatos e os precedentes que estiverem neles.';
+        }
+
+        return ['content' => [...$blocks, ['type' => 'text', 'text' => implode("\n", $lines)]], 'meta' => ['notes' => $notes, 'typeLabel' => $label]];
+    }
+
+    /** @return array{content: list<array<string, mixed>>, meta: array<string, mixed>} */
+    private function caseLaw(AiAnalysis $a): array
+    {
+        $m = $this->activeMatter($a->matterId);
+        $o = is_array($a->options) ? $a->options : [];
+        // Só o tema do processo: título (com as partes), número e nomes ficam fora, porque viram termos de busca.
+        $context = array_values(array_filter($this->matterLines($m, false), static fn (string $l) => ! str_starts_with($l, 'Título: ') && ! str_starts_with($l, 'Número CNJ: ')));
+        $lines = [
+            self::today(),
+            '<pergunta>', trim((string) ($o['question'] ?? '')), '</pergunta>',
+            '<tema_do_processo>', ...$context, '</tema_do_processo>',
+        ];
+
+        return ['content' => [['type' => 'text', 'text' => implode("\n", $lines)]], 'meta' => ['notes' => []]];
     }
 
     /** Número de páginas de um PDF pelo dicionário raiz (/Type /Pages … /Count N); null quando não dá para saber. */

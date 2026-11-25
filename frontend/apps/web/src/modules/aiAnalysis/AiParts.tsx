@@ -1,7 +1,7 @@
 import { Banner, Button, Icon, IconButton, Spinner, useToast } from '@orvya/ui';
 import { errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
-import { type AiAnalysis, type AiKind, useAiFeedback } from './api';
+import { type AiAnalysis, type AiKind, type CaseLawFlag, useAiFeedback } from './api';
 
 /** Aviso fixo de toda análise: é sugestão, com o modelo e quem pediu, e precisa de conferência. */
 export function AiDisclaimer({ analysis }: { analysis: AiAnalysis }) {
@@ -92,6 +92,44 @@ export function AiFeedback({ analysis, kind, subjectId }: { analysis: AiAnalysis
       <IconButton label="A análise não ajudou" variant="ghost" size="icon-sm" aria-pressed={analysis.feedback === 'DOWN'} disabled={feedback.isPending} onClick={() => set('DOWN')}>
         <Icon name={analysis.feedback === 'DOWN' ? 'thumb_down_filled' : 'thumb_down'} />
       </IconButton>
+    </div>
+  );
+}
+
+/** A IA não roda neste item (segredo de justiça, cliente que pediu para não usar IA): o motivo no lugar do botão. */
+export function AiBlocked({ reason }: { reason: string }) {
+  return (
+    <p className="m-0 flex items-start gap-1.5 text-sm text-muted-foreground">
+      <Icon name="block" size="xs" aria-hidden />
+      <span>{reason}</span>
+    </p>
+  );
+}
+
+const FLAG_KIND: Record<CaseLawFlag['kind'], string> = {
+  SUMULA_VINCULANTE: 'Súmula vinculante', SUMULA: 'Súmula', TEMA: 'Tema', DECISAO: 'Julgado', PROCESSO: 'Processo',
+};
+
+/** Citações de jurisprudência do texto, a conferir no inteiro teor (a busca abre o site oficial do tribunal). */
+export function CaseLawFlags({ flags, title = 'Citações a conferir' }: { flags: CaseLawFlag[] | undefined; title?: string }) {
+  if (!flags?.length) return null;
+  return (
+    <div className="stack-sm">
+      <strong className="text-sm">{title}</strong>
+      <ul className="m-0 list-none space-y-1 p-0 text-sm">
+        {flags.map((f) => (
+          <li key={f.text} className="flex flex-wrap items-center gap-x-2">
+            <span>{f.text}</span>
+            <span className="text-xs text-muted-foreground">{FLAG_KIND[f.kind]}{f.court ? ` · ${f.court}` : ''}</span>
+            {f.searchUrl && (
+              <a className="text-xs text-primary-text hover:underline" href={f.searchUrl} target="_blank" rel="noopener noreferrer">
+                Pesquisar no tribunal
+              </a>
+            )}
+          </li>
+        ))}
+      </ul>
+      <p className="m-0 text-xs text-muted-foreground">O formato certo não garante que o julgado exista ou diga o que o texto afirma: confira cada um no inteiro teor.</p>
     </div>
   );
 }

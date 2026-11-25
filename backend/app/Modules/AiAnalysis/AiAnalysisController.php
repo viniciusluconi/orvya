@@ -6,8 +6,8 @@ use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Controller;
 
 /**
- * Análise com IA no escritório: pedir, acompanhar, avaliar e, na explicação de andamento, revisar e publicar no Portal
- * do Cliente. Configurações › Escritório liga e desliga a análise (administrador). A permissão de cada item é conferida
+ * Análise com IA no escritório: pedir, acompanhar, avaliar, salvar a minuta como documento do processo e, na explicação
+ * de andamento, revisar e publicar no Portal do Cliente. Configurações › Escritório liga e desliga a análise (administrador). A permissão de cada item é conferida
  * no serviço.
  */
 class AiAnalysisController extends Controller
@@ -47,6 +47,12 @@ class AiAnalysisController extends Controller
     public function unpublish(string $id)
     {
         return $this->svc->unpublish($id);
+    }
+
+    #[HttpCode(200)]
+    public function saveDocument(string $id)
+    {
+        return $this->svc->saveDraftDocument($id);
     }
 
     public function office()

@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { FeedbackProvider } from '@orvya/ui';
 import { api } from '@/lib/api';
 import { aiReadable, type AiAnalysis, type MatterAiResult, type MovementAiResult } from './api';
+import { DraftModal } from './DraftModal';
 import { MatterAiSummaryCard } from './MatterAiSummaryCard';
 import { MovementExplainModal } from './MovementExplainModal';
 
@@ -58,6 +59,38 @@ describe('análise com IA', () => {
     fireEvent.change(textarea, { target: { value: 'Texto revisado.' } });
     fireEvent.click(screen.getByRole('button', { name: 'Salvar rascunho' }));
     await waitFor(() => expect(put).toHaveBeenCalledWith('/ai-analyses/a1/client-text', { text: 'Texto revisado.', publish: false }));
+  });
+
+  it('processo em segredo de justiça mostra o motivo no lugar do botão', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({ analysis: null, blockedReason: 'Processo em segredo de justiça: a análise com IA fica desligada para ele.' } as never);
+    const post = vi.spyOn(api, 'post');
+    wrap(<MatterAiSummaryCard matterId="m1" />);
+    expect(await screen.findByText(/Processo em segredo de justiça/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Gerar resumo com IA' })).toBeNull();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('a minuta pede o tipo e manda as orientações e os documentos escolhidos', async () => {
+    vi.spyOn(api, 'get').mockImplementation((async (path: string) => {
+      if (path === '/ai-analyses/latest') return { analysis: null, blockedReason: null };
+      if (path === '/documents') return { items: [
+        { id: 'd1', kind: 'FILE', description: 'Petição do autor', fileName: 'inicial.pdf', mimeType: 'application/pdf' },
+        { id: 'd2', kind: 'FILE', description: 'Foto', fileName: 'foto.jpg', mimeType: 'image/jpeg' },
+      ] };
+      return [];
+    }) as typeof api.get);
+    const post = vi.spyOn(api, 'post').mockResolvedValue(analysis('DRAFT', null, { status: 'QUEUED', result: null }) as never);
+    wrap(<DraftModal matterId="m1" onClose={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Gerar minuta' }));
+    expect(await screen.findByText('Escolha o tipo de documento.')).toBeTruthy();
+    expect(post).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(/Tipo de documento/), { target: { value: 'REPLICA' } });
+    fireEvent.change(screen.getByLabelText('Orientações para a minuta'), { target: { value: 'Rebater a negativa da dívida.' } });
+    // Só os documentos que a IA lê aparecem.
+    expect(screen.queryByRole('checkbox', { name: 'Foto' })).toBeNull();
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Petição do autor' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Gerar minuta' }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/ai-analyses', { kind: 'DRAFT', id: 'm1', refresh: true, options: { type: 'REPLICA', instructions: 'Rebater a negativa da dívida.', documentIds: ['d1'], templateId: null } }));
   });
 
   it('lê com IA só os formatos que o servidor aceita', () => {

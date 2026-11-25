@@ -782,6 +782,8 @@ model Contact {
   tenantId          String
   kind              ContactKind
   isClient          Boolean               @default(false)
+  /// O cliente pediu para não usar IA nos dados dele (análise com IA desligada para os itens dele).
+  aiOptOut          Boolean               @default(false)
   name              String
   nickname          String?
   code              String?
@@ -908,6 +910,8 @@ model Matter {
   visibility      Visibility       @default(PUBLIC)
   teamId          String?
   isImportant     Boolean          @default(false)
+  /// Processo em segredo de justiça: a análise com IA fica desligada para ele.
+  judicialSecrecy Boolean          @default(false)
   isMonitored     Boolean          @default(false)
   monitorStatus   String?
   lastMovementAt  DateTime?
@@ -1939,7 +1943,7 @@ model AiAnalysis {
   id               String    @id @default(cuid())
   tenantId         String
   tenant           Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  /// PUBLICATION, MATTER_SUMMARY, MOVEMENT_CLIENT ou DOCUMENT.
+  /// PUBLICATION, MATTER_SUMMARY, MOVEMENT_CLIENT, DOCUMENT, DRAFT, DOCUMENT_REVIEW ou CASE_LAW.
   kind             String
   /// QUEUED, RUNNING, DONE ou FAILED.
   status           String    @default("QUEUED")
@@ -1949,6 +1953,8 @@ model AiAnalysis {
   documentId       String?
   /// Impressão digital da entrada: o mesmo item sem mudança reaproveita a análise pronta.
   inputHash        String
+  /// Pedido da minuta (tipo, orientações, documentos, modelo) ou pergunta da pesquisa de jurisprudência.
+  options          Json      @default("{}")
   result           Json?
   errorMessage     String?
   model            String

@@ -2,6 +2,7 @@
 
 namespace App\Modules\AiAnalysis;
 
+use Anthropic\Lib\Streaming\MessageAccumulator;
 use App\Core\Jobs\JobHandle;
 use App\Models\AiAnalysis;
 use App\Modules\Reviews\Ai\AnthropicService;
@@ -16,6 +17,8 @@ use Throwable;
  * - O pedido já conferiu permissão, chave, tetos e escritório; aqui o teto do dia é conferido de novo (pedidos
  *   enfileirados juntos) e a análise que não puder seguir termina FAILED com o motivo.
  * - Falha da API: nova tentativa pelo próprio job; na última, FAILED com a mensagem legível (sem a chave).
+ * - Minuta: resposta longa por streaming. Jurisprudência: busca na web só nos domínios oficiais, com a continuação
+ *   quando a API pausa a resposta (`pause_turn`) e o custo das buscas somado ao dos tokens.
  * - Análise já concluída ou de item apagado: nada a fazer.
  */
 class AiAnalysisRunner
@@ -28,12 +31,30 @@ class AiAnalysisRunner
     /** Prazo do job (s), abaixo do `timeout` do supervisor `ai` do Horizon. */
     public const JOB_TIMEOUT = 300;
 
+    /** Minuta e revisão de peça: respostas longas, com mais raciocínio. */
+    public const LONG_CALL_TIMEOUT = 780;
+
+    public const LONG_JOB_TIMEOUT = 840;
+
+    public const LONG_KINDS = ['DRAFT', 'DOCUMENT_REVIEW'];
+
+    /** Custo de cada busca na web (US$ 10 por mil buscas na Anthropic), somado ao dos tokens. */
+    public const WEB_SEARCH_USD = 0.01;
+
+    /** Continuações de uma resposta pausada pela API durante as buscas. */
+    private const MAX_CONTINUATIONS = 3;
+
     public function __construct(
         protected AnthropicService $ai,
         protected AiAnalysisSettings $settings,
         protected AiAnalysisContext $context,
         protected AiAnalysisResults $results,
     ) {}
+
+    public static function jobTimeout(string $kind): int
+    {
+        return in_array($kind, self::LONG_KINDS, true) ? self::LONG_JOB_TIMEOUT : self::JOB_TIMEOUT;
+    }
 
     /** @return string situação final: DONE, FAILED ou SKIPPED */
     public function run(string $analysisId, ?JobHandle $job = null): string
@@ -58,8 +79,15 @@ class AiAnalysisRunner
         }
 
         $started = microtime(true);
+        $params = $this->params($a, $input);
         try {
-            $res = $this->callModel($this->params($a, $input));
+            $res = $this->callModel($params);
+            // A busca na web pode pausar a resposta longa: a continuação reenvia o que veio e segue de onde parou.
+            for ($i = 0; $res['stop'] === 'pause_turn' && $i < self::MAX_CONTINUATIONS; $i++) {
+                $params['messages'] = [...$params['messages'], ['role' => 'assistant', 'content' => $res['content']]];
+                $next = $this->callModel($params);
+                $res = ['blocks' => [...$res['blocks'], ...$next['blocks']], 'text' => trim($res['text'].$next['text']), 'stop' => $next['stop'], 'content' => $next['content'], 'usage' => self::sumUsage($res['usage'], $next['usage'])];
+            }
         } catch (Throwable $e) {
             $message = AnthropicService::explainApiError($e);
             Log::warning('Análise com IA: falha na chamada ao modelo', ['analysisId' => $a->id, 'kind' => $a->kind, 'model' => $a->model, 'error' => $message, 'final' => $final]);
@@ -75,7 +103,7 @@ class AiAnalysisRunner
             'outputTokens' => (int) ($usage['output'] ?? 0),
             'cacheReadTokens' => (int) ($usage['cacheRead'] ?? 0),
             'cacheWriteTokens' => (int) ($usage['cacheWrite'] ?? 0),
-            'costUsd' => number_format(AiAnalysisUsage::cost($a->model, $usage), 6, '.', ''),
+            'costUsd' => number_format(AiAnalysisUsage::cost($a->model, $usage) + ((int) ($usage['webSearch'] ?? 0)) * self::WEB_SEARCH_USD, 6, '.', ''),
             'durationMs' => (int) ((microtime(true) - $started) * 1000),
         ];
         if ($res['stop'] === 'refusal') {
@@ -83,6 +111,9 @@ class AiAnalysisRunner
         }
         if ($res['stop'] === 'max_tokens') {
             return $this->fail($a, 'A resposta do modelo ficou grande demais e foi cortada. Tente de novo.', $spent);
+        }
+        if ($res['stop'] === 'pause_turn') {
+            return $this->fail($a, 'A pesquisa não terminou a tempo. Tente de novo com uma pergunta mais específica.', $spent);
         }
         try {
             $result = $this->results->parse($a, $res, $input['meta']);
@@ -95,6 +126,21 @@ class AiAnalysisRunner
         return 'DONE';
     }
 
+    /**
+     * @param  array<string, int>  $a
+     * @param  array<string, int>  $b
+     * @return array<string, int>
+     */
+    private static function sumUsage(array $a, array $b): array
+    {
+        $out = $a;
+        foreach ($b as $k => $v) {
+            $out[$k] = (int) ($out[$k] ?? 0) + (int) $v;
+        }
+
+        return $out;
+    }
+
     /** @param  array<string, mixed>  $extra */
     protected function fail(AiAnalysis $a, string $message, array $extra = []): string
     {
@@ -105,7 +151,8 @@ class AiAnalysisRunner
 
     /**
      * Parâmetros da chamada: as instruções fixas da tarefa em cache, os dados do item na mensagem, o esforço, o formato
-     * (nas tarefas em JSON) e, quando o modelo aceita, o modelo reserva do servidor.
+     * (nas tarefas em JSON), a busca na web restrita (jurisprudência) e, quando o modelo aceita, o modelo reserva do
+     * servidor.
      *
      * @param  array{content: list<array<string, mixed>>, meta: array<string, mixed>}  $input
      * @return array<string, mixed>
@@ -113,6 +160,13 @@ class AiAnalysisRunner
     public function params(AiAnalysis $a, array $input): array
     {
         $schema = AiPrompts::schema($a->kind);
+        $tools = $a->kind === 'CASE_LAW' ? [[
+            // A versão com filtragem dinâmica não existe no Haiku.
+            'type' => str_starts_with($a->model, 'claude-haiku') ? 'web_search_20250305' : 'web_search_20260209',
+            'name' => 'web_search',
+            'maxUses' => AiPrompts::CASE_LAW_MAX_SEARCHES,
+            'allowedDomains' => AiPrompts::CASE_LAW_DOMAINS,
+        ]] : [];
 
         return [
             'maxTokens' => AiPrompts::MAX_TOKENS[$a->kind],
@@ -120,19 +174,31 @@ class AiAnalysisRunner
             'system' => [['type' => 'text', 'text' => AiPrompts::system($a->kind), 'cacheControl' => ['type' => 'ephemeral']]],
             'messages' => [['role' => 'user', 'content' => $input['content']]],
             'outputConfig' => ['effort' => $a->effort] + ($schema ? ['format' => ['type' => 'json_schema', 'schema' => $schema]] : []),
-        ] + ($this->ai->supportsFallback($a->model) ? ['fallbacks' => 'default', 'betas' => [AnthropicService::FALLBACK_BETA]] : []);
+        ] + ($tools ? ['tools' => $tools] : [])
+            + ($this->ai->supportsFallback($a->model) ? ['fallbacks' => 'default', 'betas' => [AnthropicService::FALLBACK_BETA]] : []);
     }
 
     /**
-     * Chamada ao modelo pela chave de API (nunca pelo Claude Code). Devolve os blocos de texto com as citações, o motivo
-     * da parada e o uso. Os testes trocam por respostas roteirizadas.
+     * Chamada ao modelo pela chave de API (nunca pelo Claude Code); acima de 16 mil tokens de resposta, por streaming,
+     * para não estourar o tempo limite HTTP. Devolve os blocos de texto com as citações, o conteúdo bruto (para a
+     * continuação), o motivo da parada e o uso. Os testes trocam por respostas roteirizadas.
      *
      * @param  array<string, mixed>  $params
-     * @return array{blocks: list<array{text: string, citations: list<array<string, mixed>>}>, text: string, stop: ?string, usage: array<string, int>}
+     * @return array{blocks: list<array{text: string, citations: list<array<string, mixed>>}>, text: string, stop: ?string, content: mixed, usage: array<string, int>}
      */
     protected function callModel(array $params): array
     {
-        $message = $this->ai->client(timeout: self::CALL_TIMEOUT)->beta->messages->create(...$params);
+        $long = (int) ($params['maxTokens'] ?? 0) > 16000;
+        $client = $this->ai->client(timeout: $long ? self::LONG_CALL_TIMEOUT : self::CALL_TIMEOUT);
+        if ($long) {
+            $acc = MessageAccumulator::forBetaMessages();
+            foreach ($client->beta->messages->createStream(...$params) as $event) {
+                $acc->accumulate($event);
+            }
+            $message = $acc->message();
+        } else {
+            $message = $client->beta->messages->create(...$params);
+        }
         $blocks = [];
         $text = '';
         foreach ($message->content as $block) {
@@ -148,6 +214,8 @@ class AiAnalysisRunner
                     'endPageNumber' => $c->endPageNumber ?? null,
                     'startCharIndex' => $c->startCharIndex ?? null,
                     'endCharIndex' => $c->endCharIndex ?? null,
+                    'url' => $c->url ?? null,
+                    'title' => $c->title ?? null,
                 ], static fn ($v) => $v !== null);
             }
             $blocks[] = ['text' => (string) $block->text, 'citations' => $citations];
@@ -159,7 +227,14 @@ class AiAnalysisRunner
             'blocks' => $blocks,
             'text' => trim($text),
             'stop' => AnthropicService::stopReason($message->stopReason),
-            'usage' => ['input' => (int) $u->inputTokens, 'output' => (int) $u->outputTokens, 'cacheRead' => (int) ($u->cacheReadInputTokens ?? 0), 'cacheWrite' => (int) ($u->cacheCreationInputTokens ?? 0)],
+            'content' => $message->content,
+            'usage' => [
+                'input' => (int) $u->inputTokens,
+                'output' => (int) $u->outputTokens,
+                'cacheRead' => (int) ($u->cacheReadInputTokens ?? 0),
+                'cacheWrite' => (int) ($u->cacheCreationInputTokens ?? 0),
+                'webSearch' => (int) ($u->serverToolUse->webSearchRequests ?? 0),
+            ],
         ];
     }
 }

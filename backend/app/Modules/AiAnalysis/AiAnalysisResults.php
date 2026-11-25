@@ -11,7 +11,8 @@ use Illuminate\Support\Carbon;
 /**
  * Interpretação da resposta do modelo: valida e limpa o JSON das tarefas estruturadas, calcula no código o vencimento
  * do prazo sugerido (feriados nacionais e do escritório, suspensão de 20/12 a 20/01 e a regra do DJEN, como as
- * sugestões por regra) e organiza a leitura de documento em seções com as citações (trecho e página).
+ * sugestões por regra), monta a minuta em HTML com as pendências e as citações a conferir e organiza a leitura, a
+ * revisão de peça e a jurisprudência em seções com as citações (trecho e página, ou a página oficial encontrada).
  */
 class AiAnalysisResults
 {
@@ -28,7 +29,30 @@ class AiAnalysisResults
     {
         $notes = array_values(array_filter((array) ($meta['notes'] ?? []), 'is_string'));
         if ($a->kind === 'DOCUMENT') {
-            return $this->document($res['blocks']) + ['notes' => $notes];
+            return $this->sections($res['blocks'], AiPrompts::DOCUMENT_SECTIONS[0], 'O modelo não devolveu a leitura do documento. Tente de novo.') + ['notes' => $notes];
+        }
+        if ($a->kind === 'DOCUMENT_REVIEW') {
+            $r = $this->sections($res['blocks'], AiPrompts::REVIEW_SECTIONS[0], 'O modelo não devolveu a revisão da peça. Tente de novo.');
+
+            return $r + ['flags' => CaseLawCitations::find(implode('', array_column($res['blocks'], 'text'))), 'notes' => $notes];
+        }
+        if ($a->kind === 'CASE_LAW') {
+            $r = $this->sections($res['blocks'], AiPrompts::CASE_LAW_SECTIONS[0], 'O modelo não devolveu a pesquisa. Tente de novo.');
+            $sources = [];
+            foreach ($r['sections'] as $section) {
+                foreach ($section['parts'] as $part) {
+                    foreach ($part['citations'] as $c) {
+                        if (isset($c['url'])) {
+                            $sources[$c['url']] ??= ['url' => $c['url'], 'title' => $c['title'] ?? $c['url']];
+                        }
+                    }
+                }
+            }
+            if ($sources === []) {
+                $notes[] = 'A pesquisa não trouxe fontes oficiais: não use o texto sem conferir cada julgado no site do tribunal.';
+            }
+
+            return $r + ['sources' => array_values($sources), 'searches' => (int) ($res['usage']['webSearch'] ?? 0), 'notes' => $notes];
         }
         $data = json_decode($res['text'], true);
         if (! is_array($data)) {
@@ -39,6 +63,7 @@ class AiAnalysisResults
             'PUBLICATION' => $this->publication($data, $meta),
             'MATTER_SUMMARY' => $this->matter($data),
             'MOVEMENT_CLIENT' => $this->movement($data),
+            'DRAFT' => $this->draft($data, $meta),
         } + ['notes' => $notes];
     }
 
@@ -199,22 +224,82 @@ class AiAnalysisResults
     }
 
     /**
-     * Seções da leitura de documento: cada linha "## Título" abre uma seção; os trechos citados entram na seção em que
-     * aparecem, com o texto citado e a página (PDF) ou só o trecho (texto).
+     * Minuta em HTML (títulos e parágrafos, com o texto escapado), as pendências que o modelo listou e as que estão no
+     * texto entre colchetes, e as citações de jurisprudência para conferir.
+     *
+     * @param  array<string, mixed>  $d
+     * @param  array<string, mixed>  $meta
+     * @return array<string, mixed>
+     */
+    private function draft(array $d, array $meta): array
+    {
+        $esc = static fn (string $t) => htmlspecialchars($t, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $title = self::text($d['titulo'] ?? null, 300);
+        if ($title === '') {
+            $title = (string) ($meta['typeLabel'] ?? 'Minuta');
+        }
+        $html = [];
+        $plain = [];
+        foreach (is_array($d['secoes'] ?? null) ? $d['secoes'] : [] as $section) {
+            if (! is_array($section)) {
+                continue;
+            }
+            $heading = self::text($section['titulo'] ?? null, 300);
+            $paragraphs = [];
+            foreach (is_array($section['paragrafos'] ?? null) ? $section['paragrafos'] : [] as $p) {
+                $p = self::text($p, 20000);
+                if ($p !== '') {
+                    $paragraphs[] = $p;
+                }
+            }
+            if ($heading === '' && $paragraphs === []) {
+                continue;
+            }
+            if ($heading !== '') {
+                $html[] = '<h2>'.$esc($heading).'</h2>';
+                $plain[] = $heading;
+            }
+            foreach ($paragraphs as $p) {
+                $html[] = '<p>'.nl2br($esc($p), false).'</p>';
+                $plain[] = $p;
+            }
+        }
+        if ($html === []) {
+            throw new AiAnalysisException('O modelo não devolveu a minuta. Tente de novo.');
+        }
+        $text = implode("\n", $plain);
+        preg_match_all('/\[(?:preencher|inserir|conferir)[^\]]{0,300}\]/iu', $text, $marks);
+        $pending = array_values(array_unique([...self::list($d['pendencias'] ?? null, 30), ...array_map(static fn ($m) => trim($m), $marks[0])]));
+
+        return [
+            'title' => $title,
+            'html' => '<h1>'.$esc($title).'</h1>'.implode('', $html),
+            'pending' => array_slice($pending, 0, 40),
+            'flags' => CaseLawCitations::find($text),
+            'remarks' => self::text($d['observacoes'] ?? null, 3000),
+            'typeLabel' => (string) ($meta['typeLabel'] ?? ''),
+            'savedDocumentId' => null,
+        ];
+    }
+
+    /**
+     * Seções em texto com citações (leitura e revisão de documento, jurisprudência): cada linha "## Título" abre uma
+     * seção; os trechos citados entram na seção em que aparecem, com o texto citado e a página (PDF), só o trecho
+     * (texto) ou a página oficial encontrada (endereço e título).
      *
      * @param  list<array{text: string, citations: list<array<string, mixed>>}>  $blocks
      * @return array<string, mixed>
      */
-    private function document(array $blocks): array
+    private function sections(array $blocks, string $defaultTitle, string $emptyMessage): array
     {
         $sections = [];
         $current = -1;
-        $append = static function (string $text, array $citations) use (&$sections, &$current): void {
+        $append = static function (string $text, array $citations) use (&$sections, &$current, $defaultTitle): void {
             if ($text === '' || ($citations === [] && trim($text) === '')) {
                 return;
             }
             if ($current < 0) {
-                $sections[] = ['title' => AiPrompts::DOCUMENT_SECTIONS[0], 'parts' => []];
+                $sections[] = ['title' => $defaultTitle, 'parts' => []];
                 $current = 0;
             }
             $sections[$current]['parts'][] = ['text' => $text, 'citations' => $citations];
@@ -230,7 +315,9 @@ class AiAnalysisResults
                 $start = isset($c['startPageNumber']) ? (int) $c['startPageNumber'] : null;
                 // A página final da API é exclusiva.
                 $end = isset($c['endPageNumber']) ? max((int) $start, (int) $c['endPageNumber'] - 1) : null;
-                $citations[] = ['quote' => $quote, 'page' => $start, 'endPage' => $end !== null && $end !== $start ? $end : null];
+                $url = isset($c['url']) && is_string($c['url']) && preg_match('#^https://#i', $c['url']) ? mb_substr($c['url'], 0, 2000) : null;
+                $citations[] = ['quote' => $quote, 'page' => $start, 'endPage' => $end !== null && $end !== $start ? $end : null]
+                    + ($url !== null ? ['url' => $url, 'title' => self::text($c['title'] ?? null, 300) ?: $url] : []);
             }
             if ($citations !== []) {
                 $cited++;
@@ -242,7 +329,7 @@ class AiAnalysisResults
             $append((string) $pieces[0], []);
             for ($i = 1; $i < count($pieces); $i += 2) {
                 $title = (string) preg_replace('/^[\s*#:—–-]+|[\s*#:—–-]+$/u', '', (string) $pieces[$i]);
-                $sections[] = ['title' => mb_substr($title !== '' ? $title : AiPrompts::DOCUMENT_SECTIONS[0], 0, 120), 'parts' => []];
+                $sections[] = ['title' => mb_substr($title !== '' ? $title : $defaultTitle, 0, 120), 'parts' => []];
                 $current = count($sections) - 1;
                 $append((string) ($pieces[$i + 1] ?? ''), []);
             }
@@ -257,7 +344,7 @@ class AiAnalysisResults
         unset($s);
         $sections = array_values(array_filter($sections, static fn (array $s) => $s['parts'] !== [] && implode('', array_column($s['parts'], 'text')) !== ''));
         if ($sections === []) {
-            throw new AiAnalysisException('O modelo não devolveu a leitura do documento. Tente de novo.');
+            throw new AiAnalysisException($emptyMessage);
         }
 
         return ['sections' => $sections, 'citedParts' => $cited];

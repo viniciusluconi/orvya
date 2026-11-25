@@ -11,6 +11,7 @@ Route::get('ai-analyses/{id}', [C::class, 'get']);
 Route::put('ai-analyses/{id}/feedback', [C::class, 'feedback']);
 Route::put('ai-analyses/{id}/client-text', [C::class, 'clientText']);
 Route::delete('ai-analyses/{id}/publication', [C::class, 'unpublish']);
+Route::post('ai-analyses/{id}/document', [C::class, 'saveDocument']);
 Route::get('office/ai-analysis', [C::class, 'office']);
 Route::put('office/ai-analysis', [C::class, 'saveOffice']);
 

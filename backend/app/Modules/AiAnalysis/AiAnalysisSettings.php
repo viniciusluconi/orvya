@@ -29,6 +29,9 @@ final class AiAnalysisSettings
         'MATTER_SUMMARY' => ['label' => 'Resumo do processo', 'description' => 'Situação atual, linha do tempo e pontos de atenção a partir dos andamentos.', 'effort' => 'medium'],
         'MOVEMENT_CLIENT' => ['label' => 'Andamento explicado ao cliente', 'description' => 'Texto simples para o Portal do Cliente, revisado pelo advogado antes de publicar.', 'effort' => 'low'],
         'DOCUMENT' => ['label' => 'Leitura de documento', 'description' => 'Resumo, partes, valores, datas e pontos de atenção, com o trecho e a página citados.', 'effort' => 'medium'],
+        'DRAFT' => ['label' => 'Minuta de peça', 'description' => 'Minuta a partir do processo, das orientações do advogado, dos documentos escolhidos e do modelo do escritório.', 'effort' => 'high'],
+        'DOCUMENT_REVIEW' => ['label' => 'Revisão de peça', 'description' => 'Pontos a corrigir, pedidos, datas, valores, linguagem e citações a conferir, com o trecho citado.', 'effort' => 'medium'],
+        'CASE_LAW' => ['label' => 'Pesquisa de jurisprudência', 'description' => 'Julgados pesquisados só em sites oficiais (jus.br), com o link de cada fonte.', 'effort' => 'medium'],
     ];
 
     public const EFFORTS = ['low' => 'Baixo (mais rápido e econômico)', 'medium' => 'Médio', 'high' => 'Alto'];

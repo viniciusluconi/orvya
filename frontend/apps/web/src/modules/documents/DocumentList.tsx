@@ -28,7 +28,7 @@ type DocumentListProps = Omit<Parameters<typeof BulkTable<DocumentItem>>[0], 'co
 /** Lista comum à página de documentos e aos documentos vinculados a um processo; com a análise com IA, "Ler com IA". */
 export function DocumentList({ memberName, onOpen, onDownload = onOpen, onEdit, onDelete, canManage = d => d.canEdit, ...props }: DocumentListProps) {
   const ai = useAiAnalysisEnabled();
-  const [reading, setReading] = useState<DocumentItem | null>(null);
+  const [reading, setReading] = useState<{ document: DocumentItem; kind: 'DOCUMENT' | 'DOCUMENT_REVIEW' } | null>(null);
   return (
     <>
       <BulkTable<DocumentItem>
@@ -54,9 +54,14 @@ export function DocumentList({ memberName, onOpen, onDownload = onOpen, onEdit, 
         actions={d => (
           <>
             {ai && aiReadable(d) && (
-              <IconButton label="Ler com IA" variant="ghost" onClick={() => setReading(d)} size="icon-sm">
-                <Icon name="auto_awesome" />
-              </IconButton>
+              <>
+                <IconButton label="Ler com IA" variant="ghost" onClick={() => setReading({ document: d, kind: 'DOCUMENT' })} size="icon-sm">
+                  <Icon name="auto_awesome" />
+                </IconButton>
+                <IconButton label="Revisar peça com IA" variant="ghost" onClick={() => setReading({ document: d, kind: 'DOCUMENT_REVIEW' })} size="icon-sm">
+                  <Icon name="fact_check" />
+                </IconButton>
+              </>
             )}
             <IconButton label={d.kind === 'LINK' ? 'Abrir link' : 'Baixar'} variant="ghost" onClick={() => { void onDownload(d); }} size="icon-sm">
               <Icon name={d.kind === 'LINK' ? 'open_in_new' : 'download'} />
@@ -70,7 +75,7 @@ export function DocumentList({ memberName, onOpen, onDownload = onOpen, onEdit, 
           </>
         )}
       />
-      {reading && <DocumentAiModal document={reading} onClose={() => setReading(null)} />}
+      {reading && <DocumentAiModal document={reading.document} kind={reading.kind} onClose={() => setReading(null)} />}
     </>
   );
 }

@@ -2,7 +2,7 @@ import { Button, Card, Skeleton, useToast } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { errorMessage } from '@/lib/api';
 import { date } from '@/lib/format';
-import { AiDisclaimer, AiFailed, AiFeedback, AiList, AiNotes, AiPending, AiStale } from './AiParts';
+import { AiBlocked, AiDisclaimer, AiFailed, AiFeedback, AiList, AiNotes, AiPending, AiStale } from './AiParts';
 import { isPending, type MatterAiResult, useAiAnalysis, useRequestAiAnalysis } from './api';
 
 /**
@@ -15,12 +15,14 @@ export function MatterAiSummaryCard({ matterId }: { matterId: string }) {
   const q = useAiAnalysis<MatterAiResult>('MATTER_SUMMARY', matterId);
   const request = useRequestAiAnalysis<MatterAiResult>('MATTER_SUMMARY', matterId);
   const run = (refresh = false) => request.mutate(refresh, { onError: (e) => toast.error(errorMessage(e)) });
-  const a = q.data;
+  const a = q.data?.analysis ?? null;
+  const blocked = q.data?.blockedReason ?? null;
   const done = a?.status === 'DONE' && a.result;
 
   let body;
   if (q.isLoading) body = <Skeleton count={3} height={18} />;
   else if (q.isError) body = <ErrorCard error={q.error} onRetry={() => q.refetch()} title="Não foi possível carregar o resumo com IA." />;
+  else if (blocked) body = <AiBlocked reason={blocked} />;
   else if (!a)
     body = (
       <div className="stack-sm">
@@ -67,7 +69,7 @@ export function MatterAiSummaryCard({ matterId }: { matterId: string }) {
   return (
     <Card
       title="Resumo com IA"
-      action={done ? (
+      action={done && !blocked ? (
         <div className="flex items-center gap-1">
           <AiFeedback analysis={a!} kind="MATTER_SUMMARY" subjectId={matterId} />
           <Button variant="link" size="sm" loading={request.isPending} onClick={() => run(true)}>Atualizar</Button>

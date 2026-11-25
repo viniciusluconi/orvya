@@ -19,6 +19,14 @@ final class Schemas
             'kind' => self::kind(),
             'id' => Z::string('Informe o item a analisar.')->trim()->min(1, 'Informe o item a analisar.')->max(200),
             'refresh' => Z::boolean()->optional(),
+            // Minuta (tipo, orientações, documentos, modelo) e pesquisa de jurisprudência (pergunta); conferidas no serviço.
+            'options' => Z::object([
+                'type' => Z::enum(array_keys(AiPrompts::DRAFT_TYPES), 'Escolha o tipo de documento.')->optional(),
+                'instructions' => Z::string()->max(4000, 'Use até 4.000 caracteres nas orientações.')->optional()->nullable(),
+                'documentIds' => Z::array(Z::string()->min(1))->max(AiAnalysisContext::MAX_DRAFT_DOCUMENTS, 'Escolha até 5 documentos.')->optional(),
+                'templateId' => Z::string()->optional()->nullable(),
+                'question' => Z::string()->max(1000, 'Use até 1.000 caracteres na pergunta.')->optional()->nullable(),
+            ])->optional(),
         ]);
     }
 

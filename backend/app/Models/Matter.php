@@ -36,6 +36,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $visibility
  * @property string|null $teamId
  * @property bool $isImportant
+ * @property bool $judicialSecrecy
  * @property bool $isMonitored
  * @property string|null $monitorStatus
  * @property \Illuminate\Support\Carbon|null $lastMovementAt
@@ -66,6 +67,7 @@ class Matter extends Model
         'convictionValue' => DecimalValue::class,
         'distributedAt' => 'date',
         'isImportant' => 'boolean',
+        'judicialSecrecy' => 'boolean',
         'isMonitored' => 'boolean',
         'lastMovementAt' => 'datetime',
         'closedAt' => 'datetime',
