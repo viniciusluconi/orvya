@@ -54,26 +54,28 @@ function DocumentFiltersPanel({ value, members, onApply, onCancel }: { value: Do
   const [draft, setDraft] = useState(value);
   const set = (patch: Partial<DocumentFilters>) => setDraft((current) => ({ ...current, ...patch }));
   return (
-    <FilterPanel onCancel={onCancel} onApply={() => onApply(draft)}>
+    <FilterPanel className="w-[600px]" onCancel={onCancel} onApply={() => onApply(draft)}>
       <FilterSection title="Período">
-        <Select aria-label="Tipo de período" value={draft.period} onChange={(e) => set({ period: e.target.value as DocumentFilters['period'] })} options={[{ value: 'created', label: 'Criados entre' }, { value: 'updated', label: 'Atualizados entre' }]} />
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-3 gap-2 max-sm:grid-cols-1">
+          <Select aria-label="Tipo de período" value={draft.period} onChange={(e) => set({ period: e.target.value as DocumentFilters['period'] })} options={[{ value: 'created', label: 'Criados entre' }, { value: 'updated', label: 'Atualizados entre' }]} />
           <DateInput aria-label="Data inicial" placeholder="De" value={draft.from} onChange={(from) => set({ from })} />
           <DateInput aria-label="Data final" placeholder="Até" value={draft.to} onChange={(to) => set({ to })} />
         </div>
       </FilterSection>
-      <FilterSection title="Responsável">
-        <Select aria-label="Responsável" value={draft.responsibleId} onChange={(e) => set({ responsibleId: e.target.value })} options={[{ value: '', label: 'Todos os responsáveis' }, ...members]} />
-      </FilterSection>
-      <FilterSection title="Cliente">
-        <Autocomplete aria-label="Filtrar por cliente" placeholder="Todos os clientes" value={draft.client} onChange={(client) => set({ client })} load={suggest('contact')} />
-      </FilterSection>
-      <FilterSection title="Processo ou atendimento">
-        <Autocomplete aria-label="Filtrar por processo ou atendimento" placeholder="Todos" value={draft.matter} onChange={(matter) => set({ matter })} load={suggest('matter-or-consultation')} />
-      </FilterSection>
-      <FilterSection title="Origem">
-        <Select aria-label="Origem" value={draft.kind} onChange={(e) => set({ kind: e.target.value })} options={[{ value: '', label: 'Todas as origens' }, ...KIND_OPTIONS]} />
-      </FilterSection>
+      <div className="grid grid-cols-2 items-start gap-3 max-sm:grid-cols-1">
+        <FilterSection title="Responsável">
+          <Select aria-label="Responsável" value={draft.responsibleId} onChange={(e) => set({ responsibleId: e.target.value })} options={[{ value: '', label: 'Todos os responsáveis' }, ...members]} />
+        </FilterSection>
+        <FilterSection title="Cliente">
+          <Autocomplete aria-label="Filtrar por cliente" placeholder="Todos os clientes" value={draft.client} onChange={(client) => set({ client })} load={suggest('contact')} />
+        </FilterSection>
+        <FilterSection title="Processo ou atendimento">
+          <Autocomplete aria-label="Filtrar por processo ou atendimento" placeholder="Todos" value={draft.matter} onChange={(matter) => set({ matter })} load={suggest('matter-or-consultation')} />
+        </FilterSection>
+        <FilterSection title="Origem">
+          <Select aria-label="Origem" value={draft.kind} onChange={(e) => set({ kind: e.target.value })} options={[{ value: '', label: 'Todas as origens' }, ...KIND_OPTIONS]} />
+        </FilterSection>
+      </div>
     </FilterPanel>
   );
 }

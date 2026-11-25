@@ -30,19 +30,21 @@ function ConsultationFiltersPanel({ value, onApply, onCancel }: { value: Consult
   const [draft, setDraft] = useState(value);
   const set = (patch: Partial<ConsultationFilters>) => setDraft((current) => ({ ...current, ...patch }));
   return (
-    <FilterPanel onCancel={onCancel} onApply={() => onApply(draft)}>
+    <FilterPanel className="w-[560px]" onCancel={onCancel} onApply={() => onApply(draft)}>
       <FilterSection title="Situação">
-        <RadioGroup ariaLabel="Situação" vertical value={draft.status} onChange={(status) => set({ status })} options={STATUS.map((x) => ({ value: x.value, label: x.label }))} />
+        <RadioGroup ariaLabel="Situação" value={draft.status} onChange={(status) => set({ status })} options={STATUS.map((x) => ({ value: x.value, label: x.label }))} />
       </FilterSection>
-      <FilterSection title="Criados">
-        <div className="grid grid-cols-2 gap-2">
-          <DateInput aria-label="Criados a partir de" placeholder="De" value={draft.from} onChange={(from) => set({ from })} />
-          <DateInput aria-label="Criados até" placeholder="Até" value={draft.to} onChange={(to) => set({ to })} />
-        </div>
-      </FilterSection>
-      <FilterSection title="Cliente">
-        <Autocomplete aria-label="Cliente" placeholder="Todos os clientes" value={draft.client} onChange={(client) => set({ client })} load={suggest('contact')} />
-      </FilterSection>
+      <div className="grid grid-cols-2 items-start gap-3 max-sm:grid-cols-1">
+        <FilterSection title="Criados">
+          <div className="grid grid-cols-2 gap-2">
+            <DateInput aria-label="Criados a partir de" placeholder="De" value={draft.from} onChange={(from) => set({ from })} />
+            <DateInput aria-label="Criados até" placeholder="Até" value={draft.to} onChange={(to) => set({ to })} />
+          </div>
+        </FilterSection>
+        <FilterSection title="Cliente">
+          <Autocomplete aria-label="Cliente" placeholder="Todos os clientes" value={draft.client} onChange={(client) => set({ client })} load={suggest('contact')} />
+        </FilterSection>
+      </div>
     </FilterPanel>
   );
 }

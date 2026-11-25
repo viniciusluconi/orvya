@@ -304,14 +304,16 @@ function CalendarFiltersPanel({ members, meId, value, onApply, onCancel }: { mem
   const [st, setSt] = useState(value.status);
   const toggle = <T,>(arr: T[], v: T, on: boolean) => (on ? [...arr, v] : arr.filter((x) => x !== v));
   return (
-    <FilterPanel onCancel={onCancel} onApply={() => onApply({ people: p, roles: r.length ? r : ROLES, types: t.length ? t : [...ACTIVITY_TYPES], status: st })}>
+    <FilterPanel className="w-[600px]" onCancel={onCancel} onApply={() => onApply({ people: p, roles: r.length ? r : ROLES, types: t.length ? t : [...ACTIVITY_TYPES], status: st })}>
       <FilterSection title="Atribuição">
-        <Checkbox label="Responsáveis" checked={r.includes('RESPONSIBLE')} onCheckedChange={(checked) => setR(toggle(r, 'RESPONSIBLE', (checked === true)))} />
-        <Checkbox label="Envolvidos" checked={r.includes('PARTICIPANT')} onCheckedChange={(checked) => setR(toggle(r, 'PARTICIPANT', (checked === true)))} />
-        <Checkbox label="Quem criou" checked={r.includes('CREATOR')} onCheckedChange={(checked) => setR(toggle(r, 'CREATOR', (checked === true)))} />
+        <div className="flex flex-wrap gap-x-4 gap-y-2">
+          <Checkbox label="Responsáveis" checked={r.includes('RESPONSIBLE')} onCheckedChange={(checked) => setR(toggle(r, 'RESPONSIBLE', (checked === true)))} />
+          <Checkbox label="Envolvidos" checked={r.includes('PARTICIPANT')} onCheckedChange={(checked) => setR(toggle(r, 'PARTICIPANT', (checked === true)))} />
+          <Checkbox label="Quem criou" checked={r.includes('CREATOR')} onCheckedChange={(checked) => setR(toggle(r, 'CREATOR', (checked === true)))} />
+        </div>
       </FilterSection>
       <FilterSection title="Pessoas" action={<Button variant="link" type="button" onClick={() => setP([meId])} className="text-left whitespace-normal">Desmarcar as outras</Button>}>
-        <div className="flex max-h-60 min-w-60 flex-col gap-2 overflow-y-auto">
+        <div className="grid max-h-60 grid-cols-2 gap-x-4 gap-y-2 overflow-y-auto max-sm:grid-cols-1">
           <Checkbox label="Todas as pessoas" checked={!p.length} onCheckedChange={(checked) => setP((checked === true) ? [] : [meId])} />
           {members.map((m) => (
             <Checkbox key={m.userId} label={m.userId === meId ? `${m.name} (eu)` : m.name} checked={p.includes(m.userId)} onCheckedChange={(checked) => setP(toggle(p, m.userId, (checked === true)))} />
@@ -319,12 +321,14 @@ function CalendarFiltersPanel({ members, meId, value, onApply, onCancel }: { mem
         </div>
       </FilterSection>
       <FilterSection title="Exibir">
-        {ACTIVITY_TYPES.map((x) => (
-          <Checkbox key={x} label={TYPE_PLURAL[x]} checked={t.includes(x)} onCheckedChange={(checked) => setT((checked === true) ? [...t, x] : t.filter((y) => y !== x))} />
-        ))}
+        <div className="flex flex-wrap gap-x-4 gap-y-2">
+          {ACTIVITY_TYPES.map((x) => (
+            <Checkbox key={x} label={TYPE_PLURAL[x]} checked={t.includes(x)} onCheckedChange={(checked) => setT((checked === true) ? [...t, x] : t.filter((y) => y !== x))} />
+          ))}
+        </div>
       </FilterSection>
       <FilterSection title="Status">
-        <RadioGroup ariaLabel="Status" vertical value={st} onChange={setSt} options={STATUS_OPTIONS} />
+        <RadioGroup ariaLabel="Status" value={st} onChange={setSt} options={STATUS_OPTIONS} />
       </FilterSection>
     </FilterPanel>
   );

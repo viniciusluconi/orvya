@@ -110,7 +110,7 @@ function AdvancedFilters({
   const setLm = (patch: Partial<typeof lm>) => setF({ ...f, lastMovement: { ...lm, ...patch } });
   const today = todayIso();
   return (
-    <div className="w-[560px] max-w-[calc(100vw-32px)]">
+    <div className="w-[720px] max-w-[calc(100vw-32px)]">
       <FilterPanel
         onCancel={onCancel}
         onApply={() =>
@@ -125,15 +125,39 @@ function AdvancedFilters({
           )
         }
       >
-        {/* A situação fica no mesmo painel dos demais filtros (um só botão "Filtrar", como nos atendimentos). */}
-        <FilterSection title="Situação">
-          <RadioGroup
-            ariaLabel="Situação"
-            value={f.status}
-            onChange={(status) => setF({ ...f, status })}
-            options={STATUS_OPTS.map((o) => ({ value: o.value, label: o.label }))}
-          />
-        </FilterSection>
+        {/* Situação e tipo lado a lado: o painel cabe na janela sem rolagem. */}
+        <div className="grid grid-cols-2 items-start gap-4 max-md:grid-cols-1">
+          {/* A situação fica no mesmo painel dos demais filtros (um só botão "Filtrar", como nos atendimentos). */}
+          <FilterSection title="Situação">
+            <RadioGroup
+              ariaLabel="Situação"
+              value={f.status}
+              onChange={(status) => setF({ ...f, status })}
+              options={STATUS_OPTS.map((o) => ({ value: o.value, label: o.label }))}
+            />
+          </FilterSection>
+          <FilterSection title="Tipo">
+            <div className="flex flex-wrap gap-x-4 gap-y-2" role="group" aria-label="Tipo de processo">
+              {MATTER_TYPES.map((type) => (
+                <Checkbox
+                  key={type}
+                  label={MATTER_TYPE_LABEL[type]}
+                  checked={types.includes(type)}
+                  onCheckedChange={(checked) => {
+                    const next = (checked === true) ? [...types, type] : types.filter((value) => value !== type);
+                    setTypes(next);
+                    setF({ ...f, type: next.length === 1 ? next[0] : 'ALL' });
+                  }}
+                />
+              ))}
+              <Checkbox
+                label="Processos importantes"
+                checked={!!f.important}
+                onCheckedChange={(checked) => setF({ ...f, important: (checked === true) || null })}
+              />
+            </div>
+          </FilterSection>
+        </div>
         <FilterSection title="Período">
           <div className={filterGrid}>
             <Select
@@ -255,29 +279,6 @@ function AdvancedFilters({
                 }}
               />
             )}
-          </div>
-        </FilterSection>
-        <FilterSection title="Tipo">
-          <div className="row" role="group" aria-label="Tipo de processo">
-            {MATTER_TYPES.map((type) => (
-              <Checkbox
-                key={type}
-                label={MATTER_TYPE_LABEL[type]}
-                checked={types.includes(type)}
-                onCheckedChange={(checked) => {
-                  const next = (checked === true) ? [...types, type] : types.filter((value) => value !== type);
-                  setTypes(next);
-                  setF({ ...f, type: next.length === 1 ? next[0] : 'ALL' });
-                }}
-              />
-            ))}
-          </div>
-          <div style={{ marginTop: 'var(--space-3)' }}>
-            <Checkbox
-              label="Processos importantes"
-              checked={!!f.important}
-              onCheckedChange={(checked) => setF({ ...f, important: (checked === true) || null })}
-            />
           </div>
         </FilterSection>
         <FilterSection title="Vínculo com site do tribunal">
@@ -683,7 +684,7 @@ export default function MattersListPage() {
               {
                 label: 'Remover marca de importante',
                 // Não há "priority_high_off" no Material Symbols: o mesmo "!" cortado por uma barra com o traço e as
-                // pontas arredondadas do estilo Rounded (1,67 de 20 unidades, o traço do tamanho óptico 24 com peso 300 e GRAD 200).
+                // pontas arredondadas do estilo Rounded (1,67 de 20 unidades, o traço do tamanho óptico 24 com peso 200 e GRAD 200).
                 icon: <span className="relative inline-flex size-4.5 shrink-0 items-center justify-center" aria-hidden="true">
                   <Icon name="priority_high" size="100%" />
                   <svg className="pointer-events-none absolute inset-0 size-full" viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false">
@@ -721,8 +722,9 @@ export default function MattersListPage() {
             ]}
           />
 
-          {/* Colunas estreitas só na tabela (lg+): no modo cartão do celular as células mantêm o recuo padrão. */}
-          <div className="[&_[data-slot=table-cell]]:py-1.5 lg:[&_th:has([role=checkbox])]:w-7 lg:[&_th:has([role=checkbox])]:px-1 lg:[&_td:has([role=checkbox])]:w-7 lg:[&_td:has([role=checkbox])]:px-1 lg:[&_td[data-label=Monitoramento]]:px-0">
+          {/* Colunas estreitas só na tabela (lg+): no modo cartão do celular as células mantêm o recuo padrão. As linhas
+              usam o respiro de 16 px das listas do Astrea, como as demais tabelas. */}
+          <div className="lg:[&_th:has([role=checkbox])]:w-7 lg:[&_th:has([role=checkbox])]:px-1 lg:[&_td:has([role=checkbox])]:w-7 lg:[&_td:has([role=checkbox])]:px-1 lg:[&_td[data-label=Monitoramento]]:px-0">
           <Table
             caption="Processos"
             columns={columns}
