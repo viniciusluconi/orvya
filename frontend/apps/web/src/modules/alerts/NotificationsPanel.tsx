@@ -231,7 +231,7 @@ export function NotificationsPanel({ open, onClose, anchor, onHearingSuggestion 
           ) : list.isLoading ? (
             <Skeleton height={96} count={5} />
           ) : !items.length ? (
-            <div className="py-10"><EmptyState compact illustration="notifications" title="Tudo em dia" description="As novas notificações aparecem aqui assim que chegam." /></div>
+            <div className="py-10"><EmptyState compact illustration="notifications" title="Tudo em dia" /></div>
           ) : (
             <ul className="m-0 flex list-none flex-col p-0">
               {items.map((a) => (

@@ -55,7 +55,7 @@ it('o recurso nomeia os campos pelo rótulo visível, explica o vínculo no text
   // O nome do diálogo é só o título; a explicação é o texto de apoio ligado a ele.
   const dialog = await screen.findByRole('dialog', { name: 'Adicionar recurso' });
   const description = document.getElementById(dialog.getAttribute('aria-describedby') ?? '');
-  expect(description?.textContent).toContain('Recursos e desdobramentos ficam vinculados ao processo principal');
+  expect(description?.textContent).toContain('vinculado ao processo principal');
   // O nome acessível contém o rótulo visível (WCAG 2.5.3).
   expect(within(dialog).getByRole('combobox', { name: 'Monitoramento' })).toBeTruthy();
   expect(within(dialog).getByRole('combobox', { name: 'Tipo de pesquisa' })).toBeTruthy();

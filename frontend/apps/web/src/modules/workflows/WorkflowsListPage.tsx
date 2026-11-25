@@ -28,6 +28,9 @@ export default function WorkflowsListPage() {
       Criar workflow
     </Button>
   );
+  // Nas abas das Configurações (administradores), a aba já nomeia a tela: sem o título repetido logo abaixo. Quem não
+  // administra o escritório não vê as abas e fica com o título da página.
+  const header = perms.can('admin.access') ? <AdminTabs active="workflows" /> : <PageHeader title="Workflows" />;
   const remove = async (w: WorkflowRow) => {
     if (!(await confirm({ title: `Excluir o workflow "${w.title}"?`, message: 'As atividades já criadas a partir dele não serão afetadas.', confirmLabel: 'Excluir mesmo assim', danger: true }))) return;
     const toastId = toast.loading('Excluindo workflow…');
@@ -42,20 +45,20 @@ export default function WorkflowsListPage() {
   if (q.data && !q.data.length)
     return (
       <>
-        <AdminTabs active="workflows" />
-        <PageHeader title="Workflows" />
+        {header}
         <EmptyState
           illustration="workflow"
           title={canManage ? 'Você ainda não possui workflows' : 'O escritório ainda não possui workflows'}
-          description={canManage ? 'Crie listas de atividades predefinidas para facilitar o cumprimento das suas atividades no Orvya.' : 'Os administradores do escritório criam as listas de atividades predefinidas.'}
+          description={canManage ? 'Crie listas de atividades predefinidas.' : 'Os administradores do escritório criam os workflows.'}
           action={create}
         />
       </>
     );
   return (
     <>
-      <AdminTabs active="workflows" />
-      <PageHeader title="Workflows" actions={create} />
+      {header}
+      {/* A ação fica acima da tabela, à direita, como nas outras abas das Configurações (ex.: Tabelas). */}
+      {create && <div className="mb-4 flex justify-end">{create}</div>}
       <Table<WorkflowRow>
         onBulkComplete={() => qc.invalidateQueries({ queryKey: ['workflows'] })}
         bulkActions={canManage ? [{ label: 'Excluir workflows', danger: true, confirmation: 'Os modelos selecionados serão excluídos. Atividades já criadas não serão afetadas.', run: row => api.del(`/workflows/${row.id}`) }] : undefined}

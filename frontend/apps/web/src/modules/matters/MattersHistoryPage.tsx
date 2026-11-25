@@ -65,7 +65,7 @@ export default function MattersHistoryPage() {
           <EmptyState
             illustration="history"
             title={q || source !== 'ALL' ? 'Nenhum andamento encontrado' : 'Acompanhe as movimentações dos seus processos'}
-            description={q || source !== 'ALL' ? 'Verifique os filtros selecionados.' : 'Os andamentos manuais e os capturados automaticamente dos tribunais aparecem aqui em ordem cronológica.'}
+            description={q || source !== 'ALL' ? 'Verifique os filtros selecionados.' : 'Os andamentos manuais e os dos tribunais aparecem aqui.'}
           />
         ) : (
           <MovementList

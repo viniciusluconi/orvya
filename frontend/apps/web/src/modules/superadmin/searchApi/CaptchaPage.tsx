@@ -105,7 +105,7 @@ export default function CaptchaPage() {
               fields={[
                 { name: 'enabled', label: 'Integração ligada', type: 'checkbox' },
                 { name: 'apiKey', label: 'Chave da API', type: 'password', hint: 'Em branco, mantém a chave atual.' },
-                { name: 'dailyBudgetUsd', label: 'Orçamento diário (US$)', type: 'number', hint: 'Gasto da plataforma; inclui as tarefas pendentes e, acima dele, novas resoluções esperam.' },
+                { name: 'dailyBudgetUsd', label: 'Orçamento diário (US$)', type: 'number', hint: 'Acima dele, novas resoluções esperam.' },
                 { name: 'monthlyBudgetUsd', label: 'Orçamento mensal (US$)', type: 'number' },
                 {
                   name: 'enrichmentShare',

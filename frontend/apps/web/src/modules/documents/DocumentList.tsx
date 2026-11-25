@@ -35,11 +35,14 @@ export function DocumentList({ memberName, onOpen, onDownload = onOpen, onEdit, 
         {...props}
         rowKey={d => d.id}
         onRowClick={d => { void onOpen(d); }}
+        // Descrição e Processo/cliente sem largura fixa: as duas dividem o espaço que sobra conforme o texto de cada uma, e o
+        // título do processo não quebra em várias linhas enquanto a descrição sobra (também na aba Documentos do processo,
+        // onde a coluna repete o mesmo processo).
         columns={[
           { key: 'kind', header: 'Tipo', width: 60, render: (d) => <Tooltip content={DOCUMENT_KIND_LABEL[d.kind]}><span role="img" aria-label={DOCUMENT_KIND_LABEL[d.kind]} style={{ display: 'inline-flex' }}><DocumentIcon d={d} /></span></Tooltip> },
           {
             key: 'desc',
-            header: 'Descrição', width: COLUMN_WIDTH.primary,
+            header: 'Descrição',
             render: (d) => (
               <>
                 <span>{d.description}</span>
@@ -49,17 +52,18 @@ export function DocumentList({ memberName, onOpen, onDownload = onOpen, onEdit, 
           },
           { key: 'link', header: 'Processo/cliente', render: (d) => <>{d.matter ? <Link to={`/app/matters/${d.matter.id}`} className="text-primary-text hover:underline">{d.matter.title}</Link> : d.consultation?.subject ?? '—'}<Sub>{d.contact?.name ?? ''}</Sub></> },
           { key: 'resp', header: 'Responsável', width: COLUMN_WIDTH.person, render: (d) => memberName(d.responsibleId) },
-          { key: 'updated', header: 'Última edição', width: COLUMN_WIDTH.dateTime, render: (d) => <Tooltip content={dateTime(d.updatedAt)}><span>{date(d.updatedAt)}</span></Tooltip> },
+          { key: 'updated', header: 'Última edição', width: COLUMN_WIDTH.date, render: (d) => <Tooltip content={dateTime(d.updatedAt)}><span>{date(d.updatedAt)}</span></Tooltip> },
         ]}
         actions={d => (
           <>
             {ai && aiReadable(d) && (
               <>
+                {/* Os botões de IA mantêm o desenho dos demais; só o ícone ganha o degradê de roxo para azul da IA. */}
                 <IconButton label="Ler com IA" variant="ghost" onClick={() => setReading({ document: d, kind: 'DOCUMENT' })} size="icon-sm">
-                  <Icon name="auto_awesome" />
+                  <Icon name="auto_awesome" gradient="ai" />
                 </IconButton>
                 <IconButton label="Revisar peça com IA" variant="ghost" onClick={() => setReading({ document: d, kind: 'DOCUMENT_REVIEW' })} size="icon-sm">
-                  <Icon name="fact_check" />
+                  <Icon name="fact_check" gradient="ai" />
                 </IconButton>
               </>
             )}

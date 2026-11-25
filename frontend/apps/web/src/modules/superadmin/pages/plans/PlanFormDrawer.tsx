@@ -1,6 +1,6 @@
 import { FormErrorSummary } from '@orvya/ui';
 import { useSingleFlight } from '@/lib/useSingleFlight';
-import { useDraftGuard, Modal } from '@orvya/ui';
+import { useDraftGuard, Modal, ModalActions } from '@orvya/ui';
 import { useEffect, useId, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -212,17 +212,14 @@ export function PlanFormDrawer({ planId, onClose, onCreated }: { planId: string;
   const promoOpen = promoManual ?? (!!watch('monthlyPromoUntil') || !!watch('yearlyPromoUntil'));
   const ai = annualInfo(effectivePlanPromo({ promoValue: watch('monthlyPromo'), promoEndsAt: promoEnd(watch('monthlyPromoUntil')) }) ?? m, effectivePlanPromo({ promoValue: watch('yearlyPromo'), promoEndsAt: promoEnd(watch('yearlyPromoUntil')) }) ?? y);
   const num = (name: keyof FormValues, label: string, opts: { min?: number; step?: string; required?: boolean } = {}) => (
-    <Field label={label} required={opts.required ?? true} hint={name==='monitoredLawsuits'?'Quantidade de CNJs distintos acompanhados ao mesmo tempo. Zero desabilita; pesquisas não consomem vagas.':undefined} error={err(name)} htmlFor={`pl-${name}`}>
+    <Field label={label} required={opts.required ?? true} hint={name==='monitoredLawsuits'?'Zero desabilita; pesquisas não consomem vagas.':undefined} error={err(name)} htmlFor={`pl-${name}`}>
       <TextInput id={`pl-${name}`} type="number" min={opts.min ?? 0} step={opts.step ?? '1'} disabled={ro} invalid={!!err(name)} {...register(name)} />
     </Field>
   );
 
   const actions = ro
     ? <Button variant="outline" onClick={close}>Fechar</Button>
-    : <>
-      <Button variant="outline" disabled={save.isPending} onClick={close}>Cancelar</Button>
-      <Button type="submit" form={formId} loading={save.isPending}>{isNew ? 'Criar plano' : 'Salvar'}</Button>
-    </>;
+    : <ModalActions onCancel={close} cancelDisabled={save.isPending} form={formId} loading={save.isPending} confirmLabel={isNew ? 'Criar plano' : 'Salvar'} />;
 
   return shell(
     <form id={formId} className="stack" onSubmit={(event) => {
@@ -256,7 +253,7 @@ export function PlanFormDrawer({ planId, onClose, onCreated }: { planId: string;
               </Field>
 </FormRow></Disclosure>
             <div className="row gap-7">
-              <Field label="Situação" hint="Vendendo: aparece no site (Planos e preços), no cadastro e na troca de plano pelo escritório."><Select aria-label="Situação do plano" disabled={ro} value={!watch('isActive') ? 'ARCHIVED' : watch('isPublic') ? 'SELLING' : 'INTERNAL'} onChange={e => { form.setValue('isActive', e.target.value !== 'ARCHIVED', { shouldDirty: true }); form.setValue('isPublic', e.target.value === 'SELLING', { shouldDirty: true }); }} options={[{ value: 'SELLING', label: 'Vendendo' }, { value: 'INTERNAL', label: 'Interno' }, { value: 'ARCHIVED', label: 'Arquivado' }]} /></Field>
+              <Field label="Situação" hint="Vendendo: aparece no site, no cadastro e na troca de plano."><Select aria-label="Situação do plano" disabled={ro} value={!watch('isActive') ? 'ARCHIVED' : watch('isPublic') ? 'SELLING' : 'INTERNAL'} onChange={e => { form.setValue('isActive', e.target.value !== 'ARCHIVED', { shouldDirty: true }); form.setValue('isPublic', e.target.value === 'SELLING', { shouldDirty: true }); }} options={[{ value: 'SELLING', label: 'Vendendo' }, { value: 'INTERNAL', label: 'Interno' }, { value: 'ARCHIVED', label: 'Arquivado' }]} /></Field>
             </div>
             <FormRow cols={3}>
               {num('maxUsers', 'Usuários', { min: 1 })}

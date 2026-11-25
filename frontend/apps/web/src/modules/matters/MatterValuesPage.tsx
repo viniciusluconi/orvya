@@ -159,7 +159,7 @@ function DemandModal({
           htmlFor="d-index"
           hint={
             f.indexCode && refs && !refs.economicIndexes.find((i) => i.value === f.indexCode)?.hasSeries
-              ? 'Este índice ainda não possui série histórica importada; o valor original será mantido.'
+              ? 'Índice sem série histórica: o valor original será mantido.'
               : undefined
           }
         >
@@ -350,21 +350,15 @@ export default function MatterValuesPage({
           <PageHeader title="Valores do processo" subtitle={matter.title} actions={actions} />
         </>
       )}
+      {/* Na página própria o título já está no cabeçalho; o card só o repete dentro do Financeiro do processo. */}
       <Card
         className={embedded ? flatCard : undefined}
-        title="Valores do processo"
+        title={embedded ? 'Valores do processo' : undefined}
         action={embedded && <div className="flex flex-wrap gap-2">{actions}</div>}
       >
-        {!embedded && (
-          <p className="mt-0 text-sm text-muted-foreground">
-            Matérias e pedidos do processo. Os honorários e despesas são apresentados
-            separadamente.
-          </p>
-        )}
         {showMissing && (
           <Banner tone="warning">
-            Alguns índices não possuem série histórica disponível. Os valores afetados devem ser conferidos
-            antes de utilizar os totais.
+            Alguns índices não têm série histórica: os valores marcados não foram corrigidos.
           </Banner>
         )}
         {!embedded && (
@@ -405,7 +399,7 @@ export default function MatterValuesPage({
               render: (d) => (d.interestPct ? `${pct(d.interestPct)} a.m.` : '—'),
             },
             { key: 'penalty', header: 'Multa', width: COLUMN_WIDTH.short, render: (d) => pct(d.penaltyPct) || '—' },
-            { key: 'risk', header: 'Risco', width: COLUMN_WIDTH.short, render: (d) => d.riskLabel ?? 'Não informado' },
+            { key: 'risk', header: 'Risco', width: COLUMN_WIDTH.short, render: (d) => d.riskLabel ?? '—' },
             {
               key: 'original',
               header: 'Valor original', width: COLUMN_WIDTH.money,
@@ -416,8 +410,7 @@ export default function MatterValuesPage({
               key: 'corrected',
               header: 'Valor corrigido', width: COLUMN_WIDTH.money,
               align: 'right',
-              render: (d) =>
-                d.correctedValue === null ? 'Ainda não atualizado' : formatBRL(d.correctedValue),
+              render: (d) => (d.correctedValue === null ? 'Pendente' : formatBRL(d.correctedValue)),
             },
             {
               key: 'provision',
@@ -429,8 +422,7 @@ export default function MatterValuesPage({
               key: 'correctedProvision',
               header: 'Provisão corrigida', width: COLUMN_WIDTH.money,
               align: 'right',
-              render: (d) =>
-                d.correctedValue === null ? 'Ainda não atualizada' : formatBRL(d.correctedProvisionValue),
+              render: (d) => (d.correctedValue === null ? 'Pendente' : formatBRL(d.correctedProvisionValue)),
             },
           ]}
           actions={
@@ -457,19 +449,10 @@ export default function MatterValuesPage({
                 )
               : undefined
           }
-          empty={
-            <EmptyState
-              compact
-              illustration="values"
-              title="Nenhum valor cadastrado"
-              description="Cadastre as matérias e os pedidos para acompanhar seus valores."
-            />
-          }
+          empty={<EmptyState compact illustration="values" title="Nenhum valor cadastrado" />}
         />
         {!embedded && lastCorrectedAt && (
-          <p className="mb-0 text-sm text-muted-foreground">
-            Última atualização: {dateTime(lastCorrectedAt)}. Totais de todas as {items.length} matérias.
-          </p>
+          <p className="mb-0 text-sm text-muted-foreground">Atualizado em {dateTime(lastCorrectedAt)}.</p>
         )}
       </Card>
       {editable && modal && (

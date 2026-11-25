@@ -67,6 +67,7 @@ export function EntryAttachments({ entryId, disabled = false, canEdit = true, on
     {canEdit && (upload.isPending ? <Spinner label="Enviando documentos" /> : <div className={disabled || pending ? 'pointer-events-none opacity-60' : undefined} aria-disabled={disabled || pending}>
       <FileDrop files={[]} onChange={choose} {...UPLOAD_LIMITS} label="Arraste os documentos aqui ou clique para escolher no computador" />
     </div>)}
-    {canEdit && <p className="m-0 text-xs text-muted-foreground">Até 20 arquivos por envio, com no máximo 25 MB cada e 29 MB no total. Os anexos são atualizados imediatamente.</p>}
+    {/* Os limites de quantidade e tamanho são conferidos e explicados pela própria área de envio. */}
+    {canEdit && <p className="m-0 text-xs text-muted-foreground">Os anexos são salvos na hora.</p>}
   </section>;
 }

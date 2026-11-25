@@ -39,7 +39,7 @@ export default function ActivitiesAnalysisPage() {
       <div className="stack-sm">
         <ChartCard
           title="Atividades a concluir"
-          description={`Em aberto, previstas para ${d?.period.label.toLowerCase() ?? 'o período'}.`}
+          description={d && `${d.period.label}.`}
           loading={q.isLoading}
           empty={!!d && d.toDo.totals.total === 0}
           emptyText="Nenhuma atividade a concluir no período"

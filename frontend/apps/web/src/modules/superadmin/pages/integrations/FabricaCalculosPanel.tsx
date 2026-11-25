@@ -53,7 +53,7 @@ export function FabricaCalculosPanel() {
       </Card>
       <Card title="Chave de API">
         <form className="space-y-5" onSubmit={(event) => { event.preventDefault(); if (!ro && apiKey.trim()) save.mutate(); }}>
-          <Field label="Chave de API (x-api-key)" htmlFor="fabrica-key" error={error} hint={fromEnv ? 'Definida no servidor (FABRICA_CALCULOS_API_KEY); para trocar, altere o servidor.' : c.keyMasked ? `Atual: ${c.keyMasked}. Deixe em branco para manter.` : 'Cole a chave concedida pela Fábrica de Cálculos.'}>
+          <Field label="Chave de API (x-api-key)" htmlFor="fabrica-key" error={error} hint={fromEnv ? 'Definida no servidor (FABRICA_CALCULOS_API_KEY).' : c.keyMasked ? `Atual: ${c.keyMasked}. Deixe em branco para manter.` : undefined}>
             <PasswordInput id="fabrica-key" autoComplete="off" value={apiKey} disabled={ro || fromEnv} onChange={(e) => setApiKey(e.target.value)} placeholder={c.keyMasked ?? 'Chave da Fábrica de Cálculos'} />
           </Field>
           {!ro && !fromEnv && (

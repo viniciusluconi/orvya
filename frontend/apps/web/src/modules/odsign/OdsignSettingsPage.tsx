@@ -18,12 +18,10 @@ const STATUS_TONE: Record<string, 'success' | 'warning' | 'danger' | 'neutral'> 
 
 /** ODSign › Configurações: conexão da conta do escritório (administradores), plano do ODSign e preferências. */
 export default function OdsignSettingsPage() {
-  const connection = useOdsignConnection(true, true);
   return (
     <>
       <PageHeader
         title="Configurações do ODSign"
-        subtitle={connection.data?.canManage === false ? undefined : 'Conecte a conta ODSign do escritório para enviar documentos para assinatura e receber os eventos em tempo real.'}
         back={<BackLink to="/app/odsign" label="Assinaturas eletrônicas" />}
       />
       <OdsignSettings />
@@ -45,22 +43,17 @@ function UsageRow({ label, usage }: { label: string; usage: PlanUsage | undefine
   );
 }
 
-/** Formas de envio e de autenticação no plano do ODSign, com o motivo das indisponíveis. */
-function Availabilities({ title, items }: { title: string; items: OdsignPlan['capabilities']['channels'] }) {
-  if (!items?.length) return null;
-  return (
-    <div className="flex flex-col gap-1.5">
-      <p className="m-0 text-sm font-normal">{title}</p>
-      <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm">
-        {items.map((a) => (
-          <li key={a.key} className="flex items-start gap-2">
-            <Icon name={a.available ? 'check_circle' : 'block'} className={a.available ? 'text-success' : 'text-muted-foreground'} />
-            <span>{a.label}{!a.available && a.reason && <span className="text-muted-foreground"> · {a.reason}</span>}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
+/**
+ * O que o plano não inclui, numa linha só (as formas incluídas não são listadas). O motivo de cada uma aparece no
+ * Configurar envelope, ao lado da opção.
+ */
+function Unavailable({ plan }: { plan: OdsignPlan }) {
+  const off = [
+    ...(plan.capabilities.channels ?? []).filter((a) => !a.available).map((a) => `Envio por ${a.label}`),
+    ...(plan.capabilities.auth_methods ?? []).filter((a) => !a.available).map((a) => a.label),
+  ];
+  if (!off.length) return null;
+  return <p className="m-0 text-sm text-muted-foreground">Fora do plano: {off.join(' · ')}</p>;
 }
 
 /** Plano da conta ODSign conectada: só para mostrar e orientar (quem decide no envio é o ODSign). */
@@ -70,14 +63,13 @@ export function OdsignPlanCard({ plan }: { plan: OdsignPlan }) {
   return (
     <Card title="Plano no ODSign" icon={<Icon name="receipt_long" size="lg" />} action={<Badge tone={['active', 'free', 'trial'].includes(p.status) ? 'success' : 'warning'}>{situation}</Badge>}>
       <FormStack>
-        <p className="m-0 text-sm">Plano <strong>{p.name ?? '—'}</strong>{p.free ? ' (gratuito)' : ''}{plan.fetchedAt ? <span className="text-muted-foreground"> · lido do ODSign {relative(plan.fetchedAt)}</span> : null}</p>
+        <p className="m-0 text-sm">Plano <strong>{p.name ?? '—'}</strong>{p.free ? ' (gratuito)' : ''}</p>
         <div className="flex flex-col gap-3">
           <UsageRow label="Envelopes" usage={plan.usage.envelopes} />
           <UsageRow label="Envios por WhatsApp" usage={plan.usage.whatsapp} />
           <UsageRow label="Envios por SMS" usage={plan.usage.sms} />
         </div>
-        <Availabilities title="Formas de envio" items={plan.capabilities.channels} />
-        <Availabilities title="Formas de autenticação" items={plan.capabilities.auth_methods} />
+        <Unavailable plan={plan} />
         {plan.links.plan && <OdsignAppLink url={plan.links.plan}>Mudar de plano no ODSign</OdsignAppLink>}
       </FormStack>
     </Card>
@@ -152,67 +144,72 @@ export function OdsignSettings() {
     : <Badge tone="neutral">Não conectada</Badge>;
   const stopped = c.status && c.status !== 'ACTIVE';
 
+  // Conta e documentos na coluna principal; o plano numa coluna estreita ao lado quando cabe. A mesma tela entra em
+  // Configurações › Integrações, mais estreita: a medida é a do próprio bloco (@container), e lá as colunas empilham.
   return (
-      <div className="flex max-w-[960px] flex-col gap-6">
-        {connect.dialogs}
-        <Card title="Conta ODSign" icon={<OdsignSymbol className="size-6" />} action={status}>
-          <FormStack>
-            {!c.status && <div className="flex justify-center py-2"><OdsignConnectCta start={start} busy={connect.busy} available={c.oauthAvailable} /></div>}
-            {c.status && (
-              <DescriptionList inline items={[
-                ['Conta', c.account?.name ?? '—'],
-                ['Conectada como', c.connectedAs ? `${c.connectedAs.name}${c.connectedAs.roleLabel ? ` · ${c.connectedAs.roleLabel}` : ''}` : '—'],
-                ['Conectada por', c.connectedBy ? `${c.connectedBy.name}${c.connectedAt ? ` em ${dateTime(c.connectedAt)}` : ''}` : '—'],
-                ['Última conferência', c.lastCheckedAt ? dateTime(c.lastCheckedAt) : '—'],
-              ]} />
-            )}
-            {stopped && (
-              <Banner tone={c.status === 'ACCOUNT_INACTIVE' ? 'warning' : 'danger'} title={c.status === 'ACCOUNT_INACTIVE' ? 'A conta está parada no ODSign' : c.status === 'REVOKED' ? 'Desconectada pelo ODSign' : 'Reconecte o ODSign'}>
-                {c.reason ?? c.lastError ?? (c.status === 'ACCOUNT_INACTIVE' ? 'Envios e downloads voltam sozinhos quando a conta for reativada no ODSign.' : 'Conecte de novo com o botão Conectar com ODSign. Os envelopes e os vínculos continuam no Orvya.')}
-              </Banner>
-            )}
-            {c.status && (
-              <div className="flex flex-wrap gap-2">
-                {(c.status === 'RECONNECT_REQUIRED' || c.status === 'REVOKED') && (
-                  <OdsignConnectButton size="sm" busy={connect.busy} disabled={!c.oauthAvailable} onClick={() => start('connect')} />
-                )}
-                {c.connected && <Button variant="outline" icon={<Icon name="refresh" />} loading={refresh.isPending} onClick={() => refresh.mutate()}>Atualizar dados</Button>}
-                {c.connected && <Button variant="outline" icon={<Icon name="swap_horiz" />} disabled={connect.busy || !c.oauthAvailable} onClick={() => start('switch')}>Trocar de conta</Button>}
-                <Button
-                  variant="destructive"
-                  loading={disconnect.isPending}
-                  onClick={async () => {
-                    if (await confirm({ title: 'Desconectar o ODSign?', message: 'O Orvya para de enviar e de acompanhar envelopes e a conexão é desfeita também no ODSign. Os envelopes já espelhados, os vínculos com contatos e processos e as preferências continuam no Orvya.', danger: true, confirmLabel: 'Desconectar' })) disconnect.mutate();
-                  }}
-                >
-                  Desconectar
-                </Button>
-              </div>
-            )}
-            <p className="m-0 text-xs text-muted-foreground">O acesso fica cifrado no Orvya e só é usado pelo servidor; nenhum token vai para o navegador. No ODSign, a conexão aparece em Configurações › API › Aplicativos conectados.</p>
-          </FormStack>
-        </Card>
-
-        {c.plan && c.status && <OdsignPlanCard plan={c.plan} />}
-
-        {c.status && (
-          <Card title="Documentos assinados e sincronização" icon={<Icon name="archive" size="lg" />}>
+    <div className="@container max-w-[1120px]">
+      {connect.dialogs}
+      <div className="flex flex-col gap-6 @4xl:flex-row @4xl:items-start">
+        <div className="flex min-w-0 flex-1 flex-col gap-6">
+          <Card title="Conta ODSign" icon={<OdsignSymbol className="size-6" />} action={status}>
             <FormStack>
-              <Switch
-                checked={c.autoArchive}
-                disabled={save.isPending}
-                onChange={(v) => save.mutate({ autoArchive: v })}
-                label="Guardar automaticamente nos documentos do Orvya o PDF assinado dos envelopes vinculados a um contato ou processo"
-              />
-              <p className="m-0 text-xs text-muted-foreground">O documento entra em Documentos, vinculado ao contato e ao processo do envelope. Cada envelope pode mudar essa escolha.</p>
-              <DescriptionList inline items={[['Última sincronização', c.lastSyncAt ? `${dateTime(c.lastSyncAt)} (${relative(c.lastSyncAt)})` : 'Importando os envelopes da conta…']]} />
-              <div className="flex flex-wrap gap-2">
-                <Button variant="outline" icon={<Icon name="refresh" />} loading={sync.isPending} disabled={!c.connected} onClick={() => sync.mutate()}>Sincronizar agora</Button>
-                <Button variant="outline" icon={<Icon name="open_in_new" />} onClick={() => navigate('/app/odsign')}>Ver envelopes</Button>
-              </div>
+              {!c.status && <div className="flex justify-center py-2"><OdsignConnectCta start={start} busy={connect.busy} available={c.oauthAvailable} /></div>}
+              {c.status && (
+                <DescriptionList inline items={[
+                  ['Conta', c.account?.name ?? '—'],
+                  ['Conectada como', c.connectedAs ? `${c.connectedAs.name}${c.connectedAs.roleLabel ? ` · ${c.connectedAs.roleLabel}` : ''}` : '—'],
+                  ['Conectada por', c.connectedBy ? `${c.connectedBy.name}${c.connectedAt ? ` em ${dateTime(c.connectedAt)}` : ''}` : '—'],
+                  ['Última conferência', c.lastCheckedAt ? dateTime(c.lastCheckedAt) : '—'],
+                ]} />
+              )}
+              {stopped && (
+                <Banner tone={c.status === 'ACCOUNT_INACTIVE' ? 'warning' : 'danger'} title={c.status === 'ACCOUNT_INACTIVE' ? 'A conta está parada no ODSign' : c.status === 'REVOKED' ? 'Desconectada pelo ODSign' : 'Reconecte o ODSign'}>
+                  {c.reason ?? c.lastError ?? (c.status === 'ACCOUNT_INACTIVE' ? 'Envios e downloads voltam sozinhos quando a conta for reativada no ODSign.' : 'Os envelopes e os vínculos continuam no Orvya.')}
+                </Banner>
+              )}
+              {c.status && (
+                <div className="flex flex-wrap gap-2">
+                  {(c.status === 'RECONNECT_REQUIRED' || c.status === 'REVOKED') && (
+                    <OdsignConnectButton size="sm" busy={connect.busy} disabled={!c.oauthAvailable} onClick={() => start('connect')} />
+                  )}
+                  {c.connected && <Button variant="outline" icon={<Icon name="refresh" />} loading={refresh.isPending} onClick={() => refresh.mutate()}>Atualizar dados</Button>}
+                  {c.connected && <Button variant="outline" icon={<Icon name="swap_horiz" />} disabled={connect.busy || !c.oauthAvailable} onClick={() => start('switch')}>Trocar de conta</Button>}
+                  <Button
+                    variant="destructive"
+                    loading={disconnect.isPending}
+                    onClick={async () => {
+                      if (await confirm({ title: 'Desconectar o ODSign?', message: 'O Orvya para de enviar e de acompanhar envelopes, e a conexão é desfeita também no ODSign. Envelopes, vínculos e preferências continuam no Orvya.', danger: true, confirmLabel: 'Desconectar' })) disconnect.mutate();
+                    }}
+                  >
+                    Desconectar
+                  </Button>
+                </div>
+              )}
             </FormStack>
           </Card>
-        )}
+
+          {c.status && (
+            <Card title="Documentos assinados e sincronização" icon={<Icon name="archive" size="lg" />}>
+              <FormStack>
+                <Switch
+                  checked={c.autoArchive}
+                  disabled={save.isPending}
+                  onChange={(v) => save.mutate({ autoArchive: v })}
+                  label="Guardar o PDF assinado nos documentos do contato ou do processo vinculado"
+                />
+                <p className="m-0 text-xs text-muted-foreground">Cada envelope pode mudar essa escolha.</p>
+                <DescriptionList inline items={[['Última sincronização', c.lastSyncAt ? `${dateTime(c.lastSyncAt)} (${relative(c.lastSyncAt)})` : 'Importando os envelopes da conta…']]} />
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" icon={<Icon name="refresh" />} loading={sync.isPending} disabled={!c.connected} onClick={() => sync.mutate()}>Sincronizar agora</Button>
+                  <Button variant="outline" icon={<Icon name="open_in_new" />} onClick={() => navigate('/app/odsign')}>Ver envelopes</Button>
+                </div>
+              </FormStack>
+            </Card>
+          )}
+        </div>
+
+        {c.plan && c.status && <div className="min-w-0 @4xl:w-96 @4xl:shrink-0"><OdsignPlanCard plan={c.plan} /></div>}
       </div>
+    </div>
   );
 }

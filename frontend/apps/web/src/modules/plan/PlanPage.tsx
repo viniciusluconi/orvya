@@ -459,14 +459,9 @@ export default function PlanPage() {
         ))}
       <section aria-labelledby="available-plans" className="space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h2 id="available-plans" className="font-heading text-lg font-normal">
-              Um plano para cada fase do escritório
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Compare os limites e escolha o período de cobrança.
-            </p>
-          </div>
+          <h2 id="available-plans" className="font-heading text-lg font-normal">
+            Um plano para cada fase do escritório
+          </h2>
           <Segmented<Cycle>
             ariaLabel="Ciclo de cobrança"
             value={cycle}
@@ -521,14 +516,9 @@ export default function PlanPage() {
       )}
       {canManage && (
         <section id="plan-invoices" aria-labelledby="invoice-title" className="scroll-mt-6 space-y-4">
-          <div>
-            <h2 id="invoice-title" className="font-heading text-lg font-normal">
-              Faturas e pagamentos
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Acompanhe cobranças, consulte pagamentos e acesse suas faturas.
-            </p>
-          </div>
+          <h2 id="invoice-title" className="font-heading text-lg font-normal">
+            Faturas e pagamentos
+          </h2>
           <Card>
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
               <Segmented
@@ -562,11 +552,7 @@ export default function PlanPage() {
                         ? 'Nenhuma fatura corresponde aos filtros.'
                         : 'Você ainda não tem faturas.'
                     }
-                    description={
-                      invoices.data?.length
-                        ? 'Ajuste a busca ou escolha outro status.'
-                        : 'As cobranças da sua assinatura aparecerão aqui.'
-                    }
+                    description={invoices.data?.length ? 'Ajuste a busca ou escolha outro status.' : undefined}
                   />
                 }
                 columns={[
@@ -757,7 +743,6 @@ function PaymentMethodModal({
     <Modal
       open
       title="Alterar forma de pagamento"
-      description="Confira onde a alteração será aplicada antes de salvar."
       onClose={() => editor.close(onClose)}
       footer={<ModalActions onCancel={() => editor.close(onClose)} cancelLabel="Voltar" cancelDisabled={mutation.isPending} confirmLabel="Salvar forma de pagamento" onConfirm={() => {
               void singleFlight(() => mutation.mutateAsync().catch(() => undefined));
@@ -814,7 +799,6 @@ function CancelModal({
       open
       onClose={requestClose}
       title="Cancelar assinatura?"
-      description="Revise o fim do acesso e informe o motivo do cancelamento."
       accent="var(--destructive)"
       footer={<ModalActions onCancel={requestClose} cancelLabel="Voltar" cancelDisabled={m.isPending} confirmLabel="Cancelar assinatura" onConfirm={() => {
               void singleFlight(() => m.mutateAsync().catch(() => undefined));

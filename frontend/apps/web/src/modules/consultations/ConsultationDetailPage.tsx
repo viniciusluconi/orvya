@@ -94,7 +94,7 @@ export default function ConsultationDetailPage() {
   const menu: MenuItem[] = [
     { label: 'Editar', onClick: () => quickAdd('CONSULTATION', { ...ctx, editId: c.id }), hidden: !c.permissions.canEdit },
     { label: c.status === 'ACTIVE' ? 'Encerrar' : 'Reabrir', onClick: () => act(() => api.post<ConsultationDetail>(`/consultations/${id}/${c.status === 'ACTIVE' ? 'close' : 'reopen'}`), c.status === 'ACTIVE' ? 'O atendimento foi encerrado.' : 'O atendimento foi reaberto.', c.status === 'ACTIVE' ? 'Encerrando atendimento…' : 'Reabrindo atendimento…'), hidden: !c.permissions.canEdit },
-    { label: 'Transformar em processo', onClick: async () => { if (await confirm({ title: 'Criar processo a partir do atendimento', message: `Os clientes e o vínculo com “${c.subject}” serão aproveitados no cadastro. Os registros continuarão disponíveis neste atendimento. Revise os dados e salve o processo para concluir a conversão.`, confirmLabel: 'Revisar novo processo' })) navigate(`/app/matters/new?type=LAWSUIT&fromConsultation=${c.id}`); }, hidden: !!c.matter || perms.readOnly },
+    { label: 'Transformar em processo', onClick: async () => { if (await confirm({ title: 'Criar processo a partir do atendimento', message: `Os clientes e o vínculo com “${c.subject}” vão para o cadastro do processo; os registros ficam neste atendimento.`, confirmLabel: 'Revisar novo processo' })) navigate(`/app/matters/new?type=LAWSUIT&fromConsultation=${c.id}`); }, hidden: !!c.matter || perms.readOnly },
     { separator: true, hidden: !c.permissions.canDelete },
     { label: 'Excluir', danger: true, onClick: remove, hidden: !c.permissions.canDelete },
   ];

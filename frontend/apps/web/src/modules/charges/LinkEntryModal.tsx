@@ -58,7 +58,7 @@ export function LinkEntryModal({ accountId, charge, onClose, onSaved, review }: 
             {formatBRL(charge.value)} · vencimento {date(charge.dueDate)} · Nº {charge.id}
           </div>
         </div>
-        <Banner tone="info">A cobrança foi emitida fora do Orvya. Ao vincular, a Efí passa a avisar o Orvya das mudanças e o lançamento recebe a baixa quando o pagamento for confirmado.</Banner>
+        <Banner tone="info">O lançamento vinculado recebe a baixa quando o pagamento for confirmado.</Banner>
         <SearchBox inputLabel="Buscar lançamento" value={q} onChange={(value) => setQ(value)} />
         {/* Carregamento, erro e vazio nos estados únicos do design system; a escolha de um entre vários é o RadioGroup,
             como no vínculo com o cadastro de contatos (LinkContactModal). */}
@@ -67,7 +67,7 @@ export function LinkEntryModal({ accountId, charge, onClose, onSaved, review }: 
         ) : entries.isError ? (
           <ErrorCard title="Não foi possível carregar os lançamentos." error={entries.error} onRetry={() => void entries.refetch()} />
         ) : !options.length ? (
-          <EmptyState compact illustration="money" title="Nenhum lançamento compatível" description={`Crie um lançamento de entrada em aberto nesta conta com o valor de ${formatBRL(charge.value)}.`} />
+          <EmptyState compact illustration="money" title="Nenhum lançamento compatível" description={`Crie uma entrada em aberto nesta conta, de ${formatBRL(charge.value)}.`} />
         ) : (
           <Field label="Lançamentos em aberto">
             <RadioGroup

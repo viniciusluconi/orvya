@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { FeedbackProvider } from '@orvya/ui';
 import type { MovementHearingSuggestion } from '@orvya/shared';
@@ -80,8 +80,11 @@ it('exige selecionar uma audiência quando existem várias candidatas', async ()
     { id: 'second', title: 'Instrução', startAt: null, canApply: true },
   ] });
   expect((screen.getByRole('button', { name: 'Revisar atividade' }) as HTMLButtonElement).disabled).toBe(true);
-  fireEvent.click(screen.getByRole('combobox', { name: 'Audiência ativa' }));
-  fireEvent.click(screen.getByRole('option', { name: 'Instrução' }));
+  // A lista abre no menu compartilhado do `Select`, e a escolha grava no `<select>`.
+  const select = screen.getByRole('combobox', { name: 'Audiência ativa' });
+  fireEvent.pointerDown(select, { button: 0, pointerType: 'mouse' });
+  fireEvent.mouseDown(select, { button: 0 });
+  fireEvent.click(within(await screen.findByRole('menu')).getByRole('menuitemradio', { name: 'Instrução' }));
   fireEvent.click(screen.getByRole('button', { name: 'Revisar atividade' }));
   await waitFor(() => expect(mocks.quickAdd).toHaveBeenCalledWith('HEARING', expect.objectContaining({ editId: 'second' })));
 });

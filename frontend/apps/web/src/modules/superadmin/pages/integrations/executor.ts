@@ -11,7 +11,8 @@ export const EXECUTOR_TASK_LABEL: Record<string, string> = {
   'anthropic.test': 'teste do Claude Code',
   'codex.login': 'conexão com o ChatGPT',
   'codex.test': 'teste do Codex CLI',
-  'release.notes': 'textos da versão',
+  'release.notes': 'geração das notas da versão',
+  'release.changelog': 'gravação das notas no CHANGELOG.md',
   'assistant.reference': 'referência do produto do assistente',
 };
 

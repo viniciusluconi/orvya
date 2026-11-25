@@ -23,8 +23,8 @@ export function ContactChargesTab({ contactId }: { contactId: string }) {
   const manyAccounts = (q.data?.accounts.length ?? 0) > 1;
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="m-0 font-heading text-lg font-normal">Cobranças</h2>
+      {/* Sem título: a aba do contato já se chama Cobranças (mesma barra das outras abas, com a ação à direita). */}
+      <div className="flex justify-end">
         <Button variant="outline" asChild><Link to="/app/charges">Abrir Cobranças</Link></Button>
       </div>
       {failed.length > 0 && (
@@ -53,7 +53,7 @@ export function ContactChargesTab({ contactId }: { contactId: string }) {
           { key: 'created', header: 'Emissão', width: COLUMN_WIDTH.date, hideBelow: 'md', render: (r) => <span className="whitespace-nowrap">{date(r.dateCreated)}</span> },
           { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <span className="whitespace-nowrap tabular-nums">{formatBRL(r.value)}</span> },
         ]}
-        empty={<EmptyState compact illustration="charges" title="Nenhuma cobrança vinculada" description="As cobranças deste contato aparecem aqui, inclusive as emitidas fora do Orvya depois de vinculadas em Cobranças." />}
+        empty={<EmptyState compact illustration="charges" title="Nenhuma cobrança vinculada" />}
       />
     </div>
   );

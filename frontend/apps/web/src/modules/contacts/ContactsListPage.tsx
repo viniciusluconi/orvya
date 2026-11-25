@@ -10,10 +10,10 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import { Icon, BulkBar, Button, Dropdown, EmptyState, EntityIcon, FilterButton, FilterChips, IconButton, PageHeader, Pagination, Sub, Table, TableCount, useConfirm, useToast, type FilterGroup } from '@orvya/ui';
-import { CONTACT_NOTIFICATION_TYPE_LABEL, type ContactBatchInput } from '@orvya/shared';
+import { CONTACT_NOTIFICATION_TYPE_LABEL, CONTACT_PHONE_TYPE_LABEL, type ContactBatchInput } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { ImportModal } from './ImportModal';
-import { phoneLabel, type ContactListItem, type ContactsPage } from './types';
+import type { ContactListItem, ContactsPage, Phone } from './types';
 
 import { AddActionButton } from '@/components/AddButton';
 const CLIENT_OPTS = [
@@ -44,6 +44,9 @@ const FILTERS: FilterGroup[] = [
   { key: 'notificationType', title: 'Tipo de notificação', options: NOTIF_TYPE_OPTS },
 ];
 type FilterValues = Record<'isClient' | 'notifications' | 'notificationType', string>;
+/** Número na linha de cima e o tipo embaixo, para caber na coluna sem partir o número. */
+const PhoneCell = ({ phone }: { phone?: Phone }) =>
+  phone ? <>{phone.number}{phone.type && <Sub>{CONTACT_PHONE_TYPE_LABEL[phone.type as keyof typeof CONTACT_PHONE_TYPE_LABEL] ?? phone.type}</Sub>}</> : <>—</>;
 
 /** Lista de contatos (doc 01 §3.7). */
 export default function ContactsListPage() {
@@ -167,7 +170,7 @@ export default function ContactsListPage() {
         )}
       </div>
       <FilterChips className="-mt-2 mb-4" groups={FILTERS} value={filterValues} onRemove={(key) => setParams({ [key]: '' })} />
-      {!query.isLoading && !query.isError && hasFilters && <TableCount>{total} contato(s)</TableCount>}
+      {!query.isLoading && !query.isError && hasFilters && <TableCount>{contactsCount(total)}</TableCount>}
       <BulkBar
         count={selected.length}
         onClear={() => setSelected([])}
@@ -188,7 +191,7 @@ export default function ContactsListPage() {
           },
           { separator: true },
           { label: 'Excluir selecionados', icon: <Icon name="delete" />, danger: true, onClick: async () => {
-            if (await confirm({ title: `Excluir ${selected.length} contato(s)?`, message: 'Contatos vinculados a processos ativos não serão excluídos e continuarão selecionados.', confirmLabel: 'Excluir', danger: true })) batch.mutate('DELETE');
+            if (await confirm({ title: `Excluir ${contactsCount(selected.length)}?`, message: 'Contatos vinculados a processos ativos não serão excluídos e continuarão selecionados.', confirmLabel: 'Excluir', danger: true })) batch.mutate('DELETE');
           } },
         ]}
       />
@@ -196,7 +199,7 @@ export default function ContactsListPage() {
         <EmptyState
           illustration="contacts"
           title="Organize seus clientes e contatos"
-          description="Cadastre clientes, partes contrárias e parceiros para vinculá-los aos processos, atendimentos e ao financeiro."
+          description="Cadastre clientes, partes contrárias e parceiros."
           action={
             <div className="row" style={{ justifyContent: 'center' }}>
               <Button icon={<Icon name="add" />} onClick={() => navigate('/app/contacts/new')}>
@@ -244,8 +247,8 @@ export default function ContactsListPage() {
                 </div>
               ),
             },
-            { key: 'phone', header: 'Telefone', width: COLUMN_WIDTH.code, render: (r) => (r.phones[0] ? phoneLabel(r.phones[0]) : <span className="muted">Nenhum telefone</span>) },
-            { key: 'email', header: 'Email', render: (r) => r.emails[0]?.address ?? <span className="muted">Nenhum email</span> },
+            { key: 'phone', header: 'Telefone', width: COLUMN_WIDTH.code, render: (r) => <PhoneCell phone={r.phones[0]} /> },
+            { key: 'email', header: 'Email', render: (r) => r.emails[0]?.address ?? '—' },
 
           ]}
           actions={(r) => (

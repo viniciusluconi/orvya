@@ -120,7 +120,7 @@ export function ConversationList({ rows, more, loading, fetching, failure, q, op
               compact
               illustration={q ? 'search' : 'consultations'}
               title={q ? 'Nenhuma conversa encontrada' : 'Nenhuma conversa ainda'}
-              description={q ? 'Confira o nome, o celular ou o e-mail.' : ready ? 'Quando alguém escrever para o WhatsApp do Orvya, a conversa aparece aqui.' : 'Conecte o WhatsApp em Integrações para receber e responder as mensagens.'}
+              description={q ? 'Confira o nome, o celular ou o e-mail.' : ready ? undefined : 'Conecte o WhatsApp em Integrações.'}
             />
           )}
         </div>

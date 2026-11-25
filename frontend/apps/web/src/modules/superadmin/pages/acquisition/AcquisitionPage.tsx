@@ -88,7 +88,7 @@ export default function AcquisitionPage() {
   ];
   return (
     <>
-      <PageHeader title="Aquisição" subtitle="De onde vêm os escritórios, medido pela URL e pelo servidor, sem cookie nem pixel." actions={<CsvButton path="/superadmin/acquisition/export" query={query} name="aquisicao" />} />
+      <PageHeader title="Aquisição" subtitle="De onde vêm os escritórios." actions={<CsvButton path="/superadmin/acquisition/export" query={query} name="aquisicao" />} />
       <Card title="Filtros">
         <FormRow cols={3}>
           <Field label="De" htmlFor="acq-from"><CalendarInput id="acq-from" type="date" value={from} max={to} onChange={setFrom} /></Field>
@@ -116,7 +116,7 @@ export default function AcquisitionPage() {
           error={report.isError ? <ErrorCard error={report.error} onRetry={() => report.refetch()} /> : undefined}
           rowKey={(r) => r.key || '(vazio)'}
           columns={columns}
-          empty={<EmptyState compact illustration="search" title="Nada no período" description="Sem visitas nem cadastros com origem nessas datas." />}
+          empty={<EmptyState compact illustration="search" title="Nada no período" />}
         />
       </Card>
       <SpendCard />

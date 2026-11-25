@@ -334,11 +334,11 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
                     <TextInput id="c-ie" {...register('documents.stateRegistration')} placeholder="Ou ISENTO" />
                   </Field>
                 )}
-                <Field label="Atividade econômica" htmlFor="c-cnae" hint="Código CNAE" className={COL[3]}>
-                  <TextInput id="c-cnae" {...register('economicActivity')} />
+                <Field label="Atividade econômica" htmlFor="c-cnae" className={COL[3]}>
+                  <TextInput id="c-cnae" {...register('economicActivity')} placeholder="Código CNAE" />
                 </Field>
-                <Field label="Código" htmlFor="c-code" hint="Código interno" className={stateRegistration ? COL[3] : COL[2]}>
-                  <TextInput id="c-code" {...register('code')} />
+                <Field label="Código" htmlFor="c-code" className={stateRegistration ? COL[3] : COL[2]}>
+                  <TextInput id="c-code" {...register('code')} placeholder="Código interno" />
                 </Field>
                 <Field label="Origem" htmlFor="c-origin" className={COL[4]}>
                   <TextInput id="c-origin" {...register('origin')} placeholder="Ex.: indicação, site" />
@@ -485,11 +485,11 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
                 <Field label="Profissão" htmlFor="c-prof" className={COL[3]}>
                   <TextInput id="c-prof" {...register('profession')} />
                 </Field>
-                <Field label="Atividade econômica" htmlFor="c-cnae" hint="Código CNAE" className={COL[3]}>
-                  <TextInput id="c-cnae" {...register('economicActivity')} />
+                <Field label="Atividade econômica" htmlFor="c-cnae" className={COL[3]}>
+                  <TextInput id="c-cnae" {...register('economicActivity')} placeholder="Código CNAE" />
                 </Field>
-                <Field label="Código" htmlFor="c-code" hint="Código interno" className={COL[2]}>
-                  <TextInput id="c-code" {...register('code')} />
+                <Field label="Código" htmlFor="c-code" className={COL[2]}>
+                  <TextInput id="c-code" {...register('code')} placeholder="Código interno" />
                 </Field>
                 <div className={cn(COL[12], 'flex flex-wrap items-end gap-x-6 gap-y-3')}>
                   <div className="pb-2">

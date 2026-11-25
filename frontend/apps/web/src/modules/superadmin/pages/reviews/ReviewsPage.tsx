@@ -39,7 +39,7 @@ export default function ReviewsPage() {
     <>
       <PageHeader
         title="Revisões por IA"
-        subtitle="Revisão do código de cada módulo, integração e do design system, com correções e verificações. A IA (ChatGPT, Codex CLI, Anthropic ou Claude Code), o modelo e a força são escolhidos em cada revisão."
+        subtitle="Revisão do código de cada módulo, integração e do design system, com correções."
         actions={<Button variant="outline" asChild><Link to={integrationPath()} className="no-underline">Configurar IA</Link></Button>}
       />
       <ReviewBlockers catalog={c} />

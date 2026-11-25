@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePagedQuery } from '@/lib/usePagedQuery';
-import { Icon, Badge, EmptyState, FilterButton, FilterChips, IconButton, Kpi, KpiRow, Pagination, Sub, TableCount, useConfirm, useToast, COLUMN_WIDTH, type FilterGroup } from '@orvya/ui';
+import { Icon, Badge, EmptyState, FilterButton, FilterChips, IconButton, Kpi, KpiRow, Pagination, Sub, useConfirm, useToast, COLUMN_WIDTH, type FilterGroup } from '@orvya/ui';
 import { formatBRL } from '@orvya/shared';
 import { useQuickAdd } from '@/app/quickAdd';
 import { api, errorMessage } from '@/lib/api';
@@ -40,6 +40,8 @@ export default function EntriesTab() {
   const balanceAccounts = (accounts.data ?? []).filter((account) => account.isActive && (!accountId || account.id === accountId));
   const balance = balanceAccounts.reduce((sum, account) => sum + Number(account.balance), 0);
   const forecast = balanceAccounts.reduce((sum, account) => sum + Number(account.forecastBalance), 0);
+  // A conta só aparece na lista quando há mais de uma e nenhuma foi escolhida no filtro.
+  const showAccount = (accounts.data?.length ?? 0) > 1 && !accountId;
   const [categoryId, setCategoryId] = useUrlState('categoryId', '');
   const [costCenterId, setCostCenterId] = useUrlState('costCenterId', '');
   const [direction, setDirection] = useUrlState('direction', '', (value): value is string => ['', 'IN', 'OUT'].includes(value));
@@ -112,8 +114,8 @@ export default function EntriesTab() {
     return (
       <EmptyState
         illustration="finance"
-        title="Faça a gestão financeira do seu escritório de forma integrada e eficiente"
-        description="Registre entradas, saídas e transferências, acompanhe contas a pagar e a receber e veja o fluxo de caixa do escritório."
+        title="Organize o financeiro do escritório"
+        description="Registre entradas, saídas e transferências e acompanhe o fluxo de caixa."
         action={<AddEntryMenu />}
         learnMore={<a href="/app/support">Saiba mais sobre o módulo financeiro</a>}
       />
@@ -155,7 +157,6 @@ export default function EntriesTab() {
           ))}
         </KpiRow>
       )}
-      <TableCount>{first?.total ?? 0} lançamento(s)</TableCount>
       <Table
         selectionScope={filters}
         selectionTotal={first?.total}
@@ -183,20 +184,32 @@ export default function EntriesTab() {
           {
             key: 'desc',
             header: 'Descrição',
+            render: (e) => {
+              const meta = [e.bill ? `Fatura nº ${e.bill.number}` : null, e.documentNumber ? `Doc. ${e.documentNumber}` : null, e.costCenter?.name].filter(Boolean).join(' · ');
+              return (
+                <>
+                  <span className="row" style={{ gap: 'var(--space-2)' }}>
+                    {e.isTransfer && <Icon name="swap_horiz" size="xs" aria-label="Transferência" />}
+                    {e.recurrenceGroupId && <Icon name="repeat" size="xs" aria-label="Lançamento mensal" />}
+                    {e.description}
+                  </span>
+                  {meta && <Sub>{meta}</Sub>}
+                </>
+              );
+            },
+          },
+          // Contato e categoria com largura própria: a descrição fica com o restante e quebra a linha quando precisa.
+          { key: 'contact', header: 'Contato', width: '15%', render: (e) => e.counterpart?.name ?? '—' },
+          {
+            key: 'cat',
+            header: showAccount ? 'Categoria / Conta' : 'Categoria', width: '15%', hideBelow: 'xl',
             render: (e) => (
               <>
-                <span className="row" style={{ gap: 'var(--space-2)' }}>
-                  {e.isTransfer && <Icon name="swap_horiz" size="xs" aria-label="Transferência" />}
-                  {e.recurrenceGroupId && <Icon name="repeat" size="xs" aria-label="Lançamento mensal" />}
-                  {e.description}
-                </span>
-                <Sub>{[e.bill ? `Fatura nº ${e.bill.number}` : null, e.documentNumber ? `Doc. ${e.documentNumber}` : null, e.costCenter?.name].filter(Boolean).join(' · ')}</Sub>
+                {e.isTransfer ? 'Transferência' : <><span className="mr-1 inline-block size-2.5 rounded-full align-middle" style={{ background: e.category.color }} aria-hidden />{e.category.name}</>}
+                {showAccount && <Sub>{e.account.name}</Sub>}
               </>
             ),
           },
-          { key: 'contact', header: 'Contato', render: (e) => e.counterpart?.name ?? '—' },
-          { key: 'cat', header: 'Categoria', render: (e) => (e.isTransfer ? 'Transferência' : <><span className="mr-1 inline-block size-2.5 rounded-full align-middle" style={{ background: e.category.color }} aria-hidden />{e.category.name}</>) },
-          { key: 'acc', header: 'Conta', render: (e) => e.account.name },
           { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (e) => <span className={`${e.direction === 'IN' ? 'money-in' : 'money-out'} whitespace-nowrap`}>{e.direction === 'OUT' ? '− ' : ''}{formatBRL(e.value)}</span> },
           {
             key: 'status',

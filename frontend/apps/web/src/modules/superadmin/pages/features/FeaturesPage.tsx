@@ -24,10 +24,10 @@ function OverridesDrawer({ feature, onClose }: { feature: CatalogFeature | null;
   });
   const current = feature;
   return (
-    <Modal open={!!feature} onClose={onClose} placement="drawer" size="narrow" title={current ? `Exceções · ${current.label}` : 'Exceções'} description="Escritórios com regra própria, acima do plano e do padrão global.">
+    <Modal open={!!feature} onClose={onClose} placement="drawer" size="narrow" title={current ? `Exceções · ${current.label}` : 'Exceções'} description="Regras por escritório, acima do plano e do padrão global.">
       {current && (
         <div className="space-y-5 text-sm">
-          {current.overrides.length === 0 ? <EmptyState compact illustration="settings" title="Nenhuma exceção" description="Nenhum escritório tem regra própria para esta funcionalidade." /> : (
+          {current.overrides.length === 0 ? <EmptyState compact illustration="settings" title="Nenhuma exceção" /> : (
             <ul className="m-0 list-none divide-y divide-border rounded-md border border-border p-0">
               {current.overrides.map((o) => (
                 <li key={o.tenantId} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
@@ -74,7 +74,7 @@ function UnknownFlags({ flags }: { flags: UnknownFlag[] }) {
   return (
     <section aria-label="Chaves sem uso no código" className="mt-8">
       <h2 className="mt-0 mb-1 font-heading text-base font-normal">Chaves sem uso no código</h2>
-      <p className="mt-0 mb-3 text-sm text-muted-foreground">Cadastradas no painel, mas nenhum módulo do Orvya as consulta: ligar ou desligar não muda o aplicativo.</p>
+      <p className="mt-0 mb-3 text-sm text-muted-foreground">Ligar ou desligar estas chaves não muda o aplicativo.</p>
       <ul className="m-0 list-none divide-y divide-border rounded-md border border-border p-0">
         {flags.map((f) => (
           <li key={f.key} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
@@ -103,7 +103,7 @@ function CreateFlagModal({ onClose }: { onClose: () => void }) {
   });
   return (
     <FormModal open onClose={onClose} title="Nova chave de funcionalidade" confirmLabel="Criar chave" loading={create.isPending} disabled={!/^[a-zA-Z0-9]+(\.[a-zA-Z0-9_]+)*$/.test(key)} onConfirm={() => create.mutate()}>
-      <p className="m-0 text-sm text-muted-foreground">Use quando um módulo novo passar a consultar esta chave. A chave nasce desligada no padrão global.</p>
+      <p className="m-0 text-sm text-muted-foreground">A chave nasce desligada.</p>
       <Field label="Chave" required htmlFor="ff-key" hint="Letras, números e pontos (ex.: relatorios.novos)."><TextInput id="ff-key" value={key} onChange={(e) => setKey(e.target.value)} maxLength={80} /></Field>
       <Field label="Descrição" htmlFor="ff-desc"><TextInput id="ff-desc" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={200} /></Field>
     </FormModal>
@@ -200,7 +200,7 @@ export default function FeaturesPage() {
     <>
       <PageHeader
         title="Funcionalidades"
-        subtitle="O que cada escritório recebe e por quê. Funcionalidade ligada não dá acesso: o acesso continua nas permissões de cada pessoa."
+        subtitle="Funcionalidade ligada não dá acesso: o acesso continua nas permissões de cada pessoa."
         actions={perms.canWrite ? <Button variant="outline" onClick={() => setCreating(true)}>Nova chave</Button> : undefined}
       />
       <Toolbar>

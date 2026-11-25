@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  Icon, Autocomplete, Badge, Button, DateInput, EmptyState, Field, FormRow, IconButton, Modal, MoneyInput, SecondarySidebar, Segmented, Select, Sub, Switch, TableCount, TextInput, useConfirm, useToast, type AcOption, type TabItem,
+  Icon, Autocomplete, Badge, Button, DateInput, EmptyState, Field, FormRow, IconButton, Modal, MoneyInput, SecondarySidebar, Segmented, Select, Sub, Switch, TextInput, useConfirm, useToast, type AcOption, type TabItem,
 } from '@orvya/ui';
 import { ACCOUNT_KIND_LABEL, accountSchema, categorySchema, chargeEnvironmentLabel, chargeProviderLabel, costCenterSchema, formatBRL } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
@@ -79,8 +79,7 @@ function Categories() {
   ]);
   return (
     <>
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        <TableCount>Você possui {cats.data?.count ?? 0} categorias cadastradas</TableCount>
+      <div className="row" style={{ justifyContent: 'flex-end' }}>
         <AddButton label="Adicionar categoria" onClick={() => setEditing(null)} />
       </div>
       <Table
@@ -179,12 +178,12 @@ function CategoryForm({ category, roots, onClose }: { category: Category | null;
             <ColorInput id="cat-color"  value={f.color} onChange={(e) => setF({ ...f, color: e.target.value })} />
           </Field>
         </FormRow>
-        <Field label="Categoria pai" error={errors.parentId} htmlFor="cat-parent" hint={hasChildren ? 'Categorias com subcategorias não podem ter categoria pai.' : 'Hierarquia de um nível.'}>
+        <Field label="Categoria pai" error={errors.parentId} htmlFor="cat-parent" hint={hasChildren ? 'Categorias com subcategorias não podem ter categoria pai.' : undefined}>
           <Select id="cat-parent" value={f.parentId} disabled={hasChildren || category?.isSystem} onChange={(e) => setF({ ...f, parentId: e.target.value })} placeholder="Nenhuma (categoria principal)" options={roots.filter((r) => !r.parentId).map((r) => ({ value: r.id, label: r.name }))} />
         </Field>
         <Switch checked={f.allowsEntries} onChange={(v) => setF({ ...f, allowsEntries: v })} label="Permite lançamento" disabled={!!category?.defaultFor} />
-        <Switch checked={f.status === 'ACTIVE'} onChange={(v) => setF({ ...f, status: v ? 'ACTIVE' : 'INACTIVE' })} label="Ativa (inativas não aparecem nos formulários)" disabled={!!category?.defaultFor} />
-        {category?.isSystem && <p className="muted" style={{ margin: 0 }}>Categoria do sistema: não pode ser excluída{category.defaultFor ? ' nem desativada, pois é usada como padrão' : ''}.</p>}
+        <Switch checked={f.status === 'ACTIVE'} onChange={(v) => setF({ ...f, status: v ? 'ACTIVE' : 'INACTIVE' })} label="Ativa" disabled={!!category?.defaultFor} />
+        {category?.isSystem && <p className="muted" style={{ margin: 0 }}>Categoria do sistema: não pode ser excluída{category.defaultFor ? ' nem desativada, por ser padrão' : ''}.</p>}
       </div>
     </Modal>
   );
@@ -207,8 +206,7 @@ function CostCenters() {
   const rows = centers.data ?? [];
   return (
     <>
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        <TableCount>Mostrando {rows.length} de {rows.length}</TableCount>
+      <div className="row" style={{ justifyContent: 'flex-end' }}>
         <AddButton label="Adicionar centro de custo" onClick={() => setEditing(null)} />
       </div>
       <Table
@@ -317,15 +315,14 @@ function Accounts() {
           },
           {
             key: 'config',
-            header: 'Configuração', width: COLUMN_WIDTH.short,
+            header: 'Cobranças',
             render: (a) =>
               a.chargeEnabled ? (
                 <Link to={`/app/financial/accounts/${a.id}/charge-provider`} onClick={(e) => e.stopPropagation()}><Badge tone="success">Credenciada · {chargeProviderLabel(a.chargeProvider)}{a.chargeEnvironment === 'SANDBOX' ? ` (${chargeEnvironmentLabel(a.chargeProvider, 'SANDBOX').toLowerCase()})` : ''}</Badge></Link>
               ) : (
-                <Link to={`/app/financial/accounts/${a.id}/charge-provider`} onClick={(e) => e.stopPropagation()}>{a.chargeStatus === 'WEBHOOK_PENDING' ? 'Concluir credenciamento' : 'Credenciar para emitir cobranças'}</Link>
+                <Link to={`/app/financial/accounts/${a.id}/charge-provider`} onClick={(e) => e.stopPropagation()} aria-label={a.chargeStatus === 'WEBHOOK_PENDING' ? `Concluir credenciamento da conta ${a.name}` : `Credenciar a conta ${a.name}`}>{a.chargeStatus === 'WEBHOOK_PENDING' ? 'Concluir credenciamento' : 'Credenciar'}</Link>
               ),
           },
-          { key: 'transfer', header: 'Repasse', render: (a) => (a.chargeEnabled ? 'Disponível' : <span className="muted">Indisponível</span>) },
           { key: 'balance', header: 'Saldo', width: COLUMN_WIDTH.money, align: 'right', render: (a) => <><span className={cn('whitespace-nowrap', Number(a.balance) < 0 && 'money-out')}>{formatBRL(a.balance)}</span><Sub>previsto {formatBRL(a.forecastBalance)}</Sub></> },
         ]}
         actionsVisibility="always"
@@ -390,7 +387,7 @@ function AccountForm({ account, onClose }: { account: Account | null; onClose: (
       footer={
         <>
           <Button variant="outline" onClick={requestClose}>Cancelar</Button>
-          {!account?.chargeEnabled && <Button variant="outline" loading={save.isPending && save.variables?.credential === true} onClick={() => submit(true)}>Salvar e iniciar o credenciamento</Button>}
+          {!account?.chargeEnabled && <Button variant="outline" loading={save.isPending && save.variables?.credential === true} onClick={() => submit(true)}>Salvar e credenciar</Button>}
           <Button variant="default" loading={save.isPending && save.variables?.credential === false} onClick={() => submit(false)}>Salvar</Button>
         </>
       }
@@ -428,7 +425,7 @@ function AccountForm({ account, onClose }: { account: Account | null; onClose: (
         )}
         <Switch checked={f.isDefault} onChange={(v) => setF({ ...f, isDefault: v, isActive: v ? true : f.isActive })} label="Conta padrão" disabled={account?.isDefault} />
         <Switch checked={f.isActive} onChange={(v) => setF({ ...f, isActive: v })} label="Ativa" disabled={f.isDefault} />
-        {account?.chargeEnabled && <p className="muted" style={{ margin: 0 }}>Conta credenciada para emitir boletos e PIX. <Link to={`/app/financial/accounts/${account.id}/charge-provider`}>Ver credenciamento</Link></p>}
+        {account?.chargeEnabled && <p className="muted" style={{ margin: 0 }}>Credenciada para cobranças. <Link to={`/app/financial/accounts/${account.id}/charge-provider`}>Ver credenciamento</Link></p>}
       </div>
     </Modal>
   );

@@ -46,7 +46,7 @@ export function PublicNewsPanel() {
   };
 
   return (
-    <Card title="Notícias públicas" meta="As notícias publicadas aparecem nas telas de acesso ao Orvya, começando pelas mais recentes."
+    <Card title="Notícias públicas" meta="Aparecem nas telas de acesso ao Orvya."
       action={canWrite && <AddButton label="Nova notícia" onClick={() => setEditing('new')} />}>
       {news.isError ? <ErrorCard error={news.error} onRetry={news.refetch} /> : !news.data ? <Skeleton count={3} /> : news.data.length === 0 ? (
         <EmptyState compact illustration="inbox" title="Nenhuma notícia cadastrada" />

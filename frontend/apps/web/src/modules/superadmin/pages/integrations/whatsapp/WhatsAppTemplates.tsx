@@ -152,7 +152,7 @@ export function WhatsAppTemplates({ catalog, configured }: { catalog: TemplateCa
             compact
             illustration={live.length ? 'filter' : 'documents'}
             title={live.length ? 'Nenhum modelo neste filtro' : 'Nenhum modelo ainda'}
-            description={live.length ? 'Troque o filtro ou a busca.' : 'Crie um modelo de utilidade (a Meta aprova em minutos a algumas horas) ou use os recomendados do Atendimento.'}
+            description={live.length ? 'Troque o filtro ou a busca.' : 'Crie um modelo ou use os recomendados do Atendimento.'}
           />
         )}
       />
@@ -188,7 +188,7 @@ export function WhatsAppTemplates({ catalog, configured }: { catalog: TemplateCa
               ...(viewing.metaId ? [['ID na Meta', viewing.metaId] as [string, string]] : []),
               ['Atualizado', viewing.updatedAt ? dateTime(viewing.updatedAt) : '—'],
             ]} />
-            {!viewing.form && <p className="m-0 text-xs text-muted-foreground">Este modelo usa recursos que o editor não monta (arquivo no cabeçalho, link com variável ou outros botões): edite-o pelo WhatsApp Manager.</p>}
+            {!viewing.form && <p className="m-0 text-xs text-muted-foreground">O editor não monta este modelo: edite-o pelo WhatsApp Manager.</p>}
           </div>
         )}
       </Modal>
@@ -207,7 +207,7 @@ export function WhatsAppTemplates({ catalog, configured }: { catalog: TemplateCa
         )}
       >
         <div className="flex flex-col gap-6">
-          <p className="m-0 text-sm text-muted-foreground">Os textos abaixo vão para a análise da Meta em português. Escolha quais enviar: os do Atendimento aparecem em Enviar modelo; os das mensagens automáticas são usados pelas jornadas em Atendimento › Mensagens automáticas. Os de Marketing também aparecem em Enviar modelo, menos para quem pediu para parar, e as jornadas só os enviam para quem aceitou novidades. A Meta cobra cada mensagem.</p>
+          <p className="m-0 text-sm text-muted-foreground">Os textos abaixo vão para a análise da Meta, em português. A Meta cobra cada mensagem.</p>
           {groups.map((g) => (
             <section key={g.key} aria-label={g.label} className="flex flex-col gap-4">
               <h3 className="m-0 text-sm font-normal">{g.label}</h3>

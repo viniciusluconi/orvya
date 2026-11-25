@@ -129,7 +129,7 @@ export function AssistantDrawer({ canEdit, onClose }: { canEdit: boolean; onClos
             <h3 id="assistant-settings" className="m-0 text-sm font-normal">Ajustes</h3>
             <Switch checked={form.enabled} disabled={!canEdit} onChange={(on) => set('enabled', on)} label="Responder as conversas do atendimento automático com o assistente de IA" />
             {providers.length > 1 && (
-              <Field label="Provedor de IA" htmlFor="assistant-provider" error={errors.provider} hint="Sempre pela chave de API da integração: as assinaturas (Claude Code e Codex CLI) não atendem outras pessoas.">
+              <Field label="Provedor de IA" htmlFor="assistant-provider" error={errors.provider}>
                 <Select
                   id="assistant-provider"
                   value={form.provider}
@@ -145,7 +145,7 @@ export function AssistantDrawer({ canEdit, onClose }: { canEdit: boolean; onClos
               </Field>
             )}
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Modelo" htmlFor="assistant-model" error={errors.model} hint={`Pela chave de API de Integrações › ${provider?.label ?? 'Anthropic'}, nunca pela assinatura (${provider?.id === 'openai' ? 'Codex CLI' : 'Claude Code'}).`}>
+              <Field label="Modelo" htmlFor="assistant-model" error={errors.model} hint={`Pela chave de API, nunca pela assinatura (${provider?.id === 'openai' ? 'Codex CLI' : 'Claude Code'}).`}>
                 <Select
                   id="assistant-model"
                   value={form.model}
@@ -157,14 +157,14 @@ export function AssistantDrawer({ canEdit, onClose }: { canEdit: boolean; onClos
                   options={[{ value: '', label: `${provider?.id === 'openai' ? 'O recomendado' : 'O da integração'}: ${(models.find((m) => m.id === defaultModel)?.label ?? defaultModel).replace(/\s*\(.*\)$/, '')}` }, ...models.map((m) => ({ value: m.id, label: m.label }))]}
                 />
               </Field>
-              <Field label="Esforço" htmlFor="assistant-effort" error={errors.effort} hint="Médio é o recomendado para o atendimento.">
+              <Field label="Esforço" htmlFor="assistant-effort" error={errors.effort} hint="Médio é o recomendado.">
                 <Select id="assistant-effort" value={form.effort} disabled={!canEdit} onChange={(e) => set('effort', e.target.value as AssistantEffort)} options={efforts.map((e) => ({ value: e.id, label: e.label }))} />
               </Field>
             </div>
-            <Field label="Teto diário de gasto (US$)" htmlFor="assistant-budget" error={errors.dailyBudgetUsd} hint={`Passou do teto, a IA para até o dia seguinte e as novas mensagens ficam aguardando a equipe. Padrão: ${usd(v.defaults.dailyBudgetUsd)}.`}>
+            <Field label="Teto diário de gasto (US$)" htmlFor="assistant-budget" error={errors.dailyBudgetUsd} hint={`No teto, as novas mensagens esperam a equipe até o dia seguinte. Padrão: ${usd(v.defaults.dailyBudgetUsd)}.`}>
               <TextInput id="assistant-budget" value={form.budget} inputMode="decimal" readOnly={!canEdit} autoComplete="off" className="max-w-40" onChange={(e) => set('budget', e.target.value)} />
             </Field>
-            <Field label="Orientações da equipe" htmlFor="assistant-instructions" error={errors.instructions} hint={`Entram nas instruções do assistente: avisos, feriados, campanhas de uso. Até ${count(v.maxInstructions)} caracteres.`}>
+            <Field label="Orientações da equipe" htmlFor="assistant-instructions" error={errors.instructions} hint={`Avisos, feriados e campanhas. Até ${count(v.maxInstructions)} caracteres.`}>
               <Textarea id="assistant-instructions" value={form.instructions} rows={4} maxLength={v.maxInstructions} readOnly={!canEdit} onChange={(e) => set('instructions', e.target.value)} />
             </Field>
           </section>
@@ -204,7 +204,7 @@ export function AssistantDrawer({ canEdit, onClose }: { canEdit: boolean; onClos
               ['Nas instruções', ref.mode === 'inline' ? `inteira${ref.tokens ? ` (${count(ref.tokens)} tokens)` : ''}` : ref.mode === 'map' ? `o mapa, e a IA lê a página${ref.tokens ? ` (${count(ref.tokens)} tokens no total)` : ''}` : 'nada ainda'],
             ]} />
             <p className="m-0 text-xs text-muted-foreground">
-              Gerada do código do Orvya com php artisan orvya:assistant-reference (e todo dia, para as áreas que mudaram, pelo executor de revisões). As páginas ficam no repositório: revise antes de ligar. Custos estimados pela tabela de preços da Anthropic conferida em {DAY.format(new Date(`${v.pricesCheckedAt}T00:00:00Z`))}{v.openaiPricesCheckedAt ? ` e pela da OpenAI conferida em ${DAY.format(new Date(`${v.openaiPricesCheckedAt}T00:00:00Z`))}` : ''}.
+              Revise as páginas antes de ligar. Custos estimados pela tabela de preços da Anthropic conferida em {DAY.format(new Date(`${v.pricesCheckedAt}T00:00:00Z`))}{v.openaiPricesCheckedAt ? ` e pela da OpenAI conferida em ${DAY.format(new Date(`${v.openaiPricesCheckedAt}T00:00:00Z`))}` : ''}.
             </p>
           </section>
         </div>

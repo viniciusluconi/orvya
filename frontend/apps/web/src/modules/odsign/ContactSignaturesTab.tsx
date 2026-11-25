@@ -32,8 +32,8 @@ export function ContactSignaturesTab({ contactId }: { contactId: string }) {
   );
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="m-0 font-heading text-lg font-normal">Assinaturas no ODSign</h2>
+      {/* A aba já se chama Assinaturas: só o botão, à direita, como nas demais abas do contato. */}
+      <div className="flex flex-wrap items-center justify-end gap-3">
         {send}
       </div>
       {connection.isSuccess && !connected && (
@@ -62,7 +62,7 @@ export function ContactSignaturesTab({ contactId }: { contactId: string }) {
           { key: 'updated', header: 'Última alteração', width: COLUMN_WIDTH.dateTime, render: (e) => <DateTimeCell value={e.updatedAt} /> },
           { key: 'doc', header: 'No Orvya', width: 140, hideBelow: 'lg', render: (e) => (e.signedDocumentId ? <span className="inline-flex items-center gap-1 text-success"><Icon name="check_circle" size="xs" filled aria-hidden />Documento guardado</span> : '—') },
         ]}
-        empty={<EmptyState compact illustration="documents" title="Nenhum envelope vinculado" description="Os documentos enviados para assinatura com este contato aparecem aqui." action={connected ? send : undefined} />}
+        empty={<EmptyState compact illustration="documents" title="Nenhum envelope vinculado" />}
       />
       {actions.dialogs}
     </div>

@@ -166,7 +166,7 @@ export default function CashFlowTab() {
             </TableSurface>
           </SurfaceCard>
           <p className="muted" style={{ margin: 0 }}>
-            Realizado considera lançamentos recebidos/pagos pela data da baixa; previsto soma o realizado aos lançamentos em aberto pelo vencimento. Transferências entre contas não entram nos totais por categoria.
+            Realizado: pela data da baixa. Previsto: o realizado mais os lançamentos em aberto, pelo vencimento.
           </p>
         </>
       )}

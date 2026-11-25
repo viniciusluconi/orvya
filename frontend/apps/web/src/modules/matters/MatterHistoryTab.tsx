@@ -33,7 +33,7 @@ import { useAiAnalysisEnabled } from '@/modules/aiAnalysis/api';
 import { dateTime } from '@/lib/format';
 import { usePerms } from '@/lib/auth';
 import { HearingSuggestionBadges } from '../alerts/HearingSuggestions';
-import { instanceLabel } from './types';
+import { instanceLabel, plural } from './types';
 import { MovementModal } from './MatterSubFormModal';
 import type { MatterDetail, Movement } from './types';
 import { SectionAction } from '@/components/SectionAction';
@@ -584,16 +584,9 @@ export function MatterEvents({
         <ErrorCard error={query.error} onRetry={() => query.refetch()} />
       ) : (
         <>
-          <TableCount>
-            {query.data?.total ?? 0} andamento(s)
-          </TableCount>
+          {items.length > 0 && <TableCount>{plural(query.data?.total ?? items.length, 'andamento', 'andamentos')}</TableCount>}
           {!items.length ? (
-            <EmptyState
-              compact
-              illustration="history"
-              title="Nenhum andamento encontrado"
-              description="Adicione um andamento manual."
-            />
+            <EmptyState compact illustration="history" title="Nenhum andamento encontrado" />
           ) : (
             <MovementList
               items={items}

@@ -116,7 +116,7 @@ export default function SavedCalculationsPage() {
         actions={<Button icon={<Icon name="add" />} onClick={() => navigate('/app/calculos')}>Novo cálculo</Button>}
       />
       {empty && !filtering ? (
-        <EmptyState illustration="calculations" title="Nenhum cálculo salvo" description="Escolha uma calculadora na página inicial de Cálculos para começar." action={<Button icon={<Icon name="calculate" />} onClick={() => navigate('/app/calculos')}>Escolher calculadora</Button>} />
+        <EmptyState illustration="calculations" title="Nenhum cálculo salvo" action={<Button icon={<Icon name="calculate" />} onClick={() => navigate('/app/calculos')}>Escolher calculadora</Button>} />
       ) : (
         <>
           <SearchField
@@ -139,7 +139,7 @@ export default function SavedCalculationsPage() {
             error={query.isError ? <ErrorCard error={query.error} onRetry={() => query.refetch()} /> : undefined}
             onRowClick={(r) => navigate(savedPath(r))}
             getRowLabel={(r) => r.description || 'Cálculo sem descrição'}
-            empty={<EmptyState compact illustration="filter" title="Nenhum cálculo encontrado" description="Verifique a busca e o filtro." />}
+            empty={<EmptyState compact illustration="filter" title="Nenhum cálculo encontrado" />}
           />
           <Pagination {...pagination} />
         </>

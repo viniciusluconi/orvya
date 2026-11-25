@@ -10,7 +10,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  Icon, Avatar, Badge, Banner, Button, Card, Checkbox, CopyButton, Field, FormRow, IconButton, PageHeader, RadioGroup, Select, Skeleton, Tabs, TextInput, Tooltip, masks, useConfirm, useToast,
+  Icon, Avatar, Badge, Banner, Button, Card, Checkbox, CopyButton, DescriptionList, Field, IconButton, PageHeader, RadioGroup, Select, Skeleton, Tabs, TextInput, Tooltip, masks, useConfirm, useToast,
 } from '@orvya/ui';
 import { Spinner } from '@orvya/ui/shadcn/spinner';
 import { cn } from '@orvya/ui/lib/utils';
@@ -113,11 +113,13 @@ function IdentificationTab() {
   }, [me.user.name, me.user.nickname, reset]);
   const e = formState.errors;
   const photoLabel = me.user.hasPhoto ? 'Alterar foto' : 'Enviar foto';
+  const phone = me.user.phone ? masks.phone(me.user.phone) : null;
   return (
     <>
-    <form className="stack" onSubmit={handleSubmit((v) => save.mutate(v), onInvalid(toast))}>
-      <Card title="Foto do perfil">
-        <div className="flex flex-wrap items-center gap-5">
+    <form onSubmit={handleSubmit((v) => save.mutate(v), onInvalid(toast))}>
+      {/* Um cartão só: a foto à esquerda (em cima, no celular) e os dados à direita. */}
+      <Card>
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
           {/* O avatar é o próprio botão de envio: a câmera aparece no hover (e no foco); o "x" no canto remove a foto. */}
           <div className="relative size-[90px] shrink-0">
             <Tooltip content={photoLabel}>
@@ -154,66 +156,57 @@ function IdentificationTab() {
                 }}
               />
             )}
+            <FileInput
+              ref={fileRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              hidden
+              onChange={(ev) => {
+                const f = ev.target.files?.[0];
+                if (f && (!f.type.startsWith('image/') || f.size > 5 * 1024 * 1024)) toast.error('Escolha uma imagem de até 5 MB.'); else if (f) upload.mutate(f);
+                ev.target.value = '';
+              }}
+            />
+            <span id={photoHintId} className="sr-only">JPG, PNG ou WEBP de até 5 MB.</span>
           </div>
-          <FileInput
-            ref={fileRef}
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            hidden
-            onChange={(ev) => {
-              const f = ev.target.files?.[0];
-              if (f && (!f.type.startsWith('image/') || f.size > 5 * 1024 * 1024)) toast.error('Escolha uma imagem de até 5 MB.'); else if (f) upload.mutate(f);
-              ev.target.value = '';
-            }}
-          />
-          <span id={photoHintId} className="muted">JPG, PNG ou WEBP de até 5 MB.</span>
-        </div>
-      </Card>
-      <Card title="Informações pessoais" footer={<>
-        <Button disabled={save.isPending} variant="outline" onClick={() => profileDraft.close(() => reset({ name: me.user.name, nickname: me.user.nickname ?? '' }))}>
-          Cancelar
-        </Button>
-        <Button type="submit" loading={save.isPending}>
-          Salvar
-        </Button>
-      </>}>
-        <FormRow>
-          <Field label="Nome" required htmlFor="p-name" error={e.name?.message}>
-            <TextInput id="p-name" {...register('name')} invalid={!!e.name} />
-          </Field>
-          <input type="hidden" id="p-nick" {...register('nickname')} />
-        </FormRow>
-      </Card>
-      <Card title="Conta">
-        <FormRow>
-          <Field label="Email" htmlFor="p-email" hint="Para alterar o e-mail de acesso, procure o suporte do Orvya.">
-            <TextInput id="p-email" value={me.user.email} readOnly disabled />
-          </Field>
-          <Field label="Senha">
-            <div>
-              <Button variant="link" onClick={() => setPw(true)}>
-                Alterar senha atual
+          <div className="flex min-w-0 flex-1 flex-col gap-5">
+            {/* Salvar e Cancelar ao lado do nome, o único campo editado aqui; celular e senha abrem os modais deles. */}
+            <div className="flex flex-wrap items-end gap-3">
+              <Field label="Nome" required htmlFor="p-name" error={e.name?.message} className="min-w-0 flex-1 basis-60">
+                <TextInput id="p-name" {...register('name')} invalid={!!e.name} />
+              </Field>
+              <input type="hidden" id="p-nick" {...register('nickname')} />
+              <Button disabled={save.isPending || !formState.isDirty} variant="outline" onClick={() => profileDraft.close(() => reset({ name: me.user.name, nickname: me.user.nickname ?? '' }))}>
+                Cancelar
+              </Button>
+              <Button type="submit" loading={save.isPending} disabled={!formState.isDirty}>
+                Salvar
               </Button>
             </div>
-          </Field>
-        </FormRow>
-        <FormRow>
-          <Field label="Celular">
-            <div className="flex flex-wrap items-center gap-2">
-              <span>{me.user.phone ? masks.phone(me.user.phone) : 'Não informado'}</span>
-              {!me.impersonation && (
-                <Button variant="link" onClick={() => setPhoneOpen(true)}>
-                  {me.user.phone ? 'Alterar celular' : 'Informar celular'}
-                </Button>
-              )}
-            </div>
-          </Field>
-        </FormRow>
+            <DescriptionList
+              upper
+              items={[
+                ['E-mail', <>{me.user.email}<span className="block text-sm text-muted-foreground">Para alterar, procure o suporte.</span></>],
+                [
+                  'Celular',
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    {phone ?? (me.impersonation ? '—' : null)}
+                    {!me.impersonation && (
+                      <Button variant="link" size="inline" aria-label={phone ? 'Alterar celular' : 'Informar celular'} onClick={() => setPhoneOpen(true)}>
+                        {phone ? 'Alterar' : 'Informar'}
+                      </Button>
+                    )}
+                  </span>,
+                ],
+                ['Senha', <Button variant="link" size="inline" aria-label="Alterar senha" onClick={() => setPw(true)}>Alterar</Button>],
+              ]}
+            />
+          </div>
+        </div>
       </Card>
-
-      {pw && <PasswordModal onClose={() => setPw(false)} />}
     </form>
-    {/* Fora do formulário do perfil: o envio do modal (portal) não pode subir até o "Salvar" do perfil. */}
+    {/* Fora do formulário do perfil: o envio dos modais (portal) não pode subir até o "Salvar" do perfil. */}
+    {pw && <PasswordModal onClose={() => setPw(false)} />}
     {phoneOpen && <PhoneModal onClose={() => setPhoneOpen(false)} />}
     </>
   );
@@ -261,12 +254,12 @@ const daily = (key: string): Pick<Pref, 'options' | 'read' | 'write'> => ({
 const PREFS: Pref[] = [
   {
     key: 'movements',
-    label: 'Notificações › Andamentos',
+    label: 'Andamentos',
     hint: 'Novos andamentos dos processos monitorados.',
     ...channel(['movements']),
     extra: (p, set) => (
       <div className="stack-sm" style={{ marginTop: 'var(--space-3)' }}>
-        <span className="muted">Além dos meus processos, incluir as notificações de:</span>
+        <span className="muted">Além dos meus processos, incluir:</span>
         <Checkbox label="Processos que sou envolvido" checked={!!p.movementsScope?.involved} onCheckedChange={(checked) => set({ movementsScope: { involved: (checked === true) } })} />
         <Checkbox label="Todos os processos públicos do escritório" checked={!!p.movementsScope?.allPublic} onCheckedChange={(checked) => set({ movementsScope: { allPublic: (checked === true) } })} />
       </div>
@@ -278,11 +271,11 @@ const PREFS: Pref[] = [
   { key: 'billPaid', label: 'Pagamentos de boletos', ...toggle('billPaid', 'Receber notificações quando boletos emitidos forem pagos') },
   // Vem ligada: todos recebem os envelopes do escritório, inclusive os enviados por outra pessoa ou direto no ODSign.
   { key: 'odsign', label: 'Assinaturas eletrônicas (ODSign)', hint: 'Envelopes concluídos, recusados, anulados ou expirados, de todo o escritório.', ...toggle('odsign') },
-  { key: 'dailyDigest', label: 'Compromissos do dia (agenda)', hint: 'Resumo diário, às 7h, dos compromissos em aberto do dia, com os detalhes e as observações de cada um.', ...daily('dailyDigest') },
+  { key: 'dailyDigest', label: 'Compromissos do dia (agenda)', hint: 'Resumo diário, às 7h, dos compromissos em aberto do dia.', ...daily('dailyDigest') },
   { key: 'dailyReport', label: 'Relatório do dia (agenda)', hint: 'Resumo diário, às 19h, das atividades do dia cumpridas, não cumpridas e pendentes.', ...daily('dailyReport') },
   { key: 'overdueTasks', label: 'Tarefas atrasadas', hint: 'Resumo diário, às 7h, das atividades em aberto que já venceram.', ...channel(['overdueTasks']) },
   { key: 'tasks', label: 'Tarefas delegadas', hint: 'Quando alguém delegar uma tarefa para você.', ...channel(['tasks']) },
-  { key: 'comments', label: 'Comentários nas atividades', hint: 'Novos comentários nas atividades em que você é responsável, autor ou envolvido, e menções a você.', ...toggle('comments') },
+  { key: 'comments', label: 'Comentários nas atividades', hint: 'Comentários nas atividades em que você participa e menções a você.', ...toggle('comments') },
 ];
 
 const deepMerge = (a: Prefs, b: Prefs): Prefs => {
@@ -391,68 +384,72 @@ export function CalendarTab() {
   const tzOptions = TIMEZONE_OPTIONS.some((o) => o.value === tz) || !tz ? TIMEZONE_OPTIONS : [...TIMEZONE_OPTIONS, { value: tz, label: tz }];
   return (
     <>
-      <Card title="Fuso horário" meta="O fuso horário influencia os compromissos da agenda.">
+      <Card title="Fuso horário">
         <RemoteUpdateNotice visible={editor.remoteChanged} onReview={() => void editor.close(() => { editor.hydrate(); setTz(prefs.data?.timezone ?? ''); })} />
         <div className="row" style={{ alignItems: 'flex-end' }}>
-          {/* No celular o seletor ocupa a linha toda e os botões descem; lado a lado, sobrava pouco para o nome do fuso. */}
-          <Field label="Fuso horário" htmlFor="tz" className="spacer max-sm:basis-full">
-            <Select id="tz" value={tz} onChange={(e) => setTz(e.target.value)} options={tzOptions} />
-          </Field>
+          {/* No celular o seletor ocupa a linha toda e os botões descem; lado a lado, sobrava pouco para o nome do fuso.
+              O título do cartão já nomeia o campo: o rótulo fica só para os leitores de tela. */}
+          <div className="spacer max-sm:basis-full">
+            <Select id="tz" aria-label="Fuso horário" value={tz} onChange={(e) => setTz(e.target.value)} options={tzOptions} />
+          </div>
           <Button variant="outline" disabled={saveTz.isPending} onClick={() => editor.close(() => { editor.hydrate(); setTz(prefs.data?.timezone ?? ''); })}>Cancelar</Button>
           <Button loading={saveTz.isPending} disabled={!tz || tz === prefs.data?.timezone} onClick={() => saveTz.mutate()}>
             Salvar
           </Button>
         </div>
       </Card>
-      <Card title="Orvya com Google Calendar" meta="Assine sua agenda do Orvya no Google Calendar. Os calendários externos são somente leitura.">
-        {ical.isError ? <ErrorCard error={ical.error} onRetry={() => ical.refetch()} /> : ical.isLoading ? (
-          <Skeleton height={40} />
-        ) : (
-          <div className="stack-sm">
-            <div className="flex items-center gap-2 max-md:flex-col max-md:items-stretch [&>:first-child]:flex-1">
-              <TextInput value={ical.data?.url ?? ''} readOnly aria-label="Link do feed iCal" onFocus={(e) => e.target.select()} />
-              <CopyButton variant="default" disabled={!ical.data?.url} text={ical.data?.url} message="Link copiado." />
+      {/* Google à esquerda e Apple/Outlook numa coluna estreita a partir de 1280 px; abaixo disso, um embaixo do outro. */}
+      <div className="contents xl:grid xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] xl:items-start xl:gap-6">
+        <Card title="Orvya com Google Calendar" meta="Somente leitura.">
+          {ical.isError ? <ErrorCard error={ical.error} onRetry={() => ical.refetch()} /> : ical.isLoading ? (
+            <Skeleton height={40} />
+          ) : (
+            <div className="stack-sm">
+              <div className="flex items-center gap-2 max-md:flex-col max-md:items-stretch [&>:first-child]:flex-1">
+                <TextInput value={ical.data?.url ?? ''} readOnly aria-label="Link do feed iCal" onFocus={(e) => e.target.select()} />
+                <CopyButton variant="default" disabled={!ical.data?.url} text={ical.data?.url} message="Link copiado." />
+              </div>
+              <div className="row">
+                <Button variant="link" size="sm" onClick={() => setSteps((v) => !v)} aria-expanded={steps}>
+                  {steps ? 'Ocultar passo a passo' : 'Exibir passo a passo'}
+                </Button>
+                <span className="spacer" />
+                <Button
+                  variant="link"
+                  size="sm"
+                  icon={<Icon name="refresh" />}
+                  loading={rotate.isPending}
+                  onClick={async () => {
+                    if (await confirm({ title: 'Gerar novo link', message: 'O link atual deixará de funcionar e será necessário assinar novamente nos seus calendários.', confirmLabel: 'Gerar novo link' })) rotate.mutate();
+                  }}
+                >
+                  Gerar novo link
+                </Button>
+              </div>
+              {steps && (
+                <ol className="m-0 flex flex-col gap-1 pl-6 text-sm">
+                  <li>Clique em <strong>Copiar</strong> para copiar o link da sua agenda.</li>
+                  <li>Abra o Google Calendar no computador (calendar.google.com).</li>
+                  <li>No menu lateral, ao lado de <strong>Outras agendas</strong>, clique em <strong>+</strong> e escolha <strong>Do URL</strong>.</li>
+                  <li>Cole o link copiado e clique em <strong>Adicionar agenda</strong>.</li>
+                  <li>A atualização é feita pelo Google periodicamente (pode levar algumas horas).</li>
+                </ol>
+              )}
             </div>
-            <div className="row">
-              <Button variant="link" size="sm" onClick={() => setSteps((v) => !v)} aria-expanded={steps}>
-                {steps ? 'Ocultar passo a passo' : 'Exibir passo a passo'}
-              </Button>
-              <span className="spacer" />
-              <Button
-                variant="link"
-                size="sm"
-                icon={<Icon name="refresh" />}
-                loading={rotate.isPending}
-                onClick={async () => {
-                  if (await confirm({ title: 'Gerar novo link', message: 'O link atual deixará de funcionar e será necessário assinar novamente nos seus calendários.', confirmLabel: 'Gerar novo link' })) rotate.mutate();
-                }}
-              >
-                Gerar novo link
-              </Button>
-            </div>
-            {steps && (
-              <ol className="m-0 flex flex-col gap-1 pl-6 text-sm">
-                <li>Clique em <strong>Copiar</strong> para copiar o link da sua agenda.</li>
-                <li>Abra o Google Calendar no computador (calendar.google.com).</li>
-                <li>No menu lateral, ao lado de <strong>Outras agendas</strong>, clique em <strong>+</strong> e escolha <strong>Do URL</strong>.</li>
-                <li>Cole o link copiado e clique em <strong>Adicionar agenda</strong>.</li>
-                <li>A atualização é feita pelo Google periodicamente (pode levar algumas horas).</li>
-              </ol>
-            )}
+          )}
+        </Card>
+        <Card title="Orvya com Apple Calendar ou Outlook">
+          <div className="row">
+            <Button variant="outline" disabled={!ical.data} onClick={() => (window.location.href = ical.data!.webcalUrl)}>
+              Apple Calendar
+            </Button>
+            <Button variant="outline" disabled={!ical.data} onClick={() => window.open(`https://outlook.live.com/calendar/0/addfromweb?url=${encodeURIComponent(ical.data!.url)}&name=${encodeURIComponent('Agenda Orvya')}`, '_blank', 'noopener')}>
+              Outlook
+            </Button>
           </div>
-        )}
-      </Card>
-      <Card title="Orvya com Apple Calendar ou Outlook" meta="Clique para assinar diretamente no aplicativo de calendário do seu dispositivo.">
-        <div className="row">
-          <Button variant="outline" disabled={!ical.data} onClick={() => (window.location.href = ical.data!.webcalUrl)}>
-            Apple Calendar
-          </Button>
-          <Button variant="outline" disabled={!ical.data} onClick={() => window.open(`https://outlook.live.com/calendar/0/addfromweb?url=${encodeURIComponent(ical.data!.url)}&name=${encodeURIComponent('Agenda Orvya')}`, '_blank', 'noopener')}>
-            Outlook
-          </Button>
-        </div>
-      </Card>
-      <Banner tone="gray">Não compartilhe este link: qualquer pessoa com ele pode visualizar seus compromissos. Se necessário, gere um novo link.</Banner>
+        </Card>
+      </div>
+      <Banner tone="gray">Não compartilhe este link: quem o tiver vê seus compromissos.</Banner>
     </>
   );
 }
@@ -496,7 +493,6 @@ function SecurityTab() {
       <GoogleLinkCard />
       <Card
         title="Sessões ativas"
-        meta="Dispositivos conectados à sua conta."
         action={
           others.length > 0 && (
             <Button

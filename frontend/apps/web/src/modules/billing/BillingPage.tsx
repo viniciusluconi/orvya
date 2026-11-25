@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePagedQuery } from '@/lib/usePagedQuery';
-import { Icon, Badge, Button, Card, Dropdown, EmptyState, IconButton, Kpi, KpiRow, PageHeader, Pagination, Segmented, Sub, TableCount, Tabs, useConfirm, useToast, type Column, COLUMN_WIDTH } from '@orvya/ui';
+import { Icon, Badge, Button, Dropdown, EmptyState, IconButton, Kpi, KpiRow, PageHeader, Pagination, Segmented, Sub, TableCount, Tabs, useConfirm, useToast, type Column, COLUMN_WIDTH } from '@orvya/ui';
 import { EXPENSE_STATUS_LABEL, formatBRL, HONORARY_STATUS_LABEL } from '@orvya/shared';
 import { useQuickAdd, type QuickAddKind } from '@/app/quickAdd';
 import { api, errorMessage } from '@/lib/api';
@@ -67,12 +67,13 @@ function BillingPage({ embedded }: { embedded: boolean }) {
 
   return (
     <>
-      {embedded ? <div className="page-toolbar" style={{ justifyContent: 'flex-end' }}>{actions}</div> : <PageHeader title="Honorários" actions={actions} />}
+      {/* Dentro do Financeiro, o menu "Adicionar" fica no cabeçalho da página (FinancialPage). */}
+      {!embedded && <PageHeader title="Honorários" actions={actions} />}
       {empty ? (
         <EmptyState
           illustration="finance"
           title="Aprimore sua gestão de honorários"
-          description="Lance honorários e despesas dos seus processos e atendimentos, acompanhe o que falta faturar e gere faturas para seus clientes com poucos cliques."
+          description="Lance honorários e despesas, acompanhe o que falta faturar e gere faturas para os clientes."
           action={<Button icon={<Icon name="add" />} onClick={() => add('HONORARY')}>Adicionar honorário</Button>}
           learnMore={<a href="/app/support">Saiba mais sobre honorários</a>}
         />
@@ -148,13 +149,11 @@ function HonorariesTab({ summary }: { summary?: BillingSummary }) {
   ];
   return (
     <>
-      <Card>
-        <KpiRow>
-          <Kpi label="Total lançado (bruto)" value={formatBRL(summary?.honoraries.gross)} />
-          <Kpi label="Total faturado / recebido (líquido)" value={formatBRL(summary?.honoraries.billedReceivedNet)} tone="success" />
-          <Kpi label="Total a faturar (líquido)" value={formatBRL(summary?.honoraries.toBillNet)} />
-        </KpiRow>
-      </Card>
+      <KpiRow label="Totais dos honorários">
+        <Kpi label="Total lançado (bruto)" value={formatBRL(summary?.honoraries.gross)} />
+        <Kpi label="Total faturado / recebido (líquido)" value={formatBRL(summary?.honoraries.billedReceivedNet)} tone="success" />
+        <Kpi label="Total a faturar (líquido)" value={formatBRL(summary?.honoraries.toBillNet)} />
+      </KpiRow>
       <Filters title="Filtros dos honorários" q={q} setQ={setQ} status={status} setStatus={setStatus} options={HONORARY_STATUS_LABEL} />
       <TableCount>{total} honorário(s)</TableCount>
       <Table
@@ -198,20 +197,18 @@ function ExpensesTab({ summary }: { summary?: BillingSummary }) {
   return (
     <>
       <Segmented value={kind} onChange={(v) => (setKind(v), setStatus(''))} ariaLabel="Despesas ou adiantamentos" options={[{ value: 'CLIENT_EXPENSE', label: 'Despesas' }, { value: 'ADVANCE', label: 'Adiantamentos' }]} />
-      <Card>
-        {kind === 'CLIENT_EXPENSE' ? (
-          <KpiRow>
-            <Kpi label="Total reembolsado" value={formatBRL(summary?.expenses.reimbursed)} tone="success" />
-            <Kpi label="Total a reembolsar" value={formatBRL(summary?.expenses.toReimburse)} />
-          </KpiRow>
-        ) : (
-          <KpiRow>
-            <Kpi label="Total adiantado" value={formatBRL(summary?.advances.advanced)} />
-            <Kpi label="Total utilizado" value={formatBRL(summary?.advances.used)} />
-            <Kpi label="Saldo" value={formatBRL(summary?.advances.balance)} tone={Number(summary?.advances.balance ?? 0) < 0 ? 'danger' : 'success'} />
-          </KpiRow>
-        )}
-      </Card>
+      {kind === 'CLIENT_EXPENSE' ? (
+        <KpiRow label="Totais das despesas">
+          <Kpi label="Total reembolsado" value={formatBRL(summary?.expenses.reimbursed)} tone="success" />
+          <Kpi label="Total a reembolsar" value={formatBRL(summary?.expenses.toReimburse)} />
+        </KpiRow>
+      ) : (
+        <KpiRow label="Totais dos adiantamentos">
+          <Kpi label="Total adiantado" value={formatBRL(summary?.advances.advanced)} />
+          <Kpi label="Total utilizado" value={formatBRL(summary?.advances.used)} />
+          <Kpi label="Saldo" value={formatBRL(summary?.advances.balance)} tone={Number(summary?.advances.balance ?? 0) < 0 ? 'danger' : 'success'} />
+        </KpiRow>
+      )}
       <Filters title={kind === 'ADVANCE' ? 'Filtros dos adiantamentos' : 'Filtros das despesas'} q={q} setQ={setQ} status={status} setStatus={setStatus} options={kind === 'ADVANCE' ? { ADVANCED: 'Adiantado' } : { TO_REIMBURSE: 'A reembolsar', BILLED: 'Faturada', REIMBURSED: 'Reembolsada' }} />
       <TableCount>{total} {kind === 'ADVANCE' ? 'adiantamento(s)' : 'despesa(s)'}</TableCount>
       <Table

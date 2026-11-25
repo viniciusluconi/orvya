@@ -80,7 +80,7 @@ export function ChartCard({
   loading?: boolean;
   empty?: boolean;
   emptyText?: ReactNode;
-  /** Texto de apoio do estado vazio; `null` omite (quando o vazio já é o resultado, ex.: nada atrasado). */
+  /** Texto de apoio do estado vazio, só quando ajuda a agir: por padrão o vazio fica só com o título. */
   emptyDescription?: ReactNode | null;
   help: string;
   className?: string;
@@ -111,7 +111,7 @@ export function ChartCard({
         </div>
         {showHelp && <p className="m-0 rounded-md bg-muted p-2 text-sm text-muted-foreground">{help}</p>}
         {filters && <div className={dash.filters}>{filters}</div>}
-        {loading ? <Skeleton height={220} /> : empty ? <EmptyState compact illustration="chart" title={emptyText ?? 'Ainda não há dados para exibir'} description={emptyDescription === undefined ? 'Os dados aparecem aqui conforme a equipe usa o Orvya.' : (emptyDescription ?? undefined)} /> : (
+        {loading ? <Skeleton height={220} /> : empty ? <EmptyState compact illustration="chart" title={emptyText ?? 'Ainda não há dados para exibir'} description={emptyDescription ?? undefined} /> : (
           <>
             {kpis}
             {table && data ? data : children}

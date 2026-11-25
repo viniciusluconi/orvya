@@ -1,6 +1,6 @@
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import { useSearchParams } from 'react-router-dom';
-import { Button, Card, EmptyState, Pagination, Segmented, Table, COLUMN_WIDTH } from '@orvya/ui';
+import { Card, EmptyState, Icon, IconButton, Pagination, Segmented, Table, COLUMN_WIDTH } from '@orvya/ui';
 import {
   formatBRL,
   HONORARY_STATUS_LABEL,
@@ -102,16 +102,18 @@ function FinancialRecords({
             key: 'value',
             header: 'Valor', width: COLUMN_WIDTH.money,
             align: 'right',
-            render: (r) => ((r.value ?? r.amount) == null ? 'Não informado' : formatBRL(r.value ?? r.amount)),
+            render: (r) => ((r.value ?? r.amount) == null ? '—' : formatBRL(r.value ?? r.amount)),
           },
         ]}
         actions={
           canAdd
             ? (r) =>
                 ['TO_BILL', 'PENDING_SUCCESS', 'TO_REIMBURSE', 'ADVANCED'].includes(r.status) && !r.billId ? (
-                  <Button
+                  // Ícone de edição, como nas linhas de Valores do processo.
+                  <IconButton
+                    label="Editar lançamento"
                     variant="ghost"
-                    size="sm"
+                    size="icon-sm"
                     onClick={() =>
                       quickAdd(r.kind === 'SUCCESS_PERCENTAGE' ? 'HONORARY_SUCCESS' : config.add, {
                         editId: r.id,
@@ -119,8 +121,8 @@ function FinancialRecords({
                       })
                     }
                   >
-                    Editar lançamento
-                  </Button>
+                    <Icon name="edit" />
+                  </IconButton>
                 ) : null
             : undefined
         }

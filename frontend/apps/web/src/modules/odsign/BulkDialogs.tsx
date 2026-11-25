@@ -37,8 +37,8 @@ export function BulkVoidModal({ prompt }: { prompt: BulkPrompt<string> | null })
     >
       <FormStack>
         <p className="m-0 text-sm text-muted-foreground">
-          Os envelopes selecionados passam a Anulado e todos os links de assinatura deixam de funcionar. O motivo vale para todos e vai na
-          notificação aos destinatários já avisados. A anulação não pode ser desfeita: para enviar de novo, copie o envelope.
+          Os links de assinatura deixam de funcionar e quem já recebeu o convite é avisado, com o motivo. Não dá para desfazer: para
+          enviar de novo, copie o envelope.
         </p>
         <Field label="Motivo da anulação" required error={choice !== 'other' ? undefined : error}>
           <RadioGroup
@@ -78,8 +78,8 @@ export function BulkLinkModal({ prompt }: { prompt: BulkPrompt<BulkLinkValue> | 
             }} />}
     >
       <FormStack>
-        <p className="m-0 text-sm text-muted-foreground">Os envelopes selecionados passam a aparecer no contato e no processo escolhidos. O campo deixado em branco mantém o vínculo atual de cada envelope.</p>
-        <Field label="Contato" hint="Os envelopes aparecem na aba Assinaturas do contato." error={error || undefined}>
+        <p className="m-0 text-sm text-muted-foreground">O campo em branco mantém o vínculo atual de cada envelope.</p>
+        <Field label="Contato" error={error || undefined}>
           <Autocomplete aria-label="Contato" value={contact} onChange={(v) => { setContact(v); setError(''); }} load={suggest('contact')} placeholder="Buscar contato" />
         </Field>
         <Field label="Processo ou caso">

@@ -178,7 +178,7 @@ export default function ArrearsPage() {
 
           <Card title="Processo">
             <FormRow cols={liquidation ? 5 : 4}>
-              <Field label="Número do processo" required htmlFor="rgps-cnj" hint="Padrão CNJ.">
+              <Field label="Número do processo" required htmlFor="rgps-cnj">
                 <TextInput id="rgps-cnj" placeholder="0000000-00.0000.0.00.0000" maxLength={25} value={processo.numero} onChange={(e) => setProcesso({ numero: e.target.value.trim() })} />
               </Field>
               <Field label="Ajuizamento" required htmlFor="rgps-protocolo">
@@ -236,7 +236,7 @@ export default function ArrearsPage() {
           {liquidation && <DebtsCard editor={editor} />}
           {(input.descontos.length > 0 || input.acrescimos.length > 0 || input.periodosBeneficioVantajoso.length > 0) && (
             <Banner tone="info">
-              O cálculo traz {input.descontos.length} desconto(s), {input.acrescimos.length} acréscimo(s) e {input.periodosBeneficioVantajoso.length} período(s) de benefício mais vantajoso vindos do arquivo da Fábrica. Eles seguem no envio; para revisá-los, reabra o cálculo na Fábrica pelo permalink.
+              O arquivo da Fábrica trouxe {input.descontos.length} desconto(s), {input.acrescimos.length} acréscimo(s) e {input.periodosBeneficioVantajoso.length} período(s) de benefício mais vantajoso. Eles seguem no cálculo; para revisá-los, reabra-o na Fábrica.
             </Banner>
           )}
         </fieldset>
@@ -278,7 +278,7 @@ function BenefitsEditor({ title, items, onChange, paid }: { title: string; items
   const setRmi = (i: number, value: Partial<Beneficio['dadosRmi']>) => set(i, { dadosRmi: { ...items[i].dadosRmi, ...value } });
   const setReaj = (i: number, value: Beneficio['dadosReajuste']) => set(i, { dadosReajuste: { ...items[i].dadosReajuste, ...value } });
   return (
-    <Card title={title} meta={paid ? 'Benefícios recebidos no período (administrativos ou por tutela), descontados das diferenças.' : 'O benefício que a parte deveria ter recebido.'}>
+    <Card title={title} meta={paid ? 'Administrativos ou por tutela, recebidos no período.' : undefined}>
       <div className="space-y-4">
         {items.map((b, i) => {
           const r = b.dadosReajuste;
@@ -520,7 +520,7 @@ function CauseResult({ editor }: { editor: RgpsEditor<ArrearsInput> }) {
   const r = d.result as { situacao?: string; valor?: number; limite?: number; excedente?: number; motivoNaoApurada?: string };
   const tone = r.situacao === 'acima' ? 'warning' : r.situacao === 'indisponivel' ? 'neutral' : 'success';
   return (
-    <Card title="Valor da causa" meta="Parcelas vencidas até o ajuizamento, atualizadas, mais doze vincendas (CPC, art. 292, §§ 1º e 2º), comparadas a 60 salários mínimos na data do protocolo.">
+    <Card title="Valor da causa" meta="Vencidas até o ajuizamento, atualizadas, mais 12 vincendas (CPC, art. 292, §§ 1º e 2º).">
       <div className="space-y-2">
         <Badge tone={tone}>{VALOR_CAUSA_SITUACAO[r.situacao ?? 'indisponivel'] ?? r.situacao}</Badge>
         {r.situacao !== 'indisponivel' ? (

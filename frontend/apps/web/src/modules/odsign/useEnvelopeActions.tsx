@@ -25,13 +25,13 @@ const active = (e: EnvelopeItem) => !e.deletedAt;
 function deleteCopy(e: EnvelopeItem): { title: string; message: string; warning: string } {
   const message = `“${e.subject}” sai da lista, do contato e do processo vinculados e vai para os Excluídos, de onde pode voltar.`;
   if (e.status === 'created') {
-    return { title: 'Excluir o rascunho?', message, warning: 'Na conta ODSign, o rascunho continua em Rascunhos: ele não sai para ninguém nem conta no limite mensal. Para tirá-lo de lá, elimine-o no app do ODSign.' };
+    return { title: 'Excluir o rascunho?', message, warning: 'Na conta ODSign, o rascunho continua em Rascunhos.' };
   }
   if (e.status === 'completed') {
     const kept = e.signedDocumentId ? ', e o documento já guardado nos documentos do Orvya continua lá' : '';
     return { title: 'Excluir o envelope concluído?', message, warning: `Na conta ODSign, o envelope e o documento assinado continuam guardados${kept}.` };
   }
-  return { title: 'Excluir o envelope?', message, warning: 'Na conta ODSign, o envelope continua como está: o ODSign não exclui envelopes pela integração. Para tirá-lo de lá, elimine-o no app do ODSign.' };
+  return { title: 'Excluir o envelope?', message, warning: 'Na conta ODSign, o envelope continua como está.' };
 }
 
 export interface PrimaryAction {
@@ -139,7 +139,7 @@ export function useEnvelopeActions({ connected, onChanged, onDeleted }: { connec
     const id = toast.loading('Restaurando o envelope…');
     try {
       const data = await api.post<EnvelopeDetail>(`/odsign/envelopes/${e.id}/restore`);
-      toast.success('Envelope restaurado.', { id, description: 'Ele volta para a lista, o contato e o processo vinculados.' });
+      toast.success('Envelope restaurado.', { id });
       refresh(data);
     } catch (error) {
       toast.error(errorMessage(error), { id });
@@ -224,7 +224,7 @@ export function useEnvelopeActions({ connected, onChanged, onDeleted }: { connec
     },
     {
       label: 'Excluir envelopes', danger: true, when: (e) => canDelete(e) && !voidable(e.status), run: (e) => api.del(`/odsign/envelopes/${e.id}`),
-      confirmation: 'Os envelopes saem da lista, dos contatos e dos processos e vão para os Excluídos, de onde podem voltar. Na conta ODSign, eles continuam como estão: o ODSign não exclui envelopes pela integração. Envelopes em curso não são excluídos: anule antes.',
+      confirmation: 'Os envelopes vão para os Excluídos, de onde podem voltar; na conta ODSign, continuam como estão. Os em curso ficam de fora: anule antes.',
     },
     { label: 'Restaurar envelopes', when: (e) => !perms.readOnly && !active(e), run: (e) => api.post(`/odsign/envelopes/${e.id}/restore`) },
   ];

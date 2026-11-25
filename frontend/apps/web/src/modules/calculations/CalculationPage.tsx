@@ -287,7 +287,7 @@ export default function CalculationPage() {
         }
       />
       <div className="stack">
-        {editor.remoteChanged && <Banner tone="warning">O cálculo foi atualizado em outra sessão. Suas alterações locais foram preservadas; confira a versão atual antes de salvar.</Banner>}
+        {editor.remoteChanged && <Banner tone="warning">O cálculo mudou em outra sessão. Suas alterações foram mantidas; confira antes de salvar.</Banner>}
         {error && (
           <Banner tone="danger">
             <span className="whitespace-pre-line">{error}</span>
@@ -295,7 +295,7 @@ export default function CalculationPage() {
         )}
         {detail.data?.status === 'STALE' && (
           <Banner tone="warning">
-            Os índices utilizados foram revisados. O resultado salvo permanece disponível; recalcule para usar as séries atuais.
+            Os índices foram revisados. Recalcule para usar as séries atuais.
           </Banner>
         )}
         <fieldset disabled={!editable || busy} className="stack m-0 min-w-0 border-0 p-0">
@@ -341,7 +341,7 @@ function CalculationDataCard({ input, change, matter, onMatterChange, contact, o
         ? (selected.unavailableReason ?? undefined)
         : selected?.coveredThrough
           ? `Série disponível até ${date(selected.coveredThrough)}`
-          : 'Série ainda sem cobertura. Consulte a atualização no painel.';
+          : 'Série ainda sem cobertura.';
   const indexOptions = INDEX_CODES.map((value) => {
     // Índice sem fonte (IPC-IBGE): indisponível na escolha; um cálculo que já o usa continua exibindo-o.
     const unavailable = indices?.find((i) => i.code === value)?.available === false;
@@ -557,7 +557,7 @@ function InstallmentsCard({ input, change }: SectionProps) {
       items: Array.from({ length: count }, (_, i) => ({ ...first, seq: i + 1, date: plusMonthsClamped(first.date!, i) })),
     });
   return (
-    <Card title="Parcelas, pagamentos e custas" meta="Use valores negativos para pagamentos e abatimentos. Custas recebem apenas correção monetária.">
+    <Card title="Parcelas, pagamentos e custas" meta="Pagamentos e abatimentos em valor negativo. Custas só têm correção monetária.">
       <div className="max-w-full overflow-auto">
         {/* No celular cada parcela vira um cartão com os campos em duas colunas (a grade de ~990 px rolava na horizontal). */}
         <TableSurface compact className="md:[&_input]:min-w-[140px] md:[&_select]:min-w-[140px] max-md:block max-md:[&_tbody]:grid max-md:[&_tbody]:gap-3 max-md:[&_thead]:sr-only" caption="Parcelas do cálculo">

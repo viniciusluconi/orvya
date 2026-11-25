@@ -67,7 +67,7 @@ function tidyMenu(items: MenuItem[]) {
 }
 
 export const DELETE_MATTER_MESSAGE =
-  'Esta operação irá excluir o processo, prazos e audiências vinculados e todas informações relacionadas. Os participantes das atividades do Orvya serão notificados sobre a exclusão. Contatos e atendimentos serão mantidos, documentos e processos apensados a este processo serão desvinculados. Ao fazer esta operação ela não poderá ser desfeita. Confirma a operação?';
+  'Esta operação irá excluir o processo, prazos e audiências vinculados e as demais informações dele. Os participantes das atividades serão avisados. Contatos e atendimentos serão mantidos; documentos e processos apensados serão desvinculados. Não é possível desfazer.';
 
 /** Detalhe do processo (doc 01 §3.8, screenshots 21–23). */
 export default function MatterDetailPage() {
@@ -235,7 +235,7 @@ export default function MatterDetailPage() {
   const linkCourt = async () => {
     const ok = await confirm({
       title: 'Vincular ao tribunal',
-      message: 'O Orvya passará a buscar automaticamente os andamentos deste processo. O mesmo número CNJ compartilha uma vaga no escritório; números diferentes precisam de outra vaga.',
+      message: 'Os andamentos deste processo passam a ser buscados automaticamente. O monitoramento usa uma vaga por CNJ distinto.',
       confirmLabel: 'Vincular',
     });
     if (ok) {

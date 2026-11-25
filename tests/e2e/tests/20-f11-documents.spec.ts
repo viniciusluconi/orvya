@@ -34,7 +34,7 @@ test.describe('F-11 Documentos', () => {
     const rows = page.getByRole('row').filter({ hasText: `Docs do cliente ${sfx}` });
     await expect(rows).toHaveCount(2);
     // O contador surge com o filtro aplicado e desloca as linhas: só depois disso o hover é estável.
-    await expect(page.getByText('2 documento(s)', { exact: true })).toBeVisible();
+    await expect(page.getByText('2 documentos', { exact: true })).toBeVisible();
     const list = await a.get(`/documents?q=${encodeURIComponent(`Docs do cliente ${sfx}`)}`);
     const items = (list.items ?? list) as { id: string; fileName: string }[];
     const row = rows.filter({ hasText: `contrato-${sfx}.txt` });
@@ -69,7 +69,7 @@ test.describe('F-11 Documentos', () => {
     await (await openPageSearch(page, 'Buscar documentos')).fill(`Link externo ${sfx}`);
     const row = page.getByRole('row').filter({ hasText: `Link externo ${sfx}` });
     await expect(row).toBeVisible();
-    await expect(page.getByText('1 documento(s)', { exact: true })).toBeVisible();
+    await expect(page.getByText('1 documento', { exact: true })).toBeVisible();
     await row.hover();
     const button = row.getByRole('button', { name: 'Abrir link' });
     await button.focus();

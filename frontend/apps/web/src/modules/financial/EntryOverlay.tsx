@@ -98,8 +98,8 @@ export function EntryViewModal({ id, onClose, readOnly = false }: { id: string; 
           <Meta label={entry.direction === 'IN' ? 'Recebida de' : 'Paga para'}>{entry.counterpart?.name ?? '—'}</Meta>
           <Meta label="Conta">{entry.account.name}</Meta>
           <Meta label="Tipo">{entry.isTransfer ? 'Transferência' : kinds[entry.kind] ?? entry.kind}</Meta>
-          <Meta label="Classificação">{entry.category.name}</Meta>
-          <Meta label="Centro de custo">{entry.costCenter?.name ?? 'Nenhum'}</Meta>
+          <Meta label="Categoria">{entry.category.name}</Meta>
+          <Meta label="Centro de custo">{entry.costCenter?.name ?? '—'}</Meta>
           {entry.documentNumber && <Meta label="Número do documento">{entry.documentNumber}</Meta>}
           {entry.matter && <Meta label="Processo"><Link to={`/app/matters/${entry.matter.id}`}>{entry.matter.title}</Link></Meta>}
           {entry.bill && <Meta label="Fatura">Nº {entry.bill.number}</Meta>}

@@ -135,11 +135,11 @@ export function AssignModal({ publication, onClose, onDone, title = 'Adicionar a
             <strong>Atividades sugeridas</strong>
           </div>
           {sug.isError && <ErrorCard title="A análise falhou; revise as atividades manualmente" error={sug.error} />}
-          {!analysisRequested && rows === null ? <div className="stack-sm"><p>A análise identifica prazos ("prazo de N dias") e datas mencionadas no texto. Nenhuma análise é iniciada ao abrir este formulário.</p><div className="flex flex-wrap items-center gap-2"><Button onClick={() => setAnalysisRequested(true)}>Analisar publicação</Button><Button variant="outline" onClick={() => setRows([])}>Revisar atividades manualmente</Button></div></div> : rows === null && !sug.isError ? (
+          {!analysisRequested && rows === null ? <div className="stack-sm"><p>A análise busca prazos e datas no texto da publicação.</p><div className="flex flex-wrap items-center gap-2"><Button onClick={() => setAnalysisRequested(true)}>Analisar publicação</Button><Button variant="outline" onClick={() => setRows([])}>Revisar atividades manualmente</Button></div></div> : rows === null && !sug.isError ? (
             <Skeleton count={2} height={40} />
           ) : (
             <>
-              {rows?.length === 0 && !sug.isError && analysisRequested && <p className="text-sm text-muted-foreground">Nenhum prazo ou audiência identificado automaticamente. Adicione as atividades manualmente, se necessário.</p>}
+              {rows?.length === 0 && !sug.isError && analysisRequested && <p className="text-sm text-muted-foreground">Nenhum prazo ou audiência encontrado no texto.</p>}
               {(rows ?? []).map((r, i) => {
                 const timed = r.type === 'HEARING' || r.type === 'EVENT';
                 return (
@@ -181,7 +181,7 @@ export function AssignModal({ publication, onClose, onDone, title = 'Adicionar a
           )}
         </div>
         {perms.feature('workflows') && (
-          <Field label="Aplicar workflow" hint="As atividades do workflow são calculadas a partir da data da primeira atividade (ou da publicação).">
+          <Field label="Aplicar workflow" hint="As datas partem da primeira atividade (ou da publicação).">
             {workflows.isError && <ErrorCard error={workflows.error} onRetry={() => workflows.refetch()} />}
             <Select placeholder="Nenhum" options={[{ value: '', label: 'Nenhum' }, ...(workflows.data ?? []).map((w) => ({ value: w.id, label: `${w.title} (${w.stepCount} atividades)` }))]} value={workflowId} onChange={(e) => setWorkflowId(e.target.value)} />
           </Field>

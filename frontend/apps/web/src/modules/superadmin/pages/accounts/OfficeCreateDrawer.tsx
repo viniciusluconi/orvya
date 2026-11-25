@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { z } from 'zod';
-import { Banner, Button, Disclosure, Field, MaskedInput, Modal, RadioGroup, Select, TextInput, Textarea, useDraftGuard, useToast } from '@orvya/ui';
+import { Banner, Disclosure, Field, MaskedInput, Modal, ModalActions, RadioGroup, Select, TextInput, Textarea, useDraftGuard, useToast } from '@orvya/ui';
 import { tenantCreateSchema } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { applyApiErrors, fieldError, onInvalid } from '@/lib/forms';
@@ -77,12 +77,8 @@ export function OfficeCreateDrawer({ open, onClose }: { open: boolean; onClose: 
       onClose={close}
       title="Novo escritório"
       placement="drawer" size="medium"
-      footer={
-        <>
-          <Button variant="outline" onClick={close} disabled={m.isPending}>Cancelar</Button>
-          <Button type="submit" form={formId} loading={m.isPending} disabled={!perms.canWrite}>{mode === 'PAID' ? 'Criar e enviar cobrança' : 'Criar escritório'}</Button>
-        </>
-      }
+      footer={<ModalActions onCancel={close} cancelDisabled={m.isPending} form={formId} loading={m.isPending} disabled={!perms.canWrite}
+        confirmLabel={mode === 'PAID' ? 'Criar e enviar cobrança' : 'Criar escritório'} />}
     >
       <form id={formId} className="space-y-5" onSubmit={handleSubmit((v) => m.mutate(v), onInvalid(toast))}>
         <fieldset className="m-0 space-y-4 border-0 p-0">
@@ -104,7 +100,7 @@ export function OfficeCreateDrawer({ open, onClose }: { open: boolean; onClose: 
             { value: 'COMPLIMENTARY', label: 'Cortesia, sem cobrança', disabled: !perms.canBilling },
             { value: 'PAID', label: `Criar e enviar cobrança${billing.data?.mode === 'SIMULATED' ? ' (ambiente de testes)' : ''}`, disabled: !perms.canBilling || billing.data?.mode === 'DISCONNECTED' || !billing.data },
           ]} />} />
-          {billing.data?.mode === 'DISCONNECTED' && <p className="m-0 text-sm text-muted-foreground">Cobrança não configurada. Conecte o Asaas da plataforma em Integrações para emitir.</p>}
+          {billing.data?.mode === 'DISCONNECTED' && <p className="m-0 text-sm text-muted-foreground">Cobrança não configurada: conecte o Asaas em Integrações.</p>}
           {mode === 'PAID' && <Field label="CPF/CNPJ para cobrança" required error={fieldError(errors, 'document')}><Controller control={control} name="document" render={({ field }) => <MaskedInput mask="cpfCnpj" aria-label="CPF/CNPJ" value={field.value ?? ''} onChange={field.onChange} />} /></Field>}
         </fieldset>
         <Disclosure keepMounted title="Dados adicionais e exceção do teste grátis">

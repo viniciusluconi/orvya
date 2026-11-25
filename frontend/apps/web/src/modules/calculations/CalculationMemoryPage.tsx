@@ -77,14 +77,14 @@ export default function CalculationMemoryPage() {
       />
       {detail.data.status === 'STALE' && (
         <Banner tone="warning">
-          Os índices utilizados foram revisados. Esta memória permanece disponível; edite o cálculo e use “Salvar e calcular” para usar as séries atuais.
+          Os índices foram revisados. Para usar as séries atuais, edite o cálculo e use “Salvar e calcular”.
         </Banner>
       )}
       {!sheet ? (
         <EmptyState
           illustration="calculations"
           title="Este cálculo ainda não foi calculado"
-          description="Abra o cálculo e use “Salvar e calcular” para gerar a memória."
+          description="Use “Salvar e calcular” no cálculo para gerar a memória."
           action={<Button onClick={edit}>Editar cálculo</Button>}
         />
       ) : (

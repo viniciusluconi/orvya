@@ -77,7 +77,7 @@ export default function UtilitiesPage() {
       <div className="stack mt-5">
         {tool === 'tempo-especial' && <SpecialTime />}
         {tool === 'calculadoras' && <div className="grid gap-5 xl:grid-cols-2"><TimeSum /><Converter /><PrescriptionInterval /></div>}
-        {tool === 'simuladores' && <><Banner tone="warning">Os simuladores são aproximativos, dependem dos dados informados, não fazem análise exaustiva de direitos ou valores e não substituem as calculadoras completas.</Banner><TcSimulator /><RmaSimulator /></>}
+        {tool === 'simuladores' && <><Banner tone="warning">Simulação aproximada: não substitui as calculadoras completas.</Banner><TcSimulator /><RmaSimulator /></>}
         {tool === 'segmentador' && <PdfSplitter />}
         {tool === 'extrator' && <PatternExtractor />}
       </div>
@@ -129,7 +129,7 @@ function SpecialTime() {
   });
   if (integration.data && !active) return <Banner tone="warning">{integration.data.message ?? 'A pesquisa de tempo especial depende da integração com a Fábrica de Cálculos.'}</Banner>;
   return (
-    <Card title="Enquadramento de tempo especial" meta="A busca apenas localiza trechos normativos dos Decretos 53.831/1964, 83.080/1979, 2.172/1997 e 3.048/1999. O enquadramento depende da análise do caso concreto.">
+    <Card title="Enquadramento de tempo especial" meta="O enquadramento depende do caso concreto.">
       <div className="space-y-4">
         <SearchField inputLabel="Pesquisar agente nocivo, atividade ou código" value={term} onClear={() => { setTerm(''); setApplied(''); setPage(1); }} onChange={(v) => { setTerm(v); clearTimeout(timer.current); timer.current = setTimeout(() => { setApplied(v.trim()); setPage(1); }, 400); }} />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -139,7 +139,7 @@ function SpecialTime() {
         </div>
         <Segmented ariaLabel="Tipo de enquadramento" value={type} onChange={(v) => { setType(v); setPage(1); }} options={[{ value: '', label: 'Todos' }, { value: 'AGENTE_NOCIVO', label: 'Agentes nocivos' }, { value: 'CATEGORIA_PROFISSIONAL', label: 'Categorias profissionais' }]} />
         {q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : !q.data ? <Skeleton count={4} height={64} /> : q.data.items.length === 0 ? (
-          <EmptyState compact illustration="filter" title="Nenhum trecho encontrado" description="Tente outro termo ou outros decretos." />
+          <EmptyState compact illustration="filter" title="Nenhum trecho encontrado" />
         ) : (
           <>
             <p className="m-0 text-sm text-muted-foreground">{q.data.page.count} {q.data.page.count === 1 ? 'trecho' : 'trechos'}{q.data.items[0]?.termoCorrigido ? ` · pesquisado como "${q.data.items[0].termoCorrigido}"` : ''}</p>
@@ -214,7 +214,7 @@ function TimeSum() {
   };
   const live = parsed?.ok ? parsed.days : history[0]?.days ?? 0;
   return (
-    <Card title="Soma de tempo" meta="Digite tempos (3a 5m 3d) e intervalos (01/03/1990 a 01/04/1990). Ano de 360 dias e mês de 30; intervalos pelo DIAS360 do Excel.">
+    <Card title="Soma de tempo" meta="Ex.: 3a 5m 3d ou 01/03/1990 a 01/04/1990. Ano de 360 dias e mês de 30 (DIAS360).">
       {/* Largura da calculadora da Fábrica: com 5 colunas, cada botão fica em ~70×36 px (2:1). */}
       <div className="max-w-sm space-y-3">
         <Field label="Expressão" htmlFor="rgps-soma" error={error || undefined}>
@@ -235,7 +235,7 @@ function TimeSum() {
               <li key={i} className="flex flex-wrap justify-between gap-2"><span className="text-muted-foreground">{h.expr}</span><span className="tabular-nums">= {h.result} · {formatDayCount(h.days)}</span></li>
             ))}
           </ul>
-        ) : <p className="m-0 text-sm text-muted-foreground">O histórico dos cálculos aparecerá aqui.</p>}
+        ) : null}
       </div>
     </Card>
   );
@@ -253,7 +253,7 @@ function Converter() {
   const converted = convertDays(days, factor);
   const digits = (v: string) => v.replace(/\D/g, '').slice(0, 5);
   return (
-    <Card title="Conversor especial" meta="Conversão aritmética entre tempo comum e especial: fator com duas casas e dias convertidos truncados." action={<CopyButton iconOnly label="Copiar resultado" text={`${formatDuration(converted, 'full')} (${formatDayCount(converted)})`} />}>
+    <Card title="Conversor especial" meta="Fator com duas casas; dias convertidos truncados." action={<CopyButton iconOnly label="Copiar resultado" text={`${formatDuration(converted, 'full')} (${formatDayCount(converted)})`} />}>
       <FormStack>
         <FormRow cols={3}>
           <Field label="Origem" htmlFor="rgps-conv-de"><Select id="rgps-conv-de" value={from} onChange={(e) => setFrom(e.target.value as CountKind)} options={COUNT_KINDS} /></Field>
@@ -293,7 +293,7 @@ function PrescriptionInterval() {
     ? prescription({ months: Number(months), firstDue, lastDue, filing, interruption: interruption ? { date: interruption, effect } : null, suspension: suspensionStart ? { start: suspensionStart, end: suspensionEnd } : null })
     : null;
   return (
-    <Card title="Prescrição e intervalo" meta="Intervalos entre datas e prescrição de parcelas sucessivas, sem calcular valores, decadência nem prescrição do fundo de direito." wrapperClassName="xl:col-span-2">
+    <Card title="Prescrição e intervalo" meta="Não calcula valores, decadência nem prescrição do fundo de direito." wrapperClassName="xl:col-span-2">
       <div className="space-y-4">
         <Segmented ariaLabel="Ferramenta" value={mode} onChange={setMode} options={[{ value: 'intervalo', label: 'Intervalo' }, { value: 'prescricao', label: 'Prescrição' }]} />
         {mode === 'intervalo' ? (
@@ -363,7 +363,7 @@ function TcSimulator() {
   const filled = periods.filter((p) => p.start || p.end);
   const result = sex && birth && filled.length ? simulateTc({ sex, birth, target, until, periods: filled }, todayIso()) : null;
   return (
-    <Card title="Simulador TC" meta="Contagem rápida de tempo e carência a partir dos períodos, do sexo e do nascimento. Para a análise completa de benefícios e RMI, use RGPS Benefícios.">
+    <Card title="Simulador TC" meta="Tempo e carência. Para benefícios e RMI, use RGPS Benefícios.">
       <div className="space-y-4">
         <FormRow cols={4}>
           <Field label="Sexo" required htmlFor="rgps-tc-sexo"><Select id="rgps-tc-sexo" value={sex} placeholder="Escolha" onChange={(e) => setSex(e.target.value as Sex)} options={[{ value: 'F', label: 'Feminino' }, { value: 'M', label: 'Masculino' }]} /></Field>
@@ -437,9 +437,9 @@ function RmaSimulator() {
     }
   };
   return (
-    <Card title="Simulador RMA" meta="Evolução da renda pelos reajustes anuais (tabelas públicas da Fábrica de Cálculos): proporcional no primeiro reajuste, integral nos seguintes, com piso e teto. Sem IRT e sem revisões.">
+    <Card title="Simulador RMA" meta="Reajustes anuais (o primeiro proporcional), com piso e teto. Sem IRT e revisões.">
       <div className="space-y-4">
-        {integration.data && !integration.data.tables && <Banner tone="warning">As tabelas de reajuste vêm da Fábrica de Cálculos, e a integração ainda não foi ligada pela plataforma.</Banner>}
+        {integration.data && !integration.data.tables && <Banner tone="warning">Tabelas de reajuste indisponíveis: a integração com a Fábrica de Cálculos está desligada.</Banner>}
         <FormRow cols={4}>
           <Field label="DIB" required htmlFor="rgps-rma-dib"><DateInput id="rgps-rma-dib" value={dib} onChange={setDib} /></Field>
           <Field label="Renda mensal inicial" required htmlFor="rgps-rma-rmi"><MoneyInput id="rgps-rma-rmi" value={rmi} onChange={setRmi} /></Field>
@@ -514,14 +514,14 @@ function PdfSplitter() {
     }
   };
   return (
-    <Card title="Segmentador PDF" meta="Separe documentos extensos (como a cópia do processo administrativo) em intervalos de páginas. O arquivo é processado no Orvya e não é enviado à Fábrica.">
+    <Card title="Segmentador PDF" meta="O arquivo não é enviado à Fábrica.">
       <FormStack>
         <div className="flex flex-wrap items-center gap-2">
           <input ref={input} type="file" accept="application/pdf,.pdf" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { setFile(e.target.files?.[0] ?? null); e.target.value = ''; }} />
           <Button type="button" variant="outline" icon={<Icon name="upload_file" />} onClick={() => input.current?.click()}>{file ? 'Trocar PDF' : 'Selecionar PDF'}</Button>
           {file && <span className="min-w-0 text-sm [overflow-wrap:anywhere]">{file.name} · {(file.size / 1024 / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB</span>}
         </div>
-        <Field label="Intervalos de páginas" htmlFor="rgps-split-ranges" hint="Separe por vírgula. Ex.: 1-3, 4, 5-12. Um intervalo gera um PDF; vários, um arquivo ZIP.">
+        <Field label="Intervalos de páginas" htmlFor="rgps-split-ranges" hint="Um intervalo gera um PDF; vários, um ZIP.">
           <TextInput id="rgps-split-ranges" value={ranges} onChange={(e) => setRanges(e.target.value)} placeholder="1-3, 4, 5-12" />
         </Field>
         <div><Button icon={<Icon name="layers" />} loading={busy} disabled={busy} onClick={() => void run()}>Gerar segmentos</Button></div>
@@ -565,7 +565,7 @@ function PatternExtractor() {
     return { matches: unique ? [...new Set(found)] : found, error: '' };
   }, [pattern, custom, text, unique]);
   return (
-    <Card title="Extrator de padrões" meta="Localiza números de benefício, CPF, CNPJ, NIT, processos, datas, competências e valores num texto colado. Confira o resultado antes de usá-lo numa calculadora.">
+    <Card title="Extrator de padrões">
       <FormStack>
         <FormRow cols={2}>
           <Field label="Padrão" htmlFor="rgps-regex-padrao">

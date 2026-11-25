@@ -19,7 +19,7 @@ test.describe('F-10 Atendimentos', () => {
     await pickIn(page, dlg.getByPlaceholder('Digite o nome do cliente'), `Cliente Atend ${sfx}`);
     await expect(dlg.getByText(`Cliente Atend ${sfx}`)).toBeVisible();
     await dlg.locator('#c-subject').fill(`Consulta trabalhista ${sfx}`);
-    await dlg.getByRole('textbox', { name: '1º registro do atendimento' }).fill(`Primeiro contato ${sfx}`);
+    await dlg.getByRole('textbox', { name: 'Primeiro registro' }).fill(`Primeiro contato ${sfx}`);
     await dlg.getByRole('button', { name: 'Salvar' }).click();
     await expectToastText(page, 'O atendimento foi adicionado.');
     await expect(page).toHaveURL(/\/app\/consultations\/[^/]+$/);

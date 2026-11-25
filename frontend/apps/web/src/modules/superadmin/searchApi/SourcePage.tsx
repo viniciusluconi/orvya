@@ -31,7 +31,7 @@ const sources: Record<string, { kind: SearchApiSource; title: string; descriptio
     kind: 'DATAJUD',
     title: 'DataJud',
     description:
-      'API pública do CNJ que complementa a capa e o histórico (sem as partes). Os dados podem estar atrasados: a data da carga não comprova a atualização dos andamentos.',
+      'API pública do CNJ que complementa a capa e o histórico (sem as partes). Os dados podem estar atrasados.',
     docs: 'https://datajud-wiki.cnj.jus.br/api-publica/',
   },
   djen: {
@@ -45,7 +45,7 @@ const sources: Record<string, { kind: SearchApiSource; title: string; descriptio
     kind: 'CNJ_DAILY_LIST',
     title: 'Lista diária do CNJ',
     description:
-      'Lê os arquivos oficiais em fluxo contínuo e identifica alterações nos processos monitorados. A rotina horária recupera arquivos com falha.',
+      'Identifica alterações nos processos monitorados pelos arquivos oficiais.',
     docs: 'https://api-processo-integracao.data-lake.pdpj.jus.br/processo-api/v2/api-docs',
   },
 };

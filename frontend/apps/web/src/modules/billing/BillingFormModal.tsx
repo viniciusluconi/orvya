@@ -222,11 +222,27 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
       size={kind === 'HONORARY_SUCCESS' ? undefined : 'xwide'}
       footer={<ModalActions onCancel={requestClose} confirmLabel="Salvar" onConfirm={submit} loading={save.isPending} disabled={!!editId && !existing.data} />}
     ><FormErrorSummary errors={errors} />
-      {attachmentPending && <Banner tone="warning">Os dados da despesa foram salvos. O envio dos anexos falhou. Salvar tenta novamente os anexos e grava somente os dados que você alterar.</Banner>}
+      {attachmentPending && <Banner tone="warning">Os dados da despesa foram salvos, mas o envio dos anexos falhou. Salvar tenta enviar os anexos de novo.</Banner>}
       {editId && existing.isError ? <ErrorCard error={existing.error} onRetry={() => existing.refetch()} /> : editId && existing.isLoading ? (
         <Spinner />
       ) : (
         <div className="stack-sm">
+          {/* Ordem de preenchimento: tipo da despesa, a quem se refere (processo, cliente, responsável) e os valores. */}
+          {kind === 'EXPENSE' && (
+            <Segmented value={expKind} onChange={setExpKind} ariaLabel="Tipo de despesa" options={[{ value: 'CLIENT_EXPENSE', label: 'Despesa' }, { value: 'ADVANCE', label: 'Adiantamento' }]} />
+          )}
+          <div className="grid-2">
+            <LinkFields
+              link={link}
+              onLink={setLink}
+              client={client}
+              onClient={setClient}
+              responsible={responsible}
+              onResponsible={setResponsible}
+              errors={errors}
+              linkRequired={kind === 'HONORARY' || kind === 'HONORARY_SUCCESS'}
+            />
+          </div>
           {kind === 'HONORARY' && (
             <>
               {hon.map((r, i) => (
@@ -234,7 +250,7 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
                   <Field label="Vencimento" required error={rowErr(i, 'dueDate')}>
                     <DateInput value={r.dueDate} onChange={(v) => setHon(hon.map((x, j) => (j === i ? { ...x, dueDate: v } : x)))} invalid={!!rowErr(i, 'dueDate')} aria-label={`Vencimento linha ${i + 1}`} />
                   </Field>
-                  <Field label="Valor/Valor com desc." required error={rowErr(i, 'value')}>
+                  <Field label="Valor" required error={rowErr(i, 'value')}>
                     <MoneyInput value={r.value} onChange={(v) => setHon(hon.map((x, j) => (j === i ? { ...x, value: v } : x)))} invalid={!!rowErr(i, 'value')} aria-label={`Valor linha ${i + 1}`} />
                   </Field>
                   <Field label="Descrição" required error={rowErr(i, 'description')}>
@@ -270,7 +286,6 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
 
           {kind === 'EXPENSE' && (
             <>
-              <Segmented value={expKind} onChange={setExpKind} ariaLabel="Tipo de despesa" options={[{ value: 'CLIENT_EXPENSE', label: 'Despesa' }, { value: 'ADVANCE', label: 'Adiantamento' }]} />
               {exp.map((r, i) => (
                 <div key={i} style={{ border: '1px solid var(--border)', padding: 'var(--space-4)' }} className="stack-sm">
                   <FormRow style={{ display: 'grid', gridTemplateColumns: '150px 150px minmax(0, 1fr) auto', gap: 'var(--space-3)', alignItems: 'end' }}>
@@ -303,19 +318,6 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
               {addControl(() => addRows(exp, setExp, emptyExp))}
             </>
           )}
-
-          <div className="grid-2" style={{ marginTop: 'var(--space-3)' }}>
-            <LinkFields
-              link={link}
-              onLink={setLink}
-              client={client}
-              onClient={setClient}
-              responsible={responsible}
-              onResponsible={setResponsible}
-              errors={errors}
-              linkRequired={kind === 'HONORARY' || kind === 'HONORARY_SUCCESS'}
-            />
-          </div>
         </div>
       )}
     </Modal>

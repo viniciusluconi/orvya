@@ -37,7 +37,7 @@ export default function ReportsPage() {
   const target = exportTarget(type, filters);
   const disabled = busy || dirty || badRange || !!selection || count.isFetching || count.isError || !count.data?.count;
   const customized = customFilterCount(type, effective(draft));
-  const pendingMessage = draftSelection || (badRange ? 'Revise as datas antes de aplicar os filtros.' : 'Aplique os filtros para atualizar a quantidade e liberar o arquivo.');
+  const pendingMessage = draftSelection || (badRange ? 'Revise as datas antes de aplicar os filtros.' : 'Aplique os filtros para atualizar o resultado.');
 
   const reset = () => {
     const value = defaults(type);
@@ -61,10 +61,8 @@ export default function ReportsPage() {
     <PageHeader title="Relatórios" />
     <ReportSelector type={type} reports={reports}>
       <section aria-labelledby="rp-title" className="min-w-0 rounded-lg border border-border bg-card">
-        <div className="border-b border-border p-4 md:p-5">
-          <h2 id="rp-title" className="m-0 font-heading text-base font-normal">{report.label}</h2>
-          <p className="mb-0 mt-1 text-sm text-muted-foreground">{report.description}</p>
-        </div>
+        {/* O relatório escolhido já aparece destacado na navegação ao lado: o título fica só para leitores de tela. */}
+        <h2 id="rp-title" className="sr-only">{report.label}</h2>
         <form onSubmit={event => { event.preventDefault(); if (!busy && !badRange && !draftSelection) setApplied(old => ({ ...old, [type]: draft })); }} className="p-4 md:p-5">
           <fieldset disabled={busy} className="m-0 min-w-0 space-y-5 border-0 p-0">
             <legend className="sr-only">Filtros de {report.label}</legend>
@@ -73,27 +71,28 @@ export default function ReportsPage() {
             <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
               <Button type="submit" variant={dirty ? 'default' : 'outline'} disabled={busy || badRange || !!draftSelection || !dirty} icon={<Icon name="filter_alt" />}>Aplicar filtros</Button>
               <Button type="button" variant="ghost" disabled={busy || (!dirty && customized === 0)} onClick={reset}>Restaurar padrão</Button>
-              {customized > 0 && <span className="text-xs text-muted-foreground sm:ml-auto">{customized} {customized === 1 ? 'filtro personalizado' : 'filtros personalizados'}</span>}
             </div>
           </fieldset>
         </form>
+        {/* Resultado e arquivos na mesma linha: a quantidade à esquerda, os botões à direita. */}
         <div className="space-y-4 rounded-b-lg border-t border-border bg-muted/30 p-4 md:p-5">
-          <div role="status" aria-live="polite" aria-atomic="true" className="min-w-0">
-            {dirty || selection ? <div className="flex items-start gap-2 text-sm">
-              <Icon name="info" size="md" className="shrink-0 text-muted-foreground" />
-              <div><p className="m-0 font-normal">{dirty ? 'Alterações pendentes' : 'Selecione os dados do relatório'}</p><p id="rp-export-hint" className="mb-0 mt-1 text-muted-foreground">{dirty ? pendingMessage : selection}</p></div>
-            </div> : count.isFetching ? <Spinner label="Consultando quantidade" /> : count.isError ? null : count.data?.count === 0 ? <div>
-              <p className="m-0 font-normal">Nenhum registro encontrado</p><p id="rp-export-hint" className="mb-0 mt-1 text-sm text-muted-foreground">Revise os filtros para encontrar registros.</p>
-            </div> : <div>
-              <p className="mb-1 mt-0 text-xs text-muted-foreground">Resultado dos filtros aplicados</p>
-              <p className="m-0 flex flex-wrap items-baseline gap-x-2"><span className="text-2xl font-semibold tabular-nums">{count.data?.count.toLocaleString('pt-BR') ?? '—'}</span><span className="text-sm text-muted-foreground">{count.data?.unit === 'meses' ? count.data.count === 1 ? 'mês no relatório' : 'meses no relatório' : count.data?.count === 1 ? 'registro no relatório' : 'registros no relatório'}</span></p>
-            </div>}
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div role="status" aria-live="polite" aria-atomic="true" className="min-w-0">
+              {dirty || selection ? <div className="flex items-start gap-2 text-sm">
+                <Icon name="info" size="md" className="shrink-0 text-muted-foreground" />
+                <div><p className="m-0 font-normal">{dirty ? 'Alterações pendentes' : 'Selecione os dados do relatório'}</p><p id="rp-export-hint" className="mb-0 mt-1 text-muted-foreground">{dirty ? pendingMessage : selection}</p></div>
+              </div> : count.isFetching ? <Spinner label="Consultando quantidade" /> : count.isError ? null : count.data?.count === 0 ? (
+                <p id="rp-export-hint" className="m-0 font-normal">Nenhum registro encontrado</p>
+              ) : (
+                <p className="m-0 flex flex-wrap items-baseline gap-x-2"><span className="text-2xl font-semibold tabular-nums">{count.data?.count.toLocaleString('pt-BR') ?? '—'}</span><span className="text-sm text-muted-foreground">{count.data?.unit === 'meses' ? count.data.count === 1 ? 'mês no relatório' : 'meses no relatório' : count.data?.count === 1 ? 'registro no relatório' : 'registros no relatório'}</span></p>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button disabled={disabled} loading={busy} aria-describedby={dirty || selection || count.data?.count === 0 ? 'rp-export-hint' : undefined} icon={<Icon name="description" />} onClick={() => void generate('pdf')}>Gerar PDF</Button>
+              {target && <Button variant="outline" disabled={disabled} icon={<Icon name="download" />} onClick={() => void generate('data')}>{target.name.endsWith('.csv') ? 'Exportar CSV' : 'Exportar planilha'}</Button>}
+            </div>
           </div>
           {!dirty && !selection && count.isError && <ErrorCard error={count.error} onRetry={() => count.refetch()} />}
-          <div className="flex flex-wrap gap-2">
-            <Button disabled={disabled} loading={busy} aria-describedby={dirty || selection || count.data?.count === 0 ? 'rp-export-hint' : undefined} icon={<Icon name="description" />} onClick={() => void generate('pdf')}>Gerar PDF</Button>
-            {target && <Button variant="outline" disabled={disabled} icon={<Icon name="download" />} onClick={() => void generate('data')}>{target.name.endsWith('.csv') ? 'Exportar CSV' : 'Exportar planilha'}</Button>}
-          </div>
         </div>
       </section>
     </ReportSelector>

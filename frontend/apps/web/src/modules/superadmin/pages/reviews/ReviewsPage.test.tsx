@@ -72,7 +72,6 @@ describe('revisões por IA, área própria do menu', () => {
     expect(names('Integrações')).toEqual(['E-mail', 'Login com Google']);
     expect(within(screen.getByRole('region', { name: 'Integrações' })).getByText('Nunca revisada')).toBeTruthy();
     // A IA é escolhida em cada revisão; as integrações de IA (OpenAI e Anthropic) ficam a um clique.
-    expect(screen.getByText(/o modelo e a força são escolhidos em cada revisão\./)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Configurar IA' }).getAttribute('href')).toBe('/superadmin/integrations');
     // A aba Alvos avisa quantos alvos precisam de atenção (não íntegro ou erro).
     expect(within(screen.getByRole('tablist', { name: 'Revisões por IA' })).getByRole('img', { name: '2 alvo(s) precisam de atenção' })).toBeTruthy();
@@ -98,10 +97,11 @@ describe('revisões por IA, área própria do menu', () => {
     const banner = await screen.findByText('Revisão em andamento: Financeiro do escritório');
     const modules = within(await screen.findByRole('region', { name: 'Módulos' }));
     const [financial, contacts] = modules.getAllByRole('button', { name: 'Revisar' });
-    expect((financial as HTMLButtonElement).disabled).toBe(true);
-    act(() => financial.parentElement!.focus());
+    // Desligado com motivo: o próprio botão recebe o foco e mostra a dica.
+    expect(financial.getAttribute('aria-disabled')).toBe('true');
+    act(() => financial.focus());
     expect((await screen.findByRole('tooltip')).textContent).toBe('Revisão em andamento');
-    act(() => contacts.parentElement!.focus());
+    act(() => contacts.focus());
     await waitFor(() => expect(screen.getByRole('tooltip').textContent).toBe('Outra revisão em andamento'));
     expect(within(screen.getByRole('tablist', { name: 'Revisões por IA' })).getByRole('img', { name: 'Revisão em andamento' })).toBeTruthy();
     fireEvent.click(within(banner.closest('[role="note"]')!).getByRole('button', { name: 'Acompanhar' }));
@@ -115,7 +115,7 @@ describe('revisões por IA, área própria do menu', () => {
     expect(within(banner).getByText('Revisão por IA indisponível')).toBeTruthy();
     expect(banner.compareDocumentPosition(screen.getByRole('tablist', { name: 'Revisões por IA' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const modules = within(await screen.findByRole('region', { name: 'Módulos' }));
-    expect(modules.getAllByRole('button', { name: 'Revisar' }).every((button) => (button as HTMLButtonElement).disabled)).toBe(true);
+    expect(modules.getAllByRole('button', { name: 'Revisar' }).every((button) => button.getAttribute('aria-disabled') === 'true')).toBe(true);
     expect(screen.getAllByText('Revisão por IA indisponível')).toHaveLength(1);
   });
 

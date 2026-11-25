@@ -33,7 +33,7 @@ function OtherDocuments() {
   const q = useQuery({ queryKey: ['portal', 'documents'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<PortalDocument[]>('/portal/documents', undefined, { signal }), enabled: available, retry: false });
   if (!q.data?.length) return null;
   return (
-    <Card title="Outros documentos" meta="Compartilhados pelo escritório sem ligação com um processo." wrapperClassName="mt-6">
+    <Card title="Outros documentos" meta="Sem ligação com um processo." wrapperClassName="mt-6">
       <ul className="m-0 flex list-none flex-col gap-4 p-0">
         {q.data.map((doc) => (
           <li key={doc.id} className="min-w-0 border-l-3 border-border dark:border-accent pl-3 [overflow-wrap:anywhere]">
@@ -54,13 +54,13 @@ export default function PortalMattersPage() {
   const q = useQuery({ queryKey: ['portal', 'matters'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<PortalMatter[]>('/portal/matters', undefined, { signal }) });
   return (
     <>
-      <PageHeader title="Meus processos" subtitle="Acompanhe o andamento dos seus processos com o escritório." />
+      <PageHeader title="Meus processos" />
       {q.isLoading ? (
         <Skeleton count={3} height={72} />
       ) : q.isError ? (
         <ErrorCard title="Não foi possível carregar seus processos." error={q.error} onRetry={() => q.refetch()} />
       ) : !q.data?.length ? (
-        <EmptyState illustration="matters" title="Nenhum processo disponível" description="Quando o escritório vincular processos ao seu cadastro, eles aparecerão aqui." />
+        <EmptyState illustration="matters" title="Nenhum processo disponível" description="Aparecem aqui quando o escritório vinculá-los ao seu cadastro." />
       ) : (
         <div className="flex flex-col gap-3">
           {q.data.map((m) => (

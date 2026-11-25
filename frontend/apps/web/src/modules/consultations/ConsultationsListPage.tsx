@@ -75,7 +75,7 @@ export default function ConsultationsListPage() {
       render: (c) => (
         <span className={titleCell}>
           <strong>{c.subject}</strong>
-          <Sub>{c.status === 'ACTIVE' ? 'Atendimento ativo' : `Encerrado em ${date(c.closedAt?.slice(0, 10))}`}{c.matter ? ` · ${c.matter.title}` : ''}</Sub>
+          <Sub>{c.status === 'ACTIVE' ? 'Ativo' : `Encerrado em ${date(c.closedAt?.slice(0, 10))}`}{c.matter ? ` · ${c.matter.title}` : ''}</Sub>
         </span>
       ),
     },
@@ -92,7 +92,7 @@ export default function ConsultationsListPage() {
         <EmptyState
           illustration="consultations"
           title="Agilize e organize seus atendimentos"
-          description="Registre conversas com seus clientes, adicione documentos e crie atividades de forma descomplicada."
+          description="Registre as conversas com clientes e vincule documentos e atividades."
           action={<Button icon={<Icon name="add" />} onClick={add}>Adicionar atendimento</Button>}
           learnMore={<a href="/app/support">Saiba mais sobre o módulo de atendimentos</a>}
         />

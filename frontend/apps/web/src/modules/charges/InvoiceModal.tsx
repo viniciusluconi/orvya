@@ -41,7 +41,7 @@ export function InvoiceModal({ accountId, charge, onClose, onSaved, review }: { 
             {v.invoice.pdfUrl && <Button variant="outline" size="sm" icon={<Icon name="download" />} onClick={() => window.open(v.invoice!.pdfUrl!, '_blank', 'noopener')}>Baixar PDF</Button>}
             {v.invoice.xmlUrl && <Button variant="outline" size="sm" icon={<Icon name="data_object" />} onClick={() => window.open(v.invoice!.xmlUrl!, '_blank', 'noopener')}>Baixar XML</Button>}
           </div>
-          {v.invoice.status === 'SCHEDULED' && <p className="m-0 text-sm text-muted-foreground">A nota será emitida pelo provedor na data agendada. Cancelamentos e alterações são feitos no painel do provedor.</p>}
+          {v.invoice.status === 'SCHEDULED' && <p className="m-0 text-sm text-muted-foreground">Cancelamentos e alterações são feitos no painel do provedor.</p>}
         </div>
       )}
     </Modal>
@@ -116,7 +116,7 @@ function InvoiceForm({ accountId, charge, view, onClose, onSaved, review }: { ac
     >
       <div className="flex flex-col gap-4">
         {review && <p className="m-0 text-sm text-muted-foreground">{review.label}</p>}
-        <Field label="Serviço municipal" required error={errors.municipalServiceName} htmlFor="nf-service" hint="Lista do cadastro fiscal da sua conta no provedor.">
+        <Field label="Serviço municipal" required error={errors.municipalServiceName} htmlFor="nf-service">
           <Autocomplete id="nf-service" value={service} onChange={(s) => (clear('municipalServiceName'), setService(s))} load={loadServices} placeholder="Busque pelo código ou nome do serviço" invalid={!!errors.municipalServiceName} />
         </Field>
         <Field label="Descrição dos serviços" required error={errors.serviceDescription} htmlFor="nf-desc">
@@ -129,7 +129,7 @@ function InvoiceForm({ accountId, charge, view, onClose, onSaved, review }: { ac
           <Field label="Deduções" error={errors.deductions} htmlFor="nf-ded" hint="Alteram apenas a base de cálculo do ISS.">
             <MoneyInput id="nf-ded" value={deductions} onChange={(v) => (clear('deductions'), setDeductions(v))} invalid={!!errors.deductions} />
           </Field>
-          <Field label="Data de emissão" required error={errors.effectiveDate}>
+          <Field label="Data de emissão" required error={errors.effectiveDate} hint="Com data futura, a nota fica agendada.">
             <DateInput value={effectiveDate} onChange={(v) => (clear('effectiveDate'), setEffectiveDate(v))} invalid={!!errors.effectiveDate} aria-label="Data de emissão" />
           </Field>
         </FormRow>
@@ -145,7 +145,6 @@ function InvoiceForm({ accountId, charge, view, onClose, onSaved, review }: { ac
         <Field label="Observações" error={errors.observations} htmlFor="nf-obs" counter={{ value: observations.length, max: 1000 }}>
           <Textarea id="nf-obs" rows={2} maxLength={1000} value={observations} onChange={(e) => (clear('observations'), setObservations(e.target.value))} />
         </Field>
-        <p className="m-0 text-sm text-muted-foreground">Com a data de hoje, o provedor emite a nota imediatamente; com data futura, ela fica agendada. As informações fiscais (inscrição municipal, certificado) devem estar configuradas na conta do provedor.</p>
       </div>
     </Modal>
   );

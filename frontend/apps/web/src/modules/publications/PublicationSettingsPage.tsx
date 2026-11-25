@@ -37,47 +37,41 @@ export default function PublicationSettingsPage() {
   const data = q.data;
   const full = !!data && data.used >= data.limit;
   const captureFailures = (data?.items ?? []).filter((r) => r.isActive && !!r.lastError).length;
+  const add = (
+    <Button onClick={() => setForm({ initial: null })} disabled={perms.readOnly || full}>
+      Cadastrar nome
+    </Button>
+  );
 
   return (
     <>
-      <PageHeader
-        title="Configurar publicações"
-        actions={
-          <Button onClick={() => setForm({ initial: null })} disabled={perms.readOnly || full}>
-            Cadastrar nome
-          </Button>
-        }
-      />
+      {/* Sem nomes, o botão fica só no estado vazio. */}
+      <PageHeader title="Configurar publicações" actions={data?.items.length ? add : undefined} />
       <div className="flex flex-col gap-5">
         {data && (
           <p className="muted" style={{ margin: 0 }}>
-            Você utiliza <strong>{data.used}</strong> de <strong>{data.limit}</strong> nomes de pesquisa disponíveis no seu plano.
+            <strong>{data.used}</strong> de <strong>{data.limit}</strong> nomes do plano em uso.
           </p>
         )}
         {data && data.limit === 0 && (
-          <Banner action={<Button onClick={() => navigate('/app/plan')}>Conhecer planos</Button>}>Seu plano não inclui nomes para pesquisa de publicações. Faça o upgrade para receber publicações automaticamente.</Banner>
+          <Banner action={<Button onClick={() => navigate('/app/plan')}>Conhecer planos</Button>}>Seu plano não inclui nomes para pesquisa de publicações.</Banner>
         )}
         {data && !data.provider.automatic && (
           <Banner tone="gray">
-            A captura automática nos diários oficiais depende de um provedor de publicações contratado pela plataforma. Enquanto isso, use <strong>Importar</strong> na tela de
-            Publicações para trazer arquivos CSV/JSON.
+            A captura automática ainda não está disponível. Use <strong>Importar</strong> em Publicações (CSV ou JSON).
           </Banner>
         )}
         {captureFailures > 0 && (
           <Banner tone="warning" title={captureFailures === 1 ? 'A última captura de publicações falhou para 1 nome' : `A última captura de publicações falhou para ${captureFailures} nomes`}>
-            O diário oficial não respondeu. O período será lido de novo na próxima rodada, sem perder publicações.
+            O diário oficial não respondeu. A próxima captura relê o período, sem perder publicações.
           </Banner>
         )}
         {q.isLoading ? null : !data?.items.length ? (
           <EmptyState
             illustration="publications"
             title="Você ainda não cadastrou nomes para receber publicações"
-            description="Cadastre o nome e a OAB que deseja acompanhar nos diários oficiais."
-            action={
-              <Button onClick={() => setForm({ initial: null })} disabled={perms.readOnly || full}>
-                Cadastrar nome
-              </Button>
-            }
+            description="Cadastre o nome e a OAB a acompanhar nos diários oficiais."
+            action={add}
           />
         ) : (
           <>

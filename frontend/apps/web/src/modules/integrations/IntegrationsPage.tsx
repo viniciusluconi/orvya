@@ -19,13 +19,13 @@ type Status = { tone: StatusTone; label: string } | null;
 const OFFICE = 'Do escritório';
 const PERSONAL = 'Pessoais';
 
-/** Título e descrição da integração escolhida, acima das configurações dela. */
-function Panel({ title, description, children }: { title: string; description: string; children: ReactNode }) {
+/** Título da integração escolhida (e uma frase, quando ajuda), acima das configurações dela. */
+function Panel({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="flex min-w-0 flex-col gap-4">
       <header className="flex min-w-0 flex-col gap-1">
         <h2 className="m-0 font-heading text-xl font-normal">{title}</h2>
-        <p className="m-0 max-w-[960px] text-sm [overflow-wrap:anywhere] text-muted-foreground">{description}</p>
+        {description && <p className="m-0 max-w-[960px] text-sm [overflow-wrap:anywhere] text-muted-foreground">{description}</p>}
       </header>
       {children}
     </section>
@@ -52,7 +52,7 @@ function ChargesPanel() {
         compact
         illustration="bank"
         title="Nenhuma conta financeira"
-        description="O credenciamento no Asaas ou na Efí Bank é feito em uma conta financeira. Cadastre a conta e volte aqui para credenciá-la."
+        description="O credenciamento é feito numa conta financeira."
         action={<Button onClick={() => navigate('/app/financial/settings')}>Cadastrar conta financeira</Button>}
       />
     );
@@ -126,31 +126,33 @@ export default function IntegrationsPage() {
   return (
     <>
       <AdminTabs active="integrations" />
-      <PageHeader title="Integrações" subtitle="Conecte o Orvya aos serviços que o escritório já usa e acompanhe a situação de cada conexão." />
+      {/* Abaixo das abas de Configurações o nome da aba não se repete; quem não as vê (sem acesso às configurações) fica com o título. */}
+      {!perms.can('admin.access') && <PageHeader title="Integrações" />}
       <SecondarySidebar<Item>
         ariaLabel="Integrações"
         items={items}
         value={active}
         renderLink={(entry, props, content) => <Link to={`/app/integrations/${entry.key}`} {...props}>{content}</Link>}
       >
+        {/* O menu já separa as do escritório das pessoais: os painéis não repetem "vale para toda a equipe". */}
         {active === 'odsign' && (
-          <Panel title="ODSign (assinatura eletrônica)" description="Envie documentos para assinatura com todas as formas de envio e de autenticação do ODSign, acompanhe cada destinatário, baixe o documento assinado e vincule os envelopes aos contatos e processos. Vale para toda a equipe.">
+          <Panel title="ODSign (assinatura eletrônica)">
             <OdsignSettings />
           </Panel>
         )}
         {active === 'cobrancas' && (
-          <Panel title="Cobranças (Asaas ou Efí Bank)" description="Emita boletos, Pix, carnês e cobranças por cartão a partir de uma conta financeira credenciada no provedor. Vale para toda a equipe.">
+          <Panel title="Cobranças (Asaas ou Efí Bank)">
             <ChargesPanel />
           </Panel>
         )}
         {active === 'agenda' && (
-          <Panel title="Agenda no seu calendário" description="Veja seus eventos, audiências e prazos no Google Agenda, Outlook ou Apple Calendar pelo feed iCal. As tarefas não entram no feed. A sincronização é somente leitura e o tempo de atualização depende do aplicativo. Vale só para a sua conta.">
+          <Panel title="Agenda no seu calendário" description="Eventos, audiências e prazos. As tarefas não entram.">
             <CalendarTab />
           </Panel>
         )}
         {active === 'google' && (
-          <Panel title="Conta Google" description={google?.email ? `Entre no Orvya com um clique usando ${google.email}. Vale só para a sua conta.` : 'Entre no Orvya com um clique usando sua conta Google, sem digitar senha. Vale só para a sua conta.'}>
-            <GoogleLinkCard />
+          <Panel title="Conta Google" description="Entre no Orvya com um clique.">
+            <GoogleLinkCard embedded />
           </Panel>
         )}
         <p className="m-0 flex items-center gap-2 text-sm text-muted-foreground">

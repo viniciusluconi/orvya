@@ -19,7 +19,7 @@ test.describe('F-14 Publicações', () => {
       await page.getByRole('button', { name: 'Cadastrar nome' }).click();
       const dlg = page.getByRole('dialog', { name: 'Adicionar pesquisa em diários oficiais' });
       await dlg.locator('#ps-name').fill(`Advogada Pesquisa ${sfx}`);
-      await dlg.getByText('Não, meu nome não é passível de ter homônimos').click();
+      await dlg.getByRole('radio', { name: 'Não', exact: true }).click();
       await dlg.locator('#ps-oab').fill('123456');
       await dlg.locator('#ps-uf').selectOption('SP');
       await dlg.getByText(me.user.name, { exact: true }).click();

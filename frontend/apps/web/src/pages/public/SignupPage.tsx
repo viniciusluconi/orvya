@@ -186,7 +186,6 @@ function DetailsStep({ email, initial, offer, onBack, onPending, onEmailRejected
       <StepCount current={2} total={3} />
       <div className="flex flex-col gap-2">
         <PageTitle display id="signup-title">Vamos começar!</PageTitle>
-        <p className={a.lead}>Vamos começar pelo básico. Insira suas informações abaixo.</p>
       </div>
       <form noValidate className="flex flex-col gap-5" onSubmit={(event) => {
         if (lock.current) { event.preventDefault(); return; }
@@ -277,7 +276,7 @@ function CodeStep({ pending, onPending, onRestart }: { pending: SignupChallenge;
       <StepCount current={3} total={3} />
       <div className="flex flex-col gap-2">
         <PageTitle display id="signup-title">Confirme seu e-mail</PageTitle>
-        <p className={a.lead}>Enviamos um código de 6 dígitos para <strong className="break-words text-foreground">{pending.email}</strong>. Digite-o para liberar o acesso ao Orvya. Confira também a caixa de spam.</p>
+        <p className={a.lead}>Enviamos um código de 6 dígitos para <strong className="break-words text-foreground">{pending.email}</strong>. Confira também a caixa de spam.</p>
       </div>
       <form noValidate className="flex flex-col gap-5" onSubmit={confirm}>
         {editing

@@ -98,7 +98,7 @@ export function NewConversation({ onBack, onOpen, onOpened }: { onBack: () => vo
         {agenda.isError && <li><ErrorCard title="Não foi possível carregar a agenda." error={agenda.error} onRetry={() => void agenda.refetch()} /></li>}
       </ul>
       {agenda.isSuccess && !data.contacts.length && !data.typed && (
-        <EmptyState compact illustration={q ? 'search' : 'contacts'} title={q ? 'Ninguém com esse nome ou número' : 'Agenda vazia'} description="Digite o celular com DDD para conversar com um número novo, ou salve um novo contato." />
+        <EmptyState compact illustration={q ? 'search' : 'contacts'} title={q ? 'Ninguém com esse nome ou número' : 'Agenda vazia'} description="Digite um celular com DDD ou salve um novo contato." />
       )}
 
       <FormModal

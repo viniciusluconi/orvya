@@ -75,16 +75,15 @@ export default function DocxTemplateEditor({ template, onClose }: { template: Do
         <Field label="Título do modelo" required htmlFor="tpl-title" error={errors.title}><TextInput invalid={!!errors.title} id="tpl-title" value={title} maxLength={200} onChange={e => setTitle(e.target.value)} /></Field>
         <Field label="Nome do arquivo gerado" required htmlFor="tpl-filename" error={errors.fileName}><TextInput invalid={!!errors.fileName} id="tpl-filename" value={fileName} maxLength={500} onChange={e => setFileName(e.target.value)} placeholder="Ex.: Procuração - ${Nome_pessoa}" /></Field>
         <Field label="Arquivo Word (.docx)" required error={fileError || errors.file}>
-          <FileDrop files={file ? [file] : []} onChange={files => { void choose(files[0] ?? null); }} multiple={false} accept=".docx" label="Arraste o arquivo Word aqui ou clique para selecionar" />
-          <p className="muted">Prepare o modelo no Word com as variáveis ao lado. A formatação, as tabelas e os cabeçalhos serão mantidos. Máximo de 10 MB.</p>
+          <FileDrop files={file ? [file] : []} onChange={files => { void choose(files[0] ?? null); }} multiple={false} accept=".docx" label="Arraste o arquivo Word (até 10 MB) aqui ou clique para selecionar" />
           {template?.sourceName && <Button variant="link" onClick={() => void toast.promise(api.download(`/document-templates/${template.id}/download`), { loading: 'Baixando modelo…', success: 'Modelo baixado.' }).catch(() => undefined)}>Baixar {template.sourceName}</Button>}
-          {inspecting && <Spinner label="Conferindo o arquivo e suas variáveis…" />}
+          {inspecting && <Spinner label="Conferindo o arquivo…" />}
         </Field>
-        {variables.length > 0 && <Section title="Variáveis próprias"><FormStack><p className="muted">Dê um título a cada variável. Estes campos serão preenchidos ao gerar o documento.</p>{variables.map((v, i) => <Field key={v.name} label={variableToken(v.name)} htmlFor={`tpl-custom-${i}`} required error={errors[`customVariables.${i}.label`] || errors.customVariables}><TextInput id={`tpl-custom-${i}`} value={v.label} maxLength={80} onChange={e => setVariables(current => current.map((x, j) => j === i ? { ...x, label: e.target.value } : x))} /></Field>)}</FormStack></Section>}
+        {variables.length > 0 && <Section title="Variáveis próprias"><FormStack><p className="muted">Dê um título a cada variável.</p>{variables.map((v, i) => <Field key={v.name} label={variableToken(v.name)} htmlFor={`tpl-custom-${i}`} required error={errors[`customVariables.${i}.label`] || errors.customVariables}><TextInput id={`tpl-custom-${i}`} value={v.label} maxLength={80} onChange={e => setVariables(current => current.map((x, j) => j === i ? { ...x, label: e.target.value } : x))} /></Field>)}</FormStack></Section>}
       </FormStack>
       <aside aria-label="Variáveis disponíveis">
         <Card title="Variáveis disponíveis" icon={<Icon name="data_object" />} compact className="overflow-y-auto">
-          <p className="muted">Clique para copiar e cole no Word ou no nome do arquivo. Para criar um campo próprio, escreva, por exemplo, {'${Valor_acordado}'} no Word.</p>
+          <p className="muted">Clique para copiar. Para um campo próprio, escreva no Word, por exemplo, {'${Valor_acordado}'}.</p>
           {DOCUMENT_VARIABLE_GROUPS.map(g => <Section key={g.title} title={g.title}>{g.variables.map(v => <Button key={v.name} variant="link" size="sm" block title={v.hint || variableToken(v.name)} className="h-auto min-h-8 justify-start py-1 text-left whitespace-normal" onClick={() => copyText(variableToken(v.name), toast, 'Variável copiada.')}>{v.label}</Button>)}</Section>)}
         </Card>
       </aside>

@@ -36,7 +36,7 @@ export const MATTER_EDIT_GROUPS = {
   parties: { title: 'Partes e envolvidos', fields: ['parties'] },
   access: { title: 'Responsável e acesso', fields: ['responsibleId', 'visibility'] },
   values: { title: 'Valores cadastrais', fields: ['claimValue', 'convictionValue'] },
-  notes: { title: 'Objeto e observações', fields: ['subject', 'notes'] },
+  notes: { title: 'Assunto e observações', fields: ['subject', 'notes'] },
 } as const satisfies Record<string, { title: string; fields: readonly MatterEditField[] }>;
 export type MatterEditGroup = keyof typeof MATTER_EDIT_GROUPS;
 

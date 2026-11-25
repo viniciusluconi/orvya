@@ -188,7 +188,7 @@ export function RecentMovements({ data, onAdd, onNavigate }: { data: Overview; o
 
 /**
  * Visão geral: capa (dados, partes, últimos andamentos e assunto) na coluna principal e,
- * ao lado, o que o escritório acompanha — agenda, responsável, vínculos e atendimentos.
+ * ao lado, o que o escritório acompanha — agenda, responsável, IA, vínculos e atendimentos.
  */
 export function MatterOverview({
   data,
@@ -228,8 +228,6 @@ export function MatterOverview({
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,22.5rem)]">
         <div className="min-w-0 space-y-5">
           {!wide && upcoming}
-          {ai && <MatterAiSummaryCard matterId={m.id} />}
-          {ai && <MatterAiToolsCard matterId={m.id} readOnly={perms.readOnly} />}
           <MatterDataCard matter={m} onEdit={onEdit} />
           <MatterPartiesCard matter={m} onEdit={onEdit} />
           <RecentMovements data={data} onAdd={onAdd} onNavigate={onNavigate} />
@@ -238,6 +236,9 @@ export function MatterOverview({
         <div className="min-w-0 space-y-5">
           {wide && upcoming}
           <MatterAccessCard matter={m} onEdit={onEdit} />
+          {/* IA na coluna lateral, depois do responsável: os cards só têm os botões, e os resultados abrem em gaveta. */}
+          {ai && <MatterAiSummaryCard matterId={m.id} />}
+          {ai && <MatterAiToolsCard matterId={m.id} readOnly={perms.readOnly} />}
           <MatterRelationships data={data} onAdd={onAdd} />
           <MatterConsultations matterId={m.id} onAdd={() => onAdd('CONSULTATION')} />
         </div>

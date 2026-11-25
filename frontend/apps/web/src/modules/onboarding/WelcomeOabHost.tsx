@@ -80,7 +80,7 @@ function Welcome() {
         if (!parsed.success) { setErrors(Object.fromEntries(parsed.error.issues.map((issue) => [String(issue.path[0]), issue.message]))); return; }
         setErrors({}); start.mutate(parsed.data);
       }}>
-        <p className="text-sm text-muted-foreground">Vamos encontrar seus processos? Informe sua OAB para localizarmos e adicionarmos automaticamente os processos vinculados a você.</p>
+        <p className="text-sm text-muted-foreground">Informe sua OAB para adicionarmos os processos vinculados a você.</p>
         <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-4">
           <Field label="Número da OAB" htmlFor="welcome-oab-number" required error={errors.oabNumber}>
             <TextInput id="welcome-oab-number" autoComplete="off" placeholder="Ex.: 123456" maxLength={12} value={oabNumber} disabled={start.isPending} onChange={(event) => setOabNumber(event.target.value)} />
@@ -89,7 +89,7 @@ function Welcome() {
             <Select id="welcome-oab-uf" value={oabUf} disabled={start.isPending} onChange={(event) => setOabUf(event.target.value)} options={UFS.map((uf) => ({ value: uf, label: uf }))} placeholder="UF" />
           </Field>
         </div>
-        <p className="text-xs text-muted-foreground">Os processos serão adicionados conforme forem encontrados, sem duplicar os já cadastrados, e ficarão monitorados até o limite do seu plano. Você pode continuar usando o Orvya durante a busca.</p>
+        <p className="text-xs text-muted-foreground">Os já cadastrados não se repetem, e o monitoramento vai até o limite do seu plano.</p>
         <Button type="submit" loading={start.isPending}>Buscar meus processos</Button>
         <Button variant="ghost" disabled={start.isPending} onClick={() => setClosed(true)}>Agora não / Não possuo OAB</Button>
       </form>
@@ -102,12 +102,12 @@ function Welcome() {
       <p className="text-sm text-muted-foreground">{progress.imported} adicionado(s) · {progress.found} encontrado(s){progress.monitored ? ` · ${progress.monitored} monitorado(s)` : ''}{progress.failed ? ` · ${progress.failed} pendente(s)` : ''}</p>
       {progress.monitoringFull && <p className="text-sm text-muted-foreground">Não há mais vagas de monitoramento no plano. Os demais processos ficam sem monitoramento.</p>}
       {progress.status === 'FAILED' && <p className="text-sm text-muted-foreground">{progress.errorMessage || 'Não foi possível concluir a pesquisa. Tente novamente nos resultados.'}</p>}
-      {searching && <p className="text-xs text-muted-foreground">Pode continuar trabalhando. A busca segue em segundo plano.</p>}
+      {searching && <p className="text-xs text-muted-foreground">A busca segue em segundo plano.</p>}
       {!searching && progress.imported > 0 && progress.status !== 'FAILED' && (
         // Próximo passo do teste: o momento de valor é tratar a primeira publicação que chegou sozinha.
         <div className="grid gap-1 rounded-md bg-muted p-3">
           <p className="m-0 text-sm font-normal">Próximo passo: trate a primeira publicação</p>
-          <p className="m-0 text-xs text-muted-foreground">As publicações dos seus processos chegam sozinhas. Abra uma, confira a sugestão de prazo e crie a atividade.</p>
+          <p className="m-0 text-xs text-muted-foreground">Abra uma, confira a sugestão de prazo e crie a atividade.</p>
           <Link className="text-sm text-primary-text underline" to="/app/publications">Ver publicações recebidas</Link>
         </div>
       )}

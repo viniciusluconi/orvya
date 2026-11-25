@@ -589,7 +589,7 @@ export default function MattersListPage() {
         <EmptyState
           illustration="matters"
           title="Gerencie e organize seus processos no Orvya"
-          description="Tenha todos os processos do seu escritório em um só lugar, buscando de forma automática ou adicionando manualmente."
+          description="Busque nos tribunais ou adicione manualmente."
           action={
             <Dropdown
               trigger={(p) => (

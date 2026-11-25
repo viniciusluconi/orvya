@@ -114,7 +114,7 @@ function CouponForm({ coupon, onClose }: { coupon?: Coupon; onClose: () => void 
           </FormRow>
         </>
       )}
-      <Field label="Descrição" htmlFor="coupon-description" error={errors.description} hint="Uso interno; também orienta o assistente quando o cupom é liberado para ele.">
+      <Field label="Descrição" htmlFor="coupon-description" error={errors.description} hint="Uso interno; também orienta o assistente.">
         <TextInput id="coupon-description" maxLength={200} value={description} onChange={(event) => setDescription(event.target.value)} />
       </Field>
       <FormRow>
@@ -225,7 +225,7 @@ export function CouponsTab() {
         error={q.isError && !q.data ? <ErrorCard error={q.error} onRetry={q.refetch} /> : undefined}
         empty={list.hasFilters
           ? <EmptyState compact illustration="filter" title="Nenhum cupom encontrado" description="Verifique os filtros selecionados." />
-          : <EmptyState compact illustration="coupon" title="Nenhum cupom cadastrado" description="Cupons dão desconto na contratação de um plano, no checkout." action={perms.canBilling ? <Button onClick={() => setEditing('new')}>Novo cupom</Button> : undefined} />}
+          : <EmptyState compact illustration="coupon" title="Nenhum cupom cadastrado" action={perms.canBilling ? <Button onClick={() => setEditing('new')}>Novo cupom</Button> : undefined} />}
         columns={[
           { key: 'code', header: 'Cupom', render: (row) => <span className="block min-w-0"><span>{row.code}</span>{row.description && <span className="block break-words text-xs text-muted-foreground">{row.description}</span>}</span> },
           { key: 'discount', header: 'Desconto', render: discountLabel },

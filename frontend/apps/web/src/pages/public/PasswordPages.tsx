@@ -90,7 +90,7 @@ function ForgotRequestStep({ initialEmail, onRequest }: { initialEmail: string; 
   return (
     <PublicLayout accountLink={signInAside}>
       <StepHeading step={1} title="Recuperar senha">
-        Informe o e-mail da sua conta. Enviaremos um código e um link para você criar uma nova senha.
+        Enviaremos um código e um link para criar uma nova senha.
       </StepHeading>
       <form noValidate className="flex flex-col gap-5" onSubmit={(event) => { event.preventDefault(); void send(); }}>
         <Field htmlFor="email" label="E-mail" required error={error}>
@@ -203,7 +203,7 @@ export function ResetPasswordPage() {
   const { register, handleSubmit, formState, setError } = useForm<NewPassword>({ resolver: zodResolver(pwSchema) });
   return (
     <PublicLayout accountLink={signInAside}>
-      <StepHeading title="Criar nova senha">Escolha uma nova senha para acessar o Orvya.</StepHeading>
+      <StepHeading title="Criar nova senha" />
       <form
         noValidate
         className="flex flex-col gap-5"

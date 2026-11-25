@@ -23,6 +23,8 @@ export function MatterEditDrawer({
   const confirm = useConfirm();
   const mobile = useMediaQuery('(max-width: 767px)');
   const group = MATTER_EDIT_GROUPS[session.group];
+  // O título acompanha o card editado: no extrajudicial, o assunto se chama descrição.
+  const groupTitle = session.group === 'notes' && session.matter.type === 'CASE' ? 'Descrição e observações' : group.title;
   const formId = `matter-edit-${session.matter.id}`;
   useEffect(() => {
     setBusy(false);
@@ -35,7 +37,7 @@ export function MatterEditDrawer({
     <Modal
       open
       placement={mobile ? 'screen' : 'drawer'}
-      title={`Editar ${group.title.toLowerCase()}`}
+      title={`Editar ${groupTitle.toLowerCase()}`}
       description={session.matter.title}
       onClose={() => {
         void close();

@@ -726,7 +726,9 @@ describe('ODSign › Configurações', () => {
     expect(within(planCard).getByText('12 de 300 no mês')).toBeTruthy();
     expect(within(planCard).getByText('4 no mês · ilimitado')).toBeTruthy();
     expect(within(planCard).getByText('Não incluído no plano')).toBeTruthy();
-    expect(within(planCard).getAllByText(/O plano Corporate não inclui envios por SMS\./).length).toBeGreaterThan(0);
+    // Só o que fica fora do plano, numa linha; as formas incluídas não são listadas.
+    expect(within(planCard).getByText('Fora do plano: Envio por SMS · Token por SMS')).toBeTruthy();
+    expect(within(planCard).queryByText('Selfie com documento')).toBeNull();
     expect(within(planCard).getByRole('link', { name: 'Mudar de plano no ODSign' }).getAttribute('href')).toBe('https://app.odsign.test/settings/plan');
     fireEvent.click(within(account).getByRole('button', { name: 'Trocar de conta' }));
     expect(post).toHaveBeenCalledWith('/odsign/oauth/start', { mode: 'switch' });

@@ -89,17 +89,15 @@ function OverviewTab() {
         <span className={dash.filterLabel}>Cliente</span>
         <HelpButton label="Sobre o filtro de cliente" help="Aplica-se aos processos e seus andamentos. Os indicadores de atividades mantêm o escopo do escritório." className="text-muted-foreground" />
         <div style={{ flex: 1, minWidth: 220, maxWidth: 420 }}>
-          <Autocomplete value={client} onChange={setClient} load={suggest('client')} placeholder="Digite e selecione o nome do cliente" aria-label="Filtrar por cliente" />
+          <Autocomplete value={client} onChange={setClient} load={suggest('client')} placeholder="Todos os clientes" aria-label="Filtrar por cliente" />
         </div>
       </DashboardToolbar>
       <div className={dash.grid}>
         <ChartCard
           title="Atividades atrasadas do escritório"
-          description="Em aberto com data anterior a hoje."
           loading={q.isLoading}
           empty={!!d && d.overdue.totals.total === 0}
           emptyText="Nenhuma atividade atrasada."
-          emptyDescription={null}
           help="Considera tarefas, eventos, prazos e audiências não concluídos cuja data (prazo/vencimento ou início) é anterior ao dia de hoje. O filtro de cliente não se aplica a este gráfico."
           kpis={d && <TypeKpis totals={d.overdue.totals} />}
           data={d && <ByResponsibleTable rows={d.overdue.byResponsible} />}
@@ -184,7 +182,8 @@ function StrategicTab() {
   const q = useQuery({ queryKey: ['dashboards', 'strategic', period, ids], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Strategic>('/dashboards/strategic', { period, responsibleIds: ids.join(',') }, { signal }) });
   const d = q.data;
   if (q.isError) return <ErrorCard error={q.error} onRetry={() => q.refetch()} />;
-  const periodLabel = d?.period.label.toLowerCase();
+  // O período escolhido na barra, repetido sob o título de cada gráfico que depende dele ("Este mês.").
+  const periodText = d && `${d.period.label}.`;
   return (
     <>
       <DashboardToolbar updated={d?.updatedAt}>
@@ -199,18 +198,18 @@ function StrategicTab() {
       <div className={dash.grid}>
         <ChartCard
           title="Movimentação por responsável"
-          description={periodLabel && `Andamentos no período (${periodLabel}).`}
+          description={periodText}
           data={d && <ChartData caption="Movimentação por responsável" rows={d.movementByResponsible.items} columns={[['name', 'Responsável'], ['count', 'Andamentos']]} />}
           loading={q.isLoading}
           empty={!!d && (d.movementByResponsible.insufficient || d.movementByResponsible.items.length === 0)}
-          emptyText={d?.movementByResponsible.insufficient ? 'Não há responsáveis suficientes para exibir este gráfico. São necessários ao menos 3 responsáveis com processos ativos.' : 'Nenhuma movimentação no período'}
+          emptyText={d?.movementByResponsible.insufficient ? 'São necessários ao menos 3 responsáveis com processos ativos.' : 'Nenhuma movimentação no período'}
           help="Soma os andamentos registrados no período nos processos de cada responsável. Para preservar a comparação, o gráfico só é exibido com ao menos 3 responsáveis."
         >
           {d && <RankingChart rows={d.movementByResponsible.items} dataKey="count" nameKey="name" name="Andamentos" />}
         </ChartCard>
         <ChartCard
           title="Atividades a concluir por responsável"
-          description={periodLabel && `Em aberto, previstas para o período (${periodLabel}).`}
+          description={periodText}
           loading={q.isLoading}
           empty={!!d && d.toDoByResponsible.totals.total === 0}
           emptyText="Nenhuma atividade a concluir no período"
@@ -250,7 +249,7 @@ function StrategicTab() {
         </ChartCard>
         <ChartCard
           title="Atividades concluídas por responsável"
-          description={periodLabel && `Concluídas no período (${periodLabel}).`}
+          description={periodText}
           loading={q.isLoading}
           empty={!!d && d.doneByResponsible.totals.total === 0}
           emptyText="Nenhuma atividade concluída no período"

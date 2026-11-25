@@ -1,10 +1,8 @@
-import { EmptyState } from '@orvya/ui';
-import { Tooltip } from '@orvya/ui';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { cn } from '@orvya/ui/lib/utils';
 import { useQuery } from '@tanstack/react-query';
-import { Icon, BackLink, Badge, Banner, Button, Card, CopyButton, DescriptionList, PageHeader, Skeleton } from '@orvya/ui';
+import { Icon, BackLink, Badge, Banner, Button, Card, CopyButton, DescriptionList, EmptyState, PageHeader, Skeleton } from '@orvya/ui';
 import { INVOICE_KIND_LABEL, SUBSCRIPTION_STATUS_LABEL } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { date, dateTime, money } from '@/lib/format';
@@ -80,11 +78,10 @@ export default function InvoiceDetailPage() {
             {isOpen && <Button variant="outline" size="sm" onClick={() => setAct('receive')}>Receber em dinheiro</Button>}
             {inv.status === 'RECEIVED_IN_CASH' && <Button variant="outline" size="sm" onClick={() => setAct('undo')}>Desfazer recebimento</Button>}
             {refundable && (
-              <Tooltip content={inv.billingType === 'BOLETO' ? 'Estorno de boleto deve ser feito no painel do provedor de pagamentos' : undefined}><span>
-                <Button variant="outline" size="sm" disabled={inv.billingType === 'BOLETO'} onClick={() => setAct('refund')}>
-                  Estornar
-                </Button>
-              </span></Tooltip>
+              <Button variant="outline" size="sm" disabled={inv.billingType === 'BOLETO'} onClick={() => setAct('refund')}
+                title={inv.billingType === 'BOLETO' ? 'Estorno de boleto deve ser feito no painel do provedor de pagamentos' : undefined}>
+                Estornar
+              </Button>
             )}
             <Button variant="outline" size="sm" onClick={() => setAct('sync')}>{inv.asaasPaymentId ? 'Atualizar situação' : 'Verificar emissão'}</Button>
             {sim && isOpen && <Button variant="default" size="sm" onClick={() => setAct('simulatePaid')}>Simular pagamento</Button>}

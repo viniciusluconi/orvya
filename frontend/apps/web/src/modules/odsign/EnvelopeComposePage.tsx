@@ -131,8 +131,7 @@ function FieldsEditor({ fields, setFields, recipients, docs, errors }: { fields:
   return (
     <div className="flex flex-col gap-3">
       <p className="m-0 text-sm text-muted-foreground">
-        Opcional. Com a forma de autenticação, a assinatura de cada pessoa vai para a trilha de assinaturas no fim do documento e não é preciso posicionar campos.
-        Para assinar também nas páginas, informe o campo em pontos PDF, a partir do canto superior esquerdo (uma página A4 tem 595 × 842; assinatura no rodapé: x 72, y 740).
+        Opcional. Sem campos, as assinaturas vão para o fim do documento. Posição em pontos PDF, a partir do canto superior esquerdo (A4: 595 × 842).
       </p>
       {fields.map((f, i) => (
         <div key={f.key} className="grid grid-cols-2 items-end gap-2 rounded-lg border border-border p-3 md:grid-cols-4 xl:grid-cols-[repeat(4,minmax(0,1fr))_repeat(4,80px)_auto_auto]">
@@ -398,7 +397,7 @@ export default function EnvelopeComposePage() {
       draft.commit();
       setDirty(false);
       qc.invalidateQueries({ queryKey: ODSIGN_KEY });
-      toast.success(send ? 'Envelope enviado para assinatura.' : 'Rascunho salvo no ODSign.', { id, description: send ? 'Os destinatários da vez recebem o convite pela forma de envio de cada um.' : 'Envie quando quiser, pelos detalhes do envelope.' });
+      toast.success(send ? 'Envelope enviado para assinatura.' : 'Rascunho salvo no ODSign.', { id });
       navigate(envelopePath(created.id));
     } catch (error) {
       const fieldErrors = error instanceof ApiError ? error.fieldErrors : {};
@@ -447,7 +446,7 @@ export default function EnvelopeComposePage() {
         <ConnectionBanner connection={connection.data} />
         <PlanUsageHint plan={plan} />
         {prefill.error ? <ErrorCard title="Não foi possível carregar os dados para preencher o envelope." error={prefill.error} /> : null}
-        {prefill.copiedFrom && <Banner tone="info" title={`Cópia de “${prefill.copiedFrom}”`}>Confira os destinatários e a mensagem antes de enviar. {prefill.docsNote}</Banner>}
+        {prefill.copiedFrom && <Banner tone="info" title={`Cópia de “${prefill.copiedFrom}”`}>{prefill.docsNote}</Banner>}
         {errors.envelope && <Banner tone="danger" title="Não foi possível enviar">{errors.envelope}</Banner>}
 
         <FormSection collapsible defaultOpen title="Adicionar documentos" invalid={errorIn('documents')}>
@@ -501,7 +500,7 @@ export default function EnvelopeComposePage() {
             <Checkbox checked={soleSigner} onCheckedChange={(c) => toggleSoleSigner(c === true)} label="Sou o único signatário" />
             <Checkbox checked={signingOrder} disabled={soleSigner} onCheckedChange={(c) => { touch(); setSigningOrder(c === true); }} label="Definir a ordem de assinatura" />
           </div>
-          {signingOrder && <p className="mt-0 mb-4 text-sm text-muted-foreground">Só a primeira ordem recebe o convite; a próxima recebe quando todos da ordem anterior concluírem. Destinatários com o mesmo número recebem juntos.</p>}
+          {signingOrder && <p className="mt-0 mb-4 text-sm text-muted-foreground">Cada ordem recebe o convite quando todos da anterior concluírem; destinatários com o mesmo número recebem juntos.</p>}
           <div className="flex flex-col gap-4">
             {recipients.map((r, i) => (
               <RecipientCard
@@ -525,14 +524,14 @@ export default function EnvelopeComposePage() {
             </Button>
             <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
               <Icon name="schedule" size="xs" aria-hidden />
-              Lembretes e validade seguem os padrões da conta no ODSign (Configurações › Conta › Padrões dos envelopes).
+              Lembretes e validade seguem os padrões da conta no ODSign.
             </span>
           </div>
         </FormSection>
 
         {/* Ordem e estado inicial: documentos, destinatários e vínculos abertos; mensagem e campos recolhidos (o assunto já
             vem do primeiro documento). */}
-        <FormSection collapsible defaultOpen title="Vincular no Orvya" description="O envelope aparece no contato e no processo, e o documento assinado pode ser guardado neles." invalid={errorIn('contactId', 'matterId')}>
+        <FormSection collapsible defaultOpen title="Vincular no Orvya" invalid={errorIn('contactId', 'matterId')}>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <Field label="Contato" error={errors.contactId}>
               <Autocomplete aria-label="Contato" value={contact} onChange={(v) => { touch(); setContact(v); }} load={suggest('contact')} placeholder="Buscar contato" />
@@ -542,22 +541,22 @@ export default function EnvelopeComposePage() {
             </Field>
           </div>
           <div className="mt-4">
-            <Switch checked={autoArchive ?? true} onChange={(v) => { touch(); setAutoArchive(v); }} label="Quando o envelope for concluído, guardar o documento assinado nos documentos do contato ou do processo" />
+            <Switch checked={autoArchive ?? true} onChange={(v) => { touch(); setAutoArchive(v); }} label="Ao concluir, guardar o documento assinado no contato ou no processo" />
           </div>
         </FormSection>
 
         <FormSection collapsible title="Adicionar mensagem" invalid={errorIn('subject', 'message')}>
           <div className="flex flex-col gap-4">
-            <Field label="Assunto" required error={errors.subject} counter={{ value: subject.length, max: 100 }} hint="Vai no convite. Inclua o número do contrato ou do processo para encontrá-lo depois.">
+            <Field label="Assunto" required error={errors.subject} counter={{ value: subject.length, max: 100 }} hint="Vai no convite. Inclua o número do contrato ou do processo.">
               <TextInput value={subject} maxLength={100} onChange={(e) => { setSubject(e.target.value); setSubjectTouched(true); }} />
             </Field>
-            <Field label="Mensagem" error={errors.message} counter={{ value: message.length, max: 10000 }} hint="Mensagem para todos os destinatários, no convite e na tela de assinatura.">
+            <Field label="Mensagem" error={errors.message} counter={{ value: message.length, max: 10000 }} hint="Aparece no convite e na tela de assinatura.">
               <Textarea value={message} maxLength={10000} rows={4} placeholder="Olá! Segue o documento para assinatura." onChange={(e) => setMessage(e.target.value)} />
             </Field>
           </div>
         </FormSection>
 
-        <FormSection collapsible title="Campos no documento" description="Opcional: assinatura, iniciais, data e outros campos posicionados nas páginas." invalid={errorIn('fields')}>
+        <FormSection collapsible title="Campos no documento" invalid={errorIn('fields')}>
           <FieldsEditor fields={fields} setFields={(f) => { touch(); setFields(f); }} recipients={recipients} docs={docs} errors={errors} />
         </FormSection>
 

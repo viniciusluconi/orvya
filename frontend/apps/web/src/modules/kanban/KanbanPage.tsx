@@ -259,11 +259,8 @@ export default function KanbanPage() {
               trigger={(tp) => (
                 <AddActionButton text="Adicionar atividade" disabled={!board || !canAdd} {...tp} />
               )}
-              items={[
-                ...ACTIVITY_TYPES.map((t) => ({ label: ACTIVITY_TYPE_LABEL[t], onClick: () => addActivity(t), hidden: !writable || !perms.canCreateActivity(t) })),
-                { separator: true },
-                { label: 'Novo quadro CRM', disabled: !writable, onClick: () => setModal({}) },
-              ]}
+              // Só os tipos de atividade: "Novo quadro CRM" fica ao lado das abas dos quadros, que é o que ele altera.
+              items={ACTIVITY_TYPES.map((t) => ({ label: ACTIVITY_TYPE_LABEL[t], onClick: () => addActivity(t), hidden: !writable || !perms.canCreateActivity(t) }))}
             />
           </div>
         }
@@ -303,7 +300,7 @@ export default function KanbanPage() {
               ))}
             </div>
           </div>
-          <p className="mt-3 mb-0 flex items-center gap-1 text-sm text-muted-foreground"><Icon name="drag_indicator" size="sm" /> Arraste os cartões entre etapas (no toque, segure o cartão antes de arrastar). Pelo teclado, selecione o cartão e pressione Espaço para movê-lo com as setas.</p>
+          <p className="mt-3 mb-0 flex items-center gap-1 text-sm text-muted-foreground"><Icon name="drag_indicator" size="sm" /> Arraste os cartões entre as etapas (no toque, segure antes). Pelo teclado, use Espaço e as setas.</p>
           <DragOverlay>{active ? <Card a={active} name={name} meId={me.user.id} overlay /> : null}</DragOverlay>
         </DndContext>
         </ActivityBulkScope>
@@ -372,7 +369,8 @@ function Column({ board, col, filters, canAdd, writable, moving, onAdd, onEdit, 
           {items.map((a) => <SortableCard key={a.id} a={a} columnId={col.id} name={name} meId={meId} disabled={!writable || moving || !a.permissions?.canEdit} />)}
         </SortableContext>
         {!q.isLoading && !q.isError && !items.length && (
-          <EmptyState compact hideIllustration title={hasFilters ? 'Nenhuma atividade com estes filtros' : 'Nenhuma atividade nesta etapa'} description={writable ? `Arraste um cartão para cá${canAdd ? ' ou adicione uma atividade.' : '.'}` : undefined} />
+          // Sem descrição: a dica de arrastar fica uma vez só, abaixo do quadro, e não em cada etapa vazia.
+          <EmptyState compact hideIllustration title={hasFilters ? 'Nenhuma atividade com estes filtros' : 'Nenhuma atividade nesta etapa'} />
         )}
         <Pagination {...pagination} className="justify-center [&>[role=status]]:basis-full [&>[role=status]]:text-center" />
       </div>
@@ -427,7 +425,7 @@ function Card({ a, name, meId, overlay }: { a: Activity; name: (id: string) => s
         {a.matter && <div className={cn(cardMatter, a.overdue && 'text-destructive')}><Icon name="group" size="xs" aria-label="Partes" /><span>{a.matter.title}</span></div>}
         {a.matter?.cnjNumber && <div className={cn(cardMatter, 'tabular-nums', a.overdue && 'text-destructive')}><Icon name="folder_open" size="xs" aria-label="Número do processo" /><span>{formatCnj(a.matter.cnjNumber)}</span></div>}
         {!a.matter && a.consultation && <div className={cn(cardMatter, a.overdue && 'text-destructive')}><Icon name="forum" size="xs" /><span>{a.consultation.subject}</span></div>}
-        <div className={cn(cardMatter, a.overdue && 'font-normal text-destructive')}><Icon name="calendar_today" size="xs" /><span>{whenLabel(a) || 'Sem data definida'}</span></div>
+        <div className={cn(cardMatter, a.overdue && 'font-normal text-destructive')}><Icon name="calendar_today" size="xs" /><span>{whenLabel(a) || 'Sem data'}</span></div>
       </div>
       <footer className="flex items-center gap-1 border-t border-border px-3 py-1 [&_button]:size-[var(--control-h-sm)] [&_button]:text-foreground">
         <ResponsibleAvatar size="sm" activity={a} name={name} meId={meId} />

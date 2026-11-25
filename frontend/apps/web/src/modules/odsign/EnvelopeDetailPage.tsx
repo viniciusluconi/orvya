@@ -145,7 +145,6 @@ function HistoryTab({ e }: { e: EnvelopeDetail }) {
   };
   return (
     <div className="flex flex-col gap-3">
-      <p className="m-0 text-sm text-muted-foreground">Trilha de auditoria do ODSign: cada ação no envelope, com data, hora, origem e IP. É o mesmo log da trilha de assinaturas do documento assinado.</p>
       <BulkBar
         count={chosen.length}
         onClear={() => setSelected([])}
@@ -193,7 +192,7 @@ function DetailsTab({ e }: { e: EnvelopeDetail }) {
   if (e.declinedAt) items.push(['Recusado em', dateTime(e.declinedAt)]);
   if (e.expiresAt) items.push(['Expira em', dateTime(e.expiresAt)]);
   items.push(
-    ['Ordem de assinatura', e.signingOrder ? `Sim (na vez: ordem ${e.currentRoutingOrder})` : 'Não: todos recebem ao mesmo tempo'],
+    ['Ordem de assinatura', e.signingOrder ? `Sim (na vez: ordem ${e.currentRoutingOrder})` : 'Não'],
     ['Lembretes', e.reminders.enabled ? `A partir de ${e.reminders.delayDays ?? '—'} dia(s), a cada ${e.reminders.frequencyDays ?? '—'} dia(s)` : 'Desligados'],
     ['Validade', e.expiration.enabled ? `${e.expiration.afterDays ?? '—'} dias (aviso ${e.expiration.warnDays ?? '—'} dia(s) antes)` : 'Sem validade'],
   );
@@ -217,7 +216,7 @@ function DetailsTab({ e }: { e: EnvelopeDetail }) {
       {p.status === 'pending' && p.nextAttemptAt && <span className="text-xs text-muted-foreground">Próxima tentativa em {dateTime(p.nextAttemptAt)}</span>}
     </span>
   ) : 'Não emitido'] as [ReactNode, ReactNode];
-  if (e.status === 'completed') items.push(proof('Carimbo do tempo (FreeTSA)', e.proofs.timestamp), proof('Selo ICP-Brasil', e.proofs.seal));
+  if (e.status === 'completed') items.push(proof('Carimbo do tempo', e.proofs.timestamp), proof('Selo ICP-Brasil', e.proofs.seal));
   return <div id="detalhes-envelope"><DescriptionList items={items} /></div>;
 }
 
@@ -272,7 +271,7 @@ export default function EnvelopeDetailPage() {
       <div className="flex flex-col gap-4">
         {e.deletedAt && (
           <Banner tone="gray" title="Envelope excluído do Orvya">
-            {`Excluído em ${dateTime(e.deletedAt)}${e.deletedBy?.name ? ` por ${e.deletedBy.name}` : ''}. Ele fica nos Excluídos, fora da lista, do contato e do processo, até ser restaurado. Na conta ODSign, o envelope continua como está.`}
+            {`Excluído em ${dateTime(e.deletedAt)}${e.deletedBy?.name ? ` por ${e.deletedBy.name}` : ''}. Fica nos Excluídos até ser restaurado; na conta ODSign, continua como está.`}
           </Banner>
         )}
         {e.stale && (
@@ -294,7 +293,7 @@ export default function EnvelopeDetailPage() {
             title="Rascunho no ODSign"
             action={actions.canDelete(e) && !e.missing ? <Button size="sm" variant="outline" onClick={() => void actions.remove(e)}>Excluir rascunho</Button> : undefined}
           >
-            O rascunho não saiu para ninguém e não conta no limite mensal. Use Enviar para mandá-lo aos destinatários ou exclua o que não for usar.
+            Ainda não saiu para ninguém. Use Enviar para mandá-lo aos destinatários.
           </Banner>
         )}
         {inProgress(e.status) && e.waitingFor && <p className="m-0 text-sm text-muted-foreground">{waitingText(e)} · {e.progress}% concluído</p>}
@@ -336,7 +335,7 @@ export default function EnvelopeDetailPage() {
                           {d.label}
                         </Button>
                         {(d.kind === 'signed' || d.kind === 'original') && <span className="flex min-w-0 items-center gap-1 text-xs [overflow-wrap:anywhere]"><FileTypeIcon fileName={docName} size="xs" />{docName}</span>}
-                        <span className="text-xs text-muted-foreground">{d.hint}</span>
+                        {d.hint && <span className="text-xs text-muted-foreground">{d.hint}</span>}
                       </span>
                     </li>
                   ))}
@@ -351,7 +350,7 @@ export default function EnvelopeDetailPage() {
                     </span>
                   ))}
                   <span className="text-xs text-muted-foreground">
-                    {['declined', 'voided', 'expired'].includes(e.status) ? 'Envelopes recusados, anulados ou expirados não chegam a ter o documento assinado.' : 'Ainda não concluído: o documento assinado fica disponível quando todos concluírem.'}
+                    {['declined', 'voided', 'expired'].includes(e.status) ? 'Este envelope não terá documento assinado.' : 'O documento assinado fica disponível quando todos concluírem.'}
                   </span>
                 </div>
               )}

@@ -31,7 +31,7 @@ export function PartnersCard() {
   const q = useQuery({ queryKey: ['sa', 'partners'], queryFn: ({ signal }) => api.get<{ items: Partner[] }>('/superadmin/partners', undefined, { signal }) });
   const [editing, setEditing] = useState<Partner | 'new' | null>(null);
   return (
-    <Card title="Convênios" meta="CAAs, subseções e outras entidades. O link do convênio é orvya.net/convenios/CÓDIGO." action={perms.canWrite ? <Button size="sm" variant="outline" onClick={() => setEditing('new')}>Novo convênio</Button> : undefined}>
+    <Card title="Convênios" meta="CAAs, subseções e outras entidades." action={perms.canWrite ? <Button size="sm" variant="outline" onClick={() => setEditing('new')}>Novo convênio</Button> : undefined}>
       <Table<Partner>
         caption="Convênios"
         rows={q.data?.items ?? []}

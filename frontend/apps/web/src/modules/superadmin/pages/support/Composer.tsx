@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { Button, Dropdown, Field, FloatingPanel, Icon, IconButton, Modal, Textarea, type IconName } from '@orvya/ui';
+import { Dropdown, Field, FloatingPanel, Icon, IconButton, Modal, ModalActions, Textarea, type IconName } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { bytes } from '@/lib/format';
 import { EmojiPicker } from './EmojiPicker';
@@ -263,10 +263,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
         onClose={() => { if (busy !== 'media') release(); }}
         title={pending ? `Enviar ${(media[pending.type]?.label ?? 'arquivo').toLowerCase()}` : ''}
         size="medium"
-        footer={<>
-          <Button variant="outline" disabled={busy === 'media'} onClick={release}>Cancelar</Button>
-          <Button loading={busy === 'media'} onClick={() => void sendMedia()}><Icon name="send" aria-hidden />Enviar</Button>
-        </>}
+        footer={<ModalActions onCancel={release} cancelDisabled={busy === 'media'} confirmLabel="Enviar" loading={busy === 'media'} onConfirm={() => void sendMedia()} />}
       >
         {pending && (
           <div className="flex flex-col gap-4">

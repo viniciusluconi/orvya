@@ -58,7 +58,7 @@ export function VpsPanel() {
           Para alterar o nome do host e o DNS pelo painel, rode uma vez como root, na pasta da instalação: <code>sudo scripts/install-host-agents.sh</code>.
         </Banner>
       )}
-      {!v.hostMounted && <Banner tone="info">Sem as montagens do servidor no contêiner (docker-compose.yml), os dados abaixo são os do contêiner.</Banner>}
+      {!v.hostMounted && <Banner tone="info">Sem as montagens do servidor, os dados abaixo são os do contêiner.</Banner>}
       <Card title="Detalhes da VPS" rows={[
         ['Nome do host', v.hostname ?? '—'],
         ['Sistema', v.os ?? '—'],

@@ -116,7 +116,7 @@ test.describe('F-13 Financeiro', () => {
     await row.hover();
     await row.getByRole('button', { name: 'Editar' }).click();
     dlg = page.getByRole('dialog', { name: 'Editar categoria' });
-    await dlg.getByText('Ativa (inativas não aparecem nos formulários)').click();
+    await dlg.getByText('Ativa', { exact: true }).click();
     await expect(dlg.getByRole('switch', { name: /Ativa/ })).not.toBeChecked();
     await dlg.getByRole('button', { name: 'Salvar' }).click();
     await expectToastText(page, 'A categoria foi alterada.');

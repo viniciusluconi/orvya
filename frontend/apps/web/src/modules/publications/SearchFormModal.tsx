@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import type { z } from 'zod';
 import { publicationSearchSchema, PUBLICATION_SCOPE_LABEL, UFS } from '@orvya/shared';
-import { Banner, Checkbox, Field, FormRow, MaskedInput, Modal, RadioGroup, Segmented, Select, TextInput, useToast, ModalActions } from '@orvya/ui';
+import { Checkbox, Field, FormRow, MaskedInput, Modal, RadioGroup, Segmented, Select, TextInput, useToast, ModalActions } from '@orvya/ui';
 import { api } from '@/lib/api';
 import { applyApiErrors, fieldError, onInvalid } from '@/lib/forms';
 import { useMembers } from '@/lib/lookups';
@@ -64,40 +64,40 @@ export function SearchFormModal({ initial, onClose, onSaved }: { initial?: Publi
             <Segmented value={field.value ?? 'PF'} onChange={field.onChange} ariaLabel="Tipo de pessoa" options={[{ value: 'PF', label: 'Pessoa física' }, { value: 'PJ', label: 'Pessoa jurídica' }]} />
           )}
         />
-        <Field label="Nome para pesquisar" required error={fieldError(errors, 'name')} htmlFor="ps-name" hint="Informe o nome completo que você quer acompanhar.">
+        <Field label="Nome para pesquisar" required error={fieldError(errors, 'name')} htmlFor="ps-name">
           <TextInput id="ps-name" {...register('name')} invalid={!!errors.name} placeholder="Nome completo" />
         </Field>
-        <Field label="Autodeclaração de homônimos" required error={fieldError(errors, 'homonymRisk')}>
+        <Field label="O nome tem homônimos?" required error={fieldError(errors, 'homonymRisk')}>
           <Controller
             control={control}
             name="homonymRisk"
             render={({ field }) => (
               <RadioGroup
-                vertical
                 value={field.value === undefined ? null : field.value ? 'Y' : 'N'}
                 onChange={(v) => field.onChange(v === 'Y')}
                 options={[
-                  { value: 'Y', label: 'Sim, meu nome é passível de ter homônimos' },
-                  { value: 'N', label: 'Não, meu nome não é passível de ter homônimos' },
+                  { value: 'Y', label: 'Sim' },
+                  { value: 'N', label: 'Não' },
                 ]}
               />
             )}
           />
         </Field>
-        <FormRow>
+        {/* OAB e CPF na mesma linha: são os dados que separam o nome dos homônimos. */}
+        <FormRow cols={personKind === 'PF' ? 3 : 2}>
           <Field label="OAB (número)" required={personKind === 'PF'} error={fieldError(errors, 'oabNumber')} htmlFor="ps-oab">
-            <TextInput id="ps-oab" inputMode="numeric" placeholder="Digite apenas números" {...register('oabNumber')} invalid={!!errors.oabNumber} />
+            <TextInput id="ps-oab" inputMode="numeric" placeholder="Só números" {...register('oabNumber')} invalid={!!errors.oabNumber} />
           </Field>
           <Field label="UF da OAB" required={personKind === 'PF'} error={fieldError(errors, 'oabUf')} htmlFor="ps-uf">
             <Select id="ps-uf" placeholder="Selecione" options={[{ value: '', label: 'Selecione' }, ...UFS.map((u) => ({ value: u, label: u }))]} {...register('oabUf')} invalid={!!errors.oabUf} />
           </Field>
+          {personKind === 'PF' && (
+            <Field label="CPF" error={fieldError(errors, 'cpf')} htmlFor="ps-cpf">
+              <Controller control={control} name="cpf" render={({ field }) => <MaskedInput id="ps-cpf" mask="cpf" value={field.value ?? ''} onChange={field.onChange} invalid={!!errors.cpf} placeholder="000.000.000-00" />} />
+            </Field>
+          )}
         </FormRow>
-        {personKind === 'PF' && (
-          <Field label="CPF" error={fieldError(errors, 'cpf')} htmlFor="ps-cpf">
-            <Controller control={control} name="cpf" render={({ field }) => <MaskedInput id="ps-cpf" mask="cpf" value={field.value ?? ''} onChange={field.onChange} invalid={!!errors.cpf} placeholder="000.000.000-00" />} />
-          </Field>
-        )}
-        <Field label="Abrangência da busca" required hint="Todas as opções incluem os tribunais superiores.">
+        <Field label="Abrangência da busca" required hint="Inclui sempre os tribunais superiores.">
           <Controller
             control={control}
             name="scope"
@@ -141,7 +141,6 @@ export function SearchFormModal({ initial, onClose, onSaved }: { initial?: Publi
             )}
           />
         </Field>
-        <Banner tone="gray">OBS: Você começará a receber suas publicações 48h após salvar as configurações de sua pesquisa.</Banner>
       </form>
     </Modal>
   );

@@ -33,7 +33,7 @@ function ContactFill({ onPick }: { onPick: (c: ContactDetail) => void }) {
         <Icon name="contacts" />
       </IconButton>
       <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} align="end" className="w-80 max-w-[calc(100vw-2rem)] p-3">
-        <Field label="Contato do Orvya" hint="Preenche o nome, o e-mail e o celular cadastrados.">
+        <Field label="Contato do Orvya">
           <Autocomplete aria-label="Contato do Orvya" value={null} onChange={(o) => void pick(o)} load={suggest('contact')} placeholder="Buscar contato" />
         </Field>
       </Popover>
@@ -71,7 +71,7 @@ function MoreOptions({ index, value, onChange, errors, plan }: { index: number; 
   return (
     <Disclosure title={summary ? `Mais opções (${summary})` : 'Mais opções'} className="text-sm">
       <div className="flex flex-col gap-4 pt-2">
-        <Field label="Papel" error={e('signAs')} hint={value.signAs.includes('witness') ? 'Testemunha sempre informa o CPF antes de assinar.' : 'Como a pessoa assina (até 3, como parte e fiador). Aprovar, Homologar e Acusar recebimento ficam sozinhos.'}>
+        <Field label="Papel" error={e('signAs')} hint={value.signAs.includes('witness') ? 'Testemunha sempre informa o CPF antes de assinar.' : 'Até 3 papéis. Aprovar, Homologar e Acusar recebimento ficam sozinhos.'}>
           <div className="flex flex-col gap-2">
             {roles.map((code, at) => (
               <Select
@@ -95,10 +95,7 @@ function MoreOptions({ index, value, onChange, errors, plan }: { index: number; 
             <TextInput value={value.signAsLabel} maxLength={60} placeholder="Ex.: Inventariante" onChange={(ev) => onChange({ signAsLabel: ev.target.value })} />
           </Field>
         )}
-        <div className="flex flex-col gap-1">
-          <Checkbox checked={value.initials} onCheckedChange={(c) => onChange({ initials: c === true })} label="Rubricar todas as páginas" />
-          <p className="m-0 pl-6 text-xs text-muted-foreground">As iniciais saem no canto de cada página do documento assinado.</p>
-        </div>
+        <Checkbox checked={value.initials} onCheckedChange={(c) => onChange({ initials: c === true })} label="Rubricar todas as páginas" />
         <div className="flex flex-col gap-2">
           <p className="m-0 font-normal">Documentos pedidos</p>
           {!attachmentsAllowed ? (
@@ -108,7 +105,7 @@ function MoreOptions({ index, value, onChange, errors, plan }: { index: number; 
             </p>
           ) : (
             <>
-              <p className="m-0 text-muted-foreground">A pessoa envia os documentos antes de assinar, em PDF, JPG ou PNG. Só você e os administradores da conta ODSign abrem os arquivos.</p>
+              <p className="m-0 text-muted-foreground">A pessoa envia os documentos (PDF, JPG ou PNG) antes de assinar.</p>
               {e('attachmentRequests') && <p className="m-0 text-destructive">{e('attachmentRequests')}</p>}
               {requests.length < MAX_ATTACHMENT_REQUESTS && unused.length > 0 && (
                 <div className="flex flex-wrap gap-1.5" aria-label="Sugestões de documentos">
@@ -218,7 +215,8 @@ export function RecipientCard({
           />
         </Field>
       </div>
-      <p className="-mt-2 mb-0 text-xs text-muted-foreground">{RECIPIENT_TYPES.find((t) => t.value === value.type)?.hint}</p>
+      {/* A explicação só para as funções diferentes da padrão (quem assina pelo link). */}
+      {value.type !== 'signer' && <p className="-mt-2 mb-0 text-xs text-muted-foreground">{RECIPIENT_TYPES.find((t) => t.value === value.type)?.hint}</p>}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-3">
@@ -248,7 +246,7 @@ export function RecipientCard({
               <TextInput type="email" inputMode="email" placeholder="nome@empresa.com.br" value={value.email} onChange={(ev) => onChange({ email: ev.target.value })} />
             </Field>
           )}
-          {value.channel !== 'email' && <p className="m-0 text-xs text-muted-foreground">Convite e lembretes pelo número da plataforma ODSign; contam na cota de mensagens do plano. Para outro país, comece com + e o código do país.</p>}
+          {value.channel !== 'email' && <p className="m-0 text-xs text-muted-foreground">Usa a cota de mensagens do plano. Para outro país, comece com + e o código do país.</p>}
           <PlanReason plan={plan} kind="channels" value={value.channel} />
         </div>
 
@@ -291,11 +289,7 @@ export function RecipientCard({
               label="Pedir o CPF ou o CNPJ antes de assinar"
             />
           </div>
-        ) : (
-          <p className="m-0 self-center text-sm text-muted-foreground">
-            {value.type === 'cc' ? 'Recebe uma cópia do documento concluído; não assina e não tem forma de autenticação.' : 'Só abre o documento e conclui; não assina e não tem forma de autenticação.'}
-          </p>
-        )}
+        ) : null}
       </div>
 
       {value.contactId && (
@@ -310,7 +304,7 @@ export function RecipientCard({
       {signer && (
         <Disclosure title="Código para abrir o documento (opção antiga)" className="text-sm">
           <div className="flex flex-col gap-2 pt-2">
-            <p className="m-0 text-xs text-muted-foreground">Pede um código pelo celular antes de a pessoa abrir o documento. Para confirmar a assinatura pelo celular, prefira o token por SMS ou pelo WhatsApp em Forma de autenticação.</p>
+            <p className="m-0 text-xs text-muted-foreground">Prefira o token por SMS ou pelo WhatsApp em Forma de autenticação.</p>
             <Checkbox checked={value.smsAuth} onCheckedChange={(c) => onChange({ smsAuth: c === true })} label="Exigir código por SMS para abrir o documento" />
             <Checkbox checked={value.whatsappAuth} onCheckedChange={(c) => onChange({ whatsappAuth: c === true })} label="Exigir código pelo WhatsApp para abrir o documento" />
           </div>

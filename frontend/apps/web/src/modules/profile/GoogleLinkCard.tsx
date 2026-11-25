@@ -7,8 +7,11 @@ import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe, useRefreshMe } from '@/lib/auth';
 import { dateTime } from '@/lib/format';
 
-/** Meu perfil › Segurança: conectar/desconectar a conta Google usada no "Entrar com Google". */
-export function GoogleLinkCard() {
+/**
+ * Meu perfil › Segurança: conectar/desconectar a conta Google usada no "Entrar com Google". `embedded`: dentro do painel
+ * de Configurações › Integrações, que já tem o título e mostra a situação no menu; o cartão fica só com a conta e a ação.
+ */
+export function GoogleLinkCard({ embedded = false }: { embedded?: boolean }) {
   const me = useMe();
   const toast = useToast();
   const refresh = useRefreshMe();
@@ -33,7 +36,7 @@ export function GoogleLinkCard() {
 
   if (!linked && !pub.data?.googleLoginEnabled) return null;
   return (
-    <Card title="Conta Google" meta="Use sua conta Google para entrar no Orvya com um clique." action={linked ? <Badge tone="success">Conectada</Badge> : undefined}>
+    <Card {...(embedded ? {} : { title: 'Conta Google', meta: 'Entre no Orvya com um clique.', action: linked ? <Badge tone="success">Conectada</Badge> : undefined })}>
       <div className="stack-sm">
         {linked ? (
           <>
@@ -111,8 +114,8 @@ function ConfirmPasswordModal({ mode, onClose, onUnlinked }: { mode: 'link' | 'u
       >
         <p style={{ margin: 0 }}>
           {mode === 'link'
-            ? 'Confirme sua senha. Em seguida, escolha a conta Google; as outras sessões abertas serão encerradas.'
-            : 'Confirme sua senha. Depois disso, o login será apenas por e-mail e senha.'}
+            ? 'Confirme sua senha e escolha a conta Google. As outras sessões serão encerradas.'
+            : 'Confirme sua senha. Depois, o login será só por e-mail e senha.'}
         </p>
         <Field label="Senha atual" required htmlFor="g-pw" error={fieldError}>
           <PasswordInput id="g-pw" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} invalid={!!fieldError} />

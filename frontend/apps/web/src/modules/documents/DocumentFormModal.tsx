@@ -1,5 +1,5 @@
 import type React from 'react';
-import { FormErrorSummary } from '@orvya/ui';
+import { FormErrorSummary, ModalActions } from '@orvya/ui';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import GeneratedDocumentForm from './GeneratedDocumentForm';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -206,7 +206,7 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
   const title = TITLES[kind]?.[editId ? 1 : 0] ?? 'Documento';
   const descField = (label = 'Descrição') => (
     <Field label={label} required error={errors.description ?? errors.title} htmlFor="doc-desc" counter={{ value: description.length, max: DOCUMENT_DESCRIPTION_MAX }}>
-      <Textarea id="doc-desc" rows={3} maxLength={DOCUMENT_DESCRIPTION_MAX} value={description} onChange={(e) => (clear('description'), clear('title'), setDescription(e.target.value))} placeholder="Descreva o documento para encontrá-lo facilmente" invalid={!!(errors.description ?? errors.title)} />
+      <Textarea id="doc-desc" rows={3} maxLength={DOCUMENT_DESCRIPTION_MAX} value={description} onChange={(e) => (clear('description'), clear('title'), setDescription(e.target.value))} placeholder="Ex.: Contrato de honorários assinado" invalid={!!(errors.description ?? errors.title)} />
     </Field>
   );
   const linkFields = (
@@ -226,7 +226,7 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
       <div className="stack-sm">
         {!editId ? (
           <Field label="Arquivos" required error={errors.files}>
-            <FileDrop files={files} onChange={(f) => (clear('files'), setFiles(f))} {...UPLOAD_LIMITS} label="Carregar documento — arraste os arquivos aqui ou clique para selecionar" />
+            <FileDrop files={files} onChange={(f) => (clear('files'), setFiles(f))} {...UPLOAD_LIMITS} label="Arraste os arquivos aqui ou clique para selecionar" />
           </Field>
         ) : (
           <Field label="Substituir arquivo"><p className="row [overflow-wrap:anywhere]" style={{ margin: 0 }}><Icon name="description" size="sm" /> {existing.data?.fileName}</p><FileDrop files={files} multiple={false} maxSize={UPLOAD_MAX_FILE_BYTES} onChange={setFiles} label="Arraste o novo arquivo aqui ou clique para substituir" /></Field>
@@ -235,12 +235,7 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
         {linkFields}
       </div>
     );
-    footer = (
-      <>
-        <Button variant="outline" onClick={requestClose}>Cancelar</Button>
-        <Button variant="default" onClick={() => saveFile.mutate()} loading={saveFile.isPending}>Salvar</Button>
-      </>
-    );
+    footer = <ModalActions onCancel={requestClose} confirmLabel="Salvar" onConfirm={() => saveFile.mutate()} loading={saveFile.isPending} />;
   } else if (kind === 'DOCUMENT_LINK') {
     body = (
       <div className="stack-sm">
@@ -251,12 +246,7 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
         {linkFields}
       </div>
     );
-    footer = (
-      <>
-        <Button variant="outline" onClick={requestClose}>Cancelar</Button>
-        <Button variant="default" onClick={() => saveLink.mutate()} loading={saveLink.isPending}>Salvar</Button>
-      </>
-    );
+    footer = <ModalActions onCancel={requestClose} confirmLabel="Salvar" onConfirm={() => saveLink.mutate()} loading={saveLink.isPending} />;
   } else if (step === 1) {
     body = (
       <div className="stack-sm">
@@ -276,12 +266,7 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
         </Field>
       </div>
     );
-    footer = (
-      <>
-        <Button variant="outline" onClick={requestClose}>Cancelar</Button>
-        <Button variant="default" onClick={() => render.mutate()} loading={render.isPending}>Continuar</Button>
-      </>
-    );
+    footer = <ModalActions onCancel={requestClose} confirmLabel="Continuar" onConfirm={() => render.mutate()} loading={render.isPending} />;
   } else {
     body = (
       <div className="stack-sm">
@@ -297,10 +282,10 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
     footer = (
       <>
         {!editId && !savedId && (
-          <Button variant="outline" className="sm:mr-auto" icon={<Icon name="arrow_back" />} disabled={persisting} onClick={() => setStep(1)}>Voltar</Button>
+          <Button variant="outline" className="sm:mr-auto" disabled={persisting} onClick={() => setStep(1)}>Voltar</Button>
         )}
-        <Button variant="outline" icon={<Icon name="download" />} disabled={persisting} onClick={() => download.mutate('pdf')} loading={download.isPending && download.variables === 'pdf'}>Baixar PDF</Button>
-        <Button variant="outline" icon={<Icon name="download" />} disabled={persisting} onClick={() => download.mutate('docx')} loading={download.isPending && download.variables === 'docx'}>Baixar DOCX</Button>
+        <Button variant="outline" disabled={persisting} onClick={() => download.mutate('pdf')} loading={download.isPending && download.variables === 'pdf'}>Baixar PDF</Button>
+        <Button variant="outline" disabled={persisting} onClick={() => download.mutate('docx')} loading={download.isPending && download.variables === 'docx'}>Baixar DOCX</Button>
         <Button variant="outline" onClick={requestClose}>Cancelar</Button>
         <Button variant="default" disabled={persisting} onClick={() => saveStandard.mutate()} loading={saveStandard.isPending}>Salvar</Button>
       </>

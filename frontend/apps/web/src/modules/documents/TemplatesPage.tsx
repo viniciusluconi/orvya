@@ -69,7 +69,7 @@ function TemplateEditor({ template, onClose }: { template: DocumentTemplate | nu
         </FormStack>
         <aside aria-label="Variáveis">
           <Card title="Variáveis" icon={<Icon name="data_object" />} compact className="overflow-y-auto">
-          <p className="muted">Posicione o cursor no texto e clique na variável para inseri-la. Ela será preenchida ao gerar o documento.</p>
+          <p className="muted">Clique numa variável para inseri-la no ponto do cursor.</p>
           {vars.isLoading && <Spinner />}
           {(vars.data ?? []).map((g) => (
             <Section key={g.group} title={g.group}>
@@ -124,11 +124,15 @@ export default function TemplatesPage() {
   return (
     <>
       <AdminTabs active="templates" />
-      <PageHeader
-        title="Modelos de documento"
-        subtitle="Padronize procurações, contratos e declarações com variáveis preenchidas automaticamente."
-        actions={isAdmin && <AddButton label="Adicionar modelo" onClick={() => setEditing(null)} />}
-      />
+      {/* Nas abas de Configurações (administradores), a aba já nomeia a página: só o botão, à direita, como em Equipe.
+          Quem chega por Documentos, sem as abas, vê o título. */}
+      {isAdmin ? (
+        <div className="mb-4 flex justify-end">
+          <AddButton label="Adicionar modelo" onClick={() => setEditing(null)} />
+        </div>
+      ) : (
+        <PageHeader title="Modelos de documento" />
+      )}
       <Table
         onBulkComplete={() => qc.invalidateQueries({ queryKey: ['documents', 'templates'] })}
         bulkActions={isAdmin ? [
@@ -163,7 +167,7 @@ export default function TemplatesPage() {
               )
             : undefined
         }
-        empty={<EmptyState compact illustration="documents" title="Nenhum modelo cadastrado" description="Crie modelos com variáveis para gerar documentos padrão em segundos." />}
+        empty={<EmptyState compact illustration="documents" title="Nenhum modelo cadastrado" description="Crie modelos com variáveis para gerar documentos." />}
       />
       {editing !== undefined && (editing && !editing.storageKey ? <TemplateEditor template={editing} onClose={() => setEditing(undefined)} /> : <DocxTemplateEditor template={editing} onClose={() => setEditing(undefined)} />)}
     </>

@@ -236,7 +236,7 @@ export function ConversationThread(props: ThreadProps) {
         loading={busy === 'contact'}
         onConfirm={async () => { if (await props.onContact(contactName)) setEditing(false); }}
       >
-        <Field label="Nome completo" htmlFor="support-contact-name" hint={site ? 'Aparece no lugar do nome informado no chat do site.' : 'Aparece no lugar do nome do cadastro e do perfil do WhatsApp. Vazio volta para o nome do cadastro.'}>
+        <Field label="Nome completo" htmlFor="support-contact-name" hint={site ? undefined : 'Vazio volta para o nome do cadastro.'}>
           <TextInput id="support-contact-name" value={contactName} maxLength={120} autoComplete="off" onChange={(e) => setContactName(e.target.value)} />
         </Field>
         <p className="m-0 mt-3 text-sm text-muted-foreground">{site ? (c.contact?.email ?? '') : (c.contact?.phone ?? (c.username ? `@${c.username}` : ''))}</p>

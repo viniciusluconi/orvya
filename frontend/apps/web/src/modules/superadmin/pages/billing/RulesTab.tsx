@@ -62,7 +62,7 @@ function PolicyForm() {
           )}
         >
           <Controller control={form.control} name="enabled" render={({ field }) => <Switch checked={!!field.value} disabled={ro} onChange={field.onChange} label="Cobrança automática ativa" />} />
-          <DaySchedule label="Avisar após o vencimento" hint="E-mail de fatura vencida; os dias contam a partir do vencimento, como a suspensão e o cancelamento." values={toList(after)} suffix="dias de atraso" disabled={ro} error={e.overdueNoticeDays?.message} onChange={days => { setAfter(days.join(', ')); form.setValue('overdueNoticeDays', days, { shouldDirty: true }); }} />
+          <DaySchedule label="Avisar após o vencimento" hint="E-mail de fatura vencida, em dias contados do vencimento." values={toList(after)} suffix="dias de atraso" disabled={ro} error={e.overdueNoticeDays?.message} onChange={days => { setAfter(days.join(', ')); form.setValue('overdueNoticeDays', days, { shouldDirty: true }); }} />
           <div className="grid-2">
             <Field label="Suspender após (dias)" error={e.suspendAfterDays?.message}>
               <TextInput aria-label="Suspender após" type="number" min={1} max={90} disabled={ro} {...form.register('suspendAfterDays')} />

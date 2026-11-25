@@ -126,7 +126,7 @@ export function SettingsDrawer({ canEdit, onClose }: { canEdit: boolean; onClose
             <section aria-labelledby="support-site-chat" className="flex flex-col gap-4 border-t border-border pt-5">
               <h3 id="support-site-chat" className="m-0 text-sm font-normal">Chat do site</h3>
               <Switch checked={siteChat.enabled} disabled={!canEdit} onChange={(on) => setSiteField('enabled', on)} label="Atender pelo chat do site (orvya.net)" />
-              <p className="m-0 text-xs text-muted-foreground">As mensagens do site chegam aqui, como as do WhatsApp. Sem as respostas com IA, só a equipe responde; com elas, o assistente virtual responde primeiro e a equipe pode assumir. O visitante vê o horário da equipe escrito acima.</p>
+              <p className="m-0 text-xs text-muted-foreground">As mensagens do site chegam aqui, como as do WhatsApp. O visitante vê o horário da equipe.</p>
               <Field label="Dias da equipe no chat" error={errors['siteChat.days']}>
                 <div className="flex flex-wrap gap-x-4 gap-y-2" role="group" aria-label="Dias da equipe no chat">
                   {SITE_DAYS.map(([day, label]) => <Checkbox key={day} label={label} disabled={!canEdit} checked={siteChat.days.includes(day)} onCheckedChange={(checked) => toggleDay(day, checked === true)} />)}
@@ -144,7 +144,7 @@ export function SettingsDrawer({ canEdit, onClose }: { canEdit: boolean; onClose
                 <Switch checked={siteChat.assistant} disabled={!canEdit} onChange={(on) => setSiteField('assistant', on)} label="Respostas com IA (assistente virtual)" />
                 <p className="m-0 text-xs text-muted-foreground">Antes de ligar, publique a Política de Privacidade com a IA no chat do site.</p>
                 {siteChat.assistant && settings.data.siteChat.assistantActive === false && (
-                  <p className="m-0 text-xs text-warning-soft-foreground">O assistente de IA não está respondendo agora (desligado, não pronto ou no teto do dia, em Atendimento › Assistente de IA): enquanto isso, o chat do site segue só com a equipe.</p>
+                  <p className="m-0 text-xs text-warning-soft-foreground">O assistente de IA não está respondendo agora (veja Atendimento › Assistente de IA): o chat do site segue só com a equipe.</p>
                 )}
               </div>
               <DescriptionList inline items={[

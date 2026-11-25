@@ -2,7 +2,7 @@ import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Autocomplete, Button, EmptyState, Field, FormRow, FormStack, Modal, RadioGroup, Select, Spinner, TextInput, useToast } from '@orvya/ui';
+import { Autocomplete, EmptyState, Field, FormRow, FormStack, Modal, ModalActions, RadioGroup, Select, Spinner, TextInput, useToast } from '@orvya/ui';
 import { generatedDocumentSchema, hasTitleVariables, type TemplateCustomVariable } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { useFormErrors } from '@/lib/forms';
@@ -68,29 +68,27 @@ export default function GeneratedDocumentForm({ context, onClose }: QuickAddProp
   const editor = useEditorGuard({ link, person, responsible, templateId, title, format, customValues }, generate.isPending);
   const close = () => editor.close(onClose);
   const pdfEnabled = !template?.storageKey || capabilities.data?.pdfAvailable;
-  return <Modal open size="wide" title={variables ? 'Completar o documento' : 'Gerar documento'} onClose={close} footer={variables ? <>
-    <Button variant="outline" onClick={() => setVariables(null)} disabled={generate.isPending}>Voltar</Button>
-    <Button loading={generate.isPending} onClick={() => generate.mutate(true)}>Gerar documento</Button>
-  </> : <>
-    <Button variant="outline" onClick={close} disabled={generate.isPending}>Cancelar</Button>
-    <Button onClick={() => generate.mutate(false)} loading={generate.isPending} disabled={!templates.data?.length || (format === 'PDF' && !pdfEnabled)}>Gerar documento</Button>
-  </>}>
+  return <Modal open size="wide" title={variables ? 'Completar o documento' : 'Gerar documento'} onClose={close} footer={variables
+    ? <ModalActions onCancel={() => setVariables(null)} cancelLabel="Voltar" cancelDisabled={generate.isPending} confirmLabel="Gerar documento" loading={generate.isPending} onConfirm={() => generate.mutate(true)} />
+    : <ModalActions onCancel={close} cancelDisabled={generate.isPending} confirmLabel="Gerar documento" loading={generate.isPending}
+      disabled={!templates.data?.length || (format === 'PDF' && !pdfEnabled)} onConfirm={() => generate.mutate(false)} />}>
     {variables ? <>
-      <p>Preencha o texto de cada variável. Campos vazios ficam em branco no documento.</p>
+      <p>Campos vazios ficam em branco no documento.</p>
       <FormStack>{variables.map((v, i) => <Field key={v.name} label={v.label} htmlFor={`custom-${i}`}><TextInput id={`custom-${i}`} value={Object.hasOwn(customValues, v.name) ? customValues[v.name] : ''} maxLength={2000} onChange={e => setCustomValues(current => ({ ...current, [v.name]: e.target.value }))} /></Field>)}</FormStack>
     </> : <>
       {templates.isLoading ? <Spinner /> : templates.isError ? <ErrorCard error={templates.error} onRetry={() => templates.refetch()} /> : <FormStack>
+        {/* Na ordem de preenchimento: modelo e vínculos; depois o título (que sai das variáveis do modelo) e o formato. */}
         <FormRow>
           <Field label="Modelo" required error={errors.templateId} htmlFor="generated-template"><Select id="generated-template" value={templateId} placeholder="Escolha o modelo" options={(templates.data ?? []).map(t => ({ value: t.id, label: t.title }))} onChange={e => { setTemplateId(e.target.value); setTitle(null); setCustomValues({}); setFormat('DOCX'); }} /></Field>
           <Field label="Processo ou atendimento" htmlFor="generated-link"><Autocomplete id="generated-link" value={link} onChange={setLink} load={suggest('matter-or-consultation')} placeholder="Selecione o processo ou atendimento" /></Field>
           <Field label="Pessoa" htmlFor="generated-person"><Autocomplete id="generated-person" value={person} onChange={setPerson} load={suggest('contact')} placeholder="Selecione a pessoa" /></Field>
-          <Field label="Título" required htmlFor="generated-title" error={errors.title}><TextInput id="generated-title" value={effectiveTitle} onChange={e => setTitle(e.target.value)} maxLength={500} /></Field>
           <Field label="Responsável" required htmlFor="generated-responsible" error={errors.responsibleId}><Autocomplete id="generated-responsible" value={responsible} onChange={setResponsible} load={suggest('user')} /></Field>
-          <Field label="Formato" required hint={!pdfEnabled ? 'A conversão para PDF está indisponível. Use Word (.docx).' : undefined}>
+          <Field label="Título" required htmlFor="generated-title" error={errors.title}><TextInput id="generated-title" value={effectiveTitle} onChange={e => setTitle(e.target.value)} maxLength={500} /></Field>
+          <Field label="Formato" required hint={!pdfEnabled ? 'PDF indisponível no momento.' : undefined}>
             <RadioGroup name="generated-format" value={format} onChange={setFormat} options={[{ value: 'DOCX', label: 'Word (.docx)' }, { value: 'PDF', label: 'PDF', disabled: !pdfEnabled }]} />
           </Field>
         </FormRow>
-        {!templates.data?.length && <EmptyState compact illustration="documents" title="Nenhum modelo cadastrado" description="Cadastre um modelo para começar a gerar documentos." action={<Link to="/app/documents/templates" onClick={onClose}>Cadastrar modelos</Link>} />}
+        {!templates.data?.length && <EmptyState compact illustration="documents" title="Nenhum modelo cadastrado" action={<Link to="/app/documents/templates" onClick={onClose}>Cadastrar modelos</Link>} />}
         {preview.isError && <ErrorCard title="Não foi possível atualizar o título." error={preview.error} onRetry={() => void preview.refetch()} />}
       </FormStack>}
     </>}

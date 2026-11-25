@@ -112,7 +112,7 @@ export function ReconciliationTab() {
   });
   return (
     <>
-      <p className="mt-0 mb-4 text-sm text-muted-foreground">Compara as cobranças do Orvya com as dos provedores todos os dias às 03:00 e 03:30 e corrige o que for possível. Divergências abertas e notificações com falha pedem ação aqui.</p>
+      <p className="mt-0 mb-4 text-sm text-muted-foreground">Conferência diária com os provedores (03:00 e 03:30); o que não se corrige sozinho aparece aqui.</p>
       {perms.canBilling && <div className="mb-4 flex justify-end"><div className="row">
               <Select aria-label="O que conferir" value={scope} onChange={(e) => setScope(e.target.value as 'PLATFORM')} options={[{ value: 'PLATFORM', label: 'Assinaturas do Orvya' }, { value: 'TENANTS', label: 'Cobranças dos escritórios' }]} className="w-56" />
               <Button icon={<Icon name="play_arrow" />} loading={run.isPending} onClick={() => run.mutate()}>
@@ -240,7 +240,7 @@ function Items({ f }: { f: ReturnType<typeof useQueryFilters<typeof DEFAULTS>> }
         </FormModal>
       )}
       <p className="muted mt-4 mb-0 text-sm">
-        As correções automáticas seguem as mesmas regras das notificações de pagamento. Divergências de assinatura e situações desconhecidas exigem análise manual.
+        Divergências de assinatura e situações desconhecidas exigem análise manual.
       </p>
     </>
   );

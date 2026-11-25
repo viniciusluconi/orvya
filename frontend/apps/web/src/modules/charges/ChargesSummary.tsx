@@ -1,7 +1,7 @@
 import { ErrorCard } from '@/components/ErrorCard';
 import { useQuery } from '@tanstack/react-query';
 import { Bar, BarChart, Cell, LabelList, XAxis, YAxis } from 'recharts';
-import { Button, Card, Dropdown, Icon, Kpi, KpiRow, Switch } from '@orvya/ui';
+import { Button, Card, Dropdown, Icon, Kpi, KpiRow, Segmented } from '@orvya/ui';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@orvya/ui/shadcn/chart';
 import { CHARGE_GROUP_LABEL, CHARGE_GROUPS, formatBRL, type ChargeGroup } from '@orvya/shared';
 import { api } from '@/lib/api';
@@ -16,14 +16,40 @@ export interface SummaryFilters {
   chart: boolean;
 }
 
-/** Bloco 1 — Situação das cobranças: Recebidas, Confirmadas, Aguardando pagamento e Vencidas. */
+/** Exibição (indicadores ou gráfico) e período da situação das cobranças, na linha da escolha da conta (ChargesTab). */
+export function SummaryControls({ filters, onFilters }: { filters: SummaryFilters; onFilters: (f: SummaryFilters) => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <Segmented
+        value={filters.chart ? 'chart' : 'kpis'}
+        onChange={(view) => onFilters({ ...filters, chart: view === 'chart' })}
+        ariaLabel="Exibição da situação das cobranças"
+        options={[{ value: 'kpis', label: 'Indicadores' }, { value: 'chart', label: 'Gráfico' }]}
+      />
+      <Dropdown
+        align="end"
+        trigger={(p) => (
+          <Button variant="outline" icon={<Icon name="calendar_today" />} iconRight={<Icon name="keyboard_arrow_down" />} aria-label={`Período: ${PERIOD_LABEL[filters.period]}`} {...p}>
+            {PERIOD_LABEL[filters.period]}
+          </Button>
+        )}
+        items={(Object.keys(PERIOD_LABEL) as ChargePeriod[]).map((period) => ({
+          label: PERIOD_LABEL[period],
+          icon: <Icon name={period === filters.period ? 'check' : 'radio_button_unchecked'} />,
+          onClick: () => onFilters({ ...filters, period }),
+        }))}
+      />
+    </div>
+  );
+}
+
+/** Bloco 1 — Situação das cobranças: Recebidas, Confirmadas, Aguardando pagamento e Vencidas (indicadores ou gráfico). */
 export function ChargesSummary({
-  accountId, range, filters, onFilters, onOpenGroup,
+  accountId, range, chart, onOpenGroup,
 }: {
   accountId: string;
   range: { from?: string; to?: string };
-  filters: SummaryFilters;
-  onFilters: (f: SummaryFilters) => void;
+  chart: boolean;
   onOpenGroup: (group: ChargeGroup) => void;
 }) {
   const query = { accountId, ...range };
@@ -32,54 +58,26 @@ export function ChargesSummary({
     queryFn: ({ signal }: { signal: AbortSignal }) => api.get<ChargeSummary>('/financial/charges/summary', query, { signal }),
   });
   const data = summary.data;
+  if (summary.isError) return <ErrorCard error={summary.error} onRetry={() => summary.refetch()} />;
+  if (!data) return <KpiRow>{CHARGE_GROUPS.map((g) => <Kpi key={g} label={CHARGE_GROUP_LABEL[g]} value="" loading />)}</KpiRow>;
+  if (chart) return <Card><SummaryChart data={data} onOpenGroup={onOpenGroup} /></Card>;
   return (
-    <Card
-      title="Situação das cobranças"
-      action={
-        <div className="flex flex-wrap items-center gap-3">
-          <Switch checked={filters.chart} onChange={(chart) => onFilters({ ...filters, chart })} label="Versão gráfico" />
-          <Dropdown
-            align="end"
-            trigger={(p) => (
-              <Button variant="outline" icon={<Icon name="calendar_today" />} iconRight={<Icon name="keyboard_arrow_down" />} {...p}>
-                {PERIOD_LABEL[filters.period]}
-              </Button>
-            )}
-            items={(Object.keys(PERIOD_LABEL) as ChargePeriod[]).map((period) => ({
-              label: PERIOD_LABEL[period],
-              icon: <Icon name={period === filters.period ? 'check' : 'radio_button_unchecked'} />,
-              onClick: () => onFilters({ ...filters, period }),
-            }))}
-          />
-        </div>
-      }
-    >
-      {summary.isError ? (
-        <ErrorCard error={summary.error} onRetry={() => summary.refetch()} />
-      ) : !data ? (
-        <KpiRow>{CHARGE_GROUPS.map((g) => <Kpi key={g} label={CHARGE_GROUP_LABEL[g]} value="" loading />)}</KpiRow>
-      ) : filters.chart ? (
-        <SummaryChart data={data} onOpenGroup={onOpenGroup} />
-      ) : (
-        <KpiRow>
-          {CHARGE_GROUPS.map((g) => <GroupKpi key={g} group={g} data={data.groups[g]} onOpen={() => onOpenGroup(g)} />)}
-        </KpiRow>
-      )}
-    </Card>
+    <KpiRow>
+      {CHARGE_GROUPS.map((g) => <GroupKpi key={g} group={g} data={data.groups[g]} onOpen={() => onOpenGroup(g)} />)}
+    </KpiRow>
   );
 }
 
-/** Indicador de uma situação: valor, líquido, clientes e cobranças, e a participação no valor do período; abre a lista do grupo. */
+/** Indicador de uma situação: valor, quantidade e participação no valor do período; abre a lista do grupo. */
 function GroupKpi({ group, data, onOpen }: { group: ChargeGroup; data: ChargeSummary['groups'][ChargeGroup]; onOpen: () => void }) {
   const label = CHARGE_GROUP_LABEL[group];
-  const customers = plural(data.customers, 'cliente', 'clientes');
   const charges = plural(data.count, 'cobrança', 'cobranças');
   return (
     <Kpi
       label={label}
       value={formatBRL(data.value)}
-      hint={`${formatBRL(data.netValue)} líquido · ${customers} · ${charges}`}
-      srLabel={`${label}: ${charges} de ${customers}, ${formatBRL(data.value)} (${formatBRL(data.netValue)} líquido), ${Math.round(data.share * 100)}% do valor do período`}
+      hint={charges}
+      srLabel={`${label}: ${charges}, ${formatBRL(data.value)}, ${Math.round(data.share * 100)}% do valor do período`}
       share={data.share}
       tone={GROUP_TONE[group].tone}
       onClick={onOpen}

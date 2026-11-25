@@ -1,8 +1,8 @@
-import { FilterButton, FilterChips, SearchBox, Toolbar, type FilterGroup, ModalActions } from '@orvya/ui';
+import { Dropdown, FilterButton, FilterChips, SearchBox, Toolbar, type FilterGroup, ModalActions } from '@orvya/ui';
 import { BulkTable as Table } from '@/components/BulkTable';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { ErrorCard } from '@/components/ErrorCard';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Icon, Badge, BulkBar, Button, Card, DateInput, EmptyState, Field, Modal, Segmented, PageLoading, Spinner, Sub, TableCount, Textarea, useConfirm, useToast, COLUMN_WIDTH } from '@orvya/ui';
@@ -43,35 +43,38 @@ export default function BillsTab() {
     for (const [k, v] of Object.entries(patch)) (v ? n.set(k, v) : n.delete(k));
     setSp(n, { replace: true });
   };
+  // A troca entre "A faturar" e "Faturas emitidas" fica no início da barra de ferramentas de cada lista.
+  const switcher = (
+    <Segmented
+      value={view}
+      onChange={(v) => set({ view: v === 'issued' ? 'issued' : null, client: null, bill: null })}
+      ariaLabel="Central de cobrança"
+      options={[{ value: 'to-bill', label: 'A faturar' }, { value: 'issued', label: 'Faturas emitidas' }]}
+    />
+  );
   return (
     <div className="stack-sm">
-      {!clientId && (
-        <Segmented
-          value={view}
-          onChange={(v) => set({ view: v === 'issued' ? 'issued' : null, client: null, bill: null })}
-          ariaLabel="Central de cobrança"
-          options={[{ value: 'to-bill', label: 'A faturar' }, { value: 'issued', label: 'Faturas emitidas' }]}
-        />
-      )}
       {clientId ? (
         <ToBillClientView clientId={clientId} onBack={() => set({ client: null })} onIssued={(id) => set({ client: null, view: 'issued', bill: id })} />
       ) : view === 'to-bill' ? (
-        <ToBillList onOpen={(id) => set({ client: id })} />
+        <ToBillList switcher={switcher} onOpen={(id) => set({ client: id })} />
       ) : (
-        <IssuedBills openId={billId} onOpen={(id) => set({ bill: id })} onCloseDetail={() => set({ bill: null })} />
+        <IssuedBills switcher={switcher} openId={billId} onOpen={(id) => set({ bill: id })} onCloseDetail={() => set({ bill: null })} />
       )}
     </div>
   );
 }
 
-function ToBillList({ onOpen }: { onOpen: (clientId: string) => void }) {
+function ToBillList({ switcher, onOpen }: { switcher: ReactNode; onOpen: (clientId: string) => void }) {
   const [q, setQ] = useState('');
   const list = useQuery({ queryKey: ['financial', 'to-bill'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<{ items: ToBillRow[]; totals: { expenses: string; honoraries: string; total: string } }>('/financial/to-bill', undefined, { signal }) });
   const rows = (list.data?.items ?? []).filter((r) => !q || r.clientName.toLowerCase().includes(q.toLowerCase()));
   return (
     <>
-      <SearchBox inputLabel="Buscar faturamentos" value={q} onChange={(value) => setQ(value)} />
-      <TableCount>Mostrando {rows.length} cliente(s) com despesas e honorários a faturar</TableCount>
+      <div className="page-toolbar">
+        {switcher}
+        <SearchBox inputLabel="Buscar faturamentos" value={q} onChange={(value) => setQ(value)} />
+      </div>
       <Table
         caption="A faturar"
         rowKey={(r) => r.clientId}
@@ -86,7 +89,7 @@ function ToBillList({ onOpen }: { onOpen: (clientId: string) => void }) {
         ]}
         actionsVisibility="always"
         actions={(r) => <Button variant="link" size="sm" onClick={() => onOpen(r.clientId)}>Faturar</Button>}
-        empty={<EmptyState compact illustration="invoice" title="Nenhum item a faturar" description="Honorários e despesas de clientes aparecem aqui até serem incluídos em uma fatura." />}
+        empty={<EmptyState compact illustration="invoice" title="Nenhum item a faturar" description="Honorários e despesas ficam aqui até entrarem numa fatura." />}
       />
     </>
   );
@@ -123,7 +126,8 @@ function ToBillClientView({ clientId, onBack, onIssued }: { clientId: string; on
       <h2 style={{ margin: 0 }}>{d.client.name}</h2>
       {d.honoraries.length > 0 && (
         <Card title="Honorários">
-          <BulkBar count={hon.length} onClear={() => setHon([])} total={d.honoraries.length} onSelectAll={() => setHon(d.honoraries.map((row) => row.id))} disabled={perms.readOnly} actions={[{ label: 'Gerar fatura', icon: <Icon name="description" />, onClick: () => setGenerating(true) }]} />
+          {/* "Gerar fatura" fica só no rodapé fixo, com o total da seleção das duas listas. */}
+          <BulkBar count={hon.length} onClear={() => setHon([])} total={d.honoraries.length} onSelectAll={() => setHon(d.honoraries.map((row) => row.id))} disabled={perms.readOnly} />
           <Table
             caption="Honorários a faturar"
             selectable
@@ -141,7 +145,7 @@ function ToBillClientView({ clientId, onBack, onIssued }: { clientId: string; on
       )}
       {d.expenses.length > 0 && (
         <Card title="Despesas (reembolso)">
-          <BulkBar count={exp.length} onClear={() => setExp([])} total={d.expenses.length} onSelectAll={() => setExp(d.expenses.map((row) => row.id))} disabled={perms.readOnly} actions={[{ label: 'Gerar fatura', icon: <Icon name="description" />, onClick: () => setGenerating(true) }]} />
+          <BulkBar count={exp.length} onClear={() => setExp([])} total={d.expenses.length} onSelectAll={() => setExp(d.expenses.map((row) => row.id))} disabled={perms.readOnly} />
           <Table
             caption="Despesas a faturar"
             selectable
@@ -152,7 +156,7 @@ function ToBillClientView({ clientId, onBack, onIssued }: { clientId: string; on
             columns={[
               { key: 'date', header: 'Data', width: COLUMN_WIDTH.date, render: (e) => date(e.date) },
               { key: 'desc', header: 'Descrição', render: (e) => <>{e.description}<Sub>{e.matter?.title ?? ''}</Sub></> },
-              { key: 'value', header: 'Valor', align: 'right', render: (e) => <span className="whitespace-nowrap">{formatBRL(e.value)}</span> },
+              { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (e) => <span className="whitespace-nowrap">{formatBRL(e.value)}</span> },
             ]}
           />
         </Card>
@@ -160,7 +164,7 @@ function ToBillClientView({ clientId, onBack, onIssued }: { clientId: string; on
       {!d.honoraries.length && !d.expenses.length && <EmptyState compact illustration="invoice" title="Nenhum item a faturar para este cliente" />}
       <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-background px-4 py-3">
         <span>
-          {count} item(ns) selecionado(s) · <strong>{formatBRL(sum)}</strong> (bruto)
+          {count} item(ns) · <strong>{formatBRL(sum)}</strong> bruto
         </span>
         <Button icon={<Icon name="description" />} disabled={!count || perms.readOnly} onClick={() => setGenerating(true)}>Gerar fatura</Button>
       </div>
@@ -200,10 +204,10 @@ function GenerateBillModal({ clientId, clientName, honoraryIds, expenseIds, onCl
       open
       onClose={requestClose}
       title="Gerar fatura" size="medium"
+      description={`Cliente: ${clientName}`}
       footer={<ModalActions onCancel={requestClose} confirmLabel="Gerar fatura" onConfirm={() => create.mutate()} loading={create.isPending} disabled={!dueDate || !/^\d{4}-\d{2}-\d{2}$/.test(dueDate) || !p || preview.isError || preview.isFetching} />}
     >
       <div className="stack-sm">
-        <p style={{ margin: 0 }}>Cliente: <strong>{clientName}</strong></p>
         <Field label="Vencimento" required error={dueDate ? undefined : 'Obrigatório'}>
           <DateInput value={dueDate} onChange={setDueDate} aria-label="Vencimento" />
         </Field>
@@ -228,13 +232,13 @@ function GenerateBillModal({ clientId, clientName, honoraryIds, expenseIds, onCl
             <div className="border-t border-border pt-1 text-base font-semibold"><span>Valor líquido</span><span>{formatBRL(p.net)}</span></div>
           </div>
         )}
-        <p className="muted" style={{ margin: 0 }}>A fatura gera um lançamento de entrada "A receber" na conta padrão, na categoria Honorários.</p>
+        <p className="muted" style={{ margin: 0 }}>Gera um lançamento "A receber" na conta padrão.</p>
       </div>
     </Modal>
   );
 }
 
-function IssuedBills({ openId, onOpen, onCloseDetail }: { openId: string | null; onOpen: (id: string) => void; onCloseDetail: () => void }) {
+function IssuedBills({ switcher, openId, onOpen, onCloseDetail }: { switcher: ReactNode; openId: string | null; onOpen: (id: string) => void; onCloseDetail: () => void }) {
   const qc = useQueryClient();
   const perms = usePerms();
   const [bulkSettle, setBulkSettle] = useState<{ finish: (value: { date: string; accountId: string | null } | null) => void } | null>(null);
@@ -249,14 +253,17 @@ function IssuedBills({ openId, onOpen, onCloseDetail }: { openId: string | null;
   return (
     <>
       <Toolbar>
+        {switcher}
         <MonthNav value={month} onChange={setMonth} />
         <FilterButton title="Filtros das faturas" groups={BILL_GROUPS} value={{ status }} onApply={(next) => setStatus(next.status ?? '')} />
         <SearchBox inputLabel="Buscar faturas" value={q} onChange={(value) => setQ(value)} />
       </Toolbar>
       <FilterChips className="-mt-2 mb-4" groups={BILL_GROUPS} value={{ status }} onRemove={() => setStatus('')} />
-      <TableCount>
-        {list.data?.count ?? 0} fatura(s) emitida(s){list.data ? ` · líquido ${formatBRL(list.data.totals.net)} · pago ${formatBRL(list.data.totals.paid)}` : ''}
-      </TableCount>
+      {list.data && list.data.count > 0 && (
+        <TableCount>
+          {list.data.count} fatura(s) · {formatBRL(list.data.totals.net)} líquido · {formatBRL(list.data.totals.paid)} pago
+        </TableCount>
+      )}
       <Table
         selectionScope={{ month, status, q }}
         onBulkComplete={() => { void qc.invalidateQueries({ queryKey: ['financial'] }); void qc.invalidateQueries({ queryKey: ['billing'] }); }}
@@ -281,7 +288,7 @@ function IssuedBills({ openId, onOpen, onCloseDetail }: { openId: string | null;
         loading={list.isLoading || list.isPlaceholderData} error={list.isError ? <ErrorCard error={list.error} onRetry={() => list.refetch()} /> : undefined}
         onRowClick={(b) => onOpen(b.id)}
         columns={[
-          { key: 'number', header: 'Número', render: (b) => <strong>{b.number}</strong> },
+          { key: 'number', header: 'Número', width: COLUMN_WIDTH.number, render: (b) => <strong>{b.number}</strong> },
           { key: 'due', header: 'Vencimento', width: COLUMN_WIDTH.date, render: (b) => date(b.dueDate) },
           { key: 'paid', header: 'Pagamento', width: COLUMN_WIDTH.date, render: (b) => (b.paidAt ? date(b.paidAt) : '—') },
           { key: 'client', header: 'Cliente', render: (b) => b.client.name },
@@ -354,8 +361,14 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
                 Cancelar fatura
               </Button>
             )}
-            <Button variant="outline" icon={<Icon name="print" />} onClick={() => print('grouped')}>Imprimir agrupada</Button>
-            <Button variant="outline" icon={<Icon name="print" />} onClick={() => print('separated')}>Imprimir separada</Button>
+            <Dropdown
+              align="end"
+              trigger={(p) => <Button variant="outline" iconRight={<Icon name="keyboard_arrow_down" />} {...p}>Imprimir</Button>}
+              items={[
+                { label: 'Agrupada', icon: <Icon name="print" />, onClick: () => print('grouped') },
+                { label: 'Separada', icon: <Icon name="print" />, onClick: () => print('separated') },
+              ]}
+            />
             {b.status === 'PAID' && <Button variant="outline" icon={<Icon name="restart_alt" />} onClick={async () => { if (await confirm({ title: `Desfazer pagamento da fatura nº ${b.number}?`, message: 'A fatura voltará a ficar em aberto. Pagamentos no provedor precisam ser tratados no fluxo de estorno.', confirmLabel: 'Desfazer pagamento' })) action.mutate({ path: 'reopen' }); }}>Desfazer pagamento</Button>}
             {open && !existingCharge && <Button variant="outline" icon={<Icon name="qr_code" />} loading={emit.isPending} onClick={() => emit.mutate()}>Emitir boleto/PIX</Button>}
             {open && <Button icon={<Icon name="done_outline" />} onClick={() => setPaying(true)}>Marcar paga</Button>}
@@ -404,7 +417,7 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
             </Card>
           )}
           {open && !existingCharge && b.entry?.account && !b.entry.account.chargeEnabled && (
-            <p className="muted" style={{ margin: 0 }}>Para emitir boleto/PIX, credencie a conta "{b.entry.account.name}" em Configurações › Contas.</p>
+            <p className="muted" style={{ margin: 0 }}>Credencie a conta "{b.entry.account.name}" em Configurações › Contas para emitir boleto/PIX.</p>
           )}
         </div>
       )}

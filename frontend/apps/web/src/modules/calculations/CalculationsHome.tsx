@@ -18,11 +18,11 @@ const TONES: Record<Tone, { stripe: string; tile: string; title: string }> = {
 type CalculatorCard = { to: string; title: string; description: string; icon: IconName; tone: Tone };
 
 export const CALCULATOR_CARDS: CalculatorCard[] = [
-  { to: '/app/calculos/novo', title: 'Atualização judicial', description: 'Correção monetária, juros, multas e honorários de débitos judiciais com índices oficiais, com a memória de cálculo.', icon: 'receipt_long', tone: 'navy' },
-  { to: '/app/calculos/rgps/utilidades', title: 'Utilidades', description: 'Tempo especial, soma de tempo, conversor, prescrição, simuladores, segmentador de PDF e extrator de padrões (RGPS).', icon: 'build', tone: 'graphite' },
-  { to: '/app/calculos/rgps/beneficios', title: 'RGPS Benefícios', description: 'Tempo de contribuição, análise de benefícios pelas regras da EC 103/2019 e renda mensal inicial (RGPS).', icon: 'schedule', tone: 'primary' },
-  { to: '/app/calculos/rgps/atrasados', title: 'RGPS Atrasados', description: 'Atrasados em ações previdenciárias e valor da causa, com honorários, multa e alçada (RGPS).', icon: 'paid', tone: 'warning' },
-  { to: '/app/calculos/meus', title: 'Meus cálculos', description: 'Todos os cálculos salvos do escritório, com os processos e as pessoas vinculados.', icon: 'folder_open', tone: 'success' },
+  { to: '/app/calculos/novo', title: 'Atualização judicial', description: 'Correção, juros e honorários de débitos.', icon: 'receipt_long', tone: 'navy' },
+  { to: '/app/calculos/rgps/utilidades', title: 'Utilidades', description: 'Tempo, prescrição, simuladores e PDF.', icon: 'build', tone: 'graphite' },
+  { to: '/app/calculos/rgps/beneficios', title: 'RGPS Benefícios', description: 'Tempo de contribuição e RMI.', icon: 'schedule', tone: 'primary' },
+  { to: '/app/calculos/rgps/atrasados', title: 'RGPS Atrasados', description: 'Atrasados e valor da causa.', icon: 'paid', tone: 'warning' },
+  { to: '/app/calculos/meus', title: 'Meus cálculos', description: 'Cálculos salvos do escritório.', icon: 'folder_open', tone: 'success' },
 ];
 
 /** Filtros da lista de atualização judicial: com eles na URL, a lista abre direto (links antigos e dos processos). */
@@ -50,7 +50,8 @@ export default function CalculationsHome() {
                 <Link
                   to={card.to}
                   className={cn(
-                    'flex h-full min-h-40 flex-col gap-3 rounded-lg border border-t-4 border-border bg-card p-4 text-card-foreground no-underline transition-colors',
+                    // Com a descrição em poucas palavras, o card não precisa mais da altura de três linhas de texto.
+                    'flex h-full min-h-32 flex-col gap-3 rounded-lg border border-t-4 border-border bg-card p-4 text-card-foreground no-underline transition-colors',
                     'hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                     tone.stripe,
                   )}

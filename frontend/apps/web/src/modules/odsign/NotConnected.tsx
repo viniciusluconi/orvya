@@ -11,14 +11,14 @@ export function NotConnected({ canManage, available = true }: { canManage: boole
   const connect = useOdsignConnect();
   return (
     <>
-      <PageHeader title="Assinaturas eletrônicas" subtitle="Assinatura eletrônica de documentos com validade jurídica, pela conta ODSign do escritório." />
+      <PageHeader title="Assinaturas eletrônicas" />
       <EmptyState
         illustration="integrations"
         title="Conecte a conta ODSign do escritório"
         description={
           canManage
-            ? 'A equipe envia documentos para assinatura pelo Orvya, com as formas de envio e de autenticação do seu plano do ODSign, acompanha cada destinatário, baixa o documento assinado e vincula os envelopes aos contatos e processos.'
-            : 'Peça a um administrador do escritório para conectar a conta ODSign. Depois disso, você envia e acompanha os envelopes por aqui.'
+            ? 'Envie documentos para assinatura pelo Orvya, acompanhe cada destinatário e guarde o documento assinado no contato e no processo.'
+            : 'Peça a um administrador do escritório para conectar a conta ODSign.'
         }
         action={canManage ? <OdsignConnectCta start={(mode) => void connect.start(mode)} busy={connect.busy} available={available} /> : undefined}
         learnMore={<a href={siteUrl('/ajuda/assinatura-eletronica/conectar-o-odsign')} target="_blank" rel="noreferrer">Como conectar o ODSign (central de ajuda)</a>}

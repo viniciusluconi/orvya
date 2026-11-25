@@ -42,13 +42,13 @@ export default function PortalPaymentsPage() {
           {!payment.boletoUrl && !payment.chargeUrl && !payment.pixPayload && !payment.identificationField && <p>Fale com o escritório para receber a cobrança.</p>}
         </>}</div>
       </Modal>}
-      <PageHeader title="Pagamentos" subtitle="Faturas emitidas pelo escritório, com boleto e PIX quando disponíveis." />
+      <PageHeader title="Pagamentos" />
       {q.isLoading ? (
         <Skeleton count={3} height={48} />
       ) : q.isError ? (
         <ErrorCard title="Não foi possível carregar suas faturas." error={q.error} onRetry={() => q.refetch()} />
       ) : !q.data?.length ? (
-        <EmptyState illustration="invoice" title="Nenhuma fatura por aqui" description="As faturas emitidas pelo escritório para você aparecerão nesta página." />
+        <EmptyState illustration="invoice" title="Nenhuma fatura por aqui" />
       ) : (
         <Table<Invoice>
           rowKey={(r) => r.id}

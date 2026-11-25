@@ -53,7 +53,7 @@ export default function PortalMatterPage() {
         <div className="stack">
           <Card title="Andamentos">
             {d.movements.length === 0 ? (
-              <EmptyState compact illustration="history" title="Nenhum andamento compartilhado" description="O escritório compartilhará aqui as movimentações relevantes do seu processo." />
+              <EmptyState compact illustration="history" title="Nenhum andamento compartilhado" description="O escritório compartilha aqui os andamentos relevantes." />
             ) : (
               <ul className={timeline}>
                 {d.movements.map((m) => (

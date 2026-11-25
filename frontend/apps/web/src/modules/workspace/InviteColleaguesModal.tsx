@@ -84,7 +84,7 @@ export function InviteColleaguesModal({ onClose }: { onClose: () => void }) {
         ))}
       </FormStack>
       <p className="muted mt-4 text-sm">
-        Você pode configurar as permissões de acesso de cada usuário na página de <Link to="/app/config/access" onClick={requestClose}>Configurações</Link>.
+        Ajuste as permissões de cada usuário em <Link to="/app/config/access" onClick={requestClose}>Configurações</Link>.
       </p>
     </Modal>
   );

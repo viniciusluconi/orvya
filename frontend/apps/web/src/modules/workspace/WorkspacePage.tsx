@@ -14,7 +14,7 @@ import { useMe, usePerms } from '@/lib/auth';
 import { ResponsibleAvatar } from '@/modules/activities/ResponsibleAvatar';
 import { activityRowActions } from '@/modules/activities/classes';
 import { ActivityList } from '@/modules/activities/ActivityList';
-import { invalidateActivities, type Activity, type Page } from '@/modules/activities/api';
+import { invalidateActivities, useTaskLists, type Activity, type Page } from '@/modules/activities/api';
 import { InviteColleaguesModal } from './InviteColleaguesModal';
 import { WorkspaceOverview } from './WorkspaceOverview';
 import { Button as ShadButton } from '@orvya/ui/shadcn/button';
@@ -24,6 +24,14 @@ import { listClass, noResultsClass, rowClass, rowMainClass, rowMetaClass, titleP
 import { AddButton } from '@/components/AddButton';
 /** Botão que expande/recolhe as atividades concluídas ou canceladas. */
 const doneToggle = 'h-auto gap-1 px-0 py-2 text-sm text-muted-foreground hover:bg-transparent aria-expanded:bg-transparent dark:hover:bg-transparent has-[>:is(svg,[data-symbol])]:px-0';
+/** Título da lista abaixo dos indicadores. */
+const listTitle = 'm-0 mb-3 font-heading text-base font-normal text-foreground';
+
+/** Nome da lista de tarefas aberta pela URL (`?list=`); enquanto as listas carregam, o nome genérico. */
+function TaskListTitle({ id }: { id: string }) {
+  const lists = useTaskLists();
+  return <h2 className={listTitle}>{lists.data?.find((list) => list.id === id)?.name ?? 'Lista de tarefas'}</h2>;
+}
 
 export default function WorkspacePage() {
   const perms = usePerms();
@@ -89,6 +97,8 @@ export default function WorkspacePage() {
     {perms.can('admin.access') && !perms.readOnly && <Button variant="link" className="hidden" onClick={() => setInvite(true)}>Convidar colaboradores</Button>}
     <div className="min-w-0">
       <section id="workspace-activities" tabIndex={-1} aria-label="Atividades" className="min-w-0">
+        {/* Sem atividade nenhuma, o estado vazio já tem o próprio título. */}
+        {trash ? <h2 className={listTitle}>Lixeira</h2> : listId ? <TaskListTitle id={listId} /> : !empty && <h2 className={listTitle}>Atividades de hoje</h2>}
         {empty && !trash ? (
           <EmptyState
             illustration="tasks"
@@ -119,7 +129,7 @@ export default function WorkspacePage() {
           <>
             {!items.length && (
               <p className={noResultsClass}>
-                {listId ? 'Nenhuma atividade encontrada. Verifique os filtros selecionados.' : 'Nenhuma atividade para hoje nem atrasada.'}{' '}
+                {listId ? 'Nenhuma tarefa nesta lista.' : 'Nenhuma atividade para hoje nem atrasada.'}{' '}
                 {!listId && (
                   <Button variant="link" type="button" className="h-auto p-0 align-baseline" onClick={() => navigate('/app/calendar?view=week')}>
                     Ver a agenda da semana
@@ -168,7 +178,7 @@ function TrashList({ items, loading, onRestore }: { items: (Activity & { purgeAt
   return (
     <div>
       <p className="muted text-sm">
-        As atividades excluídas ficam na lixeira por 30 dias e depois são removidas definitivamente.
+        As atividades ficam aqui por 30 dias e depois são removidas definitivamente.
       </p>
       {!items.length ? (
         <p className={noResultsClass}>A lixeira está vazia.</p>

@@ -36,7 +36,7 @@ export const SITUATIONS: { value: Situation; label: string }[] = [
 
 export const RECIPIENT_TYPES: { value: RecipientType; label: string; hint: string }[] = [
   { value: 'signer', label: 'Assinatura obrigatória', hint: 'Recebe o link, lê o documento e assina.' },
-  { value: 'in_person_signer', label: 'Assinatura presencial', hint: 'Hoje funciona como a assinatura obrigatória: a pessoa recebe o próprio link e assina por ele.' },
+  { value: 'in_person_signer', label: 'Assinatura presencial', hint: 'Funciona como a assinatura obrigatória: a pessoa assina pelo próprio link.' },
   { value: 'viewer', label: 'Apenas visualização', hint: 'Recebe o link, abre o documento e clica em Concluir. Não assina.' },
   { value: 'cc', label: 'Apenas cópia', hint: 'Não age no envelope. Recebe o documento concluído quando todos terminarem.' },
 ];
@@ -52,13 +52,13 @@ export const CHANNELS: { value: Channel; label: string }[] = [
 export const CHANNEL_ICON: Record<Channel, IconName> = { email: 'mail', whatsapp: 'chat', sms: 'sms' };
 
 export const AUTH_METHODS: { value: AuthMethod; label: string; hint: string }[] = [
-  { value: 'link', label: 'Link pessoal', hint: 'A pessoa abre o link pessoal que recebeu, clica em Assinar e confirma. Nada mais é pedido.' },
-  { value: 'signature', label: 'Assinatura manuscrita', hint: 'A pessoa desenha a assinatura na tela, com o dedo, o mouse ou uma caneta.' },
-  { value: 'email', label: 'Token por e-mail', hint: 'Ao clicar em Assinar, a pessoa recebe um código de 6 dígitos no e-mail e o digita para confirmar.' },
-  { value: 'sms', label: 'Token por SMS', hint: 'Ao clicar em Assinar, a pessoa recebe um código de 6 dígitos por SMS e o digita para confirmar.' },
-  { value: 'whatsapp', label: 'Token pelo WhatsApp', hint: 'Ao clicar em Assinar, a pessoa recebe um código de 6 dígitos pelo WhatsApp e o digita para confirmar.' },
-  { value: 'document', label: 'Documento pessoal', hint: 'A pessoa fotografa a frente e o verso de um documento oficial com foto (RG, CIN, CNH ou outro) pela câmera do navegador.' },
-  { value: 'selfie', label: 'Selfie com documento', hint: 'A pessoa tira uma selfie segurando um documento oficial com foto ao lado do rosto, pela câmera da frente do navegador.' },
+  { value: 'link', label: 'Link pessoal', hint: 'A pessoa abre o link que recebeu, clica em Assinar e confirma.' },
+  { value: 'signature', label: 'Assinatura manuscrita', hint: 'A pessoa desenha a assinatura na tela.' },
+  { value: 'email', label: 'Token por e-mail', hint: 'A pessoa confirma com um código de 6 dígitos enviado por e-mail.' },
+  { value: 'sms', label: 'Token por SMS', hint: 'A pessoa confirma com um código de 6 dígitos enviado por SMS.' },
+  { value: 'whatsapp', label: 'Token pelo WhatsApp', hint: 'A pessoa confirma com um código de 6 dígitos enviado pelo WhatsApp.' },
+  { value: 'document', label: 'Documento pessoal', hint: 'A pessoa fotografa a frente e o verso de um documento oficial com foto (RG, CIN, CNH ou outro).' },
+  { value: 'selfie', label: 'Selfie com documento', hint: 'A pessoa tira uma selfie segurando um documento oficial com foto.' },
 ];
 
 export const AUTH_METHOD_ICON: Record<AuthMethod, IconName> = {
@@ -66,7 +66,7 @@ export const AUTH_METHOD_ICON: Record<AuthMethod, IconName> = {
 };
 
 export const AUTH_METHOD_INFO =
-  'Link pessoal, assinatura manuscrita e token por e-mail estão sempre disponíveis. Tokens por SMS e WhatsApp, documento pessoal e selfie dependem do plano e das cotas da conta ODSign; se a forma estiver indisponível, o ODSign recusa o envio e o envelope fica como rascunho.';
+  'Link pessoal, assinatura manuscrita e token por e-mail estão sempre disponíveis. As demais dependem do plano e das cotas da conta ODSign; fora deles, o envio é recusado e o envelope fica como rascunho.';
 
 export const authMethod = (value: AuthMethod | null | undefined) => AUTH_METHODS.find((m) => m.value === value);
 export const channel = (value: Channel | null | undefined) => CHANNELS.find((c) => c.value === value);
@@ -86,12 +86,12 @@ export const FIELD_TYPES: { value: FieldType; label: string; width: number; heig
   { value: 'note', label: 'Nota', width: 160, height: 40 },
 ];
 
-/** Downloads do envelope concluído, como a área Documentos do app do ODSign. */
-export const DOWNLOADS: { kind: DocumentKind; label: string; hint: string; suffix: string }[] = [
-  { kind: 'signed', label: 'Documento assinado', hint: 'Com a trilha de assinaturas no final', suffix: '-assinado.pdf' },
-  { kind: 'original', label: 'Documento original', hint: 'Como foi enviado, antes das assinaturas', suffix: '-original.pdf' },
-  { kind: 'certificate', label: 'Relatório', hint: 'Comprovante com as provas de integridade', suffix: '-certificado.pdf' },
-  { kind: 'package', label: 'Trilha completa (.zip)', hint: 'Assinado, original, comprovante selado, carimbo do tempo (.tsr) e instruções', suffix: '-trilha-completa.zip' },
+/** Downloads do envelope concluído; só os que o nome não explica levam uma linha de apoio. */
+export const DOWNLOADS: { kind: DocumentKind; label: string; hint?: string; suffix: string }[] = [
+  { kind: 'signed', label: 'Documento assinado', suffix: '-assinado.pdf' },
+  { kind: 'original', label: 'Documento original', suffix: '-original.pdf' },
+  { kind: 'certificate', label: 'Relatório', hint: 'Provas de integridade', suffix: '-certificado.pdf' },
+  { kind: 'package', label: 'Trilha completa (.zip)', hint: 'Assinado, original, comprovante e carimbo do tempo', suffix: '-trilha-completa.zip' },
 ];
 
 export const VOID_REASONS = ['Uma ou mais partes recusaram os termos', 'É necessário atualizar e reenviar o documento'];

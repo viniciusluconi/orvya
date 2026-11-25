@@ -109,8 +109,8 @@ export function AuthProvider({ children, fallback }: { children: ReactNode; fall
       <Button variant="outline" loading={isFetching} onClick={() => void refetch()}>Verificar sessão</Button>
       <Button onClick={async () => { if (await draftRegistry.requestExit(confirm)) { sessionContext.approveTransition(); draftRegistry.discardAll(); await clearSessionData(qc); await refetch(); } }}>Atualizar contexto</Button>
     </>}>
-      {isError && <Banner tone="danger">Não foi possível conferir a sessão. Verifique a conexão e tente novamente. A edição continua na memória desta aba.</Banner>}
-      <p>As operações desta aba estão bloqueadas. Alterações não salvas permanecem temporariamente na memória desta aba.</p>
+      {isError && <Banner tone="danger">Não foi possível conferir a sessão. Verifique a conexão e tente novamente.</Banner>}
+      <p>As operações desta aba estão bloqueadas. As alterações não salvas continuam nela por enquanto.</p>
       <p>Para recuperá-las, volte à mesma conta e ao escritório {data.tenant?.name ?? 'original'} em outra aba e verifique a sessão. Para usar o novo contexto, atualize e confirme o descarte. Recarregar ou fechar esta aba perde o rascunho.</p>
     </Modal></CalendarTimeZone.Provider></AuthCtx.Provider>;
 }

@@ -89,7 +89,7 @@ export default function TeamPage() {
     <>
       <PageHeader
         title="Equipe Superadmin"
-        subtitle="Quem pode entrar neste painel e o que cada pessoa pode fazer."
+        subtitle="Quem entra neste painel e o que pode fazer."
         actions={perms.canManageAdmins ? <Button onClick={() => setAdd(true)}>Adicionar membro</Button> : undefined}
       />
       <Table
@@ -101,7 +101,7 @@ export default function TeamPage() {
         error={q.isError && !q.data ? <ErrorCard error={q.error} onRetry={q.refetch} /> : undefined}
         actionsVisibility="always"
         actions={(a) => perms.canManageAdmins && !a.isPrimary ? <Button size="sm" variant="outline" onClick={() => setEdit(a)}>Permissões</Button> : null}
-        empty={<EmptyState compact illustration="team" title="Nenhum membro além do administrador padrão" description="Adicione pessoas da equipe com o perfil de acesso de cada uma." />}
+        empty={<EmptyState compact illustration="team" title="Nenhum membro além do administrador padrão" />}
       />
       {add && <AddAdminModal onClose={() => setAdd(false)} onDone={(toastId) => { setAdd(false); after('Acesso de plataforma concedido.', toastId); }} />}
       {edit && <EditRoleModal a={edit} self={edit.id === me.user.id} removing={del.isPending} onRemove={() => del.mutate(edit)} onClose={() => setEdit(null)} onDone={(toastId) => { const id = edit.id; setEdit(null); after('Acesso atualizado.', toastId, id); }} />}
@@ -211,7 +211,7 @@ function AreaFields({ value, onChange }: { value: PlatformArea[]; onChange: (are
   return (
     <fieldset className="stack-sm m-0 border-0 p-0">
       <legend>Áreas de acesso</legend>
-      <p className="muted m-0">Selecione ao menos uma área. Selecionar as quatro áreas concede acesso total ao painel.</p>
+      <p className="muted m-0">Selecione ao menos uma; as quatro dão acesso total ao painel.</p>
       {PLATFORM_AREAS.map((area) => <Checkbox key={area} label={PLATFORM_AREA_LABEL[area]} checked={value.includes(area)} onCheckedChange={(checked) => onChange(PLATFORM_AREAS.filter((item) => item === area ? (checked === true) : value.includes(item)))} />)}
     </fieldset>
   );

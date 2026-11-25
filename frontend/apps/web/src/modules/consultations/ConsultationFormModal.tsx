@@ -10,7 +10,7 @@ import { applyApiErrors } from '@/lib/forms';
 import { suggest } from '@/lib/lookups';
 import type { ConsultationDetail } from './types';
 
-/** Modal "Adicionar atendimento" (doc 01 §3.14): Clientes*, Assunto*, Processo, 1º Registro* (rich text). Edição via `context.editId`. */
+/** Modal "Adicionar atendimento" (doc 01 §3.14): Clientes*, Assunto*, Processo, Primeiro registro* (rich text). Edição via `context.editId`. */
 export default function ConsultationFormModal({ context, onClose }: QuickAddProps) {
   const navigate = useNavigate();
   const toast = useToast();
@@ -97,11 +97,11 @@ export default function ConsultationFormModal({ context, onClose }: QuickAddProp
           </Field>
 
           <Field label="Processo" error={errors.matterId}>
-            <Autocomplete aria-label="Processo" placeholder="Processo" value={matter} onChange={setMatter} load={suggest('matter')} />
+            <Autocomplete aria-label="Processo" placeholder="Digite o título ou número do processo" value={matter} onChange={setMatter} load={suggest('matter')} />
           </Field>
           {!editing && (
-            <Field label="1º Registro do atendimento" required error={errors.noteHtml}>
-              <RichTextEditor value={noteHtml} onChange={setNoteHtml} invalid={!!errors.noteHtml} ariaLabel="1º registro do atendimento" />
+            <Field label="Primeiro registro" required error={errors.noteHtml}>
+              <RichTextEditor value={noteHtml} onChange={setNoteHtml} invalid={!!errors.noteHtml} ariaLabel="Primeiro registro" />
             </Field>
           )}
         </FormStack>

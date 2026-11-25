@@ -168,7 +168,7 @@ function CodexTab({ c }: { c: OpenAiConfig }) {
             </li>
             <li><p className="m-0">Pronto: a conexão aparece aqui sozinha assim que você confirmar.</p></li>
           </ol>
-          <p className="mt-4 mb-0 text-xs text-muted-foreground">Use só um código pedido nesta tela e nunca o passe a outra pessoa. Se a OpenAI recusar o login por código, ative o login por código de dispositivo nas configurações de segurança do ChatGPT (ou peça ao administrador do workspace).</p>
+          <p className="mt-4 mb-0 text-xs text-muted-foreground">Use só um código pedido nesta tela e nunca o passe a outra pessoa.</p>
           {!ro && <div className="form-actions"><Button variant="outline" loading={cancel.isPending} onClick={() => cancel.mutate()}>Cancelar</Button></div>}
         </Card>
       )}
@@ -209,7 +209,7 @@ function CodexTab({ c }: { c: OpenAiConfig }) {
           </div>
         ) : (
           <div className="flex flex-col gap-3 text-sm">
-            <p className="m-0">Conecte a assinatura do ChatGPT (Plus, Pro, Business ou Enterprise) pelo código de dispositivo: o executor de revisões roda o Codex CLI, o código aparece aqui e você confirma no navegador, em qualquer aparelho.</p>
+            <p className="m-0">Conecte a assinatura do ChatGPT (Plus, Pro, Business ou Enterprise) com um código que aparece aqui e você confirma no navegador.</p>
             <p className="m-0 text-muted-foreground">Antes, ative o login por código de dispositivo nas configurações de segurança do ChatGPT. Em contas de workspace, quem libera é o administrador.</p>
             {!ro && (
               <div className="form-actions">
@@ -222,9 +222,9 @@ function CodexTab({ c }: { c: OpenAiConfig }) {
 
       <p className="m-0 text-xs text-muted-foreground">
         {c.reviewsEnabled
-          ? <>Use a assinatura nas <Link to={reviewsPath()}>revisões por IA</Link>. Escolha o modelo e a força em cada revisão.</>
+          ? <>Use a assinatura nas <Link to={reviewsPath()}>revisões por IA</Link>.</>
           : 'As revisões por IA estão desativadas neste ambiente.'}
-        {' '}O <Link to={supportPath()}>assistente do Atendimento</Link> usa a chave de API. Modelos: {c.models.filter((m) => m.codex).map((m) => m.label.replace(/\s*\(.*\)$/, '')).join(', ')} (conferidos em {date(c.modelsCheckedAt)}). A conexão fica cifrada no painel; o executor guarda uma cópia só enquanto ela existir.
+        {' '}O <Link to={supportPath()}>assistente do Atendimento</Link> usa a chave de API. Modelos: {c.models.filter((m) => m.codex).map((m) => m.label.replace(/\s*\(.*\)$/, '')).join(', ')} (conferidos em {date(c.modelsCheckedAt)}).
       </p>
     </div>
   );
@@ -263,7 +263,7 @@ function ApiKeyTab({ c }: { c: OpenAiConfig }) {
     <div className="flex flex-col gap-6">
       <Card title="Chave de API">
         <form className="flex flex-col gap-4" onSubmit={(event) => { event.preventDefault(); if (!ro && apiKey) save.mutate(); }}>
-          <Field label="Chave da API" htmlFor="openai-key" error={error} hint={fromEnv ? 'Definida no servidor (OPENAI_API_KEY); para trocar, altere o servidor.' : c.api.keyMasked ? `Atual: ${c.api.keyMasked}. Para trocar, informe a nova.` : 'Gere em platform.openai.com › API keys: uma chave de projeto (sk-proj-…), cobrada por uso.'}>
+          <Field label="Chave da API" htmlFor="openai-key" error={error} hint={fromEnv ? 'Definida no servidor (OPENAI_API_KEY).' : c.api.keyMasked ? `Atual: ${c.api.keyMasked}. Para trocar, informe a nova.` : 'Gere em platform.openai.com › API keys: uma chave de projeto (sk-proj-…), cobrada por uso.'}>
             <PasswordInput id="openai-key" autoComplete="off" value={apiKey} disabled={ro || fromEnv} onChange={(e) => setApiKey(e.target.value)} placeholder={c.api.keyMasked ?? 'sk-proj-…'} />
           </Field>
           {c.api.configured && <DescriptionList inline items={[['Último teste', lastTestText(c.api.lastTest)]]} />}
@@ -279,7 +279,7 @@ function ApiKeyTab({ c }: { c: OpenAiConfig }) {
         </form>
       </Card>
       <p className="m-0 text-xs text-muted-foreground">
-        A chave atende o <Link to={supportPath()}>assistente do Atendimento</Link> (chat e WhatsApp), quando a OpenAI é o provedor escolhido em Assistente de IA, e as <Link to={reviewsPath()}>revisões por IA</Link> com o ChatGPT. O teste confere o modelo recomendado pela Models API, sem consumir tokens.
+        A chave atende o <Link to={supportPath()}>assistente do Atendimento</Link> e as <Link to={reviewsPath()}>revisões por IA</Link> com o ChatGPT. O teste não consome tokens.
       </p>
     </div>
   );

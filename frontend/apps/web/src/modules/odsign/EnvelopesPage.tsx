@@ -165,7 +165,6 @@ export default function EnvelopesPage() {
     <>
       <PageHeader
         title="Assinaturas eletrônicas"
-        subtitle={connection.data?.account ? `Envelopes da conta ODSign ${connection.data.account.name}.` : 'Envelopes da conta ODSign do escritório.'}
         actions={
           <>
             {/* Só ícone, como os botões do cabeçalho do app (IconButton padrão: redondo, sem fundo e com o fundo de
@@ -183,11 +182,7 @@ export default function EnvelopesPage() {
         }
       />
       <ConnectionBanner connection={connection.data} />
-      {importing && (
-        <Banner tone="progress" title="Importando os envelopes da conta ODSign" className="mb-4">
-          Os envelopes da conta aparecem aqui em instantes. Os próximos chegam na hora, pelos eventos do ODSign, e pela conferência a cada 30 minutos.
-        </Banner>
-      )}
+      {importing && <Banner tone="progress" title="Importando os envelopes da conta ODSign" className="mb-4" />}
       <div className="stack-sm">
         <SearchField
           inputLabel="Pesquisar envelopes"
@@ -217,12 +212,12 @@ export default function EnvelopesPage() {
         <FilterChips groups={groups} value={filterValue} onRemove={(key) => (key === 'situation' ? setSituation('') : setSender('all'))}>
           {matter && <Chip filter onRemove={() => setMatter(null)}>{`Processo: ${matter.label}`}</Chip>}
         </FilterChips>
-        {/* O total e, ao lado, quando a lista foi conferida no ODSign, com o Atualizar para conferir na hora. */}
+        {/* O total e, ao lado, quando a lista foi atualizada, com o Atualizar para conferir na hora. */}
         <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-muted-foreground">
           <span>{total} {total === 1 ? 'envelope' : 'envelopes'}</span>
           {(lastSyncAt || connected) && (
             <span className="inline-flex items-center gap-1">
-              <span aria-live="polite">{sync.isPending ? 'Conferindo no ODSign…' : lastSyncAt ? `Conferido no ODSign ${relative(lastSyncAt)}` : ''}</span>
+              <span aria-live="polite">{sync.isPending ? 'Atualizando…' : lastSyncAt ? `Atualizado ${relative(lastSyncAt)}` : ''}</span>
               {connected && <IconButton label="Atualizar" size="icon-xs" loading={sync.isPending} onClick={() => sync.mutate()}><Icon name="refresh" /></IconButton>}
             </span>
           )}
@@ -266,9 +261,9 @@ export default function EnvelopesPage() {
           }}
           empty={
             !hasFilters
-              ? <EmptyState compact illustration="documents" title="Nenhum envelope ainda" description="Envie um documento para assinatura: os envelopes enviados pelo Orvya e os da conta ODSign aparecem aqui." action={newEnvelope} />
+              ? <EmptyState compact illustration="documents" title="Nenhum envelope ainda" action={newEnvelope} />
               : deleted && !narrowed
-              ? <EmptyState compact illustration="documents" title="Nenhum envelope excluído" description="Os envelopes excluídos do Orvya aparecem aqui e podem ser restaurados." action={clear('Ver todos os envelopes')} />
+              ? <EmptyState compact illustration="documents" title="Nenhum envelope excluído" action={clear('Ver todos os envelopes')} />
               : <EmptyState compact illustration="filter" title="Nenhum envelope encontrado" description="Verifique os filtros selecionados." action={clear('Limpar filtros')} />
           }
         />

@@ -187,6 +187,9 @@ export interface Overview {
 
 export const instanceLabel = (i?: string | null) => (i ? INSTANCE_LABEL[i as Instance] ?? i : '');
 
+/** Contagem das listas das abas do processo, no singular ou no plural ("1 andamento", "32 andamentos"). */
+export const plural = (n: number, one: string, many: string) => `${n.toLocaleString('pt-BR')} ${n === 1 ? one : many}`;
+
 export const DEFAULT_FILTERS: MatterFilters = {
   status: 'ACTIVE',
   lastMovement: null,

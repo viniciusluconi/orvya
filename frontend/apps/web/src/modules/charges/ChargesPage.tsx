@@ -39,9 +39,9 @@ export default function ChargesPage() {
         ) : (
           <EmptyState
             illustration="charges"
-            title="Credencie uma conta para usar as cobranças"
-            description="As cobranças ficam disponíveis quando uma conta financeira ativa está conectada a um provedor de cobrança (Asaas ou Efí Bank). Depois disso, emita boletos, Pix, carnês e cobranças por cartão e acompanhe a situação de cada uma."
-            action={<Button disabled={perms.readOnly} onClick={() => navigate('/app/financial/settings?section=accounts')}>Credenciar uma conta</Button>}
+            title="Credencie uma conta para emitir cobranças"
+            description="Conecte uma conta financeira ao Asaas ou à Efí Bank."
+            action={<Button disabled={perms.readOnly} onClick={() => navigate('/app/financial/settings?section=accounts')}>Credenciar conta</Button>}
           />
         )}
       </Suspense>

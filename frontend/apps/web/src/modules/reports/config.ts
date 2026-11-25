@@ -1,15 +1,15 @@
 import { todayIso } from '@/lib/format';
 
 export const REPORT_TABS = [
-  { key: 'activities', label: 'Atividades', group: 'office', description: 'Consulte tarefas, eventos, prazos e audiências por período e situação.' },
-  { key: 'matters', label: 'Processos', group: 'matters', description: 'Gere listas, fichas ou resumos dos processos do escritório.' },
-  { key: 'contacts', label: 'Contatos', group: 'office', description: 'Organize os dados de clientes e demais contatos em um único arquivo.' },
-  { key: 'consultations', label: 'Atendimentos', group: 'office', description: 'Reúna os atendimentos e seus registros por cliente e período de criação.' },
-  { key: 'parties', label: 'Partes', group: 'matters', description: 'Selecione um processo para reunir os dados das partes envolvidas.' },
-  { key: 'values', label: 'Valores dos processos', group: 'matters', description: 'Selecione um processo para consultar seus valores e pedidos.' },
-  { key: 'cash-flow', label: 'Fluxo de caixa', group: 'financial', description: 'Compare entradas, saídas e saldos mensais do ano selecionado.', financial: true },
-  { key: 'charges', label: 'Cobranças', group: 'financial', description: 'Consulte cobranças por conta, vencimento e situação de pagamento.', financial: true },
-  { key: 'statement', label: 'Extrato', group: 'financial', description: 'Reúna as entradas e saídas de uma conta Efí no período selecionado.', financial: true },
+  { key: 'activities', label: 'Atividades', group: 'office' },
+  { key: 'matters', label: 'Processos', group: 'matters' },
+  { key: 'contacts', label: 'Contatos', group: 'office' },
+  { key: 'consultations', label: 'Atendimentos', group: 'office' },
+  { key: 'parties', label: 'Partes', group: 'matters' },
+  { key: 'values', label: 'Valores dos processos', group: 'matters' },
+  { key: 'cash-flow', label: 'Fluxo de caixa', group: 'financial', financial: true },
+  { key: 'charges', label: 'Cobranças', group: 'financial', financial: true },
+  { key: 'statement', label: 'Extrato', group: 'financial', financial: true },
 ] as const;
 export const REPORT_GROUPS = [
   { key: 'office', label: 'Rotina do escritório' },

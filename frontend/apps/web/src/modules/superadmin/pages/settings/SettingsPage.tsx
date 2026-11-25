@@ -40,25 +40,24 @@ const SECTIONS: Section[] = [
     key: 'app.general',
     title: 'Contato da plataforma',
     fields: [
-      { name: 'supportEmail', label: 'E-mail de contato da plataforma', type: 'text', hint: 'Cadastrado no Asaas para receber os alertas das notificações de pagamento. O atendimento aos usuários é feito por e-mail (suporte@orvya.net).' },
+      { name: 'supportEmail', label: 'E-mail de contato da plataforma', type: 'text', hint: 'O mesmo cadastrado no Asaas, para os alertas de pagamento.' },
     ],
   },
   {
     key: 'signup',
     title: 'Cadastro e teste grátis',
-    description: 'O teste grátis usa um plano comercial. Planos e condições legados são preservados; o término não cria cobrança automática.',
+    description: 'O término do teste não gera cobrança automática.',
     fields: [
       { name: 'enabled', label: 'Cadastro público de escritórios habilitado', type: 'bool' },
       { name: 'trialEnabled', label: 'Oferecer teste grátis no cadastro público', type: 'bool' },
       { name: 'trialDays', label: 'Duração do teste grátis (dias)', type: 'number' },
       { name: 'trialPlanCode', label: 'Plano comercial oferecido durante o teste', type: 'plan' },
-      { name: 'trialFallbackPlanCode', label: 'Ao terminar o teste', type: 'plan', hint: 'Vazio: solicitar contratação e manter consulta aos dados. Alternativa: oferta gratuita permanente, se existir no catálogo.' },
+      { name: 'trialFallbackPlanCode', label: 'Ao terminar o teste', type: 'plan', hint: 'Ou um plano gratuito permanente, se houver.' },
     ],
   },
   {
     key: 'support.links',
     title: 'Central de ajuda',
-    description: 'Vídeos de apoio exibidos na Central de ajuda do aplicativo.',
     fields: [
       { name: 'videos', label: 'Vídeos', type: 'videos' },
     ],
@@ -79,10 +78,9 @@ const SECTIONS: Section[] = [
   {
     key: 'billing.webhookIps',
     title: 'Origem das notificações de pagamento',
-    description: 'Opcional. Com uma lista preenchida, só as notificações vindas destes endereços são aceitas.',
     fields: [
-      { name: 'asaas', label: 'Endereços IP do Asaas (um por linha; em branco aceita todos)', type: 'lines', hint: 'Aceita um endereço ou uma faixa, como 203.0.113.0/24.' },
-      { name: 'efi', label: 'Endereços IP da Efí (um por linha; em branco aceita todos)', type: 'lines', hint: 'Aceita um endereço ou uma faixa, como 203.0.113.0/24.' },
+      { name: 'asaas', label: 'Endereços IP do Asaas (um por linha; em branco aceita todos)', type: 'lines', hint: 'Endereço ou faixa, como 203.0.113.0/24.' },
+      { name: 'efi', label: 'Endereços IP da Efí (um por linha; em branco aceita todos)', type: 'lines', hint: 'Endereço ou faixa, como 203.0.113.0/24.' },
     ],
   },
   {
@@ -108,7 +106,7 @@ const SECTIONS: Section[] = [
   {
     key: 'public.tools',
     title: 'Ferramentas públicas do site',
-    description: 'Ligue só depois de publicar a Política de Privacidade que descreve a busca pela OAB. Com ela desligada, o site mostra "Disponível em breve".',
+    description: 'Ligue só depois de publicar a Política de Privacidade que descreve a busca pela OAB.',
     fields: [
       { name: 'oabPreviewEnabled', label: 'Busca "Veja seus processos pela OAB" ligada', type: 'bool' },
       { name: 'oabPreviewDailyCap', label: 'Buscas novas por dia (fora do cache de 24 h)', type: 'number' },
@@ -117,7 +115,6 @@ const SECTIONS: Section[] = [
   {
     key: 'maintenance',
     title: 'Manutenção',
-    description: 'Durante a manutenção, todos os usuários veem a mensagem abaixo no aplicativo. Com o bloqueio, só administradores da plataforma conseguem entrar.',
     fields: [
       { name: 'enabled', label: 'Modo manutenção', type: 'bool' },
       { name: 'message', label: 'Mensagem exibida aos usuários', type: 'textarea' },
@@ -297,7 +294,7 @@ export default function SettingsPage() {
   const tab = available.find(t => t.key === wanted)?.key ?? available.find(t => t.sections.includes(legacySection))?.key ?? available[0]?.key ?? 'general';
   return (
     <>
-      <PageHeader title="Configurações" subtitle={<>Contato, cadastro, comunicação, segurança, manutenção e servidor da plataforma.{perms.canBillingRead && <> As regras de cobrança ficam em <Link to={billingPath('rules')}>Cobranças › Regras</Link>.</>}</>} />
+      <PageHeader title="Configurações" subtitle={perms.canBillingRead ? <>As regras de cobrança ficam em <Link to={billingPath('rules')}>Cobranças › Regras</Link>.</> : undefined} />
       {q.data && !available.length && <EmptyState illustration="lock" title="Seu acesso não inclui configurações" description="Peça a um administrador com acesso à área de Plataforma ou de Operação." />}
       {plansQ.isError && <div className="mb-4"><Banner tone="warning">Não foi possível carregar os planos. Os campos de plano ficam sem opções até a página ser atualizada.</Banner></div>}
       {available.length > 0 && <Tabs ariaLabel="Seções de configuração" className="mb-5" items={available} value={tab} onChange={key => setSearchParams(previous => {

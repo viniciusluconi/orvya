@@ -174,7 +174,7 @@ export default function DocumentsPage() {
       ? openDocument(d).then(() => true, (e) => { toast.error(errorMessage(e)); return false; })
       : toast.promise(openDocument(d), { loading: 'Baixando documento…', success: 'Documento baixado.' }).then(() => true, () => false);
   const downloadSelected = async () => {
-    if (downloading || !(await confirm({ title: `Baixar arquivos de ${selected.length} documento(s)?`, message: 'Links serão ignorados. Os arquivos serão baixados individualmente.', confirmLabel: 'Baixar arquivos' }))) return;
+    if (downloading || !(await confirm({ title: `Baixar arquivos de ${docs(selected.length)}?`, message: 'Links serão ignorados. Os arquivos serão baixados individualmente.', confirmLabel: 'Baixar arquivos' }))) return;
     setDownloading(true);
     const ids = [...selected];
     const id = toast.loading(`Baixando arquivos de ${ids.length} ${ids.length === 1 ? 'documento' : 'documentos'}…`);
@@ -225,7 +225,7 @@ export default function DocumentsPage() {
         actions={
           <>
             <Button variant="outline" icon={<Icon name="dashboard_customize" />} onClick={() => navigate('/app/documents/templates')}>
-              Modelos de documentos
+              Modelos
             </Button>
             {addMenu}
           </>
@@ -235,7 +235,7 @@ export default function DocumentsPage() {
         <EmptyState
           illustration="documents"
           title="Crie, padronize e gerencie seus documentos"
-          description="Carregue diferentes tipos de arquivos, crie seus próprios modelos de documentos e encontre tudo rapidamente usando os filtros de busca."
+          description="Envie arquivos e gere documentos a partir de modelos."
           action={addMenu}
           learnMore={<a href="/app/support">Saiba mais sobre o módulo de documentos</a>}
         />
@@ -261,7 +261,8 @@ export default function DocumentsPage() {
             {client && <Chip filter onRemove={() => setClient(null)}>{`Cliente: ${client.label}`}</Chip>}
             {matter && <Chip filter onRemove={() => setMatter(null)}>{`${matter.kind === 'CONSULTATION' ? 'Atendimento' : 'Processo'}: ${matter.label}`}</Chip>}
           </FilterChips>
-          <TableCount>{total} documento(s)</TableCount>
+          {/* O total só com busca ou filtro; sem eles, a paginação já mostra o total. */}
+          {hasFilters && !list.isLoading && !list.isError && <TableCount>{docs(total)}</TableCount>}
           <BulkBar
             count={selected.length}
             onClear={() => setSelected([])}
@@ -276,7 +277,7 @@ export default function DocumentsPage() {
               { label: 'Compartilhar com clientes', icon: <Icon name="share" />, onClick: () => batch.mutate('SHARE') },
               { label: 'Ocultar dos clientes', icon: <Icon name="visibility_off" />, onClick: () => batch.mutate('UNSHARE') },
               { separator: true },
-              { label: 'Excluir', icon: <Icon name="delete" />, danger: true, onClick: async () => { if (await confirm({ title: `Excluir ${selected.length} documento(s)?`, message: 'Os documentos selecionados serão excluídos. Esta ação não pode ser desfeita.', danger: true, confirmLabel: 'Excluir' })) batch.mutate('DELETE'); } },
+              { label: 'Excluir', icon: <Icon name="delete" />, danger: true, onClick: async () => { if (await confirm({ title: `Excluir ${docs(selected.length)}?`, message: 'Os documentos selecionados serão excluídos. Esta ação não pode ser desfeita.', danger: true, confirmLabel: 'Excluir' })) batch.mutate('DELETE'); } },
             ]}
           />
           <DocumentList
@@ -301,7 +302,7 @@ export default function DocumentsPage() {
         smallTitle size="medium"
         footer={<ModalActions onCancel={() => setResponsibleModal(false)} confirmLabel="Aplicar" onConfirm={() => batch.mutate('RESPONSIBLE', { onSettled: () => setResponsibleModal(false) })} loading={batch.isPending} disabled={!batchResponsible} />}
       >
-        <p className="muted">{selected.length} documento(s) selecionado(s).</p>
+        <p className="muted">{docs(selected.length)} {selected.length === 1 ? 'selecionado' : 'selecionados'}.</p>
         <Select aria-label="Novo responsável" value={batchResponsible} onChange={(e) => setBatchResponsible(e.target.value)} placeholder="Escolha o responsável" options={members.members.map((m) => ({ value: m.userId, label: m.name }))} />
       </Modal>
 

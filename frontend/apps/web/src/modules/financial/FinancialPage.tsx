@@ -40,9 +40,25 @@ export function AddEntryMenu({ label = 'Adicionar lançamento' }: { label?: stri
   );
 }
 
+/** Menu "Adicionar" da aba Honorários (Honorário | Honorário com % no êxito | Despesa), no cabeçalho da página. */
+function AddBillingMenu({ expenses }: { expenses: boolean }) {
+  const quickAdd = useQuickAdd();
+  return (
+    <Dropdown
+      align="end"
+      trigger={(p) => <AddActionButton text="Adicionar" label={expenses ? 'Adicionar despesa' : 'Adicionar honorário'} {...p} />}
+      items={[
+        { label: 'Honorário', onClick: () => quickAdd('HONORARY') },
+        { label: 'Honorário com % no êxito', onClick: () => quickAdd('HONORARY_SUCCESS') },
+        { label: 'Despesa', onClick: () => quickAdd('EXPENSE') },
+      ]}
+    />
+  );
+}
+
 /** Financeiro: Lançamentos | Faturas | Honorários | Fluxo de caixa | Configurações. */
 export default function FinancialPage() {
-  const { tab: raw } = useParams();
+  const { tab: raw, billingTab } = useParams();
   const tab: Tab = TABS.some((t) => t.key === raw) ? (raw as Tab) : 'entries';
   const navigate = useNavigate();
   const perms = usePerms();
@@ -59,11 +75,14 @@ export default function FinancialPage() {
     );
   return (
     <>
-      <PageHeader title="Financeiro" actions={tab === 'entries' ? <AddEntryMenu /> : undefined} />
+      <PageHeader
+        title="Financeiro"
+        actions={tab === 'entries' ? <AddEntryMenu /> : tab === 'honoraries' && perms.can('honoraries.access') ? <AddBillingMenu expenses={billingTab === 'expenses'} /> : undefined}
+      />
       {tab !== 'entries' && tab !== 'honoraries' && !perms.planFeature('financial') && trialOrFree && (
         <div style={{ marginBottom: 'var(--space-6)' }}>
           <Banner action={<Button onClick={() => navigate('/app/plan')}>Conhecer planos</Button>}>
-            Módulo exclusivo dos planos pagos, mas você pode testar agora. Registre lançamentos, emita faturas e gere relatórios com agilidade e organização. Você pode até emitir boletos com PIX!
+            Módulo exclusivo dos planos pagos, mas você pode testar agora.
           </Banner>
         </div>
       )}

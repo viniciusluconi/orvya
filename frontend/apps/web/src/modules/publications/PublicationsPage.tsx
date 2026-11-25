@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import { Link, useNavigate } from 'react-router-dom';
 import { PUBLICATION_STATUS_LABEL, type PublicationSuggestion } from '@orvya/shared';
-import { Icon, Badge, BulkBar, rowActionsClass, Checkbox, Banner, Button, Dropdown, EmptyState, FilterButton, FilterChips, IconButton, PageHeader, Pagination, Skeleton, Tabs, Toolbar, useConfirm, useToast, type FilterGroup } from '@orvya/ui';
+import { ActionChip, Icon, Badge, BulkBar, rowActionsClass, Checkbox, Banner, Button, Dropdown, EmptyState, FilterButton, FilterChips, IconButton, PageHeader, Pagination, Skeleton, Tabs, Toolbar, useConfirm, useToast, type FilterGroup } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import { collectCursorResults } from '@/lib/bulkSelection';
@@ -156,7 +156,7 @@ export default function PublicationsPage() {
     return (
       <>
         <PageHeader title="Publicações" />
-        <EmptyState illustration="lock" title="Você não tem acesso às publicações" description="Seu perfil de acesso não permite ver e tratar publicações. Fale com o administrador do escritório." />
+        <EmptyState illustration="lock" title="Você não tem acesso às publicações" description="Seu perfil não permite ver publicações. Fale com o administrador do escritório." />
       </>
     );
 
@@ -183,7 +183,7 @@ export default function PublicationsPage() {
       />
       {noPlan && (
         <Banner action={<Button onClick={() => navigate('/app/plan')}>Conhecer planos</Button>}>
-          Módulo exclusivo dos planos pagos. Contrate um plano com nomes de pesquisa para receber publicações automaticamente — a importação manual continua disponível.
+          A captura automática é dos planos pagos. A importação continua disponível.
         </Banner>
       )}
       {counts.isLoading ? (
@@ -192,7 +192,7 @@ export default function PublicationsPage() {
         <EmptyState
           illustration="publications"
           title="Receba e trate as publicações do seu escritório"
-          description="Cadastre os nomes que deseja acompanhar nos diários oficiais. As publicações chegam aqui para você atribuir a processos, gerar prazos e audiências, ou descartar."
+          description="Cadastre os nomes a acompanhar nos diários oficiais."
           action={
             <div className="row" style={{ justifyContent: 'center' }}>
               <Button onClick={() => navigate('/app/publications/settings')}>Configurar publicações</Button>
@@ -377,14 +377,15 @@ function PublicationListItem({
               </span>
             )}
             <Badge tone={p.status === 'RECEIVED' ? 'info' : p.status === 'ASSIGNED' ? 'success' : 'neutral'}>{PUBLICATION_STATUS_LABEL[p.status]}</Badge>
+            {/* Sempre visível, logo depois da situação: o mesmo chip das sugestões de audiência, no degradê da IA. */}
+            {ai && (
+              <ActionChip tone="ai" icon={<Icon name="auto_awesome" gradient="ai" aria-hidden />} aria-expanded={showAi} disabled={readOnly} onClick={() => setShowAi((v) => !v)}>
+                {showAi ? 'Fechar análise' : 'Analisar com IA'}
+              </ActionChip>
+            )}
           </div>
           {/* Ações no hover (sempre visíveis no toque): três no tratamento, mais o "não é do escritório". */}
           <div className={`${rowActionsClass} ml-auto flex flex-none items-center`}>
-            {ai && (
-              <IconButton label={showAi ? 'Fechar a análise com IA' : 'Analisar com IA'} variant="ghost" size="icon-sm" aria-expanded={showAi} onClick={() => setShowAi((v) => !v)} disabled={readOnly}>
-                <Icon name="auto_awesome" />
-              </IconButton>
-            )}
             {p.status === 'RECEIVED' && (
               <>
                 <IconButton label={p.matter ? `Concluir no processo ${p.matter.label}` : 'Concluir'} variant="ghost" size="icon-sm" onClick={onComplete} disabled={disabled}>
@@ -429,7 +430,7 @@ function PublicationListItem({
               <Link className="font-normal no-underline hover:underline focus-visible:underline" to={`/app/matters/${p.matter.id}`}>
                 {[`Ficha ${p.matter.recordNumber}`, p.matter.sublabel || p.cnjFormatted, p.matter.label].filter(Boolean).join(' - ')}
               </Link>
-              {p.activitiesCount ? ` · ${p.activitiesCount} atividade(s) criada(s)` : ''}
+              {p.activitiesCount ? ` · ${p.activitiesCount} ${p.activitiesCount === 1 ? 'atividade criada' : 'atividades criadas'}` : ''}
             </span>
           ) : p.status === 'RECEIVED' && p.matterSuggestion ? (
             // Há processo com o número, mas sem vínculo automático (ex.: mais de um com o mesmo CNJ): a atribuição já o sugere.

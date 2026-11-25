@@ -109,7 +109,7 @@ export default function AlertsPage() {
       {q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : q.isLoading ? (
         <Skeleton height={64} count={5} />
       ) : !items.length ? (
-        <EmptyState illustration="notifications" title={emptyTitle(tab, status)} description={status === 'UNREAD' ? 'Novas notificações aparecerão aqui quando estiverem disponíveis.' : 'As notificações marcadas como lidas aparecerão aqui.'} />
+        <EmptyState illustration="notifications" title={emptyTitle(tab, status)} />
       ) : (
         <>
           {selection.bar}

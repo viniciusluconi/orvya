@@ -170,7 +170,7 @@ export function StorageModal({ current, onClose }: { current: StorageView; onClo
       <Checkbox label="Usar endereço por caminho (path-style), exigido por alguns serviços compatíveis" checked={forcePathStyle} onCheckedChange={(c) => setPathStyle(c === true)} />
       <Checkbox label="Copiar para o bucket os arquivos que já estão no MinIO da instalação" checked={copyExisting} onCheckedChange={(c) => setCopy(c === true)} />
       <p className="muted m-0">
-        Antes de salvar, o Orvya grava, lê e apaga um arquivo de teste no bucket. A credencial precisa de s3:PutObject, s3:GetObject, s3:DeleteObject e s3:ListBucket. Novos arquivos passam a ir para o bucket em até 10 segundos.
+        A credencial precisa de s3:PutObject, s3:GetObject, s3:DeleteObject e s3:ListBucket. O bucket é testado antes de salvar.
       </p>
     </FormModal>
   );

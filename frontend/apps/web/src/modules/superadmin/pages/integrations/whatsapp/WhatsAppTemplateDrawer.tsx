@@ -9,9 +9,9 @@ export type TemplateDrawerMode = 'create' | 'edit' | 'duplicate';
 
 const FOOTER = 'Suporte Orvya · suporte@orvya.net';
 const CATEGORIES = [
-  { value: 'UTILITY', label: 'Utilidade', icon: 'chat_bubble', description: 'Avisos da conta, da assinatura ou do atendimento: começar uma conversa, retomar depois de 24 h, faturas.' },
-  { value: 'MARKETING', label: 'Marketing', icon: 'campaign', description: 'Novidades, dicas e ofertas, com o botão para parar: nunca saem para quem parou, e as jornadas só enviam a quem aceitou novidades.' },
-  { value: 'AUTHENTICATION', label: 'Autenticação', icon: 'key', description: 'Código de verificação com o texto padrão da Meta (o Orvya envia os códigos por e-mail).' },
+  { value: 'UTILITY', label: 'Utilidade', icon: 'chat_bubble', description: 'Avisos da conta, da assinatura ou do atendimento.' },
+  { value: 'MARKETING', label: 'Marketing', icon: 'campaign', description: 'Novidades, dicas e ofertas, com o botão para parar.' },
+  { value: 'AUTHENTICATION', label: 'Autenticação', icon: 'key', description: 'Código de verificação com o texto padrão da Meta.' },
 ] as const;
 
 /** Nome do modelo como a Meta exige: minúsculas, números e _. */
@@ -175,7 +175,7 @@ export function WhatsAppTemplateDrawer({ mode, source, catalog, onClose, onSaved
                 <TextInput id="wa-template-otp" value={form.buttonText ?? ''} maxLength={25} onChange={(e) => set({ buttonText: e.target.value })} />
               </Field>
             </FormRow>
-            <p className="m-0 text-xs text-muted-foreground">O texto dos códigos é padrão da Meta (sem links, arquivos nem emojis) e o botão copia o código. Hoje o Orvya envia os códigos por e-mail: este modelo fica pronto, sem uso automático.</p>
+            <p className="m-0 text-xs text-muted-foreground">Hoje os códigos vão por e-mail: este modelo fica pronto, sem uso automático.</p>
           </>
         ) : (
           <>
@@ -236,7 +236,7 @@ export function WhatsAppTemplateDrawer({ mode, source, catalog, onClose, onSaved
             </div>
             <p className="m-0 text-xs text-muted-foreground">
               {marketing
-                ? 'Marketing aparece em Enviar modelo, menos para quem pediu para parar, e as jornadas só o enviam a quem aceitou novidades. Precisa de um botão de resposta para parar (ex.: Parar promoções) e pode ter um Copiar código com o cupom. A Meta cobra cada mensagem.'
+                ? 'Precisa de um botão de resposta para parar (ex.: Parar promoções) e pode ter um Copiar código com o cupom. A Meta cobra cada mensagem.'
                 : 'Utilidade é para avisos sobre o atendimento, a conta ou a assinatura. Oferta, desconto ou cupom no texto fazem a Meta classificar como Marketing.'}
             </p>
           </>

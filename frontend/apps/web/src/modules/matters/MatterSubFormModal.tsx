@@ -92,7 +92,7 @@ export function MovementModal({ matterId, matterLabel, movement, onClose, onSave
             <TimeInput aria-label="Hora" value={time} onChange={setTime} invalid={!!errors.time} />
           </Field>
         </FormRow>
-        <Field hint="Os clientes do processo com acesso ao Portal do Cliente passam a ver este andamento. Compartilhar exige poder editar o processo." error={errors.shareWithClient}>
+        <Field error={errors.shareWithClient}>
           <Checkbox label="Compartilhar com o cliente no portal" checked={shareWithClient} onCheckedChange={(checked) => setShareWithClient(checked === true)} />
         </Field>
       </FormStack>
@@ -105,7 +105,7 @@ interface InstancesResp {
   items: MatterInstanceRow[];
 }
 
-/** Modal Recurso/Desdobramento (730px) com abas "Buscar automaticamente no tribunal" | "Adicionar manualmente" (screenshot 17). */
+/** Modal Recurso/Desdobramento (730px) com abas "Buscar no tribunal" | "Adicionar manualmente" (screenshot 17). */
 function InstanceModal({ kind, matterId, onClose, onSaved }: { kind: 'APPEAL' | 'INCIDENT'; matterId: string; onClose: () => void; onSaved?: (r: unknown) => void }) {
   const toast = useToast();
   const qc = useQueryClient();
@@ -169,6 +169,13 @@ function InstanceModal({ kind, matterId, onClose, onSaved }: { kind: 'APPEAL' | 
     }
   });
 
+  const monitorField = (
+    // Nomeado pelo rótulo visível ("Monitoramento"), como os demais campos (WCAG 2.5.3).
+    <Field label="Monitoramento" htmlFor="inst-monitor">
+      <Select id="inst-monitor" value={monitor ? 'yes' : 'no'} onChange={(e) => setMonitor(e.target.value === 'yes')} options={[{ value: 'no', label: 'Somente cadastrar' }, { value: 'yes', label: 'Monitorar após cadastrar' }]} />
+    </Field>
+  );
+
   return (
     <Modal
       open
@@ -176,47 +183,54 @@ function InstanceModal({ kind, matterId, onClose, onSaved }: { kind: 'APPEAL' | 
       title={title}
       // Texto de apoio do modal (visível e ligado ao diálogo), no lugar do ⓘ dentro do título, que só abria com o mouse
       // e entrava no nome do diálogo.
-      description="Recursos e desdobramentos ficam vinculados ao processo principal e aparecem no card “Recursos e desdobramentos”."
+      description="Fica vinculado ao processo principal."
       footer={<ModalActions onCancel={requestClose} confirmLabel={title} onConfirm={save} loading={busy} />}
     >
       <div className="mb-6">
-        <Segmented<'AUTO' | 'MANUAL'> idPrefix="tabs-mattersubformmodal-1" ariaLabel="Modo" value={mode} onChange={setMode} options={[{ value: 'AUTO', label: 'Buscar automaticamente no tribunal' }, { value: 'MANUAL', label: 'Adicionar manualmente' }]} />
+        <Segmented<'AUTO' | 'MANUAL'> idPrefix="tabs-mattersubformmodal-1" ariaLabel="Modo" value={mode} onChange={setMode} options={[{ value: 'AUTO', label: 'Buscar no tribunal' }, { value: 'MANUAL', label: 'Adicionar manualmente' }]} />
       </div><TabPanel idPrefix="tabs-mattersubformmodal-1" value={mode}>
+      {/* Na ordem de preenchimento: onde está o processo, como localizá-lo (ou o número) e, por fim, se ele será monitorado. */}
       <FormStack>
         {kind === 'INCIDENT' && (
           <Field label="Desdobramento de" required htmlFor="inst-parent">
             <Select id="inst-parent" value={parentId} onChange={(e) => setParentId(e.target.value)} options={origins} />
           </Field>
         )}
-        <Field label="Instância" required error={errors.instance} htmlFor="inst-inst">
-          <Select id="inst-inst" value={instance} invalid={!!errors.instance} onChange={(e) => setInstance(e.target.value)} options={instanceOpts} />
-        </Field>
-        <Field label="Tribunal" required error={errors.courtId}>
-          <Autocomplete aria-label="Tribunal" placeholder="Selecione o tribunal" value={court} onChange={setCourt} load={suggest('court')} invalid={!!errors.courtId} />
-        </Field>
-        {/* Nomeado pelo rótulo visível ("Monitoramento"), como os demais campos (WCAG 2.5.3). */}
-        <Field label="Monitoramento" htmlFor="inst-monitor"><Select id="inst-monitor" value={monitor ? 'yes' : 'no'} onChange={(e) => setMonitor(e.target.value === 'yes')} options={[{ value: 'no', label: 'Somente cadastrar' }, { value: 'yes', label: 'Monitorar após cadastrar' }]} /></Field>
+        <FormRow>
+          <Field label="Instância" required error={errors.instance} htmlFor="inst-inst">
+            <Select id="inst-inst" value={instance} invalid={!!errors.instance} onChange={(e) => setInstance(e.target.value)} options={instanceOpts} />
+          </Field>
+          <Field label="Tribunal" required error={errors.courtId}>
+            <Autocomplete aria-label="Tribunal" placeholder="Selecione o tribunal" value={court} onChange={setCourt} load={suggest('court')} invalid={!!errors.courtId} />
+          </Field>
+        </FormRow>
         {mode === 'AUTO' ? (
           <>
-            <Field label="Tipo de pesquisa" required error={errors.searchType} htmlFor="inst-st">
-              <Select id="inst-st" value={searchType} invalid={!!errors.searchType} placeholder="Selecione o tipo de pesquisa" onChange={(e) => setSearchType(e.target.value)} options={COURT_SEARCH_TYPES.map((t) => ({ value: t, label: COURT_SEARCH_TYPE_LABEL[t] }))} />
-            </Field>
-            {searchType === 'CNJ' && (
-              <Field label="Número do processo" required error={errors.cnjNumber} htmlFor="inst-cnj">
-                <MaskedInput id="inst-cnj" mask="cnj" value={cnj} onChange={setCnj} placeholder="0000000-00.0000.0.00.0000" invalid={!!errors.cnjNumber} />
+            <FormRow>
+              <Field label="Tipo de pesquisa" required error={errors.searchType} htmlFor="inst-st">
+                <Select id="inst-st" value={searchType} invalid={!!errors.searchType} placeholder="Selecione o tipo de pesquisa" onChange={(e) => setSearchType(e.target.value)} options={COURT_SEARCH_TYPES.map((t) => ({ value: t, label: COURT_SEARCH_TYPE_LABEL[t] }))} />
               </Field>
-            )}
+              {searchType === 'CNJ' && (
+                <Field label="Número do processo" required error={errors.cnjNumber} htmlFor="inst-cnj">
+                  <MaskedInput id="inst-cnj" mask="cnj" value={cnj} onChange={setCnj} placeholder="0000000-00.0000.0.00.0000" invalid={!!errors.cnjNumber} />
+                </Field>
+              )}
+            </FormRow>
+            <FormRow>{monitorField}</FormRow>
             {noSlots ? (
-              <Banner tone="warning">Não há vagas para novos monitoramentos. Você pode consultar e cadastrar o recurso.</Banner>
+              <Banner tone="warning">Não há vagas para novos monitoramentos. Você ainda pode consultar e cadastrar.</Banner>
             ) : (
               // O Banner já traz o ícone do tom (informação): o texto vai direto, sem um segundo ícone.
-              <Banner>A consulta não consome vagas. Monitorar outro CNJ utiliza uma vaga; o mesmo CNJ compartilha a vaga existente.</Banner>
+              <Banner>A consulta não consome vagas. Monitorar um CNJ ainda não monitorado usa uma vaga.</Banner>
             )}
           </>
         ) : (
-          <Field label="Número" error={errors.cnjNumber} htmlFor="inst-cnj-m">
-            <MaskedInput id="inst-cnj-m" mask="cnj" value={cnj} onChange={setCnj} placeholder="Digite o número do processo" invalid={!!errors.cnjNumber} />
-          </Field>
+          <FormRow>
+            <Field label="Número" error={errors.cnjNumber} htmlFor="inst-cnj-m">
+              <MaskedInput id="inst-cnj-m" mask="cnj" value={cnj} onChange={setCnj} placeholder="Digite o número do processo" invalid={!!errors.cnjNumber} />
+            </Field>
+            {monitorField}
+          </FormRow>
         )}
       </FormStack>
     </TabPanel></Modal>

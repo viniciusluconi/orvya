@@ -54,6 +54,31 @@ it('oculta valores por padrão e restaura a aba, o período e a visibilidade ao 
   client.clear();
 });
 
+it('mostra o previsto e o líquido só quando diferem do valor do indicador', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  client.setQueryData(['financial', 'accounts'], [{ id: 'account', isActive: true, chargeEnabled: true, balance: '500.00', forecastBalance: '500.00' }]);
+  vi.spyOn(api, 'get').mockImplementation((async (path: string) => path === '/financial/entries'
+    ? { items: [], total: 0, nextCursor: null, totals: { settledBalance: '0.00', inPending: '0.00', outPending: '0.00', settledCount: 0, inPendingCount: 0, outPendingCount: 0 } }
+    : { groups: {
+      RECEIVED: { count: 2, value: '100.00', netValue: '100.00' }, CONFIRMED: { count: 1, value: '50.00', netValue: '48.00' },
+      PENDING: { count: 0, value: '0.00', netValue: '0.00' }, OVERDUE: { count: 0, value: '0.00', netValue: '0.00' },
+    } }) as typeof api.get);
+  render(<QueryClientProvider client={client}><MemoryRouter><ChargesOverview /></MemoryRouter></QueryClientProvider>);
+  await screen.findByRole('link', { name: 'Saldo: 1 conta, valor oculto' });
+  fireEvent.click(screen.getByRole('button', { name: 'Mostrar valores em reais' }));
+  // Saldo igual ao previsto: o detalhe volta a ser a quantidade de contas, sem repetir o valor.
+  const balance = screen.getByRole('link', { name: `Saldo: 1 conta, ${formatBRL(500)}` });
+  expect(within(balance).getByText('1 conta', { ignore: '.sr-only' })).toBeTruthy();
+  expect(within(balance).queryByText(/previsto/)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Cobranças' }));
+  const received = await screen.findByRole('link', { name: `Recebidas: 2 cobranças, ${formatBRL(100)}` });
+  expect(within(received).getByText('2 cobranças', { ignore: '.sr-only' })).toBeTruthy();
+  expect(within(received).queryByText(/líquido/)).toBeNull();
+  const confirmed = screen.getByRole('link', { name: `Confirmadas: 1 cobrança, ${formatBRL(50)}` });
+  expect(within(confirmed).getByText(/R\$\s48,00 líquido/)).toBeTruthy();
+  client.clear();
+});
+
 it('abre no Financeiro com os mesmos totais de Lançamentos: realizado, a receber e a pagar', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   client.setQueryData(['financial', 'accounts'], [

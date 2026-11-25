@@ -182,10 +182,10 @@ export function RgpsNotices<I extends object>({ editor }: { editor: RgpsEditor<I
   return (
     <>
       {editor.integration.data && !editor.integration.data.active && <Banner tone="warning">{editor.integration.data.message}</Banner>}
-      {editor.editor.remoteChanged && <Banner tone="warning">O cálculo foi atualizado em outra sessão. Suas alterações locais foram preservadas; confira a versão atual antes de salvar.</Banner>}
+      {editor.editor.remoteChanged && <Banner tone="warning">O cálculo mudou em outra sessão. Suas alterações foram mantidas; confira antes de salvar.</Banner>}
       {d && isRunning(d.status) && (
         <Banner tone="progress" title={RGPS_STATUS_LABEL[d.status]}>
-          {d.error?.message ?? 'A Fábrica de Cálculos está processando este cálculo. Você pode sair desta tela: o resultado fica salvo aqui.'}
+          {d.error?.message ?? 'Pode sair desta tela: o resultado fica salvo aqui.'}
         </Banner>
       )}
       {d?.status === 'FAILED' && d.error && <Banner tone="danger" title="A Fábrica de Cálculos não concluiu o cálculo"><span className="whitespace-pre-line">{d.error.message}</span></Banner>}
@@ -222,7 +222,7 @@ export function ReadingButton<T>({ type, label, accept, onResult, disabled }: { 
   const input = useRef<HTMLInputElement>(null);
   const { reading, start } = useReading<T>((result, messages) => {
     onResult(result, messages);
-    toast.success('Arquivo lido. Confira os dados importados antes de calcular.');
+    toast.success('Arquivo lido e dados importados.');
   });
   const running = reading.state === 'running';
   return (
@@ -255,9 +255,9 @@ export function RgpsOutputs<I extends object>({ editor }: { editor: RgpsEditor<I
     }
   };
   return (
-    <Card title="Demonstrativos" meta={d.computedAt ? `Calculado pela Fábrica de Cálculos em ${dateTime(d.computedAt)}. Ferramenta de apoio: o resultado não é oficial e deve ser conferido.` : undefined}>
+    <Card title="Demonstrativos" meta={d.computedAt ? `Calculado pela Fábrica de Cálculos em ${dateTime(d.computedAt)}. Ferramenta de apoio: o resultado não é oficial.` : undefined}>
       <div className="space-y-3">
-        {d.pdfs.length === 0 && <p className="m-0 text-sm text-muted-foreground">Esta rota da Fábrica não gera demonstrativo em PDF.</p>}
+        {d.pdfs.length === 0 && <p className="m-0 text-sm text-muted-foreground">Este cálculo não gera demonstrativo em PDF.</p>}
         {d.pdfs.map((pdf) => (
           <div key={pdf.part} className="flex flex-wrap items-center gap-2">
             <Icon name="description" aria-hidden />

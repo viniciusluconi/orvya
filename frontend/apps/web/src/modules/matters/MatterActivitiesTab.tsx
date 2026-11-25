@@ -19,6 +19,7 @@ import { usePerms } from '@/lib/auth';
 import { useDebounced } from '@/lib/useDebounced';
 import type { QuickAddKind } from '@/app/quickAdd';
 import { SectionAction } from '@/components/SectionAction';
+import { plural } from './types';
 
 interface Page {
   items: Activity[];
@@ -69,6 +70,7 @@ export function MatterActivitiesTab({
       api.get<Page>('/activities', { ...filters, ...page }, { signal }),
   });
   const items = query.data?.items ?? [];
+  const filtered = status !== 'ALL' || !!(q || type || priority || from || to);
   // Inclui o Registro, que só existe aqui (texto livre, sem conclusão nem prazo).
   const types = ALL_ACTIVITY_TYPES.filter((t) => perms.canCreateActivity(t));
   return (
@@ -110,16 +112,6 @@ export function MatterActivitiesTab({
             ...PRIORITY_LEVELS.map((level) => ({ value: String(level), label: PRIORITY_LABEL[level] })),
           ]}
         />
-        <Select
-          aria-label="Ordenar atividades"
-          value={sort}
-          onChange={(e) => set('activitySort', e.target.value)}
-          options={[
-            { value: 'dueDate:asc', label: 'Data: próximas primeiro' },
-            { value: 'priority:desc', label: 'Prioridade: alta primeiro' },
-            { value: 'createdAt:desc', label: 'Mais recentes' },
-          ]}
-        />
         <DateInput
           aria-label="Atividades a partir de"
           placeholder="A partir de"
@@ -131,6 +123,17 @@ export function MatterActivitiesTab({
           placeholder="Até"
           value={to || null}
           onChange={(v) => set('activityTo', v ?? '')}
+        />
+        {/* Ordem depois dos filtros (situação, tipo, prioridade e período), antes da ação. */}
+        <Select
+          aria-label="Ordenar atividades"
+          value={sort}
+          onChange={(e) => set('activitySort', e.target.value)}
+          options={[
+            { value: 'dueDate:asc', label: 'Data: próximas primeiro' },
+            { value: 'priority:desc', label: 'Prioridade: alta primeiro' },
+            { value: 'createdAt:desc', label: 'Mais recentes' },
+          ]}
         />
         {types.length > 0 && (
           <div className="ml-auto">
@@ -150,9 +153,7 @@ export function MatterActivitiesTab({
         <ErrorCard error={query.error} onRetry={() => query.refetch()} />
       ) : (
         <>
-          <TableCount>
-            {query.data?.total ?? 0} atividade(s)
-          </TableCount>
+          {items.length > 0 && <TableCount>{plural(query.data?.total ?? items.length, 'atividade', 'atividades')}</TableCount>}
           {items.length ? (
             <ActivityList
               items={items}
@@ -169,7 +170,7 @@ export function MatterActivitiesTab({
               compact
               illustration="tasks"
               title="Nenhuma atividade encontrada"
-              description="Adicione uma atividade ou ajuste os filtros selecionados."
+              description={filtered ? 'Ajuste os filtros.' : undefined}
             />
           )}
           <Pagination {...pagination} />

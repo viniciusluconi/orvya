@@ -69,10 +69,10 @@ interface PartyUI {
 }
 
 /*
- * Linhas do bloco "Dados do processo", com as colunas na medida de cada campo a partir de 56rem de largura útil (abaixo
- * disso os campos ficam empilhados): o número do processo com o CNJ e o "Buscar dados" lado a lado, instância,
- * distribuição e valores estreitos; tribunal, juízo, link e os textos dividem o resto da largura. Na primeira linha a
- * sobra fica no fim, sem esticar nenhum campo.
+ * Linhas do cadastro completo, com as colunas na medida de cada campo a partir de 56rem de largura útil (abaixo disso os
+ * campos ficam empilhados): o número do processo com o CNJ e o "Buscar dados" lado a lado, instância, distribuição e
+ * valores estreitos; tribunal, juízo, link e os textos (assunto e observações) dividem o resto da largura. Na primeira
+ * linha a sobra fica no fim, sem esticar nenhum campo.
  */
 const ROW = 'grid grid-cols-1 items-start gap-x-4 gap-y-4';
 const ROWS = {
@@ -797,9 +797,9 @@ export default function MatterFormPage({
     </Field>
   );
 
-  // Segredo de justiça: junto do acesso, que é onde se decide quem vê o processo.
+  // Segredo de justiça: junto do acesso, que é onde se decide quem vê o processo. O aviso da IA só aparece marcado.
   const secrecyField = show('visibility') && (
-    <Field hint={aiOffered ? 'A análise com IA fica desligada para este processo.' : undefined}>
+    <Field hint={aiOffered && values.judicialSecrecy ? 'A análise com IA fica desligada para este processo.' : undefined}>
       <Controller
         control={control}
         name="judicialSecrecy"
@@ -863,7 +863,8 @@ export default function MatterFormPage({
               {secrecyField}
             </FormStack>
           ) : (
-            // Cadastro completo: os dados do processo em cima e as partes embaixo, antes dos botões.
+            // Cadastro completo, na ordem dos cards do detalhe: dados do processo, partes (obrigatórias), assunto e
+            // observações, e por fim responsável e acesso.
             <FormStack className="gap-8">
               <FormSection title="Dados do processo">
                 <div className={cn(ROW, ROWS.identification)}>
@@ -886,18 +887,22 @@ export default function MatterFormPage({
                     {urlField}
                   </div>
                 )}
+              </FormSection>
+              <FormSection title="Partes" required>
+                <Field error={fieldError(errors, 'parties')}>{poles(false)}</Field>
+              </FormSection>
+              <FormSection title={isCase ? 'Descrição e observações' : 'Assunto e observações'}>
                 <div className={cn(ROW, ROWS.texts)}>
                   {subjectField}
                   {notesField}
                 </div>
+              </FormSection>
+              <FormSection title="Responsável e acesso">
                 <div className={cn(ROW, ROWS.owner)}>
                   {responsibleField}
                   {visibilityField}
                 </div>
                 {secrecyField}
-              </FormSection>
-              <FormSection title="Partes" required>
-                <Field error={fieldError(errors, 'parties')}>{poles(false)}</Field>
               </FormSection>
             </FormStack>
           )}

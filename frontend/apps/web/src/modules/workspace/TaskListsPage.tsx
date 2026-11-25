@@ -2,9 +2,11 @@ import { useRecordSelection } from '@/components/BulkTable';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { AddButton } from '@/components/AddButton';
 import { ErrorCard } from '@/components/ErrorCard';
-import { Checkbox, Icon, Badge, Button, Card, Field, IconButton, PageHeader, Skeleton, TextInput, useConfirm, useToast } from '@orvya/ui';
+import { Checkbox, Icon, Badge, Card, Field, IconButton, Modal, ModalActions, PageHeader, Skeleton, TextInput, useConfirm, useToast } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
+import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useTaskLists, type TaskList } from '@/modules/activities/api';
 import { cn } from '@orvya/ui/lib/utils';
 import { listClass, rowActionsClass, rowClass, rowFocusClass, rowMainClass, rowMetaClass, titlePlainClass } from './classes';
@@ -16,10 +18,9 @@ export default function TaskListsPage() {
   const toast = useToast();
   const confirm = useConfirm();
   const lists = useTaskLists();
-  const [name, setName] = useState('');
+  const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: ['task-lists'] });
   // Com `loading`, o mesmo aviso vai do "processando" ao resultado; a reordenação é instantânea e só avisa o desfecho.
   const action = useMutation({
@@ -47,34 +48,9 @@ export default function TaskListsPage() {
     <div className="page-form">
       <PageHeader
         title="Gerenciar listas"
+        actions={<AddButton label="Adicionar lista" onClick={() => setAdding(true)} />}
       />
       <Card>
-        <div className="row" style={{ alignItems: 'flex-end', marginBottom: 'var(--space-5)' }}>
-          <Field label="Nova lista" error={error} className="flex-1">
-            <TextInput
-              placeholder="Nome da lista"
-              maxLength={60}
-              value={name}
-              invalid={!!error}
-              onChange={(e) => setName(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && document.getElementById('tl-add')?.click()}
-            />
-          </Field>
-          <Button
-            id="tl-add"
-            loading={action.isPending}
-            onClick={() => {
-              if (!name.trim()) return setError('Obrigatório');
-              setError(null);
-              run(async () => {
-                await api.post('/task-lists', { name: name.trim() });
-                setName('');
-              }, 'Lista adicionada.', 'Adicionando lista…');
-            }}
-          >
-            Adicionar lista
-          </Button>
-        </div>
         {lists.isError ? <ErrorCard error={lists.error} onRetry={() => lists.refetch()} /> : lists.isLoading ? (
           <Skeleton height={44} count={3} />
         ) : (
@@ -141,6 +117,42 @@ export default function TaskListsPage() {
           </>
         )}
       </Card>
+      {adding && <NewTaskListModal onClose={() => setAdding(false)} onSaved={refresh} />}
     </div>
+  );
+}
+
+/** Nova lista de tarefas: só o nome, no mesmo modal dos demais cadastros. */
+function NewTaskListModal({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+  const toast = useToast();
+  const [name, setName] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const save = useMutation({
+    mutationFn: (value: string) => api.post('/task-lists', { name: value }),
+    onMutate: () => toast.loading('Adicionando lista…'),
+    onSuccess: (_r, _v, id) => {
+      toast.success('Lista adicionada.', { id });
+      onSaved();
+      editor.commit();
+      onClose();
+    },
+    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+  });
+  const editor = useEditorGuard({ name }, save.isPending);
+  const requestClose = () => editor.close(onClose);
+  const submit = () => {
+    if (save.isPending) return;
+    if (!name.trim()) return setError('Obrigatório');
+    setError(null);
+    save.mutate(name.trim());
+  };
+  return (
+    <Modal dividers={false} open size="narrow" onClose={requestClose} title="Adicionar lista"
+      footer={<ModalActions onCancel={requestClose} cancelDisabled={save.isPending} confirmLabel="Salvar" onConfirm={submit} loading={save.isPending} />}>
+      <Field label="Nome" required error={error} htmlFor="tl-name">
+        <TextInput id="tl-name" maxLength={60} value={name} invalid={!!error} disabled={save.isPending}
+          onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } }} />
+      </Field>
+    </Modal>
   );
 }

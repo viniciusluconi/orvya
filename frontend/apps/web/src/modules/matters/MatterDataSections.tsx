@@ -98,12 +98,14 @@ export function MatterRelationships({
                   {i.court ? ` · ${i.court.code}` : ''}
                 </p>
               </div>
+              {/* Coluna lateral estreita: selo e ação curtos; o nome acessível da ação diz o que ela liga ou desliga. */}
               <div className="flex flex-wrap items-center gap-2">
-                <Badge>{i.status === 'SUSPENDED' ? 'Monitoramento suspenso pela cota' : i.isMonitored ? 'Monitoramento ativado' : 'Sem monitoramento'}</Badge>
+                <Badge>{i.status === 'SUSPENDED' ? 'Suspenso pela cota' : i.isMonitored ? 'Monitorado' : 'Sem monitoramento'}</Badge>
                 {m.permissions.canEdit && !perms.readOnly && (i.isMonitored || m.status === 'ACTIVE') && i.cnjNumber && (
                   <Button variant="link" size="sm" loading={monitoring.isPending && monitoring.variables?.id === i.id}
+                    aria-label={i.isMonitored ? 'Desativar monitoramento' : 'Ativar monitoramento'}
                     disabled={monitoring.isPending} onClick={() => monitoring.mutate({ id: i.id, enabled: !i.isMonitored })}>
-                    {i.isMonitored ? 'Desativar monitoramento' : 'Ativar monitoramento'}
+                    {i.isMonitored ? 'Desativar' : 'Ativar'}
                   </Button>
                 )}
               </div>
@@ -224,7 +226,7 @@ export function MatterNotesCard({ matter: m, onEdit }: { matter: MatterDetail; o
       title={m.type === 'CASE' ? 'Descrição e observações' : 'Assunto e observações'}
       action={
         canEditMatter(m, perms.readOnly) && (
-          <SectionAction label="Editar assunto e observações" onClick={() => onEdit('notes')} />
+          <SectionAction label={m.type === 'CASE' ? 'Editar descrição e observações' : 'Editar assunto e observações'} onClick={() => onEdit('notes')} />
         )
       }
     >
@@ -265,7 +267,6 @@ export function MatterAccessCard({ matter: m, onEdit }: { matter: MatterDetail; 
               ? `Equipe: ${m.team?.name ?? 'Não informada'}`
               : 'Acesso privado'}
         </MatterField>
-
       </dl>
     </Card>
   );

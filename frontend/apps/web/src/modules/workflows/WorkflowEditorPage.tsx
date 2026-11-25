@@ -1,5 +1,5 @@
 import { SectionAction } from '@/components/SectionAction';
-import { Badge, Banner, Tooltip, useDraftGuard } from '@orvya/ui';
+import { Badge, Tooltip, useDraftGuard } from '@orvya/ui';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useEffect, useState } from 'react';
@@ -155,10 +155,9 @@ export default function WorkflowEditorPage() {
       <PageHeader
         title={isNew ? 'Novo workflow' : 'Editar workflow'}
       />
-      {editing && <Banner>Salve ou cancele a atividade em edição antes de salvar o workflow.</Banner>}
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="stack">
-          <Card title="Dados do workflow" footer={<><Button variant="outline" disabled={saving} onClick={cancel}>Cancelar</Button><Button onClick={save} loading={saving} disabled={!!editing}>Salvar workflow</Button></>}>
+          <Card title="Dados do workflow">
             <FormStack>
               <Field label="Título" required error={errors.title} counter={{ value: title.length, max: 116 }} htmlFor="wf-title">
                 <TextInput id="wf-title" maxLength={116} value={title} invalid={!!errors.title} placeholder="Ex.: Contestação — rito comum" onChange={(e) => change(setTitle)(e.target.value)} />
@@ -177,7 +176,7 @@ export default function WorkflowEditorPage() {
             }
           >
             {errors.steps && <p className="money-out">{errors.steps}</p>}
-            {!steps.length && !editing && <EmptyState compact illustration="workflow" title="Nenhuma atividade" description="Clique em “Adicionar atividade” para montar o workflow." />}
+            {!steps.length && !editing && <EmptyState compact illustration="workflow" title="Nenhuma atividade" />}
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
               <SortableContext items={steps.map((x) => x.key)} strategy={verticalListSortingStrategy}>
                 <ol className="m-0 flex list-none flex-col gap-2 p-0">
@@ -228,10 +227,18 @@ export default function WorkflowEditorPage() {
               </div>
             )}
           </Card>
+          {/* Salvar vale para os dados e para as atividades: fica no fim, depois de montar a lista. Com uma atividade
+              em edição ele fica desabilitado, e o motivo aparece ao lado (sem empurrar a página como um aviso no topo). */}
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {editing && <p className="m-0 mr-auto text-sm text-muted-foreground">Salve ou cancele a atividade em edição.</p>}
+            <Button variant="outline" disabled={saving} onClick={cancel}>Cancelar</Button>
+            <Button onClick={save} loading={saving} disabled={!!editing}>Salvar workflow</Button>
+          </div>
         </div>
         <Card title="Simular datas" className="static lg:sticky lg:top-[calc(var(--size-header-h)+var(--space-5))]">
           {previewError != null && <ErrorCard error={previewError} onRetry={() => setPreviewAttempt((attempt) => attempt + 1)} />}
-          <Field label="Data da atividade" hint="As datas ao lado de cada atividade são calculadas a partir desta data; “data da criação” usa a data de hoje. Dias úteis desconsideram fins de semana e feriados.">
+          {/* As datas ao lado de cada atividade partem desta; a regra "data da criação" usa hoje, e só ela pede a dica. */}
+          <Field label="Data da atividade" hint={steps.some((st) => st.baseDate === 'CREATION_DATE') ? '“Data da criação” usa hoje.' : undefined}>
             <DateInput value={baseDate} onChange={setBaseDate} aria-label="Data base da simulação" />
           </Field>
         </Card>

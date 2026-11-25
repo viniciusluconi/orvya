@@ -272,12 +272,16 @@ export function ChargesList({ accountId, filters, onFilters, creating, setCreati
             <SearchBox inputLabel="Buscar cobranças" value={q} onChange={(value) => setQ(value)} />
             <ListFiltersButton value={filters} onChange={onFilters} billingTypes={billingTypes} sources={efi} />
             {efi ? (
-              <span className="flex items-center gap-1 text-sm text-muted-foreground">
-                <IconButton label="Sincronizar com a Efí" variant="ghost" disabled={sync.run.isPending} onClick={runSync}>
-                  <Icon name="refresh" className={sync.run.isPending ? 'animate-spin' : undefined} />
-                </IconButton>
-                <span aria-live="polite">{sync.run.isPending ? 'Sincronizando…' : sync.status.data?.syncedAt ? `Sincronizado ${relative(sync.status.data.syncedAt)}` : 'Ainda não sincronizado'}</span>
-              </span>
+              // A última sincronização fica na dica do botão; o andamento e o resultado vêm no aviso (toast).
+              <IconButton
+                label="Sincronizar com a Efí"
+                title={`Sincronizar com a Efí · ${sync.status.data?.syncedAt ? `sincronizado ${relative(sync.status.data.syncedAt)}` : 'ainda não sincronizado'}`}
+                variant="ghost"
+                disabled={sync.run.isPending}
+                onClick={runSync}
+              >
+                <Icon name="refresh" className={sync.run.isPending ? 'animate-spin motion-reduce:animate-none' : undefined} />
+              </IconButton>
             ) : (
               <IconButton label="Atualizar com o provedor" variant="ghost" onClick={() => { fresh.current = true; refresh(); }}><Icon name="refresh" /></IconButton>
             )}
@@ -390,7 +394,7 @@ export function ChargesList({ accountId, filters, onFilters, creating, setCreati
           )}
           empty={
             firstEmpty ? (
-              <EmptyState compact illustration="charges" title="Nenhuma cobrança neste período" description="Emita boletos, Pix e cobranças por cartão para os seus clientes direto pelo Orvya." action={<Button icon={<Icon name="add" />} onClick={() => setCreating(true)}>Adicionar cobrança</Button>} />
+              <EmptyState compact illustration="charges" title="Nenhuma cobrança emitida" action={<Button icon={<Icon name="add" />} onClick={() => setCreating(true)}>Adicionar cobrança</Button>} />
             ) : (
               <EmptyState compact illustration="filter" title="Nenhuma cobrança encontrada" description="Verifique os filtros selecionados." />
             )
@@ -399,7 +403,7 @@ export function ChargesList({ accountId, filters, onFilters, creating, setCreati
         {data && data.total > 0 && (
           <>
             <TableCount>
-              {plural(data.total, 'cobrança', 'cobranças')} no valor total de {formatBRL(data.totalValue)} das {plural(data.existing, 'cobrança existente', 'cobranças existentes')}
+              {plural(data.total, 'cobrança', 'cobranças')} · {formatBRL(data.totalValue)}
             </TableCount>
             <Pagination page={page} pageSize={pageSize} total={data.total} onPage={setPage} onPageSize={(s) => (setPageSize(s), setPage(1))} />
           </>

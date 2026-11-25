@@ -152,7 +152,7 @@ export function AdsConversionsPanel() {
         />
         {g.mode === 'API' ? (
           <div className="mt-4 flex flex-col gap-3">
-            <p className="mt-0 text-sm text-muted-foreground">Desde 15/06/2026, integrações novas de conversões offline usam a Data Manager API do Google (a UploadClickConversions da Google Ads API recusa quem não enviava antes). Ative a API no projeto do Google Cloud e dê acesso à conta de anúncios para a conta de serviço (ou para o usuário do OAuth).</p>
+            <p className="mt-0 text-sm text-muted-foreground">Desde 15/06/2026, integrações novas de conversões offline usam a Data Manager API do Google. Ative a API no projeto do Google Cloud e dê acesso à conta de anúncios para a conta de serviço (ou para o usuário do OAuth).</p>
             <FormRow cols={2}>
               <Field label="ID de cliente do Google Ads" htmlFor="google-customer" hint="A conta que tem as ações de conversão (ex.: 404-317-3603)."><TextInput id="google-customer" inputMode="numeric" value={g.customerId} disabled={ro} onChange={(e) => setGoogle({ customerId: e.target.value })} /></Field>
               <Field label="Conta de administrador (MCC)" htmlFor="google-login" hint="Só se o acesso for por uma conta de administrador."><TextInput id="google-login" inputMode="numeric" value={g.loginCustomerId} disabled={ro} onChange={(e) => setGoogle({ loginCustomerId: e.target.value })} /></Field>
@@ -188,7 +188,7 @@ export function AdsConversionsPanel() {
         <EventNames value={g.names} disabled={ro} onChange={(names) => setGoogle({ names })} />
       </Card>
       <Card title="Meta (Conversions API)" action={<Switch checked={form.meta.enabled} disabled={ro} label="Ligada" onChange={(enabled) => setForm({ ...form, meta: { ...form.meta, enabled } })} />}>
-        <p className="mt-0 text-sm text-muted-foreground">Use o conjunto de dados do portfólio próprio do Orvya. O e-mail, o celular e o identificador do escritório vão em SHA-256; o fbc é montado do fbclid e do momento da chegada.</p>
+        <p className="mt-0 text-sm text-muted-foreground">Use o conjunto de dados do portfólio próprio do Orvya. O e-mail, o celular e o identificador do escritório vão em SHA-256.</p>
         <FormRow cols={3}>
           <Field label="Conjunto de dados (ID)" htmlFor="meta-dataset"><TextInput id="meta-dataset" inputMode="numeric" value={form.meta.datasetId} disabled={ro} onChange={(e) => setForm({ ...form, meta: { ...form.meta, datasetId: e.target.value } })} /></Field>
           <Field label="Token de acesso" htmlFor="meta-token" hint={form.meta.hasToken ? 'Definido. Preencha só para trocar.' : undefined}><PasswordInput id="meta-token" autoComplete="off" value={secrets.meta} disabled={ro} onChange={(e) => setSecrets({ ...secrets, meta: e.target.value })} /></Field>
@@ -204,7 +204,7 @@ export function AdsConversionsPanel() {
       {!ro && <div><Button loading={save.isPending} onClick={() => save.mutate()}>Salvar</Button></div>}
       <Card
         title="Fila de envios"
-        meta="Uma linha por escritório, evento e plataforma; a mesma conversão nunca sai duas vezes (o order_id é o identificador da linha)."
+        meta="Uma linha por escritório, evento e plataforma; a mesma conversão nunca sai duas vezes."
         action={!ro && (outbox.data?.summary?.failedLastWeek ?? 0) > 0 ? <Button size="sm" variant="secondary" loading={retry.isPending} onClick={() => retry.mutate()}>Reenviar falhas do Google</Button> : undefined}
       >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">

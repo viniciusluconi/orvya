@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { MODALITY_LABEL, type HearingSuggestionVote, type MovementHearingSuggestion } from '@orvya/shared';
-import { Badge, Button, Field, Icon, IconButton, Modal, Select, useToast } from '@orvya/ui';
-import { cn } from '@orvya/ui/lib/utils';
+import { ActionChip, ActionChipButton, Field, Icon, Modal, ModalActions, Select, useToast } from '@orvya/ui';
 import { useQuickAdd } from '@/app/quickAdd';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
@@ -106,7 +105,7 @@ function useHearingFeedback(origin: HearingSuggestionOrigin) {
   return { vote, pending };
 }
 
-/** Badges curtas das sugestões de audiência do alerta. `onSelect` substitui a ação padrão (ex.: fechar a gaveta antes). */
+/** Chips curtos das sugestões de audiência do alerta. `onSelect` substitui a ação padrão (ex.: fechar a gaveta antes). */
 export function HearingSuggestions({ alert, onSelect }: { alert: AlertRow; onSelect?: (suggestion: MovementHearingSuggestion) => void }) {
   return <HearingSuggestionBadges origin={alert} suggestions={alert.hearingSuggestions ?? []} onSelect={onSelect} />;
 }
@@ -122,27 +121,23 @@ export function HearingSuggestionBadges({ origin, suggestions, onSelect }: { ori
         const low = suggestion.confidence < LOW_CONFIDENCE && suggestion.feedback !== 'UP';
         const busy = feedback.pending === suggestion.movementId;
         return (
-          <Badge wrap tone="info" key={suggestion.movementId} role="group" aria-label={`Sugestão de audiência: ${label}`}
-            className={cn('gap-0 p-0', low && 'outline-dashed')}>
-            <button type="button"
-              className="inline-flex min-w-0 items-center gap-[7px] rounded-xs py-1 pl-[7px] pr-1.5 text-left uppercase hover:bg-primary/20 focus-visible:outline-2 focus-visible:outline-ring"
-              aria-label={`Sugestão: ${label}`}
-              title={low ? 'Sugestão com baixa confiança: confira a data no andamento.' : undefined}
-              onClick={() => onSelect ? onSelect(suggestion) : action.open(origin, suggestion)}>
-              <Icon name="event_available" className="size-[11px]! shrink-0" aria-hidden />
-              <span>{label}</span>
-            </button>
-            <span className="flex items-center gap-0.5 border-l border-primary/20 py-0.5 pl-0.5 pr-1">
-              <IconButton size="icon-xs" className="text-primary-text" disabled={busy} aria-pressed={suggestion.feedback === 'UP'}
-                label="Sugestão correta" onClick={() => void feedback.vote(suggestion, 'UP')}>
+          // O chip de ação do design system, o mesmo do "Analisar com IA" das publicações: 24 px de altura, o rótulo e os
+          // polegares ocupando toda a altura, e o tracejado quando a sugestão pede conferência.
+          <ActionChip key={suggestion.movementId} dashed={low} groupLabel={`Sugestão de audiência: ${label}`}
+            icon={<Icon name="event_available" aria-hidden />}
+            aria-label={`Sugestão: ${label}`}
+            title={low ? 'Sugestão com baixa confiança: confira a data no andamento.' : undefined}
+            onClick={() => onSelect ? onSelect(suggestion) : action.open(origin, suggestion)}
+            actions={<>
+              <ActionChipButton label="Sugestão correta" disabled={busy} aria-pressed={suggestion.feedback === 'UP'} onClick={() => void feedback.vote(suggestion, 'UP')}>
                 <Icon name={suggestion.feedback === 'UP' ? 'thumb_up_filled' : 'thumb_up'} aria-hidden />
-              </IconButton>
-              <IconButton size="icon-xs" className="text-primary-text" disabled={busy} aria-pressed={suggestion.feedback === 'DOWN'}
-                label="Sugestão incorreta" onClick={() => void feedback.vote(suggestion, 'DOWN')}>
+              </ActionChipButton>
+              <ActionChipButton label="Sugestão incorreta" disabled={busy} aria-pressed={suggestion.feedback === 'DOWN'} onClick={() => void feedback.vote(suggestion, 'DOWN')}>
                 <Icon name={suggestion.feedback === 'DOWN' ? 'thumb_down_filled' : 'thumb_down'} aria-hidden />
-              </IconButton>
-            </span>
-          </Badge>
+              </ActionChipButton>
+            </>}>
+            {label}
+          </ActionChip>
         );
       })}
       {action.element}
@@ -184,10 +179,8 @@ function HearingSuggestionReview({ origin, suggestion, onClose }: { origin: Hear
     finally { setSaving(false); }
   };
   return (
-    <Modal open onClose={onClose} title="Revisar sugestão de audiência" footer={<>
-      <Button variant="outline" onClick={onClose} disabled={saving}>Fechar</Button>
-      <Button onClick={apply} disabled={!canApply || saving} loading={saving}>{suggestion.action === 'CANCEL' ? 'Confirmar cancelamento' : 'Revisar atividade'}</Button>
-    </>}>
+    <Modal open onClose={onClose} title="Revisar sugestão de audiência" footer={<ModalActions onCancel={onClose} cancelLabel="Fechar" cancelDisabled={saving} onConfirm={apply} disabled={!canApply || saving} loading={saving}
+      danger={suggestion.action === 'CANCEL'} confirmLabel={suggestion.action === 'CANCEL' ? 'Confirmar cancelamento' : 'Revisar atividade'} />}>
       <div className="space-y-4 text-sm font-normal text-foreground">
         <p><strong>{EVENT[suggestion.event]}</strong><br />{origin.matter!.title}</p>
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 [&_dd]:[overflow-wrap:anywhere]">
@@ -200,13 +193,12 @@ function HearingSuggestionReview({ origin, suggestion, onClose }: { origin: Hear
           {suggestion.courtRoom && <><dt>Sala</dt><dd>{suggestion.courtRoom}</dd></>}
           {suggestion.meetingUrl && <><dt>Link</dt><dd className="break-all">{suggestion.meetingUrl}</dd></>}
         </dl>
-        {suggestion.event === 'RESCHEDULED' && suggestion.action === 'CREATE' && <p>Não há audiência ativa cadastrada neste processo. A sugestão é criar uma atividade.</p>}
+        {suggestion.event === 'RESCHEDULED' && suggestion.action === 'CREATE' && <p>Não há audiência ativa neste processo: a sugestão é criar uma nova.</p>}
         {suggestion.action !== 'CREATE' && <Field label="Audiência ativa" htmlFor="hearing-suggestion-activity">
           <Select id="hearing-suggestion-activity" value={activityId} onChange={(event) => setActivityId(event.target.value)} placeholder="Selecione a audiência"
             options={candidates.map((activity) => ({ value: activity.id, label: `${activity.title}${activity.startAt ? ` · ${dateTime(activity.startAt)}` : ''}` }))} />
         </Field>}
-        {!suggestion.canApply || perms.readOnly ? <p className="text-muted-foreground">Seu acesso permite consultar esta sugestão.</p>
-          : <p className="text-muted-foreground">Confira os dados do andamento antes de confirmar a alteração.</p>}
+        {(!suggestion.canApply || perms.readOnly) && <p className="text-muted-foreground">Seu acesso permite consultar esta sugestão.</p>}
       </div>
     </Modal>
   );

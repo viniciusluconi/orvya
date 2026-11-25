@@ -89,7 +89,7 @@ export default function IntegrationsOverviewPage() {
   ];
   return (
     <>
-      <PageHeader title="Integrações" subtitle="Serviços externos usados pelo Orvya: situação, fonte da configuração e último teste." />
+      <PageHeader title="Integrações" subtitle="Serviços externos usados pelo Orvya." />
       <Table
         caption="Integrações"
         columns={columns}

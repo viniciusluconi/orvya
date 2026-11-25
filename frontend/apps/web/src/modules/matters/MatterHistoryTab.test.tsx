@@ -58,7 +58,7 @@ it('abre a lista completa na página do andamento da notificação, rola até el
   expect(scroll.mock.contexts).toEqual([rowOf('Andamento alvo')]);
   expect(scroll.mock.calls[0][0]).toMatchObject({ block: 'nearest' });
   expect(screen.queryByText('Andamento indicado pela notificação.')).toBeNull();
-  screen.getByText('32 andamento(s)');
+  screen.getByText('32 andamentos');
   expect(get).toHaveBeenCalledWith('/matters/matter/movements/alvo/position', expect.anything(), expect.anything());
   for (const [url, params] of get.mock.calls) if (url.endsWith('/movements')) expect(params).not.toHaveProperty('movementId');
   await waitFor(() => expect(screen.getByTestId('url').textContent).toBe('?tab=events&matters.page=2'));

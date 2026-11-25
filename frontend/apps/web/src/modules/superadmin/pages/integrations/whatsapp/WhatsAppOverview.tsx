@@ -229,8 +229,8 @@ export function WhatsAppOverview({ overview: o, onTab }: { overview: Overview; o
         onConfirm={() => { if (registering) register.mutate(registering); }}
       >
         <div className="flex flex-col gap-3">
-          <p className="m-0 text-sm text-muted-foreground">Registra o número na Cloud API da Meta. Só depois disso as mensagens enviadas para ele chegam ao Atendimento e as respostas da equipe saem por ele.</p>
-          <Field label="PIN" htmlFor="wa-pin" error={pinError} hint="PIN de 6 dígitos da confirmação em duas etapas do número. Se ainda não houver, este passa a ser o PIN: anote-o, porque o Orvya não o guarda. A Meta aceita 10 tentativas a cada 72 h.">
+          <p className="m-0 text-sm text-muted-foreground">Só depois do registro as mensagens chegam ao Atendimento e as respostas saem por este número.</p>
+          <Field label="PIN" htmlFor="wa-pin" error={pinError} hint="6 dígitos da confirmação em duas etapas. Se ainda não houver, este passa a ser o PIN: anote-o, porque o Orvya não o guarda. A Meta aceita 10 tentativas a cada 72 h.">
             <TextInput id="wa-pin" value={pin} inputMode="numeric" maxLength={6} autoComplete="off" onChange={(e) => setPin(e.target.value.replace(/\D+/g, ''))} />
           </Field>
         </div>

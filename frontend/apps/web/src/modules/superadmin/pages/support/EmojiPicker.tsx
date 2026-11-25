@@ -76,7 +76,7 @@ export function EmojiPicker({ onPick, onClose, className }: { onPick: (emoji: st
             {shown.list.map((e) => (
               <Button key={e} variant="ghost" size="icon-sm" onClick={() => pick(e)} className="w-auto min-w-0 px-0 text-2xl leading-none">{e}</Button>
             ))}
-            {!shown.list.length && <div className="col-span-8"><EmptyState compact hideIllustration title="Nenhum emoji recente" description="Os emojis que você usar aparecem aqui." /></div>}
+            {!shown.list.length && <div className="col-span-8"><EmptyState compact hideIllustration title="Nenhum emoji recente" /></div>}
           </div>
         </TabPanel>
       </div>

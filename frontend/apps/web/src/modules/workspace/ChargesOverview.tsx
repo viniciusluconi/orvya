@@ -22,6 +22,8 @@ const HIDDEN_VALUE = 'R$ ••••••';
 const lancamentos = (n: number) => `${n} ${n === 1 ? 'lançamento' : 'lançamentos'}`;
 const cobrancas = (n: number) => `${n} ${n === 1 ? 'cobrança' : 'cobranças'}`;
 const contas = (n: number) => `${n} ${n === 1 ? 'conta' : 'contas'}`;
+/** Valores diferentes em centavos: o líquido e o previsto só aparecem quando não repetem o valor ao lado. */
+const differs = (a: number, b: number) => Math.round(a * 100) !== Math.round(b * 100);
 
 function useCardPreference<T extends string>(key: string, choices: readonly T[], fallback: T) {
   const [value, setValue] = useState<T>(() => {
@@ -152,8 +154,8 @@ function ChargesOverviewCard({ scope, className }: { scope: string; className?: 
             </Link>
           )}
         >
-          Conecte uma conta financeira ao Asaas ou à Efí Bank para emitir boletos e PIX e acompanhar aqui as cobranças recebidas, a receber e vencidas.
-          {!canCredential && ' Peça a um administrador do escritório para fazer o credenciamento.'}
+          Conecte uma conta financeira ao Asaas ou à Efí Bank.
+          {!canCredential && ' Peça a um administrador do escritório.'}
         </Banner>
       ) : failed ? (
         <ErrorCard
@@ -172,7 +174,7 @@ function ChargesOverviewCard({ scope, className }: { scope: string; className?: 
             arrow={false}
             label="Saldo"
             value={showValues ? formatBRL(balance) : HIDDEN_VALUE}
-            hint={showValues ? `${formatBRL(forecast)} previsto` : contas(activeAccounts.length)}
+            hint={showValues && differs(forecast, balance) ? `${formatBRL(forecast)} previsto` : contas(activeAccounts.length)}
             srLabel={`Saldo: ${contas(activeAccounts.length)}, ${showValues ? formatBRL(balance) : 'valor oculto'}`}
             tone={balance < 0 ? 'danger' : GROUP_TONE.CONFIRMED.tone}
             to="/app/financial/settings?section=accounts"
@@ -201,7 +203,7 @@ function ChargesOverviewCard({ scope, className }: { scope: string; className?: 
               key={group}
               label={CHARGE_GROUP_LABEL[group]}
               value={showValues ? formatBRL(value) : HIDDEN_VALUE}
-              hint={showValues ? `${formatBRL(net)} líquido` : cobrancas(count)}
+              hint={showValues && differs(net, value) ? `${formatBRL(net)} líquido` : cobrancas(count)}
               srLabel={`${CHARGE_GROUP_LABEL[group]}: ${cobrancas(count)}, ${showValues ? formatBRL(value) : 'valor oculto'}`}
               share={totalValue ? value / totalValue : 0}
               tone={GROUP_TONE[group].tone}

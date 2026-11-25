@@ -57,10 +57,13 @@ const strike = 'text-muted-foreground line-through';
 const statusNote = (a: { status: keyof typeof ACTIVITY_STATUS_LABEL }) => a.status !== 'OPEN' ? <span className="sr-only">{` (${ACTIVITY_STATUS_LABEL[a.status]})`}</span> : null;
 /** Título da atividade nas pílulas e blocos da agenda: peso 500, um pouco maior que o horário ao lado. */
 const activityTitle = 'min-w-0 truncate text-[13px] font-medium';
-/** Horário da atividade com hora marcada: relógio de 14 px e hora um pouco menor que o título. */
+/**
+ * Horário da atividade com hora marcada, no mês e na semana: relógio de 14 px e hora em 400, um pouco menor que o título
+ * (500). O peso é declarado aqui porque a pílula é um botão, que recebe 600 da regra global.
+ */
 function ActivityTime({ a }: { a: Activity }) {
   return (
-    <span className="inline-flex shrink-0 items-center gap-0.5 text-xs tabular">
+    <span className="inline-flex shrink-0 items-center gap-0.5 text-xs font-normal tabular">
       <Icon name="schedule" className="size-3.5" aria-hidden />
       {whenLabel(a).slice(11, 16)}
     </span>
@@ -178,7 +181,7 @@ export default function CalendarPage() {
     try {
       if (a.type === 'DEADLINE' || a.type === 'HEARING') {
         const next = { ...a, ...body } as Activity;
-        if (!(await confirm({ title: `Reagendar ${ACTIVITY_TYPE_LABEL[a.type].toLowerCase()}`, message: `${a.title}. De ${whenLabel(a)} para ${whenLabel(next)}. As demais informações serão preservadas.`, confirmLabel: 'Confirmar reagendamento' }))) return;
+        if (!(await confirm({ title: `Reagendar ${ACTIVITY_TYPE_LABEL[a.type].toLowerCase()}`, message: `${a.title}. De ${whenLabel(a)} para ${whenLabel(next)}.`, confirmLabel: 'Reagendar' }))) return;
       }
       await api.patch(`/activities/${a.id}/quick`, body);
       invalidateActivities(qc);
@@ -206,7 +209,6 @@ export default function CalendarPage() {
         <EmptyState
           illustration="calendar"
           title="Gerencie todas as atividades do seu escritório"
-          description="Na agenda você pode adicionar atividades e acompanhar o seu dia a dia e da sua equipe. Delegue atividades e interaja com outras pessoas por meio dos comentários."
           action={
             <Dropdown
               trigger={(tp) => (

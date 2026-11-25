@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { TableHeader, TableRow, TableHead, TableBody, TableCell } from '@orvya/ui/shadcn/table';
 import {
   AddLink,
@@ -144,10 +144,7 @@ export default function BenefitsPage() {
         <RgpsNotices editor={editor} />
         <fieldset disabled={!editor.editable || editor.busy || editor.running} className="stack m-0 min-w-0 border-0 p-0">
           <Card title="Dados do cálculo" action={(
-            <span className="flex flex-wrap gap-2">
-              <ReadingButton<Parameters<typeof applyCnis>[0]> type="cnis" label="Importar CNIS" accept=".pdf,.txt,application/pdf,text/plain" onResult={(r) => void applyCnis(r)} disabled={!editor.integration.data?.active} />
-              <ReadingButton<Record<string, unknown>> type="calc-tempo" label="Abrir arquivo .calc" accept=".calc,.json" onResult={(r) => void applyCalc(r)} disabled={!editor.integration.data?.active} />
-            </span>
+            <ReadingButton<Record<string, unknown>> type="calc-tempo" label="Abrir arquivo .calc" accept=".calc,.json" onResult={(r) => void applyCalc(r)} disabled={!editor.integration.data?.active} />
           )}>
             <FormStack>
               <RgpsLinksFields editor={editor} />
@@ -168,7 +165,7 @@ export default function BenefitsPage() {
                 </Field>
               </FormRow>
               <FormRow cols={4}>
-                <Field label="Data de apuração" required htmlFor="rgps-apuracao" hint="Data em que o tempo é apurado (DER, DIB ou outra).">
+                <Field label="Data de apuração" required htmlFor="rgps-apuracao" hint="DER, DIB ou outra data.">
                   <DateInput id="rgps-apuracao" value={input.dataApuracao || null} onChange={(v) => patch({ dataApuracao: v ?? '' })} />
                 </Field>
                 <Field label="DER" htmlFor="rgps-der">
@@ -231,7 +228,7 @@ export default function BenefitsPage() {
               </Disclosure>
               {yes(editor.options.calcularRmi) && (
                 <FormRow cols={3}>
-                  <Field label="Marco temporal da RMI" htmlFor="rgps-marco-rmi" hint="Em branco, a Fábrica calcula todos os marcos cabíveis.">
+                  <Field label="Marco temporal da RMI" htmlFor="rgps-marco-rmi" hint="Em branco, todos os marcos cabíveis.">
                     <Select id="rgps-marco-rmi" value={input.marcoTemporal ?? ''} placeholder="Todos os marcos" onChange={(e) => patch({ marcoTemporal: e.target.value || null })} options={MARCO_TEMPORAL_OPTIONS} />
                   </Field>
                   <Field label="Salário-maternidade" htmlFor="rgps-maternidade">
@@ -246,10 +243,15 @@ export default function BenefitsPage() {
             </FormStack>
           </Card>
 
-          <PeriodsCard editor={editor} />
+          {/* "Importar CNIS" fica nos períodos, que ele substitui (com os salários e o nascimento). */}
+          <PeriodsCard
+            editor={editor}
+            action={<ReadingButton<Parameters<typeof applyCnis>[0]> type="cnis" label="Importar CNIS" accept=".pdf,.txt,application/pdf,text/plain" onResult={(r) => void applyCnis(r)} disabled={!editor.integration.data?.active} />}
+          />
           {segurado.tipo === 'PCD' && <PcdCard editor={editor} />}
 
-          <Card title="Identificação no demonstrativo" meta="Aparece só no PDF devolvido pela Fábrica. Envie apenas o necessário.">
+          <Card title="Identificação no demonstrativo" meta="Aparece só no PDF da Fábrica. Envie apenas o necessário.">
+            {/* "Envie apenas o necessário": dever dos Termos de Uso da Fábrica (3.4, LGPD), não é dica de uso. */}
             <FormRow cols={3}>
               <Field label="Nome do cálculo" htmlFor="rgps-nome">
                 <TextInput id="rgps-nome" maxLength={200} value={input.processo?.nomeCalculo ?? ''} onChange={(e) => patch({ processo: { ...input.processo, nomeCalculo: e.target.value } })} />
@@ -293,14 +295,14 @@ function ExclusionRow({ opts, setOpt, flag, start, effects, label, effectOptions
 }
 
 /** Períodos de contribuição: datas, descrição, contagem, vínculo, carência, prioridade e salários. */
-function PeriodsCard({ editor }: { editor: RgpsEditor<BenefitsInput> }) {
+function PeriodsCard({ editor, action }: { editor: RgpsEditor<BenefitsInput>; action?: ReactNode }) {
   const { input, patch } = editor;
   const [salaryIndex, setSalaryIndex] = useState<number | null>(null);
   const periods = input.periodosContribuicao;
   const setPeriod = (i: number, value: Partial<Periodo>) => patch({ periodosContribuicao: periods.map((p, j) => (j === i ? { ...p, ...value } : p)) });
   const removePeriod = (i: number) => patch({ periodosContribuicao: periods.filter((_, j) => j !== i) });
   return (
-    <Card title="Períodos de contribuição" meta={periods.length ? `${periods.length} ${periods.length === 1 ? 'período' : 'períodos'}${input.salariosAnoCivil?.length ? ` · ${input.salariosAnoCivil.length} salários consolidados por ano civil` : ''}` : 'Importe o CNIS ou inclua os períodos um a um.'}>
+    <Card title="Períodos de contribuição" action={action} meta={periods.length ? `${periods.length} ${periods.length === 1 ? 'período' : 'períodos'}${input.salariosAnoCivil?.length ? ` · ${input.salariosAnoCivil.length} salários consolidados por ano civil` : ''}` : undefined}>
       <div className="space-y-3">
         {periods.length > 0 && (
           <TableSurface caption="Períodos de contribuição" compact>

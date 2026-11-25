@@ -17,10 +17,10 @@ const open = (url?: string) => url && window.open(url, '_blank', 'noopener,noref
 
 /** Atalhos para os módulos mais usados, com uma dica de por onde começar. */
 const GUIDES: { art: IllustrationName; title: string; tip: string; to: string; action: string }[] = [
-  { art: 'matters', title: 'Processos', tip: 'Cadastre ou busque processos no tribunal e acompanhe andamentos, prazos e audiências em um só lugar.', to: '/app/matters', action: 'Abrir processos' },
-  { art: 'calendar', title: 'Agenda', tip: 'Organize tarefas, eventos, prazos e audiências em lista, por semana ou por mês e delegue para a equipe.', to: '/app/calendar', action: 'Abrir agenda' },
-  { art: 'contacts', title: 'Contatos e CRM', tip: 'Mantenha clientes e partes organizados e acompanhe cada atendimento no quadro do CRM.', to: '/app/contacts', action: 'Abrir contatos' },
-  { art: 'documents', title: 'Documentos', tip: 'Gere documentos a partir de modelos, e guarde arquivos.', to: '/app/documents', action: 'Abrir documentos' },
+  { art: 'matters', title: 'Processos', tip: 'Andamentos, prazos e audiências.', to: '/app/matters', action: 'Abrir processos' },
+  { art: 'calendar', title: 'Agenda', tip: 'Tarefas e compromissos da equipe.', to: '/app/calendar', action: 'Abrir agenda' },
+  { art: 'contacts', title: 'Contatos e CRM', tip: 'Clientes, partes e atendimentos.', to: '/app/contacts', action: 'Abrir contatos' },
+  { art: 'documents', title: 'Documentos', tip: 'Modelos e arquivos.', to: '/app/documents', action: 'Abrir documentos' },
 ];
 
 /** Guias e vídeos de uso. O chat do Assistente de IA não faz parte desta versão (decisão do responsável). */
@@ -50,10 +50,9 @@ export default function SupportPage() {
 
           <Card
             title="Central de ajuda"
-            action={<Button iconRight={<Icon name="arrow_forward" />} onClick={() => open(siteUrl('/ajuda'))}>Abrir a central de ajuda</Button>}
-          >
-            <p className="m-0 text-sm text-muted-foreground">Guias passo a passo de todas as funcionalidades do Orvya, com busca por assunto, problemas comuns e as mensagens que aparecem na tela.</p>
-          </Card>
+            meta="Guias passo a passo e soluções para problemas comuns."
+            action={<Button iconRight={<Icon name="arrow_forward" />} aria-label="Abrir a central de ajuda" onClick={() => open(siteUrl('/ajuda'))}>Abrir</Button>}
+          />
 
           <section aria-labelledby="support-guides" className="flex flex-col gap-3">
             <h2 id="support-guides" className="m-0 font-heading text-base font-normal">Comece por aqui</h2>
@@ -79,7 +78,7 @@ export default function SupportPage() {
               <div className="flex min-w-0 flex-col items-start gap-3">
                 <h2 className="m-0 font-heading text-base font-normal">Aprenda mais sobre o Orvya</h2>
                 {videos.length === 0 ? (
-                  <p className="m-0 text-sm text-muted-foreground">Em breve, vídeos com dicas de uso estarão disponíveis aqui.</p>
+                  <p className="m-0 text-sm text-muted-foreground">Em breve, vídeos com dicas de uso.</p>
                 ) : (
                   <div className="flex w-full items-center gap-1">
                     <IconButton label="Vídeos anteriores" variant="ghost" onClick={() => scroll(-1)} size="icon-sm">

@@ -137,7 +137,7 @@ export function PixModal({
       open
       onClose={onClose}
       title="PIX copia e cola"
-      description="Abra o aplicativo do seu banco para concluir o pagamento." size="narrow"
+      size="narrow"
       footer={
         <Button variant="outline" onClick={onClose}>
           Fechar
@@ -220,7 +220,7 @@ export function PixPanel({ invoiceId, scope = 'tenant' }: { invoiceId: string; s
         <p className="text-xs text-muted-foreground">Válido até {date(q.data.expirationDate)}</p>
       )}
       <p className="text-center text-xs leading-5 text-muted-foreground">
-        A confirmação será atualizada automaticamente após o processamento pelo provedor.
+        A confirmação aparece aqui automaticamente.
       </p>
     </div>
   );

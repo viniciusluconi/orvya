@@ -10,11 +10,11 @@ export default function PortalNewsPage() {
   const q = useQuery({ queryKey: ['portal', 'news'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<PortalNewsItem[]>('/portal/news', undefined, { signal }) });
   return (
     <>
-      <PageHeader title="Novidades" subtitle="Comunicados do escritório e novidades do Portal do Cliente." />
+      <PageHeader title="Novidades" />
       {q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : q.isLoading ? (
         <Skeleton count={3} height={64} />
       ) : !q.data?.length ? (
-        <EmptyState illustration="notifications" title="Nenhuma novidade no momento" description="Os comunicados do Portal do Cliente aparecem aqui quando forem publicados." />
+        <EmptyState illustration="notifications" title="Nenhuma novidade no momento" />
       ) : (
         <div className="flex flex-col gap-3">
           {q.data.map((n) => (

@@ -5,9 +5,12 @@ import { todayIso } from '@/lib/format';
 import type { Account } from '@/modules/financial/api';
 import { periodRange } from './api';
 import { ChargesList, EMPTY_LIST_FILTERS, type ListFilters } from './ChargesList';
-import { ChargesSummary, type SummaryFilters } from './ChargesSummary';
+import { ChargesSummary, SummaryControls, type SummaryFilters } from './ChargesSummary';
 
-/** Financeiro › Cobranças: situação das cobranças (bloco 1) e listagem com ações (bloco 2) da conta credenciada. */
+/**
+ * Cobranças: conta, exibição e período numa linha só, a situação das cobranças (bloco 1) e a listagem com ações
+ * (bloco 2) da conta credenciada.
+ */
 export default function ChargesTab({ accounts, creating, onCreatingChange }: { accounts: Account[]; creating: boolean; onCreatingChange: (creating: boolean) => void }) {
   const [accountId, setAccountId] = useState(() => (accounts.find((a) => a.isDefault) ?? accounts[0]).id);
   const [summary, setSummary] = useState<SummaryFilters>({ period: 'this-month', chart: false });
@@ -19,7 +22,7 @@ export default function ChargesTab({ accounts, creating, onCreatingChange }: { a
   };
   return (
     <div className="flex flex-col gap-6">
-      {(accounts.length > 1 || account.chargeEnvironment !== 'PRODUCTION') && (
+      <section aria-label="Situação das cobranças" className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-3">
           {accounts.length > 1 && (
             <div className="w-72 max-w-full">
@@ -29,9 +32,12 @@ export default function ChargesTab({ accounts, creating, onCreatingChange }: { a
           {account.chargeEnvironment && account.chargeEnvironment !== 'PRODUCTION' && (
             <Badge tone="warning">{chargeEnvironmentLabel(account.chargeProvider, account.chargeEnvironment)} — cobranças sem valor real</Badge>
           )}
+          <div className="ml-auto">
+            <SummaryControls filters={summary} onFilters={setSummary} />
+          </div>
         </div>
-      )}
-      <ChargesSummary accountId={account.id} range={periodRange(summary.period, todayIso())} filters={summary} onFilters={setSummary} onOpenGroup={openGroup} />
+        <ChargesSummary accountId={account.id} range={periodRange(summary.period, todayIso())} chart={summary.chart} onOpenGroup={openGroup} />
+      </section>
       <section id="charges-list" className="scroll-mt-4" aria-label="Listagem das cobranças">
         <ChargesList key={account.id} accountId={account.id} filters={list} onFilters={setList} creating={creating} setCreating={onCreatingChange} />
       </section>

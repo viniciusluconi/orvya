@@ -3,8 +3,9 @@ import { Badge, Chip, DateInput, Disclosure, Field, MultiSelectFilter, Select } 
 import { date } from '@/lib/format';
 import { matchingPreset, PERIOD_PRESETS, presetRange, type PeriodPreset } from './filterUtils';
 
+/** Grade dos filtros: uma coluna no celular, duas no tablet e três a partir de 1280 px. */
 export function FilterFields({ children }: { children: ReactNode }) {
-  return <div className="grid min-w-0 grid-cols-1 items-start gap-4 sm:grid-cols-2 2xl:grid-cols-3">{children}</div>;
+  return <div className="grid min-w-0 grid-cols-1 items-start gap-4 sm:grid-cols-2 xl:grid-cols-3">{children}</div>;
 }
 
 export function ReportMultiSelect({ label, value, options, onChange }: {
@@ -35,30 +36,28 @@ export function MoreFilters({ children, count }: { children: ReactNode; count: n
   );
 }
 
-export function ReportPeriod({ value, onChange, label = 'Período', hint }: {
+/**
+ * Período nos mesmos campos da grade (`FilterFields`): o atalho mostra as datas que cobre logo abaixo dele e
+ * "Escolher datas" acrescenta a data inicial e a final ao lado.
+ */
+export function ReportPeriod({ value, onChange, label = 'Período' }: {
   value: { from?: string; to?: string };
   onChange: (range: { from?: string; to?: string }) => void;
   label?: string;
-  hint?: string;
 }) {
   const [custom, setCustom] = useState(false);
   const preset = custom ? 'custom' : matchingPreset(value);
-  return <div className="space-y-3 rounded-lg bg-muted/40 p-4">
-    <FilterFields>
-      <Field label={label} htmlFor="rp-period-range">
-        <Select id="rp-period-range" value={preset} options={PERIOD_PRESETS} onChange={event => {
-          const next = event.target.value as PeriodPreset;
-          setCustom(next === 'custom');
-          if (next !== 'custom') onChange(presetRange(next));
-        }} />
-      </Field>
-      {preset === 'custom' && <>
-        <Field label="Data inicial" htmlFor="rp-from"><DateInput id="rp-from" value={value.from || null} onChange={from => onChange({ ...value, from: from || undefined })} /></Field>
-        <Field label="Data final" htmlFor="rp-to"><DateInput id="rp-to" value={value.to || null} onChange={to => onChange({ ...value, to: to || undefined })} /></Field>
-      </>}
-    </FilterFields>
-    {(hint || value.from || value.to) && <p className="m-0 text-xs text-muted-foreground">
-      {preset !== 'custom' && value.from && value.to && <span>{date(value.from)} a {date(value.to)}. </span>}{hint}
-    </p>}
-  </div>;
+  return <>
+    <Field label={label} htmlFor="rp-period-range" hint={preset !== 'custom' && value.from && value.to ? `${date(value.from)} a ${date(value.to)}` : undefined}>
+      <Select id="rp-period-range" value={preset} options={PERIOD_PRESETS} onChange={event => {
+        const next = event.target.value as PeriodPreset;
+        setCustom(next === 'custom');
+        if (next !== 'custom') onChange(presetRange(next));
+      }} />
+    </Field>
+    {preset === 'custom' && <>
+      <Field label="Data inicial" htmlFor="rp-from"><DateInput id="rp-from" value={value.from || null} onChange={from => onChange({ ...value, from: from || undefined })} /></Field>
+      <Field label="Data final" htmlFor="rp-to"><DateInput id="rp-to" value={value.to || null} onChange={to => onChange({ ...value, to: to || undefined })} /></Field>
+    </>}
+  </>;
 }

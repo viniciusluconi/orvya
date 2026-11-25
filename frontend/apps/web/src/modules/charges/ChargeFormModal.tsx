@@ -139,6 +139,8 @@ export function ChargeFormModal({ accountId, charge, template, onClose, onSaved,
             {charge.installmentNumber ? ` · parcela ${charge.installmentNumber}` : ''}
           </p>
         )}
+        {/* Os campos travados aparecem logo abaixo: o motivo vem antes deles. */}
+        {locked && <p className="m-0 text-sm text-muted-foreground">Depois de emitida, só o vencimento pode ser alterado.</p>}
         <FormRow>
           {!editing && (
             <Field label="Cliente" required error={errors.contactId} htmlFor="ch-client" hint={client && missingDocument ? (
@@ -150,9 +152,9 @@ export function ChargeFormModal({ accountId, charge, template, onClose, onSaved,
             </Field>
           )}
           <Field label="Forma de pagamento" required error={errors.billingType} htmlFor="ch-type">
-            <Select id="ch-type" disabled={locked} value={billingType} onChange={(e) => (clear('billingType'), setBillingType(e.target.value))} placeholder="Selecione a forma de pagamento" options={CHARGE_BILLING_TYPES.filter((t) => caps.billingTypes.includes(t) || t === billingType).map((t) => ({ value: t, label: CHARGE_BILLING_TYPE_LABEL[t] }))} invalid={!!errors.billingType} />
+            <Select id="ch-type" disabled={locked} value={billingType} onChange={(e) => (clear('billingType'), setBillingType(e.target.value))} placeholder="Selecione" options={CHARGE_BILLING_TYPES.filter((t) => caps.billingTypes.includes(t) || t === billingType).map((t) => ({ value: t, label: CHARGE_BILLING_TYPE_LABEL[t] }))} invalid={!!errors.billingType} />
           </Field>
-          <Field label={count > 1 ? 'Valor total' : 'Valor da cobrança'} required error={errors.value} htmlFor="ch-value">
+          <Field label={count > 1 ? 'Valor total' : 'Valor'} required error={errors.value} htmlFor="ch-value">
             <MoneyInput id="ch-value" disabled={locked} value={value} onChange={(v) => (clear('value'), setValue(v))} invalid={!!errors.value} />
           </Field>
           {!editing && parcelable && (
@@ -160,47 +162,49 @@ export function ChargeFormModal({ accountId, charge, template, onClose, onSaved,
               <Select id="ch-parcels" value={installments} onChange={(e) => (clear('installmentCount'), setInstallments(e.target.value))} options={parcelOptions} disabled={!num(value)} invalid={!!errors.installmentCount} />
             </Field>
           )}
-          <Field label={count > 1 ? 'Vencimento da 1ª parcela' : 'Vencimento da cobrança'} required error={errors.dueDate}>
-            <DateInput value={dueDate} onChange={(v) => (clear('dueDate'), setDueDate(v))} invalid={!!errors.dueDate} aria-label="Vencimento da cobrança" />
+          <Field label={count > 1 ? 'Vencimento da 1ª parcela' : 'Vencimento'} required error={errors.dueDate}>
+            <DateInput value={dueDate} onChange={(v) => (clear('dueDate'), setDueDate(v))} invalid={!!errors.dueDate} aria-label={count > 1 ? 'Vencimento da 1ª parcela' : 'Vencimento'} />
           </Field>
         </FormRow>
         {dueDate && dueDate < todayIso() && (!editing || dueDate !== charge?.dueDate) && <p className="m-0 text-sm text-destructive">A data de vencimento deve ser hoje ou futura.</p>}
 
         <Heading>Juros e multa</Heading>
-        <FormRow>
+        {/* Um só campo de valor por ajuste: percentual (%) ou valor fixo (R$), conforme o tipo escolhido ao lado. */}
+        <FormRow cols={3}>
           <Field label="Juros ao mês" error={errors.interestPct} htmlFor="ch-interest" labelExtra={<HelpButton help="Percentual de juros cobrado por mês de atraso, aplicado proporcionalmente aos dias." />}>
             <PercentInput id="ch-interest" disabled={locked} value={interest} onChange={(v) => (clear('interestPct'), setInterest(v))} invalid={!!errors.interestPct} />
           </Field>
           <Field label="Multa por atraso" htmlFor="ch-fine-type" labelExtra={<HelpButton help="Valor cobrado uma única vez após o vencimento." />}>
             <Select id="ch-fine-type" disabled={locked} value={fineType} onChange={(e) => (clear('fine.value'), setFineType(e.target.value))} options={caps.fixedFine ? ADJUST_TYPES : ADJUST_TYPES.filter((t) => t.value === 'PERCENTAGE')} />
           </Field>
-          <Field label="Valor percentual da multa" error={fineType === 'PERCENTAGE' ? errors['fine.value'] : undefined} htmlFor="ch-fine-pct">
-            <PercentInput id="ch-fine-pct" value={fineType === 'PERCENTAGE' ? fine : '0'} onChange={(v) => (clear('fine.value'), setFine(v))} disabled={locked || fineType !== 'PERCENTAGE'} invalid={fineType === 'PERCENTAGE' && !!errors['fine.value']} />
-          </Field>
-          <Field label="Valor fixo da multa" error={fineType === 'FIXED' ? errors['fine.value'] : undefined} htmlFor="ch-fine-fixed">
-            <MoneyInput id="ch-fine-fixed" value={fineType === 'FIXED' ? fine : '0'} onChange={(v) => (clear('fine.value'), setFine(v))} disabled={locked || fineType !== 'FIXED'} invalid={fineType === 'FIXED' && !!errors['fine.value']} />
+          <Field label="Valor da multa" error={errors['fine.value']} htmlFor="ch-fine">
+            {fineType === 'FIXED' ? (
+              <MoneyInput id="ch-fine" value={fine} onChange={(v) => (clear('fine.value'), setFine(v))} disabled={locked} invalid={!!errors['fine.value']} />
+            ) : (
+              <PercentInput id="ch-fine" value={fine} onChange={(v) => (clear('fine.value'), setFine(v))} disabled={locked} invalid={!!errors['fine.value']} />
+            )}
           </Field>
         </FormRow>
 
         <Heading>Desconto</Heading>
         {carnet && <p className="m-0 text-sm text-muted-foreground">O carnê não aceita desconto para pagamento antecipado.</p>}
-        <FormRow>
-          <Field label="Desconto" htmlFor="ch-disc-type" labelExtra={<HelpButton help="Desconto concedido para pagamento até o prazo escolhido." />}>
+        <FormRow cols={3}>
+          <Field label="Desconto" htmlFor="ch-disc-type">
             <Select id="ch-disc-type" disabled={locked || carnet} value={discountType} onChange={(e) => (clear('discount.value'), setDiscountType(e.target.value))} options={ADJUST_TYPES} />
           </Field>
-          <div className="max-md:hidden" />
-          <Field label="Valor percentual do desconto" error={discountType === 'PERCENTAGE' ? errors['discount.value'] : undefined} htmlFor="ch-disc-pct">
-            <PercentInput id="ch-disc-pct" value={discountType === 'PERCENTAGE' ? discount : '0'} onChange={(v) => (clear('discount.value'), setDiscount(v))} disabled={locked || carnet || discountType !== 'PERCENTAGE'} invalid={discountType === 'PERCENTAGE' && !!errors['discount.value']} />
+          <Field label="Valor do desconto" error={errors['discount.value']} htmlFor="ch-disc">
+            {discountType === 'FIXED' ? (
+              <MoneyInput id="ch-disc" value={discount} onChange={(v) => (clear('discount.value'), setDiscount(v))} disabled={locked || carnet} invalid={!!errors['discount.value']} />
+            ) : (
+              <PercentInput id="ch-disc" value={discount} onChange={(v) => (clear('discount.value'), setDiscount(v))} disabled={locked || carnet} invalid={!!errors['discount.value']} />
+            )}
           </Field>
-          <Field label="Valor fixo do desconto" error={discountType === 'FIXED' ? errors['discount.value'] : undefined} htmlFor="ch-disc-fixed">
-            <MoneyInput id="ch-disc-fixed" value={discountType === 'FIXED' ? discount : '0'} onChange={(v) => (clear('discount.value'), setDiscount(v))} disabled={locked || carnet || discountType !== 'FIXED'} invalid={discountType === 'FIXED' && !!errors['discount.value']} />
-          </Field>
-          <Field label="Prazo máximo do desconto" htmlFor="ch-disc-days" labelExtra={<HelpButton help="Até quando o desconto vale, contado a partir do vencimento." />}>
+          <Field label="Prazo do desconto" htmlFor="ch-disc-days">
             <Select id="ch-disc-days" value={discountDays} onChange={(e) => setDiscountDays(e.target.value)} options={DISCOUNT_DAYS} disabled={locked || carnet || !num(discount)} />
           </Field>
         </FormRow>
 
-        <Field label="Descrição" error={errors.description} htmlFor="ch-desc" hint="A descrição informada será impressa no boleto." counter={{ value: description.length, max: 500 }}>
+        <Field label="Descrição" error={errors.description} htmlFor="ch-desc" hint="Impressa no boleto." counter={{ value: description.length, max: 500 }}>
           <Textarea id="ch-desc" disabled={locked} rows={3} maxLength={500} value={description} onChange={(e) => (clear('description'), setDescription(e.target.value))} invalid={!!errors.description} />
         </Field>
 
@@ -210,18 +214,17 @@ export function ChargeFormModal({ accountId, charge, template, onClose, onSaved,
               checked={print && printable}
               disabled={!printable}
               onCheckedChange={(v) => setPrint(v === true)}
-              label={<>Quero <strong>imprimir</strong> esta cobrança{!printable && billingType ? ' (disponível para boleto e carnê)' : ''}</>}
+              label={<>Imprimir depois de emitir{!printable && billingType ? ' (só boleto e carnê)' : ''}</>}
             />
           )}
           {caps.postalService && (
             <div className="flex items-center gap-1">
-              <Checkbox checked={postal} onCheckedChange={(v) => setPostal(v === true)} label={<>Quero enviar esta cobrança via <strong>Correios</strong></>} />
+              <Checkbox checked={postal} onCheckedChange={(v) => setPostal(v === true)} label={<>Enviar via <strong>Correios</strong></>} />
               <IconButton label={`O ${providerName} imprime e envia o boleto pelos Correios ao endereço do cliente, mediante tarifa. O cadastro do cliente precisa ter endereço completo.`} variant="ghost" size="icon-xs"><Icon name="help" /></IconButton>
             </div>
           )}
         </div>
-        {locked && <p className="m-0 text-sm text-muted-foreground">No {providerName}, só o vencimento de uma cobrança emitida pode ser alterado (a nova data deve ser posterior a hoje).</p>}
-        {editing && <p className="m-0 text-sm text-muted-foreground">As alterações são enviadas ao {providerName} e o cliente recebe a cobrança atualizada.</p>}
+        {editing && <p className="m-0 text-sm text-muted-foreground">O cliente recebe a cobrança atualizada.</p>}
       </div>
       {newContact && (
         <Suspense fallback={null}>

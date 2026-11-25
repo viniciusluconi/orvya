@@ -160,10 +160,10 @@ export function useOdsignConnect() {
         open={!!waiting}
         onClose={() => void cancel()}
         title="Conclua a conexão na janela do ODSign"
-        description="Entre no ODSign (ou crie a conta), confira o que o Orvya vai acessar e clique em Permitir. Esta tela segue sozinha quando você terminar." size="narrow"
+        description="Entre no ODSign (ou crie a conta) e clique em Permitir. Esta tela segue sozinha quando você terminar." size="narrow"
         footer={<ModalActions onCancel={() => void cancel()} cancelLoading={deciding} confirmLabel="Abrir de novo" onConfirm={() => { if (waiting) window.open(waiting.url, WINDOW_NAME, popupFeatures()); }} />}
       >
-        <p className="m-0 text-sm text-muted-foreground">Não encontrou a janela? Clique em Abrir de novo. Ela pode ter ficado atrás desta.</p>
+        <p className="m-0 text-sm text-muted-foreground">Não encontrou a janela? Ela pode ter ficado atrás desta.</p>
       </Modal>
       <Modal
         open={!!confirming}

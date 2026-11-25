@@ -49,7 +49,7 @@ export default function BillingPage() {
     <>
       <PageHeader
         title="Cobranças"
-        subtitle="Assinatura do Orvya cobrada dos escritórios. As cobranças dos escritórios aos próprios clientes ficam no detalhe de cada escritório."
+        subtitle="Assinaturas cobradas dos escritórios. A cobrança aos clientes deles fica em cada escritório."
         actions={perms.canBilling && s?.mode !== 'DISCONNECTED' ? (
           <Button asChild>
             <Link to={billingPath('invoices', { new: 'invoice' })} className="no-underline"><PlusIcon size="sm" />Cobrança avulsa</Link>

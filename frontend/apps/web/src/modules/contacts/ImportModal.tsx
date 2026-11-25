@@ -1,10 +1,12 @@
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Banner, Button, FileDrop, Modal, Textarea, Field, useToast } from '@orvya/ui';
+import { Button, FileDrop, Modal, Textarea, Field, useToast } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 
 const TEMPLATE = 'nome,tipo,cliente,cpf_cnpj,email,telefone\nMaria Souza,PF,sim,123.456.789-09,maria@exemplo.com.br,(11) 98888-7777\nEmpresa Exemplo Ltda.,PJ,não,,contato@exemplo.com.br,(11) 3333-4444\n';
+const contacts = (n: number) => `${n} ${n === 1 ? 'contato importado' : 'contatos importados'}`;
+const lines = (n: number) => `${n} ${n === 1 ? 'linha não importada' : 'linhas não importadas'}`;
 
 interface ImportResult {
   created: number;
@@ -31,9 +33,9 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
       setRejected(r.rejectedCsv);
       qc.invalidateQueries({ queryKey: ['contacts'] });
       const rejectedLines = r.errors.length;
-      if (!rejectedLines) toast[r.created ? 'success' : 'warning'](r.created ? `${r.created} contato(s) importado(s).` : 'Nenhum contato foi encontrado na planilha.', { id });
-      else if (r.created) toast.warning(`${r.created} contato(s) importado(s). ${rejectedLines} linha(s) não importada(s).`, { id, description: 'Corrija as linhas rejeitadas e reimporte.' });
-      else toast.error(`Nenhum contato foi importado. ${rejectedLines} linha(s) rejeitada(s).`, { id, description: 'Corrija as linhas rejeitadas e reimporte.' });
+      if (!rejectedLines) toast[r.created ? 'success' : 'warning'](r.created ? `${contacts(r.created)}.` : 'Nenhum contato foi encontrado na planilha.', { id });
+      else if (r.created) toast.warning(`${contacts(r.created)}. ${lines(rejectedLines)}.`, { id, description: 'Corrija as linhas rejeitadas e reimporte.' });
+      else toast.error(`Nenhum contato foi importado. ${lines(rejectedLines)}.`, { id, description: 'Corrija as linhas rejeitadas e reimporte.' });
     },
     // A planilha recusada inteira (cabeçalho, linhas demais, aspas abertas) traz o motivo no campo `file`.
     onError: (e, _v, id) => toast.error(e instanceof ApiError ? e.fieldErrors.file ?? errorMessage(e) : errorMessage(e), { id }),
@@ -56,7 +58,7 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
       title="Importar planilha de contatos"
       footer={
         result ? (
-          <><Button variant="outline" onClick={requestClose}>Concluir</Button>{result.errors.length > 0 && <Button disabled={!rejected.trim()} loading={m.isPending} onClick={() => m.mutate()}>Reimportar somente rejeitados</Button>}</>
+          <><Button variant="outline" onClick={requestClose}>Concluir</Button>{result.errors.length > 0 && <Button disabled={!rejected.trim()} loading={m.isPending} onClick={() => m.mutate()}>Reimportar</Button>}</>
         ) : (
           <>
             <Button variant="outline" onClick={requestClose}>
@@ -71,14 +73,11 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
     >
       {result ? (
         <div className="stack-sm">
-          <p>
-            <strong>{result.created}</strong> contato(s) importado(s).
-          </p>
+          <p className="m-0">{contacts(result.created)}.</p>
+          {/* Primeiro o motivo de cada linha; depois o texto para corrigir e reenviar só essas linhas. */}
           {result.errors.length > 0 && (
             <>
-              <Button variant="link" onClick={downloadRejected}>Baixar linhas rejeitadas</Button>
-              <Field label="Corrigir linhas rejeitadas (CSV)" hint="Somente estas linhas serão enviadas novamente. Os contatos já importados estão salvos."><Textarea rows={6} value={rejected} onChange={event => setRejected(event.target.value)} /></Field>
-              <p>{result.errors.length} linha(s) não importada(s):</p>
+              <p className="m-0">{lines(result.errors.length)}:</p>
               <ul className="m-0 max-h-[200px] overflow-auto pl-5 text-sm text-destructive">
                 {result.errors.map((e) => (
                   <li key={e.line}>
@@ -86,21 +85,20 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
                   </li>
                 ))}
               </ul>
+              <Field label="Corrigir linhas rejeitadas (CSV)" hint="Só estas linhas são reenviadas."><Textarea rows={6} value={rejected} onChange={event => setRejected(event.target.value)} /></Field>
+              <div>
+                <Button variant="link" size="sm" onClick={downloadRejected}>Baixar linhas rejeitadas</Button>
+              </div>
             </>
           )}
         </div>
       ) : (
         <div className="stack-sm">
-          <p>
-            Envie um arquivo <strong>.csv</strong> com o cabeçalho <code className="[overflow-wrap:anywhere]">nome,tipo,cliente,cpf_cnpj,email,telefone</code>. Tipo: PF ou PJ. Cliente: sim ou não.
+          <p className="m-0">
+            Arquivo <strong>.csv</strong> no formato da planilha modelo, com até 5.000 contatos.{' '}
+            <Button variant="link" size="inline" className="align-baseline" onClick={downloadTemplate}>Baixar planilha modelo</Button>
           </p>
-          <div>
-            <Button variant="link" size="sm" onClick={downloadTemplate}>
-              Baixar planilha modelo
-            </Button>
-          </div>
           <FileDrop files={files} onChange={(f) => setFiles(f.slice(-1))} multiple={false} accept=".csv,text/csv" label="Arraste a planilha aqui ou clique para carregar" buttonLabel="Enviar planilha" />
-          <Banner tone="gray">Até 5.000 contatos por importação. Linhas com nome vazio ou CPF/CNPJ inválido são ignoradas.</Banner>
         </div>
       )}
     </Modal>

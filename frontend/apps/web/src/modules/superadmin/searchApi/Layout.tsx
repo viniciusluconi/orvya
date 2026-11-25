@@ -24,7 +24,7 @@ export default function SearchApiLayout() {
       <PageHeader
         back={<BackLink to={integrationPath()} label="Integrações" />}
         title="Consultas judiciais"
-        subtitle="Fontes e conectores usados nas buscas, no monitoramento de processos e na captura de publicações."
+        subtitle="Fontes das buscas, do monitoramento e das publicações."
       />
       <div className="mb-5">
         <Tabs

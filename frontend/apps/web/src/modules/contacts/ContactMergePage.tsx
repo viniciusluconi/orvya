@@ -63,8 +63,8 @@ export default function ContactMergePage() {
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
 
-  if (ids.length < 2) return <EmptyState illustration="contacts" title="Selecione ao menos 2 contatos" description="Na lista de contatos, marque os contatos duplicados e clique em Mesclar contatos." action={<Button onClick={() => navigate('/app/contacts')}>Ir para contatos</Button>} />;
-  if (ids.length > 10) return <EmptyState illustration="contacts" title="Selecione no máximo 10 contatos" description="Nenhum contato foi removido da seleção. Volte à lista e revise os contatos que deseja mesclar." action={<Button onClick={() => navigate('/app/contacts')}>Voltar para contatos</Button>} />;
+  if (ids.length < 2) return <EmptyState illustration="contacts" title="Selecione ao menos 2 contatos" description="Marque os duplicados na lista e use Mesclar contatos." action={<Button onClick={() => navigate('/app/contacts')}>Ir para contatos</Button>} />;
+  if (ids.length > 10) return <EmptyState illustration="contacts" title="Selecione no máximo 10 contatos" description="Volte à lista e revise a seleção." action={<Button onClick={() => navigate('/app/contacts')}>Voltar para contatos</Button>} />;
   if (loading) return <PageLoading />;
   const failed = results.find((r) => r.isError);
   if (failed) return <ErrorCard error={failed.error} onRetry={() => { results.filter((r) => r.isError).forEach((r) => void r.refetch()); }} />;
@@ -77,9 +77,9 @@ export default function ContactMergePage() {
         title="Mesclar contatos"
       />
       <div className="stack">
-        <Banner tone="gray" title="Como funciona">
-          Escolha o contato que será mantido e o valor de cada campo. Telefones, e-mails, sites, endereços de todos os contatos serão unidos.
-          Processos, atendimentos, documentos, honorários, despesas e lançamentos financeiros serão transferidos para o contato mantido; os demais serão excluídos.
+        <Banner tone="gray">
+          Escolha o contato mantido e o valor de cada campo. Telefones, e-mails, sites e endereços de todos se somam; processos, atendimentos,
+          documentos, honorários, despesas e lançamentos passam para o contato mantido, e os demais são excluídos.
         </Banner>
         <div className="min-w-0 overflow-x-auto">
           <TableSurface compact caption="Comparação dos contatos" className="[&_td]:border-b [&_td]:border-border [&_td]:p-2 [&_td]:text-left [&_td]:align-top [&_td]:text-sm [&_th]:border-b [&_th]:border-border [&_th]:p-2 [&_th]:text-left [&_th]:align-top">
@@ -113,7 +113,7 @@ export default function ContactMergePage() {
                       <MatrixCell key={c.id}>
                         <label className="row" style={{ alignItems: 'flex-start' }}>
                           <Radio name={`f-${f.key}`} value={c.id} checked={chosen} onCheckedChange={() => setChoices((x) => ({ ...x, [f.key]: c.id }))} aria-label={`${f.label}: ${v || 'Vazio'} (${c.name})`} />
-                          <span>{v || <span className="muted">Vazio</span>}</span>
+                          <span>{v || <span className="muted">—</span>}</span>
                         </label>
                       </MatrixCell>
                     );

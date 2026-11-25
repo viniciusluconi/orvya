@@ -68,12 +68,12 @@ export function TemplateDrawer({ conversation, onClose, onSent }: { conversation
     <FormModal open placement="drawer" size="medium" onClose={onClose} title="Enviar modelo" confirmLabel="Enviar modelo" loading={sending} disabled={!template || !!template.blocked || missing > 0} onConfirm={() => void send()}>
       <div className="flex flex-col gap-5">
         <p className="m-0 text-sm text-muted-foreground">
-          Para {who}. Mensagem aprovada pela Meta: é o que começa uma conversa e o que sai depois da janela de 24 h. Cada envio é cobrado pela Meta, e Marketing custa mais que Utilidade.
+          Para {who}. Cada envio é cobrado pela Meta, e Marketing custa mais que Utilidade.
         </p>
         {templates.isLoading && <Spinner label="Carregando os modelos…" />}
         {templates.isError && <ErrorCard title="Não foi possível carregar os modelos." error={templates.error} onRetry={() => void templates.refetch()} />}
         {templates.isSuccess && !list.length && (
-          <EmptyState compact illustration="documents" title="Nenhum modelo aprovado" description="Crie um modelo de Utilidade ou de Marketing em Integrações › WhatsApp › Modelos e aguarde a aprovação da Meta." />
+          <EmptyState compact illustration="documents" title="Nenhum modelo aprovado" description="Crie um em Integrações › WhatsApp › Modelos e aguarde a aprovação da Meta." />
         )}
         {template && preview && (
           <>

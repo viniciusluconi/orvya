@@ -43,7 +43,7 @@ test.describe('Documentos e gerador Word importados', () => {
     await (await openPageSearch(page, 'Buscar documentos')).fill(`Acordo - ${name}`);
     const row = page.getByRole('row').filter({ hasText: `Acordo - ${name}` });
     await expect(row).toBeVisible();
-    await expect(page.getByText('1 documento(s)', { exact: true })).toBeVisible();
+    await expect(page.getByText('1 documento', { exact: true })).toBeVisible();
     await row.hover();
     await row.getByRole('button', { name: 'Editar', exact: true }).click();
     const edit = page.getByRole('dialog', { name: 'Editar documento', exact: true });

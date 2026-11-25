@@ -26,35 +26,38 @@ export function ReportFilters({ type, value: f, onChange, labels, onLabel }: { t
   const multi = (key: string, label: string, options: Option[]) => <ReportMultiSelect label={label} value={array(key)} options={options} onChange={value => patch(key, value)} />;
   const lookup = (key: string, label: string, source: SuggestType, multiple = false, required = false) => <Lookup key={key} label={label} source={source} required={required} value={multiple ? array(key) : str(key)} onChange={(v) => patch(key, v)} labels={labels} onLabel={onLabel} />;
   const period = <ReportPeriod value={{ from: str('from'), to: str('to') }} onChange={range => onChange({ ...f, from: range.from, to: range.to })}
-    label={type === 'consultations' ? 'Período de criação' : 'Período das atividades'} hint={type === 'consultations' ? 'Considera a data em que o atendimento foi criado.' : 'Considera a data de vencimento ou de início da atividade.'} />;
-  const search = <SearchBox inputLabel="Pesquisar" id="rp-q" value={str('q')} onChange={(value) => patch('q', value)} />;
+    label={type === 'consultations' ? 'Período de criação' : 'Período das atividades'} />;
+  // Com rótulo, a busca ocupa uma célula da grade alinhada aos demais campos.
+  const search = <Field label="Pesquisar" htmlFor="rp-q"><SearchBox inputLabel="Pesquisar" id="rp-q" className="w-full" value={str('q')} onChange={(value) => patch('q', value)} /></Field>;
 
   const users = members.map((member) => ({ value: member.userId, label: member.name }));
   const advancedCount = (keys: string[]) => customFilterCount(type, f, keys);
 
   if (type === 'matters') {
     const lm = f.lastMovement as { kind: string; from?: string; to?: string } | undefined;
+    const model = select('model', 'Modelo do relatório', [{ value: 'LISTA', label: 'Lista de processos' }, { value: 'FICHA', label: 'Fichas completas' }, { value: 'RESUMO', label: 'Resumo por tipo, responsável e instância' }, { value: 'DETAIL', label: 'Relatório completo de um processo' }], false);
+    // O modelo é sempre o primeiro campo da mesma grade: trocar de modelo não recria o campo (o foco fica nele).
     return <>
-      <FilterFields>{select('model', 'Modelo do relatório', [{ value: 'LISTA', label: 'Lista de processos' }, { value: 'FICHA', label: 'Fichas completas' }, { value: 'RESUMO', label: 'Resumo por tipo, responsável e instância' }, { value: 'DETAIL', label: 'Relatório completo de um processo' }], false)}</FilterFields>
-      {f.model === 'DETAIL' ? <FilterFields>{lookup('matterId', 'Processo', 'matter', false, true)}</FilterFields> : <>
-        <FilterFields>
+      <FilterFields>
+        {model}
+        {f.model === 'DETAIL' ? lookup('matterId', 'Processo', 'matter', false, true) : <>
           {search}{select('status', 'Situação', [{ value: 'ACTIVE', label: 'Ativos' }, { value: 'CLOSED', label: 'Encerrados' }, { value: 'ALL', label: 'Todos' }], false)}
           {select('type', 'Tipo de processo', [{ value: 'ALL', label: 'Todos' }, { value: 'LAWSUIT', label: 'Processo judicial' }, { value: 'CASE', label: 'Caso extrajudicial' }], false)}
           {lookup('clientIds', 'Clientes', 'client', true)}{multi('responsibleIds', 'Responsáveis', users)}
-        </FilterFields>
-        <div className="space-y-3">
           <Field label="Filtrar por data de" htmlFor="rp-period-kind">
             <Select id="rp-period-kind" value={lm?.kind ?? ''} options={[{ value: '', label: 'Sem filtro de data' }, ...entries(LAST_MOVEMENT_KIND_LABEL)]} onChange={event => patch('lastMovement', event.target.value ? { ...lm, kind: event.target.value } : undefined)} />
           </Field>
           {lm && <ReportPeriod key={lm.kind} label="Período dos processos" value={{ from: lm.from, to: lm.to }} onChange={range => patch('lastMovement', { kind: lm.kind, ...range })} />}
-        </div>
+        </>}
+      </FilterFields>
+      {f.model !== 'DETAIL' && (
         <MoreFilters count={advancedCount(['teamId', 'important', 'monitorStatus', 'instances', 'sort'])}>
           {select('teamId', 'Equipe', teams.map((team) => ({ value: team.id, label: team.name })))}
           <Field label="Importância" htmlFor="rp-important"><Select id="rp-important" value={str('important')} onChange={(e) => patch('important', e.target.value === '' ? undefined : e.target.value === 'true')} options={[...all, { value: 'true', label: 'Importantes' }, { value: 'false', label: 'Sem marcação de importante' }]} /></Field>
           {multi('monitorStatus', 'Vínculo com o tribunal', entries(MONITOR_STATUS_LABEL))}{multi('instances', 'Grau do processo', entries(INSTANCE_LABEL))}
           {select('sort', 'Ordenação', [{ value: 'title:asc', label: 'Título A–Z' }, { value: 'title:desc', label: 'Título Z–A' }, { value: 'lastMovementAt:desc', label: 'Movimentação mais recente' }, { value: 'lastMovementAt:asc', label: 'Movimentação mais antiga' }, { value: 'createdAt:desc', label: 'Cadastros mais recentes' }, { value: 'createdAt:asc', label: 'Cadastros mais antigos' }, { value: 'distributedAt:desc', label: 'Distribuição mais recente' }, { value: 'distributedAt:asc', label: 'Distribuição mais antiga' }], false)}
         </MoreFilters>
-      </>}
+      )}
     </>;
   }
   if (type === 'activities') return <>
@@ -62,8 +65,8 @@ export function ReportFilters({ type, value: f, onChange, labels, onLabel }: { t
       {search}{select('status', 'Situação', [{ value: 'ALL', label: 'Todas' }, { value: 'OPEN', label: 'A concluir' }, { value: 'OVERDUE', label: 'Atrasadas' }, { value: 'DONE', label: 'Concluídas' }, { value: 'CANCELED', label: 'Canceladas' }], false)}
       {multi('types', 'Tipos de atividade', ACTIVITY_TYPES.map((t) => ({ value: t, label: ACTIVITY_TYPE_LABEL[t] })))}
       {multi('people', 'Pessoas', users)}
+      {period}
     </FilterFields>
-    {period}
     <MoreFilters count={advancedCount(['roles', 'matterId', 'consultationId', 'taskListId', 'priority', 'sort', 'includeOverdue'])}>
       {multi('roles', 'Atribuições das pessoas', [{ value: 'RESPONSIBLE', label: 'Responsáveis' }, { value: 'PARTICIPANT', label: 'Envolvidos' }, { value: 'CREATOR', label: 'Quem criou' }])}
       {lookup('matterId', 'Processo ou caso', 'matter')}{lookup('consultationId', 'Atendimento', 'consultation')}
@@ -82,8 +85,7 @@ export function ReportFilters({ type, value: f, onChange, labels, onLabel }: { t
     </MoreFilters>
   </>;
   if (type === 'consultations') return <>
-    <FilterFields>{search}{select('status', 'Situação', [{ value: 'ACTIVE', label: 'Ativos' }, { value: 'CLOSED', label: 'Encerrados' }, { value: 'ALL', label: 'Todos' }], false)}{lookup('clientId', 'Cliente', 'contact')}</FilterFields>
-    {period}
+    <FilterFields>{search}{select('status', 'Situação', [{ value: 'ACTIVE', label: 'Ativos' }, { value: 'CLOSED', label: 'Encerrados' }, { value: 'ALL', label: 'Todos' }], false)}{lookup('clientId', 'Cliente', 'contact')}{period}</FilterFields>
     <MoreFilters count={advancedCount(['matterId'])}>{lookup('matterId', 'Processo ou caso', 'matter')}</MoreFilters>
   </>;
   if (type === 'parties' || type === 'values') return <FilterFields>{lookup('matterId', 'Processo', 'matter', false, true)}</FilterFields>;
@@ -120,10 +122,10 @@ function FinancialFilters({ type, value: f, onChange }: { type: ReportType; valu
         {accounts.isError && <ErrorCard title="Não foi possível carregar as contas." error={accounts.error} onRetry={() => void accounts.refetch()} />}
       </Field>
       {type === 'charges' ? select('status', 'Situação', [...entries(CHARGE_GROUP_LABEL), { value: 'OTHER', label: 'Outras situações' }]) : select('direction', 'Tipo de movimentação', [{ value: 'IN', label: 'Entradas' }, { value: 'OUT', label: 'Saídas' }])}
+      <ReportPeriod label={type === 'charges' ? 'Período de vencimento' : 'Período do extrato'} value={{ from: f.from as string | undefined, to: f.to as string | undefined }} onChange={range => onChange({ ...f, from: range.from, to: range.to })} />
     </FilterFields>
-    <ReportPeriod label={type === 'charges' ? 'Período de vencimento' : 'Período do extrato'} value={{ from: f.from as string | undefined, to: f.to as string | undefined }} onChange={range => onChange({ ...f, from: range.from, to: range.to })} />
     <MoreFilters count={customFilterCount(type, f, ['q', 'billingType', 'source', 'sort', 'dir'])}>
-      <SearchBox inputLabel="Pesquisar" id="rp-q" value={String(f.q ?? '')} onChange={(value) => patch('q', value)} />
+      <Field label="Pesquisar" htmlFor="rp-q"><SearchBox inputLabel="Pesquisar" id="rp-q" className="w-full" value={String(f.q ?? '')} onChange={(value) => patch('q', value)} /></Field>
       {type === 'charges' && <>
         {select('billingType', 'Forma de pagamento', entries(CHARGE_BILLING_TYPE_LABEL))}
         {select('source', 'Origem', [{ value: 'ORVYA', label: 'Emitida pelo Orvya' }, { value: 'PROVIDER', label: 'Emitida fora do Orvya' }])}

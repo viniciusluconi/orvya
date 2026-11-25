@@ -116,7 +116,7 @@ export default function ActivityPage() {
     <>
       <PageHeader
         title="Atividades"
-        subtitle="Quem fez o quê no painel e nos escritórios, com as alterações de cada registro."
+        subtitle="Quem fez o quê no painel e nos escritórios."
         actions={<CsvButton path="/superadmin/audit-logs/export.csv" query={query} name="atividades" />}
       />
       <Toolbar>
@@ -155,7 +155,7 @@ export default function ActivityPage() {
         rowLabel={(r) => `Ver detalhes: ${r.summary ?? r.actionLabel ?? r.action}`}
         empty={list.hasFilters
           ? <EmptyState compact illustration="filter" title="Nenhuma atividade encontrada" description="Verifique os filtros selecionados." />
-          : <EmptyState compact illustration="history" title="Nenhuma atividade no período" description="As alterações feitas no painel e nos escritórios aparecem aqui." />}
+          : <EmptyState compact illustration="history" title="Nenhuma atividade no período" />}
       />
       {q.data && <Pagination page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={list.setPage} onPageSize={list.setPageSize} />}
       <AuditDetailModal id={open} onClose={() => setOpen(null)} />

@@ -5,11 +5,18 @@ export type SupportMode = 'AI' | 'HUMAN';
 export type MediaType = 'image' | 'video' | 'audio' | 'document';
 export type SupportChannelKey = 'WHATSAPP' | 'SITE' | 'APP';
 
+/** Ícone de cada canal: um mapa só de nomes de ícone, conferido pela varredura do mapa de ícones. */
+const CHANNEL_ICON: Record<SupportChannelKey, IconName> = {
+  WHATSAPP: 'chat_bubble',
+  SITE: 'travel_explore',
+  APP: 'desktop_windows',
+};
+
 /** Canal da conversa como a lista e a conversa mostram (ícone e nome). */
-export const CHANNELS: Record<SupportChannelKey, { label: string; icon: IconName }> = {
-  WHATSAPP: { label: 'WhatsApp', icon: 'chat_bubble' },
-  SITE: { label: 'Site', icon: 'travel_explore' },
-  APP: { label: 'App', icon: 'desktop_windows' },
+export const CHANNELS: Record<SupportChannelKey, { label: string; icon: (typeof CHANNEL_ICON)[SupportChannelKey] }> = {
+  WHATSAPP: { label: 'WhatsApp', icon: CHANNEL_ICON.WHATSAPP },
+  SITE: { label: 'Site', icon: CHANNEL_ICON.SITE },
+  APP: { label: 'App', icon: CHANNEL_ICON.APP },
 };
 
 export interface SupportCounts {

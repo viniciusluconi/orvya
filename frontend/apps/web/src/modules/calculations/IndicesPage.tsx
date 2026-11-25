@@ -68,7 +68,7 @@ function EconomicIndexes() {
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
   return (
-    <Card title="Índices de correção monetária" meta="Atualizam os valores dos processos. Planilha CSV com as colunas indice;competencia;valor (ex.: IPCA;2026-01;0,45).">
+    <Card wrapperClassName="xl:flex-1" title="Índices de correção monetária" meta="CSV com indice;competencia;valor (ex.: IPCA;2026-01;0,45).">
       <div className="space-y-4">
         {q.isError ? <ErrorCard error={q.error} onRetry={q.refetch} /> : !q.data ? <Skeleton count={3} /> : (
           <Table
@@ -81,7 +81,7 @@ function EconomicIndexes() {
             ]}
             rows={q.data}
             rowKey={(r) => r.code}
-            empty={<EmptyState compact illustration="chart" title="Nenhum índice carregado" description="Envie a primeira planilha para disponibilizar a correção monetária." />}
+            empty={<EmptyState compact illustration="chart" title="Nenhum índice carregado" />}
           />
         )}
         {perms.canWrite && (
@@ -165,7 +165,7 @@ export default function IndicesPage() {
       <PageHeader
         back={<BackLink to={integrationPath()} label="Integrações" />}
         title="Índices dos cálculos"
-        subtitle="Atualização diária às 06h; CDI e SELIC também às 09h30 e 18h (horário de Brasília). A carga histórica inicial roda em segundo plano."
+        subtitle="Atualização diária às 6h; CDI e SELIC também às 9h30 e 18h."
         actions={
           <Button
             disabled={!canWrite || busy}
@@ -196,29 +196,32 @@ export default function IndicesPage() {
             />
           )}
         </Card>
-        <Card title="IPC-FIPE — cadastro manual" meta="Depois da carga inicial, cadastre a competência seguinte à última disponível; a origem fica registrada como manual.">
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              void action(() => api.post('/superadmin/calculation-indices/IPC_FIPE/values', { competence, value }), 'Competência cadastrada.', 'Cadastrando competência…');
-            }}
-          >
-            <FormRow cols={2}>
-              <Field label="Competência" htmlFor="index-month">
-                <CalendarInput type="month" id="index-month" value={competence} disabled={!canWrite} onChange={setCompetence} />
-              </Field>
-              <Field label="Variação (%)" htmlFor="index-value">
-                <TextInput type="number" step="0.0001" min={-30} max={30} id="index-value" value={value} disabled={!canWrite} onChange={(e) => setValue(e.target.value)} />
-              </Field>
-            </FormRow>
-            {canWrite && (
-              <div className="form-actions">
-                <Button type="submit" disabled={busy || !competence || !value}>Cadastrar competência</Button>
-              </div>
-            )}
-          </form>
-        </Card>
-        {perms.canPlatform && <EconomicIndexes />}
+        {/* As duas cargas manuais, curtas, lado a lado a partir de 1280 px. */}
+        <div className="flex flex-col gap-6 xl:flex-row xl:items-start">
+          <Card wrapperClassName="xl:flex-1" title="IPC-FIPE — cadastro manual" meta="Cadastre a competência seguinte à última.">
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void action(() => api.post('/superadmin/calculation-indices/IPC_FIPE/values', { competence, value }), 'Competência cadastrada.', 'Cadastrando competência…');
+              }}
+            >
+              <FormRow cols={2}>
+                <Field label="Competência" htmlFor="index-month">
+                  <CalendarInput type="month" id="index-month" value={competence} disabled={!canWrite} onChange={setCompetence} />
+                </Field>
+                <Field label="Variação (%)" htmlFor="index-value">
+                  <TextInput type="number" step="0.0001" min={-30} max={30} id="index-value" value={value} disabled={!canWrite} onChange={(e) => setValue(e.target.value)} />
+                </Field>
+              </FormRow>
+              {canWrite && (
+                <div className="form-actions">
+                  <Button type="submit" disabled={busy || !competence || !value}>Cadastrar competência</Button>
+                </div>
+              )}
+            </form>
+          </Card>
+          {perms.canPlatform && <EconomicIndexes />}
+        </div>
         <Card
           title="Histórico de sincronizações"
           flush

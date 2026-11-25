@@ -92,7 +92,7 @@ export default function ContactDetailPage() {
           badges={<Badge tone={c.isClient ? 'info' : 'neutral'}>{c.isClient ? 'Cliente' : 'Contato'}</Badge>}
           subtitle={
             <div className="mt-1 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-              <span>Criado em {date(c.createdAt)}</span>
+              <span>Criado em {date(c.createdAt)}{c.createdByName ? ` por ${c.createdByName}` : ''}</span>
               <span>{c.kind === 'PERSON' ? 'Pessoa física' : 'Pessoa jurídica'}</span>
             </div>
           }
@@ -162,6 +162,9 @@ export default function ContactDetailPage() {
   );
 }
 
+/** Só as linhas preenchidas, nas seções opcionais (as que o formulário recolhe). */
+const filled = (items: [ReactNode, ReactNode][]) => items.filter(([, v]) => v !== null && v !== undefined && v !== '');
+
 function DataTab({ c }: { c: Contact }) {
   const d = c.documents ?? {};
   const pf = c.kind === 'PERSON';
@@ -202,7 +205,7 @@ function DataTab({ c }: { c: Contact }) {
     ['Profissão', c.profession],
     ['Atividade econômica', c.economicActivity],
     ['Código', c.code],
-    ['Contato falecido?', c.isDeceased ? `Sim${c.deathDate ? ` — óbito em ${date(c.deathDate)}` : ''}` : 'Não'],
+    ['Contato falecido?', c.isDeceased ? `Sim${c.deathDate ? ` — óbito em ${date(c.deathDate)}` : ''}` : null],
   ];
   const otherDocs: [ReactNode, ReactNode][] = [
     ['CTPS', join(d.ctps?.number, d.ctps?.series ? `série ${d.ctps.series}` : null, d.ctps?.uf, d.ctps?.issuedAt ? `emissão ${date(d.ctps.issuedAt)}` : null)],
@@ -212,41 +215,38 @@ function DataTab({ c }: { c: Contact }) {
     ['Certidão reservista', join(d.reservist?.number, d.reservist?.kind, d.reservist?.category)],
     ['Passaporte', join(d.passport?.number, d.passport?.type, d.passport?.issuer, d.passport?.authority, d.passport?.expiresAt ? `vence em ${date(d.passport.expiresAt)}` : null)],
   ];
+  const bank: [ReactNode, ReactNode][] = [
+    ['Tipo', ba.type === 'SAVINGS' ? 'Conta poupança' : ba.type === 'CHECKING' ? 'Conta corrente' : null],
+    ['Banco', ba.bank],
+    ['Agência', ba.agency],
+    ['Conta', ba.account],
+    ['Chave PIX', ba.pix],
+  ];
+  // Identificação e contato sempre inteiros (o "—" mostra o que falta); as opcionais só aparecem com algum dado.
+  const optional = [
+    { title: 'Dados complementares', items: pf ? filled(additional) : [] },
+    { title: 'Outros documentos', items: pf ? filled(otherDocs) : [] },
+    { title: 'Conta bancária', items: filled(bank) },
+  ].filter((s) => s.items.length > 0);
+  // Seções lado a lado a partir de 1280 px; abaixo disso, uma embaixo da outra.
   return (
-    <div className="flex flex-col gap-6">
+    <div className="grid grid-cols-1 items-start gap-x-10 gap-y-8 xl:grid-cols-2">
       <FormSection title="Identificação">
         <DescriptionList items={identity} />
       </FormSection>
       <FormSection title="Contato">
         <DescriptionList items={contactItems} />
       </FormSection>
-      {pf && (
-        <FormSection title="Dados complementares">
-          <DescriptionList items={additional} />
+      {optional.map((s) => (
+        <FormSection key={s.title} title={s.title}>
+          <DescriptionList items={s.items} />
         </FormSection>
-      )}
-      {pf && (
-        <FormSection title="Outros documentos">
-          <DescriptionList items={otherDocs} />
-        </FormSection>
-      )}
-      <FormSection title="Conta bancária">
-        <DescriptionList
-          items={[
-            ['Conta bancária', ba.type === 'SAVINGS' ? 'Conta poupança' : ba.type === 'CHECKING' ? 'Conta corrente' : null],
-            ['Banco', ba.bank],
-            ['Agência', ba.agency],
-            ['Conta', ba.account],
-            ['Chave PIX', ba.pix],
-          ]}
-        />
-      </FormSection>
+      ))}
       {c.comments && (
         <FormSection title="Comentários">
           <p className="m-0 whitespace-pre-wrap">{c.comments}</p>
         </FormSection>
       )}
-      {c.createdByName && <p className="m-0 muted">Cadastrado por {c.createdByName}.</p>}
     </div>
   );
 }
@@ -293,7 +293,7 @@ function DocumentsTab({ id, onAdd }: { id: string; onAdd: () => void }) {
             </IconButton>
           )
         }
-        empty={<EmptyState compact illustration="documents" title="Nenhum documento encontrado" description="Os documentos vinculados a este contato aparecerão aqui." />}
+        empty={<EmptyState compact illustration="documents" title="Nenhum documento encontrado" />}
       />
     </>
   );
@@ -317,7 +317,7 @@ function ConsultationsTab({ id, onAdd }: { id: string; onAdd: () => void }) {
           { key: 'resp', header: 'Responsável', width: COLUMN_WIDTH.person, render: (r) => r.responsibleName ?? '—' },
           { key: 'last', header: 'Último registro', width: COLUMN_WIDTH.dateTime, render: (r) => date(r.lastNoteAt ?? r.createdAt) },
         ]}
-        empty={<EmptyState compact illustration="consultations" title="Nenhum atendimento encontrado" description="Registre conversas com este cliente em Atendimentos." />}
+        empty={<EmptyState compact illustration="consultations" title="Nenhum atendimento encontrado" />}
       />
     </>
   );
@@ -342,7 +342,7 @@ function MattersTab({ id, onAdd }: { id: string; onAdd: () => void }) {
           { key: 'resp', header: 'Responsável', width: COLUMN_WIDTH.person, render: (r) => r.responsibleName ?? '—' },
           { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (r) => <Badge tone={r.status === 'ACTIVE' ? 'success' : 'neutral'}>{MATTER_STATUS_LABEL[r.status]}</Badge> },
         ]}
-        empty={<EmptyState compact illustration="matters" title="Nenhum processo encontrado" description="Os processos em que este contato é parte aparecerão aqui." />}
+        empty={<EmptyState compact illustration="matters" title="Nenhum processo encontrado" />}
       />
     </>
   );
@@ -409,7 +409,7 @@ function HonorariesTab({ id, sm, onAdd }: { id: string; sm?: ContactSummary; onA
           { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <span className="tabular">{r.value ? money(r.value) : '—'}</span> },
           { key: 'recv', header: 'Valor recebido', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <span className="tabular">{r.receivedValue ? money(r.receivedValue) : '—'}</span> },
         ]}
-        empty={<EmptyState compact illustration="finance" title="Nenhum honorário encontrado" description="Registre os honorários deste cliente para faturá-los." />}
+        empty={<EmptyState compact illustration="finance" title="Nenhum honorário encontrado" />}
       />
     </>
   );
@@ -460,7 +460,6 @@ function NotificationsTab({ c, onChange }: { c: Contact; onChange: () => void })
   const submit = () => void flight(() => add.mutateAsync().catch(() => undefined));
   return (
     <>
-      <p className="muted">Envie automaticamente ao cliente, por e-mail, as novidades dos seus processos.</p>
       {!perms.readOnly && <AddBar
         label="Adicionar notificação"
         onAdd={() => {
@@ -478,7 +477,7 @@ function NotificationsTab({ c, onChange }: { c: Contact; onChange: () => void })
         columns={[
           { key: 'type', header: 'Tipo', width: COLUMN_WIDTH.short, render: (r) => CONTACT_NOTIFICATION_TYPE_LABEL[r.type as keyof typeof CONTACT_NOTIFICATION_TYPE_LABEL] ?? r.type },
           { key: 'email', header: 'Email', render: (r) => r.email },
-          { key: 'last', header: 'Último envio', width: COLUMN_WIDTH.dateTime, render: (r) => (r.lastSentAt ? dateTime(r.lastSentAt) : <span className="muted">Nenhum envio</span>) },
+          { key: 'last', header: 'Último envio', width: COLUMN_WIDTH.dateTime, render: (r) => (r.lastSentAt ? dateTime(r.lastSentAt) : '—') },
         ]}
         actions={(r) => (
           <IconButton
@@ -492,7 +491,7 @@ function NotificationsTab({ c, onChange }: { c: Contact; onChange: () => void })
             <Icon name="delete" />
           </IconButton>
         )}
-        empty={<EmptyState compact illustration="notifications" title="Nenhuma notificação cadastrada" description="Adicione uma notificação para manter o cliente informado." />}
+        empty={<EmptyState compact illustration="notifications" title="Nenhuma notificação cadastrada" description="Envie ao cliente, por e-mail, as novidades dos processos." />}
       />
       <Modal
         open={open}

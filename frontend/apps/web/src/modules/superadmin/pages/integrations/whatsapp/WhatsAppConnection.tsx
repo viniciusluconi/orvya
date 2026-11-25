@@ -13,7 +13,7 @@ const LABELS: Record<keyof Draft, { label: string; hint: string; placeholder?: s
   wabaId: { label: 'ID da conta WhatsApp Business', hint: 'WhatsApp Manager › Visão geral da conta.' },
   phoneNumberId: { label: 'ID do número', hint: 'WhatsApp Manager › Telefones › ID do número de telefone (não é o número).' },
   appId: { label: 'ID do app', hint: 'Opcional. App Dashboard › Configurações › Básico.' },
-  appSecret: { label: 'Segredo do app', hint: 'Opcional e recomendado: confere a assinatura do webhook, protege as chamadas (appsecret_proof) e permite configurar o webhook por aqui.' },
+  appSecret: { label: 'Segredo do app', hint: 'Opcional e recomendado: protege o webhook e as chamadas, e permite configurar o webhook por aqui.' },
   apiVersion: { label: 'Versão da Graph API', hint: 'Vazio usa a versão padrão do Orvya.' },
 };
 

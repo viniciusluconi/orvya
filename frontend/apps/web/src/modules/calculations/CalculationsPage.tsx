@@ -98,7 +98,7 @@ export default function CalculationsPage() {
         <EmptyState
           illustration="calculations"
           title="Faça cálculos de débitos no Orvya"
-          description="Corrija valores com índices oficiais, aplique juros e gere a memória de cálculo para anexar aos processos."
+          description="Corrija valores, aplique juros e gere a memória de cálculo."
           action={addButton}
         />
       ) : (
@@ -144,7 +144,7 @@ export default function CalculationsPage() {
             error={query.isError ? <ErrorCard error={query.error} onRetry={() => query.refetch()} /> : undefined}
             onRowClick={(r) => navigate(`/app/calculos/${r.id}`)}
             getRowLabel={(r) => r.description || 'Cálculo sem descrição'}
-            empty={<EmptyState compact illustration="filter" title="Nenhum cálculo encontrado" description="Verifique os filtros selecionados." />}
+            empty={<EmptyState compact illustration="filter" title="Nenhum cálculo encontrado" />}
           />
           <Pagination {...pagination} />
         </>

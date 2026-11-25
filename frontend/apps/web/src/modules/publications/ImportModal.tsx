@@ -70,8 +70,7 @@ export function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: 
     >
       <div className="stack-sm">
         <p className="muted" style={{ margin: 0 }}>
-          Envie um arquivo CSV com as colunas <strong>data; diário; conteúdo; número CNJ</strong> (separadas por ponto e vírgula ou vírgula) ou um JSON com a lista de
-          publicações. Publicações com número CNJ cadastrado terão o processo sugerido automaticamente.
+          CSV com as colunas <strong>data; diário; conteúdo; número CNJ</strong> ou JSON com a lista de publicações.
         </p>
         <Segmented value={mode} onChange={setMode} ariaLabel="Forma de importação" options={[{ value: 'FILE', label: 'Arquivo' }, { value: 'PASTE', label: 'Colar conteúdo' }]} />
         {mode === 'FILE' ? (
@@ -86,7 +85,7 @@ export function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: 
         </Disclosure>
         {errors.length > 0 && (
           <div>
-            <strong>Linhas não importadas</strong><p>As linhas aceitas estão salvas. Corrija somente o JSON rejeitado acima antes de tentar novamente.</p>
+            <strong>Linhas não importadas</strong><p>As demais já foram salvas. Corrija o conteúdo acima e reimporte.</p>
             <ul className="list-disc pl-5">
               {errors.map((er) => (
                 <li key={er.line} >

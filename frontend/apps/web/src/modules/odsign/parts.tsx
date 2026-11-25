@@ -117,9 +117,8 @@ export function VoidModal({ envelope, remove = false, onClose, onVoided, onDelet
       <FormStack>
         {remove ? (
           <p className="m-0 text-sm text-muted-foreground">
-            “{envelope?.subject}” está em curso: para sair do Orvya, ele é anulado antes no ODSign. Todos os links de assinatura deixam de funcionar e quem
-            já recebeu o convite é avisado, com o motivo. A anulação não pode ser desfeita. Depois, o envelope vai para os Excluídos, de onde pode
-            voltar para a lista, anulado.
+            “{envelope?.subject}” está em curso: para sair do Orvya, ele é anulado antes no ODSign. Os links de assinatura deixam de funcionar e quem
+            já recebeu o convite é avisado, com o motivo. A anulação não pode ser desfeita; o envelope vai para os Excluídos.
           </p>
         ) : (
           <p className="m-0 text-sm text-muted-foreground">
@@ -181,7 +180,7 @@ export function LinkModal({ envelope, onClose, onSaved }: { envelope: EnvelopeDe
       footer={<ModalActions onCancel={onClose} confirmLabel="Salvar vínculos" onConfirm={() => mutation.mutate()} loading={mutation.isPending} />}
     >
       <FormStack>
-        <Field label="Contato" hint="O envelope aparece na aba Assinaturas do contato.">
+        <Field label="Contato">
           <Autocomplete aria-label="Contato" value={contact} onChange={setContact} load={suggest('contact')} placeholder="Buscar contato" />
         </Field>
         <Field label="Processo ou caso" hint={envelope?.matterRestricted ? 'O envelope está vinculado a um processo que você não pode ver; ele continua vinculado.' : undefined}>
@@ -190,7 +189,7 @@ export function LinkModal({ envelope, onClose, onSaved }: { envelope: EnvelopeDe
         <Switch
           checked={autoArchive}
           onChange={setAutoArchive}
-          label="Guardar o documento assinado nos documentos do Orvya quando o envelope for concluído"
+          label="Ao concluir, guardar o documento assinado no contato ou no processo"
         />
         {envelope?.signedDocument && (
           <Banner tone="success" title="Documento assinado já guardado">

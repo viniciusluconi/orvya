@@ -31,9 +31,9 @@ export function BillingSettings({ readOnly }: { readOnly: boolean }) {
           <DescriptionList
             upper
             items={[
-              ...b.taxes.map((t) => ['Imposto', `${t.name} ${String(t.pct).replace('.', ',')}% sobre o valor bruto, mínimo de ${formatBRL(t.minRetention)}`] as [string, string]),
-              ['Simples nacional', b.simplesNacional ? 'Sim (retenções não aplicadas)' : 'Não'],
               ['Próxima fatura', String(b.nextInvoiceNumber)],
+              ...b.taxes.map((t) => [t.name, `${String(t.pct).replace('.', ',')}% do valor bruto, mínimo de ${formatBRL(t.minRetention)}`] as [string, string]),
+              ['Simples nacional', b.simplesNacional ? 'Sim, sem retenções' : 'Não'],
             ]}
           />
         )}
@@ -77,7 +77,7 @@ function BillingModal({ billing, onClose }: { billing: Billing; onClose: () => v
       footer={<ModalActions onCancel={requestClose} confirmLabel="Salvar" form={formId} loading={save.isPending} />}
     >
       <form id={formId} className="stack-sm" onSubmit={submit}>
-        <Field label="Próxima fatura" required htmlFor="b-next" error={err('nextInvoiceNumber')} hint="Número sequencial da próxima fatura emitida.">
+        <Field label="Próxima fatura" required htmlFor="b-next" error={err('nextInvoiceNumber')}>
           <TextInput id="b-next" type="number" min={1} {...register('nextInvoiceNumber')} invalid={!!err('nextInvoiceNumber')} />
         </Field>
         <h3 style={{ margin: 'var(--space-4) 0 0' }}>Impostos</h3>

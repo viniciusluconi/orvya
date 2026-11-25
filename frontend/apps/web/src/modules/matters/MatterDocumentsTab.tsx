@@ -22,6 +22,7 @@ import { useQuickAdd } from '@/app/quickAdd';
 import type { DocumentItem } from '../documents/types';
 import type { QuickAddKind } from '@/app/quickAdd';
 import { SectionAction } from '@/components/SectionAction';
+import { plural } from './types';
 
 export function MatterDocumentsTab({
   matterId,
@@ -106,11 +107,7 @@ export function MatterDocumentsTab({
           </div>
         )}
       </div>
-      {!list.isLoading && (
-        <TableCount>
-          {list.data?.total ?? 0} documento(s)
-        </TableCount>
-      )}
+      {!list.isLoading && !!list.data?.total && <TableCount>{plural(list.data.total, 'documento', 'documentos')}</TableCount>}
       <DocumentList
         selectionScope={{ matterId, q, kind }}
         selectionTotal={list.data?.total}
@@ -147,7 +144,7 @@ export function MatterDocumentsTab({
             compact
             illustration="documents"
             title="Nenhum documento encontrado"
-            description="Adicione um documento ou ajuste os filtros."
+            description={q || kind ? 'Ajuste os filtros.' : undefined}
           />
         }
       />

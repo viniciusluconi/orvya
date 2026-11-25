@@ -40,7 +40,7 @@ export function PhoneModal({ onClose }: { onClose: () => void }) {
         finally { lock.current = false; setBusy(false); }
       }}>
         {current && <p className="text-sm">Celular atual: <strong>{masks.phone(current)}</strong></p>}
-        <Field label={current ? 'Novo celular' : 'Celular'} required htmlFor="phone-new" error={error} hint="Com DDD, como (45) 99999-9999.">
+        <Field label={current ? 'Novo celular' : 'Celular'} required htmlFor="phone-new" error={error} hint="Com DDD.">
           <MaskedInput id="phone-new" mask="phone" inputMode="tel" autoComplete="tel-national" autoFocus value={phone} invalid={!!error} onChange={(value) => { setPhone(value); setError(''); }} />
         </Field>
       </form>

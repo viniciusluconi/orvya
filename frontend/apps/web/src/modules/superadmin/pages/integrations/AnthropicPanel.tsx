@@ -69,7 +69,7 @@ export function AnthropicPanel() {
             <RadioGroup vertical value={mode} disabled={ro} onChange={(value) => setMode(value as 'api' | 'claude_code')} options={c.modes.map((m) => ({ value: m.id, label: `${m.label} — ${m.description}` }))} />
           </Field>
           {mode === 'api' ? (
-            <Field label="Chave da API" htmlFor="ai-key" error={errors.apiKey} hint={keySource ? 'Definida no servidor (ANTHROPIC_API_KEY); para trocar, altere o servidor.' : c.apiKeyMasked ? `Atual: ${c.apiKeyMasked}. Deixe em branco para manter.` : 'Gere em console.anthropic.com › API keys.'}>
+            <Field label="Chave da API" htmlFor="ai-key" error={errors.apiKey} hint={keySource ? 'Definida no servidor (ANTHROPIC_API_KEY).' : c.apiKeyMasked ? `Atual: ${c.apiKeyMasked}. Deixe em branco para manter.` : 'Gere em console.anthropic.com › API keys.'}>
               <PasswordInput id="ai-key" autoComplete="off" value={apiKey} disabled={ro || keySource} onChange={(e) => setApiKey(e.target.value)} placeholder={c.apiKeyMasked ?? 'sk-ant-…'} />
             </Field>
           ) : (
@@ -81,7 +81,7 @@ export function AnthropicPanel() {
             <Field label="Modelo" required error={errors.model}>
               <Select aria-label="Modelo" disabled={ro} value={model} onChange={(e) => setModel(e.target.value)} options={c.models.map((m) => ({ value: m.id, label: m.label }))} />
             </Field>
-            <Field label="Esforço" required error={errors.effort} hint="As revisões usam no mínimo o esforço alto. Textos da versão e commits pela IA usam no máximo o alto, para responder em poucos minutos.">
+            <Field label="Esforço" required error={errors.effort} hint="As revisões usam no mínimo o alto; notas da versão e commits, no máximo o alto.">
               <Select aria-label="Esforço" disabled={ro} value={effort} onChange={(e) => setEffort(e.target.value)} options={efforts.map((e) => ({ value: e.id, label: e.label }))} />
             </Field>
           </div>

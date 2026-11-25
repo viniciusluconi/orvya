@@ -123,7 +123,7 @@ export function WorkspaceOverview({ children }: { children?: ReactNode }) {
               // Rótulos curtos como os dos cards ao lado: com "Envelopes" em cada linha, quebravam em telas de 1366 a 1536 px.
               <SummaryBlock title="Assinaturas eletrônicas">
                 <MetricCard
-                  loading={envelopeCounts.isLoading} label="Em curso" description="Envelopes em curso: enviados e aguardando a assinatura dos destinatários"
+                  loading={envelopeCounts.isLoading} label="Em curso" description="Enviados e aguardando a assinatura dos destinatários"
                   value={envelopeCounts.data?.progress} to="/app/odsign?situacao=progress"
                 />
                 <MetricCard
@@ -131,7 +131,7 @@ export function WorkspaceOverview({ children }: { children?: ReactNode }) {
                   value={completed.data?.today} to="/app/odsign?situacao=completed"
                 />
                 <MetricCard
-                  loading={completed.isLoading} label="Concluídos na semana" description="Envelopes concluídos essa semana (desde domingo)"
+                  loading={completed.isLoading} label="Concluídos na semana" description="Concluídos desde domingo"
                   value={completed.data?.week} to="/app/odsign?situacao=completed"
                 />
               </SummaryBlock>

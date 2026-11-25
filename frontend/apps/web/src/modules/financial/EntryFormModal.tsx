@@ -1,4 +1,4 @@
-import { FormErrorSummary } from '@orvya/ui';
+import { FormErrorSummary, ModalActions } from '@orvya/ui';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Icon, Autocomplete, Banner, Button, Checkbox, DateInput, Field, FormRow, Modal, MoneyInput, RadioGroup, Segmented, Select, Spinner, TextInput, useToast, type AcOption,
+  Autocomplete, Banner, Button, Checkbox, DateInput, Field, FormRow, Modal, MoneyInput, RadioGroup, Segmented, Select, Spinner, TextInput, useToast, type AcOption,
 } from '@orvya/ui';
 import { ENTRY_IN_KIND_LABEL, ENTRY_OUT_KIND_LABEL, entrySchema, entryUpdateSchema, transferSchema } from '@orvya/shared';
 import type { QuickAddProps } from '@/app/quickAdd';
@@ -170,11 +170,8 @@ function EntryForm({ direction: initialDirection, context, onClose }: { directio
 
   const editor = useEditorGuard({ direction, settled, dueDate, settledAt, entryKind, counterpart, description, value, documentNumber, categoryId, costCenterId, accountId, matter, recurring, scope }, save.isPending || chargeBusy || attachmentsPending);
   const requestClose = () => editor.close(onClose);
-  if (persisted && chargeError) return <Modal open title="Lançamento salvo; cobrança pendente" onClose={onClose} footer={<>
-    <Button variant="outline" onClick={onClose}>Fechar</Button>
-    <Button loading={chargeBusy} onClick={() => void retryCharge(persisted)}>Tentar emitir cobrança</Button>
-  </>}><FormErrorSummary errors={errors} />
-    <p>O lançamento {persisted.description} foi salvo. Uma nova tentativa emitirá somente a cobrança desse lançamento.</p><ErrorCard error={chargeError} />
+  if (persisted && chargeError) return <Modal open title="Lançamento salvo; cobrança pendente" onClose={onClose} footer={<ModalActions onCancel={onClose} cancelLabel="Fechar" confirmLabel="Tentar emitir cobrança" loading={chargeBusy} onConfirm={() => void retryCharge(persisted)} />}><FormErrorSummary errors={errors} />
+    <p>O lançamento {persisted.description} foi salvo. Tentar de novo emite só a cobrança, sem duplicar o lançamento.</p><ErrorCard error={chargeError} />
     <Link to="/app/financial/entries">Abrir lançamentos financeiros</Link>
   </Modal>;
   if (charge) return <ChargeResultModal result={charge} onClose={onClose} />;
@@ -210,7 +207,7 @@ function EntryForm({ direction: initialDirection, context, onClose }: { directio
             ariaLabel="Situação"
             options={isIn ? [{ value: 'N', label: 'A receber' }, { value: 'Y', label: 'Recebida' }] : [{ value: 'N', label: 'A pagar' }, { value: 'Y', label: 'Paga' }]}
           />
-          <FormRow cols={settled ? 2 : 1}>
+          <FormRow>
             <Field label={isIn ? 'A receber em' : 'Vencimento'} required error={errors.dueDate}>
               <DateInput value={dueDate} onChange={(v) => (clear('dueDate'), setDueDate(v))} invalid={!!errors.dueDate} aria-label={isIn ? 'A receber em' : 'Vencimento'} />
             </Field>
@@ -233,13 +230,13 @@ function EntryForm({ direction: initialDirection, context, onClose }: { directio
             <Field label="Valor" required error={errors.value} htmlFor="en-value">
               <MoneyInput id="en-value" value={value} onChange={(v) => (clear('value'), setValue(v))} invalid={!!errors.value} disabled={fromBill} />
             </Field>
-            <Field label="Número do documento" htmlFor="en-doc" hint="NF, recibo ou comprovante">
-              <TextInput id="en-doc" value={documentNumber} onChange={(e) => setDocumentNumber(e.target.value)} />
+            <Field label="Número do documento" htmlFor="en-doc">
+              <TextInput id="en-doc" value={documentNumber} onChange={(e) => setDocumentNumber(e.target.value)} placeholder="NF, recibo ou comprovante" />
             </Field>
           </FormRow>
           <FormRow>
-            <Field label="Classificação" required error={errors.categoryId} htmlFor="en-cat">
-              <Select id="en-cat" value={categoryId} onChange={(e) => (clear('categoryId'), setCategoryId(e.target.value))} placeholder="Categoria" options={categoryOptions(categories.data?.items, categoryId)} invalid={!!errors.categoryId} />
+            <Field label="Categoria" required error={errors.categoryId} htmlFor="en-cat">
+              <Select id="en-cat" value={categoryId} onChange={(e) => (clear('categoryId'), setCategoryId(e.target.value))} placeholder="Selecione" options={categoryOptions(categories.data?.items, categoryId)} invalid={!!errors.categoryId} />
             </Field>
             <Field label="Centro de custo" htmlFor="en-cc">
               <Select id="en-cc" value={costCenterId} onChange={(e) => setCostCenterId(e.target.value)} placeholder="Nenhum" options={(centers.data ?? []).filter((c) => c.status === 'ACTIVE' || c.id === costCenterId).map((c) => ({ value: c.id, label: c.name }))} />
@@ -253,13 +250,8 @@ function EntryForm({ direction: initialDirection, context, onClose }: { directio
               <Autocomplete id="en-matter" value={matter} onChange={setMatter} load={suggest('matter')} placeholder="Opcional" />
             </Field>
           </FormRow>
-          {isIn && account && !account.chargeEnabled && (
-            <p className="row muted" style={{ margin: 0 }}>
-              <Icon name="warning" size="xs" /> Credencie esta conta para emitir boletos nas <Link to="/app/financial/settings?section=accounts">configurações de contas</Link>.
-            </p>
-          )}
           {!editId && <Checkbox label="Repetir lançamento mensalmente" checked={recurring} onCheckedChange={(checked) => setRecurring((checked === true))} />}
-          {recurring && <p className="muted" style={{ margin: 0 }}>Serão criadas 12 ocorrências mensais; novas ocorrências são geradas automaticamente.</p>}
+          {recurring && <p className="muted" style={{ margin: 0 }}>Serão criadas 12 ocorrências mensais; as próximas são geradas automaticamente.</p>}
           {editId && existing.data?.recurrenceGroupId && (
             <Field label="Aplicar alteração a">
               <RadioGroup value={scope} onChange={setScope} options={[{ value: 'this', label: 'Somente este lançamento' }, { value: 'following', label: 'Este e os próximos em aberto' }]} />
@@ -341,15 +333,17 @@ function TransferForm({ context, onClose }: { context: QuickAddProps['context'];
             <MoneyInput id="tr-value" value={f.value} onChange={(v) => set({ value: v })} invalid={!!errors.value} />
           </Field>
         </FormRow>
-        <Field label="Número do documento" htmlFor="tr-doc">
-          <TextInput id="tr-doc" value={f.documentNumber} onChange={(e) => set({ documentNumber: e.target.value })} />
-        </Field>
         <Field label="Descrição" required error={errors.description} htmlFor="tr-desc">
           <TextInput id="tr-desc" value={f.description} onChange={(e) => set({ description: e.target.value })} placeholder="Ex.: Reforço de caixa" invalid={!!errors.description} />
         </Field>
-        <Field label="Responsável" required error={errors.responsibleId} htmlFor="tr-resp">
-          <Select id="tr-resp" value={f.responsibleId} onChange={(e) => set({ responsibleId: e.target.value })} options={members.length ? members.map((m) => ({ value: m.userId, label: m.name })) : [{ value: me.user.id, label: me.user.name }]} invalid={!!errors.responsibleId} />
-        </Field>
+        <FormRow>
+          <Field label="Número do documento" htmlFor="tr-doc">
+            <TextInput id="tr-doc" value={f.documentNumber} onChange={(e) => set({ documentNumber: e.target.value })} />
+          </Field>
+          <Field label="Responsável" required error={errors.responsibleId} htmlFor="tr-resp">
+            <Select id="tr-resp" value={f.responsibleId} onChange={(e) => set({ responsibleId: e.target.value })} options={members.length ? members.map((m) => ({ value: m.userId, label: m.name })) : [{ value: me.user.id, label: me.user.name }]} invalid={!!errors.responsibleId} />
+          </Field>
+        </FormRow>
       </div>
     </Modal>
   );

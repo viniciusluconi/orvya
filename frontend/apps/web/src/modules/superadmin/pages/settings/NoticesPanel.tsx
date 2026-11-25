@@ -41,11 +41,11 @@ export function NoticesPanel() {
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="m-0 text-sm text-muted-foreground">Banners acima do cabeçalho do aplicativo, em todos os escritórios. O aviso ativo mais recente aparece primeiro; o modo de manutenção também aparece como aviso.</p>
+        <p className="m-0 text-sm text-muted-foreground">Faixas acima do cabeçalho do app, em todos os escritórios.</p>
         {perms.canWrite && <AddButton label="Novo aviso" onClick={() => setEditing('new')} />}
       </div>
       {q.isError ? <ErrorCard error={q.error} onRetry={q.refetch} /> : !q.data ? <Card><Skeleton count={4} /></Card> : !q.data.length ? (
-        <Card><EmptyState compact illustration="inbox" title="Nenhum aviso cadastrado" description="Adicione um aviso para comunicar novidades, prazos e manutenções aos usuários." /></Card>
+        <Card><EmptyState compact illustration="inbox" title="Nenhum aviso cadastrado" /></Card>
       ) : (
         <Table
           caption="Avisos da plataforma"
@@ -98,7 +98,7 @@ function NoticeForm({ notice, onClose }: { notice?: PlatformNotice; onClose: () 
   };
   return (
     <FormModal open onClose={onClose} title={notice ? 'Editar aviso' : 'Adicionar aviso'} confirmLabel="Salvar aviso" loading={save.isPending} onConfirm={submit} size="wide">
-      <Field label="Texto do aviso" htmlFor="notice-text" required error={errors.text} hint="Até 300 caracteres. Prefira uma mensagem curta para a faixa de uma linha.">
+      <Field label="Texto do aviso" htmlFor="notice-text" required error={errors.text} hint="Até 300 caracteres; prefira uma linha.">
         <Textarea id="notice-text" rows={2} maxLength={300} value={value.text} onChange={event => set({ text: event.target.value })} />
       </Field>
       <Field label="Aparência"><Select aria-label="Modelo de aparência" value={value.textColor === NOTICE_DEFAULTS.textColor && value.backgroundColor === NOTICE_DEFAULTS.backgroundColor ? (value.icon === 'info' ? 'INFO' : value.icon === 'campaign' ? 'NOTICE' : '') : ''} placeholder="Personalizada" onChange={e => { if (e.target.value === 'INFO') set({ textColor: NOTICE_DEFAULTS.textColor, backgroundColor: NOTICE_DEFAULTS.backgroundColor, icon: 'info' as NoticeInput['icon'] }); if (e.target.value === 'NOTICE') set({ textColor: NOTICE_DEFAULTS.textColor, backgroundColor: NOTICE_DEFAULTS.backgroundColor, icon: 'campaign' as NoticeInput['icon'] }); }} options={[{ value: 'INFO', label: 'Informação' }, { value: 'NOTICE', label: 'Comunicado' }]} /></Field>
@@ -118,12 +118,12 @@ function NoticeForm({ notice, onClose }: { notice?: PlatformNotice; onClose: () 
         </Field>
       </div>
 </Disclosure>
-      <Field label="Prazo da notificação" htmlFor="notice-expiry" required error={errors.expiresAt} hint="Data e hora locais deste dispositivo. O aviso será ocultado automaticamente ao vencer.">
+      <Field label="Prazo da notificação" htmlFor="notice-expiry" required error={errors.expiresAt} hint="No horário deste dispositivo. O aviso some ao vencer.">
         <CalendarInput id="notice-expiry" type="datetime-local" required value={expires} onChange={setExpires} />
       </Field>
       <Switch label="Aviso ativo" checked={value.enabled} onChange={enabled => set({ enabled })} />
       <Switch label="Permitir que os usuários fechem o aviso" checked={value.dismissible} onChange={dismissible => set({ dismissible })} />
-      <p className="text-sm text-muted-foreground">O fechamento vale para o usuário em todos os escritórios e dispositivos. Editar este aviso mantém os fechamentos anteriores.</p>
+      <p className="text-sm text-muted-foreground">O fechamento vale em todos os escritórios e dispositivos; editar o aviso mantém os fechamentos.</p>
       <Switch label="Adicionar botão" checked={value.hasButton} onChange={hasButton => set({ hasButton })} />
       {value.hasButton && <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Texto do botão" htmlFor="notice-button-text" required error={errors.buttonText}>

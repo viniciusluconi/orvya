@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Button, CopyButton, DateInput, Field, Modal, Textarea, TextInput, useToast, type ToastId } from '@orvya/ui';
+import { Button, CopyButton, DateInput, Field, Modal, ModalActions, Textarea, TextInput, useToast, type ToastId } from '@orvya/ui';
 import { chargeResendSchema, formatBRL } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { runBulkItems } from '@/lib/bulkSelection';
@@ -60,15 +60,15 @@ export function BulkChargeActions({ accountId, rows, action, onDone, onClose }: 
   });
   const invalid = action === 'DUE_DATE' ? !dueDate || !isCivilDate(dueDate) || dueDate <= todayIso() : action === 'NOTE' ? !description.trim() : false;
   const shareText = (row: ChargeRow) => `${row.customerName} — ${formatBRL(row.value)}: ${row.invoiceUrl || row.bankSlipUrl || ''}`;
-  return <Modal open title={TITLES[action]} onClose={() => { if (!mutation.isPending) onClose(); }} footer={<>
-    <Button variant="outline" disabled={mutation.isPending} onClick={onClose}>{action === 'SHARE' ? 'Fechar' : 'Cancelar'}</Button>
-    {action !== 'SHARE' && <Button loading={mutation.isPending} disabled={invalid} onClick={() => { if (!mutation.isPending) mutation.mutate(toast.loading(`${running}…`)); }}>{action === 'EMAIL' ? 'Enviar e-mails' : 'Aplicar'}</Button>}
-  </>}>
+  return <Modal open title={TITLES[action]} onClose={() => { if (!mutation.isPending) onClose(); }} footer={action === 'SHARE'
+    ? <Button variant="outline" disabled={mutation.isPending} onClick={onClose}>Fechar</Button>
+    : <ModalActions onCancel={onClose} cancelDisabled={mutation.isPending} confirmLabel={action === 'EMAIL' ? 'Enviar e-mails' : 'Aplicar'} loading={mutation.isPending} disabled={invalid}
+      onConfirm={() => { if (!mutation.isPending) mutation.mutate(toast.loading(`${running}…`)); }} />}>
     <p>{rows.length} cobrança(s) selecionada(s).</p>
-    {action === 'DUE_DATE' && <Field label="Novo vencimento" hint="Deve ser posterior a hoje. Carnês devem ser alterados por parcela."><DateInput aria-label="Novo vencimento" value={dueDate} onChange={setDueDate} /></Field>}
-    {action === 'EMAIL' && <Field label="E-mail de destino" hint="Deixe vazio para usar o e-mail do cliente de cada cobrança."><TextInput type="email" value={email} onChange={event => setEmail(event.target.value)} /></Field>}
+    {action === 'DUE_DATE' && <Field label="Novo vencimento" hint="Posterior a hoje. Carnês são alterados por parcela."><DateInput aria-label="Novo vencimento" value={dueDate} onChange={setDueDate} /></Field>}
+    {action === 'EMAIL' && <Field label="E-mail de destino" hint="Em branco, usa o e-mail do cliente de cada cobrança."><TextInput type="email" value={email} onChange={event => setEmail(event.target.value)} /></Field>}
     {action === 'NOTE' && <Field label="Anotação"><Textarea maxLength={255} value={description} onChange={event => setDescription(event.target.value)} /></Field>}
-    {action === 'SETTLE' && <p>A Efí registrará a baixa manual das cobranças em aberto. Nenhum valor será movimentado na conta. Carnês devem ter a baixa registrada por parcela.</p>}
+    {action === 'SETTLE' && <p>A baixa manual fica registrada na Efí, sem movimentar valores na conta. Carnês recebem a baixa por parcela.</p>}
     {action === 'SHARE' && <div className="flex flex-col gap-3">
       {rows.map(row => <div key={row.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-2">
         <span className="min-w-0 text-sm">{row.customerName} · {formatBRL(row.value)}</span>

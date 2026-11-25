@@ -70,7 +70,7 @@ function StatusList({ items, empty }: { items: ServiceStatus[]; empty: string })
 export default function DashboardPage() {
   const perms = useSaPerms();
   const q = useQuery({ queryKey: ['sa', 'dashboard'], queryFn: ({ signal }) => api.get<FullDashboard | ScopedDashboard>('/superadmin/dashboard', undefined, { signal }), refetchInterval: 60_000 });
-  const header = <PageHeader title="Painel" subtitle="Situação dos serviços, das integrações e do sistema da plataforma." />;
+  const header = <PageHeader title="Painel" />;
   if (q.isError) return <>{header}<ErrorCard error={q.error} onRetry={q.refetch} /></>;
   const d = q.data;
   if (!d) return <>{header}<Skeleton height={220} /></>;

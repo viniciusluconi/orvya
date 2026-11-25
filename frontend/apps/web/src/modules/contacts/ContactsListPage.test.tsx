@@ -28,6 +28,10 @@ it('oferece as ações em lote e preserva contatos que não puderam ser excluíd
   const batch = vi.spyOn(api, 'post').mockResolvedValue({ updated: [], failed: [{ id: 'contact', message: 'Contato vinculado a processo ativo.' }] });
   const { client } = setup();
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Selecionar Maria' }));
+  // Sem telefone nem e-mail, a célula mostra só o traço.
+  expect(screen.queryByText('Nenhum telefone')).toBeNull();
+  expect(screen.queryByText('Nenhum email')).toBeNull();
+  expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(2);
   fireEvent.click(screen.getByRole('button', { name: 'Ações' }));
   for (const name of ['Definir como clientes', 'Definir como contatos', 'Excluir selecionados'])
     expect(screen.getByRole('menuitem', { name })).toBeTruthy();

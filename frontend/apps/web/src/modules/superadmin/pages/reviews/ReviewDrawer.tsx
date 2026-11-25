@@ -50,7 +50,7 @@ function ReviewLog({ log, running }: { log: string; running: boolean }) {
           {entry.time && <span className="shrink-0 text-sa-sidebar-muted">{entry.time}</span>}
         </div>
       ))}
-      {running && <div className="mt-1 animate-pulse text-sa-sidebar-active">✻ Revisando…</div>}
+      {running && <div className="mt-1 animate-pulse text-sa-sidebar-active motion-reduce:animate-none">✻ Revisando…</div>}
     </div>
   );
 }
@@ -173,7 +173,7 @@ export function ReviewDrawer({ reviewId, onClose }: { reviewId: string | null; o
                 ))}
               </ul>
             )}
-            <p className="mt-2 mb-0 text-xs text-muted-foreground">Nada foi commitado nem publicado. Depois de conferir as alterações, faça o commit em <Link to={reviewsPath('repository')} onClick={onClose}>Revisões › Repositório</Link>.</p>
+            <p className="mt-2 mb-0 text-xs text-muted-foreground">Nada foi commitado. Confira e faça o commit em <Link to={reviewsPath('repository')} onClick={onClose}>Revisões › Repositório</Link>.</p>
           </section>
           <section>
             <h3 className="mt-0 mb-2 text-sm font-normal">Registro</h3>

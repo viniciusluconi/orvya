@@ -210,7 +210,7 @@ export function OutreachDrawer({ canEdit, onClose, onOpenConversation }: { canEd
           {v.groups.map((g) => (
             <section key={g.key} aria-labelledby={`outreach-${g.key}`} className="flex flex-col gap-3">
               <h3 id={`outreach-${g.key}`} className="m-0 text-sm font-normal">{g.label}</h3>
-              {g.key === 'marketing' && <p className="m-0 text-xs text-muted-foreground">Só para quem aceitou novidades no app, com o botão Parar promoções. A Meta cobra cada mensagem de Marketing.</p>}
+              {g.key === 'marketing' && <p className="m-0 text-xs text-muted-foreground">Só para quem aceitou novidades no app. A Meta cobra cada mensagem de Marketing.</p>}
               <ul className="m-0 flex list-none flex-col divide-y divide-border rounded-md border border-border p-0">
                 {v.journeys.filter((j) => j.group === g.key).map((j) => {
                   const f = form.journeys[j.key];
@@ -249,7 +249,7 @@ export function OutreachDrawer({ canEdit, onClose, onOpenConversation }: { canEd
             <h3 id="outreach-sends" className="m-0 text-sm font-normal">Últimos envios</h3>
             {sends.isLoading && <Spinner />}
             {sends.isError && <ErrorCard title="Não foi possível carregar os últimos envios." error={sends.error} onRetry={() => void sends.refetch()} />}
-            {sends.data && !sends.data.sends.length && <EmptyState compact illustration="comments" title="Nenhuma mensagem automática enviada" description="Os envios das jornadas aparecem aqui, com a resposta de cada pessoa." />}
+            {sends.data && !sends.data.sends.length && <EmptyState compact illustration="comments" title="Nenhuma mensagem automática enviada" />}
             {sends.data && sends.data.sends.length > 0 && (
               <ul className="m-0 flex list-none flex-col divide-y divide-border p-0" aria-label="Últimos envios">
                 {sends.data.sends.map((s) => (
