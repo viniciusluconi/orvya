@@ -224,7 +224,7 @@ export function OutreachDrawer({ canEdit, onClose, onOpenConversation }: { canEd
                           ? <Badge tone={TEMPLATE_TONE[j.template.status] ?? 'neutral'}>{j.template.status === 'APPROVED' ? 'Modelo aprovado' : `Modelo ${j.template.statusLabel.toLowerCase()}`}</Badge>
                           : <Badge tone="warning">Modelo não criado</Badge>}
                       </div>
-                      <p className="m-0 text-sm text-muted-foreground">{j.description} <span className="whitespace-nowrap">Quem recebe: {j.audience.charAt(0).toLowerCase() + j.audience.slice(1)}.</span></p>
+                      <p className="m-0 text-sm text-muted-foreground">{j.description} <span className="sm:whitespace-nowrap">Quem recebe: {j.audience.charAt(0).toLowerCase() + j.audience.slice(1)}.</span></p>
                       {note && <p className="m-0 text-sm text-muted-foreground">{note}</p>}
                       {j.days !== null && (
                         <Field label={j.daysLabel ?? 'Dias'} htmlFor={`outreach-days-${j.key}`} error={errors[`journeys.${j.key}.days`]} hint={`Separados por vírgula. Padrão: ${list(j.defaultDays ?? [])}.`}>

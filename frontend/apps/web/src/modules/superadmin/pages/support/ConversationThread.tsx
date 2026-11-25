@@ -139,7 +139,7 @@ export function ConversationThread(props: ThreadProps) {
   return (
     <section
       aria-label="Conversa"
-      className="relative flex min-h-0 flex-col"
+      className="relative flex min-h-0 min-w-0 flex-col"
       onDragOver={(e) => { e.preventDefault(); setDragging(canDrop && e.dataTransfer.types.includes('Files')); }}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false); }}
       onDrop={onDrop}

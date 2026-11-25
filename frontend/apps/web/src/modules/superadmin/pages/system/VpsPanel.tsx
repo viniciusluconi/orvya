@@ -107,7 +107,7 @@ export function VpsPanel() {
               <li key={r.id} className="px-5 py-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <strong>{r.label}</strong>
-                  <span className="text-muted-foreground">→ {r.value ?? '—'}</span>
+                  <span className="min-w-0 text-muted-foreground [overflow-wrap:anywhere]">→ {r.value ?? '—'}</span>
                   <Badge tone={REQUEST_TONE[r.status]}>{r.statusLabel}</Badge>
                   <span className="ml-auto text-xs text-muted-foreground">{r.at ? dateTime(r.at) : ''}{r.user ? ` · ${r.user}` : ''}</span>
                 </div>

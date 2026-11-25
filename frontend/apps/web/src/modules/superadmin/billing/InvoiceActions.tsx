@@ -169,7 +169,7 @@ export function InvoiceActionModal({ invoice, action, onClose, onDone }: { invoi
       disabled = !recipients.data || recipients.isFetching || recipients.isError || (!to.trim() && !recipients.data.recipients.length);
       body = (
         <>
-          <p className="m-0">Enviaremos um e-mail com o link da fatura e a linha digitável.</p>{recipients.isError ? <ErrorCard error={recipients.error} onRetry={recipients.refetch} /> : recipients.data ? <p>Destinatários padrão: {recipients.data.recipients.join(', ') || 'nenhum; informe o destinatário abaixo'}.</p> : <Skeleton height={30} />}
+          <p className="m-0">Enviaremos um e-mail com o link da fatura e a linha digitável.</p>{recipients.isError ? <ErrorCard error={recipients.error} onRetry={recipients.refetch} /> : recipients.data ? <p className="[overflow-wrap:anywhere]">Destinatários padrão: {recipients.data.recipients.join(', ') || 'nenhum; informe o destinatário abaixo'}.</p> : <Skeleton height={30} />}
           <Field label="Destinatários" hint="Padrão: titular e e-mail de cobrança. Separe vários e-mails por vírgula." htmlFor="inv-to">
             <TextInput id="inv-to" value={to} onChange={(e) => setTo(e.target.value)} placeholder="opcional" />
           </Field>

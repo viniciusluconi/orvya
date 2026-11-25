@@ -117,7 +117,7 @@ function Court({ slug }: { slug: string }) {
   const d = q.data;
   const columns: Column<Event>[] = [
     { key: 'date', header: 'Quando', width: COLUMN_WIDTH.dateTime, render: (r) => <span className="whitespace-nowrap">{when(r.createdAt)}</span> },
-    { key: 'number', header: 'Processo', render: (r) => (r.number ? <span className="whitespace-nowrap font-mono text-xs">{r.number}</span> : '—') },
+    { key: 'number', header: 'Processo', render: (r) => (r.number ? <span className="font-mono text-xs lg:whitespace-nowrap">{r.number}</span> : '—') },
     {
       key: 'kind',
       header: 'Finalidade', width: 140,

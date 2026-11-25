@@ -178,7 +178,7 @@ export function SystemPanel() {
                 <span className="text-muted-foreground">{dateTime(e.at)}</span>{' '}
                 <strong className="text-destructive">{e.level}</strong>{' '}
                 <span className="break-words">{e.message}</span>
-                {e.exception && <span className="block text-muted-foreground">{e.exception}</span>}
+                {e.exception && <span className="block break-words text-muted-foreground">{e.exception}</span>}
               </li>
             ))}
           </ul>

@@ -119,13 +119,13 @@ export function ReviewDrawer({ reviewId, onClose }: { reviewId: string | null; o
             {active && <span className="text-muted-foreground">{r.cancelRequested ? 'Cancelando…' : r.status === 'QUEUED' ? 'Aguardando o executor de revisões' : `A IA está revisando ${(REVIEW_KIND_TEXT[r.kind] ?? REVIEW_KIND_TEXT.module).noun}`}</span>}
             {!active && r.availableAt && <span className="text-muted-foreground">Nova revisão a partir de {dateTime(r.availableAt)}</span>}
           </div>
-          <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+          <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5">
             <dt className="text-muted-foreground">Pedida</dt><dd className="m-0">{dateTime(r.queuedAt)}{r.requestedBy ? ` por ${r.requestedBy.name}` : ''}</dd>
             {r.startedAt && <><dt className="text-muted-foreground">Iniciada</dt><dd className="m-0">{dateTime(r.startedAt)}</dd></>}
             {r.finishedAt && <><dt className="text-muted-foreground">Concluída</dt><dd className="m-0">{dateTime(r.finishedAt)}</dd></>}
-            <dt className="text-muted-foreground">Modelo</dt><dd className="m-0 font-mono text-xs">{r.model ?? '—'}{r.effort ? ` · esforço ${r.effort}` : ''}{r.mode ? ` · ${r.modeLabel ?? REVIEW_MODE_LABEL[r.mode] ?? r.mode}` : ''}</dd>
+            <dt className="text-muted-foreground">Modelo</dt><dd className="m-0 font-mono text-xs [overflow-wrap:anywhere]">{r.model ?? '—'}{r.effort ? ` · esforço ${r.effort}` : ''}{r.mode ? ` · ${r.modeLabel ?? REVIEW_MODE_LABEL[r.mode] ?? r.mode}` : ''}</dd>
             {usage && <><dt className="text-muted-foreground">Uso</dt><dd className="m-0">{number(usage.turns)} passos · {number(usage.input + usage.cacheRead + usage.cacheWrite)} tokens de entrada ({number(usage.cacheRead)} do cache) · {number(usage.output)} de saída</dd></>}
-            <dt className="text-muted-foreground">Registro de integridade</dt><dd className="m-0 font-mono text-xs">{r.docPath}</dd>
+            <dt className="text-muted-foreground">Registro de integridade</dt><dd className="m-0 font-mono text-xs [overflow-wrap:anywhere]">{r.docPath}</dd>
           </dl>
           {r.summary && <section><h3 className="mt-0 mb-2 text-sm font-normal">Resultado</h3><p className="m-0 whitespace-pre-line">{r.summary}</p></section>}
           {r.findings.length > 0 && (
@@ -139,7 +139,7 @@ export function ReviewDrawer({ reviewId, onClose }: { reviewId: string | null; o
                       <Badge tone={f.fixed ? 'success' : 'warning'}>{f.fixed ? 'Corrigido' : 'Pendente'}</Badge>
                       <span className="font-normal">{f.title}</span>
                     </div>
-                    {f.file && <p className="m-0 font-mono text-xs text-muted-foreground">{f.file}</p>}
+                    {f.file && <p className="m-0 font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">{f.file}</p>}
                     {f.detail && <p className="m-0 whitespace-pre-line text-muted-foreground">{f.detail}</p>}
                   </li>
                 ))}
@@ -166,7 +166,7 @@ export function ReviewDrawer({ reviewId, onClose }: { reviewId: string | null; o
                 {r.changedFiles.map((file) => (
                   <li key={file}>
                     <button type="button" className="flex items-center gap-2 text-left hover:underline" aria-expanded={openFile === file} onClick={() => setOpenFile(openFile === file ? null : file)}>
-                      <FileText size="xs" className="text-muted-foreground" aria-hidden /><span className="font-mono text-xs">{file}</span>
+                      <FileText size="xs" className="shrink-0 text-muted-foreground" aria-hidden /><span className="min-w-0 font-mono text-xs [overflow-wrap:anywhere]">{file}</span>
                     </button>
                     {openFile === file && <div className="mt-2"><DiffView reviewId={r.id} path={file} /></div>}
                   </li>

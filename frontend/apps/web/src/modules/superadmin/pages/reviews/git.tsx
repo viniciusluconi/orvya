@@ -102,7 +102,7 @@ export function GitOperations({ config: c, title = 'Repositório', summary = fal
         {c.executor.task && <p role="status" className="m-0 text-sm text-muted-foreground">Executor ocupado: {executorTaskText(c.executor.task)}. Novas operações esperam ela terminar.</p>}
         {summary && (repo ? (
           <div className="text-sm">
-            <p className="m-0">
+            <p className="m-0 [overflow-wrap:anywhere]">
               Branch <strong>{repo.branch ?? '—'}</strong> · último commit <code className="text-xs">{repo.head ?? '—'}</code>
               {repo.remoteUrl && <span className="text-muted-foreground"> · {repo.remoteUrl}</span>}
             </p>

@@ -209,7 +209,7 @@ export function WhatsAppOverview({ overview: o, onTab }: { overview: Overview; o
               {o.webhook.failures.length > 0 && (
                 <div>
                   <p className="m-0 mb-1 text-xs font-normal text-muted-foreground">Falhas recentes ao processar eventos</p>
-                  <ul className="m-0 list-none space-y-1 p-0 text-xs">
+                  <ul className="m-0 list-none space-y-1 p-0 text-xs [overflow-wrap:anywhere]">
                     {o.webhook.failures.map((f) => <li key={`${f.at}-${f.wamid ?? f.field ?? ''}`}><span className="text-muted-foreground">{relative(f.at)} · {f.field ?? 'evento'}:</span> {f.error}</li>)}
                   </ul>
                 </div>

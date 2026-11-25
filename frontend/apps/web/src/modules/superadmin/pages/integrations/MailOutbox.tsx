@@ -54,13 +54,13 @@ export function MailOutbox() {
   });
   const columns: Column<MailRow>[] = [
     { key: 'date', header: 'Data', width: COLUMN_WIDTH.dateTime, render: (row) => <span className="whitespace-nowrap">{dateTime(row.createdAt)}</span> },
-    { key: 'to', header: 'Destinatário', render: (row) => <span className="block lg:min-w-56">{row.to}{row.tenant && <Sub><TenantLink tenant={row.tenant} /></Sub>}</span> },
+    { key: 'to', header: 'Destinatário', render: (row) => <span className="block max-lg:min-w-0 max-lg:[overflow-wrap:anywhere] lg:min-w-56">{row.to}{row.tenant && <Sub><TenantLink tenant={row.tenant} /></Sub>}</span> },
     { key: 'subject', header: 'Assunto', render: (row) => row.subject || row.template },
     {
       key: 'status', header: 'Situação', width: COLUMN_WIDTH.status,
       render: (row) => <Badge tone={STATUS[row.status]?.tone ?? 'neutral'}>{STATUS[row.status]?.label ?? row.status}</Badge>,
     },
-    { key: 'detail', header: 'Detalhe', render: (row) => (row.error ? <span className="small text-destructive" title={row.error}>{row.error}</span> : row.sentAt ? <span className="small muted">Enviado em {dateTime(row.sentAt)}</span> : <span className="small muted">—</span>) },
+    { key: 'detail', header: 'Detalhe', render: (row) => (row.error ? <span className="small text-destructive max-lg:min-w-0 max-lg:[overflow-wrap:anywhere]" title={row.error}>{row.error}</span> : row.sentAt ? <span className="small muted">Enviado em {dateTime(row.sentAt)}</span> : <span className="small muted">—</span>) },
     { key: 'attempts', header: 'Tentativas', width: COLUMN_WIDTH.number, align: 'right', render: (row) => row.attempts },
   ];
   const summary = q.data?.summary;

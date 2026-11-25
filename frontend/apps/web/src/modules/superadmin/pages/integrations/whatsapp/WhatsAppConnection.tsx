@@ -123,7 +123,7 @@ export function WhatsAppConnection({ config }: { config: WhatsAppConfig }) {
       </Card>
 
       <Disclosure title="Passo a passo na Meta">
-        <ol className="m-0 list-decimal space-y-2 pl-5 text-sm">
+        <ol className="m-0 list-decimal space-y-2 pl-5 text-sm [overflow-wrap:anywhere]">
           <li>Em <strong>business.facebook.com</strong> › Configurações do negócio › Usuários do sistema, crie um usuário do sistema (administrador), dê a ele o app e a conta WhatsApp Business com controle total e gere um <strong>token sem validade</strong> com as permissões whatsapp_business_management e whatsapp_business_messaging.</li>
           <li>No <strong>WhatsApp Manager</strong> › Telefones, copie o ID do número e o ID da conta WhatsApp Business. O número precisa estar registrado na Cloud API (Visão geral › Registrar).</li>
           <li>No <strong>App Dashboard</strong> (developers.facebook.com) › Configurações › Básico, copie o ID e o segredo do app.</li>

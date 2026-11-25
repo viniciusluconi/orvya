@@ -124,7 +124,7 @@ export function OfficialLink({ href, label }: { href: string; label: string }) {
 function TestSteps({ steps }: { steps?: TestResult['steps'] }) {
   if (!steps?.length) return null;
   return (
-    <ul className="m-0 basis-full list-none space-y-0.5 p-0 pt-1 text-sm text-muted-foreground" aria-label="Etapas do teste">
+    <ul className="m-0 basis-full list-none space-y-0.5 p-0 pt-1 text-sm text-muted-foreground [overflow-wrap:anywhere]" aria-label="Etapas do teste">
       {steps.map((s) => (
         <li key={s.label}>
           {s.ok ? '✓' : '×'} {s.label}: {s.message}
@@ -151,7 +151,7 @@ export function TestButton({
   return (
     <>
       {p.canWrite && (
-        <Button variant="outline" loading={test.pending} onClick={() => test.run(body)}>
+        <Button variant="outline" className="max-w-full max-sm:h-auto max-sm:min-h-(--control-h-md) max-sm:py-2 max-sm:whitespace-normal" loading={test.pending} onClick={() => test.run(body)}>
           {label}
         </Button>
       )}

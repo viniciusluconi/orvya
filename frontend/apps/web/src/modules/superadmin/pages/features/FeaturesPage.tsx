@@ -46,7 +46,7 @@ function OverridesDrawer({ feature, onClose }: { feature: CatalogFeature | null;
               <Field label="Escritório">
                 <Autocomplete aria-label="Escritório" value={tenant} onChange={setTenant} load={loadTenants} placeholder="Digite ao menos 2 letras" />
               </Field>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button size="sm" disabled={!tenant || save.isPending} onClick={() => tenant && save.mutate({ tenantId: tenant.id, enabled: true })}>Ligar só neste escritório</Button>
                 <Button size="sm" variant="outline" disabled={!tenant || save.isPending} onClick={() => tenant && save.mutate({ tenantId: tenant.id, enabled: false })}>Desligar só neste escritório</Button>
               </div>
@@ -78,7 +78,7 @@ function UnknownFlags({ flags }: { flags: UnknownFlag[] }) {
       <ul className="m-0 list-none divide-y divide-border rounded-md border border-border p-0">
         {flags.map((f) => (
           <li key={f.key} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
-            <span><code className="text-xs">{f.key}</code>{f.description && <span className="ml-2 text-muted-foreground">{f.description}</span>}</span>
+            <span className="min-w-0 [overflow-wrap:anywhere]"><code className="text-xs">{f.key}</code>{f.description && <span className="ml-2 text-muted-foreground">{f.description}</span>}</span>
             <span className="flex items-center gap-2">
               <span className="text-xs text-muted-foreground">{f.overrides} exceção(ões)</span>
               {perms.canWrite && <Button size="sm" variant="ghost" onClick={async () => { if (await confirm({ title: `Excluir a chave ${f.key}?`, message: 'A chave e as exceções dela deixam de existir. Os planos que a citam também perdem a referência.', confirmLabel: 'Excluir', danger: true })) remove.mutate(f.key); }}>Excluir</Button>}

@@ -225,9 +225,9 @@ function SettingCard({ section, item, plans }: { section: Section; item?: Settin
                 <Field key={f.name} label={f.label}>
                   <div className="stack-sm">
                     {vids.map((v, i) => (
-                      <div key={i} className="row flex-nowrap">
-                        <TextInput aria-label="Título do vídeo" placeholder="Título" value={v.title} disabled={disabled} onChange={(e) => set(f.name, vids.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} />
-                        <TextInput aria-label="URL do vídeo" placeholder="https://" value={v.url} disabled={disabled} onChange={(e) => set(f.name, vids.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)))} />
+                      <div key={i} className="row flex-nowrap max-sm:flex-wrap">
+                        <TextInput aria-label="Título do vídeo" className="max-sm:basis-full" placeholder="Título" value={v.title} disabled={disabled} onChange={(e) => set(f.name, vids.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} />
+                        <TextInput aria-label="URL do vídeo" className="max-sm:flex-1" placeholder="https://" value={v.url} disabled={disabled} onChange={(e) => set(f.name, vids.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)))} />
                         {!disabled && (
                           <IconButton label="Remover vídeo" onClick={() => set(f.name, vids.filter((_, j) => j !== i))}>
                             <Icon name="delete" />

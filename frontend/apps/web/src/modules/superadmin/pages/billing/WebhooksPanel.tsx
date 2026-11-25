@@ -243,7 +243,7 @@ function EventModal({ id, onClose, onReprocess, canBilling, pending }: { id: str
               ['Processado em', e.processedAt ? dateTime(e.processedAt) : '—'],
             ]}
           />
-          {e.error && <p className="m-0 whitespace-pre-wrap text-destructive">{e.error}</p>}
+          {e.error && <p className="m-0 whitespace-pre-wrap text-destructive [overflow-wrap:anywhere]">{e.error}</p>}
           <Disclosure title="Conteúdo recebido (detalhes técnicos)">
             <CodeBlock label="Conteúdo recebido" className="max-h-90">{JSON.stringify(e.payload, null, 2)}</CodeBlock>
           </Disclosure>

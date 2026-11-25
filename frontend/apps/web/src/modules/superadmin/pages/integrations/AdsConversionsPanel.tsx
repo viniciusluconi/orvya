@@ -224,7 +224,7 @@ export function AdsConversionsPanel() {
             { key: 'destination', header: 'Plataforma', width: COLUMN_WIDTH.short, render: (r) => DESTINATION[r.destination] ?? r.destination },
             { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (r) => (r.valueCents === null ? '—' : formatBRL(r.valueCents / 100)) },
             { key: 'status', header: 'Situação', width: COLUMN_WIDTH.status, render: (r) => { const s = STATUS[r.status === 'SENT' && r.confirmedAt ? 'CONFIRMED' : r.status]; return <Badge tone={s?.tone ?? 'neutral'}>{s?.label ?? r.status}</Badge>; } },
-            { key: 'response', header: 'Resposta', render: (r) => <span className="text-sm text-muted-foreground" title={r.lastResponse ?? undefined}>{r.lastResponse ? (r.lastResponse.length > 90 ? `${r.lastResponse.slice(0, 90)}…` : r.lastResponse) : '—'}{r.status === 'PENDING' && r.nextAttemptAt ? ` · próxima: ${dateTime(r.nextAttemptAt)}` : ''}{r.attempts > 1 ? ` · ${r.attempts} tentativas` : ''}</span> },
+            { key: 'response', header: 'Resposta', render: (r) => <span className="text-sm text-muted-foreground max-lg:min-w-0 max-lg:[overflow-wrap:anywhere]" title={r.lastResponse ?? undefined}>{r.lastResponse ? (r.lastResponse.length > 90 ? `${r.lastResponse.slice(0, 90)}…` : r.lastResponse) : '—'}{r.status === 'PENDING' && r.nextAttemptAt ? ` · próxima: ${dateTime(r.nextAttemptAt)}` : ''}{r.attempts > 1 ? ` · ${r.attempts} tentativas` : ''}</span> },
           ]}
           empty={<EmptyState compact illustration="search" title={filter === 'errors' ? 'Nenhuma falha' : filter === 'pending' ? 'Nada pendente' : 'Nenhuma conversão ainda'} />}
         />
@@ -257,7 +257,7 @@ function GoogleTestResult({ test }: { test: GoogleTest }) {
       <p className="mt-0 mb-2">Último teste em {dateTime(test.at)}: {test.ok ? 'aceito em todas as ações (nada foi gravado no Google).' : 'há ações com erro.'}</p>
       <ul className="m-0 list-none p-0">
         {test.results.map((r) => (
-          <li key={r.event} className="flex gap-2"><Badge tone={r.ok ? 'success' : 'danger'}>{r.ok ? 'ok' : 'erro'}</Badge><span>{EVENT_LABEL[r.event] ?? r.event}: {r.message}</span></li>
+          <li key={r.event} className="flex gap-2"><Badge tone={r.ok ? 'success' : 'danger'}>{r.ok ? 'ok' : 'erro'}</Badge><span className="min-w-0 [overflow-wrap:anywhere]">{EVENT_LABEL[r.event] ?? r.event}: {r.message}</span></li>
         ))}
       </ul>
     </div>

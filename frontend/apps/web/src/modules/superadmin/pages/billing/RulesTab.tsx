@@ -92,7 +92,7 @@ function DaySchedule({ label, hint, values, suffix, disabled, error, onChange }:
     <Field label={label} hint={hint} error={error}>
       <div className="flex flex-col items-start gap-2">
         {values.map((value, i) => (
-          <div className="flex items-center gap-2" key={i}>
+          <div className="flex flex-wrap items-center gap-2" key={i}>
             <TextInput aria-label={`${label} ${i + 1}`} type="number" min={0} max={90} className="w-24" disabled={disabled} value={String(value)} onChange={e => onChange(values.map((current, j) => j === i ? Number(e.target.value) : current))} />
             <span className="text-sm text-muted-foreground">{suffix}</span>
             {!disabled && <Button variant="ghost" size="sm" aria-label={`Remover o ${i + 1}º aviso`} onClick={() => onChange(values.filter((_, j) => i !== j))}>Remover</Button>}
