@@ -1,5 +1,57 @@
 # Histórico de versões
 
+## [1.7.1] — 24/11/2026
+
+### Notas da revisão
+
+O Super Admin também usa a nova fonte. O Atendimento ganha o chat do site, que é atendido só pela equipe, sem o assistente de IA, e fica desligado até ser ligado nos ajustes, com dias e horário. Entra também a base da análise com IA dos escritórios, desligada por padrão.
+
+Na publicação, há migração: a tabela das análises com IA, a opção no escritório e o RLS. O Horizon ganha a fila orvya-ai (HORIZON_AI_PROCESSES, padrão 2). Refaça as imagens do app e do engine.
+
+### Alterações realizadas
+
+- Chat do site no Atendimento, atendido só pela equipe e sem o assistente de IA, desligado até ser ligado nos ajustes, com dias, horário e fuso da equipe
+- Ajustes do Atendimento com a seção do chat do site, a indicação de dentro ou fora do horário e o registro das mudanças na auditoria
+- Conversas do chat do site com o e-mail informado pelo visitante no lugar do celular, a página de origem, a indicação de visitante presente, envio só de texto e limite de 1.000 caracteres
+- Encerramento das conversas do site com um aviso curto, sem pedido de nota, e sem as mensagens automáticas e o pedido para parar, que valem só no WhatsApp
+- Aviso por e-mail à equipe que identifica o chat do site, com o e-mail informado e a página, e orienta que a resposta aparece só no chat
+- API do site externo com o estado e o horário do chat e as rotas do chat com a chave do site, verificação contra robôs e sem cache
+- Base da análise com IA dos escritórios pela chave da Anthropic, para o resumo e o prazo sugerido das publicações, o resumo do processo, o andamento explicado ao cliente e a leitura de documentos, desligada por padrão
+- Funcionalidade Análise com IA no catálogo e nos planos, liberada só com a integração ligada e com a ativação pelo administrador do escritório
+- Integração IA dos escritórios em Super Admin › Integrações, com o estado, o teto diário e o gasto do dia
+- Explicações de andamento revisadas e publicadas pelo escritório visíveis no Portal do Cliente, sem o texto original quando o andamento não foi compartilhado
+- Super Admin com a nova fonte
+- Migração com a tabela das análises com IA, a opção no escritório e o RLS
+- Fila orvya-ai no Horizon, com supervisor próprio (HORIZON_AI_PROCESSES, padrão 2, prazo de 330 s)
+- Testes do chat do site, dos ajustes do Atendimento, da análise com IA, dos e-mails, das integrações e das fontes, pesos e contratos visuais
+- Documentação da identidade visual, do design system, do design-sync, dos cálculos, da arquitetura e das filas, e registro da versão no CHANGELOG
+
+## [1.7.0] — 24/11/2026
+
+### Notas da revisão
+
+[App] A Roboto passa a ser a fonte única do app, do Portal, do Super Admin, dos e-mails e dos PDFs, documentos e planilhas gerados, no lugar da Akzidenz Grotesk, e os e-mails seguem o desenho atual do app, sem mudar os textos. O Super Admin acompanha o novo visual. O CSV de conversões do Google Ads passa a ter só as colunas do modelo do Google, e as conversões só com wbraid ou gbraid ficam na fila para a Data Manager API. O envio do e-mail e do celular com hash vem desligado por padrão; configurações já salvas mantêm o valor. Sem migrações; na publicação, refaça as imagens do app e do engine.
+
+### Alterações realizadas
+
+- [App] Roboto (Regular e SemiBold, com as itálicas) no lugar da Akzidenz Grotesk no app, no Portal do Cliente e no Super Admin, servida pelo próprio app, com o texto centralizado na altura de botões, badges e campos em qualquer sistema
+- [App] Roboto embutida nos PDFs de relatórios, cálculos, documentos padrão, comprovantes e boletos simulados, com o sinal de menos nos valores negativos da planilha de cálculo, e indicada como fonte padrão dos DOCX e das planilhas exportados
+- [App] Texto das abas com 15 px, no componente compartilhado
+- [App] Roboto variável no app (WOFF2 com todos os pesos), com o 500 de verdade no número do processo, nas legendas, na navegação e nos títulos de atividade, inclusive nas atividades vinculadas
+- [App] Todos os botões, filtros e alternâncias em 600; os links dentro de frases seguem o peso do texto
+- [App] Lista de processos com o botão de copiar o número e o ícone do vínculo com o tribunal à direita do número, os dois com 14 px, no lugar da coluna do monitoramento
+- [App] Ícones de fechar (X) e de busca (lupa) com peso 600
+- [App] Checkbox da lista de processos com o mesmo recuo da borda das demais listas, como em Contatos
+- [App] Logo centralizado acima dos campos nas telas de acesso (login, cadastro, recuperação de senha e convite), também no computador
+- [App] Exportar CSV e Configurações do ODSign como os botões só de ícone do cabeçalho do app
+- Roboto na pilha de fontes dos e-mails e e-mails no desenho do app: cartão, quadros e botão com 8 px de raio e o botão principal em 12 px, semibold e caixa alta, como os botões com fundo
+- Super Admin com a nova fonte, os cinzas, o foco, os ícones e os controles do Astrea
+- CSV de conversões do Google Ads só com as colunas do modelo de conversões de cliques do Google; conversões só com wbraid ou gbraid ficam na fila, com o motivo, para a Data Manager API
+- Envio do e-mail e do celular com hash ao Google Ads desligado por padrão, valendo só quando o Super Admin ligar
+- Gerador de ícones com as exceções registradas com os próprios eixos
+- Testes das conversões do Google Ads pelo arquivo (cadastro vindo de anúncio, exclusões e janela de 90 dias) e dos tokens, pesos, fontes e contratos visuais
+- Documentação da identidade visual, do design system, do design-sync, dos cálculos e das conversões de anúncios (IDs das ações, upload programado e troca pela Data Manager API), e registro da versão 1.6.11 no CHANGELOG
+
 ## [1.6.12] — 24/11/2026
 
 ### Notas da revisão
@@ -8,7 +60,7 @@
 
 [App] Nos processos, Ação passa a se chamar Classe, Objeto passa a Assunto e Última movimentação passa a Último andamento, inclusive no Portal, nos filtros e nas exportações. A lista mostra as colunas Processo, Classe / Assunto, Juízo e Últ. andamento.
 
-[App] Campos, listas, menus, botões, foco e tamanhos de texto passam a seguir o desenho do Astrea, com os cinzas do Astrea e os azuis do Orvya: botões em caixa alta, campos com a borda azul no hover e no foco, abas maiores, listas com o cabeçalho em caixa alta num quadro com borda e menus sem seta. Os e-mails e os PDFs acompanham os novos cinzas.
+[App] Campos, listas, menus, botões, foco e tamanhos de texto passam a seguir o desenho do Astrea, com os cinzas do Astrea e os azuis do Orvya: botões em caixa alta, campos com a borda azul no hover e no foco, abas maiores, listas com o cabeçalho em caixa alta num quadro com borda e menus sem seta. Os e-mails e os PDFs acompanham os novos cinzas. As telas de acesso (login, cadastro, recuperação de senha e convite) passam ao tema claro, com os mesmos componentes do app.
 
 O Super Admin também usa a nova fonte. Não há migrações nem configurações novas. Na publicação, refaça as imagens do app e do engine. O build do backend e do engine passa a instalar a Arial e falha se ela não for instalada.
 
@@ -42,6 +94,12 @@ O Super Admin também usa a nova fonte. Não há migrações nem configurações
 - [App] Badges com 18 px de altura, com ou sem ícone e com o X de remover, e o texto centralizado
 - [App] Sombra padrão compartilhada por menus, filtros, calendários, listas suspensas e seletores, mantida com o foco dentro do painel
 - [App] Botões que abrem menus, popovers e dicas também em caixa alta, e o título focado ao trocar de página sem o anel do foco
+- [App] Telas de login, cadastro, recuperação de senha, convite, instalação e saída no tema claro e com os componentes do app: fundo branco, logo no azul da marca e os mesmos campos, botões e menus das telas internas
+- [App] Mural de notícias das telas de acesso em cinza claro, com cartões brancos na tipografia do app, e filtro e gaveta de leitura no tema claro
+- [App] Itens do menu lateral do escritório e do Super Admin com 40 px de altura, abertos ou recuados
+- [App] Botão Adicionar do cabeçalho com o mesmo raio de 8 px dos botões da página
+- [App] Cards da área de trabalho e indicadores do Financeiro e das Cobranças sem o ícone de ajuda
+- [App] Ícone do monitoramento com 16 px na lista e na ficha do processo, e número do processo em 500 na lista
 - Testes dos tokens, dos pesos de fonte e dos contratos visuais ajustados ao desenho do Astrea, e documentação da identidade visual, do design system e do design-sync
 
 ## [1.6.12] — 24/11/2026
