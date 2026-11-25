@@ -208,12 +208,12 @@ final class MailTemplates
         return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="'.$t['subtle'].'" style="margin:20px 0;background:'.$t['subtle'].';border-radius:8px;border-collapse:separate"><tr><td style="padding:13px 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">'.$cells.'</table></td></tr></table>';
     }
 
-    /** Título de seção da mensagem em Satoshi Regular de 18 px. */
+    /** Título de seção da mensagem em Amazon Ember Light (300, o regular da identidade) de 18 px. */
     public static function mailHeading(string $text): string
     {
         $t = self::theme();
 
-        return '<h2 style="margin:28px 0 12px;font-family:'.$t['fontHeading'].';font-size:18px;line-height:26px;font-weight:400;color:'.$t['text'].'">'.self::escapeHtml($text).'</h2>';
+        return '<h2 style="margin:28px 0 12px;font-family:'.$t['fontHeading'].';font-size:18px;line-height:26px;font-weight:300;color:'.$t['text'].'">'.self::escapeHtml($text).'</h2>';
     }
 
     /**
@@ -225,7 +225,7 @@ final class MailTemplates
     public static function mailNotification(array $n): string
     {
         $t = self::theme();
-        $html = '<p style="margin:0;font-size:15px;line-height:22px;font-weight:400;color:'.$t['text'].'">'.self::escapeHtml($n['title']).'</p>';
+        $html = '<p style="margin:0;font-size:15px;line-height:22px;font-weight:300;color:'.$t['text'].'">'.self::escapeHtml($n['title']).'</p>';
         if (! empty($n['context'])) {
             $html .= '<p style="margin:4px 0 0;font-size:14px;line-height:22px;font-weight:500;color:'.$t['text'].'">'.self::escapeHtml($n['context']).'</p>';
         }
@@ -258,7 +258,7 @@ final class MailTemplates
                 $cell .= '<p style="margin:0 0 4px;font-size:13px;line-height:20px;color:'.$t['muted'].'">'.self::escapeHtml($entry['meta']).'</p>';
             }
             if (! empty($entry['title'])) {
-                $cell .= '<p style="margin:0 0 6px;font-size:15px;line-height:22px;font-weight:400;color:'.$t['text'].'">'.self::escapeHtml($entry['title']).'</p>';
+                $cell .= '<p style="margin:0 0 6px;font-size:15px;line-height:22px;font-weight:300;color:'.$t['text'].'">'.self::escapeHtml($entry['title']).'</p>';
             }
             $cell .= $entry['html'] ?? '';
             if (! empty($entry['text'])) {
@@ -355,8 +355,8 @@ final class MailTemplates
     /**
      * Template base da identidade visual: um único layout para todos os e-mails. Cada modelo troca só os textos e o
      * botão; cabeçalho, segurança e rodapé não mudam. 600 px, HTML tabular com estilos inline (Outlook, Gmail e
-     * telas estreitas), sem fontes remotas nem rastreamento: Satoshi nos títulos e nos textos onde estiver instalada e, como os clientes de
-     * e-mail não carregam fontes web de forma confiável, a fonte do sistema nos aparelhos Apple, a Roboto no Android e
+     * telas estreitas), sem fontes remotas nem rastreamento: Amazon Ember nos títulos e nos textos onde estiver instalada e, como os clientes
+     * de e-mail não carregam fontes web de forma confiável, a fonte do sistema nos aparelhos Apple, a Roboto no Android e
      * no Gmail e a sans-serif padrão do cliente nos demais. Mesmo desenho do
      * app: superfícies, quadros e botão com 8 px de raio e o botão com fundo em 12 px, semibold (600), caixa alta e 0,7 px
      * entre as letras, com 40 px de altura e 20 px de padding lateral.
@@ -418,7 +418,7 @@ final class MailTemplates
 <!doctype html>
 <html lang="pt-BR" xmlns="http://www.w3.org/1999/xhtml"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>{$e($title)} — Orvya</title>
 <style>body,table,td,a{-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%}table{border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt}img{border:0;outline:none;text-decoration:none}a{color:{$t['link']}}.email-action:hover{background-color:{$t['actionHover']}!important;border-color:{$t['actionHover']}!important;color:{$t['actionText']}!important}.email-copy p{margin:0 0 16px}.email-copy p:last-child{margin-bottom:0}.email-copy li{margin-bottom:8px}.email-copy strong{color:{$t['text']};font-weight:600}.email-copy a{color:{$t['link']};font-weight:600}@media screen and (max-width:620px){.email-outer{padding:20px 12px!important}.email-pad{padding:28px 24px!important}.email-title{font-size:24px!important;line-height:30px!important}}@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}</style>{$moreCss}</head>
-<body style="margin:0;padding:0;width:100%;background:{$t['background']};color:{$t['text']};font-family:{$t['font']}">
+<body style="margin:0;padding:0;width:100%;background:{$t['background']};color:{$t['text']};font-family:{$t['font']};font-weight:300">
 <div data-preheader="true" style="display:none!important;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all" aria-hidden="true">{$e($info['preheader'])}</div>
 <div role="main" aria-label="Mensagem do Orvya">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="{$t['background']}"><tr><td class="email-outer" align="center" style="padding:40px 16px">
@@ -426,7 +426,7 @@ final class MailTemplates
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="{$t['surface']}" style="width:100%;max-width:600px;background:{$t['surface']};border-radius:8px;border-collapse:separate;border-spacing:0;overflow:hidden">
 <tr><td class="email-pad" style="padding:28px 40px"><a href="{$app}" style="display:inline-block;text-decoration:none"><img src="cid:{$logoCid}" alt="Orvya" width="132" height="38" style="display:block;width:132px;height:38px;color:{$t['brand']};font-family:{$t['fontHeading']};font-size:24px;font-weight:600"></a></td></tr>
 <tr><td class="email-pad" bgcolor="{$t['highlight']}" style="padding:40px;background:{$t['highlight']};font-family:{$t['font']}">
-<h1 class="email-title" style="margin:0;font-family:{$t['fontHeading']};font-size:28px;line-height:34px;font-weight:400;letter-spacing:-0.28px;color:{$t['highlightText']}">{$e($title)}</h1>
+<h1 class="email-title" style="margin:0;font-family:{$t['fontHeading']};font-size:28px;line-height:34px;font-weight:300;letter-spacing:-0.28px;color:{$t['highlightText']}">{$e($title)}</h1>
 <p style="margin:16px 0 0;font-size:15px;line-height:24px;color:{$t['highlightMuted']}">{$e($info['preheader'])}</p>{$action}
 </td></tr>
 <tr><td class="email-pad" style="padding:32px 40px;color:{$t['body']};font-family:{$t['font']}">

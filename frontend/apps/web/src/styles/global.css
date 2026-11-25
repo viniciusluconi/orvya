@@ -27,20 +27,20 @@
 @layer utilities {
   /*
    * Botões com texto (tamanhos xs, sm e lg) não levam ícone: só os botões só de ícone (icon-*) mostram o glifo. Ficam as
-   * setas de menu e de direção (keyboard_arrow_*, chevron_*), indicadores de ordenação e de carregamento (progress_activity).
+   * setas de menu e de direção (angle-*), indicadores de ordenação e de carregamento (spinner-third).
    */
-  [data-slot='button']:is([data-size='xs'], [data-size='sm'], [data-size='lg']):not([data-table-sort]) > .app-icon:not([data-symbol^='keyboard_arrow_'], [data-symbol^='chevron_'], [data-symbol='progress_activity']) {
+  [data-slot='button']:is([data-size='xs'], [data-size='sm'], [data-size='lg']):not([data-table-sort]) > .app-icon:not([data-symbol^='angle-'], [data-symbol='spinner-third']) {
     display: none;
   }
   /* Setas de listas: 18 px (--icon-sm), como os demais ícones junto do texto nos controles de 38 px, e 16 px (--icon-xs)
      nos controles xs; para baixo fechadas e para cima abertas. */
-  :is(button, [role='button'], [role='combobox'], summary, [data-slot='dropdown-menu-sub-trigger']) .app-icon:is([data-symbol='keyboard_arrow_down'], [data-symbol='keyboard_arrow_up']),
+  :is(button, [role='button'], [role='combobox'], summary, [data-slot='dropdown-menu-sub-trigger']) .app-icon:is([data-symbol='angle-down'], [data-symbol='angle-up']),
   .app-icon[data-slot='native-select-icon'] {
     width: var(--icon-sm);
     height: var(--icon-sm);
     flex-shrink: 0;
   }
-  :is([data-size='xs'], [data-size='icon-xs']) .app-icon:is([data-symbol='keyboard_arrow_down'], [data-symbol='keyboard_arrow_up']) {
+  :is([data-size='xs'], [data-size='icon-xs']) .app-icon:is([data-symbol='angle-down'], [data-symbol='angle-up']) {
     width: var(--icon-xs);
     height: var(--icon-xs);
   }
@@ -264,7 +264,7 @@
 }
 
 /* Listas e dropdowns, como os menus compactos do Astrea: painel branco com borda fina, 4 px de raio e sombra curta,
-   5 px acima e abaixo, opções de 28 px (4 px acima e abaixo do texto) sem divisórias, com texto de 14 px alinhado ao dos campos (10 px), sempre à
+   5 px acima e abaixo, opções de 30 px (5 px acima e abaixo do texto) sem divisórias, com texto de 14 px alinhado ao dos campos (10 px), sempre à
    esquerda, e a opção ativa ou selecionada em cinza claro (--muted), na cor do texto. */
 [data-field-options] { border-radius: 0; padding: 0; }
 .field-options-list,
@@ -276,7 +276,7 @@
 .field-options-list::-webkit-scrollbar { display: block; width: 6px; height: 6px; }
 .field-option,
 [data-field-options] [data-slot='command-item'] {
-  display: flex; align-items: center; justify-content: flex-start; min-height: 28px; padding: 4px var(--space-control);
+  display: flex; align-items: center; justify-content: flex-start; min-height: 30px; padding: 5px var(--space-control);
   border: 0; border-radius: 0; font-size: var(--text-sm); line-height: 20px; text-align: left;
   font-weight: normal; cursor: pointer;
 }
@@ -429,25 +429,31 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
 }
 
 
-/* Ícone e texto mantêm o mesmo espaçamento em todos os botões do app, e todos ficam em semibold (600; os com fundo, logo
-   abaixo, em 700), inclusive os de texto (link e ghost) e as opções de grupos (página atual, mês, alternâncias). Os links dentro de frases e listas
-   (`size="inline"`) seguem o peso do texto em volta. Os gatilhos de menu, popover e dica do Radix trocam o `data-slot`
-   do botão pelo deles: a classe `group/button` da base do Button os mantém nestas regras. */
-:is([data-slot='button'], .group\/button) { column-gap: 4px; font-weight: 600; }
-:is([data-slot='button'], .group\/button)[data-size='inline'] { font-weight: inherit; }
-/* Botões com fundo (primário, outline, secundário, filtro e destrutivo) e o "Cancelar" dos modais, como no Astrea: 11 px em negrito (700, que a
-   Satoshi variável desenha no próprio 700), caixa alta e 0,7 px entre as letras, em todos os tamanhos com texto. Opções que
+/* Ícone e texto mantêm o mesmo espaçamento em todos os botões do app, e todos ficam com texto de 12 px em semibold
+   (600), inclusive os de texto (link e ghost), os filtros, as alternâncias (Toggle e ToggleGroup) e as opções de grupos
+   (página atual, mês). Os links dentro de frases e listas (`size="inline"`) seguem o tamanho e o peso do texto em volta.
+   Os gatilhos de menu, popover e dica do Radix trocam o `data-slot` do botão pelo deles: a classe `group/button` da base
+   do Button os mantém nestas regras. */
+:is([data-slot='button'], .group\/button, [data-slot='toggle'], [data-slot='toggle-group-item']) { column-gap: 4px; font-size: 0.75rem; font-weight: 600; }
+:is([data-slot='button'], .group\/button)[data-size='inline'] { font-size: inherit; font-weight: inherit; }
+/* Botões com fundo (primário, outline, secundário, filtro e destrutivo) e o "Cancelar" dos modais, como no Astrea: 12 px em
+   semibold (600), caixa alta e 0,7 px entre as letras, em todos os tamanhos com texto. Opções que
    marcam um estado dentro de um grupo (página atual, mês escolhido, alternâncias com `aria-pressed`) seguem o texto
    das opções vizinhas. Os gatilhos de menu, popover e dica do Radix trocam o `data-slot` do botão pelo deles: a classe
    `group/button` da base do Button continua identificando o botão. */
 :is([data-slot='button'], .group\/button):is([data-variant='default'], [data-variant='outline'], [data-variant='secondary'], [data-variant='filter'], [data-variant='destructive'], [data-variant='cancel']):not([data-size^='icon'], [data-size='inline'], [aria-pressed], [aria-current]) {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   line-height: 1;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.04375rem;
   text-transform: uppercase;
 }
-/* Cabeçalhos de listas e tabelas, como no Astrea: Satoshi de 12 px em semibold (600), caixa alta e Grafite,
+/* Itens do menu lateral (e do menu secundário) em 400 de verdade, com o arquivo Regular da família própria do menu
+   (styles/fonts/amazon-ember.css); no resto do app o 400 desenha com a Light. */
+:is(.sidebar-nav-item, [data-slot='sidebar-menu-button'], [data-slot='sidebar-menu-sub-button']) {
+  font-family: 'Amazon Ember Menu', var(--font-sans);
+}
+/* Cabeçalhos de listas e tabelas, como no Astrea: Amazon Ember de 12 px em semibold (600), caixa alta e Grafite,
    inclusive nas colunas ordenáveis (botões fantasma). */
 [data-slot='table-head'] :is([data-slot='button'], button) { font-family: var(--font-sans); font-weight: 600; }
 /* Listas do Astrea, em todo o app: no computador, a tabela (Table e TableSurface) fica num quadro com a borda das
@@ -482,7 +488,7 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
   overflow: hidden;
 }
 /* Chevrons usam apenas o gap do botão, sem margem extra ou automática, também nos gatilhos de menu e popover. */
-:is([data-slot='button'], .group\/button) > :is([data-symbol='keyboard_arrow_down'], [data-symbol='keyboard_arrow_up'], [data-symbol='chevron_left'], [data-symbol='chevron_right']) {
+:is([data-slot='button'], .group\/button) > :is([data-symbol='angle-down'], [data-symbol='angle-up'], [data-symbol='angle-left'], [data-symbol='angle-right']) {
   margin-inline: 0;
 }
 

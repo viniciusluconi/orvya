@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * Escala de pesos da identidade visual (docs/identidade-visual): 400 no corpo, nos títulos, nos links e nos nomes das
- * listas, 500 nas legendas, no item atual da navegação, nos títulos de atividade, no número do processo e nos badges e
- * 600 nos destaques, números grandes, cabeçalhos de tabela e em todos os botões, todos na Satoshi, também
- * no mural de notícias das telas de acesso. A exceção é o 700 do texto dos botões com fundo, declarado uma vez só, na
- * regra global de styles/global.css.
+ * listas, 500 nas legendas, no item atual do menu do Portal, nos títulos de atividade, no número do processo e nos badges e
+ * 600 nos destaques, números grandes, cabeçalhos de tabela e em todos os botões, todos na Amazon Ember, também
+ * no mural de notícias das telas de acesso. Os botões, filtros e alternâncias ficam em 600 (com 12 px) pelas regras
+ * globais de styles/global.css, inclusive os com fundo, sem exceção de 700.
  */
 const sources: Record<string, string> = {
   ...import.meta.glob<string>(['/src/**/*.{ts,tsx,css}', '!/src/**/*.test.{ts,tsx}'], { query: '?raw', import: 'default', eager: true }),
@@ -19,8 +19,6 @@ const FORBIDDEN = [
   /fontWeight:[^,}]*?(?:\b(?!400\b|500\b|600\b)\d{3}\b|['"](?:bold|bolder|lighter)['"])/g,
 ];
 
-/** O 700 dos botões com fundo (primário, outline, secundário, filtro e destrutivo), só na regra global. */
-const BUTTON_BOLD = (file: string, match: string) => file.endsWith('/styles/global.css') && /^font-weight:\s*700$/.test(match);
 
 /**
  * Componentes que viram `[data-slot='button']`, a quem as regras de styles/global.css (fora das camadas do Tailwind) dão
@@ -47,22 +45,17 @@ function openingTag(text: string, start: number) {
 }
 
 describe('pesos de fonte', () => {
-  it('usa só 400, 500 e 600 (e o 700 dos botões com fundo), também no mural de notícias das telas de acesso', () => {
+  it('usa só 400, 500 e 600, também nos botões com fundo e no mural de notícias das telas de acesso', () => {
     // As declarações @font-face dizem a faixa de pesos que cada arquivo da fonte atende (ex.: a Light, de 100 a 300), não
     // um peso usado na tela.
     const offenders = Object.entries(sources).flatMap(([file, text]) =>
       text.split('\n').flatMap((line, index) => line.includes('@font-face') ? [] :
         FORBIDDEN.flatMap((pattern) => [...line.matchAll(pattern)]
-          .filter((m) => !BUTTON_BOLD(file, m[0]))
           .map((m) => `${file}:${index + 1} ${m[0]}`)),
       ),
     );
     expect(Object.keys(sources).length).toBeGreaterThan(100);
     expect(offenders).toEqual([]);
-    // A exceção vale para uma declaração só.
-    const bold = Object.entries(sources).filter(([file]) => file.endsWith('/styles/global.css'))
-      .flatMap(([, text]) => [...text.matchAll(/font-weight:\s*700\b/g)]);
-    expect(bold).toHaveLength(1);
   });
 
   it('não declara em botão um peso que a regra global de 600 anularia', () => {

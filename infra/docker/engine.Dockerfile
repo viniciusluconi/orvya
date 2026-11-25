@@ -31,11 +31,11 @@ WORKDIR /app
 COPY --from=prod-deps /repo/services/engine/node_modules ./node_modules
 COPY --from=build /repo/services/engine/dist ./dist
 COPY services/engine/public ./public
-# A Satoshi dos PDFs também instalada no sistema (só neste contêiner, sem servir os arquivos): o LibreOffice converte
-# os DOCX gerados pelo Orvya (que indicam a Satoshi como fonte padrão) sem trocar de fonte, e a Roboto cobre o º e o ª,
-# que a Satoshi não desenha; o build falha se as duas não ficarem disponíveis.
-RUN mkdir -p /usr/local/share/fonts/orvya && cp /app/public/fonts/Satoshi-*.ttf /app/public/fonts/Roboto-*.ttf /usr/local/share/fonts/orvya/ \
- && fc-cache -f /usr/local/share/fonts/orvya && fc-list | grep -q 'Satoshi' && fc-list | grep -q 'Roboto'
+# A Amazon Ember dos PDFs também instalada no sistema (só neste contêiner, sem servir os arquivos): o LibreOffice converte
+# os DOCX gerados pelo Orvya (que indicam a Amazon Ember como fonte padrão) sem trocar de fonte, e a Roboto cobre os sinais
+# que a Ember não desenha; o build falha se as duas não ficarem disponíveis.
+RUN mkdir -p /usr/local/share/fonts/orvya && cp /app/public/fonts/AmazonEmber_*.ttf /app/public/fonts/Roboto-*.ttf /usr/local/share/fonts/orvya/ \
+ && fc-cache -f /usr/local/share/fonts/orvya && fc-list | grep -q 'Amazon Ember' && fc-list | grep -q 'Roboto'
 # O código roda como `node` e precisa ler o que veio do contexto do Windows com permissões restritas.
 RUN chmod -R a+rX /app && test -r /app/dist/main.js
 USER node

@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import PDFDocument from 'pdfkit';
 
-/** Faces da Satoshi registradas no documento, pelo nome usado em `doc.font()`. */
+/** Faces da Amazon Ember registradas no documento, pelo nome usado em `doc.font()`. */
 export interface BrandFaces {
   regular: string;
   italic: string;
@@ -11,21 +11,21 @@ export interface BrandFaces {
 }
 
 /**
- * Satoshi, a fonte única da identidade visual, em public/fonts (arquivos oficiais do Fontshare, sem alteração, com a
- * licença ITF Free Font License ao lado, que permite embutir em PDF): Regular 400 no texto e nos títulos, Bold 700 nos
- * destaques e cabeçalhos de tabela (a Satoshi não tem SemiBold em arquivo estático) e as itálicas dos dois pesos, lidos
- * direto pelo PDFKit e embutidos em subconjunto.
+ * Amazon Ember, a fonte única da identidade visual, em public/fonts (TrueType oficiais do pacote da Amazon, sem
+ * alteração; uso autorizado segundo o dono do produto, nota em AmazonEmber-LEIA.txt; fsType 0, que permite embutir):
+ * Light 300 (o regular da identidade) no texto e nos títulos, Bold 700 nos destaques e cabeçalhos de tabela (o pacote
+ * não tem a SemiBold em TrueType) e as itálicas dos dois pesos, lidos direto pelo PDFKit e embutidos em subconjunto.
  */
 const FILES = {
-  regular: 'Satoshi-Regular.ttf',
-  italic: 'Satoshi-Italic.ttf',
-  semibold: 'Satoshi-Bold.ttf',
-  semiboldItalic: 'Satoshi-BoldItalic.ttf',
+  regular: 'AmazonEmber_Lt.ttf',
+  italic: 'AmazonEmber_LtIt.ttf',
+  semibold: 'AmazonEmber_Bd.ttf',
+  semiboldItalic: 'AmazonEmber_BdIt.ttf',
 } as const;
 
 /**
- * Reserva só para o que a Satoshi não desenha (º e ª, comuns em "nº" e "1ª Vara"): o trecho sai na Roboto do mesmo
- * peso e estilo (licença OFL ao lado), no meio da mesma linha.
+ * Reserva só para o que a Amazon Ember não desenha (como o ○): o trecho sai na Roboto do mesmo peso e estilo
+ * (licença OFL em Roboto-OFL.txt), no meio da mesma linha.
  */
 const FALLBACK_FILES: Record<keyof typeof FILES, string> = {
   regular: 'Roboto-Regular.ttf',
@@ -35,10 +35,10 @@ const FALLBACK_FILES: Record<keyof typeof FILES, string> = {
 };
 
 const FACES = {
-  regular: 'Satoshi-Regular',
-  italic: 'Satoshi-Italic',
-  semibold: 'Satoshi-Bold',
-  semiboldItalic: 'Satoshi-BoldItalic',
+  regular: 'AmazonEmber-Light',
+  italic: 'AmazonEmber-LightItalic',
+  semibold: 'AmazonEmber-Bold',
+  semiboldItalic: 'AmazonEmber-BoldItalic',
 } as const;
 
 const FALLBACK_FACES: Record<string, string> = {
@@ -49,7 +49,7 @@ const FALLBACK_FACES: Record<string, string> = {
 };
 
 /**
- * Espaços e hífens que a Satoshi não tem, desenhados com o espaço e o hífen dela: o espaço não separável dos valores em
+ * Espaços e hífens que a fonte não tiver, desenhados com o espaço e o hífen dela: o espaço não separável dos valores em
  * reais (o `Intl` põe um entre "R$" e o número) continua sem quebrar a linha, só muda o desenho.
  */
 const ALIASES: Record<number, number> = {
@@ -62,7 +62,7 @@ export const fontPath = (face: keyof typeof FILES) => join(FONT_DIR, FILES[face]
 export const fallbackFontPath = (face: keyof typeof FILES) => join(FONT_DIR, FALLBACK_FILES[face]);
 
 /** Nome da fonte indicado nos DOCX e nas planilhas XLSX (onde não estiver instalada, o editor usa a de substituição). */
-export const FONT_NAME = 'Satoshi';
+export const FONT_NAME = 'Amazon Ember';
 
 interface FontkitFont {
   hasGlyphForCodePoint(codePoint: number): boolean;
@@ -73,8 +73,8 @@ type Doc = PDFKit.PDFDocument & { _font?: { font?: FontkitFont; lineGap: number 
 const aliased = new WeakSet<object>();
 
 /**
- * Prepara a face da Satoshi carregada, em memória (o arquivo da fonte não muda): sem o espaço entre linhas do hhea, como
- * no app (`line-gap-override: 0%`, styles/fonts/satoshi.css), e com os ALIASES no mapa de caracteres.
+ * Prepara a face da Amazon Ember carregada, em memória (o arquivo da fonte não muda): sem o espaço entre linhas do hhea, como
+ * no app (`line-gap-override: 0%`, styles/fonts/amazon-ember.css), e com os ALIASES no mapa de caracteres.
  */
 function prepareFace(doc: Doc) {
   const embedded = doc._font;
@@ -86,7 +86,7 @@ function prepareFace(doc: Doc) {
   cmap.lookup = (codePoint, variationSelector) => lookup(codePoint, variationSelector) || (ALIASES[codePoint] ? lookup(ALIASES[codePoint], variationSelector) : 0);
 }
 
-/** Divide o texto em trechos da Satoshi e da reserva, pelo que a fonte atual desenha. */
+/** Divide o texto em trechos da Amazon Ember e da reserva, pelo que a fonte atual desenha. */
 function splitByCoverage(text: string, font: FontkitFont): { text: string; fallback: boolean }[] {
   const parts: { text: string; fallback: boolean }[] = [];
   for (const char of text) {
@@ -100,8 +100,8 @@ function splitByCoverage(text: string, font: FontkitFont): { text: string; fallb
 }
 
 /**
- * Faz o documento trocar para a reserva só nos caracteres que a Satoshi não tem, em `text()` e `widthOfString()`: o
- * trecho sem cobertura sai na Roboto do mesmo peso e o resto continua na Satoshi, na mesma linha (`continued`).
+ * Faz o documento trocar para a reserva só nos caracteres que a Amazon Ember não tem, em `text()` e `widthOfString()`: o
+ * trecho sem cobertura sai na Roboto do mesmo peso e o resto continua na Amazon Ember, na mesma linha (`continued`).
  */
 function withFallback(doc: Doc) {
   const font = doc.font.bind(doc);
@@ -149,7 +149,7 @@ function withFallback(doc: Doc) {
   }) as typeof doc.widthOfString;
 }
 
-/** Registra a Satoshi (e a reserva) no documento; sem os arquivos, o PDFKit falha em vez de trocar de fonte. */
+/** Registra a Amazon Ember (e a reserva) no documento; sem os arquivos, o PDFKit falha em vez de trocar de fonte. */
 export function brandFonts(doc: PDFKit.PDFDocument): BrandFaces {
   for (const face of Object.keys(FILES) as (keyof typeof FILES)[]) {
     doc.registerFont(FACES[face], fontPath(face));
@@ -160,7 +160,7 @@ export function brandFonts(doc: PDFKit.PDFDocument): BrandFaces {
   return { regular: FACES.regular, italic: FACES.italic, semibold: FACES.semibold, semiboldItalic: FACES.semiboldItalic, heading: FACES.regular };
 }
 
-/** Gera um PDF com o PDFKit tendo a Satoshi como fonte padrão do documento e devolve o arquivo pronto. */
+/** Gera um PDF com o PDFKit tendo a Amazon Ember como fonte padrão do documento e devolve o arquivo pronto. */
 export function brandPdf(options: PDFKit.PDFDocumentOptions, draw: (doc: PDFKit.PDFDocument, F: BrandFaces) => void): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ ...options, font: fontPath('regular') });

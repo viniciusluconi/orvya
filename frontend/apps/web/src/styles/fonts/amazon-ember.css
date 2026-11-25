@@ -1,0 +1,30 @@
+/*
+ * Amazon Ember (Dalton Maag para a Amazon; uso no Orvya autorizado segundo o dono do produto, em 25/11/2026, nota em
+ * AmazonEmber-LEIA.txt), a fonte do app, do Portal do Cliente e do Super Admin, servida pelo próprio app (CSP font-src
+ * 'self'), com os arquivos oficiais do pacote da Amazon, sem alteração nem conversão: os WOFF2 dos webfonts e, para o
+ * Medium, que não tem WOFF2 no pacote, o TrueType. O regular da identidade é o 300: o peso 400 do CSS (`font-normal`,
+ * `normal` e o padrão do navegador) desenha com a Light, 500 com a Medium, 600 com a SemiBold e 700 com a Bold, todas
+ * com itálico.
+ *
+ * Métricas verticais iguais em todos os sistemas: os descritores repetem o ascendente e o descendente do hhea da Ember
+ * (973 e 224 em 1000 unidades), sem espaço entre linhas, e `line-height: normal` tem exatamente a altura do ascendente
+ * com o descendente. Os algarismos já são tabulares no desenho padrão. O que a Ember não desenha (○, ✓, setas e o
+ * espaço fino não separável) vem da fonte do sistema seguinte na pilha.
+ */
+@font-face { font-family: 'Amazon Ember'; src: url('./AmazonEmber_W_Lt.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; ascent-override: 97.3%; descent-override: 22.4%; line-gap-override: 0%; }
+@font-face { font-family: 'Amazon Ember'; src: url('./AmazonEmber_W_LtIt.woff2') format('woff2'); font-weight: 400; font-style: italic; font-display: swap; ascent-override: 97.3%; descent-override: 22.4%; line-gap-override: 0%; }
+@font-face { font-family: 'Amazon Ember'; src: url('./AmazonEmber-Md.ttf') format('truetype'); font-weight: 500; font-style: normal; font-display: swap; ascent-override: 97.3%; descent-override: 22.4%; line-gap-override: 0%; }
+@font-face { font-family: 'Amazon Ember'; src: url('./AmazonEmber-MdIt.ttf') format('truetype'); font-weight: 500; font-style: italic; font-display: swap; ascent-override: 97.3%; descent-override: 22.4%; line-gap-override: 0%; }
+@font-face { font-family: 'Amazon Ember'; src: url('./AmazonEmber_W_SBd.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: swap; ascent-override: 97.3%; descent-override: 22.4%; line-gap-override: 0%; }
+@font-face { font-family: 'Amazon Ember'; src: url('./AmazonEmber_W_SBdIt.woff2') format('woff2'); font-weight: 600; font-style: italic; font-display: swap; ascent-override: 97.3%; descent-override: 22.4%; line-gap-override: 0%; }
+@font-face { font-family: 'Amazon Ember'; src: url('./AmazonEmber_W_Bd.woff2') format('woff2'); font-weight: 700; font-style: normal; font-display: swap; ascent-override: 97.3%; descent-override: 22.4%; line-gap-override: 0%; }
+@font-face { font-family: 'Amazon Ember'; src: url('./AmazonEmber_W_BdIt.woff2') format('woff2'); font-weight: 700; font-style: italic; font-display: swap; ascent-override: 97.3%; descent-override: 22.4%; line-gap-override: 0%; }
+
+/*
+ * Itens do menu lateral em 400 de verdade (o arquivo Regular), decisão do dono em 25/11/2026: como o 400 da família
+ * acima desenha com a Light, os itens usam esta família própria (`.sidebar-nav-item` e os botões do menu, em
+ * styles/global.css), com o Regular no 400 e os mesmos arquivos dos outros pesos.
+ */
+@font-face { font-family: 'Amazon Ember Menu'; src: url('./AmazonEmber_W_Rg.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; ascent-override: 97.3%; descent-override: 22.4%; line-gap-override: 0%; }
+@font-face { font-family: 'Amazon Ember Menu'; src: url('./AmazonEmber-Md.ttf') format('truetype'); font-weight: 500; font-style: normal; font-display: swap; ascent-override: 97.3%; descent-override: 22.4%; line-gap-override: 0%; }
+@font-face { font-family: 'Amazon Ember Menu'; src: url('./AmazonEmber_W_SBd.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: swap; ascent-override: 97.3%; descent-override: 22.4%; line-gap-override: 0%; }
