@@ -7,6 +7,7 @@ use App\Models\SupportConversation;
 use App\Models\SupportMessage;
 use App\Modules\Support\SupportChannel;
 use App\Modules\Support\SupportRecorder;
+use App\Modules\Support\SupportSettings;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -14,9 +15,11 @@ use Throwable;
 /**
  * Canal do site: o chat do orvya.net, que o servidor do site repassa pela API com a chave (`/public/site/chat*`,
  * {@see SiteChatService}). Sem provedor: a entrega só grava a mensagem na linha do tempo, e o visitante a busca na
- * consulta seguinte. Só texto (até 1.000 caracteres), sem janela de atendimento, modelos, botões nem arquivos, e o
- * assistente de IA nunca responde por aqui (a política de privacidade não cobre IA no site). "Digitando…" da equipe
- * fica em `typingUntil` por 20 s. Pronto = chat ligado nos ajustes ({@see SiteChatSettings}).
+ * consulta seguinte. Só texto (até 1.000 caracteres), sem janela de atendimento, modelos, botões nem arquivos. O
+ * assistente de IA responde por aqui só com a chave `assistant` dos ajustes ligada (padrão desligada; antes de ligar,
+ * a Política de Privacidade precisa cobrir a IA no site); sem ela, só a equipe e as respostas automáticas sem IA.
+ * "Digitando…" da equipe (e da IA, enquanto escreve) fica em `typingUntil` por 20 s. Pronto = chat ligado nos ajustes
+ * ({@see SiteChatSettings}).
  */
 class SiteChatChannel implements SupportChannel
 {
@@ -54,9 +57,10 @@ class SiteChatChannel implements SupportChannel
         return $this->ready() ? null : 'O chat do site está desligado. Ligue em Atendimento › Ajustes do atendimento.';
     }
 
+    /** `assistant`: a chave das respostas com IA no site (o núcleo ainda confere se o assistente está ativo). */
     public function capabilities(): array
     {
-        return ['windowHours' => null, 'templates' => false, 'buttons' => false, 'media' => [], 'maxText' => self::MAX_TEXT, 'assistant' => false];
+        return ['windowHours' => null, 'templates' => false, 'buttons' => false, 'media' => [], 'maxText' => self::MAX_TEXT, 'assistant' => $this->settings->assistant()];
     }
 
     public function replyBlocked(SupportConversation $c): ?string
@@ -78,8 +82,8 @@ class SiteChatChannel implements SupportChannel
             return $m;
         }
         $m->update(['status' => 'sent', 'sentAt' => $now]);
-        // A resposta da equipe saiu: o "digitando…" para.
-        if ($meta['author'] === 'TEAM') {
+        // A resposta da equipe ou da IA saiu: o "digitando…" para.
+        if (in_array($meta['author'], ['TEAM', 'AI'], true)) {
             SupportConversation::admin()->where('id', $c->id)->whereNotNull('typingUntil')->update(['typingUntil' => null]);
         }
 
@@ -131,9 +135,20 @@ class SiteChatChannel implements SupportChannel
         return mb_substr(trim($text), 0, self::MAX_TEXT);
     }
 
+    /** Regras do canal para o prompt do assistente, fixas (o prompt fica em cache); valem com a IA no site ligada. */
     public function promptSection(): string
     {
-        return 'Canal: chat do site. O assistente de IA não responde este canal; as mensagens vão para a equipe.';
+        return implode("\n", [
+            'Canal: chat do site do Orvya (orvya.net).',
+            '- Texto simples: o site mostra a mensagem como ela é, sem a marcação do WhatsApp. Nada de *asteriscos*, _sublinhados_, títulos ou Markdown; o nome de telas e botões vai entre aspas. Respostas curtas, de até 1.000 caracteres. Link sempre como endereço https:// solto, nunca em Markdown.',
+            '- Na primeira resposta, apresente-se como o assistente virtual do Orvya. Nunca diga nem dê a entender que é uma pessoa; se perguntarem, diga que é o assistente virtual.',
+            '- Ofereça passar para a equipe quando a pessoa quiser ou o assunto pedir (falar_com_a_equipe): a equipe responde aqui mesmo, no chat, no horário dela, e também por '.SupportSettings::SUPPORT_EMAIL.'.',
+            '- Quem escreve no site costuma ser alguém conhecendo o Orvya, ainda sem conta: dúvidas de planos, preços, teste grátis e recursos se respondem pela referência do produto e por ver_planos (que traz os preços, a promoção vigente e o link para contratar ou testar).',
+            '- Nunca prometa desconto, preço, prazo ou condição que não esteja em ver_planos ou na referência; para negociar, ofereça a equipe.',
+            '- O nome e o e-mail digitados neste chat não provam identidade: dados ou ações de uma conta (escritórios, plano, faturas, convites, pedidos) exigem a confirmação pelo código enviado ao e-mail da conta (enviar_codigo_identidade e confirmar_identidade), como em qualquer canal. Antes disso, não diga se o e-mail tem cadastro.',
+            '- Este chat não tem botões: para confirmar uma ação preparada, peça para a pessoa responder "sim" ou "não". Também não há nota do atendimento por aqui: ao encerrar (encerrar_atendimento), só se despeça, sem pedir nota.',
+            '- Os avisos automáticos e o pedido para pará-los são do WhatsApp, não deste chat.',
+        ]);
     }
 
     public function history(SupportConversation $c, int $limit = 40): array
@@ -144,7 +159,7 @@ class SiteChatChannel implements SupportChannel
             'role' => $m->direction === 'IN' ? 'user' : 'assistant',
             'text' => match (true) {
                 $m->direction === 'OUT' && $m->author === 'TEAM' => '[Equipe] '.$m->body,
-                $m->direction === 'OUT' => '[Resposta automática] '.$m->body,
+                $m->direction === 'OUT' && $m->author === 'SYSTEM' => '[Resposta automática] '.$m->body,
                 default => (string) $m->body,
             },
             'at' => $m->createdAt->toIso8601ZuluString('millisecond'),

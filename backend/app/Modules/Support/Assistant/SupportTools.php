@@ -25,6 +25,7 @@ use App\Modules\Support\SupportConversationsService;
 use App\Modules\Support\SupportEvents;
 use App\Modules\Support\SupportNotifier;
 use App\Modules\Support\SupportSettings;
+use App\Modules\Support\SupportTemplateChannel;
 use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -528,7 +529,7 @@ class SupportTools
             $summary = $kind['label'].($tenantName ? " ({$tenantName})" : '').($detalhes !== '' ? ': '.mb_substr($detalhes, 0, 200) : '');
             $this->prepared = $this->actions->prepare($this->c, $user, $tenantId, 'register_request', $pedido, $summary, $channel);
 
-            return ['estado' => 'aguardando confirmação', 'resumo' => $summary, 'como_confirmar' => 'Botão Confirmar (ou responder "sim") em até '.SupportActionsService::TTL_MINUTES.' minutos. Quem executa o pedido é a equipe.'];
+            return ['estado' => 'aguardando confirmação', 'resumo' => $summary, 'como_confirmar' => $this->howToConfirm().' Quem executa o pedido é a equipe.'];
         }
         [$tenant] = $this->office($user, $officeRef);
         $ctx = SupportActionsService::member($tenant->id, $user->id)[1] ?? null;
@@ -548,7 +549,7 @@ class SupportTools
             $first = Str::of((string) ($m->inviteName ?: $m->user?->name))->explode(' ')->first() ?: 'convidado';
             $this->prepared = $this->actions->prepare($this->c, $user, $tenant->id, 'resend_invite', $m->id, "Reenviar o convite de {$first} para {$tenant->name}", $channel);
 
-            return ['estado' => 'aguardando confirmação', 'resumo' => $this->prepared->summary, 'como_confirmar' => 'Botão Confirmar (ou responder "sim") em até '.SupportActionsService::TTL_MINUTES.' minutos.'];
+            return ['estado' => 'aguardando confirmação', 'resumo' => $this->prepared->summary, 'como_confirmar' => $this->howToConfirm()];
         }
         if ($tipo === 'segunda_via_fatura') {
             if (! $ctx || ! Permissions::can($ctx, 'plan.manage')) {
@@ -562,17 +563,35 @@ class SupportTools
             $summary = 'Enviar a segunda via da fatura de '.Money::formatBRL((string) $inv->value).' (vence '.Carbon::parse($inv->dueDate)->timezone(AssistantUsage::TZ)->format('d/m/Y').') ao e-mail de cobrança de '.$tenant->name;
             $this->prepared = $this->actions->prepare($this->c, $user, $tenant->id, 'invoice_copy', $inv->id, $summary, $channel);
 
-            return ['estado' => 'aguardando confirmação', 'resumo' => $summary, 'como_confirmar' => 'Botão Confirmar (ou responder "sim") em até '.SupportActionsService::TTL_MINUTES.' minutos.'];
+            return ['estado' => 'aguardando confirmação', 'resumo' => $summary, 'como_confirmar' => $this->howToConfirm()];
         }
 
         throw new RuntimeException('Tipo de ação desconhecido. Use reenviar_convite, segunda_via_fatura ou registrar_pedido.');
     }
 
-    /** @return array<string, mixed> */
+    /** Como a pessoa confirma a ação preparada: pelo botão, onde o canal tem botões, ou respondendo "sim". */
+    protected function howToConfirm(): string
+    {
+        $minutes = SupportActionsService::TTL_MINUTES;
+
+        return $this->conversations->channel($this->c)->capabilities()['buttons']
+            ? "Botão Confirmar (ou responder \"sim\") em até {$minutes} minutos."
+            : "Responder \"sim\" para confirmar (ou \"não\" para cancelar) em até {$minutes} minutos: este canal não tem botões.";
+    }
+
+    /**
+     * Encerra o atendimento. Onde o canal tem botões, a resposta sai com a lista de notas; no canal sem botões (o chat
+     * do site), não há nota nesta versão: só a despedida.
+     *
+     * @return array<string, mixed>
+     */
     protected function closing(): array
     {
         $this->c->refresh();
         $this->conversations->close($this->c, 'resolvido');
+        if (! $this->conversations->channel($this->c)->capabilities()['buttons']) {
+            return ['estado' => 'atendimento encerrado', 'observacao' => 'Neste canal não há nota do atendimento: despeça-se em uma frase, sem pedir nota.'];
+        }
         $this->conversations->requestRating($this->c);
         $this->closing = true;
 
@@ -582,6 +601,10 @@ class SupportTools
     /** @return array<string, mixed> */
     protected function stopNotices(string $scope): array
     {
+        // Os avisos automáticos saem só pelo canal com modelos (o WhatsApp): no chat do site não há o que parar.
+        if (! $this->conversations->channel($this->c) instanceof SupportTemplateChannel) {
+            throw new RuntimeException('Neste canal não há avisos automáticos: eles saem só pelo WhatsApp do Orvya, para quem aceitou no aplicativo. Para parar de recebê-los, a pessoa usa Meu perfil › Notificações, no aplicativo, ou responde PARAR no WhatsApp.');
+        }
         $marketingOnly = $scope !== 'todos';
         $changed = app(OutreachService::class)->optOut($this->c, $marketingOnly);
         $this->events->log($this->c, 'support.optout', ['escopo' => $marketingOnly ? 'MARKETING' : 'ALL']);

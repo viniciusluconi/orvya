@@ -110,10 +110,13 @@ class SupportTimelineService
         $assignee = $c->assignedToId ? ($context['assignees'][$c->assignedToId] ?? null) : null;
         $office = $memberships->where('isCustomerPortal', false)->map(static fn ($m) => $m->tenant?->name)->filter()->values()->all();
         $portal = $memberships->where('isCustomerPortal', true)->map(static fn ($m) => $m->tenant?->name)->filter()->values()->all();
+        $capabilities = $this->capabilities($c);
 
         return [
             'id' => $c->id,
             'channel' => $c->channel,
+            // O assistente de IA pode responder neste canal (no site, só com a IA ligada nos ajustes do chat).
+            'assistant' => (bool) ($capabilities['assistant'] ?? true),
             'title' => $contact ? SupportContactsService::title($contact, $user) : 'Contato',
             'phone' => $contact?->phone ? Phone::formatE164($contact->phone) : null,
             'username' => $contact?->username,
@@ -126,7 +129,7 @@ class SupportTimelineService
             'mode' => $c->mode,
             'waiting' => $c->mode === 'HUMAN' && ! $c->assignedToId,
             'assignee' => $assignee ? ['id' => $assignee->id, 'name' => $assignee->name] : null,
-            'windowOpen' => $this->windowOpen($c),
+            'windowOpen' => $this->windowOpen($c, $capabilities['windowHours'] ?? null),
             'verified' => $this->verified($c),
             'tenants' => $office,
             // Quem é só cliente do portal de um escritório aparece como tal (é cliente do escritório, não do Orvya).
@@ -137,15 +140,14 @@ class SupportTimelineService
         ];
     }
 
-    private function windowHours(SupportConversation $c): ?int
+    /** @return array<string, mixed>|null o que o canal da conversa sabe fazer (null: canal não registrado) */
+    private function capabilities(SupportConversation $c): ?array
     {
-        return $this->channels->has($c->channel) ? $this->channels->get($c->channel)->capabilities()['windowHours'] : null;
+        return $this->channels->has($c->channel) ? $this->channels->get($c->channel)->capabilities() : null;
     }
 
-    private function windowOpen(SupportConversation $c): bool
+    private function windowOpen(SupportConversation $c, ?int $hours): bool
     {
-        $hours = $this->windowHours($c);
-
         return $hours === null ? true : (bool) $c->lastInboundAt?->copy()->addHours($hours)->isFuture();
     }
 

@@ -285,7 +285,10 @@ class SupportController extends Controller
         return ['replies' => $this->settings->saveQuickReplies($input['replies'], Ctx::userId())];
     }
 
-    /** Ajustes: horário da equipe em texto, retenção e chat do site (ligado, dias, horário e se está no horário agora). */
+    /**
+     * Ajustes: horário da equipe em texto, retenção e chat do site (ligado, agenda, IA no site, se está no horário agora
+     * e se o assistente de IA está ativo, que a IA no site também exige).
+     */
     #[RequirePlatform('platform.read')]
     public function settingsView()
     {
@@ -293,7 +296,7 @@ class SupportController extends Controller
 
         return [
             'hours' => $this->settings->hours(), 'defaultHours' => SupportSettings::DEFAULT_HOURS, 'retentionDays' => $this->settings->retentionDays(), 'supportEmail' => SupportSettings::SUPPORT_EMAIL,
-            'siteChat' => $site->get() + ['online' => $site->online()],
+            'siteChat' => $site->get() + ['online' => $site->online(), 'assistantActive' => $this->assistant->active()],
         ];
     }
 

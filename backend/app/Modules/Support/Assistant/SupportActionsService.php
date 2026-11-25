@@ -18,6 +18,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Modules\Office\MembersService;
 use App\Modules\Subscription\InvoicesAdminService;
+use App\Modules\Support\Site\SiteChatChannel;
 use App\Modules\Support\SupportEvents;
 use App\Modules\Support\SupportNotifier;
 use Illuminate\Support\Carbon;
@@ -266,7 +267,7 @@ final class SupportActionsService
             'subject' => 'Pedido registrado no atendimento do Orvya ('.$protocol.')',
             'template' => 'support.request',
             'html' => MailTemplates::mailTemplate('support.request', 'Recebemos o seu pedido',
-                '<p>O seu pedido foi registrado no atendimento do Orvya pelo WhatsApp. A equipe confere e responde por aqui ou por e-mail.</p>'
+                '<p>O seu pedido foi registrado no atendimento do Orvya '.($c->channel === SiteChatChannel::KEY ? 'pelo chat do site. A equipe confere e responde no chat ou por e-mail.' : 'pelo WhatsApp. A equipe confere e responde por aqui ou por e-mail.').'</p>'
                 .MailTemplates::mailDetails($rows)
                 .'<p>Guarde o número do protocolo. Se não foi você que fez este pedido, responda a este e-mail ou escreva para suporte@orvya.net.</p>'),
         ]);

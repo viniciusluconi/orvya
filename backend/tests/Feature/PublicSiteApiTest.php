@@ -112,7 +112,7 @@ class PublicSiteApiTest extends TestCase
         ], $body['links']);
         $this->assertSame(['oabPreview' => false], $body['tools']);
         // Chat do site: desligado por padrão, com o horário da equipe em texto (o resto dele está em SupportSiteChatTest).
-        $this->assertSame(['enabled' => false, 'hours' => app(SupportSettings::class)->hours()], $body['chat']);
+        $this->assertSame(['enabled' => false, 'hours' => app(SupportSettings::class)->hours(), 'assistant' => false], $body['chat']);
 
         // O mesmo catálogo de GET /plans.
         $plans = AcessoAgent::guest($this)->get('/plans')->assertOk()->json();

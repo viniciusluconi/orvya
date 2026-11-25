@@ -32,8 +32,8 @@ interface SupportChannel
     public function unavailableReason(): ?string;
 
     /**
-     * `assistant`: o assistente de IA pode responder neste canal (no site, não: lá só a equipe e as respostas
-     * automáticas sem IA).
+     * `assistant`: o assistente de IA pode responder neste canal (no site, só com a chave dos ajustes ligada; sem ela,
+     * lá só a equipe e as respostas automáticas sem IA).
      *
      * @return array{windowHours: int|null, templates: bool, buttons: bool, media: array<string, array{label: string, maxMb: int, accept: string}>, maxText: int, assistant: bool}
      */

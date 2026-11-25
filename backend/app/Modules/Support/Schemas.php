@@ -83,7 +83,7 @@ final class Schemas
         ]);
     }
 
-    /** Ajustes do atendimento: o horário da equipe em texto e, com `siteChat`, o chat do site (ligado, dias, horário). */
+    /** Ajustes do atendimento: o horário da equipe em texto e, com `siteChat`, o chat do site (ligado, agenda e IA). */
     public static function settings(): Schema
     {
         $day = 'Use dias de 1 (segunda) a 7 (domingo).';
@@ -96,6 +96,8 @@ final class Schemas
                 'start' => Z::string()->regex(SiteChatSettings::TIME, 'Use o horário no formato 09:00.')->optional(),
                 'end' => Z::string()->regex(SiteChatSettings::TIME, 'Use o horário no formato 18:00.')->optional(),
                 'timezone' => Z::string()->refine(static fn ($tz) => in_array($tz, DateTimeZone::listIdentifiers(), true), 'Fuso horário desconhecido.')->optional(),
+                // Respostas com IA no site (o assistente do Atendimento), desligadas por padrão.
+                'assistant' => Z::boolean()->optional(),
             ])->refine(static fn ($v) => ! isset($v['start'], $v['end']) || $v['end'] > $v['start'], ['path' => ['end'], 'message' => 'O fim do horário precisa ser depois do começo.'])->optional(),
         ]);
     }

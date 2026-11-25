@@ -10,7 +10,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * O que o site externo precisa do Orvya numa chamada só: marca, endereços, catálogo de planos, ferramentas ligadas e o
- * chat do site (ligado e o horário da equipe em texto; se a equipe está no horário agora vem de
+ * chat do site (ligado, o horário da equipe em texto e se a IA responde; se a equipe está no horário agora vem de
  * `/public/site/chat/status`, fora do cache).
  */
 class PublicSiteService
@@ -55,7 +55,8 @@ class PublicSiteService
             // O mesmo catálogo de GET /plans.
             'plans' => $this->plans->publicList(),
             'tools' => ['oabPreview' => $this->oabPreview->config()['oabPreviewEnabled']],
-            'chat' => ['enabled' => $this->siteChat->enabled(), 'hours' => $this->support->hours()],
+            // `assistant`: a IA responde o chat agora (a chave do site e o assistente ligado, pronto e dentro do teto).
+            'chat' => ['enabled' => $this->siteChat->enabled(), 'hours' => $this->support->hours(), 'assistant' => $this->siteChat->assistantActive()],
         ];
     }
 }

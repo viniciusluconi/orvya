@@ -10,6 +10,7 @@ use App\Models\SupportContact;
 use App\Models\SupportConversation;
 use App\Models\SupportVerification;
 use App\Models\User;
+use App\Modules\Support\Site\SiteChatChannel;
 use App\Modules\Support\SupportEvents;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -112,12 +113,14 @@ final class SupportVerificationService
         ]);
         try {
             $phone = Phone::maskE164((string) (SupportContact::admin()->where('id', $c->contactId)->value('phone') ?? ''));
+            // O canal da conversa: o WhatsApp (com o celular mascarado) ou o chat do site.
+            $via = $c->channel === SiteChatChannel::KEY ? 'pelo chat do site' : 'pelo WhatsApp'.($phone !== '' ? ' (celular '.MailTemplates::escapeHtml($phone).')' : '');
             $this->mail->send([
                 'to' => $user->email,
                 'subject' => 'Código para o atendimento do Orvya',
                 'template' => 'support.identity-code',
                 'html' => MailTemplates::mailTemplate('support.identity-code', 'Confirme que é você',
-                    '<p>Para confirmar a sua identidade no atendimento do Orvya pelo WhatsApp'.($phone !== '' ? ' (celular '.MailTemplates::escapeHtml($phone).')' : '').', informe este código na conversa:</p>'
+                    '<p>Para confirmar a sua identidade no atendimento do Orvya '.$via.', informe este código na conversa:</p>'
                     .MailTemplates::mailCode($code)
                     .'<p>O código vale <strong>'.self::TTL_MINUTES.' minutos</strong> e só pode ser usado uma vez. A equipe do Orvya nunca pede a sua senha.</p>'
                     .'<p>Se não foi você que pediu, ignore esta mensagem: sem o código, ninguém vê os dados da sua conta.</p>'),

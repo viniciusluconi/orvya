@@ -22,14 +22,14 @@ use Throwable;
  * Chat do site do lado do app, chamado pelo servidor do site (rotas `/public/site/chat*`, com a chave do site e o IP
  * do visitante repassado por ele). O visitante começa a conversa com nome (opcional), e-mail, a mensagem e a prova de
  * trabalho (desafio anti-robô do próprio servidor); recebe um token que só sai nessa resposta e com ele consulta as
- * mensagens novas e envia as próximas. A conversa entra pelo núcleo do atendimento, como as do WhatsApp: fila
- * "Aguardando a equipe", aviso por e-mail à equipe e as respostas automáticas sem IA; o assistente de IA nunca
- * responde o site.
+ * mensagens novas e envia as próximas. A conversa entra pelo núcleo do atendimento, como as do WhatsApp: com as
+ * respostas com IA no site ligadas (e o assistente ativo), quem responde primeiro é o assistente virtual; sem elas,
+ * fila "Aguardando a equipe", aviso por e-mail à equipe e as respostas automáticas sem IA.
  *
- * Guardado: o contato (nome e e-mail informados, sem ligar a usuário do Orvya: o e-mail não prova identidade), a
- * conversa com o sha256 do token e a página em que ela começou (só o caminho) e as mensagens. Não guarda IP, navegador,
- * UTM nem identificador de clique; o IP só conta os limites no Redis (até um dia) e a presença do visitante é uma
- * chave no Redis que vence em 2 min.
+ * Guardado: o contato (nome e e-mail informados, sem ligar a usuário do Orvya: o e-mail não prova identidade; só a
+ * confirmação pelo código no e-mail da conta, com a IA, liga o contato), a conversa com o sha256 do token e a página
+ * em que ela começou (só o caminho) e as mensagens. Não guarda IP, navegador, UTM nem identificador de clique; o IP
+ * só conta os limites no Redis (até um dia) e a presença do visitante é uma chave no Redis que vence em 2 min.
  */
 class SiteChatService
 {
@@ -55,10 +55,15 @@ class SiteChatService
         private RateLimitService $rate,
     ) {}
 
-    /** @return array{enabled: bool, online: bool, hours: string} sempre, mesmo desligado */
+    /**
+     * Sempre, mesmo desligado. `assistant`: a IA responde agora (chave do site ligada e o assistente ligado, pronto e
+     * dentro do teto do dia).
+     *
+     * @return array{enabled: bool, online: bool, hours: string, assistant: bool}
+     */
     public function status(): array
     {
-        return ['enabled' => $this->settings->enabled(), 'online' => $this->settings->online(), 'hours' => $this->support->hours()];
+        return ['enabled' => $this->settings->enabled(), 'online' => $this->settings->online(), 'hours' => $this->support->hours(), 'assistant' => $this->settings->assistantActive()];
     }
 
     public function assertEnabled(): void
@@ -312,13 +317,22 @@ class SiteChatService
             ->orderBy('seq')->limit(self::PAGE)->get(['id', 'seq', 'direction', 'author', 'body', 'status', 'createdAt'])->all();
     }
 
-    /** @return array{id: string, seq: int, author: string, text: string, at: string} sem quem da equipe respondeu */
+    /**
+     * Mensagem para o site: VISITOR (o visitante), TEAM (a equipe, sem o nome de quem respondeu), ASSISTANT (o
+     * assistente virtual) ou SYSTEM (as respostas automáticas).
+     *
+     * @return array{id: string, seq: int, author: string, text: string, at: string}
+     */
     public static function message(SupportMessage $m): array
     {
         return [
             'id' => $m->id,
             'seq' => (int) $m->seq,
-            'author' => $m->direction === 'IN' ? 'VISITOR' : ($m->author === 'TEAM' ? 'TEAM' : 'SYSTEM'),
+            'author' => $m->direction === 'IN' ? 'VISITOR' : match ($m->author) {
+                'TEAM' => 'TEAM',
+                'AI' => 'ASSISTANT',
+                default => 'SYSTEM',
+            },
             'text' => (string) $m->body,
             'at' => $m->createdAt->toIso8601ZuluString('millisecond'),
         ];

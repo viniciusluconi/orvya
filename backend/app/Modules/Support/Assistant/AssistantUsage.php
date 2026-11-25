@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\SupportAiCall;
 use App\Models\SupportConversation;
 use App\Modules\Support\Site\SiteChatChannel;
+use App\Modules\Support\Site\SiteChatSettings;
 use App\Modules\Support\SupportEvents;
 use Illuminate\Support\Carbon;
 
@@ -127,10 +128,11 @@ final class AssistantUsage
         $cost = round((float) (clone $calls)->sum('costUsd'), 4);
         $prompt = $sum('inputTokens') + $sum('cacheReadTokens') + $sum('cacheWriteTokens');
 
-        // O chat do site não tem o assistente: as conversas dele ficam fora dos números do painel.
-        $site = SupportConversation::admin()->where('channel', SiteChatChannel::KEY)->select('id');
+        // Com a IA no site desligada, o chat do site é atendido só pela equipe: as conversas dele ficam fora dos números
+        // do painel. Com ela ligada, contam como as do WhatsApp (o custo das chamadas já conta os dois canais).
+        $site = app(SiteChatSettings::class)->assistant() ? null : SupportConversation::admin()->where('channel', SiteChatChannel::KEY)->select('id');
         $events = static fn (string $action) => AuditLog::admin()->where('entity', SupportEvents::ENTITY)->where('action', $action)->where('createdAt', '>=', $since)
-            ->whereNotIn('entityId', $site)->get(['after', 'entityId', 'createdAt']);
+            ->when($site, static fn ($q) => $q->whereNotIn('entityId', $site))->get(['after', 'entityId', 'createdAt']);
         $closed = $events('support.closed');
         $reasons = $closed->map(static fn (AuditLog $l) => is_array($l->after) ? ($l->after['motivo'] ?? null) : null);
         $withoutTeam = $closed->filter(static fn (AuditLog $l) => is_array($l->after) && ($l->after['semEquipe'] ?? false) === true)->count();
