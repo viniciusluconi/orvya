@@ -2,7 +2,7 @@ import { collectCursorResults, runIdBatches } from '@/lib/bulkSelection';
 import { useAllResultsSelection } from '@/lib/useAllResultsSelection';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
-import { SearchField, COLUMN_WIDTH, ModalActions } from '@orvya/ui';
+import { SearchField, COLUMN_WIDTH, CopyButton, ModalActions } from '@orvya/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { usePagedQuery } from '@/lib/usePagedQuery';
@@ -480,17 +480,6 @@ export default function MattersListPage() {
   // Número e partes na primeira coluna; classe e assunto em duas linhas, juízo e último andamento.
   const columns: Column<MatterListItem>[] = [
     {
-      key: 'monitor',
-      header: <span className="sr-only">Monitoramento</span>,
-      label: 'Monitoramento',
-      width: 32,
-      render: (m) => (
-        <span className="inline-flex size-8 cursor-default items-center justify-center" onClick={(event) => event.stopPropagation()}>
-          <MonitorIcon monitored={m.isMonitored} status={m.monitorStatus} />
-        </span>
-      ),
-    },
-    {
       key: 'title',
       header: 'Processo',
       sortable: true,
@@ -505,13 +494,29 @@ export default function MattersListPage() {
                   <span className="sr-only">Importante</span>
                 </span>
               )}
-              {/* Link de verdade: abre em outra aba com o botão do meio ou Ctrl+clique. */}
-              <Link
-                to={`/app/matters/${m.id}`}
-                className="font-normal whitespace-nowrap text-foreground tabular-nums no-underline underline-offset-2 hover:text-foreground hover:underline"
-              >
-                {m.cnjNumber ? formatCnj(m.cnjNumber) : `Ficha ${m.recordNumber}`}
-              </Link>
+              {/* Link de verdade: abre em outra aba com o botão do meio ou Ctrl+clique. Número do processo em 500, com o
+                  botão de copiar e o vínculo com o tribunal à direita, os dois com 14 px. */}
+              <span className="inline-flex items-center gap-1.5">
+                <Link
+                  to={`/app/matters/${m.id}`}
+                  className="font-medium whitespace-nowrap text-foreground tabular-nums no-underline underline-offset-2 hover:text-foreground hover:underline"
+                >
+                  {m.cnjNumber ? formatCnj(m.cnjNumber) : `Ficha ${m.recordNumber}`}
+                </Link>
+                {m.cnjNumber && (
+                  <CopyButton
+                    iconOnly
+                    size="inline"
+                    text={formatCnj(m.cnjNumber)}
+                    label="Copiar número do processo"
+                    message="Número do processo copiado."
+                    className="relative size-3.5 text-muted-foreground hover:text-foreground after:absolute after:-inset-1.5 after:content-[''] [&_:is(svg,[data-symbol])]:size-3.5!"
+                  />
+                )}
+                <span className="inline-flex cursor-default" onClick={(event) => event.stopPropagation()}>
+                  <MonitorIcon monitored={m.isMonitored} status={m.monitorStatus} iconClassName="size-3.5" />
+                </span>
+              </span>
               {m.status === 'CLOSED' && <Badge>Encerrado</Badge>}
             </span>
             <span className="text-sm text-muted-foreground"><MatterSides title={m.title} /></span>
@@ -722,9 +727,8 @@ export default function MattersListPage() {
             ]}
           />
 
-          {/* Colunas estreitas só na tabela (lg+): no modo cartão do celular as células mantêm o recuo padrão. As linhas
-              usam o respiro de 16 px das listas do Astrea, como as demais tabelas. */}
-          <div className="lg:[&_th:has([role=checkbox])]:w-7 lg:[&_th:has([role=checkbox])]:px-1 lg:[&_td:has([role=checkbox])]:w-7 lg:[&_td:has([role=checkbox])]:px-1 lg:[&_td[data-label=Monitoramento]]:px-0">
+          {/* Checkbox com o mesmo recuo da borda das demais listas (como Contatos), pelo padrão da tabela compartilhada. */}
+          <div>
           <Table
             caption="Processos"
             columns={columns}
