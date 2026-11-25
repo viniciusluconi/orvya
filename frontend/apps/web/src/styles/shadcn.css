@@ -397,6 +397,8 @@
   --radius-control-sm: var(--identity-radius-control);
   --radius-control-md: var(--identity-radius-control);
   --radius-control-lg: var(--identity-radius-control);
+  /* Menus, listas, popovers e filtros abertos: 4 px nos quatro cantos, como os menus compactos do Astrea. */
+  --radius-floating: var(--identity-radius-floating);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);

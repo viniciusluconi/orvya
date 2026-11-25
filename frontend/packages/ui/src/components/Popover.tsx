@@ -250,7 +250,7 @@ export function Dropdown({
         ref={setMenu}
         align={align}
         collisionPadding={8}
-        className={cn(LAYER, 'min-w-[var(--size-popover-min-w)] max-w-[calc(100vw-var(--space-5))]')}
+        className={cn(LAYER, 'max-w-[calc(100vw-var(--space-5))]')}
         onCloseAutoFocus={(e) => {
           // A ação do item já levou o foco a outro lugar (ex.: um modal): não o devolve ao gatilho.
           const active = document.activeElement;

@@ -32,7 +32,7 @@ export function SelectContent({ children, className, viewport = true, ...props }
     <Primitive.Portal>
       <FloatingPanel className={cn('z-50 max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) overflow-hidden', className)}>
         <Primitive.Content data-slot="select-content" position="popper" sideOffset={4} collisionPadding={8} {...props}>
-          {viewport ? <Primitive.Viewport className="p-1">{children}</Primitive.Viewport> : children}
+          {viewport ? <Primitive.Viewport className="py-[5px]">{children}</Primitive.Viewport> : children}
         </Primitive.Content>
       </FloatingPanel>
     </Primitive.Portal>
@@ -42,10 +42,10 @@ export function SelectContent({ children, className, viewport = true, ...props }
 export function SelectItem({ children, className, ...props }: ComponentProps<typeof Primitive.Item>) {
   return (
     <Primitive.Item data-slot="select-item"
-      className={cn('relative flex min-h-8 cursor-pointer items-center rounded-none py-1.5 pr-8 pl-3 text-left text-sm outline-none select-none focus:bg-muted focus:text-foreground data-disabled:pointer-events-none data-disabled:opacity-50', className)}
+      className={cn('relative flex min-h-[22px] cursor-pointer items-center rounded-none py-[3px] pr-8 pl-2.5 text-left text-[13px] leading-4 outline-none select-none focus:bg-muted focus:text-foreground data-disabled:pointer-events-none data-disabled:opacity-50', className)}
       {...props}>
       <Primitive.ItemText>{children}</Primitive.ItemText>
-      <Primitive.ItemIndicator className="absolute right-2"><CheckIcon size="xs" /></Primitive.ItemIndicator>
+      <Primitive.ItemIndicator className="absolute right-2.5"><CheckIcon size="xs" /></Primitive.ItemIndicator>
     </Primitive.Item>
   );
 }

@@ -263,21 +263,21 @@
   box-shadow: none !important;
 }
 
-/* Listas e dropdowns, como o autocomplete do Astrea: painel branco com borda fina e sombra suave, opções de 32 px sem
-   divisórias, com o texto alinhado ao dos campos (10 px), sempre à esquerda, e a opção ativa ou selecionada em cinza
-   claro (--muted), na cor do texto. */
+/* Listas e dropdowns, como os menus compactos do Astrea: painel branco com borda fina, 4 px de raio e sombra curta,
+   5 px acima e abaixo, opções de 22 px sem divisórias, com texto de 13 px alinhado ao dos campos (10 px), sempre à
+   esquerda, e a opção ativa ou selecionada em cinza claro (--muted), na cor do texto. */
 [data-field-options] { border-radius: 0; padding: 0; }
 .field-options-list,
 [data-field-options] [data-slot='command-list'] {
   max-height: min(200px, var(--radix-popover-content-available-height, 200px));
-  overflow-y: auto; padding: var(--space-1) 0; scrollbar-width: thin;
+  overflow-y: auto; padding: 5px 0; scrollbar-width: thin;
 }
 [data-field-options] [data-slot='command-list']::-webkit-scrollbar,
 .field-options-list::-webkit-scrollbar { display: block; width: 6px; height: 6px; }
 .field-option,
 [data-field-options] [data-slot='command-item'] {
-  display: flex; align-items: center; justify-content: flex-start; min-height: 2rem; padding: var(--space-compact) var(--space-control);
-  border: 0; border-radius: 0; font-size: var(--text-sm); text-align: left;
+  display: flex; align-items: center; justify-content: flex-start; min-height: 22px; padding: 3px var(--space-control);
+  border: 0; border-radius: 0; font-size: 13px; line-height: 16px; text-align: left;
   font-weight: normal; cursor: pointer;
 }
 /* Cadastro permanece a última ação da lista; ativo, ganha o mesmo cinza das demais opções. */
@@ -387,14 +387,14 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
 /* A lista dos campos abre logo abaixo (ou acima) do campo, como os demais dropdowns: borda fina e sombra suave. */
 [data-slot='popover-content'][data-field-panel] {
   border: 1px solid var(--divider);
-  border-radius: var(--identity-radius-control);
+  border-radius: var(--identity-radius-floating);
   outline: none;
   box-shadow: var(--shadow-floating);
 }
 /* O Select posiciona a busca sobre o gatilho e a lista logo abaixo, no mesmo painel. */
 [data-searchable-select] [data-field-panel] {
   border: 1px solid var(--divider);
-  border-radius: var(--identity-radius-control);
+  border-radius: var(--identity-radius-floating);
   box-shadow: var(--shadow-floating);
 }
 [data-searchable-select] [data-slot='select-editor'] > [data-field-frame] { height: 100%; }
@@ -431,15 +431,16 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
 
 /* Ícone e texto mantêm o mesmo espaçamento em todos os botões do app, e todos ficam em semibold (600; os com fundo, logo
    abaixo, em 700), inclusive os de texto (link e ghost) e as opções de grupos (página atual, mês, alternâncias). Os links dentro de frases e listas
-   (`size="inline"`) seguem o peso do texto em volta. */
-[data-slot='button'] { column-gap: 4px; font-weight: 600; }
-[data-slot='button'][data-size='inline'] { font-weight: inherit; }
-/* Botões com fundo (primário, outline, secundário, filtro e destrutivo), como no Astrea: 11 px em negrito (700, que a
+   (`size="inline"`) seguem o peso do texto em volta. Os gatilhos de menu, popover e dica do Radix trocam o `data-slot`
+   do botão pelo deles: a classe `group/button` da base do Button os mantém nestas regras. */
+:is([data-slot='button'], .group\/button) { column-gap: 4px; font-weight: 600; }
+:is([data-slot='button'], .group\/button)[data-size='inline'] { font-weight: inherit; }
+/* Botões com fundo (primário, outline, secundário, filtro e destrutivo) e o "Cancelar" dos modais, como no Astrea: 11 px em negrito (700, que a
    Satoshi variável desenha no próprio 700), caixa alta e 0,7 px entre as letras, em todos os tamanhos com texto. Opções que
    marcam um estado dentro de um grupo (página atual, mês escolhido, alternâncias com `aria-pressed`) seguem o texto
    das opções vizinhas. Os gatilhos de menu, popover e dica do Radix trocam o `data-slot` do botão pelo deles: a classe
    `group/button` da base do Button continua identificando o botão. */
-:is([data-slot='button'], .group\/button):is([data-variant='default'], [data-variant='outline'], [data-variant='secondary'], [data-variant='filter'], [data-variant='destructive']):not([data-size^='icon'], [data-size='inline'], [aria-pressed], [aria-current]) {
+:is([data-slot='button'], .group\/button):is([data-variant='default'], [data-variant='outline'], [data-variant='secondary'], [data-variant='filter'], [data-variant='destructive'], [data-variant='cancel']):not([data-size^='icon'], [data-size='inline'], [aria-pressed], [aria-current]) {
   font-size: 0.6875rem;
   line-height: 1;
   font-weight: 700;
@@ -480,8 +481,8 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
   border-radius: var(--radius);
   overflow: hidden;
 }
-/* Chevrons usam apenas o gap do botão, sem margem extra ou automática. */
-[data-slot='button'] > :is([data-symbol='keyboard_arrow_down'], [data-symbol='keyboard_arrow_up'], [data-symbol='chevron_left'], [data-symbol='chevron_right']) {
+/* Chevrons usam apenas o gap do botão, sem margem extra ou automática, também nos gatilhos de menu e popover. */
+:is([data-slot='button'], .group\/button) > :is([data-symbol='keyboard_arrow_down'], [data-symbol='keyboard_arrow_up'], [data-symbol='chevron_left'], [data-symbol='chevron_right']) {
   margin-inline: 0;
 }
 
