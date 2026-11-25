@@ -110,10 +110,10 @@ function SheetContent({
           <SheetPrimitive.Close data-slot="sheet-close" asChild>
             <Button
               variant="ghost"
-              className={cn(closeButtonClass, "absolute top-[22px] right-[22px]")}
+              className={cn(closeButtonClass, "absolute top-[20px] right-[20px]")}
               size="icon-sm"
             >
-              <XIcon className="size-5!" />
+              <XIcon className="size-6!" />
               <span className="sr-only">Fechar</span>
             </Button>
           </SheetPrimitive.Close>

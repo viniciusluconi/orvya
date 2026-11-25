@@ -1,5 +1,5 @@
 // Gera src/material-symbols.ts com os desenhos do Material Symbols Rounded (FILL 0, peso 200, GRAD 200 e tamanho óptico
-// 24; close e search com peso 600 e GRAD 0), baixados do release atual do Google Fonts (os mesmos
+// 24; close com peso 400 e search com peso 600, os dois com GRAD 0), baixados do release atual do Google Fonts (os mesmos
 // SVGs de fonts.google.com/icons). O tamanho óptico 24 é o padrão do
 // Material: glifo maior na caixa e traço mais encorpado que o do opsz 20, que nos 16–20 px da interface compacta deixava
 // os ícones pequenos e apagados. Não use o repositório google/material-design-icons, que está defasado em alguns desenhos
@@ -15,22 +15,19 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // Estilo e eixos do catálogo (Customize do fonts.google.com/icons): sem preenchimento, peso 200, GRAD 200 (alta ênfase)
-// e tamanho óptico 24. Fechar (close) e buscar (search) são a exceção: peso 600 e GRAD 0.
+// e tamanho óptico 24. Fechar (close, peso 400 desde 25/11/2026) e buscar (search, peso 600) são a exceção, com GRAD 0.
 const STYLE = 'Rounded';
 const OPSZ = 24;
 const WGHT = 200;
 const GRAD = 200;
-const EXCEPTIONS = new Set(['close', 'search']);
-const EXCEPTION_WGHT = 600;
-const EXCEPTION_GRAD = 0;
+const EXCEPTIONS = new Map([['close', { wght: 400, grad: 0 }], ['search', { wght: 600, grad: 0 }]]);
 const FAMILY = `Material Symbols ${STYLE}`;
 const SLUG = `materialsymbols${STYLE.toLowerCase()}`;
 const CSS_API = `https://fonts.googleapis.com/css2?family=${FAMILY.replaceAll(' ', '+')}`;
 // Pasta dos eixos no release: "default" e "fill1" no padrão; fora dele, como "wght300grad200" e "wght300grad200fill1"
 // (GRAD negativo com N, como "gradN25").
 function axesDir(name, fill) {
-  const wght = EXCEPTIONS.has(name) ? EXCEPTION_WGHT : WGHT;
-  const grad = EXCEPTIONS.has(name) ? EXCEPTION_GRAD : GRAD;
+  const { wght, grad } = EXCEPTIONS.get(name) ?? { wght: WGHT, grad: GRAD };
   const base = `${wght === 400 ? '' : `wght${wght}`}${grad === 0 ? '' : `grad${grad < 0 ? `N${-grad}` : grad}`}`;
   return `${base}${fill ? 'fill1' : ''}` || 'default';
 }
@@ -189,7 +186,7 @@ const key = (name) => (/^[a-z_][a-z0-9_]*$/.test(name) ? name : `'${name}'`);
 const source = [
   '// Gerado por packages/ui/scripts/material-symbols.mjs — não editar à mão.',
   `// ${FAMILY} © Google, Apache License 2.0 (packages/ui/material-symbols-LICENSE.txt). Eixos: FILL 0, peso ${WGHT},`,
-  `// GRAD ${GRAD} e tamanho óptico ${OPSZ} (${[...EXCEPTIONS].join(' e ')} com peso ${EXCEPTION_WGHT} e GRAD ${EXCEPTION_GRAD}), na grade de 960`,
+  `// GRAD ${GRAD} e tamanho óptico ${OPSZ} (${[...EXCEPTIONS].map(([name, axes]) => `${name} com peso ${axes.wght} e GRAD ${axes.grad}`).join('; ')}), na grade de 960`,
   `// (viewBox "0 -960 960 960"); cada valor é o \`d\` do desenho.`,
   '',
   'export const MATERIAL_SYMBOLS_SOURCE = {',
@@ -197,7 +194,7 @@ const source = [
   `  version: '${version}',`,
   `  url: 'https://fonts.google.com/icons?icon.style=${STYLE}',`,
   `  axes: { FILL: 0, wght: ${WGHT}, GRAD: ${GRAD}, opsz: ${OPSZ} },`,
-  `  exceptions: { names: [${[...EXCEPTIONS].map((name) => `'${name}'`).join(', ')}], wght: ${EXCEPTION_WGHT}, GRAD: ${EXCEPTION_GRAD} },`,
+  `  exceptions: { ${[...EXCEPTIONS].map(([name, axes]) => `${name}: { wght: ${axes.wght}, GRAD: ${axes.grad} }`).join(', ')} },`,
   '} as const;',
   '',
   'export const MATERIAL_SYMBOLS = {',
