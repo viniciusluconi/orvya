@@ -208,7 +208,7 @@ final class MailTemplates
         return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="'.$t['subtle'].'" style="margin:20px 0;background:'.$t['subtle'].';border-radius:8px;border-collapse:separate"><tr><td style="padding:13px 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">'.$cells.'</table></td></tr></table>';
     }
 
-    /** Título de seção da mensagem em Roboto Regular de 18 px. */
+    /** Título de seção da mensagem em Satoshi Regular de 18 px. */
     public static function mailHeading(string $text): string
     {
         $t = self::theme();
@@ -355,8 +355,9 @@ final class MailTemplates
     /**
      * Template base da identidade visual: um único layout para todos os e-mails. Cada modelo troca só os textos e o
      * botão; cabeçalho, segurança e rodapé não mudam. 600 px, HTML tabular com estilos inline (Outlook, Gmail e
-     * telas estreitas), sem fontes remotas nem rastreamento: Roboto nos títulos e nos textos (a do Android e do Gmail, ou a instalada no
-     * computador), a fonte do sistema nos aparelhos Apple e a sans-serif padrão do cliente nos demais. Mesmo desenho do
+     * telas estreitas), sem fontes remotas nem rastreamento: Satoshi nos títulos e nos textos onde estiver instalada e, como os clientes de
+     * e-mail não carregam fontes web de forma confiável, a fonte do sistema nos aparelhos Apple, a Roboto no Android e
+     * no Gmail e a sans-serif padrão do cliente nos demais. Mesmo desenho do
      * app: superfícies, quadros e botão com 8 px de raio e o botão com fundo em 12 px, semibold (600), caixa alta e 0,7 px
      * entre as letras, com 40 px de altura e 20 px de padding lateral.
      * Imagens em PNG 2x, embutidas por Content-ID.

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 /**
  * Escala de pesos da identidade visual (docs/identidade-visual): 400 no corpo, nos títulos, nos links e nos nomes das
  * listas, 500 nas legendas, no item atual da navegação, nos títulos de atividade, no número do processo e nos badges e
- * 600 nos destaques, números grandes, cabeçalhos de tabela e em todos os botões, todos na Roboto, também
+ * 600 nos destaques, números grandes, cabeçalhos de tabela e em todos os botões, todos na Satoshi, também
  * no mural de notícias das telas de acesso.
  */
 const sources: Record<string, string> = {

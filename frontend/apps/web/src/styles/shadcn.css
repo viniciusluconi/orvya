@@ -1,4 +1,4 @@
-/* Preset shadcn b1ZzrZtU8 com ícones Material Symbols Rounded e a identidade visual Orvya v1.0 na Roboto. */
+/* Preset shadcn b1ZzrZtU8 com ícones Material Symbols Rounded e a identidade visual Orvya v1.0 na Satoshi. */
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/preflight.css' layer(base);
@@ -7,11 +7,9 @@
 @import "shadcn/tailwind.css";
 @import "@orvya/tokens/identity.css";
 /*
- * Roboto em tudo, nos arquivos Regular 400 (corpo, títulos e os 500 das legendas) e SemiBold 600 (destaques, números
- * grandes, cabeçalhos e botões com fundo), com as itálicas. Servida pelo próprio app (CSP font-src 'self').
+ * Satoshi em tudo (app, Portal do Cliente e Super Admin): variável, com 400 no corpo e nos títulos, 500 nas legendas e
+ * 600 nos destaques, números grandes, cabeçalhos e botões, e a itálica. Servida pelo próprio app (CSP font-src 'self').
  */
-@import "./fonts/roboto.css";
-/* Satoshi só no Super Admin (seção do painel, mais abaixo). */
 @import "./fonts/satoshi.css";
 
 @import "../../../../packages/ui/icons.css" layer(components);
@@ -385,9 +383,9 @@
 
 @theme inline {
   --font-sans: var(--identity-font-family);
-  /* Títulos, destaques e números grandes: a mesma Roboto, com o espaçamento da escala de títulos. */
+  /* Títulos, destaques e números grandes: a mesma Satoshi, com o espaçamento da escala de títulos. */
   --font-heading: var(--identity-font-family-heading);
-  /* Códigos, chaves e registros (<code>, <pre>, font-mono) também em Roboto: nenhuma fonte do sistema. */
+  /* Códigos, chaves e registros (<code>, <pre>, font-mono) também em Satoshi: nenhuma fonte do sistema. */
   --font-mono: var(--identity-font-family);
   --font-serif: var(--identity-font-family);
   --radius-xs: var(--identity-radius-badge);
@@ -521,7 +519,7 @@
   body {
     @apply bg-background text-foreground;
   }
-  /* Roboto em textos, interface e dados, com algarismos tabulares (valores, datas e números de processo alinhados). */
+  /* Satoshi em textos, interface e dados, com algarismos tabulares (valores, datas e números de processo alinhados). */
   html {
     @apply font-sans;
     font-variant-numeric: tabular-nums;
@@ -672,11 +670,6 @@
   --sa-sidebar-muted: var(--identity-neutral-400);
   --sa-sidebar-hover: var(--identity-navy-subtle);
   --sa-sidebar-active: var(--identity-sky);
-}
-/* Fonte do Super Admin: Satoshi no corpo, nos títulos e nos códigos; o app e o Portal do Cliente seguem na Roboto. */
-:root[data-shell='superadmin'] {
-  --identity-font-family: 'Satoshi', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  --identity-font-family-heading: 'Satoshi', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 }
 :root[data-shell='superadmin'] :is([data-slot='sidebar-container'], [data-sidebar='sidebar']) {
   --logo-seal: var(--identity-sky);

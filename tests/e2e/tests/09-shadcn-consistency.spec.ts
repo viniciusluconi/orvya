@@ -40,7 +40,7 @@ for (const width of [390, 768, 1366]) {
     await expect(page.locator('[data-slot="card-content"]').first()).toHaveCSS('font-size', '14px');
     await expect(page.getByRole('tab', { name: 'Resumo', exact: true })).toHaveCSS('font-size', '15px');
     await expect(page.locator('[data-slot="table"]').first()).toHaveCSS('font-size', '14px');
-    await expect(page.locator('html')).toHaveCSS('font-family', /^"?Roboto"?, -apple-system, BlinkMacSystemFont, system-ui, sans-serif$/);
+    await expect(page.locator('html')).toHaveCSS('font-family', /^"?Satoshi"?, -apple-system, BlinkMacSystemFont, system-ui, sans-serif$/);
     const checkbox = page.getByRole('checkbox', { name: 'Dia inteiro', exact: true });
     await expect(checkbox).toBeChecked();
     await checkbox.click();

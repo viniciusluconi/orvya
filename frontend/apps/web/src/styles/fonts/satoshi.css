@@ -1,8 +1,13 @@
 /*
  * Satoshi variável (Indian Type Foundry, licença ITF Free Font License 2.0 em Satoshi-FFL.txt, que permite hospedar no
- * próprio servidor; arquivos oficiais do Fontshare, sem alteração nem recorte), servida pelo próprio app (CSP font-src
- * 'self'). Só o Super Admin usa: o navegador baixa os arquivos apenas quando o shell do painel está montado
- * (`data-shell="superadmin"` no <html>, styles/shadcn.css). O app e o Portal do Cliente seguem na Roboto.
+ * próprio servidor; arquivos oficiais do Fontshare, sem alteração nem recorte), a fonte do app, do Portal do Cliente e
+ * do Super Admin, servida pelo próprio app (CSP font-src 'self'). Um WOFF2 cobre todos os pesos (400 no corpo, 500 nas
+ * legendas, na navegação e no número do processo e 600 nos destaques e nos botões) e a itálica vem em arquivo próprio.
+ *
+ * Métricas verticais iguais em todos os sistemas: os descritores repetem o ascendente e o descendente do hhea da
+ * Satoshi (1010 e 240 em 1000 unidades; no Windows o navegador usaria os do OS/2), sem espaço entre linhas, e
+ * `line-height: normal` tem exatamente a altura do ascendente com o descendente. O que a Satoshi não desenha (º, ª e o
+ * espaço não separável dos valores em reais) vem da fonte do sistema seguinte na pilha (`--identity-font-family`).
  */
-@font-face { font-family: 'Satoshi'; src: url('./satoshi-variable.woff2') format('woff2-variations'), url('./satoshi-variable.woff2') format('woff2'); font-weight: 300 900; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Satoshi'; src: url('./satoshi-variable-italic.woff2') format('woff2-variations'), url('./satoshi-variable-italic.woff2') format('woff2'); font-weight: 300 900; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Satoshi'; src: url('./satoshi-variable.woff2') format('woff2-variations'), url('./satoshi-variable.woff2') format('woff2'); font-weight: 300 900; font-style: normal; font-display: swap; ascent-override: 101%; descent-override: 24%; line-gap-override: 0%; }
+@font-face { font-family: 'Satoshi'; src: url('./satoshi-variable-italic.woff2') format('woff2-variations'), url('./satoshi-variable-italic.woff2') format('woff2'); font-weight: 300 900; font-style: italic; font-display: swap; ascent-override: 101%; descent-override: 24%; line-gap-override: 0%; }
