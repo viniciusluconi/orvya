@@ -1,5 +1,28 @@
 # Histórico de versões
 
+## [1.8.9] — 25/11/2026
+
+- Chat no app passa a abrir o atendimento: a primeira mensagem dava erro e a conversa não chegava ao Atendimento
+- Equipe do Orvya vê o chat no app no próprio escritório, como prévia, sem enviar mensagem
+- Esc no chat do app devolve o foco ao botão do canto também logo depois de a pergunta aparecer
+- Publicação com migration (vínculo do contato pelo app); nada a fazer depois de publicar
+
+## [1.8.8] — 25/11/2026
+
+- CRM (Kanban) removido do app, do Super Admin, dos planos, dos avisos e da ajuda; quadros, colunas e posições das atividades são apagados sem cópia
+- Fonte Amazon Ember no app, nos PDFs, nos e-mails e nos arquivos DOCX e XLSX
+- Novo pacote de ícones (Light e Solid), com desenhos da Font Awesome 4.7 nos ícones regulares; ícones dos avisos globais convertidos
+- Cabeçalho com sino, botão + e perfil redesenhados; envio de documentos só com o ícone
+- Opções de menus, listas e buscas com 28 px de altura e texto de 14 px
+- Cancelar só em texto também nos filtros, popovers e editores que ele fecha
+- Título das atividades nas listas e número do processo na lista de processos em peso 600
+- Telas do escritório com menos texto e blocos lado a lado; Feriados e Listas de tarefas em modal
+- Créditos da análise com IA prontos, desligados pela chave aiCredits
+- Arquivo de conversões do Google Ads por ação (`google-ads.csv?evento=`), no formato da conexão HTTPS da Central de dados
+- Arquivo por ação com cabeçalho na primeira linha, hora com fuso e só as conversões da ação escolhida
+- Endereço do arquivo de conversões aceita 240 leituras por hora e conta à parte as falhas de senha, no máximo 30 por hora
+- Publicação com migrations (remoção do Kanban, créditos de IA e ícones dos avisos); depois de publicar, crie no Google Ads uma conexão HTTPS por ação, com o endereço `?evento=`
+
 ## [1.8.7] — 25/11/2026
 
 ...
@@ -17,7 +40,7 @@
 - Assistente de IA recebe as respostas das etapas do chat e não pergunta de novo o que a pessoa já informou
 - Botão Cancelar que só fecha modais, diálogos e gavetas passa a aparecer só em texto
 - Menus, listas suspensas e popovers mais compactos, com cantos menores, sombra curta e opções em 13 px
-- Atividades Concluída e Cancelada em selo cheio na lista e no Kanban; data, responsável e prioridade sem moldura
+- Atividades Concluída e Cancelada em selo cheio na lista; data, responsável e prioridade sem moldura
 - Menu lateral com texto em peso médio, X de fechar maior e ícones de entidade sem fundo
 - Publicação sem migration; depois de publicar, ligue Chat no app em Atendimento › Ajustes › Chat do site
 
@@ -58,7 +81,7 @@ Revisão da responsividade do app, do Portal do Cliente e do Super Admin no celu
 - Seletor segmentado, listas de seleção, descrição do modal, confirmações e "Ver todos os resultados" da pesquisa sem estourar a tela no celular
 - [App] Processos, andamentos e cálculos do RGPS: busca do histórico, selos dos andamentos, campos de honorários e multa e botões da Fábrica de Cálculos ajustados ao celular
 - [App] ODSign, contatos, documentos e atividades: área de envio, pedidos de documento, nomes de arquivo, cabeçalho do CSV, popover do contato e resumo da recorrência sem estourar a tela
-- [App] CRM, fluxos de trabalho, Meu perfil, cobranças, sugestões de audiência, integrações, minuta com IA e busca automática ajustados ao celular
+- [App] Fluxos de trabalho, Meu perfil, cobranças, sugestões de audiência, integrações, minuta com IA e busca automática ajustados ao celular
 - [App] Convite, instalação e Portal do Cliente com e-mails, URLs e textos longos quebrando dentro dos cartões
 - Super Admin: Atendimento, integrações, revisões, sistema, funcionalidades, configurações, cobrança e busca de processos ajustados ao celular, com gavetas que não passam da largura da tela
 
@@ -317,7 +340,7 @@ No Super Admin, os nomes das listas também passam ao peso regular. Nos e-mails,
 ### Alterações realizadas
 
 - [App] Abas sem contorno e sem fundo, também no hover e na aba atual, com linha de 2 px na base da barra e a aba atual marcada por borda inferior em azul mais claro (Céu no tema escuro)
-- [App] Títulos de atividade em peso médio nas subatividades, nos cartões do Kanban, nas próximas atividades do processo e no painel de comentários
+- [App] Títulos de atividade em peso médio nas subatividades, nas próximas atividades do processo e no painel de comentários
 - [App] Página atual do menu do Portal do Cliente em peso médio
 - [App] Nomes, valores e dados de cobrança em peso regular no plano, no checkout, no cupom aplicado e no resumo da troca de plano
 - [App] Rótulos dos dias nas notificações, nomes das opções em cartão, índices de correção e dias do minicalendário em peso regular
@@ -359,14 +382,14 @@ Uma migration reescreve o juízo dos processos existentes e guarda os valores an
 
 ### Notas da revisão
 
-[App] Ajustes visuais para facilitar a leitura. No tema claro, as abas em repouso passam a ter fundo branco, e o passar do mouse e a aba atual mantêm os tons de Marinho. Os títulos das atividades ficam em destaque nas listas da área de trabalho, da lixeira, do processo e do Kanban. Na agenda, o relógio das pílulas e dos blocos passa a ter 14 px. A SF Pro Text passa a ser a fonte de todo o app, do portal e do Super Admin, e também dos e-mails, dos PDFs gerados, dos DOCX exportados e das planilhas, no lugar da Roboto.
+[App] Ajustes visuais para facilitar a leitura. No tema claro, as abas em repouso passam a ter fundo branco, e o passar do mouse e a aba atual mantêm os tons de Marinho. Os títulos das atividades ficam em destaque nas listas da área de trabalho, da lixeira e do processo. Na agenda, o relógio das pílulas e dos blocos passa a ter 14 px. A SF Pro Text passa a ser a fonte de todo o app, do portal e do Super Admin, e também dos e-mails, dos PDFs gerados, dos DOCX exportados e das planilhas, no lugar da Roboto.
 
 A versão também registra a 1.6.6 no histórico de versões. Não há migrações nem configurações novas. Na publicação, as imagens do web e do engine precisam ser reconstruídas para levar a nova fonte.
 
 ### Alterações realizadas
 
 - [App] Abas em repouso com fundo branco no tema claro, mantendo os tons de Marinho ao passar o mouse e na aba atual
-- [App] Títulos das atividades com peso 500 nas listas da área de trabalho, da lixeira, do processo e do Kanban
+- [App] Títulos das atividades com peso 500 nas listas da área de trabalho, da lixeira e do processo
 - [App] Relógio de 14 px nas pílulas e nos blocos da agenda
 - [App] SF Pro Text no app, no portal, no Super Admin, nos e-mails, nos PDFs, nos DOCX e nas planilhas, servida pelo próprio app em WOFF2 (Regular, Medium e SemiBold, com as itálicas), sem a dependência da Roboto
 - Registro da versão 1.6.6 no CHANGELOG
@@ -375,7 +398,7 @@ A versão também registra a 1.6.6 no histórico de versões. Não há migraçõ
 
 ### Notas da revisão
 
-[App] O armazenamento passa a ser ilimitado em todos os planos, e nenhum envio é recusado por falta de espaço. A agenda mostra o horário e o título nos blocos, os modais seguem um padrão único e, no celular, os cartões do CRM podem ser arrastados pelo toque.
+[App] O armazenamento passa a ser ilimitado em todos os planos, e nenhum envio é recusado por falta de espaço. A agenda mostra o horário e o título nos blocos, e os modais seguem um padrão único.
 
 No Super Admin, a tela Alterar versão ganha a opção "Trazer do GitHub". O Atendimento pelo WhatsApp deixa de enviar a confirmação automática: sem a IA, a conversa vai para "Aguardando a equipe".
 
@@ -394,12 +417,11 @@ Na publicação, a migração unlimited_storage remove a cota dos planos, os lim
 - Fila própria orvya-long no Horizon para as rotinas da API de buscas e os processamentos em lote, com supervisor long (HORIZON_LONG_PROCESSES, padrão 2) e prazo de 3.400 s, liberando e-mails, webhooks e crons de minuto
 - Envio de HORIZON_PROCESSES ao contêiner do Horizon, que mantinha a fila principal sempre com 4 workers
 - [App] Horário e título em destaque nas pílulas e blocos da agenda, com o relógio no lugar do ícone do tipo
-- [App] Títulos das atividades com peso 500 nas listas da área de trabalho, da agenda, do processo, do Kanban e da lixeira, e relógio de 14 px nas pílulas e blocos da agenda mensal e semanal
+- [App] Títulos das atividades com peso 500 nas listas da área de trabalho, da agenda, do processo e da lixeira, e relógio de 14 px nas pílulas e blocos da agenda mensal e semanal
 - [App] Confirmações simples num componente único, com o visual dos modais e estado de carregamento, inclusive na desistência da contratação
 - [App] Rodapé padrão em 47 modais, botão Cancelar com contorno e larguras dos modais numa escala única de 480 a 1080 px
-- [App] Navegação de período única na agenda, no CRM e no financeiro
+- [App] Navegação de período única na agenda e no financeiro
 - [App] Abas em repouso com fundo branco no tema claro, mantendo as cores do hover e da aba atual
-- [App] Arraste dos cartões do CRM pelo toque no celular, segurando o cartão sem impedir a rolagem, e pelo mouse a partir de 6 px
 - [App] Menu secundário em faixa horizontal no tablet até 1024 px
 - [App] Aviso da plataforma com até duas linhas no celular e minicalendário da área de trabalho depois da lista de atividades
 - [App] Correção do teclado que reabria a lista do seletor durante o cadastro de um título pelo Enter
@@ -494,13 +516,13 @@ Na publicação, definir SITE_API_KEY e VITE_SITE_ORIGIN, remover VITE_APP_ORIGI
 - A ajuda ⓘ passa a abrir também pelo toque, num botão único do design system usado nos indicadores, na área de trabalho, nos formulários de cobrança e de tarefa, nos destinatários do ODSign e no filtro de cliente dos painéis.
 - No celular, o seletor abre a lista sem subir o teclado virtual (a pesquisa recebe o foco ao tocar no campo); abas e menu secundário mantêm o item atual à vista; opções de autocomplete e itens de menu quebram linha em vez de serem cortados; os avisos sobem para não cobrir o botão principal dos modais; a confirmação rola quando não cabe na tela; os painéis de filtro da agenda e dos processos não passam mais da borda da tela; e a pesquisa do cabeçalho fica presa ao topo.
 - Ajustes de telas no celular e no tablet: coluna presa do fluxo de caixa mais estreita, dados do cliente da Efí em uma coluna, e-mail longo do destinatário do ODSign quebrando linha, campos de assinatura nas páginas do envelope em quatro colunas no tablet, grade do modal de atribuição de publicações sem campos espremidos e área de toque maior nos ícones de copiar o número CNJ e abrir no tribunal.
-- Mais componentes unificados: o menu ⋮ das linhas usa o `RowMenu` em atendimentos, andamentos, CRM, faturas, membros, planos e modelos de documentos; os botões só de ícone do design system (limpar seleção, lixeira das linhas repetíveis, setas do seletor de mês) usam o `IconButton`, e o fechar do guia, o mesmo fechar dos modais; o painel de filtros e o filtro de seleção múltipla compartilham o grupo de caixas; o `Panel` usa a superfície dos cartões; a gaveta de campanhas usa os mesmos tons dos modelos do WhatsApp; e "Em execução" fica em azul também na API de buscas.
+- Mais componentes unificados: o menu ⋮ das linhas usa o `RowMenu` em atendimentos, andamentos, faturas, membros, planos e modelos de documentos; os botões só de ícone do design system (limpar seleção, lixeira das linhas repetíveis, setas do seletor de mês) usam o `IconButton`, e o fechar do guia, o mesmo fechar dos modais; o painel de filtros e o filtro de seleção múltipla compartilham o grupo de caixas; o `Panel` usa a superfície dos cartões; a gaveta de campanhas usa os mesmos tons dos modelos do WhatsApp; e "Em execução" fica em azul também na API de buscas.
 - Confirmação única no design system (`ConfirmDialog`), a mesma do `useConfirm`, agora com o raio, o título e o rodapé dos modais (Cancelar à esquerda da ação, dividindo a linha no celular) e com estado de carregamento; a desistência da contratação passa a usá-la. As confirmações com campos continuam no `FormModal`.
-- Uma só navegação de período (`PeriodNav`) na agenda, no CRM e no financeiro.
+- Uma só navegação de período (`PeriodNav`) na agenda e no financeiro.
 - Rodapé padrão dos modais (`ModalActions`), o mesmo do `FormModal`, em 47 modais que montavam "Cancelar + ação" à mão, e "Cancelar" com contorno também nas gavetas do Super Admin, nas revisões, na conexão da OpenAI e no painel de filtros.
 - Larguras dos modais numa escala única (`size`: 480, 560, 680, 760, 920 e 1080 px, com os tokens `--size-modal-w-*`), no lugar de 22 larguras fixas.
 - No tablet, o menu secundário (Financeiro › Configurações, Usuários e acessos, Tabelas, Relatórios) fica em faixa horizontal até 1024 px, sem apertar o conteúdo.
-- No celular, o aviso da plataforma no topo mostra até duas linhas; o minicalendário da área de trabalho fica depois da lista de atividades; e os cartões do CRM podem ser arrastados pelo toque, segurando o cartão antes de arrastar.
+- No celular, o aviso da plataforma no topo mostra até duas linhas; e o minicalendário da área de trabalho fica depois da lista de atividades.
 - A gaveta volta a receber os cliques depois de uma confirmação aberta sobre ela: o fundo transparente, remontado ao voltar, ficava por cima do painel.
 - Enquanto um título é cadastrado pelo Enter no seletor, o teclado não reabre a lista.
 - Testes atualizados ao autocomplete com a pesquisa sobre o gatilho, ao cadastro pelo seletor, à recuperação de senha só por e-mail e às integrações sem o SMS+, e comentário do tema escuro sem cor fixa (lint de cores).
@@ -1198,7 +1220,7 @@ Não há migration nova. O novo catálogo de planos vale só para bancos novos e
 
 ### Alterações realizadas
 
-- Escolha das funções de cada plano em Super Admin › Planos › Funções, com aviso quando o módulo está desligado para todos; o plano só retira busca de processos, publicações, kanban, fluxos de trabalho e ODSign
+- Escolha das funções de cada plano em Super Admin › Planos › Funções, com aviso quando o módulo está desligado para todos; o plano só retira busca de processos, publicações, fluxos de trabalho e ODSign
 - Regra única de acesso aos módulos (exceção do escritório, chave global e plano) no login, no ODSign, na busca de processos e no catálogo de Funcionalidades, que passa a mostrar quando o plano retira a funcionalidade
 - Nova área Revisões por IA no Super Admin, separada de Funcionalidades, com abas de alvos, histórico e repositório, e commit e envio ao GitHub em Revisões por IA › Repositório
 - Remoção das faixas de indicadores, notas de rodapé e cartões apenas informativos do painel do Super Admin, com as contagens úteis levadas para as abas e os filtros
