@@ -179,7 +179,7 @@ final class MailTemplates
     {
         $t = self::theme();
 
-        return '<p style="margin:24px 0;padding:20px 12px;background:'.$t['subtle'].';border-radius:10px;text-align:center;font-family:'.$t['fontHeading'].';font-size:32px;line-height:40px;font-weight:600;letter-spacing:6px;color:'.$t['subtleText'].'"><strong style="font-weight:600">'.self::escapeHtml($code).'</strong></p>';
+        return '<p style="margin:24px 0;padding:20px 12px;background:'.$t['subtle'].';border-radius:8px;text-align:center;font-family:'.$t['fontHeading'].';font-size:32px;line-height:40px;font-weight:600;letter-spacing:6px;color:'.$t['subtleText'].'"><strong style="font-weight:600">'.self::escapeHtml($code).'</strong></p>';
     }
 
     /**
@@ -208,7 +208,7 @@ final class MailTemplates
         return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="'.$t['subtle'].'" style="margin:20px 0;background:'.$t['subtle'].';border-radius:8px;border-collapse:separate"><tr><td style="padding:13px 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">'.$cells.'</table></td></tr></table>';
     }
 
-    /** Título de seção da mensagem em Akzidenz Grotesk Regular de 18 px. */
+    /** Título de seção da mensagem em Roboto Regular de 18 px. */
     public static function mailHeading(string $text): string
     {
         $t = self::theme();
@@ -355,8 +355,10 @@ final class MailTemplates
     /**
      * Template base da identidade visual: um único layout para todos os e-mails. Cada modelo troca só os textos e o
      * botão; cabeçalho, segurança e rodapé não mudam. 600 px, HTML tabular com estilos inline (Outlook, Gmail e
-     * telas estreitas), sem fontes remotas nem rastreamento: Akzidenz Grotesk nos títulos e nos textos, onde estiver instalada,
-     * a fonte do sistema nos aparelhos Apple, a Roboto no Android e no Gmail e a sans-serif padrão do cliente nos demais.
+     * telas estreitas), sem fontes remotas nem rastreamento: Roboto nos títulos e nos textos (a do Android e do Gmail, ou a instalada no
+     * computador), a fonte do sistema nos aparelhos Apple e a sans-serif padrão do cliente nos demais. Mesmo desenho do
+     * app: superfícies, quadros e botão com 8 px de raio e o botão com fundo em 12 px, semibold (600), caixa alta e 0,7 px
+     * entre as letras, com 40 px de altura e 20 px de padding lateral.
      * Imagens em PNG 2x, embutidas por Content-ID.
      *
      * 1. Cabeçalho: logo horizontal de 132 px com link para a plataforma.
@@ -385,14 +387,14 @@ final class MailTemplates
         $access = '<p style="margin:0">Por segurança, o Orvya nunca pede sua senha por e-mail. Em caso de dúvida, acesse <a href="'.$app.'" style="'.$inlineLink.'">'.$site.'</a> e entre na sua conta. '.$help.'</p>';
         if ($cta) {
             $url = $e(self::safeActionUrl($cta['url']));
-            $radius = 'border-radius:6px';
-            $action = '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0 0"><tr><td bgcolor="'.$t['action'].'" style="background-color:'.$t['action'].';'.$radius.';mso-padding-alt:12px 22px"><a class="email-action" href="'.$url.'" style="display:inline-block;padding:12px 22px;background-color:'.$t['action'].';border:1px solid '.$t['action'].';'.$radius.';color:'.$t['actionText'].';font-family:'.$t['font'].';font-size:15px;line-height:22px;font-weight:600;text-decoration:none;mso-padding-alt:0"><!--[if mso]><i style="mso-font-width:180%;mso-text-raise:18pt" hidden>&emsp;</i><![endif]-->'.$e($cta['label']).'<!--[if mso]><i style="mso-font-width:180%" hidden>&emsp;&#8203;</i><![endif]--></a></td></tr></table>';
+            $radius = 'border-radius:8px';
+            $action = '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0 0"><tr><td bgcolor="'.$t['action'].'" style="background-color:'.$t['action'].';'.$radius.';mso-padding-alt:12px 20px"><a class="email-action" href="'.$url.'" style="display:inline-block;padding:12px 20px;background-color:'.$t['action'].';border:1px solid '.$t['action'].';'.$radius.';color:'.$t['actionText'].';font-family:'.$t['font'].';font-size:12px;line-height:14px;font-weight:600;letter-spacing:0.7px;text-transform:uppercase;text-decoration:none;mso-padding-alt:0"><!--[if mso]><i style="mso-font-width:180%;mso-text-raise:18pt" hidden>&emsp;</i><![endif]-->'.$e($cta['label']).'<!--[if mso]><i style="mso-font-width:180%" hidden>&emsp;&#8203;</i><![endif]--></a></td></tr></table>';
             $access = '<p style="margin:0">Por segurança, o Orvya nunca pede sua senha por e-mail. '.$help.'</p>'."\n"
                 .'<p class="email-fallback" style="margin:8px 0 0">Se o botão não funcionar, copie e cole este endereço no navegador:<br><a href="'.$url.'" style="color:'.$t['link'].';word-break:break-all;overflow-wrap:anywhere">'.$url.'</a></p>';
         }
         // A saudação ("Olá, Ana.") abre a mensagem em semibold, como no template.
         $body = preg_replace('/^<p>(Olá\b[^<]*)<\/p>/u', '<p class="email-greeting" style="margin:0 0 16px;font-size:16px;line-height:26px;font-weight:600;color:'.$t['text'].'">$1</p>', $bodyHtml, 1) ?? $bodyHtml;
-        $note = ! empty($info['note']) ? '<p style="margin:24px 0 0;padding:14px 18px;background:'.$t['subtle'].';border-radius:10px;font-size:13px;line-height:20px;color:'.$t['subtleText'].'">'.$e($info['note']).'</p>' : '';
+        $note = ! empty($info['note']) ? '<p style="margin:24px 0 0;padding:14px 18px;background:'.$t['subtle'].';border-radius:8px;font-size:13px;line-height:20px;color:'.$t['subtleText'].'">'.$e($info['note']).'</p>' : '';
         $links = ['<a href="'.$app.'" style="'.$footerLink.'">'.$site.'</a>'];
         if (! empty($info['preferences'])) {
             $links[] = '<a href="'.$app.'/app/profile/notifications" style="'.$footerLink.'">Preferências de notificação</a>';
@@ -420,7 +422,7 @@ final class MailTemplates
 <div role="main" aria-label="Mensagem do Orvya">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="{$t['background']}"><tr><td class="email-outer" align="center" style="padding:40px 16px">
 <!--[if mso]><table role="presentation" width="600" align="center"><tr><td><![endif]-->
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="{$t['surface']}" style="width:100%;max-width:600px;background:{$t['surface']};border-radius:6px;border-collapse:separate;border-spacing:0;overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="{$t['surface']}" style="width:100%;max-width:600px;background:{$t['surface']};border-radius:8px;border-collapse:separate;border-spacing:0;overflow:hidden">
 <tr><td class="email-pad" style="padding:28px 40px"><a href="{$app}" style="display:inline-block;text-decoration:none"><img src="cid:{$logoCid}" alt="Orvya" width="132" height="38" style="display:block;width:132px;height:38px;color:{$t['brand']};font-family:{$t['fontHeading']};font-size:24px;font-weight:600"></a></td></tr>
 <tr><td class="email-pad" bgcolor="{$t['highlight']}" style="padding:40px;background:{$t['highlight']};font-family:{$t['font']}">
 <h1 class="email-title" style="margin:0;font-family:{$t['fontHeading']};font-size:28px;line-height:34px;font-weight:400;letter-spacing:-0.28px;color:{$t['highlightText']}">{$e($title)}</h1>
