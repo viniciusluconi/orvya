@@ -195,13 +195,14 @@ for (const width of [390, 768, 1366]) {
       const overview = navigation.getByRole('link', { name: 'Visão geral', exact: true });
       await overview.click();
       await expect(overview).toHaveAttribute('aria-current', 'page');
-      // Aba atual sem fundo, em texto regular, com texto e borda inferior de 3 px no azul 400 acima da linha de 1 px da barra.
+      // Aba atual do Astrea: sem fundo, em texto regular na cor do texto, com a borda inferior de 4 px no azul 400 acima
+      // da linha de 1 px da barra.
       await expect(overview).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-      await expect(overview).toHaveCSS('color', await themeColor(page, '--identity-primary-400'));
+      await expect(overview).toHaveCSS('color', await themeColor(page, '--foreground'));
       await expect(overview).toHaveCSS('font-weight', '400');
-      await expect(overview).toHaveCSS('border-bottom-width', '3px');
+      await expect(overview).toHaveCSS('border-bottom-width', '4px');
       await expect(overview).toHaveCSS('border-bottom-color', await themeColor(page, '--identity-primary-400'));
-      await expect(overview).toHaveCSS('height', '42px');
+      await expect(overview).toHaveCSS('height', '44px');
       await expect(navigation).toHaveCSS('border-bottom-width', '1px');
       await expect(navigation).toHaveCSS('border-bottom-color', await themeColor(page, '--border'));
     }

@@ -442,10 +442,13 @@ export function Banner({
   );
 }
 
-/** Título do PageHeader; nas etapas de acesso, `display` usa o degrau maior sem criar outra barra de ações. */
+/**
+ * Título do PageHeader, em 24 px como os títulos de página do Astrea; nas etapas de acesso, `display` usa o degrau maior
+ * sem criar outra barra de ações.
+ */
 export function PageTitle({ display, className, ...props }: HTMLAttributes<HTMLHeadingElement> & { display?: boolean }) {
   return <h1 data-slot="page-header-title" {...props} className={cn('m-0 font-heading font-normal text-foreground [overflow-wrap:anywhere]',
-    display ? 'text-2xl tracking-tight text-balance sm:text-3xl' : 'text-xl leading-7', className)} />;
+    display ? 'text-2xl tracking-tight text-balance sm:text-3xl' : 'text-2xl leading-8', className)} />;
 }
 
 /**
@@ -859,7 +862,7 @@ export function Pagination({
                     type="button"
                     variant={n === page ? 'outline' : 'ghost'}
                     size="sm"
-                    className="min-w-8 tabular-nums"
+                    className="min-w-8 px-3.5 tabular-nums"
                     aria-label={`Página ${n}`}
                     aria-current={n === page ? 'page' : undefined}
                     onClick={(e) => n !== page && go(n, e.currentTarget)}

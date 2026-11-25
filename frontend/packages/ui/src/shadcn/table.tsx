@@ -63,11 +63,12 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
 }
 
 function TableHead({ className, ...props }: React.ComponentProps<"th">) {
+  // Cabeçalho das listas do Astrea: 46 px, texto de 12 px em semibold e caixa alta, em Grafite.
   return (
     <th
       data-slot="table-head"
       className={cn(
-        "h-10 px-[var(--size-list-cell-padding)] first:pl-[var(--size-list-inset)] last:pr-[var(--size-list-inset)] text-left align-middle font-sans text-[13px] font-semibold whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0",
+        "h-11.5 px-[var(--size-list-cell-padding)] first:pl-[var(--size-list-inset)] last:pr-[var(--size-list-inset)] text-left align-middle font-sans text-xs font-semibold uppercase whitespace-nowrap text-muted-foreground [&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}
@@ -76,11 +77,12 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
 }
 
 function TableCell({ className, ...props }: React.ComponentProps<"td">) {
+  // Células com o respiro de 16 px das listas do Astrea.
   return (
     <td
       data-slot="table-cell"
       className={cn(
-        "px-[var(--size-list-cell-padding)] py-2 first:pl-[var(--size-list-inset)] last:pr-[var(--size-list-inset)] align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0",
+        "px-[var(--size-list-cell-padding)] py-4 first:pl-[var(--size-list-inset)] last:pr-[var(--size-list-inset)] align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { auditA11y } from './a11y';
+import { themeColor } from './helpers';
 import { login } from './ui-helpers';
 
 // Regressões da auditoria docs/historico/audits/04-design-system-ui-ux.md medidas no navegador (estilos computados e axe).
@@ -53,22 +54,23 @@ test('o foco do teclado continua visível no campo inválido', async ({ page }) 
   await expect(invalid).toHaveAttribute('aria-invalid', 'true');
   await expect(invalid).toHaveCSS('outline-style', 'solid');
   await expect(invalid).toHaveCSS('outline-width', '1px');
-  // O brilho em degradê do foco envolve a moldura do campo, por fora da borda.
-  await expect(invalid.locator('xpath=ancestor-or-self::*[@data-field-frame][1]')).toHaveCSS('box-shadow', /0px 2px 10px 1px/);
+  // O anel liso de 2 px do foco (como nos campos do Astrea) envolve a moldura do campo, por fora da borda.
+  await expect(invalid.locator('xpath=ancestor-or-self::*[@data-field-frame][1]')).toHaveCSS('box-shadow', /0px 0px 0px 2px/);
 });
 
-test('o campo de valor mostra dois pixels de foco no grupo inteiro com mouse e teclado', async ({ page }) => {
+test('o campo de valor mostra a borda de 1 px e o anel do foco no grupo inteiro com mouse e teclado', async ({ page }) => {
   await page.goto('/dev/styleguide');
   const money = page.getByRole('textbox', { name: 'Valor', exact: true });
   const frame = page.locator('[data-slot="input-group"]').filter({ has: money });
   await money.click();
   await expect(frame).toHaveCSS('border-top-width', '1px');
-  await expect(frame).toHaveCSS('box-shadow', /0px 0px 0px 1px inset/);
+  await expect(frame).toHaveCSS('border-top-color', await themeColor(page, '--input-focus'));
+  await expect(frame).toHaveCSS('box-shadow', /0px 0px 0px 2px/);
   await money.press('Tab');
   await expect(frame).toHaveCSS('box-shadow', 'none');
   await page.keyboard.press('Shift+Tab');
   await expect(money).toBeFocused();
-  await expect(frame).toHaveCSS('box-shadow', /0px 0px 0px 1px inset/);
+  await expect(frame).toHaveCSS('box-shadow', /0px 0px 0px 2px/);
 });
 
 test('botão de perfil usa o texto visível como nome acessível (WCAG 2.5.3)', async ({ page }, info) => {

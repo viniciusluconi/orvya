@@ -37,11 +37,11 @@ for (const width of [320, 1366]) {
     const muted = await themeColor(page, '--muted-foreground');
     const hover = await themeColor(page, '--foreground');
     const indicator = await themeColor(page, '--identity-primary-400');
-    // A aba atual tem texto e borda inferior na mesma cor.
-    const active = indicator;
+    // Como no Astrea, a aba atual tem o texto na cor do texto e só a borda inferior no azul.
+    const active = hover;
     const transparent = 'rgba(0, 0, 0, 0)';
-    // Texto regular, sem contorno nem fundo: Grafite em repouso e, na aba atual, texto e borda inferior de 3 px no azul
-    // 400, logo acima da linha de 1 px da barra.
+    // Texto de 16 px em regular, sem contorno nem fundo: Grafite em repouso e, na aba atual, a cor do texto e a borda
+    // inferior de 4 px no azul 400, logo acima da linha de 1 px da barra.
     await expect(list).toHaveCSS('border-bottom-width', '1px');
     await expect(list).toHaveCSS('border-bottom-color', line);
     await expect(first).toHaveAttribute('aria-selected', 'true');
@@ -49,10 +49,11 @@ for (const width of [320, 1366]) {
       await expect(tab).toHaveCSS('border-top-width', '0px');
       await expect(tab).toHaveCSS('border-left-width', '0px');
       await expect(tab).toHaveCSS('border-right-width', '0px');
-      await expect(tab).toHaveCSS('border-bottom-width', '3px');
+      await expect(tab).toHaveCSS('border-bottom-width', '4px');
       await expect(tab).toHaveCSS('background-color', transparent);
       await expect(tab).toHaveCSS('font-weight', '400');
-      await expect(tab).toHaveCSS('height', '42px');
+      await expect(tab).toHaveCSS('font-size', '16px');
+      await expect(tab).toHaveCSS('height', '44px');
     }
     await expect(first).toHaveCSS('color', active);
     await expect(first).toHaveCSS('border-bottom-color', indicator);

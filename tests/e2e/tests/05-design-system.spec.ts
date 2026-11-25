@@ -38,13 +38,13 @@ test('design system: campos, menus e ciclo de foco do modal', async ({ page }) =
   await page.goto('/dev/styleguide');
   await expect(page.getByRole('heading', { name: 'Styleguide Orvya' })).toBeVisible();
   const primary = page.getByRole('button', { name: 'Adicionar primeira tarefa', exact: true }).first();
-  await expect(primary).toHaveCSS('font-size', '14px');
-  // Escala do app: 400 no corpo e em todos os botões.
-  await expect(primary).toHaveCSS('font-weight', '400');
-  await expect(primary).toHaveCSS('text-transform', 'none');
-  await expect(primary).toHaveCSS('letter-spacing', /^(normal|0px)$/);
-  await expect(primary).toHaveCSS('padding-left', '10px');
-  await expect(page.getByRole('button', { name: 'Contratar', exact: true })).toHaveCSS('font-size', '14px');
+  // Botões com fundo no desenho do Astrea: 12 px em negrito (600), caixa alta, 0,7 px entre as letras e 20 px de padding.
+  await expect(primary).toHaveCSS('font-size', '12px');
+  await expect(primary).toHaveCSS('font-weight', '600');
+  await expect(primary).toHaveCSS('text-transform', 'uppercase');
+  await expect(primary).toHaveCSS('letter-spacing', '0.7px');
+  await expect(primary).toHaveCSS('padding-left', '20px');
+  await expect(page.getByRole('button', { name: 'Contratar', exact: true })).toHaveCSS('font-size', '12px');
   await expect(page.getByRole('combobox', { name: 'Seleção', exact: true })).toBeVisible();
   const menu = page.getByRole('button', { name: 'Menu', exact: true });
   await menu.focus();

@@ -33,7 +33,7 @@ class MailTemplatesTest extends TestCase
         // Destaque em Marinho com o botão em Céu e texto Marinho, com o mesmo raio nos quatro cantos.
         $this->assertStringContainsString('bgcolor="#182B49"', $html);
         $this->assertStringContainsString('background-color:#79B0E7;border:1px solid #79B0E7;border-radius:6px;color:#182B49', $html);
-        $this->assertStringContainsString("font-family:'Akzidenz-Grotesk BE', -apple-system, BlinkMacSystemFont, 'Roboto', sans-serif;font-size:28px;line-height:34px;font-weight:400", $html);
+        $this->assertStringContainsString("font-family:'Akzidenz Grotesk', -apple-system, BlinkMacSystemFont, 'Roboto', sans-serif;font-size:28px;line-height:34px;font-weight:400", $html);
         $this->assertDoesNotMatchRegularExpression('/\b(Inter|Outfit|Segoe|Helvetica|Arial)\b/', $html);
         $this->assertStringContainsString('<p class="email-greeting"', $html);
         $this->assertStringContainsString('Por segurança, o Orvya nunca pede sua senha por e-mail.', $html);

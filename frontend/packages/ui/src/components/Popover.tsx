@@ -13,11 +13,9 @@ import {
 import { ChevronDownIcon } from '@orvya/ui/icons';
 import { Checkbox, RadioGroup } from './Form';
 import { Chip } from './Chips';
-import { FloatingPanelArrow } from '../shadcn/floating-panel';
 import {
   Popover as PopoverRoot,
   PopoverAnchor,
-  PopoverArrow,
   PopoverContent,
 } from '@orvya/ui/shadcn/popover';
 import {
@@ -100,7 +98,6 @@ export function Popover({
   trapFocus,
   label,
 }: PopoverProps) {
-  const withArrow = variant === 'filter' || variant === 'calendar';
   const field = useFieldControl({ invalid });
   const content = useRef<HTMLDivElement | null>(null);
   const [node, setNode] = useState<HTMLDivElement | null>(null);
@@ -162,7 +159,8 @@ export function Popover({
         data-overlay-layer={open ? '' : undefined}
         side="bottom"
         align={align}
-        sideOffset={sideOffset ?? (withArrow ? 0 : undefined)}
+        // Como os dropdowns do Astrea: sem seta, a 4 px do botão ou do campo (o padrão do PopoverContent).
+        sideOffset={sideOffset}
         collisionPadding={8}
         className={cn(
           LAYER,
@@ -170,8 +168,7 @@ export function Popover({
           'max-h-[min(var(--size-popover-max-h),70dvh,var(--radix-popover-content-available-height))]',
           matchWidth && 'w-(--radix-popover-trigger-width) min-w-(--radix-popover-trigger-width)',
           className,
-          variant === 'search' && 'rounded-none [&>[data-slot=command]]:rounded-none',
-          withArrow && 'relative overflow-visible',
+          variant === 'search' && '[&>[data-slot=command]]:rounded-[inherit]',
         )}
         // Combobox e listas mantêm o foco no campo; diálogos (`trapFocus`) usam o ciclo de foco compartilhado.
         onOpenAutoFocus={(event) => { event.preventDefault(); initialFocus?.current?.focus({ preventScroll: true }); }}
@@ -181,12 +178,7 @@ export function Popover({
         // O fechamento por clique externo é o mousedown acima (inclui popovers aninhados fora da árvore React).
         onPointerDownOutside={(event) => event.preventDefault()}
       >
-        {withArrow ? (
-          <>
-            <div className="max-h-[inherit] overflow-auto rounded-[inherit]">{children}</div>
-            <FloatingPanelArrow as={PopoverArrow} />
-          </>
-        ) : children}
+        {children}
       </PopoverContent>
     </PopoverRoot>
   );
@@ -332,13 +324,16 @@ export function FilterPanel({
   children,
   onCancel,
   onApply,
+  className,
 }: {
   children: ReactNode;
   onCancel: () => void;
   onApply: () => void;
+  /** Largura do painel, quando os campos ficam lado a lado (como `w-[640px]`); nunca passa da janela. */
+  className?: string;
 }) {
   return (
-    <div className="flex min-w-[min(var(--size-filter-w),calc(100vw-var(--space-5)))] flex-col gap-3 p-4">
+    <div data-filter-panel="" className={cn('flex max-w-[calc(100vw-var(--space-5))] min-w-[min(var(--size-filter-w),calc(100vw-var(--space-5)))] flex-col gap-3 p-4', className)}>
       {children}
       <div className="flex flex-wrap justify-end gap-2 border-t border-divider pt-2">
         <Button type="button" variant="outline" size="sm" onClick={onCancel}>

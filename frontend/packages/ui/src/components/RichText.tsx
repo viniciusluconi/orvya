@@ -226,7 +226,7 @@ export function FileDrop({ files, onChange, multiple = true, accept, maxSize, ma
         {/* Só a aparência de botão: a zona inteira é o botão acessível, sem controles aninhados. O texto fica na leitura
             para o nome da zona conter o rótulo visível do botão (WCAG 2.5.3, ex.: "Enviar documentos" por voz). */}
         {variant === 'link' ? buttonLabel : (
-          <span data-slot="button" data-size="sm" className={buttonVariants()}>
+          <span data-slot="button" data-variant="default" data-size="sm" className={buttonVariants()}>
             <Upload />
             {buttonLabel}
           </span>

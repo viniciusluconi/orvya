@@ -1,14 +1,14 @@
 .orvya-tab-bar {
   /*
-   * Abas em texto regular, sem contorno e sem fundo: Grafite em repouso, a cor do texto no hover e, na aba atual, texto e
-   * borda inferior de 3 px no azul 400 da paleta, logo acima da linha de 1 px da barra, na cor das bordas. Texto e linha
-   * seguem os tokens semânticos, que já trocam de tom no escuro.
+   * Abas do Astrea, em texto de 16 px, sem contorno e sem fundo: Grafite em repouso e a cor do texto no hover e na aba
+   * atual, que ganha a borda inferior de 4 px no azul 400 da paleta, logo acima da linha de 1 px da barra, na cor das
+   * bordas. Texto e linha seguem os tokens semânticos, que já trocam de tom no escuro.
    */
   --tab-text: var(--muted-foreground);
   --tab-hover: var(--foreground);
   --tab-indicator: var(--identity-primary-400);
-  /* Texto e borda da aba atual na mesma cor, nos dois temas. */
-  --tab-active: var(--tab-indicator);
+  /* Texto da aba atual na cor do texto, como no Astrea; só a borda inferior fica no azul, nos dois temas. */
+  --tab-active: var(--foreground);
   display: flex;
   width: 100%;
   max-width: 100%;
@@ -21,23 +21,23 @@
   scrollbar-width: none;
 }
 
-/* No escuro, a aba atual (texto e borda inferior) fica em Céu. */
+/* No escuro, a borda inferior da aba atual fica em Céu. */
 .dark .orvya-tab-bar { --tab-indicator: var(--identity-sky); }
 
 .orvya-tab {
   flex: none;
   /*
-   * 39 px de aba e os 3 px da borda inferior, transparente fora da aba atual: o texto de 13 px fica centrado, com 15 px
-   * entre a base das letras e a borda.
+   * 40 px de aba e os 4 px da borda inferior, transparente fora da aba atual, com 24 px de padding lateral: o texto de
+   * 16 px fica centrado, como nas abas do Astrea. Em regular (400): a Akzidenz Grotesk desenha o 500 na mesma Roman.
    */
-  height: 42px;
-  padding: 0 15px;
+  height: 44px;
+  padding: 0 24px;
   border: 0;
-  border-bottom: 3px solid transparent;
+  border-bottom: 4px solid transparent;
   border-radius: 0;
   background: transparent;
   color: var(--tab-text);
-  font-size: 13px;
+  font-size: var(--text-base, 1rem);
   font-weight: 400;
   text-decoration: none;
   white-space: nowrap;
@@ -45,7 +45,7 @@
 
 .orvya-tab:hover { color: var(--tab-hover); }
 
-/* Depois do hover, para a aba atual continuar azul sob o ponteiro. */
+/* Depois do hover, para a aba atual manter a borda azul sob o ponteiro. */
 .orvya-tab:is([aria-selected='true'], [aria-current='page']) {
   border-bottom-color: var(--tab-indicator);
   color: var(--tab-active);

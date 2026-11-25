@@ -54,7 +54,7 @@ function NativeSelect({ className, size = 'sm', ref, children, leadingIcon, onCr
         data-field-frame=""
         data-slot="native-select"
         data-size={size}
-        className={cn('h-(--control-h-md) w-full min-w-0 appearance-none rounded-control-md border border-input bg-background py-1 pr-8 pl-3 text-sm transition-colors outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:cursor-not-allowed aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:bg-muted dark:hover:bg-filter-hover dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40', leadingIcon && 'pl-9')}
+        className={cn('h-(--control-h-md) w-full min-w-0 appearance-none rounded-control-md border border-input bg-background py-1 pr-8 pl-2.5 text-sm transition-colors outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:cursor-not-allowed aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:bg-muted dark:hover:bg-filter-hover dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40', leadingIcon && 'pl-9')}
       >
         {children}
       </select>

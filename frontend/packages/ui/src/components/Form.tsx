@@ -69,10 +69,11 @@ export function Field({
     <FieldRoot ref={ref} data-invalid={!!error || undefined} className={cn('w-auto min-w-0', className)}>
       {label && (
         <div className="flex items-center gap-2">
+          {/* Rótulo em Grafite, como nos formulários do Astrea; no campo inválido acompanha o vermelho do erro. */}
           <FieldLabel
             id={labelId}
             htmlFor={htmlFor}
-            className="gap-0.5"
+            className="gap-0.5 text-muted-foreground group-data-[invalid=true]/field:text-destructive"
             onClick={
               htmlFor
                 ? undefined
@@ -425,7 +426,7 @@ export function Segmented<V extends string>({
     <List
       role={idPrefix ? 'tablist' : 'group'}
       aria-label={ariaLabel}
-      className="inline-flex h-6 w-fit max-w-full items-center overflow-x-auto rounded-full pointer-coarse:h-9 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="inline-flex h-7 w-fit max-w-full items-center overflow-x-auto rounded-full bg-muted pointer-coarse:h-9 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       {options.map((o) => (
         <OptionButton
@@ -437,7 +438,7 @@ export function Segmented<V extends string>({
           aria-pressed={idPrefix ? undefined : value === o.value}
           onClick={() => onChange(o.value)}
           disabled={o.disabled}
-          className="segmented-option inline-flex h-full shrink-0 items-center justify-center gap-1.5 bg-primary-action px-4 py-1 text-xs font-normal whitespace-nowrap text-primary-foreground transition-all outline-none first:rounded-l-full last:rounded-r-full not-first:border-l not-first:border-primary-foreground/70 hover:bg-primary-hover focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50 aria-pressed:bg-primary-active aria-selected:bg-primary-active"
+          className="segmented-option inline-flex h-full shrink-0 items-center justify-center gap-1.5 rounded-none bg-transparent px-4 py-1 text-[13px] first:rounded-l-full last:rounded-r-full font-normal whitespace-nowrap text-foreground transition-colors outline-none hover:bg-border/60 disabled:pointer-events-none disabled:opacity-50 aria-pressed:bg-border aria-selected:bg-border data-[state=active]:bg-border"
         >
           {o.label}
         </OptionButton>

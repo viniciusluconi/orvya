@@ -18,52 +18,9 @@ function PopoverTrigger({
 type FieldAnchor = React.RefObject<HTMLElement | null>
 type ContentProps = React.ComponentProps<typeof PopoverPrimitive.Content>
 
-/** Só os extremos que tocam a outra caixa perdem o raio. A folga de 1 px cobre posições fracionárias. */
-function joinedCorners(edge: "top" | "bottom", box: DOMRect, other: DOMRect) {
-  if (box.right <= other.left || box.left >= other.right) return ""
-  return [
-    box.left >= other.left - 1 && `${edge}-left`,
-    box.right <= other.right + 1 && `${edge}-right`,
-  ].filter(Boolean).join(" ")
-}
-
-function FieldPanelContent({ fieldAnchor, ref, ...props }: ContentProps & { fieldAnchor: FieldAnchor }) {
-  const panelRef = React.useRef<HTMLDivElement>(null)
-  React.useImperativeHandle(ref, () => panelRef.current!, [])
-  React.useLayoutEffect(() => {
-    const field = fieldAnchor.current
-    const panel = panelRef.current
-    if (!field || !panel) return
-
-    const update = () => {
-      const above = panel.dataset.side === "top"
-      const fieldBox = field.getBoundingClientRect()
-      const panelBox = panel.getBoundingClientRect()
-      const gap = above ? fieldBox.top - panelBox.bottom : panelBox.top - fieldBox.bottom
-      const touching = Math.abs(gap) <= 3 // Sobreposição de 2 px com arredondamento de subpixel.
-      const fieldCorners = touching ? joinedCorners(above ? "top" : "bottom", fieldBox, panelBox) : ""
-      const panelCorners = touching ? joinedCorners(above ? "bottom" : "top", panelBox, fieldBox) : ""
-      if (field.dataset.joinedCorners !== fieldCorners) field.dataset.joinedCorners = fieldCorners
-      if (panel.dataset.joinedCorners !== panelCorners) panel.dataset.joinedCorners = panelCorners
-    }
-    update()
-    const resize = new ResizeObserver(update)
-    resize.observe(field)
-    resize.observe(panel)
-    // O Radix pode inverter o lado ou deslocar o painel horizontalmente para caber na janela.
-    const placement = new MutationObserver(update)
-    placement.observe(panel, { attributes: true, attributeFilter: ["data-side"] })
-    if (panel.parentElement) placement.observe(panel.parentElement, { attributes: true, attributeFilter: ["style"] })
-    document.addEventListener("scroll", update, true)
-    return () => {
-      resize.disconnect()
-      placement.disconnect()
-      document.removeEventListener("scroll", update, true)
-      delete field.dataset.joinedCorners
-      delete panel.dataset.joinedCorners
-    }
-  }, [fieldAnchor])
-  return <PopoverPrimitive.Content {...props} ref={panelRef} data-field-panel="" />
+/** Painel aberto a partir de um campo (lista, calendário): a 4 px dele, com o raio nos quatro cantos. */
+function FieldPanelContent({ fieldAnchor: _fieldAnchor, ...props }: ContentProps & { fieldAnchor: FieldAnchor }) {
+  return <PopoverPrimitive.Content {...props} data-field-panel="" />
 }
 
 function PopoverContent({
@@ -77,7 +34,7 @@ function PopoverContent({
   const contentProps = {
     "data-slot": "popover-content",
     align,
-    sideOffset: sideOffset ?? (fieldAnchor ? -2 : 4),
+    sideOffset: sideOffset ?? 4,
     ...props,
   }
   return (

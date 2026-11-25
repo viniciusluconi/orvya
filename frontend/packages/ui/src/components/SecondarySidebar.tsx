@@ -42,7 +42,7 @@ export function SecondarySidebar<K extends string>({
           const itemClass = cn(sidebarNavigationItemClass, 'shrink-0 no-underline max-lg:w-auto');
           const content = <TabContent item={item} sidebar />;
           const group = item.group && item.group !== visible[index - 1]?.group
-            ? <SidebarGroupLabel className="hidden px-3 lg:flex">{item.group}</SidebarGroupLabel>
+            ? <SidebarGroupLabel className="hidden px-3 text-muted-foreground lg:flex">{item.group}</SidebarGroupLabel>
             : null;
           return (
             <Fragment key={item.key}>

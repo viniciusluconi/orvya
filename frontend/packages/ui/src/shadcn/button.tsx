@@ -3,27 +3,34 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 import { Slot } from "radix-ui"
 
-// Botões da identidade Orvya, sem tamanho "default": o compacto (sm) é o padrão, com 38 px de altura, 14 px de padding
-// lateral e 6 px de raio nos quatro cantos (--radius-control-*); xs com 31 px e 10 px, lg com 40 px e 16 px. Só ícone: icon-sm
-// (38 px) é o padrão. Ícones pela escala --icon-*: 18 px junto do texto de 14 px (16 px no xs, de texto 12 px) e, nos
-// botões só de ícone, 20 px no icon-sm, 18 px no icon-xs e 24 px no icon-lg (≈55–60% do botão).
-// Ações principais no azul do botão primário (`--button-primary`, o Azul Profundo nos dois temas) com texto branco.
+// Botões no desenho do Astrea, sem tamanho "default": o compacto (sm) é o padrão, com 38 px de altura e 8 px de raio nos
+// quatro cantos (--radius-control-*); xs com 31 px e lg com 40 px. Os botões com fundo (primário, outline, secundário,
+// filtro e destrutivo) têm 20 px de padding lateral (16 px no xs) e texto de 12 px em negrito e caixa alta, com 0,7 px
+// entre as letras (styles/global.css); os de texto (ghost e link) seguem o texto em volta. Só ícone: icon-sm (38 px) é o
+// padrão. Ícones pela escala --icon-*: 18 px junto do texto (16 px no xs) e, nos botões só de ícone, 20 px no icon-sm,
+// 18 px no icon-xs e 24 px no icon-lg (≈55–60% do botão).
+// Ação principal no azul do botão primário (`--button-primary`, o Azul Profundo nos dois temas) com texto branco e o
+// hover do Astrea (80% de opacidade); outline, secundário e filtro no cinza claro (--secondary) com o texto no cinza 600;
+// destrutivo em vermelho sólido com texto branco.
+
+/** Botão neutro do Astrea: cinza claro sem borda, texto no cinza 600 (--secondary-foreground) e o hover um pouco mais escuro. */
+const neutralVariant =
+  "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--ink-neutral)_6%)] aria-expanded:bg-[color-mix(in_oklch,var(--secondary),var(--ink-neutral)_6%)]"
+/** Variantes com fundo, que recebem a tipografia e o padding dos botões do Astrea. */
+const filledVariants = ["default", "outline", "secondary", "filter", "destructive"] as const
 
 const buttonVariants = cva(
   "group/button inline-flex shrink-0 items-center justify-center rounded-control-md border border-transparent bg-clip-padding text-sm font-normal whitespace-nowrap transition-none outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0",
   {
     variants: {
       variant: {
-        default: "border-button-primary bg-button-primary text-[color:var(--identity-primary-foreground)] hover:border-button-primary-hover hover:bg-button-primary-hover active:border-button-primary-active active:bg-button-primary-active",
-        outline:
-          "border-current hover:bg-input/50 hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:bg-muted",
-        filter:
-          "border-filter-border bg-filter text-foreground hover:bg-filter-hover hover:text-foreground aria-expanded:bg-filter-hover aria-expanded:text-foreground",
-        secondary:
-          "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--ink-neutral)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
+        default: "border-button-primary bg-button-primary text-[color:var(--identity-primary-foreground)] transition-opacity [&:hover:not([aria-disabled=true])]:opacity-80 aria-expanded:opacity-80",
+        outline: neutralVariant,
+        filter: neutralVariant,
+        secondary: neutralVariant,
         ghost: "",
         destructive:
-          "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
+          "bg-[color:var(--identity-danger)] text-[color:var(--identity-primary-foreground)] transition-opacity [&:hover:not([aria-disabled=true])]:opacity-80 aria-expanded:opacity-80",
         link: "text-primary-text hover:text-primary-text-hover",
         "icon-link": "rounded-full text-primary hover:text-blue-500 dark:hover:text-blue-200",
       },
@@ -41,6 +48,9 @@ const buttonVariants = cva(
       },
     },
     compoundVariants: [
+      // Padding lateral dos botões com fundo do Astrea: 20 px (16 px no xs).
+      { variant: [...filledVariants], size: ["sm", "lg"], className: "px-5" },
+      { variant: [...filledVariants], size: "xs", className: "px-4" },
       {
         variant: "ghost",
         size: ["xs", "sm", "lg", "inline"],

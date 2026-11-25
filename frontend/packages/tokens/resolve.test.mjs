@@ -22,10 +22,13 @@ test('todos os aliases do catálogo resolvem, com as cores da identidade visual 
   assert.equal(values['identity-brand'], values['color-primary']);
   assert.equal(values['color-primary'], values['identity-primary-action']);
   assert.equal(values['identity-primary-action'], '#0658A4');
-  assert.equal(values['color-text'], '#555555');
+  // Cinzas do Astrea: texto, superfície clara, texto secundário e bordas.
+  assert.equal(values['color-text'], '#202124');
   assert.equal(values['identity-sky'], '#79B0E7');
-  assert.equal(values['identity-mist'], '#F0F0F0');
-  assert.equal(values['color-text-muted'], '#8E8E8E');
+  assert.equal(values['identity-mist'], '#F1F3F4');
+  assert.equal(values['color-text-muted'], '#6C757D');
+  assert.equal(values['identity-line'], '#DEE2E6');
+  assert.deepEqual([values['identity-radius-control'], values['identity-radius-surface']], ['8px', '8px']);
   assert.deepEqual([values['color-success'], values['color-warning'], values['color-danger']], ['#067D4D', '#A24E00', '#BA3630']);
   assert.equal(values['sa-action'], values['color-primary']);
   assert.equal(values['color-activity-task'], values['color-primary']);

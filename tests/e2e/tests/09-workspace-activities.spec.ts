@@ -48,11 +48,10 @@ test('Área de trabalho inclui os quatro tipos e usa as ações de cada atividad
     const actions = row.locator('.list-actions');
     await expect(actions).toHaveCSS('opacity', '1');
     await expect(actions).toHaveCSS('pointer-events', 'auto');
-    const arrow = calendar.locator('[data-slot="floating-panel-arrow"]');
-    await expect(arrow).toBeVisible();
+    // Como os dropdowns do Astrea: borda fina e 8 px de raio, sem seta apontando para o botão.
+    await expect(calendar.locator('[data-slot="floating-panel-arrow"]')).toHaveCount(0);
     await expect(calendar).toHaveCSS('border-width', '1px');
-    await expect(calendar).toHaveCSS('border-radius', '6px');
-    await expect(arrow.locator('path').last()).toHaveCSS('stroke', await calendar.evaluate(node => getComputedStyle(node).borderTopColor));
+    await expect(calendar).toHaveCSS('border-radius', '8px');
     const clock = calendar.getByLabel('Hora de início');
     if (['EVENT', 'HEARING'].includes(record.type) && !record.allDay) await expect(clock).toBeVisible();
     else await expect(clock).toHaveCount(0);

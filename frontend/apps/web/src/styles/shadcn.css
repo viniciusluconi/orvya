@@ -1,4 +1,4 @@
-/* Preset shadcn b1ZzrZtU8 com ícones Material Symbols Rounded e a identidade visual Orvya v1.0 na Akzidenz-Grotesk BE. */
+/* Preset shadcn b1ZzrZtU8 com ícones Material Symbols Rounded e a identidade visual Orvya v1.0 na Akzidenz Grotesk. */
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/preflight.css' layer(base);
@@ -7,8 +7,8 @@
 @import "shadcn/tailwind.css";
 @import "@orvya/tokens/identity.css";
 /*
- * Akzidenz-Grotesk BE em tudo: Regular 400 no corpo e nos títulos, Medium 500 em legendas e SemiBold 600 em destaques e
- * números grandes, com as itálicas. Servida pelo próprio app (CSP font-src 'self').
+ * Akzidenz Grotesk em tudo, só nos arquivos Light 300, Roman 400 (corpo, títulos e os 500 das legendas) e Bold 700 (os
+ * 600 dos destaques e números grandes), sem itálicas. Servida pelo próprio app (CSP font-src 'self').
  */
 @import "./fonts/akzidenz-grotesk.css";
 
@@ -22,8 +22,8 @@
 @custom-variant dark (&:is(.dark *:not(:where([data-inverse-theme] *)), :where(:root:not(.dark)) [data-inverse-theme] *));
 
 /*
- * Paletas do Tailwind presas às famílias da marca: cinzas frios de Bruma a Marinho, verde, âmbar e vermelho dos
- * status. Os azuis (blue, sky, cyan) seguem a escala primária no bloco inline.
+ * Paletas do Tailwind presas às famílias da marca: a escala de cinzas do Astrea (do campo ao texto, com o Marinho no
+ * 950), verde, âmbar e vermelho dos status. Os azuis (blue, sky, cyan) seguem a escala primária no bloco inline.
  */
 @theme {
   --color-neutral-50: var(--identity-neutral-50);
@@ -258,12 +258,13 @@
 }
 
 /*
- * O Orvya usa os tons de interface do SEEU nos papéis de cor existentes. O logo acompanha o azul primário.
- * Links em Azul Profundo, botões primários e texto em Marinho, texto secundário em Grafite.
+ * O Orvya usa os cinzas do Astrea nos papéis de cor existentes (texto, texto secundário em Grafite, bordas e
+ * superfícies claras; valores em packages/tokens), com os azuis da própria marca. O logo acompanha o azul primário.
+ * Links e botões primários em Azul Profundo, texto secundário em Grafite.
  */
 :root.dark [data-inverse-theme],
 :root {
-  /* Raios iguais nos quatro cantos: 6 px nos controles (botões, filtros e campos) e 10 px nas superfícies. */
+  /* Raios iguais nos quatro cantos: 8 px nos controles (botões, filtros e campos) e nas superfícies, como no Astrea. */
   --radius-base: 8px;
   --radius-increment: 0px;
   --control-radius-reduction: 0px;
@@ -302,7 +303,9 @@
   --logo: var(--primary);
   --logo-seal: var(--primary);
   --secondary: var(--identity-line-subtle);
-  --secondary-foreground: var(--identity-text);
+  /* Texto dos botões neutros (outline, secundário e filtro) no cinza 600 do Astrea: 6,6:1 sobre o cinza claro do fundo,
+     onde o Grafite ficaria abaixo dos 4,5:1. */
+  --secondary-foreground: var(--identity-neutral-700);
   --muted: var(--identity-line-subtle);
   /* Fundo claro de campo (identity-field), a classe bg-field; pesquisas e filtros ficam sem fundo. */
   --field: var(--identity-field);
@@ -335,10 +338,12 @@
   --divider: var(--border);
   --input: var(--border);
   --ring: var(--identity-on-navy-muted);
-  /* Foco (WCAG 1.4.11/2.4.7): linha de 1 px no azul 400, com 3,4:1 sobre o branco, e um brilho em degradê da mesma cor
-     que vai apagando (global.css), no app, no Super Admin e nas telas públicas. */
+  /* Foco no desenho do Astrea (WCAG 1.4.11/2.4.7): linha de 1 px no azul 400, com 3,4:1 sobre o branco, e um anel
+     liso de 2 px em azul claro por fora (global.css), no app, no Super Admin e nas telas públicas. */
   --focus-outline: var(--identity-primary-400);
-  /* Borda dos campos em foco: o mesmo azul do foco, com 2 px (a borda mais 1 px por dentro). */
+  /* Anel do foco: o azul 100 da marca, como o anel claro dos campos do Astrea. */
+  --focus-ring: var(--identity-primary-100);
+  /* Borda dos campos no hover e no foco: o mesmo azul do foco, com 1 px, e o anel de 2 px por fora (global.css). */
   --input-focus: var(--focus-outline);
   /* Trilho do switch desligado: 3,7:1 sobre o branco, para o controle e o estado serem percebidos. */
   --switch-off: var(--identity-neutral-500);
@@ -355,7 +360,8 @@
   --activity-deadline: var(--destructive);
   --activity-hearing: var(--identity-navy);
   --sidebar: var(--background);
-  --sidebar-foreground: var(--identity-text);
+  /* Itens do menu lateral em Grafite, como no Astrea; o hover e a página atual escurecem para a cor do texto. */
+  --sidebar-foreground: var(--identity-graphite);
   --sidebar-primary: var(--primary-action);
   --sidebar-primary-foreground: var(--primary-foreground);
   /* Item ativo e hover do menu lateral claro: cinza claro neutro (o menu escuro do Super Admin segue em Marinho claro). */
@@ -373,9 +379,9 @@
 
 @theme inline {
   --font-sans: var(--identity-font-family);
-  /* Títulos, destaques e números grandes: a mesma Akzidenz-Grotesk BE, com o espaçamento da escala de títulos. */
+  /* Títulos, destaques e números grandes: a mesma Akzidenz Grotesk, com o espaçamento da escala de títulos. */
   --font-heading: var(--identity-font-family-heading);
-  /* Códigos, chaves e registros (<code>, <pre>, font-mono) também em Akzidenz-Grotesk BE: nenhuma fonte do sistema. */
+  /* Códigos, chaves e registros (<code>, <pre>, font-mono) também em Akzidenz Grotesk: nenhuma fonte do sistema. */
   --font-mono: var(--identity-font-family);
   --font-serif: var(--identity-font-family);
   --radius-xs: var(--identity-radius-badge);
@@ -383,7 +389,7 @@
   --radius-md: 8px;
   --radius-lg: var(--radius);
   --radius-xl: 12px;
-  /* Botões, campos e filtros: 6 px nos quatro cantos (superfícies: 10 px, --radius). */
+  /* Botões, campos e filtros: 8 px nos quatro cantos, o mesmo das superfícies (--radius). */
   --radius-control-sm: var(--identity-radius-control);
   --radius-control-md: var(--identity-radius-control);
   --radius-control-lg: var(--identity-radius-control);
@@ -507,7 +513,7 @@
   body {
     @apply bg-background text-foreground;
   }
-  /* Akzidenz-Grotesk BE em textos, interface e dados, com algarismos tabulares (valores, datas e números de processo alinhados). */
+  /* Akzidenz Grotesk em textos, interface e dados, com algarismos tabulares (valores, datas e números de processo alinhados). */
   html {
     @apply font-sans;
     font-variant-numeric: tabular-nums;
@@ -595,6 +601,7 @@
   --input: var(--identity-neutral-500);
   --ring: var(--identity-neutral-500);
   --focus-outline: var(--identity-primary-dark-text);
+  --focus-ring: color-mix(in oklab, var(--focus-outline) 35%, transparent);
   --input-focus: var(--focus-outline);
   --switch-off: var(--identity-neutral-500);
   --chart-1: var(--primary);

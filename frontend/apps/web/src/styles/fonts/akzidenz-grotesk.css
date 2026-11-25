@@ -1,10 +1,13 @@
 /*
- * Akzidenz-Grotesk BE (Berthold), servida pelo próprio app (CSP font-src 'self'): Regular 400, Medium 500 e Bold, que
- * responde também pelo SemiBold 600 da identidade, cada um com a itálica.
+ * Akzidenz Grotesk (Berthold), servida pelo próprio app (CSP font-src 'self'), só em três pesos: Light 300, Roman 400
+ * (que responde também pelo 500) e Bold 700 (que responde também pelo 600). Não há itálicas: o navegador inclina a Roman.
+ *
+ * Métricas verticais iguais em todos os sistemas: nos arquivos, o ascendente do hhea (usado no Mac e no Linux) é igual à
+ * altura das maiúsculas (0,712 em), e o texto ficava acima do centro de botões, badges e campos (cerca de 1 px no botão
+ * de 12 px e 2 px na badge de 9 px); no Windows o navegador usa o ascendente e o descendente do OS/2 (usWin*), com as
+ * maiúsculas no centro. Os descritores abaixo repetem esses valores do OS/2 de cada arquivo, sem espaço entre linhas, e
+ * as maiúsculas ficam centralizadas na caixa da linha em qualquer sistema.
  */
-@font-face { font-family: 'Akzidenz-Grotesk BE'; src: url('./AkzidenzGroteskBE-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Akzidenz-Grotesk BE'; src: url('./AkzidenzGroteskBE-Italic.ttf') format('truetype'); font-weight: 400; font-style: italic; font-display: swap; }
-@font-face { font-family: 'Akzidenz-Grotesk BE'; src: url('./AkzidenzGroteskBE-Medium.ttf') format('truetype'); font-weight: 500; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Akzidenz-Grotesk BE'; src: url('./AkzidenzGroteskBE-MediumItalic.ttf') format('truetype'); font-weight: 500; font-style: italic; font-display: swap; }
-@font-face { font-family: 'Akzidenz-Grotesk BE'; src: url('./AkzidenzGroteskBE-Bold.ttf') format('truetype'); font-weight: 600 700; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Akzidenz-Grotesk BE'; src: url('./AkzidenzGroteskBE-BoldItalic.ttf') format('truetype'); font-weight: 600 700; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Akzidenz Grotesk'; src: url('./AkzidenzGrotesk-Light.ttf') format('truetype'); font-weight: 100 300; font-style: normal; font-display: swap; ascent-override: 93.1%; descent-override: 24.8%; line-gap-override: 0%; }
+@font-face { font-family: 'Akzidenz Grotesk'; src: url('./AkzidenzGrotesk-Roman.ttf') format('truetype'); font-weight: 400 500; font-style: normal; font-display: swap; ascent-override: 93.8%; descent-override: 23.6%; line-gap-override: 0%; }
+@font-face { font-family: 'Akzidenz Grotesk'; src: url('./AkzidenzGrotesk-Bold.ttf') format('truetype'); font-weight: 600 900; font-style: normal; font-display: swap; ascent-override: 94.3%; descent-override: 22.5%; line-gap-override: 0%; }
