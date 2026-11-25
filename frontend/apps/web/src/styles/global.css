@@ -429,20 +429,20 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
 }
 
 
-/* Ícone e texto mantêm o mesmo espaçamento em todos os botões do app, e todos ficam em semibold (600), inclusive os
-   de texto (link e ghost) e as opções de grupos (página atual, mês, alternâncias). Os links dentro de frases e listas
+/* Ícone e texto mantêm o mesmo espaçamento em todos os botões do app, e todos ficam em semibold (600; os com fundo, logo
+   abaixo, em 700), inclusive os de texto (link e ghost) e as opções de grupos (página atual, mês, alternâncias). Os links dentro de frases e listas
    (`size="inline"`) seguem o peso do texto em volta. */
 [data-slot='button'] { column-gap: 4px; font-weight: 600; }
 [data-slot='button'][data-size='inline'] { font-weight: inherit; }
-/* Botões com fundo (primário, outline, secundário, filtro e destrutivo), como no Astrea: 12 px em negrito (600, que a
-   Satoshi variável desenha no próprio 600), caixa alta e 0,7 px entre as letras, em todos os tamanhos com texto. Opções que
+/* Botões com fundo (primário, outline, secundário, filtro e destrutivo), como no Astrea: 11 px em negrito (700, que a
+   Satoshi variável desenha no próprio 700), caixa alta e 0,7 px entre as letras, em todos os tamanhos com texto. Opções que
    marcam um estado dentro de um grupo (página atual, mês escolhido, alternâncias com `aria-pressed`) seguem o texto
    das opções vizinhas. Os gatilhos de menu, popover e dica do Radix trocam o `data-slot` do botão pelo deles: a classe
    `group/button` da base do Button continua identificando o botão. */
 :is([data-slot='button'], .group\/button):is([data-variant='default'], [data-variant='outline'], [data-variant='secondary'], [data-variant='filter'], [data-variant='destructive']):not([data-size^='icon'], [data-size='inline'], [aria-pressed], [aria-current]) {
-  font-size: var(--text-xs);
+  font-size: 0.6875rem;
   line-height: 1;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.04375rem;
   text-transform: uppercase;
 }
