@@ -18,10 +18,11 @@ x-php-env: &php-env
   PHP_OPCACHE_VALIDATE: ${PHP_OPCACHE_VALIDATE:-1}
   PHP_FPM_MAX_CHILDREN: ${PHP_FPM_MAX_CHILDREN:-8}
   PHP_FPM_SSE_MAX_CHILDREN: ${PHP_FPM_SSE_MAX_CHILDREN:-16}
-  # Workers fixos de cada supervisor do Horizon (config/horizon.php): fila principal, Atendimento e jobs longos.
+  # Workers fixos de cada supervisor do Horizon (config/horizon.php): fila principal, Atendimento, jobs longos e análise com IA.
   HORIZON_PROCESSES: ${HORIZON_PROCESSES:-4}
   HORIZON_SUPPORT_PROCESSES: ${HORIZON_SUPPORT_PROCESSES:-2}
   HORIZON_LONG_PROCESSES: ${HORIZON_LONG_PROCESSES:-2}
+  HORIZON_AI_PROCESSES: ${HORIZON_AI_PROCESSES:-2}
   DB_HOST: postgres
   DB_PORT: 5432
   DB_DATABASE: ${DB_NAME:-orvya}

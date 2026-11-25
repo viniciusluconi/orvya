@@ -9,7 +9,7 @@ return [
     'use' => 'horizon',
     'prefix' => env('HORIZON_PREFIX', Str::slug((string) env('APP_NAME', 'orvya'), '_').'_horizon:'),
     'middleware' => [],
-    'waits' => ['redis:orvya' => 60, 'redis:orvya-support' => 30, 'redis:orvya-long' => 900],
+    'waits' => ['redis:orvya' => 60, 'redis:orvya-support' => 30, 'redis:orvya-long' => 900, 'redis:orvya-ai' => 120],
     'trim' => [
         'recent' => 60,
         'pending' => 60,
@@ -69,10 +69,25 @@ return [
             'timeout' => 3500,
             'nice' => 0,
         ],
+        // Análise com IA dos escritórios (JobsService::AI_QUEUE, job de até 300 s): fila própria para a espera do modelo
+        // não segurar e-mails, crons nem as rotinas longas.
+        'ai' => [
+            'connection' => 'redis',
+            'queue' => ['orvya-ai'],
+            'balance' => false,
+            'minProcesses' => (int) env('HORIZON_AI_PROCESSES', 2),
+            'maxProcesses' => (int) env('HORIZON_AI_PROCESSES', 2),
+            'maxTime' => 3600,
+            'maxJobs' => 500,
+            'memory' => 256,
+            'tries' => 0,
+            'timeout' => 330,
+            'nice' => 0,
+        ],
     ],
     'environments' => [
-        'production' => ['orvya' => [], 'support' => [], 'long' => []],
-        'local' => ['orvya' => [], 'support' => [], 'long' => []],
-        'testing' => ['orvya' => [], 'support' => [], 'long' => []],
+        'production' => ['orvya' => [], 'support' => [], 'long' => [], 'ai' => []],
+        'local' => ['orvya' => [], 'support' => [], 'long' => [], 'ai' => []],
+        'testing' => ['orvya' => [], 'support' => [], 'long' => [], 'ai' => []],
     ],
 ];

@@ -36,13 +36,19 @@ class JobsService
     public const LONG_QUEUE = 'orvya-long';
 
     /**
+     * Fila própria da análise com IA dos escritórios (supervisor `ai` do Horizon): uma análise espera o modelo por até
+     * alguns minutos e não pode atrasar e-mails, crons nem as rotinas longas.
+     */
+    public const AI_QUEUE = 'orvya-ai';
+
+    /**
      * Opções de registro dos jobs longos. O prazo fica acima da espera de 1.800 s do engine (a falha da chamada é tratada
      * pelo handler, não cortada pelo worker) e abaixo do `timeout` do supervisor `long`.
      */
     public const LONG = ['queue' => self::LONG_QUEUE, 'timeout' => 3400];
 
     /** Filas consumidas pelo Horizon (pausa da manutenção de banco). */
-    public const QUEUES = [self::QUEUE, self::SUPPORT_QUEUE, self::LONG_QUEUE];
+    public const QUEUES = [self::QUEUE, self::SUPPORT_QUEUE, self::LONG_QUEUE, self::AI_QUEUE];
 
     public const CRON_TZ = 'America/Sao_Paulo';
 
