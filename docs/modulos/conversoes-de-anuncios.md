@@ -23,14 +23,19 @@ data de publicação da Política.
    - No checkout, a origem do link vai para `PlatformInvoice.origin`.
 4. **Eventos** (`MarketingEvents`, depois do commit; nunca interrompem o fluxo):
 
-| Evento | Quando | Valor | Nome padrão da ação de conversão |
-|---|---|---|---|
-| `cadastro` | conta criada | — | Orvya - Cadastro |
-| `teste_iniciado` | início do teste grátis | — | Orvya - Início do teste |
-| `processos_importados` | importação de boas-vindas concluída | — | Orvya - Importação de processos |
-| `publicacao_tratada` | primeira publicação tratada | — | Orvya - Primeira publicação tratada |
-| `pagamento_1` | primeira fatura paga | valor pago, BRL | Orvya - Primeiro pagamento |
-| `renovacao` | faturas seguintes da assinatura | valor pago, BRL | Orvya - Renovação |
+| Evento | Quando | Valor | Nome padrão da ação de conversão | ID na conta 404-317-3603 |
+|---|---|---|---|---|
+| `cadastro` | conta criada | — (a ação usa o padrão, R$ 20) | Orvya - Cadastro | 7914971468 |
+| `teste_iniciado` | início do teste grátis | — | Orvya - Início do teste | 7914971471 |
+| `processos_importados` | importação de boas-vindas concluída | — | Orvya - Importação de processos | 7914971474 |
+| `publicacao_tratada` | primeira publicação tratada | — | Orvya - Primeira publicação tratada | 7914971477 |
+| `pagamento_1` | primeira fatura paga | valor pago, BRL | Orvya - Primeiro pagamento | 7914971480 |
+| `renovacao` | faturas seguintes da assinatura | valor pago, BRL | Orvya - Renovação | 7914971483 |
+
+No arquivo vale o **nome exato** da ação; na API, o ID (`customers/4043173603/conversionActions/<ID>`). Os dois ficam
+em Super Admin › Integrações › Conversões de anúncios (`GlobalSetting` `marketing.conversions`) e mudam sem novo
+deploy. Nomes salvos antes de 24/11/2026 ("Orvya - Teste iniciado", "Orvya - Processos importados") eram os padrões
+antigos e não existem na conta: confira os nomes na tela. A ação antiga "Inscrição" (7909519405) não recebe nada.
 
 5. **Saída** (`ConversionsService::record`): uma linha em `MarketingConversion` por escritório, evento, referência e
    destino (chave única, então reenvio nunca duplica).
@@ -68,8 +73,10 @@ evento falhar. O `GoogleAdsClient` faz o envio com `POST https://datamanager.goo
   - `transactionId`: o ID da linha, ou seja, o `order_id`. O Google deduplica por ele dentro da ação de conversão;
   - `eventSource`: `WEB`;
   - `conversionValue` e `currency: BRL`, nos pagamentos;
-  - `userData.userIdentifiers`, só com `gclid` e até 63 dias do clique: e-mail e celular em SHA-256, em hexadecimal
-    minúsculo.
+  - `userData.userIdentifiers`, só com `gclid`, até 63 dias do clique e **só se ligado** na tela ("Enviar o e-mail e o
+    celular…", desligado por padrão desde 25/11/2026): e-mail e celular em SHA-256, em hexadecimal minúsculo. Ligue só
+    depois de ligar as conversões otimizadas para leads na conta do Google Ads; sem os termos aceitos, o Google recusa
+    o evento (`DESTINATION_ACCOUNT_ENHANCED_CONVERSIONS_TERMS_NOT_SIGNED`).
 - `encoding: HEX` e `validateOnly`.
 - `consent.adUserData` só quando o Super Admin escolher. O padrão é não enviar: ele é opcional fora do Espaço Econômico
   Europeu, e mudar é decisão do responsável pelo tratamento.
@@ -112,18 +119,24 @@ caminhos.
 - **Endereço:** `GET https://app.orvya.net/api/v1/marketing/conversions/google-ads.csv` (ou `microsoft-ads.csv`), com
   usuário e senha (HTTP Basic) definidos na tela, a senha com ao menos 16 caracteres. Destino desligado responde 404;
   credencial errada, 401; o limite é de 30 leituras por hora por IP.
-- **Formato do Google:**
+- **Formato do Google** (modelo "conversões de cliques" da [importação por arquivo](https://support.google.com/google-ads/answer/7014069)):
   - primeira linha `Parameters:TimeZone=America/Sao_Paulo`;
-  - colunas `Google Click ID,GBRAID,WBRAID,Conversion Name,Conversion Time,Conversion Value,Conversion Currency,Order ID`;
+  - colunas `Google Click ID,Conversion Name,Conversion Time,Conversion Value,Conversion Currency,Order ID`, sem
+    nenhuma a mais: o Google pede que o arquivo não tenha colunas fora do modelo, e o modelo não tem `GBRAID` nem
+    `WBRAID` (até 25/11/2026 o arquivo saía com essas duas colunas);
   - hora em `aaaa-mm-dd hh:mm:ss` no fuso da primeira linha;
+  - valor em branco nos eventos sem valor (a ação usa o valor padrão dela) e `BRL`;
   - `Order ID` = o ID da linha, o mesmo `transactionId` da API.
+- **Só com gclid.** A conversão que chegou só com `wbraid` ou `gbraid` (iPhone) não cabe no modelo: fica na fila, com o
+  motivo na tela, e sai pela Data Manager API se ela for ligada até 90 dias depois do clique.
 - **Repetição:** a primeira leitura marca as pendentes como `SENT`. As já lidas se repetem por 7 dias, caso uma
   importação falhe, e o Google descarta a repetida pelo `Order ID`.
 - **Amostra:** `?amostra=1` devolve o arquivo com uma linha de exemplo (gclid `TESTE_ORVYA_123`), sem ler nem marcar a
   fila.
-- **Limitação:** a importação por arquivo do Google é a "legada", com frequência máxima diária, e as conversões
-  otimizadas para leads por arquivo só existem nos arquivos do Google Ads Data Manager. Por isso a API é o caminho
-  recomendado.
+- **Limitação:** a importação por arquivo do Google é a "legada". O Orvya grava cada evento na fila na hora, mas quem
+  busca o arquivo é o Google, na frequência da programação (a ajuda não lista as opções; a diária é a conhecida). As
+  conversões otimizadas para leads por arquivo só existem nos arquivos do Google Ads Data Manager. Por isso a API, que
+  envia a cada 10 minutos, é o caminho recomendado.
 
 ## Operação
 
@@ -152,36 +165,56 @@ php artisan orvya:conversoes
   - formato da data, mapeamento e exclusões;
   - espera de 6 h e JWT da conta de serviço;
   - novas tentativas e consulta do processamento;
-  - `validateOnly` e o arquivo com `Order ID` e amostra;
-  - o cadastro vindo de anúncio de ponta a ponta.
+  - `validateOnly` e o arquivo com as colunas do modelo, `Order ID` e amostra;
+  - o cadastro vindo de anúncio de ponta a ponta, pela API e pelo arquivo (`?gclid=TESTE_ORVYA_123&utm_source=google&utm_medium=cpc`
+    até as linhas "Orvya - Cadastro" e "Orvya - Início do teste" no CSV);
+  - as exclusões no arquivo (demonstração, equipe, acesso como outra pessoa e oposição antes da leitura) e o e-mail e o
+    celular desligados por padrão.
 
-  `tests/Feature/MarketingTest.php` cobre o arquivo, a Meta, a oposição e a data da Política.
+  `tests/Feature/MarketingTest.php` cobre o arquivo (usuário e senha, janela de 90 dias, wbraid e gbraid fora dele), a
+  Meta, a oposição e a data da Política.
 
 ## O que configurar no Google (dono da conta)
 
 1. **Google Ads** (conta 404-317-3603), em Metas › Conversões › Resumo › Nova ação de conversão › Importar ›
-   "Conversões de cliques". Crie as seis ações com os nomes exatos da tabela acima e anote o ID de cada uma.
+   "Conversões de cliques". As seis ações já existem desde 23/11/2026, com os nomes e IDs da tabela acima.
    - Origem: "Website (Import from clicks)", tipo `UPLOAD_CLICKS`.
-   - Contagem: **Todas**. Com gbraid ou wbraid, o Google recusa ações de contagem "Uma".
+   - Contagem: no arquivo (só gclid), "Uma" funciona. Para a API receber também os cliques do iPhone (wbraid e
+     gbraid), a ação precisa contar **Todas**: com "Uma", o Google recusa
+     (`ONE_PER_CLICK_CONVERSION_ACTION_NOT_PERMITTED_WITH_BRAID`). Cada evento do Orvya sai uma vez por conta, com
+     `Order ID` único, então "Todas" não conta em dobro.
    - Janela de clique: 90 dias.
-   - Valor: o enviado em cada conversão, nos dois pagamentos.
-   - Ação principal: a que deve orientar os lances (sugestão: Cadastro no começo; Primeiro pagamento quando houver
-     volume).
-2. **Conversões otimizadas** (Metas › Configurações): aceite os termos de dados do cliente e ligue as conversões
-   otimizadas, que para web e para leads são uma só opção desde abril de 2026.
-3. **Google Cloud:**
+   - Valor: o enviado em cada conversão, nos dois pagamentos; no Cadastro, o padrão de R$ 20.
+   - Ação principal: a que deve orientar os lances (hoje, Cadastro e Primeiro pagamento).
+2. **Upload programado** (caminho sem API), em Metas › Conversões › Uploads › Programações › "+":
+   - fonte HTTPS, endereço `https://app.orvya.net/api/v1/marketing/conversions/google-ads.csv`;
+   - usuário e senha do arquivo (Super Admin › Integrações › Conversões de anúncios guarda só o hash; na produção, a
+     cópia fica no `.env` do servidor, em `GOOGLE_ADS_CSV_USER` e `GOOGLE_ADS_CSV_PASSWORD`, só para consulta);
+   - frequência: a menor que a tela oferecer;
+   - ao salvar, o Google testa a conexão. Para conferir o formato antes, baixe `…/google-ads.csv?amostra=1` no
+     navegador (pede o mesmo usuário e senha) e envie em Uploads com "Visualizar" (a linha de exemplo tem um gclid
+     fictício, que o Google aponta como inválido). Não programe o endereço com `?amostra=1`.
+Para trocar o arquivo pela API (envio a cada 10 minutos, com wbraid e gbraid), depois:
+
+3. **Conversões otimizadas** (Metas › Configurações), só se for enviar o e-mail e o celular com hash: aceite os termos
+   de dados do cliente e ligue as conversões otimizadas, que para web e para leads são uma só opção desde abril de
+   2026. Em 25/11/2026 estão desligadas na conta, e o envio do e-mail e do celular fica desligado no Orvya.
+4. **Google Cloud** (a Data Manager API não pede token de desenvolvedor):
    - crie ou escolha um projeto e ative a Data Manager API;
-   - crie uma conta de serviço e baixe a chave JSON;
+   - crie uma conta de serviço e baixe a chave JSON (ou use um cliente OAuth com token de atualização no escopo
+     `https://www.googleapis.com/auth/datamanager`);
    - no Google Ads, em Administrador › Acesso e segurança, adicione o e-mail da conta de serviço como usuário
      (padrão).
-4. **Super Admin** › Integrações › Conversões de anúncios › Google Ads:
+5. **Super Admin** › Integrações › Conversões de anúncios › Google Ads:
    - modo Data Manager API;
    - ID de cliente `4043173603`;
    - cole a chave JSON;
-   - cole o ID de cada ação (`customers/4043173603/conversionActions/<ID>` ou só os números);
-   - informe a data da Política (2026-11-18) e ligue;
-   - salve e clique em "Testar no Google (validateOnly)".
-5. **Ações recém-criadas** podem ser recusadas por algumas horas (`DESTINATION_TOO_RECENTLY_CREATED`). A fila tenta
+   - confira o ID de cada ação (`customers/4043173603/conversionActions/<ID>` ou só os números);
+   - confira a data da Política e ligue;
+   - salve e clique em "Testar no Google (validateOnly)" (ou `php artisan orvya:conversoes --testar`).
+   Ao ligar a API, o arquivo do Google responde 404: a mesma conversão não sai pelos dois caminhos. Desligue a
+   programação do upload no Google Ads.
+6. **Ações recém-criadas** podem ser recusadas por algumas horas (`DESTINATION_TOO_RECENTLY_CREATED`). A fila tenta
    de novo sozinha.
 
 O que muda na Política: nada. Os eventos, os dados e as exclusões enviados são os da seção 4.9. O `order_id` é o
