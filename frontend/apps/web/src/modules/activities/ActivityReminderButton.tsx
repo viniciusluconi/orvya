@@ -18,7 +18,7 @@ export function ActivityReminderButton({ activity }: { activity: ActivityDetail 
             className={cn(buttonVariants({ variant: 'ghost', size: 'icon-sm' }), closeButtonClass, 'aria-expanded:bg-transparent')}>
             {/* Logo oficial do WhatsApp em SVG embutido (sem a máscara, que o borrava), quadrado e na cor do botão, que é a
                 mesma do X ao lado. */}
-            <svg aria-hidden="true" data-slot="whatsapp-icon" viewBox="0 0 24 24" fill="currentColor" className="size-[1.125rem]! shrink-0">
+            <svg aria-hidden="true" data-slot="whatsapp-icon" viewBox="0 0 24 24" fill="currentColor" className="size-4! shrink-0">
               <path d={WHATSAPP_PATH} />
             </svg>
           </button>
