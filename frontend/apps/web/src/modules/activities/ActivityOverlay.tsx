@@ -57,7 +57,9 @@ import { CommentInput } from './CommentInput';
 import { CommentText } from './CommentText';
 import { ActivityReminderButton } from './ActivityReminderButton';
 
-const fieldBadgeClass = 'text-sm font-normal normal-case';
+// Data, responsável e prioridade sem moldura nem fundo, alinhados ao rótulo; nos editáveis, o hover só escurece o texto
+// e a seta (do cinza para a cor do texto).
+const fieldBadgeClass = 'justify-start px-0 text-left text-sm font-normal normal-case outline-0 [&:is(a,button):hover]:bg-transparent [&:is(a,button):hover]:text-foreground';
 
 type Tab = 'documents' | 'activities' | 'checklists' | 'comments' | 'history';
 

@@ -9,8 +9,10 @@ it('exige escolher Web ou App antes de abrir o WhatsApp com o lembrete', async (
   const open = vi.spyOn(window, 'open').mockReturnValue(null);
   render(<ActivityReminderButton activity={{ type: 'TASK', title: 'Enviar petição' } as ActivityDetail} />);
   const button = screen.getByRole('button', { name: 'Lembrar' });
-  const icon = button.querySelector<HTMLElement>('span[aria-hidden="true"]');
-  expect(icon?.style.mask).toContain('/whatsapp.svg');
+  const icon = button.querySelector('svg[data-slot="whatsapp-icon"]');
+  expect(icon?.getAttribute('aria-hidden')).toBe('true');
+  expect(icon?.getAttribute('viewBox')).toBe('0 0 24 24');
+  expect(icon?.getAttribute('fill')).toBe('currentColor');
   expect(button.textContent).toBe('');
   for (const [name, protocol] of [['WhatsApp Web', 'https:'], ['WhatsApp App (Windows)', 'whatsapp:']]) {
     fireEvent.click(button);

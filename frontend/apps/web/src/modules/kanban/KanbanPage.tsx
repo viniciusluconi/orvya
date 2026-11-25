@@ -413,8 +413,8 @@ function Card({ a, name, meId, overlay }: { a: Activity; name: (id: string) => s
         {/* Situação só quando houver (atrasada, concluída ou cancelada). */}
         {(a.overdue || a.status !== 'OPEN') && <div className="flex flex-wrap items-center gap-2">
           {a.overdue && <Badge tone="danger">Atrasada</Badge>}
-          {a.status === 'DONE' && <Badge tone="success">Concluída</Badge>}
-          {a.status === 'CANCELED' && <Badge tone="neutral">Cancelada</Badge>}
+          {a.status === 'DONE' && <Badge tone="success" solid>Concluída</Badge>}
+          {a.status === 'CANCELED' && <Badge tone="danger" solid>Cancelada</Badge>}
         </div>}
         {/* Checkbox na primeira linha do título; as linhas seguintes do título alinham com o texto. O título fica em 500,
             como nas listas de atividades: o `!` vence o 600 que a regra global dá aos botões. */}

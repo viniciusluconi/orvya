@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { PRIORITY_LEVELS, type PriorityLevel } from '@orvya/shared';
-import { Avatar, Dropdown, Icon, IconButton, useConfirm, useToast } from '@orvya/ui';
+import { Avatar, Badge, Dropdown, Icon, IconButton, useConfirm, useToast } from '@orvya/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'react-router-dom';
 import { useQuickAdd } from '@/app/quickAdd';
@@ -122,8 +122,8 @@ export function ActivityList({ items, onOpen, plain }: { items: Activity[]; onOp
           <div className="min-w-0">
             <div className="flex min-w-0 items-baseline gap-1">
             <a href={`?${params}`} data-slot="link" className={cn('block min-w-0 text-sm font-medium [overflow-wrap:anywhere] text-foreground no-underline hover:text-foreground hover:no-underline md:overflow-hidden md:text-ellipsis md:whitespace-nowrap', late && 'text-destructive hover:text-destructive', isClosed && !reopening && 'text-muted-foreground line-through hover:line-through hover:text-muted-foreground')} onClick={(e) => { e.preventDefault(); onOpen(a.id); }}><span className="activity-title-text">{a.title}</span></a>
-              {isCanceled && !reopening && <span className="shrink-0 text-xs font-normal text-destructive">Cancelada</span>}
-              {isDone && !reopening && <span className="shrink-0 text-xs font-normal text-green-700 dark:text-green-400">Concluída</span>}
+              {isCanceled && !reopening && <Badge tone="danger" solid className="self-center">Cancelada</Badge>}
+              {isDone && !reopening && <Badge tone="success" solid className="self-center">Concluída</Badge>}
             </div>
             {isRecord && <div className="text-sm text-muted-foreground">Registrado por {name(a.createdById)} em {dateTime(a.createdAt).replace(', ', ' às ')}</div>}
             {a.matter && <div className={cn('flex min-w-0 items-center gap-2 text-sm text-muted-foreground', late && 'text-destructive')}>
