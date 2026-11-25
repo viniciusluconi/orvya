@@ -2,6 +2,15 @@ import * as React from 'react';
 import { ChevronDownIcon, PlusIcon } from '@orvya/ui/icons';
 import { cn } from 'cn';
 import { IconButton } from '../components/Button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from './dropdown-menu';
 
 type NativeSelectProps = Omit<React.ComponentProps<'select'>, 'size'> & {
   size?: 'sm';
@@ -14,10 +23,46 @@ type NativeSelectProps = Omit<React.ComponentProps<'select'>, 'size'> & {
   createLabel?: string;
 };
 
+type MenuOption = { value: string; label: string; disabled: boolean };
+type MenuGroup = { label?: string; options: MenuOption[] };
+
+/** Opções visíveis do `<select>` no momento em que a lista abre, agrupadas pelos `<optgroup>`. */
+function readGroups(select: HTMLSelectElement): MenuGroup[] {
+  const groups: MenuGroup[] = [];
+  const toOption = (option: HTMLOptionElement): MenuOption | null =>
+    option.hidden ? null : { value: option.value, label: option.label || option.text, disabled: option.disabled };
+  for (const child of Array.from(select.children)) {
+    if (child instanceof HTMLOptGroupElement) {
+      groups.push({ label: child.label, options: Array.from(child.children).filter((node): node is HTMLOptionElement => node instanceof HTMLOptionElement).map(toOption).filter((option): option is MenuOption => !!option) });
+    } else if (child instanceof HTMLOptionElement) {
+      const option = toOption(child);
+      if (!option) continue;
+      const last = groups[groups.length - 1];
+      if (last && last.label === undefined) last.options.push(option);
+      else groups.push({ options: [option] });
+    }
+  }
+  return groups.filter((group) => group.options.length > 0);
+}
+
+/** Grava o valor como o navegador faria: o setter nativo (o React percebe a troca) e os eventos `input` e `change`. */
+function commitValue(select: HTMLSelectElement, value: string) {
+  if (select.value === value) return;
+  Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set?.call(select, value);
+  select.dispatchEvent(new Event('input', { bubbles: true }));
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+/** Teclas que abrem a lista: espaço, Enter, F4 e Alt com as setas, como no `<select>` do navegador. */
+const opensList = (event: React.KeyboardEvent) =>
+  event.key === ' ' || event.key === 'Enter' || event.key === 'F4' || (event.altKey && (event.key === 'ArrowDown' || event.key === 'ArrowUp'));
+
 /**
- * Seletor nativo: a lista aberta é a do navegador, com a fonte e o tema do app (`styles/global.css`), sem pesquisa
- * própria; as letras do teclado levam à opção, como em qualquer `<select>`. O próprio controle recebe register, reset,
- * foco de erro e o valor enviado no formulário.
+ * Seletor com o controle nativo e a lista do design system: o `<select>` continua sendo o campo (valor, nome, register,
+ * reset, foco de erro, FormData e as letras do teclado, que levam à opção sem abrir a lista), mas o clique com o botão
+ * principal do mouse e as teclas de abrir mostram o menu compartilhado (`DropdownMenu`, o mesmo do Adicionar e dos
+ * menus de ação), com a opção atual marcada, as desabilitadas apagadas e os grupos com título. A escolha grava no
+ * `<select>` e dispara `input` e `change`, como o navegador. No toque (celular e tablet), fica a lista do aparelho.
  */
 function NativeSelect({ className, size = 'sm', ref, children, leadingIcon, onCreate, createLabel = 'Cadastrar novo', ...props }: NativeSelectProps) {
   const control = React.useRef<HTMLSelectElement>(null);
@@ -26,6 +71,30 @@ function NativeSelect({ className, size = 'sm', ref, children, leadingIcon, onCr
   const creationLock = React.useRef(false);
   const [creating, setCreating] = React.useState(false);
   const [createError, setCreateError] = React.useState('');
+  const [groups, setGroups] = React.useState<MenuGroup[] | null>(null);
+  const [current, setCurrent] = React.useState('');
+  const pointerType = React.useRef('');
+  const menu = React.useRef<HTMLDivElement>(null);
+  const open = groups !== null;
+
+  const openList = () => {
+    const select = control.current;
+    if (!select || select.disabled) return;
+    select.focus({ preventScroll: true });
+    setCurrent(select.value);
+    setGroups(readGroups(select));
+  };
+  // Ao abrir, o foco vai para a opção atual (ou a primeira habilitada), como na lista do navegador.
+  React.useEffect(() => {
+    if (!open) return;
+    const frame = requestAnimationFrame(() => {
+      const items = menu.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]:not([data-disabled])');
+      const target = menu.current?.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]:not([data-disabled])') ?? items?.[0];
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView?.({ block: 'nearest' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open]);
 
   const create = async () => {
     if (!onCreate || creationLock.current || props.disabled) return;
@@ -47,6 +116,22 @@ function NativeSelect({ className, size = 'sm', ref, children, leadingIcon, onCr
     <>
       <select
         {...props}
+        onPointerDown={(event) => { pointerType.current = event.pointerType; props.onPointerDown?.(event); }}
+        onMouseDown={(event) => {
+          props.onMouseDown?.(event);
+          // Clique do mouse: o menu do design system no lugar da lista do navegador. No toque, a lista do aparelho.
+          if (event.defaultPrevented || event.button !== 0 || pointerType.current === 'touch' || pointerType.current === 'pen') return;
+          event.preventDefault();
+          if (open) setGroups(null);
+          else openList();
+        }}
+        onKeyDown={(event) => {
+          props.onKeyDown?.(event);
+          if (event.defaultPrevented || !opensList(event)) return;
+          event.preventDefault();
+          openList();
+        }}
+        onChange={(event) => { setGroups(null); props.onChange?.(event); }}
         ref={control}
         disabled={props.disabled || creating}
         aria-busy={creating || props['aria-busy']}
@@ -60,6 +145,31 @@ function NativeSelect({ className, size = 'sm', ref, children, leadingIcon, onCr
       </select>
       {leadingIcon && <span aria-hidden data-slot="select-leading-icon" className="pointer-events-none absolute top-1/2 left-2.5 flex -translate-y-1/2 text-muted-foreground [&_svg]:size-(--icon-sm)">{leadingIcon}</span>}
       <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-2.5 size-(--icon-sm) -translate-y-1/2 text-muted-foreground" aria-hidden data-slot="native-select-icon" />
+      <DropdownMenu open={open} onOpenChange={(next) => { if (!next) setGroups(null); }}>
+        {/* Âncora do menu, do tamanho do campo; o clique e o teclado continuam no `<select>`. */}
+        <DropdownMenuTrigger asChild><span aria-hidden tabIndex={-1} data-slot="native-select-anchor" className="pointer-events-none absolute inset-0" /></DropdownMenuTrigger>
+        <DropdownMenuContent
+          ref={menu}
+          data-native-select-menu=""
+          className="min-w-(--radix-dropdown-menu-trigger-width)"
+          aria-label={props['aria-label'] ?? 'Opções'}
+          onCloseAutoFocus={(event) => { event.preventDefault(); control.current?.focus({ preventScroll: true }); }}
+        >
+          <DropdownMenuRadioGroup value={current} onValueChange={(value) => { setGroups(null); if (control.current) commitValue(control.current, value); }}>
+            {groups?.map((group, index) => (
+              <React.Fragment key={group.label ?? `grupo-${index}`}>
+                {index > 0 && <DropdownMenuSeparator />}
+                {group.label && <DropdownMenuLabel>{group.label}</DropdownMenuLabel>}
+                {group.options.map((option) => (
+                  <DropdownMenuRadioItem key={option.value} value={option.value} disabled={option.disabled} textValue={option.label}>
+                    {option.label}
+                  </DropdownMenuRadioItem>
+                ))}
+              </React.Fragment>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </>
   );
 

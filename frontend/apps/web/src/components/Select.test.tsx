@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -12,30 +12,43 @@ const options = [
   { value: 'd', label: 'Contrato' },
 ];
 
-describe('Select nativo, com a lista do navegador e o contrato de formulário', () => {
-  it('não abre lista própria: a lista é a do navegador, com as opções desabilitadas e o valor enviado', () => {
+describe('Select com o controle nativo, a lista do design system e o contrato de formulário', () => {
+  it('o clique do mouse abre o menu compartilhado no lugar da lista do navegador, e a escolha grava no select', async () => {
     const change = vi.fn();
     render(<form><Select name="type" aria-label="Tipo" defaultValue="c" options={options} onChange={change} /></form>);
     const control = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Tipo' });
     expect(control.tagName).toBe('SELECT');
-    expect(fireEvent.pointerDown(control, { button: 0 })).toBe(true);
-    expect(fireEvent.mouseDown(control)).toBe(true);
-    fireEvent.click(control);
-    expect(screen.queryByRole('listbox')).toBeNull();
-    expect(document.querySelector('[data-slot="select-content"]')).toBeNull();
-    expect(screen.getByRole<HTMLOptionElement>('option', { name: 'Bloqueada' }).disabled).toBe(true);
-    fireEvent.change(control, { target: { value: 'a' } });
+    fireEvent.pointerDown(control, { button: 0, pointerType: 'mouse' });
+    // O padrão do mousedown é cancelado: a lista do navegador não abre.
+    expect(fireEvent.mouseDown(control, { button: 0 })).toBe(false);
+    const menu = await screen.findByRole('menu', { name: 'Tipo' });
+    expect(menu.hasAttribute('data-native-select-menu')).toBe(true);
+    expect(menu.getAttribute('data-slot')).toBe('dropdown-menu-content');
+    const items = within(menu).getAllByRole('menuitemradio');
+    expect(items.map((item) => item.textContent)).toEqual(['Água', 'Bloqueada', 'Café', 'Contrato']);
+    expect(within(menu).getByRole('menuitemradio', { name: 'Café' }).getAttribute('aria-checked')).toBe('true');
+    expect(within(menu).getByRole('menuitemradio', { name: 'Bloqueada' }).hasAttribute('data-disabled')).toBe(true);
+    fireEvent.click(within(menu).getByRole('menuitemradio', { name: 'Água' }));
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
     expect(change).toHaveBeenCalledTimes(1);
     expect(control.value).toBe('a');
     expect(new FormData(control.form!).get('type')).toBe('a');
   });
 
-  it('as teclas ficam com o navegador: nenhuma é interceptada pelo app', () => {
+  it('espaço, Enter, F4 e Alt+seta abrem o menu; as letras e as setas ficam com o select; no toque fica a lista do aparelho', async () => {
     render(<Select aria-label="Tipo" defaultValue="a" options={options} />);
     const control = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Tipo' });
-    for (const key of ['c', 'Enter', ' ', 'ArrowDown', 'End', 'F4']) expect(fireEvent.keyDown(control, { key })).toBe(true);
-    expect(screen.queryByRole('listbox')).toBeNull();
-    expect(screen.getAllByRole('combobox')).toEqual([control]);
+    for (const key of ['c', 'ArrowDown', 'End']) expect(fireEvent.keyDown(control, { key })).toBe(true);
+    expect(screen.queryByRole('menu')).toBeNull();
+    for (const event of [{ key: ' ' }, { key: 'Enter' }, { key: 'F4' }, { key: 'ArrowDown', altKey: true }]) {
+      expect(fireEvent.keyDown(control, event)).toBe(false);
+      expect(await screen.findByRole('menu')).toBeTruthy();
+      fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+      await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    }
+    fireEvent.pointerDown(control, { button: 0, pointerType: 'touch' });
+    expect(fireEvent.mouseDown(control, { button: 0 })).toBe(true);
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 
   it('preserva valor controlado, nome, erro, FormData e uma única opção vazia', () => {

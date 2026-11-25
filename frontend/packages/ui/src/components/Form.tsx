@@ -262,8 +262,8 @@ export type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & Common & Pic
 };
 
 /**
- * Seletor único com a lista nativa do navegador (a fonte do app nas opções) e cadastro opcional por um botão "+" ao
- * lado. O próprio controle visível recebe register, reset e foco de erro.
+ * Seletor único: o `<select>` nativo é o campo (register, reset, foco de erro e FormData) e a lista aberta é o menu
+ * compartilhado do design system (no toque, a lista do aparelho), com cadastro opcional por um botão "+" ao lado.
  */
 export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select({ invalid, className, style, options, placeholder, placeholderOnly, title, size: _size, ...rest }, ref) {
   const aria = useFieldControl({ invalid, ...rest });
