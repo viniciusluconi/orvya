@@ -1,5 +1,5 @@
 import { forwardRef, type ComponentProps } from 'react';
-import { Avatar, Button } from '@orvya/ui';
+import { Button, Icon } from '@orvya/ui';
 import { ChevronDownIcon } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
 
@@ -9,21 +9,23 @@ import { cn } from '@orvya/ui/lib/utils';
  */
 
 /**
- * Botão do menu da pessoa no cabeçalho, o mesmo no escritório, no Super Admin e no Portal do Cliente: a foto (ou as
- * iniciais), o nome e a seta. O nome acessível vem do conteúdo, sem `aria-label` (WCAG 2.5.3): com `showName` o nome
- * aparece ao lado da foto (no celular, só para leitores de tela); sem ele, fica só para leitores de tela, no cabeçalho
- * mais denso do escritório. É o gatilho do `DropdownMenu` do shadcn (`asChild`), que acrescenta `aria-haspopup` e
+ * Botão do menu da pessoa no cabeçalho, o mesmo no escritório, no Super Admin e no Portal do Cliente: o ícone de pessoa
+ * da Font Awesome 4 (`fa4-user-circle`, só aqui; nas demais telas a pessoa segue com o `Avatar`) com 24 px de desenho
+ * (caixa de 30 px; o círculo fica maior que o sino e o + de 18 px ao lado), o nome em 14 px no peso 300 a 9 px do círculo
+ * e a seta com 10 px de largura a 8 px do nome, como no desenho do dono de 25/11/2026 (os 4 px entre as peças vêm da
+ * regra global dos botões em global.css, que vence o `gap-*`; as margens do nome e da seta completam a conta), sem fundo no hover nem com o menu aberto; nesses estados, o nome e a seta ficam no azul
+ * dos links (`--primary-text`). O nome acessível vem do conteúdo, sem `aria-label` (WCAG 2.5.3): com `showName` o nome
+ * aparece ao lado da foto (no celular, só para leitores de tela); sem ele, fica só para leitores de tela. É o gatilho do `DropdownMenu` do shadcn (`asChild`), que acrescenta `aria-haspopup` e
  * `aria-expanded`.
  */
 export const ShellProfileButton = forwardRef<HTMLButtonElement, ComponentProps<typeof Button> & {
-  /** Nome completo, de onde saem as iniciais do avatar. */
+  /** Nome completo. */
   name: string;
   /** Texto do botão (o nome acessível); padrão: `name` (ex.: o apelido da pessoa). */
   label?: string;
-  photo?: string;
   showName?: boolean;
 }>(
-  function ShellProfileButton({ name, label = name, photo, showName = false, className, ...props }, ref) {
+  function ShellProfileButton({ name, label = name, showName = false, className, ...props }, ref) {
     return (
       <Button
         ref={ref}
@@ -31,12 +33,12 @@ export const ShellProfileButton = forwardRef<HTMLButtonElement, ComponentProps<t
         variant="ghost"
         size="icon-sm"
         data-profile-button=""
-        className={cn('ml-0! h-9 w-auto shrink-0 gap-1 rounded-full px-0.5 hover:bg-muted! aria-expanded:bg-muted', showName && 'md:gap-2 md:pr-2', className)}
+        className={cn('ml-0! h-9 w-auto shrink-0 gap-1 rounded-full px-0.5 hover:bg-transparent! aria-expanded:bg-transparent!', showName && 'md:pr-1', className)}
         {...props}
       >
-        <Avatar name={name} src={photo} decorative tooltip={false} className="size-8" fallbackClassName="size-8 self-center text-xs leading-normal" />
-        <span className={showName ? 'max-w-40 truncate text-sm font-normal text-foreground max-md:sr-only' : 'sr-only'}>{label}</span>
-        <ChevronDownIcon aria-hidden className="max-md:hidden" />
+        <Icon name="fa4-user-circle" size="lg" aria-hidden className="size-[30px]! group-hover/button:text-primary-text group-aria-expanded/button:text-primary-text" />
+        <span className={showName ? 'max-w-40 truncate text-sm font-light md:ml-px text-foreground group-hover/button:text-primary-text group-aria-expanded/button:text-primary-text max-md:sr-only' : 'sr-only'}>{label}</span>
+        <ChevronDownIcon aria-hidden className="size-[25px]! -ml-[3.5px]! max-md:hidden group-hover/button:text-primary-text group-aria-expanded/button:text-primary-text" />
       </Button>
     );
   },

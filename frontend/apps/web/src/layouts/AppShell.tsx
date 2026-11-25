@@ -1,4 +1,6 @@
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { HEADER_ICON_BUTTON } from './headerIconButton';
+import { AddActionButton } from '@/components/AddButton';
 import { sessionContext } from '@/lib/sessionContext';
 import { siteUrl } from '@/lib/siteLinks';
 import { RecoveryBoundary } from '@/components/RecoveryBoundary';
@@ -134,7 +136,6 @@ function MainNavigation() {
   const items: NavItem[] = [
     { to: '/app/workspace', label: 'Área de trabalho', icon: <Icon name={APP_NAV_ICONS.workspace} /> },
     odsign,
-    { to: '/app/crm', label: 'CRM', icon: <Icon name={APP_NAV_ICONS.crm} />, hidden: !perms.feature('kanban') },
     // Item simples: abre a agenda em lista e fica ativo em qualquer visão da agenda.
     { to: '/app/calendar?view=list', label: 'Agenda', icon: <Icon name={APP_NAV_ICONS.calendar} /> },
     { to: '/app/contacts', label: 'Contatos', icon: <Icon name={APP_NAV_ICONS.contacts} /> },
@@ -180,7 +181,7 @@ function MainNavigation() {
             <SidebarMenuSub className="mx-0 translate-x-0 border-l-0 px-0">
               {children.map((child) => (
                 <SidebarMenuSubItem key={child.to}>
-                  <SidebarMenuSubButton asChild className="h-auto translate-x-0 rounded-sm py-2 pl-10.5 text-sm font-medium hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-accent-foreground" isActive={isActive(child, true)}>
+                  <SidebarMenuSubButton asChild className="h-auto translate-x-0 rounded-sm py-2 pl-10.5 text-sm font-normal hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-accent-foreground" isActive={isActive(child, true)}>
                     <NavLink to={child.to} className={() => undefined} aria-current={isActive(child, true) ? 'page' : 'false'}>
                       <span>{child.label}</span>
                     </NavLink>
@@ -253,7 +254,6 @@ function Header() {
   const signOut = useSignOut();
   const confirm = useConfirm();
   const mobileSearch = useMobileHeaderSearch();
-  const displayName = me.user.nickname || me.user.name;
   const switchTenant = async (tenantId: string) => {
     if (!(await draftRegistry.requestExit(confirm))) return;
     const id = toast.loading('Trocando de escritório…');
@@ -312,27 +312,28 @@ function Header() {
           aria-haspopup="dialog"
           aria-expanded={notificationsOpen}
           aria-controls={notificationsOpen ? NOTIFICATIONS_PANEL_ID : undefined}
-          // Padrão do botão de notificações do Efí, nas cores do Orvya: 38 × 38 px (a altura dos controles), circular, borda transparente que
-          // aparece no foco, fundo de hover/foco/aberto e transição de 400 ms; sino de 20 px e, havendo não lidas, a
-          // bolinha de 14 px em Azul Orvya com contorno no fundo do cabeçalho (o total fica no nome acessível).
-          className={cn(
-            'relative max-md:hidden size-9.5 rounded-full border-[1.5px] border-transparent transition-[background-color,border-color] duration-400 ease-out motion-reduce:transition-none hover:bg-action-hover! focus-visible:border-border focus-visible:bg-action-hover focus-visible:ring-0 [&_:is(svg,[data-symbol])]:size-5!',
-            notificationsOpen && 'bg-action-hover',
-          )}
+          // Havendo não lidas, o contador dos dias do calendário da área de trabalho (cheio, em vermelho, até 99+) no canto
+          // do botão, com 16 px de altura e 2 px de lado para cobrir pouco do sino; o total também fica no nome acessível.
+          // Sino com 18 px de desenho (caixa de 22,5 px), como no desenho do dono de 25/11/2026.
+          className={cn('relative', HEADER_ICON_BUTTON, '[&_:is(svg,[data-symbol])]:size-[22.5px]!', notificationsOpen && 'bg-action-hover')}
           onClick={() => setNotificationsOpen((v) => !v)}
         >
           <BellIcon />
-          {unread > 0 && <span aria-hidden data-slot="notifications-dot" className="pointer-events-none absolute top-0.5 right-1 size-3.5 rounded-full border-[1.5px] border-background bg-primary" />}
+          {unread > 0 && (
+            <span aria-hidden data-slot="notifications-dot" className="pointer-events-none absolute -top-0.5 -right-0.5 z-10 flex">
+              <Counter value={unread} tone="danger" solid className="min-h-4 px-0.5 text-[11px]!" />
+            </span>
+          )}
         </IconButton>
         <IconButton ref={commentsBtn} label="Comentários" className="hidden" aria-expanded={comments} onPointerEnter={() => void loadComments()} onFocus={() => void loadComments()} onClick={() => setComments((c) => !c)}>
           <MessageSquareTextIcon />
         </IconButton>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button type="button" variant="default" className="max-md:hidden group/add-header mr-3 ml-2! shrink-0 px-5" aria-label="Adicionar" title={perms.readOnly ? 'Escritório em modo somente leitura' : 'Adicionar'} disabled={perms.readOnly}>
-              <span>Adicionar</span>
-              <ChevronDownIcon className="max-md:hidden" />
-            </Button>
+            {/* Ação principal do cabeçalho: o botão primário "Adicionar" com a seta do menu, o mesmo das páginas (AddActionButton,
+                38 px, azul, texto de 12 px em caixa alta), a 8 px do sino e a 12 px da pessoa (desde 25/11/2026). Some no celular,
+                onde as ações ficam no menu. */}
+            <AddActionButton text="Adicionar" className="mr-3 ml-2 max-md:hidden" title={perms.readOnly ? 'Escritório em modo somente leitura' : undefined} disabled={perms.readOnly} />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {addItems}
@@ -340,8 +341,8 @@ function Header() {
         </DropdownMenu>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            {/* Nome vindo do conteúdo, sem aria-label (WCAG 2.5.3): as iniciais são só decorativas. */}
-            <ShellProfileButton name={me.user.name} label={displayName} photo={me.user.hasPhoto ? '/api/v1/me/photo' : undefined} />
+            {/* Nome completo visível ao lado da foto e vindo do conteúdo, sem aria-label (WCAG 2.5.3); as iniciais são só decorativas. */}
+            <ShellProfileButton name={me.user.name} showName />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-56">
             {isMobile && <>
@@ -455,6 +456,7 @@ function TopBanners() {
     </>
   );
 }
+
 
 export function AppShell() {
   const notice = useGlobalNotice();

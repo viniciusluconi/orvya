@@ -25,7 +25,7 @@ export const AddActionButton = forwardRef<HTMLButtonElement, Omit<ButtonProps, '
     <Button
       ref={ref}
       aria-label={label}
-      iconRight={props['aria-haspopup'] ? <Icon name="keyboard_arrow_down" aria-hidden /> : undefined}
+      iconRight={props['aria-haspopup'] ? <Icon name="angle-down" aria-hidden /> : undefined}
       {...props}
     >
       {text}
