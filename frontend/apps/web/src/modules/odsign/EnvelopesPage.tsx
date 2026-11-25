@@ -168,15 +168,15 @@ export default function EnvelopesPage() {
         subtitle={connection.data?.account ? `Envelopes da conta ODSign ${connection.data.account.name}.` : 'Envelopes da conta ODSign do escritório.'}
         actions={
           <>
-            {/* Só ícone, como a engrenagem das configurações; o nome fica na dica e no leitor de tela. */}
+            {/* Só ícone, como os botões do cabeçalho do app (IconButton padrão: redondo, sem fundo e com o fundo de
+                hover); o nome fica na dica e no leitor de tela. */}
             <IconButton
               label="Exportar CSV"
-              variant="outline"
               icon={<Icon name="download" />}
               onClick={() => toast.promise(api.download('/odsign/envelopes/export', filters, 'envelopes.csv'), { loading: 'Gerando o CSV…', success: 'CSV baixado.' }).catch(() => undefined)}
             />
             {connection.data?.canManage && (
-              <IconButton label="Configurações do ODSign" variant="outline" onClick={() => navigate('/app/odsign/settings')}><Icon name="settings" /></IconButton>
+              <IconButton label="Configurações do ODSign" onClick={() => navigate('/app/odsign/settings')}><Icon name="settings" /></IconButton>
             )}
             {newEnvelope}
           </>

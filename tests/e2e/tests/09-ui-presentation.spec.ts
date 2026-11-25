@@ -29,9 +29,10 @@ test('cabeçalho, indicador de alertas e seletor compacto', async ({ page }, inf
   const banner = page.getByRole('banner');
   const add = banner.getByRole('button', { name: 'Adicionar', exact: true });
   await expect(add).toHaveCSS('background-color', await themeColor(page, '--identity-deep'));
-  await expect(add).toHaveCSS('border-radius', /^(9999|3\.3\d+e\+07)px$/);
+  // Adicionar e pesquisa do cabeçalho com o mesmo raio dos botões e campos das páginas (8 px).
+  await expect(add).toHaveCSS('border-radius', '8px');
   const searchFrame = banner.getByRole('search', { name: 'Pesquisa global' }).locator('[data-field-frame]');
-  await expect(searchFrame).toHaveCSS('border-radius', /^(9999|3\.3\d+e\+07)px$/);
+  await expect(searchFrame).toHaveCSS('border-radius', '8px');
   for (const edge of ['padding-left', 'padding-right']) {
     await expect(add).toHaveCSS(edge, '20px');
     await expect(searchFrame).toHaveCSS(edge, '8px');

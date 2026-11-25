@@ -119,8 +119,9 @@ for (const kind of ['office', 'admin'] as const) {
         await expect(header.getByRole('button', { name: 'Fechar menu' })).toBeVisible();
         await expect(page.locator('#conteudo')).toHaveAttribute('inert', '');
       }
+      // Itens do menu principal com 40 px de altura, no escritório e no Super Admin.
       const first = nav.locator('[data-slot="sidebar-menu-button"]').first();
-      await expect(first).toHaveCSS('height', '38px');
+      await expect(first).toHaveCSS('height', '40px');
       await expect(first).toHaveCSS('font-size', '14px');
       const current = nav.locator('[data-slot="sidebar-menu-button"][aria-current="page"]');
       const normal = nav.locator('[data-slot="sidebar-menu-button"]:not([aria-current="page"])').first();
@@ -183,12 +184,12 @@ for (const kind of ['office', 'admin'] as const) {
       }
       await page.screenshot({ path: info.outputPath(`sidebar-${kind}-${width}.png`) });
       if (width >= 1024) {
-        // Menu recuado: 72 px, alvos de 48 × 38 px na mesma altura do expandido e ícones de 24 px; lembrado ao recarregar.
+        // Menu recuado: 72 px, alvos de 48 × 40 px na mesma altura do expandido e ícones de 24 px; lembrado ao recarregar.
         const expandedTop = (await first.boundingBox())!.y;
         await nav.getByRole('button', { name: 'Recolher menu', exact: true }).click();
         await expect(page.locator('[data-slot="sidebar-container"]')).toHaveCSS('width', '72px');
         await expect(first).toHaveCSS('width', '48px');
-        await expect(first).toHaveCSS('height', '38px');
+        await expect(first).toHaveCSS('height', '40px');
         await expect(first.locator('[data-symbol]').first()).toHaveCSS('width', '24px');
         expect(Math.abs((await first.boundingBox())!.y - expandedTop)).toBeLessThanOrEqual(1);
         await page.screenshot({ path: info.outputPath(`sidebar-${kind}-${width}-recuado.png`) });

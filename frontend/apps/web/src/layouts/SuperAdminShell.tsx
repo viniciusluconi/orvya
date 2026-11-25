@@ -61,10 +61,10 @@ function AdminMobileSearch() {
 }
 
 /**
- * Item do menu escuro, no mesmo desenho do menu do escritório: 38 px de altura, 16 px de padding lateral, ícone de 18 px
+ * Item do menu escuro, no mesmo desenho do menu do escritório: 40 px de altura, 16 px de padding lateral, ícone de 18 px
  * (24 px no menu recuado) a 8 px do rótulo em regular, e a página atual com o fundo do hover.
  */
-const NAV_ROW = 'relative h-9.5 gap-2 rounded-sm px-4 py-2 text-sm font-normal text-sa-sidebar-foreground transition-colors hover:bg-sa-sidebar-hover hover:text-primary-foreground aria-[current=page]:bg-sa-sidebar-hover aria-[current=page]:text-primary-foreground data-[active=true]:font-normal [&>:is(svg,[data-symbol])]:size-4.5! group-data-[collapsible=icon]:[&>:is(svg,[data-symbol])]:size-6!';
+const NAV_ROW = 'relative h-10 gap-2 rounded-sm px-4 py-2 text-sm font-normal text-sa-sidebar-foreground transition-colors hover:bg-sa-sidebar-hover hover:text-primary-foreground aria-[current=page]:bg-sa-sidebar-hover aria-[current=page]:text-primary-foreground data-[active=true]:font-normal [&>:is(svg,[data-symbol])]:size-4.5! group-data-[collapsible=icon]:[&>:is(svg,[data-symbol])]:size-6!';
 
 /** Item do menu; `count` é o contador vermelho do que pede a equipe (no menu recolhido, um selo sobre o ícone). */
 function NavRow({ item, count = 0, countLabel }: { item: AdminNavItem; count?: number; countLabel?: string }) {

@@ -34,7 +34,7 @@ function warnOnce(message: string) {
   console.warn(message);
 }
 /**
- * Material Symbols Rounded (FILL 0, peso 200, GRAD 200, tamanho óptico 24; close e search com peso 700 e GRAD 0) em SVG embutido, sem fonte nem CDN. A caixa
+ * Material Symbols Rounded (FILL 0, peso 200, GRAD 200, tamanho óptico 24; close e search com peso 600 e GRAD 0) em SVG embutido, sem fonte nem CDN. A caixa
  * segue `size`, o contexto ou utilitários size-*, e o desenho, na grade de 960, ocupa a caixa em currentColor.
  */
 export const SymbolIcon = forwardRef<HTMLSpanElement, AppIconProps & { name: SemanticIconName }>(function SymbolIcon(

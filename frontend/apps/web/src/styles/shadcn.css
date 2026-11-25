@@ -1,4 +1,4 @@
-/* Preset shadcn b1ZzrZtU8 com ícones Material Symbols Rounded e a identidade visual Orvya v1.0 na Akzidenz Grotesk. */
+/* Preset shadcn b1ZzrZtU8 com ícones Material Symbols Rounded e a identidade visual Orvya v1.0 na Roboto. */
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/preflight.css' layer(base);
@@ -7,10 +7,10 @@
 @import "shadcn/tailwind.css";
 @import "@orvya/tokens/identity.css";
 /*
- * Akzidenz Grotesk em tudo, só nos arquivos Light 300, Roman 400 (corpo, títulos e os 500 das legendas) e Bold 700 (os
- * 600 dos destaques e números grandes), sem itálicas. Servida pelo próprio app (CSP font-src 'self').
+ * Roboto em tudo, nos arquivos Regular 400 (corpo, títulos e os 500 das legendas) e SemiBold 600 (destaques, números
+ * grandes, cabeçalhos e botões com fundo), com as itálicas. Servida pelo próprio app (CSP font-src 'self').
  */
-@import "./fonts/akzidenz-grotesk.css";
+@import "./fonts/roboto.css";
 
 @import "../../../../packages/ui/icons.css" layer(components);
 @import "../../../../packages/ui/illustrations.css" layer(components);
@@ -379,9 +379,9 @@
 
 @theme inline {
   --font-sans: var(--identity-font-family);
-  /* Títulos, destaques e números grandes: a mesma Akzidenz Grotesk, com o espaçamento da escala de títulos. */
+  /* Títulos, destaques e números grandes: a mesma Roboto, com o espaçamento da escala de títulos. */
   --font-heading: var(--identity-font-family-heading);
-  /* Códigos, chaves e registros (<code>, <pre>, font-mono) também em Akzidenz Grotesk: nenhuma fonte do sistema. */
+  /* Códigos, chaves e registros (<code>, <pre>, font-mono) também em Roboto: nenhuma fonte do sistema. */
   --font-mono: var(--identity-font-family);
   --font-serif: var(--identity-font-family);
   --radius-xs: var(--identity-radius-badge);
@@ -513,7 +513,7 @@
   body {
     @apply bg-background text-foreground;
   }
-  /* Akzidenz Grotesk em textos, interface e dados, com algarismos tabulares (valores, datas e números de processo alinhados). */
+  /* Roboto em textos, interface e dados, com algarismos tabulares (valores, datas e números de processo alinhados). */
   html {
     @apply font-sans;
     font-variant-numeric: tabular-nums;

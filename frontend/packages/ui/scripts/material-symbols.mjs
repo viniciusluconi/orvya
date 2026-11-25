@@ -1,5 +1,5 @@
 // Gera src/material-symbols.ts com os desenhos do Material Symbols Rounded (FILL 0, peso 200, GRAD 200 e tamanho óptico
-// 24; close e search com peso 700 e GRAD 0), baixados do release atual do Google Fonts (os mesmos
+// 24; close e search com peso 600 e GRAD 0), baixados do release atual do Google Fonts (os mesmos
 // SVGs de fonts.google.com/icons). O tamanho óptico 24 é o padrão do
 // Material: glifo maior na caixa e traço mais encorpado que o do opsz 20, que nos 16–20 px da interface compacta deixava
 // os ícones pequenos e apagados. Não use o repositório google/material-design-icons, que está defasado em alguns desenhos
@@ -15,13 +15,13 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // Estilo e eixos do catálogo (Customize do fonts.google.com/icons): sem preenchimento, peso 200, GRAD 200 (alta ênfase)
-// e tamanho óptico 24. Fechar (close) e buscar (search) são a exceção: peso 700 e GRAD 0.
+// e tamanho óptico 24. Fechar (close) e buscar (search) são a exceção: peso 600 e GRAD 0.
 const STYLE = 'Rounded';
 const OPSZ = 24;
 const WGHT = 200;
 const GRAD = 200;
 const EXCEPTIONS = new Set(['close', 'search']);
-const EXCEPTION_WGHT = 700;
+const EXCEPTION_WGHT = 600;
 const EXCEPTION_GRAD = 0;
 const FAMILY = `Material Symbols ${STYLE}`;
 const SLUG = `materialsymbols${STYLE.toLowerCase()}`;

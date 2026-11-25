@@ -139,6 +139,8 @@ function MainNavigation() {
     const view = child ? new URLSearchParams(search).get('view') : null;
     return !view || view === (new URLSearchParams(loc.search).get('view') ?? 'week');
   };
+  // Itens do menu principal com 40 px de altura, abertos ou recuados (o submenu das configurações segue com 38 px).
+  const navItemClass = cn(sidebarNavigationItemClass, 'h-10');
   const renderGroup = (i: NavItem) => {
     const children = i.children!.filter((child) => !child.hidden);
     if (!children.length) return null;
@@ -147,7 +149,7 @@ function MainNavigation() {
       <Collapsible key={i.to} asChild open={expandedGroup === i.to} onOpenChange={(open) => setExpandedGroup(open ? i.to : null)} className="group/nav-section">
         <SidebarMenuItem>
           <CollapsibleTrigger asChild>
-            <SidebarMenuButton tooltip={i.label} className={sidebarNavigationItemClass} isActive={active}>
+            <SidebarMenuButton tooltip={i.label} className={navItemClass} isActive={active}>
               {navIcon(i.icon)}
               <span className="min-w-0 flex-1 truncate text-sm">{i.label}</span>
               <ChevronDownIcon className="ml-auto group-data-[collapsible=icon]:hidden" />
@@ -173,7 +175,7 @@ function MainNavigation() {
   const render = (i: NavItem) =>
     i.hidden ? null : i.children ? renderGroup(i) : (
       <SidebarMenuItem key={i.to}>
-        <SidebarMenuButton tooltip={i.label} asChild className={cn(sidebarNavigationItemClass, i.className)} isActive={isActive(i)}>
+        <SidebarMenuButton tooltip={i.label} asChild className={cn(navItemClass, i.className)} isActive={isActive(i)}>
           <NavLink to={i.to} aria-current={isActive(i) ? 'page' : 'false'}>
             {navIcon(i.icon)}
             {/* Sem flex-1: o contador fica logo depois do rótulo, e não no fim da linha. */}
@@ -323,7 +325,7 @@ function Header() {
         </IconButton>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button type="button" variant="default" className="max-md:hidden group/add-header mr-3 ml-2! shrink-0 rounded-full px-5" aria-label="Adicionar" title={perms.readOnly ? 'Escritório em modo somente leitura' : 'Adicionar'} disabled={perms.readOnly}>
+            <Button type="button" variant="default" className="max-md:hidden group/add-header mr-3 ml-2! shrink-0 px-5" aria-label="Adicionar" title={perms.readOnly ? 'Escritório em modo somente leitura' : 'Adicionar'} disabled={perms.readOnly}>
               <span>Adicionar</span>
               <ChevronDownIcon className="max-md:hidden" />
             </Button>
