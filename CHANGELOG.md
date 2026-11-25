@@ -1,5 +1,18 @@
 # Histórico de versões
 
+## [1.8.10] — 25/11/2026
+
+- Remove o CRM (Kanban) do app, do Super Admin e dos planos; quadros, colunas e posições são apagados sem cópia
+- Permite escolher modelos da OpenAI por tarefa na análise com IA, com volta ao Claude Opus 5.5 se a OpenAI falhar
+- Libera os modelos da OpenAI por escritório pela funcionalidade aiAnalysisOpenAi, que nasce desligada
+- Mostra no cartão de IA do escritório a quais provedores os dados são enviados
+- Corrige o erro na primeira mensagem do chat do app e abre uma prévia sem envio para a equipe do Orvya
+- Mostra botões, rodapé e mídia dos modelos na conversa do suporte e o tipo das mensagens que o WhatsApp não repassa
+- Gera o arquivo de conversões do Google Ads por ação (?evento=) e sobe o limite para 240 leituras por hora
+- Adota novo pacote de ícones, redesenha sino, botão + e perfil do cabeçalho e deixa menus e listas mais compactos
+- Troca a fonte Satoshi pela Amazon Ember no app, nos PDFs, nos e-mails e nos arquivos DOCX e XLSX
+- Exige rodar as migrations (CRM, ícones dos avisos, chat do app e flag da OpenAI) e reconstruir o engine
+
 ## [1.8.9] — 25/11/2026
 
 - Chat no app passa a abrir o atendimento: a primeira mensagem dava erro e a conversa não chegava ao Atendimento
