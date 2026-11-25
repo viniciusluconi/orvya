@@ -44,7 +44,7 @@ export default function SecurityTab() {
             ['Expiração por inatividade', '12 horas'],
             ['Duração máxima', '24 horas (30 dias com "Manter conectado")'],
             ['Senha', 'Mínimo de 6 caracteres'],
-            ['Bloqueio de acesso', 'Bloqueio progressivo após 5 tentativas de login inválidas'],
+            ['Bloqueio de acesso', 'Progressivo, após 5 tentativas inválidas'],
           ]}
         />
       </Card>

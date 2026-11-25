@@ -37,8 +37,8 @@ export default function TeamsTab() {
       <>
         <EmptyState
           illustration="team"
-          title="Você ainda não possui equipes cadastradas"
-          description="Adicione uma equipe para otimizar a gestão dos processos com acesso restrito à equipe."
+          title="Nenhuma equipe cadastrada"
+          description="Use equipes para restringir o acesso aos processos."
           action={
             <Button icon={<Icon name="add" />} onClick={() => setModal('new')}>
               Adicionar equipe
@@ -75,7 +75,7 @@ export default function TeamsTab() {
               label="Excluir equipe"
               variant="ghost"
               onClick={async () => {
-                if (await confirm({ title: 'Excluir equipe', message: `Confirma a exclusão da equipe ${r.name}? Processos com acesso "Equipe" deixarão de estar vinculados a ela.`, confirmLabel: 'Excluir', danger: true })) del.mutate(r.id);
+                if (await confirm({ title: 'Excluir equipe', message: `Os processos com acesso "Equipe" deixarão de estar vinculados a ${r.name}.`, confirmLabel: 'Excluir', danger: true })) del.mutate(r.id);
               }} size="icon-sm"
             >
               <Icon name="delete" />

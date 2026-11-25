@@ -28,7 +28,8 @@ it('com a API anterior (sem hasLogo), o cartão do logotipo não aparece', async
 
 it('envia o logotipo e mostra o motivo quando o servidor recusa a imagem', async () => {
   open(false);
-  expect(await screen.findByText('Nenhum logotipo enviado.')).toBeTruthy();
+  expect(await screen.findByRole('img', { name: 'Sem logotipo' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Enviar logotipo' })).toBeTruthy();
   const upload = vi.spyOn(api, 'upload').mockRejectedValueOnce(new ApiError(422, 'VALIDATION_ERROR', 'Revise os campos indicados', { fieldErrors: [{ path: 'file', message: 'Formato inválido. Envie uma imagem PNG, JPG ou GIF.' }] }));
   const file = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'logo.png', { type: 'image/png' });
   fireEvent.change(screen.getByLabelText('Arquivo do logotipo'), { target: { files: [file] } });

@@ -21,7 +21,7 @@ export default function AdminPage() {
     return (
       <>
         <PageHeader title="Configurações" />
-        <EmptyState illustration="lock" title="Acesso restrito" description="Somente administradores do escritório podem acessar esta área. Procure o administrador do escritório." />
+        <EmptyState illustration="lock" title="Acesso restrito" description="Somente administradores do escritório acessam esta área." />
       </>
     );
   if (ADMIN_TAB_LINKS[tab as TabKey]) return <Navigate to={ADMIN_TAB_LINKS[tab as TabKey]!} replace />;

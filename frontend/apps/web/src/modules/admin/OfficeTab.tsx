@@ -15,6 +15,7 @@ import type { z } from 'zod';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
 import { OfficeAiCard } from '@/modules/aiAnalysis/OfficeAiCard';
+import { OfficeAiCreditsCard } from '@/modules/aiAnalysis/OfficeAiCreditsCard';
 import { applyApiErrors, fieldError, onInvalid } from '@/lib/forms';
 
 interface Office {
@@ -46,6 +47,7 @@ function OfficeLogoCard({ hasLogo }: { hasLogo: boolean }) {
   const qc = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
   const hintId = useId();
+  const inputId = useId();
   const [version, setVersion] = useState(() => Date.now());
   const upload = useMutation({
     mutationFn: (file: File) => {
@@ -72,33 +74,39 @@ function OfficeLogoCard({ hasLogo }: { hasLogo: boolean }) {
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
   return (
-    <Card title="Logotipo" meta="Aparece no lugar da variável ${Logo_escritório} dos modelos em Word, com até 6 cm de largura e 2 cm de altura.">
-      <div className="flex flex-wrap items-center gap-4">
+    <Card title="Logotipo">
+      {/* A caixa mostra o logotipo ou, sem ele, uma imagem vazia; clicar nela também abre a escolha do arquivo. */}
+      <label
+        htmlFor={inputId}
+        title={hasLogo ? 'Trocar logotipo' : 'Enviar logotipo'}
+        className="flex h-32 w-full cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-dashed border-border bg-muted/40 p-3 text-muted-foreground transition-colors hover:bg-muted"
+      >
         {hasLogo ? (
-          <img src={`/api/v1/office/logo?v=${version}`} alt="Logotipo do escritório" className="max-h-16 max-w-60 rounded-md border border-border bg-white object-contain p-2" />
+          <img src={`/api/v1/office/logo?v=${version}`} alt="Logotipo do escritório" className="max-h-full max-w-full rounded-sm bg-white object-contain" />
         ) : (
-          <span className="text-sm text-muted-foreground">Nenhum logotipo enviado.</span>
+          <Icon name="photo_camera" size="2xl" aria-label="Sem logotipo" />
         )}
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" icon={<Icon name="upload" />} loading={upload.isPending} aria-describedby={hintId} onClick={() => fileRef.current?.click()}>
-            {hasLogo ? 'Trocar logotipo' : 'Enviar logotipo'}
+      </label>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button variant="outline" icon={<Icon name="upload" />} loading={upload.isPending} aria-describedby={hintId} onClick={() => fileRef.current?.click()}>
+          {hasLogo ? 'Trocar' : 'Enviar logotipo'}
+        </Button>
+        {hasLogo && (
+          <Button
+            variant="outline"
+            icon={<Icon name="delete" />}
+            loading={remove.isPending}
+            onClick={async () => {
+              if (await confirm({ title: 'Remover logotipo', message: 'Os próximos documentos saem sem o logotipo. Os já gerados não mudam.', confirmLabel: 'Remover', danger: true })) remove.mutate();
+            }}
+          >
+            Remover
           </Button>
-          {hasLogo && (
-            <Button
-              variant="outline"
-              icon={<Icon name="delete" />}
-              loading={remove.isPending}
-              onClick={async () => {
-                if (await confirm({ title: 'Remover logotipo', message: 'Os documentos gerados daqui em diante saem sem o logotipo no lugar de ${Logo_escritório}. Os documentos já gerados não mudam.', confirmLabel: 'Remover', danger: true })) remove.mutate();
-              }}
-            >
-              Remover
-            </Button>
-          )}
-        </div>
+        )}
       </div>
       <FileInput
         ref={fileRef}
+        id={inputId}
         type="file"
         accept="image/png,image/jpeg,image/gif"
         hidden
@@ -110,7 +118,7 @@ function OfficeLogoCard({ hasLogo }: { hasLogo: boolean }) {
           ev.target.value = '';
         }}
       />
-      <p id={hintId} className="muted mt-3 mb-0">PNG, JPG ou GIF de até 1 MB. Prefira fundo transparente ou branco.</p>
+      <span id={hintId} className="sr-only">PNG, JPG ou GIF de até 1 MB.</span>
     </Card>
   );
 }
@@ -137,41 +145,48 @@ export default function OfficeTab() {
   const o = office.data;
   return (
     <>
-      <Card
-        title="Dados do escritório"
-        action={
-          <SectionAction label="Editar dados do escritório" onClick={() => setEditOffice(true)} disabled={!o} />
-        }
-      >
-        {!o ? (
-          <Skeleton count={4} />
-        ) : (
-          <DescriptionList
-            upper
-            items={[
-              ['Nome', o.name],
-              ['Email', o.email],
-              ['Telefone', o.phone],
-              ['Endereço', addressText(o.address)],
-              ['Site', o.website],
-              ['CPF/CNPJ', o.document ? formatCpfCnpj(o.document) : null],
-              ['CCM', o.ccm],
-              ['OAB', o.oabNumber],
-              ['Área de atuação', o.practiceAreas?.length ? o.practiceAreas.join(', ') : null],
-              ...(typeof o.deadlineRecessSuspension === 'boolean'
-                ? [['Sugestão de prazos', o.deadlineRecessSuspension ? 'Com a suspensão de 20/12 a 20/01 (CPC, art. 220)' : 'Sem a suspensão de 20/12 a 20/01'] as [string, string]]
-                : []),
-            ]}
-          />
-        )}
-      </Card>
-      {typeof o?.hasLogo === 'boolean' && <OfficeLogoCard hasLogo={o.hasLogo} />}
-      <OfficeAiCard />
+      {/* Dados à esquerda; logotipo e IA numa coluna estreita à direita (empilham abaixo de 1280 px). */}
+      <div className="flex flex-col gap-5 xl:flex-row xl:items-start">
+        <Card
+          wrapperClassName="xl:flex-1"
+          title="Dados do escritório"
+          action={
+            <SectionAction label="Editar dados do escritório" onClick={() => setEditOffice(true)} disabled={!o} />
+          }
+        >
+          {!o ? (
+            <Skeleton count={4} />
+          ) : (
+            <DescriptionList
+              upper
+              items={[
+                ['Nome', o.name],
+                ['Email', o.email],
+                ['Telefone', o.phone],
+                ['Endereço', addressText(o.address)],
+                ['Site', o.website],
+                ['CPF/CNPJ', o.document ? formatCpfCnpj(o.document) : null],
+                ['CCM', o.ccm],
+                ['OAB', o.oabNumber],
+                ['Área de atuação', o.practiceAreas?.length ? o.practiceAreas.join(', ') : null],
+                ...(typeof o.deadlineRecessSuspension === 'boolean'
+                  ? [['Prazos no fim do ano', o.deadlineRecessSuspension ? 'Suspensos de 20/12 a 20/01' : 'Correm normalmente'] as [string, string]]
+                  : []),
+              ]}
+            />
+          )}
+        </Card>
+        <div className="flex flex-col gap-5 empty:hidden xl:w-80 xl:shrink-0">
+          {typeof o?.hasLogo === 'boolean' && <OfficeLogoCard hasLogo={o.hasLogo} />}
+          <OfficeAiCard />
+        </div>
+      </div>
+      <OfficeAiCreditsCard />
       <Card title="Manutenção de conta">
-        <div className="flex items-center justify-between gap-5 border-b border-border py-3 last:border-b-0 max-[900px]:flex-col max-[900px]:items-start [&_p]:mt-0.5 [&_p]:mb-0 [&_p]:text-sm [&_p]:text-muted-foreground">
+        <div className="flex items-center justify-between gap-5 border-b border-border py-3 first:pt-0 last:border-b-0 last:pb-0 max-[900px]:flex-col max-[900px]:items-start [&_p]:mt-0.5 [&_p]:mb-0 [&_p]:text-sm [&_p]:text-muted-foreground">
           <div>
-            <div className="text-sm font-normal">Limpar dados do financeiro</div>
-            <p>Exclui todos os lançamentos, transferências e faturas. Honorários e despesas faturados voltam a ficar "a faturar". Contas, categorias e centros de custo são mantidos.</p>
+            <div className="text-sm font-normal">Financeiro</div>
+            <p>Exclui lançamentos, transferências e faturas. Contas e categorias ficam.</p>
           </div>
           <Button
             variant="outline"
@@ -185,10 +200,10 @@ export default function OfficeTab() {
             Limpar dados do financeiro
           </Button>
         </div>
-        <div className="flex items-center justify-between gap-5 border-b border-border py-3 last:border-b-0 max-[900px]:flex-col max-[900px]:items-start [&_p]:mt-0.5 [&_p]:mb-0 [&_p]:text-sm [&_p]:text-muted-foreground">
+        <div className="flex items-center justify-between gap-5 border-b border-border py-3 first:pt-0 last:border-b-0 last:pb-0 max-[900px]:flex-col max-[900px]:items-start [&_p]:mt-0.5 [&_p]:mb-0 [&_p]:text-sm [&_p]:text-muted-foreground">
           <div>
-            <div className="text-sm font-normal">Limpeza de conta</div>
-            <p>Exclua todas as informações desta conta: processos, atendimentos, contatos, atividades, documentos, faturamento e financeiro. Usuários, equipes, modelos e configurações são mantidos.</p>
+            <div className="text-sm font-normal">Conta inteira</div>
+            <p>Exclui processos, contatos, atividades, documentos e financeiro. Usuários e configurações ficam.</p>
           </div>
           <Button
             variant="destructive"
@@ -199,7 +214,7 @@ export default function OfficeTab() {
                 cleanup.mutate('account');
             }}
           >
-            Limpeza de conta
+            Limpar toda a conta
           </Button>
         </div>
       </Card>
@@ -289,16 +304,13 @@ function OfficeModal({ office, onClose }: { office: Office; onClose: () => void 
           <Field label="Site" htmlFor="o-site">
             <TextInput id="o-site" {...register('website')} />
           </Field>
-          <Field label="Área de atuação" htmlFor="o-areas" hint="Separe por vírgulas">
+          <Field label="Área de atuação" htmlFor="o-areas">
             <TextInput id="o-areas" value={areas} onChange={(e) => setAreas(e.target.value)} placeholder="Cível, Trabalhista" />
           </Field>
         </FormRow>
         {typeof office.deadlineRecessSuspension === 'boolean' && (
-          <Field
-            label="Sugestão de prazos das publicações"
-            hint="Desmarque se o escritório atua em ritos que não suspendem os prazos no fim do ano. Feriados locais e do tribunal entram pelos feriados do escritório."
-          >
-            <Checkbox label="Aplicar a suspensão de 20/12 a 20/01 (CPC, art. 220)" checked={suspension} onCheckedChange={(checked) => setSuspension(checked === true)} />
+          <Field label="Prazos no fim do ano">
+            <Checkbox label="Suspender de 20/12 a 20/01 (CPC, art. 220)" checked={suspension} onCheckedChange={(checked) => setSuspension(checked === true)} />
           </Field>
         )}
         <h3 style={{ margin: 'var(--space-4) 0 0' }}>Endereço</h3>

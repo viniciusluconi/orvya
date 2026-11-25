@@ -29,6 +29,19 @@ it('confirma e exclui somente o vínculo do usuário, sem desativar sua conta gl
   await waitFor(() => expect(remove).toHaveBeenCalledExactlyOnceWith('/office/members/membership'));
 });
 
+it('mostra os acessos extras embaixo do perfil, sem colunas de Sim/Não espremendo o e-mail', async () => {
+  const member = { id: 'm1', userId: 'other', name: 'Ana', email: 'ana@example.test', profile: 'COORDINATOR', isAdmin: true, canAccessFinancial: true, canAccessHonoraries: false, status: 'ACTIVE', isMe: false };
+  vi.spyOn(api, 'get').mockImplementation(async path => path === '/office/usage' ? { seats: { used: 2, max: 5, available: 3 } } as never : [member] as never);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } }); clients.push(client);
+  render(<MemoryRouter><QueryClientProvider client={client}><FeedbackProvider><AccessTab /></FeedbackProvider></QueryClientProvider></MemoryRouter>);
+  const row = (await screen.findByText('ana@example.test')).closest('tr')!;
+  expect(within(row).getByText('Coordenador')).toBeTruthy();
+  // O financeiro inclui os honorários.
+  expect(within(row).getByText('Admin · Financeiro · Honorários')).toBeTruthy();
+  expect(screen.queryByRole('columnheader', { name: 'Financeiro' })).toBeNull();
+  expect(await screen.findByText('2 de 5 usuários')).toBeTruthy();
+});
+
 it('cancelar a confirmação mantém o usuário', async () => {
   const remove = open();
   fireEvent.click(await screen.findByRole('button', { name: 'Excluir usuário' }));

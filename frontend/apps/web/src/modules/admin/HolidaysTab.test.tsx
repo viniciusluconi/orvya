@@ -35,17 +35,27 @@ it('lista os feriados nacionais e os do escritório, e só os do escritório pod
   await waitFor(() => expect(remove).toHaveBeenCalledWith('/holidays/h1'));
 });
 
-it('cadastra um feriado do escritório com a abrangência e o local', async () => {
+it('cadastra um feriado do escritório pelo modal, com a abrangência e o local', async () => {
   open();
   await screen.findByText('Finados');
+  // O formulário não fica aberto na tela: abre pelo "Adicionar feriado".
+  expect(screen.queryByLabelText(/^Nome/)).toBeNull();
   const post = vi.spyOn(api, 'post').mockResolvedValue({} as never);
-  fireEvent.click(screen.getByRole('button', { name: 'Cadastrar' }));
-  expect(await screen.findByText('Informe a data')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Adicionar feriado' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Adicionar feriado' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+  expect(await within(dialog).findByText('Informe a data')).toBeTruthy();
   expect(post).not.toHaveBeenCalled();
-  fireEvent.change(screen.getByLabelText(/^Data/), { target: { value: '2026-07-14' } });
-  fireEvent.change(screen.getByLabelText(/^Nome/), { target: { value: 'Aniversário da cidade' } });
-  fireEvent.change(screen.getByLabelText('Abrangência'), { target: { value: 'MUNICIPAL' } });
-  fireEvent.change(screen.getByLabelText('Cidade'), { target: { value: 'Cascavel' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Cadastrar' }));
+  fireEvent.change(within(dialog).getByLabelText(/^Data/), { target: { value: '2026-07-14' } });
+  fireEvent.change(within(dialog).getByLabelText(/^Nome/), { target: { value: 'Aniversário da cidade' } });
+  fireEvent.change(within(dialog).getByLabelText('Abrangência'), { target: { value: 'MUNICIPAL' } });
+  fireEvent.change(within(dialog).getByLabelText('Cidade'), { target: { value: 'Cascavel' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }));
   await waitFor(() => expect(post).toHaveBeenCalledWith('/holidays', { date: '2026-07-14', name: 'Aniversário da cidade', scope: 'MUNICIPAL', uf: null, city: 'Cascavel' }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Adicionar feriado' })).toBeNull());
+  // O próximo cadastro abre com a mesma abrangência e o mesmo local.
+  fireEvent.click(screen.getByRole('button', { name: 'Adicionar feriado' }));
+  const next = await screen.findByRole('dialog', { name: 'Adicionar feriado' });
+  expect((within(next).getByLabelText('Abrangência') as HTMLSelectElement).value).toBe('MUNICIPAL');
+  expect((within(next).getByLabelText('Cidade') as HTMLInputElement).value).toBe('Cascavel');
 });

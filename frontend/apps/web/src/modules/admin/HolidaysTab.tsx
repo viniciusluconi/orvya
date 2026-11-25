@@ -1,7 +1,8 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, Card, EmptyState, Field, FormRow, Icon, IconButton, Select, Table, CalendarInput, TextInput, useConfirm, useToast, COLUMN_WIDTH } from '@orvya/ui';
+import { Badge, Card, EmptyState, Field, FormModal, FormRow, Icon, IconButton, Select, Table, CalendarInput, TextInput, useConfirm, useToast, COLUMN_WIDTH } from '@orvya/ui';
 import { UFS } from '@orvya/shared';
+import { AddButton } from '@/components/AddButton';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 
@@ -23,13 +24,19 @@ const SCOPES = [
 const SCOPE_LABEL: Record<string, string> = { NACIONAL: 'Nacional', FORENSE: 'Forense', MUNICIPAL: 'Municipal', ESTADUAL: 'Estadual' };
 const brDate = (iso: string) => iso.split('-').reverse().join('/');
 
+/** Abrangência e local do último cadastro: o próximo feriado da mesma comarca abre já preenchido. */
+type HolidayPlace = { scope: string; uf: string; city: string };
+
 /**
  * Configurações › Feriados: os feriados nacionais (calculados) e os do escritório (forenses, municipais e estaduais),
  * que a contagem dos prazos sugeridos e os workflows pulam. Sem eles, a sugestão só conhece os feriados nacionais.
+ * O ano e o "Adicionar feriado" ficam no topo da lista; o cadastro abre num modal.
  */
 export default function HolidaysTab() {
   const year = new Date().getFullYear();
   const [selected, setSelected] = useState(year);
+  const [adding, setAdding] = useState(false);
+  const [place, setPlace] = useState<HolidayPlace>({ scope: 'FORENSE', uf: '', city: '' });
   const toast = useToast();
   const confirm = useConfirm();
   const qc = useQueryClient();
@@ -44,22 +51,19 @@ export default function HolidaysTab() {
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
   const rows = q.data ?? [];
-  const own = rows.filter((r) => !r.isNational).length;
   return (
     <>
-      <HolidayForm />
-      <Card
-        title="Feriados considerados nos prazos"
-        meta={q.data ? `${rows.length} feriado(s) em ${selected}, ${own} do escritório` : undefined}
-        action={
+      <Card>
+        <div className="page-toolbar mb-4">
           <Select
             aria-label="Ano"
             value={String(selected)}
             onChange={(e) => setSelected(Number(e.target.value))}
             options={[year - 1, year, year + 1, year + 2].map((y) => ({ value: String(y), label: String(y) }))}
           />
-        }
-      >
+          <span className="spacer" />
+          <AddButton label="Adicionar feriado" onClick={() => setAdding(true)} />
+        </div>
         <Table<HolidayRow>
           caption="Feriados"
           rows={rows}
@@ -89,29 +93,34 @@ export default function HolidaysTab() {
           empty={<EmptyState compact illustration="calendar" title="Nenhum feriado neste ano" />}
         />
       </Card>
+      {adding && (
+        <HolidayModal
+          place={place}
+          onClose={() => setAdding(false)}
+          onSaved={(next) => { setPlace(next); setAdding(false); }}
+        />
+      )}
     </>
   );
 }
 
-function HolidayForm() {
+/** Cadastro de um feriado do escritório (os nacionais entram sozinhos). */
+function HolidayModal({ place, onClose, onSaved }: { place: HolidayPlace; onClose: () => void; onSaved: (place: HolidayPlace) => void }) {
   const toast = useToast();
   const qc = useQueryClient();
-  const formId = useId();
-  const [form, setForm] = useState({ date: '', name: '', scope: 'FORENSE', uf: '', city: '' });
+  const [form, setForm] = useState({ date: '', name: '', ...place });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const save = useMutation({
     mutationFn: () => api.post('/holidays', { date: form.date, name: form.name, scope: form.scope, uf: form.uf || null, city: form.city || null }),
     onMutate: () => toast.loading('Cadastrando feriado…'),
     onSuccess: (_r, _v, id) => {
-      toast.success('Feriado cadastrado. As próximas contagens de prazo já o consideram.', { id });
-      setForm({ date: '', name: '', scope: form.scope, uf: form.uf, city: form.city });
-      setErrors({});
+      toast.success('Feriado cadastrado.', { id });
       qc.invalidateQueries({ queryKey: ['holidays'] });
+      onSaved({ scope: form.scope, uf: form.uf, city: form.city });
     },
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const submit = () => {
     const next: Record<string, string> = {};
     if (!/^\d{4}-\d{2}-\d{2}$/.test(form.date)) next.date = 'Informe a data';
     if (!form.name.trim()) next.name = 'Obrigatório';
@@ -119,30 +128,24 @@ function HolidayForm() {
     if (Object.keys(next).length === 0) save.mutate();
   };
   return (
-    <Card
-      title="Cadastrar feriado do escritório"
-      meta="Feriados locais e suspensões do tribunal ou da comarca. Os nacionais já entram sozinhos."
-      action={<Button type="submit" form={formId} size="sm" icon={<Icon name="add" />} loading={save.isPending}>Cadastrar</Button>}
-    >
-      <form id={formId} onSubmit={submit} noValidate>
-        <FormRow cols={3}>
-          <Field label="Data" required htmlFor="h-date" error={errors.date}>
-            <CalendarInput id="h-date" type="date" value={form.date} onChange={next => setForm({ ...form, date: next })} invalid={!!errors.date} />
-          </Field>
-          <Field label="Nome" required htmlFor="h-name" error={errors.name}>
-            <TextInput id="h-name" value={form.name} maxLength={120} placeholder="Ex.: Aniversário da cidade" onChange={(e) => setForm({ ...form, name: e.target.value })} invalid={!!errors.name} />
-          </Field>
-          <Field label="Abrangência" htmlFor="h-scope">
-            <Select id="h-scope" value={form.scope} onChange={(e) => setForm({ ...form, scope: e.target.value })} options={SCOPES} />
-          </Field>
-          <Field label="Estado" htmlFor="h-uf" error={errors.uf}>
-            <Select id="h-uf" value={form.uf} onChange={(e) => setForm({ ...form, uf: e.target.value })} options={UFS.map((u) => ({ value: u, label: u }))} placeholder="UF" />
-          </Field>
-          <Field label="Cidade" htmlFor="h-city" error={errors.city}>
-            <TextInput id="h-city" value={form.city} maxLength={120} onChange={(e) => setForm({ ...form, city: e.target.value })} />
-          </Field>
-        </FormRow>
-      </form>
-    </Card>
+    <FormModal open onClose={onClose} title="Adicionar feriado" confirmLabel="Salvar" onConfirm={submit} loading={save.isPending} size="medium">
+      <Field label="Nome" required htmlFor="h-name" error={errors.name}>
+        <TextInput id="h-name" value={form.name} maxLength={120} placeholder="Ex.: Aniversário da cidade" onChange={(e) => setForm({ ...form, name: e.target.value })} invalid={!!errors.name} />
+      </Field>
+      <FormRow>
+        <Field label="Data" required htmlFor="h-date" error={errors.date}>
+          <CalendarInput id="h-date" type="date" value={form.date} onChange={next => setForm({ ...form, date: next })} invalid={!!errors.date} />
+        </Field>
+        <Field label="Abrangência" htmlFor="h-scope">
+          <Select id="h-scope" value={form.scope} onChange={(e) => setForm({ ...form, scope: e.target.value })} options={SCOPES} />
+        </Field>
+        <Field label="Estado" htmlFor="h-uf">
+          <Select id="h-uf" value={form.uf} onChange={(e) => setForm({ ...form, uf: e.target.value })} options={UFS.map((u) => ({ value: u, label: u }))} placeholder="UF" />
+        </Field>
+        <Field label="Cidade" htmlFor="h-city">
+          <TextInput id="h-city" value={form.city} maxLength={120} onChange={(e) => setForm({ ...form, city: e.target.value })} />
+        </Field>
+      </FormRow>
+    </FormModal>
   );
 }

@@ -47,7 +47,9 @@ const STATUS: Record<Member['status'], { label: string; tone: 'success' | 'warni
 };
 const panelLabel = 'text-sm font-normal text-muted-foreground';
 const panelList = 'm-0 flex flex-col gap-0.5 pl-5';
-const access = (v: boolean) => (v ? 'Com acesso' : <span className="muted">Sem acesso</span>);
+/** Acessos além do perfil, na linha de baixo do perfil (o financeiro inclui os honorários). */
+const extraAccess = (m: Member) =>
+  [m.isAdmin && 'Admin', m.canAccessFinancial && 'Financeiro', (m.canAccessHonoraries || m.canAccessFinancial) && 'Honorários'].filter(Boolean).join(' · ');
 
 
 /** Admin › Acesso: sub-abas Usuários | Clientes (portal). */
@@ -124,16 +126,17 @@ function UsersPane() {
     <>
       <div className="page-toolbar">
         <SearchBox inputLabel="Buscar usuário" value={q} onChange={(value) => setQ(value)} />
-        <Checkbox label="Mostrar apenas usuários ativos" checked={activeOnly} onCheckedChange={(checked) => setActiveOnly((checked === true))} />
+        <Checkbox label="Apenas ativos" checked={activeOnly} onCheckedChange={(checked) => setActiveOnly((checked === true))} />
         <span className="spacer" />
+        {/* As vagas ao lado do "Adicionar usuário", que depende delas. */}
+        {seats && (
+          <span className="text-sm text-muted-foreground tabular-nums">
+            {seats.used} de {seats.max} {seats.max === 1 ? 'usuário' : 'usuários'}
+          </span>
+        )}
         <AddButton label="Adicionar usuário" disabled={!seats || seats.available === 0} onClick={() => setModal('new')} />
       </div>
       {usage.isError && <ErrorCard title="Não foi possível consultar as vagas" error={usage.error} onRetry={() => usage.refetch()} />}
-      {seats && (
-        <p className="text-sm text-muted-foreground tabular-nums">
-          {seats.used} de {seats.max} {seats.max === 1 ? 'usuário' : 'usuários'}
-        </p>
-      )}
       {seats && seats.available === 0 && (
         <Banner action={<Button onClick={() => navigate('/app/plan')}>Conhecer planos</Button>}>Para adicionar mais usuários, faça o upgrade do seu plano.</Banner>
       )}
@@ -150,6 +153,8 @@ function UsersPane() {
         rows={rows}
         loading={list.isLoading || list.isPlaceholderData} error={list.isError ? <ErrorCard error={list.error} onRetry={() => list.refetch()} /> : undefined}
         rowKey={(r) => r.id}
+        // Nome e e-mail ficam com o espaço que sobra: Admin, Financeiro e Honorários entram embaixo do perfil, em vez de
+        // três colunas de "Sim/Não" que espremiam o e-mail.
         columns={[
           {
             key: 'name',
@@ -163,10 +168,17 @@ function UsersPane() {
               </div>
             ),
           },
-          { key: 'profile', header: 'Perfil', width: COLUMN_WIDTH.short, render: (r) => ACCESS_PROFILE_LABEL[r.profile] },
-          { key: 'admin', header: 'Admin', width: COLUMN_WIDTH.short, render: (r) => (r.isAdmin ? 'Sim' : 'Não') },
-          { key: 'hon', header: 'Honorários', width: COLUMN_WIDTH.short, render: (r) => access(r.canAccessHonoraries || r.canAccessFinancial) },
-          { key: 'fin', header: 'Financeiro', width: COLUMN_WIDTH.short, render: (r) => access(r.canAccessFinancial) },
+          {
+            key: 'profile',
+            header: 'Perfil',
+            width: COLUMN_WIDTH.person,
+            render: (r) => (
+              <div>
+                {ACCESS_PROFILE_LABEL[r.profile]}
+                {extraAccess(r) && <Sub>{extraAccess(r)}</Sub>}
+              </div>
+            ),
+          },
           {
             key: 'status',
             header: 'Status', width: COLUMN_WIDTH.status,
@@ -210,7 +222,7 @@ function UsersPane() {
             )}
           </>
         )}
-        empty={<EmptyState compact illustration="filter" title="Nenhum usuário encontrado" description="Verifique os filtros selecionados." />}
+        empty={<EmptyState compact illustration="filter" title="Nenhum usuário encontrado" />}
       />
       {modal && <MemberModal member={modal === 'new' ? null : modal} onClose={() => setModal(null)} />}
     </>
@@ -259,7 +271,7 @@ function MemberModal({ member, onClose }: { member: Member | null; onClose: () =
       footer={<ModalActions onCancel={requestClose} confirmLabel={member ? 'Salvar' : 'Enviar convite'} form="member-form" loading={save.isPending} />}
     >
       <form id="member-form" className="stack-sm" onSubmit={(event) => { event.preventDefault(); if (!save.isPending) save.mutate(); }}>
-        {member && <p className="muted">Nome e e-mail pertencem à identidade global do usuário e são alterados pelo próprio usuário no perfil. Aqui você configura o acesso a este escritório.</p>}
+        {member && <p className="muted">O próprio usuário altera o nome no perfil.</p>}
         <FormRow>
           <Field label="Nome" required={!member} htmlFor="m-name" error={errors.name}>
             <TextInput id="m-name" value={name} onChange={(e) => setName(e.target.value)} disabled={!!member} invalid={!!errors.name} />
@@ -274,7 +286,6 @@ function MemberModal({ member, onClose }: { member: Member | null; onClose: () =
           </Field>
           <div className="flex flex-col gap-2 rounded-md bg-muted p-4 text-sm" aria-live="polite">
             <div>
-              <div className={panelLabel}>Perfil de acesso</div>
               <strong>{ACCESS_PROFILE_LABEL[profile]}</strong> — {info.usage}
             </div>
             <div>
@@ -309,7 +320,7 @@ function MemberModal({ member, onClose }: { member: Member | null; onClose: () =
               label={
                 <>
                   Administrador do escritório
-                  <span className="block text-sm font-normal text-muted-foreground">Pode configurar o Orvya, criar novos usuários, editar perfis de acesso e etc.</span>
+                  <span className="block text-sm font-normal text-muted-foreground">Pode configurar o Orvya, criar usuários e editar perfis de acesso.</span>
                 </>
               }
             />
@@ -321,7 +332,7 @@ function MemberModal({ member, onClose }: { member: Member | null; onClose: () =
             label={
               <>
                 Acesso ao módulo financeiro
-                <span className="block text-sm font-normal text-muted-foreground">Pode adicionar lançamentos, visualizar faturas, fluxo de caixa, alterar configurações da conta e centros de custo.</span>
+                <span className="block text-sm font-normal text-muted-foreground">Lançamentos, faturas, fluxo de caixa, contas e centros de custo.</span>
               </>
             }
           />
@@ -331,12 +342,12 @@ function MemberModal({ member, onClose }: { member: Member | null; onClose: () =
             label={
               <>
                 Acesso aos honorários fora do módulo financeiro
-                <span className="block text-sm font-normal text-muted-foreground">Pode adicionar, editar e visualizar os honorários nos contatos e na aba Honorários do Financeiro.</span>
+                <span className="block text-sm font-normal text-muted-foreground">Honorários nos contatos e na aba Honorários do Financeiro.</span>
               </>
             }
           />
         </div>
-        {!member && <p className="muted">O usuário receberá um e-mail com o link para definir a senha (válido por 7 dias).</p>}
+        {!member && <p className="muted">O convite chega por e-mail e vale por 7 dias.</p>}
       </form>
     </Modal>
   );
@@ -353,7 +364,7 @@ function ClientsPane() {
   const rows = list.data ?? [];
   return (
     <>
-      <p className="muted">Clientes com acesso ao Portal do Cliente acompanham seus processos, documentos compartilhados e faturas. Não consomem vagas de usuário.</p>
+      <p className="muted">Clientes do portal não ocupam vagas de usuário.</p>
       <div className="page-toolbar">
         <SearchBox inputLabel="Buscar cliente" value={q} onChange={(value) => setQ(value)} />
         <span className="spacer" />
@@ -374,7 +385,7 @@ function ClientsPane() {
         columns={[
           { key: 'name', header: 'Cliente/e-mail', render: (r) => <div><div>{r.contactName ?? r.name}</div><Sub>{r.email}</Sub></div> },
           { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (r) => <Badge tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Badge> },
-          { key: 'last', header: 'Último acesso', width: COLUMN_WIDTH.dateTime, render: (r) => (r.lastLoginAt ? date(r.lastLoginAt) : <span className="muted">Nunca acessou</span>) },
+          { key: 'last', header: 'Último acesso', width: COLUMN_WIDTH.dateTime, render: (r) => (r.lastLoginAt ? date(r.lastLoginAt) : '—') },
           { key: 'created', header: 'Convidado em', width: COLUMN_WIDTH.date, render: (r) => date(r.createdAt) },
         ]}
         actions={(r) => (
@@ -403,7 +414,7 @@ function ClientsPane() {
             )}
           </>
         )}
-        empty={<EmptyState compact illustration="portal" title="Nenhum cliente com acesso ao portal" description="Convide seus clientes para acompanharem os processos pelo Portal do Cliente." />}
+        empty={<EmptyState compact illustration="portal" title="Nenhum cliente com acesso ao portal" description="Convide clientes para acompanharem processos, documentos e faturas pelo portal." />}
       />
       {open && <PortalClientModal onClose={() => setOpen(false)} />}
     </>
@@ -464,7 +475,7 @@ function PortalClientModal({ onClose }: { onClose: () => void }) {
         <Field label="Email" required htmlFor="pc-email" error={errors.email}>
           <TextInput id="pc-email" type="email" value={email} onChange={(e) => { manual.current = true; setEmail(e.target.value); }} invalid={!!errors.email} />
         </Field>
-        <p className="muted">O cliente receberá um e-mail com o link para definir a senha de acesso ao portal.</p>
+        <p className="muted">O cliente recebe por e-mail o link para criar a senha.</p>
       </form>
     </Modal>
   );
