@@ -32,8 +32,8 @@ class MailTemplatesTest extends TestCase
         $this->assertStringNotContainsString('orvya-icone-', $html);
         // Destaque em Marinho com o botão em Céu e texto Marinho, com o raio de 8 px do design system nos quatro cantos e o
         // texto dos botões com fundo do app (12 px, semibold, caixa alta).
-        $this->assertStringContainsString('bgcolor="#182B49"', $html);
-        $this->assertStringContainsString('background-color:#79B0E7;border:1px solid #79B0E7;border-radius:8px;color:#182B49', $html);
+        $this->assertStringContainsString('bgcolor="#2B2B2B"', $html);
+        $this->assertStringContainsString('background-color:#79B0E7;border:1px solid #79B0E7;border-radius:8px;color:#2B2B2B', $html);
         $this->assertStringContainsString("font-family:'Amazon Ember', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;font-size:12px;line-height:14px;font-weight:600;letter-spacing:0.7px;text-transform:uppercase", $html);
         $this->assertStringContainsString("font-family:'Amazon Ember', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;font-size:28px;line-height:34px;font-weight:300", $html);
         $this->assertDoesNotMatchRegularExpression('/\b(Inter|Outfit|Segoe|Helvetica|Arial)\b/', $html);

@@ -21,13 +21,14 @@ test('todos os aliases do catálogo resolvem, com as cores da identidade visual 
   const values = resolveTokenValues(flat);
   assert.equal(values['identity-brand'], values['color-primary']);
   assert.equal(values['color-primary'], values['identity-primary-action']);
-  assert.equal(values['identity-primary-action'], '#0658A4');
-  // Cinzas do Astrea: texto, superfície clara, texto secundário e bordas.
-  assert.equal(values['color-text'], '#202124');
+  assert.equal(values['identity-primary-action'], '#006ED5');
+  // Cinzas puros (R = G = B): texto, superfície clara, texto secundário, bordas e o Marinho.
+  assert.equal(values['color-text'], '#212121');
   assert.equal(values['identity-sky'], '#79B0E7');
-  assert.equal(values['identity-mist'], '#F1F3F4');
-  assert.equal(values['color-text-muted'], '#6C757D');
-  assert.equal(values['identity-line'], '#DEE2E6');
+  assert.equal(values['identity-mist'], '#F3F3F3');
+  assert.equal(values['color-text-muted'], '#747474');
+  assert.equal(values['identity-line'], '#E1E1E1');
+  assert.equal(values['identity-navy'], '#2B2B2B');
   assert.deepEqual([values['identity-radius-control'], values['identity-radius-surface']], ['8px', '8px']);
   assert.deepEqual([values['color-success'], values['color-warning'], values['color-danger']], ['#067D4D', '#A24E00', '#BA3630']);
   assert.equal(values['sa-action'], values['color-primary']);
