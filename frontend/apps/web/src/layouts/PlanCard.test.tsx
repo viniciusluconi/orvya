@@ -10,6 +10,7 @@ const auth = vi.hoisted(() => ({ status: 'TRIAL', subscriptionStatus: 'TRIAL' as
 vi.mock('@/lib/auth', () => ({
   useMe: () => ({ tenant: { id: 't1', name: 'Escritório', status: auth.status, trialEndsAt: null, trialDaysLeft: auth.daysLeft, readOnly: false, subscriptionStatus: auth.subscriptionStatus } }),
   usePerms: () => ({ can: (action: string) => action === 'plan.manage' && auth.canManage }),
+  useRefreshMe: () => vi.fn(),
 }));
 
 afterEach(() => { cleanup(); Object.assign(auth, { status: 'TRIAL', subscriptionStatus: 'TRIAL', daysLeft: 12, canManage: true }); });
@@ -24,6 +25,18 @@ it('escreve os dias restantes no plural, no singular e ao fim do teste', () => {
   expect(trialText(1)).toEqual({ title: '1 dia restante', detail: 'do seu teste grátis' });
   expect(trialText(0)).toEqual({ title: 'Teste grátis encerrado', detail: 'Contrate um plano para continuar' });
   expect(trialText(null)).toEqual({ title: 'Teste grátis' });
+});
+
+it('na frente do lembrete da OAB, o card fica por cima, opaco e com sombra, sem perder a cor do tom', () => {
+  renderAt(<PlanCard tone="trial" title="7 dias restantes" detail="do seu teste grátis" raised />);
+  const raised = card()!;
+  expect(raised.dataset.raised).toBe('true');
+  for (const name of ['z-10', 'bg-sidebar', 'shadow-md', 'before:bg-success/10']) expect(raised.className).toContain(name);
+  expect(raised.className).not.toContain(' bg-success/10');
+  cleanup();
+  renderAt(<PlanCard tone="trial" title="7 dias restantes" detail="do seu teste grátis" />);
+  expect(card()!.dataset.raised).toBeUndefined();
+  expect(card()!.className).toContain('bg-success/10');
 });
 
 it('no teste, mostra os dias a toda a equipe e o Contratar só a quem gerencia o plano, fora da contratação', () => {

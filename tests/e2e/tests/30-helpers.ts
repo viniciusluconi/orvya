@@ -72,25 +72,15 @@ export async function apiLogin(ctx: BrowserContext, email: string, password = PW
 }
 
 /** Abre um contexto autenticado (reaproveitando a sessão em disco). */
-/** Contas criadas pelos testes abrem com as boas-vindas da OAB, que cobririam a tela em exercício. */
-function dismissWelcome(ctx: BrowserContext) {
-  ctx.on('page', (page) => {
-    void page.addLocatorHandler(page.getByRole('dialog', { name: 'Bem-vindo ao Orvya!' }), async (dialog) => {
-      await dialog.getByRole('button', { name: 'Agora não / Não possuo OAB' }).click();
-    });
-  });
-  return ctx;
-}
-
 export async function as(browser: Browser, email: string, password = PW, opts: { fresh?: boolean; viewport?: { width: number; height: number } } = {}) {
   const file = statePath(email);
   const base = { baseURL: BASE, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', viewport: opts.viewport ?? { width: 1366, height: 800 } };
   if (!opts.fresh && fs.existsSync(file)) {
-    const ctx = dismissWelcome(await browser.newContext({ ...base, storageState: file }));
+    const ctx = await browser.newContext({ ...base, storageState: file });
     if (await sessionValid(ctx)) return { ctx, page: await ctx.newPage(), api: apiOf(ctx) };
     await ctx.close();
   }
-  const ctx = dismissWelcome(await browser.newContext(base));
+  const ctx = await browser.newContext(base);
   const res = await apiLogin(ctx, email, password);
   expect(res.status(), `login ${email}: ${await res.text()}`).toBeLessThan(300);
   await ctx.storageState({ path: file });

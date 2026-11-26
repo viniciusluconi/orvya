@@ -19,7 +19,7 @@
 
 ## Rotas
 
-- `lawsuit-monitors`: 14 rotas de `MonitorsController` e `GET lawsuit-monitors/catalog`.
+- `lawsuit-monitors`: 15 rotas de `MonitorsController` e `GET lawsuit-monitors/catalog`.
 - `superadmin/api-buscas`: 24 rotas, com `#[RequirePlatformAreas('OPERATIONS')]` na classe; `availability` usa a área `PLATFORM`, como no original.
 - `portal`: 8 rotas `#[PortalRoute]`.
 
@@ -33,11 +33,13 @@ Jobs e crons (opções iguais às do original): `monitors.search` (`monitor-sear
 
 ## Busca de boas-vindas por OAB
 
+Desde 26/11/2026 as boas-vindas não abrem sozinhas. Enquanto `User.welcomeOabPending` estiver ligado, o fim do menu mostra um lembrete (`WelcomeOabReminder`: cartão branco com sombra; com o card do teste grátis, este fica sempre na frente e o lembrete atrás, como gaveta fechada que mostra só o título e se abre ao passar o mouse ou com o foco na pilha, e fica aberta em tela de toque; no menu recuado, um ícone). "Cadastrar OAB" abre o modal do `WelcomeOabHost` ("Que bom ter você no Orvya!"), o × ("Lembrar depois") esconde o lembrete por 7 dias neste navegador (`orvya.welcome-oab.later.<usuário>` no localStorage) e "Não tenho OAB", no lembrete ou no modal, chama `DELETE lawsuit-monitors/welcome-oab`, que desliga `welcomeOabPending` sem criar busca (auditoria `user.welcomeOab.decline`, só na primeira vez; a rota vem antes de `DELETE lawsuit-monitors/{id}`). O lembrete só aparece fora de impersonação, em escritório que edita, para quem cadastra registros e com a busca automática ligada. A OAB que vem do site no cadastro (`?oab=&uf=`) continua importando direto, sem modal.
+
 `POST lawsuit-monitors/welcome-oab` cria uma busca `OAB_BATCH` com `autoImport` (o único caminho que grava esse campo). Cada resultado elegível vira um `monitors.auto-import`, que chama `importResult(..., automatic: true)`.
 
 Desde 17/11/2026 essa importação liga o monitoramento dos processos que ela mesma cadastra, por `PlanLimitsService::activateMonitoring(..., automatic: true)`. Sem vaga no plano (limite efetivo, com o ajuste do Super Admin), o processo entra sem monitoramento e sem erro; as vagas ficam com as primeiras importações. O processo que já estava cadastrado no escritório é só vinculado à busca e mantém o monitoramento como estava, e um CNJ com dígito verificador inválido entra sem monitoramento (o `activateMonitoring` recusaria o número e derrubaria a importação). Os andamentos completos da importação contam como carga histórica (`MonitoringTarget.initialized`), como na importação manual com monitoramento, então a primeira coleta só avisa o que for novo. A transação reconcilia a cota antes do bloqueio da importação, na mesma ordem das demais ativações.
 
-`GET lawsuit-monitors/welcome-oab` devolve também `monitored` (processos importados pela busca que estão monitorados, sem os suspensos pela cota) e `monitoringFull` (há importados sem monitoramento e a cota não tem vaga). O quadro de acompanhamento do `WelcomeOabHost` mostra "N monitorado(s)" e, com `monitoringFull`, o aviso de que as vagas acabaram. Coberto por `MonitorsTest` (`test_boas_vindas_adiciona_e_monitora_os_processos_encontrados` e `test_boas_vindas_monitora_ate_o_limite_do_plano`) e por `WelcomeOabHost.test.tsx`.
+`GET lawsuit-monitors/welcome-oab` devolve também `monitored` (processos importados pela busca que estão monitorados, sem os suspensos pela cota) e `monitoringFull` (há importados sem monitoramento e a cota não tem vaga). O quadro de acompanhamento do `WelcomeOabHost` mostra "N monitorado(s)" e, com `monitoringFull`, o aviso de que as vagas acabaram. Coberto por `MonitorsTest` (`test_boas_vindas_adiciona_e_monitora_os_processos_encontrados`, `test_boas_vindas_monitora_ate_o_limite_do_plano` e `test_boas_vindas_nao_tenho_oab_encerra_o_lembrete_sem_criar_busca`), por `WelcomeOabHost.test.tsx` e por `WelcomeOabReminder.test.tsx`.
 
 ## Publicações: regras do servidor
 
@@ -62,7 +64,7 @@ Resultado real, um arquivo por vez (`php artisan test tests/Feature/<Arquivo>.ph
 | `tests/Feature/SearchApiGatewayTest.php` | 11 aprovados, 149 asserções |
 | `tests/Feature/PortalTest.php` | 4 aprovados, 27 asserções |
 
-`artisan route:list`: `lawsuit-monitors` 15, `superadmin/api-buscas` 24, `portal` 8.
+`artisan route:list`: `lawsuit-monitors` 16 (com `DELETE lawsuit-monitors/welcome-oab`, de 26/11/2026, ainda sem nova contagem), `superadmin/api-buscas` 24, `portal` 8.
 
 Em 11/11/2026 (revisão de integridade, `docs/modulos/revisoes/monitoramento.md`): `SearchApiGatewayTest` 12 aprovados, 154 asserções; `PublicationsTest` 17 e `PublicationsConcorrenciaTest` 2 (19 aprovados, 290 asserções); suíte completa do backend com 1240 aprovados.
 

@@ -9,6 +9,8 @@ Route::get('lawsuit-monitors/credits', [C::class, 'quota']);
 Route::post('lawsuit-monitors', [C::class, 'create']);
 Route::get('lawsuit-monitors/welcome-oab', [C::class, 'welcomeStatus']);
 Route::post('lawsuit-monitors/welcome-oab', [C::class, 'welcomeOab']);
+// Antes de `DELETE lawsuit-monitors/{id}`, que também casaria com este caminho.
+Route::delete('lawsuit-monitors/welcome-oab', [C::class, 'declineWelcomeOab']);
 // `lawsuit-monitors/catalog` é do módulo SearchApi, carregado depois deste.
 Route::get('lawsuit-monitors/{id}', [C::class, 'detail'])->where('id', '(?!catalog$)[^/]+');
 Route::post('lawsuit-monitors/{id}/pause', [C::class, 'pause']);

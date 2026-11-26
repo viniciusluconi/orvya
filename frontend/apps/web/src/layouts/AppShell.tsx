@@ -37,7 +37,7 @@ import { useMe, usePerms, useRefreshMe, useSignOut } from '@/lib/auth';
 import { useQuickAdd } from '@/app/quickAdd';
 import { ShellMenuTrigger, ShellNavCount, ShellProvider, ShellSidebar } from './ShellSidebar';
 import { ShellProfileButton, ShellVersion } from './ShellUser';
-import { OfficePlanCard } from './PlanCard';
+import { OfficeNotices } from './PlanCard';
 import { APP_NAV_ICONS, navIcon } from './navIcons';
 import { CompletionPromptProvider } from '../modules/activities/ActivityCompletion';
 import { SupportChat } from '../modules/supportChat/SupportChat';
@@ -47,7 +47,6 @@ const CommentsPanel = lazy(loadComments);
 const ActivityOverlayHost = lazy(() => import('../modules/activities/ActivityOverlay'));
 const EntryOverlayHost = lazy(() => import('../modules/financial/EntryOverlay'));
 const WelcomeOabHost = lazy(() => import('../modules/onboarding/WelcomeOabHost'));
-const OnboardingHost = lazy(() => import('../modules/onboarding/OnboardingHost'));
 
 interface NavItem {
   to: string;
@@ -220,7 +219,7 @@ function MainNavigation() {
       </SidebarMenuItem>
     );
   return (
-    <ShellSidebar id="main-navigation" label="Menu principal" notice={<OfficePlanCard />} footer={<AppSidebarVersion />}>
+    <ShellSidebar id="main-navigation" label="Menu principal" notice={<OfficeNotices />} footer={<AppSidebarVersion />}>
       <SidebarGroup className="px-2 py-0">
         <SidebarMenu className="gap-0.5">{[...items, ...secondary].map(render)}</SidebarMenu>
       </SidebarGroup>
@@ -299,7 +298,7 @@ function Header() {
       <div className="hidden min-w-0 flex-1 justify-start md:flex">
         <HeaderSearch key={me.tenant?.id} className="relative" />
       </div>
-      {/* Dias do teste grátis e o Contratar (ou a assinatura que pede ação) ficam no card do fim do menu (OfficePlanCard). */}
+      {/* Dias do teste grátis e o Contratar (ou a assinatura que pede ação) ficam no card do fim do menu (OfficeNotices), com o lembrete da OAB por cima. */}
       <div className="ml-auto flex shrink-0 items-center gap-x-0">
         <IconButton label="Pesquisar no escritório" className="md:hidden" aria-haspopup="dialog" onClick={mobileSearch.show}><SearchIcon /></IconButton>
         <ThemeToggle className="max-md:hidden" />
@@ -481,7 +480,6 @@ export function AppShell() {
       <Suspense fallback={null}>
         <ActivityOverlayHost />
         <EntryOverlayHost />
-        <OnboardingHost />
         <WelcomeOabHost />
       </Suspense>
       <SupportChat />

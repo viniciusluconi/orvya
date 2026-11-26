@@ -12,6 +12,7 @@ use App\Core\Services\MailService;
 use App\Core\Shared\Matters;
 use App\Core\Shared\Validators;
 use App\Models\Alert;
+use App\Models\AuditLog;
 use App\Models\Court;
 use App\Models\FeatureFlag;
 use App\Models\LawsuitMonitor;
@@ -417,6 +418,19 @@ class MonitorsTest extends TestCase
         $saved = LawsuitMonitor::admin()->find($first->json('id'));
         $this->assertTrue((bool) $saved->autoImport);
         $this->assertSame('12345', $saved->oabNumber);
+    }
+
+    public function test_boas_vindas_nao_tenho_oab_encerra_o_lembrete_sem_criar_busca(): void
+    {
+        ['client' => $client, 'user' => $user] = $this->createTenantWithOwner();
+        User::admin()->where('id', $user->id)->update(['welcomeOabPending' => true]);
+        $client->del('/lawsuit-monitors/welcome-oab')->assertStatus(204);
+        $this->assertFalse((bool) User::admin()->find($user->id)->welcomeOabPending);
+        $this->assertFalse($client->get('/auth/me')->json('user.welcomeOabPending'));
+        $this->assertSame(0, LawsuitMonitor::admin()->where('createdById', $user->id)->count());
+        // Repetir não falha nem registra de novo.
+        $client->del('/lawsuit-monitors/welcome-oab')->assertStatus(204);
+        $this->assertSame(1, AuditLog::admin()->where('action', 'user.welcomeOab.decline')->where('entityId', $user->id)->count());
     }
 
     public function test_boas_vindas_adiciona_e_monitora_os_processos_encontrados(): void

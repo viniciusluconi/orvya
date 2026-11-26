@@ -3,6 +3,7 @@ import { Button, Icon } from '@orvya/ui';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@orvya/ui/shadcn/tooltip';
 import { cn } from '@orvya/ui/lib/utils';
 import { useMe, usePerms, type Me } from '@/lib/auth';
+import { useWelcomeOabReminder, WelcomeOabReminder } from '@/modules/onboarding/WelcomeOabReminder';
 
 /** Aviso do rodapé do menu: o teste grátis (verde) ou a assinatura que pede ação (âmbar, o tom de atenção). */
 export interface PlanNotice {
@@ -13,6 +14,12 @@ export interface PlanNotice {
 }
 
 const PLAN_PATH = '/app/plan';
+
+/**
+ * Na frente do lembrete da OAB: o card ganha o fundo opaco do menu (o lembrete não aparece através dele) e a cor
+ * translúcida do tom passa para a camada de baixo do texto (`tint`), com sombra para destacar a camada.
+ */
+const RAISED = 'relative z-10 bg-sidebar shadow-md before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:rounded-[inherit]';
 
 /** Texto do período de teste: os dias em destaque e o complemento na linha de baixo. */
 export function trialText(daysLeft: number | null): { title: string; detail?: string } {
@@ -54,12 +61,14 @@ export function planNotice(tenant: Me['tenant'], canManage: boolean, inPlanFlow:
 const TONES = {
   trial: {
     surface: 'border-success/25 bg-success/10',
+    tint: 'before:bg-success/10',
     text: 'text-success-soft-foreground dark:text-success',
     icon: 'text-success',
     button: 'bg-green-700 hover:bg-green-800 active:bg-green-800 dark:bg-green-400 dark:hover:bg-green-300 dark:active:bg-green-300',
   },
   attention: {
     surface: 'border-warning/30 bg-warning/10',
+    tint: 'before:bg-warning/10',
     text: 'text-warning-soft-foreground dark:text-warning',
     icon: 'text-warning',
     button: undefined,
@@ -70,7 +79,7 @@ const TONES = {
  * Card do fim do menu lateral, com o ícone de atenção e a ação levando ao plano. No menu recuado vira um ícone de
  * 48 × 36 px, como os itens, com o texto na dica e o mesmo destino do botão.
  */
-export function PlanCard({ tone, title, detail, action }: PlanNotice) {
+export function PlanCard({ tone, title, detail, action, raised = false }: PlanNotice & { raised?: boolean }) {
   const style = TONES[tone];
   // Na dica e no nome acessível: o complemento continua a frase ("12 dias restantes do seu teste grátis") ou, com
   // maiúscula, é outra frase ("Fatura vencida. Regularize…").
@@ -79,7 +88,7 @@ export function PlanCard({ tone, title, detail, action }: PlanNotice) {
   const compactClass = cn('mx-auto mt-2 mb-3 hidden h-9 w-12 shrink-0 items-center justify-center rounded-sm border group-data-[collapsible=icon]:flex', style.surface, style.icon);
   return (
     <>
-      <div data-slot="plan-card" data-tone={tone} className={cn('mx-2 mt-2 mb-1 grid shrink-0 gap-3 rounded-lg border p-3 group-data-[collapsible=icon]:hidden', style.surface)}>
+      <div data-slot="plan-card" data-tone={tone} data-raised={raised || undefined} className={cn('mx-2 mt-2 mb-1 grid shrink-0 gap-3 rounded-lg border p-3 group-data-[collapsible=icon]:hidden', style.surface, raised && [RAISED, style.tint])}>
         <p className={cn('flex gap-2 text-sm', style.text)}>
           <Icon name="exclamation-triangle" size="md" className={style.icon} />
           <span className="grid min-w-0 text-balance">
@@ -114,11 +123,31 @@ export function PlanCard({ tone, title, detail, action }: PlanNotice) {
   );
 }
 
-/** Card do escritório atual (teste grátis ou assinatura que pede ação). */
-export function OfficePlanCard() {
+/** Aviso do escritório atual (teste grátis ou assinatura que pede ação), ou nada. */
+export function useOfficePlanNotice(): PlanNotice | null {
   const me = useMe();
   const perms = usePerms();
   const { pathname } = useLocation();
-  const notice = planNotice(me.tenant, perms.can('plan.manage'), pathname.startsWith(PLAN_PATH));
-  return notice && <PlanCard {...notice} />;
+  return planNotice(me.tenant, perms.can('plan.manage'), pathname.startsWith(PLAN_PATH));
+}
+
+/** Card do escritório atual (teste grátis ou assinatura que pede ação). */
+export function OfficePlanCard({ raised = false }: { raised?: boolean }) {
+  const notice = useOfficePlanNotice();
+  return notice && <PlanCard {...notice} raised={raised} />;
+}
+
+/**
+ * Fim do menu: com o lembrete da OAB e o card do plano juntos, o do plano fica sempre na frente e o da OAB atrás, como
+ * uma gaveta que se abre ao passar o mouse na pilha (`group/notices`).
+ */
+export function OfficeNotices() {
+  const notice = useOfficePlanNotice();
+  const stacked = useWelcomeOabReminder().visible && !!notice;
+  return (
+    <div data-slot="office-notices" className="group/notices grid shrink-0">
+      <WelcomeOabReminder stacked={stacked} />
+      <OfficePlanCard raised={stacked} />
+    </div>
+  );
 }

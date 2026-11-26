@@ -1,10 +1,11 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
 import WelcomeOabHost from './WelcomeOabHost';
+import { closeWelcomeOab, openWelcomeOab } from './welcomeOabState';
 
 const auth = vi.hoisted(() => ({ pending: true, refresh: vi.fn() }));
 vi.mock('@/lib/auth', () => ({
@@ -16,6 +17,7 @@ const clients: QueryClient[] = [];
 beforeEach(() => {
   auth.pending = true; auth.refresh.mockReset();
   localStorage.clear();
+  closeWelcomeOab();
   vi.spyOn(api, 'get').mockResolvedValue({ search: null });
 });
 afterEach(() => { cleanup(); clients.splice(0).forEach((client) => client.clear()); vi.restoreAllMocks(); });
@@ -29,15 +31,28 @@ it('com a OAB vinda da busca pública do site, importa logo depois do cadastro s
   await waitFor(() => expect(post).toHaveBeenCalledWith('/lawsuit-monitors/welcome-oab', { oabNumber: '123456', oabUf: 'PR' }));
   expect(post).toHaveBeenCalledTimes(1);
 });
-it('permite adiar sem iniciar busca e oferece retomada enquanto a etapa está pendente', async () => {
+it('não abre sozinho: o modal só aparece pelo lembrete, e "Agora não" fecha sem buscar', async () => {
   const post = vi.spyOn(api, 'post');
   open();
-  await screen.findByRole('dialog', { name: 'Bem-vindo ao Orvya!' });
-  fireEvent.click(screen.getByRole('button', { name: 'Agora não / Não possuo OAB' }));
+  await waitFor(() => expect(api.get).toHaveBeenCalled());
+  expect(screen.queryByRole('dialog')).toBeNull();
+  act(() => openWelcomeOab());
+  await screen.findByRole('dialog', { name: 'Que bom ter você no Orvya!' });
+  fireEvent.click(screen.getByRole('button', { name: 'Agora não' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(post).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Buscar meus processos pela OAB' }));
-  await screen.findByRole('dialog', { name: 'Bem-vindo ao Orvya!' });
+  expect(screen.queryByRole('button', { name: /Buscar meus processos/ })).toBeNull();
+});
+it('"Não tenho OAB" encerra as boas-vindas no servidor sem iniciar busca', async () => {
+  const post = vi.spyOn(api, 'post');
+  const del = vi.spyOn(api, 'del').mockResolvedValue(undefined as never);
+  open();
+  act(() => openWelcomeOab());
+  fireEvent.click(await screen.findByRole('button', { name: 'Não tenho OAB' }));
+  await waitFor(() => expect(del).toHaveBeenCalledWith('/lawsuit-monitors/welcome-oab'));
+  await waitFor(() => expect(auth.refresh).toHaveBeenCalled());
+  expect(post).not.toHaveBeenCalled();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 });
 it('valida OAB e UF, inicia a busca padrão e libera a interface com progresso', async () => {
   const post = vi.spyOn(api, 'post').mockImplementation(async () => {
@@ -46,7 +61,8 @@ it('valida OAB e UF, inicia a busca padrão e libera a interface com progresso',
     return { id: 'search' };
   });
   open();
-  fireEvent.click(screen.getByRole('button', { name: 'Buscar meus processos' }));
+  act(() => openWelcomeOab());
+  fireEvent.click(await screen.findByRole('button', { name: 'Buscar meus processos' }));
   await screen.findByText('Selecione o estado.');
   expect(post).not.toHaveBeenCalled();
   fireEvent.change(screen.getByLabelText(/Número da OAB/), { target: { value: '123.456a' } });
@@ -65,12 +81,12 @@ it('conta os processos monitorados e avisa quando as vagas do plano acabam', asy
   await screen.findByText('3 adicionado(s) · 5 encontrado(s) · 2 monitorado(s)');
   expect(screen.getByText('Não há mais vagas de monitoramento no plano. Os demais processos ficam sem monitoramento.')).toBeTruthy();
 });
-it('não reapresenta o modal depois que a etapa já foi concluída', async () => {
+it('não abre o modal depois que a etapa já foi concluída', async () => {
   auth.pending = false;
   open();
+  act(() => openWelcomeOab());
   await waitFor(() => expect(api.get).toHaveBeenCalled());
   expect(screen.queryByRole('dialog')).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Buscar meus processos pela OAB' })).toBeNull();
 });
 it('mantém o progresso oculto após recarregar, mas apresenta uma falha posterior', async () => {
   auth.pending = false;

@@ -372,6 +372,15 @@ class MonitorsService
         return ['id' => $row->id];
     }
 
+    /** A pessoa não tem OAB (ou não quer informar agora nem depois): o lembrete das boas-vindas não volta. */
+    public function declineWelcomeOab(): void
+    {
+        $userId = Ctx::userId();
+        if (User::admin()->where('id', $userId)->where('welcomeOabPending', true)->update(['welcomeOabPending' => false]) > 0) {
+            $this->audit->log(['action' => 'user.welcomeOab.decline', 'entity' => 'User', 'entityId' => $userId]);
+        }
+    }
+
     public function welcomeOabStatus(): ?array
     {
         $row = LawsuitMonitor::query()->where('autoImport', true)->where('createdById', Ctx::userId())->orderByDesc('createdAt')->first();

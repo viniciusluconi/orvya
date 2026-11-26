@@ -60,6 +60,13 @@ class MonitorsController extends Controller
         return $this->svc->startWelcomeOab($body);
     }
 
+    /** "Não tenho OAB": encerra o lembrete das boas-vindas sem criar busca. */
+    #[HttpCode(204)]
+    public function declineWelcomeOab()
+    {
+        $this->svc->declineWelcomeOab();
+    }
+
     public function detail(Request $request, string $id)
     {
         $limit = $request->query('limit');
