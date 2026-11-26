@@ -75,8 +75,13 @@ export function authorLabel(author: ChatAuthor): string | null {
 /** Como chamar a pessoa: o apelido do perfil ou o primeiro nome. */
 export const callName = (user: { name: string; nickname?: string | null }) => user.nickname?.trim() || user.name.trim().split(/\s+/)[0] || '';
 
-export const phoneQuestion = (name: string) => `Olá${name ? `, ${name}` : ''}! Qual é o melhor telefone para falarmos com você?`;
-export const MESSAGE_QUESTION = 'Obrigado! Em que podemos ajudar?';
+/**
+ * Abertura da conversa guiada (26/11/2026, pedido do dono): primeiro a saudação, sem pedir nada; depois o telefone, com o
+ * motivo; por fim, a mensagem.
+ */
+export const greeting = (name: string) => `Olá${name ? `, ${name}` : ''}! Que bom ter você por aqui. Estamos prontos para ajudar no que você precisar.`;
+export const phoneQuestion = () => 'Antes de começarmos, poderia nos informar o melhor telefone para contato? Assim conseguimos falar com você se a conversa for interrompida.';
+export const MESSAGE_QUESTION = 'Muito obrigado! Agora conte para nós: como podemos ajudar você hoje?';
 
 /** Aviso de recebido logo depois do começo, sem o assistente virtual (some quando chega a primeira resposta). */
 export const receivedNotice = (status: ChatStatus | null) => status?.online || !status?.hours

@@ -1,23 +1,25 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { Icon } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { useMe } from '@/lib/auth';
 import { SUPPORT_CHAT_PANEL_ID, callName, knownPhone } from './chat';
+import { MessengerIcon } from './MessengerIcon';
 import { useSupportChat } from './useSupportChat';
+import './supportChat.css';
 
 const loadPanel = () => import('./SupportChatPanel');
 const SupportChatPanel = lazy(loadPanel);
 
 /**
- * Espaço que o botão do chat ocupa no canto inferior direito (20 px da borda, 56 px do botão e uma folga), para os
- * avisos que também ficam nesse canto subirem acima dele (`var(--support-chat-clearance, 0px)`).
+ * Espaço que o botão do chat ocupa no canto inferior direito (20 px da borda, 48 px do botão e 16 px de folga, onde o
+ * painel começa), para os avisos que também ficam nesse canto subirem acima dele (`var(--support-chat-clearance, 0px)`).
  */
-const CLEARANCE = '5.5rem';
+const CLEARANCE = '5.25rem';
 
 /**
  * Chat de suporte dentro do app, só com ícone, no canto inferior direito (montado pelo AppShell com
- * `features.supportChat`). O botão é leve; o painel vem no primeiro clique (ou ao passar o mouse) e fica montado depois
- * de fechado, com o rascunho. Fechado, o botão mostra quantas respostas chegaram.
+ * `features.supportChat`), no formato do Messenger do helpdesk do Astrea: botão redondo de 48 px que cresce ao passar o
+ * mouse e troca o balão pela seta girando. O botão é leve; o painel vem no primeiro clique (ou ao passar o mouse) e fica
+ * montado depois de fechado, com o rascunho e a tela em que estava. Fechado, o botão mostra quantas respostas chegaram.
  */
 export default function SupportChatHost() {
   const me = useMe();
@@ -71,13 +73,16 @@ export default function SupportChatHost() {
         onPointerEnter={() => void loadPanel()}
         onFocus={() => void loadPanel()}
         className={cn(
-          'fixed right-5 bottom-5 z-45 flex size-14 items-center justify-center rounded-full bg-linear-to-br from-(--identity-navy) to-(--identity-deep) text-(--identity-primary-foreground) shadow-(--shadow-floating)',
-          'transition-transform duration-150 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-outline) motion-reduce:transition-none motion-reduce:hover:scale-100',
+          'support-chat-launcher fixed right-5 bottom-5 z-45 flex size-12 items-center justify-center rounded-full bg-button-primary text-(--identity-primary-foreground)',
+          'shadow-[0_1px_6px_rgb(0_0_0/6%),0_2px_32px_rgb(0_0_0/16%)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-outline)',
           // No celular o painel ocupa a tela e tem o próprio fechar.
           open && 'max-[520px]:hidden',
         )}
       >
-        <Icon name={open ? 'angle-down' : 'comment-lines'} size="lg" />
+        {/* Os dois ícones (desenhos do Orvya no estilo do Messenger, MessengerIcon) ficam no botão e trocam girando
+            (supportChat.css): o balão fechado, a seta aberto. */}
+        <span aria-hidden data-launcher-icon="chat" className="support-chat-launcher-icon"><MessengerIcon name="launcher" size={27} /></span>
+        <span aria-hidden data-launcher-icon="close" className="support-chat-launcher-icon"><MessengerIcon name="chevron-down" size={24} /></span>
         {!open && unread > 0 && (
           <span aria-hidden data-slot="support-chat-unread" className="pointer-events-none absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-background bg-destructive px-1 text-[11px] leading-none font-semibold text-(--identity-primary-foreground) tabular-nums">
             {unread > 9 ? '9+' : unread}

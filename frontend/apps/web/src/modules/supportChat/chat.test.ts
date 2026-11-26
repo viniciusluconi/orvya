@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  authorLabel, callName, cleanText, formatPhone, knownPhone, linkParts, mergeMessages, phoneE164, phoneError, phoneQuestion,
+  authorLabel, callName, cleanText, formatPhone, knownPhone, greeting, linkParts, mergeMessages, phoneE164, phoneError, phoneQuestion,
   sendGate, statusLine, textError, type ChatMessage, type ChatStatus,
 } from './chat';
 
@@ -26,8 +26,11 @@ describe('chat de suporte: regras', () => {
   it('cumprimenta pelo apelido ou pelo primeiro nome', () => {
     expect(callName({ name: 'Maria Souza', nickname: null })).toBe('Maria');
     expect(callName({ name: 'Maria Souza', nickname: 'Dra. Maria' })).toBe('Dra. Maria');
-    expect(phoneQuestion('Maria')).toBe('Olá, Maria! Qual é o melhor telefone para falarmos com você?');
-    expect(phoneQuestion('')).toBe('Olá! Qual é o melhor telefone para falarmos com você?');
+    // A saudação vem antes de qualquer pedido de dado; o telefone é pedido depois, com o motivo.
+    expect(greeting('Maria')).toBe('Olá, Maria! Que bom ter você por aqui. Estamos prontos para ajudar no que você precisar.');
+    expect(greeting('')).toBe('Olá! Que bom ter você por aqui. Estamos prontos para ajudar no que você precisar.');
+    expect(greeting('Maria')).not.toMatch(/telefone|e-mail/);
+    expect(phoneQuestion()).toBe('Antes de começarmos, poderia nos informar o melhor telefone para contato? Assim conseguimos falar com você se a conversa for interrompida.');
   });
 
   it('aceita o telefone brasileiro com DDD ou o de outro país com "+", como o servidor', () => {
