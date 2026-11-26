@@ -48,6 +48,7 @@ import {
   type Sex,
 } from '@orvya/shared/calc/rgps/time';
 import { projectRma, simulateTc, type LimitRow, type ReadjustmentRow, type TcPeriod } from '@orvya/shared/calc/rgps/simulators';
+import { isValidLocalDate } from '@orvya/shared/calc/engine/local-date';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import { brl, todayIso, useRgpsIntegration, ymBR } from './api';
@@ -57,7 +58,7 @@ type Tool = 'tempo-especial' | 'calculadoras' | 'simuladores' | 'segmentador' | 
 const TOOLS: { key: Tool; label: string; icon: ReactNode }[] = [
   { key: 'tempo-especial', label: 'Tempo especial', icon: <Icon name="book-open" size="sm" /> },
   { key: 'calculadoras', label: 'Calculadoras', icon: <Icon name="calculator" size="sm" /> },
-  { key: 'simuladores', label: 'Simuladores', icon: <Icon name="ph-trend-up" size="sm" /> },
+  { key: 'simuladores', label: 'Simuladores', icon: <Icon name="trend-up" size="sm" /> },
   { key: 'segmentador', label: 'Segmentador PDF', icon: <Icon name="layer-group" size="sm" /> },
   { key: 'extrator', label: 'Extrator de padrões', icon: <Icon name="brackets-curly" size="sm" /> },
 ];
@@ -288,8 +289,11 @@ function PrescriptionInterval() {
   const [effect, setEffect] = useState<'FULL' | 'HALF'>('FULL');
   const [suspensionStart, setSuspensionStart] = useState<string | null>(null);
   const [suspensionEnd, setSuspensionEnd] = useState<string | null>(null);
-  const range = start && end ? interval(start, end, method) : null;
-  const presc = firstDue && lastDue && filing
+  // Só calcula com as datas completas: enquanto se digita, o DateInput repassa a data pela metade, e o cálculo quebrava
+  // a área inteira (26/11/2026).
+  const valid = (d: string | null): d is string => !!d && isValidLocalDate(d);
+  const range = valid(start) && valid(end) ? interval(start, end, method) : null;
+  const presc = valid(firstDue) && valid(lastDue) && valid(filing) && (!interruption || valid(interruption)) && (!suspensionStart || valid(suspensionStart)) && (!suspensionEnd || valid(suspensionEnd))
     ? prescription({ months: Number(months), firstDue, lastDue, filing, interruption: interruption ? { date: interruption, effect } : null, suspension: suspensionStart ? { start: suspensionStart, end: suspensionEnd } : null })
     : null;
   return (
@@ -449,7 +453,7 @@ function RmaSimulator() {
             <Checkbox label="Limitar ao teto" checked={ceiling} onCheckedChange={(c) => setCeiling(c === true)} />
           </div>
         </FormRow>
-        <Button icon={<Icon name="ph-trend-up" />} loading={loading} disabled={integration.data?.tables === false} onClick={() => void project()}>Projetar renda</Button>
+        <Button icon={<Icon name="trend-up" />} loading={loading} disabled={integration.data?.tables === false} onClick={() => void project()}>Projetar renda</Button>
         {result && !result.ok && <p className="m-0 text-sm text-destructive">{result.error}</p>}
         {result?.ok && (
           <>
