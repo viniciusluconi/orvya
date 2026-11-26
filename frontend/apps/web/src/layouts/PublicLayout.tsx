@@ -36,6 +36,8 @@ export function PublicLayout({ children, below, accountLink, wide }: { children:
     <a key="terms" href={siteUrl('/termos')} target="_blank" rel="noreferrer">Termos de Uso</a>,
     <a key="privacy" href={siteUrl('/privacidade')} target="_blank" rel="noreferrer">Política de Privacidade</a>,
   ];
+  // O site fica no fim dos atalhos do cabeçalho (desde 26/11/2026; antes, no rodapé); no celular, no menu de acesso.
+  const siteLink = <a key="site" className="public-site-link" href={siteUrl()} target="_blank" rel="noreferrer">Site do Orvya<ExternalLink size="xs" /></a>;
   return (
     <div className="public-page">
       <a className="skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -54,12 +56,13 @@ export function PublicLayout({ children, below, accountLink, wide }: { children:
           <div className="public-shortcuts">
             <a href={siteUrl('/ajuda')} target="_blank" rel="noreferrer"><BookOpen size="xs" /><span>Central de <strong>ajuda</strong></span></a>
             <a href="#noticias"><Newspaper size="xs" />Notícias</a>
+            {!menu.mobile && siteLink}
           </div>
         </nav>
         {accountLink && <p className="public-account-link">{accountLink}</p>}
       </header>
       {menu.mobile && <MobileNavigation id="public-navigation" label="Menu de acesso" open={menu.open} onClose={() => menu.setOpen(false)}>
-        <div className="mobile-menu-links">{accessLinks}{legalLinks}</div>
+        <div className="mobile-menu-links">{accessLinks}{legalLinks}{siteLink}</div>
       </MobileNavigation>}
       <main inert={menu.open} id="conteudo" tabIndex={-1} className="public-main">
         <div className={cn('public-access', wide && 'public-access-wide')}>
@@ -75,7 +78,6 @@ export function PublicLayout({ children, below, accountLink, wide }: { children:
       </main>
       <PublicNews inert={menu.open} />
       <footer inert={menu.open} className="public-footer">
-        <a href={siteUrl()} target="_blank" rel="noreferrer">Site do Orvya<ExternalLink size="xs" /></a>
         <PublicVersion />
       </footer>
     </div>

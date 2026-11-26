@@ -1,6 +1,7 @@
 /*
- * Mural das telas de acesso no tema claro e na tipografia do app: coluna em cinza claro (--field), separada por uma linha,
- * com cartões brancos (data, categoria, título e prévia), o hover no cinza dos itens e a gaveta de leitura do app.
+ * Mural das telas de acesso no tema claro e na tipografia do app: coluna no cinza claro dos itens (--muted, #F3F3F3), sem
+ * linha à esquerda e com 4 px nas laterais, com cartões brancos (data, categoria, título e prévia) do tamanho do conteúdo,
+ * o hover no cinza dos itens e a gaveta de leitura do app. O filtro por categoria fica só no histórico.
  */
 .public-news, .public-news-panel {
   --news-surface: var(--card);
@@ -12,7 +13,8 @@
   grid-area: news;
   min-width: 0;
   border-top: 1px solid var(--border);
-  background: var(--field);
+  padding-inline: var(--space-2);
+  background: var(--muted);
 }
 .public-news-heading { margin: 0; padding: var(--space-7); font-size: var(--text-lg); font-weight: 400; }
 .public-news-list { display: grid; gap: var(--space-2); margin: var(--space-2) 0 0; padding: 0; list-style: none; }
@@ -22,8 +24,8 @@
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-control);
-  min-height: 12.5rem;
-  padding: var(--space-9) var(--space-10);
+  min-height: 100%;
+  padding: var(--space-7);
   background: var(--news-surface);
 }
 .public-news-card time, .public-news-story time {
@@ -60,10 +62,9 @@
     align-self: start;
     height: 100dvh;
     border-top: 0;
-    border-inline-start: 1px solid var(--border);
     overflow-y: auto;
     scrollbar-width: thin;
-    scrollbar-color: var(--scrollbar-thumb) var(--field);
+    scrollbar-color: var(--scrollbar-thumb) var(--muted);
   }
   .public-news-heading {
     position: absolute;
@@ -76,4 +77,3 @@
     white-space: nowrap;
   }
 }
-@media (max-width: 35.99rem) { .public-news-card { padding-inline: var(--space-7); } }

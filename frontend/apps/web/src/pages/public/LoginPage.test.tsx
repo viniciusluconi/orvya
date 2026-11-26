@@ -55,6 +55,11 @@ it('tela inicial pede e-mail e senha e, abaixo do OU, oferece só o Google', asy
   const news = screen.getByRole('complementary', { name: 'Notícias do Orvya' });
   expect(news.contains(screen.getByText('Confira seus compromissos.'))).toBe(true);
   expect(news.querySelector('[data-slot="badge"][data-category="NEWS"] [data-symbol="rocket-launch"]')).toBeTruthy();
+  // O filtro por categoria fica só no histórico; o site do Orvya, no fim dos atalhos do cabeçalho.
+  expect(within(news).queryByRole('button', { name: 'Filtrar notícias por categoria' })).toBeNull();
+  const site = screen.getByRole('link', { name: 'Site do Orvya' });
+  expect(site.closest('header')).toBeTruthy();
+  expect(screen.getByRole('contentinfo').contains(site)).toBe(false);
   const entrar = screen.getByRole('button', { name: 'Entrar' });
   const google = await screen.findByRole('button', { name: 'Fazer login com o Google' });
   const or = screen.getByText('OU');
@@ -100,18 +105,27 @@ it('lê as notícias anteriores e mantém os campos de login preenchidos', async
   expect(screen.getByLabelText('E-mail')).toHaveProperty('value', email);
 });
 
-it('filtra as publicações por categoria e permite limpar um filtro vazio', async () => {
-  open();
+/** O filtro por categoria fica no histórico: abre a gaveta pelo "Acesse o Histórico" do mural. */
+async function openHistory() {
   await screen.findByRole('heading', { name: agenda.title });
-  fireEvent.click(screen.getByRole('button', { name: 'Filtrar notícias por categoria' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Acesse o Histórico' }));
+  const history = await screen.findByRole('dialog', { name: 'Histórico de notícias' });
+  expect(await within(history).findByRole('heading', { name: agenda.title })).toBeTruthy();
+  return within(history);
+}
+
+it('filtra o histórico por categoria e permite limpar um filtro vazio', async () => {
+  open();
+  const history = await openHistory();
+  fireEvent.click(history.getByRole('button', { name: 'Filtrar notícias por categoria' }));
   const options = await screen.findByRole('dialog', { name: 'Categorias de notícias' });
   fireEvent.change(within(options).getByRole('searchbox'), { target: { value: 'orientacao' } });
   expect(within(options).queryByRole('button', { name: 'Novidade' })).toBeNull();
   fireEvent.click(within(options).getByRole('button', { name: 'Orientação' }));
-  expect(await screen.findByRole('heading', { name: 'Nenhuma notícia nesta categoria' })).toBeTruthy();
-  expect(screen.queryByRole('heading', { name: agenda.title })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Limpar filtro de notícias' }));
-  expect(await screen.findByRole('heading', { name: agenda.title })).toBeTruthy();
+  expect(await history.findByRole('heading', { name: 'Nenhuma notícia nesta categoria' })).toBeTruthy();
+  expect(history.queryByRole('heading', { name: agenda.title })).toBeNull();
+  fireEvent.click(history.getByRole('button', { name: 'Limpar filtro de notícias' }));
+  expect(await history.findByRole('heading', { name: agenda.title })).toBeTruthy();
 });
 
 it('distingue falha de vazio e tenta carregar as notícias de novo sem apagar o e-mail', async () => {
@@ -133,13 +147,14 @@ it('distingue falha de vazio e tenta carregar as notícias de novo sem apagar o 
   expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'E-mail' }).value).toBe(email);
 });
 
-it('filtra por categoria, sem as notas das versões, e abre a leitura completa da notícia', async () => {
+it('filtra o histórico por categoria, sem as notas das versões, e abre a leitura completa da notícia', async () => {
   open();
-  fireEvent.click(screen.getByRole('button', { name: 'Filtrar notícias por categoria' }));
+  const history = await openHistory();
+  fireEvent.click(history.getByRole('button', { name: 'Filtrar notícias por categoria' }));
   const categories = await screen.findByRole('dialog', { name: 'Categorias de notícias' });
   expect(within(categories).queryByRole('button', { name: 'Versão do app' })).toBeNull();
   fireEvent.click(within(categories).getByRole('button', { name: 'Comunicado' }));
-  fireEvent.click(await screen.findByRole('button', { name: notice.title }));
+  fireEvent.click(await history.findByRole('button', { name: notice.title }));
   const reader = within(await screen.findByRole('dialog', { name: notice.title }));
   expect(reader.getByText(/Fim do comunicado\./)).toBeTruthy();
   expect(reader.queryByRole('heading', { name: 'Notas da revisão' })).toBeNull();

@@ -116,7 +116,7 @@ function EmailStep({ initial, rejected, settings, onNext }: { initial: string; r
         <Field htmlFor="signup-email" label="E-mail" required error={error}>
           <TextInput id="signup-email" ref={input} type="email" autoComplete="email" autoFocus placeholder="nome@exemplo.com.br" value={value} onChange={(event) => { setValue(event.target.value); setError(''); }} />
         </Field>
-        <Button type="submit" size="lg" block>Começar agora</Button>
+        <Button type="submit" size="lg" block className="public-signup-cta">Começar agora</Button>
       </form>
       {settings.data?.googleLoginEnabled && <>
         <OrSeparator />

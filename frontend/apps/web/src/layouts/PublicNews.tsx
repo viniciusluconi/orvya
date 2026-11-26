@@ -63,12 +63,13 @@ function NewsFeed({ archive = false }: { archive?: boolean }) {
   const items = new Map(news.data?.pages.flatMap(page => page.items).map(item => [item.id, item] as const));
   const history = pane === 'history';
   return <>
-    <div className="flex flex-wrap justify-end gap-2 bg-muted/50 p-2">
+    {/* O filtro por categoria fica só no histórico: o mural ao lado do formulário mostra as notícias sem a barra. */}
+    {archive && <div className="flex flex-wrap justify-end gap-2 bg-muted/50 p-2">
       <FilterButton title="Categorias de notícias" label="Filtrar notícias por categoria" count={category ? 1 : 0}>
         {(close) => <CategoryChoices value={category} onPick={next => { setCategory(next); close(); }} />}
       </FilterButton>
       {category && <FilterChips><Chip filter onRemove={() => setCategory(null)} removeLabel="Limpar filtro de notícias">{NEWS_CATEGORIES[category]}</Chip></FilterChips>}
-    </div>
+    </div>}
     {items.size ? (
       <ol className="public-news-list" aria-busy={news.isFetchingNextPage}>
         {Array.from(items.values(), item => <li key={item.id}><article className="public-news-card">

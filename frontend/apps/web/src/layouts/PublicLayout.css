@@ -1,8 +1,9 @@
 /*
  * Telas de acesso (login, cadastro, recuperação de senha, convite, instalação e páginas fora do app) no tema claro do
  * app: o fundo branco das telas internas, o texto e os links nos tokens do tema e os campos, botões, menus e painéis sem
- * nenhum ajuste próprio. O mural de notícias fica numa coluna em cinza claro, separada por uma linha.
+ * nenhum ajuste próprio. O mural de notícias fica numa coluna em cinza claro, sem linha entre ela e o formulário.
  */
+@import '../styles/fonts/inter-tight.css';
 .public-page {
   display: grid;
   grid-template-areas: "header" "main" "news" "footer";
@@ -36,8 +37,10 @@
   line-height: 1.2;
 }
 .public-shortcuts a + a { border-inline-start: 1px solid var(--border); }
+/* "Site do Orvya", o último atalho: o ícone de link externo depois do texto e 41 px de altura, como ficou no ajuste visual. */
+.public-shortcuts .public-site-link { min-height: 2.5625rem; }
 .public-shortcuts strong { display: block; font-weight: 600; }
-.public-header a:hover, .public-footer a:hover { color: var(--primary-text-hover); }
+.public-header a:hover { color: var(--primary-text-hover); }
 .public-account-link { margin: 0; color: var(--muted-foreground); font-size: var(--text-sm); }
 .public-account-link a { color: var(--primary-text); text-decoration: underline; text-underline-offset: .2em; }
 
@@ -70,6 +73,17 @@
   font-size: var(--text-sm);
 }
 
+/*
+ * "Começar agora", o botão da primeira etapa do cadastro: o texto na Inter Tight SemiBold (600), em 12 px. A regra fica
+ * no rótulo do botão (o `span` do Button, shadcn/button.tsx), porque a regra global dos botões fixa o peso no próprio
+ * botão (styles/global.css).
+ */
+.public-signup-cta [data-slot='button-label'] {
+  font-family: 'Inter Tight', sans-serif;
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
 /* Separador "OU" entre a forma principal e as alternativas: o texto entre duas linhas na cor das bordas. */
 .public-form [data-slot='field-separator'] {
   display: flex;
@@ -89,13 +103,12 @@
   grid-area: footer;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: .5rem 1rem;
   padding: 1rem clamp(1rem, 2vw, 2rem);
   color: var(--muted-foreground);
   font-size: var(--text-xs);
 }
-.public-footer a { display: inline-flex; align-items: center; gap: .4rem; min-height: 2rem; }
 
 @media (width < 48rem) {
   .public-header { position: sticky; top: 0; z-index: 40; background: var(--background); border-bottom: 1px solid var(--border); }
