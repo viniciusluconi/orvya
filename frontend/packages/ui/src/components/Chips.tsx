@@ -8,7 +8,7 @@ import { cn } from '@orvya/ui/lib/utils';
 
 /** O X ocupa 14 px na etiqueta e mantém 18 px de área de clique (26 px nas telas de toque, sem mudar o desenho). */
 const REMOVE_BUTTON =
-  'relative size-3.5 rounded-xs border-0 p-0 text-inherit before:absolute before:-inset-0.5 pointer-coarse:before:-inset-1.5 hover:text-primary-text [&_:is(svg,[data-symbol])]:size-[11px]';
+  'relative size-3.5 rounded-xs border-0 p-0 text-inherit before:absolute before:-inset-0.5 pointer-coarse:before:-inset-1.5 hover:text-primary-text [&_:is(svg,[data-symbol])]:size-3.5';
 
 /**
  * Etiqueta removível, a mesma dos filtros aplicados (`filter`), das seleções de campos e dos vínculos (ex.: o contato
@@ -243,7 +243,7 @@ export function ActionChip({
       <button
         type={type}
         {...props}
-        className={cn(CHIP_SEGMENT, 'gap-[7px] px-[7px] py-1 text-left uppercase whitespace-normal [overflow-wrap:anywhere] [&>[data-symbol]]:size-[11px]')}
+        className={cn(CHIP_SEGMENT, 'gap-[7px] px-[7px] py-1 text-left uppercase whitespace-normal [overflow-wrap:anywhere] [&>[data-symbol]]:size-3.5')}
       >
         {icon}
         <span className={cn(tone === 'ai' && AI_TEXT)}>{children}</span>

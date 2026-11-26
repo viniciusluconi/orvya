@@ -151,21 +151,21 @@ describe('iconografia acessível', () => {
     expect(screen.getAllByRole('img')).toEqual([screen.getByRole('img', { name: 'Importante' })]);
   });
 
-  it('desenha o X sempre no desenho cheio do pacote Solid e a lupa no desenho da Font Awesome 4.7', () => {
+  it('desenha o X e a lupa no peso Regular, sem desenho cheio à parte', () => {
     const { container } = render(<><Icon name="times" /><Icon name="search" /></>);
     const [times, search] = container.querySelectorAll<HTMLElement>('.app-icon');
-    expect(times.dataset.filled).toBe('true');
-    expect(times.querySelector('path')?.getAttribute('d')).toBe(ICON_PATHS_FILLED.times);
-    expect(ICON_PATHS_FILLED.times).not.toBe(ICON_PATHS.times);
+    expect(times.dataset.filled).toBeUndefined();
+    expect(times.querySelector('path')?.getAttribute('d')).toBe(ICON_PATHS.times);
+    expect(ICON_PATHS_FILLED.times).toBe(ICON_PATHS.times);
     expect(search.dataset.filled).toBeUndefined();
     expect(search.querySelector('path')?.getAttribute('d')).toBe(ICON_PATHS.search);
     expect('search' in ICON_PATHS_FILLED).toBe(false);
   });
 
-  it('desenha os ícones em SVG, na grade quadrada de 640, e o desenho cheio do pacote Solid com filled', () => {
+  it('desenha os ícones em SVG, na grade de 20 × 20 do Fluent, e o desenho cheio do estilo Filled com filled', () => {
     const { container } = render(<><Icon name="plus" /><Icon name="star" filled /><Icon name="thumbs-up" /><Icon name="clock" filled={false} /><Icon name="folder" filled /></>);
     const [add, star, thumb, schedule, folder] = [...container.querySelectorAll<HTMLElement>('.app-icon')];
-    expect(add.querySelector('svg')?.getAttribute('viewBox')).toBe('0 0 640 640');
+    expect(add.querySelector('svg')?.getAttribute('viewBox')).toBe('0 0 20 20');
     expect(add.querySelector('path')?.getAttribute('d')).toBe(ICON_PATHS.plus);
     expect(add.dataset.filled).toBeUndefined();
     expect(star.dataset.filled).toBe('true');
@@ -175,9 +175,16 @@ describe('iconografia acessível', () => {
     expect(thumb.dataset.icon).toBe('thumbs-up');
     expect(thumb.querySelector('path')?.getAttribute('d')).toBe(ICON_PATHS['thumbs-up']);
     expect(schedule.querySelector('path')?.getAttribute('d')).toBe(ICON_PATHS.clock);
-    // Sem desenho cheio no catálogo, `filled` mantém o traço Light.
+    // Sem desenho cheio no catálogo, `filled` mantém o contorno Regular.
     expect(folder.dataset.filled).toBeUndefined();
     expect(folder.querySelector('path')?.getAttribute('d')).toBe(ICON_PATHS.folder);
+  });
+
+  it('usa o mesmo desenho Regular em qualquer tamanho', () => {
+    const { container } = render(<><Icon name="bell" /><Icon name="bell" size="lg" /></>);
+    const [plain, large] = [...container.querySelectorAll<HTMLElement>('.app-icon')];
+    expect(plain.querySelector('path')?.getAttribute('d')).toBe(ICON_PATHS.bell);
+    expect(large.querySelector('path')?.getAttribute('d')).toBe(ICON_PATHS.bell);
   });
 
   it('dimensiona pela escala de tokens: sem size segue o contexto, com size usa o degrau', () => {
@@ -497,4 +504,14 @@ it('agrupa mais de um responsável em avatares de 24 px, cinza, com iniciais bra
   for (const name of ['-space-x-[5px]', '**:data-[slot=avatar]:size-6', '**:data-[slot=avatar]:ring-1', '**:data-[slot=avatar]:ring-white', '**:data-[slot=avatar-fallback]:bg-border', '**:data-[slot=avatar-fallback]:text-white']) {
     expect(stack.className).toContain(name);
   }
+});
+
+describe('Botões "Excluir"', () => {
+  afterEach(cleanup);
+  it('marca os botões que começam por "Excluir" para o rodapé dos modais pintar o texto de vermelho', () => {
+    render(<><Button variant="outline">Excluir</Button><Button variant="outline">Excluir rascunho</Button><Button variant="outline">Editar</Button></>);
+    expect(screen.getByRole('button', { name: 'Excluir' }).dataset.delete).toBe('true');
+    expect(screen.getByRole('button', { name: 'Excluir rascunho' }).dataset.delete).toBe('true');
+    expect(screen.getByRole('button', { name: 'Editar' }).dataset.delete).toBeUndefined();
+  });
 });

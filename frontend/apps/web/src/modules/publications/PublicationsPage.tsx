@@ -125,7 +125,7 @@ export default function PublicationsPage() {
   const bulkActions = [
     ...(status === 'RECEIVED'
       ? [
-          { label: 'Adicionar atividades', icon: <Icon name="ph-list-plus" />, onClick: () => setActivitiesQueue([...selected]) },
+          { label: 'Adicionar atividades', icon: <Icon name="list-plus" />, onClick: () => setActivitiesQueue([...selected]) },
           { label: 'Concluir', onClick: () => runBulk('complete') },
           { label: 'Dispensar', onClick: async () => (await confirmDiscard(selected.length)) && runBulk('discard') },
         ]
@@ -396,7 +396,7 @@ function PublicationListItem({
                   <Icon name="calendar-plus" />
                 </RowActionButton>
                 <RowActionButton label="Dispensar" variant="ghost" size="icon-sm" onClick={onDiscard} disabled={disabled}>
-                  <Icon name="fa4-window-minimize" />
+                  <Icon name="window-minimize" />
                 </RowActionButton>
               </>
             )}

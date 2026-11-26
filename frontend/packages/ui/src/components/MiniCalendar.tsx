@@ -189,7 +189,10 @@ export function DateTimeCalendar({ value, shortcuts, timeFields, onApply }: {
             </label>
           ))}
         </div>
-        <Button type="button" size="xs" className="justify-self-end" disabled={!canApply} onClick={() => day && onApply(day, times)}>Aplicar</Button>
+        {/* "Aplicar" só em texto, como nos modais (styles/global.css, `data-text-actions`). */}
+        <div data-text-actions="" className="flex justify-end">
+          <Button type="button" size="xs" disabled={!canApply} onClick={() => day && onApply(day, times)}>Aplicar</Button>
+        </div>
       </div>
     </div>
   );

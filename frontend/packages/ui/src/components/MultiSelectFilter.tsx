@@ -47,7 +47,7 @@ export function MultiSelectFilter({
   const summary = !value.length ? 'Todos' : value.length === 1 ? (options.find((option) => option.value === value[0])?.label ?? '1 selecionado') : `${value.length} selecionados`;
   // O mesmo grupo de caixas do painel de filtros, mais alto (a lista é o próprio filtro).
   const section = (
-    <FilterCheckboxGroup title={title} options={visible} selected={selected} onChange={change} listClassName="max-h-80"
+    <FilterCheckboxGroup title={title} options={visible} selected={selected} onChange={change} listClassName="max-h-80 overflow-y-auto"
       empty={options.length ? 'Nenhuma opção encontrada' : emptyLabel} />
   );
   return (

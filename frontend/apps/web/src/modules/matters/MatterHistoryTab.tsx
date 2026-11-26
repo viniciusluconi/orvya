@@ -254,7 +254,7 @@ function MovementActions({
           align="end"
           trigger={(p) => (
             <RowActionButton label="Criar atividade a partir do andamento" size="icon-sm" {...p}>
-              <Icon name="ph-list-plus" />
+              <Icon name="list-plus" />
             </RowActionButton>
           )}
           items={kinds.map((kind) => ({

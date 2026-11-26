@@ -203,7 +203,7 @@ export function WhatsAppOverview({ overview: o, onTab }: { overview: Overview; o
                     <RadioGroup<WebhookMode> vertical value={mode} onChange={setMode} options={o.webhook.modes.map((m) => ({ value: m, label: WEBHOOK_MODE_LABEL[m].label, disabled: m === 'app' && !o.appReady }))} />
                   </Field>
                   <p className="m-0 text-xs text-muted-foreground">{WEBHOOK_MODE_LABEL[mode].description}</p>
-                  <Button className="w-full" loading={webhook.isPending} disabled={!o.configured} onClick={() => webhook.mutate({ mode })}><Icon name="ph-webhooks-logo" aria-hidden />Configurar webhook</Button>
+                  <Button className="w-full" loading={webhook.isPending} disabled={!o.configured} onClick={() => webhook.mutate({ mode })}><Icon name="webhooks-logo" aria-hidden />Configurar webhook</Button>
                 </>
               )}
               {o.webhook.failures.length > 0 && (

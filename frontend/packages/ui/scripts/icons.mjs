@@ -1,166 +1,255 @@
-// Gera src/icon-paths.ts com os desenhos dos ícones do app, só com os ícones em uso. Os pacotes não ficam no
-// repositório: o arquivo gerado é o próprio catálogo, e o script lê os SVGs das pastas extraídas. Ele não executa nada
-// dos pacotes: lê o texto de cada SVG, confere o formato e converte o desenho.
+// Gera src/icon-paths.ts com os desenhos dos ícones do app, só com os ícones em uso. O pacote não fica no repositório:
+// o arquivo gerado é o próprio catálogo, e o script lê os SVGs da pasta extraída. Ele não executa nada do pacote: lê o
+// texto de cada SVG, confere o formato e copia o desenho.
 //
-// Pacotes, pelo prefixo do nome:
-// - sem prefixo: pacote Light do Orvya (icons-light.zip, enviado pelo dono em 25/11/2026), com o desenho cheio de
-//   `filled` no pacote Solid (icons-solid.zip); nomes e desenhos do Font Awesome 5 Pro, como "angle-down";
-// - `ph-`: Phosphor Icons 2.1.1 (MIT), pesos Light e Fill, para o que o pacote do dono não tem, como "ph-trend-up";
-// - `fl-`: Fluent UI System Icons (MIT), tamanho 20, Regular e Filled, como "fl-mail-checkmark".
-// - Font Awesome 4.7 (fonte SIL OFL 1.1): desenho de contorno dos ícones do pacote do dono que têm estilo regular, pelo
-//   critério da própria Font Awesome: os nomes da v4 que a tabela de migração da v5 (js/v4-shims.js do pacote
-//   @fortawesome/fontawesome-free 5.15.4) leva a um ícone `far` com o nome do catálogo (REGULAR_V4, abaixo), decisão do
-//   dono em 25/11/2026. Os desenhos cheios (`filled`) continuam do pacote Solid do dono. Com o prefixo `fa4-`, desenhos da
-//   v4 que convivem com o ícone de mesmo nome do pacote do dono (como "fa4-exclamation").
-// As licenças dos pacotes gratuitos estão em packages/ui/icons-third-party-LICENSES.txt.
+// Pacote: Fluent UI System Icons, da Microsoft (o pacote do Windows 11), em `@fluentui/svg-icons` 1.1.347, licença MIT
+// (nota em packages/ui/icons-third-party-LICENSES.txt). No app, no Portal do Cliente e no Super Admin desde 26/11/2026
+// (pedido do dono, no lugar do Font Awesome Pro). Cada ícone sai do desenho de 20 × 20: o estilo Regular em todo o app e
+// o Filled no desenho cheio de `filled`, só nos ícones de FILLED (estado selecionado e status). Arquivos lidos:
+// `<nome>_20_regular.svg` e `<nome>_20_filled.svg` da pasta icons/ do pacote (npm pack @fluentui/svg-icons@1.1.347).
+// Os nomes do catálogo são os do app (o contrato das telas, também gravado no banco nos avisos globais) e cada um aponta
+// para o ícone do Fluent em FLUENT, abaixo. Para incluir um ícone, acrescente a linha em FLUENT e rode o script com o
+// nome.
 //
-//   node scripts/icons.mjs --light <pasta> --solid <pasta>     relê do pacote do dono os ícones do catálogo
-//   node scripts/icons.mjs --phosphor <assets> --fluent <icons> relê os ícones dos pacotes gratuitos
-//   node scripts/icons.mjs --fa4 <font-awesome>                 relê da Font Awesome 4.7 os ícones de REGULAR_V4
-//   node scripts/icons.mjs [pastas] nome …                      inclui ícones
-//   node scripts/icons.mjs [pastas] --fill nome …               inclui ícones também com o desenho cheio de `filled`
-//   node scripts/icons.mjs --remove nome …                      tira ícones (sem precisar dos pacotes)
-//   node scripts/icons.mjs --remove-fill nome …                 tira só o desenho cheio
-// Pastas: a light/ e a solid/ dos zips do dono, a assets/ do pacote npm @phosphor-icons/core e a icons/ do pacote npm
-// @fluentui/svg-icons, e a raiz do pacote npm font-awesome@4.7.0 (fonts/fontawesome-webfont.svg e
-// scss/_variables.scss). Os ícones de um pacote cuja pasta não foi informada ficam com o desenho que já está no catálogo;
-// os de REGULAR_V4 só mudam com --fa4 (o --light não os devolve ao traço Light).
+//   node scripts/icons.mjs --fluent <pasta icons>                relê do pacote os ícones do catálogo
+//   node scripts/icons.mjs [--fluent <pasta icons>] nome …        inclui ícones
+//   node scripts/icons.mjs [--fluent <pasta icons>] --fill nome … inclui ícones também com o desenho cheio de `filled`
+//   node scripts/icons.mjs --remove nome …                       tira ícones (sem precisar do pacote)
+//   node scripts/icons.mjs --remove-fill nome …                  tira só o desenho cheio
+// Sem a pasta, os ícones ficam com o desenho que já está no catálogo.
 //
-// Grade: cada ícone vai para a grade quadrada de 640, com o traço na espessura do pacote e o desenho ocupando cerca de
-// 80% da caixa. O pacote do dono vem da grade da fonte de origem, com 512 unidades de altura (de -64 a 448, eixo y para
-// cima, daí o transform "translate(0 448) scale(1 -1)") e largura de 64 a 640: o gerador aplica esse transform e centra
-// o ícone sem mudar a escala, e os mais largos (640) cabem sem encolher. O Phosphor (grade de 256) e o Fluent (grade de
-// 20) só mudam de escala, com o respiro que já têm.
+// Grade: a do próprio Fluent, 20 × 20 (viewBox "0 0 20 20"), sem mudar escala nem posição. Os ícones com mais de um
+// <path> (todos de uma cor só) viram um desenho só, com os caminhos em sequência (cada um começando em M absoluto).
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const GRID = 640;
+const GRID = 20;
 const here = dirname(fileURLToPath(import.meta.url));
 const target = join(here, '../src/icon-paths.ts');
-const NAME = /^(?:ph-|fl-)?[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const PATH_DATA = '[MmLlHhVvCcSsQqTtAaZz0-9.,\\-+eE\\s]+';
-const FONT_SVG = new RegExp(`^<svg xmlns="http://www\\.w3\\.org/2000/svg" viewBox="0 0 (\\d+) 512" role="img" aria-label="([a-z0-9-]+)"><title>\\2</title><path transform="translate\\(0 448\\) scale\\(1 -1\\)" d="(${PATH_DATA})"/></svg>\\s*$`);
-const PHOSPHOR_SVG = new RegExp(`^<svg xmlns="http://www\\.w3\\.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="(${PATH_DATA})"/></svg>\\s*$`);
-const FLUENT_SVG = new RegExp(`^<svg xmlns="http://www\\.w3\\.org/2000/svg" width="20" height="20" viewBox="0 0 20 20"><path d="(${PATH_DATA})"/></svg>\\s*$`);
-
-// Pacote de cada ícone, pelo prefixo: pasta e arquivo do desenho de contorno e do cheio, e a conversão para a grade.
-const PACKS = {
-  owner: {
-    option: { outline: '--light', filled: '--solid' },
-    file: (name, filled) => `${name}.svg`,
-    read(svg, name) {
-      const match = svg.match(FONT_SVG);
-      if (!match || match[2] !== name) return undefined;
-      const width = Number(match[1]);
-      if (width < 1 || width > GRID || width % 2) throw new Error(`${name}.svg tem largura fora da grade: ${width}.`);
-      // y invertido a partir da linha de base (448) e 64 de respiro em cima e embaixo; x centrado na grade.
-      return { d: match[3], map: (x, y) => [x + (GRID - width) / 2, 448 - y + (GRID - 512) / 2], scale: 1, flip: true };
-    },
-  },
-  ph: {
-    option: { outline: '--phosphor', filled: '--phosphor' },
-    file: (name, filled) => (filled ? `fill/${name}-fill.svg` : `light/${name}-light.svg`),
-    read(svg) {
-      const match = svg.match(PHOSPHOR_SVG);
-      return match && { d: match[1], map: (x, y) => [x * 2.5, y * 2.5], scale: 2.5, flip: false };
-    },
-  },
-  fl: {
-    option: { outline: '--fluent', filled: '--fluent' },
-    file: (name, filled) => `${name.replaceAll('-', '_')}_20_${filled ? 'filled' : 'regular'}.svg`,
-    read(svg) {
-      const match = svg.match(FLUENT_SVG);
-      return match && { d: match[1], map: (x, y) => [x * 32, y * 32], scale: 32, flip: false };
-    },
-  },
-};
-// Ícones do pacote do dono com estilo regular na Font Awesome, pelo nome da v4 (FA 4.7) de cada um.
-const REGULAR_V4 = {
-  'address-book': 'address-book-o',
-  bell: 'bell-o',
-  'bell-slash': 'bell-slash-o',
-  building: 'building-o',
-  calendar: 'calendar-o',
-  'calendar-check': 'calendar-check-o',
-  'calendar-plus': 'calendar-plus-o',
-  'chart-bar': 'bar-chart-o',
-  'check-circle': 'check-circle-o',
-  'check-square': 'check-square-o',
-  circle: 'circle-o',
-  clock: 'clock-o',
-  comments: 'comments-o',
-  copy: 'files-o',
-  'credit-card': 'credit-card',
-  envelope: 'envelope-o',
-  'envelope-open': 'envelope-open-o',
-  eye: 'eye',
-  'eye-slash': 'eye-slash',
-  'file-alt': 'file-text-o',
-  flag: 'flag-o',
-  folder: 'folder-o',
-  'folder-open': 'folder-open-o',
-  hdd: 'hdd-o',
-  'id-card': 'id-card-o',
-  'life-ring': 'life-ring',
-  lightbulb: 'lightbulb-o',
-  'minus-square': 'minus-square-o',
-  moon: 'moon-o',
-  newspaper: 'newspaper-o',
-  'paper-plane': 'paper-plane-o',
-  'play-circle': 'play-circle-o',
-  'question-circle': 'question-circle-o',
-  smile: 'smile-o',
-  square: 'square-o',
-  star: 'star-o',
-  'stop-circle': 'stop-circle-o',
-  sun: 'sun-o',
-  'thumbs-down': 'thumbs-o-down',
-  'thumbs-up': 'thumbs-o-up',
-  'times-circle': 'times-circle-o',
-  'trash-alt': 'trash-o',
-  user: 'user-o',
-  // Nomes com o prefixo fa4-: desenhos da v4 pedidos pelo dono em 25/11/2026, que não substituem o ícone de mesmo nome
-  // do pacote dele: o avatar do cabeçalho (fa-user-circle, f2bd) e a prioridade das atividades (fa-exclamation, f12a).
-  'fa4-user-circle': 'user-circle',
-  'fa4-exclamation': 'exclamation',
-  // A lupa das buscas no desenho da v4 (fa-search, f002), pedida pelo dono em 25/11/2026, sem desenho cheio próprio.
-  search: 'search',
-  // Áreas de arrastar e enviar arquivos (FileDrop): só o ícone fa-upload (f093) no lugar do botão, pedido em 25/11/2026.
-  'fa4-upload': 'upload',
-  // O + do botão Adicionar do cabeçalho (fa-plus, f067), pedido em 25/11/2026.
-  'fa4-plus': 'plus',
-  // O "Dispensar" das publicações (fa-window-minimize, f2d1), no lugar do minus, pedido em 25/11/2026.
-  'fa4-window-minimize': 'window-minimize',
-};
-
-// Font Awesome 4.7, lida da fonte SVG do pacote npm: grade de 1792 unidades (de -256 a 1536, eixo y para cima) e largura
-// de cada glifo. Vai para a grade de 640 com 512 de altura (os mesmos 80% da caixa), centrada.
-let fa4Glyphs;
-function readFa4(name) {
-  const folder = folders['--fa4'];
-  if (!fa4Glyphs) {
-    const variables = readFileSync(join(folder, 'scss/_variables.scss'), 'utf8');
-    const codes = new Map([...variables.matchAll(/\$fa-var-([a-z0-9-]+):\s*"\\(f[0-9a-f]+)";/g)].map((m) => [m[1], parseInt(m[2], 16)]));
-    const svg = readFileSync(join(folder, 'fonts/fontawesome-webfont.svg'), 'utf8');
-    const byCode = new Map();
-    for (const [tag] of svg.matchAll(/<glyph\b[^>]*\/>/g)) {
-      const attr = (key) => tag.match(new RegExp(`\\s${key}="([^"]*)"`))?.[1];
-      const unicode = attr('unicode')?.match(/^&#x([0-9a-f]+);$/i);
-      const d = attr('d');
-      if (unicode && d && new RegExp(`^${PATH_DATA}$`).test(d)) byCode.set(parseInt(unicode[1], 16), { d, width: Number(attr('horiz-adv-x') ?? 1536) });
-    }
-    fa4Glyphs = { codes, byCode };
-  }
-  const glyph = fa4Glyphs.byCode.get(fa4Glyphs.codes.get(REGULAR_V4[name]));
-  if (!glyph) throw new Error(`"${REGULAR_V4[name]}" (${name}) não existe na Font Awesome 4.7.`);
-  const scale = 512 / 1792;
-  if (glyph.width * scale > GRID) throw new Error(`${REGULAR_V4[name]} é largo demais para a grade.`);
-  return convert({ d: glyph.d, map: (x, y) => [x * scale + (GRID - glyph.width * scale) / 2, (1536 - y) * scale + (GRID - 512) / 2], scale, flip: true }, name);
+const NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const FILE = /^[a-z0-9]+(?:_[a-z0-9]+)*$/;
+const PATH_DATA = /^[Mm][MmLlHhVvCcSsQqTtAaZz0-9.,\-+eE\s]+$/;
+const NUMBER = '[+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?';
+// O `m` do começo de um caminho vale como M (absoluto), com os pares seguintes em `l` relativo; ao juntar os caminhos ele
+// precisa virar M, senão seria lido a partir do fim do caminho anterior.
+const LEADING_MOVE = new RegExp(`^m\\s*(${NUMBER})[\\s,]*(${NUMBER})[\\s,]*`);
+function absoluteStart(d) {
+  const match = d.match(LEADING_MOVE);
+  if (!match) return d;
+  const rest = d.slice(match[0].length);
+  return `M${match[1]} ${match[2]}${/^[+\-.\d]/.test(rest) ? `l${rest}` : rest}`;
 }
+const FLUENT_SVG = /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="20" height="20" viewBox="0 0 20 20">((?:<path(?: fill="#[0-9a-fA-F]{6}")? d="[^"]+"\/>)+)<\/svg>\s*$/;
+const FLUENT_PATH = /<path(?: fill="#[0-9a-fA-F]{6}")? d="([^"]+)"\/>/g;
 
-const packOf = (name) => (name.startsWith('ph-') ? ['ph', name.slice(3)] : name.startsWith('fl-') ? ['fl', name.slice(3)] : ['owner', name]);
+// Ícones que ficam no Regular mesmo com `filled` (o X, o +, o check e as reticências): no Filled eles só engrossam.
+const FILL_AS_REGULAR = new Set(['check', 'ellipsis-v', 'plus', 'times']);
 
+// Nome do app → ícone do Fluent UI System Icons (o mesmo nome nos estilos Regular e Filled, em 20 × 20).
+const FLUENT = {
+  'address-book': 'book_contacts',
+  'align-center': 'text_align_center',
+  'align-justify': 'text_align_justify',
+  'align-left': 'text_align_left',
+  'align-right': 'text_align_right',
+  analytics: 'data_bar_vertical',
+  'angle-down': 'chevron_down',
+  'angle-left': 'chevron_left',
+  'angle-right': 'chevron_right',
+  'angle-up': 'chevron_up',
+  archive: 'archive',
+  'arrow-down': 'arrow_down',
+  'arrow-left': 'arrow_left',
+  'arrow-right': 'arrow_right',
+  'arrow-up': 'arrow_up',
+  ban: 'prohibited',
+  bars: 'navigation',
+  bell: 'alert',
+  'bell-slash': 'alert_off',
+  binoculars: 'search_visual',
+  bold: 'text_bold',
+  bolt: 'flash',
+  'book-open': 'book_open',
+  box: 'box',
+  'brackets-curly': 'braces',
+  briefcase: 'briefcase',
+  building: 'building',
+  bullhorn: 'megaphone',
+  'bullseye-pointer': 'target_arrow',
+  calculator: 'calculator',
+  calendar: 'calendar_ltr',
+  'calendar-alt': 'calendar_month',
+  'calendar-check': 'calendar_checkmark',
+  'calendar-plus': 'calendar_add',
+  camera: 'camera',
+  'chart-area': 'data_area',
+  'chart-bar': 'data_bar_vertical',
+  'chart-line': 'data_line',
+  check: 'checkmark',
+  'check-circle': 'checkmark_circle',
+  'check-double': 'checkmark_circle',
+  'check-square': 'checkbox_checked',
+  circle: 'circle',
+  'circle-user': 'person_circle',
+  'clipboard-list': 'clipboard_task_list_ltr',
+  clock: 'clock',
+  'cloud-download': 'cloud_arrow_down',
+  'code-merge': 'merge',
+  cog: 'settings',
+  'comment-alt': 'chat',
+  'comment-alt-lines': 'chat_multiple',
+  'comment-dot': 'comment',
+  'comment-lines': 'chat',
+  'comment-plus': 'comment_add',
+  comments: 'chat_multiple',
+  compress: 'arrow_minimize',
+  copy: 'copy',
+  'credit-card': 'payment',
+  database: 'database',
+  desktop: 'desktop',
+  'dollar-sign': 'currency_dollar_euro',
+  download: 'arrow_download',
+  'ellipsis-h': 'more_horizontal',
+  'ellipsis-v': 'more_vertical',
+  envelope: 'mail',
+  'envelope-circle-check': 'mail_checkmark',
+  'envelope-open': 'mail_read',
+  exchange: 'arrow_swap',
+  exclamation: 'important',
+  'exclamation-circle': 'error_circle',
+  'exclamation-triangle': 'warning',
+  expand: 'arrow_maximize',
+  'external-link': 'open',
+  eye: 'eye',
+  'eye-slash': 'eye_off',
+  'file-alt': 'document_text',
+  'file-check': 'document_checkmark',
+  'file-edit': 'document_edit',
+  'file-upload': 'document_arrow_up',
+  filter: 'filter',
+  flag: 'flag',
+  folder: 'folder',
+  'folder-open': 'folder_open',
+  'funnel-x': 'filter_dismiss',
+  gavel: 'gavel',
+  globe: 'globe',
+  'grip-vertical': 're_order_dots_vertical',
+  'hand-holding-usd': 'money_hand',
+  hdd: 'hard_drive',
+  highlighter: 'highlight',
+  history: 'history',
+  'id-card': 'contact_card',
+  inbox: 'mail_inbox',
+  'info-circle': 'info',
+  italic: 'text_italic',
+  key: 'key',
+  landmark: 'building_bank',
+  language: 'local_language',
+  'layer-group': 'layer',
+  'life-ring': 'chat_help',
+  lightbulb: 'lightbulb',
+  link: 'link',
+  'list-ol': 'text_number_list_ltr',
+  'list-plus': 'task_list_add',
+  'list-ul': 'text_bullet_list_ltr',
+  lock: 'lock_closed',
+  'map-marker-alt': 'location',
+  memory: 'ram',
+  microchip: 'developer_board',
+  microphone: 'mic',
+  minus: 'subtract',
+  'minus-square': 'checkbox_indeterminate',
+  'money-bill': 'money',
+  'monitor-heart-rate': 'heart_pulse',
+  moon: 'weather_moon',
+  'network-wired': 'network_check',
+  newspaper: 'news',
+  outdent: 'text_indent_decrease_ltr',
+  palette: 'color',
+  'paper-plane': 'send',
+  paperclip: 'attach',
+  paste: 'clipboard_paste',
+  pause: 'pause',
+  'pen-fancy': 'pen',
+  pencil: 'edit',
+  phone: 'call',
+  play: 'play',
+  'play-circle': 'play_circle',
+  plug: 'plug_connected',
+  plugs: 'plug_disconnected',
+  plus: 'add',
+  'power-off': 'power',
+  print: 'print',
+  qrcode: 'qr_code',
+  'question-circle': 'question_circle',
+  receipt: 'receipt',
+  'remove-format': 'text_clear_formatting',
+  repeat: 'arrow_repeat_all',
+  robot: 'bot',
+  'rocket-launch': 'rocket',
+  rss: 'rss',
+  search: 'search',
+  'search-minus': 'zoom_out',
+  server: 'server',
+  'share-alt': 'share',
+  shield: 'shield',
+  'shield-check': 'shield_checkmark',
+  'sign-in': 'arrow_enter',
+  'sign-out': 'sign_out',
+  signature: 'signature',
+  sitemap: 'organization',
+  'sliders-h': 'options',
+  smile: 'emoji',
+  sms: 'chat_mail',
+  sort: 'arrow_sort',
+  'sort-alt': 'arrow_sort',
+  sparkles: 'sparkle',
+  'spinner-third': 'spinner_ios',
+  square: 'square',
+  star: 'star',
+  'star-half-alt': 'star_half',
+  stars: 'sparkle',
+  'stop-circle': 'record_stop',
+  stopwatch: 'timer',
+  sun: 'weather_sunny',
+  'sync-alt': 'arrow_sync',
+  table: 'table',
+  'tachometer-alt': 'gauge',
+  tag: 'tag',
+  tasks: 'task_list_ltr',
+  terminal: 'window_console',
+  th: 'grid',
+  'th-large': 'grid',
+  'thumbs-down': 'thumb_dislike',
+  'thumbs-up': 'thumb_like',
+  times: 'dismiss',
+  'times-circle': 'dismiss_circle',
+  'times-octagon': 'dismiss_square',
+  'trash-alt': 'delete',
+  'trend-up': 'arrow_trending',
+  underline: 'text_underline',
+  undo: 'arrow_undo',
+  'undo-alt': 'arrow_reply',
+  upload: 'arrow_upload',
+  'usd-circle': 'currency_dollar_euro',
+  user: 'person',
+  'user-check': 'person_available',
+  'user-edit': 'person_edit',
+  'user-headset': 'person_support',
+  'user-plus': 'person_add',
+  'user-slash': 'person_prohibited',
+  'user-sound': 'person_voice',
+  'user-times': 'person_delete',
+  users: 'people',
+  wallet: 'wallet',
+  'webhooks-logo': 'plug_connected',
+  wifi: 'wifi_1',
+  'wifi-2': 'wifi_2',
+  'wifi-slash': 'wifi_off',
+  'window-minimize': 'subtract',
+  wrench: 'wrench',
+};
 // Catálogo atual, lido do arquivo gerado.
 function readBlock(text, declaration) {
   const map = new Map();
@@ -174,25 +263,24 @@ const currentText = existsSync(target) ? readFileSync(target, 'utf8') : '';
 const current = readBlock(currentText, 'export const ICON_PATHS = {');
 const currentFilled = readBlock(currentText, 'export const ICON_PATHS_FILLED');
 
-// Argumentos: pastas dos pacotes; nomes soltos entram no catálogo; depois de --fill, entram também com o desenho cheio;
+// Argumentos: pasta do pacote; nomes soltos entram no catálogo; depois de --fill, entram também com o desenho cheio;
 // depois de --remove, saem; depois de --remove-fill, perdem só o desenho cheio.
-const folders = {};
+let folder;
 let mode = 'add';
 const add = new Set();
 const fill = new Set();
 const remove = new Set();
 const removeFill = new Set();
 const args = process.argv.slice(2);
-const FOLDER_OPTIONS = ['--light', '--solid', '--phosphor', '--fluent', '--fa4'];
 for (let i = 0; i < args.length; i++) {
   const arg = args[i];
-  if (FOLDER_OPTIONS.includes(arg)) {
-    const folder = args[++i];
-    if (!folder || !(existsSync(folder) && statSync(folder).isDirectory())) throw new Error(`Pasta não encontrada para ${arg}: ${folder ?? ''}`);
-    folders[arg] = resolve(folder);
+  if (arg === '--fluent') {
+    const value = args[++i];
+    if (!value || !(existsSync(value) && statSync(value).isDirectory())) throw new Error(`Pasta não encontrada para ${arg}: ${value ?? ''}`);
+    folder = resolve(value);
   } else if (['--fill', '--remove', '--remove-fill'].includes(arg)) mode = arg;
   else if (arg.startsWith('-')) throw new Error(`Opção desconhecida: ${arg}`);
-  else if (!NAME.test(arg)) throw new Error(`Nome inválido: ${arg} (use o nome do arquivo do pacote, com o prefixo ph- ou fl- nos gratuitos).`);
+  else if (!NAME.test(arg)) throw new Error(`Nome inválido: ${arg} (use o nome do catálogo, como "angle-down").`);
   else if (mode === '--remove') remove.add(arg);
   else if (mode === '--remove-fill') removeFill.add(arg);
   else {
@@ -201,134 +289,22 @@ for (let i = 0; i < args.length; i++) {
   }
 }
 
-const format = (tenths) => (tenths % 10 === 0 ? String(tenths / 10) : (tenths / 10).toFixed(1));
-
-// Lê os comandos do desenho, com os parâmetros de cada um; nos arcos, as duas flags são um caractere cada e podem vir
-// sem separador ("0 01" ou "011").
-function parse(d, name) {
-  const ARITY = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7, Z: 0 };
-  const NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/;
-  const commands = [];
-  let i = 0;
-  const skip = () => { while (i < d.length && /[\s,]/.test(d[i])) i++; };
-  skip();
-  while (i < d.length) {
-    const letter = d[i];
-    if (!/[A-Za-z]/.test(letter) || !(letter.toUpperCase() in ARITY)) throw new Error(`${name}: comando de desenho não previsto: ${letter}`);
-    i++;
-    const arity = ARITY[letter.toUpperCase()];
-    let first = true;
-    do {
-      const values = [];
-      for (let k = 0; k < arity; k++) {
-        skip();
-        if (letter.toUpperCase() === 'A' && (k === 3 || k === 4)) {
-          if (d[i] !== '0' && d[i] !== '1') throw new Error(`${name}: flag de arco inválida.`);
-          values.push(Number(d[i++]));
-          continue;
-        }
-        const match = d.slice(i).match(NUMBER);
-        if (!match) throw new Error(`${name}: desenho incompleto.`);
-        values.push(Number(match[0]));
-        i += match[0].length;
-      }
-      // Pares extras depois de M viram L (m, l), como no SVG.
-      commands.push([first || !/[Mm]/.test(letter) ? letter : letter === 'M' ? 'L' : 'l', values]);
-      first = false;
-      skip();
-    } while (arity && i < d.length && !/[A-Za-z]/.test(d[i]));
-  }
-  return commands;
-}
-
-// Converte o desenho para a grade de 640 com uma casa decimal. Cada ponto vem da posição exata do desenho original
-// (transformada), e os comandos relativos medem a distância entre pontos já arredondados, sem acumular erro. T vira Q
-// com o controle explícito; na inversão do eixo y, os arcos invertem a rotação e o sentido.
-function convert(source, name) {
-  const { d, map, scale, flip } = source;
-  const P = (x, y) => map(x, y).map((value) => Math.round(value * 10));
-  let out = '';
-  let last = '';
-  const write = (letter, values) => {
-    let text = letter === last && letter !== 'M' && letter !== 'z' ? '' : letter;
-    for (const [index, value] of values.entries()) text += (index > 0 || text === '') && !value.startsWith('-') ? ` ${value}` : value;
-    out += text;
-    last = letter;
-  };
-  const rel = (points) => points.flatMap(([x, y]) => [format(x - px), format(y - py)]);
-  // o* = desenho original (exato); p* = ponto arredondado da saída, em décimos; q = último controle quadrático (exato).
-  let ox = 0, oy = 0, sx = 0, sy = 0, px = 0, py = 0, spx = 0, spy = 0;
-  let quad = null;
-  for (const [letter, v] of parse(d, name)) {
-    const upper = letter.toUpperCase();
-    const relative = letter !== upper;
-    const abs = (k) => [relative ? ox + v[k] : v[k], relative ? oy + v[k + 1] : v[k + 1]];
-    let end;
-    if (upper === 'Z') {
-      write('z', []);
-      [ox, oy, px, py, quad] = [sx, sy, spx, spy, null];
-      continue;
-    }
-    if (upper === 'H' || upper === 'V') {
-      end = upper === 'H' ? [relative ? ox + v[0] : v[0], oy] : [ox, relative ? oy + v[0] : v[0]];
-      const [nx, ny] = P(...end);
-      if (upper === 'H') write('h', [format(nx - px)]);
-      else write('v', [format(ny - py)]);
-      quad = null;
-    } else if (upper === 'M') {
-      end = abs(0);
-      const [mx, my] = P(...end);
-      write('M', [format(mx), format(my)]);
-      [sx, sy, spx, spy] = [...end, mx, my];
-      quad = null;
-    } else if (upper === 'L') {
-      end = abs(0);
-      write('l', rel([P(...end)]));
-      quad = null;
-    } else if (upper === 'C') {
-      end = abs(4);
-      write('c', rel([P(...abs(0)), P(...abs(2)), P(...end)]));
-      quad = null;
-    } else if (upper === 'S') {
-      end = abs(2);
-      write('s', rel([P(...abs(0)), P(...end)]));
-      quad = null;
-    } else if (upper === 'Q' || upper === 'T') {
-      const control = upper === 'Q' ? abs(0) : quad ? [2 * ox - quad[0], 2 * oy - quad[1]] : [ox, oy];
-      end = upper === 'Q' ? abs(2) : abs(0);
-      write('q', rel([P(...control), P(...end)]));
-      quad = control;
-    } else {
-      end = abs(5);
-      const [ex, ey] = P(...end);
-      const radius = (value) => format(Math.round(Math.abs(value) * scale * 10));
-      write('a', [radius(v[0]), radius(v[1]), format(Math.round((flip ? -v[2] : v[2]) * 10)), String(v[3]), String(flip ? 1 - v[4] : v[4]), format(ex - px), format(ey - py)]);
-      quad = null;
-    }
-    [ox, oy] = end;
-    [px, py] = P(...end);
-    if (px < -10 || px > GRID * 10 + 10 || py < -10 || py > GRID * 10 + 10) throw new Error(`${name}: ponto fora da grade (${format(px)}, ${format(py)}).`);
-  }
-  if (!out.startsWith('M')) throw new Error(`${name}: o desenho não começa com M.`);
-  return out;
-}
-
-// Desenho do ícone no pacote, ou undefined quando a pasta do pacote não foi informada.
-function read(name, filled) {
-  if (!filled && Object.hasOwn(REGULAR_V4, name)) return folders['--fa4'] ? readFa4(name) : undefined;
-  const [packName, file] = packOf(name);
-  const pack = PACKS[packName];
-  const option = pack.option[filled ? 'filled' : 'outline'];
-  const folder = folders[option];
+// Desenho do ícone no estilo pedido (regular ou filled), ou undefined sem a pasta.
+function read(name, style) {
   if (!folder) return undefined;
-  const path = resolve(folder, pack.file(file, filled));
-  if (!path.startsWith(folder)) throw new Error(`Nome inválido: ${name}`);
-  if (!existsSync(path)) throw new Error(`"${name}" não existe${filled ? ' com o desenho cheio' : ''} no pacote (${path}).`);
+  const file = FLUENT[name];
+  if (!file) throw new Error(`"${name}" não tem ícone do Fluent em FLUENT (scripts/icons.mjs).`);
+  if (!FILE.test(file)) throw new Error(`Nome de arquivo inválido em FLUENT: ${file}`);
+  const path = resolve(folder, `${file}_20_${style}.svg`);
+  if (!path.startsWith(`${folder}/`)) throw new Error(`Nome inválido: ${name}`);
+  if (!existsSync(path)) throw new Error(`"${file}" (${name}) não existe em 20 × 20 no estilo ${style} (${path}).`);
   if (statSync(path).size > 64 * 1024) throw new Error(`${path} é maior que o esperado para um ícone.`);
   const svg = readFileSync(path, 'utf8');
-  const source = pack.read(svg, file);
-  if (!source) throw new Error(`Formato inesperado em ${path}: ${svg.slice(0, 200)}`);
-  return convert(source, name);
+  const match = svg.match(FLUENT_SVG);
+  if (!match) throw new Error(`Formato inesperado em ${path}: ${svg.slice(0, 200)}`);
+  const parts = [...match[1].matchAll(FLUENT_PATH)].map((m) => m[1].trim());
+  for (const d of parts) if (!PATH_DATA.test(d)) throw new Error(`${name}: desenho fora do formato esperado em ${path}.`);
+  return parts.map(absoluteStart).join('');
 }
 
 const names = new Set([...current.keys(), ...add]);
@@ -337,41 +313,43 @@ const filledNames = new Set([...currentFilled.keys(), ...fill]);
 for (const name of [...remove, ...removeFill]) filledNames.delete(name);
 for (const name of filledNames) if (!names.has(name)) filledNames.delete(name);
 if (!names.size) throw new Error('Catálogo vazio: informe os nomes dos ícones.');
+for (const name of names) if (!NAME.test(name)) throw new Error(`Nome fora do padrão no catálogo: ${name}.`);
+for (const name of add) if (!FLUENT[name]) throw new Error(`Acrescente "${name}" em FLUENT (scripts/icons.mjs) antes de incluí-lo.`);
 
-function build(list, filled, previous) {
+function build(list, style, previous) {
   return [...list].sort().map((name) => {
-    const d = read(name, filled) ?? previous.get(name);
-    const [packName] = packOf(name);
-    const option = PACKS[packName].option[filled ? 'filled' : 'outline'];
-    if (!d) throw new Error(`Sem desenho${filled ? ' cheio' : ''} para ${name}: informe a pasta do pacote com ${option}.`);
+    const source = style === 'filled' && FILL_AS_REGULAR.has(name) ? 'regular' : style;
+    const d = read(name, source) ?? previous.get(name);
+    if (!d) throw new Error(`Sem desenho ${style} para ${name}: informe a pasta do pacote com --fluent.`);
     return [name, d];
   });
 }
-const catalog = build(names, false, current);
-const filledCatalog = build(filledNames, true, currentFilled);
+const catalog = build(names, 'regular', current);
+const filledCatalog = build(filledNames, 'filled', currentFilled);
 
 const key = (name) => (/^[a-z_][a-z0-9_]*$/.test(name) ? name : `'${name}'`);
 const source = [
   '// Gerado por packages/ui/scripts/icons.mjs — não editar à mão.',
-  '// Ícones do app, só os em uso: pacote Light do Orvya (icons-light.zip, com o cheio do icons-solid.zip), sem prefixo,',
-  '// com o contorno da Font Awesome 4.7 (SIL OFL 1.1) nos que têm estilo regular (REGULAR_V4 em scripts/icons.mjs);',
-  '// Phosphor Icons (ph-) e Fluent UI System Icons (fl-), MIT, para o que ele não tem (licenças em',
-  '// packages/ui/icons-third-party-LICENSES.txt). Cada valor é o `d` do desenho na grade quadrada de 640',
-  `// (viewBox "0 0 ${GRID} ${GRID}"), com o desenho ocupando cerca de 80% da caixa.`,
+  '// Ícones do app, só os em uso: Fluent UI System Icons (@fluentui/svg-icons 1.1.347), Copyright (c) Microsoft',
+  '// Corporation, licença MIT - https://github.com/microsoft/fluentui-system-icons',
+  '// Dois estilos, no desenho de 20 × 20 (o ícone do Fluent de cada nome está em FLUENT, em scripts/icons.mjs): Regular em',
+  '// ICON_PATHS e Filled em ICON_PATHS_FILLED (só os exibidos com `filled`). Cada valor é o `d` do desenho na grade',
+  '// quadrada de 20 (viewBox "0 0 20 20").',
   '',
   `export const ICON_GRID = ${GRID};`,
   '',
+  '/** Estilo Regular: o de todo o app. */',
   'export const ICON_PATHS = {',
   ...catalog.map(([name, d]) => `  ${key(name)}: '${d}',`),
   '} satisfies Record<string, string>;',
   '',
   'export type IconName = keyof typeof ICON_PATHS;',
   '',
-  '/** Desenho cheio dos ícones exibidos com `filled` (estado selecionado e status), do mesmo pacote. */',
+  '/** Estilo Filled: desenho cheio dos ícones exibidos com `filled` (estado selecionado e status). */',
   'export const ICON_PATHS_FILLED: Partial<Record<IconName, string>> = {',
   ...filledCatalog.map(([name, d]) => `  ${key(name)}: '${d}',`),
   '};',
   '',
 ].join('\n');
 writeFileSync(target, source);
-console.log(`icons: ${catalog.length} ícones no catálogo, ${filledCatalog.length} com o desenho cheio.`);
+console.log(`icons: ${catalog.length} ícones no catálogo (Regular), ${filledCatalog.length} com o desenho cheio (Filled).`);

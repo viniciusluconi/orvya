@@ -163,7 +163,7 @@ const fmtSize = (n: number) => (n >= 1048576 ? `${sizeNumber.format(n / 1048576)
 
 /**
  * Lista de arquivos com remoção acima da caixa tracejada de arrastar e soltar (doc 02 §4.2). No centro, só o ícone de envio
- * (`fa4-upload`, 32 px) na cor do botão primário, com o mesmo hover do botão (desde 25/11/2026, no lugar do botão com texto).
+ * (`upload`, 32 px) na cor do botão primário, com o mesmo hover do botão (desde 25/11/2026, no lugar do botão com texto).
  * A caixa é baixa: 12 px acima e abaixo e 8 px entre o texto e o ícone (cerca de 86 px de altura).
  */
 export function FileDrop({ files, onChange, multiple = true, accept, maxSize, maxFiles, maxTotalSize, variant = 'default', label = 'Arraste o arquivo aqui ou clique para carregar', buttonLabel = multiple ? 'Enviar documentos' : 'Enviar documento', hideList = false }: { files: File[]; onChange: (f: File[]) => void; multiple?: boolean; accept?: string; maxSize?: number; maxFiles?: number; maxTotalSize?: number; variant?: 'default' | 'link'; label?: string; buttonLabel?: string; /** A tela mostra os arquivos na própria lista. */ hideList?: boolean }) {
@@ -232,7 +232,7 @@ export function FileDrop({ files, onChange, multiple = true, accept, maxSize, ma
             para leitores de tela, no nome da zona (ex.: "Enviar documentos" por voz). */}
         {variant === 'link' ? buttonLabel : (
           <span data-slot="file-drop-icon" className="inline-flex text-button-primary transition-opacity group-hover:opacity-80 group-data-active:opacity-80">
-            <Icon name="fa4-upload" size="xl" />
+            <Icon name="upload" size="xl" />
             <span className="sr-only">{buttonLabel}</span>
           </span>
         )}

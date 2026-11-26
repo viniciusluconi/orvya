@@ -688,10 +688,10 @@ export default function MattersListPage() {
               { label: 'Marcar como importante', icon: <Icon name="exclamation" />, onClick: () => runBulk('MARK_IMPORTANT') },
               {
                 label: 'Remover marca de importante',
-                // O pacote não tem o "!" cortado: o mesmo "!" com a barra diagonal do pacote (slash) por cima.
+                // O pacote não tem o "!" cortado nem a barra sozinha: o mesmo "!" com o traço do "−" (minus) girado por cima.
                 icon: <span className="relative inline-flex size-4.5 shrink-0 items-center justify-center" aria-hidden="true">
                   <Icon name="exclamation" size="100%" />
-                  <Icon name="slash" size="100%" className="pointer-events-none absolute inset-0" />
+                  <Icon name="minus" size="100%" className="pointer-events-none absolute inset-0 -rotate-45" />
                 </span>,
                 onClick: () => runBulk('UNMARK_IMPORTANT'),
               },

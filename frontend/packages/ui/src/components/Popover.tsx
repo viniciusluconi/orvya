@@ -348,15 +348,16 @@ export function FilterPanel({
 }
 
 /**
- * Botão único dos filtros de uma página: "Filtrar", ou "Filtrar (n)" com n filtros aplicados. O mesmo gatilho do
- * `FilterButton`, para as telas que montam o próprio `FilterPanel`.
+ * Botão único dos filtros de uma página: só "Filtrar" na tela (desde 26/11/2026); com n filtros aplicados, o leitor de
+ * tela ouve "Filtrar (n)". O mesmo gatilho do `FilterButton`, para as telas que montam o próprio `FilterPanel`.
  */
 export const FilterTrigger = forwardRef<HTMLButtonElement, Omit<ComponentProps<typeof Button>, 'children'> & { count?: number; label?: string }>(
   function FilterTrigger({ count = 0, label = 'Filtrar', className, ...props }, ref) {
     return (
       <Button ref={ref} type="button" variant="filter" aria-haspopup="dialog" className={className} {...props}>
-        {count > 0 ? `${label} (${count})` : label}
-        <ChevronDownIcon className="size-4.5!" aria-hidden />
+        {label}
+        {count > 0 ? <span className="sr-only"> ({count})</span> : null}
+        <ChevronDownIcon aria-hidden />
       </Button>
     );
   },
@@ -482,10 +483,11 @@ function FilterGroupsPanel({ groups, value, fields, fieldKeys, onCancel, onApply
 
 /**
  * Caixas de um grupo de filtro, as mesmas no painel de filtros (`FilterGroupSection`) e no filtro de seleção múltipla
- * (`MultiSelectFilter`): o título com "Limpar" quando há algo marcado e a lista, que rola dentro do painel
- * (`listClassName` é a altura máxima de cada uso). `empty` é o texto quando não há opções a mostrar.
+ * (`MultiSelectFilter`): o título com "Limpar" quando há algo marcado e a lista inteira, sem rolagem própria (no painel
+ * de filtros, quem rola é o painel). `listClassName` só para quem precisa limitar a lista, como o `MultiSelectFilter`, em
+ * que a lista é o próprio filtro. `empty` é o texto quando não há opções a mostrar.
  */
-export function FilterCheckboxGroup({ title, options, selected, onChange, empty, listClassName = 'max-h-60' }: {
+export function FilterCheckboxGroup({ title, options, selected, onChange, empty, listClassName }: {
   title: string;
   options: { value: string; label: string; disabled?: boolean }[];
   selected: string[];
@@ -498,7 +500,7 @@ export function FilterCheckboxGroup({ title, options, selected, onChange, empty,
       title={title}
       action={selected.length ? <Button type="button" variant="link" size="sm" onClick={() => onChange([])}>Limpar</Button> : undefined}
     >
-      <div role="group" aria-label={title} className={cn('flex flex-col gap-2 overflow-y-auto', listClassName)}>
+      <div role="group" aria-label={title} className={cn('flex flex-col gap-2', listClassName)}>
         {options.map((option) => (
           <Checkbox
             key={option.value}

@@ -10,8 +10,8 @@ export type { IconName } from './icon-paths';
  *   o status de avisos e toasts;
  * - `lg` 24 px: destaque (blocos de recurso de 40 px, botões icon-lg, menu lateral recuado);
  * - `xl` 32 px e `2xl` 40 px: ilustrações mínimas e estados vazios compactos.
- * O desenho ocupa cerca de 80% da caixa, com o traço fino do estilo Light; abaixo de 16 px ele perde a leitura, por
- * isso não há degrau menor.
+ * O desenho é o de 20 × 20 do Fluent UI System Icons (Regular), que ocupa quase toda a caixa; abaixo de 16 px ele perde a
+ * leitura, por isso não há degrau menor.
  */
 export const ICON_SIZES = { xs: 16, sm: 18, md: 20, lg: 24, xl: 32, '2xl': 40 } as const;
 export type IconSize = keyof typeof ICON_SIZES;
@@ -23,8 +23,9 @@ export interface AppIconProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'chi
    */
   size?: IconSize | '100%';
   /**
-   * Desenho cheio do mesmo ícone (pacote Solid): estado selecionado (estrela, voto) e ícones de status. Sem desenho
-   * cheio no catálogo (`ICON_PATHS_FILLED`), o ícone fica no traço Light. Os de `ALWAYS_SOLID` (X, check e reticências) já são cheios.
+   * Desenho cheio do mesmo ícone (estilo Filled do Fluent): estado selecionado (estrela, voto) e ícones de status. Sem
+   * desenho cheio no catálogo (`ICON_PATHS_FILLED`), o ícone fica no contorno; o X, o +, o check e as reticências ficam
+   * sempre no Regular (no Filled eles só engrossam).
    */
   filled?: boolean;
   /**
@@ -34,13 +35,6 @@ export interface AppIconProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'chi
   gradient?: 'ai';
 }
 
-/**
- * Ícones sempre no desenho cheio do pacote Solid, com ou sem `filled` (decisão do dono em 25/11/2026): o X de fechar,
- * limpar e remover, o check (Concluir, seleção) e as reticências verticais do "Mais ações". A lupa das buscas (`search`)
- * usa o desenho da Font Awesome 4.7, já cheio, e não tem desenho cheio à parte.
- */
-export const ALWAYS_SOLID: ReadonlySet<IconName> = new Set<IconName>(['times', 'check', 'ellipsis-v']);
-
 const warned = new Set<string>();
 function warnOnce(message: string) {
   if (warned.has(message)) return;
@@ -49,7 +43,7 @@ function warnOnce(message: string) {
 }
 /**
  * Ícone do catálogo do app (src/icon-paths.ts) em SVG embutido, sem fonte nem CDN. A caixa segue `size`, o contexto ou
- * utilitários size-*, e o desenho, na grade quadrada de 640, ocupa a caixa em currentColor.
+ * utilitários size-*, e o desenho, na grade quadrada de 20 do Fluent, ocupa a caixa em currentColor.
  */
 export const SymbolIcon = forwardRef<HTMLSpanElement, AppIconProps & { name: IconName }>(function SymbolIcon(
   { name, size, filled = false, gradient, className, style, ...props }, ref,
@@ -59,7 +53,7 @@ export const SymbolIcon = forwardRef<HTMLSpanElement, AppIconProps & { name: Ico
   const known = Object.hasOwn(ICON_PATHS, name);
   if (!known) warnOnce(`Ícone não cadastrado: ${name}`);
   const symbol: IconName = known ? name : 'question-circle';
-  const solid = filled || ALWAYS_SOLID.has(symbol) ? ICON_PATHS_FILLED[symbol] : undefined;
+  const solid = filled ? ICON_PATHS_FILLED[symbol] : undefined;
   const labelled = !!(props['aria-label'] || props['aria-labelledby']);
   return <span
     data-slot="icon"
@@ -189,7 +183,7 @@ export const Folder = icon('folder');
 export const FolderIcon = icon('folder');
 export const FolderOpen = icon('folder-open');
 export const Funnel = icon('filter');
-export const FunnelX = icon('ph-funnel-x');
+export const FunnelX = icon('funnel-x');
 export const Gauge = icon('tachometer-alt');
 export const GaugeIcon = icon('tachometer-alt');
 export const Gavel = icon('gavel');
@@ -225,7 +219,7 @@ export const Link = icon('link');
 export const List = icon('list-ul');
 export const ListChecks = icon('tasks');
 export const ListOrdered = icon('list-ol');
-export const ListPlus = icon('ph-list-plus');
+export const ListPlus = icon('list-plus');
 export const LoaderCircle = icon('spinner-third');
 export const Lock = icon('lock');
 export const LockIcon = icon('lock');
@@ -259,7 +253,7 @@ export const PlugIcon = icon('plug');
 export const Plus = icon('plus');
 export const PlusIcon = icon('plus');
 export const Power = icon('power-off');
-export const PowerOff = icon('ph-plugs');
+export const PowerOff = icon('plugs');
 export const Printer = icon('print');
 export const QrCode = icon('qrcode');
 export const ReceiptText = icon('receipt');
@@ -303,7 +297,7 @@ export const TextAlignStart = icon('align-left');
 export const Timer = icon('stopwatch');
 export const TimerIcon = icon('stopwatch');
 export const Trash2 = icon('trash-alt');
-export const TrendingUp = icon('ph-trend-up');
+export const TrendingUp = icon('trend-up');
 export const TriangleAlert = icon('exclamation-triangle');
 export const TriangleAlertIcon = icon('exclamation-triangle');
 export const Underline = icon('underline');
@@ -317,7 +311,7 @@ export const UserX = icon('user-slash');
 export const Users = icon('users');
 export const UsersIcon = icon('users');
 export const Wallet = icon('wallet');
-export const Webhook = icon('ph-webhooks-logo');
+export const Webhook = icon('webhooks-logo');
 export const Workflow = icon('sitemap');
 export const WorkflowIcon = icon('sitemap');
 export const Wrench = icon('wrench');

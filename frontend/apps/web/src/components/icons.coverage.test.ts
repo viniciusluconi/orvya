@@ -1,7 +1,6 @@
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { ICON_GRID, ICON_PATHS, ICON_PATHS_FILLED } from '@orvya/ui';
-import { ALWAYS_SOLID } from '@orvya/ui/icons';
 import { NOTICE_ICONS } from '@orvya/shared';
 
 /**
@@ -142,23 +141,20 @@ describe('catálogo de ícones do app', () => {
     // Literais, ternários e atalhos (como CircleCheckIcon filled nos toasts) entram na varredura.
     expect([...filled.keys()]).toEqual(expect.arrayContaining(['star', 'star-half-alt', 'thumbs-up', 'check-circle', 'info-circle']));
     for (const name of Object.keys(ICON_PATHS_FILLED)) expect(name in ICON_PATHS, name).toBe(true);
-    // Os sempre cheios (X, check e reticências verticais) têm o desenho do pacote Solid.
-    expect([...ALWAYS_SOLID]).toEqual(expect.arrayContaining(['times', 'check', 'ellipsis-v']));
-    for (const name of ALWAYS_SOLID) expect(name in ICON_PATHS_FILLED, name).toBe(true);
   });
 
-  it('guarda cada desenho na grade quadrada de 640, como o gerador converte', () => {
-    expect(ICON_GRID).toBe(640);
-    // Nomes dos arquivos dos pacotes (com ph- no Phosphor e fl- no Fluent) e desenhos convertidos por
-    // packages/ui/scripts/icons.mjs: só M, l, h, v, c, s, q, a e z, com uma casa decimal.
+  it('guarda cada desenho na grade de 20 × 20 do Fluent, como o gerador copia', () => {
+    expect(ICON_GRID).toBe(20);
+    // Nomes do app e desenhos de 20 × 20 do Fluent UI System Icons (Regular e Filled) copiados por
+    // packages/ui/scripts/icons.mjs: cada desenho começa em M absoluto, também os de mais de um caminho.
     for (const [name, d] of [...Object.entries(ICON_PATHS), ...Object.entries(ICON_PATHS_FILLED)]) {
-      expect(name).toMatch(/^(?:ph-|fl-)?[a-z0-9]+(?:-[a-z0-9]+)*$/);
-      expect(d, name).toMatch(/^M[Mlhvcsqaz0-9 .-]+$/);
-      expect(d, name).not.toMatch(/\.\d{2}/);
+      expect(name).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+      expect(d, name).toMatch(/^M[MmLlHhVvCcSsQqTtAaZz0-9 .,+-]+$/);
     }
-    // Na escala original (512 de altura) e centrado na caixa: o "+" de 384 de largura vai de 136 a 504.
-    expect(ICON_PATHS.plus).toBe('M504 296c4.4 0 8 3.6 8 8v32c0 4.4-3.6 8-8 8h-160v160c0 4.4-3.6 8-8 8h-32c-4.4 0-8-3.6-8-8v-160h-160c-4.4 0-8-3.6-8-8v-32c0-4.4 3.6-8 8-8h160v-160c0-4.4 3.6-8 8-8h32c4.4 0 8 3.6 8 8v160h160z');
-    expect(ICON_PATHS['angle-down']).toBe('M311.5 390.9l-116-117.8c-4.7-4.7-4.7-12.3 0-17l7.1-7.1c4.7-4.7 12.3-4.7 17 0l100.4 102.3 100.4-102.2c4.7-4.7 12.3-4.7 17 0l7.1 7.1c4.7 4.7 4.7 12.3 0 17l-116 117.8c-4.7 4.6-12.3 4.6-17-0.1z');
+    // O "+" do Regular, sem mudar escala nem posição: de 2,5 a 17,5, com o centro em 10, 10.
+    expect(ICON_PATHS.plus).toBe('M10 2.5c.28 0 .5.22.5.5v6.5H17a.5.5 0 0 1 0 1h-6.5V17a.5.5 0 0 1-1 0v-6.5H3a.5.5 0 0 1 0-1h6.5V3c0-.28.22-.5.5-.5');
+    // No Filled, o X, o + e o check só engrossam: com `filled`, ficam no Regular.
+    for (const name of ['times', 'plus', 'check', 'ellipsis-v'] as const) expect(ICON_PATHS_FILLED[name], name).toBe(ICON_PATHS[name]);
   });
 
   it('desenha os ícones em SVG embutido, sem lucide-react nem fonte de ícones', () => {
