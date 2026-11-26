@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  BackLink, Badge, Card, CodeBlock, DescriptionList, EntityIcon, FilterButton, FilterChips, HelpButton, Kpi, KpiRow, LinkProvider, PageHeader, PageTitle,
+  BackLink, Badge, Card, CodeBlock, DescriptionList, EntityIcon, FilterButton, FilterChips, Kpi, KpiRow, LinkProvider, PageHeader, PageTitle,
   RowMenu, SearchBox, StatusDot, Table, Tabs, type FilterGroup,
 } from '@orvya/ui';
 
@@ -206,44 +206,5 @@ describe('abas e tabela', () => {
     expect(row.className).toContain('opacity-60');
     expect(screen.getByRole('columnheader', { name: 'Titular' }).className).toContain('max-xl:hidden');
     expect(within(row).getByRole('button', { name: 'Ações para Alves' })).toBeTruthy();
-  });
-});
-
-describe('ajuda ⓘ', () => {
-  /** Tela de toque: sem hover, a dica só abre pelo toque. */
-  const touchScreen = () => vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({
-    matches: query === '(hover: none)', media: query, onchange: null,
-    addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false,
-  }) as unknown as MediaQueryList);
-
-  it('é nomeada pela explicação e, nas telas de toque, abre e fecha a dica pelo toque', () => {
-    const media = touchScreen();
-    render(<HelpButton help="Percentual cobrado por mês de atraso." />);
-    const button = screen.getByRole('button', { name: 'Percentual cobrado por mês de atraso.' });
-    expect(screen.queryByRole('tooltip')).toBeNull();
-    fireEvent.click(button);
-    expect(screen.getByRole('tooltip').textContent).toContain('Percentual cobrado por mês de atraso.');
-    // O segundo toque fecha (o Radix fecha no pointerdown, e o clique não reabre).
-    fireEvent.pointerDown(button);
-    fireEvent.click(button);
-    expect(screen.queryByRole('tooltip')).toBeNull();
-    media.mockRestore();
-  });
-
-  it('com nome curto, a explicação descreve o botão enquanto a dica está aberta', () => {
-    const media = touchScreen();
-    render(<HelpButton label="Sobre o filtro de cliente" help="Aplica-se aos processos e seus andamentos." />);
-    const button = screen.getByRole('button', { name: 'Sobre o filtro de cliente' });
-    expect(button.getAttribute('aria-describedby')).toBeNull();
-    fireEvent.click(button);
-    const description = document.getElementById(button.getAttribute('aria-describedby')!);
-    expect(description?.textContent).toContain('Aplica-se aos processos e seus andamentos.');
-    media.mockRestore();
-  });
-
-  it('no computador, o clique não muda a dica, que segue o hover e o foco', () => {
-    render(<HelpButton help="Explicação do indicador." />);
-    fireEvent.click(screen.getByRole('button', { name: 'Explicação do indicador.' }));
-    expect(screen.queryByRole('tooltip')).toBeNull();
   });
 });

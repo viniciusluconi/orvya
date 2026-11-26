@@ -9,7 +9,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNod
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BellIcon, BookOpen, BriefcaseIcon, CheckIcon, ChevronDownIcon,
-  CreditCardIcon, SearchIcon, InfoIcon, LifeBuoyIcon, LockIcon, LogOutIcon,
+  CreditCardIcon, SearchIcon, LifeBuoyIcon, LockIcon, LogOutIcon,
   MessageSquareTextIcon, ShieldIcon, UserIcon,
 } from '@orvya/ui/icons';
 import { Banner, Button, COMPACT_HEADER_LOGO_WIDTH, Counter, Icon, IconButton, HEADER_LOGO_OFFSET, Logo, LogoSymbol, PageLoading, draftRegistry, useConfirm, useToast } from '@orvya/ui';
@@ -22,7 +22,6 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
 } from '@orvya/ui/shadcn/dropdown-menu';
 import { sidebarNavigationItemClass, useSidebar, SidebarGroup, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem } from '@orvya/ui/shadcn/sidebar';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@orvya/ui/shadcn/tooltip';
 import { HeaderSearch, useMobileHeaderSearch } from '@/components/HeaderSearch';
 import { useAlertCounts } from '@/modules/alerts/useAlertCounts';
 import { NOTIFICATIONS_PANEL_ID, NotificationsPanel } from '@/modules/alerts/NotificationsPanel';
@@ -52,7 +51,6 @@ interface NavItem {
   to: string;
   label: string;
   icon?: ReactNode;
-  info?: string;
   hidden?: boolean;
   /** Contador à direita (itens a tratar). */
   count?: number;
@@ -160,7 +158,8 @@ function MainNavigation() {
     const view = child ? new URLSearchParams(search).get('view') : null;
     return !view || view === (new URLSearchParams(loc.search).get('view') ?? 'week');
   };
-  // Itens do menu principal com 40 px de altura, abertos ou recuados (o submenu das configurações segue com 38 px).
+  // Itens do menu principal com 40 px de altura, abertos ou recuados (o submenu das configurações segue com 38 px), e os
+  // rótulos em 15 px (desde 26/11/2026; os subitens seguem em 14 px).
   const navItemClass = cn(sidebarNavigationItemClass, 'h-10');
   const renderGroup = (i: NavItem) => {
     const children = i.children!.filter((child) => !child.hidden);
@@ -203,17 +202,6 @@ function MainNavigation() {
             <span className="min-w-0 truncate text-sm">{i.label}</span>
             <ShellNavCount count={i.count} label={i.countLabel ?? 'a tratar'} />
             <NavActivity state={i.activity} />
-            {i.info && (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span data-slot="nav-info" className="ml-auto flex shrink-0 [&>:is(svg,[data-symbol])]:size-4">
-                    <InfoIcon aria-hidden />
-                    <span className="sr-only"> {i.info}</span>
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent side="right" className="max-w-64">{i.info}</TooltipContent>
-              </Tooltip>
-            )}
           </NavLink>
         </SidebarMenuButton>
       </SidebarMenuItem>

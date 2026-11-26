@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { Bar, BarChart, Cell, Pie, PieChart, XAxis, YAxis } from 'recharts';
 import { ACTIVITY_TYPE_LABEL } from '@orvya/shared';
-import { Autocomplete, HelpButton, MultiAutocomplete, PageHeader, Segmented, Select, Tabs, type AcOption } from '@orvya/ui';
+import { Autocomplete, MultiAutocomplete, PageHeader, Segmented, Select, Tabs, type AcOption } from '@orvya/ui';
 import { api } from '@/lib/api';
 import { suggest } from '@/lib/lookups';
 import { axis, ByResponsibleChart, ByResponsibleTable, ChartCard, ChartData, dash, DashboardToolbar, grid, RankingChart, SERIES, ShareList, TYPE_COLOR, TYPE_ORDER, TypeKpis, type ByResp, type Totals } from './charts';
@@ -87,7 +87,6 @@ function OverviewTab() {
     <>
       <DashboardToolbar updated={d?.updatedAt}>
         <span className={dash.filterLabel}>Cliente</span>
-        <HelpButton label="Sobre o filtro de cliente" help="Aplica-se aos processos e seus andamentos. Os indicadores de atividades mantêm o escopo do escritório." className="text-muted-foreground" />
         <div style={{ flex: 1, minWidth: 220, maxWidth: 420 }}>
           <Autocomplete value={client} onChange={setClient} load={suggest('client')} placeholder="Todos os clientes" aria-label="Filtrar por cliente" />
         </div>
@@ -98,7 +97,6 @@ function OverviewTab() {
           loading={q.isLoading}
           empty={!!d && d.overdue.totals.total === 0}
           emptyText="Nenhuma atividade atrasada."
-          help="Considera tarefas, eventos, prazos e audiências não concluídos cuja data (prazo/vencimento ou início) é anterior ao dia de hoje. O filtro de cliente não se aplica a este gráfico."
           kpis={d && <TypeKpis totals={d.overdue.totals} />}
           data={d && <ByResponsibleTable rows={d.overdue.byResponsible} />}
         >
@@ -118,7 +116,6 @@ function OverviewTab() {
               <Segmented value={gran} onChange={setGran} ariaLabel="Agrupamento" options={[{ value: 'weekly', label: 'Por semana' }, { value: 'monthly', label: 'Por mês' }]} />
             </>
           }
-          help="Com movimentação: processos ativos com ao menos um andamento (manual, automático ou de publicação) no período. O gráfico mostra a quantidade de andamentos registrados por semana (últimas 12) ou por mês (últimos 12)."
           kpis={d && (
             <div className={dash.kpis}>
               <div className={dash.kpi}>
@@ -151,7 +148,6 @@ function OverviewTab() {
           title="Processos do escritório"
           description="Ativos ao fim de cada mês."
           loading={q.isLoading}
-          help="Quantidade de processos ativos ao fim de cada mês (no mês atual, até agora), com a variação percentual em relação ao mês anterior."
         >
           {d && (
             <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2">
@@ -203,7 +199,6 @@ function StrategicTab() {
           loading={q.isLoading}
           empty={!!d && (d.movementByResponsible.insufficient || d.movementByResponsible.items.length === 0)}
           emptyText={d?.movementByResponsible.insufficient ? 'São necessários ao menos 3 responsáveis com processos ativos.' : 'Nenhuma movimentação no período'}
-          help="Soma os andamentos registrados no período nos processos de cada responsável. Para preservar a comparação, o gráfico só é exibido com ao menos 3 responsáveis."
         >
           {d && <RankingChart rows={d.movementByResponsible.items} dataKey="count" nameKey="name" name="Andamentos" />}
         </ChartCard>
@@ -213,7 +208,6 @@ function StrategicTab() {
           loading={q.isLoading}
           empty={!!d && d.toDoByResponsible.totals.total === 0}
           emptyText="Nenhuma atividade a concluir no período"
-          help="Atividades não concluídas cuja data (prazo/vencimento ou início) está dentro do período selecionado, agrupadas por responsável e tipo."
           kpis={d && <TypeKpis totals={d.toDoByResponsible.totals} />}
           data={d && <ByResponsibleTable rows={d.toDoByResponsible.items} />}
         >
@@ -226,7 +220,6 @@ function StrategicTab() {
           loading={q.isLoading}
           empty={!!d && d.activeMattersByResponsible.total === 0}
           emptyText="Nenhum processo ativo"
-          help="Participação de cada responsável no total de processos ativos (independe do período)."
         >
           {d && (d.activeMattersByResponsible.items.length > SERIES.length ? (
             <ShareList items={d.activeMattersByResponsible.items} unit="processos" />
@@ -253,7 +246,6 @@ function StrategicTab() {
           loading={q.isLoading}
           empty={!!d && d.doneByResponsible.totals.total === 0}
           emptyText="Nenhuma atividade concluída no período"
-          help="Atividades concluídas com data de conclusão dentro do período selecionado, por responsável e tipo."
           kpis={d && <TypeKpis totals={d.doneByResponsible.totals} />}
           data={d && <ByResponsibleTable rows={d.doneByResponsible.items} />}
         >
@@ -266,7 +258,6 @@ function StrategicTab() {
           data={d && <ChartData caption="Processos cadastrados e encerrados" rows={d.mattersCreatedClosed} columns={[['label', 'Período'], ['created', 'Cadastrados'], ['closed', 'Encerrados']]} />}
           loading={q.isLoading}
           empty={!!d && d.mattersCreatedClosed.every((m) => !m.created && !m.closed)}
-          help="Cadastrados: pela data de criação no Orvya. Encerrados: pela data de encerramento. O filtro de responsáveis considera o responsável atual do processo."
         >
           {d && (
             <div className={dash.chart}>
@@ -303,7 +294,6 @@ function PersonalTab() {
         loading={q.isLoading}
         empty={!!d && d.totals.total === 0}
         emptyText="Você ainda não concluiu atividades nos últimos 12 meses"
-        help="Atividades em que você é o responsável, contadas no mês em que foram concluídas."
         kpis={d && <TypeKpis totals={d.totals} />}
       >
         {d && (

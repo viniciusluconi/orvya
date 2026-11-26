@@ -3,7 +3,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@orvya/ui/s
 import { ChevronDownIcon } from '@orvya/ui/icons';
 import { Children, Fragment, isValidElement, useId, useLayoutEffect, useRef, useState, type HTMLAttributes, type ReactNode, type RefObject } from 'react';
 import { Badge, StatusDot, type StatusTone } from './Chips';
-import { HelpButton, IconButton } from './Button';
+import { IconButton } from './Button';
 import { RouteLink } from './RouteLink';
 import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, CircleCheckIcon, InfoIcon, RefreshCwIcon, TriangleAlertIcon } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
@@ -223,8 +223,8 @@ const KPI_ACTION = 'block h-full w-full min-w-0 rounded-lg text-left text-foregr
 
 /**
  * Indicador único do aplicativo e do Super Admin: cartão compacto com rótulo, valor em destaque (font-heading, no tom do
- * indicador) e detalhe. `share` acrescenta a barra da participação no total, no mesmo tom; `help` põe o ⓘ com a
- * explicação, fora do link (o HTML não aceita botão dentro de link). Com `to`, o cartão inteiro leva à listagem já
+ * indicador) e detalhe. `share` acrescenta a barra da participação no total, no mesmo tom. Sem botão de ajuda ⓘ
+ * (removido do app em 26/11/2026). Com `to`, o cartão inteiro leva à listagem já
  * filtrada; com `onClick`, abre o detalhe na própria tela (seta à direita do rótulo nos dois casos, salvo com
  * `arrow={false}`, como na área de trabalho). `srLabel` é o texto
  * lido no lugar do conteúdo visual (ex.: "Saldo: 2 contas, valor oculto" quando os valores estão escondidos).
@@ -239,11 +239,9 @@ export function Kpi({
   to,
   onClick,
   disabled,
-  help,
   share,
   srLabel,
   arrow = true,
-  helpBeside = false,
 }: {
   label: string;
   value: ReactNode;
@@ -258,16 +256,12 @@ export function Kpi({
   onClick?: () => void;
   /** Com `onClick`: indicador sem ação (ex.: nada no grupo). */
   disabled?: boolean;
-  /** Explicação do indicador, no ⓘ ao lado do rótulo. */
-  help?: string;
   /** Participação no total, de 0 a 1: barra abaixo do valor. */
   share?: number;
   /** Texto lido por tecnologia assistiva no lugar do conteúdo visual. */
   srLabel?: string;
   /** Seta à direita do rótulo nos cartões com ação (padrão: sim). */
   arrow?: boolean;
-  /** ⓘ logo depois do rótulo, em vez do canto direito (área de trabalho). */
-  helpBeside?: boolean;
 }) {
   const action = !!to || !!onClick;
   const hidden = srLabel ? true : undefined;
@@ -276,7 +270,7 @@ export function Kpi({
       {srLabel && <span className="sr-only">{srLabel}</span>}
       {/* `min-w-0`: item da grade do cabeçalho; sem ele o rótulo longo estica a coluna e é cortado pela borda do cartão
           em vez de ganhar reticências (cartões estreitos no tablet e no desktop com quatro por linha). */}
-      <CardDescription aria-hidden={hidden} className={cn('flex min-w-0 items-center justify-between gap-2', help && 'pr-7')}>
+      <CardDescription aria-hidden={hidden} className="flex min-w-0 items-center justify-between gap-2">
         <span className="min-w-0 truncate" title={label}>{label}</span>
         {action && arrow && <ChevronRightIcon aria-hidden className="size-4.5 shrink-0" />}
       </CardDescription>
@@ -302,25 +296,7 @@ export function Kpi({
   ) : onClick ? (
     <button type="button" data-slot="kpi" disabled={disabled} className={KPI_ACTION} onClick={onClick}>{card}</button>
   ) : card;
-  if (!help) return surface;
-  if (helpBeside) {
-    // O botão fica fora do link; a cópia invisível do rótulo, com o mesmo corte, o leva para logo depois do texto.
-    return (
-      <div data-slot="kpi-help" className="relative min-w-0">
-        {surface}
-        <div className="pointer-events-none absolute inset-x-4 top-4 flex h-5 min-w-0 items-center gap-1 text-sm">
-          <span aria-hidden className="invisible min-w-0 truncate">{label}</span>
-          <HelpButton help={help} className="pointer-events-auto shrink-0 text-muted-foreground hover:bg-transparent dark:hover:bg-transparent" />
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div data-slot="kpi-help" className="relative min-w-0">
-      {surface}
-      <HelpButton help={help} className="absolute top-2.5 right-2.5 text-muted-foreground hover:bg-transparent dark:hover:bg-transparent" />
-    </div>
-  );
+  return surface;
 }
 
 /** Linha de indicadores; com `label`, vira uma região nomeada (ex.: "Indicadores"). */
@@ -387,7 +363,7 @@ const BANNER_TONES: Record<
   BannerTone,
   { variant: 'default' | 'destructive' | 'warning' | 'success' | 'neutral'; icon: ReactNode }
 > = {
-  // Status em 20 px (--icon-md), a altura da linha do texto, cheios (pacote Solid) e na cor do tom (tokens de status).
+  // Status em 20 px (--icon-md), a altura da linha do texto, cheios (peso Fill) e na cor do tom (tokens de status).
   info: { variant: 'default', icon: <InfoIcon filled className="size-5 text-primary-text" /> },
   // Ação em andamento: o ícone gira até a conclusão.
   progress: { variant: 'default', icon: <SpinnerIcon role={undefined} aria-label={undefined} className="size-5 text-primary-text" /> },
@@ -838,18 +814,22 @@ export function Pagination({
               options={sizes.map(n => ({ value: String(n), label: `${n} por página` }))} />
           </div>
         )}
+        {/* Desenho do dono (26/11/2026): setas finas de 24 px em caixas de 20 px, números de 13 px em caixas de 32 px, 2 px
+            entre os itens, sem fundo e só em cinza (desde 26/11/2026): números e setas em Grafite, o hover e a página atual
+            na cor do texto e as setas desativadas a 50%. */}
         <PaginationContent className="m-0 list-none flex-wrap p-0">
           <PaginationItem>
             <Button
               type="button"
               variant="ghost"
-              size="sm"
+              size="icon-sm"
+              // Só a seta, sem o texto "Anterior" (desde 26/11/2026); o nome fica no rótulo acessível.
+              className="h-8 w-5 text-muted-foreground hover:bg-transparent hover:text-foreground aria-expanded:bg-transparent [&_:is(svg,[data-symbol])]:size-(--icon-lg)!"
               aria-label="Página anterior"
               disabled={page <= 1}
               onClick={(e) => go(page - 1, e.currentTarget)}
             >
               <ChevronLeftIcon aria-hidden />
-              <span className="hidden sm:block">Anterior</span>
             </Button>
           </PaginationItem>
           {pages !== null ? (
@@ -862,9 +842,9 @@ export function Pagination({
                 <PaginationItem key={n}>
                   <Button
                     type="button"
-                    variant={n === page ? 'outline' : 'ghost'}
+                    variant="ghost"
                     size="sm"
-                    className="min-w-8 px-3.5 tabular-nums"
+                    className="h-8 w-8 min-w-8 px-0 text-[0.8125rem]! font-normal! text-muted-foreground tabular-nums hover:text-foreground aria-[current=page]:cursor-default aria-[current=page]:text-foreground aria-[current=page]:no-underline"
                     aria-label={`Página ${n}`}
                     aria-current={n === page ? 'page' : undefined}
                     onClick={(e) => n !== page && go(n, e.currentTarget)}
@@ -881,12 +861,12 @@ export function Pagination({
             <Button
               type="button"
               variant="ghost"
-              size="sm"
+              size="icon-sm"
+              className="h-8 w-5 text-muted-foreground hover:bg-transparent hover:text-foreground aria-expanded:bg-transparent [&_:is(svg,[data-symbol])]:size-(--icon-lg)!"
               aria-label="Próxima página"
               disabled={pages !== null ? page >= pages : !hasMore}
               onClick={(e) => go(page + 1, e.currentTarget)}
             >
-              <span className="hidden sm:block">Próxima</span>
               <ChevronRightIcon aria-hidden />
             </Button>
           </PaginationItem>

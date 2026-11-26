@@ -43,7 +43,6 @@ export default function ActivitiesAnalysisPage() {
           loading={q.isLoading}
           empty={!!d && d.toDo.totals.total === 0}
           emptyText="Nenhuma atividade a concluir no período"
-          help="Atividades não concluídas com data (prazo/vencimento ou início) dentro do período selecionado."
           kpis={d && <TypeKpis totals={d.toDo.totals} />}
           data={d && <ByResponsibleTable rows={d.toDo.byResponsible} />}
         >
@@ -55,7 +54,6 @@ export default function ActivitiesAnalysisPage() {
           loading={q.isLoading}
           empty={!!d && d.done.totals.total === 0}
           emptyText="Nenhuma atividade concluída nos últimos 3 meses"
-          help="Atividades concluídas desde o início do mês de dois meses atrás até hoje, por responsável e tipo."
           kpis={d && <TypeKpis totals={d.done.totals} />}
           data={d && <ByResponsibleTable rows={d.done.byResponsible} />}
         >

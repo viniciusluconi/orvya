@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react';
 import {
-  Autocomplete, Button, Checkbox, Chip, Disclosure, Field, HelpButton, Icon, IconButton, MaskedInput, Popover, Select, TextInput, useToast, type AcOption,
+  Autocomplete, Button, Checkbox, Chip, Disclosure, Field, Icon, IconButton, MaskedInput, Popover, Select, TextInput, useToast, type AcOption,
 } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { suggest } from '@/lib/lookups';
 import { planAvailability, type AuthMethod, type Channel, type OdsignPlan, type RecipientDraft, type RecipientType } from './api';
 import {
-  ATTACHMENT_SUGGESTIONS, AUTH_METHOD_ICON, AUTH_METHOD_INFO, AUTH_METHODS, authMethod, CHANNEL_ICON, CHANNELS, MAX_ATTACHMENT_REQUESTS, MAX_SIGN_AS, RECIPIENT_COLORS,
+  ATTACHMENT_SUGGESTIONS, AUTH_METHOD_ICON, AUTH_METHODS, authMethod, CHANNEL_ICON, CHANNELS, MAX_ATTACHMENT_REQUESTS, MAX_SIGN_AS, RECIPIENT_COLORS,
   RECIPIENT_TYPES, SIGN_AS, SIGN_AS_ACTIONS, signs,
 } from './labels';
 import { OdsignAppLink } from './parts';
@@ -257,9 +257,6 @@ export function RecipientCard({
               required
               error={e('authMethod')}
               hint={method?.hint}
-              labelExtra={
-                <HelpButton label="Sobre as formas de autenticação" help={AUTH_METHOD_INFO} />
-              }
             >
               <Select
                 leadingIcon={value.authMethod && <Icon name={AUTH_METHOD_ICON[value.authMethod]} />}

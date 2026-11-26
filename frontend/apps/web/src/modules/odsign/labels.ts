@@ -62,11 +62,8 @@ export const AUTH_METHODS: { value: AuthMethod; label: string; hint: string }[] 
 ];
 
 export const AUTH_METHOD_ICON: Record<AuthMethod, IconName> = {
-  link: 'link', signature: 'signature', email: 'fl-mail-checkmark', sms: 'sms', whatsapp: 'comment-lines', document: 'id-card', selfie: 'camera',
+  link: 'link', signature: 'signature', email: 'envelope-circle-check', sms: 'sms', whatsapp: 'comment-lines', document: 'id-card', selfie: 'camera',
 };
-
-export const AUTH_METHOD_INFO =
-  'Link pessoal, assinatura manuscrita e token por e-mail estão sempre disponíveis. As demais dependem do plano e das cotas da conta ODSign; fora deles, o envio é recusado e o envelope fica como rascunho.';
 
 export const authMethod = (value: AuthMethod | null | undefined) => AUTH_METHODS.find((m) => m.value === value);
 export const channel = (value: Channel | null | undefined) => CHANNELS.find((c) => c.value === value);

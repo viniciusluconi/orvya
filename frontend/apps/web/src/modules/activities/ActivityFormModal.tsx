@@ -15,7 +15,7 @@ import {
   type ActivityType,
   type ActivityTitleItem,
 } from '@orvya/shared';
-import { Icon, IconButton, AddLink, Autocomplete, HelpButton, Button, Checkbox, DateInput, Field, FormRow, FormStack, Modal, MultiAutocomplete, Select, Spinner, TextInput, Textarea, TimeInput, useToast, type AcOption } from '@orvya/ui';
+import { Icon, IconButton, AddLink, Autocomplete, Button, Checkbox, DateInput, Field, FormRow, FormStack, Modal, MultiAutocomplete, Select, Spinner, TextInput, Textarea, TimeInput, useToast, type AcOption } from '@orvya/ui';
 import type { QuickAddProps } from '@/app/quickAdd';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/auth';
@@ -401,14 +401,7 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                   <Controller control={control} name="titleItemId" render={({ field }) => <ActivityTitleSelect type="TASK" value={field.value} invalid={!!err('titleItemId') || !!err('title')} legacyTitle={existing && !existing.titleItemId ? existing.title : undefined} onChange={(item) => { field.onChange(item?.id ?? ''); selectTitle(item); }} />} />
                 </Field>
                 <FormRow>
-                  <Field
-                    label="Data"
-                    labelExtra={
-                      // A mesma ajuda "ⓘ" dos demais campos (ex.: juros da cobrança): botão só de ícone com a explicação na dica.
-                      <HelpButton help="Sem data, a tarefa fica só na lista, fora da agenda." />
-                    }
-                    error={err('dueDate')}
-                  >
+                  <Field label="Data" error={err('dueDate')}>
                     <Controller control={control} name="dueDate" render={({ field }) => <DateInput value={field.value} onChange={field.onChange} aria-label="Data" />} />
                   </Field>
                   <Field label="Lista de tarefas" required error={err('taskListId')} htmlFor="af-list">

@@ -1,7 +1,7 @@
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Autocomplete, Button, Checkbox, DateInput, Field, FormRow, HelpButton, Icon, IconButton, Modal, MoneyInput, PercentInput, Select, Textarea, useToast, type AcOption } from '@orvya/ui';
+import { Autocomplete, Button, Checkbox, DateInput, Field, FormRow, Icon, IconButton, Modal, MoneyInput, PercentInput, Select, Textarea, useToast, type AcOption } from '@orvya/ui';
 import { CHARGE_BILLING_TYPE_LABEL, CHARGE_BILLING_TYPES, chargeProviderLabel, formatBRL, tenantChargeSchema, tenantChargeUpdateSchema } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { useFormErrors } from '@/lib/forms';
@@ -171,10 +171,10 @@ export function ChargeFormModal({ accountId, charge, template, onClose, onSaved,
         <Heading>Juros e multa</Heading>
         {/* Um só campo de valor por ajuste: percentual (%) ou valor fixo (R$), conforme o tipo escolhido ao lado. */}
         <FormRow cols={3}>
-          <Field label="Juros ao mês" error={errors.interestPct} htmlFor="ch-interest" labelExtra={<HelpButton help="Percentual de juros cobrado por mês de atraso, aplicado proporcionalmente aos dias." />}>
+          <Field label="Juros ao mês" error={errors.interestPct} htmlFor="ch-interest">
             <PercentInput id="ch-interest" disabled={locked} value={interest} onChange={(v) => (clear('interestPct'), setInterest(v))} invalid={!!errors.interestPct} />
           </Field>
-          <Field label="Multa por atraso" htmlFor="ch-fine-type" labelExtra={<HelpButton help="Valor cobrado uma única vez após o vencimento." />}>
+          <Field label="Multa por atraso" htmlFor="ch-fine-type">
             <Select id="ch-fine-type" disabled={locked} value={fineType} onChange={(e) => (clear('fine.value'), setFineType(e.target.value))} options={caps.fixedFine ? ADJUST_TYPES : ADJUST_TYPES.filter((t) => t.value === 'PERCENTAGE')} />
           </Field>
           <Field label="Valor da multa" error={errors['fine.value']} htmlFor="ch-fine">

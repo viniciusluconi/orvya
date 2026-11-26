@@ -92,7 +92,7 @@ export function Field({
               </span>
             )}
           </FieldLabel>
-          {/* Ajuda ou ação ao lado do rótulo (ex.: o ⓘ de 31 px) sem aumentar a linha: os campos lado a lado ficam alinhados. */}
+          {/* Ação ao lado do rótulo sem aumentar a linha: os campos lado a lado ficam alinhados. */}
           {labelExtra && <span data-slot="field-label-extra" className="-my-2 flex items-center">{labelExtra}</span>}
         </div>
       )}
@@ -440,7 +440,7 @@ export function Segmented<V extends string>({
           aria-pressed={idPrefix ? undefined : value === o.value}
           onClick={() => onChange(o.value)}
           disabled={o.disabled}
-          className="segmented-option inline-flex h-full shrink-0 items-center justify-center gap-1.5 rounded-none bg-transparent px-4 py-1 text-xs first:rounded-l-full last:rounded-r-full font-normal whitespace-nowrap max-sm:shrink max-sm:whitespace-normal max-sm:text-center max-sm:leading-tight text-foreground transition-colors outline-none hover:bg-border/60 disabled:pointer-events-none disabled:opacity-50 aria-pressed:bg-border aria-selected:bg-border data-[state=active]:bg-border"
+          className="segmented-option inline-flex h-full shrink-0 items-center justify-center gap-1.5 rounded-none bg-transparent px-4 py-1 text-xs first:rounded-l-full last:rounded-r-full font-medium whitespace-nowrap max-sm:shrink max-sm:whitespace-normal max-sm:text-center max-sm:leading-tight text-foreground transition-colors outline-none hover:bg-border/60 disabled:pointer-events-none disabled:opacity-50 aria-pressed:bg-border aria-selected:bg-border data-[state=active]:bg-border"
         >
           {o.label}
         </OptionButton>

@@ -67,9 +67,9 @@ export function DashboardToolbar({ children, updated }: { children?: ReactNode; 
   );
 }
 
-/** Card padrão de indicador: título com ⓘ (ajuda), alternância gráfico ↔ tabela, indicadores, filtros e vazio. */
+/** Card padrão de indicador: título, alternância gráfico ↔ tabela, indicadores, filtros e vazio. */
 export function ChartCard({
-  title, description, filters, kpis, children, loading, empty, emptyText, emptyDescription, help, className, data,
+  title, description, filters, kpis, children, loading, empty, emptyText, emptyDescription, className, data,
 }: {
   title: string;
   description?: string;
@@ -82,12 +82,10 @@ export function ChartCard({
   emptyText?: ReactNode;
   /** Texto de apoio do estado vazio, só quando ajuda a agir: por padrão o vazio fica só com o título. */
   emptyDescription?: ReactNode | null;
-  help: string;
   className?: string;
   /** Tabela com os mesmos dados do gráfico, mostrada no lugar dele. */
   data?: ReactNode;
 }) {
-  const [showHelp, setShowHelp] = useState(false);
   const [table, setTable] = useState(false);
   const ready = !loading && !empty;
   return (
@@ -95,12 +93,7 @@ export function ChartCard({
       <div className="flex min-w-0 flex-col gap-3">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <div className="flex items-center gap-0.5">
-              <h2 className="m-0 font-heading text-base font-normal">{title}</h2>
-              <IconButton label="Saiba mais sobre este gráfico" size="icon-xs" aria-expanded={showHelp} onClick={() => setShowHelp((v) => !v)}>
-                <Icon name="info-circle" />
-              </IconButton>
-            </div>
+            <h2 className="m-0 font-heading text-base font-normal">{title}</h2>
             {description && <p className="m-0 text-sm text-muted-foreground">{description}</p>}
           </div>
           {ready && data && (
@@ -109,7 +102,6 @@ export function ChartCard({
             </IconButton>
           )}
         </div>
-        {showHelp && <p className="m-0 rounded-md bg-muted p-2 text-sm text-muted-foreground">{help}</p>}
         {filters && <div className={dash.filters}>{filters}</div>}
         {loading ? <Skeleton height={220} /> : empty ? <EmptyState compact illustration="chart" title={emptyText ?? 'Ainda não há dados para exibir'} description={emptyDescription ?? undefined} /> : (
           <>
