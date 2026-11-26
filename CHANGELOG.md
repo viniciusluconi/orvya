@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [1.8.16] — 26/11/2026
+
+- Corrige as sombras do chat de suporte, que sumiam quando o foco entrava no painel, no botão do canto ou nos cartões
+- Mostra o anel de foco do teclado no chat de suporte junto com a sombra, em vez de substituí-la
+- Remove a borda e o anel de foco extras do campo de escrever do chat; a caixa em volta é a moldura
+- Aumenta o espaço entre o campo de escrever e o botão de enviar do chat de suporte
+
 ## [1.8.15] — 26/11/2026
 
 - Nova paleta com Azul Profundo #006ED5 e cinzas neutros no app, logomarca, favicon, ícone do app e e-mails
