@@ -46,7 +46,7 @@ As 78 rotas do inventário (`docs/historico/portabilidade/inventario/rotas.json`
 
 ## Testes executados
 
-Cada arquivo foi executado sozinho, por caminho (`php artisan test tests/Feature/<Arquivo>.php`), na versão final do código. Resultado: **177 testes aprovados, nenhuma falha, 1485 asserções**.
+Cada arquivo foi executado sozinho, por caminho (`php artisan test tests/Feature/<Arquivo>.php`), na versão final do código. Resultado: **177 testes aprovados, nenhuma falha, 1485 asserções**. Em 26/11/2026 o onboarding saiu e o `MeTest` ficou com 7 testes, ainda sem nova execução.
 
 | Arquivo | Testes | Asserções | Foco |
 | --- | ---: | ---: | --- |
@@ -55,7 +55,7 @@ Cada arquivo foi executado sozinho, por caminho (`php artisan test tests/Feature
 | `tests/Feature/AuthTest.php` | 38 | 306 | Login, bcrypt/argon2, bloqueio, trava por par e teto, convites, reset, sessões, impersonação, portal, manutenção e mudança concorrente de credencial ou de autoridade |
 | `tests/Feature/SignupTest.php` | 8 | 104 | Confirmação, reenvio, bloqueio, convidado que assume a identidade, avaliação desativada |
 | `tests/Feature/GoogleAuthTest.php` | 25 | 251 | OAuth + PKCE, GIS, recusas de token, vínculo, convite, cadastro, desconexão |
-| `tests/Feature/MeTest.php` | 9 | 89 | Perfil, foto (S3), preferências, dicas, onboarding, iCal (inclusive em impersonação), isolamento entre escritórios |
+| `tests/Feature/MeTest.php` | 7 | — | Perfil, foto (S3), preferências, iCal (inclusive em impersonação) |
 | `tests/Feature/OfficeTest.php` | 28 | 259 | Dados, faturamento, membros, portal, equipes, exclusão de vínculo, limpezas (arquivos, cota, auditoria atômica), sessões |
 | `tests/Feature/InstallTest.php` | 14 | 132 | Token, cookie assinado, etapas, conclusão, SMTP, Asaas (com o `AsaasClient` real: saldo, Asaas fora, chave recusada), primeiro Super Admin |
 | `tests/Feature/HealthTest.php` | 7 | 34 | Saúde, `readyz` com dependência fora e manutenção, configurações públicas, jobs |
@@ -93,7 +93,7 @@ Execução em paralelo com outras suítes: `GoogleAuthTest` grava `auth.google` 
   - `PUT /office/teams/:id` aceita quem já é da equipe mesmo desativado (a desativação não tira ninguém das equipes); quem entra precisa estar ativo ou convidado.
   - `PATCH /office/members/:id` (e `/office/portal-clients/:id`) recusa desativar o próprio vínculo (`SELF_DEACTIVATE`), como a exclusão (`SELF_DELETE`); `LAST_ADMIN` só conta administradores com a conta ativa, como `MemberRemoval`.
   - O login escolhe o último escritório usado só se ele estiver disponível para a pessoa: escritório em modo somente leitura em que ela não é administradora fica para quando não há outro (a tela de bloqueio só oferece "Sair").
-  - `POST /me/onboarding/:module/:step` devolve só as dicas do escritório do contexto, sem prefixo, como `GET /me/onboarding`; `POST /auth/google/link` soma no limite `pwcheck:user` das demais conferências de senha.
+  - `POST /auth/google/link` soma no limite `pwcheck:user` das demais conferências de senha.
 - **Revisão de integridade (15/11/2026).** Mudanças de funcionamento, com testes e detalhes em [revisoes/acesso.md](revisoes/acesso.md):
   - Um acesso ao portal por contato, e só de contato que ainda existe: reativar (`PATCH /office/portal-clients/:id` ou `/office/members/:id` com `status: ACTIVE`) e reenviar (`POST .../resend-invite`) um acesso do portal recusam `PORTAL_CONTACT_REMOVED` quando o contato foi excluído (ou saiu na limpeza de conta) e `PORTAL_CONTACT_HAS_ACCESS` quando o mesmo contato já tem outro acesso ativo ou convite pendente. `POST /office/portal-clients` repete a conferência sob o bloqueio `<tenantId>:memberships`. Sob esse bloqueio, o contato é lido com `FOR SHARE`: a exclusão simultânea do contato espera a gravação e desativa o acesso recém-gravado, ou a conferência espera a exclusão e recusa (`AcessoConcorrenciaTest`, com dois processos).
   - Sessão do portal sem acesso válido (acesso desativado, contato excluído, limpeza de conta, escritório excluído) é encerrada pelo `AuthGuard` na próxima requisição (401 `UNAUTHENTICATED`), em vez de seguir aberta sem escritório. A limpeza de conta também encerra as sessões do portal na hora.

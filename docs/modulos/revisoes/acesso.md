@@ -9,7 +9,7 @@
 - **Sessão e contexto** (`backend/app/Core/Services/SessionService.php`, `backend/app/Core/Http/Middleware/AuthGuard.php`,
   `RequestContext.php`): cookie opaco, CSRF double-submit, escritório da sessão, `X-Orvya-Context`, modo somente leitura,
   impersonação e permissões de escritório e de plataforma.
-- **Meu perfil** (`backend/app/Modules/Me`): dados, foto, preferências, dicas e onboarding por escritório, feed iCal.
+- **Meu perfil** (`backend/app/Modules/Me`): dados, foto, preferências, feed iCal.
 - **Escritório** (`backend/app/Modules/Office`): dados, logotipo, faturamento, uso do plano, usuários e convites, clientes
   do portal, equipes, limpezas e sessões do escritório.
 - **Instalação** (`backend/app/Modules/Install`): token, cookie assinado, etapas, conclusão atômica e primeiro Super Admin.
@@ -17,7 +17,7 @@
 
 ## Pontos de entrada
 
-- Rotas: `auth/*` (21, mais 8 do Google e o webhook `webhooks/smsmais`), `me/*` (inclusive privacidade) e `users/{id}/photo` (16), `install/*`
+- Rotas: `auth/*` (21, mais 8 do Google e o webhook `webhooks/smsmais`), `me/*` (inclusive privacidade) e `users/{id}/photo` (13), `install/*`
   (7), `office/*` (26, todas com `#[RequireOffice('admin.access')]`; só `logout-all` com `#[AllowReadOnly]`).
 - Telas: `pages/public` (Entrar, cadastro, recuperação, convite, instalação, confirmação do celular), `modules/profile`
   (Meu perfil), `modules/admin` (Configurações › Escritório, Equipe, Acesso, Tabelas, Segurança), `modules/onboarding`,

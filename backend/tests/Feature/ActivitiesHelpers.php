@@ -75,7 +75,7 @@ trait ActivitiesHelpers
             'dailyReport' => 'BUSINESS_DAYS',
             'email' => ['tasks' => true, 'deadlines' => true, 'hearings' => true, 'events' => true, 'publications' => true, 'movements' => false, 'financial' => true, 'comments' => true],
             'inApp' => ['tasks' => true, 'deadlines' => true, 'hearings' => true, 'events' => true, 'publications' => true, 'movements' => true, 'financial' => true, 'comments' => true],
-        ], 'widgetsConfig' => new \stdClass, 'helpTipsSeen' => [], 'onboardingState' => new \stdClass]);
+        ], 'widgetsConfig' => new \stdClass]);
     }
 
     /** Grava andamentos do tribunal pela mesma rotina da coleta. @param list<string> $texts @return list<object> */

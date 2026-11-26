@@ -175,8 +175,6 @@ class AuthService
                 'inApp' => ['tasks' => true, 'deadlines' => true, 'hearings' => true, 'events' => true, 'publications' => true, 'movements' => true, 'financial' => true, 'comments' => true],
             ],
             'widgetsConfig' => ['showActivitiesWidget' => true, 'showLawsuitsWidget' => true, 'showNumbersWidget' => true, 'showRemindersWidget' => true, 'showLawsuitDetailsAtOpen' => true],
-            'helpTipsSeen' => [],
-            'onboardingState' => new stdClass,
         ];
     }
 
@@ -454,7 +452,7 @@ class AuthService
             $features['supportChat'] = true;
         }
         $isPrimary = $install?->firstSuperAdminId === $user->id;
-        $preferences = $user->preferences ? PreferenceView::forContext($user->preferences, $c->tenantId, ! $restricted) : null;
+        $preferences = $user->preferences ? PreferenceView::forContext($user->preferences, ! $restricted) : null;
 
         return [
             'sessionKind' => $session?->kind ?? 'APP',

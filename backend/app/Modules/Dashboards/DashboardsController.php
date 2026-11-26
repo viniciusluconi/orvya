@@ -41,9 +41,4 @@ class DashboardsController extends Controller
     {
         return $this->svc->activities($this->query(self::periodQuery()));
     }
-
-    public function onboardingStatus()
-    {
-        return $this->svc->onboardingStatus();
-    }
 }

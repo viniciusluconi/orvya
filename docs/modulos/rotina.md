@@ -67,7 +67,7 @@ Executados um arquivo por vez (`php artisan test tests/Feature/<Arquivo>.php`), 
 | `AlertsTest.php` | 9 | 65 | `alerts.api`, `alert-context.service.test.ts` |
 | `AlertsHearingSuggestionsTest.php` | 46 | 291 | `movement-hearing-suggestions`, `matter-hearing-suggestions`, `hearing-suggestion-feedback` |
 | `AlertsStreamTest.php` | 8 | 40 | SSE de `alerts.api` e de `isolation.api` |
-| `DashboardsTest.php` | 5 | 78 | `dashboards`, `performance` (onboarding) |
+| `DashboardsTest.php` | 4 | — | `dashboards`, `performance` |
 | `IcalTest.php` | 3 | 151 | `ical` |
 | `ReportsTest.php` | 14 | 74 | `reports.test.ts` (com os três relatórios financeiros) |
 | `WorkflowsTest.php` | 6 | 37 | `workflows` |

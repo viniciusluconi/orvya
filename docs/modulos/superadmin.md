@@ -136,7 +136,7 @@ voltaram sem SSH: agentes no servidor disparados pelo systemd. Ver "Operação" 
 - **Funcionalidades:** catálogo no lugar de "Recursos em teste": para cada funcionalidade, a situação, de onde vem a
   decisão, onde ela é aplicada (no servidor, só na interface ou sem efeito hoje) e as exceções por escritório. A
   resolução é a do aplicativo (`FeatureAccess`): **exceção do escritório; sem exceção, a chave global e o plano** para
-  os módulos vendidos por plano, e só a chave global para os demais (onboarding, portal do cliente); os direitos
+  os módulos vendidos por plano, e só a chave global para os demais (portal do cliente); os direitos
   comerciais seguem `Plan.features`. A coluna Planos leva a Planos › Funções. Habilitar uma funcionalidade não concede
   acesso: as permissões por perfil continuam valendo. As revisões por IA saíram daqui para uma área própria do menu.
 - **Revisões por IA:** revisão por IA de cada módulo, das integrações e do design system (ver

@@ -90,7 +90,7 @@ Decisão do responsável pelo projeto (12/11/2026): todo banco novo (desenvolvim
 Decisão do responsável pelo projeto (12/11/2026): as funções disponíveis em cada plano são escolhidas no Super Admin
 (Planos › **Funções**, e o card **Funções do plano** na gaveta), numa lista curta e agrupada (`PLAN_FUNCTION_GROUPS` em
 `packages/shared/src/planFunctions.ts`). A marcação continua em `Plan.features` (`PATCH /superadmin/plans/:id` com
-`features`); as chaves fora da lista (`billing`, `customerPortal`, `onboarding`) são preservadas ao salvar.
+`features`); as chaves fora da lista (`billing`, `customerPortal`) são preservadas ao salvar.
 
 - **Direitos do plano** (`financial`, `calculations`, `documents`): como antes, valem direto do plano; sem marcação,
   `calculations` e `documents` ficam incluídos e `financial` não.

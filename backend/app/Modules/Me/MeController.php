@@ -97,23 +97,6 @@ class MeController extends Controller
         return $this->me->updatePreferences($this->body(Schemas::preferences()));
     }
 
-    #[HttpCode(200)]
-    public function dismiss(string $key)
-    {
-        return $this->me->dismissHelpTip($key);
-    }
-
-    public function onboarding()
-    {
-        return $this->me->onboarding();
-    }
-
-    #[HttpCode(200)]
-    public function onboardingStep(string $module, string $step)
-    {
-        return $this->me->completeOnboardingStep($module, $step);
-    }
-
     public function ical()
     {
         return $this->me->icalUrlGet();

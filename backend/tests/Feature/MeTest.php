@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Core\Context\Ctx;
 use App\Core\Errors\AppError;
 use App\Core\Services\StorageService;
-use App\Models\Session;
 use App\Models\User;
 use App\Models\UserPreference;
 use App\Modules\Me\MeService;
@@ -113,18 +112,9 @@ class MeTest extends TestCase
         $this->assertSame($token, UserPreference::admin()->find($user->id)->icalToken);
     }
 
-    public function test_dicas_onboarding_e_url_ical_com_rotacao(): void
+    public function test_url_ical_com_rotacao(): void
     {
         ['agent' => $a, 'user' => $user] = $this->escritorio();
-        $d = $a->post('/me/help-tips/matters-list/dismiss');
-        $d->assertOk();
-        $this->assertContains('matters-list', $d->json('helpTipsSeen'));
-        $a->post('/me/help-tips/matters-list/dismiss')->assertOk();
-        $o = $a->post('/me/onboarding/matters/create');
-        $o->assertOk();
-        $this->assertNotEmpty($o->json('state.matters.create'));
-        $this->assertNotEmpty($a->get('/me/onboarding')->json('state.matters.create'));
-        $this->assertSame(['matters-list'], $a->get('/me/onboarding')->json('helpTipsSeen'));
         $i = $a->get('/me/ical-url');
         $i->assertOk();
         $this->assertMatchesRegularExpression('/\/api\/v1\/ical\/.+\.ics$/', $i->json('url'));
@@ -135,53 +125,6 @@ class MeTest extends TestCase
         $this->assertMatchesRegularExpression('/^[\w-]{43}$/', UserPreference::admin()->find($user->id)->icalToken);
     }
 
-    public function test_onboarding_e_dicas_nao_vazam_entre_escritorios_do_mesmo_usuario(): void
-    {
-        ['tenant' => $tenant, 'user' => $user, 'agent' => $agent] = $this->escritorio();
-        $other = $this->escritorio();
-        $service = app(MeService::class);
-        $inTenant = static fn (string $id, callable $fn) => Ctx::runAsTenant($id, $fn, ['userId' => $user->id]);
-        $inTenant($tenant->id, static fn () => $service->completeOnboardingStep('contacts', 'create'));
-        $inTenant($tenant->id, static fn () => $service->dismissHelpTip('coach.contacts'));
-        $outro = $inTenant($other['tenant']->id, static fn () => $service->onboarding());
-        $this->assertInstanceOf(\stdClass::class, $outro['state']);
-        $this->assertSame([], $outro['helpTipsSeen']);
-        $mesmo = $inTenant($tenant->id, static fn () => $service->onboarding());
-        $this->assertNotEmpty($mesmo['state']['contacts']['create']);
-        $this->assertSame(['coach.contacts'], $mesmo['helpTipsSeen']);
-        // A resposta de um passo concluído tem o formato de GET /me/onboarding: só as dicas do escritório, sem prefixo.
-        $passoOutro = $inTenant($other['tenant']->id, static fn () => $service->completeOnboardingStep('matters', 'create'));
-        $this->assertSame([], $passoOutro['helpTipsSeen']);
-        $this->assertArrayNotHasKey('contacts', $passoOutro['state']);
-        $passoMesmo = $inTenant($tenant->id, static fn () => $service->completeOnboardingStep('matters', 'create'));
-        $this->assertSame(['coach.contacts'], $passoMesmo['helpTipsSeen']);
-        $inTenant($other['tenant']->id, static fn () => $service->dismissHelpTip('coach.other'));
-        foreach ([$agent->get('/auth/me')->assertOk()->json('preferences'), $agent->get('/me/preferences')->assertOk()->json()] as $prefs) {
-            $this->assertSame(["v2:{$tenant->id}:coach.contacts"], $prefs['helpTipsSeen']);
-            $this->assertSame([$tenant->id], array_keys($prefs['onboardingState']['v2']));
-        }
-    }
-
-    /**
-     * Defeito do original corrigido (§13 da revisão funcional): as rotas dispensam escritório, mas o serviço exige
-     * o `tenantId` do contexto, e a falta dele respondia 500 `INTERNAL`. Agora respondem o mesmo 403 `NO_TENANT`
-     * que o `AuthGuard` dá às rotas que exigem escritório, sem gravar nada nas preferências.
-     */
-    public function test_dicas_e_onboarding_sem_escritorio_ativo_respondem_403_no_tenant(): void
-    {
-        ['agent' => $a, 'user' => $user] = $this->superAdmin();
-        $this->assertNull(Session::admin()->where('userId', $user->id)->value('tenantId'));
-        $antes = UserPreference::admin()->find($user->id)?->only(['helpTipsSeen', 'onboardingState']);
-        foreach ([['get', '/me/onboarding'], ['post', '/me/help-tips/matters-list/dismiss'], ['post', '/me/onboarding/matters/create']] as [$m, $url]) {
-            $a->{$m}($url)->assertStatus(403)
-                ->assertJsonPath('error.code', 'NO_TENANT')
-                ->assertJsonPath('error.message', 'Selecione um escritório para continuar.');
-        }
-        $this->assertSame($antes, UserPreference::admin()->find($user->id)?->only(['helpTipsSeen', 'onboardingState']));
-        // As demais rotas de `/me` continuam sem exigir escritório.
-        $a->get('/me/preferences')->assertOk();
-    }
-
     public function test_preferencias_sao_criadas_uma_unica_vez_quando_ausentes(): void
     {
         ['agent' => $a, 'user' => $user] = $this->escritorio();
@@ -190,6 +133,7 @@ class MeTest extends TestCase
         $second = $a->get('/me/preferences')->assertOk();
         $this->assertSame($first->json('icalToken'), $second->json('icalToken'));
         $this->assertSame(1, UserPreference::admin()->where('userId', $user->id)->count());
-        $this->assertSame([], $first->json('helpTipsSeen'));
+        $this->assertArrayNotHasKey('helpTipsSeen', $first->json());
+        $this->assertArrayNotHasKey('onboardingState', $first->json());
     }
 }

@@ -92,7 +92,7 @@ class GlobalSeederTest extends TestCase
         $this->assertSame('MAIS ESCOLHIDO', $plans['PROFISSIONAL']->highlightTag);
         $this->assertSame(['PROFISSIONAL'], $plans->filter(static fn (Plan $p) => $p->highlightTag !== null)->keys()->all());
         $this->assertSame('Para advogados autônomos e profissionais que estão começando.', $plans['ESSENCIAL']->audience);
-        $site = ['onboarding' => true, 'calculations' => true, 'publications' => true, 'lawsuitSearch' => true, 'customerPortal' => true];
+        $site = ['calculations' => true, 'publications' => true, 'lawsuitSearch' => true, 'customerPortal' => true];
         $this->assertEqualsCanonicalizing($site + ['billing' => true, 'financial' => true], $plans['ESSENCIAL']->features);
         foreach (['PROFISSIONAL', 'BUSINESS', 'ENTERPRISE'] as $code) {
             $this->assertEqualsCanonicalizing($site, $plans[$code]->features, $code);
@@ -110,7 +110,7 @@ class GlobalSeederTest extends TestCase
         $addon = PlanAddon::admin()->sole();
         $this->assertSame([$plans['INTERNO']->id, 'EXTRA_USER', 0, 20, '59.00'], [$addon->planId, $addon->type, $addon->included, $addon->maxQuantity, BillingUtil::fixed2($addon->unitPrice)]);
 
-        $this->assertSame(5, FeatureFlag::admin()->count());
+        $this->assertSame(4, FeatureFlag::admin()->count());
         $this->assertTrue((bool) FeatureFlag::admin()->where('key', 'workflows')->value('enabledGlobal'));
         $this->assertNull(FeatureFlag::admin()->find('whatsapp'));
 
@@ -124,7 +124,7 @@ class GlobalSeederTest extends TestCase
     {
         $before = [Court::admin()->count(), StakeholderRole::admin()->whereNull('tenantId')->count(), Holiday::admin()->whereNull('tenantId')->count(), Plan::admin()->count(), PlanPrice::admin()->count(), PlanAddon::admin()->count(), FeatureFlag::admin()->count()];
         (new GlobalSeeder)->run();
-        $this->assertSame([220, 51, 91, 5, 10, 1, 5], $before);
+        $this->assertSame([220, 51, 91, 5, 10, 1, 4], $before);
         $this->assertSame($before, [Court::admin()->count(), StakeholderRole::admin()->whereNull('tenantId')->count(), Holiday::admin()->whereNull('tenantId')->count(), Plan::admin()->count(), PlanPrice::admin()->count(), PlanAddon::admin()->count(), FeatureFlag::admin()->count()]);
     }
 

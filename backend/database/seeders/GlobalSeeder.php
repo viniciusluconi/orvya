@@ -27,7 +27,7 @@ class GlobalSeeder extends Seeder
     /** Fim da Black November 2026 (30/11, 23h59 de Brasília): validade das promoções publicadas na página de planos do site. */
     private const BLACK_NOVEMBER_END = '2026-12-01T03:00:00.000Z';
 
-    private const FEATURES = ['onboarding' => true, 'calculations' => true, 'publications' => true, 'lawsuitSearch' => true, 'customerPortal' => true];
+    private const FEATURES = ['calculations' => true, 'publications' => true, 'lawsuitSearch' => true, 'customerPortal' => true];
 
     /**
      * Catálogo inicial de todo banco novo (configurável depois pelo Super Admin): os planos publicados no site
@@ -71,7 +71,6 @@ class GlobalSeeder extends Seeder
 
     private const FLAGS = [
         ['workflows', 'Workflows (modelos de atividades)', true],
-        ['onboarding', 'Checklists, coachmarks e dicas de onboarding', true],
         ['publications', 'Módulo de publicações', true],
         ['lawsuitSearch', 'Busca automática de processos (API Buscas)', true],
         ['customerPortal', 'Portal do cliente', true],

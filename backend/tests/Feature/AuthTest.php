@@ -102,7 +102,7 @@ class AuthTest extends TestCase
         $this->assertSame('America/Sao_Paulo', $body['preferences']['timezone']);
         $this->assertArrayHasKey('icalToken', $body['preferences']);
         $this->assertSame('1.0.2', $body['appVersion']);
-        $this->assertIsObject($agent->get('/auth/me')->getData()->preferences->onboardingState);
+        $this->assertArrayNotHasKey('onboardingState', $body['preferences']);
     }
 
     public function test_senha_bcrypt_migrada_entra_e_e_regravada_em_argon2id(): void
@@ -508,7 +508,7 @@ class AuthTest extends TestCase
         $a['agent']->post('/auth/switch-tenant', ['tenantId' => $b['tenant']->id], $ctx)->assertStatus(204);
         $a['agent']->post('/auth/switch-tenant', ['tenantId' => $b['tenant']->id], $ctx)->assertStatus(409)->assertJsonPath('error.code', 'SESSION_CONTEXT_CHANGED');
         $a['agent']->post('/auth/logout', [], $ctx)->assertStatus(409)->assertJsonPath('error.code', 'SESSION_CONTEXT_CHANGED');
-        $a['agent']->post('/me/onboarding/auth/me', [], $ctx)->assertStatus(409)->assertJsonPath('error.code', 'SESSION_CONTEXT_CHANGED');
+        $a['agent']->post('/me/ical-url/rotate', [], $ctx)->assertStatus(409)->assertJsonPath('error.code', 'SESSION_CONTEXT_CHANGED');
         $a['agent']->get('/auth/me')->assertOk()->assertJsonPath('tenant.id', $b['tenant']->id);
     }
 

@@ -2,12 +2,8 @@
 
 namespace Tests\Feature;
 
-use App\Core\Context\Ctx;
-use App\Core\Context\MemberCtx;
-use App\Core\Database\Db;
 use App\Models\Activity;
 use App\Models\Matter;
-use App\Models\Membership;
 use App\Models\Movement;
 use App\Models\Team;
 use App\Models\TeamMember;
@@ -81,9 +77,6 @@ class DashboardsTest extends TestCase
         $this->assertSame(4, $a->json('done.totals.total'));
         $this->assertNotEmpty($a->json('toDo.byResponsible'));
 
-        $ob = $c->get('/dashboards/onboarding-status');
-        $this->assertSame([true, true, true, false], [$ob->json('hasActivity'), $ob->json('hasMatter'), $ob->json('hasInvitedUser'), $ob->json('hasMonitor')]);
-
         // outro escritório não enxerga nada
         ['client' => $other] = $this->createTenantWithOwner();
         $oo = $other->get('/dashboards/overview');
@@ -141,32 +134,6 @@ class DashboardsTest extends TestCase
         $d->assertOk();
         $row = array_values(array_filter($d->json('toDo.byResponsible'), static fn ($r) => $r['userId'] === "team:{$team->id}"))[0];
         $this->assertSame(['Equipe Contencioso', 1], [$row['name'], $row['TASK']]);
-    }
-
-    public function test_onboarding_preserva_sinais_por_usuario_e_escritorio_em_uma_unica_leitura(): void
-    {
-        ['user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
-        ['user' => $other] = $this->addMember($tenant->id, 'COLLABORATOR');
-        ['tenant' => $otherTenant] = $this->createTenantWithOwner();
-        Membership::admin()->create(['tenantId' => $otherTenant->id, 'userId' => $user->id, 'profile' => 'COLLABORATOR', 'status' => 'ACTIVE']);
-        $done = ['type' => 'TASK', 'status' => 'DONE'];
-        Activity::admin()->create($done + ['tenantId' => $tenant->id, 'title' => 'Concluída', 'responsibleId' => $other->id, 'createdById' => $other->id, 'completedById' => $other->id]);
-        Activity::admin()->create($done + ['tenantId' => $otherTenant->id, 'title' => 'Outro escritório', 'responsibleId' => $user->id, 'createdById' => $user->id, 'completedById' => $user->id]);
-        $context = ['userId' => $user->id, 'member' => new MemberCtx($user->id, 'COORDINATOR', true, true, true, [])];
-        $status = static fn () => Ctx::runAsTenant($tenant->id, static fn () => app(DashboardsService::class)->onboardingStatus(), $context);
-
-        Db::app()->enableQueryLog();
-        $first = $status();
-        $log = array_column(Db::app()->getQueryLog(), 'query');
-        Db::app()->disableQueryLog();
-        // O colega tem um vínculo válido; os sinais de atividade continuam pessoais.
-        $this->assertSame([false, false, true, false], [$first['hasActivity'], $first['hasCompletedActivity'], $first['hasInvitedUser'], $first['hasMatter']]);
-        $this->assertCount(1, array_filter($log, static fn (string $sql) => str_contains($sql, 'hasImportantMatter')));
-        $this->assertSame([], array_filter($log, static fn (string $sql) => stripos($sql, 'count(') !== false));
-
-        Activity::admin()->create($done + ['tenantId' => $tenant->id, 'title' => 'Minha tarefa', 'responsibleId' => $user->id, 'createdById' => $user->id, 'completedById' => $user->id]);
-        $updated = $status();
-        $this->assertSame([true, true], [$updated['hasActivity'], $updated['hasCompletedActivity']]);
     }
 
     public function test_periodo_invalido_e_rotulos_do_periodo(): void

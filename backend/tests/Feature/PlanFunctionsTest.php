@@ -50,7 +50,7 @@ class PlanFunctionsTest extends TestCase
 
     public function test_plano_tira_o_modulo_e_a_api_bloqueia(): void
     {
-        $t = $this->officeOnPlan(['workflows' => false, 'lawsuitSearch' => false, 'odsign' => false, 'onboarding' => false, 'financial' => true]);
+        $t = $this->officeOnPlan(['workflows' => false, 'lawsuitSearch' => false, 'odsign' => false, 'customerPortal' => false, 'financial' => true]);
         $other = $this->officeOnPlan([]);
 
         $me = $t['client']->get('/auth/me')->assertOk();
@@ -58,8 +58,8 @@ class PlanFunctionsTest extends TestCase
         $this->assertFalse($me->json('features.lawsuitSearch'));
         // Sem chave cadastrada, o ODSign também sai quando o plano o tira.
         $this->assertFalse($me->json('features.odsign'));
-        // Fora das funções vendidas por plano, a marcação não muda nada: o onboarding segue a chave global.
-        $this->assertNotSame(false, $me->json('features.onboarding'));
+        // Fora das funções vendidas por plano, a marcação não muda nada: o portal do cliente segue a chave global.
+        $this->assertNotSame(false, $me->json('features.customerPortal'));
         $this->assertNotSame(false, $me->json('features.publications'));
 
         $mine = $other['client']->get('/auth/me')->assertOk();

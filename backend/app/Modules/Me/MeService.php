@@ -177,9 +177,7 @@ class MeService
     /** Resposta ao cliente: em impersonação, o token do feed (credencial permanente) fica de fora. */
     private function preferencesView(UserPreference $p): array
     {
-        $ctx = Ctx::get();
-
-        return PreferenceView::forContext($p, $ctx->tenantId, ! $ctx->impersonatedBy);
+        return PreferenceView::forContext($p, ! Ctx::get()->impersonatedBy);
     }
 
     public function preferencesForClient(): array
@@ -218,75 +216,6 @@ class MeService
             $this->audit->log(['action' => 'user.preferences.update', 'entity' => 'UserPreference', 'entityId' => $before->userId, 'before' => $beforeState, 'after' => ['timezone' => $before->timezone, 'notificationPrefs' => $before->notificationPrefs]]);
 
             return $this->preferencesView($before);
-        });
-    }
-
-    /**
-     * Dicas e onboarding são guardados por escritório, mas as rotas de `/me` dispensam escritório (`#[NoTenant]`).
-     * Sem escritório ativo, responde o mesmo 403 `NO_TENANT` do `AuthGuard`; no original, a falta virava 500.
-     */
-    private static function activeTenantId(): string
-    {
-        return Ctx::get()->tenantId ?? throw Errors::noTenant();
-    }
-
-    /** @return array{helpTipsSeen: list<string>} */
-    public function dismissHelpTip(string $key): array
-    {
-        $prefix = 'v2:'.self::activeTenantId().':';
-
-        return $this->mutatePreferences(function (UserPreference $p) use ($key, $prefix) {
-            $k = $prefix.mb_substr($key, 0, 80 - strlen($prefix));
-            $seen = $p->helpTipsSeen;
-            if (! in_array($k, $seen, true)) {
-                Db::admin()->update('UPDATE "UserPreference" SET "helpTipsSeen" = array_append("helpTipsSeen", ?::text) WHERE "userId" = ?', [$k, $p->userId]);
-            }
-            $unique = array_values(array_unique([...$seen, $k]));
-            $own = array_values(array_filter($unique, static fn ($t) => str_starts_with($t, $prefix)));
-
-            return ['helpTipsSeen' => array_map(static fn ($t) => substr($t, strlen($prefix)), $own)];
-        });
-    }
-
-    /** Dicas dispensadas no escritório do contexto, sem o prefixo: as dos outros escritórios do usuário não saem. @return list<string> */
-    private static function tenantTips(UserPreference $p, string $tenantId): array
-    {
-        $prefix = "v2:$tenantId:";
-        $own = array_values(array_filter($p->helpTipsSeen, static fn ($t) => str_starts_with($t, $prefix)));
-
-        return array_map(static fn ($t) => substr($t, strlen($prefix)), $own);
-    }
-
-    /** @return array{state: mixed, helpTipsSeen: list<string>} */
-    public function onboarding(): array
-    {
-        $tenantId = self::activeTenantId();
-        $p = $this->preferences();
-        $state = is_array($p->onboardingState) ? $p->onboardingState : [];
-
-        return ['state' => $state['v2'][$tenantId] ?? new stdClass, 'helpTipsSeen' => self::tenantTips($p, $tenantId)];
-    }
-
-    /** @return array{state: mixed, helpTipsSeen: list<string>} */
-    public function completeOnboardingStep(string $module, string $step): array
-    {
-        $tenantId = self::activeTenantId();
-
-        return $this->mutatePreferences(function (UserPreference $p) use ($module, $step, $tenantId) {
-            $root = is_array($p->onboardingState) ? $p->onboardingState : [];
-            $state = $root['v2'][$tenantId] ?? [];
-            $state = is_array($state) ? $state : [];
-            $moduleKey = mb_substr($module, 0, 40);
-            $mod = (array) ($state[$moduleKey] ?? []);
-            if (! Js::truthy($mod[$step] ?? null)) {
-                $mod[mb_substr($step, 0, 60)] = Js::isoFromMs(Js::now());
-            }
-            $next = array_merge($state, [$moduleKey => $mod]);
-            $v2 = is_array($root['v2'] ?? null) ? $root['v2'] : [];
-            $p->update(['onboardingState' => array_merge($root, ['v2' => array_merge($v2, [$tenantId => $next])])]);
-
-            // Mesmo formato de GET /me/onboarding: só as dicas deste escritório.
-            return ['state' => $next, 'helpTipsSeen' => self::tenantTips($p, $tenantId)];
         });
     }
 

@@ -433,31 +433,4 @@ class DashboardsService
             'done' => ['from' => Js::isoFromMs($doneFrom), 'totals' => $this->totals($done), 'byResponsible' => $this->byResponsible($done, $names)],
         ];
     }
-
-    // ------------------------------------------------------------------ Onboarding (heurísticas dos checklists)
-
-    public function onboardingStatus(): array
-    {
-        $userId = Ctx::userId();
-        $tenantId = Ctx::tenantId();
-        [$visibleSql, $visibleBindings] = MatterAccess::visibleMatterSql(Ctx::member(), 'Matter');
-        // Uma leitura com EXISTS interrompe cada busca no primeiro registro encontrado.
-        // A transação mantém RLS; os predicados explícitos preservam os escopos de escritório e usuário.
-        $status = Db::tx(static fn () => Db::app()->selectOne(
-            'SELECT
-                EXISTS(SELECT 1 FROM "Matter" WHERE "tenantId" = ? AND '.$visibleSql.' AND "isImportant") AS "hasImportantMatter",
-                EXISTS(SELECT 1 FROM "LawsuitMonitor" WHERE "tenantId" = ?) AS "hasMonitor",
-                EXISTS(SELECT 1 FROM "Activity" WHERE "tenantId" = ? AND "createdById" = ?) AS "hasActivity",
-                EXISTS(SELECT 1 FROM "Contact" WHERE "tenantId" = ? AND "deletedAt" IS NULL) AS "hasContact",
-                EXISTS(SELECT 1 FROM "Matter" WHERE "tenantId" = ? AND '.$visibleSql.') AS "hasMatter",
-                EXISTS(SELECT 1 FROM "Document" WHERE "tenantId" = ? AND "deletedAt" IS NULL) AS "hasDocument",
-                EXISTS(SELECT 1 FROM "PublicationSearch" WHERE "tenantId" = ?) AS "hasPublicationSearch",
-                EXISTS(SELECT 1 FROM "Publication" WHERE "tenantId" = ? AND status IN (\'ASSIGNED\', \'REJECTED\')) AS "hasTreatedPublication",
-                EXISTS(SELECT 1 FROM "Membership" WHERE "tenantId" = ? AND NOT "isCustomerPortal" OFFSET 1) AS "hasInvitedUser",
-                EXISTS(SELECT 1 FROM "Activity" WHERE "tenantId" = ? AND status = \'DONE\' AND "completedById" = ?) AS "hasCompletedActivity"',
-            [$tenantId, ...$visibleBindings, $tenantId, $tenantId, $userId, $tenantId, $tenantId, ...$visibleBindings, $tenantId, $tenantId, $tenantId, $tenantId, $tenantId, $userId],
-        ));
-
-        return (array) $status;
-    }
 }
