@@ -1,5 +1,48 @@
 # Histórico de versões
 
+## [1.8.15] — 26/11/2026
+
+- Nova paleta com Azul Profundo #006ED5 e cinzas neutros no app, logomarca, favicon, ícone do app e e-mails
+- Ícones do app, do Portal e do Super Admin trocados pelo Fluent UI System Icons, da Microsoft
+- Chat de suporte do app redesenhado no formato Messenger, com abas Início e Mensagens
+- Leitura e revisão de documentos com IA pedem confirmação, com o custo em créditos, antes de começar
+- Carregamento da análise com IA ganhou animação própria, mostrando o que está sendo feito
+- Excluir um atendimento passa a desvincular os documentos, despesas e honorários ligados a ele
+- Rodapés de modais com botões só em texto e "Excluir" em vermelho; botões de ajuda ⓘ removidos
+- Listas de atividades sem o botão de prioridade, que segue no painel e no lote; abas com texto de 14 px
+- Telas de acesso com filtro de notícias só no histórico, link Site do Orvya no cabeçalho e rodapé só com a versão
+- Publicação: rodar a migration 2026_11_26_190000_consultation_links_set_null e versionar os arquivos novos
+
+## [1.8.14] — 26/11/2026
+
+- Corrige a calculadora de intervalo e de prescrição, que fechava a área ao digitar uma data
+- Botão do chat em azul sólido, com o ícone em duas camadas
+- "Aplicar" do painel de filtros e demais botões ao lado de "Cancelar" ficam só em texto, como nos modais
+- Logo e botão de recolher do menu lateral centralizados na faixa do cabeçalho
+- Rótulos do menu lateral em 15 px e seta de 16 px nos botões de menu com texto
+- Categorias dos lançamentos do Financeiro em selos coloridos
+- Nova animação da IA enquanto prepara a resposta
+- Ajustes nos cartões de planos, na tela de entrada e no botão "Começar agora" do cadastro
+
+## [1.8.13] — 26/11/2026
+
+- Chat do app abre com uma saudação, sem pedir dados, e só depois pede o telefone explicando o motivo
+- Pergunta da mensagem no chat do app fica mais cordial: "como podemos ajudar você hoje?"
+
+## [1.8.12] — 26/11/2026
+
+- Troca os ícones do app, do Portal e do Super Admin pelo Font Awesome Pro 7.3.1
+- Usa ícones finos no menu lateral e no cabeçalho e um pouco mais grossos nas ações rápidas das listas
+- Muda a cor primária para #006ED5 e atualiza logo, favicon e imagens dos e-mails
+- Deixa os botões no Medium sem contorno, com o texto levemente mais alto
+- Deixa os botões do rodapé dos modais só em texto, com "Excluir" em vermelho
+- Refaz a paginação só com setas e números em cinza, sem "Anterior" e "Próxima"
+- Fixa a pesquisa do cabeçalho no tamanho expandido
+- Tira o ícone do botão da pessoa no cabeçalho, que mostra só o nome
+- Mostra o nome das partes do processo em azul, sublinhado só ao passar o mouse
+- Usa "$" no Financeiro do menu e reduz ícones das ações dos cartões e da barra em lote
+- Publicação exige rodar a migration consultation_links_set_null (chaves de Consultation com ON DELETE SET NULL)
+
 ## [1.8.11] — 26/11/2026
 
 - Boas-vindas pela OAB não abrem mais sozinhas e viram um lembrete no fim do menu com o botão "Cadastrar OAB"
