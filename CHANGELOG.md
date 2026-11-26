@@ -1,5 +1,15 @@
 # Histórico de versões
 
+## [1.8.11] — 26/11/2026
+
+- Boas-vindas pela OAB não abrem mais sozinhas e viram um lembrete no fim do menu com o botão "Cadastrar OAB"
+- Lembrete da OAB pode ser adiado por 7 dias no navegador ou encerrado de vez com "Não tenho OAB", com registro na auditoria
+- Lembrete da OAB fica atrás do card do teste grátis e se abre ao passar o mouse; no menu recuado aparece como ícone
+- Modal de boas-vindas ganha novo título e textos, com os botões "Agora não" e "Não tenho OAB" separados
+- Onboarding removido: saem coachmarks, checklists e dicas, e a chave "Onboarding" de Funcionalidades e Planos
+- Aviso do Super Admin protegido passa a citar o administrador criado na instalação, não mais o "do onboarding"
+- Publicação exige rodar a migration remove_onboarding, que tira do banco os dados de dicas e onboarding
+
 ## [1.8.10] — 25/11/2026
 
 - Remove o CRM (Kanban) do app, do Super Admin e dos planos; quadros, colunas e posições são apagados sem cópia
