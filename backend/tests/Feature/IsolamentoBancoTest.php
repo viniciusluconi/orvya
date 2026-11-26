@@ -7,6 +7,7 @@ use App\Models\Consultation;
 use App\Models\Contact;
 use App\Models\Document;
 use App\Models\Expense;
+use App\Models\Honorary;
 use App\Models\Matter;
 use App\Models\MatterParty;
 use App\Models\Membership;
@@ -107,6 +108,36 @@ class IsolamentoBancoTest extends TestCase
         $this->assertSame('23503', self::sqlState(static fn () => Document::admin()->create($doc + ['matterId' => $matterB->id])));
         $matterA = Matter::admin()->create(['tenantId' => $a['tenant']->id, 'type' => 'LAWSUIT', 'title' => 'Processo de A', 'responsibleId' => $a['user']->id, 'createdById' => $a['user']->id]);
         $this->assertNull(self::sqlState(static fn () => Document::admin()->create($doc + ['matterId' => $matterA->id])));
+    }
+
+    public function test_vinculos_com_atendimento_sao_desfeitos_quando_ele_e_excluido(): void
+    {
+        $defs = Database::connection('owner')->select(<<<'SQL'
+            SELECT conname, pg_get_constraintdef(oid) AS def FROM pg_constraint
+            WHERE conname IN ('Document_consultationId_tenant_fkey', 'Expense_consultationId_tenant_fkey', 'Honorary_consultationId_tenant_fkey')
+            ORDER BY conname
+            SQL);
+        $this->assertSame(['Document_consultationId_tenant_fkey', 'Expense_consultationId_tenant_fkey', 'Honorary_consultationId_tenant_fkey'], array_column($defs, 'conname'));
+        foreach ($defs as $row) {
+            $this->assertStringContainsString('ON DELETE SET NULL ("consultationId")', $row->def, $row->conname);
+            $this->assertStringContainsString('DEFERRABLE INITIALLY DEFERRED', $row->def, $row->conname);
+        }
+
+        $a = $this->office();
+        $tid = $a['tenant']->id;
+        $uid = $a['user']->id;
+        $client = $this->contact($a, 'Cliente do atendimento');
+        $consultation = Consultation::admin()->create(['tenantId' => $tid, 'subject' => 'Atendimento excluído', 'responsibleId' => $uid, 'createdById' => $uid, 'clientIds' => [$client->id]]);
+        $link = ['tenantId' => $tid, 'consultationId' => $consultation->id, 'responsibleId' => $uid];
+        $doc = Document::admin()->create($link + ['kind' => 'LINK', 'description' => 'Documento do atendimento', 'createdById' => $uid]);
+        $expense = Expense::admin()->create($link + ['kind' => 'REIMBURSABLE', 'date' => '2026-11-26', 'value' => '10.00', 'description' => 'Despesa do atendimento', 'clientId' => $client->id, 'attachmentKeys' => []]);
+        $honorary = Honorary::admin()->create($link + ['kind' => 'FIXED', 'description' => 'Honorário do atendimento', 'value' => '100.00', 'clientId' => $client->id]);
+
+        $this->assertNull(self::sqlState(static fn () => Consultation::admin()->where('id', $consultation->id)->delete()));
+        $this->assertNull(Consultation::admin()->find($consultation->id));
+        $this->assertNull(Document::admin()->find($doc->id)->consultationId);
+        $this->assertNull(Expense::admin()->find($expense->id)->consultationId);
+        $this->assertNull(Honorary::admin()->find($honorary->id)->consultationId);
     }
 
     public function test_arrays_de_ids_recusam_alvo_de_outro_escritorio(): void
