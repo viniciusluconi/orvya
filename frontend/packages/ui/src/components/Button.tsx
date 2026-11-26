@@ -1,8 +1,6 @@
-import { forwardRef, useId, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
+import { forwardRef, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
 import { Button as ShadButton } from '@orvya/ui/shadcn/button';
 import { Spinner } from '@orvya/ui/shadcn/spinner';
-import { Tooltip as TooltipRoot, TooltipContent, TooltipProvider, TooltipTrigger } from '@orvya/ui/shadcn/tooltip';
-import { InfoIcon } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
 import { Tooltip } from './Tooltip';
 
@@ -53,7 +51,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         {/* Botão com texto não leva ícone: o `icon` só aparece quando não há texto (botões só de ícone). */}
         {loading ? <Spinner role={undefined} aria-label={undefined} aria-hidden /> : hasText ? null : icon}
         {children}
-        {iconRight}
+        {/* Gatilho de menu com texto: a seta tem 16 px, a mesma do "Adicionar" do cabeçalho e do botão do perfil. */}
+        {iconRight && hasText && props['aria-haspopup'] ? <span className="inline-flex [&_svg]:size-4!">{iconRight}</span> : iconRight}
       </ShadButton>
     </Tooltip>
   );
@@ -80,51 +79,10 @@ export const rowActionHover = 'rounded-full hover:bg-action-hover! aria-expanded
  * `IconButton` com o fundo de `rowActionHover` em todos os estados, também quando é o gatilho de um menu.
  */
 export const RowActionButton = forwardRef<HTMLButtonElement, ButtonProps & { label: string }>(function RowActionButton(
-  { className, ...props }, ref,
+  { className, children, ...props }, ref,
 ) {
-  return <IconButton ref={ref} variant="ghost" size="icon-sm" {...props} className={cn(rowActionHover, className)} />;
+  return <IconButton ref={ref} variant="ghost" size="icon-sm" {...props} className={cn(rowActionHover, className)}>
+    {children}
+  </IconButton>;
 });
 
-/** Telas sem hover (celular, tablet): a dica não abre ao passar o dedo, só pelo toque. */
-const touchOnly = () => typeof window !== 'undefined' && !!window.matchMedia?.('(hover: none)').matches;
-
-/**
- * Botão de ajuda ⓘ, o mesmo nos campos (`labelExtra` do `Field`), nos indicadores e nos blocos: a explicação abre na
- * dica ao passar o mouse e no foco do teclado e, nas telas de toque, no toque, que também a fecha (a dica comum do
- * Radix não abre pelo toque). O nome do botão é a própria explicação; com `label`, um nome curto e a explicação como
- * descrição. Mesmo desenho do `IconButton` de 31 px; `className` ajusta a cor ao contexto (ex.: Grafite ao lado de
- * texto secundário).
- */
-export function HelpButton({ help, label, className }: { help: string; label?: string; className?: string }) {
-  const id = useId();
-  const [open, setOpen] = useState(false);
-  // O Radix fecha a dica no pointerdown: o estado de antes do toque decide se ele abre ou fecha.
-  const wasOpen = useRef(false);
-  return (
-    <TooltipProvider>
-      <TooltipRoot open={open} onOpenChange={setOpen}>
-        <TooltipTrigger asChild>
-          <ShadButton
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            data-slot="help-button"
-            aria-label={label ?? help}
-            aria-describedby={open && label && label !== help ? id : undefined}
-            className={cn('rounded-full', actionHover, className)}
-            onPointerDown={() => { wasOpen.current = open; }}
-            onClick={(event) => {
-              if (!touchOnly()) return;
-              // Sem o preventDefault, o Radix fecharia a dica logo depois de abrir.
-              event.preventDefault();
-              setOpen(!wasOpen.current);
-            }}
-          >
-            <InfoIcon />
-          </ShadButton>
-        </TooltipTrigger>
-        <TooltipContent id={id} side="top">{help}</TooltipContent>
-      </TooltipRoot>
-    </TooltipProvider>
-  );
-}

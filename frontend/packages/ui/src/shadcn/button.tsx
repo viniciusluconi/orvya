@@ -5,8 +5,8 @@ import { Slot } from "radix-ui"
 
 // Botões no desenho do Astrea, sem tamanho "default": o compacto (sm) é o padrão, com 38 px de altura e 8 px de raio nos
 // quatro cantos (--radius-control-*); xs com 31 px e lg com 40 px. Os botões com fundo (primário, outline, secundário,
-// filtro e destrutivo) têm 20 px de padding lateral (16 px no xs) e texto de 12 px em semibold (600) e caixa alta, com
-// 0,7 px entre as letras (styles/global.css); os de texto (ghost e link) também têm 12 px em semibold (600), e só os
+// filtro e destrutivo) têm 20 px de padding lateral (16 px no xs) e texto de 12 px no Medium (500) e caixa alta, com
+// 0,7 px entre as letras (styles/global.css); os de texto (ghost e link) também têm 12 px no Medium, e só os
 // `size="inline"` seguem o texto em volta. Só ícone: icon-sm (38 px) é o
 // padrão. Ícones pela escala --icon-*: 18 px junto do texto (16 px no xs) e, nos botões só de ícone, 20 px no icon-sm,
 // 18 px no icon-xs e 24 px no icon-lg (≈55–60% do botão).
@@ -22,7 +22,7 @@ const neutralVariant =
 const filledVariants = ["default", "outline", "secondary", "filter", "destructive", "cancel"] as const
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-control-md border border-transparent bg-clip-padding text-sm font-semibold whitespace-nowrap transition-none outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-control-md border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-none outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0",
   {
     variants: {
       variant: {
@@ -75,11 +75,40 @@ const buttonVariants = cva(
   }
 )
 
+/**
+ * Texto do botão esticado só na altura (desde 26/11/2026, `[data-slot='button-label']` em styles/global.css): os trechos
+ * de texto seguidos ficam num `span` só, para não separar as palavras nem pegar o espaço entre itens do botão. Os
+ * elementos (ícones, setas, contadores) ficam como estão.
+ */
+function withLabel(children: React.ReactNode): React.ReactNode {
+  const out: React.ReactNode[] = []
+  let run: (string | number)[] = []
+  const flush = () => {
+    if (run.length) out.push(<span key={`label-${out.length}`} data-slot="button-label">{run}</span>)
+    run = []
+  }
+  for (const child of React.Children.toArray(children)) {
+    if (typeof child === "string" || typeof child === "number") run.push(child)
+    else {
+      flush()
+      out.push(child)
+    }
+  }
+  flush()
+  return out
+}
+
+/** Texto do botão, dos trechos de texto diretos (ou do filho, com `asChild`). */
+function textOf(children: React.ReactNode): string {
+  return React.Children.toArray(children).filter((c) => typeof c === "string" || typeof c === "number").join("")
+}
+
 function Button({
   className,
   variant = "default",
   size = "sm",
   asChild = false,
+  children,
   ...props
 }: React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
@@ -89,18 +118,32 @@ function Button({
   // Menus só com ícone seguem os botões do cabeçalho, inclusive quando a tela pede outline.
   const iconMenu = variant !== "icon-link" && size?.startsWith("icon") && props["aria-haspopup"] === "menu"
   const resolvedVariant = iconMenu ? "ghost" : variant
+  // Links em frases (`size="inline"`) seguem o texto em volta. Com `asChild`, o texto é o do filho (ex.: <Link>).
+  let content = children
+  if (size !== "inline") {
+    if (!asChild) content = withLabel(children)
+    else if (React.isValidElement<{ children?: React.ReactNode }>(children) && children.props.children != null)
+      content = React.cloneElement(children, undefined, withLabel(children.props.children))
+  }
+
+  // Botões "Excluir…" ficam marcados para o rodapé dos modais pintar o texto de vermelho (styles/global.css).
+  const text = asChild && React.isValidElement<{ children?: React.ReactNode }>(children) ? textOf(children.props.children) : textOf(children)
+  const deletes = /^\s*excluir\b/i.test(text)
 
   return (
     <Comp
       data-slot="button"
       data-variant={resolvedVariant}
+      data-delete={deletes || undefined}
       data-size={size}
       className={cn(
         buttonVariants({ variant: resolvedVariant, size, className }),
         iconMenu && "rounded-full border-0 bg-transparent hover:bg-muted aria-expanded:bg-muted"
       )}
       {...props}
-    />
+    >
+      {content}
+    </Comp>
   )
 }
 

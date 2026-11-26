@@ -93,10 +93,8 @@ export function Modal({ open, onClose, requestClose, title, description, headerE
         {...(!drawer && { showCloseButton: false })}
         {...(description ? {} : { 'aria-describedby': undefined })}
         data-overlay-layer={open ? '' : undefined}
-        // Superfícies com 10 px de raio (--radius); a gaveta e a tela cheia encostam nas bordas e não têm cantos. No modal
-        // centralizado, a partir de 640 px, o X fica no canto superior direito da tela: a caixa não recorta o que passa da
-        // borda e deixa 72 px de cada lado, para o modal mais largo não ficar embaixo dele.
-        className={cn('flex min-w-0 flex-col gap-0 overflow-hidden p-0', placement === 'center' ? 'max-h-[calc(100dvh-2rem)] rounded-lg sm:max-w-[calc(100vw-9rem)]! sm:overflow-visible' : 'max-h-dvh rounded-none', placement === 'screen' && 'h-dvh', className)}
+        // Superfícies com 10 px de raio (--radius); a gaveta e a tela cheia encostam nas bordas e não têm cantos.
+        className={cn('flex min-w-0 flex-col gap-0 overflow-hidden p-0', placement === 'center' ? 'max-h-[calc(100dvh-2rem)] rounded-lg' : 'max-h-dvh rounded-none', placement === 'screen' && 'h-dvh', className)}
         style={{
           width: placement === 'screen' ? '100vw' : width ?? (drawer ? 'var(--size-drawer-w)' : 'var(--size-modal-w)'),
           maxWidth: drawer || placement === 'screen' ? '100vw' : 'calc(100vw - 2rem)',
@@ -121,11 +119,8 @@ export function Modal({ open, onClose, requestClose, title, description, headerE
           </div>
           <div data-slot="modal-header-actions" className="ml-auto flex min-h-7 max-w-full shrink-0 items-center justify-end gap-2 [&_:is(svg,[data-symbol])]:size-5! [&_[data-icon-size=lg]_:is(svg,[data-symbol])]:size-6!">
             {headerActions}
-            {/* Modal centralizado, a partir de 640 px: o X no canto superior direito da tela (20 px do topo e 32 px da
-                direita), em branco sobre o fundo escuro. Continua dentro do diálogo, para o foco e o clique, e a posição sai
-                da caixa centralizada: ela começa em 50% da tela menos metade da própria largura e altura. No celular, na
-                gaveta e na tela cheia, ele fica no cabeçalho, na cor dos ícones. */}
-            {dismissible && <Button type="button" variant="ghost" size="icon-sm" className={cn(closeButtonClass, placement === 'center' && 'sm:absolute sm:top-[calc(1.25rem-50vh+50%)] sm:left-[calc(50vw+50%-4rem)] sm:text-white sm:hover:text-white/80')} data-icon-size="lg" aria-label="Fechar" onClick={() => void close('close-button')}><XIcon className="size-6!" /></Button>}
+            {/* O X fica no cabeçalho, no canto superior direito, depois das ações, na cor dos ícones, em todos os formatos. */}
+            {dismissible && <Button type="button" variant="ghost" size="icon-sm" className={closeButtonClass} data-icon-size="lg" aria-label="Fechar" onClick={() => void close('close-button')}><XIcon className="size-6!" /></Button>}
           </div>
         </Header>
         <div ref={body} tabIndex={-1} data-slot="modal-body" className={cn('min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-4 outline-none sm:p-6 [overflow-wrap:anywhere] [&>*]:min-w-0 [&>*]:max-w-full', unpadded && 'p-0 sm:p-0')}>

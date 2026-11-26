@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 /**
  * Escala de pesos da identidade visual (docs/identidade-visual): 400 no corpo, nos títulos, nos links e nos nomes das
  * listas, 500 nas legendas, no item atual do menu do Portal, nos títulos de atividade, no número do processo e nos badges e
- * 600 nos destaques, números grandes, cabeçalhos de tabela e em todos os botões, todos na Amazon Ember, também
- * no mural de notícias das telas de acesso. Os botões, filtros e alternâncias ficam em 600 (com 12 px) pelas regras
- * globais de styles/global.css, inclusive os com fundo, sem exceção de 700.
+ * 600 nos destaques, números grandes e cabeçalhos de tabela, todos na Amazon Ember, também no mural de notícias das
+ * telas de acesso. Os botões, filtros e alternâncias ficam no Medium (500, sem contorno desde
+ * 26/11/2026, com 12 px) pelas regras globais de styles/global.css, inclusive os com fundo, sem exceção de 700.
  */
 const sources: Record<string, string> = {
   ...import.meta.glob<string>(['/src/**/*.{ts,tsx,css}', '!/src/**/*.test.{ts,tsx}'], { query: '?raw', import: 'default', eager: true }),
@@ -22,7 +22,7 @@ const FORBIDDEN = [
 
 /**
  * Componentes que viram `[data-slot='button']`, a quem as regras de styles/global.css (fora das camadas do Tailwind) dão
- * 600 a todos os botões: `font-medium` ou `font-semibold` na própria tag não chegam à tela
+ * o peso de todos os botões (o Medium com contorno): `font-medium` ou `font-semibold` na própria tag não chegam à tela
  * sem o `!`. As colunas ordenáveis (`data-table-sort`) recebem o 600 do cabeçalho de outra regra global.
  */
 const BUTTON_TAG = /<(?:Button|ShadButton|ShadcnButton|AppButton|ActionButton|IconButton|CalendarDayButton)\b/g;
@@ -58,7 +58,7 @@ describe('pesos de fonte', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('não declara em botão um peso que a regra global de 600 anularia', () => {
+  it('não declara em botão um peso que a regra global dos botões anularia', () => {
     const tags: { file: string; line: number; tag: string }[] = [];
     for (const [file, text] of Object.entries(sources)) {
       if (!file.endsWith('.tsx')) continue;

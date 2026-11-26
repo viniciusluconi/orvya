@@ -134,7 +134,6 @@
     pointer-events: none;
     animation: activity-row-exit 450ms ease-in both;
   }
-  .activity-priority-pulse { animation: activity-priority-pulse 320ms ease-out; }
   .activity-reopening [data-activity-completion] {
     animation: activity-check-out 400ms ease-in-out both;
   }
@@ -173,10 +172,6 @@
   from { transform: scale(0.65); opacity: 0.4; }
   65% { transform: scale(1.15); opacity: 1; }
   to { transform: scale(1); opacity: 1; }
-}
-@keyframes activity-priority-pulse {
-  from, to { transform: scale(1); }
-  45% { transform: scale(1.16); }
 }
 @keyframes activity-check-out {
   from { transform: scale(1); color: var(--success); }
@@ -429,24 +424,63 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
 }
 
 
-/* Ícone e texto mantêm o mesmo espaçamento em todos os botões do app, e todos ficam com texto de 12 px em semibold
-   (600), inclusive os de texto (link e ghost), os filtros, as alternâncias (Toggle e ToggleGroup) e as opções de grupos
+/* Ícone e texto mantêm o mesmo espaçamento em todos os botões do app, e todos ficam com texto de 12 px no Medium (500,
+   sem contorno desde 26/11/2026). Vale também para os de texto (link e ghost), os filtros, as alternâncias (Toggle e ToggleGroup) e as opções de grupos
    (página atual, mês). Os links dentro de frases e listas (`size="inline"`) seguem o tamanho e o peso do texto em volta.
    Os gatilhos de menu, popover e dica do Radix trocam o `data-slot` do botão pelo deles: a classe `group/button` da base
    do Button os mantém nestas regras. */
-:is([data-slot='button'], .group\/button, [data-slot='toggle'], [data-slot='toggle-group-item']) { column-gap: 4px; font-size: 0.75rem; font-weight: 600; }
+:is([data-slot='button'], .group\/button, [data-slot='toggle'], [data-slot='toggle-group-item']) { column-gap: 4px; font-size: 0.75rem; font-weight: 500; }
 :is([data-slot='button'], .group\/button)[data-size='inline'] { font-size: inherit; font-weight: inherit; }
-/* Botões com fundo (primário, outline, secundário, filtro e destrutivo) e o "Cancelar" dos modais, como no Astrea: 12 px em
-   semibold (600), caixa alta e 0,7 px entre as letras, em todos os tamanhos com texto. Opções que
+/* Texto dos botões levemente esticado só na altura (6%, desde 26/11/2026), a partir do centro: o botão, a largura do
+   texto e o alinhamento não mudam. O `span` vem do Button (shadcn/button.tsx). */
+[data-slot='button-label'] { display: inline-block; transform: scaleY(1.06); }
+/* Botões com fundo (primário, outline, secundário, filtro e destrutivo) e o "Cancelar" dos modais, como no Astrea: 12 px no
+   Medium (500), caixa alta e 0,7 px entre as letras, em todos os tamanhos com texto. Opções que
    marcam um estado dentro de um grupo (página atual, mês escolhido, alternâncias com `aria-pressed`) seguem o texto
    das opções vizinhas. Os gatilhos de menu, popover e dica do Radix trocam o `data-slot` do botão pelo deles: a classe
    `group/button` da base do Button continua identificando o botão. */
 :is([data-slot='button'], .group\/button):is([data-variant='default'], [data-variant='outline'], [data-variant='secondary'], [data-variant='filter'], [data-variant='destructive'], [data-variant='cancel']):not([data-size^='icon'], [data-size='inline'], [aria-pressed], [aria-current]) {
   font-size: 0.75rem;
   line-height: 1;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: 0.04375rem;
   text-transform: uppercase;
+}
+/* Rodapé dos modais, das gavetas e das confirmações (desde 26/11/2026): todos os botões só em texto, sem fundo, com a
+   mesma tipografia dos botões com fundo (12 px no Medium, caixa alta e 0,7 px entre as letras, regra acima), como o
+   "Cancelar". A ação principal fica no azul dos links, as neutras no cinza 600 (o hover vai para a cor do texto) e as
+   destrutivas e todos os "Excluir…" (`data-delete`, marcado pelo Button) em vermelho, com o hover num vermelho um pouco
+   mais claro. Sem fundo, os botões não têm padding lateral (só o texto, alinhado às bordas do conteúdo do modal) e ficam a
+   24 px um do outro, no rodapé e nas barras de ações dentro dele. Vale também, em todo o app, para os grupos de botões
+   com um "Cancelar" em texto (painel de filtros, edições nas páginas, popovers) e para os marcados com
+   `data-text-actions` (o "Aplicar" do calendário com horário), desde 26/11/2026. */
+:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']),
+:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) > div,
+:is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) {
+  column-gap: 1.5rem;
+}
+:is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button)):is([data-variant='default'], [data-variant='outline'], [data-variant='secondary'], [data-variant='filter'], [data-variant='destructive']) {
+  background: transparent;
+  box-shadow: none;
+}
+:is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button))[data-variant='default'] {
+  color: var(--primary-text);
+}
+:is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button)):is([data-variant='outline'], [data-variant='secondary'], [data-variant='filter']) {
+  color: var(--secondary-foreground);
+}
+:is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button)):is([data-variant='default'], [data-variant='outline'], [data-variant='secondary'], [data-variant='filter'], [data-variant='destructive'], [data-variant='cancel']):not([data-size^='icon'], [data-size='inline']) {
+  padding-inline: 0;
+}
+:is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button)):is([data-variant='outline'], [data-variant='secondary'], [data-variant='filter']):not([data-delete]):is(:hover, [aria-expanded='true']):not(:disabled, [aria-disabled='true']) {
+  color: var(--foreground);
+}
+:is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button)):is([data-variant='destructive'], [data-delete]) {
+  color: var(--identity-danger);
+}
+:is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button)):is([data-variant='destructive'], [data-delete]):is(:hover, [aria-expanded='true']):not(:disabled, [aria-disabled='true']) {
+  color: color-mix(in oklch, var(--identity-danger), var(--background) 25%);
+  opacity: 1;
 }
 /* Itens do menu lateral (e do menu secundário) em 400 de verdade, com o arquivo Regular da família própria do menu
    (styles/fonts/amazon-ember.css); no resto do app o 400 desenha com a Light. */
@@ -490,6 +524,22 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
 /* Chevrons usam apenas o gap do botão, sem margem extra ou automática, também nos gatilhos de menu e popover. */
 :is([data-slot='button'], .group\/button) > :is([data-symbol='angle-down'], [data-symbol='angle-up'], [data-symbol='angle-left'], [data-symbol='angle-right']) {
   margin-inline: 0;
+}
+/* Setas de menu (para baixo e para cima) dos botões com texto (Filtrar, Adicionar, gatilhos de menu e popover), em todos
+   os tamanhos: 25 px, como a seta do botão da pessoa no cabeçalho (ShellUser). A margem de −3,5 px desconta o respiro
+   do desenho só depois da seta; antes dela, sem margem, o espaço até o texto fica com cerca de 8 px (desde 26/11/2026).
+   Os botões só de ícone e os `size="inline"` ficam como estão. */
+:is([data-slot='button'], .group\/button):not([data-size^='icon'], [data-size='inline']) > :is([data-symbol='angle-down'], [data-symbol='angle-up']) {
+  width: 25px;
+  height: 25px;
+  margin-inline: 0 -3.5px;
+}
+/* No botão Filtrar, a seta fica com 16 px, sem a margem negativa, e 2 px a mais antes dela: os mesmos cerca de 8 px até o
+   texto (desde 26/11/2026). */
+:is([data-slot='button'], .group\/button)[data-variant='filter'] > :is([data-symbol='angle-down'], [data-symbol='angle-up']) {
+  width: 16px;
+  height: 16px;
+  margin-inline: 2px 0;
 }
 
 
