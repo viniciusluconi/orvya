@@ -1,4 +1,4 @@
-import { Banner, Button, Icon, IconButton, Spinner, useToast } from '@orvya/ui';
+import { Banner, Button, Icon, IconButton, useToast } from '@orvya/ui';
 import { errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { type AiAnalysis, type AiKind, type CaseLawFlag, costText, credits, useAiCredits, useAiCreditsEnabled, useAiFeedback } from './api';
@@ -34,11 +34,56 @@ export function AiCreditsHint({ kinds }: { kinds: AiKind[] }) {
   );
 }
 
-export function AiPending() {
+/**
+ * A IA trabalhando, igual em todo o app: contorno em degradê da IA (`.ai-outline`), o ícone `sparkles` pulsando sobre um
+ * halo, o texto em degradê com brilho que passa e três linhas que se preenchem (`.ai-thinking`, styles/shadcn.css).
+ * `label` diz o que está sendo feito ("Lendo o documento com IA"). Parado com `prefers-reduced-motion`.
+ */
+export function AiPending({ label = 'Analisando com IA' }: { label?: string }) {
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" role="status">
-      <Spinner compact label="Analisando com IA…" />
-      <span>Costuma levar de alguns segundos a um minuto.</span>
+    <div className="ai-outline ai-thinking rounded-lg p-4" role="status" aria-live="polite" data-ai-pending>
+      <div className="flex items-center gap-3">
+        <span className="ai-thinking__orb" aria-hidden>
+          <Icon name="sparkles" size="md" gradient="ai" />
+        </span>
+        <div className="min-w-0">
+          <p className="m-0 text-sm font-semibold"><span className="ai-thinking__text">{label}…</span></p>
+          <p className="m-0 text-xs text-muted-foreground">Costuma levar de alguns segundos a um minuto.</p>
+        </div>
+      </div>
+      <div className="ai-thinking__lines mt-3" aria-hidden>
+        <span />
+        <span />
+        <span />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Pergunta antes de começar uma análise aberta por um botão de lista (leitura e revisão de documento): o que a IA vai
+ * fazer, o custo em créditos (quando a cobrança está ligada) e os botões. Nada é enviado à IA antes de "Começar".
+ */
+export function AiConfirm({ title, intro, kinds, startLabel, starting, onStart, onCancel }: {
+  title: string; intro: string; kinds: AiKind[]; startLabel: string; starting?: boolean; onStart: () => void; onCancel: () => void;
+}) {
+  return (
+    <div className="ai-outline rounded-lg p-4" data-ai-confirm>
+      <div className="flex items-start gap-3">
+        <span className="ai-thinking__orb ai-thinking__orb--still" aria-hidden>
+          <Icon name="sparkles" size="md" gradient="ai" />
+        </span>
+        <div className="stack-sm min-w-0">
+          <p className="m-0 font-semibold">{title}</p>
+          <p className="m-0 text-sm text-muted-foreground">{intro}</p>
+          <p className="m-0 text-sm text-muted-foreground">Costuma levar de alguns segundos a um minuto, e você pode fechar o painel enquanto isso.</p>
+          <AiCreditsHint kinds={kinds} />
+          <div className="flex flex-wrap gap-2 pt-1">
+            <Button icon={<Icon name="sparkles" />} loading={starting} onClick={onStart}>{startLabel}</Button>
+            <Button variant="outline" disabled={starting} onClick={onCancel}>Cancelar</Button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

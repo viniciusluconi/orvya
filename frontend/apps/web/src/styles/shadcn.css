@@ -1,4 +1,4 @@
-/* Preset shadcn b1ZzrZtU8 com os ícones do pacote Light do Orvya e a identidade visual Orvya v1.0 na Amazon Ember. */
+/* Preset shadcn b1ZzrZtU8 com os ícones do Fluent UI System Icons (Microsoft) e a identidade visual Orvya v1.0 na Amazon Ember. */
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/preflight.css' layer(base);
@@ -662,7 +662,80 @@
 }
 
 /*
- * Super Admin: menu lateral em Marinho, com o logo SuperAdmin empilhado em azul primário e selo em Céu. Os papéis
+ * A IA trabalhando (`AiPending` e `AiConfirm`, modules/aiAnalysis/AiParts.tsx), igual em todo o app: fundo com um toque
+ * do roxo, o ícone sobre um halo que pulsa, o texto em degradê com um brilho que passa e três linhas que se preenchem em
+ * sequência. Com `prefers-reduced-motion`, tudo fica parado (o texto e o degradê continuam).
+ */
+@layer components {
+  .ai-thinking {
+    background: linear-gradient(120deg, color-mix(in srgb, var(--ai-violet) 7%, transparent), color-mix(in srgb, var(--ai-blue) 5%, transparent));
+  }
+  .ai-thinking__orb {
+    position: relative;
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 9999px;
+    background: color-mix(in srgb, var(--ai-violet) 10%, var(--card));
+  }
+  .ai-thinking__orb::before {
+    content: '';
+    position: absolute;
+    inset: -3px;
+    border-radius: inherit;
+    background: conic-gradient(from 0deg, var(--ai-violet), var(--ai-blue), transparent 70%, var(--ai-violet));
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), black calc(100% - 1px));
+    mask: radial-gradient(farthest-side, transparent calc(100% - 2px), black calc(100% - 1px));
+    animation: ai-orbit 1.6s linear infinite;
+  }
+  .ai-thinking__orb > [data-slot='icon'] {
+    animation: ai-twinkle 1.6s ease-in-out infinite;
+  }
+  .ai-thinking__orb--still::before {
+    animation: none;
+    background: linear-gradient(135deg, var(--ai-violet), var(--ai-blue));
+  }
+  .ai-thinking__orb--still > [data-slot='icon'] {
+    animation: none;
+  }
+  .ai-thinking__text {
+    background: linear-gradient(90deg, var(--ai-violet) 0%, var(--ai-blue) 40%, color-mix(in srgb, var(--ai-blue) 30%, white) 50%, var(--ai-blue) 60%, var(--ai-violet) 100%);
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: ai-shine 2.4s linear infinite;
+  }
+  .ai-thinking__lines {
+    display: grid;
+    gap: 6px;
+  }
+  .ai-thinking__lines > span {
+    display: block;
+    height: 6px;
+    border-radius: 9999px;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--ai-violet) 35%, transparent), color-mix(in srgb, var(--ai-blue) 35%, transparent)) no-repeat left / 0% 100%, color-mix(in srgb, var(--ai-violet) 8%, transparent);
+    animation: ai-fill 2.4s ease-in-out infinite;
+  }
+  .ai-thinking__lines > span:nth-child(2) { width: 85%; animation-delay: 0.3s; }
+  .ai-thinking__lines > span:nth-child(3) { width: 60%; animation-delay: 0.6s; }
+  @media (prefers-reduced-motion: reduce) {
+    .ai-thinking__orb::before, .ai-thinking__orb > [data-slot='icon'], .ai-thinking__text, .ai-thinking__lines > span { animation: none; }
+    .ai-thinking__lines > span { background-size: 100% 100%; }
+  }
+  @media (forced-colors: active) {
+    .ai-thinking__text { color: CanvasText; background: none; }
+  }
+}
+@keyframes ai-orbit { to { transform: rotate(360deg); } }
+@keyframes ai-twinkle { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.82); opacity: 0.7; } }
+@keyframes ai-shine { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@keyframes ai-fill { 0% { background-size: 0% 100%; } 60%, 100% { background-size: 100% 100%; } }
+
+/*
+ * Super Admin: menu lateral em Marinho, com o logo SuperAdmin empilhado todo em branco (SuperAdminShell). Os papéis
  * abaixo não alteram o aplicativo; o menu do shadcn só os usa com o shell do painel montado (`data-shell="superadmin"`
  * no <html>), inclusive na gaveta do celular, que é renderizada fora do shell. Valem para os temas claro e escuro.
  */

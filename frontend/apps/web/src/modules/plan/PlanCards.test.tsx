@@ -45,3 +45,12 @@ it('encerra a oferta em uma vitrine já aberta e preserva o selo do plano atual'
   expect(screen.queryByText(/^De/)).toBeNull();
   expect(screen.getByText('Plano atual')).toBeTruthy();
 });
+it('destaca a Análise com IA no roxo da IA só quando o plano a inclui, sem repetir a linha da descrição', () => {
+  const view = render(<PlanCards plans={[{ ...plan, description: 'Análise com IA\nSuporte por chat' }, { ...plan, id: 'sem-ia', code: 'SEM_IA', name: 'Sem IA', description: 'Suporte por chat', features: { aiAnalysis: false } }]} cycle="MONTHLY" />, { wrapper });
+  const lines = view.container.querySelectorAll('[data-plan-ai]');
+  expect(lines).toHaveLength(1);
+  expect(lines[0].className).toContain('ai-outline');
+  expect(lines[0].querySelector('[data-symbol="sparkles"]')).not.toBeNull();
+  expect(screen.getAllByText('Análise com IA')).toHaveLength(1);
+  expect(screen.getAllByText('Suporte por chat')).toHaveLength(2);
+});

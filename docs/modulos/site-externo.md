@@ -64,6 +64,19 @@ Entradas do site no app, que não mudam sem combinar com o site: `/signup?plan=<
 de clique e os códigos `parceiro`, `indicacao` e `cupom`, de `@orvya/shared` › origin, lida por `captureOrigin`) e `/sair?volta=<endereço do site>` (encerra a sessão e volta só
 para o domínio do site ou um caminho local).
 
+## O que o site descreve do app
+
+As páginas de recurso e os artigos da central descrevem as telas do app. Ao mudar rótulos, botões ou regras de um
+módulo, revise os textos do site daquele módulo. A [análise com IA](analise-ia.md#no-site-e-na-central-de-ajuda) tem
+página própria (`/recursos/analise-com-ia`), seção na página inicial e categoria na central (`/ajuda/analise-com-ia`)
+desde 26/11/2026.
+
+As funções dos cartões e da tabela de Planos do site são uma cópia de
+`frontend/packages/shared/src/planFunctions.ts` (a lista de Super Admin › Planos › Funções); a marcação de cada plano
+vem ao vivo de `plans[].features`. Ao tirar ou incluir uma função aqui, atualize a cópia do site com
+`node scripts/site/funcoes-do-app.mjs <este arquivo>` (a partir de `frontend/` no código do site) e publique um novo
+build. Em 26/11/2026 saiu o CRM (Kanban) e entrou a Análise com IA.
+
 ## Links do app para o site
 
 - Frontend: `frontend/apps/web/src/lib/siteLinks.ts`, com `SITE_ORIGIN` lido de `VITE_SITE_ORIGIN` no build da imagem

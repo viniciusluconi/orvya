@@ -22,7 +22,13 @@ antes de agir. Não é o assistente Otto removido: não há chat no site nem sup
 
 Regras comuns:
 
-- A análise só roda quando alguém pede. A tela mostra "Analisando com IA…" e consulta o resultado a cada 2 s.
+- A análise só roda quando alguém pede. Enquanto ela roda, a tela mostra o carregamento próprio da IA (`AiPending` em
+  `modules/aiAnalysis/AiParts.tsx`, estilos `.ai-thinking` em `styles/shadcn.css`): contorno em degradê, ícone `sparkles`
+  pulsando num halo que gira, o que está sendo feito ("Lendo o documento com IA…", "Resumindo o processo com IA…") em
+  degradê com brilho e três linhas que se preenchem, parado com `prefers-reduced-motion`. O resultado é consultado a cada 2 s.
+- Leitura e revisão de documento: os botões da lista abrem o painel lateral, que pergunta antes de começar (`AiConfirm`,
+  com o custo em créditos quando a cobrança está ligada); nada vai à IA sem o clique em "Começar leitura" ou "Começar
+  revisão". A análise pronta abre direto.
 - O mesmo item, sem mudança, devolve a análise pronta, sem nova chamada ao modelo. **Refazer** pede outra. Quando o
   item muda depois da análise (andamento novo, texto editado), a tela avisa e oferece **Atualizar análise**.
 - Toda análise mostra o aviso "Gerado por IA (modelo), pode conter erros: confira no texto original" e tem a avaliação
@@ -165,6 +171,26 @@ tirar ficam na auditoria (`aiAnalysis.publish`, `aiAnalysis.clientText`, `aiAnal
 3. Conferir um lote de publicações reais (prazo e ato) e de documentos antes de trocar o modelo de alguma tarefa.
 4. Decidir preço e créditos por plano (decisão do dono). A cobrança por créditos está pronta e desligada: ver
    [créditos da análise com IA](creditos-ia.md).
+
+## No site e na central de ajuda
+
+O site (fora deste repositório, [site e central de ajuda](site-externo.md)) apresenta a análise com IA desde 26/11/2026 (publicado às 12:02 UTC):
+
+- **Página do recurso** em `orvya.net/recursos/analise-com-ia` e **seção na página inicial**, logo depois do tour do
+  produto. Os textos dizem só o que as tarefas acima fazem, sem número de ganho de tempo, preço ou créditos com valor, e
+  repetem as garantias desta página: só roda a pedido, nada é criado sem revisão, o vencimento é calculado pelo Orvya,
+  a jurisprudência vem só de `jus.br` e `planalto.gov.br` e o segredo de justiça fica de fora.
+- **Ilustração em HTML e CSS** (sem captura de tela), com dados fictícios: o chip **Analisar com IA** no degradê do roxo
+  (`--identity-ai-violet`, #7C3AED) ao Azul Profundo e o resultado da publicação, do resumo do processo, da leitura de
+  documento e da minuta.
+- **Central de ajuda:** categoria Análise com IA (`orvya.net/ajuda/analise-com-ia`), com "Usar a análise com IA" (onde
+  fica cada botão e o que cada tarefa devolve) e "Ligar a análise com IA no escritório" (a chave do administrador, o que
+  vai para a IA, segredo de justiça, cliente sem IA e créditos).
+- Mudou um rótulo, um botão ou uma regra desta página? Revise também esses textos (`frontend/src/site/content/features.ts`,
+  `components/AiPreview.tsx` e `help/artigos/analise-com-ia/` no código do site).
+- Desde 26/11/2026 (12:51 UTC), a **Análise com IA** aparece nos cartões e na tabela dos planos do site e a página diz
+  em quais planos ela está, pela marcação `aiAnalysis` de cada plano. A pergunta sobre créditos foi publicada com o OK
+  do dono; se a cobrança por créditos deixar de valer para todos, tire-a da página.
 
 ## Próximos passos
 

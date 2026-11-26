@@ -73,7 +73,7 @@ export function MovementExplainModal({ movement, onClose }: { movement: { id: st
         <AiCreditsHint kinds={['MOVEMENT_CLIENT']} />
       </div>
     );
-  else if (isPending(a)) body = <AiPending />;
+  else if (isPending(a)) body = <AiPending label="Explicando o andamento com IA" />;
   else if (a.status === 'FAILED') body = <AiFailed analysis={a} onRetry={() => run(true)} retrying={request.isPending} />;
   else
     body = (

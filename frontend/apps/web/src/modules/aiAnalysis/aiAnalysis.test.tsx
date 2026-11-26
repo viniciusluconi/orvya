@@ -6,6 +6,8 @@ import type { ReactNode } from 'react';
 import { FeedbackProvider } from '@orvya/ui';
 import { api } from '@/lib/api';
 import { aiReadable, type AiAnalysis, type MatterAiResult, type MovementAiResult } from './api';
+import { AiPending } from './AiParts';
+import { DocumentAiModal } from './DocumentAiModal';
 import { DraftModal } from './DraftModal';
 import { MatterAiSummaryCard } from './MatterAiSummaryCard';
 import { MovementExplainModal } from './MovementExplainModal';
@@ -93,6 +95,40 @@ describe('análise com IA', () => {
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Petição do autor' }));
     fireEvent.click(screen.getByRole('button', { name: 'Gerar minuta' }));
     await waitFor(() => expect(post).toHaveBeenCalledWith('/ai-analyses', { kind: 'DRAFT', id: 'm1', refresh: true, options: { type: 'REPLICA', instructions: 'Rebater a negativa da dívida.', documentIds: ['d1'], templateId: null } }));
+  });
+
+  it('a leitura do documento abre o painel e só começa depois da confirmação', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({ analysis: null } as never);
+    const post = vi.spyOn(api, 'post').mockResolvedValue(analysis('DOCUMENT', null, { status: 'QUEUED' }) as never);
+    const onClose = vi.fn();
+    wrap(<DocumentAiModal document={{ id: 'd1', description: 'Contrato de locação' }} onClose={onClose} />);
+    const drawer = await screen.findByRole('dialog', { name: 'Leitura com IA' });
+    expect(await within(drawer).findByText('Começar a leitura com IA?')).toBeTruthy();
+    expect(post).not.toHaveBeenCalled();
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Começar leitura' }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/ai-analyses', { kind: 'DOCUMENT', id: 'd1', refresh: false }));
+    const status = await within(drawer).findByRole('status');
+    expect(status.getAttribute('data-ai-pending')).not.toBeNull();
+    expect(within(status).getByText('Lendo o documento com IA…')).toBeTruthy();
+  });
+
+  it('cancelar a confirmação fecha o painel sem pedir a análise', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({ analysis: null } as never);
+    const post = vi.spyOn(api, 'post');
+    const onClose = vi.fn();
+    wrap(<DocumentAiModal document={{ id: 'd1', description: 'Petição inicial' }} kind="DOCUMENT_REVIEW" onClose={onClose} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancelar' }));
+    expect(onClose).toHaveBeenCalled();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('o carregamento da IA tem o desenho próprio e diz o que está sendo feito', () => {
+    wrap(<AiPending label="Resumindo o processo com IA" />);
+    const status = screen.getByRole('status');
+    expect(status.className).toContain('ai-outline');
+    expect(status.className).toContain('ai-thinking');
+    expect(status.querySelector('[data-symbol="sparkles"]')).not.toBeNull();
+    expect(screen.getByText('Resumindo o processo com IA…')).toBeTruthy();
   });
 
   it('lê com IA só os formatos que o servidor aceita', () => {

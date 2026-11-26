@@ -58,7 +58,7 @@ export function CaseLawModal({ matterId, onClose }: { matterId: string; onClose:
       </div>
     );
   else if (!a) body = null;
-  else if (isPending(a)) body = <AiPending />;
+  else if (isPending(a)) body = <AiPending label="Pesquisando a jurisprudência com IA" />;
   else if (a.status === 'FAILED') body = <AiFailed analysis={a} onRetry={again} />;
   else if (a.result) {
     const r = a.result;

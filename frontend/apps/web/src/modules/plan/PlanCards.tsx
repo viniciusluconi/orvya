@@ -4,7 +4,7 @@ import { Card as PlanCard, CardContent, CardFooter, CardHeader } from '@orvya/ui
 import type { ReactNode } from 'react';
 import { Badge, Icon } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
-import { ADDON_LABEL, formatBRL } from '@orvya/shared';
+import { ADDON_LABEL, PLAN_FUNCTIONS, formatBRL, planIncludes } from '@orvya/shared';
 
 // Cards de planos ("Escolha o seu plano" — doc 01 §3.21 / doc 05 §4.5). Usado no app e na pré-visualização do Super Admin.
 
@@ -58,6 +58,25 @@ export function limitLines(p: PlanCardData): string[] {
       : 'Sem busca de publicações',
   ];
   return lines;
+}
+
+/** Função da Análise com IA (Super Admin › Planos › Funções): o plano que a inclui ganha a linha em destaque no card. */
+const AI_FUNCTION = PLAN_FUNCTIONS.find((fn) => fn.key === 'aiAnalysis');
+/** A mesma linha escrita na descrição do plano não se repete abaixo do destaque. */
+const AI_LINE = /an[aá]lise com ia/i;
+
+/**
+ * "Análise com IA" em destaque, no roxo da IA (o contorno em degradê do `ActionChip` no tom `ai`, o ícone `sparkles` e
+ * o texto do roxo ao azul), como o chip "Analisar com IA" das telas. Só aparece se o plano incluir a função.
+ */
+export function PlanAiLine({ features }: { features?: Record<string, boolean> }) {
+  if (!AI_FUNCTION || !planIncludes(features, AI_FUNCTION)) return null;
+  return (
+    <li data-plan-ai className="ai-outline flex items-start gap-2.5 rounded-md px-2.5 py-2 leading-5">
+      <Icon name="sparkles" size="sm" gradient="ai" aria-hidden className="mt-0.5 shrink-0" />
+      <span className="bg-linear-to-r from-ai-violet to-ai-blue bg-clip-text font-semibold text-transparent forced-colors:bg-none forced-colors:text-[CanvasText]">{AI_FUNCTION.label}</span>
+    </li>
+  );
 }
 
 export function PlanCards({
@@ -156,7 +175,7 @@ export function PlanCards({
                       ...(p.description ?? '')
                         .split('\n')
                         .map((l) => l.trim())
-                        .filter(Boolean),
+                        .filter((l) => !!l && !(AI_FUNCTION && planIncludes(p.features, AI_FUNCTION) && AI_LINE.test(l))),
                     ].map((line, i) => (
                       <li key={`${i}-${line}`} className="flex items-start gap-2.5 leading-5">
                         <Icon
@@ -168,6 +187,7 @@ export function PlanCards({
                         <span>{line}</span>
                       </li>
                     ))}
+                    <PlanAiLine features={p.features} />
                   </ul>
                 </div>
                 {p.addons.length > 0 && (

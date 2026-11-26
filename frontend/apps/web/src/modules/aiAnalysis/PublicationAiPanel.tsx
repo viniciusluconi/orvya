@@ -39,7 +39,7 @@ export function PublicationAiPanel({ publicationId, canAssign, onAssign }: { pub
         <AiCreditsHint kinds={['PUBLICATION']} />
       </div>
     );
-  else if (isPending(a)) body = <AiPending />;
+  else if (isPending(a)) body = <AiPending label="Analisando a publicação com IA" />;
   else if (a.status === 'FAILED') body = <AiFailed analysis={a} onRetry={() => run(true)} retrying={request.isPending} />;
   else if (a.result) {
     const r = a.result;
@@ -92,7 +92,7 @@ export function PublicationAiPanel({ publicationId, canAssign, onAssign }: { pub
   }
 
   return (
-    <section aria-label="Análise com IA da publicação" className="min-w-0 rounded-md border border-border bg-muted/40 p-3 [overflow-wrap:anywhere]">
+    <section aria-label="Análise com IA da publicação" className={a && isPending(a) ? 'min-w-0' : 'min-w-0 rounded-md border border-border bg-muted/40 p-3 [overflow-wrap:anywhere]'}>
       {body}
     </section>
   );

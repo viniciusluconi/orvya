@@ -55,7 +55,7 @@ function MatterAiSummaryModal({ matterId, analysis: a, refreshing, onRefresh, on
   const done = a?.status === 'DONE' && a.result ? a : null;
 
   let body;
-  if (!a || isPending(a)) body = <AiPending />;
+  if (!a || isPending(a)) body = <AiPending label="Resumindo o processo com IA" />;
   else if (a.status === 'FAILED') body = <AiFailed analysis={a} onRetry={onRefresh} retrying={refreshing} />;
   else if (done) {
     const r = done.result!;
