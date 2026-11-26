@@ -8,7 +8,7 @@ const session = {
   tenant: { id: 'ui-office', name: 'Escritório', status: 'ACTIVE', readOnly: false, subscriptionStatus: 'ACTIVE', trialEndsAt: null, trialDaysLeft: null },
   membership: { userId: 'ui-user', profile: 'COORDINATOR', isAdmin: true, canAccessFinancial: true, canAccessHonoraries: true, teamIds: [] },
   memberships: [], impersonation: null, plan: null, features: {},
-  preferences: { timezone: 'America/Sao_Paulo', notificationPrefs: {}, widgetsConfig: {}, helpTipsSeen: [], onboardingState: {}, icalToken: '' },
+  preferences: { timezone: 'America/Sao_Paulo', notificationPrefs: {}, widgetsConfig: {}, icalToken: '' },
 };
 const now = '2026-11-07T12:00:00Z';
 const result = (row: object) => ({ items: [row], total: 1, totalAll: 1, nextCursor: null, offset: 0, limit: 30 });

@@ -6,8 +6,8 @@
  *   global vale como interruptor geral e o plano pode tirar o módulo dos escritórios dele (marcação `false`).
  * - `entitlement`: direito do próprio plano (sem chave global); sem marcação, vale `defaultIncluded`.
  *
- * Ficam de fora o onboarding (dicas, não é função vendida) e as chaves que o aplicativo não consulta hoje (portal do
- * cliente e faturamento); as marcações delas que já existirem no plano são preservadas ao salvar.
+ * Ficam de fora as chaves que o aplicativo não consulta hoje (portal do cliente e faturamento); as marcações delas que
+ * já existirem no plano são preservadas ao salvar.
  */
 export type PlanFunctionKind = 'module' | 'entitlement';
 

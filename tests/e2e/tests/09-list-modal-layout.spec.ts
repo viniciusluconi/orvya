@@ -20,7 +20,7 @@ const me = {
   tenant: { id: 'ui-tenant', name: 'Escritório', status: 'ACTIVE', readOnly: false, subscriptionStatus: 'ACTIVE', trialEndsAt: null, trialDaysLeft: null },
   membership: { userId: 'ui-user', profile: 'COORDINATOR', isAdmin: true, canAccessFinancial: true, canAccessHonoraries: true, teamIds: [] },
   memberships: [], impersonation: null, plan: null, features: {},
-  preferences: { timezone: 'America/Sao_Paulo', notificationPrefs: {}, widgetsConfig: {}, helpTipsSeen: ['contacts', 'matters', 'invite-colleagues'], onboardingState: { v2: { 'ui-tenant': { workspace: { __hidden: '2026-10-29' }, calendar: { __hidden: '2026-10-29' } } } }, icalToken: '' },
+  preferences: { timezone: 'America/Sao_Paulo', notificationPrefs: {}, widgetsConfig: {}, icalToken: '' },
 };
 
 for (const width of [390, 1366]) {

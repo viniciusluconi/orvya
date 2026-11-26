@@ -7,7 +7,7 @@ const me = {
   tenant: { id: 'tenant', name: 'Escritório', status: 'ACTIVE', readOnly: false, subscriptionStatus: 'ACTIVE', trialEndsAt: null, trialDaysLeft: null },
   membership: { userId: 'user', profile: 'COORDINATOR', isAdmin: true, canAccessFinancial: true, canAccessHonoraries: true, teamIds: [] },
   memberships: [], impersonation: null, plan: null, features: {},
-  preferences: { timezone: 'America/Sao_Paulo', notificationPrefs: {}, widgetsConfig: {}, helpTipsSeen: [], onboardingState: {}, icalToken: '' },
+  preferences: { timezone: 'America/Sao_Paulo', notificationPrefs: {}, widgetsConfig: {}, icalToken: '' },
 };
 const fullText = `Audiência agendada para 20/12/2026 às 14h30.\n${'Detalhes do andamento recebido pelo monitoramento. '.repeat(60)}\nÚltima linha do texto integral.`;
 

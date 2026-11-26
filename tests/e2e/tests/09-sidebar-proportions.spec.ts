@@ -21,8 +21,7 @@ const session = (kind: 'office' | 'admin') => ({
   features: { workflows: true, publications: true },
   preferences: {
     timezone: 'America/Sao_Paulo', notificationPrefs: {}, widgetsConfig: {},
-    helpTipsSeen: ['contacts', 'matters', 'invite-colleagues'],
-    onboardingState: { matters: { __hidden: '2026-10-29' } }, icalToken: '',
+    icalToken: '',
   },
 });
 

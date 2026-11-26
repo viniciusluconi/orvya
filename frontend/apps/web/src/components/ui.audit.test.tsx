@@ -1,4 +1,3 @@
-import { Coachmark } from '@orvya/ui';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
@@ -19,27 +18,6 @@ afterEach(() => {
 });
 
 describe('contratos compartilhados da interface', () => {
-  it('coachmarks não cobrem ações quando o alvo está oculto ou fora da tela', () => {
-    const target = document.createElement('div');
-    target.id = 'coach-target';
-    document.body.append(target);
-    const bounds = vi.spyOn(target, 'getBoundingClientRect').mockReturnValue(new DOMRect());
-    const { unmount } = render(
-      <Coachmark target="#coach-target" title="Dica" onDismiss={vi.fn()}>
-        Ajuda
-      </Coachmark>,
-    );
-    expect(screen.queryByRole('dialog')).toBeNull();
-    bounds.mockReturnValue(new DOMRect(10, 10, 20, 20));
-    fireEvent(window, new Event('resize'));
-    expect(screen.getByRole('dialog', { name: 'Dica' })).toBeTruthy();
-    bounds.mockReturnValue(new DOMRect(-100, 10, 20, 20));
-    fireEvent(window, new Event('resize'));
-    expect(screen.queryByRole('dialog')).toBeNull();
-    unmount();
-    target.remove();
-  });
-
   it('o filtro só publica a seleção ao aplicar e descarta o rascunho ao cancelar', () => {
     const change = vi.fn();
     render(

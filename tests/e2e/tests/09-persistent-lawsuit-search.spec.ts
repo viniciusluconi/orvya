@@ -10,7 +10,7 @@ const me = {
   tenant: { id: 'search-tenant', name: 'Escritório', status: 'ACTIVE', readOnly: false, subscriptionStatus: 'ACTIVE', trialEndsAt: null, trialDaysLeft: null },
   membership: { userId: 'search-user', profile: 'COORDINATOR', isAdmin: true, canAccessFinancial: true, canAccessHonoraries: true, teamIds: [] },
   memberships: [], impersonation: null, plan: null, features: { lawsuitSearch: true },
-  preferences: { timezone: 'America/Sao_Paulo', notificationPrefs: {}, widgetsConfig: {}, helpTipsSeen: [], onboardingState: {}, icalToken: '' },
+  preferences: { timezone: 'America/Sao_Paulo', notificationPrefs: {}, widgetsConfig: {}, icalToken: '' },
 };
 const record = (status = 'QUEUED') => ({
   id: 'saved-search', mode: 'CNJ', status, cnjNumber: CNJ.replace(/\D/g, ''), cnjFormatted: CNJ,

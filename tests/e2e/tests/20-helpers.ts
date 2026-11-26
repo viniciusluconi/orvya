@@ -47,13 +47,6 @@ export async function sessionFile(who: { email: string; password: string }) {
 /** Novo contexto + página autenticados como `who`. */
 export async function pageAs(browser: Browser, who: { email: string; password: string }) {
   const ctx = await browser.newContext({ storageState: await sessionFile(who), locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' });
-  await ctx.addInitScript((keys) => {
-    try {
-      for (const k of keys) localStorage.setItem(`orvya.tip.${k}`, '1');
-    } catch {
-      /* ignore */
-    }
-  }, TIP_KEYS);
   return ctx.newPage();
 }
 
@@ -168,24 +161,7 @@ export async function expectToastText(page: Page, text: string | RegExp) {
 
 export const today = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
 
-const TIP_KEYS = ['coach.matters', 'coach.workspace', 'coach.calendar', 'coach.publications', 'coach.documents', 'coach.contacts', 'coach.financial', 'coach.billing', 'coach.consultations', 'invite-colleagues'];
-/** `test` com dicas/coachmarks de onboarding já dispensadas (não interceptam cliques). */
-export const test = base.extend<{ noTips: void }>({
-  noTips: [
-    async ({ context }, use) => {
-      await context.addInitScript((keys) => {
-        try {
-          for (const k of keys) localStorage.setItem(`orvya.tip.${k}`, '1');
-        } catch {
-          /* ignore */
-        }
-      }, TIP_KEYS);
-      await use();
-    },
-    { auto: true },
-  ],
-});
-export { expect };
+export { base as test, expect };
 
 /** Escolhe a primeira opção do campo de busca que começa com `text`. */
 export async function pickIn(page: Page, input: ReturnType<Page['getByRole']>, text: string) {

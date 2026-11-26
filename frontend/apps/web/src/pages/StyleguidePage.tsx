@@ -4,7 +4,7 @@ import { Tooltip, COLUMN_WIDTH, ICON_SIZES, ILLUSTRATIONS, ModalActions, type Ic
 import { TabPanel } from '@orvya/ui';
 import { AddButton } from '@/components/AddButton';
 import { useState } from 'react';
-import { Icon, AddLink, Autocomplete, Avatar, BackLink, Badge, Banner, BulkBar, Button, Card, Checkbox, ChecklistWidget, Chip, CodeBlock, CodeInput, CopyButton, Counter, DateInput, DescriptionList, Dropdown, EmptyState, EntityIcon, ErrorState, FilterButton, FilterChips, FormModal, FormSection, PeriodNav, ProgressBar, SearchBox, SearchField, MultiSelectFilter, Field, FileDrop, FormRow, IconButton, Illustration, Kpi, KpiRow, MaskedInput, MiniCalendar, Modal, MoneyInput, PageHeader, RadioGroup, RepeatableRows, RichTextEditor, RowMenu, Segmented, Select, Skeleton, Spinner, StatusDot, Switch, Table, Tabs, Textarea, TextInput, useConfirm, useToast, Pagination, type AcOption, type FilterGroup, type IconName } from '@orvya/ui';
+import { Icon, AddLink, Autocomplete, Avatar, BackLink, Badge, Banner, BulkBar, Button, Card, Checkbox, Chip, CodeBlock, CodeInput, CopyButton, Counter, DateInput, DescriptionList, Dropdown, EmptyState, EntityIcon, ErrorState, FilterButton, FilterChips, FormModal, FormSection, PeriodNav, ProgressBar, SearchBox, SearchField, MultiSelectFilter, Field, FileDrop, FormRow, IconButton, Illustration, Kpi, KpiRow, MaskedInput, MiniCalendar, Modal, MoneyInput, PageHeader, RadioGroup, RepeatableRows, RichTextEditor, RowMenu, Segmented, Select, Skeleton, Spinner, StatusDot, Switch, Table, Tabs, Textarea, TextInput, useConfirm, useToast, Pagination, type AcOption, type FilterGroup, type IconName } from '@orvya/ui';
 import { Building2 } from '@orvya/ui/icons';
 
 const OPTIONS: AcOption[] = ['Mercado Bom Preço Ltda.', 'Maria Aparecida Souza', 'João Pereira Lima', 'Construtora Horizonte S.A.'].map((label, i) => ({ id: String(i), label, sublabel: i % 2 ? 'Cliente' : null }));
@@ -344,7 +344,6 @@ export default function StyleguidePage() {
           <Textarea placeholder="Digite a descrição da tarefa" />
         </Field>
       </Modal>
-      <ChecklistWidget title="Processos" steps={[ { key: 'b', label: 'Marque como importante', done: false }, { key: 'c', label: 'Busque pelo tribunal', done: false }, { key: 'd', label: 'Acesse um processo', done: true }]} footer={<AddLink onClick={() => undefined}>Convide colaboradores</AddLink>} />
     </div>
   );
 }

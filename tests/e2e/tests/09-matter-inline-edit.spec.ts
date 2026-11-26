@@ -39,8 +39,6 @@ const me = {
     timezone: 'America/Sao_Paulo',
     notificationPrefs: {},
     widgetsConfig: {},
-    helpTipsSeen: ['contacts', 'matters'],
-    onboardingState: { matters: { __hidden: '2026-10-31' } },
     icalToken: '',
   },
 };

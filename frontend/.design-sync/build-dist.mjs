@@ -112,9 +112,9 @@ export const GROUPS = {
   navigation: ['Tabs', 'TabPanel', 'Pagination', 'SecondarySidebar'],
   feedback: ['FeedbackProvider', 'Banner', 'EmptyState', 'ErrorState', 'ProgressBar', 'Spinner', 'Skeleton'],
   'data-display': ['Table', 'TableSurface', 'TableCount', 'BulkBar', 'Sub', 'Chip', 'Badge', 'Counter', 'Avatar'],
-  overlays: ['Modal', 'Panel', 'Popover', 'Dropdown', 'FilterPanel', 'FilterSection', 'Tooltip', 'Coachmark'],
+  overlays: ['Modal', 'Panel', 'Popover', 'Dropdown', 'FilterPanel', 'FilterSection', 'Tooltip'],
   'rich-text': ['RichTextEditor', 'RichTextView', 'FileDrop', 'MentionInput', 'MentionText'],
-  engagement: ['ChecklistWidget', 'AddLink'],
+  engagement: ['AddLink'],
   brand: ['Illustration', 'Logo'],
 };
 const compDir = join(pkgDir, 'src/components');

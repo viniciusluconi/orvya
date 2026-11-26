@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  ActionChip, ActionChipButton, Avatar, avatarInitials, Badge, Banner, ChecklistWidget, Chip, Counter, Disclosure, EmptyState, ErrorState, Field, FileDrop, FormSection, Icon, PeriodNav,
+  ActionChip, ActionChipButton, Avatar, avatarInitials, Badge, Banner, Chip, Counter, Disclosure, EmptyState, ErrorState, Field, FileDrop, FormSection, Icon, PeriodNav,
   PageLoading, Radio, RadioGroup, RepeatableRows, SecondarySidebar, Segmented, Spinner, Switch, TableSurface, TextInput,
 } from '@orvya/ui';
 import { INVOICE_STATUS_LABEL } from '@orvya/shared';
@@ -355,13 +355,5 @@ describe('estruturas de lista e navegação secundária', () => {
     expect(office.getAttribute('aria-current')).toBeNull();
     expect(security.classList.contains('font-medium')).toBe(false);
     expect(screen.getByText('Conteúdo de security')).toBeTruthy();
-  });
-
-  it('o guia do módulo mostra o progresso na barra única do design system', () => {
-    render(<ChecklistWidget title="Processos" steps={[{ key: 'a', label: 'Cadastre um processo', done: true }, { key: 'b', label: 'Busque pelo tribunal', done: false }]} />);
-    fireEvent.click(screen.getByRole('button', { name: /Processos/ }));
-    const panel = screen.getByRole('dialog', { name: 'Processos' });
-    expect(within(panel).getByText('1 de 2 concluídas')).toBeTruthy();
-    expect(within(panel).getByRole('progressbar', { name: 'Etapas concluídas' }).getAttribute('aria-valuenow')).toBe('50');
   });
 });

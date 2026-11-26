@@ -55,30 +55,6 @@ export async function rawLogin(req: APIRequestContext, email: string, password: 
   throw new Error('login: limite de tentativas por IP');
 }
 
-/** Contas criadas por teste abrem com as boas-vindas da OAB, que cobririam a tela em exercício. */
-export function dismissWelcome(p: Page) {
-  void p.addLocatorHandler(p.getByRole('dialog', { name: 'Bem-vindo ao Orvya!' }), async (d) => {
-    await d.getByRole('button', { name: 'Agora não / Não possuo OAB' }).click();
-  });
-}
-
-/** Fecha automaticamente as dicas de onboarding (coachmarks "Entendi") que sobrepõem botões. */
-export function guardCoachmarks(ctx: BrowserContext) {
-  ctx.on('page', (p) => {
-    void p.addLocatorHandler(p.locator('[role="dialog"]:has(button:text-is("Entendi"))'), async (d) => {
-      await d.getByRole('button', { name: 'Entendi' }).click();
-    });
-    dismissWelcome(p);
-  });
-  return ctx;
-}
-
-async function dismissCoachmarks(ctx: BrowserContext) {
-  for (const key of ['workspace', 'calendar', 'matters', 'publications', 'documents'])
-    await api(ctx, 'POST', `/me/help-tips/coach.${key}/dismiss`);
-  return guardCoachmarks(ctx);
-}
-
 /** Contexto autenticado reutilizando o storageState salvo em disco (valida com /auth/me). */
 export async function authedContext(browser: Browser, who: Who): Promise<BrowserContext> {
   fs.mkdirSync(AUTH_DIR, { recursive: true });
@@ -86,13 +62,13 @@ export async function authedContext(browser: Browser, who: Who): Promise<Browser
   if (fs.existsSync(file)) {
     const ctx = await browser.newContext({ baseURL: BASE, storageState: file });
     const me = await ctx.request.get('/api/v1/auth/me');
-    if (me.ok() && (await me.json())?.user?.email === who.email) return dismissCoachmarks(ctx);
+    if (me.ok() && (await me.json())?.user?.email === who.email) return ctx;
     await ctx.close();
   }
   const ctx = await browser.newContext({ baseURL: BASE });
   await apiLogin(ctx.request, who);
   await ctx.storageState({ path: file });
-  return dismissCoachmarks(ctx);
+  return ctx;
 }
 
 export async function authedPage(browser: Browser, who: Who) {
@@ -191,12 +167,10 @@ export async function freshUser(
   const m = await api(admin, 'POST', '/office/members', { name, email, profile, isAdmin: profile === 'COLLABORATOR' ? false : !!opts.isAdmin, canAccessFinancial: false, canAccessHonoraries: false });
   const mail = await waitForMail(email, /Convite/);
   const token = linkFrom(mail, /\/invite\/[A-Za-z0-9_-]+/).split('/invite/')[1];
-  const ctx = guardCoachmarks(await browser.newContext({ baseURL: BASE }));
+  const ctx = await browser.newContext({ baseURL: BASE });
   const r = await api(ctx, 'POST', '/auth/accept-invite', { token, name, password: PASSWORD }, { raw: true });
   const rr = r as unknown as { ok(): boolean; status(): number; text(): Promise<string> };
   if (!rr.ok()) throw new Error(`accept-invite ${rr.status()} ${await rr.text()}`);
-  // Dicas de onboarding (coachmarks) já vistas: elas sobrepõem botões da página
-  for (const k of ['workspace', 'calendar', 'matters', 'publications', 'documents']) await api(ctx, 'POST', `/me/help-tips/coach.${k}/dismiss`).catch(() => undefined);
   const me = await api(ctx, 'GET', '/auth/me');
   return { user: { email, password: PASSWORD, name, memberId: m.id, userId: me.user.id }, ctx };
 }

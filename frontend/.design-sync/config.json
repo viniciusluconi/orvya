@@ -72,13 +72,11 @@
     "FilterPanel": "src-groups/overlays/Popover.tsx",
     "FilterSection": "src-groups/overlays/Popover.tsx",
     "Tooltip": "src-groups/overlays/Tooltip.tsx",
-    "Coachmark": "src-groups/overlays/Engagement.tsx",
     "RichTextEditor": "src-groups/rich-text/RichText.tsx",
     "RichTextView": "src-groups/rich-text/RichText.tsx",
     "FileDrop": "src-groups/rich-text/RichText.tsx",
     "MentionInput": "src-groups/rich-text/MentionInput.tsx",
     "MentionText": "src-groups/rich-text/MentionInput.tsx",
-    "ChecklistWidget": "src-groups/engagement/Engagement.tsx",
     "AddLink": "src-groups/engagement/Engagement.tsx",
     "Illustration": "src-groups/brand/Illustration.tsx",
     "Logo": "src-groups/brand/Illustration.tsx",
@@ -142,10 +140,6 @@
       "cardMode": "single",
       "primaryStory": "Open",
       "viewport": "600x320"
-    },
-    "Coachmark": {
-      "cardMode": "single",
-      "viewport": "700x360"
     },
     "Pagination": {
       "cardMode": "column",

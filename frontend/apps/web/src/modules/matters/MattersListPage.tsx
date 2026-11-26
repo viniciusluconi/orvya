@@ -578,7 +578,7 @@ export default function MattersListPage() {
           <Dropdown
             align="end"
             trigger={(p) => (
-              <AddActionButton text="Adicionar" label="Adicionar processo" data-coach="add-matter" {...p} />
+              <AddActionButton text="Adicionar" label="Adicionar processo" {...p} />
             )}
             items={addMenu}
           />

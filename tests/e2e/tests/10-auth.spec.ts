@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext } from '@playwright/test';
-import { api, authedContext, BASE, coordinator, deactivate, freshUser, linkFrom, PASSWORD, rawLogin, stamp, toast, uiLogin, waitForMail, type FreshUser, dismissWelcome } from './10-helpers';
+import { api, authedContext, BASE, coordinator, deactivate, freshUser, linkFrom, PASSWORD, rawLogin, stamp, toast, uiLogin, waitForMail, type FreshUser } from './10-helpers';
 
 // F-01 Login, sessão e logout · F-02 Recuperação de senha e convite
 test.describe.configure({ mode: 'serial' });
@@ -23,7 +23,6 @@ test.describe('F-01 login, sessão e logout', () => {
     created.push(user);
     await ctx.close();
 
-    dismissWelcome(page);
     await page.goto('/login');
     await expect(page.getByRole('button', { name: /entrar/i })).toBeVisible();
     // E-mail inexistente e senha errada de e-mail existente → mesma mensagem genérica

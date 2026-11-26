@@ -175,7 +175,7 @@ export default function FeaturesPage() {
     {
       key: 'plans', header: 'Planos',
       render: (f) => {
-        // Onboarding, portal do cliente e faturamento não são funções vendidas por plano: a marcação não muda nada.
+        // Portal do cliente e faturamento não são funções vendidas por plano: a marcação não muda nada.
         if (!PLAN_FUNCTIONS.some((fn) => fn.key === f.key)) return <span className="text-muted-foreground">Não depende do plano</span>;
         const included = f.plans.filter((p) => p.included === true).length;
         const excluded = f.plans.filter((p) => p.included === false).length;

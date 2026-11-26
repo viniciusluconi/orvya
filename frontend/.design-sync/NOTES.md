@@ -25,13 +25,12 @@ Projeto Claude Design: "Orvya UI" (`projectId` em config.json). Shape: package (
 
 ## Previews (fatos descobertos)
 
-- Lote 1 (escolha do usuário): os arquivos Button.tsx, Form.tsx, Modal.tsx, Table.tsx e Feedback.tsx, mais os tokens. Previews mínimos para os 9 que renderizavam em branco com o card básico: ProgressBar, Skeleton, DateInput, FormErrorSummary, Pagination, Coachmark, Dropdown, Popover e RichTextView.
+- Lote 1 (escolha do usuário): os arquivos Button.tsx, Form.tsx, Modal.tsx, Table.tsx e Feedback.tsx, mais os tokens. Previews mínimos para os 8 que renderizavam em branco com o card básico: ProgressBar, Skeleton, DateInput, FormErrorSummary, Pagination, Dropdown, Popover e RichTextView.
 - Lote 2 (segundo sync): Autocomplete, SearchableSelect, MultiSelectFilter, MoneyInput, TimeInput e Tooltip; SearchField ganhou o estado `Expanded`. Os demais (~35) seguem com card básico.
 - Estados abertos (Autocomplete, SearchableSelect, MultiSelectFilter, Dropdown, Popover, Tooltip): o preview abre o componente num `useEffect` (`click()` no input ou botão, `focus()` no gatilho do Tooltip) e usa `cardMode: "single"` com viewport próprio.
 - `Table`, `BulkBar`, `TableCount`, `Sub` e `TableSurface` precisam de viewport >= 1024px (`max-lg:` muda para o layout de cartões). Daí os overrides com `viewport: 1280x…`.
 - `TableSurface`: os primitivos `@orvya/ui/shadcn/table` não estão no bundle. O preview usa `thead/tr/th/td` crus com as mesmas classes do shadcn.
 - Toasts disparados no mount precisam de `setTimeout`, porque os effects rodam filho-primeiro, antes de o `<Toaster>` do provider assinar.
-- Coachmark: o anel `position: fixed` desloca dentro do wrapper com `transform` do card. O preview compensa pelo offset do wrapper (artefato do harness, não do componente).
 - ProgressBar: `label` é sempre o `aria-label`. Desde o segundo sync, `showLabel` e `showValue` (padrão `false`) exibem rótulo e percentual (com `aria-hidden`). A barra sozinha é `flex-1` e colapsa se for filha direta de um `flex-col`.
 - A prop `soft` (TextInput, Select, Textarea, Autocomplete, SearchableSelect) foi **removida** no segundo sync. Era no-op, e os únicos usos eram 4 `Autocomplete` de "Processo" em modais de formulário, sem relação com o propósito documentado (filtros e toolbars, cujo visual vem do `.page-toolbar`).
 - Os `.d.ts` dos campos omitem atributos HTML nativos (filtro do conversor para props do React DOM). O header de convenções avisa.

@@ -36,7 +36,7 @@ export interface Me {
   features: Record<string, boolean>;
   /** Versão do app exibida no rodapé (Super Admin › Visão geral). */
   appVersion?: string;
-  preferences: { timezone: string; notificationPrefs: any; widgetsConfig: Record<string, boolean>; helpTipsSeen: string[]; onboardingState: Record<string, any>; icalToken?: string } | null;
+  preferences: { timezone: string; notificationPrefs: any; widgetsConfig: Record<string, boolean>; icalToken?: string } | null;
 }
 
 export const ME_KEY = ['auth', 'me'];
