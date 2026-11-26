@@ -4,8 +4,8 @@ import { buttonVariants } from '@orvya/ui/shadcn/button';
 import type { ActivityDetail } from './api';
 import { activityReminderUrl } from './reminder';
 
-/** Desenho do logo oficial do WhatsApp (grade de 24 × 24), o mesmo de `public/whatsapp.svg`. */
-const WHATSAPP_PATH = 'M20.52 3.449A11.867 11.867 0 0 0 12.005 0C5.495 0 .192 5.3.189 11.814c0 2.083.544 4.116 1.578 5.909L.089 24l6.335-1.652a11.85 11.85 0 0 0 5.572 1.418h.005c6.51 0 11.812-5.3 11.815-11.815a11.867 11.867 0 0 0-3.296-8.502ZM12.001 21.77h-.004a9.834 9.834 0 0 1-5.018-1.374l-.36-.214-3.759.986 1.004-3.665-.236-.376a9.812 9.812 0 0 1-1.506-5.313c.002-5.416 4.41-9.824 9.833-9.824a9.775 9.775 0 0 1 6.951 2.881 9.775 9.775 0 0 1 2.875 6.956c-.003 5.418-4.411 9.824-9.83 9.824Zm5.393-7.356c-.295-.148-1.746-.862-2.017-.96-.27-.099-.467-.148-.664.148-.197.295-.763.96-.935 1.157-.172.197-.344.222-.639.074-.295-.148-1.247-.46-2.376-1.467-.878-.783-1.47-1.75-1.642-2.046-.172-.295-.018-.455.13-.602.133-.132.295-.345.443-.517.148-.172.197-.295.295-.492.099-.197.05-.37-.025-.517-.074-.148-.664-1.6-.91-2.19-.24-.576-.483-.498-.664-.507-.172-.009-.37-.01-.566-.01-.197 0-.517.074-.788.37-.27.295-1.033 1.01-1.033 2.462 0 1.452 1.058 2.856 1.206 3.053.148.197 2.083 3.18 5.047 4.459.705.304 1.255.486 1.684.622.708.225 1.353.193 1.862.117.568-.085 1.746-.714 1.992-1.403.246-.69.246-1.28.172-1.403-.074-.123-.27-.197-.566-.345Z';
+/** Logo do WhatsApp (grade de 32 × 32), de https://www.svgrepo.com/show/473829/whatsapp.svg, escolhido pelo dono em 26/11/2026. */
+const WHATSAPP_PATH = 'M26.576 5.363c-2.69-2.69-6.406-4.354-10.511-4.354-8.209 0-14.865 6.655-14.865 14.865 0 2.732 0.737 5.291 2.022 7.491l-0.038-0.070-2.109 7.702 7.879-2.067c2.051 1.139 4.498 1.809 7.102 1.809h0.006c8.209-0.003 14.862-6.659 14.862-14.868 0-4.103-1.662-7.817-4.349-10.507l0 0zM16.062 28.228h-0.005c-0 0-0.001 0-0.001 0-2.319 0-4.489-0.64-6.342-1.753l0.056 0.031-0.451-0.267-4.675 1.227 1.247-4.559-0.294-0.467c-1.185-1.862-1.889-4.131-1.889-6.565 0-6.822 5.531-12.353 12.353-12.353s12.353 5.531 12.353 12.353c0 6.822-5.53 12.353-12.353 12.353h-0zM22.838 18.977c-0.371-0.186-2.197-1.083-2.537-1.208-0.341-0.124-0.589-0.185-0.837 0.187-0.246 0.371-0.958 1.207-1.175 1.455-0.216 0.249-0.434 0.279-0.805 0.094-1.15-0.466-2.138-1.087-2.997-1.852l0.010 0.009c-0.799-0.74-1.484-1.587-2.037-2.521l-0.028-0.052c-0.216-0.371-0.023-0.572 0.162-0.757 0.167-0.166 0.372-0.434 0.557-0.65 0.146-0.179 0.271-0.384 0.366-0.604l0.006-0.017c0.043-0.087 0.068-0.188 0.068-0.296 0-0.131-0.037-0.253-0.101-0.357l0.002 0.003c-0.094-0.186-0.836-2.014-1.145-2.758-0.302-0.724-0.609-0.625-0.836-0.637-0.216-0.010-0.464-0.012-0.712-0.012-0.395 0.010-0.746 0.188-0.988 0.463l-0.001 0.002c-0.802 0.761-1.3 1.834-1.3 3.023 0 0.026 0 0.053 0.001 0.079l-0-0.004c0.131 1.467 0.681 2.784 1.527 3.857l-0.012-0.015c1.604 2.379 3.742 4.282 6.251 5.564l0.094 0.043c0.548 0.248 1.25 0.513 1.968 0.74l0.149 0.041c0.442 0.14 0.951 0.221 1.479 0.221 0.303 0 0.601-0.027 0.889-0.078l-0.031 0.004c1.069-0.223 1.956-0.868 2.497-1.749l0.009-0.017c0.165-0.366 0.261-0.793 0.261-1.242 0-0.185-0.016-0.366-0.047-0.542l0.003 0.019c-0.092-0.155-0.34-0.247-0.712-0.434z';
 
 /** Abre direto a página do WhatsApp com o lembrete; a escolha entre o app e o WhatsApp Web fica com o próprio WhatsApp. */
 export function ActivityReminderButton({ activity }: { activity: ActivityDetail }) {
@@ -14,12 +14,10 @@ export function ActivityReminderButton({ activity }: { activity: ActivityDetail 
       <button type="button" aria-label="Lembrar" data-icon-size="lg"
         className={cn(buttonVariants({ variant: 'ghost', size: 'icon-sm' }), closeButtonClass)}
         onClick={() => window.open(activityReminderUrl(activity), '_blank', 'noopener,noreferrer')}>
-        {/* Logo oficial do WhatsApp em SVG embutido (sem a máscara, que o borrava), na cor do botão, que é a mesma do X ao
-            lado. A caixa é a do X (24 px no cabeçalho do modal, por `data-icon-size="lg"`) e a margem do viewBox deixa o
-            desenho com cerca de 17 px: o X é cheio (13 px) e o logo é só contorno, e assim os dois levam a mesma tinta e
-            parecem do mesmo tamanho. O traço de 0,6 na cor do desenho engrossa o anel e o telefone, para o peso ficar perto
-            do X. */}
-        <svg aria-hidden="true" data-slot="whatsapp-icon" viewBox="-5 -5 34 34" fill="currentColor" stroke="currentColor" strokeWidth={0.6} strokeLinejoin="round" className="size-6! shrink-0">
+        {/* Na caixa do X ao lado (24 px no cabeçalho do modal, por `data-icon-size="lg"`). O viewBox de 42,4 em volta do
+            desenho (29,7 de largura) deixa o logo com cerca de 17 px: o X ao lado (Fluent) ocupa cerca de 60% da caixa, e o círculo precisa
+            de um pouco mais para parecer do mesmo tamanho. O anel fica com cerca de 1,4 px, perto do traço de 1,5 px do X. */}
+        <svg aria-hidden="true" data-slot="whatsapp-icon" viewBox="-5.2 -5.2 42.4 42.4" fill="currentColor" className="size-6! shrink-0">
           <path d={WHATSAPP_PATH} />
         </svg>
       </button>

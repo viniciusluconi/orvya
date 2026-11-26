@@ -6,13 +6,16 @@ import { api, errorMessage } from '@/lib/api';
 import { AttachmentList } from '@/components/AttachmentList';
 import type { ActivityAttachment, ActivityDetail } from './api';
 
-/** Aba Documentos do modal de visualização: a lista (acima) baixa ou exclui cada arquivo; arrastar ou escolher no computador envia na hora. */
-export function ActivityAttachments({ activityId, attachments, canEdit, onUpdated, tabAction = false, disabled = false, onPendingChange }: {
+/**
+ * Documentos da atividade (aba do modal de visualização e formulário): a lista (acima) baixa ou exclui cada arquivo; a
+ * caixa de arrastar com o ícone de envio (`FileDrop`), a mesma do resto do app, envia na hora, também sem documentos
+ * (desde 26/11/2026, no lugar da ilustração com o link "Adicionar documento"). Sem permissão de editar, o vazio é a ilustração.
+ */
+export function ActivityAttachments({ activityId, attachments, canEdit, onUpdated, disabled = false, onPendingChange }: {
   activityId: string;
   attachments: ActivityAttachment[];
   canEdit: boolean;
   onUpdated: () => void;
-  tabAction?: boolean;
   disabled?: boolean;
   onPendingChange?: (pending: boolean) => void;
 }) {
@@ -64,15 +67,12 @@ export function ActivityAttachments({ activityId, attachments, canEdit, onUpdate
   const locked = disabled || remove.isPending;
   const picker = canEdit && (upload.isPending ? <Spinner label="Enviando documentos" /> : (
     <div inert={locked} className={locked ? 'opacity-60' : undefined}>
-      <FileDrop files={[]} onChange={choose} {...UPLOAD_LIMITS} variant={tabAction ? 'link' : 'default'}
-        buttonLabel={tabAction ? 'Adicionar documento' : undefined} label="Arraste os documentos aqui ou clique para escolher no computador" />
+      <FileDrop files={[]} onChange={choose} {...UPLOAD_LIMITS} label="Arraste os documentos aqui ou clique para escolher no computador" />
     </div>
   ));
   return (
     <section aria-label="Documentos da atividade" className="flex min-w-0 flex-col gap-3">
-      {!attachments.length && (tabAction || !canEdit) && <EmptyState compact illustration="attach" title="Nenhum documento anexado"
-        action={tabAction && picker} />}
-      {tabAction && attachments.length > 0 && picker && <div className="flex justify-end">{picker}</div>}
+      {!attachments.length && !canEdit && <EmptyState compact illustration="attach" title="Nenhum documento anexado" />}
       <AttachmentList selectionScope={activityId}
         onBulkComplete={() => { void queryClient.invalidateQueries({ queryKey: ['activity', activityId] }); onUpdated(); }}
         bulkActions={[
@@ -81,7 +81,7 @@ export function ActivityAttachments({ activityId, attachments, canEdit, onUpdate
         ]}
         files={attachments.map((file) => ({ ...file, name: file.fileName }))} disabled={disabled || upload.isPending || remove.isPending}
         onDownload={(file) => void download(file)} onRemove={canEdit ? (file) => void askRemove(file) : undefined} />
-      {!tabAction && picker}
+      {picker}
     </section>
   );
 }

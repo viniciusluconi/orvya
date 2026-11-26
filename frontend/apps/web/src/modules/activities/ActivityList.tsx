@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { PRIORITY_LEVELS, type PriorityLevel } from '@orvya/shared';
-import { Avatar, AvatarStack, Badge, Dropdown, Icon, RowActionButton, useConfirm, useToast } from '@orvya/ui';
+import { Avatar, AvatarStack, Badge, Icon, RowActionButton, useConfirm, useToast } from '@orvya/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'react-router-dom';
 import { useQuickAdd } from '@/app/quickAdd';
@@ -12,14 +11,12 @@ import { ResponsibleEditor, ScheduleButton } from './ActivityOverlay';
 import { activityPermissions } from './ActivityBulk';
 import { completeActivity, useCompletionPrompt } from './ActivityCompletion';
 import { TYPE_NOUN, invalidateActivities, reopenConfirm, rescheduleActivity, responsibleName, whenLabel, type Activity } from './api';
-import { PriorityFlag, priorityOf, priorityText } from './PriorityFlag';
 import { ResponsibleAvatar } from './ResponsibleAvatar';
 import { activityRowActions } from './classes';
 import { ActivityResult } from './ActivityResult';
 import { ActivityCompletionButton } from './ActivityCompletionButton';
 import { cn } from '@orvya/ui/lib/utils';
 
-const control = 'size-7 rounded-full p-0';
 const textSmBold = 'text-sm font-normal text-muted-foreground max-md:col-start-2';
 type Completion = { phase: 'checking' | 'leaving' | 'hidden'; height: number; version: number; direction: 'complete' | 'reopen' };
 const returningActivities = new Set<string>();
@@ -39,7 +36,6 @@ export function ActivityList({ items, onOpen, plain }: { items: Activity[]; onOp
   const askCompletion = useCompletionPrompt();
   const { name } = useMembers();
   const [completions, setCompletions] = useState<Record<string, Completion>>({});
-  const [priorityPulses, setPriorityPulses] = useState<Record<string, { sequence: number }>>({});
   const mounted = useRef(true);
   const inFlight = useRef(new Set<string>());
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -70,11 +66,6 @@ export function ActivityList({ items, onOpen, plain }: { items: Activity[]; onOp
       inFlight.current.delete(activity.id);
     }
   };
-  const changePriority = (activity: Activity, priority: PriorityLevel) => {
-    if (priorityOf(activity.priority) === priority) return;
-    setPriorityPulses((current) => ({ ...current, [activity.id]: { sequence: (current[activity.id]?.sequence ?? 0) + 1 } }));
-    act.mutate(() => api.patch(`/activities/${activity.id}/quick`, { priority }));
-  };
   const row = (a: Activity) => {
     const savedCompletion = completions[a.id];
     const completion = savedCompletion && !(savedCompletion.phase === 'hidden' && a.status === 'OPEN' && a.version > savedCompletion.version) ? savedCompletion : undefined;
@@ -91,32 +82,17 @@ export function ActivityList({ items, onOpen, plain }: { items: Activity[]; onOp
     const participants = [...new Set(a.participantIds)].filter((id) => id !== a.responsibleId);
     const params = new URLSearchParams(location.search);
     params.set('activity', a.id);
-    // Registro: sem concluir nem prioridade; mostra quem inseriu e quando.
+    // Registro: sem concluir; mostra quem inseriu e quando.
     const isRecord = a.type === 'RECORD';
     return (
       <li key={a.id} data-completion={completion?.phase} aria-busy={!!completion || undefined} style={completion ? { '--completion-row-height': `${completion.height}px` } as CSSProperties : undefined} className={cn('group/row grid min-h-[var(--size-table-row-h)] grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 border-b border-border px-[var(--size-list-inset)] py-3 focus-within:bg-list-hover hover:bg-list-hover md:grid-cols-[auto_minmax(0,1fr)_100px_11rem] md:gap-2 md:py-2 min-[1101px]:grid-cols-[auto_minmax(0,1fr)_130px_11rem]', completion && 'activity-completing', reopening && 'activity-reopening', completion?.phase === 'leaving' && 'activity-leaving', !completion && returningActivities.has(a.id) && 'activity-returning')}>
         <div className="flex items-center gap-1 max-md:self-start">
           {isRecord ? (
-            <>
-              <span className="inline-flex size-7 items-center justify-center text-muted-foreground"><Icon name="file-alt" size="md" aria-hidden /></span>
-              <span aria-hidden className={cn(control, 'invisible inline-flex items-center justify-center')}><PriorityFlag value={0} className="size-5" /></span>
-            </>
-          ) : (<>
+            <span className="inline-flex size-7 items-center justify-center text-muted-foreground"><Icon name="file-alt" size="md" aria-hidden /></span>
+          ) : (
           <ActivityCompletionButton label={completionLabel} status={displayStatus} transitioning={!!completion} disabled={!perm.canComplete || act.isPending}
             onClick={(event) => { void transitionActivity(a, event.currentTarget.closest('li')?.getBoundingClientRect().height ?? 56); }} />
-          <Dropdown
-            items={PRIORITY_LEVELS.map((level) => ({
-              label: priorityText(level),
-              icon: <PriorityFlag value={level} size="sm" />,
-              onClick: () => changePriority(a, level),
-            }))}
-            trigger={(tp) => (
-              <RowActionButton label={`${priorityText(a.priority)}. Alterar prioridade`} title="Alterar prioridade" variant="ghost" size="icon-sm" className={control} disabled={!perm.canEdit || act.isPending} {...tp}>
-                <PriorityFlag key={`priority-${priorityPulses[a.id]?.sequence ?? 0}`} value={a.priority} className={cn('size-5', priorityPulses[a.id] && 'activity-priority-pulse')} />
-              </RowActionButton>
-            )}
-          />
-          </>)}
+          )}
         </div>
         <div className="flex min-w-0 items-center gap-2">
           <div className="min-w-0">

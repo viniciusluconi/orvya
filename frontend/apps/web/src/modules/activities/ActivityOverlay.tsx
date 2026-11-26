@@ -58,7 +58,9 @@ import { ActivityReminderButton } from './ActivityReminderButton';
 
 // Data, responsável e prioridade sem moldura nem fundo, alinhados ao rótulo; nos editáveis, o hover só escurece o texto
 // e a seta (do cinza para a cor do texto).
-const fieldBadgeClass = 'justify-start px-0 text-left text-sm font-normal normal-case outline-0 [&:is(a,button):hover]:bg-transparent [&:is(a,button):hover]:text-foreground';
+// Campos do painel (data, responsável, prioridade): texto e ícones em cinza escuro, ícones e seta com 16 px (a escala `xs`,
+// junto do texto de 14 px), no lugar dos 11 px das etiquetas.
+const fieldBadgeClass = 'justify-start px-0 text-left text-sm font-normal normal-case outline-0 text-foreground/85 [&>:is(svg,[data-symbol])]:size-4! [&:is(a,button):hover]:bg-transparent [&:is(a,button):hover]:text-foreground';
 
 type Tab = 'documents' | 'activities' | 'checklists' | 'comments' | 'history';
 
@@ -151,7 +153,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
       return <EmptyState illustration="not-found" title="Atividade não encontrada" description="Ela pode ter sido excluída ou você não tem acesso a ela." />;
     const p = a.permissions;
     const dateLabel = whenLabel(a) || 'Sem data';
-    const dateBadge = <Badge className={fieldBadgeClass} wrap tone={a.overdue ? 'danger' : 'neutral'}><Icon name="calendar-alt" />{dateLabel}</Badge>;
+    const dateBadge = <Badge className={cn(fieldBadgeClass, a.overdue && 'text-destructive-soft-foreground')} wrap tone={a.overdue ? 'danger' : 'neutral'}><Icon name="calendar-alt" />{dateLabel}</Badge>;
     // Registro: só o texto, a data informada, o responsável e quem inseriu e quando.
     if (a.type === 'RECORD')
       return (
@@ -220,7 +222,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
               }}
             />
           )}
-          {tab === 'documents' && <ActivityAttachments tabAction activityId={a.id} attachments={a.attachments ?? []} canEdit={p.canEdit} onUpdated={refresh} />}
+          {tab === 'documents' && <ActivityAttachments activityId={a.id} attachments={a.attachments ?? []} canEdit={p.canEdit} onUpdated={refresh} />}
           {tab === 'checklists' && <Checklists a={a} creating={newChecklist} setCreating={setNewChecklist} />}
           {tab === 'comments' && <Comments activityId={a.id} />}
           {tab === 'history' && <History activityId={a.id} />}
@@ -397,7 +399,7 @@ export function ResponsibleEditor({ id, teamId, label, meId, onChange, disabled,
 }
 
 function PriorityEditor({ value, onChange, disabled }: { value: number; onChange: (v: number) => void; disabled?: boolean }) {
-  const priority = <><PriorityFlag value={value} className="size-[11px]!" />{PRIORITY_LABEL[value] ?? PRIORITY_LABEL[0]}</>;
+  const priority = <><PriorityFlag value={value} />{PRIORITY_LABEL[value] ?? PRIORITY_LABEL[0]}</>;
   if (disabled) return <Badge className={fieldBadgeClass} wrap>{priority}</Badge>;
   return (
     <Dropdown

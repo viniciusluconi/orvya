@@ -17,7 +17,7 @@ vi.mock('@/app/quickAdd', () => ({ useQuickAdd: () => vi.fn() }));
 vi.mock('./ActivityOverlay', () => ({ ResponsibleEditor: () => null, ScheduleButton: () => null }));
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-it.each([['OPEN', 'Concluir tarefa'], ['DONE', 'Marcar como não concluída'], ['CANCELED', 'Reabrir tarefa']] as const)('mostra tooltips dos controles em %s e mantém o menu de prioridade funcional', async (status, completionLabel) => {
+it.each([['OPEN', 'Concluir tarefa'], ['DONE', 'Marcar como não concluída'], ['CANCELED', 'Reabrir tarefa']] as const)('mostra a dica do concluir em %s, sem o botão de prioridade na linha', async (status, completionLabel) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const patch = vi.spyOn(api, 'patch').mockResolvedValue({});
   const activity = { id: 'synthetic-activity', type: 'TASK', title: 'Atividade sintética', status, priority: 0, participantIds: [], responsibleId: 'synthetic-user', createdById: 'synthetic-user', matter: null, dueDate: null, startAt: null, endAt: null, permissions: { canEdit: true, canDelete: false, canComplete: true } } as unknown as Activity;
@@ -28,12 +28,8 @@ it.each([['OPEN', 'Concluir tarefa'], ['DONE', 'Marcar como não concluída'], [
   expect(completion.querySelector('[data-activity-completion]')?.getAttribute('data-activity-completion')).toBe(status);
   act(() => completion.focus());
   expect((await screen.findByRole('tooltip')).textContent).toBe(completionLabel);
-  const priority = screen.getByRole('button', { name: 'Sem prioridade. Alterar prioridade' });
-  act(() => priority.focus());
-  expect((await screen.findByRole('tooltip')).textContent).toBe('Alterar prioridade');
-  fireEvent.keyDown(priority, { key: 'ArrowDown' });
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'Prioridade média' }));
-  await waitFor(() => expect(patch).toHaveBeenCalledWith('/activities/synthetic-activity/quick', { priority: 2 }));
+  expect(screen.queryByRole('button', { name: /Alterar prioridade/ })).toBeNull();
+  expect(patch).not.toHaveBeenCalled();
   view.unmount(); client.clear();
 });
 
