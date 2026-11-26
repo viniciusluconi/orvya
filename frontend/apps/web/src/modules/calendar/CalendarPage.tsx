@@ -315,7 +315,7 @@ function CalendarFiltersPanel({ members, meId, value, onApply, onCancel }: { mem
         </div>
       </FilterSection>
       <FilterSection title="Pessoas" action={<Button variant="link" type="button" onClick={() => setP([meId])} className="text-left whitespace-normal">Desmarcar as outras</Button>}>
-        <div className="grid max-h-60 grid-cols-2 gap-x-4 gap-y-2 overflow-y-auto max-sm:grid-cols-1">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-2 max-sm:grid-cols-1">
           <Checkbox label="Todas as pessoas" checked={!p.length} onCheckedChange={(checked) => setP((checked === true) ? [] : [meId])} />
           {members.map((m) => (
             <Checkbox key={m.userId} label={m.userId === meId ? `${m.name} (eu)` : m.name} checked={p.includes(m.userId)} onCheckedChange={(checked) => setP(toggle(p, m.userId, (checked === true)))} />

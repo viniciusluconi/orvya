@@ -77,9 +77,10 @@ function PanelItem({ alert: a, onOpen, onToggleRead, onHearingSuggestion }: {
           </button>
           {!!a.matter && !!a.hearingSuggestions?.length && <div className="mt-2"><HearingSuggestions alert={a} onSelect={onHearingSuggestion} /></div>}
           {a.link && (
-            <button type="button" className="mt-2 inline-flex w-fit cursor-pointer items-center gap-3 bg-transparent p-0 text-sm text-primary-text hover:text-primary-text-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" onClick={onOpen}>
+            <button type="button" className="mt-2 inline-flex w-fit cursor-pointer items-center gap-2 bg-transparent p-0 text-sm text-primary-text hover:text-primary-text-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" onClick={onOpen}>
               Visualizar
-              <Icon name={ALERT_ICON[a.category] ?? ALERT_ICON.OTHER} className="size-5!" aria-hidden />
+              {/* 16 px (escala `xs`), um degrau abaixo do texto de 14 px: o ícone da categoria só acompanha o link. */}
+              <Icon name={ALERT_ICON[a.category] ?? ALERT_ICON.OTHER} className="size-4!" aria-hidden />
             </button>
           )}
         </div>

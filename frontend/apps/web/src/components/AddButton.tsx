@@ -25,7 +25,8 @@ export const AddActionButton = forwardRef<HTMLButtonElement, Omit<ButtonProps, '
     <Button
       ref={ref}
       aria-label={label}
-      iconRight={props['aria-haspopup'] ? <Icon name="angle-down" aria-hidden /> : undefined}
+      // Seta de 16 px (cerca de 10 px de desenho), a mesma do botão do perfil no cabeçalho (desde 26/11/2026).
+      iconRight={props['aria-haspopup'] ? <Icon name="angle-down" aria-hidden className="size-4!" /> : undefined}
       {...props}
     >
       {text}

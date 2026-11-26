@@ -9,10 +9,11 @@ import { cn } from '@orvya/ui/lib/utils';
  */
 
 /**
- * Botão do menu da pessoa no cabeçalho, o mesmo no escritório, no Super Admin e no Portal do Cliente: o ícone de pessoa
- * da Font Awesome 4 (`fa4-user-circle`, só aqui; nas demais telas a pessoa segue com o `Avatar`) com 24 px de desenho
+ * Botão do menu da pessoa no cabeçalho, o mesmo no escritório, no Super Admin e no Portal do Cliente: com o nome visível
+ * (`showName`, no computador), só o nome e a seta, sem ícone (desde 26/11/2026); no celular e sem `showName`, o ícone de pessoa
+ * (`circle-user`, só aqui; nas demais telas a pessoa segue com o `Avatar`) com 24 px de desenho
  * (caixa de 30 px; o círculo fica maior que o sino e o + de 18 px ao lado), o nome em 14 px no peso 300 a 9 px do círculo
- * e a seta com 10 px de largura a 8 px do nome, como no desenho do dono de 25/11/2026 (os 4 px entre as peças vêm da
+ * e a seta com 10 px de largura (caixa de 16 px, a mesma do "Adicionar", desde 26/11/2026) a 8 px do nome, como no desenho do dono de 25/11/2026 (os 4 px entre as peças vêm da
  * regra global dos botões em global.css, que vence o `gap-*`; as margens do nome e da seta completam a conta), sem fundo no hover nem com o menu aberto; nesses estados, o nome e a seta ficam no azul
  * dos links (`--primary-text`). O nome acessível vem do conteúdo, sem `aria-label` (WCAG 2.5.3): com `showName` o nome
  * aparece ao lado da foto (no celular, só para leitores de tela); sem ele, fica só para leitores de tela. É o gatilho do `DropdownMenu` do shadcn (`asChild`), que acrescenta `aria-haspopup` e
@@ -36,9 +37,11 @@ export const ShellProfileButton = forwardRef<HTMLButtonElement, ComponentProps<t
         className={cn('ml-0! h-9 w-auto shrink-0 gap-1 rounded-full px-0.5 hover:bg-transparent! aria-expanded:bg-transparent!', showName && 'md:pr-1', className)}
         {...props}
       >
-        <Icon name="fa4-user-circle" size="lg" aria-hidden className="size-[30px]! group-hover/button:text-primary-text group-aria-expanded/button:text-primary-text" />
+        {/* Com o nome visível, sem o ícone de pessoa (desde 26/11/2026); o ícone fica só onde o nome não aparece (celular e
+            sem `showName`), para o botão não ficar vazio. */}
+        <Icon name="circle-user" size="lg" aria-hidden className={cn('size-[30px]! group-hover/button:text-primary-text group-aria-expanded/button:text-primary-text', showName && 'md:hidden')} />
         <span className={showName ? 'max-w-40 truncate text-sm font-light md:ml-px text-foreground group-hover/button:text-primary-text group-aria-expanded/button:text-primary-text max-md:sr-only' : 'sr-only'}>{label}</span>
-        <ChevronDownIcon aria-hidden className="size-[25px]! -ml-[3.5px]! max-md:hidden group-hover/button:text-primary-text group-aria-expanded/button:text-primary-text" />
+        <ChevronDownIcon aria-hidden className="size-4! ml-px! max-md:hidden group-hover/button:text-primary-text group-aria-expanded/button:text-primary-text" />
       </Button>
     );
   },

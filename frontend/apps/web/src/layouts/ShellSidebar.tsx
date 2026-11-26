@@ -127,8 +127,10 @@ export function ShellSidebar({ id, label, home = '/app/workspace', homeLabel = '
         style={drawer && open && !navigation.state.active ? { display: 'none' } : undefined}
       >
         <nav id={id} ref={nav} role={drawer ? 'dialog' : undefined} aria-modal={drawer && open ? true : undefined} data-overlay-layer={navigation.state.active ? '' : undefined} aria-label={label} tabIndex={-1} className={cn('no-scrollbar flex min-h-0 w-full flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain border-sidebar-border outline-none *:shrink-0 md:border-r group-data-[collapsible=icon]:w-full', className)}>
-          {/* Recuado, o topo mantém a altura do expandido (os itens não mudam de lugar) e mostra só o botão de expandir. */}
-          <SidebarHeader className={cn('h-[calc(var(--shell-header-h)+8px)] shrink-0 flex-row items-center justify-between px-4 pt-2 pb-0 md:px-6 lg:pr-2', headerClassName, 'group-data-[collapsible=icon]:h-[calc(var(--shell-header-h)+8px)] group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:pt-2 group-data-[collapsible=icon]:pb-0')}>
+          {/* Recuado, o topo mantém a altura do expandido (os itens não mudam de lugar) e mostra só o botão de expandir. A logo e o
+              botão ficam centrados na faixa do cabeçalho (os 8 px a mais vão embaixo, desde 26/11/2026); o deslocamento de 4 px
+              da logo (HEADER_LOGO_OFFSET) compensa a perna do "y" e centra o símbolo e as letras. */}
+          <SidebarHeader className={cn('h-[calc(var(--shell-header-h)+8px)] shrink-0 flex-row items-center justify-between px-4 pt-0 pb-2 md:px-6 lg:pr-2', headerClassName, 'group-data-[collapsible=icon]:h-[calc(var(--shell-header-h)+8px)] group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:pt-0 group-data-[collapsible=icon]:pb-2')}>
             <Link to={home} data-slot="logo-link" className={cn('flex min-w-0 items-center group-data-[collapsible=icon]:hidden', !logo && HEADER_LOGO_OFFSET)} aria-label={homeLabel}>
               {logo ?? <Logo width={SIDEBAR_LOGO_WIDTH} inverted={invertedLogo} />}
             </Link>

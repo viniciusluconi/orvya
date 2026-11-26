@@ -46,5 +46,9 @@ it('mostra a situação da cobrança em português, sem o código do provedor', 
   const view = render(<QueryClientProvider client={client}><MemoryRouter><FeedbackProvider><EntriesTab /></FeedbackProvider></MemoryRouter></QueryClientProvider>);
   expect(await screen.findByText('Boleto: Aguardando pagamento')).toBeTruthy();
   expect(screen.queryByText(/PENDING/)).toBeNull();
+  // A categoria aparece como badge.
+  const category = screen.getByText('Honorários');
+  expect(category.getAttribute('data-slot')).toBe('badge');
+  expect(category.getAttribute('data-category')).toBe('k1');
   view.unmount(); client.clear();
 });

@@ -456,11 +456,12 @@ export function BulkBar({
             <Dropdown
               trigger={(p) => (
                 // Sobre o cinza da barra (o mesmo do botão secundário), o menu fica no cinza das linhas (`--border`), com
-                // o hover um pouco mais escuro, como os demais botões neutros.
+                // o hover um pouco mais escuro, como os demais botões neutros. A seta e o X da barra ficam com 16 px (`xs`,
+                // desde 26/11/2026), em vez dos 25 px das setas de menu e dos 20 px dos botões só de ícone.
                 <Button
                   variant="secondary"
                   size="sm"
-                  className="bg-border hover:bg-[color-mix(in_oklch,var(--border),var(--ink-neutral)_6%)] aria-expanded:bg-[color-mix(in_oklch,var(--border),var(--ink-neutral)_6%)]"
+                  className="[&_:is(svg,[data-symbol])]:size-(--icon-xs)! bg-border hover:bg-[color-mix(in_oklch,var(--border),var(--ink-neutral)_6%)] aria-expanded:bg-[color-mix(in_oklch,var(--border),var(--ink-neutral)_6%)]"
                   iconRight={<Icon name="angle-down" />}
                   disabled={disabled || selectingAll}
                   {...p}
@@ -472,7 +473,7 @@ export function BulkBar({
             />
           )}
           {children}
-          <IconButton label="Limpar seleção" className="ml-auto" disabled={disabled || selectingAll} onClick={onClear}>
+          <IconButton label="Limpar seleção" className="ml-auto [&_:is(svg,[data-symbol])]:size-(--icon-xs)!" disabled={disabled || selectingAll} onClick={onClear}>
             <Icon name="times" />
           </IconButton>
         </div>

@@ -154,7 +154,8 @@ export function RecentMovements({ data, onAdd, onNavigate }: { data: Overview; o
             <SectionAction icon="plus" label="Adicionar andamento manual" onClick={() => onAdd('MOVEMENT')} />
           )}
           {total > 0 && (
-            <Button variant="link" size="sm" onClick={() => onNavigate('events')}>
+            // Na altura do texto, como o + ao lado (16 px), sem os 38 px dos botões.
+            <Button variant="link" size="sm" className="h-auto" onClick={() => onNavigate('events')}>
               Ver todos ({total.toLocaleString('pt-BR')})
             </Button>
           )}

@@ -76,7 +76,7 @@ it('o botão da pessoa é o mesmo nos shells: nome acessível do conteúdo, íco
   const button = screen.getByRole('button', { name: 'Mari' });
   expect(button.hasAttribute('aria-label')).toBe(false);
   expect(button.getAttribute('aria-haspopup')).toBe('menu');
-  expect(button.querySelector('[data-symbol="fa4-user-circle"]')).not.toBeNull();
+  expect(button.querySelector('[data-symbol="circle-user"]')).not.toBeNull();
   expect(button.querySelector('[data-slot="avatar"]')).toBeNull();
   expect(button.querySelector('.sr-only')?.textContent).toBe('Mari');
   // Com `showName` (escritório, Super Admin e Portal): o nome visível ao lado da foto (só no celular ele fica para leitores
@@ -85,6 +85,8 @@ it('o botão da pessoa é o mesmo nos shells: nome acessível do conteúdo, íco
   const label = screen.getByRole('button', { name: 'Mari' }).querySelector('span.truncate')!;
   expect(label.classList.contains('sr-only')).toBe(false);
   expect(label.classList.contains('max-md:sr-only')).toBe(true);
+  // Com o nome visível (computador), sem o ícone de pessoa; ele só aparece no celular, onde o nome fica oculto.
+  expect(screen.getByRole('button', { name: 'Mari' }).querySelector('[data-symbol="circle-user"]')?.classList.contains('md:hidden')).toBe(true);
   expect(label.className).toContain('group-hover/button:text-primary-text');
   expect(screen.getByRole('button', { name: 'Mari' }).className).toContain('hover:bg-transparent!');
   fireEvent.keyDown(screen.getByRole('button', { name: 'Mari' }), { key: 'Enter' });

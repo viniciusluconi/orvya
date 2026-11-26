@@ -205,7 +205,10 @@ export default function EntriesTab() {
             header: showAccount ? 'Categoria / Conta' : 'Categoria', width: '15%', hideBelow: 'xl',
             render: (e) => (
               <>
-                {e.isTransfer ? 'Transferência' : <><span className="mr-1 inline-block size-2.5 rounded-full align-middle" style={{ background: e.category.color }} aria-hidden />{e.category.name}</>}
+                {/* Badge na cor da categoria, misturada à cor do texto para manter o contraste nos dois temas. */}
+                {e.isTransfer
+                  ? <Badge tone="neutral">Transferência</Badge>
+                  : <Badge wrap data-category={e.category.id} style={{ color: `color-mix(in oklab, ${e.category.color} 72%, var(--foreground))` }}>{e.category.name}</Badge>}
                 {showAccount && <Sub>{e.account.name}</Sub>}
               </>
             ),

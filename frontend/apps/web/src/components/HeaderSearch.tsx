@@ -204,7 +204,8 @@ export function HeaderSearch({ className, source, inlineResults }: { className?:
   return (
     <form ref={form}
       className={cn('relative w-full min-w-0 max-w-full shrink',
-        !inlineResults && 'md:w-(--size-search-header-rest-w) md:hover:w-(--size-search-header-w) md:focus-within:w-(--size-search-header-w) motion-safe:transition-[width]', className)}
+        // Sempre no tamanho expandido (480 px), sem crescer no hover nem no foco (desde 26/11/2026).
+        !inlineResults && 'md:w-(--size-search-header-w)', className)}
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setOpen(false); }}
       role="search" aria-label="Pesquisa global" onSubmit={(event) => { event.preventDefault(); allResults(); }}>
       {field}
