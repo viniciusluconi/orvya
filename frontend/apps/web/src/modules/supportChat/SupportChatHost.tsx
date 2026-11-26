@@ -74,7 +74,8 @@ export default function SupportChatHost() {
         onFocus={() => void loadPanel()}
         className={cn(
           'support-chat-launcher fixed right-5 bottom-5 z-45 flex size-12 items-center justify-center rounded-full bg-button-primary text-(--identity-primary-foreground)',
-          'shadow-[0_1px_6px_rgb(0_0_0/6%),0_2px_32px_rgb(0_0_0/16%)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-outline)',
+          // A sombra fica em supportChat.css (a regra global de foco do app a apagava com o foco no botão).
+          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-outline)',
           // No celular o painel ocupa a tela e tem o próprio fechar.
           open && 'max-[520px]:hidden',
         )}

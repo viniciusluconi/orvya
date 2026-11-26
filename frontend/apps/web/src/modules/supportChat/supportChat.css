@@ -82,3 +82,45 @@
 .support-chat-log > * + * { margin-top: 8px; }
 .support-chat-log > [data-from='support'] + [data-from='visitor'],
 .support-chat-log > [data-from='visitor'] + [data-from='support'] { margin-top: 24px; }
+
+/*
+ * Sombras do chat, fora das camadas do Tailwind e com especificidade acima da regra global de foco do app
+ * (`:focus-within { box-shadow: none }` e o anel de `:focus-visible`, em styles/global.css), que as apagava assim que o
+ * foco entrava no painel (o fechar recebe o foco ao abrir), no botão do canto ou num cartão. Com o foco do teclado, o
+ * anel de foco soma à sombra em vez de trocá-la.
+ */
+.support-chat-panel,
+.support-chat-panel:is(:focus, :focus-within) { box-shadow: 0 5px 40px rgb(0 0 0 / 16%); }
+
+.support-chat-launcher.support-chat-launcher,
+.support-chat-launcher:is(:focus, :focus-within) { box-shadow: 0 1px 6px rgb(0 0 0 / 6%), 0 2px 32px rgb(0 0 0 / 16%); }
+.support-chat-launcher.support-chat-launcher:focus-visible { box-shadow: 0 0 0 3px var(--focus-ring), 0 1px 6px rgb(0 0 0 / 6%), 0 2px 32px rgb(0 0 0 / 16%); }
+
+.support-chat-tabs.support-chat-tabs { box-shadow: 0 0 25px rgb(0 0 0 / 6%); }
+
+/* Cartões, respostas rápidas e o campo de escrever: a sombra leve, um pouco mais forte no hover e com o foco dentro. */
+.support-chat-raised.support-chat-raised,
+.support-chat-raised:is(:focus, :focus-within) {
+  box-shadow: 0 4px 28px rgb(0 0 0 / 6%), 0 1px 4px rgb(0 0 0 / 6%);
+  transition: box-shadow .2s, background-color .25s ease-in-out;
+}
+.support-chat-raised.support-chat-raised:hover,
+.support-chat-composer.support-chat-raised:focus-within { box-shadow: 0 4px 28px rgb(0 0 0 / 10%), 0 1px 4px rgb(0 0 0 / 8%); }
+.support-chat-raised.support-chat-raised:focus-visible {
+  outline: 1px solid var(--focus-outline);
+  outline-offset: 0;
+  box-shadow: 0 0 0 3px var(--focus-ring), 0 4px 28px rgb(0 0 0 / 6%), 0 1px 4px rgb(0 0 0 / 6%);
+}
+
+/* Campo de escrever: a caixa em volta é a moldura; o campo não ganha a borda nem o anel de foco globais. */
+.support-chat-composer .support-chat-field,
+.support-chat-composer .support-chat-field:is(:focus, :focus-visible) {
+  outline: none;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .support-chat-raised.support-chat-raised { transition: none; }
+}

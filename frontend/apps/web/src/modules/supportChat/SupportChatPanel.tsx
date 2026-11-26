@@ -26,8 +26,12 @@ type View = 'home' | 'messages' | 'conversation';
 
 const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-/** Sombra dos cartões e das respostas rápidas do Messenger (em cinza puro, como a paleta). */
-const CARD_SHADOW = 'shadow-[0_4px_28px_rgb(0_0_0/6%),0_1px_4px_rgb(0_0_0/6%)]';
+/**
+ * Sombra dos cartões, das respostas rápidas e do campo do Messenger (em cinza puro, como a paleta). Fica em
+ * supportChat.css, fora das camadas do Tailwind: a regra global de foco do app (`:focus-within { box-shadow: none }`,
+ * styles/global.css) apagava as sombras feitas com utilitários assim que o foco entrava no painel.
+ */
+const CARD_SHADOW = 'support-chat-raised';
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-outline)';
 
 /**
@@ -65,7 +69,7 @@ export default function SupportChatPanel({ chat, open, onClose, name, phone }: S
         onClose();
       }}
       className={cn(
-        'support-chat-panel fixed right-5 bottom-[84px] z-45 flex h-[min(704px,calc(100dvh-104px))] min-h-20 w-[400px] max-w-[calc(100vw-2.5rem)] flex-col overflow-hidden rounded-[24px] bg-background text-foreground shadow-[0_5px_40px_rgb(0_0_0/16%)]',
+        'support-chat-panel fixed right-5 bottom-[84px] z-45 flex h-[min(704px,calc(100dvh-104px))] min-h-20 w-[400px] max-w-[calc(100vw-2.5rem)] flex-col overflow-hidden rounded-[24px] bg-background text-foreground',
         // No celular, a tela toda (o botão do canto some enquanto o painel está aberto).
         'max-[520px]:inset-0 max-[520px]:h-auto max-[520px]:w-auto max-[520px]:max-w-none max-[520px]:rounded-none',
       )}
@@ -161,7 +165,7 @@ function Home({ chat, name, closeRef, onClose, onTalk }: { chat: SupportChat; na
                 type="button"
                 data-slot="support-chat-card"
                 onClick={onTalk}
-                className={cn('flex w-full items-center gap-3 rounded-xl border border-border bg-card px-5 py-4 text-left transition-shadow duration-200 hover:shadow-[0_4px_28px_rgb(0_0_0/10%),0_1px_4px_rgb(0_0_0/8%)] motion-reduce:transition-none', CARD_SHADOW, FOCUS)}
+                className={cn('flex w-full items-center gap-3 rounded-xl border border-border bg-card px-5 py-4 text-left', CARD_SHADOW)}
               >
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm leading-5 font-semibold text-foreground">{last ? 'Continuar a conversa' : 'Envie uma mensagem'}</span>
@@ -244,7 +248,7 @@ function Tabs({ view, onChange }: { view: View; onChange: (view: View) => void }
     );
   };
   return (
-    <nav aria-label="Telas do chat" data-slot="support-chat-tabs" className="flex shrink-0 border-t border-border bg-background shadow-[0_0_25px_rgb(0_0_0/6%)]">
+    <nav aria-label="Telas do chat" data-slot="support-chat-tabs" className="support-chat-tabs flex shrink-0 border-t border-border bg-background">
       {tab('home', 'Início', 'home')}
       {tab('messages', 'Mensagens', 'messages')}
     </nav>
@@ -513,8 +517,9 @@ function Typing() {
 }
 
 /** Campo de escrever: a caixa branca com a sombra dos cartões do Messenger e o enviar redondo dentro dela. */
-const PILL = `flex items-end gap-1 rounded-[20px] border bg-card py-1.5 pr-1.5 pl-4 transition-shadow duration-200 focus-within:shadow-[0_4px_28px_rgb(0_0_0/10%),0_1px_4px_rgb(0_0_0/8%)] motion-reduce:transition-none ${CARD_SHADOW}`;
-const FIELD = 'min-h-9 min-w-0 flex-1 border-0 bg-transparent py-2 text-sm leading-5 text-foreground outline-none! placeholder:text-muted-foreground disabled:cursor-not-allowed';
+const PILL = `support-chat-composer flex items-end gap-2 rounded-[20px] border bg-card py-1.5 pr-1.5 pl-4 ${CARD_SHADOW}`;
+/** Campo sem moldura própria: a caixa (PILL) é a moldura, sem a borda nem o anel de foco globais (supportChat.css). */
+const FIELD = 'support-chat-field min-h-9 min-w-0 flex-1 appearance-none rounded-none border-0 bg-transparent p-0 py-2 text-sm leading-5 text-foreground placeholder:text-muted-foreground disabled:cursor-not-allowed';
 const ERROR = 'm-0 px-3 text-xs text-destructive';
 
 function SendButton({ label, disabled }: { label: string; disabled?: boolean }) {
