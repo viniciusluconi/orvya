@@ -328,7 +328,7 @@ test('SA atividades listam as ações feitas (suspensão com antes/depois)', asy
 test('SA-8 administrador padrão não pode ser alterado/removido e mantém acesso total', async () => {
   const admins = await sa.api.json('/superadmin/admins');
   const me = admins.find((a: any) => a.isPrimary);
-  expect(me, 'Administrador padrão registrado no onboarding').toBeTruthy();
+  expect(me, 'Administrador padrão registrado na instalação').toBeTruthy();
   const r1 = await sa.api.patch(`/superadmin/admins/${me.id}`, { role: 'SUPPORT' });
   expect(r1.status()).toBe(409);
   expect(JSON.stringify(await r1.json())).toContain('PRIMARY_SUPER_ADMIN_PROTECTED');

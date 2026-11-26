@@ -136,7 +136,7 @@ class UsersAdminService
     private function assertNotPrimary(string $userId): void
     {
         if (self::firstAdmin() === $userId) {
-            throw Errors::conflict('PRIMARY_SUPER_ADMIN_PROTECTED', 'O superadministrador padrão do onboarding é protegido e sempre terá acesso total.');
+            throw Errors::conflict('PRIMARY_SUPER_ADMIN_PROTECTED', 'O superadministrador criado na instalação é protegido e sempre terá acesso total.');
         }
     }
 

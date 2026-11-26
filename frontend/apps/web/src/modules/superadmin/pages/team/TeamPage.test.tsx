@@ -23,8 +23,8 @@ afterEach(() => {
 });
 
 const admins = (areas: PlatformArea[] = [...PLATFORM_AREAS]) => [
-  { id: 'root', name: 'Padrão do onboarding', email: 'root@example.test', platformRole: 'SUPER_ADMIN', isPrimary: true, platformAreas: [...PLATFORM_AREAS], isActive: true, lastLoginAt: null, grantedAt: null, grantedBy: null },
-  { id: 'other', name: 'Outro administrador', email: 'other@example.test', platformRole: 'SUPER_ADMIN', isPrimary: false, platformAreas: areas, isActive: true, lastLoginAt: null, grantedAt: '2026-11-01T12:00:00Z', grantedBy: { id: 'root', name: 'Padrão do onboarding' } },
+  { id: 'root', name: 'Criado na instalação', email: 'root@example.test', platformRole: 'SUPER_ADMIN', isPrimary: true, platformAreas: [...PLATFORM_AREAS], isActive: true, lastLoginAt: null, grantedAt: null, grantedBy: null },
+  { id: 'other', name: 'Outro administrador', email: 'other@example.test', platformRole: 'SUPER_ADMIN', isPrimary: false, platformAreas: areas, isActive: true, lastLoginAt: null, grantedAt: '2026-11-01T12:00:00Z', grantedBy: { id: 'root', name: 'Criado na instalação' } },
 ];
 
 function renderPage(rows = admins()) {

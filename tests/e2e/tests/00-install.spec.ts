@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { DEMO } from './helpers';
 
-// SA-01/SA-02 — onboarding de instalação (executado uma única vez no ambiente recém-implantado).
+// SA-01/SA-02 — instalação (executada uma única vez no ambiente recém-implantado).
 test('instalação cria Super Admin e o primeiro escritório', async ({ page, request }) => {
   const status = await (await request.get('/api/v1/install/status')).json();
   test.skip(status.completed, 'Instalação já concluída neste ambiente');

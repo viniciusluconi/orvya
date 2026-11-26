@@ -160,7 +160,7 @@ class DemoSeeder extends Seeder
                 }
                 $users[] = ['id' => $user->id, 'name' => $user->name, 'profile' => $u['profile']];
             }
-            // O Super Admin principal também coordena o primeiro escritório (como no onboarding).
+            // O Super Admin principal também coordena o primeiro escritório (como na instalação).
             if ($index === 0 && $superAdmin && ! self::isMember($tenant->id, $superAdmin->id)) {
                 self::addMember($tenant->id, $superAdmin->id, ['profile' => 'COORDINATOR', 'isAdmin' => true, 'canAccessFinancial' => true, 'canAccessHonoraries' => true]);
             }
