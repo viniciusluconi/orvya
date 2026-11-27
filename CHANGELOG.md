@@ -1,5 +1,18 @@
 # Histórico de versões
 
+## [1.8.17] — 27/11/2026
+
+- Publicações ganham página própria com texto, processo, atividades, IA e vínculo a processo sem concluir
+- Acesso aos módulos passa a depender só do plano; saem funcionalidades, exceções e o interruptor da IA no escritório
+- Análise de publicação com IA passa a sugerir uma tarefa a conferir, além do prazo e da audiência
+- Siglas de tribunais padronizadas (ex.: TRF-4) e mostradas só pela sigla em processos, documentos e análise com IA
+- Fonte Ubuntu substitui Amazon Ember e Inter Tight no app, nos e-mails, nas planilhas e nos PDFs
+- Observações da atividade sempre editáveis, conclusão simplificada e edições e modais de IA em modal centralizado
+- Financeiro em seções, andamentos enxutos, aba Segurança removida e ícones, menus e calendário revisados
+- Integrações do Super Admin reorganizadas; ODSign e Fábrica ativos quando configurados; chat do site aceita telefone
+- Workers, filas Redis, despacho de crons e expurgo do arquivo descontinuado mais resistentes a falhas
+- Publicação com migrations (reinício do histórico na 2.0.0 e siglas de tribunais); reconstruir o serviço engine
+
 ## [2.0.0] — 26/11/2026
 
 - Versão inicial do Orvya.
