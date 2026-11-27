@@ -171,7 +171,7 @@ export function OutreachDrawer({ canEdit, onClose, onOpenConversation }: { canEd
   };
 
   return (
-    <FormModal open placement="drawer" size="medium" onClose={onClose} title="Mensagens automáticas" confirmLabel="Salvar" loading={saving} disabled={!canEdit || !form} onConfirm={() => void save()}>
+    <FormModal open onClose={onClose} title="Mensagens automáticas" confirmLabel="Salvar" loading={saving} disabled={!canEdit || !form} onConfirm={() => void save()}>
       {view.isLoading && <Spinner />}
       {view.isError && <ErrorCard title="Não foi possível carregar as mensagens automáticas." error={view.error} onRetry={() => void view.refetch()} />}
       {v && form && status && (

@@ -114,7 +114,7 @@ export function SettingsDrawer({ canEdit, onClose }: { canEdit: boolean; onClose
   };
 
   return (
-    <FormModal open placement="drawer" size="narrow" onClose={onClose} title="Ajustes do atendimento" confirmLabel="Salvar" loading={saving} disabled={!canEdit || !settings.data} onConfirm={() => void save()}>
+    <FormModal open size="narrow" onClose={onClose} title="Ajustes do atendimento" confirmLabel="Salvar" loading={saving} disabled={!canEdit || !settings.data} onConfirm={() => void save()}>
       {settings.isLoading && <Spinner />}
       {settings.isError && <ErrorCard title="Não foi possível carregar os ajustes." error={settings.error} onRetry={() => void settings.refetch()} />}
       {settings.data && (

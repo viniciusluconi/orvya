@@ -95,7 +95,7 @@ function CouponForm({ coupon, onClose }: { coupon?: Coupon; onClose: () => void 
   const toggle = <T extends string>(list: T[], value: T, on: boolean) => (on ? [...list, value] : list.filter((item) => item !== value));
   const planOptions = (plans.data ?? []).filter((plan) => plan.isActive || planCodes.includes(plan.code));
   return (
-    <FormModal open placement="drawer" size="medium" onClose={onClose} title={editing ? `Editar cupom ${coupon.code}` : 'Novo cupom'} confirmLabel={editing ? 'Salvar cupom' : 'Criar cupom'} loading={save.isPending} onConfirm={submit}>
+    <FormModal open onClose={onClose} title={editing ? `Editar cupom ${coupon.code}` : 'Novo cupom'} confirmLabel={editing ? 'Salvar cupom' : 'Criar cupom'} loading={save.isPending} onConfirm={submit}>
       <Banner tone="info">O desconto vale para todas as renovações enquanto o plano e o ciclo forem mantidos.</Banner>
       {editing ? (
         <DescriptionList items={[['Código', coupon.code], ['Desconto', discountLabel(coupon)]]} />

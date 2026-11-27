@@ -183,7 +183,7 @@ function EditModal({ t, onClose }: { t: TenantDetail; onClose: () => void }) {
     </Field>
   );
   return (
-    <FormModal open placement="drawer" size="medium" onClose={onClose} title="Editar escritório" confirmLabel="Salvar alterações" onConfirm={() => m.mutate()} loading={m.isPending}>
+    <FormModal open onClose={onClose} title="Editar escritório" confirmLabel="Salvar alterações" onConfirm={() => m.mutate()} loading={m.isPending}>
       <Field label="Nome" required error={errs.name} htmlFor="e-name">
         <TextInput id="e-name" value={v.name} onChange={set('name')} maxLength={120} invalid={!!errs.name} />
       </Field>

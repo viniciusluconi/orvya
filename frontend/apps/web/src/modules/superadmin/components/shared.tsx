@@ -71,7 +71,7 @@ export function AuditDetailModal({ id, path = '/superadmin/audit-logs', onClose 
   const keys = [...new Set([...Object.keys(b), ...Object.keys(a)])].filter(key => showUnchanged || b[key] !== a[key]);
   const fieldLabel = (key: string) => ({ name: 'Nome', status: 'Situação', planCode: 'Plano', cycle: 'Ciclo', customPrice: 'Preço customizado', value: 'Valor', dueDate: 'Vencimento', reason: 'Motivo', email: 'E-mail', when: 'Vigência', enabled: 'Habilitado' } as Record<string, string>)[key] ?? key;
   return (
-    <Modal open={!!id} onClose={onClose} placement="drawer" size="medium" title="Detalhes do evento">
+    <Modal open={!!id} onClose={onClose} title="Detalhes do evento">
       {q.isError && <ErrorCard error={q.error} onRetry={q.refetch} />}
       {!d && !q.isError && <Skeleton count={6} />}
       {d && (

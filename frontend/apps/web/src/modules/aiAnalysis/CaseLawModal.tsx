@@ -91,8 +91,6 @@ export function CaseLawModal({ matterId, onClose }: { matterId: string; onClose:
       onClose={onClose}
       title="Pesquisa de jurisprudência com IA"
       description="Só em sites oficiais, com a fonte de cada julgado."
-      placement="drawer"
-      size="medium"
       headerActions={done && a ? <AiFeedback analysis={a} kind="CASE_LAW" subjectId={matterId} /> : undefined}
       footer={
         <div className="flex w-full flex-wrap items-center justify-between gap-2">

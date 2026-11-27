@@ -132,8 +132,6 @@ export function WhatsAppTemplateDrawer({ mode, source, catalog, onClose, onSaved
   return (
     <FormModal
       open
-      placement="drawer"
-      size="medium"
       onClose={onClose}
       title={editing ? `Editar modelo · ${source?.name ?? ''}` : mode === 'duplicate' ? 'Duplicar modelo' : 'Novo modelo'}
       confirmLabel={editing ? 'Enviar alterações' : 'Enviar para análise'}

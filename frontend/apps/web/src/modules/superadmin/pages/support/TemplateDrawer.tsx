@@ -65,7 +65,7 @@ export function TemplateDrawer({ conversation, onClose, onSent }: { conversation
 
   const who = conversation.contact?.phone ? `${conversation.title} (${conversation.contact.phone})` : conversation.title;
   return (
-    <FormModal open placement="drawer" size="medium" onClose={onClose} title="Enviar modelo" confirmLabel="Enviar modelo" loading={sending} disabled={!template || !!template.blocked || missing > 0} onConfirm={() => void send()}>
+    <FormModal open onClose={onClose} title="Enviar modelo" confirmLabel="Enviar modelo" loading={sending} disabled={!template || !!template.blocked || missing > 0} onConfirm={() => void send()}>
       <div className="flex flex-col gap-5">
         <p className="m-0 text-sm text-muted-foreground">
           Para {who}. Cada envio é cobrado pela Meta, e Marketing custa mais que Utilidade.

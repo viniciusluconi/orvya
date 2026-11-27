@@ -94,8 +94,6 @@ function MatterAiSummaryModal({ matterId, analysis: a, refreshing, onRefresh, on
       open
       onClose={onClose}
       title="Resumo com IA"
-      placement="drawer"
-      size="medium"
       headerActions={done ? <AiFeedback analysis={done} kind="MATTER_SUMMARY" subjectId={matterId} /> : undefined}
       footer={
         <div className="flex w-full flex-wrap items-center justify-between gap-2">

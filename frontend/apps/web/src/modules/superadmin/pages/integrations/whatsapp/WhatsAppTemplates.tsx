@@ -159,8 +159,6 @@ export function WhatsAppTemplates({ catalog, configured }: { catalog: TemplateCa
       <Modal
         open={!!viewing}
         onClose={() => setViewing(null)}
-        placement="drawer"
-        size="medium"
         title={viewing?.name ?? 'Modelo'}
         footer={viewing && !ro ? (
           <>
@@ -195,8 +193,6 @@ export function WhatsAppTemplates({ catalog, configured }: { catalog: TemplateCa
       <Modal
         open={recommendedOpen}
         onClose={() => setRecommendedOpen(false)}
-        placement="drawer"
-        size="medium"
         title="Modelos recomendados"
         footer={(
           <>

@@ -106,8 +106,6 @@ export function ReleaseDrawer({ data, onClose, onRequested }: { data: SystemPane
   return (
     <FormModal
       open
-      placement="drawer"
-      size="medium"
       onClose={onClose}
       title="Alterar versão do aplicativo"
       confirmLabel="Alterar versão e publicar"

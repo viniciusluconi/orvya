@@ -199,7 +199,6 @@ export function PlanFormDrawer({ planId, onClose, onCreated }: { planId: string;
     <Modal
       open
       onClose={close}
-      placement="drawer" size="medium"
       title={isNew ? 'Novo plano' : plan.data ? `Editar plano · ${plan.data.name}` : 'Plano'}
       description={!isNew && plan.data ? `${plan.data.subscribers} assinante(s) ativo(s)` : undefined}
       footer={footer}

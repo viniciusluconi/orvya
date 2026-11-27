@@ -76,7 +76,6 @@ export function OfficeCreateDrawer({ open, onClose }: { open: boolean; onClose: 
       open={open}
       onClose={close}
       title="Novo escritório"
-      placement="drawer" size="medium"
       footer={<ModalActions onCancel={close} cancelDisabled={m.isPending} form={formId} loading={m.isPending} disabled={!perms.canWrite}
         confirmLabel={mode === 'PAID' ? 'Criar e enviar cobrança' : 'Criar escritório'} />}
     >

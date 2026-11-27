@@ -36,7 +36,9 @@ export function MatterEditDrawer({
   return (
     <Modal
       open
-      placement={mobile ? 'screen' : 'drawer'}
+      // Modal centralizado (27/11/2026), como as demais edições; no celular, a tela inteira.
+      placement={mobile ? 'screen' : 'center'}
+      size={mobile ? undefined : 'wide'}
       title={`Editar ${groupTitle.toLowerCase()}`}
       description={session.matter.title}
       onClose={() => {

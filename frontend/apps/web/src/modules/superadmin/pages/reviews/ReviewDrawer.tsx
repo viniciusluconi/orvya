@@ -105,8 +105,6 @@ export function ReviewDrawer({ reviewId, onClose }: { reviewId: string | null; o
     <Modal
       open={!!reviewId}
       onClose={onClose}
-      placement="drawer"
-      size="medium"
       title={r ? `Revisão · ${r.targetName}` : 'Revisão'}
       footer={active && perms.canWrite && r && !r.cancelRequested ? (
         <Button variant="outline" loading={cancel.isPending} onClick={async () => { if (await confirm({ title: 'Cancelar esta revisão?', message: 'A IA para no próximo passo. As alterações feitas até aqui continuam no código local, com os originais guardados para comparação.', confirmLabel: 'Cancelar revisão', danger: true })) cancel.mutate(); }}>Cancelar revisão</Button>

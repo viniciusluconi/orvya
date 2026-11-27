@@ -35,7 +35,7 @@ export function QuickRepliesDrawer({ replies, canEdit, onClose, onSaved }: { rep
   };
 
   return (
-    <FormModal open placement="drawer" size="narrow" onClose={onClose} title="Respostas rápidas" confirmLabel="Salvar" loading={saving} disabled={!canEdit} onConfirm={() => void save()}>
+    <FormModal open size="narrow" onClose={onClose} title="Respostas rápidas" confirmLabel="Salvar" loading={saving} disabled={!canEdit} onConfirm={() => void save()}>
       <div className="flex flex-col gap-4">
         <p className="m-0 text-sm text-muted-foreground">Digite <strong>/</strong> e o atalho na caixa de mensagem; <strong>{'{nome}'}</strong> vira o primeiro nome da pessoa. Valem para toda a equipe.</p>
         {!rows.length && <EmptyState compact illustration="comments" title="Nenhuma resposta rápida" />}

@@ -109,7 +109,7 @@ export function AssistantDrawer({ canEdit, onClose }: { canEdit: boolean; onClos
   const ref = v?.reference;
 
   return (
-    <FormModal open placement="drawer" size="medium" onClose={onClose} title="Assistente de IA" confirmLabel="Salvar" loading={saving} disabled={!canEdit || !form} onConfirm={() => void save()}>
+    <FormModal open onClose={onClose} title="Assistente de IA" confirmLabel="Salvar" loading={saving} disabled={!canEdit || !form} onConfirm={() => void save()}>
       {view.isLoading && <Spinner />}
       {view.isError && <ErrorCard title="Não foi possível carregar o assistente." error={view.error} onRetry={() => void view.refetch()} />}
       {v && form && status && s && ref && (

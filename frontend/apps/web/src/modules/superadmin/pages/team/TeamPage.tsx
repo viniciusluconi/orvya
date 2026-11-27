@@ -136,7 +136,7 @@ function AddAdminModal({ onClose, onDone }: { onClose: () => void; onDone: (toas
   });
   const needName = found === 'none';
   return (
-    <FormModal open placement="drawer" size="narrow" onClose={onClose} title="Adicionar à equipe" confirmLabel="Adicionar acesso" loading={m.isPending} onConfirm={() => m.mutate()} disabled={!email || found === null || (needName && name.trim().length < 2) || platformAreas.length === 0}>
+    <FormModal open size="narrow" onClose={onClose} title="Adicionar à equipe" confirmLabel="Adicionar acesso" loading={m.isPending} onConfirm={() => m.mutate()} disabled={!email || found === null || (needName && name.trim().length < 2) || platformAreas.length === 0}>
       <Field label="E-mail" required htmlFor="ad-email">
         <div className="row flex-nowrap">
           <TextInput id="ad-email" type="email" value={email} onChange={(e) => { setEmail(e.target.value); setFound(null); }} onBlur={lookup} />
@@ -181,7 +181,6 @@ function EditRoleModal({ a, self, removing, onRemove, onClose, onDone }: { a: Ad
   return (
     <FormModal
       open
-      placement="drawer"
       size="narrow"
       onClose={onClose}
       title={`Permissões · ${a.name}`}

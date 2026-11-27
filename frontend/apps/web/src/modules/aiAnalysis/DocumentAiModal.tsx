@@ -70,8 +70,6 @@ export function DocumentAiModal({ document, kind = 'DOCUMENT', onClose }: { docu
       onClose={onClose}
       title={t.title}
       description={document.description}
-      placement="drawer"
-      size="medium"
       headerActions={a?.status === 'DONE' ? <AiFeedback analysis={a} kind={kind} subjectId={document.id} /> : undefined}
       footer={confirming ? undefined : (
         <div className="flex w-full flex-wrap justify-between gap-2">
