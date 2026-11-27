@@ -1,12 +1,6 @@
 import { forwardRef } from 'react';
 import { SymbolIcon, type AppIconProps, type IconName } from '@orvya/ui/icons';
 
-/**
- * Nome de um ícone do catálogo: o nome do app (como `angle-down`, `plus` ou `trash-alt`), desenhado pelo ícone de 20 × 20
- * do Fluent UI System Icons indicado em FLUENT (scripts/icons.mjs), como `chevron_down`, `add` e `delete`. O catálogo, só
- * com os ícones em uso, está em `ICON_PATHS` (Regular) e os desenhos cheios de `filled` (Filled), em `ICON_PATHS_FILLED`
- * (src/icon-paths.ts, gerado por scripts/icons.mjs).
- */
 export type { IconName };
 export interface IconProps extends AppIconProps {
   name: IconName;

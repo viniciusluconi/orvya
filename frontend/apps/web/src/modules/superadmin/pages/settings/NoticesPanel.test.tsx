@@ -33,7 +33,7 @@ it('envia todas as opções do aviso e atualiza a prévia antes de salvar', asyn
   fireEvent.change(screen.getByLabelText('Ícone antes do texto'), { target: { value: 'exclamation-triangle' } });
   fireEvent.change(screen.getByLabelText('Cor do texto'), { target: { value: '#123456' } }); // lint-allow-hex
   fireEvent.change(screen.getByLabelText('Cor de fundo'), { target: { value: '#abcdef' } }); // lint-allow-hex
-  fireEvent.change(screen.getByLabelText(/Prazo da notificação/), { target: { value: '2099-01-15T12:30' } });
+  fireEvent.change(screen.getByLabelText(/Prazo da notificação/), { target: { value: '150120991230' } });
   fireEvent.click(screen.getByRole('switch', { name: 'Permitir que os usuários fechem o aviso' }));
   fireEvent.click(screen.getByRole('switch', { name: 'Adicionar botão' }));
   fireEvent.change(screen.getByLabelText(/Texto do botão/), { target: { value: 'Saiba mais' } });
@@ -66,7 +66,7 @@ it('bloqueia publicação com prazo vencido', async () => {
   renderPanel();
   fireEvent.click(await screen.findByRole('button', { name: 'Novo aviso' }));
   fireEvent.change(screen.getByLabelText(/Texto do aviso/), { target: { value: 'Aviso expirado' } });
-  fireEvent.change(screen.getByLabelText(/Prazo da notificação/), { target: { value: '2020-01-01T12:00' } });
+  fireEvent.change(screen.getByLabelText(/Prazo da notificação/), { target: { value: '010120201200' } });
   fireEvent.click(screen.getByRole('button', { name: 'Salvar aviso' }));
   await screen.findByText('O prazo de um aviso ativo deve estar no futuro.');
   expect(post).not.toHaveBeenCalled();

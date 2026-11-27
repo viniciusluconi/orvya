@@ -1,7 +1,7 @@
 import { BulkTable as Table } from '@/components/BulkTable';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Card, ColorInput, Disclosure, EmptyState, Field, FormModal, Icon, IconButton, Select, Skeleton, Switch, CalendarInput, TextInput, Textarea, useToast, type Column, COLUMN_WIDTH } from '@orvya/ui';
+import { Badge, Card, ColorInput, Disclosure, EmptyState, Field, FormModal, Icon, IconButton, Select, Skeleton, Switch, CalendarInput, isLocalDateTime, TextInput, Textarea, useToast, type Column, COLUMN_WIDTH } from '@orvya/ui';
 import { NOTICE_DEFAULTS, NOTICE_ICONS, noticeInputSchema, type NoticeInput, type PlatformNotice } from '@orvya/shared';
 import { NoticeBanner } from '@/components/GlobalNoticeBanner';
 import { api, errorMessage } from '@/lib/api';
@@ -51,7 +51,7 @@ export function NoticesPanel() {
           caption="Avisos da plataforma"
           onBulkComplete={() => { void qc.invalidateQueries({ queryKey: QUERY_KEY }); void qc.invalidateQueries({ queryKey: ['notices'] }); }}
           bulkActions={perms.canWrite ? [{ label: 'Excluir avisos', danger: true, run: row => api.del(`/superadmin/notices/${row.id}`) }] : []} columns={columns} rows={q.data} rowKey={item => item.id} actions={perms.canWrite ? item => <>
-          <IconButton label="Editar aviso" onClick={() => setEditing(item)}><Icon name="pencil" /></IconButton>
+          <IconButton label="Editar aviso" onClick={() => setEditing(item)}><Icon name="pen-to-square" /></IconButton>
           <IconButton label="Excluir aviso" onClick={() => setRemoving(item)}><Icon name="trash-alt" /></IconButton>
         </> : undefined} />
       )}
@@ -83,6 +83,7 @@ function NoticeForm({ notice, onClose }: { notice?: PlatformNotice; onClose: () 
     onError: (error, _v, id) => toast.error(errorMessage(error), { id }),
   });
   const submit = () => {
+    if (!isLocalDateTime(expires)) return setErrors({ expiresAt: 'Informe a data e a hora do prazo.' });
     const date = new Date(expires);
     const parsed = noticeInputSchema.safeParse({ ...value, expiresAt: Number.isFinite(date.getTime()) ? date.toISOString() : '' });
     if (!parsed.success) {
@@ -119,7 +120,7 @@ function NoticeForm({ notice, onClose }: { notice?: PlatformNotice; onClose: () 
       </div>
 </Disclosure>
       <Field label="Prazo da notificação" htmlFor="notice-expiry" required error={errors.expiresAt} hint="No horário deste dispositivo. O aviso some ao vencer.">
-        <CalendarInput id="notice-expiry" type="datetime-local" required value={expires} onChange={setExpires} />
+        <CalendarInput id="notice-expiry" type="datetime-local" required value={expires} invalid={!!errors.expiresAt} onChange={setExpires} />
       </Field>
       <Switch label="Aviso ativo" checked={value.enabled} onChange={enabled => set({ enabled })} />
       <Switch label="Permitir que os usuários fechem o aviso" checked={value.dismissible} onChange={dismissible => set({ dismissible })} />

@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Button, Icon, IconButton, Logo, LogoSymbol, Spinner, masks } from '@orvya/ui';
+import { Button, Icon, IconButton, Logo, LogoSymbol, MaskedInput, Spinner, Textarea } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { time } from '@/lib/format';
 import { siteUrl } from '@/lib/siteLinks';
@@ -7,7 +7,6 @@ import {
   MAX_TEXT, MESSAGE_QUESTION, QUESTION_DELAY, SUPPORT_CHAT_PANEL_ID, SUPPORT_EMAIL, authorLabel, formatPhone, linkParts,
   greeting, phoneE164, phoneError, phoneQuestion, statusLine, type ChatMessage,
 } from './chat';
-import { MessengerIcon } from './MessengerIcon';
 import type { SupportChat } from './useSupportChat';
 import './supportChat.css';
 
@@ -114,7 +113,7 @@ function CloseButton({ closeRef, onClose, light }: { closeRef?: RefObject<HTMLBu
         light ? 'text-(--identity-primary-foreground) hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white' : cn('text-foreground hover:bg-muted', FOCUS),
       )}
     >
-      <MessengerIcon name="close" size={16} />
+      <Icon name="times" size="xs" />
     </button>
   );
 }
@@ -175,7 +174,7 @@ function Home({ chat, name, closeRef, onClose, onTalk }: { chat: SupportChat; na
                       ? <span className="line-clamp-2 block text-sm leading-[21px] text-muted-foreground">{last.text}</span>
                       : line && <span data-slot="support-chat-status" className="block text-sm leading-[21px] text-muted-foreground">{line.text}</span>}
                 </span>
-                <span aria-hidden className="shrink-0 text-primary-text"><MessengerIcon name="send" size={17} /></span>
+                <span aria-hidden className="shrink-0 text-primary-text"><Icon name="paper-plane" size="sm" /></span>
               </button>
             )}
         </div>
@@ -202,14 +201,14 @@ function Inbox({ chat, closeRef, onClose, onTalk }: { chat: SupportChat; closeRe
                 <span className="block truncate text-sm leading-5 text-foreground">{last.text}</span>
                 <span className="block text-xs leading-5 text-muted-foreground">Suporte Orvya · <time dateTime={last.at}>{time(last.at)}</time></span>
               </span>
-              <span aria-hidden className="shrink-0 text-muted-foreground"><MessengerIcon name="chevron-right" size={20} /></span>
+              <span aria-hidden className="shrink-0 text-muted-foreground"><Icon name="angle-right" size="md" /></span>
             </button>
           </div>
         )
         : (
           <div className="flex min-h-0 flex-1 flex-col items-center px-5 pb-5">
             <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center">
-              <span aria-hidden className="mb-2 text-foreground"><MessengerIcon name="messages-filled" size={32} /></span>
+              <span aria-hidden className="mb-2 text-foreground"><Icon name="comment-alt-lines" size="xl" /></span>
               <p className="m-0 text-lg leading-[18px] font-semibold">Nenhuma mensagem</p>
               <p className="m-0 text-sm leading-[19.6px] text-muted-foreground">As mensagens da equipe serão exibidas aqui</p>
             </div>
@@ -219,7 +218,7 @@ function Inbox({ chat, closeRef, onClose, onTalk }: { chat: SupportChat; closeRe
               className={cn('inline-flex items-center gap-3 rounded-[10px] bg-button-primary px-4 py-2.5 text-sm leading-5 font-semibold text-(--identity-primary-foreground) transition-colors duration-200 hover:bg-button-primary-hover motion-reduce:transition-none', FOCUS)}
             >
               Envie uma mensagem
-              <MessengerIcon name="send" size={17} />
+              <Icon name="paper-plane" size="sm" />
             </button>
           </div>
         )}
@@ -229,7 +228,7 @@ function Inbox({ chat, closeRef, onClose, onTalk }: { chat: SupportChat; closeRe
 
 /** Abas embaixo do Início e das Mensagens: ícone de 24 px e o nome, na cor da marca a atual. */
 function Tabs({ view, onChange }: { view: View; onChange: (view: View) => void }) {
-  const tab = (id: View, label: string, icon: 'home' | 'messages') => {
+  const tab = (id: View, label: string, icon: 'house' | 'comment-alt-lines') => {
     const current = view === id;
     return (
       <button
@@ -242,15 +241,15 @@ function Tabs({ view, onChange }: { view: View; onChange: (view: View) => void }
           FOCUS, 'focus-visible:-outline-offset-2',
         )}
       >
-        <MessengerIcon name={current ? `${icon}-filled` : icon} size={24} />
+        <Icon name={icon} size="lg" />
         {label}
       </button>
     );
   };
   return (
     <nav aria-label="Telas do chat" data-slot="support-chat-tabs" className="support-chat-tabs flex shrink-0 border-t border-border bg-background">
-      {tab('home', 'Início', 'home')}
-      {tab('messages', 'Mensagens', 'messages')}
+      {tab('home', 'Início', 'house')}
+      {tab('messages', 'Mensagens', 'comment-alt-lines')}
     </nav>
   );
 }
@@ -268,7 +267,7 @@ function ConversationHeader({ chat, closeRef, onBack, onClose }: { chat: Support
           onClick={onBack}
           className={cn('flex size-[38px] shrink-0 items-center justify-center rounded-[10px] text-muted-foreground transition-colors duration-200 hover:bg-muted hover:text-foreground motion-reduce:transition-none', FOCUS)}
         >
-          <MessengerIcon name="chevron-left" size={24} />
+          <Icon name="angle-left" size="lg" />
         </button>
         <SupportAvatar />
         <div className="min-w-0 flex-1 pl-1">
@@ -523,7 +522,7 @@ const FIELD = 'support-chat-field min-h-9 min-w-0 flex-1 appearance-none rounded
 const ERROR = 'm-0 px-3 text-xs text-destructive';
 
 function SendButton({ label, disabled }: { label: string; disabled?: boolean }) {
-  return <IconButton type="submit" label={label} variant="default" className="size-9 shrink-0 rounded-full" disabled={disabled}><MessengerIcon name="send" size={17} /></IconButton>;
+  return <IconButton type="submit" label={label} variant="default" className="size-9 shrink-0 rounded-full" disabled={disabled}><Icon name="paper-plane" size="sm" /></IconButton>;
 }
 
 function PhoneForm({ inputRef, value, known, problem, disabled, onChange, onChoose, onSubmit }: {
@@ -553,10 +552,10 @@ function PhoneForm({ inputRef, value, known, problem, disabled, onChange, onChoo
         </div>
       )}
       <div className={cn(PILL, problem ? 'border-destructive' : 'border-border')}>
-        <input
+        <MaskedInput
           ref={inputRef}
           type="tel"
-          inputMode="tel"
+          mask="phoneWithDdi"
           autoComplete="tel"
           maxLength={30}
           aria-label="Telefone"
@@ -565,7 +564,7 @@ function PhoneForm({ inputRef, value, known, problem, disabled, onChange, onChoo
           disabled={disabled}
           aria-invalid={problem ? true : undefined}
           aria-describedby={problem ? errorId : undefined}
-          onChange={(event) => onChange(masks.phoneWithDdi(event.target.value))}
+          onChange={onChange}
           className={FIELD}
         />
         <SendButton label="Enviar telefone" disabled={disabled} />
@@ -598,7 +597,7 @@ function MessageForm({ inputRef, value, problem, disabled, busy, onBack, onChang
     <form noValidate className="flex flex-col gap-1.5" onSubmit={(event) => { event.preventDefault(); onSubmit(); }}>
       {onBack && <div><Button variant="ghost" size="xs" disabled={busy} onClick={onBack}>Voltar</Button></div>}
       <div className={cn(PILL, problem ? 'border-destructive' : 'border-border')}>
-        <textarea
+        <Textarea
           ref={inputRef}
           rows={1}
           maxLength={MAX_TEXT}

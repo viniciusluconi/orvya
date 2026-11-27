@@ -5,7 +5,7 @@ import type { ComponentProps } from 'react';
 /** Ícone de cada tipo de atividade (agenda e listas). Tarefa usa a prancheta para não parecer a ação de concluir. */
 const TYPE_ICON: Record<ActivityType, IconName> = {
   TASK: 'clipboard-list',
-  EVENT: 'calendar',
+  EVENT: 'calendar-alt',
   DEADLINE: 'stopwatch',
   HEARING: 'gavel',
   RECORD: 'file-alt',

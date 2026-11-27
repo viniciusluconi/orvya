@@ -70,22 +70,19 @@ describe('chat de suporte no app', () => {
     const button = await screen.findByRole('button', { name: 'Abrir o chat de suporte' });
     // Só o ícone, sem texto.
     expect(button.textContent).toBe('');
-    // O balão do botão do canto, no estilo do Messenger (desenho do Orvya, sem o sorriso do Intercom).
-    expect(button.querySelector('[data-messenger-icon="launcher"]')).toBeTruthy();
-    expect(button.querySelector('[data-messenger-icon="launcher"]')?.getAttribute('viewBox')).toBe('0 0 28 32');
+    expect(button.querySelector('[data-icon="message-dots"]')).toBeTruthy();
     expect(button.getAttribute('aria-expanded')).toBe('false');
     const panel = await openPanel();
     expect(button.getAttribute('aria-expanded')).toBe('true');
     expect(button.getAttribute('aria-label')).toBe('Fechar o chat de suporte');
-    expect(button.querySelector('[data-messenger-icon="chevron-down"]')).toBeTruthy();
+    expect(button.querySelector('[data-icon="angle-down"]')).toBeTruthy();
     // Abre no Início: a saudação, o cartão com a situação do atendimento e as abas.
     expect(await panel.findByText('Equipe online')).toBeTruthy();
     expect(panel.getByText(/Como podemos ajudar\?/)).toBeTruthy();
     expect(panel.getByRole('button', { name: 'Início' }).getAttribute('aria-current')).toBe('page');
     expect(panel.getByRole('button', { name: 'Mensagens' }).getAttribute('aria-current')).toBeNull();
-    // Aba atual com o ícone cheio, a outra com o contorno.
-    expect(panel.getByRole('button', { name: 'Início' }).querySelector('[data-messenger-icon="home-filled"]')).toBeTruthy();
-    expect(panel.getByRole('button', { name: 'Mensagens' }).querySelector('[data-messenger-icon="messages"]')).toBeTruthy();
+    expect(panel.getByRole('button', { name: 'Início' }).querySelector('[data-icon="house"]')).toBeTruthy();
+    expect(panel.getByRole('button', { name: 'Mensagens' }).querySelector('[data-icon="comment-alt-lines"]')).toBeTruthy();
     expect(document.querySelector('[data-slot="support-chat-panel"]')?.getAttribute('data-state')).toBe('open');
     // Esc fecha o painel e devolve o foco ao botão.
     fireEvent.keyDown(screen.getByRole('dialog', { name: 'Suporte Orvya' }), { key: 'Escape' });
@@ -171,7 +168,10 @@ describe('chat de suporte no app', () => {
     post.mockResolvedValue({ status: 'open', online: true, messages: [msg('m1', 1, 'VISITOR', 'Não acho a agenda')] } as never);
     render(<SupportChatHost />);
     const panel = await openConversation();
-    fireEvent.click(await panel.findByRole('button', { name: '(45) 99999-1234' }));
+    const quickReply = await panel.findByRole<HTMLButtonElement>('button', { name: '(45) 99999-1234' });
+    // A resposta já está no DOM enquanto a pergunta ainda está sendo revelada.
+    await waitFor(() => expect(quickReply.disabled).toBe(false));
+    fireEvent.click(quickReply);
     const message = await panel.findByRole('textbox', { name: 'Mensagem' });
     await waitFor(() => expect(message.hasAttribute('disabled')).toBe(false));
     fireEvent.change(message, { target: { value: 'Não acho a agenda' } });

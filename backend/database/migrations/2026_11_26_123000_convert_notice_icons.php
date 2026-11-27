@@ -3,11 +3,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Ícones dos avisos globais (Super Admin › Configurações › Avisos) com os nomes do pacote de ícones Light do Orvya. O
- * aviso guarda o nome do ícone, e os nomes do pacote anterior deixaram de existir no app (Core/Shared/Notices.php e
- * packages/shared/src/notices.ts). Avisos sem ícone ou com outro valor ficam como estão.
- */
+/** Normaliza os nomes de ícone persistidos nos avisos globais. */
 return new class extends Migration
 {
     private const ICONS = [

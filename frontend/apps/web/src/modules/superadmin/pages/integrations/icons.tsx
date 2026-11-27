@@ -7,7 +7,7 @@ export {
   CircleAlertIcon,
   CircleCheckIcon,
   GavelIcon,
-  HardDrive as CloudIcon,
+  CloudIcon,
   KeyRound as KeyRoundIcon,
   Landmark as LandmarkIcon,
   Mail as MailIcon,

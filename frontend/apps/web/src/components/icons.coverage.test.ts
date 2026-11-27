@@ -1,6 +1,6 @@
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import { ICON_GRID, ICON_PATHS, ICON_PATHS_FILLED } from '@orvya/ui';
+import { ICON_PATHS } from '@orvya/ui';
 import { NOTICE_ICONS } from '@orvya/shared';
 
 /**
@@ -60,20 +60,19 @@ const ADAPTERS = new Map(Object.entries(sources).filter(([file]) => file.endsWit
 
 function collect() {
   const used = new Map<string, Set<string>>();
-  // Nomes exibidos com `filled`, que precisam do desenho cheio em ICON_PATHS_FILLED.
-  const filled = new Map<string, Set<string>>();
   const unresolved: string[] = [];
-  const add = (name: string, where: string, isFilled = false) => {
+  const add = (name: string, where: string) => {
     used.set(name, (used.get(name) ?? new Set()).add(where));
-    if (isFilled) filled.set(name, (filled.get(name) ?? new Set()).add(where));
   };
   for (const [file, text] of Object.entries(sources)) {
-    if (!/\bIcon\b|\bIconName\b|\bfilled\b/.test(text)) continue;
+    // O catálogo gerado é a definição, não um consumidor: os valores do mapa são traçados SVG.
+    if (file.endsWith('/packages/ui/src/icon-paths.ts')) continue;
+    if (!/\bIcon\b|\bIconName\b/.test(text)) continue;
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
     const where = (node: ts.Node) => `${file.replace(/^(\.\.\/)+/, '')}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`;
     const declarations = new Map<string, ts.Expression>();
     const parameterValues = new Map<string, string[]>();
-    const pending: { node: ts.Expression; at: string; isFilled: boolean }[] = [];
+    const pending: { node: ts.Expression; at: string }[] = [];
     const visit = (node: ts.Node) => {
       // Props com união literal são contratos fechados, mesmo sem uma variável
       // inicializada no corpo do componente (ex.: icon?: 'edit' | 'add').
@@ -92,36 +91,33 @@ function collect() {
       }
       if (ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) {
         const tag = node.tagName.getText();
-        // `filled`, `filled={cond}` ou `filled={true}` pedem o desenho cheio; só `filled={false}` dispensa.
-        const isFilled = node.attributes.properties.some((attribute) => ts.isJsxAttribute(attribute) && attribute.name.getText() === 'filled'
-          && !(attribute.initializer && ts.isJsxExpression(attribute.initializer) && attribute.initializer.expression?.kind === ts.SyntaxKind.FalseKeyword));
         if (tag === 'Icon') {
           for (const attribute of node.attributes.properties) {
             if (!ts.isJsxAttribute(attribute) || attribute.name.getText() !== 'name' || !attribute.initializer) continue;
-            if (ts.isStringLiteral(attribute.initializer)) add(attribute.initializer.text, where(attribute), isFilled);
-            else if (ts.isJsxExpression(attribute.initializer) && attribute.initializer.expression) pending.push({ node: attribute.initializer.expression, at: where(attribute), isFilled });
+            if (ts.isStringLiteral(attribute.initializer)) add(attribute.initializer.text, where(attribute));
+            else if (ts.isJsxExpression(attribute.initializer) && attribute.initializer.expression) pending.push({ node: attribute.initializer.expression, at: where(attribute) });
           }
-        } else if (isFilled && ADAPTERS.has(tag)) add(ADAPTERS.get(tag)!, where(node), true);
+        } else if (ADAPTERS.has(tag)) add(ADAPTERS.get(tag)!, where(node));
       }
       ts.forEachChild(node, visit);
     };
     visit(source);
-    for (const { node, at, isFilled } of pending) {
+    for (const { node, at } of pending) {
       // NoticeInput.icon vem de um enum Zod importado; conferir todos os nomes
       // desse enum em ICON_PATHS em vez de tratar o contrato como expressão livre.
       const noticeIcon = file.endsWith('/components/GlobalNoticeBanner.tsx') && node.getText() === 'notice.icon';
       const literals = noticeIcon ? Object.keys(NOTICE_ICONS) : values(node, declarations).concat(ts.isIdentifier(node) ? parameterValues.get(node.text) ?? [] : []);
       const found = literals.length ? literals : typedValues(file, node);
-      found.forEach((name) => add(name, at, isFilled));
+      found.forEach((name) => add(name, at));
       // Expressão sem literal nem constante local: só é aceita se vier de uma lista tipada com IconName.
       if (!found.length && !/\bIconName\b/.test(text)) unresolved.push(`${at}: ${node.getText()}`);
     }
   }
-  return { used, filled, unresolved };
+  return { used, unresolved };
 }
 
 describe('catálogo de ícones do app', () => {
-  const { used, filled, unresolved } = collect();
+  const { used, unresolved } = collect();
 
   it('encontra os nomes usados no repositório', () => {
     expect(used.size).toBeGreaterThan(50);
@@ -135,33 +131,18 @@ describe('catálogo de ícones do app', () => {
     expect(missing).toEqual([]);
   });
 
-  it('tem o desenho cheio de todo ícone exibido com filled', () => {
-    const missing = [...filled].filter(([name]) => !(name in ICON_PATHS_FILLED)).map(([name, where]) => `${name} (${[...where].join(', ')})`);
-    expect(missing).toEqual([]);
-    // Literais, ternários e atalhos (como CircleCheckIcon filled nos toasts) entram na varredura.
-    expect([...filled.keys()]).toEqual(expect.arrayContaining(['star', 'star-half-alt', 'thumbs-up', 'check-circle', 'info-circle']));
-    for (const name of Object.keys(ICON_PATHS_FILLED)) expect(name in ICON_PATHS, name).toBe(true);
+  it('usa o SVG de confirmação escolhido para o app', () => {
+    const raw = ts.sys.readFile('../../packages/ui/assets/icons/check.svg')!;
+    const svg = new DOMParser().parseFromString(raw, 'image/svg+xml').documentElement;
+    expect(ICON_PATHS.check).toEqual({ viewBox: svg.getAttribute('viewBox'), d: svg.querySelector('path')?.getAttribute('d') });
   });
 
-  it('guarda cada desenho na grade de 20 × 20 do Fluent, como o gerador copia', () => {
-    expect(ICON_GRID).toBe(20);
-    // Nomes do app e desenhos de 20 × 20 do Fluent UI System Icons (Regular e Filled) copiados por
-    // packages/ui/scripts/icons.mjs: cada desenho começa em M absoluto, também os de mais de um caminho.
-    for (const [name, d] of [...Object.entries(ICON_PATHS), ...Object.entries(ICON_PATHS_FILLED)]) {
-      expect(name).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
-      expect(d, name).toMatch(/^M[MmLlHhVvCcSsQqTtAaZz0-9 .,+-]+$/);
+  it('preserva o viewBox nativo e o traçado dos SVGs Regular', () => {
+    for (const [name, { viewBox, d }] of Object.entries(ICON_PATHS)) {
+      expect(viewBox, name).toMatch(/^0 0 [1-9]\d* 512$/);
+      expect(d, name).toMatch(/^[Mm][MmLlHhVvCcSsQqTtAaZz0-9 .,+-]+$/);
     }
-    // O "+" do Regular, sem mudar escala nem posição: de 2,5 a 17,5, com o centro em 10, 10.
-    expect(ICON_PATHS.plus).toBe('M10 2.5c.28 0 .5.22.5.5v6.5H17a.5.5 0 0 1 0 1h-6.5V17a.5.5 0 0 1-1 0v-6.5H3a.5.5 0 0 1 0-1h6.5V3c0-.28.22-.5.5-.5');
-    // No Filled, o X, o + e o check só engrossam: com `filled`, ficam no Regular.
-    for (const name of ['times', 'plus', 'check', 'ellipsis-v'] as const) expect(ICON_PATHS_FILLED[name], name).toBe(ICON_PATHS[name]);
-  });
-
-  it('desenha os ícones em SVG embutido, sem lucide-react nem fonte de ícones', () => {
-    const cwd = ts.sys.getCurrentDirectory();
-    const ui = JSON.parse(ts.sys.readFile(`${cwd}/../../packages/ui/package.json`)!);
-    expect(ui.dependencies['lucide-react']).toBeUndefined();
-    const css = ts.sys.readFile(`${cwd}/../../packages/ui/icons.css`)!;
-    expect(css).not.toMatch(/@font-face/);
+    expect(ICON_PATHS['file-alt'].viewBox).toBe('0 0 384 512');
+    expect(ICON_PATHS.gavel.viewBox).toBe('0 0 576 512');
   });
 });

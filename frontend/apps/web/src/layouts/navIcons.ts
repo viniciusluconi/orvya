@@ -1,4 +1,3 @@
-import { cloneElement, isValidElement, type ReactNode } from 'react';
 import type { IconName } from '@orvya/ui';
 
 /**
@@ -21,10 +20,5 @@ export const APP_NAV_ICONS = {
   searches: 'binoculars',
   reports: 'analytics',
   settings: 'cog',
-  signatures: 'pen-fancy',
+  signatures: 'file-signature',
 } as const satisfies Record<string, IconName>;
-
-/** Os itens da navegação lateral usam ícones de contorno em todas as rotas. */
-export function navIcon(icon: ReactNode): ReactNode {
-  return isValidElement<{ filled?: boolean }>(icon) ? cloneElement(icon, { filled: false }) : icon;
-}

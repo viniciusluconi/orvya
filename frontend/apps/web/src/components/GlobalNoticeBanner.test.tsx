@@ -27,6 +27,19 @@ it('renderiza a aparência, ícone e link e respeita a proibição de fechar', (
   expect(screen.queryByRole('button', { name: 'Fechar aviso' })).toBeNull();
 });
 
+it('não permite fechar a prévia nem reenviar durante o fechamento', () => {
+  const item = notice('1', { dismissible: true });
+  const dismiss = vi.fn();
+  const { rerender } = render(<NoticeBanner preview notice={item} onDismiss={dismiss} />);
+  const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Fechar aviso' });
+  expect(button.disabled).toBe(true);
+  fireEvent.click(button);
+  rerender(<NoticeBanner notice={item} dismissing onDismiss={dismiss} />);
+  expect(button.disabled).toBe(true);
+  fireEvent.click(button);
+  expect(dismiss).not.toHaveBeenCalled();
+});
+
 it('fecha apenas o aviso atual e apresenta o próximo sem empilhar faixas', async () => {
   const first = notice('1'); const second = notice('2');
   let items = [first, second];

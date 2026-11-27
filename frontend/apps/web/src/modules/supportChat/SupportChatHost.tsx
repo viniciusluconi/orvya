@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { cn } from '@orvya/ui/lib/utils';
 import { useMe } from '@/lib/auth';
 import { SUPPORT_CHAT_PANEL_ID, callName, knownPhone } from './chat';
-import { MessengerIcon } from './MessengerIcon';
+import { Icon } from '@orvya/ui';
 import { useSupportChat } from './useSupportChat';
 import './supportChat.css';
 
@@ -80,10 +80,8 @@ export default function SupportChatHost() {
           open && 'max-[520px]:hidden',
         )}
       >
-        {/* Os dois ícones (desenhos do Orvya no estilo do Messenger, MessengerIcon) ficam no botão e trocam girando
-            (supportChat.css): o balão fechado, a seta aberto. */}
-        <span aria-hidden data-launcher-icon="chat" className="support-chat-launcher-icon"><MessengerIcon name="launcher" size={27} /></span>
-        <span aria-hidden data-launcher-icon="close" className="support-chat-launcher-icon"><MessengerIcon name="chevron-down" size={24} /></span>
+        <span aria-hidden data-launcher-icon="chat" className="support-chat-launcher-icon"><Icon name="message-dots" size="lg" /></span>
+        <span aria-hidden data-launcher-icon="close" className="support-chat-launcher-icon"><Icon name="angle-down" size="lg" /></span>
         {!open && unread > 0 && (
           <span aria-hidden data-slot="support-chat-unread" className="pointer-events-none absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-background bg-destructive px-1 text-[11px] leading-none font-semibold text-(--identity-primary-foreground) tabular-nums">
             {unread > 9 ? '9+' : unread}

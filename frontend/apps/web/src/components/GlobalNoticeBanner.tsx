@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Icon, useToast } from '@orvya/ui';
+import { Icon, IconButton, useToast } from '@orvya/ui';
 import type { NoticeInput, PlatformNotice } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/auth';
@@ -37,10 +37,10 @@ export function NoticeBanner({ notice, onDismiss, dismissing = false, preview = 
         </a>
       ))}
       {notice.dismissible && (
-        <button type="button" aria-label="Fechar aviso" disabled={dismissing || preview} onClick={onDismiss}
-          className="ml-1 flex size-8 shrink-0 items-center justify-center rounded text-inherit hover:bg-black/10 focus-visible:outline-2 focus-visible:outline-current disabled:opacity-50">
-          <Icon name="times" size="sm" aria-hidden />
-        </button>
+        <IconButton size="icon-xs" label="Fechar aviso" disabled={dismissing || preview} onClick={onDismiss}
+          className="ml-1 text-inherit focus-visible:outline-2 focus-visible:outline-current">
+          <Icon name="times" aria-hidden />
+        </IconButton>
       )}
     </div>
   );

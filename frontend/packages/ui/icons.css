@@ -1,8 +1,9 @@
-/* Ícones do app (src/icon-paths.ts, gerado por scripts/icons.mjs) em SVG embutido, na grade de 20 × 20 do Fluent UI System Icons.
+/* SVGs Regular do catálogo do app.
    A caixa segue --icon-size, um degrau da escala de tokens (--icon-xs 16 px, --icon-sm 18 px, --icon-md 20 px,
    --icon-lg 24 px, --icon-xl 32 px, --icon-2xl 40 px) vindo de `size` ou do contexto; sem nenhum dos dois, 18 px, o
    tamanho junto de texto de 14 px. Utilitários size-* no ícone ou no contêiner também valem. */
 .app-icon {
+  container: app-icon / size;
   display: inline-flex;
   width: var(--icon-size, var(--icon-sm, 18px));
   height: var(--icon-size, var(--icon-sm, 18px));
@@ -12,10 +13,24 @@
   vertical-align: middle;
   user-select: none;
 }
-/* O desenho sempre ocupa a caixa: o tamanho do ícone vem só da caixa (size, --icon-size ou size-*). */
+/* A caixa pode vir de um token, de um utilitário ou do controle que contém o ícone. */
 .app-icon > svg {
   display: block;
-  width: 100% !important;
-  height: 100% !important;
+  /* Alguns traçados Regular ultrapassam o viewBox, como a ponta do balão de mensagem. */
+  overflow: visible;
+  --icon-inset-total: 0px;
+  width: calc(100% - var(--icon-inset-total) - var(--chevron-reduction, 0px)) !important;
+  height: calc(100% - var(--icon-inset-total) - var(--chevron-reduction, 0px)) !important;
   flex-shrink: 0;
+}
+
+@container app-icon (min-width: 20px) and (min-height: 20px) {
+  .app-icon > svg {
+    --icon-inset-total: 4px;
+  }
+}
+
+:is(button, summary, [data-slot='button'], [role='button'], [role='combobox'], [role='menuitem']) .app-icon[data-symbol^='angle-'],
+.app-icon[data-slot='native-select-icon'] {
+  --chevron-reduction: 2px;
 }

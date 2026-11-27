@@ -1,6 +1,6 @@
 import { forwardRef, useId, type CSSProperties, type HTMLAttributes } from 'react';
 import { cn } from './lib/utils';
-import { ICON_GRID, ICON_PATHS, ICON_PATHS_FILLED, type IconName } from './icon-paths';
+import { ICON_PATHS, type IconName } from './icon-paths';
 export type { IconName } from './icon-paths';
 /**
  * Escala única dos ícones, pelos tokens `--icon-*` (packages/tokens), escolhida pelo papel do ícone:
@@ -10,8 +10,6 @@ export type { IconName } from './icon-paths';
  *   o status de avisos e toasts;
  * - `lg` 24 px: destaque (blocos de recurso de 40 px, botões icon-lg, menu lateral recuado);
  * - `xl` 32 px e `2xl` 40 px: ilustrações mínimas e estados vazios compactos.
- * O desenho é o de 20 × 20 do Fluent UI System Icons (Regular), que ocupa quase toda a caixa; abaixo de 16 px ele perde a
- * leitura, por isso não há degrau menor.
  */
 export const ICON_SIZES = { xs: 16, sm: 18, md: 20, lg: 24, xl: 32, '2xl': 40 } as const;
 export type IconSize = keyof typeof ICON_SIZES;
@@ -22,12 +20,6 @@ export interface AppIconProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'chi
    * seus ícones) ou usa `sm`; `100%` preenche um contêiner já dimensionado.
    */
   size?: IconSize | '100%';
-  /**
-   * Desenho cheio do mesmo ícone (estilo Filled do Fluent): estado selecionado (estrela, voto) e ícones de status. Sem
-   * desenho cheio no catálogo (`ICON_PATHS_FILLED`), o ícone fica no contorno; o X, o +, o check e as reticências ficam
-   * sempre no Regular (no Filled eles só engrossam).
-   */
-  filled?: boolean;
   /**
    * Desenho em degradê no lugar de currentColor. `ai`: do roxo ao azul da IA (papéis `--ai-violet` e `--ai-blue`, que
    * mudam com o tema), nos botões e chips de IA.
@@ -43,17 +35,17 @@ function warnOnce(message: string) {
 }
 /**
  * Ícone do catálogo do app (src/icon-paths.ts) em SVG embutido, sem fonte nem CDN. A caixa segue `size`, o contexto ou
- * utilitários size-*, e o desenho, na grade quadrada de 20 do Fluent, ocupa a caixa em currentColor.
+ * utilitários size-*, e o SVG preserva as proporções do arquivo original.
  */
 export const SymbolIcon = forwardRef<HTMLSpanElement, AppIconProps & { name: IconName }>(function SymbolIcon(
-  { name, size, filled = false, gradient, className, style, ...props }, ref,
+  { name, size, gradient, className, style, ...props }, ref,
 ) {
   // Um degradê por ícone, com id próprio: não depende de definições globais no documento.
   const gradientId = `icon-gradient-${useId().replace(/[^\w-]/g, '')}`;
   const known = Object.hasOwn(ICON_PATHS, name);
   if (!known) warnOnce(`Ícone não cadastrado: ${name}`);
   const symbol: IconName = known ? name : 'question-circle';
-  const solid = filled ? ICON_PATHS_FILLED[symbol] : undefined;
+  const { viewBox, d } = ICON_PATHS[symbol];
   const labelled = !!(props['aria-label'] || props['aria-labelledby']);
   return <span
     data-slot="icon"
@@ -61,13 +53,12 @@ export const SymbolIcon = forwardRef<HTMLSpanElement, AppIconProps & { name: Ico
     ref={ref}
     data-symbol={name}
     data-icon-missing={!known || undefined}
-    data-filled={!!solid || undefined}
     role={props.role ?? (labelled ? 'img' : undefined)}
     aria-hidden={props['aria-hidden'] ?? ((!labelled && !props.role) || undefined)}
     className={cn('app-icon', className)}
     style={size ? { '--icon-size': size === '100%' ? size : `var(--icon-${size})`, ...style } as CSSProperties : style}
   >
-    <svg viewBox={`0 0 ${ICON_GRID} ${ICON_GRID}`} fill={gradient ? `url(#${gradientId})` : 'currentColor'} aria-hidden="true" focusable="false">
+    <svg viewBox={viewBox} fill={gradient ? `url(#${gradientId})` : 'currentColor'} aria-hidden="true" focusable="false">
       {gradient && (
         <defs>
           <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
@@ -76,7 +67,7 @@ export const SymbolIcon = forwardRef<HTMLSpanElement, AppIconProps & { name: Ico
           </linearGradient>
         </defs>
       )}
-      <path d={solid ?? ICON_PATHS[symbol]} />
+      <path d={d} />
     </svg>
   </span>;
 });
@@ -122,8 +113,8 @@ export const CalendarDays = icon('calendar-alt');
 export const CalendarDaysIcon = icon('calendar-alt');
 export const CalendarIcon = icon('calendar');
 export const Camera = icon('camera');
-export const ChartColumn = icon('chart-bar');
-export const ChartColumnIcon = icon('chart-bar');
+export const ChartColumn = icon('chart-column');
+export const ChartColumnIcon = icon('chart-column');
 export const ChartLine = icon('chart-line');
 export const ChartLineIcon = icon('chart-line');
 export const Check = icon('check');
@@ -148,6 +139,7 @@ export const CircleStop = icon('stop-circle');
 export const CircleX = icon('times-circle');
 export const ClipboardPaste = icon('paste');
 export const Clock = icon('clock');
+export const CloudIcon = icon('cloud');
 export const CloudDownload = icon('cloud-download');
 export const CloudDownloadIcon = icon('cloud-download');
 export const Contact = icon('address-book');
@@ -247,7 +239,7 @@ export const Palette = icon('palette');
 export const Paperclip = icon('paperclip');
 export const PaperclipIcon = icon('paperclip');
 export const Pause = icon('pause');
-export const Pencil = icon('pencil');
+export const SquarePen = icon('pen-to-square');
 export const Play = icon('play');
 export const PlugIcon = icon('plug');
 export const Plus = icon('plus');
@@ -318,4 +310,4 @@ export const Wrench = icon('wrench');
 export const WrenchIcon = icon('wrench');
 export const X = icon('times');
 export const XIcon = icon('times');
-export const PanelLeftIcon = icon('outdent');
+export const PanelLeftIcon = icon('sidebar');
