@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import { highlightSegments, publicationText } from './publicationText';
+
+const marked = (text: string, options: Parameters<typeof highlightSegments>[1]) =>
+  highlightSegments(text, options).filter((segment) => segment.kind).map((segment) => [segment.kind, segment.text]);
+
+describe('publicationText', () => {
+  it('converte o HTML importado em texto e junta as linhas vazias', () => {
+    expect(publicationText('<p>Intimação</p><p></p><p>Prazo: <b>15 dias</b></p><script>alert(1)</script>')).toBe('Intimação\n\nPrazo: 15 dias');
+    expect(publicationText('Linha 1  \r\n\r\n\r\nLinha 2')).toBe('Linha 1\n\nLinha 2');
+  });
+});
+
+describe('highlightSegments', () => {
+  const text = 'Intimação: manifeste-se no prazo de 15 (quinze) dias úteis. Audiência em 10/12/2026 às 14h30; sentença de 3 de novembro de 2026.';
+
+  it('destaca os prazos e as datas que as regras de sugestão leem, sem perder o texto', () => {
+    expect(marked(text, { rules: true })).toEqual([
+      ['deadline', 'prazo de 15 (quinze) dias úteis'],
+      ['date', '10/12/2026 às 14h30'],
+      ['date', '3 de novembro de 2026'],
+    ]);
+    expect(highlightSegments(text, { rules: true }).map((segment) => segment.text).join('')).toBe(text);
+    expect(marked('No prazo legal de cinco dias corridos.', { rules: true })).toEqual([['deadline', 'prazo legal de cinco dias corridos']]);
+    // "Prazo de manifestação" não diz quantos dias: não é um prazo contável.
+    expect(marked('Aguarde o prazo de manifestação.', { rules: true })).toEqual([]);
+  });
+
+  it('destaca o termo pesquisado na lista, sem diferenciar maiúsculas, e respeita a escolha de esconder os demais', () => {
+    expect(marked(text, { query: 'INTIMAÇÃO', rules: false })).toEqual([['match', 'Intimação']]);
+    // Caracteres especiais da busca valem como texto.
+    expect(marked('Valor (R$ 1.000,00) em 10/12/2026.', { query: '(R$', rules: false })).toEqual([['match', '(R$']]);
+    // Termo dentro de um prazo já destacado: fica o destaque que começa antes.
+    expect(marked(text, { query: '15', rules: true })[0]).toEqual(['deadline', 'prazo de 15 (quinze) dias úteis']);
+    expect(marked(text, { query: 'a', rules: false })).toEqual([]);
+  });
+});

@@ -18,7 +18,7 @@ const PAGES: Record<string, string> = {
   'financial/entries': 'Lançamentos', 'financial/bills': 'Faturas', 'financial/honoraries': 'Honorários',
   'financial/cash-flow': 'Fluxo de caixa', 'financial/settings': 'Configurações',
   'config/access': 'Acesso', 'config/office': 'Escritório', 'config/teams': 'Equipe',
-  'config/security': 'Segurança', 'config/tables': 'Tabelas',
+  'config/tables': 'Tabelas',
   'config/integrations': 'Integrações', 'config/plan': 'Plano e uso',
   'config/templates': 'Modelos de documento', 'config/workflows': 'Workflows',
   'profile/identification': 'Identificação', 'profile/security': 'Segurança', 'profile/preferences': 'Preferências',
@@ -76,7 +76,7 @@ export function NavigationBreadcrumb() {
   const standaloneAdminPage = section === 'workflows' || section === 'integrations' || pathname === '/app/documents/templates';
   if (standaloneAdminPage) add('/app/config', 'Configurações');
   if (section !== 'workspace' && pathname !== '/app/documents/templates') add(`/app/${section}`, sectionTitle);
-  const entitySections = ['contacts', 'matters', 'consultations', 'calculos', 'workflows'];
+  const entitySections = ['contacts', 'matters', 'consultations', 'calculos', 'workflows', 'publications'];
   const second = parts.slice(0, 2).join('/');
   // Os detalhes do envelope ficam direto sob Assinaturas eletrônicas: /app/odsign/envelopes só redireciona para a lista.
   const skipSecond = second === 'odsign/envelopes';
@@ -85,7 +85,7 @@ export function NavigationBreadcrumb() {
     else if (entitySections.includes(section)) {
       // Na aba do contato o h1 é o nome dele; na edição o h1 é "Editar contato" e o elo do contato fica genérico.
       const title = parts.length === 2 || (section === 'contacts' && parts[2] !== 'edit') ? currentTitle : '';
-      add(`/app/${second}`, title || ({ contacts: 'Contato', matters: 'Processo', consultations: 'Atendimento', calculos: 'Cálculo', workflows: 'Workflow' }[section] ?? 'Detalhes'));
+      add(`/app/${second}`, title || ({ contacts: 'Contato', matters: 'Processo', consultations: 'Atendimento', calculos: 'Cálculo', workflows: 'Workflow', publications: 'Publicação' }[section] ?? 'Detalhes'));
     } else if (!skipSecond) add(`/app/${second}`, currentTitle || TABS[parts[1]] || sectionTitle);
     if (parts.length > 2 && second !== 'workspace/lists') add(pathname, TABS[parts.at(-1)!] || currentTitle || 'Detalhes');
   }

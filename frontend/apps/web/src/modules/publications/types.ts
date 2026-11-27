@@ -1,4 +1,4 @@
-import type { PublicationSuggestion } from '@orvya/shared';
+import type { ActivityType, PublicationSuggestion } from '@orvya/shared';
 
 export interface MatterRef {
   id: string;
@@ -23,7 +23,39 @@ export interface Publication {
   treatedByName: string | null;
   treatedAt: string | null;
   activitiesCount: number;
+  /** Já tem análise com IA terminada: a linha mostra a análise recolhida em vez do botão de pedir. */
+  hasAiAnalysis?: boolean;
 }
+
+/** Atividade criada a partir da publicação, como a página da publicação a lista. */
+export interface PublicationActivity {
+  id: string;
+  type: ActivityType;
+  title: string;
+  status: 'OPEN' | 'DONE' | 'CANCELED';
+  dueDate: string | null;
+  startAt: string | null;
+  allDay: boolean;
+  responsibleName: string | null;
+}
+
+/** Página da publicação (`GET /publications/:id`): o item da lista, a pesquisa que a capturou e as atividades dela. */
+export interface PublicationDetail extends Publication {
+  createdAt: string;
+  search: { id: string; name: string; oabNumber: string | null; oabUf: string | null } | null;
+  /** Só as que o usuário vê; `activitiesCount` conta todas. */
+  activities: PublicationActivity[];
+}
+
+/** Anterior e próxima na lista de onde a página foi aberta; `position` é nula quando a publicação já saiu dela. */
+export interface PublicationNeighbors {
+  previousId: string | null;
+  nextId: string | null;
+  position: number | null;
+  total: number;
+}
+
+export type PublicationStatus = Publication['status'];
 
 export interface PublicationSearch {
   id: string;

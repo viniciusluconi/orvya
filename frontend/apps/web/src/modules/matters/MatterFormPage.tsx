@@ -209,6 +209,10 @@ export default function MatterFormPage({
   const { members } = useMembers();
   const editing = !!id;
   const fromConsultation = sp.get('fromConsultation');
+  // Cadastro aberto pela página da publicação sem processo: o número dela já vem preenchido e, ao salvar, a tela volta
+  // para a publicação, que o salvamento vinculou pelo número. Só endereços do próprio app.
+  const cnjParam = !editing && !fromConsultation ? onlyDigits(sp.get('cnj') ?? '') : '';
+  const returnTo = !editing && /^\/app\/[\w-]/.test(sp.get('returnTo') ?? '') ? sp.get('returnTo') : null;
   const [type, setType] = useState<'LAWSUIT' | 'CASE'>(
     (sp.get('type') as 'LAWSUIT' | 'CASE') === 'CASE' ? 'CASE' : 'LAWSUIT',
   );
@@ -242,7 +246,7 @@ export default function MatterFormPage({
       responsibleId: me.user.id,
       responsibleTeamId: null,
       visibility: 'PUBLIC',
-      cnjNumber: '',
+      cnjNumber: isValidCnj(cnjParam) ? formatCnj(cnjParam) : '',
     },
   });
   const { control, register, handleSubmit, setValue, watch, reset, setError, formState } = form;
@@ -475,7 +479,10 @@ export default function MatterFormPage({
       toast.success(editing ? 'As alterações foram salvas.' : 'O processo foi adicionado.', { id: toastId });
       editor.commit();
       if (onSaved) onSaved(saved);
-      else navigate(`/app/matters/${saved.id}${editing ? '' : '?isNew=true'}`, { replace: true });
+      else if (returnTo) {
+        qc.invalidateQueries({ queryKey: ['publications'] });
+        navigate(returnTo, { replace: true });
+      } else navigate(`/app/matters/${saved.id}${editing ? '' : '?isNew=true'}`, { replace: true });
     } catch (e) {
       if (initialMatter && e instanceof ApiError && e.code === 'VERSION_CONFLICT')
         qc.invalidateQueries({ queryKey: ['matters', id] });

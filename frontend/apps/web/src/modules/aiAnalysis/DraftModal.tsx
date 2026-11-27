@@ -23,21 +23,22 @@ const EMPTY: DraftForm = { type: '', instructions: '', documentIds: [], template
  * Minuta com IA a partir do processo (fase 2): tipo de documento, orientações do advogado, até 5 documentos do processo
  * e, se quiser, um modelo do escritório. A minuta sai com marcadores [preencher], [inserir precedente] e
  * [conferir dispositivo] no lugar do que a IA não pode afirmar, e só vira documento do processo quando a pessoa salva.
+ * Com `initial` (a minuta de resposta pedida na página da publicação), abre direto no formulário, já preenchido.
  */
-export function DraftModal({ matterId, onClose }: { matterId: string; onClose: () => void }) {
+export function DraftModal({ matterId, onClose, initial }: { matterId: string; onClose: () => void; initial?: Partial<DraftForm> }) {
   const toast = useToast();
   const q = useAiAnalysis<DraftAiResult>('DRAFT', matterId);
   const request = useRequestAiAnalysis<DraftAiResult>('DRAFT', matterId);
   const save = useSaveDraftDocument(matterId);
   const a = q.data?.analysis ?? null;
   const blocked = q.data?.blockedReason ?? null;
-  const [form, setForm] = useState<DraftForm>(EMPTY);
+  const [form, setForm] = useState<DraftForm>(() => ({ ...EMPTY, ...initial }));
   const [editing, setEditing] = useState<boolean | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  // Abre na última minuta, se houver; senão, no formulário.
+  // Abre na última minuta, se houver; senão (ou com `initial`), no formulário.
   useEffect(() => {
-    if (editing === null && q.isSuccess) setEditing(!q.data?.analysis);
-  }, [q.isSuccess, q.data, editing]);
+    if (editing === null && q.isSuccess) setEditing(!!initial || !q.data?.analysis);
+  }, [q.isSuccess, q.data, editing, initial]);
   const docs = useQuery({
     queryKey: ['documents', 'matter', matterId, 'ai-draft'],
     queryFn: ({ signal }) => api.get<{ items: DocumentItem[] }>('/documents', { matterId, limit: 100 }, { signal }),
@@ -139,13 +140,14 @@ export function DraftModal({ matterId, onClose }: { matterId: string; onClose: (
       onClose={onClose}
       title="Minuta com IA"
       description={done && a?.result ? a.result.title : 'A partir do processo, das suas orientações e dos documentos escolhidos.'}
-      placement="drawer"
       size="wide"
       headerActions={done && a ? <AiFeedback analysis={a} kind="DRAFT" subjectId={matterId} /> : undefined}
       footer={
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap gap-2">
             {!editing && !blocked && a && !isPending(a) && <Button variant="ghost" onClick={again}>Nova minuta</Button>}
+            {/* No formulário com uma minuta pronta (aberto já preenchido ou pela "Nova minuta"): volta para ela sem gerar outra. */}
+            {editing && !blocked && a?.status === 'DONE' && a.result && <Button variant="ghost" onClick={() => setEditing(false)}>Ver a última minuta</Button>}
           </div>
           <div className="flex min-w-0 max-w-full flex-wrap gap-2">
             <Button variant="outline" onClick={onClose}>Fechar</Button>

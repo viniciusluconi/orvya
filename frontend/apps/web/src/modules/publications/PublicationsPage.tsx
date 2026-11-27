@@ -1,23 +1,22 @@
 import { SearchBox } from '@orvya/ui';
 import { useUrlState } from '@/lib/useUrlState';
 import { TabPanel } from '@orvya/ui';
-import { useEffect, useMemo, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo, useState, type MouseEvent } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import { Link, useNavigate } from 'react-router-dom';
-import { PUBLICATION_STATUS_LABEL, type PublicationSuggestion } from '@orvya/shared';
-import { ActionChip, Icon, Badge, BulkBar, rowActionsClass, Checkbox, Banner, Button, Dropdown, EmptyState, FilterButton, FilterChips, IconButton, RowActionButton, PageHeader, Pagination, Skeleton, Tabs, Toolbar, useConfirm, useToast, type FilterGroup } from '@orvya/ui';
+import { PUBLICATION_STATUS_LABEL } from '@orvya/shared';
+import { AiButton, Icon, Badge, BulkBar, Checkbox, Banner, Button, EmptyState, FilterButton, FilterChips, IconButton, PageHeader, Pagination, Skeleton, Tabs, Toolbar, useConfirm, useToast, type FilterGroup } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import { collectCursorResults } from '@/lib/bulkSelection';
 import { useAllResultsSelection } from '@/lib/useAllResultsSelection';
 import { useMe, usePerms } from '@/lib/auth';
 import { date, dateTime } from '@/lib/format';
-import { PublicationAiPanel } from '@/modules/aiAnalysis/PublicationAiPanel';
-import { useAiAnalysisEnabled, type PublicationAiResult } from '@/modules/aiAnalysis/api';
-import { AssignModal } from './AssignModal';
+import { useAiAnalysisEnabled } from '@/modules/aiAnalysis/api';
 import { BulkPublicationActivities } from './BulkPublicationActivities';
 import { ImportModal } from './ImportModal';
+import { publicationText } from './publicationText';
 import type { Publication, PublicationCounts } from './types';
 
 type Status = 'RECEIVED' | 'ASSIGNED' | 'REJECTED';
@@ -40,6 +39,8 @@ const PERIODS = [
 ];
 /** Período no botão único de filtros; "Todo o período" é a opção que limpa o grupo. */
 const PERIOD_GROUPS: FilterGroup[] = [{ key: 'period', title: 'Período', options: PERIODS.map((p) => (p.value === 'all' ? { ...p, value: '' } : p)) }];
+/** Na linha da lista, o que tem ação própria e não abre a página da publicação (a análise com IA inclusive). */
+const ROW_CONTROLS = 'a, button, input, select, textarea, label, [role="button"], [role="checkbox"], [role="menuitem"]';
 
 /** Publicações — tratamento (doc 01 §3.11): Recebidas → Concluídas | Dispensadas; as que não são do escritório saem do app. */
 export default function PublicationsPage() {
@@ -52,9 +53,7 @@ export default function PublicationsPage() {
   const [status, setStatus] = useUrlState<Status>('status', 'RECEIVED', (value): value is Status => ['RECEIVED', 'ASSIGNED', 'REJECTED'].includes(value));
   const [term, setTerm] = useUrlState('q', '');
   const [period, setPeriod] = useUrlState('period', 'all', (value): value is string => PERIODS.some(period => period.value === value));
-  const [assign, setAssign] = useState<Publication | null>(null);
   // Sugestões da análise com IA levadas ao formulário de atividades (só quando ele é aberto pela análise).
-  const [assignAi, setAssignAi] = useState<PublicationSuggestion[] | undefined>(undefined);
   const aiEnabled = useAiAnalysisEnabled();
   const [importing, setImporting] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
@@ -70,6 +69,13 @@ export default function PublicationsPage() {
     enabled: canAccess,
   });
   const refresh = () => qc.invalidateQueries({ queryKey: ['publications'] });
+  // A página da publicação recebe a aba, a busca e o período da lista: a anterior e a próxima seguem a mesma lista.
+  const publicationHref = (id: string) => {
+    const context = new URLSearchParams({ status });
+    if (term) context.set('q', term);
+    if (period !== 'all') context.set('period', period);
+    return `/app/publications/${id}?${context}`;
+  };
 
   // Seleção múltipla como na lista de processos. Concluídas não aceitam mudança de situação, então ficam sem
   // seleção; trocar de aba ou de filtro limpa a seleção.
@@ -132,25 +138,6 @@ export default function PublicationsPage() {
       : [{ label: 'Restaurar', onClick: () => runBulk('restore') }]),
     { label: 'Não é do escritório (excluir)', danger: true, onClick: async () => (await confirmNotOurs(selected.length)) && runBulk('exclude') },
   ];
-
-  const act = useMutation({
-    mutationFn: ({ id, action }: { id: string; action: Action }) => api.post(`/publications/${id}/${action}`),
-    onMutate: ({ action }) => toast.loading(action === 'discard' ? 'Dispensando publicação…' : action === 'complete' ? 'Concluindo publicação…' : action === 'exclude' ? 'Excluindo publicação do aplicativo…' : 'Restaurando publicação…'),
-    onSuccess: (_d, v, id) => {
-      toast.success(
-        v.action === 'discard'
-          ? 'A publicação foi dispensada.'
-          : v.action === 'complete'
-            ? 'A publicação foi concluída.'
-            : v.action === 'exclude'
-              ? 'A publicação foi excluída do aplicativo.'
-              : 'A publicação voltou para Recebidas.',
-        { id },
-      );
-      refresh();
-    },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
-  });
 
   if (!canAccess)
     return (
@@ -263,7 +250,6 @@ export default function PublicationsPage() {
                   key={p.id}
                   p={p}
                   readOnly={perms.readOnly}
-                  busy={bulkBusy || (act.isPending && act.variables?.id === p.id)}
                   selection={
                     selectable
                       ? {
@@ -273,23 +259,9 @@ export default function PublicationsPage() {
                         }
                       : undefined
                   }
-                  onAddActivity={() => {
-                    setAssignAi(undefined);
-                    setAssign(p);
-                  }}
                   ai={aiEnabled}
-                  onAssignAi={(r) => {
-                    setAssignAi(r.suggestions);
-                    setAssign(p);
-                  }}
-                  onComplete={() => act.mutate({ id: p.id, action: 'complete' })}
-                  onDiscard={async () => {
-                    if (await confirmDiscard(1)) act.mutate({ id: p.id, action: 'discard' });
-                  }}
-                  onRestore={() => act.mutate({ id: p.id, action: 'restore' })}
-                  onNotOurs={async () => {
-                    if (await confirmNotOurs(1)) act.mutate({ id: p.id, action: 'exclude' });
-                  }}
+                  href={publicationHref(p.id)}
+                  onOpen={(runAi) => navigate(publicationHref(p.id), { state: runAi ? { fromList: true, runAi: p.id } : { fromList: true } })}
                 />
               ))}
               </ul>
@@ -297,17 +269,6 @@ export default function PublicationsPage() {
             </>
           )}
         </TabPanel></div>
-      )}
-      {assign && (
-        <AssignModal
-          publication={assign}
-          aiSuggestions={assignAi}
-          onClose={() => setAssign(null)}
-          onDone={() => {
-            setAssign(null);
-            refresh();
-          }}
-        />
       )}
       {activitiesQueue.length > 0 && <BulkPublicationActivities ids={activitiesQueue} onClose={() => setActivitiesQueue([])} onProcessed={id => { setSelected(current => current.filter(item => item !== id)); refresh(); }} />}
       {importing && (
@@ -327,38 +288,36 @@ export default function PublicationsPage() {
 function PublicationListItem({
   p,
   readOnly,
-  busy,
   selection,
-  onAddActivity,
-  onComplete,
-  onDiscard,
-  onRestore,
-  onNotOurs,
   ai = false,
-  onAssignAi,
+  href,
+  onOpen,
 }: {
   p: Publication;
   readOnly: boolean;
-  busy: boolean;
   selection?: { checked: boolean; disabled: boolean; onChange: (checked: boolean) => void };
-  onAddActivity: () => void;
-  onComplete: () => void;
-  onDiscard: () => void;
-  onRestore: () => void;
-  onNotOurs: () => void;
   /** Análise com IA ligada para o escritório (`features.aiAnalysis`). */
   ai?: boolean;
-  onAssignAi?: (r: PublicationAiResult) => void;
+  /** Página da publicação, com a aba, a busca e o período da lista para a navegação entre publicações. */
+  href: string;
+  /** Abre a página da publicação; `runAi` pede a análise com IA ao chegar (o carregamento aparece no lugar do bloco). */
+  onOpen: (runAi?: boolean) => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
-  const [showAi, setShowAi] = useState(false);
   const content = useMemo(() => publicationText(p.content), [p.content]);
   const processNumber = p.cnjFormatted || p.cnjNumber;
   const matter = p.matter ?? p.matterSuggestion;
   const long = content.length > 420;
-  const disabled = readOnly || busy;
+  // Clicar na linha abre a página da publicação. Ficam de fora os controles e links (cada um com a sua ação), a análise
+  // com IA, os menus e diálogos abertos pela linha (em portal, fora do elemento) e o clique que só
+  // terminou de selecionar um trecho para copiar. O teclado usa o link "Abrir publicação".
+  const openFromRow = (event: MouseEvent<HTMLLIElement>) => {
+    const target = event.target as Element;
+    if (!event.currentTarget.contains(target) || target.closest(ROW_CONTROLS)) return;
+    if (window.getSelection()?.toString()) return;
+    onOpen();
+  };
   return (
-    <li className="group/row flex min-w-0 items-start gap-4 border-b border-border px-[var(--size-list-inset)] py-3 hover:bg-list-hover">
+    <li className="group/row flex min-w-0 cursor-pointer items-start gap-4 border-b border-border px-[var(--size-list-inset)] py-3 hover:bg-list-hover" onClick={openFromRow}>
       {selection && (
         <Checkbox
           className="h-8 shrink-0"
@@ -377,79 +336,34 @@ function PublicationListItem({
               <span className="font-normal tabular-nums">
                 {matter ? (
                   <Link className="text-primary-text hover:underline focus-visible:underline" to={`/app/matters/${matter.id}`}>
-                    {processNumber}
+                    {/* Vinculada: o título completo do processo; só sugerida (mesmo número), o número. */}
+                    {p.matter ? [`Ficha ${p.matter.recordNumber}`, processNumber, p.matter.label].filter(Boolean).join(' - ') : processNumber}
                   </Link>
                 ) : processNumber}
               </span>
             )}
             {/* As recebidas não levam selo de situação; concluídas e dispensadas, sim. */}
             {p.status !== 'RECEIVED' && <Badge tone={p.status === 'ASSIGNED' ? 'success' : 'neutral'}>{PUBLICATION_STATUS_LABEL[p.status]}</Badge>}
-            {/* Sempre visível, logo depois da situação (ou do número): o mesmo chip das sugestões de audiência, no degradê da IA. */}
-            {ai && (
-              <ActionChip tone="ai" icon={<Icon name="sparkles" gradient="ai" aria-hidden />} aria-expanded={showAi} disabled={readOnly} onClick={() => setShowAi((v) => !v)}>
-                {showAi ? 'Fechar análise' : 'Analisar com IA'}
-              </ActionChip>
-            )}
           </div>
-          {/* Ações no hover (sempre visíveis no toque): três no tratamento, mais o "não é do escritório". */}
-          <div className={`${rowActionsClass} ml-auto flex flex-none items-center`}>
-            {p.status === 'RECEIVED' && (
-              <>
-                <RowActionButton label={p.matter ? `Concluir no processo ${p.matter.label}` : 'Concluir'} variant="ghost" size="icon-sm" onClick={onComplete} disabled={disabled}>
-                  <Icon name="check" />
-                </RowActionButton>
-                <RowActionButton label="Adicionar atividade" variant="ghost" size="icon-sm" onClick={onAddActivity} disabled={disabled}>
-                  <Icon name="calendar-plus" />
-                </RowActionButton>
-                <RowActionButton label="Dispensar" variant="ghost" size="icon-sm" onClick={onDiscard} disabled={disabled}>
-                  <Icon name="minus" />
-                </RowActionButton>
-              </>
-            )}
-            {p.status === 'REJECTED' && (
-              <RowActionButton label="Restaurar" variant="ghost" size="icon-sm" onClick={onRestore} disabled={disabled}>
-                <Icon name="undo-alt" />
-              </RowActionButton>
-            )}
-            {p.status !== 'ASSIGNED' && (
-              <Dropdown
-                align="end"
-                trigger={(tp) => (
-                  <RowActionButton label="Mais ações" variant="ghost" size="icon-sm" disabled={disabled} {...tp}>
-                    <Icon name="ellipsis-v" />
-                  </RowActionButton>
-                )}
-                items={[{ label: 'Não é do escritório (excluir)', icon: <Icon name="trash-alt" />, danger: true, onClick: onNotOurs }]}
-              />
-            )}
+          {/* À direita: a IA e abrir a página (secundário). As duas levam à página da publicação, onde a análise aparece:
+              já analisada, "Ver análise da IA" (fundo da IA, para diferenciar); sem análise, "Analisar com IA" pede ao chegar. */}
+          <div className="ml-auto flex flex-none items-center gap-2">
+            {ai && (p.hasAiAnalysis ? (
+              <AiButton filled onClick={() => onOpen()}>Ver análise da IA</AiButton>
+            ) : (
+              <AiButton disabled={readOnly} onClick={() => onOpen(true)}>Analisar com IA</AiButton>
+            ))}
+            <Button asChild variant="outline" size="sm">
+              <Link to={href} state={{ fromList: true }}>Abrir publicação</Link>
+            </Button>
           </div>
         </div>
-        <p className="m-0 text-sm leading-[1.55] [overflow-wrap:anywhere] whitespace-pre-wrap text-foreground">{content ? expanded || !long ? content : `${content.slice(0, 420)}…` : 'Conteúdo da publicação não informado.'}</p>
-        {long && (
-          <Button variant="link" size="sm" className="self-start" onClick={() => setExpanded((e) => !e)}>
-            {expanded ? 'Mostrar menos' : 'Ler publicação completa'}
-          </Button>
-        )}
-        {ai && showAi && <PublicationAiPanel publicationId={p.id} canAssign={p.status === 'RECEIVED' && !disabled && !!onAssignAi} onAssign={(r) => onAssignAi?.(r)} />}
+        <p className="m-0 text-sm leading-[1.55] [overflow-wrap:anywhere] whitespace-pre-wrap text-foreground">{content ? !long ? content : `${content.slice(0, 420)}…` : 'Conteúdo da publicação não informado.'}</p>
         <div className="flex flex-wrap gap-4 text-sm">
-          {p.matter ? (
-            <span className="text-primary-text">
-              <Link className="font-normal no-underline hover:underline focus-visible:underline" to={`/app/matters/${p.matter.id}`}>
-                {[`Ficha ${p.matter.recordNumber}`, p.matter.sublabel || p.cnjFormatted, p.matter.label].filter(Boolean).join(' - ')}
-              </Link>
-              {p.activitiesCount ? ` · ${p.activitiesCount} ${p.activitiesCount === 1 ? 'atividade criada' : 'atividades criadas'}` : ''}
-            </span>
-          ) : p.status === 'RECEIVED' && p.matterSuggestion ? (
-            // Há processo com o número, mas sem vínculo automático (ex.: mais de um com o mesmo CNJ): a atribuição já o sugere.
-            <span className="muted">
-              Processo com este número:{' '}
-              <Link className="font-normal no-underline hover:underline focus-visible:underline" to={`/app/matters/${p.matterSuggestion.id}`}>
-                {[`Ficha ${p.matterSuggestion.recordNumber}`, p.matterSuggestion.label].filter(Boolean).join(' - ')}
-              </Link>
-            </span>
-          ) : (
-            p.status === 'RECEIVED' && p.cnjNumber && <span className="muted">Nenhum processo cadastrado com este número.</span>
-          )}
+          {/* O processo vinculado já aparece no título; aqui ficam só as atividades criadas. */}
+          {p.matter
+            ? !!p.activitiesCount && <span className="muted">{p.activitiesCount} {p.activitiesCount === 1 ? 'atividade criada' : 'atividades criadas'}</span>
+            : p.status === 'RECEIVED' && p.cnjNumber && !p.matterSuggestion && <span className="muted">Nenhum processo cadastrado com este número.</span>}
           {p.treatedByName && p.treatedAt && (
             <span className="muted">
               {p.status === 'ASSIGNED' ? 'Concluída' : 'Dispensada'} por {p.treatedByName} em {dateTime(p.treatedAt)}
@@ -461,17 +375,3 @@ function PublicationListItem({
   );
 }
 
-/** Converte o conteúdo importado em texto e elimina linhas vazias acumuladas. */
-function publicationText(value: string): string {
-  let text = value;
-  if (/<\/?(?:p|div|span|br|table|td|tr|ul|ol|li|h[1-6]|script|style)\b/i.test(text)) {
-    const template = document.createElement('template');
-    template.innerHTML = text;
-    const fragment = template.content;
-    fragment.querySelectorAll('script, style, template').forEach((node) => node.remove());
-    fragment.querySelectorAll('br').forEach((node) => node.replaceWith('\n'));
-    fragment.querySelectorAll('p, div, tr, li, h1, h2, h3, h4, h5, h6').forEach((node) => node.append('\n'));
-    text = fragment.textContent ?? '';
-  }
-  return text.replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').replace(/\n(?:[ \t]*\n)+/g, '\n\n').trim();
-}

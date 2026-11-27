@@ -126,7 +126,7 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
       title: existing?.title ?? '',
       titleItemId: existing?.titleItemId ?? '',
       // Nova audiência sugerida: o texto do andamento vai para as observações.
-      description: existing?.description ?? (detected?.excerpt ? `Andamento do tribunal:\n${detected.excerpt}` : ''),
+      description: existing?.description ?? (detected?.excerpt ? `Andamento do tribunal:\n${detected.excerpt}` : context.description ?? ''),
       dueDate: existing ? existing.dueDate : type === 'TASK' || type === 'DEADLINE' ? ctxDate : null,
       startDate: start.date || null,
       startTime: existing?.allDay ? '' : start.time,

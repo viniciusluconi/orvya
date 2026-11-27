@@ -30,6 +30,8 @@ export interface QuickAddContext {
   time?: string;
   parentActivityId?: string;
   publicationId?: string;
+  /** Observações iniciais da atividade nova (ex.: a publicação de onde ela foi criada), editáveis no formulário. */
+  description?: string;
   movementId?: string;
   /** Valores detectados no tribunal, sempre revisados no formulário antes de salvar. */
   hearingSuggestion?: CourtHearingDetection & { excerpt?: string | null };
