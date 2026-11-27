@@ -1,7 +1,7 @@
 import { useRequestIntent } from '@/lib/useRequestIntent';
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Field, FileDrop, Modal, ModalActions, Textarea, Banner, useDraftGuard, useToast } from '@orvya/ui';
+import { Field, FileDrop, Modal, ModalActions, Textarea, Banner, useDraftGuard, useToast } from '@orvya/ui';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { api, errorMessage } from '@/lib/api';
 import { UPLOAD_LIMITS, type ActivityType } from '@orvya/shared';
@@ -111,13 +111,12 @@ export function CompletionPromptProvider({ children }: { children: ReactNode }) 
           title={`${canceling ? 'Cancelar' : 'Concluir'} ${noun.noun}`}
           description={<span className="activity-title">{pending.activity.title}</span>} size="narrow"
           footer={canceling
-            ? <ModalActions danger cancelLabel="Voltar" cancelDisabled={saving} onCancel={() => { if (pending.direct) dismiss(); else { setMode('complete'); setError(''); } }}
+            // Só a ação do diálogo e o "Cancelar" (27/11/2026): cancelar a atividade tem o próprio diálogo, aberto pelo
+            // "Cancelar …" da atividade.
+            ? <ModalActions danger cancelDisabled={saving} onCancel={dismiss}
               confirmLabel={`Cancelar ${noun.noun}`} loading={saving} disabled={result.length > MAX_RESULT} onConfirm={confirm} />
-            : <>
-            <Button variant="cancel" disabled={saving} onClick={dismiss}>Cancelar</Button>
-            <Button variant="outline" disabled={saving} onClick={() => { setMode('cancel'); setError(''); }}>{`Cancelar ${noun.noun}`}</Button>
-            <Button variant="default" loading={saving} disabled={result.length > MAX_RESULT} onClick={confirm}>Concluir</Button>
-          </>}
+            : <ModalActions cancelDisabled={saving} onCancel={dismiss}
+              confirmLabel="Concluir" loading={saving} disabled={result.length > MAX_RESULT} onConfirm={confirm} />}
         >
           <fieldset disabled={saving} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" aria-busy={saving}>
             {error && <Banner tone="danger">{error} {canceling ? 'O motivo' : 'O resultado'} e os documentos foram mantidos. Se a conexão caiu, confira a atividade antes de tentar de novo.</Banner>}

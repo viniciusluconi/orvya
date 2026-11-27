@@ -1,4 +1,3 @@
-import { Card as SurfaceCard } from '@orvya/ui/shadcn/card';
 import { ProgressBar } from '@orvya/ui';
 import { Tooltip } from '@orvya/ui';
 import { useEditorGuard } from '@/lib/useEditorGuard';
@@ -50,7 +49,7 @@ import { ResponsibleAvatar } from './ResponsibleAvatar';
 import { inlineClass } from './classes';
 import { ActivityAttachments } from './ActivityAttachments';
 import { completeActivity, useCancellationPrompt, useCompletionPrompt, type CompletionInput } from './ActivityCompletion';
-import { ActivityDescriptionEditor } from './ActivityDescriptionEditor';
+import { ActivityDescriptionEditor, useActivityNotes } from './ActivityDescriptionEditor';
 import { ActivityResult } from './ActivityResult';
 import { ActivityCompletionButton } from './ActivityCompletionButton';
 import { CommentInput } from './CommentInput';
@@ -64,6 +63,9 @@ import { ActivityReminderButton } from './ActivityReminderButton';
 const fieldBadgeClass = 'justify-start px-0 text-left text-sm font-normal normal-case outline-0 text-foreground/85 [&>:is(svg,[data-symbol])]:size-4! [&:is(a,button):hover]:bg-transparent [&:is(a,button):hover]:text-foreground';
 
 type Tab = 'documents' | 'activities' | 'checklists' | 'comments' | 'history';
+
+/** Caixa dos checklists e do formulário de novo checklist: borda fina, cantos de 8 px, 8 × 12 px por dentro e 8 px entre as partes. */
+const checklistBox = 'flex max-w-full min-w-0 flex-col gap-2 rounded-lg border border-border bg-background px-3 py-2';
 
 /** Host global: abre a página flutuante quando a URL contém `?activity=<id>` (doc 02 §5). */
 export default function ActivityOverlayHost() {
@@ -102,6 +104,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
   const [newChecklist, setNewChecklist] = useState(false);
   const q = useQuery({ queryKey: ['activity', id], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<ActivityDetail>(`/activities/${id}`, undefined, { signal }), retry: false });
   const a = q.data;
+  const notes = useActivityNotes(a);
 
   const refresh = () => invalidateActivities(qc);
   const askCompletion = useCompletionPrompt();
@@ -175,7 +178,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
       );
     return (
       <>
-        <div className="flex max-w-full min-w-0 flex-col gap-3 border-b border-border px-4 py-5 md:px-5">
+        <div className="flex max-w-full min-w-0 flex-col gap-3 px-4 pt-5 md:px-5">
           <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
             <Meta label="Data">
               {p.canEdit ? <ScheduleButton label={dateLabel} activity={a} onPick={reschedule} /> : dateBadge}
@@ -198,7 +201,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
           </div>
         </div>
         <div className="flex max-w-full min-w-0 flex-1 flex-col gap-4 px-4 py-5 md:px-5 [&>*]:max-w-full [&>*]:min-w-0">
-          <ActivityDescriptionEditor key={a.id} activity={a} canEdit={p.canEdit} />
+          <ActivityDescriptionEditor notes={notes} canEdit={p.canEdit} />
           <ActivityResult activity={a} block />
           <Segmented<Tab> idPrefix="tabs-activityoverlay-1"
             ariaLabel="Seções da atividade"
@@ -261,9 +264,14 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
         <Button variant="outline" className="sm:mr-auto" icon={<Icon name="trash-alt" />} disabled={!p.canDelete} onClick={remove}>Excluir</Button>
         <Button variant="outline" icon={<Icon name="pen-to-square" />} disabled={!p.canEdit} onClick={() => quickAdd(a.type, { editId: a.id })}>Editar</Button>
         {a.status !== 'CANCELED' && <Button variant="outline" icon={<Icon name="times-circle" />} disabled={!p.canComplete || run.isPending} onClick={() => void cancelCurrent(a)}>{`Cancelar ${TYPE_NOUN[a.type].noun}`}</Button>}
-        <Button variant="default" icon={<Icon name={done ? 'undo' : 'check'} />} disabled={!p.canComplete || run.isPending} onClick={() => void toggleDone()}>
-          {done ? 'Reabrir' : 'Concluir'}
-        </Button>
+        {/* Observações alteradas: "Salvar" no lugar de "Concluir"; depois de salvar, "Concluir" volta. */}
+        {notes.dirty && p.canEdit ? (
+          <Button variant="default" icon={<Icon name="check" />} loading={notes.saving} onClick={() => void notes.save()}>Salvar</Button>
+        ) : (
+          <Button variant="default" icon={<Icon name={done ? 'undo' : 'check'} />} disabled={!p.canComplete || run.isPending} onClick={() => void toggleDone()}>
+            {done ? 'Reabrir' : 'Concluir'}
+          </Button>
+        )}
       </div>
     );
   };
@@ -373,7 +381,7 @@ export function ResponsibleEditor({ id, teamId, label, meId, onChange, disabled,
         disabled={disabled || members.isLoading}
         aria-label={icon ? `Alterar responsável (atual: ${label})` : `Trocar responsável ${avatarInitials(label, id === meId)} (atual: ${label})`}
       >
-        {icon ? <Icon name="user-edit" /> : <Avatar name={label} me={id === meId} decorative />}
+        {icon ? <Icon name="user-tag" /> : <Avatar name={label} me={id === meId} decorative />}
       </ShadButton></Tooltip>
     ) : (
       <Badge className={fieldBadgeClass} wrap asChild>
@@ -391,7 +399,6 @@ export function ResponsibleEditor({ id, teamId, label, meId, onChange, disabled,
       ...(teamOptions.length ? [{ group: 'Equipes' }] : []),
       ...teamOptions.map((team) => ({
         label: `${team.name}${team.id === teamId ? ' · atual' : ''}`,
-        icon: <Icon name="users" />,
         disabled: team.id === teamId,
         onClick: () => onChange({ responsibleTeamId: team.id }),
       })),
@@ -441,7 +448,7 @@ function SubActivities({ a, onOpen, onToggle }: { a: ActivityDetail; onOpen: (id
   );
   if (!a.children.length)
     return (
-      <EmptyState compact illustration="tasks" title="Nenhuma atividade vinculada" action={addMenu} />
+      <EmptyState compact dense illustration="tasks" title="Nenhuma atividade vinculada" action={addMenu} />
     );
   return (
     <div className="flex flex-col">
@@ -494,18 +501,19 @@ function Checklists({ a, creating, setCreating }: { a: ActivityDetail; creating:
     <div className="stack-sm">
       {a.checklists.length > 0 && addButton && <div className="flex justify-end">{addButton}</div>}
       {creating && (
-        <SurfaceCard className="flex max-w-full min-w-0 flex-col">
+        <div className={checklistBox}>
           <Field label="Título do checklist" required>
-            <TextInput value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} placeholder="Ex.: Documentos do cliente" />
+            <TextInput value={title} maxLength={200} autoFocus onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} placeholder="Ex.: Documentos do cliente" />
           </Field>
-          <div className="row" style={{ justifyContent: 'flex-end' }}>
-            <Button variant="link" onClick={() => titleEditor.close(() => setCreating(false))}>Cancelar</Button>
-            <Button variant="link" onClick={create}>Salvar</Button>
+          {/* Ações só em texto, como nos rodapés dos modais: "Cancelar" em cinza e "Salvar" no azul dos links. */}
+          <div className="flex justify-end">
+            <Button variant="cancel" size="xs" disabled={creatingBusy} onClick={() => titleEditor.close(() => setCreating(false))}>Cancelar</Button>
+            <Button variant="default" size="xs" loading={creatingBusy} onClick={create}>Salvar</Button>
           </div>
-        </SurfaceCard>
+        </div>
       )}
       {!a.checklists.length && !creating && (
-        <EmptyState compact illustration="tasks" title="Nenhum checklist" action={addButton} />
+        <EmptyState compact dense illustration="tasks" title="Nenhum checklist" action={addButton} />
       )}
       {a.checklists.map((c) => (
         <ChecklistCard
@@ -544,7 +552,7 @@ function ChecklistCard({ activityId, c, can, onChanged, onDelete }: { activityId
     } finally { setPending(false); }
   });
   return (
-    <SurfaceCard className="flex max-w-full min-w-0 flex-col">
+    <div className={checklistBox}>
       <div className="flex items-center gap-2">
         <h4 className="m-0 min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">{c.title}</h4>
         <span className="muted text-sm">{doneCount} de {c.items.length}</span>
@@ -606,7 +614,7 @@ function ChecklistCard({ activityId, c, can, onChanged, onDelete }: { activityId
           </Button>
         </div>
       )}
-    </SurfaceCard>
+    </div>
   );
 }
 
@@ -635,11 +643,11 @@ function Comments({ activityId }: { activityId: string }) {
     }
   });
   return (
-    <div className="flex max-w-full min-w-0 flex-col gap-3">
+    <div className="flex max-w-full min-w-0 flex-col gap-2">
       {q.isError && <ErrorCard error={q.error} onRetry={() => q.refetch()} />}
       {q.isLoading && <Spinner />}
       {q.data?.length === 0 && (
-        <EmptyState compact illustration="comments" title="Nenhum comentário" description="Mencione colegas para avisá-los." />
+        <EmptyState compact dense illustration="comments" title="Nenhum comentário" description="Mencione colegas para avisá-los." />
       )}
       {q.data?.map((c) => (
         <div key={c.id} className="flex max-w-full min-w-0 items-start gap-3">
@@ -652,7 +660,7 @@ function Comments({ activityId }: { activityId: string }) {
           </div>
         </div>
       ))}
-      <div className="max-w-full min-w-0 border-t border-border pt-3">
+      <div className="max-w-full min-w-0 border-t border-border pt-2">
         <CommentInput value={text} sending={sending} onSubmit={send} onChange={(value, ids) => { setText(value); setMentions(ids); }} />
       </div>
     </div>
@@ -663,15 +671,15 @@ function History({ activityId }: { activityId: string }) {
   const q = useQuery({ queryKey: ['activity', activityId, 'history'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<CommentRow[]>(`/activities/${activityId}/history`, undefined, { signal }) });
   if (q.isError) return <ErrorCard error={q.error} onRetry={() => q.refetch()} />;
   if (q.isLoading) return <Spinner />;
-  const refresh = <Button variant="link" size="sm" onClick={() => void q.refetch()} disabled={q.isFetching}>Atualizar histórico</Button>;
-  if (!q.data?.length) return <EmptyState compact illustration="history" title="Nenhuma alteração registrada" action={refresh} />;
+  const refresh = <Button variant="link" size="sm" className="h-auto" onClick={() => void q.refetch()} disabled={q.isFetching}>Atualizar histórico</Button>;
+  if (!q.data?.length) return <EmptyState compact dense illustration="history" title="Nenhuma alteração registrada" action={refresh} />;
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-1">
       <div className="flex justify-end">{refresh}</div>
       <ul className="m-0 flex list-none flex-col p-0">
         {q.data.map((h) => (
-          <li key={h.id} className="flex gap-3 border-b border-border py-2 text-sm font-normal">
-            <time className="w-24 flex-none text-sm text-muted-foreground md:w-32" dateTime={h.createdAt}>{dateTime(h.createdAt)}</time>
+          <li key={h.id} className="flex gap-3 border-b border-border py-1.5 text-sm font-normal last:border-b-0">
+            <time className="w-28 flex-none text-xs leading-5 text-muted-foreground tabular-nums" dateTime={h.createdAt}>{dateTime(h.createdAt)}</time>
             <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{h.text}</span>
           </li>
         ))}

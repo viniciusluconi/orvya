@@ -1,6 +1,6 @@
 import { FeedbackProvider } from '@orvya/ui';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render as baseRender, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render as baseRender, screen, waitFor, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
@@ -49,32 +49,38 @@ it('envia JSON sem documentos e multipart com documentos', async () => {
   expect(form.getAll('files')).toHaveLength(1);
 });
 
-it('cancela pelo diálogo de conclusão com motivo, sem concluir', async () => {
+it('o diálogo de conclusão tem só "Cancelar" e "Concluir"; o cancelamento tem só "Cancelar" e "Cancelar …" com motivo', async () => {
   const post = vi.spyOn(api, 'post').mockResolvedValue({});
   const submit = vi.fn();
   const done = vi.fn();
-  const canceled = vi.fn();
-  function SubmitTrigger() {
+  function Triggers() {
     const ask = useCompletionPrompt();
-    return <button onClick={() => void ask({ id: 'a1', type: 'HEARING', title: 'Audiência de exemplo' }, submit, canceled).then(done)}>Abrir</button>;
+    const askCancel = useCancellationPrompt();
+    return <>
+      <button onClick={() => void ask({ id: 'a1', type: 'HEARING', title: 'Audiência de exemplo' }, submit)}>Abrir conclusão</button>
+      <button onClick={() => void askCancel({ id: 'a1', type: 'HEARING', title: 'Audiência de exemplo' }).then(done)}>Abrir cancelamento</button>
+    </>;
   }
-  render(<FeedbackProvider><CompletionPromptProvider><SubmitTrigger /></CompletionPromptProvider></FeedbackProvider>);
-  fireEvent.click(screen.getByRole('button', { name: 'Abrir' }));
-  await screen.findByRole('dialog', { name: 'Concluir audiência' });
-  fireEvent.click(screen.getByRole('button', { name: 'Cancelar audiência' }));
-  await screen.findByRole('dialog', { name: 'Cancelar audiência' });
-  expect(screen.getByText('Motivo')).toBeTruthy();
-  expect(screen.queryByText('Resultado')).toBeNull();
-  expect(screen.getByRole('button', { name: 'Cancelar audiência' }).hasAttribute('disabled')).toBe(false);
-  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Audiência redesignada.' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Cancelar audiência' }));
-  await waitFor(() => expect(done).toHaveBeenCalledWith(null));
+  render(<FeedbackProvider><CompletionPromptProvider><Triggers /></CompletionPromptProvider></FeedbackProvider>);
+  fireEvent.click(screen.getByRole('button', { name: 'Abrir conclusão' }));
+  const completion = within(await screen.findByRole('dialog', { name: 'Concluir audiência' }));
+  expect(completion.getAllByRole('button').filter((b) => b.closest('[data-slot="dialog-footer"]')).map((b) => b.textContent)).toEqual(['Cancelar', 'Concluir']);
+  fireEvent.click(completion.getByRole('button', { name: 'Cancelar' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+  fireEvent.click(screen.getByRole('button', { name: 'Abrir cancelamento' }));
+  const cancel = within(await screen.findByRole('dialog', { name: 'Cancelar audiência' }));
+  expect(cancel.getByText('Motivo')).toBeTruthy();
+  expect(cancel.queryByText('Resultado')).toBeNull();
+  expect(cancel.getAllByRole('button').filter((b) => b.closest('[data-slot="dialog-footer"]')).map((b) => b.textContent)).toEqual(['Cancelar', 'Cancelar audiência']);
+  fireEvent.change(cancel.getByRole('textbox'), { target: { value: 'Audiência redesignada.' } });
+  fireEvent.click(cancel.getByRole('button', { name: 'Cancelar audiência' }));
+  await waitFor(() => expect(done).toHaveBeenCalledWith(true));
   expect(post).toHaveBeenCalledWith('/activities/a1/cancel', { result: 'Audiência redesignada.' });
-  expect(canceled).toHaveBeenCalledTimes(1);
   expect(submit).not.toHaveBeenCalled();
 });
 
-it('abre direto no cancelamento; voltar fecha sem cancelar e o motivo é opcional', async () => {
+it('abre direto no cancelamento; "Cancelar" fecha sem cancelar e o motivo é opcional', async () => {
   const post = vi.spyOn(api, 'post').mockResolvedValue({});
   const done = vi.fn();
   function CancelTrigger() {
@@ -83,8 +89,8 @@ it('abre direto no cancelamento; voltar fecha sem cancelar e o motivo é opciona
   }
   render(<FeedbackProvider><CompletionPromptProvider><CancelTrigger /></CompletionPromptProvider></FeedbackProvider>);
   fireEvent.click(screen.getByRole('button', { name: 'Abrir' }));
-  await screen.findByRole('dialog', { name: 'Cancelar tarefa' });
-  fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Cancelar tarefa' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancelar' }));
   await waitFor(() => expect(done).toHaveBeenLastCalledWith(false));
   expect(post).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Abrir' }));

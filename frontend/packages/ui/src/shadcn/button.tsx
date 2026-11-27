@@ -126,9 +126,10 @@ function Button({
       content = React.cloneElement(children, undefined, withLabel(children.props.children))
   }
 
-  // Botões "Excluir…" ficam marcados para o rodapé dos modais pintar o texto de vermelho (styles/global.css).
+  // Botões "Excluir…" e "Cancelar …" (cancelar a atividade, a fatura, a assinatura; não o "Cancelar" sozinho, que só
+  // fecha) ficam marcados para o rodapé dos modais pintar o texto de vermelho (styles/global.css).
   const text = asChild && React.isValidElement<{ children?: React.ReactNode }>(children) ? textOf(children.props.children) : textOf(children)
-  const deletes = /^\s*excluir\b/i.test(text)
+  const deletes = /^\s*(?:excluir\b|cancelar\s+\S)/i.test(text)
 
   return (
     <Comp

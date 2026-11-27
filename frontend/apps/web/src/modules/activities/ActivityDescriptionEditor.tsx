@@ -1,122 +1,76 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Textarea, useDraftGuard, useToast } from '@orvya/ui';
-import { Spinner } from '@orvya/ui/shadcn/spinner';
-import { cn } from '@orvya/ui/lib/utils';
+import { Field, Textarea, useDraftGuard, useToast } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { invalidateActivities, type ActivityDetail } from './api';
 
 const blockClass = 'min-w-0 rounded-md bg-muted px-4 py-3 text-sm font-normal [overflow-wrap:anywhere] whitespace-pre-wrap';
-/** Mesmo título do bloco de Resultado. */
-const blockLabel = <span className="mb-1 block font-semibold text-foreground">Observações</span>;
-const autoSized = typeof CSS !== 'undefined' && CSS.supports?.('field-sizing', 'content');
+
+export interface ActivityNotes {
+  value: string;
+  setValue: (value: string) => void;
+  /** Texto diferente do salvo: o rodapé troca "Concluir" por "Salvar". */
+  dirty: boolean;
+  saving: boolean;
+  save: () => Promise<void> | undefined;
+}
 
 /**
- * Observações da página flutuante: clicar no bloco abre a edição no próprio lugar.
- * Salva ao sair do campo ou com Ctrl+Enter; Esc descarta.
+ * Observações da página flutuante em edição (desde 27/11/2026): o campo fica sempre aberto, como no formulário, e o
+ * texto alterado é salvo pelo "Salvar" do rodapé (ou Ctrl+Enter). Fechar com alteração pede confirmação.
  */
-export function ActivityDescriptionEditor({ activity: a, canEdit }: { activity: Pick<ActivityDetail, 'id' | 'version' | 'description'>; canEdit: boolean }) {
+export function useActivityNotes(a: Pick<ActivityDetail, 'id' | 'version' | 'description'> | undefined): ActivityNotes {
   const qc = useQueryClient();
   const toast = useToast();
   const flight = useSingleFlight();
-  const ref = useRef<HTMLTextAreaElement>(null);
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const current = a.description ?? '';
-  // Ao sair do campo a gravação começa antes do clique (Fechar, trocar de aba), que então não pede confirmação.
-  const guard = useDraftGuard(editing && !saving && draft.trim() !== current.trim());
-
-  const cancel = useRef(() => {});
-  cancel.current = () => { setDraft(current); setEditing(false); };
-
-  // O Radix fecha o diálogo pelo Escape capturado no document: interceptar antes, na window, só para este campo.
-  useEffect(() => {
-    if (!editing) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.target !== ref.current) return;
-      event.preventDefault();
-      event.stopPropagation();
-      cancel.current();
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [editing]);
-
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!editing || autoSized || !el) return;
-    el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight}px`;
-  }, [editing, draft]);
-
-  const start = () => {
-    if (!canEdit || window.getSelection()?.toString()) return;
-    setDraft(current);
-    setEditing(true);
-  };
+  const current = a?.description ?? '';
+  const dirty = draft !== null && draft.trim() !== current.trim();
+  const guard = useDraftGuard(dirty && !saving);
 
   const save = () => {
+    if (!a || !dirty || draft === null) return undefined;
     const next = draft.trim();
-    if (next === current.trim()) { setEditing(false); return; }
-    return persist(next);
+    return flight(async () => {
+      setSaving(true);
+      const toastId = toast.loading('Salvando observações…');
+      try {
+        const updated = await api.put<ActivityDetail>(`/activities/${a.id}?scope=this`, { description: next || null }, { 'If-Match': String(a.version) });
+        qc.setQueryData(['activity', a.id], updated);
+        invalidateActivities(qc);
+        guard.commit();
+        setDraft(null);
+        toast.success('Atividade atualizada.', { id: toastId });
+      } catch (e) {
+        toast.error(errorMessage(e), { id: toastId });
+      } finally {
+        setSaving(false);
+      }
+    });
   };
 
-  const persist = (next: string) => flight(async () => {
-    setSaving(true);
-    const toastId = toast.loading('Salvando observações…');
-    try {
-      const updated = await api.put<ActivityDetail>(`/activities/${a.id}?scope=this`, { description: next || null }, { 'If-Match': String(a.version) });
-      qc.setQueryData(['activity', a.id], updated);
-      invalidateActivities(qc);
-      guard.commit();
-      setEditing(false);
-      toast.success('Atividade atualizada.', { id: toastId });
-    } catch (e) {
-      toast.error(errorMessage(e), { id: toastId });
-    } finally {
-      setSaving(false);
-    }
-  });
+  return { value: draft ?? current, setValue: setDraft, dirty, saving, save };
+}
 
-  if (editing)
-    return (
-      <div className="flex min-w-0 flex-col gap-1">
-        <Textarea
-          ref={ref}
-          aria-label="Observações"
-          maxLength={10000}
-          value={draft}
-          readOnly={saving}
-          onFocus={(e) => e.currentTarget.setSelectionRange(e.currentTarget.value.length, e.currentTarget.value.length)}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={() => void save()}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void save(); }
-          }}
-          className="min-h-24 bg-background"
-        />
-        <p className="m-0 flex items-center gap-2 text-xs text-muted-foreground" aria-live="polite">
-          {saving ? <><Spinner aria-hidden className="size-3.5" />Salvando…</> : 'Ctrl+Enter para salvar · Esc para cancelar'}
-        </p>
-      </div>
-    );
-
-  if (!canEdit) return current ? <div className={blockClass}>{blockLabel}{current}</div> : null;
-
+/** Campo "Observações" igual ao do formulário de edição; sem permissão, só o texto (quando houver). */
+export function ActivityDescriptionEditor({ notes, canEdit }: { notes: ActivityNotes; canEdit: boolean }) {
+  if (!canEdit)
+    return notes.value ? <div className={blockClass}><span className="mb-1 block font-semibold text-foreground">Observações</span>{notes.value}</div> : null;
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      aria-label={current ? 'Editar observações' : 'Adicionar observações'}
-      title="Clique para editar"
-      onClick={start}
-      onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); start(); } }}
-      className={cn(blockClass, 'cursor-text transition-colors hover:bg-muted/80 focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none', !current && 'text-muted-foreground')}
-    >
-      {blockLabel}
-      {current || 'Clique para adicionar observações'}
-    </div>
+    <Field label="Observações" htmlFor="activity-notes">
+      <Textarea
+        id="activity-notes"
+        placeholder="Digite as observações"
+        maxLength={10000}
+        value={notes.value}
+        readOnly={notes.saving}
+        onChange={(e) => notes.setValue(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void notes.save(); }
+        }}
+      />
+    </Field>
   );
 }
