@@ -1,6 +1,6 @@
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import { useSearchParams } from 'react-router-dom';
-import { Card, EmptyState, Icon, IconButton, Pagination, Segmented, Table, COLUMN_WIDTH } from '@orvya/ui';
+import { Card, EmptyState, Icon, IconButton, Pagination, SecondarySidebar, Segmented, Table, COLUMN_WIDTH, type TabItem } from '@orvya/ui';
 import {
   formatBRL,
   HONORARY_STATUS_LABEL,
@@ -21,6 +21,7 @@ const kinds = {
   expenses: { label: 'Despesas', add: 'EXPENSE', statuses: EXPENSE_STATUS_LABEL },
 } as const;
 type Kind = keyof typeof kinds;
+type FinancialSection = 'registered' | 'values' | 'records';
 interface Row {
   id: string;
   description: string;
@@ -142,11 +143,27 @@ export function MatterFinancialTab({
   onAdd: (kind: QuickAddKind) => void;
 }) {
   const perms = usePerms();
+  const [params, setParams] = useSearchParams();
   const m = data.matter;
   const canEdit = m.permissions.canEdit && !perms.readOnly;
+  // Um bloco por vez, escolhido na coluna do sidebar secundário (27/11/2026); a seção fica na URL.
+  const sections: TabItem<FinancialSection>[] = [
+    { key: 'registered', label: 'Valores cadastrais', icon: <Icon name="file-alt" />, hidden: m.type !== 'LAWSUIT' },
+    { key: 'values', label: 'Valores do processo', icon: <Icon name="chart-line" /> },
+    { key: 'records', label: 'Lançamentos do escritório', icon: <Icon name="receipt" />, hidden: !perms.can('honoraries.access') },
+  ];
+  const visible = sections.filter((s) => !s.hidden);
+  const raw = params.get('financialSection');
+  const section = visible.find((s) => s.key === raw)?.key ?? visible[0].key;
+  const setSection = (value: FinancialSection) =>
+    setParams((previous) => {
+      const next = new URLSearchParams(previous);
+      next.set('financialSection', value);
+      return next;
+    }, { replace: true });
   return (
-    <div className="space-y-5">
-      {m.type === 'LAWSUIT' && (
+    <SecondarySidebar<FinancialSection> value={section} onChange={setSection} items={sections} ariaLabel="Seções do financeiro do processo">
+      {section === 'registered' && (
         <Card
           title="Valores cadastrais"
           action={canEdit && <SectionAction label="Editar valores cadastrais" onClick={() => onEdit('values')} />}
@@ -161,12 +178,8 @@ export function MatterFinancialTab({
           </dl>
         </Card>
       )}
-      <MatterValuesPage embedded canEdit={canEdit} />
-      {perms.can('honoraries.access') && (
-        <>
-          <FinancialRecords matterId={m.id} onAdd={onAdd} canAdd={!perms.readOnly} />
-        </>
-      )}
-    </div>
+      {section === 'values' && <MatterValuesPage embedded canEdit={canEdit} />}
+      {section === 'records' && <FinancialRecords matterId={m.id} onAdd={onAdd} canAdd={!perms.readOnly} />}
+    </SecondarySidebar>
   );
 }

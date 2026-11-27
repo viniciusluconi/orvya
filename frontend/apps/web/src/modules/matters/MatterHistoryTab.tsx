@@ -17,7 +17,6 @@ import {
   Badge,
   Select,
   Skeleton,
-  TableCount,
   RowMenu,
   rowActionsClass,
   type BadgeTone,
@@ -559,7 +558,8 @@ export function MatterEvents({
   );
   return (
     <div className="min-w-0">
-      <div className="page-toolbar mb-4">
+      {/* Uma linha só (27/11/2026): instância e contagem à esquerda, o + à direita, sem a barra vazia acima da lista. */}
+      <div className="page-toolbar mb-3">
         {matter.instances.length > 0 && (
           <Select
             aria-label="Instância dos andamentos"
@@ -572,9 +572,13 @@ export function MatterEvents({
             ]}
           />
         )}
+        {!query.isLoading && !locating && items.length > 0 && (
+          <span className="text-sm text-muted-foreground">{plural(query.data?.total ?? items.length, 'andamento', 'andamentos')}</span>
+        )}
         {!perms.readOnly && (
-          <div className="ml-auto">
-            <SectionAction icon="plus" label="Adicionar andamento" onClick={onAdd} />
+          <div className="ml-auto flex">
+            {/* `icon-xs`: fora da altura de 38 px dos controles da barra; a linha fica na altura do texto sem o seletor. */}
+            <SectionAction icon="plus" size="icon-xs" label="Adicionar andamento" onClick={onAdd} />
           </div>
         )}
       </div>
@@ -584,7 +588,6 @@ export function MatterEvents({
         <ErrorCard error={query.error} onRetry={() => query.refetch()} />
       ) : (
         <>
-          {items.length > 0 && <TableCount>{plural(query.data?.total ?? items.length, 'andamento', 'andamentos')}</TableCount>}
           {!items.length ? (
             <EmptyState compact illustration="history" title="Nenhum andamento encontrado" />
           ) : (

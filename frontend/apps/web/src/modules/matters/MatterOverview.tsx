@@ -106,7 +106,7 @@ function UpcomingActivities({
                   <Button
                     variant="link"
                     aria-label={`${ACTIVITY_TYPE_LABEL[a.type]}: ${a.title}`}
-                    className="activity-title h-auto max-w-full justify-start p-0 text-left whitespace-normal [overflow-wrap:anywhere]"
+                    className="activity-title h-auto max-w-full text-sm! leading-5 justify-start p-0 text-left whitespace-normal [overflow-wrap:anywhere]"
                     onClick={() => openActivity(a.id)}
                   >
                     {a.title}
@@ -213,14 +213,14 @@ export function MatterOverview({
       {overdue > 0 && (
         <Banner
           tone="danger"
-          title={overdue === 1 ? '1 atividade vencida neste processo' : `${overdue} atividades vencidas neste processo`}
+          title={overdue === 1 ? '1 atividade atrasada neste processo' : `${overdue} atividades atrasadas neste processo`}
           action={
             <Button
               variant="destructive"
               size="sm"
               onClick={() => onNavigate('activities', { activityStatus: 'OVERDUE' })}
             >
-              Ver atividades vencidas
+              Ver atividades atrasadas
             </Button>
           }
         />

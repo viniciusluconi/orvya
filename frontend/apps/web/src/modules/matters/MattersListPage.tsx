@@ -488,12 +488,6 @@ export default function MattersListPage() {
         return (
           <span className={`${titleCell} leading-snug`}>
             <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-              {m.isImportant && (
-                <span className="inline-flex text-destructive" title="Importante">
-                  <Icon name="exclamation" size="sm" />
-                  <span className="sr-only">Importante</span>
-                </span>
-              )}
               {/* Link de verdade: abre em outra aba com o botão do meio ou Ctrl+clique. Número do processo em 600, com o
                   botão de copiar e o vínculo com o tribunal à direita, os dois com 14 px. */}
               <span className="inline-flex items-center gap-1.5">
