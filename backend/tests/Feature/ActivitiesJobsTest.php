@@ -13,6 +13,7 @@ use App\Modules\Activities\ActivitiesService;
 use App\Modules\Activities\ActivityJobsService;
 use App\Modules\Alerts\AlertMail;
 use App\Modules\Alerts\AlertsService;
+use App\Modules\Alerts\PushService;
 use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Support\Carbon;
 use ReflectionMethod;
@@ -62,11 +63,11 @@ class ActivitiesJobsTest extends TestCase
         ['user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
         $bad = Activity::admin()->create($this->deadline($tenant->id, $user->id));
         $good = Activity::admin()->create($this->deadline($tenant->id, $user->id));
-        $alerts = new class($bad->id, app(EventsService::class), app(MailService::class), app(AlertMail::class)) extends AlertsService
+        $alerts = new class($bad->id, app(EventsService::class), app(MailService::class), app(AlertMail::class), app(PushService::class)) extends AlertsService
         {
-            public function __construct(private string $failFor, EventsService $events, MailService $mail, AlertMail $alertMail)
+            public function __construct(private string $failFor, EventsService $events, MailService $mail, AlertMail $alertMail, PushService $push)
             {
-                parent::__construct($events, $mail, $alertMail);
+                parent::__construct($events, $mail, $alertMail, $push);
             }
 
             public function notifyInTransaction(array|string $userIds, array $input, string $connection, array &$afterCommit): int
@@ -103,7 +104,7 @@ class ActivitiesJobsTest extends TestCase
     {
         ['user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
         $row = Activity::admin()->create($this->deadline($tenant->id, $user->id));
-        $alerts = new class(app(EventsService::class), app(MailService::class), app(AlertMail::class)) extends AlertsService
+        $alerts = new class(app(EventsService::class), app(MailService::class), app(AlertMail::class), app(PushService::class)) extends AlertsService
         {
             /** @var list<int> */
             public array $levels = [];

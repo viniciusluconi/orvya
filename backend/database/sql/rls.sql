@@ -17,7 +17,7 @@ REVOKE INSERT, UPDATE, DELETE ON "Plan", "PlanPrice", "PlanAddon", "FeatureFlag"
 REVOKE ALL ON "ReconciliationRun", "ReconciliationItem", "PlatformMetricSnapshot", "WebhookEvent" FROM orvya_app;
 -- Identidade, autenticação, auditoria e cobrança de plataforma usam caminhos administrativos
 -- autorizados. Não são dados globais públicos e não devem ser acessíveis pelo pool de escritório.
-REVOKE ALL ON "Session", "PasswordResetToken", "LoginChallenge", "PendingSignup", "PhoneVerification", "SmsMessage", "UserPreference", "Subscription", "PlatformInvoice", "OutboundMessage", "GlobalSetting", "FeatureFlag", "InstallationState", "_prisma_migrations" FROM orvya_app;
+REVOKE ALL ON "Session", "PushDevice", "PasswordResetToken", "LoginChallenge", "PendingSignup", "PhoneVerification", "SmsMessage", "UserPreference", "Subscription", "PlatformInvoice", "OutboundMessage", "GlobalSetting", "FeatureFlag", "InstallationState", "_prisma_migrations" FROM orvya_app;
 REVOKE ALL ON "PlatformNews", "PlatformNotice", "PlatformNoticeDismissal" FROM orvya_app;
 -- Atendimento da plataforma (Super Admin › Atendimento) e WhatsApp: conversas, contatos e modelos, sem dados de escritório.
 REVOKE ALL ON "SupportContact", "SupportConversation", "SupportMessage", "WhatsAppTemplate", "SupportVerification", "SupportAction", "SupportAiCall", "SupportConsent", "SupportOutreach" FROM orvya_app;

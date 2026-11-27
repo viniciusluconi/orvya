@@ -3,6 +3,7 @@
 namespace App\Modules\Financial;
 
 use App\Core\Context\Ctx;
+use App\Core\Database\Cuid;
 use App\Core\Database\Db;
 use App\Core\Errors\Errors;
 use App\Core\Http\Http;
@@ -24,6 +25,7 @@ use App\Models\Membership;
 use App\Models\OfficeBillingSettings;
 use App\Models\Tenant;
 use App\Modules\Alerts\AlertsService;
+use App\Modules\Alerts\PushService;
 use App\Modules\Billing\BillingUtil;
 use Collator;
 use DateTimeInterface;
@@ -46,6 +48,7 @@ class BillsService
         private FinancialSettingsService $settings,
         private AuditService $audit,
         private EventsService $events,
+        private PushService $push,
     ) {}
 
     private static function activeCharge(?string $status): bool
@@ -535,9 +538,11 @@ class BillsService
                         return;
                     }
                     $alerts = [];
+                    $alertIds = [];
                     foreach ($users as $userId) {
                         foreach ($bills as $b) {
                             $alerts[] = [
+                                'id' => $alertIds[$userId][] = Cuid::generate(),
                                 'tenantId' => $tenantId,
                                 'userId' => $userId,
                                 'category' => 'FINANCIAL',
@@ -554,6 +559,7 @@ class BillsService
                         } catch (Throwable) {
                             // O aviso em tempo real não é a fonte de verdade.
                         }
+                        $this->push->queue($tenantId, $userId, $alertIds[$userId], ['prefKey' => 'financial']);
                     }
                 });
             } catch (Throwable $e) {

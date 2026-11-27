@@ -26,6 +26,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Modules\Alerts\AlertMail;
 use App\Modules\Alerts\AlertsService;
+use App\Modules\Alerts\PushService;
 use App\Modules\Matters\CourtDataProvider;
 use App\Modules\Matters\MockCourtDataProvider;
 use App\Modules\Monitors\MonitoringSchedule;
@@ -571,7 +572,7 @@ class MonitorsTest extends TestCase
         $collect();
         $before = ProcessMonitoring::admin()->find($monitoring->id);
         $this->court->moves = static fn () => [self::HISTORY, self::FRESH];
-        $this->app->instance(AlertsService::class, new class($this->app->make(EventsService::class), $this->app->make(MailService::class), $this->app->make(AlertMail::class)) extends AlertsService
+        $this->app->instance(AlertsService::class, new class($this->app->make(EventsService::class), $this->app->make(MailService::class), $this->app->make(AlertMail::class), $this->app->make(PushService::class)) extends AlertsService
         {
             public function notifyInTransaction(array|string $userIds, array $input, string $connection, array &$afterCommit): int
             {
