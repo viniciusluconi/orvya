@@ -17,7 +17,7 @@ class MonitorsController extends Controller
 {
     public function __construct(private MonitorsService $svc) {}
 
-    /** Mesma resolução de /auth/me (FeatureAccess): exceção do escritório; sem ela, a chave global e o plano. */
+    /** Disponibilidade do módulo no plano do escritório. */
     private function ensureFlag(): void
     {
         if (! FeatureAccess::enabled('lawsuitSearch', Ctx::tenantId())) {

@@ -79,6 +79,7 @@ class PlansTest extends TestCase
         $u = $sa->patch("/superadmin/plans/$id", ['name' => 'Plano Editado', 'highlightTag' => 'Mais escolhido pelos escritórios']);
         $u->assertOk();
         $this->assertSame('Plano Editado', $u->json('name'));
+        $this->assertArrayNotHasKey('highlightTag', $u->json());
         $this->assertCount(1, $sa->patch("/superadmin/plans/$id", ['prices' => [['cycle' => 'MONTHLY', 'value' => '209.00', 'promoValue' => '189.00']]])->json('prices'));
         $d = $sa->post("/superadmin/plans/$id/duplicate", ['code' => "{$code}_B", 'name' => 'Cópia']);
         $d->assertStatus(201);

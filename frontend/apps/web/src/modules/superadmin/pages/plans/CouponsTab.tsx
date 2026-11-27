@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Banner, Button, Checkbox, COLUMN_WIDTH, DescriptionList, EmptyState, Field, FormModal, FormRow, Modal, MoneyInput, Pagination, SearchBox, Select, Skeleton, Switch, Table, CalendarInput, TextInput, Toolbar, useConfirm, useToast, type BadgeTone } from '@orvya/ui';
+import { Badge, Banner, Button, Checkbox, COLUMN_WIDTH, DescriptionList, EmptyState, Field, FormModal, FormRow, Modal, MoneyInput, Pagination, SearchBox, Select, Skeleton, Switch, Table, CalendarInput, isLocalDateTime, TextInput, Toolbar, useConfirm, useToast, type BadgeTone } from '@orvya/ui';
 import { COUPON_DISCOUNT_TYPE_LABEL, COUPON_DISCOUNT_TYPES, COUPON_MAX_PERCENT, couponCreateSchema, couponUpdateSchema, type CouponDiscountType } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime, money } from '@/lib/format';
@@ -82,6 +82,8 @@ function CouponForm({ coupon, onClose }: { coupon?: Coupon; onClose: () => void 
     onError: (e, _v, id) => apiError(e, id),
   });
   const submit = () => {
+    if (validFrom && !isLocalDateTime(validFrom)) return setErrors({ validFrom: 'Informe a data e a hora de início.' });
+    if (validUntil && !isLocalDateTime(validUntil)) return setErrors({ validUntil: 'Informe a data e a hora de término.' });
     if (validFrom && validUntil && validUntil <= validFrom) return setErrors({ validUntil: 'O fim da validade deve ser posterior ao início.' });
     const shared = {
       description, validFrom: toIso(validFrom), validUntil: toIso(validUntil), maxRedemptions: maxRedemptions.trim() ? maxRedemptions : null, planCodes, cycles,
@@ -119,7 +121,7 @@ function CouponForm({ coupon, onClose }: { coupon?: Coupon; onClose: () => void 
       </Field>
       <FormRow>
         <Field label="Válido a partir de" htmlFor="coupon-from" error={errors.validFrom}>
-          <CalendarInput id="coupon-from" type="datetime-local" value={validFrom} onChange={setValidFrom} />
+          <CalendarInput id="coupon-from" type="datetime-local" value={validFrom} invalid={!!errors.validFrom} onChange={next => { clear('validFrom'); setValidFrom(next); }} />
         </Field>
         <Field label="Válido até" htmlFor="coupon-until" error={errors.validUntil}>
           <CalendarInput id="coupon-until" type="datetime-local" value={validUntil} invalid={!!errors.validUntil} onChange={next => { clear('validUntil'); setValidUntil(next); }} />
@@ -224,7 +226,7 @@ export function CouponsTab() {
         refreshing={q.isPlaceholderData}
         error={q.isError && !q.data ? <ErrorCard error={q.error} onRetry={q.refetch} /> : undefined}
         empty={list.hasFilters
-          ? <EmptyState compact illustration="filter" title="Nenhum cupom encontrado" description="Verifique os filtros selecionados." />
+          ? <EmptyState compact filtered title="Nenhum cupom encontrado" />
           : <EmptyState compact illustration="coupon" title="Nenhum cupom cadastrado" action={perms.canBilling ? <Button onClick={() => setEditing('new')}>Novo cupom</Button> : undefined} />}
         columns={[
           { key: 'code', header: 'Cupom', render: (row) => <span className="block min-w-0"><span className="font-semibold">{row.code}</span>{row.description && <span className="block break-words text-xs text-muted-foreground">{row.description}</span>}</span> },

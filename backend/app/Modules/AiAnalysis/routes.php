@@ -15,12 +15,10 @@ Route::put('ai-analyses/{id}/client-text', [C::class, 'clientText']);
 Route::delete('ai-analyses/{id}/publication', [C::class, 'unpublish']);
 Route::post('ai-analyses/{id}/document', [C::class, 'saveDocument']);
 Route::get('office/ai-analysis', [C::class, 'office']);
-Route::put('office/ai-analysis', [C::class, 'saveOffice']);
 
 // Super Admin › Integrações › IA dos escritórios.
 Route::get('superadmin/ai-analysis', [A::class, 'view']);
 Route::put('superadmin/ai-analysis', [A::class, 'save']);
-Route::put('superadmin/integrations/ai-offices/enabled', [A::class, 'enabled']);
 
 // Créditos da análise com IA (docs/modulos/creditos-ia.md): saldo e compra no escritório, ajustes no Super Admin.
 Route::get('office/ai-credits', [CC::class, 'summary']);

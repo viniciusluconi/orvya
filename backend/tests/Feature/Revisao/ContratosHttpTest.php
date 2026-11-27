@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Redis;
 use Tests\Feature\ActivitiesHelpers;
 use Tests\TestCase;
 
-/** Correções de contrato HTTP apontadas na revisão funcional (docs/historico/portabilidade/REVISAO_FUNCIONAL.md). */
+/** Correções de contrato HTTP apontadas na revisão funcional. */
 class ContratosHttpTest extends TestCase
 {
     use ActivitiesHelpers;
@@ -51,9 +51,9 @@ class ContratosHttpTest extends TestCase
     /** REV-012: limites de texto do plano com a mensagem do original. */
     public function test_rev012_limites_do_plano_em_portugues(): void
     {
-        $r = Schemas::planInput()->safeParse(['highlightTag' => str_repeat('a', 41)]);
+        $r = Schemas::planInput()->safeParse(['audience' => str_repeat('a', 121)]);
         $messages = collect($r['error']->fieldErrors())->pluck('message', 'path')->all();
-        $this->assertSame('Máximo de 40 caracteres.', $messages['highlightTag']);
+        $this->assertSame('Máximo de 120 caracteres.', $messages['audience']);
     }
 
     /** REV-013: fuso com deslocamento, que o `Intl.DateTimeFormat` do original aceita. */

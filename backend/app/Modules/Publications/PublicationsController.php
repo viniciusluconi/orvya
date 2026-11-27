@@ -4,10 +4,12 @@ namespace App\Modules\Publications;
 
 use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\RequireOffice;
+use App\Core\Http\Attributes\RequirePlanFunction;
 use App\Core\Http\Controller;
 
 /** Tratamento de publicações: Recebidas → Atribuídas | Descartadas. */
 #[RequireOffice('publications.access')]
+#[RequirePlanFunction('publications')]
 class PublicationsController extends Controller
 {
     public function __construct(private PublicationsService $svc) {}

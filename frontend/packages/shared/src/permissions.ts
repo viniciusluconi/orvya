@@ -150,9 +150,14 @@ export function platformAreasForPage(pathname: string): readonly PlatformArea[] 
   const [page = '', sub = ''] = pathname.replace(/^\/superadmin\/?/, '').split('/');
   if (!page || page === 'profile' || page === 'settings') return [];
   if (page === 'integrations') return sub ? INTEGRATION_AREA[sub] ?? ['PLATFORM'] : [];
-  if (['features', 'reviews', 'api-buscas', 'feature-flags'].includes(page)) return ['OPERATIONS'];
-  if (['accounts', 'tenants', 'users', 'team', 'admins', 'limits', 'support', 'acquisition'].includes(page)) return ['CLIENTS'];
-  if (['plans', 'coupons', 'subscriptions', 'invoices', 'dunning', 'billing'].includes(page)) return ['BILLING'];
+  if (['reviews', 'api-buscas'].includes(page)) return ['OPERATIONS'];
+  if (page === 'support' || page === 'acquisition') {
+    if (!sub) return [];
+    if ((page === 'support' && sub === 'whatsapp') || (page === 'acquisition' && sub === 'conversions')) return ['PLATFORM'];
+    return ['CLIENTS'];
+  }
+  if (['accounts', 'tenants', 'users', 'team', 'admins', 'limits'].includes(page)) return ['CLIENTS'];
+  if (['plans', 'features', 'feature-flags', 'coupons', 'subscriptions', 'invoices', 'dunning', 'billing'].includes(page)) return ['BILLING'];
   if (['activity', 'notices', 'audit'].includes(page)) return ['PLATFORM'];
   if (page === 'system') return ['OPERATIONS'];
   return PLATFORM_AREAS;
@@ -167,6 +172,7 @@ const INTEGRATION_AREA: Record<string, readonly PlatformArea[]> = {
 /** Páginas comuns que exigem ao menos uma destas áreas (a visão geral das integrações e as configurações). */
 export function platformAreasAnyForPage(pathname: string): readonly PlatformArea[] | null {
   const path = pathname.replace(/\/$/, '');
+  if (path === '/superadmin/support' || path === '/superadmin/acquisition') return ['CLIENTS', 'PLATFORM'];
   if (path === '/superadmin/integrations') return ['PLATFORM', 'OPERATIONS'];
   if (path === '/superadmin/settings') return ['PLATFORM', 'OPERATIONS', 'BILLING'];
   return null;
@@ -223,5 +229,5 @@ export const PLATFORM_ACCESS_PRESETS = {
   SUPPORT: { label: 'Atendimento', description: 'Consulta de clientes, respostas no Atendimento do suporte e acesso aos escritórios somente para leitura.', role: 'SUPPORT', areas: ['CLIENTS'] },
   COMMERCIAL: { label: 'Comercial e cobrança', description: 'Clientes, condições comerciais, planos e cobranças.', role: 'SUPER_ADMIN', areas: ['CLIENTS', 'BILLING'] },
   MANAGEMENT: { label: 'Gestão', description: 'Operação comercial, integrações da plataforma, atividades e configurações.', role: 'SUPER_ADMIN', areas: ['CLIENTS', 'BILLING', 'PLATFORM'] },
-  TECHNICAL: { label: 'Operação técnica', description: 'Funcionalidades, revisões por IA, buscas judiciais, índices, Anthropic e GitHub.', role: 'SUPER_ADMIN', areas: ['OPERATIONS'] },
+  TECHNICAL: { label: 'Operação técnica', description: 'Revisões por IA, buscas judiciais, índices, Anthropic e GitHub.', role: 'SUPER_ADMIN', areas: ['OPERATIONS'] },
 } as const;

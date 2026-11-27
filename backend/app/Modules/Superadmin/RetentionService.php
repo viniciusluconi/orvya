@@ -42,7 +42,8 @@ class RetentionService
 
     public function purge(?Carbon $now = null): array
     {
-        $now ??= Carbon::now();
+        // As colunas de data no PostgreSQL são comparadas em UTC; o parâmetro SQL não inclui o fuso.
+        $now = ($now ?? Carbon::now())->copy()->utc();
         $this->settings->invalidate('retention');
         $days = $this->settings->get('retention', []);
         if (! is_array($days)) {

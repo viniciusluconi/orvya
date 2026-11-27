@@ -112,7 +112,7 @@ export function PlansTab({ onOpen, preview, onPreviewClose }: { onOpen: (id: str
         </Card>
       ) : rows.length === 0 ? (
         f.hasFilters ? (
-          <EmptyState illustration="filter" title="Nenhum plano encontrado" description="Verifique os filtros selecionados." action={<Button variant="outline" onClick={f.clear}>Limpar filtros</Button>} />
+          <EmptyState filtered title="Nenhum plano encontrado" action={<Button variant="outline" onClick={f.clear}>Limpar filtros</Button>} />
         ) : (
           <EmptyState illustration="plans" title="Nenhum plano cadastrado" action={perms.canBilling ? <AddButton label="Novo plano" onClick={() => onOpen('new')} /> : undefined} />
         )
@@ -203,7 +203,6 @@ function PlanRow({ plan: p, draggable, onOpen, actions }: { plan: PlanAdmin; dra
         <Button variant="link" onClick={onOpen} className="h-auto px-0 py-0.5 text-left whitespace-normal">
           {p.name}
         </Button>
-        {p.highlightTag && <span className={sub}>{p.highlightTag}</span>}
         <span className="mt-1 block sm:hidden">{situation}</span>
       </MatrixCell>
       <MatrixCell className={wide}>{situation}</MatrixCell>

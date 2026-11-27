@@ -5,6 +5,7 @@ namespace App\Modules\Billing;
 use App\Core\Errors\Errors;
 use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\RequireOffice;
+use App\Core\Http\Attributes\RequirePlanFunction;
 use App\Core\Http\Controller;
 use App\Core\Http\UploadFile;
 use Illuminate\Http\Request;
@@ -13,6 +14,7 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /** Despesas e adiantamentos (billing.controller.ts). */
 #[RequireOffice('honoraries.access')]
+#[RequirePlanFunction('billing')]
 class ExpensesController extends Controller
 {
     private const MAX_FILE = 25 * 1024 * 1024;

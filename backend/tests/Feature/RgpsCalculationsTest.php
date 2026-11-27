@@ -6,7 +6,6 @@ use App\Core\Jobs\HandlerJob;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\SettingsService;
 use App\Core\Support\Crypto;
-use App\Models\FeatureFlag;
 use App\Models\GlobalSetting;
 use App\Models\RgpsCalculation;
 use App\Modules\Rgps\FabricaClient;
@@ -15,7 +14,6 @@ use App\Modules\Rgps\FabricaSettings;
 use App\Modules\Rgps\RgpsCalculationsService;
 use App\Modules\Rgps\RgpsToolsService;
 use Illuminate\Http\Client\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
@@ -41,31 +39,14 @@ class RgpsCalculationsTest extends TestCase
         $this->a = $this->createTenantWithOwner();
         $this->b = $this->createTenantWithOwner();
         $this->settingBefore = GlobalSetting::admin()->find(FabricaSettings::SETTING)?->value;
-        $this->allow($this->a['tenant']->id, true);
-        $this->allow($this->b['tenant']->id, true);
     }
 
     protected function tearDown(): void
     {
-        $this->allow($this->a['tenant']->id, null);
-        $this->allow($this->b['tenant']->id, null);
         $settings = app(SettingsService::class);
         $this->settingBefore === null ? $settings->remove(FabricaSettings::SETTING) : $settings->set(FabricaSettings::SETTING, $this->settingBefore);
         $settings->remove(FabricaSettings::LAST_TEST);
         parent::tearDown();
-    }
-
-    /** Exceção do escritório na chave `rgpsCalculations` (a chave global nasce desligada pela migração). */
-    private function allow(string $tenantId, ?bool $enabled): void
-    {
-        $flag = FeatureFlag::admin()->find('rgpsCalculations');
-        $overrides = is_array($flag?->tenantOverrides) ? $flag->tenantOverrides : [];
-        if ($enabled === null) {
-            unset($overrides[$tenantId]);
-        } else {
-            $overrides[$tenantId] = $enabled;
-        }
-        FeatureFlag::admin()->updateOrInsert(['key' => 'rgpsCalculations'], ['enabledGlobal' => (bool) ($flag?->enabledGlobal ?? false), 'tenantOverrides' => json_encode($overrides ?: new \stdClass), 'updatedAt' => Carbon::now()]);
     }
 
     private function integration(bool $enabled = true): void
@@ -158,7 +139,7 @@ class RgpsCalculationsTest extends TestCase
 
     public function test_chave_desligada_esconde_a_api_e_o_auth_me(): void
     {
-        $this->allow($this->a['tenant']->id, false);
+        $this->setPlanFunctions($this->a['tenant']->id, ['rgpsCalculations' => false]);
         $this->a['client']->get('/rgps-calculations')->assertStatus(403)->assertJsonPath('error.code', 'FEATURE_DISABLED');
         $this->a['client']->get('/saved-calculations')->assertStatus(403);
         $this->a['client']->get('/auth/me')->assertOk()->assertJsonPath('features.rgpsCalculations', false);
@@ -373,12 +354,12 @@ class RgpsCalculationsTest extends TestCase
         $sa['client']->get('/superadmin/integrations/fabrica-calculos')->assertOk()->assertJsonPath('source', null)->assertJsonPath('enabled', false);
         $sa['client']->put('/superadmin/integrations/fabrica-calculos', ['apiKey' => 'curta'])->assertStatus(422);
         $view = $sa['client']->put('/superadmin/integrations/fabrica-calculos', ['apiKey' => ' chave-real-0123456789abcdef9999 '])->assertOk()->json();
-        $this->assertSame(['db', false, false, '••••9999'], [$view['source'], $view['enabled'], $view['active'], $view['keyMasked']]);
+        $this->assertSame(['db', true, true, '••••9999'], [$view['source'], $view['enabled'], $view['active'], $view['keyMasked']]);
         $stored = GlobalSetting::admin()->find(FabricaSettings::SETTING)->value;
         $this->assertStringNotContainsString('chave-real', json_encode($stored));
         $this->assertSame('chave-real-0123456789abcdef9999', Crypto::decrypt($stored['apiKeyEnc']));
 
-        $sa['client']->put('/superadmin/integrations/fabrica-calculos/enabled', ['enabled' => true])->assertOk()->assertJsonPath('active', true);
+        $sa['client']->put('/superadmin/integrations/fabrica-calculos/enabled', ['enabled' => false])->assertNotFound();
         Http::fake([self::BASE.'/rgps/api/v1/enquadramentos-tempo-especial*' => Http::response(['status' => 'ok', 'code' => '200', 'messages' => [], 'result' => [], 'page-info' => ['current' => 1, 'last' => 1, 'size' => 1, 'count' => 0]])]);
         $sa['client']->post('/superadmin/integrations/fabrica-calculos/test')->assertOk()->assertJsonPath('ok', true);
         // Sem o User-Agent do Orvya, a borda da Fábrica segura o pedido até o tempo esgotar.

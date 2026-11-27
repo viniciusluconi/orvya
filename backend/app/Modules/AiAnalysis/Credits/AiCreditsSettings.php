@@ -7,7 +7,7 @@ use App\Modules\AiAnalysis\AiAnalysisSettings;
 
 /**
  * Ajustes dos créditos da análise com IA (GlobalSetting `aiCredits.settings`, Super Admin › Integrações › IA dos
- * escritórios › Créditos). Valem só para os escritórios com a funcionalidade `aiCredits` (nasce desligada).
+ * escritórios › Créditos). Valem só para os escritórios com a função `aiCredits` no plano.
  *
  * - Custo por tarefa: um número fixo de créditos e, na leitura e na revisão de documento, um adicional por faixa de
  *   páginas além das incluídas. Calibrar pelo custo real: créditos ≥ custo p90 da tarefa ÷ valor do crédito.

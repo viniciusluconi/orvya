@@ -5,6 +5,7 @@ namespace App\Modules\Workspace;
 use App\Core\Context\Ctx;
 use App\Core\Context\MemberCtx;
 use App\Core\Database\Casts\DecimalValue;
+use App\Core\Services\FeatureAccess;
 use App\Core\Shared\Enums;
 use App\Core\Shared\Permissions;
 use App\Core\Support\Js;
@@ -155,7 +156,7 @@ class WorkspaceService
     public function statistics(): array
     {
         $member = Ctx::member();
-        $seeMoney = Permissions::can($member, 'honoraries.access');
+        $seeMoney = Permissions::can($member, 'honoraries.access') && FeatureAccess::enabled('billing', Ctx::tenantId());
         $since = Carbon::now()->subMilliseconds(30 * 86400000);
         $money = static fn ($sum) => DecimalValue::normalize((string) ($sum ?? 0));
         $billing = ActivityUtils::visibleBillingWhere($member);

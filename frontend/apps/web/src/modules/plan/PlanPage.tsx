@@ -140,7 +140,7 @@ export default function PlanPage() {
   };
   const currentPlan = list.find((p) => p.code === current?.plan.code);
   const addonSource =
-    currentPlan ?? list.find((p) => p.highlightTag) ?? list.find((p) => p.addons.length) ?? list[0];
+    currentPlan ?? list.find((p) => p.addons.length) ?? list[0];
   const currentCode = subscribed || pending ? current?.plan.code : undefined;
   const busy = changePlan.isPending || reactivate.isPending || cancelScheduled.isPending;
   const action = (plan: PlanCardData) => {
@@ -190,7 +190,7 @@ export default function PlanPage() {
             plan.monitoredLawsuits >= limits.monitoredLawsuits &&
             plan.publicationNames >= limits.publicationNames));
       return (
-        <Button block variant={plan.highlightTag ? 'default' : 'outline'} onClick={() => setReview(plan)}>
+        <Button block variant="outline" onClick={() => setReview(plan)}>
           {current.plan.code === plan.code
             ? `Mudar para ${CYCLE_LABEL[cycle].toLowerCase()}`
             : upgrade
@@ -200,7 +200,7 @@ export default function PlanPage() {
       );
     }
     return (
-      <Button block variant={plan.highlightTag ? 'default' : 'outline'} asChild>
+      <Button block variant="outline" asChild>
         <Link to={`/app/plan/checkout?plan=${encodeURIComponent(plan.code)}&cycle=${cycle}`}>Contratar</Link>
       </Button>
     );
@@ -459,7 +459,7 @@ export default function PlanPage() {
         ))}
       <section aria-labelledby="available-plans" className="space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <h2 id="available-plans" className="font-heading text-lg font-normal">
+          <h2 id="available-plans" className="font-heading text-lg">
             Um plano para cada fase do escritório
           </h2>
           <Segmented<Cycle>
@@ -516,7 +516,7 @@ export default function PlanPage() {
       )}
       {canManage && (
         <section id="plan-invoices" aria-labelledby="invoice-title" className="scroll-mt-6 space-y-4">
-          <h2 id="invoice-title" className="font-heading text-lg font-normal">
+          <h2 id="invoice-title" className="font-heading text-lg">
             Faturas e pagamentos
           </h2>
           <Card>

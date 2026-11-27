@@ -3,6 +3,7 @@
 namespace App\Modules\Matters;
 
 use App\Core\Context\Ctx;
+use App\Core\Services\FeatureAccess;
 use App\Core\Shared\Enums;
 use App\Core\Shared\Matters;
 use App\Core\Shared\Permissions;
@@ -48,7 +49,7 @@ class MatterOverviewService
         $member = Ctx::member();
         // Registros ficam só na aba Atividades: não entram nos contadores nem nas listas do Resumo.
         $activityWhere = static fn ($q) => $q->where('matterId', $id)->whereNull('deletedAt')->where('type', '!=', 'RECORD')->where(ActivityUtils::visibleActivityWhere($member));
-        $canBill = Permissions::can($member, 'honoraries.access');
+        $canBill = Permissions::can($member, 'honoraries.access') && FeatureAccess::enabled('billing', Ctx::tenantId());
         // Mesmas regras das listas: documento ou lançamento ligado a atendimento oculto também fica fora do Resumo.
         $docWhere = static fn ($q) => $q->where('matterId', $id)->whereNull('deletedAt')->where(ActivityUtils::visibleDocumentWhere($member));
         $billingWhere = static fn ($q) => $q->where('matterId', $id)->whereNull('deletedAt')->where(ActivityUtils::visibleBillingWhere($member));
@@ -149,7 +150,7 @@ class MatterOverviewService
             $court = Matters::formatMatterCourt($m);
             array_push($base,
                 ['Número', Js::truthy($m['cnjNumber']) ? Validators::formatCnj($m['cnjNumber']) : null],
-                ['Tribunal', $m['court'] ? "{$m['court']['code']} — {$m['court']['name']}" : null],
+                ['Tribunal', $m['court'] ? $m['court']['code'] : null],
                 ['Juízo', $court !== '' ? $court : null],
                 ['Classe', $m['actionType']],
                 ['Assunto', $m['subject']],

@@ -12,7 +12,7 @@ import {
   CreditCardIcon, SearchIcon, LifeBuoyIcon, LockIcon, LogOutIcon,
   MessageSquareTextIcon, ShieldIcon, UserIcon,
 } from '@orvya/ui/icons';
-import { Banner, Button, COMPACT_HEADER_LOGO_WIDTH, Counter, Icon, IconButton, HEADER_LOGO_OFFSET, Logo, LogoSymbol, PageLoading, draftRegistry, useConfirm, useToast } from '@orvya/ui';
+import { Banner, Button, COMPACT_HEADER_LOGO_WIDTH, CORNER_COUNTER, Counter, Icon, IconButton, HEADER_LOGO_OFFSET, Logo, LogoSymbol, PageLoading, draftRegistry, useConfirm, useToast } from '@orvya/ui';
 import { useQuery } from '@tanstack/react-query';
 import { BackgroundJobsHost } from '@/components/BackgroundJobsHost';
 import { cn } from '@orvya/ui/lib/utils';
@@ -37,7 +37,7 @@ import { useQuickAdd } from '@/app/quickAdd';
 import { ShellMenuTrigger, ShellNavCount, ShellProvider, ShellSidebar } from './ShellSidebar';
 import { ShellProfileButton, ShellVersion } from './ShellUser';
 import { OfficeNotices } from './PlanCard';
-import { APP_NAV_ICONS, navIcon } from './navIcons';
+import { APP_NAV_ICONS } from './navIcons';
 import { CompletionPromptProvider } from '../modules/activities/ActivityCompletion';
 import { SupportChat } from '../modules/supportChat/SupportChat';
 
@@ -137,9 +137,9 @@ function MainNavigation() {
     { to: '/app/calendar?view=list', label: 'Agenda', icon: <Icon name={APP_NAV_ICONS.calendar} /> },
     { to: '/app/contacts', label: 'Contatos', icon: <Icon name={APP_NAV_ICONS.contacts} /> },
     { to: '/app/matters', label: 'Processos', icon: <Icon name={APP_NAV_ICONS.matters} /> },
-    { to: perms.can('financial.access') ? '/app/financial/entries' : '/app/financial/honoraries', label: 'Financeiro', icon: <Icon name={APP_NAV_ICONS.financial} />, hidden: !perms.can('financial.access') && !perms.can('honoraries.access'), match: '/app/financial' },
+    { to: perms.can('financial.access') ? '/app/financial/entries' : '/app/financial/honoraries', label: 'Financeiro', icon: <Icon name={APP_NAV_ICONS.financial} />, hidden: !perms.can('financial.access') && !(perms.can('honoraries.access') && perms.feature('billing')), match: '/app/financial' },
     { to: '/app/charges', label: 'Cobranças', icon: <Icon name={APP_NAV_ICONS.charges} />, hidden: !perms.can('financial.access') },
-    { to: '/app/calculos', label: 'Cálculos', icon: <Icon name={APP_NAV_ICONS.calculations} /> },
+    { to: '/app/calculos', label: 'Cálculos', hidden: !perms.feature('calculations'), icon: <Icon name={APP_NAV_ICONS.calculations} /> },
     { to: '/app/documents', label: 'Documentos', icon: <Icon name={APP_NAV_ICONS.documents} /> },
     { to: '/app/publications', label: 'Publicações', icon: <Icon name={APP_NAV_ICONS.publications} />, hidden: !perms.feature('publications'), count: publicationCounts.data?.RECEIVED },
     // Monitor de buscas: as buscas de processos (CNJ e OAB) e os processos em monitoramento; ativo também na nova busca.
@@ -147,7 +147,7 @@ function MainNavigation() {
   ];
   const secondary: NavItem[] = [
     // Relatórios com o gráfico, e não o documento: Documentos já usa a folha, e os dois ficam lado a lado no menu.
-    { to: '/app/reports', label: 'Relatórios', icon: <Icon name={APP_NAV_ICONS.reports} /> },
+    { to: '/app/reports', label: 'Relatórios', hidden: !perms.feature('reports'), icon: <Icon name={APP_NAV_ICONS.reports} /> },
     { to: '/app/config', label: 'Configurações', icon: <Icon name={APP_NAV_ICONS.settings} />, hidden: !perms.can('admin.access') },
   ];
   const isActive = (i: NavItem, child = false) => {
@@ -170,7 +170,7 @@ function MainNavigation() {
         <SidebarMenuItem>
           <CollapsibleTrigger asChild>
             <SidebarMenuButton tooltip={i.label} className={navItemClass} isActive={active}>
-              {navIcon(i.icon)}
+              {i.icon}
               <span className="min-w-0 flex-1 truncate text-sm">{i.label}</span>
               <ChevronDownIcon className="ml-auto group-data-[collapsible=icon]:hidden" />
             </SidebarMenuButton>
@@ -179,7 +179,7 @@ function MainNavigation() {
             <SidebarMenuSub className="mx-0 translate-x-0 border-l-0 px-0">
               {children.map((child) => (
                 <SidebarMenuSubItem key={child.to}>
-                  <SidebarMenuSubButton asChild className="h-auto translate-x-0 rounded-sm py-2 pl-10.5 text-sm font-normal hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-accent-foreground" isActive={isActive(child, true)}>
+                  <SidebarMenuSubButton asChild className="h-auto translate-x-0 rounded-sm py-2 pl-10.5 text-sm hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-accent-foreground" isActive={isActive(child, true)}>
                     <NavLink to={child.to} className={() => undefined} aria-current={isActive(child, true) ? 'page' : 'false'}>
                       <span>{child.label}</span>
                     </NavLink>
@@ -197,7 +197,7 @@ function MainNavigation() {
       <SidebarMenuItem key={i.to}>
         <SidebarMenuButton tooltip={i.label} asChild className={cn(navItemClass, i.className)} isActive={isActive(i)}>
           <NavLink to={i.to} aria-current={isActive(i) ? 'page' : 'false'}>
-            {navIcon(i.icon)}
+            {i.icon}
             {/* Sem flex-1: o contador fica logo depois do rótulo, e não no fim da linha. */}
             <span className="min-w-0 truncate text-sm">{i.label}</span>
             <ShellNavCount count={i.count} label={i.countLabel ?? 'a tratar'} />
@@ -299,8 +299,8 @@ function Header() {
           aria-haspopup="dialog"
           aria-expanded={notificationsOpen}
           aria-controls={notificationsOpen ? NOTIFICATIONS_PANEL_ID : undefined}
-          // Havendo não lidas, o contador dos dias do calendário da área de trabalho (cheio, em vermelho, até 99+) no canto
-          // do botão, com 16 px de altura e 2 px de lado para cobrir pouco do sino; o total também fica no nome acessível.
+          // Havendo não lidas, o mesmo contador dos dias do calendário da área de trabalho (CORNER_COUNTER: cheio, em
+          // vermelho, 14 × 15 px, até 99+) no canto do botão; o total também fica no nome acessível.
           // Sino com 18 px de desenho (caixa de 22,5 px), como no desenho do dono de 25/11/2026.
           className={cn('relative', HEADER_ICON_BUTTON, '[&_:is(svg,[data-symbol])]:size-[22.5px]!', notificationsOpen && 'bg-action-hover')}
           onClick={() => setNotificationsOpen((v) => !v)}
@@ -308,7 +308,7 @@ function Header() {
           <BellIcon />
           {unread > 0 && (
             <span aria-hidden data-slot="notifications-dot" className="pointer-events-none absolute -top-0.5 -right-0.5 z-10 flex">
-              <Counter value={unread} tone="danger" solid className="min-h-4 px-0.5 text-[11px]!" />
+              <Counter value={unread} tone="danger" solid className={CORNER_COUNTER} />
             </span>
           )}
         </IconButton>

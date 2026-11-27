@@ -9,19 +9,13 @@ use ReflectionMethod;
 use Tests\TestCase;
 
 /**
- * Paridade de contrato com o original, sem Node no CI.
+ * Compatibilidade dos contratos PHP com as fixtures do Zod.
  *
- * `tests/Fixtures/zod-parity/schemas.json` traz, para uma amostra estratificada dos corpora da revisão funcional
- * (docs/historico/portabilidade/REVISAO_FUNCIONAL.md), a resposta dos schemas zod ORIGINAIS (zod 4.6.7). Cada caso roda aqui no `Schema`
+ * `tests/Fixtures/zod-parity/schemas.json` traz as respostas de referência dos schemas Zod 4.6.7. Cada caso roda aqui no `Schema`
  * PHP equivalente e precisa dar o mesmo resultado: aceitação, dado transformado, caminhos e mensagens próprias.
  * As mensagens padrão do zod em inglês valem como iguais às padrão em português (REV-024).
  * Divergências conhecidas e aceitas ficam em `accepted.json`, com o motivo; uma entrada que deixou de divergir
  * também falha, para a lista não envelhecer.
- *
- * Congelado em 18/11/2026: as fixtures registram os schemas do original na época do porte, e o gerador (que dependia
- * da cópia do código original em review/) saiu do produto e ficou na tag `arquivo/porte-revisao-2026-11-18`. O teste
- * segue protegendo o comportamento portado; contrato novo se testa contra o `packages/shared` atual, não contra o
- * original.
  */
 class ParidadeContratosTest extends TestCase
 {
@@ -39,6 +33,10 @@ class ParidadeContratosTest extends TestCase
         $unexpected = [];
         $stale = [];
         foreach ($cases as $case) {
+            // O catálogo de flags e suas rotas de exceção foram retirados da API.
+            if (in_array($case['ts'], ['featureFlagCreateSchema', 'featureFlagUpdateSchema', 'featureFlagOverrideSchema'], true)) {
+                continue;
+            }
             $actual = self::runCase($case);
             $diverges = self::key($case['expected'] instanceof \stdClass ? [] : $case['expected'], null) !== self::key($actual, $case['expected']);
             $id = $case['id'];

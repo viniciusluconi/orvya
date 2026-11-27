@@ -79,7 +79,7 @@ class SubscriptionTest extends TestCase
         $r->assertOk();
         $profissional = collect($r->json())->firstWhere('code', 'PROFISSIONAL');
         $this->assertSame('219.00', $profissional['prices']['MONTHLY']['value']);
-        $this->assertSame('MAIS ESCOLHIDO', $profissional['highlightTag']);
+        $this->assertArrayNotHasKey('highlightTag', $profissional);
         // O plano Interno do primeiro escritório fica fora do catálogo público.
         $this->assertNull(collect($r->json())->firstWhere('code', 'INTERNO'));
     }

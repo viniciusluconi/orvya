@@ -82,7 +82,7 @@ class MattersService
         }
     }
 
-    /** Módulo ligado para o escritório: exceção do escritório; sem ela, a chave global e o plano (FeatureAccess). */
+    /** Disponibilidade do módulo no plano do escritório. */
     private function featureOn(string $key, string $tenantId): bool
     {
         return FeatureAccess::enabled($key, $tenantId);
@@ -578,7 +578,7 @@ class MattersService
         });
         $this->audit->log(['action' => $status === 'CLOSED' ? 'matter.close' : 'matter.reopen', 'entity' => 'Matter', 'entityId' => $id, 'before' => ['status' => $m->status], 'after' => ['status' => $status]]);
         // Honorários "% no êxito" com alerta ao encerrar: avisa o responsável.
-        if ($status === 'CLOSED') {
+        if ($status === 'CLOSED' && FeatureAccess::enabled('billing', Ctx::tenantId())) {
             $honoraries = Honorary::query()->where('matterId', $id)->where('alertOnClose', true)->whereNull('deletedAt')->get();
             if ($honoraries->isNotEmpty()) {
                 $this->createAlerts(array_values(array_unique($honoraries->pluck('responsibleId')->all())), ['category' => 'FINANCIAL', 'title' => "Processo encerrado: {$m->title}", 'body' => 'Há honorário com % no êxito a ser cobrado.', 'link' => "/app/matters/$id", 'prefKey' => 'financial'], $m);
@@ -1114,7 +1114,7 @@ class MattersService
                 return $instance;
             });
 
-            return $row->toArray() + ['court' => $courtView, 'creditsUsed' => 0];
+            return $row->toArray() + ['court' => $courtView];
         }
         // Consultar o recurso não consome vaga; monitorar exige escolha explícita.
         $cnj = $b['searchType'] === 'CNJ' ? $b['cnjNumber'] : $m->cnjNumber;
@@ -1150,10 +1150,7 @@ class MattersService
         });
         $this->audit->log(['action' => 'matter.instance.auto', 'entity' => 'Matter', 'entityId' => $id, 'after' => ['kind' => $b['kind'], 'instance' => $b['instance'], 'court' => $court->code, 'found' => (bool) $found]]);
 
-        // `creditsUsed` e `creditsRemaining` sobram do modelo antigo de créditos de consulta e ficam no contrato do
-        // original. Hoje consultar não consome nada, então os dois são 0 de propósito. Nenhuma tela os lê; as vagas
-        // de monitoramento, que são outra cota, saem em `GET /lawsuit-monitors/quota` (§13 da revisão funcional).
-        return $result->toArray() + ['court' => $courtView, 'creditsUsed' => 0, 'creditsRemaining' => 0, 'found' => (bool) $found];
+        return $result->toArray() + ['court' => $courtView, 'found' => (bool) $found];
     }
 
     public function setCurrentInstance(string $id, string $instance): array

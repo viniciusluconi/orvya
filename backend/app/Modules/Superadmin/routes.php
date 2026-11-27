@@ -63,7 +63,6 @@ Route::prefix('superadmin')->group(function () {
 
     Route::get('options/evaluation-policy', [P::class, 'evaluationPolicy']);
     Route::get('options/plans', [P::class, 'planOptions']);
-    Route::get('options/feature-flags', [P::class, 'flagOptions']);
     Route::get('options/tenants', [P::class, 'tenantOptions']);
     Route::get('options/users', [P::class, 'userOptions']);
     Route::get('options/billing-mode', [P::class, 'billingMode']);
@@ -81,7 +80,6 @@ Route::prefix('superadmin')->group(function () {
     Route::get('integrations/charges/tenants', [P::class, 'tenantChargeAccounts']);
     Route::put('integrations/smtp', [P::class, 'smtp']);
     Route::post('integrations/smtp/test', [P::class, 'smtpTest']);
-    Route::put('integrations/odsign/enabled', [P::class, 'odsignEnabled']);
     Route::put('integrations/odsign', [P::class, 'saveOdsign']);
     Route::delete('integrations/odsign', [P::class, 'removeOdsign']);
     Route::post('integrations/odsign/test', [P::class, 'testOdsign']);
@@ -92,13 +90,6 @@ Route::prefix('superadmin')->group(function () {
     Route::delete('integrations/storage', [P::class, 'removeStorage']);
     Route::post('integrations/storage/copy', [P::class, 'copyStorage']);
     Route::post('integrations/storage/test', [P::class, 'storageTest']);
-    Route::get('features', [P::class, 'features']);
-    Route::get('features/tenants/{tenantId}', [P::class, 'tenantFeatures']);
-    Route::get('feature-flags', [P::class, 'flags']);
-    Route::post('feature-flags', [P::class, 'createFlag']);
-    Route::patch('feature-flags/{key}', [P::class, 'updateFlag']);
-    Route::put('feature-flags/{key}/tenants/{tenantId}', [P::class, 'override']);
-    Route::delete('feature-flags/{key}', [P::class, 'deleteFlag']);
     Route::get('limits', [P::class, 'limits']);
     Route::get('audit-logs', [P::class, 'auditLogs']);
     Route::get('audit-logs/stats', [P::class, 'auditStats']);

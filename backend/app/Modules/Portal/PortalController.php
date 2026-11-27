@@ -3,10 +3,12 @@
 namespace App\Modules\Portal;
 
 use App\Core\Http\Attributes\PortalRoute;
+use App\Core\Http\Attributes\RequirePlanFunction;
 use App\Core\Http\Controller;
 
 /** API do Portal do Cliente (portal.controller.ts): sessão kind=PORTAL; sessões do app recebem 404. */
 #[PortalRoute]
+#[RequirePlanFunction('customerPortal')]
 class PortalController extends Controller
 {
     public function __construct(private PortalService $svc) {}

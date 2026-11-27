@@ -5,6 +5,7 @@ namespace App\Modules\Office;
 use App\Core\Http\Attributes\AllowReadOnly;
 use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\RequireOffice;
+use App\Core\Http\Attributes\RequirePlanFunction;
 use App\Core\Http\Controller;
 use App\Modules\Me\StreamsPhoto;
 
@@ -51,11 +52,13 @@ class OfficeController extends Controller
         return $this->photoResponse($this->office->logo());
     }
 
+    #[RequirePlanFunction('financial')]
     public function billing()
     {
         return $this->office->billingSettings();
     }
 
+    #[RequirePlanFunction('financial')]
     public function updateBilling()
     {
         // No formulário parcial, texto ausente conserva o valor salvo; null explícito continua limpando o campo.
@@ -97,22 +100,26 @@ class OfficeController extends Controller
 
     // ---- Clientes do portal ----
 
+    #[RequirePlanFunction('customerPortal')]
     public function listPortal()
     {
         return $this->members->listPortalClients($this->query(Schemas::membersQuery()));
     }
 
+    #[RequirePlanFunction('customerPortal')]
     public function invitePortal()
     {
         return $this->members->invitePortalClient($this->body(Schemas::portalClient()));
     }
 
+    #[RequirePlanFunction('customerPortal')]
     public function updatePortal(string $id)
     {
         return $this->members->update($id, $this->body(Schemas::portalClientUpdate()));
     }
 
     #[HttpCode(200)]
+    #[RequirePlanFunction('customerPortal')]
     public function resendPortal(string $id)
     {
         return $this->members->resendInvite($id);

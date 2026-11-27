@@ -6,10 +6,7 @@ import { useSaPerms } from '../../ui';
 import { fmtLimit, LIMIT_KEYS } from '../../components/shared';
 import type { TenantDetail } from '../../components/TenantActionModal';
 
-/**
- * Limites do escritório: uso, limite efetivo e origem (plano ou exceção concedida), com a concessão de exceção. As
- * funcionalidades do escritório (e as exceções delas) ficam no cartão logo abaixo, num lugar só.
- */
+/** Uso e limites de capacidade do escritório, com a origem do limite efetivo. */
 export function LimitsTab({ t, onAdjust }: { t: TenantDetail; onAdjust: () => void }) {
   const perms = useSaPerms();
   return (

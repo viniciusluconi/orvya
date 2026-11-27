@@ -14,10 +14,12 @@ use App\Core\Http\Attributes\NoTenant;
 use App\Core\Http\Attributes\PortalRoute;
 use App\Core\Http\Attributes\PublicRoute;
 use App\Core\Http\Attributes\RequireOffice;
+use App\Core\Http\Attributes\RequirePlanFunction;
 use App\Core\Http\Attributes\RequirePlatform;
 use App\Core\Http\Attributes\RequirePlatformAreas;
 use App\Core\Http\Attributes\SkipCsrf;
 use App\Core\Http\RouteMeta;
+use App\Core\Services\FeatureAccess;
 use App\Core\Services\InstallationStateService;
 use App\Core\Services\SessionService;
 use App\Core\Services\SettingsService;
@@ -179,6 +181,10 @@ class AuthGuard
 
         if (! $noTenant && ! $ctx->tenantId) {
             throw Errors::noTenant();
+        }
+
+        if ($feature = $meta->get(RequirePlanFunction::class)) {
+            FeatureAccess::require($feature->key, Ctx::tenantId());
         }
 
         $action = $meta->get(RequireOffice::class)?->action;

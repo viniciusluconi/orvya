@@ -4,9 +4,11 @@ namespace App\Modules\Workflows;
 
 use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\RequireOffice;
+use App\Core\Http\Attributes\RequirePlanFunction;
 use App\Core\Http\Controller;
 
 /** Workflows: modelos de atividades (workflows.controller.ts). */
+#[RequirePlanFunction('workflows')]
 class WorkflowsController extends Controller
 {
     public function __construct(private WorkflowsService $svc) {}

@@ -10,7 +10,6 @@ use App\Models\AiCreditBucket;
 use App\Models\AiCreditMovement;
 use App\Models\AuditLog;
 use App\Models\Document;
-use App\Models\FeatureFlag;
 use App\Models\Matter;
 use App\Models\PlatformInvoice;
 use App\Models\Publication;
@@ -38,9 +37,6 @@ class AiCreditsTest extends TestCase
 {
     use PlanosFixtures;
 
-    /** @var list<string> */
-    private array $tenants = [];
-
     protected function setUp(): void
     {
         parent::setUp();
@@ -51,28 +47,11 @@ class AiCreditsTest extends TestCase
 
     protected function tearDown(): void
     {
-        foreach ($this->tenants as $id) {
-            $this->flag('aiAnalysis', $id, null);
-            $this->flag('aiCredits', $id, null);
-        }
         app(SettingsService::class)->remove(AiAnalysisSettings::SETTING);
         app(SettingsService::class)->remove(AiCreditsSettings::SETTING);
         app(SettingsService::class)->invalidate(AiAnalysisSettings::SETTING, AiCreditsSettings::SETTING);
         ScriptedRunner::reset();
         parent::tearDown();
-    }
-
-    /** Exceção do escritório numa chave de funcionalidade (as duas nascem desligadas pela migração). */
-    private function flag(string $key, string $tenantId, ?bool $enabled): void
-    {
-        $flag = FeatureFlag::admin()->find($key);
-        $overrides = is_array($flag?->tenantOverrides) ? $flag->tenantOverrides : [];
-        if ($enabled === null) {
-            unset($overrides[$tenantId]);
-        } else {
-            $overrides[$tenantId] = $enabled;
-        }
-        FeatureFlag::admin()->updateOrInsert(['key' => $key], ['enabledGlobal' => (bool) ($flag?->enabledGlobal ?? false), 'tenantOverrides' => json_encode($overrides ?: new \stdClass), 'updatedAt' => Carbon::now()]);
     }
 
     /**
@@ -91,15 +70,15 @@ class AiCreditsTest extends TestCase
             $this->tenantRow($t)->update(['status' => 'ACTIVE', 'trialEndsAt' => null]);
             $this->sub($t)->update(['status' => 'ACTIVE']);
         }
-        $this->tenantRow($t)->update(['aiAnalysisEnabled' => true, 'document' => '52998224725']);
+        $this->tenantRow($t)->update(['document' => '52998224725']);
         app(SettingsService::class)->set(AiAnalysisSettings::SETTING, ['enabled' => true]);
         if ($creditSettings !== []) {
             app(SettingsService::class)->set(AiCreditsSettings::SETTING, $creditSettings);
         }
         app(SettingsService::class)->invalidate(AiAnalysisSettings::SETTING, AiCreditsSettings::SETTING);
-        $this->tenants[] = $t['tenant']->id;
-        $this->flag('aiAnalysis', $t['tenant']->id, true);
-        $this->flag('aiCredits', $t['tenant']->id, $credits);
+        if (! $credits) {
+            $this->setPlanFunctions($t['tenant']->id, ['aiCredits' => false]);
+        }
 
         return $t;
     }

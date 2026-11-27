@@ -15,7 +15,6 @@ use App\Core\Shared\Permissions;
 use App\Core\Support\Js;
 use App\Core\Support\Pagination;
 use App\Models\AuditLog;
-use App\Models\FeatureFlag;
 use App\Models\OutboundMessage;
 use App\Models\Plan;
 use App\Models\PlatformInvoice;
@@ -86,12 +85,6 @@ class OverviewService
         }
 
         return $w->orderBy('sortOrder', 'asc')->with('prices')->get()->map(static fn ($p) => ['id' => $p->id, 'code' => $p->code, 'name' => $p->name, 'isActive' => $p->isActive, 'trialDays' => $p->trialDays, 'prices' => $p->prices->map(static fn ($x) => ['cycle' => $x->cycle, 'value' => $x->value])->values()->all()])->values()->all();
-    }
-
-    public function flagOptions(): mixed
-    {
-        // `enabledGlobal`: Planos › Funções avisa quando o módulo está desligado para todos (o plano não o liga).
-        return FeatureFlag::admin()->orderBy('key', 'asc')->get(['key', 'description', 'enabledGlobal']);
     }
 
     public function tenantOptions(?string $q = null): array
@@ -499,7 +492,19 @@ class OverviewService
     {
         $map = ['active' => 'ok', 'env' => 'ok', 'simulated' => 'warning', 'untested' => 'warning', 'partial' => 'warning', 'error' => 'error', 'off' => 'off'];
 
-        return array_map(static fn ($i) => ['key' => $i['key'], 'label' => $i['name'], 'status' => $map[$i['state']] ?? 'off', 'detail' => $i['stateLabel'].($i['detail'] ? ' · '.$i['detail'] : ''), 'link' => '/superadmin/integrations/'.$i['key']], self::attempt(static fn () => app(IntegrationsOverviewService::class)->overview()['items'], []));
+        $destinations = [
+            'whatsapp' => '/superadmin/support/whatsapp',
+            'ads-conversions' => '/superadmin/acquisition/conversions',
+            'github' => '/superadmin/reviews?tab=repository',
+        ];
+
+        return array_map(static fn ($i) => [
+            'key' => $i['key'],
+            'label' => $i['name'],
+            'status' => $map[$i['state']] ?? 'off',
+            'detail' => $i['stateLabel'].($i['detail'] ? ' · '.$i['detail'] : ''),
+            'link' => $destinations[$i['key']] ?? '/superadmin/integrations/'.$i['key'],
+        ], self::attempt(static fn () => app(IntegrationsOverviewService::class)->overview()['items'], []));
     }
 
     /** Versão em execução (definida na publicação) e a informada ao aplicativo. */

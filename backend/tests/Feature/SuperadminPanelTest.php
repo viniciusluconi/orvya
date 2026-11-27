@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\AuditLog;
-use App\Models\FeatureFlag;
 use App\Models\Session;
 use App\Models\Tenant;
 use App\Models\User;
@@ -103,32 +102,6 @@ class SuperadminPanelTest extends TestCase
         }
         $this->assertMatchesRegularExpression('/^\d+\.\d{2}$/', $r->json('mrr'));
         $this->assertSame(403, $this->createSuperAdmin('SUPER_ADMIN', ['CLIENTS'])['client']->get('/superadmin/billing/summary')->status());
-    }
-
-    public function test_catalogo_de_funcionalidades_mostra_a_regra_efetiva_e_as_excecoes(): void
-    {
-        $ops = $this->createSuperAdmin('SUPER_ADMIN', ['OPERATIONS']);
-        $t = $this->createTenantWithOwner();
-        $this->assertSame(200, $ops['client']->put("/superadmin/feature-flags/lawsuitSearch/tenants/{$t['tenant']->id}", ['enabled' => false])->status());
-        $catalog = $ops['client']->get('/superadmin/features');
-        $this->assertSame(200, $catalog->status(), $catalog->getContent());
-        $items = collect($catalog->json('items'))->keyBy('key');
-        $this->assertSame('server', $items['lawsuitSearch']['enforcement']);
-        $this->assertSame('flag', $items['lawsuitSearch']['control']);
-        $this->assertContains($t['tenant']->id, array_column($items['lawsuitSearch']['overrides'], 'tenantId'));
-        $this->assertSame('plan', $items['calculations']['control']);
-        $this->assertSame('monitoramento', $items['lawsuitSearch']['reviewKey']);
-        $this->assertStringContainsString('Exceção do escritório', $items['publications']['rule']);
-        $this->assertSame(FeatureFlag::admin()->count() - count(array_filter($catalog->json('items'), fn ($i) => $i['control'] === 'flag' && $i['enabledGlobal'] !== null)), count($catalog->json('unknown')));
-
-        $office = collect($ops['client']->get("/superadmin/features/tenants/{$t['tenant']->id}")->json())->keyBy('key');
-        $this->assertFalse($office['lawsuitSearch']['enabled']);
-        $this->assertSame('tenant', $office['lawsuitSearch']['source']);
-        $this->assertFalse($office['calculations']['overridable']);
-        // Sem a exceção, volta ao padrão global — a mesma resolução do aplicativo (escritório, depois global).
-        $ops['client']->put("/superadmin/feature-flags/lawsuitSearch/tenants/{$t['tenant']->id}", ['enabled' => null]);
-        $this->assertSame('global', collect($ops['client']->get("/superadmin/features/tenants/{$t['tenant']->id}")->json())->keyBy('key')['lawsuitSearch']['source']);
-        $this->assertSame(403, $this->createSuperAdmin('SUPER_ADMIN', ['CLIENTS'])['client']->get('/superadmin/features')->status());
     }
 
     public function test_visao_geral_das_integracoes_por_area(): void

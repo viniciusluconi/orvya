@@ -6,6 +6,7 @@ use App\Core\Database\Db;
 use App\Core\Errors\Errors;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\AuditService;
+use App\Core\Services\FeatureAccess;
 use App\Core\Shared\PlanPricing;
 use App\Core\Support\Js;
 use App\Models\GlobalSetting;
@@ -51,13 +52,12 @@ class PlansService
             'name' => $p->name,
             'description' => $p->description,
             'audience' => $p->audience,
-            'highlightTag' => $p->highlightTag,
             'sortOrder' => $p->sortOrder,
             'trialDays' => $p->trialDays,
             'maxUsers' => $p->maxUsers,
             'monitoredLawsuits' => $p->monitoredLawsuits,
             'publicationNames' => $p->publicationNames,
-            'features' => $p->features,
+            'features' => FeatureAccess::forPlan((array) $p->features) + (array) $p->features,
             'prices' => $prices === [] ? new stdClass : $prices,
             'addons' => $p->addons->map(static fn (PlanAddon $a) => ['type' => $a->type, 'included' => $a->included, 'maxQuantity' => $a->maxQuantity, 'unitPrice' => self::m2($a->unitPrice)])->values()->all(),
         ];
@@ -169,7 +169,7 @@ class PlansService
     private function data(array $input): array
     {
         $d = [];
-        foreach (['code', 'name', 'description', 'audience', 'highlightTag', 'isPublic', 'isActive', 'trialDays', 'maxUsers', 'monitoredLawsuits', 'publicationNames'] as $k) {
+        foreach (['code', 'name', 'description', 'audience', 'isPublic', 'isActive', 'trialDays', 'maxUsers', 'monitoredLawsuits', 'publicationNames'] as $k) {
             if (array_key_exists($k, $input)) {
                 $d[$k] = $input[$k];
             }
@@ -284,7 +284,10 @@ class PlansService
                         ->update(['contractedPrice' => PlanPricing::effectivePlanPromo($price) ?? $price->value]);
                 }
             }
-            $savedPlan = Plan::admin()->findOrFail($id);
+            $savedPlan = Plan::admin()->lockForUpdate()->findOrFail($id);
+            if (array_key_exists('features', $input)) {
+                $input['features'] = array_replace((array) $savedPlan->features, (array) $input['features']);
+            }
             // O Prisma renova `updatedAt` em toda atualização, mesmo sem outros campos: é a versão do catálogo do reajuste.
             $savedPlan->forceFill($this->data($input) + ['updatedAt' => Carbon::now()])->save();
             if (is_array($prices)) {
@@ -328,7 +331,6 @@ class PlansService
             'name' => $name,
             'description' => $p->description,
             'audience' => $p->audience,
-            'highlightTag' => null,
             'isPublic' => false,
             'isActive' => $p->isActive,
             'trialDays' => $p->trialDays,

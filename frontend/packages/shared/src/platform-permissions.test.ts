@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasPlatformArea, hasPlatformPermission, PLATFORM_AREAS, platformAreasForPage, platformHome } from './permissions';
+import { hasPlatformArea, hasPlatformPermission, PLATFORM_AREAS, platformAreasAnyForPage, platformAreasForPage, platformHome } from './permissions';
 
 describe('permissões por área do Super Admin', () => {
   it('administrador padrão sempre tem todas as áreas sem conceder capacidades de escrita ao suporte', () => {
@@ -24,8 +24,10 @@ describe('permissões por área do Super Admin', () => {
     expect(hasPlatformPermission('NONE', 'platform.support.reply', clients)).toBe(false);
     // Os ajustes e a exclusão a pedido do titular continuam pedindo escrita.
     expect(hasPlatformPermission('SUPPORT', 'platform.write', clients)).toBe(false);
-    expect(platformAreasForPage('/superadmin/support')).toEqual(['CLIENTS']);
-    expect(platformAreasForPage('/superadmin/acquisition')).toEqual(['CLIENTS']);
+    expect(platformAreasAnyForPage('/superadmin/support')).toEqual(['CLIENTS', 'PLATFORM']);
+    expect(platformAreasForPage('/superadmin/support/whatsapp')).toEqual(['PLATFORM']);
+    expect(platformAreasAnyForPage('/superadmin/acquisition')).toEqual(['CLIENTS', 'PLATFORM']);
+    expect(platformAreasForPage('/superadmin/acquisition/conversions')).toEqual(['PLATFORM']);
     expect(platformAreasForPage('/superadmin/integrations/whatsapp')).toEqual(['PLATFORM']);
   });
 
@@ -37,7 +39,7 @@ describe('permissões por área do Super Admin', () => {
     expect(platformAreasForPage('/superadmin')).toEqual([]);
     expect(platformAreasForPage('/superadmin/tenants/123/billing')).toEqual(['CLIENTS']);
     expect(platformAreasForPage('/superadmin/billing/webhooks')).toEqual(['BILLING']);
-    expect(platformAreasForPage('/superadmin/features')).toEqual(['OPERATIONS']);
+    expect(platformAreasForPage('/superadmin/features')).toEqual(['BILLING']);
     expect(platformAreasForPage('/superadmin/reviews')).toEqual(['OPERATIONS']);
     expect(platformAreasForPage('/superadmin/integrations/anthropic')).toEqual(['OPERATIONS']);
     // Páginas retiradas (Ops, terminal) caem no padrão restritivo: exigem todas as áreas.

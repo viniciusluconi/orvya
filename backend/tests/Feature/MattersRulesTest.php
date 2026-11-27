@@ -6,6 +6,7 @@ use App\Core\Context\Ctx;
 use App\Core\Database\Db;
 use App\Core\Errors\AppError;
 use App\Core\Services\EngineClient;
+use App\Core\Shared\CourtCodes;
 use App\Core\Shared\Matters;
 use App\Models\Court;
 use App\Models\Matter;
@@ -240,6 +241,37 @@ class MattersRulesTest extends TestCase
         Ctx::get()->userId = 'usuario-sintetico';
 
         return new EngineCourtDataProvider($this->app->make(EngineClient::class));
+    }
+
+    public function test_sigla_do_tribunal_entra_no_formato_do_app_e_sai_como_o_engine_recebe(): void
+    {
+        $cases = [
+            'TJPR' => 'TJPR', 'tjsc' => 'TJSC', 'TRF4' => 'TRF-4', 'TRF-4' => 'TRF-4', 'trf 4' => 'TRF-4', 'TRF04' => 'TRF-4',
+            'TRT9' => 'TRT-9', 'TRT-18' => 'TRT-18', 'TRT9-PJE' => 'TRT-9', 'TJPR-G2' => 'TJPR', 'PUBLIC-COURTS:TJPR_PROJUDI' => 'TJPR',
+            'Tribunal Regional Federal da 4ª Região' => 'TRF-4', 'Tribunal Regional do Trabalho da 9a Região' => 'TRT-9',
+            'Tribunal de Justiça do Paraná' => 'TJPR', 'Tribunal de Justiça - SC' => 'TJSC', 'Tribunal de Justiça do Estado de São Paulo' => 'TJSP',
+            'Tribunal de Justiça Militar - MG' => 'TJMMG', 'STJ' => 'STJ', 'Turma Recursal  de Cascavel' => 'Turma Recursal de Cascavel',
+        ];
+        foreach ($cases as $input => $expected) {
+            $this->assertSame($expected, CourtCodes::normalize($input), $input);
+            $this->assertSame($expected, CourtCodes::normalize($expected), "idempotente: $expected");
+        }
+        $this->assertNull(CourtCodes::normalize('  '));
+        $this->assertSame('TRF4', CourtCodes::external('TRF-4'));
+        $this->assertSame('TRT18', CourtCodes::external('TRT-18'));
+        $this->assertSame('TJPR', CourtCodes::external('TJPR'));
+        // O vínculo do resultado com o catálogo compara sem hífen: "TRF4" do engine acha o "TRF-4" do banco.
+        $this->assertSame(CourtLink::courtAcronym('TRF4'), CourtLink::courtAcronym('TRF-4'));
+
+        Http::fake([
+            '*/v1/court/provider/searchByCnj' => Http::response(['result' => ['cnjNumber' => '1', 'courtCode' => 'TRF4']]),
+            '*/v1/court/provider/searchByOab' => Http::response(['result' => [['cnjNumber' => '2', 'courtCode' => 'TRT9'], ['cnjNumber' => '3', 'courtCode' => null]]]),
+        ]);
+        $provider = $this->engineProvider();
+        $this->assertSame('TRF-4', $provider->searchByCnj('123', 'TRF-4')['courtCode']);
+        Http::assertSent(static fn ($request) => str_ends_with($request->url(), '/searchByCnj') && $request->data()['courtCode'] === 'TRF4');
+        $this->assertSame(['TRT-9', null], array_column($provider->searchByOab('12345', 'PR', 'TRT-9'), 'courtCode'));
+        Http::assertSent(static fn ($request) => str_ends_with($request->url(), '/searchByOab') && $request->data()['courtCode'] === 'TRT9');
     }
 
     public function test_provedor_real_chama_o_engine_no_contrato_documentado(): void

@@ -4,6 +4,7 @@ namespace App\Modules\Reports;
 
 use App\Core\Context\Ctx;
 use App\Core\Errors\Errors;
+use App\Core\Services\FeatureAccess;
 use App\Core\Shared\Permissions;
 use App\Core\Shared\Schemas\Activities;
 use App\Core\Support\Js;
@@ -86,6 +87,9 @@ class ReportsService
 
     private function access(string $type): void
     {
+        if ($type === 'cash-flow') {
+            FeatureAccess::require('financial', Ctx::tenantId());
+        }
         if (in_array($type, ['cash-flow', 'charges', 'statement'], true) && ! Permissions::can(Ctx::member(), 'financial.access')) {
             throw Errors::forbidden();
         }

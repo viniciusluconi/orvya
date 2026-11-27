@@ -165,10 +165,9 @@ export function usePerms() {
   const m = me.membership;
   return {
     member: m,
-    can: (a: OfficeAction) => !!m && Permissions.can(m, a),
+    can: (a: OfficeAction) => !!m && Permissions.can(m, a) && (a !== 'honoraries.access' || me.features.billing !== false),
     canCreateActivity: (t: ActivityType) => !!m && Permissions.canCreateActivity(m, t),
     readOnly: !!me.tenant?.readOnly || me.impersonation?.mode === 'READ_ONLY',
     feature: (k: string) => me.features[k] !== false,
-    planFeature: (k: string) => !!me.plan?.limits.features?.[k],
   };
 }

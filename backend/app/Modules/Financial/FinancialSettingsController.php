@@ -4,6 +4,7 @@ namespace App\Modules\Financial;
 
 use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\RequireOffice;
+use App\Core\Http\Attributes\RequirePlanFunction;
 use App\Core\Http\Controller;
 
 /** Contas, categorias e centros de custo (financial.controller.ts). */
@@ -22,17 +23,20 @@ class FinancialSettingsController extends Controller
         return $this->settings->getAccount($id);
     }
 
+    #[RequirePlanFunction('financial')]
     public function createAccount()
     {
         return $this->settings->createAccount($this->body(Schemas::accountSchema()));
     }
 
+    #[RequirePlanFunction('financial')]
     public function updateAccount(string $id)
     {
         return $this->settings->updateAccount($id, $this->body(Schemas::accountSchema()));
     }
 
     #[HttpCode(204)]
+    #[RequirePlanFunction('financial')]
     public function deleteAccount(string $id)
     {
         $this->settings->deleteAccount($id);
@@ -43,17 +47,20 @@ class FinancialSettingsController extends Controller
         return $this->settings->listCategories();
     }
 
+    #[RequirePlanFunction('financial')]
     public function createCategory()
     {
         return $this->settings->createCategory($this->body(Schemas::categorySchema()));
     }
 
+    #[RequirePlanFunction('financial')]
     public function updateCategory(string $id)
     {
         return $this->settings->updateCategory($id, $this->body(Schemas::categorySchema()));
     }
 
     #[HttpCode(204)]
+    #[RequirePlanFunction('financial')]
     public function deleteCategory(string $id)
     {
         $this->settings->deleteCategory($id);
@@ -64,17 +71,20 @@ class FinancialSettingsController extends Controller
         return $this->settings->listCostCenters();
     }
 
+    #[RequirePlanFunction('financial')]
     public function createCostCenter()
     {
         return $this->settings->createCostCenter($this->body(Schemas::costCenterSchema()));
     }
 
+    #[RequirePlanFunction('financial')]
     public function updateCostCenter(string $id)
     {
         return $this->settings->updateCostCenter($id, $this->body(Schemas::costCenterSchema()));
     }
 
     #[HttpCode(204)]
+    #[RequirePlanFunction('financial')]
     public function deleteCostCenter(string $id)
     {
         $this->settings->deleteCostCenter($id);

@@ -58,7 +58,8 @@ class TenantsAdminService
 
     private const SECRET_FIELD = '/(Enc|Hash|passwordHash)$/D';
 
-    private const EXPORT_LEASE_MIN = 30;
+    // Maior que o timeout do job longo: montar ou subir um ZIP pode levar todo o restante do job sem heartbeat.
+    private const EXPORT_LEASE_MIN = 60;
 
     private const EXPORT_PAGE = 1000;
 
@@ -81,9 +82,16 @@ class TenantsAdminService
         return app(AsaasService::class);
     }
 
-    private function retention(): array
+    private function exportDays(): int
     {
-        return array_merge(['exportDays' => 7], (array) ($this->settings->get('retention', []) ?? []));
+        $this->settings->invalidate('retention');
+        $retention = $this->settings->get('retention', []);
+        $days = is_array($retention) ? ($retention + ['exportDays' => 7])['exportDays'] : null;
+        if ((! is_int($days) && ! is_string($days)) || filter_var($days, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 30]]) === false) {
+            throw new \UnexpectedValueException('Prazo de exportação inválido (exportDays).');
+        }
+
+        return (int) $days;
     }
 
     private static function csvList(?string $v): ?array
@@ -320,6 +328,7 @@ class TenantsAdminService
         $audit = AuditLog::admin()->where('tenantId', $id)->orderBy('createdAt', 'desc')->limit(10)->get();
         $activeMembers = Membership::admin()->where('tenantId', $id)->where('status', 'ACTIVE')->where('isCustomerPortal', false)->count();
         $lastExport = TenantExport::admin()->where('tenantId', $id)->orderBy('createdAt', 'desc')->first();
+        $recentExport = $this->recentDownloadableExport($id);
         $open = PlatformInvoice::admin()->where('tenantId', $id)->whereIn('status', ['PENDING', 'OVERDUE', 'AWAITING_RISK_ANALYSIS'])->orderBy('dueDate', 'asc')->get(['dueDate', 'value', 'status']);
         $s = Subscription::admin()->with('plan')->where('tenantId', $id)->first();
         $custom = (array) ($t->customLimits ?? []);
@@ -349,6 +358,7 @@ class TenantsAdminService
             'recentAudit' => SuperadminUtil::auditItems($audit),
             'activeMembers' => $activeMembers,
             'lastExport' => $lastExport ? ['id' => $lastExport->id, 'status' => $lastExport->status, 'finishedAt' => $lastExport->finishedAt, 'expiresAt' => $lastExport->expiresAt] : null,
+            'recentExport' => $recentExport ? ['id' => $recentExport->id, 'finishedAt' => $recentExport->finishedAt, 'expiresAt' => $recentExport->expiresAt] : null,
         ]);
     }
 
@@ -834,20 +844,39 @@ class TenantsAdminService
         })->values()->all();
     }
 
+    private function recentDownloadableExport(string $tenantId): ?TenantExport
+    {
+        $now = Carbon::now();
+
+        return TenantExport::admin()->where('tenantId', $tenantId)->where('status', 'DONE')->whereNotNull('fileKey')
+            ->where('finishedAt', '>=', $now->copy()->subDays(7))->where('expiresAt', '>=', $now)->latest('finishedAt')->first();
+    }
+
     public function remove(string $id, array $input): array
     {
-        $t = $this->find($id);
-        if ($t->purgedAt) {
-            throw Errors::conflict('ALREADY_DELETED', 'O escritório já foi excluído definitivamente.');
-        }
-        if ($input['confirmName'] !== $t->name) {
-            throw Errors::rule('CONFIRMATION_MISMATCH', 'O nome digitado não confere com o nome do escritório.');
-        }
-        $recent = TenantExport::admin()->where('tenantId', $id)->where('status', 'DONE')->where('finishedAt', '>=', Carbon::now()->subDays(7))->exists();
-        if (! $t->deletedAt && ! $recent && ! $input['skipExport']) {
-            throw new AppError(428, 'EXPORT_REQUIRED', 'Exporte os dados antes de excluir ou marque "Excluir sem exportação prévia".');
-        }
-        $purgeScheduledAt = Carbon::now();
+        $t = Db::adminTx(function () use ($id, $input) {
+            $t = $this->find($id, lock: true);
+            if ($t->purgedAt) {
+                throw Errors::conflict('ALREADY_DELETED', 'O escritório já foi excluído definitivamente.');
+            }
+            if ($input['confirmName'] !== $t->name) {
+                throw Errors::rule('CONFIRMATION_MISMATCH', 'O nome digitado não confere com o nome do escritório.');
+            }
+            if ($t->deletedAt && (! $t->purgeScheduledAt || $t->purgeScheduledAt->isFuture())) {
+                throw Errors::conflict('PURGE_NOT_DUE', 'Não há expurgo vencido para este escritório.');
+            }
+            $this->assertNoPendingExport($id);
+            if (! $t->deletedAt && ! $input['skipExport'] && ! $this->recentDownloadableExport($id)) {
+                throw new AppError(428, 'EXPORT_REQUIRED', 'Exporte os dados antes de excluir ou marque "Excluir sem exportação prévia".');
+            }
+            $purgeScheduledAt = Carbon::now();
+            SessionService::revokeSessions(Session::admin()->where('tenantId', $id)->whereNull('revokedAt'));
+            $t->update(['deletedAt' => $t->deletedAt ?? $purgeScheduledAt, 'deletedById' => Ctx::get()->userId, 'deletionReason' => $input['reason'], 'purgeScheduledAt' => $purgeScheduledAt]);
+            Membership::admin()->where('tenantId', $id)->where('status', 'INVITED')->update(['inviteTokenHash' => null, 'inviteExpiresAt' => null]);
+            $this->audit->log(['action' => 'tenant.delete', 'entity' => 'Tenant', 'entityId' => $id, 'tenantId' => $id, 'before' => ['status' => $t->status], 'after' => ['purgeScheduledAt' => $purgeScheduledAt, 'skipExport' => $input['skipExport']], 'reason' => $input['reason']]);
+
+            return $t;
+        });
         $sub = Subscription::admin()->where('tenantId', $id)->first();
         if ($sub && $sub->status !== 'CANCELED') {
             try {
@@ -864,13 +893,6 @@ class TenantsAdminService
             }
         }
         $owner = $t->ownerUserId ? User::admin()->find($t->ownerUserId) : null;
-        Db::adminTx(function () use ($t, $id, $input, $purgeScheduledAt) {
-            SessionService::revokeSessions(Session::admin()->where('tenantId', $id)->whereNull('revokedAt'));
-            $status = $t->status;
-            $t->update(['deletedAt' => $t->deletedAt ?? Carbon::now(), 'deletedById' => Ctx::get()->userId, 'deletionReason' => $input['reason'], 'purgeScheduledAt' => $purgeScheduledAt]);
-            Membership::admin()->where('tenantId', $id)->where('status', 'INVITED')->update(['inviteTokenHash' => null, 'inviteExpiresAt' => null]);
-            $this->audit->log(['action' => 'tenant.delete', 'entity' => 'Tenant', 'entityId' => $id, 'tenantId' => $id, 'before' => ['status' => $status], 'after' => ['purgeScheduledAt' => $purgeScheduledAt, 'skipExport' => $input['skipExport']], 'reason' => $input['reason']]);
-        });
         $result = $this->purge($id);
         $html = '<p>A exclusão definitiva do escritório <strong>'.MailTemplates::escapeHtml($t->name).'</strong> foi concluída. O ambiente e seus arquivos não podem ser restaurados pelo aplicativo.</p><p>A conservação de registros sujeitos a obrigações legais, segurança ou exercício de direitos e o tratamento de cópias de segurança seguem os critérios da Política de Privacidade.</p><p>Se não reconhece esta operação ou precisa de esclarecimentos sobre seus dados pessoais, entre em contato com o suporte.</p>';
         if ($owner) {
@@ -909,16 +931,28 @@ class TenantsAdminService
         return array_map(static fn ($r) => $r->name, Db::admin()->select('SELECT a.attname AS name FROM pg_index i JOIN unnest(i.indkey) WITH ORDINALITY k(attnum, ord) ON true JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.attnum WHERE i.indrelid = format(\'public.%I\', ?::text)::regclass AND i.indisprimary ORDER BY k.ord', [$table]));
     }
 
+    private function assertNoPendingExport(string $tenantId): void
+    {
+        if (TenantExport::admin()->where('tenantId', $tenantId)->whereIn('status', ['QUEUED', 'RUNNING'])->exists()) {
+            throw Errors::conflict('EXPORT_IN_PROGRESS', 'Já existe uma exportação em andamento para este escritório.');
+        }
+    }
+
     public function purge(string $tenantId): array
     {
-        // Aguarda eventual restauração iniciada dentro do prazo. Depois do vencimento ela já não é permitida.
-        $t = Db::adminTx(fn () => $this->find($tenantId, lock: true));
-        if (! $t->deletedAt) {
-            throw Errors::conflict('NOT_DELETED', 'O escritório não está excluído.');
-        }
-        if ($t->purgedAt || ! $t->purgeScheduledAt || $t->purgeScheduledAt->isFuture()) {
-            throw Errors::conflict('PURGE_NOT_DUE', 'Não há expurgo vencido para este escritório.');
-        }
+        // Aguarda pedidos de exportação e restaurações iniciados dentro do prazo. Depois do vencimento não entram novos.
+        $t = Db::adminTx(function () use ($tenantId) {
+            $t = $this->find($tenantId, lock: true);
+            if (! $t->deletedAt) {
+                throw Errors::conflict('NOT_DELETED', 'O escritório não está excluído.');
+            }
+            if ($t->purgedAt || ! $t->purgeScheduledAt || $t->purgeScheduledAt->isFuture()) {
+                throw Errors::conflict('PURGE_NOT_DUE', 'Não há expurgo vencido para este escritório.');
+            }
+            $this->assertNoPendingExport($tenantId);
+
+            return $t;
+        });
         $pending = array_values(array_diff($this->tenantModels(), self::KEEP_ON_PURGE));
         $counts = [];
         for ($pass = 0; $pass < 8 && $pending; $pass++) {
@@ -934,7 +968,7 @@ class TenantsAdminService
         if ($pending) {
             throw new \RuntimeException('Purge incompleto: '.implode(', ', $pending));
         }
-        $counts += $this->purgeArchived($tenantId);
+        $counts += DiscontinuedArchiveService::withSharedPurgeLock(fn () => $this->purgeArchived($tenantId));
         $objects = 0;
         foreach (["tenants/$tenantId/", "exports/$tenantId/"] as $prefix) {
             $token = null;
@@ -987,12 +1021,20 @@ class TenantsAdminService
 
     public function requestExport(string $id, bool $includeFiles): array
     {
-        $this->find($id);
-        if (TenantExport::admin()->where('tenantId', $id)->whereIn('status', ['QUEUED', 'RUNNING'])->where('createdAt', '>', Carbon::now()->subHour())->exists()) {
-            throw Errors::conflict('EXPORT_IN_PROGRESS', 'Já existe uma exportação em andamento para este escritório.');
-        }
-        $exp = TenantExport::admin()->create(['tenantId' => $id, 'requestedById' => Ctx::userId(), 'includeFiles' => $includeFiles, 'status' => 'QUEUED']);
-        $this->audit->log(['action' => 'export.request', 'entity' => 'TenantExport', 'entityId' => $exp->id, 'tenantId' => $id, 'after' => ['includeFiles' => $includeFiles]]);
+        $exp = Db::adminTx(function () use ($id, $includeFiles) {
+            if (! Db::admin()->selectOne('SELECT pg_try_advisory_xact_lock_shared(hashtextextended(?, 0)) AS locked', [DiscontinuedArchiveService::PURGE_LOCK])->locked) {
+                throw Errors::conflict('ARCHIVE_PURGE_IN_PROGRESS', 'O arquivo descontinuado está em expurgo. Tente novamente mais tarde.');
+            }
+            $t = $this->find($id, lock: true);
+            if ($t->purgedAt || ($t->deletedAt && $t->purgeScheduledAt?->lte(Carbon::now()))) {
+                throw Errors::conflict('EXPORT_UNAVAILABLE', 'O prazo para exportar este escritório terminou.');
+            }
+            $this->assertNoPendingExport($id);
+            $exp = TenantExport::admin()->create(['tenantId' => $id, 'requestedById' => Ctx::userId(), 'includeFiles' => $includeFiles, 'status' => 'QUEUED']);
+            $this->audit->log(['action' => 'export.request', 'entity' => 'TenantExport', 'entityId' => $exp->id, 'tenantId' => $id, 'after' => ['includeFiles' => $includeFiles]]);
+
+            return $exp;
+        });
         // O worker é o executor único. Só sem fila a exportação roda aqui, para não depender do Redis.
         try {
             $this->jobs->enqueue('tenants.export', ['exportId' => $exp->id, '__tenantId' => $id], ['attempts' => 1]);
@@ -1087,12 +1129,13 @@ class TenantsAdminService
                     $token = $r['next'] ?? null;
                 } while ($token);
             }
+            $exportDays = $this->exportDays();
             $zip->add('manifest.json', json_encode(['tenantId' => $tenant->id, 'tenantName' => $tenant->name, 'exportedAt' => Carbon::now()->utc()->format('Y-m-d\TH:i:s.v\Z'), 'schemaVersion' => '2026.10', 'counts' => Js::obj($counts), 'files' => $files, 'tenant' => $tenant->toArray()], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
             $buf = $zip->toBuffer();
             $key = "exports/{$exp->tenantId}/$exportId.zip";
             $this->storage->put($key, $buf, 'application/zip');
-            $ret = $this->retention();
-            $finished = TenantExport::admin()->where('id', $exportId)->where('status', 'RUNNING')->update(['status' => 'DONE', 'progressPct' => 100, 'fileKey' => $key, 'sizeBytes' => (string) strlen($buf), 'finishedAt' => Carbon::now(), 'expiresAt' => Carbon::now()->addDays((int) $ret['exportDays'])]);
+            $finishedAt = Carbon::now();
+            $finished = TenantExport::admin()->where('id', $exportId)->where('status', 'RUNNING')->update(['status' => 'DONE', 'progressPct' => 100, 'fileKey' => $key, 'sizeBytes' => (string) strlen($buf), 'finishedAt' => $finishedAt, 'expiresAt' => $finishedAt->copy()->addDays($exportDays)]);
             if (! $finished) {
                 try {
                     $this->storage->remove($key);
@@ -1106,9 +1149,9 @@ class TenantsAdminService
             $ctx->userId = $requester->id;
             $ctx->platformRole = $requester->platformRole;
             $ctx->tenantId = $exp->tenantId;
-            Ctx::run($ctx, function () use ($exportId, $exp, $counts, $files, $buf, $requester, $tenant, $ret) {
+            Ctx::run($ctx, function () use ($exportId, $exp, $counts, $files, $buf, $requester, $tenant, $exportDays) {
                 $this->audit->log(['action' => 'export.done', 'entity' => 'TenantExport', 'entityId' => $exportId, 'tenantId' => $exp->tenantId, 'after' => ['counts' => Js::obj($counts), 'files' => $files, 'sizeBytes' => strlen($buf)]]);
-                $this->mail->send(['tenantId' => $exp->tenantId, 'to' => $requester->email, 'template' => 'export.done', 'subject' => 'Sua exportação está pronta — Orvya', 'html' => MailTemplates::mailTemplate('export.done', 'Exportação concluída', '<p>A exportação solicitada para o escritório <strong>'.MailTemplates::escapeHtml($tenant->name)."</strong> está pronta.</p><p>O arquivo ficará disponível por <strong>{$ret['exportDays']} dias</strong>. Acesse o painel com sua conta autorizada para conferir a data de expiração e realizar o download.</p>", ['label' => 'Acessar exportação', 'url' => config('orvya.app_url')."/superadmin/tenants/{$tenant->id}/exports"])]);
+                $this->mail->send(['tenantId' => $exp->tenantId, 'to' => $requester->email, 'template' => 'export.done', 'subject' => 'Sua exportação está pronta — Orvya', 'html' => MailTemplates::mailTemplate('export.done', 'Exportação concluída', '<p>A exportação solicitada para o escritório <strong>'.MailTemplates::escapeHtml($tenant->name)."</strong> está pronta.</p><p>O arquivo ficará disponível por <strong>{$exportDays} dias</strong>. Acesse o painel com sua conta autorizada para conferir a data de expiração e realizar o download.</p>", ['label' => 'Acessar exportação', 'url' => config('orvya.app_url')."/superadmin/tenants/{$tenant->id}/exports"])]);
             });
 
             return ['ok' => true, 'counts' => $counts];

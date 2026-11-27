@@ -3,6 +3,7 @@
 namespace App\Modules\Activities;
 
 use App\Core\Http\Attributes\HttpCode;
+use App\Core\Http\Attributes\RequirePlanFunction;
 use App\Core\Http\Controller;
 use App\Core\Http\Http;
 use App\Core\Http\UploadFile;
@@ -199,6 +200,7 @@ class ActivitiesController extends Controller
     }
 
     #[HttpCode(200)]
+    #[RequirePlanFunction('workflows')]
     public function applyWorkflow(string $id)
     {
         return $this->svc->applyWorkflow($id, $this->body(Schemas::applyWorkflow())['workflowId']);

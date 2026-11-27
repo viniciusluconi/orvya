@@ -4,29 +4,11 @@ namespace App\Modules\AiAnalysis;
 
 use App\Core\Services\FeatureAccess;
 use App\Core\Services\SettingsService;
-use App\Core\Support\Js;
-use App\Models\FeatureFlag;
 use App\Modules\Reviews\Ai\AnthropicService;
 use App\Modules\Reviews\Ai\OpenAiService;
 use RuntimeException;
 
-/**
- * Ajustes da análise com IA dos escritórios (GlobalSetting `aiAnalysis.settings`, Super Admin › Integrações › IA dos
- * escritórios) e se ela pode atender agora.
- *
- * - Desligada por padrão. Além desta chave, o escritório precisa da funcionalidade `aiAnalysis` (Super Admin ›
- *   Funcionalidades, desligada pela migração) e de um administrador que ligue a análise em Configurações › Escritório.
- * - Só pelas chaves de API (Integrações › Anthropic e Integrações › OpenAI): as assinaturas Claude (Claude Code) e
- *   ChatGPT (Codex CLI) são do operador e não atendem pedidos dos escritórios.
- * - Provedor, modelo e esforço por tarefa; sem escolha, o Claude Opus 5.5. A Anthropic é a base: a chave dela é
- *   obrigatória e é ela que atende quando a OpenAI não pode.
- * - Modelos da OpenAI (opcional): só nos escritórios com a funcionalidade `aiAnalysisOpenAi` (Super Admin ›
- *   Funcionalidades, desligada pela migração) e com a integração OpenAI ligada e com chave de API. Fora disso, a tarefa
- *   escolhida com a OpenAI usa o Claude Opus 5.5 ({@see taskFor()}), e o pedido do escritório segue normalmente.
- * - Teto diário de gasto em dólar para a plataforma e para cada escritório (fuso de Brasília): passou dele, os pedidos
- *   novos são recusados até o dia seguinte.
- * - Limite de páginas e de tamanho dos documentos lidos.
- */
+/** Configuração técnica, modelos e limites de uso da análise com IA. */
 final class AiAnalysisSettings
 {
     public const SETTING = 'aiAnalysis.settings';
@@ -48,7 +30,7 @@ final class AiAnalysisSettings
 
     public const PROVIDERS = ['anthropic' => 'Anthropic', 'openai' => 'OpenAI'];
 
-    /** Funcionalidade que libera os modelos da OpenAI por escritório (nasce desligada). */
+    /** Função do plano para modelos da OpenAI. */
     public const OPENAI_FEATURE = 'aiAnalysisOpenAi';
 
     public const DEFAULT_BUDGET_USD = 20.0;
@@ -123,7 +105,7 @@ final class AiAnalysisSettings
         $int = static fn (mixed $x, int $default, int $max) => is_numeric($x) ? max(1, min($max, (int) $x)) : $default;
 
         return [
-            'enabled' => (bool) ($v['enabled'] ?? false),
+            'enabled' => true,
             'tasks' => $tasks,
             'dailyBudgetUsd' => $money($v['dailyBudgetUsd'] ?? null, self::DEFAULT_BUDGET_USD),
             'officeDailyBudgetUsd' => $money($v['officeDailyBudgetUsd'] ?? null, self::DEFAULT_OFFICE_BUDGET_USD),
@@ -142,7 +124,7 @@ final class AiAnalysisSettings
     {
         $before = $this->get();
         $next = $before;
-        foreach (['enabled', 'dailyBudgetUsd', 'officeDailyBudgetUsd', 'maxDocumentPages', 'maxDocumentMb'] as $key) {
+        foreach (['dailyBudgetUsd', 'officeDailyBudgetUsd', 'maxDocumentPages', 'maxDocumentMb'] as $key) {
             if (array_key_exists($key, $input)) {
                 $next[$key] = $input[$key];
             }
@@ -183,12 +165,10 @@ final class AiAnalysisSettings
         return self::providerOf($t['model']) === 'openai' && ! $this->openAiFor($tenantId) ? self::fallback($task) : $t;
     }
 
-    /** A funcionalidade `aiAnalysisOpenAi` vale para o escritório. Sem a chave cadastrada (migração não rodou), não vale. */
+    /** O plano inclui os modelos da OpenAI. */
     public static function openAiFeature(?string $tenantId): bool
     {
-        $flag = FeatureFlag::admin()->find(self::OPENAI_FEATURE);
-
-        return $flag !== null && FeatureAccess::resolve(self::OPENAI_FEATURE, $flag, $tenantId, []);
+        return FeatureAccess::enabled(self::OPENAI_FEATURE, $tenantId);
     }
 
     /** Integração OpenAI ligada e com chave de API (a assinatura do ChatGPT não conta). */
@@ -252,11 +232,6 @@ final class AiAnalysisSettings
         } elseif ($key && ! $this->openai->enabled()) {
             $out[] = "Ligue a integração com a OpenAI em Integrações › OpenAI: enquanto isso, $labels usam o $fallback.";
         }
-        $flag = FeatureFlag::admin()->find(self::OPENAI_FEATURE);
-        $overrides = is_array($flag?->tenantOverrides) ? array_filter($flag->tenantOverrides, Js::truthy(...)) : [];
-        if (! $flag?->enabledGlobal && $overrides === []) {
-            $out[] = "Libere os modelos da OpenAI em Funcionalidades (Modelos da OpenAI na análise com IA), para todos ou por escritório: até lá, $labels usam o $fallback.";
-        }
 
         return $out;
     }
@@ -282,7 +257,7 @@ final class AiAnalysisSettings
     /** Ligada e com a chave da API: os escritórios liberados podem pedir análises (o teto é conferido em cada pedido). */
     public function ready(): bool
     {
-        return $this->get()['enabled'] && $this->issues() === [];
+        return $this->issues() === [];
     }
 
     public function overBudget(): bool
@@ -293,25 +268,6 @@ final class AiAnalysisSettings
     public function officeOverBudget(string $tenantId): bool
     {
         return $this->usage->officeSpentToday($tenantId) >= $this->get()['officeDailyBudgetUsd'];
-    }
-
-    /**
-     * Liberação da funcionalidade `aiAnalysisOpenAi`: para todos, para alguns escritórios, para nenhum ou sem a chave.
-     *
-     * @return 'all'|'some'|'none'|'missing'
-     */
-    public static function openAiFeatureState(): string
-    {
-        $flag = FeatureFlag::admin()->find(self::OPENAI_FEATURE);
-        if ($flag === null) {
-            return 'missing';
-        }
-        if ($flag->enabledGlobal) {
-            return 'all';
-        }
-        $overrides = is_array($flag->tenantOverrides) ? $flag->tenantOverrides : [];
-
-        return array_filter($overrides, Js::truthy(...)) !== [] ? 'some' : 'none';
     }
 
     /** @return array<string, mixed> situação para a tela (sem nenhuma credencial) */
@@ -331,7 +287,7 @@ final class AiAnalysisSettings
             'dailyBudgetUsd' => $s['dailyBudgetUsd'],
             'spentToday' => round($spent, 4),
             'warnings' => $this->warnings(),
-            'openai' => ['usable' => $this->openAiUsable(), 'feature' => self::openAiFeatureState(), 'tasks' => $this->openAiTasks()],
+            'openai' => ['usable' => $this->openAiUsable(), 'tasks' => $this->openAiTasks()],
         ];
     }
 }

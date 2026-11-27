@@ -34,7 +34,7 @@ class SegurancaPainelTest extends TestCase
         config(['orvya.operations_require_ip_allowlist' => true]);
         $sa = $this->createSuperAdmin();
         $this->comSeguranca(['impersonationMaxMinutes' => 60, 'superadminIpAllowlist' => []], function () use ($sa) {
-            $bloqueada = $sa['client']->get('/superadmin/feature-flags');
+            $bloqueada = $sa['client']->get('/superadmin/integrations/anthropic');
             $this->assertSame(403, $bloqueada->status(), $bloqueada->getContent());
             $this->assertSame('OPERATIONS_IP_ALLOWLIST_REQUIRED', $bloqueada->json('error.code'));
             // Fora da Operação nada muda, e a própria lista continua editável para ser cadastrada.
@@ -43,7 +43,7 @@ class SegurancaPainelTest extends TestCase
             $salva = $sa['client']->put('/superadmin/settings/security', ['value' => ['impersonationMaxMinutes' => 60, 'superadminIpAllowlist' => ['127.0.0.1']]]);
             $this->assertSame(200, $salva->status(), $salva->getContent());
             app(SettingsService::class)->invalidate('security');
-            $this->assertSame(200, $sa['client']->get('/superadmin/feature-flags')->status());
+            $this->assertSame(200, $sa['client']->get('/superadmin/integrations/anthropic')->status());
         });
     }
 
@@ -52,7 +52,7 @@ class SegurancaPainelTest extends TestCase
         config(['orvya.operations_require_ip_allowlist' => false]);
         $sa = $this->createSuperAdmin();
         $this->comSeguranca(['impersonationMaxMinutes' => 60, 'superadminIpAllowlist' => []], function () use ($sa) {
-            $this->assertSame(200, $sa['client']->get('/superadmin/feature-flags')->status());
+            $this->assertSame(200, $sa['client']->get('/superadmin/integrations/anthropic')->status());
         });
     }
 

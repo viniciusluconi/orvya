@@ -20,20 +20,6 @@ const num = (v: string) => {
   return v.trim() === '' || !Number.isFinite(n) ? null : n;
 };
 
-/** Liberação da chave `aiAnalysisOpenAi` em Funcionalidades, em palavras. */
-const OPENAI_FEATURE: Record<AiAnalysisAdminView['status']['openai']['feature'], string> = {
-  all: 'Liberados para todos os escritórios',
-  some: 'Liberados para alguns escritórios',
-  none: 'Não liberados (Funcionalidades › Modelos da OpenAI na análise com IA)',
-  missing: 'Chave da funcionalidade ausente (rode as migrações)',
-};
-
-/**
- * IA dos escritórios: provedor, modelo e esforço de cada tarefa (os modelos da OpenAI só atendem os escritórios com a
- * funcionalidade `aiAnalysisOpenAi` e a integração OpenAI pronta; fora disso, o Claude Opus 5.5), tetos diários de gasto (Orvya e cada escritório), limites dos
- * documentos e o uso dos últimos 30 dias. Liga e desliga pelo interruptor da página; a liberação por escritório fica em
- * Funcionalidades (chave `aiAnalysis`) e, no escritório, com um administrador.
- */
 export function AiOfficesPanel() {
   const perms = useSaPerms();
   const toast = useToast();
@@ -123,8 +109,8 @@ export function AiOfficesPanel() {
           items={[
             ['Situação', s.active ? 'Atendendo os escritórios liberados' : s.enabled ? (s.paused ? 'Pausada pelo teto do dia' : 'Ligada, aguardando a chave da Anthropic') : 'Desligada'],
             ['Gasto hoje', `${usd(s.spentToday) ?? 'US$ 0,00'} de ${usd(s.dailyBudgetUsd) ?? 'US$ 0,00'}`],
-            ['Modelos da OpenAI', `${OPENAI_FEATURE[s.openai.feature]}; integração ${s.openai.usable ? 'pronta' : 'desligada ou sem chave de API'}`],
-            ['Liberação', 'Por escritório em Funcionalidades (Análise com IA); no escritório, um administrador liga em Configurações › Escritório.'],
+            ['Modelos da OpenAI', s.openai.usable ? 'Integração pronta' : 'Integração desligada ou sem chave de API'],
+            ['Liberação', 'Definida nas funções de cada plano.'],
           ]}
         />
       </Card>

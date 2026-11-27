@@ -16,7 +16,7 @@ use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\TenantExport;
 use App\Models\User;
-use App\Modules\Superadmin\PlatformConfigService;
+use App\Modules\Superadmin\TenantsAdminService;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
@@ -36,7 +36,7 @@ class SuperadminTest extends TestCase
     {
         $sup = $this->createSuperAdmin('SUPPORT');
         $tenant = $this->createTenantWithOwner()['tenant'];
-        foreach (['/superadmin/tenants', "/superadmin/tenants/{$tenant->id}", '/superadmin/users', '/superadmin/admins', '/superadmin/feature-flags', '/superadmin/limits', '/superadmin/audit-logs', '/superadmin/settings'] as $p) {
+        foreach (['/superadmin/tenants', "/superadmin/tenants/{$tenant->id}", '/superadmin/users', '/superadmin/admins', '/superadmin/limits', '/superadmin/audit-logs', '/superadmin/settings'] as $p) {
             $this->assertSame(200, $sup['client']->get($p)->status(), $p);
         }
         $this->assertSame(403, $sup['client']->post("/superadmin/tenants/{$tenant->id}/suspend", ['reason' => 'ABUSE', 'notify' => false])->status());
@@ -231,6 +231,54 @@ class SuperadminTest extends TestCase
         $this->assertSame('CANNOT_RESTORE', $res->json('error.code'));
     }
 
+    public function test_exclusao_nao_antecipa_prazo_nem_interrompe_exportacao(): void
+    {
+        ['client' => $client] = $this->createSuperAdmin();
+        ['tenant' => $tenant] = $this->createTenantWithOwner();
+        $path = "/superadmin/tenants/{$tenant->id}";
+        $delete = ['confirmName' => $tenant->name, 'reason' => 'Encerramento definitivo do contrato', 'skipExport' => true];
+        $export = $client->post("$path/exports", ['includeFiles' => false])->assertAccepted()->json('id');
+        $client->del($path, $delete)->assertConflict()->assertJsonPath('error.code', 'EXPORT_IN_PROGRESS');
+        $this->assertNull($tenant->fresh()->deletedAt);
+
+        $due = Carbon::now()->addDay();
+        $tenant->update(['deletedAt' => Carbon::now(), 'purgeScheduledAt' => $due]);
+        $client->del($path, $delete)->assertConflict()->assertJsonPath('error.code', 'PURGE_NOT_DUE');
+        $this->assertTrue($tenant->fresh()->purgeScheduledAt->isFuture());
+
+        $tenant->update(['purgeScheduledAt' => Carbon::now()->subSecond()]);
+        TenantExport::admin()->whereKey($export)->update(['status' => 'RUNNING']);
+        $service = app(TenantsAdminService::class);
+        $service->purgeDue();
+        $this->assertNull($tenant->fresh()->purgedAt);
+        $this->assertSame('RUNNING', TenantExport::admin()->findOrFail($export)->status);
+        $client->post("$path/exports", ['includeFiles' => false])->assertConflict()->assertJsonPath('error.code', 'EXPORT_UNAVAILABLE');
+
+        TenantExport::admin()->whereKey($export)->update(['status' => 'FAILED']);
+        $service->purgeDue();
+        $this->assertNotNull($tenant->fresh()->purgedAt);
+        $client->post("$path/exports", ['includeFiles' => false])->assertConflict()->assertJsonPath('error.code', 'EXPORT_UNAVAILABLE');
+    }
+
+    public function test_exclusao_sem_dispensa_exige_exportacao_ainda_disponivel(): void
+    {
+        ['client' => $client, 'user' => $admin] = $this->createSuperAdmin();
+        ['tenant' => $tenant] = $this->createTenantWithOwner();
+        $path = "/superadmin/tenants/{$tenant->id}";
+        $now = Carbon::now();
+        $expired = TenantExport::admin()->create(['tenantId' => $tenant->id, 'requestedById' => $admin->id,
+            'status' => 'DONE', 'finishedAt' => $now->copy()->subDays(2), 'expiresAt' => $now->copy()->subDay(), 'fileKey' => "exports/{$tenant->id}/expired.zip"]);
+        $client->get($path)->assertOk()->assertJsonPath('recentExport', null);
+        $client->del($path, ['confirmName' => $tenant->name, 'reason' => 'Encerramento definitivo do contrato', 'skipExport' => false])
+            ->assertStatus(428)->assertJsonPath('error.code', 'EXPORT_REQUIRED');
+        $this->assertNull($tenant->fresh()->deletedAt);
+
+        $expired->update(['expiresAt' => $now->copy()->addDay()]);
+        $failed = TenantExport::admin()->create(['tenantId' => $tenant->id, 'requestedById' => $admin->id, 'status' => 'FAILED']);
+        $failed->update(['createdAt' => $now->copy()->addSecond()]);
+        $client->get($path)->assertOk()->assertJsonPath('lastExport.id', $failed->id)->assertJsonPath('recentExport.id', $expired->id);
+    }
+
     public function test_exportacao_zip_sem_segredos_e_purge(): void
     {
         $sa = $this->createSuperAdmin();
@@ -269,19 +317,6 @@ class SuperadminTest extends TestCase
         $this->assertCount(2, $lines);
         $this->assertSame('Escritório', str_replace("\u{FEFF}", '', explode(';', $lines[0])[0]));
         $this->assertStringContainsString($t['tenant']->name, $lines[1]);
-    }
-
-    public function test_feature_flag_override_e_exclusao(): void
-    {
-        $sa = $this->createSuperAdmin();
-        $t = $this->createTenantWithOwner();
-        $key = 'teste.flag'.self::uid();
-        $this->assertSame(201, $sa['client']->post('/superadmin/feature-flags', ['key' => $key, 'description' => 'Teste', 'enabledGlobal' => false])->status());
-        $this->assertSame(409, $sa['client']->post('/superadmin/feature-flags', ['key' => $key, 'enabledGlobal' => false])->status());
-        $o = $sa['client']->put("/superadmin/feature-flags/$key/tenants/{$t['tenant']->id}", ['enabled' => true]);
-        $this->assertSame($t['tenant']->id, $o->json('overrides.0.tenantId'));
-        $this->assertTrue(app(PlatformConfigService::class)->isEnabled($t['tenant']->id, $key));
-        $this->assertSame(204, $sa['client']->del("/superadmin/feature-flags/$key")->getStatusCode());
     }
 
     public function test_usuarios_link_revogacao_e_auditoria(): void

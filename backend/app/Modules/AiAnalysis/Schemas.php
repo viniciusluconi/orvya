@@ -53,18 +53,6 @@ final class Schemas
         ]);
     }
 
-    public static function enabled(): Schema
-    {
-        return Z::object(['enabled' => Z::boolean('Informe se fica ligada.')]);
-    }
-
-    public static function office(): Schema
-    {
-        return Z::object([
-            'enabled' => Z::boolean('Informe se a análise fica ligada.'),
-        ]);
-    }
-
     /** Super Admin › Integrações › IA dos escritórios. */
     public static function settings(): Schema
     {
@@ -79,7 +67,6 @@ final class Schemas
         }
 
         return Z::object([
-            'enabled' => Z::boolean()->optional(),
             'tasks' => Z::object($tasks)->optional(),
             'dailyBudgetUsd' => Z::number('Informe o teto em dólares.')->min(0, 'O teto não pode ser negativo.')->max(5000, 'Use um teto de até US$ 5.000 por dia.')->optional(),
             'officeDailyBudgetUsd' => Z::number('Informe o teto em dólares.')->min(0, 'O teto não pode ser negativo.')->max(500, 'Use um teto de até US$ 500 por dia para cada escritório.')->optional(),

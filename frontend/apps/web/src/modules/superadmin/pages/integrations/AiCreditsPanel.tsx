@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Banner, Button, Card, DescriptionList, Field, IconButton, Icon, SearchBox, Skeleton, Switch, TextInput, useToast } from '@orvya/ui';
+import { Banner, Button, Card, DescriptionList, EmptyState, Field, IconButton, Icon, MoneyInput, SearchBox, Skeleton, Switch, TextInput, useToast } from '@orvya/ui';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { dateTime, money } from '@/lib/format';
 import { ErrorCard, useSaPerms } from '../../ui';
@@ -15,12 +15,6 @@ const int = (v: string) => {
   const n = Number(v.trim());
   return v.trim() === '' || !Number.isFinite(n) ? null : Math.trunc(n);
 };
-/** Valor em reais com vírgula ("1.490,00") ou ponto ("59.90"). */
-const dec = (v: string) => {
-  const n = Number((v.includes(',') ? v.replace(/\./g, '').replace(',', '.') : v).trim());
-  return v.trim() === '' || !Number.isFinite(n) ? null : n;
-};
-const brl = (v: string) => v.replace('.', ',');
 function usd(value: number | null | undefined): string {
   if (value === null || value === undefined) return '—';
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(value);
@@ -48,7 +42,7 @@ export function AiCreditsPanel() {
     if (!v) return;
     setCosts(Object.fromEntries(Object.entries(v.settings.costs).map(([k, c]) => [k, { base: String(c.base), perStep: String(c.perStep), pageStep: String(c.pageStep), includedPages: String(c.includedPages) }])));
     setPlans(Object.fromEntries(v.plans.map((p) => [p.code, String(p.monthly)])));
-    setPacks(v.settings.packs.map((p) => ({ id: p.id, credits: String(p.credits), price: brl(p.price), active: p.active })));
+    setPacks(v.settings.packs.map((p) => ({ id: p.id, credits: String(p.credits), price: p.price, active: p.active })));
     setTrial(String(v.settings.trialCredits));
     setValidity(String(v.settings.packValidityMonths));
     setDueDays(String(v.settings.packDueDays));
@@ -64,7 +58,7 @@ export function AiCreditsPanel() {
         trialCredits: int(trial),
         packValidityMonths: int(validity),
         packDueDays: int(dueDays),
-        packs: packs.map((p) => ({ id: p.id.trim(), credits: int(p.credits), price: dec(p.price), active: p.active })),
+        packs: packs.map((p) => ({ id: p.id.trim(), credits: int(p.credits), price: p.price ? Number(p.price) : null, active: p.active })),
       }),
     onMutate: () => toast.loading('Salvando os créditos de IA…'),
     onSuccess: (data, _v, id) => {
@@ -84,9 +78,6 @@ export function AiCreditsPanel() {
 
   return (
     <div className="space-y-6">
-      <Banner tone={v.featureGlobal ? 'info' : 'warning'} title={v.featureGlobal ? 'Cobrança por créditos ligada para todos' : 'Cobrança por créditos desligada'}>
-        A chave fica em Funcionalidades › Créditos da análise com IA, global ou por escritório. Sem ela, a análise segue só com os tetos diários. Preços, franquias e pacotes são decisão comercial: revise antes de ligar.
-      </Banner>
 
       <Card title="Créditos por tarefa">
         <div className="stack">
@@ -146,7 +137,7 @@ export function AiCreditsPanel() {
                 <TextInput id={`aic-pack-credits-${i}`} inputMode="numeric" disabled={ro} value={p.credits} onChange={(e) => setPack(i, { credits: e.target.value })} />
               </Field>
               <Field label="Preço (R$)" htmlFor={`aic-pack-price-${i}`} error={errors[`packs.${i}.price`]}>
-                <TextInput id={`aic-pack-price-${i}`} inputMode="decimal" disabled={ro} value={p.price} onChange={(e) => setPack(i, { price: e.target.value })} />
+                <MoneyInput id={`aic-pack-price-${i}`} disabled={ro} value={p.price} onChange={(price) => setPack(i, { price: price ?? '' })} />
               </Field>
               <div className="pb-2">
                 <Switch checked={p.active} disabled={ro} onChange={(active) => setPack(i, { active })} label="À venda" />
@@ -160,7 +151,7 @@ export function AiCreditsPanel() {
           ))}
           {!ro && packs.length < 6 && (
             <div>
-              <Button variant="outline" size="sm" onClick={() => setPacks((list) => [...list, { id: `P${list.length + 1}`, credits: '100', price: '59,00', active: false }])}>Adicionar pacote</Button>
+              <Button variant="outline" size="sm" onClick={() => setPacks((list) => [...list, { id: `P${list.length + 1}`, credits: '100', price: '59.00', active: false }])}>Adicionar pacote</Button>
             </div>
           )}
           <div className="grid gap-4 md:grid-cols-2">
@@ -199,7 +190,7 @@ export function AiCreditsPanel() {
               </li>
             ))}
           </ul>
-          {v.stats.tasks.every((t) => t.count === 0) && <p className="m-0 text-sm text-muted-foreground">Nenhuma análise cobrada em créditos ainda.</p>}
+          {v.stats.tasks.every((t) => t.count === 0) && <EmptyState compact title="Nenhuma análise cobrada em créditos ainda." />}
         </div>
       </Card>
     </div>
@@ -265,18 +256,21 @@ function OfficeCredits({ ro, overrides }: { ro: boolean; overrides: AiCreditsAdm
             <ul className="m-0 list-none space-y-1 p-0 text-sm">
               {overrides.map((x) => (
                 <li key={x.tenantId}>
-                  <button type="button" className="text-primary-text hover:underline" onClick={() => setTenantId(x.tenantId)}>{x.name}</button>: {x.monthly.toLocaleString('pt-BR')} crédito(s) por mês
+                  <Button variant="link" size="inline" onClick={() => setTenantId(x.tenantId)}>{x.name}</Button>: {x.monthly.toLocaleString('pt-BR')} crédito(s) por mês
                 </li>
               ))}
             </ul>
           </div>
         )}
         <SearchBox autoComplete="off" inputLabel="Buscar escritório" placeholder="Nome, CPF/CNPJ ou identificador" value={term} minLength={2} onCommit={setTerm} />
+        {!tenantId && term.length >= 2 && search.isLoading && <Skeleton count={2} />}
+        {!tenantId && search.isError && <ErrorCard error={search.error} onRetry={search.refetch} />}
+        {!tenantId && search.isSuccess && search.data.data.length === 0 && <EmptyState compact filtered title="Nenhum escritório encontrado" />}
         {search.data && search.data.data.length > 0 && !tenantId && (
           <ul className="m-0 list-none space-y-1 p-0 text-sm">
             {search.data.data.slice(0, 8).map((t) => (
               <li key={t.id}>
-                <button type="button" className="text-primary-text hover:underline" onClick={() => setTenantId(t.id)}>{t.name}</button>
+                <Button variant="link" size="inline" onClick={() => setTenantId(t.id)}>{t.name}</Button>
                 <span className="text-xs text-muted-foreground"> · {t.slug}</span>
               </li>
             ))}
@@ -290,7 +284,7 @@ function OfficeCredits({ ro, overrides }: { ro: boolean; overrides: AiCreditsAdm
               <strong className="text-sm">{o.tenant.name}</strong>
               <Button size="sm" variant="ghost" onClick={() => setTenantId(null)}>Escolher outro</Button>
             </div>
-            {!o.active && <Banner tone="info" title="Cobrança por créditos desligada para este escritório">A franquia e os créditos ficam guardados e valem quando a chave for ligada.</Banner>}
+            {!o.active && <Banner tone="info" title="Cobrança por créditos desligada para este escritório">A franquia e os créditos ficam guardados e valem quando o plano incluir a cobrança por créditos.</Banner>}
             <DescriptionList
               inline
               divided

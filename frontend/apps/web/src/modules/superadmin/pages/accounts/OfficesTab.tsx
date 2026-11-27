@@ -168,7 +168,7 @@ export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreat
         rowMenuLabel={(t) => `Ações para ${t.name}`}
         muted={(t) => !!t.deletedAt}
         empty={list.hasFilters
-          ? <EmptyState compact illustration="filter" title="Nenhum escritório encontrado" description="Verifique os filtros selecionados." />
+          ? <EmptyState compact filtered title="Nenhum escritório encontrado" />
           : <EmptyState compact illustration="empty" title="Nenhum escritório cadastrado" action={perms.canWrite ? <Button onClick={onCreate}>Novo escritório</Button> : undefined} />}
       />
       {q.data && <Pagination page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={list.setPage} onPageSize={list.setPageSize} />}

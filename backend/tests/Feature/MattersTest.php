@@ -828,14 +828,12 @@ class MattersTest extends TestCase
         $court = $this->court();
         $manual = $c->post("/matters/$id/instances", ['kind' => 'APPEAL', 'mode' => 'MANUAL', 'instance' => 'SECOND', 'courtId' => $court->id]);
         $manual->assertStatus(201);
-        $this->assertSame(0, $manual->json('creditsUsed'));
         $this->assertSame($court->code, $manual->json('court.code'));
         $c->post("/matters/$id/instances", ['kind' => 'APPEAL', 'mode' => 'MANUAL', 'instance' => 'FIRST', 'courtId' => $court->id])->assertStatus(422);
         $auto = $c->post("/matters/$id/instances", ['kind' => 'INCIDENT', 'mode' => 'AUTO', 'monitor' => true, 'instance' => 'FIRST', 'courtId' => $court->id, 'searchType' => 'ORIGIN']);
         $this->assertSame(201, $auto->getStatusCode(), $auto->getContent());
-        $this->assertSame([0, true, true], [$auto->json('creditsUsed'), $auto->json('found'), $auto->json('isMonitored')]);
-        // Campo de contrato sem uso: resto dos créditos de consulta, que não existem mais (não é a vaga de monitoramento).
-        $this->assertSame(0, $auto->json('creditsRemaining'));
+        $this->assertTrue($auto->json('found'));
+        $this->assertTrue($auto->json('isMonitored'));
         $this->assertSame(1, MonitoringTarget::admin()->where('tenantId', $t['tenant']->id)->where('matterId', $id)->count());
         // Regras da inclusão de instância.
         $c->post("/matters/$id/instances", ['kind' => 'APPEAL', 'mode' => 'MANUAL', 'instance' => 'SECOND', 'courtId' => 'inexistente'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'courtId');

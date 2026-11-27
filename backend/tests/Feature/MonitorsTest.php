@@ -14,7 +14,6 @@ use App\Core\Shared\Validators;
 use App\Models\Alert;
 use App\Models\AuditLog;
 use App\Models\Court;
-use App\Models\FeatureFlag;
 use App\Models\LawsuitMonitor;
 use App\Models\Matter;
 use App\Models\MatterParty;
@@ -385,24 +384,10 @@ class MonitorsTest extends TestCase
     public function test_flag_desativada(): void
     {
         ['client' => $client, 'tenant' => $tenant] = $this->createTenantWithOwner();
-        $flag = FeatureFlag::admin()->find('lawsuitSearch');
-        $original = $flag?->tenantOverrides;
-        if ($flag) {
-            FeatureFlag::admin()->where('key', 'lawsuitSearch')->update(['tenantOverrides' => json_encode(array_merge(is_array($original) ? $original : [], [$tenant->id => false]))]);
-        } else {
-            FeatureFlag::admin()->create(['key' => 'lawsuitSearch', 'enabledGlobal' => true, 'tenantOverrides' => [$tenant->id => false]]);
-        }
-        try {
-            $response = $client->post('/lawsuit-monitors', ['mode' => 'CNJ', 'cnjNumbers' => self::number()]);
-            $this->assertSame(403, $response->status());
-            $this->assertSame('FEATURE_DISABLED', $response->json('error.code'));
-        } finally {
-            if ($flag) {
-                FeatureFlag::admin()->where('key', 'lawsuitSearch')->update(['tenantOverrides' => json_encode($original ?? new \stdClass)]);
-            } else {
-                FeatureFlag::admin()->where('key', 'lawsuitSearch')->delete();
-            }
-        }
+        $this->setPlanFunctions($tenant->id, ['lawsuitSearch' => false]);
+        $response = $client->post('/lawsuit-monitors', ['mode' => 'CNJ', 'cnjNumbers' => self::number()]);
+        $this->assertSame(403, $response->status());
+        $this->assertSame('FEATURE_DISABLED', $response->json('error.code'));
     }
 
     public function test_boas_vindas_oab(): void

@@ -22,7 +22,6 @@ export interface PlanCardData {
   name: string;
   description?: string | null;
   audience?: string | null;
-  highlightTag?: string | null;
   maxUsers: number;
   monitoredLawsuits: number;
   publicationNames: number;
@@ -52,30 +51,32 @@ export function limitLines(p: PlanCardData): string[] {
   const lines = [
     `${p.maxUsers} ${p.maxUsers === 1 ? 'usuário' : 'usuários'}`,
     'Armazenamento ilimitado',
-    `${p.monitoredLawsuits.toLocaleString('pt-BR')} processos monitorados`,
-    p.publicationNames
+    ...(p.features?.lawsuitSearch === false ? [] : [`${p.monitoredLawsuits.toLocaleString('pt-BR')} processos monitorados`]),
+    ...(p.features?.publications === false ? [] : [p.publicationNames
       ? `${p.publicationNames} ${p.publicationNames === 1 ? 'nome' : 'nomes'} para publicações`
-      : 'Sem busca de publicações',
+      : 'Sem busca de publicações']),
   ];
   return lines;
 }
 
-/** Função da Análise com IA (Super Admin › Planos › Funções): o plano que a inclui ganha a linha em destaque no card. */
-const AI_FUNCTION = PLAN_FUNCTIONS.find((fn) => fn.key === 'aiAnalysis');
-/** A mesma linha escrita na descrição do plano não se repete abaixo do destaque. */
-const AI_LINE = /an[aá]lise com ia/i;
+const functionLabels = new Set(PLAN_FUNCTIONS.map((fn) => fn.label.toLocaleLowerCase('pt-BR')));
 
-/**
- * "Análise com IA" em destaque, no roxo da IA (o contorno em degradê do `ActionChip` no tom `ai`, o ícone `sparkles` e
- * o texto do roxo ao azul), como o chip "Analisar com IA" das telas. Só aparece se o plano incluir a função.
- */
-export function PlanAiLine({ features }: { features?: Record<string, boolean> }) {
-  if (!AI_FUNCTION || !planIncludes(features, AI_FUNCTION)) return null;
+export function planSummaryLines(plan: PlanCardData): string[] {
+  const description = (plan.description ?? '').split('\n').map((line) => line.trim())
+    .filter((line) => line && !functionLabels.has(line.toLocaleLowerCase('pt-BR')));
+  return [...limitLines(plan), ...description];
+}
+
+export function IncludedFunctions({ plan }: { plan: PlanCardData }) {
+  const included = PLAN_FUNCTIONS.filter((fn) => planIncludes(plan.features, fn));
+  if (!included.length) return null;
   return (
-    <li data-plan-ai className="ai-outline flex items-start gap-2.5 rounded-md px-2.5 py-2 leading-5">
-      <Icon name="sparkles" size="sm" gradient="ai" aria-hidden className="mt-0.5 shrink-0" />
-      <span className="bg-linear-to-r from-ai-violet to-ai-blue bg-clip-text font-semibold text-transparent forced-colors:bg-none forced-colors:text-[CanvasText]">{AI_FUNCTION.label}</span>
-    </li>
+    <details className="mt-4 text-sm">
+      <summary className="cursor-pointer text-primary-text">Funções incluídas ({included.length})</summary>
+      <ul className="mt-2 space-y-1 pl-5">
+        {included.map((fn) => <li key={fn.key}>{fn.label}</li>)}
+      </ul>
+    </details>
   );
 }
 
@@ -95,7 +96,7 @@ export function PlanCards({
   usePlanPriceVersion(plans);
   // A linha de selo só existe se algum card tiver selo (plano atual ou destaque), para manter os cards alinhados.
   const anyBadge = plans.some(
-    (p) => !!p.highlightTag || (currentCode === p.code && (!currentCycle || currentCycle === cycle)),
+    (p) => (currentCode === p.code && (!currentCycle || currentCycle === cycle)),
   );
   return (
     <div className={planCardsGrid}>
@@ -108,7 +109,7 @@ export function PlanCards({
             <PlanCard
               className={cn(
                 'h-full gap-5 transition-shadow motion-reduce:transition-none',
-                (current || p.highlightTag) && 'ring-2 ring-primary/50',
+                current && 'ring-2 ring-primary/50',
               )}
             >
               <CardHeader className="gap-3">
@@ -119,15 +120,11 @@ export function PlanCards({
                         <Icon name="check-circle" />
                         Plano atual
                       </Badge>
-                    ) : p.highlightTag ? (
-                      <Badge tone="info" className="h-auto max-w-full whitespace-normal">
-                        {p.highlightTag}
-                      </Badge>
                     ) : null}
                   </div>
                 )}
                 <div>
-                  <h3 className="m-0 font-heading text-xl font-normal">{p.name}</h3>
+                  <h3 className="m-0 font-heading text-xl">{p.name}</h3>
                   <p className="mt-1 min-h-10 text-sm leading-5 text-muted-foreground">
                     {p.audience || 'Para organizar a rotina do seu escritório.'}
                   </p>
@@ -170,13 +167,7 @@ export function PlanCards({
                     Incluído no plano
                   </p>
                   <ul className="m-0 flex list-none flex-col gap-3 p-0 text-sm">
-                    {[
-                      ...limitLines(p),
-                      ...(p.description ?? '')
-                        .split('\n')
-                        .map((l) => l.trim())
-                        .filter((l) => !!l && !(AI_FUNCTION && planIncludes(p.features, AI_FUNCTION) && AI_LINE.test(l))),
-                    ].map((line, i) => (
+                    {planSummaryLines(p).map((line, i) => (
                       <li key={`${i}-${line}`} className="flex items-start gap-2.5 leading-5">
                         <Icon
                           name="check"
@@ -187,8 +178,8 @@ export function PlanCards({
                         <span>{line}</span>
                       </li>
                     ))}
-                    <PlanAiLine features={p.features} />
                   </ul>
+                  <IncludedFunctions plan={p} />
                 </div>
                 {p.addons.length > 0 && (
                   <p className="mt-auto border-t pt-4 text-xs leading-5 text-muted-foreground">

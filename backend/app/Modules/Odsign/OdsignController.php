@@ -16,13 +16,13 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 
 /**
  * ODSign no escritório: conexão da conta pelo "Conectar com ODSign" (administradores) e envelopes (todos os membros).
- * A funcionalidade `odsign` (Super Admin › Funcionalidades) desliga o módulo para um escritório ou para todos.
+ * O plano do escritório determina o acesso a ODSign.
  */
 class OdsignController extends Controller
 {
     public function __construct(private OdsignConnectionService $connections, private OdsignEnvelopesService $envelopes) {}
 
-    /** Mesma resolução de /auth/me (FeatureAccess): exceção do escritório; sem ela, a chave global e o plano. */
+    /** Disponibilidade do módulo no plano do escritório. */
     private function ensureEnabled(): void
     {
         if (! FeatureAccess::enabled('odsign', Ctx::tenantId())) {

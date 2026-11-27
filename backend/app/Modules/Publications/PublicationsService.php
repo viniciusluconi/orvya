@@ -7,6 +7,7 @@ use App\Core\Database\Cuid;
 use App\Core\Database\Db;
 use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
+use App\Core\Services\FeatureAccess;
 use App\Core\Shared\Dates;
 use App\Core\Shared\Matters;
 use App\Core\Shared\Permissions;
@@ -356,6 +357,9 @@ class PublicationsService
             if ($ok !== count($responsibleIds)) {
                 throw Errors::field('createActivities', 'Responsável não encontrado no escritório.');
             }
+        }
+        if (Js::truthy($b['workflowId'])) {
+            FeatureAccess::require('workflows', $tenantId);
         }
         $workflow = Js::truthy($b['workflowId']) ? Workflow::query()->where('id', $b['workflowId'])->with(['steps' => static fn ($q) => $q->orderBy('position')])->first() : null;
         if (Js::truthy($b['workflowId']) && ! $workflow) {

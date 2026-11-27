@@ -7,6 +7,7 @@ import { api, ApiError } from '@/lib/api';
 import { PlanFormDrawer } from './PlanFormDrawer';
 
 vi.mock('@/lib/auth', () => ({
+  ME_KEY: ['auth', 'me'],
   useMe: () => ({ user: { id: 'actor', platformRole: 'SUPER_ADMIN', platformAreas: [], isPrimarySuperAdmin: true }, memberships: [] }),
 }));
 

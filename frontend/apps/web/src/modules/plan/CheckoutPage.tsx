@@ -6,7 +6,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import type { z } from 'zod';
 import {
   BackLink,
-  Badge,
   Banner,
   Button,
   Card,
@@ -43,7 +42,7 @@ import { date, money } from '@/lib/format';
 import { applyApiErrors } from '@/lib/forms';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
-import { discountView, limitLines, priceView, type Cycle, type PlanCardData } from './PlanCards';
+import { discountView, IncludedFunctions, planSummaryLines, priceView, type Cycle, type PlanCardData } from './PlanCards';
 import { usePlans, useSubscription, type PlanInvoice, type SubscriptionView } from './shared';
 import { usePlanPriceVersion } from './usePlanPriceVersion';
 import { AbandonCheckoutModal } from './components/AbandonCheckout';
@@ -515,15 +514,7 @@ function Checkout({
     if (cycle === 'YEARLY' && totalNumber) lines.push(['Equivale a', `${formatBRL(totalNumber / 12)}/mês`]);
     if (vsMonthly > 0) lines.push(['Economia em relação ao mensal', `− ${formatBRL(vsMonthly)}`, 'success']);
   }
-  const featureLines = plan
-    ? [
-        ...limitLines(plan),
-        ...(plan.description ?? '')
-          .split('\n')
-          .map((line) => line.trim())
-          .filter(Boolean),
-      ]
-    : [];
+  const featureLines = plan ? planSummaryLines(plan) : [];
   // Depois do pagamento o resumo vira comprovante: fica com os valores da contratação, sem nova cotação.
   const quoted = registered || (!!quote.data && quote.data.cycle === cycle && !quote.isError && !refusedCoupon);
   if (quoted && !paid) snapshot.current = { lines, total };
@@ -583,12 +574,7 @@ function Checkout({
           <div>
             <p className="m-0 text-xs font-normal text-muted-foreground">Resumo do pedido</p>
             <div className="mt-3 flex items-start justify-between gap-3">
-              <h2 className="m-0 font-heading text-lg font-normal leading-6">Plano {planName}</h2>
-              {plan?.highlightTag && (
-                <Badge tone="info" className="h-auto max-w-[50%] whitespace-normal">
-                  {plan.highlightTag}
-                </Badge>
-              )}
+              <h2 className="m-0 font-heading text-lg leading-6">Plano {planName}</h2>
             </div>
             {plan?.audience && <p className="m-0 mt-1 text-sm leading-5 text-muted-foreground">{plan.audience}</p>}
           </div>
@@ -643,6 +629,7 @@ function Checkout({
               ))}
             </ul>
           )}
+          {plan && <IncludedFunctions plan={plan} />}
           <p className="m-0 flex items-start gap-2 border-t pt-5 text-xs leading-5 text-muted-foreground">
             <Icon name="shield-check" size="xs" className="mt-0.5 shrink-0" />
             {view.tenant.status === 'TRIAL' && !paid
@@ -887,7 +874,7 @@ function BillingDetails({
         title="Dados de cobrança"
         action={
           !locked && (
-            <Button variant="ghost" icon={<Icon name="pencil" />} onClick={onEdit}>
+            <Button variant="ghost" icon={<Icon name="pen-to-square" />} onClick={onEdit}>
               Alterar
             </Button>
           )
@@ -1022,9 +1009,9 @@ function PaymentSuccess({ planName, kind }: { planName: string; kind: 'CARD' | '
     <Card>
       <div role="status" aria-live="polite" className="flex flex-col items-center gap-3 py-6 text-center">
         <span className="flex size-14 items-center justify-center rounded-full bg-success-soft text-success">
-          <Icon name="check-circle" size="xl" filled />
+          <Icon name="check-circle" size="xl" />
         </span>
-        <h2 className="m-0 font-heading text-2xl font-normal">
+        <h2 className="m-0 font-heading text-2xl">
           {kind === 'FREE' ? 'Plano ativado' : kind === 'CARD' ? 'Pagamento aprovado' : 'Pagamento confirmado'}
         </h2>
         <p className="m-0 max-w-md text-sm leading-6 text-muted-foreground">

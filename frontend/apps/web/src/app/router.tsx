@@ -2,7 +2,7 @@ import { NavigationCoordinator } from './NavigationCoordinator';
 import { RecoveryBoundary } from '@/components/RecoveryBoundary';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { createBrowserRouter, Navigate, Outlet, useLocation, type RouteObject } from 'react-router-dom';
-import { Banner, Button, ErrorState, PageLoading, useToast } from '@orvya/ui';
+import { Banner, Button, EmptyState, ErrorState, PageLoading, useToast } from '@orvya/ui';
 import { errorMessage } from '@/lib/api';
 import { hasPlatformArea, platformAreasAnyForPage, platformAreasForPage, platformHome } from '@orvya/shared';
 import { AuthProvider, sessionExpired, useMe, useSignOut } from '@/lib/auth';
@@ -126,18 +126,32 @@ function RequirePlatform() {
   const me = useMe();
   const loc = useLocation();
   if (me.user.platformRole === 'NONE' || me.impersonation) return <NotFoundPage />;
-  const anyOf = platformAreasAnyForPage(loc.pathname);
-  if (!platformAreasForPage(loc.pathname).every((area) => hasPlatformArea(me.user, area)) || (anyOf && !anyOf.some((area) => hasPlatformArea(me.user, area)))) {
+  const page = loc.pathname.replace(/\/$/, '') === '/superadmin/features' && new URLSearchParams(loc.search).get('tab') === 'reviews'
+    ? '/superadmin/reviews'
+    : loc.pathname;
+  const anyOf = platformAreasAnyForPage(page);
+  if (!platformAreasForPage(page).every((area) => hasPlatformArea(me.user, area)) || (anyOf && !anyOf.some((area) => hasPlatformArea(me.user, area)))) {
     if (loc.pathname.replace(/\/$/, '') === '/superadmin') return <Navigate to={platformHome(me.user)} replace />;
     return <NotFoundPage />;
   }
   return <SuperAdminShell />;
 }
 
+function PlanModule({ name }: { name: string }) {
+  const me = useMe();
+  return me.features[name] === false
+    ? <EmptyState illustration="lock" title="Função fora do plano" description="Esta função não está incluída no plano do escritório." />
+    : <Outlet />;
+}
+
 const appRoutes: RouteObject[] = [
   { index: true, element: <Navigate to="workspace" replace /> },
-  ...workspace, ...calendar, ...workflows, ...contacts, ...consultations, ...matters, ...lawsuitSearch, ...publications,
-  ...calculations, ...reports, ...financial, ...charges, ...billing, ...documents, ...dashboards, ...alerts, ...support, ...admin, ...profile, ...plan, ...search, ...integrations, ...odsign,
+  { element: <PlanModule name="workflows" />, children: workflows },
+  { element: <PlanModule name="publications" />, children: publications },
+  { element: <PlanModule name="calculations" />, children: calculations },
+  { element: <PlanModule name="reports" />, children: reports },
+  { element: <PlanModule name="lawsuitSearch" />, children: lawsuitSearch },
+  ...workspace, ...calendar, ...contacts, ...consultations, ...matters, ...financial, ...charges, ...billing, ...documents, ...dashboards, ...alerts, ...support, ...admin, ...profile, ...plan, ...search, ...integrations, ...odsign,
   { path: '*', element: <NotFoundPage /> },
 ];
 

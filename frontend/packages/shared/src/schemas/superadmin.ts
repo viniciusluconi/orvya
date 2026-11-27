@@ -148,7 +148,6 @@ export const planInputSchema = z.object({
   name: z.string().trim().min(2, 'Informe o nome.').max(60),
   description: optText(500),
   audience: optText(120),
-  highlightTag: optText(40),
   isPublic: z.boolean().default(true),
   isActive: z.boolean().default(true),
   trialDays: z.coerce.number().int().min(0).max(365).default(10),
@@ -164,13 +163,6 @@ export const planUpdateSchema = partialObject(planInputSchema).extend({ applyPri
 export const planDuplicateSchema = z.object({ code: z.string().trim().regex(/^[A-Z0-9_]{2,32}$/, 'Use 2 a 32 caracteres: A–Z, 0–9 e _.').optional(), name: z.string().trim().min(2).max(60) });
 export const planReorderSchema = z.object({ ids: z.array(z.string()).min(1) });
 
-export const featureFlagCreateSchema = z.object({
-  key: z.string().trim().regex(/^[a-zA-Z0-9]+(\.[a-zA-Z0-9_]+)*$/, 'Chave inválida (ex.: modulo.recurso).'),
-  description: optText(200),
-  enabledGlobal: z.boolean().default(false),
-});
-export const featureFlagUpdateSchema = z.object({ description: optText(200), enabledGlobal: z.boolean().optional() });
-export const featureFlagOverrideSchema = z.object({ enabled: z.boolean().nullable() });
 
 export const settingValueSchema = z.object({ value: z.any() });
 export const smtpSettingsSchema = z.object({

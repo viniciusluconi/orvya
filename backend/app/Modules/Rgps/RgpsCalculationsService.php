@@ -76,10 +76,8 @@ class RgpsCalculationsService
 
         return [
             'active' => $active,
-            'tables' => $this->fabrica->enabled(),
-            'message' => $active ? null : ($this->fabrica->enabled()
-                ? 'A integração com a Fábrica de Cálculos está sem chave de API. Avise o administrador da plataforma.'
-                : 'A integração com a Fábrica de Cálculos ainda não foi ligada pela plataforma. As utilidades que funcionam no Orvya continuam disponíveis.'),
+            'tables' => true,
+            'message' => $active ? null : 'A integração com a Fábrica de Cálculos está sem chave de API. Avise o administrador da plataforma.',
         ];
     }
 
@@ -501,6 +499,9 @@ class RgpsCalculationsService
         }
         RgpsCalculation::query()->where('id', $id)->where('runToken', $token)->update(['status' => 'RUNNING']);
         try {
+            if (! FeatureAccess::enabled('calculations', $row->tenantId) || ! FeatureAccess::enabled(RgpsCatalog::FEATURE, $row->tenantId)) {
+                throw new FabricaException('O plano do escritório não inclui os cálculos previdenciários.', 'auth');
+            }
             $out = $this->execute($row);
             $pdfs = $this->storePdfs($row, $out['pdfs']);
         } catch (FabricaException $e) {

@@ -46,7 +46,6 @@ final class Schemas
             'name' => Z::string()->trim()->min(2, 'Informe o nome.')->max(60),
             'description' => self::optText(500),
             'audience' => self::optText(120),
-            'highlightTag' => self::optText(40),
             'isPublic' => Z::boolean()->default(true),
             'isActive' => Z::boolean()->default(true),
             'trialDays' => Z::coerceNumber()->int()->min(0)->max(365)->default(10),

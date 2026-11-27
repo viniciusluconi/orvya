@@ -11,19 +11,17 @@ use App\Models\AiAnalysis;
 use App\Models\AuditLog;
 use App\Models\Contact;
 use App\Models\Document;
-use App\Models\FeatureFlag;
 use App\Models\Matter;
 use App\Models\MatterParty;
 use App\Models\Membership;
 use App\Models\Movement;
 use App\Models\Publication;
 use App\Models\StakeholderRole;
-use App\Models\Tenant;
 use App\Models\User;
 use App\Modules\AiAnalysis\AiAnalysisContext;
 use App\Modules\AiAnalysis\AiAnalysisOpenAi;
-use App\Modules\AiAnalysis\AiAnalysisRunner;
 use App\Modules\AiAnalysis\AiAnalysisResults;
+use App\Modules\AiAnalysis\AiAnalysisRunner;
 use App\Modules\AiAnalysis\AiAnalysisSettings;
 use App\Modules\AiAnalysis\AiPrompts;
 use App\Modules\AiAnalysis\CaseLawCitations;
@@ -61,27 +59,10 @@ class AiAnalysisTest extends TestCase
 
     protected function tearDown(): void
     {
-        foreach ([$this->a, $this->b] as $t) {
-            $this->allow($t['tenant']->id, null);
-            $this->allow($t['tenant']->id, null, AiAnalysisSettings::OPENAI_FEATURE);
-        }
         app(SettingsService::class)->remove(AiAnalysisSettings::SETTING);
         app(SettingsService::class)->remove(OpenAiService::SETTING);
         ScriptedRunner::reset();
         parent::tearDown();
-    }
-
-    /** Exceção do escritório na chave `aiAnalysis` ou em outra (as chaves globais nascem desligadas pela migração). */
-    private function allow(string $tenantId, ?bool $enabled, string $key = 'aiAnalysis'): void
-    {
-        $flag = FeatureFlag::admin()->find($key);
-        $overrides = is_array($flag?->tenantOverrides) ? $flag->tenantOverrides : [];
-        if ($enabled === null) {
-            unset($overrides[$tenantId]);
-        } else {
-            $overrides[$tenantId] = $enabled;
-        }
-        FeatureFlag::admin()->updateOrInsert(['key' => $key], ['enabledGlobal' => (bool) ($flag?->enabledGlobal ?? false), 'tenantOverrides' => json_encode($overrides ?: new \stdClass), 'updatedAt' => Carbon::now()]);
     }
 
     /** Análise ligada no Orvya, liberada e ligada no escritório. */
@@ -89,8 +70,7 @@ class AiAnalysisTest extends TestCase
     {
         app(SettingsService::class)->set(AiAnalysisSettings::SETTING, ['enabled' => true] + $settings);
         app(SettingsService::class)->invalidate(AiAnalysisSettings::SETTING);
-        $this->allow($t['tenant']->id, true);
-        Tenant::admin()->where('id', $t['tenant']->id)->update(['aiAnalysisEnabled' => true]);
+        $this->setPlanFunctions($t['tenant']->id, ['aiCredits' => false]);
     }
 
     /** Pede a análise e devolve a resposta e o job enfileirado (Queue::fake). @return array{0: array<string, mixed>, 1: ?HandlerJob} */
@@ -147,36 +127,14 @@ class AiAnalysisTest extends TestCase
         ], $overrides));
     }
 
-    public function test_nasce_desligada_em_tres_niveis(): void
+    public function test_analise_disponivel_pelo_plano_com_provedor_configurado(): void
     {
-        $p = $this->publication($this->a);
-        $me = $this->a['client']->get('/auth/me')->assertOk();
-        $this->assertFalse($me->json('features.aiAnalysis'));
-        $this->assertFalse($me->json('features.aiAnalysisSetup'));
-        $this->a['client']->post('/ai-analyses', ['kind' => 'PUBLICATION', 'id' => $p->id])->assertStatus(403)->assertJsonPath('error.code', 'FEATURE_DISABLED');
-
-        // Ligada no Orvya, mas sem a funcionalidade liberada: continua escondida.
-        app(SettingsService::class)->set(AiAnalysisSettings::SETTING, ['enabled' => true]);
-        app(SettingsService::class)->invalidate(AiAnalysisSettings::SETTING);
-        $this->assertFalse($this->a['client']->get('/auth/me')->json('features.aiAnalysisSetup'));
-
-        // Liberada: o administrador vê o interruptor, mas as telas só aparecem depois que ele liga.
-        $this->allow($this->a['tenant']->id, true);
-        $me = $this->a['client']->get('/auth/me');
-        $this->assertTrue($me->json('features.aiAnalysisSetup'));
-        $this->assertFalse($me->json('features.aiAnalysis'));
-        $this->a['client']->post('/ai-analyses', ['kind' => 'PUBLICATION', 'id' => $p->id])->assertStatus(403)->assertJsonPath('error.code', 'AI_ANALYSIS_OFF');
-        $this->assertSame(['offered' => true, 'enabled' => false, 'canManage' => true, 'providers' => ['Anthropic']], $this->a['client']->get('/office/ai-analysis')->json());
-
-        $member = $this->addMember($this->a['tenant']->id, 'AUTONOMOUS_LAWYER');
-        $member['client']->put('/office/ai-analysis', ['enabled' => true])->assertStatus(403);
-        $this->a['client']->put('/office/ai-analysis', ['enabled' => true])->assertOk()->assertJsonPath('enabled', true);
-        $this->assertTrue($this->a['client']->get('/auth/me')->json('features.aiAnalysis'));
-        $this->assertTrue(AuditLog::admin()->where('tenantId', $this->a['tenant']->id)->where('action', 'office.aiAnalysis.update')->exists());
-
-        // O outro escritório segue sem a funcionalidade.
-        $this->assertFalse($this->b['client']->get('/auth/me')->json('features.aiAnalysisSetup'));
-        $this->b['client']->put('/office/ai-analysis', ['enabled' => true])->assertStatus(403)->assertJsonPath('error.code', 'FEATURE_DISABLED');
+        $this->a['client']->get('/auth/me')->assertOk()->assertJsonPath('features.aiAnalysis', true);
+        $this->setPlanFunctions($this->b['tenant']->id, ['aiAnalysis' => false]);
+        $this->b['client']->get('/auth/me')->assertOk()->assertJsonPath('features.aiAnalysis', false);
+        $p = $this->publication($this->b);
+        $this->b['client']->post('/ai-analyses', ['kind' => 'PUBLICATION', 'id' => $p->id])->assertStatus(403)->assertJsonPath('error.code', 'FEATURE_DISABLED');
+        $this->a['client']->put('/office/ai-analysis', ['enabled' => false])->assertNotFound();
 
         // Sem a chave da Anthropic, nada aparece (a assinatura do Claude Code não atende escritórios).
         $this->app->instance(AnthropicService::class, new OfflineAnthropic(key: null));
@@ -416,7 +374,7 @@ class AiAnalysisTest extends TestCase
     {
         $ops = $this->createSuperAdmin('SUPER_ADMIN', ['OPERATIONS']);
         $view = $ops['client']->get('/superadmin/ai-analysis')->assertOk()->json();
-        $this->assertFalse($view['settings']['enabled']);
+        $this->assertTrue($view['settings']['enabled']);
         $this->assertSame(['model' => 'claude-opus-5-5', 'effort' => 'low'], $view['settings']['tasks']['PUBLICATION']);
         $this->assertSame(['PUBLICATION', 'MATTER_SUMMARY', 'MOVEMENT_CLIENT', 'DOCUMENT', 'DRAFT', 'DOCUMENT_REVIEW', 'CASE_LAW'], array_column($view['tasks'], 'key'));
         $this->assertSame(['model' => 'claude-opus-5-5', 'effort' => 'high'], $view['settings']['tasks']['DRAFT']);
@@ -428,12 +386,12 @@ class AiAnalysisTest extends TestCase
         $this->assertSame(['anthropic', 'openai'], array_column($view['providers'], 'id'));
         $this->assertSame('openai', collect($view['models'])->firstWhere('id', 'gpt-6.2-sol')['provider']);
         $this->assertSame([], $view['status']['warnings']);
-        $ops['client']->put('/superadmin/integrations/ai-offices/enabled', ['enabled' => true])->assertOk()->assertJsonPath('settings.enabled', true);
+        $ops['client']->put('/superadmin/integrations/ai-offices/enabled', ['enabled' => true])->assertNotFound();
         $this->assertTrue(AuditLog::admin()->where('action', 'aiAnalysis.settings.update')->exists());
 
         $item = collect($ops['client']->get('/superadmin/integrations/overview')->json('items'))->firstWhere('key', 'ai-offices');
         $this->assertSame(['active', 'Ligada'], [$item['state'], $item['stateLabel']]);
-        $this->assertSame(['enabled' => true], $item['toggle']);
+        $this->assertNull($item['toggle']);
 
         $this->createSuperAdmin('SUPER_ADMIN', ['CLIENTS'])['client']->get('/superadmin/ai-analysis')->assertStatus(403);
         $this->a['client']->get('/superadmin/ai-analysis')->assertStatus(404);
@@ -461,7 +419,6 @@ class AiAnalysisTest extends TestCase
             ->assertJsonPath('settings.tasks.PUBLICATION', ['model' => 'gpt-6.1-terra', 'effort' => 'low']);
         $status = $ops['client']->get('/superadmin/ai-analysis')->json('status');
         $this->assertSame(['PUBLICATION'], $status['openai']['tasks']);
-        $this->assertSame('none', $status['openai']['feature']);
         $this->assertNotSame([], $status['warnings'], 'avisa que a tarefa usa o Claude até liberar');
         $this->assertTrue($status['ready'], 'a OpenAI não liberada não impede a análise');
 
@@ -473,7 +430,7 @@ class AiAnalysisTest extends TestCase
         $this->assertSame(['Anthropic'], $this->a['client']->get('/office/ai-analysis')->json('providers'));
 
         // Liberada para o escritório, mas a integração está sem chave: continua pelo Claude.
-        $this->allow($this->a['tenant']->id, true, AiAnalysisSettings::OPENAI_FEATURE);
+        $this->setPlanFunctions($this->a['tenant']->id, ['aiCredits' => false, 'aiAnalysisOpenAi' => true]);
         $pB = $this->publication($this->a, ['content' => '<p>Intime-se a parte autora para emendar a inicial em 15 dias.</p>']);
         [$again] = $this->request($this->a, 'PUBLICATION', $pB->id);
         $this->assertSame('claude-opus-5-5', AiAnalysis::admin()->find($again['id'])->model);
@@ -481,6 +438,7 @@ class AiAnalysisTest extends TestCase
         // Liberada e com a integração pronta: a tarefa vai pela Responses API, no mesmo contrato da Anthropic.
         $this->openAiReady();
         $this->assertSame(['Anthropic', 'OpenAI'], $this->a['client']->get('/office/ai-analysis')->json('providers'));
+        $this->setPlanFunctions($this->b['tenant']->id, ['aiAnalysisOpenAi' => false]);
         $this->assertSame(['Anthropic'], app(AiAnalysisSettings::class)->providersFor($this->b['tenant']->id), 'o outro escritório não foi liberado');
         $p2 = $this->publication($this->a, ['content' => '<p>Intime-se a parte autora para, no prazo de 15 dias, apresentar réplica.</p>']);
         [$queued, $job] = $this->request($this->a, 'PUBLICATION', $p2->id);

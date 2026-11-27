@@ -4,6 +4,7 @@ namespace App\Modules\Financial;
 
 use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\RequireOffice;
+use App\Core\Http\Attributes\RequirePlanFunction;
 use App\Core\Http\Controller;
 use App\Core\Http\UploadFile;
 use Illuminate\Http\Request;
@@ -94,11 +95,13 @@ class FinancialEntriesController extends Controller
         $this->entries->deleteTransfer($id);
     }
 
+    #[RequirePlanFunction('financial')]
     public function cashflow()
     {
         return $this->cashFlow->compute($this->query(Schemas::cashFlowQuery()));
     }
 
+    #[RequirePlanFunction('financial')]
     public function exportCashflow()
     {
         return $this->cashFlow->export($this->query(Schemas::cashFlowQuery()));

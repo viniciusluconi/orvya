@@ -2,10 +2,12 @@
 
 namespace App\Modules\Reports;
 
+use App\Core\Http\Attributes\RequirePlanFunction;
 use App\Core\Http\Controller;
 use App\Core\Http\Http;
 
 /** Central de relatórios (reports.controller.ts). */
+#[RequirePlanFunction('reports')]
 class ReportsController extends Controller
 {
     public function __construct(private ReportsService $reports) {}

@@ -10,6 +10,8 @@ use App\Core\Errors\Errors;
 use App\Core\Jobs\JobHandle;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\AuditService;
+use App\Core\Services\FeatureAccess;
+use App\Core\Shared\CourtCodes;
 use App\Core\Shared\CourtHearings;
 use App\Core\Shared\CourtNames;
 use App\Core\Shared\Matters;
@@ -336,7 +338,7 @@ class MonitorsService
                         'instance' => $item['instance'] ?? null,
                     ]);
 
-                    return [...$item, 'courtBranch' => $court ?? '', 'courtForum' => '', 'resultIndex' => $resultOffset + $index, 'cnjFormatted' => Validators::formatCnj($item['cnjNumber']), 'importedMatterId' => $visible ? $mid : null, 'importedMatterTitle' => $visible ? $matterBy[$mid] : null];
+                    return [...$item, 'courtCode' => CourtCodes::normalize(is_string($item['courtCode'] ?? null) ? $item['courtCode'] : null), 'courtBranch' => $court ?? '', 'courtForum' => '', 'resultIndex' => $resultOffset + $index, 'cnjFormatted' => Validators::formatCnj($item['cnjNumber']), 'importedMatterId' => $visible ? $mid : null, 'importedMatterTitle' => $visible ? $matterBy[$mid] : null];
                 }, array_slice($results, $resultOffset, $resultPage), array_keys(array_slice($results, $resultOffset, $resultPage))) : [],
             ];
         }, $parsed)];
@@ -615,6 +617,10 @@ class MonitorsService
 
     private function runAutoImport(array $data, JobHandle $job): array
     {
+        if (! FeatureAccess::enabled('lawsuitSearch', Ctx::tenantId())) {
+            return ['skipped' => true];
+        }
+
         $attempt = $data['attempt'] ?? 0;
         $row = LawsuitMonitor::query()->where('id', $data['id'])->where('autoImport', true)->whereNull('pausedAt')->where('searchAttempt', $attempt)->first();
         if (! $row) {
@@ -971,6 +977,10 @@ class MonitorsService
 
     public function runSearch(string $id, int $attempt, ?JobHandle $job = null): array
     {
+        if (! FeatureAccess::enabled('lawsuitSearch', Ctx::tenantId())) {
+            return ['skipped' => true];
+        }
+
         $active = static fn ($q) => $q->where('id', $id)->where('searchAttempt', $attempt)->whereNull('pausedAt');
         $row = LawsuitMonitor::query()->where($active)->whereIn('status', self::PENDING)->first();
         if (! $row) {
@@ -1318,6 +1328,10 @@ class MonitorsService
 
     private function runImportBatch(array $data, JobHandle $job): array
     {
+        if (! FeatureAccess::enabled('lawsuitSearch', Ctx::tenantId())) {
+            return ['skipped' => true];
+        }
+
         $id = (string) ($data['id'] ?? '');
         $indexes = is_array($data['indexes'] ?? null) ? array_values(array_filter($data['indexes'], is_int(...))) : [];
         $total = count($indexes);
@@ -1407,6 +1421,9 @@ class MonitorsService
             }
             Ctx::runAsTenant($tenant->id, function () use ($tenant, $apply, $now, $resetAt, $activeIds, &$result) {
                 if ($apply) {
+                    if (! FeatureAccess::enabled('lawsuitSearch', $tenant->id)) {
+                        return;
+                    }
                     $this->limits->monitoringQuota($tenant->id);
                 }
                 $rows = ProcessMonitoring::query()->where('requested', true)->where('suspended', false)->get();
@@ -1475,6 +1492,9 @@ class MonitorsService
             }
             try {
                 Ctx::runAsTenant($tenant->id, function () use ($tenant, &$batches) {
+                    if (! FeatureAccess::enabled('lawsuitSearch', $tenant->id)) {
+                        return;
+                    }
                     $this->limits->monitoringQuota($tenant->id);
                     $rows = ProcessMonitoring::query()->where('requested', true)->where('suspended', false)->where('nextAttemptAt', '<=', Carbon::now())
                         ->orderBy('nextAttemptAt')->orderBy('id')->limit(100)->pluck('id')->all();
@@ -1517,7 +1537,7 @@ class MonitorsService
     {
         $tenantId = Ctx::tenantId();
         $tenant = Tenant::admin()->where('id', $tenantId)->whereNull('deletedAt')->whereIn('status', ['ACTIVE', 'TRIAL'])->first(['id', 'status', 'trialEndsAt']);
-        if (! self::usableOffice($tenant)) {
+        if (! self::usableOffice($tenant) || ! FeatureAccess::enabled('lawsuitSearch', $tenantId)) {
             return ['skipped' => true];
         }
         $row = ProcessMonitoring::query()->where('id', $id)->where('requested', true)->where('suspended', false)->where('nextAttemptAt', '<=', Carbon::now())->first();

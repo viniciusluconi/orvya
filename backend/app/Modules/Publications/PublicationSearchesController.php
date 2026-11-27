@@ -4,10 +4,12 @@ namespace App\Modules\Publications;
 
 use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\RequireOffice;
+use App\Core\Http\Attributes\RequirePlanFunction;
 use App\Core\Http\Controller;
 
 /** Pesquisas em diários oficiais (Admin › Publicações). */
 #[RequireOffice('publications.access')]
+#[RequirePlanFunction('publications')]
 class PublicationSearchesController extends Controller
 {
     public function __construct(private PublicationsService $svc) {}

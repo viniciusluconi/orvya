@@ -92,6 +92,7 @@ class RgpsToolsService
             return ['ok' => false, 'error' => 'Leitura inválida.'];
         }
         try {
+            $this->calculations->assertAccess();
             $bytes = $this->storage->getBuffer($key);
             $envelope = $this->client->upload($def['path'], $bytes, (string) ($data['name'] ?? 'arquivo'), (string) ($data['mime'] ?? 'application/octet-stream'));
         } catch (FabricaException $e) {
@@ -164,9 +165,6 @@ class RgpsToolsService
     public function table(string $table, array $q): array
     {
         $this->calculations->assertAccess();
-        if (! $this->fabrica->enabled()) {
-            throw Errors::rule('RGPS_INTEGRATION_OFF', 'As tabelas de reajuste vêm da Fábrica de Cálculos, e a integração não está ligada.');
-        }
         $query = array_filter(['competenciaInicial' => $q['competenciaInicial'] ?? null, 'competenciaFinal' => $q['competenciaFinal'] ?? null]);
         $envelope = $this->cached("rgps:tabela:{$table}:".sha1((string) json_encode($query)), 12 * 3600, fn () => $this->client->get(RgpsCatalog::TABLES[$table], $query, false));
 

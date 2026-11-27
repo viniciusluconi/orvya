@@ -247,25 +247,6 @@ final class Schemas
         return Z::object(['role' => Z::enum(['SUPER_ADMIN', 'SUPPORT']), 'platformAreas' => self::platformAreas()->optional()]);
     }
 
-    public static function featureFlagCreate(): Schema
-    {
-        return Z::object([
-            'key' => Z::string()->trim()->regex('/^[a-zA-Z0-9]+(\.[a-zA-Z0-9_]+)*$/D', 'Chave inválida (ex.: modulo.recurso).'),
-            'description' => self::optText(200),
-            'enabledGlobal' => Z::boolean()->default(false),
-        ]);
-    }
-
-    public static function featureFlagUpdate(): Schema
-    {
-        return Z::object(['description' => self::optText(200), 'enabledGlobal' => Z::boolean()->optional()]);
-    }
-
-    public static function featureFlagOverride(): Schema
-    {
-        return Z::object(['enabled' => Z::boolean()->nullable()]);
-    }
-
     public static function settingValue(): Schema
     {
         return Z::object(['value' => Z::any()]);
@@ -317,7 +298,6 @@ final class Schemas
     public static function odsignSettings(): Schema
     {
         return Z::object([
-            'enabled' => Z::boolean(),
             'clientId' => Z::string()->trim()->max(64)->regex('/^[A-Za-z0-9]{20,64}$/D', 'Copie o client_id exibido pelo php artisan oauth:client do ODSign.'),
             'clientSecret' => Z::string()->trim()->max(200)->optional()->nullable()
                 ->refine(static fn ($v) => $v === null || $v === '' || str_starts_with($v, 'odcs_'), 'O client_secret do ODSign começa com "odcs_".'),

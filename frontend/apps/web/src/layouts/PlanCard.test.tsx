@@ -66,7 +66,7 @@ it('desenha o aviso com o ícone de atenção, a ação levando ao plano e o íc
   expect(card()!.dataset.tone).toBe('trial');
   expect(card()!.textContent).toContain('12 dias restantes do seu teste grátis');
   // No menu lateral, só ícones regulares (contorno), também no aviso do plano.
-  expect(card()!.querySelector('[data-icon="exclamation-triangle"]')?.hasAttribute('data-filled')).toBe(false);
+  expect(card()!.querySelector('[data-icon="exclamation-triangle"] svg path')).toBeTruthy();
   expect(within(card()!).getByRole('link', { name: 'Contratar' }).getAttribute('href')).toBe('/app/plan');
   expect(screen.getByRole('link', { name: '12 dias restantes do seu teste grátis. Contratar' }).getAttribute('href')).toBe('/app/plan');
   cleanup();

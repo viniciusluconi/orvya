@@ -8,7 +8,6 @@ use App\Core\Http\Attributes\RequirePlatform;
 use App\Core\Http\Attributes\RequirePlatformAreas;
 use App\Core\Http\Controller;
 use App\Core\Services\AuditService;
-use App\Core\Services\FeatureAccess;
 use App\Models\AiCreditMovement;
 use App\Models\Plan;
 use App\Models\Tenant;
@@ -90,7 +89,6 @@ class AiCreditsAdminController extends Controller
             'offices' => array_map(static fn (string $id, int $n) => ['tenantId' => $id, 'name' => $names[$id] ?? 'Escritório excluído', 'monthly' => $n], array_keys($s['offices']), array_values($s['offices'])),
             'stats' => $this->svc->stats(),
             'pageKinds' => AiCreditsSettings::PAGE_KINDS,
-            'featureGlobal' => FeatureAccess::enabled(AiCreditsService::FEATURE, null),
         ];
     }
 }

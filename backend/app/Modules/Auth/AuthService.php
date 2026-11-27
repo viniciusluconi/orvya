@@ -24,7 +24,6 @@ use App\Core\Support\MemberIdentity;
 use App\Core\Support\PasswordResetIssue;
 use App\Core\Support\Phone;
 use App\Core\Support\PreferenceView;
-use App\Models\FeatureFlag;
 use App\Models\InstallationState;
 use App\Models\Membership;
 use App\Models\PasswordResetToken;
@@ -92,8 +91,6 @@ class AuthService
 
     /** Tentativas por código (cadastro e recuperação de senha). */
     private const MAX_CODE_ATTEMPTS = 5;
-
-    private const DEFAULT_APP_VERSION = '1.0.2';
 
     /**
      * Hash descartável com os mesmos parâmetros: e-mail inexistente, conta sem senha e conta com senha fazem o mesmo
@@ -381,7 +378,6 @@ class AuthService
         $memberships = $restricted ? collect() : Membership::admin()->where('userId', $c->userId)->where('status', 'ACTIVE')->where('isCustomerPortal', false)
             ->whereHas('tenant', static fn ($q) => $q->whereNull('deletedAt'))->with('tenant:id,name,status')->get();
         $office = $c->tenantId ? Tenant::admin()->with('subscription.plan')->findOrFail($c->tenantId) : null;
-        $flags = FeatureFlag::admin()->get();
         $install = InstallationState::admin()->where('id', 1)->first(['firstSuperAdminId']);
         $appVersion = $this->settings->get(SettingsService::APP_VERSION_SETTING_KEY);
         $tenant = null;
@@ -404,30 +400,10 @@ class AuthService
                 ];
             $plan = $session?->kind === 'PORTAL' ? null : $this->limits->summaries([$office])[$office->id];
         }
-        // Exceção do escritório; sem ela, a chave global e o plano (FeatureAccess). Módulo sem chave cadastrada só sai
-        // quando o plano o tira: ausente, a SPA trata como ligado.
-        $planFeatures = (array) ($office?->subscription?->plan?->features ?? []);
-        $features = [];
-        foreach ($flags as $flag) {
-            $features[$flag->key] = FeatureAccess::resolve($flag->key, $flag, $c->tenantId, $planFeatures);
-        }
-        foreach (FeatureAccess::PLAN_MODULES as $key) {
-            if (! array_key_exists($key, $features) && FeatureAccess::excludedByPlan($key, $planFeatures)) {
-                $features[$key] = false;
-            }
-        }
-        // ODSign: ligado sem chave cadastrada. A chave sai sempre, e a SPA só mostra o módulo quando ela vem `true`
-        // (uma API anterior ao módulo não a envia).
-        $features['odsign'] ??= true;
-        // Análise com IA (docs/modulos/analise-ia.md): `aiAnalysisSetup` quando o Orvya a oferece ao escritório (ligada e
-        // pronta em Super Admin › Integrações e com a funcionalidade), para o administrador ligá-la em Configurações ›
-        // Escritório; `aiAnalysis` quando, além disso, o escritório a ligou. A SPA só mostra as telas com `true`.
-        $offered = $office && ($session?->kind ?? 'APP') === 'APP' && app(AiAnalysisService::class)->offeredTo($office->id, $features['aiAnalysis'] ?? true);
-        $features['aiAnalysisSetup'] = $offered;
-        $features['aiAnalysis'] = $offered && (bool) $office->aiAnalysisEnabled;
-        // Créditos da análise com IA (docs/modulos/creditos-ia.md): só com a análise oferecida e a chave `aiCredits`
-        // (nasce desligada). Sem ela, a análise segue só com os tetos diários e a SPA não mostra saldo nem compra.
-        $features['aiCredits'] = $offered && ($features['aiCredits'] ?? false) === true;
+        $features = FeatureAccess::forPlan((array) ($office?->subscription?->plan?->features ?? []));
+        $offered = $office && ($session?->kind ?? 'APP') === 'APP' && app(AiAnalysisService::class)->offeredTo($office->id, $features['aiAnalysis']);
+        $features['aiAnalysisSetup'] = $features['aiAnalysis'] = $offered;
+        $features['aiCredits'] = $offered && $features['aiCredits'];
         // Atendimento do suporte do Orvya (Super Admin › Atendimento): a SPA só mostra o menu quando a chave vem `true`,
         // então uma API anterior ao módulo não exibe o item.
         if ($user->platformRole !== 'NONE') {
@@ -476,7 +452,7 @@ class AuthService
             'features' => $features === [] ? new stdClass : $features,
             // O token do feed é credencial permanente do usuário: não pode sair em sessão de impersonação.
             'preferences' => $preferences,
-            'appVersion' => is_array($appVersion) && isset($appVersion['version']) ? $appVersion['version'] : self::DEFAULT_APP_VERSION,
+            'appVersion' => is_array($appVersion) && isset($appVersion['version']) ? $appVersion['version'] : config('orvya.app_version'),
         ];
     }
 

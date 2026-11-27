@@ -77,6 +77,7 @@ class AuthTest extends TestCase
 
     public function test_me_segue_o_contrato_da_spa(): void
     {
+        config(['orvya.app_version' => '1.0.2']);
         ['agent' => $agent, 'user' => $user, 'tenant' => $tenant] = $this->escritorio();
         $tenant->update(['status' => 'TRIAL', 'trialEndsAt' => Carbon::now()->addDays(3)->addHour()]);
         $body = $agent->get('/auth/me')->assertOk()->json();

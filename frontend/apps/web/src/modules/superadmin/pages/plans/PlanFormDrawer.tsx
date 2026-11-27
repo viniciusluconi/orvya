@@ -10,6 +10,7 @@ import { ADDON_LABEL, ADDON_TYPES, planInputSchema, effectivePlanPromo } from '@
 import { api, ApiError } from '@/lib/api';
 import { money } from '@/lib/format';
 import { applyApiErrors } from '@/lib/forms';
+import { ME_KEY } from '@/lib/auth';
 import { ErrorCard, useOperationToast, useSaPerms, type OperationTracking } from '../../ui';
 import { annualInfo, type PlanAdmin } from '../../billing/shared';
 import { officePath } from '../../paths';
@@ -34,7 +35,6 @@ interface FormValues {
   name: string;
   description: string;
   audience: string;
-  highlightTag: string;
   isPublic: boolean;
   isActive: boolean;
   trialDays: string;
@@ -52,7 +52,7 @@ interface FormValues {
 }
 
 const EMPTY: FormValues = {
-  code: '', name: '', description: '', audience: '', highlightTag: '', isPublic: true, isActive: true, trialDays: '10', maxUsers: '1',
+  code: '', name: '', description: '', audience: '', isPublic: true, isActive: true, trialDays: '10', maxUsers: '1',
   monitoredLawsuits: '0', publicationNames: '0', features: {}, monthly: null, monthlyPromo: null,
   yearly: null, yearlyPromo: null, monthlyPromoUntil: '', yearlyPromoUntil: '', addons: [],
 };
@@ -65,7 +65,7 @@ function fromPlan(p: PlanAdmin): FormValues {
   const m = p.prices.find((x) => x.cycle === 'MONTHLY');
   const y = p.prices.find((x) => x.cycle === 'YEARLY');
   return {
-    code: p.code, name: p.name, description: p.description ?? '', audience: p.audience ?? '', highlightTag: p.highlightTag ?? '', isPublic: p.isPublic, isActive: p.isActive,
+    code: p.code, name: p.name, description: p.description ?? '', audience: p.audience ?? '', isPublic: p.isPublic, isActive: p.isActive,
     trialDays: String(p.trialDays), maxUsers: String(p.maxUsers),
     monitoredLawsuits: String(p.monitoredLawsuits), publicationNames: String(p.publicationNames),
     features: { ...(p.features ?? {}) }, monthly: m?.value ?? null, monthlyPromo: m?.promoValue ?? null, yearly: y?.value ?? null,
@@ -79,7 +79,7 @@ function toPayload(v: FormValues) {
     v.yearly !== null && v.yearly !== '' ? { cycle: 'YEARLY', value: v.yearly, promoValue: v.yearlyPromo || null, ...(v.yearlyPromoUntil ? { promoEndsAt: v.yearlyPromo ? promoEnd(v.yearlyPromoUntil) : null } : {}) } : null,
   ].filter((price) => price !== null);
   return {
-    code: v.code.trim().toUpperCase() || undefined, name: v.name, description: v.description || null, audience: v.audience || null, highlightTag: v.highlightTag || null,
+    code: v.code.trim().toUpperCase() || undefined, name: v.name, description: v.description || null, audience: v.audience || null,
     isPublic: v.isPublic, isActive: v.isActive, trialDays: v.trialDays, maxUsers: v.maxUsers,
     monitoredLawsuits: v.monitoredLawsuits, publicationNames: v.publicationNames,
     features: v.features, prices, addons: v.addons.map((a) => ({ ...a, unitPrice: a.unitPrice ?? '' })),
@@ -148,6 +148,8 @@ export function PlanFormDrawer({ planId, onClose, onCreated }: { planId: string;
       if (new Set(types).size !== types.length) throw new ApiError(422, 'VALIDATION_ERROR', 'Cada tipo de add-on só pode aparecer uma vez.', { fieldErrors: [{ path: 'addons', message: 'Tipo de add-on duplicado.' }] });
       if (isNew) return api.post<PlanAdmin>('/superadmin/plans', payload);
       const body: Record<string, unknown> = { ...payload, applyPriceToExisting };
+      const original = form.formState.defaultValues?.features ?? {};
+      body.features = Object.fromEntries(Object.entries(v.features).filter(([key, value]) => value !== original[key]));
       if (codeLocked) delete body.code;
       return api.patch<PlanAdmin>(`/superadmin/plans/${id}`, body);
     },
@@ -156,6 +158,7 @@ export function PlanFormDrawer({ planId, onClose, onCreated }: { planId: string;
       draft.commit();
       reset(fromPlan(p));
       toast.success(isNew ? 'Plano criado.' : 'Plano salvo.', { id });
+      void qc.invalidateQueries({ queryKey: ME_KEY });
       qc.invalidateQueries({ queryKey: ['sa', 'plans'] });
       if (p.reprice) {
         setSearchParams((previous) => { const next = new URLSearchParams(previous); next.set('reprice', p.reprice!.id); return next; }, { replace: true });
@@ -247,9 +250,6 @@ export function PlanFormDrawer({ planId, onClose, onCreated }: { planId: string;
               </Field>
               <Field label="Público-alvo" htmlFor="pl-aud">
                 <TextInput id="pl-aud" maxLength={120} disabled={ro} {...register('audience')} placeholder="Ex.: Para escritórios em crescimento" />
-              </Field>
-              <Field label="Selo de destaque" htmlFor="pl-tag" error={err('highlightTag')}>
-                <TextInput id="pl-tag" maxLength={40} disabled={ro} {...register('highlightTag')} placeholder="Ex.: Mais escolhido pelos escritórios" />
               </Field>
 </FormRow></Disclosure>
             <div className="row gap-7">

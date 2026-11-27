@@ -60,7 +60,7 @@ final class AiCreditsService
 
     public function __construct(private AiCreditsSettings $settings, private AuditService $audit) {}
 
-    /** A cobrança por créditos vale para o escritório (funcionalidade `aiCredits`, global ou por escritório). */
+    /** A cobrança por créditos vale para o escritório (função `aiCredits` no plano). */
     public static function active(?string $tenantId): bool
     {
         return $tenantId !== null && FeatureAccess::enabled(self::FEATURE, $tenantId);

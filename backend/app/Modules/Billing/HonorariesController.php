@@ -4,10 +4,12 @@ namespace App\Modules\Billing;
 
 use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\RequireOffice;
+use App\Core\Http\Attributes\RequirePlanFunction;
 use App\Core\Http\Controller;
 
 /** Honorários (billing.controller.ts). */
 #[RequireOffice('honoraries.access')]
+#[RequirePlanFunction('billing')]
 class HonorariesController extends Controller
 {
     public function __construct(private BillingService $billing) {}

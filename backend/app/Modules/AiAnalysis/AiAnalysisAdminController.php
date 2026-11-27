@@ -35,16 +35,6 @@ class AiAnalysisAdminController extends Controller
         return $this->payload();
     }
 
-    /** Interruptor da lista de integrações (o mesmo `enabled` dos ajustes). */
-    #[RequirePlatform('platform.ops.write')]
-    public function enabled()
-    {
-        $saved = $this->settings->save(['enabled' => $this->body(Schemas::enabled())['enabled']], Ctx::userId());
-        $this->audit->log(['action' => 'aiAnalysis.settings.update', 'entity' => 'GlobalSetting', 'entityId' => AiAnalysisSettings::SETTING, 'tenantId' => null, 'before' => ['enabled' => $saved['before']['enabled']], 'after' => ['enabled' => $saved['after']['enabled']]]);
-
-        return $this->payload();
-    }
-
     /** @return array<string, mixed> */
     private function payload(): array
     {

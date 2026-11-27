@@ -4,11 +4,13 @@ namespace App\Modules\Financial;
 
 use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\RequireOffice;
+use App\Core\Http\Attributes\RequirePlanFunction;
 use App\Core\Http\Controller;
 use App\Core\Shared\Schemas\Common;
 
 /** Central de cobrança e faturas (financial.controller.ts). */
 #[RequireOffice('financial.access')]
+#[RequirePlanFunction('financial')]
 class FinancialBillsController extends Controller
 {
     public function __construct(private BillsService $bills) {}

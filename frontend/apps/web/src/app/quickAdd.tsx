@@ -85,7 +85,7 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
     async (kind: QuickAddKind, context: QuickAddContext = {}) => {
       if (perms.readOnly) { toast.info('O escritório está em modo somente leitura.'); return; }
       if (['TASK', 'EVENT', 'DEADLINE', 'HEARING'].includes(kind) && !perms.canCreateActivity(kind as 'TASK' | 'EVENT' | 'DEADLINE' | 'HEARING')) return;
-      if (['HONORARY', 'HONORARY_SUCCESS', 'EXPENSE'].includes(kind) && !perms.can('honoraries.access')) return;
+      if (['HONORARY', 'HONORARY_SUCCESS', 'EXPENSE'].includes(kind) && (!perms.can('honoraries.access') || !perms.feature('billing'))) return;
       if (['FINANCIAL_IN', 'FINANCIAL_OUT', 'TRANSFER'].includes(kind) && !perms.can('financial.access')) return;
       const page = PAGES[kind];
       if (page) { navigate(page(context)); return; }

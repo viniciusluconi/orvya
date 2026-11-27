@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BackLink, Badge, Banner, Button, PageHeader, RowMenu, Skeleton, Tabs } from '@orvya/ui';
-import { LogIn, Pencil } from '@orvya/ui/icons';
+import { LogIn, SquarePen } from '@orvya/ui/icons';
 import { formatCpfCnpj, SUSPEND_REASON_LABEL } from '@orvya/shared';
 import { date, dateTime } from '@/lib/format';
 import { api } from '@/lib/api';
@@ -21,7 +21,6 @@ import { BillingTab } from '../tenant/BillingTab';
 import { LimitsTab } from '../tenant/LimitsTab';
 import { IntegrationsTab } from '../tenant/IntegrationsTab';
 import { ExportsTab } from '../tenant/ExportsTab';
-import { OfficeFeaturesCard } from './OfficeFeaturesCard';
 
 const TABS: readonly OfficeTab[] = ['overview', 'members', 'plan', 'billing', 'integrations', 'activity', 'exports'];
 const MODALS: TenantModal[] = ['edit', 'changePlan', 'trial', 'suspend', 'reactivate', 'cancel', 'transfer', 'revokeSessions', 'export', 'delete', 'restore'];
@@ -102,7 +101,7 @@ export default function OfficeDetailPage() {
             : undefined}
         actions={<>
           {!deleted && perms.canClients && <Button variant="outline" icon={<LogIn />} onClick={() => setImpersonate(true)}>Acessar para atendimento</Button>}
-          {!a.edit.hidden && <Button variant="outline" icon={<Pencil />} disabled={a.edit.disabled} onClick={() => setModal('edit')}>Editar</Button>}
+          {!a.edit.hidden && <Button variant="outline" icon={<SquarePen />} disabled={a.edit.disabled} onClick={() => setModal('edit')}>Editar</Button>}
           {!a.trial.hidden && !a.trial.disabled && <Button variant="outline" onClick={() => setModal('trial')}>{trialActionLabel(t)}</Button>}
           {perms.canBilling && !deleted && s?.status === 'TRIAL' && <Button onClick={() => setCheckout(true)}>Enviar contratação</Button>}
           {(perms.canWrite || perms.canBilling) && <RowMenu items={menu} label="Mais ações" />}
@@ -125,12 +124,7 @@ export default function OfficeDetailPage() {
       />
       {tab === 'overview' && <OverviewTab t={t} onEdit={() => setModal('edit')} />}
       {tab === 'members' && <MembersTab t={t} />}
-      {tab === 'plan' && (
-        <div className="space-y-6">
-          <LimitsTab t={t} onAdjust={() => setLimits(true)} />
-          <OfficeFeaturesCard tenantId={t.id} />
-        </div>
-      )}
+      {tab === 'plan' && <LimitsTab t={t} onAdjust={() => setLimits(true)} />}
       {tab === 'billing' && <BillingTab t={t} />}
       {tab === 'integrations' && <IntegrationsTab id={t.id} />}
       {tab === 'activity' && <AuditList path={`/superadmin/tenants/${t.id}/audit`} withTenant={false} />}

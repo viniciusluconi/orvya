@@ -4,6 +4,7 @@ namespace App\Modules\SearchApi;
 
 use App\Core\Context\Ctx;
 use App\Core\Services\EngineClient;
+use App\Core\Services\FeatureAccess;
 use App\Models\ProcessMonitoring;
 use App\Models\PublicationSearch;
 use App\Models\Tenant;
@@ -87,7 +88,9 @@ class SearchApiJobs
         $offices = ProcessMonitoring::admin()->where('requested', true)->distinct()->pluck('tenantId')->all();
         $active = Tenant::admin()->whereIn('id', $offices)->whereIn('status', ['ACTIVE', 'TRIAL'])->whereNull('deletedAt')->pluck('id')->all();
         foreach ($active as $tenantId) {
-            $this->limits->monitoringQuota($tenantId);
+            if (FeatureAccess::enabled('lawsuitSearch', $tenantId)) {
+                $this->limits->monitoringQuota($tenantId);
+            }
         }
 
         return $this->run('searchApi.datajud.enrich');

@@ -38,13 +38,6 @@ class PlatformAdminController extends Controller
 
     #[RequirePlatform('platform.read')]
     #[RequirePlatformAreas]
-    public function flagOptions()
-    {
-        return $this->o->flagOptions();
-    }
-
-    #[RequirePlatform('platform.read')]
-    #[RequirePlatformAreas]
     public function tenantOptions()
     {
         return $this->o->tenantOptions($this->q()['q'] ?? null);
@@ -104,12 +97,6 @@ class PlatformAdminController extends Controller
     public function integrationsOverview()
     {
         return app(IntegrationsOverviewService::class)->overview();
-    }
-
-    #[RequirePlatform('platform.write')]
-    public function odsignEnabled()
-    {
-        return app(OdsignPlatform::class)->setEnabled($this->body(\App\Modules\Reviews\Schemas::enabled())['enabled']);
     }
 
     #[RequirePlatform('platform.write')]
@@ -229,57 +216,6 @@ class PlatformAdminController extends Controller
     public function storageTest()
     {
         return $this->cfg->testStorage();
-    }
-
-    #[RequirePlatform('platform.read')]
-    #[RequirePlatformAreas('OPERATIONS')]
-    public function flags()
-    {
-        return $this->cfg->flags();
-    }
-
-    /** Catálogo de funcionalidades: regra efetiva, onde é aplicada, planos e exceções. */
-    #[RequirePlatform('platform.read')]
-    #[RequirePlatformAreas('OPERATIONS')]
-    public function features()
-    {
-        return app(FeatureCatalogService::class)->catalog();
-    }
-
-    #[RequirePlatform('platform.read')]
-    #[RequirePlatformAreas('OPERATIONS')]
-    public function tenantFeatures(string $tenantId)
-    {
-        return app(FeatureCatalogService::class)->forTenant($tenantId);
-    }
-
-    #[RequirePlatform('platform.write')]
-    #[RequirePlatformAreas('OPERATIONS')]
-    public function createFlag()
-    {
-        return $this->cfg->createFlag($this->body(Schemas::featureFlagCreate()));
-    }
-
-    #[RequirePlatform('platform.write')]
-    #[RequirePlatformAreas('OPERATIONS')]
-    public function updateFlag(string $key)
-    {
-        return $this->cfg->updateFlag($key, $this->body(Schemas::featureFlagUpdate()));
-    }
-
-    #[RequirePlatform('platform.write')]
-    #[RequirePlatformAreas('OPERATIONS')]
-    public function override(string $key, string $tenantId)
-    {
-        return $this->cfg->overrideFlag($key, $tenantId, $this->body(Schemas::featureFlagOverride())['enabled']);
-    }
-
-    #[RequirePlatform('platform.write')]
-    #[RequirePlatformAreas('OPERATIONS')]
-    #[HttpCode(204)]
-    public function deleteFlag(string $key)
-    {
-        $this->cfg->deleteFlag($key);
     }
 
     #[RequirePlatform('platform.read')]

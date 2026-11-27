@@ -7,6 +7,7 @@ use App\Core\Database\Db;
 use App\Core\Errors\Errors;
 use App\Core\Http\UploadFile;
 use App\Core\Services\AuditService;
+use App\Core\Services\FeatureAccess;
 use App\Core\Shared\Permissions;
 use App\Core\Shared\Validators;
 use App\Core\Support\Js;
@@ -386,7 +387,7 @@ class ContactsService
     {
         $this->findOr404($id);
         $m = Ctx::member();
-        $seeMoney = Permissions::can($m, 'honoraries.access');
+        $seeMoney = Permissions::can($m, 'honoraries.access') && FeatureAccess::enabled('billing', Ctx::tenantId());
         $billing = ActivityUtils::visibleBillingWhere($m);
         $hasClient = static fn ($q) => $q->where('clientId', $id)->whereNull('deletedAt')->where($billing);
         $documents = Document::query()->where('contactId', $id)->whereNull('deletedAt')->where(ActivityUtils::visibleDocumentWhere($m))->count();
@@ -434,8 +435,11 @@ class ContactsService
     {
         $this->findOr404($id);
         $m = Ctx::member();
-        if (in_array($kind, ['expenses', 'honoraries'], true) && ! Permissions::can($m, 'honoraries.access')) {
-            throw Errors::forbidden();
+        if (in_array($kind, ['expenses', 'honoraries'], true)) {
+            FeatureAccess::require('billing', Ctx::tenantId());
+            if (! Permissions::can($m, 'honoraries.access')) {
+                throw Errors::forbidden();
+            }
         }
         $billing = ActivityUtils::visibleBillingWhere($m);
         $matterLabel = 'matter:id,title,visibility,createdById,responsibleId,responsibleTeamId,teamId';
@@ -485,9 +489,6 @@ class ContactsService
                 return array_reverse($out);
 
             case 'honoraries':
-                if (! Permissions::can($m, 'honoraries.access')) {
-                    throw Errors::forbidden();
-                }
                 $rows = Honorary::query()->where('clientId', $id)->whereNull('deletedAt')->where($billing)
                     ->orderByDesc('dueDate')->orderByDesc('createdAt')->limit(300)->with([$matterLabel])->get();
                 $names = $this->userNames($rows->pluck('responsibleId'));

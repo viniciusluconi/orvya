@@ -5,6 +5,7 @@ namespace App\Modules\AiAnalysis;
 use Anthropic\Lib\Streaming\MessageAccumulator;
 use App\Core\Errors\AppError;
 use App\Core\Jobs\JobHandle;
+use App\Core\Services\FeatureAccess;
 use App\Models\AiAnalysis;
 use App\Modules\AiAnalysis\Credits\AiCreditsService;
 use App\Modules\Reviews\Ai\AnthropicService;
@@ -74,8 +75,14 @@ class AiAnalysisRunner
             return 'SKIPPED';
         }
         $final = $job === null || $job->attemptsMade + 1 >= $job->maxAttempts;
+        if (! FeatureAccess::enabled(AiAnalysisService::FEATURE, $a->tenantId)) {
+            return $this->fail($a, 'A análise com IA não está incluída no plano do escritório.');
+        }
+        if ($a->kind === 'PUBLICATION' && ! FeatureAccess::enabled('publications', $a->tenantId)) {
+            return $this->fail($a, 'As publicações não estão incluídas no plano do escritório.');
+        }
         if (! $this->settings->ready()) {
-            return $this->fail($a, 'A análise com IA foi desligada no Orvya antes de terminar. Tente de novo mais tarde.');
+            return $this->fail($a, 'A análise com IA está indisponível. Tente de novo mais tarde.');
         }
         if ($this->settings->overBudget() || $this->settings->officeOverBudget($a->tenantId)) {
             return $this->fail($a, 'O limite diário de uso da análise com IA foi atingido. Tente de novo amanhã.');

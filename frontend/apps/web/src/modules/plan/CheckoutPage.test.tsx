@@ -161,7 +161,7 @@ describe('pagamento dentro do checkout', () => {
   it('mostra o resumo como na vitrine: selo, economia do anual e o total de hoje', async () => {
     renderPage('/app/plan/checkout?plan=SMART&cycle=YEARLY', (path, body) => (path === '/subscription/checkout/preview' && body.cycle === 'YEARLY' ? preview({ cycle: 'YEARLY', subtotal: '1000.00', value: '1000.00' }) : undefined), inApp);
     const aside = await summary();
-    expect(within(aside).getByText('Mais popular')).toBeTruthy();
+    expect(within(aside).queryByText('Mais popular')).toBeNull();
     expect(within(aside).getByRole('button', { name: 'Anual −16%' }).getAttribute('aria-pressed')).toBe('true');
     expect(await within(aside).findByText('Economia em relação ao mensal')).toBeTruthy();
     expect(within(aside).getByText('− R$ 200,00', { exact: false })).toBeTruthy();

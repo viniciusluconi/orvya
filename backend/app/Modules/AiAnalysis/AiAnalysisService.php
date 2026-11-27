@@ -18,7 +18,6 @@ use App\Models\DocumentTemplate;
 use App\Models\Matter;
 use App\Models\Movement;
 use App\Models\Publication;
-use App\Models\Tenant;
 use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\AiAnalysis\Credits\AiCreditsService;
@@ -31,8 +30,7 @@ use Throwable;
 /**
  * Pedidos de análise com IA do escritório (docs/modulos/analise-ia.md).
  *
- * - Disponível quando a análise está ligada e pronta no Orvya (Super Admin › Integrações › IA dos escritórios), o
- *   escritório tem a funcionalidade `aiAnalysis` e um administrador a ligou em Configurações › Escritório.
+ * - Disponível nos planos que incluem a análise quando a integração está pronta.
  * - Cada pedido confere se a pessoa vê o item: publicação (perfil com acesso a publicações), processo e andamento
  *   (visibilidade do processo) e documento (a mesma da lista de documentos).
  * - O mesmo item sem mudança devolve a análise pronta ou a que está em andamento, sem nova chamada ao modelo; "Refazer"
@@ -71,15 +69,10 @@ class AiAnalysisService
         private AiCreditsSettings $creditSettings,
     ) {}
 
-    /** O Orvya oferece a análise a este escritório (ligada, pronta e com a funcionalidade): o administrador pode ligá-la. */
-    public function offeredTo(?string $tenantId, ?bool $flag = null): bool
+    /** Incluída no plano e pronta para atender. */
+    public function offeredTo(?string $tenantId, ?bool $included = null): bool
     {
-        return $tenantId !== null && ($flag ?? FeatureAccess::enabled(self::FEATURE, $tenantId)) && $this->settings->ready();
-    }
-
-    public static function officeEnabled(string $tenantId): bool
-    {
-        return (bool) Tenant::admin()->where('id', $tenantId)->value('aiAnalysisEnabled');
+        return $tenantId !== null && ($included ?? FeatureAccess::enabled(self::FEATURE, $tenantId)) && $this->settings->ready();
     }
 
     private function assertAvailable(): void
@@ -91,41 +84,14 @@ class AiAnalysisService
         if (! $this->settings->ready()) {
             throw Errors::forbidden('A análise com IA está indisponível no momento. Tente de novo mais tarde.', 'FEATURE_DISABLED');
         }
-        if (! self::officeEnabled($tenantId)) {
-            throw Errors::forbidden('A análise com IA está desligada. Um administrador pode ligá-la em Configurações › Escritório.', 'AI_ANALYSIS_OFF');
-        }
     }
 
-    /**
-     * Situação para Configurações › Escritório, com os provedores de IA que recebem os dados do escritório (para o aviso
-     * ao ligar).
-     *
-     * @return array{offered: bool, enabled: bool, canManage: bool, providers: list<string>}
-     */
+    /** @return array{offered: bool, providers: list<string>} */
     public function officeSettings(): array
     {
         $tenantId = Ctx::tenantId();
 
-        return ['offered' => $this->offeredTo($tenantId), 'enabled' => self::officeEnabled($tenantId), 'canManage' => Ctx::member()->isAdmin, 'providers' => $this->settings->providersFor($tenantId)];
-    }
-
-    /** @return array{offered: bool, enabled: bool, canManage: bool, providers: list<string>} */
-    public function saveOfficeSettings(bool $enabled): array
-    {
-        $tenantId = Ctx::tenantId();
-        if (! Ctx::member()->isAdmin) {
-            throw Errors::forbidden('Só um administrador do escritório pode ligar ou desligar a análise com IA.');
-        }
-        if ($enabled && ! $this->offeredTo($tenantId)) {
-            throw Errors::forbidden('A análise com IA ainda não está disponível para este escritório.', 'FEATURE_DISABLED');
-        }
-        $before = self::officeEnabled($tenantId);
-        if ($before !== $enabled) {
-            Tenant::admin()->where('id', $tenantId)->update(['aiAnalysisEnabled' => $enabled, 'updatedAt' => Carbon::now()]);
-            $this->audit->log(['action' => 'office.aiAnalysis.update', 'entity' => 'Tenant', 'entityId' => $tenantId, 'before' => ['aiAnalysisEnabled' => $before], 'after' => ['aiAnalysisEnabled' => $enabled]]);
-        }
-
-        return $this->officeSettings();
+        return ['offered' => $this->offeredTo($tenantId), 'providers' => $this->settings->providersFor($tenantId)];
     }
 
     /**
@@ -440,6 +406,7 @@ class AiAnalysisService
                     'blocked' => AiAnalysisGuard::reason($d->matterId, $d->contactId),
                 ];
             case 'PUBLICATION':
+                FeatureAccess::require('publications', Ctx::tenantId());
                 if (! Permissions::can($member, 'publications.access')) {
                     throw Errors::forbidden();
                 }
