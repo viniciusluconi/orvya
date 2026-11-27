@@ -14,10 +14,7 @@ export interface Release {
   id: string;
   version: string;
   previousVersion: string | null;
-  /** Notas da versão (um campo só desde 25/11/2026). */
   notes: string;
-  /** "Alterações realizadas" das versões anteriores ao campo único; vazio nas novas. */
-  changes: string[];
   status: ReleaseStatus;
   statusLabel: string;
   log: string | null;

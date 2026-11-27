@@ -23,7 +23,7 @@ use Mockery;
 use Tests\ApiClient;
 use Tests\TestCase;
 
-/** Super Admin › Painel › Sistema: uso do servidor, ações, últimos erros, troca de versão (notas antes do commit) e detalhes da VPS. */
+/** Super Admin › Painel › Sistema: uso do servidor, ações, últimos erros, publicação de versões e detalhes da VPS. */
 class SuperadminSystemTest extends TestCase
 {
     private string $bridge;
@@ -106,17 +106,19 @@ class SuperadminSystemTest extends TestCase
         try {
             $this->assertSame('version', $c->post('/superadmin/system/releases', ['version' => 'v2', 'notes' => 'n'])->json('error.details.fieldErrors.0.path'));
             $this->assertStringContainsString('maior que a atual', $c->post('/superadmin/system/releases', ['version' => '1.0.2', 'notes' => 'n'])->getContent());
-            $this->assertSame('notes', $c->post('/superadmin/system/releases', ['version' => '1.0.3', 'notes' => '  '])->json('error.details.fieldErrors.0.path'));
+            $withoutNotes = $c->post('/superadmin/system/releases', ['version' => '1.0.3']);
+            $this->assertSame(201, $withoutNotes->status(), $withoutNotes->getContent());
+            $this->assertSame('', $withoutNotes->json('notes'));
+            $c->post('/superadmin/system/releases/'.$withoutNotes->json('id').'/cancel');
 
             // Notas num campo só, uma alteração por linha.
             $created = $c->post('/superadmin/system/releases', ['version' => '1.0.3', 'notes' => "- Ajuste A\n- Ajuste B\n"]);
             $this->assertSame(201, $created->status(), $created->getContent());
             $id = $created->json('id');
             $this->assertSame("- Ajuste A\n- Ajuste B", $created->json('notes'));
-            $this->assertSame([], $created->json('changes'));
             $this->assertSame('1.0.2', $created->json('previousVersion'));
             $this->assertSame("1.0.3\n", file_get_contents("{$this->bridge}/deploy/requests/$id.version"));
-            // A entrada vai junto para o agente, que só a acrescenta se a versão ainda não estiver no CHANGELOG.md.
+            // A entrada vai junto para o agente.
             $this->assertMatchesRegularExpression('#^\#\# \[1\.0\.3\] — \d{2}/\d{2}/\d{4}\n\n- Ajuste A\n- Ajuste B\n$#u', (string) file_get_contents("{$this->bridge}/deploy/requests/$id.changelog.md"));
             $this->assertSame('RELEASE_IN_PROGRESS', $c->post('/superadmin/system/releases', ['version' => '1.0.4', 'notes' => 'n'])->json('error.code'));
 
@@ -181,7 +183,7 @@ class SuperadminSystemTest extends TestCase
         }
     }
 
-    public function test_notas_salvas_no_changelog_pelo_executor_antes_do_commit_e_da_publicacao(): void
+    public function test_notas_salvas_no_changelog_podem_ser_atualizadas_na_publicacao(): void
     {
         // Versões só deste teste: as trocas concluídas de outros testes continuam no banco.
         $n = random_int(1000, 9999);
@@ -218,10 +220,9 @@ class SuperadminSystemTest extends TestCase
             $draft = $c->get('/superadmin/system')->json('releaseNotes');
             $this->assertSame([$next, "- Ajuste A\n- Ajuste B"], [$draft['version'], $draft['notes']]);
 
-            // A publicação usa as notas salvas: outras são recusadas.
-            $this->assertSame('notes', $c->post('/superadmin/system/releases', ['version' => $next, 'notes' => '- Outras'])->json('error.details.fieldErrors.0.path'));
-            $created = $c->post('/superadmin/system/releases', ['version' => $next, 'notes' => "- Ajuste A\n- Ajuste B"]);
+            $created = $c->post('/superadmin/system/releases', ['version' => $next, 'notes' => '- Notas atualizadas']);
             $this->assertSame(201, $created->status(), $created->getContent());
+            $this->assertSame('- Notas atualizadas', $created->json('notes'));
         } finally {
             $settings->remove(ReleaseService::NOTES_DRAFT);
             $settings->remove(GitHubService::STATUS);
@@ -246,7 +247,7 @@ class SuperadminSystemTest extends TestCase
     public function test_mural_publico_nao_mostra_as_notas_das_versoes(): void
     {
         $version = '9000.'.random_int(1000, 9999).'.0';
-        $release = AppRelease::admin()->create(['version' => $version, 'notes' => '[App] Melhorias no aplicativo.', 'changes' => ['[App] Ajuste na agenda'], 'status' => 'SUCCESS', 'finishedAt' => now(), 'log' => 'Registro interno de teste']);
+        $release = AppRelease::admin()->create(['version' => $version, 'notes' => '[App] Melhorias no aplicativo.', 'status' => 'SUCCESS', 'finishedAt' => now(), 'log' => 'Registro interno de teste']);
         try {
             // Nem a versão publicada nem as do CHANGELOG entram no mural: só as notícias do Super Admin.
             $items = collect($this->getJson('/api/v1/public/news?limit=15')->assertOk()->json('items'));

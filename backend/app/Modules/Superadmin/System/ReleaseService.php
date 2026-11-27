@@ -13,11 +13,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\File;
 
 /**
- * Troca de versão do aplicativo, na ordem da gaveta Alterar versão: as notas da versão (um campo só) são geradas e
- * salvas no CHANGELOG.md antes (ReleaseChangelog, pelo executor de revisões), depois vêm o commit e o envio ao GitHub
- * e só então o pedido de troca. O painel não tem acesso ao Docker: grava o pedido em deploy/requests da pasta
- * compartilhada e o agente no servidor (scripts/deploy-agent.sh, via systemd) faz o build, recria todos os contêineres
- * com a nova versão e devolve situação e log em deploy/status. Em falha, o agente volta à versão anterior.
+ * Envia pedidos de publicação ao agente do servidor e acompanha o resultado.
  */
 class ReleaseService
 {
@@ -39,7 +35,7 @@ class ReleaseService
 
     public function currentVersion(): string
     {
-        return trim((string) config('orvya.app_version')) ?: '1.0.0';
+        return (string) config('orvya.app_version');
     }
 
     public function agentInstalled(): bool
@@ -52,7 +48,7 @@ class ReleaseService
     {
         $current = $this->currentVersion();
         if (! preg_match(self::SEMVER, $version)) {
-            throw Errors::field('version', 'Use o formato MAIOR.MENOR.CORREÇÃO (ex.: 1.0.3).');
+            throw Errors::field('version', 'Use o formato MAIOR.MENOR.CORREÇÃO (ex.: 2.0.1).');
         }
         if (version_compare($version, $current, '<=')) {
             throw Errors::field('version', "A nova versão deve ser maior que a atual ({$current}).");
@@ -98,21 +94,12 @@ class ReleaseService
         $current = $this->currentVersion();
         $this->validateVersion($version);
         $notes = trim($notes);
-        if ($notes === '') {
-            throw Errors::field('notes', 'Informe as notas da versão.');
-        }
-        // Salvas no CHANGELOG.md (e no commit), as notas da publicação são as mesmas.
-        $draft = $this->notesDraft();
-        if ($draft && $draft['version'] === $version && $draft['notes'] !== $notes) {
-            throw Errors::field('notes', 'As notas mudaram depois de salvas no CHANGELOG.md. Salve de novo antes de publicar.');
-        }
         $this->sync();
         try {
             $release = Db::adminTx(fn () => AppRelease::admin()->create([
                 'version' => $version,
                 'previousVersion' => $current,
                 'notes' => $notes,
-                'changes' => [],
                 'status' => 'PENDING',
                 'requestedById' => Ctx::userId(),
             ]));
@@ -124,8 +111,7 @@ class ReleaseService
         }
 
         File::ensureDirectoryExists($this->dir('requests'));
-        // A entrada vai junto para o agente, que só a acrescenta se ela ainda não estiver no CHANGELOG.md (notas
-        // salvas sem o executor de revisões no ar).
+        // A publicação registra as notas enviadas junto com o pedido.
         File::put($this->dir("requests/{$release->id}.changelog.md"), $this->changelogEntry($release));
         // O arquivo .version é o gatilho do agente: escrito por último, depois do changelog.
         File::put($this->dir("requests/{$release->id}.version"), $version."\n");
@@ -206,7 +192,6 @@ class ReleaseService
             'version' => $r->version,
             'previousVersion' => $r->previousVersion,
             'notes' => $r->notes,
-            'changes' => is_array($r->changes) ? array_values($r->changes) : [],
             'status' => $r->status,
             'statusLabel' => self::STATUS_LABEL[$r->status] ?? $r->status,
             'log' => $r->log,

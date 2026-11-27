@@ -209,15 +209,14 @@ export function ReleaseHistory() {
               <li key={r.id}>
                 <button type="button" className="flex w-full flex-wrap items-center gap-2 px-5 py-2.5 text-left hover:bg-muted" aria-expanded={expanded === r.id} onClick={() => setExpanded(expanded === r.id ? null : r.id)}>
                   <strong>{r.version}</strong>
-                  <span className="text-xs text-muted-foreground">antes {r.previousVersion ?? '—'}</span>
+                  {r.previousVersion && <span className="text-xs text-muted-foreground">antes {r.previousVersion}</span>}
                   <Badge tone={RELEASE_TONE[r.status]}>{r.statusLabel}</Badge>
                   <span className="ml-auto text-xs text-muted-foreground">{dateTime(r.createdAt)}{r.requestedBy ? ` · ${r.requestedBy}` : ''}</span>
                   <ChevronDown size="xs" aria-hidden className={`shrink-0 text-muted-foreground transition-transform ${expanded === r.id ? 'rotate-180' : ''}`} />
                 </button>
                 {expanded === r.id && (
                   <div className="px-5 pb-3">
-                    <p className="m-0 whitespace-pre-line [overflow-wrap:anywhere]">{r.notes}</p>
-                    {r.changes.length > 0 && <ul className="mt-1 mb-0 list-disc pl-5">{r.changes.map((c, i) => <li key={i}>{c}</li>)}</ul>}
+                    {r.notes && <p className="m-0 whitespace-pre-line [overflow-wrap:anywhere]">{r.notes}</p>}
                     {r.log && !(d.active && d.active.id === r.id) && <LogBox log={r.log} className="max-h-80" />}
                   </div>
                 )}

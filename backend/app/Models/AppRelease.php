@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Core\Database\Casts\JsonValue;
 use App\Core\Database\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -13,7 +12,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $version
  * @property string|null $previousVersion
  * @property string $notes
- * @property mixed $changes
  * @property string $status
  * @property string|null $log
  * @property string|null $requestedById
@@ -32,7 +30,6 @@ class AppRelease extends Model
     const UPDATED_AT = null;
 
     protected $casts = [
-        'changes' => JsonValue::class,
         'createdAt' => 'datetime',
         'startedAt' => 'datetime',
         'finishedAt' => 'datetime',

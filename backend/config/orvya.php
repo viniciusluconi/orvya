@@ -13,7 +13,7 @@ $production = env('APP_ENV', 'local') === 'production';
 return [
     'node_env' => env('APP_ENV', 'local') === 'production' ? 'production' : (env('APP_ENV') === 'testing' ? 'test' : 'development'),
     'app_url' => rtrim((string) env('APP_URL', 'http://localhost:8088'), '/'),
-    'app_version' => env('APP_VERSION', '1.4.0'),
+    'app_version' => env('APP_VERSION', '2.0.0'),
     'git_sha' => env('GIT_SHA', 'dev'),
     // Pasta compartilhada com os agentes do servidor (troca de versão, nome do host e DNS). No Docker, ./storage/host-bridge.
     'host_bridge_dir' => env('HOST_BRIDGE_DIR') ?: null,
@@ -78,7 +78,7 @@ return [
     ],
 
     // WhatsApp da plataforma (Cloud API da Meta), atendido em Super Admin › Atendimento. Em branco, valem as credenciais
-    // salvas em Super Admin › Integrações › WhatsApp; cada variável definida aqui vale mais que o campo do painel.
+    // salvas em Super Admin › Atendimento › WhatsApp; cada variável definida aqui vale mais que o campo do painel.
     'whatsapp' => [
         'token' => env('WHATSAPP_TOKEN') ?: null,
         'waba_id' => env('WHATSAPP_WABA_ID') ?: null,

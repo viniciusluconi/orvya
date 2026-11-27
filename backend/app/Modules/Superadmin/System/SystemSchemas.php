@@ -14,7 +14,7 @@ final class SystemSchemas
     {
         return Z::object([
             'version' => Z::string()->trim()->min(1, 'Informe a nova versão.')->max(20),
-            'notes' => Z::string()->trim()->min(1, 'Informe as notas da versão.')->max(self::NOTES_MAX, 'Use no máximo '.self::NOTES_MAX.' caracteres nas notas.'),
+            'notes' => Z::string()->trim()->max(self::NOTES_MAX, 'Use no máximo '.self::NOTES_MAX.' caracteres nas notas.')->default(''),
         ]);
     }
 
@@ -27,7 +27,10 @@ final class SystemSchemas
 
     public static function saveReleaseNotes(): Schema
     {
-        return self::release();
+        return Z::object([
+            'version' => Z::string()->trim()->min(1, 'Informe a nova versão.')->max(20),
+            'notes' => Z::string()->trim()->min(1, 'Informe as notas da versão.')->max(self::NOTES_MAX, 'Use no máximo '.self::NOTES_MAX.' caracteres nas notas.'),
+        ]);
     }
 
     public static function hostname(): Schema

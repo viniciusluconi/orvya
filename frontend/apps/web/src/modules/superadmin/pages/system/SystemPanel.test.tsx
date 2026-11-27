@@ -22,7 +22,7 @@ const PANEL: SystemPanelData = {
   hostAgent: true,
   actions: [{ key: 'clear-cache', label: 'Limpar cache' }, { key: 'restart-workers', label: 'Reiniciar workers' }, { key: 'retry-failed', label: 'Reprocessar tarefas com falha' }],
   errors: [{ at: '2026-11-11T10:00:00.000Z', level: 'ERROR', message: 'Falha ao gerar relatório', exception: 'RuntimeException' }],
-  releases: [{ id: 'r1', version: '1.0.2', previousVersion: '1.0.1', notes: 'Correções.', changes: ['Ajuste no login'], status: 'SUCCESS', statusLabel: 'Concluída', log: '==> ok', requestedBy: 'Ana', createdAt: '2026-11-10T10:00:00.000Z', startedAt: null, finishedAt: null }],
+  releases: [{ id: 'r1', version: '1.0.2', previousVersion: '1.0.1', notes: 'Ajuste no login', status: 'SUCCESS', statusLabel: 'Concluída', log: '==> ok', requestedBy: 'Ana', createdAt: '2026-11-10T10:00:00.000Z', startedAt: null, finishedAt: null }],
   active: null,
   releaseNotes: null,
   ai: { usable: false, model: 'Claude' },

@@ -6,11 +6,7 @@ use Illuminate\Support\Carbon;
 use RuntimeException;
 
 /**
- * Entrada da versão no CHANGELOG.md da pasta da instalação. O executor de revisões a grava quando o Super Admin salva as
- * notas em Alterar versão (tarefa release.changelog), antes do commit e do envio ao GitHub: a entrada entra no commit
- * da versão. A entrada da mesma versão é trocada, nunca repetida, e a de outra versão salva antes e ainda não publicada
- * (`$replaces`, ex.: número digitado errado) sai. O agente de troca de versão só acrescenta a entrada quando ela não
- * está no arquivo (sem o executor, as notas vão com o pedido).
+ * Formata e grava uma entrada no CHANGELOG.md. Cada versão tem uma única entrada.
  */
 class ReleaseChangelog
 {
@@ -23,7 +19,6 @@ class ReleaseChangelog
         return rtrim($this->root, '/').'/CHANGELOG.md';
     }
 
-    /** "## [1.8.2] — 25/11/2026", uma linha em branco e as notas como foram salvas. */
     public static function entry(string $version, string $notes, Carbon $at): string
     {
         $date = $at->copy()->setTimezone(config('orvya.commercial_timezone', 'America/Sao_Paulo'))->format('d/m/Y');

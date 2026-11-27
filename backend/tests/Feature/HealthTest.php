@@ -8,6 +8,7 @@ use App\Core\Services\GoogleOidcService;
 use App\Core\Services\SettingsService;
 use App\Core\Services\StorageService;
 use App\Core\Support\Crypto;
+use App\Models\Membership;
 use Illuminate\Support\Facades\DB as Database;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Testing\TestResponse;
@@ -100,6 +101,9 @@ class HealthTest extends TestCase
         $this->assertSame([$id, 'teste.acesso', 'waiting', 0, null, null], [$r->json('id'), $r->json('name'), $r->json('state'), $r->json('progress'), $r->json('result'), $r->json('failedReason')]);
         $colega['agent']->get("/jobs/$id")->assertStatus(404)->assertJsonPath('error.message', 'Tarefa não encontrada.');
         $outro['agent']->get("/jobs/$id")->assertStatus(404);
+        $otherId = $outro['tenant']->id;
+        Membership::admin()->create(['tenantId' => $otherId, 'userId' => $user->id, 'profile' => 'COLLABORATOR', 'status' => 'ACTIVE']);
+        $this->clientFor($user->id, $otherId)->get("/jobs/$id")->assertNotFound()->assertJsonPath('error.message', 'Tarefa não encontrada.');
         $owner->get('/jobs/seq')->assertStatus(404);
         $this->assertEqualsCanonicalizing(['id', 'name', 'state', 'progress', 'result', 'failedReason'], array_keys($r->json()));
         $owner->get('/jobs/nao-existe')->assertStatus(404);

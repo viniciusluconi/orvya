@@ -8,10 +8,7 @@ use Illuminate\Support\Facades\Process;
 use RuntimeException;
 
 /**
- * Gera as notas da versão (um campo só, curto e objetivo: uma alteração por linha) a partir do que mudou no repositório
- * desde a última versão concluída (commits, arquivos e diff, inclusive o que ainda não tem commit), com a integração
- * Anthropic. Roda no executor de revisões, que tem o repositório montado (tarefa release.notes do AdminTaskService),
- * antes de as notas serem salvas no CHANGELOG.md e do commit.
+ * Gera notas de versão a partir dos commits e das mudanças locais desde a última publicação.
  */
 class ReleaseNotesGenerator
 {

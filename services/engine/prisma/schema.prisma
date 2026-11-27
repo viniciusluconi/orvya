@@ -2572,7 +2572,6 @@ model AppRelease {
   version         String
   previousVersion String?
   notes           String
-  changes         Json
   status          String    @default("PENDING")
   log             String?
   requestedById   String?

@@ -115,7 +115,7 @@ class SystemController extends Controller
         return ['cleared' => true];
     }
 
-    /** Pedido de troca de versão, depois de as notas serem salvas no CHANGELOG.md e do commit e envio. */
+    /** Envia ao agente a versão e as notas da publicação. */
     #[RequirePlatform('platform.ops.write')]
     public function release()
     {
@@ -149,10 +149,7 @@ class SystemController extends Controller
         return app(AdminTaskService::class)->enqueue('release.notes', array_filter($input, static fn ($v) => $v !== null && $v !== ''));
     }
 
-    /**
-     * Salva as notas no CHANGELOG.md da instalação, pelo executor de revisões (que tem o repositório), antes do commit,
-     * do envio ao GitHub e da troca de versão.
-     */
+    /** Salva as notas da próxima versão no CHANGELOG.md. */
     #[RequirePlatform('platform.ops.write')]
     #[HttpCode(200)]
     public function saveReleaseNotes()

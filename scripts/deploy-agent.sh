@@ -7,8 +7,7 @@
 # com a versão, então a anterior continua disponível). Concluída a troca, ficam só as imagens da versão nova e as da
 # anterior (a que estava no ar antes do pedido); as mais antigas são apagadas, com o cache de build além dos
 # BUILD_CACHE_KEEP mais recentes, para o disco não encher a cada versão.
-# As notas da versão já vêm salvas no CHANGELOG.md (e no commit) pela gaveta Alterar versão, antes do pedido; a entrada
-# do pedido só é acrescentada quando a versão ainda não está no arquivo (notas salvas sem o executor de revisões).
+# Depois da publicação, as notas do pedido são registradas no CHANGELOG.md.
 #
 # O docker compose usa COMPOSE_FILE e COMPOSE_PROFILES do .env, como na instalação.
 # Variáveis: DEPLOY_DRY_RUN=1 (não executa o docker), HEALTH_URL (padrão http://127.0.0.1:<APP_PORT>/api/v1/readyz),
@@ -126,22 +125,28 @@ prune_old_versions() { # prune_old_versions <versão no ar> <versão anterior>
     return 0
 }
 
-prepend_changelog() { # prepend_changelog <arquivo-da-entrada> <versão>
+write_changelog() { # write_changelog <arquivo-da-entrada> <versão>
     local entry="$1" version="$2" tmp
-    # Entrada já salva antes do commit: nunca repete a versão.
-    if [[ -f CHANGELOG.md ]] && grep -q "^## \[${version//./\\.}\]" CHANGELOG.md; then
-        echo "CHANGELOG.md já tem a entrada da versão $version."
-        return 0
-    fi
-    tmp="$(mktemp)"
+    tmp="$(mktemp .CHANGELOG.md.XXXXXX)" || return 1
     {
         printf '# Histórico de versões\n\n'
-        cat "$entry"
-        printf '\n'
-        if [[ -f CHANGELOG.md ]]; then sed '1{/^# Histórico de versões$/d}' CHANGELOG.md | sed '1{/^$/d}'; fi
-    } > "$tmp"
-    mv "$tmp" CHANGELOG.md
-    chmod 644 CHANGELOG.md
+        awk 'NF { for (; blanks > 0; blanks--) print ""; print; next } { blanks++ }' "$entry"
+        if [[ -f CHANGELOG.md ]]; then
+            awk -v heading="## [$version]" '
+                NR == 1 && $0 == "# Histórico de versões" { next }
+                /^## \[/ { skip = index($0, heading) == 1 }
+                !skip && (printed || NF) {
+                    if (!printed++) print ""
+                    print
+                }
+            ' CHANGELOG.md
+        fi
+    } > "$tmp" || { rm -f "$tmp"; return 1; }
+    if cmp -s "$tmp" CHANGELOG.md; then
+        rm -f "$tmp"
+        return 0
+    fi
+    chmod 644 "$tmp" && mv -f "$tmp" CHANGELOG.md
 }
 
 shopt -s nullglob
@@ -156,14 +161,16 @@ for req in "$REQ"/*.version; do
     : > "$log"
     echo running > "$status"
     chmod 644 "$log" "$status"
-    PREV="$(env_get APP_VERSION)"; PREV="${PREV:-1.0.0}"
+    PREV="$(env_get APP_VERSION)"; PREV="${PREV:-2.0.0}"
     PREV_SHA="$(env_get GIT_SHA)"
 
     if [[ ! "$version" =~ ^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}$ ]]; then
         echo "Versão inválida: $version" >> "$log"
         echo failed > "$status"
     elif deploy "$version" >> "$log" 2>&1; then
-        [[ -f "$entry" ]] && prepend_changelog "$entry" "$version" >> "$log"
+        if [[ -f "$entry" ]] && ! write_changelog "$entry" "$version" >> "$log" 2>&1; then
+            echo "Não foi possível registrar as notas no CHANGELOG.md." >> "$log"
+        fi
         prune_old_versions "$version" "$PREV" >> "$log" 2>&1 || true
         step "Concluído: versão $version no ar" >> "$log"
         echo success > "$status"

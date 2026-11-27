@@ -29,10 +29,7 @@ use Throwable;
 /**
  * Tarefas pedidas por um administrador e executadas pelo executor de revisões, que tem o repositório, o Claude Code e o
  * Codex CLI: estado do repositório, commit, envio ao GitHub e pull do GitHub (sempre por ação explícita), teste do token do GitHub,
- * teste do modo Claude Code, conexão e teste da assinatura do ChatGPT pelo Codex CLI e as notas da troca de versão
- * (release.notes, geradas a partir do histórico do repositório, e release.changelog, que as grava no CHANGELOG.md antes
- * do commit). Uma operação de Git por vez (índice único parcial em "AdminTask"); commit e envio esperam a revisão em
- * andamento terminar.
+ * testes das integrações com IA e geração e salvamento de notas de versão.
  */
 class AdminTaskService
 {
@@ -252,13 +249,11 @@ class AdminTaskService
             'current' => $releases->currentVersion(),
         ]);
 
-        return ['text' => $text, 'model' => $this->ai->modelLabel(), 'message' => 'Notas da versão geradas. Revise e salve antes do commit.'];
+        return ['text' => $text, 'model' => $this->ai->modelLabel(), 'message' => 'Notas da versão geradas.'];
     }
 
     /**
-     * Grava as notas da próxima versão no CHANGELOG.md da instalação (Super Admin › Alterar versão), antes do commit, do
-     * envio e da publicação, e as guarda para o pedido de troca. A entrada salva antes para outra versão ainda não
-     * publicada sai do arquivo.
+     * Salva as notas no CHANGELOG.md e no rascunho da próxima versão.
      *
      * @param  array<string, mixed>  $input
      * @return array<string, mixed>
@@ -285,7 +280,7 @@ class AdminTaskService
             // As notas valem mesmo se a releitura do estado falhar.
         }
 
-        return ['version' => $version, 'notes' => $notes, 'message' => "Notas da versão {$version} salvas no CHANGELOG.md. Agora faça o commit e o envio ao GitHub."];
+        return ['version' => $version, 'notes' => $notes, 'message' => "Notas da versão {$version} salvas no CHANGELOG.md."];
     }
 
     /**
