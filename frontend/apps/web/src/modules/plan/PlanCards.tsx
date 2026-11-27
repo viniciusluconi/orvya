@@ -4,6 +4,7 @@ import { Card as PlanCard, CardContent, CardFooter, CardHeader } from '@orvya/ui
 import type { ReactNode } from 'react';
 import { Badge, Icon } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
+import { siteUrl } from '@/lib/siteLinks';
 import { ADDON_LABEL, PLAN_FUNCTIONS, formatBRL, planIncludes } from '@orvya/shared';
 
 // Cards de planos ("Escolha o seu plano" — doc 01 §3.21 / doc 05 §4.5). Usado no app e na pré-visualização do Super Admin.
@@ -67,16 +68,17 @@ export function planSummaryLines(plan: PlanCardData): string[] {
   return [...limitLines(plan), ...description];
 }
 
+/**
+ * As funções de cada plano ficam na tabela "Comparar todos os recursos" do site (27/11/2026), no lugar da lista
+ * expansível: um link de texto que abre o site nessa seção (`#comparar`, o id da seção na página de planos).
+ */
 export function IncludedFunctions({ plan }: { plan: PlanCardData }) {
   const included = PLAN_FUNCTIONS.filter((fn) => planIncludes(plan.features, fn));
   if (!included.length) return null;
   return (
-    <details className="mt-4 text-sm">
-      <summary className="cursor-pointer text-primary-text">Funções incluídas ({included.length})</summary>
-      <ul className="mt-2 space-y-1 pl-5">
-        {included.map((fn) => <li key={fn.key}>{fn.label}</li>)}
-      </ul>
-    </details>
+    <a href={siteUrl('/planos#comparar')} target="_blank" rel="noopener noreferrer" className="mt-4 inline-block text-sm text-primary-text no-underline hover:underline">
+      Ver funções no site
+    </a>
   );
 }
 
