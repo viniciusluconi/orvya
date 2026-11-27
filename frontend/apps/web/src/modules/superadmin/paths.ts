@@ -27,8 +27,10 @@ export const integrationPath = (key?: string) => (key ? `${SA}/integrations/${ke
 export const activityPath = (query?: Record<string, string | undefined | null>) => withQuery(`${SA}/activity`, query);
 /** Atendimento; com `conversation`, abre a conversa (é o link do aviso por e-mail à equipe). */
 export const supportPath = (conversation?: string | null) => withQuery(`${SA}/support`, { conversation });
+export const whatsappPath = (tab?: 'overview' | 'connection' | 'templates', conversation?: string | null) =>
+  withQuery(`${SA}/support/whatsapp`, { tab: tab === 'overview' ? undefined : tab, conversation });
+export const conversionsPath = `${SA}/acquisition/conversions`;
 export const settingsPath = (tab?: string) => withQuery(`${SA}/settings`, { tab });
-export const featuresPath = (query?: Record<string, string | undefined | null>) => withQuery(`${SA}/features`, query);
 /** Revisões por IA: alvos (padrão), histórico e repositório (commit e envio das alterações). */
 export const reviewsPath = (tab?: ReviewsTab, query?: Record<string, string | undefined | null>) =>
   withQuery(`${SA}/reviews`, { tab: tab && tab !== 'targets' ? tab : undefined, ...query });

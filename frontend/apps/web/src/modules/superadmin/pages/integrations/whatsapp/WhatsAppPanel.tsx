@@ -12,7 +12,7 @@ const TABS = ['overview', 'connection', 'templates'] as const;
 type Tab = (typeof TABS)[number];
 
 /**
- * Integrações › WhatsApp: o número da plataforma na Meta Cloud API, que o Atendimento usa para conversar com quem
+ * Atendimento › WhatsApp: o número da plataforma na Meta Cloud API, que o Atendimento usa para conversar com quem
  * pede ajuda. Visão geral (conta, números e webhook), Conexão (credenciais) e Modelos (os aprovados pela Meta).
  */
 export function WhatsAppPanel() {
@@ -37,7 +37,7 @@ export function WhatsAppPanel() {
       />
       <TabPanel idPrefix="whatsapp" value={tab}>
         {current.isError ? <ErrorCard error={current.error} onRetry={current.refetch} />
-          : tab === 'overview' ? (overview.data ? <WhatsAppOverview overview={overview.data} onTab={setTab} /> : <Skeleton count={6} height={22} />)
+          : tab === 'overview' ? (overview.data ? <WhatsAppOverview overview={overview.data} onConnect={() => setTab('connection')} /> : <Skeleton count={6} height={22} />)
             : tab === 'templates' ? (templates.data ? <WhatsAppTemplates catalog={templates.data} configured={config.data?.configured ?? false} /> : <Skeleton count={6} height={22} />)
               : config.data ? <WhatsAppConnection config={config.data} /> : <Skeleton count={6} height={22} />}
       </TabPanel>

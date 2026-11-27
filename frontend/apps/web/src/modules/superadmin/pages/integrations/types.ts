@@ -159,7 +159,7 @@ export interface AiAnalysisAdminView {
     /** Avisos que não impedem a análise (tarefas da OpenAI que hoje usam o Claude Opus 5.5). */
     warnings: string[];
     /** Integração OpenAI pronta, liberação da chave `aiAnalysisOpenAi` e tarefas gravadas com a OpenAI. */
-    openai: { usable: boolean; feature: 'all' | 'some' | 'none' | 'missing'; tasks: AiAnalysisTask[] };
+    openai: { usable: boolean; tasks: AiAnalysisTask[] };
   };
   stats: {
     days: number;
@@ -205,7 +205,6 @@ export interface AiCreditsAdminView {
     packsRevenue: string | null;
   };
   pageKinds: AiAnalysisTask[];
-  featureGlobal: boolean;
 }
 
 /** Créditos de um escritório no Super Admin (GET /superadmin/ai-credits/offices/:tenantId). */

@@ -126,7 +126,7 @@ export function AssistantDrawer({ canEdit, onClose }: { canEdit: boolean; onClos
           )}
 
           <section aria-labelledby="assistant-settings" className="flex flex-col gap-4">
-            <h3 id="assistant-settings" className="m-0 text-sm font-normal">Ajustes</h3>
+            <h3 id="assistant-settings" className="m-0 text-sm">Ajustes</h3>
             <Switch checked={form.enabled} disabled={!canEdit} onChange={(on) => set('enabled', on)} label="Responder as conversas do atendimento automático com o assistente de IA" />
             {providers.length > 1 && (
               <Field label="Provedor de IA" htmlFor="assistant-provider" error={errors.provider}>
@@ -170,7 +170,7 @@ export function AssistantDrawer({ canEdit, onClose }: { canEdit: boolean; onClos
           </section>
 
           <section aria-labelledby="assistant-status" className="flex flex-col gap-3">
-            <h3 id="assistant-status" className="m-0 text-sm font-normal">Situação</h3>
+            <h3 id="assistant-status" className="m-0 text-sm">Situação</h3>
             <DescriptionList inline items={[
               ['Assistente', state.label.charAt(0).toUpperCase() + state.label.slice(1)],
               ...(status.providerLabel ? [['Provedor', `${status.providerLabel} (chave de API)`] as [string, string]] : []),
@@ -180,7 +180,7 @@ export function AssistantDrawer({ canEdit, onClose }: { canEdit: boolean; onClos
           </section>
 
           <section aria-labelledby="assistant-numbers" className="flex flex-col gap-3">
-            <h3 id="assistant-numbers" className="m-0 text-sm font-normal">Últimos {s.days} dias</h3>
+            <h3 id="assistant-numbers" className="m-0 text-sm">Últimos {s.days} dias</h3>
             <DescriptionList inline items={[
               ['Atendimentos encerrados', count(s.closed)],
               ['Resolvidos sem a equipe', count(s.resolvedWithoutTeam)],
@@ -197,7 +197,7 @@ export function AssistantDrawer({ canEdit, onClose }: { canEdit: boolean; onClos
           </section>
 
           <section aria-labelledby="assistant-reference" className="flex flex-col gap-3">
-            <h3 id="assistant-reference" className="m-0 text-sm font-normal">Referência do produto</h3>
+            <h3 id="assistant-reference" className="m-0 text-sm">Referência do produto</h3>
             <DescriptionList inline items={[
               ['Páginas', `${count(ref.pages)} de ${count(ref.areas)} áreas`],
               ['Gerada em', ref.generatedAt ? WHEN.format(new Date(ref.generatedAt)) : 'ainda não gerada'],

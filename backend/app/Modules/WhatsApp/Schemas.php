@@ -5,7 +5,7 @@ namespace App\Modules\WhatsApp;
 use App\Core\Validation\Schema;
 use App\Core\Validation\Z;
 
-/** Validação da integração WhatsApp (Super Admin › Integrações › WhatsApp). */
+/** Validação da integração WhatsApp (Super Admin › Atendimento › WhatsApp). */
 final class Schemas
 {
     private static function id(string $label): Schema

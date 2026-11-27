@@ -4,7 +4,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge, Banner, Button, DescriptionList, EmptyState, Field, FormModal, Icon, Select, Spinner, Switch, TextInput, useConfirm, useToast, type BadgeTone } from '@orvya/ui';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { ErrorCard } from '@/components/ErrorCard';
-import { integrationPath } from '../../paths';
+import { useSaPerms } from '../../ui';
+import { whatsappPath } from '../../paths';
 import type { OutreachJourney, OutreachSend, OutreachSendStatus, OutreachView } from './types';
 // Os mesmos tons da página de modelos do WhatsApp (inclusive limite excedido e bloqueado, em vermelho).
 import { TEMPLATE_TONE } from '../integrations/whatsapp/types';
@@ -66,6 +67,7 @@ const EVERY = [3, 5, 7, 10, 14, 21, 30].map((n) => ({ value: String(n), label: `
  * para quem aceitou no app, com o modelo aprovado.
  */
 export function OutreachDrawer({ canEdit, onClose, onOpenConversation }: { canEdit: boolean; onClose: () => void; onOpenConversation?: (id: string) => void }) {
+  const { canPlatform } = useSaPerms();
   const toast = useToast();
   const confirm = useConfirm();
   const queryClient = useQueryClient();
@@ -107,7 +109,7 @@ export function OutreachDrawer({ canEdit, onClose, onOpenConversation }: { canEd
     if (form.enabled && !v.settings.enabled) {
       const ok = await confirm({
         title: 'Ligar as mensagens automáticas?',
-        message: 'Elas passam a sair pelo WhatsApp do Orvya para quem aceitou no aplicativo, nas jornadas ligadas, no horário e nos limites definidos, e só com o modelo aprovado pela Meta. Antes de ligar em produção: revise os textos em Integrações › WhatsApp › Modelos e publique a Política de Privacidade com o trecho dos avisos pelo WhatsApp.',
+        message: 'Elas passam a sair pelo WhatsApp do Orvya para quem aceitou no aplicativo, nas jornadas ligadas, no horário e nos limites definidos, e só com o modelo aprovado pela Meta. Antes de ligar em produção: revise os textos em Atendimento › WhatsApp › Modelos e publique a Política de Privacidade com o trecho dos avisos pelo WhatsApp.',
         confirmLabel: 'Ligar as mensagens',
       });
       if (!ok) return;
@@ -181,7 +183,7 @@ export function OutreachDrawer({ canEdit, onClose, onOpenConversation }: { canEd
           )}
 
           <section aria-labelledby="outreach-settings" className="flex flex-col gap-4">
-            <h3 id="outreach-settings" className="m-0 text-sm font-normal">Ajustes</h3>
+            <h3 id="outreach-settings" className="m-0 text-sm">Ajustes</h3>
             <Switch checked={form.enabled} disabled={!canEdit} onChange={(on) => set('enabled', on)} label="Enviar as mensagens automáticas pelo WhatsApp do Orvya" />
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Começa às" htmlFor="outreach-start" hint="Horário de Brasília.">
@@ -209,9 +211,9 @@ export function OutreachDrawer({ canEdit, onClose, onOpenConversation }: { canEd
 
           {v.groups.map((g) => (
             <section key={g.key} aria-labelledby={`outreach-${g.key}`} className="flex flex-col gap-3">
-              <h3 id={`outreach-${g.key}`} className="m-0 text-sm font-normal">{g.label}</h3>
+              <h3 id={`outreach-${g.key}`} className="m-0 text-sm">{g.label}</h3>
               {g.key === 'marketing' && <p className="m-0 text-xs text-muted-foreground">Só para quem aceitou novidades no app. A Meta cobra cada mensagem de Marketing.</p>}
-              <ul className="m-0 flex list-none flex-col divide-y divide-border rounded-md border border-border p-0">
+              <ul className="m-0 flex list-none flex-col divide-y divide-border rounded-lg border border-border p-0">
                 {v.journeys.filter((j) => j.group === g.key).map((j) => {
                   const f = form.journeys[j.key];
                   const note = journeyDays(j);
@@ -235,7 +237,7 @@ export function OutreachDrawer({ canEdit, onClose, onOpenConversation }: { canEd
                         <span className="text-xs text-muted-foreground">{stats(j)}</span>
                         {j.template
                           ? <Button variant="link" size="sm" className="h-auto p-0" aria-expanded={open} onClick={() => setPreview(open ? null : j.key)}>{open ? 'Esconder a mensagem' : 'Ver a mensagem'}</Button>
-                          : <Link to={`${integrationPath('whatsapp')}?tab=templates`} className="text-xs text-primary-text underline-offset-2 hover:underline">Criar o modelo {j.templateName} em Recomendados</Link>}
+                          : canPlatform && <Link to={whatsappPath('templates')} className="text-xs text-primary-text underline-offset-2 hover:underline">Criar o modelo {j.templateName} em Recomendados</Link>}
                       </div>
                       {open && j.template && <WaPreview compact preview={j.template.preview} />}
                     </li>
@@ -246,7 +248,7 @@ export function OutreachDrawer({ canEdit, onClose, onOpenConversation }: { canEd
           ))}
 
           <section aria-labelledby="outreach-sends" className="flex flex-col gap-3">
-            <h3 id="outreach-sends" className="m-0 text-sm font-normal">Últimos envios</h3>
+            <h3 id="outreach-sends" className="m-0 text-sm">Últimos envios</h3>
             {sends.isLoading && <Spinner />}
             {sends.isError && <ErrorCard title="Não foi possível carregar os últimos envios." error={sends.error} onRetry={() => void sends.refetch()} />}
             {sends.data && !sends.data.sends.length && <EmptyState compact illustration="comments" title="Nenhuma mensagem automática enviada" />}

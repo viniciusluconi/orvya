@@ -83,7 +83,7 @@ class SupportController extends Controller
             'quickReplies' => $this->settings->quickReplies(),
             'hours' => $this->settings->hours(),
             // Nova conversa e envio dependem do canal: a tela explica quando o WhatsApp não está pronto.
-            'channel' => ['ready' => $whatsapp?->ready() ?? false, 'reason' => $whatsapp ? $whatsapp->unavailableReason() : 'Conecte o WhatsApp em Integrações.'],
+            'channel' => ['ready' => $whatsapp?->ready() ?? false, 'reason' => $whatsapp ? $whatsapp->unavailableReason() : 'Conecte o WhatsApp em Atendimento › WhatsApp.'],
             'assistant' => $this->assistant->status(),
             // Mensagens automáticas: o botão da lista mostra se estão ligadas (uma API anterior não envia a chave).
             'outreach' => ['enabled' => $outreach->enabled(), 'active' => $outreach->active()],

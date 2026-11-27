@@ -30,9 +30,6 @@ class FabricaClient
 
     private function request(bool $auth, int $timeout): PendingRequest
     {
-        if (! $this->settings->enabled()) {
-            throw new FabricaException('A integração com a Fábrica de Cálculos está desligada.', 'auth');
-        }
         $headers = ['User-Agent' => self::USER_AGENT];
         if ($auth) {
             $key = $this->settings->apiKey();

@@ -75,11 +75,6 @@ class FabricaSettings
         }
     }
 
-    public function enabled(): bool
-    {
-        return (bool) ($this->stored()['enabled'] ?? false);
-    }
-
     public function configured(): bool
     {
         return $this->apiKey() !== null;
@@ -88,7 +83,7 @@ class FabricaSettings
     /** Ligada e com chave: as calculadoras que dependem da Fábrica podem calcular. */
     public function active(): bool
     {
-        return $this->enabled() && $this->configured();
+        return $this->configured();
     }
 
     /** @return array{ok: bool, at: string, error?: ?string, detail?: ?string}|null */
@@ -108,7 +103,7 @@ class FabricaSettings
 
         return [
             'source' => $source,
-            'enabled' => $this->enabled(),
+            'enabled' => $this->configured(),
             'active' => $this->active(),
             'keyMasked' => $source === 'env' ? 'Definida por variável de ambiente' : (! empty($s['apiKeyEnc']) ? '••••'.($s['apiKeyLast4'] ?? '') : null),
             'baseUrl' => self::baseUrl(),
@@ -133,7 +128,7 @@ class FabricaSettings
             throw Errors::field('apiKey', 'Chave de API inválida: cole a chave concedida pela Fábrica de Cálculos, sem espaços.');
         }
         $cur = $this->stored();
-        $this->settings->set(self::SETTING, array_merge($cur, ['enabled' => (bool) ($cur['enabled'] ?? false), 'apiKeyEnc' => Crypto::encrypt($key), 'apiKeyLast4' => substr($key, -4)]), Ctx::userId());
+        $this->settings->set(self::SETTING, array_merge($cur, ['apiKeyEnc' => Crypto::encrypt($key), 'apiKeyLast4' => substr($key, -4)]), Ctx::userId());
         $this->settings->remove(self::LAST_TEST);
         $this->audit->log(['action' => 'integration.update', 'entity' => 'GlobalSetting', 'entityId' => self::SETTING, 'tenantId' => null, 'before' => ['apiKey' => ! empty($cur['apiKeyEnc'])], 'after' => ['apiKey' => '[REDACTED]']]);
 
@@ -149,15 +144,6 @@ class FabricaSettings
         $this->settings->set(self::SETTING, array_diff_key($cur, ['apiKeyEnc' => 1, 'apiKeyLast4' => 1]) ?: new \stdClass, Ctx::userId());
         $this->settings->remove(self::LAST_TEST);
         $this->audit->log(['action' => 'integration.update', 'entity' => 'GlobalSetting', 'entityId' => self::SETTING, 'tenantId' => null, 'before' => ['apiKey' => true], 'after' => ['apiKey' => false]]);
-
-        return $this->view();
-    }
-
-    public function setEnabled(bool $enabled): array
-    {
-        $cur = $this->stored();
-        $this->settings->set(self::SETTING, array_merge($cur, ['enabled' => $enabled]), Ctx::userId());
-        $this->audit->log(['action' => 'integration.toggle', 'entity' => 'GlobalSetting', 'entityId' => self::SETTING, 'tenantId' => null, 'before' => ['enabled' => (bool) ($cur['enabled'] ?? false)], 'after' => ['enabled' => $enabled]]);
 
         return $this->view();
     }

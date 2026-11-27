@@ -72,7 +72,7 @@ describe('Atendimento › Mensagens automáticas', () => {
     expect(account.getByText('Modelo não criado')).toBeTruthy();
     expect(account.getByText('Dias de atraso da régua: 1 e 5.')).toBeTruthy();
     expect(account.getByText('30 dias: 12 enviadas · 9 lidas · 3 com resposta · 1 com falha')).toBeTruthy();
-    expect(account.getByRole('link', { name: /Criar o modelo orvya_welcome/ }).getAttribute('href')).toBe('/superadmin/integrations/whatsapp?tab=templates');
+    expect(account.getByRole('link', { name: /Criar o modelo orvya_welcome/ }).getAttribute('href')).toBe('/superadmin/support/whatsapp?tab=templates');
     fireEvent.click(account.getAllByRole('button', { name: 'Ver a mensagem' })[0]);
     expect(await dialog.findByLabelText('Prévia da mensagem no WhatsApp')).toBeTruthy();
     expect(within(dialog.getByRole('region', { name: 'Relacionamento e marketing' })).getByText(/A Meta cobra cada mensagem de Marketing/)).toBeTruthy();
@@ -132,7 +132,8 @@ describe('Atendimento › Mensagens automáticas', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     clients.push(client);
     render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/superadmin/support']}><FeedbackProvider><SupportPage /></FeedbackProvider></MemoryRouter></QueryClientProvider>);
-    fireEvent.click(await screen.findByRole('button', { name: /Mensagens automáticas\s*ligadas/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Opções do atendimento' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Mensagens automáticas\s*ligadas/ }));
     expect(await screen.findByRole('dialog', { name: 'Mensagens automáticas' })).toBeTruthy();
     // Vazio da lista no padrão único (EmptyState compacto, título sem ponto final).
     expect(await screen.findByRole('heading', { name: 'Nenhuma mensagem automática enviada' })).toBeTruthy();

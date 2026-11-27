@@ -238,7 +238,7 @@ export function OdsignTab({ odsign, test }: { odsign: Integrations['odsign']; te
       <Card
         title="Configuração"
         rows={[
-          ['Situação', odsign.active ? 'Ativo: os escritórios conectam pelo botão Conectar com ODSign' : odsign.clientId ? 'Desativado' : 'Não configurado'],
+          ['Situação', odsign.active ? 'Ativo: os escritórios conectam pelo botão Conectar com ODSign' : odsign.clientId ? 'Confira as credenciais' : 'Não configurado'],
           ['Último teste', lastTestLabel(odsign.lastTest)],
           ['Origem', odsign.source === 'env' ? 'Servidor (ODSIGN_OAUTH_CLIENT_ID)' : odsign.clientId ? 'Painel' : '—'],
           ['Client ID', code(odsign.clientId)],

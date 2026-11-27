@@ -48,7 +48,7 @@ class ConversionsCommand extends Command
             if ($this->option('testar')) {
                 $result = $google->test();
                 $this->table(['Evento', 'Ação de conversão', 'Resultado'], array_map(static fn ($r) => [$r['event'], $r['action'], ($r['ok'] ? 'ok' : 'erro').': '.$r['message']], $result['results']));
-                $this->line($result['ok'] ? 'Teste aceito em todas as ações (nada foi gravado no Google).' : 'Há ações com erro: corrija em Super Admin › Integrações › Conversões de anúncios.');
+                $this->line($result['ok'] ? 'Teste aceito em todas as ações (nada foi gravado no Google).' : 'Há ações com erro: corrija em Super Admin › Aquisição › Conversões de anúncios.');
 
                 return $result['ok'] ? self::SUCCESS : self::FAILURE;
             }

@@ -85,7 +85,7 @@ class MetaApiException extends RuntimeException
             133006 => 'o número precisa ser verificado (código por SMS ou ligação no WhatsApp Manager) antes do registro',
             133008 => 'muitas tentativas de PIN para este número: aguarde o prazo informado pela Meta',
             133009 => 'PIN enviado rápido demais: aguarde um instante e tente de novo',
-            133010 => 'o número da plataforma não está registrado na Cloud API (Integrações › WhatsApp › Visão geral › Registrar)',
+            133010 => 'o número da plataforma não está registrado na Cloud API (Atendimento › WhatsApp › Visão geral › Registrar)',
             133015 => 'o número foi excluído há pouco e a exclusão ainda não terminou: aguarde 5 minutos',
             133016 => 'limite de 10 registros ou descadastros do número em 72 h atingido: aguarde a liberação',
             135000 => 'mensagem descartada (ritmo de envio do portfólio em avaliação de qualidade ou erro genérico)',

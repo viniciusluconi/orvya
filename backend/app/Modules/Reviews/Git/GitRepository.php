@@ -193,7 +193,7 @@ class GitRepository
     }
 
     /**
-     * Situação do repositório para o painel (Integrações › GitHub).
+     * Situação do repositório para o painel (Revisões por IA › Repositório).
      *
      * @return array{checkedAt: string, isRepo: bool, branch: ?string, remoteUrl: ?string, head: ?string, pending: int, files: list<string>, ahead: ?int, behind: ?int, problem: ?string, error: ?string}
      */
@@ -210,7 +210,7 @@ class GitRepository
                 $this->fetch();
             } catch (\Throwable $e) {
                 $error = ! $this->hasToken() && preg_match('/Username|Authentication|could not read|403|401/i', $e->getMessage())
-                    ? 'O GitHub pediu autenticação. Configure o token em Integrações › GitHub.'
+                    ? 'O GitHub pediu autenticação. Configure o token em Revisões por IA › Repositório.'
                     : 'Não foi possível consultar o GitHub: '.$this->clean($e->getMessage());
             }
         }

@@ -8,7 +8,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Configuração do GitHub (Integrações › GitHub): token cifrado em GlobalSetting "integrations.github", com
+ * Configuração do GitHub (Revisões por IA › Repositório): token cifrado em GlobalSetting "integrations.github", com
  * GITHUB_TOKEN no servidor tendo prioridade. Serve só às operações administrativas do repositório (estado, commit e
  * envio, sempre por ação explícita); as revisões por IA não usam o GitHub.
  */

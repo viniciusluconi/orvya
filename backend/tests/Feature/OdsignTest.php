@@ -10,7 +10,6 @@ use App\Models\Alert;
 use App\Models\AuditLog;
 use App\Models\Contact;
 use App\Models\Document;
-use App\Models\FeatureFlag;
 use App\Models\GlobalSetting;
 use App\Models\Matter;
 use App\Models\Membership;
@@ -880,20 +879,10 @@ class OdsignTest extends TestCase
         $collaborator['client']->post('/odsign/connection/test')->assertStatus(403);
         $collaborator['client']->get('/odsign/envelopes?sender=mine')->assertOk()->assertJsonPath('total', 1);
 
-        $flag = FeatureFlag::admin()->find('odsign');
-        $previous = $flag?->only(['enabledGlobal', 'tenantOverrides']);
-        FeatureFlag::admin()->updateOrInsert(['key' => 'odsign'], ['enabledGlobal' => true, 'tenantOverrides' => json_encode([$o['tenant']->id => false]), 'description' => 'ODSign', 'updatedAt' => Carbon::now()]);
-        try {
-            $o['client']->get('/odsign/envelopes')->assertStatus(403)->assertJsonPath('error.code', 'FEATURE_DISABLED');
-            $o['client']->get('/auth/me')->assertOk()->assertJsonPath('features.odsign', false);
-            $other['client']->get('/auth/me')->assertOk()->assertJsonPath('features.odsign', true);
-        } finally {
-            if ($previous === null) {
-                FeatureFlag::admin()->where('key', 'odsign')->delete();
-            } else {
-                FeatureFlag::admin()->where('key', 'odsign')->update(['enabledGlobal' => $previous['enabledGlobal'], 'tenantOverrides' => json_encode($previous['tenantOverrides'])]);
-            }
-        }
+        $this->setPlanFunctions($o['tenant']->id, ['odsign' => false]);
+        $o['client']->get('/odsign/envelopes')->assertStatus(403)->assertJsonPath('error.code', 'FEATURE_DISABLED');
+        $o['client']->get('/auth/me')->assertOk()->assertJsonPath('features.odsign', false);
+        $other['client']->get('/auth/me')->assertOk()->assertJsonPath('features.odsign', true);
     }
 
     public function test_sem_conexao_responde_409_e_detalhe_fica_disponivel_da_ultima_sincronizacao(): void

@@ -20,7 +20,6 @@ test.beforeAll(async ({ browser }) => {
 });
 test.afterAll(async () => {
   // A exceção da funcionalidade fica na própria chave (não some com o escritório): remove se o SA-32 parou no meio.
-  if (T) await sa.api.put(`/superadmin/feature-flags/publications/tenants/${T.id}`, { enabled: null }).catch(() => undefined);
   for (const t of created) await deleteTenant(sa.api, t).catch(() => undefined);
   // Plano criado pela UI: já excluído pelo próprio teste quando ele termina; aqui só se ele parar no meio.
   for (const id of plans) await sa.api.del(`/superadmin/plans/${id}`).catch(() => undefined);
@@ -252,32 +251,24 @@ test('SA planos: criar (interno) pela gaveta, editar, excluir; plano com assinan
   expect(del.status()).toBe(409);
 });
 
-test('SA-32 funcionalidade: exceção por escritório desliga o recurso só nele', async ({ browser }) => {
-  const p = sa.page;
-  await p.goto('/superadmin/features');
-  await expect(p.getByRole('heading', { level: 1, name: 'Funcionalidades' })).toBeVisible();
-  const row = p.getByRole('row').filter({ has: p.getByText('publications', { exact: true }) });
-  await row.getByRole('button', { name: /escritório\(s\)$/ }).click();
-  const drawer = p.getByRole('dialog', { name: 'Exceções · Publicações' });
-  await drawer.getByRole('combobox', { name: 'Escritório' }).click();
-  await p.getByRole('combobox', { name: 'Escritório' }).fill(T.name.slice(0, 20));
-  await p.getByRole('option', { name: new RegExp(T.name) }).click();
-  await drawer.getByRole('button', { name: 'Desligar só neste escritório' }).click();
-  const exception = drawer.getByRole('listitem').filter({ hasText: T.name });
-  await expect(exception).toContainText('Desligada só aqui');
-  const owner = await inTenant(browser, T.users.owner.email, T.id);
-  expect((await owner.api.json('/auth/me')).features.publications).toBe(false);
-  await owner.page.goto('/app/workspace');
-  await expect(owner.page.getByRole('navigation', { name: 'Menu principal' }).getByRole('link', { name: 'Publicações', exact: true })).toHaveCount(0);
-  // outro escritório (Silva) continua com publicações
-  const silva = await as(browser, U.silva);
-  expect((await silva.api.json('/auth/me')).features.publications).toBe(true);
-  await silva.ctx.close();
-  // remove a exceção pela mesma gaveta
-  await exception.getByRole('button', { name: 'Remover' }).click();
-  await expect(exception).toHaveCount(0);
-  expect((await owner.api.json('/auth/me')).features.publications).toBe(true);
-  await owner.ctx.close();
+test('SA-32 funções do plano incluem e retiram módulos', async () => {
+  const plan = await sa.api.post('/superadmin/plans', {
+    name: `Plano de funções ${uid()}`, isPublic: false, maxUsers: 1, monitoredLawsuits: 0, publicationNames: 0,
+    prices: [{ cycle: 'MONTHLY', value: '20.00' }],
+  });
+  expect(plan.status()).toBe(201);
+  const { id, name } = await plan.json();
+  try {
+    const p = sa.page;
+    await p.goto('/superadmin/plans?tab=functions');
+    const control = p.getByRole('switch', { name: `Publicações no plano ${name}`, exact: true });
+    await expect(control).toBeChecked();
+    await control.click();
+    await expect(control).not.toBeChecked();
+    expect((await sa.api.json(`/superadmin/plans/${id}`)).features.publications).toBe(false);
+  } finally {
+    await sa.api.del(`/superadmin/plans/${id}`);
+  }
 });
 
 test('SA-25/26 excluir escritório: botão desabilitado até digitar o nome exato; exclui definitivamente e remove da lista', async ({ browser }) => {
@@ -355,7 +346,7 @@ test('SA logout com falha preserva a sessão e informa o erro', async ({ browser
     await page.goto('/superadmin');
     await ctx.route('**/api/v1/auth/logout', route => route.fulfill({ status: 503, json: { error: { code: 'UPSTREAM_ERROR', message: 'Falha controlada ao encerrar sessão.' } } }));
     // Botão da pessoa no cabeçalho (o mesmo do aplicativo): o nome acessível é o nome visível, ao lado da foto.
-    await page.getByRole('banner').locator('button[aria-haspopup="menu"]').filter({ has: page.locator('[data-symbol="fa4-user-circle"]') }).click();
+    await page.getByRole('banner').locator('button[aria-haspopup="menu"]').filter({ has: page.locator('[data-symbol="circle-user"]') }).click();
     await page.getByRole('menuitem', { name: 'Sair', exact: true }).click();
     await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Falha controlada ao encerrar sessão.' })).toBeVisible();
     await expect(page).toHaveURL(/\/superadmin$/);

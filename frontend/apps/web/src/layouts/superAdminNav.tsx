@@ -1,5 +1,5 @@
 import type { JSX } from 'react';
-import { Building2Icon, FileCheck, HistoryIcon, LayoutDashboardIcon, LayersIcon, PlugIcon, ReceiptTextIcon, SettingsIcon, ShieldCheckIcon, SlidersHorizontalIcon, SupportAgentIcon } from '@orvya/ui/icons';
+import { Building2Icon, FileCheck, HistoryIcon, LayoutDashboardIcon, LayersIcon, PlugIcon, ReceiptTextIcon, SettingsIcon, ShieldCheckIcon, SupportAgentIcon } from '@orvya/ui/icons';
 import { hasPlatformArea, hasPlatformPermission, platformAreasForPage, type PlatformAccess, type PlatformArea, type PlatformPermission } from '@orvya/shared';
 import { Icon } from '@orvya/ui';
 
@@ -23,17 +23,16 @@ export interface AdminNavItem {
 
 const SA = '/superadmin';
 
-/** Onze destinos, numa lista única sem títulos: o Painel, os de clientes, os comerciais, os da plataforma e os da administração do painel. */
+/** Os destinos, numa lista única sem títulos: o Painel, os de clientes, os comerciais, os da plataforma e os da administração do painel. */
 export const ADMIN_NAV: AdminNavItem[] = [
   { to: SA, label: 'Painel', icon: <LayoutDashboardIcon />, end: true, keywords: 'início visão geral serviços sistema versão erros servidor' },
   { to: `${SA}/accounts`, label: 'Contas e usuários', icon: <Building2Icon />, keywords: 'escritórios clientes contas usuários pessoas sessões membros exportações limites uso teste grátis estender renovar' },
-  { to: `${SA}/acquisition`, label: 'Aquisição', icon: <Icon name="bullseye-pointer" />, keywords: 'origem campanha anúncio utm google ads meta microsoft funil conversão cadastro custo por cliente gasto marketing' },
-  { to: `${SA}/support`, label: 'Atendimento', icon: <SupportAgentIcon />, feature: 'support', keywords: 'suporte whatsapp conversas mensagens chat ajuda respostas rápidas modelos' },
+  { to: `${SA}/acquisition`, label: 'Aquisição', areasAny: ['CLIENTS', 'PLATFORM'], icon: <Icon name="bullseye-pointer" />, keywords: 'origem campanha anúncio utm google ads meta microsoft funil conversão cadastro custo por cliente gasto marketing' },
+  { to: `${SA}/support`, label: 'Atendimento', areasAny: ['CLIENTS', 'PLATFORM'], icon: <SupportAgentIcon />, feature: 'support', keywords: 'suporte whatsapp meta conexão credenciais webhook conversas mensagens chat ajuda respostas rápidas modelos' },
   { to: `${SA}/plans`, label: 'Planos', icon: <LayersIcon />, keywords: 'preços ciclos cupons descontos adicionais limites promoções funções recursos incluídos' },
   { to: `${SA}/billing`, label: 'Cobranças', icon: <ReceiptTextIcon />, keywords: 'faturas boletos pix assinaturas inadimplência conciliação conferência webhooks notificações de pagamento regras multa juros resultados receita' },
-  { to: `${SA}/features`, label: 'Funcionalidades', icon: <SlidersHorizontalIcon />, keywords: 'recursos liberação exceções chaves padrão global' },
-  { to: `${SA}/integrations`, label: 'Integrações', icon: <PlugIcon />, areasAny: ['PLATFORM', 'OPERATIONS'], keywords: 'asaas efí e-mail smtp armazenamento s3 google whatsapp meta consultas judiciais jusbr datajud djen captcha índices anthropic openai chatgpt codex github' },
-  { to: `${SA}/reviews`, label: 'Revisões por IA', icon: <FileCheck />, feature: 'reviews', keywords: 'revisão ia íntegro integridade módulos design system código commit repositório git' },
+  { to: `${SA}/integrations`, label: 'Integrações', icon: <PlugIcon />, areasAny: ['PLATFORM', 'OPERATIONS'], keywords: 'asaas efí e-mail smtp armazenamento s3 google consultas judiciais jusbr datajud djen captcha índices anthropic openai chatgpt codex' },
+  { to: `${SA}/reviews`, label: 'Revisões por IA', icon: <FileCheck />, feature: 'reviews', keywords: 'revisão ia íntegro integridade módulos design system código commit repositório github git' },
   { to: `${SA}/team`, label: 'Equipe Superadmin', icon: <ShieldCheckIcon />, keywords: 'administradores acessos permissões áreas suporte' },
   { to: `${SA}/activity`, label: 'Atividades', icon: <HistoryIcon />, keywords: 'auditoria histórico alterações quem alterou log' },
   { to: `${SA}/settings`, label: 'Configurações', icon: <SettingsIcon />, areasAny: ['PLATFORM', 'OPERATIONS'], keywords: 'contato cadastro teste grátis avaliação segurança retenção comunicação notícias públicas avisos central de ajuda manutenção servidor vps dns' },

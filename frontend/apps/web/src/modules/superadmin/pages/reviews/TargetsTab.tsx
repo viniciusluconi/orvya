@@ -77,13 +77,13 @@ export function TargetsTab({ catalog, loading, onOpen }: { catalog?: ReviewCatal
       {loading ? (
         <Table<ReviewTarget> caption="Alvos das revisões" columns={columns} rows={[]} rowKey={(t) => t.key} loading />
       ) : !visible.length ? (
-        <EmptyState compact illustration="filter" title="Nenhum alvo encontrado" description="Verifique os filtros selecionados." action={list.hasFilters ? <Button variant="outline" onClick={list.clear}>Limpar filtros</Button> : undefined} />
+        <EmptyState compact filtered title="Nenhum alvo encontrado" action={list.hasFilters ? <Button variant="outline" onClick={list.clear}>Limpar filtros</Button> : undefined} />
       ) : REVIEW_KINDS.map(({ kind: section, label }) => {
         const rows = visible.filter((t) => t.kind === section);
         if (!rows.length) return null;
         return (
           <section key={section} className="mb-8 last:mb-0">
-            <h2 className="mt-0 mb-3 font-heading text-base font-normal">{label} <span className="font-normal text-muted-foreground">({rows.length})</span></h2>
+            <h2 className="mt-0 mb-3 font-heading text-base">{label} <span className="font-normal text-muted-foreground">({rows.length})</span></h2>
             <Table<ReviewTarget> caption={label} columns={columns} rows={rows} rowKey={(t) => t.key} actions={actions} actionsVisibility="always" />
           </section>
         );

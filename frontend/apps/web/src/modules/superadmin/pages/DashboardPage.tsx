@@ -35,8 +35,8 @@ interface ScopedDashboard {
 const STATUS_TONE: Record<ServiceStatus['status'], StatusTone> = { ok: 'success', warning: 'warning', error: 'danger', off: 'off' };
 const STATUS_LABEL: Record<ServiceStatus['status'], string> = { ok: 'Funcionando', warning: 'Atenção', error: 'Com falha', off: 'Desligado' };
 
-function StatusList({ items, empty }: { items: ServiceStatus[]; empty: string }) {
-  if (!items.length) return <p className="m-0 px-5 py-4 text-sm text-muted-foreground">{empty}</p>;
+function StatusList({ items }: { items: ServiceStatus[] }) {
+  if (!items.length) return <p className="m-0 px-5 py-4 text-sm text-muted-foreground">Sem informações dos serviços.</p>;
   return (
     <ul className="m-0 list-none divide-y divide-border p-0">
       {items.map((item) => {
@@ -75,36 +75,27 @@ export default function DashboardPage() {
   const d = q.data;
   if (!d) return <>{header}<Skeleton height={220} /></>;
 
-  if (d.scoped) {
-    return (
-      <>
-        {header}
-        {perms.canOperations && <ResourceCards />}
-        {d.cards.length > 0 && <KpiRow label="Indicadores" className="mb-6">{d.cards.slice(0, 4).map((card) => <Kpi key={card.link} label={card.label} value={card.value} to={card.link} />)}</KpiRow>}
-        <div className="grid items-start gap-6 lg:grid-cols-2">
-          {(d.services || perms.canOperations) && (
-            <div className="flex min-w-0 flex-col gap-6">
-              {d.services && <Card title="Serviços" flush><StatusList items={d.services} empty="Sem informações dos serviços." /></Card>}
-              {perms.canOperations && <SystemPanel />}
-            </div>
-          )}
-          {d.integrations && <Card title="Integrações" flush><StatusList items={d.integrations} empty="Nenhuma integração disponível para o seu acesso." /></Card>}
-          {perms.canOperations && <div className="flex min-w-0 flex-col gap-6"><SystemCard /><ReleaseHistory /></div>}
-        </div>
-      </>
-    );
-  }
-
+  const attention = d.integrations?.filter((i) => i.status === 'warning' || i.status === 'error') ?? [];
   return (
     <>
       {header}
       {perms.canOperations && <ResourceCards />}
-      <div className="grid items-start gap-6 xl:grid-cols-3">
-        <div className="flex min-w-0 flex-col gap-6">
-          <Card title="Serviços" flush><StatusList items={d.services} empty="Sem informações dos serviços." /></Card>
-          {perms.canOperations && <SystemPanel />}
-        </div>
-        <Card title="Integrações" flush action={<Link to="/superadmin/integrations" className="text-sm text-primary-text">Gerenciar</Link>}><StatusList items={d.integrations} empty="Nenhuma integração configurada." /></Card>
+      {d.scoped && d.cards.length > 0 && (
+        <KpiRow label="Indicadores" className="mb-6">
+          {d.cards.slice(0, 4).map((card) => <Kpi key={card.link} label={card.label} value={card.value} to={card.link} />)}
+        </KpiRow>
+      )}
+      {d.scoped && !d.services && !d.cards.length && d.integrations && !attention.length && (
+        <p className="text-sm text-muted-foreground">Nenhuma integração pede atenção no momento.</p>
+      )}
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        {(d.services || attention.length > 0 || perms.canOperations) && (
+          <div className="flex min-w-0 flex-col gap-6">
+            {d.services && <Card title="Serviços" flush><StatusList items={d.services} /></Card>}
+            {attention.length > 0 && <Card title="Integrações que pedem atenção" flush><StatusList items={attention} /></Card>}
+            {perms.canOperations && <SystemPanel />}
+          </div>
+        )}
         {perms.canOperations && <div className="flex min-w-0 flex-col gap-6"><SystemCard /><ReleaseHistory /></div>}
       </div>
     </>

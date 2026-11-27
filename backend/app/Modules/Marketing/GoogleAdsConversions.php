@@ -16,7 +16,7 @@ use Throwable;
 
 /**
  * Conversões do Google Ads pelo servidor, pela Data Manager API ("MarketingConversion" com destino GOOGLE_ADS, no modo
- * API de Super Admin › Integrações › Conversões de anúncios):
+ * API de Super Admin › Aquisição › Conversões de anúncios):
  *
  * - um evento por requisição (a API recusa a requisição inteira se um evento falhar), com o identificador de clique da
  *   chegada (gclid; sem ele, wbraid e depois gbraid, nunca dois juntos), a data e hora com o fuso de Brasília, o valor

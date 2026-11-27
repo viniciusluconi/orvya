@@ -220,12 +220,11 @@ export function GoogleModal({ current, onClose }: { current: Integrations['googl
 export function OdsignModal({ current, onClose }: { current: Integrations['odsign']; onClose: () => void }) {
   const toast = useToast();
   const qc = useQueryClient();
-  const [enabled, setEnabled] = useState(current.clientId ? current.enabled : true);
   const [clientId, setClientId] = useState(current.clientId ?? '');
   const [clientSecret, setSecret] = useState('');
   const [eventsSecret, setEventsSecret] = useState('');
   const m = useMutation({
-    mutationFn: () => api.put('/superadmin/integrations/odsign', { enabled, clientId: clientId.trim(), clientSecret: clientSecret.trim() || null, eventsSecret: eventsSecret.trim() || null }),
+    mutationFn: () => api.put('/superadmin/integrations/odsign', { clientId: clientId.trim(), clientSecret: clientSecret.trim() || null, eventsSecret: eventsSecret.trim() || null }),
     onMutate: () => toast.loading('Salvando o aplicativo do ODSign…'),
     onSuccess: (_r, _v, id) => {
       toast.success('Aplicativo do ODSign salvo.', { id });
@@ -244,9 +243,6 @@ export function OdsignModal({ current, onClose }: { current: Integrations['odsig
         ['Endereço de retorno (--redirect)', <code className="break-all">{current.redirectUri}</code>],
         ['URL dos eventos (--events-url)', <code className="break-all">{current.eventsUrl}</code>],
       ]} />
-      <Field label="Situação" required>
-        <RadioGroup value={enabled ? 'ON' : 'OFF'} onChange={(v) => setEnabled(v === 'ON')} options={[{ value: 'ON', label: 'Ativo para os escritórios' }, { value: 'OFF', label: 'Desativado' }]} />
-      </Field>
       <Field label="Client ID" required htmlFor="ods-id" error={clientId && !idOk ? 'Copie o client_id exibido pelo php artisan oauth:client do ODSign.' : null}>
         <TextInput id="ods-id" autoComplete="off" value={clientId} onChange={(e) => setClientId(e.target.value)} invalid={!!clientId && !idOk} />
       </Field>

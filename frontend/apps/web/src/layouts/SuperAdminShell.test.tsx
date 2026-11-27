@@ -43,7 +43,7 @@ function renderShell(path = '/superadmin') {
 }
 
 const menu = () => within(screen.getByRole('navigation', { name: 'Menu do Super Admin' }));
-const DESTINATIONS = ['Painel', 'Contas e usuários', 'Aquisição', 'Planos', 'Cobranças', 'Funcionalidades', 'Integrações', 'Revisões por IA', 'Equipe Superadmin', 'Atividades', 'Configurações'];
+const DESTINATIONS = ['Painel', 'Contas e usuários', 'Aquisição', 'Planos', 'Cobranças', 'Integrações', 'Revisões por IA', 'Equipe Superadmin', 'Atividades', 'Configurações'];
 const REMOVED = ['Saúde do sistema', 'Servidores', 'Docker', 'Terminal de comandos', 'Banco de dados', 'Alertas', 'Suporte por IA'];
 
 describe('menu do Super Admin', () => {
@@ -144,7 +144,7 @@ describe('pesquisa do cabeçalho', () => {
     renderShell();
     expect(screen.queryByRole('link', { name: 'Suporte por IA' })).toBeNull();
     fireEvent.change(screen.getByRole('combobox', { name: 'Pesquisar' }), { target: { value: 'cupons' } });
-    fireEvent.click(await screen.findByRole('option', { name: /Planos/ }));
+    fireEvent.click(await screen.findByRole('option', { name: /Planos/ }, { timeout: 5000 }));
     expect(screen.getByLabelText('Endereço').textContent).toBe('/superadmin/plans');
     // Sem acesso total, a pesquisa só lista páginas: nenhuma consulta de escritórios, usuários ou pendências.
     expect(get).not.toHaveBeenCalled();

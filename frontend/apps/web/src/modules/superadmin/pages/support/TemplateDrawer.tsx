@@ -73,7 +73,7 @@ export function TemplateDrawer({ conversation, onClose, onSent }: { conversation
         {templates.isLoading && <Spinner label="Carregando os modelos…" />}
         {templates.isError && <ErrorCard title="Não foi possível carregar os modelos." error={templates.error} onRetry={() => void templates.refetch()} />}
         {templates.isSuccess && !list.length && (
-          <EmptyState compact illustration="documents" title="Nenhum modelo aprovado" description="Crie um em Integrações › WhatsApp › Modelos e aguarde a aprovação da Meta." />
+          <EmptyState compact illustration="documents" title="Nenhum modelo aprovado" description="Crie um em Atendimento › WhatsApp › Modelos e aguarde a aprovação da Meta." />
         )}
         {template && preview && (
           <>

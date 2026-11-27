@@ -13,8 +13,8 @@ const item = (label: string) => ADMIN_NAV.find((entry) => entry.label === label)
 const combinations = PLATFORM_AREAS.reduce<PlatformArea[][]>((all, area) => [...all, ...all.map((set) => [...set, area])], [[]]);
 
 describe('menu do Super Admin', () => {
-  it('tem os doze destinos do painel, na ordem combinada', () => {
-    expect(ADMIN_NAV.map((entry) => entry.label)).toEqual(['Painel', 'Contas e usuários', 'Aquisição', 'Atendimento', 'Planos', 'Cobranças', 'Funcionalidades', 'Integrações', 'Revisões por IA', 'Equipe Superadmin', 'Atividades', 'Configurações']);
+  it('tem os destinos do painel, na ordem combinada', () => {
+    expect(ADMIN_NAV.map((entry) => entry.label)).toEqual(['Painel', 'Contas e usuários', 'Aquisição', 'Atendimento', 'Planos', 'Cobranças', 'Integrações', 'Revisões por IA', 'Equipe Superadmin', 'Atividades', 'Configurações']);
     expect(new Set(ADMIN_NAV.map((entry) => entry.to)).size).toBe(ADMIN_NAV.length);
   });
 
@@ -25,8 +25,8 @@ describe('menu do Super Admin', () => {
   it('mostra a cada área só as páginas dela', () => {
     expect(labels(user(['CLIENTS']))).toEqual(['Painel', 'Contas e usuários', 'Aquisição', 'Atendimento', 'Equipe Superadmin']);
     expect(labels(user(['BILLING']))).toEqual(['Painel', 'Planos', 'Cobranças']);
-    expect(labels(user(['PLATFORM']))).toEqual(['Painel', 'Integrações', 'Atividades', 'Configurações']);
-    expect(labels(user(['OPERATIONS']))).toEqual(['Painel', 'Funcionalidades', 'Integrações', 'Revisões por IA', 'Configurações']);
+    expect(labels(user(['PLATFORM']))).toEqual(['Painel', 'Aquisição', 'Atendimento', 'Integrações', 'Atividades', 'Configurações']);
+    expect(labels(user(['OPERATIONS']))).toEqual(['Painel', 'Integrações', 'Revisões por IA', 'Configurações']);
     expect(labels(user([]))).toEqual(['Painel']);
     expect(labels(full)).toEqual(ADMIN_NAV.map((entry) => entry.label));
   });
@@ -42,9 +42,9 @@ describe('menu do Super Admin', () => {
   it('o Atendimento só aparece com a chave do servidor (o painel é servido antes de a API nova entrar no ar)', () => {
     expect(labels(full, '', {})).not.toContain('Atendimento');
     expect(labels(full, '', { support: false })).not.toContain('Atendimento');
-    expect(labels(full, 'whatsapp', {})).toEqual(['Integrações']);
-    expect(labels(full, 'whatsapp')).toEqual(['Atendimento', 'Integrações']);
-    expect(labels(user(['PLATFORM']), 'conversas')).toEqual([]);
+    expect(labels(full, 'whatsapp', {})).toEqual([]);
+    expect(labels(full, 'whatsapp')).toEqual(['Atendimento']);
+    expect(labels(user(['PLATFORM']), 'whatsapp')).toEqual(['Atendimento']);
   });
 
   it('as Revisões por IA só aparecem com a chave do servidor (desligadas fora do desenvolvimento)', () => {
@@ -83,7 +83,7 @@ describe('menu do Super Admin', () => {
     expect(isNavItemActive(item('Cobranças'), '/superadmin/billing/invoices/i1')).toBe(true);
     expect(isNavItemActive(item('Revisões por IA'), '/superadmin/reviews')).toBe(true);
     expect(isNavItemActive(item('Atendimento'), '/superadmin/support')).toBe(true);
-    expect(isNavItemActive(item('Funcionalidades'), '/superadmin/reviews')).toBe(false);
+    expect(isNavItemActive(item('Planos'), '/superadmin/reviews')).toBe(false);
     const home = item('Painel');
     expect(isNavItemActive(home, '/superadmin')).toBe(true);
     expect(isNavItemActive(home, '/superadmin/')).toBe(true);
@@ -92,7 +92,7 @@ describe('menu do Super Admin', () => {
 
   it('a busca encontra páginas por sinônimos, sem acento, e respeita a área', () => {
     expect(labels(full, 'usuários')).toEqual(['Contas e usuários']);
-    expect(labels(full, 'webhook')).toEqual(['Cobranças']);
+    expect(labels(full, 'webhook')).toEqual(['Atendimento', 'Cobranças']);
     expect(labels(full, 'auditoria')).toEqual(['Atividades']);
     expect(labels(full, 'anthropic')).toEqual(['Integrações']);
     expect(labels(full, 'íntegro')).toEqual(['Revisões por IA']);

@@ -157,7 +157,7 @@ export function ConversationThread(props: ThreadProps) {
         <div className="min-w-36 flex-1">
           <p className="m-0 flex items-center gap-1">
             <span className="truncate font-normal" title={c.title}>{c.title}</span>
-            {canReply && <IconButton label={c.contact?.saved ? 'Editar contato' : 'Salvar contato'} onClick={editContact}><Icon name={c.contact?.saved ? 'user-edit' : 'user-plus'} aria-hidden /></IconButton>}
+            {canReply && <IconButton label={c.contact?.saved ? 'Editar contato' : 'Salvar contato'} onClick={editContact}><Icon name={c.contact?.saved ? 'pen-to-square' : 'user-plus'} aria-hidden /></IconButton>}
           </p>
           <p className="m-0 truncate text-xs text-muted-foreground">
             {contactLine}
@@ -165,7 +165,7 @@ export function ConversationThread(props: ThreadProps) {
             {c.contact?.phone && c.username && <> · @{c.username}</>}
           </p>
         </div>
-        {c.rating && <span className="inline-flex items-center gap-0.5 text-sm" title="Nota do último atendimento"><Icon name="star" filled size="xs" className="text-priority-gold" aria-hidden />{c.rating}</span>}
+        {c.rating && <span className="inline-flex items-center gap-0.5 text-sm" title="Nota do último atendimento"><Icon name="star" size="xs" className="text-priority-gold" aria-hidden />{c.rating}</span>}
         {c.closed && c.hasInbound ? <Badge>Atendimento encerrado</Badge> : <Badge tone={badge.tone}>{badge.label}</Badge>}
         {canReply && (c.mode === 'AI'
           ? <Button size="sm" loading={busy === 'take'} onClick={props.onTake}><Icon name="user-headset" aria-hidden />Assumir conversa</Button>
@@ -189,7 +189,7 @@ export function ConversationThread(props: ThreadProps) {
           </>
         )}
         {c.verifiedUser
-          ? <span className="inline-flex items-center gap-1 text-success"><Icon name="shield-check" filled size="xs" aria-hidden />Identidade confirmada: {c.verifiedUser.name} · {c.verifiedUser.email}</span>
+          ? <span className="inline-flex items-center gap-1 text-success"><Icon name="shield-check" size="xs" aria-hidden />Identidade confirmada: {c.verifiedUser.name} · {c.verifiedUser.email}</span>
           : c.user && (
             <span className="inline-flex items-start gap-1">
               <Icon name="user" size="xs" aria-hidden />

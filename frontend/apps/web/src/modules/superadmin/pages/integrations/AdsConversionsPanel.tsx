@@ -54,7 +54,7 @@ const EVENTS = Object.keys(EVENT_LABEL) as EventKey[];
 const NO_SECRETS = { google: '', microsoft: '', meta: '', serviceAccountJson: '', oauthClientSecret: '', oauthRefreshToken: '' };
 
 /**
- * Integrações › Conversões de anúncios:
+ * Aquisição › Conversões de anúncios:
  * - Google Ads pela Data Manager API (o caminho do Google para integrações novas desde 15/06/2026), com a conta de
  *   serviço ou o cliente OAuth, as ações de conversão de cada evento e o teste com validateOnly; ou pelo arquivo HTTPS
  *   com usuário e senha (importação programada de conversões offline), um dos dois por vez;
@@ -70,6 +70,7 @@ export function AdsConversionsPanel() {
   const q = useQuery({ queryKey: ['sa', 'ads-conversions'], queryFn: ({ signal }) => api.get<ConversionSettingsView>('/superadmin/integrations/ads-conversions', undefined, { signal }) });
   const outbox = useQuery({
     queryKey: ['sa', 'ads-conversions', 'outbox', filter],
+    enabled: perms.canClients,
     queryFn: ({ signal }) => api.get<{ items: Outbound[]; summary?: OutboxSummary }>('/superadmin/acquisition/conversions', filter === 'all' ? undefined : { filter }, { signal }),
   });
   const [form, setForm] = useState<ConversionSettingsView | null>(null);
@@ -202,7 +203,7 @@ export function AdsConversionsPanel() {
         <EventNames value={form.microsoft.names} disabled={ro} onChange={(names) => setForm({ ...form, microsoft: { ...form.microsoft, names } })} />
       </Card>
       {!ro && <div><Button loading={save.isPending} onClick={() => save.mutate()}>Salvar</Button></div>}
-      <Card
+      {perms.canClients && <Card
         title="Fila de envios"
         meta="Uma linha por escritório, evento e plataforma; a mesma conversão nunca sai duas vezes."
         action={!ro && (outbox.data?.summary?.failedLastWeek ?? 0) > 0 ? <Button size="sm" variant="secondary" loading={retry.isPending} onClick={() => retry.mutate()}>Reenviar falhas do Google</Button> : undefined}
@@ -228,7 +229,7 @@ export function AdsConversionsPanel() {
           ]}
           empty={<EmptyState compact illustration="search" title={filter === 'errors' ? 'Nenhuma falha' : filter === 'pending' ? 'Nada pendente' : 'Nenhuma conversão ainda'} />}
         />
-      </Card>
+      </Card>}
     </div>
   );
 }

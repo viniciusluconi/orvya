@@ -26,7 +26,10 @@ const summary = (key: IntegrationKey, name: string, extra: Partial<IntegrationSu
 const ITEMS = [
   summary('storage', 'Armazenamento', { sourceLabel: 'Painel (S3)', lastTest: { ok: true, at: '2026-11-09T10:00:00Z' } }),
   summary('smtp', 'E-mail', { source: 'env', sourceLabel: 'Servidor (SMTP_HOST)', testable: false }),
-  summary('github', 'GitHub', { state: 'error', stateLabel: 'Com erro', detail: 'Token recusado pelo GitHub.', toggle: { enabled: true }, lastTest: { ok: false, at: '2026-11-09T11:00:00Z', error: 'Token recusado pelo GitHub.' } }),
+  summary('whatsapp', 'WhatsApp'),
+  summary('ads-conversions', 'Conversões de anúncios'),
+  summary('github', 'GitHub'),
+  summary('google', 'Login com Google', { state: 'error', stateLabel: 'Com erro', detail: 'Token recusado pelo Google.', toggle: { enabled: true }, lastTest: { ok: false, at: '2026-11-09T11:00:00Z', error: 'Token recusado pelo Google.' } }),
   summary('anthropic', 'Anthropic', { state: 'untested', stateLabel: 'Sem teste', toggle: { enabled: false } }),
 ];
 
@@ -46,9 +49,10 @@ const row = async (name: string) => (await screen.findByText(name, { selector: '
 describe('visão geral das integrações', () => {
   it('resume a situação de cada integração e leva ao detalhe dela', async () => {
     renderPage();
-    const github = await row('GitHub');
-    expect(within(github).getByText('Com erro')).toBeTruthy();
-    expect(within(github).getByText('Falhou')).toBeTruthy();
+    const google = await row('Login com Google');
+    for (const name of ['GitHub', 'WhatsApp', 'Conversões de anúncios']) expect(screen.queryByText(name)).toBeNull();
+    expect(within(google).getByText('Com erro')).toBeTruthy();
+    expect(within(google).getByText('Falhou')).toBeTruthy();
     expect(within(await row('E-mail')).getByText('Servidor (SMTP_HOST)')).toBeTruthy();
     expect(within(await row('Anthropic')).getByText('Nunca testada')).toBeTruthy();
     // Sem blocos só informativos: nem indicadores, nem notas, nem a revisão por IA (que tem área própria no menu).
@@ -60,31 +64,28 @@ describe('visão geral das integrações', () => {
   });
 
   it('testa a conexão e desliga pelo menu da linha, só quando a integração permite', async () => {
-    const post = vi.spyOn(api, 'post').mockResolvedValue({ ok: true, detail: 'Token válido para o repositório.' });
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ ok: true, detail: 'Credenciais válidas.' });
     const put = vi.spyOn(api, 'put').mockResolvedValue({});
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'Ações para E-mail' }));
-    expect(screen.getByRole('menuitem', { name: 'Configurar' })).toBeTruthy();
-    expect(screen.queryByRole('menuitem', { name: 'Testar conexão' })).toBeNull();
-    expect(screen.queryByRole('menuitem', { name: /^(Ligar|Desligar)$/ })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Ações para E-mail' }));
-    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
-    fireEvent.click(screen.getByRole('button', { name: 'Ações para GitHub' }));
+    await row('E-mail');
+    expect(screen.queryByRole('button', { name: 'Ações para E-mail' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Ações para Login com Google' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Testar conexão' }));
-    await waitFor(() => expect(post).toHaveBeenCalledWith('/superadmin/integrations/github/test', {}));
-    await waitFor(() => expect(document.querySelector('[data-sonner-toast][data-type="success"]')?.textContent).toContain('Token válido para o repositório.'));
-    fireEvent.click(screen.getByRole('button', { name: 'Ações para GitHub' }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/superadmin/integrations/google/test', {}));
+    await waitFor(() => expect(document.querySelector('[data-sonner-toast][data-type="success"]')?.textContent).toContain('Credenciais válidas.'));
+    fireEvent.click(screen.getByRole('button', { name: 'Ações para Login com Google' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Desligar' }));
-    await waitFor(() => expect(put).toHaveBeenCalledWith('/superadmin/integrations/github/enabled', { enabled: false }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/superadmin/integrations/google/enabled', { enabled: false }));
   });
 
   it('suporte consulta e testa, mas não liga nem desliga', async () => {
     auth.role = 'SUPPORT';
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'Ações para Anthropic' }));
+    await row('Anthropic');
+    expect(screen.queryByRole('button', { name: 'Ações para Anthropic' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Ações para Login com Google' }));
     expect(screen.getByRole('menuitem', { name: 'Testar conexão' })).toBeTruthy();
-    expect(screen.queryByRole('menuitem', { name: 'Ligar' })).toBeNull();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Configurar' }));
-    expect(screen.getByLabelText('Endereço').textContent).toBe('/superadmin/integrations/anthropic');
+    expect(screen.queryByRole('menuitem', { name: 'Desligar' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Configurar' })).toBeNull();
   });
 });

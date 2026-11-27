@@ -28,6 +28,5 @@ Route::prefix('superadmin')->group(function () {
     Route::get('integrations/fabrica-calculos', [A::class, 'view']);
     Route::put('integrations/fabrica-calculos', [A::class, 'save']);
     Route::delete('integrations/fabrica-calculos', [A::class, 'remove']);
-    Route::put('integrations/fabrica-calculos/enabled', [A::class, 'enabled']);
     Route::post('integrations/fabrica-calculos/test', [A::class, 'test']);
 });

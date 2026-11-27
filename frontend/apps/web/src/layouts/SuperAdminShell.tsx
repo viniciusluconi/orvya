@@ -15,7 +15,6 @@ import { money } from '@/lib/format';
 import { useSupportCounts } from '@/modules/superadmin/pages/support/supportCounts';
 import { ShellMenuTrigger, ShellNavCount, ShellProvider, ShellSidebar } from './ShellSidebar';
 import { ShellProfileButton, ShellVersion } from './ShellUser';
-import { navIcon } from './navIcons';
 import { isNavItemActive, visibleNav, type AdminNavItem } from './superAdminNav';
 
 interface SearchResults {
@@ -61,10 +60,9 @@ function AdminMobileSearch() {
 }
 
 /**
- * Item do menu escuro, no mesmo desenho do menu do escritório: 40 px de altura, 16 px de padding lateral, ícone de 18 px
- * (24 px no menu recuado) a 8 px do rótulo em regular, e a página atual com o fundo do hover.
+ * Item do menu escuro, com as mesmas proporções do menu do escritório e a página atual com o fundo do hover.
  */
-const NAV_ROW = 'sidebar-nav-item data-[active=true]:font-normal relative h-10 gap-2 rounded-sm px-4 py-2 text-sm font-normal text-sa-sidebar-foreground transition-colors hover:bg-sa-sidebar-hover hover:text-primary-foreground aria-[current=page]:bg-sa-sidebar-hover aria-[current=page]:text-primary-foreground data-[active=true]:font-medium [&>:is(svg,[data-symbol])]:size-5! group-data-[collapsible=icon]:[&>:is(svg,[data-symbol])]:size-6!';
+const NAV_ROW = 'sidebar-nav-item relative h-10 gap-2 rounded-sm px-4 py-2 text-sm text-sa-sidebar-foreground transition-colors hover:bg-sa-sidebar-hover hover:text-primary-foreground aria-[current=page]:bg-sa-sidebar-hover aria-[current=page]:text-primary-foreground data-[active=true]:font-medium';
 
 /** Item do menu; `count` é o contador vermelho do que pede a equipe (no menu recolhido, um selo sobre o ícone). */
 function NavRow({ item, count = 0, countLabel }: { item: AdminNavItem; count?: number; countLabel?: string }) {
@@ -79,7 +77,7 @@ function NavRow({ item, count = 0, countLabel }: { item: AdminNavItem; count?: n
         className={NAV_ROW}
       >
         <NavLink to={item.to} end={item.end} aria-current={active ? 'page' : undefined}>
-          {navIcon(item.icon)}
+          {item.icon}
           <span className="min-w-0 truncate">{item.label}</span>
           <ShellNavCount count={count} label={countLabel} />
         </NavLink>
@@ -108,7 +106,6 @@ function UserMenu() {
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => navigate(hasOffice ? '/app/profile' : '/superadmin/profile')}><UserIcon />Meu perfil</DropdownMenuItem>
-        {hasOffice && <DropdownMenuItem onSelect={() => navigate('/app/workspace')}><ArrowLeft />Voltar ao app</DropdownMenuItem>}
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onSelect={async () => {

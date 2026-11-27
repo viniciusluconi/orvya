@@ -1,4 +1,4 @@
-// Tipos da API da integração WhatsApp (Super Admin › Integrações › WhatsApp).
+// Tipos da API da integração WhatsApp (Super Admin › Atendimento › WhatsApp).
 import type { BadgeTone } from '@orvya/ui';
 import type { TemplatePreview } from '../../support/types';
 

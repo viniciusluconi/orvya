@@ -1,3 +1,7 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useToast } from '@orvya/ui';
+import { api, errorMessage } from '@/lib/api';
+import type { IntegrationKey } from './types';
 import { useTestAction } from '../../ui';
 
 // Tipos e partes comuns às abas de Integrações.
@@ -56,3 +60,32 @@ export function useIntegrationTest(path: string, loading?: string) {
   });
 }
 export type IntegrationTest = ReturnType<typeof useIntegrationTest>;
+
+/** Teste de conexão de uma integração, com o resultado num aviso; o último teste fica salvo no servidor. */
+export function useConnectionTest() {
+  const toast = useToast();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (key: IntegrationKey) => api.post<{ ok: boolean; error?: string | null; detail?: string | null; taskId?: string }>(`/superadmin/integrations/${key}/test`, {}),
+    onMutate: () => toast.loading('Testando a conexão…'),
+    onSuccess: (r, _key, id) => {
+      if (r.taskId) toast.info('Teste enviado ao executor de revisões. O resultado aparece em instantes.', { id });
+      else if (r.ok) toast.success(r.detail ?? 'Conexão verificada.', { id });
+      else toast.error(r.error ?? 'O teste não passou.', { id });
+      void qc.invalidateQueries({ queryKey: ['sa', 'integrations'] });
+    },
+    onError: (e, _key, id) => toast.error(errorMessage(e), { id }),
+  });
+}
+
+/** Ligar ou desligar uma integração sem apagar a configuração (quando a integração permite). */
+export function useIntegrationToggle() {
+  const toast = useToast();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ key, enabled }: { key: IntegrationKey; enabled: boolean }) => api.put(`/superadmin/integrations/${key}/enabled`, { enabled }),
+    onMutate: (v) => toast.loading(v.enabled ? 'Ligando a integração…' : 'Desligando a integração…'),
+    onSuccess: (_r, v, id) => { toast.success(v.enabled ? 'Integração ligada.' : 'Integração desligada.', { id }); void qc.invalidateQueries({ queryKey: ['sa', 'integrations'] }); },
+    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+  });
+}

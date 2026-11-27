@@ -1,4 +1,6 @@
 import { useId, useState } from 'react';
+import { Link, Navigate } from 'react-router-dom';
+import { conversionsPath } from '../../paths';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, EmptyState, Field, FormRow, MoneyInput, PageHeader, Select, Table, CalendarInput, TextInput, useToast, COLUMN_WIDTH, type Column } from '@orvya/ui';
 import { formatBRL } from '@orvya/shared';
@@ -55,6 +57,11 @@ const rate = (part: number, whole: number) => (whole > 0 ? `${((part / whole) * 
  * entrada, referência, clique de anúncio, convênio ou canal; com o gasto mensal digitado, o custo por cliente.
  */
 export default function AcquisitionPage() {
+  const { canClients, canPlatform } = useSaPerms();
+  return canClients ? <AcquisitionReportPage canPlatform={canPlatform} /> : <Navigate to={conversionsPath} replace />;
+}
+
+function AcquisitionReportPage({ canPlatform }: { canPlatform: boolean }) {
   const today = new Date();
   const [from, setFrom] = useState(iso(new Date(today.getTime() - 29 * 86400000)));
   const [to, setTo] = useState(iso(today));
@@ -88,7 +95,10 @@ export default function AcquisitionPage() {
   ];
   return (
     <>
-      <PageHeader title="Aquisição" subtitle="De onde vêm os escritórios." actions={<CsvButton path="/superadmin/acquisition/export" query={query} name="aquisicao" />} />
+      <PageHeader title="Aquisição" subtitle="De onde vêm os escritórios." actions={<>
+        {canPlatform && <Button asChild variant="outline"><Link to={conversionsPath}>Conversões de anúncios</Link></Button>}
+        <CsvButton path="/superadmin/acquisition/export" query={query} name="aquisicao" />
+      </>} />
       <Card title="Filtros">
         <FormRow cols={3}>
           <Field label="De" htmlFor="acq-from"><CalendarInput id="acq-from" type="date" value={from} max={to} onChange={setFrom} /></Field>

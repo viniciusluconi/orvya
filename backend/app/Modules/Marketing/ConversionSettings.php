@@ -9,7 +9,7 @@ use InvalidArgumentException;
 use Throwable;
 
 /**
- * Super Admin › Integrações › Conversões de anúncios ("marketing.conversions"):
+ * Super Admin › Aquisição › Conversões de anúncios ("marketing.conversions"):
  * - Google Ads pela Data Manager API (envio pelo servidor, com a espera e as novas tentativas de GoogleAdsConversions)
  *   ou pela importação programada de arquivo (endereço HTTPS com usuário e senha), um dos dois por vez;
  * - Microsoft Ads pela importação de arquivo e a Meta pela Conversions API.

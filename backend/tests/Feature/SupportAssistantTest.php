@@ -583,7 +583,7 @@ class SupportAssistantTest extends TestCase
         $this->assertSame('Código para o atendimento do Orvya', $mail[0]->subject);
         $this->assertStringContainsString('informado no atendimento do Orvya pelo WhatsApp para confirmar a identidade', (string) $mail[0]->payload['html']);
         $this->assertStringContainsString('+55 45 •••••-5432', (string) $mail[0]->payload['html'], 'o celular da conversa, mascarado');
-        preg_match('~<strong style="font-weight:600">(\d{6})</strong>~', (string) $mail[0]->payload['html'], $found);
+        preg_match('~<strong style="font-weight:500">(\d{6})</strong>~', (string) $mail[0]->payload['html'], $found);
         $code = $found[1];
         $row = SupportVerification::admin()->where('userId', $owner['user']->id)->firstOrFail();
         $this->assertNotSame($code, $row->codeHash);

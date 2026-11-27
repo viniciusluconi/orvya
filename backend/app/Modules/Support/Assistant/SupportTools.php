@@ -185,7 +185,6 @@ class SupportTools
             return array_filter([
                 'plano' => $p['name'],
                 'descricao' => $p['description'],
-                'destaque' => $p['highlightTag'],
                 'mensal' => $monthly ? array_filter(['preco' => $money($monthly['value']), 'promocao' => $monthly['promoValue'] ? $money($monthly['promoValue']).($monthly['promoEndsAt'] ? ' até '.Carbon::parse($monthly['promoEndsAt'])->timezone(AssistantUsage::TZ)->format('d/m/Y') : '') : null]) : null,
                 'anual' => $yearly ? array_filter([
                     'preco' => $money($yearly['value']),

@@ -1,4 +1,4 @@
-import { Avatar, Badge, Button, Counter, EmptyState, Icon, IconButton, SearchBox, Spinner } from '@orvya/ui';
+import { Avatar, Badge, Button, Counter, Dropdown, EmptyState, Icon, IconButton, SearchBox, Spinner } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { cn } from '@orvya/ui/lib/utils';
 import { assistantState } from './AssistantDrawer';
@@ -27,6 +27,7 @@ interface ListProps {
   onOpen: (id: string) => void;
   onNew: () => void;
   onReplies: () => void;
+  onWhatsApp?: () => void;
   onSettings: () => void;
   onAssistant: () => void;
   onOutreach?: () => void;
@@ -37,35 +38,26 @@ interface ListProps {
  * (nome, celular, e-mail, usuário ou escritório), e em cada linha a pessoa, a última mensagem, a hora, as não lidas, o
  * canal (WhatsApp ou Site), quem atende e a nota do último atendimento. A conversa aberta fica destacada.
  */
-export function ConversationList({ rows, more, loading, fetching, failure, q, openId, opening, me, canReply, ready, assistant, outreach, onSearch, onMore, onOpen, onNew, onReplies, onSettings, onAssistant, onOutreach }: ListProps) {
+export function ConversationList({ rows, more, loading, fetching, failure, q, openId, opening, me, canReply, ready, assistant, outreach, onSearch, onMore, onOpen, onNew, onReplies, onWhatsApp, onSettings, onAssistant, onOutreach }: ListProps) {
   const state = assistantState(assistant);
   const sending = outreachState(outreach);
   return (
     <>
       <div className="flex items-center gap-1 px-4 pt-3">
-        <h2 className="m-0 flex-1 font-heading text-base font-normal">Conversas</h2>
+        <h2 className="m-0 flex-1 font-heading text-base">Conversas</h2>
         {canReply && <IconButton label="Nova conversa" title="Nova conversa" disabled={!ready} onClick={onNew}><Icon name="comment-plus" aria-hidden /></IconButton>}
-        <IconButton label="Respostas rápidas" title="Respostas rápidas" onClick={onReplies}><Icon name="bolt" aria-hidden /></IconButton>
-        <IconButton label="Ajustes do atendimento" title="Ajustes do atendimento" onClick={onSettings}><Icon name="cog" aria-hidden /></IconButton>
+        <Dropdown
+          align="end"
+          trigger={(props) => <IconButton label="Opções do atendimento" title="Opções do atendimento" {...props}><Icon name="cog" aria-hidden /></IconButton>}
+          items={[
+            { label: 'Configurar WhatsApp', icon: <Icon name="comment-alt" />, onClick: onWhatsApp, hidden: !onWhatsApp },
+            { label: 'Ajustes do atendimento', icon: <Icon name="cog" />, onClick: onSettings },
+            { label: 'Respostas rápidas', icon: <Icon name="bolt" />, onClick: onReplies },
+            { label: <>Assistente de IA <Badge tone={state.tone}>{state.label}</Badge></>, icon: <Icon name="sparkles" />, onClick: onAssistant, hidden: !assistant },
+            { label: <>Mensagens automáticas <Badge tone={sending.tone}>{sending.label}</Badge></>, icon: <Icon name="paper-plane" />, onClick: onOutreach, hidden: !outreach || !onOutreach },
+          ]}
+        />
       </div>
-      {(assistant || outreach) && (
-        <div className="flex flex-col gap-2 px-4 pt-2">
-          {assistant && (
-            <button type="button" onClick={onAssistant} className="flex w-full items-center gap-2 rounded-md border border-border dark:border-ink-neutral/10 px-3 py-2 text-left text-sm hover:bg-muted/60">
-              <Icon name="sparkles" size="sm" className={state.tone === 'success' ? 'text-primary-text' : 'text-muted-foreground'} aria-hidden />
-              <span className="min-w-0 flex-1 truncate">Assistente de IA</span>
-              <Badge tone={state.tone}>{state.label}</Badge>
-            </button>
-          )}
-          {outreach && onOutreach && (
-            <button type="button" onClick={onOutreach} className="flex w-full items-center gap-2 rounded-md border border-border dark:border-ink-neutral/10 px-3 py-2 text-left text-sm hover:bg-muted/60">
-              <Icon name="paper-plane" size="sm" className={sending.tone === 'success' ? 'text-primary-text' : 'text-muted-foreground'} aria-hidden />
-              <span className="min-w-0 flex-1 truncate">Mensagens automáticas</span>
-              <Badge tone={sending.tone}>{sending.label}</Badge>
-            </button>
-          )}
-        </div>
-      )}
       <div className="px-4 pt-3 pb-2">
         <SearchBox value={q} onCommit={onSearch} inputLabel="Buscar conversas" placeholder="Nome, celular, e-mail ou escritório" />
       </div>
@@ -100,7 +92,7 @@ export function ConversationList({ rows, more, loading, fetching, failure, q, op
                     <span className="mt-1 flex items-center gap-1.5">
                       <span className="inline-flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground"><Icon name={channel.icon} size="xs" aria-hidden />{channel.label}</span>
                       {c.hasInbound && (c.closed ? <Badge>Encerrado</Badge> : <Badge tone={badge.tone}>{badge.label}</Badge>)}
-                      {c.hasInbound && c.rating && <span className="inline-flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground"><Icon name="star" filled size="xs" className="text-priority-gold" aria-hidden />{c.rating}</span>}
+                      {c.hasInbound && c.rating && <span className="inline-flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground"><Icon name="star" size="xs" className="text-priority-gold" aria-hidden />{c.rating}</span>}
                       {c.hasInbound && c.tenants[0] && <span className="truncate text-xs text-muted-foreground">{c.tenants[0]}{c.tenants.length > 1 ? ` +${c.tenants.length - 1}` : ''}</span>}
                     </span>
                   </span>
@@ -120,7 +112,7 @@ export function ConversationList({ rows, more, loading, fetching, failure, q, op
               compact
               illustration={q ? 'search' : 'consultations'}
               title={q ? 'Nenhuma conversa encontrada' : 'Nenhuma conversa ainda'}
-              description={q ? 'Confira o nome, o celular ou o e-mail.' : ready ? undefined : 'Conecte o WhatsApp em Integrações.'}
+              description={q ? 'Confira o nome, o celular ou o e-mail.' : ready ? undefined : 'O canal do WhatsApp está desconectado.'}
             />
           )}
         </div>

@@ -156,14 +156,14 @@ function CodexTab({ c }: { c: OpenAiConfig }) {
               <p className="m-0">Abra a página de login da OpenAI e entre com a conta do ChatGPT que fará as revisões:</p>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <Button variant="outline" size="sm" asChild><a href={login.url} target="_blank" rel="noopener noreferrer">Abrir {login.url.replace(/^https:\/\//, '')}</a></Button>
-                <CopyButton text={login.url} label="Copiar o endereço" iconOnly variant="ghost" size="sm" message="Endereço copiado." />
+                <CopyButton text={login.url} label="Copiar o endereço" iconOnly variant="ghost" message="Endereço copiado." />
               </div>
             </li>
             <li>
               <p className="m-0">Digite este código{login.expiresAt ? ` (vale até ${dateTime(login.expiresAt)})` : ''}:</p>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <code className="rounded-md border border-border bg-muted px-3 py-1.5 font-mono text-lg font-semibold tracking-widest" aria-label="Código de dispositivo">{login.code}</code>
-                <CopyButton text={login.code} label="Copiar o código" iconOnly variant="ghost" size="sm" message="Código copiado." />
+                <CopyButton text={login.code} label="Copiar o código" iconOnly variant="ghost" message="Código copiado." />
               </div>
             </li>
             <li><p className="m-0">Pronto: a conexão aparece aqui sozinha assim que você confirmar.</p></li>

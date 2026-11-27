@@ -133,7 +133,7 @@ export function SettingsDrawer({ canEdit, onClose }: { canEdit: boolean; onClose
 
           {siteChat && settings.data.siteChat && (
             <section aria-labelledby="support-site-chat" className="flex flex-col gap-4 border-t border-border pt-5">
-              <h3 id="support-site-chat" className="m-0 text-sm font-normal">Chat do site</h3>
+              <h3 id="support-site-chat" className="m-0 text-sm">Chat do site</h3>
               <Switch checked={siteChat.enabled} disabled={!canEdit} onChange={(on) => setSiteField('enabled', on)} label="Atender pelo chat do site (orvya.net)" />
               <p className="m-0 text-xs text-muted-foreground">As mensagens do site chegam aqui, como as do WhatsApp. O visitante vê o horário da equipe.</p>
               <Field label="Dias da equipe no chat" error={errors['siteChat.days']}>

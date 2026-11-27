@@ -153,7 +153,8 @@ describe('Atendimento › Assistente de IA', () => {
     render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/superadmin/support']}><FeedbackProvider><SupportPage /></FeedbackProvider></MemoryRouter></QueryClientProvider>);
     const rows = within(await screen.findByRole('list', { name: 'Conversas' }));
     expect(await rows.findByText('Assistente de IA')).toBeTruthy();
-    const button = screen.getByRole('button', { name: /Assistente de IA\s*ligado/ });
+    fireEvent.click(screen.getByRole('button', { name: 'Opções do atendimento' }));
+    const button = await screen.findByRole('menuitem', { name: /Assistente de IA\s*ligado/ });
     fireEvent.click(button);
     expect(await screen.findByRole('dialog', { name: 'Assistente de IA' })).toBeTruthy();
     expect(get).toHaveBeenCalledWith('/superadmin/support/assistant', undefined, expect.anything());

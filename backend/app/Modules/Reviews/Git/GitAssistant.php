@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Process;
 use RuntimeException;
 
 /**
- * Commit e envio ao GitHub, sempre por ação explícita de um administrador (Integrações › GitHub):
+ * Commit e envio ao GitHub, sempre por ação explícita de um administrador (Revisões por IA › Repositório):
  * - commit(): com mensagem informada, um commit com tudo o que está pendente; sem mensagem (ou pedindo), a IA agrupa
  *   as alterações por assunto em um ou mais commits;
  * - sync(): busca o GitHub, integra o remoto se estiver à frente (merge, sem reescrever histórico; conflitos resolvidos
@@ -195,7 +195,7 @@ class GitAssistant
     public function sync(array $author): array
     {
         if (! $this->git->hasToken()) {
-            throw new RuntimeException('Configure e ligue o token do GitHub em Integrações › GitHub para enviar.');
+            throw new RuntimeException('Configure e ligue o token do GitHub em Revisões por IA › Repositório para enviar.');
         }
         if ($problem = $this->git->problem()) {
             throw new RuntimeException($problem);
@@ -281,7 +281,7 @@ class GitAssistant
     public function pull(array $author): array
     {
         if (! $this->git->hasToken()) {
-            throw new RuntimeException('Configure e ligue o token do GitHub em Integrações › GitHub para trazer as alterações.');
+            throw new RuntimeException('Configure e ligue o token do GitHub em Revisões por IA › Repositório para trazer as alterações.');
         }
         if ($problem = $this->git->problem()) {
             throw new RuntimeException($problem);

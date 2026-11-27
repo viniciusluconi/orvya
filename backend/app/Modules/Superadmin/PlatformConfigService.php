@@ -8,7 +8,6 @@ use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\AuditService;
-use App\Core\Services\FeatureAccess;
 use App\Core\Services\GoogleOidcService;
 use App\Core\Services\MailService;
 use App\Core\Services\MailTemplates;
@@ -22,7 +21,6 @@ use App\Core\Support\Network;
 use App\Core\Support\Pagination;
 use App\Core\Validation\Schema;
 use App\Core\Validation\Z;
-use App\Models\FeatureFlag;
 use App\Models\FinancialAccount;
 use App\Models\GlobalSetting;
 use App\Models\Plan;
@@ -41,7 +39,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-/** Configurações globais, integrações e feature flags do Super Admin. */
+/** Configurações globais e integrações do Super Admin. */
 class PlatformConfigService
 {
     public const STORAGE_COPY_KEY = 'storage.s3.copy';
@@ -192,22 +190,22 @@ class PlatformConfigService
         if (! $this->canConfigure($key, true)) {
             throw Errors::forbidden('Seu perfil não permite alterar esta configuração.');
         }
-        if ($key === 'mail.smtp') {
-            if (config('orvya.smtp.host')) {
-                throw Errors::conflict('SETTING_FROM_ENV', 'Definido por variável de ambiente.');
-            }
-
-            return $this->saveSmtp((array) $raw);
+        if ($key === 'mail.smtp' && config('orvya.smtp.host')) {
+            throw Errors::conflict('SETTING_FROM_ENV', 'Definido por variável de ambiente.');
         }
         $defs = self::settingDefs();
-        if (! isset($defs[$key])) {
+        $schema = $key === 'mail.smtp' ? Schemas::smtpSettings() : ($defs[$key]['schema'] ?? null);
+        if (! $schema) {
             throw Errors::notFound('Configuração desconhecida.');
         }
-        $parsed = $defs[$key]['schema']->safeParse($raw);
+        $parsed = $schema->safeParse($raw);
         if (! $parsed['success']) {
             throw Errors::validation(array_map(static fn ($i) => ['path' => 'value.'.implode('.', $i['path']), 'message' => $i['message']], $parsed['error']->issues));
         }
         $value = $parsed['data'];
+        if ($key === 'mail.smtp') {
+            return $this->saveSmtp($value);
+        }
         $before = $this->getSetting($key)['value'];
         $by = Ctx::get()->userId;
         if ($key === 'signup') {
@@ -216,20 +214,23 @@ class PlatformConfigService
                 throw Errors::field('value.trialPlanCode', 'Selecione um plano ativo.');
             }
             $hasFallback = array_key_exists('trialFallbackPlanCode', $value);
-            if ($hasFallback && $value['trialFallbackPlanCode'] !== $before['trialFallbackPlanCode'] && ! $this->canConfigure('billing.general', true)) {
-                throw Errors::forbidden('É necessário acesso comercial para alterar a oferta gratuita após a avaliação.');
-            }
             Db::adminTx(function () use ($value, $hasFallback, $by) {
                 self::lockPlanReferences();
                 if (! Plan::admin()->where('code', $value['trialPlanCode'])->first()?->isActive) {
                     throw Errors::field('value.trialPlanCode', 'Selecione um plano ativo.');
                 }
-                if (Js::truthy($value['trialFallbackPlanCode'] ?? null) && ! self::freePlan($value['trialFallbackPlanCode'])) {
-                    throw Errors::field('value.trialFallbackPlanCode', 'Escolha um plano ativo com mensalidade permanente de R$ 0,00.');
-                }
                 if ($hasFallback) {
                     $current = (array) ($this->row('billing.general')?->value ?? []);
-                    self::upsertSetting('billing.general', array_merge($current, ['trialFallbackPlanCode' => $value['trialFallbackPlanCode']]), $by);
+                    $fallback = $value['trialFallbackPlanCode'];
+                    if ($fallback !== ($current['trialFallbackPlanCode'] ?? null)) {
+                        if (! $this->canConfigure('billing.general', true)) {
+                            throw Errors::forbidden('É necessário acesso comercial para alterar a oferta gratuita após a avaliação.');
+                        }
+                        if (Js::truthy($fallback) && ! self::freePlan($fallback)) {
+                            throw Errors::field('value.trialFallbackPlanCode', 'Escolha um plano ativo com mensalidade permanente de R$ 0,00.');
+                        }
+                        self::upsertSetting('billing.general', array_merge($current, ['trialFallbackPlanCode' => $fallback]), $by);
+                    }
                 }
                 $settings = array_merge(array_key_exists('trialEnabled', $value) ? ['signup.trialEnabled' => $value['trialEnabled']] : [], ['signup.enabled' => $value['enabled'], 'signup.trialPlanCode' => $value['trialPlanCode']], array_key_exists('trialDays', $value) ? ['signup.trialDays' => $value['trialDays']] : []);
                 foreach ($settings as $settingKey => $settingValue) {
@@ -732,112 +733,5 @@ class PlatformConfigService
         $this->settings->set(StorageService::STORAGE_SETTING_KEY.'.lastTest', ['ok' => $r['ok'], 'at' => self::nowIso()] + ($r['ok'] ? [] : ['error' => mb_strimwidth((string) ($r['error'] ?? ''), 0, 300, '…')]));
 
         return $r;
-    }
-
-    // ------------------------------------------------------------------ feature flags
-    public function flags(): array
-    {
-        $flags = FeatureFlag::admin()->orderBy('key', 'asc')->get();
-        $plans = Plan::admin()->get(['code', 'features']);
-        $tenantIds = $flags->flatMap(static fn ($f) => array_keys((array) ($f->tenantOverrides ?? [])))->unique()->values()->all();
-        $tenants = Tenant::admin()->whereIn('id', $tenantIds)->get(['id', 'name'])->keyBy('id');
-
-        return $flags->map(static function ($f) use ($plans, $tenants) {
-            $overrides = [];
-            foreach ((array) ($f->tenantOverrides ?? []) as $tenantId => $enabled) {
-                $overrides[] = ['tenantId' => (string) $tenantId, 'tenantName' => $tenants->get($tenantId)?->name ?? '—', 'enabled' => $enabled];
-            }
-
-            return [
-                'key' => $f->key, 'description' => $f->description, 'enabledGlobal' => $f->enabledGlobal,
-                'plans' => $plans->filter(static fn ($p) => (((array) ($p->features ?? []))[$f->key] ?? null) === true)->pluck('code')->values()->all(),
-                'overrides' => $overrides, 'updatedAt' => $f->updatedAt,
-            ];
-        })->values()->all();
-    }
-
-    private function flag(string $key): FeatureFlag
-    {
-        $f = FeatureFlag::admin()->where('key', $key)->first();
-        if (! $f) {
-            throw Errors::notFound('Feature flag não encontrada.');
-        }
-
-        return $f;
-    }
-
-    private function flagView(string $key): ?array
-    {
-        return collect($this->flags())->firstWhere('key', $key);
-    }
-
-    public function createFlag(array $input): ?array
-    {
-        if (FeatureFlag::admin()->where('key', $input['key'])->exists()) {
-            throw new AppError(409, 'FLAG_EXISTS', 'Já existe uma flag com esta chave.', ['fieldErrors' => [['path' => 'key', 'message' => 'Chave já utilizada.']]]);
-        }
-        Db::adminTx(function () use ($input) {
-            FeatureFlag::admin()->create(['key' => $input['key'], 'description' => $input['description'] ?? null, 'enabledGlobal' => $input['enabledGlobal']]);
-            $this->audit->log(['action' => 'featureflag.create', 'entity' => 'FeatureFlag', 'entityId' => $input['key'], 'tenantId' => null, 'after' => $input]);
-        });
-
-        return $this->flagView($input['key']);
-    }
-
-    public function updateFlag(string $key, array $input): ?array
-    {
-        $f = $this->flag($key);
-        Db::adminTx(function () use ($f, $key, $input) {
-            $before = ['description' => $f->description, 'enabledGlobal' => $f->enabledGlobal];
-            FeatureFlag::admin()->where('key', $key)->update(array_merge($input, ['updatedAt' => Carbon::now()]));
-            $this->audit->log(['action' => 'featureflag.update', 'entity' => 'FeatureFlag', 'entityId' => $key, 'tenantId' => null, 'before' => $before, 'after' => Js::obj($input)]);
-        });
-
-        return $this->flagView($key);
-    }
-
-    public function overrideFlag(string $key, string $tenantId, ?bool $enabled): ?array
-    {
-        $f = $this->flag($key);
-        if (! Tenant::admin()->where('id', $tenantId)->exists()) {
-            throw Errors::notFound('Escritório não encontrado.');
-        }
-        $ov = (array) ($f->tenantOverrides ?? []);
-        $before = $ov[$tenantId] ?? null;
-        if ($enabled === null) {
-            unset($ov[$tenantId]);
-        } else {
-            $ov[$tenantId] = $enabled;
-        }
-        Db::adminTx(function () use ($key, $ov, $tenantId, $before, $enabled) {
-            FeatureFlag::admin()->where('key', $key)->update(['tenantOverrides' => json_encode((object) $ov), 'updatedAt' => Carbon::now()]);
-            $this->audit->log(['action' => 'featureflag.override', 'entity' => 'FeatureFlag', 'entityId' => $key, 'tenantId' => $tenantId, 'before' => ['enabled' => $before], 'after' => ['enabled' => $enabled]]);
-        });
-
-        return $this->flagView($key);
-    }
-
-    public function deleteFlag(string $key): void
-    {
-        $f = $this->flag($key);
-        Db::adminTx(function () use ($f, $key) {
-            $before = ['description' => $f->description, 'enabledGlobal' => $f->enabledGlobal];
-            FeatureFlag::admin()->where('key', $key)->delete();
-            foreach (Plan::admin()->get(['id', 'features']) as $p) {
-                $features = (array) ($p->features ?? []);
-                if (array_key_exists($key, $features)) {
-                    unset($features[$key]);
-                    Plan::admin()->where('id', $p->id)->update(['features' => json_encode((object) $features), 'updatedAt' => Carbon::now()]);
-                }
-            }
-            $this->audit->log(['action' => 'featureflag.delete', 'entity' => 'FeatureFlag', 'entityId' => $key, 'tenantId' => null, 'before' => $before]);
-        });
-    }
-
-    /** Resolução: override do escritório → plano → global. */
-    /** Mesma resolução do aplicativo (FeatureAccess): exceção do escritório; sem ela, a chave global e o plano. */
-    public function isEnabled(string $tenantId, string $key): bool
-    {
-        return FeatureAccess::enabled($key, $tenantId);
     }
 }

@@ -97,9 +97,9 @@ final class OutreachSettings
         try {
             $channel = $this->channels->get('WHATSAPP');
 
-            return $channel->ready() ? [] : [(string) ($channel->unavailableReason() ?? 'Conecte o WhatsApp em Integrações › WhatsApp.')];
+            return $channel->ready() ? [] : [(string) ($channel->unavailableReason() ?? 'Conecte o WhatsApp em Atendimento › WhatsApp.')];
         } catch (Throwable) {
-            return ['Conecte o WhatsApp em Integrações › WhatsApp.'];
+            return ['Conecte o WhatsApp em Atendimento › WhatsApp.'];
         }
     }
 

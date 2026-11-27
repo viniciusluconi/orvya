@@ -232,8 +232,8 @@ class IntegrationsOverviewService
         $o = $p['odsign'];
         if (! $o['source']) {
             [$state, $label] = ['off', 'Não configurado'];
-        } elseif (! $o['enabled']) {
-            [$state, $label] = ['off', 'Desligado'];
+        } elseif (! $o['active']) {
+            [$state, $label] = ['error', 'Confira as credenciais'];
         } else {
             [$state, $label] = self::byTest($o['lastTest'] ?? null);
             if ($state === 'untested' && $o['source'] === 'env') {
@@ -243,7 +243,7 @@ class IntegrationsOverviewService
         $events = $o['events']['failed24h'] > 0 ? " · {$o['events']['failed24h']} eventos com falha em 24 h" : '';
         $detail = $o['connections']['active'].' '.($o['connections']['active'] === 1 ? 'escritório conectado' : 'escritórios conectados').($o['connections']['reconnect'] ? " · {$o['connections']['reconnect']} para reconectar" : '').$events;
 
-        return self::item('odsign', ...self::NAMES['odsign'], state: $state, stateLabel: $label, detail: $detail, source: $o['source'], sourceLabel: $o['source'] === 'env' ? 'Servidor (ODSIGN_OAUTH_CLIENT_ID)' : ($o['source'] === 'db' ? 'Painel' : 'Não configurado'), lastTest: $o['lastTest'] ?? null, testable: (bool) $o['source'], toggle: $o['source'] === 'db' ? ['enabled' => (bool) $o['enabled']] : null, reviewKey: null);
+        return self::item('odsign', ...self::NAMES['odsign'], state: $state, stateLabel: $label, detail: $detail, source: $o['source'], sourceLabel: $o['source'] === 'env' ? 'Servidor (ODSIGN_OAUTH_CLIENT_ID)' : ($o['source'] === 'db' ? 'Painel' : 'Não configurado'), lastTest: $o['lastTest'] ?? null, testable: (bool) $o['source'], toggle: null, reviewKey: null);
     }
 
     private function whatsapp(): array
@@ -316,9 +316,7 @@ class IntegrationsOverviewService
         $settings = app(AiAnalysisSettings::class);
         $s = $settings->get();
         $status = $settings->status();
-        if (! $s['enabled']) {
-            [$state, $label] = ['off', 'Desligada'];
-        } elseif (! $status['ready']) {
+        if (! $status['ready']) {
             [$state, $label] = ['error', 'Sem a chave da Anthropic'];
         } elseif ($status['paused']) {
             [$state, $label] = ['error', 'Teto do dia atingido'];
@@ -327,7 +325,7 @@ class IntegrationsOverviewService
         }
         $usd = static fn (float $v) => 'US$ '.number_format($v, 2, ',', '.');
 
-        return self::item('ai-offices', ...self::NAMES['ai-offices'], state: $state, stateLabel: $label, detail: 'Gasto hoje: '.$usd((float) $status['spentToday']).' de '.$usd((float) $s['dailyBudgetUsd']), source: 'db', sourceLabel: $status['openai']['tasks'] !== [] ? 'Painel (chaves das integrações Anthropic e OpenAI)' : 'Painel (chave da integração Anthropic)', lastTest: null, testable: false, toggle: ['enabled' => $s['enabled']], reviewKey: null);
+        return self::item('ai-offices', ...self::NAMES['ai-offices'], state: $state, stateLabel: $label, detail: 'Gasto hoje: '.$usd((float) $status['spentToday']).' de '.$usd((float) $s['dailyBudgetUsd']), source: 'db', sourceLabel: $status['openai']['tasks'] !== [] ? 'Painel (chaves das integrações Anthropic e OpenAI)' : 'Painel (chave da integração Anthropic)', lastTest: null, testable: false, toggle: null, reviewKey: null);
     }
 
     /**
@@ -381,15 +379,15 @@ class IntegrationsOverviewService
         $v = app(FabricaSettings::class)->view();
         if (! $v['source']) {
             [$state, $label] = ['off', 'Não configurada'];
-        } elseif (! $v['enabled']) {
-            [$state, $label] = ['off', 'Desligada'];
+        } elseif (! $v['active']) {
+            [$state, $label] = ['error', 'Confira a chave'];
         } else {
             [$state, $label] = self::byTest($v['lastTest']);
         }
         $usage = $v['usage'];
         $detail = "{$usage['computed24h']} cálculo(s) em 24 h".($usage['failed24h'] ? " · {$usage['failed24h']} com falha" : '').($usage['queued'] ? " · {$usage['queued']} na fila" : '');
 
-        return self::item('fabrica-calculos', ...self::NAMES['fabrica-calculos'], state: $state, stateLabel: $label, detail: $detail, source: $v['source'], sourceLabel: $v['source'] === 'env' ? 'Servidor (FABRICA_CALCULOS_API_KEY)' : ($v['source'] === 'db' ? 'Painel' : 'Não configurada'), lastTest: $v['lastTest'], testable: (bool) $v['source'], toggle: $v['source'] ? ['enabled' => $v['enabled']] : null, reviewKey: null);
+        return self::item('fabrica-calculos', ...self::NAMES['fabrica-calculos'], state: $state, stateLabel: $label, detail: $detail, source: $v['source'], sourceLabel: $v['source'] === 'env' ? 'Servidor (FABRICA_CALCULOS_API_KEY)' : ($v['source'] === 'db' ? 'Painel' : 'Não configurada'), lastTest: $v['lastTest'], testable: (bool) $v['source'], toggle: null, reviewKey: null);
     }
 
     private function github(): array

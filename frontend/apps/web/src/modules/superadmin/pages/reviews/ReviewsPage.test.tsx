@@ -10,7 +10,7 @@ import type { ReviewCatalog, ReviewTarget } from './reviewTypes';
 
 const auth = vi.hoisted(() => ({ role: 'SUPER_ADMIN' }));
 vi.mock('@/lib/auth', () => ({
-  useMe: () => ({ user: { id: 'admin', platformRole: auth.role, platformAreas: ['OPERATIONS'], isPrimarySuperAdmin: false }, memberships: [] }),
+  useMe: () => ({ user: { id: 'admin', platformRole: auth.role, platformAreas: ['OPERATIONS'], isPrimarySuperAdmin: false }, memberships: [], features: { reviews: true } }),
 }));
 const clients: QueryClient[] = [];
 afterEach(() => { cleanup(); clients.splice(0).forEach((client) => client.clear()); vi.restoreAllMocks(); auth.role = 'SUPER_ADMIN'; });
@@ -71,8 +71,6 @@ describe('revisões por IA, área própria do menu', () => {
     expect(names('Módulos')).toEqual(['Financeiro do escritório', 'Contatos', 'Acesso, sessões e escritórios']);
     expect(names('Integrações')).toEqual(['E-mail', 'Login com Google']);
     expect(within(screen.getByRole('region', { name: 'Integrações' })).getByText('Nunca revisada')).toBeTruthy();
-    // A IA é escolhida em cada revisão; as integrações de IA (OpenAI e Anthropic) ficam a um clique.
-    expect(screen.getByRole('link', { name: 'Configurar IA' }).getAttribute('href')).toBe('/superadmin/integrations');
     // A aba Alvos avisa quantos alvos precisam de atenção (não íntegro ou erro).
     expect(within(screen.getByRole('tablist', { name: 'Revisões por IA' })).getByRole('img', { name: '2 alvo(s) precisam de atenção' })).toBeTruthy();
   });
@@ -133,6 +131,8 @@ describe('revisões por IA, área própria do menu', () => {
     renderPage('/superadmin/reviews?tab=repository');
     expect(await screen.findByRole('heading', { name: 'Alterações no código' })).toBeTruthy();
     expect(screen.getByText('3 alteração(ões) sem commit')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Conexão com o GitHub' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Testar conexão' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Criar commit' })).toBeTruthy();
     // A aba não mostra contador: quantos arquivos esperam o commit fica no texto da própria aba aberta.
     expect(within(screen.getByRole('tab', { name: /Repositório/ })).queryByText('3')).toBeNull();

@@ -1,16 +1,17 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Banner, Button, PageHeader, Tabs } from '@orvya/ui';
 import { FileCheck, HistoryIcon, Merge } from '@orvya/ui/icons';
 import { api } from '@/lib/api';
+import { useMe } from '@/lib/auth';
+import NotFoundPage from '@/pages/NotFoundPage';
 import { ErrorCard } from '../../ui';
-import { integrationPath, type ReviewsTab } from '../../paths';
+import { type ReviewsTab } from '../../paths';
 import { useUrlTab } from '../../kit';
 import { ReviewDrawer } from './ReviewDrawer';
 import { ReviewBlockers } from './reviewActions';
 import { HistoryTab } from './HistoryTab';
-import { RepositoryTab, useRepository } from './RepositoryTab';
+import { RepositoryTab } from './RepositoryTab';
 import { TargetsTab } from './TargetsTab';
 import { targetSituation, type ReviewCatalog } from './reviewTypes';
 
@@ -22,6 +23,10 @@ const TABS: readonly ReviewsTab[] = ['targets', 'history', 'repository'];
  * commitadas e enviadas ao GitHub. Pré-requisitos e a revisão em andamento aparecem no topo, acima das abas.
  */
 export default function ReviewsPage() {
+  return useMe().features?.reviews === true ? <ReviewsContent /> : <NotFoundPage />;
+}
+
+function ReviewsContent() {
   const [tab, setTab] = useUrlTab<ReviewsTab>(TABS, 'targets', ['q', 'situation', 'kind', 'status', 'target']);
   const [review, setReview] = useState<string | null>(null);
   const catalog = useQuery({
@@ -29,18 +34,15 @@ export default function ReviewsPage() {
     queryFn: ({ signal }) => api.get<ReviewCatalog>('/superadmin/reviews/catalog', undefined, { signal }),
     refetchInterval: (query) => (query.state.data?.running ? 10_000 : false),
   });
-  const repository = useRepository();
   const c = catalog.data;
   const running = c?.running ?? null;
   const runningName = running ? c?.targets.find((t) => t.key === running.key)?.name ?? running.key : null;
   const attention = (c?.targets ?? []).filter((t) => targetSituation(t) === 'attention').length;
-  const pending = repository.data?.repository?.pending ?? 0;
   return (
     <>
       <PageHeader
         title="Revisões por IA"
         subtitle="Revisão do código de cada módulo, integração e do design system, com correções."
-        actions={<Button variant="outline" asChild><Link to={integrationPath()} className="no-underline">Configurar IA</Link></Button>}
       />
       <ReviewBlockers catalog={c} />
       {running && (
@@ -65,7 +67,7 @@ export default function ReviewsPage() {
             status: running ? { tone: 'info', label: 'Revisão em andamento' } : attention ? { tone: 'danger', label: `${attention} alvo(s) precisam de atenção` } : null,
           },
           { key: 'history', label: 'Histórico', icon: <HistoryIcon /> },
-          { key: 'repository', label: 'Repositório', icon: <Merge />, count: pending || undefined },
+          { key: 'repository', label: 'Repositório', icon: <Merge /> },
         ]}
       />
       {tab === 'repository' ? <RepositoryTab />

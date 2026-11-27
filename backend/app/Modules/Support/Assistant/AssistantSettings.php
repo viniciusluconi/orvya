@@ -179,10 +179,10 @@ final class AssistantSettings
         try {
             $channel = $this->channels->get('WHATSAPP');
             if (! $channel->ready()) {
-                $issues[] = (string) ($channel->unavailableReason() ?? 'Conecte o WhatsApp em Integrações › WhatsApp.');
+                $issues[] = (string) ($channel->unavailableReason() ?? 'Conecte o WhatsApp em Atendimento › WhatsApp.');
             }
         } catch (Throwable) {
-            $issues[] = 'Conecte o WhatsApp em Integrações › WhatsApp.';
+            $issues[] = 'Conecte o WhatsApp em Atendimento › WhatsApp.';
         }
 
         return $issues;

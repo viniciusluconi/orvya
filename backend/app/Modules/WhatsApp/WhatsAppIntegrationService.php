@@ -12,7 +12,7 @@ use App\Models\WhatsAppTemplate;
 use Throwable;
 
 /**
- * Super Admin › Integrações › WhatsApp: conexão com a Cloud API da Meta (token permanente de
+ * Super Admin › Atendimento › WhatsApp: conexão com a Cloud API da Meta (token permanente de
  * usuário do sistema, WABA, número, app e segredo do app, token de verificação gerado pelo Orvya e versão da Graph API),
  * no padrão das integrações Anthropic e SMS+ (GlobalSetting, `*Enc` e `*Last4`, `.env` valendo mais), e o painel do
  * WhatsApp (Visão geral: primeiros passos, números, conta e webhook).

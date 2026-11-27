@@ -12,7 +12,7 @@ use App\Core\Shared\Permissions;
 use App\Modules\Reviews\Tasks\AdminTaskService;
 
 /**
- * Integrações › Anthropic, Integrações › OpenAI e Integrações › GitHub (área Operação). Alterar exige a permissão de
+ * Integrações › Anthropic, Integrações › OpenAI e Revisões por IA › Repositório (área Operação). Alterar exige a permissão de
  * escrita da operação.
  */
 #[RequirePlatformAreas('OPERATIONS')]

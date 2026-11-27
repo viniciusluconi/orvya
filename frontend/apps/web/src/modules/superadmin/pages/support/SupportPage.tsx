@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { EmptyState, Field, FormModal, Spinner, Textarea, useConfirm, useToast } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { ApiError, api, errorMessage, qs } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 import NotFoundPage from '@/pages/NotFoundPage';
+import { whatsappPath } from '../../paths';
 import { useSaPerms } from '../../ui';
 import { AssistantDrawer } from './AssistantDrawer';
 import { OutreachDrawer } from './OutreachDrawer';
@@ -68,13 +69,16 @@ type Action =
 export default function SupportRoute() {
   const me = useMe();
   // Só com a chave do servidor: o painel é servido antes de a API nova entrar no ar.
-  return me.features?.support === true ? <SupportPage /> : <NotFoundPage />;
+  const { canClients } = useSaPerms();
+  if (me.features?.support !== true) return <NotFoundPage />;
+  return canClients ? <SupportPage /> : <Navigate to={whatsappPath()} replace />;
 }
 
 function SupportPage() {
   const perms = useSaPerms();
   const toast = useToast();
   const confirm = useConfirm();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
   const param = params.get('conversation');
@@ -320,6 +324,7 @@ function SupportPage() {
                 onOpen={(id) => void open(id)}
                 onNew={() => setPanel('new')}
                 onReplies={() => setDrawer('replies')}
+                onWhatsApp={perms.canPlatform ? () => navigate(whatsappPath(undefined, threadId)) : undefined}
                 onSettings={() => setDrawer('settings')}
                 onAssistant={() => setDrawer('assistant')}
                 onOutreach={() => setDrawer('outreach')}

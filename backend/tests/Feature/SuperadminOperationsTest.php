@@ -6,7 +6,9 @@ use App\Core\Jobs\JobsService;
 use App\Core\Services\SettingsService;
 use App\Core\Shared\Notices;
 use App\Models\AuditLog;
+use App\Models\GlobalSetting;
 use App\Models\OutboundMessage;
+use App\Models\Plan;
 use App\Models\PlatformNotice;
 use App\Models\Session;
 use App\Models\WebhookEvent;
@@ -137,6 +139,46 @@ class SuperadminOperationsTest extends TestCase
         }
     }
 
+    public function test_smtp_pela_rota_generica_exige_o_mesmo_esquema_e_area(): void
+    {
+        config(['orvya.smtp.host' => null]);
+        $platform = $this->createSuperAdmin('SUPER_ADMIN', ['PLATFORM'])['client'];
+        $operations = $this->createSuperAdmin('SUPER_ADMIN', ['OPERATIONS'])['client'];
+        $path = '/superadmin/settings/mail.smtp';
+        $input = ['host' => 'smtp.invalid', 'port' => 70000, 'security' => 'inválida', 'fromName' => 'Teste', 'fromEmail' => 'invalido'];
+        $before = GlobalSetting::admin()->find('mail.smtp')?->getAttributes();
+        $operations->put($path, ['value' => $input])->assertForbidden();
+        $platform->put($path, ['value' => $input])->assertUnprocessable();
+        $this->assertSame($before, GlobalSetting::admin()->find('mail.smtp')?->getAttributes());
+    }
+
+    public function test_signup_nao_regrava_a_regra_comercial_sem_acesso_a_area(): void
+    {
+        $platform = $this->createSuperAdmin('SUPER_ADMIN', ['PLATFORM'])['client'];
+        $billing = $this->createSuperAdmin('SUPER_ADMIN', ['BILLING'])['user'];
+        $settings = app(SettingsService::class);
+        $keys = ['billing.general', 'signup.enabled', 'signup.trialPlanCode'];
+        $before = GlobalSetting::admin()->whereIn('key', $keys)->get()->keyBy('key');
+        $path = '/superadmin/settings/signup';
+        $input = ['enabled' => false, 'trialPlanCode' => Plan::admin()->where('isActive', true)->firstOrFail()->code];
+        try {
+            $settings->set('billing.general', ['firstDueDays' => 7], $billing->id);
+            $platform->put($path, ['value' => $input + ['trialFallbackPlanCode' => $input['trialPlanCode']]])->assertForbidden();
+            $platform->put($path, ['value' => $input + ['trialFallbackPlanCode' => null]])->assertOk();
+            $rule = GlobalSetting::admin()->findOrFail('billing.general');
+            $this->assertSame(['firstDueDays' => 7], $rule->value);
+            $this->assertSame($billing->id, $rule->updatedBy);
+        } finally {
+            foreach ($keys as $key) {
+                if (isset($before[$key])) {
+                    $settings->set($key, $before[$key]->value, $before[$key]->updatedBy);
+                } else {
+                    $settings->remove($key);
+                }
+            }
+        }
+    }
+
     public function test_saude_dos_servicos_no_painel_e_paginas_tecnicas_removidas(): void
     {
         $admin = $this->createSuperAdmin();
@@ -187,6 +229,23 @@ class SuperadminOperationsTest extends TestCase
         $this->assertNotNull(WebhookEvent::admin()->find($failed->id));
         $this->assertNull(Session::admin()->find($sessionId));
         $this->assertGreaterThan(0, AuditLog::admin()->where('action', 'retention.purge')->where('createdAt', '>=', Carbon::now()->subMinute())->count());
+    }
+
+    public function test_retencao_respeita_o_instante_limite_independente_do_fuso(): void
+    {
+        $settings = $this->mock(SettingsService::class);
+        $settings->shouldReceive('invalidate')->with('retention');
+        $settings->shouldReceive('get')->with('retention', [])->andReturn(['webhookDays' => 14]);
+        $now = Carbon::parse('2026-11-26T19:00:00+09:00');
+        $limit = $now->copy()->utc()->subDays(14);
+        $make = static fn (Carbon $at) => WebhookEvent::admin()->create(['provider' => 'ASAAS', 'externalId' => 'evt_'.self::uid(), 'eventType' => 'TESTE', 'payload' => [], 'status' => 'PROCESSED', 'receivedAt' => $at]);
+        $expired = $make($limit->copy()->subSecond());
+        $boundary = $make($limit);
+        $within = $make($limit->copy()->addMinute());
+        app(RetentionService::class)->purge($now);
+        $this->assertNull($expired->fresh());
+        $this->assertNotNull($boundary->fresh());
+        $this->assertNotNull($within->fresh());
     }
 
     public function test_retencao_legada_invalida_nao_antecipa_expurgo(): void

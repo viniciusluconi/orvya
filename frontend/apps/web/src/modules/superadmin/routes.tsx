@@ -1,9 +1,8 @@
 import { lazy } from 'react';
 import { Navigate, useLocation, useParams, type RouteObject } from 'react-router-dom';
-import { accountsPath, billingPath, featuresPath, integrationPath, invoicePath, officePath, plansPath, reviewsPath, settingsPath, type OfficeTab, type UserTab, userPath } from './paths';
+import { accountsPath, billingPath, conversionsPath, integrationPath, invoicePath, officePath, plansPath, reviewsPath, settingsPath, type OfficeTab, type UserTab, userPath, whatsappPath } from './paths';
 
-// Rotas do painel Super Admin (relativas a /superadmin): onze áreas, detalhes em páginas próprias e redirecionamentos
-// dos endereços anteriores para o destino consolidado (docs/modulos/superadmin.md, "Telas antigas → novas").
+// Rotas do painel Super Admin, relativas a /superadmin.
 const P = {
   Dashboard: lazy(() => import('./pages/DashboardPage')),
   Accounts: lazy(() => import('./pages/accounts/AccountsPage')),
@@ -14,7 +13,6 @@ const P = {
   Plans: lazy(() => import('./pages/plans/PlansPage')),
   Billing: lazy(() => import('./pages/billing/BillingPage')),
   InvoiceDetail: lazy(() => import('./pages/InvoiceDetailPage')),
-  Features: lazy(() => import('./pages/features/FeaturesPage')),
   Reviews: lazy(() => import('./pages/reviews/ReviewsPage')),
   Integrations: lazy(() => import('./pages/integrations/IntegrationsOverviewPage')),
   IntegrationDetail: lazy(() => import('./pages/integrations/IntegrationDetailPage')),
@@ -52,7 +50,7 @@ function Redirect({ to }: { to: string | ((params: Record<string, string | undef
 function FeaturesOrReviews() {
   const { search, hash } = useLocation();
   const params = new URLSearchParams(search);
-  if (params.get('tab') !== 'reviews') return <P.Features />;
+  if (params.get('tab') !== 'reviews') return <Redirect to={plansPath('functions')} />;
   params.delete('tab');
   // Os filtros da antiga aba eram os do histórico (busca, situação, alvo e página).
   const history = ['q', 'status', 'target', 'page'].some((key) => params.has(key));
@@ -72,6 +70,8 @@ export const routes: RouteObject[] = [
   { path: 'accounts/users/:id', element: <P.UserDetail /> },
   { path: 'acquisition', element: <P.Acquisition /> },
   { path: 'support', element: <P.Support /> },
+  { path: 'support/whatsapp', element: <P.IntegrationDetail section="whatsapp" /> },
+  { path: 'acquisition/conversions', element: <P.IntegrationDetail section="ads-conversions" /> },
   { path: 'plans', element: <P.Plans /> },
   { path: 'billing', element: <P.Billing /> },
   { path: 'billing/invoices/:id', element: <P.InvoiceDetail /> },
@@ -88,6 +88,9 @@ export const routes: RouteObject[] = [
     { path: 'cobertura', element: <Search.Coverage /> },
   ] },
   { path: 'integrations/indices', element: <Indices /> },
+  { path: 'integrations/whatsapp', element: <Redirect to={whatsappPath()} /> },
+  { path: 'integrations/ads-conversions', element: <Redirect to={conversionsPath} /> },
+  { path: 'integrations/github', element: <Redirect to={reviewsPath('repository')} /> },
   { path: 'integrations/:key', element: <P.IntegrationDetail /> },
   { path: 'team', element: <P.Team /> },
   { path: 'activity', element: <P.Activity /> },
@@ -112,7 +115,7 @@ export const routes: RouteObject[] = [
   { path: 'billing/reconciliation', element: <Redirect to={billingPath('reconciliation')} /> },
   { path: 'billing/webhooks', element: <Redirect to={billingPath('reconciliation', { section: 'webhooks' })} /> },
   { path: 'billing/metrics', element: <Redirect to={billingPath('results')} /> },
-  { path: 'feature-flags', element: <Redirect to={featuresPath()} /> },
+  { path: 'feature-flags', element: <Redirect to={plansPath('functions')} /> },
   { path: 'notices', element: <Redirect to={settingsPath('communication')} /> },
   { path: 'audit', element: <Redirect to="/superadmin/activity" /> },
   { path: 'api-buscas', element: <Redirect to={integrationPath('courts')} /> },

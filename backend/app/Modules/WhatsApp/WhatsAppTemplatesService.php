@@ -32,7 +32,7 @@ class WhatsAppTemplatesService
      * Modelos recomendados (pt_BR, com a marca *Orvya*): os do atendimento (a equipe envia para começar ou retomar a
      * conversa), os das mensagens automáticas, um por jornada (OutreachJourneys), e os de campanha, que a equipe envia
      * em qualquer campanha trocando só os valores (campanha, oferta, preço, prazo e cupom). Os textos passam pela
-     * aprovação do responsável antes de irem para a análise da Meta (Integrações › WhatsApp › Modelos › Recomendados);
+     * aprovação do responsável antes de irem para a análise da Meta (Atendimento › WhatsApp › Modelos › Recomendados);
      * os de campanha foram aprovados em 17/11/2026, e todos foram revistos em 24/11/2026 (tom mais acolhedor, sem falar
      * de fatura, cobrança ou compra no primeiro contato). Nos links, `{app}` vira o endereço do aplicativo e `{site}` o do
      * site (`config/brand.php`) na criação. A tela do plano é `/app/plan` (Plano de uso).

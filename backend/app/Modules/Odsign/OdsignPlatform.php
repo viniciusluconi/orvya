@@ -79,7 +79,7 @@ class OdsignPlatform
             return ['clientId' => (string) config('orvya.odsign.oauth.client_id'), 'clientSecret' => (string) config('orvya.odsign.oauth.client_secret'), 'eventsSecret' => config('orvya.odsign.oauth.events_secret') ?: null, 'source' => 'env'];
         }
         $s = $this->stored();
-        if (empty($s['enabled']) || empty($s['clientId']) || empty($s['clientSecretEnc'])) {
+        if (empty($s['clientId']) || empty($s['clientSecretEnc'])) {
             return null;
         }
         try {
@@ -125,7 +125,7 @@ class OdsignPlatform
 
         return [
             'source' => $fromEnv ? 'env' : (! empty($s['clientId']) ? 'db' : null),
-            'enabled' => $fromEnv || ! empty($s['enabled']),
+            'enabled' => $this->configured(),
             'active' => $this->configured(),
             'clientId' => $fromEnv ? config('orvya.odsign.oauth.client_id') : ($s['clientId'] ?? null),
             'secretMasked' => $fromEnv ? 'Definido por variável de ambiente' : (! empty($s['clientSecretEnc']) ? '••••'.($s['secretLast4'] ?? '') : null),
@@ -150,7 +150,7 @@ class OdsignPlatform
      * Salva as credenciais (segredos cifrados; vazios mantêm os salvos). Com um segredo novo e ligado, confere no ODSign
      * antes de gravar.
      *
-     * @param  array{enabled: bool, clientId: string, clientSecret?: ?string, eventsSecret?: ?string}  $input
+     * @param  array{clientId: string, clientSecret?: ?string, eventsSecret?: ?string}  $input
      */
     public function save(array $input): array
     {
@@ -164,14 +164,14 @@ class OdsignPlatform
         if (! $secret && empty($cur['clientSecretEnc'])) {
             throw Errors::field('clientSecret', 'Informe o Client Secret.');
         }
-        if ($secret && $input['enabled']) {
+        if ($secret) {
             $t = $this->testCredentials(['clientId' => $input['clientId'], 'clientSecret' => $secret]);
             if (! $t['ok'] && ($t['code'] ?? null) === 'ODSIGN_INVALID_CLIENT') {
                 throw Errors::field('clientSecret', $t['error']);
             }
         }
         $value = [
-            'enabled' => (bool) $input['enabled'],
+            'enabled' => true,
             'clientId' => $input['clientId'],
             'clientSecretEnc' => $secret ? Crypto::encrypt($secret) : ($cur['clientSecretEnc'] ?? null),
             'secretLast4' => $secret ? substr($secret, -4) : ($cur['secretLast4'] ?? null),
@@ -195,22 +195,6 @@ class OdsignPlatform
         GlobalSetting::admin()->where('key', self::SETTING_KEY.'.lastTest')->delete();
         $this->settings->set(self::SETTING_KEY, new \stdClass, Ctx::get()->userId);
         app(AuditService::class)->log(['action' => 'integration.update', 'entity' => 'GlobalSetting', 'entityId' => self::SETTING_KEY, 'tenantId' => null, 'before' => ['enabled' => $cur['enabled'] ?? false, 'clientId' => $cur['clientId'] ?? null], 'after' => ['enabled' => false]]);
-
-        return $this->view();
-    }
-
-    /** Liga ou desliga o "Conectar com ODSign" sem apagar as credenciais (as conexões existentes param de renovar). */
-    public function setEnabled(bool $enabled): array
-    {
-        if (self::fromEnv()) {
-            throw Errors::conflict('SETTING_FROM_ENV', 'O aplicativo do ODSign está definido por variável de ambiente.');
-        }
-        $cur = $this->stored();
-        if ($enabled && (empty($cur['clientId']) || empty($cur['clientSecretEnc']))) {
-            throw Errors::rule('ODSIGN_NOT_CONFIGURED', 'Informe o Client ID e o Client Secret antes de ligar a conexão com o ODSign.');
-        }
-        $this->settings->set(self::SETTING_KEY, array_merge($cur, ['enabled' => $enabled]), Ctx::get()->userId);
-        app(AuditService::class)->log(['action' => 'integration.toggle', 'entity' => 'GlobalSetting', 'entityId' => self::SETTING_KEY, 'tenantId' => null, 'before' => ['enabled' => (bool) ($cur['enabled'] ?? false)], 'after' => ['enabled' => $enabled]]);
 
         return $this->view();
     }

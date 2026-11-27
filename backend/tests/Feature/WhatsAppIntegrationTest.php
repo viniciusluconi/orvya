@@ -23,7 +23,7 @@ use Tests\TestCase;
 
 /**
  * WhatsApp da plataforma (Cloud API da Meta): celular e cifra, cliente da Graph API, credenciais em Super Admin ›
- * Integrações › WhatsApp, teste de conexão e retrato, Visão geral, webhook (verificação, assinatura, reentrega, status
+ * Atendimento › WhatsApp, teste de conexão e retrato, Visão geral, webhook (verificação, assinatura, reentrega, status
  * e eventos de modelo) e modelos. A Meta é simulada (WhatsAppMetaFake); a configuração global fica numa transação
  * desfeita no fim de cada teste.
  */

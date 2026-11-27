@@ -7,8 +7,8 @@ import { ErrorCard, useSaPerms } from '../../ui';
 import type { FabricaCalculosConfig } from './types';
 
 /**
- * Fábrica de Cálculos (TRF3): a chave `x-api-key` que faz os cálculos previdenciários dos escritórios. Nasce desligada;
- * o liga e desliga e o teste ficam no cabeçalho da integração. A chave é pedida pelo dono da plataforma no portal da
+ * Fábrica de Cálculos (TRF3): a chave `x-api-key` que faz os cálculos previdenciários dos escritórios. O teste
+ * fica no cabeçalho da integração. A chave é pedida pelo dono da plataforma no portal da
  * Fábrica e é pessoal e intransferível nos Termos de Uso de lá.
  */
 export function FabricaCalculosPanel() {
@@ -22,7 +22,7 @@ export function FabricaCalculosPanel() {
   const save = useMutation({
     mutationFn: () => api.put('/superadmin/integrations/fabrica-calculos', { apiKey }),
     onMutate: () => toast.loading('Salvando a chave da Fábrica de Cálculos…'),
-    onSuccess: (_r, _v, id) => { toast.success('Chave salva. Teste a conexão e ligue a integração quando quiser liberar os cálculos.', { id }); setApiKey(''); setError(undefined); void qc.invalidateQueries({ queryKey: ['sa', 'integrations'] }); },
+    onSuccess: (_r, _v, id) => { toast.success('Chave salva.', { id }); setApiKey(''); setError(undefined); void qc.invalidateQueries({ queryKey: ['sa', 'integrations'] }); },
     onError: (e, _v, id) => { if (e instanceof ApiError) setError(e.fieldErrors.apiKey); toast.error(errorMessage(e), { id }); },
   });
   const remove = useMutation({
@@ -38,8 +38,8 @@ export function FabricaCalculosPanel() {
   const fromEnv = c.source === 'env';
   return (
     <div className="space-y-6">
-      <Banner tone="info" title="Antes de ligar">
-        A chave é pedida pelo dono da plataforma no portal da Fábrica de Cálculos (Chave de API, com o login da PDPJ-br) e, pelos Termos de Uso de lá, é pessoal e intransferível; o resultado é estimativa sem caráter oficial e não pode ser apresentado como oficial; e os dados enviados (CNIS, períodos e salários) são processados nos servidores da Fábrica. Ligar a integração e liberar a funcionalidade Cálculos previdenciários (RGPS) para os escritórios são decisões do dono.
+      <Banner tone="info" title="Chave da Fábrica de Cálculos">
+        A chave é pedida pelo dono da plataforma no portal da Fábrica de Cálculos (Chave de API, com o login da PDPJ-br) e, pelos Termos de Uso de lá, é pessoal e intransferível; o resultado é estimativa sem caráter oficial e não pode ser apresentado como oficial; e os dados enviados (CNIS, períodos e salários) são processados nos servidores da Fábrica. A disponibilidade dos cálculos previdenciários é definida em Planos › Funções.
       </Banner>
       <Card title="Uso" flush>
         <DescriptionList inline divided items={[

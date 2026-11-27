@@ -80,7 +80,7 @@ class AcquisitionAdminController extends Controller
         return $result;
     }
 
-    /** Integrações › Conversões de anúncios (área Plataforma): desligadas por padrão, segredos nunca saem. */
+    /** Aquisição › Conversões de anúncios (área Plataforma): desligadas por padrão, segredos nunca saem. */
     #[RequirePlatformAreas('PLATFORM')]
     #[RequirePlatform('platform.read')]
     public function conversionSettings()

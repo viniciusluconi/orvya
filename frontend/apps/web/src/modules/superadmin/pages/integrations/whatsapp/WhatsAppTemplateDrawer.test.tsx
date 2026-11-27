@@ -34,7 +34,7 @@ function renderDrawer() {
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const types = (id: string) => Array.from(byId<HTMLSelectElement>(id).options).map((o) => o.value);
 
-describe('Integrações › WhatsApp › Novo modelo', () => {
+describe('Atendimento › WhatsApp › Novo modelo', () => {
   it('Copiar código só no Marketing, com o texto da Meta e antes das respostas rápidas', async () => {
     const { post, onSaved } = renderDrawer();
     const dialog = within(await screen.findByRole('dialog', { name: 'Novo modelo' }));

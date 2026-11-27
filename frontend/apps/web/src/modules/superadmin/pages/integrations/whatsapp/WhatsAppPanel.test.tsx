@@ -51,10 +51,10 @@ function renderPanel(tab: 'overview' | 'connection' = 'connection', overview: Wh
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   clients.push(client);
-  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[`/superadmin/integrations/whatsapp${tab === 'overview' ? '' : `?tab=${tab}`}`]}><FeedbackProvider><WhatsAppPanel /></FeedbackProvider></MemoryRouter></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[`/superadmin/support/whatsapp${tab === 'overview' ? '' : `?tab=${tab}`}`]}><FeedbackProvider><WhatsAppPanel /></FeedbackProvider></MemoryRouter></QueryClientProvider>);
 }
 
-describe('Integrações › WhatsApp', () => {
+describe('Atendimento › WhatsApp', () => {
   it('nunca mostra os segredos e respeita o que está no servidor', async () => {
     renderPanel();
     const token = await screen.findByLabelText<HTMLInputElement>('Token de acesso');
@@ -86,7 +86,7 @@ describe('Integrações › WhatsApp', () => {
   it('visão geral: verificação pendente, passos que faltam e escolher o número que envia', async () => {
     renderPanel('overview');
     expect(await screen.findByText(/Verificação da empresa na Meta: em análise/)).toBeTruthy();
-    expect(screen.getByText('3. Receber os eventos (webhook)')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Configurar webhook' })).toHaveLength(1);
     expect(screen.getByText('Envia as mensagens')).toBeTruthy();
     const post = vi.spyOn(api, 'post').mockResolvedValue({ ...OVERVIEW, numbers: OVERVIEW.numbers.map((n) => ({ ...n, inUse: n.id === '777000111' })) });
     fireEvent.click(screen.getByRole('button', { name: 'Usar este' }));
@@ -96,10 +96,9 @@ describe('Integrações › WhatsApp', () => {
   it('visão geral: registra com o PIN o número que envia quando a Meta mostra pendente', async () => {
     // Sem needsRegistration (API anterior): vale a situação diferente de Conectado.
     renderPanel('overview', { ...OVERVIEW, numbers: OVERVIEW.numbers.map((n) => (n.inUse ? { ...n, status: 'PENDING' } : n)), steps: { ...OVERVIEW.steps, connected: false } });
-    expect(await screen.findByText('2. Registrar o número na Cloud API')).toBeTruthy();
-    expect(screen.getByText('Falta registrar na Cloud API')).toBeTruthy();
+    expect(await screen.findByText('Falta registrar na Cloud API')).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'Registrar' })).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Registrar o número' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar' }));
     const dialog = within(await screen.findByRole('dialog'));
     const confirm = dialog.getByRole<HTMLButtonElement>('button', { name: 'Registrar' });
     expect(confirm.disabled).toBe(true);

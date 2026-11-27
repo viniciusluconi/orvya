@@ -10,7 +10,7 @@ use Illuminate\Http\Request;
 
 /**
  * Arquivo da importação programada de conversões offline: o Google Ads e a Microsoft Ads buscam o endereço HTTPS com o
- * usuário e a senha configurados em Super Admin › Integrações › Conversões de anúncios. Destino desligado (ou o Google
+ * usuário e a senha configurados em Super Admin › Aquisição › Conversões de anúncios. Destino desligado (ou o Google
  * no modo Data Manager API, para a mesma conversão não sair por dois caminhos) ou credencial errada: 404 ou 401, sem
  * dizer qual. `?amostra=1`: o mesmo arquivo com uma linha de exemplo, sem ler nem marcar a fila (para conferir o formato).
  * `?evento=cadastro` (só Google): o arquivo de uma ação, no formato da conexão HTTPS da Central de dados (uma conexão

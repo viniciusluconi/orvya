@@ -7,7 +7,7 @@ const run = uid();
 let tenantId: string, subscriptionId: string, planId: string, planCode: string, commercialId: string;
 
 // O Atendimento entra com `features.support` do servidor (versão com o módulo de suporte pelo WhatsApp).
-const MENU = ['Painel', 'Contas e usuários', 'Atendimento', 'Planos', 'Cobranças', 'Funcionalidades', 'Integrações', 'Revisões por IA', 'Equipe Superadmin', 'Atividades', 'Configurações'];
+const MENU = ['Painel', 'Contas e usuários', 'Atendimento', 'Planos', 'Cobranças', 'Integrações', 'Revisões por IA', 'Equipe Superadmin', 'Atividades', 'Configurações'];
 
 test.beforeAll(async ({ browser }) => {
   const session = await as(browser, U.sa, PW, { fresh: true });
@@ -137,7 +137,7 @@ test('perfil comercial tem início útil e recebe bloqueio real ao acessar a ope
     for (const name of ['Painel', 'Contas e usuários', 'Planos', 'Cobranças']) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
     // Operação técnica e plataforma (funcionalidades, integrações, revisões, atividades e configurações) ficam fora do menu.
     for (const name of ['Atendimento', 'Funcionalidades', 'Integrações', 'Revisões por IA', 'Atividades', 'Configurações']) await expect(nav.getByRole('link', { name, exact: true })).toHaveCount(0);
-    for (const path of ['/superadmin/integrations', '/superadmin/api-buscas', '/superadmin/features']) expect((await limited.request.get(`/api/v1${path}`)).status(), path).toBe(403);
+    for (const path of ['/superadmin/integrations', '/superadmin/api-buscas']) expect((await limited.request.get(`/api/v1${path}`)).status(), path).toBe(403);
     await commercial.goto('/superadmin/integrations/courts');
     await expect(commercial.getByText('Página não encontrada')).toBeVisible();
   } finally { await limited.close(); }

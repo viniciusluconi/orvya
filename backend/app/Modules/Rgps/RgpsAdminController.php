@@ -32,12 +32,6 @@ class RgpsAdminController extends Controller
     }
 
     #[RequirePlatform('platform.write')]
-    public function enabled()
-    {
-        return $this->settings->setEnabled($this->body(Schemas::enabled())['enabled']);
-    }
-
-    #[RequirePlatform('platform.write')]
     #[HttpCode(200)]
     public function test()
     {

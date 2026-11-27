@@ -18,7 +18,7 @@ use App\Modules\Reviews\Tasks\ExecutorStatus;
 use Illuminate\Support\Carbon;
 
 /**
- * Integrações › Anthropic, Integrações › OpenAI e Integrações › GitHub: configuração (segredos cifrados e mascarados),
+ * Integrações › Anthropic, Integrações › OpenAI e Revisões por IA › Repositório: configuração (segredos cifrados e mascarados),
  * ligar e desligar sem apagar a configuração, e testes. O teste do modo Claude Code, o login e o teste do Codex CLI e o
  * do GitHub rodam no executor de revisões (onde estão o Claude Code, o Codex CLI e o repositório) como tarefas; os das
  * chaves de API rodam aqui, pela Models API, sem consumir tokens.

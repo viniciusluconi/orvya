@@ -8,7 +8,7 @@ use Illuminate\Support\Carbon;
 use Throwable;
 
 /**
- * Credenciais e estado do WhatsApp da plataforma (Super Admin › Integrações › WhatsApp), em GlobalSetting:
+ * Credenciais e estado do WhatsApp da plataforma (Super Admin › Atendimento › WhatsApp), em GlobalSetting:
  *
  * - `whatsapp.cloud`: token permanente de usuário do sistema, IDs da conta (WABA), do número e do app, segredo do app,
  *   token de verificação do webhook (gerado pelo Orvya), versão da Graph API e a chave "ligada". Segredos cifrados
@@ -134,10 +134,10 @@ class WhatsAppSettings
     public function unavailableReason(): ?string
     {
         if (! $this->configured()) {
-            return 'Conecte o WhatsApp em Integrações › WhatsApp.';
+            return 'Conecte o WhatsApp em Atendimento › WhatsApp.';
         }
 
-        return $this->enabled() ? null : 'O WhatsApp está desligado em Integrações › WhatsApp.';
+        return $this->enabled() ? null : 'O WhatsApp está desligado em Atendimento › WhatsApp.';
     }
 
     /** Segredo do app (assinatura do webhook) e token de verificação: valem mesmo com a integração desligada. */

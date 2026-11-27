@@ -140,12 +140,11 @@ export function WhatsAppTemplates({ catalog, configured }: { catalog: TemplateCa
         rows={rows}
         rowKey={(t) => t.id}
         rowMenuLabel={(t) => `Ações para ${t.name}`}
-        rowMenu={(t) => [
-          { label: 'Ver modelo', onClick: () => setViewing(t) },
-          { label: 'Editar', hidden: ro || !t.editable, onClick: () => setEditor({ mode: 'edit', source: t }) },
-          { label: 'Duplicar como novo', hidden: ro || !t.form, onClick: () => setEditor({ mode: 'duplicate', source: t }) },
-          { separator: true, hidden: ro },
-          { label: 'Excluir', danger: true, hidden: ro, disabled: !t.deletable, onClick: () => void askRemove(t) },
+        rowMenu={ro ? undefined : (t) => [
+          { label: 'Editar', hidden: !t.editable, onClick: () => setEditor({ mode: 'edit', source: t }) },
+          { label: 'Duplicar como novo', hidden: !t.form, onClick: () => setEditor({ mode: 'duplicate', source: t }) },
+          { separator: true, hidden: !t.editable && !t.form },
+          { label: 'Excluir', danger: true, disabled: !t.deletable, onClick: () => void askRemove(t) },
         ]}
         empty={(
           <EmptyState
@@ -210,7 +209,7 @@ export function WhatsAppTemplates({ catalog, configured }: { catalog: TemplateCa
           <p className="m-0 text-sm text-muted-foreground">Os textos abaixo vão para a análise da Meta, em português. A Meta cobra cada mensagem.</p>
           {groups.map((g) => (
             <section key={g.key} aria-label={g.label} className="flex flex-col gap-4">
-              <h3 className="m-0 text-sm font-normal">{g.label}</h3>
+              <h3 className="m-0 text-sm">{g.label}</h3>
               {g.items.map((r) => (
                 <div key={r.name} className="flex flex-col gap-2">
                   <div className="flex flex-wrap items-center gap-2">

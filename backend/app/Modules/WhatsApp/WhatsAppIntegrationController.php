@@ -9,7 +9,7 @@ use App\Core\Http\Attributes\RequirePlatformAreas;
 use App\Core\Http\Controller;
 
 /**
- * Super Admin › Integrações › WhatsApp (área Plataforma): conexão (credenciais, ligar e desligar, testar), Visão geral
+ * Super Admin › Atendimento › WhatsApp (área Plataforma): conexão (credenciais, ligar e desligar, testar), Visão geral
  * (números, conta e webhook) e Modelos. Ler: `platform.read`; alterar: `platform.write`.
  */
 #[RequirePlatformAreas('PLATFORM')]
