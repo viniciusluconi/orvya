@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useId, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react';
+import { DateTimeTextInput } from './DateTimeTextInput';
 import { CalendarField } from './CalendarInput';
-import { brToIso, decimalToMoneyInput, formatMoneyInput, isoToBr, masks, moneyInputToDecimal, pastedMoneyToDecimal, type MaskName } from '../masks';
+import { brToIso, decimalToMoneyInput, formatMoneyInput, isClockTime, isoToBr, masks, moneyInputToDecimal, pastedMoneyToDecimal, type MaskName } from '../masks';
 import { TextInput } from './Form';
 import { MiniCalendar, DateTimeCalendar, type CalendarTimeField } from './MiniCalendar';
 
@@ -64,7 +65,7 @@ export function MoneyInput({ value, onChange, allowNegative = false, leadingIcon
         const replacesAll = field.selectionStart === 0 && field.selectionEnd === field.value.length;
         const decimal = pastedMoneyToDecimal(e.clipboardData.getData('text'), allowNegative);
         // Colagem no meio do texto segue a digitação (centavos).
-        if (e.defaultPrevented || !replacesAll || decimal === null) return;
+        if (field.readOnly || field.disabled || e.defaultPrevented || !replacesAll || decimal === null) return;
         e.preventDefault();
         update(signedMoneyText(decimal, allowNegative));
       }}
@@ -96,13 +97,16 @@ export function DateInput({
 }) {
   const display = (v: typeof value) => isoToBr(v) || v || '';
   const [text, setText] = useState(() => display(value));
+  useEffect(() => { setText(display(value)); }, [value]);
+  const clock = timeFields?.[0];
   const [open, setOpen] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const errorId = useId();
   const parsed = parseDateInput(text);
-  const invalid = parsed.validity === 'partial' || parsed.validity === 'invalid';
-  const message = invalid ? 'Informe uma data válida no formato dd/mm/aaaa.' : '';
-  useEffect(() => { setText(display(value)); }, [value]);
+  const invalidDay = parsed.validity === 'partial' || parsed.validity === 'invalid';
+  const invalidTime = !!clock?.value && !isClockTime(clock.value);
+  const invalid = invalidDay || invalidTime;
+  const message = invalidDay ? 'Informe uma data válida no formato dd/mm/aaaa.' : invalidTime ? 'Informe uma hora válida no formato hh:mm.' : '';
   useEffect(() => {
     const node = input.current;
     node?.setCustomValidity(message);
@@ -119,29 +123,32 @@ export function DateInput({
     return () => form?.removeEventListener('submit', validate, true);
   }, [message]);
   const selectDay = (iso: string) => {
-    onChange(iso);
     setText(isoToBr(iso));
+    onChange(iso);
   };
   return (
     <div>
-      <CalendarField input={input} open={open && !rest.disabled} setOpen={setOpen}
+      <CalendarField input={input} readOnly={rest.readOnly} open={open && !rest.disabled && !rest.readOnly} setOpen={setOpen}
         label={timeFields?.length ? 'Escolher data e horário' : 'Escolher data'} focusCalendar={!!timeFields?.length}
-        field={controls => (
-          <TextInput {...rest} {...controls}
-            ref={input}
-            inputMode="numeric"
-            placeholder={placeholder}
-            value={text}
-            invalid={invalid || rest.invalid}
-            aria-describedby={[rest['aria-describedby'], invalid ? errorId : null].filter(Boolean).join(' ') || undefined}
-            onChange={(e) => {
-              const t = masks.date(e.target.value);
-              if (timeFields?.length) setOpen(false);
-              setText(t);
-              onChange(brToIso(t) ?? (t || null));
-            }}
-          />
-        )}>
+        field={controls => {
+          const props = { ...rest, ...controls, ref: input, invalid: invalid || rest.invalid,
+            'aria-describedby': [rest['aria-describedby'], invalid ? errorId : null].filter(Boolean).join(' ') || undefined };
+          return clock ? (
+            <DateTimeTextInput {...props} day={value} clock={clock.value} onChange={(day, time) => {
+              setOpen(false);
+              setText(display(day));
+              onChange(day);
+              clock.onChange(time);
+            }} />
+          ) : (
+            <TextInput {...props} inputMode="numeric" placeholder={placeholder} value={text}
+              onChange={event => {
+                const next = masks.date(event.target.value);
+                setText(next);
+                onChange(brToIso(next) ?? (next || null));
+              }} />
+          );
+        }}>
         {finish => timeFields?.length ? (
           <DateTimeCalendar value={parsed.value} timeFields={timeFields} onApply={(day, times) => {
             selectDay(day);

@@ -112,7 +112,7 @@ export function SearchBox({
           }}
           onKeyDown={(event) => {
             onKeyDown?.(event);
-            if (event.defaultPrevented) return;
+            if (inputProps.readOnly || event.defaultPrevented) return;
             if (committing && event.key === 'Enter') {
               event.preventDefault();
               commit(draft);
@@ -124,7 +124,7 @@ export function SearchBox({
             clear();
           }}
         />
-        {current && (
+        {current && !inputProps.readOnly && (
           <InputGroupAddon align="inline-end">
             {/* O mousedown não tira o foco do campo: limpar não aplica antes o rascunho anterior. */}
             <InputGroupButton type="button" size="icon-xs" aria-label="Limpar busca" disabled={disabled} onMouseDown={(event) => event.preventDefault()} onClick={() => { clear(); input.current?.focus(); }}>

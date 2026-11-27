@@ -18,7 +18,7 @@ const RESULT_ICONS = {
   task: 'check-circle',
   deadline: 'stopwatch',
   hearing: 'gavel',
-  event: 'calendar',
+  event: 'calendar-alt',
   lawsuit: 'gavel',
   case: 'folder',
   appeal: 'layer-group',
@@ -47,7 +47,7 @@ export function useMobileHeaderSearch(source?: HeaderSearchSource) {
   useEffect(() => setOpen(false), [key]);
   return {
     show: () => setOpen(true),
-    dialog: <Modal open={open} title={source ? 'Pesquisar no painel' : 'Pesquisar no escritório'} className="max-sm:top-4 max-sm:translate-y-0" onClose={() => setOpen(false)}>
+    dialog: <Modal open={open} title={source ? 'Pesquisar no painel' : 'Pesquisar no escritório'} className="max-sm:mt-4 max-sm:self-start" onClose={() => setOpen(false)}>
       <HeaderSearch source={source} inlineResults />
     </Modal>,
   };

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Autocomplete, DateInput, Field, FormRow, FormStack, Modal, RichTextEditor, Select, Spinner, TimeInput, useToast, type AcOption, ModalActions } from '@orvya/ui';
+import { Autocomplete, DateInput, Field, FormRow, FormStack, Modal, RichTextEditor, Select, Spinner, useToast, type AcOption, ModalActions } from '@orvya/ui';
 import type { QuickAddProps } from '@/app/quickAdd';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
@@ -103,16 +103,13 @@ function RecordForm({ context, existing, onClose }: { context: QuickAddProps['co
         <Field label="Registro" required error={errors.contentHtml}>
           <RichTextEditor value={html} onChange={setHtml} invalid={!!errors.contentHtml} ariaLabel="Texto do registro" />
         </Field>
-        <FormRow cols={3}>
+        <FormRow>
           <Field label="Responsável" htmlFor="rec-resp" error={errors.responsibleId}>
             <Select id="rec-resp" value={responsibleId} onChange={(e) => setResponsibleId(e.target.value)} options={members.filter((m) => m.status === 'ACTIVE' || m.userId === responsibleId).map((m) => ({ value: m.userId, label: m.name }))} />
           </Field>
-          <Field label="Data" required error={errors.date}>
-            <DateInput aria-label="Data" value={day} onChange={setDay} invalid={!!errors.date}
+          <Field label="Data e hora" required error={errors.date || errors.time}>
+            <DateInput aria-label="Data e hora" value={day} onChange={setDay} invalid={!!errors.date || !!errors.time}
               timeFields={[{ label: 'Hora', value: time, onChange: setTime }]} />
-          </Field>
-          <Field label="Hora" error={errors.time}>
-            <TimeInput aria-label="Hora" value={time} onChange={setTime} invalid={!!errors.time} />
           </Field>
         </FormRow>
         {!existing && <PendingAttachmentsField files={pendingFiles} onChange={setPendingFiles} disabled={busy} />}

@@ -118,9 +118,8 @@ export function adminListing<T>(
       loading: !page && !query.isError,
       refreshing: !!query.isPlaceholderData,
       error: query.isError && !page ? <ErrorCard error={query.error} onRetry={query.refetch} /> : undefined,
-      // Mesmo vazio filtrado das listagens do aplicativo ("Verifique os filtros selecionados."), com "Limpar filtros".
       empty: filters?.hasFilters
-        ? <EmptyState compact illustration="filter" title="Nenhum resultado encontrado" description="Verifique os filtros selecionados." action={<Button variant="outline" onClick={filters.clear}>Limpar filtros</Button>} />
+        ? <EmptyState compact filtered title="Nenhum resultado encontrado" action={<Button variant="outline" onClick={filters.clear}>Limpar filtros</Button>} />
         : <EmptyState compact illustration={empty.illustration ?? 'empty'} title={empty.title} description={empty.description} action={empty.action} />,
     },
     pagination: page && filters ? {

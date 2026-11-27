@@ -26,6 +26,7 @@ function formatNationalPhone(d: string) {
 export const masks = {
   date: (v: string) => apply('00/00/0000', v),
   time: (v: string) => apply('00:00', v),
+  dateTime: (v: string) => apply('00/00/0000 00:00', v),
   cnj: (v: string) => apply('0000000-00.0000.0.00.0000', v),
   cep: (v: string) => apply('00000-000', v),
   cpf: (v: string) => apply('000.000.000-00', v),
@@ -57,6 +58,13 @@ export function isoToBr(iso?: string | null): string {
   if (!iso) return '';
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
   return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
+}
+
+export const isClockTime = (value: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+
+export function isLocalDateTime(value: string) {
+  const [day, clock] = value.split('T');
+  return value.length === 16 && brToIso(isoToBr(day)) === day && isClockTime(clock);
 }
 
 /** Centavos digitados → "1.234,56" */

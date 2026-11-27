@@ -45,7 +45,7 @@ export default function SupportPage() {
         <div className="flex max-w-[1100px] flex-col gap-6">
           <section aria-labelledby="support-hero" className="flex flex-col items-center gap-4 rounded-lg border border-border bg-card px-6 py-8 text-center">
             {art('support', 'h-auto w-full max-w-[360px]')}
-            <h2 id="support-hero" className="m-0 font-heading text-xl font-normal">Olá, {firstName}! Como podemos ajudar?</h2>
+            <h2 id="support-hero" className="m-0 font-heading text-xl">Olá, {firstName}! Como podemos ajudar?</h2>
           </section>
 
           <Card
@@ -55,13 +55,13 @@ export default function SupportPage() {
           />
 
           <section aria-labelledby="support-guides" className="flex flex-col gap-3">
-            <h2 id="support-guides" className="m-0 font-heading text-base font-normal">Comece por aqui</h2>
+            <h2 id="support-guides" className="m-0 font-heading text-base">Comece por aqui</h2>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
               {GUIDES.map((g) => (
                 <Card key={g.to} className="h-full">
                   <div className="flex h-full flex-col items-start gap-3">
                     {art(g.art, 'h-auto w-full max-w-[240px] self-center')}
-                    <h3 className="m-0 text-sm font-normal">{g.title}</h3>
+                    <h3 className="m-0 text-sm">{g.title}</h3>
                     <p className="m-0 flex-1 text-sm text-muted-foreground">{g.tip}</p>
                     <Button variant="link" size="sm" className="px-0" iconRight={<Icon name="arrow-right" />} onClick={() => navigate(g.to)}>
                       {g.action}
@@ -76,7 +76,7 @@ export default function SupportPage() {
             <div className="grid items-center gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
               {art('videos', 'h-auto w-full max-w-[360px] justify-self-center')}
               <div className="flex min-w-0 flex-col items-start gap-3">
-                <h2 className="m-0 font-heading text-base font-normal">Aprenda mais sobre o Orvya</h2>
+                <h2 className="m-0 font-heading text-base">Aprenda mais sobre o Orvya</h2>
                 {videos.length === 0 ? (
                   <p className="m-0 text-sm text-muted-foreground">Em breve, vídeos com dicas de uso.</p>
                 ) : (

@@ -117,7 +117,8 @@ describe('ODSign › Envelopes', () => {
     });
     const router = renderAt('/app/odsign', [{ path: '/app/odsign', element: <EnvelopesPage /> }]);
     // O título é o do item do menu; a página abre sempre em todos os envelopes, sem o menu de pastas nem recorte de data.
-    expect(await screen.findByRole('heading', { level: 1, name: 'Assinaturas eletrônicas' })).toBeTruthy();
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Assinaturas eletrônicas' });
+    expect(heading.querySelector('[data-icon="file-signature"] svg path')).toBeTruthy();
     const table = await screen.findByRole('table', { name: 'Envelopes' });
     expect(screen.queryByRole('navigation', { name: 'Pastas de envelopes' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Filtrar' })).toBeTruthy();
@@ -130,11 +131,11 @@ describe('ODSign › Envelopes', () => {
     // Na vez do próprio remetente da conta ODSign, o nome dele, e não o "É necessário assinar" do app de lá.
     expect(within(table).getByText('Aguardando Ana Prado')).toBeTruthy();
     expect(within(table).queryByText('É necessário assinar')).toBeNull();
-    // Fora de curso, o estado é um selo no tom do status, com o ícone cheio (Concluído em verde, Rascunho em cinza).
+    // Fora de curso, o estado é um selo no tom do status, com o ícone correspondente (Concluído em verde, Rascunho em cinza).
     for (const [label, tone, symbol] of [['Concluído', 'success', 'check-circle'], ['Anulado', 'neutral', 'ban'], ['Rascunho', 'neutral', 'file-edit']]) {
       const badge = within(table).getByText(label).closest<HTMLElement>('[data-slot="badge"]');
       expect(badge?.dataset.tone, label).toBe(tone);
-      expect(badge?.querySelector(`[data-symbol="${symbol}"]`)?.getAttribute('data-filled'), label).toBe('true');
+      expect(badge?.querySelector(`[data-symbol="${symbol}"] svg path`), label).toBeTruthy();
     }
     expect(within(table).getByText('Para: Vinicius Luconi')).toBeTruthy();
     // Em curso é sempre Reenviar, inclusive na vez do remetente: Assinar levava ao app do ODSign.

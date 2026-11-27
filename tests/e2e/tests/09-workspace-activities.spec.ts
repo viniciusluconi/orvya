@@ -51,8 +51,8 @@ test('Área de trabalho inclui os quatro tipos e usa as ações de cada atividad
     // Como os dropdowns do Astrea: borda fina e 8 px de raio, sem seta apontando para o botão.
     await expect(calendar.locator('[data-slot="floating-panel-arrow"]')).toHaveCount(0);
     await expect(calendar).toHaveCSS('border-width', '1px');
-    await expect(calendar).toHaveCSS('border-radius', '8px');
-    const clock = calendar.getByLabel('Hora de início');
+    await expect(calendar).toHaveCSS('border-radius', '2px');
+    const clock = calendar.getByLabel('Data e hora de início');
     if (['EVENT', 'HEARING'].includes(record.type) && !record.allDay) await expect(clock).toBeVisible();
     else await expect(clock).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Remover data', exact: true })).toHaveCount(0);
@@ -106,7 +106,11 @@ test('Resumo da Área de trabalho sempre visível, sempre com todos os responsá
   await expect(page.getByRole('heading', { name: /^(Bom dia|Boa tarde|Boa noite), / })).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'Visão geral', exact: true })).toHaveCount(0);
   await expect(overview.getByRole('button', { name: /(?:Ocultar|Mostrar) resumo/ })).toHaveCount(0);
-  const metric = (label: string, block = 'Compromissos') => overview.getByRole('region', { name: block, exact: true }).getByText(label, { exact: true }).locator('xpath=preceding-sibling::strong');
+  for (const [card, icon] of [['Compromissos', 'calendar-alt'], ['Processos', 'folder']]) {
+    await expect(overview.getByRole('region', { name: card, exact: true }).locator('[data-symbol="' + icon + '"] svg')).toBeVisible();
+  }
+  await expect(page.locator('[aria-label="Mini calendário"] button[data-date] [data-slot="button-label"]').first()).toHaveCSS('font-size', '14px');
+  const metric = (label: string, block = 'Compromissos') => overview.getByRole('region', { name: block, exact: true }).getByText(label, { exact: true }).locator('xpath=following-sibling::strong');
   const compare = async () => {
     const summary = await (await page.request.get('/api/v1/workspace/summary')).json();
     await expect(metric('Hoje')).toHaveText(String(summary.commitments.today));

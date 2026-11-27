@@ -116,7 +116,7 @@ export default function ContactDetailPage() {
               />
               {c.canEdit && (
                 <IconButton label="Editar contato" onClick={() => navigate(`/app/contacts/${id}/edit`)}>
-                  <Icon name="pencil" />
+                  <Icon name="pen-to-square" />
                 </IconButton>
               )}
               {c.canDelete && (

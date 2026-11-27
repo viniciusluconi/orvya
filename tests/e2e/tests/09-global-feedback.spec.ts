@@ -18,7 +18,7 @@ for (const width of [390, 1366]) {
     await expect(tooltip).toBeVisible();
     // Aparência do TooltipContent do shadcn: fundo da dica (--tooltip, Marinho no tema claro) e texto background.
     await expect(tooltip).toHaveAttribute('data-slot', 'tooltip-content');
-    await expect(tooltip).toHaveCSS('font-weight', '400');
+    await expect(tooltip).toHaveCSS('font-weight', '300');
     const colors = await tooltip.evaluate((element) => {
       const style = getComputedStyle(element);
       return [style.backgroundColor, style.color];
@@ -85,7 +85,7 @@ test('workspace: toast no canto inferior direito do preset e Concluídas sem cai
   await page.goto(`/app/workspace?list=${taskListId}`);
   // Largura da Sidebar do shadcn (SIDEBAR_WIDTH = 16rem); os 220 px eram da camada anterior ao preset (D-23).
   await expect(page.locator('#main-navigation')).toHaveCSS('width', '255px');
-  await expect(page.locator('body')).toHaveCSS('font-weight', '400');
+  await expect(page.locator('body')).toHaveCSS('font-weight', '300');
   expect(await page.evaluate(() => [...document.querySelectorAll('body *')].filter((element) => element.getClientRects().length && !['400', '600'].includes(getComputedStyle(element).fontWeight)).map((element) => `${element.tagName.toLowerCase()}:${getComputedStyle(element).fontWeight}`))).toEqual([]);
   const done = page.getByRole('button', { name: /^Concluídas/ }).first();
   await expect(done).toHaveCSS('text-transform', 'none');

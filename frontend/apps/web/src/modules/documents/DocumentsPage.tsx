@@ -289,7 +289,7 @@ export default function DocumentsPage() {
             onOpen={open}
             onEdit={edit}
             onDelete={async d => { if (await confirm({ title: 'Deseja excluir este documento?', message: d.description, danger: true, confirmLabel: 'Excluir' })) remove.mutate(d.id); }}
-            empty={<EmptyState compact illustration="filter" title="Nenhum documento encontrado" description="Verifique os filtros selecionados." />}
+            empty={<EmptyState compact filtered title="Nenhum documento encontrado" />}
           />
           <Pagination {...pagination} />
         </div>

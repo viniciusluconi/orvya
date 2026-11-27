@@ -197,7 +197,7 @@ for (const width of [390, 768, 1366]) {
       // da linha de 1 px da barra.
       await expect(overview).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
       await expect(overview).toHaveCSS('color', await themeColor(page, '--foreground'));
-      await expect(overview).toHaveCSS('font-weight', '400');
+      await expect(overview).toHaveCSS('font-weight', '300');
       await expect(overview).toHaveCSS('border-bottom-width', '4px');
       await expect(overview).toHaveCSS('border-bottom-color', await themeColor(page, '--identity-primary-400'));
       await expect(overview).toHaveCSS('height', '44px');
@@ -207,7 +207,7 @@ for (const width of [390, 768, 1366]) {
     await expect(page).toHaveURL(/tab=data/);
     const edit = page.getByRole('button', { name: 'Editar assunto e observações', exact: true });
     await expect(edit).toHaveText('');
-    await expect(edit.locator('[data-symbol="pencil"]')).toBeVisible();
+    await expect(edit.locator('[data-symbol="pen-to-square"]')).toBeVisible();
     await expect(edit).toHaveCSS('color', await themeColor(page, '--primary'));
     await edit.hover();
     await expect(edit).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');

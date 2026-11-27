@@ -257,14 +257,14 @@ export default function ContactsListPage() {
                 <Icon name="bell" className={r.notificationsCount ? 'text-primary-text' : undefined} />
               </IconButton>
               <IconButton disabled={perms.readOnly || !r.canEdit} label="Editar" variant="ghost" onClick={() => navigate(`/app/contacts/${r.id}/edit`)} size="icon-sm">
-                <Icon name="pencil" />
+                <Icon name="pen-to-square" />
               </IconButton>
               <IconButton disabled={perms.readOnly || !r.canDelete} label="Excluir" variant="ghost" onClick={() => remove(r)} size="icon-sm">
                 <Icon name="trash-alt" />
               </IconButton>
             </>
           )}
-          empty={<EmptyState compact illustration="filter" title="Nenhum contato encontrado" description="Verifique os filtros selecionados." />}
+          empty={<EmptyState compact filtered title="Nenhum contato encontrado" />}
         />
       )}
       <Pagination {...pagination} />

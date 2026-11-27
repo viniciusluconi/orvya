@@ -28,7 +28,7 @@
   flex: none;
   /*
    * 40 px de aba e os 2 px da borda inferior, transparente fora da aba atual, com 24 px de padding lateral: o texto de
-   * 14 px fica centrado. Em regular (400), da Amazon Ember.
+   * 14 px fica centrado em Ubuntu Light.
    */
   height: 42px;
   padding: 0 24px;
@@ -38,7 +38,7 @@
   background: transparent;
   color: var(--tab-text);
   font-size: 0.875rem;
-  font-weight: 400;
+  font-weight: 300;
   text-decoration: none;
   white-space: nowrap;
 }

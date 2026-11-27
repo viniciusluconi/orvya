@@ -51,7 +51,7 @@ for (const width of [320, 1366]) {
       await expect(tab).toHaveCSS('border-right-width', '0px');
       await expect(tab).toHaveCSS('border-bottom-width', '4px');
       await expect(tab).toHaveCSS('background-color', transparent);
-      await expect(tab).toHaveCSS('font-weight', '400');
+      await expect(tab).toHaveCSS('font-weight', '300');
       await expect(tab).toHaveCSS('font-size', '15px');
       await expect(tab).toHaveCSS('height', '44px');
     }

@@ -81,7 +81,7 @@ export const rowActionHover = 'rounded-full hover:bg-action-hover! aria-expanded
 export const RowActionButton = forwardRef<HTMLButtonElement, ButtonProps & { label: string }>(function RowActionButton(
   { className, children, ...props }, ref,
 ) {
-  return <IconButton ref={ref} variant="ghost" size="icon-sm" {...props} className={cn(rowActionHover, className)}>
+  return <IconButton ref={ref} data-row-action="" variant="ghost" size="icon-sm" {...props} className={cn(rowActionHover, className)}>
     {children}
   </IconButton>;
 });

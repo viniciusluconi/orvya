@@ -8,7 +8,7 @@ import ReportsPage from './ReportsPage';
 import { presetRange } from './filterUtils';
 
 let financial = true;
-vi.mock('@/lib/auth', () => ({ usePerms: () => ({ can: () => financial }) }));
+vi.mock('@/lib/auth', () => ({ usePerms: () => ({ can: () => financial, feature: () => true }) }));
 const clients: QueryClient[] = [];
 beforeEach(() => {
   financial = true;

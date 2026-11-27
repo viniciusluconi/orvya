@@ -2,7 +2,7 @@ import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ACTIVITY_TYPE_LABEL, ACTIVITY_TYPES, type ActivityType, type PublicationSuggestion } from '@orvya/shared';
-import { AddLink, Autocomplete, Button, Checkbox, CodeBlock, DateInput, Field, Modal, Select, Skeleton, TextInput, TimeInput, useToast, type AcOption, ModalActions } from '@orvya/ui';
+import { AddLink, Autocomplete, Button, Checkbox, CodeBlock, DateInput, Field, Modal, Select, Skeleton, TextInput, isClockTime, useToast, type AcOption, ModalActions } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useMe, usePerms } from '@/lib/auth';
@@ -95,7 +95,7 @@ export function AssignModal({ publication, onClose, onDone, title = 'Adicionar a
   const requestClose = () => editor.close(onClose);
   const update = (i: number, patch: Partial<Row>) => setRows((rs) => (rs ?? []).map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const typeOptions = ACTIVITY_TYPES.map((t) => ({ value: t, label: ACTIVITY_TYPE_LABEL[t], disabled: !perms.canCreateActivity(t) }));
-  const invalidRow = (rows ?? []).some((r) => r.checked && (!r.title.trim() || (r.date !== null && !isCivilDate(r.date)) || ((r.type === 'DEADLINE' || r.type === 'HEARING' || r.type === 'EVENT') && (!r.date || !isCivilDate(r.date)))));
+  const invalidRow = (rows ?? []).some((r) => r.checked && (!r.title.trim() || ((r.type === 'HEARING' || r.type === 'EVENT') && !!r.time && !isClockTime(r.time)) || (r.date !== null && !isCivilDate(r.date)) || ((r.type === 'DEADLINE' || r.type === 'HEARING' || r.type === 'EVENT') && (!r.date || !isCivilDate(r.date)))));
 
   return (
     <Modal
@@ -155,14 +155,9 @@ export function AssignModal({ publication, onClose, onDone, title = 'Adicionar a
                         <TextInput value={r.title} onChange={(e) => update(i, { title: e.target.value })} invalid={r.checked && !r.title.trim()} />
                       </Field>
                       <Field label={timed ? 'Data e hora' : r.type === 'DEADLINE' ? 'Data fatal' : 'Vencimento'}>
-                        <div className="row" style={{ flexWrap: 'nowrap' }}>
-                          <DateInput value={r.date} onChange={(v) => update(i, { date: v })} invalid={r.checked && r.type !== 'TASK' && (!r.date || !isCivilDate(r.date))} />
-                          {timed && (
-                            <div style={{ width: 84 }}>
-                              <TimeInput value={r.time} onChange={(v) => update(i, { time: v })} aria-label="Hora" />
-                            </div>
-                          )}
-                        </div>
+                        <DateInput value={r.date} onChange={date => update(i, { date })}
+                          timeFields={timed ? [{ label: 'Hora', value: r.time, onChange: time => update(i, { time }) }] : undefined}
+                          invalid={r.checked && r.type !== 'TASK' && (!r.date || !isCivilDate(r.date))} />
                       </Field>
                       <Field label="Responsável">
                         <Select options={active.map((m) => ({ value: m.userId, label: m.name }))} value={r.responsibleId} onChange={(e) => update(i, { responsibleId: e.target.value })} />

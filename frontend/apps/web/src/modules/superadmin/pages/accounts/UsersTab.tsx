@@ -133,7 +133,7 @@ export function UsersTab({ stats }: { stats?: AccountsStats }) {
         rowMenu={menu}
         rowMenuLabel={(row) => `Ações para ${row.name}`}
         empty={list.hasFilters
-          ? <EmptyState compact illustration="filter" title="Nenhum usuário encontrado" description="Verifique os filtros selecionados." />
+          ? <EmptyState compact filtered title="Nenhum usuário encontrado" />
           : <EmptyState compact illustration="team" title="Nenhum usuário cadastrado" action={<Link to={accountsPath('offices')}>Ver escritórios</Link>} />}
       />
       {q.data && <Pagination page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={list.setPage} onPageSize={list.setPageSize} />}

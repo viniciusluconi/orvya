@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { Button, IconButton } from './Button';
 import { useToast, type ToastApi, type ToastId } from './Feedback';
 import { Icon } from './Icon';
+import { cn } from '../lib/utils';
 
 /** Aviso de falha da cópia, o mesmo em todas as telas (inclusive quando o navegador nega a permissão). */
 export const COPY_FAILED_MESSAGE = 'Não foi possível copiar. Selecione o texto e copie manualmente.';
@@ -25,6 +26,12 @@ export async function copyText(
     return false;
   }
 }
+
+/**
+ * Só ícone: botão e ícone com 12 px em todo o app (27/11/2026), sem o padding dos botões. A camada invisível dá 24 px de
+ * área de clique (36 px no toque) sem mudar o desenho.
+ */
+const ICON_ONLY = "relative size-3! min-w-0 p-0 [&_:is(svg,[data-symbol])]:size-3! after:absolute after:-inset-1.5 after:content-[''] pointer-coarse:after:-inset-3";
 
 /** Tempo em que o botão mostra o ✓ depois de copiar. */
 export const COPY_DONE_MS = 1500;
@@ -74,7 +81,7 @@ export function CopyButton({
   const off = disabled || !text;
   if (iconOnly)
     return (
-      <IconButton label={label} variant={variant} size={size} disabled={off} className={className} onClick={copy} data-copied={done || undefined}>
+      <IconButton label={label} variant={variant} size={size} disabled={off} className={cn(ICON_ONLY, className)} onClick={copy} data-copied={done || undefined}>
         {icon}
       </IconButton>
     );

@@ -48,7 +48,7 @@ export default function CalculationMemoryPage() {
         subtitle={detail.data.input.description || undefined}
         actions={
           <>
-            <Button variant="outline" icon={<Icon name="pencil" />} onClick={edit}>
+            <Button variant="outline" icon={<Icon name="pen-to-square" />} onClick={edit}>
               Editar cálculo
             </Button>
             {sheet && (

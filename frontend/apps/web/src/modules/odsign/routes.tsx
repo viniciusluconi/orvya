@@ -9,7 +9,7 @@ const EnvelopeDetailPage = lazy(() => import('./EnvelopeDetailPage'));
 const OdsignSettingsPage = lazy(() => import('./OdsignSettingsPage'));
 const OdsignConnectReturnPage = lazy(() => import('./OdsignConnectReturnPage'));
 
-/** O módulo só abre quando a API informa a funcionalidade `odsign` ligada para o escritório. */
+/** Acesso às assinaturas conforme o plano do escritório. */
 function Enabled({ children }: { children: ReactNode }) {
   return useOdsignEnabled() ? children : <NotFoundPage />;
 }

@@ -30,7 +30,7 @@ export function waitingText(e: Pick<EnvelopeItem, 'waitingFor' | 'senderName'>) 
 
 /**
  * Estado do envelope: em curso, barra de progresso e quem está na vez; nos demais, o selo do estado no fundo suave do
- * status, com o ícone preenchido na cor do rótulo (Concluído em verde, Rascunho em cinza, como o app do ODSign).
+ * status, com o ícone na cor do rótulo (Concluído em verde, Rascunho em cinza, como o app do ODSign).
  */
 export function StatusCell({ e }: { e: Pick<EnvelopeItem, 'status' | 'statusLabel' | 'progress' | 'waitingFor' | 'senderName'> }) {
   if (inProgress(e.status)) {
@@ -46,7 +46,7 @@ export function StatusCell({ e }: { e: Pick<EnvelopeItem, 'status' | 'statusLabe
   const label = e.statusLabel || STATUS_LABEL[e.status] || e.status;
   return (
     <Badge tone={STATUS_TONE[e.status] ?? 'neutral'}>
-      <Icon name={STATUS_ICON[e.status] ?? 'info-circle'} filled aria-hidden />
+      <Icon name={STATUS_ICON[e.status] ?? 'info-circle'} aria-hidden />
       {label}
     </Badge>
   );

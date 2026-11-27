@@ -11,10 +11,7 @@ export const WithDate = () => {
   const [t, setT] = useState('09:00');
   return (
     <Field label="Início">
-      <div className="flex items-center gap-2">
-        <DateInput aria-label="Data de início" value={d ?? ''} onChange={setD} />
-        <TimeInput aria-label="Hora de início" value={t} onChange={setT} style={{ maxWidth: 90 }} />
-      </div>
+      <DateInput aria-label="Data e hora de início" value={d} onChange={setD} timeFields={[{ label: 'Hora', value: t, onChange: setT }]} />
     </Field>
   );
 };

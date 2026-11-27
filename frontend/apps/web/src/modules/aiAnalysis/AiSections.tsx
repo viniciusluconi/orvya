@@ -42,7 +42,7 @@ export function AiSectionsView({ sections }: { sections: AiSection[] }) {
     <>
       {sections.map((s, i) => (
         <section key={i} className="stack-sm">
-          <h3 className="m-0 text-base font-normal">{s.title}</h3>
+          <h3 className="m-0 text-base">{s.title}</h3>
           <p className="m-0 text-sm leading-[1.6] whitespace-pre-wrap">
             {s.parts.map((p, j) => (
               <Fragment key={j}>

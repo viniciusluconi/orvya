@@ -33,7 +33,7 @@ function renderModal(modal: TenantModal, tenant: TenantDetail, onClose = vi.fn()
 it('confirma exclusão definitiva e só volta à lista depois que a API concluir', async () => {
   let finish!: (value: { purgedAt: string }) => void;
   const request = vi.spyOn(api, 'del').mockImplementation(() => new Promise(resolve => { finish = resolve as typeof finish; }));
-  const tenant = { id: 'office', name: 'Silva Advocacia', lastExport: null } as TenantDetail;
+  const tenant = { id: 'office', name: 'Silva Advocacia', recentExport: null } as TenantDetail;
   const onClose = renderModal('delete', tenant);
   expect(screen.getByText('apagados definitivamente agora')).toBeTruthy();
   const button = screen.getByRole('button', { name: 'Excluir escritório' });
@@ -49,6 +49,18 @@ it('confirma exclusão definitiva e só volta à lista depois que a API concluir
   await screen.findByText('Lista de escritórios em /superadmin/accounts');
   expect(onClose).toHaveBeenCalledOnce();
   await screen.findByText('Escritório excluído definitivamente.');
+});
+
+it('oferece uma nova exportação quando o ZIP exibido vence', () => {
+  const now = Date.now();
+  const tenant = {
+    id: 'office', name: 'Silva Advocacia',
+    recentExport: { id: 'zip', finishedAt: new Date(now - 60_000).toISOString(), expiresAt: new Date(now - 1).toISOString() },
+  } as TenantDetail;
+  renderModal('delete', tenant);
+  expect(screen.queryByRole('button', { name: 'Baixar' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Exportar antes' })).toBeTruthy();
+  expect(screen.getByRole('checkbox', { name: 'Excluir sem exportação prévia' })).toBeTruthy();
 });
 
 it('edita os dados do escritório na gaveta e mostra o erro do identificador já usado', async () => {

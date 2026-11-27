@@ -3,7 +3,7 @@ import { auditA11y } from './a11y';
 import { themeColor } from './helpers';
 import { login } from './ui-helpers';
 
-// Regressões da auditoria docs/historico/audits/04-design-system-ui-ux.md medidas no navegador (estilos computados e axe).
+// Contratos do design system no navegador (estilos computados e acessibilidade).
 test.skip(process.env.ORVYA_DEV_E2E !== '1', 'Auditoria explícita contra dados fictícios.');
 
 test('tokens de layout exportados seguem a escala vigente (D-24) e a largura da Sidebar', async ({ page }) => {
@@ -79,7 +79,7 @@ test('botão de perfil usa o texto visível como nome acessível (WCAG 2.5.3)', 
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/app/contacts');
     const banner = page.getByRole('banner');
-    const profile = banner.locator('button[aria-haspopup="menu"]').filter({ has: page.locator('[data-symbol="fa4-user-circle"]') });
+    const profile = banner.locator('button[aria-haspopup="menu"]').filter({ has: page.locator('[data-symbol="circle-user"]') });
     await expect(profile).toBeVisible();
     await expect(profile).not.toHaveAttribute('aria-label', /./);
     await expect(profile).toHaveAccessibleName(/\S/);
@@ -96,5 +96,5 @@ test('diálogo de atividade é anunciado com o tipo e o título (ariaLabel do Mo
   await expect(page.getByRole('dialog', { name: `Tarefa: ${activity.title}`, exact: true })).toBeVisible();
   const heading = page.getByRole('heading', { name: activity.title, exact: true });
   await expect(heading).toBeVisible();
-  await expect(heading).toHaveCSS('font-weight', '400');
+  await expect(heading).toHaveCSS('font-weight', '500');
 });

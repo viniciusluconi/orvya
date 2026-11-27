@@ -4,7 +4,7 @@ import { PlanChangeSummary } from '@/modules/plan/components/PlanChangeSummary';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Button, DateInput, Field, FormModal, MoneyInput, RadioGroup, Select, Skeleton, useToast, Disclosure } from '@orvya/ui';
+import { Button, DateInput, Field, FormModal, MoneyInput, RadioGroup, Select, Skeleton, Spinner, useToast, Disclosure } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { money } from '@/lib/format';
 import type { PlanAdmin } from './shared';
@@ -105,7 +105,7 @@ export function ChangePlanModal({
         ]} />
       </Field>
       {priceChoice === 'CUSTOM' && <Field label="Valor negociado"><MoneyInput aria-label="Valor negociado" value={customPrice} onChange={setCustomPrice} /></Field>}
-      {preview.isError ? <ErrorCard error={preview.error} onRetry={preview.refetch} /> : preview.isFetching ? <p role="status">Calculando impacto da mudança…</p> : preview.data && <PlanChangeSummary quote={preview.data} />}
+      {preview.isError ? <ErrorCard error={preview.error} onRetry={preview.refetch} /> : preview.isFetching ? <Spinner compact label="Calculando impacto da mudança…" /> : preview.data && <PlanChangeSummary quote={preview.data} />}
       {capacity && current.tenantId && <Disclosure keepMounted title={`Manter os ${capacity.used} monitoramentos temporariamente`}><p>A exceção é registrada no histórico comercial. Escolha uma validade posterior à vigência da mudança; ao vencer, os monitoramentos excedentes serão suspensos.</p><Field label="Exceção válida até"><DateInput aria-label="Exceção válida até" value={capacityUntil} onChange={setCapacityUntil} /></Field><Button variant="outline" loading={preserveCapacity.isPending} disabled={!capacityUntil || capacityUntil <= (preview.data?.effectiveAt ?? '')} onClick={() => preserveCapacity.mutate()}>Conceder capacidade temporária</Button></Disclosure>}
     </FormModal>
   );

@@ -245,7 +245,7 @@ export function AcceptInvitePage() {
       // O estado de erro único do design system (o mesmo do aplicativo e do Super Admin): o motivo vem da API (ex.:
       // convite expirado) ou da conexão, com a referência para o suporte.
       <PublicLayout below={<Link to="/login">Ir para o login</Link>}>
-        <ErrorCard title="Não foi possível abrir o convite." error={info.error} />
+        <ErrorCard title="Não foi possível abrir o convite." error={info.error} onRetry={info.refetch} />
       </PublicLayout>
     );
   return (

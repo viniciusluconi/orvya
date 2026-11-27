@@ -390,7 +390,7 @@ export default function MatterDetailPage() {
             {/* Identificação na ordem da capa dos tribunais: número, tribunal, classe (ação) e ficha. */}
             <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
               {m.cnjFormatted && (
-                // No toque, os dois ícones de 16 px ganham 28 px de área (camada invisível) e se afastam para não se sobrepor.
+                // No toque, os ícones (cópia com 12 px, link com 16 px) ganham área de clique invisível e se afastam para não se sobrepor.
                 <span className="inline-flex items-center gap-1 pointer-coarse:gap-3">
                   <span className="tabular-nums">{m.cnjFormatted}</span>
                   <CopyButton
@@ -398,7 +398,6 @@ export default function MatterDetailPage() {
                     text={m.cnjFormatted}
                     label="Copiar número CNJ"
                     message="Número CNJ copiado."
-                    className="relative size-4! p-0 [&_[data-symbol]]:size-4! pointer-coarse:before:absolute pointer-coarse:before:-inset-1.5"
                   />
                   {m.tribunalUrl && (
                     <a

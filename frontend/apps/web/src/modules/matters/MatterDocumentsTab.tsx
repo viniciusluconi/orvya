@@ -144,7 +144,7 @@ export function MatterDocumentsTab({
             compact
             illustration="documents"
             title="Nenhum documento encontrado"
-            description={q || kind ? 'Ajuste os filtros.' : undefined}
+            filtered={!!(q || kind)}
           />
         }
       />

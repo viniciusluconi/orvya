@@ -225,7 +225,7 @@ export default function PublicationsPage() {
             <ErrorCard title="Não foi possível carregar as publicações." error={list.error} onRetry={() => list.refetch()} />
           ) : items.length === 0 ? (
             term || period !== 'all' ? (
-              <EmptyState compact illustration="filter" title="Nenhuma publicação encontrada" description="Verifique os filtros selecionados." />
+              <EmptyState compact filtered title="Nenhuma publicação encontrada" />
             ) : status === 'RECEIVED' ? (
               <EmptyState compact illustration="alerts-ok" title="Tudo tratado por aqui!" description="Não há publicações aguardando tratamento." />
             ) : (
@@ -353,6 +353,8 @@ function PublicationListItem({
   const [expanded, setExpanded] = useState(false);
   const [showAi, setShowAi] = useState(false);
   const content = useMemo(() => publicationText(p.content), [p.content]);
+  const processNumber = p.cnjFormatted || p.cnjNumber;
+  const matter = p.matter ?? p.matterSuggestion;
   const long = content.length > 420;
   const disabled = readOnly || busy;
   return (
@@ -360,7 +362,7 @@ function PublicationListItem({
       {selection && (
         <Checkbox
           className="h-8 shrink-0"
-          aria-label={`Selecionar publicação de ${date(p.publishedAt)}${p.cnjFormatted ? ` do processo ${p.cnjFormatted}` : ''}`}
+          aria-label={`Selecionar publicação de ${date(p.publishedAt)}${processNumber ? ` do processo ${processNumber}` : ''}`}
           checked={selection.checked}
           disabled={selection.disabled}
           onCheckedChange={(checked) => selection.onChange(checked === true)}
@@ -369,11 +371,15 @@ function PublicationListItem({
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            <strong className="inline-flex h-8 items-center">{date(p.publishedAt)}</strong>
+            <time dateTime={p.publishedAt} className="inline-flex h-8 items-center font-normal">{date(p.publishedAt)}</time>
             {p.journal && <span className="muted">{p.journal}</span>}
-            {p.cnjFormatted && (
-              <span className="inline-flex flex-wrap items-center gap-0.5 font-semibold tabular-nums">
-                <Icon name="gavel" size="xs" aria-hidden /> {p.cnjFormatted}
+            {processNumber && (
+              <span className="font-normal tabular-nums">
+                {matter ? (
+                  <Link className="text-primary-text hover:underline focus-visible:underline" to={`/app/matters/${matter.id}`}>
+                    {processNumber}
+                  </Link>
+                ) : processNumber}
               </span>
             )}
             {/* As recebidas não levam selo de situação; concluídas e dispensadas, sim. */}
@@ -396,7 +402,7 @@ function PublicationListItem({
                   <Icon name="calendar-plus" />
                 </RowActionButton>
                 <RowActionButton label="Dispensar" variant="ghost" size="icon-sm" onClick={onDiscard} disabled={disabled}>
-                  <Icon name="window-minimize" />
+                  <Icon name="minus" />
                 </RowActionButton>
               </>
             )}

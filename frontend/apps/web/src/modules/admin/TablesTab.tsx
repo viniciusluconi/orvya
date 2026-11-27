@@ -46,7 +46,7 @@ function TitleItemsTable({ type }: { type: ActivityTitleType }) {
         bulkActions={[{ label: 'Excluir itens', danger: true, confirmation: 'Os títulos das atividades já salvas serão preservados.', run: row => api.del(`${titleItemsPath(type)}/${row.id}`) }]} caption={`Títulos de ${LABELS[type].toLocaleLowerCase('pt-BR')}`} rows={items.data ?? []} loading={items.isLoading || items.isPlaceholderData} rowKey={(item) => item.id} onRowClick={setModal}
         columns={[{ key: 'name', header: 'Título', width: COLUMN_WIDTH.primary, render: (item) => <span className="font-semibold">{item.name}</span> }, { key: 'defaultDescription', header: 'Observação padrão', render: (item) => <span className="line-clamp-2 whitespace-pre-line text-muted-foreground">{item.defaultDescription || '—'}</span> }]}
         actions={(item) => <>
-          <IconButton label="Editar item" variant="ghost" onClick={() => setModal(item)} size="icon-sm"><Icon name="pencil" /></IconButton>
+          <IconButton label="Editar item" variant="ghost" onClick={() => setModal(item)} size="icon-sm"><Icon name="pen-to-square" /></IconButton>
           <IconButton label="Excluir item" variant="ghost" disabled={remove.isPending} onClick={async () => {
             if (await confirm({ title: 'Excluir item', message: `Excluir “${item.name}” da tabela de ${LABELS[type].toLocaleLowerCase('pt-BR')}? Os títulos das atividades já salvas serão preservados.`, confirmLabel: 'Excluir', danger: true })) remove.mutate(item.id);
           }} size="icon-sm"><Icon name="trash-alt" /></IconButton>

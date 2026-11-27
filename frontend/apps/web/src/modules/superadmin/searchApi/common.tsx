@@ -10,6 +10,7 @@ import {
   Checkbox,
   Field,
   FileDrop,
+  Icon,
   FormRow,
   MaskedInput,
   Select,
@@ -127,7 +128,7 @@ function TestSteps({ steps }: { steps?: TestResult['steps'] }) {
     <ul className="m-0 basis-full list-none space-y-0.5 p-0 pt-1 text-sm text-muted-foreground [overflow-wrap:anywhere]" aria-label="Etapas do teste">
       {steps.map((s) => (
         <li key={s.label}>
-          {s.ok ? '✓' : '×'} {s.label}: {s.message}
+          <Icon name={s.ok ? 'check' : 'times'} size="xs" aria-label={s.ok ? 'Sucesso' : 'Falha'} /> {s.label}: {s.message}
         </li>
       ))}
     </ul>

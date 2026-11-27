@@ -170,7 +170,7 @@ export function MatterActivitiesTab({
               compact
               illustration="tasks"
               title="Nenhuma atividade encontrada"
-              description={filtered ? 'Ajuste os filtros.' : undefined}
+              filtered={filtered}
             />
           )}
           <Pagination {...pagination} />

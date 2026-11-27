@@ -20,7 +20,7 @@ import type { QuickAddProps } from '@/app/quickAdd';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 import { applyApiErrors } from '@/lib/forms';
-import { combineDateTime, splitDateTime, todayIso } from '@/lib/format';
+import { combineDateTime, isCivilDate, splitDateTime, todayIso } from '@/lib/format';
 import { suggest, useMembers } from '@/lib/lookups';
 import { TYPE_NOUN, useInvalidateActivities, useTaskLists, type ActivityDetail } from './api';
 import { ActivityTitleSelect } from './ActivityTitleSelect';
@@ -458,26 +458,20 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                 </Field>
                 <FormRow cols={2}>
                   <Field label="De" required error={err('startDate')}>
-                    <div className={inlineClass}>
-                      <Controller control={control} name="startDate" render={({ field }) => (
-                        <DateInput value={field.value} aria-label="Data de início" invalid={!!err('startDate')}
-                          timeFields={allDay ? undefined : [startClock]}
-                          onChange={(day) => {
-                            field.onChange(day);
-                            if (day && !getValues('endDate')) setValue('endDate', day);
-                          }} />
-                      )} />
-                      {!allDay && <Controller control={control} name="startTime" render={({ field }) => <TimeInput value={field.value} onChange={field.onChange} aria-label="Hora de início" style={{ maxWidth: 90 }} />} />}
-                    </div>
+                    <Controller control={control} name="startDate" render={({ field }) => (
+                      <DateInput value={field.value} aria-label={allDay ? 'Data de início' : 'Data e hora de início'} invalid={!!err('startDate')}
+                        timeFields={allDay ? undefined : [startClock]}
+                        onChange={day => {
+                          field.onChange(day);
+                          if (day && isCivilDate(day) && !getValues('endDate')) setValue('endDate', day);
+                        }} />
+                    )} />
                   </Field>
                   <Field label="Até" required error={err('endDate')}>
-                    <div className={inlineClass}>
-                      {!allDay && <Controller control={control} name="endTime" render={({ field }) => <TimeInput value={field.value} onChange={field.onChange} aria-label="Hora de término" style={{ maxWidth: 90 }} />} />}
-                      <Controller control={control} name="endDate" render={({ field }) => (
-                        <DateInput value={field.value} onChange={field.onChange} aria-label="Data de término"
-                          timeFields={allDay ? undefined : [endClock]} invalid={!!err('endDate')} />
-                      )} />
-                    </div>
+                    <Controller control={control} name="endDate" render={({ field }) => (
+                      <DateInput value={field.value} onChange={field.onChange} aria-label={allDay ? 'Data de término' : 'Data e hora de término'}
+                        timeFields={allDay ? undefined : [endClock]} invalid={!!err('endDate')} />
+                    )} />
                   </Field>
                 </FormRow>
                 <div className={inlineClass}>
@@ -542,15 +536,12 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                 <Field label="Título da audiência" required error={err('titleItemId') ?? err('title')} htmlFor="af-title">
                   <Controller control={control} name="titleItemId" render={({ field }) => <ActivityTitleSelect type="HEARING" suggestedTitle={context.hearingSuggestion?.title} value={field.value} invalid={!!err('titleItemId') || !!err('title')} legacyTitle={existing && !existing.titleItemId ? existing.title : undefined} onChange={(item) => { field.onChange(item?.id ?? ''); selectTitle(item); }} />} />
                 </Field>
-                <FormRow cols={3}>
-                  <Field label="Data" required error={err('startDate')}>
+                <FormRow>
+                  <Field label="Data e hora de início" required error={err('startDate') ?? err('startTime')}>
                     <Controller control={control} name="startDate" render={({ field }) => (
-                      <DateInput value={field.value} onChange={field.onChange} aria-label="Data da audiência"
-                        timeFields={[startClock, endClock]} invalid={!!err('startDate')} />
+                      <DateInput value={field.value} onChange={field.onChange} aria-label="Data e hora da audiência"
+                        timeFields={[startClock, endClock]} invalid={!!err('startDate') || !!err('startTime')} />
                     )} />
-                  </Field>
-                  <Field label="Início" required error={err('startTime')}>
-                    <Controller control={control} name="startTime" render={({ field }) => <TimeInput value={field.value} onChange={field.onChange} invalid={!!err('startTime')} aria-label="Hora de início" />} />
                   </Field>
                   <Field label="Até" error={err('endDate')}>
                     <Controller control={control} name="endTime" render={({ field }) => <TimeInput value={field.value} onChange={field.onChange} aria-label="Hora de término" />} />

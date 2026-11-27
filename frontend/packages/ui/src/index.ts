@@ -11,7 +11,6 @@ export * from './components/MaskedInput';
 export { CalendarInput } from './components/CalendarInput';
 export * from './components/MiniCalendar';
 export * from './components/Autocomplete';
-export * from './components/SearchableSelect';
 export * from './components/Chips';
 export * from './components/Modal';
 // Tempos e curvas das gavetas da direita, para outros painéis que deslizam no mesmo ritmo (o painel do sino).
@@ -35,5 +34,5 @@ export { useDraftGuard, draftRegistry } from './components/drafts';
 
 export { FormErrorSummary } from './components/FormErrorSummary';
 
-export { ICON_GRID, ICON_PATHS, ICON_PATHS_FILLED } from './icon-paths';
+export { ICON_PATHS } from './icon-paths';
 export { ICON_SIZES, type IconSize } from './icons';

@@ -113,7 +113,7 @@ function SheetContent({
               className={cn(closeButtonClass, "absolute top-[20px] right-[20px]")}
               size="icon-sm"
             >
-              <XIcon className="size-6!" />
+              <XIcon className="size-5!" />
               <span className="sr-only">Fechar</span>
             </Button>
           </SheetPrimitive.Close>

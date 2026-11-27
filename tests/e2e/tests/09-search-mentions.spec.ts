@@ -19,8 +19,8 @@ test('navegação e avatar seguem os atalhos vigentes do menu e do cabeçalho', 
   await expect(header.getByRole('button', { name: 'Conheça as IAs do Orvya', exact: true })).toHaveCount(0);
   await expect(header.getByRole('button', { name: 'Comentários', exact: true })).toHaveCount(0);
   expect(await nav.getByRole('link').evaluateAll((links) => links.slice(-2).map((link) => link.querySelector('span:not([data-slot="icon"])')?.textContent?.trim()))).toEqual(['Relatórios', 'Configurações']);
-  // No cabeçalho, a pessoa é o ícone user-circle da Font Awesome 4, com 24 px.
-  const person = header.getByRole('button', { name: me.user.name, exact: true }).locator('[data-symbol="fa4-user-circle"]');
+  // No cabeçalho, a pessoa é o ícone circle-user, com 24 px.
+  const person = header.getByRole('button', { name: me.user.name, exact: true }).locator('[data-symbol="circle-user"]');
   await expect(person).toHaveCSS('width', '24px');
   await expect(person).toHaveCSS('height', '24px');
 });
@@ -115,7 +115,7 @@ test('atividade permite agendar por ícone, trocar responsável sem busca e come
   await suggestions.getByRole('option').filter({ hasText: person.name }).click();
   const token = input.locator('[data-person-mention]');
   await expect(token).toHaveText(`@${person.name}`);
-  await expect(token).toHaveCSS('font-weight', '400');
+  await expect(token).toHaveCSS('font-weight', '300');
   // Raio dos controles do Astrea (8 px).
   await expect(token).toHaveCSS('border-radius', '8px');
   expect(await token.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
@@ -136,7 +136,7 @@ test('atividade permite agendar por ícone, trocar responsável sem busca e come
   await expect(input).toHaveText('');
   await expect(input).toBeFocused();
   const posted = dialog.getByText(`@${person.name}`, { exact: true });
-  await expect(posted).toHaveCSS('font-weight', '400');
+  await expect(posted).toHaveCSS('font-weight', '300');
   await expect(posted).toHaveCSS('border-radius', '8px');
   // Enter envia; Shift+Enter só quebra a linha (um envio antes do Enter mudaria o texto e a contagem).
   await input.fill('Primeira linha');

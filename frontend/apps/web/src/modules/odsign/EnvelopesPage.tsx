@@ -164,7 +164,7 @@ export default function EnvelopesPage() {
   return (
     <>
       <PageHeader
-        title="Assinaturas eletrônicas"
+        title={<span className="inline-flex items-center gap-2"><Icon name="file-signature" size="lg" />Assinaturas eletrônicas</span>}
         actions={
           <>
             {/* Só ícone, como os botões do cabeçalho do app (IconButton padrão: redondo, sem fundo e com o fundo de
@@ -264,7 +264,7 @@ export default function EnvelopesPage() {
               ? <EmptyState compact illustration="documents" title="Nenhum envelope ainda" action={newEnvelope} />
               : deleted && !narrowed
               ? <EmptyState compact illustration="documents" title="Nenhum envelope excluído" action={clear('Ver todos os envelopes')} />
-              : <EmptyState compact illustration="filter" title="Nenhum envelope encontrado" description="Verifique os filtros selecionados." action={clear('Limpar filtros')} />
+              : <EmptyState compact filtered title="Nenhum envelope encontrado" action={clear('Limpar filtros')} />
           }
         />
         <Pagination {...pagination} />

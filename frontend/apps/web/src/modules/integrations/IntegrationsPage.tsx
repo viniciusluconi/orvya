@@ -24,7 +24,7 @@ function Panel({ title, description, children }: { title: string; description?: 
   return (
     <section aria-label={title} className="flex min-w-0 flex-col gap-4">
       <header className="flex min-w-0 flex-col gap-1">
-        <h2 className="m-0 font-heading text-xl font-normal">{title}</h2>
+        <h2 className="m-0 font-heading text-xl">{title}</h2>
         {description && <p className="m-0 max-w-[960px] text-sm [overflow-wrap:anywhere] text-muted-foreground">{description}</p>}
       </header>
       {children}
@@ -115,7 +115,7 @@ export default function IntegrationsPage() {
   };
   // A situação de cada conexão ao lado do nome: a mesma bolinha das abas (`status`), com o texto para leitores de tela.
   const items: TabItem<Item>[] = [
-    { key: 'odsign', label: 'ODSign', icon: <Icon name="pen-fancy" />, group: OFFICE, hidden: !odsignEnabled, status: status.odsign },
+    { key: 'odsign', label: 'ODSign', icon: <Icon name="file-signature" />, group: OFFICE, hidden: !odsignEnabled, status: status.odsign },
     { key: 'cobrancas', label: 'Cobranças', icon: <Icon name="hand-holding-usd" />, group: OFFICE, hidden: !canFinance, status: status.cobrancas },
     { key: 'agenda', label: 'Agenda no calendário', icon: <Icon name="calendar-alt" />, group: PERSONAL },
     { key: 'google', label: 'Conta Google', icon: <Icon name="user" />, group: PERSONAL, hidden: !showGoogle, status: status.google },

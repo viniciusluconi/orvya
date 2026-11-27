@@ -158,7 +158,7 @@ export default function ResultsPage() {
             onRowClick={(search) => open(search.id)}
             error={list.isError && !list.data ? <ErrorCard error={list.error} onRetry={list.refetch} /> : undefined}
             empty={filtered
-              ? <EmptyState illustration="search" title="Nenhum registro encontrado" description="Ajuste a pesquisa ou a situação." />
+              ? <EmptyState filtered title="Nenhum registro encontrado" />
               : <EmptyState
                   illustration="search"
                   title={links ? 'Nenhum processo em monitoramento' : 'Nenhuma consulta feita'}
@@ -172,7 +172,7 @@ export default function ResultsPage() {
                 header: links ? 'Processo' : 'Busca',
                 render: (search) => (
                   <>
-                    <Button variant="link" className="h-auto justify-start p-0 text-left font-semibold whitespace-normal text-foreground hover:text-foreground" onClick={() => open(search.id)}>{searchTitle(search)}</Button>
+                    <Button variant="link" size="inline" className="h-auto justify-start text-left whitespace-normal" onClick={() => open(search.id)}>{searchTitle(search)}</Button>
                     <Sub>{links ? search.matterTitle : searchKindLabel(search)}</Sub>
                   </>
                 ),

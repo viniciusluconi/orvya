@@ -22,9 +22,10 @@ export function PortalShell() {
   const confirm = useConfirm();
   const toast = useToast();
   const isPortal = me.sessionKind === 'PORTAL';
-  const info = useQuery({ queryKey: ['portal', 'me'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<{ office: { name: string } | null; contact: { name: string } }>('/portal/me', undefined, { signal }), enabled: isPortal, retry: false });
+  const available = isPortal && me.features.customerPortal !== false;
+  const info = useQuery({ queryKey: ['portal', 'me'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<{ office: { name: string } | null; contact: { name: string } }>('/portal/me', undefined, { signal }), enabled: available, retry: false });
   // Novidades só entra no menu quando há comunicado publicado: ainda não há tela para escrevê-los, e a aba ficaria sempre vazia.
-  const news = useQuery({ queryKey: ['portal', 'news'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<unknown[]>('/portal/news', undefined, { signal }), enabled: isPortal, retry: false, staleTime: 300_000 });
+  const news = useQuery({ queryKey: ['portal', 'news'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<unknown[]>('/portal/news', undefined, { signal }), enabled: available, retry: false, staleTime: 300_000 });
   const logout = async () => {
     try {
       if (!(await draftRegistry.requestExit(confirm))) return;
@@ -47,6 +48,11 @@ export function PortalShell() {
       </main>
     );
   }
+  if (!available) return (
+    <main className={MAIN}>
+      <EmptyState level={1} illustration="lock" title="Portal indisponível" description="O plano atual do escritório não inclui o portal do cliente." action={<Button onClick={logout}>Sair</Button>} />
+    </main>
+  );
   const links: [string, string][] = [
     ['/portal', 'Meus processos'],
     ['/portal/payments', 'Pagamentos'],

@@ -11,7 +11,7 @@ const Benefits = lazy(() => import('./rgps/BenefitsPage'));
 const Arrears = lazy(() => import('./rgps/ArrearsPage'));
 const Utilities = lazy(() => import('./rgps/UtilitiesPage'));
 
-/** Telas novas dos cálculos previdenciários: só com `features.rgpsCalculations` (liberação no Super Admin). */
+/** Acesso aos cálculos previdenciários conforme o plano do escritório. */
 function RgpsGate({ children }: { children: ReactNode }) {
   return useRgpsEnabled() ? <>{children}</> : <Navigate to="/app/calculos" replace />;
 }

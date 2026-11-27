@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom';
 import { lazy, Suspense } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { Banner, Button, Dropdown, EmptyState, PageHeader, PageLoading, Tabs } from '@orvya/ui';
+import { useParams } from 'react-router-dom';
+import { Dropdown, EmptyState, PageHeader, PageLoading, Tabs } from '@orvya/ui';
 import { useQuickAdd } from '@/app/quickAdd';
-import { useMe, usePerms } from '@/lib/auth';
+import { usePerms } from '@/lib/auth';
 
 import { AddActionButton } from '@/components/AddButton';
 const EntriesTab = lazy(() => import('./EntriesTab'));
@@ -24,6 +24,7 @@ const TABS: { key: Tab; label: string }[] = [
 /** Menu "ADICIONAR LANÇAMENTO ▾" (Honorário | Outras Entradas | Saída | Transferência). */
 export function AddEntryMenu({ label = 'Adicionar lançamento' }: { label?: string }) {
   const quickAdd = useQuickAdd();
+  const billing = usePerms().feature('billing');
   return (
     <Dropdown
       align="end"
@@ -31,7 +32,7 @@ export function AddEntryMenu({ label = 'Adicionar lançamento' }: { label?: stri
         <AddActionButton text="Adicionar" label={label} {...p} />
       )}
       items={[
-        { label: 'Honorário', onClick: () => quickAdd('HONORARY') },
+        { label: 'Honorário', hidden: !billing, onClick: () => quickAdd('HONORARY') },
         { label: 'Outras Entradas', onClick: () => quickAdd('FINANCIAL_IN') },
         { label: 'Saída', onClick: () => quickAdd('FINANCIAL_OUT') },
         { label: 'Transferência', onClick: () => quickAdd('TRANSFER') },
@@ -60,12 +61,10 @@ function AddBillingMenu({ expenses }: { expenses: boolean }) {
 export default function FinancialPage() {
   const { tab: raw, billingTab } = useParams();
   const tab: Tab = TABS.some((t) => t.key === raw) ? (raw as Tab) : 'entries';
-  const navigate = useNavigate();
   const perms = usePerms();
-  const me = useMe();
-  // O convite para conhecer os planos só faz sentido em teste ou sem assinatura contratada.
-  const trialOrFree = me.tenant?.status === 'TRIAL' || !me.tenant?.subscriptionStatus;
-  const tabs = TABS.filter((item) => perms.can(item.key === 'honoraries' ? 'honoraries.access' : 'financial.access'));
+  const included = (key: Tab) => key === 'entries' || perms.feature(key === 'honoraries' ? 'billing' : 'financial');
+  const tabs = TABS.filter((item) => included(item.key) && perms.can(item.key === 'honoraries' ? 'honoraries.access' : 'financial.access'));
+  if (!included(tab)) return <EmptyState illustration="lock" title="Função fora do plano" description="Esta função não está incluída no plano do escritório." />;
   if (tab !== 'honoraries' && !perms.can('financial.access'))
     return (
       <>
@@ -79,13 +78,6 @@ export default function FinancialPage() {
         title="Financeiro"
         actions={tab === 'entries' ? <AddEntryMenu /> : tab === 'honoraries' && perms.can('honoraries.access') ? <AddBillingMenu expenses={billingTab === 'expenses'} /> : undefined}
       />
-      {tab !== 'entries' && tab !== 'honoraries' && !perms.planFeature('financial') && trialOrFree && (
-        <div style={{ marginBottom: 'var(--space-6)' }}>
-          <Banner action={<Button onClick={() => navigate('/app/plan')}>Conhecer planos</Button>}>
-            Módulo exclusivo dos planos pagos, mas você pode testar agora.
-          </Banner>
-        </div>
-      )}
       <Tabs items={tabs} value={tab} renderLink={(item, props, content) => <Link to={`/app/financial/${item.key}`} {...props}>{content}</Link>} ariaLabel="Financeiro" />
       <div style={{ marginTop: 'var(--space-6)' }}>
         <Suspense fallback={<PageLoading />}>

@@ -58,7 +58,7 @@ function Listing({ total = 75, rows = OFFICES, error, onRetry, loading, ...props
         isRowSelectable={(o) => !o.deleted}
         getRowLabel={(o) => o.name}
         muted={(o) => !!o.deleted}
-        empty={<EmptyState compact illustration="filter" title="Nenhum escritório encontrado" description="Verifique os filtros selecionados." />}
+        empty={<EmptyState compact filtered title="Nenhum escritório encontrado" />}
         {...props}
       />
       <Pagination page={list.page} pageSize={list.pageSize} total={total} onPage={list.setPage} onPageSize={list.setPageSize} />

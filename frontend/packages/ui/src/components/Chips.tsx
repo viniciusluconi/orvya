@@ -6,9 +6,9 @@ import { Button as ShadButton } from '@orvya/ui/shadcn/button';
 import { Avatar as ShadAvatar, AvatarFallback, AvatarImage } from '@orvya/ui/shadcn/avatar';
 import { cn } from '@orvya/ui/lib/utils';
 
-/** O X ocupa 14 px na etiqueta e mantém 18 px de área de clique (26 px nas telas de toque, sem mudar o desenho). */
+/** O botão do X mede 10 px na etiqueta. A área de clique se estende até 24 px. */
 const REMOVE_BUTTON =
-  'relative size-3.5 rounded-xs border-0 p-0 text-inherit before:absolute before:-inset-0.5 pointer-coarse:before:-inset-1.5 hover:text-primary-text [&_:is(svg,[data-symbol])]:size-3.5';
+  'relative size-2.5 rounded-xs border-0 p-0 text-inherit before:absolute before:-inset-[7px] hover:text-primary-text';
 
 /**
  * Etiqueta removível, a mesma dos filtros aplicados (`filter`), das seleções de campos e dos vínculos (ex.: o contato
@@ -31,7 +31,7 @@ export function Chip({
   return (
     <ShadBadge
       variant="secondary"
-      className={cn('max-w-full', filter && 'tabular-nums', onRemove && 'gap-1 pr-1')}
+      className={cn('max-w-full', filter && 'rounded-floating tabular-nums', onRemove && 'gap-1 pr-1')}
     >
       {icon}
       <span className="truncate">{children}</span>
@@ -44,7 +44,7 @@ export function Chip({
           aria-label={removeLabel ?? (typeof children === 'string' ? `Remover ${children}` : 'Remover seleção')}
           onClick={onRemove}
         >
-          <XIcon />
+          <XIcon className="size-2.5!" />
         </ShadButton>
       )}
     </ShadBadge>
@@ -167,6 +167,13 @@ export function EntityIcon({ children, size = 'md', active = true, className }: 
  * Quantidade num selo. Contornado por padrão; `solid` é o selo cheio do menu lateral (ex.: Publicações) e dos dias do
  * calendário da área de trabalho: fundo na cor do tom e número branco de 11 px em 600, sem contorno.
  */
+/**
+ * Contador sólido no canto de um botão (dias do minicalendário da área de trabalho, sino do cabeçalho): 15 px de altura e
+ * 14 px de largura mínima (cresce com "12" e "99+"), 2 px de lado e 11 px de texto. O `!` vence a altura e o padding do
+ * Badge e o `[&>span]:text-xs` dos botões. Usar com `tone="danger" solid`.
+ */
+export const CORNER_COUNTER = 'h-[15px]! min-w-[14px]! min-h-px px-0.5! pt-0! pb-px! text-[11px]!';
+
 export function Counter({ value, tone = 'info', label, solid, className }: { value: number; tone?: BadgeTone; label?: string; solid?: boolean; className?: string }) {
   return (
     <Badge

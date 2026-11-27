@@ -28,7 +28,7 @@ export function ReportFilters({ type, value: f, onChange, labels, onLabel }: { t
   const period = <ReportPeriod value={{ from: str('from'), to: str('to') }} onChange={range => onChange({ ...f, from: range.from, to: range.to })}
     label={type === 'consultations' ? 'Período de criação' : 'Período das atividades'} />;
   // Com rótulo, a busca ocupa uma célula da grade alinhada aos demais campos.
-  const search = <Field label="Pesquisar" htmlFor="rp-q"><SearchBox inputLabel="Pesquisar" id="rp-q" className="w-full" value={str('q')} onChange={(value) => patch('q', value)} /></Field>;
+  const search = <Field label="Pesquisar" htmlFor="rp-q"><SearchBox inputLabel="Pesquisar" id="rp-q" value={str('q')} onChange={(value) => patch('q', value)} /></Field>;
 
   const users = members.map((member) => ({ value: member.userId, label: member.name }));
   const advancedCount = (keys: string[]) => customFilterCount(type, f, keys);
@@ -125,7 +125,7 @@ function FinancialFilters({ type, value: f, onChange }: { type: ReportType; valu
       <ReportPeriod label={type === 'charges' ? 'Período de vencimento' : 'Período do extrato'} value={{ from: f.from as string | undefined, to: f.to as string | undefined }} onChange={range => onChange({ ...f, from: range.from, to: range.to })} />
     </FilterFields>
     <MoreFilters count={customFilterCount(type, f, ['q', 'billingType', 'source', 'sort', 'dir'])}>
-      <Field label="Pesquisar" htmlFor="rp-q"><SearchBox inputLabel="Pesquisar" id="rp-q" className="w-full" value={String(f.q ?? '')} onChange={(value) => patch('q', value)} /></Field>
+      <Field label="Pesquisar" htmlFor="rp-q"><SearchBox inputLabel="Pesquisar" id="rp-q" value={String(f.q ?? '')} onChange={(value) => patch('q', value)} /></Field>
       {type === 'charges' && <>
         {select('billingType', 'Forma de pagamento', entries(CHARGE_BILLING_TYPE_LABEL))}
         {select('source', 'Origem', [{ value: 'ORVYA', label: 'Emitida pelo Orvya' }, { value: 'PROVIDER', label: 'Emitida fora do Orvya' }])}

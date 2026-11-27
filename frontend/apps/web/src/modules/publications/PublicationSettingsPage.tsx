@@ -106,7 +106,7 @@ export default function PublicationSettingsPage() {
               actions={(r) => (
                 <>
                   <IconButton label="Editar" variant="ghost" onClick={() => setForm({ initial: r })} disabled={perms.readOnly} size="icon-sm">
-                    <Icon name="pencil" />
+                    <Icon name="pen-to-square" />
                   </IconButton>
                   <IconButton
                     label="Excluir"

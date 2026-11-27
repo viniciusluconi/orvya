@@ -4,7 +4,7 @@ import { cn } from "cn"
 
 /**
  * Aplica a moldura ao próprio painel, preservando o elemento que controla foco e posicionamento. Como os menus
- * compactos do Astrea: 4 px de raio (`--radius-floating`), borda fina, a sombra curta `--shadow-floating` e nenhuma seta
+ * compactos do Astrea: 2 px de raio (`--radius-floating`), borda fina, a sombra curta `--shadow-floating` e nenhuma seta
  * apontando para o botão. A sombra é compartilhada por `[data-floating-panel]` (styles/global.css) e continua com o foco
  * dentro do painel.
  */

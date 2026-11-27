@@ -52,7 +52,7 @@ it('fecha o toast com o ícone do pacote do app', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Mostrar' }));
   const close = await screen.findByRole('button', { name: 'Fechar aviso' });
   expect(close.querySelector('[data-symbol="times"].app-icon')).toBeTruthy();
-  // Só o SVG do ícone do app (Fluent), sem o X próprio do sonner.
+  // Só o SVG do ícone do app, sem o X próprio do sonner.
   expect(close.querySelectorAll('svg')).toHaveLength(1);
   expect(close.querySelector('svg')?.closest('.app-icon')).toBeTruthy();
 });

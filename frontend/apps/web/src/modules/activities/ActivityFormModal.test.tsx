@@ -46,10 +46,14 @@ it.each([
   expect(screen.queryByRole('textbox', { name: label })).toBeNull();
   await choose(select, 'Título cadastrado');
   if (type === 'EVENT') {
-    // "Até" começa em branco num evento novo e é obrigatório.
-    expect((screen.getByRole('textbox', { name: 'Hora de término' }) as HTMLInputElement).value).toBe('');
-    fireEvent.change(screen.getByRole('textbox', { name: 'Hora de início' }), { target: { value: '09:00' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Hora de término' }), { target: { value: '10:00' } });
+    const start = screen.getByRole('textbox', { name: 'Data e hora de início' }) as HTMLInputElement;
+    const end = screen.getByRole('textbox', { name: 'Data e hora de término' }) as HTMLInputElement;
+    expect(end.value).not.toContain(':');
+    expect(start.placeholder).toBe('dd/mm/aaaa hh:mm');
+    fireEvent.change(start, { target: { value: '011220260900' } });
+    fireEvent.change(end, { target: { value: '011220261000' } });
+    expect(start.value).toBe('01/12/2026 09:00');
+    expect(end.value).toBe('01/12/2026 10:00');
   }
   if (type === 'HEARING') {
     fireEvent.click(screen.getByRole('button', { name: 'Abrir calendário' }));
@@ -185,7 +189,7 @@ it('preenche data, hora, modalidade e link detectados no andamento antes de salv
   const select = screen.getByRole('combobox', { name: 'Título da audiência' });
   await waitFor(() => expect((select as HTMLSelectElement).disabled).toBe(false));
   await choose(select, 'Título cadastrado');
-  expect((screen.getByRole('textbox', { name: 'Hora de início' }) as HTMLInputElement).value).toBe('14:30');
+  expect((screen.getByRole('textbox', { name: 'Data e hora da audiência' }) as HTMLInputElement).value).toBe('18/12/2026 14:30');
   fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
   await waitFor(() => expect(api.post).toHaveBeenCalledWith('/activities', expect.objectContaining({
     type: 'HEARING', matterId: 'matter', sourceMovementId: 'movement', startAt: '2026-12-18T17:30:00.000Z', modality: 'VIRTUAL', meetingUrl: 'https://meet.example/sala',
@@ -199,7 +203,7 @@ it('mantém o horário ausente em branco e exige preenchimento em vez de inventa
   const select = screen.getByRole('combobox', { name: 'Título da audiência' });
   await waitFor(() => expect((select as HTMLSelectElement).disabled).toBe(false));
   await choose(select, 'Título cadastrado');
-  expect((screen.getByRole('textbox', { name: 'Hora de início' }) as HTMLInputElement).value).toBe('');
+  expect((screen.getByRole('textbox', { name: 'Data e hora da audiência' }) as HTMLInputElement).value).toBe('18/12/2026');
   fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
   await screen.findByText('Informe o horário da audiência.');
   expect(api.post).not.toHaveBeenCalled();

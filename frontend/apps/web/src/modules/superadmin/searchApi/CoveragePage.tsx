@@ -109,7 +109,7 @@ export default function CoveragePage() {
             flush
             action={<SearchBox inputLabel="Buscar tribunal" placeholder="Buscar tribunal" value={search} onChange={(value) => { setSearch(value); setPage(1); }} />}
           >
-            <Table caption="Matriz de capacidades" columns={columns} rows={rows.slice((page - 1) * pageSize, page * pageSize)} rowKey={(r) => r.court} empty={<EmptyState compact illustration="filter" title="Nenhum tribunal encontrado" description="Verifique os filtros selecionados." />} />
+            <Table caption="Matriz de capacidades" columns={columns} rows={rows.slice((page - 1) * pageSize, page * pageSize)} rowKey={(r) => r.court} empty={<EmptyState compact filtered title="Nenhum tribunal encontrado" />} />
             <div className="px-5"><Pagination page={page} pageSize={pageSize} total={rows.length} onPage={setPage} onPageSize={(size) => { setPageSize(size); setPage(1); }} /></div>
           </Card>
           <Card title="Custo e resultado dos últimos 30 dias" flush>

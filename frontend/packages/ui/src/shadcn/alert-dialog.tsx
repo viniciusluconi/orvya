@@ -29,7 +29,7 @@ function AlertDialogPortal({
   if (!presentation.open || !presentation.registered) return null
   return (
     <AlertDialogPrimitive.Portal forceMount {...props}>
-      <div data-slot="alert-dialog-portal" className="contents">{children}</div>
+      <div data-slot="alert-dialog-portal" className="pointer-events-none fixed inset-0 z-50 grid grid-cols-1 grid-rows-1 place-items-center">{children}</div>
     </AlertDialogPrimitive.Portal>
   )
 }
@@ -44,7 +44,7 @@ function AlertDialogOverlay({
     <AlertDialogPrimitive.Overlay
       data-slot="alert-dialog-overlay"
       className={cn(
-        "fixed inset-0 z-50 bg-modal-overlay/85",
+        "pointer-events-auto fixed inset-0 z-50 bg-modal-overlay/85",
         className
       )}
       {...props}
@@ -68,7 +68,7 @@ function AlertDialogContent({
         data-slot="alert-dialog-content"
         data-size={size}
         className={cn(
-          "group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full -translate-x-1/2 -translate-y-1/2 gap-3 overflow-y-auto overscroll-contain rounded-lg bg-popover p-4 text-popover-foreground ring-1 ring-border dark:ring-ink-neutral/10 outline-none data-[size=default]:max-w-xs data-[size=sm]:max-w-64 data-[size=default]:sm:max-w-sm",
+          "group/alert-dialog-content pointer-events-auto relative z-50 grid max-h-[calc(100dvh-2rem)] w-full gap-3 overflow-y-auto overscroll-contain rounded-lg bg-popover p-4 text-popover-foreground ring-1 ring-border dark:ring-ink-neutral/10 outline-none data-[size=default]:max-w-xs data-[size=sm]:max-w-64 data-[size=default]:sm:max-w-sm",
           className
         )}
         {...props}

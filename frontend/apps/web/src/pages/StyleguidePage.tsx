@@ -4,11 +4,11 @@ import { Tooltip, COLUMN_WIDTH, ICON_SIZES, ILLUSTRATIONS, ModalActions, type Ic
 import { TabPanel } from '@orvya/ui';
 import { AddButton } from '@/components/AddButton';
 import { useState } from 'react';
-import { Icon, AddLink, Autocomplete, Avatar, BackLink, Badge, Banner, BulkBar, Button, Card, Checkbox, Chip, CodeBlock, CodeInput, CopyButton, Counter, DateInput, DescriptionList, Dropdown, EmptyState, EntityIcon, ErrorState, FilterButton, FilterChips, FormModal, FormSection, PeriodNav, ProgressBar, SearchBox, SearchField, MultiSelectFilter, Field, FileDrop, FormRow, IconButton, Illustration, Kpi, KpiRow, MaskedInput, MiniCalendar, Modal, MoneyInput, PageHeader, RadioGroup, RepeatableRows, RichTextEditor, RowMenu, Segmented, Select, Skeleton, Spinner, StatusDot, Switch, Table, Tabs, Textarea, TextInput, useConfirm, useToast, Pagination, type AcOption, type FilterGroup, type IconName } from '@orvya/ui';
+import { Icon, AddLink, Autocomplete, Avatar, BackLink, Badge, Banner, BulkBar, Button, Card, Checkbox, Chip, CodeBlock, CodeInput, CopyButton, Counter, DateInput, DescriptionList, Disclosure, Dropdown, EmptyState, EntityIcon, ErrorState, FilterButton, FilterChips, FormModal, FormSection, PeriodNav, ProgressBar, SearchBox, SearchField, MultiSelectFilter, Field, FileDrop, FormRow, IconButton, Illustration, Kpi, KpiRow, MaskedInput, MiniCalendar, Modal, MoneyInput, PageHeader, RadioGroup, RepeatableRows, RichTextEditor, RowMenu, Segmented, Select, Skeleton, Spinner, StatusDot, Switch, Table, Tabs, Textarea, TextInput, useConfirm, useToast, Pagination, type AcOption, type FilterGroup, type IconName } from '@orvya/ui';
 import { Building2 } from '@orvya/ui/icons';
 
 const OPTIONS: AcOption[] = ['Mercado Bom Preço Ltda.', 'Maria Aparecida Souza', 'João Pereira Lima', 'Construtora Horizonte S.A.'].map((label, i) => ({ id: String(i), label, sublabel: i % 2 ? 'Cliente' : null }));
-const ICONS: IconName[] = ['plus', 'pencil', 'trash-alt', 'search', 'calendar-alt', 'user', 'file-alt', 'folder', 'sliders-h', 'stars', 'stopwatch', 'check-circle'];
+const ICONS: IconName[] = ['plus', 'pen-to-square', 'trash-alt', 'search', 'calendar-alt', 'user', 'file-alt', 'folder', 'sliders-h', 'stars', 'stopwatch', 'check-circle'];
 const CONTACTS = [{ id: '1', name: 'Maria Souza', phone: '(11) 98888-7777' }, { id: '2', name: 'Construtora Horizonte', phone: '' }];
 const FILTER_GROUPS: FilterGroup[] = [
   { key: 'status', title: 'Situação', allLabel: 'Todas as situações', options: [{ value: 'ACTIVE', label: 'Ativos', count: 12 }, { value: 'TRIAL', label: 'Em avaliação', count: 3 }] },
@@ -110,7 +110,7 @@ export default function StyleguidePage() {
         </div>
       </Card>
 
-      <Card title="Ícones — Fluent UI System Icons">
+      <Card title="Ícones — Font Awesome Pro Regular">
         <div className="row" role="list" aria-label="Exemplos de ícones">
           {ICONS.map((name) => (
             <Tooltip key={name} content={name}><span role="listitem" tabIndex={0}><Icon name={name} /></span></Tooltip>
@@ -121,25 +121,23 @@ export default function StyleguidePage() {
           {(Object.entries(ICON_SIZES) as [IconSize, number][]).map(([step, px]) => (
             <span key={step} className="flex flex-col items-center gap-1 text-xs text-muted-foreground">
               <Icon name="calendar-alt" size={step} className="text-foreground" />
-              {step} · {px} px
+              {step} · caixa de {px} px
             </span>
           ))}
         </div>
-        {/* Status cheios na cor do tom; no menu lateral, o item ativo mantém o ícone regular e muda só a cor. */}
         <div role="group" aria-label="Status e seleção" className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-          <span className="inline-flex items-center gap-1.5"><Icon name="check-circle" filled size="md" className="text-success" />Em dia</span>
-          <span className="inline-flex items-center gap-1.5"><Icon name="exclamation-triangle" filled size="md" className="text-warning" />Atenção</span>
-          <span className="inline-flex items-center gap-1.5"><Icon name="exclamation-circle" filled size="md" className="text-destructive" />Atrasado</span>
-          <span className="inline-flex items-center gap-1.5"><Icon name="info-circle" filled size="md" className="text-primary-text" />Informação</span>
+          <span className="inline-flex items-center gap-1.5"><Icon name="check-circle" size="md" className="text-success" />Em dia</span>
+          <span className="inline-flex items-center gap-1.5"><Icon name="exclamation-triangle" size="md" className="text-warning" />Atenção</span>
+          <span className="inline-flex items-center gap-1.5"><Icon name="exclamation-circle" size="md" className="text-destructive" />Atrasado</span>
+          <span className="inline-flex items-center gap-1.5"><Icon name="info-circle" size="md" className="text-primary-text" />Informação</span>
           <span className="inline-flex items-center gap-1.5"><Icon name="folder" size="md" /><Icon name="folder" size="md" className="text-primary-text" />Item do menu inativo e ativo</span>
         </div>
         <div className="row" style={{ marginTop: 'var(--space-5)' }}>
-          {/* Alternador marcado: a estrela cheia e dourada; sem prioridade, em Grafite. */}
           <IconButton label="Marcar como importante" aria-pressed={important} onClick={() => setImportant((value) => !value)}>
-            <Icon name="star" filled={important} className={important ? 'text-priority-gold' : 'text-muted-foreground'} />
+            <Icon name="star" className={important ? 'text-priority-gold' : 'text-muted-foreground'} />
           </IconButton>
           <span>Alternar destaque</span>
-          <span className="inline-flex items-center gap-1"><Icon name="star-half-alt" filled className="text-priority-gold" />Avaliação parcial</span>
+          <span className="inline-flex items-center gap-1"><Icon name="star-half-alt" className="text-priority-gold" />Avaliação parcial</span>
           <Icon name="info-circle" aria-label="Informação sobre os ícones" />
         </div>
       </Card>
@@ -187,6 +185,12 @@ export default function StyleguidePage() {
             <MultiSelectFilter immediate className="w-full justify-between" label={filters.length ? `Selecionadas (${filters.length})` : 'Todas'} title="Categorias" value={filters} options={[{ value: 'a', label: 'Categoria A' }, { value: 'b', label: 'Categoria B' }]} onChange={setFilters} />
           </Field>
         </FormRow>
+        <Disclosure title="Campos somente leitura" className="mt-5">
+          <FormRow>
+            <Field label="Data registrada"><DateInput readOnly value={date} onChange={() => undefined} /></Field>
+            <Field label="Valor registrado"><MoneyInput readOnly value={money} onChange={() => undefined} /></Field>
+          </FormRow>
+        </Disclosure>
         {/* Seção opcional de formulário longo: accordion recuado, recolhido ao abrir. */}
         <FormSection collapsible title="Dados complementares" description="Opcional: preencha quando tiver as informações." className="mt-5">
           <FormRow>
@@ -322,6 +326,7 @@ export default function StyleguidePage() {
 
       <Card title="Estado vazio">
         <EmptyState illustration="tasks" title="Comece adicionando suas atividades" description="Organize o seu dia a dia e o da sua equipe." action={<Button icon={<Icon name="plus" />}>Adicionar atividade</Button>} learnMore={<a href="#saiba">Saiba mais sobre a Área de trabalho</a>} />
+        <EmptyState compact filtered title="Nenhuma atividade encontrada" />
         {/* Todas as ilustrações, com o nome usado em `illustration`. */}
         <div data-testid="illustration-gallery" className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-6">
           {(Object.keys(ILLUSTRATIONS) as IllustrationName[]).map((n) => (

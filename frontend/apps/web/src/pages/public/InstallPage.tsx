@@ -206,7 +206,7 @@ export default function InstallPage() {
           <Field htmlFor="s-url" label="URL do app" required error={err('appUrl')}>
             <TextInput id="s-url" value={d.settings.appUrl} onChange={(e) => set('settings', { appUrl: e.target.value })} />
           </Field>
-          <h2 className="mt-2 mb-0 font-heading text-lg font-normal">E-mail (SMTP)</h2>
+          <h2 className="mt-2 mb-0 font-heading text-lg">E-mail (SMTP)</h2>
           {ctx?.smtpFromEnv ? (
             <Banner tone="info" action={smtpTestButton}>
               Definido por variável de ambiente: <strong>{ctx.smtpFromEnv.host}:{ctx.smtpFromEnv.port}</strong> ({ctx.smtpFromEnv.fromEmail}).
@@ -250,7 +250,7 @@ export default function InstallPage() {
               )}
             </>
           )}
-          <h2 className="mt-2 mb-0 font-heading text-lg font-normal">Cobrança da plataforma — Asaas (opcional)</h2>
+          <h2 className="mt-2 mb-0 font-heading text-lg">Cobrança da plataforma — Asaas (opcional)</h2>
           <RadioGroup
             ariaLabel="Cobrança da plataforma — Asaas"
             value={d.settings.asaas.environment}

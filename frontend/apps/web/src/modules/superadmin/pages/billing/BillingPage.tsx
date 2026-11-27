@@ -74,7 +74,7 @@ export default function BillingPage() {
           { key: 'invoices', label: 'Faturas', icon: <ReceiptTextIcon />, count: s ? s.openCount + s.overdueCount : undefined },
           { key: 'subscriptions', label: 'Assinaturas', icon: <Repeat /> },
           { key: 'dunning', label: 'Inadimplência', status: s ? { tone: s.delinquentTenants ? 'warning' : 'success', label: s.delinquentTenants ? `${s.delinquentTenants} escritório(s) em atraso` : 'Nenhum escritório em atraso' } : null },
-          { key: 'reconciliation', label: 'Conferência', icon: action ? <TriangleAlertIcon filled /> : undefined, status: s ? { tone: action ? 'danger' : 'success', label: action ? 'Há itens que pedem ação' : 'Sem pendências' } : null },
+          { key: 'reconciliation', label: 'Conferência', icon: action ? <TriangleAlertIcon /> : undefined, status: s ? { tone: action ? 'danger' : 'success', label: action ? 'Há itens que pedem ação' : 'Sem pendências' } : null },
           { key: 'rules', label: 'Regras', icon: <SlidersHorizontalIcon /> },
           { key: 'results', label: 'Resultados' },
         ]}

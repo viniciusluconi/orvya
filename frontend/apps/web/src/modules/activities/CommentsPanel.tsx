@@ -54,7 +54,7 @@ export default function CommentsPanel({ anchor, onClose }: { anchor: RefObject<H
                   <span>{relative(c.createdAt)}</span>
                   {c.mentioned && <Badge tone="info">Mencionou você</Badge>}
                 </span>
-                <span className="block overflow-hidden text-sm font-semibold text-ellipsis whitespace-nowrap text-foreground">
+                <span className="activity-title block overflow-hidden text-sm text-ellipsis whitespace-nowrap">
                   {ACTIVITY_TYPE_LABEL[c.activity.type]}: {c.activity.title}
                 </span>
                 <span className="mt-0.5 block text-sm font-normal break-words whitespace-pre-wrap"><CommentText text={c.text.length > 160 ? `${c.text.slice(0, 160)}…` : c.text} mentions={c.mentions} /></span>

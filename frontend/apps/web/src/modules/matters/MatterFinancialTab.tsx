@@ -121,7 +121,7 @@ function FinancialRecords({
                       })
                     }
                   >
-                    <Icon name="pencil" />
+                    <Icon name="pen-to-square" />
                   </IconButton>
                 ) : null
             : undefined

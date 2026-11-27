@@ -1,5 +1,27 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { seedCsrfCookie, themeColor } from './helpers';
+
+async function expectSidebarIconSizes(nav: Locator, size: number) {
+  const icons = nav.locator('[data-sidebar="menu-button"] > [data-symbol]:first-child');
+  await expect(icons.first()).toHaveCSS('width', `${size}px`);
+  const measurements = await icons.evaluateAll((elements) => elements.map((icon) => {
+    const path = icon.querySelector('path')!;
+    const bounds = path.getBBox();
+    const matrix = path.getScreenCTM()!;
+    return {
+      symbol: icon.getAttribute('data-symbol'),
+      width: icon.getBoundingClientRect().width,
+      height: icon.getBoundingClientRect().height,
+      drawing: Math.max(bounds.width * matrix.a, bounds.height * matrix.d),
+    };
+  }));
+  for (const { symbol, width, height, drawing } of measurements) {
+    expect(width, symbol ?? undefined).toBe(size);
+    expect(height, symbol ?? undefined).toBe(size);
+    expect(drawing / size, symbol ?? undefined).toBeGreaterThanOrEqual(0.8);
+    expect(drawing / size, symbol ?? undefined).toBeLessThanOrEqual(0.95);
+  }
+}
 
 // Sessões fictícias: estes cenários nunca consultam nem alteram a API real.
 const session = (kind: 'office' | 'admin') => ({
@@ -62,14 +84,14 @@ test('perfil: foto ampliada, apelido oculto e espaçamento do cabeçalho', async
   await expect(photo.locator('[data-slot="avatar"]')).toHaveCSS('width', '90px');
   await expect(photo.locator('[data-slot="avatar"]')).toHaveCSS('height', '90px');
   await expect(photo.locator('[data-slot="avatar-fallback"]')).toHaveCSS('font-size', '34px');
-  await expect(photo.locator('[data-slot="avatar-fallback"]')).toHaveCSS('font-weight', '600');
+  await expect(photo.locator('[data-slot="avatar-fallback"]')).toHaveCSS('font-weight', '500');
   await expect(page.getByRole('textbox', { name: 'Apelido', exact: true })).toHaveCount(0);
   await expect(page.locator('#p-nick')).toBeHidden();
   await expect(page.locator('#p-nick')).toHaveValue('Apelido preservado');
   const profile = page.getByRole('banner').getByRole('button', { name: session('office').user.name, exact: true });
-  // No cabeçalho, a pessoa é o ícone user-circle da Font Awesome 4 (24 px), sem o avatar.
-  await expect(profile.locator('[data-symbol="fa4-user-circle"]')).toHaveCSS('width', '24px');
-  await expect(profile.locator('[data-symbol="fa4-user-circle"]')).toHaveCSS('height', '24px');
+  // No cabeçalho, a pessoa é o ícone circle-user (24 px), sem o avatar.
+  await expect(profile.locator('[data-symbol="circle-user"]')).toHaveCSS('width', '24px');
+  await expect(profile.locator('[data-symbol="circle-user"]')).toHaveCSS('height', '24px');
   await expect(profile.locator('[data-slot="avatar"]')).toHaveCount(0);
   await expect(page.getByRole('banner').locator('button[aria-label="Comentários"]')).toBeHidden();
   const currentTab = page.locator('a[data-slot="navigation-menu-link"]', { hasText: 'Identificação' });
@@ -127,6 +149,12 @@ for (const kind of ['office', 'admin'] as const) {
       await expect(current).not.toHaveCSS('background-color', normalStyle);
       await expect(normal).toHaveCSS('font-weight', '400');
       await expect(current).toHaveCSS('font-weight', '400');
+      if (width >= 1024) {
+        await normal.hover();
+        await expect(normal).toHaveCSS('font-weight', '400');
+        await current.hover();
+        await expect(current).toHaveCSS('font-weight', '400');
+      }
       const measures = await nav.evaluate((element) => {
         const links = [...element.querySelectorAll<HTMLElement>('[data-slot="sidebar-menu-button"]')];
         const first = links[0];
@@ -137,7 +165,6 @@ for (const kind of ['office', 'admin'] as const) {
           padding: parseFloat(getComputedStyle(first).paddingLeft),
           iconGap: parseFloat(getComputedStyle(first).gap),
           itemGap: parseFloat(getComputedStyle(first.parentElement!.parentElement!).gap),
-          iconSize: parseFloat(getComputedStyle(first.querySelector('[data-symbol]')!).width),
           overflow: element.scrollWidth > element.clientWidth + 1,
           contained: links.every((link) => {
             const box = link.getBoundingClientRect();
@@ -149,7 +176,7 @@ for (const kind of ['office', 'admin'] as const) {
       expect(measures.padding).toBeGreaterThanOrEqual(12);
       expect(measures.iconGap).toBeGreaterThanOrEqual(8);
       expect(measures.itemGap).toBe(1);
-      expect(measures.iconSize).toBe(18);
+      await expectSidebarIconSizes(nav, 20);
       expect(measures.overflow).toBe(false);
       expect(measures.contained).toBe(true);
       await first.focus();
@@ -186,7 +213,7 @@ for (const kind of ['office', 'admin'] as const) {
         await expect(page.locator('[data-slot="sidebar-container"]')).toHaveCSS('width', '72px');
         await expect(first).toHaveCSS('width', '48px');
         await expect(first).toHaveCSS('height', '40px');
-        await expect(first.locator('[data-symbol]').first()).toHaveCSS('width', '24px');
+        await expectSidebarIconSizes(nav, 24);
         expect(Math.abs((await first.boundingBox())!.y - expandedTop)).toBeLessThanOrEqual(1);
         await page.screenshot({ path: info.outputPath(`sidebar-${kind}-${width}-recuado.png`) });
         await page.reload();

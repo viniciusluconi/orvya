@@ -1,7 +1,7 @@
 import { auditA11y } from './a11y';
 import { expect, test } from '@playwright/test';
 
-test('ícones do pacote Light: SVG local, sem fonte de ícones, tamanhos e estado de seleção', async ({ page }) => {
+test('ícones do pacote Regular: SVG local, sem fonte de ícones, tamanhos e estado de seleção', async ({ page }) => {
   const fonts: string[] = [];
   page.on('request', (request) => {
     if (request.resourceType() === 'font' && /(?:fontawesome|fa-(?:solid|regular|light|brands))/i.test(request.url())) fonts.push(request.url());
@@ -13,23 +13,43 @@ test('ícones do pacote Light: SVG local, sem fonte de ícones, tamanhos e estad
     await examples.locator('[data-slot="icon"]').evaluateAll((icons) =>
       icons.every((icon) => {
         const box = icon.getBoundingClientRect();
-        const svg = icon.querySelector(':scope > svg[viewBox="0 0 640 640"]')?.getBoundingClientRect();
-        return box.width > 0 && !!svg && svg.width === box.width && svg.height === box.height && icon.getAttribute('aria-hidden') === 'true';
+        const svg = icon.querySelector(':scope > svg[viewBox]')?.getBoundingClientRect();
+        const reduction = box.width >= 20 && box.height >= 20 ? 4 : 0;
+        return box.width > 0 && !!svg && svg.width === box.width - reduction && svg.height === box.height - reduction && icon.getAttribute('aria-hidden') === 'true';
       }),
     ),
   ).toBe(true);
+  await expect(examples.locator('[data-symbol="pen-to-square"] svg')).toBeVisible();
+  const filter = page.locator('.page-toolbar').getByRole('button', { name: /Filtrar/ }).first();
+  await expect(filter).toHaveCSS('border-radius', '8px');
+  await expect(filter.locator('[data-symbol="angle-down"] > svg')).toHaveCSS('width', '14px');
+  await expect(page.getByRole('combobox', { name: 'Seleção', exact: true })).toHaveCSS('border-radius', '8px');
+  const remove = page.getByRole('button', { name: 'Desvincular o contato' });
+  await expect(remove).toHaveCSS('width', '10px');
+  await expect(remove.locator('[data-symbol="times"] svg')).toHaveCSS('width', '10px');
+  for (const option of await page.getByRole('group', { name: 'Tipo de pessoa', exact: true }).getByRole('button').all()) {
+    await expect(option).toHaveCSS('font-weight', '300');
+  }
+  const scale = page.getByRole('group', { name: 'Escala de ícones' });
+  const sizes = await scale.locator('.app-icon').evaluateAll(icons => icons.map(icon => {
+    const box = icon.getBoundingClientRect();
+    const svg = icon.querySelector('svg')!.getBoundingClientRect();
+    return [box.width, svg.width, svg.height, svg.left - box.left, svg.top - box.top];
+  }));
+  expect(sizes).toEqual([
+    [16, 16, 16, 0, 0], [18, 18, 18, 0, 0], [20, 16, 16, 2, 2],
+    [24, 20, 20, 2, 2], [32, 28, 28, 2, 2], [40, 36, 36, 2, 2],
+  ]);
   expect(fonts).toEqual([]);
   const important = page.getByRole('button', { name: 'Marcar como importante', exact: true });
   const glyph = important.locator('[data-slot="icon"]');
   await expect(important).toHaveAttribute('aria-pressed', 'false');
   await important.click();
   await expect(important).toHaveAttribute('aria-pressed', 'true');
-  // Marcada, a estrela usa o desenho cheio (pacote Solid) e fica dourada.
-  await expect(glyph).toHaveAttribute('data-filled', 'true');
   await expect(glyph).toHaveClass(/text-priority-gold/);
   await expect(glyph).toBeVisible();
   await important.click();
-  await expect(glyph).not.toHaveAttribute('data-filled', 'true');
+  await expect(important).toHaveAttribute('aria-pressed', 'false');
   await expect(glyph).not.toHaveClass(/text-priority-gold/);
   await expect(page.getByRole('img', { name: 'Informação sobre os ícones' })).toBeVisible();
 });
@@ -43,8 +63,10 @@ test('design system: campos, menus e ciclo de foco do modal', async ({ page }) =
   const primary = page.getByRole('button', { name: 'Adicionar primeira tarefa', exact: true }).first();
   // Botões com fundo no desenho do Astrea: 12 px em negrito (600), caixa alta, 0,7 px entre as letras e 20 px de padding.
   await expect(primary).toHaveCSS('font-size', '12px');
-  await expect(primary).toHaveCSS('font-weight', '600');
+  await expect(primary).toHaveCSS('font-weight', '500');
   await expect(primary).toHaveCSS('text-transform', 'uppercase');
+  await expect(primary.locator('[data-slot="button-label"]')).toHaveCSS('transform', 'matrix(1, 0, 0, 1.11, 0, 0)');
+  await expect(page.getByRole('button', { name: 'Ver detalhes', exact: true }).first().locator('[data-slot="button-label"]')).toHaveCSS('transform', 'none');
   await expect(primary).toHaveCSS('letter-spacing', '0.7px');
   await expect(primary).toHaveCSS('padding-left', '20px');
   await expect(page.getByRole('button', { name: 'Contratar', exact: true })).toHaveCSS('font-size', '12px');

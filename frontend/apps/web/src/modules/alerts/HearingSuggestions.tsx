@@ -129,11 +129,11 @@ export function HearingSuggestionBadges({ origin, suggestions, onSelect }: { ori
             title={low ? 'Sugestão com baixa confiança: confira a data no andamento.' : undefined}
             onClick={() => onSelect ? onSelect(suggestion) : action.open(origin, suggestion)}
             actions={<>
-              <ActionChipButton label="Sugestão correta" disabled={busy} aria-pressed={suggestion.feedback === 'UP'} onClick={() => void feedback.vote(suggestion, 'UP')}>
-                <Icon name="thumbs-up" filled={suggestion.feedback === 'UP'} aria-hidden />
+              <ActionChipButton label="Sugestão correta" disabled={busy} className="aria-pressed:bg-primary/15 aria-pressed:text-primary-text" aria-pressed={suggestion.feedback === 'UP'} onClick={() => void feedback.vote(suggestion, 'UP')}>
+                <Icon name="thumbs-up" aria-hidden />
               </ActionChipButton>
-              <ActionChipButton label="Sugestão incorreta" disabled={busy} aria-pressed={suggestion.feedback === 'DOWN'} onClick={() => void feedback.vote(suggestion, 'DOWN')}>
-                <Icon name="thumbs-down" filled={suggestion.feedback === 'DOWN'} aria-hidden />
+              <ActionChipButton label="Sugestão incorreta" disabled={busy} className="aria-pressed:bg-primary/15 aria-pressed:text-primary-text" aria-pressed={suggestion.feedback === 'DOWN'} onClick={() => void feedback.vote(suggestion, 'DOWN')}>
+                <Icon name="thumbs-down" aria-hidden />
               </ActionChipButton>
             </>}>
             {label}

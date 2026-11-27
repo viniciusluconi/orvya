@@ -68,7 +68,7 @@ export interface TenantDetail {
   recentAudit: import('./shared').AuditItem[];
   billingSummary?: { nextDueAt: string | null; overdueDays: number; overdueValue: string };
   activeMembers: number;
-  lastExport: { id: string; status: string; finishedAt: string | null; expiresAt: string | null } | null;
+  recentExport: { id: string; finishedAt: string; expiresAt: string } | null;
 }
 
 export interface MemberRow {
@@ -410,7 +410,10 @@ function DeleteModal({ t, onClose, trackExport }: { t: TenantDetail; onClose: ()
   const [typed, setTyped] = useState('');
   const [reason, setReason] = useState('');
   const [skip, setSkip] = useState(false);
-  const recentExport = t.lastExport && t.lastExport.status === 'DONE' && t.lastExport.finishedAt && Date.now() - new Date(t.lastExport.finishedAt).getTime() < 7 * 86400000 ? t.lastExport : null;
+  const recentExport = t.recentExport && Date.now() <= Math.min(
+    new Date(t.recentExport.expiresAt).getTime(),
+    new Date(t.recentExport.finishedAt).getTime() + 7 * 86400000,
+  ) ? t.recentExport : null;
   const exp = useMutation({
     mutationFn: () => api.post<{ id?: string }>(`/superadmin/tenants/${t.id}/exports`, { includeFiles: true }),
     onMutate: () => toast.loading('Solicitando exportação…'),

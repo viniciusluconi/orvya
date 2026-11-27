@@ -75,6 +75,23 @@ function open(path = '/app/matters/new') {
   );
 }
 
+it('mostra a referência da falha ao abrir a edição e recupera o formulário ao tentar novamente', async () => {
+  let fail = true;
+  vi.mocked(api.get).mockImplementation(async (url) => {
+    if (url !== '/matters/matter') return [];
+    if (fail) throw new ApiError(503, 'UNAVAILABLE', 'Serviço temporariamente indisponível.', undefined, 'req-processo');
+    return existing;
+  });
+  open('/app/matters/matter/edit');
+  const alert = within(await screen.findByRole('alert'));
+  expect(alert.getByText('Não foi possível carregar o processo.')).toBeTruthy();
+  expect(alert.getByText('Serviço temporariamente indisponível.')).toBeTruthy();
+  expect(alert.getByText(/req-processo/)).toBeTruthy();
+  fail = false;
+  fireEvent.click(alert.getByRole('button', { name: 'Tentar novamente' }));
+  expect((await screen.findByLabelText<HTMLInputElement>('Juízo')).value).toContain('Vara Cível');
+});
+
 const lookupResult: MatterLookupResult = {
   cnjNumber: '10001236420268260100',
   court: { id: 'court', code: 'TJSP', name: 'Tribunal de Justiça de São Paulo' },

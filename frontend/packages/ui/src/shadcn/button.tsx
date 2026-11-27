@@ -76,7 +76,7 @@ const buttonVariants = cva(
 )
 
 /**
- * Texto do botão esticado só na altura (desde 26/11/2026, `[data-slot='button-label']` em styles/global.css): os trechos
+ * O CSS ajusta a altura das letras nos botões em caixa alta. Os trechos
  * de texto seguidos ficam num `span` só, para não separar as palavras nem pegar o espaço entre itens do botão. Os
  * elementos (ícones, setas, contadores) ficam como estão.
  */

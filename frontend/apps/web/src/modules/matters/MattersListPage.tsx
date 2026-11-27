@@ -510,7 +510,7 @@ export default function MattersListPage() {
                     text={formatCnj(m.cnjNumber)}
                     label="Copiar número do processo"
                     message="Número do processo copiado."
-                    className="relative size-3.5 text-muted-foreground hover:text-foreground after:absolute after:-inset-1.5 after:content-[''] [&_:is(svg,[data-symbol])]:size-3.5!"
+                    className="text-muted-foreground hover:text-foreground"
                   />
                 )}
                 <span className="inline-flex cursor-default" onClick={(event) => event.stopPropagation()}>
@@ -746,9 +746,8 @@ export default function MattersListPage() {
             empty={
               <EmptyState
                 compact
-                illustration="filter"
+                filtered
                 title="Nenhum processo encontrado"
-                description="Verifique os filtros selecionados."
               />
             }
           />

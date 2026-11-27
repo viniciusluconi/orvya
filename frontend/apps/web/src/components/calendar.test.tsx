@@ -26,6 +26,16 @@ it('marca os compromissos por dia e soma o total do mês, ignorando os dias de f
   expect(getByRole('button', { name: /5 de novembro de 2026, 19 compromissos/ })).toBeTruthy();
 });
 
+it('aplica aos atalhos os mesmos limites inclusivos dos dias', () => {
+  const onSelect = vi.fn();
+  const { getByRole } = render(<MiniCalendar value="2026-11-05" min="2026-11-05" max="2026-11-06" onSelect={onSelect} shortcuts={[
+    { label: 'Anterior', iso: '2026-11-04' }, { label: 'Início', iso: '2026-11-05' },
+    { label: 'Fim', iso: '2026-11-06' }, { label: 'Posterior', iso: '2026-11-07' },
+  ]} />);
+  for (const name of ['Anterior', 'Início', 'Fim', 'Posterior']) fireEvent.click(getByRole('button', { name }));
+  expect(onSelect.mock.calls).toEqual([['2026-11-05'], ['2026-11-06']]);
+});
+
 it('avisa o mês visível ao abrir e ao navegar', () => {
   const onMonthChange = vi.fn();
   const { getByRole } = render(<MiniCalendar size="lg" value="2026-11-07" onMonthChange={onMonthChange} onSelect={vi.fn()} />);

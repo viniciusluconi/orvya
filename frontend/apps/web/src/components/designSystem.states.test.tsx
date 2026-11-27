@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  ActionChip, ActionChipButton, Avatar, avatarInitials, Badge, Banner, Chip, Counter, Disclosure, EmptyState, ErrorState, Field, FileDrop, FormSection, Icon, PeriodNav,
+  ActionChip, ActionChipButton, Avatar, avatarInitials, Badge, Banner, Chip, Counter, CalendarInput, DateInput, Disclosure, MoneyInput, SearchBox, EmptyState, ErrorState, Field, FileDrop, FormSection, Icon, PeriodNav,
   PageLoading, Radio, RadioGroup, RepeatableRows, SecondarySidebar, Segmented, Spinner, Switch, TableSurface, TextInput,
 } from '@orvya/ui';
 import { INVOICE_STATUS_LABEL } from '@orvya/shared';
@@ -16,6 +16,58 @@ import { StatusBadge } from './StatusBadge';
  */
 
 afterEach(cleanup);
+
+describe('campos somente leitura', () => {
+  it('a busca não oferece limpeza nem consome Escape do painel', () => {
+    const clear = vi.fn();
+    const keyDown = vi.fn();
+    render(<div onKeyDown={keyDown}><SearchBox readOnly value="Silva" onClear={clear} inputLabel="Buscar contato" /></div>);
+    fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' });
+    expect(clear).not.toHaveBeenCalled();
+    expect(keyDown).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('button', { name: 'Limpar busca' })).toBeNull();
+  });
+
+  it('a colagem sobre o valor em reais selecionado não o altera', () => {
+    const change = vi.fn();
+    render(<MoneyInput readOnly aria-label="Preço" value="150.00" onChange={change} />);
+    const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Preço' });
+    input.select();
+    fireEvent.paste(input, { clipboardData: { getData: () => 'R$ 20,00' } });
+    expect(change).not.toHaveBeenCalled();
+    expect(input.value).toBe('150,00');
+  });
+
+  it('data e mês não oferecem calendário editável; F4 não deixa abertura pendente', () => {
+    const campos = (readOnly: boolean) => <><DateInput readOnly={readOnly} aria-label="Data" value="2026-11-26" onChange={vi.fn()} />
+      <CalendarInput type="month" readOnly={readOnly} aria-label="Mês" value="2026-11" onChange={vi.fn()} /></>;
+    const { rerender } = render(campos(true));
+    expect(screen.queryByRole('button', { name: 'Abrir calendário' })).toBeNull();
+    fireEvent.keyDown(screen.getByLabelText('Mês'), { key: 'F4' });
+    rerender(campos(false));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Abrir calendário' })).toHaveLength(2);
+  });
+});
+
+it('o calendário de mês só oferece meses no intervalo aceito pelo campo', () => {
+  const change = vi.fn();
+  render(<CalendarInput type="month" aria-label="Competência" value="2026-11" min="2026-11" max="2027-02" onChange={change} />);
+  const trigger = screen.getByRole('button', { name: 'Abrir calendário', expanded: false });
+  expect(trigger.getAttribute('aria-haspopup')).toBe('dialog');
+  fireEvent.keyDown(screen.getByLabelText('Competência'), { key: 'F4' });
+  expect(trigger.getAttribute('aria-expanded')).toBe('true');
+  expect(trigger.getAttribute('aria-controls')).toBe(screen.getByRole('dialog', { name: 'Escolher mês' }).id);
+  const button = (name: string) => within(screen.getByRole('dialog')).getByRole<HTMLButtonElement>('button', { name });
+  expect(button('Ano anterior').disabled).toBe(true);
+  expect(button('outubro').disabled).toBe(true);
+  expect(button('novembro').disabled).toBe(false);
+  fireEvent.click(button('Próximo ano'));
+  expect(button('Próximo ano').disabled).toBe(true);
+  expect(button('março').disabled).toBe(true);
+  fireEvent.click(button('fevereiro'));
+  expect(change).toHaveBeenCalledWith('2027-02');
+});
 
 describe('estados de carregamento, vazio e erro', () => {
   it('o erro de carregamento é um só: título, motivo, referência para o suporte e "Tentar novamente"', () => {
@@ -52,13 +104,14 @@ describe('estados de carregamento, vazio e erro', () => {
   });
 
   it('o vazio é um título (h2 nas áreas, h1 na página inteira), com texto, ação e "Saiba mais"', () => {
-    const { rerender } = render(<EmptyState title="Nenhum contato encontrado" description="Verifique os filtros selecionados." action={<button type="button">Limpar filtros</button>} learnMore={<a href="#ajuda">Saiba mais</a>} />);
+    const { rerender } = render(<EmptyState filtered title="Nenhum contato encontrado" action={<button type="button">Limpar filtros</button>} learnMore={<a href="#ajuda">Saiba mais</a>} />);
     expect(screen.getByRole('heading', { level: 2, name: 'Nenhum contato encontrado' })).toBeTruthy();
     expect(screen.getByText('Verifique os filtros selecionados.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Limpar filtros' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Saiba mais' })).toBeTruthy();
     rerender(<EmptyState level={1} illustration="not-found" title="Página não encontrada" />);
     expect(screen.getByRole('heading', { level: 1, name: 'Página não encontrada' })).toBeTruthy();
+    expect(screen.queryByText('Verifique os filtros selecionados.')).toBeNull();
   });
 });
 

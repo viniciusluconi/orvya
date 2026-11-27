@@ -31,7 +31,7 @@ function DialogPortal({
   // Com portais separados, o fundo remontado é anexado depois do painel no body.
   return (
     <DialogPrimitive.Portal forceMount {...props}>
-      <div data-slot="dialog-portal" className="contents">{children}</div>
+      <div data-slot="dialog-portal" className="pointer-events-none fixed inset-0 z-50 grid grid-cols-1 grid-rows-1 place-items-center">{children}</div>
     </DialogPrimitive.Portal>
   )
 }
@@ -52,7 +52,7 @@ function DialogOverlay({
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 isolate z-50 bg-modal-overlay/85",
+        "pointer-events-auto fixed inset-0 isolate z-50 bg-modal-overlay/85",
         className
       )}
       {...props}
@@ -75,7 +75,7 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-[8px] bg-popover p-4 text-sm text-popover-foreground ring-1 ring-border dark:ring-ink-neutral/10 outline-none sm:max-w-sm",
+          "pointer-events-auto relative z-50 grid w-full max-w-[calc(100%-2rem)] gap-4 rounded-[8px] bg-popover p-4 text-sm text-popover-foreground ring-1 ring-border dark:ring-ink-neutral/10 outline-none sm:max-w-sm",
           className
         )}
         {...props}
@@ -95,7 +95,7 @@ function DialogContent({
               className={cn(closeButtonClass, "absolute top-[12px] right-[12px]")}
               size="icon-sm"
             >
-              <XIcon className="size-6!" />
+              <XIcon className="size-5!" />
               <span className="sr-only">Fechar</span>
             </Button>
           </DialogPrimitive.Close>

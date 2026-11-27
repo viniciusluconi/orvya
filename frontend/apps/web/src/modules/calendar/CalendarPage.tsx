@@ -55,12 +55,8 @@ const chipPill = cn(chipEv, 'flex items-center gap-1 rounded-full border-l-0 py-
 const strike = 'text-muted-foreground line-through';
 /** Concluída/cancelada aparece só riscada na grade: o texto oculto leva a situação ao nome acessível. */
 const statusNote = (a: { status: keyof typeof ACTIVITY_STATUS_LABEL }) => a.status !== 'OPEN' ? <span className="sr-only">{` (${ACTIVITY_STATUS_LABEL[a.status]})`}</span> : null;
-/** Título da atividade nas pílulas e blocos da agenda: peso 600, um pouco maior que o horário ao lado. */
-const activityTitle = 'min-w-0 truncate text-[13px] font-semibold';
-/**
- * Horário da atividade com hora marcada, no mês e na semana: relógio de 14 px e hora em 400, um pouco menor que o título
- * (500). O peso é declarado aqui porque a pílula é um botão, que recebe 600 da regra global.
- */
+const activityTitle = 'activity-title min-w-0 truncate text-[13px]';
+/** Horário ao lado do título nas atividades com hora marcada. */
 function ActivityTime({ a }: { a: Activity }) {
   return (
     <span className="inline-flex shrink-0 items-center gap-0.5 text-xs font-normal tabular">
@@ -647,7 +643,7 @@ function ListView({ items, onOpen }: { items: Activity[]; onOpen: (id: string) =
     if (size === DEFAULT_PAGE_SIZE) copy.delete('calendar.size'); else copy.set('calendar.size', String(size));
     return copy;
   }, { replace: true });
-  if (!items.length) return <EmptyState compact illustration="calendar" title="Nenhuma atividade encontrada" description="Verifique os filtros selecionados." />;
+  if (!items.length) return <EmptyState compact filtered illustration="calendar" title="Nenhuma atividade encontrada" />;
   const pageItems = items.slice((page - 1) * pageSize, page * pageSize);
   const groups = new Map<string, Activity[]>();
   for (const a of pageItems) groups.set(a.dueDate ?? 'sem-data', [...(groups.get(a.dueDate ?? 'sem-data') ?? []), a]);

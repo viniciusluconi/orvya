@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { Avatar, AvatarStack, Badge, Icon, RowActionButton, useConfirm, useToast } from '@orvya/ui';
+import { Avatar, AvatarStack, Badge, Icon, rowActionsClass, RowActionButton, useConfirm, useToast } from '@orvya/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'react-router-dom';
 import { useQuickAdd } from '@/app/quickAdd';
@@ -12,7 +12,6 @@ import { activityPermissions } from './ActivityBulk';
 import { completeActivity, useCompletionPrompt } from './ActivityCompletion';
 import { TYPE_NOUN, invalidateActivities, reopenConfirm, rescheduleActivity, responsibleName, whenLabel, type Activity } from './api';
 import { ResponsibleAvatar } from './ResponsibleAvatar';
-import { activityRowActions } from './classes';
 import { ActivityResult } from './ActivityResult';
 import { ActivityCompletionButton } from './ActivityCompletionButton';
 import { cn } from '@orvya/ui/lib/utils';
@@ -97,7 +96,9 @@ export function ActivityList({ items, onOpen, plain }: { items: Activity[]; onOp
         <div className="flex min-w-0 items-center gap-2">
           <div className="min-w-0">
             <div className="flex min-w-0 items-baseline gap-1">
-            <a href={`?${params}`} data-slot="link" className={cn('block min-w-0 text-sm font-semibold [overflow-wrap:anywhere] text-foreground no-underline hover:text-foreground hover:no-underline md:overflow-hidden md:text-ellipsis md:whitespace-nowrap', late && 'text-destructive hover:text-destructive', isClosed && !reopening && 'text-muted-foreground line-through hover:line-through hover:text-muted-foreground')} onClick={(e) => { e.preventDefault(); onOpen(a.id); }}><span className="activity-title-text">{a.title}</span></a>
+              <a href={`?${params}`} data-slot="link" className="activity-title block min-w-0 text-sm [overflow-wrap:anywhere] no-underline md:overflow-hidden md:text-ellipsis md:whitespace-nowrap" onClick={(e) => { e.preventDefault(); onOpen(a.id); }}>
+                <span className={cn('activity-title-text', isClosed && !reopening && 'line-through')}>{a.title}</span>
+              </a>
               {isCanceled && !reopening && <Badge tone="danger" solid className="self-center">Cancelada</Badge>}
               {isDone && !reopening && <Badge tone="success" solid className="self-center">Concluída</Badge>}
             </div>
@@ -110,7 +111,7 @@ export function ActivityList({ items, onOpen, plain }: { items: Activity[]; onOp
         <span className={cn(meta, late && 'font-normal text-destructive')}>{whenLabel(a) || 'Sem data'}</span>
         <div className="flex min-w-0 flex-wrap items-center justify-end gap-1 max-md:col-start-2 max-md:justify-start">
           {perm.canEdit && (
-            <div className={activityRowActions}>
+            <div className={rowActionsClass}>
               {!isRecord && (
                 <>
                   <ResponsibleEditor compact icon id={a.responsibleId} teamId={a.responsibleTeamId} meId={me.user.id} label={responsibleName(a, name)} onChange={(patch) => act.mutate(() => api.patch(`/activities/${a.id}/quick`, patch))} />
@@ -118,7 +119,7 @@ export function ActivityList({ items, onOpen, plain }: { items: Activity[]; onOp
                 </>
               )}
               <RowActionButton label="Editar" aria-label={`Editar ${a.title}`} variant="ghost" onClick={() => quickAdd(a.type, { editId: a.id })} size="icon-sm">
-                <Icon name="pencil" />
+                <Icon name="pen-to-square" />
               </RowActionButton>
             </div>
           )}

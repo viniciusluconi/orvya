@@ -122,7 +122,7 @@ export function EfiCertificateCard({ accountId, canEdit }: { accountId: string; 
           {probes.map((p) => (
             <span key={p.scope} title={p.message ?? undefined}>
               <Badge tone={p.ok ? 'success' : 'danger'} pill>
-                {p.ok ? '✓' : '✕'} {p.label}
+                <Icon name={p.ok ? 'check' : 'times'} aria-label={p.ok ? 'Autorizado' : 'Recusado'} /> {p.label}
               </Badge>
             </span>
           ))}

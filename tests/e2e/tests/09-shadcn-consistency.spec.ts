@@ -24,8 +24,7 @@ for (const width of [390, 768, 1366]) {
     await expect(filter).toHaveCSS('background-color', await themeColor(page, '--secondary'));
     await expect(filter).toHaveCSS('color', await themeColor(page, '--secondary-foreground'));
     await expect(filter).toHaveCSS('text-transform', 'uppercase');
-    // Raios do Astrea: 8 px nos quatro cantos, nos campos e nos botões.
-    for (const control of [input, select, button]) await expect(control).toHaveCSS('border-radius', '8px');
+    for (const control of [input, select, button, filter]) await expect(control).toHaveCSS('border-radius', '8px');
     // Botão primário em Marinho no tema claro (D-31).
     await expect(button).toHaveCSS('background-color', await themeColor(page, '--button-primary'));
     await expect(button).toHaveCSS('color', await themeColor(page, '--primary-foreground'));
@@ -40,7 +39,9 @@ for (const width of [390, 768, 1366]) {
     await expect(page.locator('[data-slot="card-content"]').first()).toHaveCSS('font-size', '14px');
     await expect(page.getByRole('tab', { name: 'Resumo', exact: true })).toHaveCSS('font-size', '15px');
     await expect(page.locator('[data-slot="table"]').first()).toHaveCSS('font-size', '14px');
-    await expect(page.locator('html')).toHaveCSS('font-family', /^"?Amazon Ember"?, -apple-system, BlinkMacSystemFont, system-ui, sans-serif$/);
+    await expect(page.locator('html')).toHaveCSS('font-family', /^"?Ubuntu"?, -apple-system, BlinkMacSystemFont, system-ui, sans-serif$/);
+    await expect(page.locator('html')).toHaveCSS('font-weight', '300');
+    await expect(page.getByRole('heading', { name: 'Botões', exact: true })).toHaveCSS('font-weight', '500');
     const checkbox = page.getByRole('checkbox', { name: 'Dia inteiro', exact: true });
     await expect(checkbox).toBeChecked();
     await checkbox.click();
@@ -75,7 +76,7 @@ test('menus e filtros abrem soltos do botão, sem seta, como os dropdowns do Ast
     await trigger.click();
     const panel = page.locator(trigger === menu ? '[data-slot="dropdown-menu-content"][data-state="open"]' : '[data-slot="popover-content"][data-state="open"]');
     // Borda fina, 8 px de raio e a sombra dos menus do Astrea, sem seta apontando para o botão.
-    await expect(panel).toHaveCSS('border-radius', '8px');
+    await expect(panel).toHaveCSS('border-radius', '2px');
     await expect(panel).toHaveCSS('border-top-color', divider);
     await expect(panel).toHaveCSS('box-shadow', /0px 6px 12px 1px/);
     await expect(panel).toHaveCSS('filter', 'none');
@@ -109,8 +110,8 @@ for (const side of ['bottom', 'top'] as const) {
       Object.assign(node.style, { position: 'fixed', left: '32px', [edge]: '8px', width: '160px', zIndex: '40' });
     }, outer);
     const frame = field.locator('[data-field-frame]');
-    const radius = await frame.evaluate(node => getComputedStyle(node).getPropertyValue('--identity-radius-control').trim());
-    await expect(frame).toHaveCSS('border-radius', radius);
+    const panelRadius = await frame.evaluate(node => getComputedStyle(node).getPropertyValue('--identity-radius-floating').trim());
+    await expect(frame).toHaveCSS('border-radius', '8px');
     await field.getByRole('textbox').fill('');
     await field.getByRole('button', { name: 'Abrir calendário' }).click();
     const panel = page.getByRole('dialog', { name: 'Escolher data', exact: true });
@@ -119,9 +120,9 @@ for (const side of ['bottom', 'top'] as const) {
     // Como os demais dropdowns: borda fina, sombra suave, raio nos quatro cantos e 4 px de distância do campo.
     await expect(panel).toHaveCSS('border-top-width', '1px');
     for (const end of ['left', 'right']) {
-      await expect(frame).toHaveCSS(`border-${side}-${end}-radius`, radius);
-      await expect(panel).toHaveCSS(`border-${side}-${end}-radius`, radius);
-      await expect(panel).toHaveCSS(`border-${outer}-${end}-radius`, radius);
+      await expect(frame).toHaveCSS(`border-${side}-${end}-radius`, '8px');
+      await expect(panel).toHaveCSS(`border-${side}-${end}-radius`, panelRadius);
+      await expect(panel).toHaveCSS(`border-${outer}-${end}-radius`, panelRadius);
     }
     const trigger = (await frame.boundingBox())!;
     const popup = (await panel.boundingBox())!;
@@ -129,7 +130,7 @@ for (const side of ['bottom', 'top'] as const) {
     expect(Math.abs(gap - 4)).toBeLessThan(1.1);
     await page.keyboard.press('Escape');
     await expect(panel).not.toBeVisible();
-    await expect(frame).toHaveCSS('border-radius', radius);
+    await expect(frame).toHaveCSS('border-radius', '8px');
   });
 }
 

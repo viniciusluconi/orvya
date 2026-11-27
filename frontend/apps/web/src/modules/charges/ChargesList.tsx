@@ -37,7 +37,7 @@ const STATUS_COLOR: Record<ChargeGroup, string> = { RECEIVED: 'text-success', CO
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** Nome do cliente; vinculado a um contato, abre o cadastro (sem abrir o detalhe da linha). */
-/** Nome do cliente, título da linha da lista (peso 600), com o link para o contato quando há um vinculado. */
+/** Nome do cliente, título da linha da lista (peso 500), com o link para o contato quando há um vinculado. */
 function CustomerName({ r }: { r: ChargeRow }) {
   if (!r.contactId) return <span className="font-semibold">{r.customerName}</span>;
   return <Link to={`/app/contacts/${r.contactId}/data`} className="font-semibold text-foreground no-underline hover:underline" onClick={(e) => e.stopPropagation()}>{r.customerName}</Link>;
@@ -297,11 +297,11 @@ export function ChargesList({ accountId, filters, onFilters, creating, setCreati
           selectingAll={allResults.loading}
           disabled={remove.isPending || !!bulkAction || !!bulkReview || perms.readOnly}
           actions={[
-            { label: 'Editar cobranças', icon: <Icon name="pencil" />, hidden: efi, disabled: !chosen.some(row => row.editable), onClick: () => startReview('EDIT', row => row.editable) },
+            { label: 'Editar cobranças', icon: <Icon name="pen-to-square" />, hidden: efi, disabled: !chosen.some(row => row.editable), onClick: () => startReview('EDIT', row => row.editable) },
             { label: 'Alterar vencimentos', icon: <Icon name="calendar-alt" />, disabled: !chosen.some(row => row.removable && row.kind !== 'CARNET'), onClick: () => setBulkAction({ action: 'DUE_DATE', rows: [...chosen] }) },
             { label: 'Emitir ou consultar notas fiscais', icon: <Icon name="receipt" />, hidden: !invoices, onClick: () => startReview('INVOICE', () => true) },
             { label: 'Marcar como pagas', icon: <Icon name="check-circle" />, hidden: !efi, disabled: !chosen.some(row => row.removable && row.kind !== 'CARNET'), onClick: () => setBulkAction({ action: 'SETTLE', rows: [...chosen] }) },
-            { label: 'Adicionar anotação', icon: <Icon name="pencil" />, hidden: !efi, onClick: () => setBulkAction({ action: 'NOTE', rows: [...chosen] }) },
+            { label: 'Adicionar anotação', icon: <Icon name="pen-to-square" />, hidden: !efi, onClick: () => setBulkAction({ action: 'NOTE', rows: [...chosen] }) },
             { label: 'Enviar por e-mail', icon: <Icon name="envelope" />, hidden: !efi, disabled: !chosen.some(row => row.removable), onClick: () => setBulkAction({ action: 'EMAIL', rows: [...chosen] }) },
             { label: 'Compartilhar por WhatsApp', icon: <Icon name="comment-alt" />, onClick: () => setBulkAction({ action: 'SHARE', rows: [...chosen] }) },
             { label: 'Replicar carnês', icon: <Icon name="copy" />, hidden: !efi, disabled: !chosen.some(row => row.kind === 'CARNET'), onClick: () => startReview('REPLICATE', row => row.kind === 'CARNET') },
@@ -353,7 +353,7 @@ export function ChargesList({ accountId, filters, onFilters, creating, setCreati
               render: (r) => (
                 <span className="flex items-center gap-2 whitespace-nowrap">
                   {date(r.dueDate)}
-                  <Icon name={r.group ? STATUS_ICON[r.group] : 'info-circle'} size="sm" filled className={r.group ? STATUS_COLOR[r.group] : 'text-muted-foreground'} aria-label={r.statusLabel} />
+                  <Icon name={r.group ? STATUS_ICON[r.group] : 'info-circle'} size="sm" className={r.group ? STATUS_COLOR[r.group] : 'text-muted-foreground'} aria-label={r.statusLabel} />
                   {r.paymentDate && r.group && ['RECEIVED', 'CONFIRMED'].includes(r.group) && <span className="sr-only">pago em {date(r.paymentDate)}</span>}
                 </span>
               ),
@@ -383,7 +383,7 @@ export function ChargesList({ accountId, filters, onFilters, creating, setCreati
                 label={r.editable ? 'Editar cobrança' : r.origin ? 'Edite pelo lançamento ou fatura de origem' : 'Somente cobranças em aberto podem ser editadas'}
                 variant="ghost" size="icon-sm" disabled={!r.editable} onClick={() => setEditing(r)}
               >
-                <Icon name="pencil" />
+                <Icon name="pen-to-square" />
               </IconButton>
               <IconButton label={r.printable ? 'Imprimir boleto' : 'Boleto indisponível'} variant="ghost" size="icon-sm" disabled={!r.printable} onClick={() => boletos([r], 'print')}>
                 <Icon name="print" />
@@ -397,7 +397,7 @@ export function ChargesList({ accountId, filters, onFilters, creating, setCreati
             firstEmpty ? (
               <EmptyState compact illustration="charges" title="Nenhuma cobrança emitida" action={<Button icon={<Icon name="plus" />} onClick={() => setCreating(true)}>Adicionar cobrança</Button>} />
             ) : (
-              <EmptyState compact illustration="filter" title="Nenhuma cobrança encontrada" description="Verifique os filtros selecionados." />
+              <EmptyState compact filtered title="Nenhuma cobrança encontrada" />
             )
           }
         />

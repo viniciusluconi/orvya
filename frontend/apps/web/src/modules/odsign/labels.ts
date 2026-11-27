@@ -8,9 +8,9 @@ export const STATUS_LABEL: Record<EnvelopeStatus, string> = {
   completed: 'Concluído', declined: 'Recusado', voided: 'Anulado', expired: 'Expirado',
 };
 
-/** Ícone (preenchido) do selo de estado nos envelopes fora de curso; em curso, a coluna mostra a barra de progresso. */
+/** Ícone do selo de estado nos envelopes fora de curso; em curso, a coluna mostra a barra de progresso. */
 export const STATUS_ICON: Partial<Record<EnvelopeStatus, IconName>> = {
-  completed: 'check-circle', declined: 'times-circle', voided: 'ban', expired: 'clock', created: 'file-edit', correct: 'pencil',
+  completed: 'check-circle', declined: 'times-circle', voided: 'ban', expired: 'clock', created: 'file-edit', correct: 'pen-to-square',
 };
 
 /** Tom do selo de estado, o mesmo na coluna Estado da lista e no topo dos detalhes do envelope. */

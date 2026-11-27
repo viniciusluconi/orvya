@@ -183,6 +183,9 @@ export const TextInput = forwardRef<
               onClick={onIconClick}
               disabled={rest.disabled}
               aria-label={iconLabel ?? 'Ação'}
+              aria-haspopup={rest['aria-haspopup']}
+              aria-expanded={rest['aria-haspopup'] ? rest['aria-expanded'] : undefined}
+              aria-controls={rest['aria-haspopup'] ? rest['aria-controls'] : undefined}
             >
               {icon}
             </InputGroupButton>
@@ -440,7 +443,7 @@ export function Segmented<V extends string>({
           aria-pressed={idPrefix ? undefined : value === o.value}
           onClick={() => onChange(o.value)}
           disabled={o.disabled}
-          className="segmented-option inline-flex h-full shrink-0 items-center justify-center gap-1.5 rounded-none bg-transparent px-4 py-1 text-xs first:rounded-l-full last:rounded-r-full font-medium whitespace-nowrap max-sm:shrink max-sm:whitespace-normal max-sm:text-center max-sm:leading-tight text-foreground transition-colors outline-none hover:bg-border/60 disabled:pointer-events-none disabled:opacity-50 aria-pressed:bg-border aria-selected:bg-border data-[state=active]:bg-border"
+          className="segmented-option inline-flex self-stretch shrink-0 items-center justify-center gap-1.5 rounded-none bg-transparent px-4 py-1 text-xs first:rounded-l-full last:rounded-r-full font-normal whitespace-nowrap max-sm:shrink max-sm:whitespace-normal max-sm:text-center max-sm:leading-tight text-foreground transition-colors outline-none hover:bg-border/60 disabled:pointer-events-none disabled:opacity-50 aria-pressed:bg-border aria-selected:bg-border data-[state=active]:bg-border"
         >
           {o.label}
         </OptionButton>

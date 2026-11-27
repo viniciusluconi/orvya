@@ -15,7 +15,7 @@ export interface ModalProps {
   dismissible?: boolean;
   onClose: () => void;
   requestClose?: (reason: CloseReason) => Promise<'allow' | 'keep-editing'>;
-  description?: string;
+  description?: ReactNode;
   role?: 'dialog' | 'alertdialog';
   title?: ReactNode;
   headerExtra?: ReactNode;
@@ -94,7 +94,7 @@ export function Modal({ open, onClose, requestClose, title, description, headerE
         {...(description ? {} : { 'aria-describedby': undefined })}
         data-overlay-layer={open ? '' : undefined}
         // Superfícies com 10 px de raio (--radius); a gaveta e a tela cheia encostam nas bordas e não têm cantos.
-        className={cn('flex min-w-0 flex-col gap-0 overflow-hidden p-0', placement === 'center' ? 'max-h-[calc(100dvh-2rem)] rounded-lg' : 'max-h-dvh rounded-none', placement === 'screen' && 'h-dvh', className)}
+        className={cn('flex min-w-0 flex-col gap-0 overflow-clip p-0', placement === 'center' ? 'max-h-[calc(100dvh-2rem)] rounded-lg' : 'max-h-dvh rounded-none', placement === 'screen' && 'h-dvh', className)}
         style={{
           width: placement === 'screen' ? '100vw' : width ?? (drawer ? 'var(--size-drawer-w)' : 'var(--size-modal-w)'),
           maxWidth: drawer || placement === 'screen' ? '100vw' : 'calc(100vw - 2rem)',
@@ -111,23 +111,23 @@ export function Modal({ open, onClose, requestClose, title, description, headerE
         }}
       >
         <Header className={cn("flex min-w-0 shrink-0 flex-row items-start justify-between gap-3 p-4 text-left sm:pl-6", dividers && "border-b", drawer && DRAWER_HEADER)}>
-          <div className="min-w-0 flex-[1_1_12rem] self-center space-y-2">
+          <div className="max-h-[32dvh] min-w-0 flex-[1_1_12rem] self-center space-y-2 overflow-y-auto overscroll-contain [overflow-wrap:anywhere]">
             {/* Título em 24 px, como os modais do Astrea; `smallTitle` mantém os 16 px. */}
             <Title className={cn('text-2xl leading-tight [overflow-wrap:anywhere]', !title && 'sr-only', smallTitle && 'text-base leading-snug')}>{title ?? ariaLabel ?? 'Detalhes'}</Title>
             {description && !drawer && <Description className="[overflow-wrap:anywhere]">{description}</Description>}
             {headerExtra && <div className="flex flex-wrap items-center gap-2">{headerExtra}</div>}
           </div>
-          <div data-slot="modal-header-actions" className="ml-auto flex min-h-7 max-w-full shrink-0 items-center justify-end gap-2 [&_:is(svg,[data-symbol])]:size-5! [&_[data-icon-size=lg]_:is(svg,[data-symbol])]:size-6!">
+          <div data-slot="modal-header-actions" className="ml-auto flex min-h-7 max-w-full shrink-0 items-center justify-end gap-2 [&_:is(svg,[data-symbol])]:size-5!">
             {headerActions}
             {/* O X fica no cabeçalho, no canto superior direito, depois das ações, na cor dos ícones, em todos os formatos. */}
-            {dismissible && <Button type="button" variant="ghost" size="icon-sm" className={closeButtonClass} data-icon-size="lg" aria-label="Fechar" onClick={() => void close('close-button')}><XIcon className="size-6!" /></Button>}
+            {dismissible && <Button type="button" variant="ghost" size="icon-sm" className={closeButtonClass} aria-label="Fechar" onClick={() => void close('close-button')}><XIcon className="size-5!" /></Button>}
           </div>
         </Header>
-        <div ref={body} tabIndex={-1} data-slot="modal-body" className={cn('min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-4 outline-none sm:p-6 [overflow-wrap:anywhere] [&>*]:min-w-0 [&>*]:max-w-full', unpadded && 'p-0 sm:p-0')}>
+        <div ref={body} tabIndex={-1} data-slot="modal-body" className={cn('min-h-0 min-w-0 flex-auto overflow-y-auto overscroll-contain p-4 outline-none sm:p-6 [overflow-wrap:anywhere] [&>*]:min-w-0 [&>*]:max-w-full', unpadded && 'p-0 sm:p-0')}>
           {drawer && description && <Description className="m-0 mb-4">{description}</Description>}
           {children}
         </div>
-        {footer && <Footer className={cn("shrink-0 flex-row flex-wrap items-center justify-end gap-2 px-4 py-4 sm:px-6 [&>*]:min-w-0 [&>*]:max-w-full max-sm:[&>:is(button,a)]:flex-1", dividers && "border-t")}>{footer}</Footer>}
+        {footer && <Footer className={cn("max-h-[35dvh] shrink-0 flex-row flex-wrap items-center justify-end gap-2 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 [&>*]:min-w-0 [&>*]:max-w-full max-sm:[&>:is(button,a)]:flex-1", dividers && "border-t")}>{footer}</Footer>}
       </Content>
     </Root>
   );

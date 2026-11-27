@@ -77,10 +77,22 @@ function UpcomingActivities({
     <Card
       title="Próximas atividades"
       action={
-        open > 0 && (
-          <Button variant="link" size="sm" onClick={() => onNavigate('activities')}>
-            Ver todas ({open})
-          </Button>
+        (open > 0 || types.length > 0) && (
+          <div className="flex flex-wrap items-center gap-1">
+            {open > 0 && (
+              // Na altura do texto, como o + ao lado (16 px), sem os 38 px dos botões.
+              <Button variant="link" size="sm" className="h-auto" onClick={() => onNavigate('activities')}>
+                Ver todas ({open})
+              </Button>
+            )}
+            {types.length > 0 && (
+              <Dropdown
+                align="end"
+                trigger={(p) => <SectionAction icon="plus" label="Adicionar atividade" {...p} />}
+                items={types.map((t) => ({ label: ACTIVITY_TYPE_LABEL[t], onClick: () => onAdd(t) }))}
+              />
+            )}
+          </div>
         )
       }
     >
@@ -94,11 +106,7 @@ function UpcomingActivities({
                   <Button
                     variant="link"
                     aria-label={`${ACTIVITY_TYPE_LABEL[a.type]}: ${a.title}`}
-                    className={cn(
-                      // Título de atividade em 600 (semibold), como nas listas.
-                      'h-auto max-w-full justify-start p-0 text-left font-semibold! whitespace-normal [overflow-wrap:anywhere]',
-                      late && 'text-destructive hover:text-destructive',
-                    )}
+                    className="activity-title h-auto max-w-full justify-start p-0 text-left whitespace-normal [overflow-wrap:anywhere]"
                     onClick={() => openActivity(a.id)}
                   >
                     {a.title}
@@ -120,16 +128,6 @@ function UpcomingActivities({
       ) : (
         <EmptyState compact illustration="tasks" title="Nenhuma atividade em aberto" />
       )}
-      {types.length > 0 && (
-        <div className="mt-4">
-          <Dropdown
-            trigger={(p) => (
-              <SectionAction icon="plus" label="Adicionar atividade" {...p} />
-            )}
-            items={types.map((t) => ({ label: ACTIVITY_TYPE_LABEL[t], onClick: () => onAdd(t) }))}
-          />
-        </div>
-      )}
     </Card>
   );
 }
@@ -150,14 +148,15 @@ export function RecentMovements({ data, onAdd, onNavigate }: { data: Overview; o
       title="Últimos andamentos"
       action={
         <div className="flex flex-wrap items-center gap-1">
-          {!perms.readOnly && (
-            <SectionAction icon="plus" label="Adicionar andamento manual" onClick={() => onAdd('MOVEMENT')} />
-          )}
           {total > 0 && (
             // Na altura do texto, como o + ao lado (16 px), sem os 38 px dos botões.
             <Button variant="link" size="sm" className="h-auto" onClick={() => onNavigate('events')}>
               Ver todos ({total.toLocaleString('pt-BR')})
             </Button>
+          )}
+          {/* O + fica sempre por último, à direita. */}
+          {!perms.readOnly && (
+            <SectionAction icon="plus" label="Adicionar andamento manual" onClick={() => onAdd('MOVEMENT')} />
           )}
         </div>
       }

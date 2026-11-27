@@ -3,7 +3,7 @@ import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Autocomplete, Banner, Button, Checkbox, DateInput, Field, FormRow, FormStack, MaskedInput, Modal, Select, Segmented, TimeInput, useToast, RichTextEditor, type AcOption } from '@orvya/ui';
+import { Autocomplete, Banner, Button, Checkbox, DateInput, Field, FormRow, FormStack, MaskedInput, Modal, Select, Segmented, useToast, RichTextEditor, type AcOption } from '@orvya/ui';
 import { COURT_SEARCH_TYPE_LABEL, COURT_SEARCH_TYPES, INSTANCE_LABEL, INSTANCES, type Instance } from '@orvya/shared';
 import type { QuickAddProps } from '@/app/quickAdd';
 import { api, ApiError } from '@/lib/api';
@@ -81,15 +81,13 @@ export function MovementModal({ matterId, matterLabel, movement, onClose, onSave
         <Field label="Andamento" required error={errors.contentHtml}>
           <RichTextEditor value={html} onChange={setHtml} invalid={!!errors.contentHtml} ariaLabel="Texto do andamento" />
         </Field>
-        <FormRow cols={3}>
+        <FormRow>
           <Field label="Responsável" htmlFor="mv-resp" error={errors.responsibleId}>
             <Select id="mv-resp" value={responsibleId} onChange={(e) => setResponsibleId(e.target.value)} options={members.filter((m) => m.status === 'ACTIVE').map((m) => ({ value: m.userId, label: m.name }))} />
           </Field>
-          <Field label="Data" required error={errors.date}>
-            <DateInput aria-label="Data" value={day} onChange={setDay} invalid={!!errors.date} />
-          </Field>
-          <Field label="Hora" error={errors.time}>
-            <TimeInput aria-label="Hora" value={time} onChange={setTime} invalid={!!errors.time} />
+          <Field label="Data e hora" required error={errors.date || errors.time}>
+            <DateInput aria-label="Data e hora" value={day} onChange={setDay} invalid={!!errors.date || !!errors.time}
+              timeFields={[{ label: 'Hora', value: time, onChange: setTime }]} />
           </Field>
         </FormRow>
         <Field error={errors.shareWithClient}>

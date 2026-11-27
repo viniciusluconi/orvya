@@ -97,7 +97,7 @@ function MoreOptions({ index, value, onChange, errors, plan }: { index: number; 
         )}
         <Checkbox checked={value.initials} onCheckedChange={(c) => onChange({ initials: c === true })} label="Rubricar todas as páginas" />
         <div className="flex flex-col gap-2">
-          <p className="m-0 font-normal">Documentos pedidos</p>
+          <p className="m-0 font-semibold">Documentos pedidos</p>
           {!attachmentsAllowed ? (
             <p className="m-0 text-muted-foreground">
               Indisponível no plano {plan?.plan.name ?? ''} do ODSign.{requests.length ? ' Os pedidos que vieram da cópia saem no envio.' : ''}{' '}

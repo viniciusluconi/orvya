@@ -312,15 +312,18 @@ export const KpiRow = ({ children, label, className }: { children: ReactNode; la
  */
 export function EmptyState({
   title,
-  description,
+  filtered = false,
+  description = filtered ? 'Verifique os filtros selecionados.' : undefined,
   action,
   learnMore,
-  illustration = 'empty',
+  illustration = filtered ? 'filter' : 'empty',
   hideIllustration,
   compact,
   level = 2,
 }: {
   title: ReactNode;
+  /** Aplica o texto e a ilustração padrão do vazio de busca/filtros; a tela mantém título e ações. */
+  filtered?: boolean;
   description?: ReactNode;
   action?: ReactNode;
   learnMore?: ReactNode;
@@ -364,13 +367,13 @@ const BANNER_TONES: Record<
   { variant: 'default' | 'destructive' | 'warning' | 'success' | 'neutral'; icon: ReactNode }
 > = {
   // Status em 20 px (--icon-md), a altura da linha do texto, cheios (peso Fill) e na cor do tom (tokens de status).
-  info: { variant: 'default', icon: <InfoIcon filled className="size-5 text-primary-text" /> },
+  info: { variant: 'default', icon: <InfoIcon className="size-5 text-primary-text" /> },
   // Ação em andamento: o ícone gira até a conclusão.
   progress: { variant: 'default', icon: <SpinnerIcon role={undefined} aria-label={undefined} className="size-5 text-primary-text" /> },
-  success: { variant: 'success', icon: <CircleCheckIcon filled className="size-5 text-success" /> },
-  warning: { variant: 'warning', icon: <TriangleAlertIcon filled className="size-5 text-warning" /> },
-  danger: { variant: 'destructive', icon: <CircleAlertIcon filled className="size-5 text-destructive" /> },
-  gray: { variant: 'neutral', icon: <InfoIcon filled className="size-5 text-muted-foreground" /> },
+  success: { variant: 'success', icon: <CircleCheckIcon className="size-5 text-success" /> },
+  warning: { variant: 'warning', icon: <TriangleAlertIcon className="size-5 text-warning" /> },
+  danger: { variant: 'destructive', icon: <CircleAlertIcon className="size-5 text-destructive" /> },
+  gray: { variant: 'neutral', icon: <InfoIcon className="size-5 text-muted-foreground" /> },
 };
 
 /**
@@ -554,7 +557,7 @@ export function PeriodNav({
 
 /**
  * Falha recuperável, a mesma em todas as telas (listas, cartões, modais, gavetas e áreas inteiras, no aplicativo, no
- * Super Admin e nas telas públicas): aviso no tom de erro com o ícone de status preenchido, o título, o motivo, a
+ * Super Admin e nas telas públicas): aviso no tom de erro com o ícone de status, o título, o motivo, a
  * referência para o suporte e "Tentar novamente". O aplicativo fornece a mensagem (o `ErrorCard` traduz os erros da
  * API), sem acoplar o design system ao cliente HTTP. `actions` acrescenta ações próprias (ex.: "Recarregar aplicativo").
  */
@@ -576,7 +579,7 @@ export function ErrorState({
 }) {
   return (
     <Alert variant="destructive" data-slot="error-state" className={className}>
-      <CircleAlertIcon aria-hidden filled />
+      <CircleAlertIcon aria-hidden />
       <AlertTitle className="line-clamp-none">{title}</AlertTitle>
       <AlertDescription className="[overflow-wrap:anywhere]">
         {typeof description === 'string' ? <p className="m-0">{description}</p> : description}
@@ -737,7 +740,7 @@ export function Section({
       {(title || action) && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
           {title && (
-            <h2 data-slot="section-title" className="m-0 font-heading text-xl font-normal leading-7 text-foreground">
+            <h2 data-slot="section-title" className="m-0 font-heading text-xl leading-7 text-foreground">
               {title}
             </h2>
           )}
@@ -938,7 +941,7 @@ export function FormSection({
       {required && <span className="ml-0.5 text-destructive" aria-hidden>*</span>}
     </span>
   );
-  const titleClass = 'm-0 flex min-w-0 items-center gap-2.5 font-heading text-base font-normal text-foreground';
+  const titleClass = 'm-0 flex min-w-0 items-center gap-2.5 font-heading text-base font-semibold text-foreground';
   const describe = description && <p id={descriptionId} className="m-0 mt-1 text-sm text-muted-foreground">{description}</p>;
   if (!collapsible) {
     return (

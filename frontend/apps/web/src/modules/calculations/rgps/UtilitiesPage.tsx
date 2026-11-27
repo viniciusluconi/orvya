@@ -231,7 +231,7 @@ function TimeSum() {
           ))}
         </div>
         {history.length > 0 ? (
-          <ul className="m-0 max-h-56 list-none space-y-1 overflow-y-auto rounded-md border border-border p-2 text-sm">
+          <ul className="m-0 max-h-56 list-none space-y-1 overflow-y-auto rounded-lg border border-border p-2 text-sm">
             {history.map((h, i) => (
               <li key={i} className="flex flex-wrap justify-between gap-2"><span className="text-muted-foreground">{h.expr}</span><span className="tabular-nums">= {h.result} · {formatDayCount(h.days)}</span></li>
             ))}
@@ -590,7 +590,7 @@ function PatternExtractor() {
           <CopyButton className="ml-auto" label="Copiar ocorrências" text={matches.join('\n')} disabled={!matches.length} />
         </div>
         {matches.length > 0 && (
-          <ol className="m-0 max-h-72 list-decimal space-y-0.5 overflow-y-auto rounded-md border border-border py-2 pr-2 pl-8 text-sm tabular-nums">
+          <ol className="m-0 max-h-72 list-decimal space-y-0.5 overflow-y-auto rounded-lg border border-border py-2 pr-2 pl-8 text-sm tabular-nums">
             {matches.map((m, i) => <li key={`${m}-${i}`}>{m}</li>)}
           </ol>
         )}

@@ -22,16 +22,16 @@ const Toaster = ({ toastOptions, ...props }: ToasterProps) => {
         // Status em 20 px (--icon-md), a altura da linha do texto, e cheios (peso Fill): a forma cheia identifica o
         // tipo do aviso de relance; o fechar segue os ícones junto de texto (18 px).
         success: (
-          <CircleCheckIcon filled className="size-5" />
+          <CircleCheckIcon className="size-5" />
         ),
         info: (
-          <InfoIcon filled className="size-5" />
+          <InfoIcon className="size-5" />
         ),
         warning: (
-          <TriangleAlertIcon filled className="size-5" />
+          <TriangleAlertIcon className="size-5" />
         ),
         error: (
-          <CircleX filled className="size-5" />
+          <CircleX className="size-5" />
         ),
         loading: (
           <LoaderCircle className="size-5 animate-spin" />

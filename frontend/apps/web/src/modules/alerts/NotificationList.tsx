@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
 import { ALERT_CATEGORY_LABEL, type MovementHearingSuggestion } from '@orvya/shared';
-import { Checkbox, Icon, IconButton, Tooltip } from '@orvya/ui';
+import { Checkbox, Icon, RowActionButton, Tooltip } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { dateTime } from '@/lib/format';
 import { AlertContext } from './AlertContext';
@@ -22,9 +22,9 @@ export function NotificationReadButton({ unread, notificationTitle, className, o
 }) {
   const action = unread ? 'Marcar como lida' : 'Marcar como não lida';
   return (
-    <IconButton label={notificationTitle ? `${action}: ${notificationTitle}` : action} size="icon-xs" className={cn('size-7', className)} onClick={onClick}>
-      <span aria-hidden className={cn('size-2 rounded-full', unread ? 'bg-primary-action' : ['border-[1.5px] border-muted-foreground', ON_HOVER])} />
-    </IconButton>
+    <RowActionButton label={notificationTitle ? `${action}: ${notificationTitle}` : action} className={className} onClick={onClick}>
+      <span aria-hidden className={cn('size-2.5 rounded-full', unread ? 'bg-primary-action' : ['border-[1.5px] border-muted-foreground', ON_HOVER])} />
+    </RowActionButton>
   );
 }
 
@@ -95,7 +95,7 @@ export function NotificationItem({ alert: a, onOpen, onToggleRead, onToggleImpor
       <div className="min-w-0 flex-1">
         <button
           type="button"
-          className={cn('flex min-h-16 w-full min-w-0 cursor-pointer items-start gap-3 bg-transparent py-3 pr-12 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring', selection ? 'pl-3' : 'pl-4')}
+          className={cn('flex min-h-16 w-full min-w-0 cursor-pointer items-start gap-3 bg-transparent py-3 pr-1 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring', selection ? 'pl-3' : 'pl-4')}
           onClick={onOpen}
         >
           {/* Ícone da categoria sem fundo, numa caixa de 24 × 18 px (altura × largura) alinhada à primeira linha. */}
@@ -124,10 +124,12 @@ export function NotificationItem({ alert: a, onOpen, onToggleRead, onToggleImpor
           </div>
         )}
       </div>
-      <NotificationReadButton unread={unread} className="absolute top-2 right-3" onClick={onToggleRead} />
-      <IconButton label={a.important ? 'Remover dos importantes' : 'Marcar como importante'} variant="ghost" size="icon-xs" className={cn('absolute top-9 right-3 size-7', !a.important && ON_HOVER)} onClick={onToggleImportant}>
-        <Icon name="exclamation" className={a.important ? 'text-destructive' : 'text-muted-foreground'} />
-      </IconButton>
+      <div className="mr-3 flex shrink-0 flex-col items-center py-2">
+        <NotificationReadButton unread={unread} onClick={onToggleRead} />
+        <RowActionButton label={a.important ? 'Remover dos importantes' : 'Marcar como importante'} className={a.important ? undefined : ON_HOVER} onClick={onToggleImportant}>
+          <Icon name="exclamation" className={a.important ? 'text-destructive' : 'text-muted-foreground'} />
+        </RowActionButton>
+      </div>
     </li>
   );
 }

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Permissions, PRIORITY_LEVELS } from '@orvya/shared';
-import { BulkBar, Checkbox, DateInput, Field, Icon, Modal, Select, TextInput, useConfirm, useToast, ModalActions } from '@orvya/ui';
+import { BulkBar, Checkbox, DateInput, Field, Icon, Modal, Select, isClockTime, useConfirm, useToast, ModalActions } from '@orvya/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage } from '@/lib/api';
 import { runBulkItems } from '@/lib/bulkSelection';
@@ -154,7 +154,7 @@ function BulkActivityModal({ action, rows, skip, pending, onClose, onApply }: { 
 
   const onlyTasks = rows.every((a) => a.type === 'TASK');
   const onlyTimed = rows.length > 0 && rows.every(hasScheduledTime);
-  const invalid = !rows.length || (action === 'PRIORITY' ? !priority : action === 'RESPONSIBLE' ? !responsible : !clearDate && !isCivilDate(date ?? ''));
+  const invalid = !rows.length || (action === 'PRIORITY' ? !priority : action === 'RESPONSIBLE' ? !responsible : !clearDate && (!isCivilDate(date ?? '') || (onlyTimed && !!startTime && !isClockTime(startTime))));
 
   const submit = () => {
     if (action === 'PRIORITY') onApply((a) => api.patch(`/activities/${a.id}/quick`, { priority: Number(priority) }));
@@ -183,15 +183,10 @@ function BulkActivityModal({ action, rows, skip, pending, onClose, onApply }: { 
       )}
       {action === 'RESCHEDULE' && (
         <div className="flex flex-col gap-3">
-          <Field label="Nova data" hint={onlyTimed ? undefined : 'Eventos e audiências mantêm o horário e a duração.'}>
-            <DateInput aria-label="Nova data" value={date} onChange={setDate} disabled={clearDate}
+          <Field label={onlyTimed ? 'Nova data e hora' : 'Nova data'} hint={onlyTimed ? 'Sem hora, cada atividade mantém o horário atual.' : 'Eventos e audiências mantêm o horário e a duração.'}>
+            <DateInput aria-label={onlyTimed ? 'Nova data e hora' : 'Nova data'} value={date} onChange={setDate} disabled={clearDate}
               timeFields={onlyTimed ? [{ label: 'Hora de início', value: startTime, onChange: setStartTime }] : undefined} />
           </Field>
-          {onlyTimed && (
-            <Field label="Hora de início" hint="Em branco, cada atividade mantém o horário atual.">
-              <TextInput type="time" value={startTime} onChange={(event) => setStartTime(event.target.value)} />
-            </Field>
-          )}
           {onlyTasks && <Checkbox checked={clearDate} onCheckedChange={(checked) => setClearDate(checked === true)} label="Remover a data" />}
         </div>
       )}

@@ -148,11 +148,11 @@ export function AiFeedback({ analysis, kind, subjectId }: { analysis: AiAnalysis
     );
   return (
     <div className="flex items-center gap-0.5">
-      <IconButton label="A análise foi útil" variant="ghost" size="icon-sm" aria-pressed={analysis.feedback === 'UP'} disabled={feedback.isPending} onClick={() => set('UP')}>
-        <Icon name="thumbs-up" filled={analysis.feedback === 'UP'} />
+      <IconButton label="A análise foi útil" variant="ghost" size="icon-sm" className="aria-pressed:bg-primary/15 aria-pressed:text-primary-text" aria-pressed={analysis.feedback === 'UP'} disabled={feedback.isPending} onClick={() => set('UP')}>
+        <Icon name="thumbs-up" />
       </IconButton>
-      <IconButton label="A análise não ajudou" variant="ghost" size="icon-sm" aria-pressed={analysis.feedback === 'DOWN'} disabled={feedback.isPending} onClick={() => set('DOWN')}>
-        <Icon name="thumbs-down" filled={analysis.feedback === 'DOWN'} />
+      <IconButton label="A análise não ajudou" variant="ghost" size="icon-sm" className="aria-pressed:bg-primary/15 aria-pressed:text-primary-text" aria-pressed={analysis.feedback === 'DOWN'} disabled={feedback.isPending} onClick={() => set('DOWN')}>
+        <Icon name="thumbs-down" />
       </IconButton>
     </div>
   );

@@ -48,7 +48,8 @@ import {
   type MatterLookupResult,
   type MatterPartyPole,
 } from '@orvya/shared';
-import { api, ApiError, errorMessage } from '@/lib/api';
+import { ErrorCard } from '@/components/ErrorCard';
+import { api, ApiError } from '@/lib/api';
 import { useMe, usePerms } from '@/lib/auth';
 import { applyApiErrors, fieldError, onInvalid } from '@/lib/forms';
 import { suggest, useMembers } from '@/lib/lookups';
@@ -273,7 +274,7 @@ export default function MatterFormPage({
     editor.hydrate();
     setType(m.type);
     setVersion(m.version);
-    setCourt(m.court ? { id: m.court.id, label: `${m.court.code} — ${m.court.name}` } : null);
+    setCourt(m.court ? { id: m.court.id, label: m.court.code } : null);
     setTeam(m.team ? { id: m.team.id, label: m.team.name } : null);
     setResponsible(
       m.responsibleTeam
@@ -435,7 +436,7 @@ export default function MatterFormPage({
           setValue(key, value, { shouldDirty: true });
       }
       if (result.court && form.getValues('courtId') === before.courtId) {
-        setCourt({ id: result.court.id, label: `${result.court.code} — ${result.court.name}` });
+        setCourt({ id: result.court.id, label: result.court.code });
         setValue('courtId', result.court.id, { shouldDirty: true });
       }
       if (result.courtDivision && form.getValues('courtDivision') === result.courtDivision) {
@@ -482,7 +483,7 @@ export default function MatterFormPage({
     }
   }, onInvalid(toast));
 
-  if (!initialMatter && existing.isError) return <p role="alert">{errorMessage(existing.error)}</p>;
+  if (!initialMatter && existing.isError) return <ErrorCard title="Não foi possível carregar o processo." error={existing.error} onRetry={existing.refetch} />;
   if ((editing && !initialMatter && existing.isLoading) || !ready) return inline ? <Spinner /> : <PageLoading />;
   const isCase = type === 'CASE';
   const title = editing ? 'Editar processo' : 'Adicionar processo';
@@ -558,7 +559,7 @@ export default function MatterFormPage({
     const rows = byPole(pole);
     return (
       <section key={pole} aria-label={POLE_LABEL[pole]} className="flex min-w-0 flex-col gap-2">
-        <h3 className="m-0 text-sm font-normal text-foreground">{POLE_LABEL[pole]}</h3>
+        <h3 className="m-0 text-sm text-foreground">{POLE_LABEL[pole]}</h3>
         {rows.map((x, n) => renderParty(x, n + 1, pole === 'THIRD' || rows.length > 1))}
         {pole !== 'THIRD' && (
           <div>

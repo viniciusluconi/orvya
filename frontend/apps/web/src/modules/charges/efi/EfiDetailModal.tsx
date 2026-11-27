@@ -34,7 +34,7 @@ const typeLabel = (r: ChargeRow) => (r.billingType === 'CREDIT_CARD' ? 'Link de 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="m-0 font-heading text-base font-normal">{title}</h3>
+      <h3 className="m-0 font-heading text-base">{title}</h3>
       {children}
     </section>
   );

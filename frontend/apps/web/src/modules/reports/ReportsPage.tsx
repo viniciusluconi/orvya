@@ -14,7 +14,9 @@ export default function ReportsPage() {
   const perms = usePerms();
   const toast = useToast();
   const [params] = useSearchParams();
-  const reports = REPORT_TABS.filter((report) => !('financial' in report) || perms.can('financial.access'));
+  const reports = REPORT_TABS.filter((report) =>
+    (!('financial' in report) || perms.can('financial.access')) && (report.key !== 'cash-flow' || perms.feature('financial')),
+  );
   const report = reports.find((item) => item.key === params.get('tab')) ?? reports[0];
   const type = report.key;
   const [drafts, setDrafts] = useState<Partial<Record<ReportType, Filters>>>({});

@@ -55,10 +55,11 @@ const extraAccess = (m: Member) =>
 /** Admin › Acesso: sub-abas Usuários | Clientes (portal). */
 export default function AccessTab() {
   const [params, setParams] = useSearchParams();
-  const sub = params.get('section') === 'clients' ? 'clients' : 'users';
+  const portal = useMe().features?.customerPortal !== false;
+  const sub = portal && params.get('section') === 'clients' ? 'clients' : 'users';
   const setSub = (value: 'users' | 'clients') => setParams((previous) => { const next = new URLSearchParams(previous); if (value === 'clients') next.set('section', value); else next.delete('section'); return next; }, { replace: true });
   return (
-    <SecondarySidebar value={sub} onChange={setSub} items={[{ key: 'users', label: 'Usuários', icon: <Icon name="users" /> }, { key: 'clients', label: 'Clientes', icon: <Icon name="address-book" /> }]} ariaLabel="Tipo de acesso">
+    <SecondarySidebar value={sub} onChange={setSub} items={[{ key: 'users', label: 'Usuários', icon: <Icon name="users" /> }, { key: 'clients', label: 'Clientes', hidden: !portal, icon: <Icon name="address-book" /> }]} ariaLabel="Tipo de acesso">
       {sub === 'users' ? <UsersPane /> : <ClientsPane />}
     </SecondarySidebar>
   );
@@ -193,7 +194,7 @@ function UsersPane() {
         actions={(r) => (
           <>
             <IconButton label="Editar" variant="ghost" onClick={() => setModal(r)} size="icon-sm">
-              <Icon name="pencil" />
+              <Icon name="pen-to-square" />
             </IconButton>
             {!r.isMe && <IconButton label="Excluir usuário" size="icon-sm" disabled={remove.isPending} onClick={async () => {
               if (await confirm({ title: 'Excluir usuário do escritório', message: `Excluir o vínculo de ${r.name} agora? O acesso será encerrado imediatamente. Os registros serão mantidos e as responsabilidades serão transferidas para um administrador. O acesso a outros escritórios será preservado.`, confirmLabel: 'Excluir usuário', danger: true })) remove.mutate(r.id);

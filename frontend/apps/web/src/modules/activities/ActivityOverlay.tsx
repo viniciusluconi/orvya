@@ -14,6 +14,7 @@ import { ACTIVITY_STATUS_LABEL, ACTIVITY_TYPE_LABEL, ACTIVITY_TYPES, MODALITY_LA
 import { PriorityFlag } from './PriorityFlag';
 import {
   rowActionHover,
+  rowActionsClass,
   Icon,
   Avatar, avatarInitials,
   Badge,
@@ -46,7 +47,7 @@ import { TYPE_COLOR, TYPE_NOUN, activitySchedule, invalidateActivities, reopenCo
 import { Button as ShadButton } from '@orvya/ui/shadcn/button';
 import { cn } from '@orvya/ui/lib/utils';
 import { ResponsibleAvatar } from './ResponsibleAvatar';
-import { activityRowActions, inlineClass } from './classes';
+import { inlineClass } from './classes';
 import { ActivityAttachments } from './ActivityAttachments';
 import { completeActivity, useCancellationPrompt, useCompletionPrompt, type CompletionInput } from './ActivityCompletion';
 import { ActivityDescriptionEditor } from './ActivityDescriptionEditor';
@@ -245,7 +246,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
       return (
         <div role="toolbar" aria-label="Ações do registro" className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end [&>:last-child:nth-child(odd)]:col-span-2">
           <Button variant="outline" className="sm:mr-auto" icon={<Icon name="trash-alt" />} disabled={!p.canDelete} onClick={remove}>Excluir</Button>
-          <Button variant="default" icon={<Icon name="pencil" />} disabled={!p.canEdit} onClick={() => quickAdd('RECORD', { editId: a.id })}>Editar</Button>
+          <Button variant="default" icon={<Icon name="pen-to-square" />} disabled={!p.canEdit} onClick={() => quickAdd('RECORD', { editId: a.id })}>Editar</Button>
         </div>
       );
     // Concluída ou cancelada: a ação é reabrir (a API devolve as duas para OPEN), como na lista de atividades.
@@ -258,7 +259,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
     return (
       <div role="toolbar" aria-label="Ações da atividade" className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end [&>:last-child:nth-child(odd)]:col-span-2">
         <Button variant="outline" className="sm:mr-auto" icon={<Icon name="trash-alt" />} disabled={!p.canDelete} onClick={remove}>Excluir</Button>
-        <Button variant="outline" icon={<Icon name="pencil" />} disabled={!p.canEdit} onClick={() => quickAdd(a.type, { editId: a.id })}>Editar</Button>
+        <Button variant="outline" icon={<Icon name="pen-to-square" />} disabled={!p.canEdit} onClick={() => quickAdd(a.type, { editId: a.id })}>Editar</Button>
         {a.status !== 'CANCELED' && <Button variant="outline" icon={<Icon name="times-circle" />} disabled={!p.canComplete || run.isPending} onClick={() => void cancelCurrent(a)}>{`Cancelar ${TYPE_NOUN[a.type].noun}`}</Button>}
         <Button variant="default" icon={<Icon name={done ? 'undo' : 'check'} />} disabled={!p.canComplete || run.isPending} onClick={() => void toggleDone()}>
           {done ? 'Reabrir' : 'Concluir'}
@@ -290,7 +291,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
   const accent = a ? TYPE_COLOR[a.type] : 'var(--primary)';
   return (
     <Modal dividers={false} open onClose={requestClose}
-      title={a ? <span className={cn(a.status === 'DONE' && 'text-muted-foreground line-through')}>{a.title}</span> : 'Atividade'} headerExtra={headerExtra} headerActions={headerActions} ariaLabel={a ? `${ACTIVITY_TYPE_LABEL[a.type]}: ${a.title}` : 'Atividade'} accent={accent} unpadded footer={footer()}>
+      title={a ? <span className={cn('activity-title', a.status === 'DONE' && 'line-through')}>{a.title}</span> : 'Atividade'} headerExtra={headerExtra} headerActions={headerActions} ariaLabel={a ? `${ACTIVITY_TYPE_LABEL[a.type]}: ${a.title}` : 'Atividade'} accent={accent} unpadded footer={footer()}>
       {content()}
     </Modal>
   );
@@ -329,7 +330,7 @@ export function ScheduleButton({ activity, onPick, compact, label }: {
     calendar = startTime === undefined ? (
       <MiniCalendar value={day} shortcuts={shortcuts} onSelect={apply} />
     ) : (
-      <DateTimeCalendar value={day} shortcuts={shortcuts}
+      <DateTimeCalendar editableDate value={day} shortcuts={shortcuts}
         timeFields={[{ label: 'Hora de início', value: startTime, required: true }]}
         onApply={(date, [time]) => apply(date, time)} />
     );
@@ -447,12 +448,11 @@ function SubActivities({ a, onOpen, onToggle }: { a: ActivityDetail; onOpen: (id
       {addMenu && <div className="mb-3 flex justify-end">{addMenu}</div>}
       {a.children.map((c) => (
         <div key={c.id} className="group/row flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border py-2 last:border-b-0 hover:bg-list-hover">
-          {/* Título de atividade em 600 (semibold), como nas listas. */}
-          <ShadButton variant="ghost" className={cn("block min-w-0 flex-1 overflow-hidden text-left text-ellipsis font-semibold!", c.overdue && c.status === 'OPEN' && "text-destructive hover:text-destructive", c.status !== 'OPEN' && "line-through")} onClick={() => onOpen(c.id)}>
-            {c.title}
+          <ShadButton variant="ghost" className="activity-title block min-w-0 flex-1 overflow-hidden text-left text-ellipsis" onClick={() => onOpen(c.id)}>
+            <span className={c.status !== 'OPEN' ? 'line-through' : undefined}>{c.title}</span>
           </ShadButton>
           <span className={cn(c.overdue && c.status === 'OPEN' ? 'font-normal text-destructive' : 'muted', 'text-sm')}>{whenLabel(c)}</span>
-          <div className={cn('ml-auto', activityRowActions)}>
+          <div className={cn('ml-auto', rowActionsClass)}>
             <ActivityCompletionButton label={`${c.status !== 'OPEN' ? 'Reabrir' : 'Concluir'} ${c.title}`} status={c.status}
               disabled={!c.permissions.canComplete} onClick={() => onToggle(c.id, c.status !== 'OPEN')} />
           </div>
@@ -546,7 +546,7 @@ function ChecklistCard({ activityId, c, can, onChanged, onDelete }: { activityId
   return (
     <SurfaceCard className="flex max-w-full min-w-0 flex-col">
       <div className="flex items-center gap-2">
-        <h4 className="m-0 min-w-0 flex-1 text-sm font-normal! [overflow-wrap:anywhere]">{c.title}</h4>
+        <h4 className="m-0 min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">{c.title}</h4>
         <span className="muted text-sm">{doneCount} de {c.items.length}</span>
         {can && (
           <RowActionButton label="Excluir checklist" variant="ghost" onClick={onDelete} size="icon-sm">

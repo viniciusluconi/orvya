@@ -12,7 +12,7 @@ it('abre direto a página do WhatsApp com o lembrete, sem menu de Web ou App', (
   // Logo do svgrepo em SVG embutido, na caixa do X ao lado.
   const icon = button.querySelector('svg[data-slot="whatsapp-icon"]');
   expect(icon?.getAttribute('aria-hidden')).toBe('true');
-  expect(icon?.getAttribute('viewBox')).toBe('-5.2 -5.2 42.4 42.4');
+  expect(icon?.getAttribute('viewBox')).toBe('-4 -4 40 40');
   expect(icon?.getAttribute('fill')).toBe('currentColor');
   expect(button.textContent).toBe('');
   expect(button.hasAttribute('aria-haspopup')).toBe(false);

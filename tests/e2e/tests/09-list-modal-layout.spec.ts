@@ -54,25 +54,25 @@ for (const width of [390, 1366]) {
     await expect(page.getByRole('button', { name: 'Adicionar atividade', exact: true })).toHaveCount(0);
     const completion = page.getByRole('button', { name: 'Concluir tarefa', exact: true });
     await expect(completion).toBeVisible();
-    await completion.hover();
     await expect(completion).toHaveCSS('width', '28px');
     await expect(completion).toHaveCSS('height', '28px');
     const indicator = completion.locator('[data-activity-completion]');
     await expect(indicator).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(indicator).toHaveCSS('border-top-color', await themeColor(page, '--muted-foreground'));
     await expect(indicator).toHaveCSS('border-radius', /^(9999|3\.3\d+e\+07)px$/);
-    await expect(indicator).toHaveCSS('width', '12px');
-    await expect(indicator).toHaveCSS('height', '12px');
+    await expect(indicator).toHaveCSS('width', '16px');
+    await expect(indicator).toHaveCSS('height', '16px');
     const row = completion.locator('xpath=ancestor::li[1]');
-    const priority = row.getByRole('button', { name: /\. Alterar prioridade$/ });
-    await expect(priority).toHaveCSS('height', '28px');
-    await expect(priority.locator('[data-symbol]')).toHaveCSS('width', '20px');
-    // No canto: a dica do processo (centro da linha) cobriria o título que o teste clica a seguir.
-    await row.hover({ position: { x: 1, y: 1 } });
-    const edit = row.getByRole('button', { name: 'Editar', exact: true });
-    await expect(edit).toHaveCSS('width', '28px');
-    await expect(edit).toHaveCSS('height', '32px');
-    await expect(edit.locator('[data-symbol]')).toHaveCSS('width', '18px');
+    await row.hover();
+    const actions = row.locator('.list-actions button');
+    await expect(actions).toHaveCount(3);
+    for (const button of await actions.all()) {
+      await expect(button).toHaveCSS('width', '28px');
+      await expect(button).toHaveCSS('height', '28px');
+      const glyph = (await button.locator('svg path').boundingBox())!;
+      expect(Math.max(glyph.width, glyph.height)).toBeGreaterThanOrEqual(15);
+      expect(Math.max(glyph.width, glyph.height)).toBeLessThanOrEqual(17);
+    }
     await row.getByRole('link', { name: activity.title, exact: true }).click();
     const modal = page.getByRole('dialog', { name: `Tarefa: ${activity.title}`, exact: true });
     await expect(modal).toBeVisible();
@@ -84,7 +84,7 @@ for (const width of [390, 1366]) {
     const fontSize = await creator.evaluate(element => getComputedStyle(element).fontSize);
     await expect(status).toHaveCSS('font-size', fontSize);
     await expect(status).toHaveCSS('text-transform', 'none');
-    await expect(status).toHaveCSS('font-weight', '400');
+    await expect(status).toHaveCSS('font-weight', '300');
     await expect(status).toHaveCSS('outline-style', 'none');
     const dateButton = modal.getByRole('button', { name: /^Reagendar: .+/ });
     const borderRadius = await dateButton.evaluate(element => getComputedStyle(element).borderRadius);
@@ -98,7 +98,7 @@ for (const width of [390, 1366]) {
       await expect(button).toHaveCSS('border-radius', borderRadius);
       await expect(button).toHaveCSS('font-size', fontSize);
       await expect(button).toHaveCSS('text-transform', 'none');
-      await expect(button).toHaveCSS('font-weight', '400');
+      await expect(button).toHaveCSS('font-weight', '300');
       await expect(button).toHaveCSS('outline-style', 'solid');
     }
     await expect(modal.locator('[data-slot="avatar"]')).toHaveCount(0);
@@ -111,23 +111,22 @@ for (const width of [390, 1366]) {
     await expect(footer.getByRole('button', { name: 'Concluir', exact: true })).toBeVisible();
     expect(await modal.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
     await page.screenshot({ path: info.outputPath(`activity-${width}.png`) });
-    await close.click();
-    await expect(modal).not.toBeVisible();
+    const priority = modal.getByRole('button').filter({ has: page.locator('[data-priority]') });
     const flag = priority.locator('[data-priority]');
-    // A prioridade é o ponto de exclamação da Font Awesome 4, na cor do nível.
-    const flagIcon = flag.locator('[data-symbol="fa4-exclamation"]');
+    // A prioridade é o ponto de exclamação, na cor do nível.
+    const flagIcon = flag.locator('[data-symbol="exclamation"]');
     await expect(flagIcon).toHaveCSS('color', await themeColor(page, '--muted-foreground'));
     await priority.click();
-    await expect(page.getByRole('menuitem', { name: 'Prioridade baixa', exact: true }).locator('[data-symbol="fa4-exclamation"]')).toHaveCSS('color', await themeColor(page, '--primary-text'));
-    await page.getByRole('menuitem', { name: 'Prioridade alta', exact: true }).click();
+    await expect(page.getByRole('menuitem', { name: 'Baixa', exact: true }).locator('[data-symbol="exclamation"]')).toHaveCSS('color', await themeColor(page, '--primary-text'));
+    await page.getByRole('menuitem', { name: 'Alta', exact: true }).click();
     await expect(flag).toHaveAttribute('data-priority', '3');
     await expect(flagIcon).toHaveCSS('color', await themeColor(page, '--destructive'));
-    await expect(flag).toHaveCSS('animation-name', 'activity-priority-pulse');
     await priority.click();
-    await page.getByRole('menuitem', { name: 'Prioridade média', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Média', exact: true }).click();
     await expect(flag).toHaveAttribute('data-priority', '2');
     await expect(flagIcon).toHaveCSS('color', await themeColor(page, '--priority-gold'));
-    await expect(flag).toHaveCSS('animation-name', 'activity-priority-pulse');
+    await close.click();
+    await expect(modal).not.toBeVisible();
     await expect(completion).toHaveCSS('cursor', 'pointer');
     const askCompletion = page.getByRole('dialog', { name: 'Concluir tarefa', exact: true });
     await completion.click();
@@ -166,6 +165,7 @@ for (const width of [390, 1366]) {
   test(`Agenda em lista usa a organização e as divisórias da Área de trabalho em ${width}px`, async ({ page }) => {
     await page.route('**/api/v1/**', (route) => {
       const path = new URL(route.request().url()).pathname.replace('/api/v1', '');
+      if (path === '/lawsuit-monitors') return route.fulfill({ json: { items: [] } });
       return route.fulfill({ json: path === '/auth/me' ? me : path === '/activities' ? { items: [activity], nextCursor: null, total: 1 } : path === '/lookups/members' ? [{ userId: 'ui-user', name: 'Revisão da interface', status: 'ACTIVE' }] : path === '/alerts/counts' ? { unread: 0 } : [] });
     });
     await page.setViewportSize({ width, height: 900 });
@@ -173,15 +173,21 @@ for (const width of [390, 1366]) {
     const completion = page.getByRole('button', { name: 'Concluir tarefa', exact: true });
     await expect(completion).toBeVisible();
     const row = completion.locator('xpath=ancestor::li[1]');
+    const title = row.getByRole('link', { name: activity.title, exact: true });
+    await expect(title).toHaveCSS('font-weight', '300');
+    await expect(title).toHaveCSS('color', await themeColor(page, '--primary-text'));
+    await expect(title).toHaveCSS('text-decoration-line', 'none');
+    await title.hover();
+    await expect(title).toHaveCSS('text-decoration-line', 'underline');
     // Quadro das listas: borda externa com raio, e a única linha sem a divisória de baixo.
     await expect(row).toHaveCSS('border-bottom-width', '0px');
     await expect(row.locator('..')).toHaveCSS('border-top-width', '1px');
     await expect(row.locator('..')).toHaveCSS('border-left-width', '1px');
-    await expect(row.locator('..')).not.toHaveCSS('border-radius', '0px');
+    await expect(row.locator('..')).toHaveCSS('border-radius', '8px');
     const responsible = row.getByRole('img', { name: 'Revisão da interface', exact: true });
     const actions = row.locator('.list-actions');
     await expect(responsible).toBeVisible();
-    await expect(responsible.locator('[data-slot="avatar-fallback"]')).toHaveCSS('font-weight', '600');
+    await expect(responsible.locator('[data-slot="avatar-fallback"]')).toHaveCSS('font-weight', '500');
     await expect(responsible.locator('[data-slot="avatar-fallback"]')).toHaveCSS('text-transform', 'none');
     await page.mouse.move(0, 0);
     await expect(actions).toHaveCSS('opacity', width >= 768 ? '0' : '1');
@@ -235,7 +241,7 @@ for (const width of [390, 1366]) {
     } else await expect(actions).toHaveCSS('opacity', '1');
     const important = first.getByRole('button', { name: 'Marcar como importante', exact: true });
     await expect(important).toHaveCSS('width', '28px');
-    await expect(important).toHaveCSS('height', '32px');
+    await expect(important).toHaveCSS('height', '28px');
     await important.click();
     await expect(first.getByRole('button', { name: 'Remover dos importantes', exact: true }).locator('[data-symbol]')).toHaveCSS('color', await themeColor(page, '--color-red-600'));
     await first.getByRole('button', { name: 'Marcar como lida', exact: true }).click();
@@ -247,12 +253,13 @@ for (const width of [390, 1366]) {
 for (const width of [390, 1366]) {
   test(`publicações: lista sem moldura, conteúdo compacto e ações no hover em ${width}px`, async ({ page }, info) => {
     let records = [
-      { id: 'publication-first', publishedAt: '2026-10-29', journal: 'TJSP', cnjNumber: '22603052420268260000', cnjFormatted: '2260305-24.2026.8.26.0000', status: 'RECEIVED', content: `${'\n'.repeat(20)}<div>DESPACHO</div><p>${'Intimação para manifestação das partes. '.repeat(20)}</p>`, matter: null, matterSuggestion: null, activitiesCount: 0, treatedAt: null, treatedByName: null },
+      { id: 'publication-first', publishedAt: '2026-10-29', journal: 'TJSP', cnjNumber: '22603052420268260000', cnjFormatted: '2260305-24.2026.8.26.0000', status: 'RECEIVED', content: `${'\n'.repeat(20)}<div>DESPACHO</div><p>${'Intimação para manifestação das partes. '.repeat(20)}</p>`, matter: { id: 'processo-vinculado', recordNumber: '0001', label: 'Processo de teste', sublabel: null }, matterSuggestion: null, activitiesCount: 0, treatedAt: null, treatedByName: null },
       { id: 'publication-second', publishedAt: '2026-10-29', journal: 'TJSP', cnjNumber: null, cnjFormatted: null, status: 'RECEIVED', content: '\n\n<div></div>\n', matter: null, matterSuggestion: null, activitiesCount: 0, treatedAt: null, treatedByName: null },
     ];
     await page.route('**/api/v1/**', (route) => {
       const url = new URL(route.request().url());
       const path = url.pathname.replace('/api/v1', '');
+      if (path === '/lawsuit-monitors') return route.fulfill({ json: { items: [] } });
       if (path === '/publications/publication-first/discard') records = records.map((record) => record.id === 'publication-first' ? { ...record, status: 'REJECTED' } : record);
       if (path === '/publications/publication-first/restore') records = records.map((record) => record.id === 'publication-first' ? { ...record, status: 'RECEIVED' } : record);
       return route.fulfill({ json: path === '/auth/me' ? me : path === '/publications' ? { items: records.filter((record) => record.status === (url.searchParams.get('status') || 'RECEIVED')), total: 2, nextCursor: null } : path === '/publications/counts' ? { RECEIVED: records.filter((record) => record.status === 'RECEIVED').length, ASSIGNED: 0, REJECTED: records.filter((record) => record.status === 'REJECTED').length, searches: 1 } : path === '/alerts/counts' ? { unread: 0 } : [] });
@@ -265,13 +272,16 @@ for (const width of [390, 1366]) {
     const first = rows.first();
     const last = rows.last();
     await expect(rows).toHaveCount(2);
+    await expect(first.getByRole('link', { name: '2260305-24.2026.8.26.0000', exact: true })).toHaveAttribute('href', '/app/matters/processo-vinculado');
+    await expect(first.locator('[data-symbol="gavel"]')).toHaveCount(0);
+    await expect(first.getByText('29/10/2026', { exact: true })).toHaveCSS('font-weight', '300');
     await expect(first).toHaveCSS('border-left-width', '0px');
     await expect(first).toHaveCSS('border-right-width', '0px');
     await expect(first).toHaveCSS('border-bottom-width', '1px');
     await expect(first).toHaveCSS('border-radius', '0px');
     await expect(last).toHaveCSS('border-bottom-width', '0px');
     await expect(list).toHaveCSS('border-left-width', '1px');
-    await expect(list).not.toHaveCSS('border-radius', '0px');
+    await expect(list).toHaveCSS('border-radius', '8px');
     await expect(first).not.toContainText('<div>');
     await expect(last).toContainText('Conteúdo da publicação não informado.');
     expect((await last.boundingBox())!.height).toBeLessThan(180);
@@ -302,6 +312,7 @@ for (const width of [390, 1366]) {
 
 for (const width of [390, 1366]) {
   test(`atividade: modal sem divisórias, anexos e fechamento após concluir em ${width}px`, async ({ page }, info) => {
+    const title = width === 390 ? Array(7).fill(activity.title).join(' — ') : activity.title;
     const files: { id: string; fileName: string; mimeType: string; sizeBytes: number; createdAt: string }[] = [];
     let failUpload = false;
     let failCompletion = false;
@@ -320,14 +331,14 @@ for (const width of [390, 1366]) {
         if (failCompletion) return route.fulfill({ status: 500, json: { error: { code: 'COMPLETION_FAILED', message: 'Não foi possível concluir a atividade.' } } });
         completed = true;
       }
-      const record = { ...activity, status: completed ? 'DONE' : 'OPEN', taskListId: 'test-list', attachments: files };
+      const record = { ...activity, title, status: completed ? 'DONE' : 'OPEN', taskListId: 'test-list', attachments: files };
       if (path === '/lawsuit-monitors') return route.fulfill({ json: { items: [] } });
       if (path === '/lawsuit-monitors/welcome-oab') return route.fulfill({ json: { search: null } });
       return route.fulfill({ json: path === '/auth/me' ? me : path === '/activities/layout-activity' || path.endsWith('/complete') ? record : path === '/activities' ? { items: [record], total: 1, nextCursor: null } : path === '/task-lists' ? [{ id: 'test-list', name: 'Minha lista', isDefault: true, openCount: 1 }] : path === '/workspace/summary' ? { commitments: {}, matters: {} } : path === '/dashboards/my-activities' ? { concluded: 0, overdue: 0, open: 1 } : path === '/lookups/members' ? [{ userId: 'ui-user', name: me.user.name, status: 'ACTIVE' }] : path === '/alerts/counts' ? { unread: 0 } : [] });
     });
-    await page.setViewportSize({ width, height: 900 });
+    await page.setViewportSize({ width, height: width === 390 ? 568 : 900 });
     await page.goto('/app/workspace?activity=layout-activity');
-    const modal = page.getByRole('dialog', { name: `Tarefa: ${activity.title}`, exact: true });
+    const modal = page.getByRole('dialog', { name: `Tarefa: ${title}`, exact: true });
     const expectNoDividers = async (dialog: typeof modal) => {
       for (const slot of ['dialog-header', 'dialog-footer']) {
         await expect(dialog.locator(`[data-slot="${slot}"]`)).toHaveCSS('border-top-width', '0px');
@@ -335,38 +346,41 @@ for (const width of [390, 1366]) {
       }
     };
     await expectNoDividers(modal);
+    const titleText = modal.getByRole('heading', { name: title, exact: true }).locator('.activity-title');
+    await expect(titleText).toHaveCSS('color', await themeColor(page, '--foreground'));
+    await expect(titleText).toHaveCSS('font-weight', '300');
+    await expect(modal).toBeInViewport({ ratio: 1 });
+    const panel = (await modal.boundingBox())!;
+    const viewport = page.viewportSize()!;
+    expect(Math.abs(panel.x * 2 + panel.width - viewport.width)).toBeLessThanOrEqual(2);
+    expect(Math.abs(panel.y * 2 + panel.height - viewport.height)).toBeLessThanOrEqual(2);
+    const body = modal.locator('[data-slot="modal-body"]');
+    await expect(body).toBeInViewport();
+    expect((await body.boundingBox())!.height).toBeGreaterThan(50);
+    await expect(modal.getByRole('button', { name: 'Concluir', exact: true })).toBeInViewport({ ratio: 1 });
     await expect(modal.getByRole('button', { name: 'Mais ações', exact: true })).toHaveCount(0);
     const remindButton = modal.getByRole('button', { name: 'Lembrar', exact: true });
     const closeButton = modal.getByRole('button', { name: 'Fechar', exact: true });
     const whatsappIcon = remindButton.locator('svg[data-slot="whatsapp-icon"]');
-    // O logo do WhatsApp e o X têm a mesma caixa de 24 px no cabeçalho do modal (`data-icon-size="lg"`).
+    // O logo do WhatsApp e o X têm a mesma caixa de 20 px no cabeçalho do modal.
     for (const icon of [whatsappIcon, closeButton.locator('[data-symbol="times"]')]) {
-      await expect(icon).toHaveCSS('width', '24px');
-      await expect(icon).toHaveCSS('height', '24px');
+      await expect(icon).toHaveCSS('width', '20px');
+      await expect(icon).toHaveCSS('height', '20px');
     }
+    await expect(closeButton.locator('[data-symbol="times"] > svg')).toHaveCSS('width', '16px');
+    expect((await whatsappIcon.locator('path').boundingBox())!.width).toBeCloseTo(15, 0);
     await expect(remindButton).toHaveCSS('border-radius', await closeButton.evaluate(button => getComputedStyle(button).borderRadius));
     const reminder = (await remindButton.boundingBox())!;
     const close = (await closeButton.boundingBox())!;
     for (const button of [reminder, close]) {
-      expect(button.width).toBe(28);
-      expect(button.height).toBe(28);
+      expect(button.width).toBe(32);
+      expect(button.height).toBe(32);
     }
     expect(reminder.x + reminder.width).toBeLessThanOrEqual(close.x);
-    if (width >= 640) {
-      // A partir de 640 px, o X fica no canto superior direito da tela (20 px do topo e 32 px da direita), fora do modal,
-      // em branco sobre o fundo escuro.
-      const box = (await modal.boundingBox())!;
-      expect(close.x).toBeGreaterThanOrEqual(box.x + box.width);
-      expect(Math.abs(close.y - 20)).toBeLessThanOrEqual(1);
-      expect(Math.abs(close.x + close.width - (width - 32))).toBeLessThanOrEqual(1);
-      await expect(closeButton).toHaveCSS('color', 'rgb(255, 255, 255)');
-    } else {
-      // No celular, o X segue no cabeçalho, ao lado do lembrete e na mesma cor.
-      expect(Math.abs(reminder.y + reminder.height / 2 - close.y - close.height / 2)).toBeLessThanOrEqual(1);
-      await expect(whatsappIcon).toHaveCSS('color', await closeButton.evaluate((button) => getComputedStyle(button).color));
-    }
+    expect(Math.abs(reminder.y + reminder.height / 2 - close.y - close.height / 2)).toBeLessThanOrEqual(1);
+    await expect(whatsappIcon).toHaveCSS('color', await closeButton.evaluate((button) => getComputedStyle(button).color));
     const chooser = page.waitForEvent('filechooser');
-    await modal.getByRole('button', { name: 'Adicionar documento', exact: true }).click();
+    await modal.getByRole('button', { name: /Enviar documentos/ }).click();
     await (await chooser).setFiles({ name: 'anexo.txt', mimeType: 'text/plain', buffer: Buffer.from('Arquivo de teste') });
     const file = modal.getByRole('button', { name: /^anexo\.txt/ });
     await expect(file).toBeVisible();
@@ -377,9 +391,12 @@ for (const width of [390, 1366]) {
     expect((await download).suggestedFilename()).toBe('anexo.txt');
     failUpload = true;
     await modal.locator('input[type=file]').setInputFiles({ name: 'falha.txt', mimeType: 'text/plain', buffer: Buffer.from('falha') });
-    await expect(page.getByText('Não foi possível anexar o arquivo.', { exact: true })).toBeVisible();
+    const uploadError = page.locator('[data-sonner-toast]').filter({ hasText: 'Não foi possível anexar o arquivo.' });
+    await expect(uploadError).toBeVisible();
+    await uploadError.getByRole('button', { name: 'Fechar aviso' }).click();
+    await page.mouse.move(0, 0);
     await expect(file).toBeVisible();
-    await expect(modal.getByRole('button', { name: 'Adicionar documento', exact: true })).toBeVisible();
+    await expect(modal.getByRole('button', { name: /Enviar documentos/ })).toBeVisible();
     await modal.getByRole('toolbar', { name: 'Ações da atividade' }).getByRole('button', { name: 'Editar', exact: true }).click();
     const edit = page.getByRole('dialog', { name: 'Editar tarefa', exact: true });
     await expectNoDividers(edit);
@@ -391,6 +408,7 @@ for (const width of [390, 1366]) {
     const finish = modal.getByRole('toolbar', { name: 'Ações da atividade' }).getByRole('button', { name: 'Concluir', exact: true });
     const askCompletion = page.getByRole('dialog', { name: 'Concluir tarefa', exact: true });
     await finish.click();
+    await expect(askCompletion.getByText(title, { exact: true })).toHaveCSS('color', await themeColor(page, '--foreground'));
     await askCompletion.getByRole('button', { name: 'Concluir', exact: true }).click();
     await expect(askCompletion.getByText(/^Não foi possível concluir a atividade\./)).toBeVisible();
     await expect(askCompletion).toBeVisible();
@@ -399,7 +417,13 @@ for (const width of [390, 1366]) {
     await expect(askCompletion).not.toBeVisible();
     await expect(modal).not.toBeVisible();
     await expect(page).not.toHaveURL(/activity=/);
-    await page.getByRole('banner').getByRole('button', { name: 'Adicionar', exact: true }).click();
+    const banner = page.getByRole('banner');
+    if (width < 768) {
+      await banner.getByRole('button', { name: me.user.name, exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Adicionar', exact: true }).press('ArrowRight');
+    } else {
+      await banner.getByRole('button', { name: 'Adicionar', exact: true }).click();
+    }
     await page.getByRole('menuitem', { name: 'Tarefa', exact: true }).click();
     const create = page.getByRole('dialog', { name: 'Adicionar tarefa', exact: true });
     await expectNoDividers(create);

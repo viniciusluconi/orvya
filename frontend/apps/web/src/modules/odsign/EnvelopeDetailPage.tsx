@@ -180,7 +180,7 @@ function HistoryTab({ e }: { e: EnvelopeDetail }) {
 function DetailsTab({ e }: { e: EnvelopeDetail }) {
   const items: [ReactNode, ReactNode][] = [
     ['Assunto', e.subject],
-    ['Identificador', <span key="id" className="inline-flex items-center gap-1 break-all tabular-nums">{e.odsignId}<CopyButton iconOnly size="icon-xs" text={e.odsignId} label="Copiar o identificador" message="Identificador copiado." /></span>],
+    ['Identificador', <span key="id" className="inline-flex items-center gap-1 break-all tabular-nums">{e.odsignId}<CopyButton iconOnly text={e.odsignId} label="Copiar o identificador" message="Identificador copiado." /></span>],
     ['Remetente', [e.sender.name, e.sender.email].filter(Boolean).join(' · ') || '—'],
     ['Origem', e.origin === 'ORVYA' ? `Enviado pelo Orvya${e.createdBy?.name ? ` por ${e.createdBy.name}` : ''}` : 'Importado da conta ODSign'],
     ['Criado em', e.createdAt ? dateTime(e.createdAt) : '—'],
@@ -256,7 +256,7 @@ export default function EnvelopeDetailPage() {
             <span aria-hidden className="text-muted-foreground">|</span>
             <span className="inline-flex items-center gap-1 tabular-nums">
               ID {e.odsignId.slice(0, 8).toUpperCase()}…
-              <CopyButton iconOnly size="icon-xs" text={e.odsignId} label="Copiar o identificador do envelope" message="Identificador copiado." />
+              <CopyButton iconOnly text={e.odsignId} label="Copiar o identificador do envelope" message="Identificador copiado." />
             </span>
             {inProgress(e.status) && e.expiresAt && <><span aria-hidden className="text-muted-foreground">|</span><span>Expira em {date(e.expiresAt)}</span></>}
           </span>
@@ -324,7 +324,7 @@ export default function EnvelopeDetailPage() {
 
           <aside className="flex flex-col gap-6" aria-label="Documentos">
             <section aria-label="Documentos" className="flex flex-col gap-3">
-              <h2 className="m-0 font-heading text-lg font-normal">Documentos</h2>
+              <h2 className="m-0 font-heading text-lg">Documentos</h2>
               {e.status === 'completed' && connected ? (
                 <ul className="m-0 flex list-none flex-col divide-y divide-border rounded-lg border border-border p-0">
                   {DOWNLOADS.filter((d) => d.kind !== 'certificate' || e.hasCertificate || e.proofs.package).map((d) => (

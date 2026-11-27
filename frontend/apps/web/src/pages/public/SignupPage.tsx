@@ -322,7 +322,7 @@ function GoogleDetailsStep({ notice, offer, onRestart }: {
     return (
       // O estado de erro único do design system, com o motivo e a referência para o suporte.
       <PublicLayout accountLink={signInAside}>
-        <ErrorCard title="Não foi possível continuar o cadastro com o Google." error={info.error} />
+        <ErrorCard title="Não foi possível continuar o cadastro com o Google." error={info.error} onRetry={info.refetch} />
         <Button asChild size="lg" variant="outline" block><Link to="/signup">Voltar ao cadastro</Link></Button>
       </PublicLayout>
     );

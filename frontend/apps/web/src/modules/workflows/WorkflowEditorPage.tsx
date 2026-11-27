@@ -265,7 +265,7 @@ function SortableStep({ st, index, date, error, responsibleName, onEdit, onRemov
       {date && <Tooltip content="Data simulada"><Badge tone="info" className="tabular-nums">{date.split('-').reverse().join('/')}</Badge></Tooltip>}
       <div className="list-actions max-sm:ml-auto">
         <RowActionButton label="Editar atividade" variant="ghost" onClick={onEdit} size="icon-sm">
-          <Icon name="pencil" />
+          <Icon name="pen-to-square" />
         </RowActionButton>
         <RowActionButton label="Remover atividade" variant="ghost" onClick={onRemove} size="icon-sm">
           <Icon name="trash-alt" />

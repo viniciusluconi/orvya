@@ -20,7 +20,7 @@ export function FormErrorSummary({ errors }: { errors: object }) {
     }));
   }, [errors, invalid, id]);
   return <div ref={root}>{invalid && fields.length > 0 && <Alert variant="destructive" className="mb-4">
-    <CircleAlertIcon filled />
+    <CircleAlertIcon />
     <AlertTitle>Revise os campos indicados</AlertTitle>
     <AlertDescription>
       <ul className="m-0 list-disc pl-4">{fields.map(field => <li key={field.id}><a data-slot="link" className="text-destructive underline underline-offset-4 hover:no-underline" href={`#${field.id}`} onClick={event => { event.preventDefault(); field.element.focus(); field.element.scrollIntoView?.({ block: 'center' }); }}>{field.label}</a></li>)}</ul>

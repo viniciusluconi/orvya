@@ -154,7 +154,7 @@ export default function ActivityPage() {
         onRowClick={(r) => setOpen(r.id)}
         rowLabel={(r) => `Ver detalhes: ${r.summary ?? r.actionLabel ?? r.action}`}
         empty={list.hasFilters
-          ? <EmptyState compact illustration="filter" title="Nenhuma atividade encontrada" description="Verifique os filtros selecionados." />
+          ? <EmptyState compact filtered title="Nenhuma atividade encontrada" />
           : <EmptyState compact illustration="history" title="Nenhuma atividade no período" />}
       />
       {q.data && <Pagination page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={list.setPage} onPageSize={list.setPageSize} />}

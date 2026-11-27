@@ -4,6 +4,7 @@ import {
   AddLink,
   Badge,
   Banner,
+  Button,
   Card,
   Checkbox,
   DateInput,
@@ -332,7 +333,7 @@ function PeriodsCard({ editor, action }: { editor: RgpsEditor<BenefitsInput>; ac
                   <TableCell><Checkbox aria-label={`Contar carência no período ${i + 1}`} checked={p.contarCarencia} onCheckedChange={(c) => setPeriod(i, { contarCarencia: c === true })} /></TableCell>
                   <TableCell><Checkbox aria-label={`Período ${i + 1} prioritário`} checked={p.prioritario} onCheckedChange={(c) => setPeriod(i, { prioritario: c === true })} /></TableCell>
                   <TableCell className="whitespace-nowrap">
-                    <button type="button" className="text-primary-text underline-offset-2 hover:underline" onClick={() => setSalaryIndex(i)}>{p.salarios?.length ? `${p.salarios.length} salários` : 'Incluir'}</button>
+                    <Button variant="link" size="inline" onClick={() => setSalaryIndex(i)}>{p.salarios?.length ? `${p.salarios.length} salários` : 'Incluir'}</Button>
                   </TableCell>
                   <TableCell><IconButton label={`Remover o período ${i + 1}`} onClick={() => removePeriod(i)}><Icon name="trash-alt" /></IconButton></TableCell>
                 </TableRow>
@@ -577,7 +578,7 @@ function BenefitList({ title, items, tone, collapsed }: { title: string; items?:
       })}
     </div>
   );
-  return collapsed ? <Disclosure title={`${title} (${items.length})`}>{list}</Disclosure> : <section className="space-y-2"><h4 className="m-0 text-sm font-medium">{title}</h4>{list}</section>;
+  return collapsed ? <Disclosure title={`${title} (${items.length})`}>{list}</Disclosure> : <section className="space-y-2"><h4 className="m-0 text-sm">{title}</h4>{list}</section>;
 }
 
 function RmiView({ blocks }: { blocks: RmiBlock[] }) {
@@ -587,7 +588,7 @@ function RmiView({ blocks }: { blocks: RmiBlock[] }) {
         {blocks.map((b, i) => (
           <section key={i} className="space-y-2">
             <div className="flex flex-wrap items-baseline gap-2">
-              <h4 className="m-0 text-sm font-medium">{MARCOS_TEMPORAIS[b.marcoTemporal ?? ''] ?? b.marcoTemporal ?? 'Marco temporal'}</h4>
+              <h4 className="m-0 text-sm">{MARCOS_TEMPORAIS[b.marcoTemporal ?? ''] ?? b.marcoTemporal ?? 'Marco temporal'}</h4>
               {b.maiorRmi != null && <span className="text-sm text-muted-foreground">Maior RMI: <strong className="font-medium text-foreground tabular-nums">{brl(b.maiorRmi)}</strong></span>}
               {b.conclusao && b.conclusao.completo === false && <Badge tone="warning">Descartes interrompidos pelo limite</Badge>}
             </div>

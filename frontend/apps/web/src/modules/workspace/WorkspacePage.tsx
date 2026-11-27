@@ -6,26 +6,22 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { date, todayIso } from '@/lib/format';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import { ACTIVITY_TYPES, ACTIVITY_TYPE_LABEL } from '@orvya/shared';
-import { Icon, Button, Checkbox, Dropdown, EmptyState, Pagination, Skeleton, useToast } from '@orvya/ui';
+import { Icon, Button, Checkbox, Disclosure, Dropdown, EmptyState, rowActionsClass, Pagination, Skeleton, useToast } from '@orvya/ui';
 import { useQuickAdd } from '@/app/quickAdd';
 import { api, errorMessage } from '@/lib/api';
 import { useMembers } from '@/lib/lookups';
 import { useMe, usePerms } from '@/lib/auth';
 import { ResponsibleAvatar } from '@/modules/activities/ResponsibleAvatar';
-import { activityRowActions } from '@/modules/activities/classes';
 import { ActivityList } from '@/modules/activities/ActivityList';
 import { invalidateActivities, useTaskLists, type Activity, type Page } from '@/modules/activities/api';
 import { InviteColleaguesModal } from './InviteColleaguesModal';
 import { WorkspaceOverview } from './WorkspaceOverview';
-import { Button as ShadButton } from '@orvya/ui/shadcn/button';
 import { cn } from '@orvya/ui/lib/utils';
-import { listClass, noResultsClass, rowClass, rowMainClass, rowMetaClass, titlePlainClass } from './classes';
+import { listClass, rowClass, rowMainClass, rowMetaClass, titlePlainClass } from './classes';
 
 import { AddButton } from '@/components/AddButton';
-/** Botão que expande/recolhe as atividades concluídas ou canceladas. */
-const doneToggle = 'h-auto gap-1 px-0 py-2 text-sm text-muted-foreground hover:bg-transparent aria-expanded:bg-transparent dark:hover:bg-transparent has-[>:is(svg,[data-symbol])]:px-0';
 /** Título da lista abaixo dos indicadores. */
-const listTitle = 'm-0 mb-3 font-heading text-base font-normal text-foreground';
+const listTitle = 'm-0 mb-3 font-heading text-base text-foreground';
 
 /** Nome da lista de tarefas aberta pela URL (`?list=`); enquanto as listas carregam, o nome genérico. */
 function TaskListTitle({ id }: { id: string }) {
@@ -119,6 +115,8 @@ export default function WorkspacePage() {
               </>
             }
           />
+        ) : trash && trashQ.isError && !trashQ.data ? (
+          <ErrorCard error={trashQ.error} onRetry={() => trashQ.refetch()} />
         ) : trash ? (
           <TrashList items={trashQ.data?.pages.flatMap((p) => p.items) ?? []} loading={trashQ.isLoading} onRestore={(id) => act.mutate(async () => { await api.post(`/activities/${id}/restore`); return 'A atividade foi restaurada.'; })} />
         ) : q.isLoading ? (
@@ -128,31 +126,19 @@ export default function WorkspacePage() {
         ) : (
           <>
             {!items.length && (
-              <p className={noResultsClass}>
-                {listId ? 'Nenhuma tarefa nesta lista.' : 'Nenhuma atividade para hoje nem atrasada.'}{' '}
-                {!listId && (
-                  <Button variant="link" type="button" className="h-auto p-0 align-baseline" onClick={() => navigate('/app/calendar?view=week')}>
-                    Ver a agenda da semana
-                  </Button>
-                )}
-              </p>
+              <EmptyState compact illustration="tasks" title={listId ? 'Nenhuma tarefa nesta lista.' : 'Nenhuma atividade para hoje nem atrasada.'}
+                action={!listId && <Button variant="link" onClick={() => navigate('/app/calendar?view=week')}>Ver a agenda da semana</Button>} />
             )}
             {open.length > 0 && <ActivityList plain items={open} onOpen={openActivity} />}
             {done.length > 0 && (
-              <div className="mt-4">
-                <ShadButton variant="ghost" className={doneToggle} aria-expanded={showDone} onClick={() => setShowDone((v) => !v)}>
-                  <Icon name="angle-down" /> Concluídas ({done.length})
-                </ShadButton>
-                {showDone && <ActivityList plain items={done} onOpen={openActivity} />}
-              </div>
+              <Disclosure className="mt-4" title={`Concluídas (${done.length})`} open={showDone} onOpenChange={setShowDone}>
+                <ActivityList plain items={done} onOpen={openActivity} />
+              </Disclosure>
             )}
             {canceled.length > 0 && (
-              <div className="mt-4">
-                <ShadButton variant="ghost" className={doneToggle} aria-expanded={showCanceled} onClick={() => setShowCanceled((value) => !value)}>
-                  <Icon name="angle-down" /> Canceladas ({canceled.length})
-                </ShadButton>
-                {showCanceled && <ActivityList plain items={canceled} onOpen={openActivity} />}
-              </div>
+              <Disclosure className="mt-4" title={`Canceladas (${canceled.length})`} open={showCanceled} onOpenChange={setShowCanceled}>
+                <ActivityList plain items={canceled} onOpen={openActivity} />
+              </Disclosure>
             )}
             <Pagination {...pagination} />
           </>
@@ -181,7 +167,7 @@ function TrashList({ items, loading, onRestore }: { items: (Activity & { purgeAt
         As atividades ficam aqui por 30 dias e depois são removidas definitivamente.
       </p>
       {!items.length ? (
-        <p className={noResultsClass}>A lixeira está vazia.</p>
+        <EmptyState compact illustration="tasks" title="A lixeira está vazia." />
       ) : (
         <>
         {selection.bar}
@@ -192,13 +178,13 @@ function TrashList({ items, loading, onRestore }: { items: (Activity & { purgeAt
               {!perms.readOnly && <Checkbox aria-label={`Selecionar ${a.title}`} checked={selection.selected.includes(a.id)} disabled={selection.busy} onCheckedChange={checked => selection.toggle(a, checked === true)} />}
               <ResponsibleAvatar activity={a} name={name} meId={me.user.id} />
               <div className={rowMainClass}>
-                <span className={cn(titlePlainClass, 'font-semibold')}>{a.title}</span>
+                <span className={cn(titlePlainClass, 'activity-title')}>{a.title}</span>
                 <div className={rowMetaClass}>
                   <span>Excluída — remoção definitiva em {date(a.purgeAt)}</span>
                 </div>
               </div>
               {!perms.readOnly && (
-                <div className={activityRowActions}>
+                <div className={rowActionsClass}>
                   <Button variant="link" size="sm" icon={<Icon name="undo-alt" />} aria-label={`Restaurar ${a.title}`} onClick={() => onRestore(a.id)}>
                     Restaurar
                   </Button>

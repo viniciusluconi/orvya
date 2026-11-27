@@ -1,11 +1,12 @@
 import { createContext, useContext, useEffect, useState, type ComponentProps } from 'react';
 import { ptBR } from 'react-day-picker/locale';
 import { Calendar, CalendarDayButton } from '@orvya/ui/shadcn/calendar';
-import { Badge } from '@orvya/ui/shadcn/badge';
 import { Button } from '@orvya/ui/shadcn/button';
+import { DateTimeTextInput } from './DateTimeTextInput';
+import { brToIso, isoToBr, isClockTime, masks } from '../masks';
 import { Input } from '@orvya/ui/shadcn/input';
 import { cn } from '@orvya/ui/lib/utils';
-import { Counter } from './Chips';
+import { CORNER_COUNTER, Counter } from './Chips';
 
 export const CalendarTimeZone = createContext('America/Sao_Paulo');
 const DOW = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
@@ -42,15 +43,15 @@ function DayButton({ children, className, ...props }: ComponentProps<typeof Cale
       className={cn(
         className,
         // O dia fica em 400, como na agenda; o 600 fica com os dias da semana, como nos cabeçalhos de tabela.
-        large && 'mx-auto size-8 min-w-0 text-sm',
+        large && 'mx-auto size-8 min-w-0 text-sm [&>[data-slot=button-label]]:text-sm',
         large && modifiers.outside && !modifiers.today && 'text-muted-foreground/70',
       )}
       data-date={iso}
       aria-pressed={!!modifiers.selected}
     >
       {children}
-      {/* O contador sólido do menu lateral (Publicações), no canto do dia. O `!` vence o `[&>span]:text-xs` do botão do dia. */}
-      {count > 0 && <Counter value={count} tone="danger" solid className="pointer-events-none absolute -top-1.5 -right-1.5 z-10 text-[11px]!" />}
+      {/* O contador sólido do canto do dia, o mesmo do sino do cabeçalho (CORNER_COUNTER). */}
+      {count > 0 && <Counter value={count} tone="danger" solid className={cn('pointer-events-none absolute -top-1.5 -right-1.5 z-10', CORNER_COUNTER)} />}
     </CalendarDayButton>
   );
 }
@@ -99,6 +100,7 @@ export function MiniCalendar({
     if (Number.isFinite(date.getTime())) setMonth(monthOf(date));
   }, [value]);
   useEffect(() => { onMonthChange?.(isoOf(month).slice(0, 7)); }, [month, onMonthChange]);
+  const outsideLimits = (iso: string) => (min !== undefined && iso < min) || (!!max && iso > max);
   const large = size === 'lg';
   const prefix = `${isoOf(month).slice(0, 7)}-`;
   const total = Object.entries(counts ?? {}).reduce((sum, [iso, count]) => (iso.startsWith(prefix) ? sum + count : sum), 0);
@@ -116,10 +118,7 @@ export function MiniCalendar({
         month={month}
         onMonthChange={setMonth}
         selected={selected}
-        disabled={min || max ? day => {
-          const iso = isoOf(day);
-          return !!((min && iso < min) || (max && iso > max));
-        } : undefined}
+        disabled={min || max ? day => outsideLimits(isoOf(day)) : undefined}
         // A seleção é publicada em todo clique (inclusive no dia já escolhido), como no legado.
         onSelect={() => undefined}
         onDayClick={(day, modifiers) => {
@@ -145,10 +144,8 @@ export function MiniCalendar({
       </CalendarLook.Provider>
       {shortcuts && (
         <div className="flex flex-wrap gap-1 border-t border-border px-2 py-2">
-          {shortcuts.filter((sc) => sc.iso).map((sc) => (
-            <Badge key={sc.label} asChild variant="secondary" className="min-h-5 cursor-pointer">
-              <button type="button" onClick={() => sc.iso && onSelect(sc.iso)}>{sc.label}</button>
-            </Badge>
+          {shortcuts.map(({ label, iso }) => iso && (
+            <Button key={label} type="button" size="xs" variant="secondary" disabled={outsideLimits(iso)} onClick={() => onSelect(iso)}>{label}</Button>
           ))}
         </div>
       )}
@@ -162,30 +159,37 @@ export interface CalendarTimeField {
   required?: boolean;
 }
 
-const validClock = /^([01]\d|2[0-3]):[0-5]\d$/;
-
 /** Mantém a data e os horários em edição até a confirmação no próprio calendário. */
-export function DateTimeCalendar({ value, shortcuts, timeFields, onApply }: {
+export function DateTimeCalendar({ value, shortcuts, timeFields, onApply, editableDate, min, max }: {
   value: string | null;
   shortcuts?: ComponentProps<typeof MiniCalendar>['shortcuts'];
   timeFields: CalendarTimeField[];
+  editableDate?: boolean;
+  min?: string;
+  max?: string;
   onApply: (day: string, times: string[]) => void;
 }) {
   const [day, setDay] = useState(value);
-  const [times, setTimes] = useState(() => timeFields.map(({ value }) => validClock.test(value) ? value : ''));
-  const canApply = !!day && timeFields.every((field, index) => !field.required || !!times[index]);
+  const [times, setTimes] = useState(() => timeFields.map(({ value }) => isClockTime(value) ? value : ''));
+  const validDay = brToIso(isoToBr(day));
+  const canApply = !!validDay && !(min && validDay < min) && !(max && validDay > max)
+    && timeFields.every((field, index) => times[index] ? isClockTime(times[index]) : !field.required);
+  const setClock = (index: number, value: string) => setTimes(current => current.map((time, i) => i === index ? value : time));
   return (
     <div className="w-fit max-w-full">
-      <MiniCalendar value={day} onSelect={setDay} shortcuts={shortcuts} />
+      <MiniCalendar value={validDay} onSelect={setDay} shortcuts={shortcuts} min={min} max={max} />
       <div className="grid gap-3 border-t border-border p-3">
         <div className="flex gap-2">
           {timeFields.map((field, index) => (
             <label key={field.label} className="grid min-w-0 flex-1 gap-1 text-sm">
-              {field.label}
-              <Input type="time" required={field.required} value={times[index]} onChange={(event) => {
-                const next = event.currentTarget.value;
-                setTimes(current => current.map((time, i) => i === index ? next : time));
-              }} />
+              {editableDate && index === 0 ? 'Data e hora de início' : field.label}
+              {editableDate && index === 0 ? (
+                <DateTimeTextInput day={day} clock={times[index]} required={field.required}
+                  onChange={(date, time) => { setDay(date); setClock(index, time); }} />
+              ) : (
+                <Input inputMode="numeric" placeholder="hh:mm" required={field.required} value={times[index]}
+                  onChange={event => setClock(index, masks.time(event.currentTarget.value))} />
+              )}
             </label>
           ))}
         </div>

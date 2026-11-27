@@ -93,7 +93,7 @@ export function ChartCard({
       <div className="flex min-w-0 flex-col gap-3">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <h2 className="m-0 font-heading text-base font-normal">{title}</h2>
+            <h2 className="m-0 font-heading text-base">{title}</h2>
             {description && <p className="m-0 text-sm text-muted-foreground">{description}</p>}
           </div>
           {ready && data && (

@@ -36,7 +36,7 @@ const COL = {
   7: '@3xl/contact:col-span-7',
   12: '@3xl/contact:col-span-12',
 } as const;
-const subTitle = 'm-0 mb-3 text-sm font-normal text-muted-foreground';
+const subTitle = 'm-0 mb-3 text-sm text-muted-foreground';
 const fieldsRow = 'grid grid-cols-1 items-end gap-x-3 gap-y-3';
 const opts = (rec: Record<string, string>) => Object.entries(rec).map(([value, label]) => ({ value, label }));
 const PHONE_OPTS = opts(CONTACT_PHONE_TYPE_LABEL);

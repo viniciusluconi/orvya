@@ -40,7 +40,7 @@ export const ShellProfileButton = forwardRef<HTMLButtonElement, ComponentProps<t
         {/* Com o nome visível, sem o ícone de pessoa (desde 26/11/2026); o ícone fica só onde o nome não aparece (celular e
             sem `showName`), para o botão não ficar vazio. */}
         <Icon name="circle-user" size="lg" aria-hidden className={cn('size-[30px]! group-hover/button:text-primary-text group-aria-expanded/button:text-primary-text', showName && 'md:hidden')} />
-        <span className={showName ? 'max-w-40 truncate text-sm font-light md:ml-px text-foreground group-hover/button:text-primary-text group-aria-expanded/button:text-primary-text max-md:sr-only' : 'sr-only'}>{label}</span>
+        <span className={showName ? 'max-w-40 truncate text-sm font-normal md:ml-px text-foreground group-hover/button:text-primary-text group-aria-expanded/button:text-primary-text max-md:sr-only' : 'sr-only'}>{label}</span>
         <ChevronDownIcon aria-hidden className="size-4! ml-px! max-md:hidden group-hover/button:text-primary-text group-aria-expanded/button:text-primary-text" />
       </Button>
     );

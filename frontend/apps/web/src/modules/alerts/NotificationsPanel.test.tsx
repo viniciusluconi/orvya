@@ -168,6 +168,29 @@ describe('painel de notificações do sino (padrão do Efí)', () => {
   });
 });
 
+it('preserva as notificações ao falhar a próxima página e repete só essa página pelo botão', async () => {
+  let fail = true;
+  const nextPage = vi.fn(() => {
+    if (fail) throw new Error('Sem conexão');
+    return { items: [alert({ id: 'b1', title: 'Notificação antiga' })], nextCursor: null, total: 4 };
+  });
+  vi.mocked(api.get).mockImplementation(async (path, params) => {
+    if (path === '/alerts/counts') return { unread: 0, important: 0, byCategory: {} } as never;
+    return (params?.cursor === 'p2' ? nextPage() : { items: rows, nextCursor: 'p2', total: 4 }) as never;
+  });
+  const { openPanel } = renderPanel();
+  const panel = within(await openPanel());
+  const retry = await panel.findByRole('button', { name: 'Tentar novamente' });
+  const item = panel.getByText('Novo andamento no processo');
+  fireEvent.scroll(item.closest('ul')!.parentElement!);
+  expect(nextPage).toHaveBeenCalledTimes(1);
+  fail = false;
+  fireEvent.click(retry);
+  expect(await panel.findByText('Notificação antiga')).toBeTruthy();
+  expect(item.isConnected).toBe(true);
+  expect(nextPage).toHaveBeenCalledTimes(2);
+});
+
 it('carrega a página seguinte só quando a rolagem chega ao fim da lista, sem botão "Mostrar mais"', async () => {
   vi.mocked(api.get).mockImplementation(async (path: string, params?: unknown) => {
     if (path === '/alerts/counts') return { unread: 0, important: 0, byCategory: {} } as never;

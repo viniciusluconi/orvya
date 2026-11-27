@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'rea
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  Autocomplete, BackLink, Banner, Button, Checkbox, EmptyState, Field, FormErrorSummary, FormSection, Icon, IconButton, Modal, PageHeader, SearchBox, Select, PageLoading, Spinner,
+  Autocomplete, BackLink, Banner, Button, Checkbox, EmptyState, Field, FormErrorSummary, FormSection, Icon, IconButton, RowActionButton, Modal, PageHeader, SearchBox, Select, PageLoading, Spinner,
   Switch, TextInput, Textarea, useDraftGuard, useToast, type AcOption,
 } from '@orvya/ui';
 import { UPLOAD_MAX_TOTAL_BYTES } from '@orvya/shared';
@@ -481,9 +481,9 @@ export default function EnvelopeComposePage() {
                     </span>
                     {errors[`documents.${i}`] && <span role="alert" className="text-xs text-destructive">{errors[`documents.${i}`]}</span>}
                   </span>
-                  <IconButton label={`Mover ${d.name} para cima`} variant="ghost" size="icon-xs" disabled={i === 0} onClick={() => moveDoc(i, -1)}><Icon name="arrow-up" /></IconButton>
-                  <IconButton label={`Mover ${d.name} para baixo`} variant="ghost" size="icon-xs" disabled={i === docs.length - 1} onClick={() => moveDoc(i, 1)}><Icon name="arrow-down" /></IconButton>
-                  <IconButton label={`Remover ${d.name}`} variant="ghost" size="icon-xs" onClick={() => { touch(); setDocs(docs.filter((x) => x.key !== d.key)); }}><Icon name="times" /></IconButton>
+                  <RowActionButton label={`Mover ${d.name} para cima`} disabled={i === 0} onClick={() => moveDoc(i, -1)}><Icon name="arrow-up" /></RowActionButton>
+                  <RowActionButton label={`Mover ${d.name} para baixo`} disabled={i === docs.length - 1} onClick={() => moveDoc(i, 1)}><Icon name="arrow-down" /></RowActionButton>
+                  <RowActionButton label={`Remover ${d.name}`} onClick={() => { touch(); setDocs(docs.filter((x) => x.key !== d.key)); }}><Icon name="times" /></RowActionButton>
                 </li>
               ))}
             </ul>

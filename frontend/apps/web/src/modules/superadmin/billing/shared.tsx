@@ -34,7 +34,6 @@ export interface PlanAdmin {
   name: string;
   description: string | null;
   audience: string | null;
-  highlightTag: string | null;
   isPublic: boolean;
   isActive: boolean;
   sortOrder: number;

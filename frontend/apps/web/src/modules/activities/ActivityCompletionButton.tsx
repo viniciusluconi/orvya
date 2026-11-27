@@ -18,9 +18,9 @@ export function ActivityCompletionButton({ status, label, disabled, transitionin
 }) {
   return (
     <RowActionButton label={label} aria-pressed={status === 'DONE'} disabled={disabled} onClick={onClick}
-      className={cn('size-7 cursor-pointer rounded-full p-0', transitioning && 'disabled:opacity-100')}>
+      className={cn('cursor-pointer', transitioning && 'disabled:opacity-100')}>
       <span aria-hidden="true" data-activity-completion={status}
-        className={cn('size-3 shrink-0 rounded-full border-[1.5px]', statusColors[status])} />
+        className={cn('size-4 shrink-0 rounded-full border-[1.5px]', statusColors[status])} />
     </RowActionButton>
   );
 }

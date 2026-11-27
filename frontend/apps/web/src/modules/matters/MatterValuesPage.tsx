@@ -435,7 +435,7 @@ export default function MatterValuesPage({
                       onClick={() => setModal({ demand: d })}
                       size="icon-sm"
                     >
-                      <Icon name="pencil" />
+                      <Icon name="pen-to-square" />
                     </IconButton>
                     <IconButton
                       label="Excluir valor"

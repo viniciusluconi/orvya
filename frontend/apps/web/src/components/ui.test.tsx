@@ -3,7 +3,7 @@ import { createRef, StrictMode, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   Autocomplete, Button, Card, Checkbox, DateInput, Dropdown, SearchBox, FeedbackProvider, Field, Icon, IconButton, Modal, Panel,
-  MultiAutocomplete, PasswordInput, RichTextEditor, Select, Table, Tabs, TextInput, useConfirm, ICON_PATHS, ICON_PATHS_FILLED,
+  MultiAutocomplete, PasswordInput, RichTextEditor, Select, Table, Tabs, TextInput, useConfirm, ICON_PATHS,
   ICON_SIZES, Avatar, AvatarStack,
 } from '@orvya/ui';
 import { tokenValues } from '@orvya/tokens';
@@ -144,47 +144,28 @@ describe('iconografia acessível', () => {
     render(<>
       <button type="button"><Icon name="plus" />Adicionar</button>
       <IconButton label="Fechar"><Icon name="times" /></IconButton>
-      <Icon name="star" filled aria-label="Importante" />
+      <Icon name="star" aria-label="Importante" />
     </>);
     expect(screen.getByRole('button', { name: 'Adicionar' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Fechar' })).toBeTruthy();
     expect(screen.getAllByRole('img')).toEqual([screen.getByRole('img', { name: 'Importante' })]);
   });
 
-  it('desenha o X e a lupa no peso Regular, sem desenho cheio à parte', () => {
-    const { container } = render(<><Icon name="times" /><Icon name="search" /></>);
-    const [times, search] = container.querySelectorAll<HTMLElement>('.app-icon');
-    expect(times.dataset.filled).toBeUndefined();
-    expect(times.querySelector('path')?.getAttribute('d')).toBe(ICON_PATHS.times);
-    expect(ICON_PATHS_FILLED.times).toBe(ICON_PATHS.times);
-    expect(search.dataset.filled).toBeUndefined();
-    expect(search.querySelector('path')?.getAttribute('d')).toBe(ICON_PATHS.search);
-    expect('search' in ICON_PATHS_FILLED).toBe(false);
-  });
-
-  it('desenha os ícones em SVG, na grade de 20 × 20 do Fluent, e o desenho cheio do estilo Filled com filled', () => {
-    const { container } = render(<><Icon name="plus" /><Icon name="star" filled /><Icon name="thumbs-up" /><Icon name="clock" filled={false} /><Icon name="folder" filled /></>);
-    const [add, star, thumb, schedule, folder] = [...container.querySelectorAll<HTMLElement>('.app-icon')];
-    expect(add.querySelector('svg')?.getAttribute('viewBox')).toBe('0 0 20 20');
-    expect(add.querySelector('path')?.getAttribute('d')).toBe(ICON_PATHS.plus);
-    expect(add.dataset.filled).toBeUndefined();
-    expect(star.dataset.filled).toBe('true');
-    expect(star.querySelector('path')?.getAttribute('d')).toBe(ICON_PATHS_FILLED.star);
-    expect(ICON_PATHS_FILLED.star).not.toBe(ICON_PATHS.star);
-    expect(thumb.dataset.symbol).toBe('thumbs-up');
-    expect(thumb.dataset.icon).toBe('thumbs-up');
-    expect(thumb.querySelector('path')?.getAttribute('d')).toBe(ICON_PATHS['thumbs-up']);
-    expect(schedule.querySelector('path')?.getAttribute('d')).toBe(ICON_PATHS.clock);
-    // Sem desenho cheio no catálogo, `filled` mantém o contorno Regular.
-    expect(folder.dataset.filled).toBeUndefined();
-    expect(folder.querySelector('path')?.getAttribute('d')).toBe(ICON_PATHS.folder);
+  it('preserva o traçado e as proporções de cada SVG Regular', () => {
+    const names = ['times', 'search', 'star', 'file-alt'] as const;
+    const { container } = render(<>{names.map(name => <Icon key={name} name={name} />)}</>);
+    for (const name of names) {
+      const svg = container.querySelector(`[data-symbol="${name}"] > svg`);
+      expect(svg?.getAttribute('viewBox')).toBe(ICON_PATHS[name].viewBox);
+      expect(svg?.querySelector('path')?.getAttribute('d')).toBe(ICON_PATHS[name].d);
+    }
   });
 
   it('usa o mesmo desenho Regular em qualquer tamanho', () => {
     const { container } = render(<><Icon name="bell" /><Icon name="bell" size="lg" /></>);
     const [plain, large] = [...container.querySelectorAll<HTMLElement>('.app-icon')];
-    expect(plain.querySelector('path')?.getAttribute('d')).toBe(ICON_PATHS.bell);
-    expect(large.querySelector('path')?.getAttribute('d')).toBe(ICON_PATHS.bell);
+    expect(plain.querySelector('path')?.getAttribute('d')).toBe(ICON_PATHS.bell.d);
+    expect(large.querySelector('path')?.getAttribute('d')).toBe(ICON_PATHS.bell.d);
   });
 
   it('dimensiona pela escala de tokens: sem size segue o contexto, com size usa o degrau', () => {

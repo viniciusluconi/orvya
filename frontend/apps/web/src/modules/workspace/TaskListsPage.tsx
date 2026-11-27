@@ -4,12 +4,12 @@ import { useParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AddButton } from '@/components/AddButton';
 import { ErrorCard } from '@/components/ErrorCard';
-import { Checkbox, Icon, Badge, Card, Field, RowActionButton, Modal, ModalActions, PageHeader, Skeleton, TextInput, useConfirm, useToast } from '@orvya/ui';
+import { Checkbox, Icon, Badge, Card, Field, rowActionsClass, RowActionButton, Modal, ModalActions, PageHeader, Skeleton, TextInput, useConfirm, useToast } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useTaskLists, type TaskList } from '@/modules/activities/api';
 import { cn } from '@orvya/ui/lib/utils';
-import { listClass, rowActionsClass, rowClass, rowFocusClass, rowMainClass, rowMetaClass, titlePlainClass } from './classes';
+import { listClass, rowClass, rowFocusClass, rowMainClass, rowMetaClass, titlePlainClass } from './classes';
 
 /** Gerenciar listas de tarefas (renomear, ordenar, excluir; lista padrão protegida). */
 export default function TaskListsPage() {
@@ -83,7 +83,7 @@ export default function TaskListsPage() {
                     <span>{l.openCount === 1 ? '1 tarefa a concluir' : `${l.openCount} tarefas a concluir`}</span>
                   </div>
                 </div>
-                <div className={rowActionsClass}>
+                <div className={cn(rowActionsClass, 'ml-auto flex shrink-0 flex-wrap items-center justify-end gap-0 [--list-action-compact:var(--space-2)]')}>
                   {!l.isDefault && (
                     <>
                       <RowActionButton label="Mover para cima" variant="ghost" disabled={action.isPending || custom[0]?.id === l.id} onClick={() => move(l, -1)} size="icon-sm">
@@ -95,7 +95,7 @@ export default function TaskListsPage() {
                     </>
                   )}
                   <RowActionButton disabled={action.isPending} label="Renomear" variant="ghost" onClick={() => setEditing({ id: l.id, name: l.name })} size="icon-sm">
-                    <Icon name="pencil" />
+                    <Icon name="pen-to-square" />
                   </RowActionButton>
                   {!l.isDefault && (
                     <RowActionButton

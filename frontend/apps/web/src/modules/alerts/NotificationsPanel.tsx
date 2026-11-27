@@ -49,7 +49,7 @@ function ago(at: string, now: number = Date.now()) {
 }
 
 /**
- * Item no padrão do Efí: à esquerda o título (14 px, regular, numa linha), o vínculo e o texto (14 px; o texto em
+ * Item no padrão do Efí: à esquerda o título (14 px, semibold, numa linha), o vínculo e o texto (14 px; o texto em
  * Grafite, com as quebras preservadas e até duas linhas; o que não couber termina em reticências), a sugestão de
  * audiência e o link "Visualizar" com o ícone da categoria; à direita o botão de leitura e, embaixo, o tempo relativo.
  * Não lida em Bruma; todas com a divisória embaixo.
@@ -67,7 +67,7 @@ function PanelItem({ alert: a, onOpen, onToggleRead, onHearingSuggestion }: {
       <div className="flex gap-3 p-3">
         <div className="flex min-w-0 flex-1 flex-col">
           <button type="button" className="min-w-0 cursor-pointer bg-transparent p-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" onClick={onOpen}>
-            <h4 className="m-0 line-clamp-1 text-sm leading-[17.5px] font-normal [overflow-wrap:anywhere] text-foreground">
+            <h4 className="m-0 line-clamp-1 text-sm leading-[17.5px] [overflow-wrap:anywhere] text-foreground">
               {unread && <span className="sr-only">Não lida: </span>}
               {title}
               <span className="sr-only"> · {ALERT_CATEGORY_LABEL[a.category]}</span>
@@ -193,8 +193,9 @@ export function NotificationsPanel({ open, onClose, anchor, onHearingSuggestion 
   // Próxima página só quando a rolagem chega ao fim da lista (ou quando a lista nem chega a encher o painel).
   const scroller = useRef<HTMLDivElement>(null);
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = list;
+  const canLoadMore = open && hasNextPage && !list.isFetching && !list.isError;
   const loadMore = () => {
-    if (open && hasNextPage && !isFetchingNextPage) void fetchNextPage();
+    if (canLoadMore) void fetchNextPage();
   };
   const onListScroll = (event: UIEvent<HTMLDivElement>) => {
     const el = event.currentTarget;
@@ -202,8 +203,8 @@ export function NotificationsPanel({ open, onClose, anchor, onHearingSuggestion 
   };
   useEffect(() => {
     const el = scroller.current;
-    if (el && open && hasNextPage && !isFetchingNextPage && el.scrollHeight <= el.clientHeight) void fetchNextPage();
-  }, [rows, open, hasNextPage, isFetchingNextPage, fetchNextPage]);
+    if (el && canLoadMore && el.scrollHeight <= el.clientHeight) void fetchNextPage();
+  }, [rows, canLoadMore, fetchNextPage]);
 
   // Recomeça ao abrir; ao fechar, a lista fica como está até o painel sair.
   useEffect(() => {
@@ -245,7 +246,7 @@ export function NotificationsPanel({ open, onClose, anchor, onHearingSuggestion 
         className="pointer-events-auto flex h-full min-h-0 flex-col border border-border bg-popover py-4 pr-2 pl-4 text-popover-foreground shadow-(--shadow-floating)! outline-none"
       >
         <div className="mb-5 flex flex-none flex-wrap items-center gap-x-3 gap-y-1 pr-2">
-          <h3 id={`${NOTIFICATIONS_PANEL_ID}-title`} className="m-0 min-w-0 flex-1 text-xl leading-7 font-normal text-foreground">Notificações</h3>
+          <h3 id={`${NOTIFICATIONS_PANEL_ID}-title`} className="m-0 min-w-0 flex-1 text-xl leading-7 text-foreground">Notificações</h3>
           {/* "Marcar todas como lidas | Ver todas", no botão de texto (ghost sm) com 8 px de lado para caberem ao
               lado do título; sem espaço, descem para a linha de baixo. As margens negativas mantêm o texto alinhado à
               direita e a altura do cabeçalho. */}
@@ -259,12 +260,12 @@ export function NotificationsPanel({ open, onClose, anchor, onHearingSuggestion 
         </div>
 
         <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1 [scrollbar-gutter:stable]" onScroll={onListScroll}>
-          {list.isError ? (
+          {list.isError && !list.isFetchNextPageError ? (
             <ErrorCard error={list.error} onRetry={() => list.refetch()} />
           ) : list.isLoading ? (
             <Skeleton height={96} count={5} />
           ) : !items.length ? (
-            <div className="py-10"><EmptyState compact illustration="notifications" title="Tudo em dia" /></div>
+            !list.isFetchNextPageError && !hasNextPage && <div className="py-10"><EmptyState compact illustration="notifications" title="Tudo em dia" /></div>
           ) : (
             <ul className="m-0 flex list-none flex-col p-0">
               {items.map((a) => (
@@ -277,6 +278,9 @@ export function NotificationsPanel({ open, onClose, anchor, onHearingSuggestion 
                 />
               ))}
             </ul>
+          )}
+          {list.isFetchNextPageError && !isFetchingNextPage && (
+            <ErrorCard title="Não foi possível carregar mais notificações." error={list.error} onRetry={() => fetchNextPage()} />
           )}
           {isFetchingNextPage && (
             <div role="status" aria-label="Carregando mais notificações" className="pt-3"><Skeleton height={96} count={2} /></div>

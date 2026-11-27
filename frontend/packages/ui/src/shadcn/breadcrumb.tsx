@@ -82,7 +82,7 @@ function BreadcrumbSeparator({
       {...props}
     >
       {children ?? (
-        <ChevronRightIcon size="xs" />
+        <ChevronRightIcon className="size-3.5" />
       )}
     </li>
   )

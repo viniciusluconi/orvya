@@ -11,13 +11,10 @@ const WHATSAPP_PATH = 'M26.576 5.363c-2.69-2.69-6.406-4.354-10.511-4.354-8.209 0
 export function ActivityReminderButton({ activity }: { activity: ActivityDetail }) {
   return (
     <Tooltip content="Lembrar pelo WhatsApp">
-      <button type="button" aria-label="Lembrar" data-icon-size="lg"
+      <button type="button" aria-label="Lembrar"
         className={cn(buttonVariants({ variant: 'ghost', size: 'icon-sm' }), closeButtonClass)}
         onClick={() => window.open(activityReminderUrl(activity), '_blank', 'noopener,noreferrer')}>
-        {/* Na caixa do X ao lado (24 px no cabeçalho do modal, por `data-icon-size="lg"`). O viewBox de 42,4 em volta do
-            desenho (29,7 de largura) deixa o logo com cerca de 17 px: o X ao lado (Fluent) ocupa cerca de 60% da caixa, e o círculo precisa
-            de um pouco mais para parecer do mesmo tamanho. O anel fica com cerca de 1,4 px, perto do traço de 1,5 px do X. */}
-        <svg aria-hidden="true" data-slot="whatsapp-icon" viewBox="-5.2 -5.2 42.4 42.4" fill="currentColor" className="size-6! shrink-0">
+        <svg aria-hidden="true" data-slot="whatsapp-icon" viewBox="-4 -4 40 40" fill="currentColor" className="size-5! shrink-0">
           <path d={WHATSAPP_PATH} />
         </svg>
       </button>
