@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  Autocomplete, BackLink, Banner, Button, Checkbox, EmptyState, Field, FormErrorSummary, FormSection, Icon, IconButton, RowActionButton, Modal, PageHeader, SearchBox, Select, PageLoading, Spinner,
+  Autocomplete, BackLink, Banner, Button, Checkbox, EmptyState, Field, FileDrop, FormErrorSummary, FormSection, Icon, IconButton, RowActionButton, Modal, PageHeader, SearchBox, Select, PageLoading, Spinner,
   Switch, TextInput, Textarea, useDraftGuard, useToast, type AcOption,
 } from '@orvya/ui';
 import { UPLOAD_MAX_TOTAL_BYTES } from '@orvya/shared';
@@ -177,9 +177,7 @@ export default function EnvelopeComposePage() {
   const perms = usePerms();
   const [params] = useSearchParams();
   const connection = useOdsignConnection();
-  const fileInput = useRef<HTMLInputElement>(null);
   const [docs, setDocs] = useState<DocItem[]>([]);
-  const [dragging, setDragging] = useState(false);
   const [pickingDocs, setPickingDocs] = useState(false);
   const [recipients, setRecipients] = useState<RecipientDraft[]>(() => [newRecipient()]);
   const [contactNames, setContactNames] = useState<Record<string, string>>({});
@@ -416,11 +414,6 @@ export default function EnvelopeComposePage() {
     }
   };
 
-  const onDrop = (event: DragEvent) => {
-    event.preventDefault();
-    setDragging(false);
-    if (event.dataTransfer.files.length) addFiles(event.dataTransfer.files);
-  };
   /** Algum erro nos campos da seção (`documents`, `recipients.0.email`…): a seção recolhida abre para mostrá-lo. */
   const errorIn = (...fields: string[]) => Object.keys(errors).some((k) => fields.some((f) => k === f || k.startsWith(`${f}.`)));
 
@@ -450,22 +443,15 @@ export default function EnvelopeComposePage() {
         {errors.envelope && <Banner tone="danger" title="Não foi possível enviar">{errors.envelope}</Banner>}
 
         <FormSection collapsible defaultOpen title="Adicionar documentos" invalid={errorIn('documents')}>
-          <div
-            onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={onDrop}
-            aria-invalid={!!errors.documents || undefined}
-            className={`flex flex-col items-center gap-3 rounded-lg border border-dashed px-4 py-6 text-center sm:px-6 sm:py-8 transition-colors ${dragging ? 'border-primary-action bg-primary-soft' : errors.documents ? 'border-destructive bg-muted' : 'border-border bg-muted'}`}
-          >
-            <span aria-hidden className="flex size-12 items-center justify-center rounded-lg bg-background text-foreground"><Icon name="upload" size="lg" /></span>
-            <p className="m-0 text-base">Arraste os arquivos aqui ou</p>
-            <div className="flex flex-wrap justify-center gap-2">
-              <Button onClick={() => fileInput.current?.click()} icon={<Icon name="file-upload" />}>Carregar</Button>
-              {/* No celular o rótulo longo quebra dentro do botão em vez de passar da área de arraste. */}
-              <Button variant="outline" className="max-w-full max-sm:h-auto max-sm:min-h-(--control-h-md) max-sm:py-1.5 max-sm:whitespace-normal" icon={<Icon name="file-alt" />} onClick={() => setPickingDocs(true)}>Escolher dos documentos do Orvya</Button>
+          {/* A caixa de envio compartilhada (27/11/2026); formatos, tamanho e quantidade seguem as regras do plano do ODSign
+              (`addFiles`, com as mensagens próprias), e o seletor do sistema só mostra os formatos aceitos. */}
+          <div className="flex flex-col gap-2">
+            <FileDrop files={[]} onChange={addFiles} pickerAccept={rules.extensions.map((e) => `.${e}`).join(',')}
+              label="Arraste os arquivos aqui ou clique para carregar" buttonLabel="Carregar" />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="m-0 text-xs text-muted-foreground">{rules.label} · até {rules.maxMb} MB por arquivo e {rules.maxFiles} documentos por envelope</p>
+              <Button variant="link" size="sm" className="h-auto" icon={<Icon name="file-alt" />} onClick={() => setPickingDocs(true)}>Escolher dos documentos do Orvya</Button>
             </div>
-            <p className="m-0 text-xs text-muted-foreground">{rules.label} · até {rules.maxMb} MB por arquivo e {rules.maxFiles} documentos por envelope</p>
-            <input ref={fileInput} type="file" multiple accept={rules.extensions.map((e) => `.${e}`).join(',')} className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { if (e.target.files) addFiles(e.target.files); e.target.value = ''; }} />
           </div>
           {errors.documents && <p role="alert" className="mt-2 mb-0 text-sm text-destructive">{errors.documents}</p>}
           {docs.length > 0 && (

@@ -72,7 +72,7 @@ export function ActivityAttachments({ activityId, attachments, canEdit, onUpdate
   ));
   return (
     <section aria-label="Documentos da atividade" className="flex min-w-0 flex-col gap-3">
-      {!attachments.length && !canEdit && <EmptyState compact illustration="attach" title="Nenhum documento anexado" />}
+      {!attachments.length && !canEdit && <EmptyState compact dense illustration="attach" title="Nenhum documento anexado" />}
       <AttachmentList selectionScope={activityId}
         onBulkComplete={() => { void queryClient.invalidateQueries({ queryKey: ['activity', activityId] }); onUpdated(); }}
         bulkActions={[

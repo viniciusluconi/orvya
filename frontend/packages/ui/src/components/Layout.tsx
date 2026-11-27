@@ -319,6 +319,7 @@ export function EmptyState({
   illustration = filtered ? 'filter' : 'empty',
   hideIllustration,
   compact,
+  dense,
   level = 2,
 }: {
   title: ReactNode;
@@ -330,8 +331,29 @@ export function EmptyState({
   illustration?: IllustrationName | null;
   hideIllustration?: boolean;
   compact?: boolean;
+  /**
+   * Abas dos modais (27/11/2026): uma linha como a caixa de envio de documentos, sem borda, com o texto em 14 px à
+   * esquerda, a ação (quando há) e o ícone de 16 px em cinza claro à direita.
+   */
+  dense?: boolean;
   level?: 1 | 2;
 }) {
+  if (dense)
+    return (
+      <div data-slot="empty" className="flex w-full min-w-0 items-center justify-between gap-3 px-4 py-2.5">
+        <div className="min-w-0 flex-1 text-left">
+          {/* Peso 300 (`font-normal` do tema): o título não leva os 500 dos cabeçalhos. */}
+          <div data-slot="empty-title" role="heading" aria-level={2} className="text-sm font-normal text-muted-foreground">{title}</div>
+          {description && <p data-slot="empty-description" className="m-0 text-xs font-normal text-muted-foreground">{description}</p>}
+        </div>
+        {(action || learnMore) && <div data-slot="empty-content" className="flex shrink-0 items-center gap-3">{action}{learnMore}</div>}
+        {!hideIllustration && (
+          <span aria-hidden className="inline-flex shrink-0 [&_.app-icon]:text-muted-foreground/50!">
+            <Illustration name={illustration ?? 'empty'} size={16} />
+          </span>
+        )}
+      </div>
+    );
   return (
     <Empty>
       <EmptyHeader className="max-w-[var(--size-empty-copy-w)]">
