@@ -9,7 +9,7 @@ export function AiDisclaimer({ analysis }: { analysis: AiAnalysis }) {
   const used = analysis.creditsCharged ? ` Usou ${credits(analysis.creditsCharged)}.` : '';
   return (
     <p className="m-0 flex items-start gap-1.5 text-xs text-muted-foreground">
-      <Icon name="sparkles" size="xs" aria-hidden />
+      <Icon name="sparkles" size="xs" gradient="ai" aria-hidden />
       <span>Gerado por IA{when}.{used}</span>
     </p>
   );
@@ -39,9 +39,10 @@ export function AiCreditsHint({ kinds }: { kinds: AiKind[] }) {
  * halo, o texto em degradê com brilho que passa e três linhas que se preenchem (`.ai-thinking`, styles/shadcn.css).
  * `label` diz o que está sendo feito ("Lendo o documento com IA"). Parado com `prefers-reduced-motion`.
  */
-export function AiPending({ label = 'Analisando com IA' }: { label?: string }) {
+export function AiPending({ label = 'Analisando com IA', bare = false }: { label?: string; bare?: boolean }) {
+  // `bare`: dentro de um bloco que já tem a cor da IA (o da publicação), sem contorno, fundo nem espaçamento próprios.
   return (
-    <div className="ai-outline ai-thinking rounded-lg p-4" role="status" aria-live="polite" data-ai-pending>
+    <div className={bare ? undefined : 'ai-outline ai-thinking rounded-lg p-4'} role="status" aria-live="polite" data-ai-pending>
       <div className="flex items-center gap-3">
         <span className="ai-thinking__orb" aria-hidden>
           <Icon name="sparkles" size="md" gradient="ai" />
@@ -148,10 +149,10 @@ export function AiFeedback({ analysis, kind, subjectId }: { analysis: AiAnalysis
     );
   return (
     <div className="flex items-center gap-0.5">
-      <IconButton label="A análise foi útil" variant="ghost" size="icon-sm" className="aria-pressed:bg-primary/15 aria-pressed:text-primary-text" aria-pressed={analysis.feedback === 'UP'} disabled={feedback.isPending} onClick={() => set('UP')}>
+      <IconButton label="A análise foi útil" variant="ghost" size="icon-sm" className="hover:bg-ai-violet/10 hover:text-ai-violet aria-pressed:bg-ai-violet/15 aria-pressed:text-ai-violet" aria-pressed={analysis.feedback === 'UP'} disabled={feedback.isPending} onClick={() => set('UP')}>
         <Icon name="thumbs-up" />
       </IconButton>
-      <IconButton label="A análise não ajudou" variant="ghost" size="icon-sm" className="aria-pressed:bg-primary/15 aria-pressed:text-primary-text" aria-pressed={analysis.feedback === 'DOWN'} disabled={feedback.isPending} onClick={() => set('DOWN')}>
+      <IconButton label="A análise não ajudou" variant="ghost" size="icon-sm" className="hover:bg-ai-violet/10 hover:text-ai-violet aria-pressed:bg-ai-violet/15 aria-pressed:text-ai-violet" aria-pressed={analysis.feedback === 'DOWN'} disabled={feedback.isPending} onClick={() => set('DOWN')}>
         <Icon name="thumbs-down" />
       </IconButton>
     </div>
