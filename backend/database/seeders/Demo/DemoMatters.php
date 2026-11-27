@@ -95,7 +95,7 @@ final class DemoMatters
         $roles = StakeholderRole::query()->whereNull('tenantId')->get();
         $role = static fn (string $name) => $roles->first(fn ($x) => $x->name === $name);
         try {
-            $courts = Court::query()->whereIn('code', ['TJSP', 'TRT2', 'TJRJ', 'TJMG', 'TRF3'])->get(['id', 'code'])->all();
+            $courts = Court::query()->whereIn('code', ['TJSP', 'TRT-2', 'TJRJ', 'TJMG', 'TRF-3'])->get(['id', 'code'])->all();
         } catch (Throwable) {
             $courts = [];
         }
@@ -135,7 +135,7 @@ final class DemoMatters
                 // `courts.find(...)` reavalia o sorteio a cada órgão visitado, como no original.
                 $court = null;
                 foreach ($courts as $candidate) {
-                    if ($candidate->code === ($trab ? 'TRT2' : $c->pick(['TJSP', 'TJSP', 'TJRJ', 'TJMG']))) {
+                    if ($candidate->code === ($trab ? 'TRT-2' : $c->pick(['TJSP', 'TJSP', 'TJRJ', 'TJMG']))) {
                         $court = $candidate;
                         break;
                     }

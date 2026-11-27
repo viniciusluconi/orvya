@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\Contact;
 use App\Models\Court;
-use App\Models\FeatureFlag;
 use App\Models\LawsuitMonitor;
 use App\Models\Matter;
 use App\Models\StakeholderRole;
@@ -117,10 +116,7 @@ class MattersLookupTest extends TestCase
     public function test_respeita_o_bloqueio_da_busca_automatica_e_o_somente_leitura(): void
     {
         ['client' => $c, 'tenant' => $tenant] = $this->createTenantWithOwner();
-        $flag = FeatureFlag::admin()->find('lawsuitSearch');
-        $overrides = $flag && is_array($flag->tenantOverrides) ? $flag->tenantOverrides : [];
-        $overrides[$tenant->id] = false;
-        FeatureFlag::upsertOne(['key' => 'lawsuitSearch'], ['enabledGlobal' => true, 'tenantOverrides' => $overrides], ['tenantOverrides' => $overrides], 'admin');
+        $this->setPlanFunctions($tenant->id, ['lawsuitSearch' => false]);
         $fake = $this->fakeCourt(self::FOUND);
         $c->post('/matters/lookup', ['cnjNumber' => self::CNJ])->assertStatus(403)->assertJsonPath('error.code', 'FEATURE_DISABLED');
         $this->assertSame([], $fake->calls);

@@ -6,7 +6,6 @@ use App\Core\Shared\Dates;
 use App\Core\Shared\Enums;
 use App\Core\Shared\Matters;
 use App\Models\Court;
-use App\Models\FeatureFlag;
 use App\Models\GlobalSetting;
 use App\Models\Holiday;
 use App\Models\InstallationState;
@@ -37,43 +36,36 @@ class GlobalSeeder extends Seeder
      */
     private const PLANS = [
         [
-            'code' => 'ESSENCIAL', 'name' => 'Essencial', 'audience' => 'Para advogados autônomos e profissionais que estão começando.', 'highlightTag' => null,
+            'code' => 'ESSENCIAL', 'name' => 'Essencial', 'audience' => 'Para advogados autônomos e profissionais que estão começando.',
             'isPublic' => true, 'trialDays' => 7, 'maxUsers' => 1, 'monitoredLawsuits' => 150, 'publicationNames' => 1,
             'features' => self::FEATURES + ['billing' => true, 'financial' => true],
             'prices' => ['MONTHLY' => ['119.00', '95.20'], 'YEARLY' => ['1428.00', '714.00']], 'addons' => [],
         ],
         [
-            'code' => 'PROFISSIONAL', 'name' => 'Profissional', 'audience' => 'Para profissionais e pequenos escritórios que precisam de mais recursos.', 'highlightTag' => 'MAIS ESCOLHIDO',
+            'code' => 'PROFISSIONAL', 'name' => 'Profissional', 'audience' => 'Para profissionais e pequenos escritórios que precisam de mais recursos.',
             'isPublic' => true, 'trialDays' => 7, 'maxUsers' => 3, 'monitoredLawsuits' => 400, 'publicationNames' => 2,
             'features' => self::FEATURES,
             'prices' => ['MONTHLY' => ['219.00', '175.20'], 'YEARLY' => ['2628.00', '1314.00']], 'addons' => [],
         ],
         [
-            'code' => 'BUSINESS', 'name' => 'Business', 'audience' => 'Para escritórios em crescimento, com equipes e operações mais complexas.', 'highlightTag' => null,
+            'code' => 'BUSINESS', 'name' => 'Business', 'audience' => 'Para escritórios em crescimento, com equipes e operações mais complexas.',
             'isPublic' => true, 'trialDays' => 7, 'maxUsers' => 10, 'monitoredLawsuits' => 1500, 'publicationNames' => 5,
             'features' => self::FEATURES,
             'prices' => ['MONTHLY' => ['419.00', '335.20'], 'YEARLY' => ['5028.00', '2514.00']], 'addons' => [],
         ],
         [
-            'code' => 'ENTERPRISE', 'name' => 'Enterprise', 'audience' => 'Para grandes escritórios e operações jurídicas de maior porte.', 'highlightTag' => null,
+            'code' => 'ENTERPRISE', 'name' => 'Enterprise', 'audience' => 'Para grandes escritórios e operações jurídicas de maior porte.',
             'isPublic' => true, 'trialDays' => 7, 'maxUsers' => 20, 'monitoredLawsuits' => 3000, 'publicationNames' => 10,
             'features' => self::FEATURES,
             'prices' => ['MONTHLY' => ['1098.00', '878.40'], 'YEARLY' => ['13176.00', '6588.00']], 'addons' => [],
         ],
         [
-            'code' => 'INTERNO', 'name' => 'Interno', 'audience' => null, 'highlightTag' => null,
+            'code' => 'INTERNO', 'name' => 'Interno', 'audience' => null,
             'isPublic' => false, 'trialDays' => 10, 'maxUsers' => 30, 'monitoredLawsuits' => 3000, 'publicationNames' => 15,
             'features' => ['financial' => true, 'workflows' => true, 'publications' => true, 'customerPortal' => true, 'billing' => true],
             'prices' => ['MONTHLY' => ['1989.00', null], 'YEARLY' => ['21468.00', null]],
             'addons' => [['type' => 'EXTRA_USER', 'included' => 0, 'maxQuantity' => 20, 'unitPrice' => '59.00']],
         ],
-    ];
-
-    private const FLAGS = [
-        ['workflows', 'Workflows (modelos de atividades)', true],
-        ['publications', 'Módulo de publicações', true],
-        ['lawsuitSearch', 'Busca automática de processos (API Buscas)', true],
-        ['customerPortal', 'Portal do cliente', true],
     ];
 
     private const TRT_UF = [1 => 'RJ', 2 => 'SP', 3 => 'MG', 4 => 'RS', 5 => 'BA', 6 => 'PE', 7 => 'CE', 8 => 'PA', 9 => 'PR', 10 => 'DF', 11 => 'AM', 12 => 'SC', 13 => 'PB', 14 => 'RO', 15 => 'SP', 16 => 'MA', 17 => 'ES', 18 => 'GO', 19 => 'AL', 20 => 'SE', 21 => 'RN', 22 => 'PI', 23 => 'MT', 24 => 'MS'];
@@ -94,13 +86,13 @@ class GlobalSeeder extends Seeder
             $list[] = ['code' => "TJ$uf", 'name' => "Tribunal de Justiça - $uf", 'kind' => 'JUSTICA_ESTADUAL', 'uf' => $uf];
         }
         foreach (self::TRF_UF as $n => $uf) {
-            $list[] = ['code' => "TRF$n", 'name' => "Tribunal Regional Federal da {$n}ª Região", 'kind' => 'FEDERAL', 'uf' => $uf];
+            $list[] = ['code' => "TRF-$n", 'name' => "Tribunal Regional Federal da {$n}ª Região", 'kind' => 'FEDERAL', 'uf' => $uf];
         }
         foreach (Enums::UFS as $uf) {
             $list[] = ['code' => "JF$uf", 'name' => "Justiça Federal - Seção Judiciária $uf", 'kind' => 'FEDERAL', 'uf' => $uf];
         }
         foreach (self::TRT_UF as $n => $uf) {
-            $list[] = ['code' => "TRT$n", 'name' => "Tribunal Regional do Trabalho da {$n}ª Região", 'kind' => 'TRABALHO', 'uf' => $uf];
+            $list[] = ['code' => "TRT-$n", 'name' => "Tribunal Regional do Trabalho da {$n}ª Região", 'kind' => 'TRABALHO', 'uf' => $uf];
         }
         foreach (Enums::UFS as $uf) {
             $list[] = ['code' => "TRE$uf", 'name' => "Tribunal Regional Eleitoral - $uf", 'kind' => 'ELEITORAL', 'uf' => $uf];
@@ -189,9 +181,6 @@ class GlobalSeeder extends Seeder
             self::createPlans();
         }
 
-        foreach (self::FLAGS as [$key, $description, $enabled]) {
-            FeatureFlag::upsertOne(['key' => $key], ['description' => $description, 'enabledGlobal' => $enabled], ['description' => $description], 'admin');
-        }
         foreach (self::settings() as [$key, $value]) {
             GlobalSetting::upsertOne(['key' => $key], ['value' => $value], [], 'admin');
         }
@@ -206,7 +195,7 @@ class GlobalSeeder extends Seeder
                 continue;
             }
             $plan = Plan::upsertOne(['code' => $p['code']], [
-                'name' => $p['name'], 'audience' => $p['audience'], 'highlightTag' => $p['highlightTag'], 'isPublic' => $p['isPublic'], 'sortOrder' => $i,
+                'name' => $p['name'], 'audience' => $p['audience'], 'isPublic' => $p['isPublic'], 'sortOrder' => $i,
                 'trialDays' => $p['trialDays'], 'maxUsers' => $p['maxUsers'],
                 'monitoredLawsuits' => $p['monitoredLawsuits'], 'publicationNames' => $p['publicationNames'], 'features' => $p['features'],
             ], [], 'admin');

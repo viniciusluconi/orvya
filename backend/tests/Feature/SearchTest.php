@@ -162,7 +162,7 @@ class SearchTest extends TestCase
 
         $code = 'TZ'.strtoupper(self::uid());
         $court = Court::admin()->create(['code' => $code, 'name' => 'Tribunal Sintético', 'kind' => 'JUSTICA_ESTADUAL']);
-        $this->assertSame([['id' => $court->id, 'label' => "$code — Tribunal Sintético", 'sublabel' => 'JUSTICA_ESTADUAL', 'code' => $code]], $client->get("/suggest?type=court&q=$code")->json());
+        $this->assertSame([['id' => $court->id, 'label' => $code, 'sublabel' => 'Tribunal Sintético', 'code' => $code]], $client->get("/suggest?type=court&q=$code")->json());
         $folder = Folder::admin()->create(['tenantId' => $tenantId, 'name' => 'Pasta X', 'number' => '77']);
         $this->assertSame([['id' => $folder->id, 'label' => '77 — Pasta X']], $client->get('/suggest?type=folder&q=Pasta')->json());
         $role = StakeholderRole::admin()->create(['tenantId' => $tenantId, 'name' => 'Assistente '.self::uid()]);

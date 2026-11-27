@@ -216,7 +216,7 @@ class AiAnalysisContext
         $pole = static fn (?string $p) => match ($p) {
             'ACTIVE' => 'polo ativo', 'PASSIVE' => 'polo passivo', 'THIRD' => 'terceiro', default => 'polo não informado',
         };
-        $court = implode(', ', array_filter([$m->courtDivision, $m->courtForum, $m->courtBranch, $courtRow?->name], Js::truthy(...)));
+        $court = implode(', ', array_filter([$m->courtDivision, $m->courtForum, $m->courtBranch, $courtRow?->code], Js::truthy(...)));
         $lines = array_values(array_filter([
             'Título: '.$m->title,
             'Tipo: '.($m->type === 'CASE' ? 'caso (sem processo judicial)' : 'processo judicial').'; situação: '.($m->status === 'CLOSED' ? 'encerrado' : 'ativo'),

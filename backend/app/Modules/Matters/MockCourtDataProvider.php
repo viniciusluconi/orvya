@@ -2,6 +2,7 @@
 
 namespace App\Modules\Matters;
 
+use App\Core\Shared\CourtCodes;
 use App\Core\Shared\Validators;
 use App\Core\Support\Js;
 use Closure;
@@ -82,7 +83,7 @@ class MockCourtDataProvider implements CourtDataProvider
 
         return [
             'cnjNumber' => $d,
-            'courtCode' => $courtCode,
+            'courtCode' => CourtCodes::normalize($courtCode),
             'instance' => 'FIRST',
             'title' => "$active x $passive",
             'actionType' => $action,

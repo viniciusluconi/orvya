@@ -57,7 +57,7 @@ class GlobalSeederTest extends TestCase
         $this->assertCount(220, $courts);
         $this->assertCount(220, array_unique(array_column($courts, 'code')));
         $this->assertSame(220, Court::admin()->count());
-        $this->assertSame(['name' => 'Tribunal Regional do Trabalho da 15ª Região', 'kind' => 'TRABALHO', 'uf' => 'SP'], Court::admin()->where('code', 'TRT15')->first(['name', 'kind', 'uf'])->only(['name', 'kind', 'uf']));
+        $this->assertSame(['name' => 'Tribunal Regional do Trabalho da 15ª Região', 'kind' => 'TRABALHO', 'uf' => 'SP'], Court::admin()->where('code', 'TRT-15')->first(['name', 'kind', 'uf'])->only(['name', 'kind', 'uf']));
         $this->assertNull(Court::admin()->where('code', 'STF')->value('uf'));
     }
 
@@ -89,8 +89,7 @@ class GlobalSeederTest extends TestCase
             'ENTERPRISE' => [true, 20, 3000, 10, 7],
             'INTERNO' => [false, 30, 3000, 15, 10],
         ], $limits);
-        $this->assertSame('MAIS ESCOLHIDO', $plans['PROFISSIONAL']->highlightTag);
-        $this->assertSame(['PROFISSIONAL'], $plans->filter(static fn (Plan $p) => $p->highlightTag !== null)->keys()->all());
+        $this->assertSame([], $plans->filter(static fn (Plan $p) => $p->highlightTag !== null)->keys()->all());
         $this->assertSame('Para advogados autônomos e profissionais que estão começando.', $plans['ESSENCIAL']->audience);
         $site = ['calculations' => true, 'publications' => true, 'lawsuitSearch' => true, 'customerPortal' => true];
         $this->assertEqualsCanonicalizing($site + ['billing' => true, 'financial' => true], $plans['ESSENCIAL']->features);
@@ -110,8 +109,7 @@ class GlobalSeederTest extends TestCase
         $addon = PlanAddon::admin()->sole();
         $this->assertSame([$plans['INTERNO']->id, 'EXTRA_USER', 0, 20, '59.00'], [$addon->planId, $addon->type, $addon->included, $addon->maxQuantity, BillingUtil::fixed2($addon->unitPrice)]);
 
-        $this->assertSame(4, FeatureFlag::admin()->count());
-        $this->assertTrue((bool) FeatureFlag::admin()->where('key', 'workflows')->value('enabledGlobal'));
+        $this->assertSame(0, FeatureFlag::admin()->count());
         $this->assertNull(FeatureFlag::admin()->find('whatsapp'));
 
         $this->assertEqualsCanonicalizing(['reminderDays' => [1, 5], 'suspendAfterDays' => 15, 'cancelAfterDays' => 60], GlobalSetting::admin()->findOrFail('billing.dunning')->value);
@@ -124,7 +122,7 @@ class GlobalSeederTest extends TestCase
     {
         $before = [Court::admin()->count(), StakeholderRole::admin()->whereNull('tenantId')->count(), Holiday::admin()->whereNull('tenantId')->count(), Plan::admin()->count(), PlanPrice::admin()->count(), PlanAddon::admin()->count(), FeatureFlag::admin()->count()];
         (new GlobalSeeder)->run();
-        $this->assertSame([220, 51, 91, 5, 10, 1, 4], $before);
+        $this->assertSame([220, 51, 91, 5, 10, 1, 0], $before);
         $this->assertSame($before, [Court::admin()->count(), StakeholderRole::admin()->whereNull('tenantId')->count(), Holiday::admin()->whereNull('tenantId')->count(), Plan::admin()->count(), PlanPrice::admin()->count(), PlanAddon::admin()->count(), FeatureFlag::admin()->count()]);
     }
 

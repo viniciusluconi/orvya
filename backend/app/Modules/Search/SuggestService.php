@@ -4,6 +4,7 @@ namespace App\Modules\Search;
 
 use App\Core\Context\Ctx;
 use App\Core\Database\Db;
+use App\Core\Shared\CourtCodes;
 use App\Core\Shared\Enums;
 use App\Core\Shared\Matters;
 use App\Core\Shared\Validators;
@@ -136,10 +137,12 @@ class SuggestService
                 $query = Court::admin();
                 if ($term !== '') {
                     $like = self::like($term);
-                    $query->where(static fn ($o) => $o->where('name', 'ilike', $like)->orWhere('code', 'ilike', $like));
+                    // "TRF4" e "trf 4" acham o "TRF-4" do catálogo.
+                    $code = self::like((string) CourtCodes::normalize($term));
+                    $query->where(static fn ($o) => $o->where('name', 'ilike', $like)->orWhere('code', 'ilike', $like)->orWhere('code', 'ilike', $code));
                 }
 
-                return $query->orderBy('code')->limit($limit)->get()->map(static fn (Court $c) => ['id' => $c->id, 'label' => "{$c->code} — {$c->name}", 'sublabel' => $c->kind, 'code' => $c->code])->all();
+                return $query->orderBy('code')->limit($limit)->get()->map(static fn (Court $c) => ['id' => $c->id, 'label' => $c->code, 'sublabel' => $c->name, 'code' => $c->code])->all();
 
             case 'folder':
                 $query = Folder::query();

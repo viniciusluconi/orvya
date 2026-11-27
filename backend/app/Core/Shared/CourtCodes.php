@@ -1,0 +1,101 @@
+<?php
+
+namespace App\Core\Shared;
+
+use Normalizer;
+
+/**
+ * Sigla do tribunal num formato único, em todos os lugares: "TJPR", "TJSC", "STJ", "TRF-4", "TRT-9". Os tribunais
+ * numerados por região (TRF e TRT) levam hífen antes do número; os demais ficam com as letras juntas.
+ *
+ * Lê a sigla de qualquer origem: catálogo, motor de busca ("TRF4", "trf 4", "PUBLIC-COURTS:TJPR_PROJUDI", "TJPR-G2") e
+ * nome por extenso ("Tribunal Regional Federal da 4ª Região", "Tribunal de Justiça do Paraná", "Tribunal de Justiça - PR").
+ * Sigla não reconhecida fica com as letras e números em caixa alta; nome por extenso não reconhecido fica como veio.
+ * Aplicar de novo não muda nada.
+ *
+ * O motor de busca e o DataJud usam a sigla sem hífen ("TRF4"): `external` converte na saída.
+ */
+final class CourtCodes
+{
+    private const STATES = [
+        'acre' => 'AC', 'alagoas' => 'AL', 'amapa' => 'AP', 'amazonas' => 'AM', 'bahia' => 'BA', 'ceara' => 'CE',
+        'distrito federal e territorios' => 'DF', 'distrito federal e dos territorios' => 'DF', 'distrito federal' => 'DF', 'espirito santo' => 'ES', 'goias' => 'GO',
+        'maranhao' => 'MA', 'mato grosso do sul' => 'MS', 'mato grosso' => 'MT', 'minas gerais' => 'MG', 'para' => 'PA',
+        'paraiba' => 'PB', 'parana' => 'PR', 'pernambuco' => 'PE', 'piaui' => 'PI', 'rio de janeiro' => 'RJ',
+        'rio grande do norte' => 'RN', 'rio grande do sul' => 'RS', 'rondonia' => 'RO', 'roraima' => 'RR',
+        'santa catarina' => 'SC', 'sao paulo' => 'SP', 'sergipe' => 'SE', 'tocantins' => 'TO',
+    ];
+
+    private const UFS = [
+        'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS',
+        'RO', 'RR', 'SC', 'SP', 'SE', 'TO',
+    ];
+
+    public static function normalize(?string $value): ?string
+    {
+        $text = trim((string) $value);
+        if ($text === '') {
+            return null;
+        }
+
+        return self::fromName($text) ?? self::fromAcronym($text);
+    }
+
+    /** Sigla como o motor de busca e o DataJud recebem: "TRF-4" → "TRF4". */
+    public static function external(?string $value): ?string
+    {
+        $code = self::normalize($value);
+
+        return $code === null ? null : (string) preg_replace('/^(TRF|TRT)-(\d+)$/D', '$1$2', $code);
+    }
+
+    private static function fromAcronym(string $text): ?string
+    {
+        $upper = mb_strtoupper($text, 'UTF-8');
+        $upper = (string) preg_replace('/^PUBLIC-COURTS:/D', '', $upper);
+        // Sufixo do conector ou do grau consultado: "TJPR_PROJUDI", "TRT9-PJE", "TJPR-G2".
+        $upper = (string) preg_replace('/(?:[_\-\s](?:PJE|EPROC|PROJUDI|ESAJ|SAJ|G1|G2|1G|2G))+$/D', '', $upper);
+        $code = (string) preg_replace('/[^A-Z0-9]/', '', $upper);
+        if ($code === '') {
+            return null;
+        }
+        // Nome por extenso que não é de tribunal conhecido ("Turma Recursal de Cascavel"): fica como veio.
+        if (strlen($code) > 10) {
+            return (string) preg_replace('/\s+/u', ' ', $text);
+        }
+        if (preg_match('/^(TRF|TRT)0*([1-9]\d?)$/D', $code, $m)) {
+            return "{$m[1]}-{$m[2]}";
+        }
+
+        return $code;
+    }
+
+    private static function fromName(string $text): ?string
+    {
+        $key = self::key($text);
+        if (! str_starts_with($key, 'tribunal ')) {
+            return null;
+        }
+        if (preg_match('/^tribunal regional (federal|do trabalho) da (\d{1,2})a? regiao$/', $key, $m)) {
+            return ($m[1] === 'federal' ? 'TRF' : 'TRT').'-'.((int) $m[2]);
+        }
+        if (preg_match('/^tribunal de justica (?:militar )?(?:do estado )?(?:d[aeo] |- )?(.+)$/', $key, $m)) {
+            $place = trim($m[1]);
+            $uf = self::STATES[$place] ?? (in_array(strtoupper($place), self::UFS, true) ? strtoupper($place) : null);
+            if ($uf !== null) {
+                return (str_contains($key, ' militar ') ? 'TJM' : 'TJ').$uf;
+            }
+        }
+
+        return null;
+    }
+
+    /** Minúsculas sem acentos, sem "ª"/"º" e com espaços simples: "Tribunal Regional Federal da 4ª Região" → "... da 4 regiao". */
+    private static function key(string $text): string
+    {
+        $decomposed = Normalizer::normalize(str_replace(['ª', 'º', '°'], '', $text), Normalizer::FORM_D);
+        $plain = (string) preg_replace('/\p{Mn}/u', '', $decomposed === false ? $text : $decomposed);
+
+        return trim((string) preg_replace('/\s+/u', ' ', mb_strtolower($plain, 'UTF-8')));
+    }
+}

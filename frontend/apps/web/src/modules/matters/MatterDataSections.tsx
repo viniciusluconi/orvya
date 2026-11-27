@@ -173,7 +173,7 @@ export function MatterPartiesCard({ matter: m, onEdit }: { matter: MatterDetail;
             <div key={pole ?? 'other'} className="min-w-0 space-y-5">
               {roles.map(([role, parties]) => (
                 <section key={role} className="min-w-0">
-                  <h3 className="mt-0 mb-1.5 text-sm font-normal">
+                  <h3 className="mt-0 mb-1.5 text-sm">
                     {role}
                     {parties.length > PARTIES_PER_ROLE && (
                       <span className="font-normal text-muted-foreground"> ({parties.length})</span>

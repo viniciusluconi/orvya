@@ -5,6 +5,7 @@ namespace App\Modules\Matters;
 use App\Core\Context\Ctx;
 use App\Core\Errors\AppError;
 use App\Core\Services\EngineClient;
+use App\Core\Shared\CourtCodes;
 use App\Core\Support\Js;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
@@ -92,20 +93,20 @@ class EngineCourtDataProvider implements CourtDataProvider
 
     public function searchByCnj(string $cnjNumber, ?string $courtCode = null, ?array $options = null): ?array
     {
-        $response = $this->call('searchByCnj', ['cnj' => $cnjNumber, 'courtCode' => $courtCode], $options);
+        $response = $this->call('searchByCnj', ['cnj' => $cnjNumber, 'courtCode' => CourtCodes::external($courtCode)], $options);
 
-        return is_array($response['result'] ?? null) ? $response['result'] : null;
+        return is_array($response['result'] ?? null) ? self::withCourtCode($response['result']) : null;
     }
 
     public function searchByOab(string $oabNumber, string $oabUf, ?string $courtCode = null, ?Carbon $since = null, ?array $options = null): array
     {
-        $args = ['oabNumber' => $oabNumber, 'uf' => $oabUf, 'courtCode' => $courtCode, 'since' => self::instant($since)];
+        $args = ['oabNumber' => $oabNumber, 'uf' => $oabUf, 'courtCode' => CourtCodes::external($courtCode), 'since' => self::instant($since)];
         if (isset($options['onResults'])) {
             return $this->streamOab($args, $options);
         }
         $response = $this->call('searchByOab', $args, $options, self::OAB_TIMEOUT);
 
-        return is_array($response['result'] ?? null) ? array_values($response['result']) : [];
+        return is_array($response['result'] ?? null) ? self::withCourtCodes($response['result']) : [];
     }
 
     /**
@@ -144,7 +145,7 @@ class EngineCourtDataProvider implements CourtDataProvider
                 throw new AppError(502, 'UPSTREAM_ERROR', 'Falha no serviço de processamento.');
             }
             match ($event['event'] ?? null) {
-                'results' => ($options['onResults'])($event['lawsuits'] ?? []),
+                'results' => ($options['onResults'])(self::withCourtCodes(is_array($event['lawsuits'] ?? null) ? $event['lawsuits'] : [])),
                 'result' => $result = $event['result'] ?? [],
                 'error' => throw self::streamError($event['error'] ?? []),
                 default => null,
@@ -163,7 +164,31 @@ class EngineCourtDataProvider implements CourtDataProvider
         }
         self::assertActive($options);
 
-        return array_values($result);
+        return self::withCourtCodes(is_array($result) ? $result : []);
+    }
+
+    /**
+     * Sigla do tribunal no formato do app ("TRF4" → "TRF-4") antes de o resultado chegar aos processos e monitoramentos.
+     *
+     * @param  array<string, mixed>  $lawsuit
+     * @return array<string, mixed>
+     */
+    private static function withCourtCode(array $lawsuit): array
+    {
+        if (array_key_exists('courtCode', $lawsuit) && is_string($lawsuit['courtCode'])) {
+            $lawsuit['courtCode'] = CourtCodes::normalize($lawsuit['courtCode']);
+        }
+
+        return $lawsuit;
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $lawsuits
+     * @return list<mixed>
+     */
+    private static function withCourtCodes(array $lawsuits): array
+    {
+        return array_map(static fn ($lawsuit) => is_array($lawsuit) ? self::withCourtCode($lawsuit) : $lawsuit, array_values($lawsuits));
     }
 
     private static function httpError(Response $response): AppError
@@ -194,9 +219,9 @@ class EngineCourtDataProvider implements CourtDataProvider
 
     public function fetchMovements(string $cnjNumber, ?string $courtCode = null, ?Carbon $since = null, ?array $options = null): array
     {
-        $response = $this->call('fetchMovements', ['cnj' => $cnjNumber, 'courtCode' => $courtCode, 'since' => self::instant($since)], $options);
+        $response = $this->call('fetchMovements', ['cnj' => $cnjNumber, 'courtCode' => CourtCodes::external($courtCode), 'since' => self::instant($since)], $options);
         if (isset($options['onSnapshot'], $response['snapshot'])) {
-            ($options['onSnapshot'])($response['snapshot']);
+            ($options['onSnapshot'])(is_array($response['snapshot']) ? self::withCourtCode($response['snapshot']) : $response['snapshot']);
         }
 
         return is_array($response['result'] ?? null) ? array_values($response['result']) : [];

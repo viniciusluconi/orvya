@@ -52,7 +52,7 @@ export function MatterDataCard({ matter: m, onEdit }: { matter: MatterDetail; on
     ? [
         ['Número CNJ', m.cnjFormatted ?? 'Não informado'],
         ['Classe', m.actionType],
-        ['Tribunal', m.court ? `${m.court.code} — ${m.court.name}` : null],
+        ['Tribunal', m.court?.code ?? null],
         ['Juízo', formatMatterCourt(m) || null],
         ['Instância', instanceLabel(m.instance) || null],
         ['Segredo de justiça', m.judicialSecrecy ? 'Sim' : null],

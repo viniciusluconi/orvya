@@ -57,9 +57,11 @@ export class PublicationCaptureService {
             async (): Promise<number | null> => {
               const tenant = await this.prisma.admin.tenant.findUnique({
                 where: { id: search.tenantId },
-                select: { status: true, deletedAt: true },
+                select: { status: true, deletedAt: true, subscription: { select: { plan: { select: { features: true } } } } },
               });
               if (!tenant || tenant.deletedAt || !['ACTIVE', 'TRIAL'].includes(tenant.status)) return null;
+              const features = tenant.subscription?.plan.features;
+              if (features && typeof features === 'object' && !Array.isArray(features) && features.publications === false) return null;
               const startedAt = new Date();
               const rows = await this.provider.fetchNew(search, captureSince(search));
               const result = await this.prisma.tx(async (tx) => {

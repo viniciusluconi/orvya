@@ -183,7 +183,7 @@ final class DocxValues
                 'Titulo_processo' => $matter->title,
                 'Tipo_processo' => $matter->type === 'LAWSUIT' ? 'Processo' : 'Caso',
                 'Numero_processo' => Js::truthy($matter->cnjNumber) ? Validators::formatCnj($matter->cnjNumber) : '',
-                'Tribunal_processo' => $court?->name,
+                'Tribunal_processo' => $court?->code,
                 'Juizo_processo' => $matter->courtDivision,
                 'Classe_processo' => $matter->actionType,
                 'Assunto_processo' => $matter->subject,

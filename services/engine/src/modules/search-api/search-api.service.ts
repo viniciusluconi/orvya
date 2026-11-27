@@ -327,13 +327,17 @@ export class SearchApiService {
       distinct: ['tenantId'],
       select: { tenantId: true },
     });
-    const activeOffices = await this.prisma.admin.tenant.findMany({
+    const candidates = await this.prisma.admin.tenant.findMany({
       where: {
         id: { in: offices.map((office) => office.tenantId) },
         status: { in: ['ACTIVE', 'TRIAL'] },
         deletedAt: null,
       },
-      select: { id: true },
+      select: { id: true, subscription: { select: { plan: { select: { features: true } } } } },
+    });
+    const activeOffices = candidates.filter((office) => {
+      const features = office.subscription?.plan.features;
+      return !features || typeof features !== 'object' || Array.isArray(features) || features.lawsuitSearch !== false;
     });
     for (const office of activeOffices) await this.limits.monitoringQuota(office.id);
     const targets = await this.prisma.admin.monitoringTarget.findMany({
