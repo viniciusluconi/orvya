@@ -19,7 +19,7 @@ import { cn } from '@orvya/ui/lib/utils';
 import { ACTIVITY_TYPES } from '@orvya/shared';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@orvya/ui/shadcn/collapsible';
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
 } from '@orvya/ui/shadcn/dropdown-menu';
 import { sidebarNavigationItemClass, useSidebar, SidebarGroup, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem } from '@orvya/ui/shadcn/sidebar';
 import { HeaderSearch, useMobileHeaderSearch } from '@/components/HeaderSearch';
@@ -350,7 +350,6 @@ function Header() {
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup>
-                  <DropdownMenuLabel className="">Trocar escritório</DropdownMenuLabel>
                   {me.memberships.map((m) => (
                     <DropdownMenuItem key={m.tenantId} disabled={m.tenantId === me.tenant?.id} onSelect={() => void switchTenant(m.tenantId)}>
                       {m.tenantId === me.tenant?.id ? <CheckIcon /> : <BriefcaseIcon />}

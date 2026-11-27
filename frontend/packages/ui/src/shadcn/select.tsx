@@ -45,7 +45,8 @@ export function SelectItem({ children, className, ...props }: ComponentProps<typ
       className={cn('relative flex min-h-[30px] cursor-pointer items-center rounded-none py-[5px] pr-8 pl-2.5 text-left text-sm leading-5 outline-none select-none focus:bg-muted focus:text-foreground data-disabled:pointer-events-none data-disabled:opacity-50', className)}
       {...props}>
       <Primitive.ItemText>{children}</Primitive.ItemText>
-      <Primitive.ItemIndicator className="absolute right-2.5"><CheckIcon size="xs" /></Primitive.ItemIndicator>
+      {/* Check da opção escolhida com 10 px (27/11/2026), o mesmo dos itens marcáveis dos menus. */}
+      <Primitive.ItemIndicator className="absolute right-2.5 flex items-center"><CheckIcon className="size-2.5!" /></Primitive.ItemIndicator>
     </Primitive.Item>
   );
 }

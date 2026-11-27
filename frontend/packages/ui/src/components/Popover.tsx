@@ -22,7 +22,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@orvya/ui/shadcn/dropdown-menu';
@@ -165,7 +164,9 @@ export function Popover({
         className={cn(
           LAYER,
           'w-auto min-w-[var(--size-popover-min-w)] max-w-[calc(100vw-var(--space-5))] overflow-auto overscroll-contain p-0',
-          'max-h-[min(var(--size-popover-max-h),70dvh,var(--radix-popover-content-available-height))]',
+          // Calendários (com atalhos e horários) cabem inteiros, sem rolagem: só o espaço livre da tela limita a altura, e o
+          // painel abre para cima quando não cabe embaixo.
+          variant === 'calendar' ? 'max-h-(--radix-popover-content-available-height)' : 'max-h-[min(var(--size-popover-max-h),70dvh,var(--radix-popover-content-available-height))]',
           matchWidth && 'w-(--radix-popover-trigger-width) min-w-(--radix-popover-trigger-width)',
           className,
           variant === 'search' && '[&>[data-slot=command]]:rounded-[inherit]',
@@ -283,13 +284,12 @@ export function Dropdown({
       >
         {items
           .filter((i) => !i.hidden)
+          // Grupos sem título: o início de cada grupo vira uma divisória simples, só entre grupos (nunca no topo, no fim
+          // nem duas seguidas). O nome do grupo fica no rótulo acessível da divisória.
+          .filter((i, idx, list) => !(i.separator || i.group) || (idx > 0 && idx < list.length - 1 && !list[idx - 1].separator && !list[idx - 1].group))
           .map((i, idx) =>
-            i.separator ? (
-              <DropdownMenuSeparator key={idx} />
-            ) : i.group ? (
-              <DropdownMenuLabel key={idx} className="">
-                {i.group}
-              </DropdownMenuLabel>
+            i.separator || i.group ? (
+              <DropdownMenuSeparator key={idx} aria-label={i.group} />
             ) : i.href ? (
               <DropdownMenuItem
                 key={idx}

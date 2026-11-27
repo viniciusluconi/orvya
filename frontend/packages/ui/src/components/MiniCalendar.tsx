@@ -6,7 +6,7 @@ import { DateTimeTextInput } from './DateTimeTextInput';
 import { brToIso, isoToBr, isClockTime, masks } from '../masks';
 import { Input } from '@orvya/ui/shadcn/input';
 import { cn } from '@orvya/ui/lib/utils';
-import { CORNER_COUNTER, Counter } from './Chips';
+import { Badge, CORNER_COUNTER, Counter } from './Chips';
 
 export const CalendarTimeZone = createContext('America/Sao_Paulo');
 const DOW = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
@@ -74,8 +74,10 @@ function CaptionLabel({ children, ...props }: ComponentProps<'span'>) {
 
 /** Calendário mensal (Calendar do shadcn, pt-BR, semana começando no domingo), com atalhos opcionais. */
 export function MiniCalendar({
-  value, onSelect, shortcuts, min, max, size = 'default', counts, showMonthCount = true, onMonthChange,
+  value, onSelect, shortcuts, min, max, size = 'default', counts, showMonthCount = true, onMonthChange, fill,
 }: {
+  /** Ocupa a largura do contêiner, com a grade centralizada (no calendário com horário, mais largo que a grade). */
+  fill?: boolean;
   value: string | null;
   onSelect: (iso: string) => void;
   shortcuts?: { label: string; iso: string | null }[];
@@ -105,10 +107,10 @@ export function MiniCalendar({
   const prefix = `${isoOf(month).slice(0, 7)}-`;
   const total = Object.entries(counts ?? {}).reduce((sum, [iso, count]) => (iso.startsWith(prefix) ? sum + count : sum), 0);
   return (
-    <div className="w-fit max-w-full select-none">
+    <div className={cn('max-w-full select-none', fill ? 'w-full' : 'w-fit')}>
       <CalendarLook.Provider value={{ large, counts, total, showMonthCount }}>
       <Calendar
-        className={large ? '[--cell-size:--spacing(8)] min-[360px]:[--cell-size:--spacing(9)] p-3' : undefined}
+        className={cn(large && '[--cell-size:--spacing(8)] min-[360px]:[--cell-size:--spacing(9)] p-3', fill && 'mx-auto w-fit')}
         classNames={large ? LG_CLASS_NAMES : undefined}
         mode="single"
         locale={ptBR}
@@ -143,9 +145,12 @@ export function MiniCalendar({
       />
       </CalendarLook.Provider>
       {shortcuts && (
-        <div className="flex flex-wrap gap-1 border-t border-border px-2 py-2">
+        // Atalhos no tamanho dos badges (27/11/2026), clicáveis.
+        <div className="flex flex-wrap gap-1.5 border-t border-border px-3 py-2">
           {shortcuts.map(({ label, iso }) => iso && (
-            <Button key={label} type="button" size="xs" variant="secondary" disabled={outsideLimits(iso)} onClick={() => onSelect(iso)}>{label}</Button>
+            <Badge key={label} asChild>
+              <button type="button" disabled={outsideLimits(iso)} onClick={() => onSelect(iso)}>{label}</button>
+            </Badge>
           ))}
         </div>
       )}
@@ -177,8 +182,8 @@ export function DateTimeCalendar({ value, shortcuts, timeFields, onApply, editab
   const setClock = (index: number, value: string) => setTimes(current => current.map((time, i) => i === index ? value : time));
   return (
     <div className="w-fit max-w-full">
-      <MiniCalendar value={validDay} onSelect={setDay} shortcuts={shortcuts} min={min} max={max} />
-      <div className="grid gap-3 border-t border-border p-3">
+      <MiniCalendar fill value={validDay} onSelect={setDay} shortcuts={shortcuts} min={min} max={max} />
+      <div className="grid gap-2 border-t border-border px-3 pt-2.5 pb-2">
         <div className="flex gap-2">
           {timeFields.map((field, index) => (
             <label key={field.label} className="grid min-w-0 flex-1 gap-1 text-sm">

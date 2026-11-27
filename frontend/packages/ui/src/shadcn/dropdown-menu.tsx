@@ -47,7 +47,7 @@ function DropdownMenuContent({
           {...props}
         >
           {/* Menus compactos do Astrea: 5 px acima e abaixo das opções, sem seta, a 4 px do botão; opções de 30 px (5 px acima e abaixo do texto), com
-              texto de 14 px e 10 px de margem lateral, ícones (quando há) de 16 px e divisórias finas a 8 px das bordas. */}
+              texto de 14 px e 10 px de margem lateral, ícones (quando há) de 16 px e divisórias finas a 10 px das bordas, como o texto. */}
           <div className="max-h-[calc(var(--radix-dropdown-menu-content-available-height)-2px)] overflow-auto py-[5px]">
             {children}
           </div>
@@ -113,7 +113,7 @@ function DropdownMenuCheckboxItem({
         data-slot="dropdown-menu-checkbox-item-indicator"
       >
         <DropdownMenuPrimitive.ItemIndicator>
-          <CheckIcon />
+          <CheckIcon className="size-2.5!" />
         </DropdownMenuPrimitive.ItemIndicator>
       </span>
       {children}
@@ -155,7 +155,7 @@ function DropdownMenuRadioItem({
         data-slot="dropdown-menu-radio-item-indicator"
       >
         <DropdownMenuPrimitive.ItemIndicator>
-          <CheckIcon />
+          <CheckIcon className="size-2.5!" />
         </DropdownMenuPrimitive.ItemIndicator>
       </span>
       {children}
@@ -190,7 +190,7 @@ function DropdownMenuSeparator({
   return (
     <DropdownMenuPrimitive.Separator
       data-slot="dropdown-menu-separator"
-      className={cn("mx-2 my-1 h-px bg-divider", className)}
+      className={cn("mx-2.5 my-1 h-px bg-divider", className)}
       {...props}
     />
   )

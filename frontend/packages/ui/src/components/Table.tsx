@@ -297,12 +297,12 @@ export function Table<T>({
                     {c.header}
                     {current ? (
                       sort!.dir === 'asc' ? (
-                        <ArrowUpIcon className="size-4" />
+                        <ArrowUpIcon className="size-[10px]" />
                       ) : (
-                        <ArrowDownIcon className="size-4" />
+                        <ArrowDownIcon className="size-[10px]" />
                       )
                     ) : (
-                      <ArrowDownUp className="size-4 -scale-x-100 text-muted-foreground" />
+                      <ArrowDownUp className="size-[10px] -scale-x-100 text-muted-foreground" />
                     )}
                   </ShadButton>
                 ) : (
