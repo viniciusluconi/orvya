@@ -182,14 +182,16 @@ export default function OfficeTab() {
         </div>
       </div>
       <OfficeAiCreditsCard />
-      <Card title="Manutenção de conta">
+      {/* Na largura de "Dados do escritório": a coluna vazia ocupa o lugar do logotipo e da IA a partir de 1280 px. */}
+      <div className="flex flex-col gap-5 xl:flex-row xl:items-start">
+      <Card wrapperClassName="xl:flex-1" title="Zona de perigo">
         <div className="flex items-center justify-between gap-5 border-b border-border py-3 first:pt-0 last:border-b-0 last:pb-0 max-[900px]:flex-col max-[900px]:items-start [&_p]:mt-0.5 [&_p]:mb-0 [&_p]:text-sm [&_p]:text-muted-foreground">
           <div>
             <div className="text-sm font-normal">Financeiro</div>
             <p>Exclui lançamentos, transferências e faturas. Contas e categorias ficam.</p>
           </div>
           <Button
-            variant="outline"
+            variant="destructive"
             disabled={!o}
             loading={cleanup.isPending && cleanup.variables === 'financial'}
             onClick={async () => {
@@ -218,6 +220,8 @@ export default function OfficeTab() {
           </Button>
         </div>
       </Card>
+      <div aria-hidden className="hidden xl:block xl:w-80 xl:shrink-0" />
+      </div>
       {editOffice && o && <OfficeModal office={o} onClose={() => setEditOffice(false)} />}
     </>
   );

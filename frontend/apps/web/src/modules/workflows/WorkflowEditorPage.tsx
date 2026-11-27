@@ -150,7 +150,7 @@ export default function WorkflowEditorPage() {
   if (!isNew && q.isError) return <ErrorCard error={q.error} onRetry={() => q.refetch()} />;
 
   return (
-    <div className="max-w-[1200px]">
+    <div className="w-full">
       <AdminTabs active="workflows" />
       <PageHeader
         title={isNew ? 'Novo workflow' : 'Editar workflow'}

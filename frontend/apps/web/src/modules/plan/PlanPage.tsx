@@ -221,7 +221,7 @@ export default function PlanPage() {
   // Uso de monitoramento só aparece (dentro de "Sua assinatura") quando passa de 80% do limite.
   const showUsage = monitoredLimit > 0 && monitored / monitoredLimit >= 0.8;
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-7">
+    <div className="w-full space-y-7">
       <AdminTabs active="plan" />
       <PageHeader title="Escolha o seu plano" />
       {(view?.mode === 'SIMULATED' || params.get('simulada') === '1') && (
@@ -302,7 +302,7 @@ export default function PlanPage() {
                   <p className="text-xs text-muted-foreground">
                     Plano {CYCLE_LABEL[current.cycle].toLowerCase()}
                   </p>
-                  <p className="mt-1 text-xl font-normal">{current.plan.name}</p>
+                  <p className="mt-1 text-xl font-semibold">{current.plan.name}</p>
                   {current.isComplimentary && (
                     <p className="mt-1 text-xs text-muted-foreground">Assinatura de cortesia</p>
                   )}
@@ -480,11 +480,6 @@ export default function PlanPage() {
             ]}
           />
         </div>
-        {cycle === 'YEARLY' && (
-          <p className="text-sm text-muted-foreground">
-            O valor por mês é uma referência. A cobrança é feita pelo total anual indicado em cada plano.
-          </p>
-        )}
         {plans.isLoading ? (
           <div className={planCardsGrid}>
             {[0, 1, 2].map((i) => (
