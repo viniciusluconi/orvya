@@ -1,4 +1,0 @@
-Amazon Ember (Dalton Maag para a Amazon), do pacote oficial "Amazon_Typefaces_Complete_Font_Set_Mar2020", sem
-alteração nem conversão. A Amazon é dona da fonte (Amazon Type Library Usage Guidelines, no mesmo pacote: sem
-pagamento, royalties nem atribuição). O uso no Orvya (app, e-mails e PDFs) foi autorizado, segundo o dono do produto,
-em 25/11/2026. Guarde o documento dessa autorização com os registros de licenças do Orvya.

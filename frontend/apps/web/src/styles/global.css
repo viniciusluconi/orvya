@@ -79,23 +79,32 @@
     translate: none;
     pointer-events: auto;
   }
-  /* Quadrados para o fundo do hover ficar redondo; sem espaço entre eles. O ícone fica em 18 px (--icon-sm), a
-     proporção dos botões só de ícone (≈60%) na caixa menor das linhas. */
-  .list-actions button[data-size="icon-sm"] {
-    height: var(--space-8);
-    width: var(--space-8);
+  /* Ações de linha têm a mesma área, inclusive as que ficam fora do grupo de ações ao passar o mouse. */
+  .list-actions, [data-row-action] { --row-action-size: var(--space-8); }
+  .list-actions :is(button,a):is([data-size='xs'], [data-size='sm'], [data-size='lg']) {
+    height: var(--row-action-size);
   }
-  .list-actions button[data-size="icon-sm"] .app-icon {
+  /* Sem espaço entre os botões (27/11/2026): a largura acompanha o ícone (16 ou 18 px); a altura fica com 28 px. */
+  :is([data-row-action], .list-actions [data-size^='icon']) {
+    width: auto;
+    min-width: 0;
+    height: var(--row-action-size);
+    padding: 0;
+  }
+  :is([data-row-action], .list-actions [data-size^='icon']) > .app-icon {
+    width: var(--icon-xs);
+    height: var(--icon-xs);
+  }
+  /* Esses desenhos do pacote têm mais espaço interno. Na caixa de 18 px, o traçado se alinha aos demais de 16 px. */
+  :is([data-row-action], .list-actions [data-size^='icon']) > .app-icon:is([data-symbol='user-edit'], [data-symbol='calendar-alt'], [data-symbol='calendar-plus'], [data-symbol='check'], [data-symbol='ellipsis-v']) {
     width: var(--icon-sm);
     height: var(--icon-sm);
   }
-  /* Telas de toque: alvos na altura dos controles (38 px) e 4 px entre eles, para o dedo não acertar a ação vizinha. */
   @media (pointer: coarse) {
     .list-actions { gap: var(--space-2); }
-    .list-actions button[data-size="icon-sm"] {
-      height: var(--control-h-md);
-      width: var(--control-h-md);
-    }
+    .list-actions, [data-row-action] { --row-action-size: var(--control-h-md); }
+    /* No toque, cada ação mantém a área quadrada de 38 px. */
+    :is([data-row-action], .list-actions [data-size^='icon']) { width: var(--row-action-size); }
   }
 }
 
@@ -220,7 +229,7 @@
 }
 /* Sobre modais e drawers (o Radix desliga os cliques fora da camada aberta), os avisos continuam clicáveis. */
 [data-sonner-toaster] [data-sonner-toast] { pointer-events: auto; box-shadow: none !important; }
-[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-title] { font-weight: 400; }
+[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-title] { font-weight: 300; }
 [data-sonner-toaster] [data-sonner-toast] [data-close-button] { box-shadow: none !important; }
 [data-sonner-toaster] [data-sonner-toast] [data-close-button]:focus-visible { outline: 2px solid currentColor; outline-offset: 0; }
 
@@ -273,7 +282,7 @@
 [data-field-options] [data-slot='command-item'] {
   display: flex; align-items: center; justify-content: flex-start; min-height: 30px; padding: 5px var(--space-control);
   border: 0; border-radius: 0; font-size: var(--text-sm); line-height: 20px; text-align: left;
-  font-weight: normal; cursor: pointer;
+  font-weight: 300; cursor: pointer;
 }
 /* Cadastro permanece a última ação da lista; ativo, ganha o mesmo cinza das demais opções. */
 .field-option[data-field-create][data-active='true'] { outline: none; box-shadow: none; background: var(--muted); }
@@ -353,6 +362,11 @@
   outline: none;
   box-shadow: var(--shadow-floating);
 }
+/* Raio dos painéis flutuantes de opções e navegação. */
+:is([data-floating-panel]:not([data-searchable-select]), [data-slot='navigation-menu-content'],
+    [data-slot='navigation-menu-viewport']) {
+  border-radius: var(--identity-radius-floating);
+}
 /* Opções segmentadas ficam junto à borda do grupo: a linha e o anel claro por dentro, sem corte. */
 .segmented-option:focus-visible {
   outline: none;
@@ -431,9 +445,6 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
    do Button os mantém nestas regras. */
 :is([data-slot='button'], .group\/button, [data-slot='toggle'], [data-slot='toggle-group-item']) { column-gap: 4px; font-size: 0.75rem; font-weight: 500; }
 :is([data-slot='button'], .group\/button)[data-size='inline'] { font-size: inherit; font-weight: inherit; }
-/* Texto dos botões levemente esticado só na altura (6%, desde 26/11/2026), a partir do centro: o botão, a largura do
-   texto e o alinhamento não mudam. O `span` vem do Button (shadcn/button.tsx). */
-[data-slot='button-label'] { display: inline-block; transform: scaleY(1.06); }
 /* Botões com fundo (primário, outline, secundário, filtro e destrutivo) e o "Cancelar" dos modais, como no Astrea: 12 px no
    Medium (500), caixa alta e 0,7 px entre as letras, em todos os tamanhos com texto. Opções que
    marcam um estado dentro de um grupo (página atual, mês escolhido, alternâncias com `aria-pressed`) seguem o texto
@@ -445,6 +456,11 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
   font-weight: 500;
   letter-spacing: 0.04375rem;
   text-transform: uppercase;
+
+  & > [data-slot='button-label'] {
+    display: inline-block;
+    transform: scaleY(1.11);
+  }
 }
 /* Rodapé dos modais, das gavetas e das confirmações (desde 26/11/2026): todos os botões só em texto, sem fundo, com a
    mesma tipografia dos botões com fundo (12 px no Medium, caixa alta e 0,7 px entre as letras, regra acima), como o
@@ -482,16 +498,52 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
   color: color-mix(in oklch, var(--identity-danger), var(--background) 25%);
   opacity: 1;
 }
-/* Itens do menu lateral (e do menu secundário) em 400 de verdade, com o arquivo Regular da família própria do menu
-   (styles/fonts/amazon-ember.css); no resto do app o 400 desenha com a Light. */
-:is(.sidebar-nav-item, [data-slot='sidebar-menu-button'], [data-slot='sidebar-menu-sub-button']) {
-  font-family: 'Amazon Ember Menu', var(--font-sans);
+/* A navegação lateral usa Ubuntu Regular inclusive no item ativo e durante o hover. */
+:is(.sidebar-nav-item, [data-slot='sidebar-menu-button'], [data-slot='sidebar-menu-sub-button']) { font-weight: 400; }
+
+/* A caixa mantém o alinhamento do rótulo. A escala do desenho compensa as margens e o peso de cada SVG. */
+.sidebar-nav-item[data-sidebar='menu-button'] > .app-icon:first-child {
+  width: var(--sidebar-icon-size, var(--icon-md));
+  height: var(--sidebar-icon-size, var(--icon-md));
+
+  &:is([data-symbol='cog'], [data-symbol='user-headset']) { --sidebar-icon-scale: .8; }
+  &:is([data-symbol='binoculars'], [data-symbol='bullseye-pointer'], [data-symbol='inbox'], [data-symbol='layer-group']) {
+    --sidebar-icon-scale: .83;
+  }
+  &:is([data-symbol='building'], [data-symbol='calculator'], [data-symbol='file-alt'], [data-symbol='plug'], [data-symbol='receipt']) {
+    --sidebar-icon-scale: .85;
+  }
+  &:is([data-symbol='arrow-left'], [data-symbol='calendar-alt'], [data-symbol='dollar-sign'], [data-symbol='th-large']) {
+    --sidebar-icon-scale: .94;
+  }
+  /* Contatos: desenho de 17 × 17 px (85% da caixa de 20 px; 17/24 da de 24 px no menu recolhido). */
+  &[data-symbol='user'] { --sidebar-icon-scale: .85; }
+  [data-slot='sidebar'][data-collapsible='icon'] &[data-symbol='user'] { --sidebar-icon-scale: calc(17 / 24); }
+  &[data-symbol='file-signature'] { --sidebar-icon-scale: 1; }
+
+  > svg {
+    --icon-inset-total: 0px;
+    scale: var(--sidebar-icon-scale, .88);
+  }
 }
-/* Cabeçalhos de listas e tabelas, como no Astrea: Amazon Ember de 12 px em semibold (600), caixa alta e Grafite,
+[data-slot='sidebar'][data-collapsible='icon'] { --sidebar-icon-size: var(--icon-lg); }
+
+.activity-title {
+  color: var(--primary-text);
+  font-weight: 300;
+}
+:is([data-slot='dialog-content'], [data-slot='drawer-content']) .activity-title {
+  color: var(--foreground);
+}
+:is(a, button).activity-title:is(:hover, :focus-visible),
+:is(a, button):is(:hover, :focus-visible) .activity-title {
+  text-decoration-line: underline;
+}
+/* Cabeçalhos de listas e tabelas com peso 500, caixa alta e Grafite,
    inclusive nas colunas ordenáveis (botões fantasma). */
-[data-slot='table-head'] :is([data-slot='button'], button) { font-family: var(--font-sans); font-weight: 600; }
-/* Listas do Astrea, em todo o app: no computador, a tabela (Table e TableSurface) fica num quadro com a borda das
-   superfícies e o raio de 8 px, também dentro de cartões, painéis, modais e gavetas (a rolagem horizontal do contêiner
+[data-slot='table-head'] :is([data-slot='button'], button) { font-family: var(--font-sans); font-weight: 500; }
+/* Listas do Astrea, em todo o app: no computador, a tabela (Table e TableSurface) fica num quadro com a borda e o raio das
+   superfícies, também dentro de cartões, painéis, modais e gavetas (a rolagem horizontal do contêiner
    recorta o hover das linhas nos cantos). Abaixo de 1024 px as linhas da Table viram cartões próprios. */
 @media (min-width: 1024px) {
   [data-slot='data-table'] > [data-slot='table-container'],

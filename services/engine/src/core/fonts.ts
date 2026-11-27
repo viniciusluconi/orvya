@@ -1,51 +1,46 @@
 import { join } from 'node:path';
 import PDFDocument from 'pdfkit';
 
-/** Faces da Amazon Ember registradas no documento, pelo nome usado em `doc.font()`. */
+/** Faces da Ubuntu registradas no documento, pelo nome usado em `doc.font()`. */
 export interface BrandFaces {
   regular: string;
   italic: string;
-  semibold: string;
-  semiboldItalic: string;
+  medium: string;
+  mediumItalic: string;
   heading: string;
 }
 
-/**
- * Amazon Ember, a fonte única da identidade visual, em public/fonts (TrueType oficiais do pacote da Amazon, sem
- * alteração; uso autorizado segundo o dono do produto, nota em AmazonEmber-LEIA.txt; fsType 0, que permite embutir):
- * Light 300 (o regular da identidade) no texto e nos títulos, Bold 700 nos destaques e cabeçalhos de tabela (o pacote
- * não tem a SemiBold em TrueType) e as itálicas dos dois pesos, lidos direto pelo PDFKit e embutidos em subconjunto.
- */
+/** Ubuntu Light para texto e títulos, com Ubuntu Medium para ênfase e cabeçalhos de tabela. */
 const FILES = {
-  regular: 'AmazonEmber_Lt.ttf',
-  italic: 'AmazonEmber_LtIt.ttf',
-  semibold: 'AmazonEmber_Bd.ttf',
-  semiboldItalic: 'AmazonEmber_BdIt.ttf',
+  regular: 'Ubuntu-Light.ttf',
+  italic: 'Ubuntu-LightItalic.ttf',
+  medium: 'Ubuntu-Medium.ttf',
+  mediumItalic: 'Ubuntu-MediumItalic.ttf',
 } as const;
 
 /**
- * Reserva só para o que a Amazon Ember não desenha (como o ○): o trecho sai na Roboto do mesmo peso e estilo
+ * Reserva só para o que a Ubuntu não desenha (como o ○): o trecho sai na Roboto do mesmo peso e estilo
  * (licença OFL em Roboto-OFL.txt), no meio da mesma linha.
  */
 const FALLBACK_FILES: Record<keyof typeof FILES, string> = {
   regular: 'Roboto-Regular.ttf',
   italic: 'Roboto-Italic.ttf',
-  semibold: 'Roboto-SemiBold.ttf',
-  semiboldItalic: 'Roboto-SemiBoldItalic.ttf',
+  medium: 'Roboto-Medium.ttf',
+  mediumItalic: 'Roboto-MediumItalic.ttf',
 };
 
 const FACES = {
-  regular: 'AmazonEmber-Light',
-  italic: 'AmazonEmber-LightItalic',
-  semibold: 'AmazonEmber-Bold',
-  semiboldItalic: 'AmazonEmber-BoldItalic',
+  regular: 'Ubuntu-Light',
+  italic: 'Ubuntu-LightItalic',
+  medium: 'Ubuntu-Medium',
+  mediumItalic: 'Ubuntu-MediumItalic',
 } as const;
 
 const FALLBACK_FACES: Record<string, string> = {
   [FACES.regular]: 'Roboto-Regular',
   [FACES.italic]: 'Roboto-Italic',
-  [FACES.semibold]: 'Roboto-SemiBold',
-  [FACES.semiboldItalic]: 'Roboto-SemiBoldItalic',
+  [FACES.medium]: 'Roboto-Medium',
+  [FACES.mediumItalic]: 'Roboto-MediumItalic',
 };
 
 /**
@@ -62,7 +57,7 @@ export const fontPath = (face: keyof typeof FILES) => join(FONT_DIR, FILES[face]
 export const fallbackFontPath = (face: keyof typeof FILES) => join(FONT_DIR, FALLBACK_FILES[face]);
 
 /** Nome da fonte indicado nos DOCX e nas planilhas XLSX (onde não estiver instalada, o editor usa a de substituição). */
-export const FONT_NAME = 'Amazon Ember';
+export const FONT_NAME = 'Ubuntu Light';
 
 interface FontkitFont {
   hasGlyphForCodePoint(codePoint: number): boolean;
@@ -73,8 +68,8 @@ type Doc = PDFKit.PDFDocument & { _font?: { font?: FontkitFont; lineGap: number 
 const aliased = new WeakSet<object>();
 
 /**
- * Prepara a face da Amazon Ember carregada, em memória (o arquivo da fonte não muda): sem o espaço entre linhas do hhea, como
- * no app (`line-gap-override: 0%`, styles/fonts/amazon-ember.css), e com os ALIASES no mapa de caracteres.
+ * Prepara a face da Ubuntu carregada, em memória (o arquivo da fonte não muda): sem o espaço entre linhas do hhea, como
+ * no app (`line-gap-override: 0%`, styles/fonts/ubuntu.css), e com os ALIASES no mapa de caracteres.
  */
 function prepareFace(doc: Doc) {
   const embedded = doc._font;
@@ -86,7 +81,7 @@ function prepareFace(doc: Doc) {
   cmap.lookup = (codePoint, variationSelector) => lookup(codePoint, variationSelector) || (ALIASES[codePoint] ? lookup(ALIASES[codePoint], variationSelector) : 0);
 }
 
-/** Divide o texto em trechos da Amazon Ember e da reserva, pelo que a fonte atual desenha. */
+/** Divide o texto em trechos da Ubuntu e da reserva, pelo que a fonte atual desenha. */
 function splitByCoverage(text: string, font: FontkitFont): { text: string; fallback: boolean }[] {
   const parts: { text: string; fallback: boolean }[] = [];
   for (const char of text) {
@@ -100,8 +95,8 @@ function splitByCoverage(text: string, font: FontkitFont): { text: string; fallb
 }
 
 /**
- * Faz o documento trocar para a reserva só nos caracteres que a Amazon Ember não tem, em `text()` e `widthOfString()`: o
- * trecho sem cobertura sai na Roboto do mesmo peso e o resto continua na Amazon Ember, na mesma linha (`continued`).
+ * Faz o documento trocar para a reserva só nos caracteres que a Ubuntu não tem, em `text()` e `widthOfString()`: o
+ * trecho sem cobertura sai na Roboto do mesmo peso e o resto continua na Ubuntu, na mesma linha (`continued`).
  */
 function withFallback(doc: Doc) {
   const font = doc.font.bind(doc);
@@ -149,7 +144,7 @@ function withFallback(doc: Doc) {
   }) as typeof doc.widthOfString;
 }
 
-/** Registra a Amazon Ember (e a reserva) no documento; sem os arquivos, o PDFKit falha em vez de trocar de fonte. */
+/** Registra a Ubuntu (e a reserva) no documento; sem os arquivos, o PDFKit falha em vez de trocar de fonte. */
 export function brandFonts(doc: PDFKit.PDFDocument): BrandFaces {
   for (const face of Object.keys(FILES) as (keyof typeof FILES)[]) {
     doc.registerFont(FACES[face], fontPath(face));
@@ -157,10 +152,10 @@ export function brandFonts(doc: PDFKit.PDFDocument): BrandFaces {
   }
   withFallback(doc as Doc);
   doc.font(FACES.regular);
-  return { regular: FACES.regular, italic: FACES.italic, semibold: FACES.semibold, semiboldItalic: FACES.semiboldItalic, heading: FACES.regular };
+  return { regular: FACES.regular, italic: FACES.italic, medium: FACES.medium, mediumItalic: FACES.mediumItalic, heading: FACES.regular };
 }
 
-/** Gera um PDF com o PDFKit tendo a Amazon Ember como fonte padrão do documento e devolve o arquivo pronto. */
+/** Gera um PDF com o PDFKit tendo a Ubuntu como fonte padrão do documento e devolve o arquivo pronto. */
 export function brandPdf(options: PDFKit.PDFDocumentOptions, draw: (doc: PDFKit.PDFDocument, F: BrandFaces) => void): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ ...options, font: fontPath('regular') });

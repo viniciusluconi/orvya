@@ -22,20 +22,20 @@ export interface ReceiptLine {
 const TEXT = '#1F1F1F';
 const MUTED = '#737373';
 
-/** Comprovante em PDF gerado pelo Orvya com os dados da movimentação na Efí, em Amazon Ember. */
+/** Comprovante em PDF gerado pelo Orvya com os dados da movimentação na Efí, em Ubuntu. */
 export function efiReceipt(l: ReceiptLine, officeName: string | null, accountName: string): Promise<Buffer> {
   return brandPdf({ size: [420, 595], margins: { top: 40, bottom: 0, left: 32, right: 32 }, info: { Title: 'Comprovante', Producer: 'Orvya' } }, (doc, F) => {
     const width = 420 - 64;
     doc.fillColor(TEXT).font(F.heading).fontSize(18).text('Comprovante', 32, 40, { width });
     doc.font(F.regular).fontSize(11).text(`${l.sourceLabel}${l.statusLabel ? ` – ${l.statusLabel}` : ''}`, { width });
     doc.moveDown(1.2);
-    doc.font(F.semibold).fontSize(22).text(formatBRL(Number(l.amount)), { width, features: ['tnum'] });
+    doc.font(F.medium).fontSize(22).text(formatBRL(Number(l.amount)), { width, features: ['tnum'] });
     const when = l.dateOnly ? l.date.split('-').reverse().join('/') : new Date(new Date(l.occurredAt).getTime() - 3 * 3600_000).toISOString().slice(0, 16).replace('T', ' ').replace(/^(\d{4})-(\d{2})-(\d{2})/, '$3/$2/$1');
     doc.font(F.regular).fontSize(10).text(when, { width, features: ['tnum'] });
     doc.moveDown(1.4);
     const row = (label: string, value: string | null) => {
       if (!value) return;
-      doc.fillColor(TEXT).font(F.semibold).fontSize(8).text(label, { width });
+      doc.fillColor(TEXT).font(F.medium).fontSize(8).text(label, { width });
       doc.moveDown(0.2);
       doc.font(F.regular).fontSize(10).text(value, { width });
       doc.moveDown(0.7);

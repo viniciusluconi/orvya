@@ -20,21 +20,21 @@ function embeddedFonts(pdf: Buffer): string[] {
   return [...new Set(names)].sort();
 }
 
-/** Só a Amazon Ember (nomes PostScript dos arquivos oficiais), e a Roboto do mesmo peso apenas onde houver um sinal
- * que a Ember não desenha (como o ○). */
-const onlyEmber = (fonts: string[], fallback = false) => {
+/** Só a Ubuntu (nomes PostScript dos arquivos oficiais), e a Roboto do mesmo peso apenas onde houver um sinal
+ * que a Ubuntu não desenha (como o ○). */
+const onlyUbuntu = (fonts: string[], fallback = false) => {
   expect(fonts.length).toBeGreaterThan(0);
-  const allowed = fallback ? /^(AmazonEmber-(Light|LightItalic|Bold|BoldItalic)|Roboto-(Regular|Italic|SemiBold|SemiBoldItalic))$/ : /^AmazonEmber-(Light|LightItalic|Bold|BoldItalic)$/;
+  const allowed = fallback ? /^(Ubuntu-(Light|LightItalic|Medium|MediumItalic)|Roboto-(Regular|Italic|Medium|MediumItalic))$/ : /^Ubuntu-(Light|LightItalic|Medium|MediumItalic)$/;
   for (const font of fonts) expect(font).toMatch(allowed);
 };
 
-it('relatórios, cálculos, documentos, comprovantes e boletos simulados só embutem a Amazon Ember', async () => {
-  onlyEmber(embeddedFonts(await buildPdf({ title: 'Relatório', subtitle: 'Período', office: 'Escritório', blocks: [
+it('relatórios, cálculos, documentos, comprovantes e boletos simulados só embutem a Ubuntu', async () => {
+  onlyUbuntu(embeddedFonts(await buildPdf({ title: 'Relatório', subtitle: 'Período', office: 'Escritório', blocks: [
     { kind: 'heading', text: 'Seção' }, { kind: 'text', text: 'Conteúdo com acentuação: ação, é, ç.' },
     { kind: 'fields', items: [['Campo', 'Valor']] },
     { kind: 'table', columns: [{ header: 'Nome', width: 2 }, { header: 'Valor', width: 1, align: 'right' }], rows: [['Ana', 'R$ 10,00']] },
   ] })));
-  onlyEmber(embeddedFonts(await renderCalculationPdf({
+  onlyUbuntu(embeddedFonts(await renderCalculationPdf({
     title: 'Planilha de débitos', description: 'Descrição', headerLines: ['Índice: IPCA-E'],
     columns: [{ key: 'description', label: 'Descrição', numeric: false }, { key: 'total', label: 'Total', numeric: true }],
     rows: [{ seq: 1, isFuture: false, isPayment: false, cells: { description: 'Parcela', total: '-R$ 10,00' }, memo: [] }],
@@ -42,22 +42,22 @@ it('relatórios, cálculos, documentos, comprovantes e boletos simulados só emb
   }, 'Ana')));
   const html = '<h1>Contrato</h1><p><strong>Negrito</strong>, <em>itálico</em> e <strong><em>os dois</em></strong>.</p><ul><li>Item</li></ul>';
   const document = embeddedFonts(await htmlToPdf(html, 'Contrato'));
-  onlyEmber(document);
-  expect(document).toEqual(['AmazonEmber-Bold', 'AmazonEmber-BoldItalic', 'AmazonEmber-Light', 'AmazonEmber-LightItalic']);
-  onlyEmber(embeddedFonts(await efiReceipt({
+  onlyUbuntu(document);
+  expect(document).toEqual(['Ubuntu-Light', 'Ubuntu-LightItalic', 'Ubuntu-Medium', 'Ubuntu-MediumItalic']);
+  onlyUbuntu(embeddedFonts(await efiReceipt({
     sourceLabel: 'Pix', statusLabel: 'Concluído', amount: '125.50', dateOnly: true, date: '2026-11-20', occurredAt: '2026-11-20T12:00:00Z',
     direction: 'IN', counterpartName: 'João da Conceição', counterpartDoc: '000.000.000-00', counterpartBank: 'Banco', description: 'Honorários',
     endToEndId: 'E123', txid: 'tx1', chargeId: '42',
   }, 'Escritório', 'Conta principal')));
   const { pdf } = await mergeBoletos([{ id: 'c1', simulated: { payment: { id: 'pay_1', value: 99.9, dueDate: '2026-12-01', description: 'Mensalidade' }, customer: 'Cliente', line: '00190.00009 01234.567891 23456.789012 3 12340000009990' } }]);
   expect((await PDFDocument.load(pdf)).getPageCount()).toBe(1);
-  onlyEmber(embeddedFonts(pdf));
+  onlyUbuntu(embeddedFonts(pdf));
 });
 
-it('as quatro faces da Amazon Ember têm os sinais usados nos PDFs, com o espaço não separável e o hífen sem reserva', () => {
+it('as quatro faces da Ubuntu têm os sinais usados nos PDFs, com o espaço não separável e o hífen sem reserva', () => {
   const doc = new PDFKitDocument({ font: fontPath('regular') });
   const F = brandFonts(doc);
-  for (const face of [F.regular, F.italic, F.semibold, F.semiboldItalic]) {
+  for (const face of [F.regular, F.italic, F.medium, F.mediumItalic]) {
     // `_font.font` é a fonte do fontkit que o PDFKit carregou para a face atual.
     const { font } = (doc.font(face) as unknown as { _font: { font: { hasGlyphForCodePoint: (cp: number) => boolean } } })._font;
     expect([...'§–—…•›−ºª\u00a0\u202f\u2011'].filter((ch) => !font.hasGlyphForCodePoint(ch.codePointAt(0) ?? 0)), face).toEqual([]);
@@ -65,21 +65,21 @@ it('as quatro faces da Amazon Ember têm os sinais usados nos PDFs, com o espaç
   doc.end();
 });
 
-it('º e ª saem na própria Amazon Ember e o ○ sai na Roboto do mesmo peso, no meio do texto', async () => {
-  onlyEmber(embeddedFonts(await buildPdf({ title: 'Processo nº 1', blocks: [
+it('º e ª saem na própria Ubuntu e o ○ sai na Roboto do mesmo peso, no meio do texto', async () => {
+  onlyUbuntu(embeddedFonts(await buildPdf({ title: 'Processo nº 1', blocks: [
     { kind: 'text', text: '1ª Vara Cível e 2º Juizado' },
     { kind: 'table', columns: [{ header: 'Juízo', width: 1 }], rows: [['3ª Vara']] },
   ] })));
   const fonts = embeddedFonts(await buildPdf({ title: 'Prazo', blocks: [{ kind: 'text', text: '○ Prazo em aberto' }] }));
-  onlyEmber(fonts, true);
-  expect(fonts).toEqual(expect.arrayContaining(['AmazonEmber-Light', 'Roboto-Regular']));
-  expect(fonts).not.toContain('Roboto-SemiBold');
+  onlyUbuntu(fonts, true);
+  expect(fonts).toEqual(expect.arrayContaining(['Ubuntu-Light', 'Roboto-Regular']));
+  expect(fonts).not.toContain('Roboto-Medium');
 });
 
-it('o DOCX exportado usa a Amazon Ember como fonte padrão', async () => {
+it('o DOCX exportado usa a Ubuntu como fonte padrão', async () => {
   const docx = await htmlToDocx('<p>Texto</p>', 'Documento');
   const PizZip = (await import('pizzip')).default;
   const styles = new PizZip(docx).file('word/styles.xml')?.asText() ?? '';
-  expect(styles).toContain('w:ascii="Amazon Ember"');
+  expect(styles).toContain('w:ascii="Ubuntu Light"');
   expect(styles).not.toMatch(/Calibri|Arial|Helvetica|Times|Source Sans|Akzidenz/);
 });

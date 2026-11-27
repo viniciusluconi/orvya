@@ -1,4 +1,4 @@
-/* Preset shadcn b1ZzrZtU8 com os ícones do Fluent UI System Icons (Microsoft) e a identidade visual Orvya v1.0 na Amazon Ember. */
+/* Preset shadcn com a tipografia Ubuntu e os ícones Font Awesome Pro Regular. */
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/preflight.css' layer(base);
@@ -6,11 +6,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@orvya/tokens/identity.css";
-/*
- * Amazon Ember em tudo (app, Portal do Cliente e Super Admin): regular em 300 (o 400 desenha com o Light) no corpo e nos títulos, 500 nas legendas, 600 nos
- * destaques, números grandes, cabeçalhos e botões, 700 no texto dos botões com fundo, e as itálicas. Servida pelo próprio app (CSP font-src 'self').
- */
-@import "./fonts/amazon-ember.css";
+@import "./fonts/ubuntu.css";
 
 @import "../../../../packages/ui/icons.css" layer(components);
 @import "../../../../packages/ui/illustrations.css" layer(components);
@@ -26,6 +22,8 @@
  * 950), verde, âmbar e vermelho dos status. Os azuis (blue, sky, cyan) seguem a escala primária no bloco inline.
  */
 @theme {
+  --font-weight-normal: 300;
+  --font-weight-semibold: 500;
   --color-neutral-50: var(--identity-neutral-50);
   --color-neutral-100: var(--identity-neutral-100);
   --color-neutral-200: var(--identity-neutral-200);
@@ -383,9 +381,7 @@
 
 @theme inline {
   --font-sans: var(--identity-font-family);
-  /* Títulos, destaques e números grandes: a mesma Amazon Ember, com o espaçamento da escala de títulos. */
   --font-heading: var(--identity-font-family-heading);
-  /* Códigos, chaves e registros (<code>, <pre>, font-mono) também na Amazon Ember: nenhuma fonte do sistema. */
   --font-mono: var(--identity-font-family);
   --font-serif: var(--identity-font-family);
   --radius-xs: var(--identity-radius-badge);
@@ -521,13 +517,15 @@
   body {
     @apply bg-background text-foreground;
   }
-  /* Amazon Ember em textos, interface e dados, com algarismos tabulares (valores, datas e números de processo alinhados). */
   html {
-    @apply font-sans;
+    @apply font-sans font-normal;
     font-variant-numeric: tabular-nums;
   }
-  :where(h1, h2, h3, h4, h5, h6, [role='heading'], legend) {
-    font-weight: 400;
+  h1, h2, h3, h4, h5, h6, [role='heading'] {
+    font-weight: 500;
+  }
+  :where(legend) {
+    font-weight: 300;
   }
   /* Títulos e destaques (classe font-heading), com o espaçamento de -1% da escala tipográfica da marca. */
   :where(.font-heading) {
@@ -542,9 +540,9 @@
   input[type='search']::-webkit-search-decoration {
     appearance: none;
   }
-  /* Destaques tipográficos e cabeçalhos de tabela usam peso 600. */
+  /* Destaques tipográficos e cabeçalhos de tabela usam peso 500. */
   b, strong, th {
-    font-weight: 600;
+    font-weight: 500;
   }
   /* Tailwind v4 deixa botões com o cursor padrão; elementos clicáveis voltam a mostrar a mãozinha. Utilitários (cursor-grab, disabled:cursor-not-allowed) continuam prevalecendo. */
   :is(button, select, summary, label[for], [role='button'], [role='tab'], [role='option'], [role='menuitem'], [role='menuitemcheckbox'], [role='menuitemradio'], [role='switch'], [role='checkbox'], [role='radio'], input:is([type='checkbox'], [type='radio'], [type='file'], [type='color'], [type='range'])):not(:disabled, [aria-disabled='true'], [data-disabled]) {

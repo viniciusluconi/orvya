@@ -1,7 +1,0 @@
-/*
- * Inter Tight (The Inter Project Authors, SIL Open Font License 1.1, texto em InterTight-OFL.txt), só no texto do botão
- * "Começar agora" do cadastro (.public-signup-cta, layouts/PublicLayout.css). Servida pelo próprio app (CSP font-src
- * 'self'), com o arquivo do pacote @fontsource/inter-tight 5.3.0 sem alteração: o SemiBold (600) no subconjunto latino,
- * que cobre os acentos do português. O navegador só baixa o arquivo nas telas que usam a família.
- */
-@font-face { font-family: 'Inter Tight'; src: url('./inter-tight-latin-600-normal.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: swap; }

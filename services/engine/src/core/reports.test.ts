@@ -12,10 +12,10 @@ it('mantém ficha e rodapé em uma única página, sem folha extra', async () =>
   expect(pdf.getPageCount()).toBe(1);
 });
 
-it('pagina fichas sem criar folhas extras para os rodapés', async () => {
-  const pdf = await PDFDocument.load(await buildPdf({ title: 'Atividades', office: 'Escritório de teste', subtitle: 'Período: 01/11/2026 a 30/11/2026', blocks: Array.from({ length: 28 }, () => record) }));
-  // Roboto: 6 fichas na primeira página e 7 nas seguintes (28 = 6 + 7 + 7 + 7 + 1), nenhuma folha só com o rodapé.
-  expect(pdf.getPageCount()).toBe(5);
+it.each([[28, 4], [33, 5]])('pagina %i fichas sem criar folhas extras para os rodapés', async (records, pages) => {
+  const pdf = await PDFDocument.load(await buildPdf({ title: 'Atividades', office: 'Escritório de teste', subtitle: 'Período: 01/11/2026 a 30/11/2026', blocks: Array.from({ length: records }, () => record) }));
+  // Com as métricas atuais da Ubuntu, 28 fichas cabem em 4 páginas e 33 exigem uma quinta.
+  expect(pdf.getPageCount()).toBe(pages);
 });
 
 it('não cria uma folha de rodapé nos relatórios existentes', async () => {

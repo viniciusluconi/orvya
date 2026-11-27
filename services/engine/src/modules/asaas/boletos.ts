@@ -16,7 +16,7 @@ export type BoletoItem = { id: string; pdf: Uint8Array } | { id: string; simulat
 const TEXT = '#1A1A1A';
 const BORDER = '#999999';
 
-/** Folha A4 do boleto simulado, em Amazon Ember (gerada à parte e copiada para o arquivo reunido). */
+/** Folha A4 do boleto simulado, em Ubuntu (gerada à parte e copiada para o arquivo reunido). */
 export function simulatedSlip(p: SimulatedSlip['payment'], customer: string, line: string): Promise<Buffer> {
   return brandPdf({ size: [595, 842], margin: 48, info: { Title: 'Boleto simulado', Producer: 'Orvya' } }, (doc, F) => {
     const width = 499;
@@ -27,7 +27,7 @@ export function simulatedSlip(p: SimulatedSlip['payment'], customer: string, lin
     at(`Valor: ${formatBRL(p.value)}`, 720, 11, F.regular);
     at(`Vencimento: ${p.dueDate.split('-').reverse().join('/')}`, 700, 11, F.regular);
     if (p.description) at(`Descrição: ${p.description.slice(0, 90)}`, 680, 11, F.regular);
-    at('Linha digitável:', 640, 11, F.semibold);
+    at('Linha digitável:', 640, 11, F.medium);
     at(line, 622, 10, F.regular);
     doc.rect(48, 842 - 600, width, 40).lineWidth(1).strokeColor(BORDER).stroke();
     at(`Cobrança ${p.id}`, 576, 9, F.regular, 56);

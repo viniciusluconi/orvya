@@ -1,5 +1,5 @@
 /*
- * Mural das telas de acesso no tema claro e na tipografia do app: coluna no cinza claro dos itens (--muted, #F3F3F3), sem
+ * Mural das telas de acesso no tema claro e na tipografia do app: coluna no cinza claro dos itens (--muted), sem
  * linha à esquerda e com 4 px nas laterais, com cartões brancos (data, categoria, título e prévia) do tamanho do conteúdo,
  * o hover no cinza dos itens e a gaveta de leitura do app. O filtro por categoria fica só no histórico.
  */
@@ -16,7 +16,7 @@
   padding-inline: var(--space-2);
   background: var(--muted);
 }
-.public-news-heading { margin: 0; padding: var(--space-7); font-size: var(--text-lg); font-weight: 400; }
+.public-news-heading { margin: 0; padding: var(--space-7); font-size: var(--text-lg); }
 .public-news-list { display: grid; gap: var(--space-2); margin: var(--space-2) 0 0; padding: 0; list-style: none; }
 .public-news-card {
   position: relative;
@@ -32,10 +32,10 @@
   display: block;
   color: var(--primary-text);
   font-size: var(--text-xs);
-  font-weight: 600;
+  font-weight: 500;
 }
 .public-news-card h3 { margin: 0; font-size: var(--text-sm); }
-.public-news-card .public-news-open { color: inherit; font-weight: 600; }
+.public-news-card .public-news-open { color: inherit; font-weight: 500; }
 .public-news-open::after { content: ''; position: absolute; inset: 0; }
 .public-news-card:has(.public-news-open:focus-visible) { outline: 2px solid var(--focus-outline); outline-offset: -2px; }
 .public-news-card .public-news-open:focus-visible { outline: none; }
@@ -51,10 +51,14 @@
 .public-news-more { width: 100%; margin-top: var(--space-2); }
 .public-news-story { display: grid; gap: var(--space-4); }
 .public-news-story p { margin: 0; white-space: pre-wrap; }
-.public-news-story h3 { margin: var(--space-3) 0 0; font-weight: 600; }
+.public-news-story h3 { margin: var(--space-3) 0 0; font-weight: 500; }
 .public-news-story ul { margin: 0; padding-inline-start: var(--space-6); list-style: disc; }
 .public-news-story li + li { margin-top: var(--space-2); }
-@media (hover: hover) { .public-news-card:hover { background: var(--news-hover); } }
+@media (hover: hover) {
+  .public-news-card:hover { background: var(--news-hover); }
+  /* Texto secundário sobre Bruma; Grafite fica reservado à superfície clara sem hover. */
+  .public-news-card:hover .public-news-preview { color: var(--secondary-foreground); }
+}
 @media (min-width: 60rem) {
   .public-news {
     position: sticky;

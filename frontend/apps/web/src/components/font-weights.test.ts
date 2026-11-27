@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-/**
- * Escala de pesos da identidade visual (docs/identidade-visual): 400 no corpo, nos títulos, nos links e nos nomes das
- * listas, 500 nas legendas, no item atual do menu do Portal, nos títulos de atividade, no número do processo e nos badges e
- * 600 nos destaques, números grandes e cabeçalhos de tabela, todos na Amazon Ember, também no mural de notícias das
- * telas de acesso. Os botões, filtros e alternâncias ficam no Medium (500, sem contorno desde
- * 26/11/2026, com 12 px) pelas regras globais de styles/global.css, inclusive os com fundo, sem exceção de 700.
- */
+/** Pesos da Ubuntu na interface: 300 para texto regular, 400 na navegação lateral e 500 para destaque. */
 const sources: Record<string, string> = {
   ...import.meta.glob<string>(['/src/**/*.{ts,tsx,css}', '!/src/**/*.test.{ts,tsx}'], { query: '?raw', import: 'default', eager: true }),
   ...import.meta.glob<string>(['../../../../packages/ui/src/**/*.{ts,tsx,css}', '!../../../../packages/ui/src/**/*.test.{ts,tsx}'], { query: '?raw', import: 'default', eager: true }),
@@ -15,15 +9,15 @@ const sources: Record<string, string> = {
 const FORBIDDEN = [
   /(?<![\w-])font-(thin|extralight|light|bold|extrabold|black)(?![\w-])/g,
   /(?<![\w-])font-\[\d+\]/g,
-  /font-weight:\s*(?!400\b|500\b|600\b|normal\b|inherit\b)[\w-]+/g,
-  /fontWeight:[^,}]*?(?:\b(?!400\b|500\b|600\b)\d{3}\b|['"](?:bold|bolder|lighter)['"])/g,
+  /font-weight:\s*(?!300\b|500\b|normal\b|inherit\b)[\w-]+/g,
+  /fontWeight:[^,}]*?(?:\b(?!300\b|500\b)\d{3}\b|['"](?:bold|bolder|lighter)['"])/g,
 ];
 
 
 /**
  * Componentes que viram `[data-slot='button']`, a quem as regras de styles/global.css (fora das camadas do Tailwind) dão
  * o peso de todos os botões (o Medium com contorno): `font-medium` ou `font-semibold` na própria tag não chegam à tela
- * sem o `!`. As colunas ordenáveis (`data-table-sort`) recebem o 600 do cabeçalho de outra regra global.
+ * sem o `!`. As colunas ordenáveis (`data-table-sort`) recebem o 500 do cabeçalho de outra regra global.
  */
 const BUTTON_TAG = /<(?:Button|ShadButton|ShadcnButton|AppButton|ActionButton|IconButton|CalendarDayButton)\b/g;
 const BUTTON_WEIGHT = /(?<![\w-])font-(?:medium|semibold)(?![\w!-])/;
@@ -45,11 +39,11 @@ function openingTag(text: string, start: number) {
 }
 
 describe('pesos de fonte', () => {
-  it('usa só 400, 500 e 600, também nos botões com fundo e no mural de notícias das telas de acesso', () => {
+  it('usa 300 e 500 na interface e reserva 400 para os itens da barra lateral', () => {
     // As declarações @font-face dizem a faixa de pesos que cada arquivo da fonte atende (ex.: a Light, de 100 a 300), não
     // um peso usado na tela.
     const offenders = Object.entries(sources).flatMap(([file, text]) =>
-      text.split('\n').flatMap((line, index) => line.includes('@font-face') ? [] :
+      text.split('\n').flatMap((line, index) => line.includes('@font-face') || (line.startsWith(":is(.sidebar-nav-item,") && line.endsWith('{ font-weight: 400; }')) ? [] :
         FORBIDDEN.flatMap((pattern) => [...line.matchAll(pattern)]
           .map((m) => `${file}:${index + 1} ${m[0]}`)),
       ),

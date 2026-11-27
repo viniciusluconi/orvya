@@ -31,11 +31,13 @@ class MailTemplatesTest extends TestCase
         // O destaque sobre Marinho não tem ícone: o título abre o bloco.
         $this->assertStringNotContainsString('orvya-icone-', $html);
         // Destaque em Marinho com o botão em Céu e texto Marinho, com o raio de 8 px do design system nos quatro cantos e o
-        // texto dos botões com fundo do app (12 px, semibold, caixa alta).
+        // texto dos botões com fundo do app (12 px, Medium, caixa alta).
         $this->assertStringContainsString('bgcolor="#2B2B2B"', $html);
         $this->assertStringContainsString('background-color:#79B0E7;border:1px solid #79B0E7;border-radius:8px;color:#2B2B2B', $html);
-        $this->assertStringContainsString("font-family:'Amazon Ember', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;font-size:12px;line-height:14px;font-weight:600;letter-spacing:0.7px;text-transform:uppercase", $html);
-        $this->assertStringContainsString("font-family:'Amazon Ember', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;font-size:28px;line-height:34px;font-weight:300", $html);
+        $this->assertStringContainsString("font-family:'Ubuntu', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;font-size:12px;line-height:14px;font-weight:500;letter-spacing:0.7px;text-transform:uppercase", $html);
+        $this->assertStringContainsString("font-family:'Ubuntu', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;font-size:28px;line-height:34px;font-weight:300", $html);
+        $this->assertStringContainsString('@font-face{font-family:\'Ubuntu\';font-weight:300;font-style:normal;src:url("'.config('orvya.app_url').'/assets/fonts/ubuntu/ubuntu-light-latin.woff2")', $html);
+        $this->assertStringContainsString('@font-face{font-family:\'Ubuntu\';font-weight:500;font-style:normal;src:url("'.config('orvya.app_url').'/assets/fonts/ubuntu/ubuntu-medium-latin.woff2")', $html);
         $this->assertDoesNotMatchRegularExpression('/\b(Inter|Outfit|Segoe|Helvetica|Arial)\b/', $html);
         $this->assertStringContainsString('<p class="email-greeting"', $html);
         $this->assertStringContainsString('Por segurança, o Orvya nunca pede sua senha por e-mail.', $html);

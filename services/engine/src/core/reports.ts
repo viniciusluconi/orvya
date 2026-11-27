@@ -17,7 +17,7 @@ export async function buildXlsx(sheetName: string, columns: XlsxColumn[], rows: 
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Orvya';
   const ws = wb.addWorksheet(sheetName.slice(0, 31));
-  // Amazon Ember, a fonte da identidade, também nas planilhas (onde não estiver instalada, o Excel usa a padrão).
+  // Ubuntu, a fonte da identidade, também nas planilhas (onde não estiver instalada, o Excel usa a padrão).
   ws.columns = columns.map((c) => ({ header: c.header, key: c.key, width: c.width ?? 22, style: { font: { name: FONT_NAME, size: 11 } } }));
   ws.getRow(1).font = { name: FONT_NAME, size: 11, bold: true };
   for (const r of rows) {
@@ -84,7 +84,7 @@ export function buildPdf(opts: { title: string; subtitle?: string; office?: stri
     const logo = brandLogo();
     const logoWidth = Math.round(LOGO_HEIGHT * LOGO_RATIO);
     if (logo) doc.image(logo, 48, top, { height: LOGO_HEIGHT });
-    else doc.fillColor(C.primary).fontSize(16).font(F.semibold).text('Orvya', 48, top, { lineBreak: false });
+    else doc.fillColor(C.primary).fontSize(16).font(F.medium).text('Orvya', 48, top, { lineBreak: false });
     if (opts.office) doc.fillColor(C.muted).fontSize(10).font(F.regular).text(opts.office, 48 + logoWidth + 14, top + 5, { width: width - logoWidth - 14, height: 12, ellipsis: true });
     doc.x = 48;
     doc.y = top + LOGO_HEIGHT + HEADER_GAP;
@@ -144,7 +144,7 @@ export function buildPdf(opts: { title: string; subtitle?: string; office?: stri
           const ws = b.columns.map((c) => (c.width / total) * width);
           const drawRow = (cells: string[], header: boolean) => {
             const y = doc.y;
-            const h = Math.max(...cells.map((t, i) => doc.font(header ? F.semibold : F.regular).fontSize(header ? 8 : 9).heightOfString(t || ' ', { width: ws[i] - 8 }))) + 8;
+            const h = Math.max(...cells.map((t, i) => doc.font(header ? F.medium : F.regular).fontSize(header ? 8 : 9).heightOfString(t || ' ', { width: ws[i] - 8 }))) + 8;
             if (y + h > doc.page.height - 60) {
               doc.addPage();
               return drawRow(cells, header);
@@ -152,7 +152,7 @@ export function buildPdf(opts: { title: string; subtitle?: string; office?: stri
             if (header) doc.rect(48, y, width, h).fill(C.bg);
             let x = 48;
             cells.forEach((t, i) => {
-              doc.fillColor(header ? C.muted : C.text).font(header ? F.semibold : F.regular).fontSize(header ? 8 : 9)
+              doc.fillColor(header ? C.muted : C.text).font(header ? F.medium : F.regular).fontSize(header ? 8 : 9)
                 .text(t ?? '', x + 4, y + 4, { width: ws[i] - 8, align: b.columns[i].align ?? 'left' });
               x += ws[i];
             });

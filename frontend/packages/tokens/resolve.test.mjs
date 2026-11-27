@@ -36,6 +36,30 @@ test('todos os aliases do catálogo resolvem, com as cores da identidade visual 
   assert.equal(Object.keys(values).length, Object.keys(flat).length);
 });
 
+test('os pares de texto da marca e de apoio do mural atendem ao contraste AA', () => {
+  const source = JSON.parse(readFileSync(new URL('./tokens.json', import.meta.url), 'utf8'));
+  const values = resolveTokenValues(flattenTokens(source));
+  const luminance = (hex) => {
+    assert.match(hex, /^#[\da-f]{6}$/i);
+    const [r, g, b] = hex.slice(1).match(/../g).map(channel => {
+      const srgb = Number.parseInt(channel, 16) / 255;
+      return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  for (const [text, background] of [
+    ['identity-primary-foreground', 'identity-deep'],
+    ['identity-graphite', 'identity-primary-foreground'],
+    ['identity-neutral-700', 'identity-mist'],
+    ['identity-on-navy-muted', 'identity-navy-surface'],
+    ['identity-primary-foreground', 'identity-navy-subtle'],
+  ]) {
+    const [low, high] = [luminance(values[text]), luminance(values[background])].sort((a, b) => a - b);
+    const contrast = (high + 0.05) / (low + 0.05);
+    assert.ok(contrast >= 4.5, `${text} sobre ${background}: ${contrast.toFixed(2)}:1`);
+  }
+});
+
 test('o catálogo exporta as dimensões do design system para controles e barra lateral', () => {
   const flat = flattenTokens(JSON.parse(readFileSync(new URL('./tokens.json', import.meta.url), 'utf8')));
   assert.deepEqual([flat['control-h-sm'], flat['control-h-md'], flat['control-h-lg']], ['31px', '38px', '40px']);

@@ -4,7 +4,7 @@ import { brandFonts, fontPath } from '../../core/fonts';
 import { tokenValues } from '../../core/tokens';
 import type { ColumnKey, Sheet, SheetColumn } from '@orvya/shared/calc/presentation/sheet';
 
-// Planilha de débitos em A4 retrato no design system do Orvya (docs/identidade-visual): Amazon Ember Light (300) no
+// Planilha de débitos em A4 retrato no design system do Orvya (docs/identidade-visual): Ubuntu Light (300) no
 // título e no texto (Bold nos destaques) com algarismos tabulares, Marinho e Grafite, painel dos parâmetros no fundo de campo, tabela com o cabeçalho sem caixa
 // alta, bordas #DCDCDC e divisórias #E8E8E8, números à direita, resumo à direita com o total em Bruma e rodapé paginado.
 
@@ -48,7 +48,7 @@ export function renderCalculationPdf(sheet: Sheet, user: string): Promise<Buffer
     doc.on('error', reject);
 
     const F = brandFonts(doc);
-    // Negativos com o sinal de menos tipográfico da Amazon Ember, que alinha com os algarismos tabulares.
+    // Negativos com o sinal de menos tipográfico da Ubuntu, que alinha com os algarismos tabulares.
     const plain = (s: string) => s.replace(/(^|\s)-(?=\d)/g, '$1−');
     const numeric: PDFKit.Mixins.OpenTypeFeatures[] = ['tnum'];
     type Style = { font: string; size: number; color?: string; width?: number; align?: 'left' | 'right' | 'center'; tabular?: boolean };
@@ -109,15 +109,15 @@ export function renderCalculationPdf(sheet: Sheet, user: string): Promise<Buffer
     // Larguras pelo conteúdo: números, datas e nº numa linha; descrição e período dos juros com o que sobra
     const cols = sheet.columns;
     const cellsOf = (c: SheetColumn) => [...sheet.rows.map((r) => r.cells[c.key] ?? ''), c.key === 'description' ? '' : sheet.totals[c.key] ?? ''];
-    const headWidth = (c: SheetColumn) => Math.max(...c.label.split(/\s+/).map((w) => measure(w, { font: F.semibold, size: SIZE.head })));
+    const headWidth = (c: SheetColumn) => Math.max(...c.label.split(/\s+/).map((w) => measure(w, { font: F.medium, size: SIZE.head })));
     /** Menor largura em que o cabeçalho cabe em até duas linhas ("Juros" / "(1,00% a.m.)"). */
     const headTwoLines = (c: SheetColumn) => {
       const words = c.label.split(/\s+/);
-      const width = (part: string[]) => measure(part.join(' '), { font: F.semibold, size: SIZE.head });
+      const width = (part: string[]) => measure(part.join(' '), { font: F.medium, size: SIZE.head });
       return words.length < 2 ? width(words) : Math.min(...words.slice(1).map((_, k) => Math.max(width(words.slice(0, k + 1)), width(words.slice(k + 1)))));
     };
     const natural = cols.map((c) => {
-      const content = Math.max(0, ...cellsOf(c).map((t) => measure(t, { font: F.semibold, size: SIZE.body, tabular: true })));
+      const content = Math.max(0, ...cellsOf(c).map((t) => measure(t, { font: F.medium, size: SIZE.body, tabular: true })));
       const full = Math.max(content, headTwoLines(c)) + 2 * PAD_X;
       return FLEX.includes(c.key) ? Math.min(full, FLEX_MAX[c.key] ?? full) : full;
     });
@@ -149,17 +149,17 @@ export function renderCalculationPdf(sheet: Sheet, user: string): Promise<Buffer
     ws.reduce((x, w) => (xs.push(x), x + w), LEFT);
 
     const drawHeader = () => {
-      const h = Math.max(...cols.map((c, i) => measure(c.label, { font: F.semibold, size: SIZE.head, width: ws[i] - 2 * PAD_X }))) + 2 * PAD_Y;
+      const h = Math.max(...cols.map((c, i) => measure(c.label, { font: F.medium, size: SIZE.head, width: ws[i] - 2 * PAD_X }))) + 2 * PAD_Y;
       doc.rect(LEFT, y, CONTENT, h).fill(C.field);
       cols.forEach((c, i) =>
-        write(c.label, xs[i] + PAD_X, y + PAD_Y, { font: F.semibold, size: SIZE.head, color: C.muted, width: ws[i] - 2 * PAD_X, align: c.numeric ? 'right' : 'left' }),
+        write(c.label, xs[i] + PAD_X, y + PAD_Y, { font: F.medium, size: SIZE.head, color: C.muted, width: ws[i] - 2 * PAD_X, align: c.numeric ? 'right' : 'left' }),
       );
       doc.rect(LEFT, y + h - 0.75, CONTENT, 0.75).fill(C.line);
       y += h;
     };
     /** Linha da tabela; `span` junta as primeiras colunas numa célula (o rótulo "Totais" ocupa nº e descrição). */
     const drawRow = (cells: string[], opts: { bold?: boolean; fill?: string; rule?: string; span?: number } = {}) => {
-      const font = opts.bold ? F.semibold : F.regular;
+      const font = opts.bold ? F.medium : F.regular;
       const span = opts.span ?? 1;
       const widthOf = (i: number) => (i === 0 ? ws.slice(0, span).reduce((a, w) => a + w, 0) : ws[i]);
       const visible = cells.map((t, i) => (i > 0 && i < span ? null : t));
@@ -195,7 +195,7 @@ export function renderCalculationPdf(sheet: Sheet, user: string): Promise<Buffer
       const total = s.emphasis === 'total';
       const strong = s.emphasis !== 'normal';
       const size = total ? SIZE.total : SIZE.body + 0.5;
-      const font = strong ? F.semibold : F.regular;
+      const font = strong ? F.medium : F.regular;
       const label = sentence(s.label);
       const value = s.sign ? `${s.sign} ${s.value}` : s.value;
       const h = Math.max(measure(label, { font, size, width: labelW }), measure(value, { font, size, width: valueW, tabular: true })) + (total ? 2 * 7 : 2 * 3.5);

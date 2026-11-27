@@ -675,7 +675,7 @@ final class AlertMail
                 $url = (string) $a->meetingUrl;
                 $safe = in_array(parse_url($url, PHP_URL_SCHEME), ['http', 'https'], true) && ! preg_match('/[\s"<>]/', $url);
                 $t = MailTemplates::theme();
-                $rows[] = ['Sala virtual', $safe ? '<a href="'.$e($url).'" style="color:'.$t['link'].';font-weight:600;text-decoration:underline;word-break:break-all;overflow-wrap:anywhere">Acessar sala virtual</a>' : $e($url)];
+                $rows[] = ['Sala virtual', $safe ? '<a href="'.$e($url).'" style="color:'.$t['link'].';font-weight:500;text-decoration:underline;word-break:break-all;overflow-wrap:anywhere">Acessar sala virtual</a>' : $e($url)];
             }
         }
         if (isset($want['alert']) && $a->alertAmount) {
