@@ -189,7 +189,7 @@ class SupportSiteChatTest extends TestCase
     public function test_desligado_por_padrao_so_a_situacao_responde_e_nada_fica_em_cache(): void
     {
         $status = $this->site('GET', '/chat/status')->assertOk();
-        $this->assertSame(['enabled' => false, 'online' => false, 'hours' => app(SupportSettings::class)->hours(), 'assistant' => false], $status->json());
+        $this->assertSame(['enabled' => false, 'online' => false, 'hours' => app(SupportSettings::class)->hours(), 'assistant' => false, 'contactField' => 'phone'], $status->json());
         $this->assertStringContainsString('no-store', (string) $status->headers->get('Cache-Control'));
         $this->assertSame([], $status->headers->getCookies(), 'chamada servidor a servidor: sem cookie');
 
@@ -326,6 +326,25 @@ class SupportSiteChatTest extends TestCase
     }
 
     // ---------------------------------------------------------------- etapas da conversa guiada
+
+    public function test_visitante_abre_chat_com_telefone_sem_email(): void
+    {
+        $this->enable();
+        $sa = $this->createSuperAdmin();
+        $this->site('GET', '/chat/status')->assertOk()->assertJsonPath('contactField', 'phone');
+
+        $message = ['message' => 'Quero conhecer os planos', 'altcha' => self::altcha()];
+        $this->site('POST', '/chat', $message)->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'phone');
+        $this->site('POST', '/chat', ['phone' => '123'] + $message)->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'phone');
+
+        $start = $this->site('POST', '/chat', ['phone' => '(11) 91234-5678'] + $message)->assertCreated();
+        $token = (string) $start->json('token');
+        $conversation = SupportConversation::admin()->where('visitorTokenHash', hash('sha256', $token))->firstOrFail();
+        $contact = SupportContact::admin()->findOrFail($conversation->contactId);
+        $this->assertSame([null, null, null], [$contact->email, $contact->phone, $contact->userId]);
+        $sa['client']->get("/superadmin/support/conversations/{$conversation->id}")->assertOk()->assertJsonPath('conversation.site.phone', '5511912345678');
+        $this->poll($token)->assertOk()->assertJsonPath('messages.0.text', $message['message']);
+    }
 
     public function test_etapas_do_site_guardam_a_conta_e_o_telefone_na_origem_sem_ligar_ao_contato(): void
     {

@@ -33,7 +33,7 @@ use Throwable;
  * responde primeiro é o assistente virtual; sem elas, fila "Aguardando a equipe", aviso por e-mail à equipe e as
  * respostas automáticas sem IA.
  *
- * Guardado: o contato (nome e e-mail informados, sem ligar a usuário do Orvya: o e-mail não prova identidade; só a
+ * Guardado: o contato (nome e e-mail quando informados, sem ligar a usuário do Orvya: o e-mail não prova identidade; só a
  * confirmação pelo código no e-mail da conta, com a IA, liga o contato; no app, o contato é o usuário logado, com
  * `userLink` APP), a conversa com o sha256 do token e, em `origin`, a página em que ela começou (só o caminho), a
  * conta e o telefone informados (no contato não, porque o telefone dele é a chave do WhatsApp), e as mensagens. Não
@@ -74,11 +74,11 @@ class SiteChatService
      * Sempre, mesmo desligado. `assistant`: a IA responde agora (chave do site ligada e o assistente ligado, pronto e
      * dentro do teto do dia).
      *
-     * @return array{enabled: bool, online: bool, hours: string, assistant: bool}
+     * @return array{enabled: bool, online: bool, hours: string, assistant: bool, contactField: string}
      */
     public function status(): array
     {
-        return ['enabled' => $this->settings->enabled(), 'online' => $this->settings->online(), 'hours' => $this->support->hours(), 'assistant' => $this->settings->assistantActive()];
+        return ['enabled' => $this->settings->enabled(), 'online' => $this->settings->online(), 'hours' => $this->support->hours(), 'assistant' => $this->settings->assistantActive(), 'contactField' => 'phone'];
     }
 
     public function assertEnabled(): void
@@ -102,7 +102,7 @@ class SiteChatService
      * Começa a conversa: confere a isca e o texto, a prova de trabalho (de uso único) e os limites pelo IP do
      * visitante, cria o contato e a conversa e registra a mensagem pela entrada do núcleo, que a responde pela fila.
      *
-     * @param  array{name?: string|null, email: string, account?: string|null, phone?: string|null, message: string, page?: string|null, website?: mixed, altcha: string}  $input
+     * @param  array{name?: string|null, email?: string|null, account?: string|null, phone?: string|null, message: string, page?: string|null, website?: mixed, altcha: string}  $input
      * @return array{token: string, status: string, online: bool, messages: list<array{id: string, seq: int, author: string, text: string, at: string}>}
      */
     public function start(string $ip, array $input): array
@@ -110,7 +110,8 @@ class SiteChatService
         $this->assertEnabled();
         self::rejectBait($input);
         $text = self::text((string) $input['message'], 'message');
-        $phone = self::phone($input['phone'] ?? null, false);
+        $email = $input['email'] ?? null;
+        $phone = self::phone($input['phone'] ?? null, $email === null);
         try {
             ProofOfWork::verify((string) $input['altcha']);
         } catch (AppError $e) {
@@ -129,8 +130,8 @@ class SiteChatService
             'phone' => $phone,
         ], static fn ($v) => $v !== null);
         $now = Carbon::now();
-        $c = Db::adminTx(static function () use ($input, $token, $name, $origin, $now): SupportConversation {
-            $contact = SupportContact::admin()->create(['name' => $name !== '' ? mb_substr($name, 0, 80) : null, 'email' => mb_substr((string) $input['email'], 0, 160), 'firstSeenAt' => $now, 'lastSeenAt' => $now]);
+        $c = Db::adminTx(static function () use ($email, $token, $name, $origin, $now): SupportConversation {
+            $contact = SupportContact::admin()->create(['name' => $name !== '' ? mb_substr($name, 0, 80) : null, 'email' => $email, 'firstSeenAt' => $now, 'lastSeenAt' => $now]);
 
             return SupportConversation::admin()->create([
                 'channel' => SiteChatChannel::KEY,
