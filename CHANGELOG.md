@@ -1,5 +1,7 @@
 # Histórico de versões
 
+## [2.0.0] — 27/11/2026
+
 ## [1.8.17] — 27/11/2026
 
 - Publicações ganham página própria com texto, processo, atividades, IA e vínculo a processo sem concluir
@@ -13,6 +15,3 @@
 - Workers, filas Redis, despacho de crons e expurgo do arquivo descontinuado mais resistentes a falhas
 - Publicação com migrations (reinício do histórico na 2.0.0 e siglas de tribunais); reconstruir o serviço engine
 
-## [2.0.0] — 26/11/2026
-
-- Versão inicial do Orvya.
