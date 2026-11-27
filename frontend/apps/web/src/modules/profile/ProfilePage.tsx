@@ -14,7 +14,7 @@ import {
 } from '@orvya/ui';
 import { Spinner } from '@orvya/ui/shadcn/spinner';
 import { cn } from '@orvya/ui/lib/utils';
-import { emailPrefEnabled, profileSchema, TIMEZONE_OPTIONS, type ProfileInput } from '@orvya/shared';
+import { emailPrefEnabled, profileSchema, pushPrefEnabled, TIMEZONE_OPTIONS, type ProfileInput } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { ME_KEY, useMe, useRefreshMe } from '@/lib/auth';
 import { dateTime, relative } from '@/lib/format';
@@ -222,13 +222,16 @@ interface Pref {
   read: (p: Prefs) => string;
   write: (v: string) => Prefs;
   extra?: (p: Prefs, set: (patch: Prefs) => void) => ReactNode;
+  /** Chaves do push no app do iPhone (coluna Celular). Sem elas, o aviso não vai ao celular (os e-mails diários). */
+  push?: string[];
 }
 const BOTH = { value: 'EMAIL_AND_ALERTS', label: 'Receber por email e na área de notificações' };
 const ALERTS = { value: 'ALERTS_ONLY', label: 'Receber apenas na área de notificações' };
 const NONE = { value: 'NONE', label: 'Não receber nem por email nem na área de notificações' };
 const RECEIVE = { value: 'ON', label: 'Receber na área de notificações' };
 const NOT_RECEIVE = { value: 'OFF', label: 'Não receber' };
-const channel = (keys: string[], withNone = false): Pick<Pref, 'options' | 'read' | 'write'> => ({
+const channel = (keys: string[], withNone = false): Pick<Pref, 'options' | 'read' | 'write' | 'push'> => ({
+  push: keys,
   options: withNone ? [BOTH, ALERTS, NONE] : [BOTH, ALERTS],
   read: (p) => (keys.every((k) => emailPrefEnabled(p.email, k)) ? 'EMAIL_AND_ALERTS' : withNone && keys.every((k) => p.inApp?.[k] === false) ? 'NONE' : 'ALERTS_ONLY'),
   write: (v) => ({
@@ -236,7 +239,8 @@ const channel = (keys: string[], withNone = false): Pick<Pref, 'options' | 'read
     inApp: Object.fromEntries(keys.map((k) => [k, v !== 'NONE'])),
   }),
 });
-const toggle = (key: string, onLabel = RECEIVE.label): Pick<Pref, 'options' | 'read' | 'write'> => ({
+const toggle = (key: string, onLabel = RECEIVE.label): Pick<Pref, 'options' | 'read' | 'write' | 'push'> => ({
+  push: [key],
   options: [{ value: 'ON', label: onLabel }, NOT_RECEIVE],
   read: (p) => (p.inApp?.[key] === false ? 'OFF' : 'ON'),
   write: (v) => ({ inApp: { [key]: v === 'ON' } }),
@@ -277,6 +281,10 @@ const PREFS: Pref[] = [
   { key: 'tasks', label: 'Tarefas delegadas', hint: 'Quando alguém delegar uma tarefa para você.', ...channel(['tasks']) },
   { key: 'comments', label: 'Comentários nas atividades', hint: 'Comentários nas atividades em que você participa e menções a você.', ...toggle('comments') },
 ];
+
+// O push só sai do aviso gravado na área de notificações: desligada ali, a opção do celular fica indisponível.
+const pushOff = (p: Prefs, keys: string[]) => keys.every((k) => p.inApp?.[k] === false);
+const pushOn = (p: Prefs, keys: string[]) => !pushOff(p, keys) && keys.every((k) => pushPrefEnabled(p.push, k));
 
 const deepMerge = (a: Prefs, b: Prefs): Prefs => {
   const out: Prefs = { ...a };
@@ -327,8 +335,14 @@ function NotificationsTab() {
       </>}>
         <RemoteUpdateNotice visible={editor.remoteChanged} onReview={() => void editor.close(() => { editor.hydrate(); setDraft(q.data?.notificationPrefs ?? {}); })} />
         <div className="flex flex-col">
+          {/* Coluna Celular: notificações push no app do iPhone. */}
+          <div className="grid grid-cols-[260px_minmax(0,1fr)_88px] gap-5 border-b border-border pb-2 text-sm text-muted-foreground max-md:hidden">
+            <span />
+            <span />
+            <span>Celular</span>
+          </div>
           {prefs.map((p) => (
-            <div key={p.key} className="grid grid-cols-[260px_minmax(0,1fr)] gap-5 border-b border-border py-4 last:border-b-0 max-md:grid-cols-1 max-md:gap-2">
+            <div key={p.key} className="grid grid-cols-[260px_minmax(0,1fr)_88px] gap-5 border-b border-border py-4 last:border-b-0 max-md:grid-cols-1 max-md:gap-2">
               <div className="font-normal">
                 {p.label}
                 {p.hint && <div className="mt-0.5 text-sm font-normal text-muted-foreground">{p.hint}</div>}
@@ -336,6 +350,17 @@ function NotificationsTab() {
               <div>
                 <RadioGroup vertical ariaLabel={p.label} name={`pref-${p.key}`} value={p.read(draft)} onChange={(v) => set(p.write(v))} options={p.options} />
                 {p.extra?.(draft, set)}
+              </div>
+              <div>
+                {p.push && (
+                  <Checkbox
+                    aria-label={`${p.label}: receber no celular`}
+                    label={<span className="md:sr-only">Receber no celular</span>}
+                    checked={pushOn(draft, p.push)}
+                    disabled={pushOff(draft, p.push)}
+                    onCheckedChange={(checked) => set({ push: Object.fromEntries(p.push!.map((k) => [k, checked === true])) })}
+                  />
+                )}
               </div>
             </div>
           ))}

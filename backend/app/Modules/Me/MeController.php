@@ -7,11 +7,15 @@ use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\NoTenant;
 use App\Core\Http\Controller;
 use App\Core\Http\UploadFile;
+use App\Modules\Alerts\PushService;
 use App\Modules\Office\Schemas;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
-/** Meu perfil (Identificação, Notificações, Agenda). Senha e sessões ficam em /auth/password e /auth/sessions. */
+/**
+ * Meu perfil (Identificação, Notificações, Agenda) e os aparelhos do push do app do iPhone. Senha e sessões ficam em
+ * /auth/password e /auth/sessions. Sessão do portal recebe 404 (AuthGuard).
+ */
 #[NoTenant]
 #[AllowReadOnly]
 class MeController extends Controller
@@ -20,7 +24,7 @@ class MeController extends Controller
 
     private const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 
-    public function __construct(private MeService $me) {}
+    public function __construct(private MeService $me, private PushService $push) {}
 
     public function profile()
     {
@@ -106,5 +110,17 @@ class MeController extends Controller
     public function rotate()
     {
         return $this->me->rotateIcal();
+    }
+
+    #[HttpCode(204)]
+    public function registerDevice()
+    {
+        $this->push->registerDevice($this->body(Schemas::pushDevice()));
+    }
+
+    #[HttpCode(204)]
+    public function removeDevice(string $token)
+    {
+        $this->push->removeDevice($token);
     }
 }

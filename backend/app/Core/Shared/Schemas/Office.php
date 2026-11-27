@@ -181,6 +181,17 @@ class Office
         return Z::object(['adMeasurementOptOut' => Z::boolean()]);
     }
 
+    /** Aparelho do app do iPhone para as notificações push (POST /me/devices). */
+    public static function pushDevice(): Schema
+    {
+        return Z::object([
+            'token' => Z::string()->trim()->regex('/^[0-9a-fA-F]{64,200}$/', 'Token do aparelho inválido')->toLowerCase(),
+            'environment' => Z::enum(['production', 'sandbox']),
+            'platform' => Z::literal('IOS'),
+            'appVersion' => Z::string()->trim()->max(40)->nullish(),
+        ]);
+    }
+
     public static function preferences(): Schema
     {
         return Z::object([

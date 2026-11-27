@@ -89,6 +89,15 @@ return [
         'api_version' => env('WHATSAPP_API_VERSION') ?: null,
     ],
 
+    // Notificações push do app do iPhone (APNs, autenticação por token). `key_p8`: conteúdo do .p8 (PEM) ou o mesmo em
+    // base64. Sem `key_id` ou `key_p8`, o envio fica desligado (App\Modules\Alerts\ApnsClient::configured).
+    'apns' => [
+        'key_id' => env('APNS_KEY_ID') ?: null,
+        'team_id' => env('APNS_TEAM_ID') ?: 'X23B5MZ5FB',
+        'topic' => env('APNS_TOPIC') ?: 'net.orvya.app',
+        'key_p8' => env('APNS_KEY_P8') ?: null,
+    ],
+
     // Serviço especializado em Node: documentos, PDFs e conectores judiciais.
     'engine' => [
         'url' => rtrim((string) env('ENGINE_URL', 'http://engine:3300'), '/'),

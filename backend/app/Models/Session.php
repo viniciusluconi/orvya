@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Core\Database\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Tabela "Session". Gerado por scripts/tools/generate-models.mjs a partir de schema.prisma; não editar.
@@ -47,5 +48,10 @@ class Session extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'userId', 'id');
+    }
+
+    public function pushDevices(): HasMany
+    {
+        return $this->hasMany(PushDevice::class, 'sessionId', 'id');
     }
 }

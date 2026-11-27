@@ -290,18 +290,30 @@ class MailService
         if (! $row->tenantId) {
             return false;
         }
-        $tenantId = $row->tenantId;
         $userId = (string) $authorization['userId'];
         $prefKey = $authorization['prefKey'] ?? null;
-        $matterId = $authorization['matterId'] ?? null;
-        $activityId = $authorization['activityId'] ?? null;
+        if (is_string($prefKey) && $prefKey !== '') {
+            $preference = UserPreference::admin()->where('userId', $userId)->first(['notificationPrefs']);
+            $prefs = is_array($preference?->notificationPrefs) ? ($preference->notificationPrefs['email'] ?? null) : null;
+            if (! NotificationPrefs::emailPrefEnabled($prefs, $prefKey)) {
+                return false;
+            }
+        }
+
+        return self::recipientHasAccess($row->tenantId, $userId, $authorization['matterId'] ?? null, $authorization['activityId'] ?? null, $row->to);
+    }
+
+    /**
+     * Vínculo ativo (fora do portal) com usuário ativo e, conforme o caso, acesso ao processo ou à atividade, conferidos na
+     * hora do envio. Vale para o e-mail (`$email`: o endereço ainda é o da conta) e para o push dos avisos.
+     */
+    public static function recipientHasAccess(string $tenantId, string $userId, ?string $matterId = null, ?string $activityId = null, ?string $email = null): bool
+    {
         $member = Membership::admin()->where('tenantId', $tenantId)->where('userId', $userId)->where('status', 'ACTIVE')->where('isCustomerPortal', false)
-            ->whereHas('user', fn ($q) => $q->where('isActive', true)->where('email', $row->to))
+            ->whereHas('user', fn ($q) => $q->where('isActive', true)->when($email !== null, fn ($u) => $u->where('email', $email)))
             ->whereHas('tenant', fn ($q) => $q->whereNull('deletedAt')->when($matterId !== null, fn ($t) => $t->whereIn('status', ['ACTIVE', 'TRIAL'])))
             ->with('tenant:id,status,trialEndsAt')->first();
-        $preference = UserPreference::admin()->where('userId', $userId)->first(['notificationPrefs']);
-        $prefs = is_array($preference?->notificationPrefs) ? ($preference->notificationPrefs['email'] ?? null) : null;
-        if (! $member || (is_string($prefKey) && $prefKey !== '' && ! NotificationPrefs::emailPrefEnabled($prefs, $prefKey))) {
+        if (! $member) {
             return false;
         }
         if ($activityId !== null) {

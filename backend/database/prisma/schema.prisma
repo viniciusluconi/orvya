@@ -79,6 +79,7 @@ model User {
   updatedAt               DateTime        @updatedAt
   memberships             Membership[]
   sessions                Session[]
+  pushDevices             PushDevice[]
   loginChallenges         LoginChallenge[]
   preferences             UserPreference?
   moduleReviews           ModuleReview[]
@@ -151,9 +152,32 @@ model Session {
   impersonationEndsAt DateTime?
   parentSessionId     String?
   user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pushDevices         PushDevice[]
 
   @@index([userId])
   @@index([tenantId])
+}
+
+/// Aparelho que recebe as notificações push (APNs) do app do iPhone. Global, como a sessão: segue o usuário em todos
+/// os escritórios. Sai com a sessão que o registrou (exclusão em cascata e, na revogação, pelo gatilho do banco).
+model PushDevice {
+  id          String   @id @default(cuid())
+  userId      String
+  sessionId   String?
+  /// Token do APNs em hexadecimal minúsculo.
+  token       String   @unique
+  /// sandbox | production (servidor do APNs para este token).
+  environment String
+  /// IOS
+  platform    String   @default("IOS")
+  appVersion  String?
+  createdAt   DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session     Session? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([sessionId])
 }
 
 model PasswordResetToken {

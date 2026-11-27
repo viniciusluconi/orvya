@@ -10,7 +10,7 @@ O [README](../README.md) descreve a instalação e as verificações do projeto.
 
 ## Integrações
 
-- [ODSign](modulos/odsign.md) (assinatura eletrônica pela conta do escritório), [Asaas](modulos/asaas.md) (assinaturas da plataforma e cobranças dos escritórios), [Efí Bank](modulos/efi.md), o [atendimento pelo WhatsApp e pelo chat do site](modulos/atendimento-whatsapp.md) da plataforma e as [conversões de anúncios](modulos/conversoes-de-anuncios.md) (Google Ads pela Data Manager API ou por arquivo, Meta e Microsoft Ads, pelo servidor).
+- [ODSign](modulos/odsign.md) (assinatura eletrônica pela conta do escritório), [Asaas](modulos/asaas.md) (assinaturas da plataforma e cobranças dos escritórios), [Efí Bank](modulos/efi.md), o [atendimento pelo WhatsApp e pelo chat do site](modulos/atendimento-whatsapp.md) da plataforma as [conversões de anúncios](modulos/conversoes-de-anuncios.md) (Google Ads pela Data Manager API ou por arquivo, Meta e Microsoft Ads, pelo servidor) e as [notificações push do app do iPhone](modulos/notificacoes-push.md) (APNs).
 
 ## Operação
 

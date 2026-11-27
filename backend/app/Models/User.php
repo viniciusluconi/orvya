@@ -87,6 +87,11 @@ class User extends Model
         return $this->hasMany(Session::class, 'userId', 'id');
     }
 
+    public function pushDevices(): HasMany
+    {
+        return $this->hasMany(PushDevice::class, 'userId', 'id');
+    }
+
     public function loginChallenges(): HasMany
     {
         return $this->hasMany(LoginChallenge::class, 'userId', 'id');

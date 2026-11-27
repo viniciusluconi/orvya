@@ -5,6 +5,7 @@ namespace App\Modules\Matters;
 use App\Core\Context\Ctx;
 use App\Core\Context\MemberCtx;
 use App\Core\Context\RequestCtx;
+use App\Core\Database\Cuid;
 use App\Core\Database\Db;
 use App\Core\Errors\Errors;
 use App\Core\Jobs\JobHandle;
@@ -46,6 +47,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Alerts\AlertsService;
+use App\Modules\Alerts\PushService;
 use App\Modules\Publications\PublicationLink;
 use App\Modules\Tenants\PlanLimitsService;
 use Closure;
@@ -67,6 +69,7 @@ class MattersService
         private EventsService $events,
         private PlanLimitsService $limits,
         private CourtDataProvider $court,
+        private PushService $push,
     ) {}
 
     private static function bumpVersion(): mixed
@@ -924,13 +927,18 @@ class MattersService
         if ($userIds === []) {
             return;
         }
-        Alert::insertRows(array_map(static fn ($userId) => ['tenantId' => $tenantId, 'userId' => $userId, 'category' => $a['category'], 'title' => $a['title'], 'body' => $a['body'] ?? null, 'link' => $a['link'] ?? null, 'important' => Js::truthy($a['important'] ?? null)], $userIds));
+        $alertIds = array_combine($userIds, array_map(static fn () => Cuid::generate(), $userIds));
+        Alert::insertRows(array_map(static fn ($userId) => ['id' => $alertIds[$userId], 'tenantId' => $tenantId, 'userId' => $userId, 'category' => $a['category'], 'title' => $a['title'], 'body' => $a['body'] ?? null, 'link' => $a['link'] ?? null, 'important' => Js::truthy($a['important'] ?? null)], $userIds));
+        // O push que abre o processo reconfere o acesso a ele no envio. O da exclusão (sem link) só reconfere o vínculo: o
+        // processo já saiu e o acesso foi conferido acima.
+        $scope = ['prefKey' => $a['prefKey'] ?? null, 'matterId' => Js::truthy($a['link'] ?? null) ? data_get($matter, 'id') : null];
         foreach ($userIds as $userId) {
             try {
                 $this->events->publish($userId, 'alert.created', ['category' => $a['category'], 'title' => $a['title'], 'link' => $a['link'] ?? null]);
             } catch (Throwable) {
                 // Tempo real é melhor esforço.
             }
+            $this->push->queue($tenantId, $userId, [$alertIds[$userId]], $scope);
         }
     }
 

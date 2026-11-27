@@ -26,11 +26,11 @@ use Throwable;
 
 /**
  * Alertas internos: ponto único usado por todos os módulos (alerts.service.ts).
- * Cria linhas `Alert` no escritório e publica `alert.created` no SSE de cada usuário.
+ * Cria linhas `Alert` no escritório, publica `alert.created` no SSE de cada usuário e enfileira o push do app do iPhone.
  */
 class AlertsService
 {
-    public function __construct(private EventsService $events, private MailService $mail, private AlertMail $alertMail) {}
+    public function __construct(private EventsService $events, private MailService $mail, private AlertMail $alertMail, private PushService $push) {}
 
     /** Atualiza os avisos anteriores à separação de audiências, sem reenviar SSE ou e-mail. Roda ao fim de `orvya:setup` (AlertsModule). */
     public function onModuleInit(): void
@@ -185,6 +185,16 @@ class AlertsService
                             $afterCommit[] = $publish;
                         } else {
                             $publish();
+                        }
+                    }
+                    // O job relê o aviso e reconfere acesso e preferências no envio (o andamento, pelo processo do aviso).
+                    if ($this->push->enabled()) {
+                        $scope = ['prefKey' => Js::truthy($prefKey) ? $prefKey : null, 'activityId' => $input['activityId'] ?? null];
+                        $push = fn () => $this->push->queue($tenantId, $userId, array_map(static fn (Alert $alert) => $alert->id, $alerts), $scope);
+                        if ($connection !== null) {
+                            $afterCommit[] = $push;
+                        } else {
+                            $push();
                         }
                     }
                 }

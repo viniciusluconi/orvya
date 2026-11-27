@@ -8,3 +8,8 @@ export function emailPrefEnabled(email: Record<string, unknown> | null | undefin
   const value = email?.[key];
   return EMAIL_OPT_IN_KEYS.has(key) ? value === true : value !== false;
 }
+
+/** Push no celular (app do iPhone): ligado até ser desligado, como em NotificationPrefs::pushEnabled. */
+export function pushPrefEnabled(push: Record<string, unknown> | null | undefined, key: string): boolean {
+  return push?.[key] !== false;
+}
