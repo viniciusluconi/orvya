@@ -51,3 +51,27 @@ it('o relatório do dia grava a frequência própria, sem mudar a dos compromiss
   expect(put.mock.calls[0][1]).toEqual({ notificationPrefs: { dailyDigest: 'EVERY_DAY', dailyReport: 'NONE' } });
   client.clear();
 });
+
+it('a coluna Celular liga e desliga o push de cada aviso e fica indisponível sem a área de notificações', async () => {
+  vi.spyOn(api, 'get').mockImplementation(async (path) => (path === '/me/preferences' ? { timezone: 'America/Sao_Paulo', notificationPrefs: { inApp: { publications: false }, push: { comments: false } }, widgetsConfig: {} } : {}) as never);
+  const put = vi.spyOn(api, 'put').mockImplementation(async (_path, body) => ({ timezone: 'America/Sao_Paulo', widgetsConfig: {}, ...(body as object) }) as never);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><FeedbackProvider><MemoryRouter initialEntries={['/app/profile/notifications']}>
+    <Routes><Route path="/app/profile/:tab" element={<ProfilePage />} /></Routes>
+  </MemoryRouter></FeedbackProvider></QueryClientProvider>);
+  const tasks = await screen.findByRole('checkbox', { name: 'Tarefas delegadas: receber no celular' });
+  expect(tasks.getAttribute('aria-checked')).toBe('true');
+  expect(screen.getByRole('checkbox', { name: 'Comentários nas atividades: receber no celular' }).getAttribute('aria-checked')).toBe('false');
+  // Sem aviso na área de notificações não há push: a opção fica desligada e indisponível.
+  const publications = screen.getByRole('checkbox', { name: 'Publicações: receber no celular' });
+  expect(publications.getAttribute('aria-checked')).toBe('false');
+  expect(publications.hasAttribute('disabled')).toBe(true);
+  // Os e-mails diários da agenda não vão ao celular.
+  expect(screen.queryByRole('checkbox', { name: 'Compromissos do dia (agenda): receber no celular' })).toBeNull();
+  fireEvent.click(tasks);
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Eventos da agenda: receber no celular' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await vi.waitFor(() => expect(put).toHaveBeenCalled());
+  expect(put.mock.calls[0][1]).toEqual({ notificationPrefs: { inApp: { publications: false }, push: { comments: false, tasks: false, events: false, hearings: false, deadlines: false } } });
+  client.clear();
+});
