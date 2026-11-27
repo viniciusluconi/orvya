@@ -1,0 +1,20 @@
+services:
+  app:
+    volumes:
+      - ./storage/host-bridge/deploy/status:/var/lib/orvya/host-bridge/deploy/status:ro
+  reviewer:
+    profiles: !reset []
+  web-dev:
+    environment:
+      DEV_APP_URL: https://ods.li
+      DEV_HMR_SAME_ORIGIN: '1'
+      VITE_USE_POLLING: '0'
+      CHOKIDAR_USEPOLLING: 'false'
+    mem_limit: 1600m
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+  nginx:
+    depends_on:
+      web-dev: { condition: service_healthy }
