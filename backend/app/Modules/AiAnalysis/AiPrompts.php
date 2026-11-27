@@ -65,6 +65,7 @@ final class AiPrompts
                 - providencia: o que o escritório precisa fazer; "Nenhuma providência: só ciência." quando não houver.
                 - prazo: se a publicação abre prazo para o escritório. Use o número de dias escrito no texto. Se o texto não disser o número, mas a lei fixar o prazo daquele ato (por exemplo, 15 dias úteis para contestar no CPC), use-o e diga a base legal em fundamento; quando o número vier do texto, copie em fundamento o trecho curto que o menciona. Contagem em dias úteis no processo civil, no trabalhista e nos juizados; em dias corridos no processo penal e quando o texto disser. Não calcule a data de vencimento: o sistema calcula com os feriados do escritório. Não aplique prazo em dobro; se houver indício dele (Fazenda Pública, Defensoria, litisconsortes com procuradores diferentes), diga em pontosDeAtencao. finalidade: para que é o prazo (por exemplo, "Réplica à contestação"). Sem prazo: existe = false, dias = 0 e os textos vazios.
                 - audiencia: se a publicação marca audiência, sessão ou perícia, a data (AAAA-MM-DD), a hora (HH:MM, vazia se não houver), o tipo e o local ou o link; senão existe = false e os textos vazios.
+                - tarefa: quando houver providência para o escritório que não seja cumprir o prazo nem comparecer à audiência acima (por exemplo, juntar documento, recolher custas, avisar o cliente), existe = true e titulo com a ação em poucas palavras, no infinitivo (por exemplo, "Recolher custas de preparo"); só ciência ou nada a fazer além do prazo e da audiência: existe = false e titulo vazio.
                 - urgencia: ALTA para prazo de até 5 dias, liminar, tutela de urgência, audiência próxima ou risco de perda de direito; BAIXA para mera ciência; MEDIA nos demais casos.
                 - pontosDeAtencao: até 5 itens curtos; lista vazia se não houver.
                 - confianca: BAIXA quando o texto estiver truncado ou ambíguo ou quando o prazo vier só da lei; ALTA quando tudo estiver explícito.
@@ -156,6 +157,10 @@ final class AiPrompts
                     'hora' => $str('HH:MM, vazio sem hora.'),
                     'tipo' => $str('Tipo da audiência, sessão ou perícia.'),
                     'local' => $str('Local ou link, vazio se não houver.'),
+                ]),
+                'tarefa' => $object([
+                    'existe' => ['type' => 'boolean'],
+                    'titulo' => $str('A ação a fazer, em poucas palavras e no infinitivo; vazio sem tarefa.'),
                 ]),
                 'urgencia' => ['type' => 'string', 'enum' => ['ALTA', 'MEDIA', 'BAIXA']],
                 'pontosDeAtencao' => $list('Até 5 itens curtos.'),

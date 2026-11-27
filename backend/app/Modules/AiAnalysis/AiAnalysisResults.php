@@ -112,6 +112,9 @@ class AiAnalysisResults
             'purpose' => self::text($p['finalidade'] ?? null, 160),
             'basis' => self::text($p['fundamento'] ?? null, 400),
         ] : null;
+        $t = is_array($d['tarefa'] ?? null) ? $d['tarefa'] : [];
+        $taskTitle = ($t['existe'] ?? false) === true ? self::text($t['titulo'] ?? null, 120) : '';
+        $action = self::text($d['providencia'] ?? null, 1000);
         $hearingDate = self::isoDate($h['data'] ?? null);
         $hearing = ($h['existe'] ?? false) === true && $hearingDate !== null ? [
             'date' => $hearingDate,
@@ -125,13 +128,19 @@ class AiAnalysisResults
             'act' => $act,
             'actLabel' => AiPrompts::ACT_LABELS[$act],
             'actDescription' => self::text($d['atoDescricao'] ?? null, 300),
-            'action' => self::text($d['providencia'] ?? null, 1000),
+            'action' => $action,
             'deadline' => $deadline,
             'hearing' => $hearing,
             'urgency' => in_array($d['urgencia'] ?? null, ['ALTA', 'MEDIA', 'BAIXA'], true) ? $d['urgencia'] : 'MEDIA',
             'attention' => self::list($d['pontosDeAtencao'] ?? null, 5),
             'confidence' => in_array($d['confianca'] ?? null, ['ALTA', 'MEDIA', 'BAIXA'], true) ? $d['confianca'] : 'BAIXA',
-            'suggestions' => $this->suggestions($deadline, $hearing, $meta),
+            'suggestions' => [...$this->suggestions($deadline, $hearing, $meta), ...($taskTitle !== '' ? [[
+                'type' => 'TASK',
+                'title' => $taskTitle,
+                'dueDate' => null,
+                'reason' => 'Sugerido pela IA'.($action !== '' ? ': '.rtrim($action, '. ').'.' : '.').' Confira antes de salvar.',
+                'source' => 'AI',
+            ]] : [])],
         ];
     }
 
