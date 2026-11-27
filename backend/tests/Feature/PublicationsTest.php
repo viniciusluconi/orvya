@@ -613,4 +613,117 @@ class PublicationsTest extends TestCase
         $this->assertSame([$old], $ids('?limit=2&cursor='.$first->json('nextCursor')));
         $this->call('GET', '/api/v1/publications', [], [], [], ['HTTP_ACCEPT' => 'application/json'])->assertStatus(401);
     }
+
+    public function test_pagina_da_publicacao_traz_a_pesquisa_e_as_atividades_que_o_usuario_ve(): void
+    {
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $this->allowNames($tenant->id);
+        $lawyer = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        $search = $c->post('/publication-searches', self::searchBody($user->id))->json('id');
+        $pub = Publication::admin()->create(['tenantId' => $tenant->id, 'searchId' => $search, 'source' => 'DJEN', 'content' => 'Intimação para manifestação.', 'publishedAt' => Carbon::now(), 'status' => 'RECEIVED']);
+        $public = $this->makeMatter($tenant->id, $user->id, null, ['visibility' => 'PUBLIC']);
+        $private = $this->makeMatter($tenant->id, $user->id, null, ['visibility' => 'PRIVATE']);
+        $activity = static fn (string $title, string $matterId, string $due, array $extra = []) => Activity::admin()->create($extra + ['tenantId' => $tenant->id, 'type' => 'DEADLINE', 'title' => $title, 'status' => 'OPEN', 'dueDate' => $due, 'responsibleId' => $user->id, 'createdById' => $user->id, 'matterId' => $matterId, 'sourcePublicationId' => $pub->id]);
+        $later = $activity('Prazo no processo público', $public->id, '2026-12-20');
+        $sooner = $activity('Prazo no processo privado', $private->id, '2026-12-10');
+        $activity('Prazo excluído', $public->id, '2026-12-01', ['deletedAt' => Carbon::now()]);
+
+        $seen = $c->get("/publications/{$pub->id}");
+        $seen->assertOk();
+        $this->assertSame(['id' => $search, 'name' => 'Ana Ribeiro Prado', 'oabNumber' => '123456', 'oabUf' => 'SP'], $seen->json('search'));
+        // Pela data, sem as excluídas; o nome do responsável já vem pronto.
+        $this->assertSame([$sooner->id, $later->id], array_column($seen->json('activities'), 'id'));
+        $this->assertSame(['DEADLINE', 'Prazo no processo privado', 'OPEN', $user->name], [$seen->json('activities.0.type'), $seen->json('activities.0.title'), $seen->json('activities.0.status'), $seen->json('activities.0.responsibleName')]);
+        $this->assertSame(2, $seen->json('activitiesCount'));
+
+        // Quem não vê o processo privado não vê a atividade dele; a contagem segue a da lista.
+        $hidden = $lawyer['client']->get("/publications/{$pub->id}");
+        $hidden->assertOk();
+        $this->assertSame([$later->id], array_column($hidden->json('activities'), 'id'));
+        $this->assertSame(2, $hidden->json('activitiesCount'));
+
+        // Importada, sem pesquisa.
+        $imported = Publication::admin()->create(['tenantId' => $tenant->id, 'source' => 'IMPORT', 'content' => 'Publicação importada.', 'publishedAt' => Carbon::now(), 'status' => 'RECEIVED']);
+        $plain = $c->get("/publications/{$imported->id}")->assertOk();
+        $this->assertNull($plain->json('search'));
+        $this->assertSame([], $plain->json('activities'));
+    }
+
+    public function test_vincula_a_processo_sem_concluir_e_a_conclusao_registra_nele(): void
+    {
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $lawyer = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        $make = static fn (string $content) => Publication::admin()->create(['tenantId' => $tenant->id, 'source' => 'IMPORT', 'content' => $content, 'publishedAt' => Carbon::now(), 'status' => 'RECEIVED']);
+        $pub = $make('Intimação sem número de processo.');
+        $matter = $this->makeMatter($tenant->id, $user->id, null, ['visibility' => 'PUBLIC']);
+        $other = $this->makeMatter($tenant->id, $user->id, null, ['visibility' => 'PUBLIC']);
+        $private = $this->makeMatter($tenant->id, $user->id, null, ['visibility' => 'PRIVATE']);
+
+        $c->post("/publications/{$pub->id}/link", [])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'matterId');
+        $c->post("/publications/{$pub->id}/link", ['matterId' => 'inexistente'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.message', 'Processo não encontrado.');
+        $lawyer['client']->post("/publications/{$pub->id}/link", ['matterId' => $private->id])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'matterId');
+
+        $linked = $c->post("/publications/{$pub->id}/link", ['matterId' => $other->id]);
+        $linked->assertOk();
+        $this->assertSame(['RECEIVED', $other->id, $other->id, []], [$linked->json('status'), $linked->json('matterId'), $linked->json('matter.id'), $linked->json('activities')]);
+        // Trocar o processo é vincular de novo; a publicação continua em Recebidas, sem andamento no processo.
+        $c->post("/publications/{$pub->id}/link", ['matterId' => $matter->id])->assertOk()->assertJsonPath('matter.id', $matter->id);
+        $this->assertSame(2, AuditLog::admin()->where('tenantId', $tenant->id)->where('action', 'publication.link')->where('entityId', $pub->id)->count());
+        $this->assertContains($pub->id, array_column($c->get('/publications?status=RECEIVED')->json('items'), 'id'));
+        $this->assertSame(0, Movement::admin()->where('matterId', $matter->id)->count());
+
+        // A conclusão registra no processo vinculado; concluída, o vínculo não muda mais.
+        $c->post("/publications/{$pub->id}/complete")->assertOk()->assertJsonPath('status', 'ASSIGNED');
+        $this->assertSame(1, Movement::admin()->where('matterId', $matter->id)->where('source', 'PUBLICATION')->count());
+        $c->post("/publications/{$pub->id}/link", ['matterId' => $other->id])->assertStatus(409)->assertJsonPath('error.code', 'PUBLICATION_ALREADY_ASSIGNED');
+        $this->assertSame($matter->id, Publication::admin()->find($pub->id)->matterId);
+
+        // Dispensada também pode ser vinculada; a excluída do aplicativo e a de outro escritório não existem para quem vincula.
+        $rejected = $make('Publicação dispensada.');
+        $c->post("/publications/{$rejected->id}/discard")->assertOk();
+        $c->post("/publications/{$rejected->id}/link", ['matterId' => $matter->id])->assertOk()->assertJsonPath('status', 'REJECTED');
+        $gone = $make('Publicação de homônimo.');
+        $c->post("/publications/{$gone->id}/exclude")->assertOk();
+        $c->post("/publications/{$gone->id}/link", ['matterId' => $matter->id])->assertStatus(404);
+        $foreign = $this->createTenantWithOwner();
+        $foreignMatter = $this->makeMatter($foreign['tenant']->id, $foreign['user']->id);
+        $foreign['client']->post("/publications/{$rejected->id}/link", ['matterId' => $foreignMatter->id])->assertStatus(404);
+        $c->post("/publications/{$rejected->id}/link", ['matterId' => $foreignMatter->id])->assertStatus(422);
+    }
+
+    public function test_navegacao_entre_publicacoes_segue_a_ordem_e_os_filtros_da_lista(): void
+    {
+        ['client' => $c, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $at = Carbon::parse('2026-11-20T03:00:00.250Z');
+        $make = static fn (string $content, Carbon $when, string $status = 'RECEIVED') => Publication::admin()->create(['tenantId' => $tenant->id, 'source' => 'IMPORT', 'content' => $content, 'publishedAt' => $when, 'status' => $status])->id;
+        $make('Intimação mais recente', $at->copy()->addDays(2));
+        // Mesmo instante, com milissegundos: o desempate é o id, como na lista.
+        $make('Intimação do mesmo dia', $at->copy());
+        $make('Intimação do mesmo dia, outra', $at->copy());
+        $make('Sentença mais antiga', $at->copy()->subDays(3));
+        $make('Intimação já concluída', $at->copy()->addDay(), 'ASSIGNED');
+        $order = array_column($c->get('/publications?status=RECEIVED')->json('items'), 'id');
+        $this->assertCount(4, $order);
+        $nav = static fn (string $id, string $query = '') => $c->get("/publications/$id/neighbors$query")->assertOk()->json();
+
+        $this->assertSame(['previousId' => null, 'nextId' => $order[1], 'position' => 1, 'total' => 4], $nav($order[0]));
+        $this->assertSame(['previousId' => $order[0], 'nextId' => $order[2], 'position' => 2, 'total' => 4], $nav($order[1]));
+        $this->assertSame(['previousId' => $order[1], 'nextId' => $order[3], 'position' => 3, 'total' => 4], $nav($order[2], '?status=RECEIVED&period=all'));
+        $this->assertSame(['previousId' => $order[2], 'nextId' => null, 'position' => 4, 'total' => 4], $nav($order[3]));
+
+        // A busca da lista vale na navegação; fora dela, a publicação não tem posição, mas segue como referência.
+        $this->assertSame(['previousId' => $order[2], 'nextId' => null, 'position' => null, 'total' => 3], $nav($order[3], '?q=intima'));
+        $this->assertSame(['previousId' => $order[0], 'nextId' => $order[2], 'position' => 2, 'total' => 3], $nav($order[1], '?q=intima'));
+
+        // Tratada na página, sai das Recebidas: a próxima continua a partir dela.
+        $c->post("/publications/{$order[1]}/complete")->assertOk();
+        $this->assertSame(['previousId' => $order[0], 'nextId' => $order[2], 'position' => null, 'total' => 3], $nav($order[1]));
+        $this->assertSame(2, $nav($order[1], '?status=ASSIGNED')['total']);
+
+        $c->get("/publications/{$order[0]}/neighbors?status=EXCLUDED")->assertStatus(422);
+        $c->post("/publications/{$order[3]}/exclude")->assertOk();
+        $c->get("/publications/{$order[3]}/neighbors")->assertStatus(404);
+        $other = $this->createTenantWithOwner();
+        $other['client']->get("/publications/{$order[0]}/neighbors")->assertStatus(404);
+    }
 }

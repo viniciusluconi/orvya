@@ -29,14 +29,28 @@ class PublicationsController extends Controller
         return $this->svc->import($this->body(Schemas::publicationImport()));
     }
 
+    /** Página da publicação: o item da lista, a pesquisa que a capturou e as atividades criadas a partir dela. */
     public function get(string $id)
     {
-        return $this->svc->get($id);
+        return $this->svc->detail($id);
     }
 
     public function suggestions(string $id)
     {
         return $this->svc->suggestions($id);
+    }
+
+    /** Anterior e próxima na lista de onde a página foi aberta (mesma situação, período e busca). */
+    public function neighbors(string $id)
+    {
+        return $this->svc->neighbors($id, $this->query(Schemas::publicationNeighborsQuery()));
+    }
+
+    /** Vincula a um processo sem concluir: a publicação continua em Recebidas até ser tratada. */
+    #[HttpCode(200)]
+    public function link(string $id)
+    {
+        return $this->svc->link($id, $this->body(Schemas::publicationLink()));
     }
 
     #[HttpCode(200)]

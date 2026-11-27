@@ -15,6 +15,7 @@ use App\Core\Shared\Validators;
 use App\Core\Support\Js;
 use App\Core\Support\Pagination;
 use App\Models\Activity;
+use App\Models\AiAnalysis;
 use App\Models\Matter;
 use App\Models\Membership;
 use App\Models\Movement;
@@ -29,6 +30,7 @@ use App\Modules\Activities\TaskTitle;
 use App\Modules\Alerts\AlertsService;
 use App\Modules\Marketing\MarketingEvents;
 use App\Modules\Tenants\PlanLimitsService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB as Database;
@@ -177,9 +179,14 @@ class PublicationsService
         return ['RECEIVED' => (int) ($c['RECEIVED'] ?? 0), 'ASSIGNED' => (int) ($c['ASSIGNED'] ?? 0), 'REJECTED' => (int) ($c['REJECTED'] ?? 0), 'searches' => $searches];
     }
 
-    public function list(array $q): array
+    /**
+     * Situação, período e busca da lista; a navegação da página da publicação usa os mesmos filtros.
+     *
+     * @param  array{status: string, period: string, q?: string|null}  $q
+     * @return Builder<Publication>
+     */
+    private function filtered(array $q): Builder
     {
-        $offset = Pagination::decodeCursor($q['cursor'] ?? null);
         $query = Publication::query()->where('status', $q['status']);
         if (isset(self::PERIOD_DAYS[$q['period']])) {
             $query->where('publishedAt', '>=', Carbon::now()->subDays(self::PERIOD_DAYS[$q['period']]));
@@ -194,6 +201,14 @@ class PublicationsService
                 }
             });
         }
+
+        return $query;
+    }
+
+    public function list(array $q): array
+    {
+        $offset = Pagination::decodeCursor($q['cursor'] ?? null);
+        $query = $this->filtered($q);
         $total = (clone $query)->count();
         $rows = $query->orderByDesc('publishedAt')->orderByDesc('id')->offset($offset)->limit($q['limit'] + 1)->get()->all();
         $page = Pagination::toPage($rows, $offset, $q['limit'], $total);
@@ -214,6 +229,75 @@ class PublicationsService
     public function get(string $id): array
     {
         return $this->decorate([$this->findActive($id)])[0];
+    }
+
+    /**
+     * Página da publicação: o mesmo item da lista, a pesquisa que a capturou e as atividades criadas a partir dela que
+     * o usuário vê (a contagem `activitiesCount` continua com todas).
+     */
+    public function detail(string $id): array
+    {
+        $row = $this->get($id);
+        $search = Js::truthy($row['searchId'] ?? null) ? PublicationSearch::query()->where('id', $row['searchId'])->first(['id', 'name', 'oabNumber', 'oabUf']) : null;
+        $activities = Activity::query()->where('sourcePublicationId', $id)->whereNull('deletedAt')->where(ActivityUtils::visibleActivityWhere(Ctx::member()))
+            ->orderByRaw('"dueDate" ASC NULLS LAST')->orderBy('startAt')->orderBy('createdAt')->limit(50)->with('responsibleTeam:id,name')->get();
+        $responsibleIds = array_values(array_unique(array_filter($activities->pluck('responsibleId')->all(), Js::truthy(...))));
+        $names = $responsibleIds !== [] ? User::admin()->whereIn('id', $responsibleIds)->pluck('name', 'id')->all() : [];
+
+        return $row + [
+            'search' => $search ? ['id' => $search->id, 'name' => $search->name, 'oabNumber' => $search->oabNumber, 'oabUf' => $search->oabUf] : null,
+            'activities' => $activities->map(static fn (Activity $a) => [
+                'id' => $a->id, 'type' => $a->type, 'title' => $a->title, 'status' => $a->status, 'dueDate' => $a->dueDate, 'startAt' => $a->startAt, 'allDay' => $a->allDay,
+                'responsibleName' => $a->responsibleTeam ? "Equipe {$a->responsibleTeam->name}" : (Js::truthy($a->responsibleId) ? ($names[$a->responsibleId] ?? null) : null),
+            ])->all(),
+        ];
+    }
+
+    /**
+     * Anterior e próxima na lista de onde a página foi aberta, na ordem dela (mais recente primeiro). A publicação tratada
+     * ali deixa a lista, mas continua sendo a referência: a próxima é a seguinte a ela, e a posição fica nula.
+     *
+     * @param  array{status: string, period: string, q?: string|null}  $q
+     * @return array{previousId: string|null, nextId: string|null, position: int|null, total: int}
+     */
+    public function neighbors(string $id, array $q): array
+    {
+        $pub = $this->findActive($id);
+        // O valor gravado, com os milissegundos: o Carbon formatado pela conexão os perderia no empate de datas.
+        $at = $pub->getRawOriginal('publishedAt');
+        $before = fn () => $this->filtered($q)->where(static fn ($w) => $w->where('publishedAt', '>', $at)->orWhere(static fn ($x) => $x->where('publishedAt', $at)->where('id', '>', $pub->id)));
+        $after = fn () => $this->filtered($q)->where(static fn ($w) => $w->where('publishedAt', '<', $at)->orWhere(static fn ($x) => $x->where('publishedAt', $at)->where('id', '<', $pub->id)));
+        $inList = $this->filtered($q)->where('id', $pub->id)->exists();
+
+        return [
+            'previousId' => $before()->orderBy('publishedAt')->orderBy('id')->value('id'),
+            'nextId' => $after()->orderByDesc('publishedAt')->orderByDesc('id')->value('id'),
+            'position' => $inList ? $before()->count() + 1 : null,
+            'total' => $this->filtered($q)->count(),
+        ];
+    }
+
+    /**
+     * Vincula a publicação ainda não concluída a um processo, sem tratá-la: ela continua na mesma aba e, ao ser concluída,
+     * é registrada nos andamentos dele. Trocar o processo é vincular de novo; a concluída já está registrada e não muda.
+     */
+    public function link(string $id, array $b): array
+    {
+        $pub = $this->findActive($id);
+        if ($pub->status === 'ASSIGNED') {
+            throw Errors::conflict('PUBLICATION_ALREADY_ASSIGNED', 'Esta publicação já foi concluída no processo.');
+        }
+        $matter = Matter::query()->where('id', $b['matterId'])->where(ActivityUtils::visibleMatterWhere(Ctx::member()))->first(['id']);
+        if (! $matter) {
+            throw Errors::field('matterId', 'Processo não encontrado.');
+        }
+        $linked = Publication::query()->where('id', $id)->whereNotIn('status', ['ASSIGNED', 'EXCLUDED'])->update(['matterId' => $matter->id]);
+        if (! $linked) {
+            throw Errors::conflict('PUBLICATION_ALREADY_ASSIGNED', 'Esta publicação já foi concluída no processo.');
+        }
+        $this->audit->log(['action' => 'publication.link', 'entity' => 'Publication', 'entityId' => $id, 'before' => ['matterId' => $pub->matterId], 'after' => ['matterId' => $matter->id]]);
+
+        return $this->detail($id);
     }
 
     /** Atividades sugeridas por regras ("prazo de N dias", datas futuras) para revisão antes da atribuição. */
@@ -256,6 +340,10 @@ class PublicationsService
         $actBy = $rows !== []
             ? Activity::query()->select('sourcePublicationId', Database::raw('count(*) as n'))->whereIn('sourcePublicationId', array_map(static fn (Publication $r) => $r->id, $rows))->whereNull('deletedAt')->groupBy('sourcePublicationId')->pluck('n', 'sourcePublicationId')->all()
             : [];
+        // Já analisada com IA (terminada): a linha mostra a análise recolhida em vez do botão de pedir.
+        $aiDone = $rows !== []
+            ? array_flip(AiAnalysis::query()->where('kind', 'PUBLICATION')->where('status', 'DONE')->whereIn('publicationId', array_map(static fn (Publication $r) => $r->id, $rows))->distinct()->pluck('publicationId')->all())
+            : [];
         $label = static fn (?Matter $m) => $m ? ['id' => $m->id, 'recordNumber' => Matters::formatMatterRecordNumber($m->recordNumber), 'label' => $m->title, 'sublabel' => Js::truthy($m->cnjNumber) ? Validators::formatCnj($m->cnjNumber) : null] : null;
 
         return array_map(static fn (Publication $r) => array_merge($r->toArray(), [
@@ -266,6 +354,7 @@ class PublicationsService
             'matterSuggestion' => ! Js::truthy($r->matterId) && Js::truthy($r->cnjNumber) ? $label($byCnj->get($r->cnjNumber)) : null,
             'treatedByName' => Js::truthy($r->treatedById) ? ($userBy[$r->treatedById] ?? null) : null,
             'activitiesCount' => (int) ($actBy[$r->id] ?? 0),
+            'hasAiAnalysis' => isset($aiDone[$r->id]),
         ]), $rows);
     }
 

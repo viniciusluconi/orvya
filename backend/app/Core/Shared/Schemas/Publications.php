@@ -88,6 +88,24 @@ class Publications
         ]);
     }
 
+    /** Anterior e próxima na página da publicação: os mesmos filtros da lista de onde ela foi aberta. */
+    public static function publicationNeighborsQuery(): Schema
+    {
+        return Z::object([
+            'status' => Z::enum(self::PUBLICATION_STATUSES)->default('RECEIVED'),
+            'q' => Z::string()->trim()->optional(),
+            'period' => Z::enum(self::PUBLICATION_PERIODS)->default('all'),
+        ]);
+    }
+
+    /** Vínculo da publicação a um processo sem concluí-la (a conclusão a registra nele). */
+    public static function publicationLink(): Schema
+    {
+        return Z::object([
+            'matterId' => Z::string('Selecione o processo')->min(1, 'Selecione o processo'),
+        ]);
+    }
+
     private static function pubDate(): Schema
     {
         $isoDateTime = Common::isoDateTime();
