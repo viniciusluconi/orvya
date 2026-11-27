@@ -3,7 +3,11 @@
 namespace Tests\Feature\Revisao;
 
 use App\Core\Database\DatabaseControl;
+use App\Core\Database\Db;
+use App\Core\Errors\AppError;
 use App\Core\Jobs\JobsService;
+use Illuminate\Queue\Events\Looping;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use RuntimeException;
 use Tests\TestCase;
@@ -33,6 +37,28 @@ class DatabaseSelectionTest extends TestCase
         }
         $this->assertSame('environment', DatabaseControl::revision());
         $this->assertSame('orvya_test', config('database.connections.owner.database'));
+    }
+
+    public function test_perda_do_volume_em_processo_ativo_bloqueia_worker_e_consultas_owner(): void
+    {
+        $previous = config('orvya.database_control_dir');
+        $dir = sys_get_temp_dir().'/control-'.self::uid();
+        config(['orvya.database_control_dir' => $dir]);
+        try {
+            DatabaseControl::update(static fn (array &$state) => null);
+            DatabaseControl::loadSelection();
+            $this->assertSame('orvya_test', Db::owner()->selectOne('SELECT current_database() AS db')->db);
+            $this->assertNotFalse(Event::until(new Looping('redis', JobsService::QUEUE)));
+            File::deleteDirectory($dir);
+            $this->assertFalse(Event::until(new Looping('redis', JobsService::QUEUE)));
+            $this->expectException(AppError::class);
+            $this->expectExceptionMessage('A configuração do banco está temporariamente indisponível.');
+            Db::owner()->selectOne('SELECT current_database() AS db');
+        } finally {
+            config(['orvya.database_control_dir' => $previous]);
+            DatabaseControl::loadSelection();
+            File::deleteDirectory($dir);
+        }
     }
 
     public function test_worker_nao_executa_handler_quando_o_cadastro_fica_indisponivel(): void

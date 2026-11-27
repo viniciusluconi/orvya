@@ -92,25 +92,30 @@ class DatabaseRuntime
         return $count;
     }
 
-    /** Chamado a cada volta do worker (evento Looping), inclusive com a fila pausada. */
-    public function workerLoop(): void
+    /** Chamado a cada volta do worker (evento Looping); false impede que ele reserve o próximo job. */
+    public function workerLoop(): ?bool
     {
-        $now = microtime(true);
-        if ($now - $this->lastTick < 1) {
-            return;
-        }
-        $this->lastTick = $now;
         try {
             $state = DatabaseControl::read();
-            if (($state['selection']['revision'] ?? 'environment') !== DatabaseControl::revision()) {
-                // O supervisor sobe outro processo, que carrega as conexões da nova seleção.
-                exit(0);
-            }
-            $this->heartbeat('worker');
-            $this->tick($state);
         } catch (Throwable) {
-            // Sem Redis ou com arquivo em troca: a próxima volta repete.
+            return false;
         }
+        if (($state['selection']['revision'] ?? 'environment') !== DatabaseControl::revision()) {
+            // O supervisor sobe outro processo, que carrega as conexões da nova seleção.
+            exit(0);
+        }
+        $now = microtime(true);
+        if ($now - $this->lastTick >= 1) {
+            $this->lastTick = $now;
+            try {
+                $this->heartbeat('worker');
+                $this->tick($state);
+            } catch (Throwable) {
+                // Sem Redis ou com arquivo em troca: a próxima volta repete.
+            }
+        }
+
+        return null;
     }
 
     /** @param array<string, mixed> $state */

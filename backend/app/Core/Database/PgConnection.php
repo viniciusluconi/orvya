@@ -32,13 +32,13 @@ class PgConnection extends PostgresConnection
      * Barreira da troca de banco do Super Admin (prisma.service.ts): com a seleção de outra geração, nada passa;
      * em manutenção (exceto na drenagem), só leituras e as escritas de Session e AuditLog.
      * As leituras cruas continuam liberadas: em SQL não há como separá-las das leituras de model, como o Prisma fazia.
-     * Fora da barreira: a conexão de manutenção (`owner`) e as de verificação e cópia do destino (`probe_*`, criadas
-     * por DatabaseProbe), que no original eram clientes próprios, fora do `$use` do PrismaService.
+     * `owner` pode atuar durante manutenção, mas só com a seleção atual. As conexões explícitas de verificação e cópia
+     * (`probe_*`) são independentes da seleção.
      */
     private function assertDatabaseAvailable(string $query): void
     {
         $name = (string) $this->getName();
-        if ($name === 'owner' || str_starts_with($name, 'probe_')) {
+        if (str_starts_with($name, 'probe_')) {
             return;
         }
         try {
@@ -50,7 +50,7 @@ class PgConnection extends PostgresConnection
         $outdated = (($state['selection']['revision'] ?? null) ?: 'environment') !== DatabaseControl::revision();
         $operation = $state['operation'] ?? null;
         $maintenance = ! empty($operation['maintenance']) && ($operation['status'] ?? null) !== 'DRAINING';
-        if (! $outdated && ! $maintenance) {
+        if (! $outdated && (! $maintenance || $name === 'owner')) {
             return;
         }
         if (! $outdated) {

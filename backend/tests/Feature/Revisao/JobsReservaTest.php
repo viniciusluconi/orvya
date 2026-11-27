@@ -65,6 +65,23 @@ class JobsReservaTest extends TestCase
         $this->assertLessThanOrEqual(5, $this->expiresIn());
     }
 
+    public function test_renovacao_continua_depois_de_uma_falha_temporaria(): void
+    {
+        $reserved = "queues:{$this->queue}:reserved";
+        $redis = Redis::connection()->client();
+        $redis->set($reserved, 'indisponível para renovação');
+        $heartbeat = ReservationHeartbeat::start($this->job());
+        try {
+            sleep(2);
+            $redis->del($reserved);
+            $this->reserve(5);
+            sleep(3);
+            $this->assertGreaterThanOrEqual(ReservationHeartbeat::LEASE - 3, $this->expiresIn());
+        } finally {
+            $heartbeat->stop();
+        }
+    }
+
     public function test_worker_morto_para_de_renovar_e_o_job_volta_a_fila(): void
     {
         $this->reserve(5);

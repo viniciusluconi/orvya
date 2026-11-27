@@ -94,9 +94,9 @@ class AsyncRecuperacaoTest extends TestCase
         ['tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
         $now = Carbon::now();
         $export = static fn (array $data) => TenantExport::admin()->create($data + ['tenantId' => $tenant->id, 'requestedById' => $user->id]);
-        $deadWorker = $export(['status' => 'RUNNING', 'heartbeatAt' => $now->copy()->subHour(), 'createdAt' => $now->copy()->subHours(2)]);
-        $neverBeat = $export(['status' => 'RUNNING', 'createdAt' => $now->copy()->subHour()]);
-        $alive = $export(['status' => 'RUNNING', 'heartbeatAt' => $now->copy()->subMinute(), 'createdAt' => $now->copy()->subHour()]);
+        $deadWorker = $export(['status' => 'RUNNING', 'heartbeatAt' => $now->copy()->subMinutes(61), 'createdAt' => $now->copy()->subHours(2)]);
+        $neverBeat = $export(['status' => 'RUNNING', 'createdAt' => $now->copy()->subMinutes(61)]);
+        $alive = $export(['status' => 'RUNNING', 'heartbeatAt' => $now->copy()->subMinutes(45), 'createdAt' => $now->copy()->subMinutes(50)]);
         $lostQueue = $export(['status' => 'QUEUED', 'createdAt' => $now->copy()->subHours(2)]);
         $waiting = $export(['status' => 'QUEUED', 'createdAt' => $now->copy()->subMinutes(10)]);
         $storage = app(StorageService::class);

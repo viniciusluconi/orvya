@@ -6,6 +6,7 @@ use App\Core\Errors\Errors;
 use App\Core\Jobs\JobsService;
 use App\Core\Support\Crypto;
 use Closure;
+use Illuminate\Contracts\Config\Repository;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Str;
 use Throwable;
@@ -20,6 +21,12 @@ final class DatabaseControl
 
     /** @var array{pgsql: array<string, mixed>, admin: array<string, mixed>, owner: array<string, mixed>}|null */
     private static ?array $baseline = null;
+
+    /** @var \WeakReference<Repository>|null */
+    private static ?\WeakReference $baselineConfig = null;
+
+    /** @var array<string, true> cadastros já vistos por este processo */
+    private static array $observed = [];
 
     /** @var array{path: string, signature: string, state: array<string, mixed>}|null */
     private static ?array $cachedFile = null;
@@ -46,11 +53,12 @@ final class DatabaseControl
         clearstatcache(true, $path);
         if (! is_file($path)) {
             clearstatcache(true, self::dir().'/initialized');
-            if (! file_exists(self::dir().'/initialized')) {
+            if (! isset(self::$observed[$path]) && ! file_exists(self::dir().'/initialized')) {
                 return ['version' => 1, 'connections' => []];
             }
             throw Errors::conflict('DATABASE_CONTROL_UNAVAILABLE', 'O cadastro de bancos está indisponível. Verifique o volume persistente da instalação.');
         }
+        self::$observed[$path] = true;
         $stat = @stat($path);
         if ($stat === false) {
             throw Errors::conflict('DATABASE_CONTROL_UNAVAILABLE', 'O cadastro de bancos está indisponível. Verifique o volume persistente da instalação.');
@@ -71,6 +79,11 @@ final class DatabaseControl
             }
             $state = json_decode(Crypto::decrypt($data), true, 512, JSON_THROW_ON_ERROR);
             if (($state['version'] ?? null) !== 1 || ! is_array($state['connections'] ?? null)) {
+                throw new \RuntimeException;
+            }
+            $selection = $state['selection'] ?? null;
+            if ($selection !== null && (! is_array($selection['connection'] ?? null) || ! is_string($selection['revision'] ?? null)
+                || $selection['revision'] === '' || $selection['revision'] === 'environment')) {
                 throw new \RuntimeException;
             }
         } catch (Throwable) {
@@ -202,7 +215,11 @@ final class DatabaseControl
     /** Aplica a seleção salva às conexões. Roda antes de qualquer acesso ao banco, em cada processo. */
     public static function loadSelection(): void
     {
-        self::$baseline ??= ['pgsql' => config('database.connections.pgsql'), 'admin' => config('database.connections.admin'), 'owner' => config('database.connections.owner')];
+        $config = config();
+        if (self::$baselineConfig?->get() !== $config) {
+            self::$baseline = ['pgsql' => config('database.connections.pgsql'), 'admin' => config('database.connections.admin'), 'owner' => config('database.connections.owner')];
+            self::$baselineConfig = \WeakReference::create($config);
+        }
         $state = self::read();
         if (! is_file(self::file())) {
             self::assertVolumePresent();

@@ -75,21 +75,44 @@ class PurgeDiscontinuedArchiveCommand extends Command
             return self::FAILURE;
         }
 
-        $failed = [];
-        foreach ($remove as $key) {
-            try {
-                $storage->remove($key);
-            } catch (Throwable $e) {
-                $failed[] = $key;
-            }
-        }
-        if ($failed !== []) {
-            // O esquema fica: sem ele, as chaves dos arquivos que sobraram se perderiam.
-            $this->error(count($failed).' arquivo(s) não foram removidos; o esquema foi mantido para nova tentativa.');
+        $dropped = $db->transaction(function () use ($db, $archive, $storage, $remove) {
+            if (! $db->selectOne('SELECT pg_try_advisory_xact_lock(hashtextextended(?, 0)) AS locked', [DiscontinuedArchiveService::PURGE_LOCK])->locked) {
+                $this->error('Há um pedido de exportação ou outro expurgo sendo registrado. Tente novamente.');
 
-            return self::FAILURE;
+                return self::FAILURE;
+            }
+            if (! $archive->exists()) {
+                $this->info('Nada a expurgar: o esquema '.self::SCHEMA.' não existe.');
+
+                return self::SUCCESS;
+            }
+            // A prévia pode ter sido feita antes de um novo pedido. Sob a trava, nenhum pedido entra até o fim.
+            if ($archive->purgeBlockers() !== []) {
+                $this->error('Expurgo recusado: ainda há impedimentos. Refaça a simulação.');
+
+                return self::FAILURE;
+            }
+            $failed = 0;
+            foreach ($remove as $key) {
+                try {
+                    $storage->remove($key);
+                } catch (Throwable) {
+                    $failed++;
+                }
+            }
+            if ($failed > 0) {
+                // O esquema fica: sem ele, as chaves dos arquivos que sobraram se perderiam.
+                $this->error($failed.' arquivo(s) não foram removidos; o esquema foi mantido para nova tentativa.');
+
+                return self::FAILURE;
+            }
+            $db->unprepared('DROP SCHEMA '.self::SCHEMA.' CASCADE');
+
+            return true;
+        });
+        if ($dropped !== true) {
+            return $dropped;
         }
-        $db->unprepared('DROP SCHEMA '.self::SCHEMA.' CASCADE');
         $audit->log(['action' => 'platform.discontinuedArchive.purge', 'entity' => 'Schema', 'entityId' => self::SCHEMA, 'tenantId' => null, 'after' => ['counts' => $counts, 'objects' => count($remove)]]);
         $this->info('Expurgo concluído: '.count($remove).' arquivo(s) e o esquema '.self::SCHEMA.' removidos.');
 

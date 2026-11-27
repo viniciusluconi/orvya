@@ -157,11 +157,13 @@ class JobsService
             if ((int) $client->get($key) >= $due) {
                 return false;
             }
+            $options = $this->cronOpts($name);
+            $this->watchQueue($client, $name, $options);
             $id = (string) $client->incr('jobs:seq');
 
-            return $this->publishWatched($client, function () use ($client, $key, $due, $name, $id) {
+            return $this->publishWatched($client, function () use ($client, $key, $due, $name, $id, $options) {
+                $this->dispatch($name, ['__tenantId' => null, '__userId' => null], $options, $id);
                 $client->setex($key, 400 * 86400, (string) $due);
-                $this->dispatch($name, ['__tenantId' => null, '__userId' => null], $this->cronOpts($name), $id);
             });
         } finally {
             $client->unwatch();
@@ -183,6 +185,13 @@ class JobsService
      */
     public function dispatchDueCrons(?\DateTimeInterface $now = null, ?array $crons = null): array
     {
+        try {
+            $this->checkDatabase('scheduler');
+        } catch (RuntimeException $e) {
+            Log::warning('Crons não despachados: '.$e->getMessage());
+
+            return [];
+        }
         $now = \DateTimeImmutable::createFromInterface($now ?? new \DateTimeImmutable)->setTimezone(new \DateTimeZone(self::CRON_TZ));
         $minute = $now->setTime((int) $now->format('H'), (int) $now->format('i'));
         $out = [];
@@ -202,6 +211,21 @@ class JobsService
         }
 
         return $out;
+    }
+
+    /** Redis não desfaz os outros comandos do EXEC se o Lua da fila falhar em uma chave de tipo incorreto. */
+    private function watchQueue(\Redis $client, string $name, array $options): void
+    {
+        $queue = 'queues:'.($options['queue'] ?? $this->queueFor($name));
+        $keys = ($options['delay'] ?? 0) > 0
+            ? [$queue.':delayed' => \Redis::REDIS_ZSET]
+            : [$queue => \Redis::REDIS_LIST, $queue.':notify' => \Redis::REDIS_LIST];
+        $client->watch(array_keys($keys));
+        foreach ($keys as $key => $expected) {
+            if (! in_array($client->type($key), [\Redis::REDIS_NOT_FOUND, $expected], true)) {
+                throw new RuntimeException('A fila Redis tem uma chave incompatível com o despacho.');
+            }
+        }
     }
 
     /** Comandos sobre a mesma conexão Redis; uma disputa no WATCH aborta todo o despacho. */
@@ -231,6 +255,7 @@ class JobsService
             }
             // Registro sem fila (falha anterior à fila do handler): vale a do registro do handler.
             $options = array_merge(self::DEFAULT_OPTS, $this->defaults[$job['name']] ?? [], $job['opts'] ?? [], ['jobId' => $id]);
+            $this->watchQueue($client, $job['name'], $options);
 
             return $this->publishWatched($client, fn () => $this->dispatch($job['name'], $job['data'], $options, $id));
         } finally {
@@ -240,6 +265,7 @@ class JobsService
 
     public function enqueueCron(string $name): void
     {
+        $this->checkDatabase($name);
         $this->dispatch($name, ['__tenantId' => null, '__userId' => null], $this->cronOpts($name));
     }
 

@@ -6,7 +6,9 @@ use App\Core\Context\Ctx;
 use App\Core\Context\RequestCtx;
 use App\Core\Support\Crypto;
 use App\Models\Membership;
+use App\Models\Plan;
 use App\Models\Session;
+use App\Models\Subscription;
 use App\Models\TaskList;
 use App\Models\Tenant;
 use App\Models\User;
@@ -82,6 +84,23 @@ abstract class TestCase extends BaseTestCase
         TaskList::admin()->create(['tenantId' => $tenant->id, 'ownerId' => $user->id, 'name' => 'Lista de tarefas', 'isDefault' => true]);
 
         return ['client' => $this->clientFor($user->id, $tenant->id), 'user' => $user, 'tenant' => $tenant, 'email' => $email];
+    }
+
+    /** Plano exclusivo do cenário, inclusive quando a fixture já tem uma assinatura do catálogo. */
+    protected function setPlanFunctions(string $tenantId, array $features): Plan
+    {
+        $plan = Plan::admin()->create([
+            'code' => 'TEST_'.strtoupper(self::uid()), 'name' => 'Funções em teste', 'isPublic' => false,
+            'maxUsers' => 10, 'monitoredLawsuits' => 100, 'publicationNames' => 5, 'features' => $features,
+        ]);
+        $subscription = Subscription::admin()->where('tenantId', $tenantId)->first();
+        if ($subscription) {
+            $subscription->update(['planId' => $plan->id]);
+        } else {
+            Subscription::admin()->create(['tenantId' => $tenantId, 'planId' => $plan->id, 'cycle' => 'MONTHLY', 'status' => 'ACTIVE']);
+        }
+
+        return $plan;
     }
 
     /** @return array{client: ApiClient, user: User, email: string} */

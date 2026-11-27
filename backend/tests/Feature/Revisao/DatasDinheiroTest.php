@@ -9,7 +9,7 @@ use App\Modules\Coupons\Schemas as CouponSchemas;
 use Tests\Feature\FinancialFixtures;
 use Tests\TestCase;
 
-/** REV-002, REV-006 e REV-014 da revisão funcional (docs/historico/portabilidade/REVISAO_FUNCIONAL.md). */
+/** REV-002, REV-006 e REV-014 da revisão funcional. */
 class DatasDinheiroTest extends TestCase
 {
     use FinancialFixtures;

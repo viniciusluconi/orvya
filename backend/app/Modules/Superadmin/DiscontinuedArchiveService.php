@@ -10,6 +10,7 @@ use App\Models\Tenant;
 use App\Models\TenantExport;
 use App\Models\User;
 use App\Modules\Alerts\AlertsService;
+use Closure;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -24,6 +25,8 @@ class DiscontinuedArchiveService
     public const SCHEMA = 'arquivo_descontinuado';
 
     public const NOTICE_DAYS = 90;
+
+    public const PURGE_LOCK = 'discontinued-archive-purge';
 
     /** Tabelas com o que o escritório reconhece no aviso; as demais (signatários, evidências...) vêm junto do envelope. */
     private const SUMMARY = ['SignatureEnvelope' => 'envelopes', 'DigitalCertificate' => 'certificates', 'PublicationSearchIntimacao' => 'searches'];
@@ -181,7 +184,15 @@ class DiscontinuedArchiveService
     public function purgeBlockers(?Carbon $now = null): array
     {
         $now ??= Carbon::now();
-        $data = $this->tenantsWithData(includeDeleted: true);
+        // O ZIP lê todas as tabelas do escritório, não só as três usadas no resumo do aviso.
+        $data = [];
+        foreach (array_diff($this->tenantTables(), ['AvisoEscritorio']) as $table) {
+            foreach (Db::admin()->table(self::SCHEMA.'.'.$table.' as archived')
+                ->join('Tenant as t', 't.id', '=', 'archived.tenantId')->whereNull('t.purgedAt')
+                ->distinct()->pluck('archived.tenantId') as $tenantId) {
+                $data[$tenantId] = true;
+            }
+        }
         if ($data === []) {
             return [];
         }
@@ -210,12 +221,35 @@ class DiscontinuedArchiveService
     }
 
     /**
+     * Impede que o esquema desapareça entre listar e ler/remover as tabelas.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $operation
+     * @return T
+     */
+    public static function withSharedPurgeLock(Closure $operation): mixed
+    {
+        return Db::adminTx(function () use ($operation) {
+            Db::admin()->select('SELECT pg_advisory_xact_lock_shared(hashtextextended(?, 0))', [self::PURGE_LOCK]);
+
+            return $operation();
+        });
+    }
+
+    /**
      * Linhas JSON do escritório em cada tabela do arquivo, para a exportação completa (sem campos `*Enc`/`*Hash`;
      * imagens em base64).
      *
      * @return array<string, list<string>>
      */
     public function exportLines(string $tenantId): array
+    {
+        return self::withSharedPurgeLock(fn () => $this->readExportLines($tenantId));
+    }
+
+    /** @return array<string, list<string>> */
+    private function readExportLines(string $tenantId): array
     {
         $out = [];
         foreach ($this->tenantTables() as $table) {

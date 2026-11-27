@@ -181,6 +181,20 @@ class RecursosDescontinuadosTest extends TestCase
         }
     }
 
+    public function test_expurgo_e_pedido_de_exportacao_nao_podem_ser_iniciados_juntos(): void
+    {
+        ['tenant' => $tenant] = $this->createTenantWithOwner();
+        ['client' => $client] = $this->createSuperAdmin();
+        $path = "/superadmin/tenants/{$tenant->id}/exports";
+        $owner = DB::connection('owner');
+        $owner->transaction(function () use ($owner, $client, $path, $tenant) {
+            $owner->select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [DiscontinuedArchiveService::PURGE_LOCK]);
+            $client->post($path, ['includeFiles' => false])->assertConflict()->assertJsonPath('error.code', 'ARCHIVE_PURGE_IN_PROGRESS');
+            $this->assertFalse(TenantExport::admin()->where('tenantId', $tenant->id)->exists());
+        });
+        $client->post($path, ['includeFiles' => false])->assertAccepted();
+    }
+
     public function test_exportacao_traz_o_arquivo_sem_segredos_nem_certificados(): void
     {
         $sa = $this->createSuperAdmin();

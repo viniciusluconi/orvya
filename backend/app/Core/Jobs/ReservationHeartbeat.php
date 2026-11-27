@@ -55,28 +55,44 @@ final class ReservationHeartbeat
             pcntl_signal($signal, SIG_DFL);
         }
         pcntl_alarm(0);
-        try {
-            $redis = new \Redis;
-            $redis->connect((string) ($config['host'] ?? 'redis'), (int) ($config['port'] ?? 6379), 2.0);
-            if (($config['password'] ?? null) !== null && $config['password'] !== '') {
-                $redis->auth((string) $config['password']);
+        $redis = null;
+        $wait = self::$interval;
+        while (true) {
+            sleep($wait);
+            // Worker morto: o filho foi adotado por outro processo, ou o pai não responde.
+            if (posix_getppid() !== $parent || ! posix_kill($parent, 0)) {
+                break;
             }
-            $redis->select((int) ($config['database'] ?? 0));
-            $redis->setOption(\Redis::OPT_PREFIX, $prefix);
-            while (true) {
-                sleep(self::$interval);
-                // Worker morto: o filho foi adotado por outro processo, ou o pai não responde.
-                if (posix_getppid() !== $parent || ! posix_kill($parent, 0)) {
-                    break;
-                }
+            try {
+                $redis ??= self::connect($config, $prefix);
                 // XX: só renova enquanto o job continua reservado (concluído ou liberado, não recria a reserva).
-                $redis->zAdd($key, ['XX'], time() + self::LEASE, $member);
+                if ($redis->zAdd($key, ['XX'], time() + self::LEASE, $member) === false) {
+                    throw new \RuntimeException('Não foi possível renovar a reserva.');
+                }
+                $wait = self::$interval;
+            } catch (Throwable) {
+                // Uma interrupção curta não deve abandonar a reserva pelo restante da execução.
+                $redis = null;
+                $wait = min(2, self::$interval);
             }
-        } catch (Throwable) {
-            // sem renovação: a reserva expira e o job volta à fila
         }
         posix_kill((int) getmypid(), SIGKILL);
         exit(1); // inalcançável: o SIGKILL encerra o processo sem destrutores
+    }
+
+    /** @param array<string, mixed> $config */
+    private static function connect(array $config, string $prefix): \Redis
+    {
+        $redis = new \Redis;
+        $password = (string) ($config['password'] ?? '');
+        if (! $redis->connect((string) ($config['host'] ?? 'redis'), (int) ($config['port'] ?? 6379), 2.0, read_timeout: 2.0)
+            || ($password !== '' && ! $redis->auth($password))
+            || ! $redis->select((int) ($config['database'] ?? 0))) {
+            throw new \RuntimeException('Não foi possível conectar ao Redis da fila.');
+        }
+        $redis->setOption(\Redis::OPT_PREFIX, $prefix);
+
+        return $redis;
     }
 
     public function stop(): void

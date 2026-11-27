@@ -2,12 +2,14 @@
 
 namespace Tests\Feature\Revisao;
 
+use App\Core\Database\DatabaseControl;
 use App\Core\Jobs\HandlerJob;
 use App\Core\Jobs\JobsService;
 use DateTimeImmutable;
 use DateTimeZone;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Bus\Dispatcher;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Redis;
 use Tests\TestCase;
@@ -74,6 +76,51 @@ class CronRecuperacaoTest extends TestCase
         $this->assertSame([], $jobs->dispatchDueCrons($at, $cron));
         $this->assertSame($before + 1, $redis->llen($queue));
         $this->assertStringContainsString($name, $redis->lindex($queue, -1));
+    }
+
+    public function test_manutencao_do_banco_nao_consume_ocorrencia(): void
+    {
+        Queue::fake();
+        $jobs = app(JobsService::class);
+        $name = 'rev.cron.'.self::uid();
+        $cron = [['name' => $name, 'pattern' => '0 3 * * *']];
+        $jobs->dispatchDueCrons(self::at('2026-11-09 12:00:00'), $cron);
+        $dir = sys_get_temp_dir().'/cron-control-'.self::uid();
+        $previous = config('orvya.database_control_dir');
+        config(['orvya.database_control_dir' => $dir]);
+        try {
+            DatabaseControl::update(static function (array &$state) {
+                $state['operation'] = ['maintenance' => true];
+            });
+            $this->assertSame([], $jobs->dispatchDueCrons(self::at('2026-11-10 03:00:00'), $cron));
+            Queue::assertNothingPushed();
+        } finally {
+            config(['orvya.database_control_dir' => $previous]);
+            File::deleteDirectory($dir);
+        }
+        $this->assertSame([$name], $jobs->dispatchDueCrons(self::at('2026-11-10 03:01:00'), $cron));
+    }
+
+    public function test_erro_no_redis_da_fila_nao_consume_a_ocorrencia(): void
+    {
+        $jobs = app(JobsService::class);
+        $name = 'rev.cron.'.self::uid();
+        $cron = [['name' => $name, 'pattern' => '0 3 * * *']];
+        $jobs->register($name, static fn () => null, ['queue' => JobsService::AI_QUEUE]);
+        $redis = Redis::connection();
+        $queue = 'queues:'.JobsService::AI_QUEUE;
+        $redis->set($queue.':notify', 'tipo inesperado');
+        try {
+            $before = $redis->llen($queue);
+            $this->assertSame([], $jobs->dispatchDueCrons(self::at('2026-11-10 03:00:00'), $cron));
+            $this->assertSame($before, $redis->llen($queue));
+        } finally {
+            $redis->del($queue.':notify');
+        }
+        $at = self::at('2026-11-10 03:01:00');
+        $this->assertSame([$name], $jobs->dispatchDueCrons($at, $cron));
+        $this->assertSame([], $jobs->dispatchDueCrons($at, $cron));
+        $this->assertSame($before + 1, $redis->llen($queue));
     }
 
     public function test_cron_novo_nao_recupera_o_passado_e_segundos_ficam_de_fora(): void
