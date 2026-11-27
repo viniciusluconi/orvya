@@ -1,35 +1,11 @@
 # Operação
 
-O módulo Ops do original (servidores, Docker, terminal web/SSH, métricas contínuas, alertas e checagens HTTP, com o
-agente de operações no host) **foi retirado em 11/2026**, na reformulação do Super Admin: o painel não administra mais
-infraestrutura. Saíram `backend/app/Modules/Ops`, `frontend/apps/web/src/modules/ops`, `services/ops-agent`,
-`infra/ops-agent`, o terminal do engine (`services/engine/src/modules/terminal`, rotas `/v1/terminal/*`, dependências
-`ssh2` e `ws`), os locais do nginx `superadmin/ops/cli/socket` e `superadmin/ops/*/(logs|stream)`, as variáveis
-`OPS_AGENT_*`, `OPS_HTTPCHECK_ALLOWED_HOSTS` e `CLI_*`, a página de banco de dados (cadastro, troca e transferência de
-conexões) e a troca da versão do aplicativo por SSH (o cartão "Versão do aplicativo" e o `AppReleaseService`; a
-versão exibida no menu continua lida da configuração `app.version`). As 74 rotas `superadmin/ops` e as do banco de dados constam como removidas em
-`docs/historico/portabilidade/inventario/estados.json`.
+Os agentes de publicação e de configuração do servidor usam pedidos e respostas em `storage/host-bridge`. O systemd executa `scripts/deploy-agent.sh` e `scripts/host-agent.sh`. No servidor, instale as unidades com `sudo scripts/install-host-agents.sh`. Consulte [Super Admin › Operação](superadmin.md#operação).
 
-As 9 tabelas do Ops (`Server`, `ServerMetric`, `OpsOperation`, `OpsAlertRule`, `OpsAlertEvent`, `OpsHttpCheck`,
-`OpsHttpCheckResult`, `OpsStack` e `CliTerminal`) saíram do esquema `public` em 18/11/2026 (decisão do dono: arquivar,
-não remover). A migration `2026_11_22_140000_archive_ops_tables` apaga os segredos cifrados dos agentes
-(`Server.agentSecretEnc`), tira as FKs para tabelas vivas e move as tabelas para o esquema `arquivo_descontinuado`, fora
-do alcance do papel de runtime. Faça e confira o backup do banco antes de publicar a versão que a traz. Nenhuma dessas
-tabelas tem `tenantId`: o aviso aos escritórios e a exportação do arquivo não as alcançam, e o expurgo definitivo
-(`orvya:expurgar-arquivo-descontinuado`, em [descontinuados](descontinuados.md)) as apaga junto com o esquema.
-
-## O que voltou (sem SSH)
-
-A troca de versão pelo painel, os detalhes do servidor (nome do host e DNS editáveis) e o uso de CPU, RAM, disco e
-rede no Painel voltaram em 11/2026: o contêiner só grava pedidos em `storage/host-bridge` e
-agentes no servidor, disparados pelo systemd e instalados uma vez com `sudo scripts/install-host-agents.sh`, fazem o
-trabalho (`scripts/deploy-agent.sh` e `scripts/host-agent.sh`). Não há terminal, SSH nem acesso do contêiner ao Docker.
-Detalhes em [Super Admin › Operação](superadmin.md#operação).
-
-## O que continua
+## Serviços e configurações
 
 - **Saúde:** `GET /healthz`, `/livez`, `/readyz` (módulo Health) e os healthchecks do Compose.
-- **Filas e agendamentos:** `JobsService` (Redis + Horizon, filas `orvya`, `orvya-support` e `orvya-long`; ver [arquitetura](../arquitetura.md#filas)) e o despachante de crons; as tarefas com falha aparecem
+- **Filas e agendamentos:** `JobsService` (Redis + Horizon, filas `orvya`, `orvya-support`, `orvya-long` e `orvya-ai`; ver [arquitetura](../arquitetura.md#filas)) e o despachante de crons; as tarefas com falha aparecem
   nas pendências do Painel, com o reenfileiramento (`POST /superadmin/system/queues/{nome}/retry-failed`, até 1.000
   por vez). A contagem do Painel e o reenfileiramento percorrem os registros em lotes, sem carregar todas as falhas
   retidas (até 7 dias, com os dados de cada job): antes, a lista inteira chegava a centenas de MB (15/11/2026).
@@ -37,10 +13,10 @@ Detalhes em [Super Admin › Operação](superadmin.md#operação).
   middleware `DatabaseMaintenance` e as barreiras em `PgConnection` e `JobsService`. O banco efetivamente selecionado
   em `DATABASE_CONTROL_DIR` vale na inicialização, nos workers e no agendador; o `phpunit.xml` aponta essa pasta para
   uma área de teste, e a suíte roda sempre no `orvya_test`. Só a administração pela tela saiu.
-  Sem credenciais `owner` na seleção, comandos que exigem esse papel não podem usar o banco do ambiente. Se o cadastro se tornar ilegível, os jobs não iniciam, as consultas da aplicação são bloqueadas e `/readyz` não declara prontidão.
-- **Ocorrências e reprocessamento:** para crons de minuto, a última ocorrência devida (horário de Brasília), seu registro e a entrada na fila são confirmados juntos no Redis. Um cron novo não dispara retroativos. Uma falha reenfileirada mantém o usuário, o escritório e a fila do job original, não os da sessão do operador.
-- **Retenção:** `retention.purge` valida os prazos antes de apagar e usa lotes de linhas não bloqueadas. O expurgo de escritório exige exclusão e agendamento vencido. `exports.cleanup` só esquece a chave de um ZIP vencido depois que o armazenamento confirmar a remoção. As condições do expurgo manual do arquivo ficam em [descontinuados](descontinuados.md).
-- **Configurações globais:** o Super Admin filtra as chaves por área e exige permissão de escrita para salvar. Listas de IPs de segurança e de notificações de cobrança aceitam endereços e prefixos válidos da respectiva família IP.
+  Sem credenciais `owner` na seleção, comandos que exigem esse papel não podem usar o banco do ambiente. Se o cadastro se tornar ilegível ou desaparecer depois de ser visto pelo processo, o worker não reserva novos jobs, consultas (inclusive `owner`) ficam bloqueadas e `/readyz` não declara prontidão.
+- **Ocorrências e reprocessamento:** para crons de minuto, a última ocorrência devida (horário de Brasília), seu registro e a entrada na fila são confirmados juntos no Redis. Manutenção de banco ou inconsistência no tipo das chaves da fila não consome o cursor. Um cron novo não dispara retroativos. Uma falha reenfileirada mantém o usuário, o escritório e a fila do job original, não os da sessão do operador. A renovação da reserva do job em execução tenta reconectar em caso de falha transitória, sem recriar uma reserva já removida.
+- **Retenção:** `retention.purge` valida os prazos antes de apagar, compara os limites em UTC e usa lotes de linhas não bloqueadas. O expurgo de escritório exige exclusão e agendamento vencido, não antecipa agendamentos e aguarda exportações enfileiradas ou em execução. Não se aceitam novos pedidos após o vencimento do expurgo. Na exclusão imediata sem dispensa expressa, o ZIP recente tem de estar disponível para download antes da confirmação. `exports.cleanup` só esquece a chave de um ZIP vencido depois que o armazenamento confirmar a remoção. As condições do expurgo manual do arquivo ficam em [descontinuados](descontinuados.md).
+- **Configurações globais:** o Super Admin filtra as chaves por área e exige permissão de escrita para salvar. Listas de IPs de segurança e de notificações de cobrança aceitam endereços e prefixos válidos da respectiva família IP. SMTP tem o mesmo esquema nas rotas de configuração e de integração; alterar o plano gratuito após a avaliação exige escrita na área Comercial, inclusive pela configuração de cadastro.
 - **Armazenamento, e-mail, buscas judiciais e índices:** em Super Admin › Integrações.
 
 ## Revisões por IA e verificações

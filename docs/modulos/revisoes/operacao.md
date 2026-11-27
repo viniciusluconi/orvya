@@ -12,6 +12,19 @@ O módulo informa se a aplicação está viva e pronta para receber tráfego, ex
 
 ## Integridade
 
+### 26/11/2026 às 19:41 (horário de Brasília) — íntegro
+
+| Achado | Correção e evidência |
+| --- | --- |
+| O despachante consumia a ocorrência em manutenção ou podia avançar o cursor se o Lua da fila falhasse por tipo de chave incompatível. A renovação da reserva podia parar definitivamente após erro transitório de Redis. | O despacho aguarda a seleção utilizável; o cron e o retry verificam as chaves observadas na transação Redis. O processo de renovação reconecta com espera curta e preserva `ZADD XX`. `CronRecuperacaoTest` e `JobsReservaTest` cobrem o retorno após as falhas e a não duplicação do despacho. |
+| A perda do volume durante a execução não impedia novas reservas no worker nem barrava o papel `owner`; a configuração-base era compartilhada por instâncias da aplicação no mesmo processo. | O cadastro já observado não volta ao ambiente se sumir, o worker recusa a reserva e a barreira de revisão vale também em `owner`. A configuração-base pertence a cada instância. `DatabaseSelectionTest` verifica as barreiras e o retorno a `orvya_test`; `HealthTest` cobre prontidão e acesso ao job com o mesmo usuário em outro escritório. |
+| A exclusão explícita podia antecipar agendamento e o expurgo podia interromper exportações, inclusive na disputa com a criação de um pedido. Um ZIP vencido contava como exportação prévia. | Pedido, exclusão e checagem do expurgo usam trava do escritório e respeitam o vencimento e os pedidos pendentes. A recuperação de exportações em execução espera mais que o timeout do job longo. A API e o modal consideram o ZIP recente disponível, não apenas o último pedido. Cobertura em `SuperadminTest`, `AsyncRecuperacaoTest` e `TenantActionModal.test.tsx`. |
+| O expurgo manual do arquivo considerava só as tabelas do resumo e havia uma janela entre conferir pedidos e apagar. Um corte de retenção com fuso explícito podia apagar cedo. | O expurgo consulta todas as tabelas arquivadas do escritório, revalida impedimentos sob trava exclusiva e serializa a remoção do esquema com pedidos, leitura e expurgos individuais. A retenção converte o instante para UTC antes de aplicar os limites. Cobertura em `RecursosDescontinuadosTest` e `SuperadminOperationsTest`. |
+| A rota genérica de configurações pulava a validação de SMTP. O cadastro podia regravar a regra comercial sem permissão e verificava o valor anterior fora da trava. | SMTP valida pelo esquema da integração. A alteração comercial só é autorizada, validada e gravada se o valor sob a trava mudar. `SuperadminOperationsTest` cobre as áreas, a validação e a preservação da autoria. |
+| A versão da instalação deixou obsoleto o valor implícito no teste de contrato de autenticação; a paginação de PDF ainda esperava as métricas de Roboto. | `AuthTest` fixa a versão que espera no cenário; `reports.test.ts` verifica dois volumes de fichas e a respectiva paginação com Ubuntu, sem afrouxar as asserções. |
+
+**Verificações:** Pint (`backend-style`/`fix_style`), `backend-static`, `backend-tests` com PostgreSQL/RLS, Redis e MinIO, `frontend-types`, `frontend-lint`, `frontend-tests` (963 testes web), `frontend-build`, `services-tests` e `e2e-types`. Após corrigir as falhas da primeira execução completa do backend, os cenários correspondentes passaram em reexecução; a conclusão como íntegro exige que as nove verificações passem na mesma cópia na validação final. Sem mudança em migrations, infraestrutura ou configuração das verificações.
+
 ### 22/11/2026 às 13:30 (horário de Brasília) — íntegro
 
 | Achado | Correção e evidência |

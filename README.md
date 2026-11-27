@@ -2,7 +2,7 @@
 
 Gestão de escritórios de advocacia, multiescritório: processos e publicações monitorados, agenda de prazos, clientes e atendimentos, documentos, financeiro e cobranças, com portal do cliente e Super Admin. Backend em Laravel 13 e PHP 8.4 (`backend/`), interface em React 19 + Vite (`frontend/`), serviços Node (`services/`), PostgreSQL com RLS por escritório, Redis, MinIO e nginx (`infra/`). Domínio oficial: **orvya.net**.
 
-Regras do repositório para quem desenvolve (e para agentes): [CLAUDE.md](CLAUDE.md). Mapa da documentação: [docs/README.md](docs/README.md). Histórico das versões: [CHANGELOG.md](CHANGELOG.md).
+A versão inicial do Orvya é **2.0.0**. Consulte a [documentação](docs/README.md) e as [notas de versão](CHANGELOG.md).
 
 ## Requisitos
 
@@ -72,7 +72,7 @@ Com `DEV_DATA_PROFILE=empty` no `.env`, só os catálogos globais são criados e
 | `test` | Testes do backend |
 | `reset` | Apaga todos os dados locais e recria o ambiente |
 
-Comandos operacionais equivalentes ao CLI original: `artisan orvya:cli monitoring:verify`, `monitoring:round [tenantId] [--apply]`, `monitoring:recover-alerts <datas> [--apply]` e `install:token [--rotate]`.
+Comandos operacionais do Artisan: `artisan orvya:cli monitoring:verify`, `monitoring:round [tenantId] [--apply]`, `monitoring:recover-alerts <datas> [--apply]` e `install:token [--rotate]`.
 
 ## Serviços
 
@@ -82,7 +82,7 @@ Comandos operacionais equivalentes ao CLI original: `artisan orvya:cli monitorin
 | `web-dev` | Somente em desenvolvimento: Vite com HMR e React Fast Refresh |
 | `app` | PHP-FPM: API Laravel (pool comum e pool de conexões longas) |
 | `horizon` | Workers das filas: principal, Atendimento, jobs longos e análise com IA (`HORIZON_PROCESSES`, `HORIZON_SUPPORT_PROCESSES`, `HORIZON_LONG_PROCESSES`, `HORIZON_AI_PROCESSES`) |
-| `scheduler` | Agendamentos (crons do original, com execução única) |
+| `scheduler` | Agendamentos com execução única |
 | `setup` | Migrations, RLS e seeds a cada subida |
 | `postgres`, `redis`, `minio`, `mailpit` | Banco, filas e cache, arquivos S3 e e-mail de desenvolvimento |
 | `engine` | Node: PDFs, DOCX, imagens e conectores judiciais |
@@ -108,7 +108,7 @@ Como o banco acumula os dados das rodadas entre uma recriação e outra, um test
 - **Rodada interrompida:** quem inicia uma conciliação primeiro encerra a que ficou em andamento e, quando depende da correção automática, volta `billing.reconcile` ao padrão. Uma verificação cancelada no meio do teste não muda a rodada seguinte.
 - **Fila no Redis:** o Redis de teste não é recriado e guarda os registros dos jobs de todas as rodadas (até 14 dias). Quem percorre os jobs não monta a lista inteira (`JobsService::counts` em lotes, `records` com limite), e o teste da contagem grava sob um prefixo próprio (`Revisao/JobsContagemTest`). Antes, a lista passava de 300 MB e o processo do PHPUnit morria no limite de memória, com "Premature end of PHP process" e sem outro erro na saída (15/11/2026).
 
-- **Paridade com o original (congelada):** `tests/Feature/ParidadeContratosTest.php` compara os schemas PHP com as respostas que os schemas zod do original davam na época do porte (`tests/Fixtures/zod-parity`). O gerador e os artefatos da revisão do porte (`review/`) saíram do produto e ficaram na tag `arquivo/porte-revisao-2026-11-18`.
+- **Validação de contratos.** `ParidadeContratosTest.php` compara os schemas PHP com as respostas de referência de `tests/Fixtures/zod-parity`.
 - **Relay de tempo real:** `node --test services/realtime/test.mjs`.
 - **Frontend:** o vitest não cabe no limite de memória do `web-dev`. Rode num contêiner descartável, montando também o `infra/` (testes de nginx do `shared`):
 
@@ -139,4 +139,4 @@ O domínio oficial é **orvya.net**: o aplicativo e o Super Admin ficam em `app.
 
 ## Integrações
 
-Nenhuma integração externa vem configurada. Asaas opera em modo simulado fora de produção; Efí, Google, WhatsApp da plataforma, provedor de CAPTCHA, conectores judiciais autenticados, Anthropic e GitHub ficam inativos até receberem credenciais pelo Super Admin ou pelo `.env`. O WhatsApp da plataforma (Meta Cloud API, variáveis `WHATSAPP_*`) atende o suporte do Orvya em Super Admin › Atendimento, configurado em Integrações › WhatsApp ([atendimento pelo WhatsApp](docs/modulos/atendimento-whatsapp.md)). O terminal SSH e o agente de operações do Super Admin foram removidos ([operação](docs/modulos/operacao.md)); a troca de versão, o nome do host e o DNS pelo painel usam agentes do servidor instalados com `sudo scripts/install-host-agents.sh` ([Super Admin](docs/modulos/superadmin.md)). O assistente de IA (Otto) foi removido: não há chat no site nem no aplicativo, e o atendimento é feito por e-mail (suporte@orvya.net) e pelo WhatsApp da plataforma, onde um assistente de IA novo, desligado por padrão, pode responder pela chave de API da Anthropic (Super Admin › Atendimento › Assistente de IA; supervisor `support` do Horizon, `HORIZON_SUPPORT_PROCESSES`). A assinatura digital de documentos (com o serviço PAdES e o Google Maps das evidências), os certificados A1 do escritório, o WhatsApp por escritório e as intimações eletrônicas individuais também foram removidos; os dados já existentes ficam preservados no esquema `arquivo_descontinuado` até o expurgo manual descrito em [docs/modulos/descontinuados.md](docs/modulos/descontinuados.md).
+Nenhuma integração externa vem configurada. Asaas opera em modo simulado fora de produção; Efí, Google, WhatsApp da plataforma, provedor de CAPTCHA, conectores judiciais autenticados, Anthropic e GitHub ficam inativos até receberem credenciais pelo Super Admin ou pelo `.env`. O WhatsApp da plataforma (Meta Cloud API, variáveis `WHATSAPP_*`) atende o suporte do Orvya em Super Admin › Atendimento, configurado em Opções do atendimento › Configurar WhatsApp ([atendimento pelo WhatsApp](docs/modulos/atendimento-whatsapp.md)). O terminal SSH e o agente de operações do Super Admin foram removidos ([operação](docs/modulos/operacao.md)); a troca de versão, o nome do host e o DNS pelo painel usam agentes do servidor instalados com `sudo scripts/install-host-agents.sh` ([Super Admin](docs/modulos/superadmin.md)). O assistente de IA (Otto) foi removido: não há chat no site nem no aplicativo, e o atendimento é feito por e-mail (suporte@orvya.net) e pelo WhatsApp da plataforma, onde um assistente de IA novo, desligado por padrão, pode responder pela chave de API da Anthropic (Super Admin › Atendimento › Assistente de IA; supervisor `support` do Horizon, `HORIZON_SUPPORT_PROCESSES`). A assinatura digital de documentos (com o serviço PAdES e o Google Maps das evidências), os certificados A1 do escritório, o WhatsApp por escritório e as intimações eletrônicas individuais também foram removidos; os dados já existentes ficam preservados no esquema `arquivo_descontinuado` até o expurgo manual descrito em [docs/modulos/descontinuados.md](docs/modulos/descontinuados.md).

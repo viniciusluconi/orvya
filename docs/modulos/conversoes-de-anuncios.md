@@ -2,7 +2,7 @@
 
 Medição das campanhas pelo servidor, sem pixel, sem cookie e sem script de terceiros, como descreve a seção 4.9 da
 Política de Privacidade (versão 2026-11-18). Módulo `backend/app/Modules/Marketing`; tela em Super Admin ›
-Integrações › Conversões de anúncios (`AdsConversionsPanel.tsx`). Tudo nasce desligado, e ligar um destino exige a
+Aquisição › Conversões de anúncios (`AdsConversionsPanel.tsx`). Tudo nasce desligado, e ligar um destino exige a
 data de publicação da Política.
 
 ## Do clique ao evento
@@ -33,7 +33,7 @@ data de publicação da Política.
 | `renovacao` | faturas seguintes da assinatura | valor pago, BRL | Orvya - Renovação | 7914971483 |
 
 No arquivo vale o **nome exato** da ação; na API, o ID (`customers/4043173603/conversionActions/<ID>`). Os dois ficam
-em Super Admin › Integrações › Conversões de anúncios (`GlobalSetting` `marketing.conversions`) e mudam sem novo
+em Super Admin › Aquisição › Conversões de anúncios (`GlobalSetting` `marketing.conversions`) e mudam sem novo
 deploy. Nomes salvos antes de 24/11/2026 ("Orvya - Teste iniciado", "Orvya - Processos importados") eram os padrões
 antigos e não existem na conta: confira os nomes na tela. A ação antiga "Inscrição" (7909519405) não recebe nada.
 
@@ -147,7 +147,7 @@ caminhos.
 
 ## Operação
 
-- **Tela** (Super Admin › Integrações › Conversões de anúncios):
+- **Tela** (Super Admin › Aquisição › Conversões de anúncios):
   - configuração de cada destino, teste e resultado do último teste;
   - fila de envios com os filtros Todas, Pendências e Falhas, situação (na fila, enviada, confirmada, falhou, fora da
     janela, fora do envio, destino desligado), tentativas, próxima tentativa e a última resposta da plataforma.
@@ -203,7 +203,7 @@ php artisan orvya:conversoes
    serve aqui (a Central de dados só enxerga a coluna `Parameters_TimeZone_America_Sao_Paulo`).
    Programação antiga, para referência, em Metas › Conversões › Uploads › Programações › "+":
    - fonte HTTPS, endereço `https://app.orvya.net/api/v1/marketing/conversions/google-ads.csv`;
-   - usuário e senha do arquivo (Super Admin › Integrações › Conversões de anúncios guarda só o hash; na produção, a
+   - usuário e senha do arquivo (Super Admin › Aquisição › Conversões de anúncios guarda só o hash; na produção, a
      cópia fica no `.env` do servidor, em `GOOGLE_ADS_CSV_USER` e `GOOGLE_ADS_CSV_PASSWORD`, só para consulta);
    - frequência: a menor que a tela oferecer;
    - ao salvar, o Google testa a conexão. Para conferir o formato antes, baixe `…/google-ads.csv?amostra=1` no
@@ -220,7 +220,7 @@ Para trocar o arquivo pela API (envio a cada 10 minutos, com wbraid e gbraid), d
      `https://www.googleapis.com/auth/datamanager`);
    - no Google Ads, em Administrador › Acesso e segurança, adicione o e-mail da conta de serviço como usuário
      (padrão).
-5. **Super Admin** › Integrações › Conversões de anúncios › Google Ads:
+5. **Super Admin** › Aquisição › Conversões de anúncios › Google Ads:
    - modo Data Manager API;
    - ID de cliente `4043173603`;
    - cole a chave JSON;

@@ -1,6 +1,6 @@
 # Documentação do Orvya
 
-Mapa do que está aqui. Regras para quem desenvolve: [CLAUDE.md](../CLAUDE.md). Como subir o ambiente e rodar os portões: [README](../README.md).
+O [README](../README.md) descreve a instalação e as verificações do projeto.
 
 ## Produto e arquitetura
 
@@ -17,8 +17,6 @@ Mapa do que está aqui. Regras para quem desenvolve: [CLAUDE.md](../CLAUDE.md). 
 - [Operação](modulos/operacao.md) (filas, agentes do servidor, troca de versão) e [dados de desenvolvimento](modulos/seeds.md).
 - [Revisões por IA](modulos/revisoes/README.md): ferramenta de desenvolvimento, desligada em produção.
 
-## Decisões e histórico
+## Retenção de dados
 
 - [Recursos descontinuados](modulos/descontinuados.md): o que saiu, o que ficou preservado e o expurgo.
-- [Relatórios](relatorios/): relatórios de trabalho, como o alinhamento para a divulgação.
-- [Histórico do porte](historico/portabilidade/DOCUMENTO_MESTRE.md) do NestJS para o Laravel: documento mestre, guia, matriz de cobertura, revisões e o inventário do original, congelados. Os artefatos da revisão do porte (`review/`) estão na tag `arquivo/porte-revisao-2026-11-18`.

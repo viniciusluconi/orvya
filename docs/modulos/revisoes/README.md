@@ -180,10 +180,9 @@ painel" liga as duas conexões, e desligar não apaga nada.
   `POST …/openai/test` (`connection`: `api` ou `codex`), `POST|DELETE …/openai/codex/login`
   e `DELETE …/openai/codex`. Leitura com `platform.ops.read`; o resto, com `platform.ops.write`.
 
-## GitHub (Integrações › GitHub e Revisões por IA › Repositório)
+## GitHub em Revisões por IA › Repositório
 
-A integração guarda só a conexão; o estado do repositório, o commit e o envio ficam em Revisões por IA › Repositório
-(e na troca de versão do Painel). Token cifrado em `integrations.github` (`GITHUB_TOKEN` no servidor tem prioridade), enviado só no cabeçalho da
+A aba Repositório reúne a conexão, o estado do repositório, o commit e o envio. A troca de versão do Painel também oferece as operações de código. Token cifrado em `integrations.github` (`GITHUB_TOKEN` no servidor tem prioridade), enviado só no cabeçalho da
 requisição pelo ambiente do processo. Operações, sempre por ação explícita e registradas em Atividades: estado do
 repositório (leitura), commit (com a mensagem informada ou agrupado pela IA) e envio sem força (integra o remoto por
 merge, com conflitos resolvidos pela IA e validados; qualquer falha desfaz o merge). Commit e envio exigem escrita

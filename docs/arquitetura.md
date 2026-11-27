@@ -1,6 +1,6 @@
 # Arquitetura do Orvya
 
-Como o produto é montado hoje. A história do porte do NestJS para o Laravel (decisões de equivalência, inventário do original e revisões) está em [historico/portabilidade](historico/portabilidade/DOCUMENTO_MESTRE.md).
+Arquitetura do aplicativo Orvya.
 
 ## Camadas
 

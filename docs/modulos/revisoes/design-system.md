@@ -17,8 +17,8 @@ conjunto de tokens e componentes, aplicando a [identidade visual v1.0](../../ide
   (`SearchBox`, `SearchField`, `FilterButton`/`FilterPanel`/`FilterTrigger`/`FilterChips`, `MultiSelectFilter`);
   listagens (`Table`, `TableSurface`, `RowMenu`, `BulkBar`, `Pagination`, `COLUMN_WIDTH`); estrutura (`PageHeader` e seu `PageTitle`,
   `BackLink`, `Card`, `Kpi`/`KpiRow`, `Tabs`/`TabPanel`, `SecondarySidebar`, `FormSection`, `Disclosure`,
-  `DescriptionList`, `Toolbar`, `PeriodNav`, `CodeBlock`); estados (`Spinner`, `Skeleton`, `EmptyState`, `ErrorState`,
-  `Banner`, `ProgressBar`); selos (`Badge`, `Chip`, `ActionChip`/`ActionChipButton`, `StatusDot`, `Counter`, `Avatar`, `EntityIcon`); sobreposições
+  `DescriptionList`, `Toolbar`, `PeriodNav`, `CodeBlock`); estados (`Spinner`, `Skeleton`, `PageLoading`, `EmptyState`,
+  `ErrorState`, `Banner`, `ProgressBar`); selos (`Badge`, `Chip`, `ActionChip`/`ActionChipButton`, `StatusDot`, `Counter`, `Avatar`, `EntityIcon`); sobreposições
   (`Modal`, `FormModal`, gaveta por `placement="drawer"`, `Popover`, `Dropdown`, `Tooltip`, `useConfirm`, `useToast`,
   `useDraftGuard`); marca e ilustrações (`Logo`, `LogoSymbol`, `SuperAdminLogo`, `Illustration`, `Icon` com a escala
   `--icon-*`).
@@ -50,27 +50,21 @@ conjunto de tokens e componentes, aplicando a [identidade visual v1.0](../../ide
   painel. Nenhum módulo recria botão, campo, máscara, data, busca, filtro, tabela, paginação, selo, cartão, modal,
   gaveta, abas, cabeçalho ou estados de carregamento, vazio e erro. Primitivas shadcn (`@orvya/ui/shadcn/*`) só em
   widgets próprios (grade da agenda, matrizes, linha do tempo dos andamentos, gráficos).
-- Identidade v1.0 vigente, com os cinzas e o desenho de controles do Astrea desde 25/11/2026: botões e campos compactos
-  de 38 px (`--control-h-md`) com raio de 8 px; superfícies com 8 px (`rounded-lg`); botões com fundo em 11 px, negrito
-  (700), caixa alta e 20 px de padding lateral, com o outline, o secundário e o filtro no cinza claro com texto no cinza 600
-  (o menu **Ações** da `BulkBar`, sobre o cinza da barra, fica no cinza das linhas, `--border`; o **Cancelar** que fecha
-  modais, filtros, popovers e edições fica só em texto, variante `cancel`), texto e seta no centro da
-  altura, inclusive nos botões que abrem menu ou popover;
-  campos com borda `--border`, que fica azul no hover e no foco (com o anel liso de 2 px, `--focus-ring`); menus sem seta,
-  a 4 px do botão, no desenho compacto do Astrea (4 px de raio, sombra curta compartilhada por `[data-floating-panel]`,
-  opções de 28 px (4 px acima e abaixo do texto) com texto de 14 px e 10 px de padding lateral), o mesmo em listas dos campos, selects e popovers; badges de 18 px com fundo transparente,
-  contorno de 1 px no tom do texto, cantos de 4 px e texto de 9 px em caixa alta, centralizado; os ícones do Fluent UI System Icons, da Microsoft (o desenho de 20 × 20, Regular em todo o app e Filled nos cheios) pela escala `--icon-*` (16 px junto de texto pequeno, 18 px nos botões com texto, 20 px
-  nos botões só de ícone); abas de 15 px; cabeçalhos de tabela em 12 px semibold, caixa alta e Grafite, com células de
-  16 px de padding vertical; Roboto em tudo (corpo, códigos e títulos) no aplicativo, no portal, nas telas públicas, nos
-  e-mails e nos PDFs, e a Satoshi no Super Admin (desde 25/11/2026, só pela troca de `--identity-font-family` sob
-  `data-shell="superadmin"` em `styles/shadcn.css`). Títulos usam peso 400.
+- Identidade v1.0 vigente: cinzas puros, Azul Profundo nos botões primários e os papéis correspondentes no tema escuro.
+  Controles compactos de 38 px (`--control-h-md`), raio de 8 px e superfícies de 8 px. Botões de 12 px em Medium (500),
+  com caixa alta e 20 px de padding lateral naqueles com fundo; ícones só nos botões sem texto, salvo setas e carregamento.
+  Campos usam a borda do tema e o anel de foco. Menus flutuantes usam o raio de 2 px e a mesma sombra curta.
+  Selos com contorno, raio de 4 px e texto em caixa alta, com a opção `solid` onde o status pede fundo cheio.
+  Cabeçalhos de tabela em 12 px semibold, em caixa alta e Grafite. Ícones Font Awesome Pro Regular, dimensionados pelo papel na escala `--icon-*` (20 px nos botões só de ícone padrão).
+  tipografia compartilhada no aplicativo, no painel, no portal e nas telas públicas. Consulte a escala no guia de identidade visual.
 - Busca: `SearchBox` de 300 px nas páginas (limitado à largura disponível), sem fundo, com borda `--search-border` e papel `searchbox`. No cabeçalho o mesmo campo é uma `combobox`: no desktop cresce de 280 para até 480 px no hover e mantém a largura com foco; no celular abre em `Modal`. Nenhuma busca de página expande no hover. Filtros da página num só botão (`FilterButton`/`FilterPanel`), com
   as etiquetas removíveis (`FilterChips`/`Chip filter`) abaixo.
 - Formulários: `Select` (desde 25/11/2026) mantém o `<select>` nativo como campo (valor, `register`, `reset`, foco de erro e FormData) e abre, pelo clique do mouse ou por espaço, Enter, F4 e Alt+seta, o menu compartilhado (`DropdownMenu`), com o nome do rótulo do `Field` (ou o `aria-label`); no toque fica a lista do aparelho. O cadastro opcional (`onCreate`) é um botão "+" ao lado do campo, e `leadingIcon` é só decorativo. `Autocomplete` consulta registros remotos, com a pesquisa dentro da própria lista, que não substitui a busca de página. Valores em reais usam `MoneyInput`; CPF, CNPJ, CEP e telefone usam `MaskedInput`. Use `phoneWithDdi` apenas nos campos que já aceitam número internacional.
-- Rodapés: o par "Cancelar/Fechar/Voltar + ação" de modais e gavetas é o `ModalActions` (com `danger` na ação destrutiva); só rodapés com três ou mais ações ou ações condicionais montam os botões. Ação desligada com motivo usa `title` no próprio `Button` (fica `aria-disabled`, focável e com a dica), nunca um `Tooltip` em volta de um `span`.
+- Rodapés: o par "Cancelar/Fechar/Voltar + ação" de modais e gavetas é o `ModalActions` (com `danger` na ação destrutiva). Os botões ficam só em texto: neutros em cinza, ação principal em azul e destrutivas em vermelho. Só rodapés com três ou mais ações ou ações condicionais montam os botões. Ação desligada com motivo usa `title` no próprio `Button` (fica `aria-disabled`, focável e com a dica), nunca um `Tooltip` em volta de um `span`.
 - Listagens no celular: a ordenação fica no seletor **Ordenar por**, sem um segundo botão de ordenação fora da tela. Quando há seleção em lote, **Selecionar todos desta página** fica visível e seleciona ou desmarca só a página atual.
-- Estados: carregamento com `Spinner` ("Carregando…") ou `Skeleton`; vazio com `EmptyState` (compacto em abas, cartões
-  e listas; filtrado com "Verifique os filtros selecionados."); falha de carregamento com `ErrorState`/`ErrorCard`
+- Estados: carregamento com `Spinner` ("Carregando…"), `Skeleton` ou `PageLoading` na navegação. O vazio de busca e filtros
+  usa `EmptyState filtered`: o componente fornece a orientação "Verifique os filtros selecionados." e a ilustração padrão,
+  preservando o título e a ação da tela. Use `compact` em abas, cartões e listas. Falha de carregamento com `ErrorState`/`ErrorCard`
   (título, motivo, referência para o suporte e "Tentar novamente"), nunca um vazio nem um texto solto.
 - Selos: `StatusBadge` só para situações de verdade (códigos dos dicionários); papéis, tipos e rótulos próprios usam o
   `Badge` com o tom explícito. `StatusDot` é a bolinha de situação, sempre com texto ao lado ou `label`.
@@ -88,6 +82,58 @@ conjunto de tokens e componentes, aplicando a [identidade visual v1.0](../../ide
   um `<button>` solto nem a primitiva shadcn com classes próprias.
 
 ## Integridade
+
+### Continuação de 27/11/2026 06:39 (horário de Brasília)
+
+O botão **Abrir calendário** recebia foco pelo teclado, mas só o campo informava se o calendário estava aberto. O botão de ícone do `TextInput` agora expõe o tipo de painel, o estado expandido e sua relação com o diálogo quando o campo controla um popup. O teste de `CalendarInput` verifica o botão antes e depois de abrir o diálogo por F4. `frontend-tests` passou (972 testes do aplicativo, além dos pacotes).
+
+**Status: validação pendente no executor.** Conferidos o guia vigente e o diff acumulado. A execução isolada de `services-tests` voltou a falhar antes de coletar os testes: `EACCES` na criação da configuração temporária pelo Vite em `services/engine/node_modules/.vite-temp/`. Na validação conjunta desta retomada, `finish` informou a mesma falha, e somente ela: as outras oito verificações passaram. As correções de interface e a cobertura constam nas entradas abaixo. Não foi feita alteração no produto para contornar a permissão do executor. Após o ajuste da área temporária pela equipe do executor, repetir `services-tests` e `finish`.
+
+### Continuação de 27/11/2026 05:08 (horário de Brasília)
+
+No painel de notificações do sino, uma falha na página seguinte substituía até as notificações já carregadas pelo estado de erro. Se a lista não enchesse o painel, o preenchimento automático podia repetir a consulta sem intervenção. O painel agora preserva as notificações, mostra `ErrorCard` após a lista e usa **Tentar novamente** para pedir o mesmo cursor. A falha na primeira página continua com o erro da lista inteira. O teste de interação em `NotificationsPanel.test.tsx` cobre falha, rolagem e recuperação sem desmontar a primeira notificação. Passaram `frontend-types` e `frontend-tests` (972 testes do aplicativo, além dos pacotes).
+
+**Status: aguardando validação dos serviços.** Releitura do guia vigente e conferência do diff acumulado. As correções de interface e os testes de regressão estão nas três entradas abaixo. Nesta retomada, `run_check(services-tests)` reproduziu o `EACCES` antes da coleta de testes: ao carregar `vitest.config.mts`, o Vite tentou gravar um módulo em `/work/services/engine/node_modules/.vite-temp/`. A repetição isolada confirmou o bloqueio. O `review-checks` roda como `checker`, com `TMPDIR=/tmp/checker` e dependências protegidas contra escrita (`infra/review/checks-daemon.sh`); mesmo assim, o Vite tenta gravar o módulo compilado dentro de `node_modules`. A correção necessária é no executor: dar ao Vitest uma área temporária gravável por execução, preservando as dependências somente leitura. Em `scripts/checks.sh`, as etapas de realtime e court-browser só começam após o Vitest do engine passar; logo, não há resultado delas nesta execução. A validação final desta retomada (`finish`) confirmou que essa foi a única falha entre as nove verificações e não aceitou a conclusão. Nenhuma configuração foi alterada para pular a verificação. Depois do ajuste no executor, repetir `services-tests` e `finish`.
+
+### Continuação de 27/11/2026 03:44 (horário de Brasília)
+
+**Status: validação dos serviços bloqueada.** Conferidos o guia vigente, o registro das correções e o diff acumulado. A repetição isolada de `services-tests` falhou na inicialização do Vitest: o processo recebeu `EACCES` ao gravar a configuração compilada em `/work/services/engine/node_modules/.vite-temp/`. Nenhum teste dos serviços chegou a executar. Na cópia única da validação final desta retomada, `finish` apontou somente `services-tests`, com o mesmo `EACCES`, e não aceitou a conclusão. Os resultados das outras oito verificações e os testes de regressão da interface constam abaixo. Na conferência dos atalhos do `MiniCalendar`, a grade bloqueava dias fora de `min`/`max`, mas os atalhos não. Ambos agora usam a mesma comparação de datas; cada atalho é um botão compacto do kit, não um botão dentro do estilo de selo. O teste em `calendar.test.tsx` confirma que só os cliques dentro dos limites inclusivos chegam a `onSelect`. `frontend-tests` passou com 971 testes do app, além dos pacotes. Para validar a suíte sem contornar o teste, o diretório temporário precisa ser gravável pelo usuário do executor.
+
+### Continuação de 27/11/2026 02:22 (horário de Brasília)
+
+Conferidos o diff acumulado, o guia de identidade vigente e o registro abaixo. No `CalendarInput` de mês, o campo nativo respeitava `min` e `max`, mas a lista flutuante permitia escolher meses fora do intervalo. A lista agora limita a navegação de ano e desabilita os meses fora dos limites informados pela tela. O teste de interação abre por F4, atravessa a virada do ano e seleciona o último mês válido. `frontend-tests` passou (970 testes do app, além dos pacotes).
+
+**Validação integral:** A nova execução isolada de `services-tests` reproduziu o `EACCES` antes de o Vitest carregar a configuração do engine. Não é falha de uma asserção de teste; o executor não conseguiu escrever o módulo temporário em `node_modules/.vite-temp`. Não foram alterados serviços, permissões, dependências ou configuração para contornar a verificação. As correções de interface e a cobertura estão descritas na entrada de início da revisão. Status: revisão aberta. A validação final por `finish` nesta continuação também apontou somente `services-tests`, com o mesmo `EACCES`. Para concluir, a equipe responsável pelo executor precisa disponibilizar o diretório temporário com escrita para o usuário dos testes; em seguida, repetir `services-tests` e `finish`.
+
+### Revisão de 26/11/2026 23:56 (horário de Brasília)
+
+**Status: correções aplicadas; revisão aberta, bloqueada na verificação dos serviços Node.** A busca no frontend não encontrou as antigas cópias do kit (cabeçalhos, cartões, selo, vazio, busca, filtros, modal, gaveta, tabela e abas). `adminListing` prepara as propriedades para a `Table` e a `Pagination`, não renderiza outra tabela. Preservados os tokens e as especificações do guia vigente (Ubuntu, ícones Regular, controles de 38 px e raio de 8 px), sem voltar à especificação anterior citada no pedido.
+
+| Achado | Correção |
+| --- | --- |
+| As ações de linha das atividades, subtarefas, listas e lixeira mantinham duas cópias da regra de hover, foco e toque. | Os quatro consumidores passam a usar `rowActionsClass` de `@orvya/ui`. Removidas as duas definições locais. Na Área de trabalho, `Disclosure` substitui os dois expansores locais e `EmptyState` apresenta listas vazias. |
+| Falha ao carregar a lixeira parecia lista vazia; no cadastro com Google e no convite faltava nova tentativa. | `ErrorCard` distingue falha de vazio e permite repetir a consulta. Nas telas públicas continuam disponíveis as saídas para cadastro/login. |
+| Em [Créditos de IA](../creditos-ia.md), havia conversão de preço local e a busca não distinguia consulta em andamento, sem resultado e falha. | Preço pelo `MoneyInput`; busca com `Skeleton`, `EmptyState filtered` e `ErrorCard`. `Button` link/inline substitui botões de texto locais no painel e na ação de salários do RGPS. O teste do painel verifica a colagem em reais, o número enviado à API e a transição de falha para resultado vazio ao tentar novamente. |
+| Os campos somente leitura ainda permitiam limpar uma busca com Escape, colar sobre um preço ou acionar o calendário. | Ações auxiliares respeitam `readOnly`; o campo continua focável e o texto pode ser copiado. Três casos em `designSystem.states.test.tsx` cobrem busca, valor e calendários; a galeria `/dev/styleguide` diferencia leitura de desabilitação. |
+| A faixa de aviso da plataforma recriava o botão de fechar, com um fundo de hover próprio. | O aviso e sua prévia no Super Admin usam `IconButton` compacto. `GlobalNoticeBanner.test.tsx` cobre o bloqueio do botão na prévia e durante o envio, além do fechamento do aviso atual. |
+
+**Verificações:** passaram `backend-style` (após reproduzir a falha e aplicar somente Pint em 14 arquivos), `backend-static`, `backend-tests` (1.594 testes, PostgreSQL/RLS, Redis e MinIO), `frontend-types`, `frontend-lint` (692 arquivos), `frontend-tests` (969 testes do app, além dos pacotes), `frontend-build` e `e2e-types`. Em `services-tests`, o Vitest não chegou a executar testes: `EACCES` ao criar o arquivo temporário em `services/engine/node_modules/.vite-temp`. O mesmo erro ocorreu nas verificações isoladas e nas duas tentativas de `finish`, inclusive após a consolidação do botão de fechar o aviso. Nas duas cópias finais essa foi a única falha informada. A infraestrutura e a configuração das verificações não foram alteradas. Para retomar, é necessário que o executor dos testes possa gravar seu arquivo temporário; depois, repetir `services-tests` e `finish`. A verificação de acessibilidade foi por código e testes de interação, sem inspeção visual em navegador nem medição de contraste tela a tela.
+
+### Revisão de 26/11/2026 16:46 (horário de Brasília)
+
+**Status: íntegro.** Conferidos o catálogo e os temas, os exports de `@orvya/ui`, os shells, o kit do Super Admin, a galeria e os usos no aplicativo, no painel, no portal e nas telas públicas. As antigas cópias de cabeçalho, cartão, vazio, selo, busca, filtro, modal, gaveta, tabela e abas não voltaram. `StatusBadge` traduz códigos do domínio para `Badge`; `adminListing` monta os dados de `Table` e `Pagination`, sem outra tabela. Foram mantidos os padrões do [guia vigente](../../identidade-visual/README.md) e dos tokens de 26/11 (38 px, raios de 8 px, selos contornados, cabeçalhos de tabela de 12 px em caixa alta, Font Awesome Pro Regular e Ubuntu), que divergem dos valores citados no enunciado. Sem alteração funcional no backend, nos contratos da API ou nas regras de negócio.
+
+| Achado | Correção e cobertura |
+| --- | --- |
+| (média) Listagens repetiam a ilustração e a orientação de vazio filtrado; nas abas do processo e na busca de processos, o texto era diferente. | A variante `EmptyState filtered` fornece os padrões. Os usos do aplicativo e do Super Admin foram migrados preservando títulos e ações; o estado normal não exibe a orientação. Cobertura em `designSystem.states.test` e `kit/listing.test`; exemplo em `/dev/styleguide`. |
+| (média) O editor de processos mostrava uma falha em texto solto, sem nova tentativa nem referência. A prévia de mudança de plano indicava carregamento com um parágrafo. | `ErrorCard` com referência e **Tentar novamente** na edição ([Processos](../processos.md)); `Spinner` compacto na prévia. `MatterFormPage.test` confirma erro, referência e recuperação sem salvar. |
+| (média) O chat de suporte recriava os campos de telefone e mensagem e suprimia o anel de foco. As sombras tinham valores de cor literais, rejeitados pelo lint. | `MaskedInput` com DDI e `Textarea` mantêm a interação do chat. A moldura externa indica o foco de teclado; as sombras específicas passaram ao catálogo `identity`. O teste da resposta rápida espera o botão habilitar antes de clicar, e conserva as asserções de envio e resposta. |
+| (média) No mural público, Grafite sobre Bruma no hover ficava abaixo de 4,5:1 para a prévia da notícia. | O hover usa a cor de texto dos controles neutros. `tokens/resolve.test.mjs` verifica os pares de texto do mural nos dois temas e o texto branco sobre o fundo do botão primário. O comentário do mural também deixou de duplicar cor em hexadecimal. |
+| (baixa) Relatórios substituíam a largura padrão das buscas por `w-full`. O perfil e a ação de abrir buscas judiciais declaravam pesos divergentes da escala ou anulados pelo CSS global. | Busca limitada ao padrão de 300 px e à largura da grade; perfil em `font-normal` (face Light da Ember); ação de abrir no `Button` `link`/`inline`. O teste de pesos segue inalterado. |
+| Cobertura do catálogo de ícones | A varredura verifica os nomes usados nas telas e nos componentes. Os testes conferem o traçado e as proporções dos SVGs. |
+| (baixa) O Pint apontou formatação preexistente em `OdsLabSeeder.php` e `AiAnalysisTest.php`. | Falha reproduzida; `fix_style` aplicou apenas formatação e o `backend-style` voltou a passar. |
+
+**Verificações:** passaram `backend-style`, `backend-static`, `backend-tests` (1.587 testes, PostgreSQL com RLS, Redis e MinIO de teste), `frontend-types`, `frontend-lint` (697 arquivos), `frontend-tests` (965 testes do aplicativo em 152 arquivos, além dos pacotes), `frontend-build`, `services-tests` e `e2e-types`. A acessibilidade foi avaliada por código, testes de interação e contraste dos pares citados; não houve medição tela a tela nem execução de Playwright no navegador. A aceitação final usa uma única cópia do código.
 
 ### Revisão de 25/11/2026 04:27 (horário de Brasília)
 

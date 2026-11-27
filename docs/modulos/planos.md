@@ -1,7 +1,5 @@
 # Módulo: planos, cupons e assinatura da plataforma
 
-> O submódulo de aquisição (`modules/acquisition/*`, `packages/shared/src/acquisition.ts`) foi portado e depois removido por completo, junto com o painel de consentimento de cookies, por decisão do responsável pelo projeto (migration `2026_11_10_100000_remove_acquisition_tracking`; ver `docs/historico/portabilidade/DOCUMENTO_MESTRE.md`). As linhas abaixo que o citam ficam como histórico da portabilidade.
-
 ## Origem e destino
 
 | Original (`orvya-main`) | Novo (`orvya-php/backend`) |
@@ -31,7 +29,6 @@ O trabalho parcial anterior (Plans, Coupons, `SubscriptionService`, `BillingUtil
 
 ## Rotas
 
-75 rotas do inventário (`docs/historico/portabilidade/inventario/rotas.json`, congelado com o porte): planos 12, cupons 5 e assinatura 58; as 4 da aquisição saíram com o módulo em 10/11/2026. A conferência feita no porte de `php artisan orvya:routes` contra o inventário deu, na época, **79 iguais, 0 divergências** de método, caminho, `public`, `noTenant`, `allowReadOnly`, `office`, `platform`, `platformAreas` e status. Os 12 jobs e crons do inventário (padrões incluídos) estão registrados.
 
 O módulo de aquisição (visitante com cookie, pixel e saída de eventos) foi removido em 10/11/2026 (`docs/modulos/descontinuados.md`). A medição de origem planejada em 18/11/2026 é outra coisa: origem lida da URL, sem cookie nem pixel, e conversões enviadas pelo servidor (ver o documento de medição).
 
@@ -66,7 +63,7 @@ Decisão do responsável pelo projeto (12/11/2026): todo banco novo (desenvolvim
 | Código | Nome | Usuários | Processos monitorados | Nomes de publicação | Mensal | Anual | Público |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
 | `ESSENCIAL` | Essencial | 1 | 150 | 1 | R$ 119,00 | R$ 1.428,00 | sim |
-| `PROFISSIONAL` | Profissional ("MAIS ESCOLHIDO") | 3 | 400 | 2 | R$ 219,00 | R$ 2.628,00 | sim |
+| `PROFISSIONAL` | Profissional | 3 | 400 | 2 | R$ 219,00 | R$ 2.628,00 | sim |
 | `BUSINESS` | Business | 10 | 1.500 | 5 | R$ 419,00 | R$ 5.028,00 | sim |
 | `ENTERPRISE` | Enterprise | 20 | 3.000 | 10 | R$ 1.098,00 | R$ 13.176,00 | sim |
 | `INTERNO` | Interno | 30 | 3.000 | 15 | R$ 1.989,00 | R$ 21.468,00 | não |
@@ -79,27 +76,17 @@ Decisão do responsável pelo projeto (12/11/2026): todo banco novo (desenvolvim
   contado por escritório em `Tenant.storageUsedBytes` (`PlanLimitsService::reserveStorage` e `addStorage`, sem
   limite) e aparece em Super Admin › Contas › Escritórios.
 
-- Os quatro planos do site vêm com o público-alvo, o destaque, os 7 dias de avaliação, os recursos e a promoção da Black November publicados (20% no mensal e 50% no anual, até 30/11/2026 às 23h59 de Brasília, `promoEndsAt` 2026-12-01T03:00Z). Vencida a data, a promoção deixa de valer sozinha; o Super Admin pode limpá-la em Planos. Os planos do site não têm add-ons.
-- Recursos: só o Essencial marca `financial` e `billing`, como no `planos.json`. Aqui `financial` sem marcação conta como não incluído, o que hoje só mostra o aviso de "Módulo exclusivo dos planos pagos" nas abas avançadas do Financeiro durante a avaliação. `signatures` e `whatsapp` (e os campos `maxSignatureSends`, `whatsappEnabled`) ficam fora: foram descontinuados ([descontinuados](descontinuados.md)).
+- Os quatro planos do site vêm com o público-alvo, os 7 dias de avaliação, os recursos e a promoção da Black November publicados (20% no mensal e 50% no anual, até 30/11/2026 às 23h59 de Brasília, `promoEndsAt` 2026-12-01T03:00Z). Vencida a data, a promoção deixa de valer sozinha; o Super Admin pode limpá-la em Planos. Os planos do site não têm add-ons.
 - O Interno repete os limites, recursos, preços, avaliação e o add-on de usuário extra do antigo VIP 3K, que o escritório "Orvya Digital" usava, e fica fora do catálogo público (`isPublic: false`): não aparece em `/plans`, no cadastro nem na troca de plano pelo escritório. A instalação (`/install`) já sugere o Interno para o primeiro escritório; o seed de desenvolvimento usa o Interno no "Silva & Associados" (o escritório do Super Admin) e o Profissional na avaliação do "Oliveira Advocacia".
 - A avaliação do cadastro usa o Profissional (`signup.trialPlanCode`, também o padrão de `CommercialOffer::DEFAULT_TRIAL_PLAN_CODE` quando a configuração falta), com os 7 dias do plano.
 - `orvya:test-db` cria num `orvya_test` antigo os planos do catálogo que faltarem e aponta a avaliação para o Profissional; os testes usam os planos pelo código (o Interno como escritório cortesia padrão das fixtures).
 
 ## Funções por plano e teste grátis (Super Admin)
 
-Decisão do responsável pelo projeto (12/11/2026): as funções disponíveis em cada plano são escolhidas no Super Admin
-(Planos › **Funções**, e o card **Funções do plano** na gaveta), numa lista curta e agrupada (`PLAN_FUNCTION_GROUPS` em
-`packages/shared/src/planFunctions.ts`). A marcação continua em `Plan.features` (`PATCH /superadmin/plans/:id` com
-`features`); as chaves fora da lista (`billing`, `customerPortal`) são preservadas ao salvar.
+Em **Super Admin › Planos › Funções**, cada coluna representa um plano. Marque a função para incluí-la ou desmarque para retirá-la de todos os escritórios desse plano. Na criação e edição de um plano também é possível incluir ou retirar todas as funções de uma vez.
 
-- **Direitos do plano** (`financial`, `calculations`, `documents`): como antes, valem direto do plano; sem marcação,
-  `calculations` e `documents` ficam incluídos e `financial` não.
-- **Módulos** (`lawsuitSearch`, `publications`, `workflows`, `odsign`, `aiAnalysis`): `Core\Services\FeatureAccess` decide
-  em `/auth/me`, na API do ODSign, na busca automática de processos e no Super Admin — a exceção do escritório
-  (Funcionalidades) vale quando existe; sem ela, o módulo precisa estar ligado na chave global (sem chave cadastrada,
-  ligado) e não pode estar marcado `false` no plano. O plano só tira módulos: não liga o que está desligado para
-  todos. Antes, a marcação do plano não entrava nessa decisão; o catálogo inicial só marca `true`, então nada muda
-  para os planos existentes até alguém tirar uma função.
+A escolha fica em `Plan.features`. Uma função sem marcação está incluída desde a implantação. Planos existentes conservam suas exclusões explícitas. As antigas chaves globais e exceções do escritório deixam de participar da decisão. Integrações continuam exigindo as credenciais do provedor e cada pessoa segue com as permissões do seu perfil.
+
 - **Teste grátis:** `POST /superadmin/tenants/:id/trial-extension` (`days` de 1 a 90) estende o teste em andamento (soma
   ao fim atual) ou renova o encerrado — em teste com a data vencida (somente leitura) ou suspenso por fim do teste —
   contando a partir de agora e devolvendo o escritório ao teste. A assinatura em teste acompanha a nova data
@@ -118,7 +105,6 @@ Os selos do período ("Anual −50%", "Mensal −20%") comparam com o preço nor
 - **Resultado.** Cartão aprovado entra no mesmo pipeline dos webhooks (`applyRemotePayment`) e ativa o plano na hora; em análise, a tela avisa e o webhook conclui. Recusa volta como 422 `CARD_DECLINED` com a mensagem do Asaas, e a nova tentativa paga a mesma fatura, sem outra contratação. Pix e boleto mostram o QR Code e a linha digitável na própria página, e a assinatura é consultada até a confirmação.
 - **Compatibilidade.** `GET /subscription` devolve `cardInApp: true`. Sem esse campo (frontend publicado antes do backend), a tela mantém o cartão na página segura do Asaas.
 - **Simulado e sandbox.** No modo simulado, `SimulatedAsaasGateway::payWithCreditCard` recusa os cartões de recusa do sandbox (`5184019740373151`, `4916561358240741`) e aprova os demais, gerando a cobrança do ciclo seguinte como "Simular pagamento".
-- A rota nova não faz parte do inventário do original (`docs/historico/portabilidade/inventario/rotas.json`).
 
 ## Ambiente das cobranças e simulação (revisão de 16/11/2026)
 
@@ -150,7 +136,6 @@ Registro: [integração Asaas da plataforma](revisoes/integracao-asaas.md).
 Situação conferida em 10/11/2026. Resolvido e retirado: a falha do `HealthTest` de `readyz` com cadastro de bancos corrompido (passa; e o comportamento das rotas comuns com o cadastro ilegível ficou coberto em `DatabaseAdminTest`) e o `tests/Feature/AcessoDoubles.php`, apagado. Também retirado: o `GET /superadmin/dashboard` (`mrrSeries`), coberto em `SuperadminDashboardTest` com assinaturas de valores conhecidos (§14 da revisão funcional). Em 10/11/2026 (noite), também a prévia do checkout com preço negociado fora do catálogo, que passou a responder 422 (§13 da revisão funcional).
 
 - **Queda do processo após o commit e Redis fora (`asyncChild`)** (ver "Divergências e decisões"). *Comportamento atual:* a concorrência do checkout está coberta com dois processos (`AssinaturaConcorrenciaTest`, §14 da revisão funcional): a contratação é serializada pela trava `lock:subscription:<tenantId>` no Redis, não por `RequestIntent`, e o segundo pedido simultâneo recebe 409 `SUBSCRIPTION_BUSY`. A queda do processo entre o commit e a criação remota, e o Redis fora durante o checkout, continuam sem teste. *Risco:* baixo a médio (com o Redis fora, a trava não é obtida e o checkout responde erro; uma queda no meio deixa a assinatura `PENDING_PAYMENT`, que o checkout seguinte retoma). *Próximo passo:* teste que derruba o processo do servidor `php -S` depois do primeiro commit e confere a retomada.
-- **Descrição da função Publicações cita "lista diária" (13/11/2026, para decisão).** *Comportamento atual:* `PLAN_FUNCTION_GROUPS` (`packages/shared/src/planFunctions.ts`) descreve `publications` como "Recebimento e tratamento de publicações (DJEN e lista diária).", texto que aparece em Super Admin › Planos e no comparativo do site (`/planos`); o mesmo texto está em `FeatureCatalogService::CATALOG` (Super Admin › Funcionalidades). A captura de publicações usa só o DJEN (`searchApi.publications`); a lista diária do CNJ (`searchApi.dailyList`, processos modificados no dia anterior) só sinaliza mudança nos processos monitorados. *Próximo passo:* o responsável aprova o texto "Recebimento e tratamento das publicações do DJEN." (ou decide ligar outra fonte); a troca é de uma linha em cada arquivo.
 
 
 ## Faturas de créditos de IA

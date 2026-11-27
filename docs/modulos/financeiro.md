@@ -18,7 +18,7 @@
 | `modules/charges/provider-charge-mirror.service.ts` | `backend/app/Modules/Charges/ProviderChargeMirrorService.php` |
 | `modules/charges/charges.module.ts` (jobs do `onModuleInit`) | `backend/app/Modules/Charges/ChargesModule.php` |
 
-**Rotas:** 53 de 53. `/financial` tem 39 (13 de configurações, 16 de lançamentos, transferências e fluxo de caixa, 10 da central de cobrança e faturas); faturamento tem 14 (`/honoraries` 5, `/expenses` 8, `/billing/summary` 1). Método, caminho, atributos de acesso e status foram comparados entre `php artisan orvya:routes` e `docs/historico/portabilidade/inventario/rotas.json`, sem diferença. O módulo `charges` não tem controller; as 23 rotas da aba Cobranças são de `asaas/tenant-charges.controller.ts` e foram portadas no módulo Asaas.
+**Rotas.** `/financial` tem 39 (13 de configurações, 16 de lançamentos, transferências e fluxo de caixa, 10 da central de cobrança e faturas); faturamento tem 14 (`/honoraries` 5, `/expenses` 8, `/billing/summary` 1).
 
 **Jobs:** `bills.overdue` (`0 8 * * *`), `financial.recurring` (`0 1 * * *`), `efi.charges.sync` (`*/30 * * * *`), `efi.charges.sync.full` (`0 3 * * *`) e o job `efi.charges.sync.account`.
 

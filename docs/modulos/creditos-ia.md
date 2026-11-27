@@ -1,8 +1,8 @@
 # Créditos da análise com IA
 
-Preparado em 26/11/2026, desligado até a liberação. A cobrança da [análise com IA](analise-ia.md) passa a ser por
+A cobrança da [análise com IA](analise-ia.md) passa a ser por
 créditos: cada escritório tem um saldo, cada tarefa usa um número de créditos e o escritório compra pacotes quando a
-franquia do plano acaba. Sem a chave `aiCredits`, nada muda: a análise segue só com os tetos diários em dólar.
+franquia do plano acaba. Se o plano excluir a função `aiCredits`, a análise segue só com os tetos diários em dólar.
 
 Preços, franquias, pacotes e o texto legal são decisões do dono. Os valores abaixo são sugestões, editáveis no Super
 Admin, e precisam de calibração com o custo real do beta.
@@ -79,15 +79,15 @@ Admin, e precisam de calibração com o custo real do beta.
   cada tarefa usa, extrato, pedidos aguardando pagamento e a compra de pacotes (só para quem gere o plano).
 - **Super Admin › Integrações › IA dos escritórios**, abaixo dos ajustes da análise: créditos por tarefa, franquia por
   plano, avaliação, pacotes (até 6, com código, créditos, preço e "à venda"), validade e prazo de pagamento, franquia
-  negociada e concessão por escritório, e o uso dos últimos 30 dias.
-- **Super Admin › Funcionalidades › Créditos da análise com IA**: a chave, global ou por escritório.
+  negociada e concessão por escritório, e o uso dos últimos 30 dias. O preço do pacote usa o campo em reais: digite os centavos ou cole o valor completo (por exemplo, `R$ 1.234,56`). Se a busca do escritório falhar, **Tentar novamente** repete a consulta sem apagar o termo.
+- **Super Admin › Planos › Funções** permite escolher quais planos usam créditos de IA.
 
 ## Como liga
 
 1. Revisar e salvar os créditos por tarefa, as franquias e os pacotes no Super Admin (decisão do dono).
 2. Atualizar os termos de uso com a validade dos créditos, a franquia que não acumula e o direito de arrependimento de
    7 dias do CDC (art. 49) para pacotes não usados. Hoje o estorno é manual, pela fatura no Super Admin.
-3. Ligar `aiCredits` para os escritórios do beta (Funcionalidades), acompanhar o custo por crédito e ajustar os pesos.
+3. Escolher os planos que usarão créditos de IA, acompanhar o custo por crédito e ajustar os pesos.
 4. Ligar para todos e publicar os pacotes no site (`orvya.net/planos`), se for o caso.
 
 O `/auth/me` publica `features.aiCredits` só quando a análise é oferecida ao escritório e a chave está ligada.

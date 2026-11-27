@@ -5,10 +5,7 @@ existia, [calculos.md](calculos.md)), **Utilidades**, **RGPS Benefícios**, **RG
 As calculadoras RGPS usam a API pública da **Fábrica de Cálculos**, plataforma mantida pelo Tribunal Regional Federal da
 3ª Região (TRF3) e integrada à PDPJ-br; as utilidades que não dependem da Fábrica rodam no próprio Orvya.
 
-Tudo nasce escondido e desligado: a tela nova só aparece com a chave `features.rgpsCalculations` do `/auth/me`
-(Super Admin › Funcionalidades), e as calculadoras da Fábrica só calculam com a integração ligada e com a chave de API
-(Super Admin › Integrações › Fábrica de Cálculos). Sem a funcionalidade, `/app/calculos` continua sendo a lista de
-cálculos de atualização.
+Os planos incluem os cálculos previdenciários por padrão. O Super Admin escolhe os planos em **Planos › Funções**. As calculadoras externas exigem uma chave em **Integrações › Fábrica de Cálculos**. As utilidades locais e as tabelas públicas podem ser usadas sem essa chave.
 
 ## Análise da Fábrica de Cálculos (24/11/2026)
 
@@ -50,14 +47,14 @@ permalink do cálculo quando pedidos.
 
 | Opção | Avaliação |
 | --- | --- |
-| Link ou iframe para o portal | Tira a pessoa do Orvya, sem vínculo com processos e pessoas; o iframe carrega script de terceiro (CLAUDE.md). Descartado. |
+| Link ou iframe para o portal | Tira a pessoa do Orvya, sem vínculo com processos e pessoas; o iframe carrega script de terceiro. Descartado. |
 | Portar o código aberto da Fábrica | Vedado pela licença (não comercial, sem derivações). Descartado. |
 | Reimplementar tudo no Orvya | Meses de trabalho e risco jurídico alto: dezenas de fundamentos, regras de transição, reajustes, tábuas e o Manual da JF, que a Fábrica mantém. O resultado divergiria do usado pela Justiça Federal. Descartado para as calculadoras completas. |
 | **Telas do Orvya + API da Fábrica + utilidades próprias** | **Escolhido.** As telas, o salvamento, os vínculos, o histórico e os demonstrativos ficam no Orvya; o cálculo de tempo, benefícios, RMI, atrasados e valor da causa vem do mesmo motor que a Justiça Federal usa, pela API com chave; as utilidades aritméticas (soma de tempo, conversor, prescrição, simuladores, segmentador e extrator) foram escritas no Orvya a partir das regras, conferidas com a calculadora deles. |
 
 Seguem as regras de integração externa do repositório: credencial cifrada em Super Admin › Integrações, chamada num
 serviço próprio (`FabricaClient`), envio num job do Horizon com novas tentativas (`rgps.calculate`, `rgps.reading`), a
-falha fica registrada no cálculo sem interromper nada, e a integração nasce desligada.
+falha fica registrada no cálculo sem interromper nada, e a integração usa a chave cadastrada.
 
 ## Como funciona
 
@@ -94,7 +91,7 @@ calculadora, respeitando a visibilidade por processo das duas listas.
   sem a Fábrica.
 
 Super Admin (área Plataforma): `GET|PUT|DELETE superadmin/integrations/fabrica-calculos`,
-`PUT superadmin/integrations/fabrica-calculos/enabled` e `POST superadmin/integrations/fabrica-calculos/test` (testa a
+e `POST superadmin/integrations/fabrica-calculos/test` (testa a
 chave pela pesquisa de tempo especial, um GET que não gasta cota).
 
 Telas: `/app/calculos` (cards), `/app/calculos/meus`, `/app/calculos/atualizacao` (lista de atualização judicial),
@@ -104,8 +101,8 @@ causa) e `/app/calculos/rgps/utilidades?ferramenta=`.
 ## Banco
 
 Tabela `RgpsCalculation` (migração `2026_11_24_140000_create_rgps_calculations`), com RLS forçado por escritório
-(`backend/database/sql/rls.sql`, inclusive a checagem de processo e pessoa do mesmo escritório) e a chave
-`rgpsCalculations` em `FeatureFlag`, desligada. Situações: `DRAFT`, `QUEUED`, `RUNNING`, `COMPUTED`, `FAILED`. A entrada
+(`backend/database/sql/rls.sql`, inclusive a checagem de processo e pessoa do mesmo escritório). O plano controla o acesso pela função
+`rgpsCalculations`, incluída por padrão. Situações: `DRAFT`, `QUEUED`, `RUNNING`, `COMPUTED`, `FAILED`. A entrada
 fica em `input` (contrato da Fábrica) e as opções do Orvya em `options` (`calcularRmi`, `porGrupos`); o resumo da lista
 em `summaryLabel` e `summaryValue` (maior RMI, total devido ou valor da causa).
 
@@ -133,10 +130,8 @@ Código em `frontend/packages/shared/src/calc/rgps/` (`time.ts`, `simulators.ts`
 1. Pedir a chave no portal da Fábrica (**Chave de API**, com login da PDPJ-br) e ler os Termos de Uso: a chave é
    pessoal e intransferível, e a classe (cota) é atribuída na análise. O uso da chave da plataforma pelos escritórios é
    decisão do dono.
-2. Super Admin › Integrações › Fábrica de Cálculos: salvar a chave (ou `FABRICA_CALCULOS_API_KEY` no `.env`), **Testar
-   conexão** e ligar.
-3. Super Admin › Funcionalidades › **Cálculos previdenciários (RGPS)**: ligar para um escritório de teste e, depois,
-   para todos.
+2. Super Admin › Integrações › Fábrica de Cálculos: salvar a chave (ou `FABRICA_CALCULOS_API_KEY` no `.env`), **Testar conexão**.
+3. Em Super Admin › Planos › Funções, escolha os planos que incluem os cálculos previdenciários.
 4. Rede: o servidor precisa alcançar `fabrica-de-calculos.app.trf3.jus.br` (atrás de Akamai). Do servidor de
    desenvolvimento, em 24/11/2026, a conexão expirou; confira com `curl -sS https://fabrica-de-calculos.app.trf3.jus.br/info`
    de dentro do contêiner da API antes de ligar.
@@ -155,5 +150,3 @@ Código em `frontend/packages/shared/src/calc/rgps/` (`time.ts`, `simulators.ts`
   configurados manualmente, descarte manual da RMI e RMI desvinculada seguem no envio quando vêm de um arquivo `.calc`,
   mas só são editáveis na Fábrica (pelo permalink).
 - **RPPS, RVT e Cálculos Cíveis** da Fábrica não estão no catálogo ativo e não entraram.
-- **Testes não executados**: escritos e ajustados conforme o modo desenvolvimento (CLAUDE.md); rodar os portões antes
-  de publicar.

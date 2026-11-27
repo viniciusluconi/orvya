@@ -55,26 +55,16 @@ Regras comuns:
   para a marcação feita depois do pedido. Ela olha o processo vinculado mesmo quando quem pede não o vê. Tirar do portal
   uma explicação já publicada continua possível.
 
-## Como liga (três chaves, todas desligadas ao nascer)
+## Disponibilidade por plano
 
-1. **Super Admin › Integrações › IA dos escritórios**: interruptor "Ativa no painel". Usa só a chave de API de
-   Integrações › Anthropic, cobrada por uso. A assinatura Claude (Claude Code) é do operador e não atende escritórios.
-2. **Super Admin › Funcionalidades › Análise com IA** (chave `aiAnalysis`, desligada pela migração): global ou por
-   escritório, para um beta controlado. O plano pode tirar a função (Planos › Funções › Inteligência artificial).
-3. **Configurações › Escritório › Análise com IA**: um administrador do escritório liga
-   (`Tenant.aiAnalysisEnabled`). Ao ligar, a tela lembra que, pela recomendação da OAB, os clientes devem ser
-   informados do uso de IA. A mudança fica na auditoria (`office.aiAnalysis.update`).
+A análise está incluída por padrão. O Super Admin escolhe os planos em **Planos › Funções**. A equipe pode pedir análises assim que a integração Anthropic estiver configurada. Em Configurações › Escritório, a equipe pode consultar quais provedores processam os pedidos. O acesso ao item, a proteção de segredo de justiça e a preferência de cada cliente continuam sendo verificados a cada análise.
 
-O `/auth/me` publica `features.aiAnalysisSetup` (o Orvya oferece a análise ao escritório, com 1 e 2 ligadas) e
-`features.aiAnalysis` (com 3 também). A SPA só mostra as telas com `true`.
-
-## Modelos da OpenAI (opcional, desligado ao nascer)
+## Modelos da OpenAI
 
 A Anthropic é a base: a chave dela é obrigatória e é ela que atende quando a OpenAI não pode. Uma tarefa escolhida com
 um modelo da OpenAI (Super Admin › Integrações › IA dos escritórios, coluna Provedor) só atende o escritório quando:
 
-1. **Super Admin › Funcionalidades › Modelos da OpenAI na análise com IA** (chave `aiAnalysisOpenAi`, desligada pela
-   migração `2026_11_26_160000_ai_analysis_openai_flag`) vale para o escritório, global ou por exceção;
+1. O plano inclui **Modelos da OpenAI**.
 2. **Integrações › OpenAI** está ligada e com a chave de API (aba Chave de API, cifrada no painel, ou
    `OPENAI_API_KEY` no servidor). A assinatura do ChatGPT (Codex CLI) é do operador e não atende escritórios.
 
@@ -153,8 +143,7 @@ tirar ficam na auditoria (`aiAnalysis.publish`, `aiAnalysis.clientText`, `aiAnal
 - Rotas: `POST /ai-analyses`, `GET /ai-analyses/latest?kind=&id=`, `GET /ai-analyses/{id}`,
   `PUT /ai-analyses/{id}/feedback`, `PUT /ai-analyses/{id}/client-text`, `DELETE /ai-analyses/{id}/publication`,
   `POST /ai-analyses/{id}/document` (salva a minuta),
-  `GET|PUT /office/ai-analysis`; no Super Admin (área Operação), `GET|PUT /superadmin/ai-analysis` e
-  `PUT /superadmin/integrations/ai-offices/enabled`.
+  `GET /office/ai-analysis` e, no Super Admin (área Operação), `GET|PUT /superadmin/ai-analysis`.
 - Frontend `apps/web/src/modules/aiAnalysis` (painel da publicação, cartão do resumo, explicação do andamento, leitura
   do documento, cartão do escritório) e `superadmin/pages/integrations/AiOfficesPanel.tsx`.
 - Testes: `backend/tests/Feature/AiAnalysisTest.php` (modelo roteirizado, sem rede) e
@@ -166,10 +155,10 @@ tirar ficam na auditoria (`aiAnalysis.publish`, `aiAnalysis.clientText`, `aiAnal
    Para usar a OpenAI: o mesmo com a OpenAI (contrato de tratamento de dados, retenção da API e transferência
    internacional), a política de privacidade com a OpenAI entre os provedores (decisão do dono) e um lote real por
    tarefa antes de liberar a chave `aiAnalysisOpenAi`.
-2. Ligar a integração, liberar a chave `aiAnalysis` só para os escritórios do beta e acompanhar o custo e as avaliações
+2. Ligar a integração, escolher os planos que incluem a análise e acompanhar o custo e as avaliações
    no painel.
 3. Conferir um lote de publicações reais (prazo e ato) e de documentos antes de trocar o modelo de alguma tarefa.
-4. Decidir preço e créditos por plano (decisão do dono). A cobrança por créditos está pronta e desligada: ver
+4. Decidir preço e créditos por plano (decisão do dono). A cobrança por créditos é definida no plano: ver
    [créditos da análise com IA](creditos-ia.md).
 
 ## No site e na central de ajuda
