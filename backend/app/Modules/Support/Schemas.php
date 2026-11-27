@@ -110,14 +110,14 @@ final class Schemas
     /**
      * Começo da conversa no chat do site. A mensagem é conferida de novo depois de limpa (1 a 1.000 caracteres, até 3
      * links); a página fora do formato de caminho é descartada sem recusar a mensagem; `website` é o campo isca.
-     * `account` (se já tem conta: cliente, teste grátis ou ainda não) e `phone` vêm das etapas da conversa guiada do
-     * site; opcionais, porque a versão anterior do site manda só nome, e-mail e mensagem.
+     * O site identifica o visitante pelo telefone. Clientes anteriores podem enviar o e-mail como forma de contato.
+     * O serviço exige ao menos um dos dois campos e normaliza o telefone antes de consumir a prova de trabalho.
      */
     public static function siteChatStart(): Schema
     {
         return Z::object([
             'name' => Z::string('Informe o nome em texto.')->trim()->max(80, 'Use até 80 caracteres no nome.')->optional()->nullable(),
-            'email' => Z::string('Informe o e-mail.')->trim()->toLowerCase()->min(1, 'Informe o e-mail.')->max(160, 'Use até 160 caracteres no e-mail.')->email('Informe um e-mail válido.'),
+            'email' => Z::string('Informe o e-mail.')->trim()->toLowerCase()->min(1, 'Informe o e-mail.')->max(160, 'Use até 160 caracteres no e-mail.')->email('Informe um e-mail válido.')->optional()->nullable(),
             'account' => Z::enum(SiteChatService::ACCOUNTS, 'Escolha uma das opções.')->optional()->nullable(),
             'phone' => Z::string('Informe o telefone.')->trim()->max(30, 'Confira o telefone: use o DDD e o número.')->optional()->nullable(),
             'message' => Z::string('Escreva a mensagem.')->max(4000, 'A mensagem passa de 1.000 caracteres.'),
