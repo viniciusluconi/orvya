@@ -12,19 +12,9 @@ import {
 } from 'react';
 import { toast as sonner, type ToasterProps } from 'sonner';
 import { Toaster } from '@orvya/ui/shadcn/sonner';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@orvya/ui/shadcn/alert-dialog';
 import { Input } from '@orvya/ui/shadcn/input';
-import { Spinner } from '@orvya/ui/shadcn/spinner';
 import { TooltipProvider } from './Tooltip';
+import { Modal, ModalActions } from './Modal';
 
 // ---------------- Toast (doc 02 §4.6) ----------------
 export type ToastId = string | number;
@@ -215,70 +205,64 @@ export interface ConfirmDialogProps extends Omit<ConfirmOptions, 'accent'> {
 
 /**
  * Confirmação única do aplicativo, do Super Admin e do portal: título, mensagem, aviso opcional (em cinza) e, nas ações
- * irreversíveis de alto impacto, o texto a digitar. "Cancelar" à esquerda do botão principal (vermelho com `danger`),
- * como no rodapé dos modais. É o desenho do `useConfirm`; a tela usa este componente quando a ação continua com o
- * diálogo aberto (`loading`). Confirmações com campos (motivo, senha, escolha) usam o `FormModal`.
+ * irreversíveis de alto impacto, o texto a digitar. Desde 28/11/2026 é o mesmo `Modal` das atividades (sem divisórias,
+ * perto do topo da tela), na largura `narrow`, com o rodapé padrão `ModalActions`: "Cancelar" à esquerda do botão
+ * principal (vermelho com `danger`). É o desenho do `useConfirm`; a tela usa este componente quando a ação continua com
+ * o diálogo aberto (`loading`, que também impede fechar). Confirmações com campos (motivo, senha, escolha) usam o
+ * `FormModal`.
  */
 export function ConfirmDialog({ open, title, message, warning, confirmLabel = 'Confirmar', cancelLabel = 'Cancelar', danger, typeToConfirm, loading, onConfirm, onCancel }: ConfirmDialogProps) {
   const [typed, setTyped] = useState('');
   useEffect(() => { if (open) setTyped(''); }, [open]);
+  const richMessage = message && typeof message !== 'string' ? message : null;
+  const hasBody = !!(richMessage || warning || typeToConfirm);
   return (
-    <AlertDialog open={open} onOpenChange={(next) => { if (!next && !loading) onCancel(); }}>
-      <AlertDialogContent
-        role="dialog"
-        data-overlay-layer=""
-        aria-busy={loading || undefined}
-        {...(message ? {} : { 'aria-describedby': undefined })}
-      >
-        <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          {typeof message === 'string' ? (
-            <AlertDialogDescription>{message}</AlertDialogDescription>
-          ) : (
-            message && (
-              <AlertDialogDescription asChild>
-                <div>{message}</div>
-              </AlertDialogDescription>
-            )
+    <Modal
+      open={open}
+      onClose={onCancel}
+      dismissible={!loading}
+      size="narrow"
+      title={title}
+      description={typeof message === 'string' ? message : undefined}
+      unpadded={!hasBody}
+      footer={
+        <ModalActions
+          onCancel={onCancel}
+          cancelLabel={cancelLabel}
+          cancelDisabled={loading}
+          confirmLabel={confirmLabel}
+          onConfirm={onConfirm}
+          loading={loading}
+          disabled={!!typeToConfirm && typed.trim() !== typeToConfirm}
+          danger={danger}
+        />
+      }
+    >
+      {hasBody && (
+        <div className="grid gap-3 text-sm" aria-busy={loading || undefined}>
+          {richMessage && <div className="text-muted-foreground">{richMessage}</div>}
+          {warning && (
+            <div data-slot="confirm-warning" className="rounded-md bg-muted px-4 py-3 text-sm text-foreground">
+              {warning}
+            </div>
           )}
-        </AlertDialogHeader>
-        {warning && (
-          <div data-slot="confirm-warning" className="rounded-md bg-muted px-4 py-3 text-sm text-foreground">
-            {warning}
-          </div>
-        )}
-        {typeToConfirm && (
-          <div className="grid gap-2 text-sm">
-            <p className="m-0">
-              Digite <strong>{typeToConfirm}</strong> para confirmar:
-            </p>
-            <Input
-              value={typed}
-              onChange={(e) => setTyped(e.target.value)}
-              aria-label="Texto de confirmação"
-              autoComplete="off"
-              disabled={loading}
-            />
-          </div>
-        )}
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={loading}>{cancelLabel}</AlertDialogCancel>
-          <AlertDialogAction
-            variant={danger ? 'destructive' : 'default'}
-            disabled={loading || (!!typeToConfirm && typed.trim() !== typeToConfirm)}
-            aria-busy={loading || undefined}
-            onClick={(event) => {
-              // A tela decide quando fechar (o Radix fecharia o diálogo no clique).
-              event.preventDefault();
-              onConfirm();
-            }}
-          >
-            {loading && <Spinner />}
-            {confirmLabel}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+          {typeToConfirm && (
+            <div className="grid gap-2">
+              <p className="m-0">
+                Digite <strong>{typeToConfirm}</strong> para confirmar:
+              </p>
+              <Input
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                aria-label="Texto de confirmação"
+                autoComplete="off"
+                disabled={loading}
+              />
+            </div>
+          )}
+        </div>
+      )}
+    </Modal>
   );
 }
 

@@ -22,7 +22,10 @@ export interface ModalProps {
   /** Ações do cabeçalho, alinhadas ao título e ao botão Fechar. */
   headerActions?: ReactNode;
   footer?: ReactNode;
-  /** Divisórias do cabeçalho/rodapé; pode ser desativado nas atividades. */
+  /**
+   * Divisória sob o cabeçalho. Desligada por padrão (desde 28/11/2026), como nas atividades: todos os modais seguem o
+   * desenho do modal das atividades. O rodapé nunca tem borda.
+   */
   dividers?: boolean;
   children?: ReactNode;
   /** Cor de destaque disponível para o conteúdo (ex.: indicadores de atividade). */
@@ -35,6 +38,8 @@ export interface ModalProps {
   ariaLabel?: string;
   unpadded?: boolean;
   placement?: 'center' | 'drawer' | 'screen';
+  /** Modal central: `top` (o padrão, como nas atividades, desde 28/11/2026) abre perto do topo da tela; `center`, no meio. */
+  align?: 'center' | 'top';
   /**
    * Largura da escala do design system, no lugar de `width`. Modal central: `narrow` (480 px: confirmações com campos e
    * formulários curtos), `medium` (560 px), a padrão (680 px), `wide` (760 px: formulários em duas colunas), `xwide`
@@ -63,7 +68,7 @@ const DRAWER_WIDTH: Partial<Record<ModalSize, string>> = { narrow: 'var(--size-s
 const DRAWER_HEADER = 'min-h-(--size-header-h) items-center py-2 [[data-shell=superadmin]_&]:min-h-(--size-sa-header-h)';
 
 /** Dialog e Drawer usam integralmente o visual do preset; este adaptador só mantém os contratos de formulário. */
-export function Modal({ open, onClose, requestClose, title, description, headerExtra, headerActions, footer, children, width: widthProp, size, className, accent, smallTitle, unpadded, dividers = true, placement = 'center', labelledBy, ariaLabel, role = 'dialog', dismissible = true }: ModalProps) {
+export function Modal({ open, onClose, requestClose, title, description, headerExtra, headerActions, footer, children, width: widthProp, size, className, accent, smallTitle, unpadded, dividers = false, placement = 'center', align = 'top', labelledBy, ariaLabel, role = 'dialog', dismissible = true }: ModalProps) {
   const width = widthProp ?? (!size ? undefined : placement === 'drawer' ? DRAWER_WIDTH[size] : placement === 'center' ? MODAL_WIDTH[size] : undefined);
   const content = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -94,7 +99,7 @@ export function Modal({ open, onClose, requestClose, title, description, headerE
         {...(description ? {} : { 'aria-describedby': undefined })}
         data-overlay-layer={open ? '' : undefined}
         // Superfícies com 10 px de raio (--radius); a gaveta e a tela cheia encostam nas bordas e não têm cantos.
-        className={cn('flex min-w-0 flex-col gap-0 overflow-clip p-0', placement === 'center' ? 'max-h-[calc(100dvh-2rem)] rounded-lg' : 'max-h-dvh rounded-none', placement === 'screen' && 'h-dvh', className)}
+        className={cn('flex min-w-0 flex-col gap-0 overflow-clip p-0', placement === 'center' ? 'max-h-[calc(100dvh-2rem)] rounded-lg' : 'max-h-dvh rounded-none', placement === 'screen' && 'h-dvh', placement === 'center' && align === 'top' && 'mt-4 self-start sm:mt-14 sm:max-h-[calc(100dvh-4.5rem)]', className)}
         style={{
           width: placement === 'screen' ? '100vw' : width ?? (drawer ? 'var(--size-drawer-w)' : 'var(--size-modal-w)'),
           maxWidth: drawer || placement === 'screen' ? '100vw' : 'calc(100vw - 2rem)',
@@ -111,7 +116,8 @@ export function Modal({ open, onClose, requestClose, title, description, headerE
         }}
       >
         <Header className={cn("flex min-w-0 shrink-0 flex-row items-start justify-between gap-3 p-4 text-left sm:pl-6", dividers && "border-b", drawer && DRAWER_HEADER)}>
-          <div className="max-h-[32dvh] min-w-0 flex-[1_1_12rem] self-center space-y-2 overflow-y-auto overscroll-contain [overflow-wrap:anywhere]">
+          {/* Sem rolagem própria (desde 28/11/2026): título longo quebra a linha e o cabeçalho cresce. */}
+          <div className="min-w-0 flex-[1_1_12rem] self-center space-y-2 [overflow-wrap:anywhere]">
             {/* Título em 24 px, como os modais do Astrea; `smallTitle` mantém os 16 px. */}
             <Title className={cn('text-2xl leading-tight [overflow-wrap:anywhere]', !title && 'sr-only', smallTitle && 'text-base leading-snug')}>{title ?? ariaLabel ?? 'Detalhes'}</Title>
             {description && !drawer && <Description className="[overflow-wrap:anywhere]">{description}</Description>}
@@ -127,7 +133,7 @@ export function Modal({ open, onClose, requestClose, title, description, headerE
           {drawer && description && <Description className="m-0 mb-4">{description}</Description>}
           {children}
         </div>
-        {footer && <Footer className={cn("max-h-[35dvh] shrink-0 flex-row flex-wrap items-center justify-end gap-2 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 [&>*]:min-w-0 [&>*]:max-w-full max-sm:[&>:is(button,a)]:flex-1", dividers && "border-t")}>{footer}</Footer>}
+        {footer && <Footer className={cn("max-h-[35dvh] shrink-0 flex-row flex-wrap items-center justify-end gap-2 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 [&>*]:min-w-0 [&>*]:max-w-full max-sm:[&>:is(button,a)]:flex-1")}>{footer}</Footer>}
       </Content>
     </Root>
   );

@@ -60,7 +60,7 @@ import { ActivityReminderButton } from './ActivityReminderButton';
 // e a seta (do cinza para a cor do texto).
 // Campos do painel (data, responsável, prioridade): texto e ícones em cinza escuro, ícones e seta com 16 px (a escala `xs`,
 // junto do texto de 14 px), no lugar dos 11 px das etiquetas.
-const fieldBadgeClass = 'justify-start px-0 text-left text-sm font-normal normal-case outline-0 text-foreground/85 [&>:is(svg,[data-symbol])]:size-4! [&:is(a,button):hover]:bg-transparent [&:is(a,button):hover]:text-foreground';
+const fieldBadgeClass = 'justify-start px-0 text-left text-sm font-normal normal-case outline-0 text-foreground/85 [&>:is(svg,[data-symbol])]:size-3! [&:is(a,button):hover]:bg-transparent [&:is(a,button):hover]:text-foreground';
 
 type Tab = 'documents' | 'activities' | 'checklists' | 'comments' | 'history';
 
@@ -214,7 +214,10 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
               { value: 'comments', label: `Comentários${a.commentCount ? ` (${a.commentCount})` : ''}` },
               { value: 'history', label: 'Histórico' },
             ]}
-          /><TabPanel idPrefix="tabs-activityoverlay-1" value={tab}>
+          />{/* Documentos já têm a área de envio com borda pontilhada; nas demais abas, o bloco ganha a linha contínua cinza clara, no
+            mesmo raio e com o mesmo tamanho inicial da área de envio (16 px de respiro e a linha de 20 px do estado vazio, com
+            a ação na altura do texto). */}
+          <TabPanel idPrefix="tabs-activityoverlay-1" value={tab} className={tab === 'documents' ? undefined : 'rounded-lg border border-border p-4 [&_[data-slot=empty]]:p-0 [&_[data-slot=empty-content]_[data-slot=button]]:h-5'}>
           {tab === 'activities' && (
             <SubActivities
               a={a}
@@ -298,7 +301,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
 
   const accent = a ? TYPE_COLOR[a.type] : 'var(--primary)';
   return (
-    <Modal dividers={false} open onClose={requestClose}
+    <Modal dividers={false} align="top" open onClose={requestClose}
       title={a ? <span className={cn('activity-title', a.status === 'DONE' && 'line-through')}>{a.title}</span> : 'Atividade'} headerExtra={headerExtra} headerActions={headerActions} ariaLabel={a ? `${ACTIVITY_TYPE_LABEL[a.type]}: ${a.title}` : 'Atividade'} accent={accent} unpadded footer={footer()}>
       {content()}
     </Modal>
@@ -381,7 +384,7 @@ export function ResponsibleEditor({ id, teamId, label, meId, onChange, disabled,
         disabled={disabled || members.isLoading}
         aria-label={icon ? `Alterar responsável (atual: ${label})` : `Trocar responsável ${avatarInitials(label, id === meId)} (atual: ${label})`}
       >
-        {icon ? <Icon name="user-tag" /> : <Avatar name={label} me={id === meId} decorative />}
+        {icon ? <Icon name="user" /> : <Avatar name={label} me={id === meId} decorative />}
       </ShadButton></Tooltip>
     ) : (
       <Badge className={fieldBadgeClass} wrap asChild>

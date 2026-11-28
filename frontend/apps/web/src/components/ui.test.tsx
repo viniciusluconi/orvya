@@ -347,7 +347,8 @@ describe('modais e menus', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Fechar', hidden: true }));
     await waitFor(() => expect(screen.getAllByRole('dialog', { name: 'Descartar alterações?' })).toHaveLength(1));
     const confirmDialog = screen.getByRole('dialog', { name: 'Descartar alterações?' });
-    expect(document.activeElement).toBe(confirmDialog);
+    // A confirmação é o Modal padrão (desde 28/11/2026): o foco vai para dentro dela, no corpo do modal.
+    expect(confirmDialog.contains(document.activeElement)).toBe(true);
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Descartar alterações?' })).toBeNull());
     expect(onClose).not.toHaveBeenCalled();

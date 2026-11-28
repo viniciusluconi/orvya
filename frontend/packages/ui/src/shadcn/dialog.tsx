@@ -52,7 +52,7 @@ function DialogOverlay({
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
       className={cn(
-        "pointer-events-auto fixed inset-0 isolate z-50 bg-modal-overlay/85",
+        "pointer-events-auto fixed inset-0 isolate z-50 bg-modal-overlay/60",
         className
       )}
       {...props}

@@ -109,7 +109,7 @@ export function MovementExplainModal({ movement, onClose }: { movement: { id: st
       size="medium"
       footer={
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-x-6 gap-y-2">
             {ready && <Button variant="ghost" loading={request.isPending} onClick={() => run(true)}>Gerar outra</Button>}
             {a?.status === 'DONE' && published && a.canPublish && (
               <Button variant="outline" loading={unpublish.isPending} onClick={() => unpublish.mutate(a.id, { onSuccess: () => toast.success('Explicação retirada do portal.'), onError: (e) => toast.error(errorMessage(e)) })}>
@@ -117,7 +117,7 @@ export function MovementExplainModal({ movement, onClose }: { movement: { id: st
               </Button>
             )}
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-x-6 gap-y-2">
             <Button variant="outline" onClick={onClose}>Fechar</Button>
             {ready && a.canPublish && !published && <Button variant="outline" loading={save.isPending} disabled={!value.trim()} onClick={() => submit(false)}>Salvar rascunho</Button>}
             {ready && a.canPublish && <Button loading={save.isPending} disabled={!value.trim()} onClick={() => submit(true)}>{published ? 'Salvar no portal' : 'Publicar no portal'}</Button>}

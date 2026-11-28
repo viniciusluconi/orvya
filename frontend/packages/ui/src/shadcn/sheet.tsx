@@ -51,7 +51,7 @@ function SheetOverlay({
     <SheetPrimitive.Overlay
       data-slot="sheet-overlay"
       className={cn(
-        "fixed inset-0 z-50 bg-modal-overlay/85",
+        "fixed inset-0 z-50 bg-modal-overlay/60",
         className
       )}
       {...props}

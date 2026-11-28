@@ -144,12 +144,12 @@ export function DraftModal({ matterId, onClose, initial }: { matterId: string; o
       headerActions={done && a ? <AiFeedback analysis={a} kind="DRAFT" subjectId={matterId} /> : undefined}
       footer={
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-x-6 gap-y-2">
             {!editing && !blocked && a && !isPending(a) && <Button variant="ghost" onClick={again}>Nova minuta</Button>}
             {/* No formulário com uma minuta pronta (aberto já preenchido ou pela "Nova minuta"): volta para ela sem gerar outra. */}
             {editing && !blocked && a?.status === 'DONE' && a.result && <Button variant="ghost" onClick={() => setEditing(false)}>Ver a última minuta</Button>}
           </div>
-          <div className="flex min-w-0 max-w-full flex-wrap gap-2">
+          <div className="flex min-w-0 max-w-full flex-wrap gap-x-6 gap-y-2">
             <Button variant="outline" onClick={onClose}>Fechar</Button>
             {editing && !blocked && <Button loading={request.isPending} onClick={generate}>Gerar minuta</Button>}
             {done && a && !a.result?.savedDocumentId && (

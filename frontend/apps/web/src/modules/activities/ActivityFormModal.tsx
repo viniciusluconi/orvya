@@ -78,10 +78,10 @@ export default function ActivityFormModal({ kind, context, onClose }: QuickAddPr
   const type = (['TASK', 'EVENT', 'DEADLINE', 'HEARING'].includes(kind) ? kind : 'TASK') as ActivityType;
   const editId = context.editId;
   const detail = useQuery({ queryKey: ['activity', editId], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<ActivityDetail>(`/activities/${editId}`, undefined, { signal }), enabled: !!editId });
-  if (editId && detail.isError) return <Modal dividers={false} open onClose={onClose} title={TYPE_NOUN[type].editTitle}><ErrorCard error={detail.error} onRetry={() => detail.refetch()} /></Modal>;
+  if (editId && detail.isError) return <Modal dividers={false} align="top" open onClose={onClose} title={TYPE_NOUN[type].editTitle}><ErrorCard error={detail.error} onRetry={() => detail.refetch()} /></Modal>;
   if (editId && detail.isLoading)
     return (
-      <Modal dividers={false} open onClose={onClose} title={TYPE_NOUN[type].editTitle}>
+      <Modal dividers={false} align="top" open onClose={onClose} title={TYPE_NOUN[type].editTitle}>
         <Spinner />
       </Modal>
     );
@@ -386,6 +386,7 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
   return (
     <>
       <Modal dividers={false}
+        align="top"
         open
         onClose={requestClose}
         title={existing ? noun.editTitle : noun.addTitle}

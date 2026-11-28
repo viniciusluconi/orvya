@@ -95,7 +95,7 @@ export function CaseLawModal({ matterId, onClose }: { matterId: string; onClose:
       footer={
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
           <div>{!editing && !blocked && a && !isPending(a) && <Button variant="ghost" onClick={again}>Nova pesquisa</Button>}</div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-x-6 gap-y-2">
             <Button variant="outline" onClick={onClose}>Fechar</Button>
             {editing && !blocked && <Button loading={request.isPending} onClick={search}>Pesquisar</Button>}
           </div>
