@@ -47,6 +47,13 @@ class StubCourt extends MockCourtDataProvider
 
     public ?\Closure $moves = null;
 
+    public ?\Closure $oab = null;
+
+    public function searchByOab(string $oabNumber, string $oabUf, ?string $courtCode = null, ?Carbon $since = null, ?array $options = null): array
+    {
+        return $this->oab ? ($this->oab)($oabNumber, $oabUf, $courtCode, $since, $options) : parent::searchByOab($oabNumber, $oabUf, $courtCode, $since, $options);
+    }
+
     public function searchByCnj(string $cnjNumber, ?string $courtCode = null, ?array $options = null): ?array
     {
         return $this->cnj ? ($this->cnj)($cnjNumber, $courtCode, $options) : parent::searchByCnj($cnjNumber, $courtCode, $options);
@@ -671,5 +678,87 @@ class MonitorsTest extends TestCase
         $saved = LawsuitMonitor::admin()->find($id);
         $this->assertSame('FOUND', $saved->status);
         $this->assertNotEmpty($saved->result);
+    }
+
+    public function test_releitura_oab_com_falha_da_fonte_fica_visivel_e_nao_perde_o_periodo(): void
+    {
+        ['client' => $client, 'tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        $known = $this->lawsuit(self::number());
+        $lastSync = Carbon::parse('2026-11-01T12:00:00Z');
+        // OAB só desta busca: a releitura percorre também as buscas deixadas pelos outros testes.
+        $oab = (string) random_int(10000000, 99999999);
+        $id = $this->seedFound($tenant->id, $user->id, [$known], ['lastSyncAt' => $lastSync, 'oabNumber' => $oab]);
+        Http::swap(new Factory);
+        Http::fake(['*/v1/court/admin/weeklyOabRerun' => Http::response(['result' => true])]);
+        $since = [];
+        $this->court->oab = static function ($n, $uf, $court, $from) use (&$since, $oab) {
+            if ($n !== $oab) {
+                return [];
+            }
+            $since[] = $from;
+
+            throw Errors::upstream('DJEN fora do ar.');
+        };
+        $this->jobs()->runNow('monitors.oab.weekly');
+        $failed = LawsuitMonitor::admin()->find($id);
+        // A busca continua concluída, com os resultados e a marca de leitura de antes; a falha aparece nela.
+        $this->assertSame(['FOUND', MonitorsService::OAB_RERUN_FAILED], [$failed->status, $failed->errorCode]);
+        $this->assertEquals($lastSync, $failed->lastSyncAt);
+        $this->assertCount(1, $failed->result);
+        $view = $client->get("/lawsuit-monitors/$id")->json();
+        $this->assertSame(['FOUND', 'OAB_RERUN_FAILED'], [$view['status'], $view['errorCode']]);
+        $this->assertStringContainsString('releitura semanal da OAB não foi concluída', $view['errorMessage']);
+        $this->assertSame(0, Alert::admin()->where('tenantId', $tenant->id)->where('title', 'like', '%encontrado(s) pela OAB')->count());
+
+        // A releitura seguinte consulta o mesmo período, grava o novo processo e apaga o aviso.
+        $fresh = $this->lawsuit(self::number());
+        $this->court->oab = static function ($n, $uf, $court, $from) use (&$since, $known, $fresh, $oab) {
+            if ($n !== $oab) {
+                return [];
+            }
+            $since[] = $from;
+
+            return [$known, $fresh];
+        };
+        $this->assertGreaterThanOrEqual(1, $this->jobs()->runNow('monitors.oab.weekly')['added']);
+        $this->assertEquals([$lastSync, $lastSync], $since);
+        $done = LawsuitMonitor::admin()->find($id);
+        $this->assertSame(['FOUND', null, null], [$done->status, $done->errorCode, $done->errorMessage]);
+        $this->assertSame([$known['cnjNumber'], $fresh['cnjNumber']], array_column($done->result, 'cnjNumber'));
+        $this->assertTrue($done->lastSyncAt->gt($lastSync));
+        $this->assertSame(1, Alert::admin()->where('tenantId', $tenant->id)->where('userId', $user->id)->where('title', '1 novo(s) processo(s) encontrado(s) pela OAB')->count());
+    }
+
+    public function test_releitura_oab_nao_consulta_a_fonte_sem_a_busca_no_plano(): void
+    {
+        ['tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        $oab = (string) random_int(10000000, 99999999);
+        $id = $this->seedFound($tenant->id, $user->id, [], ['status' => 'NOT_FOUND', 'oabNumber' => $oab]);
+        $this->setPlanFunctions($tenant->id, ['lawsuitSearch' => false]);
+        Http::swap(new Factory);
+        Http::fake(['*/v1/court/admin/weeklyOabRerun' => Http::response(['result' => true])]);
+        $calls = 0;
+        $this->court->oab = static function ($n) use (&$calls, $oab) {
+            $calls += $n === $oab ? 1 : 0;
+
+            return [];
+        };
+        $this->jobs()->runNow('monitors.oab.weekly');
+        $this->assertSame(0, $calls);
+        $saved = LawsuitMonitor::admin()->find($id);
+        $this->assertSame(['NOT_FOUND', null, null], [$saved->status, $saved->lastSyncAt, $saved->errorCode]);
+    }
+
+    public function test_recuperacao_da_importacao_automatica_espera_a_funcao_voltar_ao_plano(): void
+    {
+        ['tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        $id = $this->seedFound($tenant->id, $user->id, [$this->lawsuit(self::number())], ['autoImport' => true, 'autoImportPending' => true]);
+        $this->setPlanFunctions($tenant->id, ['lawsuitSearch' => false]);
+        $this->jobs()->runNow('monitors.auto-import.recover');
+        $this->assertNull($this->jobs()->find("monitor-auto-$id-0-0"));
+        $this->assertTrue((bool) LawsuitMonitor::admin()->find($id)->autoImportPending);
+        $this->setPlanFunctions($tenant->id, ['lawsuitSearch' => true]);
+        $this->jobs()->runNow('monitors.auto-import.recover');
+        $this->assertNotNull($this->jobs()->find("monitor-auto-$id-0-0"));
     }
 }

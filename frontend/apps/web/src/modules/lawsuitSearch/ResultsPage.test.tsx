@@ -130,6 +130,23 @@ it('mostra resultados progressivos do primeiro acesso sem seleção ou importaç
   expect(within(modal).queryByRole('button', { name: /Importar/ })).toBeNull();
 });
 
+it('mostra na busca OAB concluída a falha da última releitura semanal, mantendo os resultados', async () => {
+  monitor = { ...monitor, id: 'oab', mode: 'OAB_BATCH', status: 'FOUND', monitoringStatus: undefined, oabNumber: '12345', oabUf: 'PR', autoImport: false,
+    importableCount: 1, errorCode: 'OAB_RERUN_FAILED', errorMessage: 'A última releitura semanal da OAB não foi concluída. A próxima releitura procura de novo o mesmo período, sem perder processos.',
+    result: (monitor.result as object[]).map((row) => ({ ...row, importedMatterId: null })) };
+  const modal = await setup('/app/lawsuit-search/results?tab=batch&search=oab');
+  expect(within(modal).getByText(/A última releitura semanal da OAB não foi concluída/)).toBeTruthy();
+  expect(within(modal).getByRole('button', { name: 'Importar processo 0007082-27.2025.8.16.0021' })).toBeTruthy();
+});
+
+it('não mostra aviso de releitura em busca concluída sem falha', async () => {
+  monitor = { ...monitor, id: 'oab', mode: 'OAB_BATCH', status: 'FOUND', monitoringStatus: undefined, oabNumber: '12345', oabUf: 'PR', autoImport: false,
+    importableCount: 1, errorCode: null, errorMessage: null, result: (monitor.result as object[]).map((row) => ({ ...row, importedMatterId: null })) };
+  const modal = await setup('/app/lawsuit-search/results?tab=batch&search=oab');
+  await within(modal).findByRole('button', { name: 'Importar processo 0007082-27.2025.8.16.0021' });
+  expect(within(modal).queryByText(/releitura semanal/)).toBeNull();
+});
+
 it('avisa a conclusão da busca OAB com importação automática quando a importação termina', async () => {
   const base = { ...monitor, id: 'oab', mode: 'OAB_BATCH', monitoringStatus: undefined, oabNumber: '12345', oabUf: 'PR', autoImport: true, importedCount: 2, resultCount: 2, importableCount: 0, errorMessage: null };
   const states = [{ ...base, status: 'RUNNING', autoImportPending: true }, { ...base, status: 'FOUND', autoImportPending: true }, { ...base, status: 'FOUND', autoImportPending: false }];

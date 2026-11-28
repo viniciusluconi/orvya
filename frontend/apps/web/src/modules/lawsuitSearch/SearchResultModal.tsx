@@ -24,6 +24,7 @@ import {
 import { SearchControls } from './SearchControls';
 
 const IMPORT_JOB_KEY = 'lawsuit-search.import';
+const OAB_RERUN_FAILED = 'OAB_RERUN_FAILED';
 /** Seleção da importação em lote: com `all`, `ids` guarda as exceções (vale também para os itens ainda não carregados). */
 type Pick = { all: boolean; ids: Set<number> };
 const NO_PICK: Pick = { all: false, ids: new Set() };
@@ -66,6 +67,10 @@ export function SearchResultModal({ id, canCreate, onClose }: { id: string; canC
       {details.isLoading ? <Spinner /> : details.isError && !details.data ? <ErrorCard error={details.error} onRetry={details.refetch} />
         : search && (
           <div className="stack-sm">
+            {/* A releitura semanal por OAB que falhou não muda a busca concluída: o aviso fica até a próxima dar certo. */}
+            {search.errorCode === OAB_RERUN_FAILED && search.status !== 'FAILED' && !isPaused(search) && (
+              <Banner tone="warning">{search.errorMessage ?? 'A última releitura semanal da OAB não foi concluída.'}</Banner>
+            )}
             {search.mode === 'LINK' ? <LinkDetail search={search} results={results} canCreate={canCreate} />
               : isPaused(search) ? <PausedSearchDetail search={search} results={results} pagination={<Pagination {...pagination} />} />
               : search.autoImport ? <AutoImportDetail search={search} results={results} canCreate={canCreate} pagination={<Pagination {...pagination} />} />

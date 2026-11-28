@@ -67,6 +67,8 @@ export interface LawsuitSearch {
   importableCount?: number;
   resultNextCursor?: string | null;
   errorMessage?: string | null;
+  /** `OAB_RERUN_FAILED`: a busca concluída teve a última releitura semanal por OAB interrompida pela fonte. */
+  errorCode?: string | null;
   createdAt: string;
   finishedAt?: string | null;
 }

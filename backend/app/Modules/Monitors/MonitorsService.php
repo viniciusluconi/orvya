@@ -63,6 +63,11 @@ class MonitorsService
 {
     public const IMPORT_JOB = 'monitors.import';
 
+    /** `errorCode` da busca concluída cuja última releitura semanal por OAB falhou (a situação da busca não muda). */
+    public const OAB_RERUN_FAILED = 'OAB_RERUN_FAILED';
+
+    private const OAB_RERUN_FAILURE = 'A última releitura semanal da OAB não foi concluída. A próxima releitura procura de novo o mesmo período, sem perder processos.';
+
     private const RESULT_PAGE = 30;
 
     private const RESULT_PAGE_SIZES = [30, 60, 100];
@@ -493,6 +498,8 @@ class MonitorsService
         $usable = Tenant::admin()->whereIn('id', $offices)->whereNull('deletedAt')->where(static function ($w) use ($now) {
             $w->where('status', 'ACTIVE')->orWhere(static fn ($t) => $t->where('status', 'TRIAL')->where(static fn ($e) => $e->whereNull('trialEndsAt')->orWhere('trialEndsAt', '>', $now)));
         })->pluck('id')->all();
+        // Sem a função no plano, o job só seria pulado e recriado a cada minuto: a pendência espera a função voltar.
+        $usable = array_values(array_filter($usable, static fn (string $id) => FeatureAccess::enabled('lawsuitSearch', $id)));
         $rows = LawsuitMonitor::admin()->where($pending)->whereIn('tenantId', $usable)->orderBy('updatedAt')->limit(100)->get();
         foreach ($rows as $row) {
             try {
@@ -1819,7 +1826,9 @@ class MonitorsService
         if (! $this->searchApi->weeklyOabRerun()) {
             return ['searches' => 0, 'added' => 0];
         }
-        $rows = LawsuitMonitor::admin()->where('mode', 'OAB_BATCH')->whereNull('pausedAt')->whereIn('status', ['FOUND', 'NOT_FOUND', 'LINKED'])->limit(5000)->get();
+        // As lidas há mais tempo primeiro (as que falharam não avançam `lastSyncAt`): acima do teto, nenhuma fica sempre de fora.
+        $rows = LawsuitMonitor::admin()->where('mode', 'OAB_BATCH')->whereNull('pausedAt')->whereIn('status', ['FOUND', 'NOT_FOUND', 'LINKED'])
+            ->orderByRaw('"lastSyncAt" ASC NULLS FIRST')->orderBy('id')->limit(5000)->get();
         $added = 0;
         foreach ($rows as $row) {
             if (! Js::truthy($row->oabNumber) || ! Js::truthy($row->oabUf) || ! Js::truthy($row->createdById)) {
@@ -1830,18 +1839,21 @@ class MonitorsService
                 ->whereHas('user', static fn ($u) => $u->where('isActive', true))
                 ->whereHas('tenant', static fn ($t) => $t->whereNull('deletedAt')->where(static fn ($w) => $w->where('status', 'ACTIVE')->orWhere(static fn ($x) => $x->where('status', 'TRIAL')->where(static fn ($e) => $e->whereNull('trialEndsAt')->orWhere('trialEndsAt', '>', $now)))))
                 ->first();
-            if (! $active) {
+            // Sem a busca de processos no plano, a releitura não consulta a fonte nem avisa (como as demais rotinas).
+            if (! $active || ! FeatureAccess::enabled('lawsuitSearch', $row->tenantId)) {
                 continue;
             }
+            $discovered = [];
             try {
-                Ctx::runAsTenant($row->tenantId, function () use ($row, &$added) {
+                $discovered = Ctx::runAsTenant($row->tenantId, function () use ($row) {
                     $court = Js::truthy($row->courtId) ? Court::admin()->find($row->courtId) : null;
                     $startedAt = Carbon::now();
                     $fresh = $this->court->searchByOab($row->oabNumber, $row->oabUf, $court?->code, $row->lastSyncAt, [
                         'idempotencyKey' => "orvya:rerun:{$row->id}:{$row->searchAttempt}", 'assertActive' => $this->activeCheck($row->id, $row->searchAttempt),
                     ]);
+
                     // Relê sob bloqueio: importações concluídas durante a consulta não podem perder o vínculo gravado.
-                    $discovered = Db::tx(function () use ($row, $fresh, $startedAt) {
+                    return Db::tx(function () use ($row, $fresh, $startedAt) {
                         $this->lockRow('LawsuitMonitor', $row->id, $row->tenantId);
                         $current = LawsuitMonitor::query()->where('id', $row->id)->where('tenantId', $row->tenantId)->first();
                         if (! $current || $current->pausedAt || $current->searchAttempt !== $row->searchAttempt) {
@@ -1850,24 +1862,51 @@ class MonitorsService
                         $previous = CourtLink::monitorResults($current->result);
                         $known = array_column($previous, 'cnjNumber');
                         $new = array_values(array_filter($fresh, static fn ($item) => ! in_array($item['cnjNumber'], $known, true)));
-                        LawsuitMonitor::query()->where('id', $row->id)->where('tenantId', $row->tenantId)->update($new !== []
+                        // A releitura concluída apaga o aviso da falha anterior.
+                        $cleared = $current->errorCode === self::OAB_RERUN_FAILED ? ['errorCode' => null, 'errorMessage' => null] : [];
+                        LawsuitMonitor::query()->where('id', $row->id)->where('tenantId', $row->tenantId)->update(($new !== []
                             ? ['result' => JsonValue::encode([...$previous, ...$new]), 'status' => 'FOUND', 'lastSyncAt' => $startedAt]
-                            : ['lastSyncAt' => $startedAt]);
+                            : ['lastSyncAt' => $startedAt]) + $cleared);
 
                         return $new;
                     });
-                    if ($discovered === []) {
-                        return;
-                    }
-                    $added += count($discovered);
+                });
+            } catch (Throwable $error) {
+                Log::warning("Falha na releitura OAB {$row->id}: ".$error::class);
+                $this->markOabRerunFailure($row);
+
+                continue;
+            }
+            if ($discovered === []) {
+                continue;
+            }
+            $added += count($discovered);
+            // Os resultados já estão gravados: uma falha no aviso não vira falha da releitura.
+            try {
+                Ctx::runAsTenant($row->tenantId, function () use ($row, $discovered) {
                     $this->alerts->notify($row->createdById, ['tenantId' => $row->tenantId, 'category' => 'MOVEMENT', 'prefKey' => 'movements', 'title' => count($discovered).' novo(s) processo(s) encontrado(s) pela OAB', 'link' => Schemas::lawsuitSearchResultsPath($row->id, $row->mode)]);
                     $this->audit->log(['action' => 'lawsuitMonitor.oab.rerun', 'entity' => 'LawsuitMonitor', 'entityId' => $row->id, 'after' => ['added' => count($discovered)]]);
                 });
             } catch (Throwable $error) {
-                Log::warning("Falha na releitura OAB {$row->id}: ".$error::class);
+                Log::warning("Aviso da releitura OAB {$row->id} não entregue: ".$error::class);
             }
         }
 
         return ['searches' => $rows->count(), 'added' => $added];
+    }
+
+    /**
+     * Falha da fonte na releitura semanal: fica visível na busca (o resultado e a situação não mudam) e `lastSyncAt` não
+     * avança, então a próxima releitura procura de novo o mesmo período, sem perder processos.
+     */
+    private function markOabRerunFailure(LawsuitMonitor $row): void
+    {
+        try {
+            Ctx::runAsTenant($row->tenantId, fn () => LawsuitMonitor::query()->where('id', $row->id)->where('tenantId', $row->tenantId)
+                ->where('searchAttempt', $row->searchAttempt)->whereNull('pausedAt')->whereIn('status', ['FOUND', 'NOT_FOUND', 'LINKED'])
+                ->update(['errorCode' => self::OAB_RERUN_FAILED, 'errorMessage' => self::OAB_RERUN_FAILURE]));
+        } catch (Throwable $error) {
+            Log::warning("Falha da releitura OAB {$row->id} não registrada: ".$error::class);
+        }
     }
 }
