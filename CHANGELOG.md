@@ -1,5 +1,18 @@
 # Histórico de versões
 
+## [2.0.7] — 28/11/2026
+
+- Fonte da interface, e-mails, PDFs, planilhas e documentos trocada de Ubuntu para Noto Sans, com texto regular no peso 400
+- Créditos de IA ganham aba própria em Configurações, com saldo em destaque, pacotes, preço por crédito e extrato
+- Compra de créditos de IA em página de checkout, com escolha do pacote e pagamento por cartão, Pix ou boleto
+- Ícones trocados pelo Font Awesome 4.7 no app, Portal e Super Admin, com novos desenhos e tamanhos menores no menu lateral
+- Minuta e pesquisa de jurisprudência no processo viram botões próprios, com os créditos que vão usar
+- Botões em 14 px sem caixa alta no app e nos e-mails; cabeçalhos de tabela em 11 px negrito e breadcrumb em 13 px
+- Modais e confirmações unificados, abertos perto do topo, com títulos em peso regular e fundo mais claro atrás
+- Menu lateral marca a página atual com barra azul; menu secundário passa a ter itens de 40 px sem ícones
+- Abas do painel da atividade ganham contorno, e os botões dos rodapés dos modais de IA ficam mais espaçados
+- Publicação: reconstruir a imagem do engine (novas fontes) e aplicar a nova configuração do Nginx
+
 ## [2.0.6] — 28/11/2026
 
 - Aba Créditos de IA no visual da IA: saldo em destaque, pacotes com preço por crédito, pedidos, custos e extrato
