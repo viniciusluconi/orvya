@@ -27,7 +27,7 @@ it('envia todas as opções do aviso e atualiza a prévia antes de salvar', asyn
   const post = vi.spyOn(api, 'post').mockResolvedValue({ id: 'new-notice' });
   renderPanel();
   expect(await screen.findByText('Nenhum aviso cadastrado')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Novo aviso' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Adicionar aviso' }));
   fireEvent.change(screen.getByLabelText(/Texto do aviso/), { target: { value: 'Novidades disponíveis' } });
   fireEvent.change(screen.getByLabelText('Tamanho da fonte'), { target: { value: '18' } });
   fireEvent.change(screen.getByLabelText('Ícone antes do texto'), { target: { value: 'exclamation-triangle' } });
@@ -64,7 +64,7 @@ it('bloqueia publicação com prazo vencido', async () => {
   vi.spyOn(api, 'get').mockResolvedValue([]);
   const post = vi.spyOn(api, 'post').mockResolvedValue({});
   renderPanel();
-  fireEvent.click(await screen.findByRole('button', { name: 'Novo aviso' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Adicionar aviso' }));
   fireEvent.change(screen.getByLabelText(/Texto do aviso/), { target: { value: 'Aviso expirado' } });
   fireEvent.change(screen.getByLabelText(/Prazo da notificação/), { target: { value: '010120201200' } });
   fireEvent.click(screen.getByRole('button', { name: 'Salvar aviso' }));
@@ -89,5 +89,5 @@ it('quem só consulta vê os avisos sem poder criar, editar ou excluir', async (
   vi.spyOn(api, 'get').mockResolvedValue([notice]);
   renderPanel();
   expect(await screen.findByText('Aviso existente')).toBeTruthy();
-  for (const name of ['Novo aviso', 'Editar aviso', 'Excluir aviso']) expect(screen.queryByRole('button', { name }), name).toBeNull();
+  for (const name of ['Adicionar aviso', 'Editar aviso', 'Excluir aviso']) expect(screen.queryByRole('button', { name }), name).toBeNull();
 });

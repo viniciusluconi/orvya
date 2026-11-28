@@ -84,9 +84,9 @@ describe('configurações do Super Admin', () => {
   it('reúne na aba Comunicação as notícias públicas, os avisos aos escritórios e a Central de ajuda', async () => {
     renderPage('/superadmin/settings?tab=support');
     const region = await screen.findByRole('region', { name: 'Comunicação' });
-    expect(await within(region).findByRole('button', { name: 'Nova notícia' })).toBeTruthy();
+    expect(await within(region).findByRole('button', { name: 'Adicionar notícia' })).toBeTruthy();
     expect(await within(region).findByText('Nenhuma notícia cadastrada')).toBeTruthy();
-    expect(await within(region).findByRole('button', { name: 'Novo aviso' })).toBeTruthy();
+    expect(await within(region).findByRole('button', { name: 'Adicionar aviso' })).toBeTruthy();
     expect(await within(region).findByText('Nenhum aviso cadastrado')).toBeTruthy();
     expect(within(region).getByRole('heading', { name: 'Central de ajuda' })).toBeTruthy();
     expect(selected('Comunicação')).toBe('true');
@@ -101,7 +101,7 @@ describe('configurações do Super Admin', () => {
   it('abre a notícia como rascunho e publica quando a equipe escolhe exibi-la', async () => {
     const post = vi.spyOn(api, 'post').mockResolvedValue({});
     renderPage('/superadmin/settings?tab=communication');
-    fireEvent.click(await screen.findByRole('button', { name: 'Nova notícia' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Adicionar notícia' }));
     const form = within(await screen.findByRole('dialog', { name: 'Nova notícia' }));
     expect(form.getByRole('button', { name: 'Salvar rascunho' })).toBeTruthy();
     fireEvent.change(form.getByRole('textbox', { name: /Título/ }), { target: { value: 'Agenda do escritório' } });
@@ -118,7 +118,7 @@ describe('configurações do Super Admin', () => {
     renderPage('/superadmin/settings', { 'billing.general': fixtures.settings['billing.general'] });
     expect(await screen.findByText('Seu acesso não inclui configurações')).toBeTruthy();
     expect(screen.queryByRole('tablist', { name: 'Seções de configuração' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Novo aviso' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Nova notícia' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Adicionar aviso' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Adicionar notícia' })).toBeNull();
   });
 });

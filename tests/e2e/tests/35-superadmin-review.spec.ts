@@ -45,7 +45,7 @@ test('onze destinos no menu, numa lista única, sem o grupo recolhido de operaç
 
 test('cadastra plano comercial com identificador automático e mantém os valores contratados', async () => {
   await page.goto('/superadmin/plans');
-  await page.getByRole('button', { name: 'Novo plano', exact: true }).click();
+  await page.getByRole('button', { name: 'Adicionar plano', exact: true }).click();
   const drawer = page.getByRole('dialog', { name: 'Novo plano' });
   await drawer.getByLabel(/^Nome\s*\*?$/).fill(`Plano revisão ${run}`);
   await drawer.getByLabel('Preço mensal', { exact: true }).fill('199,00');
@@ -64,7 +64,7 @@ test('cadastra plano comercial com identificador automático e mantém os valore
 
 test('cria escritório com plano interno e cobrança recuperável sem exigir senha novamente', async () => {
   await page.goto('/superadmin/accounts');
-  await page.getByRole('button', { name: 'Novo escritório', exact: true }).click();
+  await page.getByRole('button', { name: 'Adicionar escritório', exact: true }).click();
   const drawer = page.getByRole('dialog', { name: 'Novo escritório' });
   await drawer.getByLabel('Nome do escritório', { exact: false }).fill(`Escritório revisão ${run}`);
   await drawer.getByLabel('E-mail do responsável', { exact: false }).fill(`owner-review-${run}@example.test`);

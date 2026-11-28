@@ -168,8 +168,8 @@ export function ConversationThread(props: ThreadProps) {
         {c.rating && <span className="inline-flex items-center gap-0.5 text-sm" title="Nota do último atendimento"><Icon name="star" size="xs" className="text-priority-gold" aria-hidden />{c.rating}</span>}
         {c.closed && c.hasInbound ? <Badge>Atendimento encerrado</Badge> : <Badge tone={badge.tone}>{badge.label}</Badge>}
         {canReply && (c.mode === 'AI'
-          ? <Button size="sm" loading={busy === 'take'} onClick={props.onTake}><Icon name="user-headset" aria-hidden />Assumir conversa</Button>
-          : <Button size="sm" variant="outline" loading={busy === 'release'} onClick={props.onRelease}><Icon name="undo" aria-hidden />Devolver</Button>)}
+          ? <Button size="sm" loading={busy === 'take'} onClick={props.onTake}>Assumir conversa</Button>
+          : <Button size="sm" variant="outline" loading={busy === 'release'} onClick={props.onRelease}>Devolver</Button>)}
         <RowMenu items={menu} label={`Mais ações para ${c.title}`} />
       </header>
 
@@ -233,7 +233,7 @@ export function ConversationThread(props: ThreadProps) {
               <div className="flex flex-wrap items-center gap-3 rounded-md bg-card px-4 py-3 shadow-sm">
                 <Icon name="clock" size="md" className="text-muted-foreground" aria-hidden />
                 <p className="m-0 min-w-48 flex-1 text-sm text-muted-foreground">{blocked}</p>
-                {c.capabilities.templates && c.channelReady && <Button size="sm" onClick={props.onTemplate}><Icon name="paper-plane" aria-hidden />Enviar modelo</Button>}
+                {c.capabilities.templates && c.channelReady && <Button size="sm" onClick={props.onTemplate}>Enviar modelo</Button>}
               </div>
             )}
       </footer>

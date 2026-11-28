@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Badge, BulkBar, Button, EmptyState, EntityIcon, FilterButton, FilterChips, Pagination, SearchBox, Table, Toolbar, type Column, type FilterGroup, type MenuItem } from '@orvya/ui';
 import { Building2Icon } from '@orvya/ui/icons';
+import { AddButton } from '@/components/AddButton';
 import { api } from '@/lib/api';
 import { bytes, date, money } from '@/lib/format';
 import { CsvButton, ErrorCard, useSaPerms, type AdminPage } from '../../ui';
@@ -169,7 +170,7 @@ export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreat
         muted={(t) => !!t.deletedAt}
         empty={list.hasFilters
           ? <EmptyState compact filtered title="Nenhum escritório encontrado" />
-          : <EmptyState compact illustration="empty" title="Nenhum escritório cadastrado" action={perms.canWrite ? <Button onClick={onCreate}>Novo escritório</Button> : undefined} />}
+          : <EmptyState compact illustration="empty" title="Nenhum escritório cadastrado" action={perms.canWrite ? <AddButton label="Adicionar escritório" onClick={onCreate} /> : undefined} />}
       />
       {q.data && <Pagination page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={list.setPage} onPageSize={list.setPageSize} />}
       {bulk && <OfficeBulkModal action={bulk} ids={selected} onClose={() => setBulk(null)} onDone={() => setSelected([])} />}

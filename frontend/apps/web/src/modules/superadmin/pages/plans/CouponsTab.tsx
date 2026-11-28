@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge, Banner, Button, Checkbox, COLUMN_WIDTH, DescriptionList, EmptyState, Field, FormModal, FormRow, Modal, MoneyInput, Pagination, SearchBox, Select, Skeleton, Switch, Table, CalendarInput, isLocalDateTime, TextInput, Toolbar, useConfirm, useToast, type BadgeTone } from '@orvya/ui';
+import { AddButton } from '@/components/AddButton';
 import { COUPON_DISCOUNT_TYPE_LABEL, COUPON_DISCOUNT_TYPES, COUPON_MAX_PERCENT, couponCreateSchema, couponUpdateSchema, type CouponDiscountType } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime, money } from '@/lib/format';
@@ -227,7 +228,7 @@ export function CouponsTab() {
         error={q.isError && !q.data ? <ErrorCard error={q.error} onRetry={q.refetch} /> : undefined}
         empty={list.hasFilters
           ? <EmptyState compact filtered title="Nenhum cupom encontrado" />
-          : <EmptyState compact illustration="coupon" title="Nenhum cupom cadastrado" action={perms.canBilling ? <Button onClick={() => setEditing('new')}>Novo cupom</Button> : undefined} />}
+          : <EmptyState compact illustration="coupon" title="Nenhum cupom cadastrado" action={perms.canBilling ? <AddButton label="Adicionar cupom" onClick={() => setEditing('new')} /> : undefined} />}
         columns={[
           { key: 'code', header: 'Cupom', render: (row) => <span className="block min-w-0"><span className="font-semibold">{row.code}</span>{row.description && <span className="block break-words text-xs text-muted-foreground">{row.description}</span>}</span> },
           { key: 'discount', header: 'Desconto', render: discountLabel },

@@ -1,7 +1,8 @@
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Button, PageHeader, Tabs } from '@orvya/ui';
-import { Building2Icon, PlusIcon, UsersIcon } from '@orvya/ui/icons';
+import { PageHeader, Tabs } from '@orvya/ui';
+import { Building2Icon, UsersIcon } from '@orvya/ui/icons';
+import { AddButton } from '@/components/AddButton';
 import { api } from '@/lib/api';
 import { useSaPerms } from '../../ui';
 import { useUrlTab } from '../../kit';
@@ -35,7 +36,7 @@ export default function AccountsPage() {
     <>
       <PageHeader
         title="Contas e usuários"
-        actions={tab === 'offices' && perms.canWrite ? <Button icon={<PlusIcon />} onClick={() => setCreating(true)}>Novo escritório</Button> : undefined}
+        actions={tab === 'offices' && perms.canWrite ? <AddButton label="Adicionar escritório" onClick={() => setCreating(true)} /> : undefined}
       />
       <Tabs<Tab>
         ariaLabel="Contas e usuários"

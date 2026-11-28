@@ -111,7 +111,7 @@ test('contas: busca, filtro, ordenação e aba na URL e gaveta de criação com 
   await expect(page).not.toHaveURL(/[?&]q=/);
   await page.goBack();
   await page.goto('/superadmin/accounts');
-  await page.getByRole('button', { name: 'Novo escritório' }).click();
+  await page.getByRole('button', { name: 'Adicionar escritório' }).click();
   await expect(page).toHaveURL(/new=office/);
   const drawer = page.getByRole('dialog', { name: 'Novo escritório' });
   await expect(drawer).toBeVisible();

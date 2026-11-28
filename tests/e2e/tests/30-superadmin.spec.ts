@@ -83,7 +83,7 @@ test('SA-12/13 criar escritório pela gaveta (slug duplicado → erro no campo; 
   const id = uid();
   const name = `E2E30 UI Escritório ${id}`;
   await p.goto('/superadmin/accounts');
-  await p.getByRole('button', { name: 'Novo escritório' }).click();
+  await p.getByRole('button', { name: 'Adicionar escritório' }).click();
   await expect(p).toHaveURL(/new=office/);
   const drawer = p.getByRole('dialog', { name: 'Novo escritório' });
   await drawer.locator('#t-name').fill(name);
@@ -210,7 +210,7 @@ test('SA planos: criar (interno) pela gaveta, editar, excluir; plano com assinan
   const p = sa.page;
   const code = `E2E30_${uid().toUpperCase().slice(0, 8)}`;
   await p.goto('/superadmin/plans');
-  await p.getByRole('button', { name: 'Novo plano' }).click();
+  await p.getByRole('button', { name: 'Adicionar plano' }).click();
   await expect(p).toHaveURL(/[?&]edit=new/);
   const create = p.getByRole('dialog', { name: 'Novo plano' });
   await create.locator('#pl-name').fill(`Plano ${code}`);

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Badge, Banner, Button, Checkbox, DescriptionList, EmptyState, Icon, Modal, SearchBox, Segmented, Table, Toolbar, useConfirm, useToast, type Column } from '@orvya/ui';
+import { AddButton } from '@/components/AddButton';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime, relative } from '@/lib/format';
 import { useSaPerms } from '../../../ui';
@@ -127,9 +128,9 @@ export function WhatsAppTemplates({ catalog, configured }: { catalog: TemplateCa
         ]} />
         {!ro && (
           <span className="ml-auto flex flex-wrap gap-2">
-            <Button variant="outline" loading={sync.isPending} disabled={!configured} onClick={() => sync.mutate()}><Icon name="sync-alt" aria-hidden />Sincronizar</Button>
-            {missing.length > 0 && <Button variant="outline" disabled={!configured} onClick={() => { setPicked(missing.map((r) => r.name)); setRecommendedOpen(true); }}><Icon name="sparkles" aria-hidden />Recomendados ({missing.length})</Button>}
-            <Button disabled={!configured} onClick={() => setEditor({ mode: 'create', source: null })}><Icon name="plus" aria-hidden />Novo modelo</Button>
+            <Button variant="outline" loading={sync.isPending} disabled={!configured} onClick={() => sync.mutate()}>Sincronizar</Button>
+            {missing.length > 0 && <Button variant="outline" disabled={!configured} onClick={() => { setPicked(missing.map((r) => r.name)); setRecommendedOpen(true); }}>Recomendados ({missing.length})</Button>}
+            <AddButton label="Adicionar modelo" disabled={!configured} onClick={() => setEditor({ mode: 'create', source: null })} />
           </span>
         )}
       </Toolbar>

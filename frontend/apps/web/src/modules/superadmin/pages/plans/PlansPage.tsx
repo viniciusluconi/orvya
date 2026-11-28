@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Button, PageHeader, Tabs } from '@orvya/ui';
-import { ExternalLink, Eye, LayersIcon, PlusIcon, SlidersHorizontalIcon, Tag } from '@orvya/ui/icons';
+import { LayersIcon, SlidersHorizontalIcon, Tag } from '@orvya/ui/icons';
+import { AddButton } from '@/components/AddButton';
 import { api } from '@/lib/api';
 import { useSaPerms, type AdminPage } from '../../ui';
 import type { PlanAdmin } from '../../billing/shared';
@@ -37,11 +38,12 @@ export default function PlansPage() {
       <PageHeader
         title="Planos"
         actions={<>
-          {tab === 'plans' && <Button variant="outline" icon={<Eye />} onClick={() => setPreview(true)}>Ver página de planos</Button>}
+          {/* Botões com texto não levam ícone; a ação principal é o `AddButton`, como nas páginas do aplicativo. */}
+          {tab === 'plans' && <Button variant="outline" onClick={() => setPreview(true)}>Ver página de planos</Button>}
           {/* A página Planos e preços do site lê o mesmo catálogo (planos ativos e públicos, na ordem desta lista). */}
-          {tab === 'plans' && <Button variant="outline" asChild><a href={siteUrl('/planos')} target="_blank" rel="noopener noreferrer"><ExternalLink />Abrir no site</a></Button>}
-          {perms.canBilling && tab !== 'coupons' && tab !== 'functions' && <Button icon={<PlusIcon />} onClick={() => setEditing('new')}>Novo plano</Button>}
-          {perms.canBilling && tab === 'coupons' && <Button icon={<PlusIcon />} onClick={() => setParams((previous) => { const next = new URLSearchParams(previous); next.set('new', 'coupon'); return next; }, { replace: true })}>Novo cupom</Button>}
+          {tab === 'plans' && <Button variant="outline" asChild><a href={siteUrl('/planos')} target="_blank" rel="noopener noreferrer">Abrir no site</a></Button>}
+          {perms.canBilling && tab !== 'coupons' && tab !== 'functions' && <AddButton label="Adicionar plano" onClick={() => setEditing('new')} />}
+          {perms.canBilling && tab === 'coupons' && <AddButton label="Adicionar cupom" onClick={() => setParams((previous) => { const next = new URLSearchParams(previous); next.set('new', 'coupon'); return next; }, { replace: true })} />}
         </>}
       />
       <Tabs<Tab>

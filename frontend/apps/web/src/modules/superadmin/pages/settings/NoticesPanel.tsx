@@ -42,7 +42,7 @@ export function NoticesPanel() {
     <>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className="m-0 text-sm text-muted-foreground">Faixas acima do cabeçalho do app, em todos os escritórios.</p>
-        {perms.canWrite && <AddButton label="Novo aviso" onClick={() => setEditing('new')} />}
+        {perms.canWrite && <AddButton label="Adicionar aviso" onClick={() => setEditing('new')} />}
       </div>
       {q.isError ? <ErrorCard error={q.error} onRetry={q.refetch} /> : !q.data ? <Card><Skeleton count={4} /></Card> : !q.data.length ? (
         <Card><EmptyState compact illustration="inbox" title="Nenhum aviso cadastrado" /></Card>

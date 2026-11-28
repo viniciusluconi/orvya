@@ -43,7 +43,7 @@ describe('cupons no Super Admin (Planos › Cupons)', () => {
   it('cria um cupom com o aviso das renovações e as restrições escolhidas', async () => {
     const post = vi.spyOn(api, 'post').mockResolvedValue(coupon);
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'Novo cupom' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Adicionar cupom' }));
     const dialog = await screen.findByRole('dialog', { name: 'Novo cupom' });
     // A gaveta de criação fica no endereço (link direto e voltar do navegador).
     expect(screen.getByLabelText('Endereço').textContent).toContain('new=coupon');
@@ -66,7 +66,7 @@ describe('cupons no Super Admin (Planos › Cupons)', () => {
   it('recusa percentual acima do teto antes de enviar e mostra erro do servidor no campo', async () => {
     const post = vi.spyOn(api, 'post').mockRejectedValue(new ApiError(422, 'VALIDATION_ERROR', 'Revise os campos indicados', { fieldErrors: [{ path: 'code', message: 'Já existe um cupom com este código.' }] }));
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'Novo cupom' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Adicionar cupom' }));
     const dialog = await screen.findByRole('dialog', { name: 'Novo cupom' });
     fireEvent.change(within(dialog).getByRole('textbox', { name: /Código/ }), { target: { value: 'REPETIDO' } });
     fireEvent.change(within(dialog).getByRole('textbox', { name: /Desconto \(%\)/ }), { target: { value: '96' } });
@@ -130,7 +130,7 @@ describe('cupons no Super Admin (Planos › Cupons)', () => {
     me.current = { ...fixtures.me, user: { ...fixtures.me.user, platformRole: 'SUPPORT', isPrimarySuperAdmin: false } };
     renderPage();
     expect(await screen.findByText('2 de 10')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Novo cupom' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Adicionar cupom' })).toBeNull();
     await openMenu('BEMVINDO');
     for (const name of ['Editar', 'Desativar', 'Excluir']) expect(screen.queryByRole('menuitem', { name }), name).toBeNull();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Ver usos' }));
