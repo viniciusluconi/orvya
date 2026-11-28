@@ -1,5 +1,19 @@
 # Histórico de versões
 
+## [2.0.9] — 28/11/2026
+
+- Entrada com Google no app do iPhone para contas já vinculadas, sem cadastro de escritório e com erros exibidos no app
+- Exclusão da própria conta pelo usuário, com prévia antes de confirmar e e-mails de pedido e de conclusão
+- Exclusão de usuários no Super Admin passa a usar a mesma rotina da exclusão feita pelo próprio usuário
+- Correção do erro ao pedir a prévia de datas de um workflow ainda sem etapas
+- Atenção: tópico padrão das notificações push do iPhone mudou para net.orvya.ios; revise APNS_TOPIC antes de publicar
+
+## [2.0.8] — 28/11/2026
+
+- Entrar com o Google no app do iPhone, com código de uso único e PKCE do próprio app, só para contas já ligadas ao Google
+- Excluir minha conta pelo app do iPhone, com confirmação por senha ou e-mail e aviso aos administradores
+- Prévia do fluxo de trabalho sem etapas deixa de dar erro; push do app do iPhone com o identificador net.orvya.ios
+
 ## [2.0.7] — 28/11/2026
 
 - Fonte da interface, e-mails, PDFs, planilhas e documentos trocada de Ubuntu para Noto Sans, com texto regular no peso 400
