@@ -15,16 +15,14 @@ use App\Core\Services\StorageService;
 use App\Core\Shared\Permissions;
 use App\Core\Support\Crypto;
 use App\Core\Support\Js;
-use App\Core\Support\MemberRemoval;
 use App\Core\Support\Pagination;
 use App\Core\Support\PasswordResetIssue;
-use App\Models\Alert;
+use App\Core\Support\UserDeletion;
 use App\Models\AuditLog;
 use App\Models\InstallationState;
 use App\Models\Membership;
 use App\Models\PasswordResetToken;
 use App\Models\Session;
-use App\Models\TeamMember;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\UserPreference;
@@ -241,21 +239,8 @@ class UsersAdminService
             if ($user->platformRole === 'SUPER_ADMIN') {
                 $this->assertNotLastSuperAdmin($id);
             }
-            if (Tenant::admin()->where('ownerUserId', $id)->count()) {
-                throw Errors::rule('OWNER_PROTECTED', 'Transfira a titularidade dos escritórios antes de excluir este usuário.');
-            }
-            $memberships = Membership::admin()->where('userId', $id)->orderBy('tenantId', 'asc')->get();
-            foreach ($memberships as $member) {
-                Db::admin()->select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ["{$member->tenantId}:memberships"]);
-                MemberRemoval::removeOfficeMembership($member->tenantId, $member->id);
-            }
-            PasswordResetToken::admin()->where('userId', $id)->delete();
-            TeamMember::admin()->where('userId', $id)->delete();
-            Alert::admin()->where('userId', $id)->delete();
-            User::admin()->where('id', $id)->delete();
-            $this->audit->log(['action' => 'user.delete', 'entity' => 'User', 'entityId' => $id, 'tenantId' => null, 'after' => ['removed' => true, 'memberships' => $memberships->count()]]);
 
-            return $user->photoKey;
+            return UserDeletion::deleteWithinTransaction($user, $this->audit, 'user.delete')['photoKey'];
         });
         if ($photoKey) {
             try {
