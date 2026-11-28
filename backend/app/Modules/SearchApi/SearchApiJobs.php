@@ -51,11 +51,11 @@ class SearchApiJobs
      */
     public function capturePublications(): mixed
     {
-        $eligible = PublicationSearch::admin()->where('isActive', true)->where('activeFrom', '<=', Carbon::now())->pluck('id')->all();
+        $startedAt = Carbon::now();
         try {
             $result = $this->run('searchApi.publications');
         } catch (Throwable $error) {
-            $this->markCaptureFailure($eligible);
+            $this->markCaptureFailure($this->captureEligible($startedAt));
 
             throw $error;
         }
@@ -67,6 +67,22 @@ class SearchApiJobs
         $this->markCaptureFailure($ids('failed'));
 
         return $result;
+    }
+
+    /**
+     * As pesquisas que a rodada leria, com os mesmos filtros do serviço: ativas, fora da carência e de escritório ativo
+     * (ou em teste), não excluído e com publicações no plano. As demais não recebem o aviso de falha.
+     *
+     * @return list<string>
+     */
+    private function captureEligible(Carbon $at): array
+    {
+        $rows = PublicationSearch::admin()->where('isActive', true)->where('activeFrom', '<=', $at)->get(['id', 'tenantId']);
+        $offices = $rows->pluck('tenantId')->unique()->values()->all();
+        $usable = $offices === [] ? [] : Tenant::admin()->whereIn('id', $offices)->whereNull('deletedAt')->whereIn('status', ['ACTIVE', 'TRIAL'])->pluck('id')->all();
+        $usable = array_flip(array_filter($usable, static fn (string $id) => FeatureAccess::enabled('publications', $id)));
+
+        return $rows->filter(static fn ($row) => isset($usable[$row->tenantId]))->pluck('id')->values()->all();
     }
 
     /** @param list<string> $ids */

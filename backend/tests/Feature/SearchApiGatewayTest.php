@@ -210,6 +210,16 @@ class SearchApiGatewayTest extends TestCase
         $this->assertSame(SearchApiJobs::CAPTURE_FAILURE, $listed[$broken->id]['lastError']);
         $this->assertNull($listed[$read->id]['lastError']);
 
+        // Escritórios que a rodada não lê (suspenso, sem publicações no plano) não recebem o aviso de falha.
+        $suspended = $this->createTenantWithOwner();
+        Tenant::admin()->where('id', $suspended['tenant']->id)->update(['status' => 'SUSPENDED']);
+        $withoutFunction = $this->createTenantWithOwner();
+        $this->setPlanFunctions($withoutFunction['tenant']->id, ['publications' => false]);
+        $outside = array_map(fn (array $office) => PublicationSearch::admin()->create([
+            'tenantId' => $office['tenant']->id, 'personKind' => 'PF', 'name' => 'Ana Ribeiro Prado', 'homonymRisk' => false, 'oabNumber' => '123456', 'oabUf' => 'SP',
+            'scope' => 'ALL', 'states' => [], 'recipientIds' => [$office['user']->id], 'isActive' => true, 'activeFrom' => Carbon::now()->subDay(),
+        ])->id, [$suspended, $withoutFunction]);
+
         // Sem resposta do serviço: todas as pesquisas que a rodada leria ficam marcadas, e o cron registra a falha.
         Http::swap(new Factory);
         Http::fake(['*' => Http::response(['error' => ['code' => 'INTERNAL', 'message' => 'Falha.', 'details' => null]], 500)]);
@@ -222,6 +232,9 @@ class SearchApiGatewayTest extends TestCase
         $this->assertNotNull($thrown, 'a falha do serviço não é engolida');
         $this->assertSame(SearchApiJobs::CAPTURE_FAILURE, PublicationSearch::admin()->find($read->id)->lastError);
         $this->assertNull(PublicationSearch::admin()->find($waiting->id)->lastError, 'pesquisa ainda na carência de 48h não é lida nem marcada');
+        foreach ($outside as $id) {
+            $this->assertNull(PublicationSearch::admin()->find($id)->lastError, 'escritório fora da rodada não é marcado');
+        }
     }
 
     private function monitoredMatter(array $owner, int $seq): ProcessMonitoring
