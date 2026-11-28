@@ -35,10 +35,98 @@
 - Crons idempotentes: jobs com id fixo (`monitor-search-<id>-<tentativa>`, `monitor-auto-…`, `monitor-collect-<id>`),
   geração (`generation`) como cerca da coleta, `lastSyncAt` só avança na captura concluída.
 - Falha de fonte externa: busca vira `FAILED` com a mensagem; coleta grava `lastError` e adia (cota diária para o dia
-  seguinte); captura de publicações grava `lastError`/`lastErrorAt` na pesquisa. Nenhum desses caminhos avança a marca de
-  leitura, então nada se perde.
+  seguinte); captura de publicações grava `lastError`/`lastErrorAt` na pesquisa; releitura semanal por OAB grava
+  `errorCode = OAB_RERUN_FAILED` na busca, sem mudar a situação. Nenhum desses caminhos avança a marca de leitura, então
+  nada se perde.
+- Funções do plano: as rotinas da busca de processos (busca, importação automática e sua recuperação, coleta, rodada,
+  releitura semanal) só rodam com `lawsuitSearch`; a captura do DJEN, com `publications`.
 
 ## Integridade
+
+### Revisão de 28/11/2026 01:14 (horário de Brasília)
+
+**Status: íntegro.** Todas as verificações obrigatórias passaram (ver "Verificações executadas").
+
+Conferido de novo, sem achados: limite de nomes de publicação (trava `<tenantId>:publication-names`,
+`PublicationsConcorrenciaTest`); cota de processos monitorados em importação, boas-vindas, coleta e ativação
+(`reconcileMonitoring`/`activateMonitoring` sob `<tenantId>:monitoring-quota`, `MonitorsConcorrenciaTest`); jobs com id
+fixo e cerca por `generation` na coleta; isolamento por RLS em todas as consultas `query()` e filtro explícito de
+`tenantId` nas `admin()`; visibilidade do processo nas publicações e nos resultados; rotas do painel API Buscas
+(`OPERATIONS`, `platform.read`/`platform.write`); lista diária do CNJ no engine (reserva idempotente em `DailyListRun`,
+falha com `FAILED` e sinal da fonte rebaixado).
+
+#### Achados
+
+1. **(média) Releitura semanal por OAB ignorava a função do plano.** `MonitorsService::rerunOab` (cron
+   `monitors.oab.weekly`) não conferia `lawsuitSearch`, ao contrário das demais rotinas da busca. Escritórios sem a
+   função continuavam consultando a fonte externa toda semana e recebiam o aviso "novo(s) processo(s) encontrado(s) pela
+   OAB".
+2. **(média) Falha da releitura semanal por OAB invisível ao escritório.** A falha da fonte só ia ao log, pendência da
+   revisão anterior. Uma falha no aviso, depois de gravados os resultados, também era tratada como falha da releitura.
+   Além disso, o teto de 5000 buscas não tinha ordem, e acima dele as mesmas buscas podiam ficar sempre de fora.
+3. **(média) Captura do DJEN marcada como falha depois de gravar.** No engine, uma exceção no vínculo automático, no aviso
+   ou na auditoria, já depois do commit das publicações e do `lastSyncAt`, punha a pesquisa em `failed`. Configurar
+   publicações mostrava então "Falha na captura — o diário oficial não respondeu", com as publicações já recebidas.
+4. **(baixa) Falha do engine marcava pesquisas que a rodada não leria.** Sem resposta do engine,
+   `SearchApiJobs::capturePublications` marcava "Falha na captura" em todas as pesquisas ativas, inclusive as de
+   escritórios suspensos, excluídos ou sem `publications` no plano, que o engine não consulta.
+5. **(baixa) Recuperação da importação automática em laço sem a função no plano.** `recoverAutoImports` recriava a cada
+   minuto os jobs `monitors.auto-import` de escritórios sem `lawsuitSearch`, e o job só os pulava.
+6. **(baixa) Importação de publicações em JSON com erros mal apresentados.** Com um item inválido, o servidor recusa a
+   lista inteira com `fieldErrors` (`items.N.campo`), mas o `ImportModal` só lia `details.errors` (formato do CSV).
+   A tela mostrava só a mensagem genérica, mantinha a lista de linhas da tentativa anterior e dizia "As demais já foram
+   salvas" e "Reimportar somente rejeitadas" sem que nada tivesse sido importado.
+
+#### Correções
+
+1. `rerunOab` pula escritórios sem `FeatureAccess::enabled('lawsuitSearch')`. Teste
+   `MonitorsTest::test_releitura_oab_nao_consulta_a_fonte_sem_a_busca_no_plano`.
+2. `rerunOab` grava a falha na busca (`errorCode = MonitorsService::OAB_RERUN_FAILED`, `errorMessage`), na mesma tentativa
+   e sem pausa, sem mudar situação, resultados nem `lastSyncAt`. A releitura concluída apaga o aviso. O aviso de
+   descobertas fica fora do bloco que registra a falha, e a ordem passou a ser `lastSyncAt` (nulos primeiro) e `id`. No
+   frontend, `SearchResultModal` mostra o aviso (`LawsuitSearch.errorCode`). Testes
+   `MonitorsTest::test_releitura_oab_com_falha_da_fonte_fica_visivel_e_nao_perde_o_periodo` (mesmo período relido, novo
+   processo gravado, aviso apagado, um alerta) e dois casos em `lawsuitSearch/ResultsPage.test.tsx`.
+3. `publication-capture.service.ts`: vínculo, aviso e auditoria depois do commit passam por `settle`, que só registra no
+   log. Teste em `publication-capture.test.ts` (aviso falhando → todas em `synced`, `failed` vazio).
+4. `SearchApiJobs::captureEligible`: na falha do engine, marca só as pesquisas ativas, fora da carência, de escritório
+   `ACTIVE`/`TRIAL` não excluído e com `publications` no plano. Teste estendido em
+   `SearchApiGatewayTest::test_captura_de_publicacoes_deixa_a_falha_visivel_por_pesquisa`.
+5. `recoverAutoImports` filtra os escritórios por `lawsuitSearch`, e a pendência fica guardada. Teste
+   `MonitorsTest::test_recuperacao_da_importacao_automatica_espera_a_funcao_voltar_ao_plano`.
+6. `ImportModal`: `importLineErrors` agrupa os `fieldErrors` de `items.N` por linha. Na recusa, a lista é trocada pela
+   da tentativa atual. Texto e botão dependem de ter havido importação parcial (`saved`). Teste novo
+   `publications/ImportModal.test.tsx` (3 casos). O contrato da API não mudou: a lista JSON segue validada inteira, como
+   no original e no esquema compartilhado.
+
+Documentação atualizada: `docs/modulos/monitoramento.md` (releitura semanal, captura e importação manual; pendência da
+releitura retirada) e `services/engine/README.md` (captura depois do commit).
+
+#### Verificações executadas (28/11/2026)
+
+| Verificação | Resultado |
+| --- | --- |
+| `backend-style` | Passou |
+| `backend-static` | Passou |
+| `backend-tests` (completo) | Passou: 1614 testes, 19917 asserções |
+| `backend-tests` filtrado (`MonitorsTest`) | Passou: 34 testes (3 novos) |
+| `backend-tests` filtrado (`SearchApiGatewayTest`, `PublicationsTest`, `PublicationsConcorrenciaTest`, `MonitorsConcorrenciaTest`, `MonitorsCliTest`) | Passou: 39 testes |
+| `services-tests` | Passou: 102 testes do engine (1 novo) e os de realtime |
+| `frontend-types` | Passou |
+| `frontend-lint` | Passou |
+| `frontend-tests` | Passou: 995 testes (5 novos) |
+| `frontend-build` | Passou |
+| `e2e-types` | Passou |
+
+#### Riscos que continuam
+
+- Caminho real pelo engine (DJEN e tribunais) sem teste de ponta a ponta: depende de credenciais.
+- Ajuste de limite de nomes que vence pode deixar mais pesquisas ativas que o plano; a captura não as corta (regra de
+  produto a definir).
+- Escritório `PAST_DUE` não recebe andamentos nem publicações (decisão pendente em `docs/modulos/monitoramento.md`).
+- Na busca de boas-vindas (`autoImport`), os processos novos achados pela releitura semanal ficam para importação manual
+  (não entram na importação automática); comportamento mantido, a registrar como regra de produto se for o caso.
+- `GitHubPanel.tsx` (somente leitura) já não reprova `font-weights.test.ts`: a suíte do frontend passou inteira.
 
 ### Revisão de 11/11/2026 10:09 (horário de Brasília)
 
