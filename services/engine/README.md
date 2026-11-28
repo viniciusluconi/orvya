@@ -126,7 +126,8 @@ A captura do DJEN roda pelo cron `searchApi.publications` (`POST /v1/court/jobs/
 `synced` e `failed` são os ids das pesquisas lidas e das que falharam (pesquisa ocupada por outra captura, `BUSY`, não
 entra em nenhuma): o Laravel grava `PublicationSearch.lastError`/`lastErrorAt` nas que falharam e limpa nas lidas
 (`SearchApiJobs::capturePublications`). A falha não avança `lastSyncAt`, então o período é lido de novo na rodada
-seguinte. Na abrangência por estado (`ONE_STATE`, `MANY_STATES`), a consulta inclui os tribunais superiores
+seguinte. Depois que as publicações e o `lastSyncAt` são gravados, uma falha no vínculo automático, no aviso ou na
+auditoria só vai ao log: a pesquisa conta como lida (`synced`), não como falha do DJEN. Na abrangência por estado (`ONE_STATE`, `MANY_STATES`), a consulta inclui os tribunais superiores
 (`Court.kind = 'SUPERIOR'`, sem o STF, que não é consultado no DJEN).
 
 ### `POST /v1/court/admin/<método>` (`SearchApiService`, painel API Buscas)

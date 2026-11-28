@@ -26,7 +26,7 @@ const search = (id: string) => ({
   lastSyncAt: new Date('2026-11-10T00:00:00Z'), createdAt: new Date('2026-10-01T00:00:00Z'),
 });
 
-function capture(fetchNew: (s: { id: string }) => Promise<unknown[]>) {
+function capture(fetchNew: (s: { id: string }) => Promise<unknown[]>, notify: () => Promise<number> = async () => 0) {
   const searches = [search('ok'), search('falha'), search('ocupada')];
   const updated: string[] = [];
   const tx = {
@@ -46,7 +46,7 @@ function capture(fetchNew: (s: { id: string }) => Promise<unknown[]>) {
     { fetchNew } as unknown as DjenPublicationProvider,
     { log: vi.fn(async () => {}) } as unknown as AuditService,
     { sha256: (value: string) => value } as unknown as CryptoService,
-    { notify: vi.fn(async () => 0) } as unknown as AlertsService,
+    { notify: vi.fn(notify) } as unknown as AlertsService,
     { cron: () => {} } as unknown as JobsService,
   );
   return { service, updated };
@@ -62,6 +62,19 @@ it('devolve as pesquisas lidas e as que falharam, sem avançar a leitura das que
   expect(result).toEqual({ searches: 3, added: 1, synced: ['ok'], failed: ['falha'] });
   // Só a pesquisa lida avança `lastSyncAt`: a que falhou relê o mesmo período na próxima rodada.
   expect(updated).toEqual(['ok']);
+});
+
+it('falha no aviso depois de gravar não marca a pesquisa como falha do DJEN', async () => {
+  const notify = vi.fn(async (): Promise<number> => { throw new Error('fila de alertas indisponível'); });
+  const { service, updated } = capture(
+    async () => [{ publishedAt: new Date('2026-11-10T15:00:00Z'), journal: 'TJSP', content: 'Intimação', cnjNumber: null, externalId: '1' }],
+    notify,
+  );
+  const result = await service.capture();
+  expect(notify).toHaveBeenCalled();
+  // As publicações e a marca de leitura já estavam gravadas: as três pesquisas contam como lidas.
+  expect(result).toEqual({ searches: 3, added: 3, synced: ['ok', 'falha', 'ocupada'], failed: [] });
+  expect(updated).toEqual(['ok', 'falha', 'ocupada']);
 });
 
 it('abrangência por estado consulta os tribunais do estado e os superiores', async () => {

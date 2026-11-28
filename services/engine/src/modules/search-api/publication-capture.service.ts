@@ -90,21 +90,34 @@ export class PublicationCaptureService {
                 return { added: count.count, recipientIds: current.recipientIds, initialized: !!current.lastSyncAt };
               });
               if (!result) return null;
-              if (result.added > 0) await linkPublicationsToMatters(this.prisma, search.tenantId);
+              // As publicações já estão gravadas e `lastSyncAt` avançou: uma falha no vínculo, no aviso ou na
+              // auditoria não é falha do DJEN e não pode marcar a pesquisa com "Falha na captura".
+              const settle = async (step: string, task: () => Promise<unknown>) => {
+                try {
+                  await task();
+                } catch (error) {
+                  this.log.warn({ searchId: search.id, step, error: error instanceof Error ? error.name : 'UnknownError' });
+                }
+              };
+              if (result.added > 0) await settle('link', () => linkPublicationsToMatters(this.prisma, search.tenantId));
               if (result.initialized && result.added > 0 && result.recipientIds.length)
-                await this.alerts.notify(result.recipientIds, {
-                  tenantId: search.tenantId,
-                  category: 'PUBLICATION',
-                  prefKey: 'publications',
-                  title: `${result.added} nova(s) publicação(ões) recebida(s)`,
-                  link: '/app/publications',
-                });
-              await this.audit.log({
-                action: 'searchApi.publications.capture',
-                entity: 'PublicationSearch',
-                entityId: search.id,
-                after: { added: result.added },
-              });
+                await settle('alert', () =>
+                  this.alerts.notify(result.recipientIds, {
+                    tenantId: search.tenantId,
+                    category: 'PUBLICATION',
+                    prefKey: 'publications',
+                    title: `${result.added} nova(s) publicação(ões) recebida(s)`,
+                    link: '/app/publications',
+                  }),
+                );
+              await settle('audit', () =>
+                this.audit.log({
+                  action: 'searchApi.publications.capture',
+                  entity: 'PublicationSearch',
+                  entityId: search.id,
+                  after: { added: result.added },
+                }),
+              );
               return result.added;
             },
           ),
