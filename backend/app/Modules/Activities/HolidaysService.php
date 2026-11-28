@@ -106,7 +106,7 @@ class HolidaysService
         foreach ($steps as $s) {
             $list[] = is_array($s) ? $s : ['offsetSign' => $s->offsetSign, 'offsetDays' => $s->offsetDays, 'businessDays' => $s->businessDays, 'baseDate' => $s->baseDate];
         }
-        $maxDays = max(0, ...array_column($list, 'offsetDays'));
+        $maxDays = max([0, ...array_column($list, 'offsetDays')]);
         $span = (int) ceil(($maxDays * 1.6) / 365) + 1;
         $all = [];
         foreach ($years as $y) {

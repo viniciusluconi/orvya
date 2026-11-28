@@ -57,6 +57,13 @@ class WorkflowsTest extends TestCase
         $this->assertSame(['baseDate' => '2027-02-05', 'dates' => ['2027-02-10', '2027-02-03']], $r->json());
     }
 
+    /** Editor sem etapas (o app do iPhone pede a prévia logo ao abrir um workflow novo): antes, `max(0)` dava 500. */
+    public function test_previa_sem_etapas_devolve_lista_vazia(): void
+    {
+        ['client' => $c] = $this->createTenantWithOwner();
+        $c->post('/workflows/preview', ['baseDate' => '2027-02-05', 'steps' => []])->assertOk()->assertExactJson(['baseDate' => '2027-02-05', 'dates' => []]);
+    }
+
     public function test_aplicar_workflow_gera_tarefas_filhas_com_datas_e_responsaveis(): void
     {
         ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
