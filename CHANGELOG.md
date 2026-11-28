@@ -1,5 +1,15 @@
 # Histórico de versões
 
+## [2.0.2] — 28/11/2026
+
+- Filtros do BI reunidos num só botão Filtrar, aplicados juntos e exibidos como etiquetas removíveis
+- Ações de criar do Super Admin passam a "Adicionar plano/cupom/escritório/aviso/notícia/modelo", como no aplicativo
+- Contador de não lidas do chat de suporte igual ao do sino, com limite de 99+
+- Carregamentos deixam de anunciar "Loading" em duplicidade a leitores de tela e param com "reduzir movimento"
+- Alça de arrastar padronizada nos planos do Super Admin e nas atividades do workflow, com o nome "Reordenar …"
+- Análise de atividades ganha volta ao Business Intelligence e valores do processo usam o link de volta padrão
+- Endereços do contato, matriz do fluxo de caixa e tabela de planos passam a usar o cartão padrão do Orvya
+
 ## [2.0.1] — 27/11/2026
 
 ## [2.0.0] — 27/11/2026
@@ -18,4 +28,3 @@
 - Integrações do Super Admin reorganizadas; ODSign e Fábrica ativos quando configurados; chat do site aceita telefone
 - Workers, filas Redis, despacho de crons e expurgo do arquivo descontinuado mais resistentes a falhas
 - Publicação com migrations (reinício do histórico na 2.0.0 e siglas de tribunais); reconstruir o serviço engine
-
