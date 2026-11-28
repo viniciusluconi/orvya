@@ -11,7 +11,7 @@ conjunto de tokens e componentes, aplicando a [identidade visual v1.0](../../ide
   `styles/global.css` guarda só layout, foco, toasts e utilitários (`.page-toolbar`, `.list-actions`, `.muted`…). O
   `lint-hex.mjs` (verificação `frontend-lint`) recusa cor solta fora da paleta.
 - **Componentes de uso geral** (`frontend/packages/ui/src`, exportados por `index.ts`), sobre as primitivas shadcn de
-  `src/shadcn`: `Button`/`IconButton`; `CopyButton` e `copyText` (cópia para a área de transferência); campos (`Field`, `TextInput`, `Select`, `Textarea`, `Checkbox` único,
+  `src/shadcn`: `Button`/`IconButton`/`RowActionButton`; `DragHandle` (alça das listas reordenáveis); `CopyButton` e `copyText` (cópia para a área de transferência); campos (`Field`, `TextInput`, `Select`, `Textarea`, `Checkbox` único,
   `RadioGroup` simples ou em cartões, `Radio` nativo entre células de uma matriz, `Switch`, `Segmented`, `PasswordInput`, `CodeInput`, `ColorInput`, `MaskedInput`/`MoneyInput`, `DateInput`,
   `TimeInput`, `Autocomplete`, `MentionInput`, `RichTextEditor`, `FileDrop`); busca e filtros
   (`SearchBox`, `SearchField`, `FilterButton`/`FilterPanel`/`FilterTrigger`/`FilterChips`, `MultiSelectFilter`);
@@ -23,8 +23,11 @@ conjunto de tokens e componentes, aplicando a [identidade visual v1.0](../../ide
   `useDraftGuard`); marca e ilustrações (`Logo`, `LogoSymbol`, `SuperAdminLogo`, `Illustration`, `Icon` com a escala
   `--icon-*`).
 - **Composições do aplicativo** (`frontend/apps/web/src/components`): `ErrorCard` (traduz erros da API para o
-  `ErrorState`), `StatusBadge` (dicionários de situação → `Badge`), `AddButton`, `BulkTable`, `HeaderSearch` (a única
-  busca que expande), `NavigationBreadcrumb`, `ThemeToggle`.
+  `ErrorState`), `StatusBadge` (dicionários de situação → `Badge`), `AddButton` (a ação de cadastro das páginas, no app e
+  no painel, sempre "Adicionar …"), `SectionAction` (editar/adicionar no título de um cartão), `PageActionLink` (link
+  secundário com ícone no cabeçalho, para outra área), `BulkTable`, `HeaderSearch` (a única busca que expande),
+  `NavigationBreadcrumb`, `ThemeToggle`. No BI, `DashboardFilters` (`modules/dashboards/charts.tsx`) monta o
+  `FilterButton` das três telas de estatística.
 - **Shells** (`frontend/apps/web/src/layouts`): `AppShell`, `SuperAdminShell`, `PortalShell`, `PublicLayout`, o menu
   lateral comum (`ShellSidebar`) e as peças do cabeçalho e do rodapé comuns (`ShellUser`: botão da pessoa e versão).
 - **Kit do Super Admin**: `modules/superadmin/kit` (só os hooks `useUrlTab` e `useListParams`) e `modules/superadmin/ui.tsx`
@@ -41,8 +44,8 @@ conjunto de tokens e componentes, aplicando a [identidade visual v1.0](../../ide
   `components/drawerSlide.test.tsx`, `components/Select.test.tsx`, `components/moneyInput.test.tsx`,
   `components/calendar.test.tsx`, `components/Autocomplete.test.tsx`, `components/MentionInput.test.tsx`,
   `components/ModalNavigation.test.tsx`, `components/icons.coverage.test.ts`, `components/illustrations.test.tsx`,
-  `components/font-weights.test.ts`, `lib/ux-integrity.test.tsx`, `modules/superadmin/kit/listing.test.tsx` e
-  `kit/tabs.test.tsx`, os testes dos shells em `layouts/` e `packages/tokens/{resolve,usage}.test.mjs`.
+  `components/font-weights.test.ts`, `lib/ux-integrity.test.tsx`, `modules/dashboards/DashboardFilters.test.tsx`,
+  `modules/superadmin/kit/listing.test.tsx` e `kit/tabs.test.tsx`, os testes dos shells em `layouts/` e `packages/tokens/{resolve,usage}.test.mjs`.
 
 ## Regras importantes
 
@@ -74,6 +77,11 @@ conjunto de tokens e componentes, aplicando a [identidade visual v1.0](../../ide
 - Textos: reticência tipográfica ("…") nos avisos de andamento e no placeholder padrão ("Pesquise algo…"); placeholders
   de seleção sem reticências ("Selecione o tribunal"); "Tentar novamente" para repetir; voltas pelo `BackLink` com o
   nome do destino.
+- Carregamento: a primitiva `@orvya/ui/shadcn/spinner` é só o desenho, decorativo (`aria-hidden`, sem `role` nem rótulo,
+  parado com "reduzir movimento"); quem anuncia é o `Spinner` de `@orvya/ui` ("Carregando…") ou o `aria-busy` do botão.
+- Cadastro: a ação de criar das páginas e dos vazios é o `AddButton` com "Adicionar <coisa>" no aplicativo e no Super
+  Admin; o título do modal ou da gaveta que abre continua "Novo/Nova <coisa>". Contadores no canto de um botão (sino,
+  chat de suporte) são o `Counter solid` com `CORNER_COUNTER`, até 99+.
 - Copiar: sempre o `CopyButton` (só ícone ao lado do valor, com o nome "Copiar <o quê>", ou com texto); fora de botão
   (item de menu, ação em lote, valor buscado na API), `copyText`. Os dois dão o mesmo retorno: ✓ no botão por 1,5 s, aviso
   "<O quê> copiado." e, na falha, "Não foi possível copiar. Selecione o texto e copie manualmente." Nada chama
@@ -82,6 +90,35 @@ conjunto de tokens e componentes, aplicando a [identidade visual v1.0](../../ide
   um `<button>` solto nem a primitiva shadcn com classes próprias.
 
 ## Integridade
+
+### Revisão de 27/11/2026 22:05 (horário de Brasília)
+
+**Status: íntegro.** Retomada depois da revisão cancelada; nada dela ficou pendente no código (o diff desta sessão
+começou vazio). O bloqueio das revisões anteriores, o `EACCES` do Vitest do engine em `node_modules/.vite-temp`, não se
+reproduziu: `services-tests` passou já na primeira execução. Conferidos os tokens, os exports de `@orvya/ui`, o kit do
+Super Admin (só `useUrlTab`, `useListParams` e as composições de `ui.tsx`), os shells, a galeria e as telas do aplicativo,
+do painel, do portal e públicas. As cópias antigas do catálogo (`AdminPageHeader`/`DetailHeader`, `AdminCard`/`KeyValues`,
+`AdminEmpty`, `ToneBadge`, `SearchInput`/`FilterSearchInput`, `FilterBar`/`FilterMenu`, `ActionModal`, `Drawer`/`DataTable`
+do kit, `AdminTable`, `PageTabs`) não voltaram. Como nas revisões anteriores, valem o [guia vigente](../../identidade-visual/README.md)
+e os tokens (Ubuntu, controles de 38 px e raio de 8 px, selos contornados), e não os valores do enunciado (36 px, 6/10 px,
+Roboto, pílulas). Sem mudança de backend, contrato de API ou regra de negócio.
+
+| Achado | Correção e cobertura |
+| --- | --- |
+| (média) As telas de BI (Visão geral, Gestão estratégica e Análise de atividades) tinham uma barra de filtros própria: "Filtrar por" solto, `Select` e `MultiAutocomplete` lado a lado com larguras fixas inline, fora do padrão de um só botão de filtros. | `DashboardFilters` (em `dashboards/charts.tsx`) monta o `FilterButton` com período (o padrão da tela não conta como filtro), responsáveis e cliente em `fields`, aplicados juntos, e as etiquetas removíveis (`FilterChips`/`Chip filter`). As consultas e os parâmetros enviados à API não mudaram. `DashboardFilters.test.tsx` cobre aplicar, contar, remover etiquetas e a tela só com cliente; o teste pegou e levou à correção de um período contado como filtro numa tela sem período. A Análise de atividades ganhou o `BackLink` para o BI. |
+| (média) A primitiva `shadcn/spinner` tinha `role="status"` e `aria-label="Loading"` (em inglês); cada uso no catálogo os anulava à mão, e o andamento da busca pela OAB e a foto do perfil não, o que criava um "status" aninhado lido como "Loading". | A primitiva ficou decorativa por padrão (`aria-hidden`, parada com "reduzir movimento"); saíram as anulações repetidas de `Button`, `Banner`, `Spinner`, `ConfirmDialog` e `MentionInput`. Teste em `designSystem.test.tsx`: um único `status`, em português, e o ícone do botão em carregamento escondido. |
+| (média) Duas alças de arrastar diferentes: planos do Super Admin (`Button` ghost `icon-sm`, "Arrastar …") e atividades do workflow (primitiva `icon-xs`, "Reordenar atividade …"). | `DragHandle` em `packages/ui` (botão só de ícone de 38 px, hover das ações de linha, sem dica flutuante, com os atributos do dnd-kit), usado nos dois; o nome é sempre "Reordenar …". Teste em `designSystem.test.tsx` e exemplo na galeria. |
+| (média) Botão de cadastro do Super Admin divergente do aplicativo: "Novo plano", "Novo cupom", "Novo escritório", "Novo aviso", "Nova notícia" e "Novo modelo", alguns como `Button` comum com ícone, contra "Adicionar …" no `AddButton` do app e do próprio painel ("Adicionar usuário"). | Todos passam ao `AddButton` com "Adicionar plano/cupom/escritório/aviso/notícia/modelo", nas páginas e nos vazios. Os títulos dos diálogos seguem "Novo …". Atualizados `NoticesPanel.test`, `SettingsPage.test`, `CouponsTab.test` e os cenários Playwright `30-superadmin`, `35-superadmin-review` e `40-superadmin-panel`. |
+| (baixa) Botões com texto levavam ícone como filho (Atendimento: "Assumir conversa", "Devolver", "Enviar modelo"; modelos do WhatsApp: "Sincronizar", "Recomendados"; Planos: "Abrir no site"), que o `global.css` só escondia. | Ícones retirados; a regra "botão com texto não leva ícone" fica no próprio markup. Os `icon={…}` que o `Button` já descarta quando há texto (cerca de 90 usos) ficaram, porque a regra é aplicada pelo componente. |
+| (baixa) Cartões montados na primitiva `shadcn/card` (fluxo de caixa, planos do painel e endereços do contato), enquanto as outras matrizes usam o `Card` do catálogo. | `Card flush` nas duas matrizes e `Card compact` nos endereços, com a mesma medida (a `TableSurface` já rola na horizontal). |
+| (baixa) "Voltar ao processo" nos valores do processo era um `PageActionLink` com seta, recriando o link de volta. | `PageHeader back` com o `BackLink` ("Processo"), como nas demais páginas de detalhe. |
+| (baixa) O contador do botão do chat de suporte era um selo próprio (20 px, borda, "9+"), diferente do contador de canto do sino. | `Counter solid` com `CORNER_COUNTER` (até 99+), o mesmo do sino; o total continua no nome do botão. `SupportChat.test` segue verde. |
+
+**Verificações:** passaram `backend-style`, `backend-static`, `backend-tests` (1.611 testes, PostgreSQL com RLS, Redis e
+MinIO de teste), `frontend-types`, `frontend-lint` (tokens, 699 arquivos), `frontend-tests` (990 testes do aplicativo em
+155 arquivos, além dos pacotes), `frontend-build`, `services-tests` (engine 101, realtime e court-browser) e `e2e-types`.
+Os cenários Playwright foram conferidos por tipos, não executados no navegador; a acessibilidade foi revisada pelo
+código e por testes de interação, sem medição de contraste tela a tela. A aceitação final usa uma única cópia do código.
 
 ### Continuação de 27/11/2026 06:39 (horário de Brasília)
 
