@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { cn } from '@orvya/ui/lib/utils';
 import { useMe } from '@/lib/auth';
 import { SUPPORT_CHAT_PANEL_ID, callName, knownPhone } from './chat';
-import { Icon } from '@orvya/ui';
+import { CORNER_COUNTER, Counter, Icon } from '@orvya/ui';
 import { useSupportChat } from './useSupportChat';
 import './supportChat.css';
 
@@ -83,8 +83,9 @@ export default function SupportChatHost() {
         <span aria-hidden data-launcher-icon="chat" className="support-chat-launcher-icon"><Icon name="message-dots" size="lg" /></span>
         <span aria-hidden data-launcher-icon="close" className="support-chat-launcher-icon"><Icon name="angle-down" size="lg" /></span>
         {!open && unread > 0 && (
-          <span aria-hidden data-slot="support-chat-unread" className="pointer-events-none absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-background bg-destructive px-1 text-[11px] leading-none font-semibold text-(--identity-primary-foreground) tabular-nums">
-            {unread > 9 ? '9+' : unread}
+          // O mesmo contador de canto do sino (cheio, em vermelho, até 99+); o total também fica no nome acessível.
+          <span aria-hidden data-slot="support-chat-unread" className="pointer-events-none absolute -top-0.5 -right-0.5 flex">
+            <Counter value={unread} tone="danger" solid className={CORNER_COUNTER} />
           </span>
         )}
       </button>
