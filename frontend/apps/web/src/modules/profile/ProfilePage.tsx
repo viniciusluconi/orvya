@@ -140,7 +140,7 @@ function IdentificationTab() {
                     upload.isPending && 'opacity-100',
                   )}
                 >
-                  {upload.isPending ? <Spinner role={undefined} aria-label={undefined} className="size-6" /> : <Icon name="camera" size="lg" />}
+                  {upload.isPending ? <Spinner className="size-6" /> : <Icon name="camera" size="lg" />}
                 </span>
               </button>
             </Tooltip>

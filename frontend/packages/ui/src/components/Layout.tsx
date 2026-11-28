@@ -391,7 +391,7 @@ const BANNER_TONES: Record<
   // Status em 20 px (--icon-md), a altura da linha do texto, cheios (peso Fill) e na cor do tom (tokens de status).
   info: { variant: 'default', icon: <InfoIcon className="size-5 text-primary-text" /> },
   // Ação em andamento: o ícone gira até a conclusão.
-  progress: { variant: 'default', icon: <SpinnerIcon role={undefined} aria-label={undefined} className="size-5 text-primary-text" /> },
+  progress: { variant: 'default', icon: <SpinnerIcon className="size-5 text-primary-text" /> },
   success: { variant: 'success', icon: <CircleCheckIcon className="size-5 text-success" /> },
   warning: { variant: 'warning', icon: <TriangleAlertIcon className="size-5 text-warning" /> },
   danger: { variant: 'destructive', icon: <CircleAlertIcon className="size-5 text-destructive" /> },
@@ -690,7 +690,7 @@ export function Spinner({ label = 'Carregando…', compact, className }: { label
   return (
     <div data-slot="loading" role="status" className={cn('flex w-full items-center justify-center text-sm text-muted-foreground', compact ? 'min-h-(--control-h-md) gap-2' : 'flex-col gap-3 p-9', className)}>
       {/* O rótulo visível anuncia o andamento; o ícone é só decorativo. */}
-      <SpinnerIcon role={undefined} aria-label={undefined} aria-hidden className={cn('shrink-0 text-primary-text', compact ? 'size-(--icon-sm)' : 'size-(--icon-2xl)')} />
+      <SpinnerIcon className={cn('shrink-0 text-primary-text', compact ? 'size-(--icon-sm)' : 'size-(--icon-2xl)')} />
       {label}
     </div>
   );

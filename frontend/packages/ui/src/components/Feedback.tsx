@@ -273,7 +273,7 @@ export function ConfirmDialog({ open, title, message, warning, confirmLabel = 'C
               onConfirm();
             }}
           >
-            {loading && <Spinner role={undefined} aria-label={undefined} aria-hidden />}
+            {loading && <Spinner />}
             {confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>
