@@ -1,4 +1,3 @@
-import { PageActionLink } from '@/components/PageActionLink';
 import { BulkTable as Table } from '@/components/BulkTable';
 import { usePerms } from '@/lib/auth';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -8,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  BackLink,
   Icon,
   IconButton,
   Banner,
@@ -345,10 +345,12 @@ export default function MatterValuesPage({
   return (
     <div className="space-y-4">
       {!embedded && (
-        <>
-          <PageActionLink to={`/app/matters/${id}?tab=financial`} icon="arrow-left">Voltar ao processo</PageActionLink>
-          <PageHeader title="Valores do processo" subtitle={matter.title} actions={actions} />
-        </>
+        <PageHeader
+          title="Valores do processo"
+          subtitle={matter.title}
+          back={<BackLink to={`/app/matters/${id}?tab=financial`} label="Processo" />}
+          actions={actions}
+        />
       )}
       {/* Na página própria o título já está no cabeçalho; o card só o repete dentro do Financeiro do processo. */}
       <Card
