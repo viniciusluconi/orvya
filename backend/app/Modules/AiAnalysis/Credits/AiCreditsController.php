@@ -10,7 +10,7 @@ use App\Core\Http\Controller;
 use App\Modules\AiAnalysis\AiAnalysisService;
 
 /**
- * Configurações › Escritório › Créditos de IA (docs/modulos/creditos-ia.md): o saldo, os custos e o extrato para a
+ * Configurações › Créditos de IA (docs/modulos/creditos-ia.md): o saldo, os custos e o extrato para a
  * equipe; a compra de pacote para quem gere o plano. Sem a funcionalidade `aiCredits`, responde `active: false`.
  */
 class AiCreditsController extends Controller

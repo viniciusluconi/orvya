@@ -193,7 +193,7 @@ final class AiCreditsService
         $n = $needed === 1 ? '1 crédito' : "$needed créditos";
         $b = $balance === 1 ? '1 crédito' : "$balance créditos";
 
-        return Errors::rule('AI_CREDITS', "Esta análise usa $n e o escritório tem $b. Um administrador pode comprar um pacote em Configurações › Escritório › Créditos de IA.", ['needed' => $needed, 'balance' => $balance]);
+        return Errors::rule('AI_CREDITS', "Esta análise usa $n e o escritório tem $b. Um administrador pode comprar um pacote em Configurações › Créditos de IA.", ['needed' => $needed, 'balance' => $balance]);
     }
 
     /**
@@ -250,7 +250,7 @@ final class AiCreditsService
             }
             $missing = $extra - (int) ($e->details['balance'] ?? 0);
 
-            throw Errors::rule('AI_CREDITS', "O documento tem $pages ".($pages === 1 ? 'página' : 'páginas').": a análise usa $total créditos e faltam $missing. Os créditos já debitados voltaram ao saldo. Um administrador pode comprar um pacote em Configurações › Escritório › Créditos de IA.", ['needed' => $total, 'balance' => (int) ($e->details['balance'] ?? 0)]);
+            throw Errors::rule('AI_CREDITS', "O documento tem $pages ".($pages === 1 ? 'página' : 'páginas').": a análise usa $total créditos e faltam $missing. Os créditos já debitados voltaram ao saldo. Um administrador pode comprar um pacote em Configurações › Créditos de IA.", ['needed' => $total, 'balance' => (int) ($e->details['balance'] ?? 0)]);
         }
     }
 
@@ -294,7 +294,7 @@ final class AiCreditsService
     }
 
     /**
-     * Situação para Configurações › Escritório › Créditos de IA: saldo, lotes, franquia, custos, pacotes, pedidos em
+     * Situação para Configurações › Créditos de IA: saldo, lotes, franquia, custos, pacotes, pedidos em
      * aberto e o extrato recente.
      *
      * @return array<string, mixed>

@@ -15,7 +15,6 @@ import type { z } from 'zod';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
 import { OfficeAiCard } from '@/modules/aiAnalysis/OfficeAiCard';
-import { OfficeAiCreditsCard } from '@/modules/aiAnalysis/OfficeAiCreditsCard';
 import { applyApiErrors, fieldError, onInvalid } from '@/lib/forms';
 
 interface Office {
@@ -181,7 +180,6 @@ export default function OfficeTab() {
           <OfficeAiCard />
         </div>
       </div>
-      <OfficeAiCreditsCard />
       {/* Na largura de "Dados do escritório": a coluna vazia ocupa o lugar do logotipo e da IA a partir de 1280 px. */}
       <div className="flex flex-col gap-5 xl:flex-row xl:items-start">
       <Card wrapperClassName="xl:flex-1" title="Zona de perigo">

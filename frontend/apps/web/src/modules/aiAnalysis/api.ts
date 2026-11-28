@@ -2,6 +2,7 @@ import { useContext } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { PublicationSuggestion } from '@orvya/shared';
 import { api } from '@/lib/api';
+import { money } from '@/lib/format';
 import { AuthCtx } from '@/lib/authContext';
 import type { PlanInvoice } from '@/modules/plan/shared';
 
@@ -199,6 +200,9 @@ export function useAiCredits(enabled = true) {
     retry: false,
   });
 }
+
+/** Preço de cada crédito no pacote, para comparar os pacotes ("R$ 0,10 por crédito"). */
+export const unitPrice = (p: AiCreditPack) => `${money(String(Number(p.price) / p.credits))} por crédito`;
 
 export const credits = (n: number) => (n === 1 ? '1 crédito' : `${n.toLocaleString('pt-BR')} créditos`);
 

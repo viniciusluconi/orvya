@@ -226,8 +226,11 @@ export function PixPanel({ invoiceId, scope = 'tenant' }: { invoiceId: string; s
   );
 }
 
-/** Linha digitável e PDF do boleto, sem sair da plataforma. */
-export function BoletoPanel({ invoice }: { invoice: PlanInvoice }) {
+/**
+ * Linha digitável e PDF do boleto, sem sair da plataforma. `activation` diz o que acontece depois da compensação (o
+ * plano ativado, por padrão; na compra de créditos de IA, os créditos no saldo).
+ */
+export function BoletoPanel({ invoice, activation = 'o plano é ativado automaticamente em seguida' }: { invoice: PlanInvoice; activation?: string }) {
   const q = useQuery({
     queryKey: ['subscription', 'boleto', invoice.id],
     queryFn: ({ signal }) =>
@@ -278,7 +281,7 @@ export function BoletoPanel({ invoice }: { invoice: PlanInvoice }) {
       )}
       <p className="text-center text-xs leading-5 text-muted-foreground">
         Vencimento em {date(q.data?.dueDate ?? invoice.dueDate)}. A compensação do boleto pode levar até 3 dias
-        úteis; o plano é ativado automaticamente em seguida.
+        úteis; {activation}.
       </p>
     </div>
   );

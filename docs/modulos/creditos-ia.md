@@ -15,7 +15,7 @@ Admin, e precisam de calibração com o custo real do beta.
   acumular. Vale para o escritório ACTIVE ou PAST_DUE com a assinatura ACTIVE ou PAST_DUE, cortesia incluída. O Super
   Admin pode negociar uma franquia própria para o escritório.
 - **Avaliação grátis** (`TRIAL`): uma vez por escritório, até o fim da avaliação.
-- **Pacote** (`PURCHASE`): comprado em Configurações › Escritório › Créditos de IA por quem gere o plano
+- **Pacote** (`PURCHASE`): comprado em Configurações › Créditos de IA por quem gere o plano
   (`plan.manage`). Vale pelo prazo da validade dos pacotes (padrão de 12 meses).
 - **Concessão** (`GRANT`): o Super Admin dá créditos a um escritório (cortesia, negociação, correção), com validade e
   motivo, registrados na auditoria (`aiCredits.grant`).
@@ -75,7 +75,7 @@ Admin, e precisam de calibração com o custo real do beta.
 
 - **Botões da IA**: o custo da tarefa e o saldo ao lado do botão que pede a análise, e "Usou N créditos" no rodapé de
   cada análise.
-- **Configurações › Escritório › Créditos de IA**: saldo, franquia e renovação, uso do mês, lotes e vencimentos, quanto
+- **Configurações › Créditos de IA** (aba própria desde 28/11/2026, visível só com a cobrança por créditos ligada; antes um bloco em Configurações › Escritório). Visual da IA: saldo em destaque num bloco com o contorno em degradê, "Comprar créditos", pacotes lado a lado com o preço por crédito e o selo "Melhor preço", pedidos em aberto com "Pagar", origem dos créditos, custos e extrato. A compra é a página `/app/config/ai-credits/comprar`, no formato do checkout do plano: pacote e forma de pagamento (cartão, Pix ou boleto) à esquerda, resumo à direita, "Gerar cobrança" e o pagamento na própria página (`?pacote=` e `?pedido=`). saldo, franquia e renovação, uso do mês, lotes e vencimentos, quanto
   cada tarefa usa, extrato, pedidos aguardando pagamento e a compra de pacotes (só para quem gere o plano).
 - **Super Admin › Integrações › IA dos escritórios**, abaixo dos ajustes da análise: créditos por tarefa, franquia por
   plano, avaliação, pacotes (até 6, com código, créditos, preço e "à venda"), validade e prazo de pagamento, franquia

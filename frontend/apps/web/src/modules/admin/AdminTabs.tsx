@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom';
 import { PageHeader, Tabs } from '@orvya/ui';
 import { usePerms } from '@/lib/auth';
+import { useAiCreditsEnabled } from '@/modules/aiAnalysis/api';
 
-export type AdminTabKey = 'office' | 'teams' | 'access' | 'publications' | 'templates' | 'integrations' | 'workflows' | 'tables' | 'holidays' | 'plan';
+export type AdminTabKey = 'office' | 'teams' | 'access' | 'publications' | 'templates' | 'integrations' | 'workflows' | 'tables' | 'holidays' | 'plan' | 'ai-credits';
 
 /**
  * Abas que ficam em outros módulos: a página do módulo repete o cabeçalho e as abas das configurações.
@@ -18,11 +19,14 @@ export const ADMIN_TAB_LINKS: Partial<Record<AdminTabKey, string>> = {
 
 export function useAdminTabItems() {
   const perms = usePerms();
+  const aiCredits = useAiCreditsEnabled();
   const items: { key: AdminTabKey; label: string; hidden?: boolean }[] = [
     { key: 'office', label: 'Escritório' },
     { key: 'teams', label: 'Equipe' },
     { key: 'access', label: 'Acesso' },
     { key: 'plan', label: 'Plano de uso', hidden: !perms.can('plan.manage') },
+    // Saldo, custos, extrato e compra de pacotes, ao lado do plano (desde 28/11/2026; antes um bloco em Escritório).
+    { key: 'ai-credits', label: 'Créditos de IA', hidden: !aiCredits },
     { key: 'templates', label: 'Modelos de documento' },
     { key: 'integrations', label: 'Integrações' },
     { key: 'workflows', label: 'Workflows', hidden: !perms.feature('workflows') },

@@ -292,7 +292,7 @@ class BillingEventsService
             };
         }
         if ($creditsPack && B::isPaid($target) && ! B::isPaid($cur)) {
-            $this->lifecycle->notifyTenantAdmins($tenantId, 'invoice-paid', 'Créditos de IA liberados — Orvya', 'Pagamento confirmado', '<p>O pagamento de <strong>'.$this->subs->brl((string) $invoice->value).'</strong> referente ao pacote de créditos de IA foi confirmado pelo provedor.</p><p>Os créditos já estão no saldo do escritório, em Configurações › Escritório › Créditos de IA. Se não reconhecer este pagamento, fale com o suporte.</p>', null, $delivery);
+            $this->lifecycle->notifyTenantAdmins($tenantId, 'invoice-paid', 'Créditos de IA liberados — Orvya', 'Pagamento confirmado', '<p>O pagamento de <strong>'.$this->subs->brl((string) $invoice->value).'</strong> referente ao pacote de créditos de IA foi confirmado pelo provedor.</p><p>Os créditos já estão no saldo do escritório, em Configurações › Créditos de IA. Se não reconhecer este pagamento, fale com o suporte.</p>', null, $delivery);
         } elseif (B::isPaid($target) && ! B::isPaid($cur)) {
             // Funil de aquisição (depois do commit): primeiro pagamento quando nenhuma outra fatura do escritório está paga.
             // Os pacotes de créditos de IA não contam: o primeiro pagamento é o da assinatura.

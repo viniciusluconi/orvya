@@ -18,7 +18,7 @@ const PAGES: Record<string, string> = {
   'financial/entries': 'Lançamentos', 'financial/bills': 'Faturas', 'financial/honoraries': 'Honorários',
   'financial/cash-flow': 'Fluxo de caixa', 'financial/settings': 'Configurações',
   'config/access': 'Acesso', 'config/office': 'Escritório', 'config/teams': 'Equipe',
-  'config/tables': 'Tabelas',
+  'config/tables': 'Tabelas', 'config/ai-credits': 'Créditos de IA',
   'config/integrations': 'Integrações', 'config/plan': 'Plano e uso',
   'config/templates': 'Modelos de documento', 'config/workflows': 'Workflows',
   'profile/identification': 'Identificação', 'profile/security': 'Segurança', 'profile/preferences': 'Preferências',
@@ -92,13 +92,14 @@ export function NavigationBreadcrumb() {
   // A página raiz é nomeada pelo módulo, evitando duplicar o mesmo h1.
   return <div className="mb-4">
     <Breadcrumb>
-    <BreadcrumbList>
+    {/* Elos alinhados ao topo e em 13 px (desde 28/11/2026). */}
+    <BreadcrumbList className="items-start">
       {items.map((item, index) => <Fragment key={item.path}>
         {index > 0 && <BreadcrumbSeparator />}
         <BreadcrumbItem className="min-w-0">
           {index === items.length - 1
-            ? <BreadcrumbPage className="max-w-80 truncate">{item.title}</BreadcrumbPage>
-            : <BreadcrumbLink asChild><Link to={item.path} className="max-w-64 truncate">{item.title}</Link></BreadcrumbLink>}
+            ? <BreadcrumbPage className="max-w-80 truncate text-[13px]">{item.title}</BreadcrumbPage>
+            : <BreadcrumbLink asChild><Link to={item.path} className="max-w-64 truncate text-[13px]">{item.title}</Link></BreadcrumbLink>}
         </BreadcrumbItem>
       </Fragment>)}
     </BreadcrumbList>
