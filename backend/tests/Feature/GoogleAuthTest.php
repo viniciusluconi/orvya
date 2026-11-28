@@ -297,6 +297,77 @@ class GoogleAuthTest extends TestCase
         $this->assertSame('http://localhost:5173/login?erroGoogle=sessao-expirada', $again->headers->get('Location'));
     }
 
+    private static function s256(string $verifier): string
+    {
+        return rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
+    }
+
+    public function test_app_do_iphone_recebe_codigo_de_uso_unico_e_troca_pela_sessao_com_o_verificador(): void
+    {
+        ['user' => $user, 'tenant' => $tenant] = $this->escritorio();
+        $sub = 'g-'.self::uid();
+        User::admin()->where('id', $user->id)->update(['googleSub' => $sub, 'googleEmail' => $user->email]);
+        $this->simularGoogle($this->baseClaims($sub, $user->email));
+        $sessions = Session::admin()->where('userId', $user->id)->count();
+        $verifier = Crypto::token(48);
+        $browser = AcessoAgent::guest($this);
+        $url = $this->iniciar($browser, 'purpose=LOGIN&app=ios&challenge='.self::s256($verifier));
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $q);
+        $this->assertStringStartsWith('app.', $q['state']);
+        [$location, $back] = $this->concluir($browser, $url);
+        $this->assertStringStartsWith('orvya://auth/google?code=', $location);
+        // A sessão não fica no navegador do sistema: só o app, com o verificador, abre a sessão.
+        $browser->get('/auth/me')->assertStatus(401);
+        $this->assertSame($sessions, Session::admin()->where('userId', $user->id)->count());
+
+        $app = AcessoAgent::guest($this);
+        $app->post('/auth/google/app/exchange', ['code' => $back['code'], 'verifier' => $verifier])->assertOk()->assertJsonPath('redirectTo', '/app/workspace');
+        $this->assertSame($tenant->id, $app->get('/auth/me')->assertOk()->json('tenant.id'));
+        $this->assertTrue((bool) Session::admin()->where('userId', $user->id)->latest('createdAt')->value('remember'));
+        AcessoAgent::guest($this)->post('/auth/google/app/exchange', ['code' => $back['code'], 'verifier' => $verifier])->assertStatus(422)->assertJsonPath('error.code', 'GOOGLE_CODE_INVALID');
+    }
+
+    public function test_app_do_iphone_recusa_verificador_errado_e_queima_o_codigo(): void
+    {
+        ['user' => $user] = $this->escritorio();
+        $sub = 'g-'.self::uid();
+        User::admin()->where('id', $user->id)->update(['googleSub' => $sub, 'googleEmail' => $user->email]);
+        $this->simularGoogle($this->baseClaims($sub, $user->email));
+        $verifier = Crypto::token(48);
+        $browser = AcessoAgent::guest($this);
+        [, $back] = $this->concluir($browser, $this->iniciar($browser, 'app=ios&challenge='.self::s256($verifier)));
+        $app = AcessoAgent::guest($this);
+        $app->post('/auth/google/app/exchange', ['code' => $back['code'], 'verifier' => Crypto::token(48)])->assertStatus(422)->assertJsonPath('error.code', 'GOOGLE_CODE_INVALID');
+        $app->post('/auth/google/app/exchange', ['code' => $back['code'], 'verifier' => $verifier])->assertStatus(422);
+        $app->get('/auth/me')->assertStatus(401);
+    }
+
+    public function test_app_do_iphone_nao_cadastra_escritorio_e_erros_voltam_ao_app(): void
+    {
+        $settings = app(SettingsService::class);
+        $this->simularGoogle($this->baseClaims('g-'.self::uid(), 'novo-'.self::uid().'@gmail.com'));
+        $challenge = self::s256(Crypto::token(48));
+        Database::connection('admin')->beginTransaction();
+        try {
+            $settings->set('signup.enabled', true);
+            $agent = AcessoAgent::guest($this);
+            [$location] = $this->concluir($agent, $this->iniciar($agent, "app=ios&challenge=$challenge"));
+            $this->assertSame('orvya://auth/google?erro=sem-conta', $location);
+        } finally {
+            Database::connection('admin')->rollBack();
+            $settings->invalidate('signup.enabled');
+        }
+        $this->assertSame('orvya://auth/google?erro=falhou', $this->iniciar(AcessoAgent::guest($this), 'app=ios'));
+        $this->assertSame('orvya://auth/google?erro=falhou', $this->iniciar(AcessoAgent::guest($this), "purpose=SIGNUP&app=ios&challenge=$challenge"));
+        // Sem o cookie do fluxo (expirou ou outro navegador), o prefixo do state ainda devolve o erro ao app.
+        $url = $this->iniciar(AcessoAgent::guest($this), "app=ios&challenge=$challenge");
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $q);
+        $other = AcessoAgent::guest($this)->get("/auth/google/callback?code=x&state={$q['state']}");
+        $this->assertSame('orvya://auth/google?erro=sessao-expirada', $other->headers->get('Location'));
+        $this->configurar(false);
+        $this->assertSame('orvya://auth/google?erro=indisponivel', $this->iniciar(AcessoAgent::guest($this), "app=ios&challenge=$challenge"));
+    }
+
     public function test_rejeita_state_e_tokens_invalidos(): void
     {
         ['user' => $user] = $this->escritorio();

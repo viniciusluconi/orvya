@@ -26,6 +26,7 @@ Route::post('auth/google/identity/start', [G::class, 'startIdentity']);
 Route::post('auth/google/callback', [G::class, 'identity']);
 Route::get('auth/google/start', [G::class, 'start']);
 Route::get('auth/google/callback', [G::class, 'callback']);
+Route::post('auth/google/app/exchange', [G::class, 'appExchange']);
 Route::get('auth/google/signup', [G::class, 'signupInfo']);
 Route::post('auth/google/signup', [G::class, 'signup']);
 Route::post('auth/google/link', [G::class, 'link']);
