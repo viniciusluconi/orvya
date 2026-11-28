@@ -2,13 +2,12 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode }
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PUBLICATION_STATUS_LABEL, type ActivityType } from '@orvya/shared';
-import { AiButton, Badge, Banner, Button, Card, CopyButton, EmptyState, PageHeader, Skeleton, useConfirm, useToast, type BadgeTone } from '@orvya/ui';
+import { AiButton, Badge, Banner, Button, CopyButton, EmptyState, PageHeader, Skeleton, useConfirm, useToast, type BadgeTone } from '@orvya/ui';
 import { useQuickAdd } from '@/app/quickAdd';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { date, dateTime } from '@/lib/format';
-import { AiCreditsHint } from '@/modules/aiAnalysis/AiParts';
 import { CaseLawModal } from '@/modules/aiAnalysis/CaseLawModal';
 import { DraftModal } from '@/modules/aiAnalysis/DraftModal';
 import { PublicationAiCard } from '@/modules/aiAnalysis/PublicationAiPanel';
@@ -19,6 +18,7 @@ import { matterTitle, PublicationMatterCard } from './PublicationMatterCard';
 import { PublicationTextCard } from './PublicationTextCard';
 import { publicationText } from './publicationText';
 import type { PublicationDetail, PublicationNeighbors, PublicationStatus, SuggestionsResponse } from './types';
+import { AiDraftingButtons } from '@/modules/aiAnalysis/AiToolButtons';
 
 type Treatment = 'complete' | 'discard' | 'restore' | 'exclude';
 
@@ -266,7 +266,7 @@ export default function PublicationDetailPage() {
   const detailsRows: [string, ReactNode][] = [
     [p.source === 'DJEN' ? 'Disponibilizada em' : 'Data da publicação', date(p.publishedAt)],
     ['Diário', p.journal],
-    ['Número do processo', processNumber && <span className="inline-flex items-center gap-1.5 tabular-nums">{processNumber}<CopyButton iconOnly text={processNumber} label="Copiar número do processo" message="Número do processo copiado." /></span>],
+    ['Número do processo', processNumber && <span className="inline-flex items-center gap-1.5 tabular-nums">{processNumber}<CopyButton iconOnly icon="clone" text={processNumber} label="Copiar número do processo" message="Número do processo copiado." /></span>],
     ['Origem', SOURCE_LABEL[p.source] ?? p.source],
     ...(p.search ? [['Pesquisa', [p.search.name, p.search.oabNumber && `OAB/${p.search.oabUf ?? ''} ${p.search.oabNumber}`].filter(Boolean).join(' · ')] as [string, ReactNode]] : []),
     ['Recebida em', dateTime(p.createdAt)],
@@ -287,7 +287,7 @@ export default function PublicationDetailPage() {
                 {p.matter ? (
                   <Link className="text-primary-text tabular-nums hover:underline" to={`/app/matters/${p.matter.id}`}>{matterTitle(p.matter, processNumber)}</Link>
                 ) : <span className="tabular-nums">{processNumber}</span>}
-                <CopyButton iconOnly text={processNumber} label="Copiar número do processo" message="Número do processo copiado." />
+                <CopyButton iconOnly icon="clone" text={processNumber} label="Copiar número do processo" message="Número do processo copiado." />
               </span>
             )}
             {p.matter && !processNumber && <Link className="text-primary-text hover:underline" to={`/app/matters/${p.matter.id}`}>{matterTitle(p.matter)}</Link>}
@@ -340,22 +340,13 @@ export default function PublicationDetailPage() {
             onReview={() => setAssign({ ai: aiResult ? suggestions.filter((s) => s.source === 'AI') : undefined })}
             onAdd={addActivity}
           />
-          {aiEnabled && (
-            <Card title="Redação e pesquisa com IA">
-              {p.matter ? (
-                <div className="stack-sm">
-                  <div className="flex flex-wrap gap-2">
-                    <Button size="sm" disabled={readOnly} onClick={() => setAiTool('draft')}>Minuta de resposta</Button>
-                    <Button size="sm" variant="outline" disabled={readOnly} onClick={() => setAiTool('caseLaw')}>Pesquisar jurisprudência</Button>
-                  </div>
-                  <p className="m-0 text-xs text-muted-foreground">A minuta parte do processo, com esta publicação entre as dele.</p>
-                  <AiCreditsHint kinds={['DRAFT', 'CASE_LAW']} />
-                </div>
-              ) : (
-                <p className="m-0 text-sm text-muted-foreground">Vincule a publicação a um processo para redigir a minuta de resposta e pesquisar jurisprudência com IA.</p>
-              )}
-            </Card>
-          )}
+          {/* Redação e pesquisa com IA sem cartão (desde 28/11/2026): cada ação é um bloco próprio, com os créditos que
+              vai gastar dentro do botão. Sem processo vinculado, só o aviso. */}
+          {aiEnabled && (p.matter ? (
+            <AiDraftingButtons disabled={readOnly} onDraft={() => setAiTool('draft')} onCaseLaw={() => setAiTool('caseLaw')} />
+          ) : (
+            <p className="m-0 text-sm text-muted-foreground">Vincule a publicação a um processo para redigir a minuta de resposta e pesquisar jurisprudência com IA.</p>
+          ))}
         </div>
       </div>
       {assign && (
