@@ -94,7 +94,7 @@ return [
     'apns' => [
         'key_id' => env('APNS_KEY_ID') ?: null,
         'team_id' => env('APNS_TEAM_ID') ?: 'X23B5MZ5FB',
-        'topic' => env('APNS_TOPIC') ?: 'net.orvya.app',
+        'topic' => env('APNS_TOPIC') ?: 'net.orvya.ios',
         'key_p8' => env('APNS_KEY_P8') ?: null,
     ],
 

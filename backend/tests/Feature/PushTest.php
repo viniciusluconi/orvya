@@ -43,7 +43,7 @@ class PushTest extends TestCase
         $key = openssl_pkey_new(['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC]);
         openssl_pkey_export($key, $pem);
         $this->pem = $pem;
-        config(['orvya.apns.key_id' => 'KEY1234567', 'orvya.apns.team_id' => 'X23B5MZ5FB', 'orvya.apns.topic' => 'net.orvya.app', 'orvya.apns.key_p8' => base64_encode($pem)]);
+        config(['orvya.apns.key_id' => 'KEY1234567', 'orvya.apns.team_id' => 'X23B5MZ5FB', 'orvya.apns.topic' => 'net.orvya.ios', 'orvya.apns.key_p8' => base64_encode($pem)]);
         $fake = new FakeApnsClient;
         $this->app->instance(ApnsClient::class, $fake);
 
@@ -165,7 +165,7 @@ class PushTest extends TestCase
             'link' => $link,
             'movementMatterId' => $matter->id,
         ], $sent['payload']);
-        foreach (['apns-topic' => 'net.orvya.app', 'apns-push-type' => 'alert', 'apns-priority' => '10', 'apns-collapse-id' => $movement->id] as $name => $value) {
+        foreach (['apns-topic' => 'net.orvya.ios', 'apns-push-type' => 'alert', 'apns-priority' => '10', 'apns-collapse-id' => $movement->id] as $name => $value) {
             $this->assertSame($value, $sent['headers'][$name]);
         }
 
