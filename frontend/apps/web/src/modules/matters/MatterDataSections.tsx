@@ -257,8 +257,8 @@ export function MatterAccessCard({ matter: m, onEdit }: { matter: MatterDetail; 
       <dl className={fieldGrid}>
         <MatterField label="Responsável">
           <span className="flex items-center gap-2">
-            <Avatar name={m.responsibleName ?? 'Responsável'} size="sm" decorative />
-            {m.responsibleName ?? 'Não informado'}
+            <Avatar name={m.responsibleTeam?.name ?? m.responsibleName ?? 'Responsável'} size="sm" decorative />
+            {m.responsibleTeam?.name ?? m.responsibleName ?? 'Não informado'}
           </span>
         </MatterField>
         <MatterField label="Quem pode visualizar">

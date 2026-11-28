@@ -51,9 +51,9 @@ export interface Activity {
   permissions?: Perms;
 }
 
-/** Nome do responsável: a equipe ("Equipe X") ou o usuário. */
+/** Nome do responsável: o nome da equipe (sem o prefixo "Equipe") ou o do usuário. */
 export const responsibleName = (a: Pick<Activity, 'responsibleId' | 'responsibleTeam'>, memberName: (id?: string | null) => string) =>
-  a.responsibleTeam ? `Equipe ${a.responsibleTeam.name}` : memberName(a.responsibleId);
+  a.responsibleTeam ? a.responsibleTeam.name : memberName(a.responsibleId);
 
 export interface Perms {
   canEdit: boolean;

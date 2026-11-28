@@ -177,7 +177,7 @@ function BulkActivityModal({ action, rows, skip, pending, onClose, onApply }: { 
         <Field label="Responsável">
           <Select aria-label="Responsável" placeholder="Selecione" value={responsible} onChange={(e) => setResponsible(e.target.value)} options={[
             ...members.filter((m) => m.status === 'ACTIVE').map((m) => ({ value: `user:${m.userId}`, label: m.name })),
-            ...teams.filter((t) => t.memberIds.length).map((t) => ({ value: `team:${t.id}`, label: `Equipe ${t.name}` })),
+            ...teams.filter((t) => t.memberIds.length).map((t) => ({ value: `team:${t.id}`, label: t.name })),
           ]} />
         </Field>
       )}
