@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Me\AccountDeletionController as D;
 use App\Modules\Me\MeController as M;
 use App\Modules\Me\UserPhotoController as U;
 use Illuminate\Support\Facades\Route;
@@ -18,5 +19,7 @@ Route::get('me/ical-url', [M::class, 'ical']);
 Route::post('me/ical-url/rotate', [M::class, 'rotate']);
 Route::post('me/devices', [M::class, 'registerDevice']);
 Route::delete('me/devices/{token}', [M::class, 'removeDevice']);
+Route::get('me/account-deletion', [D::class, 'preview']);
+Route::post('me/account-deletion', [D::class, 'execute']);
 
 Route::get('users/{id}/photo', [U::class, 'photo']);
