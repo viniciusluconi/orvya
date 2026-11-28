@@ -1,6 +1,5 @@
 import { useRequestIntent } from '@/lib/useRequestIntent';
 import { useSingleFlight } from '@/lib/useSingleFlight';
-import { Card as SurfaceCard } from '@orvya/ui/shadcn/card';
 import { FormErrorSummary } from '@orvya/ui';
 import { useDraftGuard } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -107,7 +106,7 @@ function AddressRow({ value, onChange, errors, index }: { value: Address; onChan
     }
   };
   return (
-    <SurfaceCard className="p-4">
+    <Card compact>
       <div className={cn(fieldsRow, '@3xl/contact:grid-cols-[150px_130px_minmax(0,1fr)_110px]')}>
         <Field label="Tipo">
           <Select aria-label="Tipo de endereço" value={value.type ?? 'BUSINESS'} onChange={(e) => set({ type: e.target.value })} options={EMAIL_OPTS} />
@@ -139,7 +138,7 @@ function AddressRow({ value, onChange, errors, index }: { value: Address; onChan
           <TextInput aria-label="País" value={value.country ?? ''} onChange={(e) => set({ country: e.target.value })} invalid={!!err('country')} />
         </Field>
       </div>
-    </SurfaceCard>
+    </Card>
   );
 }
 

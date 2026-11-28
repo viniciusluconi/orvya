@@ -1,6 +1,5 @@
-import { Card as SurfaceCard } from '@orvya/ui/shadcn/card';
 import { TableCell as MatrixCell, TableHeader as MatrixHeader, TableRow as MatrixRow, TableHead as MatrixHead, TableBody as MatrixBody } from '@orvya/ui/shadcn/table';
-import { TableSurface } from '@orvya/ui';
+import { Card, TableSurface } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { Fragment, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -101,7 +100,7 @@ export default function CashFlowTab() {
             <Button variant="link" size="sm" icon={<Icon name="angle-left" />} disabled={start === 0} onClick={() => setStart(Math.max(0, start - 1))}>Meses anteriores</Button>
             <Button variant="link" size="sm" iconRight={<Icon name="angle-right" />} disabled={start >= 12 - WINDOW} onClick={() => setStart(Math.min(12 - WINDOW, start + 1))}>Próximos meses</Button>
           </div>
-          <SurfaceCard className="overflow-x-auto">
+          <Card flush>
             <TableSurface compact caption={`Fluxo de caixa de ${year}`} className={cfTable}>
               <MatrixHeader>
                 <MatrixRow>
@@ -164,7 +163,7 @@ export default function CashFlowTab() {
                 </MatrixRow>
               </MatrixBody>
             </TableSurface>
-          </SurfaceCard>
+          </Card>
           <p className="muted" style={{ margin: 0 }}>
             Realizado: pela data da baixa. Previsto: o realizado mais os lançamentos em aberto, pelo vencimento.
           </p>
