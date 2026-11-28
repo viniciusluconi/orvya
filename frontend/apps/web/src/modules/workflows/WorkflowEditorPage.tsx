@@ -1,5 +1,5 @@
 import { SectionAction } from '@/components/SectionAction';
-import { Badge, Tooltip, useDraftGuard } from '@orvya/ui';
+import { Badge, DragHandle, Tooltip, useDraftGuard } from '@orvya/ui';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useEffect, useState } from 'react';
@@ -33,7 +33,6 @@ import { api, ApiError, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { todayIso } from '@/lib/format';
 import { suggest, useMembers } from '@/lib/lookups';
-import { Button as ShadButton } from '@orvya/ui/shadcn/button';
 import { cn } from '@orvya/ui/lib/utils';
 import { AdminTabs } from '@/modules/admin/AdminTabs';
 
@@ -252,9 +251,7 @@ function SortableStep({ st, index, date, error, responsibleName, onEdit, onRemov
   return (
     // No celular, a data simulada e as ações descem para uma segunda linha: na mesma linha, o título ficava com ~40 px.
     <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={cn('flex items-center gap-2 rounded-md border border-border bg-card p-3 max-sm:flex-wrap', isDragging && 'relative z-[1] opacity-90 shadow-none', error && 'border-destructive')}>
-      <ShadButton variant="ghost" size="icon-xs" className="cursor-grab" aria-label={`Reordenar atividade ${index + 1}`} {...attributes} {...listeners}>
-        <Icon name="grip-vertical" />
-      </ShadButton>
+      <DragHandle label={`Reordenar atividade ${index + 1}`} {...attributes} {...listeners} />
       <span className="inline-flex size-6 flex-none items-center justify-center rounded-full bg-accent text-sm font-normal text-primary-text">{index + 1}</span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 max-sm:basis-[calc(100%-4.5rem)]">
         <span className="text-sm font-normal break-words text-foreground">{st.title || 'Nova tarefa'}</span>

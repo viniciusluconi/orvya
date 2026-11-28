@@ -1,13 +1,12 @@
 import { effectivePlanPromo } from '@orvya/shared';
-import { Card as SurfaceCard } from '@orvya/ui/shadcn/card';
 import { TableHeader as MatrixHeader, TableRow as MatrixRow, TableHead as MatrixHead, TableBody as MatrixBody, TableCell as MatrixCell } from '@orvya/ui/shadcn/table';
-import { FilterButton, FormModal, SearchBox, TableSurface } from '@orvya/ui';
+import { DragHandle, FilterButton, FormModal, SearchBox, TableSurface } from '@orvya/ui';
 import { useEffect, useState, type CSSProperties } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Icon, Badge, Button, Card, EmptyState, Field, Modal, Segmented, Skeleton, TextInput, Toolbar, useConfirm, useToast, RowMenu } from '@orvya/ui';
+import { Badge, Button, Card, EmptyState, Field, Modal, Segmented, Skeleton, TextInput, Toolbar, useConfirm, useToast, RowMenu } from '@orvya/ui';
 import { AddButton } from '@/components/AddButton';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { money } from '@/lib/format';
@@ -114,10 +113,10 @@ export function PlansTab({ onOpen, preview, onPreviewClose }: { onOpen: (id: str
         f.hasFilters ? (
           <EmptyState filtered title="Nenhum plano encontrado" action={<Button variant="outline" onClick={f.clear}>Limpar filtros</Button>} />
         ) : (
-          <EmptyState illustration="plans" title="Nenhum plano cadastrado" action={perms.canBilling ? <AddButton label="Novo plano" onClick={() => onOpen('new')} /> : undefined} />
+          <EmptyState illustration="plans" title="Nenhum plano cadastrado" action={perms.canBilling ? <AddButton label="Adicionar plano" onClick={() => onOpen('new')} /> : undefined} />
         )
       ) : (
-        <SurfaceCard className="overflow-x-auto">
+        <Card flush>
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
             <TableSurface compact caption="Planos da plataforma" className="max-sm:[&_td]:px-2! max-sm:[&_th]:px-2!">
               <MatrixHeader>
@@ -173,7 +172,7 @@ export function PlansTab({ onOpen, preview, onPreviewClose }: { onOpen: (id: str
               </SortableContext>
             </TableSurface>
           </DndContext>
-        </SurfaceCard>
+        </Card>
       )}
       {preview && <PreviewModal plans={(q.data ?? []).filter((p) => p.isActive && p.isPublic)} onClose={() => onPreviewClose()} />}
       {dup && <DuplicateModal plan={dup} onClose={() => setDup(null)} onDone={(id) => onOpen(id)} />}
@@ -192,9 +191,7 @@ function PlanRow({ plan: p, draggable, onOpen, actions }: { plan: PlanAdmin; dra
     <MatrixRow ref={setNodeRef} style={style}>
       <MatrixCell>
         {draggable ? (
-          <Button variant="ghost" className="cursor-grab active:cursor-grabbing" aria-label={`Arrastar ${p.name}`} {...attributes} {...listeners} size="icon-sm">
-            <Icon name="grip-vertical" />
-          </Button>
+          <DragHandle label={`Reordenar ${p.name}`} {...attributes} {...listeners} />
         ) : (
           <span className="muted">{p.sortOrder + 1}</span>
         )}

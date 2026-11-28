@@ -3,8 +3,8 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  BackLink, Badge, Card, CodeBlock, DescriptionList, EntityIcon, FilterButton, FilterChips, Kpi, KpiRow, LinkProvider, PageHeader, PageTitle,
-  RowMenu, SearchBox, StatusDot, Table, Tabs, type FilterGroup,
+  BackLink, Badge, Button, Card, CodeBlock, DescriptionList, DragHandle, EntityIcon, FilterButton, FilterChips, Kpi, KpiRow, LinkProvider, PageHeader, PageTitle,
+  RowMenu, SearchBox, Spinner, StatusDot, Table, Tabs, type FilterGroup,
 } from '@orvya/ui';
 
 /*
@@ -186,6 +186,31 @@ describe('links do design system', () => {
     cleanup();
     render(<BackLink to="/app/contacts" label="Contatos" />);
     expect(screen.getByRole('link', { name: 'Contatos' }).getAttribute('href')).toBe('/app/contacts');
+  });
+});
+
+describe('alça de arrastar e carregamento', () => {
+  it('a alça de arrastar é um botão só de ícone nomeado pelo que se reordena, sem dica flutuante, e repassa os atributos do dnd-kit', () => {
+    const onKeyDown = vi.fn();
+    render(<DragHandle label="Reordenar Smart" aria-roledescription="sortable" onKeyDown={onKeyDown} />);
+    const handle = screen.getByRole('button', { name: 'Reordenar Smart' });
+    expect(handle.getAttribute('aria-roledescription')).toBe('sortable');
+    expect(handle.getAttribute('title')).toBeNull();
+    expect(handle.getAttribute('data-size')).toBe('icon-sm');
+    expect(handle.className).toContain('cursor-grab');
+    expect(handle.querySelector('[data-symbol="grip-vertical"]')?.getAttribute('aria-hidden')).toBe('true');
+    fireEvent.keyDown(handle, { key: ' ' });
+    expect(onKeyDown).toHaveBeenCalledOnce();
+  });
+
+  it('o desenho do carregamento é decorativo: só o Spinner anuncia, uma vez e em português', () => {
+    render(<><Button loading>Salvar</Button><Spinner label="Carregando contatos…" /></>);
+    expect(screen.getByRole('button', { name: 'Salvar' }).getAttribute('aria-busy')).toBe('true');
+    const statuses = screen.getAllByRole('status');
+    expect(statuses).toHaveLength(1);
+    expect(statuses[0].textContent).toBe('Carregando contatos…');
+    expect(screen.queryByLabelText('Loading')).toBeNull();
+    for (const icon of document.querySelectorAll('[data-slot="spinner"]')) expect(icon.getAttribute('aria-hidden')).toBe('true');
   });
 });
 

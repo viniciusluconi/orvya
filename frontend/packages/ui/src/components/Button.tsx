@@ -50,7 +50,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         aria-busy={loading || undefined}
       >
         {/* Botão com texto não leva ícone: o `icon` só aparece quando não há texto (botões só de ícone). */}
-        {loading ? <Spinner role={undefined} aria-label={undefined} aria-hidden /> : hasText ? null : icon}
+        {loading ? <Spinner /> : hasText ? null : icon}
         {children}
         {/* Gatilho de menu com texto: a seta tem 16 px, a mesma do "Adicionar" do cabeçalho e do botão do perfil. */}
         {iconRight && hasText && props['aria-haspopup'] ? <span className="inline-flex [&_svg]:size-4!">{iconRight}</span> : iconRight}
@@ -85,6 +85,21 @@ export const RowActionButton = forwardRef<HTMLButtonElement, ButtonProps & { lab
   return <IconButton ref={ref} data-row-action="" variant="ghost" size="icon-sm" {...props} className={cn(rowActionHover, className)}>
     {children}
   </IconButton>;
+});
+
+/**
+ * Alça de arrastar das listas e tabelas reordenáveis (planos do Super Admin, atividades de um workflow): botão só de
+ * ícone com a mesma caixa e o mesmo hover das ações de linha. Recebe os `attributes` e `listeners` do dnd-kit; o
+ * `label` diz o que se reordena ("Reordenar <item>"). Sem dica flutuante, que acompanharia o ponteiro durante o arraste.
+ */
+export const DragHandle = forwardRef<HTMLButtonElement, Omit<ButtonProps, 'children' | 'variant' | 'size' | 'icon' | 'title'> & { label: string }>(function DragHandle(
+  { label, className, ...props }, ref,
+) {
+  return (
+    <Button ref={ref} variant="ghost" size="icon-sm" aria-label={label} data-drag-handle="" {...props} className={cn('cursor-grab rounded-full active:cursor-grabbing', actionHover, className)}>
+      <Icon name="grip-vertical" />
+    </Button>
+  );
 });
 
 /**
