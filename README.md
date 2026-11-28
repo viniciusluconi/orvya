@@ -41,6 +41,8 @@ Em desenvolvimento, `docker-compose.dev.yml` (incluído pelo `COMPOSE_FILE` do `
 
 Para servir a interface compilada (como em produção), remova `docker-compose.dev.yml` do `COMPOSE_FILE` no `.env` e rode `rebuild`.
 
+Na produção, `docker-compose.production-hmr.yml` liga o HMR só para a interface: o `web-dev` serve a SPA do checkout em `frontend/` e cada arquivo salvo chega na hora a todos os clientes abertos, sem build nem testes. O backend continua nas imagens da versão. O nginx interno usa `default.hmr.conf` e `security-headers.hmr.conf`, com o gzip de `gzip.hmr.conf`, e o HMR conecta por `wss://app.orvya.net/__orvya_hmr`. Para ligar, acrescente o arquivo ao `COMPOSE_FILE` do `.env` e rode `docker compose up -d`. Para voltar à interface compilada, tire o arquivo do `COMPOSE_FILE` e rode `docker compose up -d --remove-orphans`. A troca de versão pelo Super Admin mantém o que estiver no `COMPOSE_FILE`.
+
 ## Contas fictícias
 
 Existem só no computador de quem desenvolve: o seed de demonstração roda com `DEMO_SEED=true` (padrão do `.env.example`) e nunca com `APP_ENV=production`. A senha de todas é a `DEMO_PASSWORD` do `.env`, gerada pelo `scripts/orvya.sh` no primeiro início (em branco, sai uma senha aleatória no log do serviço `setup`). **Contas de demonstração nunca existem num servidor público:** lá, deixe `DEMO_SEED=false`; mesmo com a flag ligada, o Super Admin fictício só é criado com `APP_URL` em `localhost`, e a instalação segue pendente em `/install`.

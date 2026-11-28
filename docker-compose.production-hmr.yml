@@ -1,0 +1,43 @@
+# Produção (app.orvya.net) com a interface em HMR: o Vite do serviço web-dev serve a SPA direto do checkout
+# (frontend/), e cada arquivo salvo chega na hora a todos os clientes abertos, sem build e sem versão.
+# Só a interface muda: o backend, a fila e o banco seguem nas imagens da versão (APP_VERSION).
+# Ligado pelo COMPOSE_FILE do .env:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.production.yml:docker-compose.production-hmr.yml
+# Para desligar, tire este arquivo do COMPOSE_FILE e rode "docker compose up -d --remove-orphans": o nginx volta à
+# SPA compilada na imagem web e o web-dev é removido.
+services:
+  web-dev:
+    extends:
+      file: docker-compose.dev.yml
+      service: web-dev
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    environment:
+      DEV_APP_URL: https://app.orvya.net
+      # A raiz de app.orvya.net redireciona para /app (nginx do host): o HMR usa o caminho /__orvya_hmr.
+      DEV_HMR_SAME_ORIGIN: '1'
+      VITE_SITE_ORIGIN: ${VITE_SITE_ORIGIN:-https://orvya.net}
+      # Linux: o volume gera eventos de arquivo, sem polling.
+      VITE_USE_POLLING: '0'
+      CHOKIDAR_USEPOLLING: 'false'
+    mem_limit: ${WEB_DEV_MEM_LIMIT:-1536m}
+
+  nginx:
+    depends_on:
+      web-dev: { condition: service_healthy }
+    volumes:
+      - ./infra/nginx/default.hmr.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./infra/nginx/security-headers.hmr.conf:/etc/nginx/orvya/security-headers.conf:ro
+      # Os módulos do Vite vão sem compressão do web-dev (Accept-Encoding vazio): o gzip fica neste nginx.
+      - ./infra/nginx/gzip.hmr.conf:/etc/nginx/conf.d/gzip.conf:ro
+
+volumes:
+  web-node-modules:
+  web-app-node-modules:
+  web-ui-node-modules:
+  web-shared-node-modules:
+  web-tokens-node-modules:
+  pnpm-store:
