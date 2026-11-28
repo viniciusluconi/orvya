@@ -6,10 +6,9 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { Bar, BarChart, Cell, Pie, PieChart, XAxis, YAxis } from 'recharts';
 import { ACTIVITY_TYPE_LABEL } from '@orvya/shared';
-import { Autocomplete, MultiAutocomplete, PageHeader, Segmented, Select, Tabs, type AcOption } from '@orvya/ui';
+import { PageHeader, Segmented, Select, Tabs } from '@orvya/ui';
 import { api } from '@/lib/api';
-import { suggest } from '@/lib/lookups';
-import { axis, ByResponsibleChart, ByResponsibleTable, ChartCard, ChartData, dash, DashboardToolbar, grid, RankingChart, SERIES, ShareList, TYPE_COLOR, TYPE_ORDER, TypeKpis, type ByResp, type Totals } from './charts';
+import { axis, ByResponsibleChart, ByResponsibleTable, ChartCard, ChartData, dash, DashboardFilters, DashboardToolbar, grid, type DashboardFilterValue, RankingChart, SERIES, ShareList, TYPE_COLOR, TYPE_ORDER, TypeKpis, type ByResp, type Totals } from './charts';
 
 type Tab = 'overview' | 'strategic' | 'personal';
 export const PERIOD_OPTIONS = [
@@ -77,7 +76,8 @@ function Variation({ v }: { v: number }) {
 }
 
 function OverviewTab() {
-  const [client, setClient] = useState<AcOption | null>(null);
+  const [filters, setFilters] = useState<DashboardFilterValue>({ period: '', people: [], client: null });
+  const { client } = filters;
   const [period, setPeriod] = useState('30');
   const [gran, setGran] = useState<'weekly' | 'monthly'>('weekly');
   const q = useQuery({ queryKey: ['dashboards', 'overview', client?.id, period], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Overview>('/dashboards/overview', { clientId: client?.id, period }, { signal }) });
@@ -86,10 +86,7 @@ function OverviewTab() {
   return (
     <>
       <DashboardToolbar updated={d?.updatedAt}>
-        <span className={dash.filterLabel}>Cliente</span>
-        <div style={{ flex: 1, minWidth: 220, maxWidth: 420 }}>
-          <Autocomplete value={client} onChange={setClient} load={suggest('client')} placeholder="Todos os clientes" aria-label="Filtrar por cliente" />
-        </div>
+        <DashboardFilters title="Filtros da visão geral" client value={filters} onChange={setFilters} />
       </DashboardToolbar>
       <div className={dash.grid}>
         <ChartCard
@@ -172,9 +169,9 @@ function OverviewTab() {
 }
 
 function StrategicTab() {
-  const [period, setPeriod] = useState('month');
-  const [resp, setResp] = useState<AcOption[]>([]);
-  const ids = resp.map((r) => r.id);
+  const [filters, setFilters] = useState<DashboardFilterValue>({ period: 'month', people: [], client: null });
+  const { period } = filters;
+  const ids = filters.people.map((r) => r.id);
   const q = useQuery({ queryKey: ['dashboards', 'strategic', period, ids], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Strategic>('/dashboards/strategic', { period, responsibleIds: ids.join(',') }, { signal }) });
   const d = q.data;
   if (q.isError) return <ErrorCard error={q.error} onRetry={() => q.refetch()} />;
@@ -183,13 +180,7 @@ function StrategicTab() {
   return (
     <>
       <DashboardToolbar updated={d?.updatedAt}>
-        <span className={dash.filterLabel}>Filtrar por</span>
-        <div style={{ width: 190 }}>
-          <Select aria-label="Período" value={period} onChange={(e) => setPeriod(e.target.value)} options={PERIOD_OPTIONS} />
-        </div>
-        <div style={{ minWidth: 280 }}>
-          <MultiAutocomplete values={resp} onChange={setResp} load={suggest('user')} placeholder="Responsáveis" />
-        </div>
+        <DashboardFilters title="Filtros da gestão estratégica" periods={PERIOD_OPTIONS} defaultPeriod="month" people value={filters} onChange={setFilters} />
       </DashboardToolbar>
       <div className={dash.grid}>
         <ChartCard

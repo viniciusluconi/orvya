@@ -1,10 +1,9 @@
 import { ErrorCard } from '@/components/ErrorCard';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { MultiAutocomplete, PageHeader, Select, type AcOption } from '@orvya/ui';
+import { BackLink, PageHeader } from '@orvya/ui';
 import { api } from '@/lib/api';
-import { suggest } from '@/lib/lookups';
-import { ByResponsibleChart, ByResponsibleTable, ChartCard, dash, DashboardToolbar, TypeKpis, type ByResp, type Totals } from './charts';
+import { ByResponsibleChart, ByResponsibleTable, ChartCard, DashboardFilters, DashboardToolbar, TypeKpis, type ByResp, type DashboardFilterValue, type Totals } from './charts';
 import { PERIOD_OPTIONS } from './DashboardsPage';
 
 interface Analysis {
@@ -16,25 +15,18 @@ interface Analysis {
 
 /** Análise de atividades (dashboard/activities): a concluir no período e concluídas nos últimos 3 meses. */
 export default function ActivitiesAnalysisPage() {
-  const [period, setPeriod] = useState('week');
-  const [resp, setResp] = useState<AcOption[]>([]);
-  const ids = resp.map((r) => r.id);
+  const [filters, setFilters] = useState<DashboardFilterValue>({ period: 'week', people: [], client: null });
+  const { period } = filters;
+  const ids = filters.people.map((r) => r.id);
   const q = useQuery({ queryKey: ['dashboards', 'activities', period, ids], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Analysis>('/dashboards/activities', { period, responsibleIds: ids.join(',') }, { signal }) });
   const d = q.data;
-  if (q.isError) return <><PageHeader title="Análise de atividades" /><ErrorCard error={q.error} onRetry={() => q.refetch()} /></>;
+  const header = <PageHeader title="Análise de atividades" back={<BackLink to="/app/dashboards" label="Business Intelligence" />} />;
+  if (q.isError) return <>{header}<ErrorCard error={q.error} onRetry={() => q.refetch()} /></>;
   return (
     <>
-      <PageHeader
-        title="Análise de atividades"
-      />
+      {header}
       <DashboardToolbar updated={d?.updatedAt}>
-        <span className={dash.filterLabel}>Filtrar por</span>
-        <div style={{ width: 190 }}>
-          <Select aria-label="Período" value={period} onChange={(e) => setPeriod(e.target.value)} options={PERIOD_OPTIONS} />
-        </div>
-        <div style={{ minWidth: 280 }}>
-          <MultiAutocomplete values={resp} onChange={setResp} load={suggest('user')} placeholder="Responsáveis" />
-        </div>
+        <DashboardFilters title="Filtros da análise de atividades" periods={PERIOD_OPTIONS} defaultPeriod="week" people value={filters} onChange={setFilters} />
       </DashboardToolbar>
       <div className="stack-sm">
         <ChartCard

@@ -4,8 +4,9 @@ import { TYPE_COLOR } from '@/lib/activityAppearance';
 import { useState, type ReactNode } from 'react';
 import { Bar, BarChart, CartesianGrid, LabelList, XAxis, YAxis } from 'recharts';
 import { ACTIVITY_TYPE_LABEL } from '@orvya/shared';
-import { Card, EmptyState, Icon, IconButton, Skeleton, Table, COLUMN_WIDTH } from '@orvya/ui';
+import { Autocomplete, Card, Chip, EmptyState, FilterButton, FilterChips, FilterSection, Icon, IconButton, MultiAutocomplete, Skeleton, Table, COLUMN_WIDTH, type AcOption, type FilterGroup } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
+import { suggest } from '@/lib/lookups';
 
 export type ActType = 'TASK' | 'EVENT' | 'DEADLINE' | 'HEARING';
 export interface ByResp {
@@ -37,7 +38,6 @@ export const dash = {
   grid: 'grid grid-cols-2 items-start gap-4 max-lg:grid-cols-1',
   topbar: 'mb-4 flex flex-wrap items-center justify-between gap-3',
   filters: 'flex flex-wrap items-center gap-2',
-  filterLabel: 'text-sm font-normal text-muted-foreground',
   chart: 'h-[240px] w-full min-w-0',
   kpis: 'flex flex-wrap items-baseline gap-x-5 gap-y-1',
   kpi: 'flex items-baseline gap-1.5',
@@ -54,6 +54,77 @@ export const grid = <CartesianGrid vertical={false} strokeDasharray="3 3" stroke
 const endLabel = { position: 'right' as const, fill: 'var(--foreground)', fontSize: 12 };
 /** Altura das barras horizontais: uma linha de ~30px por responsável. */
 export const rowsHeight = (rows: number) => Math.max(96, rows * 30 + 16);
+
+/** Filtros aplicados de uma tela de estatísticas. */
+export interface DashboardFilterValue {
+  period: string;
+  people: AcOption[];
+  client: AcOption | null;
+}
+
+const decodePeople = (raw?: string): AcOption[] => (raw ? (JSON.parse(raw) as AcOption[]) : []);
+
+/**
+ * Filtros das telas de estatísticas num só botão, o mesmo `FilterButton` das listagens: período (o padrão da tela não
+ * conta como filtro), responsáveis e cliente, aplicados juntos em "Aplicar"; os aplicados ficam como etiquetas removíveis
+ * abaixo da barra. Só aparecem os filtros que a tela usa (`periods`, `people`, `client`).
+ */
+export function DashboardFilters({ title, periods, defaultPeriod = '', people = false, client = false, value, onChange }: {
+  title: string;
+  periods?: { value: string; label: string }[];
+  defaultPeriod?: string;
+  people?: boolean;
+  client?: boolean;
+  value: DashboardFilterValue;
+  onChange: (next: DashboardFilterValue) => void;
+}) {
+  const groups: FilterGroup[] = periods ? [{ key: 'period', title: 'Período', options: periods.map((p) => ({ value: p.value === defaultPeriod ? '' : p.value, label: p.label })) }] : [];
+  const encoded = {
+    // Sem grupo de período, o período da tela não é filtro: não conta nem vira etiqueta.
+    period: periods && value.period !== defaultPeriod ? value.period : '',
+    people: value.people.length ? JSON.stringify(value.people) : '',
+    clientId: value.client?.id ?? '',
+    clientLabel: value.client?.label ?? '',
+  };
+  const count = (encoded.period ? 1 : 0) + (value.people.length ? 1 : 0) + (value.client ? 1 : 0);
+  const fields = (draft: Record<string, string>, set: (patch: Record<string, string>) => void) => (
+    <>
+      {people && (
+        <FilterSection title="Responsáveis">
+          <MultiAutocomplete aria-label="Responsáveis" placeholder="Todos os responsáveis" values={decodePeople(draft.people)} onChange={(next) => set({ people: next.length ? JSON.stringify(next) : '' })} load={suggest('user')} />
+        </FilterSection>
+      )}
+      {client && (
+        <FilterSection title="Cliente">
+          <Autocomplete aria-label="Cliente" placeholder="Todos os clientes" value={draft.clientId ? { id: draft.clientId, label: draft.clientLabel || draft.clientId } : null} onChange={(o) => set({ clientId: o?.id ?? '', clientLabel: o?.label ?? '' })} load={suggest('client')} />
+        </FilterSection>
+      )}
+    </>
+  );
+  return (
+    <>
+      <FilterButton
+        title={title}
+        groups={groups}
+        fields={people || client ? fields : undefined}
+        fieldKeys={['people', 'clientId', 'clientLabel']}
+        value={encoded}
+        count={count}
+        onApply={(next) => onChange({
+          period: periods ? next.period || defaultPeriod : value.period,
+          people: decodePeople(next.people),
+          client: next.clientId ? { id: next.clientId, label: next.clientLabel || next.clientId } : null,
+        })}
+      />
+      <FilterChips className="basis-full" groups={groups} value={encoded} onRemove={() => onChange({ ...value, period: defaultPeriod })}>
+        {value.people.map((person) => (
+          <Chip key={person.id} filter onRemove={() => onChange({ ...value, people: value.people.filter((item) => item.id !== person.id) })}>{`Responsável: ${person.label}`}</Chip>
+        ))}
+        {value.client && <Chip filter onRemove={() => onChange({ ...value, client: null })}>{`Cliente: ${value.client.label}`}</Chip>}
+      </FilterChips>
+    </>
+  );
+}
 
 /** Filtros da tela à esquerda; horário da última atualização à direita, uma vez por tela. */
 export function DashboardToolbar({ children, updated }: { children?: ReactNode; updated?: string }) {
