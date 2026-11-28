@@ -1,5 +1,7 @@
 # Histórico de versões
 
+## [2.0.1] — 27/11/2026
+
 ## [2.0.0] — 27/11/2026
 
 - Notificações push no app do iPhone (APNs): aparelhos em /me/devices, envio por job com acesso e preferências reconferidos e coluna Celular em Meu perfil › Notificações; desligado até APNS_KEY_ID e APNS_KEY_P8 serem configurados
