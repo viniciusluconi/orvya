@@ -61,15 +61,15 @@ test('design system: campos, menus e ciclo de foco do modal', async ({ page }) =
   await page.goto('/dev/styleguide');
   await expect(page.getByRole('heading', { name: 'Styleguide Orvya' })).toBeVisible();
   const primary = page.getByRole('button', { name: 'Adicionar primeira tarefa', exact: true }).first();
-  // Botões com fundo no desenho do Astrea: 12 px em negrito (600), caixa alta, 0,7 px entre as letras e 20 px de padding.
-  await expect(primary).toHaveCSS('font-size', '12px');
+  // Botões com fundo: 14 px no Medium (500), sem caixa alta, sem espaço extra entre as letras e 20 px de padding (28/11/2026).
+  await expect(primary).toHaveCSS('font-size', '14px');
   await expect(primary).toHaveCSS('font-weight', '500');
-  await expect(primary).toHaveCSS('text-transform', 'uppercase');
-  await expect(primary.locator('[data-slot="button-label"]')).toHaveCSS('transform', 'matrix(1, 0, 0, 1.11, 0, 0)');
+  await expect(primary).toHaveCSS('text-transform', 'none');
+  await expect(primary.locator('[data-slot="button-label"]')).toHaveCSS('transform', 'none');
   await expect(page.getByRole('button', { name: 'Ver detalhes', exact: true }).first().locator('[data-slot="button-label"]')).toHaveCSS('transform', 'none');
-  await expect(primary).toHaveCSS('letter-spacing', '0.7px');
+  await expect(primary).toHaveCSS('letter-spacing', 'normal');
   await expect(primary).toHaveCSS('padding-left', '20px');
-  await expect(page.getByRole('button', { name: 'Contratar', exact: true })).toHaveCSS('font-size', '12px');
+  await expect(page.getByRole('button', { name: 'Contratar', exact: true })).toHaveCSS('font-size', '14px');
   await expect(page.getByRole('combobox', { name: 'Seleção', exact: true })).toBeVisible();
   const menu = page.getByRole('button', { name: 'Menu', exact: true });
   await menu.focus();

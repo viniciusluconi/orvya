@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ArrowDownIcon, ArrowDownUp, ArrowUpIcon } from '@orvya/ui/icons';
+import { SortAscIcon, SortDescIcon, SortIcon } from '@orvya/ui/icons';
 import {
   Table as ShadTable,
   TableBody,
@@ -297,12 +297,12 @@ export function Table<T>({
                     {c.header}
                     {current ? (
                       sort!.dir === 'asc' ? (
-                        <ArrowUpIcon className="size-[10px]" />
+                        <SortAscIcon className="size-[10px]" />
                       ) : (
-                        <ArrowDownIcon className="size-[10px]" />
+                        <SortDescIcon className="size-[10px]" />
                       )
                     ) : (
-                      <ArrowDownUp className="size-[10px] -scale-x-100 text-muted-foreground" />
+                      <SortIcon className="size-[10px] text-muted-foreground" />
                     )}
                   </ShadButton>
                 ) : (

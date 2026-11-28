@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import PDFDocument from 'pdfkit';
 
-/** Faces da Ubuntu registradas no documento, pelo nome usado em `doc.font()`. */
+/** Faces da Noto Sans registradas no documento, pelo nome usado em `doc.font()`. */
 export interface BrandFaces {
   regular: string;
   italic: string;
@@ -10,16 +10,16 @@ export interface BrandFaces {
   heading: string;
 }
 
-/** Ubuntu Light para texto e títulos, com Ubuntu Medium para ênfase e cabeçalhos de tabela. */
+/** Noto Sans Regular (400) para texto e títulos, com Noto Sans Medium para ênfase e cabeçalhos de tabela (licença OFL em NotoSans-OFL.txt). */
 const FILES = {
-  regular: 'Ubuntu-Light.ttf',
-  italic: 'Ubuntu-LightItalic.ttf',
-  medium: 'Ubuntu-Medium.ttf',
-  mediumItalic: 'Ubuntu-MediumItalic.ttf',
+  regular: 'NotoSans-Regular.ttf',
+  italic: 'NotoSans-Italic.ttf',
+  medium: 'NotoSans-Medium.ttf',
+  mediumItalic: 'NotoSans-MediumItalic.ttf',
 } as const;
 
 /**
- * Reserva só para o que a Ubuntu não desenha (como o ○): o trecho sai na Roboto do mesmo peso e estilo
+ * Reserva só para o que a Noto Sans não desenha (como o ○): o trecho sai na Roboto do mesmo peso e estilo
  * (licença OFL em Roboto-OFL.txt), no meio da mesma linha.
  */
 const FALLBACK_FILES: Record<keyof typeof FILES, string> = {
@@ -30,10 +30,10 @@ const FALLBACK_FILES: Record<keyof typeof FILES, string> = {
 };
 
 const FACES = {
-  regular: 'Ubuntu-Light',
-  italic: 'Ubuntu-LightItalic',
-  medium: 'Ubuntu-Medium',
-  mediumItalic: 'Ubuntu-MediumItalic',
+  regular: 'NotoSans-Regular',
+  italic: 'NotoSans-Italic',
+  medium: 'NotoSans-Medium',
+  mediumItalic: 'NotoSans-MediumItalic',
 } as const;
 
 const FALLBACK_FACES: Record<string, string> = {
@@ -57,7 +57,7 @@ export const fontPath = (face: keyof typeof FILES) => join(FONT_DIR, FILES[face]
 export const fallbackFontPath = (face: keyof typeof FILES) => join(FONT_DIR, FALLBACK_FILES[face]);
 
 /** Nome da fonte indicado nos DOCX e nas planilhas XLSX (onde não estiver instalada, o editor usa a de substituição). */
-export const FONT_NAME = 'Ubuntu Light';
+export const FONT_NAME = 'Noto Sans';
 
 interface FontkitFont {
   hasGlyphForCodePoint(codePoint: number): boolean;
@@ -68,8 +68,8 @@ type Doc = PDFKit.PDFDocument & { _font?: { font?: FontkitFont; lineGap: number 
 const aliased = new WeakSet<object>();
 
 /**
- * Prepara a face da Ubuntu carregada, em memória (o arquivo da fonte não muda): sem o espaço entre linhas do hhea, como
- * no app (`line-gap-override: 0%`, styles/fonts/ubuntu.css), e com os ALIASES no mapa de caracteres.
+ * Prepara a face da Noto Sans carregada, em memória (o arquivo da fonte não muda): sem o espaço entre linhas do hhea
+ * (a Noto Sans já vem com 0, como no app), e com os ALIASES no mapa de caracteres.
  */
 function prepareFace(doc: Doc) {
   const embedded = doc._font;
@@ -81,7 +81,7 @@ function prepareFace(doc: Doc) {
   cmap.lookup = (codePoint, variationSelector) => lookup(codePoint, variationSelector) || (ALIASES[codePoint] ? lookup(ALIASES[codePoint], variationSelector) : 0);
 }
 
-/** Divide o texto em trechos da Ubuntu e da reserva, pelo que a fonte atual desenha. */
+/** Divide o texto em trechos da Noto Sans e da reserva, pelo que a fonte atual desenha. */
 function splitByCoverage(text: string, font: FontkitFont): { text: string; fallback: boolean }[] {
   const parts: { text: string; fallback: boolean }[] = [];
   for (const char of text) {
@@ -95,8 +95,8 @@ function splitByCoverage(text: string, font: FontkitFont): { text: string; fallb
 }
 
 /**
- * Faz o documento trocar para a reserva só nos caracteres que a Ubuntu não tem, em `text()` e `widthOfString()`: o
- * trecho sem cobertura sai na Roboto do mesmo peso e o resto continua na Ubuntu, na mesma linha (`continued`).
+ * Faz o documento trocar para a reserva só nos caracteres que a Noto Sans não tem, em `text()` e `widthOfString()`: o
+ * trecho sem cobertura sai na Roboto do mesmo peso e o resto continua na Noto Sans, na mesma linha (`continued`).
  */
 function withFallback(doc: Doc) {
   const font = doc.font.bind(doc);
@@ -144,7 +144,7 @@ function withFallback(doc: Doc) {
   }) as typeof doc.widthOfString;
 }
 
-/** Registra a Ubuntu (e a reserva) no documento; sem os arquivos, o PDFKit falha em vez de trocar de fonte. */
+/** Registra a Noto Sans (e a reserva) no documento; sem os arquivos, o PDFKit falha em vez de trocar de fonte. */
 export function brandFonts(doc: PDFKit.PDFDocument): BrandFaces {
   for (const face of Object.keys(FILES) as (keyof typeof FILES)[]) {
     doc.registerFont(FACES[face], fontPath(face));
@@ -155,7 +155,7 @@ export function brandFonts(doc: PDFKit.PDFDocument): BrandFaces {
   return { regular: FACES.regular, italic: FACES.italic, medium: FACES.medium, mediumItalic: FACES.mediumItalic, heading: FACES.regular };
 }
 
-/** Gera um PDF com o PDFKit tendo a Ubuntu como fonte padrão do documento e devolve o arquivo pronto. */
+/** Gera um PDF com o PDFKit tendo a Noto Sans como fonte padrão do documento e devolve o arquivo pronto. */
 export function brandPdf(options: PDFKit.PDFDocumentOptions, draw: (doc: PDFKit.PDFDocument, F: BrandFaces) => void): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ ...options, font: fontPath('regular') });

@@ -89,15 +89,22 @@
     width: var(--row-action-size);
     height: var(--row-action-size);
     padding: 0;
+    /* Lado a lado, os botões se alinham pelo meio, e não pela linha de base: um ícone em caixa maior (o `edit`, de 17 px)
+       não sobe o próprio botão (28/11/2026). */
+    vertical-align: middle;
   }
+  /* Ícones das ações de linha com 14 px, todos iguais (desde 28/11/2026). */
   :is([data-row-action], .list-actions [data-size^='icon']) > .app-icon {
-    width: var(--icon-xs);
-    height: var(--icon-xs);
+    --icon-size: 14px;
+    width: 14px;
+    height: 14px;
   }
-  /* Esses desenhos do pacote têm mais espaço interno. Na caixa de 18 px, o traçado se alinha aos demais de 16 px. */
-  :is([data-row-action], .list-actions [data-size^='icon']) > .app-icon:is([data-symbol='user-tag'], [data-symbol='calendar-alt'], [data-symbol='calendar-plus'], [data-symbol='check'], [data-symbol='ellipsis-v']) {
-    width: var(--icon-sm);
-    height: var(--icon-sm);
+  /* Mesma altura de desenho em todas as ações (14 px). O `edit` do Font Awesome 4.7 é largo e baixo (1408 de altura em 1792
+     de largura): na caixa de 18 px, o desenho fica com os mesmos 14 px de altura dos demais. */
+  :is([data-row-action], .list-actions [data-size^='icon']) > .app-icon[data-symbol='edit'] {
+    --icon-size: 18px;
+    width: 18px;
+    height: 18px;
   }
   /* Os botões de ação ficam encostados também no toque (27/11/2026): a área de 38 px já separa os toques. */
   @media (pointer: coarse) {
@@ -226,7 +233,7 @@
 }
 /* Sobre modais e drawers (o Radix desliga os cliques fora da camada aberta), os avisos continuam clicáveis. */
 [data-sonner-toaster] [data-sonner-toast] { pointer-events: auto; box-shadow: none !important; }
-[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-title] { font-weight: 300; }
+[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-title] { font-weight: 400; }
 [data-sonner-toaster] [data-sonner-toast] [data-close-button] { box-shadow: none !important; }
 [data-sonner-toaster] [data-sonner-toast] [data-close-button]:focus-visible { outline: 2px solid currentColor; outline-offset: 0; }
 
@@ -279,7 +286,7 @@
 [data-field-options] [data-slot='command-item'] {
   display: flex; align-items: center; justify-content: flex-start; min-height: 30px; padding: 5px var(--space-control);
   border: 0; border-radius: 0; font-size: var(--text-sm); line-height: 20px; text-align: left;
-  font-weight: 300; cursor: pointer;
+  font-weight: 400; cursor: pointer;
 }
 /* Cadastro permanece a última ação da lista; ativo, ganha o mesmo cinza das demais opções. */
 .field-option[data-field-create][data-active='true'] { outline: none; box-shadow: none; background: var(--muted); }
@@ -435,32 +442,26 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
 }
 
 
-/* Ícone e texto mantêm o mesmo espaçamento em todos os botões do app, e todos ficam com texto de 12 px no Medium (500,
+/* Ícone e texto mantêm o mesmo espaçamento em todos os botões do app, e todos ficam com texto de 14 px no Medium (500,
    sem contorno desde 26/11/2026). Vale também para os de texto (link e ghost), os filtros, as alternâncias (Toggle e ToggleGroup) e as opções de grupos
    (página atual, mês). Os links dentro de frases e listas (`size="inline"`) seguem o tamanho e o peso do texto em volta.
    Os gatilhos de menu, popover e dica do Radix trocam o `data-slot` do botão pelo deles: a classe `group/button` da base
    do Button os mantém nestas regras. */
-:is([data-slot='button'], .group\/button, [data-slot='toggle'], [data-slot='toggle-group-item']) { column-gap: 4px; font-size: 0.75rem; font-weight: 500; }
+:is([data-slot='button'], .group\/button, [data-slot='toggle'], [data-slot='toggle-group-item']) { column-gap: 4px; font-size: 0.875rem; font-weight: 500; }
 :is([data-slot='button'], .group\/button)[data-size='inline'] { font-size: inherit; font-weight: inherit; }
-/* Botões com fundo (primário, outline, secundário, filtro e destrutivo) e o "Cancelar" dos modais, como no Astrea: 12 px no
-   Medium (500), caixa alta e 0,7 px entre as letras, em todos os tamanhos com texto. Opções que
+/* Botões com fundo (primário, outline, secundário, filtro e destrutivo) e o "Cancelar" dos modais: 14 px no Medium (500),
+   sem caixa alta e sem espaço extra entre as letras (desde 28/11/2026; antes, 12 px em caixa alta com 0,7 px), em todos
+   os tamanhos com texto. Opções que
    marcam um estado dentro de um grupo (página atual, mês escolhido, alternâncias com `aria-pressed`) seguem o texto
    das opções vizinhas. Os gatilhos de menu, popover e dica do Radix trocam o `data-slot` do botão pelo deles: a classe
    `group/button` da base do Button continua identificando o botão. */
 :is([data-slot='button'], .group\/button):is([data-variant='default'], [data-variant='outline'], [data-variant='secondary'], [data-variant='filter'], [data-variant='destructive'], [data-variant='cancel']):not([data-size^='icon'], [data-size='inline'], [aria-pressed], [aria-current]) {
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   line-height: 1;
   font-weight: 500;
-  letter-spacing: 0.04375rem;
-  text-transform: uppercase;
-
-  & > [data-slot='button-label'] {
-    display: inline-block;
-    transform: scaleY(1.11);
-  }
 }
 /* Rodapé dos modais, das gavetas e das confirmações (desde 26/11/2026): todos os botões só em texto, sem fundo, com a
-   mesma tipografia dos botões com fundo (12 px no Medium, caixa alta e 0,7 px entre as letras, regra acima), como o
+   mesma tipografia dos botões com fundo (14 px no Medium, sem caixa alta, regra acima), como o
    "Cancelar". A ação principal fica no azul dos links, as neutras no cinza 600 (o hover vai para a cor do texto) e as
    destrutivas, todos os "Excluir…" e os "Cancelar …" (`data-delete`, marcado pelo Button) em vermelho, com o hover num vermelho um pouco
    mais claro. Sem fundo, os botões não têm padding lateral (só o texto, alinhado às bordas do conteúdo do modal) e ficam a
@@ -495,39 +496,38 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
   color: color-mix(in oklch, var(--identity-danger), var(--background) 25%);
   opacity: 1;
 }
-/* A navegação lateral usa Ubuntu Regular inclusive no item ativo e durante o hover. */
+/* A navegação lateral usa Noto Sans Regular inclusive no item ativo e durante o hover. */
 :is(.sidebar-nav-item, [data-slot='sidebar-menu-button'], [data-slot='sidebar-menu-sub-button']) { font-weight: 400; }
+/* Item ativo: barra azul de 4 × 24 px na borda esquerda, menor que a altura do item e centrada nela, com só os cantos da direita
+   arredondados (desde 28/11/2026). */
+.sidebar-nav-item:is([aria-current='page'], [aria-current='true'])::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 4px;
+  height: 24px;
+  border-radius: 0 9999px 9999px 0;
+  background: var(--primary);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
 
-/* A caixa mantém o alinhamento do rótulo. A escala do desenho compensa as margens e o peso de cada SVG. */
-.sidebar-nav-item[data-sidebar='menu-button'] > .app-icon:first-child {
-  width: var(--sidebar-icon-size, var(--icon-md));
-  height: var(--sidebar-icon-size, var(--icon-md));
-
-  &:is([data-symbol='cog'], [data-symbol='user-headset']) { --sidebar-icon-scale: .8; }
-  &:is([data-symbol='binoculars'], [data-symbol='bullseye-pointer'], [data-symbol='inbox'], [data-symbol='layer-group']) {
-    --sidebar-icon-scale: .83;
-  }
-  &:is([data-symbol='building'], [data-symbol='calculator'], [data-symbol='file-alt'], [data-symbol='plug'], [data-symbol='receipt']) {
-    --sidebar-icon-scale: .85;
-  }
-  &:is([data-symbol='arrow-left'], [data-symbol='calendar-alt'], [data-symbol='dollar-sign'], [data-symbol='th-large']) {
-    --sidebar-icon-scale: .94;
-  }
-  /* Contatos: desenho de 17 × 17 px (85% da caixa de 20 px; 17/24 da de 24 px no menu recolhido). */
-  &[data-symbol='user'] { --sidebar-icon-scale: .85; }
-  [data-slot='sidebar'][data-collapsible='icon'] &[data-symbol='user'] { --sidebar-icon-scale: calc(17 / 24); }
-  &[data-symbol='file-signature'] { --sidebar-icon-scale: 1; }
+/* Ícones do menu lateral (escritório, Super Admin e menu secundário): todos com 14 px, expandido ou recolhido, com o
+   desenho ocupando a caixa inteira (desde 28/11/2026). */
+.sidebar-nav-item > .app-icon:first-child {
+  width: 14px !important;
+  height: 14px !important;
 
   > svg {
     --icon-inset-total: 0px;
-    scale: var(--sidebar-icon-scale, .88);
+    scale: 1;
   }
 }
-[data-slot='sidebar'][data-collapsible='icon'] { --sidebar-icon-size: var(--icon-lg); }
 
 .activity-title {
   color: var(--primary-text);
-  font-weight: 300;
+  font-weight: 400;
 }
 :is([data-slot='dialog-content'], [data-slot='drawer-content']) .activity-title {
   color: var(--foreground);
@@ -536,9 +536,9 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
 :is(a, button):is(:hover, :focus-visible) .activity-title {
   text-decoration-line: underline;
 }
-/* Cabeçalhos de listas e tabelas com peso 500, caixa alta e Grafite,
-   inclusive nas colunas ordenáveis (botões fantasma). */
-[data-slot='table-head'] :is([data-slot='button'], button) { font-family: var(--font-sans); font-weight: 500; }
+/* Cabeçalhos de listas e tabelas, no app e no Super Admin: 11 px no Bold (700), caixa alta e Grafite em todas as colunas,
+   inclusive nas ordenáveis (botões fantasma, que sem esta regra herdariam os 14 px dos botões) (desde 28/11/2026). */
+:is([data-slot='table-head'], [data-slot='table-head'] :is([data-slot='button'], button)) { font-family: var(--font-sans); font-size: 11px; font-weight: 700; }
 /* Listas do Astrea, em todo o app: no computador, a tabela (Table e TableSurface) fica num quadro com a borda e o raio das
    superfícies, também dentro de cartões, painéis, modais e gavetas (a rolagem horizontal do contêiner
    recorta o hover das linhas nos cantos). Abaixo de 1024 px as linhas da Table viram cartões próprios. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-/** Pesos da Ubuntu na interface: 300 para texto regular, 400 na navegação lateral e 500 para destaque. */
+/** Pesos da Noto Sans na interface (desde 28/11/2026): 400 para o texto regular e a navegação lateral e 500 para destaque. */
 const sources: Record<string, string> = {
   ...import.meta.glob<string>(['/src/**/*.{ts,tsx,css}', '!/src/**/*.test.{ts,tsx}'], { query: '?raw', import: 'default', eager: true }),
   ...import.meta.glob<string>(['../../../../packages/ui/src/**/*.{ts,tsx,css}', '!../../../../packages/ui/src/**/*.test.{ts,tsx}'], { query: '?raw', import: 'default', eager: true }),
@@ -9,8 +9,8 @@ const sources: Record<string, string> = {
 const FORBIDDEN = [
   /(?<![\w-])font-(thin|extralight|light|bold|extrabold|black)(?![\w-])/g,
   /(?<![\w-])font-\[\d+\]/g,
-  /font-weight:\s*(?!300\b|500\b|normal\b|inherit\b)[\w-]+/g,
-  /fontWeight:[^,}]*?(?:\b(?!300\b|500\b)\d{3}\b|['"](?:bold|bolder|lighter)['"])/g,
+  /font-weight:\s*(?!400\b|500\b|normal\b|inherit\b)[\w-]+/g,
+  /fontWeight:[^,}]*?(?:\b(?!400\b|500\b)\d{3}\b|['"](?:bold|bolder|lighter)['"])/g,
 ];
 
 
@@ -39,11 +39,11 @@ function openingTag(text: string, start: number) {
 }
 
 describe('pesos de fonte', () => {
-  it('usa 300 e 500 na interface e reserva 400 para os itens da barra lateral', () => {
+  it('usa 400 e 500 na interface, e 700 só nos cabeçalhos das listas', () => {
     // As declarações @font-face dizem a faixa de pesos que cada arquivo da fonte atende (ex.: a Light, de 100 a 300), não
     // um peso usado na tela.
     const offenders = Object.entries(sources).flatMap(([file, text]) =>
-      text.split('\n').flatMap((line, index) => line.includes('@font-face') || (line.startsWith(":is(.sidebar-nav-item,") && line.endsWith('{ font-weight: 400; }')) ? [] :
+      text.split('\n').flatMap((line, index) => line.includes('@font-face') || (line.startsWith(":is(.sidebar-nav-item,") && line.endsWith('{ font-weight: 400; }')) || (line.startsWith(":is([data-slot='table-head'],") && line.endsWith('font-size: 11px; font-weight: 700; }')) ? [] :
         FORBIDDEN.flatMap((pattern) => [...line.matchAll(pattern)]
           .map((m) => `${file}:${index + 1} ${m[0]}`)),
       ),

@@ -17,7 +17,7 @@ export async function buildXlsx(sheetName: string, columns: XlsxColumn[], rows: 
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Orvya';
   const ws = wb.addWorksheet(sheetName.slice(0, 31));
-  // Ubuntu, a fonte da identidade, também nas planilhas (onde não estiver instalada, o Excel usa a padrão).
+  // Noto Sans, a fonte da identidade, também nas planilhas (onde não estiver instalada, o Excel usa a padrão).
   ws.columns = columns.map((c) => ({ header: c.header, key: c.key, width: c.width ?? 22, style: { font: { name: FONT_NAME, size: 11 } } }));
   ws.getRow(1).font = { name: FONT_NAME, size: 11, bold: true };
   for (const r of rows) {

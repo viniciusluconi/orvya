@@ -23,23 +23,23 @@ for (const width of [390, 768, 1366]) {
     // Botões de filtro no cinza claro dos botões do Astrea, sem borda, com o texto no cinza 600 (AA sobre o fundo).
     await expect(filter).toHaveCSS('background-color', await themeColor(page, '--secondary'));
     await expect(filter).toHaveCSS('color', await themeColor(page, '--secondary-foreground'));
-    await expect(filter).toHaveCSS('text-transform', 'uppercase');
+    await expect(filter).toHaveCSS('text-transform', 'none');
     for (const control of [input, select, button, filter]) await expect(control).toHaveCSS('border-radius', '8px');
     // Botão primário em Marinho no tema claro (D-31).
     await expect(button).toHaveCSS('background-color', await themeColor(page, '--button-primary'));
     await expect(button).toHaveCSS('color', await themeColor(page, '--primary-foreground'));
     await expect(page.locator('body')).toHaveCSS('color', await themeColor(page, '--foreground'));
     for (const control of [input, select, button]) await expect(control).toHaveCSS('height', '38px');
-    // Texto de 14 px nos campos e de 12 px, em caixa alta, nos botões com fundo.
+    // Texto de 14 px nos campos e nos botões com fundo, sem caixa alta.
     for (const control of [input, select]) await expect(control).toHaveCSS('font-size', '14px');
-    await expect(button).toHaveCSS('font-size', '12px');
+    await expect(button).toHaveCSS('font-size', '14px');
     await expect(page.getByRole('button', { name: 'Contratar', exact: true })).toHaveCSS('height', '38px');
     await expect(page.locator('[data-slot="field-label"]').first()).toHaveCSS('font-size', '14px');
     await expect(page.getByRole('heading', { name: 'Botões', exact: true })).toHaveCSS('font-size', '16px');
     await expect(page.locator('[data-slot="card-content"]').first()).toHaveCSS('font-size', '14px');
     await expect(page.getByRole('tab', { name: 'Resumo', exact: true })).toHaveCSS('font-size', '15px');
     await expect(page.locator('[data-slot="table"]').first()).toHaveCSS('font-size', '14px');
-    await expect(page.locator('html')).toHaveCSS('font-family', /^"?Ubuntu"?, -apple-system, BlinkMacSystemFont, system-ui, sans-serif$/);
+    await expect(page.locator('html')).toHaveCSS('font-family', /^"?Noto Sans"?, -apple-system, BlinkMacSystemFont, system-ui, sans-serif$/);
     await expect(page.locator('html')).toHaveCSS('font-weight', '300');
     await expect(page.getByRole('heading', { name: 'Botões', exact: true })).toHaveCSS('font-weight', '500');
     const checkbox = page.getByRole('checkbox', { name: 'Dia inteiro', exact: true });
@@ -71,8 +71,8 @@ test('menus e filtros abrem soltos do botão, sem seta, como os dropdowns do Ast
   const filter = page.locator('.page-toolbar').getByRole('button', { name: /Filtrar/ }).first();
   const menu = page.getByRole('button', { name: 'Menu', exact: true });
   for (const trigger of [filter, menu]) {
-    // Botões que abrem menus também têm a caixa alta dos botões do Astrea, mesmo com o data-slot do gatilho do Radix.
-    await expect(trigger).toHaveCSS('text-transform', 'uppercase');
+    // Botões que abrem menus seguem a tipografia dos botões (sem caixa alta), mesmo com o data-slot do gatilho do Radix.
+    await expect(trigger).toHaveCSS('text-transform', 'none');
     await trigger.click();
     const panel = page.locator(trigger === menu ? '[data-slot="dropdown-menu-content"][data-state="open"]' : '[data-slot="popover-content"][data-state="open"]');
     // Borda fina, 8 px de raio e a sombra dos menus do Astrea, sem seta apontando para o botão.

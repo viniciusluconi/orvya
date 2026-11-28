@@ -208,12 +208,12 @@ final class MailTemplates
         return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="'.$t['subtle'].'" style="margin:20px 0;background:'.$t['subtle'].';border-radius:8px;border-collapse:separate"><tr><td style="padding:13px 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">'.$cells.'</table></td></tr></table>';
     }
 
-    /** Título de seção da mensagem em Ubuntu Light de 18 px. */
+    /** Título de seção da mensagem em Noto Sans Regular de 18 px. */
     public static function mailHeading(string $text): string
     {
         $t = self::theme();
 
-        return '<h2 style="margin:28px 0 12px;font-family:'.$t['fontHeading'].';font-size:18px;line-height:26px;font-weight:300;color:'.$t['text'].'">'.self::escapeHtml($text).'</h2>';
+        return '<h2 style="margin:28px 0 12px;font-family:'.$t['fontHeading'].';font-size:18px;line-height:26px;font-weight:400;color:'.$t['text'].'">'.self::escapeHtml($text).'</h2>';
     }
 
     /**
@@ -225,7 +225,7 @@ final class MailTemplates
     public static function mailNotification(array $n): string
     {
         $t = self::theme();
-        $html = '<p style="margin:0;font-size:15px;line-height:22px;font-weight:300;color:'.$t['text'].'">'.self::escapeHtml($n['title']).'</p>';
+        $html = '<p style="margin:0;font-size:15px;line-height:22px;font-weight:400;color:'.$t['text'].'">'.self::escapeHtml($n['title']).'</p>';
         if (! empty($n['context'])) {
             $html .= '<p style="margin:4px 0 0;font-size:14px;line-height:22px;font-weight:500;color:'.$t['text'].'">'.self::escapeHtml($n['context']).'</p>';
         }
@@ -258,7 +258,7 @@ final class MailTemplates
                 $cell .= '<p style="margin:0 0 4px;font-size:13px;line-height:20px;color:'.$t['muted'].'">'.self::escapeHtml($entry['meta']).'</p>';
             }
             if (! empty($entry['title'])) {
-                $cell .= '<p style="margin:0 0 6px;font-size:15px;line-height:22px;font-weight:300;color:'.$t['text'].'">'.self::escapeHtml($entry['title']).'</p>';
+                $cell .= '<p style="margin:0 0 6px;font-size:15px;line-height:22px;font-weight:400;color:'.$t['text'].'">'.self::escapeHtml($entry['title']).'</p>';
             }
             $cell .= $entry['html'] ?? '';
             if (! empty($entry['text'])) {
@@ -355,10 +355,9 @@ final class MailTemplates
     /**
      * Template base da identidade visual: um único layout para todos os e-mails. Cada modelo troca só os textos e o
      * botão; cabeçalho, segurança e rodapé não mudam. 600 px, HTML tabular com estilos inline (Outlook, Gmail e
-     * telas estreitas). Os clientes com suporte a fontes web podem carregar a Ubuntu hospedada no Orvya. Os demais
+     * telas estreitas). Os clientes com suporte a fontes web podem carregar a Noto Sans hospedada no Orvya (Regular no 400 e Medium no 500). Os demais
      * usam a pilha de fontes locais definida nos tokens. Mesmo desenho do
-     * app: superfícies, quadros e botão com 8 px de raio e o botão com fundo em 12 px, Medium (500), caixa alta e 0,7 px
-     * entre as letras, com 40 px de altura e 20 px de padding lateral.
+     * app: superfícies, quadros e botão com 8 px de raio e o botão com fundo em 14 px, Medium (500), sem caixa alta, com 40 px de altura e 20 px de padding lateral.
      * Imagens em PNG 2x, embutidas por Content-ID.
      *
      * 1. Cabeçalho: logo horizontal de 132 px com link para a plataforma.
@@ -388,7 +387,7 @@ final class MailTemplates
         if ($cta) {
             $url = $e(self::safeActionUrl($cta['url']));
             $radius = 'border-radius:8px';
-            $action = '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0 0"><tr><td bgcolor="'.$t['action'].'" style="background-color:'.$t['action'].';'.$radius.';mso-padding-alt:12px 20px"><a class="email-action" href="'.$url.'" style="display:inline-block;padding:12px 20px;background-color:'.$t['action'].';border:1px solid '.$t['action'].';'.$radius.';color:'.$t['actionText'].';font-family:'.$t['font'].';font-size:12px;line-height:14px;font-weight:500;letter-spacing:0.7px;text-transform:uppercase;text-decoration:none;mso-padding-alt:0"><!--[if mso]><i style="mso-font-width:180%;mso-text-raise:18pt" hidden>&emsp;</i><![endif]-->'.$e($cta['label']).'<!--[if mso]><i style="mso-font-width:180%" hidden>&emsp;&#8203;</i><![endif]--></a></td></tr></table>';
+            $action = '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0 0"><tr><td bgcolor="'.$t['action'].'" style="background-color:'.$t['action'].';'.$radius.';mso-padding-alt:12px 20px"><a class="email-action" href="'.$url.'" style="display:inline-block;padding:12px 20px;background-color:'.$t['action'].';border:1px solid '.$t['action'].';'.$radius.';color:'.$t['actionText'].';font-family:'.$t['font'].';font-size:14px;line-height:16px;font-weight:500;text-decoration:none;mso-padding-alt:0"><!--[if mso]><i style="mso-font-width:180%;mso-text-raise:18pt" hidden>&emsp;</i><![endif]-->'.$e($cta['label']).'<!--[if mso]><i style="mso-font-width:180%" hidden>&emsp;&#8203;</i><![endif]--></a></td></tr></table>';
             $access = '<p style="margin:0">Por segurança, o Orvya nunca pede sua senha por e-mail. '.$help.'</p>'."\n"
                 .'<p class="email-fallback" style="margin:8px 0 0">Se o botão não funcionar, copie e cole este endereço no navegador:<br><a href="'.$url.'" style="color:'.$t['link'].';word-break:break-all;overflow-wrap:anywhere">'.$url.'</a></p>';
         }
@@ -412,13 +411,13 @@ final class MailTemplates
         $securityCid = self::MAIL_SECURITY_CID;
         $linkRow = implode(' &nbsp;·&nbsp; ', $links);
         $moreCss = str_contains($body, 'class="email-more"') ? '<style>'.self::MORE_CSS.'</style>' : '';
-        $fontUrl = $app.'/assets/fonts/ubuntu';
+        $fontUrl = $app.'/assets/fonts/noto-sans';
         $fontCss = <<<HTML
 <!--[if !mso]><!--><style>
-@font-face{font-family:'Ubuntu';font-weight:300;font-style:normal;src:url("{$fontUrl}/ubuntu-light-latin.woff2") format("woff2")}
-@font-face{font-family:'Ubuntu';font-weight:300;font-style:italic;src:url("{$fontUrl}/ubuntu-light-italic-latin.woff2") format("woff2")}
-@font-face{font-family:'Ubuntu';font-weight:500;font-style:normal;src:url("{$fontUrl}/ubuntu-medium-latin.woff2") format("woff2")}
-@font-face{font-family:'Ubuntu';font-weight:500;font-style:italic;src:url("{$fontUrl}/ubuntu-medium-italic-latin.woff2") format("woff2")}
+@font-face{font-family:'Noto Sans';font-weight:400;font-style:normal;src:url("{$fontUrl}/noto-sans-regular-latin.woff2") format("woff2")}
+@font-face{font-family:'Noto Sans';font-weight:400;font-style:italic;src:url("{$fontUrl}/noto-sans-italic-latin.woff2") format("woff2")}
+@font-face{font-family:'Noto Sans';font-weight:500;font-style:normal;src:url("{$fontUrl}/noto-sans-medium-latin.woff2") format("woff2")}
+@font-face{font-family:'Noto Sans';font-weight:500;font-style:italic;src:url("{$fontUrl}/noto-sans-medium-italic-latin.woff2") format("woff2")}
 </style><!--<![endif]-->
 HTML;
 
@@ -427,15 +426,15 @@ HTML;
 <html lang="pt-BR" xmlns="http://www.w3.org/1999/xhtml"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>{$e($title)} — Orvya</title>
 {$fontCss}
 <style>body,table,td,a{-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%}table{border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt}img{border:0;outline:none;text-decoration:none}a{color:{$t['link']}}.email-action:hover{background-color:{$t['actionHover']}!important;border-color:{$t['actionHover']}!important;color:{$t['actionText']}!important}.email-copy p{margin:0 0 16px}.email-copy p:last-child{margin-bottom:0}.email-copy li{margin-bottom:8px}.email-copy strong{color:{$t['text']};font-weight:500}.email-copy a{color:{$t['link']};font-weight:500}@media screen and (max-width:620px){.email-outer{padding:20px 12px!important}.email-pad{padding:28px 24px!important}.email-title{font-size:24px!important;line-height:30px!important}}@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}</style>{$moreCss}</head>
-<body style="margin:0;padding:0;width:100%;background:{$t['background']};color:{$t['text']};font-family:{$t['font']};font-weight:300">
+<body style="margin:0;padding:0;width:100%;background:{$t['background']};color:{$t['text']};font-family:{$t['font']};font-weight:400">
 <div data-preheader="true" style="display:none!important;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all" aria-hidden="true">{$e($info['preheader'])}</div>
 <div role="main" aria-label="Mensagem do Orvya">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="{$t['background']}"><tr><td class="email-outer" align="center" style="padding:40px 16px">
 <!--[if mso]><table role="presentation" width="600" align="center"><tr><td><![endif]-->
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="{$t['surface']}" style="width:100%;max-width:600px;background:{$t['surface']};border-radius:8px;border-collapse:separate;border-spacing:0;overflow:hidden;font-family:{$t['font']};font-weight:300">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="{$t['surface']}" style="width:100%;max-width:600px;background:{$t['surface']};border-radius:8px;border-collapse:separate;border-spacing:0;overflow:hidden;font-family:{$t['font']};font-weight:400">
 <tr><td class="email-pad" style="padding:28px 40px"><a href="{$app}" style="display:inline-block;text-decoration:none"><img src="cid:{$logoCid}" alt="Orvya" width="132" height="38" style="display:block;width:132px;height:38px;color:{$t['brand']};font-family:{$t['fontHeading']};font-size:24px;font-weight:500"></a></td></tr>
 <tr><td class="email-pad" bgcolor="{$t['highlight']}" style="padding:40px;background:{$t['highlight']};font-family:{$t['font']}">
-<h1 class="email-title" style="margin:0;font-family:{$t['fontHeading']};font-size:28px;line-height:34px;font-weight:300;letter-spacing:-0.28px;color:{$t['highlightText']}">{$e($title)}</h1>
+<h1 class="email-title" style="margin:0;font-family:{$t['fontHeading']};font-size:28px;line-height:34px;font-weight:400;letter-spacing:-0.28px;color:{$t['highlightText']}">{$e($title)}</h1>
 <p style="margin:16px 0 0;font-size:15px;line-height:24px;color:{$t['highlightMuted']}">{$e($info['preheader'])}</p>{$action}
 </td></tr>
 <tr><td class="email-pad" style="padding:32px 40px;color:{$t['body']};font-family:{$t['font']}">

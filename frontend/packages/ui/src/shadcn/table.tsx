@@ -63,7 +63,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
 }
 
 function TableHead({ className, ...props }: React.ComponentProps<"th">) {
-  // Cabeçalho das listas do Astrea: 46 px, texto de 12 px em semibold e caixa alta, em Grafite.
+  // Cabeçalho das listas: 46 px, texto de 11 px no Bold (700, regra em styles/global.css) e caixa alta, em Grafite.
   return (
     <th
       data-slot="table-head"

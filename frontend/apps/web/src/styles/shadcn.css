@@ -1,4 +1,4 @@
-/* Preset shadcn com a tipografia Ubuntu e os ícones Font Awesome Pro Regular. */
+/* Preset shadcn com a tipografia Noto Sans e os ícones Font Awesome 4.7. */
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/preflight.css' layer(base);
@@ -6,7 +6,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@orvya/tokens/identity.css";
-@import "./fonts/ubuntu.css";
+@import "./fonts/noto-sans.css";
 
 @import "../../../../packages/ui/icons.css" layer(components);
 @import "../../../../packages/ui/illustrations.css" layer(components);
@@ -22,7 +22,7 @@
  * 950), verde, âmbar e vermelho dos status. Os azuis (blue, sky, cyan) seguem a escala primária no bloco inline.
  */
 @theme {
-  --font-weight-normal: 300;
+  --font-weight-normal: 400;
   --font-weight-semibold: 500;
   --color-neutral-50: var(--identity-neutral-50);
   --color-neutral-100: var(--identity-neutral-100);
@@ -525,7 +525,7 @@
     font-weight: 500;
   }
   :where(legend) {
-    font-weight: 300;
+    font-weight: 400;
   }
   /* Títulos e destaques (classe font-heading), com o espaçamento de -1% da escala tipográfica da marca. */
   :where(.font-heading) {
