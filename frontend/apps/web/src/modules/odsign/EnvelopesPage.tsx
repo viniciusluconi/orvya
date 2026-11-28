@@ -164,7 +164,7 @@ export default function EnvelopesPage() {
   return (
     <>
       <PageHeader
-        title={<span className="inline-flex items-center gap-2"><Icon name="file-signature" size="lg" />Assinaturas eletrônicas</span>}
+        title="Assinaturas eletrônicas"
         actions={
           <>
             {/* Só ícone, como os botões do cabeçalho do app (IconButton padrão: redondo, sem fundo e com o fundo de

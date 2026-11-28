@@ -7,9 +7,10 @@ import { TabContent, useActiveItemInView, type TabItem, type TabLinkRenderer } f
  * Navegação secundária: coluna de seções à esquerda do conteúdo, separada por um divisor vertical.
  * Abaixo de `lg` (1024 px: celular e tablet) vira uma faixa horizontal rolável acima do conteúdo, para a coluna de 255 px
  * não apertar o conteúdo no tablet. Com `renderLink`, os itens são links de rota.
- * Itens com `group` ganham o rótulo do grupo antes do primeiro deles (só na coluna). Cada item mostra o mesmo conteúdo
- * das abas (`TabContent`: ícone, rótulo, contador e situação), também quando é link (`content`). Na faixa do celular, o
- * item atual fica à vista.
+ * Itens com `group` ganham o rótulo do grupo antes do primeiro deles (só na coluna). Cada item tem o desenho do item do
+ * menu principal (40 px de altura, mesmo padding, fundo e barra azul do item atual), mas sem ícone (desde 28/11/2026): só
+ * rótulo, contador e situação (`TabContent` sem `icon`), também quando é link (`content`). Na faixa do celular, o item
+ * atual fica à vista.
  */
 export function SecondarySidebar<K extends string>({
   items,
@@ -39,8 +40,8 @@ export function SecondarySidebar<K extends string>({
       >
         {items.filter((item) => !item.hidden).map((item, index, visible) => {
           const active = item.key === value;
-          const itemClass = cn(sidebarNavigationItemClass, 'shrink-0 no-underline max-lg:w-auto');
-          const content = <TabContent item={item} sidebar />;
+          const itemClass = cn(sidebarNavigationItemClass, 'h-10 shrink-0 no-underline max-lg:w-auto');
+          const content = <TabContent item={{ ...item, icon: undefined }} sidebar />;
           const group = item.group && item.group !== visible[index - 1]?.group
             ? <SidebarGroupLabel className="hidden px-3 text-muted-foreground lg:flex">{item.group}</SidebarGroupLabel>
             : null;

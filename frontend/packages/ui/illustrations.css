@@ -14,7 +14,9 @@
   --ill-line: var(--border);
   --ill-text: var(--muted-foreground);
   --ill-primary: var(--primary);
-  --ill-deep: var(--primary-hover);
+  /* Desde 28/11/2026 o azul "escuro" das cenas também é o azul primário do app: a cor principal de todas as ilustrações
+     é uma só (antes, o primary-700, #0058AA). */
+  --ill-deep: var(--primary);
   --ill-accent: var(--identity-sky);
   --ill-navy: var(--foreground);
   /* Tinta dos detalhes sobre Céu e sobre o azul de destaque: Marinho nos dois temas. */
@@ -22,7 +24,7 @@
 }
 
 .dark .ill-art {
-  --ill-deep: var(--identity-primary-400);
+  --ill-deep: var(--primary);
   --ill-accent: var(--primary-hover);
 }
 

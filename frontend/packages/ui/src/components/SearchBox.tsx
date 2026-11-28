@@ -94,7 +94,9 @@ export function SearchBox({
     <div data-slot="search-box" className={cn('h-(--control-h-md) w-(--size-search-box-w) max-w-full flex-none', className)}>
       {/* Sem fundo em nenhum estado (repouso, hover e foco): só a borda, em cinza claro, marca a barra. */}
       <InputGroup className="border-search-border bg-transparent dark:bg-transparent">
-        <InputGroupAddon>
+        {/* Espaços iguais em todas as buscas (páginas, cabeçalho e Área de trabalho, desde 28/11/2026): 12 px da borda até
+            a lupa e 10 px (o padding do campo) da lupa até o texto. */}
+        <InputGroupAddon className="pl-3">
           <Search className="size-(--icon-md)!" aria-hidden />
         </InputGroupAddon>
         <InputGroupInput

@@ -50,8 +50,11 @@ const typeTint = 'border-l-[3px] border-l-[var(--type-color)] bg-[color-mix(in_s
 /** Hover das atividades: mantém o fundo da cor do tipo, um pouco mais escuro. */
 const chipHover = 'hover:brightness-[0.97] hover:bg-[color-mix(in_srgb,var(--type-color)_15%,var(--background))] hover:text-foreground dark:hover:bg-muted/50';
 const chipEv = cn('block h-auto w-full justify-start overflow-hidden rounded-sm px-2 py-0.5 text-left text-xs text-ellipsis whitespace-nowrap text-foreground md:text-sm', chipHover, typeTint);
-/** Atividade no mês e no "Dia todo" do dia e da semana: pílula sem a faixa lateral, com texto menor. */
-const chipPill = cn(chipEv, 'flex items-center gap-1 rounded-full border-l-0 py-1 text-[13px] md:text-[13px]');
+/**
+ * Atividade no mês e no "Dia todo" do dia e da semana: etiqueta de cantos levemente arredondados (6 px, desde 28/11/2026;
+ * antes, pílula), sem a faixa lateral, com texto menor.
+ */
+const chipPill = cn(chipEv, 'flex items-center gap-1 rounded-md border-l-0 py-1 text-[13px] md:text-[13px]');
 const strike = 'text-muted-foreground line-through';
 /** Concluída/cancelada aparece só riscada na grade: o texto oculto leva a situação ao nome acessível. */
 const statusNote = (a: { status: keyof typeof ACTIVITY_STATUS_LABEL }) => a.status !== 'OPEN' ? <span className="sr-only">{` (${ACTIVITY_STATUS_LABEL[a.status]})`}</span> : null;
@@ -461,7 +464,7 @@ function TimeGrid({ days, byDay, onOpen, onReschedule, onCreate }: { days: strin
         {days.map((d) => {
           const allDay = (byDay.get(d) ?? []).filter(a => !isTimed(a));
           return (
-            <div key={d} className="flex min-h-11 min-w-0 flex-1 flex-col gap-0.5 border-l border-border p-1" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const x = drag.current; drag.current = null; if (x && !isTimed(x.a)) onReschedule(x.a, { dueDate: d }); }}>
+            <div key={d} className="flex min-h-11 min-w-0 flex-1 flex-col gap-1 border-l border-border p-1" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const x = drag.current; drag.current = null; if (x && !isTimed(x.a)) onReschedule(x.a, { dueDate: d }); }}>
               {allDay.slice(0, 4).map((a) => (
                 <Tooltip key={a.id} content={`${ACTIVITY_TYPE_LABEL[a.type]}: ${a.title}`}><ShadButton
                   variant={null}
@@ -521,7 +524,7 @@ function TimeGrid({ days, byDay, onOpen, onReschedule, onCreate }: { days: strin
                     drag.current = { a: p.a, offsetMin: ((e.clientY - rect.top) / HOUR_PX) * 60 };
                   }}
                   onClick={() => onOpen(p.a.id)}
-                  className={cn("absolute z-[1] flex flex-col items-stretch justify-start overflow-hidden text-left whitespace-normal hover:z-[3] focus-visible:z-[3]", chipHover, typeTint, 'rounded-2xl border-l-0 px-3 py-1 text-[13px] text-foreground', p.a.status !== 'OPEN' && strike)}
+                  className={cn("absolute z-[1] flex flex-col items-stretch justify-start overflow-hidden text-left whitespace-normal hover:z-[3] focus-visible:z-[3]", chipHover, typeTint, 'rounded-md border-l-0 px-3 py-1 text-[13px] text-foreground', p.a.status !== 'OPEN' && strike)}
                   style={{ top: p.top, height: p.height, left: `calc(${(p.col / p.cols) * 100}% + 2px)`, width: `calc(${100 / p.cols}% - 4px)`, ['--type-color' as string]: TYPE_COLOR[p.a.type] } as CSSProperties}
                 >
                   <span className="flex w-full min-w-0 items-center gap-1 whitespace-nowrap">
@@ -572,7 +575,7 @@ function MonthGrid({ date, byDay, onOpen, onDay, onReschedule }: { date: string;
         return (
           <div
             key={d}
-            className={cn('flex h-48 min-w-0 flex-col gap-0.5 overflow-hidden border-r border-b border-border p-1 max-sm:h-auto max-sm:min-h-16 max-sm:items-center [&:nth-child(7n)]:border-r-0 [&:nth-last-child(-n+7)]:border-b-0', d.slice(0, 7) !== month && 'bg-muted/40')}
+            className={cn('flex h-48 min-w-0 flex-col gap-1 overflow-hidden border-r border-b border-border p-1 max-sm:h-auto max-sm:min-h-16 max-sm:items-center [&:nth-child(7n)]:border-r-0 [&:nth-last-child(-n+7)]:border-b-0', d.slice(0, 7) !== month && 'bg-muted/40')}
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => {
               e.preventDefault();
@@ -605,7 +608,7 @@ function MonthGrid({ date, byDay, onOpen, onDay, onReschedule }: { date: string;
                 variant={null}
                 draggable={canMove(a)}
                 onDragStart={() => (drag.current = a)}
-                className={cn(chipPill, 'h-7 shrink-0 max-sm:hidden', a.status !== 'OPEN' && strike)}
+                className={cn(chipPill, 'h-6.5 shrink-0 max-sm:hidden', a.status !== 'OPEN' && strike)}
                 style={{ ['--type-color' as string]: TYPE_COLOR[a.type] } as CSSProperties}
                 onClick={() => onOpen(a.id)}
               >

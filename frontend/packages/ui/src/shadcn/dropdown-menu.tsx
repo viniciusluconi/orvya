@@ -80,7 +80,7 @@ function DropdownMenuItem({
       data-inset={inset}
       data-variant={variant}
       className={cn(
-        "group/dropdown-menu-item relative flex min-h-[30px] cursor-pointer items-center gap-1.5 whitespace-nowrap max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere] rounded-none px-2.5 py-[5px] text-left text-sm leading-5 outline-hidden select-none focus:bg-muted focus:text-primary-text not-data-[variant=destructive]:focus:**:text-primary-text data-inset:pl-8 data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-muted data-[variant=destructive]:focus:text-destructive data-disabled:pointer-events-none data-disabled:opacity-50 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4 data-[variant=destructive]:*:[:is(svg,[data-symbol])]:text-destructive",
+        "group/dropdown-menu-item relative flex min-h-[30px] cursor-pointer items-center gap-1.5 whitespace-nowrap max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere] rounded-none px-2.5 py-[5px] text-left text-sm leading-5 outline-hidden select-none focus:bg-muted focus:text-primary-text not-data-[variant=destructive]:focus:**:text-primary-text data-inset:pl-8 data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-muted data-[variant=destructive]:focus:text-destructive data-disabled:pointer-events-none data-disabled:opacity-50 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-3 data-[variant=destructive]:*:[:is(svg,[data-symbol])]:text-destructive",
         className
       )}
       {...props}
@@ -102,7 +102,7 @@ function DropdownMenuCheckboxItem({
       data-slot="dropdown-menu-checkbox-item"
       data-inset={inset}
       className={cn(
-        "relative flex min-h-[30px] cursor-pointer items-center gap-1.5 whitespace-nowrap max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere] rounded-none py-[5px] pr-8 pl-2.5 text-sm leading-5 outline-hidden select-none focus:bg-muted focus:text-primary-text focus:**:text-primary-text data-inset:pl-8 data-disabled:pointer-events-none data-disabled:opacity-50 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4",
+        "relative flex min-h-[30px] cursor-pointer items-center gap-1.5 whitespace-nowrap max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere] rounded-none py-[5px] pr-8 pl-2.5 text-sm leading-5 outline-hidden select-none focus:bg-muted focus:text-primary-text focus:**:text-primary-text data-inset:pl-8 data-disabled:pointer-events-none data-disabled:opacity-50 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-3",
         className
       )}
       checked={checked}
@@ -145,7 +145,7 @@ function DropdownMenuRadioItem({
       data-slot="dropdown-menu-radio-item"
       data-inset={inset}
       className={cn(
-        "relative flex min-h-[30px] cursor-pointer items-center gap-1.5 whitespace-nowrap max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere] rounded-none py-[5px] pr-8 pl-2.5 text-sm leading-5 outline-hidden select-none focus:bg-muted focus:text-primary-text focus:**:text-primary-text data-inset:pl-8 data-disabled:pointer-events-none data-disabled:opacity-50 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4",
+        "relative flex min-h-[30px] cursor-pointer items-center gap-1.5 whitespace-nowrap max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere] rounded-none py-[5px] pr-8 pl-2.5 text-sm leading-5 outline-hidden select-none focus:bg-muted focus:text-primary-text focus:**:text-primary-text data-inset:pl-8 data-disabled:pointer-events-none data-disabled:opacity-50 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-3",
         className
       )}
       {...props}
@@ -231,7 +231,7 @@ function DropdownMenuSubTrigger({
       data-slot="dropdown-menu-sub-trigger"
       data-inset={inset}
       className={cn(
-        "flex min-h-[30px] cursor-pointer items-center gap-1.5 whitespace-nowrap max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere] rounded-none px-2.5 py-[5px] text-left text-sm leading-5 outline-hidden select-none focus:bg-muted focus:text-primary-text not-data-[variant=destructive]:focus:**:text-primary-text data-inset:pl-8 data-open:bg-muted data-open:text-primary-text [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4",
+        "flex min-h-[30px] cursor-pointer items-center gap-1.5 whitespace-nowrap max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere] rounded-none px-2.5 py-[5px] text-left text-sm leading-5 outline-hidden select-none focus:bg-muted focus:text-primary-text not-data-[variant=destructive]:focus:**:text-primary-text data-inset:pl-8 data-open:bg-muted data-open:text-primary-text [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-3",
         className
       )}
       {...props}

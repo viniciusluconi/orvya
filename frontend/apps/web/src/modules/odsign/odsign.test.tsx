@@ -116,9 +116,9 @@ describe('ODSign › Envelopes', () => {
       throw new Error(path);
     });
     const router = renderAt('/app/odsign', [{ path: '/app/odsign', element: <EnvelopesPage /> }]);
-    // O título é o do item do menu; a página abre sempre em todos os envelopes, sem o menu de pastas nem recorte de data.
+    // O título é o do item do menu, só em texto; a página abre sempre em todos os envelopes, sem o menu de pastas nem recorte de data.
     const heading = await screen.findByRole('heading', { level: 1, name: 'Assinaturas eletrônicas' });
-    expect(heading.querySelector('[data-icon="file-signature"] svg path')).toBeTruthy();
+    expect(heading.querySelector('[data-icon]')).toBeNull();
     const table = await screen.findByRole('table', { name: 'Envelopes' });
     expect(screen.queryByRole('navigation', { name: 'Pastas de envelopes' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Filtrar' })).toBeTruthy();

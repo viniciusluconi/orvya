@@ -189,6 +189,8 @@ function NativeSelect({ className, size = 'sm', ref, children, leadingIcon, onCr
       <IconButton
         type="button"
         data-native-select-create=""
+        // O "+" do cadastro ao lado do campo fica no azul primário (desde 28/11/2026).
+        className="text-primary! hover:text-primary!"
         label={creating ? 'Cadastrando…' : createLabel}
         disabled={props.disabled || creating}
         onClick={() => void create()}

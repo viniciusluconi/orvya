@@ -181,11 +181,11 @@ function MovementText({
   return (
     <>
       {parsed.title && (
-        <p className="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm font-normal">
-          {kind && <Badge tone={kind.tone}>{kind.label}</Badge>}
-          <span className="min-w-0">
-            <Highlight text={parsed.title} term={term} />
-          </span>
+        // O selo do tipo (prazo, intimação…) vem no fim do título, no fluxo do texto: acompanha a última linha quando o
+        // título quebra (desde 28/11/2026; antes ficava antes do título).
+        <p className="m-0 text-sm font-normal [overflow-wrap:anywhere]">
+          <Highlight text={parsed.title} term={term} />
+          {kind && <Badge tone={kind.tone} className="ml-2 align-middle">{kind.label}</Badge>}
         </p>
       )}
       {parsed.body && (

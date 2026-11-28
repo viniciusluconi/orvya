@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Badge, Select } from '@orvya/ui';
 import { chargeEnvironmentLabel, chargeProviderLabel, type ChargeGroup } from '@orvya/shared';
 import { todayIso } from '@/lib/format';
@@ -8,10 +8,10 @@ import { ChargesList, EMPTY_LIST_FILTERS, type ListFilters } from './ChargesList
 import { ChargesSummary, SummaryControls, type SummaryFilters } from './ChargesSummary';
 
 /**
- * Cobranças: conta, exibição e período numa linha só, a situação das cobranças (bloco 1) e a listagem com ações
- * (bloco 2) da conta credenciada.
+ * Cobranças: conta, exibição e período à esquerda e a ação principal (`action`, "Adicionar cobrança") à direita numa linha
+ * só (desde 28/11/2026), a situação das cobranças (bloco 1) e a listagem com ações (bloco 2) da conta credenciada.
  */
-export default function ChargesTab({ accounts, creating, onCreatingChange }: { accounts: Account[]; creating: boolean; onCreatingChange: (creating: boolean) => void }) {
+export default function ChargesTab({ accounts, creating, onCreatingChange, action }: { accounts: Account[]; creating: boolean; onCreatingChange: (creating: boolean) => void; action?: ReactNode }) {
   const [accountId, setAccountId] = useState(() => (accounts.find((a) => a.isDefault) ?? accounts[0]).id);
   const [summary, setSummary] = useState<SummaryFilters>({ period: 'this-month', chart: false });
   const [list, setList] = useState<ListFilters>(EMPTY_LIST_FILTERS);
@@ -32,9 +32,8 @@ export default function ChargesTab({ accounts, creating, onCreatingChange }: { a
           {account.chargeEnvironment && account.chargeEnvironment !== 'PRODUCTION' && (
             <Badge tone="warning">{chargeEnvironmentLabel(account.chargeProvider, account.chargeEnvironment)} — cobranças sem valor real</Badge>
           )}
-          <div className="ml-auto">
-            <SummaryControls filters={summary} onFilters={setSummary} />
-          </div>
+          <SummaryControls filters={summary} onFilters={setSummary} />
+          {action && <div className="ml-auto">{action}</div>}
         </div>
         <ChargesSummary accountId={account.id} range={periodRange(summary.period, todayIso())} chart={summary.chart} onOpenGroup={openGroup} />
       </section>

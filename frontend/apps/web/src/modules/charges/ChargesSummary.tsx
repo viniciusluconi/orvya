@@ -16,7 +16,7 @@ export interface SummaryFilters {
   chart: boolean;
 }
 
-/** Exibição (indicadores ou gráfico) e período da situação das cobranças, na linha da escolha da conta (ChargesTab). */
+/** Exibição (indicadores ou gráfico) e período da situação das cobranças, à esquerda na linha da conta (ChargesTab). */
 export function SummaryControls({ filters, onFilters }: { filters: SummaryFilters; onFilters: (f: SummaryFilters) => void }) {
   return (
     <div className="flex flex-wrap items-center gap-3">
@@ -27,7 +27,7 @@ export function SummaryControls({ filters, onFilters }: { filters: SummaryFilter
         options={[{ value: 'kpis', label: 'Indicadores' }, { value: 'chart', label: 'Gráfico' }]}
       />
       <Dropdown
-        align="end"
+        align="start"
         trigger={(p) => (
           <Button variant="outline" icon={<Icon name="calendar" />} iconRight={<Icon name="angle-down" />} aria-label={`Período: ${PERIOD_LABEL[filters.period]}`} {...p}>
             {PERIOD_LABEL[filters.period]}

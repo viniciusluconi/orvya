@@ -28,14 +28,19 @@ export default function ChargesPage() {
     );
   return (
     <>
-      <PageHeader title="Cobranças" actions={credentialed.length > 0 && <AddActionButton text="Adicionar cobrança" disabled={perms.readOnly || accounts.isError || accounts.isFetching} onClick={() => setCreating(true)} />} />
+      <PageHeader title="Cobranças" />
       <Suspense fallback={<PageLoading />}>
         {accounts.isError ? (
           <ErrorCard title="Não foi possível consultar as contas de cobrança." error={accounts.error} onRetry={() => accounts.refetch()} />
         ) : accounts.isLoading ? (
           <PageLoading />
         ) : credentialed.length ? (
-          <ChargesTab accounts={credentialed} creating={creating} onCreatingChange={setCreating} />
+          <ChargesTab
+            accounts={credentialed}
+            creating={creating}
+            onCreatingChange={setCreating}
+            action={<AddActionButton text="Adicionar cobrança" disabled={perms.readOnly || accounts.isFetching} onClick={() => setCreating(true)} />}
+          />
         ) : (
           <EmptyState
             illustration="charges"
