@@ -383,7 +383,7 @@ export function ChargesList({ accountId, filters, onFilters, creating, setCreati
                 label={r.editable ? 'Editar cobrança' : r.origin ? 'Edite pelo lançamento ou fatura de origem' : 'Somente cobranças em aberto podem ser editadas'}
                 variant="ghost" size="icon-sm" disabled={!r.editable} onClick={() => setEditing(r)}
               >
-                <Icon name="pen-to-square" />
+                <Icon name="edit" />
               </IconButton>
               <IconButton label={r.printable ? 'Imprimir boleto' : 'Boleto indisponível'} variant="ghost" size="icon-sm" disabled={!r.printable} onClick={() => boletos([r], 'print')}>
                 <Icon name="print" />

@@ -112,7 +112,7 @@ export default function StyleguidePage() {
         </div>
       </Card>
 
-      <Card title="Ícones — Font Awesome Pro Regular">
+      <Card title="Ícones — Font Awesome 4.7">
         <div className="row" role="list" aria-label="Exemplos de ícones">
           {ICONS.map((name) => (
             <Tooltip key={name} content={name}><span role="listitem" tabIndex={0}><Icon name={name} /></span></Tooltip>

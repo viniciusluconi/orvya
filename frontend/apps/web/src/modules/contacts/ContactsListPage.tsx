@@ -232,7 +232,7 @@ export default function ContactsListPage() {
               width: 64,
               render: (r) => (
                 <Tooltip content={`${r.kind === 'PERSON' ? 'Pessoa física' : 'Pessoa jurídica'} · ${r.isClient ? 'Cliente' : 'Contato'}`}><span className="inline-flex">
-                  <EntityIcon size="sm" active={r.isClient}>{r.kind === 'PERSON' ? <Icon name="user" /> : <Icon name="building" />}</EntityIcon>
+                  <EntityIcon size="sm" active={r.isClient}>{r.kind === 'PERSON' ? <Icon name="user" className="size-3!" /> : <Icon name="building" className="size-3!" />}</EntityIcon>
                   <span className="sr-only">{r.kind === 'PERSON' ? 'Pessoa física' : 'Pessoa jurídica'}, {r.isClient ? 'cliente' : 'contato'}</span>
                 </span></Tooltip>
               ),
@@ -257,7 +257,7 @@ export default function ContactsListPage() {
                 <Icon name="bell" className={r.notificationsCount ? 'text-primary-text' : undefined} />
               </IconButton>
               <IconButton disabled={perms.readOnly || !r.canEdit} label="Editar" variant="ghost" onClick={() => navigate(`/app/contacts/${r.id}/edit`)} size="icon-sm">
-                <Icon name="pen-to-square" />
+                <Icon name="edit" />
               </IconButton>
               <IconButton disabled={perms.readOnly || !r.canDelete} label="Excluir" variant="ghost" onClick={() => remove(r)} size="icon-sm">
                 <Icon name="trash-alt" />

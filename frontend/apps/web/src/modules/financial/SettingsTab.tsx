@@ -122,7 +122,7 @@ function Categories() {
         actionsVisibility="always"
         actions={(c) => (
           <>
-            <IconButton label="Editar" variant="ghost" onClick={() => setEditing(c)} size="icon-sm"><Icon name="pen-to-square" /></IconButton>
+            <IconButton label="Editar" variant="ghost" onClick={() => setEditing(c)} size="icon-sm"><Icon name="edit" /></IconButton>
             {!c.isSystem && (
               <IconButton label="Excluir" variant="ghost" onClick={async () => (await confirm({ title: `Excluir a categoria "${c.name}"?`, message: 'Categorias com lançamentos não podem ser excluídas; desative-as.', danger: true, confirmLabel: 'Excluir' })) && remove.mutate(c.id)} size="icon-sm">
                 <Icon name="trash-alt" />
@@ -224,7 +224,7 @@ function CostCenters() {
         actionsVisibility="always"
         actions={(c) => (
           <>
-            <IconButton label="Editar" variant="ghost" onClick={() => setEditing(c)} size="icon-sm"><Icon name="pen-to-square" /></IconButton>
+            <IconButton label="Editar" variant="ghost" onClick={() => setEditing(c)} size="icon-sm"><Icon name="edit" /></IconButton>
             <IconButton label="Excluir" variant="ghost" onClick={async () => (await confirm({ title: `Excluir o centro de custo "${c.name}"?`, danger: true, confirmLabel: 'Excluir' })) && remove.mutate(c.id)} size="icon-sm"><Icon name="trash-alt" /></IconButton>
           </>
         )}
@@ -328,7 +328,7 @@ function Accounts() {
         actionsVisibility="always"
         actions={(a) => (
           <>
-            <IconButton label="Editar" variant="ghost" onClick={() => setEditing(a)} size="icon-sm"><Icon name="pen-to-square" /></IconButton>
+            <IconButton label="Editar" variant="ghost" onClick={() => setEditing(a)} size="icon-sm"><Icon name="edit" /></IconButton>
             {!a.isDefault && (
               <IconButton label="Excluir" variant="ghost" onClick={async () => (await confirm({ title: `Excluir a conta "${a.name}"?`, message: 'Contas com lançamentos não podem ser excluídas; desative-as.', danger: true, confirmLabel: 'Excluir' })) && remove.mutate(a.id)} size="icon-sm">
                 <Icon name="trash-alt" />

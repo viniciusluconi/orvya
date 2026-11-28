@@ -70,7 +70,7 @@ describe('chat de suporte no app', () => {
     const button = await screen.findByRole('button', { name: 'Abrir o chat de suporte' });
     // Só o ícone, sem texto.
     expect(button.textContent).toBe('');
-    expect(button.querySelector('[data-icon="message-dots"]')).toBeTruthy();
+    expect(button.querySelector('[data-launcher-icon="chat"] svg path')).toBeTruthy();
     expect(button.getAttribute('aria-expanded')).toBe('false');
     const panel = await openPanel();
     expect(button.getAttribute('aria-expanded')).toBe('true');

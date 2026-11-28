@@ -9,7 +9,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNod
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BellIcon, BookOpen, BriefcaseIcon, CheckIcon, ChevronDownIcon,
-  CreditCardIcon, SearchIcon, LifeBuoyIcon, LockIcon, LogOutIcon,
+  CreditCardIcon, SearchIcon, SupportIcon, LockIcon, LogOutIcon,
   MessageSquareTextIcon, ShieldIcon, UserIcon,
 } from '@orvya/ui/icons';
 import { Banner, Button, COMPACT_HEADER_LOGO_WIDTH, CORNER_COUNTER, Counter, Icon, IconButton, HEADER_LOGO_OFFSET, Logo, LogoSymbol, PageLoading, draftRegistry, useConfirm, useToast } from '@orvya/ui';
@@ -158,7 +158,7 @@ function MainNavigation() {
     const view = child ? new URLSearchParams(search).get('view') : null;
     return !view || view === (new URLSearchParams(loc.search).get('view') ?? 'week');
   };
-  // Itens do menu principal com 40 px de altura, abertos ou recuados (o submenu das configurações segue com 38 px), e os
+  // Itens do menu principal com 40 px de altura, abertos ou recuados (o menu secundário usa o mesmo item, sem ícone), e os
   // rótulos em 15 px (desde 26/11/2026; os subitens seguem em 14 px).
   const navItemClass = cn(sidebarNavigationItemClass, 'h-10');
   const renderGroup = (i: NavItem) => {
@@ -343,7 +343,7 @@ function Header() {
             <DropdownMenuItem onSelect={() => navigate('/app/profile')}><UserIcon />Meu perfil</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => navigate('/app/profile/security')}><LockIcon />Segurança</DropdownMenuItem>
             {perms.can('plan.manage') && <DropdownMenuItem onSelect={() => navigate('/app/plan')}><CreditCardIcon />Plano de uso</DropdownMenuItem>}
-            <DropdownMenuItem onSelect={() => navigate('/app/support')}><LifeBuoyIcon />Suporte</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => navigate('/app/support')}><SupportIcon />Suporte</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => window.open(siteUrl('/ajuda'), '_blank', 'noopener,noreferrer')}><BookOpen />Central de ajuda</DropdownMenuItem>
             {me.user.platformRole !== 'NONE' && !me.impersonation && <DropdownMenuItem onSelect={() => navigate('/superadmin')}><ShieldIcon />Painel Super Admin</DropdownMenuItem>}
             {me.memberships.length > 1 && (

@@ -72,7 +72,7 @@ export function DocumentList({ memberName, onOpen, onDownload = onOpen, onEdit, 
             </IconButton>
             {canManage(d) && (
               <>
-                {onEdit && <IconButton label="Editar" variant="ghost" onClick={() => { void onEdit(d); }} size="icon-sm"><Icon name="pen-to-square" /></IconButton>}
+                {onEdit && <IconButton label="Editar" variant="ghost" onClick={() => { void onEdit(d); }} size="icon-sm"><Icon name="edit" /></IconButton>}
                 {onDelete && <IconButton label="Excluir" variant="ghost" onClick={() => { void onDelete(d); }} size="icon-sm"><Icon name="trash-alt" /></IconButton>}
               </>
             )}

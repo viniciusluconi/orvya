@@ -69,7 +69,7 @@ export default function TeamsTab() {
         actions={(r) => (
           <>
             <IconButton label="Editar equipe" variant="ghost" onClick={() => setModal(r)} size="icon-sm">
-              <Icon name="pen-to-square" />
+              <Icon name="edit" />
             </IconButton>
             <IconButton
               label="Excluir equipe"

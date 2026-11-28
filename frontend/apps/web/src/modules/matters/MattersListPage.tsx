@@ -59,8 +59,9 @@ import { filterChips, titleCell } from './styles';
 
 import { AddActionButton } from '@/components/AddButton';
 /** Atalhos de período no filtro: pílulas que ficam destacadas quando selecionadas. */
+/** Períodos rápidos, "Definir" e "Limpar" num só formato compacto: 26 px de altura, mesmo texto e mesmo padding. */
 const presetToggle =
-  'h-auto min-h-(--control-h-sm) rounded-control-md border-border bg-border px-3 py-0.5 font-normal text-foreground shadow-none hover:bg-border ' +
+  'h-6.5 min-h-0 min-w-0 rounded-control-sm border border-border bg-border px-2.5 py-0 text-foreground shadow-none hover:bg-border hover:text-foreground ' +
   'data-[state=on]:border-primary data-[state=on]:bg-primary-action data-[state=on]:text-primary-foreground data-[state=on]:hover:bg-primary-action';
 const filterGrid = 'grid grid-cols-[minmax(0,200px)_minmax(0,1fr)] items-start gap-3 max-md:grid-cols-1';
 
@@ -194,9 +195,9 @@ function AdvancedFilters({
                 </Toggle>
                 {(lm.from || lm.to) && (
                   <Button
-                    variant="outline"
-                    size="sm"
-                    className=""
+                    variant="ghost"
+                    size="xs"
+                    className={presetToggle}
                     onClick={() => {
                       setPreset('');
                       setF({
@@ -500,6 +501,7 @@ export default function MattersListPage() {
                 {m.cnjNumber && (
                   <CopyButton
                     iconOnly
+                    icon="clone"
                     size="inline"
                     text={formatCnj(m.cnjNumber)}
                     label="Copiar número do processo"

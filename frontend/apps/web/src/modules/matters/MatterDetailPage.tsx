@@ -395,6 +395,7 @@ export default function MatterDetailPage() {
                   <span className="tabular-nums">{m.cnjFormatted}</span>
                   <CopyButton
                     iconOnly
+                    icon="clone"
                     text={m.cnjFormatted}
                     label="Copiar número CNJ"
                     message="Número CNJ copiado."

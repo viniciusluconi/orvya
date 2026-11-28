@@ -95,7 +95,7 @@ export default function TaskListsPage() {
                     </>
                   )}
                   <RowActionButton disabled={action.isPending} label="Renomear" variant="ghost" onClick={() => setEditing({ id: l.id, name: l.name })} size="icon-sm">
-                    <Icon name="pen-to-square" />
+                    <Icon name="edit" />
                   </RowActionButton>
                   {!l.isDefault && (
                     <RowActionButton

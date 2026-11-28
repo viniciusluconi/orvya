@@ -5,6 +5,7 @@ import { SUPPORT_CHAT_PANEL_ID, callName, knownPhone } from './chat';
 import { CORNER_COUNTER, Counter, Icon } from '@orvya/ui';
 import { useSupportChat } from './useSupportChat';
 import './supportChat.css';
+import { ChatBubbleIcon } from './ChatBubbleIcon';
 
 const loadPanel = () => import('./SupportChatPanel');
 const SupportChatPanel = lazy(loadPanel);
@@ -80,7 +81,7 @@ export default function SupportChatHost() {
           open && 'max-[520px]:hidden',
         )}
       >
-        <span aria-hidden data-launcher-icon="chat" className="support-chat-launcher-icon"><Icon name="message-dots" size="lg" /></span>
+        <span aria-hidden data-launcher-icon="chat" className="support-chat-launcher-icon"><ChatBubbleIcon className="size-7" /></span>
         <span aria-hidden data-launcher-icon="close" className="support-chat-launcher-icon"><Icon name="angle-down" size="lg" /></span>
         {!open && unread > 0 && (
           // O mesmo contador de canto do sino (cheio, em vermelho, até 99+); o total também fica no nome acessível.

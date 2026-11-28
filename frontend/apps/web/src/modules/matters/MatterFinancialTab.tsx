@@ -122,7 +122,7 @@ function FinancialRecords({
                       })
                     }
                   >
-                    <Icon name="pen-to-square" />
+                    <Icon name="edit" />
                   </IconButton>
                 ) : null
             : undefined

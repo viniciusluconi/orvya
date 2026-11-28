@@ -194,7 +194,7 @@ function UsersPane() {
         actions={(r) => (
           <>
             <IconButton label="Editar" variant="ghost" onClick={() => setModal(r)} size="icon-sm">
-              <Icon name="pen-to-square" />
+              <Icon name="edit" />
             </IconButton>
             {!r.isMe && <IconButton label="Excluir usuário" size="icon-sm" disabled={remove.isPending} onClick={async () => {
               if (await confirm({ title: 'Excluir usuário do escritório', message: `Excluir o vínculo de ${r.name} agora? O acesso será encerrado imediatamente. Os registros serão mantidos e as responsabilidades serão transferidas para um administrador. O acesso a outros escritórios será preservado.`, confirmLabel: 'Excluir usuário', danger: true })) remove.mutate(r.id);

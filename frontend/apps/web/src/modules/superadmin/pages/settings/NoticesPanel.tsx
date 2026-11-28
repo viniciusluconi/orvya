@@ -51,7 +51,7 @@ export function NoticesPanel() {
           caption="Avisos da plataforma"
           onBulkComplete={() => { void qc.invalidateQueries({ queryKey: QUERY_KEY }); void qc.invalidateQueries({ queryKey: ['notices'] }); }}
           bulkActions={perms.canWrite ? [{ label: 'Excluir avisos', danger: true, run: row => api.del(`/superadmin/notices/${row.id}`) }] : []} columns={columns} rows={q.data} rowKey={item => item.id} actions={perms.canWrite ? item => <>
-          <IconButton label="Editar aviso" onClick={() => setEditing(item)}><Icon name="pen-to-square" /></IconButton>
+          <IconButton label="Editar aviso" onClick={() => setEditing(item)}><Icon name="edit" /></IconButton>
           <IconButton label="Excluir aviso" onClick={() => setRemoving(item)}><Icon name="trash-alt" /></IconButton>
         </> : undefined} />
       )}

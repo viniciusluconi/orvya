@@ -16,7 +16,7 @@ export function MobileMenuButton({ controls, open, onClick, label = 'Abrir menu'
   controls: string; open: boolean; onClick: () => void; label?: string;
 } & Pick<ComponentProps<typeof IconButton>, 'variant'>) {
   return <IconButton {...props} id={`${controls}-trigger`} aria-controls={controls} aria-expanded={open}
-    label={open ? 'Fechar menu' : label} onClick={onClick}><Menu /></IconButton>;
+    label={open ? 'Fechar menu' : label} onClick={onClick}><Menu className="size-3.5!" /></IconButton>;
 }
 
 export function MobileNavigation({ id, label, open, onClose, children, sidebar }: {

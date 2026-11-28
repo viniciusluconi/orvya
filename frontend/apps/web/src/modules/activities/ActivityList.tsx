@@ -119,7 +119,7 @@ export function ActivityList({ items, onOpen, plain }: { items: Activity[]; onOp
                 </>
               )}
               <RowActionButton label="Editar" aria-label={`Editar ${a.title}`} variant="ghost" onClick={() => quickAdd(a.type, { editId: a.id })} size="icon-sm">
-                <Icon name="pen-to-square" />
+                <Icon name="edit" />
               </RowActionButton>
             </div>
           )}

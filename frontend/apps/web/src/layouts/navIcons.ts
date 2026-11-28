@@ -7,17 +7,17 @@ import type { IconName } from '@orvya/ui';
  * um ícone comum, como os demais itens.
  */
 export const APP_NAV_ICONS = {
-  workspace: 'th-large',
+  workspace: 'th',
   calendar: 'calendar-alt',
-  contacts: 'user',
+  contacts: 'address-book',
   consultations: 'user-sound',
   matters: 'folder',
   financial: 'dollar-sign',
   charges: 'hand-holding-usd',
   calculations: 'calculator',
   documents: 'file-alt',
-  publications: 'inbox',
-  searches: 'binoculars',
+  publications: 'bullhorn',
+  searches: 'spinner',
   reports: 'analytics',
   settings: 'cog',
   signatures: 'file-signature',

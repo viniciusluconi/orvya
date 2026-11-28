@@ -75,7 +75,7 @@ export default function WorkflowsListPage() {
         actions={canManage ? (r) => (
           <>
             <IconButton label="Editar" variant="ghost" onClick={() => navigate(`/app/workflows/${r.id}`)} size="icon-sm">
-              <Icon name="pen-to-square" />
+              <Icon name="edit" />
             </IconButton>
             <IconButton label="Excluir" variant="ghost" onClick={() => remove(r)} size="icon-sm">
               <Icon name="trash-alt" />

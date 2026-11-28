@@ -204,6 +204,11 @@ export const LayoutDashboardIcon = icon('th-large');
 export const LayoutTemplate = icon('th');
 export const LifeBuoy = icon('life-ring');
 export const LifeBuoyIcon = icon('life-ring');
+export const SupportIcon = icon('info');
+// Ordenação das tabelas (Font Awesome 4.7): sem ordem, crescente e decrescente.
+export const SortIcon = icon('sort');
+export const SortAscIcon = icon('sort-asc');
+export const SortDescIcon = icon('sort-desc');
 /** Atendimento do suporte do Orvya (Super Admin › Atendimento). */
 export const SupportAgentIcon = icon('user-headset');
 export const Lightbulb = icon('lightbulb');

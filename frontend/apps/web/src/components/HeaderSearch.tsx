@@ -138,7 +138,7 @@ export function HeaderSearch({ className, source, inlineResults }: { className?:
       aria-expanded={show}
       aria-controls={show ? list?.id : undefined}
       aria-activedescendant={show && active >= 0 ? option(active)?.id : undefined}
-      className={cn('w-full', !inlineResults && '[&>[data-field-frame]]:px-2')}
+      className="w-full"
       value={text}
       maxLength={100}
       clearOnEscape={false}
@@ -176,7 +176,7 @@ export function HeaderSearch({ className, source, inlineResults }: { className?:
             {!term && recent.map((value, index) => (
               <div key={`${value.type}:${value.id}`} className="header-search-recent-row group/recent">
                 <CommandItem value={`opcao-${index}`} className="min-w-0 flex-1 gap-3 px-2 py-3" onMouseDown={keepFocus} onSelect={() => choose(index)}>
-                  <HistoryIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                  <HistoryIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
                   <span className="min-w-0 truncate">{value.title}</span>
                 </CommandItem>
                 <IconButton label={`Excluir item recente: ${value.title}`} className="header-search-recent-remove mr-2 shrink-0"

@@ -171,7 +171,7 @@ function HonorariesTab({ summary }: { summary?: BillingSummary }) {
         actions={(h) =>
           h.status === 'TO_BILL' || h.status === 'PENDING_SUCCESS' ? (
             <>
-              <IconButton label="Editar" variant="ghost" onClick={() => quickAdd(h.kind === 'SUCCESS_PERCENTAGE' ? 'HONORARY_SUCCESS' : 'HONORARY', { editId: h.id })} size="icon-sm"><Icon name="pen-to-square" /></IconButton>
+              <IconButton label="Editar" variant="ghost" onClick={() => quickAdd(h.kind === 'SUCCESS_PERCENTAGE' ? 'HONORARY_SUCCESS' : 'HONORARY', { editId: h.id })} size="icon-sm"><Icon name="edit" /></IconButton>
               <IconButton label="Excluir" variant="ghost" onClick={async () => (await confirm({ title: 'Deseja excluir este honorário?', message: h.description, danger: true, confirmLabel: 'Excluir' })) && remove.mutate(h.id)} size="icon-sm"><Icon name="trash-alt" /></IconButton>
             </>
           ) : null
@@ -233,7 +233,7 @@ function ExpensesTab({ summary }: { summary?: BillingSummary }) {
         actions={(e) =>
           e.status === 'TO_REIMBURSE' || e.status === 'ADVANCED' ? (
             <>
-              <IconButton label="Editar" variant="ghost" onClick={() => quickAdd('EXPENSE', { editId: e.id })} size="icon-sm"><Icon name="pen-to-square" /></IconButton>
+              <IconButton label="Editar" variant="ghost" onClick={() => quickAdd('EXPENSE', { editId: e.id })} size="icon-sm"><Icon name="edit" /></IconButton>
               <IconButton label="Excluir" variant="ghost" onClick={async () => (await confirm({ title: kind === 'ADVANCE' ? 'Deseja excluir este adiantamento?' : 'Deseja excluir esta despesa?', message: e.description, danger: true, confirmLabel: 'Excluir' })) && remove.mutate(e.id)} size="icon-sm"><Icon name="trash-alt" /></IconButton>
             </>
           ) : null

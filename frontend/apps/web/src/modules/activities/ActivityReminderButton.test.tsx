@@ -9,11 +9,10 @@ it('abre direto a página do WhatsApp com o lembrete, sem menu de Web ou App', (
   const open = vi.spyOn(window, 'open').mockReturnValue(null);
   render(<ActivityReminderButton activity={{ type: 'TASK', title: 'Enviar petição' } as ActivityDetail} />);
   const button = screen.getByRole('button', { name: 'Lembrar' });
-  // Logo do svgrepo em SVG embutido, na caixa do X ao lado.
-  const icon = button.querySelector('svg[data-slot="whatsapp-icon"]');
+  // Ícone do WhatsApp do catálogo (Font Awesome 4.7), na caixa do X ao lado.
+  const icon = button.querySelector('[data-symbol="whatsapp"]');
   expect(icon?.getAttribute('aria-hidden')).toBe('true');
-  expect(icon?.getAttribute('viewBox')).toBe('-4 -4 40 40');
-  expect(icon?.getAttribute('fill')).toBe('currentColor');
+  expect(icon?.querySelector('svg')?.getAttribute('fill')).toBe('currentColor');
   expect(button.textContent).toBe('');
   expect(button.hasAttribute('aria-haspopup')).toBe(false);
   fireEvent.click(button);

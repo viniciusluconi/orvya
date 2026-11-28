@@ -54,7 +54,7 @@ export function PublicNewsPanel() {
         <BulkTable caption="Notícias públicas" rows={news.data} columns={columns} rowKey={item => item.id}
           onBulkComplete={refresh} bulkActions={canWrite ? [{ label: 'Excluir notícias', danger: true, run: row => api.del(`${endpoint}/${row.id}`) }] : []}
           actions={canWrite ? item => <>
-            <IconButton label={`Editar notícia “${item.title}”`} onClick={() => setEditing(item)}><Icon name="pen-to-square" /></IconButton>
+            <IconButton label={`Editar notícia “${item.title}”`} onClick={() => setEditing(item)}><Icon name="edit" /></IconButton>
             <IconButton label={`Excluir notícia “${item.title}”`} disabled={remove.isPending} onClick={() => void confirmRemoval(item)}><Icon name="trash-alt" /></IconButton>
           </> : undefined} />
       )}

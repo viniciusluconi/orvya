@@ -1,245 +1,298 @@
-// Uso: node scripts/icons.mjs <pasta regular extraída do ZIP>
-import { readFileSync, writeFileSync } from 'node:fs';
+// Uso: node scripts/icons.mjs <pasta "package" do pacote font-awesome@4.7.0 (npm pack font-awesome@4.7.0)>
+// Gera src/icon-paths.ts só com desenhos do Font Awesome 4.7 (https://fontawesome.com/v4/icons/), lidos da fonte SVG
+// (fonts/fontawesome-webfont.svg) pelo código de cada nome em css/font-awesome.css.
+import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-// Os nomes do app também identificam os ícones dos avisos persistidos.
-const files = {
-  'address-book': 'address-book',
+// Nome do app (também identifica os ícones dos avisos persistidos) -> nome no Font Awesome 4.7. Onde o FA 4 tem a versão
+// em contorno ("-o"), ela é a escolhida, como o traço Regular de antes; sem equivalente exato, o desenho mais próximo.
+const FA4 = {
+  'address-book': 'address-book-o',
   'align-center': 'align-center',
   'align-justify': 'align-justify',
   'align-left': 'align-left',
   'align-right': 'align-right',
-  'analytics': 'chart-mixed',
+  'analytics': 'bar-chart',
   'angle-down': 'angle-down',
   'angle-left': 'angle-left',
   'angle-right': 'angle-right',
   'angle-up': 'angle-up',
-  'archive': 'box-archive',
+  'archive': 'archive',
   'arrow-down': 'arrow-down',
   'arrow-left': 'arrow-left',
   'arrow-right': 'arrow-right',
   'arrow-up': 'arrow-up',
   'ban': 'ban',
   'bars': 'bars',
-  'bell': 'bell',
-  'bell-slash': 'bell-slash',
+  'bell': 'bell-o',
+  'bell-slash': 'bell-slash-o',
   'binoculars': 'binoculars',
   'bold': 'bold',
   'bolt': 'bolt',
-  'book-open': 'book-open',
-  'box': 'box',
-  'brackets-curly': 'brackets-curly',
+  'book-open': 'book',
+  'box': 'cube',
+  'brackets-curly': 'code',
   'briefcase': 'briefcase',
-  'building': 'building',
+  'building': 'building-o',
   'bullhorn': 'bullhorn',
-  'bullseye-pointer': 'bullseye-pointer',
+  'bullseye-pointer': 'bullseye',
   'calculator': 'calculator',
-  'calendar': 'calendar',
+  'calendar': 'calendar-o',
   'calendar-alt': 'calendar',
-  'calendar-check': 'calendar-check',
-  'calendar-plus': 'calendar-plus',
+  'calendar-check': 'calendar-check-o',
+  'calendar-plus': 'calendar-plus-o',
   'camera': 'camera',
-  'chart-area': 'chart-area',
-  'chart-bar': 'chart-bar',
-  'chart-column': 'chart-column',
-  'chart-line': 'chart-line',
-  'check': new URL('../assets/icons/check.svg', import.meta.url),
-  'check-circle': 'circle-check',
-  'check-double': 'check-double',
-  'check-square': 'square-check',
-  'circle': 'circle',
-  'circle-user': 'circle-user',
-  'clipboard-list': 'clipboard-list',
-  'clock': 'clock',
+  'chart-area': 'area-chart',
+  'chart-bar': 'bar-chart',
+  'chart-column': 'bar-chart',
+  'chart-line': 'line-chart',
+  'check': 'check',
+  'check-circle': 'check-circle-o',
+  'check-double': 'check-circle',
+  'check-square': 'check-square-o',
+  'circle': 'circle-o',
+  'circle-user': 'user-circle-o',
+  'clipboard-list': 'clipboard',
+  'clock': 'clock-o',
+  'clone': 'clone',
   'cloud': 'cloud',
-  'cloud-download': 'cloud-arrow-down',
-  'cloud-upload-alt': new URL('../assets/icons/cloud-upload-alt.svg', import.meta.url),
-  'code-merge': 'code-merge',
-  'cog': 'gear',
-  'comment-alt': 'message',
-  'comment-alt-lines': 'message-lines',
-  'comment-dot': 'comment-dot',
-  'comment-lines': 'comment-lines',
-  'comment-plus': 'comment-plus',
-  'comments': 'comments',
+  'cloud-download': 'cloud-download',
+  'cloud-upload-alt': 'cloud-upload',
+  'code-merge': 'code-fork',
+  'cog': 'cog',
+  'comment-alt': 'comment-o',
+  'comment-alt-lines': 'commenting-o',
+  'comment-dot': 'commenting',
+  'comment-lines': 'commenting-o',
+  'comment-plus': 'comment',
+  'comments': 'comments-o',
   'compress': 'compress',
-  'copy': 'copy',
+  'copy': 'files-o',
   'credit-card': 'credit-card',
   'database': 'database',
   'desktop': 'desktop',
-  'dollar-sign': 'dollar-sign',
+  'dollar-sign': 'dollar',
   'download': 'download',
-  'ellipsis-h': 'ellipsis',
-  'ellipsis-v': 'ellipsis-vertical',
-  'envelope': 'envelope',
-  'envelope-circle-check': 'envelope-circle-check',
-  'envelope-open': 'envelope-open',
-  'exchange': 'arrow-right-arrow-left',
-  'exclamation': new URL('../assets/icons/exclamation.svg', import.meta.url),
-  'exclamation-circle': 'circle-exclamation',
-  'exclamation-triangle': 'triangle-exclamation',
+  'edit': 'edit',
+  'ellipsis-h': 'ellipsis-h',
+  'ellipsis-v': 'ellipsis-v',
+  'envelope': 'envelope-o',
+  'envelope-circle-check': 'envelope-open-o',
+  'envelope-open': 'envelope-open-o',
+  'exchange': 'exchange',
+  'exclamation': 'exclamation',
+  'exclamation-circle': 'exclamation-circle',
+  'exclamation-triangle': 'exclamation-triangle',
   'expand': 'expand',
-  'external-link': 'arrow-up-right-from-square',
+  'external-link': 'external-link',
   'eye': 'eye',
   'eye-slash': 'eye-slash',
-  'file-alt': 'file-lines',
-  'file-check': 'file-check',
-  'file-csv': 'file-csv',
-  'file-edit': 'file-pen',
-  'file-excel': 'file-excel',
-  'file-image': 'file-image',
-  'file-pdf': 'file-pdf',
-  'file-signature': 'file-signature',
-  'file-upload': new URL('../assets/icons/file-upload.svg', import.meta.url),
-  'file-word': 'file-word',
-  'file-zipper': 'file-zipper',
+  'file-alt': 'file-text-o',
+  'file-check': 'file-o',
+  'file-csv': 'file-excel-o',
+  'file-edit': 'pencil-square-o',
+  'file-excel': 'file-excel-o',
+  'file-image': 'file-image-o',
+  'file-pdf': 'file-pdf-o',
+  'file-signature': 'pencil-square-o',
+  'file-upload': 'upload',
+  'file-word': 'file-word-o',
+  'file-zipper': 'file-archive-o',
   'filter': 'filter',
-  'flag': 'flag',
-  'folder': 'folder',
-  'folder-open': 'folder-open',
-  'funnel-x': 'filter-circle-xmark',
+  'flag': 'flag-o',
+  'folder': 'folder-o',
+  'folder-open': 'folder-open-o',
+  'funnel-x': 'filter',
   'gavel': 'gavel',
   'globe': 'globe',
-  'grip-vertical': 'grip-vertical',
-  'hand-holding-usd': 'hand-holding-dollar',
-  'hdd': 'hard-drive',
-  'highlighter': 'highlighter',
-  'history': 'clock-rotate-left',
-  'house': 'house',
-  'id-card': 'id-card',
+  'grip-vertical': 'ellipsis-v',
+  'hand-holding-usd': 'money',
+  'hdd': 'hdd-o',
+  'highlighter': 'paint-brush',
+  'history': 'history',
+  'house': 'home',
+  'id-card': 'id-card-o',
   'inbox': 'inbox',
-  'info-circle': 'circle-info',
+  'info': 'info',
+  'info-circle': 'info-circle',
   'italic': 'italic',
   'key': 'key',
-  'landmark': 'landmark',
+  'landmark': 'university',
   'language': 'language',
-  'layer-group': 'layer-group',
+  'layer-group': 'clone',
   'life-ring': 'life-ring',
-  'lightbulb': 'lightbulb',
+  'lightbulb': 'lightbulb-o',
   'link': 'link',
+  'list': 'list',
   'list-ol': 'list-ol',
-  'list-plus': 'file-circle-plus',
+  'list-plus': 'list-alt',
   'list-ul': 'list-ul',
   'lock': 'lock',
-  'map-marker-alt': 'location-dot',
-  'memory': 'memory',
-  'message-dots': 'message-dots',
+  'map-marker-alt': 'map-marker',
+  'memory': 'microchip',
+  'message-dots': 'commenting-o',
   'microchip': 'microchip',
   'microphone': 'microphone',
   'minus': 'minus',
-  'minus-square': 'square-minus',
-  'money-bill': 'money-bill',
-  'monitor-heart-rate': 'heart-pulse',
-  'moon': 'moon',
-  'network-wired': 'network-wired',
-  'newspaper': 'newspaper',
+  'minus-square': 'minus-square-o',
+  'money-bill': 'money',
+  'monitor-heart-rate': 'heartbeat',
+  'moon': 'moon-o',
+  'network-wired': 'sitemap',
+  'newspaper': 'newspaper-o',
   'outdent': 'outdent',
-  'palette': 'palette',
-  'paper-plane': 'paper-plane',
+  'palette': 'paint-brush',
+  'paper-plane': 'paper-plane-o',
   'paperclip': 'paperclip',
-  'paste': 'paste',
+  'paste': 'clipboard',
   'pause': 'pause',
-  'pen-to-square': 'pen-to-square',
+  'pen-to-square': 'pencil',
   'phone': 'phone',
   'play': 'play',
-  'play-circle': 'circle-play',
+  'play-circle': 'play-circle-o',
   'plug': 'plug',
-  'plugs': 'plug-circle-xmark',
-  'plus': new URL('../assets/icons/plus.svg', import.meta.url),
+  'plugs': 'plug',
+  'plus': 'plus',
   'power-off': 'power-off',
   'print': 'print',
   'qrcode': 'qrcode',
-  'question-circle': 'circle-question',
-  'receipt': 'receipt',
-  'remove-format': 'text-slash',
+  'question-circle': 'question-circle-o',
+  'receipt': 'file-text-o',
+  'remove-format': 'eraser',
   'repeat': 'repeat',
-  'robot': 'robot',
-  'rocket-launch': 'rocket-launch',
+  'robot': 'cogs',
+  'rocket-launch': 'rocket',
   'rss': 'rss',
-  'search': 'magnifying-glass',
-  'search-minus': 'magnifying-glass-minus',
+  'search': 'search',
+  'search-minus': 'search-minus',
   'server': 'server',
-  'share-alt': 'share-nodes',
+  'share-alt': 'share-alt',
   'shield': 'shield',
-  'shield-check': 'shield-check',
-  'sidebar': 'sidebar',
-  'sign-in': 'right-to-bracket',
-  'sign-out': 'right-from-bracket',
-  'signature': 'signature',
+  'shield-check': 'shield',
+  'sidebar': 'columns',
+  'sign-in': 'sign-in',
+  'sign-out': 'sign-out',
+  'signature': 'pencil',
   'sitemap': 'sitemap',
   'sliders-h': 'sliders',
-  'smile': 'face-smile',
-  'sms': 'comment-sms',
+  'smile': 'smile-o',
+  'sms': 'mobile',
   'sort': 'sort',
-  'sort-alt': 'arrow-down-arrow-up',
-  'sparkles': 'sparkles',
-  'spinner-third': 'spinner-third',
-  'square': 'square',
-  'star': 'star',
-  'star-half-alt': 'star-half-stroke',
-  'stars': 'stars',
-  'stop-circle': 'circle-stop',
-  'stopwatch': 'stopwatch',
-  'sun': 'sun',
-  'sync-alt': 'arrows-rotate',
+  'sort-alt': 'sort-amount-desc',
+  'sort-asc': 'sort-asc',
+  'sort-desc': 'sort-desc',
+  'sparkles': 'magic',
+  'spinner': 'spinner',
+  'spinner-third': 'circle-o-notch',
+  'square': 'square-o',
+  'star': 'star-o',
+  'star-half-alt': 'star-half-o',
+  'stars': 'star',
+  'stop-circle': 'stop-circle-o',
+  'stopwatch': 'hourglass-o',
+  'sun': 'sun-o',
+  'sync-alt': 'refresh',
   'table': 'table',
-  'tachometer-alt': 'gauge-high',
+  'tachometer-alt': 'tachometer',
   'tag': 'tag',
-  'tasks': 'list-check',
+  'tasks': 'tasks',
   'terminal': 'terminal',
-  'th': 'table-cells',
-  'th-large': 'table-cells-large',
-  'thumbs-down': 'thumbs-down',
-  'thumbs-up': 'thumbs-up',
-  'times': new URL('../assets/icons/times.svg', import.meta.url),
-  'times-circle': 'circle-xmark',
-  'times-octagon': 'octagon-xmark',
-  'trash-alt': 'trash-can',
-  'trend-up': 'arrow-trend-up',
+  'th': 'th',
+  'th-large': 'th-large',
+  'thumbs-down': 'thumbs-o-down',
+  'thumbs-up': 'thumbs-o-up',
+  'times': 'times',
+  'times-circle': 'times-circle-o',
+  'times-octagon': 'times-circle',
+  'trash-alt': 'trash-o',
+  'trend-up': 'line-chart',
   'underline': 'underline',
-  'undo': 'arrow-rotate-left',
+  'undo': 'undo',
   'undo-alt': 'rotate-left',
   'upload': 'upload',
-  'usd-circle': 'circle-dollar',
-  'user': 'user',
-  'user-check': 'user-check',
-  'user-edit': 'user-pen',
-  'user-headset': 'user-headset',
+  'usd-circle': 'usd',
+  'user': 'user-o',
+  'user-check': 'user',
+  'user-edit': 'user-circle',
+  'user-headset': 'headphones',
   'user-plus': 'user-plus',
-  'user-slash': 'user-slash',
-  'user-sound': 'head-side-speak',
-  'user-tag': 'user-tag',
-  'user-times': 'user-xmark',
+  'user-slash': 'user-times',
+  'user-sound': 'handshake-o',
+  'user-tag': 'id-badge',
+  'user-times': 'user-times',
   'users': 'users',
-  'wallet': 'wallet',
-  'webhooks-logo': 'webhook',
-  'wifi': new URL('../assets/icons/wifi.svg', import.meta.url),
-  'wifi-1': new URL('../assets/icons/wifi-1.svg', import.meta.url),
-  'wifi-2': new URL('../assets/icons/wifi-2.svg', import.meta.url),
-  'wifi-slash': new URL('../assets/icons/wifi-slash.svg', import.meta.url),
+  'wallet': 'credit-card-alt',
+  'webhooks-logo': 'plug',
+  'whatsapp': 'whatsapp',
+  'wifi': 'wifi',
+  'wifi-1': 'wifi',
+  'wifi-2': 'wifi',
+  'wifi-slash': 'ban',
   'window-minimize': 'window-minimize',
   'wrench': 'wrench',
 };
 
-const directory = process.argv[2];
-if (!directory) throw new Error('Informe a pasta regular extraída do ZIP.');
-const svgFormat = /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="(0 0 [1-9]\d* [1-9]\d*)"><!--! ([^>]+?) --><path fill="currentColor" d="([Mm][MmLlHhVvCcSsQqTtAaZz0-9., +\-]+)"\/><\/svg>$/;
-const entries = [];
-let attribution;
-for (const [name, file] of Object.entries(files)) {
-  const source = file instanceof URL ? file : join(directory, file + '.svg');
-  const svg = readFileSync(source, 'utf8').trim();
-  const match = svg.match(svgFormat);
-  if (!match) throw new Error('SVG Regular inválido: ' + file);
-  const [, viewBox, notice, d] = match;
-  if (attribution && notice !== attribution) throw new Error('Créditos divergentes: ' + file);
-  attribution = notice;
-  entries.push(`  '${name}': { viewBox: '${viewBox}', d: '${d}' },`);
+const root = process.argv[2];
+if (!root) throw new Error('Informe a pasta "package" do font-awesome@4.7.0.');
+const font = readFileSync(join(root, 'fonts/fontawesome-webfont.svg'), 'utf8');
+const css = readFileSync(join(root, 'css/font-awesome.css'), 'utf8');
+const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
+if (version !== '4.7.0') throw new Error('Esperado o font-awesome 4.7.0, veio ' + version);
+
+// Grade da fonte: em de 1792, linha de base em 1536 a partir do topo. Os desenhos ocupam a faixa de 128 a 1664 (1536 de
+// altura) do em, que vira a altura do viewBox; a largura é a do glifo (horiz-adv-x).
+const ASCENT = 1536, TOP = 128, HEIGHT = 1536, DEFAULT_ADV = 1536;
+
+const codes = {};
+for (const m of css.matchAll(/((?:\.fa-[a-z0-9-]+:before,?\s*)+)\{\s*content:\s*"\\([0-9a-f]+)";\s*\}/g))
+  for (const n of m[1].matchAll(/\.fa-([a-z0-9-]+):before/g)) codes[n[1]] = parseInt(m[2], 16);
+const glyphs = {};
+for (const m of font.matchAll(/<glyph\b([^>]*)\/>/g)) {
+  const attrs = Object.fromEntries([...m[1].matchAll(/([a-z-]+)="([^"]*)"/g)].map((a) => [a[1], a[2]]));
+  if (!attrs.unicode?.startsWith('&#x') || !attrs.d) continue;
+  glyphs[parseInt(attrs.unicode.slice(3, -1), 16)] = { adv: Number(attrs['horiz-adv-x'] ?? DEFAULT_ADV), d: attrs.d };
 }
 
-writeFileSync(new URL('../src/icon-paths.ts', import.meta.url), [
+// A fonte usa o eixo y para cima; o SVG, para baixo: y' = ASCENT - y nos absolutos e dy' = -dy nos relativos.
+const ARGS = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7, Z: 0 };
+const num = (v) => String(Math.round(v * 100) / 100);
+function flip(d) {
+  const tokens = d.match(/[a-zA-Z]|-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?/g);
+  const parts = [];
+  let i = 0, cmd = null;
+  while (i < tokens.length) {
+    if (/[a-zA-Z]/.test(tokens[i])) {
+      cmd = tokens[i++];
+      parts.push(cmd);
+      if (cmd.toUpperCase() === 'Z') continue;
+    }
+    const U = cmd.toUpperCase(), rel = cmd !== U;
+    const a = tokens.slice(i, i + ARGS[U]).map(Number);
+    i += ARGS[U];
+    const fy = (y) => (rel ? -y : ASCENT - y);
+    const out = U === 'H' ? a : U === 'V' ? [fy(a[0])] : U === 'A' ? [a[0], a[1], -a[2], a[3], a[4] ? 0 : 1, a[5], fy(a[6])] : a.map((v, k) => (k % 2 ? fy(v) : v));
+    parts.push(out.map(num).join(' '));
+    if (U === 'M') cmd = rel ? 'l' : 'L';
+  }
+  return parts.join(' ').replace(/ ?([a-zA-Z]) ?/g, '$1').replace(/ -/g, '-');
+}
+
+// Desenhos que no FA 4 ficam encostados no topo da faixa (sobra embaixo): o viewBox desce para centralizá-los na altura.
+// pencil-square-o/edit ocupa de 128 a 1536; o centro passa a ser 832.
+const OFFSET_Y = { 'pencil-square-o': -64, 'edit': -64 };
+
+const entries = Object.entries(FA4).map(([name, fa]) => {
+  const glyph = glyphs[codes[fa]];
+  if (!glyph) throw new Error(`Ícone ausente no Font Awesome 4.7: ${fa} (${name})`);
+  return `  '${name}': { viewBox: '0 ${TOP + (OFFSET_Y[fa] ?? 0)} ${glyph.adv} ${HEIGHT}', d: '${flip(glyph.d)}' },`;
+});
+
+// Grava num temporário e renomeia: com o HMR, o Vite nunca lê o arquivo pela metade.
+const target = new URL('../src/icon-paths.ts', import.meta.url);
+const temporary = new URL('../src/icon-paths.ts.tmp', import.meta.url);
+writeFileSync(temporary, [
   '// Gerado por scripts/icons.mjs.',
-  '/*! ' + attribution + ' */',
+  '/*! Font Awesome 4.7.0 by @davegandy - https://fontawesome.com/v4/ - License: SIL OFL 1.1 (font), MIT (code) */',
   'export const ICON_PATHS = {',
   ...entries,
   '} satisfies Record<string, { viewBox: string; d: string }>;',
@@ -247,3 +300,5 @@ writeFileSync(new URL('../src/icon-paths.ts', import.meta.url), [
   'export type IconName = keyof typeof ICON_PATHS;',
   '',
 ].join('\n'));
+renameSync(temporary, target);
+console.log(`${entries.length} ícones do Font Awesome ${version}`);

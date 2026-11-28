@@ -119,7 +119,7 @@ export function ActivityBulkScope({ items, children }: { items: Activity[]; chil
           { label: 'Concluir', icon: <Icon name="check" />, disabled: !hasOpen, onClick: complete },
           { label: 'Reabrir', icon: <Icon name="undo" />, disabled: !hasClosed, onClick: reopen },
           { separator: true },
-          { label: 'Alterar responsável', icon: <Icon name="user-tag" />, onClick: () => open('RESPONSIBLE') },
+          { label: 'Alterar responsável', icon: <Icon name="user" />, onClick: () => open('RESPONSIBLE') },
           { label: 'Reagendar', icon: <Icon name="calendar-alt" />, onClick: () => open('RESCHEDULE') },
           { label: 'Alterar prioridade', icon: <Icon name="exclamation" />, onClick: () => open('PRIORITY') },
 

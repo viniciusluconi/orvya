@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { Button, IconButton } from './Button';
 import { useToast, type ToastApi, type ToastId } from './Feedback';
-import { Icon } from './Icon';
+import { Icon, type IconName } from './Icon';
 import { cn } from '../lib/utils';
 
 /** Aviso de falha da cópia, o mesmo em todas as telas (inclusive quando o navegador nega a permissão). */
@@ -46,6 +46,7 @@ export function CopyButton({
   label = 'Copiar',
   message,
   iconOnly,
+  icon: symbol = 'copy',
   variant,
   size,
   block,
@@ -58,6 +59,8 @@ export function CopyButton({
   /** Aviso de sucesso; o padrão é "Copiado.". */
   message?: string;
   iconOnly?: boolean;
+  /** Ícone antes da cópia; o número do processo usa `clone` em todo o app. */
+  icon?: IconName;
   variant?: ComponentProps<typeof Button>['variant'];
   size?: ComponentProps<typeof Button>['size'];
   block?: boolean;
@@ -77,7 +80,7 @@ export function CopyButton({
       timer.current = setTimeout(() => setDone(false), COPY_DONE_MS);
     }
   };
-  const icon = <Icon name={done ? 'check' : 'copy'} />;
+  const icon = <Icon name={done ? 'check' : symbol} />;
   const off = disabled || !text;
   if (iconOnly)
     return (

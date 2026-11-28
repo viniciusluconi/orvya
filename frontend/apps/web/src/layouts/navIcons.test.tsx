@@ -32,8 +32,8 @@ describe('ícones do menu lateral', () => {
     expect(new Set(app).size).toBe(app.length);
     const admin = adminSymbols();
     expect(new Set(admin).size).toBe(admin.length);
-    // Só a página inicial e as configurações têm o mesmo desenho nos dois menus: são a mesma função.
-    expect(app.filter((symbol) => admin.includes(symbol)).sort()).toEqual(['cog', 'th-large']);
+    // Só as configurações têm o mesmo desenho nos dois menus: são a mesma função (a Área de trabalho usa a lista).
+    expect(app.filter((symbol) => admin.includes(symbol)).sort()).toEqual(['cog']);
     // Atendimentos (conversas com os clientes) não usa o fone do suporte, que é do Atendimento do Super Admin.
     expect(APP_NAV_ICONS.signatures).toBe('file-signature');
     expect(APP_NAV_ICONS.consultations).toBe('user-sound');

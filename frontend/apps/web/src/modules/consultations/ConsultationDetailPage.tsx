@@ -183,7 +183,7 @@ export default function ConsultationDetailPage() {
                 <div className={timelineActions}>
                   {n.permissions.canEdit && editing?.id !== n.id && (
                     <IconButton label="Editar registro" variant="ghost" disabled={busy || perms.readOnly} onClick={() => void editGuard.close(() => { editGuard.hydrate(); setEditing({ id: n.id, html: n.contentHtml }); })} size="icon-sm">
-                      <Icon name="pen-to-square" />
+                      <Icon name="edit" />
                     </IconButton>
                   )}
                   {n.permissions.canDelete && c.notes.length > 1 && (

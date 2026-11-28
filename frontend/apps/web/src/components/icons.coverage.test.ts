@@ -131,18 +131,13 @@ describe('catálogo de ícones do app', () => {
     expect(missing).toEqual([]);
   });
 
-  it('usa o SVG de confirmação escolhido para o app', () => {
-    const raw = ts.sys.readFile('../../packages/ui/assets/icons/check.svg')!;
-    const svg = new DOMParser().parseFromString(raw, 'image/svg+xml').documentElement;
-    expect(ICON_PATHS.check).toEqual({ viewBox: svg.getAttribute('viewBox'), d: svg.querySelector('path')?.getAttribute('d') });
-  });
-
-  it('preserva o viewBox nativo e o traçado dos SVGs Regular', () => {
+  it('usa só desenhos do Font Awesome 4.7, na faixa de 1536 do em com a largura do glifo', () => {
     for (const [name, { viewBox, d }] of Object.entries(ICON_PATHS)) {
-      expect(viewBox, name).toMatch(/^0 0 [1-9]\d* 512$/);
+      // A faixa começa em 128; o lápis (`edit`) desce 64 para ficar centralizado na altura.
+      expect(viewBox, name).toMatch(/^0 (128|64) [1-9]\d* 1536$/);
       expect(d, name).toMatch(/^[Mm][MmLlHhVvCcSsQqTtAaZz0-9 .,+-]+$/);
     }
-    expect(ICON_PATHS['file-alt'].viewBox).toBe('0 0 384 512');
-    expect(ICON_PATHS.gavel.viewBox).toBe('0 0 576 512');
+    expect(ICON_PATHS['file-alt'].viewBox).toBe('0 128 1536 1536');
+    expect(ICON_PATHS.gavel.viewBox).toBe('0 128 1792 1536');
   });
 });
