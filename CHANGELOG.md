@@ -1,5 +1,30 @@
 # Histórico de versões
 
+## [2.0.6] — 28/11/2026
+
+- Aba Créditos de IA no visual da IA: saldo em destaque, pacotes com preço por crédito, pedidos, custos e extrato
+- Compra de créditos de IA no formato do checkout do plano, com cartão, Pix ou boleto pagos na própria página
+- Interface da produção volta a ser servida pela imagem da versão, sem o Vite em HMR
+
+## [2.0.5] — 28/11/2026
+
+- Texto regular em 400 no app, no Super Admin, nos e-mails e nos PDFs; cabeçalhos das listas em 11 px e 700 em todas as colunas
+- Botões e filtros em 14 px, sem caixa alta e sem espaçamento extra, inclusive o botão dos e-mails
+- Todos os modais no padrão das atividades, sem bordas no rodapé e sem rolagem no cabeçalho; confirmações no mesmo componente
+- Créditos de IA em aba própria nas Configurações; ações de IA em blocos com o custo em créditos
+- Menu secundário sem ícones, agenda com etiquetas de cantos arredondados, ilustrações no azul primário e buscas padronizadas
+
+## [2.0.4] — 28/11/2026
+
+- Fonte Noto Sans substitui a Proxima Nova no app, no Super Admin, no Portal, nos e-mails, nas planilhas, nos DOCX e nos PDFs
+- Light no texto, Regular no menu lateral e Medium nos destaques; Roboto segue só para símbolos que faltam nos PDFs
+- Texto em caixa alta dos botões e filtros na altura normal da fonte, sem o esticamento vertical
+
+## [2.0.3] — 28/11/2026
+
+- Fonte Proxima Nova substitui a Ubuntu no app, no Super Admin, no Portal, nos e-mails, nas planilhas, nos DOCX e nos PDFs
+- Regular no texto e no menu lateral e Bold nos destaques; Roboto segue só para símbolos que faltam nos PDFs
+
 ## [2.0.2] — 28/11/2026
 
 - Filtros do BI reunidos num só botão Filtrar, aplicados juntos e exibidos como etiquetas removíveis
