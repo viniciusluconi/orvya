@@ -5,6 +5,24 @@ import { useMutation } from '@tanstack/react-query';
 import { Button, Field, FileDrop, Modal, Segmented, Textarea, useToast } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 
+type LineError = { line: number; message: string };
+
+/**
+ * Erros por linha da recusa: o CSV volta com `details.errors`; a lista JSON é validada inteira antes da importação e volta
+ * com `fieldErrors` em `items.<índice>.<campo>`, agrupados aqui por linha no mesmo formato.
+ */
+export function importLineErrors(error: ApiError): LineError[] | null {
+  if (Array.isArray(error.details?.errors)) return error.details!.errors as LineError[];
+  const byLine = new Map<number, string[]>();
+  for (const { path, message } of error.details?.fieldErrors ?? []) {
+    const match = /^items\.(\d+)(?:\.(.+))?$/.exec(path);
+    if (!match) continue;
+    const line = Number(match[1]) + 1;
+    byLine.set(line, [...(byLine.get(line) ?? []), `${match[2] ?? 'linha'}: ${message}`]);
+  }
+  return byLine.size ? [...byLine].sort(([a], [b]) => a - b).map(([line, messages]) => ({ line, message: messages.join('; ') })) : null;
+}
+
 const EXAMPLE = 'data;diario;conteudo;cnj\n20/10/2026;DJE-SP;"Intimação: manifeste-se a parte no prazo de 15 dias.";1000123-45.2026.8.26.0100';
 
 /** Importação manual de publicações (CSV ou JSON) — provedor "manual" do MVP. */
@@ -13,7 +31,9 @@ export function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: 
   const [mode, setMode] = useState<'FILE' | 'PASTE'>('FILE');
   const [files, setFiles] = useState<File[]>([]);
   const [text, setText] = useState('');
-  const [errors, setErrors] = useState<{ line: number; message: string }[]>([]);
+  const [errors, setErrors] = useState<LineError[]>([]);
+  // Uma importação parcial já gravou as linhas válidas: o conteúdo passa a ser só o das rejeitadas.
+  const [saved, setSaved] = useState(false);
 
   const run = useMutation({
     mutationFn: async () => {
@@ -41,12 +61,17 @@ export function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: 
       if (!r.rejected) toast.success(`${r.imported} publicação(ões) importada(s).`, { id });
       else if (r.imported) toast.warning(`${r.imported} publicação(ões) importada(s); ${r.rejected} linha(s) ignorada(s).`, { id, description: 'Corrija as linhas rejeitadas e reimporte.' });
       else toast.error(`Nenhuma publicação foi importada; ${r.rejected} linha(s) ignorada(s).`, { id, description: 'Corrija as linhas rejeitadas e reimporte.' });
-      if (r.rejected) { setErrors(r.errors); setMode('PASTE'); setFiles([]); setText(JSON.stringify(r.rejectedItems, null, 2)); }
+      if (r.rejected) { setErrors(r.errors); setSaved(true); setMode('PASTE'); setFiles([]); setText(JSON.stringify(r.rejectedItems, null, 2)); }
       else { editor.commit(); onDone(); }
     },
     onError: (e, _v, id) => {
-      if (e instanceof ApiError && Array.isArray(e.details?.errors)) setErrors(e.details!.errors as { line: number; message: string }[]);
-      toast.error(e instanceof ApiError ? errorMessage(e) : (e as Error).message, { id });
+      const lines = e instanceof ApiError ? importLineErrors(e) : null;
+      // Nada foi importado: a lista mostra as linhas desta tentativa, não as de uma anterior.
+      if (lines) setErrors(lines);
+      toast.error(
+        lines ? `Nenhuma publicação foi importada; ${lines.length} linha(s) com erro.` : e instanceof ApiError ? errorMessage(e) : (e as Error).message,
+        { id, ...(lines ? { description: 'Corrija as linhas indicadas e importe de novo.' } : {}) },
+      );
     },
   });
 
@@ -63,7 +88,7 @@ export function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: 
             {errors.length ? 'Fechar' : 'Cancelar'}
           </Button>
           <Button loading={run.isPending} onClick={() => run.mutate()}>
-            {errors.length ? 'Reimportar somente rejeitadas' : 'Importar'}
+            {saved ? 'Reimportar somente rejeitadas' : 'Importar'}
           </Button>
         </>
       }
@@ -85,7 +110,8 @@ export function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: 
         </Disclosure>
         {errors.length > 0 && (
           <div>
-            <strong>Linhas não importadas</strong><p>As demais já foram salvas. Corrija o conteúdo acima e reimporte.</p>
+            <strong>Linhas não importadas</strong>
+            <p>{saved ? 'As demais já foram salvas. Corrija o conteúdo acima e reimporte.' : 'Nenhuma publicação foi importada. Corrija as linhas indicadas e importe de novo.'}</p>
             <ul className="list-disc pl-5">
               {errors.map((er) => (
                 <li key={er.line} >
