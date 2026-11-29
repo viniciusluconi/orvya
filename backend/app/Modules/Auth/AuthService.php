@@ -301,7 +301,12 @@ class AuthService
         $writeCookie = static function (): void {};
         ['tenantId' => $tenantId, 'kind' => $kind, 'session' => $session] = Db::adminTx(function () use ($req, $user, $remember, $method, &$writeCookie) {
             $current = $this->lockIdentity($user->id);
-            if (! $current->isActive || ($method === 'PASSWORD' ? $current->passwordHash !== $user->passwordHash : ! $user->googleSub || $current->googleSub !== $user->googleSub)) {
+            $sameIdentity = match ($method) {
+                'PASSWORD' => $current->passwordHash === $user->passwordHash,
+                'APPLE' => $user->appleSub && $current->appleSub === $user->appleSub,
+                default => $user->googleSub && $current->googleSub === $user->googleSub,
+            };
+            if (! $current->isActive || ! $sameIdentity) {
                 throw new AppError(401, 'INVALID_CREDENTIALS', self::INVALID);
             }
 
@@ -443,6 +448,7 @@ class AuthService
                 // Confirmação por SMS anterior à remoção (11/2026), só informativa: o celular vale confirmado ou não.
                 'phoneVerifiedAt' => $user->phone ? $user->phoneVerifiedAt : null,
                 'google' => $user->googleSub ? ['email' => $user->googleEmail, 'linkedAt' => $user->googleLinkedAt] : null,
+                'apple' => $user->appleSub ? ['email' => $user->appleEmail, 'linkedAt' => $user->appleLinkedAt] : null,
             ],
             'tenant' => $tenant,
             'membership' => $c->member,

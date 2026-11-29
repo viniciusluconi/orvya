@@ -35,6 +35,10 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string|null $googleSub
  * @property string|null $googleEmail
  * @property \Illuminate\Support\Carbon|null $googleLinkedAt
+ * @property string|null $appleSub
+ * @property string|null $appleEmail
+ * @property \Illuminate\Support\Carbon|null $appleLinkedAt
+ * @property string|null $appleRefreshTokenEnc
  * @property \Illuminate\Support\Carbon $createdAt
  * @property \Illuminate\Support\Carbon $updatedAt
  * @property \Illuminate\Support\Carbon|null $adMeasurementOptOutAt
@@ -62,6 +66,7 @@ class User extends Model
         'lastLoginAt' => 'datetime',
         'passwordChangedAt' => 'datetime',
         'googleLinkedAt' => 'datetime',
+        'appleLinkedAt' => 'datetime',
         'createdAt' => 'datetime',
         'updatedAt' => 'datetime',
         'adMeasurementOptOutAt' => 'datetime',

@@ -1,0 +1,159 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Core\Services\AppleIdService;
+use App\Core\Support\Crypto;
+use App\Models\Session;
+use App\Models\User;
+use Illuminate\Http\Client\Request as ClientRequest;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class AppleAuthTest extends TestCase
+{
+    use AcessoFixtures;
+
+    private const KID = 'apple-kid-teste';
+
+    private static ?\OpenSSLAsymmetricKey $apple = null;
+
+    private static ?\OpenSSLAsymmetricKey $intruder = null;
+
+    /** @var list<array<string, mixed>> */
+    private array $appleCalls = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $config = ['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA];
+        self::$apple ??= openssl_pkey_new($config);
+        self::$intruder ??= openssl_pkey_new($config);
+        Cache::forget('orvya:apple:jwks');
+        config(['orvya.apple.client_id' => 'net.orvya.ios', 'orvya.apple.key_id' => null, 'orvya.apple.key_p8' => null]);
+        Http::fake(function (ClientRequest $request) {
+            if ($request->url() === AppleIdService::JWKS_URL) {
+                $d = openssl_pkey_get_details(self::$apple)['rsa'];
+
+                return Http::response(['keys' => [['kty' => 'RSA', 'kid' => self::KID, 'use' => 'sig', 'alg' => 'RS256', 'n' => self::b64($d['n']), 'e' => self::b64($d['e'])]]]);
+            }
+            parse_str($request->body(), $body);
+            $this->appleCalls[] = ['url' => $request->url()] + $body;
+            if ($request->url() === AppleIdService::TOKEN_URL) {
+                return Http::response(['access_token' => 'at', 'refresh_token' => 'rt-'.$body['code'], 'id_token' => 'x', 'token_type' => 'Bearer', 'expires_in' => 3600]);
+            }
+            if ($request->url() === AppleIdService::REVOKE_URL) {
+                return Http::response('', 200);
+            }
+
+            return Http::response('', 404);
+        });
+    }
+
+    private static function b64(string $value): string
+    {
+        return rtrim(strtr(base64_encode($value), '+/', '-_'), '=');
+    }
+
+    private function token(string $nonce, string $sub, ?string $email = null, array $over = [], ?\OpenSSLAsymmetricKey $key = null): string
+    {
+        $claims = ['iss' => AppleIdService::ISSUER, 'aud' => 'net.orvya.ios', 'sub' => $sub, 'nonce' => $nonce, 'iat' => time(), 'exp' => time() + 600]
+            + ($email ? ['email' => $email, 'email_verified' => 'true', 'is_private_email' => 'false'] : []);
+        $body = self::b64(json_encode(['alg' => 'RS256', 'kid' => self::KID])).'.'.self::b64(json_encode(array_merge($claims, $over)));
+        openssl_sign($body, $signature, $key ?? self::$apple, OPENSSL_ALGO_SHA256);
+
+        return $body.'.'.self::b64($signature);
+    }
+
+    private function nonce(AcessoAgent $agent): string
+    {
+        return $agent->post('/auth/apple/app/start')->assertOk()->json('nonce');
+    }
+
+    private function comChaveDaApple(): void
+    {
+        $ec = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+        openssl_pkey_export($ec, $pem);
+        config(['orvya.apple.key_id' => 'ABC123DEFG', 'orvya.apple.key_p8' => base64_encode($pem)]);
+    }
+
+    public function test_conecta_o_id_apple_com_a_senha_e_entra_pelo_app_com_nonce_de_uso_unico(): void
+    {
+        ['user' => $user, 'tenant' => $tenant, 'agent' => $web] = $this->escritorio();
+        $sub = 'apple-'.self::uid();
+        $other = AcessoAgent::guest($this);
+        $other->login($user->email)->assertOk();
+
+        // Sem conta ligada, o app não entra (nem pelo e-mail igual).
+        $app = AcessoAgent::guest($this);
+        $app->post('/auth/apple/app/token', ['identityToken' => $this->token($this->nonce($app), $sub, $user->email)])
+            ->assertStatus(422)->assertJsonPath('error.code', 'APPLE_LOGIN_FAILED')->assertJsonPath('error.details.reason', 'vinculo-necessario');
+
+        $web->post('/auth/apple/link', ['identityToken' => $this->token($this->nonce($web), $sub, 'abc@privaterelay.appleid.com'), 'password' => 'errada'])
+            ->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'password');
+        $web->post('/auth/apple/link', ['identityToken' => $this->token($this->nonce($web), $sub, 'abc@privaterelay.appleid.com'), 'password' => self::PASSWORD])
+            ->assertOk()->assertJsonPath('apple.email', 'abc@privaterelay.appleid.com');
+        $this->assertSame('abc@privaterelay.appleid.com', $web->get('/auth/me')->assertOk()->json('user.apple.email'));
+        // Como no Google: as outras sessões caem ao ligar um novo meio de entrar.
+        $other->get('/auth/me')->assertStatus(401);
+
+        $token = $this->token($this->nonce($app), $sub);
+        $app->post('/auth/apple/app/token', ['identityToken' => $token])->assertOk()->assertJsonPath('redirectTo', '/app/workspace');
+        $this->assertSame($tenant->id, $app->get('/auth/me')->assertOk()->json('tenant.id'));
+        $this->assertTrue((bool) Session::admin()->where('userId', $user->id)->latest('createdAt')->value('remember'));
+        AcessoAgent::guest($this)->post('/auth/apple/app/token', ['identityToken' => $token])
+            ->assertStatus(422)->assertJsonPath('error.details.reason', 'sessao-expirada');
+
+        // Desconectar exige a senha; depois disso o ID Apple não entra mais.
+        $web->del('/auth/apple/link', ['password' => self::PASSWORD])->assertNoContent();
+        $this->assertNull(User::admin()->find($user->id)->appleSub);
+        $fresh = AcessoAgent::guest($this);
+        $fresh->post('/auth/apple/app/token', ['identityToken' => $this->token($this->nonce($fresh), $sub)])
+            ->assertStatus(422)->assertJsonPath('error.details.reason', 'sem-conta');
+    }
+
+    public function test_recusa_token_de_outro_app_assinatura_falsa_vencido_e_id_ja_ligado(): void
+    {
+        ['user' => $user, 'agent' => $web] = $this->escritorio();
+        ['user' => $second, 'agent' => $web2] = $this->escritorio();
+        $sub = 'apple-'.self::uid();
+        $app = AcessoAgent::guest($this);
+        $reason = fn (string $t) => $app->post('/auth/apple/app/token', ['identityToken' => $t])->assertStatus(422)->json('error.details.reason');
+
+        $this->assertSame('falhou', $reason($this->token($this->nonce($app), $sub, null, ['aud' => 'com.outro.app'])));
+        $this->assertSame('falhou', $reason($this->token($this->nonce($app), $sub, null, ['iss' => 'https://accounts.google.com'])));
+        $this->assertSame('falhou', $reason($this->token($this->nonce($app), $sub, null, ['exp' => time() - 3600])));
+        $this->assertSame('falhou', $reason($this->token($this->nonce($app), $sub, null, [], self::$intruder)));
+        $this->assertSame('sessao-expirada', $reason($this->token('nonce-inventado', $sub)));
+        $this->assertSame('sem-conta', $reason($this->token($this->nonce($app), $sub)));
+
+        $web->post('/auth/apple/link', ['identityToken' => $this->token($this->nonce($web), $sub), 'password' => self::PASSWORD])->assertOk();
+        $web2->post('/auth/apple/link', ['identityToken' => $this->token($this->nonce($web2), $sub), 'password' => self::PASSWORD])
+            ->assertStatus(409)->assertJsonPath('error.code', 'APPLE_ALREADY_LINKED');
+        $this->assertNull(User::admin()->find($second->id)->appleSub);
+
+        User::admin()->where('id', $user->id)->update(['isActive' => false]);
+        $this->assertSame('desativado', $reason($this->token($this->nonce($app), $sub)));
+    }
+
+    public function test_com_a_chave_guarda_o_refresh_token_e_revoga_ao_excluir_a_conta(): void
+    {
+        $this->comChaveDaApple();
+        ['tenant' => $tenant] = $this->escritorio();
+        ['user' => $member, 'agent' => $agent] = $this->membro($tenant->id, 'AUTONOMOUS_LAWYER');
+        $agent->post('/auth/apple/link', ['identityToken' => $this->token($this->nonce($agent), 'apple-'.self::uid()), 'authorizationCode' => 'code-1', 'password' => self::PASSWORD])->assertOk();
+        $exchange = collect($this->appleCalls)->firstWhere('url', AppleIdService::TOKEN_URL);
+        $this->assertSame('code-1', $exchange['code']);
+        $this->assertSame('net.orvya.ios', $exchange['client_id']);
+        // Client secret: JWT ES256 da equipe para o bundle do app.
+        [$header, $payload] = array_map(static fn ($p) => json_decode(base64_decode(strtr($p, '-_', '+/')), true), explode('.', $exchange['client_secret']));
+        $this->assertSame(['alg' => 'ES256', 'kid' => 'ABC123DEFG'], $header);
+        $this->assertSame(['X23B5MZ5FB', AppleIdService::ISSUER, 'net.orvya.ios'], [$payload['iss'], $payload['aud'], $payload['sub']]);
+        $this->assertSame('rt-code-1', Crypto::decrypt(User::admin()->find($member->id)->appleRefreshTokenEnc));
+
+        $agent->post('/me/account-deletion', ['password' => self::PASSWORD])->assertOk()->assertJson(['status' => 'DELETED']);
+        $revoke = collect($this->appleCalls)->firstWhere('url', AppleIdService::REVOKE_URL);
+        $this->assertSame(['rt-code-1', 'refresh_token'], [$revoke['token'], $revoke['token_type_hint']]);
+    }
+}

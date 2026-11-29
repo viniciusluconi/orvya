@@ -23,7 +23,7 @@ final class UserDeletion
      * Chamar dentro de `Db::adminTx`, com o usuário já travado (`FOR UPDATE`).
      *
      * @param  array<string, mixed>  $auditAfter
-     * @return array{photoKey: ?string, memberships: int}
+     * @return array{photoKey: ?string, memberships: int, appleRefreshTokenEnc: ?string}
      */
     public static function deleteWithinTransaction(User $user, AuditService $audit, string $auditAction, array $auditAfter = []): array
     {
@@ -41,6 +41,7 @@ final class UserDeletion
         User::admin()->where('id', $user->id)->delete();
         $audit->log(['action' => $auditAction, 'entity' => 'User', 'entityId' => $user->id, 'tenantId' => null, 'after' => ['removed' => true, 'memberships' => $memberships->count()] + $auditAfter]);
 
-        return ['photoKey' => $user->photoKey, 'memberships' => $memberships->count()];
+        // O acesso ao ID Apple é revogado depois do commit (`AppleIdService::revokeEncrypted`), exigência da App Store.
+        return ['photoKey' => $user->photoKey, 'memberships' => $memberships->count(), 'appleRefreshTokenEnc' => $user->appleRefreshTokenEnc];
     }
 }

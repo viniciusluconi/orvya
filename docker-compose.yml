@@ -78,6 +78,9 @@ x-php-env: &php-env
   APNS_TEAM_ID: ${APNS_TEAM_ID:-}
   APNS_TOPIC: ${APNS_TOPIC:-}
   APNS_KEY_P8: ${APNS_KEY_P8:-}
+  # Iniciar sessão com a Apple (app do iPhone): a chave só é usada para revogar o acesso na desconexão e na exclusão da conta.
+  APPLE_SIGNIN_KEY_ID: ${APPLE_SIGNIN_KEY_ID:-}
+  APPLE_SIGNIN_KEY_P8: ${APPLE_SIGNIN_KEY_P8:-}
   ENGINE_URL: http://engine:3300
   ENGINE_TOKEN: ${ENGINE_TOKEN}
   REALTIME_TOKEN: ${REALTIME_TOKEN}

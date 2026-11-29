@@ -6,6 +6,7 @@ use App\Core\Context\Ctx;
 use App\Core\Database\Db;
 use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
+use App\Core\Services\AppleIdService;
 use App\Core\Services\AuditService;
 use App\Core\Services\MailService;
 use App\Core\Services\MailTemplates;
@@ -228,7 +229,7 @@ class UsersAdminService
             throw Errors::rule('SELF_DELETE', 'Use outra conta de administrador para excluir esta conta.');
         }
         $this->assertNotPrimary($id);
-        $photoKey = Db::adminTx(function () use ($id) {
+        ['photoKey' => $photoKey, 'appleRefreshTokenEnc' => $appleToken] = Db::adminTx(function () use ($id) {
             Db::admin()->select('SELECT id FROM "User" WHERE "platformRole" = \'SUPER_ADMIN\' ORDER BY id FOR UPDATE');
             Db::admin()->select('SELECT id FROM "User" WHERE id = ? FOR UPDATE', [$id]);
             $user = User::admin()->find($id);
@@ -240,8 +241,9 @@ class UsersAdminService
                 $this->assertNotLastSuperAdmin($id);
             }
 
-            return UserDeletion::deleteWithinTransaction($user, $this->audit, 'user.delete')['photoKey'];
+            return UserDeletion::deleteWithinTransaction($user, $this->audit, 'user.delete');
         });
+        app(AppleIdService::class)->revokeEncrypted($appleToken);
         if ($photoKey) {
             try {
                 $this->storage->remove($photoKey);

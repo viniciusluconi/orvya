@@ -75,6 +75,11 @@ model User {
   googleSub               String?         @unique
   googleEmail             String?
   googleLinkedAt          DateTime?
+  /// Iniciar sessão com a Apple (app do iPhone): `sub` do identity token; refresh token cifrado para revogar o acesso.
+  appleSub                String?         @unique
+  appleEmail              String?
+  appleLinkedAt           DateTime?
+  appleRefreshTokenEnc    String?
   createdAt               DateTime        @default(now())
   updatedAt               DateTime        @updatedAt
   memberships             Membership[]

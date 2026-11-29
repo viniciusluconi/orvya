@@ -6,6 +6,7 @@ use App\Core\Context\Ctx;
 use App\Core\Database\Db;
 use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
+use App\Core\Services\AppleIdService;
 use App\Core\Services\AuditService;
 use App\Core\Services\MailService;
 use App\Core\Services\MailTemplates;
@@ -105,6 +106,7 @@ class AccountDeletionService
 
             return UserDeletion::deleteWithinTransaction($locked, $this->audit, 'user.self_delete', ['reason' => $reason !== '' ? $reason : null]);
         });
+        app(AppleIdService::class)->revokeEncrypted($result['appleRefreshTokenEnc']);
         if ($result['photoKey']) {
             try {
                 $this->storage->remove($result['photoKey']);
