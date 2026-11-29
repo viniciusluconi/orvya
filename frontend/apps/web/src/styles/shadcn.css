@@ -1,4 +1,4 @@
-/* Preset shadcn com a tipografia Noto Sans e os ícones Font Awesome 4.7. */
+/* Preset shadcn com a tipografia Orvya Sans e os ícones Material Symbols Rounded. */
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/preflight.css' layer(base);
@@ -6,7 +6,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@orvya/tokens/identity.css";
-@import "./fonts/noto-sans.css";
+@import "./fonts/orvya-sans.css";
 
 @import "../../../../packages/ui/icons.css" layer(components);
 @import "../../../../packages/ui/illustrations.css" layer(components);

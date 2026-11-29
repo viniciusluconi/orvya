@@ -34,10 +34,10 @@ class MailTemplatesTest extends TestCase
         // texto dos botões com fundo do app (14 px, Medium, sem caixa alta).
         $this->assertStringContainsString('bgcolor="#2B2B2B"', $html);
         $this->assertStringContainsString('background-color:#79B0E7;border:1px solid #79B0E7;border-radius:8px;color:#2B2B2B', $html);
-        $this->assertStringContainsString("font-family:'Noto Sans', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;font-size:14px;line-height:16px;font-weight:500", $html);
-        $this->assertStringContainsString("font-family:'Noto Sans', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;font-size:28px;line-height:34px;font-weight:400", $html);
-        $this->assertStringContainsString('@font-face{font-family:\'Noto Sans\';font-weight:400;font-style:normal;src:url("'.config('orvya.app_url').'/assets/fonts/noto-sans/noto-sans-regular-latin.woff2")', $html);
-        $this->assertStringContainsString('@font-face{font-family:\'Noto Sans\';font-weight:500;font-style:normal;src:url("'.config('orvya.app_url').'/assets/fonts/noto-sans/noto-sans-medium-latin.woff2")', $html);
+        $this->assertStringContainsString("font-family:'Orvya Sans', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;font-size:14px;line-height:16px;font-weight:500", $html);
+        $this->assertStringContainsString("font-family:'Orvya Sans', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;font-size:28px;line-height:34px;font-weight:400", $html);
+        $this->assertStringContainsString('@font-face{font-family:\'Orvya Sans\';font-weight:100 900;font-style:normal;src:url("'.config('orvya.app_url').'/assets/fonts/orvya-sans/orvya-sans-1.1-variable.woff2")', $html);
+        $this->assertStringContainsString('@font-face{font-family:\'Orvya Sans\';font-weight:100 900;font-style:italic;src:url("'.config('orvya.app_url').'/assets/fonts/orvya-sans/orvya-sans-1.1-italic-variable.woff2")', $html);
         $this->assertDoesNotMatchRegularExpression('/\b(Inter|Outfit|Segoe|Helvetica|Arial)\b/', $html);
         $this->assertStringContainsString('<p class="email-greeting"', $html);
         $this->assertStringContainsString('Por segurança, o Orvya nunca pede sua senha por e-mail.', $html);
