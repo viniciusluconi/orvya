@@ -64,7 +64,7 @@ export function DrawerFooter({ className, ...props }: ComponentProps<'div'>) {
 }
 
 export function DrawerTitle({ className, ...props }: ComponentProps<typeof Primitive.Title>) {
-  return <Primitive.Title data-slot="drawer-title" className={cn('font-heading text-base font-normal text-foreground', className)} {...props} />;
+  return <Primitive.Title data-slot="drawer-title" className={cn('text-base font-semibold text-foreground', className)} {...props} />;
 }
 
 export function DrawerDescription({ className, ...props }: ComponentProps<typeof Primitive.Description>) {

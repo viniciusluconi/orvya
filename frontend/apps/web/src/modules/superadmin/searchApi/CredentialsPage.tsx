@@ -24,7 +24,7 @@ export default function CredentialsPage() {
       header: 'Credencial',
       render: (r) => (
         <span className="block lg:min-w-48">
-          <span className="block font-semibold">{r.label}</span>
+          <span className="block font-medium">{r.label}</span>
           <span className="block text-xs text-muted-foreground">{r.kind}</span>
         </span>
       ),

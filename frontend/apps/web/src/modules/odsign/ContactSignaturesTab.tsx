@@ -57,7 +57,7 @@ export function ContactSignaturesTab({ contactId }: { contactId: string }) {
         actionsVisibility="always"
         actions={(e) => <RowMenu items={actions.menu(e)} label={`Mais ações de ${e.subject}`} />}
         columns={[
-          { key: 'subject', header: 'Nome', width: COLUMN_WIDTH.primary, render: (e) => <><span className="font-semibold">{e.subject}</span><Sub>{e.recipientsText ? `Para: ${e.recipientsText}` : ''}</Sub></> },
+          { key: 'subject', header: 'Nome', width: COLUMN_WIDTH.primary, render: (e) => <><span className="font-medium">{e.subject}</span><Sub>{e.recipientsText ? `Para: ${e.recipientsText}` : ''}</Sub></> },
           { key: 'status', header: 'Estado', render: (e) => <StatusCell e={e} /> },
           { key: 'updated', header: 'Última alteração', width: COLUMN_WIDTH.dateTime, render: (e) => <DateTimeCell value={e.updatedAt} /> },
           { key: 'doc', header: 'No Orvya', width: 140, hideBelow: 'lg', render: (e) => (e.signedDocumentId ? <span className="inline-flex items-center gap-1 text-success"><Icon name="check-circle" size="xs" aria-hidden />Documento guardado</span> : '—') },

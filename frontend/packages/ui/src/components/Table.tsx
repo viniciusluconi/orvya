@@ -289,7 +289,7 @@ export function Table<T>({
                     variant="ghost"
                     size="sm"
                     data-table-sort
-                    className={cn('cursor-pointer text-xs font-semibold uppercase text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent max-lg:hidden', c.align === 'right' ? '-mr-3' : '-ml-3')}
+                    className={cn('cursor-pointer text-xs font-semibold uppercase text-muted-foreground hover:bg-transparent hover:text-foreground hover:no-underline dark:hover:bg-transparent max-lg:hidden', c.align === 'right' ? '-mr-3' : '-ml-3')}
                     onClick={() =>
                       onSort({ key, dir: current && sort!.dir === 'asc' ? 'desc' : 'asc' })
                     }

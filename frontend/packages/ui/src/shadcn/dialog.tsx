@@ -60,46 +60,71 @@ function DialogOverlay({
   )
 }
 
+const DIALOG_PANEL = "relative grid w-full gap-4 rounded-[8px] bg-popover p-4 text-sm text-popover-foreground ring-1 ring-border dark:ring-ink-neutral/10 outline-none"
+
 function DialogContent({
   className,
   children,
   showCloseButton = true,
+  pageScroll = false,
+  panelClassName,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
+  /**
+   * Sem rolagem interna: o conteúdo do Radix ocupa a tela inteira, rola como uma página e leva o painel (`panelClassName`
+   * e `style`) dentro dele, na altura do que tiver. Clicar fora do painel conta como clique fora do diálogo.
+   */
+  pageScroll?: boolean
+  panelClassName?: string
 }) {
   const presentation = useModalPresentation()
+  const panelChildren = (
+    <>
+      {children}
+      {showCloseButton && (
+        <DialogPrimitive.Close data-slot="dialog-close" asChild>
+          <Button
+            variant="ghost"
+            className={cn(closeButtonClass, "absolute top-[12px] right-[12px]")}
+            size="icon-sm"
+          >
+            <XIcon className="size-[22px]!" />
+            <span className="sr-only">Fechar</span>
+          </Button>
+        </DialogPrimitive.Close>
+      )}
+    </>
+  )
   return (
     <DialogPortal>
       <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"
-        className={cn(
+        data-page-scroll={pageScroll || undefined}
+        className={pageScroll
+          ? cn("pointer-events-auto fixed inset-0 z-50 flex flex-col items-center overflow-y-auto overscroll-contain p-4 outline-none sm:pt-6 sm:pb-14", className)
+          : cn(
           "pointer-events-auto relative z-50 grid w-full max-w-[calc(100%-2rem)] gap-4 rounded-[8px] bg-popover p-4 text-sm text-popover-foreground ring-1 ring-border dark:ring-ink-neutral/10 outline-none sm:max-w-sm",
           className
         )}
         {...props}
         {...presentation.contentProps}
         onOpenAutoFocus={(event) => { if (!presentation.active) event.preventDefault(); else (props.onOpenAutoFocus ?? focusPanelOnOpen)(event) }}
-        style={{ ...props.style, ...presentation.contentProps.style }}
+        style={pageScroll ? presentation.contentProps.style : { ...props.style, ...presentation.contentProps.style }}
+        onPointerDown={pageScroll ? (event) => {
+          props.onPointerDown?.(event)
+          // A área em volta do painel pertence ao conteúdo do Radix: o clique nela equivale a clicar no fundo.
+          if (event.target === event.currentTarget && presentation.active) props.onPointerDownOutside?.(event as never)
+        } : props.onPointerDown}
         onFocusCapture={(event) => { presentation.contentProps.onFocusCapture(event); props.onFocusCapture?.(event) }}
         onEscapeKeyDown={(event) => { if (!presentation.active) event.preventDefault(); else props.onEscapeKeyDown?.(event) }}
         onPointerDownOutside={(event) => { if (!presentation.active) event.preventDefault(); else props.onPointerDownOutside?.(event) }}
         onInteractOutside={(event) => { if (!presentation.active) event.preventDefault(); else props.onInteractOutside?.(event) }}
       >
-        {children}
-        {showCloseButton && (
-          <DialogPrimitive.Close data-slot="dialog-close" asChild>
-            <Button
-              variant="ghost"
-              className={cn(closeButtonClass, "absolute top-[12px] right-[12px]")}
-              size="icon-sm"
-            >
-              <XIcon className="size-5!" />
-              <span className="sr-only">Fechar</span>
-            </Button>
-          </DialogPrimitive.Close>
-        )}
+        {pageScroll
+          ? <div data-slot="dialog-panel" className={cn(DIALOG_PANEL, panelClassName)} style={props.style}>{panelChildren}</div>
+          : panelChildren}
       </DialogPrimitive.Content>
     </DialogPortal>
   )
@@ -149,7 +174,7 @@ function DialogTitle({
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn("font-heading text-base font-normal", className)}
+      className={cn("text-base font-semibold", className)}
       {...props}
     />
   )

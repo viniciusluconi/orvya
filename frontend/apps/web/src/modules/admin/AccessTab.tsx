@@ -163,7 +163,7 @@ function UsersPane() {
             render: (r) => (
               <div>
                 <div>
-                  <span className="font-semibold">{r.name}</span> {r.isMe && <span className="muted">(você)</span>}
+                  <span className="font-medium">{r.name}</span> {r.isMe && <span className="muted">(você)</span>}
                 </div>
                 <Sub>{r.email}</Sub>
               </div>
@@ -384,7 +384,7 @@ function ClientsPane() {
         loading={list.isLoading || list.isPlaceholderData} error={list.isError ? <ErrorCard error={list.error} onRetry={() => list.refetch()} /> : undefined}
         rowKey={(r) => r.id}
         columns={[
-          { key: 'name', header: 'Cliente/e-mail', render: (r) => <div><div className="font-semibold">{r.contactName ?? r.name}</div><Sub>{r.email}</Sub></div> },
+          { key: 'name', header: 'Cliente/e-mail', render: (r) => <div><div className="font-medium">{r.contactName ?? r.name}</div><Sub>{r.email}</Sub></div> },
           { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (r) => <Badge tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Badge> },
           { key: 'last', header: 'Último acesso', width: COLUMN_WIDTH.dateTime, render: (r) => (r.lastLoginAt ? date(r.lastLoginAt) : '—') },
           { key: 'created', header: 'Convidado em', width: COLUMN_WIDTH.date, render: (r) => date(r.createdAt) },

@@ -9,7 +9,6 @@ import { SectionAction } from '@/components/SectionAction';
 import { MatterDataCard, type EditMatterGroup } from './MatterDataCard';
 import {
   MatterAccessCard,
-  MatterNotesCard,
   MatterPartiesCard,
   MatterRelationships,
 } from './MatterDataSections';
@@ -230,8 +229,8 @@ export function MatterOverview({
           {!wide && upcoming}
           <MatterDataCard matter={m} onEdit={onEdit} />
           <MatterPartiesCard matter={m} onEdit={onEdit} />
-          <RecentMovements data={data} onAdd={onAdd} onNavigate={onNavigate} />
-          <MatterNotesCard matter={m} onEdit={onEdit} />
+          {/* Sem "Últimos andamentos" e sem "Assunto e observações" na visão geral (desde 29/11/2026): os andamentos ficam
+              na aba própria e o assunto e as observações, na edição do processo. */}
         </div>
         <div className="min-w-0 space-y-5">
           {wide && upcoming}

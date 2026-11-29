@@ -188,7 +188,7 @@ export default function EntriesTab() {
               const meta = [e.bill ? `Fatura nº ${e.bill.number}` : null, e.documentNumber ? `Doc. ${e.documentNumber}` : null, e.costCenter?.name].filter(Boolean).join(' · ');
               return (
                 <>
-                  <span className="row font-semibold" style={{ gap: 'var(--space-2)' }}>
+                  <span className="row font-medium" style={{ gap: 'var(--space-2)' }}>
                     {e.isTransfer && <Icon name="exchange" size="xs" aria-label="Transferência" />}
                     {e.recurrenceGroupId && <Icon name="repeat" size="xs" aria-label="Lançamento mensal" />}
                     {e.description}

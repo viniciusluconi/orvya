@@ -574,7 +574,7 @@ function Checkout({
           <div>
             <p className="m-0 text-xs font-normal text-muted-foreground">Resumo do pedido</p>
             <div className="mt-3 flex items-start justify-between gap-3">
-              <h2 className="m-0 font-heading text-lg leading-6">Plano {planName}</h2>
+              <h2 className="m-0 text-lg leading-6">Plano {planName}</h2>
             </div>
             {plan?.audience && <p className="m-0 mt-1 text-sm leading-5 text-muted-foreground">{plan.audience}</p>}
           </div>

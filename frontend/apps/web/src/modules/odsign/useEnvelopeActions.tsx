@@ -163,7 +163,7 @@ export function useEnvelopeActions({ connected, onChanged, onDeleted }: { connec
   const primary = (e: EnvelopeItem): PrimaryAction | null => {
     if (!active(e)) return perms.readOnly ? null : { key: 'restore', label: 'Restaurar', icon: 'undo-alt', run: () => void restore(e) };
     if (e.status === 'created') return writable ? { key: 'send', label: 'Enviar', icon: 'paper-plane', run: () => void send(e) } : null;
-    if (inProgress(e.status)) return writable ? { key: 'resend', label: 'Reenviar', icon: 'paper-plane', run: () => void resend(e) } : null;
+    if (inProgress(e.status)) return writable ? { key: 'resend', label: 'Reenviar', icon: 'repeat', run: () => void resend(e) } : null;
     if (e.status === 'completed') return connected ? { key: 'download', label: 'Baixar', icon: 'download', run: () => void download(e) } : null;
     return perms.readOnly ? null : { key: 'copy', label: 'Copiar', icon: 'copy', run: () => copy(e) };
   };
@@ -183,7 +183,7 @@ export function useEnvelopeActions({ connected, onChanged, onDeleted }: { connec
     return [
       details,
       { label: 'Enviar', icon: <Icon name="paper-plane" />, onClick: () => void send(e), hidden: !writable || e.status !== 'created' || shown === 'send' },
-      { label: 'Reenviar', icon: <Icon name="paper-plane" />, onClick: () => void resend(e), hidden: !writable || !inProgress(e.status) || shown === 'resend' },
+      { label: 'Reenviar', icon: <Icon name="repeat" />, onClick: () => void resend(e), hidden: !writable || !inProgress(e.status) || shown === 'resend' },
       downloadItem,
       { label: 'Salvar nos documentos do Orvya', icon: <Icon name="archive" />, onClick: () => void archive(e), hidden: !writable || e.status !== 'completed' || !!e.signedDocumentId },
       { label: 'Copiar', icon: <Icon name="copy" />, onClick: () => copy(e), hidden: perms.readOnly || shown === 'copy' },

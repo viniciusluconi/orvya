@@ -35,7 +35,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { to: `${SA}/reviews`, label: 'Revisões por IA', icon: <FileCheck />, feature: 'reviews', keywords: 'revisão ia íntegro integridade módulos design system código commit repositório github git' },
   { to: `${SA}/team`, label: 'Equipe Superadmin', icon: <ShieldCheckIcon />, keywords: 'administradores acessos permissões áreas suporte' },
   { to: `${SA}/activity`, label: 'Atividades', icon: <HistoryIcon />, keywords: 'auditoria histórico alterações quem alterou log' },
-  { to: `${SA}/settings`, label: 'Configurações', icon: <SettingsIcon />, areasAny: ['PLATFORM', 'OPERATIONS'], keywords: 'contato cadastro teste grátis avaliação segurança retenção comunicação notícias públicas avisos central de ajuda manutenção servidor vps dns' },
+  { to: `${SA}/settings`, label: 'Configurações', icon: <SettingsIcon />, areasAny: ['PLATFORM', 'OPERATIONS'], keywords: 'contato cadastro teste grátis avaliação segurança retenção comunicação avisos central de ajuda manutenção servidor vps dns' },
 ];
 
 type AdminUser = PlatformAccess & { platformRole: string };

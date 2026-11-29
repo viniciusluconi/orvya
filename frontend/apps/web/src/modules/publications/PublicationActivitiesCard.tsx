@@ -79,7 +79,7 @@ export function PublicationActivitiesCard({
         {received && (
           <section aria-label="Sugestões a partir do texto" className="stack-sm">
             {/* Sem sugestões, o título também sai: fica só o botão de criar. */}
-            {(loadingSuggestions || suggestions.length > 0) && <h4 className="m-0 text-xs font-normal tracking-wide text-muted-foreground uppercase">Sugestões a partir do texto</h4>}
+            {(loadingSuggestions || suggestions.length > 0) && <h4 className="m-0 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Sugestões a partir do texto</h4>}
             {loadingSuggestions ? (
               <Skeleton count={2} height={36} />
             ) : suggestions.length ? (
@@ -112,7 +112,7 @@ export function PublicationActivitiesCard({
         )}
         {p.activities.length > 0 && (
           <section aria-label="Atividades criadas a partir da publicação" className={cn('stack-sm', received && 'border-t border-border pt-3')}>
-            {received && <h4 className="m-0 text-xs font-normal tracking-wide text-muted-foreground uppercase">Já criadas</h4>}
+            {received && <h4 className="m-0 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Já criadas</h4>}
             <ul className="m-0 list-none divide-y divide-border p-0">
               {p.activities.map((a: PublicationActivity) => (
                 <li key={a.id} className="flex items-start gap-3 py-2.5 first:pt-0 last:pb-0">

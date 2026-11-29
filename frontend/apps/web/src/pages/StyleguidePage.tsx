@@ -112,7 +112,7 @@ export default function StyleguidePage() {
         </div>
       </Card>
 
-      <Card title="Ícones — Material Symbols Rounded">
+      <Card title="Ícones — Lucide">
         <div className="row" role="list" aria-label="Exemplos de ícones">
           {ICONS.map((name) => (
             <Tooltip key={name} content={name}><span role="listitem" tabIndex={0}><Icon name={name} /></span></Tooltip>

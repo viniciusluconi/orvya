@@ -156,7 +156,6 @@ export function cardPayload(value: CardForm, email?: string | null) {
     },
   };
 }
-export type CardPayload = ReturnType<typeof cardPayload>;
 
 /** Campo do formulário correspondente a cada caminho de erro da API. */
 export const CARD_FIELD_OF: Record<string, keyof CardForm> = {

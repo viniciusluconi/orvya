@@ -45,7 +45,7 @@ export function DocumentList({ memberName, onOpen, onDownload = onOpen, onEdit, 
             header: 'Descrição',
             render: (d) => (
               <>
-                <span className="font-semibold">{d.description}</span>
+                <span className="font-medium">{d.description}</span>
                 <Sub>{d.kind === 'FILE' ? `${d.fileName ?? ''}${d.sizeBytes ? ` · ${bytes(d.sizeBytes)}` : ''}` : d.kind === 'LINK' ? d.url : d.template ? `Modelo: ${d.template.title}` : 'Documento padrão'}</Sub>
               </>
             ),

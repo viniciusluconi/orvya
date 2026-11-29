@@ -94,7 +94,7 @@ export function PublicationAiCard({ publicationId, canAssign, onAssign, autoRun 
   return (
     <section aria-labelledby="publication-ai-title" className="flex min-w-0 flex-col gap-5 rounded-lg border border-ai-violet/20 bg-ai-violet/5 p-5 [overflow-wrap:anywhere]">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h3 id="publication-ai-title" className="m-0 flex items-center gap-2 font-heading text-base font-semibold text-ai-violet [&_:is(svg,[data-symbol])]:size-5">
+        <h3 id="publication-ai-title" className="m-0 flex items-center gap-2 text-base font-semibold text-ai-violet [&_:is(svg,[data-symbol])]:size-5">
           <Icon name="sparkles" gradient="ai" aria-hidden />
           Análise com IA
         </h3>

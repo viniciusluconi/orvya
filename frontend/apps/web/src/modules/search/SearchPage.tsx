@@ -90,7 +90,7 @@ export default function SearchPage() {
                     <div>
                       <a
                         data-slot="link"
-                        className={['task', 'event', 'deadline', 'hearing'].includes(r.type) ? 'text-[length:var(--text-xs)] font-semibold text-foreground' : 'font-semibold text-primary-text transition-colors hover:text-primary-text-hover'}
+                        className={['task', 'event', 'deadline', 'hearing'].includes(r.type) ? 'text-[length:var(--text-xs)] font-medium text-foreground' : 'font-medium text-primary-text transition-colors hover:text-primary-text-hover'}
                         href={r.link}
                         onClick={(e) => {
                           if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;

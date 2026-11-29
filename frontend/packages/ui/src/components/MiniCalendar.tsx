@@ -23,7 +23,7 @@ const LG_CLASS_NAMES = {
   nav: 'absolute right-0 top-0 flex items-center gap-1 [&_button]:hover:bg-transparent dark:[&_button]:hover:bg-transparent',
   month_caption: 'flex h-(--cell-size) w-full items-center pr-[calc(var(--cell-size)*2)]',
   caption_label: 'flex items-start gap-0.5 text-lg font-normal whitespace-nowrap select-none',
-  weekday: 'flex-1 text-xs font-semibold capitalize text-muted-foreground select-none',
+  weekday: 'flex-1 text-xs font-medium capitalize text-muted-foreground select-none',
   week: 'mt-2 flex w-full gap-1',
   weekdays: 'flex gap-1',
 };

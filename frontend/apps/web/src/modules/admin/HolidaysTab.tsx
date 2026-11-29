@@ -72,7 +72,7 @@ export default function HolidaysTab() {
           rowKey={(r) => r.id}
           columns={[
             { key: 'date', header: 'Data', width: COLUMN_WIDTH.date, render: (r) => brDate(r.date) },
-            { key: 'name', header: 'Feriado', width: COLUMN_WIDTH.primary, render: (r) => <span className="font-semibold">{r.name}</span> },
+            { key: 'name', header: 'Feriado', width: COLUMN_WIDTH.primary, render: (r) => <span className="font-medium">{r.name}</span> },
             { key: 'scope', header: 'Abrangência', width: COLUMN_WIDTH.short, render: (r) => <Badge tone={r.isNational ? 'neutral' : 'info'}>{SCOPE_LABEL[r.scope] ?? r.scope}</Badge> },
             { key: 'place', header: 'Local', render: (r) => [r.city, r.uf].filter(Boolean).join('/') || '—' },
           ]}

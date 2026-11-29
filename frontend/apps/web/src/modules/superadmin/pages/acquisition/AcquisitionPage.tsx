@@ -74,7 +74,7 @@ function AcquisitionReportPage({ canPlatform }: { canPlatform: boolean }) {
   });
   const t = report.data?.totals;
   const columns: Column<AcquisitionRow>[] = [
-    { key: 'label', header: DIMENSIONS.find((d) => d.value === dimension)?.label ?? 'Valor', width: COLUMN_WIDTH.secondary, render: (r) => <span className="break-words font-semibold">{r.label}</span> },
+    { key: 'label', header: DIMENSIONS.find((d) => d.value === dimension)?.label ?? 'Valor', width: COLUMN_WIDTH.secondary, render: (r) => <span className="break-words font-medium">{r.label}</span> },
     { key: 'visits', header: 'Visitas', width: COLUMN_WIDTH.number, align: 'right', render: (r) => r.visits.toLocaleString('pt-BR') },
     { key: 'clicks', header: 'Cliques', width: COLUMN_WIDTH.number, align: 'right', render: (r) => r.clicks.toLocaleString('pt-BR') },
     { key: 'signups', header: 'Cadastros', width: COLUMN_WIDTH.number, align: 'right', render: (r) => r.signups },

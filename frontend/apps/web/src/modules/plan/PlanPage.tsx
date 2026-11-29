@@ -459,7 +459,7 @@ export default function PlanPage() {
         ))}
       <section aria-labelledby="available-plans" className="space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <h2 id="available-plans" className="font-heading text-lg">
+          <h2 id="available-plans" className="text-lg">
             Um plano para cada fase do escritório
           </h2>
           <Segmented<Cycle>
@@ -511,7 +511,7 @@ export default function PlanPage() {
       )}
       {canManage && (
         <section id="plan-invoices" aria-labelledby="invoice-title" className="scroll-mt-6 space-y-4">
-          <h2 id="invoice-title" className="font-heading text-lg">
+          <h2 id="invoice-title" className="text-lg">
             Faturas e pagamentos
           </h2>
           <Card>
@@ -565,7 +565,7 @@ export default function PlanPage() {
                     header: 'Descrição',
                     render: (r) => (
                       <div className="max-w-80">
-                        <span className="font-semibold">
+                        <span className="font-medium">
                           {r.description ?? INVOICE_KIND_LABEL[r.kind] ?? r.kind}
                         </span>
                         {r.failureReason && (

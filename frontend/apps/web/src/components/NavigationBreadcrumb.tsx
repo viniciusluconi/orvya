@@ -98,8 +98,8 @@ export function NavigationBreadcrumb() {
         {index > 0 && <BreadcrumbSeparator />}
         <BreadcrumbItem className="min-w-0">
           {index === items.length - 1
-            ? <BreadcrumbPage className="max-w-80 truncate text-[13px]">{item.title}</BreadcrumbPage>
-            : <BreadcrumbLink asChild><Link to={item.path} className="max-w-64 truncate text-[13px]">{item.title}</Link></BreadcrumbLink>}
+            ? <BreadcrumbPage className="max-w-80 truncate text-sm">{item.title}</BreadcrumbPage>
+            : <BreadcrumbLink asChild><Link to={item.path} className="max-w-64 truncate text-sm">{item.title}</Link></BreadcrumbLink>}
         </BreadcrumbItem>
       </Fragment>)}
     </BreadcrumbList>

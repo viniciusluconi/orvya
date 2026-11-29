@@ -1,5 +1,15 @@
 # Histórico de versões
 
+## [2.0.18] — 29/11/2026
+
+- Ícones do app, do Super Admin e da página Suporte trocados pelo SF Symbols 27 (peso Regular), no lugar do Material Symbols Sharp
+- Cadeado do aviso de segurança dos e-mails no SF Symbols
+- Notificações: movimentações com o ícone do Monitor de buscas e ícones menores no painel e na página
+
+## [2.0.17] — 29/11/2026
+
+## [2.0.16] — 29/11/2026
+
 ## [2.0.15] — 29/11/2026
 
 - Orvya Sans 1.1 no app, no Portal, no Super Admin, nos e-mails e nos PDFs: algarismos mais estreitos, com menos espaço lateral e colunas de valores mais compactas

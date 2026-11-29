@@ -48,7 +48,7 @@ export function AiPending({ label = 'Analisando com IA', bare = false }: { label
           <Icon name="sparkles" size="md" gradient="ai" />
         </span>
         <div className="min-w-0">
-          <p className="m-0 text-sm font-semibold"><span className="ai-thinking__text">{label}…</span></p>
+          <p className="m-0 text-sm font-medium"><span className="ai-thinking__text">{label}…</span></p>
           <p className="m-0 text-xs text-muted-foreground">Costuma levar de alguns segundos a um minuto.</p>
         </div>
       </div>

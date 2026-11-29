@@ -87,7 +87,7 @@ export function NewConversation({ onBack, onOpen, onOpened }: { onBack: () => vo
             <button type="button" disabled={!!starting} aria-busy={!!c.number && starting === c.number} onClick={() => pick(c)} className={cn(ROW, !!c.number && starting === c.number && 'opacity-60')}>
               <Avatar name={avatarName(c.name)} decorative />
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-semibold">{c.name}</span>
+                <span className="block truncate font-medium">{c.name}</span>
                 <span className="block truncate text-sm text-muted-foreground">{[c.phone, c.detail].filter(Boolean).join(' · ')}</span>
               </span>
             </button>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  Autocomplete, Badge, Banner, Field, FormStack, Icon, Modal, ProgressBar, RadioGroup, Switch, Textarea, useToast, type AcOption,
+  Autocomplete, Badge, Banner, Field, FormStack, Icon, Modal, RadioGroup, Switch, Textarea, useToast, type AcOption,
   ModalActions,
 } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
@@ -9,7 +9,7 @@ import { suggest } from '@/lib/lookups';
 import { date, time } from '@/lib/format';
 import type { EnvelopeDeleteResult, EnvelopeDetail, EnvelopeItem, EnvelopeStatus } from './api';
 import { ODSIGN_KEY } from './api';
-import { STATUS_ICON, STATUS_LABEL, STATUS_TONE, VOID_REASONS } from './labels';
+import { STATUS_LABEL, STATUS_TONE, VOID_REASONS } from './labels';
 
 export const inProgress = (status: EnvelopeStatus) => status === 'sent' || status === 'delivered';
 
@@ -35,18 +35,17 @@ export function waitingText(e: Pick<EnvelopeItem, 'waitingFor' | 'senderName'>) 
 export function StatusCell({ e }: { e: Pick<EnvelopeItem, 'status' | 'statusLabel' | 'progress' | 'waitingFor' | 'senderName'> }) {
   if (inProgress(e.status)) {
     return (
-      <div className="flex min-w-40 max-w-80 flex-col gap-1.5">
-        <div className="flex">
-          <ProgressBar value={Math.max(4, e.progress)} label={`Progresso das assinaturas: ${e.progress}%`} />
-        </div>
+      <div className="flex min-w-40 max-w-80 flex-col items-start gap-1.5">
+        {/* Em andamento: selo cheio laranja "Pendente", no mesmo formato do "Concluído". */}
+        <Badge tone="warning" solid aria-label={`Pendente, ${e.progress}% assinado`}>Pendente</Badge>
         <span>{waitingText(e)}</span>
       </div>
     );
   }
   const label = e.statusLabel || STATUS_LABEL[e.status] || e.status;
   return (
-    <Badge tone={STATUS_TONE[e.status] ?? 'neutral'}>
-      <Icon name={STATUS_ICON[e.status] ?? 'info-circle'} aria-hidden />
+    // Sem ícone; o concluído vem cheio (fundo verde, texto branco).
+    <Badge tone={STATUS_TONE[e.status] ?? 'neutral'} solid={STATUS_TONE[e.status] === 'success'}>
       {label}
     </Badge>
   );
@@ -58,7 +57,7 @@ export function DateTimeCell({ value }: { value: string | null }) {
   return (
     <span className="flex flex-col tabular-nums">
       <span>{date(value)}</span>
-      <span className="text-xs text-muted-foreground">{time(value)}</span>
+      <span className="text-muted-foreground">{time(value)}</span>
     </span>
   );
 }

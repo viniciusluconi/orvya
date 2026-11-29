@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { ChevronDownIcon, PlusIcon } from '@orvya/ui/icons';
 import { cn } from 'cn';
-import { IconButton } from '../components/Button';
+import { IconButton, addIconButtonClass } from '../components/Button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -189,8 +189,8 @@ function NativeSelect({ className, size = 'sm', ref, children, leadingIcon, onCr
       <IconButton
         type="button"
         data-native-select-create=""
-        // O "+" do cadastro ao lado do campo fica no azul primário (desde 28/11/2026).
-        className="text-primary! hover:text-primary!"
+        // O "+" do cadastro ao lado do campo: do tamanho do ícone, no azul primário, mais claro no hover (29/11/2026).
+        className={addIconButtonClass}
         label={creating ? 'Cadastrando…' : createLabel}
         disabled={props.disabled || creating}
         onClick={() => void create()}

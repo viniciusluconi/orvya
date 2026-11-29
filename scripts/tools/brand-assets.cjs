@@ -24,10 +24,10 @@ const out = (file, data) => {
 const png = async (file, svg, width, height) => out(file, await sharp(Buffer.from(svg), { density: 72 * 8 }).resize(width, height, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png({ compressionLevel: 9, palette: false }).toBuffer());
 
 
-/** Ícones dos modelos de e-mail: traço de 1,8 em grade de 24, como no template base da identidade. */
-/** Cadeado do aviso de segurança dos e-mails (traço de 24 px). */
-const LOCK = '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5M12 14.5v2.5"/>';
-const stroke = (color, width = 1.8) => `fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"`;
+/** Cadeado do aviso de segurança dos e-mails: `lock` do Lucide (ISC), traço de 2, na mesma caixa dos ícones do app
+ * (frontend/packages/ui/scripts/lucide.mjs, viewBox 1 1 22 22). */
+const LOCK = { viewBox: '1 1 22 22', d: 'M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-7a2 2 0 0 1 2 -2ZM7 11V7a5 5 0 0 1 10 0v4' };
+const lockSvg = (color) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${LOCK.viewBox}" width="36" height="36"><path fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="${LOCK.d}"/></svg>`;
 
 (async () => {
   const { flattenTokens, resolveTokenValues } = await import('../../frontend/packages/tokens/resolve.mjs');
@@ -53,11 +53,11 @@ const stroke = (color, width = 1.8) => `fill="none" stroke="${color}" stroke-wid
   out('frontend/apps/web/public/brand/orvya-logo-white.svg', logoWhite);
   out('frontend/apps/web/public/brand/orvya-symbol-white.svg', symbolWhite);
 
-  // E-mails: PNG em 2x. Logo horizontal de 132 px, símbolo de 20 px no rodapé e cadeado de 18 px em Azul Profundo no
+  // E-mails: PNG em 2x. Logo horizontal de 132 px, símbolo de 20 px no rodapé e cadeado (Lucide) de 18 px em Azul Profundo no
   // aviso de segurança. O destaque sobre Marinho não tem ícone.
   await png('backend/resources/orvya/brand/orvya-logo.png', logo, 264, 77);
   await png('backend/resources/orvya/brand/orvya-symbol.png', symbol, 40, 40);
-  await png('backend/resources/orvya/brand/email/security.png', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="36" height="36"><g ${stroke(colors['identity-deep'])}>${LOCK}</g></svg>`, 36, 36);
+  await png('backend/resources/orvya/brand/email/security.png', lockSvg(colors['identity-deep']), 36, 36);
 
   // PDFs do engine (planilha de cálculos e relatórios): logo horizontal em Azul Orvya.
   await png('services/engine/public/brand/orvya-logo.png', logo, 1037, 302);

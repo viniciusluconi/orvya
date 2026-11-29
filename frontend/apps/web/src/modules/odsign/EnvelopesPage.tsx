@@ -49,7 +49,7 @@ function EnvelopeName({ e }: { e: EnvelopeItem }) {
   const contact = e.contact && !recipients.includes(e.contact.name.toLocaleLowerCase('pt-BR')) ? e.contact : null;
   return (
     <>
-      <Link to={envelopePath(e.id)} className="font-semibold text-foreground no-underline underline-offset-2 hover:text-foreground hover:underline" onClick={(ev) => ev.stopPropagation()}>{e.subject}</Link>
+      <Link to={envelopePath(e.id)} className="font-medium text-foreground no-underline underline-offset-2 hover:text-foreground hover:underline" onClick={(ev) => ev.stopPropagation()}>{e.subject}</Link>
       <Sub>{e.recipientsText ? `Para: ${e.recipientsText}` : 'Sem destinatários'}</Sub>
       {(contact || e.matter || e.deletedBy?.name) && (
         <span className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
@@ -253,7 +253,7 @@ export default function EnvelopesPage() {
             const main = actions.primary(e);
             return (
               <div className="flex items-center gap-1">
-                {main && <Button variant="outline" className="min-w-24" onClick={main.run}>{main.label}</Button>}
+                {main && <IconButton label={main.label} onClick={main.run}><Icon name={main.icon} /></IconButton>}
                 {/* O menu não repete o botão principal da linha. */}
                 <RowMenu items={actions.menu(e, { withPrimary: true })} label={`Mais ações de ${e.subject}`} />
               </div>

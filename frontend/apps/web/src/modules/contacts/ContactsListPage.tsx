@@ -242,7 +242,7 @@ export default function ContactsListPage() {
               header: 'Nome',
               render: (r) => (
                 <div>
-                  <div className="font-semibold text-foreground">{r.name}</div>
+                  <div className="font-medium text-foreground">{r.name}</div>
                   {r.nickname && <Sub>{r.nickname}</Sub>}
                 </div>
               ),

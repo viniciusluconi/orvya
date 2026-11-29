@@ -44,7 +44,7 @@ export function ConversationList({ rows, more, loading, fetching, failure, q, op
   return (
     <>
       <div className="flex items-center gap-1 px-4 pt-3">
-        <h2 className="m-0 flex-1 font-heading text-base">Conversas</h2>
+        <h2 className="m-0 flex-1 text-base">Conversas</h2>
         {canReply && <IconButton label="Nova conversa" title="Nova conversa" disabled={!ready} onClick={onNew}><Icon name="comment-plus" aria-hidden /></IconButton>}
         <Dropdown
           align="end"
@@ -79,8 +79,8 @@ export function ConversationList({ rows, more, loading, fetching, failure, q, op
                   <Avatar name={avatarName(c.title)} decorative />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline gap-2">
-                      <span className="truncate font-semibold">{c.title}</span>
-                      <span className={cn('ml-auto shrink-0 text-xs', c.unread > 0 ? 'font-semibold text-success-soft-foreground' : 'text-muted-foreground')}>{listWhen(c.lastMessageAt)}</span>
+                      <span className="truncate font-medium">{c.title}</span>
+                      <span className={cn('ml-auto shrink-0 text-xs', c.unread > 0 ? 'font-medium text-success-soft-foreground' : 'text-muted-foreground')}>{listWhen(c.lastMessageAt)}</span>
                     </span>
                     <span className="mt-0.5 flex items-center gap-2">
                       {c.direction === 'OUT' && <Icon name="check-double" size="xs" className="shrink-0 text-muted-foreground" aria-label="Enviada" />}

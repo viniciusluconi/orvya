@@ -277,7 +277,7 @@ function DocumentsTab({ id, onAdd }: { id: string; onAdd: () => void }) {
         loading={q.isLoading} error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
         rowKey={(r) => r.id}
         columns={[
-          { key: 'desc', header: 'Descrição', render: (r) => <div><div className="font-semibold text-foreground">{r.description}</div>{r.fileName && <Sub>{r.fileName}</Sub>}</div> },
+          { key: 'desc', header: 'Descrição', render: (r) => <div><div className="font-medium text-foreground">{r.description}</div>{r.fileName && <Sub>{r.fileName}</Sub>}</div> },
           { key: 'kind', header: 'Tipo', width: COLUMN_WIDTH.short, render: (r) => (r.url ? 'Link' : r.fileName ? 'Arquivo' : 'Documento') },
           { key: 'resp', header: 'Responsável', width: COLUMN_WIDTH.person, render: (r) => r.responsibleName ?? '—' },
           { key: 'date', header: 'Data', width: COLUMN_WIDTH.date, render: (r) => date(r.createdAt) },
@@ -312,7 +312,7 @@ function ConsultationsTab({ id, onAdd }: { id: string; onAdd: () => void }) {
         rowKey={(r) => r.id}
         onRowClick={(r) => navigate(`/app/consultations/${r.id}`)}
         columns={[
-          { key: 'subject', header: 'Assunto', render: (r) => <span className="font-semibold text-foreground">{r.subject}</span> },
+          { key: 'subject', header: 'Assunto', render: (r) => <span className="font-medium text-foreground">{r.subject}</span> },
           { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (r) => <Badge tone={r.status === 'ACTIVE' ? 'success' : 'neutral'}>{r.status === 'ACTIVE' ? 'Ativo' : 'Encerrado'}</Badge> },
           { key: 'resp', header: 'Responsável', width: COLUMN_WIDTH.person, render: (r) => r.responsibleName ?? '—' },
           { key: 'last', header: 'Último registro', width: COLUMN_WIDTH.dateTime, render: (r) => date(r.lastNoteAt ?? r.createdAt) },
@@ -336,7 +336,7 @@ function MattersTab({ id, onAdd }: { id: string; onAdd: () => void }) {
         rowKey={(r) => r.id}
         onRowClick={(r) => navigate(`/app/matters/${r.id}`)}
         columns={[
-          { key: 'title', header: 'Título', width: COLUMN_WIDTH.primary, render: (r) => <div><div className="font-semibold text-foreground">{r.title}</div>{r.cnjNumber && <Sub>{formatCnj(r.cnjNumber)}</Sub>}</div> },
+          { key: 'title', header: 'Título', width: COLUMN_WIDTH.primary, render: (r) => <div><div className="font-medium text-foreground">{r.title}</div>{r.cnjNumber && <Sub>{formatCnj(r.cnjNumber)}</Sub>}</div> },
           { key: 'type', header: 'Tipo', width: COLUMN_WIDTH.short, render: (r) => MATTER_TYPE_LABEL[r.type] },
           { key: 'part', header: 'Participação', render: (r) => (r.isClient ? 'Cliente' : 'Envolvido') },
           { key: 'resp', header: 'Responsável', width: COLUMN_WIDTH.person, render: (r) => r.responsibleName ?? '—' },
@@ -374,7 +374,7 @@ function ExpensesTab({ id, sm, onAdd }: { id: string; sm?: ContactSummary; onAdd
         columns={[
           { key: 'kind', header: 'Tipo', width: COLUMN_WIDTH.short, render: (r) => (r.kind === 'ADVANCE' ? 'Adiantamento' : 'Despesa') },
           { key: 'date', header: 'Data', width: COLUMN_WIDTH.date, render: (r) => date(r.date) },
-          { key: 'desc', header: 'Descrição', render: (r) => <div><div className="font-semibold">{r.description}</div>{r.matterTitle && <Sub>{r.matterTitle}</Sub>}</div> },
+          { key: 'desc', header: 'Descrição', render: (r) => <div><div className="font-medium">{r.description}</div>{r.matterTitle && <Sub>{r.matterTitle}</Sub>}</div> },
           { key: 'bill', header: 'Número da fatura', width: COLUMN_WIDTH.code, render: (r) => r.billNumber ?? '—' },
           { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <span className="tabular">{money(r.value)}</span> },
           { key: 'bal', header: 'Saldo do cliente', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <span className={`tabular ${Number(r.clientBalance) < 0 ? 'money-out' : ''}`}>{money(r.clientBalance)}</span> },
@@ -403,7 +403,7 @@ function HonorariesTab({ id, sm, onAdd }: { id: string; sm?: ContactSummary; onA
         columns={[
           { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (r) => statusBadge(r.status) },
           { key: 'due', header: 'Vencimento', width: COLUMN_WIDTH.date, render: (r) => date(r.dueDate) || '—' },
-          { key: 'desc', header: 'Descrição', render: (r) => <span className="font-semibold">{r.description}</span> },
+          { key: 'desc', header: 'Descrição', render: (r) => <span className="font-medium">{r.description}</span> },
           { key: 'case', header: 'Processo/cliente', render: (r) => r.matterTitle ?? '—' },
           { key: 'resp', header: 'Responsável', width: COLUMN_WIDTH.person, render: (r) => r.responsibleName ?? '—' },
           { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <span className="tabular">{r.value ? money(r.value) : '—'}</span> },

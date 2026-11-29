@@ -82,13 +82,6 @@ export function useQueryFilters<T extends Record<string, string>>(defaults: T, k
   return { values, set, clear, hasFilters, page: Number(values.page) || 1, pageSize: Number(values.pageSize) || 30 };
 }
 
-/** Converte `sort=campo:dir` em objeto do Table e vice-versa. */
-export function sortState(sort?: string): { key: string; dir: 'asc' | 'desc' } | null {
-  if (!sort) return null;
-  const [key, dir] = sort.split(':');
-  return { key, dir: dir === 'desc' ? 'desc' : 'asc' };
-}
-
 export { StatusBadge } from '@/components/StatusBadge';
 export { ErrorCard } from '@/components/ErrorCard';
 

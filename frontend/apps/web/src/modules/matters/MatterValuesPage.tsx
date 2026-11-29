@@ -386,7 +386,7 @@ export default function MatterValuesPage({
               header: 'Matéria',
               render: (d) => (
                 <span>
-                  <span className="font-semibold">{d.subject}</span>
+                  <span className="font-medium">{d.subject}</span>
                   {indexMissing(d) && (
                     <span className="block text-xs text-destructive">Índice indisponível</span>
                   )}

@@ -124,7 +124,7 @@ export function InvoicesTab() {
         rowLabel={(r) => `Abrir cobrança: ${r.description ?? INVOICE_KIND_LABEL[r.kind]}${r.tenant ? ` · ${r.tenant.name}` : ''}`}
         columns={[
           { key: 'due', header: 'Vencimento', width: COLUMN_WIDTH.date, render: (r) => <span className={r.status === 'OVERDUE' ? 'text-destructive' : undefined}>{date(r.dueDate)}</span> },
-          { key: 'tenant', header: 'Escritório', render: (r) => <span className="font-semibold"><TenantLink tenant={r.tenant} /></span> },
+          { key: 'tenant', header: 'Escritório', render: (r) => <span className="font-medium"><TenantLink tenant={r.tenant} /></span> },
           {
             key: 'desc',
             header: 'Descrição / tipo',

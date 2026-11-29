@@ -84,7 +84,7 @@ export function SubscriptionsTab() {
         {...listing.table}
         rowKey={(r) => r.id}
         columns={[
-          { key: 'tenant', header: 'Escritório', render: (r) => <span className="font-semibold"><TenantLink tenant={r.tenant} /></span> },
+          { key: 'tenant', header: 'Escritório', render: (r) => <span className="font-medium"><TenantLink tenant={r.tenant} /></span> },
           { key: 'plan', header: 'Plano', width: COLUMN_WIDTH.short, render: (r) => r.plan.name },
           { key: 'cycle', header: 'Ciclo', width: COLUMN_WIDTH.short, render: (r) => cycleLabel(r.cycle) },
           {

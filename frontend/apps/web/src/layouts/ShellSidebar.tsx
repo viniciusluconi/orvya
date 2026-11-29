@@ -64,7 +64,7 @@ export function ShellMenuTrigger({ controls }: { controls: string }) {
   if (isMobile) return <MobileMenuButton controls={controls} open={openMobile} onClick={toggleSidebar} />;
   return (
     <SidebarTrigger
-      className="shrink-0 bg-transparent text-muted-foreground [&_:is(svg,[data-symbol])]:size-3.5! hover:bg-transparent hover:text-foreground active:bg-transparent dark:hover:bg-transparent dark:active:bg-transparent"
+      className="shrink-0 bg-transparent text-muted-foreground [&_:is(svg,[data-symbol])]:size-[15px]! hover:bg-transparent hover:text-foreground active:bg-transparent dark:hover:bg-transparent dark:active:bg-transparent"
       aria-label="Abrir menu"
       aria-controls={controls}
       aria-expanded={open}
@@ -136,7 +136,7 @@ export function ShellSidebar({ id, label, home = '/app/workspace', homeLabel = '
             </Link>
             {wide && (
               <SidebarTrigger
-                className="shrink-0 bg-transparent text-muted-foreground [&_:is(svg,[data-symbol])]:size-3.5! hover:bg-transparent hover:text-foreground active:bg-transparent aria-expanded:bg-transparent dark:hover:bg-transparent dark:active:bg-transparent"
+                className="shrink-0 bg-transparent text-muted-foreground [&_:is(svg,[data-symbol])]:size-[15px]! hover:bg-transparent hover:text-foreground active:bg-transparent aria-expanded:bg-transparent dark:hover:bg-transparent dark:active:bg-transparent"
                 aria-label={open ? 'Recolher menu' : 'Expandir menu'}
                 aria-controls={id}
                 aria-expanded={open}
@@ -144,7 +144,7 @@ export function ShellSidebar({ id, label, home = '/app/workspace', homeLabel = '
               />
             )}
             {drawer && (
-              <IconButton className={closeButtonClass} label="Fechar menu" onClick={close}><Menu className="size-3.5!" /></IconButton>
+              <IconButton className={closeButtonClass} label="Fechar menu" onClick={close}><Menu className="size-[15px]!" /></IconButton>
             )}
           </SidebarHeader>
           {content}

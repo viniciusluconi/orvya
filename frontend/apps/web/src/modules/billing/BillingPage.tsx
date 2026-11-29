@@ -141,7 +141,7 @@ function HonorariesTab({ summary }: { summary?: BillingSummary }) {
   const columns: Column<Honorary>[] = [
     { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (h) => <Badge tone={STATUS_TONE[h.status] ?? 'neutral'}>{HONORARY_STATUS_LABEL[h.status] ?? h.status}</Badge> },
     { key: 'due', header: 'Vencimento', width: COLUMN_WIDTH.date, render: (h) => date(h.dueDate) || '—' },
-    { key: 'desc', header: 'Descrição', render: (h) => <><span className="font-semibold">{h.description}</span>{h.kind === 'SUCCESS_PERCENTAGE' && <Sub>{Number(h.successPct)}% no êxito</Sub>}</> },
+    { key: 'desc', header: 'Descrição', render: (h) => <><span className="font-medium">{h.description}</span>{h.kind === 'SUCCESS_PERCENTAGE' && <Sub>{Number(h.successPct)}% no êxito</Sub>}</> },
     { key: 'case', header: 'Processo/cliente', render: (h) => { const c = caseClient(h); return <>{c.main}<Sub>{c.sub}</Sub></>; } },
     { key: 'resp', header: 'Responsável', width: COLUMN_WIDTH.person, render: (h) => members.name(h.responsibleId) },
     { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (h) => (h.value ? formatBRL(h.value) : '—') },

@@ -93,7 +93,7 @@ function FinancialRecords({
           ) : undefined
         }
         columns={[
-          { key: 'description', header: 'Descrição', render: (r) => <span className="font-semibold">{r.description}</span> },
+          { key: 'description', header: 'Descrição', render: (r) => <span className="font-medium">{r.description}</span> },
           {
             key: 'status',
             header: 'Situação', width: COLUMN_WIDTH.status,

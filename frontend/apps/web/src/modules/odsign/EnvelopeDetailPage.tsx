@@ -324,7 +324,7 @@ export default function EnvelopeDetailPage() {
 
           <aside className="flex flex-col gap-6" aria-label="Documentos">
             <section aria-label="Documentos" className="flex flex-col gap-3">
-              <h2 className="m-0 font-heading text-lg">Documentos</h2>
+              <h2 className="m-0 text-lg">Documentos</h2>
               {e.status === 'completed' && connected ? (
                 <ul className="m-0 flex list-none flex-col divide-y divide-border rounded-lg border border-border p-0">
                   {DOWNLOADS.filter((d) => d.kind !== 'certificate' || e.hasCertificate || e.proofs.package).map((d) => (

@@ -19,5 +19,5 @@ export const timelineMeta = 'flex flex-wrap items-center gap-2 text-sm text-mute
 export const timelineActions = 'flex items-start gap-0 [--list-action-compact:var(--space-2)]';
 
 /** Célula de título nas listagens (título + subtítulo). */
-export const titleCell = 'flex flex-col gap-0.5 [&_strong]:font-semibold [&_strong]:text-foreground';
+export const titleCell = 'flex flex-col gap-0.5 [&_strong]:font-medium [&_strong]:text-foreground';
 export const filterChips = 'mt-3 flex flex-wrap gap-2';

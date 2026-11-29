@@ -12,8 +12,6 @@ export function Select({ externalFormControl, ...props }: ComponentProps<typeof 
   const Root = externalFormControl ? Primitive.unstable_Provider : Primitive.Root;
   return <Root {...props} />;
 }
-export const SelectValue = Primitive.Value;
-export const SelectGroup = Primitive.Group;
 
 export function SelectTrigger({ children, className, asChild, ...props }: ComponentProps<typeof Primitive.Trigger>) {
   if (asChild) return <Primitive.Trigger asChild data-slot="select-trigger" className={className} {...props}>{children}</Primitive.Trigger>;

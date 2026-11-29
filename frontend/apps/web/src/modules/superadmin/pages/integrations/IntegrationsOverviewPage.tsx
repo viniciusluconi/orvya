@@ -42,7 +42,7 @@ export default function IntegrationsOverviewPage() {
         <Link to={integrationPath(i.key)} className="flex items-center gap-3 text-foreground no-underline lg:min-w-64">
           <EntityIcon active={i.state !== 'off'}>{INTEGRATION_ICON[i.key]}</EntityIcon>
           <span className="min-w-0">
-            <span className="block font-semibold hover:underline">{i.name}</span>
+            <span className="block font-medium hover:underline">{i.name}</span>
             <span className="block max-w-md truncate text-xs text-muted-foreground">{i.description}</span>
           </span>
         </Link>

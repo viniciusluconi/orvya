@@ -23,7 +23,6 @@ import {
   Pagination,
   Modal,
   PageHeader,
-  RadioGroup,
   Select,
   Table,
   useConfirm,
@@ -73,10 +72,10 @@ const STATUS_OPTS = [
 
 const PRESETS: { key: string; label: string; days: number }[] = [
   { key: 'today', label: 'Hoje', days: 0 },
-  { key: '7', label: 'Últimos 7 dias', days: 7 },
-  { key: '30', label: 'Últimos 30 dias', days: 30 },
-  { key: '60', label: 'Últimos 60 dias', days: 60 },
-  { key: '90', label: 'Últimos 90 dias', days: 90 },
+  { key: '7', label: '7 dias', days: 7 },
+  { key: '30', label: '30 dias', days: 30 },
+  { key: '60', label: '60 dias', days: 60 },
+  { key: '90', label: '90 dias', days: 90 },
 ];
 const minusDays = (iso: string, n: number) =>
   new Date(new Date(`${iso}T12:00:00Z`).getTime() - n * 86400000).toISOString().slice(0, 10);
@@ -111,7 +110,7 @@ function AdvancedFilters({
   const setLm = (patch: Partial<typeof lm>) => setF({ ...f, lastMovement: { ...lm, ...patch } });
   const today = todayIso();
   return (
-    <div className="w-[720px] max-w-[calc(100vw-32px)]">
+    <div className="w-[600px] max-w-[calc(100vw-32px)]">
       <FilterPanel
         onCancel={onCancel}
         onApply={() =>
@@ -126,17 +125,8 @@ function AdvancedFilters({
           )
         }
       >
-        {/* Situação e tipo lado a lado: o painel cabe na janela sem rolagem. */}
-        <div className="grid grid-cols-2 items-start gap-4 max-md:grid-cols-1">
-          {/* A situação fica no mesmo painel dos demais filtros (um só botão "Filtrar", como nos atendimentos). */}
-          <FilterSection title="Situação">
-            <RadioGroup
-              ariaLabel="Situação"
-              value={f.status}
-              onChange={(status) => setF({ ...f, status })}
-              options={STATUS_OPTS.map((o) => ({ value: o.value, label: o.label }))}
-            />
-          </FilterSection>
+        {/* Tipo e grau lado a lado; o grau virou lista para ocupar uma linha só. */}
+        <div className="grid grid-cols-[minmax(0,1fr)_200px] items-start gap-3 max-md:grid-cols-1">
           <FilterSection title="Tipo">
             <div className="flex flex-wrap gap-x-4 gap-y-2" role="group" aria-label="Tipo de processo">
               {MATTER_TYPES.map((type) => (
@@ -152,11 +142,22 @@ function AdvancedFilters({
                 />
               ))}
               <Checkbox
-                label="Processos importantes"
+                label="Importantes"
                 checked={!!f.important}
                 onCheckedChange={(checked) => setF({ ...f, important: (checked === true) || null })}
               />
             </div>
+          </FilterSection>
+          <FilterSection title="Grau">
+            <Select
+              aria-label="Grau do processo"
+              value={f.instances[0] ?? 'ALL'}
+              onChange={(e) => { const v = e.target.value; setF({ ...f, instances: v === 'ALL' ? [] : [v as (typeof INSTANCES)[number]] }); }}
+              options={[
+                { value: 'ALL', label: 'Todos' },
+                ...INSTANCES.filter((i) => i !== 'OTHER').map((i) => ({ value: i, label: INSTANCE_LABEL[i] })),
+              ]}
+            />
           </FilterSection>
         </div>
         <FilterSection title="Período">
@@ -282,8 +283,8 @@ function AdvancedFilters({
             )}
           </div>
         </FilterSection>
-        <FilterSection title="Vínculo com site do tribunal">
-          <div className="row">
+        <FilterSection title="Vínculo com o tribunal">
+          <div className="flex flex-wrap gap-x-4 gap-y-2">
             {MONITOR_STATUSES.map((m) => (
               <Checkbox
                 key={m}
@@ -299,16 +300,6 @@ function AdvancedFilters({
               />
             ))}
           </div>
-        </FilterSection>
-        <FilterSection title="Grau do processo">
-          <RadioGroup
-            value={f.instances[0] ?? 'ALL'}
-            onChange={(v) => setF({ ...f, instances: v === 'ALL' ? [] : [v as (typeof INSTANCES)[number]] })}
-            options={[
-              ...INSTANCES.filter((i) => i !== 'OTHER').map((i) => ({ value: i, label: INSTANCE_LABEL[i] })),
-              { value: 'ALL', label: 'Todos' },
-            ]}
-          />
         </FilterSection>
       </FilterPanel>
     </div>
@@ -494,7 +485,7 @@ export default function MattersListPage() {
               <span className="inline-flex items-center gap-1.5">
                 <Link
                   to={`/app/matters/${m.id}`}
-                  className="font-semibold whitespace-nowrap text-foreground tabular-nums no-underline underline-offset-2 hover:text-foreground hover:underline"
+                  className="font-medium whitespace-nowrap text-foreground tabular-nums no-underline underline-offset-2 hover:text-foreground hover:underline"
                 >
                   {m.cnjNumber ? formatCnj(m.cnjNumber) : `Ficha ${m.recordNumber}`}
                 </Link>
@@ -615,7 +606,7 @@ export default function MattersListPage() {
             onChange={(value) => updateQ(value)}
             filters={
               <>
-                {/* Todos os filtros num só botão, com o mesmo gatilho e contador das outras listagens. */}
+                {/* Os demais filtros num só botão (só ícone), antes da pesquisa, com o mesmo gatilho e contador das outras listagens. */}
                 <FilterButton title="Filtros dos processos" count={appliedChips.length} panelClassName="max-h-[min(760px,88dvh,var(--radix-popover-content-available-height))]">
                   {(close) => (
                     <AdvancedFilters
@@ -633,7 +624,23 @@ export default function MattersListPage() {
                 </FilterButton>
               </>
             }
-
+            trailing={
+              <>
+                {/* A situação tem botão próprio, à direita da pesquisa: troca na hora, sem abrir o painel. */}
+                <Dropdown
+                  trigger={(p) => (
+                    <Button variant="outline" iconRight={<Icon name="angle-down" />} aria-label="Situação dos processos" {...p}>
+                      {statusLabel ?? 'Situação'}
+                    </Button>
+                  )}
+                  items={STATUS_OPTS.map((o) => ({
+                    label: o.label,
+                    icon: <Icon name="check" className={o.value === filters.status ? undefined : 'invisible'} />,
+                    onClick: () => { setFilters({ ...filters, status: o.value }); setSelected([]); },
+                  }))}
+                />
+              </>
+            }
           />
           {appliedChips.length > 0 && (
             <div className={filterChips}>

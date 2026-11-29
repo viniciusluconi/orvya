@@ -110,7 +110,7 @@ function Categories() {
                     </IconButton>
                   ) : <span className="size-7 shrink-0" aria-hidden />)}
                   <span className="inline-block size-2.5 shrink-0 rounded-full" style={{ background: c.color }} aria-hidden />
-                  <span className="font-semibold">{c.name}</span>
+                  <span className="font-medium">{c.name}</span>
                   {c.isSystem && <Icon name="lock" size="xs" aria-label="Categoria do sistema" />}
                 </span>
               );
@@ -218,7 +218,7 @@ function CostCenters() {
         loading={centers.isLoading || centers.isPlaceholderData} error={centers.isError ? <ErrorCard error={centers.error} onRetry={() => centers.refetch()} /> : undefined}
         onRowClick={(c) => setEditing(c)}
         columns={[
-          { key: 'name', header: 'Nome', render: (c) => <span className="font-semibold">{c.name}</span> },
+          { key: 'name', header: 'Nome', render: (c) => <span className="font-medium">{c.name}</span> },
           { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (c) => <Badge tone={c.status === 'ACTIVE' ? 'success' : 'neutral'}>{c.status === 'ACTIVE' ? 'Ativo' : 'Inativo'}</Badge> },
         ]}
         actionsVisibility="always"
@@ -305,7 +305,7 @@ function Accounts() {
             render: (a) => (
               <>
                 <span className="row" style={{ gap: 'var(--space-2)' }}>
-                  <span className="font-semibold">{a.name}</span>
+                  <span className="font-medium">{a.name}</span>
                   <Badge tone={a.isActive ? 'success' : 'neutral'}>{a.isActive ? 'Ativa' : 'Inativa'}</Badge>
                   {a.isDefault && <Badge tone="primary">Padrão</Badge>}
                 </span>

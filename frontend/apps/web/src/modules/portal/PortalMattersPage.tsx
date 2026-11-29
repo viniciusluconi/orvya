@@ -67,7 +67,7 @@ export default function PortalMattersPage() {
             <Card key={m.id} compact>
               <Link to={`/portal/matters/${m.id}`} data-slot="link" className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0 [overflow-wrap:anywhere]">
-                  <div className="text-sm font-semibold text-primary-text">{m.title}</div>
+                  <div className="text-sm font-medium text-primary-text">{m.title}</div>
                   <div className="text-sm text-muted-foreground">
                     Ficha {m.recordNumber} ·{' '}
                     {MATTER_TYPE_LABEL[m.type]}

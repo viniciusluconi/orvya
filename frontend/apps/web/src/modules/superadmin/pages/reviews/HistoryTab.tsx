@@ -24,7 +24,7 @@ export function HistoryTab({ catalog, onOpen }: { catalog?: ReviewCatalog; onOpe
     { key: 'target', title: 'Alvo', allLabel: 'Todos os alvos', options: targets.map((t) => ({ value: t.key, label: t.name })) },
   ];
   const columns: Column<ReviewRow>[] = [
-    { key: 'target', header: 'Alvo', render: (r) => <span><span className="font-semibold">{r.targetName}</span><span className="block text-xs text-muted-foreground">{REVIEW_KIND_LABEL[r.kind] ?? REVIEW_KIND_LABEL.module}</span></span> },
+    { key: 'target', header: 'Alvo', render: (r) => <span><span className="font-medium">{r.targetName}</span><span className="block text-xs text-muted-foreground">{REVIEW_KIND_LABEL[r.kind] ?? REVIEW_KIND_LABEL.module}</span></span> },
     { key: 'status', header: 'Situação', render: (r) => <Badge tone={REVIEW_STATUS_TONE[r.status]}>{REVIEW_STATUS_LABEL[r.status]}</Badge> },
     { key: 'summary', header: 'Resultado', hideBelow: 'lg', render: (r) => <span className="line-clamp-2 max-w-md text-muted-foreground">{r.summary ?? (isReviewActive(r.status) ? 'Em andamento…' : '—')}</span> },
     { key: 'requestedBy', header: 'Pedida por', hideBelow: 'xl', render: (r) => r.requestedBy?.name ?? '—' },

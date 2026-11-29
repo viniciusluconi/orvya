@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, PageTitle, PageLoading } from '@orvya/ui';
-import { PublicLayout } from '@/layouts/PublicLayout';
+import { Button, PageTitle, Spinner } from '@orvya/ui';
+import { AccessCard, AccessPage } from '@/pages/access/AccessFrame';
 import { CONNECT_CHANNEL, CONNECT_MESSAGE } from './useOdsignConnect';
 
 const MESSAGES: Record<string, string> = {
@@ -45,7 +45,8 @@ export default function OdsignConnectReturnPage() {
 
   const settings = `/app/odsign/settings${attemptId ? `?tentativa=${encodeURIComponent(attemptId)}` : ''}`;
   return (
-    <PublicLayout>
+    <AccessPage brand="static">
+      <AccessCard>
       {stayed ? (
         <div className="flex flex-col items-center gap-4 text-center">
           <PageTitle>{result === 'conectado' ? 'ODSign conectado' : 'Conexão com o ODSign'}</PageTitle>
@@ -53,8 +54,9 @@ export default function OdsignConnectReturnPage() {
           <Button onClick={() => navigate(settings, { replace: true })}>Ir para as configurações do ODSign</Button>
         </div>
       ) : (
-        <PageLoading label="Voltando ao Orvya…" />
+        <Spinner label="Voltando ao Orvya…" />
       )}
-    </PublicLayout>
+      </AccessCard>
+    </AccessPage>
   );
 }

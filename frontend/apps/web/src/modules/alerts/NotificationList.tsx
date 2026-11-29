@@ -98,9 +98,9 @@ export function NotificationItem({ alert: a, onOpen, onToggleRead, onToggleImpor
           className={cn('flex min-h-16 w-full min-w-0 cursor-pointer items-start gap-3 bg-transparent py-3 pr-1 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring', selection ? 'pl-3' : 'pl-4')}
           onClick={onOpen}
         >
-          {/* Ícone da categoria sem fundo, numa caixa de 24 × 18 px (altura × largura) alinhada à primeira linha. */}
-          <span aria-hidden className="inline-flex h-6 w-4.5 flex-none items-center justify-center text-muted-foreground group-data-[unread]/alert:text-primary-text">
-            <Icon name={ALERT_ICON[a.category] ?? ALERT_ICON.OTHER} size="sm" />
+          {/* Ícone da categoria (16 px, `xs`) sem fundo, numa caixa de 24 × 16 px (altura × largura) alinhada à primeira linha. */}
+          <span aria-hidden className="inline-flex h-6 w-4 flex-none items-center justify-center text-muted-foreground group-data-[unread]/alert:text-primary-text">
+            <Icon name={ALERT_ICON[a.category] ?? ALERT_ICON.OTHER} size="xs" />
           </span>
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="flex min-w-0 items-start gap-2">

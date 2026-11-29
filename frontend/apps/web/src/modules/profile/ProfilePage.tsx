@@ -279,7 +279,6 @@ const PREFS: Pref[] = [
   { key: 'dailyReport', label: 'Relatório do dia (agenda)', hint: 'Resumo diário, às 19h, das atividades do dia cumpridas, não cumpridas e pendentes.', ...daily('dailyReport') },
   { key: 'overdueTasks', label: 'Tarefas atrasadas', hint: 'Resumo diário, às 7h, das atividades em aberto que já venceram.', ...channel(['overdueTasks']) },
   { key: 'tasks', label: 'Tarefas delegadas', hint: 'Quando alguém delegar uma tarefa para você.', ...channel(['tasks']) },
-  { key: 'comments', label: 'Comentários nas atividades', hint: 'Comentários nas atividades em que você participa e menções a você.', ...toggle('comments') },
 ];
 
 // O push só sai do aviso gravado na área de notificações: desligada ali, a opção do celular fica indisponível.

@@ -10,7 +10,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { ChevronDownIcon } from '@orvya/ui/icons';
+import { ChevronDownIcon, Funnel } from '@orvya/ui/icons';
 import { Checkbox, RadioGroup } from './Form';
 import { Chip } from './Chips';
 import {
@@ -348,11 +348,21 @@ export function FilterPanel({
 }
 
 /**
- * Botão único dos filtros de uma página: só "Filtrar" na tela (desde 26/11/2026); com n filtros aplicados, o leitor de
- * tela ouve "Filtrar (n)". O mesmo gatilho do `FilterButton`, para as telas que montam o próprio `FilterPanel`.
+ * Botão único dos filtros de uma página. O "Filtrar" é só ícone (o funil, desde 29/11/2026; antes o texto e a seta), com
+ * as cores do botão de filtro (cinza claro, ícone no cinza 600), o nome na dica e no rótulo acessível, e "Filtrar (n)"
+ * com n filtros aplicados. Outro `label` (ex.: "Exibir" da agenda) segue com texto e seta. O mesmo gatilho do
+ * `FilterButton`, para as telas que montam o próprio `FilterPanel`.
  */
 export const FilterTrigger = forwardRef<HTMLButtonElement, Omit<ComponentProps<typeof Button>, 'children'> & { count?: number; label?: string }>(
   function FilterTrigger({ count = 0, label = 'Filtrar', className, ...props }, ref) {
+    if (label === 'Filtrar') {
+      const name = count > 0 ? `${label} (${count})` : label;
+      return (
+        <Button ref={ref} type="button" variant="filter" size="icon-sm" aria-haspopup="dialog" aria-label={name} title={name} className={className} {...props}>
+          <Funnel aria-hidden />
+        </Button>
+      );
+    }
     return (
       <Button ref={ref} type="button" variant="filter" aria-haspopup="dialog" className={className} {...props}>
         {label}

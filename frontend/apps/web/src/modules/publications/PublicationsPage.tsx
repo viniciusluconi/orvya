@@ -317,20 +317,20 @@ function PublicationListItem({
     onOpen();
   };
   return (
-    <li className="group/row flex min-w-0 cursor-pointer items-start gap-4 border-b border-border px-[var(--size-list-inset)] py-3 hover:bg-list-hover" onClick={openFromRow}>
+    <li className="group/row flex min-w-0 cursor-pointer items-start gap-3 border-b border-border px-[var(--size-list-inset)] py-2.5 hover:bg-list-hover" onClick={openFromRow}>
       {selection && (
         <Checkbox
-          className="h-8 shrink-0"
+          className="h-(--control-h-sm) shrink-0"
           aria-label={`Selecionar publicação de ${date(p.publishedAt)}${processNumber ? ` do processo ${processNumber}` : ''}`}
           checked={selection.checked}
           disabled={selection.disabled}
           onCheckedChange={(checked) => selection.onChange(checked === true)}
         />
       )}
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <time dateTime={p.publishedAt} className="inline-flex h-8 items-center font-normal">{date(p.publishedAt)}</time>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex min-h-(--control-h-sm) flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
+            <time dateTime={p.publishedAt} className="font-normal tabular-nums">{date(p.publishedAt)}</time>
             {p.journal && <span className="muted">{p.journal}</span>}
             {processNumber && (
               <span className="font-normal tabular-nums">
@@ -353,13 +353,14 @@ function PublicationListItem({
             ) : (
               <AiButton disabled={readOnly} onClick={() => onOpen(true)}>Analisar com IA</AiButton>
             ))}
-            <Button asChild variant="outline" size="sm">
-              <Link to={href} state={{ fromList: true }}>Abrir publicação</Link>
+            {/* "Abrir" fica sempre visível, mesmo com a linha inteira clicável. */}
+            <Button asChild variant="outline" size="xs">
+              <Link to={href} state={{ fromList: true }} aria-label="Abrir publicação">Abrir</Link>
             </Button>
           </div>
         </div>
-        <p className="m-0 text-sm leading-[1.55] [overflow-wrap:anywhere] whitespace-pre-wrap text-foreground">{content ? !long ? content : `${content.slice(0, 420)}…` : 'Conteúdo da publicação não informado.'}</p>
-        <div className="flex flex-wrap gap-4 text-sm">
+        <p className="m-0 line-clamp-2 text-sm leading-[1.5] [overflow-wrap:anywhere] text-muted-foreground">{content ? !long ? content : `${content.slice(0, 420)}…` : 'Conteúdo da publicação não informado.'}</p>
+        <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs empty:hidden">
           {/* O processo vinculado já aparece no título; aqui ficam só as atividades criadas. */}
           {p.matter
             ? !!p.activitiesCount && <span className="muted">{p.activitiesCount} {p.activitiesCount === 1 ? 'atividade criada' : 'atividades criadas'}</span>

@@ -82,7 +82,7 @@ function ToBillList({ switcher, onOpen }: { switcher: ReactNode; onOpen: (client
         loading={list.isLoading || list.isPlaceholderData} error={list.isError ? <ErrorCard error={list.error} onRetry={() => list.refetch()} /> : undefined}
         onRowClick={(r) => onOpen(r.clientId)}
         columns={[
-          { key: 'client', header: 'Cliente', render: (r) => <><span className="font-semibold">{r.clientName}</span><Sub>{r.itemsCount} item(ns)</Sub></> },
+          { key: 'client', header: 'Cliente', render: (r) => <><span className="font-medium">{r.clientName}</span><Sub>{r.itemsCount} item(ns)</Sub></> },
           { key: 'exp', header: 'Despesas', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <span className="whitespace-nowrap">{formatBRL(r.expenses)}</span> },
           { key: 'hon', header: 'Honorários', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <span className="whitespace-nowrap">{formatBRL(r.honoraries)}</span> },
           { key: 'total', header: 'Total', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <strong className="whitespace-nowrap">{formatBRL(r.total)}</strong> },
@@ -137,7 +137,7 @@ function ToBillClientView({ clientId, onBack, onIssued }: { clientId: string; on
             rows={d.honoraries}
             columns={[
               { key: 'due', header: 'Vencimento', width: COLUMN_WIDTH.date, render: (h) => date(h.dueDate) },
-              { key: 'desc', header: 'Descrição', render: (h) => <><span className="font-semibold">{h.description}</span><Sub>{h.matter?.title ?? ''}</Sub></> },
+              { key: 'desc', header: 'Descrição', render: (h) => <><span className="font-medium">{h.description}</span><Sub>{h.matter?.title ?? ''}</Sub></> },
               { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (h) => <span className="whitespace-nowrap">{formatBRL(h.value)}</span> },
             ]}
           />
@@ -155,7 +155,7 @@ function ToBillClientView({ clientId, onBack, onIssued }: { clientId: string; on
             rows={d.expenses}
             columns={[
               { key: 'date', header: 'Data', width: COLUMN_WIDTH.date, render: (e) => date(e.date) },
-              { key: 'desc', header: 'Descrição', render: (e) => <><span className="font-semibold">{e.description}</span><Sub>{e.matter?.title ?? ''}</Sub></> },
+              { key: 'desc', header: 'Descrição', render: (e) => <><span className="font-medium">{e.description}</span><Sub>{e.matter?.title ?? ''}</Sub></> },
               { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (e) => <span className="whitespace-nowrap">{formatBRL(e.value)}</span> },
             ]}
           />

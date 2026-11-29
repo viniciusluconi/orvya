@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Avatar, Badge, Banner, Button, Field, FormModal, Icon, IconButton, RowMenu, TextInput, type IconName } from '@orvya/ui';
+import { Avatar, Badge, Banner, Button, Field, FormModal, Icon, IconButton, RowMenu, TextInput, masks, type IconName } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { dateTime } from '@/lib/format';
 import { officePath, userPath } from '../../paths';
@@ -8,9 +8,16 @@ import { useSaPerms } from '../../ui';
 import { Composer, type ComposerHandle } from './Composer';
 import { MessageButtons, TEMPLATE_MEDIA } from './MessageButtons';
 import { MessageMedia } from './MessageMedia';
-import { formatPhone } from '@/modules/supportChat/chat';
 import { CHANNELS, SITE_CHAT_ACCOUNT, avatarName, chatDay, chatTime, firstName, modeBadge, sameDay, type OutItem, type QuickReply, type SupportItem, type SupportThread } from './types';
 import { WaText } from './wa';
+
+/** Telefone em E.164 (só dígitos) para exibir: o brasileiro com a máscara, o de fora com o "+". */
+function formatPhone(value: string | null | undefined): string {
+  const digits = (value ?? '').replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('55') && (digits.length === 12 || digits.length === 13)) return masks.phone(digits.slice(2));
+  return `+${digits}`;
+}
 
 export type ThreadBusy = 'send' | 'media' | 'contact' | 'take' | 'release' | 'close' | null;
 
@@ -272,12 +279,12 @@ function Item({ item: it, newDay, starts }: { item: SupportItem; newDay: boolean
                 </svg>
               )}
               {it.kind === 'out' && starts && (
-                <p className="m-0 flex items-center gap-1 text-[13px] leading-[22px] font-medium text-muted-foreground">
+                <p className="m-0 flex items-center gap-1 text-xs leading-[22px] font-medium text-muted-foreground">
                   <Icon name={AUTHOR_ICON[it.author]} size="xs" aria-hidden />{it.label}{it.template && <> · modelo {it.template}</>}
                 </p>
               )}
               {it.kind === 'in' && (it.intent || it.unsupported || it.interactive?.title || (it.typeLabel && !it.media)) && (
-                <p className="m-0 flex items-center gap-1 text-[13px] leading-[22px] font-medium text-muted-foreground">
+                <p className="m-0 flex items-center gap-1 text-xs leading-[22px] font-medium text-muted-foreground">
                   {!it.intent && !it.unsupported && it.interactive?.title && <Icon name="undo" size="xs" aria-hidden />}
                   {it.intent ?? it.unsupported?.label ?? (it.interactive?.title ? 'Resposta pelo botão' : it.typeLabel)}
                 </p>

@@ -39,8 +39,8 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 /** Nome do cliente; vinculado a um contato, abre o cadastro (sem abrir o detalhe da linha). */
 /** Nome do cliente, título da linha da lista (peso 500), com o link para o contato quando há um vinculado. */
 function CustomerName({ r }: { r: ChargeRow }) {
-  if (!r.contactId) return <span className="font-semibold">{r.customerName}</span>;
-  return <Link to={`/app/contacts/${r.contactId}/data`} className="font-semibold text-foreground no-underline hover:underline" onClick={(e) => e.stopPropagation()}>{r.customerName}</Link>;
+  if (!r.contactId) return <span className="font-medium">{r.customerName}</span>;
+  return <Link to={`/app/contacts/${r.contactId}/data`} className="font-medium text-foreground no-underline hover:underline" onClick={(e) => e.stopPropagation()}>{r.customerName}</Link>;
 }
 
 /** Bloco 2 — Listagem das cobranças: busca, filtros, ações em lote e ações por cobrança. A emissão (`creating`) é controlada pela página, que tem o botão no cabeçalho. */

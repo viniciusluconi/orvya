@@ -37,6 +37,11 @@ export interface ModalProps {
   labelledBy?: string;
   ariaLabel?: string;
   unpadded?: boolean;
+  /**
+   * Sem cabeçalho visível (mídia na superfície inteira, como o player de vídeo): o título fica só para leitores de tela
+   * e o X flutua no canto superior direito, num círculo escuro sobre o conteúdo. Use com `unpadded`.
+   */
+  headless?: boolean;
   placement?: 'center' | 'drawer' | 'screen';
   /** Modal central: `top` (o padrão, como nas atividades, desde 28/11/2026) abre perto do topo da tela; `center`, no meio. */
   align?: 'center' | 'top';
@@ -68,7 +73,7 @@ const DRAWER_WIDTH: Partial<Record<ModalSize, string>> = { narrow: 'var(--size-s
 const DRAWER_HEADER = 'min-h-(--size-header-h) items-center py-2 [[data-shell=superadmin]_&]:min-h-(--size-sa-header-h)';
 
 /** Dialog e Drawer usam integralmente o visual do preset; este adaptador só mantém os contratos de formulário. */
-export function Modal({ open, onClose, requestClose, title, description, headerExtra, headerActions, footer, children, width: widthProp, size, className, accent, smallTitle, unpadded, dividers = false, placement = 'center', align = 'top', labelledBy, ariaLabel, role = 'dialog', dismissible = true }: ModalProps) {
+export function Modal({ open, onClose, requestClose, title, description, headerExtra, headerActions, footer, children, width: widthProp, size, className, accent, smallTitle, unpadded, headless = false, dividers = false, placement = 'center', align = 'top', labelledBy, ariaLabel, role = 'dialog', dismissible = true }: ModalProps) {
   const width = widthProp ?? (!size ? undefined : placement === 'drawer' ? DRAWER_WIDTH[size] : placement === 'center' ? MODAL_WIDTH[size] : undefined);
   const content = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -84,6 +89,7 @@ export function Modal({ open, onClose, requestClose, title, description, headerE
     finally { closing.current = false; }
   };
   const drawer = placement === 'drawer';
+  const center = placement === 'center';
   const Root = drawer ? Drawer : Dialog;
   const Content = drawer ? DrawerContent : DialogContent;
   const Header = drawer ? DrawerHeader : DialogHeader;
@@ -96,13 +102,18 @@ export function Modal({ open, onClose, requestClose, title, description, headerE
           explícito (ex.: "Tarefa: título") só nomeia o diálogo se essa ligação automática for retirada. */}
       <Content ref={content} role={role} aria-label={ariaLabel} {...(labelledBy ? { 'aria-labelledby': labelledBy } : ariaLabel ? { 'aria-labelledby': undefined } : {})}
         {...(!drawer && { showCloseButton: false })}
+        {...(center && {
+          pageScroll: true,
+          // Sem rolagem interna (desde 29/11/2026): o modal cresce com o conteúdo e a tela rola inteira, como uma página.
+          panelClassName: cn('flex min-w-0 flex-col gap-0 overflow-clip rounded-lg p-0', headless && 'relative', align === 'center' && 'my-auto', className),
+        })}
         {...(description ? {} : { 'aria-describedby': undefined })}
         data-overlay-layer={open ? '' : undefined}
         // Superfícies com 10 px de raio (--radius); a gaveta e a tela cheia encostam nas bordas e não têm cantos.
-        className={cn('flex min-w-0 flex-col gap-0 overflow-clip p-0', placement === 'center' ? 'max-h-[calc(100dvh-2rem)] rounded-lg' : 'max-h-dvh rounded-none', placement === 'screen' && 'h-dvh', placement === 'center' && align === 'top' && 'mt-4 self-start sm:mt-14 sm:max-h-[calc(100dvh-4.5rem)]', className)}
+        className={center ? undefined : cn('flex min-w-0 flex-col gap-0 overflow-clip p-0 max-h-dvh rounded-none', placement === 'screen' && 'h-dvh', className)}
         style={{
           width: placement === 'screen' ? '100vw' : width ?? (drawer ? 'var(--size-drawer-w)' : 'var(--size-modal-w)'),
-          maxWidth: drawer || placement === 'screen' ? '100vw' : 'calc(100vw - 2rem)',
+          maxWidth: drawer || placement === 'screen' ? '100vw' : '100%',
           '--modal-accent': accent,
         } as CSSProperties}
         onOpenAutoFocus={(event) => { event.preventDefault(); focusInitial(body.current ?? content.current); }}
@@ -115,7 +126,9 @@ export function Modal({ open, onClose, requestClose, title, description, headerE
           void close('backdrop');
         }}
       >
-        <Header className={cn("flex min-w-0 shrink-0 flex-row items-start justify-between gap-3 p-4 text-left sm:pl-6", dividers && "border-b", drawer && DRAWER_HEADER)}>
+        {headless && dismissible && <Button type="button" variant="ghost" size="icon-sm" data-modal-close aria-label="Fechar" onClick={() => void close('close-button')}
+          className="absolute top-2 right-2 z-10 rounded-full bg-black/55 text-white hover:bg-black/75! hover:text-white!"><XIcon className="size-5!" /></Button>}
+        <Header className={cn("flex min-w-0 shrink-0 flex-row items-start justify-between gap-3 p-4 text-left sm:pl-6", dividers && "border-b", drawer && DRAWER_HEADER, headless && "sr-only")}>
           {/* Sem rolagem própria (desde 28/11/2026): título longo quebra a linha e o cabeçalho cresce. */}
           <div className="min-w-0 flex-[1_1_12rem] self-center space-y-2 [overflow-wrap:anywhere]">
             {/* Título em 24 px, como os modais do Astrea; `smallTitle` mantém os 16 px. */}
@@ -123,17 +136,18 @@ export function Modal({ open, onClose, requestClose, title, description, headerE
             {description && !drawer && <Description className="[overflow-wrap:anywhere]">{description}</Description>}
             {headerExtra && <div className="flex flex-wrap items-center gap-2">{headerExtra}</div>}
           </div>
-          <div data-slot="modal-header-actions" className="ml-auto flex min-h-7 max-w-full shrink-0 items-center justify-end gap-2 [&_:is(svg,[data-symbol])]:size-5!">
+          <div data-slot="modal-header-actions" className="ml-auto flex min-h-7 max-w-full shrink-0 items-center justify-end gap-2 [&_:is(svg,[data-symbol]):not([data-modal-close]_*)]:size-5!">
             {headerActions}
             {/* O X fica no cabeçalho, no canto superior direito, depois das ações, na cor dos ícones, em todos os formatos. */}
-            {dismissible && <Button type="button" variant="ghost" size="icon-sm" className={closeButtonClass} aria-label="Fechar" onClick={() => void close('close-button')}><XIcon className="size-5!" /></Button>}
+            {dismissible && !headless && <Button type="button" variant="ghost" size="icon-sm" data-modal-close className={closeButtonClass} aria-label="Fechar" onClick={() => void close('close-button')}><XIcon className="size-[22px]!" /></Button>}
           </div>
         </Header>
-        <div ref={body} tabIndex={-1} data-slot="modal-body" className={cn('min-h-0 min-w-0 flex-auto overflow-y-auto overscroll-contain p-4 outline-none sm:p-6 [overflow-wrap:anywhere] [&>*]:min-w-0 [&>*]:max-w-full', unpadded && 'p-0 sm:p-0')}>
+        <div ref={body} tabIndex={-1} data-slot="modal-body" className={cn('min-w-0 flex-auto p-4 outline-none sm:p-6 [overflow-wrap:anywhere] [&>*]:min-w-0 [&>*]:max-w-full', !center && 'min-h-0 overflow-y-auto overscroll-contain', unpadded && 'p-0 sm:p-0')}>
           {drawer && description && <Description className="m-0 mb-4">{description}</Description>}
           {children}
         </div>
-        {footer && <Footer className={cn("max-h-[35dvh] shrink-0 flex-row flex-wrap items-center justify-end gap-2 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 [&>*]:min-w-0 [&>*]:max-w-full max-sm:[&>:is(button,a)]:flex-1")}>{footer}</Footer>}
+        {/* Sem respiro no topo do rodapé: o fim do corpo (16/24 px) já separa o último campo dos botões (29/11/2026). */}
+        {footer && <Footer className={cn("shrink-0 flex-row flex-wrap items-center justify-end gap-2 px-4 pt-0 pb-4 sm:px-6 [&>*]:min-w-0 [&>*]:max-w-full max-sm:[&>:is(button,a)]:flex-1", !center && "max-h-[35dvh] overflow-y-auto overscroll-contain")}>{footer}</Footer>}
       </Content>
     </Root>
   );

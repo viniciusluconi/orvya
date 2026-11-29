@@ -55,7 +55,7 @@ export default function TeamPage() {
           <Avatar name={a.name} decorative />
           <span className="min-w-0">
             <span className="flex flex-wrap items-center gap-1">
-              <span className="font-semibold">{a.name}</span>
+              <span className="font-medium">{a.name}</span>
               {a.id === me.user.id && <Badge tone="info">Você</Badge>}
               {a.isPrimary && <Badge tone="neutral">Padrão · protegido</Badge>}
               {!a.isActive && <Badge tone="danger">Inativo</Badge>}

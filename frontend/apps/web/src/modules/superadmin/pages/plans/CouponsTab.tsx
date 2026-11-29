@@ -230,7 +230,7 @@ export function CouponsTab() {
           ? <EmptyState compact filtered title="Nenhum cupom encontrado" />
           : <EmptyState compact illustration="coupon" title="Nenhum cupom cadastrado" action={perms.canBilling ? <AddButton label="Adicionar cupom" onClick={() => setEditing('new')} /> : undefined} />}
         columns={[
-          { key: 'code', header: 'Cupom', render: (row) => <span className="block min-w-0"><span className="font-semibold">{row.code}</span>{row.description && <span className="block break-words text-xs text-muted-foreground">{row.description}</span>}</span> },
+          { key: 'code', header: 'Cupom', render: (row) => <span className="block min-w-0"><span className="font-medium">{row.code}</span>{row.description && <span className="block break-words text-xs text-muted-foreground">{row.description}</span>}</span> },
           { key: 'discount', header: 'Desconto', render: discountLabel },
           { key: 'plans', header: 'Planos', hideBelow: 'lg', render: (row) => row.planCodes.length ? row.planCodes.join(', ') : 'Todos' },
           { key: 'validity', header: 'Válido até', render: (row) => <span className="whitespace-nowrap">{row.validUntil ? dateTime(row.validUntil) : 'Sem prazo'}</span> },

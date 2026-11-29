@@ -40,7 +40,7 @@ export function PartnersCard() {
         rowKey={(r) => r.id}
         onRowClick={perms.canWrite ? (r) => setEditing(r) : undefined}
         columns={[
-          { key: 'name', header: 'Convênio', width: COLUMN_WIDTH.primary, render: (r) => <span className="font-semibold">{r.name}</span> },
+          { key: 'name', header: 'Convênio', width: COLUMN_WIDTH.primary, render: (r) => <span className="font-medium">{r.name}</span> },
           { key: 'code', header: 'Código', width: COLUMN_WIDTH.code, render: (r) => <code>{r.code}</code> },
           { key: 'kind', header: 'Tipo', width: COLUMN_WIDTH.short, render: (r) => KIND_LABEL[r.kind] ?? r.kind },
           { key: 'coupon', header: 'Cupom', width: COLUMN_WIDTH.code, render: (r) => r.couponCode ?? '—' },

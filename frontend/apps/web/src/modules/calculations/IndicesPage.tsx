@@ -74,7 +74,7 @@ function EconomicIndexes() {
           <Table
             caption="Índices de correção monetária"
             columns={[
-              { key: 'code', header: 'Índice', render: (r: EconomicSeries) => <span className="font-semibold">{r.code}</span> },
+              { key: 'code', header: 'Índice', render: (r: EconomicSeries) => <span className="font-medium">{r.code}</span> },
               { key: 'count', header: 'Valores', width: COLUMN_WIDTH.number, align: 'right', render: (r: EconomicSeries) => r.count.toLocaleString('pt-BR') },
               { key: 'first', header: 'Desde', width: COLUMN_WIDTH.short, render: (r: EconomicSeries) => r.firstMonth ?? '—' },
               { key: 'last', header: 'Até', width: COLUMN_WIDTH.short, render: (r: EconomicSeries) => r.lastMonth ?? '—' },

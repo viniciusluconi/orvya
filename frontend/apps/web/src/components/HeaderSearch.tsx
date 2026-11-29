@@ -47,7 +47,7 @@ export function useMobileHeaderSearch(source?: HeaderSearchSource) {
   useEffect(() => setOpen(false), [key]);
   return {
     show: () => setOpen(true),
-    dialog: <Modal open={open} title={source ? 'Pesquisar no painel' : 'Pesquisar no escritório'} className="max-sm:mt-4 max-sm:self-start" onClose={() => setOpen(false)}>
+    dialog: <Modal open={open} title={source ? 'Pesquisar no painel' : 'Pesquisar no escritório'} onClose={() => setOpen(false)}>
       <HeaderSearch source={source} inlineResults />
     </Modal>,
   };
@@ -132,6 +132,7 @@ export function HeaderSearch({ className, source, inlineResults }: { className?:
 
   const field = (
     <SearchBox
+      appearance="outline"
       inputLabel="Pesquisar"
       role="combobox"
       aria-autocomplete="list"

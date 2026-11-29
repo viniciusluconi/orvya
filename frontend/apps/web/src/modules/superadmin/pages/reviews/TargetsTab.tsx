@@ -43,7 +43,7 @@ export function TargetsTab({ catalog, loading, onOpen }: { catalog?: ReviewCatal
       key: 'target', header: 'Alvo', width: '100%',
       render: (t) => (
         <div className="min-w-0 lg:min-w-64">
-          <p className="m-0 font-semibold">{t.name}</p>
+          <p className="m-0 font-medium">{t.name}</p>
           <p className="m-0 max-w-xl text-xs text-muted-foreground">{t.scope}</p>
         </div>
       ),
@@ -83,7 +83,7 @@ export function TargetsTab({ catalog, loading, onOpen }: { catalog?: ReviewCatal
         if (!rows.length) return null;
         return (
           <section key={section} className="mb-8 last:mb-0">
-            <h2 className="mt-0 mb-3 font-heading text-base">{label} <span className="font-normal text-muted-foreground">({rows.length})</span></h2>
+            <h2 className="mt-0 mb-3 text-base">{label} <span className="font-normal text-muted-foreground">({rows.length})</span></h2>
             <Table<ReviewTarget> caption={label} columns={columns} rows={rows} rowKey={(t) => t.key} actions={actions} actionsVisibility="always" />
           </section>
         );

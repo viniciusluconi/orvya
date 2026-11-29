@@ -16,6 +16,11 @@ export type SearchBoxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value'
   onChange?: (value: string) => void;
   inputLabel: string;
   placeholder?: string;
+  /**
+   * `filled` (o padrão, nas páginas): o desenho do botão Filtrar. `outline`: sem fundo, só a borda em cinza claro, como a
+   * busca do cabeçalho.
+   */
+  appearance?: 'filled' | 'outline';
   onClear?: () => void;
   /** Em uma combobox o Escape pertence à lista; o botão de limpar continua disponível. */
   clearOnEscape?: boolean;
@@ -46,6 +51,7 @@ export function SearchBox({
   minLength = 0,
   inputLabel,
   placeholder = SEARCH_PLACEHOLDER,
+  appearance = 'filled',
   className,
   onKeyDown,
   onBlur,
@@ -91,9 +97,13 @@ export function SearchBox({
     else onChange?.('');
   };
   return (
-    <div data-slot="search-box" className={cn('h-(--control-h-md) w-(--size-search-box-w) max-w-full flex-none', className)}>
-      {/* Sem fundo em nenhum estado (repouso, hover e foco): só a borda, em cinza claro, marca a barra. */}
-      <InputGroup className="border-search-border bg-transparent dark:bg-transparent">
+    <div data-slot="search-box" data-appearance={appearance} className={cn('h-(--control-h-md) w-(--size-search-box-w) max-w-full flex-none', className)}>
+      {/* Nas páginas, o mesmo desenho do botão Filtrar (desde 29/11/2026): cinza claro sem borda, ícone e texto no cinza 600
+          e o hover um pouco mais escuro, que continua enquanto a barra tem o foco, sem anel. No cabeçalho, sem fundo em nenhum estado: só a borda, em cinza
+          claro, marca a barra, com o mesmo anel de foco dos campos. */}
+      <InputGroup className={appearance === 'outline'
+        ? 'border-search-border bg-transparent dark:bg-transparent'
+        : 'border-transparent bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--ink-neutral)_6%)] focus-within:bg-[color-mix(in_oklch,var(--secondary),var(--ink-neutral)_6%)] dark:bg-secondary [&_[data-slot=input-group-control]]:placeholder:text-secondary-foreground'}>
         {/* Espaços iguais em todas as buscas (páginas, cabeçalho e Área de trabalho, desde 28/11/2026): 12 px da borda até
             a lupa e 10 px (o padding do campo) da lupa até o texto. */}
         <InputGroupAddon className="pl-3">

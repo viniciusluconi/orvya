@@ -342,8 +342,8 @@ export function EmptyState({
     return (
       <div data-slot="empty" className="flex w-full min-w-0 items-center justify-between gap-3 px-4 py-2.5">
         <div className="min-w-0 flex-1 text-left">
-          {/* Peso 300 (`font-normal` do tema): o título não leva os 500 dos cabeçalhos. */}
-          <div data-slot="empty-title" role="heading" aria-level={2} className="text-sm font-normal text-muted-foreground">{title}</div>
+          {/* Peso 500: o título da lista vazia não leva os 600 dos cabeçalhos. */}
+          <div data-slot="empty-title" role="heading" aria-level={2} className="text-sm font-medium text-muted-foreground">{title}</div>
           {description && <p data-slot="empty-description" className="m-0 text-xs font-normal text-muted-foreground">{description}</p>}
         </div>
         {(action || learnMore) && <div data-slot="empty-content" className="flex shrink-0 items-center gap-3">{action}{learnMore}</div>}
@@ -450,7 +450,7 @@ export function Banner({
  * sem criar outra barra de ações.
  */
 export function PageTitle({ display, className, ...props }: HTMLAttributes<HTMLHeadingElement> & { display?: boolean }) {
-  return <h1 data-slot="page-header-title" {...props} className={cn('m-0 font-heading font-normal text-foreground [overflow-wrap:anywhere]',
+  return <h1 data-slot="page-header-title" {...props} className={cn('m-0 font-heading font-semibold text-foreground [overflow-wrap:anywhere]',
     display ? 'text-2xl tracking-tight text-balance sm:text-3xl' : 'text-2xl leading-8', className)} />;
 }
 
@@ -762,7 +762,7 @@ export function Section({
       {(title || action) && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
           {title && (
-            <h2 data-slot="section-title" className="m-0 font-heading text-xl leading-7 text-foreground">
+            <h2 data-slot="section-title" className="m-0 font-heading text-xl leading-7 font-semibold text-foreground">
               {title}
             </h2>
           )}
@@ -869,7 +869,7 @@ export function Pagination({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="h-8 w-8 min-w-8 px-0 text-[0.8125rem]! font-normal! text-muted-foreground tabular-nums hover:text-foreground aria-[current=page]:cursor-default aria-[current=page]:text-foreground aria-[current=page]:no-underline"
+                    className="h-8 w-8 min-w-8 px-0 text-sm! font-normal! text-muted-foreground tabular-nums hover:text-foreground aria-[current=page]:cursor-default aria-[current=page]:text-foreground aria-[current=page]:no-underline"
                     aria-label={`Página ${n}`}
                     aria-current={n === page ? 'page' : undefined}
                     onClick={(e) => n !== page && go(n, e.currentTarget)}
@@ -963,7 +963,7 @@ export function FormSection({
       {required && <span className="ml-0.5 text-destructive" aria-hidden>*</span>}
     </span>
   );
-  const titleClass = 'm-0 flex min-w-0 items-center gap-2.5 font-heading text-base font-semibold text-foreground';
+  const titleClass = 'm-0 flex min-w-0 items-center gap-2.5 text-base font-semibold text-foreground';
   const describe = description && <p id={descriptionId} className="m-0 mt-1 text-sm text-muted-foreground">{description}</p>;
   if (!collapsible) {
     return (

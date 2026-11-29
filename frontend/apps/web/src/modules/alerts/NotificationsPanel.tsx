@@ -67,20 +67,20 @@ function PanelItem({ alert: a, onOpen, onToggleRead, onHearingSuggestion }: {
       <div className="flex gap-3 p-3">
         <div className="flex min-w-0 flex-1 flex-col">
           <button type="button" className="min-w-0 cursor-pointer bg-transparent p-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" onClick={onOpen}>
-            <h4 className="m-0 line-clamp-1 text-sm leading-[17.5px] [overflow-wrap:anywhere] text-foreground">
+            <h4 className="m-0 truncate text-sm leading-[17.5px] font-medium text-foreground">
               {unread && <span className="sr-only">Não lida: </span>}
               {title}
               <span className="sr-only"> · {ALERT_CATEGORY_LABEL[a.category]}</span>
             </h4>
-            <AlertContext alert={a} className="mt-1 block text-sm leading-snug [overflow-wrap:anywhere] text-foreground" />
+            <AlertContext alert={a} className="mt-1 block truncate text-sm leading-snug text-foreground" />
             {a.body && <p className="m-0 mt-1 line-clamp-2 text-sm leading-snug font-normal whitespace-pre-line [overflow-wrap:anywhere] text-muted-foreground">{formatAlertText(a.body)}</p>}
           </button>
           {!!a.matter && !!a.hearingSuggestions?.length && <div className="mt-2"><HearingSuggestions alert={a} onSelect={onHearingSuggestion} /></div>}
           {a.link && (
             <button type="button" className="mt-2 inline-flex w-fit cursor-pointer items-center gap-2 bg-transparent p-0 text-sm text-primary-text hover:text-primary-text-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" onClick={onOpen}>
               Visualizar
-              {/* 16 px (escala `xs`), um degrau abaixo do texto de 14 px: o ícone da categoria só acompanha o link. */}
-              <Icon name={ALERT_ICON[a.category] ?? ALERT_ICON.OTHER} className="size-4!" aria-hidden />
+              {/* 14 px, dois degraus abaixo do texto de 14 px: o ícone da categoria só acompanha o link (29/11/2026). */}
+              <Icon name={ALERT_ICON[a.category] ?? ALERT_ICON.OTHER} className="size-3.5!" aria-hidden />
             </button>
           )}
         </div>
@@ -246,7 +246,7 @@ export function NotificationsPanel({ open, onClose, anchor, onHearingSuggestion 
         className="pointer-events-auto flex h-full min-h-0 flex-col border border-border bg-popover py-4 pr-2 pl-4 text-popover-foreground shadow-(--shadow-floating)! outline-none"
       >
         <div className="mb-5 flex flex-none flex-wrap items-center gap-x-3 gap-y-1 pr-2">
-          <h3 id={`${NOTIFICATIONS_PANEL_ID}-title`} className="m-0 min-w-0 flex-1 text-xl leading-7 text-foreground">Notificações</h3>
+          <h3 id={`${NOTIFICATIONS_PANEL_ID}-title`} className="m-0 min-w-0 flex-1 font-heading text-xl leading-7 text-foreground">Notificações</h3>
           {/* "Marcar todas como lidas | Ver todas", no botão de texto (ghost sm) com 8 px de lado para caberem ao
               lado do título; sem espaço, descem para a linha de baixo. As margens negativas mantêm o texto alinhado à
               direita e a altura do cabeçalho. */}

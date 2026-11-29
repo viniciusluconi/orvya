@@ -241,7 +241,7 @@ export function ActionChip({
       role={actions ? 'group' : undefined}
       aria-label={actions ? groupLabel : undefined}
       className={cn(
-        'inline-flex min-h-6 max-w-full shrink-0 items-stretch overflow-hidden rounded-xs text-[9px] leading-[normal] font-medium uppercase',
+        'inline-flex min-h-6 max-w-full shrink-0 items-stretch overflow-hidden rounded-xs text-[11px] leading-[normal] font-medium uppercase',
         ACTION_CHIP_TONE[tone],
         dashed && 'outline-dashed',
         className,

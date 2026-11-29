@@ -90,7 +90,7 @@ export function StartReviewButton({ target, catalog, onStarted, size = 'sm' }: {
               {unavailable.length > 0 && (
                 <ul className="m-0 list-none space-y-1 p-0 text-xs text-muted-foreground" aria-label="IAs indisponíveis">
                   {unavailable.map((p) => (
-                    <li key={p.id}><span className="font-semibold text-foreground">{p.label}:</span> {p.reason} <Link to={integrationPath(p.integration)}>{INTEGRATION_LABEL[p.integration]}</Link></li>
+                    <li key={p.id}><span className="font-medium text-foreground">{p.label}:</span> {p.reason} <Link to={integrationPath(p.integration)}>{INTEGRATION_LABEL[p.integration]}</Link></li>
                   ))}
                 </ul>
               )}

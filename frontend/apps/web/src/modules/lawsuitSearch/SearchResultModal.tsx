@@ -87,7 +87,7 @@ function PausedSearchDetail({ search, results, pagination }: { search: LawsuitSe
     <TableCount>{search.resultCount} processo(s) encontrado(s) · {search.importedCount ?? 0} importado(s)</TableCount>
     <Table<SearchResultItem> caption="Resultados da busca pausada" rows={results} rowKey={(result) => String(result.resultIndex)}
       columns={[
-        { key: 'title', header: 'Processo', render: (result) => <span className="font-semibold">{formatNameCase(result.title)}</span> },
+        { key: 'title', header: 'Processo', render: (result) => <span className="font-medium">{formatNameCase(result.title)}</span> },
         { key: 'number', header: 'Número CNJ', render: (result) => result.cnjFormatted },
         { key: 'state', header: 'Cadastro', render: (result) => result.importedMatterId ? 'Importado' : 'Pendente' },
       ]} actions={(result) => openMatter(result)} />
@@ -118,7 +118,7 @@ function LinkDetail({ search, results, canCreate }: { search: LawsuitSearch; res
         rows={results}
         rowKey={(result) => result.importedMatterId ?? String(result.resultIndex)}
         columns={[
-          { key: 'title', header: 'Processo', render: (result) => <span className="font-semibold">{formatNameCase(result.title) || search.matterTitle || 'Processo cadastrado'}</span> },
+          { key: 'title', header: 'Processo', render: (result) => <span className="font-medium">{formatNameCase(result.title) || search.matterTitle || 'Processo cadastrado'}</span> },
           { key: 'number', header: 'Número CNJ', width: COLUMN_WIDTH.code, render: (result) => result.cnjFormatted },
         ]}
         actions={(result) => openMatter(result)}
@@ -167,7 +167,7 @@ function AutoImportDetail({ search, results, canCreate, pagination }: { search: 
             rows={results}
             rowKey={(result) => String(result.resultIndex)}
             columns={[
-              { key: 'title', header: 'Processo', render: (result) => <span className="font-semibold">{formatNameCase(result.title)}</span> },
+              { key: 'title', header: 'Processo', render: (result) => <span className="font-medium">{formatNameCase(result.title)}</span> },
               { key: 'cnj', header: 'Número CNJ', width: COLUMN_WIDTH.code, render: (result) => result.cnjFormatted },
               { key: 'state', header: 'Cadastro', width: COLUMN_WIDTH.status, render: (result) => (result.importedMatterId ? 'Adicionado' : result.importError ?? 'Adicionando automaticamente…') },
             ]}

@@ -7,9 +7,9 @@ import type { IconName } from '@orvya/ui';
  * um ícone comum, como os demais itens.
  */
 export const APP_NAV_ICONS = {
-  workspace: 'th',
+  workspace: 'computer',
   calendar: 'calendar-alt',
-  contacts: 'address-book',
+  contacts: 'user',
   consultations: 'user-sound',
   matters: 'folder',
   financial: 'dollar-sign',
@@ -17,7 +17,8 @@ export const APP_NAV_ICONS = {
   calculations: 'calculator',
   documents: 'file-alt',
   publications: 'bullhorn',
-  searches: 'spinner',
+  // Monitor de buscas: o mesmo wifi do monitoramento do processo (desde 29/11/2026; antes binóculos).
+  searches: 'wifi',
   reports: 'analytics',
   settings: 'cog',
   signatures: 'file-signature',

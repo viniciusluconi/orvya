@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  Icon, Button, Card, Checkbox, DescriptionList, Field, FormRow, MaskedInput, Modal, Select, Skeleton, TextInput, useConfirm, useToast,
+  Icon, Button, IconButton, Card, Checkbox, DescriptionList, Field, FormRow, MaskedInput, Modal, Select, Skeleton, TextInput, useConfirm, useToast,
   ModalActions,
 } from '@orvya/ui';
 import { formatCpfCnpj, officeSchema, onlyDigits, UFS } from '@orvya/shared';
@@ -74,33 +74,37 @@ function OfficeLogoCard({ hasLogo }: { hasLogo: boolean }) {
   });
   return (
     <Card title="Logotipo">
-      {/* A caixa mostra o logotipo ou, sem ele, uma imagem vazia; clicar nela também abre a escolha do arquivo. */}
-      <label
-        htmlFor={inputId}
-        title={hasLogo ? 'Trocar logotipo' : 'Enviar logotipo'}
-        className="flex h-32 w-full cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-dashed border-border bg-muted/40 p-3 text-muted-foreground transition-colors hover:bg-muted"
-      >
-        {hasLogo ? (
-          <img src={`/api/v1/office/logo?v=${version}`} alt="Logotipo do escritório" className="max-h-full max-w-full rounded-sm bg-white object-contain" />
-        ) : (
-          <Icon name="camera" size="2xl" aria-label="Sem logotipo" />
-        )}
-      </label>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Button variant="outline" icon={<Icon name="upload" />} loading={upload.isPending} aria-describedby={hintId} onClick={() => fileRef.current?.click()}>
-          {hasLogo ? 'Trocar' : 'Enviar logotipo'}
-        </Button>
+      {/* A caixa mostra o logotipo ou, sem ele, uma imagem vazia; clicar nela abre a escolha do arquivo. Com logotipo, Trocar e Remover aparecem dentro dela ao passar o mouse. */}
+      <div className="group relative">
+        <label
+          htmlFor={inputId}
+          title={hasLogo ? 'Trocar logotipo' : 'Enviar logotipo'}
+          aria-describedby={hintId}
+          className="flex h-32 w-full cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-dashed border-border bg-muted/40 p-3 text-muted-foreground transition-colors hover:bg-muted"
+        >
+          {hasLogo ? (
+            <img src={`/api/v1/office/logo?v=${version}`} alt="Logotipo do escritório" className="box-border max-h-full max-w-full rounded-sm bg-white object-contain p-2" />
+          ) : (
+            <Icon name="camera" size="2xl" aria-label="Sem logotipo" />
+          )}
+        </label>
         {hasLogo && (
-          <Button
-            variant="outline"
-            icon={<Icon name="trash-alt" />}
-            loading={remove.isPending}
-            onClick={async () => {
-              if (await confirm({ title: 'Remover logotipo', message: 'Os próximos documentos saem sem o logotipo. Os já gerados não mudam.', confirmLabel: 'Remover', danger: true })) remove.mutate();
-            }}
-          >
-            Remover
-          </Button>
+          <div className="absolute inset-0 flex items-center justify-center gap-2 rounded-lg bg-black/40 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+            <IconButton label="Trocar logotipo" variant="outline" className="rounded-full" loading={upload.isPending} aria-describedby={hintId} onClick={() => fileRef.current?.click()}>
+              <Icon name="upload" />
+            </IconButton>
+            <IconButton
+              label="Remover logotipo"
+              variant="outline"
+              className="rounded-full"
+              loading={remove.isPending}
+              onClick={async () => {
+                if (await confirm({ title: 'Remover logotipo', message: 'Os próximos documentos saem sem o logotipo. Os já gerados não mudam.', confirmLabel: 'Remover', danger: true })) remove.mutate();
+              }}
+            >
+              <Icon name="trash-alt" />
+            </IconButton>
+          </div>
         )}
       </div>
       <FileInput

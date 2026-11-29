@@ -62,6 +62,12 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 /** Hover dos botões de ação: o mesmo cinza do hover dos botões secundários (`--action-hover`). */
 export const actionHover = 'hover:bg-action-hover aria-expanded:bg-action-hover';
 
+/**
+ * "+" de adicionar ao lado de um campo (cadastrar título, envolver mais pessoas): botão do tamanho do ícone, sem fundo,
+ * no azul primário, com um azul mais claro no hover (desde 29/11/2026). Use no `className` de um `IconButton`.
+ */
+export const addIconButtonClass = 'size-(--icon-md)! shrink-0 p-0 text-primary! hover:bg-transparent! hover:text-[color-mix(in_oklch,var(--primary),white_35%)]!';
+
 export const IconButton = forwardRef<HTMLButtonElement, ButtonProps & { label: string }>(function IconButton(
   { label, variant = 'ghost', size = 'icon-sm', className, ...props }, ref,
 ) {
