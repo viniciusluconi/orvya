@@ -12,9 +12,7 @@ use App\Core\Http\Middleware\DatabaseMaintenance;
 use App\Core\Services\GoogleOidcService;
 use App\Core\Services\SettingsService;
 use App\Core\Services\StorageService;
-use App\Core\Validation\Z;
 use App\Modules\Plans\CommercialOffer;
-use App\Modules\Superadmin\PublicNewsService;
 use Illuminate\Support\Facades\Redis;
 use Throwable;
 
@@ -73,17 +71,6 @@ class HealthController extends Controller
             'googleLoginEnabled' => $this->google->enabled(),
             'support' => $this->settings->get('support.links', []) ?: new \stdClass,
         ];
-    }
-
-    public function publicNews(PublicNewsService $news)
-    {
-        $query = $this->query(Z::object([
-            'cursor' => Z::string()->max(128)->optional(),
-            'category' => Z::enum(PublicNewsService::CATEGORIES)->optional(),
-            'limit' => Z::coerceNumber()->int()->min(1)->max(15)->default(3),
-        ]));
-
-        return $news->published($query['cursor'] ?? null, $query['category'] ?? null, $query['limit']);
     }
 
     public function version()

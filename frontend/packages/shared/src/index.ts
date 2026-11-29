@@ -13,7 +13,6 @@ export * from './schemas';
 
 export * from './documentVariables';
 export * from './notices';
-export * from './public-news';
 export * from './court-hearings';
 export * from './planPricing';
 export * from './planFunctions';

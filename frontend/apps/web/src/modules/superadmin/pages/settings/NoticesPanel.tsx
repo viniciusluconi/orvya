@@ -32,7 +32,7 @@ export function NoticesPanel() {
     onError: (error, _v, toastId) => toast.error(errorMessage(error), { id: toastId }),
   });
   const columns: Column<PlatformNotice>[] = [
-    { key: 'text', header: 'Aviso', render: item => <span className="block max-w-lg whitespace-normal break-words font-semibold">{item.text}</span> },
+    { key: 'text', header: 'Aviso', render: item => <span className="block max-w-lg whitespace-normal break-words font-medium">{item.text}</span> },
     { key: 'status', header: 'Situação', width: COLUMN_WIDTH.status, render: item => !item.enabled ? <Badge tone="danger">Desativado</Badge> : Date.parse(item.expiresAt) <= Date.now() ? <Badge tone="neutral">Expirado</Badge> : <Badge tone="success">Ativo</Badge> },
     { key: 'expiresAt', header: 'Válido até', width: COLUMN_WIDTH.date, render: item => dateTime(item.expiresAt) },
     { key: 'dismissible', header: 'Pode fechar', width: COLUMN_WIDTH.short, render: item => item.dismissible ? 'Sim' : 'Não' },

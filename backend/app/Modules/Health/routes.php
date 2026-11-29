@@ -8,7 +8,6 @@ Route::get('healthz', [H::class, 'healthz']);
 Route::get('livez', [H::class, 'healthz']);
 Route::get('readyz', [H::class, 'readyz']);
 Route::get('public/settings', [H::class, 'publicSettings']);
-Route::get('public/news', [H::class, 'publicNews']);
 Route::get('version', [H::class, 'version']);
 
 Route::get('jobs/{id}', [J::class, 'status']);

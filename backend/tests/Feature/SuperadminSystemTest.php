@@ -244,22 +244,6 @@ class SuperadminSystemTest extends TestCase
         return $tasks->run($task);
     }
 
-    public function test_mural_publico_nao_mostra_as_notas_das_versoes(): void
-    {
-        $version = '9000.'.random_int(1000, 9999).'.0';
-        $release = AppRelease::admin()->create(['version' => $version, 'notes' => '[App] Melhorias no aplicativo.', 'status' => 'SUCCESS', 'finishedAt' => now(), 'log' => 'Registro interno de teste']);
-        try {
-            // Nem a versão publicada nem as do CHANGELOG entram no mural: só as notícias do Super Admin.
-            $items = collect($this->getJson('/api/v1/public/news?limit=15')->assertOk()->json('items'));
-            $this->assertNull($items->firstWhere('id', 'release-'.$version));
-            $this->assertSame([], $items->filter(fn ($item) => ! in_array($item['category'], ['NEWS', 'GUIDE', 'ANNOUNCEMENT'], true))->all());
-            $this->assertSame([], $items->filter(fn ($item) => array_key_exists('version', $item) || array_key_exists('changes', $item))->all());
-            $this->getJson('/api/v1/public/news?category=RELEASE')->assertUnprocessable();
-        } finally {
-            $release->delete();
-        }
-    }
-
     public function test_vps_valida_e_grava_um_pedido_por_vez(): void
     {
         $c = $this->ops()['client'];

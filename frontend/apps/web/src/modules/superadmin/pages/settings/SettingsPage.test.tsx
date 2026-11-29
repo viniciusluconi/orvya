@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, Link, RouterProvider } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -18,7 +18,7 @@ function renderPage(entry = '/superadmin/settings', settings: Record<string, unk
   vi.spyOn(api, 'get').mockImplementation(async (path) => {
     if (path === '/superadmin/settings') return settings as never;
     if (path === '/superadmin/options/plans') return fixtures.plans as never;
-    if (path === '/superadmin/notices' || path === '/superadmin/news') return [] as never;
+    if (path === '/superadmin/notices') return [] as never;
     throw new Error(`GET inesperado: ${path}`);
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -81,12 +81,11 @@ describe('configurações do Super Admin', () => {
     }
   });
 
-  it('reúne na aba Comunicação as notícias públicas, os avisos aos escritórios e a Central de ajuda', async () => {
+  it('reúne na aba Comunicação os avisos aos escritórios e a Central de ajuda, sem as notícias públicas', async () => {
     renderPage('/superadmin/settings?tab=support');
     const region = await screen.findByRole('region', { name: 'Comunicação' });
-    expect(await within(region).findByRole('button', { name: 'Adicionar notícia' })).toBeTruthy();
-    expect(await within(region).findByText('Nenhuma notícia cadastrada')).toBeTruthy();
     expect(await within(region).findByRole('button', { name: 'Adicionar aviso' })).toBeTruthy();
+    expect(within(region).queryByRole('button', { name: 'Adicionar notícia' })).toBeNull();
     expect(await within(region).findByText('Nenhum aviso cadastrado')).toBeTruthy();
     expect(within(region).getByRole('heading', { name: 'Central de ajuda' })).toBeTruthy();
     expect(selected('Comunicação')).toBe('true');
@@ -98,27 +97,11 @@ describe('configurações do Super Admin', () => {
     expect(`${router.state.location.pathname}${router.state.location.search}`).toBe('/superadmin/billing?tab=rules');
   });
 
-  it('abre a notícia como rascunho e publica quando a equipe escolhe exibi-la', async () => {
-    const post = vi.spyOn(api, 'post').mockResolvedValue({});
-    renderPage('/superadmin/settings?tab=communication');
-    fireEvent.click(await screen.findByRole('button', { name: 'Adicionar notícia' }));
-    const form = within(await screen.findByRole('dialog', { name: 'Nova notícia' }));
-    expect(form.getByRole('button', { name: 'Salvar rascunho' })).toBeTruthy();
-    fireEvent.change(form.getByRole('textbox', { name: /Título/ }), { target: { value: 'Agenda do escritório' } });
-    fireEvent.change(form.getByRole('textbox', { name: /Texto da notícia/ }), { target: { value: 'Consulte os próximos prazos.' } });
-    fireEvent.click(form.getByRole('switch', { name: 'Publicar nas telas de acesso' }));
-    fireEvent.click(form.getByRole('button', { name: 'Salvar e publicar' }));
-    await waitFor(() => expect(post).toHaveBeenCalledWith('/superadmin/news', {
-      title: 'Agenda do escritório', body: 'Consulte os próximos prazos.', category: 'NEWS', published: true,
-    }));
-  });
-
   it('mostra só as seções liberadas pela API e avisa quando não há nenhuma', async () => {
     me.current = { ...fixtures.me, user: { ...fixtures.me.user, platformAreas: ['BILLING'], isPrimarySuperAdmin: false } };
     renderPage('/superadmin/settings', { 'billing.general': fixtures.settings['billing.general'] });
     expect(await screen.findByText('Seu acesso não inclui configurações')).toBeTruthy();
     expect(screen.queryByRole('tablist', { name: 'Seções de configuração' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Adicionar aviso' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Adicionar notícia' })).toBeNull();
   });
 });

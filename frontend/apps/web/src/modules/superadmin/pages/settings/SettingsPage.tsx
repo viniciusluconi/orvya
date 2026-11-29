@@ -9,7 +9,6 @@ import { dateTime } from '@/lib/format';
 import { ErrorCard, useSaPerms } from '../../ui';
 import { billingPath } from '../../paths';
 import { NoticesPanel } from './NoticesPanel';
-import { PublicNewsPanel } from './PublicNewsPanel';
 import { VpsPanel } from '../system/VpsPanel';
 
 interface SettingItem {
@@ -311,7 +310,6 @@ export default function SettingsPage() {
           {available.map(group => (
             <div key={group.key} hidden={tab !== group.key} role="region" aria-label={group.label}>
               <div className="stack">
-                {tab === 'communication' && group.key === 'communication' && perms.canPlatform && <PublicNewsPanel />}
                 {group.key === 'communication' && perms.canPlatform && <NoticesPanel />}
                 {group.key === 'server' && perms.canOperations && tab === 'server' && <VpsPanel />}
                 {SECTIONS.filter(section => group.sections.includes(section.key) && !!q.data[section.key]).map(section => (
