@@ -45,7 +45,7 @@ class PushService
 
     public function enabled(): bool
     {
-        return $this->apns->configured();
+        return $this->apns->configured() || app(FcmClient::class)->configured();
     }
 
     /**
@@ -103,20 +103,35 @@ class PushService
         if ($ctx->impersonatedBy) {
             throw Errors::notFound();
         }
-        $now = Carbon::now();
-        Db::admin()->statement(<<<'SQL'
-            INSERT INTO "PushDevice" ("id", "userId", "sessionId", "token", "environment", "platform", "appVersion", "createdAt", "lastSeenAt")
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT ("token") DO UPDATE SET "userId" = EXCLUDED."userId", "sessionId" = EXCLUDED."sessionId",
-              "environment" = EXCLUDED."environment", "platform" = EXCLUDED."platform", "appVersion" = EXCLUDED."appVersion",
-              "lastSeenAt" = EXCLUDED."lastSeenAt"
-            SQL, [Cuid::generate(), Ctx::userId(), $ctx->sessionId, $input['token'], $input['environment'], $input['platform'], $input['appVersion'] ?? null, $now, $now]);
+        Db::adminTx(function () use ($ctx, $input) {
+            if ($input['platform'] === 'ANDROID') {
+                // Serializa a rotação do token com a revogação da sessão.
+                $session = Db::admin()->selectOne('SELECT id FROM "Session" WHERE id = ? AND "revokedAt" IS NULL FOR UPDATE', [$ctx->sessionId]);
+                if (! $session) {
+                    throw Errors::notFound();
+                }
+                PushDevice::admin()->where('sessionId', $ctx->sessionId)->where('platform', 'ANDROID')->where('token', '!=', $input['token'])->delete();
+            }
+            $now = Carbon::now();
+            Db::admin()->statement(<<<'SQL'
+                INSERT INTO "PushDevice" ("id", "userId", "sessionId", "token", "environment", "platform", "appVersion", "createdAt", "lastSeenAt")
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT ("token") DO UPDATE SET "userId" = EXCLUDED."userId", "sessionId" = EXCLUDED."sessionId",
+                  "environment" = EXCLUDED."environment", "platform" = EXCLUDED."platform", "appVersion" = EXCLUDED."appVersion",
+                  "lastSeenAt" = EXCLUDED."lastSeenAt"
+                SQL, [Cuid::generate(), Ctx::userId(), $ctx->sessionId, $input['token'], $input['environment'], $input['platform'], $input['appVersion'] ?? null, $now, $now]);
+        });
     }
 
     /** Remove o aparelho, se for de quem pede. Token desconhecido ou de outra pessoa: nada muda, sem erro. */
     public function removeDevice(string $token): void
     {
-        PushDevice::admin()->where('token', strtolower(trim($token)))->where('userId', Ctx::userId())->delete();
+        PushDevice::admin()->where('platform', 'IOS')->where('token', strtolower(trim($token)))->where('userId', Ctx::userId())->delete();
+    }
+
+    public function removeAndroidDevice(): void
+    {
+        PushDevice::admin()->where('sessionId', Ctx::get()->sessionId)->where('userId', Ctx::userId())->where('platform', 'ANDROID')->delete();
     }
 
     // ------------------------------------------------------------------ job
@@ -168,6 +183,27 @@ class PushService
             $badge ??= $this->unreadCount($userId);
             $payload = $this->payload($alert, $badge);
             foreach ($devices as $index => $device) {
+                if ($device->platform === 'ANDROID') {
+                    $fcm = app(FcmClient::class);
+                    if (! $fcm->configured() || ! $device->session()->where('tenantId', $tenantId)->whereNull('revokedAt')->where('expiresAt', '>', Carbon::now())->exists()) {
+                        continue;
+                    }
+                    try {
+                        $outcome = $fcm->send($device->token, ['alertId' => $alert->id, 'tenantId' => $tenantId, 'userId' => $userId]);
+                        if ($outcome === 'removed') {
+                            PushDevice::admin()->where('id', $device->id)->where('sessionId', $device->sessionId)->where('token', $device->token)->delete();
+                            $devices->forget($index);
+                        }
+                        $result[$outcome]++;
+                    } catch (Throwable) {
+                        $retry = 'Falha no envio pelo FCM.';
+                    }
+
+                    continue;
+                }
+                if (! $this->apns->configured()) {
+                    continue;
+                }
                 $response = $this->apns->send($device->environment, $device->token, $payload, $alert->id);
                 $status = $response['status'];
                 if ($status === 200) {
@@ -197,7 +233,7 @@ class PushService
     {
         return PushDevice::admin()->where('userId', $userId)
             ->whereHas('session', static fn ($s) => $s->whereNull('revokedAt')->where('absoluteExpiresAt', '>', Carbon::now()))
-            ->orderBy('createdAt')->orderBy('id')->get(['id', 'token', 'environment']);
+            ->orderBy('createdAt')->orderBy('id')->get(['id', 'token', 'environment', 'platform', 'sessionId']);
     }
 
     /** Não lidas somando os escritórios em que a pessoa tem vínculo ativo: o número do ícone do app. */

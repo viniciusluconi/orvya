@@ -11,6 +11,7 @@ use App\Core\Database\Model;
  * @property string $id
  * @property string $tenantId
  * @property string|null $userId
+ * @property \Illuminate\Support\Carbon|null $measurementDisabledAt
  * @property string $channel
  * @property string|null $utmSource
  * @property string|null $utmMedium
@@ -52,6 +53,7 @@ class TenantAttribution extends Model
     const UPDATED_AT = 'updatedAt';
 
     protected $casts = [
+        'measurementDisabledAt' => 'datetime',
         'arrivedAt' => 'datetime',
         'signupAt' => 'datetime',
         'trialStartedAt' => 'datetime',

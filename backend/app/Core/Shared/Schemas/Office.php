@@ -184,12 +184,21 @@ class Office
     /** Aparelho do app do iPhone para as notificações push (POST /me/devices). */
     public static function pushDevice(): Schema
     {
-        return Z::object([
+        $ios = Z::object([
             'token' => Z::string()->trim()->regex('/^[0-9a-fA-F]{64,200}$/', 'Token do aparelho inválido')->toLowerCase(),
             'environment' => Z::enum(['production', 'sandbox']),
             'platform' => Z::literal('IOS'),
             'appVersion' => Z::string()->trim()->max(40)->nullish(),
         ]);
+
+        $android = Z::object([
+            'platform' => Z::literal('ANDROID'),
+            'environment' => Z::literal('production'),
+            'token' => Z::string()->trim()->regex('/^(?![a-f0-9]{64,200}$)[A-Za-z0-9:_-]{32,4096}$/iD', 'Token do aparelho inválido'),
+            'appVersion' => Z::string()->trim()->max(40)->nullish(),
+        ]);
+
+        return Z::discriminatedUnion('platform', [$ios, $android]);
     }
 
     public static function preferences(): Schema
