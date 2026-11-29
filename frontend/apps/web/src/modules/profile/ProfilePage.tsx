@@ -50,7 +50,7 @@ export default function ProfilePage() {
         {tab === 'notifications' && <NotificationsTab />}
         {tab === 'calendar' && <CalendarTab />}
         {tab === 'security' && <SecurityTab />}
-        {tab === 'privacy' && <Suspense fallback={<Skeleton count={2} />}><PrivacyTab /></Suspense>}
+        {tab === 'privacy' && <Suspense fallback={<Skeleton count={2} />}><PrivacyTab /><Link to="/app/conta/exclusao">Excluir minha conta</Link></Suspense>}
       </div>
     </>
   );

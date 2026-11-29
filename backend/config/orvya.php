@@ -104,6 +104,7 @@ return [
 
     // Notificações push do app do iPhone (APNs, autenticação por token). `key_p8`: conteúdo do .p8 (PEM) ou o mesmo em
     // base64. Sem `key_id` ou `key_p8`, o envio fica desligado (App\Modules\Alerts\ApnsClient::configured).
+    'fcm' => ['project' => env('FCM_PROJECT_ID'), 'email' => env('FCM_CLIENT_EMAIL'), 'private_key' => env('FCM_PRIVATE_KEY')],
     'apns' => [
         'key_id' => env('APNS_KEY_ID') ?: null,
         'team_id' => env('APNS_TEAM_ID') ?: 'X23B5MZ5FB',

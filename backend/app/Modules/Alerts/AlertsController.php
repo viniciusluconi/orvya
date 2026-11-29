@@ -32,6 +32,11 @@ class AlertsController extends Controller
         return $this->svc->list($this->query(Activities::alertListQuery()));
     }
 
+    public function detail(string $id)
+    {
+        return $this->svc->own($id);
+    }
+
     public function counts()
     {
         return $this->svc->counts();

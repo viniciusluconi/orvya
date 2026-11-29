@@ -39,6 +39,8 @@ import { routes as portal } from '@/modules/portal/routes';
 import { routes as calculations } from '@/modules/calculations/routes';
 import { routes as reports } from '@/modules/reports/routes';
 
+const DeletionInfo = lazy(() => import('@/pages/public/AccountDeletion').then(m => ({ default: m.DeletionInfo })));
+const DeleteAccount = lazy(() => import('@/pages/public/AccountDeletion').then(m => ({ default: m.DeleteAccount })));
 const LoginPage = lazy(() => import('@/pages/public/LoginPage'));
 const SignOutPage = lazy(() => import('@/pages/SignOutPage'));
 const InstallPage = lazy(() => import('@/pages/public/InstallPage'));
@@ -161,6 +163,7 @@ export const router = createBrowserRouter([{ element: <NavigationCoordinator />,
     errorElement: <PublicLayout><RouteError /></PublicLayout>,
     children: [
       { path: '/login', element: <LoginPage /> },
+      { path: '/excluir-conta', element: <DeletionInfo /> },
       { path: '/sair', element: <SignOutPage /> },
       { path: '/forgot-password', element: <Pw.Forgot /> },
       { path: '/reset-password/:token', element: <Pw.Reset /> },
@@ -176,6 +179,7 @@ export const router = createBrowserRouter([{ element: <NavigationCoordinator />,
     element: <Authed />,
     children: [
       odsignReturn,
+      { path: '/app/conta/exclusao', element: <DeleteAccount /> },
       { path: '/app', element: <RequireTenant />, children: appRoutes },
       { path: '/superadmin', element: <RequirePlatform />, children: superadmin },
       { path: '/portal', element: <PortalShell />, children: portal },
