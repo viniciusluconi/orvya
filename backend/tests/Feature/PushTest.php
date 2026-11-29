@@ -100,6 +100,21 @@ class PushTest extends TestCase
         $owner->post('/me/devices', ['token' => self::token(), 'environment' => 'production', 'platform' => 'ANDROID'])->assertStatus(422);
     }
 
+    public function test_android_preserva_caixa_roda_token_e_remove_so_a_sessao_atual(): void
+    {
+        ['client' => $owner, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $ios = $this->register($this->clientFor($user->id, $tenant->id));
+        $body = ['platform' => 'ANDROID', 'environment' => 'production', 'token' => 'MixedCase:'.self::token()];
+        $owner->post('/me/devices', $body)->assertNoContent();
+        $this->assertTrue(PushDevice::admin()->where('token', $body['token'])->exists());
+        $next = 'NewToken:'.self::token();
+        $owner->post('/me/devices', array_merge($body, ['token' => $next]))->assertNoContent();
+        $this->assertFalse(PushDevice::admin()->where('token', $body['token'])->exists());
+        $owner->del('/me/devices/android/current')->assertNoContent();
+        $this->assertFalse(PushDevice::admin()->where('token', $next)->exists());
+        $this->assertTrue(PushDevice::admin()->where('token', $ios)->exists());
+    }
+
     public function test_sessao_do_portal_recebe_404(): void
     {
         ['user' => $owner, 'tenant' => $tenant] = $this->createTenantWithOwner();

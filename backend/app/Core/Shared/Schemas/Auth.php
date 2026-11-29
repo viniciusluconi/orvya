@@ -172,6 +172,18 @@ class Auth
             'next' => Z::string()->max(512)->optional(),
             'remember' => Z::string()->max(5)->optional(),
             'invite' => Z::string()->max(200)->optional(),
+            // Android: o retorno vai para `orvya://auth/google` com um código de uso único (PKCE do próprio app).
+            'app' => Z::enum(['android'])->optional(),
+            'challenge' => Z::string()->max(128)->optional(),
+        ]);
+    }
+
+    /** Troca de código PKCE no retorno da Custom Tab do Android. */
+    public static function googleAppExchange(): Schema
+    {
+        return Z::object([
+            'code' => Z::string()->min(1)->max(128),
+            'verifier' => Z::string()->min(43)->max(128),
         ]);
     }
 

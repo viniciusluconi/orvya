@@ -2,6 +2,7 @@
 
 namespace App\Modules\Marketing;
 
+use App\Core\Database\Db;
 use App\Core\Support\Phone;
 use App\Models\MarketingConversion;
 use App\Models\PlatformInvoice;
@@ -33,6 +34,8 @@ use Throwable;
  */
 class GoogleAdsConversions
 {
+    public const DELETED_ACCOUNT_NOTE = 'Fora do envio: a origem pessoal foi removida com a conta.';
+
     public const CRON = 'marketing.conversions.google';
 
     /** O Google só aceita a conversão 6 horas depois do clique; a primeira tentativa espera isso e mais uma folga. */
@@ -287,6 +290,19 @@ class GoogleAdsConversions
      */
     public function deliver(MarketingConversion $row, array $cfg, ?Carbon $now = null): string
     {
+        return self::withAttributionLock($row->tenantId, function () use ($row, $cfg, $now): string {
+            $current = MarketingConversion::admin()->where('id', $row->id)->where('tenantId', $row->tenantId)->first();
+            if (! $current || $current->status !== 'PENDING') {
+                return $current?->status ?? 'MISSING';
+            }
+
+            return $this->deliverLocked($current, $cfg, $now);
+        });
+    }
+
+    /** @param array<string, mixed> $cfg */
+    private function deliverLocked(MarketingConversion $row, array $cfg, ?Carbon $now): string
+    {
         $now ??= Carbon::now();
         if ($skip = self::exclusion($row->tenantId)) {
             return $this->finish($row, 'EXCLUDED', $skip, $now);
@@ -354,7 +370,23 @@ class GoogleAdsConversions
     /** @param array<string, mixed> $cfg */
     public function check(MarketingConversion $row, array $cfg, ?Carbon $now = null): string
     {
+        return self::withAttributionLock($row->tenantId, function () use ($row, $cfg, $now): string {
+            $current = MarketingConversion::admin()->where('id', $row->id)->where('tenantId', $row->tenantId)->first();
+            if (! $current || $current->status !== 'SENT' || ! $current->requestId) {
+                return $current?->status ?? 'MISSING';
+            }
+
+            return $this->checkLocked($current, $cfg, $now);
+        });
+    }
+
+    /** @param array<string, mixed> $cfg */
+    private function checkLocked(MarketingConversion $row, array $cfg, ?Carbon $now): string
+    {
         $now ??= Carbon::now();
+        if ($skip = self::exclusion($row->tenantId)) {
+            return $this->finish($row, 'EXCLUDED', $skip, $now);
+        }
         $sentAt = $row->sentAt ?? $now;
         if ($sentAt->lt($now->copy()->subHours(self::CHECK_FOR_HOURS))) {
             $this->update($row, 'SENT', ['nextAttemptAt' => null, 'lastResponse' => 'Aceita pela Data Manager API; o Google não informou o resultado em 24 horas.']);
@@ -423,7 +455,7 @@ class GoogleAdsConversions
     /** @param array<string, mixed> $values */
     private function update(MarketingConversion $row, string $status, array $values): void
     {
-        MarketingConversion::admin()->where('id', $row->id)->where('tenantId', $row->tenantId)->update(['status' => $status, 'updatedAt' => Carbon::now()] + $values);
+        MarketingConversion::admin()->where('id', $row->id)->where('tenantId', $row->tenantId)->where('status', '!=', 'EXCLUDED')->update(['status' => $status, 'updatedAt' => Carbon::now()] + $values);
         $row->forceFill(['status' => $status] + $values);
     }
 
@@ -436,14 +468,34 @@ class GoogleAdsConversions
     }
 
     /**
-     * Motivo para a linha ficar fora do envio agora (a oposição vale para os envios seguintes), ou null.
+     * Serializa a verificação e uma tentativa de saída com a exclusão da mesma origem.
+     * O bloqueio cobre uma chamada externa, nunca o lote inteiro de envios.
+     *
+     * @template T
+     *
+     * @param callable(): T $send
+     * @return T
      */
+    public static function withAttributionLock(string $tenantId, callable $send): mixed
+    {
+        return Db::adminTx(static function () use ($tenantId, $send) {
+            TenantAttribution::admin()->where('tenantId', $tenantId)->lockForUpdate()->first(['id']);
+
+            return $send();
+        });
+    }
+
+    /** Motivo para a linha ficar fora do envio agora, ou null. */
     public static function exclusion(string $tenantId): ?string
     {
         if (AcquisitionReportService::isExcluded($tenantId)) {
             return 'Fora do envio: conta interna, de cortesia, de demonstração ou da equipe da plataforma.';
         }
-        $userId = TenantAttribution::admin()->where('tenantId', $tenantId)->value('userId');
+        $attribution = TenantAttribution::admin()->where('tenantId', $tenantId)->first(['userId', 'measurementDisabledAt']);
+        if ($attribution?->measurementDisabledAt !== null) {
+            return self::DELETED_ACCOUNT_NOTE;
+        }
+        $userId = $attribution?->userId;
         $owner = Tenant::admin()->where('id', $tenantId)->value('ownerUserId');
         $ids = array_values(array_filter([$userId, $owner]));
         if ($ids !== [] && User::admin()->whereIn('id', $ids)->whereNotNull('adMeasurementOptOutAt')->exists()) {
@@ -500,8 +552,18 @@ class GoogleAdsConversions
         $out = [];
         foreach ($rows as $row) {
             try {
-                $this->client->ingest($cfg, $this->request($row, $cfg, true, $now));
-                $out[] = ['id' => $row->id, 'ok' => true, 'message' => 'Aceita na validação.'];
+                $out[] = self::withAttributionLock($row->tenantId, function () use ($row, $cfg, $now): array {
+                    if ($skip = self::exclusion($row->tenantId)) {
+                        return ['id' => $row->id, 'ok' => false, 'message' => $skip];
+                    }
+                    $current = MarketingConversion::admin()->where('id', $row->id)->where('tenantId', $row->tenantId)->first();
+                    if (! $current || $current->status === 'EXCLUDED') {
+                        return ['id' => $row->id, 'ok' => false, 'message' => 'Conversão indisponível para envio.'];
+                    }
+                    $this->client->ingest($cfg, $this->request($current, $cfg, true, $now));
+
+                    return ['id' => $row->id, 'ok' => true, 'message' => 'Aceita na validação.'];
+                });
             } catch (Throwable $e) {
                 $out[] = ['id' => $row->id, 'ok' => false, 'message' => $e instanceof GoogleAdsException ? $e->getMessage() : GoogleAdsClient::clean($e->getMessage())];
             }

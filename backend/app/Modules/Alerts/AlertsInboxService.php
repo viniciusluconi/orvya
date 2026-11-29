@@ -38,7 +38,7 @@ class AlertsInboxService
     }
 
     /** Mesma regra de `accessibleWhere`, conferida só para este alerta (sem varrer todos os do usuário). */
-    private function own(string $id): Alert
+    public function own(string $id): Alert
     {
         $a = Alert::query()->where('id', $id)->where('userId', Ctx::userId())->first();
         if (! $a) {

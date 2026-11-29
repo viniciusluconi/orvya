@@ -54,6 +54,16 @@ class GoogleAuthController extends Controller
         return new RedirectResponse($url, 302, ['Cache-Control' => 'no-store', 'Referrer-Policy' => 'no-referrer']);
     }
 
+    /** Troca do código de uso único da Custom Tab no Android. */
+    #[PublicRoute]
+    #[HttpCode(200)]
+    public function appExchange(Request $request)
+    {
+        $body = $this->body(Schemas::googleAppExchange());
+
+        return $this->noStore($this->google->appExchange($request, $body['code'], $body['verifier']));
+    }
+
     /** App do iPhone: client ID iOS e nonce de uso único para abrir o Google. */
     #[PublicRoute]
     #[HttpCode(200)]

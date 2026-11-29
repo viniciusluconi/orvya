@@ -712,4 +712,65 @@ class GoogleAuthTest extends TestCase
         $r->assertStatus(422);
         $this->assertStringContainsString('Esqueceu sua senha?', $r->json('error.details.fieldErrors.0.message'));
     }
+
+    private static function s256(string $verifier): string
+    {
+        return rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
+    }
+
+    public function test_android_troca_codigo_pkce_pela_sessao(): void
+    {
+        ['user' => $user, 'tenant' => $tenant] = $this->escritorio();
+        $sub = 'g-'.self::uid();
+        User::admin()->where('id', $user->id)->update(['googleSub' => $sub, 'googleEmail' => $user->email]);
+        $this->simularGoogle($this->baseClaims($sub, $user->email));
+        $verifier = Crypto::token(48);
+        $browser = AcessoAgent::guest($this);
+        [, $back] = $this->concluir($browser, $this->iniciar($browser, 'app=android&challenge='.self::s256($verifier)));
+        $browser->get('/auth/me')->assertStatus(401);
+        $client = AcessoAgent::guest($this);
+        $client->post('/auth/google/app/exchange', ['code' => $back['code'], 'verifier' => $verifier])->assertOk();
+        $client->get('/auth/me')->assertOk()->assertJsonPath('tenant.id', $tenant->id);
+    }
+
+    public function test_android_recusa_verificador_errado_e_queima_o_codigo(): void
+    {
+        ['user' => $user] = $this->escritorio();
+        $sub = 'g-'.self::uid();
+        User::admin()->where('id', $user->id)->update(['googleSub' => $sub, 'googleEmail' => $user->email]);
+        $this->simularGoogle($this->baseClaims($sub, $user->email));
+        $verifier = Crypto::token(48);
+        $browser = AcessoAgent::guest($this);
+        [, $back] = $this->concluir($browser, $this->iniciar($browser, 'app=android&challenge='.self::s256($verifier)));
+        $app = AcessoAgent::guest($this);
+        $app->post('/auth/google/app/exchange', ['code' => $back['code'], 'verifier' => Crypto::token(48)])->assertStatus(422)->assertJsonPath('error.code', 'GOOGLE_CODE_INVALID');
+        $app->post('/auth/google/app/exchange', ['code' => $back['code'], 'verifier' => $verifier])->assertStatus(422);
+        $app->get('/auth/me')->assertStatus(401);
+    }
+
+    public function test_android_nao_cadastra_escritorio_e_erros_voltam_ao_app(): void
+    {
+        $settings = app(SettingsService::class);
+        $this->simularGoogle($this->baseClaims('g-'.self::uid(), 'novo-'.self::uid().'@gmail.com'));
+        $challenge = self::s256(Crypto::token(48));
+        Database::connection('admin')->beginTransaction();
+        try {
+            $settings->set('signup.enabled', true);
+            $agent = AcessoAgent::guest($this);
+            [$location] = $this->concluir($agent, $this->iniciar($agent, "app=android&challenge=$challenge"));
+            $this->assertSame('orvya://auth/google?erro=sem-conta', $location);
+        } finally {
+            Database::connection('admin')->rollBack();
+            $settings->invalidate('signup.enabled');
+        }
+        $this->assertSame('orvya://auth/google?erro=falhou', $this->iniciar(AcessoAgent::guest($this), 'app=android'));
+        $this->assertSame('orvya://auth/google?erro=falhou', $this->iniciar(AcessoAgent::guest($this), "purpose=SIGNUP&app=android&challenge=$challenge"));
+        // Sem o cookie do fluxo (expirou ou outro navegador), o prefixo do state ainda devolve o erro ao app.
+        $url = $this->iniciar(AcessoAgent::guest($this), "app=android&challenge=$challenge");
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $q);
+        $other = AcessoAgent::guest($this)->get("/auth/google/callback?code=x&state={$q['state']}");
+        $this->assertSame('orvya://auth/google?erro=sessao-expirada', $other->headers->get('Location'));
+        $this->configurar(false);
+        $this->assertSame('orvya://auth/google?erro=indisponivel', $this->iniciar(AcessoAgent::guest($this), "app=android&challenge=$challenge"));
+    }
 }

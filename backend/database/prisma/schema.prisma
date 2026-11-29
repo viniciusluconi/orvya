@@ -3003,6 +3003,8 @@ model TenantAttribution {
   id              String    @id @default(cuid())
   tenantId        String    @unique
   userId          String?
+  /// Impede novas remessas após a remoção da origem pessoal, inclusive cliques guardados em faturas.
+  measurementDisabledAt DateTime?
   channel         String    @default("EMAIL")
   utmSource       String?
   utmMedium       String?

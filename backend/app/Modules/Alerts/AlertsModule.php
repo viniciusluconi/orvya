@@ -17,6 +17,7 @@ class AlertsModule extends ServiceProvider
     {
         // Um cliente por processo: no worker, a conexão HTTP/2 e o JWT do APNs passam de um job para o outro.
         $this->app->singleton(ApnsClient::class);
+        $this->app->singleton(FcmClient::class);
     }
 
     public function boot(): void
