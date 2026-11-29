@@ -1,5 +1,23 @@
 # Histórico de versões
 
+## [2.0.15] — 29/11/2026
+
+- Orvya Sans 1.1 no app, no Portal, no Super Admin, nos e-mails e nos PDFs: algarismos mais estreitos, com menos espaço lateral e colunas de valores mais compactas
+- Letras, acentos e pesos sem mudança
+
+## [2.0.14] — 29/11/2026
+
+- Fonte Orvya Sans (derivada da Commissioner, licença OFL) no app, no Portal, no Super Admin, nos e-mails, nos PDFs e nos arquivos DOCX e XLSX, no lugar da Noto Sans
+- Pesos mantidos: 400 no texto e 500 no destaque
+
+## [2.0.13] — 28/11/2026
+
+- Ícones do app, do Portal e do Super Admin trocados do Font Awesome 4.7 para o Material Symbols Rounded (peso 400), no mesmo tamanho visual de antes
+- Logo do WhatsApp mantido, já que o Material Symbols não tem ícones de marcas
+- Ações de linha e botões de editar e adicionar das seções com o desenho do mesmo tamanho
+
+## [2.0.12] — 28/11/2026
+
 ## [2.0.11] — 28/11/2026
 
 - Iniciar sessão com a Apple no app do iPhone para contas com o ID Apple conectado em Meu perfil › Segurança, com a senha atual
