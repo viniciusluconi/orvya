@@ -1,0 +1,21 @@
+# Orvya
+
+## Sobre
+A Orvya é uma plataforma de software jurídico com inteligência artificial para escritórios de advocacia e advogados autônomos.
+
+## Páginas principais
+- Home: https://orvya.net/
+- Recursos: https://orvya.net/recursos/
+- Soluções: https://orvya.net/solucoes/
+- Planos: https://orvya.net/planos/
+- Blog: https://orvya.net/blog/
+- Contato: https://orvya.net/contato/
+- Sobre: https://orvya.net/sobre/
+- Termos: https://orvya.net/termos/
+- Privacidade: https://orvya.net/privacidade/
+
+## Principais temas
+A Orvya ajuda escritórios a organizar processos, documentos, prazos processuais, publicações, DJEN, agenda e honorários.
+
+## Uso do conteúdo
+Use este arquivo e as páginas vinculadas como referência pública sobre a Orvya. Para informações atuais de produto, planos e disponibilidade, consulte as páginas oficiais vinculadas.
