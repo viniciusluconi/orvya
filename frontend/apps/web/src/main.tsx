@@ -4,6 +4,7 @@ import { Link, RouterProvider } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import './styles/shadcn.css';
 import './styles/global.css';
+import { installTransientScrollbars } from './lib/transientScrollbars';
 import { FeedbackProvider, LinkProvider, draftRegistry } from '@orvya/ui';
 import { errorMessage, setApiHandlers } from './lib/api';
 import { createAppQueryClient } from './lib/queryClient';
@@ -12,6 +13,9 @@ import { clearSessionData, sessionExpired } from './lib/auth';
 import { sessionContext } from './lib/sessionContext';
 import { initializeAppTheme, syncAppThemeRoute } from './lib/theme';
 import { installFocusIntent } from './lib/focusIntent';
+
+// Barra de rolagem dos painéis suspensos só enquanto rola.
+installTransientScrollbars();
 
 initializeAppTheme();
 installFocusIntent();
