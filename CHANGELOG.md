@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## [2.0.11] — 28/11/2026
+
+- Iniciar sessão com a Apple no app do iPhone para contas com o ID Apple conectado em Meu perfil › Segurança, com a senha atual
+- Acesso ao ID Apple revogado ao desconectar e ao excluir a conta, com a chave do Sign in with Apple
+
+## [2.0.10] — 28/11/2026
+
+- Entrar com o Google no app do iPhone passa a usar o cliente iOS do Google (PKCE, sem segredo): o servidor confere o ID token e o nonce de uso único
+
 ## [2.0.9] — 28/11/2026
 
 - Entrada com Google no app do iPhone para contas já vinculadas, sem cadastro de escritório e com erros exibidos no app
