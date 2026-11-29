@@ -99,8 +99,6 @@ final class Schemas
                 'timezone' => Z::string()->refine(static fn ($tz) => in_array($tz, DateTimeZone::listIdentifiers(), true), 'Fuso horário desconhecido.')->optional(),
                 // Respostas com IA no site (o assistente do Atendimento), desligadas por padrão.
                 'assistant' => Z::boolean()->optional(),
-                // O mesmo chat dentro do app (ícone no canto), desligado por padrão.
-                'app' => Z::boolean()->optional(),
             ])->refine(static fn ($v) => ! isset($v['start'], $v['end']) || $v['end'] > $v['start'], ['path' => ['end'], 'message' => 'O fim do horário precisa ser depois do começo.'])->optional(),
         ]);
     }
@@ -124,16 +122,6 @@ final class Schemas
             'page' => Z::any()->optional(),
             'website' => Z::any()->optional(),
             'altcha' => Z::string('Confirme que você não é um robô.')->min(10, 'Confirme que você não é um robô.')->max(2000, 'Confirme que você não é um robô.'),
-        ]);
-    }
-
-    /** Começo do atendimento pelo chat dentro do app: o telefone (o nome e o e-mail são os da conta logada) e a mensagem. */
-    public static function appChatStart(): Schema
-    {
-        return Z::object([
-            'phone' => Z::string('Informe o telefone.')->trim()->min(1, 'Informe o telefone.')->max(30, 'Confira o telefone: use o DDD e o número.'),
-            'message' => Z::string('Escreva a mensagem.')->max(4000, 'A mensagem passa de 1.000 caracteres.'),
-            'page' => Z::any()->optional(),
         ]);
     }
 

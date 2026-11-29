@@ -27,7 +27,7 @@ class RecursosDescontinuadosTest extends TestCase
     public function test_rotas_removidas_respondem_404(): void
     {
         ['client' => $c] = $this->createTenantWithOwner();
-        foreach ([['get', '/signatures'], ['post', '/signatures'], ['post', '/signatures/upload'], ['get', '/signatures/x'], ['get', '/office/certificates'], ['post', '/office/certificates'], ['del', '/office/certificates/x']] as [$method, $path]) {
+        foreach ([['get', '/signatures'], ['post', '/signatures'], ['post', '/signatures/upload'], ['get', '/signatures/x'], ['get', '/office/certificates'], ['post', '/office/certificates'], ['del', '/office/certificates/x'], ['get', '/support/chat/status'], ['post', '/support/chat'], ['get', '/support/chat/messages'], ['post', '/support/chat/messages']] as [$method, $path]) {
             $this->assertSame(404, $c->{$method}($path)->status(), "$method $path");
         }
         foreach ([['get', '/public/signatures/token'], ['post', '/public/signatures/verify']] as [$method, $path]) {

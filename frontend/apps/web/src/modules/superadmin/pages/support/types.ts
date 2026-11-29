@@ -315,8 +315,6 @@ export interface SiteChatSettings {
   online: boolean;
   /** Atendimento › Assistente de IA ligado, pronto e dentro do teto do dia. */
   assistantActive?: boolean;
-  /** O mesmo chat dentro do app (o ícone no canto), só com o chat do site ligado. Servidores anteriores não mandam. */
-  app?: boolean;
 }
 
 export interface SupportSettings {

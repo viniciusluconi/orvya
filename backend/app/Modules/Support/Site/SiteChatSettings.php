@@ -13,21 +13,19 @@ use Illuminate\Support\Carbon;
  * atendimento: ligado (padrão desligado, como tudo o que é novo e externo), a agenda da equipe no chat (dias da
  * semana, 1 = segunda … 7 = domingo; começo e fim em HH:MM; fuso) e `assistant`, as respostas com IA no site (padrão
  * desligado; o mesmo assistente do WhatsApp, em Atendimento › Assistente de IA). `online` é o chat ligado e agora
- * dentro da agenda; o texto do horário mostrado ao visitante é o do atendimento (`SupportSettings::hours()`). `app`: o
- * mesmo chat dentro do app (o ícone no canto, para quem está logado), que só vale com o chat do site ligado (padrão
- * desligado).
+ * dentro da agenda; o texto do horário mostrado ao visitante é o do atendimento (`SupportSettings::hours()`).
  */
 class SiteChatSettings
 {
     public const KEY = 'support.siteChat';
 
-    public const DEFAULTS = ['enabled' => false, 'days' => [1, 2, 3, 4, 5], 'start' => '09:00', 'end' => '18:00', 'timezone' => 'America/Sao_Paulo', 'assistant' => false, 'app' => false];
+    public const DEFAULTS = ['enabled' => false, 'days' => [1, 2, 3, 4, 5], 'start' => '09:00', 'end' => '18:00', 'timezone' => 'America/Sao_Paulo', 'assistant' => false];
 
     public const TIME = '/^([01]\d|2[0-3]):[0-5]\d$/D';
 
     public function __construct(private SettingsService $settings) {}
 
-    /** @return array{enabled: bool, days: list<int>, start: string, end: string, timezone: string, assistant: bool, app: bool} */
+    /** @return array{enabled: bool, days: list<int>, start: string, end: string, timezone: string, assistant: bool} */
     public function get(): array
     {
         $saved = $this->settings->get(self::KEY);
@@ -38,14 +36,6 @@ class SiteChatSettings
     public function enabled(): bool
     {
         return $this->get()['enabled'];
-    }
-
-    /** O chat dentro do app: a chave `app` e o chat do site ligado (é o mesmo canal). */
-    public function appEnabled(): bool
-    {
-        $s = $this->get();
-
-        return $s['enabled'] && $s['app'];
     }
 
     /** A chave das respostas com IA no site (sozinha não basta: o assistente precisa estar ligado e pronto). */
@@ -81,7 +71,7 @@ class SiteChatSettings
     /**
      * Salva só o que veio (o resto fica como estava). Devolve o antes e o depois, para a auditoria.
      *
-     * @param  array{enabled?: bool, days?: list<int>, start?: string, end?: string, timezone?: string, assistant?: bool, app?: bool}  $input
+     * @param  array{enabled?: bool, days?: list<int>, start?: string, end?: string, timezone?: string, assistant?: bool}  $input
      * @return array{before: array<string, mixed>, after: array<string, mixed>}
      */
     public function save(array $input, ?string $by = null): array
@@ -98,7 +88,7 @@ class SiteChatSettings
 
     /**
      * @param  array<string, mixed>  $v
-     * @return array{enabled: bool, days: list<int>, start: string, end: string, timezone: string, assistant: bool, app: bool}
+     * @return array{enabled: bool, days: list<int>, start: string, end: string, timezone: string, assistant: bool}
      */
     private static function normalize(array $v): array
     {
@@ -119,7 +109,6 @@ class SiteChatSettings
             'end' => $time($v['end'] ?? null, self::DEFAULTS['end']),
             'timezone' => is_string($tz) && in_array($tz, DateTimeZone::listIdentifiers(), true) ? $tz : self::DEFAULTS['timezone'],
             'assistant' => ($v['assistant'] ?? false) === true,
-            'app' => ($v['app'] ?? false) === true,
         ];
     }
 }

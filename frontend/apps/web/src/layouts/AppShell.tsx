@@ -10,7 +10,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BellIcon, BookOpen, BriefcaseIcon, CheckIcon, ChevronDownIcon,
   CreditCardIcon, SearchIcon, SupportIcon, LockIcon, LogOutIcon,
-  MessageSquareTextIcon, ShieldIcon, UserIcon,
+  ShieldIcon, UserIcon,
 } from '@orvya/ui/icons';
 import { Banner, Button, COMPACT_HEADER_LOGO_WIDTH, CORNER_COUNTER, Counter, Icon, IconButton, HEADER_LOGO_OFFSET, Logo, LogoSymbol, PageLoading, draftRegistry, useConfirm, useToast } from '@orvya/ui';
 import { useQuery } from '@tanstack/react-query';
@@ -39,10 +39,7 @@ import { ShellProfileButton, ShellVersion } from './ShellUser';
 import { OfficeNotices } from './PlanCard';
 import { APP_NAV_ICONS } from './navIcons';
 import { CompletionPromptProvider } from '../modules/activities/ActivityCompletion';
-import { SupportChat } from '../modules/supportChat/SupportChat';
 
-const loadComments = () => import('../modules/activities/CommentsPanel');
-const CommentsPanel = lazy(loadComments);
 const ActivityOverlayHost = lazy(() => import('../modules/activities/ActivityOverlay'));
 const EntryOverlayHost = lazy(() => import('../modules/financial/EntryOverlay'));
 const WelcomeOabHost = lazy(() => import('../modules/onboarding/WelcomeOabHost'));
@@ -159,8 +156,9 @@ function MainNavigation() {
     return !view || view === (new URLSearchParams(loc.search).get('view') ?? 'week');
   };
   // Itens do menu principal com 40 px de altura, abertos ou recuados (o menu secundário usa o mesmo item, sem ícone), e os
-  // rótulos em 15 px (desde 26/11/2026; os subitens seguem em 14 px).
-  const navItemClass = cn(sidebarNavigationItemClass, 'h-10');
+  // rótulos em 15 px (desde 26/11/2026; os subitens seguem em 14 px), com 20 px de espaço lateral (16 px até 29/11/2026; no
+  // menu recuado o botão centraliza o ícone, sem espaço lateral).
+  const navItemClass = cn(sidebarNavigationItemClass, 'h-10 px-5');
   const renderGroup = (i: NavItem) => {
     const children = i.children!.filter((child) => !child.hidden);
     if (!children.length) return null;
@@ -207,7 +205,7 @@ function MainNavigation() {
       </SidebarMenuItem>
     );
   return (
-    <ShellSidebar id="main-navigation" label="Menu principal" notice={<OfficeNotices />} footer={<AppSidebarVersion />}>
+    <ShellSidebar id="main-navigation" label="Menu principal" className="px-1.5" notice={<OfficeNotices />} footer={<AppSidebarVersion />}>
       <SidebarGroup className="px-2 py-0">
         <SidebarMenu className="gap-0.5">{[...items, ...secondary].map(render)}</SidebarMenu>
       </SidebarGroup>
@@ -224,8 +222,6 @@ function Header() {
   const quickAdd = useQuickAdd();
   const toast = useToast();
   const refresh = useRefreshMe();
-  const [comments, setComments] = useState(false);
-  const commentsBtn = useRef<HTMLButtonElement>(null);
   const unread = useAlertCounts().data?.unread ?? 0;
   // Sino: abre o painel de notificações à direita (a página completa fica no rodapé dele).
   const bell = useRef<HTMLButtonElement>(null);
@@ -312,9 +308,6 @@ function Header() {
             </span>
           )}
         </IconButton>
-        <IconButton ref={commentsBtn} label="Comentários" className="hidden" aria-expanded={comments} onPointerEnter={() => void loadComments()} onFocus={() => void loadComments()} onClick={() => setComments((c) => !c)}>
-          <MessageSquareTextIcon />
-        </IconButton>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             {/* Ação principal do cabeçalho: o botão primário "Adicionar" com a seta do menu, o mesmo das páginas (AddActionButton,
@@ -377,7 +370,6 @@ function Header() {
       </div>
       {mobileSearch.dialog}
       <Suspense fallback={null}>
-        {comments && <CommentsPanel anchor={commentsBtn} onClose={() => setComments(false)} />}
       </Suspense>
       <NotificationsPanel
         open={notificationsOpen}
@@ -469,7 +461,6 @@ export function AppShell() {
         <EntryOverlayHost />
         <WelcomeOabHost />
       </Suspense>
-      <SupportChat />
     </CompletionPromptProvider></ShellProvider>
   );
 }

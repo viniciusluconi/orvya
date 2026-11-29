@@ -61,7 +61,7 @@ describe('Atendimento › Ajustes › Chat do site', () => {
     expect(within(confirm).getByText(/publique a Política de Privacidade com o trecho do chat do site/)).toBeTruthy();
     expect(put).not.toHaveBeenCalled();
     fireEvent.click(within(confirm).getByRole('button', { name: 'Ligar o chat' }));
-    await waitFor(() => expect(put).toHaveBeenCalledWith('/superadmin/support/settings', { hours: null, siteChat: { enabled: true, days: [1, 2, 3, 4, 5, 6], start: '09:00', end: '17:30', assistant: false, app: false } }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/superadmin/support/settings', { hours: null, siteChat: { enabled: true, days: [1, 2, 3, 4, 5, 6], start: '09:00', end: '17:30', assistant: false } }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
@@ -78,38 +78,7 @@ describe('Atendimento › Ajustes › Chat do site', () => {
     expect(within(confirm).getByText(/Antes de ligar, publique a Política de Privacidade com a IA no chat do site/)).toBeTruthy();
     expect(put).not.toHaveBeenCalled();
     fireEvent.click(within(confirm).getByRole('button', { name: 'Ligar as respostas com IA' }));
-    await waitFor(() => expect(put).toHaveBeenCalledWith('/superadmin/support/settings', { hours: null, siteChat: { enabled: true, days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00', assistant: true, app: false } }));
-  });
-
-  it('o chat no app depende do chat do site; ligar pede a confirmação e vai junto no PUT', async () => {
-    const put = vi.spyOn(api, 'put').mockResolvedValue({ ...SETTINGS, siteChat: { ...SITE_CHAT, enabled: true, app: true } } as never);
-    renderDrawer();
-    const dialog = await drawer();
-    const app = await dialog.findByRole('switch', { name: 'Chat no app (ícone no canto do app)' });
-    // Com o chat do site desligado, a chave fica desabilitada e explicada.
-    expect((app as HTMLButtonElement).disabled).toBe(true);
-    expect(dialog.getByText('Depende do chat do site: ligue o chat do site para usar o chat no app.')).toBeTruthy();
-    fireEvent.click(dialog.getByRole('switch', { name: /Atender pelo chat do site/ }));
-    expect((app as HTMLButtonElement).disabled).toBe(false);
-    fireEvent.click(app);
-    expect(app.getAttribute('aria-checked')).toBe('true');
-    fireEvent.click(dialog.getByRole('button', { name: 'Salvar' }));
-    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Ligar o chat do site?' })).getByRole('button', { name: 'Ligar o chat' }));
-    const confirm = await screen.findByRole('dialog', { name: 'Ligar o chat no app?' });
-    expect(within(confirm).getByText(/O ícone do chat passa a aparecer no canto do app/)).toBeTruthy();
-    expect(put).not.toHaveBeenCalled();
-    fireEvent.click(within(confirm).getByRole('button', { name: 'Ligar o chat no app' }));
-    await waitFor(() => expect(put).toHaveBeenCalledWith('/superadmin/support/settings', { hours: null, siteChat: { enabled: true, days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00', assistant: false, app: true } }));
-  });
-
-  it('com o chat no app já ligado, salvar não pede a confirmação de novo', async () => {
-    const put = vi.spyOn(api, 'put').mockResolvedValue({ ...SETTINGS, siteChat: { ...SITE_CHAT, enabled: true, app: true } } as never);
-    renderDrawer({ ...SETTINGS, siteChat: { ...SITE_CHAT, enabled: true, app: true } });
-    const dialog = await drawer();
-    expect((await dialog.findByRole('switch', { name: 'Chat no app (ícone no canto do app)' })).getAttribute('aria-checked')).toBe('true');
-    fireEvent.click(dialog.getByRole('button', { name: 'Salvar' }));
-    await waitFor(() => expect(put).toHaveBeenCalledWith('/superadmin/support/settings', { hours: null, siteChat: { enabled: true, days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00', assistant: false, app: true } }));
-    expect(screen.queryByRole('dialog', { name: 'Ligar o chat no app?' })).toBeNull();
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/superadmin/support/settings', { hours: null, siteChat: { enabled: true, days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00', assistant: true } }));
   });
 
   it('com a IA no site ligada e o assistente parado, avisa que o chat segue só com a equipe', async () => {
