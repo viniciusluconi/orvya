@@ -14,7 +14,7 @@ it('mantém ficha e rodapé em uma única página, sem folha extra', async () =>
 
 it.each([[28, 4], [33, 5]])('pagina %i fichas sem criar folhas extras para os rodapés', async (records, pages) => {
   const pdf = await PDFDocument.load(await buildPdf({ title: 'Atividades', office: 'Escritório de teste', subtitle: 'Período: 01/11/2026 a 30/11/2026', blocks: Array.from({ length: records }, () => record) }));
-  // Com as métricas atuais da Noto Sans, 28 fichas cabem em 4 páginas e 33 exigem uma quinta.
+  // Com as métricas atuais da Orvya Sans, 28 fichas cabem em 4 páginas e 33 exigem uma quinta.
   expect(pdf.getPageCount()).toBe(pages);
 });
 

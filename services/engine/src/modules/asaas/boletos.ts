@@ -16,7 +16,7 @@ export type BoletoItem = { id: string; pdf: Uint8Array } | { id: string; simulat
 const TEXT = '#1A1A1A';
 const BORDER = '#999999';
 
-/** Folha A4 do boleto simulado, em Noto Sans (gerada à parte e copiada para o arquivo reunido). */
+/** Folha A4 do boleto simulado, em Orvya Sans (gerada à parte e copiada para o arquivo reunido). */
 export function simulatedSlip(p: SimulatedSlip['payment'], customer: string, line: string): Promise<Buffer> {
   return brandPdf({ size: [595, 842], margin: 48, info: { Title: 'Boleto simulado', Producer: 'Orvya' } }, (doc, F) => {
     const width = 499;

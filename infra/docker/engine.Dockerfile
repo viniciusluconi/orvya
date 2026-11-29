@@ -30,9 +30,9 @@ WORKDIR /app
 COPY --from=prod-deps /repo/services/engine/node_modules ./node_modules
 COPY --from=build /repo/services/engine/dist ./dist
 COPY services/engine/public ./public
-# O LibreOffice também usa a Noto Sans nos documentos gerados pelo Orvya.
-RUN mkdir -p /usr/local/share/fonts/orvya && cp /app/public/fonts/NotoSans-*.ttf /app/public/fonts/Roboto-*.ttf /usr/local/share/fonts/orvya/ \
- && fc-cache -f /usr/local/share/fonts/orvya && fc-list | grep -q 'Noto Sans' && fc-list | grep -q 'Roboto'
+# O LibreOffice também usa a Orvya Sans nos documentos gerados pelo Orvya.
+RUN mkdir -p /usr/local/share/fonts/orvya && cp /app/public/fonts/OrvyaSans-*.ttf /app/public/fonts/Roboto-*.ttf /usr/local/share/fonts/orvya/ \
+ && fc-cache -f /usr/local/share/fonts/orvya && fc-list | grep -q 'Orvya Sans' && fc-list | grep -q 'Roboto'
 # O código roda como `node` e precisa ler o que veio do contexto do Windows com permissões restritas.
 RUN chmod -R a+rX /app && test -r /app/dist/main.js
 USER node
