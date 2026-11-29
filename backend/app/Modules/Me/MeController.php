@@ -7,6 +7,7 @@ use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\NoTenant;
 use App\Core\Http\Controller;
 use App\Core\Http\UploadFile;
+use App\Core\Shared\Schemas\Auth as AuthSchemas;
 use App\Modules\Alerts\PushService;
 use App\Modules\Office\Schemas;
 use Illuminate\Http\Request;
@@ -89,6 +90,13 @@ class MeController extends Controller
     public function privacy()
     {
         return $this->me->privacy();
+    }
+
+    /** Objetivo da configuração inicial (`/boas-vindas`). */
+    #[HttpCode(204)]
+    public function signupGoal()
+    {
+        $this->me->setSignupGoal($this->body(AuthSchemas::signupGoal())['goal']);
     }
 
     public function updatePrivacy()

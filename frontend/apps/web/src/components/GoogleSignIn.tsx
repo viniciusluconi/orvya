@@ -1,6 +1,6 @@
 import { useRef, useState, type MouseEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Banner, Button } from '@orvya/ui';
+import { Banner } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import './GoogleSignIn.css';
 import { currentOrigin } from '@/lib/origin';
@@ -63,13 +63,7 @@ export function GoogleButton({ purpose = 'LOGIN', label = 'Fazer login com o Goo
       window.location.assign(`/api/v1/auth/google/start?${q}`);
     },
   };
-  if (purpose === 'INVITE') {
-    return (
-      <Button variant="outline" className={cn('w-full aria-disabled:pointer-events-none aria-disabled:opacity-50', className)} asChild>
-        <a {...linkProps}><GoogleLogo />{content}</a>
-      </Button>
-    );
-  }
+  // Todos os propósitos usam o mesmo botão no padrão do Google (GoogleSignIn.css).
   return (
     <a {...linkProps} className={cn('gsi-material-button w-full', className)}>
       <span className="gsi-material-button-state" aria-hidden="true" />

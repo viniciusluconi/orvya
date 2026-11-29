@@ -5,7 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Avatar, BackLink, Button, Card, CopyButton, Field, FormModal, Modal, PageHeader, RadioGroup, RowMenu, Skeleton, Table, Tabs, TextInput, useToast, useConfirm, type Column, type ToastId } from '@orvya/ui';
-import { PLATFORM_ROLE_LABEL, SIGNUP_SOURCE_LABELS, type SignupSource } from '@orvya/shared';
+import { PLATFORM_ROLE_LABEL, SIGNUP_GOAL_LABELS, SIGNUP_PROCESS_VOLUME_LABELS, SIGNUP_SOURCE_LABELS, type SignupGoal, type SignupProcessVolume, type SignupSource } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { useQueryFilters, ErrorCard, StatusBadge, TenantLink, useSaPerms } from '../ui';
@@ -16,7 +16,7 @@ import { accountsPath } from '../paths';
 import { Badge } from '@orvya/ui';
 
 interface UserDetail {
-  user: { id: string; name: string; email: string; platformRole: string; isPrimary: boolean; isActive: boolean; lockedUntil: string | null; lastLoginAt: string | null; createdAt: string; failedLoginCount: number; signupSources?: SignupSource[]; signupSourceOther?: string | null; emailVerifiedAt?: string | null };
+  user: { id: string; name: string; email: string; platformRole: string; isPrimary: boolean; isActive: boolean; lockedUntil: string | null; lastLoginAt: string | null; createdAt: string; failedLoginCount: number; signupSources?: SignupSource[]; signupSourceOther?: string | null; signupProcessVolume?: SignupProcessVolume | null; signupGoal?: SignupGoal | null; emailVerifiedAt?: string | null };
   memberships: { id: string; tenantId: string; tenantName: string; profile: string; isAdmin: boolean; canAccessFinancial: boolean; canAccessHonoraries: boolean; status: string; isOwner: boolean }[];
   sessions: { id: string; createdAt: string; lastSeenAt: string; ip: string | null; userAgent: string | null; tenantName: string | null; impersonation: boolean }[];
 }
@@ -87,7 +87,7 @@ export default function UserDetailPage() {
   const canManage = perms.canWrite && (u.platformRole === 'NONE' || perms.canManageAdmins);
   const locked = !!u.lockedUntil && new Date(u.lockedUntil) > new Date();
   const mCols: Column<UserDetail['memberships'][number]>[] = [
-    { key: 't', header: 'Escritório', render: (m) => <span className="font-semibold"><TenantLink tenant={{ id: m.tenantId, name: m.tenantName }} /></span> },
+    { key: 't', header: 'Escritório', render: (m) => <span className="font-medium"><TenantLink tenant={{ id: m.tenantId, name: m.tenantName }} /></span> },
     { key: 'p', header: 'Perfil', width: COLUMN_WIDTH.short, render: (m) => PROFILE_LABEL[m.profile] ?? m.profile },
     { key: 'a', header: 'Admin', width: COLUMN_WIDTH.short, render: (m) => yn(m.isAdmin) },
     { key: 'f', header: 'Financeiro', width: COLUMN_WIDTH.short, render: (m) => yn(m.canAccessFinancial) },
@@ -166,6 +166,9 @@ export default function UserDetailPage() {
             ['E-mail', u.email],
             ['E-mail confirmado', u.emailVerifiedAt ? dateTime(u.emailVerifiedAt) : 'Não informado'],
             ['Como conheceu o Orvya', u.signupSources?.length ? u.signupSources.map((source) => source === 'OTHER' && u.signupSourceOther ? `Outros: ${u.signupSourceOther}` : SIGNUP_SOURCE_LABELS[source] ?? source).join('; ') : 'Não informado'],
+            // Respostas das telas de acesso (desde 29/11/2026): o cadastro e a configuração inicial.
+            ['Carteira de processos', u.signupProcessVolume ? SIGNUP_PROCESS_VOLUME_LABELS[u.signupProcessVolume] ?? u.signupProcessVolume : 'Não informado'],
+            ['Objetivo no Orvya', u.signupGoal ? SIGNUP_GOAL_LABELS[u.signupGoal] ?? u.signupGoal : 'Não informado'],
             ['Acesso ao painel', PLATFORM_ROLE_LABEL[u.platformRole] ?? u.platformRole],
             ...(u.isPrimary ? [['Proteção', 'Superadministrador padrão · acesso total permanente'] as [ReactNode, ReactNode]] : []),
             ['Último login', u.lastLoginAt ? dateTime(u.lastLoginAt) : 'Nunca'],

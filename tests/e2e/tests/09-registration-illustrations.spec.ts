@@ -11,7 +11,7 @@ test('cadastro e convite não pedem gênero', async ({ page }) => {
   await page.goto('/signup');
   await expect(page.getByRole('checkbox', { name: 'Feminino', exact: true })).toHaveCount(0);
   await page.goto('/invite/test-token');
-  const google = page.getByRole('link', { name: 'Aceitar com Google', exact: true });
+  const google = page.getByRole('link', { name: 'Continuar com o Google', exact: true });
   await expect(google).toHaveAttribute('href', /invite=test-token/);
   await expect(google).not.toHaveAttribute('href', /gender=/);
   await expect(page.getByRole('checkbox', { name: 'Masculino', exact: true })).toHaveCount(0);

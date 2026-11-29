@@ -91,6 +91,28 @@ class SignupTest extends TestCase
         $this->assertSame(1, Tenant::admin()->where('name', $input['officeName'])->count());
     }
 
+    public function test_cadastro_grava_a_carteira_de_processos_e_o_objetivo_da_configuracao_inicial(): void
+    {
+        ['agent' => $agent, 'input' => $input, 'token' => $token] = $this->iniciar(['processVolume' => 'FROM_51_TO_150']);
+        $agent->post('/auth/signup/verify', ['token' => $token, 'code' => $this->codigoEnviado($input['email'], 'signup-verification')])->assertOk();
+        $user = User::admin()->where('email', $input['email'])->firstOrFail();
+        $this->assertSame(['FROM_51_TO_150', null], [$user->signupProcessVolume, $user->signupGoal]);
+        // Objetivo escolhido em /boas-vindas: escolher de novo troca o anterior; fora da lista, recusado.
+        $agent->put('/me/signup-goal', ['goal' => 'PUBLICATIONS'])->assertNoContent();
+        $agent->put('/me/signup-goal', ['goal' => 'TASKS'])->assertNoContent();
+        $this->assertSame('TASKS', User::admin()->where('id', $user->id)->value('signupGoal'));
+        $agent->put('/me/signup-goal', ['goal' => 'OUTRO'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'goal');
+        $this->assertSame(2, AuditLog::admin()->where('action', 'user.signupGoal.update')->where('entityId', $user->id)->count());
+        AcessoAgent::guest($this)->put('/me/signup-goal', ['goal' => 'TASKS'])->assertStatus(401);
+
+        // Sem a pergunta (tela antiga), o cadastro segue aceito; uma faixa fora da lista é recusada.
+        ['agent' => $old, 'input' => $plain, 'token' => $plainToken] = $this->iniciar();
+        $old->post('/auth/signup/verify', ['token' => $plainToken, 'code' => $this->codigoEnviado($plain['email'], 'signup-verification')])->assertOk();
+        $this->assertNull(User::admin()->where('email', $plain['email'])->value('signupProcessVolume'));
+        AcessoAgent::guest($this)->post('/auth/signup', ['name' => 'Pessoa', 'email' => 'faixa-'.self::uid().'@teste.local', 'phone' => '(45) 99999-1234', 'password' => 'Senha-2026!', 'processVolume' => 'MUITOS'])
+            ->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'processVolume');
+    }
+
     public function test_cadastro_aceita_os_avisos_da_conta_pelo_whatsapp_pelo_texto_legal(): void
     {
         // Celular próprio do teste: o aceite é do número, e os testes não dependem do que outro deixou no banco.

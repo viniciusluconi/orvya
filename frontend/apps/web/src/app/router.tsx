@@ -2,11 +2,11 @@ import { NavigationCoordinator } from './NavigationCoordinator';
 import { RecoveryBoundary } from '@/components/RecoveryBoundary';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { createBrowserRouter, Navigate, Outlet, useLocation, type RouteObject } from 'react-router-dom';
-import { Banner, Button, EmptyState, ErrorState, PageLoading, useToast } from '@orvya/ui';
+import { Banner, Button, EmptyState, ErrorState, PageLoading, Spinner, useToast } from '@orvya/ui';
 import { errorMessage } from '@/lib/api';
 import { hasPlatformArea, platformAreasAnyForPage, platformAreasForPage, platformHome } from '@orvya/shared';
 import { AuthProvider, sessionExpired, useMe, useSignOut } from '@/lib/auth';
-import { PublicLayout } from '@/layouts/PublicLayout';
+import { AccessCard, AccessHeading, AccessPage } from '@/pages/access/AccessFrame';
 import { AppShell } from '@/layouts/AppShell';
 import { SuperAdminShell } from '@/layouts/SuperAdminShell';
 import { PortalShell } from '@/layouts/PortalShell';
@@ -39,16 +39,17 @@ import { routes as portal } from '@/modules/portal/routes';
 import { routes as calculations } from '@/modules/calculations/routes';
 import { routes as reports } from '@/modules/reports/routes';
 
-const LoginPage = lazy(() => import('@/pages/public/LoginPage'));
+const LoginPage = lazy(() => import('@/pages/access/LoginPage'));
 const SignOutPage = lazy(() => import('@/pages/SignOutPage'));
-const InstallPage = lazy(() => import('@/pages/public/InstallPage'));
+const InstallPage = lazy(() => import('@/pages/access/InstallPage'));
+const WelcomePage = lazy(() => import('@/pages/access/WelcomePage'));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
 const StyleguidePage = lazy(() => import('@/pages/StyleguidePage'));
 const Pw = {
-  Forgot: lazy(() => import('@/pages/public/PasswordPages').then((m) => ({ default: m.ForgotPasswordPage }))),
-  Reset: lazy(() => import('@/pages/public/PasswordPages').then((m) => ({ default: m.ResetPasswordPage }))),
-  Invite: lazy(() => import('@/pages/public/PasswordPages').then((m) => ({ default: m.AcceptInvitePage }))),
-  Signup: lazy(() => import('@/pages/public/SignupPage').then((m) => ({ default: m.SignupPage }))),
+  Forgot: lazy(() => import('@/pages/access/PasswordPages').then((m) => ({ default: m.ForgotPasswordPage }))),
+  Reset: lazy(() => import('@/pages/access/PasswordPages').then((m) => ({ default: m.ResetPasswordPage }))),
+  Invite: lazy(() => import('@/pages/access/InvitePage').then((m) => ({ default: m.InvitePage }))),
+  Signup: lazy(() => import('@/pages/access/SignupPage').then((m) => ({ default: m.SignupPage }))),
 };
 
 const S = ({ children }: { children: ReactNode }) => <Suspense fallback={<PageLoading />}>{children}</Suspense>;
@@ -67,7 +68,7 @@ function OutsideApp() {
   const [leave] = useState(() => !siteOnThisHost());
   const target = siteUrl(loc.pathname + loc.search + loc.hash);
   useEffect(() => { if (leave) window.location.replace(target); }, [leave, target]);
-  return <PublicLayout>{leave ? <PageLoading /> : <Suspense fallback={<PageLoading />}><NotFoundPage /></Suspense>}</PublicLayout>;
+  return <AccessPage brand="login"><AccessCard>{leave ? <Spinner label="Abrindo o site do Orvya…" /> : <Suspense fallback={<Spinner />}><NotFoundPage /></Suspense>}</AccessCard></AccessPage>;
 }
 
 function RedirectToLogin() {
@@ -103,11 +104,14 @@ function TenantBlocked() {
   const signOut = useSignOut();
   const toast = useToast();
   return (
-    <PublicLayout>
-      <Banner tone="danger" title="Acesso bloqueado">
+    <AccessPage brand="static">
+      <AccessCard labelledBy="blocked-title">
+      <AccessHeading id="blocked-title" title="Acesso bloqueado" />
+      <Banner tone="danger">
         O acesso a este escritório está temporariamente suspenso. Procure o administrador do escritório.
       </Banner>
       <Button
+        size="lg"
         block
         onClick={async () => {
           try {
@@ -118,7 +122,8 @@ function TenantBlocked() {
       >
         Sair
       </Button>
-    </PublicLayout>
+      </AccessCard>
+    </AccessPage>
   );
 }
 
@@ -157,8 +162,8 @@ const appRoutes: RouteObject[] = [
 
 export const router = createBrowserRouter([{ element: <NavigationCoordinator />, errorElement: <RecoveryBoundary><RouteError /></RecoveryBoundary>, children: [
   {
-    element: <Suspense fallback={<PublicLayout><PageLoading /></PublicLayout>}><Outlet /></Suspense>,
-    errorElement: <PublicLayout><RouteError /></PublicLayout>,
+    element: <Suspense fallback={<AccessPage><PageLoading /></AccessPage>}><Outlet /></Suspense>,
+    errorElement: <AccessPage brand="login"><AccessCard><RouteError /></AccessCard></AccessPage>,
     children: [
       { path: '/login', element: <LoginPage /> },
       { path: '/sair', element: <SignOutPage /> },
@@ -170,12 +175,14 @@ export const router = createBrowserRouter([{ element: <NavigationCoordinator />,
       { path: '*', element: <OutsideApp /> },
     ],
   },
-  { path: '/dev/styleguide', element: <S>{import.meta.env.DEV ? <StyleguidePage /> : <PublicLayout><NotFoundPage /></PublicLayout>}</S> },
+  { path: '/dev/styleguide', element: <S>{import.meta.env.DEV ? <StyleguidePage /> : <AccessPage brand="login"><AccessCard><NotFoundPage /></AccessCard></AccessPage>}</S> },
   { path: '/', element: <Navigate to="/app" replace /> },
   {
     element: <Authed />,
     children: [
       odsignReturn,
+      // Configuração inicial logo depois de criar a conta (objetivo, OAB e equipe), fora do menu do app.
+      { path: '/boas-vindas', element: <WelcomePage /> },
       { path: '/app', element: <RequireTenant />, children: appRoutes },
       { path: '/superadmin', element: <RequirePlatform />, children: superadmin },
       { path: '/portal', element: <PortalShell />, children: portal },

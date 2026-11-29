@@ -7,7 +7,7 @@ import { Spinner } from '@orvya/ui/shadcn/spinner';
 import { api, errorMessage } from '@/lib/api';
 import { useMe, useRefreshMe } from '@/lib/auth';
 import { useDismissal } from '@/lib/dismissals';
-import { parseWelcomeOab } from '@/pages/public/welcomeOab';
+import { readSiteOab } from '@/pages/access/accessData';
 import { closeWelcomeOab, useDeclineWelcomeOab, useWelcomeOabAllowed, useWelcomeOabModalOpen } from './welcomeOabState';
 
 type Progress = { id: string; status: string; pending: boolean; found: number; imported: number; monitored?: number; monitoringFull?: boolean; failed: number; errorMessage?: string | null };
@@ -32,7 +32,7 @@ function Welcome() {
   const open = useWelcomeOabModalOpen() && !!me.user.welcomeOabPending;
   const decline = useDeclineWelcomeOab();
   const [params, setParams] = useSearchParams();
-  const fromSite = parseWelcomeOab(params.get('oab'), params.get('uf'));
+  const fromSite = readSiteOab(params.get('oab'), params.get('uf'));
   const autoStarted = useRef(false);
   const [oabNumber, setOabNumber] = useState(fromSite?.oab ?? '');
   const [oabUf, setOabUf] = useState(fromSite?.uf ?? '');

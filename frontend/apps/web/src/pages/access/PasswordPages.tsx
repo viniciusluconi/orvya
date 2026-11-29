@@ -1,0 +1,228 @@
+import { useRef, useState, type FormEvent } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { email as emailSchema, type PasswordResetChallenge } from '@orvya/shared';
+import { Banner, Button, CodeInput, Field, PasswordInput, TextInput, useToast } from '@orvya/ui';
+import { api, ApiError, errorMessage } from '@/lib/api';
+import { useCodeTimer } from '@/lib/useCodeTimer';
+import { AccessActions, AccessCard, AccessHeading, AccessPage, PasswordTips } from './AccessFrame';
+import { carriedEmail } from './accessData';
+
+type ResetRequest = PasswordResetChallenge & { email: string };
+type NewPassword = { password: string; confirm: string };
+
+const loginAside = <>Lembrou a senha? <Link to="/login">Entrar</Link></>;
+
+async function requestReset(email: string): Promise<ResetRequest> {
+  return { ...(await api.post<PasswordResetChallenge>('/auth/forgot-password', { email })), email };
+}
+
+/** Confere a nova senha antes de enviar: 6 caracteres no mínimo e a confirmação igual. */
+function checkNewPassword({ password, confirm }: NewPassword): Partial<NewPassword> | null {
+  if ([...password].length < 6) return { password: 'A senha deve ter pelo menos 6 caracteres.' };
+  if (confirm !== password) return { confirm: 'As senhas não conferem.' };
+  return null;
+}
+
+/** Nova senha e confirmação, com as dicas de senha forte. */
+function NewPasswordFields({ value, onChange, problems, disabled }: { value: NewPassword; onChange: (value: NewPassword) => void; problems: Partial<NewPassword>; disabled?: boolean }) {
+  return <>
+    <Field htmlFor="password" label="Nova senha" required hint="Use pelo menos 6 caracteres." error={problems.password}>
+      <PasswordInput id="password" autoComplete="new-password" autoFocus value={value.password} disabled={disabled} onChange={(event) => onChange({ ...value, password: event.target.value })} />
+    </Field>
+    <PasswordTips value={value.password} />
+    <Field htmlFor="confirm" label="Confirmar senha" required error={problems.confirm}>
+      <PasswordInput id="confirm" autoComplete="new-password" value={value.confirm} disabled={disabled} onChange={(event) => onChange({ ...value, confirm: event.target.value })} />
+    </Field>
+  </>;
+}
+
+/**
+ * Recuperar a senha em três etapas, no cartão com a barra de andamento: o e-mail da conta, o código de seis dígitos que
+ * chega por e-mail (junto com um link) e a nova senha. A API confere o código ao salvar a senha; código recusado volta à
+ * etapa do código com o aviso, sem perder a senha digitada.
+ */
+export function ForgotPasswordPage() {
+  const location = useLocation();
+  const [email, setEmail] = useState(() => carriedEmail(location.state));
+  const [request, setRequest] = useState<ResetRequest | null>(null);
+  const [step, setStep] = useState<'email' | 'code' | 'password'>('email');
+  const [code, setCode] = useState('');
+  const [codeProblem, setCodeProblem] = useState('');
+  const [draft, setDraft] = useState<NewPassword>({ password: '', confirm: '' });
+  const received = (value: ResetRequest) => { setRequest(value); setEmail(value.email); setCode(''); setCodeProblem(''); setStep('code'); };
+  if (request && step === 'password') {
+    return <NewPasswordStep request={request} code={code} draft={draft} setDraft={setDraft} onBack={() => setStep('code')}
+      onCodeRejected={(message) => { setCodeProblem(message); setStep('code'); }} />;
+  }
+  if (request && step === 'code') {
+    return <CodeStep request={request} code={code} problem={codeProblem} onReceived={received}
+      onCode={(value) => { setCode(value); setCodeProblem(''); }} onNext={() => setStep('password')} onBack={() => setStep('email')} />;
+  }
+  return <EmailStep initial={email} onReceived={received} />;
+}
+
+/** 1: e-mail da conta. */
+function EmailStep({ initial, onReceived }: { initial: string; onReceived: (value: ResetRequest) => void }) {
+  const toast = useToast();
+  const [value, setValue] = useState(initial);
+  const [problem, setProblem] = useState('');
+  const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    const parsed = emailSchema.safeParse(value);
+    if (!parsed.success) { setProblem(value.trim() ? 'Confira o e-mail digitado.' : 'Informe o e-mail da sua conta.'); input.current?.focus(); return; }
+    setBusy(true); setProblem('');
+    try { onReceived(await requestReset(parsed.data)); }
+    catch (error) { toast.error(errorMessage(error)); }
+    finally { setBusy(false); }
+  };
+  return (
+    <AccessPage brand="login" aside={loginAside}>
+      <AccessCard progress={{ step: 1, total: 3, label: 'Andamento da recuperação' }} labelledBy="reset-title">
+        <AccessHeading id="reset-title" title="Vamos recuperar o seu acesso">Informe o e-mail da conta. Enviamos para ele um código e um link para criar uma nova senha.</AccessHeading>
+        <form noValidate className="flex flex-col gap-5" aria-labelledby="reset-title" onSubmit={submit}>
+          <Field htmlFor="email" label="E-mail" error={problem}>
+            <TextInput ref={input} id="email" type="email" autoComplete="email" autoFocus placeholder="voce@escritorio.com.br" value={value} disabled={busy}
+              onChange={(event) => { setValue(event.target.value); setProblem(''); }} />
+          </Field>
+          <Button type="submit" size="lg" block loading={busy}>Enviar código por e-mail</Button>
+        </form>
+        <Button variant="link" asChild className="self-center"><Link to="/login">Voltar ao login</Link></Button>
+      </AccessCard>
+    </AccessPage>
+  );
+}
+
+/** 2: o código de seis dígitos; reenviar ou corrigir o endereço. */
+function CodeStep({ request, code, problem, onCode, onReceived, onNext, onBack }: {
+  request: ResetRequest;
+  code: string;
+  problem: string;
+  onCode: (value: string) => void;
+  onReceived: (value: ResetRequest) => void;
+  onNext: () => void;
+  onBack: () => void;
+}) {
+  const toast = useToast();
+  const { wait, expired } = useCodeTimer(request.resendAt, request.expiresAt);
+  const [resending, setResending] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [missing, setMissing] = useState('');
+  const resend = async () => {
+    if (resending) return;
+    setResending(true); setNotice(''); setMissing('');
+    try { onReceived(await requestReset(request.email)); setNotice('Pedimos um novo código. Ele chega em instantes.'); }
+    catch (error) { toast.error(errorMessage(error)); }
+    finally { setResending(false); }
+  };
+  return (
+    <AccessPage brand="login" aside={loginAside}>
+      <AccessCard progress={{ step: 2, total: 3, label: 'Andamento da recuperação' }} labelledBy="reset-title">
+        <AccessHeading id="reset-title" title="Digite o código">
+          Se <strong className="text-foreground">{request.email}</strong> tiver conta no Orvya, o código de seis dígitos e o link já estão a caminho. Confira também o spam.
+        </AccessHeading>
+        <form noValidate className="flex flex-col gap-5" aria-labelledby="reset-title" onSubmit={(event) => {
+          event.preventDefault();
+          if (!/^\d{6}$/.test(code)) { setMissing('Digite os seis números do código.'); return; }
+          onNext();
+        }}>
+          <CodeInput id="reset-code" label="Código recebido" autoFocus value={code} disabled={resending} error={problem || missing || undefined}
+            hint={expired ? 'O código venceu. Peça outro abaixo.' : 'O código vale por 1 hora.'} onChange={(value) => { onCode(value); setMissing(''); }} />
+          {notice && <p role="status" className="m-0 text-sm text-muted-foreground">{notice}</p>}
+          <Button type="submit" size="lg" block disabled={expired}>Continuar</Button>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <Button variant="link" className="px-0" disabled={resending || wait > 0} onClick={() => void resend()}>{wait > 0 ? `Reenviar em ${wait} s` : 'Reenviar código'}</Button>
+            <Button variant="link" className="px-0" disabled={resending} onClick={onBack}>Corrigir e-mail</Button>
+          </div>
+        </form>
+      </AccessCard>
+    </AccessPage>
+  );
+}
+
+/** 3: a nova senha; a API confere o código junto. */
+function NewPasswordStep({ request, code, draft, setDraft, onBack, onCodeRejected }: {
+  request: ResetRequest;
+  code: string;
+  draft: NewPassword;
+  setDraft: (value: NewPassword) => void;
+  onBack: () => void;
+  onCodeRejected: (message: string) => void;
+}) {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [problems, setProblems] = useState<Partial<NewPassword>>({});
+  const [failure, setFailure] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    const found = checkNewPassword(draft);
+    if (found) { setProblems(found); return; }
+    setBusy(true); setProblems({}); setFailure('');
+    try {
+      await api.post('/auth/reset-password/code', { token: request.token, code, password: draft.password });
+      toast.success('Senha redefinida. Entre com a nova senha.');
+      navigate('/login', { state: { email: request.email } });
+    } catch (error) {
+      if (error instanceof ApiError && error.code.startsWith('RESET_CODE_')) onCodeRejected(error.message);
+      else if (error instanceof ApiError && error.fieldErrors.password) setProblems({ password: error.fieldErrors.password });
+      else setFailure(errorMessage(error));
+    } finally { setBusy(false); }
+  };
+  return (
+    <AccessPage brand="login" aside={loginAside}>
+      <AccessCard progress={{ step: 3, total: 3, label: 'Andamento da recuperação' }} labelledBy="reset-title">
+        <AccessHeading id="reset-title" title="Criar nova senha">Escolha a nova senha de <strong className="text-foreground">{request.email}</strong>.</AccessHeading>
+        <form noValidate className="flex flex-col gap-5" aria-labelledby="reset-title" onSubmit={submit}>
+          <NewPasswordFields value={draft} disabled={busy} problems={problems} onChange={(value) => { setDraft(value); setProblems({}); }} />
+          {failure && <Banner tone="danger">{failure}</Banner>}
+          <AccessActions onBack={onBack} backLabel="Voltar ao código" backDisabled={busy}>
+            <Button type="submit" size="lg" loading={busy}>Salvar nova senha</Button>
+          </AccessActions>
+        </form>
+      </AccessCard>
+    </AccessPage>
+  );
+}
+
+/** Nova senha pelo link do e-mail de recuperação (`/reset-password/:token`). */
+export function ResetPasswordPage() {
+  const { token = '' } = useParams();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [draft, setDraft] = useState<NewPassword>({ password: '', confirm: '' });
+  const [problems, setProblems] = useState<Partial<NewPassword>>({});
+  const [failure, setFailure] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    const found = checkNewPassword(draft);
+    if (found) { setProblems(found); return; }
+    setBusy(true); setProblems({}); setFailure('');
+    try {
+      await api.post('/auth/reset-password', { token, password: draft.password });
+      toast.success('Senha redefinida. Entre com a nova senha.');
+      navigate('/login');
+    } catch (error) {
+      if (error instanceof ApiError && error.fieldErrors.password) setProblems({ password: error.fieldErrors.password });
+      else setFailure(errorMessage(error));
+    } finally { setBusy(false); }
+  };
+  return (
+    <AccessPage brand="login" aside={loginAside}>
+      <AccessCard labelledBy="reset-title">
+        <AccessHeading id="reset-title" title="Criar nova senha">Depois de salvar, você entra com a senha nova em qualquer aparelho.</AccessHeading>
+        <form noValidate className="flex flex-col gap-5" aria-labelledby="reset-title" onSubmit={submit}>
+          <NewPasswordFields value={draft} disabled={busy} problems={problems} onChange={(value) => { setDraft(value); setProblems({}); }} />
+          {failure && <Banner tone="danger">{failure}</Banner>}
+          <Button type="submit" size="lg" block loading={busy}>Salvar senha</Button>
+        </form>
+        <Button variant="link" asChild className="self-center"><Link to="/forgot-password">Pedir um novo código</Link></Button>
+      </AccessCard>
+    </AccessPage>
+  );
+}

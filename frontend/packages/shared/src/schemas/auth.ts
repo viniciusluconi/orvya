@@ -3,14 +3,11 @@ import { email } from './common';
 import { UFS } from '../enums';
 import { oabNumberSchema } from './lawsuit-search';
 
-
 export const loginSchema = z.object({
   email,
   password: z.string().min(1, 'Informe a senha'),
   remember: z.boolean().default(false),
 });
-export type LoginInput = z.infer<typeof loginSchema>;
-
 
 /** DDDs em uso no Brasil seguidos do nono dígito (o mesmo padrão de App\Core\Support\Phone no backend). */
 export const MOBILE_PHONE_PATTERN = /^(1[1-9]|2[12478]|3[1-578]|4[1-9]|5[1345]|6[1-9]|7[134579]|8[1-9]|9[1-9])9\d{8}$/;
@@ -27,22 +24,7 @@ export const mobilePhoneSchema = z
   .transform(mobilePhoneDigits)
   .pipe(z.string().regex(MOBILE_PHONE_PATTERN, 'Informe um celular válido com DDD, como (45) 99999-9999.'));
 
-export const forgotPasswordSchema = z.object({ email });
 export type PasswordResetChallenge = { token: string; expiresAt: string; resendAt: string };
-export const resetPasswordSchema = z.object({ token: z.string().min(10), password: z.string().min(6, 'A senha deve ter pelo menos 6 caracteres.') });
-/** Recuperação pela tela: token do pedido (forgot-password) e código do e-mail. */
-export const resetPasswordCodeSchema = z.object({
-  token: z.string().min(32).max(128),
-  code: z.string().regex(/^\d{6}$/, 'Informe o código de seis dígitos.'),
-  password: z.string().min(6, 'A senha deve ter pelo menos 6 caracteres.'),
-});
-/** Celular da conta em Meu perfil (`PUT /auth/phone`). */
-export const phoneUpdateSchema = z.object({ phone: mobilePhoneSchema });
-export const acceptInviteSchema = z.object({
-  token: z.string().min(10),
-  name: z.string().trim().min(2, 'Informe seu nome.'),
-  password: z.string().min(6, 'A senha deve ter pelo menos 6 caracteres.'),
-});
 export const changePasswordSchema = z
   .object({
     currentPassword: z.string().min(1, 'Informe a senha atual'),
@@ -50,7 +32,6 @@ export const changePasswordSchema = z
     confirm: z.string(),
   })
   .refine((v) => v.newPassword === v.confirm, { path: ['confirm'], message: 'As senhas não conferem.' });
-export const switchTenantSchema = z.object({ tenantId: z.string().min(1) });
 export const SIGNUP_SOURCE_LABELS = {
   GOOGLE: 'Pesquisa no Google',
   INSTAGRAM: 'Instagram',
@@ -64,48 +45,30 @@ export const SIGNUP_SOURCE_LABELS = {
   OTHER: 'Outros',
 } as const;
 export type SignupSource = keyof typeof SIGNUP_SOURCE_LABELS;
-export const signupAttributionSchema = z.object({
-  sources: z.array(z.enum(Object.keys(SIGNUP_SOURCE_LABELS) as [SignupSource, ...SignupSource[]]))
-    .min(1, 'Selecione ao menos uma opção.').max(10)
-    .transform((sources) => [...new Set(sources)]),
-  other: z.string().trim().max(300, 'Use até 300 caracteres.').default(''),
-}).refine((v) => !v.sources.includes('OTHER') || v.other.length >= 2, { path: ['other'], message: 'Conte como conheceu o Orvya.' });
-export const signupDetailsSchema = z.object({
-  officeName: z.string().trim().max(120).optional(),
-  name: z.string().trim().min(2, 'Informe seu nome.').max(120),
-  email,
-  phone: mobilePhoneSchema,
-  password: z.string().min(6, 'A senha deve ter pelo menos 6 caracteres.').max(200),
-});
-export const signupSchema = signupDetailsSchema.extend({ attribution: signupAttributionSchema.optional() });
-export type SignupInput = z.infer<typeof signupSchema>;
-export const signupChallengeSchema = z.object({ token: z.string().min(32).max(128) });
-export const signupVerifySchema = signupChallengeSchema.extend({ code: z.string().regex(/^\d{6}$/, 'Informe o código de seis dígitos.') });
-export const signupResendSchema = signupChallengeSchema.extend({ email: email.optional(), phone: mobilePhoneSchema.optional() });
+/**
+ * "Qual é o tamanho da sua carteira de processos?", no cadastro (desde 29/11/2026): a faixa ajuda a entender o escritório e
+ * aparece no Super Admin. As faixas acompanham os limites de processos monitorados dos planos.
+ */
+export const SIGNUP_PROCESS_VOLUME_LABELS = {
+  UP_TO_50: 'Até 50 processos',
+  FROM_51_TO_150: 'De 51 a 150 processos',
+  FROM_151_TO_400: 'De 151 a 400 processos',
+  FROM_401_TO_1500: 'De 401 a 1.500 processos',
+  OVER_1500: 'Mais de 1.500 processos',
+  ADVISORY: 'Só faço consultoria, sem processos',
+  STUDENT: 'Ainda estou na faculdade de Direito',
+  OUTSIDE_LAW: 'Não trabalho com Direito',
+} as const;
+export type SignupProcessVolume = keyof typeof SIGNUP_PROCESS_VOLUME_LABELS;
+/** Objetivo escolhido na configuração inicial (`/boas-vindas`, `PUT /me/signup-goal`): decide o atalho do fim. */
+export const SIGNUP_GOAL_LABELS = {
+  PUBLICATIONS: 'Receber as publicações',
+  MATTERS: 'Controlar processos e prazos',
+  FINANCIAL: 'Organizar o financeiro',
+  TASKS: 'Coordenar as tarefas da equipe',
+} as const;
+export type SignupGoal = keyof typeof SIGNUP_GOAL_LABELS;
 export const welcomeOabSchema = z.object({
   oabNumber: oabNumberSchema,
   oabUf: z.enum(UFS, { error: 'Selecione o estado.' }),
 });
-
-/** Login com Google: início dos fluxos públicos (`GET /auth/google/start`). */
-export const googleStartSchema = z.object({
-  purpose: z.enum(['LOGIN', 'SIGNUP', 'INVITE']).default('LOGIN'),
-  next: z.string().max(512).optional(),
-  remember: z.string().max(5).optional(),
-  invite: z.string().max(200).optional(),
-});
-/** Conectar/desconectar a conta Google em Meu perfil exige a senha atual. */
-export const googlePasswordSchema = z.object({ password: z.string().min(1, 'Informe sua senha atual.').max(200) });
-/** Popup/One Tap do Google Identity Services: estado vinculado ao navegador e credencial assinada. */
-export const googleIdentityStartSchema = z.object({
-  next: z.string().max(512).optional(),
-  remember: z.boolean().default(false),
-});
-export const googleIdentityCredentialSchema = z.object({ credential: z.string().min(1).max(16384) });
-export const googleSignupDetailsSchema = z.object({
-  officeName: z.string().trim().max(120).optional(),
-  name: z.string().trim().min(2, 'Informe seu nome.').max(120),
-  phone: mobilePhoneSchema,
-});
-
-export const googleSignupSchema = googleSignupDetailsSchema.extend({ attribution: signupAttributionSchema.optional() });

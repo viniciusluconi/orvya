@@ -40,7 +40,6 @@ use App\Modules\Plans\CommercialOffer;
 use App\Modules\Subscription\BillingUtil;
 use App\Modules\Support\Outreach\OutreachService;
 use App\Modules\Support\Outreach\OutreachSettings;
-use App\Modules\Support\Site\SiteChatSettings;
 use App\Modules\Tenants\PlanLimitsService;
 use App\Modules\Tenants\TenantProvisioningService;
 use App\Modules\Tenants\TenantsService;
@@ -168,8 +167,8 @@ class AuthService
             'notificationPrefs' => [
                 'dailyDigest' => 'BUSINESS_DAYS',
                 'dailyReport' => 'BUSINESS_DAYS',
-                'email' => ['tasks' => true, 'deadlines' => true, 'hearings' => true, 'events' => true, 'publications' => true, 'movements' => false, 'financial' => true, 'comments' => true],
-                'inApp' => ['tasks' => true, 'deadlines' => true, 'hearings' => true, 'events' => true, 'publications' => true, 'movements' => true, 'financial' => true, 'comments' => true],
+                'email' => ['tasks' => true, 'deadlines' => true, 'hearings' => true, 'events' => true, 'publications' => true, 'movements' => false, 'financial' => true],
+                'inApp' => ['tasks' => true, 'deadlines' => true, 'hearings' => true, 'events' => true, 'publications' => true, 'movements' => true, 'financial' => true],
             ],
             'widgetsConfig' => ['showActivitiesWidget' => true, 'showLawsuitsWidget' => true, 'showNumbersWidget' => true, 'showRemindersWidget' => true, 'showLawsuitDetailsAtOpen' => true],
         ];
@@ -425,12 +424,6 @@ class AuthService
         // elas ligadas e o canal pronto; uma API anterior não envia a chave e nada aparece.
         if ($user->platformRole === 'NONE' && ($session?->kind ?? 'APP') === 'APP' && app(OutreachSettings::class)->active()) {
             $features['whatsappNotices'] = true;
-        }
-        // Chat de suporte dentro do app (o ícone no canto, docs/modulos/atendimento-whatsapp.md): para a própria pessoa,
-        // sem impersonação, com o chat do site e a chave `app` ligados nos ajustes do Atendimento. A equipe da plataforma
-        // o vê só no próprio escritório, como prévia: o painel abre, mas nada é enviado (`preview` no status do chat).
-        if (($user->platformRole === 'NONE' || $office) && ($session?->kind ?? 'APP') === 'APP' && ! $session?->impersonatedBy && app(SiteChatSettings::class)->appEnabled()) {
-            $features['supportChat'] = true;
         }
         $isPrimary = $install?->firstSuperAdminId === $user->id;
         $preferences = $user->preferences ? PreferenceView::forContext($user->preferences, ! $restricted) : null;
@@ -871,6 +864,7 @@ class AuthService
             'passwordChangedAt' => Js::isoFromMs(Js::now()),
             'signupSources' => $sources,
             'signupSourceOther' => isset($input['attribution']) && in_array('OTHER', $sources, true) ? $input['attribution']['other'] : null,
+            'signupProcessVolume' => $input['processVolume'] ?? null,
         ];
 
         return $this->beginOfficeSignup([

@@ -119,6 +119,30 @@ class Auth
         ])->refine(static fn ($v) => ! in_array('OTHER', $v['sources'], true) || Js::length($v['other']) >= 2, ['path' => ['other'], 'message' => 'Conte como conheceu o Orvya.']);
     }
 
+    /** "Qual é o tamanho da sua carteira de processos?", no cadastro (packages/shared, SIGNUP_PROCESS_VOLUME_LABELS). */
+    public const SIGNUP_PROCESS_VOLUMES = ['UP_TO_50', 'FROM_51_TO_150', 'FROM_151_TO_400', 'FROM_401_TO_1500', 'OVER_1500', 'ADVISORY', 'STUDENT', 'OUTSIDE_LAW'];
+
+    public const SIGNUP_PROCESS_VOLUME_LABELS = [
+        'UP_TO_50' => 'Até 50 processos', 'FROM_51_TO_150' => 'De 51 a 150 processos', 'FROM_151_TO_400' => 'De 151 a 400 processos',
+        'FROM_401_TO_1500' => 'De 401 a 1.500 processos', 'OVER_1500' => 'Mais de 1.500 processos', 'ADVISORY' => 'Só faço consultoria, sem processos',
+        'STUDENT' => 'Ainda estou na faculdade de Direito', 'OUTSIDE_LAW' => 'Não trabalho com Direito',
+    ];
+
+    /** Objetivo escolhido na configuração inicial (packages/shared, SIGNUP_GOAL_LABELS). */
+    public const SIGNUP_GOALS = ['PUBLICATIONS', 'MATTERS', 'FINANCIAL', 'TASKS'];
+
+    /** Resposta opcional: o cadastro de uma tela antiga, sem a pergunta, continua aceito. */
+    public static function signupProcessVolume(): Schema
+    {
+        return Z::enum(self::SIGNUP_PROCESS_VOLUMES, 'Escolha uma das opções.')->optional();
+    }
+
+    /** `PUT /me/signup-goal`. */
+    public static function signupGoal(): Schema
+    {
+        return Z::object(['goal' => Z::enum(self::SIGNUP_GOALS, 'Escolha um dos objetivos.')]);
+    }
+
     public static function signupDetails(): Schema
     {
         return Z::object([
@@ -138,7 +162,7 @@ class Auth
 
     public static function signup(): Schema
     {
-        return self::signupDetails()->extend(['attribution' => self::signupAttribution()->optional(), 'origin' => self::signupOrigin()]);
+        return self::signupDetails()->extend(['attribution' => self::signupAttribution()->optional(), 'origin' => self::signupOrigin(), 'processVolume' => self::signupProcessVolume()]);
     }
 
     public static function signupChallenge(): Schema
@@ -228,6 +252,6 @@ class Auth
 
     public static function googleSignup(): Schema
     {
-        return self::googleSignupDetails()->extend(['attribution' => self::signupAttribution()->optional(), 'origin' => self::signupOrigin()]);
+        return self::googleSignupDetails()->extend(['attribution' => self::signupAttribution()->optional(), 'origin' => self::signupOrigin(), 'processVolume' => self::signupProcessVolume()]);
     }
 }

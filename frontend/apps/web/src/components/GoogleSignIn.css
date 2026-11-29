@@ -1,4 +1,9 @@
-/* Botão Material com as cores de marca do Google e a borda do Orvya. */
+/*
+ * Botão próprio do Google (fluxos por redirecionamento, como o convite) nas medidas das diretrizes de marca do Google:
+ * fundo branco, borda de 1 px no cinza do Google (#747775; o Grafite da paleta é o mesmo tom), cantos de 4 px, 40 px de
+ * altura, 12 px à esquerda, 10 px entre o G e o texto, texto #1F1F1F em Google Sans/Roboto 500 de 14 px, centralizado
+ * como no botão renderizado pelo Google com o logotipo à esquerda. No login e no cadastro vai o botão do próprio Google.
+ */
 .gsi-material-button {
   --gsi-background: var(--identity-primary-foreground);
   --gsi-foreground: var(--identity-partner-google-text);
@@ -12,13 +17,12 @@
   min-width: min-content;
   height: 40px;
   overflow: hidden;
-  border: 1px solid var(--identity-line);
-  /* Formato retangular oficial do Google, ao lado dos botões retos da identidade Orvya. */
-  border-radius: 6px;
+  border: 1px solid var(--identity-graphite);
+  border-radius: 4px;
   padding: 0 12px;
   background: var(--gsi-background);
   color: var(--gsi-foreground);
-  font-family: var(--font-sans);
+  font-family: 'Google Sans', Roboto, Arial, sans-serif;
   font-size: 14px;
   letter-spacing: 0.25px;
   text-align: center;
@@ -52,6 +56,8 @@
   flex: 1;
   overflow: hidden;
   font-weight: 500;
+  line-height: 20px;
+  text-align: center;
   text-overflow: ellipsis;
 }
 

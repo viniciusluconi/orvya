@@ -19,6 +19,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property \Illuminate\Support\Carbon|null $phoneVerifiedAt
  * @property array $signupSources
  * @property string|null $signupSourceOther
+ * @property string|null $signupProcessVolume
+ * @property string|null $signupGoal
  * @property bool $welcomeOabPending
  * @property string|null $photoKey
  * @property string $passwordHash
@@ -97,33 +99,8 @@ class User extends Model
         return $this->hasMany(PushDevice::class, 'userId', 'id');
     }
 
-    public function loginChallenges(): HasMany
-    {
-        return $this->hasMany(LoginChallenge::class, 'userId', 'id');
-    }
-
     public function preferences(): HasOne
     {
         return $this->hasOne(UserPreference::class, 'userId', 'id');
-    }
-
-    public function moduleReviews(): HasMany
-    {
-        return $this->hasMany(ModuleReview::class, 'requestedById', 'id');
-    }
-
-    public function adminTasks(): HasMany
-    {
-        return $this->hasMany(AdminTask::class, 'requestedById', 'id');
-    }
-
-    public function appReleases(): HasMany
-    {
-        return $this->hasMany(AppRelease::class, 'requestedById', 'id');
-    }
-
-    public function noticeDismissals(): HasMany
-    {
-        return $this->hasMany(PlatformNoticeDismissal::class, 'userId', 'id');
     }
 }

@@ -7,8 +7,22 @@ import { useRefreshMe } from '@/lib/auth';
 import { GOOGLE_IDENTITY_LOGIN_URI, clearGoogleSignedOut, googleAutoSelectEnabled, loadGoogleIdentityServices, type GoogleCredentialResponse } from '@/lib/googleIdentity';
 import { googleErrorMessage } from './GoogleSignIn';
 
-/** Botão renderizado pelo Google; o callback entrega o JWT à API antes de abrir uma sessão. */
-export function GoogleIdentityButton({ next, remember = false }: { next?: string | null; remember?: boolean }) {
+/**
+ * Entrar com o Google no login: o botão renderizado pelo Google ("Continuar com o Google") e o One Tap, configurados como
+ * no configurador do Google Identity Services: popup, seleção automática da credencial quando possível (fora das 24 h
+ * seguintes a um logout voluntário e depois de uma recusa), o One Tap some se a pessoa clicar ou tocar fora dele, e a UX
+ * atualizada do One Tap nos navegadores com ITP (Safari, Firefox e Chrome no iOS). O callback entrega o JWT à API antes de
+ * abrir a sessão; o `login_uri` só valeria no modo de redirecionamento.
+ */
+export function GoogleIdentityButton({ next, remember = false, signup = false }: {
+  next?: string | null;
+  remember?: boolean;
+  /**
+   * No cadastro: o mesmo botão, sem One Tap. Quem ainda não tem conta segue para o cadastro pelo Google
+   * (`/signup?google=1`), sem o aviso de "conta não encontrada", que só faz sentido para quem tentou entrar.
+   */
+  signup?: boolean;
+}) {
   const navigate = useNavigate();
   const refresh = useRefreshMe();
   const target = useRef<HTMLDivElement>(null);
@@ -24,6 +38,8 @@ export function GoogleIdentityButton({ next, remember = false }: { next?: string
     staleTime: 8 * 60_000, gcTime: 0, retry: false,
     refetchOnWindowFocus: false, refetchOnReconnect: false, refetchInterval: busy ? false : 8 * 60_000,
   });
+  const signupRef = useRef(signup);
+  signupRef.current = signup;
   const actions = useRef({ navigate, refresh, refetch: challenge.refetch });
   actions.current = { navigate, refresh, refetch: challenge.refetch };
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -46,7 +62,7 @@ export function GoogleIdentityButton({ next, remember = false }: { next?: string
         if (code) throw new Error(googleErrorMessage(code));
         clearGoogleSignedOut();
         await actions.current.refresh();
-        if (active) actions.current.navigate(redirectTo, { replace: true });
+        if (active) actions.current.navigate(signupRef.current ? redirectTo.replace(/([?&])aviso=sem-conta(&|$)/, (_, lead: string, tail: string) => (tail ? lead : '')) : redirectTo, { replace: true });
       } catch (cause) {
         if (!active) return;
         setError(cause instanceof Error ? cause.message : googleErrorMessage('falhou'));
@@ -60,7 +76,7 @@ export function GoogleIdentityButton({ next, remember = false }: { next?: string
     };
     id.initialize({
       client_id: state.clientId, nonce: state.nonce, context: 'signin', ux_mode: 'popup',
-      login_uri: GOOGLE_IDENTITY_LOGIN_URI, auto_select: !failed && googleAutoSelectEnabled(), itp_support: true,
+      login_uri: GOOGLE_IDENTITY_LOGIN_URI, auto_select: !failed && googleAutoSelectEnabled(), cancel_on_tap_outside: true, itp_support: true,
       callback: response => { void receive(response); },
     });
     let width = 0;
@@ -69,12 +85,13 @@ export function GoogleIdentityButton({ next, remember = false }: { next?: string
       if (!measured || measured === width) return;
       width = measured;
       element.replaceChildren();
-      id.renderButton(element, { type: 'standard', shape: 'rectangular', theme: 'outline', text: 'signin_with', size: 'large', locale: 'pt-BR', logo_alignment: 'left', width });
+      id.renderButton(element, { type: 'standard', shape: 'rectangular', theme: 'outline', text: 'continue_with', size: 'large', locale: 'pt-BR', logo_alignment: 'left', width });
     };
     render();
     const observer = new ResizeObserver(render);
     observer.observe(element);
-    if (!failed && googleAutoSelectEnabled()) id.prompt();
+    // One Tap ligado no login: aparece ao abrir a tela; depois de uma recusa, só pelo botão, sem repetir sozinho.
+    if (!failed && !signupRef.current) id.prompt();
     return () => { active = false; observer.disconnect(); id.cancel(); element.replaceChildren(); };
   }, [sdk.data, challenge.data, failed]);
 
@@ -84,8 +101,8 @@ export function GoogleIdentityButton({ next, remember = false }: { next?: string
     <div className="flex w-full flex-col gap-2" aria-busy={busy || (!ready && !loadError)}>
       {ready && <>
         {/* O SDK já carregou antes de montar estes elementos; a inicialização explícita também cobre navegação SPA. */}
-        <div id="g_id_onload" data-client_id={challenge.data!.clientId} data-context="signin" data-ux_mode="popup" data-login_uri={GOOGLE_IDENTITY_LOGIN_URI} data-auto_select={!failed && googleAutoSelectEnabled() ? 'true' : 'false'} data-itp_support="true" data-auto_prompt="false" data-nonce={challenge.data!.nonce} />
-        <div ref={target} className={`g_id_signin w-full ${busy ? 'pointer-events-none opacity-50' : ''}`} data-type="standard" data-shape="rectangular" data-theme="outline" data-text="signin_with" data-size="large" data-locale="pt-BR" data-logo_alignment="left" />
+        <div id="g_id_onload" data-client_id={challenge.data!.clientId} data-context="signin" data-ux_mode="popup" data-login_uri={GOOGLE_IDENTITY_LOGIN_URI} data-auto_select={!failed && googleAutoSelectEnabled() ? 'true' : 'false'} data-cancel_on_tap_outside="true" data-itp_support="true" data-auto_prompt="false" data-nonce={challenge.data!.nonce} />
+        <div ref={target} className={`g_id_signin w-full ${busy ? 'pointer-events-none opacity-50' : ''}`} data-type="standard" data-shape="rectangular" data-theme="outline" data-text="continue_with" data-size="large" data-locale="pt-BR" data-logo_alignment="left" />
       </>}
       {!ready && !loadError && <Spinner compact label="Carregando Google…" />}
       {loadError ? <ErrorState title="Não foi possível carregar o login com Google." description={error || loadError.message}

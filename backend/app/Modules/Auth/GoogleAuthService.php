@@ -585,6 +585,7 @@ class GoogleAuthService
             'passwordHash' => $passwordHash,
             'signupSources' => $sources,
             'signupSourceOther' => isset($input['attribution']) && in_array('OTHER', $sources, true) ? $input['attribution']['other'] : null,
+            'signupProcessVolume' => $input['processVolume'] ?? null,
             'googleSub' => $p['sub'],
             'googleEmail' => $p['email'],
             'googleLinkedAt' => Carbon::now(),

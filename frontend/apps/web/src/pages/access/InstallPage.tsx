@@ -2,10 +2,10 @@ import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Banner, Button, Checkbox, Field, FormRow, MaskedInput, Modal, PageTitle, PasswordInput, ProgressBar, RadioGroup, Select, TextInput, useToast, type ToastId } from '@orvya/ui';
+import { Banner, Button, Checkbox, Field, FormRow, MaskedInput, Modal, PasswordInput, RadioGroup, Select, TextInput, useToast, type ToastId } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
-import { publicStyles as s, PublicLayout } from '@/layouts/PublicLayout';
+import { AccessActions, AccessCard, AccessHeading, AccessPage } from './AccessFrame';
 
 // Wizard de instalação (doc 05 §2.2): nada é persistido até "Concluir instalação".
 interface InstallData {
@@ -132,20 +132,19 @@ export default function InstallPage() {
       toast.error(errorMessage(e), { id });
     } finally { setAsaasBusy(false); }
   });
-  const progress = Math.round(((step + 1) / STEPS.length) * 100);
   const smtpTestButton = <Button variant="outline" loading={smtpBusy} onClick={smtpTest}>Enviar e-mail de teste</Button>;
 
   return (
-    <PublicLayout wide>
+    <AccessPage brand="static" size="xwide">
+      <AccessCard progress={{ step: step + 1, total: STEPS.length, label: 'Passos da instalação' }} labelledBy="install-title">
       <div className="flex flex-col gap-2">
-        <ProgressBar value={progress} label="Passos da instalação" valueText={`Etapa ${step + 1} de ${STEPS.length}: ${STEPS[step]}`} />
-        <p role="status" className="m-0 text-sm text-muted-foreground">Etapa {step + 1} de {STEPS.length}: {STEPS[step]}</p>
+        <p role="status" className="m-0 text-xs font-medium text-muted-foreground">Etapa {step + 1} de {STEPS.length}: {STEPS[step]}</p>
+        <AccessHeading id="install-title" title={['Instalação do Orvya', 'Super Admin principal', 'Primeiro escritório', 'Vínculo', 'Configurações básicas', 'Revisão'][step]} />
       </div>
-      <PageTitle display data-slot="install-step-title" className="text-center">{['Instalação do Orvya', 'Super Admin principal', 'Primeiro escritório', 'Vínculo', 'Configurações básicas', 'Revisão'][step]}</PageTitle>
 
       {step === 0 && (
         <>
-          <p className={s.text}>Informe o token de instalação exibido no log do container da API.</p>
+          <p className="access-lead">Informe o token de instalação exibido no log do container da API.</p>
           <Field htmlFor="token" label="Token de instalação" required error={err('token')}>
             <TextInput id="token" type="password" value={token} onChange={(e) => setToken(e.target.value)} />
           </Field>
@@ -206,7 +205,7 @@ export default function InstallPage() {
           <Field htmlFor="s-url" label="URL do app" required error={err('appUrl')}>
             <TextInput id="s-url" value={d.settings.appUrl} onChange={(e) => set('settings', { appUrl: e.target.value })} />
           </Field>
-          <h2 className="mt-2 mb-0 font-heading text-lg">E-mail (SMTP)</h2>
+          <h2 className="mt-2 mb-0 text-lg">E-mail (SMTP)</h2>
           {ctx?.smtpFromEnv ? (
             <Banner tone="info" action={smtpTestButton}>
               Definido por variável de ambiente: <strong>{ctx.smtpFromEnv.host}:{ctx.smtpFromEnv.port}</strong> ({ctx.smtpFromEnv.fromEmail}).
@@ -250,7 +249,7 @@ export default function InstallPage() {
               )}
             </>
           )}
-          <h2 className="mt-2 mb-0 font-heading text-lg">Cobrança da plataforma — Asaas (opcional)</h2>
+          <h2 className="mt-2 mb-0 text-lg">Cobrança da plataforma — Asaas (opcional)</h2>
           <RadioGroup
             ariaLabel="Cobrança da plataforma — Asaas"
             value={d.settings.asaas.environment}
@@ -290,19 +289,17 @@ export default function InstallPage() {
         </div>
       )}
 
-      <div className="mt-2 flex flex-wrap justify-between gap-4">
-        <Button variant="outline" disabled={step === 0 || busy} onClick={() => setStep((x) => x - 1)}>
-          Voltar
-        </Button>
+      <AccessActions onBack={step > 0 ? () => setStep((x) => x - 1) : undefined} backDisabled={busy}>
         {step < 5 ? (
-          <Button loading={busy} onClick={next}>Continuar</Button>
+          <Button size="lg" loading={busy} onClick={next}>Continuar</Button>
         ) : (
-          <Button loading={busy} onClick={complete}>Concluir instalação</Button>
+          <Button size="lg" loading={busy} onClick={complete}>Concluir instalação</Button>
         )}
-      </div>
+      </AccessActions>
       <Modal open={!!smtpError} onClose={() => setSmtpError(null)} title="Falha no teste de SMTP" size="medium" footer={<Button onClick={() => setSmtpError(null)}>Entendi</Button>}>
         <p className="m-0 text-sm [overflow-wrap:anywhere]">{smtpError}</p>
       </Modal>
-    </PublicLayout>
+      </AccessCard>
+    </AccessPage>
   );
 }

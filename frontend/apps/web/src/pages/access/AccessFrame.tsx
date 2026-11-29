@@ -1,0 +1,218 @@
+import { useEffect, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { Link } from 'react-router-dom';
+import { Button, Logo, Spinner } from '@orvya/ui';
+import { Check, ChevronRight } from '@orvya/ui/icons';
+import { cn } from '@orvya/ui/lib/utils';
+import { siteUrl } from '@/lib/siteLinks';
+import './access.css';
+
+/**
+ * Página de acesso: fundo cinza claro, a coluna central com o cartão e, abaixo dele, a frase de apoio (`aside`) e o
+ * rodapé com os direitos e os atalhos de ajuda. `brand` mostra a marca acima do cartão (nas telas de etapas); no login
+ * ela fica dentro do cartão.
+ */
+export function AccessPage({ children, aside, size = 'base', brand }: {
+  children: ReactNode;
+  aside?: ReactNode;
+  size?: 'base' | 'wide' | 'xwide';
+  brand?: 'login' | 'app' | 'static';
+}) {
+  return (
+    <div className="access-page">
+      <a className="skip-link" href="#conteudo">Pular para o conteúdo</a>
+      <main id="conteudo" tabIndex={-1} className="access-main">
+        <div className="access-column" data-size={size}>
+          {brand && <AccessBrand to={brand} />}
+          {children}
+          {aside && <p className="access-aside">{aside}</p>}
+        </div>
+      </main>
+      <AccessFooter />
+    </div>
+  );
+}
+
+/** Marca acima do cartão: leva ao login (telas públicas), ao app (configuração inicial) ou não leva a lugar nenhum. */
+export function AccessBrand({ to }: { to: 'login' | 'app' | 'static' }) {
+  const logo = <Logo width={168} />;
+  return (
+    <div className="access-brand">
+      {to === 'static' ? <span>{logo}</span> : <Link to={to === 'login' ? '/login' : '/app/workspace'} aria-label={to === 'login' ? 'Orvya, ir para o login' : 'Orvya, ir para a Área de trabalho'}>{logo}</Link>}
+    </div>
+  );
+}
+
+export function AccessFooter() {
+  return (
+    <footer className="access-footer">
+      <span>© {new Date().getFullYear()} Orvya</span>
+      <a href={siteUrl('/ajuda')} target="_blank" rel="noreferrer">Central de ajuda</a>
+      <a href={siteUrl()} target="_blank" rel="noreferrer">orvya.net</a>
+    </footer>
+  );
+}
+
+/**
+ * Cartão branco das telas de acesso. `progress` põe a barra de andamento no topo (as etapas do cadastro e da senha), com o
+ * texto lido pelos leitores de tela ("Etapa 2 de 5").
+ */
+export function AccessCard({ children, progress, className, labelledBy }: {
+  children: ReactNode;
+  progress?: { step: number; total: number; label?: string };
+  className?: string;
+  labelledBy?: string;
+}) {
+  return (
+    <section className={cn('access-card', className)} aria-labelledby={labelledBy}>
+      {progress && <AccessProgress {...progress} />}
+      {children}
+    </section>
+  );
+}
+
+/** Barra de andamento grossa, com o percentual dentro da parte preenchida; o leitor de tela ouve "Etapa 2 de 5 (40%)". */
+function AccessProgress({ step, total, label = 'Andamento' }: { step: number; total: number; label?: string }) {
+  const percent = Math.round(Math.min(1, Math.max(0, step / total)) * 100);
+  return (
+    <div className="access-progress" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-valuetext={`Etapa ${step} de ${total} (${percent}%)`}>
+      <div className="access-progress-fill" style={{ width: `${percent}%` }}><span aria-hidden>{percent}%</span></div>
+    </div>
+  );
+}
+
+/** Logotipo no topo do cartão de login. */
+export function AccessLogo() {
+  return <div className="access-logo"><Logo width={168} /></div>;
+}
+
+/** Título da etapa (h1) e a frase de apoio logo abaixo. */
+export function AccessHeading({ id, title, children, center }: { id?: string; title: ReactNode; children?: ReactNode; center?: boolean }) {
+  return (
+    <header className={cn('flex flex-col gap-2', center && 'items-center text-center')}>
+      <h1 id={id} className="access-title">{title}</h1>
+      {children && <p className="access-lead">{children}</p>}
+    </header>
+  );
+}
+
+/**
+ * "Voltar" em texto à esquerda e a ação principal à direita. O "Voltar" fica num invólucro próprio: um botão `cancel`
+ * como filho direto transformaria os vizinhos em ações de texto (regra dos rodapés de modal em global.css).
+ */
+export function AccessActions({ onBack, backLabel = 'Voltar', backDisabled, children }: {
+  onBack?: () => void;
+  backLabel?: string;
+  backDisabled?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="access-actions">
+      {onBack ? <span className="flex"><Button variant="cancel" className="px-0" disabled={backDisabled} onClick={onBack}>{backLabel}</Button></span> : <span aria-hidden />}
+      {children}
+    </div>
+  );
+}
+
+/** Separador "ou" antes do Google. */
+export function AccessOr() {
+  return <p className="access-or">ou</p>;
+}
+
+/** Respostas de um clique: escolher uma já leva à etapa seguinte. */
+export function ChoiceList<V extends string>({ label, options, value, onPick, disabled }: {
+  label: string;
+  options: readonly { value: V; label: string }[];
+  value?: V | '';
+  onPick: (value: V) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <ul className="access-choices" aria-label={label}>
+      {options.map((option) => (
+        <li key={option.value}>
+          <button type="button" className="access-choice" aria-pressed={value === option.value} disabled={disabled} onClick={() => onPick(option.value)}>
+            <span>{option.label}</span>
+            <ChevronRight size="sm" aria-hidden />
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Sequências como 123456 ou 654321 (ou letras como abcd) deixam a senha fácil de adivinhar. */
+function hasSequence(value: string) {
+  const chars = [...value.toLowerCase()];
+  for (let i = 0; i + 3 < chars.length; i++) {
+    const codes = chars.slice(i, i + 4).map((char) => char.codePointAt(0)!);
+    const step = codes[1] - codes[0];
+    if (Math.abs(step) === 1 && codes.every((code, index) => index === 0 || code - codes[index - 1] === step)) return true;
+  }
+  return false;
+}
+
+const PASSWORD_TIPS = [
+  { key: 'case', label: 'Maiúsculas e minúsculas', met: (v: string) => /\p{Ll}/u.test(v) && /\p{Lu}/u.test(v) },
+  { key: 'digit', label: 'Números', met: (v: string) => /\d/.test(v) },
+  { key: 'symbol', label: 'Símbolos, como !@#$', met: (v: string) => /[^\p{L}\p{N}\s]/u.test(v) },
+  { key: 'sequence', label: 'Nada de 123456', met: (v: string) => v.length >= 4 && !hasSequence(v) },
+] as const;
+
+/**
+ * Dicas de senha forte. A política do Orvya só exige 6 caracteres (dica do campo); os selos ficam verdes conforme a senha
+ * ganha força, sem bloquear o envio.
+ */
+export function PasswordTips({ value }: { value: string }) {
+  return (
+    <div className="access-tips" aria-live="polite">
+      <p>Para deixar a senha mais forte, combine:</p>
+      <ul>
+        {PASSWORD_TIPS.map((tip) => {
+          const met = tip.met(value);
+          return (
+            <li key={tip.key} data-met={met}>
+              <Check size="xs" aria-hidden />
+              {tip.label}
+              <span className="sr-only">{met ? ' (atendido)' : ' (pendente)'}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/** Aguarde de página inteira enquanto o pedido roda (envio do cadastro). */
+export function ProcessingOverlay({ label }: { label: string }) {
+  useEffect(() => {
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = previous; };
+  }, []);
+  return createPortal(
+    <div className="access-overlay">
+      <div className="access-overlay-box"><Spinner label={label} /></div>
+    </div>,
+    document.body,
+  );
+}
+
+/** Etapas da configuração inicial: concluídas com o visto verde, a atual destacada e as próximas em cinza. */
+export function WelcomeSteps({ steps, current }: { steps: readonly string[]; current: number }) {
+  return (
+    <nav className="welcome-steps" aria-label="Etapas da configuração">
+      <ol>
+        {steps.map((label, index) => {
+          const state = index < current ? 'done' : index === current ? 'current' : 'todo';
+          return (
+            <li key={label} data-state={state} aria-current={state === 'current' ? 'step' : undefined}>
+              <span className="welcome-steps-dot" aria-hidden>{state === 'done' && <Check />}</span>
+              <span className="welcome-steps-label">{label}<span className="sr-only">{state === 'done' ? ', concluída' : state === 'current' ? ', etapa atual' : ''}</span></span>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}

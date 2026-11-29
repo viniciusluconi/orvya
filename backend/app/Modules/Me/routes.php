@@ -15,6 +15,7 @@ Route::get('me/preferences', [M::class, 'preferences']);
 Route::put('me/preferences', [M::class, 'updatePreferences']);
 Route::get('me/privacy', [M::class, 'privacy']);
 Route::put('me/privacy', [M::class, 'updatePrivacy']);
+Route::put('me/signup-goal', [M::class, 'signupGoal']);
 Route::get('me/ical-url', [M::class, 'ical']);
 Route::post('me/ical-url/rotate', [M::class, 'rotate']);
 Route::post('me/devices', [M::class, 'registerDevice']);

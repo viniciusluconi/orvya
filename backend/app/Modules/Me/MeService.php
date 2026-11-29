@@ -92,6 +92,21 @@ class MeService
         return $this->privacy();
     }
 
+    /**
+     * Objetivo escolhido na configuração inicial (`/boas-vindas`): o que a pessoa quer resolver primeiro no Orvya. Escolher
+     * de novo troca o anterior; aparece no Super Admin, na ficha da pessoa.
+     */
+    public function setSignupGoal(string $goal): void
+    {
+        $userId = Ctx::userId();
+        $before = User::admin()->where('id', $userId)->value('signupGoal');
+        if ($before === $goal) {
+            return;
+        }
+        User::admin()->where('id', $userId)->update(['signupGoal' => $goal]);
+        $this->audit->log(['action' => 'user.signupGoal.update', 'entity' => 'User', 'entityId' => $userId, 'tenantId' => null, 'before' => ['signupGoal' => $before], 'after' => ['signupGoal' => $goal]]);
+    }
+
     /** @return array{hasPhoto: true} */
     public function setPhoto(?UploadFile $file): array
     {

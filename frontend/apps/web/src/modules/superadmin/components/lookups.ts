@@ -15,6 +15,3 @@ export async function loadUsers(q: string): Promise<AcOption[]> {
   const r = await api.get<AdminPage<{ id: string; name: string; email: string }>>('/superadmin/options/users', { q: q.trim() });
   return r.data.map((u) => ({ id: u.id, label: u.name, sublabel: u.email }));
 }
-
-/** Remove chaves auxiliares (rótulos de autocomplete) antes de enviar à API. */
-export const withoutLabels = (v: Record<string, string>) => Object.fromEntries(Object.entries(v).filter(([k, x]) => !k.endsWith('Label') && x !== '' && x !== undefined));

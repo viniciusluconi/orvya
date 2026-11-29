@@ -3,10 +3,10 @@ export const GOOGLE_IDENTITY_LOGIN_URI = 'https://app.orvya.net/api/v1/auth/goog
 export interface GoogleIdentityServices {
   initialize(options: {
     client_id: string; nonce: string; context: 'signin'; ux_mode: 'popup'; login_uri: string;
-    auto_select: boolean; itp_support: boolean; callback: (response: GoogleCredentialResponse) => void;
+    auto_select: boolean; cancel_on_tap_outside: boolean; itp_support: boolean; callback: (response: GoogleCredentialResponse) => void;
   }): void;
   renderButton(element: HTMLElement, options: {
-    type: 'standard'; shape: 'rectangular'; theme: 'outline'; text: 'signin_with';
+    type: 'standard'; shape: 'rectangular'; theme: 'outline'; text: 'continue_with';
     size: 'large'; locale: 'pt-BR'; logo_alignment: 'left'; width: number;
   }): void;
   prompt(): void;
@@ -53,7 +53,10 @@ export function googleAutoSelectEnabled() {
   catch { return false; }
 }
 
-/** Evita que o One Tap entre novamente logo após um logout voluntário, inclusive em outra aba. */
+/**
+ * Depois de um logout voluntário (inclusive em outra aba), o One Tap continua aparecendo, mas sem entrar sozinho: o
+ * `disableAutoSelect` grava o estado nos cookies do Google, como ele recomenda para evitar o ciclo de sair e entrar.
+ */
 export function disableGoogleAutoSelect() {
   try { window.google?.accounts?.id?.disableAutoSelect(); } catch { /* O logout da API já foi concluído. */ }
   try { localStorage.setItem(SIGNED_OUT, String(Date.now())); } catch { /* Armazenamento indisponível. */ }
