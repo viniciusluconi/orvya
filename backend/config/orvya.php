@@ -75,6 +75,19 @@ return [
     'google' => [
         'client_id' => env('GOOGLE_CLIENT_ID') ?: null,
         'client_secret' => env('GOOGLE_CLIENT_SECRET') ?: null,
+        // Cliente OAuth do tipo iOS (bundle net.orvya.ios): o app fala direto com o Google, com PKCE e sem segredo, e o
+        // servidor só confere o ID token emitido para este cliente. O client ID não é segredo.
+        'ios_client_id' => env('GOOGLE_IOS_CLIENT_ID') ?: '486408974684-e9sipr5kgctj1hc1anlbdkvmkf139m5s.apps.googleusercontent.com',
+    ],
+
+    // Iniciar sessão com a Apple (app do iPhone, bundle net.orvya.ios). A chave do Sign in with Apple (Keys › Sign in with
+    // Apple, App ID primário net.orvya.ios) assina o client secret usado para obter e revogar o refresh token da Apple, como
+    // exige a App Store na desconexão e na exclusão da conta. Sem a chave, o login funciona e a revogação fica desligada.
+    'apple' => [
+        'client_id' => env('APPLE_SIGNIN_CLIENT_ID') ?: 'net.orvya.ios',
+        'team_id' => env('APPLE_SIGNIN_TEAM_ID') ?: 'X23B5MZ5FB',
+        'key_id' => env('APPLE_SIGNIN_KEY_ID') ?: null,
+        'key_p8' => env('APPLE_SIGNIN_KEY_P8') ?: null,
     ],
 
     // WhatsApp da plataforma (Cloud API da Meta), atendido em Super Admin › Atendimento. Em branco, valem as credenciais

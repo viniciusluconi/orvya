@@ -172,18 +172,28 @@ class Auth
             'next' => Z::string()->max(512)->optional(),
             'remember' => Z::string()->max(5)->optional(),
             'invite' => Z::string()->max(200)->optional(),
-            // App do iPhone: o retorno vai para `orvya://auth/google` com um código de uso único (PKCE do próprio app).
-            'app' => Z::enum(['ios'])->optional(),
-            'challenge' => Z::string()->max(128)->optional(),
         ]);
     }
 
-    /** App do iPhone: troca o código de uso único do retorno do Google pela sessão. */
-    public static function googleAppExchange(): Schema
+    /** App do iPhone: ID token emitido pelo Google para o cliente iOS. */
+    public static function googleAppToken(): Schema
+    {
+        return Z::object(['idToken' => Z::string()->min(1)->max(8192)]);
+    }
+
+    /** Iniciar sessão com a Apple (app do iPhone): identity token emitido para o bundle do app. */
+    public static function appleToken(): Schema
+    {
+        return Z::object(['identityToken' => Z::string()->min(1)->max(8192)]);
+    }
+
+    /** Conectar o ID Apple em Meu perfil: identity token, authorization code (revogação) e a senha atual. */
+    public static function appleLink(): Schema
     {
         return Z::object([
-            'code' => Z::string()->min(1)->max(128),
-            'verifier' => Z::string()->min(43)->max(128),
+            'identityToken' => Z::string()->min(1)->max(8192),
+            'authorizationCode' => Z::string()->max(2048)->optional(),
+            'password' => Z::string()->min(1, 'Informe sua senha atual.')->max(200),
         ]);
     }
 

@@ -47,16 +47,21 @@ class GoogleAuthService
 
     private const SIGNUP_MAX_AGE_MS = 30 * 60 * 1000;
 
-    /** Retorno do app do iPhone (esquema próprio registrado no Info.plist). */
-    public const APP_RETURN_URL = 'orvya://auth/google';
+    /** Nonce do app do iPhone guardado no servidor (o app não guarda cookies além da sessão): 10 minutos, uso único. */
+    private const APP_NONCE_PREFIX = 'google:app:nonce:';
 
-    /** Código de uso único entregue ao app: vale 2 minutos e só com o verificador PKCE do app. */
-    private const APP_CODE_PREFIX = 'google:app:code:';
+    private const APP_NONCE_TTL = 600;
 
-    private const APP_CODE_TTL = 120;
-
-    /** O `state` do app leva este prefixo para o erro voltar ao app mesmo sem o cookie do fluxo. */
-    private const APP_STATE_PREFIX = 'app.';
+    /** Mensagens do app do iPhone (as mesmas do botão da web, `GoogleSignIn.tsx`). */
+    private const APP_MESSAGES = [
+        'indisponivel' => 'O login com Google não está disponível no momento.',
+        'sessao-expirada' => 'A tentativa de login com Google expirou. Tente novamente.',
+        'email-nao-verificado' => 'O e-mail da sua conta Google não está verificado.',
+        'vinculo-necessario' => 'Já existe uma conta Orvya com este e-mail. Entre com e-mail e senha e conecte o Google em Meu perfil › Segurança.',
+        'sem-conta' => 'Não há conta Orvya ligada a esta conta Google. Peça um convite ao administrador do seu escritório.',
+        'desativado' => 'Sua conta está desativada. Procure o administrador do escritório.',
+        'falhou' => 'Não foi possível entrar com o Google. Tente novamente.',
+    ];
 
     /** Erros da API que viram códigos do retorno do Google. */
     private const APP_ERROR_CODES = [
@@ -203,12 +208,79 @@ class GoogleAuthService
         }
     }
 
+    /**
+     * App do iPhone (`POST /auth/google/app/start`): o app abre o Google com o cliente iOS (PKCE, sem segredo) e este
+     * nonce, troca o código pelo ID token direto no Google e o envia a `POST /auth/google/app/token`.
+     *
+     * @return array{clientId: string, nonce: string}
+     */
+    public function appStart(Request $req): array
+    {
+        $this->rate->hit('google:app:start:ip:'.$req->ip(), 20, 300);
+        $clientId = (string) config('orvya.google.ios_client_id');
+        if (! $this->google->enabled() || $clientId === '') {
+            throw Errors::rule('GOOGLE_DISABLED', self::APP_MESSAGES['indisponivel']);
+        }
+        $nonce = Crypto::token(24);
+        Redis::connection()->setex(self::APP_NONCE_PREFIX.Crypto::sha256($nonce), self::APP_NONCE_TTL, '1');
+
+        return ['clientId' => $clientId, 'nonce' => $nonce];
+    }
+
+    /**
+     * `POST /auth/google/app/token`: confere assinatura, emissor, audiência (cliente iOS) e o nonce de uso único, e entra
+     * só em conta já ligada ao Google (`googleSub`): o app não cadastra escritório. Abre a sessão com os cookies na resposta.
+     */
+    public function appSignIn(Request $req, string $idToken): array
+    {
+        $this->rate->hit('google:app:verify:ip:'.$req->ip(), 20, 300);
+        try {
+            $clientId = (string) config('orvya.google.ios_client_id');
+            if (! $this->google->enabled() || $clientId === '') {
+                throw new GoogleFlowError('indisponivel');
+            }
+            $nonce = self::claimedNonce($idToken);
+            // Uso único: só quem apaga o nonce segue, mesmo com dois envios simultâneos do mesmo token.
+            if ($nonce === null || (int) Redis::connection()->del(self::APP_NONCE_PREFIX.Crypto::sha256($nonce)) !== 1) {
+                throw new GoogleFlowError('sessao-expirada');
+            }
+            $identity = $this->google->verifyIdToken($idToken, $clientId, $nonce);
+            $user = User::admin()->where('googleSub', $identity['sub'])->first();
+            if (! $user) {
+                $sameEmail = User::admin()->where('email', $identity['email'])->first();
+                throw new GoogleFlowError($sameEmail && ! $this->auth->isUnclaimedInvitee($sameEmail) ? 'vinculo-necessario' : 'sem-conta');
+            }
+            if (! $user->isActive) {
+                throw new GoogleFlowError('desativado');
+            }
+            if ($user->googleEmail !== $identity['email']) {
+                $user->update(['googleEmail' => $identity['email']]);
+            }
+        } catch (GoogleFlowError $e) {
+            $reason = array_key_exists($e->flowCode, self::APP_MESSAGES) ? $e->flowCode : 'falhou';
+            throw new AppError(422, 'GOOGLE_LOGIN_FAILED', self::APP_MESSAGES[$reason], ['reason' => $reason]);
+        }
+
+        // O iPhone mantém a sessão (como "Lembrar de mim"); expiração e revogação seguem no servidor.
+        return $this->auth->startSession($req, $user, true, 'GOOGLE');
+    }
+
+    /** Nonce declarado no token (ainda sem verificar): só serve para achar o nonce guardado; a assinatura vem depois. */
+    private static function claimedNonce(string $idToken): ?string
+    {
+        $parts = explode('.', $idToken);
+        if (count($parts) !== 3) {
+            return null;
+        }
+        $payload = json_decode((string) base64_decode(strtr($parts[1], '-_', '+/')), true);
+        $nonce = is_array($payload) ? ($payload['nonce'] ?? null) : null;
+
+        return is_string($nonce) && $nonce !== '' && strlen($nonce) <= 128 ? $nonce : null;
+    }
+
     /** Início dos fluxos públicos (LOGIN, SIGNUP, INVITE): devolve o endereço para onde redirecionar. */
     public function start(Request $req, array $q): string
     {
-        if (($q['app'] ?? null) !== null) {
-            return $this->startApp($req, $q);
-        }
         $st = ['purpose' => $q['purpose'], 'next' => self::safeNextPath($q['next'] ?? null), 'invite' => $q['invite'] ?? null];
         try {
             $this->rate->hit('google:start:ip:'.$req->ip(), 20, 300);
@@ -238,81 +310,6 @@ class GoogleAuthService
         }
     }
 
-    /**
-     * App do iPhone (`ASWebAuthenticationSession`): só entrada em conta já vinculada, sem cadastro de escritório. O app manda o
-     * `challenge` (S256) do seu verificador; o retorno leva um código de uso único para `orvya://auth/google`, trocado pela
-     * sessão em `POST /auth/google/app/exchange` com o verificador. A sessão nunca fica no navegador do sistema.
-     */
-    private function startApp(Request $req, array $q): string
-    {
-        try {
-            if (($q['purpose'] ?? 'LOGIN') !== 'LOGIN' || ! is_string($q['challenge'] ?? null) || ! preg_match('/^[A-Za-z0-9_-]{43}$/D', $q['challenge'])) {
-                throw new GoogleFlowError('falhou');
-            }
-            $this->rate->hit('google:start:ip:'.$req->ip(), 20, 300);
-            $creds = $this->google->credentials();
-            if (! $creds) {
-                throw new GoogleFlowError('indisponivel');
-            }
-
-            return $this->redirectToGoogle($creds, ['purpose' => 'LOGIN', 'app' => 'ios', 'appChallenge' => $q['challenge']]);
-        } catch (Throwable $e) {
-            return self::appReturn(['erro' => $this->codeOf($e)]);
-        }
-    }
-
-    /** @param array<string, string> $params */
-    private static function appReturn(array $params): string
-    {
-        return self::APP_RETURN_URL.'?'.http_build_query($params, '', '&', PHP_QUERY_RFC3986);
-    }
-
-    /** Conta vinculada ao Google: guarda o código de uso único do app (sem abrir sessão no navegador). */
-    private function appLogin(array $st, array $identity): string
-    {
-        $user = User::admin()->where('googleSub', $identity['sub'])->first();
-        if (! $user) {
-            $sameEmail = User::admin()->where('email', $identity['email'])->first();
-            throw new GoogleFlowError($sameEmail && ! $this->auth->isUnclaimedInvitee($sameEmail) ? 'vinculo-necessario' : 'sem-conta');
-        }
-        if (! $user->isActive) {
-            throw new GoogleFlowError('desativado');
-        }
-        if ($user->googleEmail !== $identity['email']) {
-            $user->update(['googleEmail' => $identity['email']]);
-        }
-        $code = Crypto::token(32);
-        $payload = ['userId' => $user->id, 'sub' => $identity['sub'], 'challenge' => (string) $st['appChallenge']];
-        Redis::connection()->setex(self::APP_CODE_PREFIX.Crypto::sha256($code), self::APP_CODE_TTL, json_encode($payload, JSON_UNESCAPED_SLASHES));
-
-        return self::appReturn(['code' => $code]);
-    }
-
-    /** `POST /auth/google/app/exchange`: confere o verificador PKCE do app, consome o código e abre a sessão (cookies na resposta). */
-    public function appExchange(Request $req, string $code, string $verifier): array
-    {
-        $this->rate->hit('google:app:exchange:ip:'.$req->ip(), 20, 300);
-        $redis = Redis::connection();
-        $key = self::APP_CODE_PREFIX.Crypto::sha256($code);
-        $raw = $redis->get($key);
-        // Uso único: só quem apaga a chave segue, mesmo com duas trocas simultâneas.
-        if (! is_string($raw) || (int) $redis->del($key) !== 1) {
-            throw Errors::rule('GOOGLE_CODE_INVALID', 'O acesso pelo Google expirou. Tente entrar de novo.');
-        }
-        $data = json_decode($raw, true);
-        $challenge = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
-        if (! is_array($data) || ! is_string($data['challenge'] ?? null) || ! Crypto::safeEqual($data['challenge'], $challenge)) {
-            throw Errors::rule('GOOGLE_CODE_INVALID', 'O acesso pelo Google expirou. Tente entrar de novo.');
-        }
-        $user = User::admin()->where('id', (string) ($data['userId'] ?? ''))->where('googleSub', (string) ($data['sub'] ?? ''))->first();
-        if (! $user) {
-            throw Errors::rule('GOOGLE_CODE_INVALID', 'O acesso pelo Google expirou. Tente entrar de novo.');
-        }
-
-        // O iPhone mantém a sessão (como "Lembrar de mim"); expiração e revogação seguem no servidor.
-        return $this->auth->startSession($req, $user, true, 'GOOGLE');
-    }
-
     /** Meu perfil › Segurança: conectar a conta Google exige a senha atual (confirmação de identidade). */
     public function startLink(Request $req, string $password): array
     {
@@ -339,7 +336,7 @@ class GoogleAuthService
     private function redirectToGoogle(array $creds, array $extra, ?string $loginHint = null): string
     {
         ['verifier' => $verifier, 'challenge' => $challenge] = $this->google->pkce();
-        $st = ['v' => 1] + $extra + ['state' => (($extra['app'] ?? null) !== null ? self::APP_STATE_PREFIX : '').Crypto::token(24), 'nonce' => Crypto::token(24), 'verifier' => $verifier, 'iat' => Js::now()];
+        $st = ['v' => 1] + $extra + ['state' => Crypto::token(24), 'nonce' => Crypto::token(24), 'verifier' => $verifier, 'iat' => Js::now()];
         $this->setCookie(self::OAUTH_COOKIE, $this->seal($st), self::OAUTH_MAX_AGE_MS);
 
         return $this->google->authorizationUrl($creds, ['state' => $st['state'], 'nonce' => $st['nonce'], 'challenge' => $challenge, 'loginHint' => $loginHint]);
@@ -351,9 +348,8 @@ class GoogleAuthService
         $st = $this->open($req->cookies->get(self::OAUTH_COOKIE), self::OAUTH_MAX_AGE_MS);
         // Uso único: o estado é descartado em qualquer resultado.
         $this->clearCookie(self::OAUTH_COOKIE);
-        $isApp = $st ? ($st['app'] ?? null) !== null : is_string($q['state'] ?? null) && str_starts_with($q['state'], self::APP_STATE_PREFIX);
         if (! $st) {
-            return $isApp ? self::appReturn(['erro' => 'sessao-expirada']) : $this->appUrl(self::errorPath(null, 'sessao-expirada'));
+            return $this->appUrl(self::errorPath(null, 'sessao-expirada'));
         }
         try {
             if (! is_string($q['state'] ?? null) || ! Crypto::safeEqual($q['state'], (string) ($st['state'] ?? ''))) {
@@ -370,9 +366,6 @@ class GoogleAuthService
                 throw new GoogleFlowError('indisponivel');
             }
             $identity = $this->google->exchange($creds, $q['code'], $st['verifier'], $st['nonce']);
-            if ($isApp) {
-                return $this->appLogin($st, $identity);
-            }
 
             return $this->appUrl($this->run($req, $st, $identity));
         } catch (Throwable $e) {
@@ -381,7 +374,7 @@ class GoogleAuthService
                 Log::error('Retorno do Google falhou: '.$e->getMessage());
             }
 
-            return $isApp ? self::appReturn(['erro' => $code]) : $this->appUrl(self::errorPath($st, $code));
+            return $this->appUrl(self::errorPath($st, $code));
         }
     }
 

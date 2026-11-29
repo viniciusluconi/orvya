@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Auth\AppleAuthController as Ap;
 use App\Modules\Auth\AuthController as A;
 use App\Modules\Auth\GoogleAuthController as G;
 use Illuminate\Support\Facades\Route;
@@ -26,8 +27,14 @@ Route::post('auth/google/identity/start', [G::class, 'startIdentity']);
 Route::post('auth/google/callback', [G::class, 'identity']);
 Route::get('auth/google/start', [G::class, 'start']);
 Route::get('auth/google/callback', [G::class, 'callback']);
-Route::post('auth/google/app/exchange', [G::class, 'appExchange']);
+Route::post('auth/google/app/start', [G::class, 'appStart']);
+Route::post('auth/google/app/token', [G::class, 'appToken']);
 Route::get('auth/google/signup', [G::class, 'signupInfo']);
 Route::post('auth/google/signup', [G::class, 'signup']);
 Route::post('auth/google/link', [G::class, 'link']);
 Route::delete('auth/google/link', [G::class, 'unlink']);
+
+Route::post('auth/apple/app/start', [Ap::class, 'start']);
+Route::post('auth/apple/app/token', [Ap::class, 'token']);
+Route::post('auth/apple/link', [Ap::class, 'link']);
+Route::delete('auth/apple/link', [Ap::class, 'unlink']);

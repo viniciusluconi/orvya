@@ -54,14 +54,20 @@ class GoogleAuthController extends Controller
         return new RedirectResponse($url, 302, ['Cache-Control' => 'no-store', 'Referrer-Policy' => 'no-referrer']);
     }
 
-    /** App do iPhone: troca o código de uso único do retorno pela sessão (mesmos cookies do login com senha). */
+    /** App do iPhone: client ID iOS e nonce de uso único para abrir o Google. */
     #[PublicRoute]
     #[HttpCode(200)]
-    public function appExchange(Request $request)
+    public function appStart(Request $request)
     {
-        $body = $this->body(Schemas::googleAppExchange());
+        return $this->noStore($this->google->appStart($request));
+    }
 
-        return $this->noStore($this->google->appExchange($request, $body['code'], $body['verifier']));
+    /** App do iPhone: ID token do Google (cliente iOS) vira a sessão, com os mesmos cookies do login com senha. */
+    #[PublicRoute]
+    #[HttpCode(200)]
+    public function appToken(Request $request)
+    {
+        return $this->noStore($this->google->appSignIn($request, $this->body(Schemas::googleAppToken())['idToken']));
     }
 
     #[PublicRoute]
