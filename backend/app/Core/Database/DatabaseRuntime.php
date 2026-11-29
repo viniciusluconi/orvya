@@ -35,11 +35,6 @@ class DatabaseRuntime
         return JobsService::QUEUE.':database:members';
     }
 
-    public function markManaged(): void
-    {
-        Redis::connection()->set(JobsService::QUEUE.':database:initialized', '1');
-    }
-
     /** @return list<array<string, mixed>> */
     public function members(): array
     {

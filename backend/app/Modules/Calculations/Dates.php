@@ -16,11 +16,6 @@ final class Dates
         return $date->copy()->utc()->format('Y-m-d');
     }
 
-    public static function keyToDbDate(string $key): Carbon
-    {
-        return Carbon::parse($key.'T00:00:00.000Z')->utc();
-    }
-
     public static function todayKey(string $zone = self::APP_TIMEZONE): string
     {
         return Carbon::now()->setTimezone($zone)->format('Y-m-d');

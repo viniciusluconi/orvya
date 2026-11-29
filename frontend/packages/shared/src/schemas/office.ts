@@ -1,6 +1,5 @@
 import { z } from 'zod';
-import { ACCESS_PROFILES } from '../enums';
-import { cpfCnpj, email, optStr } from './common';
+import { cpfCnpj, optStr } from './common';
 
 // Schemas Zod do módulo "office" (Administração do escritório, Meu perfil).
 
@@ -15,7 +14,6 @@ export const addressSchema = z.object({
   state: z.string().trim().min(1, 'Obrigatório'),
   country: z.string().trim().min(1, 'Obrigatório').default('Brasil'),
 });
-export type AddressInput = z.infer<typeof addressSchema>;
 
 export const officeSchema = z.object({
   name: z.string({ error: 'Obrigatório' }).trim().min(2, 'Obrigatório'),
@@ -28,7 +26,6 @@ export const officeSchema = z.object({
   address: addressSchema.nullable().optional(),
   practiceAreas: z.array(z.string().trim().min(1)).max(30).default([]),
 });
-export type OfficeInput = z.infer<typeof officeSchema>;
 
 export const taxRuleSchema = z.object({
   name: z.string().trim().min(1, 'Obrigatório'),
@@ -43,55 +40,6 @@ export const billingSettingsSchema = z.object({
   taxes: z.array(taxRuleSchema).max(10).default([]),
   simplesNacional: z.boolean().default(false),
 });
-export type BillingSettingsInput = z.infer<typeof billingSettingsSchema>;
-
-export const memberFlagsSchema = z.object({
-  isAdmin: z.boolean().default(false),
-  canAccessFinancial: z.boolean().default(false),
-  canAccessHonoraries: z.boolean().default(false),
-});
-
-export const inviteMemberSchema = memberFlagsSchema
-  .extend({
-    name: z.string({ error: 'Obrigatório' }).trim().min(2, 'Informe o nome.'),
-    email,
-    profile: z.enum(ACCESS_PROFILES, { error: 'Selecione o perfil de acesso' }),
-  })
-  .refine((v) => !(v.profile === 'COLLABORATOR' && v.isAdmin), { path: ['isAdmin'], message: 'O perfil Colaborador não pode ser administrador.' });
-export type InviteMemberInput = z.infer<typeof inviteMemberSchema>;
-
-export const updateMemberSchema = z.object({
-  profile: z.enum(ACCESS_PROFILES).optional(),
-  isAdmin: z.boolean().optional(),
-  canAccessFinancial: z.boolean().optional(),
-  canAccessHonoraries: z.boolean().optional(),
-  status: z.enum(['ACTIVE', 'INACTIVE']).optional(),
-});
-export type UpdateMemberInput = z.infer<typeof updateMemberSchema>;
-
-export const membersQuery = z.object({
-  q: z.string().optional(),
-  activeOnly: z
-    .union([z.boolean(), z.string()])
-    .optional()
-    .transform((v) => v === true || v === 'true' || v === '1'),
-});
-
-export const portalClientSchema = z.object({
-  contactId: z.string({ error: 'Obrigatório' }).min(1, 'Obrigatório'),
-  email,
-});
-export type PortalClientInput = z.infer<typeof portalClientSchema>;
-
-export const teamSchema = z.object({
-  name: z.string({ error: 'Obrigatório' }).trim().min(1, 'Obrigatório').max(80, 'Máximo de 80 caracteres'),
-  memberIds: z.array(z.string().min(1)).min(1, 'Adicione pelo menos uma pessoa'),
-});
-export type TeamInput = z.infer<typeof teamSchema>;
-
-export const maintenanceConfirmSchema = z.object({
-  confirm: z.string({ error: 'Digite o nome do escritório para confirmar' }).trim().min(1, 'Digite o nome do escritório para confirmar'),
-});
 
 // ---------------- Meu perfil ----------------
 export const profileSchema = z.object({
@@ -99,27 +47,6 @@ export const profileSchema = z.object({
   nickname: z.string().trim().max(60, 'Máximo de 60 caracteres').optional().nullable().transform((v) => (v ? v : null)),
 });
 export type ProfileInput = z.infer<typeof profileSchema>;
-
-export const NOTIFICATION_CHANNEL_OPTIONS = ['EMAIL_AND_ALERTS', 'ALERTS_ONLY', 'NONE'] as const;
-export type NotificationChannel = (typeof NOTIFICATION_CHANNEL_OPTIONS)[number];
-
-export const preferencesSchema = z.object({
-  timezone: z
-    .string()
-    .min(3)
-    .refine((tz) => {
-      try {
-        new Intl.DateTimeFormat('pt-BR', { timeZone: tz });
-        return true;
-      } catch {
-        return false;
-      }
-    }, 'Fuso horário inválido')
-    .optional(),
-  notificationPrefs: z.record(z.string(), z.unknown()).optional(),
-  widgetsConfig: z.record(z.string(), z.boolean()).optional(),
-});
-export type PreferencesInput = z.infer<typeof preferencesSchema>;
 
 /** Fusos exibidos no seletor da aba Agenda (Meu perfil). */
 export const TIMEZONE_OPTIONS: { value: string; label: string }[] = [

@@ -7,7 +7,6 @@ use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model as Eloquent;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Str;
 
 /**
  * Base dos models gerados a partir do schema.prisma.
@@ -49,11 +48,6 @@ abstract class Model extends Eloquent
     public static function admin(): Builder
     {
         return static::on('admin');
-    }
-
-    public static function isTenantScoped(): bool
-    {
-        return static::$tenantScoped;
     }
 
     protected function serializeDate(DateTimeInterface $date): string
@@ -228,11 +222,5 @@ abstract class Model extends Eloquent
         $result->setConnection($model->getConnectionName());
 
         return $result;
-    }
-
-    /** Nome da relação em camelCase, sem conversão automática para snake_case. */
-    public static function relationKey(string $relation): string
-    {
-        return Str::camel($relation);
     }
 }

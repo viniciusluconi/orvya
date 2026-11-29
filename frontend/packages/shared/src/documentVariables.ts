@@ -146,9 +146,6 @@ export const DOCUMENT_VARIABLE_NAMES: ReadonlySet<string> = new Set(
   ),
 );
 
-/** Página pública da tabela (`src/app/variaveis-dos-modelos`), aberta pelo "Ver variáveis". */
-export const TEMPLATE_VARIABLES_HREF = "/variaveis-dos-modelos";
-
 /** `${Nome}`: o texto que o botão "Copiar" põe na área de transferência. */
 export function variableToken(name: string): string {
   return `\${${name}}`;
@@ -192,24 +189,6 @@ export function invalidTitleVariablesMessage(invalid: string[]): string {
 }
 
 /**
- * Título com as variáveis trocadas pelos valores do documento: variável sem valor
- * some (com o separador que sobrar no começo ou no fim, como em "Procuração - "), espaços e
- * quebras de linha viram um espaço só. `${…}` que não é variável de título fica como está.
- */
-export function resolveTitleVariables(
-  title: string,
-  values: ReadonlyMap<string, string>,
-): string {
-  return title
-    .replace(TITLE_TOKEN, (token, raw: string) => {
-      const name = raw.trim();
-      return isTitleVariable(name) ? (values.get(name) ?? "") : token;
-    })
-    .replace(/\s+/g, " ")
-    .replace(/^[\s\-–—|·,:/]+|[\s\-–—|·,:/]+$/g, "");
-}
-
-/**
  * Variáveis próprias do modelo (pedido de 05/10/2026): `${Nome}` no arquivo .docx com nome fora
  * da lista. O administrador dá um título a cada uma ao salvar o modelo, e o texto é pedido ao
  * gerar o documento (vazio fica em branco). Só no arquivo .docx; o nome do arquivo gerado não as
@@ -218,9 +197,6 @@ export function resolveTitleVariables(
 export type TemplateCustomVariable = { name: string; label: string };
 
 export const CUSTOM_VARIABLE_NAME_MAX = 60;
-export const CUSTOM_VARIABLES_MAX = 30;
-export const CUSTOM_VARIABLE_LABEL_MAX = 80;
-export const CUSTOM_VARIABLE_VALUE_MAX = 2000;
 
 /** Nome aceito como variável própria: até 60 caracteres, sem chaves nem quebras de linha. */
 export function isCustomVariableName(name: string): boolean {
@@ -235,14 +211,3 @@ export function isCustomVariableName(name: string): boolean {
     })
   );
 }
-
-/** Variáveis próprias gravadas no modelo (`[{ name, label }]`), ignorando itens malformados. */
-export function readCustomVariables(value: unknown): TemplateCustomVariable[] {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((item: Partial<TemplateCustomVariable> | null) =>
-    typeof item?.name === "string" && typeof item.label === "string"
-      ? [{ name: item.name, label: item.label }]
-      : [],
-  );
-}
-

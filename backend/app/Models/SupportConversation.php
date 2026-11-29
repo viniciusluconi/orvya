@@ -82,11 +82,6 @@ class SupportConversation extends Model
         return $this->hasMany(SupportMessage::class, 'conversationId', 'id');
     }
 
-    public function verifications(): HasMany
-    {
-        return $this->hasMany(SupportVerification::class, 'conversationId', 'id');
-    }
-
     public function actions(): HasMany
     {
         return $this->hasMany(SupportAction::class, 'conversationId', 'id');

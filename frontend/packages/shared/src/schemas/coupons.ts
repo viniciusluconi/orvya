@@ -9,8 +9,6 @@ export const COUPON_DISCOUNT_TYPE_LABEL: Record<CouponDiscountType, string> = { 
 
 /** Teto do percentual: cupom não concede gratuidade, que é feita por cortesia ou plano gratuito. */
 export const COUPON_MAX_PERCENT = 95;
-/** Menor valor recorrente aceito depois do desconto. */
-export const COUPON_MIN_FINAL_VALUE = 5;
 export const COUPON_CODE_RE = /^[A-Z0-9][A-Z0-9_-]{2,29}$/;
 
 const optText = (max: number) => z.string().trim().max(max, `Máximo de ${max} caracteres.`).optional().nullable().transform((v) => (v ? v : null));
@@ -41,15 +39,6 @@ export const couponCreateSchema = couponFields.superRefine((v, ctx) => {
   if (v.validFrom && v.validUntil && new Date(v.validUntil) <= new Date(v.validFrom))
     ctx.addIssue({ code: 'custom', path: ['validUntil'], message: 'O fim da validade deve ser posterior ao início.' });
 });
-export type CouponCreateInput = z.infer<typeof couponCreateSchema>;
 
 /** O código e o desconto ficam fixos depois do cadastro: uma alteração mudaria condições já divulgadas. */
 export const couponUpdateSchema = partialObject(couponFields.omit({ code: true, discountType: true, discountValue: true }));
-export type CouponUpdateInput = z.infer<typeof couponUpdateSchema>;
-
-/** Desconto arredondado em centavos sobre o valor de uma contratação. */
-export function applyCouponDiscount(coupon: { discountType: CouponDiscountType; discountValue: number }, price: number) {
-  const raw = coupon.discountType === 'PERCENT' ? (price * coupon.discountValue) / 100 : coupon.discountValue;
-  const discount = Math.min(price, Math.round(raw * 100) / 100);
-  return { discount, finalValue: Math.round((price - discount) * 100) / 100 };
-}

@@ -2,13 +2,9 @@
 
 namespace App\Core\Support;
 
-/** Regras de IP: listas de acesso e bloqueio de destinos internos. */
+/** Regras de IP: listas de acesso. */
 final class Network
 {
-    private const INTERNAL_V4 = [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.0.2.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['198.51.100.0', 24], ['203.0.113.0', 24], ['224.0.0.0', 4], ['240.0.0.0', 4]];
-
-    private const INTERNAL_V6 = [['::', 128], ['::1', 128], ['64:ff9b::', 96], ['100::', 64], ['2001:db8::', 32], ['2002::', 16], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8]];
-
     /** Forma binária do IP; endereço IPv4 mapeado em IPv6 vira IPv4. */
     private static function packed(string $ip): ?string
     {
@@ -77,22 +73,6 @@ final class Network
         }
         foreach ($list as $cidr) {
             if (is_string($cidr) && self::ipInCidr($ip, $cidr)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /** Endereços que não são internet pública. Valor que não seja IP conta como interno. */
-    public static function isInternalAddress(string $address): bool
-    {
-        $bin = self::packed($address);
-        if ($bin === null) {
-            return true;
-        }
-        foreach (strlen($bin) === 4 ? self::INTERNAL_V4 : self::INTERNAL_V6 as [$network, $bits]) {
-            if (self::matches($bin, (string) inet_pton($network), $bits)) {
                 return true;
             }
         }

@@ -16,7 +16,6 @@ export const CONTACT_PHONE_TYPE_LABEL: Record<(typeof CONTACT_PHONE_TYPES)[numbe
 };
 export const CONTACT_EMAIL_TYPES = ['BUSINESS', 'PERSONAL'] as const;
 export const CONTACT_EMAIL_TYPE_LABEL: Record<(typeof CONTACT_EMAIL_TYPES)[number], string> = { BUSINESS: 'Comercial', PERSONAL: 'Pessoal' };
-export const CONTACT_ADDRESS_TYPE_LABEL = CONTACT_EMAIL_TYPE_LABEL;
 
 export const CONTACT_TREATMENTS = ['SR', 'SRA', 'DR', 'DRA', 'EXMO', 'EXMA', 'MM'] as const;
 export const CONTACT_TREATMENT_LABEL: Record<(typeof CONTACT_TREATMENTS)[number], string> = {
@@ -133,7 +132,6 @@ export const contactSchema = z
     bankAccount: bankAccountSchema.nullable().optional(),
   })
   .transform((v) => ({ ...v, deathDate: v.isDeceased ? v.deathDate : null }));
-export type ContactInput = z.infer<typeof contactSchema>;
 export type ContactFormValues = z.input<typeof contactSchema>;
 
 export const contactBatchSchema = z.object({
@@ -142,43 +140,6 @@ export const contactBatchSchema = z.object({
 });
 export type ContactBatchInput = z.infer<typeof contactBatchSchema>;
 
-const boolish = z
-  .union([z.boolean(), z.string()])
-  .optional()
-  .transform((v) => (v === undefined || v === '' || v === 'all' ? undefined : v === true || v === 'true' || v === '1'));
-const strArray = z
-  .union([z.string(), z.array(z.string())])
-  .optional()
-  .transform((v) => (v === undefined ? [] : (Array.isArray(v) ? v : v.split(',')).map((s) => s.trim()).filter(Boolean)));
-
-export const contactsQuery = z.object({
-  limit: z.coerce.number().int().min(1).max(200).default(25),
-  cursor: z.string().optional(),
-  q: z.string().optional(),
-  search: z.string().optional(),
-  letter: z
-    .string()
-    .optional()
-    .transform((v) => (v && /^[a-zA-Z]$/.test(v) ? v.toUpperCase() : undefined)),
-  isClient: boolish,
-  notifications: z.enum(['ALL', 'WITH', 'WITHOUT']).optional(),
-  notificationType: z.string().optional(),
-  ids: strArray,
-});
-export type ContactsQuery = z.infer<typeof contactsQuery>;
-
-export const contactMergeSchema = z.object({
-  keepId: z.string().min(1, 'Obrigatório'),
-  mergeIds: z.array(z.string().min(1)).min(1, 'Selecione ao menos 2 contatos'),
-  fieldChoices: z.record(z.string(), z.string()).default({}),
-});
-export type ContactMergeInput = z.infer<typeof contactMergeSchema>;
-
-export const contactNotificationSchema = z.object({
-  type: z.enum(CONTACT_NOTIFICATION_TYPES, { error: 'Selecione o tipo' }),
-  email: z.string().trim().toLowerCase().email('E-mail inválido.'),
-});
-export type ContactNotificationInput = z.infer<typeof contactNotificationSchema>;
 
 /** Campos escalares escolhíveis na mesclagem (os repetíveis são unidos). */
 export const CONTACT_MERGE_FIELDS: { key: string; label: string }[] = [

@@ -45,7 +45,6 @@ class OverviewService
         private JobsService $jobs,
         private MailService $mail,
         private StorageService $storage,
-        private PlatformConfigService $cfg,
         private PlanLimitsService $limits,
         private AuditService $audit,
         private SettingsService $settings,

@@ -83,21 +83,6 @@ class Tenant extends Model
         return $this->hasMany(RgpsCalculation::class, 'tenantId', 'id');
     }
 
-    public function aiAnalyses(): HasMany
-    {
-        return $this->hasMany(AiAnalysis::class, 'tenantId', 'id');
-    }
-
-    public function aiCreditBuckets(): HasMany
-    {
-        return $this->hasMany(AiCreditBucket::class, 'tenantId', 'id');
-    }
-
-    public function aiCreditMovements(): HasMany
-    {
-        return $this->hasMany(AiCreditMovement::class, 'tenantId', 'id');
-    }
-
     public function memberships(): HasMany
     {
         return $this->hasMany(Membership::class, 'tenantId', 'id');
@@ -106,11 +91,6 @@ class Tenant extends Model
     public function subscription(): HasOne
     {
         return $this->hasOne(Subscription::class, 'tenantId', 'id');
-    }
-
-    public function couponRedemptions(): HasMany
-    {
-        return $this->hasMany(CouponRedemption::class, 'tenantId', 'id');
     }
 
     public function billingSettings(): HasOne

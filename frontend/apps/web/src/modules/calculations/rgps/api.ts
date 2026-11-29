@@ -56,12 +56,6 @@ export const RGPS_STATUS_TONE: Record<RgpsStatus, BadgeTone> = {
   FAILED: 'danger',
 };
 
-export const RGPS_KIND_LABEL: Record<RgpsKind, string> = {
-  BENEFICIOS: 'RGPS Benefícios',
-  ATRASADOS: 'RGPS Atrasados',
-  VALOR_CAUSA: 'Valor da causa (RGPS)',
-};
-
 /** Rota da calculadora de cada tipo salvo. */
 export const rgpsPath = (kind: RgpsKind, id?: string) => {
   const base = kind === 'BENEFICIOS' ? '/app/calculos/rgps/beneficios' : '/app/calculos/rgps/atrasados';

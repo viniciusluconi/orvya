@@ -21,18 +21,10 @@ const bMoney = z
   .refine((v) => Number(v) > 0, 'Informe um valor maior que zero');
 const bDesc = (max = 1000) =>
   z.string({ error: 'Obrigatório' }).trim().min(1, 'Obrigatório').max(max, `Máximo de ${max} caracteres`);
-const bCsv = z
-  .union([z.string(), z.array(z.string())])
-  .optional()
-  .transform((v) => (v === undefined ? undefined : (Array.isArray(v) ? v : [v]).flatMap((s) => s.split(',')).map((s) => s.trim()).filter(Boolean)));
 
 export const HONORARY_KINDS = ['FIXED', 'SUCCESS_PERCENTAGE'] as const;
-export type HonoraryKind = (typeof HONORARY_KINDS)[number];
-export const HONORARY_KIND_LABEL: Record<HonoraryKind, string> = { FIXED: 'Honorário', SUCCESS_PERCENTAGE: 'Honorário com % no êxito' };
 export const HONORARY_STATUS_LABEL: Record<string, string> = { TO_BILL: 'A faturar', BILLED: 'Faturado', RECEIVED: 'Recebido', PENDING_SUCCESS: 'Aguardando êxito' };
 export const EXPENSE_KINDS = ['CLIENT_EXPENSE', 'ADVANCE'] as const;
-export type ExpenseKind = (typeof EXPENSE_KINDS)[number];
-export const EXPENSE_KIND_LABEL: Record<ExpenseKind, string> = { CLIENT_EXPENSE: 'Despesa', ADVANCE: 'Adiantamento' };
 export const EXPENSE_STATUS_LABEL: Record<string, string> = { TO_REIMBURSE: 'A reembolsar', BILLED: 'Faturada', REIMBURSED: 'Reembolsada', ADVANCED: 'Adiantado' };
 
 /** Vínculos comuns dos itens de faturamento. */
@@ -67,7 +59,6 @@ export const honoraryCreateSchema = z
       if (!v.description) ctx.addIssue({ code: 'custom', path: ['description'], message: 'Obrigatório' });
     }
   });
-export type HonoraryCreateInput = z.infer<typeof honoraryCreateSchema>;
 
 export const honoraryUpdateSchema = z.object({
   dueDate: bDate.optional().nullable(),
@@ -81,7 +72,6 @@ export const honoraryUpdateSchema = z.object({
   clientId: bReq.optional(),
   responsibleId: bReq.optional(),
 });
-export type HonoraryUpdateInput = z.infer<typeof honoraryUpdateSchema>;
 
 export const expenseRowSchema = z.object({ date: bDate, value: bMoney, description: bDesc() });
 export const expenseCreateSchema = z.object({
@@ -89,7 +79,6 @@ export const expenseCreateSchema = z.object({
   items: z.array(expenseRowSchema).min(1, 'Adicione ao menos uma linha').max(60, 'Máximo de 60 linhas'),
   ...billingLinks,
 });
-export type ExpenseCreateInput = z.infer<typeof expenseCreateSchema>;
 export const expenseUpdateSchema = z.object({
   kind: z.enum(EXPENSE_KINDS).optional(),
   date: bDate.optional(),
@@ -99,26 +88,4 @@ export const expenseUpdateSchema = z.object({
   consultationId: bKeep,
   clientId: bReq.optional(),
   responsibleId: bReq.optional(),
-});
-export type ExpenseUpdateInput = z.infer<typeof expenseUpdateSchema>;
-
-export const billingListQuery = z.object({
-  limit: z.coerce.number().int().min(1).max(200).default(50),
-  cursor: z.string().optional(),
-  q: z.string().optional(),
-  clientId: z.string().optional(),
-  matterId: z.string().optional(),
-  consultationId: z.string().optional(),
-  responsibleId: z.string().optional(),
-  status: bCsv,
-  kind: z.string().optional(),
-  from: isoDate.optional(),
-  to: isoDate.optional(),
-});
-export type BillingListQuery = z.infer<typeof billingListQuery>;
-
-export const billingSummaryQuery = z.object({
-  clientId: z.string().optional(),
-  matterId: z.string().optional(),
-  consultationId: z.string().optional(),
 });

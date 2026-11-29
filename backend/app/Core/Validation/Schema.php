@@ -144,11 +144,6 @@ final class Schema
         return $this->withCheck(['type' => 'exact_length', 'value' => $n, 'error' => self::params($params)['error']]);
     }
 
-    public function nonempty(string|array|null $params = null): self
-    {
-        return $this->min(1, $params);
-    }
-
     public function regex(string $pattern, string|array|null $params = null): self
     {
         return $this->withCheck(['type' => 'format', 'format' => 'regex', 'pattern' => $pattern, 'error' => self::params($params)['error']]);
@@ -187,11 +182,6 @@ final class Schema
         return $this->withCheck(['type' => 'format', 'format' => 'starts_with', 'needle' => $prefix, 'error' => self::params($params)['error']]);
     }
 
-    public function endsWith(string $suffix, string|array|null $params = null): self
-    {
-        return $this->withCheck(['type' => 'format', 'format' => 'ends_with', 'needle' => $suffix, 'error' => self::params($params)['error']]);
-    }
-
     // ---------- Números ----------
 
     public function int(string|array|null $params = null): self
@@ -227,21 +217,6 @@ final class Schema
     public function nonnegative(string|array|null $params = null): self
     {
         return $this->gte(0, $params);
-    }
-
-    public function negative(string|array|null $params = null): self
-    {
-        return $this->lt(0, $params);
-    }
-
-    public function nonpositive(string|array|null $params = null): self
-    {
-        return $this->lte(0, $params);
-    }
-
-    public function finite(): self
-    {
-        return $this;
     }
 
     // ---------- Objetos ----------

@@ -1,4 +1,3 @@
-export const formatMatterRecordNumber = (value: number): string => String(value).padStart(4, '0');
 
 /** Aceita ficha com ou sem zeros à esquerda e o prefixo opcional "Ficha". */
 export function parseMatterRecordNumber(value: string): number | null {

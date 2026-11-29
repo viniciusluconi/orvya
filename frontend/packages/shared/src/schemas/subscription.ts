@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { couponCode } from './coupons';
 import { isValidCpfCnpj, onlyDigits } from '../validators';
-import { email, isoDate, money, optIsoDate } from './common';
+import { email, isoDate, money } from './common';
 
 // Schemas Zod de Plano de uso / assinatura do escritório e cobrança Asaas (doc 06 Parte A).
 
@@ -82,7 +82,6 @@ export const billingCustomerSchema = z.object({
   city: optText(100),
   state: optText(2),
 });
-export type BillingCustomerInput = z.infer<typeof billingCustomerSchema>;
 
 export const checkoutSchema = z.object({
   quoteToken: z.string().length(64).optional(),
@@ -92,9 +91,7 @@ export const checkoutSchema = z.object({
   customer: billingCustomerSchema,
   couponCode: couponCode.optional().nullable().or(z.literal('').transform(() => null)).transform((v) => v ?? null),
 });
-export type CheckoutInput = z.infer<typeof checkoutSchema>;
 
-export const checkoutPreviewSchema = checkoutSchema.pick({ planCode: true, cycle: true, couponCode: true });
 export interface CheckoutPreview {
   planCode: string;
   planName: string;
@@ -109,69 +106,12 @@ export interface CheckoutPreview {
   coupon: { code: string; discount: string } | null;
 }
 
-export const changePlanSchema = z.object({
-  quoteToken: z.string().length(64).optional(),
-  planCode: z.string().min(1, 'Selecione um plano.'),
-  cycle: z.enum(['MONTHLY', 'YEARLY']).default('MONTHLY'),
-});
-
-export const cancelSubscriptionSchema = z.object({
-  reason: z.string().trim().min(1, 'Informe o motivo.').max(100),
-  detail: optText(1000),
-});
-
-export const billingTypeSchema = z.object({ billingType: z.enum(BILLING_TYPES, { error: 'Selecione PIX, boleto ou cartão de crédito.' }) });
-
-// ---------------- A2 — Cobranças do escritório: provedor por conta financeira ----------------
-export const CHARGE_PROVIDERS = ['ASAAS', 'EFI'] as const;
-export type ChargeProvider = (typeof CHARGE_PROVIDERS)[number];
 export const CHARGE_PROVIDER_LABEL: Record<string, string> = { ASAAS: 'Asaas', EFI: 'Efí Bank' };
 /** Contas credenciadas antes da coluna `chargeProvider` são do Asaas. */
 export const chargeProviderLabel = (provider: string | null | undefined) => CHARGE_PROVIDER_LABEL[provider ?? 'ASAAS'] ?? provider ?? 'Asaas';
 
-// ---------------- A2 — Asaas do escritório ----------------
-export const ASAAS_ENVIRONMENTS = ['SANDBOX', 'PRODUCTION', 'SIMULATED'] as const;
 export const ASAAS_ENVIRONMENT_LABEL: Record<string, string> = { SANDBOX: 'Sandbox', PRODUCTION: 'Produção', SIMULATED: 'Simulado (demonstração)' };
 
-export const asaasConnectSchema = z
-  .object({
-    environment: z.enum(ASAAS_ENVIRONMENTS),
-    apiKey: z
-      .string()
-      .trim()
-      .max(300, 'Chave muito longa.')
-      .refine((v) => !/\s/.test(v), 'A chave não pode conter espaços.')
-      .optional()
-      .nullable(),
-  })
-  .superRefine((v, ctx) => {
-    if (v.environment !== 'SIMULATED' && !v.apiKey) ctx.addIssue({ code: 'custom', path: ['apiKey'], message: 'Informe a chave de API.' });
-  });
-export type AsaasConnectInput = z.infer<typeof asaasConnectSchema>;
-
-const efiCredential = (label: string) =>
-  z.string().trim().max(300, `${label} muito longo.`).refine((v) => !/\s/.test(v), `${label} não pode conter espaços.`).optional().nullable();
-/** Efí Bank (API Cobranças): Client_Id e Client_Secret da aplicação, por ambiente (sem certificado). */
-export const efiConnectSchema = z
-  .object({
-    provider: z.literal('EFI'),
-    environment: z.enum(ASAAS_ENVIRONMENTS),
-    clientId: efiCredential('Client_Id'),
-    clientSecret: efiCredential('Client_Secret'),
-  })
-  .superRefine((v, ctx) => {
-    if (v.environment === 'SIMULATED') return;
-    if (!v.clientId) ctx.addIssue({ code: 'custom', path: ['clientId'], message: 'Informe o Client_Id.' });
-    if (!v.clientSecret) ctx.addIssue({ code: 'custom', path: ['clientSecret'], message: 'Informe o Client_Secret.' });
-  });
-export type EfiConnectInput = z.infer<typeof efiConnectSchema>;
-
-/** Credenciamento do provedor de cobrança da conta; sem `provider`, Asaas (contrato anterior). */
-export const chargeConnectSchema = z.preprocess(
-  (v) => (v && typeof v === 'object' && !('provider' in v) ? { ...v, provider: 'ASAAS' } : v),
-  z.discriminatedUnion('provider', [asaasConnectSchema.safeExtend({ provider: z.literal('ASAAS') }), efiConnectSchema]),
-);
-export type ChargeConnectInput = z.infer<typeof chargeConnectSchema>;
 
 /** Ambiente do provedor para exibição (na Efí, o sandbox se chama homologação). */
 export const chargeEnvironmentLabel = (provider: string | null | undefined, env: string | null | undefined) =>
@@ -192,17 +132,6 @@ export const chargeAccountSettingsSchema = z.object({
   daysToWriteOff: z.coerce.number().int('Informe um número inteiro.').min(0, 'Mínimo 0').max(120, 'Máximo 120').nullable().optional(),
 });
 export type ChargeAccountSettings = z.infer<typeof chargeAccountSettingsSchema>;
-
-export const chargeSchema = z.object({
-  billingType: z.enum(['BOLETO', 'PIX', 'UNDEFINED']).default('BOLETO'),
-  dueDate: optIsoDate,
-  notifyClient: z.boolean().optional(),
-});
-export type ChargeInput = z.infer<typeof chargeSchema>;
-
-export const simulatePaymentSchema = z.object({
-  event: z.enum(['PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED', 'PAYMENT_OVERDUE', 'PAYMENT_REFUNDED']).default('PAYMENT_RECEIVED'),
-});
 
 // ---------------- A2 — Cobranças avulsas do escritório (aba Financeiro › Cobranças) ----------------
 /** Formas de pagamento da aba Cobranças; cada provedor oferece um subconjunto (`capabilities.billingTypes`). Carnê: Efí. */
@@ -279,67 +208,18 @@ export const tenantChargeSchema = z
     checkAdjustments(v, ctx);
     if (v.installmentCount > 1 && Number(v.value) / v.installmentCount < 5) ctx.addIssue({ code: 'custom', path: ['installmentCount'], message: 'Cada parcela deve ser de no mínimo R$ 5,00.' });
   });
-export type TenantChargeInput = z.infer<typeof tenantChargeSchema>;
 
 export const tenantChargeUpdateSchema = z.object(chargeFields).superRefine(checkAdjustments);
-export type TenantChargeUpdateInput = z.infer<typeof tenantChargeUpdateSchema>;
 
 export const CHARGE_SOURCES = ['ORVYA', 'PROVIDER'] as const;
 export type ChargeSource = (typeof CHARGE_SOURCES)[number];
 export const CHARGE_SOURCE_LABEL: Record<ChargeSource, string> = { ORVYA: 'Emitida pelo Orvya', PROVIDER: 'Emitida fora do Orvya' };
 
-const chargeQueryBase = {
-  accountId: z.string().min(1, 'Selecione a conta.'),
-  from: optIsoDate,
-  to: optIsoDate,
-  billingType: z.enum(CHARGE_BILLING_TYPES).or(z.literal('').transform(() => undefined)).optional(),
-  fresh: z.union([z.boolean(), z.enum(['true', 'false', '1', '0'])]).optional().transform((v) => v === true || v === 'true' || v === '1'),
-  /** Origem: emitida pelo Orvya ou fora dele (painel/app do provedor). */
-  source: z.enum(CHARGE_SOURCES).or(z.literal('').transform(() => undefined)).optional(),
-};
-export const chargeSummaryQuery = z.object(chargeQueryBase);
-export type ChargeSummaryQuery = z.infer<typeof chargeSummaryQuery>;
-export const chargeListQuery = z.object({
-  ...chargeQueryBase,
-  status: z.enum([...CHARGE_GROUPS, 'OTHER']).or(z.literal('').transform(() => undefined)).optional(),
-  q: optText(120),
-  sort: z.enum(['name', 'value', 'description', 'billingType', 'dueDate']).default('dueDate'),
-  dir: z.enum(['asc', 'desc']).default('desc'),
-  page: z.coerce.number().int().min(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(20),
-});
-export type ChargeListQuery = z.infer<typeof chargeListQuery>;
 
-export const chargeIdsSchema = z.object({ accountId: z.string().min(1), ids: z.array(z.string().min(1)).min(1, 'Selecione ao menos uma cobrança.').max(50, 'Selecione no máximo 50 cobranças.') });
-export const chargeBoletosQuery = z.object({
-  accountId: z.string().min(1),
-  ids: z
-    .string()
-    .transform((v) => [...new Set(v.split(',').map((s) => s.trim()).filter(Boolean))])
-    .refine((v) => v.length > 0 && v.length <= 50, 'Selecione de 1 a 50 cobranças.'),
-});
-
-// ---- Ações de detalhe (Efí): anotação no histórico, reenvio por e-mail e novo vencimento de cobrança/parcela/carnê ----
-export const chargeNoteSchema = z.object({
-  accountId: z.string().min(1),
-  description: z.string({ error: 'Escreva a anotação.' }).trim().min(1, 'Escreva a anotação.').max(255, 'Máximo 255 caracteres'),
-});
-export type ChargeNoteInput = z.infer<typeof chargeNoteSchema>;
 export const chargeResendSchema = z.object({
   accountId: z.string().min(1),
   email: z.string({ error: 'Informe o e-mail.' }).trim().email('E-mail inválido.').max(200),
 });
-export type ChargeResendInput = z.infer<typeof chargeResendSchema>;
-/** Vincula uma cobrança emitida fora do Orvya a um lançamento de entrada. */
-export const chargeLinkSchema = z.object({
-  accountId: z.string().min(1),
-  entryId: z.string({ error: 'Selecione o lançamento.' }).min(1, 'Selecione o lançamento.'),
-});
-export type ChargeLinkInput = z.infer<typeof chargeLinkSchema>;
-export const chargeDueDateSchema = z.object({ accountId: z.string().min(1), dueDate: isoDate });
-export type ChargeDueDateInput = z.infer<typeof chargeDueDateSchema>;
-/** Situação de um carnê na listagem (agrupa as parcelas). */
-export const CARNET_STATUS_LABEL: Record<string, string> = { UP_TO_DATE: 'Em dia', OVERDUE: 'Atrasado', PAID: 'Finalizado', CANCELED: 'Cancelado' };
 
 export const chargeInvoiceSchema = z.object({
   accountId: z.string().min(1),
@@ -361,7 +241,6 @@ export const chargeInvoiceSchema = z.object({
     ir: chargePct.default(0),
   }),
 });
-export type ChargeInvoiceInput = z.infer<typeof chargeInvoiceSchema>;
 
 // ---------------- Super Admin — cobranças ----------------
 export const invoiceCreateSchema = z.object({
@@ -372,12 +251,6 @@ export const invoiceCreateSchema = z.object({
   description: z.string().trim().min(1, 'Informe a descrição.').max(500),
   billingType: z.enum(BILLING_TYPES, { error: 'Selecione PIX, boleto ou cartão de crédito.' }).default(DEFAULT_BILLING_TYPE),
 });
-export const invoiceReasonSchema = z.object({ reason: z.string().trim().min(1, 'Informe o motivo.').max(500) });
-export const receiveInCashSchema = z.object({ paymentDate: isoDate, value: money, notifyCustomer: z.boolean().default(false) });
-export const refundSchema = z.object({ value: money.optional().nullable(), reason: z.string().trim().min(1, 'Informe o motivo.').max(500) });
-export const resendInvoiceSchema = z.object({ to: z.array(email).optional() });
-export const dueDateUpdateSchema = z.object({ dueDate: isoDate });
-export const dunningPauseSchema = z.object({ days: z.coerce.number().int().min(1).max(60), reason: z.string().trim().min(1, 'Informe o motivo.').max(500) });
 export const dunningPolicySchema = z
   .object({
     enabled: z.boolean().default(true),
@@ -394,18 +267,6 @@ export const dunningPolicySchema = z
       ctx.addIssue({ code: 'custom', path: ['cancelAfterDays'], message: 'Deve ser maior que os dias para suspensão (ou 0 = nunca).' });
   });
 export type DunningPolicy = z.infer<typeof dunningPolicySchema>;
-export const reconcileRunSchema = z.object({ scope: z.enum(['PLATFORM', 'TENANTS']).default('PLATFORM') });
-export const reconcileResolveSchema = z.object({ action: z.enum(['APPLY_REMOTE', 'IGNORE']), note: optText(500) });
-export const subscriptionAdminChangePlanSchema = z.object({
-  quoteToken: z.string().length(64).optional(),
-  planCode: z.string().min(1, 'Selecione um plano.'),
-  cycle: z.enum(['MONTHLY', 'YEARLY']),
-  when: z.enum(['NOW_PRORATA', 'NOW_NO_CHARGE', 'NEXT_RENEWAL']).default('NOW_PRORATA'),
-  customPrice: money.optional().nullable(),
-});
-export const subscriptionAdminCancelSchema = z.object({ when: z.enum(['PERIOD_END', 'NOW']).default('PERIOD_END'), reason: z.string().trim().min(1, 'Informe o motivo.').max(500) });
-export const subscriptionReactivateSchema = z.object({ planCode: z.string().optional().nullable(), cycle: z.enum(['MONTHLY', 'YEARLY']).optional().nullable() });
-export const simulateInvoiceSchema = z.object({ event: z.enum(['PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED', 'PAYMENT_OVERDUE', 'PAYMENT_REFUNDED']) });
 
 export interface PlanChangePreview {
   current: { planCode: string; planName: string; cycle: string; price: string };
@@ -417,29 +278,3 @@ export interface PlanChangePreview {
   quoteToken: string;
   excess: { key: string; label: string; used: number; max: number }[];
 }
-
-// ---- Conta Efí (API Pix): saldo e extrato ----
-export const STATEMENT_SOURCE_LABEL: Record<string, string> = {
-  PIX_IN: 'Pix recebido',
-  PIX_OUT: 'Pix enviado',
-  REFUND_IN: 'Devolução recebida',
-  REFUND_OUT: 'Devolução enviada',
-  BOLETO: 'Boleto pago',
-  FEE: 'Tarifa',
-  OTHER: 'Movimentação',
-};
-export const STATEMENT_STATUS_LABEL: Record<string, string> = {
-  REALIZADO: 'Realizado',
-  EM_PROCESSAMENTO: 'Em processamento',
-  NAO_REALIZADO: 'Não realizado',
-  DEVOLVIDO: 'Devolvido',
-};
-export const statementQuery = z.object({
-  from: optIsoDate,
-  to: optIsoDate,
-  direction: z.enum(['IN', 'OUT']).or(z.literal('').transform(() => undefined)).optional(),
-  q: optText(120),
-  page: z.coerce.number().int().min(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(200).default(50),
-});
-export type StatementQuery = z.infer<typeof statementQuery>;

@@ -385,10 +385,4 @@ class SupportTimelineService
             'error' => $available ? null : ($media['error'] ?? ($inbound ? 'O WhatsApp só guarda os arquivos recebidos por 7 dias.' : 'A cópia do arquivo não foi guardada.')),
         ];
     }
-
-    /** Contato com as conversas, para a exclusão a pedido do titular. */
-    public static function contactOf(SupportConversation $c): ?SupportContact
-    {
-        return $c->contact()->first();
-    }
 }

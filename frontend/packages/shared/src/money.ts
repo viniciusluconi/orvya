@@ -1,9 +1,5 @@
 // Dinheiro (string decimal na API) e retenções de faturamento (doc 01 §5.5).
 
-export const toCents = (v: string | number | null | undefined): number => {
-  if (v === null || v === undefined || v === '') return 0;
-  return Math.round(Number(v) * 100);
-};
 export const fromCents = (c: number): string => (c / 100).toFixed(2);
 
 export function formatBRL(v: string | number | null | undefined): string {

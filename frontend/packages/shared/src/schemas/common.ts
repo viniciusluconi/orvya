@@ -9,10 +9,7 @@ export function partialObject<T extends z.ZodRawShape>(schema: z.ZodObject<T>) {
   return z.object(shape).partial();
 }
 
-// Helpers de validação com mensagens pt-BR reutilizados por todos os módulos.
-export const req = (label = 'Campo') => z.string({ error: `${label} é obrigatório` }).trim().min(1, 'Obrigatório');
 export const optStr = z.string().trim().optional().nullable().transform((v) => (v ? v : null));
-export const id = z.string().min(1, 'Obrigatório');
 export const optId = z.string().optional().nullable().transform((v) => (v ? v : null));
 export const isoDate = z.string({ error: (issue) => issue.input === undefined ? 'Obrigatório' : 'Data inválida' }).refine(isValidISODate, 'Data inválida');
 export const optIsoDate = isoDate.optional().nullable().or(z.literal('').transform(() => null));
@@ -36,14 +33,3 @@ export const cnj = z
   .transform((v) => (v ? onlyDigits(v) : null));
 
 export const email = z.string().trim().toLowerCase().email('E-mail inválido.');
-
-export const listQuery = z.object({
-  limit: z.coerce.number().int().min(1).max(200).default(25),
-  cursor: z.string().optional(),
-  q: z.string().optional(),
-  sort: z.string().optional(),
-});
-export type ListQuery = z.infer<typeof listQuery>;
-
-/** Controllers legados com filtros textuais/CSV não aceitam objetos ou parâmetros repetidos. */
-export const flatQuerySchema = z.record(z.string(), z.string());

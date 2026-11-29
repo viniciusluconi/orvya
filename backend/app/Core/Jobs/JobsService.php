@@ -533,11 +533,6 @@ class JobsService
         }
     }
 
-    public function isPaused(): bool
-    {
-        return (bool) Redis::connection()->get('jobs:paused');
-    }
-
     public function pause(): void
     {
         Redis::connection()->set('jobs:paused', '1');

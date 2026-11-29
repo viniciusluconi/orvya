@@ -45,11 +45,6 @@ class CouponsService
         return $c->maxRedemptions === null || $c->redeemedCount < $c->maxRedemptions;
     }
 
-    public static function couponDiscountLabel(Coupon $c): string
-    {
-        return $c->discountType === 'PERCENT' ? Js::number($c->discountValue).'%' : Money::formatBRL(Js::number($c->discountValue));
-    }
-
     /** @return array<string, mixed> */
     private function view(Coupon $c): array
     {

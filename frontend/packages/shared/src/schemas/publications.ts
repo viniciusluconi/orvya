@@ -1,8 +1,8 @@
 // Schemas Zod do módulo "publications" (pesquisas em diários, publicações, tratamento). A busca automática de processos fica em `lawsuit-search.ts`.
 import { z } from 'zod';
-import { ACTIVITY_TYPES, UFS } from '../enums';
+import { UFS } from '../enums';
 import { isValidCnj, isValidCpf, onlyDigits } from '../validators';
-import { isoDate, isoDateTime } from './common';
+import { isoDateTime } from './common';
 import { isValidISODate } from '../dates';
 
 export const PUBLICATION_STATUSES = ['RECEIVED', 'ASSIGNED', 'REJECTED'] as const;
@@ -66,17 +66,6 @@ export const publicationSearchSchema = z
     if (v.scope === 'ONE_STATE' && v.states.length !== 1) ctx.addIssue({ code: 'custom', path: ['states'], message: 'Selecione um estado' });
     if (v.scope === 'MANY_STATES' && v.states.length < 2) ctx.addIssue({ code: 'custom', path: ['states'], message: 'Selecione ao menos dois estados' });
   });
-export type PublicationSearchInput = z.infer<typeof publicationSearchSchema>;
-
-export const PUBLICATION_PERIODS = ['7d', '30d', '90d', '365d', 'all'] as const;
-export const publicationListQuery = z.object({
-  status: z.enum(PUBLICATION_STATUSES).default('RECEIVED'),
-  q: z.string().trim().optional(),
-  period: z.enum(PUBLICATION_PERIODS).default('all'),
-  limit: z.coerce.number().int().min(1).max(100).default(20),
-  cursor: z.string().optional(),
-});
-export type PublicationListQuery = z.infer<typeof publicationListQuery>;
 
 const pubDate = z
   .string({ error: 'Obrigatório' })
@@ -94,51 +83,7 @@ export const publicationImportItem = z.object({
     .refine((v) => !v || isValidCnj(v), 'Número CNJ inválido')
     .transform((v) => (v ? onlyDigits(v) : null)),
 });
-export type PublicationImportItem = z.infer<typeof publicationImportItem>;
 
-/** Importação manual: `items` (JSON) ou `csv` (texto com cabeçalho data;diario;conteudo;cnj — separador `;` ou `,`). */
-export const publicationImportSchema = z
-  .object({
-    items: z.array(publicationImportItem).max(500, 'Máximo de 500 publicações por importação').optional(),
-    csv: z.string().max(5_000_000).optional(),
-    searchId: z.string().optional().nullable(),
-  })
-  .refine((v) => (v.items && v.items.length > 0) || (v.csv && v.csv.trim().length > 0), { message: 'Informe o arquivo ou as publicações', path: ['csv'] });
-export type PublicationImportInput = z.infer<typeof publicationImportSchema>;
-
-const dateOrNull = z
-  .union([isoDate, z.literal(''), z.null()])
-  .optional()
-  .transform((v) => (v ? v : null));
-const dateTimeOrNull = z
-  .union([z.string().datetime({ offset: true, message: 'Data/hora inválida' }), z.literal(''), z.null()])
-  .optional()
-  .transform((v) => (v ? v : null));
-
-export const publicationActivitySchema = z
-  .object({
-    type: z.enum(ACTIVITY_TYPES),
-    title: z.string({ error: 'Obrigatório' }).trim().min(1, 'Obrigatório').max(500),
-    dueDate: dateOrNull,
-    startAt: dateTimeOrNull,
-    responsibleId: z.string({ error: 'Obrigatório' }).min(1, 'Obrigatório'),
-  })
-  .superRefine((v, ctx) => {
-    if (v.type === 'DEADLINE' && !v.dueDate) ctx.addIssue({ code: 'custom', path: ['dueDate'], message: 'Informe a data do prazo' });
-    if ((v.type === 'HEARING' || v.type === 'EVENT') && !v.startAt) ctx.addIssue({ code: 'custom', path: ['startAt'], message: 'Informe data e hora' });
-  });
-export type PublicationActivityInput = z.infer<typeof publicationActivitySchema>;
-
-export const publicationAssignSchema = z.object({
-  matterId: z.string({ error: 'Selecione o processo' }).min(1, 'Selecione o processo'),
-  createActivities: z.array(publicationActivitySchema).max(20).default([]),
-  workflowId: z
-    .string()
-    .optional()
-    .nullable()
-    .transform((v) => (v ? v : null)),
-});
-export type PublicationAssignInput = z.infer<typeof publicationAssignSchema>;
 
 /** Atividade sugerida a partir do texto de uma publicação (revisada pelo usuário antes da atribuição). */
 export interface PublicationSuggestion {

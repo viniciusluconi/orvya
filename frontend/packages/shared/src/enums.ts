@@ -2,7 +2,6 @@
 
 /** Tipos agendáveis (agenda, workflows, publicações). O Registro fica de fora: só existe na aba Atividades do processo. */
 export const ACTIVITY_TYPES = ['TASK', 'EVENT', 'DEADLINE', 'HEARING'] as const;
-export type ScheduledActivityType = (typeof ACTIVITY_TYPES)[number];
 /** Registro: texto livre, sem data de conclusão nem alertas — guarda quem inseriu e quando. */
 export const RECORD_TYPE = 'RECORD' as const;
 export const ALL_ACTIVITY_TYPES = [...ACTIVITY_TYPES, RECORD_TYPE] as const;
@@ -70,7 +69,6 @@ export const INSTANCE_LABEL: Record<Instance, string> = {
   SUPREME: 'Supremo',
   OTHER: 'Outra',
 };
-export const VISIBILITY_LABEL = { PUBLIC: 'Público', PRIVATE: 'Privado', TEAM: 'Equipe' } as const;
 
 export const TENANT_STATUS_LABEL = {
   TRIAL: 'Teste grátis',
@@ -104,11 +102,9 @@ export const ALERT_CATEGORY_LABEL: Record<AlertCategory, string> = {
   OTHER: 'Outros',
 };
 
-export const DEMAND_RISK_LABEL: Record<number, string> = { 1: 'Provável', 2: 'Possível', 3: 'Remoto' };
 export const DEMAND_CHARGE_TYPE_LABEL: Record<number, string> = { 1: 'Original', 2: 'Corrigido' };
 
 export const UFS = [
   'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN',
   'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO',
 ] as const;
-

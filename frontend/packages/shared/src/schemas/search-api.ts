@@ -2,12 +2,6 @@ import { z } from 'zod';
 import { isValidCnj, isValidCpf, onlyDigits } from '../validators';
 
 export const searchApiSourceSchema = z.enum(['JUSBR', 'DATAJUD', 'DJEN', 'CNJ_DAILY_LIST']);
-export const searchApiPeriodSchema = z.enum(['24h', '7d', '30d', 'all']).default('7d');
-export const searchApiQuerySchema = z.object({
-  period: searchApiPeriodSchema,
-  page: z.coerce.number().int().min(1).max(100000).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(30),
-});
 export const searchApiSourceUpdateSchema = z
   .object({
     enabled: z.boolean().optional(),
@@ -47,7 +41,6 @@ export const searchApiSourceUpdateSchema = z
       .optional(),
   })
   .strict();
-export type SearchApiSourceUpdate = z.output<typeof searchApiSourceUpdateSchema>;
 export type SearchApiSource = z.infer<typeof searchApiSourceSchema>;
 
 const optionalInteger = (min: number, max: number) =>
@@ -107,14 +100,6 @@ export const searchApiAccountUpdateSchema = z
     totpSecret: z.string().max(500).optional(),
   })
   .strict();
-
-export const monitoringQuotaSchema = z.object({
-  limit: z.number().int().nonnegative(),
-  active: z.number().int().nonnegative(),
-  suspended: z.number().int().nonnegative(),
-  available: z.number().int().nonnegative(),
-});
-export type MonitoringQuota = z.infer<typeof monitoringQuotaSchema>;
 
 export const searchProvenanceSchema = z.object({
   source: z.string().min(1),

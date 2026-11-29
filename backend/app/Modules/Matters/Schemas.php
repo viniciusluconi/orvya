@@ -313,9 +313,4 @@ final class Schemas
             'provisionPct' => self::optPct(),
         ]);
     }
-
-    public static function economicIndexImport(): Schema
-    {
-        return Z::object(['csv' => Z::string()->min(1, 'Obrigatório')]);
-    }
 }

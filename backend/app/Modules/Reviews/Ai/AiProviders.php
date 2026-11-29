@@ -43,11 +43,6 @@ class AiProviders
         };
     }
 
-    public static function usesCli(string $provider): bool
-    {
-        return $provider === 'codex' || $provider === 'claude_code';
-    }
-
     /**
      * Modelos do provedor, com os níveis aceitos.
      *

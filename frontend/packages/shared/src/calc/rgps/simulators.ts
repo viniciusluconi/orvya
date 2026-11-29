@@ -2,7 +2,7 @@
 // reajustes (Simulador RMA). São aproximativos, como os da Fábrica de Cálculos: não analisam salários, recolhimentos
 // abaixo do mínimo, prazos de recolhimento nem o direito ao benefício, e não substituem as calculadoras completas.
 import Decimal from 'decimal.js';
-import { comp, compToYm, daysBetween, isValidLocalDate, plusDays, type LocalDate } from '../engine/local-date';
+import { comp, compToYm, isValidLocalDate, plusDays, type LocalDate } from '../engine/local-date';
 import { days360, specialFactor, convertDays, type CountKind, type Sex } from './time';
 
 /** Conversão de especial em comum vedada para tempo posterior à EC 103/2019 (art. 25, § 2º). */
@@ -217,6 +217,3 @@ export function projectRma(input: RmaInput, readjustments: ReadjustmentRow[], li
   }
   return { ok: true, rows, rma: value.toFixed(2), until };
 }
-
-/** Dias entre duas datas (para a tela mostrar o tamanho dos períodos). */
-export const calendarDays = (start: LocalDate, end: LocalDate): number => daysBetween(start, end) + 1;

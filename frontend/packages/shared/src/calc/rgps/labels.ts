@@ -73,40 +73,6 @@ export const EFEITOS_EXCLUSAO_EC103_OPTIONS = options({ APENAS_TEMPO: 'Apenas te
 
 export const REQUISITO_B41_PCD_OPTIONS = options({ INICIO_CONTRIBUICAO_COM_DEFICIENCIA: 'Início da contribuição com deficiência', INICIO_DEFICIENCIA: 'Início da deficiência' });
 
-export const FUNDAMENTOS: Record<string, string> = {
-  LEI_8213_ART_48_CAPUT: 'Lei 8.213, art. 48, "caput"',
-  LEI_8213_ART_48_PAR_3: 'Lei 8.213, art. 48, § 3º',
-  LEI_8213_ART_48_PAR_1: 'Lei 8.213, art. 48, § 1º',
-  LEI_8213_ART_42: 'Lei 8.213, art. 42',
-  LEI_8213_ARTS_42_E_19_SS: 'Lei 8.213, art. 42 c/c arts. 19 e ss.',
-  LEI_8213_ART_52: 'Lei 8.213, art. 52',
-  LEI_8213_ART_56: 'Lei 8.213, art. 56',
-  LEI_8213_ART_57: 'Lei 8.213, art. 57',
-  LEI_8213_ART_59: 'Lei 8.213, art. 59',
-  LEI_8213_ARTS_59_E_19_SS: 'Lei 8.213, art. 59 c/c arts. 19 e ss.',
-  LEI_8213_ART_71: 'Lei 8.213, art. 71',
-  LEI_8213_ART_74: 'Lei 8.213, art. 74',
-  LEI_8213_ART_74_E_19_SS: 'Lei 8.213, art. 74 c/c arts. 19 e ss.',
-  LEI_8213_ART_80: 'Lei 8.213, art. 80',
-  LEI_8213_ART_86: 'Lei 8.213, art. 86',
-  LEI_8213_ART_86_E_19_SS: 'Lei 8.213, art. 86 c/c arts. 19 e ss.',
-  LEI_6367_ART_9: 'Lei 6.367/1976, art. 9º',
-  EC_20_ART_9: 'EC 20, art. 9º',
-  EC_20_ART_1_CF_ART_201_PAR_7_I: 'EC 20, art. 1º (CF art. 201, § 7º, I)',
-  LC_142_ART_3_I_A_III: 'LC 142/2013, art. 3º, incisos I, II e III',
-  LC_142_ART_3_IV: 'LC 142/2013, art. 3º, inciso IV',
-  EC_103_ART_15: 'EC 103, art. 15',
-  EC_103_ART_16: 'EC 103, art. 16',
-  EC_103_ART_17: 'EC 103, art. 17',
-  EC_103_ART_18: 'EC 103, art. 18',
-  EC_103_ART_19: 'EC 103, art. 19',
-  EC_103_ART_19_PAR_1_I: 'EC 103, art. 19, § 1º, I',
-  EC_103_ART_19_PAR_1_II: 'EC 103, art. 19, § 1º, II',
-  EC_103_ART_20: 'EC 103, art. 20',
-  EC_103_ART_21: 'EC 103, art. 21',
-  USUARIO: 'Dados fornecidos pelo usuário',
-};
-
 export const MARCOS_TEMPORAIS: Record<string, string> = {
   NA_DIB: 'DIB na DER',
   DIREITO_ADQUIRIDO_ANTES_EC_20: 'Direito adquirido pelas regras anteriores à EC 20/98',

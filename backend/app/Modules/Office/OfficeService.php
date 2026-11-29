@@ -48,7 +48,6 @@ class OfficeService
         private AuditService $audit,
         private PlanLimitsService $limits,
         private StorageService $storage,
-        private SessionService $sessions,
     ) {}
 
     public function get(): Tenant

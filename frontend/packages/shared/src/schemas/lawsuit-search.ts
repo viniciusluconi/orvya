@@ -87,10 +87,6 @@ export function lawsuitSearchKindOf(mode: string | null | undefined): LawsuitSea
   return LAWSUIT_SEARCH_KINDS.find((kind) => (LAWSUIT_SEARCH_KIND[kind].modes as readonly string[]).includes(mode)) ?? null;
 }
 
-/** Modos persistidos de um grupo de resultados. */
-export const lawsuitSearchGroupModes = (group: Exclude<LawsuitSearchGroup, 'LINKS'>): LawsuitMonitorMode[] =>
-  LAWSUIT_SEARCH_KINDS.filter((kind) => LAWSUIT_SEARCH_KIND[kind].group === group).flatMap((kind) => [...LAWSUIT_SEARCH_KIND[kind].modes]);
-
 /** A importação de um resultado desta busca solicita monitoramento automaticamente. */
 export const lawsuitSearchMonitorsOnImport = (mode: string) => {
   const kind = lawsuitSearchKindOf(mode);
@@ -165,26 +161,3 @@ export type LawsuitMonitorCreateInput = z.infer<typeof lawsuitMonitorCreateSchem
 
 export const LAWSUIT_SEARCH_STATUS_FILTERS = ['PENDING', 'PAUSED', 'FOUND', 'LINKED', 'NOT_FOUND', 'FAILED'] as const;
 export type LawsuitSearchStatusFilter = (typeof LAWSUIT_SEARCH_STATUS_FILTERS)[number];
-
-export const lawsuitMonitorListQuery = z.object({
-  /** Grupo de resultados ou um modo persistido. */
-  mode: z.enum([...LAWSUIT_SEARCH_GROUPS, ...LAWSUIT_MONITOR_MODES]).optional(),
-  status: z.enum([...LAWSUIT_SEARCH_STATUS_FILTERS, ...LAWSUIT_MONITOR_STATUSES]).optional(),
-  /** Número CNJ ou inscrição OAB (parcial). */
-  q: z.string().trim().max(40).optional().transform((v) => (v ? v : undefined)),
-  limit: z.coerce.number().int().min(1).max(100).default(25),
-  cursor: z.string().optional(),
-});
-export type LawsuitMonitorListQuery = z.output<typeof lawsuitMonitorListQuery>;
-
-export const lawsuitMonitorImportSchema = z.object({ resultIndex: z.coerce.number().int().min(0).default(0), monitor: z.boolean().default(false) });
-/** Importação em lote: índices escolhidos, ou `all` (todos os não importados da busca, menos `exclude`). */
-export const lawsuitMonitorImportBatchSchema = z
-  .object({
-    all: z.boolean().default(false),
-    monitor: z.boolean().default(false),
-    resultIndexes: z.array(z.number().int().min(0)).max(1000).default([]),
-    exclude: z.array(z.number().int().min(0)).max(1000).default([]),
-  })
-  .refine((b) => b.all || b.resultIndexes.length > 0, { message: 'Selecione ao menos um processo.', path: ['resultIndexes'] });
-export type LawsuitMonitorImportBatchInput = z.infer<typeof lawsuitMonitorImportBatchSchema>;

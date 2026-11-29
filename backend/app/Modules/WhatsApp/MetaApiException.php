@@ -27,16 +27,6 @@ class MetaApiException extends RuntimeException
         return $this->metaCode === null ? $this->httpStatus === 0 || $this->httpStatus >= 500 : in_array($this->metaCode, self::TRANSIENT, true);
     }
 
-    public function publicMessage(): string
-    {
-        return match ($this->metaCode) {
-            131026 => 'Este número não recebe mensagens pelo WhatsApp. Confira o número informado.',
-            131056, 130429, 80007, 80008, 4, 613 => 'Muitas mensagens em pouco tempo. Aguarde um instante e tente de novo.',
-            131030 => 'Este número ainda não pode receber mensagens da plataforma (conta da Meta em modo de teste).',
-            default => 'Não foi possível enviar a mensagem pelo WhatsApp agora. Tente de novo em instantes.',
-        };
-    }
-
     /** Explicação em português dos erros mais comuns da Cloud API (exibida à equipe). */
     public static function describe(?int $code, string $metaMessage, ?string $details = null, ?int $subcode = null): string
     {

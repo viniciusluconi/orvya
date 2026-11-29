@@ -3,7 +3,6 @@ export * from './auth';
 export * from './office';
 export * from './contacts';
 export * from './matters';
-export * from './consultations';
 export * from './activities';
 export * from './workflows';
 export * from './documents';

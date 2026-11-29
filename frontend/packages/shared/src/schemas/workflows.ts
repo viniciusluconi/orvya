@@ -1,13 +1,8 @@
 // Schemas Zod do módulo "workflows" (modelos de atividades).
 import { z } from 'zod';
 import { ACTIVITY_TYPES } from '../enums';
-import { isoDate } from './common';
 
 export const WORKFLOW_BASE_DATES = ['ACTIVITY_DATE', 'CREATION_DATE'] as const;
-export const WORKFLOW_BASE_DATE_LABEL: Record<(typeof WORKFLOW_BASE_DATES)[number], string> = {
-  ACTIVITY_DATE: 'data da atividade',
-  CREATION_DATE: 'data da criação',
-};
 export const WORKFLOW_RESPONSIBLE_MODES = ['CREATOR', 'ACTIVITY_RESPONSIBLE', 'SPECIFIC_USER'] as const;
 export const WORKFLOW_RESPONSIBLE_LABEL: Record<(typeof WORKFLOW_RESPONSIBLE_MODES)[number], string> = {
   CREATOR: 'Criador da tarefa',
@@ -49,6 +44,3 @@ export const workflowSchema = z.object({
     .transform((v) => (v ? v : null)),
   steps: z.array(workflowStepSchema).max(100).default([]),
 });
-export type WorkflowInput = z.infer<typeof workflowSchema>;
-
-export const workflowPreviewSchema = z.object({ baseDate: isoDate.optional().nullable() });

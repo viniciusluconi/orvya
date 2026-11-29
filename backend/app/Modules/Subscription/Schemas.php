@@ -67,25 +67,6 @@ final class Schemas
         return self::isBillingType($v) ? $v : self::DEFAULT_BILLING_TYPE;
     }
 
-    /**
-     * Rótulo da forma de uma fatura do plano. `UNDEFINED` é a forma remota da fatura paga na página segura do provedor
-     * (cartão) ou de faturas legadas; exibe a preferência da assinatura quando conhecida.
-     */
-    public static function invoiceBillingTypeLabel(?string $invoiceType, ?string $preferred = null): string
-    {
-        if (! Js::truthy($invoiceType)) {
-            return '—';
-        }
-        if (self::isBillingType($invoiceType)) {
-            return self::BILLING_TYPE_LABEL[$invoiceType];
-        }
-        if ($invoiceType === 'UNDEFINED') {
-            return self::isBillingType($preferred) ? self::BILLING_TYPE_LABEL[$preferred] : 'Página de pagamento';
-        }
-
-        return $invoiceType;
-    }
-
     private static function optText(int $max): Schema
     {
         return Z::string()->trim()->max($max)->optional()->nullable()->transform(static fn ($v) => Js::truthy($v) ? $v : null);

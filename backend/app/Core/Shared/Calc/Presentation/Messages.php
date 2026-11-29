@@ -74,7 +74,7 @@ final class Messages
         'items.kind' => 'Tipo',
     ];
 
-    /** Mensagens de estado da interface (`generatorRemove` é o método de mesmo nome). */
+    /** Mensagens de estado da interface. */
     public const UI_TEXT = [
         'errorsTitle' => 'O cálculo não pode ser executado. Corrija os itens abaixo:',
         'warningsTitle' => 'Atenção',
@@ -308,25 +308,5 @@ final class Messages
             'FUTURE_ITEMS' => 'Há parcelas com vencimento posterior à data de atualização (marcadas com *).',
             'SELIC_WITH_CORRECTION' => 'A SELIC já inclui atualização monetária; verifique se a correção pelo índice deve ser mantida.',
         };
-    }
-
-    public static function generatorRemove(int $from, int $to): string
-    {
-        return "As linhas $from a $to possuem dados e serão removidas. Continuar?";
-    }
-
-    public static function indexOption(string $label, string $from, string $to): string
-    {
-        return "$label — $from a $to";
-    }
-
-    public static function rowCounter(int $n): string
-    {
-        return "$n de 480 parcelas";
-    }
-
-    public static function printFooter(int $page, int $pages, string $computedAt): string
-    {
-        return "Página $page de $pages · Calculado em $computedAt";
     }
 }

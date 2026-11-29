@@ -1,6 +1,6 @@
 // presentation/format.ts
 import { D, roundDisplay, roundFactorDisplay } from '../engine/decimal';
-import { isValidLocalDate, type LocalDate } from '../engine/local-date';
+import { type LocalDate } from '../engine/local-date';
 import type { DecimalString } from '../engine/types';
 
 const group = (int: string) => int.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -34,21 +34,4 @@ export function formatDateTimeBR(iso: string): string {
   }).formatToParts(new Date(iso));
   const v = (t: string) => parts.find((p) => p.type === t)!.value;
   return `${v('day')}/${v('month')}/${v('year')} ${v('hour')}:${v('minute')}`;
-}
-
-/** Máscara de data da interface: 'DD/MM/AAAA' (ou 'AAAA-MM-DD' colado) → LocalDate; null se inválida. */
-export function parseDateBR(s: string): LocalDate | null {
-  const t = s.trim();
-  const iso = /^\d{4}-\d{2}-\d{2}$/.test(t)
-    ? t
-    : /^(\d{2})\/(\d{2})\/(\d{4})$/.test(t)
-      ? `${t.slice(6)}-${t.slice(3, 5)}-${t.slice(0, 2)}`
-      : '';
-  return iso && isValidLocalDate(iso) ? iso : null;
-}
-/** Máscara monetária/percentual: '1.234,56' → '1234.56'; '-0,50' → '-0.50'; null se malformado. */
-export function parseNumberBR(s: string): DecimalString | null {
-  const t = s.trim();
-  if (!/^-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\d+(,\d+)?$/.test(t)) return null;
-  return t.replace(/\./g, '').replace(',', '.');
 }
