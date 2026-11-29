@@ -210,7 +210,7 @@ final class MailTemplates
         return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="'.$t['subtle'].'" style="margin:20px 0;background:'.$t['subtle'].';border-radius:8px;border-collapse:separate"><tr><td style="padding:13px 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">'.$cells.'</table></td></tr></table>';
     }
 
-    /** Título de seção da mensagem em Orvya Sans Regular de 18 px. */
+    /** Título de seção da mensagem em Inter Display Regular de 18 px. */
     public static function mailHeading(string $text): string
     {
         $t = self::theme();
@@ -357,7 +357,7 @@ final class MailTemplates
     /**
      * Template base da identidade visual: um único layout para todos os e-mails. Cada modelo troca só os textos e o
      * botão; cabeçalho, segurança e rodapé não mudam. 600 px, HTML tabular com estilos inline (Outlook, Gmail e
-     * telas estreitas). Os clientes com suporte a fontes web podem carregar a Orvya Sans hospedada no Orvya (fonte variável, com o Regular no 400 e o Medium no 500). Os demais
+     * telas estreitas). Os clientes com suporte a fontes web podem carregar a Inter (e a Inter Display nos títulos) hospedada no Orvya (fonte variável, com o Regular no 400 e o Medium no 500). Os demais
      * usam a pilha de fontes locais definida nos tokens. Mesmo desenho do
      * app: superfícies, quadros e botão com 8 px de raio e o botão com fundo em 14 px, Medium (500), sem caixa alta, com 40 px de altura e 20 px de padding lateral.
      * Imagens em PNG 2x, embutidas por Content-ID.
@@ -413,11 +413,12 @@ final class MailTemplates
         $securityCid = self::MAIL_SECURITY_CID;
         $linkRow = implode(' &nbsp;·&nbsp; ', $links);
         $moreCss = str_contains($body, 'class="email-more"') ? '<style>'.self::MORE_CSS.'</style>' : '';
-        $fontUrl = $app.'/assets/fonts/orvya-sans';
+        $fontUrl = $app.'/assets/fonts/inter';
         $fontCss = <<<HTML
 <!--[if !mso]><!--><style>
-@font-face{font-family:'Orvya Sans';font-weight:100 900;font-style:normal;src:url("{$fontUrl}/orvya-sans-1.1-variable.woff2") format("woff2")}
-@font-face{font-family:'Orvya Sans';font-weight:100 900;font-style:italic;src:url("{$fontUrl}/orvya-sans-1.1-italic-variable.woff2") format("woff2")}
+@font-face{font-family:'Inter';font-weight:100 900;font-style:normal;src:url("{$fontUrl}/inter-4.1-variable.woff2") format("woff2")}
+@font-face{font-family:'Inter';font-weight:100 900;font-style:italic;src:url("{$fontUrl}/inter-4.1-italic-variable.woff2") format("woff2")}
+@font-face{font-family:'Inter Display';font-weight:100 900;font-style:normal;src:url("{$fontUrl}/inter-display-4.1-variable.woff2") format("woff2")}
 </style><!--<![endif]-->
 HTML;
 

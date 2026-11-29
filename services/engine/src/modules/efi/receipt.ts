@@ -22,7 +22,7 @@ export interface ReceiptLine {
 const TEXT = '#1F1F1F';
 const MUTED = '#737373';
 
-/** Comprovante em PDF gerado pelo Orvya com os dados da movimentação na Efí, em Orvya Sans. */
+/** Comprovante em PDF gerado pelo Orvya com os dados da movimentação na Efí, em Inter. */
 export function efiReceipt(l: ReceiptLine, officeName: string | null, accountName: string): Promise<Buffer> {
   return brandPdf({ size: [420, 595], margins: { top: 40, bottom: 0, left: 32, right: 32 }, info: { Title: 'Comprovante', Producer: 'Orvya' } }, (doc, F) => {
     const width = 420 - 64;

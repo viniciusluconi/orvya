@@ -20,21 +20,21 @@ function embeddedFonts(pdf: Buffer): string[] {
   return [...new Set(names)].sort();
 }
 
-/** Só a Orvya Sans (nomes PostScript dos arquivos oficiais), e a Roboto do mesmo peso apenas onde houver um sinal
- * que a Orvya Sans não desenha (como o ○). */
-const onlyOrvyaSans = (fonts: string[], fallback = false) => {
+/** Só a Inter (nomes PostScript dos arquivos oficiais), e a Roboto do mesmo peso apenas onde houver um sinal
+ * que a Inter não desenha (como o ○). */
+const onlyInter = (fonts: string[], fallback = false) => {
   expect(fonts.length).toBeGreaterThan(0);
-  const allowed = fallback ? /^(OrvyaSans-(Regular|Italic|Medium|MediumItalic)|Roboto-(Regular|Italic|Medium|MediumItalic))$/ : /^OrvyaSans-(Regular|Italic|Medium|MediumItalic)$/;
+  const allowed = fallback ? /^(Inter-(Regular|Italic|Medium|MediumItalic)|InterDisplay-Regular|Roboto-(Regular|Italic|Medium|MediumItalic))$/ : /^(Inter-(Regular|Italic|Medium|MediumItalic)|InterDisplay-Regular)$/;
   for (const font of fonts) expect(font).toMatch(allowed);
 };
 
-it('relatórios, cálculos, documentos, comprovantes e boletos simulados só embutem a Orvya Sans', async () => {
-  onlyOrvyaSans(embeddedFonts(await buildPdf({ title: 'Relatório', subtitle: 'Período', office: 'Escritório', blocks: [
+it('relatórios, cálculos, documentos, comprovantes e boletos simulados só embutem a Inter', async () => {
+  onlyInter(embeddedFonts(await buildPdf({ title: 'Relatório', subtitle: 'Período', office: 'Escritório', blocks: [
     { kind: 'heading', text: 'Seção' }, { kind: 'text', text: 'Conteúdo com acentuação: ação, é, ç.' },
     { kind: 'fields', items: [['Campo', 'Valor']] },
     { kind: 'table', columns: [{ header: 'Nome', width: 2 }, { header: 'Valor', width: 1, align: 'right' }], rows: [['Ana', 'R$ 10,00']] },
   ] })));
-  onlyOrvyaSans(embeddedFonts(await renderCalculationPdf({
+  onlyInter(embeddedFonts(await renderCalculationPdf({
     title: 'Planilha de débitos', description: 'Descrição', headerLines: ['Índice: IPCA-E'],
     columns: [{ key: 'description', label: 'Descrição', numeric: false }, { key: 'total', label: 'Total', numeric: true }],
     rows: [{ seq: 1, isFuture: false, isPayment: false, cells: { description: 'Parcela', total: '-R$ 10,00' }, memo: [] }],
@@ -42,19 +42,19 @@ it('relatórios, cálculos, documentos, comprovantes e boletos simulados só emb
   }, 'Ana')));
   const html = '<h1>Contrato</h1><p><strong>Negrito</strong>, <em>itálico</em> e <strong><em>os dois</em></strong>.</p><ul><li>Item</li></ul>';
   const document = embeddedFonts(await htmlToPdf(html, 'Contrato'));
-  onlyOrvyaSans(document);
-  expect(document).toEqual(['OrvyaSans-Italic', 'OrvyaSans-Medium', 'OrvyaSans-MediumItalic', 'OrvyaSans-Regular']);
-  onlyOrvyaSans(embeddedFonts(await efiReceipt({
+  onlyInter(document);
+  expect(document).toEqual(['Inter-Italic', 'Inter-Medium', 'Inter-MediumItalic', 'Inter-Regular']);
+  onlyInter(embeddedFonts(await efiReceipt({
     sourceLabel: 'Pix', statusLabel: 'Concluído', amount: '125.50', dateOnly: true, date: '2026-11-20', occurredAt: '2026-11-20T12:00:00Z',
     direction: 'IN', counterpartName: 'João da Conceição', counterpartDoc: '000.000.000-00', counterpartBank: 'Banco', description: 'Honorários',
     endToEndId: 'E123', txid: 'tx1', chargeId: '42',
   }, 'Escritório', 'Conta principal')));
   const { pdf } = await mergeBoletos([{ id: 'c1', simulated: { payment: { id: 'pay_1', value: 99.9, dueDate: '2026-12-01', description: 'Mensalidade' }, customer: 'Cliente', line: '00190.00009 01234.567891 23456.789012 3 12340000009990' } }]);
   expect((await PDFDocument.load(pdf)).getPageCount()).toBe(1);
-  onlyOrvyaSans(embeddedFonts(pdf));
+  onlyInter(embeddedFonts(pdf));
 });
 
-it('as quatro faces da Orvya Sans têm os sinais usados nos PDFs, com o espaço não separável e o hífen sem reserva', () => {
+it('as quatro faces da Inter têm os sinais usados nos PDFs, com o espaço não separável e o hífen sem reserva', () => {
   const doc = new PDFKitDocument({ font: fontPath('regular') });
   const F = brandFonts(doc);
   for (const face of [F.regular, F.italic, F.medium, F.mediumItalic]) {
@@ -65,21 +65,21 @@ it('as quatro faces da Orvya Sans têm os sinais usados nos PDFs, com o espaço 
   doc.end();
 });
 
-it('º e ª saem na própria Orvya Sans e o ○ sai na Roboto do mesmo peso, no meio do texto', async () => {
-  onlyOrvyaSans(embeddedFonts(await buildPdf({ title: 'Processo nº 1', blocks: [
+it('º e ª saem na própria Inter e o ○ sai na Roboto do mesmo peso, no meio do texto', async () => {
+  onlyInter(embeddedFonts(await buildPdf({ title: 'Processo nº 1', blocks: [
     { kind: 'text', text: '1ª Vara Cível e 2º Juizado' },
     { kind: 'table', columns: [{ header: 'Juízo', width: 1 }], rows: [['3ª Vara']] },
   ] })));
   const fonts = embeddedFonts(await buildPdf({ title: 'Prazo', blocks: [{ kind: 'text', text: '○ Prazo em aberto' }] }));
-  onlyOrvyaSans(fonts, true);
-  expect(fonts).toEqual(expect.arrayContaining(['OrvyaSans-Regular', 'Roboto-Regular']));
+  onlyInter(fonts, true);
+  expect(fonts).toEqual(expect.arrayContaining(['Inter-Regular', 'Roboto-Regular']));
   expect(fonts).not.toContain('Roboto-Medium');
 });
 
-it('o DOCX exportado usa a Orvya Sans como fonte padrão', async () => {
+it('o DOCX exportado usa a Inter como fonte padrão', async () => {
   const docx = await htmlToDocx('<p>Texto</p>', 'Documento');
   const PizZip = (await import('pizzip')).default;
   const styles = new PizZip(docx).file('word/styles.xml')?.asText() ?? '';
-  expect(styles).toContain('w:ascii="Orvya Sans"');
+  expect(styles).toContain('w:ascii="Inter"');
   expect(styles).not.toMatch(/Calibri|Arial|Helvetica|Times|Source Sans|Akzidenz/);
 });

@@ -1,14 +1,4 @@
 /** Bibliotecas de canvas (terminal) precisam de sRGB; o preset fornece as cores em OKLCH. */
-export function themeColor(name: string) {
-  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  const context = document.createElement('canvas').getContext('2d');
-  if (!value || !context) return undefined;
-  context.fillStyle = value;
-  context.fillRect(0, 0, 1, 1);
-  const channels = Array.from(context.getImageData(0, 0, 1, 1).data);
-  if (channels[3] === 255) channels.pop();
-  return `#${channels.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
-}
 
 /**
  * Modo escuro desligado: o app, o portal e o Super Admin ficam sempre no tema claro e o alternador (`ThemeToggle`) não

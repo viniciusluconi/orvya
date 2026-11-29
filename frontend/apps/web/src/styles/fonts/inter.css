@@ -1,0 +1,8 @@
+/* Inter 4.1 (Rasmus Andersson), licença SIL OFL 1.1 em public/assets/fonts/inter/OFL.txt, hospedada no Orvya, no lugar
+ * da Commissioner desde 29/11/2026. Os WOFF2 saem do InterVariable oficial com o eixo opsz fixado: 14 na Inter (texto) e
+ * 32 na Inter Display (títulos); o eixo wght segue de 100 a 900. A versão vai no nome do arquivo porque /assets/fonts é
+ * servido com cache imutável de um ano. */
+@font-face { font-family: 'Inter'; src: url('/assets/fonts/inter/inter-4.1-variable.woff2') format('woff2'); font-style: normal; font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Inter'; src: url('/assets/fonts/inter/inter-4.1-italic-variable.woff2') format('woff2'); font-style: italic; font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Inter Display'; src: url('/assets/fonts/inter/inter-display-4.1-variable.woff2') format('woff2'); font-style: normal; font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Inter Display'; src: url('/assets/fonts/inter/inter-display-4.1-italic-variable.woff2') format('woff2'); font-style: italic; font-weight: 100 900; font-display: swap; }

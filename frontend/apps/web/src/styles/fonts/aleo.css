@@ -1,0 +1,7 @@
+/* Aleo 2.0 (Alessio Laiso), licença SIL OFL 1.1 em public/assets/fonts/aleo/OFL.txt, hospedada no Orvya, no lugar da
+ * Orvya Sans desde 29/11/2026. WOFF2 variáveis com os 668 glifos da família: um arquivo para o normal e outro para o
+ * itálico desenhado. O eixo de peso original (12 a 170) foi limitado a Thin–Black e renumerado para a escala do CSS
+ * (100 a 900), com cada peso nomeado no valor de costume (Regular 400, Medium 500, SemiBold 600). A versão vai no nome
+ * do arquivo porque /assets/fonts é servido com cache imutável de um ano. A Aleo não tem algarismos tabulares. */
+@font-face { font-family: 'Aleo'; src: url('/assets/fonts/aleo/aleo-2.0-variable.woff2') format('woff2'); font-style: normal; font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Aleo'; src: url('/assets/fonts/aleo/aleo-2.0-italic-variable.woff2') format('woff2'); font-style: italic; font-weight: 100 900; font-display: swap; }

@@ -1,7 +1,9 @@
-/* Orvya Sans 1.1, derivada da Commissioner 1.012 (Kostas Bartsokas), licença SIL OFL 1.1 em
+/* Orvya Sans 1.3, derivada da Commissioner 1.012 (Kostas Bartsokas), licença SIL OFL 1.1 em
  * public/assets/fonts/orvya-sans/OFL.txt, hospedada no Orvya. WOFF2 variáveis (eixo wght de 100 a 900) com os
  * 1.163 glifos da família: um arquivo para o normal e outro para o itálico desenhado. A versão vai no nome do
- * arquivo porque /assets/fonts é servido com cache imutável de um ano. A 1.1 estreita os algarismos (menos espaço
- * lateral e grade tabular de 1.280 unidades), sem mudar as letras. */
-@font-face { font-family: 'Orvya Sans'; src: url('/assets/fonts/orvya-sans/orvya-sans-1.1-variable.woff2') format('woff2'); font-style: normal; font-weight: 100 900; font-display: swap; }
-@font-face { font-family: 'Orvya Sans'; src: url('/assets/fonts/orvya-sans/orvya-sans-1.1-italic-variable.woff2') format('woff2'); font-style: italic; font-weight: 100 900; font-display: swap; }
+ * arquivo porque /assets/fonts é servido com cache imutável de um ano. A 1.3 deixa os glifos 10% mais altos
+ * (escala vertical em torno da linha de base, com as métricas verticais), sem mudar as larguras. A 1.2 estreitou os algarismos de novo (contornos 5%
+ * mais estreitos, menos espaço lateral e grade tabular de 1.192 unidades; na 1.1, 1.280), sem mudar as letras. Os
+ * arquivos da 1.1 continuam publicados só para os e-mails já enviados. */
+@font-face { font-family: 'Orvya Sans'; src: url('/assets/fonts/orvya-sans/orvya-sans-1.3-variable.woff2') format('woff2'); font-style: normal; font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Orvya Sans'; src: url('/assets/fonts/orvya-sans/orvya-sans-1.3-italic-variable.woff2') format('woff2'); font-style: italic; font-weight: 100 900; font-display: swap; }

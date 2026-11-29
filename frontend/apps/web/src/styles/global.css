@@ -28,22 +28,24 @@
   /*
    * Botões com texto (tamanhos xs, sm e lg) não levam ícone: só os botões só de ícone (icon-*) mostram o glifo. Ficam as
    * setas de menu e de direção (angle-*), indicadores de ordenação e de carregamento (spinner-third). Exceção: o botão
-   * da IA (`AiButton`, `data-ai-button`), que leva o ícone da IA junto do texto.
+   * da IA (`AiButton`, `data-ai-button`), que leva o ícone da IA junto do texto, e os nomes de arquivo das listas de
+   * anexos (`data-file-link`), com o ícone do tipo do arquivo (desde 29/11/2026).
    */
-  [data-slot='button']:is([data-size='xs'], [data-size='sm'], [data-size='lg']):not([data-table-sort], [data-ai-button]) > .app-icon:not([data-symbol^='angle-'], [data-symbol='spinner-third']) {
+  [data-slot='button']:is([data-size='xs'], [data-size='sm'], [data-size='lg']):not([data-table-sort], [data-ai-button], [data-file-link]) > .app-icon:not([data-symbol^='angle-'], [data-symbol='spinner-third']) {
     display: none;
   }
-  /* Setas de listas: 18 px (--icon-sm), como os demais ícones junto do texto nos controles de 38 px, e 16 px (--icon-xs)
-     nos controles xs; para baixo fechadas e para cima abertas. */
+  /* Setas de listas: 18 px nos controles de 38 px e 16 px nos controles xs; para baixo fechadas e para cima abertas. O
+     chevron do Lucide ocupa cerca de 64% da caixa, como o do Material (60%): as caixas voltaram às de antes do SF
+     Symbols (29/11/2026). */
   :is(button, [role='button'], [role='combobox'], summary, [data-slot='dropdown-menu-sub-trigger']) .app-icon:is([data-symbol='angle-down'], [data-symbol='angle-up']),
   .app-icon[data-slot='native-select-icon'] {
-    width: var(--icon-sm);
-    height: var(--icon-sm);
+    width: 18px !important;
+    height: 18px !important;
     flex-shrink: 0;
   }
   :is([data-size='xs'], [data-size='icon-xs']) .app-icon:is([data-symbol='angle-down'], [data-symbol='angle-up']) {
-    width: var(--icon-xs);
-    height: var(--icon-xs);
+    width: 16px !important;
+    height: 16px !important;
   }
 
   /* Filtros antes da pesquisa, com quebra somente quando faltar espaço. */
@@ -93,11 +95,11 @@
        não sobe o próprio botão (28/11/2026). */
     vertical-align: middle;
   }
-  /* Ícones das ações de linha com 14 px, todos iguais (desde 28/11/2026). */
+  /* Ícones das ações de linha com 17 px, todos iguais (14 px desde 28/11/2026; 17 px desde 29/11/2026), no mesmo botão. */
   :is([data-row-action], .list-actions [data-size^='icon']) > .app-icon {
-    --icon-size: 14px;
-    width: 14px;
-    height: 14px;
+    --icon-size: 17px;
+    width: 17px;
+    height: 17px;
   }
   /* Os botões de ação ficam encostados também no toque (27/11/2026): a área de 38 px já separa os toques. */
   @media (pointer: coarse) {
@@ -209,7 +211,14 @@
 }
 .movement-row[data-focused] { outline-color: var(--primary); }
 
-/* Toasts: a cor do status da marca vira o fundo, com texto e ícone brancos (todos com contraste AA, nos dois temas). */
+/* Modais, diálogos de confirmação, gavetas e sheets com a sombra padrão do app, a mesma dos dropdowns e dos toasts
+   (`--shadow-floating`, desde 29/11/2026). No modal central, a sombra vai no painel, não na camada que rola a tela. */
+:is([data-slot='dialog-panel'], [data-slot='dialog-content']:not(:has([data-slot='dialog-panel'])), [data-slot='alert-dialog-content'], [data-slot='drawer-content'], [data-slot='sheet-content']) {
+  box-shadow: var(--shadow-floating);
+}
+
+/* Toasts (desde 29/11/2026): fundo do popover (branco no tema claro), texto escuro, só o ícone na cor do status, o X em
+   cinza escuro e a sombra dos dropdowns (`--shadow-floating`). */
 [data-sonner-toast][data-type='success'] { --toast-type-bg: var(--identity-success); }
 [data-sonner-toast][data-type='error'] { --toast-type-bg: var(--identity-danger); }
 [data-sonner-toast][data-type='warning'] { --toast-type-bg: var(--identity-warning); }
@@ -217,16 +226,17 @@
 /* Processando: Grafite com o ícone animado; o mesmo aviso muda de cor ao receber o resultado. */
 [data-sonner-toast][data-type='loading'] { --toast-type-bg: var(--identity-graphite); }
 [data-sonner-toaster] [data-sonner-toast]:is([data-type='success'], [data-type='error'], [data-type='warning'], [data-type='info'], [data-type='loading']) {
-  --normal-bg: var(--toast-type-bg);
-  --normal-bg-hover: color-mix(in oklab, var(--toast-type-bg), var(--modal-overlay) 15%);
-  --normal-border: var(--toast-type-bg);
-  --normal-border-hover: color-mix(in oklab, var(--toast-type-bg), var(--modal-overlay) 15%);
-  --normal-text: var(--identity-primary-foreground);
-  & [data-description] { color: var(--identity-primary-foreground); }
+  --normal-bg: var(--popover);
+  --normal-bg-hover: var(--popover);
+  --normal-border: var(--divider);
+  --normal-border-hover: var(--divider);
+  --normal-text: var(--popover-foreground);
+  & [data-icon] { color: var(--toast-type-bg); }
+  & [data-description] { color: var(--muted-foreground); }
 }
 /* Sobre modais e drawers (o Radix desliga os cliques fora da camada aberta), os avisos continuam clicáveis. */
-[data-sonner-toaster] [data-sonner-toast] { pointer-events: auto; box-shadow: none !important; }
-[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-title] { font-weight: 400; }
+[data-sonner-toaster] [data-sonner-toast] { pointer-events: auto; box-shadow: var(--shadow-floating) !important; }
+[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-title] { font-weight: 500; }
 [data-sonner-toaster] [data-sonner-toast] [data-close-button] { box-shadow: none !important; }
 [data-sonner-toaster] [data-sonner-toast] [data-close-button]:focus-visible { outline: 2px solid currentColor; outline-offset: 0; }
 
@@ -234,7 +244,6 @@
 #root .bn-button:hover,
 #root .bn-pricing-intro::after,
 #root .bn-plan-card { box-shadow: none; }
-[data-sonner-toaster] [data-sonner-toast][data-type='loading'] [data-icon] { color: var(--identity-primary-foreground); }
 /* Botão de fechar à direita, centralizado na altura do toast; o texto reserva espaço para ele. */
 [data-sonner-toaster] [data-sonner-toast][data-styled='true']:has([data-close-button]) { padding-inline-end: 3rem; }
 [data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-close-button][data-close-button] {
@@ -245,10 +254,11 @@
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--normal-text);
+  color: color-mix(in oklab, var(--foreground) 75%, transparent);
 }
 [data-sonner-toaster] [data-sonner-toast][data-styled='true']:hover [data-close-button][data-close-button]:hover {
-  background: color-mix(in oklab, currentColor 15%, transparent);
+  background: var(--action-hover);
+  color: var(--foreground);
 }
 
 /* Foco aplicado por código (título da página, modal): segue útil a leitores de tela, sem anel até o uso do teclado (focusIntent.ts). */
@@ -313,6 +323,13 @@
 [data-field-frame][aria-expanded='true'] {
   border-color: var(--field-error-focus, var(--input-focus));
   box-shadow: 0 0 0 2px var(--field-error-ring, var(--focus-ring));
+  outline: none;
+}
+/* Pesquisa das páginas, no desenho do botão Filtrar (desde 29/11/2026): sem borda azul no hover e sem anel no foco. A
+   busca do cabeçalho (`appearance="outline"`) segue a moldura dos campos. */
+[data-slot='search-box'][data-appearance='filled'] [data-field-frame]:is(:hover, :focus-within, :has([aria-expanded='true'])) {
+  border-color: transparent;
+  box-shadow: none;
   outline: none;
 }
 [data-field-frame]:is([aria-invalid='true'], :has([aria-invalid='true'])),
@@ -435,27 +452,22 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
 }
 
 
-/* Ícone e texto mantêm o mesmo espaçamento em todos os botões do app, e todos ficam com texto de 14 px no Medium (500,
-   sem contorno desde 26/11/2026). Vale também para os de texto (link e ghost), os filtros, as alternâncias (Toggle e ToggleGroup) e as opções de grupos
-   (página atual, mês). Os links dentro de frases e listas (`size="inline"`) seguem o tamanho e o peso do texto em volta.
+/* Ícone e texto mantêm o mesmo espaçamento em todos os botões do app, e todos ficam com texto de 14 px no peso 400, sem
+   caixa alta e sem espaçamento extra entre as letras (desde 29/11/2026; antes, 12 px no peso 600, em caixa alta e com
+   0,7 px entre as letras). Vale também para
+   os de texto (link e ghost), os filtros, as alternâncias (Toggle e ToggleGroup) e as opções de grupos (página atual,
+   mês). Os links dentro de frases e listas (`size="inline"`) seguem o tamanho, o peso e a caixa do texto em volta.
    Os gatilhos de menu, popover e dica do Radix trocam o `data-slot` do botão pelo deles: a classe `group/button` da base
    do Button os mantém nestas regras. */
 :is([data-slot='button'], .group\/button, [data-slot='toggle'], [data-slot='toggle-group-item']) { column-gap: 4px; font-size: 0.875rem; font-weight: 500; }
 :is([data-slot='button'], .group\/button)[data-size='inline'] { font-size: inherit; font-weight: inherit; }
-/* Botões com fundo (primário, outline, secundário, filtro e destrutivo) e o "Cancelar" dos modais: 14 px no Medium (500),
-   sem caixa alta e sem espaço extra entre as letras (desde 28/11/2026; antes, 12 px em caixa alta com 0,7 px), em todos
-   os tamanhos com texto. Opções que
-   marcam um estado dentro de um grupo (página atual, mês escolhido, alternâncias com `aria-pressed`) seguem o texto
-   das opções vizinhas. Os gatilhos de menu, popover e dica do Radix trocam o `data-slot` do botão pelo deles: a classe
-   `group/button` da base do Button continua identificando o botão. */
+/* Botões com fundo (primário, outline, secundário, filtro e destrutivo) e o "Cancelar" dos modais: a tipografia da regra
+   acima com a linha na altura do texto, em todos os tamanhos com texto. */
 :is([data-slot='button'], .group\/button):is([data-variant='default'], [data-variant='outline'], [data-variant='secondary'], [data-variant='filter'], [data-variant='destructive'], [data-variant='cancel']):not([data-size^='icon'], [data-size='inline'], [aria-pressed], [aria-current]) {
-  font-size: 0.875rem;
   line-height: 1;
-  font-weight: 500;
 }
 /* Rodapé dos modais, das gavetas e das confirmações (desde 26/11/2026): todos os botões só em texto, sem fundo, com a
-   mesma tipografia dos botões com fundo (14 px no Medium, sem caixa alta, regra acima), como o
-   "Cancelar". A ação principal fica no azul dos links, as neutras no cinza 600 (o hover vai para a cor do texto) e as
+   tipografia dos botões com fundo (14 px, regra acima), mas no peso 600 (desde 29/11/2026), como o "Cancelar". A ação principal fica no azul dos links, as neutras no cinza 600 (o hover vai para a cor do texto) e as
    destrutivas, todos os "Excluir…" e os "Cancelar …" (`data-delete`, marcado pelo Button) em vermelho, com o hover num vermelho um pouco
    mais claro. Sem fundo, os botões não têm padding lateral (só o texto, alinhado às bordas do conteúdo do modal) e ficam a
    24 px um do outro, no rodapé e nas barras de ações dentro dele. Vale também, em todo o app, para os grupos de botões
@@ -478,6 +490,7 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
 }
 :is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button)):is([data-variant='default'], [data-variant='outline'], [data-variant='secondary'], [data-variant='filter'], [data-variant='destructive'], [data-variant='cancel']):not([data-size^='icon'], [data-size='inline']) {
   padding-inline: 0;
+  font-weight: 500;
 }
 :is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button)):is([data-variant='outline'], [data-variant='secondary'], [data-variant='filter']):not([data-delete]):is(:hover, [aria-expanded='true']):not(:disabled, [aria-disabled='true']) {
   color: var(--foreground);
@@ -489,28 +502,29 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
   color: color-mix(in oklch, var(--identity-danger), var(--background) 25%);
   opacity: 1;
 }
-/* A navegação lateral usa Orvya Sans Regular inclusive no item ativo e durante o hover. */
-:is(.sidebar-nav-item, [data-slot='sidebar-menu-button'], [data-slot='sidebar-menu-sub-button']) { font-weight: 400; }
-/* Item ativo: barra azul de 4 × 24 px na borda esquerda, menor que a altura do item e centrada nela, com só os cantos da direita
-   arredondados (desde 28/11/2026). */
+/* A navegação lateral usa o peso 500 (Medium) em todos os itens, inclusive no ativo e durante o hover (desde 29/11/2026;
+   antes, Regular). */
+:is(.sidebar-nav-item, [data-slot='sidebar-menu-button'], [data-slot='sidebar-menu-sub-button']) { font-weight: 500; }
+/* Item ativo: barra azul de 5 × 20 px na borda esquerda (desde 29/11/2026, à noite; antes 5 × 18, 6 × 16, 4 × 16, 6 × 20, 5 × 20 e 4 × 24 px), menor
+   que a altura do item e centrada nela, com só os cantos da direita arredondados (desde 28/11/2026). */
 .sidebar-nav-item:is([aria-current='page'], [aria-current='true'])::before {
   content: '';
   position: absolute;
   top: 50%;
   left: 0;
-  width: 4px;
-  height: 24px;
+  width: 5px;
+  height: 20px;
   border-radius: 0 9999px 9999px 0;
   background: var(--primary);
   transform: translateY(-50%);
   pointer-events: none;
 }
 
-/* Ícones do menu lateral (escritório, Super Admin e menu secundário): todos com 14 px, expandido ou recolhido, com o
-   desenho ocupando a caixa inteira (desde 28/11/2026). */
+/* Ícones do menu lateral (escritório, Super Admin e menu secundário): todos com 15 px (14 px até 29/11/2026), expandido ou
+   recolhido, com o desenho ocupando a caixa inteira (desde 28/11/2026). O ícone do botão do menu tem o mesmo tamanho. */
 .sidebar-nav-item > .app-icon:first-child {
-  width: 14px !important;
-  height: 14px !important;
+  width: 15px !important;
+  height: 15px !important;
 
   > svg {
     --icon-inset-total: 0px;
@@ -525,13 +539,18 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
 :is([data-slot='dialog-content'], [data-slot='drawer-content']) .activity-title {
   color: var(--foreground);
 }
+/* Atividades da agenda (semana e mês): título na cor do texto (preto) e no peso 500, desde 29/11/2026. As concluídas e
+   canceladas seguem o cinza riscado da pílula. */
+.activity-title.calendar-activity-title { color: var(--foreground); font-weight: 500; }
+.line-through > .activity-title.calendar-activity-title { color: inherit; }
 :is(a, button).activity-title:is(:hover, :focus-visible),
 :is(a, button):is(:hover, :focus-visible) .activity-title {
   text-decoration-line: underline;
 }
-/* Cabeçalhos de listas e tabelas, no app e no Super Admin: 11 px no Bold (700), caixa alta e Grafite em todas as colunas,
-   inclusive nas ordenáveis (botões fantasma, que sem esta regra herdariam os 14 px dos botões) (desde 28/11/2026). */
-:is([data-slot='table-head'], [data-slot='table-head'] :is([data-slot='button'], button)) { font-family: var(--font-sans); font-size: 11px; font-weight: 700; }
+/* Cabeçalhos de listas e tabelas, no app e no Super Admin: 11 px no Semibold (600, desde 29/11/2026; antes 700), caixa
+   alta com 0,04em de espaçamento e Grafite em todas as colunas, inclusive nas ordenáveis (botões fantasma, que sem esta
+   regra herdariam os 14 px dos botões) (desde 28/11/2026). */
+:is([data-slot='table-head'], [data-slot='table-head'] :is([data-slot='button'], button)) { font-family: var(--font-sans); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; }
 /* Listas do Astrea, em todo o app: no computador, a tabela (Table e TableSurface) fica num quadro com a borda e o raio das
    superfícies, também dentro de cartões, painéis, modais e gavetas (a rolagem horizontal do contêiner
    recorta o hover das linhas nos cantos). Abaixo de 1024 px as linhas da Table viram cartões próprios. */
@@ -568,20 +587,24 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
   margin-inline: 0;
 }
 /* Setas de menu (para baixo e para cima) dos botões com texto (Filtrar, Adicionar, gatilhos de menu e popover), em todos
-   os tamanhos: 25 px, como a seta do botão da pessoa no cabeçalho (ShellUser). A margem de −3,5 px desconta o respiro
-   do desenho só depois da seta; antes dela, sem margem, o espaço até o texto fica com cerca de 8 px (desde 26/11/2026).
-   Os botões só de ícone e os `size="inline"` ficam como estão. */
+   os tamanhos: 25 px, a caixa da época do Material (o chevron do Lucide ocupa cerca de 64% dela; o do SF Symbols, 85%,
+   pedia 16 px). A margem de −1 px desconta o respiro do desenho só depois da seta (29/11/2026). Os botões só de ícone e
+   os `size="inline"` ficam como estão. */
 :is([data-slot='button'], .group\/button):not([data-size^='icon'], [data-size='inline']) > :is([data-symbol='angle-down'], [data-symbol='angle-up']) {
-  width: 25px;
-  height: 25px;
-  margin-inline: 0 -3.5px;
+  width: 25px !important;
+  height: 25px !important;
+  margin-inline: 0 -1px;
 }
-/* No botão Filtrar, a seta fica com 16 px, sem a margem negativa, e 2 px a mais antes dela: os mesmos cerca de 8 px até o
-   texto (desde 26/11/2026). */
+/* No botão Filtrar, a seta fica com 16 px (12 px com o SF Symbols; 29/11/2026), sem a margem negativa, e pelo menos 2 px a mais antes dela: os mesmos cerca de
+   8 px até o texto (desde 26/11/2026). Quando o botão é mais largo que o conteúdo, o texto fica à esquerda e a seta
+   encosta na direita (desde 29/11/2026). */
+:is([data-slot='button'], .group\/button)[data-variant='filter']:not([data-size^='icon']) { justify-content: flex-start; }
 :is([data-slot='button'], .group\/button)[data-variant='filter'] > :is([data-symbol='angle-down'], [data-symbol='angle-up']) {
-  width: 16px;
-  height: 16px;
-  margin-inline: 2px 0;
+  width: 16px !important;
+  height: 16px !important;
+  margin-inline: auto 0;
+  padding-inline-start: 2px;
+  box-sizing: content-box;
 }
 
 
@@ -602,4 +625,50 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
    os campos ficam lado a lado nas próprias telas. */
 [data-popover]:has([data-filter-panel]) {
   max-height: var(--radix-popover-content-available-height, calc(100dvh - 16px));
+}
+
+/* Barra de rolagem que só aparece durante a rolagem (`data-scrolling`, ligado pelo componente e desligado 1 s depois da
+   última rolagem): 4 px, sem as setas das pontas, quase transparente (desde 29/11/2026). No Firefox, que não tem os
+   seletores ::-webkit-scrollbar, a barra fina padrão com as mesmas cores. */
+.auto-hide-scrollbar::-webkit-scrollbar { width: 4px; height: 4px; background: transparent; }
+.auto-hide-scrollbar::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+.auto-hide-scrollbar::-webkit-scrollbar-track,
+.auto-hide-scrollbar::-webkit-scrollbar-corner { background: transparent; }
+.auto-hide-scrollbar::-webkit-scrollbar-thumb { border-radius: 9999px; background: transparent; }
+.auto-hide-scrollbar[data-scrolling]::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--muted-foreground) 35%, transparent); }
+@supports not selector(::-webkit-scrollbar) {
+  .auto-hide-scrollbar { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+  .auto-hide-scrollbar[data-scrolling] { scrollbar-color: color-mix(in srgb, var(--muted-foreground) 35%, transparent) transparent; }
+}
+
+/* Barras de rolagem internas do app (painéis, listas, tabelas, modais, menus…): finas, sem setas, invisíveis em repouso;
+   aparecem suavemente ao rolar ou ao abrir um painel e somem meio segundo depois (data-scrolling vem de
+   lib/transientScrollbars.ts). A rolagem da página (html/body) mantém a barra do @layer base acima.
+   A opacidade é uma variável registrada, o que permite a transição da cor. */
+@property --scrollbar-alpha {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
+:where(body *) {
+  --scrollbar-alpha: 0%;
+  transition: --scrollbar-alpha 300ms ease-out;
+}
+:where(body *)[data-scrolling] {
+  --scrollbar-alpha: 10%;
+  transition-duration: 200ms;
+}
+:where(body *)::-webkit-scrollbar { width: 6px; height: 6px; }
+:where(body *)::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+:where(body *)::-webkit-scrollbar-track,
+:where(body *)::-webkit-scrollbar-corner { background: transparent; }
+:where(body *)::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: color-mix(in oklch, var(--foreground) var(--scrollbar-alpha), transparent);
+}
+@supports not selector(::-webkit-scrollbar) {
+  :where(body *) {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklch, var(--foreground) var(--scrollbar-alpha), transparent) transparent;
+  }
 }

@@ -1,0 +1,11 @@
+/* Commissioner 1.012 (Kostas Bartsokas), licença SIL OFL 1.1 em public/assets/fonts/commissioner/OFL.txt, hospedada
+ * no Orvya, no lugar da Aleo desde 29/11/2026. WOFF2 variáveis (eixo wght de 100 a 900) com os 1.163 glifos da família,
+ * gerados do arquivo do Google Fonts com os eixos FLAR e VOLM em 0: um arquivo com slnt 0 para o normal e outro com
+ * slnt -12 para o itálico. Na 1.012.5 (alteração do Orvya) só os algarismos e a pontuação dos números mudam: o desenho
+ * dos algarismos fica 8% mais estreito, os algarismos proporcionais e os sinais - ‐ – ‒ , . : ; / \ perdem 80% de cada
+ * margem lateral (medida no peso 400 do romano, a mesma no itálico) e os tabulares (tnum) passam de 1.356 para 1.055
+ * unidades de largura, com cada algarismo centralizado. Aspas, reticências e o ponto médio, que usam o ponto e a vírgula
+ * como componente, não mudam. Na 1.012.6 (29/11/2026, pedido do responsável) os algarismos comuns e os tabulares ganham 50
+ * unidades de largura (25 de cada lado), com o desenho igual; as letras não mudam. A versão vai no nome do arquivo porque /assets/fonts é servido com cache imutável de um ano. */
+@font-face { font-family: 'Commissioner'; src: url('/assets/fonts/commissioner/commissioner-1.012.6-variable.woff2') format('woff2'); font-style: normal; font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Commissioner'; src: url('/assets/fonts/commissioner/commissioner-1.012.6-italic-variable.woff2') format('woff2'); font-style: italic; font-weight: 100 900; font-display: swap; }
