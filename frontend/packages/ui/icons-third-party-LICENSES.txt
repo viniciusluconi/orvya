@@ -1,5 +1,8 @@
-Font Awesome 4.7.0 by @davegandy - https://fontawesome.com/v4/
-Os desenhos de src/icon-paths.ts vêm da fonte do Font Awesome 4.7.0 (fonts/fontawesome-webfont.svg).
+Material Symbols Rounded (Google) - https://fonts.google.com/icons
+Os desenhos de src/icon-paths.ts vêm dos SVGs oficiais do Material Symbols Rounded (peso 400, sem preenchimento, grau 0,
+tamanho óptico 24), em fonts.gstatic.com/s/i/short-term/release/materialsymbolsrounded/<nome>/default/24px.svg.
+Licença: Apache License 2.0 - https://www.apache.org/licenses/LICENSE-2.0
+
+Logo do WhatsApp: Font Awesome 4.7.0 by @davegandy - https://fontawesome.com/v4/
+O desenho vem da fonte do Font Awesome 4.7.0 (fonts/fontawesome-webfont.svg).
 Fonte: SIL OFL 1.1 - https://scripts.sil.org/OFL
-Código (CSS, LESS, Sass): MIT License - https://opensource.org/licenses/mit-license.html
-Documentação: CC BY 3.0 - https://creativecommons.org/licenses/by/3.0/

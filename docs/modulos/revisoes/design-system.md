@@ -58,7 +58,7 @@ conjunto de tokens e componentes, aplicando a [identidade visual v1.0](../../ide
   com caixa alta e 20 px de padding lateral naqueles com fundo; ícones só nos botões sem texto, salvo setas e carregamento.
   Campos usam a borda do tema e o anel de foco. Menus flutuantes usam o raio de 2 px e a mesma sombra curta.
   Selos com contorno, raio de 4 px e texto em caixa alta, com a opção `solid` onde o status pede fundo cheio.
-  Cabeçalhos de tabela em 12 px semibold, em caixa alta e Grafite. Ícones Font Awesome 4.7, dimensionados pelo papel na escala `--icon-*` (20 px nos botões só de ícone padrão).
+  Cabeçalhos de tabela em 12 px semibold, em caixa alta e Grafite. Ícones Material Symbols Rounded (peso 400), dimensionados pelo papel na escala `--icon-*` (20 px nos botões só de ícone padrão).
   tipografia compartilhada no aplicativo, no painel, no portal e nas telas públicas. Consulte a escala no guia de identidade visual.
 - Busca: `SearchBox` de 300 px nas páginas (limitado à largura disponível), sem fundo, com borda `--search-border` e papel `searchbox`. No cabeçalho o mesmo campo é uma `combobox`: no desktop cresce de 280 para até 480 px no hover e mantém a largura com foco; no celular abre em `Modal`. Nenhuma busca de página expande no hover. Filtros da página num só botão (`FilterButton`/`FilterPanel`), com
   as etiquetas removíveis (`FilterChips`/`Chip filter`) abaixo.

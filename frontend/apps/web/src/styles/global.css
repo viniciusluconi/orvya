@@ -99,13 +99,6 @@
     width: 14px;
     height: 14px;
   }
-  /* Mesma altura de desenho em todas as ações (14 px). O `edit` do Font Awesome 4.7 é largo e baixo (1408 de altura em 1792
-     de largura): na caixa de 18 px, o desenho fica com os mesmos 14 px de altura dos demais. */
-  :is([data-row-action], .list-actions [data-size^='icon']) > .app-icon[data-symbol='edit'] {
-    --icon-size: 18px;
-    width: 18px;
-    height: 18px;
-  }
   /* Os botões de ação ficam encostados também no toque (27/11/2026): a área de 38 px já separa os toques. */
   @media (pointer: coarse) {
     .list-actions, [data-row-action] { --row-action-size: var(--control-h-md); }
@@ -496,7 +489,7 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
   color: color-mix(in oklch, var(--identity-danger), var(--background) 25%);
   opacity: 1;
 }
-/* A navegação lateral usa Noto Sans Regular inclusive no item ativo e durante o hover. */
+/* A navegação lateral usa Orvya Sans Regular inclusive no item ativo e durante o hover. */
 :is(.sidebar-nav-item, [data-slot='sidebar-menu-button'], [data-slot='sidebar-menu-sub-button']) { font-weight: 400; }
 /* Item ativo: barra azul de 4 × 24 px na borda esquerda, menor que a altura do item e centrada nela, com só os cantos da direita
    arredondados (desde 28/11/2026). */

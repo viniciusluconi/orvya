@@ -1,304 +1,284 @@
-// Uso: node scripts/icons.mjs <pasta "package" do pacote font-awesome@4.7.0 (npm pack font-awesome@4.7.0)>
-// Gera src/icon-paths.ts só com desenhos do Font Awesome 4.7 (https://fontawesome.com/v4/icons/), lidos da fonte SVG
-// (fonts/fontawesome-webfont.svg) pelo código de cada nome em css/font-awesome.css.
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+// Uso: node scripts/icons.mjs <pasta de cache dos SVGs>
+// Gera src/icon-paths.ts só com desenhos do Material Symbols Rounded (https://fonts.google.com/icons), peso 400 (Regular),
+// sem preenchimento, grau 0 e tamanho óptico 24, os arquivos oficiais de
+// fonts.gstatic.com/s/i/short-term/release/materialsymbolsrounded/<nome>/default/24px.svg. Os que faltam na pasta são
+// baixados para ela; com a pasta cheia, o gerador roda sem rede.
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-// Nome do app (também identifica os ícones dos avisos persistidos) -> nome no Font Awesome 4.7. Onde o FA 4 tem a versão
-// em contorno ("-o"), ela é a escolhida, como o traço Regular de antes; sem equivalente exato, o desenho mais próximo.
-const FA4 = {
-  'address-book': 'address-book-o',
-  'align-center': 'align-center',
-  'align-justify': 'align-justify',
-  'align-left': 'align-left',
-  'align-right': 'align-right',
-  'analytics': 'bar-chart',
-  'angle-down': 'angle-down',
-  'angle-left': 'angle-left',
-  'angle-right': 'angle-right',
-  'angle-up': 'angle-up',
+// Nome do app (também identifica os ícones dos avisos persistidos) -> nome no Material Symbols. Sem equivalente exato,
+// o desenho mais próximo.
+const MATERIAL = {
+  'address-book': 'contacts',
+  'align-center': 'format_align_center',
+  'align-justify': 'format_align_justify',
+  'align-left': 'format_align_left',
+  'align-right': 'format_align_right',
+  'analytics': 'bar_chart',
+  'angle-down': 'keyboard_arrow_down',
+  'angle-left': 'keyboard_arrow_left',
+  'angle-right': 'keyboard_arrow_right',
+  'angle-up': 'keyboard_arrow_up',
   'archive': 'archive',
-  'arrow-down': 'arrow-down',
-  'arrow-left': 'arrow-left',
-  'arrow-right': 'arrow-right',
-  'arrow-up': 'arrow-up',
-  'ban': 'ban',
-  'bars': 'bars',
-  'bell': 'bell-o',
-  'bell-slash': 'bell-slash-o',
-  'binoculars': 'binoculars',
-  'bold': 'bold',
+  'arrow-down': 'arrow_downward',
+  'arrow-left': 'arrow_back',
+  'arrow-right': 'arrow_forward',
+  'arrow-up': 'arrow_upward',
+  'ban': 'block',
+  'bars': 'menu',
+  'bell': 'notifications',
+  'bell-slash': 'notifications_off',
+  'binoculars': 'travel_explore',
+  'bold': 'format_bold',
   'bolt': 'bolt',
-  'book-open': 'book',
-  'box': 'cube',
-  'brackets-curly': 'code',
-  'briefcase': 'briefcase',
-  'building': 'building-o',
-  'bullhorn': 'bullhorn',
-  'bullseye-pointer': 'bullseye',
-  'calculator': 'calculator',
-  'calendar': 'calendar-o',
-  'calendar-alt': 'calendar',
-  'calendar-check': 'calendar-check-o',
-  'calendar-plus': 'calendar-plus-o',
-  'camera': 'camera',
-  'chart-area': 'area-chart',
-  'chart-bar': 'bar-chart',
-  'chart-column': 'bar-chart',
-  'chart-line': 'line-chart',
+  'book-open': 'menu_book',
+  'box': 'package_2',
+  'brackets-curly': 'data_object',
+  'briefcase': 'work',
+  'building': 'apartment',
+  'bullhorn': 'campaign',
+  'bullseye-pointer': 'ads_click',
+  'calculator': 'calculate',
+  'calendar': 'calendar_today',
+  'calendar-alt': 'calendar_month',
+  'calendar-check': 'event_available',
+  'calendar-plus': 'calendar_add_on',
+  'camera': 'photo_camera',
+  'chart-area': 'area_chart',
+  'chart-bar': 'bar_chart',
+  'chart-column': 'bar_chart',
+  'chart-line': 'show_chart',
   'check': 'check',
-  'check-circle': 'check-circle-o',
-  'check-double': 'check-circle',
-  'check-square': 'check-square-o',
-  'circle': 'circle-o',
-  'circle-user': 'user-circle-o',
-  'clipboard-list': 'clipboard',
-  'clock': 'clock-o',
-  'clone': 'clone',
+  'check-circle': 'check_circle',
+  'check-double': 'done_all',
+  'check-square': 'check_box',
+  'circle': 'circle',
+  'circle-user': 'account_circle',
+  'clipboard-list': 'assignment',
+  'clock': 'schedule',
+  'clone': 'content_copy',
   'cloud': 'cloud',
-  'cloud-download': 'cloud-download',
-  'cloud-upload-alt': 'cloud-upload',
-  'code-merge': 'code-fork',
-  'cog': 'cog',
-  'comment-alt': 'comment-o',
-  'comment-alt-lines': 'commenting-o',
-  'comment-dot': 'commenting',
-  'comment-lines': 'commenting-o',
-  'comment-plus': 'comment',
-  'comments': 'comments-o',
-  'compress': 'compress',
-  'copy': 'files-o',
-  'credit-card': 'credit-card',
+  'cloud-download': 'cloud_download',
+  'cloud-upload-alt': 'cloud_upload',
+  'code-merge': 'merge',
+  'cog': 'settings',
+  'comment-alt': 'chat_bubble',
+  'comment-alt-lines': 'chat',
+  'comment-dot': 'sms',
+  'comment-lines': 'chat',
+  'comment-plus': 'add_comment',
+  'comments': 'forum',
+  'compress': 'close_fullscreen',
+  'copy': 'content_copy',
+  'credit-card': 'credit_card',
   'database': 'database',
-  'desktop': 'desktop',
-  'dollar-sign': 'dollar',
+  'desktop': 'desktop_windows',
+  'dollar-sign': 'attach_money',
   'download': 'download',
-  'edit': 'edit',
-  'ellipsis-h': 'ellipsis-h',
-  'ellipsis-v': 'ellipsis-v',
-  'envelope': 'envelope-o',
-  'envelope-circle-check': 'envelope-open-o',
-  'envelope-open': 'envelope-open-o',
-  'exchange': 'exchange',
-  'exclamation': 'exclamation',
-  'exclamation-circle': 'exclamation-circle',
-  'exclamation-triangle': 'exclamation-triangle',
-  'expand': 'expand',
-  'external-link': 'external-link',
-  'eye': 'eye',
-  'eye-slash': 'eye-slash',
-  'file-alt': 'file-text-o',
-  'file-check': 'file-o',
-  'file-csv': 'file-excel-o',
-  'file-edit': 'pencil-square-o',
-  'file-excel': 'file-excel-o',
-  'file-image': 'file-image-o',
-  'file-pdf': 'file-pdf-o',
-  'file-signature': 'pencil-square-o',
-  'file-upload': 'upload',
-  'file-word': 'file-word-o',
-  'file-zipper': 'file-archive-o',
-  'filter': 'filter',
-  'flag': 'flag-o',
-  'folder': 'folder-o',
-  'folder-open': 'folder-open-o',
-  'funnel-x': 'filter',
+  'edit': 'edit_square',
+  'ellipsis-h': 'more_horiz',
+  'ellipsis-v': 'more_vert',
+  'envelope': 'mail',
+  'envelope-circle-check': 'mark_email_read',
+  'envelope-open': 'drafts',
+  'exchange': 'swap_horiz',
+  'exclamation': 'priority_high',
+  'exclamation-circle': 'error',
+  'exclamation-triangle': 'warning',
+  'expand': 'open_in_full',
+  'external-link': 'open_in_new',
+  'eye': 'visibility',
+  'eye-slash': 'visibility_off',
+  'file-alt': 'description',
+  'file-check': 'task',
+  'file-csv': 'csv',
+  'file-edit': 'edit_document',
+  'file-excel': 'table_view',
+  'file-image': 'image',
+  'file-pdf': 'picture_as_pdf',
+  'file-signature': 'contract_edit',
+  'file-upload': 'upload_file',
+  'file-word': 'article',
+  'file-zipper': 'folder_zip',
+  'filter': 'filter_alt',
+  'flag': 'flag',
+  'folder': 'folder',
+  'folder-open': 'folder_open',
+  'funnel-x': 'filter_alt_off',
   'gavel': 'gavel',
-  'globe': 'globe',
-  'grip-vertical': 'ellipsis-v',
-  'hand-holding-usd': 'money',
-  'hdd': 'hdd-o',
-  'highlighter': 'paint-brush',
+  'globe': 'public',
+  'grip-vertical': 'drag_indicator',
+  'hand-holding-usd': 'payments',
+  'hdd': 'hard_drive',
+  'highlighter': 'ink_highlighter',
   'history': 'history',
   'house': 'home',
-  'id-card': 'id-card-o',
+  'id-card': 'id_card',
   'inbox': 'inbox',
-  'info': 'info',
-  'info-circle': 'info-circle',
-  'italic': 'italic',
+  'info': 'info_i',
+  'info-circle': 'info',
+  'italic': 'format_italic',
   'key': 'key',
-  'landmark': 'university',
-  'language': 'language',
-  'layer-group': 'clone',
-  'life-ring': 'life-ring',
-  'lightbulb': 'lightbulb-o',
+  'landmark': 'account_balance',
+  'language': 'translate',
+  'layer-group': 'layers',
+  'life-ring': 'support',
+  'lightbulb': 'lightbulb',
   'link': 'link',
   'list': 'list',
-  'list-ol': 'list-ol',
-  'list-plus': 'list-alt',
-  'list-ul': 'list-ul',
+  'list-ol': 'format_list_numbered',
+  'list-plus': 'playlist_add',
+  'list-ul': 'format_list_bulleted',
   'lock': 'lock',
-  'map-marker-alt': 'map-marker',
-  'memory': 'microchip',
-  'message-dots': 'commenting-o',
-  'microchip': 'microchip',
-  'microphone': 'microphone',
-  'minus': 'minus',
-  'minus-square': 'minus-square-o',
-  'money-bill': 'money',
-  'monitor-heart-rate': 'heartbeat',
-  'moon': 'moon-o',
-  'network-wired': 'sitemap',
-  'newspaper': 'newspaper-o',
-  'outdent': 'outdent',
-  'palette': 'paint-brush',
-  'paper-plane': 'paper-plane-o',
-  'paperclip': 'paperclip',
-  'paste': 'clipboard',
+  'map-marker-alt': 'location_on',
+  'memory': 'memory_alt',
+  'message-dots': 'sms',
+  'microchip': 'memory',
+  'microphone': 'mic',
+  'minus': 'remove',
+  'minus-square': 'indeterminate_check_box',
+  'money-bill': 'payments',
+  'monitor-heart-rate': 'monitor_heart',
+  'moon': 'dark_mode',
+  'network-wired': 'lan',
+  'newspaper': 'newspaper',
+  'outdent': 'format_indent_decrease',
+  'palette': 'palette',
+  'paper-plane': 'send',
+  'paperclip': 'attach_file',
+  'paste': 'content_paste',
   'pause': 'pause',
-  'pen-to-square': 'pencil',
-  'phone': 'phone',
-  'play': 'play',
-  'play-circle': 'play-circle-o',
-  'plug': 'plug',
-  'plugs': 'plug',
-  'plus': 'plus',
-  'power-off': 'power-off',
+  'pen-to-square': 'edit',
+  'phone': 'call',
+  'play': 'play_arrow',
+  'play-circle': 'play_circle',
+  'plug': 'power',
+  'plugs': 'electrical_services',
+  'plus': 'add',
+  'power-off': 'power_settings_new',
   'print': 'print',
-  'qrcode': 'qrcode',
-  'question-circle': 'question-circle-o',
-  'receipt': 'file-text-o',
-  'remove-format': 'eraser',
+  'qrcode': 'qr_code',
+  'question-circle': 'help',
+  'receipt': 'receipt_long',
+  'remove-format': 'format_clear',
   'repeat': 'repeat',
-  'robot': 'cogs',
-  'rocket-launch': 'rocket',
-  'rss': 'rss',
+  'robot': 'smart_toy',
+  'rocket-launch': 'rocket_launch',
+  'rss': 'rss_feed',
   'search': 'search',
-  'search-minus': 'search-minus',
-  'server': 'server',
-  'share-alt': 'share-alt',
+  'search-minus': 'zoom_out',
+  'server': 'dns',
+  'share-alt': 'share',
   'shield': 'shield',
-  'shield-check': 'shield',
-  'sidebar': 'columns',
-  'sign-in': 'sign-in',
-  'sign-out': 'sign-out',
-  'signature': 'pencil',
-  'sitemap': 'sitemap',
-  'sliders-h': 'sliders',
-  'smile': 'smile-o',
-  'sms': 'mobile',
-  'sort': 'sort',
-  'sort-alt': 'sort-amount-desc',
-  'sort-asc': 'sort-asc',
-  'sort-desc': 'sort-desc',
-  'sparkles': 'magic',
-  'spinner': 'spinner',
-  'spinner-third': 'circle-o-notch',
-  'square': 'square-o',
-  'star': 'star-o',
-  'star-half-alt': 'star-half-o',
-  'stars': 'star',
-  'stop-circle': 'stop-circle-o',
-  'stopwatch': 'hourglass-o',
-  'sun': 'sun-o',
-  'sync-alt': 'refresh',
+  'shield-check': 'verified_user',
+  'sidebar': 'view_sidebar',
+  'sign-in': 'login',
+  'sign-out': 'logout',
+  'signature': 'signature',
+  'sitemap': 'account_tree',
+  'sliders-h': 'tune',
+  'smile': 'sentiment_satisfied',
+  'sms': 'sms',
+  'sort': 'swap_vert',
+  'sort-alt': 'sort',
+  'sort-asc': 'arrow_upward',
+  'sort-desc': 'arrow_downward',
+  'sparkles': 'auto_awesome',
+  'spinner': 'progress_activity',
+  'spinner-third': 'progress_activity',
+  'square': 'check_box_outline_blank',
+  'star': 'star',
+  'star-half-alt': 'star_half',
+  'stars': 'stars',
+  'stop-circle': 'stop_circle',
+  'stopwatch': 'timer',
+  'sun': 'light_mode',
+  'sync-alt': 'sync',
   'table': 'table',
-  'tachometer-alt': 'tachometer',
-  'tag': 'tag',
-  'tasks': 'tasks',
+  'tachometer-alt': 'speed',
+  'tag': 'sell',
+  'tasks': 'checklist',
   'terminal': 'terminal',
-  'th': 'th',
-  'th-large': 'th-large',
-  'thumbs-down': 'thumbs-o-down',
-  'thumbs-up': 'thumbs-o-up',
-  'times': 'times',
-  'times-circle': 'times-circle-o',
-  'times-octagon': 'times-circle',
-  'trash-alt': 'trash-o',
-  'trend-up': 'line-chart',
-  'underline': 'underline',
+  'th': 'apps',
+  'th-large': 'grid_view',
+  'thumbs-down': 'thumb_down',
+  'thumbs-up': 'thumb_up',
+  'times': 'close',
+  'times-circle': 'cancel',
+  'times-octagon': 'dangerous',
+  'trash-alt': 'delete',
+  'trend-up': 'trending_up',
+  'underline': 'format_underlined',
   'undo': 'undo',
-  'undo-alt': 'rotate-left',
+  'undo-alt': 'rotate_left',
   'upload': 'upload',
-  'usd-circle': 'usd',
-  'user': 'user-o',
-  'user-check': 'user',
-  'user-edit': 'user-circle',
-  'user-headset': 'headphones',
-  'user-plus': 'user-plus',
-  'user-slash': 'user-times',
-  'user-sound': 'handshake-o',
-  'user-tag': 'id-badge',
-  'user-times': 'user-times',
-  'users': 'users',
-  'wallet': 'credit-card-alt',
-  'webhooks-logo': 'plug',
-  'whatsapp': 'whatsapp',
+  'usd-circle': 'paid',
+  'user': 'person',
+  'user-check': 'how_to_reg',
+  'user-edit': 'manage_accounts',
+  'user-headset': 'support_agent',
+  'user-plus': 'person_add',
+  'user-slash': 'person_off',
+  'user-sound': 'handshake',
+  'user-tag': 'badge',
+  'user-times': 'person_remove',
+  'users': 'group',
+  'wallet': 'account_balance_wallet',
+  'webhooks-logo': 'webhook',
   'wifi': 'wifi',
-  'wifi-1': 'wifi',
-  'wifi-2': 'wifi',
-  'wifi-slash': 'ban',
-  'window-minimize': 'window-minimize',
-  'wrench': 'wrench',
+  'wifi-1': 'network_wifi_1_bar',
+  'wifi-2': 'network_wifi_2_bar',
+  'wifi-slash': 'wifi_off',
+  'window-minimize': 'minimize',
+  'wrench': 'build',
 };
 
-const root = process.argv[2];
-if (!root) throw new Error('Informe a pasta "package" do font-awesome@4.7.0.');
-const font = readFileSync(join(root, 'fonts/fontawesome-webfont.svg'), 'utf8');
-const css = readFileSync(join(root, 'css/font-awesome.css'), 'utf8');
-const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
-if (version !== '4.7.0') throw new Error('Esperado o font-awesome 4.7.0, veio ' + version);
+// Marcas que o Material Symbols não tem: o logo segue o do Font Awesome 4.7 (SIL OFL 1.1), na grade de antes.
+const BRANDS = {
+  'whatsapp': { viewBox: '0 128 1536 1536', d: 'M985 974q13 0 97.5 44t89.5 53q2 5 2 15q0 33-17 76q-16 39-71 65.5t-102 26.5q-57 0-190-62q-98-45-170-118t-148-185q-72-107-71-194v-8q3-91 74-158q24-22 52-22q6 0 18 1.5t19 1.5q19 0 26.5 6.5t15.5 27.5q8 20 33 88t25 75q0 21-34.5 57.5t-34.5 46.5q0 7 5 15q34 73 102 137q56 53 151 101q12 7 22 7q15 0 54-48.5t52-48.5zM782 1504q127 0 243.5-50t200.5-134t134-200.5t50-243.5t-50-243.5t-134-200.5t-200.5-134t-243.5-50t-243.5 50t-200.5 134t-134 200.5t-50 243.5q0 203 120 368l-79 233l242-77q158 104 345 104zM782 122q153 0 292.5 60t240.5 161t161 240.5t60 292.5t-60 292.5t-161 240.5t-240.5 161t-292.5 60q-195 0-365-94l-417 134l136-405q-108-178-108-389q0-153 60-292.5t161-240.5t240.5-161t292.5-60z' },
+};
 
-// Grade da fonte: em de 1792, linha de base em 1536 a partir do topo. Os desenhos ocupam a faixa de 128 a 1664 (1536 de
-// altura) do em, que vira a altura do viewBox; a largura é a do glifo (horiz-adv-x).
-const ASCENT = 1536, TOP = 128, HEIGHT = 1536, DEFAULT_ADV = 1536;
+// Grade do Material Symbols: viewBox 0 -960 960 960, com a área útil do desenho (20 de 24) de 80 a 880. O viewBox corta
+// essa margem, para o desenho ocupar a caixa do ícone como os do Font Awesome 4 ocupavam (altura inteira da caixa).
+const VIEWBOX = '80 -880 800 800';
+const URL_BASE = 'https://fonts.gstatic.com/s/i/short-term/release/materialsymbolsrounded';
 
-const codes = {};
-for (const m of css.matchAll(/((?:\.fa-[a-z0-9-]+:before,?\s*)+)\{\s*content:\s*"\\([0-9a-f]+)";\s*\}/g))
-  for (const n of m[1].matchAll(/\.fa-([a-z0-9-]+):before/g)) codes[n[1]] = parseInt(m[2], 16);
-const glyphs = {};
-for (const m of font.matchAll(/<glyph\b([^>]*)\/>/g)) {
-  const attrs = Object.fromEntries([...m[1].matchAll(/([a-z-]+)="([^"]*)"/g)].map((a) => [a[1], a[2]]));
-  if (!attrs.unicode?.startsWith('&#x') || !attrs.d) continue;
-  glyphs[parseInt(attrs.unicode.slice(3, -1), 16)] = { adv: Number(attrs['horiz-adv-x'] ?? DEFAULT_ADV), d: attrs.d };
-}
+const cache = process.argv[2];
+if (!cache) throw new Error('Informe a pasta de cache dos SVGs do Material Symbols Rounded.');
+mkdirSync(cache, { recursive: true });
 
-// A fonte usa o eixo y para cima; o SVG, para baixo: y' = ASCENT - y nos absolutos e dy' = -dy nos relativos.
-const ARGS = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7, Z: 0 };
-const num = (v) => String(Math.round(v * 100) / 100);
-function flip(d) {
-  const tokens = d.match(/[a-zA-Z]|-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?/g);
-  const parts = [];
-  let i = 0, cmd = null;
-  while (i < tokens.length) {
-    if (/[a-zA-Z]/.test(tokens[i])) {
-      cmd = tokens[i++];
-      parts.push(cmd);
-      if (cmd.toUpperCase() === 'Z') continue;
-    }
-    const U = cmd.toUpperCase(), rel = cmd !== U;
-    const a = tokens.slice(i, i + ARGS[U]).map(Number);
-    i += ARGS[U];
-    const fy = (y) => (rel ? -y : ASCENT - y);
-    const out = U === 'H' ? a : U === 'V' ? [fy(a[0])] : U === 'A' ? [a[0], a[1], -a[2], a[3], a[4] ? 0 : 1, a[5], fy(a[6])] : a.map((v, k) => (k % 2 ? fy(v) : v));
-    parts.push(out.map(num).join(' '));
-    if (U === 'M') cmd = rel ? 'l' : 'L';
+async function load(symbol) {
+  const file = join(cache, `${symbol}.svg`);
+  if (!existsSync(file)) {
+    const response = await fetch(`${URL_BASE}/${symbol}/default/24px.svg`);
+    if (!response.ok) throw new Error(`Ícone ausente no Material Symbols Rounded: ${symbol} (${response.status})`);
+    writeFileSync(file, await response.text());
   }
-  return parts.join(' ').replace(/ ?([a-zA-Z]) ?/g, '$1').replace(/ -/g, '-');
+  const svg = readFileSync(file, 'utf8');
+  if (!svg.includes('viewBox="0 -960 960 960"')) throw new Error(`Grade inesperada em ${symbol}.svg`);
+  const paths = [...svg.matchAll(/<path\b[^>]*\bd="([^"]+)"/g)].map((m) => m[1]);
+  if (!paths.length) throw new Error(`Sem desenho em ${symbol}.svg`);
+  return paths.join('');
 }
 
-// Desenhos que no FA 4 ficam encostados no topo da faixa (sobra embaixo): o viewBox desce para centralizá-los na altura.
-// pencil-square-o/edit ocupa de 128 a 1536; o centro passa a ser 832.
-const OFFSET_Y = { 'pencil-square-o': -64, 'edit': -64 };
+const entries = [];
+for (const [name, symbol] of Object.entries(MATERIAL)) entries.push([name, { viewBox: VIEWBOX, d: await load(symbol) }]);
+for (const [name, icon] of Object.entries(BRANDS)) entries.push([name, icon]);
+entries.sort(([a], [b]) => (a < b ? -1 : 1));
 
-const entries = Object.entries(FA4).map(([name, fa]) => {
-  const glyph = glyphs[codes[fa]];
-  if (!glyph) throw new Error(`Ícone ausente no Font Awesome 4.7: ${fa} (${name})`);
-  return `  '${name}': { viewBox: '0 ${TOP + (OFFSET_Y[fa] ?? 0)} ${glyph.adv} ${HEIGHT}', d: '${flip(glyph.d)}' },`;
-});
-
-// Grava num temporário e renomeia: com o HMR, o Vite nunca lê o arquivo pela metade.
+// Grava num temporário e renomeia: um Vite em execução nunca lê o arquivo pela metade.
 const target = new URL('../src/icon-paths.ts', import.meta.url);
 const temporary = new URL('../src/icon-paths.ts.tmp', import.meta.url);
 writeFileSync(temporary, [
   '// Gerado por scripts/icons.mjs.',
-  '/*! Font Awesome 4.7.0 by @davegandy - https://fontawesome.com/v4/ - License: SIL OFL 1.1 (font), MIT (code) */',
+  '/*! Material Symbols Rounded (Google) - https://fonts.google.com/icons - License: Apache 2.0 */',
+  '/*! Logo do WhatsApp: Font Awesome 4.7.0 by @davegandy - https://fontawesome.com/v4/ - License: SIL OFL 1.1 */',
   'export const ICON_PATHS = {',
-  ...entries,
+  ...entries.map(([name, { viewBox, d }]) => `  '${name}': { viewBox: '${viewBox}', d: '${d}' },`),
   '} satisfies Record<string, { viewBox: string; d: string }>;',
   '',
   'export type IconName = keyof typeof ICON_PATHS;',
   '',
 ].join('\n'));
 renameSync(temporary, target);
-console.log(`${entries.length} ícones do Font Awesome ${version}`);
+console.log(`${entries.length} ícones (${Object.keys(MATERIAL).length} do Material Symbols Rounded)`);
