@@ -57,7 +57,7 @@ export function useActivityNotes(a: Pick<ActivityDetail, 'id' | 'version' | 'des
 /** Campo "Observações" igual ao do formulário de edição; sem permissão, só o texto (quando houver). */
 export function ActivityDescriptionEditor({ notes, canEdit }: { notes: ActivityNotes; canEdit: boolean }) {
   if (!canEdit)
-    return notes.value ? <div className={blockClass}><span className="mb-1 block font-semibold text-foreground">Observações</span>{notes.value}</div> : null;
+    return notes.value ? <div className={blockClass}><span className="mb-1 block font-medium text-foreground">Observações</span>{notes.value}</div> : null;
   return (
     <Field label="Observações" htmlFor="activity-notes">
       <Textarea

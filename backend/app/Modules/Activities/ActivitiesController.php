@@ -8,7 +8,6 @@ use App\Core\Http\Controller;
 use App\Core\Http\Http;
 use App\Core\Http\UploadFile;
 use App\Core\Support\Js;
-use App\Core\Validation\Z;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -51,11 +50,6 @@ class ActivitiesController extends Controller
     public function print()
     {
         return Http::sendFile(ActivityPrint::activityPrintPdf($this->svc, $this->query(Schemas::activityListQuery())), 'atividades-'.Http::stamp().'.pdf', Http::PDF);
-    }
-
-    public function recent()
-    {
-        return $this->svc->recentComments();
     }
 
     public function create()
@@ -154,44 +148,6 @@ class ActivitiesController extends Controller
     public function removeAttachment(string $id, string $attachmentId)
     {
         return $this->attachments->remove($id, $attachmentId);
-    }
-
-    public function checklists(string $id)
-    {
-        return $this->svc->checklists($id);
-    }
-
-    public function addChecklist(string $id)
-    {
-        return $this->svc->addChecklist($id, $this->body(Schemas::checklist()));
-    }
-
-    public function updateChecklist(string $id, string $cid)
-    {
-        return $this->svc->updateChecklist($id, $cid, $this->body(Schemas::checklist()));
-    }
-
-    public function toggleItem(string $id, string $cid, string $itemId)
-    {
-        $b = $this->body(Z::object(['done' => Z::boolean()->optional()]));
-
-        return $this->svc->toggleChecklistItem($id, $cid, $itemId, $b['done'] ?? null);
-    }
-
-    #[HttpCode(204)]
-    public function removeChecklist(string $id, string $cid)
-    {
-        $this->svc->removeChecklist($id, $cid);
-    }
-
-    public function comments(string $id)
-    {
-        return $this->svc->comments($id);
-    }
-
-    public function addComment(string $id)
-    {
-        return $this->svc->addComment($id, $this->body(Schemas::comment()));
     }
 
     public function history(string $id)

@@ -15,7 +15,7 @@ import {
   type ActivityType,
   type ActivityTitleItem,
 } from '@orvya/shared';
-import { Icon, IconButton, AddLink, Autocomplete, Button, Checkbox, DateInput, Field, FormRow, FormStack, Modal, MultiAutocomplete, Select, Spinner, TextInput, Textarea, TimeInput, useToast, type AcOption } from '@orvya/ui';
+import { Icon, IconButton, addIconButtonClass, AddLink, Autocomplete, Button, Checkbox, DateInput, Field, FormRow, FormStack, Modal, MultiAutocomplete, Select, Spinner, TextInput, Textarea, TimeInput, useToast, type AcOption } from '@orvya/ui';
 import type { QuickAddProps } from '@/app/quickAdd';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/auth';
@@ -230,7 +230,6 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
       externalEmails: type === 'EVENT' ? v.externalEmails.split(/[,;\s]+/).map((e) => e.trim()).filter(Boolean) : existing?.externalEmails ?? [],
       recurrenceRule: type === 'EVENT' ? v.recurrenceRule || null : existing?.recurrenceRule ?? null,
       recurrenceUntil: type === 'EVENT' && v.recurrenceRule ? v.recurrenceUntil : null,
-      parentActivityId: existing ? existing.parentActivityId : context.parentActivityId ?? null,
       sourcePublicationId: context.publicationId ?? undefined,
       sourceMovementId: context.movementId ?? undefined,
     };
@@ -309,6 +308,9 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
 
   const matterLoader = type === 'TASK' || type === 'EVENT' ? suggest('matter-or-consultation') : suggest('matter');
   const err = (k: keyof FormValues) => (errors[k]?.message as string | undefined) ?? undefined;
+  /** Larguras sob medida: datas, prioridade e modalidade no tamanho do conteúdo; nomes e endereços no espaço que sobra. */
+  const cols = (gridTemplateColumns: string) => ({ gridTemplateColumns });
+  const matterAndPerson = cols('minmax(0,3fr) minmax(0,2fr)');
 
   /** Antes do local: a modalidade decide entre o endereço e o link da sala virtual. */
   const modalityField = (
@@ -330,16 +332,21 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
 
   const responsibleField = (
     <Field label="Responsável" required error={err('responsible')}>
-      <Controller
-        control={control}
-        name="responsible"
-        render={({ field }) => <Autocomplete value={field.value} onChange={field.onChange} load={suggest('responsible')} placeholder="Digite o nome do responsável ou da equipe" invalid={!!err('responsible')} aria-label="Responsável" />}
-      />
-      {!showParticipants ? (
-        <Button variant="link" size="inline" className={linkSmClass} onClick={() => setShowParticipants(true)}>
-          Envolver mais pessoas
-        </Button>
-      ) : null}
+      {/* "Envolver mais pessoas" é só o "+" ao lado do campo; some depois de aberto o campo dos envolvidos. */}
+      <div className="flex min-w-0 items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <Controller
+            control={control}
+            name="responsible"
+            render={({ field }) => <Autocomplete value={field.value} onChange={field.onChange} load={suggest('responsible')} placeholder="Pessoa ou equipe" invalid={!!err('responsible')} aria-label="Responsável" />}
+          />
+        </div>
+        {!showParticipants && (
+          <IconButton label="Envolver mais pessoas" className={addIconButtonClass} onClick={() => setShowParticipants(true)}>
+            <Icon name="plus" />
+          </IconButton>
+        )}
+      </div>
     </Field>
   );
 
@@ -372,10 +379,10 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
   const alertOne = watch('alertAmount') === '1';
   const alertField = (units: ('HOURS' | 'DAYS')[]) => (
     <Field label="Avisar com antecedência" error={err('alertAmount')}>
-      <div className={inlineClass}>
-        <TextInput type="number" min={1} max={365} {...register('alertAmount')} style={{ maxWidth: 96 }} aria-label="Antecedência do aviso" />
+      <div className="flex items-center gap-2 [&>*]:min-w-0">
+        <TextInput type="number" min={1} max={365} {...register('alertAmount')} style={{ width: 64 }} aria-label="Antecedência do aviso" />
         {units.length > 1 ? (
-          <Select {...register('alertUnit')} aria-label="Unidade da antecedência" style={{ width: 160 }} options={[{ value: 'HOURS', label: alertOne ? 'hora antes' : 'horas antes' }, { value: 'DAYS', label: alertOne ? 'dia antes' : 'dias antes' }]} />
+          <Select {...register('alertUnit')} aria-label="Unidade da antecedência" style={{ width: 136 }} options={[{ value: 'HOURS', label: alertOne ? 'hora antes' : 'horas antes' }, { value: 'DAYS', label: alertOne ? 'dia antes' : 'dias antes' }]} />
         ) : (
           <span className="muted">{alertOne ? 'dia antes' : 'dias antes'}</span>
         )}
@@ -401,10 +408,16 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                 <Field label="Título da tarefa" required error={err('titleItemId') ?? err('title')} htmlFor="af-title">
                   <Controller control={control} name="titleItemId" render={({ field }) => <ActivityTitleSelect type="TASK" value={field.value} invalid={!!err('titleItemId') || !!err('title')} legacyTitle={existing && !existing.titleItemId ? existing.title : undefined} onChange={(item) => { field.onChange(item?.id ?? ''); selectTitle(item); }} />} />
                 </Field>
-                <FormRow>
+                <FormRow cols={3} style={cols('10rem 11rem minmax(0,1fr)')}>
                   <Field label="Data" error={err('dueDate')}>
                     <Controller control={control} name="dueDate" render={({ field }) => <DateInput value={field.value} onChange={field.onChange} aria-label="Data" />} />
                   </Field>
+                  <Field label="Prioridade" required htmlFor="af-prio">
+                    <Select id="af-prio" {...register('priority')} options={PRIORITY_LEVELS.map((level) => ({ value: String(level), label: PRIORITY_LABEL[level] }))} />
+                  </Field>
+                  {responsibleField}
+                </FormRow>
+                <FormRow style={cols('14rem minmax(0,1fr)')}>
                   <Field label="Lista de tarefas" required error={err('taskListId')} htmlFor="af-list">
                     {newList === null ? (
                       <>
@@ -437,13 +450,7 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                       </div>
                     )}
                   </Field>
-                </FormRow>
-                {matterField('Processo ou atendimento')}
-                <FormRow>
-                  {responsibleField}
-                  <Field label="Prioridade" required htmlFor="af-prio">
-                    <Select id="af-prio" {...register('priority')} options={PRIORITY_LEVELS.map((level) => ({ value: String(level), label: PRIORITY_LABEL[level] }))} />
-                  </Field>
+                  {matterField('Processo ou atendimento')}
                 </FormRow>
                 {participantsField}
                 <Field label="Observações" htmlFor="af-desc">
@@ -457,7 +464,7 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                 <Field label="Título do evento" required error={err('titleItemId') ?? err('title')} htmlFor="af-title">
                   <Controller control={control} name="titleItemId" render={({ field }) => <ActivityTitleSelect type="EVENT" value={field.value} invalid={!!err('titleItemId') || !!err('title')} legacyTitle={existing && !existing.titleItemId ? existing.title : undefined} onChange={(item) => { field.onChange(item?.id ?? ''); selectTitle(item); }} />} />
                 </Field>
-                <FormRow cols={2}>
+                <FormRow cols={3} style={cols('11.5rem 11.5rem max-content')}>
                   <Field label="De" required error={err('startDate')}>
                     <Controller control={control} name="startDate" render={({ field }) => (
                       <DateInput value={field.value} aria-label={allDay ? 'Data de início' : 'Data e hora de início'} invalid={!!err('startDate')}
@@ -474,6 +481,7 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                         timeFields={allDay ? undefined : [endClock]} invalid={!!err('endDate')} />
                     )} />
                   </Field>
+                  {alertField(['HOURS', 'DAYS'])}
                 </FormRow>
                 <div className={inlineClass}>
                   <Controller control={control} name={'allDay'} render={({ field }) => <Checkbox label="Dia inteiro" name={field.name} ref={field.ref} checked={!!field.value} onCheckedChange={(checked) => field.onChange(checked === true)} onBlur={field.onBlur} />} />
@@ -494,14 +502,15 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                     <AddLink onClick={() => setRecurrenceOpen(true)}>Adicionar recorrência</AddLink>
                   )}
                 </div>
-                {alertField(['HOURS', 'DAYS'])}
-                <FormRow>
+                <FormRow style={cols('11rem minmax(0,1fr)')}>
                   {modalityField}
                   {placeField}
                 </FormRow>
                 {/* Depois do quando e do onde, a mesma ordem do prazo: processo, responsável, envolvidos e observações. */}
-                {matterField('Processo ou atendimento')}
-                {responsibleField}
+                <FormRow style={matterAndPerson}>
+                  {matterField('Processo ou atendimento')}
+                  {responsibleField}
+                </FormRow>
                 {participantsField}
                 <Field label="Enviar resumo a pessoas externas" error={err('externalEmails')}>
                   <TextInput placeholder="E-mails separados por vírgula" {...register('externalEmails')} aria-label="E-mails externos" />
@@ -517,14 +526,14 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                 <Field label="Título do prazo" required error={err('titleItemId') ?? err('title')} htmlFor="af-title">
                   <Controller control={control} name="titleItemId" render={({ field }) => <ActivityTitleSelect type="DEADLINE" value={field.value} invalid={!!err('titleItemId') || !!err('title')} legacyTitle={existing && !existing.titleItemId ? existing.title : undefined} onChange={(item) => { field.onChange(item?.id ?? ''); selectTitle(item); }} />} />
                 </Field>
-                <FormRow>
+                <FormRow cols={3} style={cols('10rem max-content minmax(0,1fr)')}>
                   <Field label="Data limite" required error={err('dueDate')}>
                     <Controller control={control} name="dueDate" render={({ field }) => <DateInput value={field.value} onChange={field.onChange} placeholder="__/__/____" invalid={!!err('dueDate')} aria-label="Data limite" />} />
                   </Field>
                   {alertField(['DAYS'])}
+                  {responsibleField}
                 </FormRow>
                 {matterField('Processo')}
-                {responsibleField}
                 {participantsField}
                 <Field label="Observações" htmlFor="af-desc">
                   <Textarea id="af-desc" placeholder="Digite as observações" {...register('description')} />
@@ -537,7 +546,7 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                 <Field label="Título da audiência" required error={err('titleItemId') ?? err('title')} htmlFor="af-title">
                   <Controller control={control} name="titleItemId" render={({ field }) => <ActivityTitleSelect type="HEARING" suggestedTitle={context.hearingSuggestion?.title} value={field.value} invalid={!!err('titleItemId') || !!err('title')} legacyTitle={existing && !existing.titleItemId ? existing.title : undefined} onChange={(item) => { field.onChange(item?.id ?? ''); selectTitle(item); }} />} />
                 </Field>
-                <FormRow>
+                <FormRow cols={3} style={cols('minmax(0,1fr) 6rem max-content')}>
                   <Field label="Data e hora de início" required error={err('startDate') ?? err('startTime')}>
                     <Controller control={control} name="startDate" render={({ field }) => (
                       <DateInput value={field.value} onChange={field.onChange} aria-label="Data e hora da audiência"
@@ -547,15 +556,15 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                   <Field label="Até" error={err('endDate')}>
                     <Controller control={control} name="endTime" render={({ field }) => <TimeInput value={field.value} onChange={field.onChange} aria-label="Hora de término" />} />
                   </Field>
+                  {alertField(['HOURS', 'DAYS'])}
                 </FormRow>
-                {alertField(['HOURS', 'DAYS'])}
                 {/* A modalidade vem antes do local: Virtual e Híbrida trocam fórum, sala e endereço pelo link. */}
-                <FormRow>
+                <FormRow style={cols('11rem minmax(0,1fr)')}>
                   {modalityField}
                   {placeField}
                 </FormRow>
                 {!online && (
-                  <FormRow>
+                  <FormRow style={cols('minmax(0,1fr) 9rem')}>
                     <Field label="Fórum" htmlFor="af-forum">
                       <TextInput id="af-forum" placeholder="Digite o fórum" {...register('courthouse')} />
                     </Field>
@@ -564,8 +573,10 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                     </Field>
                   </FormRow>
                 )}
-                {matterField('Processo', true)}
-                {responsibleField}
+                <FormRow style={matterAndPerson}>
+                  {matterField('Processo', true)}
+                  {responsibleField}
+                </FormRow>
                 {participantsField}
                 <Field label="Observações" htmlFor="af-desc">
                   <Textarea id="af-desc" placeholder="Digite as observações" {...register('description')} />
@@ -574,7 +585,7 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
             )}
             {!existing && <PendingAttachmentsField files={pendingFiles} onChange={setPendingFiles} disabled={saving} />}
             {/* O mesmo rótulo do formulário de inclusão; na edição, cada arquivo é salvo na hora, sem esperar o Salvar. */}
-            {existing && <Field label="Anexos" hint="Os anexos são salvos na hora.">
+            {existing && <Field label="Anexos">
               <ActivityAttachments activityId={existing.id} attachments={existing.attachments ?? []} canEdit={existing.permissions?.canEdit ?? false}
                 onUpdated={invalidate} disabled={saving} onPendingChange={setAttachmentsPending} />
             </Field>}

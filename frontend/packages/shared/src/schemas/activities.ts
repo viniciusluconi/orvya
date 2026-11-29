@@ -1,6 +1,6 @@
-// Schemas Zod do módulo "activities" (atividades, listas de tarefas, comentários, checklists, feriados, alertas).
+// Schemas Zod do módulo "activities" (atividades, listas de tarefas, feriados, alertas).
 import { z } from 'zod';
-import { ACTIVITY_STATUSES, ACTIVITY_TYPES, ALERT_CATEGORIES, ALL_ACTIVITY_TYPES, MODALITIES, RECURRENCE_RULES } from '../enums';
+import { ACTIVITY_STATUSES, ACTIVITY_TYPES, ALL_ACTIVITY_TYPES, MODALITIES, RECURRENCE_RULES } from '../enums';
 import { partialObject, isoDate, isoDateTime } from './common';
 
 /** Aceita `a,b` ou `?x=a&x=b` (query) e devolve string[]. */
@@ -41,7 +41,6 @@ const dateTimeOrNull = z
   .transform((v) => (v ? v : null));
 
 export const ALERT_UNITS = ['HOURS', 'DAYS'] as const;
-export type AlertUnit = (typeof ALERT_UNITS)[number];
 
 /** Campos editáveis de uma atividade (sem o tipo). Regras por tipo em `validateActivityByType`. */
 export const activityFields = z.object({
@@ -78,7 +77,6 @@ export const activityFields = z.object({
   taskListId: nullableId,
   matterId: nullableId,
   consultationId: nullableId,
-  parentActivityId: nullableId,
   recurrenceRule: z
     .union([z.enum(RECURRENCE_RULES), z.literal(''), z.null()])
     .optional()
@@ -117,28 +115,9 @@ export const activityCreateSchema = activityFields
   .superRefine((a, ctx) => {
     for (const i of validateActivityByType(a.type, a)) ctx.addIssue({ code: 'custom', path: [i.path], message: i.message });
   });
-export type ActivityCreateInput = z.infer<typeof activityCreateSchema>;
 
 /** PUT: todos os campos opcionais; o serviço mescla com o registro e revalida por tipo. */
 export const activityUpdateSchema = partialObject(activityFields).extend({ version: z.coerce.number().int().optional() });
-export type ActivityUpdateInput = z.infer<typeof activityUpdateSchema>;
-
-/** Registro (tipo RECORD): mesmo formulário do andamento manual — texto, responsável, data e hora. */
-export const activityRecordSchema = z.object({
-  contentHtml: z.string({ error: 'Obrigatório' }).min(1, 'Obrigatório').max(100_000, 'Texto muito longo'),
-  matterId: z.string({ error: 'Obrigatório' }).min(1, 'Obrigatório'),
-  responsibleId: nullableId,
-  date: isoDate,
-  time: z
-    .string()
-    .optional()
-    .nullable()
-    .refine((v) => !v || /^([01]\d|2[0-3]):[0-5]\d$/.test(v), 'Hora inválida')
-    .transform((v) => (v ? v : null)),
-});
-export type ActivityRecordInput = z.infer<typeof activityRecordSchema>;
-
-export const activityScopeQuery = z.object({ scope: z.enum(['this', 'following']).default('this') });
 
 export const activityListQuery = z.object({
   types: csvList.pipe(z.array(z.enum(ALL_ACTIVITY_TYPES)).optional()),
@@ -156,7 +135,6 @@ export const activityListQuery = z.object({
   matterId: z.string().optional(),
   consultationId: z.string().optional(),
   taskListId: z.string().optional(),
-  parentActivityId: z.string().optional(),
   q: z.string().optional(),
   includeOverdue: z.preprocess((v) => v === true || v === 'true' || v === '1', z.boolean()).optional(),
   /** Somente atividades "minhas" (responsável ou dono da lista) — área de trabalho. */
@@ -167,7 +145,6 @@ export const activityListQuery = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(50),
   cursor: z.string().optional(),
 });
-export type ActivityListQuery = z.infer<typeof activityListQuery>;
 
 // Na ação rápida, campo ausente não altera nada: `dateOrNull` converteria a ausência em `null` e apagaria a data
 // (ou recusaria a prioridade de prazos, eventos e audiências).
@@ -183,71 +160,9 @@ export const activityQuickSchema = z
   })
   .refine((v) => Object.values(v).some((x) => x !== undefined), 'Informe ao menos um campo');
 
-/** Conclusão: resultado opcional (campo de formulário multipart, com os documentos em `files`). */
-export const activityCompleteSchema = z.object({ result: z.string().trim().max(5000, 'Use até 5.000 caracteres.').optional() });
-export type ActivityCompleteInput = z.infer<typeof activityCompleteSchema>;
-
-export const rescheduleSchema = z
-  .object({ preset: z.enum(['TOMORROW', 'NEXT_MONDAY', 'NONE', 'DATE']), date: isoDate.optional() })
-  .superRefine((v, ctx) => {
-    if (v.preset === 'DATE' && !v.date) ctx.addIssue({ code: 'custom', path: ['date'], message: 'Obrigatório' });
-  });
-
-export const checklistItemSchema = z.object({
-  id: z.string().optional(),
-  text: z.string().trim().min(1, 'Obrigatório').max(500),
-  done: z.boolean().default(false),
-});
-export const checklistSchema = z.object({
-  title: z.string().trim().min(1, 'Obrigatório').max(200, 'Máximo de 200 caracteres'),
-  items: z.array(checklistItemSchema).max(200).default([]),
-});
-export type ChecklistInput = z.infer<typeof checklistSchema>;
-
-export const commentSchema = z.object({
-  text: z.string().trim().min(1, 'Obrigatório').max(5000, 'Máximo de 5000 caracteres'),
-  mentions: z.array(z.string()).max(50).default([]),
-});
-
-export const applyWorkflowSchema = z.object({ workflowId: z.string().min(1, 'Obrigatório') });
-
-// ---------------- Listas de tarefas ----------------
-export const taskListSchema = z.object({ name: z.string().trim().min(1, 'Obrigatório').max(60, 'Máximo de 60 caracteres') });
-export const taskListReorderSchema = z.object({ ids: z.array(z.string()).min(1) });
-
-// ---------------- Feriados ----------------
-export const HOLIDAY_SCOPES = ['FORENSE', 'MUNICIPAL', 'ESTADUAL'] as const;
-export const HOLIDAY_SCOPE_LABEL: Record<string, string> = { NACIONAL: 'Nacional', FORENSE: 'Forense', MUNICIPAL: 'Municipal', ESTADUAL: 'Estadual' };
-export const holidaySchema = z.object({
-  date: isoDate,
-  name: z.string().trim().min(1, 'Obrigatório').max(120),
-  scope: z.enum(HOLIDAY_SCOPES).default('FORENSE'),
-  uf: z.string().trim().length(2).optional().nullable(),
-  city: z.string().trim().max(120).optional().nullable(),
-});
-
-// ---------------- Alertas ----------------
-export const alertListQuery = z.object({
-  category: z.enum(ALERT_CATEGORIES).optional(),
-  important: z.preprocess((v) => v === true || v === 'true' || v === '1', z.boolean()).optional(),
-  unread: z.preprocess((v) => v === true || v === 'true' || v === '1', z.boolean()).optional(),
-  read: z.preprocess((v) => v === true || v === 'true' || v === '1', z.boolean()).optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(30),
-  cursor: z.string().optional(),
-});
-export const alertImportantSchema = z.object({ important: z.boolean() });
-
-// ---------------- Área de trabalho ----------------
-export const myActivitiesQuery = z.object({
-  period: z.enum(['TODAY', 'WEEK', 'MONTH', 'NEXT_WEEK']).default('WEEK'),
-  responsibleIds: csvList,
-  scope: z.enum(['MINE', 'ALL']).default('MINE'),
-});
-
 // ---------------- Títulos tabelados de atividades ----------------
 export const ACTIVITY_TITLE_TYPES = ['TASK', 'EVENT', 'DEADLINE', 'HEARING'] as const;
 export type ActivityTitleType = (typeof ACTIVITY_TITLE_TYPES)[number];
-export const activityTitleTypeSchema = z.enum(ACTIVITY_TITLE_TYPES);
 export const activityTitleItemSchema = z.object({
   name: z.string().trim().min(1, 'Obrigatório').max(500, 'Máximo de 500 caracteres'),
   defaultDescription: z.string().trim().max(10000, 'Máximo de 10000 caracteres').nullable().optional(),

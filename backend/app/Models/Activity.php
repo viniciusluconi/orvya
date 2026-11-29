@@ -39,7 +39,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $matterId
  * @property string|null $restrictedMatterId
  * @property string|null $consultationId
- * @property string|null $parentActivityId
  * @property string|null $recurrenceRule
  * @property \Illuminate\Support\Carbon|null $recurrenceUntil
  * @property string|null $recurrenceParentId
@@ -83,11 +82,6 @@ class Activity extends Model
         'deletedAt' => 'datetime',
     ];
 
-    public function titleItem(): BelongsTo
-    {
-        return $this->belongsTo(ActivityTitleItem::class, 'titleItemId', 'id');
-    }
-
     public function responsibleTeam(): BelongsTo
     {
         return $this->belongsTo(Team::class, 'responsibleTeamId', 'id');
@@ -121,11 +115,6 @@ class Activity extends Model
     public function attachments(): HasMany
     {
         return $this->hasMany(ActivityAttachment::class, 'activityId', 'id');
-    }
-
-    public function checklists(): HasMany
-    {
-        return $this->hasMany(Checklist::class, 'activityId', 'id');
     }
 
     public function comments(): HasMany

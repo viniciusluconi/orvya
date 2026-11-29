@@ -33,7 +33,6 @@ export interface Activity {
   taskListId: string | null;
   matterId: string | null;
   consultationId: string | null;
-  parentActivityId: string | null;
   recurrenceRule: string | null;
   recurrenceUntil: string | null;
   recurrenceParentId: string | null;
@@ -44,8 +43,6 @@ export interface Activity {
   createdAt: string;
   updatedAt: string;
   overdue: boolean;
-  commentCount: number;
-  checklistCount: number;
   matter: { id: string; title: string; type: 'LAWSUIT' | 'CASE'; cnjNumber: string | null } | null;
   consultation: { id: string; subject: string } | null;
   permissions?: Perms;
@@ -61,18 +58,6 @@ export interface Perms {
   canComplete: boolean;
 }
 
-export interface ChecklistItem {
-  id: string;
-  text: string;
-  done: boolean;
-}
-export interface Checklist {
-  id: string;
-  title: string;
-  items: ChecklistItem[];
-  createdAt: string;
-}
-
 export interface ActivityAttachment {
   id: string;
   fileName: string;
@@ -86,20 +71,7 @@ export interface ActivityDetail extends Activity {
   attachments: ActivityAttachment[];
   breadcrumbs: { id: string; title: string; type: string }[];
   permissions: Perms;
-  checklists: Checklist[];
-  children: (Activity & { permissions: Perms })[];
   seriesId: string | null;
-}
-
-export interface CommentRow {
-  id: string;
-  activityId: string;
-  authorId: string | null;
-  authorName: string | null;
-  kind: 'MANUAL' | 'AUTOMATIC';
-  text: string;
-  mentions: string[];
-  createdAt: string;
 }
 
 export interface TaskList {

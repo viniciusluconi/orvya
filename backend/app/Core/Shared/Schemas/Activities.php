@@ -7,7 +7,7 @@ use App\Core\Support\Js;
 use App\Core\Validation\Schema;
 use App\Core\Validation\Z;
 
-/** Atividades, listas de tarefas, comentários, checklists, feriados e alertas (packages/shared/src/schemas/activities.ts). */
+/** Atividades, listas de tarefas, feriados e alertas (packages/shared/src/schemas/activities.ts). */
 class Activities
 {
     public const ALERT_UNITS = ['HOURS', 'DAYS'];
@@ -101,7 +101,6 @@ class Activities
             'taskListId' => self::nullableId(),
             'matterId' => self::nullableId(),
             'consultationId' => self::nullableId(),
-            'parentActivityId' => self::nullableId(),
             'recurrenceRule' => Z::union([Z::enum(Enums::RECURRENCE_RULES), Z::literal(''), Z::null()])->optional()->transform(self::emptyToNull(...)),
             'recurrenceUntil' => self::dateOrNull(),
             'sourcePublicationId' => self::nullableId(),
@@ -222,7 +221,6 @@ class Activities
             'matterId' => Z::string()->optional(),
             'consultationId' => Z::string()->optional(),
             'taskListId' => Z::string()->optional(),
-            'parentActivityId' => Z::string()->optional(),
             'q' => Z::string()->optional(),
             'includeOverdue' => self::booleanFlag(),
             // Somente atividades "minhas" (responsável ou dono da lista) — área de trabalho.
@@ -272,31 +270,6 @@ class Activities
                     $ctx->addIssue(['path' => ['date'], 'message' => 'Obrigatório']);
                 }
             });
-    }
-
-    public static function checklistItem(): Schema
-    {
-        return Z::object([
-            'id' => Z::string()->optional(),
-            'text' => Z::string()->trim()->min(1, 'Obrigatório')->max(500),
-            'done' => Z::boolean()->default(false),
-        ]);
-    }
-
-    public static function checklist(): Schema
-    {
-        return Z::object([
-            'title' => Z::string()->trim()->min(1, 'Obrigatório')->max(200, 'Máximo de 200 caracteres'),
-            'items' => Z::array(self::checklistItem())->max(200)->default([]),
-        ]);
-    }
-
-    public static function comment(): Schema
-    {
-        return Z::object([
-            'text' => Z::string()->trim()->min(1, 'Obrigatório')->max(5000, 'Máximo de 5000 caracteres'),
-            'mentions' => Z::array(Z::string())->max(50)->default([]),
-        ]);
     }
 
     public static function applyWorkflow(): Schema

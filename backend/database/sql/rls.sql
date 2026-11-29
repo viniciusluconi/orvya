@@ -142,10 +142,6 @@ ALTER TABLE "ActivityParticipant" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "ActivityParticipant";
 CREATE POLICY tenant_isolation ON "ActivityParticipant" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
 
-ALTER TABLE "Checklist" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "Checklist" FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS tenant_isolation ON "Checklist";
-CREATE POLICY tenant_isolation ON "Checklist" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
 
 ALTER TABLE "Comment" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "Comment" FORCE ROW LEVEL SECURITY;
@@ -354,7 +350,6 @@ BEGIN
     ('MatterInstance', 'parentId', 'MatterInstance', 'id', true),
     ('Movement', 'instanceId', 'MatterInstance', 'id', true),
     ('Movement', 'responsibleId', 'Membership', 'userId', true),
-    ('Activity', 'parentActivityId', 'Activity', 'id', true),
     ('Activity', 'recurrenceParentId', 'Activity', 'id', true),
     ('Activity', 'sourcePublicationId', 'Publication', 'id', true),
     ('Activity', 'sourceMovementId', 'Movement', 'id', true),

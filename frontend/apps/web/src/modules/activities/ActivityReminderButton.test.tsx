@@ -9,7 +9,7 @@ it('abre direto a página do WhatsApp com o lembrete, sem menu de Web ou App', (
   const open = vi.spyOn(window, 'open').mockReturnValue(null);
   render(<ActivityReminderButton activity={{ type: 'TASK', title: 'Enviar petição' } as ActivityDetail} />);
   const button = screen.getByRole('button', { name: 'Lembrar' });
-  // Ícone do WhatsApp do catálogo (logo do Font Awesome 4.7, que o Material Symbols não tem), na caixa do X ao lado.
+  // Ícone do WhatsApp do catálogo (logo do Font Awesome 4.7, que o Lucide não tem), na caixa do X ao lado.
   const icon = button.querySelector('[data-symbol="whatsapp"]');
   expect(icon?.getAttribute('aria-hidden')).toBe('true');
   expect(icon?.querySelector('svg')?.getAttribute('fill')).toBe('currentColor');

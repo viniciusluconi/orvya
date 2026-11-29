@@ -58,6 +58,10 @@ model User {
   phoneVerifiedAt         DateTime?
   signupSources           String[]        @default([])
   signupSourceOther       String?
+  /// Tamanho da carteira de processos informado no cadastro (SIGNUP_PROCESS_VOLUMES).
+  signupProcessVolume     String?
+  /// Objetivo escolhido na configuração inicial, /boas-vindas (SIGNUP_GOALS).
+  signupGoal              String?
   welcomeOabPending       Boolean         @default(true)
   photoKey                String?
   passwordHash            String
@@ -1167,7 +1171,6 @@ model Activity {
   /// Processo restrito excluído do qual o item foi desvinculado: só quem via o processo vê o item.
   restrictedMatterId  String?
   consultationId      String?
-  parentActivityId    String?
   recurrenceRule      String?
   recurrenceUntil     DateTime?
   recurrenceParentId  String?
@@ -1189,7 +1192,6 @@ model Activity {
   consultation        Consultation?         @relation(fields: [consultationId], references: [id], onDelete: SetNull)
   participants        ActivityParticipant[]
   attachments         ActivityAttachment[]
-  checklists          Checklist[]
   comments            Comment[]
 
   @@index([tenantId, titleItemId])
@@ -1226,17 +1228,6 @@ model ActivityParticipant {
   @@id([activityId, userId])
 }
 
-model Checklist {
-  id         String   @id @default(cuid())
-  tenantId   String
-  activityId String
-  title      String
-  items      Json
-  createdAt  DateTime @default(now())
-  activity   Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
-
-  @@index([tenantId, activityId])
-}
 
 model Comment {
   id         String    @id @default(cuid())

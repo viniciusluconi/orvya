@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Permissions, PRIORITY_LEVELS } from '@orvya/shared';
 import { BulkBar, Checkbox, DateInput, Field, Icon, Modal, Select, isClockTime, useConfirm, useToast, ModalActions } from '@orvya/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -26,9 +26,6 @@ export function activityPermissions(a: Activity, perms: Perms) {
 
 type Selection = { isSelected: (id: string) => boolean; toggle: (id: string, on: boolean) => void };
 const SelectionContext = createContext<Selection | null>(null);
-
-/** Seleção das linhas de `ActivityList`; `null` fora de um `ActivityBulkScope` (sem caixas de seleção). */
-export const useActivitySelection = () => useContext(SelectionContext);
 
 type Action = 'PRIORITY' | 'RESPONSIBLE' | 'RESCHEDULE';
 const TITLES: Record<Action, string> = { PRIORITY: 'Alterar prioridade', RESPONSIBLE: 'Alterar responsável', RESCHEDULE: 'Reagendar', };

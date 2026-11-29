@@ -15,7 +15,6 @@ use App\Core\Support\Js;
 use App\Core\Support\Reports;
 use App\Models\Activity;
 use App\Models\ActivityAttachment;
-use App\Models\Checklist;
 use App\Models\Consultation;
 use App\Models\Matter;
 use App\Models\Membership;
@@ -352,8 +351,7 @@ class ActivityJobsService
                 $list = $byUser[$m->userId] ?? [];
                 $lookups ??= $this->agendaLookups($tenantId, $acts);
                 $teams = TeamMember::admin()->where('tenantId', $tenantId)->where('userId', $m->userId)->pluck('teamId')->all();
-                // A atividade principal entra no vínculo só se a pessoa também a vê.
-                $ids = [...array_map(static fn (Activity $a) => $a->id, $list), ...array_filter(array_map(static fn (Activity $a) => $a->parentActivityId, $list), Js::truthy(...))];
+                $ids = array_map(static fn (Activity $a) => $a->id, $list);
                 $visible = Activity::admin()->where('tenantId', $tenantId)->whereIn('id', array_values(array_unique($ids)))
                     ->where(ActivityUtils::visibleActivityWhere(MemberCtx::from($m, $teams)))->pluck('id')->all();
                 $to = ['name' => (string) $m->user->name, 'tenantName' => $tenantName, 'day' => $todayIso, 'zone' => AlertMail::zone($m->user->preferences?->timezone)];
@@ -398,11 +396,11 @@ class ActivityJobsService
     }
 
     /**
-     * Nomes, equipes, processos, atendimentos, atividades principais e checklists das atividades do dia, lidos uma vez
+     * Nomes, equipes, processos e atendimentos das atividades do dia, lidos uma vez
      * por escritório.
      *
      * @param  iterable<Activity>  $acts
-     * @return array{names: array<string, string>, teams: array<string, string>, matters: array<string, array<string, mixed>>, consultations: array<string, string>, parents: array<string, array{title: string, type: string}>, checklists: array<string, list<array{title: string, items: mixed}>>}
+     * @return array{names: array<string, string>, teams: array<string, string>, matters: array<string, array<string, mixed>>, consultations: array<string, string>}
      */
     private function agendaLookups(string $tenantId, iterable $acts): array
     {
@@ -410,22 +408,14 @@ class ActivityJobsService
         $teams = [];
         $matters = [];
         $consultations = [];
-        $parents = [];
-        $activityIds = [];
         foreach ($acts as $a) {
             array_push($users, ...array_filter([$a->responsibleId, $a->createdById, $a->completedById, ...(array) $a->getAttribute('participantIds')]));
             $teams[] = $a->responsibleTeamId;
             $matters[] = $a->matterId;
             $consultations[] = $a->consultationId;
-            $parents[] = $a->parentActivityId;
-            $activityIds[] = $a->id;
         }
         $ids = static fn (array $list) => array_values(array_unique(array_filter($list, Js::truthy(...))));
         $matterRows = $ids($matters) !== [] ? Matter::admin()->where('tenantId', $tenantId)->whereIn('id', $ids($matters))->get(['id', 'title', 'cnjNumber', 'recordNumber']) : collect();
-        $checklists = [];
-        foreach (Checklist::admin()->where('tenantId', $tenantId)->whereIn('activityId', $activityIds)->orderBy('createdAt')->orderBy('id')->get(['activityId', 'title', 'items']) as $c) {
-            $checklists[$c->activityId][] = ['title' => (string) $c->title, 'items' => $c->items];
-        }
 
         return [
             'names' => $ids($users) !== [] ? User::admin()->whereIn('id', $ids($users))->pluck('name', 'id')->all() : [],
@@ -434,9 +424,6 @@ class ActivityJobsService
                 'id' => $m->id, 'title' => (string) $m->title, 'cnj' => Js::truthy($m->cnjNumber) ? Validators::formatCnj($m->cnjNumber) : null, 'record' => null,
             ]])->all(),
             'consultations' => $ids($consultations) !== [] ? Consultation::admin()->where('tenantId', $tenantId)->whereIn('id', $ids($consultations))->pluck('subject', 'id')->all() : [],
-            'parents' => $ids($parents) !== [] ? Activity::admin()->where('tenantId', $tenantId)->whereIn('id', $ids($parents))->whereNull('deletedAt')->get(['id', 'title', 'type'])
-                ->mapWithKeys(static fn (Activity $p) => [$p->id => ['title' => (string) $p->title, 'type' => (string) $p->type]])->all() : [],
-            'checklists' => $checklists,
         ];
     }
 

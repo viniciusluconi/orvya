@@ -23,7 +23,7 @@ export function ActivityResult({ activity, block, className }: { activity: Resul
 
   return (
     <div className={cn('w-full min-w-0 text-sm font-normal whitespace-pre-wrap [overflow-wrap:anywhere]', block ? 'rounded-md bg-muted px-4 py-3 text-foreground' : 'text-muted-foreground', className)}>
-      <span className={cn('font-semibold', block && 'mb-1 block')}>{block ? label : `${label}: `}</span>
+      <span className={cn('font-medium', block && 'mb-1 block')}>{block ? label : `${label}: `}</span>
       {result}
       {signature && <span className="text-muted-foreground"> {signature}</span>}
     </div>

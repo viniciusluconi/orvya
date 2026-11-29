@@ -20,7 +20,6 @@ use App\Models\Activity;
 use App\Models\ActivityAttachment;
 use App\Models\ActivityParticipant;
 use App\Models\ActivityTitleItem;
-use App\Models\Checklist;
 use App\Models\Comment;
 use App\Models\Consultation;
 use App\Models\Matter;
@@ -40,9 +39,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB as Database;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
-use Throwable;
 
 /** Regras de domínio das atividades (activities.service.ts). */
 class ActivitiesService
@@ -106,15 +103,9 @@ class ActivitiesService
         ];
     }
 
-    /** Contagens da listagem: comentários manuais e checklists. @return array<int|string, mixed> */
-    public static function listCounts(): array
-    {
-        return ['comments as commentCount' => static fn ($q) => $q->where('kind', 'MANUAL'), 'checklists as checklistCount'];
-    }
-
     private static function listQuery(): Builder
     {
-        return Activity::query()->with(self::listWith())->withCount(self::listCounts());
+        return Activity::query()->with(self::listWith());
     }
 
     private static function versionConflict(int $version): AppError
@@ -122,7 +113,7 @@ class ActivitiesService
         return Errors::conflict('VERSION_CONFLICT', 'Esta atividade foi alterada por outra pessoa. Recarregue para ver a versão mais recente.', ['version' => $version]);
     }
 
-    /** Registro só muda pelo próprio formulário: não tem conclusão, data de vencimento, checklists nem workflows. */
+    /** Registro só muda pelo próprio formulário: não tem conclusão, data de vencimento nem workflows. */
     private static function assertNotRecord(Activity $a): void
     {
         if ($a->type === 'RECORD') {
@@ -176,8 +167,6 @@ class ActivitiesService
         $row['dueDate'] = $due;
         $row['recurrenceUntil'] = ActivityUtils::isoOf($a->recurrenceUntil);
         $row['participantIds'] = $a->relationLoaded('participants') ? $a->participants->pluck('userId')->all() : [];
-        $row['commentCount'] = (int) ($row['commentCount'] ?? 0);
-        $row['checklistCount'] = (int) ($row['checklistCount'] ?? 0);
         $row['overdue'] = $a->status === 'OPEN' && $due !== null && $due < $today;
 
         return $row;
@@ -295,9 +284,6 @@ class ActivitiesService
         if ($has('consultationId') && $changed('consultationId') && ! Consultation::query()->where('id', $a['consultationId'])->whereNull('deletedAt')->where(ActivityUtils::visibleConsultationWhere($m))->exists()) {
             throw Errors::field('consultationId', 'Atendimento não encontrado.');
         }
-        if ($has('parentActivityId') && $changed('parentActivityId') && ! Activity::query()->where('id', $a['parentActivityId'])->whereNull('deletedAt')->where(ActivityUtils::visibleActivityWhere($m))->exists()) {
-            throw Errors::field('parentActivityId', 'Atividade não encontrada.');
-        }
         // Vincular à publicação expõe que ela existe e conta no painel de publicações: exige o mesmo acesso.
         if ($has('sourcePublicationId') && $changed('sourcePublicationId')) {
             if (! Permissions::can($m, 'publications.access')) {
@@ -358,7 +344,6 @@ class ActivitiesService
             'taskListId' => $a['taskListId'] ?? null,
             'matterId' => $a['matterId'] ?? null,
             'consultationId' => $a['consultationId'] ?? null,
-            'parentActivityId' => $a['parentActivityId'] ?? null,
             'recurrenceRule' => $a['recurrenceRule'] ?? null,
             'recurrenceUntil' => $has('recurrenceUntil') ? ActivityUtils::pureDate($a['recurrenceUntil']) : null,
             'sourcePublicationId' => $a['sourcePublicationId'] ?? null,
@@ -539,9 +524,6 @@ class ActivitiesService
             if ($has('taskListId')) {
                 $w->where('taskListId', $q['taskListId']);
             }
-            if ($has('parentActivityId')) {
-                $w->where('parentActivityId', $q['parentActivityId']);
-            }
             if ($has('mine')) {
                 $w->where(static fn ($or) => $or->where(ActivityUtils::myResponsibleWhere($m))->orWhereHas('taskList', static fn ($t) => $t->where('ownerId', $m->userId)));
             }
@@ -626,17 +608,10 @@ class ActivitiesService
         $full = Activity::query()->where('id', $a->id)
             ->with(self::listWith())
             ->with(['matter.parties' => static fn ($q) => $q->orderBy('id')->select(['id', 'matterId', 'roleId', 'contactId']), 'matter.parties.contact:id,name'])
-            ->withCount(self::listCounts())
             ->first();
         $parties = $full?->matter?->parties;
         $roleIds = $parties ? $parties->pluck('roleId')->filter()->unique()->values()->all() : [];
         $roleNames = $roleIds ? StakeholderRole::query()->whereIn('id', $roleIds)->pluck('name', 'id')->all() : [];
-        $checklists = Checklist::query()->where('activityId', $id)->orderBy('createdAt')->get();
-        $children = self::listQuery()->where('parentActivityId', $id)->whereNull('deletedAt')->where(ActivityUtils::visibleActivityWhere($m))
-            ->orderBy('status')->orderByRaw('"dueDate" ASC NULLS LAST')->orderBy('createdAt')->get();
-        $parent = Js::truthy($a->parentActivityId)
-            ? Activity::query()->where('id', $a->parentActivityId)->whereNull('deletedAt')->where(ActivityUtils::visibleActivityWhere($m))->first(['id', 'title', 'type'])
-            : null;
         $attachments = ActivityAttachment::query()->where('activityId', $id)->orderBy('createdAt')->orderBy('id')->get(ActivityAttachmentsService::ATTACHMENT_SELECT);
         $breadcrumbs = [];
         if ($full?->matter) {
@@ -644,9 +619,6 @@ class ActivitiesService
         }
         if ($full?->consultation) {
             $breadcrumbs[] = ['id' => $full->consultation->id, 'title' => $full->consultation->subject, 'type' => 'CONSULTATION'];
-        }
-        if ($parent) {
-            $breadcrumbs[] = ['id' => $parent->id, 'title' => $parent->title, 'type' => $parent->type];
         }
         $today = ActivityUtils::spToday();
         $out = $this->out($full, $today);
@@ -665,8 +637,6 @@ class ActivitiesService
             'breadcrumbs' => $breadcrumbs,
             'attachments' => $attachments,
             'permissions' => $this->perms($m, $a),
-            'checklists' => $checklists,
-            'children' => $children->map(fn (Activity $c) => $this->out($c, $today) + ['permissions' => $this->perms($m, $c)])->all(),
             'seriesId' => $a->recurrenceParentId ?? ($a->recurrenceRule ? $a->id : null),
         ];
     }
@@ -975,7 +945,6 @@ class ActivitiesService
             'taskListId' => $a->taskListId,
             'matterId' => $a->matterId,
             'consultationId' => $a->consultationId,
-            'parentActivityId' => $a->parentActivityId,
             'recurrenceRule' => $a->recurrenceRule,
             'recurrenceUntil' => ActivityUtils::isoOf($a->recurrenceUntil),
             'sourcePublicationId' => $a->sourcePublicationId,
@@ -1273,7 +1242,7 @@ class ActivitiesService
         return $this->quick($id, ['dueDate' => $iso]);
     }
 
-    // ---------------------------------------------------------------- checklists
+    // ---------------------------------------------------------------- permissões de ações
 
     private function assertInvolvedOrEditor(Activity $a): void
     {
@@ -1285,84 +1254,7 @@ class ActivitiesService
         }
     }
 
-    /** @param list<array<string, mixed>> $items @return list<array{id: string, text: string, done: bool}> */
-    private static function normItems(array $items): array
-    {
-        return array_map(static fn (array $i) => ['id' => Js::truthy($i['id'] ?? null) ? $i['id'] : (string) Str::uuid(), 'text' => $i['text'], 'done' => (bool) ($i['done'] ?? false)], $items);
-    }
-
-    public function checklists(string $id): mixed
-    {
-        $this->findVisible($id);
-
-        return Checklist::query()->where('activityId', $id)->orderBy('createdAt')->get();
-    }
-
-    /** @param array{title: string, items: list<array<string, mixed>>} $b */
-    public function addChecklist(string $id, array $b): Checklist
-    {
-        $a = $this->findVisible($id);
-        $this->assertInvolvedOrEditor($a);
-        $c = Checklist::query()->create(['activityId' => $a->id, 'title' => $b['title'], 'items' => self::normItems($b['items'])]);
-        $this->history($a->id, $this->actorName()." adicionou o checklist \"{$b['title']}\".");
-
-        return $c;
-    }
-
-    private function checklistOf(Activity $a, string $cid): Checklist
-    {
-        $c = Checklist::query()->where('id', $cid)->where('activityId', $a->id)->first();
-        if (! $c) {
-            throw Errors::notFound();
-        }
-
-        return $c;
-    }
-
-    /** @param array{title: string, items: list<array<string, mixed>>} $b */
-    public function updateChecklist(string $id, string $cid, array $b): Checklist
-    {
-        $a = $this->findVisible($id);
-        $this->assertInvolvedOrEditor($a);
-        $c = $this->checklistOf($a, $cid);
-        $c->update(['title' => $b['title'], 'items' => self::normItems($b['items'])]);
-
-        return $c;
-    }
-
-    public function toggleChecklistItem(string $id, string $cid, string $itemId, ?bool $done = null): Checklist
-    {
-        $a = $this->findVisible($id);
-        $this->assertInvolvedOrEditor($a);
-        $c = $this->checklistOf($a, $cid);
-        $items = $c->items ?? [];
-        $index = null;
-        foreach ($items as $i => $item) {
-            if (($item['id'] ?? null) === $itemId) {
-                $index = $i;
-                break;
-            }
-        }
-        if ($index === null) {
-            throw Errors::notFound();
-        }
-        $items[$index]['done'] = $done ?? ! $items[$index]['done'];
-        $c->update(['items' => $items]);
-
-        return $c;
-    }
-
-    public function removeChecklist(string $id, string $cid): void
-    {
-        $a = $this->findVisible($id);
-        $this->assertInvolvedOrEditor($a);
-        $c = $this->checklistOf($a, $cid);
-        $title = $c->title;
-        $c->delete();
-        $this->history($a->id, $this->actorName()." removeu o checklist \"$title\".");
-    }
-
-    // ---------------------------------------------------------------- comentários e histórico
+    // ---------------------------------------------------------------- histórico
 
     /** @param iterable<Comment> $rows @return list<array<string, mixed>> */
     private function withAuthors(iterable $rows): array
@@ -1373,74 +1265,11 @@ class ActivitiesService
         return array_map(static fn (Comment $r) => $r->toArray() + ['authorName' => $r->authorId ? ($names[$r->authorId] ?? null) : 'Sistema'], $rows);
     }
 
-    public function comments(string $id): array
-    {
-        $this->findVisible($id);
-
-        return $this->withAuthors(Comment::query()->where('activityId', $id)->where('kind', 'MANUAL')->orderBy('createdAt')->get());
-    }
-
     public function historyOf(string $id): array
     {
         $this->findVisible($id);
 
         return $this->withAuthors(Comment::query()->where('activityId', $id)->where('kind', 'AUTOMATIC')->orderByDesc('createdAt')->limit(300)->get());
-    }
-
-    /** @param array{text: string, mentions: list<string>} $b */
-    public function addComment(string $id, array $b): array
-    {
-        $a = $this->findVisible($id);
-        $tenantId = Ctx::tenantId();
-        $mentions = Membership::admin()->where('tenantId', $tenantId)->whereIn('userId', $b['mentions'])->where('status', 'ACTIVE')->pluck('userId')->all();
-        $me = Ctx::userId();
-        $author = $this->actorName();
-        // Registro não tem categoria própria de aviso (ALERT_CATEGORY_OF): o comentário sai como tarefa, a mesma preferência `comments`.
-        $category = ActivityUtils::ALERT_CATEGORY_OF[$a->type] ?? 'TASK';
-        $link = ActivityUtils::activityLink($a->id, $a->type);
-        $others = array_values(array_unique(array_filter(
-            [...ActivityUtils::responsibleUserIds($a->responsibleId, $a->responsibleTeamId), $a->createdById, ...$a->participants->pluck('userId')->all()],
-            static fn ($u) => $u !== $me && ! in_array($u, $mentions, true),
-        )));
-        // Comentário e avisos no mesmo commit: uma falha ao avisar não deixa o comentário gravado para ser repetido.
-        // SSE e e-mail dos avisos saem só depois do commit.
-        $afterCommit = [];
-        $c = Db::tx(function () use ($a, $b, $mentions, $me, $author, $category, $link, $others, $tenantId, &$afterCommit) {
-            $c = Comment::query()->create(['activityId' => $a->id, 'authorId' => Ctx::userId(), 'kind' => 'MANUAL', 'text' => $b['text'], 'mentions' => $mentions]);
-            if ($mentions !== []) {
-                $this->alerts->notifyInTransaction(array_values(array_filter($mentions, static fn ($u) => $u !== $me)), ['tenantId' => $tenantId, 'category' => $category, 'title' => "$author mencionou você em um comentário", 'body' => $a->title.': '.mb_substr($b['text'], 0, 200), 'link' => $link, 'prefKey' => 'comments', 'activityId' => $a->id], 'pgsql', $afterCommit);
-            }
-            if ($others !== []) {
-                $this->alerts->notifyInTransaction($others, ['tenantId' => $tenantId, 'category' => $category, 'title' => 'Novo comentário em "'.mb_substr($a->title, 0, 80).'"', 'body' => "$author: ".mb_substr($b['text'], 0, 200), 'link' => $link, 'prefKey' => 'comments', 'activityId' => $a->id], 'pgsql', $afterCommit);
-            }
-
-            return $c;
-        });
-        foreach ($afterCommit as $after) {
-            try {
-                $after();
-            } catch (Throwable $error) {
-                Log::warning("Comentário {$c->id}: aviso pós-commit: ".$error->getMessage());
-            }
-        }
-
-        return $this->withAuthors([$c])[0];
-    }
-
-    /** Comentários e menções recentes em atividades em que o usuário está envolvido (painel do header). */
-    public function recentComments(): array
-    {
-        $m = Ctx::member();
-        $me = $m->userId;
-        $rows = Comment::query()->where('kind', 'MANUAL')->where('authorId', '!=', $me)
-            ->whereHas('activity', static fn ($a) => $a->whereNull('deletedAt')->where(ActivityUtils::visibleActivityWhere($m)))
-            ->where(static fn ($or) => $or->whereRaw('? = ANY("mentions")', [$me])
-                ->orWhereHas('activity', ActivityUtils::myResponsibleWhere($m))
-                ->orWhereHas('activity', static fn ($a) => $a->where('createdById', $me))
-                ->orWhereHas('activity', static fn ($a) => $a->whereHas('participants', static fn ($p) => $p->where('userId', $me))))
-            ->orderByDesc('createdAt')->limit(30)->with('activity:id,title,type')->get();
-
-        return array_map(static fn (array $r) => $r + ['mentioned' => in_array($me, $r['mentions'], true)], $this->withAuthors($rows));
     }
 
     // ---------------------------------------------------------------- workflows
@@ -1493,7 +1322,6 @@ class ActivitiesService
                     'matterId' => $a->matterId,
                     'restrictedMatterId' => $a->restrictedMatterId,
                     'consultationId' => $a->consultationId,
-                    'parentActivityId' => $a->id,
                 ],
             ));
             $created[] = $child->id;

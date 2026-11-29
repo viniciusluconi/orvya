@@ -135,9 +135,6 @@ final class DemoActivities
             }
             Comment::query()->create(['tenantId' => $c->tenantId, 'activityId' => $a->id, 'authorId' => $createdById, 'kind' => 'AUTOMATIC', 'text' => 'Atividade criada.', 'mentions' => []]);
             $c->activityIds[] = $a->id;
-            if ($i % 9 === 0) {
-                Comment::query()->create(['tenantId' => $c->tenantId, 'activityId' => $a->id, 'authorId' => $c->pick($people), 'kind' => 'MANUAL', 'text' => 'Já separei os documentos, podemos seguir.', 'mentions' => []]);
-            }
         }
     }
 }

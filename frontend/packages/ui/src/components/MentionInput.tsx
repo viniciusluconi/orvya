@@ -2,7 +2,7 @@ import { useCommandList } from '@orvya/ui/hooks/use-command-list';
 import { Command, CommandItem, CommandList } from '@orvya/ui/shadcn/command';
 import { InputGroup, InputGroupAddon, InputGroupButton } from '@orvya/ui/shadcn/input-group';
 import { Spinner } from '@orvya/ui/shadcn/spinner';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { EditorContent, Node, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
@@ -198,26 +198,4 @@ export function MentionInput({ value, onChange, options, disabled, loading, fail
       </Popover>
     </div>
   );
-}
-
-/** A mesma aparência das menções do editor, sem interpretar HTML do usuário. */
-export function MentionText({ text, options }: { text: string; options: MentionOption[] }) {
-  const ranges = options.flatMap((option) => {
-    const token = `@${option.label}`;
-    const found: { start: number; end: number; id: string }[] = [];
-    for (let start = text.indexOf(token); start >= 0; start = text.indexOf(token, start + token.length)) {
-      const end = start + token.length;
-      if ((start === 0 || !/[\p{L}\p{N}_]/u.test(text[start - 1])) && !/[\p{L}\p{N}_-]/u.test(text[end] ?? '')) found.push({ start, end, id: option.id });
-    }
-    return found;
-  }).sort((a, b) => a.start - b.start || b.end - a.end);
-  const parts: ReactNode[] = [];
-  let end = 0;
-  for (const range of ranges) {
-    if (range.start < end) continue;
-    parts.push(text.slice(end, range.start), <span key={`${range.start}:${range.id}`} className={tokenClass}>{text.slice(range.start, range.end)}</span>);
-    end = range.end;
-  }
-  parts.push(text.slice(end));
-  return <>{parts}</>;
 }

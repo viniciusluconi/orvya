@@ -7,8 +7,6 @@ use App\Core\Shared\Validators;
 use App\Models\Activity;
 use App\Models\ActivityParticipant;
 use App\Models\Bill;
-use App\Models\Checklist;
-use App\Models\Comment;
 use App\Models\Consultation;
 use App\Models\ConsultationNote;
 use App\Models\Contact;
@@ -305,18 +303,6 @@ class OdsLabSeeder extends Seeder
             'priority' => 1 + $i % 3, 'externalEmails' => [], 'createdAt' => $before,
         ]);
         ActivityParticipant::admin()->create($tenant + ['activityId' => $task->id, 'userId' => $participant->id]);
-        Checklist::admin()->create($tenant + [
-            'activityId' => $task->id, 'title' => 'Conferência do dossiê',
-            'items' => [
-                ['id' => (string) Str::uuid(), 'text' => 'Conferir os documentos de origem', 'done' => true],
-                ['id' => (string) Str::uuid(), 'text' => 'Registrar a conclusão na ficha', 'done' => $taskStatus === 'DONE'],
-            ],
-        ]);
-        Comment::admin()->create($tenant + [
-            'activityId' => $task->id, 'authorId' => $owner->id, 'kind' => 'MANUAL',
-            'text' => 'Preferir a versão com data e assinatura no dossiê.', 'mentions' => [],
-            'createdAt' => $before->addDay(),
-        ]);
         $eventType = $i % 2 === 0 ? 'HEARING' : 'EVENT';
         $eventDate = $closed ? $before->addDays(9) : $due->addDays(3);
         Activity::admin()->create($base + [

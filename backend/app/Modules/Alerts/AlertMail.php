@@ -248,13 +248,13 @@ final class AlertMail
 
     /**
      * Atividades dos e-mails diários da agenda, cada uma completa como na página da atividade: tipo e horário, título,
-     * responsável, envolvidos, prioridade, processo, atendimento e atividade principal, local, fórum, sala virtual,
-     * alerta, autor, observações e checklists; no relatório (`report`), também quem concluiu e quando, o resultado e o
+     * responsável, envolvidos, prioridade, processo, atendimento, local, fórum, sala virtual,
+     * alerta, autor e observações; no relatório (`report`), também quem concluiu e quando, o resultado e o
      * motivo do cancelamento. O que a pessoa não vê na Agenda (`$visible`) aparece só com o tipo e o horário. Os horários
      * seguem o fuso do perfil (`zone`), como na Agenda; a atividade de outro dia que não o do e-mail (`day`) traz a data.
      *
      * @param  iterable<Activity>  $activities  com `participantIds`
-     * @param  array{names: array<string, string>, teams: array<string, string>, matters: array<string, array<string, mixed>>, consultations: array<string, string>, parents?: array<string, array{title: string, type: string}>, checklists?: array<string, list<array{title: string, items: mixed}>>}  $lookups
+     * @param  array{names: array<string, string>, teams: array<string, string>, matters: array<string, array<string, mixed>>, consultations: array<string, string>}  $lookups
      * @param  list<string>  $visible
      * @param  array{zone?: string, day?: string, report?: bool}  $opts
      * @param  int|null  $budget  bytes que restam para o conteúdo, divididos entre as seções do relatório
@@ -287,7 +287,7 @@ final class AlertMail
 
     /**
      * Uma atividade na ordem da página da atividade: detalhes (no relatório, primeiro quem concluiu e quando),
-     * observações, resultado ou motivo do cancelamento e checklists. Os textos cabem no que resta do e-mail.
+     * observações e resultado ou motivo do cancelamento. Os textos cabem no que resta do e-mail.
      *
      * @param  array<string, mixed>  $lookups
      * @param  array<string, int>  $visible
@@ -300,9 +300,7 @@ final class AlertMail
             $by = $a->completedById ? ($lookups['names'][$a->completedById] ?? null) : null;
             $rows[] = ['Concluída em', MailTemplates::escapeHtml(self::dateTime($a->completedAt, $zone).($by !== null ? ", por $by" : ''))];
         }
-        // Atividade principal só quando a pessoa também a vê, como o vínculo da página da atividade.
-        $parent = $a->parentActivityId && isset($visible[$a->parentActivityId]) ? ($lookups['parents'][$a->parentActivityId] ?? null) : null;
-        array_push($rows, ...self::activityRows($a, ['parents' => $parent ? [$a->parentActivityId => $parent] : []] + $lookups, ['responsible', 'participants', 'priority', 'link', 'parent', 'place', 'alert', 'createdBy']));
+        array_push($rows, ...self::activityRows($a, $lookups, ['responsible', 'participants', 'priority', 'link', 'place', 'alert', 'createdBy']));
         $html = self::compactRows($rows);
         $budget -= strlen($html);
         [$text, $cut] = self::fit(self::description($a), $budget);
@@ -316,7 +314,6 @@ final class AlertMail
             $after .= MailTemplates::mailBlockLabel($a->status === 'CANCELED' ? 'Motivo do cancelamento' : 'Resultado')
                 .'<div style="font-size:14px;line-height:22px;color:'.MailTemplates::theme()['body'].'">'.MailTemplates::mailLongText($result).'</div>';
         }
-        $after .= self::checklists($lookups['checklists'][$a->id] ?? [], $budget);
 
         return [
             'meta' => $meta,
@@ -327,36 +324,6 @@ final class AlertMail
             'after' => $after,
             'footer' => $cut ? [self::CUT_NOTE] : [],
         ];
-    }
-
-    /**
-     * Checklists como na aba Checklists da atividade: o título com o progresso ("2 de 5") e os itens, com os feitos
-     * marcados e riscados. Lista longa demais para o e-mail termina com a contagem do que ficou de fora.
-     *
-     * @param  list<array{title: string, items: mixed}>  $checklists
-     */
-    private static function checklists(array $checklists, int $budget): string
-    {
-        $t = MailTemplates::theme();
-        $e = MailTemplates::escapeHtml(...);
-        $html = '';
-        foreach ($checklists as $c) {
-            $items = array_values(array_filter(is_array($c['items']) ? $c['items'] : [], static fn ($i) => is_array($i) && trim((string) ($i['text'] ?? '')) !== ''));
-            $done = count(array_filter($items, static fn (array $i) => ! empty($i['done'])));
-            $html .= MailTemplates::mailBlockLabel("Checklist: {$c['title']} ($done de ".count($items).')');
-            foreach ($items as $k => $i) {
-                if (strlen($html) > $budget - self::MIN_ENTRY_BYTES) {
-                    $left = count($items) - $k;
-                    $html .= '<p style="margin:0 0 2px;font-size:13px;line-height:20px;color:'.$t['muted'].'">'.($left === 1 ? 'Mais 1 item no Orvya.' : "Mais $left itens no Orvya.").'</p>';
-                    break;
-                }
-                $html .= ! empty($i['done'])
-                    ? '<p style="margin:0 0 2px;font-size:14px;line-height:22px;color:'.$t['muted'].'">✓ <span style="text-decoration:line-through">'.$e((string) $i['text']).'</span></p>'
-                    : '<p style="margin:0 0 2px;font-size:14px;line-height:22px;color:'.$t['body'].'">○ '.$e((string) $i['text']).'</p>';
-            }
-        }
-
-        return $html;
     }
 
     /** Horário da atividade como na Agenda: só a hora no dia do e-mail; de outro dia, a data e a hora, se houver. */
@@ -657,10 +624,6 @@ final class AlertMail
             if ($consultation !== null) {
                 $rows[] = ['Atendimento', $e($consultation)];
             }
-        }
-        if (isset($want['parent']) && $a->parentActivityId && isset($lookups['parents'][$a->parentActivityId])) {
-            $parent = $lookups['parents'][$a->parentActivityId];
-            $rows[] = ['Atividade principal', $e((Enums::ACTIVITY_TYPE_LABEL[$parent['type']] ?? 'Atividade').': '.self::cnj((string) $parent['title']))];
         }
         if (isset($want['place'])) {
             $place = self::join([Js::truthy($a->location) ? (string) $a->location : null, $a->modality ? (Enums::MODALITY_LABEL[$a->modality] ?? null) : null]);

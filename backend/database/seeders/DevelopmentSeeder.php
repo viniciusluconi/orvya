@@ -7,8 +7,6 @@ use App\Core\Support\Reports;
 use App\Models\Activity;
 use App\Models\Alert;
 use App\Models\AuditLog;
-use App\Models\Checklist;
-use App\Models\Comment;
 use App\Models\Consultation;
 use App\Models\Contact;
 use App\Models\Document;
@@ -159,11 +157,9 @@ class DevelopmentSeeder extends Seeder
                 $activity = Activity::admin()->create(TaskTitle::registerTaskTitle($tenant->id, self::TITLES[$i % count(self::TITLES)], 'admin') + [
                     'tenantId' => $tenant->id, 'type' => 'TASK', 'status' => $i > 9 ? 'DONE' : 'OPEN', 'priority' => $i % 3,
                     'dueDate' => $today->copy()->addDays($offset), 'responsibleId' => $owner->userId, 'createdById' => $owner->userId, 'taskListId' => $list->id, 'matterId' => $main?->matterId,
-                    'description' => 'Cenário fictício para testar edição, comentários, checklist, prioridades e conclusão.',
+                    'description' => 'Cenário fictício para testar edição, prioridades e conclusão.',
                     'completedAt' => $i > 9 ? Carbon::now() : null, 'completedById' => $i > 9 ? $owner->userId : null,
                 ]);
-                Checklist::admin()->create(['tenantId' => $tenant->id, 'activityId' => $activity->id, 'title' => 'Preparação', 'items' => [['id' => 'documentos', 'text' => 'Conferir documentos', 'done' => true], ['id' => 'revisao', 'text' => 'Revisar com o responsável', 'done' => false]]]);
-                Comment::admin()->create(['tenantId' => $tenant->id, 'activityId' => $activity->id, 'authorId' => $owner->userId, 'kind' => 'MANUAL', 'text' => 'Documentos conferidos. Falta validar a versão final com a equipe.', 'mentions' => []]);
             }
             $body = self::pdf($tenant->name);
             $key = $storage->key($tenant->id, 'documents', 'relatorio-demonstrativo.pdf');

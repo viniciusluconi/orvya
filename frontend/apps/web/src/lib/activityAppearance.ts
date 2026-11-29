@@ -12,10 +12,3 @@ export const TYPE_COLOR: Record<ActivityType, string> = {
   HEARING: 'var(--activity-hearing)',
   RECORD: 'var(--muted-foreground)',
 };
-export const TYPE_TEXT_COLOR: Record<ActivityType, string> = {
-  TASK: 'var(--foreground)',
-  EVENT: 'var(--foreground)',
-  DEADLINE: 'var(--destructive)',
-  HEARING: 'var(--foreground)',
-  RECORD: 'var(--foreground)',
-};
