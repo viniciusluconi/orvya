@@ -1,5 +1,23 @@
 # Histórico de versões
 
+## [2.1.1] — 30/11/2026
+
+- Entrar com a Apple na tela de login do web, só para contas já ligadas ao ID Apple, o mesmo usado no iPhone
+- Opção "Manter conectado" também vale para a entrada com a Apple no navegador
+- Cartão do ID Apple em Meu perfil › Segurança para conectar a conta pelo navegador, com a senha atual
+- Desconexão e exclusão da conta revogam o acesso à Apple pelo mesmo cliente (iPhone ou web) que fez o vínculo
+- Publicação: definir APPLE_SIGNIN_WEB_CLIENT_ID (Services ID com Return URL <APP_URL>/login); em branco, sem botão
+- Publicação: recriar os contêineres PHP para a nova variável e recarregar o nginx com a CSP liberando a Apple
+
+## [2.1.0] — 30/11/2026
+
+- Envio do logotipo do escritório agora funciona pelo teclado, com os botões Enviar, Trocar e Remover logotipo
+- Adicionar anexo nas atividades aceita soltar arquivos e segue os mesmos limites e mensagens de recusa das demais telas
+- Dicas do aviso do plano e do lembrete da OAB no menu recolhido seguem o padrão do app, com o mesmo foco de teclado
+- Documentação atualizada para a fonte Inter, os ícones Lucide e as atividades sem checklists e comentários
+- Ajustes internos: testes alinhados ao produto atual, CSS de fontes sem uso removidos e tipos da busca restaurados
+- Publicação: reconstruir a imagem do engine para aplicar o schema com os novos campos de usuário e de atribuição
+
 ## [2.0.19] — 30/11/2026
 
 - Ícones do app, do Super Admin, da página Suporte e do aviso de segurança dos e-mails trocados para o Lucide Regular
@@ -7,19 +25,6 @@
 - Botões Filtrar só com ícone; em Processos, Filtrar antes da pesquisa e Situação depois
 - Campo Local da atividade abre direto a lista das modalidades e grava a escolhida
 - Menu lateral com 6 px laterais e marcador do item ativo com 20 px de altura
-
-## [2.1.0] — 29/11/2026
-
-- Telas de login, cadastro, senha, convite, instalação e boas-vindas refeitas, com Continuar com o Google e One Tap
-- Cadastro passa a perguntar a carteira de processos e as boas-vindas, o objetivo, exibidos na ficha do Super Admin
-- Atividades perdem checklists, comentários e vínculo com atividade principal, também na agenda diária por e-mail
-- Chat de suporte dentro do app removido; o chat do site continua igual
-- Mural de notícias removido das telas públicas, junto com o cadastro de notícias no Super Admin
-- Tipografia trocada para Inter (Inter Display nos títulos) na interface, nos e-mails, nas planilhas XLSX e nos PDFs
-- Ícones do app, Super Admin e Suporte trocados pelo SF Symbols, com desenhos próprios para arquivos PDF e Word
-- Local da atividade escolhido direto na lista de modalidades; documentos da atividade ganham variante sem fundo
-- Barras de rolagem aparecem só durante a rolagem, e os cabeçalhos de segurança (CSP) do nginx foram atualizados
-- Publicação: rodar as migrations (apagam checklists e comentários sem volta), reconstruir o engine e recarregar o nginx
 
 ## [2.0.18] — 29/11/2026
 
