@@ -232,6 +232,15 @@ class Auth
         ]);
     }
 
+    /** Cadastrar com a Apple no navegador: identity token do Services ID e o nome que a Apple entrega só na primeira vez. */
+    public static function appleSignupStart(): Schema
+    {
+        return Z::object([
+            'identityToken' => Z::string()->min(1)->max(8192),
+            'name' => Z::string()->trim()->max(120)->optional(),
+        ]);
+    }
+
     /** Conectar o ID Apple em Meu perfil: identity token, authorization code (revogação) e a senha atual. */
     public static function appleLink(): Schema
     {

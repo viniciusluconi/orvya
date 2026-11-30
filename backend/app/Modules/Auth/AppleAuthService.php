@@ -8,14 +8,22 @@ use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Services\AppleFlowError;
 use App\Core\Services\AppleIdService;
+use App\Core\Http\Controller;
+use App\Core\Http\ResponseCookies;
 use App\Core\Services\AuditService;
 use App\Core\Services\RateLimitService;
+use App\Core\Services\SessionService;
+use App\Core\Services\SettingsService;
+use App\Core\Shared\Origin;
 use App\Core\Support\Crypto;
+use App\Core\Support\Js;
 use App\Models\Session;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Redis;
+use Symfony\Component\HttpFoundation\Cookie;
+use Throwable;
 
 /**
  * Iniciar sessão com a Apple no app do iPhone e no aplicativo web (popup do Apple JS, Services ID), no mesmo modelo do
@@ -29,12 +37,23 @@ class AppleAuthService
 
     private const NONCE_TTL = 600;
 
+    /** Identidade verificada guardada (cifrada) entre o popup da Apple e a última etapa do cadastro. */
+    private const SIGNUP_COOKIE = 'orvya_apple_signup';
+
+    private const SIGNUP_COOKIE_PATH = '/api/v1/auth/apple';
+
+    private const SIGNUP_MAX_AGE_MS = 30 * 60 * 1000;
+
+    private const SIGNUP_EXPIRED = 'A confirmação da Apple expirou. Clique em "Cadastrar com a Apple" novamente.';
+
     private const MESSAGES = [
         'indisponivel' => 'O login com a Apple não está disponível no momento.',
         'sessao-expirada' => 'A tentativa de login com a Apple expirou. Tente novamente.',
         'vinculo-necessario' => 'Já existe uma conta Orvya com este e-mail. Entre com e-mail e senha e conecte a Apple em Meu perfil › Segurança.',
         'sem-conta' => 'Não há conta Orvya ligada a este ID Apple. Entre com e-mail e senha e conecte a Apple em Meu perfil › Segurança.',
         'desativado' => 'Sua conta está desativada. Procure o administrador do escritório.',
+        'cadastro-desativado' => 'O cadastro de novos escritórios está desativado.',
+        'sem-email' => 'A Apple não informou o e-mail desta conta. Cadastre-se com e-mail e senha.',
         'falhou' => 'Não foi possível entrar com a Apple. Tente novamente.',
     ];
 
@@ -43,6 +62,7 @@ class AppleAuthService
         private AuthService $auth,
         private RateLimitService $rate,
         private AuditService $audit,
+        private SettingsService $settings,
     ) {}
 
     /** `POST /auth/apple/app/start`: nonce de uso único para o pedido ao ID Apple (login ou vínculo). */
@@ -105,6 +125,125 @@ class AppleAuthService
         // O iPhone mantém a sessão (como "Lembrar de mim"); no navegador vale a caixa "Manter conectado". Expiração e
         // revogação seguem no servidor.
         return $this->auth->startSession($req, $user, $web ? $remember : true, 'APPLE');
+    }
+
+    /**
+     * `POST /auth/apple/web/signup/start`: "Cadastrar com a Apple". Conta já ligada ao ID Apple entra direto (como no
+     * login). Sem conta e com o cadastro aberto, a identidade verificada fica num cookie cifrado (30 minutos) e a tela
+     * segue para `/signup?apple=1`. Um e-mail já cadastrado nunca é ligado sozinho.
+     *
+     * @return array{redirectTo: string}
+     */
+    public function signupStart(Request $req, string $identityToken, ?string $name): array
+    {
+        $this->rate->hit('apple:verify:ip:'.$req->ip(), 20, 300);
+        try {
+            if ($this->apple->webClientId() === null) {
+                throw new AppleFlowError('indisponivel');
+            }
+            $identity = $this->verify($identityToken, [(string) $this->apple->webClientId()]);
+            $user = User::admin()->where('appleSub', $identity['sub'])->first();
+            if ($user) {
+                if (! $user->isActive) {
+                    throw new AppleFlowError('desativado');
+                }
+
+                return $this->auth->startSession($req, $user, false, 'APPLE');
+            }
+            $email = $identity['email'] ? mb_strtolower($identity['email'], 'UTF-8') : null;
+            if ($email === null) {
+                throw new AppleFlowError('sem-email');
+            }
+            $sameEmail = User::admin()->where('email', $email)->first();
+            if ($sameEmail && ! $this->auth->isUnclaimedInvitee($sameEmail)) {
+                throw new AppleFlowError('vinculo-necessario');
+            }
+            if (! Js::truthy($this->settings->get('signup.enabled', false))) {
+                throw new AppleFlowError('cadastro-desativado');
+            }
+        } catch (AppleFlowError $e) {
+            throw self::failure($e);
+        }
+        $pending = ['v' => 1, 'iat' => Js::now(), 'sub' => $identity['sub'], 'email' => $email, 'name' => $name !== null ? mb_substr(trim($name), 0, 120) : ''];
+        ResponseCookies::queue(new Cookie(self::SIGNUP_COOKIE, Crypto::encrypt(json_encode($pending, Controller::JSON_FLAGS)), time() + (int) (self::SIGNUP_MAX_AGE_MS / 1000), self::SIGNUP_COOKIE_PATH, null, SessionService::secureCookies(), true, false, Cookie::SAMESITE_LAX));
+
+        return ['redirectTo' => '/signup?apple=1'];
+    }
+
+    /** @return array{sub: string, email: string, name: string}|null */
+    private function pendingSignup(Request $req): ?array
+    {
+        $raw = $req->cookies->get(self::SIGNUP_COOKIE);
+        if (! is_string($raw) || Js::length($raw) > 4096) {
+            return null;
+        }
+        try {
+            $v = json_decode(Crypto::decrypt($raw), true, 512, JSON_THROW_ON_ERROR);
+        } catch (Throwable) {
+            return null;
+        }
+        if (! is_array($v) || ($v['v'] ?? null) !== 1 || ! is_numeric($v['iat'] ?? null) || Js::now() - $v['iat'] > self::SIGNUP_MAX_AGE_MS || $v['iat'] > Js::now() + 60000
+            || ! is_string($v['sub'] ?? null) || ! is_string($v['email'] ?? null)) {
+            return null;
+        }
+
+        return ['sub' => $v['sub'], 'email' => $v['email'], 'name' => is_string($v['name'] ?? null) ? $v['name'] : ''];
+    }
+
+    /** `GET /auth/apple/signup`: e-mail e nome da identidade guardada, para a tela do cadastro. */
+    public function signupInfo(Request $req): array
+    {
+        $p = $this->pendingSignup($req);
+        if (! $p) {
+            throw Errors::rule('APPLE_SIGNUP_EXPIRED', self::SIGNUP_EXPIRED);
+        }
+
+        return ['email' => $p['email'], 'name' => $p['name']];
+    }
+
+    /**
+     * `POST /auth/apple/signup`: conclui o cadastro com a identidade e o e-mail verificados pela Apple (o e-mail pode
+     * ser o de retransmissão privada). O celular é obrigatório; o escritório é criado na hora, como no Google.
+     *
+     * @return array{redirectTo: string}
+     */
+    public function signup(Request $req, array $input): array
+    {
+        $this->auth->assertSignupOpen($req);
+        $p = $this->pendingSignup($req);
+        if (! $p) {
+            throw Errors::rule('APPLE_SIGNUP_EXPIRED', self::SIGNUP_EXPIRED);
+        }
+        if (! Js::truthy($input['phone'] ?? null)) {
+            throw Errors::field('phone', 'Informe seu celular.');
+        }
+        $taken = User::admin()->where('email', $p['email'])->orWhere('appleSub', $p['sub'])->first();
+        if ($taken && ! $this->auth->isUnclaimedInvitee($taken)) {
+            throw Errors::conflict('APPLE_ACCOUNT_EXISTS', 'Já existe uma conta Orvya para este e-mail. Entre com sua senha e conecte a Apple em Meu perfil.');
+        }
+        $officeName = Js::truthy($input['officeName'] ?? null) ? Js::trim($input['officeName']) : '';
+        $sources = $input['attribution']['sources'] ?? [];
+        $office = [
+            'officeName' => $officeName !== '' ? $officeName : mb_substr('Escritório de '.$input['name'], 0, 120),
+            'user' => [
+                'email' => $p['email'],
+                'name' => $input['name'],
+                'phone' => $input['phone'],
+                // Senha aleatória e descartada: o acesso é pela Apple até a pessoa definir uma senha.
+                'passwordHash' => AuthService::hashPassword(Crypto::token(32)),
+                'signupSources' => $sources,
+                'signupSourceOther' => isset($input['attribution']) && in_array('OTHER', $sources, true) ? $input['attribution']['other'] : null,
+                'signupProcessVolume' => $input['processVolume'] ?? null,
+                'appleSub' => $p['sub'],
+                'appleEmail' => $p['email'],
+                'appleLinkedAt' => Carbon::now(),
+            ],
+            'origin' => Origin::sanitize(is_array($input['origin'] ?? null) ? $input['origin'] : null),
+        ];
+        $r = $this->auth->completeProviderOfficeSignup($req, $office, 'APPLE');
+        ResponseCookies::queue(Cookie::create(self::SIGNUP_COOKIE)->withValue('')->withExpires(1)->withPath(self::SIGNUP_COOKIE_PATH)->withSecure(SessionService::secureCookies())->withHttpOnly(true)->withSameSite(Cookie::SAMESITE_LAX));
+
+        return $r;
     }
 
     /**

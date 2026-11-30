@@ -11,8 +11,8 @@ import { useRefreshMe } from '@/lib/auth';
 import { captureOrigin, currentOrigin } from '@/lib/origin';
 import { siteUrl } from '@/lib/siteLinks';
 import { useCodeTimer } from '@/lib/useCodeTimer';
-import { GoogleErrorBanner } from '@/components/GoogleSignIn';
-import { GoogleIdentityButton } from '@/components/GoogleIdentityButton';
+import { GoogleButton, GoogleErrorBanner } from '@/components/GoogleSignIn';
+import { AppleSignupButton } from '@/components/AppleSignInButton';
 import { ErrorCard } from '@/components/ErrorCard';
 import { AccessActions, AccessCard, AccessHeading, AccessOr, AccessPage, ChoiceList, PasswordTips, ProcessingOverlay } from './AccessFrame';
 import {
@@ -58,7 +58,8 @@ export function SignupPage() {
     return <ConfirmEmailStep pending={pending} onPending={updatePending}
       onRestart={() => { setDraft((current) => ({ ...current, email: '', password: '', phone: current.phone || pending.phone || '' })); updatePending(null); }} />;
   }
-  if (params.get('google') === '1') return <GoogleSignup offer={settings.data?.offer} notice={params.get('aviso') === 'sem-conta'} />;
+  if (params.get('google') === '1') return <ProviderSignup provider="google" offer={settings.data?.offer} notice={params.get('aviso') === 'sem-conta'} />;
+  if (params.get('apple') === '1') return <ProviderSignup provider="apple" offer={settings.data?.offer} notice={false} />;
   return <EmailSignup settings={settings.data} draft={draft} setDraft={setDraft} onPending={updatePending} />;
 }
 
@@ -133,7 +134,7 @@ function EmailSignup({ settings, draft, setDraft, onPending }: {
   }
   const progress = { step: { identity: 1, volume: 2, phone: 3, password: 4 }[step], total: 5, label: 'Andamento do cadastro' };
   if (step === 'identity') {
-    return <IdentityStep offer={offer} google={!!settings?.googleLoginEnabled} progress={progress} draft={draft} patch={patch} problems={problems} setProblems={setProblems} onNext={() => go('volume')} />;
+    return <IdentityStep offer={offer} google={!!settings?.googleLoginEnabled} apple={!!settings?.appleLoginEnabled} progress={progress} draft={draft} patch={patch} problems={problems} setProblems={setProblems} onNext={() => go('volume')} />;
   }
   if (step === 'volume') {
     return <VolumeStep progress={progress} value={draft.volume} onBack={() => go('identity')} onPick={(volume) => { patch({ volume }); go('phone'); }} />;
@@ -172,10 +173,11 @@ function EmailSignup({ settings, draft, setDraft, onPending }: {
 
 type StepProgress = { step: number; total: number; label: string };
 
-/** 1: nome e e-mail (ou o Google). A API confere o e-mail só no envio, na última etapa. */
-function IdentityStep({ offer, google, progress, draft, patch, problems, setProblems, onNext }: {
+/** 1: nome e e-mail (ou o Google, ou a Apple). A API confere o e-mail só no envio, na última etapa. */
+function IdentityStep({ offer, google, apple, progress, draft, patch, problems, setProblems, onNext }: {
   offer: Offer;
   google: boolean;
+  apple: boolean;
   progress: StepProgress;
   draft: Draft;
   patch: (value: Partial<Draft>) => void;
@@ -183,6 +185,7 @@ function IdentityStep({ offer, google, progress, draft, patch, problems, setProb
   setProblems: Dispatch<SetStateAction<Problems>>;
   onNext: () => void;
 }) {
+  const navigate = useNavigate();
   const nameInput = useRef<HTMLInputElement>(null);
   const emailInput = useRef<HTMLInputElement>(null);
   const submit = (event: FormEvent) => {
@@ -210,9 +213,12 @@ function IdentityStep({ offer, google, progress, draft, patch, problems, setProb
           </Field>
           <Button type="submit" size="lg" block>Continuar</Button>
         </form>
-        {google && <>
+        {(google || apple) && <>
           <AccessOr />
-          <GoogleIdentityButton next="/app" signup />
+          <div className="flex flex-col gap-3">
+            {google && <GoogleButton purpose="SIGNUP" label="Cadastrar com o Google" next="/app" />}
+            {apple && <AppleSignupButton onDone={(redirectTo) => navigate(redirectTo, { replace: true })} />}
+          </div>
         </>}
         <div className="flex flex-col gap-2">
           <TrialNote offer={offer} />
@@ -395,12 +401,18 @@ function ConfirmEmailStep({ pending, onPending, onRestart }: { pending: PendingS
   );
 }
 
+const PROVIDERS = {
+  google: { account: 'conta Google', loading: 'Buscando os dados da sua conta Google…', failed: 'Não deu para continuar o cadastro com o Google.' },
+  apple: { account: 'conta Apple', loading: 'Buscando os dados do seu ID Apple…', failed: 'Não deu para continuar o cadastro com a Apple.' },
+} as const;
+
 /**
- * Pelo Google (`/signup?google=1`): identidade e e-mail confirmados por ele. Nome, carteira de processos e celular, e a
- * conta é criada direto na última etapa, sem senha nem código.
+ * Pelo Google (`/signup?google=1`) ou pela Apple (`/signup?apple=1`): identidade e e-mail confirmados pelo provedor.
+ * Nome, carteira de processos e celular, e a conta é criada direto na última etapa, sem senha nem código.
  */
-function GoogleSignup({ offer, notice }: { offer: Offer; notice: boolean }) {
-  const info = useQuery({ queryKey: ['google', 'signup'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<{ email: string; name: string }>('/auth/google/signup', undefined, { signal }), retry: false });
+function ProviderSignup({ provider, offer, notice }: { provider: keyof typeof PROVIDERS; offer: Offer; notice: boolean }) {
+  const texts = PROVIDERS[provider];
+  const info = useQuery({ queryKey: [provider, 'signup'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<{ email: string; name: string }>(`/auth/${provider}/signup`, undefined, { signal }), retry: false });
   const navigate = useNavigate();
   const refresh = useRefreshMe();
   const [step, setStep] = useState<'identity' | 'volume' | 'phone'>('identity');
@@ -412,12 +424,12 @@ function GoogleSignup({ offer, notice }: { offer: Offer; notice: boolean }) {
   const go = (next: typeof step) => { setProblems({}); setStep(next); };
   useEffect(() => { if (info.data?.name) setDraft((current) => (current.name ? current : { ...current, name: info.data.name })); }, [info.data?.name]);
 
-  if (info.isPending) return <AccessPage brand="login"><AccessCard><Spinner label="Buscando os dados da sua conta Google…" /></AccessCard></AccessPage>;
+  if (info.isPending) return <AccessPage brand="login"><AccessCard><Spinner label={texts.loading} /></AccessCard></AccessPage>;
   if (info.isError) {
     return (
       <AccessPage brand="login" aside={signInAside}>
         <AccessCard>
-          <ErrorCard title="Não deu para continuar o cadastro com o Google." error={info.error} onRetry={() => void info.refetch()} />
+          <ErrorCard title={texts.failed} error={info.error} onRetry={() => void info.refetch()} />
           <Button asChild size="lg" variant="outline" block><Link to="/signup">Voltar ao cadastro</Link></Button>
         </AccessCard>
       </AccessPage>
@@ -428,9 +440,9 @@ function GoogleSignup({ offer, notice }: { offer: Offer; notice: boolean }) {
     if (lock.current) return;
     lock.current = true; setSending(true); setProblems({});
     try {
-      // A origem guardada no servidor na ida ao Google vale mais; esta cobre o popup e o One Tap.
+      // No Google, a origem guardada no servidor na ida vale mais; esta cobre o popup e a Apple.
       const origin = currentOrigin();
-      await api.post<{ redirectTo: string }>('/auth/google/signup', {
+      await api.post<{ redirectTo: string }>(`/auth/${provider}/signup`, {
         name: draft.name.trim(), phone: mobilePhoneDigits(draft.phone), attribution: attribution(draft.howHeard),
         ...(draft.volume ? { processVolume: draft.volume } : {}),
         ...(hasOrigin(origin) ? { origin } : {}),
@@ -476,7 +488,7 @@ function GoogleSignup({ offer, notice }: { offer: Offer; notice: boolean }) {
     <AccessPage brand="login" size="wide" aside={signInAside}>
       <AccessCard progress={progress} labelledBy="signup-title">
         <AccessHeading id="signup-title" title="Comece a usar o Orvya">
-          Você está usando a conta Google <strong className="text-foreground">{info.data.email}</strong>.
+          Você está usando a {texts.account} <strong className="text-foreground">{info.data.email}</strong>.
         </AccessHeading>
         {notice && <Banner tone="info">Ainda não há conta Orvya ligada a este Google. Crie a sua agora.</Banner>}
         <form noValidate className="flex flex-col gap-5" aria-labelledby="signup-title" onSubmit={(event) => {

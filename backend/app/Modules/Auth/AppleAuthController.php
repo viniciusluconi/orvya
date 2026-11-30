@@ -52,6 +52,32 @@ class AppleAuthController extends Controller
         return $this->noStore($this->apple->signIn($request, $body['identityToken'], true, $body['remember']));
     }
 
+    /**
+     * Cadastro: conta já ligada ao ID Apple entra direto; sem conta, a identidade fica guardada (30 minutos) e a tela
+     * segue para `/signup?apple=1`.
+     */
+    #[PublicRoute]
+    #[HttpCode(200)]
+    public function signupStart(Request $request)
+    {
+        $body = $this->body(Schemas::appleSignupStart());
+
+        return $this->noStore($this->apple->signupStart($request, $body['identityToken'], $body['name'] ?? null));
+    }
+
+    #[PublicRoute]
+    public function signupInfo(Request $request)
+    {
+        return $this->noStore($this->apple->signupInfo($request));
+    }
+
+    #[PublicRoute]
+    #[HttpCode(201)]
+    public function signup(Request $request)
+    {
+        return $this->noStore($this->apple->signup($request, $this->body(Schemas::googleSignup())));
+    }
+
     /** Meu perfil › Segurança: conectar o ID Apple exige a senha atual. */
     #[NoTenant]
     #[AllowReadOnly]

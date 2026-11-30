@@ -91,3 +91,50 @@ export function AppleSignInButton({ remember = false, onSignedIn }: {
     </div>
   );
 }
+
+/**
+ * "Cadastrar com a Apple": pede nome e e-mail. Conta já ligada ao ID Apple entra direto; sem conta, a API guarda a
+ * identidade e a tela segue para `/signup?apple=1` (nome, carteira e celular, sem senha nem código).
+ */
+export function AppleSignupButton({ onDone }: { onDone: (redirectTo: string) => void }) {
+  const refresh = useRefreshMe();
+  const { sdk, start, ready, error: loadError } = useAppleWebStart();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const lock = useRef(false);
+
+  const click = async () => {
+    if (lock.current || !sdk.data || !start.data) return;
+    lock.current = true;
+    setBusy(true);
+    setError('');
+    let consumed = false;
+    try {
+      const response = await appleSignIn(sdk.data, start.data, 'name email');
+      if (!response) return;
+      consumed = true;
+      // A Apple só manda o nome na primeira autorização.
+      const name = [response.user?.name?.firstName, response.user?.name?.lastName].filter(Boolean).join(' ').trim();
+      const result = await api.post<{ redirectTo: string }>('/auth/apple/web/signup/start', { identityToken: response.authorization.id_token, ...(name ? { name } : {}) });
+      if (!result.redirectTo.startsWith('/signup')) await refresh();
+      onDone(result.redirectTo);
+    } catch (cause) {
+      setError(cause instanceof ApiError || cause instanceof Error ? cause.message : 'Não foi possível continuar com a Apple. Tente novamente.');
+    } finally {
+      lock.current = false;
+      setBusy(false);
+      if (consumed) void start.refetch();
+    }
+  };
+
+  return (
+    <div className="flex w-full flex-col gap-2">
+      {ready
+        ? <AppleButtonBase label="Cadastrar com a Apple" busy={busy} onClick={() => void click()} />
+        : !loadError && <Spinner compact label="Carregando Apple…" />}
+      {loadError
+        ? <Banner tone="danger">Não foi possível carregar o cadastro com a Apple. Atualize a página e tente de novo.</Banner>
+        : error && <Banner tone="danger">{error}</Banner>}
+    </div>
+  );
+}

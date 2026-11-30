@@ -51,8 +51,8 @@ export function loadAppleId(): Promise<AppleIdAuth> {
  * Abre o popup da Apple. Precisa ser chamado direto no clique (sem `await` antes), senão o Safari bloqueia a janela.
  * Devolve null quando a pessoa fecha o popup ou cancela.
  */
-export async function appleSignIn(auth: AppleIdAuth, start: AppleWebStart): Promise<AppleSignInResponse | null> {
-  auth.init({ clientId: start.clientId, scope: 'email', redirectURI: start.redirectUri, nonce: start.nonce, usePopup: true });
+export async function appleSignIn(auth: AppleIdAuth, start: AppleWebStart, scope = 'email'): Promise<AppleSignInResponse | null> {
+  auth.init({ clientId: start.clientId, scope, redirectURI: start.redirectUri, nonce: start.nonce, usePopup: true });
   try {
     return await auth.signIn();
   } catch (cause) {
