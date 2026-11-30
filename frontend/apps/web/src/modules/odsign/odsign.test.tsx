@@ -131,11 +131,13 @@ describe('ODSign › Envelopes', () => {
     // Na vez do próprio remetente da conta ODSign, o nome dele, e não o "É necessário assinar" do app de lá.
     expect(within(table).getByText('Aguardando Ana Prado')).toBeTruthy();
     expect(within(table).queryByText('É necessário assinar')).toBeNull();
-    // Fora de curso, o estado é um selo no tom do status, com o ícone correspondente (Concluído em verde, Rascunho em cinza).
-    for (const [label, tone, symbol] of [['Concluído', 'success', 'check-circle'], ['Anulado', 'neutral', 'ban'], ['Rascunho', 'neutral', 'file-edit']]) {
+    // Fora de curso, o estado é um selo no tom do status, sem ícone: o Concluído vem cheio (verde, texto branco) e os
+    // demais contornados (Anulado e Rascunho em cinza).
+    for (const [label, tone, solid] of [['Concluído', 'success', true], ['Anulado', 'neutral', false], ['Rascunho', 'neutral', false]] as const) {
       const badge = within(table).getByText(label).closest<HTMLElement>('[data-slot="badge"]');
       expect(badge?.dataset.tone, label).toBe(tone);
-      expect(badge?.querySelector(`[data-symbol="${symbol}"] svg path`), label).toBeTruthy();
+      expect(badge?.classList.contains('text-white'), label).toBe(solid);
+      expect(badge?.querySelector('[data-symbol]'), label).toBeNull();
     }
     expect(within(table).getByText('Para: Vinicius Luconi')).toBeTruthy();
     // Em curso é sempre Reenviar, inclusive na vez do remetente: Assinar levava ao app do ODSign.

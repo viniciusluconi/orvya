@@ -29,8 +29,8 @@ export function waitingText(e: Pick<EnvelopeItem, 'waitingFor' | 'senderName'>) 
 }
 
 /**
- * Estado do envelope: em curso, barra de progresso e quem está na vez; nos demais, o selo do estado no fundo suave do
- * status, com o ícone na cor do rótulo (Concluído em verde, Rascunho em cinza, como o app do ODSign).
+ * Estado do envelope: em curso, o selo cheio "Pendente" (com o progresso no nome acessível) e quem está na vez; nos
+ * demais, o selo do estado no tom do status, sem ícone, cheio só no Concluído (verde), como o app do ODSign.
  */
 export function StatusCell({ e }: { e: Pick<EnvelopeItem, 'status' | 'statusLabel' | 'progress' | 'waitingFor' | 'senderName'> }) {
   if (inProgress(e.status)) {
