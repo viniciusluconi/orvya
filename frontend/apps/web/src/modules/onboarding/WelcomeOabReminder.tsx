@@ -1,6 +1,5 @@
-import { Button, Icon, IconButton } from '@orvya/ui';
+import { Button, Icon, IconButton, Tooltip } from '@orvya/ui';
 import { useSidebar } from '@orvya/ui/shadcn/sidebar';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@orvya/ui/shadcn/tooltip';
 import { closeButtonClass, cn } from '@orvya/ui/lib/utils';
 import { useMe } from '@/lib/auth';
 import { openWelcomeOab, useDeclineWelcomeOab, useWelcomeOabAllowed, useWelcomeOabLater } from './welcomeOabState';
@@ -70,19 +69,17 @@ function Reminder({ stacked, onLater }: { stacked: boolean; onLater: () => void 
           </div>
         </div>
       </div>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button
-            type="button"
-            data-slot="welcome-oab-compact"
-            onClick={open}
-            className="relative mx-auto mt-2 mb-1 hidden h-9 w-12 shrink-0 items-center justify-center rounded-sm border bg-card text-primary-text shadow-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none group-data-[collapsible=icon]:flex"
-          >
-            <Icon name="id-card" size="lg" />
-            <span className="sr-only">Cadastre sua OAB</span>
-          </button>
-        </TooltipTrigger>
-        <TooltipContent side="right" className="max-w-64">Cadastre sua OAB para trazermos os processos em que você atua</TooltipContent>
+      <Tooltip side="right" content="Cadastre sua OAB para trazermos os processos em que você atua">
+        {/* O foco do teclado é a linha com o anel claro do design system (styles/global.css), como nos demais controles. */}
+        <button
+          type="button"
+          data-slot="welcome-oab-compact"
+          onClick={open}
+          className="relative mx-auto mt-2 mb-1 hidden h-9 w-12 shrink-0 items-center justify-center rounded-sm border bg-card text-primary-text shadow-sm hover:bg-accent group-data-[collapsible=icon]:flex"
+        >
+          <Icon name="id-card" size="lg" />
+          <span className="sr-only">Cadastre sua OAB</span>
+        </button>
       </Tooltip>
     </>
   );

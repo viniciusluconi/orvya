@@ -1,6 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Button, Icon } from '@orvya/ui';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@orvya/ui/shadcn/tooltip';
+import { Button, Icon, Tooltip } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { useMe, usePerms, type Me } from '@/lib/auth';
 import { useWelcomeOabReminder, WelcomeOabReminder } from '@/modules/onboarding/WelcomeOabReminder';
@@ -102,22 +101,19 @@ export function PlanCard({ tone, title, detail, action, raised = false }: PlanNo
           </Button>
         )}
       </div>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          {action ? (
-            <Link to={action.to} data-slot="plan-compact" className={cn(compactClass, tone === 'trial' ? 'hover:bg-success/15' : 'hover:bg-warning/15')}>
-              <Icon name="exclamation-triangle" size="lg" />
-              <span className="sr-only">{named}</span>
-            </Link>
-          ) : (
-            // Sem destino, o foco pelo teclado ainda abre a dica (o texto também fica para leitores de tela).
-            <span data-slot="plan-compact" tabIndex={0} className={compactClass}>
-              <Icon name="exclamation-triangle" size="lg" />
-              <span className="sr-only">{summary}</span>
-            </span>
-          )}
-        </TooltipTrigger>
-        <TooltipContent side="right" className="max-w-64">{named}</TooltipContent>
+      <Tooltip side="right" content={named}>
+        {action ? (
+          <Link to={action.to} data-slot="plan-compact" className={cn(compactClass, tone === 'trial' ? 'hover:bg-success/15' : 'hover:bg-warning/15')}>
+            <Icon name="exclamation-triangle" size="lg" />
+            <span className="sr-only">{named}</span>
+          </Link>
+        ) : (
+          // Sem destino, o foco pelo teclado ainda abre a dica (o texto também fica para leitores de tela).
+          <span data-slot="plan-compact" tabIndex={0} className={compactClass}>
+            <Icon name="exclamation-triangle" size="lg" />
+            <span className="sr-only">{summary}</span>
+          </span>
+        )}
       </Tooltip>
     </>
   );

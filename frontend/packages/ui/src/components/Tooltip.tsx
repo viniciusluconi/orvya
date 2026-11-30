@@ -16,7 +16,11 @@ export function TooltipProvider({ children }: { children: ReactNode }) {
  * Props extras (ref e handlers de um gatilho `asChild` externo, como o do Dropdown) seguem para o elemento filho;
  * sem isso o menu ficaria sem âncora e não abriria.
  */
-export function Tooltip({ content, children, ...rest }: { content?: ReactNode; children: ReactElement } & Record<string, unknown>) {
+/**
+ * `side` escolhe o lado da dica: em cima (o padrão) ou, no menu lateral recuado, à direita do alvo (o aviso do plano e o
+ * lembrete da OAB), para não cobrir o item de cima.
+ */
+export function Tooltip({ content, children, side = 'top', ...rest }: { content?: ReactNode; children: ReactElement; side?: 'top' | 'right' | 'bottom' | 'left' } & Record<string, unknown>) {
   const id = useId();
   const [open, setOpen] = useState(false);
   if (!content) return <Slot.Root {...rest}>{children}</Slot.Root>;
@@ -32,7 +36,7 @@ export function Tooltip({ content, children, ...rest }: { content?: ReactNode; c
     <ShadTooltipProvider>
       <TooltipRoot open={open} onOpenChange={setOpen}>
         <TooltipTrigger asChild {...rest} aria-describedby={describedBy}>{trigger}</TooltipTrigger>
-        <TooltipContent id={id} side="top">{content}</TooltipContent>
+        <TooltipContent id={id} side={side}>{content}</TooltipContent>
       </TooltipRoot>
     </ShadTooltipProvider>
   );

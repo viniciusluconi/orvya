@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Button, FeedbackProvider, IconButton, useToast } from '@orvya/ui';
+import { Button, FeedbackProvider, IconButton, Tooltip, useToast } from '@orvya/ui';
 
 afterEach(() => {
   cleanup();
@@ -152,6 +152,25 @@ describe('tooltip shadcn', () => {
     act(() => vi.advanceTimersByTime(0));
     expect(screen.getByRole('tooltip')).toBeTruthy();
     fireEvent.pointerDown(button);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  it('o Tooltip compartilhado abre do lado pedido (à direita no menu recuado) e descreve o alvo pelo teclado', () => {
+    vi.useFakeTimers();
+    render(
+      <FeedbackProvider>
+        <Tooltip side="right" content="Cadastre sua OAB para trazermos os processos em que você atua">
+          <button type="button">Cadastre sua OAB</button>
+        </Tooltip>
+      </FeedbackProvider>,
+    );
+    const button = screen.getByRole('button', { name: 'Cadastre sua OAB' });
+    act(() => button.focus());
+    act(() => vi.advanceTimersByTime(0));
+    expect(screen.getByRole('tooltip').textContent).toBe('Cadastre sua OAB para trazermos os processos em que você atua');
+    expect(document.querySelector('[data-slot="tooltip-content"]')?.getAttribute('data-side')).toBe('right');
+    expect(document.getElementById(button.getAttribute('aria-describedby')!)?.textContent).toContain('Cadastre sua OAB para trazermos');
+    fireEvent.keyDown(button, { key: 'Escape' });
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
 
