@@ -88,6 +88,9 @@ return [
         'team_id' => env('APPLE_SIGNIN_TEAM_ID') ?: 'X23B5MZ5FB',
         'key_id' => env('APPLE_SIGNIN_KEY_ID') ?: null,
         'key_p8' => env('APPLE_SIGNIN_KEY_P8') ?: null,
+        // Aplicativo web: Services ID agrupado ao App ID primário net.orvya.ios (o `sub` do usuário é o mesmo do iPhone),
+        // com o domínio do app e o Return URL `<APP_URL>/login`. Em branco, o botão da Apple não aparece no web.
+        'web_client_id' => env('APPLE_SIGNIN_WEB_CLIENT_ID') ?: null,
     ],
 
     // WhatsApp da plataforma (Cloud API da Meta), atendido em Super Admin › Atendimento. Em branco, valem as credenciais

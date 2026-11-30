@@ -223,6 +223,15 @@ class Auth
         return Z::object(['identityToken' => Z::string()->min(1)->max(8192)]);
     }
 
+    /** Iniciar sessão com a Apple no navegador: identity token do Services ID e a caixa "Manter conectado". */
+    public static function appleWebToken(): Schema
+    {
+        return Z::object([
+            'identityToken' => Z::string()->min(1)->max(8192),
+            'remember' => Z::boolean()->default(false),
+        ]);
+    }
+
     /** Conectar o ID Apple em Meu perfil: identity token, authorization code (revogação) e a senha atual. */
     public static function appleLink(): Schema
     {

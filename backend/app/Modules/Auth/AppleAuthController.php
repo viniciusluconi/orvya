@@ -10,7 +10,7 @@ use App\Core\Http\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
-/** Iniciar sessão com a Apple (app do iPhone). */
+/** Iniciar sessão com a Apple (app do iPhone e aplicativo web). */
 class AppleAuthController extends Controller
 {
     public function __construct(private AppleAuthService $apple) {}
@@ -32,6 +32,24 @@ class AppleAuthController extends Controller
     public function token(Request $request)
     {
         return $this->noStore($this->apple->signIn($request, $this->body(Schemas::appleToken())['identityToken']));
+    }
+
+    /** Navegador: Services ID, Return URL e nonce de uso único para o popup da Apple (login ou vínculo). */
+    #[PublicRoute]
+    #[HttpCode(200)]
+    public function webStart(Request $request)
+    {
+        return $this->noStore($this->apple->startWeb($request));
+    }
+
+    /** Navegador: identity token do Services ID vira a sessão, com os mesmos cookies do login com senha. */
+    #[PublicRoute]
+    #[HttpCode(200)]
+    public function webToken(Request $request)
+    {
+        $body = $this->body(Schemas::appleWebToken());
+
+        return $this->noStore($this->apple->signIn($request, $body['identityToken'], true, $body['remember']));
     }
 
     /** Meu perfil › Segurança: conectar o ID Apple exige a senha atual. */

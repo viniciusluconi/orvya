@@ -11,9 +11,10 @@ use OpenSSLAsymmetricKey;
 use Throwable;
 
 /**
- * Iniciar sessão com a Apple: verificação do identity token emitido para o app do iPhone (assinatura pelas chaves
- * públicas da Apple, emissor, audiência = bundle, validade e nonce) e, com a chave do Sign in with Apple configurada,
- * a troca do authorization code pelo refresh token e a revogação dele (desconexão e exclusão da conta).
+ * Iniciar sessão com a Apple: verificação do identity token emitido para o app do iPhone ou para o aplicativo web
+ * (assinatura pelas chaves públicas da Apple, emissor, audiência = bundle ou Services ID, validade e nonce) e, com a chave
+ * do Sign in with Apple configurada, a troca do authorization code pelo refresh token e a revogação dele (desconexão e
+ * exclusão da conta), sempre pelo mesmo cliente que emitiu o token.
  */
 class AppleIdService
 {
@@ -31,9 +32,30 @@ class AppleIdService
 
     private const HTTP_TIMEOUT_S = 10;
 
+    /** Cliente do app do iPhone (bundle). */
     public function clientId(): string
     {
         return (string) config('orvya.apple.client_id');
+    }
+
+    /** Services ID do aplicativo web; null quando o login da Apple no web está desligado. */
+    public function webClientId(): ?string
+    {
+        $id = trim((string) config('orvya.apple.web_client_id'));
+
+        return $id !== '' ? $id : null;
+    }
+
+    /** Return URL cadastrado no Services ID. No popup a Apple responde por `postMessage`, sem navegar até ele. */
+    public function webRedirectUri(): string
+    {
+        return rtrim((string) config('orvya.app_url'), '/').'/login';
+    }
+
+    /** @return list<string> clientes aceitos na audiência do identity token */
+    public function audiences(): array
+    {
+        return array_values(array_filter([$this->clientId(), $this->webClientId()]));
     }
 
     /** Chave do Sign in with Apple presente: troca de código e revogação ligadas. */
@@ -43,12 +65,14 @@ class AppleIdService
     }
 
     /**
-     * @return array{sub: string, email: ?string, privateEmail: bool}
+     * @param  list<string>|null  $audiences  clientes aceitos (padrão: o app do iPhone)
+     * @return array{sub: string, email: ?string, privateEmail: bool, aud: string}
      *
      * @throws AppleFlowError
      */
-    public function verifyIdentityToken(string $token, string $nonce): array
+    public function verifyIdentityToken(string $token, string $nonce, ?array $audiences = null): array
     {
+        $audiences ??= [$this->clientId()];
         $parts = explode('.', $token);
         if (count($parts) !== 3) {
             throw new AppleFlowError('falhou');
@@ -69,8 +93,14 @@ class AppleIdService
         }
         $now = time();
         $aud = $payload['aud'] ?? null;
-        $audOk = is_array($aud) ? in_array($this->clientId(), $aud, true) : $aud === $this->clientId();
-        if (($payload['iss'] ?? null) !== self::ISSUER || ! $audOk) {
+        $matched = null;
+        foreach ($audiences as $candidate) {
+            if ($candidate !== '' && (is_array($aud) ? in_array($candidate, $aud, true) : $aud === $candidate)) {
+                $matched = $candidate;
+                break;
+            }
+        }
+        if (($payload['iss'] ?? null) !== self::ISSUER || $matched === null) {
             throw new AppleFlowError('falhou');
         }
         $exp = $payload['exp'] ?? null;
@@ -93,7 +123,7 @@ class AppleIdService
             : null;
         $private = $payload['is_private_email'] ?? null;
 
-        return ['sub' => $sub, 'email' => $email, 'privateEmail' => $private === true || $private === 'true'];
+        return ['sub' => $sub, 'email' => $email, 'privateEmail' => $private === true || $private === 'true', 'aud' => $matched];
     }
 
     /** Nonce declarado no token (ainda sem verificar): só para achar o nonce emitido pelo servidor. */
@@ -109,16 +139,20 @@ class AppleIdService
         return is_string($nonce) && $nonce !== '' && strlen($nonce) <= 128 ? $nonce : null;
     }
 
-    /** Troca o authorization code (uso único, 5 minutos) pelo refresh token. Sem a chave, ou com falha, devolve null. */
-    public function refreshToken(string $authorizationCode): ?string
+    /**
+     * Troca o authorization code (uso único, 5 minutos) pelo refresh token, pelo cliente que emitiu o código (`aud` do
+     * identity token). Sem a chave, ou com falha, devolve null.
+     */
+    public function refreshToken(string $authorizationCode, ?string $clientId = null): ?string
     {
+        $clientId ??= $this->clientId();
         if (! $this->canRevoke() || $authorizationCode === '') {
             return null;
         }
         try {
             $r = Http::asForm()->timeout(self::HTTP_TIMEOUT_S)->post(self::TOKEN_URL, [
-                'client_id' => $this->clientId(),
-                'client_secret' => $this->clientSecret(),
+                'client_id' => $clientId,
+                'client_secret' => $this->clientSecret($clientId),
                 'code' => $authorizationCode,
                 'grant_type' => 'authorization_code',
             ]);
@@ -137,6 +171,24 @@ class AppleIdService
         }
     }
 
+    /**
+     * Refresh token cifrado para guardar em `appleRefreshTokenEnc`. O do app do iPhone vai puro (formato de sempre); o de
+     * outro cliente leva o cliente na frente (`<clientId>|<token>`), porque a revogação precisa do mesmo cliente.
+     */
+    public function sealRefreshToken(string $refreshToken, string $clientId): string
+    {
+        return Crypto::encrypt($clientId === $this->clientId() ? $refreshToken : $clientId.'|'.$refreshToken);
+    }
+
+    /** @return array{0: string, 1: string} cliente e refresh token guardados */
+    private function openRefreshToken(string $refreshTokenEnc): array
+    {
+        $raw = Crypto::decrypt($refreshTokenEnc);
+        $bar = strpos($raw, '|');
+
+        return $bar === false ? [$this->clientId(), $raw] : [substr($raw, 0, $bar), substr($raw, $bar + 1)];
+    }
+
     /** Revoga o acesso do app ao ID Apple (refresh token cifrado). Melhor esforço: falha só gera log. */
     public function revokeEncrypted(?string $refreshTokenEnc): bool
     {
@@ -144,10 +196,10 @@ class AppleIdService
             return false;
         }
         try {
-            $token = Crypto::decrypt($refreshTokenEnc);
+            [$clientId, $token] = $this->openRefreshToken($refreshTokenEnc);
             $r = Http::asForm()->timeout(self::HTTP_TIMEOUT_S)->post(self::REVOKE_URL, [
-                'client_id' => $this->clientId(),
-                'client_secret' => $this->clientSecret(),
+                'client_id' => $clientId,
+                'client_secret' => $this->clientSecret($clientId),
                 'token' => $token,
                 'token_type_hint' => 'refresh_token',
             ]);
@@ -163,8 +215,8 @@ class AppleIdService
         }
     }
 
-    /** Client secret do Sign in with Apple: JWT ES256 de 5 minutos assinado com a chave da equipe. */
-    private function clientSecret(): string
+    /** Client secret do Sign in with Apple: JWT ES256 de 5 minutos assinado com a chave da equipe, para o cliente dado. */
+    private function clientSecret(string $clientId): string
     {
         $key = $this->privateKey();
         if ($key === false) {
@@ -173,7 +225,7 @@ class AppleIdService
         $b64 = static fn (string $v) => rtrim(strtr(base64_encode($v), '+/', '-_'), '=');
         $now = time();
         $input = $b64(json_encode(['alg' => 'ES256', 'kid' => (string) config('orvya.apple.key_id')]))
-            .'.'.$b64(json_encode(['iss' => (string) config('orvya.apple.team_id'), 'iat' => $now, 'exp' => $now + 300, 'aud' => self::ISSUER, 'sub' => $this->clientId()]));
+            .'.'.$b64(json_encode(['iss' => (string) config('orvya.apple.team_id'), 'iat' => $now, 'exp' => $now + 300, 'aud' => self::ISSUER, 'sub' => $clientId]));
         if (! openssl_sign($input, $der, $key, OPENSSL_ALGO_SHA256)) {
             throw new AppleFlowError('indisponivel');
         }

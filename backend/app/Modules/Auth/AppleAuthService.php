@@ -18,9 +18,10 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Redis;
 
 /**
- * Iniciar sessão com a Apple no app do iPhone, no mesmo modelo do Google: entra só a conta já ligada ao ID Apple
- * (`appleSub`), e o vínculo é feito em Meu perfil › Segurança com a senha atual. Um e-mail igual nunca liga as contas
- * sozinho. O nonce é emitido pelo servidor (Redis, 10 minutos, uso único).
+ * Iniciar sessão com a Apple no app do iPhone e no aplicativo web (popup do Apple JS, Services ID), no mesmo modelo do
+ * Google: entra só a conta já ligada ao ID Apple (`appleSub`), e o vínculo é feito em Meu perfil › Segurança com a senha
+ * atual. Um e-mail igual nunca liga as contas sozinho. O nonce é emitido pelo servidor (Redis, 10 minutos, uso único).
+ * O Services ID é agrupado ao App ID do iPhone, então o mesmo ID Apple tem o mesmo `sub` nos dois.
  */
 class AppleAuthService
 {
@@ -48,18 +49,47 @@ class AppleAuthService
     public function start(Request $req): array
     {
         $this->rate->hit('apple:start:ip:'.$req->ip(), 20, 300);
+
+        return ['nonce' => $this->issueNonce(), 'clientId' => $this->apple->clientId()];
+    }
+
+    private function issueNonce(): string
+    {
         $nonce = Crypto::token(24);
         Redis::connection()->setex(self::NONCE_PREFIX.Crypto::sha256($nonce), self::NONCE_TTL, '1');
 
-        return ['nonce' => $nonce, 'clientId' => $this->apple->clientId()];
+        return $nonce;
     }
 
-    /** `POST /auth/apple/app/token`: identity token de conta já ligada vira a sessão (cookies na resposta). */
-    public function signIn(Request $req, string $identityToken): array
+    /**
+     * `POST /auth/apple/web/start`: nonce de uso único e o Services ID para o popup da Apple no navegador (login ou
+     * vínculo). Desligado sem o Services ID configurado.
+     */
+    public function startWeb(Request $req): array
+    {
+        $clientId = $this->apple->webClientId();
+        if ($clientId === null) {
+            throw Errors::rule('APPLE_DISABLED', self::MESSAGES['indisponivel']);
+        }
+
+        // A tela de login pede um nonce a cada abertura (o popup precisa dele já no clique): limite próprio e mais largo.
+        $this->rate->hit('apple:web:start:ip:'.$req->ip(), 60, 300);
+
+        return ['clientId' => $clientId, 'redirectUri' => $this->apple->webRedirectUri(), 'nonce' => $this->issueNonce()];
+    }
+
+    /**
+     * `POST /auth/apple/app/token` (iPhone) e `POST /auth/apple/web/token` (navegador): identity token de conta já
+     * ligada vira a sessão (cookies na resposta). Cada rota aceita só o próprio cliente na audiência.
+     */
+    public function signIn(Request $req, string $identityToken, bool $web = false, bool $remember = true): array
     {
         $this->rate->hit('apple:verify:ip:'.$req->ip(), 20, 300);
         try {
-            $identity = $this->verify($identityToken);
+            if ($web && $this->apple->webClientId() === null) {
+                throw new AppleFlowError('indisponivel');
+            }
+            $identity = $this->verify($identityToken, [$web ? (string) $this->apple->webClientId() : $this->apple->clientId()]);
             $user = User::admin()->where('appleSub', $identity['sub'])->first();
             if (! $user) {
                 $sameEmail = $identity['email'] ? User::admin()->where('email', $identity['email'])->first() : null;
@@ -72,8 +102,9 @@ class AppleAuthService
             throw self::failure($e);
         }
 
-        // O iPhone mantém a sessão (como "Lembrar de mim"); expiração e revogação seguem no servidor.
-        return $this->auth->startSession($req, $user, true, 'APPLE');
+        // O iPhone mantém a sessão (como "Lembrar de mim"); no navegador vale a caixa "Manter conectado". Expiração e
+        // revogação seguem no servidor.
+        return $this->auth->startSession($req, $user, $web ? $remember : true, 'APPLE');
     }
 
     /**
@@ -93,7 +124,8 @@ class AppleAuthService
             throw Errors::field('password', $user->passwordChangedAt ? 'Senha incorreta.' : 'Sua conta ainda não tem senha. Defina uma em "Esqueci minha senha" antes de conectar a Apple.');
         }
         try {
-            $identity = $this->verify($identityToken);
+            // Vale o token do iPhone ou o do navegador; o código é trocado pelo mesmo cliente que o emitiu.
+            $identity = $this->verify($identityToken, $this->apple->audiences());
         } catch (AppleFlowError $e) {
             throw self::failure($e);
         }
@@ -101,7 +133,7 @@ class AppleAuthService
         if ($other && $other->id !== $user->id) {
             throw Errors::conflict('APPLE_ALREADY_LINKED', 'Este ID Apple já está ligado a outro usuário do Orvya.');
         }
-        $refresh = $authorizationCode ? $this->apple->refreshToken($authorizationCode) : null;
+        $refresh = $authorizationCode ? $this->apple->refreshToken($authorizationCode, $identity['aud']) : null;
         $previous = Db::adminTx(function () use ($user, $c, $identity, $refresh) {
             $current = $this->auth->lockIdentity($user->id);
             $session = $this->auth->lockSession($user->id, $c->sessionId);
@@ -114,7 +146,7 @@ class AppleAuthService
                 'appleSub' => $identity['sub'],
                 'appleEmail' => $identity['email'] ?? ($sameApple ? $current->appleEmail : null),
                 'appleLinkedAt' => $sameApple ? ($current->appleLinkedAt ?? $now) : $now,
-                'appleRefreshTokenEnc' => $refresh !== null ? Crypto::encrypt($refresh) : ($sameApple ? $current->appleRefreshTokenEnc : null),
+                'appleRefreshTokenEnc' => $refresh !== null ? $this->apple->sealRefreshToken($refresh, $identity['aud']) : ($sameApple ? $current->appleRefreshTokenEnc : null),
             ]);
             // Como no Google: as outras sessões não sobrevivem a um novo meio de entrar na conta.
             Session::admin()->where('userId', $user->id)->whereNull('revokedAt')->where('id', '!=', $session->id)->update(['revokedAt' => $now]);
@@ -162,8 +194,11 @@ class AppleAuthService
         $this->audit->log(['action' => 'auth.apple.unlink', 'entity' => 'User', 'entityId' => $user->id, 'tenantId' => null, 'before' => ['appleEmail' => $email]]);
     }
 
-    /** @return array{sub: string, email: ?string, privateEmail: bool} */
-    private function verify(string $identityToken): array
+    /**
+     * @param  list<string>  $audiences
+     * @return array{sub: string, email: ?string, privateEmail: bool, aud: string}
+     */
+    private function verify(string $identityToken, array $audiences): array
     {
         $nonce = AppleIdService::claimedNonce($identityToken);
         // Uso único: só quem apaga o nonce segue, mesmo com dois envios simultâneos do mesmo token.
@@ -171,7 +206,7 @@ class AppleAuthService
             throw new AppleFlowError('sessao-expirada');
         }
 
-        return $this->apple->verifyIdentityToken($identityToken, $nonce);
+        return $this->apple->verifyIdentityToken($identityToken, $nonce, $audiences);
     }
 
     private static function failure(AppleFlowError $e): AppError

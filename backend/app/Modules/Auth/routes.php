@@ -37,5 +37,7 @@ Route::delete('auth/google/link', [G::class, 'unlink']);
 
 Route::post('auth/apple/app/start', [Ap::class, 'start']);
 Route::post('auth/apple/app/token', [Ap::class, 'token']);
+Route::post('auth/apple/web/start', [Ap::class, 'webStart']);
+Route::post('auth/apple/web/token', [Ap::class, 'webToken']);
 Route::post('auth/apple/link', [Ap::class, 'link']);
 Route::delete('auth/apple/link', [Ap::class, 'unlink']);

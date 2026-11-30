@@ -31,7 +31,7 @@ class AppleAuthTest extends TestCase
         self::$apple ??= openssl_pkey_new($config);
         self::$intruder ??= openssl_pkey_new($config);
         Cache::forget('orvya:apple:jwks');
-        config(['orvya.apple.client_id' => 'net.orvya.ios', 'orvya.apple.key_id' => null, 'orvya.apple.key_p8' => null]);
+        config(['orvya.apple.client_id' => 'net.orvya.ios', 'orvya.apple.web_client_id' => null, 'orvya.apple.key_id' => null, 'orvya.apple.key_p8' => null]);
         Http::fake(function (ClientRequest $request) {
             if ($request->url() === AppleIdService::JWKS_URL) {
                 $d = openssl_pkey_get_details(self::$apple)['rsa'];
@@ -155,5 +155,53 @@ class AppleAuthTest extends TestCase
         $agent->post('/me/account-deletion', ['password' => self::PASSWORD])->assertOk()->assertJson(['status' => 'DELETED']);
         $revoke = collect($this->appleCalls)->firstWhere('url', AppleIdService::REVOKE_URL);
         $this->assertSame(['rt-code-1', 'refresh_token'], [$revoke['token'], $revoke['token_type_hint']]);
+    }
+
+    public function test_no_navegador_entra_pelo_services_id_e_revoga_pelo_mesmo_cliente(): void
+    {
+        $guest = AcessoAgent::guest($this);
+        $this->assertFalse((bool) $guest->get('/public/settings')->assertOk()->json('appleLoginEnabled'));
+        $guest->post('/auth/apple/web/start')->assertJsonPath('error.code', 'APPLE_DISABLED');
+
+        config(['orvya.apple.web_client_id' => 'net.orvya.web']);
+        $this->comChaveDaApple();
+        $this->assertTrue($guest->get('/public/settings')->assertOk()->json('appleLoginEnabled'));
+        $webNonce = function (AcessoAgent $agent): string {
+            $r = $agent->post('/auth/apple/web/start')->assertOk();
+            $this->assertSame('net.orvya.web', $r->json('clientId'));
+            $this->assertStringEndsWith('/login', $r->json('redirectUri'));
+
+            return $r->json('nonce');
+        };
+        $web = fn (string $nonce, string $sub) => $this->token($nonce, $sub, null, ['aud' => 'net.orvya.web']);
+
+        ['user' => $user, 'tenant' => $tenant, 'agent' => $agent] = $this->escritorio();
+        $sub = 'apple-'.self::uid();
+        // Vínculo pelo navegador: o código é trocado pelo Services ID, e o cliente fica guardado junto do refresh token.
+        $agent->post('/auth/apple/link', ['identityToken' => $web($webNonce($agent), $sub), 'authorizationCode' => 'code-web', 'password' => self::PASSWORD])->assertOk();
+        $exchange = collect($this->appleCalls)->firstWhere('url', AppleIdService::TOKEN_URL);
+        $this->assertSame('net.orvya.web', $exchange['client_id']);
+        $payload = json_decode(base64_decode(strtr(explode('.', $exchange['client_secret'])[1], '-_', '+/')), true);
+        $this->assertSame('net.orvya.web', $payload['sub']);
+        $this->assertSame('net.orvya.web|rt-code-web', Crypto::decrypt(User::admin()->find($user->id)->appleRefreshTokenEnc));
+
+        // Cada rota aceita só o próprio cliente.
+        $guest->post('/auth/apple/web/token', ['identityToken' => $this->token($webNonce($guest), $sub)])
+            ->assertStatus(422)->assertJsonPath('error.details.reason', 'falhou');
+        $guest->post('/auth/apple/app/token', ['identityToken' => $web($this->nonce($guest), $sub)])
+            ->assertStatus(422)->assertJsonPath('error.details.reason', 'falhou');
+
+        // Entrada pelo navegador respeita "Manter conectado"; o mesmo ID Apple também entra pelo iPhone.
+        $browser = AcessoAgent::guest($this);
+        $browser->post('/auth/apple/web/token', ['identityToken' => $web($webNonce($browser), $sub), 'remember' => false])
+            ->assertOk()->assertJsonPath('redirectTo', '/app/workspace');
+        $this->assertSame($tenant->id, $browser->get('/auth/me')->assertOk()->json('tenant.id'));
+        $this->assertFalse((bool) Session::admin()->where('userId', $user->id)->latest('createdAt')->value('remember'));
+        AcessoAgent::guest($this)->post('/auth/apple/app/token', ['identityToken' => $this->token($this->nonce($guest), $sub)])->assertOk();
+
+        // Desconectar revoga pelo Services ID que obteve o refresh token.
+        $agent->del('/auth/apple/link', ['password' => self::PASSWORD])->assertNoContent();
+        $revoke = collect($this->appleCalls)->firstWhere('url', AppleIdService::REVOKE_URL);
+        $this->assertSame(['net.orvya.web', 'rt-code-web'], [$revoke['client_id'], $revoke['token']]);
     }
 }
