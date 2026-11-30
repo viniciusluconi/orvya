@@ -58,6 +58,10 @@ model User {
   phoneVerifiedAt         DateTime?
   signupSources           String[]        @default([])
   signupSourceOther       String?
+  /// Tamanho da carteira de processos informado no cadastro (SIGNUP_PROCESS_VOLUMES).
+  signupProcessVolume     String?
+  /// Objetivo escolhido na configuração inicial, /boas-vindas (SIGNUP_GOALS).
+  signupGoal              String?
   welcomeOabPending       Boolean         @default(true)
   photoKey                String?
   passwordHash            String
@@ -75,6 +79,11 @@ model User {
   googleSub               String?         @unique
   googleEmail             String?
   googleLinkedAt          DateTime?
+  /// Iniciar sessão com a Apple (app do iPhone): `sub` do identity token; refresh token cifrado para revogar o acesso.
+  appleSub                String?         @unique
+  appleEmail              String?
+  appleLinkedAt           DateTime?
+  appleRefreshTokenEnc    String?
   createdAt               DateTime        @default(now())
   updatedAt               DateTime        @updatedAt
   memberships             Membership[]
@@ -2574,6 +2583,8 @@ model TenantAttribution {
   id              String    @id @default(cuid())
   tenantId        String    @unique
   userId          String?
+  /// Impede novas remessas após a remoção da origem pessoal, inclusive cliques guardados em faturas.
+  measurementDisabledAt DateTime?
   channel         String    @default("EMAIL")
   utmSource       String?
   utmMedium       String?
