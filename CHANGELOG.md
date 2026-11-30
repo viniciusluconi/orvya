@@ -1,5 +1,16 @@
 # Histórico de versões
 
+## [2.1.2] — 30/11/2026
+
+- Cadastro com a Apple na tela de cadastro: o escritório é criado na hora, sem senha nem código de confirmação
+- Quem já tem conta ligada ao ID Apple entra direto ao clicar em "Cadastrar com a Apple"
+- Cadastro pela Apple pede nome, carteira de processos e celular, com o e-mail e o nome trazidos do ID Apple
+- E-mail já cadastrado não é ligado à Apple automaticamente; é preciso entrar com senha e conectar em Meu perfil
+- Confirmação da Apple vale 30 minutos; depois disso, é preciso clicar de novo em "Cadastrar com a Apple"
+- Mensagens claras quando o cadastro de escritórios está desativado ou a Apple não informa o e-mail
+- Botões "Cadastrar com o Google" e "Cadastrar com a Apple" agrupados na primeira etapa do cadastro
+- Auditoria de novos cadastros passa a registrar a Apple como provedor de origem
+
 ## [2.1.1] — 30/11/2026
 
 - Entrar com a Apple na tela de login do web, só para contas já ligadas ao ID Apple, o mesmo usado no iPhone
