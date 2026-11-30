@@ -6,7 +6,6 @@ use App\Core\Database\Db;
 use App\Core\Support\Phone;
 use App\Models\AuditLog;
 use App\Models\Membership;
-use App\Models\SupportContact;
 use App\Models\SupportConversation;
 use App\Models\SupportMessage;
 use App\Models\User;

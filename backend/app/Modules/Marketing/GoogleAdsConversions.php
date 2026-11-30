@@ -473,7 +473,7 @@ class GoogleAdsConversions
      *
      * @template T
      *
-     * @param callable(): T $send
+     * @param  callable(): T  $send
      * @return T
      */
     public static function withAttributionLock(string $tenantId, callable $send): mixed
