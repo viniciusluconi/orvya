@@ -147,12 +147,16 @@ describe('formulário em modal ou gaveta', () => {
 
 describe('padrões dos modais', () => {
   it('a largura vem da escala do design system: estreita, padrão e larga', () => {
+    // Sem rolagem interna (desde 29/11/2026): o diálogo ocupa a tela e rola como página; a largura é a do painel dentro dele.
+    const panel = () => screen.getByRole('dialog', { name: 'Escala' }).querySelector<HTMLElement>(':scope > [data-slot="dialog-panel"]')!;
     const { rerender } = render(<Modal open onClose={vi.fn()} title="Escala" size="narrow">Conteúdo</Modal>);
-    expect((screen.getByRole('dialog', { name: 'Escala' }) as HTMLElement).style.width).toBe('var(--size-modal-w-sm)');
+    expect(screen.getByRole('dialog', { name: 'Escala' }).getAttribute('data-page-scroll')).toBe('true');
+    expect(panel().style.width).toBe('var(--size-modal-w-sm)');
+    expect(panel().style.maxWidth).toBe('100%');
     rerender(<Modal open onClose={vi.fn()} title="Escala">Conteúdo</Modal>);
-    expect((screen.getByRole('dialog', { name: 'Escala' }) as HTMLElement).style.width).toBe('var(--size-modal-w)');
+    expect(panel().style.width).toBe('var(--size-modal-w)');
     rerender(<Modal open onClose={vi.fn()} title="Escala" size="xwide">Conteúdo</Modal>);
-    expect((screen.getByRole('dialog', { name: 'Escala' }) as HTMLElement).style.width).toBe('var(--size-modal-w-xl)');
+    expect(panel().style.width).toBe('var(--size-modal-w-xl)');
   });
 
   it('o rodapé padrão tem Cancelar só em texto antes da ação, que envia o formulário indicado', () => {

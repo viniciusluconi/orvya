@@ -48,18 +48,20 @@ it.each(['week', 'month'])('informa a situação da atividade concluída na grad
   expect(await screen.findByRole('button', { name: /Tarefa de teste \(Concluída\)/ })).toBeTruthy();
 });
 
-it.each(['month', 'week'].flatMap(view => [4, 5, 7].map(count => [view, count] as const)))('limita o dia a quatro atividades e abre as restantes na lista (%s, %i)', async (view, count) => {
+// O mês mostra três atividades por dia (desde 29/11/2026; antes, quatro); a linha do dia todo da semana, quatro.
+it.each(['month', 'week'].flatMap(view => [3, 4, 5, 7].map(count => [view, count] as const)))('limita o dia e abre as restantes na lista (%s, %i)', async (view, count) => {
+  const max = view === 'month' ? 3 : 4;
   const filters = JSON.stringify({ people: ['owner'], roles: ['RESPONSIBLE'], types: ['TASK'], status: 'OPEN' });
   open(`view=${view}&date=2026-11-03&calendar.page=3&filters=${encodeURIComponent(filters)}`, 'OPEN', count);
   await screen.findByRole('button', { name: 'Tarefa 1' });
-  expect(screen.getAllByRole('button', { name: /^Tarefa \d+$/ })).toHaveLength(4);
-  expect(screen.queryByRole('button', { name: 'Tarefa 5' })).toBeNull();
-  if (count === 4) {
+  expect(screen.getAllByRole('button', { name: /^Tarefa \d+$/ })).toHaveLength(Math.min(count, max));
+  expect(screen.queryByRole('button', { name: `Tarefa ${max + 1}` })).toBeNull();
+  if (count <= max) {
     expect(screen.queryByRole('link', { name: /Ver mais/ })).toBeNull();
     return;
   }
   const link = screen.getByRole('link', { name: /Ver mais/ });
-  expect(link.textContent).toBe(`+ ${count - 4} ${count === 5 ? 'atividade' : 'atividades'}`);
+  expect(link.textContent).toBe(`+ ${count - max} ${count === max + 1 ? 'atividade' : 'atividades'}`);
   const target = new URL(link.getAttribute('href')!, 'http://localhost');
   expect(target.searchParams.get('filters')).toBe(filters);
   expect(target.searchParams.has('calendar.page')).toBe(false);
@@ -72,7 +74,8 @@ it.each(['month', 'week'].flatMap(view => [4, 5, 7].map(count => [view, count] a
 });
 
 it.each([4, 5, 7])('limita quatro atividades por hora, preservando a próxima faixa semanal (%i)', async (count) => {
-  open('view=week&date=2026-11-03&calendar.page=3&q=teste', 'OPEN', count + 1, i => ({
+  const filters = JSON.stringify({ people: ['owner'], roles: ['RESPONSIBLE'], types: ['EVENT'], status: 'OPEN' });
+  open(`view=week&date=2026-11-03&calendar.page=3&filters=${encodeURIComponent(filters)}`, 'OPEN', count + 1, i => ({
     type: 'EVENT', allDay: false,
     startAt: `2026-11-03T${i < count ? '17' : '18'}:00:00Z`,
     endAt: `2026-11-03T${i < count ? '18' : '19'}:00:00Z`,
@@ -88,11 +91,11 @@ it.each([4, 5, 7])('limita quatro atividades por hora, preservando a próxima fa
   const link = screen.getByRole('link', { name: /Ver mais.*às 14:00/ });
   expect(link.textContent?.trim()).toBe(`+ ${count - 4} ${count === 5 ? 'atividade' : 'atividades'}`);
   const target = new URL(link.getAttribute('href')!, 'http://localhost');
-  expect(target.searchParams.get('q')).toBe('teste');
+  expect(target.searchParams.get('filters')).toBe(filters);
   expect(target.searchParams.has('calendar.page')).toBe(false);
   fireEvent.click(link);
   await screen.findByText('Lista de compromissos');
   expect(api.get).toHaveBeenCalledWith('/activities', expect.objectContaining({
-    from: '2026-11-03', to: '2026-11-03', q: 'teste',
+    from: '2026-11-03', to: '2026-11-03', people: 'owner', types: 'EVENT', roles: 'RESPONSIBLE',
   }), { signal: expect.any(AbortSignal) });
 });
