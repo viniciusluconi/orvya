@@ -127,6 +127,12 @@ class MeController extends Controller
     }
 
     #[HttpCode(204)]
+    public function removeAndroidDevice()
+    {
+        $this->push->removeAndroidDevice();
+    }
+
+    #[HttpCode(204)]
     public function removeDevice(string $token)
     {
         $this->push->removeDevice($token);

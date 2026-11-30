@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('alerts', [A::class, 'list']);
 Route::get('alerts/counts', [A::class, 'counts']);
+Route::get('alerts/{id}', [A::class, 'detail']);
 Route::post('alerts/read-all', [A::class, 'readAll']);
 Route::post('alerts/unread-all', [A::class, 'unreadAll']);
 Route::post('alerts/{id}/read', [A::class, 'read']);

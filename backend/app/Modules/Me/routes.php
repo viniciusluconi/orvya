@@ -19,6 +19,7 @@ Route::put('me/signup-goal', [M::class, 'signupGoal']);
 Route::get('me/ical-url', [M::class, 'ical']);
 Route::post('me/ical-url/rotate', [M::class, 'rotate']);
 Route::post('me/devices', [M::class, 'registerDevice']);
+Route::delete('me/devices/android/current', [M::class, 'removeAndroidDevice']);
 Route::delete('me/devices/{token}', [M::class, 'removeDevice']);
 Route::get('me/account-deletion', [D::class, 'preview']);
 Route::post('me/account-deletion', [D::class, 'execute']);
