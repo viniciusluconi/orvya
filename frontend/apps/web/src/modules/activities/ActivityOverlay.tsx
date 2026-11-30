@@ -22,9 +22,7 @@ import {
   Modal,
   Popover,
   RichTextView,
-  Select,
   Spinner,
-  TextInput,
   addDaysIso,
   nextWeekdayIso,
   useConfirm,
@@ -402,45 +400,26 @@ function AlertEditor({ activity: a, disabled, onSave }: { activity: ActivityDeta
   );
 }
 
-/** Local do evento ou da audiência: a modalidade e, quando presencial, o endereço, como no formulário. */
+/**
+ * Local do evento ou da audiência: o clique abre direto a lista das modalidades e a escolhida é gravada na hora (desde
+ * 30/11/2026; antes um painel com a lista de seleção e o endereço). O endereço já gravado fica como está.
+ */
 function LocalEditor({ activity: a, disabled, onSave }: { activity: ActivityDetail; disabled?: boolean; onSave: (body: Record<string, unknown>) => void }) {
-  const ref = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
-  const [modality, setModality] = useState(a.modality ?? '');
-  const [location, setLocation] = useState(a.location ?? '');
   const label = [a.location, a.modality ? MODALITY_LABEL[a.modality as keyof typeof MODALITY_LABEL] : null].filter(Boolean).join(' · ') || 'Não informado';
   if (disabled) return <>{label}</>;
-  const online = modality === 'VIRTUAL' || modality === 'HIBRIDO';
-  const toggle = () => {
-    if (!open) { setModality(a.modality ?? ''); setLocation(a.location ?? ''); }
-    setOpen((o) => !o);
-  };
-  const save = () => {
-    setOpen(false);
-    ref.current?.focus({ preventScroll: true });
-    onSave({ modality: modality || null, location: online ? null : location.trim() || null });
-  };
   return (
-    <>
-      <Badge className={fieldBadgeClass} wrap asChild>
-        <button ref={ref} type="button" aria-label={`Local: ${label}`} aria-haspopup="dialog" aria-expanded={open} onClick={toggle}>{label}<Icon name="angle-down" /></button>
-      </Badge>
-      <Popover anchor={ref} open={open} onClose={() => setOpen(false)} align="start" role="dialog" label="Local" trapFocus>
-        <div className="flex w-72 max-w-full flex-col gap-3 p-3">
-          <Field label="Modalidade" htmlFor="ao-mod">
-            <Select placeholderOnly id="ao-mod" value={modality} onChange={(e) => setModality(e.target.value)} placeholder="Selecione" options={MODALITIES.map((m) => ({ value: m, label: MODALITY_LABEL[m] }))} />
-          </Field>
-          {!online && (
-            <Field label="Local" htmlFor="ao-loc">
-              <TextInput id="ao-loc" value={location} maxLength={300} placeholder="Digite o endereço ou local" onChange={(e) => setLocation(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } }} />
-            </Field>
-          )}
-          <div className="flex justify-end">
-            <Button variant="cancel" size="xs" onClick={() => setOpen(false)}>Cancelar</Button>
-            <Button variant="default" size="xs" onClick={save}>Salvar</Button>
-          </div>
-        </div>
-      </Popover>
-    </>
+    <Dropdown
+      trigger={(tp) => (
+        <Badge className={fieldBadgeClass} wrap asChild>
+          <button type="button" aria-label={`Local: ${label}`} {...tp}>{label}<Icon name="angle-down" /></button>
+        </Badge>
+      )}
+      items={MODALITIES.map((m) => ({
+        label: MODALITY_LABEL[m],
+        icon: <Icon name="check" className={m === a.modality ? undefined : 'invisible'} />,
+        disabled: m === a.modality,
+        onClick: () => onSave({ modality: m }),
+      }))}
+    />
   );
 }
