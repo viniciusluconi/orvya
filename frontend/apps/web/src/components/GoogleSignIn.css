@@ -1,7 +1,8 @@
 /*
  * Botão próprio do Google (fluxos por redirecionamento, como o convite) nas medidas das diretrizes de marca do Google:
- * fundo branco, borda de 1 px no cinza do Google (#747775; o Grafite da paleta é o mesmo tom), cantos de 4 px, 40 px de
- * altura, 12 px à esquerda, 10 px entre o G e o texto, texto #1F1F1F em Google Sans/Roboto 500 de 14 px, centralizado
+ * fundo branco, borda de 1 px no cinza do Google (o Grafite da paleta, `--identity-graphite`, é o mesmo tom), cantos de
+ * 4 px, 40 px de altura, 12 px à esquerda, 10 px entre o G e o texto, texto no quase preto do Google
+ * (`--identity-partner-google-text`) em Google Sans/Roboto 500 de 14 px, centralizado
  * como no botão renderizado pelo Google com o logotipo à esquerda. No login e no cadastro vai o botão do próprio Google.
  */
 .gsi-material-button {

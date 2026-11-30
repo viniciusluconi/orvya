@@ -54,14 +54,26 @@ conjunto de tokens e componentes, aplicando a [identidade visual v1.0](../../ide
   gaveta, abas, cabeçalho ou estados de carregamento, vazio e erro. Primitivas shadcn (`@orvya/ui/shadcn/*`) só em
   widgets próprios (grade da agenda, matrizes, linha do tempo dos andamentos, gráficos).
 - Identidade v1.0 vigente: cinzas puros, Azul Profundo nos botões primários e os papéis correspondentes no tema escuro.
-  Controles compactos de 38 px (`--control-h-md`), raio de 8 px e superfícies de 8 px. Botões de 12 px em Medium (500),
-  com caixa alta e 20 px de padding lateral naqueles com fundo; ícones só nos botões sem texto, salvo setas e carregamento.
-  Campos usam a borda do tema e o anel de foco. Menus flutuantes usam o raio de 2 px e a mesma sombra curta.
-  Selos com contorno, raio de 4 px e texto em caixa alta, com a opção `solid` onde o status pede fundo cheio.
-  Cabeçalhos de tabela em 12 px semibold, em caixa alta e Grafite. Ícones SF Symbols 27 (Regular), dimensionados pelo papel na escala `--icon-*` (20 px nos botões só de ícone padrão).
-  tipografia compartilhada no aplicativo, no painel, no portal e nas telas públicas. Consulte a escala no guia de identidade visual.
-- Busca: `SearchBox` de 300 px nas páginas (limitado à largura disponível), sem fundo, com borda `--search-border` e papel `searchbox`. No cabeçalho o mesmo campo é uma `combobox`: no desktop cresce de 280 para até 480 px no hover e mantém a largura com foco; no celular abre em `Modal`. Nenhuma busca de página expande no hover. Filtros da página num só botão (`FilterButton`/`FilterPanel`), com
+  Controles compactos de 38 px (`--control-h-md`), raio de 8 px e superfícies de 8 px. Botões de 14 px em Medium (500),
+  sem caixa alta (regra de `styles/global.css`), com 20 px de padding lateral naqueles com fundo; ícones só nos botões sem
+  texto, salvo setas e carregamento. Campos usam a borda do tema e o anel de foco. Menus flutuantes usam o raio de 2 px e
+  a mesma sombra curta. Selos com contorno, texto de 11 px em caixa alta, com a opção `solid` onde o status pede fundo
+  cheio. Cabeçalhos de tabela em 11 px no 600 (`global.css`). Ícones Lucide (traço de 2 px, desde 29/11/2026),
+  dimensionados pelo papel na escala `--icon-*`. Tipografia Inter (texto) e Inter Display (títulos), desde 29/11/2026,
+  compartilhada no aplicativo, no painel, no portal, nas telas públicas, nos e-mails e nos PDFs. Consulte a escala no
+  guia de identidade visual, que vale sobre os números do enunciado das revisões.
+- Busca: `SearchBox` de 300 px nas páginas (limitado à largura disponível), papel `searchbox`. Desde 29/11/2026 a busca
+  das páginas (`appearance="filled"`, o padrão) tem o desenho do botão Filtrar ao lado (fundo cinza claro sem borda, que
+  escurece no hover e com o foco); a do cabeçalho (`appearance="outline"`) fica sem fundo, só com a borda
+  `--search-border` e a moldura de foco dos campos. No cabeçalho o mesmo campo é uma `combobox`: no desktop cresce de 280
+  para até 480 px no hover e mantém a largura com foco; no celular abre em `Modal`. Nenhuma busca de página expande no
+  hover. Filtros da página num só botão (`FilterButton`/`FilterPanel`), com
   as etiquetas removíveis (`FilterChips`/`Chip filter`) abaixo.
+- Arquivos: a escolha de arquivos é sempre o `FileDrop`, na caixa de arrastar (padrão) ou em texto (`variant="link"`, o
+  "Adicionar anexo" das abas da atividade), com os mesmos limites e mensagens de recusa; `disabled` trava a escolha
+  durante um envio. Nenhuma tela monta `<input type="file">` com validação própria de limites.
+- Dicas: sempre o `Tooltip` de `@orvya/ui`; `side="right"` para os alvos do menu lateral recuado (aviso do plano e
+  lembrete da OAB). A primitiva `shadcn/tooltip` fica só dentro de `packages/ui`.
 - Formulários: `Select` (desde 25/11/2026) mantém o `<select>` nativo como campo (valor, `register`, `reset`, foco de erro e FormData) e abre, pelo clique do mouse ou por espaço, Enter, F4 e Alt+seta, o menu compartilhado (`DropdownMenu`), com o nome do rótulo do `Field` (ou o `aria-label`); no toque fica a lista do aparelho. O cadastro opcional (`onCreate`) é um botão "+" ao lado do campo, e `leadingIcon` é só decorativo. `Autocomplete` consulta registros remotos, com a pesquisa dentro da própria lista, que não substitui a busca de página. Valores em reais usam `MoneyInput`; CPF, CNPJ, CEP e telefone usam `MaskedInput`. Use `phoneWithDdi` apenas nos campos que já aceitam número internacional.
 - Rodapés: o par "Cancelar/Fechar/Voltar + ação" de modais e gavetas é o `ModalActions` (com `danger` na ação destrutiva). Os botões ficam só em texto: neutros em cinza, ação principal em azul e destrutivas em vermelho. Só rodapés com três ou mais ações ou ações condicionais montam os botões. Ação desligada com motivo usa `title` no próprio `Button` (fica `aria-disabled`, focável e com a dica), nunca um `Tooltip` em volta de um `span`.
 - Listagens no celular: a ordenação fica no seletor **Ordenar por**, sem um segundo botão de ordenação fora da tela. Quando há seleção em lote, **Selecionar todos desta página** fica visível e seleciona ou desmarca só a página atual.
@@ -90,6 +102,38 @@ conjunto de tokens e componentes, aplicando a [identidade visual v1.0](../../ide
   um `<button>` solto nem a primitiva shadcn com classes próprias.
 
 ## Integridade
+
+### Revisão de 29/11/2026 21:28 (horário de Brasília)
+
+**Status: íntegro.** Revisão feita com o repositório em plena mudança de identidade, no mesmo dia: a fonte passou de
+Orvya Sans para Aleo, Commissioner e por fim **Inter/Inter Display**; os ícones passaram de SF Symbols para **Lucide**; a
+busca das páginas ganhou o desenho do botão Filtrar; os modais passaram a rolar como página; e checklists, comentários
+manuais e atividades vinculadas saíram do produto (migration `2026_11_29_100000_remove_checklists_comments_linked_activities`).
+Valem o código, os tokens e a decisão datada no próprio componente, e não os números do enunciado (36 px, raios de 6/10 px,
+Roboto, Font Awesome, pílulas, busca das páginas com as cores do cabeçalho), como nas revisões anteriores. As cópias antigas
+do catálogo (`AdminPageHeader`/`DetailHeader`, `AdminCard`/`KeyValues`, `AdminEmpty`, `ToneBadge`,
+`SearchInput`/`FilterSearchInput`, `FilterBar`/`FilterMenu`, `ActionModal`, `Drawer`/`DataTable` do kit, `AdminTable`,
+`PageTabs`) não voltaram: o kit do Super Admin continua só com `useUrlTab`, `useListParams` e as composições de `ui.tsx`.
+As primitivas shadcn usadas fora de `packages/ui` são só as das exceções registradas (matrizes, grade da agenda, linha do
+tempo dos andamentos, cartões de plano e menus dos shells). Sem mudança de contrato de API nem de regra de negócio.
+
+| Achado | Correção e cobertura |
+| --- | --- |
+| (alta) Envio do logotipo do escritório inacessível pelo teclado: sem logotipo, a única entrada era um `<label>` clicável ligado a um `<input hidden>`, que não recebe foco. | Sem logotipo, a caixa é um botão "Enviar logotipo" (foco visível, `aria-describedby` com os formatos, travado durante o envio); com logotipo, ficam "Trocar logotipo" e "Remover logotipo". `OfficeTab.test` cobre foco, abertura do seletor e os nomes dos botões. |
+| (média) Anexos da atividade recriavam a escolha de arquivos: botão próprio, `<input type="file">` e uma cópia da validação de limites com mensagens diferentes (toast) das demais telas. | O `FileDrop` ganhou `disabled` e `className` e a variante em texto passa a ser usada no "Adicionar anexo" (mesmo desenho das ações das abas, mesmos limites, recusas na lista do componente e soltar arquivos sobre o texto). A cópia saiu. Teste novo em `designSystem.states.test.tsx` (nome pelo texto visível, Enter, recusa por tamanho, `disabled` focável sem abrir nem aceitar); `ActivityFormModal.test` usa o novo nome; exemplos na galeria. |
+| (média) Dica à direita recriada com a primitiva `shadcn/tooltip` no aviso do plano do menu recuado e no lembrete da OAB (com anel de foco próprio). | `Tooltip` de `@orvya/ui` ganhou `side`; os dois usos migraram, e o botão do lembrete usa o foco global. Teste em `feedback.test.tsx` (lado, descrição pelo teclado, Escape). |
+| (média) Guia de identidade e registro desatualizados: tipografia em Orvya Sans e ícones SF Symbols com um script `sf-symbols.mjs` que não existe mais; e-mails, cálculos e menu lateral citando a fonte antiga; `GoogleSignIn.css` com hex num comentário, que reprovava o lint de tokens. | Guia (Tipografia, Ícones, e-mails), `calculos.md`, `odsign.md` e as regras deste registro atualizados para Inter/Inter Display e Lucide; comentário sem hex (`frontend-lint` voltou a passar). Saíram os CSS de fonte sem uso (`aleo.css`, `commissioner.css`, `orvya-sans.css`); os WOFF2 antigos continuam publicados para os e-mails já enviados. |
+| (média) Documentação do `SearchBox` descrevia a busca das páginas sem fundo, contra a aparência `filled` em uso; o teste conferia o desenho antigo. | Doc do componente e teste cobrem as duas aparências (páginas no desenho do Filtrar, cabeçalho só com a borda), com a largura fixa de 300 px; exemplo `outline` na galeria. |
+| (baixa) Testes dos componentes compartilhados presos ao desenho anterior: degradê da IA conferido no `fill` (os ícones agora são de traço), largura do modal no `role="dialog"` (agora no painel dentro do diálogo que rola como página) e foco da confirmação no diálogo (agora no corpo). | Testes atualizados para o contrato atual: degradê no `stroke` com o `linearGradient` correspondente, largura no `dialog-panel` com `data-page-scroll`, foco no `modal-body` da confirmação que ficou. |
+| (baixa) Testes de telas presos a mudanças de hoje: opção "Comentários nas atividades" (removida), selo dos envelopes do ODSign com ícone (removido), agenda com 4 atividades por dia no mês (agora 3) e busca `q` (saiu da agenda). | `ProfilePage.test` confere a ausência da opção; `odsign.test` confere tom, selo cheio só no Concluído e nenhum ícone (doc do `StatusCell` corrigida); `CalendarPage.test` usa o limite de cada visão e confere a preservação dos filtros no "+ N". |
+| (fora do design system, mas reprovando verificações) `@orvya/shared` perdeu `SearchApiSourceUpdate`, `searchApiPeriodSchema` e `searchApiQuerySchema`, usados pelo engine; testes do engine e do backend presos à fonte anterior e às funções removidas das atividades; `schema.prisma` do engine sem os campos novos de `User` e `TenantAttribution`. | Exportações restauradas com as regras de `SearchApi/Schemas.php`. `fonts.test` procura na própria fonte um sinal que falte na Inter (o ○ agora sai nela) e `reports.test` confere a paginação por propriedades (no máximo uma página por ficha a mais e fichas iguais por página), sem depender das métricas. No backend, os testes de checklist, comentários e atividades vinculadas passaram a conferir a ausência (404, campos fora do detalhe, vínculo ignorado sem revelar a atividade oculta, e-mail da agenda sem "Atividade principal" nem checklist); a paridade com o zod pula os schemas retirados e o campo `parentActivityId`, como já fazia com o catálogo de flags. Engine com `signupProcessVolume`, `signupGoal`, os campos da Apple e `measurementDisabledAt`. Estilo de dois arquivos do backend ajustado pelo Pint. |
+
+**Verificações:** passaram `frontend-types`, `frontend-lint` (tokens, 689 arquivos), `frontend-tests` (950 testes do
+aplicativo em 153 arquivos, além dos pacotes), `frontend-build`, `e2e-types`, `services-tests` (engine 101, realtime e
+court-browser), `backend-style` (após o Pint), `backend-static` e `backend-tests` (os 1.629 testes da suíte completa, com
+PostgreSQL e RLS, Redis e MinIO de teste, depois das correções; as 2 últimas falhas foram reexecutadas isoladamente). A
+acessibilidade foi revisada pelo código e por testes de interação, sem medição de contraste tela a tela nem navegador; os
+cenários Playwright foram conferidos por tipos. A aceitação final usa uma única cópia do código.
 
 ### Revisão de 27/11/2026 22:05 (horário de Brasília)
 
