@@ -9,6 +9,7 @@ import { captureOrigin } from '@/lib/origin';
 import { siteUrl } from '@/lib/siteLinks';
 import { GoogleErrorBanner } from '@/components/GoogleSignIn';
 import { GoogleIdentityButton } from '@/components/GoogleIdentityButton';
+import { AppleSignInButton } from '@/components/AppleSignInButton';
 import { AccessCard, AccessLogo, AccessOr, AccessPage } from './AccessFrame';
 import { carriedEmail, freeTrial, safeNext, useAccessSettings } from './accessData';
 
@@ -16,7 +17,8 @@ type Problems = { email?: string; password?: string; form?: string };
 
 /**
  * Entrar: o cartão com o logotipo, e-mail, senha e "Entrar", como no Astrea; abaixo, a recuperação da senha e, quando
- * ligado no Super Admin, o Google. O cadastro fica na frase abaixo do cartão. Sem o mural de notícias.
+ * ligado no Super Admin, o Google e, com o Services ID configurado, a Apple (só contas já ligadas ao ID Apple). O
+ * cadastro fica na frase abaixo do cartão. Sem o mural de notícias.
  */
 export default function LoginPage() {
   // Quem chega pelo "Entrar" de um anúncio e cria a conta pelo Google leva a origem do acesso (lib/origin).
@@ -98,9 +100,14 @@ export default function LoginPage() {
           <Link to="/forgot-password" state={{ email }}>Esqueceu sua senha?</Link>
         </Button>
         </div>
-        {settings.data?.googleLoginEnabled && <>
+        {(settings.data?.googleLoginEnabled || settings.data?.appleLoginEnabled) && <>
           <AccessOr />
-          <GoogleIdentityButton next={params.get('next') || '/app'} remember={remember} />
+          <div className="flex flex-col gap-3">
+            {settings.data?.googleLoginEnabled && <GoogleIdentityButton next={params.get('next') || '/app'} remember={remember} />}
+            {settings.data?.appleLoginEnabled && (
+              <AppleSignInButton remember={remember} onSignedIn={(redirectTo) => navigate(safeNext(params.get('next'), redirectTo), { replace: true })} />
+            )}
+          </div>
         </>}
         <p className="access-legal text-center">
           Ao acessar, você aceita os <a href={siteUrl('/termos')} target="_blank" rel="noreferrer">Termos de Uso</a> e

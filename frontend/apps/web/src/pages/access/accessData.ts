@@ -6,6 +6,8 @@ import { api } from '@/lib/api';
 export type AccessSettings = {
   signupEnabled: boolean;
   googleLoginEnabled?: boolean;
+  /** Iniciar sessão com a Apple no web (Services ID configurado na API). */
+  appleLoginEnabled?: boolean;
   offer?: { trialEnabled: boolean; trialDays: number; cardRequiredForTrial?: boolean };
 };
 
