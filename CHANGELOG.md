@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [2.0.19] — 30/11/2026
+
+- Ícones do app, do Super Admin, da página Suporte e do aviso de segurança dos e-mails trocados para o Lucide Regular
+- Cálculos com ícone de calculadora e Monitor de buscas com o ícone do monitoramento do processo
+- Botões Filtrar só com ícone; em Processos, Filtrar antes da pesquisa e Situação depois
+- Campo Local da atividade abre direto a lista das modalidades e grava a escolhida
+- Menu lateral com 6 px laterais e marcador do item ativo com 20 px de altura
+
 ## [2.1.0] — 29/11/2026
 
 - Telas de login, cadastro, senha, convite, instalação e boas-vindas refeitas, com Continuar com o Google e One Tap
