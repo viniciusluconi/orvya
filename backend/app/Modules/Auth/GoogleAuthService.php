@@ -690,7 +690,7 @@ class GoogleAuthService
             'origin' => $this->takeOrigin($p['originRef'] ?? null) ?: Origin::sanitize(is_array($input['origin'] ?? null) ? $input['origin'] : null),
             'channel' => 'GOOGLE',
         ];
-        $r = $this->auth->completeGoogleOfficeSignup($req, $office);
+        $r = $this->auth->completeProviderOfficeSignup($req, $office);
         $this->clearCookie(self::GOOGLE_SIGNUP_COOKIE);
 
         return $r;

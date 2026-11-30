@@ -1112,25 +1112,30 @@ class AuthService
     }
 
     /**
-     * O Google já verificou o e-mail; o estado OAuth protegido fornece a identidade.
+     * Cadastro pelo Google ou pela Apple: o provedor já verificou o e-mail e o estado protegido fornece a identidade.
      *
      * @param  array{officeName: string, user: array<string, mixed>}  $input
+     * @param  'GOOGLE'|'APPLE'  $provider
      * @return array{redirectTo: string}
      */
-    public function completeGoogleOfficeSignup(Request $req, array $input): array
+    public function completeProviderOfficeSignup(Request $req, array $input, string $provider = 'GOOGLE'): array
     {
         $this->assertAccessOpen('NONE');
+        $subKey = $provider === 'APPLE' ? 'appleSub' : 'googleSub';
+        [$code, $message] = $provider === 'APPLE'
+            ? ['APPLE_ACCOUNT_EXISTS', 'Sua conta já foi criada. Entre com a Apple.']
+            : ['GOOGLE_ACCOUNT_EXISTS', 'Sua conta já foi criada. Entre com o Google.'];
         $writeCookie = static function (): void {};
-        $result = Db::adminTx(function () use ($req, $input, &$writeCookie) {
+        $result = Db::adminTx(function () use ($req, $input, $subKey, $provider, $code, $message, &$writeCookie) {
             Db::admin()->statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['signup-email:'.$input['user']['email']]);
-            Db::admin()->statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['signup-google:'.$input['user']['googleSub']]);
+            Db::admin()->statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['signup-'.strtolower($provider).':'.$input['user'][$subKey]]);
             $found = User::admin()->where('email', $input['user']['email'])->first(['id']);
             $existing = $found ? $this->lockIdentity($found->id) : null;
             if ($existing && ! $this->isUnclaimedInvitee($existing)) {
-                throw Errors::conflict('GOOGLE_ACCOUNT_EXISTS', 'Sua conta já foi criada. Entre com o Google.');
+                throw Errors::conflict($code, $message);
             }
-            if (User::admin()->where('googleSub', $input['user']['googleSub'])->exists()) {
-                throw Errors::conflict('GOOGLE_ACCOUNT_EXISTS', 'Sua conta já foi criada. Entre com o Google.');
+            if (User::admin()->where($subKey, $input['user'][$subKey])->exists()) {
+                throw Errors::conflict($code, $message);
             }
             $input['user']['emailVerifiedAt'] = Carbon::now();
             ['user' => $user, 'tenant' => $tenant, 'trial' => $trial] = $this->provisionOffice($input, $existing?->id);
@@ -1144,7 +1149,7 @@ class AuthService
         });
         $writeCookie();
         $this->applyToCtx($result);
-        $this->audit->log(['action' => 'tenant.signup', 'entity' => 'Tenant', 'entityId' => $result['tenantId'], 'after' => ['emailVerified' => true, 'provider' => 'GOOGLE']]);
+        $this->audit->log(['action' => 'tenant.signup', 'entity' => 'Tenant', 'entityId' => $result['tenantId'], 'after' => ['emailVerified' => true, 'provider' => $provider]]);
         app(OutreachService::class)->signupConsent($result['userId']);
 
         return ['redirectTo' => $result['redirectTo']];
