@@ -165,14 +165,18 @@ const fmtSize = (n: number) => (n >= 1048576 ? `${sizeNumber.format(n / 1048576)
  * Lista de arquivos com remoção acima da caixa tracejada de arrastar e soltar (doc 02 §4.2). No centro, só o ícone de envio
  * (`upload`, 32 px) na cor do botão primário, com o mesmo hover do botão (desde 25/11/2026, no lugar do botão com texto).
  * A caixa é baixa: 12 px acima e abaixo e 8 px entre o texto e o ícone (cerca de 86 px de altura).
+ * `variant="link"` é a mesma escolha de arquivos num texto azul (ex.: "Adicionar anexo" nas abas da atividade), com os
+ * mesmos limites, as mesmas mensagens de recusa e o soltar arquivos; `disabled` trava a escolha (fica focável, com
+ * `aria-disabled`) e `className` ajusta a zona (ex.: o texto das ações das abas).
  */
-export function FileDrop({ files, onChange, multiple = true, accept, maxSize, maxFiles, maxTotalSize, variant = 'default', label = 'Arraste o arquivo aqui ou clique para carregar', buttonLabel = multiple ? 'Enviar documentos' : 'Enviar documento', hideList = false, icon = 'file-upload', pickerAccept }: { files: File[]; onChange: (f: File[]) => void; multiple?: boolean; accept?: string; maxSize?: number; maxFiles?: number; maxTotalSize?: number; variant?: 'default' | 'link'; label?: string; buttonLabel?: string; /** A tela mostra os arquivos na própria lista. */ hideList?: boolean; /** Ícone da caixa (o arquivo com a seta de envio, por padrão). */ icon?: IconName; /** Só filtra o seletor do sistema; os formatos ficam a cargo da tela (com mensagens próprias). */ pickerAccept?: string }) {
+export function FileDrop({ files, onChange, multiple = true, accept, maxSize, maxFiles, maxTotalSize, variant = 'default', label = 'Arraste o arquivo aqui ou clique para carregar', buttonLabel = multiple ? 'Enviar documentos' : 'Enviar documento', hideList = false, icon = 'file-upload', pickerAccept, disabled = false, className }: { files: File[]; onChange: (f: File[]) => void; multiple?: boolean; accept?: string; maxSize?: number; maxFiles?: number; maxTotalSize?: number; variant?: 'default' | 'link'; label?: string; buttonLabel?: string; /** A tela mostra os arquivos na própria lista. */ hideList?: boolean; /** Ícone da caixa (o arquivo com a seta de envio, por padrão). */ icon?: IconName; /** Só filtra o seletor do sistema; os formatos ficam a cargo da tela (com mensagens próprias). */ pickerAccept?: string; disabled?: boolean; className?: string }) {
   const DropZone = variant === 'link' ? 'div' : Empty;
   const input = useRef<HTMLInputElement>(null);
   const [active, setActive] = useState(false);
   const [rejections, setRejections] = useState<string[]>([]);
+  const pick = () => { if (!disabled) input.current?.click(); };
   const add = (list: FileList | null) => {
-    if (!list) return;
+    if (!list || disabled) return;
     const accepted = multiple ? [...files] : [];
     const rejected: string[] = [];
     let total = accepted.reduce((sum, item) => sum + item.size, 0);
@@ -209,18 +213,20 @@ export function FileDrop({ files, onChange, multiple = true, accept, maxSize, ma
       <DropZone
         data-slot="file-drop-zone"
         data-active={active || undefined}
-        className={variant === 'link'
+        className={cn(variant === 'link'
           ? cn(buttonVariants({ variant: 'link', size: 'sm' }), 'cursor-pointer data-active:underline')
           // Uma linha (desde 27/11/2026, como no modal da atividade): o texto em 14 px à esquerda, centralizado na altura, e
           // o ícone de envio de 16 px à direita, em cinza claro (escurece no hover e ao arrastar).
-          : 'group cursor-pointer flex-row items-center justify-between gap-3 rounded-lg border border-dashed border-input px-4 py-4 text-left transition-colors outline-none hover:border-primary hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/30 data-active:border-primary data-active:bg-primary/5'}
+          : 'group cursor-pointer flex-row items-center justify-between gap-3 rounded-lg border border-dashed border-input px-4 py-4 text-left transition-colors outline-none hover:border-primary hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/30 data-active:border-primary data-active:bg-primary/5',
+          'aria-disabled:cursor-not-allowed aria-disabled:opacity-50', className)}
         role="button"
         tabIndex={0}
-        onClick={() => input.current?.click()}
-        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.current?.click(); } }}
+        aria-disabled={disabled || undefined}
+        onClick={pick}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } }}
         onDragOver={(e) => {
           e.preventDefault();
-          setActive(true);
+          if (!disabled) setActive(true);
         }}
         onDragLeave={() => setActive(false)}
         onDrop={(e) => {

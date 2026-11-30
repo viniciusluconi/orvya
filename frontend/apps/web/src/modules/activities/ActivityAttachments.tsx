@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Spinner, useConfirm, useToast } from '@orvya/ui';
+import { FileDrop, Spinner, useConfirm, useToast } from '@orvya/ui';
 import { UPLOAD_LIMITS } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { AttachmentList } from '@/components/AttachmentList';
@@ -66,24 +66,12 @@ export function ActivityAttachments({ activityId, attachments, canEdit, onUpdate
     upload.mutate(form);
   };
   const locked = disabled || remove.isPending;
-  const fileInput = useRef<HTMLInputElement>(null);
-  // O botão "+" aplica os mesmos limites da caixa de arrastar (quantidade, tamanho de cada arquivo e do envio).
-  const pick = (list: FileList | null) => {
-    const files = Array.from(list ?? []);
-    if (fileInput.current) fileInput.current.value = '';
-    if (!files.length) return;
-    const mb = (bytes: number) => `${Math.round(bytes / 1024 / 1024)} MB`;
-    const tooBig = files.find((file) => file.size > UPLOAD_LIMITS.maxSize);
-    if (files.length > UPLOAD_LIMITS.maxFiles) return void toast.error(`Envie no máximo ${UPLOAD_LIMITS.maxFiles} arquivos por vez.`);
-    if (tooBig) return void toast.error(`${tooBig.name}: excede o limite de ${mb(UPLOAD_LIMITS.maxSize)}.`);
-    if (files.reduce((sum, file) => sum + file.size, 0) > UPLOAD_LIMITS.maxTotalSize) return void toast.error(`Os arquivos ultrapassam o limite de ${mb(UPLOAD_LIMITS.maxTotalSize)} por envio.`);
-    choose(files);
-  };
-  const addButton = canEdit && (upload.isPending ? <Spinner label="Enviando anexos" /> : <>
-    {/* Só texto, no azul primário, sem fundo: o hover escurece o texto (desde 29/11/2026). */}
-    <Button variant="ghost" size="sm" className={tabAction} disabled={locked} onClick={() => fileInput.current?.click()}>Adicionar anexo</Button>
-    <input ref={fileInput} type="file" multiple hidden onChange={(event) => pick(event.target.files)} />
-  </>);
+  // A escolha de arquivos é o `FileDrop` em texto (o mesmo das demais telas): mesmos limites (quantidade, tamanho de cada
+  // arquivo e do envio), as mesmas mensagens de recusa e o soltar arquivos sobre o texto.
+  const addButton = canEdit && (upload.isPending ? <Spinner label="Enviando anexos" /> : (
+    // Só texto, no azul primário, sem fundo: o hover escurece o texto (desde 29/11/2026).
+    <FileDrop variant="link" files={[]} hideList onChange={choose} {...UPLOAD_LIMITS} buttonLabel="Adicionar anexo" disabled={locked} className={tabAction} />
+  ));
   return (
     <section aria-label="Anexos da atividade" className={tabStack}>
       {/* "Adicionar anexo" fica entre as abas e a lista, à esquerda, em 14 px (desde 29/11/2026). */}

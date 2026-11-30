@@ -195,7 +195,11 @@ describe('selos, contadores, avatares e etiquetas', () => {
     const ai = screen.getByRole('button', { name: 'Analisar com IA' });
     expect(ai.closest('[data-slot="action-chip"]')!.getAttribute('data-tone')).toBe('ai');
     expect(ai.closest('[role="group"]')).toBeNull();
-    expect(ai.querySelector('svg')!.getAttribute('fill')).toMatch(/^url\(#icon-gradient-/);
+    // Os ícones são de traço (Lucide): o degradê pinta o traço, e o preenchimento fica vazio.
+    const svg = ai.querySelector('svg')!;
+    expect(svg.getAttribute('stroke')).toMatch(/^url\(#icon-gradient-/);
+    expect(svg.getAttribute('fill')).toBe('none');
+    expect(ai.querySelector(`linearGradient#${svg.getAttribute('stroke')!.slice(5, -1)}`)).toBeTruthy();
     expect(ai.querySelectorAll('defs stop')).toHaveLength(2);
   });
 
@@ -365,6 +369,30 @@ describe('envio de arquivos', () => {
     expect(remove.getAttribute('data-size')).toBe('icon-sm');
     fireEvent.click(remove);
     expect(screen.queryByRole('button', { name: 'Remover certificado.p12' })).toBeNull();
+  });
+
+  it('em texto (variant="link"), a escolha se chama pelo texto visível, aplica os mesmos limites e trava com disabled', () => {
+    const onChange = vi.fn();
+    const { rerender } = render(<FileDrop variant="link" files={[]} hideList onChange={onChange} maxFiles={2} maxSize={1024} buttonLabel="Adicionar anexo" />);
+    const zone = screen.getByRole('button', { name: 'Adicionar anexo' });
+    expect(zone.getAttribute('aria-disabled')).toBeNull();
+    const picker = vi.spyOn(zone.querySelector<HTMLInputElement>('input[type="file"]')!, 'click').mockImplementation(() => undefined);
+    fireEvent.keyDown(zone, { key: 'Enter' });
+    expect(picker).toHaveBeenCalledTimes(1);
+    // Soltar arquivos sobre o texto: os que cabem seguem, os demais aparecem na mesma lista de recusas da caixa.
+    const ok = new File(['a'], 'a.pdf');
+    fireEvent.drop(zone, { dataTransfer: { files: [ok, new File(['x'.repeat(2048)], 'grande.pdf')] } });
+    expect(onChange).toHaveBeenLastCalledWith([ok]);
+    expect(screen.getByRole('alert').textContent).toBe('grande.pdf: excede o limite de 1 KB.');
+    // Travado: continua focável e anunciado, mas não abre o seletor nem aceita arquivos.
+    onChange.mockClear();
+    rerender(<FileDrop variant="link" files={[]} hideList onChange={onChange} maxFiles={2} maxSize={1024} buttonLabel="Adicionar anexo" disabled />);
+    expect(zone.getAttribute('aria-disabled')).toBe('true');
+    expect(zone.getAttribute('tabindex')).toBe('0');
+    fireEvent.click(zone);
+    fireEvent.drop(zone, { dataTransfer: { files: [ok] } });
+    expect(picker).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled();
   });
 });
 

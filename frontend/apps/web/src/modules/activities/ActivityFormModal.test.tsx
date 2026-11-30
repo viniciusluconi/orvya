@@ -226,7 +226,8 @@ it('edita os anexos imediatamente sem salvar ou perder as observações da ativi
   open('TASK', { editId: 'task-files' });
   const field = await screen.findByRole('textbox', { name: 'Observações' });
   fireEvent.change(field, { target: { value: 'Observações ainda não salvas' } });
-  const zone = await screen.findByRole('button', { name: /Arraste os documentos aqui/ });
+  // Desde 29/11/2026 a escolha é o texto "Adicionar anexo" (o FileDrop em texto), que também aceita soltar arquivos.
+  const zone = await screen.findByRole('button', { name: 'Adicionar anexo' });
   fireEvent.drop(zone, { dataTransfer: { files: [new File(['pdf'], 'novo.pdf', { type: 'application/pdf' })] } });
   await screen.findByRole('button', { name: 'novo.pdf' });
   expect(upload).toHaveBeenCalledWith('/activities/task-files/attachments', expect.any(FormData));
