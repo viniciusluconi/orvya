@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "net.orvya.android",
+      "sha256_cert_fingerprints": ["24:DB:65:FF:FF:E6:CD:74:51:D4:CF:98:29:78:C4:8C:ED:51:7A:04:F9:3C:64:52:14:8C:30:8E:A0:F7:1C:0E"]
+    }
+  }
+]
