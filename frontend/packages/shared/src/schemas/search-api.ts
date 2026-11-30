@@ -42,6 +42,16 @@ export const searchApiSourceUpdateSchema = z
   })
   .strict();
 export type SearchApiSource = z.infer<typeof searchApiSourceSchema>;
+export type SearchApiSourceUpdate = z.infer<typeof searchApiSourceUpdateSchema>;
+
+/** Período das estatísticas do painel (o mesmo `Schemas::period` do backend e o `STATS_PERIODS` do engine). */
+export const searchApiPeriodSchema = z.enum(['24h', '7d', '30d', 'all']).default('7d');
+/** Consulta paginada do painel (`Schemas::query` do backend). */
+export const searchApiQuerySchema = z.object({
+  period: searchApiPeriodSchema,
+  page: z.coerce.number().int().min(1).max(100000).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(30),
+});
 
 const optionalInteger = (min: number, max: number) =>
   z.preprocess((v) => (v === '' || v === null ? undefined : v), z.coerce.number().int().min(min).max(max).optional());
