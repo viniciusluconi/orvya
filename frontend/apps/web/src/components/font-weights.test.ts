@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-/** Pesos da Orvya Sans na interface (desde 29/11/2026): 400 para o texto regular e a navegação lateral e 500 para destaque. */
+/** Pesos da Inter na interface (desde 29/11/2026): 400 para o texto regular e a navegação lateral e 500 para destaque. */
 const sources: Record<string, string> = {
   ...import.meta.glob<string>(['/src/**/*.{ts,tsx,css}', '!/src/**/*.test.{ts,tsx}'], { query: '?raw', import: 'default', eager: true }),
   ...import.meta.glob<string>(['../../../../packages/ui/src/**/*.{ts,tsx,css}', '!../../../../packages/ui/src/**/*.test.{ts,tsx}'], { query: '?raw', import: 'default', eager: true }),

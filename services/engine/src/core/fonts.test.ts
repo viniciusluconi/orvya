@@ -65,12 +65,30 @@ it('as quatro faces da Inter têm os sinais usados nos PDFs, com o espaço não 
   doc.end();
 });
 
-it('º e ª saem na própria Inter e o ○ sai na Roboto do mesmo peso, no meio do texto', async () => {
+/** Um sinal visível que a Inter não desenha e a Roboto desenha, procurado nas próprias fontes (não depende da versão). */
+function fallbackOnlyChar(): string {
+  const doc = new PDFKitDocument({ font: fontPath('regular') });
+  brandFonts(doc);
+  type Loaded = { _font: { font: { hasGlyphForCodePoint: (cp: number) => boolean } } };
+  const inter = (doc.font('Inter-Regular') as unknown as Loaded)._font.font;
+  const roboto = (doc.font('Roboto-Regular') as unknown as Loaded)._font.font;
+  doc.end();
+  for (let code = 0x21; code < 0xfff0; code++) {
+    if (code >= 0xd800 && code <= 0xdfff) continue;
+    const char = String.fromCodePoint(code);
+    if (/[\p{L}\p{N}\p{P}\p{S}]/u.test(char) && !inter.hasGlyphForCodePoint(code) && roboto.hasGlyphForCodePoint(code)) return char;
+  }
+  throw new Error('Nenhum sinal da Roboto falta na Inter.');
+}
+
+it('º, ª e ○ saem na própria Inter, e o sinal que falta nela sai na Roboto do mesmo peso, no meio do texto', async () => {
   onlyInter(embeddedFonts(await buildPdf({ title: 'Processo nº 1', blocks: [
     { kind: 'text', text: '1ª Vara Cível e 2º Juizado' },
     { kind: 'table', columns: [{ header: 'Juízo', width: 1 }], rows: [['3ª Vara']] },
   ] })));
-  const fonts = embeddedFonts(await buildPdf({ title: 'Prazo', blocks: [{ kind: 'text', text: '○ Prazo em aberto' }] }));
+  // A Inter 4.1 tem o ○ (antes, com a fonte anterior, ele saía na Roboto).
+  onlyInter(embeddedFonts(await buildPdf({ title: 'Prazo', blocks: [{ kind: 'text', text: '○ Prazo em aberto' }] })));
+  const fonts = embeddedFonts(await buildPdf({ title: 'Prazo', blocks: [{ kind: 'text', text: `${fallbackOnlyChar()} Prazo em aberto` }] }));
   onlyInter(fonts, true);
   expect(fonts).toEqual(expect.arrayContaining(['Inter-Regular', 'Roboto-Regular']));
   expect(fonts).not.toContain('Roboto-Medium');
