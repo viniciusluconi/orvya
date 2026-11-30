@@ -19,6 +19,8 @@ export interface Me {
     /** Celular só com dígitos (DDD + número) e a data da confirmação por SMS, anterior à remoção do SMS (11/2026). */
     phone?: string | null; phoneVerifiedAt?: string | null;
     google?: { email: string | null; linkedAt: string | null } | null;
+    /** ID Apple ligado (no iPhone ou no web); o e-mail pode ser o privado do "Ocultar meu e-mail". */
+    apple?: { email: string | null; linkedAt: string | null } | null;
   };
   /** Na sessão do Portal do Cliente, `status`, o teste e a assinatura vêm nulos (e `plan` também): o cliente não vê o plano do escritório. */
   tenant: { id: string; name: string; status: string | null; trialEndsAt: string | null; trialDaysLeft: number | null; readOnly: boolean; subscriptionStatus: string | null } | null;

@@ -22,6 +22,7 @@ import { applyApiErrors, onInvalid } from '@/lib/forms';
 import { runBulkItems } from '@/lib/bulkSelection';
 import { useOdsignEnabled } from '@/modules/odsign/api';
 import { GoogleLinkCard } from './GoogleLinkCard';
+import { AppleLinkCard } from './AppleLinkCard';
 import { PasswordModal } from './PasswordModal';
 import { PhoneModal } from './PhoneModal';
 import { describeUserAgent } from './ua';
@@ -515,6 +516,7 @@ function SecurityTab() {
         </Button>
       </Card>
       <GoogleLinkCard />
+      <AppleLinkCard />
       <Card
         title="Sessões ativas"
         action={
