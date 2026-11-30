@@ -29,7 +29,7 @@ Origem em `orvya-main/`, destino em `orvya-php/backend/`.
 
 | Grupo | Rotas |
 | --- | --- |
-| `/activities` (inclui anexos, checklists, comentários, lixeira, exportação e impressão) | 29 |
+| `/activities` (inclui anexos, histórico automático, lixeira, exportação e impressão; checklists, comentários manuais e atividades vinculadas saíram em 29/11/2026, migration `2026_11_29_100000_remove_checklists_comments_linked_activities`) | 29 |
 | `/task-lists` | 5 |
 | `/holidays` | 3 |
 | `/activity-title-items` | 4 |
@@ -126,7 +126,7 @@ A pedido do responsável, o resumo da manhã passou a sair às 7h com cada ativi
 - **Frequência:** `notificationPrefs.dailyDigest` e `notificationPrefs.dailyReport` (`EVERY_DAY`, `BUSINESS_DAYS` ou `NONE`), independentes, com `BUSINESS_DAYS` por padrão (`AuthService::defaultPreferences` e a falta da chave), que pula fins de semana e feriados nacionais. Meu perfil › Notificações tem uma linha para cada um.
 - **Compromissos do dia (`0 7 * * *`):** as atividades em aberto com `dueDate` de hoje, na ordem da Agenda (dia inteiro, sem horário e por horário, depois o título), sem registros.
 - **Relatório do dia (`0 19 * * *`):** as atividades com `dueDate` de hoje em qualquer situação e, depois, as de outros dias (ou sem data) concluídas hoje, pela hora da conclusão. Quadro com as contagens e três seções pela situação (`AlertMail::REPORT_SECTIONS`): **Cumpridas** (`DONE`), **Não cumpridas** (`CANCELED`) e **Pendentes** (`OPEN`); seção vazia mostra o aviso próprio. As seções dividem o mesmo limite de 70 KB. Assunto `Relatório do dia dd/mm/aaaa — Orvya` e prévia com as contagens.
-- **Cada atividade (`AlertMail::agendaEntries`):** tipo e horário, título, responsável, envolvidos, prioridade, processo ou atendimento, atividade principal (só se a pessoa também a vê), local, fórum, sala virtual, alerta, autor, **Observações**, checklists com o progresso e os itens; no relatório, primeiro **Concluída em** (data, hora e quem concluiu) e, depois das observações, **Resultado** ou **Motivo do cancelamento**. A de outro dia mostra a data no lugar do horário; a que a pessoa não vê na Agenda aparece só com o tipo e o horário. A repetição, que a página também mostra, ficou de fora.
+- **Cada atividade (`AlertMail::agendaEntries`):** tipo e horário, título, responsável, envolvidos, prioridade, processo ou atendimento, local, fórum, sala virtual, alerta, autor e **Observações** (a atividade principal e os checklists saíram com as atividades vinculadas e os checklists, em 29/11/2026); no relatório, primeiro **Concluída em** (data, hora e quem concluiu) e, depois das observações, **Resultado** ou **Motivo do cancelamento**. A de outro dia mostra a data no lugar do horário; a que a pessoa não vê na Agenda aparece só com o tipo e o horário. A repetição, que a página também mostra, ficou de fora.
 - **Fuso:** os horários seguem `UserPreference.timezone`, como a Agenda (`AlertMail::zone`); o rótulo é "horário de Brasília" quando o relógio coincide com o de Brasília e, senão, a cidade do fuso ("horário de Manaus"). O dia do e-mail continua o de Brasília, como o `dueDate`.
 
 Testes em `DailyAgendaMailTest.php` (horários dos crons, atividade completa, atividade principal oculta, fuso do perfil, as três seções, a de outro dia concluída hoje, seções vazias e singular, preferências independentes e dias úteis); `ProfilePage.test.tsx` confere as duas linhas da tela e a gravação da frequência do relatório.

@@ -64,7 +64,8 @@ class WorkflowsTest extends TestCase
         $c->post('/workflows/preview', ['baseDate' => '2027-02-05', 'steps' => []])->assertOk()->assertExactJson(['baseDate' => '2027-02-05', 'dates' => []]);
     }
 
-    public function test_aplicar_workflow_gera_tarefas_filhas_com_datas_e_responsaveis(): void
+    /** Sem atividades vinculadas (desde 29/11/2026), as tarefas do workflow são independentes, com as datas e os responsáveis do modelo. */
+    public function test_aplicar_workflow_gera_tarefas_com_datas_e_responsaveis(): void
     {
         ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
         ['user' => $otherUser] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
@@ -79,14 +80,17 @@ class WorkflowsTest extends TestCase
         $this->assertSame(3, $r->json('created'));
         // 10/02/2027 (quarta) −3 úteis: 05/02 (Carnaval 08–09) ; −1 útil: 05/02 ; +0 → 10/02
         $this->assertSame(['2027-02-03', '2027-02-05', '2027-02-10'], $r->json('dates'));
-        $children = $c->get("/activities/$d")->json('children');
-        $this->assertCount(3, $children);
-        $byTitle = array_column($children, null, 'title');
+        $ids = $r->json('ids');
+        $this->assertCount(3, $ids);
+        $created = array_map(static fn (string $id) => $c->get("/activities/$id")->assertOk()->json(), $ids);
+        $byTitle = array_column($created, null, 'title');
+        $this->assertSame(['2027-02-03', '2027-02-05', '2027-02-10'], array_map(static fn (array $a) => $a['dueDate'], array_values($byTitle)));
         $this->assertSame($otherUser->id, $byTitle['Separar documentos']['responsibleId']);
         $this->assertSame($user->id, $byTitle['Revisar peça']['responsibleId']);
         $this->assertSame(2, $byTitle['Revisar peça']['priority']);
         $this->assertSame($user->id, $byTitle['Protocolar']['responsibleId']);
-        $this->assertSame($d, $byTitle['Protocolar']['parentActivityId']);
+        $this->assertArrayNotHasKey('parentActivityId', $byTitle['Protocolar']);
+        $this->assertArrayNotHasKey('children', $c->get("/activities/$d")->json());
     }
 
     public function test_crud_e_isolamento_entre_escritorios(): void

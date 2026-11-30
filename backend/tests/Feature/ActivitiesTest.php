@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Core\Context\Ctx;
-use App\Core\Database\Db;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\SettingsService;
 use App\Core\Services\StorageService;
@@ -138,7 +137,7 @@ class ActivitiesTest extends TestCase
         $this->assertSame($parties, $c->get('/activities/'.$r->json('id'))->json('matter.parties'));
     }
 
-    public function test_acoes_rapidas_reagendar_concluir_reabrir_e_checklist(): void
+    public function test_acoes_rapidas_reagendar_concluir_reabrir_e_sem_checklist(): void
     {
         ['client' => $c, 'user' => $user] = $this->createTenantWithOwner();
         $t = $c->post('/activities', $this->catalogTitle($c, 'TASK', 'Ligar para cliente') + ['taskListId' => $this->defaultList($c), 'responsibleId' => $user->id])->json();
@@ -151,18 +150,13 @@ class ActivitiesTest extends TestCase
         $this->assertSame('DONE', $c->post("/activities/$id/complete")->json('status'));
         $this->assertSame('OPEN', $c->post("/activities/$id/reopen")->json('status'));
 
-        $cl = $c->post("/activities/$id/checklists", ['title' => 'Documentos', 'items' => [['text' => 'RG'], ['text' => 'CPF']]]);
-        $cl->assertStatus(201);
-        $item = $cl->json('items.0');
-        $this->assertFalse($item['done']);
-        $tg = $c->patch("/activities/$id/checklists/{$cl->json('id')}/items/{$item['id']}", []);
-        $this->assertTrue($tg->json('items.0.done'));
-        $this->assertCount(1, $c->get("/activities/$id")->json('checklists'));
-        $upd = $c->put("/activities/$id/checklists/{$cl->json('id')}", ['title' => 'Docs', 'items' => [['text' => 'Só RG', 'done' => true]]]);
-        $upd->assertOk();
-        $this->assertSame('Docs', $upd->json('title'));
-        $c->del("/activities/$id/checklists/{$cl->json('id')}")->assertStatus(204);
-        $this->assertSame([], $c->get("/activities/$id/checklists")->json());
+        // Os checklists saíram em 29/11/2026 (migration remove_checklists_comments_linked_activities): sem rotas e sem o
+        // campo no detalhe da atividade.
+        $c->post("/activities/$id/checklists", ['title' => 'Documentos', 'items' => [['text' => 'RG'], ['text' => 'CPF']]])->assertNotFound();
+        $c->get("/activities/$id/checklists")->assertNotFound();
+        $detail = $c->get("/activities/$id");
+        $detail->assertOk();
+        $this->assertArrayNotHasKey('checklists', $detail->json());
     }
 
     public function test_prazo_nao_aceita_remover_data(): void
@@ -327,55 +321,26 @@ class ActivitiesTest extends TestCase
         $this->assertCount(4, $series());
     }
 
-    public function test_comentario_com_mencao_gera_alerta_e_aparece_nos_recentes(): void
+    /**
+     * Os comentários escritos pelas pessoas saíram em 29/11/2026 (migration remove_checklists_comments_linked_activities),
+     * nas tarefas e nos registros: sem rotas, sem comentário gravado e sem aviso de menção ou de novo comentário.
+     */
+    public function test_comentarios_manuais_sairam_das_tarefas_e_dos_registros_sem_gravar_nem_avisar(): void
     {
         ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
         ['client' => $other, 'user' => $otherUser] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
         $t = $c->post('/activities', $this->catalogTitle($c, 'TASK', 'Peticionar') + ['taskListId' => $this->defaultList($c), 'responsibleId' => $user->id])->json('id');
-        $comment = $c->post("/activities/$t/comments", ['text' => 'Pode revisar?', 'mentions' => [$otherUser->id]]);
-        $comment->assertStatus(201);
-        $this->assertSame([$otherUser->id], $comment->json('mentions'));
-        $alerts = $other->get('/alerts')->json('items');
-        $this->assertNotEmpty(array_filter($alerts, static fn ($a) => str_contains($a['title'], 'mencionou você') && str_contains($a['link'], $t)));
-        $recent = $other->get('/comments/recent')->json();
-        $this->assertSame($t, $recent[0]['activityId']);
-        $this->assertTrue($recent[0]['mentioned']);
-        $this->assertCount(1, $c->get("/activities/$t/comments")->json());
-    }
-
-    /** §10.7: registro não tem categoria de aviso; o comentário com menção respondia 500 depois de já ter gravado o comentário. */
-    public function test_comentario_em_registro_avisa_mencionado_e_responsavel_uma_vez(): void
-    {
-        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
-        ['client' => $mentioned, 'user' => $mentionedUser] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
-        ['client' => $responsible, 'user' => $responsibleUser] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
         $matter = $this->newMatter($tenant->id, $user->id);
-        $record = $c->post('/activities/records', ['matterId' => $matter->id, 'contentHtml' => '<p>Cliente ligou.</p>', 'date' => '2026-11-03', 'responsibleId' => $responsibleUser->id])->assertStatus(201)->json('id');
+        $record = $c->post('/activities/records', ['matterId' => $matter->id, 'contentHtml' => '<p>Cliente ligou.</p>', 'date' => '2026-11-03', 'responsibleId' => $otherUser->id])->assertStatus(201)->json('id');
 
-        $comment = $c->post("/activities/$record/comments", ['text' => 'Veja o registro', 'mentions' => [$mentionedUser->id]]);
-        $comment->assertStatus(201);
-        $this->assertSame([$mentionedUser->id], $comment->json('mentions'));
-        $this->assertCount(1, $c->get("/activities/$record/comments")->json());
-        $toMentioned = collect($mentioned->get('/alerts')->json('items'))->filter(static fn ($a) => str_contains($a['link'], $record));
-        $toResponsible = collect($responsible->get('/alerts')->json('items'))->filter(static fn ($a) => str_contains($a['link'], $record));
-        $this->assertSame([['TASK', 'mencionou você em um comentário']], $toMentioned->map(static fn ($a) => [$a['category'], mb_substr($a['title'], -31)])->values()->all());
-        $this->assertSame(['TASK'], $toResponsible->pluck('category')->values()->all());
-        $this->assertStringStartsWith('Novo comentário em', $toResponsible->first()['title']);
-    }
-
-    /** Comentário e avisos no mesmo commit: falha ao avisar não deixa comentário órfão para ser repetido. */
-    public function test_falha_ao_avisar_nao_grava_o_comentario(): void
-    {
-        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
-        ['user' => $otherUser] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
-        $t = $c->post('/activities', $this->catalogTitle($c, 'TASK', 'Peticionar') + ['taskListId' => $this->defaultList($c), 'responsibleId' => $user->id])->json('id');
-        Db::app()->beforeExecuting(static function (string $query) {
-            if (str_starts_with($query, 'insert into "Alert"')) {
-                throw new \RuntimeException('falha injetada ao avisar');
-            }
-        });
-        $c->post("/activities/$t/comments", ['text' => 'Não deve ficar', 'mentions' => [$otherUser->id]])->assertStatus(500);
-        $this->assertSame(0, Comment::admin()->where('activityId', $t)->where('kind', 'MANUAL')->count());
+        foreach ([$t, $record] as $id) {
+            $c->post("/activities/$id/comments", ['text' => 'Pode revisar?', 'mentions' => [$otherUser->id]])->assertNotFound();
+            $c->get("/activities/$id/comments")->assertNotFound();
+            $this->assertSame(0, Comment::admin()->where('activityId', $id)->where('kind', 'MANUAL')->count());
+        }
+        $other->get('/comments/recent')->assertNotFound();
+        $alerts = collect($other->get('/alerts')->json('items'));
+        $this->assertSame([], $alerts->filter(static fn ($a) => str_contains($a['title'], 'mencionou você') || str_starts_with($a['title'], 'Novo comentário em'))->values()->all());
     }
 
     public function test_delegar_e_envolver_pessoas_geram_alertas(): void
@@ -652,11 +617,12 @@ class ActivitiesTest extends TestCase
             $c->patch("/activities/$id/quick", ['priority' => 3]),
             $c->post("/activities/$id/reschedule", ['preset' => 'TOMORROW']),
             $c->put("/activities/$id", ['title' => 'Outro']),
-            $c->post("/activities/$id/checklists", ['title' => 'Itens', 'items' => []]),
         ] as $resp) {
             $resp->assertStatus(422);
             $this->assertSame('RECORD_READONLY', $resp->json('error.code'));
         }
+        // Os checklists saíram (29/11/2026): nem o registro nem as demais atividades têm a rota.
+        $c->post("/activities/$id/checklists", ['title' => 'Itens', 'items' => []])->assertNotFound();
         // O fluxo genérico não cria registros.
         $c->post('/activities', ['type' => 'RECORD', 'title' => 'x', 'responsibleId' => $user->id])->assertStatus(422);
 

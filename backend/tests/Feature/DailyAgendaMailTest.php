@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Core\Jobs\JobsService;
 use App\Models\Activity;
 use App\Models\ActivityParticipant;
-use App\Models\Checklist;
 use App\Models\OutboundMessage;
 use App\Models\UserPreference;
 use Illuminate\Support\Carbon;
@@ -59,13 +58,11 @@ class DailyAgendaMailTest extends TestCase
         $secret = $this->activity($tenant->id, ['type' => 'DEADLINE', 'title' => 'Prazo do processo sigiloso', 'responsibleId' => $owner->id, 'createdById' => $owner->id, 'matterId' => $private->id, 'dueDate' => self::at('2026-11-25')]);
         $task = $this->activity($tenant->id, [
             'type' => 'TASK', 'title' => 'Separar documentos para a audiência', 'responsibleId' => $lawyer->id, 'createdById' => $owner->id, 'matterId' => $public->id,
-            'parentActivityId' => $hearing->id, 'priority' => 3, 'alertAmount' => 1, 'alertUnit' => 'DAYS', 'description' => "Levar RG e CPF.\nConferir as procurações.",
+            'priority' => 3, 'alertAmount' => 1, 'alertUnit' => 'DAYS', 'description' => "Levar RG e CPF.\nConferir as procurações.",
         ]);
         ActivityParticipant::admin()->create(['tenantId' => $tenant->id, 'activityId' => $task->id, 'userId' => $owner->id]);
-        Checklist::admin()->create(['tenantId' => $tenant->id, 'activityId' => $task->id, 'title' => 'Documentos do cliente', 'items' => [
-            ['id' => 'i1', 'text' => 'RG', 'done' => true], ['id' => 'i2', 'text' => 'CPF', 'done' => false],
-        ]]);
-        $this->activity($tenant->id, ['type' => 'TASK', 'title' => 'Revisar minuta', 'responsibleId' => $lawyer->id, 'createdById' => $lawyer->id, 'parentActivityId' => $secret->id]);
+        // Sem atividades vinculadas e sem checklists desde 29/11/2026 (migration remove_checklists_comments_linked_activities).
+        $this->activity($tenant->id, ['type' => 'TASK', 'title' => 'Revisar minuta', 'responsibleId' => $lawyer->id, 'createdById' => $lawyer->id]);
         $this->activity($tenant->id, ['type' => 'EVENT', 'title' => 'Reunião com o cliente', 'responsibleId' => $lawyer->id, 'createdById' => $lawyer->id, 'startAt' => Carbon::parse('2026-11-10T17:00:00Z'), 'endAt' => Carbon::parse('2026-11-10T18:30:00Z'), 'modality' => 'VIRTUAL', 'meetingUrl' => 'https://meet.exemplo/abc']);
         $this->activity($tenant->id, ['type' => 'TASK', 'title' => 'Tarefa já concluída', 'responsibleId' => $lawyer->id, 'createdById' => $lawyer->id, 'status' => 'DONE', 'completedAt' => Carbon::parse('2026-11-10T09:00:00Z')]);
 
@@ -83,16 +80,18 @@ class DailyAgendaMailTest extends TestCase
         $this->assertStringContainsString('Envolvidos: '.$owner->name, $text);
         $this->assertStringContainsString('Prioridade: Alta', $text);
         $this->assertStringContainsString('Processo: Maria Souza x Banco Exemplo', $text);
-        $this->assertStringContainsString('Atividade principal: Audiência: Audiência de instrução', $text);
         $this->assertStringContainsString('Alerta: 1 dia(s) antes', $text);
         $this->assertStringContainsString('Criado por: '.$owner->name, $text);
         $this->assertStringContainsString("Observações\n\nLevar RG e CPF.\nConferir as procurações.", $text);
-        $this->assertStringContainsString("Checklist: Documentos do cliente (1 de 2)\n\n✓ RG\n\n○ CPF", $text);
-        $this->assertStringContainsString('text-decoration:line-through">RG</span>', $html);
-        // A atividade principal de processo restrito não aparece no vínculo.
+        // Sem o vínculo com a atividade principal nem os checklists, que saíram do app.
+        $this->assertStringNotContainsString('Atividade principal', $text);
+        $this->assertStringNotContainsString('Checklist', $text);
+        // A outra tarefa entra, e nada do processo restrito (nem o prazo dele) aparece.
         $this->assertStringContainsString('Revisar minuta', $text);
         $this->assertStringNotContainsString('Prazo do processo sigiloso', $html);
         $this->assertStringNotContainsString('Ação sigilosa', $html);
+        $this->assertStringNotContainsString($secret->id, $html);
+        $this->assertStringNotContainsString($hearing->id, $text);
         // Evento com horário, modalidade e sala virtual; a tarefa já concluída fica para o relatório.
         $this->assertStringContainsString('Evento · 14:00 – 15:30 (horário de Brasília)', $text);
         $this->assertStringContainsString('Local: Virtual', $text);

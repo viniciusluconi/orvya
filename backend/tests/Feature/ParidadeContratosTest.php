@@ -23,6 +23,15 @@ class ParidadeContratosTest extends TestCase
 
     private const DEFAULT_EN = '/^(Too (small|big)|Invalid (input|option|string|discriminator|key|value|email|URL|UUID|ISO|number)|Unrecognized key)/';
 
+    /**
+     * Schemas retirados da API, sem equivalente PHP: o catálogo de flags e suas rotas de exceção; os checklists e os
+     * comentários das atividades (migration `2026_11_29_100000_remove_checklists_comments_linked_activities`).
+     */
+    private const REMOVED_SCHEMAS = ['featureFlagCreateSchema', 'featureFlagUpdateSchema', 'featureFlagOverrideSchema', 'checklistSchema', 'commentSchema'];
+
+    /** Campos retirados da API, que o zod original ainda devolvia: o vínculo entre atividades (a mesma migration). */
+    private const REMOVED_FIELDS = ['parentActivityId'];
+
     public function test_schemas_php_respondem_como_o_zod_original(): void
     {
         // A fixture é decodificada como a API decodifica o corpo: `{}` e `[]` distintos (REV-016).
@@ -33,8 +42,11 @@ class ParidadeContratosTest extends TestCase
         $unexpected = [];
         $stale = [];
         foreach ($cases as $case) {
-            // O catálogo de flags e suas rotas de exceção foram retirados da API.
-            if (in_array($case['ts'], ['featureFlagCreateSchema', 'featureFlagUpdateSchema', 'featureFlagOverrideSchema'], true)) {
+            if (in_array($case['ts'], self::REMOVED_SCHEMAS, true)) {
+                continue;
+            }
+            $case = self::withoutRemovedFields($case);
+            if ($case === null) {
                 continue;
             }
             $actual = self::runCase($case);
@@ -65,6 +77,35 @@ class ParidadeContratosTest extends TestCase
             }
         }
         $this->assertSame([], array_slice($wrong, 0, 40));
+    }
+
+    /**
+     * Resposta do zod sem os campos retirados da API: some do dado aceito e das falhas. Um caso que só falhava num
+     * campo retirado sai da comparação, porque o zod, sem o campo, teria aceitado com um dado que a fixture não guarda.
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function withoutRemovedFields(array $case): ?array
+    {
+        $expected = $case['expected'];
+        if (! is_array($expected)) {
+            return $case;
+        }
+        $removed = static fn (mixed $path) => in_array(explode('.', (string) $path)[0], self::REMOVED_FIELDS, true);
+        if (($expected['success'] ?? null) === true && is_array($expected['data'] ?? null)) {
+            foreach (self::REMOVED_FIELDS as $field) {
+                unset($expected['data'][$field]);
+            }
+        } elseif (($expected['success'] ?? null) === false && is_array($expected['issues'] ?? null)) {
+            $issues = array_values(array_filter($expected['issues'], static fn ($issue) => ! $removed(((array) $issue)['path'] ?? '')));
+            if ($issues === [] && $expected['issues'] !== []) {
+                return null;
+            }
+            $expected['issues'] = $issues;
+        }
+        $case['expected'] = $expected;
+
+        return $case;
     }
 
     /** @return array<string, mixed> */

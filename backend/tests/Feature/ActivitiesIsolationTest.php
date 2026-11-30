@@ -90,7 +90,7 @@ class ActivitiesIsolationTest extends TestCase
     {
         $cases = [];
         foreach ([
-            ['Activity', 'parentActivityId', 'Activity'],
+            // O vínculo entre atividades (`parentActivityId`) saiu em 29/11/2026, com a coluna.
             ['Activity', 'recurrenceParentId', 'Activity'],
             ['Activity', 'sourcePublicationId', 'Publication'],
             ['Activity', 'sourceMovementId', 'Movement'],
@@ -205,20 +205,27 @@ class ActivitiesIsolationTest extends TestCase
         $collaborator->del('/workflows/'.$workflow->json('id'))->assertStatus(403);
     }
 
-    public function test_filho_e_pai_ocultos_nao_aparecem_e_pai_oculto_nao_vincula(): void
+    /**
+     * As atividades vinculadas saíram em 29/11/2026 (migration remove_checklists_comments_linked_activities): o detalhe
+     * não traz filhas, e um `parentActivityId` enviado, mesmo apontando para uma tarefa que a pessoa não vê, é ignorado
+     * sem revelar nada dela.
+     */
+    public function test_sem_atividades_vinculadas_o_vinculo_enviado_e_ignorado_sem_revelar_a_oculta(): void
     {
         $o = $this->office();
         $hidden = $this->privateItems($o);
         $colleagueId = $o['colleague']['user']->id;
-        $creatorId = $o['creator']['user']->id;
         $colleague = $o['colleague']['client'];
         $open = Activity::admin()->create(['tenantId' => $o['tenantId'], 'type' => 'TASK', 'title' => 'Pública', 'responsibleId' => $colleagueId, 'createdById' => $colleagueId]);
-        $child = Activity::admin()->create(['tenantId' => $o['tenantId'], 'type' => 'TASK', 'title' => 'Filha oculta', 'matterId' => $hidden['matter']->id, 'parentActivityId' => $open->id, 'responsibleId' => $creatorId, 'createdById' => $creatorId]);
-        $this->assertSame([], $colleague->get("/activities/{$open->id}")->json('children'));
-        $this->assertSame([$child->id], array_column($o['creator']['client']->get("/activities/{$open->id}")->json('children'), 'id'));
-        // Título válido: a recusa precisa vir do vínculo, não da falta do título cadastrado.
+        $detail = $colleague->get("/activities/{$open->id}");
+        $detail->assertOk();
+        $this->assertArrayNotHasKey('children', $detail->json());
         $input = $this->catalogTitle($o['owner']['client'], 'TASK', 'Sondagem') + ['taskListId' => $this->defaultList($colleague), 'dueDate' => '2026-11-10', 'responsibleId' => $colleagueId, 'parentActivityId' => $hidden['task']->id];
-        $colleague->post('/activities', $input)->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'parentActivityId');
+        $created = $colleague->post('/activities', $input);
+        $created->assertStatus(201);
+        $this->assertArrayNotHasKey('parentActivityId', $created->json());
+        $this->assertStringNotContainsString($hidden['task']->title, (string) $created->getContent());
+        $colleague->get("/activities/{$hidden['task']->id}")->assertNotFound();
     }
 
     public function test_tarefa_so_do_atendimento_oculto_fica_oculta(): void

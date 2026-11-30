@@ -22,9 +22,9 @@ it('as preferências de notificação mostram só avisos que existem, com o padr
   render(<QueryClientProvider client={client}><FeedbackProvider><MemoryRouter initialEntries={['/app/profile/notifications']}>
     <Routes><Route path="/app/profile/:tab" element={<ProfilePage />} /></Routes>
   </MemoryRouter></FeedbackProvider></QueryClientProvider>);
-  // Comentários têm opção própria (a chave `comments` já valia no servidor, sem lugar na tela).
-  const comments = await screen.findByRole('radiogroup', { name: 'Comentários nas atividades' });
-  expect(checked(comments, 'Receber na área de notificações')).toBe('true');
+  await screen.findByRole('radiogroup', { name: 'Andamentos' });
+  // Os comentários manuais nas atividades saíram (só fica o histórico automático, sem aviso): a opção também saiu.
+  expect(screen.queryByRole('radiogroup', { name: 'Comentários nas atividades' })).toBeNull();
   // Não existe aviso de processo baixado: a opção sem efeito saiu da tela.
   expect(screen.queryByText('Processos baixados na justiça')).toBeNull();
   // O resumo diário de atrasadas vai por e-mail só para quem escolhe.
@@ -61,7 +61,7 @@ it('a coluna Celular liga e desliga o push de cada aviso e fica indisponível se
   </MemoryRouter></FeedbackProvider></QueryClientProvider>);
   const tasks = await screen.findByRole('checkbox', { name: 'Tarefas delegadas: receber no celular' });
   expect(tasks.getAttribute('aria-checked')).toBe('true');
-  expect(screen.getByRole('checkbox', { name: 'Comentários nas atividades: receber no celular' }).getAttribute('aria-checked')).toBe('false');
+  expect(screen.queryByRole('checkbox', { name: 'Comentários nas atividades: receber no celular' })).toBeNull();
   // Sem aviso na área de notificações não há push: a opção fica desligada e indisponível.
   const publications = screen.getByRole('checkbox', { name: 'Publicações: receber no celular' });
   expect(publications.getAttribute('aria-checked')).toBe('false');
