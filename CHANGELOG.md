@@ -1,5 +1,18 @@
 # Histórico de versões
 
+## [2.1.0] — 29/11/2026
+
+- Telas de login, cadastro, senha, convite, instalação e boas-vindas refeitas, com Continuar com o Google e One Tap
+- Cadastro passa a perguntar a carteira de processos e as boas-vindas, o objetivo, exibidos na ficha do Super Admin
+- Atividades perdem checklists, comentários e vínculo com atividade principal, também na agenda diária por e-mail
+- Chat de suporte dentro do app removido; o chat do site continua igual
+- Mural de notícias removido das telas públicas, junto com o cadastro de notícias no Super Admin
+- Tipografia trocada para Inter (Inter Display nos títulos) na interface, nos e-mails, nas planilhas XLSX e nos PDFs
+- Ícones do app, Super Admin e Suporte trocados pelo SF Symbols, com desenhos próprios para arquivos PDF e Word
+- Local da atividade escolhido direto na lista de modalidades; documentos da atividade ganham variante sem fundo
+- Barras de rolagem aparecem só durante a rolagem, e os cabeçalhos de segurança (CSP) do nginx foram atualizados
+- Publicação: rodar as migrations (apagam checklists e comentários sem volta), reconstruir o engine e recarregar o nginx
+
 ## [2.0.18] — 29/11/2026
 
 - Ícones do app, do Super Admin e da página Suporte trocados pelo SF Symbols 27 (peso Regular), no lugar do Material Symbols Sharp
