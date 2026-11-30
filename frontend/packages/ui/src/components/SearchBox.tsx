@@ -35,11 +35,13 @@ export type SearchBoxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value'
 };
 
 /**
- * Campo de busca das telas: sempre visível e com largura fixa (`--size-search-box-w`), sem expandir, nas mesmas
- * cores da pesquisa global do cabeçalho (sem fundo em nenhum estado, só a borda `--search-border`, nos dois temas); só
- * a pesquisa do cabeçalho expande. Lupa à esquerda e, com termo digitado, "x" para limpar à direita. Escape limpa o
- * termo; com o campo vazio, o Escape segue para o modal ou painel em volta. É sempre um campo de busca (`type="search"`,
- * papel `searchbox`), igual no aplicativo, no Super Admin e nas telas públicas, sem depender de cada tela informar.
+ * Campo de busca das telas: sempre visível e com largura fixa (`--size-search-box-w`), sem expandir; só a pesquisa do
+ * cabeçalho expande. Nas páginas (`filled`, o padrão, desde 29/11/2026) tem o desenho do botão Filtrar ao lado: fundo
+ * cinza claro, sem borda, que escurece no hover e enquanto a barra tem o foco. No cabeçalho (`outline`), sem fundo em
+ * nenhum estado, só a borda `--search-border`, com a moldura de foco dos campos. Lupa à esquerda e, com termo digitado,
+ * "x" para limpar à direita. Escape limpa o termo; com o campo vazio, o Escape segue para o modal ou painel em volta. É
+ * sempre um campo de busca (`type="search"`, papel `searchbox`), igual no aplicativo, no Super Admin e nas telas
+ * públicas, sem depender de cada tela informar.
  */
 export function SearchBox({
   value,

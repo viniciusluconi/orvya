@@ -71,17 +71,27 @@ describe('ações e campos de senha compartilhados', () => {
 });
 
 describe('campo de busca', () => {
-  it('fica sempre visível com 300 px, sem botão de expandir e, como a pesquisa do cabeçalho, sem fundo em nenhum estado', () => {
-    const { container } = render(<SearchBox value="" onChange={vi.fn()} inputLabel="Pesquisar registros" />);
+  it('fica sempre visível com 300 px, sem botão de expandir; nas páginas no desenho do Filtrar e, no cabeçalho, só com a borda', () => {
+    const { container, rerender } = render(<SearchBox value="" onChange={vi.fn()} inputLabel="Pesquisar registros" />);
     expect(screen.queryByRole('button', { name: 'Pesquisar' })).toBeNull();
     // Sempre um campo de busca (papel searchbox), sem a tela precisar informar o tipo.
     expect(screen.getByRole('searchbox', { name: 'Pesquisar registros' }).getAttribute('type')).toBe('search');
-    expect(container.querySelector('[data-slot="search-box"]')?.classList.contains('w-(--size-search-box-w)')).toBe(true);
-    const group = container.querySelector('[data-slot="input-group"]')!;
-    // Só a borda, em cinza claro, marca a barra: sem fundo em repouso, no hover ou no foco (nem o de campo, nem o do tema escuro).
-    for (const className of ['bg-transparent', 'dark:bg-transparent', 'border-search-border']) expect(group.classList.contains(className)).toBe(true);
-    for (const className of ['bg-field', 'dark:bg-field', 'bg-border', 'border-border', 'border-input', 'bg-background', 'dark:bg-muted']) expect(group.classList.contains(className)).toBe(false);
-    expect([...group.classList].some((className) => /^(hover|focus-within|has-\[.*\]):bg-/.test(className))).toBe(false);
+    const box = container.querySelector<HTMLElement>('[data-slot="search-box"]')!;
+    expect(box.classList.contains('w-(--size-search-box-w)')).toBe(true);
+    const group = () => container.querySelector('[data-slot="input-group"]')!;
+    // Páginas (padrão, desde 29/11/2026): o fundo cinza claro do botão Filtrar, sem borda, que escurece no hover e no foco.
+    expect(box.dataset.appearance).toBe('filled');
+    for (const className of ['bg-secondary', 'dark:bg-secondary', 'border-transparent', 'text-secondary-foreground']) expect(group().classList.contains(className), className).toBe(true);
+    expect([...group().classList].some((className) => /^hover:bg-/.test(className))).toBe(true);
+    expect([...group().classList].some((className) => /^focus-within:bg-/.test(className))).toBe(true);
+    for (const className of ['bg-field', 'bg-background', 'border-input', 'border-search-border']) expect(group().classList.contains(className), className).toBe(false);
+    // Cabeçalho (`outline`): só a borda, em cinza claro, sem fundo em repouso, no hover ou no foco, nos dois temas.
+    rerender(<SearchBox value="" onChange={vi.fn()} inputLabel="Pesquisar registros" appearance="outline" />);
+    expect(box.dataset.appearance).toBe('outline');
+    expect(box.classList.contains('w-(--size-search-box-w)')).toBe(true);
+    for (const className of ['bg-transparent', 'dark:bg-transparent', 'border-search-border']) expect(group().classList.contains(className), className).toBe(true);
+    for (const className of ['bg-field', 'dark:bg-field', 'bg-border', 'border-border', 'border-input', 'bg-background', 'dark:bg-muted', 'bg-secondary']) expect(group().classList.contains(className), className).toBe(false);
+    expect([...group().classList].some((className) => /^(hover|focus-within|has-\[.*\]):bg-/.test(className))).toBe(false);
     // Sem termo não há o que limpar.
     expect(screen.queryByRole('button', { name: 'Limpar busca' })).toBeNull();
   });
@@ -367,7 +377,9 @@ describe('modais e menus', () => {
     act(() => { first = confirm({ title: 'Primeira' }); });
     act(() => { second = confirm({ title: 'Segunda', danger: true }); });
     await expect(first).resolves.toBe(false);
-    expect(document.activeElement).toBe(screen.getByRole('dialog', { name: 'Segunda' }));
+    // A confirmação é o Modal padrão: sem campos, o foco vai para o corpo da que ficou aberta (a anterior saiu da tela).
+    expect(screen.queryByRole('dialog', { name: 'Primeira' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('dialog', { name: 'Segunda' }).querySelector('[data-slot="modal-body"]'));
     unmount();
     await expect(second).resolves.toBe(false);
   });

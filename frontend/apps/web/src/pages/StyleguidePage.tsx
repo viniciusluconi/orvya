@@ -65,6 +65,8 @@ export default function StyleguidePage() {
             <SearchBox inputLabel="Busca aplicada ao parar de digitar" value={committed} onCommit={setCommitted} minLength={2} />
             <span className="text-sm text-muted-foreground">Termo aplicado: {committed || '—'}</span>
           </div>
+          {/* A aparência do cabeçalho (só a borda), a única busca que expande lá; nas páginas fica o desenho do Filtrar, acima. */}
+          <SearchBox appearance="outline" inputLabel="Busca no desenho do cabeçalho" value={search} onChange={setSearch} />
           <FilterChips groups={FILTER_GROUPS} value={listFilters} onRemove={(key) => setListFilters((current) => ({ ...current, [key]: '' }))} />
           {/* Barra das listagens: os filtros da página num só botão (FilterButton), antes da busca de largura fixa. */}
           <SearchField inputLabel="Pesquisar exemplos" value={search} onChange={(value) => setSearch(value)} filters={<FilterButton title="Filtros da listagem de exemplo" groups={FILTER_GROUPS} value={listFilters} onApply={setListFilters} />} />
@@ -217,6 +219,11 @@ export default function StyleguidePage() {
           <RepeatableRows items={rows} onChange={setRows} empty={() => ({ v: '' })} addLabel="Adicionar telefone" render={(it, up) => <MaskedInput mask="phoneWithDdi" aria-label="Telefone com DDD ou +DDI" value={it.v} onChange={(v) => up({ v })} placeholder="(00) 00000-0000" />} />
           <RichTextEditor value={html} onChange={setHtml} />
           <FileDrop files={files} onChange={setFiles} />
+          {/* A mesma escolha de arquivos em texto (abas da atividade), com os mesmos limites; e travada durante um envio. */}
+          <div className="flex flex-wrap items-center gap-6">
+            <FileDrop variant="link" files={[]} hideList onChange={(next) => setFiles((current) => [...current, ...next])} buttonLabel="Adicionar anexo" />
+            <FileDrop variant="link" files={[]} hideList onChange={() => undefined} buttonLabel="Adicionar anexo (travado)" disabled />
+          </div>
           <MiniCalendar value={date} onSelect={setDate} shortcuts={[{ label: 'Hoje', iso: new Date().toISOString().slice(0, 10) }]} />
         </div>
       </Card>
