@@ -38,6 +38,8 @@ const addressText = (a: Office['address']) =>
   a && a.street ? [`${a.street}${a.number ? `, ${a.number}` : ''}${a.complement ? ` - ${a.complement}` : ''}`, a.district, [a.city, a.state].filter(Boolean).join('/'), a.zipCode ? `CEP ${a.zipCode}` : ''].filter(Boolean).join(' · ') : null;
 
 const LOGO_MAX_BYTES = 1024 * 1024;
+/** Caixa do logotipo (com a imagem ou vazia), clicável para escolher o arquivo. */
+const LOGO_BOX = 'flex h-32 w-full cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-dashed border-border bg-muted/40 p-3 text-muted-foreground transition-colors hover:bg-muted';
 
 /** Logotipo do escritório: entra no lugar de ${Logo_escritório} nos modelos em Word. */
 function OfficeLogoCard({ hasLogo }: { hasLogo: boolean }) {
@@ -74,20 +76,32 @@ function OfficeLogoCard({ hasLogo }: { hasLogo: boolean }) {
   });
   return (
     <Card title="Logotipo">
-      {/* A caixa mostra o logotipo ou, sem ele, uma imagem vazia; clicar nela abre a escolha do arquivo. Com logotipo, Trocar e Remover aparecem dentro dela ao passar o mouse. */}
+      {/* A caixa mostra o logotipo ou, sem ele, uma imagem vazia; clicar nela abre a escolha do arquivo. Com logotipo, Trocar e Remover aparecem dentro dela ao passar o mouse ou com o foco do teclado.
+          Sem logotipo, a caixa é o botão "Enviar logotipo" (o campo de arquivo fica oculto e não recebe foco). */}
       <div className="group relative">
-        <label
-          htmlFor={inputId}
-          title={hasLogo ? 'Trocar logotipo' : 'Enviar logotipo'}
-          aria-describedby={hintId}
-          className="flex h-32 w-full cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-dashed border-border bg-muted/40 p-3 text-muted-foreground transition-colors hover:bg-muted"
-        >
-          {hasLogo ? (
+        {hasLogo ? (
+          <label
+            htmlFor={inputId}
+            title="Trocar logotipo"
+            aria-describedby={hintId}
+            className={LOGO_BOX}
+          >
             <img src={`/api/v1/office/logo?v=${version}`} alt="Logotipo do escritório" className="box-border max-h-full max-w-full rounded-sm bg-white object-contain p-2" />
-          ) : (
+          </label>
+        ) : (
+          <button
+            type="button"
+            title="Enviar logotipo"
+            aria-label="Enviar logotipo"
+            aria-describedby={hintId}
+            aria-busy={upload.isPending || undefined}
+            disabled={upload.isPending}
+            onClick={() => fileRef.current?.click()}
+            className={`${LOGO_BOX} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-outline) disabled:cursor-progress`}
+          >
             <Icon name="camera" size="2xl" aria-label="Sem logotipo" />
-          )}
-        </label>
+          </button>
+        )}
         {hasLogo && (
           <div className="absolute inset-0 flex items-center justify-center gap-2 rounded-lg bg-black/40 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
             <IconButton label="Trocar logotipo" variant="outline" className="rounded-full" loading={upload.isPending} aria-describedby={hintId} onClick={() => fileRef.current?.click()}>

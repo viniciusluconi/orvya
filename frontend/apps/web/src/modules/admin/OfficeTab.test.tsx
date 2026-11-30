@@ -29,7 +29,13 @@ it('com a API anterior (sem hasLogo), o cartão do logotipo não aparece', async
 it('envia o logotipo e mostra o motivo quando o servidor recusa a imagem', async () => {
   open(false);
   expect(await screen.findByRole('img', { name: 'Sem logotipo' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Enviar logotipo' })).toBeTruthy();
+  // A caixa vazia é um botão (alcançável pelo teclado) que abre a escolha do arquivo oculto.
+  const send = screen.getByRole('button', { name: 'Enviar logotipo' });
+  const picker = vi.spyOn(screen.getByLabelText<HTMLInputElement>('Arquivo do logotipo'), 'click').mockImplementation(() => undefined);
+  send.focus();
+  expect(document.activeElement).toBe(send);
+  fireEvent.click(send);
+  expect(picker).toHaveBeenCalledTimes(1);
   const upload = vi.spyOn(api, 'upload').mockRejectedValueOnce(new ApiError(422, 'VALIDATION_ERROR', 'Revise os campos indicados', { fieldErrors: [{ path: 'file', message: 'Formato inválido. Envie uma imagem PNG, JPG ou GIF.' }] }));
   const file = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'logo.png', { type: 'image/png' });
   fireEvent.change(screen.getByLabelText('Arquivo do logotipo'), { target: { files: [file] } });
@@ -42,7 +48,9 @@ it('com logotipo, mostra a imagem e remove depois de confirmar', async () => {
   open(true);
   expect((await screen.findByRole('img', { name: 'Logotipo do escritório' })).getAttribute('src')).toMatch(/^\/api\/v1\/office\/logo\?v=\d+$/);
   const remove = vi.spyOn(api, 'del').mockResolvedValue(undefined as never);
-  fireEvent.click(screen.getByRole('button', { name: 'Remover' }));
+  expect(screen.queryByRole('button', { name: 'Enviar logotipo' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Trocar logotipo' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Remover logotipo' }));
   const dialog = await screen.findByRole('dialog', { name: 'Remover logotipo' });
   expect(remove).not.toHaveBeenCalled();
   fireEvent.click(within(dialog).getByRole('button', { name: 'Remover' }));
