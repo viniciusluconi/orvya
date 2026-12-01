@@ -110,7 +110,7 @@ final class OutreachJourneys
         ],
     ];
 
-    /** Rótulo da jornada (para a tela e o assistente). */
+    /** Rótulo da jornada (para a tela e a conversa). */
     public static function label(string $key): string
     {
         return self::JOURNEYS[$key]['label'] ?? $key;

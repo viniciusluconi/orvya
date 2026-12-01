@@ -14,7 +14,6 @@ import { formatCpfCnpj, officeSchema, onlyDigits, UFS } from '@orvya/shared';
 import type { z } from 'zod';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
-import { OfficeAiCard } from '@/modules/aiAnalysis/OfficeAiCard';
 import { applyApiErrors, fieldError, onInvalid } from '@/lib/forms';
 
 interface Office {
@@ -140,7 +139,7 @@ function OfficeLogoCard({ hasLogo }: { hasLogo: boolean }) {
   );
 }
 
-/** Admin › Escritório: dados do escritório, logotipo, análise com IA e manutenção de conta. */
+/** Admin › Escritório: dados do escritório, logotipo e manutenção de conta. */
 export default function OfficeTab() {
   const toast = useToast();
   const confirm = useConfirm();
@@ -162,7 +161,7 @@ export default function OfficeTab() {
   const o = office.data;
   return (
     <>
-      {/* Dados à esquerda; logotipo e IA numa coluna estreita à direita (empilham abaixo de 1280 px). */}
+      {/* Dados à esquerda; logotipo numa coluna estreita à direita (empilham abaixo de 1280 px). */}
       <div className="flex flex-col gap-5 xl:flex-row xl:items-start">
         <Card
           wrapperClassName="xl:flex-1"
@@ -195,10 +194,9 @@ export default function OfficeTab() {
         </Card>
         <div className="flex flex-col gap-5 empty:hidden xl:w-80 xl:shrink-0">
           {typeof o?.hasLogo === 'boolean' && <OfficeLogoCard hasLogo={o.hasLogo} />}
-          <OfficeAiCard />
         </div>
       </div>
-      {/* Na largura de "Dados do escritório": a coluna vazia ocupa o lugar do logotipo e da IA a partir de 1280 px. */}
+      {/* Na largura de "Dados do escritório": a coluna vazia ocupa o lugar do logotipo a partir de 1280 px. */}
       <div className="flex flex-col gap-5 xl:flex-row xl:items-start">
       <Card wrapperClassName="xl:flex-1" title="Zona de perigo">
         <div className="flex items-center justify-between gap-5 border-b border-border py-3 first:pt-0 last:border-b-0 last:pb-0 max-[900px]:flex-col max-[900px]:items-start [&_p]:mt-0.5 [&_p]:mb-0 [&_p]:text-sm [&_p]:text-muted-foreground">

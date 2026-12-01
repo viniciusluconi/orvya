@@ -5,7 +5,7 @@ Os agentes de publicação e de configuração do servidor usam pedidos e respos
 ## Serviços e configurações
 
 - **Saúde:** `GET /healthz`, `/livez`, `/readyz` (módulo Health) e os healthchecks do Compose.
-- **Filas e agendamentos:** `JobsService` (Redis + Horizon, filas `orvya`, `orvya-support`, `orvya-long` e `orvya-ai`; ver [arquitetura](../arquitetura.md#filas)) e o despachante de crons; as tarefas com falha aparecem
+- **Filas e agendamentos:** `JobsService` (Redis + Horizon, filas `orvya` e `orvya-long`; ver [arquitetura](../arquitetura.md#filas)) e o despachante de crons; as tarefas com falha aparecem
   nas pendências do Painel, com o reenfileiramento (`POST /superadmin/system/queues/{nome}/retry-failed`, até 1.000
   por vez). A contagem do Painel e o reenfileiramento percorrem os registros em lotes, sem carregar todas as falhas
   retidas (até 7 dias, com os dados de cada job): antes, a lista inteira chegava a centenas de MB (15/11/2026).
@@ -19,23 +19,21 @@ Os agentes de publicação e de configuração do servidor usam pedidos e respos
 - **Configurações globais:** o Super Admin filtra as chaves por área e exige permissão de escrita para salvar. Listas de IPs de segurança e de notificações de cobrança aceitam endereços e prefixos válidos da respectiva família IP. SMTP tem o mesmo esquema nas rotas de configuração e de integração; alterar o plano gratuito após a avaliação exige escrita na área Comercial, inclusive pela configuração de cadastro.
 - **Armazenamento, e-mail, buscas judiciais e índices:** em Super Admin › Integrações.
 
-## Revisões por IA e verificações
+## Git pelo painel
 
-O executor de revisões e o contêiner de verificações sobem com o perfil `review` do Compose:
+O executor das operações de Git do Super Admin sobe com o perfil `review` do Compose:
 
 ```bash
 docker compose --profile review up -d --build
 ```
 
-- `reviewer`: `php artisan orvya:reviews-worker`, com o código da própria imagem, a raiz do repositório em
-  `/workspace`, o Claude Code (opcional, `INSTALL_CLAUDE_CODE`) e o Codex CLI (opcional, `INSTALL_CODEX`, versão em
-  `CODEX_VERSION`). Atende a fila de revisões (`ModuleReview`), as operações de Git e as tarefas pedidas no painel
-  (`AdminTask`, inclusive o login e o teste da assinatura do ChatGPT) e publica o próprio sinal de vida, com as versões
-  das duas linhas de comando.
-- `review-checks`: roda `scripts/checks.sh` por nome fixo, sem o repositório montado e sem os segredos da aplicação,
-  com `checks-postgres`, `checks-redis`, `checks-minio` e `checks-mailpit` numa rede sem saída externa.
+- `reviewer`: `php artisan orvya:admin-tasks-worker`, com o código da própria imagem e a raiz do repositório em
+  `/workspace`. Atende as operações de Git e as notas da versão pedidas no painel (`AdminTask`) e publica o próprio
+  sinal de vida. Detalhes: [repositório](repositorio.md).
 
-Detalhes e proteções: [revisões](revisoes/README.md).
+As verificações do CI rodam no serviço `checks` (perfil `checks`): `scripts/checks.sh` por nome fixo, sem o
+repositório montado e sem os segredos da aplicação, com `checks-postgres`, `checks-redis`, `checks-minio`,
+`checks-mailpit` e `checks-engine` numa rede sem saída externa.
 
 ## CI
 

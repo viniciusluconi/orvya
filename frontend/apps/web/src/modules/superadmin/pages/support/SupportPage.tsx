@@ -8,7 +8,6 @@ import { useMe } from '@/lib/auth';
 import NotFoundPage from '@/pages/NotFoundPage';
 import { whatsappPath } from '../../paths';
 import { useSaPerms } from '../../ui';
-import { AssistantDrawer } from './AssistantDrawer';
 import { OutreachDrawer } from './OutreachDrawer';
 import { ConversationList } from './ConversationList';
 import { ConversationThread, type ThreadBusy } from './ConversationThread';
@@ -60,7 +59,7 @@ type Action =
   | { kind: 'close' };
 
 /**
- * Super Admin › Atendimento: as conversas do WhatsApp do Orvya e do chat do site. O chat ocupa a área toda do
+ * Super Admin › Atendimento: as conversas do WhatsApp do Orvya. O chat ocupa a área toda do
  * conteúdo, sem título visível nem espaçamento (`data-full-bleed`): ficam só o menu lateral e o cabeçalho do painel.
  * Duas colunas a partir de `lg` (lista e conversa); no celular, uma de cada vez, com o botão de voltar. Sem SSE no
  * painel, a tela consulta: a lista a cada 10 s e a conversa aberta a cada 4 s, só com a aba visível, pedindo só o que é
@@ -89,7 +88,7 @@ function SupportPage() {
   const [opening, setOpening] = useState<string | null>(null);
   const [busy, setBusy] = useState<ThreadBusy>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
-  const [drawer, setDrawer] = useState<'template' | 'replies' | 'settings' | 'assistant' | 'outreach' | 'delete' | null>(null);
+  const [drawer, setDrawer] = useState<'template' | 'replies' | 'settings' | 'outreach' | 'delete' | null>(null);
   const [reason, setReason] = useState('');
   const [deleting, setDeleting] = useState(false);
   const current = useRef<string | null>(null);
@@ -254,12 +253,9 @@ function SupportPage() {
     if (!thread) return;
     const ok = await confirm({
       title: 'Encerrar o atendimento?',
-      // O chat do site não pede nota nesta versão: a pessoa vê só o aviso de encerramento.
-      message: !thread.conversation.capabilities.buttons
-        ? 'A pessoa vê no chat do site o aviso de que o atendimento foi encerrado. Uma nova mensagem dela abre outro atendimento.'
-        : thread.conversation.windowOpen
-          ? 'A pessoa recebe o pedido de nota de 1 a 5 para este atendimento. Uma nova mensagem dela abre outro atendimento.'
-          : 'A janela de 24 h está fechada: o pedido de nota não é enviado. Uma nova mensagem da pessoa abre outro atendimento.',
+      message: thread.conversation.windowOpen
+        ? 'A pessoa recebe o pedido de nota de 1 a 5 para este atendimento. Uma nova mensagem dela abre outro atendimento.'
+        : 'A janela de 24 h está fechada: o pedido de nota não é enviado. Uma nova mensagem da pessoa abre outro atendimento.',
       confirmLabel: 'Encerrar atendimento',
     });
     if (ok) await act({ kind: 'close' });
@@ -294,7 +290,6 @@ function SupportPage() {
   const rows = (data?.conversations ?? []).map((r) => (r.id === threadId && thread ? { ...r, ...thread.conversation, unread: 0 } : r));
   const replies = data?.quickReplies ?? [];
   const ready = data?.channel.ready ?? false;
-  const assistant = data?.assistant;
 
   return (
     <div data-full-bleed className="flex h-[calc(100dvh-var(--shell-header-h))] min-h-[520px] flex-col">
@@ -317,7 +312,6 @@ function SupportPage() {
                 me={perms.userId}
                 canReply={perms.canSupportReply}
                 ready={ready}
-                assistant={assistant}
                 outreach={data?.outreach}
                 onSearch={(value) => { setLimit(PAGE); setQ(value); }}
                 onMore={() => setLimit((l) => l + PAGE)}
@@ -326,7 +320,6 @@ function SupportPage() {
                 onReplies={() => setDrawer('replies')}
                 onWhatsApp={perms.canPlatform ? () => navigate(whatsappPath(undefined, threadId)) : undefined}
                 onSettings={() => setDrawer('settings')}
-                onAssistant={() => setDrawer('assistant')}
                 onOutreach={() => setDrawer('outreach')}
               />
             )}
@@ -339,7 +332,6 @@ function SupportPage() {
               busy={busy}
               loadingOlder={loadingOlder}
               replies={replies}
-              assistantActive={!!assistant?.active}
               onBack={back}
               onOlder={() => void older()}
               onSend={async (text) => (await act({ kind: 'send', text })) === null}
@@ -366,7 +358,6 @@ function SupportPage() {
       {drawer === 'template' && thread && <TemplateDrawer conversation={thread.conversation} onClose={() => setDrawer(null)} onSent={(data) => { show(data, lastSeq(thread.items) ? 'after' : 'full'); refreshList(); }} />}
       {drawer === 'replies' && <QuickRepliesDrawer replies={replies} canEdit={perms.canSupportReply} onClose={() => setDrawer(null)} onSaved={savedReplies} />}
       {drawer === 'settings' && <SettingsDrawer canEdit={perms.canWrite} onClose={() => setDrawer(null)} />}
-      {drawer === 'assistant' && <AssistantDrawer canEdit={perms.canWrite} onClose={() => setDrawer(null)} />}
       {drawer === 'outreach' && <OutreachDrawer canEdit={perms.canWrite} onClose={() => setDrawer(null)} onOpenConversation={(id) => { setDrawer(null); void open(id); }} />}
       <FormModal
         open={drawer === 'delete' && !!thread?.conversation.contact}

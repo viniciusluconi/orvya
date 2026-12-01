@@ -41,7 +41,7 @@ final class Schemas
 
     public const INVOICE_OPEN = ['PENDING', 'AWAITING_RISK_ANALYSIS', 'OVERDUE'];
 
-    public const INVOICE_KIND_LABEL = ['SUBSCRIPTION' => 'Assinatura', 'PRORATION' => 'Pro-rata', 'MANUAL' => 'Avulsa', 'AI_CREDITS' => 'Créditos de IA'];
+    public const INVOICE_KIND_LABEL = ['SUBSCRIPTION' => 'Assinatura', 'PRORATION' => 'Pro-rata', 'MANUAL' => 'Avulsa'];
 
     public const ADDON_TYPES = ['EXTRA_USER'];
 

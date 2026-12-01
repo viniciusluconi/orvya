@@ -13,7 +13,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $tenantId
  * @property string $kind
  * @property bool $isClient
- * @property bool $aiOptOut
  * @property string $name
  * @property string|null $nickname
  * @property string|null $code
@@ -62,7 +61,6 @@ class Contact extends Model
 
     protected $casts = [
         'isClient' => 'boolean',
-        'aiOptOut' => 'boolean',
         'birthDate' => 'date',
         'deathDate' => 'date',
         'isDeceased' => 'boolean',

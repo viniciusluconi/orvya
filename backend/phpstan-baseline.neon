@@ -27,17 +27,11 @@ parameters:
 		-
 			message: '#^Call to an undefined method Illuminate\\Contracts\\Process\\InvokedProcess\:\:stop\(\)\.$#'
 			identifier: method.notFound
-			count: 3
-			path: app/Modules/Reviews/Console/ReviewsWorkerCommand.php
+			count: 2
+			path: app/Modules/Repository/Console/AdminTasksWorkerCommand.php
 
 		-
 			message: '#^PHPDoc tag @param references unknown parameter\: \$q$#'
 			identifier: parameter.notFound
 			count: 1
 			path: app/Modules/Subscription/BillingAdminQueries.php
-
-		-
-			message: '#^Cannot access property \$value on string\.$#'
-			identifier: property.nonObject
-			count: 2
-			path: app/Modules/Support/Assistant/SupportActionsService.php

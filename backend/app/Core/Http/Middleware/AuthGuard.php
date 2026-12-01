@@ -146,7 +146,7 @@ class AuthGuard
                     throw Errors::forbidden('Você não tem acesso a esta área do painel.');
                 }
             }
-            // Área Operação (versões, servidor, funcionalidades, buscas judiciais, índices, Anthropic): só com a lista de
+            // Área Operação (versões, servidor, funcionalidades, buscas judiciais, índices, GitHub): só com a lista de
             // IPs do painel preenchida. A própria lista (Configurações › Segurança) continua editável para ser cadastrada.
             if ($explicit === ['OPERATIONS'] && ! self::operationsAllowed(is_array($security) ? $security : [])) {
                 throw Errors::forbidden(self::OPERATIONS_MESSAGE, 'OPERATIONS_IP_ALLOWLIST_REQUIRED');

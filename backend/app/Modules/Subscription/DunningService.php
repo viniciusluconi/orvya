@@ -107,7 +107,7 @@ class DunningService
         $today = B::todaySP();
         $result = ['reminders' => 0, 'notices' => 0, 'suspended' => 0, 'canceled' => 0, 'failed' => 0];
 
-        // Avisos preventivos foram centralizados no chat; esta régua mantém somente as medidas de inadimplência já contratadas.
+        // Avisos preventivos ficam com as mensagens automáticas do Atendimento; esta régua mantém somente as medidas de inadimplência já contratadas.
         $query = Subscription::admin()->whereIn('status', ['ACTIVE', 'PAST_DUE', 'SUSPENDED'])
             ->whereHas('tenant', static fn ($t) => $t->whereNull('deletedAt'))
             ->whereHas('invoices', static fn ($i) => $i->where('status', 'OVERDUE'));

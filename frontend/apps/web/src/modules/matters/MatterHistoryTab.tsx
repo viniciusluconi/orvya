@@ -27,8 +27,6 @@ import { cn } from '@orvya/ui/lib/utils';
 import { ACTIVITY_STATUS_LABEL, ACTIVITY_TYPE_LABEL, type MovementHearingSuggestion } from '@orvya/shared';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
-import { MovementExplainModal } from '@/modules/aiAnalysis/MovementExplainModal';
-import { useAiAnalysisEnabled } from '@/modules/aiAnalysis/api';
 import { dateTime } from '@/lib/format';
 import { usePerms } from '@/lib/auth';
 import { HearingSuggestionBadges } from '../alerts/HearingSuggestions';
@@ -214,18 +212,11 @@ function MovementActions({
   onCreateActivity?: (m: Movement, kind: MovementActivityKind) => void;
 }) {
   const perms = usePerms();
-  const ai = useAiAnalysisEnabled();
-  const [explaining, setExplaining] = useState(false);
   const kinds =
     onCreateActivity && !perms.readOnly
       ? (['DEADLINE', 'HEARING', 'TASK'] as const).filter((kind) => perms.canCreateActivity(kind))
       : [];
   const manage: MenuItem[] = [
-    {
-      label: 'Explicar ao cliente com IA',
-      onClick: () => setExplaining(true),
-      hidden: !ai || perms.readOnly,
-    },
     {
       label: 'Editar andamento',
       onClick: () => onEdit?.(movement),
@@ -263,7 +254,6 @@ function MovementActions({
         />
       )}
       {manage.length > 0 && <RowMenu label="Mais ações do andamento" items={manage} />}
-      {explaining && <MovementExplainModal movement={movement} onClose={() => setExplaining(false)} />}
     </div>
   );
 }

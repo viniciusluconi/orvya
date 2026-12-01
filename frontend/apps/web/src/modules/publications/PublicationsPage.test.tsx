@@ -1,10 +1,9 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { FeedbackProvider } from '@orvya/ui';
 import { api } from '@/lib/api';
-import { AuthCtx } from '@/lib/authContext';
 import PublicationsPage from './PublicationsPage';
 import type { Publication } from './types';
 
@@ -21,7 +20,6 @@ const item: Publication = {
   content: 'Intimação: manifeste-se a parte autora no prazo de 15 dias.', cnjNumber: null, cnjFormatted: null, status: 'RECEIVED',
   matterId: null, matter: null, matterSuggestion: null, treatedByName: null, treatedAt: null, activitiesCount: 0,
 };
-const analyzed: Publication = { ...item, id: 'p2', content: 'Segunda intimação, já analisada com IA.', hasAiAnalysis: true };
 
 function renderList(items: Publication[]) {
   vi.spyOn(api, 'get').mockImplementation((async (path: string) => {
@@ -37,11 +35,7 @@ function renderList(items: Publication[]) {
     ],
     { initialEntries: ['/app/publications?q=intima%C3%A7%C3%A3o'] },
   );
-  render(
-    <AuthCtx.Provider value={{ features: { aiAnalysis: true } } as never}>
-      <QueryClientProvider client={client}><FeedbackProvider><RouterProvider router={router} /></FeedbackProvider></QueryClientProvider>
-    </AuthCtx.Provider>,
-  );
+  render(<QueryClientProvider client={client}><FeedbackProvider><RouterProvider router={router} /></FeedbackProvider></QueryClientProvider>);
   return router;
 }
 const rowOf = async (text: string) => (await screen.findByText(text)).closest('li')!;
@@ -64,18 +58,4 @@ it('clicar na publicação abre a página dela com a aba e a busca da lista; a s
   expect(router.state.location.search).toBe('?status=RECEIVED&q=intima%C3%A7%C3%A3o');
   expect(router.state.location.state).toEqual({ fromList: true });
   expect(await screen.findByRole('heading', { name: 'Página da publicação' })).toBeTruthy();
-});
-
-it('os botões da IA levam à página: "Analisar com IA" pede a análise ao chegar, só daquela publicação; "Ver análise da IA" só abre', async () => {
-  const router = renderList([item, analyzed]);
-  const first = await rowOf(item.content);
-  expect(within(first).queryByRole('button', { name: 'Ver análise da IA' })).toBeNull();
-  fireEvent.click(within(await rowOf(analyzed.content)).getByRole('button', { name: 'Ver análise da IA' }));
-  await waitFor(() => expect(router.state.location.pathname).toBe('/app/publications/p2'));
-  expect(router.state.location.state).toEqual({ fromList: true });
-
-  await act(() => router.navigate(-1));
-  fireEvent.click(within(await rowOf(item.content)).getByRole('button', { name: 'Analisar com IA' }));
-  await waitFor(() => expect(router.state.location.pathname).toBe('/app/publications/p1'));
-  expect(router.state.location.state).toEqual({ fromList: true, runAi: 'p1' });
 });

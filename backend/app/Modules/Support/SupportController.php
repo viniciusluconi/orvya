@@ -8,17 +8,10 @@ use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\RequirePlatform;
 use App\Core\Http\Attributes\RequirePlatformAreas;
 use App\Core\Http\Controller;
-use App\Core\Services\AuditService;
 use App\Core\Services\RateLimitService;
 use App\Models\SupportConversation;
 use App\Models\SupportMessage;
 use App\Models\User;
-use App\Modules\Reviews\Ai\AnthropicService;
-use App\Modules\Reviews\Ai\OpenAiService;
-use App\Modules\Support\Assistant\AssistantSettings;
-use App\Modules\Support\Assistant\AssistantUsage;
-use App\Modules\Support\Reference\ProductReference;
-use App\Modules\Support\Site\SiteChatSettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -31,9 +24,7 @@ use Symfony\Component\HttpFoundation\Response;
  * (texto, emoji, arquivo e modelo aprovado), agenda e contatos, assumir, devolver e encerrar, e respostas rápidas.
  *
  * Área Clientes. Ler: `platform.read`. Responder, assumir, devolver, salvar contato, enviar modelo e editar respostas
- * rápidas: `platform.support.reply` (Super Admin e Suporte). Ajustes (também os do assistente de IA e os do chat do
- * site) e exclusão a pedido do titular: `platform.write`. O chat do site em si (o lado do visitante) fica em
- * `Site/SiteChatController`, pelas rotas com a chave do site.
+ * rápidas: `platform.support.reply` (Super Admin e Suporte). Ajustes e exclusão a pedido do titular: `platform.write`.
  */
 #[RequirePlatformAreas('CLIENTS')]
 class SupportController extends Controller
@@ -46,11 +37,6 @@ class SupportController extends Controller
         private SupportRetentionService $retention,
         private SupportChannels $channels,
         private RateLimitService $rate,
-        private AssistantSettings $assistant,
-        private AssistantUsage $usage,
-        private ProductReference $reference,
-        private AnthropicService $ai,
-        private AuditService $audit,
     ) {}
 
     private static function me(): User
@@ -84,7 +70,6 @@ class SupportController extends Controller
             'hours' => $this->settings->hours(),
             // Nova conversa e envio dependem do canal: a tela explica quando o WhatsApp não está pronto.
             'channel' => ['ready' => $whatsapp?->ready() ?? false, 'reason' => $whatsapp ? $whatsapp->unavailableReason() : 'Conecte o WhatsApp em Atendimento › WhatsApp.'],
-            'assistant' => $this->assistant->status(),
             // Mensagens automáticas: o botão da lista mostra se estão ligadas (uma API anterior não envia a chave).
             'outreach' => ['enabled' => $outreach->enabled(), 'active' => $outreach->active()],
         ];
@@ -285,83 +270,23 @@ class SupportController extends Controller
         return ['replies' => $this->settings->saveQuickReplies($input['replies'], Ctx::userId())];
     }
 
-    /**
-     * Ajustes: horário da equipe em texto, retenção e chat do site (ligado, agenda, IA no site, se está no horário agora
-     * e se o assistente de IA está ativo, que a IA no site também exige).
-     */
+    /** Ajustes: horário da equipe em texto e retenção. */
     #[RequirePlatform('platform.read')]
     public function settingsView()
     {
-        $site = app(SiteChatSettings::class);
-
-        return [
-            'hours' => $this->settings->hours(), 'defaultHours' => SupportSettings::DEFAULT_HOURS, 'retentionDays' => $this->settings->retentionDays(), 'supportEmail' => SupportSettings::SUPPORT_EMAIL,
-            'siteChat' => $site->get() + ['online' => $site->online(), 'assistantActive' => $this->assistant->active()],
-        ];
+        return ['hours' => $this->settings->hours(), 'defaultHours' => SupportSettings::DEFAULT_HOURS, 'retentionDays' => $this->settings->retentionDays(), 'supportEmail' => SupportSettings::SUPPORT_EMAIL];
     }
 
-    /** Salva o que veio: o horário em texto (vazio volta ao padrão) e o chat do site (com auditoria). */
+    /** Salva o horário da equipe em texto (vazio volta ao padrão). */
     #[RequirePlatform('platform.write')]
     public function saveSettings()
     {
         $input = $this->body(Schemas::settings());
-        // O chat do site primeiro: o horário que não fecha recusa tudo, sem salvar só metade.
-        if (isset($input['siteChat'])) {
-            $saved = app(SiteChatSettings::class)->save($input['siteChat'], Ctx::userId());
-            if ($saved['before'] !== $saved['after']) {
-                $this->audit->log(['action' => 'support.siteChat.update', 'entity' => 'GlobalSetting', 'entityId' => SiteChatSettings::KEY, 'tenantId' => null, 'before' => $saved['before'], 'after' => $saved['after']]);
-            }
-        }
         if (array_key_exists('hours', $input)) {
             $this->settings->saveHours($input['hours'], Ctx::userId());
         }
 
         return $this->settingsView();
-    }
-
-    /** Painel do assistente de IA: ajustes, situação, números e custos dos últimos 30 dias e a referência do produto. */
-    #[RequirePlatform('platform.read')]
-    public function assistantView()
-    {
-        return $this->assistantPayload();
-    }
-
-    /** Liga ou desliga o assistente e muda modelo, esforço, teto diário e as orientações da equipe (com auditoria). */
-    #[RequirePlatform('platform.write')]
-    public function saveAssistant()
-    {
-        $input = $this->body(Schemas::assistant());
-        $saved = $this->assistant->save($input, Ctx::userId());
-        $view = static fn (array $s) => ['instructions' => mb_strimwidth((string) $s['instructions'], 0, 300, '…')] + $s;
-        $this->audit->log(['action' => 'support.assistant.update', 'entity' => 'GlobalSetting', 'entityId' => AssistantSettings::SETTING, 'tenantId' => null, 'before' => $view($saved['before']), 'after' => $view($saved['after'])]);
-
-        return $this->assistantPayload();
-    }
-
-    /** @return array<string, mixed> */
-    private function assistantPayload(): array
-    {
-        $efforts = AssistantSettings::EFFORTS;
-        $list = static fn (string $provider) => array_map(static fn (string $id, array $m) => ['id' => $id, 'label' => $m['label'], 'efforts' => $m['efforts']], array_keys(AssistantSettings::models($provider)), AssistantSettings::models($provider));
-
-        return [
-            'settings' => $this->assistant->get(),
-            'status' => $this->assistant->status(),
-            'stats' => $this->usage->stats(),
-            'reference' => $this->reference->status(),
-            'integrationModel' => $this->ai->model(),
-            'models' => $list('anthropic'),
-            // Cada provedor com os modelos dele e o padrão (sempre pela chave de API).
-            'providers' => [
-                ['id' => 'anthropic', 'label' => 'Anthropic', 'integration' => 'anthropic', 'defaultModel' => $this->ai->model(), 'models' => $list('anthropic')],
-                ['id' => 'openai', 'label' => 'OpenAI', 'integration' => 'openai', 'defaultModel' => OpenAiService::DEFAULT_MODEL, 'models' => $list('openai')],
-            ],
-            'efforts' => array_map(static fn (string $id) => ['id' => $id, 'label' => $efforts[$id]], array_keys($efforts)),
-            'defaults' => ['effort' => AssistantSettings::DEFAULT_EFFORT, 'dailyBudgetUsd' => AssistantSettings::DEFAULT_BUDGET_USD],
-            'maxInstructions' => AssistantSettings::MAX_INSTRUCTIONS,
-            'pricesCheckedAt' => AssistantUsage::PRICES_CHECKED_AT,
-            'openaiPricesCheckedAt' => AssistantUsage::OPENAI_PRICES_CHECKED_AT,
-        ];
     }
 
     private function lastSeq(SupportConversation $c): ?string

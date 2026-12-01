@@ -6,14 +6,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import { Link, useNavigate } from 'react-router-dom';
 import { PUBLICATION_STATUS_LABEL } from '@orvya/shared';
-import { AiButton, Icon, Badge, BulkBar, Checkbox, Banner, Button, EmptyState, FilterButton, FilterChips, IconButton, PageHeader, Pagination, Skeleton, Tabs, Toolbar, useConfirm, useToast, type FilterGroup } from '@orvya/ui';
+import { Icon, Badge, BulkBar, Checkbox, Banner, Button, EmptyState, FilterButton, FilterChips, IconButton, PageHeader, Pagination, Skeleton, Tabs, Toolbar, useConfirm, useToast, type FilterGroup } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import { collectCursorResults } from '@/lib/bulkSelection';
 import { useAllResultsSelection } from '@/lib/useAllResultsSelection';
 import { useMe, usePerms } from '@/lib/auth';
 import { date, dateTime } from '@/lib/format';
-import { useAiAnalysisEnabled } from '@/modules/aiAnalysis/api';
 import { BulkPublicationActivities } from './BulkPublicationActivities';
 import { ImportModal } from './ImportModal';
 import { publicationText } from './publicationText';
@@ -39,7 +38,7 @@ const PERIODS = [
 ];
 /** Período no botão único de filtros; "Todo o período" é a opção que limpa o grupo. */
 const PERIOD_GROUPS: FilterGroup[] = [{ key: 'period', title: 'Período', options: PERIODS.map((p) => (p.value === 'all' ? { ...p, value: '' } : p)) }];
-/** Na linha da lista, o que tem ação própria e não abre a página da publicação (a análise com IA inclusive). */
+/** Na linha da lista, o que tem ação própria e não abre a página da publicação. */
 const ROW_CONTROLS = 'a, button, input, select, textarea, label, [role="button"], [role="checkbox"], [role="menuitem"]';
 
 /** Publicações — tratamento (doc 01 §3.11): Recebidas → Concluídas | Dispensadas; as que não são do escritório saem do app. */
@@ -53,8 +52,6 @@ export default function PublicationsPage() {
   const [status, setStatus] = useUrlState<Status>('status', 'RECEIVED', (value): value is Status => ['RECEIVED', 'ASSIGNED', 'REJECTED'].includes(value));
   const [term, setTerm] = useUrlState('q', '');
   const [period, setPeriod] = useUrlState('period', 'all', (value): value is string => PERIODS.some(period => period.value === value));
-  // Sugestões da análise com IA levadas ao formulário de atividades (só quando ele é aberto pela análise).
-  const aiEnabled = useAiAnalysisEnabled();
   const [importing, setImporting] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
@@ -249,7 +246,6 @@ export default function PublicationsPage() {
                 <PublicationListItem
                   key={p.id}
                   p={p}
-                  readOnly={perms.readOnly}
                   selection={
                     selectable
                       ? {
@@ -259,9 +255,8 @@ export default function PublicationsPage() {
                         }
                       : undefined
                   }
-                  ai={aiEnabled}
                   href={publicationHref(p.id)}
-                  onOpen={(runAi) => navigate(publicationHref(p.id), { state: runAi ? { fromList: true, runAi: p.id } : { fromList: true } })}
+                  onOpen={() => navigate(publicationHref(p.id), { state: { fromList: true } })}
                 />
               ))}
               </ul>
@@ -287,29 +282,23 @@ export default function PublicationsPage() {
 
 function PublicationListItem({
   p,
-  readOnly,
   selection,
-  ai = false,
   href,
   onOpen,
 }: {
   p: Publication;
-  readOnly: boolean;
   selection?: { checked: boolean; disabled: boolean; onChange: (checked: boolean) => void };
-  /** Análise com IA ligada para o escritório (`features.aiAnalysis`). */
-  ai?: boolean;
   /** Página da publicação, com a aba, a busca e o período da lista para a navegação entre publicações. */
   href: string;
-  /** Abre a página da publicação; `runAi` pede a análise com IA ao chegar (o carregamento aparece no lugar do bloco). */
-  onOpen: (runAi?: boolean) => void;
+  /** Abre a página da publicação. */
+  onOpen: () => void;
 }) {
   const content = useMemo(() => publicationText(p.content), [p.content]);
   const processNumber = p.cnjFormatted || p.cnjNumber;
   const matter = p.matter ?? p.matterSuggestion;
   const long = content.length > 420;
-  // Clicar na linha abre a página da publicação. Ficam de fora os controles e links (cada um com a sua ação), a análise
-  // com IA, os menus e diálogos abertos pela linha (em portal, fora do elemento) e o clique que só
-  // terminou de selecionar um trecho para copiar. O teclado usa o link "Abrir publicação".
+  // Clicar na linha abre a página da publicação. Ficam de fora os controles e links (cada um com a sua ação), os menus
+  // e diálogos abertos pela linha (em portal, fora do elemento) e o clique que só terminou de selecionar um trecho para copiar. O teclado usa o link "Abrir publicação".
   const openFromRow = (event: MouseEvent<HTMLLIElement>) => {
     const target = event.target as Element;
     if (!event.currentTarget.contains(target) || target.closest(ROW_CONTROLS)) return;
@@ -345,14 +334,8 @@ function PublicationListItem({
             {/* As recebidas não levam selo de situação; concluídas e dispensadas, sim. */}
             {p.status !== 'RECEIVED' && <Badge tone={p.status === 'ASSIGNED' ? 'success' : 'neutral'}>{PUBLICATION_STATUS_LABEL[p.status]}</Badge>}
           </div>
-          {/* À direita: a IA e abrir a página (secundário). As duas levam à página da publicação, onde a análise aparece:
-              já analisada, "Ver análise da IA" (fundo da IA, para diferenciar); sem análise, "Analisar com IA" pede ao chegar. */}
+          {/* À direita: abrir a página (secundário). */}
           <div className="ml-auto flex flex-none items-center gap-2">
-            {ai && (p.hasAiAnalysis ? (
-              <AiButton filled onClick={() => onOpen()}>Ver análise da IA</AiButton>
-            ) : (
-              <AiButton disabled={readOnly} onClick={() => onOpen(true)}>Analisar com IA</AiButton>
-            ))}
             {/* "Abrir" fica sempre visível, mesmo com a linha inteira clicável. */}
             <Button asChild variant="outline" size="xs">
               <Link to={href} state={{ fromList: true }} aria-label="Abrir publicação">Abrir</Link>

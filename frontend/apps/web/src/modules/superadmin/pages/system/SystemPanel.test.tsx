@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FeedbackProvider } from '@orvya/ui';
 import { api } from '@/lib/api';
 import { ReleaseHistory, SystemCard, SystemPanel } from './SystemPanel';
-import { GitOperations } from '../reviews/git';
+import { GitOperations } from '../repository/git';
 import type { GitHubConfig } from '../integrations/types';
 import type { SystemPanelData } from './types';
 
@@ -25,7 +25,6 @@ const PANEL: SystemPanelData = {
   releases: [{ id: 'r1', version: '1.0.2', previousVersion: '1.0.1', notes: 'Ajuste no login', status: 'SUCCESS', statusLabel: 'Concluída', log: '==> ok', requestedBy: 'Ana', createdAt: '2026-11-10T10:00:00.000Z', startedAt: null, finishedAt: null }],
   active: null,
   releaseNotes: null,
-  ai: { usable: false, model: 'Claude' },
   executor: { available: false },
   github: { enabled: true, configured: false },
 };
@@ -76,19 +75,21 @@ describe('commit, envio e pull do GitHub', () => {
     wrap(<GitOperations config={config({ executor: { available: false }, repository: null })} />);
     expect((screen.getByRole('button', { name: 'Criar commit' }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole('button', { name: 'Enviar ao GitHub' }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText(/executor de revisões não está em execução/)).toBeTruthy();
+    expect(screen.getByText(/executor do repositório não está em execução/)).toBeTruthy();
   });
 
-  it('com alterações pendentes, o commit fica disponível e o envio espera o commit', async () => {
+  it('com alterações pendentes, o commit pede a mensagem e o envio espera o commit', async () => {
     const post = vi.spyOn(api, 'post').mockResolvedValue({ id: 't1', kind: 'git.commit', status: 'QUEUED', result: null, error: null, createdAt: '', finishedAt: null } as never);
     vi.spyOn(api, 'get').mockResolvedValue({ id: 't1', kind: 'git.commit', status: 'QUEUED', result: null, error: null, createdAt: '', finishedAt: null } as never);
     wrap(<GitOperations config={config()} summary />);
     expect(screen.getByText('2 alteração(ões) sem commit')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Enviar ao GitHub' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Criar commit' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Mensagem do commit'), { target: { value: '  Ajusta o total  ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Criar commit' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Criar commit' }));
-    await waitFor(() => expect(post).toHaveBeenCalledWith('/superadmin/integrations/github/tasks', { kind: 'git.commit', message: undefined, useAi: true }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/superadmin/integrations/github/tasks', { kind: 'git.commit', message: 'Ajusta o total' }));
   });
 
   it('"Trazer do GitHub" só aparece com a opção de pull e espera o commit das alterações pendentes', () => {

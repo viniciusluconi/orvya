@@ -71,7 +71,7 @@ class AccountDeletionPrivacyTest extends TestCase
             'userId' => $user->id, 'userLink' => $link,
         ]);
         $conversation = SupportConversation::admin()->create([
-            'channel' => 'SITE', 'channelKey' => 'privacy-test:'.self::uid(), 'contactId' => $contact->id,
+            'channel' => 'WHATSAPP', 'channelKey' => 'privacy-test:'.self::uid(), 'contactId' => $contact->id,
         ]);
         $message = SupportMessage::admin()->create([
             'conversationId' => $conversation->id, 'direction' => 'IN', 'author' => 'CONTACT',
@@ -188,19 +188,18 @@ class AccountDeletionPrivacyTest extends TestCase
     public function test_suporte_confirmado_sai_so_apos_commit_e_nao_apaga_coincidencias_de_telefone(): void
     {
         $t = $this->transferredAccount();
-        $app = $this->support($t['user'], 'APP');
         $verified = $this->support($t['user'], 'VERIFIED');
         $phoneMatch = $this->support($t['user'], 'PHONE_MATCH');
-        $other = $this->support($t['successor'], 'APP');
+        $other = $this->support($t['successor'], 'VERIFIED');
 
-        Db::adminTx(function () use ($t, $app, $verified): void {
+        Db::adminTx(function () use ($t, $verified): void {
             $user = User::admin()->where('id', $t['user']->id)->lockForUpdate()->firstOrFail();
             UserDeletion::deleteWithinTransaction($user, app(AuditService::class), 'user.self_delete');
-            $this->assertNotNull(SupportContact::admin()->find($app['contact']->id));
+            $this->assertNotNull(SupportContact::admin()->find($verified['contact']->id));
             $this->assertNotNull(SupportMessage::admin()->find($verified['message']->id));
         });
 
-        foreach ([$app, $verified] as $removed) {
+        foreach ([$verified] as $removed) {
             $this->assertNull(SupportContact::admin()->find($removed['contact']->id));
             $this->assertNull(SupportConversation::admin()->find($removed['conversation']->id));
             $this->assertNull(SupportMessage::admin()->find($removed['message']->id));
@@ -214,7 +213,7 @@ class AccountDeletionPrivacyTest extends TestCase
     public function test_rollback_preserva_origem_conversoes_e_nao_executa_limpeza_de_suporte(): void
     {
         $t = $this->transferredAccount();
-        $support = $this->support($t['user'], 'APP');
+        $support = $this->support($t['user'], 'VERIFIED');
         $conversion = $this->conversion($t['tenant']->id, 'GOOGLE_ADS');
         $retention = Mockery::mock(SupportRetentionService::class);
         $retention->shouldNotReceive('deleteContact');
@@ -244,7 +243,7 @@ class AccountDeletionPrivacyTest extends TestCase
     public function test_falha_no_suporte_apos_commit_nao_finge_reverter_a_conta(): void
     {
         $t = $this->transferredAccount();
-        $support = $this->support($t['user'], 'APP');
+        $support = $this->support($t['user'], 'VERIFIED');
         $retention = Mockery::mock(SupportRetentionService::class);
         $retention->shouldReceive('deleteContact')->once()->with($support['contact']->id, 'Exclusão da conta vinculada.')
             ->andThrow(new RuntimeException('falha de teste'));

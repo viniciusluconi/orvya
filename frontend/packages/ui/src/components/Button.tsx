@@ -107,35 +107,3 @@ export const DragHandle = forwardRef<HTMLButtonElement, Omit<ButtonProps, 'child
     </Button>
   );
 });
-
-/**
- * Botão das ações de IA ("Analisar com IA" e afins): sem fundo, com borda, texto e ícone `sparkles` na cor da IA (o
- * ícone no degradê da IA). O hover dá um fundo violeta bem claro. `data-ai-button` libera o ícone junto do texto, que
- * o global.css esconde nos demais botões com texto. `filled`: fundo no degradê da IA, texto e ícone brancos, para
- * destacar a ação que já tem resultado ("Ver análise da IA"). Mesma altura, tipografia e padding dos botões com
- * fundo, para alinhar ao lado deles; o ícone vai junto do texto (o `Button` só desenha `icon` sem texto).
- */
-export const AiButton = forwardRef<HTMLButtonElement, Omit<ButtonProps, 'variant' | 'icon'> & { filled?: boolean }>(function AiButton(
-  { children, className, loading, filled = false, size = 'sm', ...props }, ref,
-) {
-  return (
-    <Button
-      ref={ref}
-      variant="outline"
-      size={size}
-      loading={loading}
-      data-ai-button=""
-      className={cn(
-        'gap-1.5',
-        filled
-          ? 'border-0 bg-linear-to-r from-ai-violet to-ai-blue text-[color:var(--identity-primary-foreground)] transition-opacity hover:text-[color:var(--identity-primary-foreground)] hover:opacity-85'
-          : 'border-ai-violet/50 bg-transparent text-ai-violet hover:bg-ai-violet/10 aria-expanded:bg-ai-violet/10',
-        className,
-      )}
-      {...props}
-    >
-      {!loading && <Icon name="sparkles" gradient={filled ? undefined : 'ai'} aria-hidden />}
-      {children}
-    </Button>
-  );
-});

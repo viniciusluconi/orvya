@@ -18,7 +18,7 @@ pedem a equipe (`GET /superadmin/support/conversations/counts`, a cada 30 s com 
 | Planos | `/superadmin/plans?tab=plans\|functions\|coupons\|addons` | Cobrança |
 | Cobranças | `/superadmin/billing?tab=invoices\|subscriptions\|dunning\|reconciliation\|rules\|results` | Cobrança |
 | Integrações | `/superadmin/integrations`, `/superadmin/integrations/:chave` | Plataforma ou Operação, por integração |
-| Revisões por IA | `/superadmin/reviews?tab=targets\|history\|repository` | Operação |
+| Repositório | `/superadmin/repository` (com `features.gitPanel`, só em desenvolvimento) | Operação |
 | Equipe Superadmin | `/superadmin/team` | acesso total para gerenciar |
 | Atividades | `/superadmin/activity` | Plataforma |
 | Configurações | `/superadmin/settings?tab=general\|communication\|security\|maintenance\|server` | conforme a seção |
@@ -72,25 +72,18 @@ abas Cadastro, Membros, Plano e limites, Assinatura e faturas, Contas de cobran�
 - **Atendimento:** o suporte do Orvya pelo WhatsApp da plataforma: lista de conversas e conversa aberta, atualizadas
   por consulta (10 s e 4 s), resposta da equipe (texto, emojis, arquivos, respostas rápidas e modelos aprovados fora
   da janela de 24 h), assumir, devolver e encerrar com o pedido de nota, nova conversa pela agenda, ajustes (horário
-  da equipe) e exclusão a pedido do titular. No menu **Opções do atendimento**, **Configurar WhatsApp** reúne as credenciais, o número, o webhook e os modelos (área Plataforma). **Assistente de IA** mostra a situação do
-  assistente (ligado, não pronto, pausado até amanhã ou desligado) e abre a gaveta com os ajustes (ligar, modelo,
-  esforço, teto diário e orientações da equipe; `platform.write`), o que falta para ficar pronto, os números e os
-  custos dos últimos 30 dias e a referência do produto. Detalhes em [atendimento pelo WhatsApp](atendimento-whatsapp.md). O
+  da equipe) e exclusão a pedido do titular. No menu **Opções do atendimento**, **Configurar WhatsApp** reúne as credenciais, o número, o webhook e os modelos (área Plataforma), e **Mensagens
+  automáticas** abre as jornadas pelo WhatsApp. O assistente de IA do atendimento saiu em 01/12/2026. Detalhes em [atendimento pelo WhatsApp](atendimento-whatsapp.md). O
   preset Suporte da Equipe Superadmin responde no Atendimento (`platform.support.reply`), sem outras escritas.
-- **Revisões por IA:** revisão por IA de cada módulo, das integrações e do design system (ver
-  [revisões](revisoes/README.md)). Aba **Alvos**: os alvos divididos pela função (design system, módulos e integrações),
-  cada seção com o que pede ação primeiro (não íntegro ou erro, em andamento, sem revisão concluída e íntegros),
-  filtros de situação e de tipo com a contagem de cada opção, busca por nome ou escopo e, em cada linha, **Revisar** (o
-  modal escolhe a IA, ChatGPT, Codex CLI, Anthropic ou Claude Code, o modelo e a força do raciocínio) e **Relatório**. Aba **Histórico**: todas as revisões, com filtros de situação e alvo. Aba **Repositório**: as
-  alterações que as revisões deixaram no código local, com o estado do repositório (leitura para toda a área Operação),
-  a conexão com o GitHub, o commit e o envio (só com escrita). Acima das abas, os pré-requisitos
-  que faltam e a revisão em andamento, com o atalho para acompanhar o relatório ao vivo.
+- **Repositório:** as alterações no código local, com o estado do repositório (leitura para toda a área Operação), a
+  conexão com o GitHub, o commit e o envio (só com escrita); ver [repositório](repositorio.md). As revisões por IA, que
+  ficavam nesta área, saíram em 01/12/2026.
 - **Integrações:** visão geral com a situação, a fonte efetiva da configuração (servidor, painel, simulado), o último
   teste e as ações (testar, ligar e desligar quando a integração permite); a configuração fica no detalhe de cada uma.
   Itens: Asaas da plataforma, cobranças dos escritórios (Asaas e Efí, cada escritório com as próprias credenciais), e-mail
   (com a caixa de saída), armazenamento S3, Login com Google, buscas judiciais (JUS.BR, DataJud, DJEN, lista diária,
-  conectores e CAPTCHA, com o relatório de cobertura por último), índices de cálculo, Anthropic e OpenAI (abas Assinatura do ChatGPT, pelo Codex CLI com o
-  código de dispositivo, e Chave de API; nasce desligada; detalhes em [revisões](revisoes/README.md#integração-openai-integrações--openai)). A precedência de configuração de cada integração não mudou (por exemplo,
+  conectores e CAPTCHA, com o relatório de cobertura por último) e índices de cálculo. A Anthropic e a OpenAI saíram
+  com a remoção da IA (01/12/2026). A precedência de configuração de cada integração não mudou (por exemplo,
   `ASAAS_API_KEY`, `SMTP_HOST` e `GOOGLE_CLIENT_ID` no servidor continuam valendo sobre o painel), e o cartão de cada
   integração indica quando a configuração vem do servidor. **Padrão das telas (12/11/2026):** a situação fica só no
   cabeçalho da página; abaixo, cartões com os dados em linhas com divisória e as ações no rodapé — "Configuração" em
@@ -119,12 +112,10 @@ abas Cadastro, Membros, Plano e limites, Assinatura e faturas, Contas de cobran�
 | `GET /superadmin/billing/summary` | Cobrança, `platform.read` |
 | `GET /superadmin/integrations/overview` | Plataforma ou Operação (itens filtrados pela área) |
 | `PUT /superadmin/integrations/google/enabled` | Plataforma, `platform.write` |
-| `GET/POST /superadmin/reviews`, `GET /superadmin/reviews/catalog`, `GET /superadmin/reviews/{id}`, `GET …/{id}/diff`, `POST …/{id}/cancel` | Operação; iniciar e cancelar exigem `platform.ops.write` |
-| `GET/PUT/DELETE /superadmin/integrations/anthropic`, `PUT …/enabled`, `POST …/test` | Operação; alterar exige `platform.ops.write` |
+| `GET/PUT/DELETE /superadmin/integrations/github`, `PUT …/enabled`, `POST …/test`, `POST …/tasks`, `GET …/tasks/{id}` (só com o Git pelo painel ligado) | Operação; alterar exige `platform.ops.write` |
 | `GET /superadmin/support/…` (conversas, contadores, conversa, arquivos, modelos, agenda, respostas rápidas, ajustes) | Clientes, `platform.read` |
 | `POST/PUT /superadmin/support/…` (abrir, mensagem, arquivo, modelo, assumir, devolver, encerrar, digitando, contato, respostas rápidas) | Clientes, `platform.support.reply` |
-| `GET /superadmin/support/assistant` | Clientes, `platform.read` |
-| `PUT /superadmin/support/settings`, `PUT /superadmin/support/assistant`, `DELETE /superadmin/support/contacts/{id}` | Clientes, `platform.write` |
+| `PUT /superadmin/support/settings`, `DELETE /superadmin/support/contacts/{id}` | Clientes, `platform.write` |
 | `GET/PUT/DELETE /superadmin/integrations/whatsapp`, `…/overview`, `…/templates`, `PUT …/enabled`, `POST …/test`, `…/verify-token`, `…/refresh`, `…/webhook`, `…/numbers/{id}/use\|register`, `…/templates…` | Plataforma; alterar exige `platform.write` |
 | `GET/PUT/DELETE /superadmin/integrations/github`, `PUT …/enabled`, `POST …/test`, `POST/GET …/github/tasks` | Operação; commit, envio e pull exigem `platform.ops.write` |
 | `GET /superadmin/system`, `GET …/system/resources`, `GET …/system/releases/status`, `GET …/system/releases/notes/{id}`, `GET …/system/vps` | Operação, `platform.ops.read` |
@@ -153,13 +144,13 @@ Filtros novos em `GET /superadmin/tenants`: `deleted=only`, `ids` (exportação 
 - **Últimos erros:** os contêineres registram o log na saída padrão (`LOG_STACK=stderr,recent`); o canal `recent` copia
   os erros (nível error ou acima) para uma lista de 200 itens no Redis, compartilhada pela API, filas e agendador — só a
   mensagem (até 300 caracteres) e o tipo da exceção.
-- **Commit e envio ao GitHub** ficam sempre visíveis para quem tem escrita na área Operação (Revisões por IA › Repositório e a
+- **Commit e envio ao GitHub** ficam sempre visíveis para quem tem escrita na área Operação (Repositório e a
   troca de versão). O estado do repositório é lido automaticamente ao abrir quando está desatualizado; sem o executor
-  de revisões (`docker compose --profile review up -d`), com o GitHub desligado ou sem token, os botões ficam
+  do repositório (`docker compose --profile review up -d`), com o GitHub desligado ou sem token, os botões ficam
   desligados com o motivo ao lado.
 - **Trazer do GitHub** (tarefa `git.pull` do executor), só na troca de versão: busca o GitHub e integra na pasta da
-  instalação os commits novos da branch atual, por merge (avanço direto quando não há commits locais; conflitos
-  resolvidos pela IA e validados, como no envio; sem solução segura, o merge é desfeito). Nunca envia nada, nunca usa
+  instalação os commits novos da branch atual, por merge (avanço direto quando não há commits locais; com conflito, o
+  merge é desfeito e a resolução fica manual, como no envio). Nunca envia nada, nunca usa
   força nem rebase e é recusado com alterações sem commit. Com o GitHub à frente, a gaveta avisa que esses commits
   ficam fora da versão. Depois do pull, confira dependências e migrations antes de publicar.
 - A seleção de banco (`DatabaseControl::loadSelection`, chamada em `bootstrap/app.php`) e as barreiras de manutenção
@@ -183,19 +174,16 @@ assinaturas comerciais. Ver [descontinuados](descontinuados.md).
 
 Backend (`backend/tests/Feature`): `SuperadminTest`, `SuperadminAccessTest`, `SuperadminOperationsTest`,
 `SuperadminPanelTest` (indicadores, lotes, equipe, cobranças, funcionalidades e integrações), `SuperadminSystemTest`
-(uso do servidor, ações, últimos erros, troca de versão com o agente, VPS, publicação e notas de versão), `SubscriptionAdminTest` e
-`Reviews/*` (área de trabalho, agente, servidor MCP e Claude Code, API das revisões, Anthropic e GitHub, operações de
-Git com repositório real em pastas temporárias), `SupportChatTest` e `WhatsAppIntegrationTest` (Atendimento e
-Atendimento › WhatsApp, com a Meta simulada em `WhatsAppMetaFake`), `SupportAssistantTest` e `SupportAssistantInviteTest`
-(assistente de IA, com o modelo roteirizado e a Anthropic sem rede). Frontend (`frontend/apps/web/src/modules/superadmin`): testes das
-telas (entre eles `pages/reviews/ReviewsPage.test.tsx`, com a divisão dos alvos, os filtros, a revisão em andamento,
-os pré-requisitos e o repositório, e `pages/billing/BillingPage.test.tsx`, com a aba Regras), das rotas e dos
-redirecionamentos (`routes.test.tsx`), da troca de versão (`pages/system/ReleaseDrawer.test.tsx`: publicação com notas opcionais), do Atendimento (`pages/support/SupportPage.test.tsx` e `AssistantDrawer.test.tsx`) e do WhatsApp
+(uso do servidor, ações, últimos erros, troca de versão com o agente, VPS, publicação e notas de versão), `SubscriptionAdminTest`,
+`Repository/GitTasksTest` (operações de Git com repositório real em pastas temporárias) e `WhatsAppIntegrationTest`
+(Atendimento › WhatsApp, com a Meta simulada em `WhatsAppMetaFake`). Frontend (`frontend/apps/web/src/modules/superadmin`): testes das
+telas (entre eles `pages/billing/BillingPage.test.tsx`, com a aba Regras), das rotas e dos
+redirecionamentos (`routes.test.tsx`), da troca de versão (`pages/system/ReleaseDrawer.test.tsx`: publicação com notas opcionais), do Atendimento (`pages/support/SupportPage.test.tsx`) e do WhatsApp
 (`pages/integrations/whatsapp/WhatsAppPanel.test.tsx`), do menu (`src/layouts/superAdminNav.test.ts` e `SuperAdminShell.test.tsx`), das listagens montadas com `Table`/`Pagination`/`SearchBox`/`BulkBar` e `useListParams`
 (`kit/listing.test.tsx`), das abas com `useUrlTab` (`kit/tabs.test.tsx`) e, em `src/components/formModal.test.tsx`, da
 gaveta e do `FormModal`.
 Ponta a ponta (`tests/e2e/tests`): `40-superadmin-panel` (menu, listas com busca,
 filtros, paginação e ordenação, gavetas, abas na URL, redirecionamentos das URLs antigas, permissões por área,
-impersonação e revisões; é o que o CI roda), `35-superadmin-review` (perfis e bloqueios reais), `30-superadmin` e
+impersonação e repositório; é o que o CI roda), `35-superadmin-review` (perfis e bloqueios reais), `30-superadmin` e
 `30-billing` (fluxos completos; dependem da caixa do Mailpit pela própria instalação, que o modo HMR não expõe),
 `08-ui-audit` (todas as páginas em 1366, 768 e 390px) e `09-ux-integrity`.

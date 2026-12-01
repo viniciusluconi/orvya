@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Core\Services\RateLimitService;
 use App\Core\Services\SettingsService;
 use App\Models\SiteHitDaily;
-use App\Modules\Support\SupportSettings;
 use Tests\TestCase;
 
 /**
@@ -88,7 +87,7 @@ class PublicSiteApiTest extends TestCase
         $this->assertSame([], $res->headers->getCookies(), 'resposta em cache público não leva cookie');
 
         $body = $res->json();
-        $this->assertSame(['version', 'generatedAt', 'brand', 'links', 'plans', 'tools', 'chat'], array_keys($body));
+        $this->assertSame(['version', 'generatedAt', 'brand', 'links', 'plans', 'tools'], array_keys($body));
         $this->assertSame(1, $body['version']);
         $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/', $body['generatedAt']);
         $this->assertSame([
@@ -111,8 +110,6 @@ class PublicSiteApiTest extends TestCase
             'privacy' => $site.'/privacidade',
         ], $body['links']);
         $this->assertSame(['oabPreview' => false], $body['tools']);
-        // Chat do site: desligado por padrão, com o horário da equipe em texto (o resto dele está em SupportSiteChatTest).
-        $this->assertSame(['enabled' => false, 'hours' => app(SupportSettings::class)->hours(), 'assistant' => false], $body['chat']);
 
         // O mesmo catálogo de GET /plans.
         $plans = AcessoAgent::guest($this)->get('/plans')->assertOk()->json();

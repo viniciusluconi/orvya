@@ -48,12 +48,6 @@ class SupportSettings
         return $text;
     }
 
-    /** Assistente de IA ligado, pronto e dentro do teto do dia (sem ele, a mensagem comum vai para a equipe). */
-    public function assistantActive(): bool
-    {
-        return app(Assistant\AssistantSettings::class)->active();
-    }
-
     /** Dias que as conversas e os arquivos ficam guardados depois da última mensagem. */
     public function retentionDays(): int
     {

@@ -27,11 +27,10 @@
 @layer utilities {
   /*
    * Botões com texto (tamanhos xs, sm e lg) não levam ícone: só os botões só de ícone (icon-*) mostram o glifo. Ficam as
-   * setas de menu e de direção (angle-*), indicadores de ordenação e de carregamento (spinner-third). Exceção: o botão
-   * da IA (`AiButton`, `data-ai-button`), que leva o ícone da IA junto do texto, e os nomes de arquivo das listas de
-   * anexos (`data-file-link`), com o ícone do tipo do arquivo (desde 29/11/2026).
+   * setas de menu e de direção (angle-*), indicadores de ordenação e de carregamento (spinner-third). Exceção: os nomes
+   * de arquivo das listas de anexos (`data-file-link`), com o ícone do tipo do arquivo (desde 29/11/2026).
    */
-  [data-slot='button']:is([data-size='xs'], [data-size='sm'], [data-size='lg']):not([data-table-sort], [data-ai-button], [data-file-link]) > .app-icon:not([data-symbol^='angle-'], [data-symbol='spinner-third']) {
+  [data-slot='button']:is([data-size='xs'], [data-size='sm'], [data-size='lg']):not([data-table-sort], [data-file-link]) > .app-icon:not([data-symbol^='angle-'], [data-symbol='spinner-third']) {
     display: none;
   }
   /* Setas de listas: 18 px nos controles de 38 px e 16 px nos controles xs; para baixo fechadas e para cima abertas. O

@@ -52,9 +52,6 @@ class OutreachService
 
     public const JOB_WELCOME = 'support.outreach.welcome';
 
-    /** O assistente recebe o aviso automático dos últimos dias como contexto. */
-    public const RECENT_DAYS = 7;
-
     /** A resposta conta para o aviso até este prazo depois do envio. */
     public const REPLY_HOURS = 72;
 
@@ -744,7 +741,7 @@ class OutreachService
     }
 
     /**
-     * A pessoa pediu para parar (PARAR, o botão de parar, a IA ou a equipe): grava a recusa do número.
+     * A pessoa pediu para parar (PARAR, o botão de parar ou a equipe): grava a recusa do número.
      *
      * @return list<string> finalidades que mudaram
      */
@@ -753,18 +750,6 @@ class OutreachService
         $phone = $c->contact()->first()?->phone;
 
         return $phone ? $this->consent->optOut($phone, $marketingOnly ? ['MARKETING'] : OutreachConsent::PURPOSES, $source) : [];
-    }
-
-    /**
-     * Aviso automático recente desta conversa, para o contexto do assistente.
-     *
-     * @return array{journey: string, label: string, at: Carbon, reply: ?string}|null
-     */
-    public function recent(SupportConversation $c): ?array
-    {
-        $o = SupportOutreach::admin()->where('conversationId', $c->id)->where('status', 'SENT')->where('createdAt', '>=', Carbon::now()->subDays(self::RECENT_DAYS))->orderByDesc('createdAt')->first();
-
-        return $o ? ['journey' => $o->journey, 'label' => OutreachJourneys::label($o->journey), 'at' => $o->createdAt, 'reply' => $o->reply] : null;
     }
 
     // ---------------------------------------------------------------- tela

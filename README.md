@@ -83,17 +83,17 @@ Comandos operacionais do Artisan: `artisan orvya:cli monitoring:verify`, `monito
 | `nginx` | SPA React do app (compilada, ou o Vite do `web-dev` em desenvolvimento), fora dos buscadores, e proxy para o PHP-FPM |
 | `web-dev` | Somente em desenvolvimento: Vite com HMR e React Fast Refresh |
 | `app` | PHP-FPM: API Laravel (pool comum e pool de conexões longas) |
-| `horizon` | Workers das filas: principal, Atendimento, jobs longos e análise com IA (`HORIZON_PROCESSES`, `HORIZON_SUPPORT_PROCESSES`, `HORIZON_LONG_PROCESSES`, `HORIZON_AI_PROCESSES`) |
+| `horizon` | Workers das filas: principal e jobs longos (`HORIZON_PROCESSES`, `HORIZON_LONG_PROCESSES`) |
 | `scheduler` | Agendamentos com execução única |
 | `setup` | Migrations, RLS e seeds a cada subida |
 | `postgres`, `redis`, `minio`, `mailpit` | Banco, filas e cache, arquivos S3 e e-mail de desenvolvimento |
 | `engine` | Node: PDFs, DOCX, imagens e conectores judiciais |
 | `realtime` | Node: tempo real (SSE de alertas) sem um processo PHP por conexão; a autorização fica no PHP |
 | `court-browser` | Chromium para conectores judiciais |
-| `reviewer` (perfil `review`) | Executor das revisões por IA e das operações de Git do Super Admin (`orvya:reviews-worker`) |
-| `review-checks` (perfil `review`) | Verificações das revisões (`scripts/checks.sh`), com `checks-postgres`, `checks-redis`, `checks-minio`, `checks-mailpit` e `checks-engine` numa rede sem saída externa |
+| `reviewer` (perfil `review`) | Executor das operações de Git do Super Admin › Repositório (`orvya:admin-tasks-worker`) |
+| `checks` (perfil `checks`) | Verificações do CI (`scripts/checks.sh`), com `checks-postgres`, `checks-redis`, `checks-minio`, `checks-mailpit` e `checks-engine` numa rede sem saída externa; roda uma vez e sai |
 
-As revisões por IA sobem à parte: `docker compose --profile review up -d --build` (detalhes em [docs/modulos/revisoes/README.md](docs/modulos/revisoes/README.md)).
+O Git pelo painel sobe à parte: `docker compose --profile review up -d --build` (detalhes em [docs/modulos/repositorio.md](docs/modulos/repositorio.md)).
 
 ## Testes
 
@@ -122,12 +122,13 @@ docker run --rm --memory 3g --volumes-from orvya-php-web-dev-1 -v "$PWD/infra:/i
 
 ```bash
 git ls-files -z --cached --others --exclude-standard | tar --null -T - -cf /tmp/repo.tar
-docker compose --profile review run --rm -v /tmp/repo.tar:/tmp/repo.tar:ro review-checks bash /opt/orvya/checks-daemon.sh --once /tmp/repo.tar backend-style backend-tests
+docker compose --profile checks build checks engine
+docker compose --profile checks run --rm -v /tmp/repo.tar:/tmp/repo.tar:ro checks /tmp/repo.tar backend-style backend-tests
 ```
 
 ## Outro servidor
 
-Defina no `.env`: `COMPOSE_FILE=docker-compose.yml:docker-compose.production.yml` (imagem compilada, o único caminho de produção), `APP_ENV=production`, `APP_DEBUG=false`, `COMPOSER_DEV=0`, `PHP_OPCACHE_VALIDATE=0`, `DEMO_SEED=false`, `APP_URL` em HTTPS, credenciais próprias e `ASAAS_SIMULATION_ENABLED=false`. Em produção não há seed de demonstração, as revisões por IA e o Git pelo painel ficam desligados (`REVIEWS_ENABLED`; o perfil `review` não sobe) e a área Operação do Super Admin só abre com a lista de IPs do painel preenchida (Configurações › Segurança; `OPERATIONS_REQUIRE_IP_ALLOWLIST`). Termine o TLS em um proxy reverso à frente do `nginx`.
+Defina no `.env`: `COMPOSE_FILE=docker-compose.yml:docker-compose.production.yml` (imagem compilada, o único caminho de produção), `APP_ENV=production`, `APP_DEBUG=false`, `COMPOSER_DEV=0`, `PHP_OPCACHE_VALIDATE=0`, `DEMO_SEED=false`, `APP_URL` em HTTPS, credenciais próprias e `ASAAS_SIMULATION_ENABLED=false`. Em produção não há seed de demonstração, o Git pelo painel fica desligado (`GIT_PANEL_ENABLED`; o perfil `review` não sobe) e a área Operação do Super Admin só abre com a lista de IPs do painel preenchida (Configurações › Segurança; `OPERATIONS_REQUIRE_IP_ALLOWLIST`). Termine o TLS em um proxy reverso à frente do `nginx`.
 
 O domínio oficial é **orvya.net**: o aplicativo e o Super Admin ficam em `app.orvya.net` (o `admin.orvya.net` é opcional), e a raiz de `app` abre `/app`. O site público e a central de ajuda rodam em outra hospedagem, fora deste repositório, e consomem do app só a API pública; os links do app para o site vêm de `VITE_SITE_ORIGIN` (build da imagem web) e de `SITE_URL` (backend) ([site externo](docs/modulos/site-externo.md)). O modelo do proxy HTTPS do servidor está em `infra/nginx/host-orvya.conf` (hosts do app) e `infra/nginx/host-proxy.conf` (snippet do proxy); instale o certificado antes de habilitá-los. Defina `SMTP_HOST=` para configurar o provedor real pelo painel; se a variável for omitida, o ambiente local continua usando o Mailpit.
 
@@ -141,4 +142,4 @@ O domínio oficial é **orvya.net**: o aplicativo e o Super Admin ficam em `app.
 
 ## Integrações
 
-Nenhuma integração externa vem configurada. Asaas opera em modo simulado fora de produção; Efí, Google, WhatsApp da plataforma, provedor de CAPTCHA, conectores judiciais autenticados, Anthropic e GitHub ficam inativos até receberem credenciais pelo Super Admin ou pelo `.env`. O WhatsApp da plataforma (Meta Cloud API, variáveis `WHATSAPP_*`) atende o suporte do Orvya em Super Admin › Atendimento, configurado em Opções do atendimento › Configurar WhatsApp ([atendimento pelo WhatsApp](docs/modulos/atendimento-whatsapp.md)). O terminal SSH e o agente de operações do Super Admin foram removidos ([operação](docs/modulos/operacao.md)); a troca de versão, o nome do host e o DNS pelo painel usam agentes do servidor instalados com `sudo scripts/install-host-agents.sh` ([Super Admin](docs/modulos/superadmin.md)). O assistente de IA (Otto) foi removido: não há chat no site nem no aplicativo, e o atendimento é feito por e-mail (suporte@orvya.net) e pelo WhatsApp da plataforma, onde um assistente de IA novo, desligado por padrão, pode responder pela chave de API da Anthropic (Super Admin › Atendimento › Assistente de IA; supervisor `support` do Horizon, `HORIZON_SUPPORT_PROCESSES`). A assinatura digital de documentos (com o serviço PAdES e o Google Maps das evidências), os certificados A1 do escritório, o WhatsApp por escritório e as intimações eletrônicas individuais também foram removidos; os dados já existentes ficam preservados no esquema `arquivo_descontinuado` até o expurgo manual descrito em [docs/modulos/descontinuados.md](docs/modulos/descontinuados.md).
+Nenhuma integração externa vem configurada. Asaas opera em modo simulado fora de produção; Efí, Google, WhatsApp da plataforma, provedor de CAPTCHA, conectores judiciais autenticados e GitHub ficam inativos até receberem credenciais pelo Super Admin ou pelo `.env`. O WhatsApp da plataforma (Meta Cloud API, variáveis `WHATSAPP_*`) atende o suporte do Orvya em Super Admin › Atendimento, configurado em Opções do atendimento › Configurar WhatsApp ([atendimento pelo WhatsApp](docs/modulos/atendimento-whatsapp.md)). O terminal SSH e o agente de operações do Super Admin foram removidos ([operação](docs/modulos/operacao.md)); a troca de versão, o nome do host e o DNS pelo painel usam agentes do servidor instalados com `sudo scripts/install-host-agents.sh` ([Super Admin](docs/modulos/superadmin.md)). Não há IA no Orvya desde 01/12/2026 (revisões por IA, análise com IA dos escritórios, créditos e o assistente do Atendimento saíram) nem chat no site ou no aplicativo: o atendimento é feito por e-mail (suporte@orvya.net) e pelo WhatsApp da plataforma, respondido pela equipe em Super Admin › Atendimento. A assinatura digital de documentos (com o serviço PAdES e o Google Maps das evidências), os certificados A1 do escritório, o WhatsApp por escritório e as intimações eletrônicas individuais também foram removidos; os dados já existentes ficam preservados no esquema `arquivo_descontinuado` até o expurgo manual descrito em [docs/modulos/descontinuados.md](docs/modulos/descontinuados.md).

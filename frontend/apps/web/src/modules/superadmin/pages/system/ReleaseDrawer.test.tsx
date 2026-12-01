@@ -20,7 +20,6 @@ const PANEL: SystemPanelData = {
   releases: [],
   active: null,
   releaseNotes: null,
-  ai: { usable: true, model: 'Claude' },
   executor: { available: true },
   github: { enabled: true, configured: true },
 };
@@ -36,7 +35,6 @@ const RELEASE = { id: 'r9', version: '1.0.3', previousVersion: '1.0.2', notes: '
 function renderDrawer(data: SystemPanelData, repo: () => GitStatus | null) {
   vi.spyOn(api, 'get').mockImplementation(async (url) => {
     if (url === '/superadmin/integrations/github') return githubConfig(repo(), data.executor.available) as never;
-    if (url === '/superadmin/system/releases/notes/t1') return task('t1', 'release.notes', 'DONE', { text: '- Ajuste no login' }) as never;
     if (url === '/superadmin/system/releases/notes/t2') return task('t2', 'release.changelog', 'DONE', { version: '1.0.3', message: 'Notas da versão 1.0.3 salvas no CHANGELOG.md.' }) as never;
     throw new Error(`GET inesperado: ${url}`);
   });
@@ -52,10 +50,9 @@ const button = (dialog: ReturnType<typeof within>, name: string) => dialog.getBy
 const notesField = (dialog: ReturnType<typeof within>) => dialog.getByRole('textbox', { name: /Notas da versão/ }) as HTMLTextAreaElement;
 
 describe('Alterar versão do aplicativo', () => {
-  it('gera e salva notas sem bloquear o commit ou a publicação', async () => {
+  it('salva as notas digitadas sem bloquear o commit ou a publicação', async () => {
     const repo = repository({ pending: 2, files: ['M a.php', 'M b.php'] });
     const post = vi.spyOn(api, 'post').mockImplementation(async (url) => {
-      if (url === '/superadmin/system/releases/notes') return task('t1', 'release.notes', 'QUEUED') as never;
       if (url === '/superadmin/system/releases') return RELEASE as never;
       throw new Error(`POST inesperado: ${url}`);
     });
@@ -64,18 +61,15 @@ describe('Alterar versão do aplicativo', () => {
     const dialog = await drawer();
     await dialog.findByText('2 alteração(ões) sem commit');
 
-    expect(button(dialog, 'Criar commit').disabled).toBe(false);
     expect(button(dialog, 'Salvar notas').disabled).toBe(true);
     expect(button(dialog, 'Alterar versão e publicar').disabled).toBe(false);
+    expect(dialog.queryByRole('button', { name: 'Gerar com IA' })).toBeNull();
 
-    fireEvent.click(button(dialog, 'Gerar com IA'));
-    await waitFor(() => expect(notesField(dialog).value).toBe('- Ajuste no login'));
-    expect(post).toHaveBeenCalledWith('/superadmin/system/releases/notes', { version: '1.0.3' });
+    fireEvent.change(notesField(dialog), { target: { value: '- Ajuste no login' } });
     fireEvent.click(button(dialog, 'Salvar notas'));
     await waitFor(() => expect(put).toHaveBeenCalledWith('/superadmin/system/releases/notes', { version: '1.0.3', notes: '- Ajuste no login' }));
     expect(await dialog.findByText(/Salvas no CHANGELOG\.md/)).toBeTruthy();
 
-    expect(button(dialog, 'Criar commit').disabled).toBe(false);
     expect(button(dialog, 'Alterar versão e publicar').disabled).toBe(false);
     fireEvent.click(button(dialog, 'Alterar versão e publicar'));
     await waitFor(() => expect(post).toHaveBeenCalledWith('/superadmin/system/releases', { version: '1.0.3', notes: '- Ajuste no login' }));
@@ -97,12 +91,11 @@ describe('Alterar versão do aplicativo', () => {
     expect(button(dialog, 'Alterar versão e publicar').disabled).toBe(false);
   });
 
-  it('permite publicar sem notas e sem o executor de revisões', async () => {
+  it('permite publicar sem notas e sem o executor do repositório', async () => {
     const post = vi.spyOn(api, 'post').mockResolvedValue(RELEASE as never);
-    renderDrawer({ ...PANEL, ai: { usable: false, model: 'Claude' }, executor: { available: false } }, () => null);
+    renderDrawer({ ...PANEL, executor: { available: false } }, () => null);
     const dialog = await drawer();
-    await dialog.findByText(/executor de revisões não está em execução/);
-    expect(button(dialog, 'Gerar com IA').disabled).toBe(true);
+    await dialog.findByText(/executor do repositório não está em execução/);
     expect(button(dialog, 'Salvar notas').disabled).toBe(true);
     expect(button(dialog, 'Alterar versão e publicar').disabled).toBe(false);
 

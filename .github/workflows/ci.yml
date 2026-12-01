@@ -1,7 +1,7 @@
-# CI do Orvya: as mesmas verificações das revisões por IA (scripts/checks.sh), no mesmo contêiner (review-checks),
-# com PostgreSQL (RLS), Redis, MinIO e Mailpit de teste numa rede sem saída externa; depois, os testes de ponta a
-# ponta do Super Admin com a aplicação no ar. Nenhuma etapa chama a Anthropic, o Asaas, a Efí ou outro serviço pago:
-# sem chaves, o Asaas fica no modo simulado e as demais integrações ficam desconectadas.
+# CI do Orvya: as verificações do projeto (scripts/checks.sh) no contêiner de verificações (serviço checks), com
+# PostgreSQL (RLS), Redis, MinIO e Mailpit de teste numa rede sem saída externa; depois, os testes de ponta a ponta do
+# Super Admin com a aplicação no ar. Nenhuma etapa chama o Asaas, a Efí ou outro serviço pago: sem chaves, o Asaas fica
+# no modo simulado e as demais integrações ficam desconectadas.
 name: CI
 
 on:
@@ -19,7 +19,6 @@ concurrency:
 
 env:
   COMPOSE_FILE: docker-compose.yml
-  INSTALL_CLAUDE_CODE: '0'
 
 jobs:
   checks:
@@ -30,19 +29,20 @@ jobs:
       - uses: actions/checkout@v4
       - name: Ambiente local de teste (.env com segredos descartáveis)
         run: bash scripts/orvya.sh env
-      - name: Imagem de verificações
-        run: docker compose --profile review build review-checks
+      # O checks-engine usa a imagem do engine, construída só pelo serviço engine (pull_policy: never).
+      - name: Imagens de verificações e do engine
+        run: docker compose --profile checks build checks engine
       - name: Pacote com os arquivos do repositório
         run: git ls-files -z --cached --others --exclude-standard | tar --null -T - -cf "$RUNNER_TEMP/repo.tar"
       - name: Verificações
         run: >-
-          docker compose --profile review run --rm --no-TTY
+          docker compose --profile checks run --rm --no-TTY
           -v "$RUNNER_TEMP/repo.tar:/tmp/repo.tar:ro"
-          review-checks bash /opt/orvya/checks-daemon.sh --once /tmp/repo.tar
+          checks /tmp/repo.tar
           backend-style backend-static backend-tests frontend-types frontend-lint frontend-tests frontend-build services-tests e2e-types
       - name: Encerra os serviços de teste
         if: always()
-        run: docker compose --profile review down -v
+        run: docker compose --profile checks down -v
 
   e2e:
     name: Ponta a ponta (Super Admin)

@@ -66,7 +66,7 @@ async function request<T>(method: string, path: string, body?: unknown, opts: { 
   const identity = sessionContext.identity();
   const generation = sessionContext.generation();
   if (contextual && sessionContext.snapshot()) throw new ApiError(409, 'SESSION_CONTEXT_CHANGED', 'Atualize sua sessão antes de continuar. Seu rascunho permanece nesta aba.');
-  // Headers trata os nomes sem diferenciar maiúsculas: o chat também envia content-type.
+  // Headers trata os nomes sem diferenciar maiúsculas: quem chama também pode enviar content-type.
   const headers = new Headers({ Accept: 'application/json' });
   new Headers(opts.headers).forEach((value, name) => headers.set(name, value));
   if (contextual && identity) headers.set('X-Orvya-Context', identity);
@@ -142,7 +142,7 @@ const multipartForm = (form: FormData) => {
 const pdfIntents = new Map<string, Promise<{ readonly status: 'opened' | 'downloaded' }>>();
 
 export const api = {
-  /** Transporte do chat compartilhado: mantém sessão, CSRF e proteção na troca de escritório. */
+  /** Resposta crua da API (corpo sem ler): mantém sessão, CSRF e proteção na troca de escritório. */
   response: async (method: string, path: string, body?: unknown, options: { headers?: Record<string, string>; signal?: AbortSignal } = {}) =>
     (await request<DownloadResponse>(method, path, body, { ...options, raw: true })).response,
   get: <T>(path: string, query?: Query, options: { signal?: AbortSignal } = {}) => request<T>('GET', path, undefined, { query, ...options }),

@@ -21,7 +21,6 @@ const AREAS = [
   { value: 'notice.', label: 'Avisos' },
   { value: 'integration.', label: 'Integrações' },
   { value: 'featureflag.', label: 'Funcionalidades' },
-  { value: 'review.', label: 'Revisões por IA' },
   { value: 'git.', label: 'Operações de Git' },
   { value: 'export.', label: 'Exportações' },
   { value: 'auth.', label: 'Login e acessos' },

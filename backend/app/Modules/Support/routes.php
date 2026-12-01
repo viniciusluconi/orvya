@@ -27,8 +27,6 @@ Route::prefix('superadmin/support')->group(function () {
     Route::put('quick-replies', [S::class, 'saveQuickReplies']);
     Route::get('settings', [S::class, 'settingsView']);
     Route::put('settings', [S::class, 'saveSettings']);
-    Route::get('assistant', [S::class, 'assistantView']);
-    Route::put('assistant', [S::class, 'saveAssistant']);
     Route::get('outreach', [O::class, 'view']);
     Route::put('outreach', [O::class, 'save']);
     Route::get('outreach/sends', [O::class, 'sends']);

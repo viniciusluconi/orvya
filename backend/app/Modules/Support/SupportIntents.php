@@ -5,7 +5,7 @@ namespace App\Modules\Support;
 use Illuminate\Support\Str;
 
 /**
- * Intenções reconhecidas sem IA, para funcionarem mesmo com o assistente desligado ou fora do ar:
+ * Intenções reconhecidas nas mensagens recebidas (por regras, sem IA):
  *
  * - `handoff`: a pessoa pede atendimento humano ("atendente", "falar com alguém", "humano", "pessoa") ou toca no botão
  *   "Falar com a equipe" (id TEAM_BUTTON, das confirmações automáticas enviadas até 11/2026).
@@ -22,9 +22,6 @@ final class SupportIntents
     public const TEAM_BUTTON = 'sup:team';
 
     public const RATE_PREFIX = 'sup:rate:';
-
-    /** Botões da ação preparada pelo assistente: `sup:act:<id da ação>:ok` ou `:no` (o servidor confere a ação). */
-    public const ACTION_PREFIX = 'sup:act:';
 
     /**
      * Botões de resposta rápida dos avisos automáticos: `sup:out:<id do envio>:<ação>` (email, paid, team, stop, more
@@ -90,16 +87,6 @@ final class SupportIntents
         return $rows;
     }
 
-    /** @return array{0: string, 1: bool}|null id da ação e se a pessoa confirmou */
-    public static function parseAction(?string $replyId): ?array
-    {
-        if ($replyId === null || ! preg_match('/^'.preg_quote(self::ACTION_PREFIX, '/').'([a-z0-9]{10,40}):(ok|no)$/D', $replyId, $m)) {
-            return null;
-        }
-
-        return [$m[1], $m[2] === 'ok'];
-    }
-
     private static function short(?string $text): ?string
     {
         $t = trim((string) preg_replace('/[\s!.,;:]+/u', ' ', Str::lower(Str::ascii((string) $text))));
@@ -132,21 +119,5 @@ final class SupportIntents
         }
 
         return preg_match('/^(parar|sem|nao quero( mais)?) (promocoes|promocao|ofertas|novidades|marketing)$/u', $t) ? 'MARKETING' : null;
-    }
-
-    /** "Sim" curto para confirmar a ação pendente (conferido pelo servidor, sem o modelo). */
-    public static function isYes(?string $text): bool
-    {
-        $t = self::short($text);
-
-        return $t !== null && (bool) preg_match('/^(sim|s|ss|pode|pode sim|pode mandar|pode enviar|pode fazer|pode registrar|confirmo|confirmar|confirma|confirmado|isso|isso mesmo|ok|okay|claro|manda|faz|faca|quero|yes|👍)( por favor| pfv| pf| obrigad[oa])?$/u', $t);
-    }
-
-    /** "Não" curto para cancelar a ação pendente. */
-    public static function isNo(?string $text): bool
-    {
-        $t = self::short($text);
-
-        return $t !== null && (bool) preg_match('/^(nao|n|nao quero|nao precisa|cancela|cancelar|cancele|deixa|deixa pra la|esquece|melhor nao|no)( obrigad[oa])?$/u', $t);
     }
 }

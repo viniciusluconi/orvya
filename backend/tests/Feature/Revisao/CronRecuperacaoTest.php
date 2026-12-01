@@ -106,9 +106,9 @@ class CronRecuperacaoTest extends TestCase
         $jobs = app(JobsService::class);
         $name = 'rev.cron.'.self::uid();
         $cron = [['name' => $name, 'pattern' => '0 3 * * *']];
-        $jobs->register($name, static fn () => null, ['queue' => JobsService::AI_QUEUE]);
+        $jobs->register($name, static fn () => null, ['queue' => JobsService::LONG_QUEUE]);
         $redis = Redis::connection();
-        $queue = 'queues:'.JobsService::AI_QUEUE;
+        $queue = 'queues:'.JobsService::LONG_QUEUE;
         $redis->set($queue.':notify', 'tipo inesperado');
         try {
             $before = $redis->llen($queue);

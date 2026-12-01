@@ -91,7 +91,6 @@ model User {
   pushDevices             PushDevice[]
   loginChallenges         LoginChallenge[]
   preferences             UserPreference?
-  moduleReviews           ModuleReview[]
   adminTasks              AdminTask[]
   appReleases             AppRelease[]
   noticeDismissals        PlatformNoticeDismissal[]
@@ -329,9 +328,6 @@ model PlanAddon {
 model Tenant {
   debtCalculations DebtCalculation[]
   rgpsCalculations RgpsCalculation[]
-  aiAnalyses       AiAnalysis[]
-  aiCreditBuckets  AiCreditBucket[]
-  aiCreditMovements AiCreditMovement[]
   id                 String                 @id @default(cuid())
   slug               String                 @unique
   name               String
@@ -363,8 +359,6 @@ model Tenant {
   purgedAt           DateTime?
   logoKey            String?
   deadlineRecessSuspension Boolean          @default(true)
-  /// Análise com IA ligada pelo administrador do escritório (Configurações › Escritório).
-  aiAnalysisEnabled        Boolean          @default(false)
   memberships        Membership[]
   subscription       Subscription?
   couponRedemptions  CouponRedemption[]
@@ -815,8 +809,6 @@ model Contact {
   tenantId          String
   kind              ContactKind
   isClient          Boolean               @default(false)
-  /// O cliente pediu para não usar IA nos dados dele (análise com IA desligada para os itens dele).
-  aiOptOut          Boolean               @default(false)
   name              String
   nickname          String?
   code              String?
@@ -944,7 +936,7 @@ model Matter {
   visibility      Visibility       @default(PUBLIC)
   teamId          String?
   isImportant     Boolean          @default(false)
-  /// Processo em segredo de justiça: a análise com IA fica desligada para ele.
+  /// Processo em segredo de justiça.
   judicialSecrecy Boolean          @default(false)
   isMonitored     Boolean          @default(false)
   monitorStatus   String?
@@ -1937,110 +1929,6 @@ model RgpsCalculation {
   @@index([status, queuedAt])
 }
 
-/// Análise com IA de um item do escritório (docs/modulos/analise-ia.md).
-model AiAnalysis {
-  id               String    @id @default(cuid())
-  tenantId         String
-  tenant           Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  /// PUBLICATION, MATTER_SUMMARY, MOVEMENT_CLIENT, DOCUMENT, DRAFT, DOCUMENT_REVIEW ou CASE_LAW.
-  kind             String
-  /// QUEUED, RUNNING, DONE ou FAILED.
-  status           String    @default("QUEUED")
-  publicationId    String?
-  matterId         String?
-  movementId       String?
-  documentId       String?
-  /// Impressão digital da entrada: o mesmo item sem mudança reaproveita a análise pronta.
-  inputHash        String
-  /// Pedido da minuta (tipo, orientações, documentos, modelo) ou pergunta da pesquisa de jurisprudência.
-  options          Json      @default("{}")
-  result           Json?
-  errorMessage     String?
-  model            String
-  effort           String
-  inputTokens      Int       @default(0)
-  outputTokens     Int       @default(0)
-  cacheReadTokens  Int       @default(0)
-  cacheWriteTokens Int       @default(0)
-  costUsd          Decimal   @default(0) @db.Decimal(12, 6)
-  /// Créditos debitados pela análise (0 sem a cobrança por créditos ou depois da devolução).
-  creditsCharged   Int       @default(0)
-  durationMs       Int?
-  requestedById    String?
-  /// UP ou DOWN: avaliação de quem leu a análise.
-  feedback         String?
-  feedbackById     String?
-  /// Explicação ao cliente revisada pelo advogado (MOVEMENT_CLIENT).
-  clientText       String?
-  publishedAt      DateTime? @db.Timestamptz(3)
-  publishedById    String?
-  startedAt        DateTime? @db.Timestamptz(3)
-  finishedAt       DateTime? @db.Timestamptz(3)
-  createdAt        DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt        DateTime  @updatedAt @db.Timestamptz(3)
-
-  @@unique([id, tenantId])
-  @@index([tenantId, kind, publicationId, createdAt(sort: Desc)])
-  @@index([tenantId, kind, matterId, createdAt(sort: Desc)])
-  @@index([tenantId, kind, movementId, createdAt(sort: Desc)])
-  @@index([tenantId, kind, documentId, createdAt(sort: Desc)])
-  @@index([publicationId])
-  @@index([matterId])
-  @@index([movementId])
-  @@index([documentId])
-  @@index([createdAt])
-  @@index([tenantId, createdAt])
-  @@index([status, createdAt])
-}
-
-/// Lote de créditos da análise com IA de um escritório (docs/modulos/creditos-ia.md).
-model AiCreditBucket {
-  id          String    @id @default(cuid())
-  tenantId    String
-  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  /// TRIAL (avaliação, uma vez), PLAN (franquia do mês), PURCHASE (pacote pago) ou GRANT (concessão do Super Admin).
-  source      String
-  amount      Int
-  remaining   Int
-  /// PLAN: o mês (AAAA-MM); TRIAL: "trial"; PURCHASE: a fatura; GRANT: vazio.
-  periodKey   String?
-  /// Fatura do pacote (PlatformInvoice, kind AI_CREDITS).
-  invoiceId   String?   @unique
-  expiresAt   DateTime? @db.Timestamptz(3)
-  /// Pacote estornado ou contestado: os créditos que restavam saíram.
-  revokedAt   DateTime? @db.Timestamptz(3)
-  note        String?
-  createdById String?
-  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
-
-  @@unique([tenantId, source, periodKey])
-  @@index([tenantId, expiresAt])
-}
-
-/// Lançamento do extrato de créditos da análise com IA (só acréscimos).
-model AiCreditMovement {
-  id           String   @id @default(cuid())
-  tenantId     String
-  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  /// GRANT, DEBIT, REFUND, EXPIRE ou REVOKE.
-  kind         String
-  /// Positivo na concessão e na devolução; negativo no débito, no vencimento e no estorno.
-  amount       Int
-  balanceAfter Int
-  bucketId     String?
-  source       String?
-  analysisId   String?
-  analysisKind String?
-  userId       String?
-  note         String?
-  createdAt    DateTime @default(now()) @db.Timestamptz(3)
-
-  @@index([tenantId, createdAt(sort: Desc)])
-  @@index([analysisId])
-  @@index([createdAt])
-}
-
 model CalculationSyncState {
   key String @id
   value Json
@@ -2545,35 +2433,7 @@ model CouponRedemption {
   @@index([tenantId])
 }
 
-/// Revisão por IA de um módulo ou integração (Super Admin › Funcionalidades). Uma ativa por vez (índice parcial).
-model ModuleReview {
-  id              String    @id @default(cuid())
-  targetKey       String
-  status          String    @default("QUEUED")
-  summary         String?
-  findings        Json?
-  changedFiles    Json?
-  checks          Json?
-  log             String?
-  usage           Json?
-  model           String?
-  effort          String?
-  mode            String?
-  requestedById   String?
-  cancelRequested Boolean   @default(false)
-  queuedAt        DateTime  @default(now())
-  heartbeatAt     DateTime?
-  startedAt       DateTime?
-  finishedAt      DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @default(now()) @updatedAt
-  requestedBy     User?     @relation(fields: [requestedById], references: [id], onDelete: SetNull)
-
-  @@index([targetKey, createdAt])
-  @@index([status])
-}
-
-/// Tarefa do executor de revisões: teste do Claude Code e operações de Git pedidas por um administrador.
+/// Tarefa do executor do repositório: operações de Git e notas da versão pedidas por um administrador.
 model AdminTask {
   id            String    @id @default(cuid())
   kind          String
@@ -2721,8 +2581,8 @@ model OdsignEnvelope {
 // Atendimento da plataforma (Super Admin › Atendimento) e canal WhatsApp (Cloud API da Meta). Tabelas de plataforma,
 // sem tenantId: fechadas para o papel de runtime (rls.sql) e sem nenhum dado dos escritórios.
 
-/// Pessoa atendida pelo suporte do Orvya, a mesma em todos os canais. `userLink` PHONE_MATCH é só uma pista (mesmo
-/// celular de um usuário) e APP é a pessoa logada no chat do app; a identidade só vale confirmada (VERIFIED).
+/// Pessoa atendida pelo suporte do Orvya. `userLink` PHONE_MATCH é só uma pista (mesmo celular de um usuário); a
+/// identidade só vale confirmada (VERIFIED, gravado pelo assistente de IA até 12/2026).
 model SupportContact {
   id            String                @id @default(cuid())
   name          String?
@@ -2751,19 +2611,18 @@ model SupportContact {
 /// Conversa de um canal com uma pessoa. `channelKey`: `wa:<número no formato da Cloud API>` ou `bsuid:<BSUID>`.
 model SupportConversation {
   id                String           @id @default(cuid())
-  /// WHATSAPP (agora); SITE e APP reservados.
+  /// WHATSAPP.
   channel           String
   channelKey        String
   contactId         String
   /// Número da plataforma que recebeu a última mensagem (as respostas saem por ele).
   phoneNumberId     String?
-  /// AI (IA ou respostas automáticas) ou HUMAN (equipe; assignedToId vazio = aguardando a equipe).
+  /// AI (atendimento automático: só as respostas automáticas sem IA) ou HUMAN (equipe; assignedToId vazio = aguardando
+  /// a equipe).
   mode              String           @default("AI")
   assignedToId      String?
   handoffReason     String?
   handoffAt         DateTime?
-  verifiedUserId    String?
-  verifiedAt        DateTime?
   /// Última mensagem da pessoa: abre a janela de 24 h do WhatsApp.
   lastInboundAt     DateTime?
   lastMessageAt     DateTime?
@@ -2775,23 +2634,14 @@ model SupportConversation {
   /// Último aviso por e-mail à equipe (agrupa os avisos enquanto ninguém responde).
   teamNotifiedAt    DateTime?
   openedAt          DateTime?
-  nudgedAt          DateTime?
   ratingRequestedAt DateTime?
   closedAt          DateTime?
   rating            Int?
   ratingComment     String?
-  typingUntil       DateTime?
-  visitorTokenHash  String?          @unique
-  origin            Json?
-  /// Assistente de IA: escritórios listados nesta conversa (ids opacos) e o escolhido.
-  assistantState    Json?
   createdAt         DateTime         @default(now())
   updatedAt         DateTime         @updatedAt
   contact           SupportContact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
   messages          SupportMessage[]
-  verifications     SupportVerification[]
-  actions           SupportAction[]
-  aiCalls           SupportAiCall[]
   outreach          SupportOutreach[]
 
   @@unique([channel, channelKey])
@@ -2808,7 +2658,7 @@ model SupportMessage {
   conversationId   String
   /// IN (da pessoa) ou OUT.
   direction        String
-  /// CONTACT, AI, TEAM ou SYSTEM (respostas automáticas).
+  /// CONTACT, AI (assistente de IA, só nas mensagens até 12/2026), TEAM ou SYSTEM (respostas automáticas).
   author           String
   senderId         String?
   /// chat_reply, chat_template, chat_ai, auto_reply, handoff_reply, rating_request...
@@ -2865,75 +2715,6 @@ model WhatsAppTemplate {
   updatedAt       DateTime  @updatedAt
 
   @@unique([name, language])
-}
-
-/// Código de 6 dígitos enviado ao e-mail da conta para confirmar a identidade no Atendimento (HMAC com escopo).
-model SupportVerification {
-  id             String              @id @default(cuid())
-  conversationId String
-  userId         String
-  codeHash       String
-  attempts       Int                 @default(0)
-  expiresAt      DateTime
-  sentAt         DateTime?
-  consumedAt     DateTime?
-  createdAt      DateTime            @default(now())
-  conversation   SupportConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-
-  @@index([conversationId, createdAt])
-  @@index([userId, createdAt])
-}
-
-/// Ação preparada pelo assistente: só roda com o clique ou o "sim" conferido pelo servidor, uma vez só.
-model SupportAction {
-  id             String              @id @default(cuid())
-  conversationId String
-  /// resend_invite, invoice_copy ou register_request.
-  type           String
-  /// Alvo opaco (vínculo, fatura ou o tipo do pedido).
-  target         String?
-  summary        String
-  userId         String
-  tenantId       String?
-  channel        String
-  /// PENDING, CONFIRMED, EXECUTED, CANCELED, EXPIRED ou FAILED.
-  status         String              @default("PENDING")
-  expiresAt      DateTime
-  idempotencyKey String              @unique
-  result         Json?
-  confirmedAt    DateTime?
-  executedAt     DateTime?
-  createdAt      DateTime            @default(now())
-  updatedAt      DateTime            @updatedAt
-  conversation   SupportConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-
-  @@index([conversationId, status])
-}
-
-/// Uma chamada ao modelo do assistente: tokens, custo estimado em dólar, duração e desfecho (sem o texto).
-model SupportAiCall {
-  id               String               @id @default(cuid())
-  conversationId   String?
-  messageId        String?
-  /// reply ou nudge.
-  purpose          String               @default("reply")
-  model            String
-  effort           String?
-  inputTokens      Int                  @default(0)
-  cacheReadTokens  Int                  @default(0)
-  cacheWriteTokens Int                  @default(0)
-  outputTokens     Int                  @default(0)
-  costUsd          Decimal              @default(0) @db.Decimal(12, 6)
-  durationMs       Int                  @default(0)
-  stopReason       String?
-  error            String?
-  /// A equipe assumiu enquanto a IA escrevia: a resposta foi descartada.
-  discarded        Boolean              @default(false)
-  createdAt        DateTime             @default(now())
-  conversation     SupportConversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
-
-  @@index([createdAt])
-  @@index([conversationId])
 }
 
 /// Aceite (ou recusa) de receber mensagens automáticas no WhatsApp do Orvya, por número e finalidade. Recusas ficam

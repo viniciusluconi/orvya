@@ -2,23 +2,18 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode }
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PUBLICATION_STATUS_LABEL, type ActivityType } from '@orvya/shared';
-import { AiButton, Badge, Banner, Button, CopyButton, EmptyState, PageHeader, Skeleton, useConfirm, useToast, type BadgeTone } from '@orvya/ui';
+import { Badge, Banner, Button, CopyButton, EmptyState, PageHeader, Skeleton, useConfirm, useToast, type BadgeTone } from '@orvya/ui';
 import { useQuickAdd } from '@/app/quickAdd';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { date, dateTime } from '@/lib/format';
-import { CaseLawModal } from '@/modules/aiAnalysis/CaseLawModal';
-import { DraftModal } from '@/modules/aiAnalysis/DraftModal';
-import { PublicationAiCard } from '@/modules/aiAnalysis/PublicationAiPanel';
-import { useAiAnalysis, useAiAnalysisEnabled, type PublicationAiResult } from '@/modules/aiAnalysis/api';
 import { AssignModal } from './AssignModal';
 import { PublicationActivitiesCard, type SuggestionItem } from './PublicationActivitiesCard';
 import { matterTitle, PublicationMatterCard } from './PublicationMatterCard';
 import { PublicationTextCard } from './PublicationTextCard';
 import { publicationText } from './publicationText';
 import type { PublicationDetail, PublicationNeighbors, PublicationStatus, SuggestionsResponse } from './types';
-import { AiDraftingButtons } from '@/modules/aiAnalysis/AiToolButtons';
 
 type Treatment = 'complete' | 'discard' | 'restore' | 'exclude';
 
@@ -32,12 +27,11 @@ const TREATED: Record<Exclude<Treatment, 'exclude'>, string> = {
   restore: 'A publicação voltou para Recebidas.',
 };
 const SOURCE_LABEL: Record<string, string> = { DJEN: 'Captura automática do DJEN', IMPORT: 'Importação manual' };
-const dayOf = (s: { dueDate?: string | null; startAt?: string | null }) => s.dueDate ?? s.startAt?.slice(0, 10) ?? '';
 
 /**
  * Página da publicação (aberta pela lista): o texto completo, com os prazos e as datas em destaque; o processo, para
- * vincular sem concluir; as atividades sugeridas pelo texto e pela IA, revisadas no formulário de sempre, e as já
- * criadas; a análise e a redação com IA; e o tratamento (concluir, dispensar, restaurar ou excluir). A navegação para a
+ * vincular sem concluir; as atividades sugeridas pelo texto, revisadas no formulário de sempre, e as já criadas; e o
+ * tratamento (concluir, dispensar, restaurar ou excluir). A navegação para a
  * anterior e a próxima segue a lista de onde ela foi aberta (aba, busca e período na querystring).
  */
 export default function PublicationDetailPage() {
@@ -50,12 +44,8 @@ export default function PublicationDetailPage() {
   const confirm = useConfirm();
   const perms = usePerms();
   const quickAdd = useQuickAdd();
-  const aiEnabled = useAiAnalysisEnabled();
   const canAccess = perms.can('publications.access');
   const fromList = (location.state as { fromList?: boolean } | null)?.fromList === true;
-  // "Analisar com IA" da lista: pede a análise desta publicação ao chegar (o id evita pedir de novo nas vizinhas, que
-  // herdam o mesmo state na navegação anterior/próxima).
-  const runAiFor = (location.state as { runAi?: string } | null)?.runAi;
 
   const detail = useQuery({
     queryKey: ['publications', 'detail', id],
@@ -95,24 +85,13 @@ export default function PublicationDetailPage() {
     retry: false,
     staleTime: Infinity,
   });
-  const ai = useAiAnalysis<PublicationAiResult>('PUBLICATION', id, aiEnabled && canAccess && !!p);
-  const aiResult = ai.data?.analysis?.status === 'DONE' ? ai.data.analysis.result : null;
-  // As da IA primeiro; as das regras que repetem o mesmo tipo e dia ficam de fora, como no formulário.
-  const suggestions = useMemo<SuggestionItem[]>(() => {
-    const fromAi: SuggestionItem[] = (aiResult?.suggestions ?? []).map((s) => ({ ...s, source: 'AI' as const }));
-    const rules = (suggestionsQuery.data?.suggestions ?? []).filter((s) => !fromAi.some((x) => x.type === s.type && dayOf(x) === dayOf(s)));
-    return [...fromAi, ...rules];
-  }, [aiResult, suggestionsQuery.data]);
+  const suggestions = useMemo<SuggestionItem[]>(() => suggestionsQuery.data?.suggestions ?? [], [suggestionsQuery.data]);
 
   const [treated, setTreated] = useState<Exclude<Treatment, 'exclude'> | null>(null);
-  const [assign, setAssign] = useState<{ ai?: SuggestionItem[] } | null>(null);
-  const [aiTool, setAiTool] = useState<'draft' | 'caseLaw' | null>(null);
-  // "Analisar com IA" do cabeçalho, pelo id (a próxima publicação, na mesma tela, não herda o pedido).
-  const [aiRequestedFor, setAiRequestedFor] = useState<string | null>(null);
+  const [assign, setAssign] = useState(false);
   useEffect(() => {
     setTreated(null);
-    setAssign(null);
-    setAiTool(null);
+    setAssign(false);
   }, [id]);
   // A atividade aberta por cima da página pode ter sido concluída ou cancelada: ao fechar, a lista dela se atualiza.
   const openActivity = sp.get('activity');
@@ -228,21 +207,9 @@ export default function PublicationDetailPage() {
       description: `Criada a partir da publicação de ${date(p.publishedAt)}${p.journal ? ` (${p.journal})` : ''}.`,
       onSaved: () => void refresh(),
     });
-  const draftInitial = {
-    type: 'MANIFESTACAO',
-    instructions: `Responder à publicação de ${date(p.publishedAt)}${p.journal ? ` (${p.journal})` : ''}, que está entre as publicações do processo.${aiResult?.action ? ` Providência indicada na análise: ${aiResult.action}` : ''}`,
-  };
 
   // Secundário, ao lado de Dispensar/Restaurar; a confirmação (`exclude`) avisa que exclui do aplicativo.
   const notOurs = <Button variant="outline" onClick={exclude} loading={busy && act.variables === 'exclude'} disabled={busy}>Não é do escritório</Button>;
-  // Sem análise, o bloco da IA não aparece: o pedido fica no cabeçalho ("Analisar com IA", o mesmo da lista) e, ao pedir,
-  // o bloco surge com o carregamento da IA. Com análise (ou pedida), o bloco fica e o botão sai.
-  const aiRequested = aiRequestedFor === p.id || runAiFor === p.id;
-  const showAiCard = aiEnabled && (!!ai.data?.analysis || aiRequested);
-  const aiBlocked = ai.data?.blockedReason ?? null;
-  const aiAction = aiEnabled && ai.isSuccess && !showAiCard && !readOnly && (
-    <AiButton disabled={!!aiBlocked} title={aiBlocked ?? undefined} onClick={() => setAiRequestedFor(p.id)}>Analisar com IA</AiButton>
-  );
   const treatmentActions = readOnly ? null : p.status === 'RECEIVED' ? (
     <>
       {notOurs}
@@ -261,7 +228,6 @@ export default function PublicationDetailPage() {
       <Link to={`/app/matters/${p.matter.id}?tab=events`}>Ver no processo</Link>
     </Button>
   ) : null;
-  const actions = aiAction || treatmentActions ? <>{aiAction}{treatmentActions}</> : null;
 
   const detailsRows: [string, ReactNode][] = [
     [p.source === 'DJEN' ? 'Disponibilizada em' : 'Data da publicação', date(p.publishedAt)],
@@ -293,7 +259,7 @@ export default function PublicationDetailPage() {
             {p.matter && !processNumber && <Link className="text-primary-text hover:underline" to={`/app/matters/${p.matter.id}`}>{matterTitle(p.matter)}</Link>}
           </span>
         }
-        actions={actions}
+        actions={treatmentActions}
       />
       {treated && (
         <Banner
@@ -311,14 +277,6 @@ export default function PublicationDetailPage() {
       )}
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,22.5rem)]">
         <div className="min-w-0 space-y-5">
-          {showAiCard && (
-            <PublicationAiCard
-              publicationId={p.id}
-              autoRun={aiRequested}
-              canAssign={p.status === 'RECEIVED' && !readOnly && !busy}
-              onAssign={(r) => setAssign({ ai: r.suggestions.map((s) => ({ ...s, source: 'AI' as const })) })}
-            />
-          )}
           <PublicationTextCard text={content} query={term} details={detailsRows} />
         </div>
         <div className="min-w-0 space-y-5">
@@ -337,33 +295,23 @@ export default function PublicationDetailPage() {
             loadingSuggestions={suggestionsQuery.isLoading}
             readOnly={readOnly}
             canCreate={perms.canCreateActivity}
-            onReview={() => setAssign({ ai: aiResult ? suggestions.filter((s) => s.source === 'AI') : undefined })}
+            onReview={() => setAssign(true)}
             onAdd={addActivity}
           />
-          {/* Redação e pesquisa com IA sem cartão (desde 28/11/2026): cada ação é um bloco próprio, com os créditos que
-              vai gastar dentro do botão. Sem processo vinculado, só o aviso. */}
-          {aiEnabled && (p.matter ? (
-            <AiDraftingButtons disabled={readOnly} onDraft={() => setAiTool('draft')} onCaseLaw={() => setAiTool('caseLaw')} />
-          ) : (
-            <p className="m-0 text-sm text-muted-foreground">Vincule a publicação a um processo para redigir a minuta de resposta e pesquisar jurisprudência com IA.</p>
-          ))}
         </div>
       </div>
       {assign && (
         <AssignModal
           publication={p}
-          aiSuggestions={assign.ai}
           title="Criar atividades e concluir"
-          onClose={() => setAssign(null)}
+          onClose={() => setAssign(false)}
           onDone={() => {
-            setAssign(null);
+            setAssign(false);
             setTreated('complete');
             void refresh();
           }}
         />
       )}
-      {aiTool === 'draft' && p.matter && <DraftModal matterId={p.matter.id} initial={draftInitial} onClose={() => setAiTool(null)} />}
-      {aiTool === 'caseLaw' && p.matter && <CaseLawModal matterId={p.matter.id} onClose={() => setAiTool(null)} />}
     </>
   );
 }

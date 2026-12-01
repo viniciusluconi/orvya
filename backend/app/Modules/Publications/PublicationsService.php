@@ -15,7 +15,6 @@ use App\Core\Shared\Validators;
 use App\Core\Support\Js;
 use App\Core\Support\Pagination;
 use App\Models\Activity;
-use App\Models\AiAnalysis;
 use App\Models\Matter;
 use App\Models\Membership;
 use App\Models\Movement;
@@ -340,10 +339,6 @@ class PublicationsService
         $actBy = $rows !== []
             ? Activity::query()->select('sourcePublicationId', Database::raw('count(*) as n'))->whereIn('sourcePublicationId', array_map(static fn (Publication $r) => $r->id, $rows))->whereNull('deletedAt')->groupBy('sourcePublicationId')->pluck('n', 'sourcePublicationId')->all()
             : [];
-        // Já analisada com IA (terminada): a linha mostra a análise recolhida em vez do botão de pedir.
-        $aiDone = $rows !== []
-            ? array_flip(AiAnalysis::query()->where('kind', 'PUBLICATION')->where('status', 'DONE')->whereIn('publicationId', array_map(static fn (Publication $r) => $r->id, $rows))->distinct()->pluck('publicationId')->all())
-            : [];
         $label = static fn (?Matter $m) => $m ? ['id' => $m->id, 'recordNumber' => Matters::formatMatterRecordNumber($m->recordNumber), 'label' => $m->title, 'sublabel' => Js::truthy($m->cnjNumber) ? Validators::formatCnj($m->cnjNumber) : null] : null;
 
         return array_map(static fn (Publication $r) => array_merge($r->toArray(), [
@@ -354,7 +349,6 @@ class PublicationsService
             'matterSuggestion' => ! Js::truthy($r->matterId) && Js::truthy($r->cnjNumber) ? $label($byCnj->get($r->cnjNumber)) : null,
             'treatedByName' => Js::truthy($r->treatedById) ? ($userBy[$r->treatedById] ?? null) : null,
             'activitiesCount' => (int) ($actBy[$r->id] ?? 0),
-            'hasAiAnalysis' => isset($aiDone[$r->id]),
         ]), $rows);
     }
 

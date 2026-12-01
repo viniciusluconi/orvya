@@ -50,7 +50,7 @@ final class UserDeletion
             MemberRemoval::removeOfficeMembership($member->tenantId, $member->id);
         }
         // Capture os vínculos confirmados antes de a FK zerar userId. Uma coincidência de telefone não basta.
-        $supportContacts = SupportContact::admin()->where('userId', $user->id)->whereIn('userLink', ['APP', 'VERIFIED'])
+        $supportContacts = SupportContact::admin()->where('userId', $user->id)->where('userLink', 'VERIFIED')
             ->orderBy('id')->lockForUpdate()->pluck('id')->all();
         self::erasePersonalAttribution($user->id);
         PasswordResetToken::admin()->where('userId', $user->id)->delete();
@@ -99,7 +99,7 @@ final class UserDeletion
                 Db::adminTx(static function () use ($contactId): void {
                     // Não apague um contato que tenha sido vinculado a outra conta depois do commit.
                     $contact = SupportContact::admin()->where('id', $contactId)->whereNull('userId')
-                        ->whereIn('userLink', ['APP', 'VERIFIED'])->lockForUpdate()->first(['id']);
+                        ->where('userLink', 'VERIFIED')->lockForUpdate()->first(['id']);
                     if ($contact) {
                         app(SupportRetentionService::class)->deleteContact($contactId, 'Exclusão da conta vinculada.');
                     }

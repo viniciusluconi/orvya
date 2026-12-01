@@ -123,7 +123,7 @@ final class Schemas
             'visibility' => Z::enum(self::VISIBILITIES)->default('PUBLIC'),
             'teamId' => Common::optId(),
             'fromConsultationId' => Common::optId(),
-            // Segredo de justiça (a análise com IA fica desligada); ausente, fica como está.
+            // Segredo de justiça; ausente, fica como está.
             'judicialSecrecy' => Z::boolean()->optional(),
         ]);
     }

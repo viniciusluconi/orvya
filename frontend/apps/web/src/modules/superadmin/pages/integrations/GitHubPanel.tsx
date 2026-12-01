@@ -8,8 +8,7 @@ import { useConnectionTest, useIntegrationToggle } from './shared';
 import type { GitHubConfig } from './types';
 
 /**
- * GitHub: só a conexão (token). O estado do repositório, o commit e o envio ficam em Revisões por IA › Repositório,
- * junto das alterações que as revisões deixam no código; as revisões nunca commitam nem enviam nada.
+ * GitHub: só a conexão (token). O estado do repositório, o commit e o envio ficam em Super Admin › Repositório.
  */
 export function GitHubPanel({ config: c }: { config: GitHubConfig }) {
   const perms = useSaPerms();

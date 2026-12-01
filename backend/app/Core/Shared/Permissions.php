@@ -24,7 +24,7 @@ final class Permissions
         'SUPPORT' => ['label' => 'Atendimento', 'description' => 'Consulta de clientes, respostas no Atendimento do suporte e acesso aos escritórios somente para leitura.', 'role' => 'SUPPORT', 'areas' => ['CLIENTS']],
         'COMMERCIAL' => ['label' => 'Comercial e cobrança', 'description' => 'Clientes, condições comerciais, planos e cobranças.', 'role' => 'SUPER_ADMIN', 'areas' => ['CLIENTS', 'BILLING']],
         'MANAGEMENT' => ['label' => 'Gestão', 'description' => 'Operação comercial, integrações da plataforma, atividades e configurações.', 'role' => 'SUPER_ADMIN', 'areas' => ['CLIENTS', 'BILLING', 'PLATFORM']],
-        'TECHNICAL' => ['label' => 'Operação técnica', 'description' => 'Revisões por IA, buscas judiciais, índices, Anthropic e GitHub.', 'role' => 'SUPER_ADMIN', 'areas' => ['OPERATIONS']],
+        'TECHNICAL' => ['label' => 'Operação técnica', 'description' => 'Buscas judiciais, índices, versões do sistema e GitHub.', 'role' => 'SUPER_ADMIN', 'areas' => ['OPERATIONS']],
     ];
 
     private static function isCoordinator(MemberCtx $m): bool

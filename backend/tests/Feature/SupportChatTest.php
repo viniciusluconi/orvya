@@ -34,7 +34,7 @@ use Tests\TestCase;
 /**
  * Super Admin › Atendimento (suporte do Orvya pelo WhatsApp): mensagens recebidas de cada tipo, arquivo baixado pela
  * fila e guardado cifrado, BSUID, nome do contato pelo cadastro, resposta da equipe só na janela de 24 h, arquivos e
- * modelos, botões e a nota do encerramento, respostas automáticas com limites, a fila "Aguardando a equipe" sem a IA,
+ * modelos, botões e a nota do encerramento, respostas automáticas com limites, a fila "Aguardando a equipe",
  * aviso agrupado à equipe, "Falar com a equipe", lida e digitando, respostas rápidas, agenda, retenção e permissões.
  * Meta simulada; a configuração global e os dados do atendimento ficam numa transação desfeita no fim de cada teste.
  */
@@ -226,7 +226,7 @@ class SupportChatTest extends TestCase
         $this->assertSame([$owner->id, 'PHONE_MATCH', $owner->name, 'USER'], [$contact->userId, $contact->userLink, $contact->name, $contact->nameSource]);
         $sa = $this->createSuperAdmin();
         $detail = $sa['client']->get("/superadmin/support/conversations/{$c->id}")->assertOk()->json('conversation');
-        $this->assertSame([$owner->name, false, 'PHONE_MATCH', [$tenant->name]], [$detail['title'], $detail['verified'], $detail['user']['link'], $detail['tenants']]);
+        $this->assertSame([$owner->name, 'PHONE_MATCH', [$tenant->name]], [$detail['title'], $detail['user']['link'], $detail['tenants']]);
         $this->assertSame('Maria S.', $detail['contact']['profileName'], 'o perfil do WhatsApp aparece quando é outro nome');
         $found = $sa['client']->get('/superadmin/support/conversations?q='.urlencode(substr($tenant->name, 0, 18)))->assertOk()->json('conversations');
         $this->assertSame([$c->id], array_column($found, 'id'), 'busca pelo escritório');
@@ -263,12 +263,12 @@ class SupportChatTest extends TestCase
         $c = $this->conversation();
         $list = $sa['client']->get('/superadmin/support/conversations?q=91827')->assertOk();
         $this->assertSame([$c->id, 'Maria S.', 'HUMAN', true], [$list->json('conversations.0.id'), $list->json('conversations.0.title'), $list->json('conversations.0.mode'), $list->json('conversations.0.windowOpen')]);
-        $this->assertSame(1, $list->json('counts.attention'), 'sem o assistente, a conversa pede a equipe');
+        $this->assertSame(1, $list->json('counts.attention'), 'a mensagem comum passa a conversa para a equipe');
         $this->assertSame(['ready' => true, 'reason' => null], $list->json('channel'));
         $thread = $sa['client']->get("/superadmin/support/conversations/{$c->id}")->assertOk();
-        $this->assertSame(['in'], array_column(array_filter($thread->json('items'), static fn ($i) => $i['kind'] !== 'event'), 'kind'), 'sem o assistente, nada automático sai');
-        $this->assertContains('A conversa passou para a equipe: Assistente de IA desligado', array_column(array_filter($thread->json('items'), static fn ($i) => $i['kind'] === 'event'), 'text'));
-        $this->assertSame(['HUMAN', null, 'Assistente de IA desligado'], [$thread->json('conversation.mode'), $thread->json('conversation.assignee'), $thread->json('conversation.handoffReason')], 'vai para "Aguardando a equipe", com o motivo');
+        $this->assertSame(['in'], array_column(array_filter($thread->json('items'), static fn ($i) => $i['kind'] !== 'event'), 'kind'), 'nada automático sai');
+        $this->assertContains('A conversa passou para a equipe: Nova mensagem', array_column(array_filter($thread->json('items'), static fn ($i) => $i['kind'] === 'event'), 'text'));
+        $this->assertSame(['HUMAN', null, 'Nova mensagem'], [$thread->json('conversation.mode'), $thread->json('conversation.assignee'), $thread->json('conversation.handoffReason')], 'vai para "Aguardando a equipe", com o motivo');
         $this->assertSame(0, $c->refresh()->unread, 'abrir marca como lida');
         $counts = $sa['client']->get('/superadmin/support/conversations/counts')->assertOk()->json();
         $this->assertSame([1, 1], [$counts['waiting'], $counts['attention']], 'aberta e sem resposta, a conversa continua na fila');
@@ -554,7 +554,7 @@ class SupportChatTest extends TestCase
         $this->assertSame([4, 5, 3, 2, null, null], [SupportIntents::parseRating('nota 4'), SupportIntents::parseRating('5/5'), SupportIntents::parseRating('⭐⭐⭐'), SupportIntents::parseRating('2 estrelas'), SupportIntents::parseRating('6'), SupportIntents::parseRating('nota boa')]);
     }
 
-    public function test_mensagem_sem_ia_vai_para_aguardando_a_equipe_com_aviso_agrupado_e_tres_respostas_automaticas_por_hora(): void
+    public function test_mensagem_comum_vai_para_aguardando_a_equipe_com_aviso_agrupado_e_tres_respostas_automaticas_por_hora(): void
     {
         $sa = $this->createSuperAdmin();
         $support = $this->createSuperAdmin('SUPPORT', ['CLIENTS']);
@@ -562,7 +562,7 @@ class SupportChatTest extends TestCase
         $this->text('Primeira mensagem');
         $this->assertCount(0, $this->meta->messages(), 'sem confirmação automática');
         $c = $this->conversation();
-        $this->assertSame(['HUMAN', null, 'Assistente de IA desligado'], [$c->mode, $c->assignedToId, $c->handoffReason], 'a conversa vai para "Aguardando a equipe"');
+        $this->assertSame(['HUMAN', null, 'Nova mensagem'], [$c->mode, $c->assignedToId, $c->handoffReason], 'a conversa vai para "Aguardando a equipe"');
         $this->assertSame(1, $sa['client']->get('/superadmin/support/conversations/counts')->json('waiting'));
         $this->assertCount(1, $this->notices($sa['email']));
         $this->assertCount(1, $this->notices($support['email']), 'o preset Atendimento também recebe');
@@ -612,7 +612,7 @@ class SupportChatTest extends TestCase
         }
     }
 
-    public function test_equipe_parada_por_um_dia_devolve_a_conversa_e_sem_ia_ela_volta_para_a_fila(): void
+    public function test_equipe_parada_por_um_dia_devolve_a_conversa_e_ela_volta_para_a_fila(): void
     {
         $sa = $this->createSuperAdmin();
         $this->text('Oi');
@@ -622,7 +622,7 @@ class SupportChatTest extends TestCase
         $before = count($this->meta->messages());
         $this->text('Voltei');
         $c->refresh();
-        $this->assertSame(['HUMAN', null, 'Assistente de IA desligado'], [$c->mode, $c->assignedToId, $c->handoffReason], 'sem a IA, volta para a fila, sem ninguém atribuído');
+        $this->assertSame(['HUMAN', null, 'Nova mensagem'], [$c->mode, $c->assignedToId, $c->handoffReason], 'volta para a fila, sem ninguém atribuído');
         $handback = AuditLog::admin()->where('action', 'support.handback')->where('entityId', $c->id)->firstOrFail();
         $this->assertSame('A equipe ficou 24 h sem responder', $handback->after['motivo']);
         $this->assertCount($before, $this->meta->messages(), 'nada automático sai');

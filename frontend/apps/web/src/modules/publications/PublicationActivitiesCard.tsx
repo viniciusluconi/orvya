@@ -8,7 +8,7 @@ import { TYPE_COLOR } from '@/lib/activityAppearance';
 import { date, dateTime } from '@/lib/format';
 import type { PublicationActivity, PublicationDetail } from './types';
 
-export type SuggestionItem = PublicationSuggestion & { source?: 'AI' };
+export type SuggestionItem = PublicationSuggestion;
 
 const AGENDA_TYPES = ['DEADLINE', 'HEARING', 'TASK', 'EVENT'] as const;
 
@@ -32,8 +32,7 @@ function TypeBadge({ type }: { type: ActivityType }) {
 }
 
 /**
- * Atividades da publicação. Recebida: os prazos e as audiências que o texto indica (regras do servidor e, com análise
- * pronta, a IA) e "Revisar e criar atividades", o formulário de sempre, que conclui a publicação ao salvar. Em todas, as
+ * Atividades da publicação. Recebida: os prazos e as audiências que o texto indica (regras do servidor) e "Revisar e criar atividades", o formulário de sempre, que conclui a publicação ao salvar. Em todas, as
  * atividades já criadas a partir dela e o + para uma atividade avulsa, ligada à publicação, sem concluí-la.
  */
 export function PublicationActivitiesCard({
@@ -90,7 +89,6 @@ export function PublicationActivitiesCard({
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                         <span className="text-sm text-foreground [overflow-wrap:anywhere]">{s.title}</span>
-                        {s.source === 'AI' && <Badge tone="primary">IA</Badge>}
                       </div>
                       <div className={cn('text-xs tabular-nums', s.type === 'DEADLINE' ? 'text-destructive' : 'text-muted-foreground')}>
                         {ACTIVITY_TYPE_LABEL[s.type]} · {when(s)}

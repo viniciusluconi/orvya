@@ -34,7 +34,7 @@ class SegurancaPainelTest extends TestCase
         config(['orvya.operations_require_ip_allowlist' => true]);
         $sa = $this->createSuperAdmin();
         $this->comSeguranca(['impersonationMaxMinutes' => 60, 'superadminIpAllowlist' => []], function () use ($sa) {
-            $bloqueada = $sa['client']->get('/superadmin/integrations/anthropic');
+            $bloqueada = $sa['client']->get('/superadmin/integrations/github');
             $this->assertSame(403, $bloqueada->status(), $bloqueada->getContent());
             $this->assertSame('OPERATIONS_IP_ALLOWLIST_REQUIRED', $bloqueada->json('error.code'));
             // Fora da Operação nada muda, e a própria lista continua editável para ser cadastrada.
@@ -43,7 +43,7 @@ class SegurancaPainelTest extends TestCase
             $salva = $sa['client']->put('/superadmin/settings/security', ['value' => ['impersonationMaxMinutes' => 60, 'superadminIpAllowlist' => ['127.0.0.1']]]);
             $this->assertSame(200, $salva->status(), $salva->getContent());
             app(SettingsService::class)->invalidate('security');
-            $this->assertSame(200, $sa['client']->get('/superadmin/integrations/anthropic')->status());
+            $this->assertSame(200, $sa['client']->get('/superadmin/integrations/github')->status());
         });
     }
 
@@ -52,19 +52,19 @@ class SegurancaPainelTest extends TestCase
         config(['orvya.operations_require_ip_allowlist' => false]);
         $sa = $this->createSuperAdmin();
         $this->comSeguranca(['impersonationMaxMinutes' => 60, 'superadminIpAllowlist' => []], function () use ($sa) {
-            $this->assertSame(200, $sa['client']->get('/superadmin/integrations/anthropic')->status());
+            $this->assertSame(200, $sa['client']->get('/superadmin/integrations/github')->status());
         });
     }
 
     /** @return list<string> */
-    private static function rotasDasRevisoes(bool $ligadas): array
+    private static function rotasDoRepositorio(bool $ligado): array
     {
-        config(['orvya.reviews_enabled' => $ligadas]);
+        config(['orvya.git_panel_enabled' => $ligado]);
         $router = app('router');
         $antes = $router->getRoutes();
         $router->setRoutes(new RouteCollection);
         try {
-            require app_path('Modules/Reviews/routes.php');
+            require app_path('Modules/Repository/routes.php');
 
             return array_map(static fn ($r) => $r->methods()[0].' '.$r->uri(), array_values($router->getRoutes()->getRoutes()));
         } finally {
@@ -73,32 +73,23 @@ class SegurancaPainelTest extends TestCase
         }
     }
 
-    public function test_revisoes_e_git_nao_registram_rotas_fora_do_desenvolvimento(): void
+    public function test_git_pelo_painel_nao_registra_rotas_fora_do_desenvolvimento(): void
     {
-        $desligadas = self::rotasDasRevisoes(false);
-        $this->assertContains('POST superadmin/integrations/openai/codex/login', $desligadas);
-        $this->assertContains('DELETE superadmin/integrations/openai/codex/login', $desligadas);
-        $this->assertContains('DELETE superadmin/integrations/openai/codex', $desligadas);
-        $this->assertContains('GET superadmin/integrations/anthropic', $desligadas, 'a Anthropic serve ao assistente do Atendimento');
-        foreach ($desligadas as $rota) {
-            $this->assertStringNotContainsString('reviews', $rota);
-            $this->assertStringNotContainsString('github', $rota);
-        }
-        $ligadas = self::rotasDasRevisoes(true);
-        $this->assertContains('POST superadmin/reviews', $ligadas);
-        $this->assertContains('POST superadmin/integrations/github/tasks', $ligadas);
+        $this->assertSame([], self::rotasDoRepositorio(false));
+        $this->assertContains('POST superadmin/integrations/github/tasks', self::rotasDoRepositorio(true));
     }
 
-    public function test_auth_me_so_publica_as_revisoes_onde_elas_existem(): void
+    public function test_auth_me_so_publica_o_git_pelo_painel_onde_ele_existe(): void
     {
         $sa = $this->createSuperAdmin();
-        config(['orvya.reviews_enabled' => true]);
-        $this->assertTrue($sa['client']->get('/auth/me')->json('features.reviews'));
-        config(['orvya.reviews_enabled' => false]);
+        config(['orvya.git_panel_enabled' => true]);
+        $this->assertTrue($sa['client']->get('/auth/me')->json('features.gitPanel'));
         $this->assertNull($sa['client']->get('/auth/me')->json('features.reviews'));
+        config(['orvya.git_panel_enabled' => false]);
+        $this->assertNull($sa['client']->get('/auth/me')->json('features.gitPanel'));
         $escritorio = $this->createTenantWithOwner();
-        config(['orvya.reviews_enabled' => true]);
-        $this->assertNull($escritorio['client']->get('/auth/me')->json('features.reviews'), 'quem não é da plataforma nunca recebe a chave');
+        config(['orvya.git_panel_enabled' => true]);
+        $this->assertNull($escritorio['client']->get('/auth/me')->json('features.gitPanel'), 'quem não é da plataforma nunca recebe a chave');
     }
 
     public function test_seed_de_demonstracao_so_cria_super_admin_em_localhost_e_sem_senha_publica(): void

@@ -3,11 +3,11 @@ import { applyFilter, as, deleteTenant, pageTab, PW, U, uid } from './30-helpers
 
 // Super Admin reformulado: menu, abas e filtros na URL, gavetas com foco e Escape,
 // detalhe do escritório, permissões por área, acesso para atendimento, redirecionamentos das telas antigas e recursos
-// removidos. Não chama serviços pagos: sem Anthropic configurada, a área de revisões mostra os pré-requisitos.
+// removidos. Não chama serviços pagos.
 test.describe.configure({ mode: 'serial' });
 
 // O Atendimento entra com `features.support` do servidor (versão com o módulo de suporte pelo WhatsApp).
-const MENU = ['Painel', 'Contas e usuários', 'Atendimento', 'Planos', 'Cobranças', 'Integrações', 'Revisões por IA', 'Equipe Superadmin', 'Atividades', 'Configurações'];
+const MENU = ['Painel', 'Contas e usuários', 'Atendimento', 'Planos', 'Cobranças', 'Integrações', 'Repositório', 'Equipe Superadmin', 'Atividades', 'Configurações'];
 
 let sa: Awaited<ReturnType<typeof as>>;
 let T: { id: string; name: string };
@@ -47,11 +47,12 @@ test('menu lateral com as áreas, cabeçalho e painel sem itens removidos', asyn
   await expect(page.getByRole('heading', { level: 1, name: 'Painel' })).toBeVisible();
   for (const item of MENU) await expect(page.getByRole('link', { name: item, exact: true }).first()).toBeVisible();
   // Botão da pessoa no cabeçalho (o mesmo do aplicativo): nome acessível vindo do conteúdo, sem aria-label (WCAG 2.5.3).
-  const profile = page.getByRole('banner').locator('button[aria-haspopup="menu"]').filter({ has: page.locator('[data-slot="avatar"]') });
+  // Desde 26/11/2026 o botão mostra o nome, sem a foto: localizado pela marca do próprio componente (ShellProfileButton).
+  const profile = page.getByRole('banner').locator('button[data-profile-button][aria-haspopup="menu"]');
   await expect(profile).toBeVisible();
   await expect(profile).not.toHaveAttribute('aria-label', /./);
   await expect(profile).toHaveAccessibleName(/\S/);
-  for (const removed of ['Servidores', 'Docker', 'Terminal', 'Banco de dados', 'Recursos em teste', 'WhatsApp', 'Assinatura digital']) {
+  for (const removed of ['Servidores', 'Docker', 'Terminal', 'Banco de dados', 'Recursos em teste', 'WhatsApp', 'Assinatura digital', 'Revisões por IA']) {
     await expect(page.getByRole('link', { name: removed, exact: true })).toHaveCount(0);
   }
   await expect(page.getByText(/em breve/i)).toHaveCount(0);
@@ -133,7 +134,7 @@ test('detalhe do escritório com abas na URL e funcionalidades efetivas', async 
   await expect(page).toHaveURL(new RegExp(`/superadmin/accounts/offices/${T.id}\\?tab=members`));
 });
 
-test('planos, cobranças, funcionalidades, revisões e integrações com dados reais', async () => {
+test('planos, cobranças, funcionalidades, repositório e integrações com dados reais', async () => {
   const page = sa.page;
   await page.goto('/superadmin/plans');
   await expect(page.getByRole('heading', { level: 1, name: 'Planos' })).toBeVisible();
@@ -151,37 +152,23 @@ test('planos, cobranças, funcionalidades, revisões e integrações com dados r
 
   await page.goto('/superadmin/features');
   await expect(page.getByRole('heading', { level: 1, name: 'Planos' })).toBeVisible();
-  await expect(page.getByText('Busca automática de processos')).toBeVisible();
+  await expect(page.getByText('Busca automática de processos').first()).toBeVisible();
   await expect(page.getByRole('switch', { name: /Busca automática de processos no plano/ }).first()).toBeVisible();
-  // As revisões por IA saíram de Funcionalidades para uma área própria do menu (o endereço antigo leva até ela).
-  await page.goto('/superadmin/features?tab=reviews');
-  await expect(page).toHaveURL(/\/superadmin\/reviews$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Revisões por IA' })).toBeVisible();
-  for (const section of ['Design system', 'Módulos', 'Integrações']) await expect(page.getByRole('heading', { level: 2, name: new RegExp(`^${section}`) })).toBeVisible();
-  // Sem a Anthropic, o executor e as verificações (como no CI), a página mostra o que falta e não deixa revisar.
-  const catalog = await sa.api.json('/superadmin/reviews/catalog');
-  const card = page.getByRole('row').filter({ hasText: 'Processos, atendimentos e buscas' });
-  if (catalog.blockers.length > 0) {
-    await expect(page.getByText('Revisão por IA indisponível')).toBeVisible();
-    await expect(page.getByText(catalog.blockers[0])).toBeVisible();
-    await expect(card.getByRole('button', { name: 'Revisar' })).toBeDisabled();
-  } else {
-    await expect(page.getByText('Revisão por IA indisponível')).toHaveCount(0);
-    await expect(card.getByRole('button', { name: 'Revisar' })).toBeEnabled();
-  }
-  await tab(page, 'Revisões por IA', /Repositório/).click();
-  await expect(page).toHaveURL(/tab=repository/);
+  // As revisões por IA saíram (01/12/2026): o endereço antigo leva ao Repositório, que ficou só com o Git.
+  await page.goto('/superadmin/reviews?tab=history');
+  await expect(page).toHaveURL(/\/superadmin\/repository$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Repositório' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Alterações no código' })).toBeVisible();
+  expect((await sa.api.get('/superadmin/reviews/catalog')).status()).toBe(404);
 
   await page.goto('/superadmin/integrations');
   await expect(page.getByRole('heading', { level: 1, name: 'Integrações' })).toBeVisible();
-  for (const name of ['Asaas da plataforma', 'Cobranças dos escritórios', 'E-mail', 'Armazenamento', 'Login com Google', 'Buscas judiciais', 'Índices de cálculo', 'Anthropic']) {
+  for (const name of ['Asaas da plataforma', 'Cobranças dos escritórios', 'E-mail', 'Armazenamento', 'Login com Google', 'Buscas judiciais', 'Índices de cálculo']) {
     await expect(page.getByRole('link', { name: new RegExp(`^${name}`) })).toBeVisible();
   }
-  await page.getByRole('link', { name: /^Anthropic/ }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Anthropic' })).toBeVisible();
-  await expect(page.getByLabel('Modelo', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('Esforço', { exact: true })).toBeVisible();
+  // A Anthropic e a OpenAI saíram com a remoção da IA.
+  for (const name of ['Anthropic', 'OpenAI']) await expect(page.getByRole('link', { name: new RegExp(`^${name}`) })).toHaveCount(0);
+  for (const api of ['/superadmin/integrations/anthropic', '/superadmin/integrations/openai']) expect((await sa.api.get(api)).status(), api).toBe(404);
 });
 
 test('equipe, atividades e configurações', async () => {
@@ -219,7 +206,7 @@ test('telas antigas redirecionam e recursos removidos não existem', async () =>
     ['/superadmin/coupons', /\/superadmin\/plans\?tab=coupons/],
     ['/superadmin/invoices', /\/superadmin\/billing\?tab=invoices|\/superadmin\/billing$/],
     ['/superadmin/feature-flags', /\/superadmin\/plans\?tab=functions/],
-    ['/superadmin/features?tab=reviews', /\/superadmin\/reviews$/],
+    ['/superadmin/reviews', /\/superadmin\/repository$/],
     ['/superadmin/settings?tab=billing', /\/superadmin\/billing\?tab=rules$/],
     ['/superadmin/notices', /\/superadmin\/settings\?tab=communication/],
     ['/superadmin/audit', /\/superadmin\/activity/],
@@ -233,9 +220,11 @@ test('telas antigas redirecionam e recursos removidos não existem', async () =>
     await page.goto(removed);
     await expect(page.getByText('Página não encontrada'), removed).toBeVisible();
   }
-  for (const api of ['/superadmin/ops/servers', '/superadmin/database', '/superadmin/system', '/superadmin/api-buscas/reference']) {
+  for (const api of ['/superadmin/ops/servers', '/superadmin/database', '/superadmin/api-buscas/reference', '/superadmin/reviews', '/superadmin/ai-analysis']) {
     expect((await sa.api.get(api)).status(), api).toBe(404);
   }
+  // O painel do sistema (troca de versão, recursos e ações) voltou ao Super Admin.
+  expect((await sa.api.get('/superadmin/system')).status()).toBe(200);
 });
 
 test('administrador só de Cobrança vê só o que pode, também na API', async ({ browser }) => {
@@ -246,8 +235,8 @@ test('administrador só de Cobrança vê só o que pode, também na API', async 
     watch(billing.page);
     await billing.page.goto('/superadmin');
     for (const visible of ['Painel', 'Planos', 'Cobranças']) await expect(billing.page.getByRole('link', { name: visible, exact: true }).first()).toBeVisible();
-    for (const hidden of ['Contas e usuários', 'Atendimento', 'Funcionalidades', 'Revisões por IA', 'Equipe Superadmin', 'Atividades']) await expect(billing.page.getByRole('link', { name: hidden, exact: true })).toHaveCount(0);
-    for (const forbidden of ['/superadmin/accounts/stats', '/superadmin/reviews/catalog', '/superadmin/audit-logs', '/superadmin/integrations/anthropic', '/superadmin/support/conversations', '/superadmin/integrations/whatsapp']) {
+    for (const hidden of ['Contas e usuários', 'Atendimento', 'Funcionalidades', 'Repositório', 'Equipe Superadmin', 'Atividades']) await expect(billing.page.getByRole('link', { name: hidden, exact: true })).toHaveCount(0);
+    for (const forbidden of ['/superadmin/accounts/stats', '/superadmin/integrations/github', '/superadmin/audit-logs', '/superadmin/support/conversations', '/superadmin/integrations/whatsapp']) {
       expect((await billing.api.get(forbidden)).status(), forbidden).toBe(403);
     }
     expect((await billing.api.get('/superadmin/billing/summary')).status()).toBe(200);

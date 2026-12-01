@@ -7,19 +7,16 @@ use App\Core\Services\SettingsService;
 use App\Models\AdminTask;
 use App\Models\AppRelease;
 use App\Models\AuditLog;
-use App\Modules\Reviews\Ai\AnthropicService;
-use App\Modules\Reviews\Git\GitHubService;
-use App\Modules\Reviews\Tasks\AdminTaskService;
-use App\Modules\Reviews\Tasks\ExecutorStatus;
+use App\Modules\Repository\Git\GitHubService;
+use App\Modules\Repository\Tasks\AdminTaskService;
+use App\Modules\Repository\Tasks\ExecutorStatus;
 use App\Modules\Superadmin\System\ReleaseChangelog;
-use App\Modules\Superadmin\System\ReleaseNotesGenerator;
 use App\Modules\Superadmin\System\ReleaseService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
-use Mockery;
 use Tests\ApiClient;
 use Tests\TestCase;
 
@@ -150,9 +147,8 @@ class SuperadminSystemTest extends TestCase
     public function test_notas_da_versao_exigem_o_executor(): void
     {
         $c = $this->ops()['client'];
-        $r = $c->post('/superadmin/system/releases/notes', ['version' => '1.0.3']);
-        $this->assertSame('EXECUTOR_OFFLINE', $r->json('error.code'), $r->getContent());
-        // Salvar confere a versão e as notas antes de ir ao executor.
+        // Salvar confere a versão e as notas antes de ir ao executor. A geração pela IA saiu (01/12/2026).
+        $this->assertContains($c->post('/superadmin/system/releases/notes', ['version' => '1.0.3'])->status(), [404, 405]);
         $this->assertSame('version', $c->put('/superadmin/system/releases/notes', ['version' => '1.0.2', 'notes' => '- A'])->json('error.details.fieldErrors.0.path'));
         $this->assertSame('notes', $c->put('/superadmin/system/releases/notes', ['version' => '1.0.3', 'notes' => ' '])->json('error.details.fieldErrors.0.path'));
         $this->assertSame('EXECUTOR_OFFLINE', $c->put('/superadmin/system/releases/notes', ['version' => '1.0.3', 'notes' => '- A'])->json('error.code'));
@@ -200,8 +196,8 @@ class SuperadminSystemTest extends TestCase
             File::put("$repo/CHANGELOG.md", "# Histórico de versões\n\n## [8000.$n.0] — 24/11/2026\n\n- Versão em execução\n");
             $git(['add', '.']);
             $git(['commit', '-qm', 'Versão em execução']);
-            config(['reviews.workspace' => $repo]);
-            Cache::put(ExecutorStatus::KEY, ['claudeCli' => null, 'workspace' => ['isRepo' => true, 'branch' => 'main', 'problem' => null], 'checks' => ['available' => true, 'checkedAt' => null], 'at' => now()->toIso8601String()], 60);
+            config(['repository.workspace' => $repo]);
+            Cache::put(ExecutorStatus::KEY, ['workspace' => ['isRepo' => true, 'branch' => 'main', 'problem' => null], 'at' => now()->toIso8601String()], 60);
             $c = $this->ops()['client'];
 
             // Salvas com o número errado e depois com o certo: só a entrada certa fica, no topo e uma vez.
@@ -231,7 +227,7 @@ class SuperadminSystemTest extends TestCase
         }
     }
 
-    /** Salva as notas pela API e roda a tarefa como o executor de revisões. */
+    /** Salva as notas pela API e roda a tarefa como o executor do repositório. */
     private function saveNotes(ApiClient $c, array $body): AdminTask
     {
         $r = $c->put('/superadmin/system/releases/notes', $body);
@@ -268,33 +264,5 @@ class SuperadminSystemTest extends TestCase
         File::move("{$this->bridge}/host/requests/$id.req", "{$this->bridge}/host/$id.done");
         File::put("{$this->bridge}/host/status/$id.status", "success\n");
         $this->assertSame(200, $c->post('/superadmin/system/vps/dns', ['servers' => ['1.1.1.1', '', '2606:4700:4700::1111']])->status());
-    }
-
-    public function test_notas_da_versao_leem_o_historico_do_repositorio(): void
-    {
-        $repo = sys_get_temp_dir().'/orvya-notes-'.self::uid();
-        File::ensureDirectoryExists($repo);
-        try {
-            $git = static fn (array $args) => Process::path($repo)->run(['git', '-c', 'user.name=T', '-c', 'user.email=t@t.local', ...$args])->throw();
-            $git(['init', '-q']);
-            File::put("$repo/a.txt", "um\n");
-            File::put("$repo/CHANGELOG.md", "# Histórico de versões\n");
-            $git(['add', '.']);
-            $git(['commit', '-qm', 'Primeira versão do recurso']);
-            File::put("$repo/a.txt", "dois\n");
-            File::put("$repo/.env", "SEGREDO=1\n");
-            // Notas já salvas no CHANGELOG.md não entram na geração das novas.
-            File::append("$repo/CHANGELOG.md", "\n## [1.0.3] — notas já salvas\n");
-
-            $ai = Mockery::mock(AnthropicService::class)->makePartial();
-            $ai->shouldReceive('complete')->once()->withArgs(function (string $system, string $prompt) {
-                return str_contains($prompt, 'Primeira versão do recurso') && str_contains($prompt, '+dois') && ! str_contains($prompt, 'SEGREDO') && ! str_contains($prompt, 'notas já salvas');
-            })->andReturn("- Ajuste do recurso\n2. **Correção** de texto\n\n");
-            // Um campo só: uma alteração por linha, como item de lista do CHANGELOG.md.
-            $text = (new ReleaseNotesGenerator($ai, $repo))->generate(['version' => '1.0.3', 'current' => '1.0.2']);
-            $this->assertSame("- Ajuste do recurso\n- Correção de texto", $text);
-        } finally {
-            File::deleteDirectory($repo);
-        }
     }
 }

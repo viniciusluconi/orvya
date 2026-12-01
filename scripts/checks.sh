@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Verificações do Orvya, por nome fixo. Os mesmos comandos rodam no CI (.github/workflows/ci.yml) e no contêiner
-# review-checks, que atende as revisões por IA do Super Admin. Nenhuma verificação chama serviços externos pagos.
+# Verificações do Orvya, por nome fixo. Rodam no CI (.github/workflows/ci.yml), no contêiner de verificações (serviço
+# checks do Compose). Nenhuma verificação chama serviços externos pagos.
 #
 # Uso: scripts/checks.sh list | all | fix backend-style | <verificação> [filtro]
 #   O filtro só vale para backend-tests (--filter do PHPUnit). "fix backend-style" aplica as correções do Pint (as

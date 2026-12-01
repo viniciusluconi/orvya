@@ -18,8 +18,7 @@ use Throwable;
 /**
  * API do site externo (site público e central de ajuda fora do app), chamada servidor a servidor. `GET /public/site`
  * é aberta; a medição (`/public/site/hits`) e a busca pela OAB (`/public/site/oab-preview*`) passam pelo
- * {@see SiteKey} e usam o IP e o navegador do visitante ({@see SiteVisitor}). O chat do site (`/public/site/chat*`)
- * fica no Atendimento (`Support/Site/SiteChatController`), com as mesmas regras de chave e visitante.
+ * {@see SiteKey} e usam o IP e o navegador do visitante ({@see SiteVisitor}).
  */
 #[PublicRoute]
 #[SkipCsrf]

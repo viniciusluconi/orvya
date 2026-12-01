@@ -16,7 +16,6 @@ interface SupportLinks {
  */
 const TOPICS: { icon: HelpIconName; title: string; tip: string; subject: string; path: string }[] = [
   { icon: 'agenda', title: 'Agenda, atividades e workflows', tip: 'Faça a distribuição de prazos, tarefas, audiências e rotinas.', subject: 'agenda', path: '/ajuda/agenda/' },
-  { icon: 'inteligencia', title: 'Análise com IA', tip: 'Procedimentos de leitura, redação e pesquisa para escritórios com a função habilitada.', subject: 'IA', path: '/ajuda/analise-com-ia/' },
   { icon: 'contatos', title: 'Clientes e atendimentos', tip: 'Mantenha o histórico de pessoas, empresas, atendimentos e acessos ao portal.', subject: 'clientes', path: '/ajuda/clientes/' },
   { icon: 'equipe', title: 'Conta, equipe e permissões', tip: 'Organize o escritório, os convites, a visibilidade e as notificações.', subject: 'equipe', path: '/ajuda/escritorio/' },
   { icon: 'calculos', title: 'Cálculos jurídicos e previdenciários', tip: 'Revise parâmetros, consulte a memória e compare cenários.', subject: 'cálculos', path: '/ajuda/calculos/' },
@@ -36,7 +35,6 @@ const SITE_VIDEOS: (Video & { thumbnail: string })[] = [
   { title: 'Processos', demo: true, url: siteUrl('/videos/01-orvya-processos.mp4?v=2'), thumbnail: siteUrl('/videos/01-orvya-processos.webp?v=2') },
   { title: 'Agenda e prazos', demo: true, url: siteUrl('/videos/02-orvya-agenda.mp4?v=2'), thumbnail: siteUrl('/videos/02-orvya-agenda.webp?v=2') },
   { title: 'Financeiro', demo: true, url: siteUrl('/videos/03-orvya-financeiro.mp4?v=2'), thumbnail: siteUrl('/videos/03-orvya-financeiro.webp?v=2') },
-  { title: 'Publicações com IA', demo: true, url: siteUrl('/videos/04-orvya-publicacoes-ia.mp4?v=2'), thumbnail: siteUrl('/videos/04-orvya-publicacoes-ia.webp?v=2') },
 ];
 
 type Video = { title: string; url: string; thumbnail?: string; demo?: boolean };

@@ -9,8 +9,6 @@ use App\Models\Membership;
 use App\Models\SupportConversation;
 use App\Models\SupportMessage;
 use App\Models\User;
-use App\Modules\Support\Site\SiteChatChannel;
-use App\Modules\Support\Site\SiteChatService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -27,8 +25,6 @@ class SupportTimelineService
 
     public const INTENT_LABELS = ['handoff' => 'Pediu a equipe', 'rating' => 'Nota do atendimento'];
 
-    public const VERIFIED_HOURS = 24;
-
     /**
      * Mensagem recebida que o canal não repassa (no WhatsApp, `unsupported.type`): o que ela era, para a equipe saber
      * do que se trata sem ver o conteúdo.
@@ -43,7 +39,7 @@ class SupportTimelineService
     /** @var array<string, array<string, mixed>|null> botões dos modelos já consultados nesta leitura (nome|idioma) */
     private array $templateCache = [];
 
-    public function __construct(private SupportChannels $channels, private SupportSettings $settings) {}
+    public function __construct(private SupportChannels $channels) {}
 
     // ---------------------------------------------------------------- lista
 
@@ -74,8 +70,8 @@ class SupportTimelineService
     }
 
     /**
-     * Contadores do menu e da lista. `attention` é o que o item do menu mostra: com o assistente ligado, as conversas
-     * aguardando a equipe; sem ele (fase 1), também as que têm mensagem não lida.
+     * Contadores do menu e da lista. `attention` é o que o item do menu mostra: as conversas aguardando a equipe e as
+     * que têm mensagem não lida.
      *
      * @return array{waiting: int, mine: int, unread: int, attention: int}
      */
@@ -89,7 +85,7 @@ class SupportTimelineService
             'waiting' => $waiting,
             'mine' => $base()->where('mode', 'HUMAN')->where('assignedToId', $me->id)->count(),
             'unread' => $unread,
-            'attention' => $this->settings->assistantActive() ? $waiting : $base()->where(static fn ($q) => $q->where('unread', '>', 0)->orWhere(static fn ($w) => $w->where('mode', 'HUMAN')->whereNull('assignedToId')))->count(),
+            'attention' => $base()->where(static fn ($q) => $q->where('unread', '>', 0)->orWhere(static fn ($w) => $w->where('mode', 'HUMAN')->whereNull('assignedToId')))->count(),
         ];
     }
 
@@ -128,12 +124,9 @@ class SupportTimelineService
         return [
             'id' => $c->id,
             'channel' => $c->channel,
-            // O assistente de IA pode responder neste canal (no site, só com a IA ligada nos ajustes do chat).
-            'assistant' => (bool) ($capabilities['assistant'] ?? true),
             'title' => $contact ? SupportContactsService::title($contact, $user) : 'Contato',
             'phone' => $contact?->phone ? Phone::formatE164($contact->phone) : null,
             'username' => $contact?->username,
-            // No chat do site, o e-mail informado pelo visitante fica no lugar do celular.
             'email' => $contact?->email,
             'preview' => $c->lastPreview,
             'direction' => $c->lastDirection,
@@ -143,7 +136,6 @@ class SupportTimelineService
             'waiting' => $c->mode === 'HUMAN' && ! $c->assignedToId,
             'assignee' => $assignee ? ['id' => $assignee->id, 'name' => $assignee->name] : null,
             'windowOpen' => $this->windowOpen($c, $capabilities['windowHours'] ?? null),
-            'verified' => $this->verified($c),
             'tenants' => $office,
             // Quem é só cliente do portal de um escritório aparece como tal (é cliente do escritório, não do Orvya).
             'portal' => $office ? [] : $portal,
@@ -164,11 +156,6 @@ class SupportTimelineService
         return $hours === null ? true : (bool) $c->lastInboundAt?->copy()->addHours($hours)->isFuture();
     }
 
-    private function verified(SupportConversation $c): bool
-    {
-        return $c->verifiedUserId !== null && (bool) $c->verifiedAt?->gt(Carbon::now()->subHours(self::VERIFIED_HOURS));
-    }
-
     // ---------------------------------------------------------------- cabeçalho
 
     /** @return array<string, mixed> cabeçalho da conversa aberta: contato, usuário e escritórios, quem atende e o canal */
@@ -180,7 +167,6 @@ class SupportTimelineService
         $user = $contact?->userId ? ($context['users'][$contact->userId] ?? null) : null;
         $channel = $this->channels->get($c->channel);
         $hours = $channel->capabilities()['windowHours'];
-        $verified = $this->verified($c) && $c->verifiedUserId ? User::admin()->where('id', $c->verifiedUserId)->first(['id', 'name', 'email']) : null;
         $memberships = $user ? ($context['memberships'][$user->id] ?? collect()) : collect();
 
         return $this->row($c, $context) + [
@@ -201,7 +187,6 @@ class SupportTimelineService
                 'phoneVerified' => (bool) $user->phoneVerifiedAt, 'link' => $contact?->userLink,
                 'tenants' => $memberships->map(static fn (Membership $m) => ['id' => $m->tenantId, 'name' => $m->tenant?->name, 'status' => $m->tenant?->status, 'profile' => $m->profile, 'isAdmin' => (bool) $m->isAdmin, 'portal' => (bool) $m->isCustomerPortal])->values()->all(),
             ] : null,
-            'verifiedUser' => $verified ? ['id' => $verified->id, 'name' => $verified->name, 'email' => $verified->email, 'at' => $c->verifiedAt] : null,
             'windowEndsAt' => $hours !== null && $c->lastInboundAt ? $c->lastInboundAt->copy()->addHours($hours) : null,
             'handoffReason' => $c->mode === 'HUMAN' ? $c->handoffReason : null,
             'handoffAt' => $c->mode === 'HUMAN' ? $c->handoffAt : null,
@@ -213,10 +198,6 @@ class SupportTimelineService
             'channelReason' => $channel->unavailableReason(),
             'replyBlocked' => $channel->replyBlocked($c),
             'capabilities' => $channel->capabilities(),
-            // Chat do site (e o mesmo chat dentro do app): de onde veio, a página em que a conversa começou (só o caminho),
-            // a conta e o telefone informados nas etapas, o escritório da sessão (no app) e se a pessoa consultou há
-            // menos de 2 min.
-            'site' => ($origin = SiteChatChannel::origin($c)) ? $origin + ['present' => SiteChatService::present($c->id)] : null,
         ];
     }
 
@@ -303,12 +284,8 @@ class SupportTimelineService
         }
         $label = match ($m->author) {
             'TEAM' => $m->senderId ? ($names[$m->senderId] ?? 'Equipe') : 'Equipe',
-            'AI' => 'IA',
-            default => match ($m->action) {
-                'rating_request' => 'Pedido de nota',
-                'closed_notice' => 'Aviso de encerramento',
-                default => 'Resposta automática',
-            },
+            'AI' => 'IA', // mensagens antigas do assistente de IA, removido em 12/2026
+            default => $m->action === 'rating_request' ? 'Pedido de nota' : 'Resposta automática',
         };
 
         return $base + [

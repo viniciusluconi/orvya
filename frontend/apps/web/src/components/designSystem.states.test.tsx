@@ -184,23 +184,12 @@ describe('selos, contadores, avatares e etiquetas', () => {
         actions={<ActionChipButton label="Sugestão correta" aria-pressed={false} onClick={vote}><Icon name="thumbs-up" aria-hidden /></ActionChipButton>}>
         Criar audiência
       </ActionChip>
-      <ActionChip tone="ai" icon={<Icon name="sparkles" gradient="ai" aria-hidden />} aria-expanded={false}>Analisar com IA</ActionChip>
     </>);
     const group = screen.getByRole('group', { name: 'Sugestão de audiência: Criar audiência' });
     fireEvent.click(within(group).getByRole('button', { name: 'Sugestão: Criar audiência' }));
     expect(open).toHaveBeenCalledOnce();
     fireEvent.click(within(group).getByRole('button', { name: 'Sugestão correta' }));
     expect(vote).toHaveBeenCalledOnce();
-    // No tom da IA, sem ações, não há grupo: o próprio botão leva o texto, e o ícone usa o degradê em vez de currentColor.
-    const ai = screen.getByRole('button', { name: 'Analisar com IA' });
-    expect(ai.closest('[data-slot="action-chip"]')!.getAttribute('data-tone')).toBe('ai');
-    expect(ai.closest('[role="group"]')).toBeNull();
-    // Os ícones são de traço (Lucide): o degradê pinta o traço, e o preenchimento fica vazio.
-    const svg = ai.querySelector('svg')!;
-    expect(svg.getAttribute('stroke')).toMatch(/^url\(#icon-gradient-/);
-    expect(svg.getAttribute('fill')).toBe('none');
-    expect(ai.querySelector(`linearGradient#${svg.getAttribute('stroke')!.slice(5, -1)}`)).toBeTruthy();
-    expect(ai.querySelectorAll('defs stop')).toHaveLength(2);
   });
 
   it('o selo interativo é o próprio controle, com o nome visível, o tom e a ação nativa', () => {

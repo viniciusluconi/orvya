@@ -18,11 +18,9 @@ x-php-env: &php-env
   PHP_OPCACHE_VALIDATE: ${PHP_OPCACHE_VALIDATE:-1}
   PHP_FPM_MAX_CHILDREN: ${PHP_FPM_MAX_CHILDREN:-8}
   PHP_FPM_SSE_MAX_CHILDREN: ${PHP_FPM_SSE_MAX_CHILDREN:-16}
-  # Workers fixos de cada supervisor do Horizon (config/horizon.php): fila principal, Atendimento, jobs longos e análise com IA.
+  # Workers fixos de cada supervisor do Horizon (config/horizon.php): fila principal e jobs longos.
   HORIZON_PROCESSES: ${HORIZON_PROCESSES:-4}
-  HORIZON_SUPPORT_PROCESSES: ${HORIZON_SUPPORT_PROCESSES:-2}
   HORIZON_LONG_PROCESSES: ${HORIZON_LONG_PROCESSES:-2}
-  HORIZON_AI_PROCESSES: ${HORIZON_AI_PROCESSES:-2}
   DB_HOST: postgres
   DB_PORT: 5432
   DB_DATABASE: ${DB_NAME:-orvya}
@@ -60,10 +58,7 @@ x-php-env: &php-env
   ASAAS_SIMULATION_ENABLED: ${ASAAS_SIMULATION_ENABLED:-true}
   GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
   GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
-  # Revisões por IA e GitHub (Super Admin › Integrações): em branco, valem as credenciais salvas no painel.
-  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-  CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN:-}
-  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  # GitHub (Super Admin › Repositório): em branco, vale o token salvo no painel.
   GITHUB_TOKEN: ${GITHUB_TOKEN:-}
   # WhatsApp da plataforma (Super Admin › Atendimento): em branco, valem as credenciais salvas no painel.
   WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
@@ -102,7 +97,9 @@ x-php-env: &php-env
   # Site externo (rotas /api/v1/public/site*): domínio do site e chave do X-Site-Key; sem a chave, as rotas com chave respondem 503.
   SITE_URL: ${SITE_URL:-}
   SITE_API_KEY: ${SITE_API_KEY:-}
-  # Ferramentas de desenvolvimento: em branco, ligadas fora de produção (revisões) e só em produção (lista de IPs).
+  # Ferramentas de desenvolvimento: em branco, ligadas fora de produção (Git pelo painel; REVIEWS_ENABLED é o nome
+  # antigo, ainda aceito) e só em produção (lista de IPs).
+  GIT_PANEL_ENABLED: ${GIT_PANEL_ENABLED:-}
   REVIEWS_ENABLED: ${REVIEWS_ENABLED:-}
   OPERATIONS_REQUIRE_IP_ALLOWLIST: ${OPERATIONS_REQUIRE_IP_ALLOWLIST:-}
   # Dados fictícios: só com DEMO_SEED=true e fora de produção; sem DEMO_PASSWORD, senha aleatória no log do setup.
@@ -342,9 +339,9 @@ services:
     mem_limit: ${COURT_BROWSER_MEM_LIMIT:-1280m}
     networks: [internal]
 
-  # ---------------------------------------------------------------- revisões por IA (perfil "review")
-  # Executor das revisões e das operações de Git do Super Admin: roda o código da própria imagem, enxerga o
-  # repositório em /workspace e fala com a Anthropic e o GitHub. Sobe com: docker compose --profile review up -d
+  # ---------------------------------------------------------------- Git pelo painel (perfil "review")
+  # Executor das operações de Git do Super Admin (Repositório): roda o código da própria imagem, enxerga o repositório
+  # em /workspace e fala com o GitHub. Sobe com: docker compose --profile review up -d
   reviewer:
     <<: *backend
     profiles: [review]
@@ -354,47 +351,30 @@ services:
       target: reviewer
       args:
         COMPOSER_DEV: ${COMPOSER_DEV:-1}
-        INSTALL_CLAUDE_CODE: ${INSTALL_CLAUDE_CODE:-1}
-        CLAUDE_CODE_VERSION: ${CLAUDE_CODE_VERSION:-stable}
-        INSTALL_CODEX: ${INSTALL_CODEX:-1}
-        CODEX_VERSION: ${CODEX_VERSION:-0.171.0}
     image: orvya-php/reviewer:${APP_VERSION:-2.0.0}
     restart: unless-stopped
-    command: ["php", "artisan", "orvya:reviews-worker"]
+    command: ["php", "artisan", "orvya:admin-tasks-worker"]
     stop_grace_period: 30s
     environment:
       <<: *php-env
       REVIEW_WORKSPACE: /workspace
-      REVIEW_CHECKS_DIR: /var/lib/orvya/review-checks
-      REVIEW_STATE_DIR: /var/lib/orvya/review-state
-      # Limites do sistema para a revisão persistir até ficar íntegra (backend/config/reviews.php).
-      REVIEW_MAX_MINUTES: ${REVIEW_MAX_MINUTES:-480}
-      REVIEW_MAX_TURNS: ${REVIEW_MAX_TURNS:-250}
-      REVIEW_MAX_SESSIONS: ${REVIEW_MAX_SESSIONS:-8}
-      REVIEW_RETRY_SECONDS: ${REVIEW_RETRY_SECONDS:-60}
-      REVIEW_CHECKS_WAIT_SECONDS: ${REVIEW_CHECKS_WAIT_SECONDS:-900}
-      REVIEW_COOLDOWN_MINUTES: ${REVIEW_COOLDOWN_MINUTES:-60}
-      REVIEW_STALE_MINUTES: ${REVIEW_STALE_MINUTES:-30}
-      CLAUDE_CODE_BIN: ${CLAUDE_CODE_BIN:-claude}
-      CODEX_BIN: ${CODEX_BIN:-codex}
     volumes:
       - database-control:/var/lib/orvya/database
       - .:/workspace
-      - review-checks:/var/lib/orvya/review-checks
-      - review-state:/var/lib/orvya/review-state
     depends_on:
       setup: { condition: service_completed_successfully }
 
-  # Verificações das revisões (scripts/checks.sh): sem o repositório montado, sem os segredos da aplicação e sem
-  # rede externa. Recebe a cópia dos arquivos permitidos a cada pedido e testa com os serviços de teste abaixo.
-  review-checks:
-    profiles: [review]
+  # ---------------------------------------------------------------- verificações (perfil "checks", usado pelo CI)
+  # scripts/checks.sh sem o repositório montado, sem os segredos da aplicação e sem rede externa: recebe um pacote com
+  # os arquivos do repositório, testa com os serviços de teste abaixo e sai. Uso:
+  #   docker compose --profile checks run --rm -v /tmp/repo.tar:/tmp/repo.tar:ro checks /tmp/repo.tar backend-tests
+  checks:
+    profiles: [checks]
     build:
       context: .
       dockerfile: infra/docker/backend.Dockerfile
       target: checks
-    image: orvya-php/review-checks:${APP_VERSION:-2.0.0}
-    restart: unless-stopped
+    image: orvya-php/checks:${APP_VERSION:-2.0.0}
     environment:
       APP_KEY: base64:b3J2eWEtY2hlY2tzLW9ubHktYXBwLWtleS0zMmJ5dGU=
       SESSION_SECRET: orvya-checks-only-session-secret
@@ -429,20 +409,19 @@ services:
       COURT_BROWSER_URL: http://court-browser.invalid:3200
       ENGINE_TOKEN: orvya-checks-only-engine-token
       REALTIME_TOKEN: orvya-checks-only-realtime-token
-      REVIEW_CHECK_TIMEOUT: ${REVIEW_CHECK_TIMEOUT:-3600}
-    volumes:
-      - review-checks:/var/lib/orvya/review-checks
-    mem_limit: ${REVIEW_CHECKS_MEM_LIMIT:-4g}
+      CHECK_TIMEOUT: ${CHECK_TIMEOUT:-3600}
+    mem_limit: ${CHECKS_MEM_LIMIT:-4g}
     depends_on:
       checks-postgres: { condition: service_healthy }
       checks-redis: { condition: service_healthy }
       checks-minio: { condition: service_healthy }
+      checks-mailpit: { condition: service_started }
       checks-engine: { condition: service_healthy }
     networks: [checks]
 
   # Engine (PDF, DOCX, relatórios) para os testes do backend que geram documentos de verdade.
   checks-engine:
-    profiles: [review]
+    profiles: [checks]
     # Mesma imagem do serviço engine, construída só por ele (ver x-backend-base).
     image: orvya-php/engine:${APP_VERSION:-2.0.0}
     pull_policy: never
@@ -468,7 +447,7 @@ services:
     networks: [checks]
 
   checks-postgres:
-    profiles: [review]
+    profiles: [checks]
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
@@ -488,7 +467,7 @@ services:
     networks: [checks]
 
   checks-redis:
-    profiles: [review]
+    profiles: [checks]
     image: redis:7-alpine
     restart: unless-stopped
     command: ["redis-server", "--requirepass", "checks-only", "--save", ""]
@@ -500,7 +479,7 @@ services:
     networks: [checks]
 
   checks-minio:
-    profiles: [review]
+    profiles: [checks]
     image: cgr.dev/chainguard/minio@sha256:090010a3f73f6aa2dff606c61cd0de3640b22748abe19f4e48cce6dc9de7a53f
     restart: unless-stopped
     command: ["server", "/data"]
@@ -516,7 +495,7 @@ services:
     networks: [checks]
 
   checks-mailpit:
-    profiles: [review]
+    profiles: [checks]
     image: axllent/mailpit:v1.21
     restart: unless-stopped
     networks: [checks]
@@ -532,5 +511,3 @@ volumes:
   redisdata:
   miniodata:
   database-control:
-  review-checks:
-  review-state:

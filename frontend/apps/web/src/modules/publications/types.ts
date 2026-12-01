@@ -23,8 +23,6 @@ export interface Publication {
   treatedByName: string | null;
   treatedAt: string | null;
   activitiesCount: number;
-  /** Já tem análise com IA terminada: a linha mostra a análise recolhida em vez do botão de pedir. */
-  hasAiAnalysis?: boolean;
 }
 
 /** Atividade criada a partir da publicação, como a página da publicação a lista. */

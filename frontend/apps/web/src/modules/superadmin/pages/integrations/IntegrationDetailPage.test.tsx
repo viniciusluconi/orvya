@@ -16,7 +16,7 @@ const clients: QueryClient[] = [];
 afterEach(() => { cleanup(); clients.splice(0).forEach((client) => client.clear()); vi.restoreAllMocks(); auth.role = 'SUPER_ADMIN'; });
 
 const summary = (key: IntegrationKey, name: string, extra: Partial<IntegrationSummary> = {}): IntegrationSummary => ({
-  key, name, description: `${name}: uso na plataforma.`, state: 'active', stateLabel: 'Ativa', detail: null, source: 'db', sourceLabel: 'Painel', lastTest: null, testable: true, toggle: null, reviewKey: null, ...extra,
+  key, name, description: `${name}: uso na plataforma.`, state: 'active', stateLabel: 'Ativa', detail: null, source: 'db', sourceLabel: 'Painel', lastTest: null, testable: true, toggle: null, ...extra,
 });
 const OVERVIEW = [
   summary('storage', 'Armazenamento', { sourceLabel: 'Painel (S3)', detail: 'orvya-documentos' }),

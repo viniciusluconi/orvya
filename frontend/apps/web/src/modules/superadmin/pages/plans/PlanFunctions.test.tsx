@@ -37,24 +37,24 @@ describe('funções do plano', () => {
   it('na gaveta, agrupa as funções, mostra o padrão de cada uma e grava a escolha explícita', async () => {
     const onChange = vi.fn();
     wrap(<Drawer initial={{ billing: true }} onChange={onChange} />);
-    expect(screen.getByText('14 de 14 incluídas')).toBeTruthy();
+    expect(screen.getByText('11 de 11 incluídas')).toBeTruthy();
     expect(isOn(switchOf('Financeiro completo no plano'))).toBe(true);
     expect(isOn(switchOf('Cálculos jurídicos no plano'))).toBe(true);
     expect(isOn(switchOf('Cálculos previdenciários no plano'))).toBe(true);
 
     fireEvent.click(switchOf('Workflows no plano'));
     expect(onChange).toHaveBeenLastCalledWith({ billing: true, workflows: false });
-    expect(screen.getByText('13 de 14 incluídas')).toBeTruthy();
+    expect(screen.getByText('10 de 11 incluídas')).toBeTruthy();
 
     fireEvent.click(switchOf('Cálculos jurídicos no plano'));
     expect(isOn(switchOf('Cálculos previdenciários no plano'))).toBe(false);
-    expect(screen.getByText('10 de 14 incluídas')).toBeTruthy();
+    expect(screen.getByText('7 de 11 incluídas')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Incluir todas' }));
-    expect(Object.values(onChange.mock.lastCall![0])).toEqual(Array(14).fill(true));
-    expect(screen.getByText('14 de 14 incluídas')).toBeTruthy();
+    expect(Object.values(onChange.mock.lastCall![0])).toEqual(Array(11).fill(true));
+    expect(screen.getByText('11 de 11 incluídas')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Tirar todas' }));
-    expect(screen.getByText('0 de 14 incluídas')).toBeTruthy();
+    expect(screen.getByText('0 de 11 incluídas')).toBeTruthy();
   });
 
   it('na aba Funções, mostra os planos lado a lado e inclui ou tira a função na hora', async () => {

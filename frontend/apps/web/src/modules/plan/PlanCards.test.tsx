@@ -46,12 +46,12 @@ it('encerra a oferta em uma vitrine já aberta e preserva o selo do plano atual'
   expect(screen.getByText('Plano atual')).toBeTruthy();
 });
 it('leva as funções para a comparação do site, sem repetir na descrição os nomes das funções', () => {
-  const view = render(<PlanCards plans={[{ ...plan, description: 'Análise com IA\nSuporte por chat' }, { ...plan, id: 'sem-ia', code: 'SEM_IA', name: 'Sem IA', description: 'Suporte por chat', features: { aiAnalysis: false } }]} cycle="MONTHLY" />, { wrapper });
+  const view = render(<PlanCards plans={[{ ...plan, description: 'Portal do cliente\nSuporte por chat' }, { ...plan, id: 'sem-portal', code: 'SEM_PORTAL', name: 'Sem portal', description: 'Suporte por chat', features: { customerPortal: false } }]} cycle="MONTHLY" />, { wrapper });
   expect(view.container.querySelectorAll('details')).toHaveLength(0);
   const links = screen.getAllByRole('link', { name: 'Ver funções no site' });
   expect(links).toHaveLength(2);
   expect(links[0].getAttribute('href')).toMatch(/\/planos#comparar$/);
   expect(links[0].getAttribute('target')).toBe('_blank');
-  expect(screen.queryAllByText('Análise com IA')).toHaveLength(0);
+  expect(screen.queryAllByText('Portal do cliente')).toHaveLength(0);
   expect(screen.getAllByText('Suporte por chat')).toHaveLength(2);
 });

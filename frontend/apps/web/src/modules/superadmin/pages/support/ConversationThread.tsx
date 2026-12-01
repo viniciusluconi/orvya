@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Avatar, Badge, Banner, Button, Field, FormModal, Icon, IconButton, RowMenu, TextInput, masks, type IconName } from '@orvya/ui';
+import { Avatar, Badge, Banner, Button, Field, FormModal, Icon, IconButton, RowMenu, TextInput, type IconName } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { dateTime } from '@/lib/format';
 import { officePath, userPath } from '../../paths';
@@ -8,16 +8,8 @@ import { useSaPerms } from '../../ui';
 import { Composer, type ComposerHandle } from './Composer';
 import { MessageButtons, TEMPLATE_MEDIA } from './MessageButtons';
 import { MessageMedia } from './MessageMedia';
-import { CHANNELS, SITE_CHAT_ACCOUNT, avatarName, chatDay, chatTime, firstName, modeBadge, sameDay, type OutItem, type QuickReply, type SupportItem, type SupportThread } from './types';
+import { avatarName, chatDay, chatTime, firstName, modeBadge, sameDay, type OutItem, type QuickReply, type SupportItem, type SupportThread } from './types';
 import { WaText } from './wa';
-
-/** Telefone em E.164 (só dígitos) para exibir: o brasileiro com a máscara, o de fora com o "+". */
-function formatPhone(value: string | null | undefined): string {
-  const digits = (value ?? '').replace(/\D/g, '');
-  if (!digits) return '';
-  if (digits.startsWith('55') && (digits.length === 12 || digits.length === 13)) return masks.phone(digits.slice(2));
-  return `+${digits}`;
-}
 
 export type ThreadBusy = 'send' | 'media' | 'contact' | 'take' | 'release' | 'close' | null;
 
@@ -27,8 +19,6 @@ interface ThreadProps {
   busy: ThreadBusy;
   loadingOlder: boolean;
   replies: QuickReply[];
-  /** Assistente de IA respondendo: o selo do atendimento automático diz "Assistente de IA". */
-  assistantActive?: boolean;
   onBack: () => void;
   onOlder: () => void;
   onSend: (text: string) => Promise<boolean>;
@@ -44,28 +34,21 @@ interface ThreadProps {
 }
 
 const STATUS_ICON: Record<NonNullable<OutItem['status']>, IconName> = { queued: 'clock', accepted: 'check', sent: 'check', delivered: 'check-double', read: 'check-double', failed: 'exclamation-circle' };
+// AI: mensagens antigas do assistente de IA, removido em 12/2026.
 const AUTHOR_ICON: Record<OutItem['author'], IconName> = { TEAM: 'user-headset', AI: 'sparkles', SYSTEM: 'bolt' };
 
 /**
- * Conversa aberta: quem é (contato, cadastro, escritórios, identidade confirmada), o canal, quem atende (Assumir,
- * Devolver e Encerrar), as mensagens com os arquivos e a situação de cada envio, e a resposta da equipe: texto, emoji e
- * arquivo só quando o canal deixa (no WhatsApp, a janela de 24 h); fora dela, e para começar a conversa, um modelo
- * aprovado. Arquivo arrastado para a conversa vai para a caixa de mensagem. No chat do site: o e-mail informado no lugar
- * do celular, a origem ("Pelo app" quando veio do chat no canto do app, com o e-mail da conta), o tipo de conta e o
- * telefone informados, a página em que a conversa começou, se o visitante está com o chat aberto e a resposta só em texto.
+ * Conversa aberta: quem é (contato, cadastro e escritórios), o canal, quem atende (Assumir, Devolver e Encerrar), as
+ * mensagens com os arquivos e a situação de cada envio, e a resposta da equipe: texto, emoji e arquivo só com a janela
+ * de 24 h do WhatsApp aberta; fora dela, e para começar a conversa, um modelo aprovado. Arquivo arrastado para a
+ * conversa vai para a caixa de mensagem.
  */
 export function ConversationThread(props: ThreadProps) {
   const { thread, me, busy, loadingOlder, replies } = props;
   const c = thread.conversation;
   const perms = useSaPerms();
   const canReply = perms.canSupportReply;
-  const site = c.channel === 'SITE';
-  // No canal do site, a conversa que começou no chat do canto do app (a pessoa logada) e o telefone informado nela.
-  const fromApp = site && c.site?.source === 'app';
-  const sitePhone = site ? formatPhone(c.site?.phone) : '';
-  const channel = CHANNELS[c.channel] ?? CHANNELS.WHATSAPP;
-  // O assistente de IA não responde o chat do site: lá o atendimento automático é só o sem IA.
-  const badge = modeBadge(c, me, !!props.assistantActive && c.capabilities.assistant !== false);
+  const badge = modeBadge(c, me);
   const files = Object.values(c.capabilities.media).some(Boolean);
   const items = thread.items;
   const scroller = useRef<HTMLDivElement>(null);
@@ -134,7 +117,7 @@ export function ConversationThread(props: ThreadProps) {
     if (!prev || prev.kind !== it.kind || !sameDay(prev.at, it.at)) return true;
     return it.kind === 'out' && prev.kind === 'out' && prev.label !== it.label;
   };
-  // Janela de atendimento só no canal que tem (o WhatsApp); o chat do site não tem janela nem modelos.
+  // Janela de atendimento só no canal que tem (o WhatsApp).
   const windowText = c.capabilities.windowHours === null
     ? null
     : !c.hasInbound
@@ -142,7 +125,7 @@ export function ConversationThread(props: ThreadProps) {
       : c.windowEndsAt
         ? (c.windowOpen ? `Janela de 24 h aberta até ${dateTime(c.windowEndsAt)}` : `Janela de 24 h fechada desde ${dateTime(c.windowEndsAt)}`)
         : null;
-  const contactLine = site ? (c.contact?.email ?? c.email ?? 'Sem e-mail') : (c.contact?.phone ?? (c.username ? `@${c.username}` : 'Sem número'));
+  const contactLine = c.contact?.phone ?? (c.username ? `@${c.username}` : 'Sem número');
   const menu = [
     { label: c.contact?.saved ? 'Editar contato' : 'Salvar contato', onClick: editContact, hidden: !canReply },
     { label: 'Encerrar atendimento', onClick: props.onCloseService, hidden: !canReply || c.closed || !c.hasInbound },
@@ -181,30 +164,13 @@ export function ConversationThread(props: ThreadProps) {
       </header>
 
       <div className="flex flex-wrap gap-x-5 gap-y-1 border-b border-border px-4 py-2 text-xs text-muted-foreground">
-        <span className="inline-flex items-center gap-1"><Icon name={channel.icon} size="xs" aria-hidden />{channel.label}</span>
-        {site && (
-          <>
-            {fromApp && <span className="inline-flex items-center gap-1"><Icon name="desktop" size="xs" aria-hidden />Pelo app</span>}
-            <span className="inline-flex items-start gap-1"><Icon name="envelope" size="xs" aria-hidden /><span>{fromApp ? 'E-mail da conta logada no app' : 'E-mail informado no chat, sem confirmação'}</span></span>
-            {c.site?.account && SITE_CHAT_ACCOUNT[c.site.account] && <span className="inline-flex items-center gap-1"><Icon name="id-card" size="xs" aria-hidden />{SITE_CHAT_ACCOUNT[c.site.account]}</span>}
-            {sitePhone && <span className="inline-flex items-center gap-1"><Icon name="phone" size="xs" aria-hidden /><span>Telefone informado no chat: <span className="text-foreground tabular-nums">{sitePhone}</span></span></span>}
-            {c.site?.page && <span className="inline-flex items-start gap-1"><Icon name="link" size="xs" aria-hidden /><span>Começou na página <span className="break-all text-foreground">{c.site.page}</span></span></span>}
-            <span className="inline-flex items-center gap-1">
-              <Icon name={c.site?.present ? 'eye' : 'eye-slash'} size="xs" aria-hidden />
-              {c.site?.present ? 'Com o chat aberto agora' : 'Com o chat fechado (sem consulta há 2 min)'}
-            </span>
-          </>
+        <span className="inline-flex items-center gap-1"><Icon name="comment-alt" size="xs" aria-hidden />WhatsApp</span>
+        {c.user && (
+          <span className="inline-flex items-start gap-1">
+            <Icon name="user" size="xs" aria-hidden />
+            <span>Celular do cadastro de {perms.canClients ? <Link to={userPath(c.user.id)}>{c.user.name}</Link> : c.user.name} (identidade não confirmada)</span>
+          </span>
         )}
-        {c.verifiedUser
-          ? <span className="inline-flex items-center gap-1 text-success"><Icon name="shield-check" size="xs" aria-hidden />Identidade confirmada: {c.verifiedUser.name} · {c.verifiedUser.email}</span>
-          : c.user && (
-            <span className="inline-flex items-start gap-1">
-              <Icon name="user" size="xs" aria-hidden />
-              {/* No site, a conta só se liga pelo código no e-mail: passadas 24 h, a identidade precisa de um código novo. Pelo
-                  app, é a conta da sessão. */}
-              <span>{site ? 'Conta de ' : 'Celular do cadastro de '}{perms.canClients ? <Link to={userPath(c.user.id)}>{c.user.name}</Link> : c.user.name}{fromApp ? ' (logada no app)' : site ? ' (confirmada pelo código há mais de 24 h)' : ' (identidade não confirmada)'}</span>
-            </span>
-          )}
         {c.user?.tenants.filter((t) => !t.portal).map((t) => (
           <span key={t.id} className="inline-flex items-center gap-1">
             <Icon name="building" size="xs" aria-hidden />
@@ -253,10 +219,10 @@ export function ConversationThread(props: ThreadProps) {
         loading={busy === 'contact'}
         onConfirm={async () => { if (await props.onContact(contactName)) setEditing(false); }}
       >
-        <Field label="Nome completo" htmlFor="support-contact-name" hint={site ? undefined : 'Vazio volta para o nome do cadastro.'}>
+        <Field label="Nome completo" htmlFor="support-contact-name" hint="Vazio volta para o nome do cadastro.">
           <TextInput id="support-contact-name" value={contactName} maxLength={120} autoComplete="off" onChange={(e) => setContactName(e.target.value)} />
         </Field>
-        <p className="m-0 mt-3 text-sm text-muted-foreground">{site ? (c.contact?.email ?? '') : (c.contact?.phone ?? (c.username ? `@${c.username}` : ''))}</p>
+        <p className="m-0 mt-3 text-sm text-muted-foreground">{c.contact?.phone ?? (c.username ? `@${c.username}` : '')}</p>
       </FormModal>
     </section>
   );

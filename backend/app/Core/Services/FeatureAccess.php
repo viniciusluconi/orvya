@@ -19,9 +19,6 @@ final class FeatureAccess
         'billing',
         'financial',
         'odsign',
-        'aiCredits',
-        'aiAnalysisOpenAi',
-        'aiAnalysis',
     ];
 
     /** Ausência de marcação inclui a função em planos novos e existentes. */

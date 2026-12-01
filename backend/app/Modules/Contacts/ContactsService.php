@@ -179,7 +179,7 @@ class ContactsService
             'addresses' => $input['addresses'],
             'documents' => Js::obj($input['documents'] ?? []),
             'bankAccount' => $hasBank ? $bank : null,
-        ] + (array_key_exists('aiOptOut', $input) ? ['aiOptOut' => (bool) $input['aiOptOut']] : []);
+        ];
     }
 
     public function create(array $input, ?string $key = null): array
