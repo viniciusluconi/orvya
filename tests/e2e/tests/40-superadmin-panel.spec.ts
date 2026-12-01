@@ -220,9 +220,11 @@ test('telas antigas redirecionam e recursos removidos não existem', async () =>
     await page.goto(removed);
     await expect(page.getByText('Página não encontrada'), removed).toBeVisible();
   }
-  for (const api of ['/superadmin/ops/servers', '/superadmin/database', '/superadmin/system', '/superadmin/api-buscas/reference']) {
+  for (const api of ['/superadmin/ops/servers', '/superadmin/database', '/superadmin/api-buscas/reference', '/superadmin/reviews', '/superadmin/ai-analysis']) {
     expect((await sa.api.get(api)).status(), api).toBe(404);
   }
+  // O painel do sistema (troca de versão, recursos e ações) voltou ao Super Admin.
+  expect((await sa.api.get('/superadmin/system')).status()).toBe(200);
 });
 
 test('administrador só de Cobrança vê só o que pode, também na API', async ({ browser }) => {
