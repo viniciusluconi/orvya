@@ -1,5 +1,15 @@
 # Histórico de versões
 
+## [2.1.3] — 01/12/2026
+
+- Cadastro de escritório pelo app do iPhone com o Google e com a Apple: quem já tem conta ligada entra direto; sem conta, o app pede nome e celular e cria o escritório na hora
+- Cadastro pelo app do iPhone também por e-mail, com o código de confirmação enviado ao e-mail
+- Cadastros feitos pelo app do iPhone já abrem a sessão longa ("Lembrar de mim"), como o login do app
+- E-mail já cadastrado continua sem ligação automática ao Google ou à Apple; é preciso entrar com a senha e conectar em Meu perfil
+- As rotas de login do app pelo Google e pela Apple seguem só para entrar, para as versões anteriores do app
+- Notificações push do app Android: o backend passa a receber a credencial do FCM; sem ela, o envio fica desligado
+- Publicação: nenhuma variável nova obrigatória; a credencial do FCM é instalada com scripts/fcm-credencial.sh
+
 ## [2.1.2] — 30/11/2026
 
 - Cadastro com a Apple na tela de cadastro: o escritório é criado na hora, sem senha nem código de confirmação
