@@ -5,7 +5,7 @@ import { useEffect, useId, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useFieldArray, useForm, type FieldPath } from 'react-hook-form';
-import { Icon, AddLink, Button, Card, Disclosure, Field, FormRow, IconButton, MoneyInput, Select, Skeleton, Textarea, CalendarInput, TextInput, useToast } from '@orvya/ui';
+import { Icon, AddLink, Button, Card, Disclosure, Field, IconButton, MoneyInput, Select, Skeleton, Textarea, CalendarInput, TextInput, useToast } from '@orvya/ui';
 import { ADDON_LABEL, ADDON_TYPES, planInputSchema, effectivePlanPromo } from '@orvya/shared';
 import { api, ApiError } from '@/lib/api';
 import { money } from '@/lib/format';
@@ -199,6 +199,7 @@ export function PlanFormDrawer({ planId, onClose, onCreated }: { planId: string;
     <Modal
       open
       onClose={close}
+      size="wide"
       title={isNew ? 'Novo plano' : plan.data ? `Editar plano · ${plan.data.name}` : 'Plano'}
       description={!isNew && plan.data ? `${plan.data.subscribers} assinante(s) ativo(s)` : undefined}
       footer={footer}
@@ -234,70 +235,80 @@ export function PlanFormDrawer({ planId, onClose, onCreated }: { planId: string;
         {reprice.isError ? <ErrorCard error={reprice.error} onRetry={reprice.refetch} /> : reprice.data && <><p>{reprice.data.processed} de {reprice.data.total} assinaturas verificadas. {reprice.data.scheduled} agendadas; {reprice.data.skipped} exceções preservadas; {reprice.data.failed} falhas.</p>{reprice.data.failures.map(f => <p key={f.tenantId}>{perms.canClients ? <Link to={officePath(f.tenantId, 'billing')}>Abrir escritório</Link> : 'Assinatura com pendência'}: {f.error}</p>)}</>}
         {perms.canBilling && reprice.data?.status !== 'COMPLETED' && <Button type="button" variant="outline" loading={resumeReprice.isPending} onClick={() => resumeReprice.mutate()}>Retomar processamento</Button>}
       </Card>}
-      <Card>
-          <div className="stack-sm">
-            <FormRow>
-              <Field label="Nome" required error={err('name')} htmlFor="pl-name">
-                <TextInput id="pl-name" maxLength={60} disabled={ro} invalid={!!err('name')} {...register('name')} />
-              </Field>
-            </FormRow>
-            <Field label="Descrição (um destaque por linha)" counter={{ value: (watch('description') ?? '').length, max: 500 }} htmlFor="pl-desc" error={err('description')}>
-              <Textarea id="pl-desc" maxLength={500} rows={4} disabled={ro} {...register('description')} />
+      <Card title="Identificação">
+        <div className="flex flex-col gap-4">
+          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,12rem)]">
+            <Field label="Nome" required error={err('name')} htmlFor="pl-name">
+              <TextInput id="pl-name" maxLength={60} disabled={ro} invalid={!!err('name')} {...register('name')} />
             </Field>
-            <Disclosure keepMounted title="Detalhes comerciais e identificador"><FormRow>              <Field label="Identificador interno" error={err('code')} hint={codeLocked ? 'Imutável: o plano já teve assinantes.' : 'A–Z, 0–9 e _ (2 a 32).'} htmlFor="pl-code">
+            <Field label="Situação"><Select aria-label="Situação do plano" disabled={ro} value={!watch('isActive') ? 'ARCHIVED' : watch('isPublic') ? 'SELLING' : 'INTERNAL'} onChange={e => { form.setValue('isActive', e.target.value !== 'ARCHIVED', { shouldDirty: true }); form.setValue('isPublic', e.target.value === 'SELLING', { shouldDirty: true }); }} options={[{ value: 'SELLING', label: 'Vendendo' }, { value: 'INTERNAL', label: 'Interno' }, { value: 'ARCHIVED', label: 'Arquivado' }]} /></Field>
+          </div>
+          <p className="-mt-2 mb-0 text-xs text-muted-foreground">Vendendo: aparece no site, no cadastro e na troca de plano.</p>
+          <Field label="Descrição (um destaque por linha)" counter={{ value: (watch('description') ?? '').length, max: 500 }} htmlFor="pl-desc" error={err('description')}>
+            <Textarea id="pl-desc" maxLength={500} rows={4} disabled={ro} {...register('description')} />
+          </Field>
+          <Disclosure keepMounted title="Detalhes comerciais e identificador">
+            <div className="grid gap-4 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
+              <Field label="Identificador interno" error={err('code')} hint={codeLocked ? 'Imutável: o plano já teve assinantes.' : 'A–Z, 0–9 e _ (2 a 32).'} htmlFor="pl-code">
                 <TextInput id="pl-code" disabled={ro || codeLocked} invalid={!!err('code')} {...register('code', { setValueAs: (v: string) => String(v ?? '').toUpperCase() })} />
               </Field>
               <Field label="Público-alvo" htmlFor="pl-aud">
                 <TextInput id="pl-aud" maxLength={120} disabled={ro} {...register('audience')} placeholder="Ex.: Para escritórios em crescimento" />
               </Field>
-</FormRow></Disclosure>
-            <div className="row gap-7">
-              <Field label="Situação" hint="Vendendo: aparece no site, no cadastro e na troca de plano."><Select aria-label="Situação do plano" disabled={ro} value={!watch('isActive') ? 'ARCHIVED' : watch('isPublic') ? 'SELLING' : 'INTERNAL'} onChange={e => { form.setValue('isActive', e.target.value !== 'ARCHIVED', { shouldDirty: true }); form.setValue('isPublic', e.target.value === 'SELLING', { shouldDirty: true }); }} options={[{ value: 'SELLING', label: 'Vendendo' }, { value: 'INTERNAL', label: 'Interno' }, { value: 'ARCHIVED', label: 'Arquivado' }]} /></Field>
             </div>
-            <FormRow cols={3}>
-              {num('maxUsers', 'Usuários', { min: 1 })}
-              {num('monitoredLawsuits', 'Processos monitorados')}
-              {num('publicationNames', 'Nomes de publicação')}
-            </FormRow>
-          </div>
+          </Disclosure>
+        </div>
       </Card>
-      <Card>
-          <div className="stack-sm">
-            {err('prices') && <span >{err('prices')}</span>}
-            <FormRow>
-              <Field label="Preço mensal" error={err('monthly')} hint="Deixe vazio se o ciclo não for oferecido.">
-                <Controller control={control} name="monthly" render={({ field }) => <MoneyInput aria-label="Preço mensal" invalid={!!err('monthly')} disabled={ro} value={field.value} onChange={field.onChange} />} />
-              </Field>
-              <Field label="Preço anual" error={err('yearly')} hint={y && Number(y) > 0 ? `Equivale a ${money(ai.perMonth)}/mês${ai.savings > 0 ? ` · economia de ${money(ai.savings)}` : ''}` : 'Deixe vazio se o ciclo não for oferecido.'}>
-                <Controller control={control} name="yearly" render={({ field }) => <MoneyInput aria-label="Preço anual" invalid={!!err('yearly')} disabled={ro} value={field.value} onChange={field.onChange} />} />
-              </Field>
-            </FormRow>
-            <Disclosure keepMounted open={promoOpen} onOpenChange={setPromoManual} title="Habilitar ou editar promoção"><FormRow>              <Field label="Preço promocional mensal" error={err('monthlyPromo') || (m && watch('monthlyPromo') && Number(watch('monthlyPromo')) >= Number(m) ? 'Deve ser menor que o preço.' : undefined)}>
-                <Controller control={control} name="monthlyPromo" render={({ field }) => <MoneyInput aria-label="Preço promocional mensal" invalid={!!err('monthlyPromo')} disabled={ro} value={field.value} onChange={field.onChange} />} />
-              </Field>
-              <Field label="Preço promocional anual" error={err('yearlyPromo') || (y && watch('yearlyPromo') && Number(watch('yearlyPromo')) >= Number(y) ? 'Deve ser menor que o preço.' : undefined)}>
-                <Controller control={control} name="yearlyPromo" render={({ field }) => <MoneyInput aria-label="Preço promocional anual" invalid={!!err('yearlyPromo')} disabled={ro} value={field.value} onChange={field.onChange} />} />
-              </Field>
-</FormRow><FormRow>
-              <Field label="Promoção mensal válida até" htmlFor="pl-monthly-until" hint="Último dia, no horário de Brasília. Sem data: promoção contínua.">
-                <Controller control={control} name="monthlyPromoUntil" render={({ field }) => <CalendarInput id="pl-monthly-until" type="date" {...field} disabled={ro || field.disabled} />} />
-              </Field>
-              <Field label="Promoção anual válida até" htmlFor="pl-yearly-until" hint="Último dia, no horário de Brasília. Sem data: promoção contínua.">
-                <Controller control={control} name="yearlyPromoUntil" render={({ field }) => <CalendarInput id="pl-yearly-until" type="date" {...field} disabled={ro || field.disabled} />} />
-              </Field>
-            </FormRow></Disclosure>
-            {!isNew && (plan.data?.subscribers ?? 0) > 0 && (
-              <p className="muted m-0">Alterar o preço não altera as assinaturas existentes automaticamente — você poderá escolher ao salvar.</p>
-            )}
-          </div>
+      <Card title="Limites">
+        <div className="grid gap-4 sm:grid-cols-[repeat(3,minmax(0,11rem))]">
+          {num('maxUsers', 'Usuários', { min: 1 })}
+          {num('monitoredLawsuits', 'Processos monitorados')}
+          {num('publicationNames', 'Nomes de publicação')}
+        </div>
       </Card>
-      <Disclosure keepMounted title="Adicionais (opcional)">
-        <Card>
-          <div className="flex flex-col gap-2">
-            {err('addons') && <span >{err('addons')}</span>}
+      <Card title="Preços">
+        <div className="flex flex-col gap-4">
+          {err('prices') && <span className="text-sm text-destructive">{err('prices')}</span>}
+          <div className="grid gap-4 sm:grid-cols-[repeat(2,minmax(0,16rem))]">
+            <Field label="Preço mensal" error={err('monthly')} hint="Vazio: ciclo não oferecido.">
+              <Controller control={control} name="monthly" render={({ field }) => <MoneyInput aria-label="Preço mensal" invalid={!!err('monthly')} disabled={ro} value={field.value} onChange={field.onChange} />} />
+            </Field>
+            <Field label="Preço anual" error={err('yearly')} hint={y && Number(y) > 0 ? `Equivale a ${money(ai.perMonth)}/mês${ai.savings > 0 ? ` · economia de ${money(ai.savings)}` : ''}` : 'Vazio: ciclo não oferecido.'}>
+              <Controller control={control} name="yearly" render={({ field }) => <MoneyInput aria-label="Preço anual" invalid={!!err('yearly')} disabled={ro} value={field.value} onChange={field.onChange} />} />
+            </Field>
+          </div>
+          <Disclosure keepMounted open={promoOpen} onOpenChange={setPromoManual} title="Habilitar ou editar promoção">
+            <div className="flex flex-col gap-4">
+              <div className="grid gap-4 sm:grid-cols-[repeat(2,minmax(0,16rem))]">
+                <Field label="Preço promocional mensal" error={err('monthlyPromo') || (m && watch('monthlyPromo') && Number(watch('monthlyPromo')) >= Number(m) ? 'Deve ser menor que o preço.' : undefined)}>
+                  <Controller control={control} name="monthlyPromo" render={({ field }) => <MoneyInput aria-label="Preço promocional mensal" invalid={!!err('monthlyPromo')} disabled={ro} value={field.value} onChange={field.onChange} />} />
+                </Field>
+                <Field label="Preço promocional anual" error={err('yearlyPromo') || (y && watch('yearlyPromo') && Number(watch('yearlyPromo')) >= Number(y) ? 'Deve ser menor que o preço.' : undefined)}>
+                  <Controller control={control} name="yearlyPromo" render={({ field }) => <MoneyInput aria-label="Preço promocional anual" invalid={!!err('yearlyPromo')} disabled={ro} value={field.value} onChange={field.onChange} />} />
+                </Field>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-[repeat(2,minmax(0,16rem))]">
+                <Field label="Promoção mensal válida até" htmlFor="pl-monthly-until">
+                  <Controller control={control} name="monthlyPromoUntil" render={({ field }) => <CalendarInput id="pl-monthly-until" type="date" {...field} disabled={ro || field.disabled} />} />
+                </Field>
+                <Field label="Promoção anual válida até" htmlFor="pl-yearly-until">
+                  <Controller control={control} name="yearlyPromoUntil" render={({ field }) => <CalendarInput id="pl-yearly-until" type="date" {...field} disabled={ro || field.disabled} />} />
+                </Field>
+              </div>
+              <p className="m-0 text-xs text-muted-foreground">Último dia, no horário de Brasília. Sem data: promoção contínua.</p>
+            </div>
+          </Disclosure>
+          {!isNew && (plan.data?.subscribers ?? 0) > 0 && (
+            <p className="m-0 text-sm text-muted-foreground">Alterar o preço não altera as assinaturas existentes automaticamente — você poderá escolher ao salvar.</p>
+          )}
+        </div>
+      </Card>
+      <Card title="Adicionais" meta="Opcional. Usuários extras contratados à parte.">
+          <div className="flex flex-col gap-4">
+            {err('addons') && <span className="text-sm text-destructive">{err('addons')}</span>}
             {addons.fields.length === 0 && <p className="muted m-0">Nenhum adicional configurado para este plano.</p>}
             {addons.fields.map((fld, i) => (
-              <div key={fld.id} className="grid grid-cols-[2fr_1fr_1fr_1fr_auto] items-end gap-3 max-[767px]:grid-cols-2">
+              <div key={fld.id} className="grid items-end gap-3 sm:grid-cols-[minmax(0,12rem)_minmax(0,7rem)_minmax(0,7rem)_minmax(0,11rem)_auto] max-sm:grid-cols-2">
                 <Field label="Tipo" required>
                   <Select aria-label="Tipo" disabled={ro} options={ADDON_TYPES.map((t) => ({ value: t, label: ADDON_LABEL[t] }))} {...register(`addons.${i}.type` as const)} />
                 </Field>
@@ -332,8 +343,7 @@ export function PlanFormDrawer({ planId, onClose, onCreated }: { planId: string;
               </div>
             )}
           </div>
-        </Card>
-      </Disclosure>
+      </Card>
       <Controller control={control} name="features" render={({ field }) => <PlanFunctionsField value={field.value ?? {}} onChange={field.onChange} disabled={ro} />} />
 
       <Modal open={!!priceReview} title="Revisar alteração de preço" onClose={() => setPriceReview(null)} footer={<>

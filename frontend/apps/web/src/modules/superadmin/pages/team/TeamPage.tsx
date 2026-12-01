@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Avatar, Badge, Button, Checkbox, Disclosure, EmptyState, Field, FormModal, PageHeader, RadioGroup, Select, Table, TextInput, useConfirm, useToast, type Column, type ToastId } from '@orvya/ui';
+import { Avatar, Badge, Button, Checkbox, Disclosure, EmptyState, Field, FormModal, RadioGroup, Select, Table, TextInput, useConfirm, useToast, type Column, type ToastId } from '@orvya/ui';
 import { PLATFORM_ACCESS_PRESETS, PLATFORM_AREAS, PLATFORM_AREA_LABEL, PLATFORM_ROLE_LABEL, type PlatformArea } from '@orvya/shared';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { useMe, useRefreshMe } from '@/lib/auth';
+import { AddButton } from '@/components/AddButton';
 import { ErrorCard, useSaPerms } from '../../ui';
 
 interface AdminRow {
@@ -22,8 +23,8 @@ interface AdminRow {
 
 const lastAdminMsg = (e: unknown) => (e instanceof ApiError && e.code === 'LAST_SUPER_ADMIN' ? 'Não é possível remover o último Super Admin.' : errorMessage(e));
 
-/** Equipe Superadmin: quem entra no painel, com qual papel e em quais áreas. */
-export default function TeamPage() {
+/** Equipe Superadmin, aba de Configurações: quem entra no painel, com qual papel e em quais áreas. */
+export default function TeamPanel() {
   const perms = useSaPerms();
   const me = useMe();
   const refresh = useRefreshMe();
@@ -87,11 +88,10 @@ export default function TeamPage() {
   ];
   return (
     <>
-      <PageHeader
-        title="Equipe Superadmin"
-        subtitle="Quem entra neste painel e o que pode fazer."
-        actions={perms.canManageAdmins ? <Button onClick={() => setAdd(true)}>Adicionar membro</Button> : undefined}
-      />
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <p className="m-0 text-sm text-muted-foreground">Quem entra neste painel e o que pode fazer.</p>
+        {perms.canManageAdmins && <AddButton label="Adicionar membro" onClick={() => setAdd(true)} />}
+      </div>
       <Table
         caption="Equipe Superadmin"
         columns={columns}

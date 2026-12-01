@@ -174,7 +174,7 @@ export function platformAreasAnyForPage(pathname: string): readonly PlatformArea
   const path = pathname.replace(/\/$/, '');
   if (path === '/superadmin/support' || path === '/superadmin/acquisition') return ['CLIENTS', 'PLATFORM'];
   if (path === '/superadmin/integrations') return ['PLATFORM', 'OPERATIONS'];
-  if (path === '/superadmin/settings') return ['PLATFORM', 'OPERATIONS', 'BILLING'];
+  if (path === '/superadmin/settings') return ['PLATFORM', 'OPERATIONS', 'BILLING', 'CLIENTS'];
   return null;
 }
 

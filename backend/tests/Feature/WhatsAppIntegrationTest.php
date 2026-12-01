@@ -404,7 +404,7 @@ class WhatsAppIntegrationTest extends TestCase
         $this->assertSame(['header.1' => 'escritorio', 'body.1' => 'nome', 'body.2' => 'plano'], $built['variables']);
         $body = collect($built['payload']['components'])->firstWhere('type', 'BODY');
         $this->assertSame('Olá, {{1}}! Seu plano {{2}} está ativo no Orvya.', $body['text']);
-        $this->assertSame([['Maria', 'Profissional']], $body['example']['body_text']);
+        $this->assertSame([['Maria', 'Escritório']], $body['example']['body_text']);
         $buttons = collect($built['payload']['components'])->firstWhere('type', 'BUTTONS')['buttons'];
         $this->assertSame(['URL', 'QUICK_REPLY'], array_column($buttons, 'type'), 'links antes das respostas rápidas');
 

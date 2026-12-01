@@ -16,10 +16,11 @@ vi.mock('./pages/billing/BillingPage', () => ({ default: () => 'Página: Cobran�
 vi.mock('./pages/InvoiceDetailPage', () => ({ default: () => 'Página: Fatura' }));
 vi.mock('./pages/repository/RepositoryPage', () => ({ default: () => 'Página: Repositório' }));
 vi.mock('./pages/acquisition/AcquisitionPage', () => ({ default: () => 'Página: Aquisição' }));
+vi.mock('./pages/acquisition/AcquisitionLayout', async () => { const { Outlet } = await import('react-router-dom'); return { default: () => <Outlet /> }; });
+vi.mock('./pages/acquisition/ConversionsPage', () => ({ default: () => 'Página: Conversões' }));
 vi.mock('./pages/integrations/IntegrationsOverviewPage', () => ({ default: () => 'Página: Integrações' }));
 vi.mock('./pages/integrations/IntegrationDetailPage', () => ({ default: () => 'Página: Integração' }));
 vi.mock('./pages/integrations/IndicesIntegrationPage', () => ({ default: () => 'Página: Índices' }));
-vi.mock('./pages/team/TeamPage', () => ({ default: () => 'Página: Equipe Superadmin' }));
 vi.mock('./pages/activity/ActivityPage', () => ({ default: () => 'Página: Atividades' }));
 vi.mock('./pages/settings/SettingsPage', () => ({ default: () => 'Página: Configurações' }));
 vi.mock('./pages/ProfilePage', () => ({ default: () => 'Página: Perfil' }));
@@ -50,7 +51,7 @@ describe('rotas do Super Admin', () => {
   it('cada destino do menu abre a própria página, sem redirecionar', async () => {
     const pages: Record<string, string> = {
       Painel: 'Página: Painel', 'Contas e usuários': 'Página: Contas e usuários', Aquisição: 'Página: Aquisição', Atendimento: 'Página: Atendimento', Planos: 'Página: Planos', Cobranças: 'Página: Cobranças',
-      Integrações: 'Página: Integrações', 'Repositório': 'Página: Repositório', 'Equipe Superadmin': 'Página: Equipe Superadmin', Atividades: 'Página: Atividades', Configurações: 'Página: Configurações',
+      Integrações: 'Página: Integrações', 'Repositório': 'Página: Repositório', Atividades: 'Página: Atividades', Configurações: 'Página: Configurações',
     };
     for (const item of ADMIN_NAV) {
       const router = open(item.to);
@@ -62,7 +63,7 @@ describe('rotas do Super Admin', () => {
 
   it.each([
     ['/superadmin/integrations/whatsapp?tab=templates#lista', '/superadmin/support/whatsapp?tab=templates#lista', 'Página: Integração'],
-    ['/superadmin/integrations/ads-conversions', '/superadmin/acquisition/conversions', 'Página: Integração'],
+    ['/superadmin/integrations/ads-conversions', '/superadmin/acquisition/conversions', 'Página: Conversões'],
     ['/superadmin/integrations/github', '/superadmin/repository', 'Página: Repositório'],
     ['/superadmin/reviews?tab=history', '/superadmin/repository', 'Página: Repositório'],
     ['/superadmin/tenants', '/superadmin/accounts', 'Página: Contas e usuários'],
@@ -74,7 +75,8 @@ describe('rotas do Super Admin', () => {
     ['/superadmin/users', '/superadmin/accounts?tab=users', 'Página: Contas e usuários'],
     ['/superadmin/users/u1?tab=sessions', '/superadmin/accounts/users/u1?tab=sessions', 'Página: Usuário'],
     ['/superadmin/limits', '/superadmin/accounts', 'Página: Contas e usuários'],
-    ['/superadmin/admins', '/superadmin/team', 'Página: Equipe Superadmin'],
+    ['/superadmin/admins', '/superadmin/settings?tab=team', 'Página: Configurações'],
+    ['/superadmin/team', '/superadmin/settings?tab=team', 'Página: Configurações'],
     ['/superadmin/coupons', '/superadmin/plans?tab=coupons', 'Página: Planos'],
     ['/superadmin/coupons?q=promo#lista', '/superadmin/plans?tab=coupons&q=promo#lista', 'Página: Planos'],
     ['/superadmin/plans/new', '/superadmin/plans?edit=new', 'Página: Planos'],

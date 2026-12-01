@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge, Banner, Button, Card, CodeBlock, Dropdown, EmptyState, Skeleton, useConfirm, useToast, type BadgeTone } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
@@ -7,7 +6,6 @@ import { ChevronDown } from '@orvya/ui/icons';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { ErrorCard, useSaPerms } from '../../ui';
-import { settingsPath } from '../../paths';
 import { ReleaseDrawer } from './ReleaseDrawer';
 import type { Release, ReleaseStatus, ReleaseStatusResponse, SystemPanelData } from './types';
 
@@ -126,7 +124,6 @@ export function SystemCard() {
           ['Commit', d.version.gitSha ? <code key="c" className="text-xs">{d.version.gitSha}</code> : '—'],
           ['Ambiente', d.version.environment + (d.version.debug ? ' · depuração ligada' : '')],
           ['Laravel / PHP', `${d.version.laravel} / ${d.version.php}`],
-          ['Servidor', <Link key="s" to={settingsPath('server')} className="text-primary-text">Detalhes da VPS</Link>],
         ]}
       >
         {!d.deployAgent && (

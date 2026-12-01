@@ -3,6 +3,7 @@
 namespace App\Modules\Calculations;
 
 use App\Core\Database\Db;
+use App\Core\Shared\Dates as CalendarDates;
 use App\Core\Shared\Calc\Engine\Dec;
 use App\Core\Shared\Calc\Engine\LocalDate;
 use App\Core\Shared\Calc\Presentation\Format;
@@ -57,7 +58,7 @@ final class Sync
         'IPC_IBGE' => 'O índice IPC-IBGE (extinto) está indisponível: não há fonte com a série histórica. Escolha outro índice.',
     ];
 
-    /** @var array<string, list<array{fn: Closure, complementary: bool}>>|null */
+    /** @var array<string, list<array{fn: Closure, complementary: bool, whenBehind?: bool}>>|null */
     private static ?array $fetchers = null;
 
     private static function official(Closure $fn): array
@@ -65,9 +66,10 @@ final class Sync
         return ['fn' => $fn, 'complementary' => false];
     }
 
-    private static function complement(Closure $fn): array
+    /** `whenBehind`: consultada também quando a oficial responde, mas sem as datas novas que esta já publicou. */
+    private static function complement(Closure $fn, bool $whenBehind = false): array
     {
-        return ['fn' => $fn, 'complementary' => true];
+        return ['fn' => $fn, 'complementary' => true, 'whenBehind' => $whenBehind];
     }
 
     private static function sgs(int $code, bool $daily = false): array
@@ -80,9 +82,9 @@ final class Sync
         return self::official(static fn (string $from, string $to) => IbgeSidra::fetchSidra([['table' => ['table' => $table, 'variable' => $variable], 'from' => $from, 'to' => $to]], $sourceRef));
     }
 
-    private static function ipea(string $series, ?int $decimals = null): array
+    private static function ipea(string $series, ?int $decimals = null, bool $whenBehind = false): array
     {
-        return self::complement(static fn (string $from, string $to) => Ipeadata::fetchIpeadata($series, $from, $to, ['decimals' => $decimals]));
+        return self::complement(static fn (string $from, string $to) => Ipeadata::fetchIpeadata($series, $from, $to, ['decimals' => $decimals]), $whenBehind);
     }
 
     /**
@@ -91,7 +93,7 @@ final class Sync
      */
     private static function cdiComplement(string $from, string $to): array
     {
-        $selic = BcbSite::fetchSelicApurada($from, $to);
+        $days = self::orNull(static fn () => array_column(BcbSite::fetchSelicApurada($from, $to)['rows'], 'date')) ?? self::businessDays($from, $to);
         $ipeadata = self::orNull(static fn () => Ipeadata::fetchIpeadata('SGS366_CDI366', $from, $to));
         $b3 = self::orNull(static fn () => B3::fetchB3Cdi());
         $stored = self::loadValues('CDI_DIARIO', $from);
@@ -109,8 +111,8 @@ final class Sync
             $known[$b3['date']] = ['date' => $b3['date'], 'value' => $b3['value'], 'sourceRef' => 'B3:CDI'];
         }
         $rows = [];
-        foreach ($selic['rows'] as $selicRow) {
-            $row = $known[$selicRow['date']] ?? null;
+        foreach ($days as $day) {
+            $row = $known[$day] ?? null;
             if ($row === null) {
                 break;
             }
@@ -120,9 +122,55 @@ final class Sync
         return [
             'rows' => $rows,
             'requestUrl' => $ipeadata['requestUrl'] ?? B3::B3_INDICATORS_URL,
-            'payloadSha256' => SourceHttp::sha256(implode("\n", [$ipeadata['payloadSha256'] ?? '', $b3['body'] ?? '', $selic['payloadSha256']])),
+            'payloadSha256' => SourceHttp::sha256(implode("\n", [$ipeadata['payloadSha256'] ?? '', $b3['body'] ?? '', implode(',', $days)])),
             'sourceRef' => 'IPEA:SGS366_CDI366',
         ];
+    }
+
+    /**
+     * Dias úteis do mercado financeiro em [from, to]: sem fins de semana e feriados nacionais (Carnaval e Corpus Christi
+     * inclusos; Consciência Negra só de 2024 em diante, Lei 14.759/2023). Serve às complementares quando o site do BCB não responde.
+     *
+     * @return list<string>
+     */
+    public static function businessDays(string $from, string $to): array
+    {
+        $holidays = [];
+        for ($y = (int) substr($from, 0, 4); $y <= (int) substr($to, 0, 4); $y++) {
+            foreach (CalendarDates::nationalHolidays($y) as $h) {
+                if ($y >= 2024 || substr($h['date'], 5) !== '11-20') {
+                    $holidays[$h['date']] = true;
+                }
+            }
+        }
+        $days = [];
+        for ($d = $from; strcmp($d, $to) <= 0; $d = LocalDate::plusDays($d, 1)) {
+            $weekday = (int) (new \DateTimeImmutable($d.' 00:00:00', new \DateTimeZone('UTC')))->format('N');
+            if ($weekday <= 5 && ! isset($holidays[$d])) {
+                $days[] = $d;
+            }
+        }
+
+        return $days;
+    }
+
+    /**
+     * SELIC diária complementar pelo IPEADATA (Over/Selic em % a.a., base 252, convertida para % a.d. com 6 casas como a SGS 11),
+     * nos dias úteis do calendário; para no primeiro dia útil sem valor, para não deixar buraco na série.
+     */
+    private static function selicFromIpeadata(string $from, string $to): array
+    {
+        $source = Ipeadata::fetchIpeadata('GM366_TJOVER366', $from, $to);
+        $annual = array_column($source['rows'], 'value', 'date');
+        $rows = [];
+        foreach (self::businessDays($from, $to) as $day) {
+            if (! isset($annual[$day])) {
+                break;
+            }
+            $rows[] = ['date' => $day, 'value' => B3::cdiDailyFromAnnual($annual[$day])];
+        }
+
+        return ['rows' => $rows] + $source;
     }
 
     private static function orNull(Closure $fn): mixed
@@ -155,22 +203,28 @@ final class Sync
     private static function fetchers(): array
     {
         return self::$fetchers ??= [
-            'IPCA' => [self::sidra(1737, 63, 'SIDRA:1737/v63'), self::sgs(433)],
-            'INPC' => [self::sidra(1736, 44, 'SIDRA:1736/v44'), self::sgs(188)],
+            'IPCA' => [self::sidra(1737, 63, 'SIDRA:1737/v63'), self::sgs(433), self::ipea('PRECOS12_IPCAG12')],
+            'INPC' => [self::sidra(1736, 44, 'SIDRA:1736/v44'), self::sgs(188), self::ipea('PRECOS12_INPCBR12')],
             'IPCA_15' => [
                 self::official(static fn (string $from, string $to) => IbgeSidra::fetchSidra([
                     ['table' => ['table' => 3065, 'variable' => 355], 'from' => $from, 'to' => LocalDate::minDate($to, LocalDate::plusDays(self::IPCA_15_T7062_START, -1))],
                     ['table' => ['table' => 7062, 'variable' => 355, 'classification' => 'c315/7169'], 'from' => LocalDate::maxDate($from, self::IPCA_15_T7062_START), 'to' => $to],
                 ], 'SIDRA:7062/v355/c315/7169')),
                 self::sgs(7478),
+                self::ipea('PRECOS12_IPCA15G12'),
             ],
             'IGP_M' => [self::sgs(189), self::ipea('IGP12_IGPMG12')],
             'IGP_DI' => [self::sgs(190), self::ipea('IGP12_IGPDIG12')],
             'IPA_DI' => [self::sgs(225), self::ipea('IGP12_IPADIG12')],
             'IPC_DI' => [self::sgs(191), self::ipea('IGP12_IPCG12')],
-            'IPC_FIPE' => [self::sgs(193), self::ipea('FIPE12_FIPE0001', 2)],
+            // A SGS 193 chega a ficar mais de um mês atrás da FIPE; o IPEADATA, que republica a FIPE, entra com os meses novos
+            'IPC_FIPE' => [self::sgs(193), self::ipea('FIPE12_FIPE0001', 2, whenBehind: true)],
             'CDI_DIARIO' => [self::sgs(12, true), self::complement(static fn (string $from, string $to) => self::cdiComplement($from, $to))],
-            'SELIC_DIARIA' => [self::sgs(11, true), self::complement(static fn (string $from, string $to) => BcbSite::fetchSelicApurada($from, $to))],
+            'SELIC_DIARIA' => [
+                self::sgs(11, true),
+                self::complement(static fn (string $from, string $to) => BcbSite::fetchSelicApurada($from, $to)),
+                self::complement(static fn (string $from, string $to) => self::selicFromIpeadata($from, $to)),
+            ],
             'SELIC_META' => [self::sgs(432, true), self::complement(static fn (string $from, string $to) => BcbSite::fetchCopomTargets($from, $to))],
             'TAXA_LEGAL' => [
                 self::official(static fn (string $from, string $to) => BcbSgs::fetchSgs(29543, LocalDate::maxDate($from, self::LEGAL_RATE_SGS_START), $to, ['daily' => false])),
@@ -377,24 +431,58 @@ final class Sync
 
     /**
      * Primária e, se falhar ou trouxer dados inválidos (`accept` lança), as alternativas, em ordem. As complementares só entram numa série já carregada.
+     * Se a oficial responder sem nada depois de `covered`, as complementares `whenBehind` são consultadas e, se trouxerem datas
+     * depois da cobertura e da oficial, entram no lugar dela (só com as datas novas; `behind` marca o caso na nota do job).
      *
      * @param  Closure(array<string, mixed>): list<array<string, string>>  $accept
-     * @return array{payload: array<string, mixed>, rows: list<array<string, string>>, fallback: bool, complementary: bool}
+     * @return array{payload: array<string, mixed>, rows: list<array<string, string>>, fallback: bool, complementary: bool, behind: bool}
      */
-    private static function fetchWithFallback(string $code, string $from, string $to, bool $loaded, Closure $accept): array
+    private static function fetchWithFallback(string $code, string $from, string $to, ?string $covered, Closure $accept): array
     {
+        $loaded = $covered !== null;
         $fetchers = array_values(array_filter(self::fetchers()[$code] ?? [], static fn ($f) => $loaded || ! $f['complementary']));
         $firstError = null;
         foreach ($fetchers as $i => $fetcher) {
             try {
                 $payload = ($fetcher['fn'])($from, $to);
-
-                return ['payload' => $payload, 'rows' => $accept($payload), 'fallback' => $i > 0, 'complementary' => $fetcher['complementary']];
+                $result = ['payload' => $payload, 'rows' => $accept($payload), 'fallback' => $i > 0, 'complementary' => $fetcher['complementary'], 'behind' => false];
             } catch (Throwable $error) {
                 $firstError ??= $error;
+
+                continue;
             }
+
+            return $fetcher['complementary'] ? $result : (self::newerComplement($fetchers, $i, $from, $to, $covered, $result, $accept) ?? $result);
         }
         throw $firstError ?? new SourceUnavailable($code);
+    }
+
+    /** Complementar `whenBehind` com datas depois da cobertura e da oficial; null se a oficial está em dia ou nenhuma tem mais. */
+    private static function newerComplement(array $fetchers, int $official, string $from, string $to, ?string $covered, array $result, Closure $accept): ?array
+    {
+        if ($covered === null) {
+            return null;
+        }
+        $last = self::latest(array_values(array_filter([$covered, $result['rows'] === [] ? null : $result['rows'][count($result['rows']) - 1]['date']])));
+        if (strcmp($last, $covered) > 0) {
+            return null;
+        }
+        foreach (array_slice($fetchers, $official + 1, null, true) as $j => $fetcher) {
+            if (! $fetcher['complementary'] || ! ($fetcher['whenBehind'] ?? false)) {
+                continue;
+            }
+            try {
+                $payload = ($fetcher['fn'])($from, $to);
+                $rows = $accept($payload);
+            } catch (Throwable) {
+                continue;
+            }
+            if ($rows !== [] && strcmp($rows[count($rows) - 1]['date'], $last) > 0) {
+                return ['payload' => $payload, 'rows' => $rows, 'fallback' => true, 'complementary' => true, 'behind' => true];
+            }
+        }
+
+        return null;
     }
 
     /** Fonte complementar: só as datas depois da cobertura anterior, sem revisões. */
@@ -673,7 +761,7 @@ final class Sync
             $storedDates = $periodicity === 'MONTHLY' && $code !== 'TAXA_LEGAL' ? array_column(self::loadValues($code, null), 'date') : null;
             // Descarta datas futuras (nunca usa projeções) e anteriores ao início da série
             $minDateAllowed = $code === 'TAXA_LEGAL' ? self::LEGAL_RATE_SGS_START : $from;
-            $fetched = self::fetchWithFallback($code, $from, $today, $covered !== null, static function (array $source) use ($minDateAllowed, $today, $code, $periodicity, $storedDates, $covered) {
+            $fetched = self::fetchWithFallback($code, $from, $today, $covered, static function (array $source) use ($minDateAllowed, $today, $code, $periodicity, $storedDates, $covered) {
                 $accepted = [];
                 foreach ($source['rows'] as $r) {
                     if (strcmp($r['date'], $minDateAllowed) >= 0 && strcmp($r['date'], $today) <= 0) {
@@ -779,7 +867,7 @@ final class Sync
                 // Conferência da Taxa Legal do Banco Central com a fórmula (diferença > 10⁻⁶ p.p.)
                 $note = null;
                 if ($fetched['fallback']) {
-                    $note = 'Fonte principal com problema; dados obtidos de: '
+                    $note = ($fetched['behind'] ? 'Fonte principal atrasada' : 'Fonte principal com problema').'; dados obtidos de: '
                         .implode(' e ', array_map(self::sourceLabel(...), $newRefs !== [] ? $newRefs : [$payload['sourceRef']]))
                         .($fetched['complementary'] ? ' (só datas novas; revisões aguardam a fonte oficial)' : '')
                         .'.';

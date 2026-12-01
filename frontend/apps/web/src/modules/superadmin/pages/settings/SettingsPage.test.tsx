@@ -35,16 +35,16 @@ function renderPage(entry = '/superadmin/settings', settings: Record<string, unk
 /** As seções ficam nas abas do design system (`Tabs` de @orvya/ui): a aba aberta é a selecionada. */
 const tabs = () => within(screen.getByRole('tablist', { name: 'Seções de configuração' }));
 const selected = (name: string) => tabs().getByRole('tab', { name }).getAttribute('aria-selected');
-const EMAIL = 'E-mail de contato da plataforma';
+const EMAIL = 'E-mail de contato';
 
 describe('configurações do Super Admin', () => {
-  it('organiza as seções em abas e não traz as regras de cobrança', async () => {
+  it('organiza as seções em abas, sem Servidor e sem as regras de cobrança', async () => {
     renderPage();
-    await screen.findByRole('textbox', { name: EMAIL });
-    expect(tabs().getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Geral', 'Comunicação', 'Segurança', 'Manutenção', 'Servidor']);
-    expect(selected('Geral')).toBe('true');
-    // Contato e cadastro ficam juntos na aba Geral.
-    expect(screen.getByRole('heading', { name: 'Cadastro e teste grátis' })).toBeTruthy();
+    await screen.findByRole('heading', { name: 'Cadastro de escritórios' });
+    expect(tabs().getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Cadastro', 'Comunicação', 'Segurança', 'Manutenção', 'Equipe Superadmin']);
+    expect(selected('Cadastro')).toBe('true');
+    // Cadastro, teste grátis e a busca pela OAB do site ficam juntos na aba Cadastro.
+    expect(screen.getByRole('heading', { name: 'Busca pela OAB no site' })).toBeTruthy();
     // Multa, juros e vencimentos ficam em Cobranças › Regras, a um clique do subtítulo.
     expect(screen.queryByRole('textbox', { name: 'Dias até o 1º vencimento' })).toBeNull();
     expect(screen.queryByRole('textbox', { name: 'Multa por atraso (%)' })).toBeNull();
@@ -52,14 +52,14 @@ describe('configurações do Super Admin', () => {
   });
 
   it('preserva alterações ao trocar de aba e ainda confirma a saída da página', async () => {
-    const router = renderPage();
+    const router = renderPage('/superadmin/settings?tab=communication');
     fireEvent.change(await screen.findByRole('textbox', { name: EMAIL }), { target: { value: 'rascunho@example.test' } });
     fireEvent.click(tabs().getByRole('tab', { name: 'Segurança' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(router.state.location.search).toBe('?tab=security');
     expect(selected('Segurança')).toBe('true');
     expect(screen.queryByRole('textbox', { name: EMAIL })).toBeNull();
-    fireEvent.click(tabs().getByRole('tab', { name: 'Geral' }));
+    fireEvent.click(tabs().getByRole('tab', { name: 'Comunicação' }));
     expect(screen.getByRole('textbox', { name: EMAIL })).toHaveProperty('value', 'rascunho@example.test');
     fireEvent.click(screen.getByRole('link', { name: 'Outra página' }));
     await screen.findByRole('dialog', { name: 'Descartar alterações?' });
@@ -70,24 +70,24 @@ describe('configurações do Super Admin', () => {
 
   it('mantém os links antigos das seções e abre sua aba correspondente', async () => {
     renderPage('/superadmin/settings#setting-retention');
-    await screen.findByRole('textbox', { name: 'Histórico de alterações (dias, 180–3650)' });
+    await screen.findByRole('textbox', { name: 'Histórico de alterações' });
     expect(selected('Segurança')).toBe('true');
-    expect(screen.queryByRole('textbox', { name: EMAIL })).toBeNull();
-    for (const old of ['identity', 'signup']) {
+    for (const [old, tab] of [['identity', 'Comunicação'], ['general', 'Cadastro'], ['signup', 'Cadastro'], ['server', 'Cadastro']]) {
       cleanup();
       renderPage(`/superadmin/settings?tab=${old}`);
-      await screen.findByRole('textbox', { name: EMAIL });
-      expect(selected('Geral'), old).toBe('true');
+      await screen.findByRole('tablist', { name: 'Seções de configuração' });
+      expect(selected(tab), old).toBe('true');
     }
   });
 
-  it('reúne na aba Comunicação os avisos aos escritórios e a Central de ajuda, sem as notícias públicas', async () => {
+  it('reúne na aba Comunicação os avisos, o contato e a Central de ajuda, sem as notícias públicas', async () => {
     renderPage('/superadmin/settings?tab=support');
     const region = await screen.findByRole('region', { name: 'Comunicação' });
     expect(await within(region).findByRole('button', { name: 'Adicionar aviso' })).toBeTruthy();
     expect(within(region).queryByRole('button', { name: 'Adicionar notícia' })).toBeNull();
     expect(await within(region).findByText('Nenhum aviso cadastrado')).toBeTruthy();
-    expect(within(region).getByRole('heading', { name: 'Central de ajuda' })).toBeTruthy();
+    expect(within(region).getByRole('heading', { name: 'Contato da plataforma' })).toBeTruthy();
+    expect(within(region).getByRole('heading', { name: 'Vídeos da Central de ajuda' })).toBeTruthy();
     expect(selected('Comunicação')).toBe('true');
   });
 

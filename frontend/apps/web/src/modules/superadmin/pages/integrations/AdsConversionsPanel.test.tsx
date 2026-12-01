@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -17,19 +18,21 @@ const google = {
 };
 const VIEW = { policyPublishedAt: null, google, microsoft: { ...dest, fileUser: '', hasFilePassword: false }, meta: { ...dest, datasetId: '', hasToken: false, testEventCode: '', onlyAdClicks: true }, events: names } as unknown as ConversionSettingsView;
 
-function renderPanel(view: ConversionSettingsView) {
+function renderPanel(view: ConversionSettingsView, entry = '/superadmin/acquisition/conversions') {
   vi.spyOn(api, 'get').mockImplementation(async (path) => (path === '/superadmin/acquisition/conversions' ? { items: [], summary: { byDestination: {}, dueNow: 0, failedLastWeek: 0, googleMode: 'FILE', googleApiEnabled: false } } : view) as never);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
-  render(<QueryClientProvider client={client}><FeedbackProvider><AdsConversionsPanel /></FeedbackProvider></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[entry]}><FeedbackProvider><AdsConversionsPanel /></FeedbackProvider></MemoryRouter></QueryClientProvider>);
 }
 
 it('nasce desligado, explica a importação programada e manda a senha só quando preenchida', async () => {
   const put = vi.spyOn(api, 'put').mockResolvedValue(VIEW as never);
   renderPanel(VIEW);
   expect(await screen.findByText(/Ligue um destino só depois de publicar a Política de Privacidade/)).toBeTruthy();
-  expect(screen.getAllByText(/\/api\/v1\/marketing\/conversions\/google-ads\.csv/).length).toBeGreaterThan(0);
   fireEvent.change(screen.getByLabelText('Publicada em'), { target: { value: '2026-12-01' } });
+  // A data digitada na Visão geral continua no formulário ao trocar de seção pelo menu lateral.
+  fireEvent.click(within(screen.getByRole('navigation', { name: 'Seções das conversões de anúncios' })).getByRole('button', { name: /^Google Ads/ }));
+  expect(screen.getAllByText(/\/api\/v1\/marketing\/conversions\/google-ads\.csv/).length).toBeGreaterThan(0);
   fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
   await waitFor(() => expect(put).toHaveBeenCalled());
   const body = put.mock.calls[0][1] as { policyPublishedAt: string; google: Record<string, unknown> };
@@ -43,7 +46,7 @@ it('no modo Data Manager API, manda a chave só quando colada, as ações de cad
   const api_ = { ...VIEW, google: { ...google, mode: 'API', hasServiceAccount: true, serviceAccountEmail: 'conversoes@orvya.iam.gserviceaccount.com', apiReady: true, actions: { cadastro: 'customers/4043173603/conversionActions/111' } } } as unknown as ConversionSettingsView;
   const put = vi.spyOn(api, 'put').mockResolvedValue(api_ as never);
   const post = vi.spyOn(api, 'post').mockResolvedValue({ ok: true, at: '2026-11-23T22:00:00.000Z', results: [{ event: 'cadastro', action: '111', ok: true, message: 'Aceita na validação (nada foi gravado no Google).' }] } as never);
-  renderPanel(api_);
+  renderPanel(api_, '/superadmin/acquisition/conversions?secao=google');
   expect(await screen.findByText(/Desde 15\/06\/2026, integrações novas de conversões offline usam a Data Manager API/)).toBeTruthy();
   expect(screen.getByText(/Definida \(conversoes@orvya\.iam\.gserviceaccount\.com\)/)).toBeTruthy();
   fireEvent.change(screen.getByLabelText(/Primeiro pagamento — "Orvya - Primeiro pagamento"/), { target: { value: '555' } });

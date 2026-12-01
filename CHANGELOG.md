@@ -1,5 +1,40 @@
 # Histórico de versões
 
+## [2.1.9] — 01/12/2026
+
+- Super Admin: Planos, Funções, Cupons, Adicionais e Convênios em cartões
+- Super Admin: cartões com ícone e título maiores, também nas Integrações
+- Super Admin: modais de cupom, convênio e plano em blocos, com campos do tamanho do conteúdo
+- Super Admin: lista de funções do plano em sequência, sem títulos de grupo
+- Super Admin: abas sem ícones
+
+## [2.1.8] — 01/12/2026
+
+- Super Admin: Painel com Visão geral e Servidor juntos; Serviços, Integrações que pedem atenção e Últimos erros em 3 colunas abaixo dos gráficos
+- Super Admin: Aquisição em abas (Visão geral e Conversões de anúncios)
+- Super Admin: Conversões de anúncios com menu lateral por seção (Visão geral, Google Ads, Meta, Microsoft Ads e Fila de envios)
+- Super Admin: Visão geral de Aquisição com período e resumo juntos e Agrupar por e CSV no funil
+- Super Admin: bloco Gasto mensal por canal removido de Aquisição
+
+## [2.1.7] — 01/12/2026
+
+- Super Admin: Atividades virou um botão só com ícone no cabeçalho
+- Super Admin: Painel organizado em abas (Visão geral, Servidor e Versões)
+- Super Admin: Repositório em abas (Alterações e Conexão com o GitHub)
+- Super Admin: Integrações em cartões
+- Super Admin: Configurações reorganizadas em Cadastro, Comunicação, Segurança, Manutenção e Equipe Superadmin, sem a aba Servidor
+- Super Admin: Equipe Superadmin passou a ser uma aba de Configurações
+- Super Admin: Convênios passou a ser uma aba de Planos
+- Super Admin: espaço uniforme entre os blocos de Aquisição
+
+## [2.1.6] — 01/12/2026
+
+- Índices dos cálculos com fontes de reserva: IPCA, INPC e IPCA-15 passam a ter o IPEADATA quando o IBGE e o Banco Central não respondem
+- SELIC diária com reserva no IPEADATA e CDI com calendário de dias úteis próprio quando o site do Banco Central cai
+- IPC-FIPE não fica mais travado quando a SGS do Banco Central atrasa: o mês novo vem do IPEADATA
+
+## [2.1.5] — 01/12/2026
+
 ## [2.1.3] — 01/12/2026
 
 - Cadastro de escritório pelo app do iPhone com o Google e com a Apple: quem já tem conta ligada entra direto; sem conta, o app pede nome e celular e cria o escritório na hora

@@ -16,6 +16,7 @@ import { useSupportCounts } from '@/modules/superadmin/pages/support/supportCoun
 import { ShellMenuTrigger, ShellNavCount, ShellProvider, ShellSidebar } from './ShellSidebar';
 import { ShellProfileButton, ShellVersion } from './ShellUser';
 import { isNavItemActive, visibleNav, type AdminNavItem } from './superAdminNav';
+import { HEADER_ICON_LOOK } from './headerIconButton';
 
 interface SearchResults {
   tenants: { id: string; name: string; slug: string; status: string }[];
@@ -143,7 +144,10 @@ export function SuperAdminShell() {
 function SuperAdminContent() {
   const { open: sidebarOpen } = useSidebar();
   const me = useMe();
-  const items = visibleNav(me.user, '', me.features);
+  const { pathname } = useLocation();
+  const visible = visibleNav(me.user, '', me.features);
+  const items = visible.filter((item) => !item.headerOnly);
+  const headerItems = visible.filter((item) => item.headerOnly);
   const home = platformHome(me.user);
   // Atendimento: o menu mostra as conversas que pedem a equipe e as não lidas.
   const support = useSupportCounts(me.features?.support === true && hasPlatformArea(me.user, 'CLIENTS'));
@@ -163,6 +167,12 @@ function SuperAdminContent() {
         <AdminSearch />
         <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
           <AdminMobileSearch />
+          {/* Atividades (e outros destinos `headerOnly`): só o ícone no cabeçalho, fora do menu lateral. */}
+          {headerItems.map((item) => (
+            <IconButton key={item.to} asChild label={item.label} className={cn(HEADER_ICON_LOOK, isNavItemActive(item, pathname) && 'bg-action-hover')}>
+              <NavLink to={item.to} aria-current={isNavItemActive(item, pathname) ? 'page' : undefined}>{item.icon}</NavLink>
+            </IconButton>
+          ))}
           <ThemeToggle className="max-md:hidden" />
           <UserMenu />
         </div>

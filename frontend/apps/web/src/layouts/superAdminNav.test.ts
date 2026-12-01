@@ -14,7 +14,7 @@ const combinations = PLATFORM_AREAS.reduce<PlatformArea[][]>((all, area) => [...
 
 describe('menu do Super Admin', () => {
   it('tem os destinos do painel, na ordem combinada', () => {
-    expect(ADMIN_NAV.map((entry) => entry.label)).toEqual(['Painel', 'Contas e usuários', 'Aquisição', 'Atendimento', 'Planos', 'Cobranças', 'Integrações', 'Repositório', 'Equipe Superadmin', 'Atividades', 'Configurações']);
+    expect(ADMIN_NAV.map((entry) => entry.label)).toEqual(['Painel', 'Contas e usuários', 'Aquisição', 'Atendimento', 'Planos', 'Cobranças', 'Integrações', 'Repositório', 'Atividades', 'Configurações']);
     expect(new Set(ADMIN_NAV.map((entry) => entry.to)).size).toBe(ADMIN_NAV.length);
   });
 

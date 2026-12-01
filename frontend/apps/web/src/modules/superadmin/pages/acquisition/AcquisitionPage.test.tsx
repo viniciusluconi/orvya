@@ -41,6 +41,7 @@ it('mostra o funil por origem e, por canal, o gasto e o custo por cliente', asyn
   const byChannel = await screen.findByRole('table', { name: 'Funil de aquisição' });
   expect(await within(byChannel).findByText('Google Ads')).toBeTruthy();
   expect(within(byChannel).getByText('Custo por cliente')).toBeTruthy();
-  expect(screen.getByRole('table', { name: 'Gastos' })).toBeTruthy();
-  expect(await screen.findByText('CAA do Paraná')).toBeTruthy();
+  // Gasto mensal por canal e Convênios saíram da página (Convênios virou aba de Planos).
+  expect(screen.queryByRole('table', { name: 'Gastos' })).toBeNull();
+  expect(screen.queryByRole('table', { name: 'Convênios' })).toBeNull();
 });

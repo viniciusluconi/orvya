@@ -44,7 +44,7 @@ function renderPage() {
   render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/superadmin/integrations']}><FeedbackProvider><IntegrationsOverviewPage /><Location /></FeedbackProvider></MemoryRouter></QueryClientProvider>);
 }
 
-const row = async (name: string) => (await screen.findByText(name, { selector: 'span' })).closest('tr')!;
+const row = async (name: string) => screen.findByRole('article', { name });
 
 describe('visão geral das integrações', () => {
   it('resume a situação de cada integração e leva ao detalhe dela', async () => {

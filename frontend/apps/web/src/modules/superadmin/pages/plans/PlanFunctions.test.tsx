@@ -57,16 +57,17 @@ describe('funções do plano', () => {
     expect(screen.getByText('0 de 11 incluídas')).toBeTruthy();
   });
 
-  it('na aba Funções, mostra os planos lado a lado e inclui ou tira a função na hora', async () => {
+  it('na aba Funções, mostra um cartão por função com os planos e inclui ou tira a função na hora', async () => {
     const plans = [plan('cortesia', 'Cortesia', {}, false, 0), plan('pro', 'Profissional', { financial: true, workflows: false, billing: true }, true, 2), plan('start', 'Essencial', {}, true, 1)];
     vi.spyOn(api, 'get').mockResolvedValue(plans as never);
     const patch = vi.spyOn(api, 'patch').mockResolvedValue({} as never);
     wrap(<FunctionsTab />);
 
-    const routine = await screen.findByRole('region', { name: 'Funções por plano' });
-    // À venda primeiro (na ordem do catálogo), internos por último.
-    const headers = within(routine).getAllByRole('columnheader').map((header) => header.textContent);
-    expect(headers).toEqual(['Função', 'Essencial', 'Profissional', 'CortesiaInterno']);
+    const routine = await screen.findByRole('list', { name: 'Funções por plano' });
+    // Um cartão por função; dentro, à venda primeiro (na ordem do catálogo), internos por último.
+    const workflows = within(routine).getByRole('article', { name: 'Workflows' });
+    const names = within(workflows).getAllByRole('listitem').map((item) => item.textContent);
+    expect(names).toEqual(['Essencial', 'Profissional', 'Cortesia· Interno']);
     expect(isOn(switchOf('Workflows no plano Profissional', routine))).toBe(false);
     expect(isOn(switchOf('Workflows no plano Essencial', routine))).toBe(true);
     const finance = routine;

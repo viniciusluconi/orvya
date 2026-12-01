@@ -1,12 +1,11 @@
-import { useId, useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { useState } from 'react';
+import { Navigate } from 'react-router-dom';
 import { conversionsPath } from '../../paths';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, EmptyState, Field, FormRow, MoneyInput, PageHeader, Select, Table, CalendarInput, TextInput, useToast, COLUMN_WIDTH, type Column } from '@orvya/ui';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { Card, EmptyState, Field, FormRow, Select, Table, CalendarInput, COLUMN_WIDTH, type Column } from '@orvya/ui';
 import { formatBRL } from '@orvya/shared';
-import { api, errorMessage } from '@/lib/api';
+import { api } from '@/lib/api';
 import { CsvButton, ErrorCard, useSaPerms } from '../../ui';
-import { PartnersCard } from './PartnersCard';
 
 export const DIMENSIONS = [
   { value: 'source', label: 'Fonte (utm_source)' },
@@ -45,8 +44,6 @@ export interface AcquisitionReport {
   totals: AcquisitionRow;
 }
 
-interface SpendItem { month: string; channel: string; label: string; amountCents: number; notes: string | null }
-
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const brl = (cents: number | null) => (cents === null ? '—' : formatBRL(cents / 100));
 const rate = (part: number, whole: number) => (whole > 0 ? `${((part / whole) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%` : '—');
@@ -57,11 +54,11 @@ const rate = (part: number, whole: number) => (whole > 0 ? `${((part / whole) * 
  * entrada, referência, clique de anúncio, convênio ou canal; com o gasto mensal digitado, o custo por cliente.
  */
 export default function AcquisitionPage() {
-  const { canClients, canPlatform } = useSaPerms();
-  return canClients ? <AcquisitionReportPage canPlatform={canPlatform} /> : <Navigate to={conversionsPath} replace />;
+  const { canClients } = useSaPerms();
+  return canClients ? <AcquisitionReportPage /> : <Navigate to={conversionsPath} replace />;
 }
 
-function AcquisitionReportPage({ canPlatform }: { canPlatform: boolean }) {
+function AcquisitionReportPage() {
   const today = new Date();
   const [from, setFrom] = useState(iso(new Date(today.getTime() - 29 * 86400000)));
   const [to, setTo] = useState(iso(today));
@@ -93,32 +90,39 @@ function AcquisitionReportPage({ canPlatform }: { canPlatform: boolean }) {
         ] as Column<AcquisitionRow>[]
       : []),
   ];
+  const period = report.data ? `${report.data.from.split('-').reverse().join('/')} a ${report.data.to.split('-').reverse().join('/')}` : undefined;
   return (
-    <>
-      <PageHeader title="Aquisição" subtitle="De onde vêm os escritórios." actions={<>
-        {canPlatform && <Button asChild variant="outline"><Link to={conversionsPath}>Conversões de anúncios</Link></Button>}
-        <CsvButton path="/superadmin/acquisition/export" query={query} name="aquisicao" />
-      </>} />
-      <Card title="Filtros">
-        <FormRow cols={3}>
-          <Field label="De" htmlFor="acq-from"><CalendarInput id="acq-from" type="date" value={from} max={to} onChange={setFrom} /></Field>
-          <Field label="Até" htmlFor="acq-to"><CalendarInput id="acq-to" type="date" value={to} min={from} onChange={setTo} /></Field>
-          <Field label="Agrupar por" htmlFor="acq-dimension"><Select id="acq-dimension" value={dimension} onChange={(e) => setDimension(e.target.value)} options={DIMENSIONS.map((d) => ({ value: d.value, label: d.label }))} /></Field>
-        </FormRow>
+    // Os cartões não têm margem própria: o espaço entre os blocos vem daqui, igual ao das abas (mb-5).
+    <div className="flex flex-col gap-5">
+      {/* Período e resumo juntos: as datas mudam os números logo abaixo. */}
+      <Card title="Resumo do período" meta={period}>
+        <div className="flex flex-col gap-5">
+          <FormRow cols={2} className="max-w-xl">
+            <Field label="De" htmlFor="acq-from"><CalendarInput id="acq-from" type="date" value={from} max={to} onChange={setFrom} /></Field>
+            <Field label="Até" htmlFor="acq-to"><CalendarInput id="acq-to" type="date" value={to} min={from} onChange={setTo} /></Field>
+          </FormRow>
+          {t && (
+            <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-5 border-t border-border pt-5 sm:grid-cols-4 xl:grid-cols-7">
+              {([
+                ['Visitas', t.visits.toLocaleString('pt-BR')], ['Cadastros', String(t.signups)], ['Testes', String(t.trials)], ['Importaram', String(t.imported)],
+                ['Pagantes', String(t.paid)], ['Receita mensal', brl(t.mrrCents)], ['Custo por cliente', brl(t.costPerCustomerCents)],
+              ] as const).map(([label, value]) => (
+                <div key={label} className="flex min-w-0 flex-col gap-1"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="m-0 font-heading text-xl font-semibold tabular-nums">{value}</dd></div>
+              ))}
+            </dl>
+          )}
+        </div>
       </Card>
-      {t && (
-        <Card title="Resumo do período" meta={`${report.data!.from.split('-').reverse().join('/')} a ${report.data!.to.split('-').reverse().join('/')}`}>
-          <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-7">
-            {([
-              ['Visitas', t.visits.toLocaleString('pt-BR')], ['Cadastros', String(t.signups)], ['Testes', String(t.trials)], ['Importaram', String(t.imported)],
-              ['Pagantes', String(t.paid)], ['Receita mensal', brl(t.mrrCents)], ['Custo por cliente', brl(t.costPerCustomerCents)],
-            ] as const).map(([label, value]) => (
-              <div key={label} className="flex flex-col gap-1"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="m-0 text-lg font-semibold">{value}</dd></div>
-            ))}
-          </dl>
-        </Card>
-      )}
-      <Card title="Funil por origem">
+      <Card
+        title="Funil por origem"
+        action={(
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="acq-dimension" className="text-sm text-muted-foreground">Agrupar por</label>
+            <Select id="acq-dimension" className="w-56" value={dimension} onChange={(e) => setDimension(e.target.value)} options={DIMENSIONS.map((d) => ({ value: d.value, label: d.label }))} />
+            <CsvButton path="/superadmin/acquisition/export" query={query} name="aquisicao" />
+          </div>
+        )}
+      >
         <Table<AcquisitionRow>
           caption="Funil de aquisição"
           rows={report.data?.rows ?? []}
@@ -129,57 +133,6 @@ function AcquisitionReportPage({ canPlatform }: { canPlatform: boolean }) {
           empty={<EmptyState compact illustration="search" title="Nada no período" />}
         />
       </Card>
-      <SpendCard />
-      <PartnersCard />
-    </>
-  );
-}
-
-/** Gasto mensal por canal, digitado à mão a partir das faturas de cada plataforma, para o custo por cliente. */
-function SpendCard() {
-  const perms = useSaPerms();
-  const toast = useToast();
-  const qc = useQueryClient();
-  const formId = useId();
-  const spend = useQuery({ queryKey: ['sa', 'acquisition', 'spend'], queryFn: ({ signal }) => api.get<{ items: SpendItem[]; channels: { value: string; label: string }[] }>('/superadmin/acquisition/spend', undefined, { signal }) });
-  const [form, setForm] = useState<{ month: string; channel: string; amount: string | null; notes: string }>({ month: new Date().toISOString().slice(0, 7), channel: 'GOOGLE_ADS', amount: null, notes: '' });
-  const save = useMutation({
-    mutationFn: () => api.put('/superadmin/acquisition/spend', { month: form.month, channel: form.channel, amount: Number(form.amount ?? 0), notes: form.notes || null }),
-    onMutate: () => toast.loading('Salvando o gasto…'),
-    onSuccess: (_r, _v, id) => {
-      toast.success('Gasto salvo.', { id });
-      qc.invalidateQueries({ queryKey: ['sa', 'acquisition'] });
-    },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
-  });
-  const canWrite = perms.canWrite;
-  return (
-    <Card title="Gasto mensal por canal" meta="Copie das faturas de cada plataforma. Um valor por mês e canal; salvar de novo substitui.">
-      {canWrite && (
-        <form id={formId} onSubmit={(e) => { e.preventDefault(); save.mutate(); }} className="mb-4">
-          <FormRow cols={4}>
-            <Field label="Mês" htmlFor="sp-month"><CalendarInput id="sp-month" type="month" value={form.month} onChange={next => setForm({ ...form, month: next })} /></Field>
-            <Field label="Canal" htmlFor="sp-channel"><Select id="sp-channel" value={form.channel} onChange={(e) => setForm({ ...form, channel: e.target.value })} options={spend.data?.channels ?? []} /></Field>
-            <Field label="Valor" htmlFor="sp-amount"><MoneyInput id="sp-amount" value={form.amount} onChange={(amount) => setForm({ ...form, amount })} /></Field>
-            <Field label="Observação" htmlFor="sp-notes"><TextInput id="sp-notes" maxLength={300} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></Field>
-          </FormRow>
-          <Button type="submit" form={formId} size="sm" loading={save.isPending}>Salvar gasto</Button>
-        </form>
-      )}
-      <Table<SpendItem>
-        caption="Gastos"
-        rows={spend.data?.items ?? []}
-        loading={spend.isLoading}
-        error={spend.isError ? <ErrorCard error={spend.error} onRetry={() => spend.refetch()} /> : undefined}
-        rowKey={(r) => `${r.month}:${r.channel}`}
-        columns={[
-          { key: 'month', header: 'Mês', width: COLUMN_WIDTH.date, render: (r) => r.month.split('-').reverse().join('/') },
-          { key: 'channel', header: 'Canal', width: COLUMN_WIDTH.secondary, render: (r) => r.label },
-          { key: 'amount', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (r) => brl(r.amountCents) },
-          { key: 'notes', header: 'Observação', render: (r) => r.notes ?? '—' },
-        ]}
-        empty={<EmptyState compact illustration="search" title="Nenhum gasto informado" />}
-      />
-    </Card>
+    </div>
   );
 }

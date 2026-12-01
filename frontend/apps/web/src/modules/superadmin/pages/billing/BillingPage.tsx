@@ -1,7 +1,7 @@
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Banner, Button, PageHeader, Tabs } from '@orvya/ui';
-import { PlusIcon, ReceiptTextIcon, Repeat, SlidersHorizontalIcon, TriangleAlertIcon } from '@orvya/ui/icons';
+import { PlusIcon } from '@orvya/ui/icons';
 import { api } from '@/lib/api';
 import { useSaPerms } from '../../ui';
 import { billingPath, integrationPath, type BillingTab } from '../../paths';
@@ -71,11 +71,11 @@ export default function BillingPage() {
         value={tab}
         onChange={setTab}
         items={[
-          { key: 'invoices', label: 'Faturas', icon: <ReceiptTextIcon />, count: s ? s.openCount + s.overdueCount : undefined },
-          { key: 'subscriptions', label: 'Assinaturas', icon: <Repeat /> },
+          { key: 'invoices', label: 'Faturas', count: s ? s.openCount + s.overdueCount : undefined },
+          { key: 'subscriptions', label: 'Assinaturas' },
           { key: 'dunning', label: 'Inadimplência', status: s ? { tone: s.delinquentTenants ? 'warning' : 'success', label: s.delinquentTenants ? `${s.delinquentTenants} escritório(s) em atraso` : 'Nenhum escritório em atraso' } : null },
-          { key: 'reconciliation', label: 'Conferência', icon: action ? <TriangleAlertIcon /> : undefined, status: s ? { tone: action ? 'danger' : 'success', label: action ? 'Há itens que pedem ação' : 'Sem pendências' } : null },
-          { key: 'rules', label: 'Regras', icon: <SlidersHorizontalIcon /> },
+          { key: 'reconciliation', label: 'Conferência', status: s ? { tone: action ? 'danger' : 'success', label: action ? 'Há itens que pedem ação' : 'Sem pendências' } : null },
+          { key: 'rules', label: 'Regras' },
           { key: 'results', label: 'Resultados' },
         ]}
       />

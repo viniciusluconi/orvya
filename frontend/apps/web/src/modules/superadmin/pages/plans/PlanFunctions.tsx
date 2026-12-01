@@ -1,10 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, EmptyState, Skeleton, Switch, Table, useToast, type Column } from '@orvya/ui';
-import { PLAN_FUNCTION_GROUPS, PLAN_FUNCTIONS, planIncludes, type PlanFunction } from '@orvya/shared';
+import { Button, Card, EmptyState, Icon, Skeleton, Switch, useToast } from '@orvya/ui';
+import type { IconName } from '@orvya/ui/icons';
+import { cn } from '@orvya/ui/lib/utils';
+import { PLAN_FUNCTIONS, planIncludes, type PlanFunction } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { ME_KEY } from '@/lib/auth';
 import { ErrorCard, useSaPerms } from '../../ui';
 import type { PlanAdmin } from '../../billing/shared';
+import { EntityCard, ENTITY_CARD_GRID } from '../../kit';
 
 function FunctionLabel({ fn }: { fn: PlanFunction }) {
   return (
@@ -18,7 +21,7 @@ function FunctionLabel({ fn }: { fn: PlanFunction }) {
 }
 
 /**
- * Funções do plano na gaveta de edição: todas as funções vendáveis, em grupos, cada uma com o seu interruptor. Marcar
+ * Funções do plano na gaveta de edição: todas as funções vendáveis, em sequência, cada uma com o seu interruptor. Marcar
  * ou desmarcar grava a escolha explícita (`true`/`false`); chaves fora desta lista ficam como estão.
  */
 export function PlanFunctionsField({ value, onChange, disabled }: { value: Record<string, boolean>; onChange: (next: Record<string, boolean>) => void; disabled?: boolean }) {
@@ -36,13 +39,10 @@ export function PlanFunctionsField({ value, onChange, disabled }: { value: Recor
         </>
       )}
     >
-      <div className="divide-y divide-border">
-        {PLAN_FUNCTION_GROUPS.map((group) => (
-          <section key={group.key} aria-label={group.label} className="py-1">
-            <h4 className="m-0 px-5 pt-3 pb-1 text-xs text-muted-foreground">{group.label}</h4>
-            <ul className="m-0 list-none p-0">
-              {group.functions.map((fn) => (
-                <li key={fn.key} className="flex items-center justify-between gap-4 px-5 py-2.5">
+      {/* Funções em sequência, sem títulos de grupo. */}
+      <ul className="m-0 list-none divide-y divide-border p-0">
+              {PLAN_FUNCTIONS.map((fn) => (
+                <li key={fn.key} className="flex items-center justify-between gap-4 px-5 py-3">
                   <FunctionLabel fn={fn} />
                   <Switch
                     checked={planIncludes(value, fn)}
@@ -52,17 +52,20 @@ export function PlanFunctionsField({ value, onChange, disabled }: { value: Recor
                   />
                 </li>
               ))}
-            </ul>
-          </section>
-        ))}
-      </div>
+      </ul>
     </Card>
   );
 }
 
+/** Ícone de cada função nos cartões (nome do catálogo de ícones). */
+const FUNCTION_ICON: Record<string, IconName> = {
+  lawsuitSearch: 'search', publications: 'newspaper', customerPortal: 'users', reports: 'chart-column', workflows: 'sitemap',
+  calculations: 'calculator', rgpsCalculations: 'landmark', documents: 'file-alt', billing: 'receipt', financial: 'wallet', odsign: 'file-signature',
+};
+
 /**
- * Funções por plano: uma tabela com as funções nas linhas e os planos (à venda e internos) nas colunas. Cada interruptor
- * inclui ou tira a função daquele plano na hora, sem abrir a gaveta.
+ * Funções por plano em cartões, em sequência e sem títulos de grupo: cada cartão é uma função, com os planos (à venda e
+ * internos) e um interruptor por plano, que inclui ou tira a função na hora, sem abrir a gaveta.
  */
 export function FunctionsTab() {
   const perms = useSaPerms();
@@ -84,40 +87,42 @@ export function FunctionsTab() {
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
   if (q.isError) return <ErrorCard error={q.error} onRetry={q.refetch} />;
-  if (!q.data) return <Skeleton count={6} height={28} />;
+  if (!q.data) return <div className={ENTITY_CARD_GRID}>{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} height={220} />)}</div>;
   const plans = [...q.data].sort((a, b) => Number(b.isPublic) - Number(a.isPublic) || a.sortOrder - b.sortOrder);
   if (!plans.length) return <EmptyState compact illustration="plans" title="Nenhum plano ativo" description="Crie um plano para escolher as funções dele." />;
-  const columns: Column<PlanFunction>[] = [
-    { key: 'function', header: 'Função', render: (fn) => <span className="block lg:min-w-64"><FunctionLabel fn={fn} /></span> },
-    ...plans.map((plan): Column<PlanFunction> => ({
-      key: plan.id,
-      header: (
-        <span className="block text-center">
-          {plan.name}
-          {/* Plano fora da venda: a mesma situação da lista de planos, sem repetir quando o nome já diz. */}
-          {!plan.isPublic && plan.name.trim().toLowerCase() !== 'interno' && <span className="block text-xs font-normal text-muted-foreground">Interno</span>}
-        </span>
-      ),
-      label: plan.name,
-      width: 128,
-      render: (fn) => {
-        const on = planIncludes(plan.features, fn);
-        return (
-          <span className="flex justify-center">
-            <Switch
-              checked={on}
-              disabled={!perms.canBilling || save.isPending || (fn.requires !== undefined && plan.features?.[fn.requires] === false)}
-              label={<span className="sr-only">{fn.label} no plano {plan.name}</span>}
-              onChange={(next) => save.mutate({ plan, key: fn.key, on: next })}
-            />
-          </span>
-        );
-      },
-    })),
-  ];
   return (
-    <Card flush>
-      <Table<PlanFunction> caption="Funções por plano" columns={columns} rows={PLAN_FUNCTIONS} rowKey={(fn) => fn.key} />
-    </Card>
+    <ul aria-label="Funções por plano" className={cn(ENTITY_CARD_GRID, 'm-0 list-none p-0')}>
+      {PLAN_FUNCTIONS.map((fn) => {
+        const count = plans.filter((plan) => planIncludes(plan.features, fn)).length;
+        return (
+          <li key={fn.key} className="min-w-0">
+            <EntityCard
+              title={fn.label}
+              icon={<Icon name={FUNCTION_ICON[fn.key] ?? 'layer-group'} />}
+              iconActive={count > 0}
+              description={fn.description}
+              status={<span className="text-xs text-muted-foreground">Em {count} de {plans.length} {plans.length === 1 ? 'plano' : 'planos'}</span>}
+            >
+              <ul className="m-0 list-none divide-y divide-border rounded-md border border-border p-0">
+                {plans.map((plan) => (
+                  <li key={plan.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                    <span className="min-w-0 truncate text-sm">
+                      {plan.name}
+                      {!plan.isPublic && plan.name.trim().toLowerCase() !== 'interno' && <span className="ml-1 text-xs text-muted-foreground">· Interno</span>}
+                    </span>
+                    <Switch
+                      checked={planIncludes(plan.features, fn)}
+                      disabled={!perms.canBilling || save.isPending || (fn.requires !== undefined && plan.features?.[fn.requires] === false)}
+                      label={<span className="sr-only">{fn.label} no plano {plan.name}</span>}
+                      onChange={(next) => save.mutate({ plan, key: fn.key, on: next })}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </EntityCard>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

@@ -97,7 +97,7 @@ export function ResourceCards() {
   const r = q.data;
   if (!r) {
     return (
-      <section aria-label="Uso do servidor" className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <section aria-label="Uso do servidor" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {['vCPUs', 'Memória RAM', 'Armazenamento', 'Tráfego de entrada', 'Tráfego de saída'].map((label) => <ResourceCard key={label} label={label} value={null} points={[]} detail={q.isError ? 'Sem leitura do servidor' : 'Carregando…'} />)}
       </section>
     );
@@ -108,7 +108,7 @@ export function ResourceCards() {
   const cpuDetail = r.cpu.load?.length ? `${cores} · carga ${r.cpu.load.map((l) => l.toLocaleString('pt-BR')).join(' / ')}` : cores;
   const netDetail = (total: number | null) => [total === null ? null : `${bytes(total)} desde a inicialização`, r.network.interface ? (r.network.host ? r.network.interface : `${r.network.interface} (contêiner)`) : null].filter(Boolean).join(' · ');
   return (
-    <section aria-label="Uso do servidor" className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+    <section aria-label="Uso do servidor" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
       <ResourceCard label="vCPUs" value={r.cpu.percent} detail={cpuDetail} points={series('cpu')} />
       <ResourceCard label="Memória RAM" value={r.memory.percent} detail={`${gb(r.memory.usedMb)} de ${gb(r.memory.totalMb)} GB`} points={series('mem')} />
       <ResourceCard label="Armazenamento" value={r.disk.percent} detail={`${num(r.disk.usedGb)} de ${num(r.disk.totalGb)} GB`} points={series('disk')} />

@@ -3,13 +3,13 @@ import { RemoteUpdateNotice } from '@/components/RemoteUpdateNotice';
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Icon, Badge, Banner, Button, Card, EmptyState, Field, FormRow, IconButton, MoneyInput, PageHeader, Select, Skeleton, Switch, Tabs, TextInput, Textarea, useConfirm, useToast } from '@orvya/ui';
+import { Icon, Banner, Button, Card, EmptyState, Field, FormRow, IconButton, MoneyInput, PageHeader, Select, Skeleton, Switch, Tabs, TextInput, Textarea, useConfirm, useToast } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { ErrorCard, useSaPerms } from '../../ui';
 import { billingPath } from '../../paths';
 import { NoticesPanel } from './NoticesPanel';
-import { VpsPanel } from '../system/VpsPanel';
+import TeamPanel from '../team/TeamPage';
 
 interface SettingItem {
   value: Record<string, unknown> | null;
@@ -26,9 +26,13 @@ interface FieldDef {
   placeholder?: string;
   /** Campo novo: só aparece quando o servidor já devolve a chave (o painel é publicado antes da API nova). */
   whenServerHas?: boolean;
+  /** Só aparece com este interruptor do mesmo bloco ligado (ex.: a duração do teste só com o teste ligado). */
+  showIf?: string;
 }
 interface Section {
+  /** Chave da configuração na API. Um mesmo registro pode ser dividido em mais de um bloco (`id` distingue os blocos). */
   key: string;
+  id?: string;
   title: string;
   description?: string;
   fields: FieldDef[];
@@ -36,27 +40,36 @@ interface Section {
 
 const SECTIONS: Section[] = [
   {
-    key: 'app.general',
-    title: 'Contato da plataforma',
+    key: 'signup',
+    title: 'Cadastro de escritórios',
+    description: 'O fim do teste não gera cobrança automática.',
     fields: [
-      { name: 'supportEmail', label: 'E-mail de contato da plataforma', type: 'text', hint: 'O mesmo cadastrado no Asaas, para os alertas de pagamento.' },
+      { name: 'enabled', label: 'Cadastro público aberto', type: 'bool', hint: 'Com ele desligado, só o Super Admin cria escritórios.' },
+      { name: 'trialEnabled', label: 'Oferecer teste grátis', type: 'bool', showIf: 'enabled' },
+      { name: 'trialDays', label: 'Duração do teste', type: 'number', hint: 'Em dias.', showIf: 'trialEnabled' },
+      { name: 'trialPlanCode', label: 'Plano durante o teste', type: 'plan', showIf: 'trialEnabled' },
+      { name: 'trialFallbackPlanCode', label: 'Depois do teste', type: 'plan', hint: 'Só planos gratuitos. Em branco, pede a contratação e mantém a consulta aos dados.', showIf: 'trialEnabled' },
     ],
   },
   {
-    key: 'signup',
-    title: 'Cadastro e teste grátis',
-    description: 'O término do teste não gera cobrança automática.',
+    key: 'public.tools',
+    title: 'Busca pela OAB no site',
+    description: 'Ligue só depois de publicar a Política de Privacidade que descreve a busca.',
     fields: [
-      { name: 'enabled', label: 'Cadastro público de escritórios habilitado', type: 'bool' },
-      { name: 'trialEnabled', label: 'Oferecer teste grátis no cadastro público', type: 'bool' },
-      { name: 'trialDays', label: 'Duração do teste grátis (dias)', type: 'number' },
-      { name: 'trialPlanCode', label: 'Plano comercial oferecido durante o teste', type: 'plan' },
-      { name: 'trialFallbackPlanCode', label: 'Ao terminar o teste', type: 'plan', hint: 'Ou um plano gratuito permanente, se houver.' },
+      { name: 'oabPreviewEnabled', label: 'Busca "Veja seus processos pela OAB" ligada', type: 'bool' },
+      { name: 'oabPreviewDailyCap', label: 'Limite de buscas novas por dia', type: 'number', hint: 'Buscas repetidas em 24 h vêm do cache e não contam.', showIf: 'oabPreviewEnabled' },
+    ],
+  },
+  {
+    key: 'app.general',
+    title: 'Contato da plataforma',
+    fields: [
+      { name: 'supportEmail', label: 'E-mail de contato', type: 'text', placeholder: 'contato@orvya.net', hint: 'Use o mesmo cadastrado no Asaas, que recebe os alertas de pagamento.' },
     ],
   },
   {
     key: 'support.links',
-    title: 'Central de ajuda',
+    title: 'Vídeos da Central de ajuda',
     fields: [
       { name: 'videos', label: 'Vídeos', type: 'videos' },
     ],
@@ -84,57 +97,60 @@ const SECTIONS: Section[] = [
   },
   {
     key: 'security',
-    title: 'Segurança',
+    id: 'security.panel',
+    title: 'Acesso a este painel',
     fields: [
-      { name: 'impersonationMaxMinutes', label: 'Duração máxima do acesso de atendimento (minutos, 15–240)', type: 'number' },
-      { name: 'loginIpMax', label: 'Tentativas de login permitidas por endereço de rede', type: 'number' },
-      { name: 'loginIpWindowMinutes', label: 'Período considerado nas tentativas de login (minutos)', type: 'number' },
-      { name: 'superadminIpAllowlist', label: 'Endereços IP autorizados a abrir este painel (um por linha; em branco libera todos)', type: 'lines', hint: 'Seu endereço atual precisa estar na lista ao salvar.' },
+      { name: 'superadminIpAllowlist', label: 'Endereços IP autorizados', type: 'lines', placeholder: '203.0.113.10\n198.51.100.0/24', hint: 'Um por linha; em branco, libera todos. Seu endereço atual precisa estar na lista ao salvar.' },
+      { name: 'impersonationMaxMinutes', label: 'Duração máxima do acesso de atendimento', type: 'number', hint: 'Em minutos, de 15 a 240.' },
+    ],
+  },
+  {
+    key: 'security',
+    id: 'security.login',
+    title: 'Proteção do login',
+    description: 'Bloqueia por um tempo o endereço de rede que erra a senha demais.',
+    fields: [
+      { name: 'loginIpMax', label: 'Tentativas permitidas por endereço', type: 'number' },
+      { name: 'loginIpWindowMinutes', label: 'Período das tentativas', type: 'number', hint: 'Em minutos.' },
     ],
   },
   {
     key: 'retention',
     title: 'Por quanto tempo guardar os dados',
+    description: 'Depois do prazo, os registros são apagados automaticamente.',
     fields: [
-      { name: 'auditDays', label: 'Histórico de alterações (dias, 180–3650)', type: 'number' },
-      { name: 'webhookDays', label: 'Notificações de pagamento (dias)', type: 'number' },
-      { name: 'exportDays', label: 'Exportações (dias)', type: 'number' },
-      { name: 'supportDays', label: 'Conversas do Atendimento, com os arquivos (dias depois da última mensagem, 30–3650)', type: 'number', whenServerHas: true },
-    ],
-  },
-  {
-    key: 'public.tools',
-    title: 'Ferramentas públicas do site',
-    description: 'Ligue só depois de publicar a Política de Privacidade que descreve a busca pela OAB.',
-    fields: [
-      { name: 'oabPreviewEnabled', label: 'Busca "Veja seus processos pela OAB" ligada', type: 'bool' },
-      { name: 'oabPreviewDailyCap', label: 'Buscas novas por dia (fora do cache de 24 h)', type: 'number' },
+      { name: 'auditDays', label: 'Histórico de alterações', type: 'number', hint: 'Em dias, de 180 a 3650.' },
+      { name: 'supportDays', label: 'Conversas do Atendimento, com os arquivos', type: 'number', hint: 'Em dias depois da última mensagem, de 30 a 3650.', whenServerHas: true },
+      { name: 'webhookDays', label: 'Notificações de pagamento', type: 'number', hint: 'Em dias.' },
+      { name: 'exportDays', label: 'Exportações', type: 'number', hint: 'Em dias.' },
     ],
   },
   {
     key: 'maintenance',
-    title: 'Manutenção',
+    title: 'Modo manutenção',
+    description: 'Mostra um aviso no aplicativo para todos os usuários.',
     fields: [
-      { name: 'enabled', label: 'Modo manutenção', type: 'bool' },
-      { name: 'message', label: 'Mensagem exibida aos usuários', type: 'textarea' },
-      { name: 'blockNonAdminLogin', label: 'Impedir a entrada de quem não é administrador da plataforma', type: 'bool' },
+      { name: 'enabled', label: 'Modo manutenção ligado', type: 'bool' },
+      { name: 'blockNonAdminLogin', label: 'Impedir a entrada de quem não é administrador da plataforma', type: 'bool', hint: 'Quem já está dentro continua até sair.' },
+      { name: 'message', label: 'Mensagem exibida aos usuários', type: 'textarea', placeholder: 'Estamos fazendo uma manutenção programada. Voltamos em instantes.' },
     ],
   },
 ];
 
 /**
- * Abas: geral (contato, cadastro e teste grátis), comunicação (avisos, faixas e Central de ajuda), segurança (e retenção),
- * manutenção e servidor. As regras de cobrança ficam em Cobranças › Regras.
+ * Abas, na ordem do uso: cadastro (cadastro público, teste grátis e a busca pela OAB do site), comunicação (avisos,
+ * contato e Central de ajuda), segurança (acesso ao painel, login e retenção), manutenção e equipe. As regras de
+ * cobrança ficam em Cobranças › Regras; os dados do servidor, no Painel.
  */
 const SETTING_TABS = [
-  { key: 'general', label: 'Geral', sections: ['app.general', 'signup'] },
-  { key: 'communication', label: 'Comunicação', sections: ['support.links', 'public.tools'] },
+  { key: 'signup', label: 'Cadastro', sections: ['signup', 'public.tools'] },
+  { key: 'communication', label: 'Comunicação', sections: ['app.general', 'support.links'] },
   { key: 'security', label: 'Segurança', sections: ['security', 'retention'] },
   { key: 'maintenance', label: 'Manutenção', sections: ['maintenance'] },
-  { key: 'server', label: 'Servidor', sections: [] as string[] },
+  { key: 'team', label: 'Equipe Superadmin', sections: [] as string[] },
 ];
-/** Endereços antigos das abas (`?tab=identity`, `signup`, `support`) continuam abrindo a aba equivalente. */
-const LEGACY_TABS: Record<string, string> = { identity: 'general', signup: 'general', support: 'communication' };
+/** Endereços antigos das abas continuam abrindo a aba equivalente; a antiga aba Servidor abre a primeira. */
+const LEGACY_TABS: Record<string, string> = { general: 'signup', identity: 'communication', support: 'communication', admins: 'team' };
 
 function toForm(f: FieldDef, v: unknown): unknown {
   if (f.type === 'list') return Array.isArray(v) ? v.join(', ') : '';
@@ -160,6 +176,7 @@ function SettingCard({ section, item, plans }: { section: Section; item?: Settin
   const env = item?.source === 'env';
   const served = item?.value ?? {};
   const fields = section.fields.filter((f) => !f.whenServerHas || f.name in served);
+  const cardId = section.id ?? section.key;
   const init = () => Object.fromEntries(fields.map((f) => [f.name, toForm(f, item?.value?.[f.name])]));
   const [state, setState] = useState<Record<string, unknown>>(init);
   useEffect(() => { if (!editor.dirty) { editor.hydrate(); setState(init()); } }, [item]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -179,6 +196,8 @@ function SettingCard({ section, item, plans }: { section: Section; item?: Settin
   });
   const disabled = (section.key.startsWith('billing.') ? !perms.canBilling : !perms.canWrite) || env;
   const set = (k: string, v: unknown) => setState((s) => ({ ...s, [k]: v }));
+  // Campos que dependem de um interruptor desligado ficam escondidos, mas o valor salvo é mantido.
+  const visible = fields.filter((f) => !f.showIf || !!state[f.showIf]);
   const editor = useEditorGuard(state, m.isPending, true, item?.value);
   const startingMaintenance = section.key === 'maintenance' && !!state.enabled && !item?.value?.enabled;
   const save = async () => {
@@ -187,7 +206,7 @@ function SettingCard({ section, item, plans }: { section: Section; item?: Settin
   };
   return (
     <Card
-      id={`setting-${section.key}`}
+      id={`setting-${cardId}`}
       title={<>{section.title}{editor.dirty && <span className="muted small"> · Alterações não salvas</span>}</>}
       meta={
         <span>
@@ -204,17 +223,20 @@ function SettingCard({ section, item, plans }: { section: Section; item?: Settin
           void save();
         }}
       >
-        <FormRow>
-          {fields.map((f) => {
-            const id = `${section.key}-${f.name}`;
+        {visible.some((f) => f.type === 'bool') && (
+          <div className="divide-y rounded-md border">
+            {visible.filter((f) => f.type === 'bool').map((f) => (
+              <div key={f.name} className="p-3">
+                <Switch checked={!!state[f.name]} onChange={(v) => set(f.name, v)} disabled={disabled} label={f.label} />
+                {f.hint && <p className="m-0 mt-1 pl-11 text-xs text-muted-foreground">{f.hint}</p>}
+              </div>
+            ))}
+          </div>
+        )}
+        {visible.some((f) => f.type !== 'bool') && <FormRow cols={visible.some((f) => f.type === 'videos' || f.type === 'textarea' || f.type === 'lines') ? 1 : 2}>
+          {visible.filter((f) => f.type !== 'bool').map((f) => {
+            const id = `${cardId}-${f.name}`;
             const { hint } = f;
-            if (f.type === 'bool')
-              return (
-                <div key={f.name} className="flex flex-wrap items-center gap-3 rounded-md border bg-muted/30 p-3">
-                  <Switch checked={!!state[f.name]} onChange={(v) => set(f.name, v)} disabled={disabled} label={f.label} />
-                  <Badge tone={state[f.name] ? (section.key === 'maintenance' ? 'caution' : 'success') : 'danger'}>{state[f.name] ? 'Ativado' : 'Desativado'}</Badge>
-                </div>
-              );
             if (f.type === 'videos') {
               const vids = (state[f.name] as { title: string; url: string }[]) ?? [];
               return (
@@ -249,7 +271,7 @@ function SettingCard({ section, item, plans }: { section: Section; item?: Settin
                 ) : f.type === 'money' ? (
                   <MoneyInput id={id} value={String(state[f.name] ?? '') || null} onChange={(v) => set(f.name, v ?? '')} disabled={disabled} />
                 ) : f.type === 'textarea' || f.type === 'lines' ? (
-                  <Textarea id={id} rows={3} value={String(state[f.name] ?? '')} onChange={(e) => set(f.name, e.target.value)} disabled={disabled} placeholder={f.placeholder} />
+                  <Textarea id={id} rows={f.type === 'lines' ? 4 : 3} value={String(state[f.name] ?? '')} onChange={(e) => set(f.name, e.target.value)} disabled={disabled} placeholder={f.placeholder} />
                 ) : (
                   <TextInput
                     id={id}
@@ -264,7 +286,7 @@ function SettingCard({ section, item, plans }: { section: Section; item?: Settin
               </Field>
             );
           })}
-        </FormRow>
+        </FormRow>}
         {perms.canWrite && !env && (
           <div className="form-actions">
             <Button variant="cancel" disabled={m.isPending} onClick={() => void editor.close(() => { editor.hydrate(); setState(init()); })}>Cancelar</Button>
@@ -289,8 +311,8 @@ export default function SettingsPage() {
   const plansQ = useQuery({ queryKey: ['sa', 'options', 'plans'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<{ code: string; name: string; isActive: boolean; prices?: { cycle: string; value: string }[] }[]>('/superadmin/options/plans', undefined, { signal }) });
   const plans = (plansQ.data ?? []).filter((p) => p.isActive).map((p) => ({ value: p.code, label: p.name, free: p.prices?.some(price => price.cycle === 'MONTHLY' && Number(price.value) === 0) }));
   if ((requested === 'billing' || legacySection.startsWith('billing.')) && perms.canBillingRead) return <Navigate to={billingPath('rules')} replace />;
-  const available = SETTING_TABS.filter(group => group.key === 'server' ? perms.canOperations : (group.key === 'communication' && perms.canPlatform) || group.sections.some(key => !!q.data?.[key]));
-  const tab = available.find(t => t.key === wanted)?.key ?? available.find(t => t.sections.includes(legacySection))?.key ?? available[0]?.key ?? 'general';
+  const available = SETTING_TABS.filter(group => group.key === 'team' ? perms.canClients : (group.key === 'communication' && perms.canPlatform) || group.sections.some(key => !!q.data?.[key]));
+  const tab = available.find(t => t.key === wanted)?.key ?? available.find(t => t.sections.some(key => legacySection === key || legacySection.startsWith(`${key}.`)))?.key ?? available[0]?.key ?? 'signup';
   return (
     <>
       <PageHeader title="Configurações" subtitle={perms.canBillingRead ? <>As regras de cobrança ficam em <Link to={billingPath('rules')}>Cobranças › Regras</Link>.</> : undefined} />
@@ -311,9 +333,9 @@ export default function SettingsPage() {
             <div key={group.key} hidden={tab !== group.key} role="region" aria-label={group.label}>
               <div className="stack">
                 {group.key === 'communication' && perms.canPlatform && <NoticesPanel />}
-                {group.key === 'server' && perms.canOperations && tab === 'server' && <VpsPanel />}
-                {SECTIONS.filter(section => group.sections.includes(section.key) && !!q.data[section.key]).map(section => (
-                  <SettingCard key={section.key} section={section} item={q.data[section.key]} plans={plans} />
+                {group.key === 'team' && perms.canClients && tab === 'team' && <TeamPanel />}
+                {SECTIONS.filter(section => group.sections.includes(section.key) && !!q.data[section.key]).sort((x, y) => group.sections.indexOf(x.key) - group.sections.indexOf(y.key)).map(section => (
+                  <SettingCard key={section.id ?? section.key} section={section} item={q.data[section.key]} plans={plans} />
                 ))}
               </div>
             </div>

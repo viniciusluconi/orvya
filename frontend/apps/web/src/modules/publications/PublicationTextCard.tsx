@@ -49,7 +49,7 @@ export function PublicationTextCard({ text, query, details }: { text: string; qu
             </div>
           )}
           {/* Sem rolagem própria: o texto inteiro fica na página, onde a seleção e a busca do navegador valem sobre ele. */}
-          <div data-slot="publication-text" className="max-w-[80ch] text-base leading-7 text-foreground whitespace-pre-wrap [overflow-wrap:anywhere]">
+          <div data-slot="publication-text" className="text-sm leading-6 text-foreground whitespace-pre-wrap [overflow-wrap:anywhere]">
             {segments.map((segment, index) =>
               segment.kind ? (
                 <mark key={index} data-mark={segment.kind} className={cn('rounded-[3px] px-0.5 py-px [box-decoration-break:clone]', MARK[segment.kind])}>

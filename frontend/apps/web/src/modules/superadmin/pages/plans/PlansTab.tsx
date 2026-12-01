@@ -1,12 +1,13 @@
 import { effectivePlanPromo } from '@orvya/shared';
-import { TableHeader as MatrixHeader, TableRow as MatrixRow, TableHead as MatrixHead, TableBody as MatrixBody, TableCell as MatrixCell } from '@orvya/ui/shadcn/table';
-import { DragHandle, FilterButton, FormModal, SearchBox, TableSurface } from '@orvya/ui';
+import { DragHandle, FilterButton, FormModal, SearchBox, type MenuItem } from '@orvya/ui';
+import { LayersIcon } from '@orvya/ui/icons';
+import { cn } from '@orvya/ui/lib/utils';
 import { useEffect, useState, type CSSProperties } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
-import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Badge, Button, Card, EmptyState, Field, Modal, Segmented, Skeleton, TextInput, Toolbar, useConfirm, useToast, RowMenu } from '@orvya/ui';
+import { Badge, Button, EmptyState, Field, Modal, Segmented, Skeleton, TextInput, Toolbar, useConfirm, useToast } from '@orvya/ui';
 import { AddButton } from '@/components/AddButton';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { money } from '@/lib/format';
@@ -14,22 +15,18 @@ import { PlanCards, toCardData, type Cycle } from '@/modules/plan/PlanCards';
 import { ErrorCard, useQueryFilters, useSaPerms } from '../../ui';
 import { annualInfo, type PlanAdmin } from '../../billing/shared';
 import { CYCLE_OPTIONS } from '../../format';
+import { EntityCard, ENTITY_CARD_GRID } from '../../kit';
 
 // Planos — doc 05 §4.5.
 
 const DEFAULTS = { active: '', public: '', q: '' };
-/** Colunas numéricas alinhadas à direita (sobrepõe o alinhamento padrão das células do TableSurface). */
-const right = 'text-right!';
-const sub = 'block text-sm text-muted-foreground';
-/** Colunas secundárias que saem no celular (a situação passa para baixo do nome; o resto fica no detalhe do plano). */
-const wide = 'max-sm:hidden';
 const SITUATIONS = [
   { value: 'SELLING', label: 'Vendendo', filter: { active: 'true', public: 'true' } },
   { value: 'INTERNAL', label: 'Interno', filter: { active: 'true', public: 'false' } },
   { value: 'ARCHIVED', label: 'Arquivado', filter: { active: 'false', public: null } },
 ];
 
-/** Planos à venda, internos e arquivados, com ordem arrastável; criação e edição abrem a gaveta do plano. */
+/** Planos à venda, internos e arquivados, em cartões na ordem de venda (arrastáveis); o cartão abre a gaveta do plano. */
 export function PlansTab({ onOpen, preview, onPreviewClose }: { onOpen: (id: string) => void; preview: boolean; onPreviewClose: () => void }) {
   const f = useQueryFilters(DEFAULTS);
   const perms = useSaPerms();
@@ -106,9 +103,7 @@ export function PlansTab({ onOpen, preview, onPreviewClose }: { onOpen: (id: str
       {q.isError ? (
         <ErrorCard error={q.error} onRetry={q.refetch} />
       ) : q.isLoading ? (
-        <Card>
-          <Skeleton count={8} height={20} />
-        </Card>
+        <div className={ENTITY_CARD_GRID}>{Array.from({ length: 3 }, (_, i) => <Skeleton key={i} height={220} />)}</div>
       ) : rows.length === 0 ? (
         f.hasFilters ? (
           <EmptyState filtered title="Nenhum plano encontrado" action={<Button variant="outline" onClick={f.clear}>Limpar filtros</Button>} />
@@ -116,63 +111,43 @@ export function PlansTab({ onOpen, preview, onPreviewClose }: { onOpen: (id: str
           <EmptyState illustration="plans" title="Nenhum plano cadastrado" action={perms.canBilling ? <AddButton label="Adicionar plano" onClick={() => onOpen('new')} /> : undefined} />
         )
       ) : (
-        <Card flush>
-          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-            <TableSurface compact caption="Planos da plataforma" className="max-sm:[&_td]:px-2! max-sm:[&_th]:px-2!">
-              <MatrixHeader>
-                <MatrixRow>
-                  <MatrixHead aria-label="Ordem" />
-                  <MatrixHead scope="col">Nome</MatrixHead>
-                  <MatrixHead scope="col" className={wide}>Situação</MatrixHead>
-                  <MatrixHead scope="col" className={right}>Mensal</MatrixHead>
-                  <MatrixHead scope="col" className={`${right} ${wide}`}>Anual</MatrixHead>
-                  <MatrixHead scope="col" className={`${right} ${wide}`}>Assinantes</MatrixHead>
-                  <MatrixHead aria-label="Ações" />
-                </MatrixRow>
-              </MatrixHeader>
-              <SortableContext items={rows.map((r) => r.id)} strategy={verticalListSortingStrategy}>
-                <MatrixBody>
-                  {rows.map((p) => (
-                    <PlanRow
-                      key={p.id}
-                      plan={p}
-                      draggable={canReorder}
-                      onOpen={() => onOpen(p.id)}
-                      actions={
-                        <RowMenu
-                          label="Ações"
-                          items={[
-                            { label: perms.canBilling ? 'Editar' : 'Abrir', onClick: () => onOpen(p.id) },
-                            { label: 'Duplicar', onClick: () => setDup(p), hidden: !perms.canBilling },
-                            {
-                              label: 'Arquivar',
-                              hidden: !perms.canBilling || (!p.isActive && !p.isPublic),
-                              onClick: async () => {
-                                if (await confirm({ title: `Arquivar o plano ${p.name}?`, message: 'O plano deixa de ser oferecido; os assinantes atuais são mantidos.', confirmLabel: 'Arquivar' })) archive.mutate(p);
-                              },
-                            },
-                            {
-                              label: 'Excluir',
-                              danger: true,
-                              hidden: !perms.canBilling,
-                              onClick: async () => {
-                                if (p.everSubscribed) {
-                                  if (await confirm({ title: 'Este plano possui assinaturas', message: 'Planos com assinaturas não podem ser excluídos. Deseja arquivá-lo?', confirmLabel: 'Arquivar' })) archive.mutate(p);
-                                  return;
-                                }
-                                if (await confirm({ title: `Excluir o plano ${p.name}?`, message: 'Esta ação não pode ser desfeita.', confirmLabel: 'Excluir', danger: true })) remove.mutate(p);
-                              },
-                            },
-                          ]}
-                        />
-                      }
-                    />
-                  ))}
-                </MatrixBody>
-              </SortableContext>
-            </TableSurface>
-          </DndContext>
-        </Card>
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+          <SortableContext items={rows.map((r) => r.id)} strategy={rectSortingStrategy}>
+            <ul aria-label="Planos da plataforma" className={cn(ENTITY_CARD_GRID, 'm-0 list-none p-0')}>
+              {rows.map((p) => (
+                <PlanCard
+                  key={p.id}
+                  plan={p}
+                  draggable={canReorder}
+                  onOpen={() => onOpen(p.id)}
+                  menu={[
+                    { label: perms.canBilling ? 'Editar' : 'Abrir', onClick: () => onOpen(p.id) },
+                    { label: 'Duplicar', onClick: () => setDup(p), hidden: !perms.canBilling },
+                    {
+                      label: 'Arquivar',
+                      hidden: !perms.canBilling || (!p.isActive && !p.isPublic),
+                      onClick: async () => {
+                        if (await confirm({ title: `Arquivar o plano ${p.name}?`, message: 'O plano deixa de ser oferecido; os assinantes atuais são mantidos.', confirmLabel: 'Arquivar' })) archive.mutate(p);
+                      },
+                    },
+                    {
+                      label: 'Excluir',
+                      danger: true,
+                      hidden: !perms.canBilling,
+                      onClick: async () => {
+                        if (p.everSubscribed) {
+                          if (await confirm({ title: 'Este plano possui assinaturas', message: 'Planos com assinaturas não podem ser excluídos. Deseja arquivá-lo?', confirmLabel: 'Arquivar' })) archive.mutate(p);
+                          return;
+                        }
+                        if (await confirm({ title: `Excluir o plano ${p.name}?`, message: 'Esta ação não pode ser desfeita.', confirmLabel: 'Excluir', danger: true })) remove.mutate(p);
+                      },
+                    },
+                  ]}
+                />
+              ))}
+            </ul>
+          </SortableContext>
+        </DndContext>
       )}
       {preview && <PreviewModal plans={(q.data ?? []).filter((p) => p.isActive && p.isPublic)} onClose={() => onPreviewClose()} />}
       {dup && <DuplicateModal plan={dup} onClose={() => setDup(null)} onDone={(id) => onOpen(id)} />}
@@ -180,37 +155,48 @@ export function PlansTab({ onOpen, preview, onPreviewClose }: { onOpen: (id: str
   );
 }
 
-function PlanRow({ plan: p, draggable, onOpen, actions }: { plan: PlanAdmin; draggable: boolean; onOpen: () => void; actions: React.ReactNode }) {
-  const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: p.id, disabled: !draggable });
+/**
+ * Cartão do plano: nome e descrição, situação (e promoção vigente), o preço mensal em destaque com o anual abaixo, e no
+ * rodapé assinantes, código e ordem. Com permissão e sem filtros, a alça à esquerda arrasta o cartão para reordenar.
+ */
+function PlanCard({ plan: p, draggable, onOpen, menu }: { plan: PlanAdmin; draggable: boolean; onOpen: () => void; menu: MenuItem[] }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: p.id, disabled: !draggable });
   const style: CSSProperties = { transform: CSS.Transform.toString(transform), transition };
   const m = p.prices.find((x) => x.cycle === 'MONTHLY');
   const y = p.prices.find((x) => x.cycle === 'YEARLY');
-  const ai = annualInfo(m ? effectivePlanPromo(m) ?? m.value : undefined, y ? effectivePlanPromo(y) ?? y.value : undefined);
-  const situation = <Badge tone={p.isActive ? 'success' : 'neutral'}>{!p.isActive ? 'Arquivado' : p.isPublic ? 'Vendendo' : 'Interno'}</Badge>;
+  const monthly = m ? effectivePlanPromo(m) ?? m.value : undefined;
+  const yearly = y ? effectivePlanPromo(y) ?? y.value : undefined;
+  const ai = annualInfo(monthly, yearly);
+  const promo = (m && effectivePlanPromo(m) !== null) || (y && effectivePlanPromo(y) !== null);
   return (
-    <MatrixRow ref={setNodeRef} style={style}>
-      <MatrixCell>
-        {draggable ? (
-          <DragHandle label={`Reordenar ${p.name}`} {...attributes} {...listeners} />
-        ) : (
-          <span className="muted">{p.sortOrder + 1}</span>
-        )}
-      </MatrixCell>
-      <MatrixCell>
-        <Button variant="link" onClick={onOpen} className="h-auto px-0 py-0.5 text-left whitespace-normal">
-          {p.name}
-        </Button>
-        <span className="mt-1 block sm:hidden">{situation}</span>
-      </MatrixCell>
-      <MatrixCell className={wide}>{situation}</MatrixCell>
-      <MatrixCell className={right}>{m ? money(effectivePlanPromo(m) ?? m.value) : '—'}</MatrixCell>
-      <MatrixCell className={`${right} ${wide}`}>
-        {y ? money(effectivePlanPromo(y) ?? y.value) : '—'}
-        {y && Number(y.value) > 0 && <span className={sub}>equivale a {money(ai.perMonth)}/mês</span>}
-      </MatrixCell>
-      <MatrixCell className={`${right} ${wide}`}>{p.subscribers}</MatrixCell>
-      <MatrixCell>{actions}</MatrixCell>
-    </MatrixRow>
+    <li ref={setNodeRef} style={style} className={cn('min-w-0', isDragging && 'relative z-20 opacity-80')}>
+      <EntityCard
+        title={p.name}
+        icon={<LayersIcon />}
+        iconActive={p.isActive}
+        description={p.description ?? p.audience ?? undefined}
+        onOpen={onOpen}
+        menu={menu}
+        leading={draggable ? <DragHandle label={`Reordenar ${p.name}`} {...attributes} {...listeners} /> : undefined}
+        status={<>
+          <Badge tone={p.isActive ? 'success' : 'neutral'}>{!p.isActive ? 'Arquivado' : p.isPublic ? 'Vendendo' : 'Interno'}</Badge>
+          {promo && <Badge tone="info">Em promoção</Badge>}
+        </>}
+        facts={[
+          { label: 'Assinantes', value: p.subscribers },
+          { label: 'Código', value: <code className="text-xs">{p.code}</code> },
+          { label: 'Ordem', value: p.sortOrder + 1 },
+        ]}
+      >
+        <p className="m-0 font-heading text-2xl font-semibold tabular-nums">
+          {monthly !== undefined ? money(monthly) : '—'}
+          {monthly !== undefined && <span className="ml-1 font-sans text-sm font-normal text-muted-foreground">/mês</span>}
+        </p>
+        <p className="m-0 mt-1 text-sm text-muted-foreground">
+          {yearly !== undefined && Number(yearly) > 0 ? <>Anual {money(yearly)} · equivale a {money(ai.perMonth)}/mês</> : 'Sem preço anual'}
+        </p>
+      </EntityCard>
+    </li>
   );
 }
 

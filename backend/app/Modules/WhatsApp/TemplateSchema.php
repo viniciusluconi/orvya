@@ -15,7 +15,7 @@ final class TemplateSchema
     public const VARIABLES = [
         'nome' => ['label' => 'Nome da pessoa', 'example' => 'Maria'],
         'escritorio' => ['label' => 'Escritório', 'example' => 'Silva Advogados'],
-        'plano' => ['label' => 'Plano', 'example' => 'Profissional'],
+        'plano' => ['label' => 'Plano', 'example' => 'Escritório'],
         'remetente' => ['label' => 'Quem envia (equipe)', 'example' => 'Ana'],
         // Mensagens automáticas (avisos da assinatura): preenchidas pelo servidor.
         'valor' => ['label' => 'Valor da fatura', 'example' => 'R$ 189,90'],

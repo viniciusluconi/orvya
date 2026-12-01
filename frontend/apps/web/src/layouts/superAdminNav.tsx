@@ -1,5 +1,5 @@
 import type { JSX } from 'react';
-import { Building2Icon, HistoryIcon, LayoutDashboardIcon, LayersIcon, PlugIcon, ReceiptTextIcon, SettingsIcon, ShieldCheckIcon, SupportAgentIcon, Merge } from '@orvya/ui/icons';
+import { Building2Icon, HistoryIcon, LayoutDashboardIcon, LayersIcon, PlugIcon, ReceiptTextIcon, SettingsIcon, SupportAgentIcon, Merge } from '@orvya/ui/icons';
 import { hasPlatformArea, hasPlatformPermission, platformAreasForPage, type PlatformAccess, type PlatformArea, type PlatformPermission } from '@orvya/shared';
 import { Icon } from '@orvya/ui';
 
@@ -19,6 +19,8 @@ export interface AdminNavItem {
   /** Só aparece com esta chave ligada em `features` do /auth/me (o servidor publica quando a tela já existe nele). */
   feature?: string;
   end?: boolean;
+  /** Fica fora do menu lateral (vira botão no cabeçalho), mas continua na pesquisa e nas permissões. */
+  headerOnly?: boolean;
 }
 
 const SA = '/superadmin';
@@ -33,9 +35,8 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { to: `${SA}/billing`, label: 'Cobranças', icon: <ReceiptTextIcon />, keywords: 'faturas boletos pix assinaturas inadimplência conciliação conferência webhooks notificações de pagamento regras multa juros resultados receita' },
   { to: `${SA}/integrations`, label: 'Integrações', icon: <PlugIcon />, areasAny: ['PLATFORM', 'OPERATIONS'], keywords: 'asaas efí e-mail smtp armazenamento s3 google consultas judiciais jusbr datajud djen captcha índices' },
   { to: `${SA}/repository`, label: 'Repositório', icon: <Merge />, feature: 'gitPanel', keywords: 'código commit envio pull repositório github git branch' },
-  { to: `${SA}/team`, label: 'Equipe Superadmin', icon: <ShieldCheckIcon />, keywords: 'administradores acessos permissões áreas suporte' },
-  { to: `${SA}/activity`, label: 'Atividades', icon: <HistoryIcon />, keywords: 'auditoria histórico alterações quem alterou log' },
-  { to: `${SA}/settings`, label: 'Configurações', icon: <SettingsIcon />, areasAny: ['PLATFORM', 'OPERATIONS'], keywords: 'contato cadastro teste grátis avaliação segurança retenção comunicação avisos central de ajuda manutenção servidor vps dns' },
+  { to: `${SA}/activity`, label: 'Atividades', icon: <HistoryIcon />, headerOnly: true, keywords: 'auditoria histórico alterações quem alterou log' },
+  { to: `${SA}/settings`, label: 'Configurações', icon: <SettingsIcon />, areasAny: ['PLATFORM', 'OPERATIONS', 'CLIENTS'], keywords: 'equipe superadmin administradores acessos permissões áreas contato cadastro teste grátis avaliação segurança retenção comunicação avisos central de ajuda manutenção' },
 ];
 
 type AdminUser = PlatformAccess & { platformRole: string };

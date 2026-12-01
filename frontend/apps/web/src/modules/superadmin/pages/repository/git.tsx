@@ -64,7 +64,7 @@ function useGitTask(onSettled: () => void) {
 /** Por que commit, envio e pull estão indisponíveis, em uma frase (ou nulo quando podem ser usados). */
 function gitBlocker(c: GitHubConfig): string | null {
   if (!c.executor.available) return 'O executor do repositório não está em execução: suba o serviço reviewer (docker compose --profile review up -d) para ler o repositório, commitar e enviar.';
-  if (!c.enabled) return 'A integração com o GitHub está desligada em Super Admin › Repositório.';
+  if (!c.enabled) return 'A integração com o GitHub está desligada em Super Admin › Repositório › Conexão com o GitHub.';
   if (!c.repository) return 'Estado do repositório ainda não consultado. Use “Atualizar estado”.';
   return null;
 }
@@ -115,7 +115,8 @@ export function GitOperations({ config: c, title = 'Repositório', summary = fal
         ) : <p className="m-0 text-sm text-muted-foreground">Estado ainda não consultado.</p>)}
         {repo?.problem && <Banner tone="warning">{repo.problem}</Banner>}
         {canOperate && (
-          <>
+          <section aria-label="Commit e envio" className="space-y-4 border-t border-border pt-4">
+            <h3 className="m-0 text-sm font-semibold">Commit e envio</h3>
             <Field label="Mensagem do commit" htmlFor={messageId} hint="Primeira linha: o resumo; as demais, o detalhe.">
               <Textarea id={messageId} rows={3} maxLength={2000} value={message} disabled={!!blocker} onChange={(e) => setMessage(e.target.value)} />
             </Field>
@@ -138,8 +139,8 @@ export function GitOperations({ config: c, title = 'Repositório', summary = fal
             </div>
             {blocker
               ? <p className="m-0 text-xs text-warning">{blocker}</p>
-              : !c.configured && <p className="m-0 text-xs text-muted-foreground">Para enviar ao GitHub, salve um token na conexão com o GitHub{pull && <> em <Link to={repositoryPath()}>Super Admin › Repositório</Link></>}.</p>}
-          </>
+              : !c.configured && <p className="m-0 text-xs text-muted-foreground">Para enviar ao GitHub, salve um token na aba Conexão com o GitHub{pull && <> de <Link to={repositoryPath('github')}>Super Admin › Repositório</Link></>}.</p>}
+          </section>
         )}
       </div>
     </Card>

@@ -43,7 +43,7 @@ function renderShell(path = '/superadmin') {
 }
 
 const menu = () => within(screen.getByRole('navigation', { name: 'Menu do Super Admin' }));
-const DESTINATIONS = ['Painel', 'Contas e usuários', 'Aquisição', 'Planos', 'Cobranças', 'Integrações', 'Repositório', 'Equipe Superadmin', 'Atividades', 'Configurações'];
+const DESTINATIONS = ['Painel', 'Contas e usuários', 'Aquisição', 'Planos', 'Cobranças', 'Integrações', 'Repositório', 'Configurações'];
 const REMOVED = ['Saúde do sistema', 'Servidores', 'Docker', 'Terminal de comandos', 'Banco de dados', 'Alertas', 'Suporte por IA', 'Revisões por IA'];
 
 describe('menu do Super Admin', () => {
