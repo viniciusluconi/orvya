@@ -3,11 +3,14 @@
 namespace Tests\Feature;
 
 use App\Core\Services\AppleIdService;
+use App\Core\Services\SettingsService;
 use App\Core\Support\Crypto;
 use App\Models\Session;
+use App\Models\TenantAttribution;
 use App\Models\User;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB as Database;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -203,5 +206,78 @@ class AppleAuthTest extends TestCase
         $agent->del('/auth/apple/link', ['password' => self::PASSWORD])->assertNoContent();
         $revoke = collect($this->appleCalls)->firstWhere('url', AppleIdService::REVOKE_URL);
         $this->assertSame(['net.orvya.web', 'rt-code-web'], [$revoke['client_id'], $revoke['token']]);
+    }
+
+    /** A identidade cifrada com outra etiqueta do AES-GCM: o servidor não a abre. */
+    private static function adulterado(string $token): string
+    {
+        $parts = explode(':', $token);
+        $parts[2] = base64_encode(random_bytes(16));
+
+        return implode(':', $parts);
+    }
+
+    public function test_app_do_iphone_cadastra_escritorio_com_a_apple_e_a_conta_ligada_entra_direto(): void
+    {
+        ['user' => $user] = $this->escritorio();
+        $sub = 'apple-'.self::uid();
+        $email = 'novo-'.self::uid().'@privaterelay.appleid.com';
+        $app = AcessoAgent::guest($this);
+        $reason = fn (string $t) => $app->post('/auth/apple/app/signup/start', ['identityToken' => $t])->assertStatus(422)->json('error.details.reason');
+
+        // Token do Services ID (web) não serve no app; e-mail já cadastrado nunca é ligado sozinho; sem e-mail, não cadastra.
+        $this->assertSame('falhou', $reason($this->token($this->nonce($app), $sub, $email, ['aud' => 'net.orvya.web'])));
+        $this->assertSame('sessao-expirada', $reason($this->token('nonce-inventado', $sub, $email)));
+        $this->assertSame('vinculo-necessario', $reason($this->token($this->nonce($app), $sub, $user->email)));
+        $this->assertSame('sem-email', $reason($this->token($this->nonce($app), $sub)));
+
+        // Sem conta: a identidade volta cifrada no corpo, sem sessão nem cookie.
+        $start = $app->post('/auth/apple/app/signup/start', ['identityToken' => $this->token($this->nonce($app), $sub, $email), 'name' => 'Pessoa Apple'])
+            ->assertOk()->assertJsonPath('signup.email', $email)->assertJsonPath('signup.name', 'Pessoa Apple');
+        $this->assertNull($start->json('redirectTo'));
+        $signupToken = (string) $start->json('signup.token');
+        $app->get('/auth/me')->assertStatus(401);
+
+        // Celular obrigatório; identidade adulterada ou ausente não cadastra.
+        $app->post('/auth/apple/app/signup', ['signupToken' => $signupToken, 'name' => 'Pessoa Apple'])
+            ->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'phone');
+        $app->post('/auth/apple/app/signup', ['signupToken' => self::adulterado($signupToken), 'name' => 'Pessoa Apple', 'phone' => '(45) 99999-1234'])
+            ->assertStatus(422)->assertJsonPath('error.code', 'APPLE_SIGNUP_EXPIRED');
+        $app->post('/auth/apple/app/signup', ['name' => 'Pessoa Apple', 'phone' => '(45) 99999-1234'])
+            ->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'signupToken');
+
+        $app->post('/auth/apple/app/signup', ['signupToken' => $signupToken, 'name' => 'Pessoa Apple', 'phone' => '(45) 99999-1234', 'origin' => ['utm_source' => 'ios-app']])
+            ->assertSuccessful()->assertJsonPath('redirectTo', '/app/workspace');
+        $me = $app->get('/auth/me')->assertOk();
+        $this->assertSame($email, $me->json('user.email'));
+        $this->assertSame('TRIAL', $me->json('tenant.status'));
+        $created = User::admin()->where('email', $email)->firstOrFail();
+        $this->assertSame([$sub, '45999991234'], [$created->appleSub, $created->phone]);
+        $this->assertSame('ios-app', TenantAttribution::admin()->where('tenantId', $created->lastTenantId)->value('utmSource'));
+        // A sessão do cadastro pelo app é a longa ("Lembrar de mim"), como no login pelo app.
+        $this->assertSame([true], Session::admin()->where('userId', $created->id)->pluck('remember')->map(fn ($v) => (bool) $v)->all());
+
+        // A mesma identidade não cadastra de novo.
+        AcessoAgent::guest($this)->post('/auth/apple/app/signup', ['signupToken' => $signupToken, 'name' => 'Outra Pessoa', 'phone' => '(45) 99999-1234'])
+            ->assertStatus(409)->assertJsonPath('error.code', 'APPLE_ACCOUNT_EXISTS');
+
+        // Conta ligada: "Continuar com a Apple" entra direto.
+        $again = AcessoAgent::guest($this);
+        $again->post('/auth/apple/app/signup/start', ['identityToken' => $this->token($this->nonce($again), $sub, $email)])
+            ->assertOk()->assertJsonPath('redirectTo', '/app/workspace');
+        $this->assertSame($email, $again->get('/auth/me')->assertOk()->json('user.email'));
+
+        // Cadastro fechado: sem conta, "sem-conta", como no login.
+        $settings = app(SettingsService::class);
+        Database::connection('admin')->beginTransaction();
+        try {
+            $settings->set('signup.enabled', false);
+            $closed = AcessoAgent::guest($this);
+            $closed->post('/auth/apple/app/signup/start', ['identityToken' => $this->token($this->nonce($closed), 'apple-'.self::uid(), 'outro-'.self::uid().'@icloud.com')])
+                ->assertStatus(422)->assertJsonPath('error.details.reason', 'sem-conta');
+        } finally {
+            Database::connection('admin')->rollBack();
+            $settings->invalidate('signup.enabled');
+        }
     }
 }

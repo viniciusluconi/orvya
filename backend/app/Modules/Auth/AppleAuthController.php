@@ -78,6 +78,26 @@ class AppleAuthController extends Controller
         return $this->noStore($this->apple->signup($request, $this->body(Schemas::googleSignup())));
     }
 
+    /** App do iPhone, "Continuar com a Apple": conta ligada entra; sem conta, a identidade cifrada para o cadastro. */
+    #[PublicRoute]
+    #[HttpCode(200)]
+    public function appSignupStart(Request $request)
+    {
+        $body = $this->body(Schemas::appleSignupStart());
+
+        return $this->noStore($this->apple->appSignupStart($request, $body['identityToken'], $body['name'] ?? null));
+    }
+
+    /** App do iPhone: conclui o cadastro com a identidade de `appSignupStart`, o nome e o celular. */
+    #[PublicRoute]
+    #[HttpCode(201)]
+    public function appSignup(Request $request)
+    {
+        $body = $this->body(Schemas::appProviderSignup());
+
+        return $this->noStore($this->apple->signup($request, $body, $body['signupToken']));
+    }
+
     /** Meu perfil › Segurança: conectar o ID Apple exige a senha atual. */
     #[NoTenant]
     #[AllowReadOnly]

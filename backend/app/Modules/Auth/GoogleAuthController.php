@@ -80,6 +80,24 @@ class GoogleAuthController extends Controller
         return $this->noStore($this->google->appSignIn($request, $this->body(Schemas::googleAppToken())['idToken']));
     }
 
+    /** App do iPhone, "Continuar com o Google": conta ligada entra; sem conta, a identidade cifrada para o cadastro. */
+    #[PublicRoute]
+    #[HttpCode(200)]
+    public function appSignupStart(Request $request)
+    {
+        return $this->noStore($this->google->appSignupStart($request, $this->body(Schemas::googleAppToken())['idToken']));
+    }
+
+    /** App do iPhone: conclui o cadastro com a identidade de `appSignupStart`, o nome e o celular. */
+    #[PublicRoute]
+    #[HttpCode(201)]
+    public function appSignup(Request $request)
+    {
+        $body = $this->body(Schemas::appProviderSignup());
+
+        return $this->google->signup($request, $body, $body['signupToken']);
+    }
+
     #[PublicRoute]
     public function signupInfo(Request $request)
     {

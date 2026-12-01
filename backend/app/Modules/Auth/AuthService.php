@@ -1011,13 +1011,14 @@ class AuthService
     }
 
     /** @return array{redirectTo: string} */
-    public function verifySignup(Request $req, string $token, string $code): array
+    /** `$remember`: o app do iPhone pede a sessão longa ("Lembrar de mim"), como no login pelo app; o web não envia. */
+    public function verifySignup(Request $req, string $token, string $code, bool $remember = false): array
     {
         $tokenHash = Crypto::sha256($token);
         $this->rate->hit('signup:verify:ip:'.$req->ip(), 40, 600);
         $this->assertAccessOpen('NONE');
         $writeCookie = static function (): void {};
-        $result = Db::adminTx(function () use ($req, $tokenHash, $code, &$writeCookie) {
+        $result = Db::adminTx(function () use ($req, $tokenHash, $code, $remember, &$writeCookie) {
             Db::admin()->select('SELECT id FROM "PendingSignup" WHERE "tokenHash" = ? FOR UPDATE', [$tokenHash]);
             $pending = PendingSignup::admin()->where('tokenHash', $tokenHash)->first();
             // O código de um pré-cadastro antigo enviado por SMS não comprova o e-mail: a pessoa pede um novo, por e-mail.
@@ -1067,7 +1068,7 @@ class AuthService
             // O código do e-mail comprova o endereço.
             $input['user']['emailVerifiedAt'] = Carbon::now();
             ['user' => $user, 'tenant' => $tenant, 'trial' => $trial] = $this->provisionOffice($input, $claimed?->id);
-            $session = $this->sessions->create($req, ['userId' => $user->id, 'tenantId' => $tenant->id], function (Closure $write) use (&$writeCookie) {
+            $session = $this->sessions->create($req, ['userId' => $user->id, 'tenantId' => $tenant->id, 'remember' => $remember], function (Closure $write) use (&$writeCookie) {
                 $writeCookie = $write;
             });
             User::admin()->where('id', $user->id)->update(['lastLoginAt' => Carbon::now(), 'lastTenantId' => $tenant->id]);
@@ -1118,7 +1119,7 @@ class AuthService
      * @param  'GOOGLE'|'APPLE'  $provider
      * @return array{redirectTo: string}
      */
-    public function completeProviderOfficeSignup(Request $req, array $input, string $provider = 'GOOGLE'): array
+    public function completeProviderOfficeSignup(Request $req, array $input, string $provider = 'GOOGLE', bool $remember = false): array
     {
         $this->assertAccessOpen('NONE');
         $subKey = $provider === 'APPLE' ? 'appleSub' : 'googleSub';
@@ -1126,7 +1127,7 @@ class AuthService
             ? ['APPLE_ACCOUNT_EXISTS', 'Sua conta já foi criada. Entre com a Apple.']
             : ['GOOGLE_ACCOUNT_EXISTS', 'Sua conta já foi criada. Entre com o Google.'];
         $writeCookie = static function (): void {};
-        $result = Db::adminTx(function () use ($req, $input, $subKey, $provider, $code, $message, &$writeCookie) {
+        $result = Db::adminTx(function () use ($req, $input, $subKey, $provider, $code, $message, $remember, &$writeCookie) {
             Db::admin()->statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['signup-email:'.$input['user']['email']]);
             Db::admin()->statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['signup-'.strtolower($provider).':'.$input['user'][$subKey]]);
             $found = User::admin()->where('email', $input['user']['email'])->first(['id']);
@@ -1140,7 +1141,8 @@ class AuthService
             $input['user']['emailVerifiedAt'] = Carbon::now();
             ['user' => $user, 'tenant' => $tenant, 'trial' => $trial] = $this->provisionOffice($input, $existing?->id);
             MarketingEvents::signup($tenant->id, $trial);
-            $session = $this->sessions->create($req, ['userId' => $user->id, 'tenantId' => $tenant->id], function (Closure $write) use (&$writeCookie) {
+            // O app do iPhone mantém a sessão (como "Lembrar de mim"), como no login pelo app.
+            $session = $this->sessions->create($req, ['userId' => $user->id, 'tenantId' => $tenant->id, 'remember' => $remember], function (Closure $write) use (&$writeCookie) {
                 $writeCookie = $write;
             });
             User::admin()->where('id', $user->id)->update(['lastLoginAt' => Carbon::now(), 'lastTenantId' => $tenant->id]);

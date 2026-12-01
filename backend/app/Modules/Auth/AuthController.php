@@ -119,7 +119,7 @@ class AuthController extends Controller
     {
         $b = $this->body(Schemas::signupVerify());
 
-        return $this->auth->verifySignup($request, $b['token'], $b['code']);
+        return $this->auth->verifySignup($request, $b['token'], $b['code'], ($b['remember'] ?? false) === true);
     }
 
     #[PublicRoute]

@@ -240,40 +240,100 @@ class GoogleAuthService
 
     /**
      * `POST /auth/google/app/token`: confere assinatura, emissor, audiência (cliente iOS) e o nonce de uso único, e entra
-     * só em conta já ligada ao Google (`googleSub`): o app não cadastra escritório. Abre a sessão com os cookies na resposta.
+     * só em conta já ligada ao Google (`googleSub`): esta rota não cadastra escritório (o cadastro do app é
+     * `POST /auth/google/app/signup/start`). Abre a sessão com os cookies na resposta.
      */
     public function appSignIn(Request $req, string $idToken): array
     {
-        $this->rate->hit('google:app:verify:ip:'.$req->ip(), 20, 300);
         try {
-            $clientId = (string) config('orvya.google.ios_client_id');
-            if (! $this->google->enabled() || $clientId === '') {
-                throw new GoogleFlowError('indisponivel');
-            }
-            $nonce = self::claimedNonce($idToken);
-            // Uso único: só quem apaga o nonce segue, mesmo com dois envios simultâneos do mesmo token.
-            if ($nonce === null || (int) Redis::connection()->del(self::APP_NONCE_PREFIX.Crypto::sha256($nonce)) !== 1) {
-                throw new GoogleFlowError('sessao-expirada');
-            }
-            $identity = $this->google->verifyIdToken($idToken, $clientId, $nonce);
+            $identity = $this->appIdentity($req, $idToken);
             $user = User::admin()->where('googleSub', $identity['sub'])->first();
             if (! $user) {
                 $sameEmail = User::admin()->where('email', $identity['email'])->first();
                 throw new GoogleFlowError($sameEmail && ! $this->auth->isUnclaimedInvitee($sameEmail) ? 'vinculo-necessario' : 'sem-conta');
             }
-            if (! $user->isActive) {
-                throw new GoogleFlowError('desativado');
-            }
-            if ($user->googleEmail !== $identity['email']) {
-                $user->update(['googleEmail' => $identity['email']]);
-            }
+            $this->assertAppUser($user, $identity);
         } catch (GoogleFlowError $e) {
-            $reason = array_key_exists($e->flowCode, self::APP_MESSAGES) ? $e->flowCode : 'falhou';
-            throw new AppError(422, 'GOOGLE_LOGIN_FAILED', self::APP_MESSAGES[$reason], ['reason' => $reason]);
+            throw self::appFailure($e);
         }
 
         // O iPhone mantém a sessão (como "Lembrar de mim"); expiração e revogação seguem no servidor.
         return $this->auth->startSession($req, $user, true, 'GOOGLE');
+    }
+
+    /**
+     * `POST /auth/google/app/signup/start`: "Continuar com o Google" do app do iPhone, com o mesmo token e nonce do
+     * login. Conta já ligada ao Google entra direto. Sem conta e com o cadastro aberto, a identidade verificada volta
+     * cifrada no corpo (o app não guarda cookies além da sessão), e o app a devolve em `POST /auth/google/app/signup`
+     * com o nome e o celular, como a segunda etapa do cadastro pelo Google no web. Com o cadastro fechado, "sem-conta".
+     * Um e-mail já cadastrado nunca é ligado sozinho.
+     *
+     * @return array<string, mixed> a sessão (`redirectTo`) ou `signup` com `token`, `email` e `name`
+     */
+    public function appSignupStart(Request $req, string $idToken): array
+    {
+        try {
+            $identity = $this->appIdentity($req, $idToken);
+            $user = User::admin()->where('googleSub', $identity['sub'])->first();
+            if ($user) {
+                $this->assertAppUser($user, $identity);
+            } else {
+                $sameEmail = User::admin()->where('email', $identity['email'])->first();
+                if ($sameEmail && ! $this->auth->isUnclaimedInvitee($sameEmail)) {
+                    throw new GoogleFlowError('vinculo-necessario');
+                }
+                if (! Js::truthy($this->settings->get('signup.enabled', false))) {
+                    throw new GoogleFlowError('sem-conta');
+                }
+            }
+        } catch (GoogleFlowError $e) {
+            throw self::appFailure($e);
+        }
+        if ($user) {
+            return $this->auth->startSession($req, $user, true, 'GOOGLE');
+        }
+
+        return ['signup' => ['token' => $this->seal(['v' => 1, 'iat' => Js::now()] + $identity), 'email' => $identity['email'], 'name' => $identity['name']]];
+    }
+
+    /**
+     * ID token do cliente iOS conferido (assinatura, emissor, audiência) com o nonce de uso único emitido em
+     * `POST /auth/google/app/start`.
+     *
+     * @return array{sub: string, email: string, name: string}
+     */
+    private function appIdentity(Request $req, string $idToken): array
+    {
+        $this->rate->hit('google:app:verify:ip:'.$req->ip(), 20, 300);
+        $clientId = (string) config('orvya.google.ios_client_id');
+        if (! $this->google->enabled() || $clientId === '') {
+            throw new GoogleFlowError('indisponivel');
+        }
+        $nonce = self::claimedNonce($idToken);
+        // Uso único: só quem apaga o nonce segue, mesmo com dois envios simultâneos do mesmo token.
+        if ($nonce === null || (int) Redis::connection()->del(self::APP_NONCE_PREFIX.Crypto::sha256($nonce)) !== 1) {
+            throw new GoogleFlowError('sessao-expirada');
+        }
+
+        return $this->google->verifyIdToken($idToken, $clientId, $nonce);
+    }
+
+    /** @param  array{sub: string, email: string, name: string}  $identity */
+    private function assertAppUser(User $user, array $identity): void
+    {
+        if (! $user->isActive) {
+            throw new GoogleFlowError('desativado');
+        }
+        if ($user->googleEmail !== $identity['email']) {
+            $user->update(['googleEmail' => $identity['email']]);
+        }
+    }
+
+    private static function appFailure(GoogleFlowError $e): AppError
+    {
+        $reason = array_key_exists($e->flowCode, self::APP_MESSAGES) ? $e->flowCode : 'falhou';
+
+        return new AppError(422, 'GOOGLE_LOGIN_FAILED', self::APP_MESSAGES[$reason], ['reason' => $reason]);
     }
 
     /** Nonce declarado no token (ainda sem verificar): só serve para achar o nonce guardado; a assinatura vem depois. */
@@ -629,10 +689,15 @@ class GoogleAuthService
         $this->audit->log(['action' => 'auth.google.unlink', 'entity' => 'User', 'entityId' => $user->id, 'tenantId' => null, 'before' => ['googleEmail' => $previousEmail]]);
     }
 
-    /** @return array<string, mixed>|null */
-    private function pendingSignup(Request $req): ?array
+    /**
+     * Identidade guardada entre o Google e a última etapa: no cookie (web) ou no `signupToken` que o app do iPhone
+     * recebeu em `POST /auth/google/app/signup/start` (mesmo conteúdo cifrado e a mesma validade).
+     *
+     * @return array<string, mixed>|null
+     */
+    private function pendingSignup(Request $req, ?string $token = null): ?array
     {
-        return $this->open($req->cookies->get(self::GOOGLE_SIGNUP_COOKIE), self::SIGNUP_MAX_AGE_MS);
+        return $this->open($token ?? $req->cookies->get(self::GOOGLE_SIGNUP_COOKIE), self::SIGNUP_MAX_AGE_MS);
     }
 
     /** @return array{email: string, name: string} */
@@ -648,14 +713,15 @@ class GoogleAuthService
 
     /**
      * Conclui o cadastro com a identidade e o e-mail já verificados pelo Google. O celular é obrigatório, sem
-     * confirmação: o escritório é criado na hora.
+     * confirmação: o escritório é criado na hora. `$token`: a identidade que o app do iPhone devolve no corpo
+     * (`POST /auth/google/app/signup`); sem ele, a do cookie do web.
      *
      * @return array<string, mixed>
      */
-    public function signup(Request $req, array $input): array
+    public function signup(Request $req, array $input, ?string $token = null): array
     {
         $this->auth->assertSignupOpen($req);
-        $p = $this->pendingSignup($req);
+        $p = $this->pendingSignup($req, $token);
         if (! $p) {
             throw Errors::rule('GOOGLE_SIGNUP_EXPIRED', 'A confirmação do Google expirou. Clique em "Continuar com Google" novamente.');
         }
@@ -690,8 +756,10 @@ class GoogleAuthService
             'origin' => $this->takeOrigin($p['originRef'] ?? null) ?: Origin::sanitize(is_array($input['origin'] ?? null) ? $input['origin'] : null),
             'channel' => 'GOOGLE',
         ];
-        $r = $this->auth->completeProviderOfficeSignup($req, $office);
-        $this->clearCookie(self::GOOGLE_SIGNUP_COOKIE);
+        $r = $this->auth->completeProviderOfficeSignup($req, $office, 'GOOGLE', $token !== null);
+        if ($token === null) {
+            $this->clearCookie(self::GOOGLE_SIGNUP_COOKIE);
+        }
 
         return $r;
     }

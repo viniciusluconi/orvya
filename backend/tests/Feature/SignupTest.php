@@ -91,6 +91,22 @@ class SignupTest extends TestCase
         $this->assertSame(1, Tenant::admin()->where('name', $input['officeName'])->count());
     }
 
+    public function test_app_do_iphone_pede_a_sessao_longa_ao_confirmar_o_cadastro(): void
+    {
+        ['agent' => $agent, 'input' => $input, 'token' => $token] = $this->iniciar(['origin' => ['utm_source' => 'ios-app']]);
+        $agent->post('/auth/signup/verify', ['token' => $token, 'code' => $this->codigoEnviado($input['email'], 'signup-verification'), 'remember' => true])
+            ->assertOk()->assertJsonPath('redirectTo', '/app/workspace');
+        $user = User::admin()->where('email', $input['email'])->firstOrFail();
+        $this->assertSame([true], Session::admin()->where('userId', $user->id)->pluck('remember')->map(fn ($v) => (bool) $v)->all());
+        $this->assertSame('ios-app', TenantAttribution::admin()->where('tenantId', $user->lastTenantId)->value('utmSource'));
+
+        // O web não envia: a sessão do cadastro continua a curta.
+        ['agent' => $web, 'input' => $other, 'token' => $webToken] = $this->iniciar();
+        $web->post('/auth/signup/verify', ['token' => $webToken, 'code' => $this->codigoEnviado($other['email'], 'signup-verification')])->assertOk();
+        $otherId = User::admin()->where('email', $other['email'])->value('id');
+        $this->assertSame([false], Session::admin()->where('userId', $otherId)->pluck('remember')->map(fn ($v) => (bool) $v)->all());
+    }
+
     public function test_cadastro_grava_a_carteira_de_processos_e_o_objetivo_da_configuracao_inicial(): void
     {
         ['agent' => $agent, 'input' => $input, 'token' => $token] = $this->iniciar(['processVolume' => 'FROM_51_TO_150']);

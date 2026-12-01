@@ -355,6 +355,73 @@ class GoogleAuthTest extends TestCase
         $app->post('/auth/google/app/start')->assertStatus(422)->assertJsonPath('error.code', 'GOOGLE_DISABLED');
     }
 
+    public function test_app_do_iphone_cadastra_escritorio_com_o_google_e_a_conta_ligada_entra_direto(): void
+    {
+        ['user' => $user] = $this->escritorio();
+        $email = 'novo-'.self::uid().'@gmail.com';
+        $sub = 'g-'.self::uid();
+        $this->simularGoogle($this->baseClaims($sub, $email));
+        $app = AcessoAgent::guest($this);
+        $nonce = fn (AcessoAgent $agent) => $agent->post('/auth/google/app/start')->assertOk()->json('nonce');
+        $reason = fn (string $token) => $app->post('/auth/google/app/signup/start', ['idToken' => $token])->assertStatus(422)->json('error.details.reason');
+
+        // Token do cliente da web (audiência errada), nonce que o servidor não emitiu e e-mail já cadastrado sem vínculo.
+        $this->assertSame('falhou', $reason($this->assinar(($this->baseClaims($sub, $email))($nonce($app)))));
+        $this->assertSame('sessao-expirada', $reason($this->assinar($this->claimsIos('inventado', $sub, $email))));
+        $this->assertSame('vinculo-necessario', $reason($this->assinar($this->claimsIos($nonce($app), 'g-'.self::uid(), $user->email))));
+
+        // Sem conta: a identidade volta cifrada no corpo, sem sessão.
+        $start = $app->post('/auth/google/app/signup/start', ['idToken' => $this->assinar($this->claimsIos($nonce($app), $sub, $email))])
+            ->assertOk()->assertJsonPath('signup.email', $email)->assertJsonPath('signup.name', 'Pessoa Google');
+        $this->assertNull($start->json('redirectTo'));
+        $signupToken = (string) $start->json('signup.token');
+        $app->get('/auth/me')->assertStatus(401);
+
+        // Celular obrigatório; identidade adulterada não cadastra.
+        $app->post('/auth/google/app/signup', ['signupToken' => $signupToken, 'name' => 'Pessoa Google'])
+            ->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'phone');
+        // A identidade cifrada com outra etiqueta do AES-GCM: o servidor não a abre.
+        $parts = explode(':', $signupToken);
+        $parts[2] = base64_encode(random_bytes(16));
+        $app->post('/auth/google/app/signup', ['signupToken' => implode(':', $parts), 'name' => 'Pessoa Google', 'phone' => '(45) 99999-1234'])
+            ->assertStatus(422)->assertJsonPath('error.code', 'GOOGLE_SIGNUP_EXPIRED');
+
+        $app->post('/auth/google/app/signup', ['signupToken' => $signupToken, 'name' => 'Pessoa Google', 'phone' => '(45) 99999-1234', 'origin' => ['utm_source' => 'ios-app']])
+            ->assertStatus(201)->assertJsonPath('redirectTo', '/app/workspace');
+        $me = $app->get('/auth/me')->assertOk();
+        $this->assertSame($email, $me->json('user.email'));
+        $this->assertSame('TRIAL', $me->json('tenant.status'));
+        $created = User::admin()->where('email', $email)->firstOrFail();
+        $this->assertSame([$sub, '45999991234'], [$created->googleSub, $created->phone]);
+        $attribution = TenantAttribution::admin()->where('tenantId', $created->lastTenantId)->firstOrFail();
+        $this->assertSame(['ios-app', 'GOOGLE'], [$attribution->utmSource, $attribution->channel]);
+        // A sessão do cadastro pelo app é a longa ("Lembrar de mim"), como no login pelo app.
+        $this->assertSame([true], Session::admin()->where('userId', $created->id)->pluck('remember')->map(fn ($v) => (bool) $v)->all());
+
+        // A mesma identidade não cadastra de novo.
+        AcessoAgent::guest($this)->post('/auth/google/app/signup', ['signupToken' => $signupToken, 'name' => 'Outra Pessoa', 'phone' => '(45) 99999-1234'])
+            ->assertStatus(409)->assertJsonPath('error.code', 'GOOGLE_ACCOUNT_EXISTS');
+
+        // Conta ligada: "Continuar com o Google" entra direto.
+        $again = AcessoAgent::guest($this);
+        $again->post('/auth/google/app/signup/start', ['idToken' => $this->assinar($this->claimsIos($nonce($again), $sub, $email))])
+            ->assertOk()->assertJsonPath('redirectTo', '/app/workspace');
+        $this->assertSame($email, $again->get('/auth/me')->assertOk()->json('user.email'));
+
+        // Cadastro fechado: sem conta, "sem-conta", como no login.
+        $settings = app(SettingsService::class);
+        Database::connection('admin')->beginTransaction();
+        try {
+            $settings->set('signup.enabled', false);
+            $closed = AcessoAgent::guest($this);
+            $closed->post('/auth/google/app/signup/start', ['idToken' => $this->assinar($this->claimsIos($nonce($closed), 'g-'.self::uid(), 'outro-'.self::uid().'@gmail.com'))])
+                ->assertStatus(422)->assertJsonPath('error.details.reason', 'sem-conta');
+        } finally {
+            Database::connection('admin')->rollBack();
+            $settings->invalidate('signup.enabled');
+        }
+    }
+
     public function test_rejeita_state_e_tokens_invalidos(): void
     {
         ['user' => $user] = $this->escritorio();

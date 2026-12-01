@@ -6,10 +6,10 @@ use App\Core\Context\Ctx;
 use App\Core\Database\Db;
 use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
-use App\Core\Services\AppleFlowError;
-use App\Core\Services\AppleIdService;
 use App\Core\Http\Controller;
 use App\Core\Http\ResponseCookies;
+use App\Core\Services\AppleFlowError;
+use App\Core\Services\AppleIdService;
 use App\Core\Services\AuditService;
 use App\Core\Services\RateLimitService;
 use App\Core\Services\SessionService;
@@ -170,10 +170,60 @@ class AppleAuthService
         return ['redirectTo' => '/signup?apple=1'];
     }
 
-    /** @return array{sub: string, email: string, name: string}|null */
-    private function pendingSignup(Request $req): ?array
+    /**
+     * `POST /auth/apple/app/signup/start`: "Continuar com a Apple" do app do iPhone, com o identity token do bundle do
+     * app e o nonce de `POST /auth/apple/app/start`. Conta já ligada ao ID Apple entra direto. Sem conta e com o
+     * cadastro aberto, a identidade verificada volta cifrada no corpo (o app não guarda cookies além da sessão), e o app
+     * a devolve em `POST /auth/apple/app/signup` com o nome e o celular, como a segunda etapa do cadastro pela Apple no
+     * web. Com o cadastro fechado, "sem-conta". Um e-mail já cadastrado nunca é ligado sozinho.
+     *
+     * @return array<string, mixed> a sessão (`redirectTo`) ou `signup` com `token`, `email` e `name`
+     */
+    public function appSignupStart(Request $req, string $identityToken, ?string $name): array
     {
-        $raw = $req->cookies->get(self::SIGNUP_COOKIE);
+        $this->rate->hit('apple:verify:ip:'.$req->ip(), 20, 300);
+        $email = null;
+        try {
+            $identity = $this->verify($identityToken, [$this->apple->clientId()]);
+            $user = User::admin()->where('appleSub', $identity['sub'])->first();
+            if ($user) {
+                if (! $user->isActive) {
+                    throw new AppleFlowError('desativado');
+                }
+            } else {
+                $email = $identity['email'] ? mb_strtolower($identity['email'], 'UTF-8') : null;
+                if ($email === null) {
+                    throw new AppleFlowError('sem-email');
+                }
+                $sameEmail = User::admin()->where('email', $email)->first();
+                if ($sameEmail && ! $this->auth->isUnclaimedInvitee($sameEmail)) {
+                    throw new AppleFlowError('vinculo-necessario');
+                }
+                if (! Js::truthy($this->settings->get('signup.enabled', false))) {
+                    throw new AppleFlowError('sem-conta');
+                }
+            }
+        } catch (AppleFlowError $e) {
+            throw self::failure($e);
+        }
+        if ($user) {
+            // O iPhone mantém a sessão (como "Lembrar de mim"), como no login pelo app.
+            return $this->auth->startSession($req, $user, true, 'APPLE');
+        }
+        $pending = ['v' => 1, 'iat' => Js::now(), 'sub' => $identity['sub'], 'email' => $email, 'name' => $name !== null ? mb_substr(trim($name), 0, 120) : ''];
+
+        return ['signup' => ['token' => Crypto::encrypt(json_encode($pending, Controller::JSON_FLAGS)), 'email' => $email, 'name' => $pending['name']]];
+    }
+
+    /**
+     * Identidade guardada entre a Apple e a última etapa: no cookie (web) ou no `signupToken` que o app do iPhone
+     * recebeu em `POST /auth/apple/app/signup/start` (mesmo conteúdo cifrado e a mesma validade).
+     *
+     * @return array{sub: string, email: string, name: string}|null
+     */
+    private function pendingSignup(Request $req, ?string $token = null): ?array
+    {
+        $raw = $token ?? $req->cookies->get(self::SIGNUP_COOKIE);
         if (! is_string($raw) || Js::length($raw) > 4096) {
             return null;
         }
@@ -202,15 +252,16 @@ class AppleAuthService
     }
 
     /**
-     * `POST /auth/apple/signup`: conclui o cadastro com a identidade e o e-mail verificados pela Apple (o e-mail pode
-     * ser o de retransmissão privada). O celular é obrigatório; o escritório é criado na hora, como no Google.
+     * `POST /auth/apple/signup` (web) e `POST /auth/apple/app/signup` (iPhone, com `$token`): conclui o cadastro com a
+     * identidade e o e-mail verificados pela Apple (o e-mail pode ser o de retransmissão privada). O celular é
+     * obrigatório; o escritório é criado na hora, como no Google.
      *
      * @return array{redirectTo: string}
      */
-    public function signup(Request $req, array $input): array
+    public function signup(Request $req, array $input, ?string $token = null): array
     {
         $this->auth->assertSignupOpen($req);
-        $p = $this->pendingSignup($req);
+        $p = $this->pendingSignup($req, $token);
         if (! $p) {
             throw Errors::rule('APPLE_SIGNUP_EXPIRED', self::SIGNUP_EXPIRED);
         }
@@ -240,8 +291,10 @@ class AppleAuthService
             ],
             'origin' => Origin::sanitize(is_array($input['origin'] ?? null) ? $input['origin'] : null),
         ];
-        $r = $this->auth->completeProviderOfficeSignup($req, $office, 'APPLE');
-        ResponseCookies::queue(Cookie::create(self::SIGNUP_COOKIE)->withValue('')->withExpires(1)->withPath(self::SIGNUP_COOKIE_PATH)->withSecure(SessionService::secureCookies())->withHttpOnly(true)->withSameSite(Cookie::SAMESITE_LAX));
+        $r = $this->auth->completeProviderOfficeSignup($req, $office, 'APPLE', $token !== null);
+        if ($token === null) {
+            ResponseCookies::queue(Cookie::create(self::SIGNUP_COOKIE)->withValue('')->withExpires(1)->withPath(self::SIGNUP_COOKIE_PATH)->withSecure(SessionService::secureCookies())->withHttpOnly(true)->withSameSite(Cookie::SAMESITE_LAX));
+        }
 
         return $r;
     }

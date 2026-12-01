@@ -170,9 +170,10 @@ class Auth
         return Z::object(['token' => Z::string()->min(32)->max(128)]);
     }
 
+    /** `remember`: só o app do iPhone envia, para a sessão longa ("Lembrar de mim"); sem valor padrão, como no zod. */
     public static function signupVerify(): Schema
     {
-        return self::signupChallenge()->extend(['code' => Z::string()->regex('/^\d{6}$/D', 'Informe o código de seis dígitos.')]);
+        return self::signupChallenge()->extend(['code' => Z::string()->regex('/^\d{6}$/D', 'Informe o código de seis dígitos.'), 'remember' => Z::boolean()->optional()]);
     }
 
     public static function signupResend(): Schema
@@ -283,5 +284,14 @@ class Auth
     public static function googleSignup(): Schema
     {
         return self::googleSignupDetails()->extend(['attribution' => self::signupAttribution()->optional(), 'origin' => self::signupOrigin(), 'processVolume' => self::signupProcessVolume()]);
+    }
+
+    /**
+     * Última etapa do cadastro pelo Google ou pela Apple no app do iPhone: os campos do web e a identidade cifrada que o
+     * app recebeu no início (`signupToken`), no lugar do cookie.
+     */
+    public static function appProviderSignup(): Schema
+    {
+        return self::googleSignup()->extend(['signupToken' => Z::string()->min(1)->max(4096)]);
     }
 }

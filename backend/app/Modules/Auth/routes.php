@@ -30,6 +30,8 @@ Route::get('auth/google/callback', [G::class, 'callback']);
 Route::post('auth/google/app/exchange', [G::class, 'appExchange']);
 Route::post('auth/google/app/start', [G::class, 'appStart']);
 Route::post('auth/google/app/token', [G::class, 'appToken']);
+Route::post('auth/google/app/signup/start', [G::class, 'appSignupStart']);
+Route::post('auth/google/app/signup', [G::class, 'appSignup']);
 Route::get('auth/google/signup', [G::class, 'signupInfo']);
 Route::post('auth/google/signup', [G::class, 'signup']);
 Route::post('auth/google/link', [G::class, 'link']);
@@ -37,6 +39,8 @@ Route::delete('auth/google/link', [G::class, 'unlink']);
 
 Route::post('auth/apple/app/start', [Ap::class, 'start']);
 Route::post('auth/apple/app/token', [Ap::class, 'token']);
+Route::post('auth/apple/app/signup/start', [Ap::class, 'appSignupStart']);
+Route::post('auth/apple/app/signup', [Ap::class, 'appSignup']);
 Route::post('auth/apple/web/start', [Ap::class, 'webStart']);
 Route::post('auth/apple/web/token', [Ap::class, 'webToken']);
 Route::post('auth/apple/web/signup/start', [Ap::class, 'signupStart']);
