@@ -1,0 +1,9 @@
+[Unit]
+Description=Backup diário do Orvya no AWS S3
+
+[Timer]
+OnCalendar=*-*-* 03:15:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

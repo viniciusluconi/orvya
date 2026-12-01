@@ -1,0 +1,9 @@
+[Unit]
+Description=Confere a cada 6 horas a idade do backup do Orvya no AWS S3
+
+[Timer]
+OnCalendar=*-*-* 00/6:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

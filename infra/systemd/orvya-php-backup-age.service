@@ -1,0 +1,10 @@
+[Unit]
+Description=Confere a idade do backup do Orvya no AWS S3
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/orvya-backup/offsite.env
+ExecStart=/usr/local/sbin/orvya-php-backup-age
+TimeoutStartSec=300

@@ -1,0 +1,15 @@
+[Unit]
+Description=Backup diário do Orvya direto no AWS S3 (SSE-KMS): banco, papéis, configuração e volumes
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/orvya-backup/offsite.env
+Environment=ORVYA_PHP_ROOT=/opt/orvya
+Environment=ORVYA_PHP_PROJECT=orvya
+ExecStart=/usr/local/sbin/orvya-php-backup
+TimeoutStartSec=3600
+UMask=0077
+Nice=10
