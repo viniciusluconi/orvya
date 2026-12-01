@@ -137,10 +137,3 @@ Situação conferida em 10/11/2026. Resolvido e retirado: a falha do `HealthTest
 
 - **Queda do processo após o commit e Redis fora (`asyncChild`)** (ver "Divergências e decisões"). *Comportamento atual:* a concorrência do checkout está coberta com dois processos (`AssinaturaConcorrenciaTest`, §14 da revisão funcional): a contratação é serializada pela trava `lock:subscription:<tenantId>` no Redis, não por `RequestIntent`, e o segundo pedido simultâneo recebe 409 `SUBSCRIPTION_BUSY`. A queda do processo entre o commit e a criação remota, e o Redis fora durante o checkout, continuam sem teste. *Risco:* baixo a médio (com o Redis fora, a trava não é obtida e o checkout responde erro; uma queda no meio deixa a assinatura `PENDING_PAYMENT`, que o checkout seguinte retoma). *Próximo passo:* teste que derruba o processo do servidor `php -S` depois do primeiro commit e confere a retomada.
 
-
-## Faturas de créditos de IA
-
-Desde 26/11/2026 (desligado até a liberação), o pacote de créditos da análise com IA é uma fatura da plataforma de tipo
-`AI_CREDITS`, paga nas mesmas telas da fatura do plano. Ela não é dívida da assinatura: vencida sem pagamento, é
-cancelada no próprio evento (fora da régua, sem PAST_DUE), não aparece como fatura em aberto do plano e não conta como
-primeiro pagamento na conversão de anúncios. Detalhes em [créditos da análise com IA](creditos-ia.md).

@@ -103,7 +103,6 @@ Route::prefix('superadmin')->group(function () {
     Route::delete('system/errors', [S::class, 'clearErrors']);
     Route::post('system/releases', [S::class, 'release']);
     Route::get('system/releases/status', [S::class, 'releaseStatus']);
-    Route::post('system/releases/notes', [S::class, 'releaseNotes']);
     Route::put('system/releases/notes', [S::class, 'saveReleaseNotes']);
     Route::get('system/releases/notes/{id}', [S::class, 'releaseNotesTask']);
     Route::post('system/releases/{id}/cancel', [S::class, 'cancelRelease']);

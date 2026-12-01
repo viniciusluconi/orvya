@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Banner, Button, Field, FormModal, Skeleton, TextInput, Textarea, useToast } from '@orvya/ui';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { ErrorCard } from '@/components/ErrorCard';
-import { GitOperations } from '../reviews/git';
+import { GitOperations } from '../repository/git';
 import type { AdminTask, GitHubConfig } from '../integrations/types';
 import type { Release, SystemPanelData } from './types';
 
@@ -19,10 +18,7 @@ const NOTES_MAX = 5000;
 
 interface NotesBody { version: string; notes: string }
 
-/**
- * Pede ao executor de revisões uma tarefa das notas (gerar com a IA ou salvar no CHANGELOG.md) e acompanha até o
- * desfecho.
- */
+/** Pede ao executor do repositório que salve as notas no CHANGELOG.md e acompanha até o desfecho. */
 function useNotesTask<B, R>(request: (body: B) => Promise<AdminTask>, handlers: { onDone: (result: R, body: B) => void; onError?: (e: unknown) => void }) {
   const toast = useToast();
   const [task, setTask] = useState<{ id: string; body: B } | null>(null);
@@ -57,10 +53,6 @@ export function ReleaseDrawer({ data, onClose, onRequested }: { data: SystemPane
   const [saved, setSaved] = useState<(NotesBody & { savedAt: string | null }) | null>(() => (draft ? { version: draft.version, notes: draft.notes, savedAt: draft.savedAt } : null));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const github = useQuery({ queryKey: ['sa', 'integrations', 'github'], queryFn: ({ signal }) => api.get<GitHubConfig>('/superadmin/integrations/github', undefined, { signal }) });
-  const generate = useNotesTask<{ version: string }, { text: string }>(
-    (body) => api.post<AdminTask>('/superadmin/system/releases/notes', body),
-    { onDone: (r) => setNotes(r.text) },
-  );
   const save = useNotesTask<NotesBody, { message?: string }>(
     (body) => api.put<AdminTask>('/superadmin/system/releases/notes', body),
     {
@@ -88,17 +80,12 @@ export function ReleaseDrawer({ data, onClose, onRequested }: { data: SystemPane
   });
 
   const executorUp = data.executor.available;
-  const busy = generate.busy || save.busy;
+  const busy = save.busy;
   const notesSaved = !!saved && saved.version === v && saved.notes === n;
   const canPublish = v !== '' && !busy;
-  const canGenerate = data.ai.usable && executorUp && !busy;
   const canSave = executorUp && v !== '' && n !== '' && !notesSaved && !busy;
 
-  const aiHint = !data.ai.usable
-    ? <>Para gerar as notas com IA, configure a Anthropic em <Link to="/superadmin/integrations/anthropic" className="text-primary-text">Integrações</Link>.</>
-    : !executorUp
-      ? 'Para gerar e salvar as notas, suba o executor de revisões.'
-      : `Geradas com ${data.ai.model} pelas alterações desde a última versão. Revise antes de salvar.`;
+  const executorHint = executorUp ? null : 'Para salvar as notas no CHANGELOG.md, suba o executor do repositório.';
   const savedHint = notesSaved
     ? <span className="text-success">Salvas no CHANGELOG.md{saved?.savedAt ? ` em ${dateTime(saved.savedAt)}` : ''}.</span>
     : <span className="text-muted-foreground">O agente registra no CHANGELOG.md as notas enviadas na publicação.</span>;
@@ -129,12 +116,11 @@ export function ReleaseDrawer({ data, onClose, onRequested }: { data: SystemPane
             <Textarea id="rel-notes" rows={6} maxLength={NOTES_MAX} value={notes} disabled={busy} placeholder={'- Correção no envio de e-mails\n- Novo filtro de prazos na agenda'} onChange={(e) => setNotes(e.target.value)} />
           </Field>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" disabled={!canGenerate} loading={generate.busy} onClick={() => generate.run({ version: v })}>Gerar com IA</Button>
             <Button disabled={!canSave} loading={save.busy} onClick={() => { setErrors({}); save.run({ version: v, notes: n }); }}>Salvar notas</Button>
           </div>
           <div className="space-y-1 text-xs">
             <p className="m-0">{savedHint}</p>
-            <p className="m-0 text-muted-foreground">{aiHint}</p>
+            {executorHint && <p className="m-0 text-muted-foreground">{executorHint}</p>}
           </div>
         </section>
 

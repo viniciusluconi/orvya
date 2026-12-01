@@ -14,8 +14,8 @@ class SchemasPrismaTest extends TestCase
     /** Models que o engine não lê: a integração com o ODSign, o atendimento pelo WhatsApp e os aparelhos do push. */
     private const ENGINE_OMITS = [
         'OdsignConnection', 'OdsignOauthAttempt', 'OdsignEnvelope',
-        'SupportAction', 'SupportAiCall', 'SupportConsent', 'SupportContact', 'SupportConversation', 'SupportMessage',
-        'SupportOutreach', 'SupportVerification', 'WhatsAppTemplate', 'PushDevice',
+        'SupportConsent', 'SupportContact', 'SupportConversation', 'SupportMessage',
+        'SupportOutreach', 'WhatsAppTemplate', 'PushDevice',
     ];
 
     /** @return array<string, list<string>> linhas de cada model e enum, sem comentários e com os espaços normalizados */

@@ -14,7 +14,7 @@ vi.mock('./pages/support/SupportPage', () => ({ default: () => 'Página: Atendim
 vi.mock('./pages/plans/PlansPage', () => ({ default: () => 'Página: Planos' }));
 vi.mock('./pages/billing/BillingPage', () => ({ default: () => 'Página: Cobranças' }));
 vi.mock('./pages/InvoiceDetailPage', () => ({ default: () => 'Página: Fatura' }));
-vi.mock('./pages/reviews/ReviewsPage', () => ({ default: () => 'Página: Revisões por IA' }));
+vi.mock('./pages/repository/RepositoryPage', () => ({ default: () => 'Página: Repositório' }));
 vi.mock('./pages/acquisition/AcquisitionPage', () => ({ default: () => 'Página: Aquisição' }));
 vi.mock('./pages/integrations/IntegrationsOverviewPage', () => ({ default: () => 'Página: Integrações' }));
 vi.mock('./pages/integrations/IntegrationDetailPage', () => ({ default: () => 'Página: Integração' }));
@@ -50,7 +50,7 @@ describe('rotas do Super Admin', () => {
   it('cada destino do menu abre a própria página, sem redirecionar', async () => {
     const pages: Record<string, string> = {
       Painel: 'Página: Painel', 'Contas e usuários': 'Página: Contas e usuários', Aquisição: 'Página: Aquisição', Atendimento: 'Página: Atendimento', Planos: 'Página: Planos', Cobranças: 'Página: Cobranças',
-      Integrações: 'Página: Integrações', 'Revisões por IA': 'Página: Revisões por IA', 'Equipe Superadmin': 'Página: Equipe Superadmin', Atividades: 'Página: Atividades', Configurações: 'Página: Configurações',
+      Integrações: 'Página: Integrações', 'Repositório': 'Página: Repositório', 'Equipe Superadmin': 'Página: Equipe Superadmin', Atividades: 'Página: Atividades', Configurações: 'Página: Configurações',
     };
     for (const item of ADMIN_NAV) {
       const router = open(item.to);
@@ -63,7 +63,8 @@ describe('rotas do Super Admin', () => {
   it.each([
     ['/superadmin/integrations/whatsapp?tab=templates#lista', '/superadmin/support/whatsapp?tab=templates#lista', 'Página: Integração'],
     ['/superadmin/integrations/ads-conversions', '/superadmin/acquisition/conversions', 'Página: Integração'],
-    ['/superadmin/integrations/github', '/superadmin/reviews?tab=repository', 'Página: Revisões por IA'],
+    ['/superadmin/integrations/github', '/superadmin/repository', 'Página: Repositório'],
+    ['/superadmin/reviews?tab=history', '/superadmin/repository', 'Página: Repositório'],
     ['/superadmin/tenants', '/superadmin/accounts', 'Página: Contas e usuários'],
     ['/superadmin/tenants?status=TRIAL', '/superadmin/accounts?status=TRIAL', 'Página: Contas e usuários'],
     ['/superadmin/tenants/new', '/superadmin/accounts?new=office', 'Página: Contas e usuários'],
@@ -86,8 +87,6 @@ describe('rotas do Super Admin', () => {
     ['/superadmin/billing/metrics', '/superadmin/billing?tab=results', 'Página: Cobranças'],
     ['/superadmin/audit', '/superadmin/activity', 'Página: Atividades'],
     ['/superadmin/feature-flags', '/superadmin/plans?tab=functions', 'Página: Planos'],
-    ['/superadmin/features?tab=reviews', '/superadmin/reviews', 'Página: Revisões por IA'],
-    ['/superadmin/features?tab=reviews&status=ERROR&target=financeiro', '/superadmin/reviews?tab=history&status=ERROR&target=financeiro', 'Página: Revisões por IA'],
     ['/superadmin/features?q=chave', '/superadmin/plans?tab=functions&q=chave', 'Página: Planos'],
     ['/superadmin/notices', '/superadmin/settings?tab=communication', 'Página: Configurações'],
     ['/superadmin/api-buscas', '/superadmin/integrations/courts', 'Página: Tribunais'],

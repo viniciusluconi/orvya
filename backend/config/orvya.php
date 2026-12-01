@@ -133,10 +133,10 @@ return [
     'demo_password' => env('DEMO_PASSWORD') ?: null,
     'dev_data_profile' => env('DEV_DATA_PROFILE') ?: 'rich',
 
-    // Revisões por IA e Git pelo painel (módulo Reviews): ferramenta de desenvolvimento. Desligadas, as rotas de
-    // revisões e do GitHub nem são registradas; a integração com a Anthropic continua (assistente do Atendimento).
-    'reviews_enabled' => $flag('REVIEWS_ENABLED', ! $production),
-    // Área Operação do Super Admin (versões, servidor, funcionalidades, buscas judiciais, índices, Anthropic): exige a
+    // Git pelo painel (módulo Repository): ferramenta de desenvolvimento. Desligado, as rotas do GitHub nem são
+    // registradas. GIT_PANEL_ENABLED; o nome antigo (REVIEWS_ENABLED) continua valendo para não mudar os .env existentes.
+    'git_panel_enabled' => $flag('GIT_PANEL_ENABLED', $flag('REVIEWS_ENABLED', ! $production)),
+    // Área Operação do Super Admin (versões, servidor, funcionalidades, buscas judiciais, índices): exige a
     // lista de IPs do painel (Configurações › Segurança) preenchida. Ligada por padrão em produção.
     'operations_require_ip_allowlist' => $flag('OPERATIONS_REQUIRE_IP_ALLOWLIST', $production),
 ];

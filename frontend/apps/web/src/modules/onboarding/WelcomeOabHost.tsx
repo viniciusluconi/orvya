@@ -108,8 +108,7 @@ function Welcome() {
         </div>
       </form>
     </Modal>
-    {/* O andamento sobe acima do botão do chat de suporte quando ele aparece (`--support-chat-clearance`). */}
-    {progress && !progressHidden && <div role="status" aria-live="polite" className="fixed right-4 bottom-[max(3.5rem,var(--support-chat-clearance,0px))] z-30 grid w-80 max-w-[calc(100vw-2rem)] gap-2 rounded-lg border bg-popover p-4 text-popover-foreground shadow-none">
+    {progress && !progressHidden && <div role="status" aria-live="polite" className="fixed right-4 bottom-14 z-30 grid w-80 max-w-[calc(100vw-2rem)] gap-2 rounded-lg border bg-popover p-4 text-popover-foreground shadow-none">
       <div className="flex items-center gap-2 text-sm font-normal">{searching && <Spinner />}{searching ? 'Adicionando seus processos' : progress.status === 'PAUSED' ? 'Busca pela OAB pausada' : progress.status === 'FAILED' ? 'A busca precisa de atenção' : 'Busca pela OAB concluída'}</div>
       <p className="text-sm text-muted-foreground">{progress.imported} adicionado(s) · {progress.found} encontrado(s){progress.monitored ? ` · ${progress.monitored} monitorado(s)` : ''}{progress.failed ? ` · ${progress.failed} pendente(s)` : ''}</p>
       {progress.monitoringFull && <p className="text-sm text-muted-foreground">Não há mais vagas de monitoramento no plano. Os demais processos ficam sem monitoramento.</p>}

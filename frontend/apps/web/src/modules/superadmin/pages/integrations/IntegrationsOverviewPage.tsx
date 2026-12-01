@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Badge, EmptyState, EntityIcon, Icon, PageHeader, Table, type Column, type MenuItem } from '@orvya/ui';
-import { BanknoteIcon, OfficesIcon, CalculatorIcon, ChartColumnIcon, CloudIcon, GavelIcon, GithubIcon, KeyRoundIcon, LandmarkIcon, MailIcon, MessagesSquareIcon, Sparkles, TerminalIcon, WalletIcon } from './icons';
+import { BanknoteIcon, CalculatorIcon, ChartColumnIcon, CloudIcon, GavelIcon, GithubIcon, KeyRoundIcon, LandmarkIcon, MailIcon, MessagesSquareIcon, WalletIcon } from './icons';
 import { api } from '@/lib/api';
 import { relative } from '@/lib/format';
 import { ErrorCard, useSaPerms } from '../../ui';
@@ -22,9 +22,6 @@ const INTEGRATION_ICON: Record<IntegrationKey, ReactNode> = {
   'fabrica-calculos': <LandmarkIcon />,
   courts: <GavelIcon />,
   indices: <CalculatorIcon />,
-  anthropic: <Sparkles />,
-  'ai-offices': <OfficesIcon />,
-  openai: <TerminalIcon />,
   github: <GithubIcon />,
 };
 

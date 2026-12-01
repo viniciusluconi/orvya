@@ -121,7 +121,7 @@ export function HearingSuggestionBadges({ origin, suggestions, onSelect }: { ori
         const low = suggestion.confidence < LOW_CONFIDENCE && suggestion.feedback !== 'UP';
         const busy = feedback.pending === suggestion.movementId;
         return (
-          // O chip de ação do design system, o mesmo do "Analisar com IA" das publicações: 24 px de altura, o rótulo e os
+          // O chip de ação do design system: 24 px de altura, o rótulo e os
           // polegares ocupando toda a altura, e o tracejado quando a sugestão pede conferência.
           <ActionChip key={suggestion.movementId} dashed={low} groupLabel={`Sugestão de audiência: ${label}`}
             icon={<Icon name="calendar-check" aria-hidden />}

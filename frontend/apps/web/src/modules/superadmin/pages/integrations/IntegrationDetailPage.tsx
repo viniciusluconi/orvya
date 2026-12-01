@@ -11,10 +11,6 @@ import { integrationPath, supportPath } from '../../paths';
 import { copyActive, useConnectionTest, useIntegrationTest, useIntegrationToggle, type Integrations } from './shared';
 import { AccountsTab, AsaasTab, EmailTab, GoogleTab, OdsignTab, StorageTab } from './tabs';
 import { MailOutbox } from './MailOutbox';
-import { AnthropicPanel } from './AnthropicPanel';
-import { AiOfficesPanel } from './AiOfficesPanel';
-import { AiCreditsPanel } from './AiCreditsPanel';
-import { OpenAiPanel } from './OpenAiPanel';
 import { WhatsAppPanel } from './whatsapp/WhatsAppPanel';
 import { STATE_TONE, type IntegrationKey, type IntegrationSummary } from './types';
 import { AdsConversionsPanel } from './AdsConversionsPanel';
@@ -110,18 +106,10 @@ export default function IntegrationDetailPage({ section }: { section?: 'whatsapp
         alert={item.lastTest && !item.lastTest.ok ? item.lastTest.error ?? 'O último teste não passou.' : item.state === 'error' ? item.detail ?? undefined : undefined}
         actions={<>
           {item.toggle && perms.canWrite && <Switch checked={item.toggle.enabled} disabled={toggle.isPending} label="Ativa no painel" onChange={(enabled) => toggle.mutate({ key: k, enabled })} />}
-          {item.testable && perms.canWrite && !['asaas', 'smtp', 'storage', 'google', 'odsign', 'openai'].includes(k) && <Button variant="outline" loading={test.isPending} onClick={() => test.mutate(k)}>Testar conexão</Button>}
+          {item.testable && perms.canWrite && !['asaas', 'smtp', 'storage', 'google', 'odsign'].includes(k) && <Button variant="outline" loading={test.isPending} onClick={() => test.mutate(k)}>Testar conexão</Button>}
         </>}
       />
       {['asaas', 'office-charges', 'smtp', 'storage', 'google', 'odsign'].includes(k) && <LegacyIntegration k={k} />}
-      {k === 'anthropic' && <AnthropicPanel />}
-      {k === 'ai-offices' && (
-        <div className="space-y-6">
-          <AiOfficesPanel />
-          <AiCreditsPanel />
-        </div>
-      )}
-      {k === 'openai' && <OpenAiPanel />}
       {k === 'whatsapp' && <WhatsAppPanel />}
       {k === 'ads-conversions' && <AdsConversionsPanel />}
       {k === 'fabrica-calculos' && <FabricaCalculosPanel />}

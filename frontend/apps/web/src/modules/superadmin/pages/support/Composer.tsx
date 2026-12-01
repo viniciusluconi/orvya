@@ -10,7 +10,7 @@ import type { MediaRule, MediaType, QuickReply } from './types';
  * Respostas rápidas; emojis; texto que cresce até 6 linhas (Enter envia, Shift+Enter quebra a linha) e "/atalho" para as
  * respostas rápidas ({nome} vira o primeiro nome da pessoa). Arquivo também entra colado (Ctrl+V) ou arrastado para a
  * conversa (`attach`); antes de sair, a prévia com a legenda. Escrever avisa "digitando…" no máximo a cada 20 s. O "+"
- * mostra só o que o canal aceita: no chat do site, só as respostas rápidas (sem arquivos nem modelos).
+ * mostra só o que o canal aceita (arquivos, modelos e respostas rápidas).
  */
 export interface ComposerHandle { attach: (file: File) => void; focus: () => void }
 
@@ -18,7 +18,7 @@ interface ComposerProps {
   conversationId: string;
   busy: 'send' | 'media' | null;
   replies: QuickReply[];
-  /** Arquivos que o canal aceita (vazio no chat do site). */
+  /** Arquivos que o canal aceita. */
   media: Partial<Record<MediaType, MediaRule>>;
   /** O canal tem modelos de mensagem (o WhatsApp). */
   templates?: boolean;
@@ -177,7 +177,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     requestAnimationFrame(focus);
   };
 
-  // Só o que o canal aceita (no chat do site, as respostas rápidas).
+  // Só o que o canal aceita.
   const MENU: { key: MenuKey; label: string; run: () => void; hint?: string; show: boolean }[] = [
     { key: 'document', label: 'Documento', run: () => choose(['document']), show: !!media.document },
     { key: 'media', label: 'Fotos e vídeos', run: () => choose(['image', 'video']), show: !!media.image || !!media.video },

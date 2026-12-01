@@ -19,7 +19,6 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Models\WhatsAppTemplate;
 use App\Modules\Subscription\DunningService;
-use App\Modules\Support\Assistant\SupportTools;
 use App\Modules\Support\Outreach\OutreachConsent;
 use App\Modules\Support\Outreach\OutreachJourneys;
 use App\Modules\Support\Outreach\OutreachService;
@@ -27,7 +26,6 @@ use App\Modules\Support\Outreach\OutreachSettings;
 use App\Modules\Support\SupportIntents;
 use App\Modules\WhatsApp\TemplateBuilder;
 use App\Modules\WhatsApp\TemplateSchema;
-use App\Modules\WhatsApp\WhatsAppChannel;
 use App\Modules\WhatsApp\WhatsAppSettings;
 use App\Modules\WhatsApp\WhatsAppTemplatesService;
 use Illuminate\Support\Carbon;
@@ -39,7 +37,7 @@ use Tests\TestCase;
  * Mensagens automáticas do WhatsApp do Orvya (jornadas de conta, cobrança e marketing): aceite no app e boas-vindas,
  * lembretes de vencimento com os botões (fatura por e-mail, já paguei), atraso nos dias da régua e aviso de suspensão,
  * acesso suspenso, pagamento confirmado, fim do teste, marketing só com o aceite de novidades e os limites de
- * frequência, parar (PARAR, parar promoções, o botão e a IA), horário de envio, idempotência, a tela do Super Admin,
+ * frequência, parar (PARAR, parar promoções e o botão), horário de envio, idempotência, a tela do Super Admin,
  * os modelos recomendados e Marketing no editor. Meta simulada; tudo numa transação desfeita no fim de cada teste.
  */
 class SupportOutreachTest extends TestCase
@@ -307,7 +305,7 @@ class SupportOutreachTest extends TestCase
         $this->assertStringContainsString('já foi reenviada há pouco', (string) collect($this->meta->texts())->last());
         $this->assertSame($mails, OutboundMessage::admin()->where('template', 'invoice-resend')->where('tenantId', $o['tenant']->id)->count(), 'o segundo toque não reenvia');
 
-        // "Já paguei" sem o assistente: os prazos de confirmação.
+        // "Já paguei": os prazos de confirmação.
         $this->tap(SupportIntents::OUTREACH_PREFIX.$outreach->id.':paid', 'Já paguei');
         $this->assertSame(OutreachService::PAID_TEXT, collect($this->meta->texts())->last());
 
@@ -444,7 +442,7 @@ class SupportOutreachTest extends TestCase
         $this->assertSame('fora do horário de envio', $this->sendRound()['skipped']);
         $this->assertSame([], $this->templatesSent());
 
-        // "parar promoções" por escrito: só as novidades. "PARAR": tudo, também com o assistente desligado.
+        // "parar promoções" por escrito: só as novidades. "PARAR": tudo.
         Carbon::setTestNow(Carbon::parse('2026-11-18 13:00:00', 'UTC'));
         $this->assertSame('optout', $this->text('Parar promoções')->intent);
         $this->assertSame(['ACCOUNT' => true, 'MARKETING' => false], app(OutreachConsent::class)->state(self::E164));
@@ -531,32 +529,5 @@ class SupportOutreachTest extends TestCase
         $components = TemplateSchema::components($t, ['body.1' => 'Maria', 'body.2' => 'Silva'], [0 => 'sup:out:abc1234567:more', 1 => 'sup:out:abc1234567:stop']);
         $quick = array_values(array_filter($components, static fn ($c) => ($c['sub_type'] ?? null) === 'quick_reply'));
         $this->assertSame(['sup:out:abc1234567:more', 'sup:out:abc1234567:stop'], array_map(static fn ($c) => $c['parameters'][0]['payload'], $quick));
-    }
-
-    public function test_assistente_recebe_o_aviso_no_historico_e_para_os_avisos_pela_ferramenta(): void
-    {
-        $this->approve('orvya_fatura_vencendo');
-        $this->enable();
-        $o = $this->office();
-        $this->consent('ACCOUNT');
-        $this->consent('MARKETING');
-        $this->invoice($o['tenant'], 'PENDING', '2026-11-21');
-        $this->sendRound();
-        $outreach = SupportOutreach::admin()->where('journey', 'invoice_due')->firstOrFail();
-        $c = SupportConversation::admin()->findOrFail($outreach->conversationId);
-
-        $history = app(WhatsAppChannel::class)->history($c);
-        $this->assertStringStartsWith('[Aviso automático] Olá, Maria! Tudo bem? Um lembrete rápido do *Orvya*', $history[0]['text']);
-        $recent = app(OutreachService::class)->recent($c);
-        $this->assertSame(['invoice_due', 'Fatura vencendo'], [$recent['journey'], $recent['label']]);
-
-        $tools = app()->makeWith(SupportTools::class, ['c' => $c]);
-        [$out, $error] = $tools->run('parar_avisos', ['escopo' => 'novidades']);
-        $this->assertFalse($error);
-        $this->assertSame(['ACCOUNT' => true, 'MARKETING' => false], app(OutreachConsent::class)->state(self::E164));
-        [$out] = $tools->run('parar_avisos', ['escopo' => 'todos']);
-        $this->assertSame('mensagens automáticas desligadas para este número', json_decode($out, true)['estado']);
-        $this->assertSame(['ACCOUNT' => false, 'MARKETING' => false], app(OutreachConsent::class)->state(self::E164));
-        $this->assertTrue(AuditLog::admin()->where('action', 'support.optout')->where('entityId', $c->id)->exists());
     }
 }

@@ -1,6 +1,6 @@
 import { lazy } from 'react';
 import { Navigate, useLocation, useParams, type RouteObject } from 'react-router-dom';
-import { accountsPath, billingPath, conversionsPath, integrationPath, invoicePath, officePath, plansPath, reviewsPath, settingsPath, type OfficeTab, type UserTab, userPath, whatsappPath } from './paths';
+import { accountsPath, billingPath, conversionsPath, integrationPath, invoicePath, officePath, plansPath, repositoryPath, settingsPath, type OfficeTab, type UserTab, userPath, whatsappPath } from './paths';
 
 // Rotas do painel Super Admin, relativas a /superadmin.
 const P = {
@@ -13,7 +13,7 @@ const P = {
   Plans: lazy(() => import('./pages/plans/PlansPage')),
   Billing: lazy(() => import('./pages/billing/BillingPage')),
   InvoiceDetail: lazy(() => import('./pages/InvoiceDetailPage')),
-  Reviews: lazy(() => import('./pages/reviews/ReviewsPage')),
+  Repository: lazy(() => import('./pages/repository/RepositoryPage')),
   Integrations: lazy(() => import('./pages/integrations/IntegrationsOverviewPage')),
   IntegrationDetail: lazy(() => import('./pages/integrations/IntegrationDetailPage')),
   Team: lazy(() => import('./pages/team/TeamPage')),
@@ -46,19 +46,6 @@ function Redirect({ to }: { to: string | ((params: Record<string, string | undef
   return <Navigate to={`${path}${text ? `?${text}` : ''}${location.hash}`} replace />;
 }
 
-/** As revisões por IA saíram de Funcionalidades (`?tab=reviews`) para uma área própria do menu. */
-function FeaturesOrReviews() {
-  const { search, hash } = useLocation();
-  const params = new URLSearchParams(search);
-  if (params.get('tab') !== 'reviews') return <Redirect to={plansPath('functions')} />;
-  params.delete('tab');
-  // Os filtros da antiga aba eram os do histórico (busca, situação, alvo e página).
-  const history = ['q', 'status', 'target', 'page'].some((key) => params.has(key));
-  const target = new URL(reviewsPath(history ? 'history' : undefined), 'http://x');
-  params.forEach((value, key) => target.searchParams.set(key, value));
-  return <Navigate to={`${target.pathname}${target.search}${hash}`} replace />;
-}
-
 const OFFICE_TABS: Record<string, OfficeTab> = { overview: 'overview', users: 'members', billing: 'billing', limits: 'plan', integrations: 'integrations', audit: 'activity', exports: 'exports' };
 const USER_TABS: Record<string, UserTab> = { tenants: 'tenants', sessions: 'sessions', audit: 'audit' };
 const SEARCH_SOURCES = new Set(['jusbr', 'datajud', 'djen', 'lista-diaria', '2captcha', 'credenciais', 'cobertura', 'tribunais']);
@@ -75,8 +62,10 @@ export const routes: RouteObject[] = [
   { path: 'plans', element: <P.Plans /> },
   { path: 'billing', element: <P.Billing /> },
   { path: 'billing/invoices/:id', element: <P.InvoiceDetail /> },
-  { path: 'features', element: <FeaturesOrReviews /> },
-  { path: 'reviews', element: <P.Reviews /> },
+  { path: 'features', element: <Redirect to={plansPath('functions')} /> },
+  { path: 'repository', element: <P.Repository /> },
+  // As revisões por IA saíram em 01/12/2026; o Git pelo painel ficou no Repositório.
+  { path: 'reviews', element: <Navigate to={repositoryPath()} replace /> },
   { path: 'integrations', element: <P.Integrations /> },
   { path: 'integrations/courts', element: <Search.Layout />, children: [
     { index: true, element: <Search.Overview /> },
@@ -90,7 +79,7 @@ export const routes: RouteObject[] = [
   { path: 'integrations/indices', element: <Indices /> },
   { path: 'integrations/whatsapp', element: <Redirect to={whatsappPath()} /> },
   { path: 'integrations/ads-conversions', element: <Redirect to={conversionsPath} /> },
-  { path: 'integrations/github', element: <Redirect to={reviewsPath('repository')} /> },
+  { path: 'integrations/github', element: <Navigate to={repositoryPath()} replace /> },
   { path: 'integrations/:key', element: <P.IntegrationDetail /> },
   { path: 'team', element: <P.Team /> },
   { path: 'activity', element: <P.Activity /> },

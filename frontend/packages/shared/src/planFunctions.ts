@@ -53,15 +53,6 @@ export const PLAN_FUNCTION_GROUPS: PlanFunctionGroup[] = [
       { key: 'odsign', label: 'ODSign', description: 'Envelopes para assinatura pela conta ODSign do escritório.' },
     ],
   },
-  {
-    key: 'ai',
-    label: 'Inteligência artificial',
-    functions: [
-      { key: 'aiAnalysis', label: 'Análise com IA', description: 'Resumo e prazo sugerido das publicações, resumo do processo, explicação de andamentos, leitura e revisão de documentos, minutas e jurisprudência com fonte.' },
-      { key: 'aiCredits', requires: 'aiAnalysis', label: 'Créditos da análise com IA', description: 'Uso de franquias e pacotes de créditos nas análises. Requer Análise com IA.' },
-      { key: 'aiAnalysisOpenAi', requires: 'aiAnalysis', label: 'Modelos da OpenAI', description: 'Uso da OpenAI nas tarefas de análise configuradas para esse provedor. Requer Análise com IA.' },
-    ],
-  },
 ];
 
 export const PLAN_FUNCTIONS: PlanFunction[] = PLAN_FUNCTION_GROUPS.flatMap((group) => group.functions);

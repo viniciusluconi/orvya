@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 const summary = (key: IntegrationKey, name: string, extra: Partial<IntegrationSummary> = {}): IntegrationSummary => ({
-  key, name, description: `${name}: uso na plataforma.`, state: 'active', stateLabel: 'Ativa', detail: null, source: 'db', sourceLabel: 'Painel', lastTest: null, testable: true, toggle: null, reviewKey: null, ...extra,
+  key, name, description: `${name}: uso na plataforma.`, state: 'active', stateLabel: 'Ativa', detail: null, source: 'db', sourceLabel: 'Painel', lastTest: null, testable: true, toggle: null, ...extra,
 });
 const ITEMS = [
   summary('storage', 'Armazenamento', { sourceLabel: 'Painel (S3)', lastTest: { ok: true, at: '2026-11-09T10:00:00Z' } }),
@@ -30,7 +30,7 @@ const ITEMS = [
   summary('ads-conversions', 'Conversões de anúncios'),
   summary('github', 'GitHub'),
   summary('google', 'Login com Google', { state: 'error', stateLabel: 'Com erro', detail: 'Token recusado pelo Google.', toggle: { enabled: true }, lastTest: { ok: false, at: '2026-11-09T11:00:00Z', error: 'Token recusado pelo Google.' } }),
-  summary('anthropic', 'Anthropic', { state: 'untested', stateLabel: 'Sem teste', toggle: { enabled: false } }),
+  summary('fabrica-calculos', 'Fábrica de Cálculos', { state: 'untested', stateLabel: 'Sem teste', toggle: { enabled: false } }),
 ];
 
 function Location() { const location = useLocation(); return <output aria-label="Endereço">{location.pathname}</output>; }
@@ -54,8 +54,8 @@ describe('visão geral das integrações', () => {
     expect(within(google).getByText('Com erro')).toBeTruthy();
     expect(within(google).getByText('Falhou')).toBeTruthy();
     expect(within(await row('E-mail')).getByText('Servidor (SMTP_HOST)')).toBeTruthy();
-    expect(within(await row('Anthropic')).getByText('Nunca testada')).toBeTruthy();
-    // Sem blocos só informativos: nem indicadores, nem notas, nem a revisão por IA (que tem área própria no menu).
+    expect(within(await row('Fábrica de Cálculos')).getByText('Nunca testada')).toBeTruthy();
+    // Sem blocos só informativos: nem indicadores, nem notas, nem a antiga revisão por IA (que tinha área própria no menu).
     expect(screen.queryByRole('region', { name: 'Indicadores' })).toBeNull();
     expect(screen.queryByRole('columnheader', { name: 'Revisão por IA' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Revisar integrações' })).toBeNull();
@@ -81,8 +81,8 @@ describe('visão geral das integrações', () => {
   it('suporte consulta e testa, mas não liga nem desliga', async () => {
     auth.role = 'SUPPORT';
     renderPage();
-    await row('Anthropic');
-    expect(screen.queryByRole('button', { name: 'Ações para Anthropic' })).toBeNull();
+    await row('Fábrica de Cálculos');
+    expect(screen.queryByRole('button', { name: 'Ações para Fábrica de Cálculos' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Ações para Login com Google' }));
     expect(screen.getByRole('menuitem', { name: 'Testar conexão' })).toBeTruthy();
     expect(screen.queryByRole('menuitem', { name: 'Desligar' })).toBeNull();

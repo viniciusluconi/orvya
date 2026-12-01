@@ -133,7 +133,7 @@ class OutreachConsent
     }
 
     /**
-     * A pessoa pediu para parar (PARAR, botão "Parar promoções", a IA ou a equipe): tira o aceite das finalidades e
+     * A pessoa pediu para parar (PARAR, botão "Parar promoções" ou a equipe): tira o aceite das finalidades e
      * grava a recusa mesmo sem aceite anterior (a prova de que pediu). Devolve as finalidades que mudaram.
      *
      * @param  list<string>  $purposes

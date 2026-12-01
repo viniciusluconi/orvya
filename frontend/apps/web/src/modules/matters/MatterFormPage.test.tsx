@@ -4,7 +4,6 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { api, ApiError } from '@/lib/api';
-import { AuthCtx } from '@/lib/authContext';
 import MatterFormPage, { type MatterEditField } from './MatterFormPage';
 import type { MatterDetail } from './types';
 import { formatCnj, type MatterLookupResult } from '@orvya/shared';
@@ -374,26 +373,6 @@ it('começa pelo tipo e pelo número e cadastra as partes por polo, clientes ou 
       expect.objectContaining({ contactId: 'banco', roleId: 'reu', pole: 'PASSIVE', isClient: false }),
     ],
   })));
-});
-
-it('só avisa que a IA fica desligada quando o processo está marcado em segredo de justiça', async () => {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  clients.push(client);
-  render(
-    <AuthCtx.Provider value={{ features: { aiAnalysisSetup: true } } as never}>
-      <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={['/app/matters/new']}>
-          <FeedbackProvider>
-            <MatterFormPage />
-          </FeedbackProvider>
-        </MemoryRouter>
-      </QueryClientProvider>
-    </AuthCtx.Provider>,
-  );
-  const note = 'A análise com IA fica desligada para este processo.';
-  expect(screen.queryByText(note)).toBeNull();
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Processo em segredo de justiça' }));
-  expect(await screen.findByText(note)).toBeTruthy();
 });
 
 it('exige ao menos uma parte marcada como cliente e move a parte entre os polos', async () => {

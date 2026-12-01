@@ -1,53 +1,25 @@
 // Tipos da API do Atendimento (Super Admin › Atendimento, GET/POST /superadmin/support/...).
-import type { BadgeTone, IconName } from '@orvya/ui';
+import type { BadgeTone } from '@orvya/ui';
 
 export type SupportMode = 'AI' | 'HUMAN';
 export type MediaType = 'image' | 'video' | 'audio' | 'document';
-export type SupportChannelKey = 'WHATSAPP' | 'SITE' | 'APP';
-/** De onde veio a conversa do canal do site: o orvya.net ou o chat no canto do app. */
-export type SiteChatSource = 'site' | 'app';
-/** O que a pessoa respondeu sobre a conta no chat do site. */
-export type SiteChatAccount = 'client' | 'trial' | 'none';
-
-/** Tipo de conta como a conversa mostra. */
-export const SITE_CHAT_ACCOUNT: Record<SiteChatAccount, string> = {
-  client: 'Já é cliente',
-  trial: 'No teste grátis',
-  none: 'Ainda não é cliente',
-};
-
-/** Ícone de cada canal: um mapa só de nomes de ícone, conferido pela varredura do mapa de ícones. */
-const CHANNEL_ICON: Record<SupportChannelKey, IconName> = {
-  WHATSAPP: 'comment-alt',
-  SITE: 'globe',
-  APP: 'desktop',
-};
-
-/** Canal da conversa como a lista e a conversa mostram (ícone e nome). */
-export const CHANNELS: Record<SupportChannelKey, { label: string; icon: (typeof CHANNEL_ICON)[SupportChannelKey] }> = {
-  WHATSAPP: { label: 'WhatsApp', icon: CHANNEL_ICON.WHATSAPP },
-  SITE: { label: 'Site', icon: CHANNEL_ICON.SITE },
-  APP: { label: 'App', icon: CHANNEL_ICON.APP },
-};
+export type SupportChannelKey = 'WHATSAPP';
 
 export interface SupportCounts {
   /** Com a equipe, sem ninguém atribuído. */
   waiting: number;
   mine: number;
   unread: number;
-  /** O que o item do menu mostra: sem o assistente, também as conversas com mensagem não lida. */
+  /** O que o item do menu mostra: as conversas aguardando a equipe e as com mensagem não lida. */
   attention: number;
 }
 
 export interface SupportRow {
   id: string;
   channel: SupportChannelKey;
-  /** O assistente de IA pode responder neste canal (no chat do site, só com a IA ligada nos ajustes do chat). */
-  assistant?: boolean;
   title: string;
   phone: string | null;
   username: string | null;
-  /** E-mail do contato; no chat do site, o informado pelo visitante (sem confirmação), no lugar do celular. */
   email?: string | null;
   preview: string | null;
   direction: 'IN' | 'OUT' | null;
@@ -57,7 +29,6 @@ export interface SupportRow {
   waiting: boolean;
   assignee: { id: string; name: string } | null;
   windowOpen: boolean;
-  verified: boolean;
   /** Escritórios do usuário com o mesmo celular (pista, sem confirmar a identidade). */
   tenants: string[];
   /** Quem é só cliente do portal desses escritórios. */
@@ -88,10 +59,9 @@ export interface SupportDetail extends SupportRow {
     email: string;
     active: boolean;
     phoneVerified: boolean;
-    link: 'PHONE_MATCH' | 'VERIFIED' | 'APP' | null;
+    link: 'PHONE_MATCH' | 'VERIFIED' | null;
     tenants: { id: string; name: string | null; status: string | null; profile: string; isAdmin: boolean; portal: boolean }[];
   } | null;
-  verifiedUser: { id: string; name: string; email: string; at: string } | null;
   windowEndsAt: string | null;
   handoffReason: string | null;
   handoffAt: string | null;
@@ -102,14 +72,8 @@ export interface SupportDetail extends SupportRow {
   channelReady: boolean;
   channelReason: string | null;
   replyBlocked: string | null;
-  /** O que o canal aceita: no chat do site, só texto (sem janela, modelos, botões, arquivos nem o assistente de IA). */
-  capabilities: { windowHours: number | null; templates: boolean; buttons: boolean; media: Partial<Record<MediaType, MediaRule>>; maxText: number; assistant?: boolean };
-  /**
-   * Só no chat do site: a página em que a conversa começou, se a pessoa está com o chat aberto (últimos 2 min), a origem
-   * (o site ou o chat dentro do app), o tipo de conta informado na conversa guiada do site e o telefone informado
-   * (E.164, só dígitos). Servidores anteriores mandam só `page` e `present`.
-   */
-  site?: { page: string | null; present: boolean; source?: SiteChatSource; account?: SiteChatAccount | null; phone?: string | null } | null;
+  /** O que o canal aceita (janela, modelos, botões, arquivos e o tamanho do texto). */
+  capabilities: { windowHours: number | null; templates: boolean; buttons: boolean; media: Partial<Record<MediaType, MediaRule>>; maxText: number };
 }
 
 export interface ItemMedia {
@@ -196,69 +160,8 @@ export interface SupportList {
   quickReplies: QuickReply[];
   hours: string;
   channel: { ready: boolean; reason: string | null };
-  /** Situação do assistente de IA (sem a fase 2 no servidor, não vem). */
-  assistant?: AssistantStatus;
   /** Mensagens automáticas ligadas e prontas (sem a fase 3 no servidor, não vem). */
   outreach?: { enabled: boolean; active: boolean };
-}
-
-export type AssistantEffort = 'low' | 'medium' | 'high';
-
-/** Provedor do assistente, sempre pela chave de API (as assinaturas Claude e ChatGPT não atendem outras pessoas). */
-export type AssistantProvider = 'anthropic' | 'openai';
-
-export interface AssistantStatus {
-  enabled: boolean;
-  /** Chave de API, integração ligada e WhatsApp pronto. */
-  ready: boolean;
-  issues: string[];
-  /** Ligado e pronto, mas com o teto do dia atingido. */
-  paused: boolean;
-  active: boolean;
-  provider?: AssistantProvider;
-  providerLabel?: string;
-  model: string;
-  modelLabel: string;
-  effort: AssistantEffort;
-  dailyBudgetUsd: number;
-  spentToday: number;
-}
-
-export interface AssistantStats {
-  days: number;
-  today: number;
-  cost: number;
-  calls: number;
-  discarded: number;
-  errors: number;
-  cacheReadShare: number | null;
-  closed: number;
-  resolvedWithoutTeam: number;
-  resolutionConfirmed: number;
-  resolutionPresumed: number;
-  reopened: number;
-  ratingAverage: number | null;
-  ratings: number;
-  ratingsHigh: number;
-  costPerClosed: number | null;
-  costPerResolved: number | null;
-  pricesCheckedAt: string;
-}
-
-export interface AssistantView {
-  settings: { enabled: boolean; provider?: AssistantProvider; model: string | null; effort: AssistantEffort; dailyBudgetUsd: number; instructions: string };
-  status: AssistantStatus;
-  stats: AssistantStats;
-  reference: { pages: number; areas: number; generatedAt: string | null; tokens: number | null; mode: 'none' | 'inline' | 'map'; promptVersion: number };
-  integrationModel: string;
-  models: { id: string; label: string; efforts: AssistantEffort[] }[];
-  /** Cada provedor com os modelos dele e o padrão (o da integração, na Anthropic; o recomendado, na OpenAI). */
-  providers?: { id: AssistantProvider; label: string; integration: string; defaultModel: string; models: { id: string; label: string; efforts: AssistantEffort[] }[] }[];
-  efforts: { id: AssistantEffort; label: string }[];
-  defaults: { effort: AssistantEffort; dailyBudgetUsd: number };
-  maxInstructions: number;
-  pricesCheckedAt: string;
-  openaiPricesCheckedAt?: string;
 }
 
 export interface AgendaContact {
@@ -300,35 +203,16 @@ export interface SendableTemplate {
   blocked: string | null;
 }
 
-/**
- * Chat do site: ligado, a agenda da equipe (dias de 1 = segunda a 7 = domingo, HH:MM), as respostas com IA no site
- * (`assistant`), o chat também dentro do app (`app`), se está no horário agora e se o assistente de IA está ativo (a IA
- * no site também depende dele).
- */
-export interface SiteChatSettings {
-  enabled: boolean;
-  days: number[];
-  start: string;
-  end: string;
-  timezone: string;
-  assistant: boolean;
-  online: boolean;
-  /** Atendimento › Assistente de IA ligado, pronto e dentro do teto do dia. */
-  assistantActive?: boolean;
-}
-
 export interface SupportSettings {
   hours: string;
   defaultHours: string;
   retentionDays: number;
   supportEmail: string;
-  /** Sem o chat do site no servidor, não vem. */
-  siteChat?: SiteChatSettings;
 }
 
 /** Selo de quem atende, como na lista do Atendimento. */
-export function modeBadge(c: Pick<SupportRow, 'mode' | 'assignee' | 'waiting'>, me: string, assistantActive = false): { label: string; tone: BadgeTone } {
-  if (c.mode === 'AI') return assistantActive ? { label: 'Assistente de IA', tone: 'primary' } : { label: 'Automático', tone: 'neutral' };
+export function modeBadge(c: Pick<SupportRow, 'mode' | 'assignee' | 'waiting'>, me: string): { label: string; tone: BadgeTone } {
+  if (c.mode === 'AI') return { label: 'Automático', tone: 'neutral' };
   if (!c.assignee) return { label: 'Aguardando a equipe', tone: 'warning' };
   return c.assignee.id === me ? { label: 'Com você', tone: 'success' } : { label: `Equipe: ${c.assignee.name}`, tone: 'info' };
 }

@@ -97,8 +97,6 @@ final class Schemas
             'contactPerson' => $str,
             'contactRole' => $str,
             'simplesNacional' => Z::boolean()->default(false),
-            // Não usar IA nos dados do cliente (análise com IA); ausente, fica como está.
-            'aiOptOut' => Z::boolean()->optional(),
             'comments' => Z::string()->max(5000, 'Máximo de 5000 caracteres')->optional()->nullable()->transform(static fn ($v) => Js::truthy($v) ? $v : null),
             'phones' => Z::array(Z::object([
                 'type' => Z::string()->default('MOBILE_BUSINESS'),

@@ -18,7 +18,7 @@ const PAGES: Record<string, string> = {
   'financial/entries': 'Lançamentos', 'financial/bills': 'Faturas', 'financial/honoraries': 'Honorários',
   'financial/cash-flow': 'Fluxo de caixa', 'financial/settings': 'Configurações',
   'config/access': 'Acesso', 'config/office': 'Escritório', 'config/teams': 'Equipe',
-  'config/tables': 'Tabelas', 'config/ai-credits': 'Créditos de IA',
+  'config/tables': 'Tabelas',
   'config/integrations': 'Integrações', 'config/plan': 'Plano e uso',
   'config/templates': 'Modelos de documento', 'config/workflows': 'Workflows',
   'profile/identification': 'Identificação', 'profile/security': 'Segurança', 'profile/preferences': 'Preferências',

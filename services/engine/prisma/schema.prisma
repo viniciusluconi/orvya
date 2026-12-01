@@ -90,7 +90,6 @@ model User {
   sessions                Session[]
   loginChallenges         LoginChallenge[]
   preferences             UserPreference?
-  moduleReviews           ModuleReview[]
   adminTasks              AdminTask[]
   appReleases             AppRelease[]
   noticeDismissals        PlatformNoticeDismissal[]
@@ -305,9 +304,6 @@ model PlanAddon {
 model Tenant {
   debtCalculations DebtCalculation[]
   rgpsCalculations RgpsCalculation[]
-  aiAnalyses       AiAnalysis[]
-  aiCreditBuckets  AiCreditBucket[]
-  aiCreditMovements AiCreditMovement[]
   id                 String                 @id @default(cuid())
   slug               String                 @unique
   name               String
@@ -339,8 +335,6 @@ model Tenant {
   purgedAt           DateTime?
   logoKey            String?
   deadlineRecessSuspension Boolean          @default(true)
-  /// Análise com IA ligada pelo administrador do escritório (Configurações › Escritório).
-  aiAnalysisEnabled        Boolean          @default(false)
   memberships        Membership[]
   subscription       Subscription?
   couponRedemptions  CouponRedemption[]
@@ -791,8 +785,6 @@ model Contact {
   tenantId          String
   kind              ContactKind
   isClient          Boolean               @default(false)
-  /// O cliente pediu para não usar IA nos dados dele (análise com IA desligada para os itens dele).
-  aiOptOut          Boolean               @default(false)
   name              String
   nickname          String?
   code              String?
@@ -919,7 +911,7 @@ model Matter {
   visibility      Visibility       @default(PUBLIC)
   teamId          String?
   isImportant     Boolean          @default(false)
-  /// Processo em segredo de justiça: a análise com IA fica desligada para ele.
+  /// Processo em segredo de justiça.
   judicialSecrecy Boolean          @default(false)
   isMonitored     Boolean          @default(false)
   monitorStatus   String?
@@ -1910,110 +1902,6 @@ model RgpsCalculation {
   @@index([status, queuedAt])
 }
 
-/// Análise com IA de um item do escritório (docs/modulos/analise-ia.md).
-model AiAnalysis {
-  id               String    @id @default(cuid())
-  tenantId         String
-  tenant           Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  /// PUBLICATION, MATTER_SUMMARY, MOVEMENT_CLIENT, DOCUMENT, DRAFT, DOCUMENT_REVIEW ou CASE_LAW.
-  kind             String
-  /// QUEUED, RUNNING, DONE ou FAILED.
-  status           String    @default("QUEUED")
-  publicationId    String?
-  matterId         String?
-  movementId       String?
-  documentId       String?
-  /// Impressão digital da entrada: o mesmo item sem mudança reaproveita a análise pronta.
-  inputHash        String
-  /// Pedido da minuta (tipo, orientações, documentos, modelo) ou pergunta da pesquisa de jurisprudência.
-  options          Json      @default("{}")
-  result           Json?
-  errorMessage     String?
-  model            String
-  effort           String
-  inputTokens      Int       @default(0)
-  outputTokens     Int       @default(0)
-  cacheReadTokens  Int       @default(0)
-  cacheWriteTokens Int       @default(0)
-  costUsd          Decimal   @default(0) @db.Decimal(12, 6)
-  /// Créditos debitados pela análise (0 sem a cobrança por créditos ou depois da devolução).
-  creditsCharged   Int       @default(0)
-  durationMs       Int?
-  requestedById    String?
-  /// UP ou DOWN: avaliação de quem leu a análise.
-  feedback         String?
-  feedbackById     String?
-  /// Explicação ao cliente revisada pelo advogado (MOVEMENT_CLIENT).
-  clientText       String?
-  publishedAt      DateTime? @db.Timestamptz(3)
-  publishedById    String?
-  startedAt        DateTime? @db.Timestamptz(3)
-  finishedAt       DateTime? @db.Timestamptz(3)
-  createdAt        DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt        DateTime  @updatedAt @db.Timestamptz(3)
-
-  @@unique([id, tenantId])
-  @@index([tenantId, kind, publicationId, createdAt(sort: Desc)])
-  @@index([tenantId, kind, matterId, createdAt(sort: Desc)])
-  @@index([tenantId, kind, movementId, createdAt(sort: Desc)])
-  @@index([tenantId, kind, documentId, createdAt(sort: Desc)])
-  @@index([publicationId])
-  @@index([matterId])
-  @@index([movementId])
-  @@index([documentId])
-  @@index([createdAt])
-  @@index([tenantId, createdAt])
-  @@index([status, createdAt])
-}
-
-/// Lote de créditos da análise com IA de um escritório (docs/modulos/creditos-ia.md).
-model AiCreditBucket {
-  id          String    @id @default(cuid())
-  tenantId    String
-  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  /// TRIAL (avaliação, uma vez), PLAN (franquia do mês), PURCHASE (pacote pago) ou GRANT (concessão do Super Admin).
-  source      String
-  amount      Int
-  remaining   Int
-  /// PLAN: o mês (AAAA-MM); TRIAL: "trial"; PURCHASE: a fatura; GRANT: vazio.
-  periodKey   String?
-  /// Fatura do pacote (PlatformInvoice, kind AI_CREDITS).
-  invoiceId   String?   @unique
-  expiresAt   DateTime? @db.Timestamptz(3)
-  /// Pacote estornado ou contestado: os créditos que restavam saíram.
-  revokedAt   DateTime? @db.Timestamptz(3)
-  note        String?
-  createdById String?
-  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
-
-  @@unique([tenantId, source, periodKey])
-  @@index([tenantId, expiresAt])
-}
-
-/// Lançamento do extrato de créditos da análise com IA (só acréscimos).
-model AiCreditMovement {
-  id           String   @id @default(cuid())
-  tenantId     String
-  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  /// GRANT, DEBIT, REFUND, EXPIRE ou REVOKE.
-  kind         String
-  /// Positivo na concessão e na devolução; negativo no débito, no vencimento e no estorno.
-  amount       Int
-  balanceAfter Int
-  bucketId     String?
-  source       String?
-  analysisId   String?
-  analysisKind String?
-  userId       String?
-  note         String?
-  createdAt    DateTime @default(now()) @db.Timestamptz(3)
-
-  @@index([tenantId, createdAt(sort: Desc)])
-  @@index([analysisId])
-  @@index([createdAt])
-}
-
 model CalculationSyncState {
   key String @id
   value Json
@@ -2518,35 +2406,7 @@ model CouponRedemption {
   @@index([tenantId])
 }
 
-/// Revisão por IA de um módulo ou integração (Super Admin › Funcionalidades). Uma ativa por vez (índice parcial).
-model ModuleReview {
-  id              String    @id @default(cuid())
-  targetKey       String
-  status          String    @default("QUEUED")
-  summary         String?
-  findings        Json?
-  changedFiles    Json?
-  checks          Json?
-  log             String?
-  usage           Json?
-  model           String?
-  effort          String?
-  mode            String?
-  requestedById   String?
-  cancelRequested Boolean   @default(false)
-  queuedAt        DateTime  @default(now())
-  heartbeatAt     DateTime?
-  startedAt       DateTime?
-  finishedAt      DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @default(now()) @updatedAt
-  requestedBy     User?     @relation(fields: [requestedById], references: [id], onDelete: SetNull)
-
-  @@index([targetKey, createdAt])
-  @@index([status])
-}
-
-/// Tarefa do executor de revisões: teste do Claude Code e operações de Git pedidas por um administrador.
+/// Tarefa do executor do repositório: operações de Git e notas da versão pedidas por um administrador.
 model AdminTask {
   id            String    @id @default(cuid())
   kind          String

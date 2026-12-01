@@ -223,10 +223,7 @@ class SupportContactsService
         return true;
     }
 
-    /**
-     * Nome para as telas, como na agenda do celular. O contato do chat do site (sem número) tem o nome que o visitante
-     * informou (`nameSource` vazio) ou, sem ele, o e-mail.
-     */
+    /** Nome para as telas, como na agenda do celular. */
     public static function title(SupportContact $c, ?User $user = null): string
     {
         if ($c->nameSource === 'MANUAL' && $c->name) {

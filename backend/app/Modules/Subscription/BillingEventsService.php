@@ -4,7 +4,6 @@ namespace App\Modules\Subscription;
 
 use App\Core\Context\Ctx;
 use App\Core\Database\Db;
-use App\Core\Jobs\JobsService;
 use App\Core\Services\AuditService;
 use App\Core\Shared\Money;
 use App\Core\Support\Js;
@@ -15,14 +14,11 @@ use App\Models\ReconciliationRun;
 use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\WebhookEvent;
-use App\Modules\AiAnalysis\Credits\AiCreditsService;
 use App\Modules\Asaas\AsaasService;
 use App\Modules\Marketing\MarketingEvents;
 use App\Modules\Subscription\BillingUtil as B;
 use ArrayObject;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Log;
-use Throwable;
 
 /** Processador dos eventos do escopo PLATAFORMA (doc 06 §A.6.3), registrado no pipeline único de webhooks. */
 class BillingEventsService
@@ -191,14 +187,6 @@ class BillingEventsService
         if (! Js::truthy($target)) {
             return 'IGNORED';
         }
-        // Pedido de créditos de IA (docs/modulos/creditos-ia.md): não é dívida da assinatura. Sem pagamento até o
-        // vencimento, é cancelado aqui (não fica vencido, fora da régua e do status do escritório) e a cobrança é
-        // apagada no Asaas depois do commit. Pago, estornado ou contestado, o saldo de créditos acompanha.
-        $creditsPack = $invoice->kind === AiCreditsService::INVOICE_KIND;
-        $packExpired = $creditsPack && $target === 'OVERDUE';
-        if ($packExpired) {
-            $target = 'CANCELED';
-        }
         if (! array_key_exists($target, B::PRECEDENCE) && $target !== 'CANCELED' && $target !== 'PENDING') {
             $invoice->update(['asaasRawStatus' => $p['status'] ?? null]);
 
@@ -221,7 +209,7 @@ class BillingEventsService
         }
         if ($cur === $target && ! $isNew && $event !== 'PAYMENT_REFUNDED') {
             // Uma fatura já paga ainda pode ter assinatura inconsistente: reconciliar o direito de acesso não reenfileira recibos.
-            if (B::isPaid($target) && ! $creditsPack) {
+            if (B::isPaid($target)) {
                 $this->reconcilePaidAccess($invoice, $p);
             }
             $invoice->update(['lastEventAt' => self::lastEventAt($invoice, $evtAt)]);
@@ -242,9 +230,6 @@ class BillingEventsService
         if ($target === 'CANCELED') {
             $data['canceledAt'] = Carbon::now();
         }
-        if ($packExpired) {
-            $data['failureReason'] = 'Pedido de créditos não pago até o vencimento.';
-        }
         if ($target === 'REFUNDED') {
             $data['refundedValue'] = B::fixed2($p['refundedValue'] ?? $p['value'] ?? $invoice->value);
         }
@@ -261,9 +246,7 @@ class BillingEventsService
         $tenant = Tenant::admin()->findOrFail($tenantId);
 
         if (B::isPaid($target)) {
-            if (! $creditsPack) {
-                $this->reconcilePaidAccess($updated, $p);
-            }
+            $this->reconcilePaidAccess($updated, $p);
             $this->audit->log(['action' => 'billing.invoice.paid', 'entity' => 'PlatformInvoice', 'entityId' => $updated->id, 'tenantId' => $tenantId, 'before' => ['status' => $cur], 'after' => ['status' => $target, 'paidAt' => $updated->paidAt, 'value' => (string) $updated->value]]);
         } elseif ($target === 'OVERDUE') {
             if (! $s->isComplimentary && in_array($s->status, ['ACTIVE', 'PAST_DUE'], true)) {
@@ -277,26 +260,9 @@ class BillingEventsService
             $this->audit->log(['action' => 'billing.invoice.'.strtolower($target), 'entity' => 'PlatformInvoice', 'entityId' => $updated->id, 'tenantId' => $tenantId, 'before' => ['status' => $cur], 'after' => ['status' => $target]]);
         }
 
-        if ($creditsPack) {
-            $afterCommit[] = static function () use ($tenantId, $updated, $packExpired) {
-                try {
-                    if ($packExpired) {
-                        app(JobsService::class)->enqueue(AiCreditsService::JOB_CANCEL, ['invoiceId' => $updated->id], ['jobId' => 'ai-credits-cancel-'.$updated->id, 'attempts' => 5, 'backoff' => ['type' => 'exponential', 'delay' => 60000]]);
-                    } else {
-                        Ctx::runAsTenant($tenantId, static fn () => app(AiCreditsService::class)->balance());
-                    }
-                } catch (Throwable $e) {
-                    // O saldo se acerta na próxima leitura; a cobrança vencida continua cancelada aqui.
-                    Log::warning('Créditos de IA: ajuste depois do pagamento do pacote', ['invoiceId' => $updated->id, 'error' => $e->getMessage()]);
-                }
-            };
-        }
-        if ($creditsPack && B::isPaid($target) && ! B::isPaid($cur)) {
-            $this->lifecycle->notifyTenantAdmins($tenantId, 'invoice-paid', 'Créditos de IA liberados — Orvya', 'Pagamento confirmado', '<p>O pagamento de <strong>'.$this->subs->brl((string) $invoice->value).'</strong> referente ao pacote de créditos de IA foi confirmado pelo provedor.</p><p>Os créditos já estão no saldo do escritório, em Configurações › Créditos de IA. Se não reconhecer este pagamento, fale com o suporte.</p>', null, $delivery);
-        } elseif (B::isPaid($target) && ! B::isPaid($cur)) {
+        if (B::isPaid($target) && ! B::isPaid($cur)) {
             // Funil de aquisição (depois do commit): primeiro pagamento quando nenhuma outra fatura do escritório está paga.
-            // Os pacotes de créditos de IA não contam: o primeiro pagamento é o da assinatura.
-            $first = ! PlatformInvoice::admin()->where('tenantId', $tenantId)->where('id', '!=', $updated->id)->where('kind', '!=', AiCreditsService::INVOICE_KIND)->whereIn('status', B::PAID_STATUSES)->exists();
+            $first = ! PlatformInvoice::admin()->where('tenantId', $tenantId)->where('id', '!=', $updated->id)->whereIn('status', B::PAID_STATUSES)->exists();
             $paidValue = Js::truthy($updated->value) ? (string) $updated->value : (string) ($updated->netValue ?? '0');
             MarketingEvents::invoicePaid($tenantId, $updated->id, (int) round(((float) $paidValue) * 100), $updated->paidAt ?? Carbon::now(), $first, (string) $updated->kind);
             $this->lifecycle->notifyTenantAdmins($tenantId, 'invoice-paid', 'Pagamento confirmado — Orvya', 'Pagamento confirmado', '<p>O pagamento de <strong>'.$this->subs->brl((string) $invoice->value).'</strong> referente à assinatura do escritório foi confirmado pelo provedor.</p><p>Você pode conferir a situação da fatura e da assinatura na gestão do plano. Se não reconhecer este pagamento, fale com o suporte.</p>', null, $delivery);

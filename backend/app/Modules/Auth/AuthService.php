@@ -33,7 +33,6 @@ use App\Models\Session;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\UserPreference;
-use App\Modules\AiAnalysis\AiAnalysisService;
 use App\Modules\Marketing\AttributionService;
 use App\Modules\Marketing\MarketingEvents;
 use App\Modules\Plans\CommercialOffer;
@@ -405,19 +404,13 @@ class AuthService
             $plan = $session?->kind === 'PORTAL' ? null : $this->limits->summaries([$office])[$office->id];
         }
         $features = FeatureAccess::forPlan((array) ($office?->subscription?->plan?->features ?? []));
-        $offered = $office && ($session?->kind ?? 'APP') === 'APP' && app(AiAnalysisService::class)->offeredTo($office->id, $features['aiAnalysis']);
-        $features['aiAnalysisSetup'] = $features['aiAnalysis'] = $offered;
-        $features['aiCredits'] = $offered && $features['aiCredits'];
         // Atendimento do suporte do Orvya (Super Admin › Atendimento): a SPA só mostra o menu quando a chave vem `true`,
         // então uma API anterior ao módulo não exibe o item.
         if ($user->platformRole !== 'NONE') {
             $features['support'] = true;
-            // Chat do site no Atendimento (seção dos ajustes): a SPA só mostra com a chave; o chat em si continua
-            // desligado até alguém ligar nos ajustes.
-            $features['siteChat'] = true;
-            // Revisões por IA e Git pelo painel: só onde as rotas existem (desenvolvimento).
-            if (config('orvya.reviews_enabled')) {
-                $features['reviews'] = true;
+            // Git pelo painel (Super Admin › Repositório): só onde as rotas existem (desenvolvimento).
+            if (config('orvya.git_panel_enabled')) {
+                $features['gitPanel'] = true;
             }
         }
         // Mensagens automáticas pelo WhatsApp do Orvya: o app mostra o aceite (perfil e aviso do primeiro acesso) só com

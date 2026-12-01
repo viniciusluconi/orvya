@@ -1,4 +1,4 @@
-import { forwardRef, useId, type CSSProperties, type HTMLAttributes } from 'react';
+import { forwardRef, type CSSProperties, type HTMLAttributes } from 'react';
 import { cn } from './lib/utils';
 import { ICON_PATHS, type IconName } from './icon-paths';
 export type { IconName } from './icon-paths';
@@ -20,11 +20,6 @@ export interface AppIconProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'chi
    * seus ícones) ou usa `sm`; `100%` preenche um contêiner já dimensionado.
    */
   size?: IconSize | '100%';
-  /**
-   * Desenho em degradê no lugar de currentColor. `ai`: do roxo ao azul da IA (papéis `--ai-violet` e `--ai-blue`, que
-   * mudam com o tema), nos botões e chips de IA.
-   */
-  gradient?: 'ai';
 }
 
 const warned = new Set<string>();
@@ -38,20 +33,17 @@ function warnOnce(message: string) {
  * utilitários size-*, e o SVG preserva as proporções do arquivo original.
  */
 export const SymbolIcon = forwardRef<HTMLSpanElement, AppIconProps & { name: IconName }>(function SymbolIcon(
-  { name, size, gradient, className, style, ...props }, ref,
+  { name, size, className, style, ...props }, ref,
 ) {
-  // Um degradê por ícone, com id próprio: não depende de definições globais no documento.
-  const gradientId = `icon-gradient-${useId().replace(/[^\w-]/g, '')}`;
   const known = Object.hasOwn(ICON_PATHS, name);
   if (!known) warnOnce(`Ícone não cadastrado: ${name}`);
   const symbol: IconName = known ? name : 'question-circle';
   const entry: { viewBox: string; d: string; stroke?: true } = ICON_PATHS[symbol];
   const { viewBox, d } = entry;
-  const paint = gradient ? `url(#${gradientId})` : 'currentColor';
   // Lucide: traço de 2 na grade de 24, pontas e junções redondas; marcas (WhatsApp) seguem preenchidas.
   const drawing = entry.stroke
-    ? { fill: 'none', stroke: paint, strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
-    : { fill: paint };
+    ? { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
+    : { fill: 'currentColor' };
   const labelled = !!(props['aria-label'] || props['aria-labelledby']);
   return <span
     data-slot="icon"
@@ -65,14 +57,6 @@ export const SymbolIcon = forwardRef<HTMLSpanElement, AppIconProps & { name: Ico
     style={size ? { '--icon-size': size === '100%' ? size : `var(--icon-${size})`, ...style } as CSSProperties : style}
   >
     <svg viewBox={viewBox} {...drawing} aria-hidden="true" focusable="false">
-      {gradient && (
-        <defs>
-          <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" style={{ stopColor: 'var(--ai-violet)' }} />
-            <stop offset="1" style={{ stopColor: 'var(--ai-blue)' }} />
-          </linearGradient>
-        </defs>
-      )}
       <path d={d} />
     </svg>
   </span>;

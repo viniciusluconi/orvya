@@ -19,11 +19,12 @@ use Throwable;
  * Núcleo do atendimento, independente do canal: conversas, quem atende, ciclo do atendimento,
  * envio pela equipe e arquivos.
  *
- * - Quem atende (`mode`): AI (a IA; sem ela, a mensagem comum passa a conversa para a equipe) ou HUMAN (equipe; sem
- *   ninguém atribuído = "Aguardando a equipe"). Responder assume a conversa. A equipe que ficou HUMAN_IDLE_HOURS sem
- *   responder devolve sozinha quando a pessoa escreve de novo (sem a IA, a conversa volta para a fila, sem ninguém).
- * - Atendimento: abre quando a pessoa escreve, encerra (pela equipe, pela nota ou, na fase 2, sem resposta) e reabre se
- *   ela escrever de novo. Cada troca vira um evento (SupportEvents) em Atividades e na linha do tempo.
+ * - Quem atende (`mode`): AI (o atendimento automático, só com as respostas automáticas sem IA; a mensagem comum
+ *   passa a conversa para a equipe) ou HUMAN (equipe; sem ninguém atribuído = "Aguardando a equipe"). O valor `AI`
+ *   ficou do assistente de IA, removido em 12/2026. Responder assume a conversa. A equipe que ficou HUMAN_IDLE_HOURS
+ *   sem responder devolve sozinha quando a pessoa escreve de novo (e a mensagem comum a põe de volta na fila, sem
+ *   ninguém).
+ * - Atendimento: abre quando a pessoa escreve, encerra (pela equipe ou pela nota) e reabre se ela escrever de novo. Cada troca vira um evento (SupportEvents) em Atividades e na linha do tempo.
  * - Mensagem livre só quando o canal deixa (no WhatsApp, a janela de 24 h); fora dela, ou para começar uma conversa,
  *   a equipe envia um modelo aprovado.
  */
@@ -32,9 +33,6 @@ class SupportConversationsService
     public const HUMAN_IDLE_HOURS = 24;
 
     public const RATING_TEXT = 'Seu atendimento foi encerrado. Como você avalia o atendimento do *Orvya*? Toque em *Dar nota* e escolha de 1 a 5.';
-
-    /** Encerramento no canal sem botões (o site), que não pede nota nesta versão. */
-    public const CLOSED_TEXT = 'Atendimento encerrado. Se precisar, é só escrever de novo.';
 
     public function __construct(
         private SupportChannels $channels,
@@ -70,8 +68,8 @@ class SupportConversationsService
 
     /**
      * Mensagem recebida por um canal: contato, conversa, linha do tempo, janela e atendimento (abre um novo depois de
-     * encerrado; a nota pedida é registrada mesmo depois do encerramento). A resposta (automática ou da IA) e o aviso à
-     * equipe saem pela fila (`support.answer`). Null quando o evento já tinha chegado.
+     * encerrado; a nota pedida é registrada mesmo depois do encerramento). A resposta automática e o aviso à equipe
+     * saem pela fila (`support.answer`). Null quando o evento já tinha chegado.
      *
      * @param  array{phone?: string|null, bsuid?: string|null, waId?: string|null, username?: string|null, profileName?: string|null}  $identity
      * @param  array<string, mixed>  $message  colunas de SupportMessage (type, body, media, interactive, wamid…)
@@ -84,9 +82,8 @@ class SupportConversationsService
     }
 
     /**
-     * A mesma entrada para a conversa que o canal já identificou (no site, pelo token do visitante, sem número): linha
-     * do tempo, nota, ação, avisos automáticos (só nos canais com modelos, que são os que enviam esses avisos),
-     * atendimento e a resposta pela fila.
+     * A mesma entrada para a conversa que o canal já identificou: linha do tempo, nota, avisos automáticos (só nos
+     * canais com modelos, que são os que enviam esses avisos), atendimento e a resposta pela fila.
      *
      * @param  array<string, mixed>  $message  colunas de SupportMessage (type, body, media, interactive, wamid…)
      */
@@ -109,16 +106,8 @@ class SupportConversationsService
 
             return $m;
         }
-        // Botão Confirmar ou Cancelar da ação do assistente, ou "sim"/"não" logo depois dela: o servidor confere a ação.
-        $pending = $replyId === null && $c->mode === 'AI' && $m->body ? app(Assistant\SupportActionsService::class)->pending($c) : null;
-        if (SupportIntents::parseAction($replyId) || ($pending && $pending->createdAt->lte($m->createdAt) && (SupportIntents::isYes($m->body) || SupportIntents::isNo($m->body)))) {
-            $m->update(['intent' => 'action']);
-            $this->enqueueAnswer($m);
-
-            return $m;
-        }
         // Avisos automáticos: o botão do aviso (o envio é conferido na resposta) ou o pedido para parar de receber. Só
-        // nos canais com modelos: no site, "parar" ou "sair" é mensagem comum.
+        // nos canais com modelos, que são os que enviam esses avisos.
         $notices = $this->channel($c) instanceof SupportTemplateChannel;
         $outreach = $notices ? SupportIntents::parseOutreach($replyId) : null;
         $optOut = $notices && ($outreach ? $outreach[1] === 'stop' : SupportIntents::optOutScope($m->body) !== null);
@@ -184,7 +173,7 @@ class SupportConversationsService
         return $c;
     }
 
-    /** Devolve para o atendimento automático (a IA ou, com ela desligada, as respostas automáticas). */
+    /** Devolve para o atendimento automático (as respostas automáticas sem IA). */
     public function handBack(SupportConversation $c, ?User $by = null, ?string $why = null): SupportConversation
     {
         $c->update(['mode' => 'AI', 'assignedToId' => null, 'handoffReason' => null, 'handoffAt' => null]);
@@ -207,11 +196,11 @@ class SupportConversationsService
 
     // ---------------------------------------------------------------- ciclo do atendimento
 
-    /** Novo atendimento (primeira mensagem ou depois de encerrado): sem lembrete nem pedido de nota. */
+    /** Novo atendimento (primeira mensagem ou depois de encerrado): sem pedido de nota. */
     public function open(SupportConversation $c): void
     {
         $closed = $c->closedAt;
-        $c->update(['openedAt' => Carbon::now(), 'nudgedAt' => null, 'ratingRequestedAt' => null, 'closedAt' => null]);
+        $c->update(['openedAt' => Carbon::now(), 'ratingRequestedAt' => null, 'closedAt' => null]);
         if ($closed) {
             $this->events->log($c, 'support.reopened', ['horas' => (int) floor($closed->diffInMinutes(Carbon::now()) / 60)]);
         }
@@ -245,8 +234,7 @@ class SupportConversationsService
 
     /**
      * A equipe encerra o atendimento: a conversa volta para o atendimento automático e, com a janela aberta, a pessoa
-     * recebe a lista de 1 a 5 para dar a nota. No canal sem botões (o site), não há nota nesta versão: sai só o aviso
-     * curto de encerramento.
+     * recebe a lista de 1 a 5 para dar a nota (só no canal com botões).
      */
     public function closeByTeam(SupportConversation $c, User $by): SupportConversation
     {
@@ -256,14 +244,10 @@ class SupportConversationsService
         $this->close($c, 'equipe');
         $c->update(['mode' => 'AI', 'assignedToId' => null, 'handoffReason' => null, 'handoffAt' => null]);
         $channel = $this->channel($c);
-        if ($channel->ready() && ! $channel->replyBlocked($c)) {
-            if ($channel->capabilities()['buttons']) {
-                $m = $channel->sendInteractive($c, $channel->format(self::RATING_TEXT), ['type' => 'list', 'button' => 'Dar nota', 'sections' => [['title' => 'Nota do atendimento', 'rows' => SupportIntents::ratingRows()]]], ['author' => 'SYSTEM', 'senderId' => $by->id, 'action' => 'rating_request']);
-                if ($m->status !== 'failed') {
-                    $this->requestRating($c);
-                }
-            } else {
-                $channel->sendText($c, $channel->format(self::CLOSED_TEXT), ['author' => 'SYSTEM', 'senderId' => $by->id, 'action' => 'closed_notice']);
+        if ($channel->ready() && ! $channel->replyBlocked($c) && $channel->capabilities()['buttons']) {
+            $m = $channel->sendInteractive($c, $channel->format(self::RATING_TEXT), ['type' => 'list', 'button' => 'Dar nota', 'sections' => [['title' => 'Nota do atendimento', 'rows' => SupportIntents::ratingRows()]]], ['author' => 'SYSTEM', 'senderId' => $by->id, 'action' => 'rating_request']);
+            if ($m->status !== 'failed') {
+                $this->requestRating($c);
             }
         }
 
@@ -311,7 +295,7 @@ class SupportConversationsService
         if ($text === '') {
             throw Errors::field('text', 'Escreva a mensagem.');
         }
-        // O limite do canal (no site, 1.000 caracteres) recusa antes de assumir, em vez de cortar a mensagem.
+        // O limite do canal recusa antes de assumir, em vez de cortar a mensagem.
         $max = (int) $this->channel($c)->capabilities()['maxText'];
         if (mb_strlen($text) > $max) {
             throw Errors::field('text', 'A mensagem passa de '.number_format($max, 0, ',', '.').' caracteres.');

@@ -9,8 +9,8 @@ final class Modules
         'Reports', 'Calculations', 'Tenants', 'Health', 'Install', 'Auth', 'Office', 'Me', 'Contacts', 'Search',
         'Matters', 'Consultations', 'Activities', 'Workflows', 'Alerts', 'Ical', 'Workspace', 'Documents', 'Billing',
         'Financial', 'Superadmin', 'Plans', 'Coupons', 'Subscription', 'Asaas', 'Efi', 'Charges', 'Publications', 'Monitors',
-        'SearchApi', 'Dashboards', 'Portal', 'Reviews', 'Odsign', 'Support', 'WhatsApp', 'Marketing', 'PublicTools',
-        'PublicSite', 'Rgps', 'AiAnalysis',
+        'SearchApi', 'Dashboards', 'Portal', 'Repository', 'Odsign', 'Support', 'WhatsApp', 'Marketing', 'PublicTools',
+        'PublicSite', 'Rgps',
     ];
 
     /** @return list<string> */

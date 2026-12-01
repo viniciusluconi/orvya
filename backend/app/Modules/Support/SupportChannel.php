@@ -6,10 +6,8 @@ use App\Models\SupportConversation;
 use App\Models\SupportMessage;
 
 /**
- * O que cada canal do atendimento fornece ao núcleo (WhatsApp e o chat do site; o app depois): a entrega das
- * mensagens, o formato do texto, o que ele sabe fazer (janela de atendimento, modelos aprovados, botões, arquivos e se
- * o assistente de IA pode responder), a seção do prompt com as regras do canal e o histórico para o modelo (fase 2). O
- * núcleo cuida do resto: conversas, contatos, linha do tempo, quem atende, ciclo do atendimento e avisos à equipe.
+ * O que cada canal do atendimento fornece ao núcleo (hoje, só o WhatsApp): a entrega das mensagens, o formato do
+ * texto e o que ele sabe fazer (janela de atendimento, modelos aprovados, botões e arquivos). O núcleo cuida do resto: conversas, contatos, linha do tempo, quem atende, ciclo do atendimento e avisos à equipe.
  *
  * As entregas nunca assumem a conversa nem conferem quem envia: isso é do núcleo (SupportConversationsService::claim).
  * Toda entrega grava a mensagem na linha do tempo, inclusive quando a Meta (ou outro provedor) recusa: o registro
@@ -17,7 +15,7 @@ use App\Models\SupportMessage;
  */
 interface SupportChannel
 {
-    /** WHATSAPP, SITE ou APP (SupportConversation.channel). */
+    /** WHATSAPP (SupportConversation.channel). */
     public function key(): string;
 
     public function label(): string;
@@ -31,19 +29,14 @@ interface SupportChannel
     /** Motivo de não estar pronto, para a tela (null: pronto). */
     public function unavailableReason(): ?string;
 
-    /**
-     * `assistant`: o assistente de IA pode responder neste canal (no site, só com a chave dos ajustes ligada; sem ela,
-     * lá só a equipe e as respostas automáticas sem IA).
-     *
-     * @return array{windowHours: int|null, templates: bool, buttons: bool, media: array<string, array{label: string, maxMb: int, accept: string}>, maxText: int, assistant: bool}
-     */
+    /** @return array{windowHours: int|null, templates: bool, buttons: bool, media: array<string, array{label: string, maxMb: int, accept: string}>, maxText: int} */
     public function capabilities(): array;
 
     /** Por que a conversa não aceita mensagem livre agora (janela fechada, canal desligado…); null: aceita. */
     public function replyBlocked(SupportConversation $c): ?string;
 
     /**
-     * Texto livre. $meta: author (TEAM, AI ou SYSTEM), senderId, action (chat_reply, handoff_reply…).
+     * Texto livre. $meta: author (TEAM ou SYSTEM), senderId, action (chat_reply, handoff_reply…).
      *
      * @param  array{author: string, senderId?: string|null, action: string}  $meta
      */
@@ -78,14 +71,4 @@ interface SupportChannel
 
     /** Texto no formato do canal: limites de tamanho e marcação (no WhatsApp, *negrito* e nada de link em Markdown). */
     public function format(string $text): string;
-
-    /** Regras do canal para o prompt do assistente (fase 2). */
-    public function promptSection(): string;
-
-    /**
-     * Histórico para o modelo (fase 2): os últimos itens da conversa como a pessoa os viu.
-     *
-     * @return list<array{role: string, text: string, at: string}>
-     */
-    public function history(SupportConversation $c, int $limit = 40): array;
 }

@@ -17,7 +17,6 @@ import {
 import { api } from '@/lib/api';
 import { applyApiErrors, fieldError } from '@/lib/forms';
 import { useBackendSince } from '@/lib/lookups';
-import { useAiAnalysisOffered } from '@/modules/aiAnalysis/api';
 import type { Address, Contact } from './types';
 import { cn } from '@orvya/ui/lib/utils';
 
@@ -157,7 +156,6 @@ export default function ContactFormPage(props: ContactFormProps = {}) {
 }
 
 function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, onSaved }: ContactFormProps) {
-  const aiOffered = useAiAnalysisOffered();
   const params = useParams();
   const id = contactId ?? params.id;
   const embedded = !!onClose;
@@ -585,13 +583,6 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
               <Textarea id="c-comments" aria-label="Comentários" rows={4} {...register('comments')} />
             </Field>
           </FormSection>
-
-          {aiOffered && (
-            <FormSection title="Análise com IA">
-              <Controller control={control} name="aiOptOut" render={({ field }) => <Checkbox label="O cliente pediu para não usar IA nos dados dele" name={field.name} ref={field.ref} checked={!!field.value} onCheckedChange={(checked) => field.onChange(checked === true)} onBlur={field.onBlur} />} />
-              <p className="m-0 text-sm text-muted-foreground">Marcado, a análise com IA fica desligada nos processos, publicações, andamentos e documentos deste cliente.</p>
-            </FormSection>
-          )}
           </div>
           </>)}
 

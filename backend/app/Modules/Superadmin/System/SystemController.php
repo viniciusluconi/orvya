@@ -11,10 +11,9 @@ use App\Core\Http\Controller;
 use App\Core\Logging\RecentErrors;
 use App\Core\Services\AuditService;
 use App\Core\Services\RateLimitService;
-use App\Modules\Reviews\Ai\AnthropicService;
-use App\Modules\Reviews\Git\GitHubService;
-use App\Modules\Reviews\Tasks\AdminTaskService;
-use App\Modules\Reviews\Tasks\ExecutorStatus;
+use App\Modules\Repository\Git\GitHubService;
+use App\Modules\Repository\Tasks\AdminTaskService;
+use App\Modules\Repository\Tasks\ExecutorStatus;
 use App\Modules\Superadmin\OverviewService;
 use Illuminate\Support\Facades\Artisan;
 
@@ -44,7 +43,6 @@ class SystemController extends Controller
     public function panel()
     {
         $this->releases->sync();
-        $ai = app(AnthropicService::class);
         $github = app(GitHubService::class);
 
         return [
@@ -59,7 +57,6 @@ class SystemController extends Controller
             'releases' => $this->releases->history(),
             'active' => $this->releases->active(),
             'releaseNotes' => $this->releases->notesDraft(),
-            'ai' => ['usable' => $ai->usable(), 'model' => $ai->modelLabel()],
             'executor' => ['available' => app(ExecutorStatus::class)->get()['available']],
             'github' => ['enabled' => $github->enabled(), 'configured' => $github->configured()],
         ];
@@ -140,15 +137,6 @@ class SystemController extends Controller
         return ['version' => $this->releases->currentVersion(), 'active' => $this->releases->active()];
     }
 
-    /** Pede ao executor de revisões as notas da versão, geradas com a IA a partir do histórico do repositório. */
-    #[RequirePlatform('platform.ops.write')]
-    public function releaseNotes()
-    {
-        $input = $this->body(SystemSchemas::releaseNotes());
-
-        return app(AdminTaskService::class)->enqueue('release.notes', array_filter($input, static fn ($v) => $v !== null && $v !== ''));
-    }
-
     /** Salva as notas da próxima versão no CHANGELOG.md. */
     #[RequirePlatform('platform.ops.write')]
     #[HttpCode(200)]
@@ -166,7 +154,7 @@ class SystemController extends Controller
     public function releaseNotesTask(string $id)
     {
         $task = app(AdminTaskService::class)->get($id);
-        if (! in_array($task['kind'], ['release.notes', 'release.changelog'], true)) {
+        if ($task['kind'] !== 'release.changelog') {
             throw Errors::notFound();
         }
 

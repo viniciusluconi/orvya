@@ -73,7 +73,7 @@ class WhatsAppChannel implements SupportTemplateChannel
 
     public function capabilities(): array
     {
-        return ['windowHours' => self::WINDOW_HOURS, 'templates' => true, 'buttons' => true, 'media' => SupportMedia::rules(), 'maxText' => self::MAX_TEXT, 'assistant' => true];
+        return ['windowHours' => self::WINDOW_HOURS, 'templates' => true, 'buttons' => true, 'media' => SupportMedia::rules(), 'maxText' => self::MAX_TEXT];
     }
 
     /** Destinatário da conversa: o celular (E.164) ou o BSUID. */
@@ -480,7 +480,7 @@ class WhatsAppChannel implements SupportTemplateChannel
         return $media;
     }
 
-    // ---------------------------------------------------------------- formato e assistente
+    // ---------------------------------------------------------------- formato
 
     /** Formato do WhatsApp: *negrito* (não **negrito**), link por extenso (não em Markdown) e até 4.096 caracteres. */
     public function format(string $text): string
@@ -489,32 +489,5 @@ class WhatsAppChannel implements SupportTemplateChannel
         $text = (string) preg_replace('/\[([^\]\n]{1,200})\]\((https?:\/\/[^\s)]+)\)/u', '$1: $2', $text);
 
         return mb_substr(trim($text), 0, self::MAX_TEXT);
-    }
-
-    public function promptSection(): string
-    {
-        return implode("\n", [
-            'Canal: WhatsApp da plataforma (Cloud API da Meta).',
-            '- Formatação do WhatsApp: *negrito* com um asterisco de cada lado, _itálico_, listas simples com "-". Nada de Markdown de link: escreva o endereço por extenso.',
-            '- Mensagens curtas, de até 4.096 caracteres. Escreva a marca como *Orvya*.',
-            '- Mensagem livre só até 24 h depois da última mensagem da pessoa.',
-        ]);
-    }
-
-    public function history(SupportConversation $c, int $limit = 40): array
-    {
-        $rows = SupportMessage::admin()->where('conversationId', $c->id)->orderByDesc('seq')->limit($limit)->get(['direction', 'author', 'action', 'type', 'body', 'createdAt']);
-
-        return $rows->reverse()->values()->map(static fn (SupportMessage $m) => [
-            'role' => $m->direction === 'IN' ? 'user' : 'assistant',
-            'text' => match (true) {
-                $m->direction === 'IN' && ! $m->body && isset(SupportMedia::TYPE_LABELS[$m->type]) => '['.SupportMedia::TYPE_LABELS[$m->type].']',
-                $m->direction === 'OUT' && $m->author === 'TEAM' => '[Equipe] '.$m->body,
-                $m->direction === 'OUT' && $m->author === 'SYSTEM' && $m->action === 'outreach' => '[Aviso automático] '.$m->body,
-                $m->direction === 'OUT' && $m->author === 'SYSTEM' => '[Resposta automática] '.$m->body,
-                default => (string) $m->body,
-            },
-            'at' => $m->createdAt->utc()->format('Y-m-d\TH:i:s.v\Z'),
-        ])->all();
     }
 }

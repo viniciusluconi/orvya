@@ -7,8 +7,8 @@ import { PLATFORM_AREAS } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { SuperAdminShell } from './SuperAdminShell';
 
-// As revisões por IA só aparecem com `features.reviews` (o servidor publica a chave só em desenvolvimento).
-const auth = vi.hoisted(() => ({ areas: [] as string[], primary: false, memberships: [] as { tenantId: string }[], features: { reviews: true } as Record<string, boolean> }));
+// O Repositório só aparece com `features.gitPanel` (o servidor publica a chave só em desenvolvimento).
+const auth = vi.hoisted(() => ({ areas: [] as string[], primary: false, memberships: [] as { tenantId: string }[], features: { gitPanel: true } as Record<string, boolean> }));
 vi.mock('@/lib/auth', () => ({
   useMe: () => ({
     user: { id: 'actor', name: 'Administrador', email: 'admin@example.test', hasPhoto: false, platformRole: 'SUPER_ADMIN', platformAreas: auth.areas, isPrimarySuperAdmin: auth.primary },
@@ -28,7 +28,7 @@ afterEach(() => {
   auth.areas = [];
   auth.primary = false;
   auth.memberships = [];
-  auth.features = { reviews: true };
+  auth.features = { gitPanel: true };
 });
 
 function Location() {
@@ -43,8 +43,8 @@ function renderShell(path = '/superadmin') {
 }
 
 const menu = () => within(screen.getByRole('navigation', { name: 'Menu do Super Admin' }));
-const DESTINATIONS = ['Painel', 'Contas e usuários', 'Aquisição', 'Planos', 'Cobranças', 'Integrações', 'Revisões por IA', 'Equipe Superadmin', 'Atividades', 'Configurações'];
-const REMOVED = ['Saúde do sistema', 'Servidores', 'Docker', 'Terminal de comandos', 'Banco de dados', 'Alertas', 'Suporte por IA'];
+const DESTINATIONS = ['Painel', 'Contas e usuários', 'Aquisição', 'Planos', 'Cobranças', 'Integrações', 'Repositório', 'Equipe Superadmin', 'Atividades', 'Configurações'];
+const REMOVED = ['Saúde do sistema', 'Servidores', 'Docker', 'Terminal de comandos', 'Banco de dados', 'Alertas', 'Suporte por IA', 'Revisões por IA'];
 
 describe('menu do Super Admin', () => {
   it('mostra apenas as páginas da área liberada', () => {
@@ -52,7 +52,7 @@ describe('menu do Super Admin', () => {
     renderShell();
     const nav = menu();
     for (const name of ['Painel', 'Planos', 'Cobranças']) expect(nav.getByRole('link', { name }), name).toBeTruthy();
-    for (const name of ['Contas e usuários', 'Aquisição', 'Funcionalidades', 'Integrações', 'Revisões por IA', 'Equipe Superadmin', 'Atividades', 'Configurações', ...REMOVED]) expect(nav.queryByRole('link', { name }), name).toBeNull();
+    for (const name of ['Contas e usuários', 'Aquisição', 'Funcionalidades', 'Integrações', 'Repositório', 'Equipe Superadmin', 'Atividades', 'Configurações', ...REMOVED]) expect(nav.queryByRole('link', { name }), name).toBeNull();
   });
 
   it('padrão mantém o menu completo mesmo com uma lista de áreas inconsistente', () => {

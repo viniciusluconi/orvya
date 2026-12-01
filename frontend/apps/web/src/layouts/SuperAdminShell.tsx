@@ -145,7 +145,7 @@ function SuperAdminContent() {
   const me = useMe();
   const items = visibleNav(me.user, '', me.features);
   const home = platformHome(me.user);
-  // Atendimento: o menu mostra as conversas que pedem a equipe (sem o assistente, também as não lidas).
+  // Atendimento: o menu mostra as conversas que pedem a equipe e as não lidas.
   const support = useSupportCounts(me.features?.support === true && hasPlatformArea(me.user, 'CLIENTS'));
   const attention = support.data?.attention ?? 0;
   return (

@@ -4,7 +4,6 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { FeedbackProvider } from '@orvya/ui';
 import { api, ApiError } from '@/lib/api';
-import { AuthCtx } from '@/lib/authContext';
 import PublicationDetailPage from './PublicationDetailPage';
 import type { PublicationDetail, PublicationNeighbors } from './types';
 
@@ -34,13 +33,12 @@ const publication = (extra: Partial<PublicationDetail> = {}): PublicationDetail 
 });
 const DEADLINE = { type: 'DEADLINE' as const, title: 'Prazo para manifestação', dueDate: '2026-12-11', reason: 'Publicação menciona "prazo de 15 dias", contados em dias úteis.' };
 
-function setup({ detail = publication(), neighbors = { previousId: null, nextId: 'p2', position: 1, total: 3 }, suggestions = [DEADLINE], url = '/app/publications/p1?status=RECEIVED', ai = false, state }: { detail?: PublicationDetail | Error; neighbors?: PublicationNeighbors; suggestions?: typeof DEADLINE[]; url?: string; ai?: boolean; state?: unknown } = {}) {
+function setup({ detail = publication(), neighbors = { previousId: null, nextId: 'p2', position: 1, total: 3 }, suggestions = [DEADLINE], url = '/app/publications/p1?status=RECEIVED', state }: { detail?: PublicationDetail | Error; neighbors?: PublicationNeighbors; suggestions?: typeof DEADLINE[]; url?: string; state?: unknown } = {}) {
   const get = vi.spyOn(api, 'get').mockImplementation((async (path: string) => {
     if (path === '/publications/p1') { if (detail instanceof Error) throw detail; return detail; }
     if (path === '/publications/p2') return publication({ id: 'p2', content: 'Segunda publicação.', matterSuggestion: null, cnjNumber: null, cnjFormatted: null });
     if (path.endsWith('/neighbors')) return path.includes('p2') ? { previousId: 'p1', nextId: null, position: 2, total: 3 } : neighbors;
     if (path.endsWith('/suggestions')) return { suggestions };
-    if (path === '/ai-analyses/latest') return { analysis: null };
     throw new Error(`GET inesperado: ${path}`);
   }) as typeof api.get);
   const post = vi.spyOn(api, 'post');
@@ -52,11 +50,7 @@ function setup({ detail = publication(), neighbors = { previousId: null, nextId:
     ],
     { initialEntries: [{ pathname: url.split('?')[0], search: url.includes('?') ? `?${url.split('?')[1]}` : '', state }] },
   );
-  render(
-    <AuthCtx.Provider value={ai ? ({ features: { aiAnalysis: true } } as never) : null}>
-      <QueryClientProvider client={client}><FeedbackProvider><RouterProvider router={router} /></FeedbackProvider></QueryClientProvider>
-    </AuthCtx.Provider>,
-  );
+  render(<QueryClientProvider client={client}><FeedbackProvider><RouterProvider router={router} /></FeedbackProvider></QueryClientProvider>);
   return { get, post, router };
 }
 
@@ -167,29 +161,4 @@ it('publicação excluída ou de outro escritório: avisa e volta para a lista',
   expect(await screen.findByText('Publicação não encontrada')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Voltar para publicações' }));
   await waitFor(() => expect(router.state.location.pathname).toBe('/app/publications'));
-});
-
-it('a análise com IA só é pedida ao chegar pelo "Analisar com IA" da lista, e só para aquela publicação', async () => {
-  const queued = { id: 'a1', kind: 'PUBLICATION', status: 'QUEUED', result: null, errorMessage: null, model: 'm', modelLabel: 'IA', stale: false, feedback: null, requestedByName: null, createdAt: '2026-11-27T12:00:00.000Z', finishedAt: null };
-  const { post, get } = setup({ ai: true, suggestions: [], state: { fromList: true, runAi: 'p1' } });
-  post.mockImplementation((async (path: string) => (path === '/ai-analyses' ? queued : {})) as typeof api.post);
-  await waitFor(() => expect(post).toHaveBeenCalledWith('/ai-analyses', { kind: 'PUBLICATION', id: 'p1', refresh: false }));
-  expect(await screen.findByText('Analisando a publicação com IA', { exact: false })).toBeTruthy();
-
-  // A próxima herda o estado da navegação, mas o pedido era só da publicação aberta pela lista.
-  fireEvent.click(await screen.findByRole('button', { name: 'Criar atividades' }));
-  fireEvent.click(within(await screen.findByRole('dialog', { name: 'Criar atividades e concluir' })).getByRole('button', { name: 'Salvar e concluir' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Ir para a próxima' }));
-  await waitFor(() => expect(get).toHaveBeenCalledWith('/ai-analyses/latest', { kind: 'PUBLICATION', id: 'p2' }, expect.anything()));
-  expect(await screen.findByRole('button', { name: 'Analisar com IA' })).toBeTruthy();
-  expect(post.mock.calls.filter(([path]) => path === '/ai-analyses')).toHaveLength(1);
-});
-
-it('aberta sem o pedido da lista, a página não gasta créditos: a análise espera o botão', async () => {
-  const { post } = setup({ ai: true, suggestions: [] });
-  const analyze = await screen.findByRole('button', { name: 'Analisar com IA' });
-  expect(post).not.toHaveBeenCalled();
-  post.mockResolvedValue({ id: 'a1', kind: 'PUBLICATION', status: 'QUEUED', result: null, stale: false, feedback: null, createdAt: '2026-11-27T12:00:00.000Z', finishedAt: null });
-  fireEvent.click(analyze);
-  await waitFor(() => expect(post).toHaveBeenCalledWith('/ai-analyses', { kind: 'PUBLICATION', id: 'p1', refresh: false }));
 });

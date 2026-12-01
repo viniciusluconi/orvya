@@ -71,8 +71,6 @@ export interface Contact extends ContactListItem {
   contactPerson: string | null;
   contactRole: string | null;
   simplesNacional: boolean;
-  /** O cliente pediu para não usar IA nos dados dele (uma API anterior não envia). */
-  aiOptOut?: boolean;
   comments: string | null;
   websites: { url: string }[];
   addresses: Address[];

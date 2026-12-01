@@ -121,8 +121,6 @@ export const contactSchema = z
     contactPerson: optStr,
     contactRole: optStr,
     simplesNacional: z.boolean().default(false),
-    /** O cliente pediu para não usar IA nos dados dele (análise com IA); ausente, fica como está. */
-    aiOptOut: z.boolean().optional(),
     comments: z.string().max(5000, 'Máximo de 5000 caracteres').optional().nullable().transform((v) => (v ? v : null)),
     phones: z.array(contactPhoneSchema).max(20).default([]),
     emails: z.array(contactEmailSchema).max(20).default([]),

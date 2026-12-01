@@ -53,7 +53,6 @@ import { api, ApiError } from '@/lib/api';
 import { useMe, usePerms } from '@/lib/auth';
 import { applyApiErrors, fieldError, onInvalid } from '@/lib/forms';
 import { suggest, useMembers } from '@/lib/lookups';
-import { useAiAnalysisOffered } from '@/modules/aiAnalysis/api';
 import { ROLE_PAIRS, type MatterDetail } from './types';
 
 type FormValues = z.input<typeof matterSchema>;
@@ -268,7 +267,6 @@ export default function MatterFormPage({
   const source = initialMatter ?? existing.data;
   const editable = field ? [field] : fields;
   const show = (key: MatterEditField) => !editable || editable.includes(key);
-  const aiOffered = useAiAnalysisOffered();
 
   useEffect(() => onSubmittingChange?.(formState.isSubmitting), [formState.isSubmitting, onSubmittingChange]);
 
@@ -801,9 +799,9 @@ export default function MatterFormPage({
     </Field>
   );
 
-  // Segredo de justiça: junto do acesso, que é onde se decide quem vê o processo. O aviso da IA só aparece marcado.
+  // Segredo de justiça: junto do acesso, que é onde se decide quem vê o processo.
   const secrecyField = show('visibility') && (
-    <Field hint={aiOffered && values.judicialSecrecy ? 'A análise com IA fica desligada para este processo.' : undefined}>
+    <Field>
       <Controller
         control={control}
         name="judicialSecrecy"

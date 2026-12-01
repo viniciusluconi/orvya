@@ -57,7 +57,7 @@ export const INVOICE_STATUS_LABEL: Record<string, string> = {
 };
 export const INVOICE_PAID = ['CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH'] as const;
 export const INVOICE_OPEN = ['PENDING', 'AWAITING_RISK_ANALYSIS', 'OVERDUE'] as const;
-export const INVOICE_KIND_LABEL: Record<string, string> = { SUBSCRIPTION: 'Assinatura', PRORATION: 'Pro-rata', MANUAL: 'Avulsa', AI_CREDITS: 'Créditos de IA' };
+export const INVOICE_KIND_LABEL: Record<string, string> = { SUBSCRIPTION: 'Assinatura', PRORATION: 'Pro-rata', MANUAL: 'Avulsa' };
 
 export const ADDON_TYPES = ['EXTRA_USER'] as const;
 export const ADDON_LABEL: Record<string, string> = {

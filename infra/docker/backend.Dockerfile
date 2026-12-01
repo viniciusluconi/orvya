@@ -42,42 +42,16 @@ RUN chmod 755 /usr/local/bin/orvya-entrypoint
 ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/orvya-entrypoint"]
 CMD ["php-fpm", "--nodaemonize"]
 
-# ---------------------------------------------------------------- revisões por IA (perfil "review" do Compose)
-# Executor de revisões: o código da própria imagem (nunca o do repositório revisado), git, o Claude Code e o Codex CLI.
-# Atende a fila de revisões e de operações de Git; o repositório fica montado em /workspace.
+# ---------------------------------------------------------------- Git pelo painel (perfil "review" do Compose)
+# Executor do repositório: o código da própria imagem e o git. Atende a fila de operações de Git do Super Admin; o
+# repositório fica montado em /workspace.
 FROM runtime AS reviewer
-ARG INSTALL_CLAUDE_CODE=1
-ARG CLAUDE_CODE_VERSION=stable
-RUN if [ "$INSTALL_CLAUDE_CODE" = "1" ]; then \
-      curl -fsSL https://claude.ai/install.sh -o /tmp/install-claude.sh \
-      && bash /tmp/install-claude.sh "$CLAUDE_CODE_VERSION" \
-      && install -m 0755 "$(readlink -f /root/.local/bin/claude)" /usr/local/bin/claude \
-      && rm -rf /tmp/install-claude.sh /root/.local/share/claude /root/.local/bin/claude \
-      && claude --version; \
-    fi
-# Codex CLI (assinatura do ChatGPT pelo código de dispositivo): o binário oficial da versão fixada, das releases do
-# openai/codex no GitHub (um arquivo por arquitetura, com o binário de nome da plataforma dentro).
-ARG INSTALL_CODEX=1
-ARG CODEX_VERSION=0.171.0
-RUN if [ "$INSTALL_CODEX" = "1" ]; then \
-      case "$(uname -m)" in x86_64|amd64) arch=x86_64 ;; aarch64|arm64) arch=aarch64 ;; *) echo "Arquitetura sem Codex CLI: $(uname -m)"; exit 1 ;; esac \
-      && mkdir -p /tmp/codex \
-      && curl -fsSL "https://github.com/openai/codex/releases/download/rust-v${CODEX_VERSION}/codex-${arch}-unknown-linux-musl.tar.gz" -o /tmp/codex/codex.tar.gz \
-      && tar -xzf /tmp/codex/codex.tar.gz -C /tmp/codex \
-      && install -m 0755 "/tmp/codex/codex-${arch}-unknown-linux-musl" /usr/local/bin/codex \
-      && rm -rf /tmp/codex \
-      && codex --version; \
-    fi
-ENV DISABLE_AUTOUPDATER=1 \
-    REVIEW_WORKSPACE=/workspace \
-    REVIEW_CHECKS_DIR=/var/lib/orvya/review-checks \
-    REVIEW_STATE_DIR=/var/lib/orvya/review-state
-RUN mkdir -p /var/lib/orvya/review-checks /var/lib/orvya/review-state && chmod 0700 /var/lib/orvya/review-state
-CMD ["php", "artisan", "orvya:reviews-worker"]
+ENV REVIEW_WORKSPACE=/workspace
+CMD ["php", "artisan", "orvya:admin-tasks-worker"]
 
-# Verificações das revisões: PHP e Node com as dependências travadas do repositório instaladas aqui (somente leitura
-# para o usuário que roda os testes), sem segredos da aplicação e sem o repositório montado. Cada pedido traz a cópia
-# dos arquivos permitidos; o daemon a extrai em /work e roda scripts/checks.sh como o usuário "checker".
+# Verificações (CI): PHP e Node com as dependências travadas do repositório instaladas aqui (somente leitura para o
+# usuário que roda os testes), sem segredos da aplicação e sem o repositório montado. Cada execução traz a cópia dos
+# arquivos do repositório; o run-checks.sh a extrai em /work e roda scripts/checks.sh como o usuário "checker".
 FROM node:22-bookworm-slim@sha256:4b150b48b4116e2a22f2c39cc27025fbf4f153e2078fd3b14d159fdb5c7279da AS node-dist
 
 FROM php-base AS checks
@@ -117,7 +91,7 @@ COPY frontend/pnpm-lock.yaml /opt/orvya/locks/frontend/pnpm-lock.yaml
 COPY services/engine/package-lock.json /opt/orvya/locks/services/engine/package-lock.json
 COPY services/court-browser/package-lock.json /opt/orvya/locks/services/court-browser/package-lock.json
 COPY scripts/checks.sh /opt/orvya/checks.sh
-COPY infra/review/checks-daemon.sh /opt/orvya/checks-daemon.sh
+COPY infra/checks/run-checks.sh /opt/orvya/run-checks.sh
 # Só as dependências ficam em /work (de root, sem escrita para o checker). As pastas que as contêm são de root com
 # sticky bit: o checker cria e apaga os próprios arquivos, mas não remove nem troca as dependências.
 RUN find /work -mindepth 1 \( -path /work/backend/vendor -o -name node_modules \) -prune -o -type f -print0 | xargs -0 rm -f \
@@ -126,7 +100,5 @@ RUN find /work -mindepth 1 \( -path /work/backend/vendor -o -name node_modules \
  && find /work -type d \( -path /work/backend/vendor -o -name node_modules \) -prune -o -type d -exec chmod 1777 {} + \
  && chmod -R a+rX,go-w /work/backend/vendor /opt/orvya \
  && find /work -type d -name node_modules -prune -exec chmod -R a+rX,go-w {} + \
- && chmod 0555 /opt/orvya/checks.sh /opt/orvya/checks-daemon.sh
-HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD find /var/lib/orvya/review-checks/daemon.json -mmin -2 | grep -q . || exit 1
-ENTRYPOINT ["/usr/bin/tini", "--"]
-CMD ["bash", "/opt/orvya/checks-daemon.sh"]
+ && chmod 0555 /opt/orvya/checks.sh /opt/orvya/run-checks.sh
+ENTRYPOINT ["/usr/bin/tini", "--", "bash", "/opt/orvya/run-checks.sh"]

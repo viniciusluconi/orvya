@@ -150,7 +150,7 @@ export function platformAreasForPage(pathname: string): readonly PlatformArea[] 
   const [page = '', sub = ''] = pathname.replace(/^\/superadmin\/?/, '').split('/');
   if (!page || page === 'profile' || page === 'settings') return [];
   if (page === 'integrations') return sub ? INTEGRATION_AREA[sub] ?? ['PLATFORM'] : [];
-  if (['reviews', 'api-buscas'].includes(page)) return ['OPERATIONS'];
+  if (['repository', 'reviews', 'api-buscas'].includes(page)) return ['OPERATIONS'];
   if (page === 'support' || page === 'acquisition') {
     if (!sub) return [];
     if ((page === 'support' && sub === 'whatsapp') || (page === 'acquisition' && sub === 'conversions')) return ['PLATFORM'];
@@ -163,10 +163,10 @@ export function platformAreasForPage(pathname: string): readonly PlatformArea[] 
   return PLATFORM_AREAS;
 }
 
-/** Área de cada integração (detalhe): operação técnica para consultas judiciais, índices, IA e GitHub. */
+/** Área de cada integração (detalhe): operação técnica para consultas judiciais, índices e GitHub. */
 const INTEGRATION_AREA: Record<string, readonly PlatformArea[]> = {
   asaas: ['PLATFORM'], 'office-charges': ['PLATFORM'], smtp: ['PLATFORM'], storage: ['PLATFORM'], google: ['PLATFORM'], sms: ['PLATFORM'], whatsapp: ['PLATFORM'],
-  courts: ['OPERATIONS'], indices: ['OPERATIONS'], anthropic: ['OPERATIONS'], github: ['OPERATIONS'],
+  courts: ['OPERATIONS'], indices: ['OPERATIONS'], github: ['OPERATIONS'],
 };
 
 /** Páginas comuns que exigem ao menos uma destas áreas (a visão geral das integrações e as configurações). */
@@ -229,5 +229,5 @@ export const PLATFORM_ACCESS_PRESETS = {
   SUPPORT: { label: 'Atendimento', description: 'Consulta de clientes, respostas no Atendimento do suporte e acesso aos escritórios somente para leitura.', role: 'SUPPORT', areas: ['CLIENTS'] },
   COMMERCIAL: { label: 'Comercial e cobrança', description: 'Clientes, condições comerciais, planos e cobranças.', role: 'SUPER_ADMIN', areas: ['CLIENTS', 'BILLING'] },
   MANAGEMENT: { label: 'Gestão', description: 'Operação comercial, integrações da plataforma, atividades e configurações.', role: 'SUPER_ADMIN', areas: ['CLIENTS', 'BILLING', 'PLATFORM'] },
-  TECHNICAL: { label: 'Operação técnica', description: 'Revisões por IA, buscas judiciais, índices, Anthropic e GitHub.', role: 'SUPER_ADMIN', areas: ['OPERATIONS'] },
+  TECHNICAL: { label: 'Operação técnica', description: 'Buscas judiciais, índices, versões do sistema e GitHub.', role: 'SUPER_ADMIN', areas: ['OPERATIONS'] },
 } as const;

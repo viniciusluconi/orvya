@@ -131,9 +131,7 @@ function RequirePlatform() {
   const me = useMe();
   const loc = useLocation();
   if (me.user.platformRole === 'NONE' || me.impersonation) return <NotFoundPage />;
-  const page = loc.pathname.replace(/\/$/, '') === '/superadmin/features' && new URLSearchParams(loc.search).get('tab') === 'reviews'
-    ? '/superadmin/reviews'
-    : loc.pathname;
+  const page = loc.pathname;
   const anyOf = platformAreasAnyForPage(page);
   if (!platformAreasForPage(page).every((area) => hasPlatformArea(me.user, area)) || (anyOf && !anyOf.some((area) => hasPlatformArea(me.user, area)))) {
     if (loc.pathname.replace(/\/$/, '') === '/superadmin') return <Navigate to={platformHome(me.user)} replace />;

@@ -14,9 +14,6 @@ import {
 } from './MatterDataSections';
 import { MatterConsultations } from './MatterConsultations';
 import { MovementList, useMovementHearings } from './MatterHistoryTab';
-import { MatterAiSummaryCard } from '@/modules/aiAnalysis/MatterAiSummaryCard';
-import { MatterAiToolsCard } from '@/modules/aiAnalysis/MatterAiToolsCard';
-import { useAiAnalysisEnabled } from '@/modules/aiAnalysis/api';
 import { useMediaQuery } from './useMediaQuery';
 import { instanceLabel, type Overview } from './types';
 
@@ -187,7 +184,7 @@ export function RecentMovements({ data, onAdd, onNavigate }: { data: Overview; o
 
 /**
  * Visão geral: capa (dados, partes, últimos andamentos e assunto) na coluna principal e,
- * ao lado, o que o escritório acompanha — agenda, responsável, IA, vínculos e atendimentos.
+ * ao lado, o que o escritório acompanha — agenda, responsável, vínculos e atendimentos.
  */
 export function MatterOverview({
   data,
@@ -202,8 +199,6 @@ export function MatterOverview({
 }) {
   const m = data.matter;
   const wide = useMediaQuery('(min-width: 1280px)');
-  const ai = useAiAnalysisEnabled();
-  const perms = usePerms();
   const overdue = data.nextActivities.overdue;
   // Em telas estreitas a agenda vem antes da capa, para os prazos não ficarem no fim da página.
   const upcoming = <UpcomingActivities data={data} onAdd={onAdd} onNavigate={onNavigate} />;
@@ -235,9 +230,6 @@ export function MatterOverview({
         <div className="min-w-0 space-y-5">
           {wide && upcoming}
           <MatterAccessCard matter={m} onEdit={onEdit} />
-          {/* IA na coluna lateral, depois do responsável: os cards só têm os botões, e os resultados abrem em gaveta. */}
-          {ai && <MatterAiSummaryCard matterId={m.id} />}
-          {ai && <MatterAiToolsCard matterId={m.id} readOnly={perms.readOnly} />}
           <MatterRelationships data={data} onAdd={onAdd} />
           <MatterConsultations matterId={m.id} onAdd={() => onAdd('CONSULTATION')} />
         </div>

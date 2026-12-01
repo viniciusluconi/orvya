@@ -11,7 +11,7 @@ use Tests\TestCase;
 /** apps/api/test/superadmin-access.api.test.ts (só rotas deste módulo: as de plans/ops/billing ficam com seus módulos). */
 class SuperadminAccessTest extends TestCase
 {
-    private const PAGES = ['CLIENTS' => ['tenants', 'users', 'admins', 'limits', 'accounts/stats', 'support/conversations', 'support/conversations/counts', 'support/contacts', 'support/quick-replies', 'support/settings'], 'BILLING' => [], 'PLATFORM' => ['audit-logs', 'integrations', 'integrations/smtp/messages', 'integrations/whatsapp', 'integrations/whatsapp/overview', 'integrations/whatsapp/templates'], 'OPERATIONS' => ['reviews/catalog', 'reviews', 'integrations/anthropic', 'integrations/github']];
+    private const PAGES = ['CLIENTS' => ['tenants', 'users', 'admins', 'limits', 'accounts/stats', 'support/conversations', 'support/conversations/counts', 'support/contacts', 'support/quick-replies', 'support/settings'], 'BILLING' => [], 'PLATFORM' => ['audit-logs', 'integrations', 'integrations/smtp/messages', 'integrations/whatsapp', 'integrations/whatsapp/overview', 'integrations/whatsapp/templates'], 'OPERATIONS' => ['integrations/github']];
 
     public function test_area_permite_a_propria_e_bloqueia_as_demais(): void
     {
@@ -67,7 +67,6 @@ class SuperadminAccessTest extends TestCase
         $this->assertSame(403, $c->post("/superadmin/users/{$full['user']->id}/password-reset", ['delivery' => 'LINK'])->status());
         $this->assertSame(403, $c->put('/superadmin/integrations/smtp', [])->status());
         $this->assertSame(403, $c->post('/superadmin/system/queues/orvya/retry-failed')->status());
-        $this->assertSame(403, $c->post('/superadmin/reviews', ['key' => 'processos'])->status());
         $this->assertSame(403, $c->post('/superadmin/integrations/github/tasks', ['kind' => 'git.push'])->status());
     }
 

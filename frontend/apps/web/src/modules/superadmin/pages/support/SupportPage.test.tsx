@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FeedbackProvider } from '@orvya/ui';
 import { api, ApiError } from '@/lib/api';
 import SupportPage, { lastSeq, mergeThread } from './SupportPage';
-import { firstName, type AssistantStatus, type InItem, type OutItem, type SupportDetail, type SupportList, type SupportRow, type SupportThread } from './types';
+import { firstName, type InItem, type OutItem, type SupportDetail, type SupportList, type SupportRow, type SupportThread } from './types';
 import { WaText } from './wa';
 
 const auth = vi.hoisted(() => ({ features: { support: true } as Record<string, boolean>, role: 'SUPER_ADMIN' }));
@@ -27,14 +27,14 @@ afterEach(() => {
 const COUNTS = { waiting: 0, mine: 0, unread: 1, attention: 1 };
 const ROW: SupportRow = {
   id: 'c1', channel: 'WHATSAPP', title: 'Maria Silva', phone: '+55 45 99182-7364', username: null, preview: 'Oi, preciso de ajuda', direction: 'IN',
-  lastMessageAt: '2026-11-13T12:00:00.000000Z', unread: 1, mode: 'AI', waiting: false, assignee: null, windowOpen: true, verified: false,
+  lastMessageAt: '2026-11-13T12:00:00.000000Z', unread: 1, mode: 'AI', waiting: false, assignee: null, windowOpen: true,
   tenants: ['Silva Advogados'], portal: [], rating: null, closed: false, hasInbound: true,
 };
 const MEDIA = { label: 'Imagem', maxMb: 5, accept: '.jpg,.png,image/jpeg,image/png' };
 const DETAIL: SupportDetail = {
   ...ROW,
   contact: { id: 'k1', name: 'Maria Silva', nameSource: 'WHATSAPP', saved: null, profileName: 'Maria S.', number: '+5545991827364', phone: '+55 45 99182-7364', bsuid: null, username: null, email: null },
-  user: null, verifiedUser: null, windowEndsAt: '2026-11-14T12:00:00.000000Z', handoffReason: null, handoffAt: null, openedAt: '2026-11-13T12:00:00.000000Z', closedAt: null,
+  user: null, windowEndsAt: '2026-11-14T12:00:00.000000Z', handoffReason: null, handoffAt: null, openedAt: '2026-11-13T12:00:00.000000Z', closedAt: null,
   awaitingRating: false, ratingComment: null, channelReady: true, channelReason: null, replyBlocked: null,
   capabilities: { windowHours: 24, templates: true, buttons: true, media: { image: MEDIA, video: { ...MEDIA, label: 'Vídeo' }, audio: { ...MEDIA, label: 'Áudio' }, document: { ...MEDIA, label: 'Documento' } }, maxText: 4096 },
 };
@@ -45,21 +45,6 @@ const outbound = (seq: string, text: string, extra: Partial<OutItem> = {}): OutI
 });
 const THREAD: SupportThread = { conversation: DETAIL, counts: COUNTS, items: [inbound('1', 'Oi, preciso de ajuda'), outbound('2', 'Obrigado pela avaliação!')], hasMore: false, since: '2026-11-13T12:00:00.000Z' };
 const LIST: SupportList = { conversations: [ROW], more: false, counts: COUNTS, quickReplies: [{ shortcut: 'oi', text: 'Olá, {nome}! Como posso ajudar?' }], hours: 'dias úteis, das 9h às 18h', channel: { ready: true, reason: null } };
-
-// Chat do site: e-mail no lugar do celular, sem janela, modelos, botões nem arquivos; a IA só com a chave dos ajustes.
-const SITE_ROW: SupportRow = {
-  ...ROW, id: 's1', channel: 'SITE', assistant: false, title: 'Joana Lima', phone: null, email: 'joana@exemplo.com.br', preview: 'Quero saber dos planos', unread: 0,
-  mode: 'HUMAN', waiting: true, tenants: [],
-};
-const SITE_DETAIL: SupportDetail = {
-  ...SITE_ROW,
-  contact: { id: 'k2', name: 'Joana Lima', nameSource: null, saved: null, profileName: null, number: null, phone: null, bsuid: null, username: null, email: 'joana@exemplo.com.br' },
-  user: null, verifiedUser: null, windowEndsAt: null, handoffReason: 'Chat do site (sem assistente de IA)', handoffAt: '2026-11-13T12:00:00.000000Z', openedAt: '2026-11-13T12:00:00.000000Z', closedAt: null,
-  awaitingRating: false, ratingComment: null, channelReady: true, channelReason: null, replyBlocked: null,
-  capabilities: { windowHours: null, templates: false, buttons: false, media: {}, maxText: 1000, assistant: false },
-  site: { page: '/precos', present: true },
-};
-const ASSISTANT: AssistantStatus = { enabled: true, ready: true, issues: [], paused: false, active: true, model: 'claude-opus-5-5', modelLabel: 'Claude Opus 5.5', effort: 'medium', dailyBudgetUsd: 5, spentToday: 0 };
 
 function Location() {
   const location = useLocation();
@@ -211,75 +196,14 @@ describe('Super Admin › Atendimento', () => {
     expect((box as HTMLTextAreaElement).value).toBe('Olá, Maria! Como posso ajudar?');
   });
 
-  it('a lista diz o canal de cada conversa, e no site o assistente de IA só aparece com a IA ligada no chat', async () => {
+  it('a lista mostra quem atende: o atendimento automático e a conversa aguardando a equipe', async () => {
     renderPage('/superadmin/support', THREAD, { ...LIST, conversations: [
-      ROW, SITE_ROW, { ...SITE_ROW, id: 's2', title: 'Pedro Alves', mode: 'AI', waiting: false }, { ...SITE_ROW, id: 's3', title: 'Rita Souza', mode: 'AI', waiting: false, assistant: true },
-    ], assistant: ASSISTANT });
+      ROW, { ...ROW, id: 'c2', title: 'Joana Lima', unread: 0, mode: 'HUMAN', waiting: true, tenants: [] },
+    ] });
     const list = within(await screen.findByRole('list', { name: 'Conversas' }));
-    const whatsapp = within(list.getByRole('button', { name: /Maria Silva/ }));
-    expect(whatsapp.getByText('WhatsApp')).toBeTruthy();
-    expect(whatsapp.getByText('Assistente de IA')).toBeTruthy();
-    const site = within(list.getByRole('button', { name: /Joana Lima/ }));
-    expect(site.getByText('Site')).toBeTruthy();
-    expect(site.getByText('Aguardando a equipe')).toBeTruthy();
-    const automatic = within(list.getByRole('button', { name: /Pedro Alves/ }));
+    const automatic = within(list.getByRole('button', { name: /Maria Silva/ }));
     expect(automatic.getByText('Automático')).toBeTruthy();
-    expect(automatic.queryByText('Assistente de IA')).toBeNull();
-    const withAi = within(list.getByRole('button', { name: /Rita Souza/ }));
-    expect(withAi.getByText('Site')).toBeTruthy();
-    expect(withAi.getByText('Assistente de IA')).toBeTruthy();
-  });
-
-  it('conversa do chat do site: e-mail no lugar do celular, a página, só texto e sem a janela de 24 h', async () => {
-    const thread: SupportThread = { ...THREAD, conversation: { ...SITE_DETAIL, id: 'c1' }, items: [inbound('1', 'Quero saber dos planos')] };
-    renderPage('/superadmin/support?conversation=c1', thread, { ...LIST, conversations: [{ ...SITE_ROW, id: 'c1' }] });
-    const view = await conversation();
-    expect(await view.findByText('Quero saber dos planos')).toBeTruthy();
-    expect(view.getByText('joana@exemplo.com.br')).toBeTruthy();
-    expect(view.getByText('Site')).toBeTruthy();
-    expect(view.getByText('/precos')).toBeTruthy();
-    expect(view.getByText('Com o chat aberto agora')).toBeTruthy();
-    expect(view.getByText('E-mail informado no chat, sem confirmação')).toBeTruthy();
-    expect(view.queryByText(/Janela de 24 h/)).toBeNull();
-    // No "+", só as respostas rápidas: sem arquivos nem modelos.
-    fireEvent.click(view.getByRole('button', { name: 'Anexar' }));
-    expect(await screen.findByRole('menuitem', { name: /Respostas rápidas/ })).toBeTruthy();
-    expect(screen.getAllByRole('menuitem')).toHaveLength(1);
-    fireEvent.keyDown(screen.getByRole('menuitem', { name: /Respostas rápidas/ }), { key: 'Escape' });
-    // Encerrar no site não pede nota: a pessoa vê o aviso de encerramento.
-    fireEvent.click(view.getByRole('button', { name: 'Mais ações para Joana Lima' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Encerrar atendimento' }));
-    const confirm = await screen.findByRole('dialog', { name: 'Encerrar o atendimento?' });
-    expect(within(confirm).getByText(/A pessoa vê no chat do site o aviso de que o atendimento foi encerrado/)).toBeTruthy();
-  });
-
-  it('conversa do chat no app: a origem, a conta informada e o telefone formatado', async () => {
-    const thread: SupportThread = {
-      ...THREAD,
-      conversation: { ...SITE_DETAIL, id: 'c1', site: { page: '/app/matters', present: false, source: 'app', account: 'client', phone: '5545999991234' } },
-      items: [inbound('1', 'Como cadastro um prazo?')],
-    };
-    renderPage('/superadmin/support?conversation=c1', thread, { ...LIST, conversations: [{ ...SITE_ROW, id: 'c1' }] });
-    const view = await conversation();
-    expect(await view.findByText('Como cadastro um prazo?')).toBeTruthy();
-    expect(view.getByText('Site')).toBeTruthy();
-    expect(view.getByText('Pelo app')).toBeTruthy();
-    expect(view.getByText('E-mail da conta logada no app')).toBeTruthy();
-    expect(view.queryByText('E-mail informado no chat, sem confirmação')).toBeNull();
-    expect(view.getByText('Já é cliente')).toBeTruthy();
-    expect(view.getByText('(45) 99999-1234')).toBeTruthy();
-    expect(view.getByText('/app/matters')).toBeTruthy();
-    expect(view.getByText('Com o chat fechado (sem consulta há 2 min)')).toBeTruthy();
-  });
-
-  it('no chat do site, mostra o tipo de conta e o telefone de outro país informados na conversa guiada', async () => {
-    const thread: SupportThread = { ...THREAD, conversation: { ...SITE_DETAIL, id: 'c1', site: { page: '/precos', present: true, source: 'site', account: 'trial', phone: '351912345678' } }, items: [inbound('1', 'Olá')] };
-    renderPage('/superadmin/support?conversation=c1', thread, { ...LIST, conversations: [{ ...SITE_ROW, id: 'c1' }] });
-    const view = await conversation();
-    expect(await view.findByText('No teste grátis')).toBeTruthy();
-    expect(view.getByText('+351912345678')).toBeTruthy();
-    expect(view.queryByText('Pelo app')).toBeNull();
-    expect(view.getByText('E-mail informado no chat, sem confirmação')).toBeTruthy();
+    expect(within(list.getByRole('button', { name: /Joana Lima/ })).getByText('Aguardando a equipe')).toBeTruthy();
   });
 
   it('o suporte só lê quando não responde no Atendimento', async () => {
@@ -292,7 +216,7 @@ describe('Super Admin › Atendimento', () => {
 });
 
 describe('nome para as respostas rápidas', () => {
-  it('usa o primeiro nome, nunca o número, o nome de usuário nem o e-mail do chat do site', () => {
+  it('usa o primeiro nome, nunca o número, o nome de usuário nem o e-mail', () => {
     expect(firstName('Maria Silva')).toBe('Maria');
     expect(firstName('+55 45 99182-7364')).toBeNull();
     expect(firstName('@mariasouza')).toBeNull();

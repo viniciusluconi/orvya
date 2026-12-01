@@ -189,17 +189,12 @@ export function Counter({ value, tone = 'info', label, solid, className }: { val
   );
 }
 
-export type ActionChipTone = 'primary' | 'ai';
+export type ActionChipTone = 'primary';
 
 const ACTION_CHIP_TONE: Record<ActionChipTone, string> = {
   // O contorno do Badge: a cor do texto a 60%.
   primary: 'text-primary-text outline-1 outline-solid -outline-offset-1 outline-[color:color-mix(in_srgb,currentColor_60%,transparent)]',
-  // Contorno em degradê (`.ai-outline`, styles/shadcn.css). O roxo é a cor de base do hover e do foco.
-  ai: 'ai-outline text-ai-violet',
 };
-
-/** Texto em degradê da IA, do roxo ao azul. */
-const AI_TEXT = 'bg-linear-to-r from-ai-violet to-ai-blue bg-clip-text text-transparent';
 
 /**
  * Parte clicável do chip: ocupa toda a altura, e o fundo do hover chega às bordas, recortado pelo raio do chip. O foco
@@ -209,11 +204,9 @@ const CHIP_SEGMENT =
   'inline-flex min-w-0 items-center hover:bg-current/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-outline) disabled:pointer-events-none disabled:opacity-50';
 
 /**
- * Ação sugerida em forma de etiqueta, na própria linha: criar a audiência que o andamento indica, analisar a publicação
- * com IA. Tem a tipografia do Badge (9 px, caixa alta, 500), o ícone de 11 px e 24 px de altura, a área mínima de toque.
+ * Ação sugerida em forma de etiqueta, na própria linha: criar a audiência que o andamento indica. Tem a tipografia do Badge (9 px, caixa alta, 500), o ícone de 11 px e 24 px de altura, a área mínima de toque.
  * `actions` ficam à direita, depois de um divisor, com o `ActionChipButton` (ex.: os polegares da sugestão), e o chip
- * vira um grupo com o nome `groupLabel`. O tom `ai` pinta o contorno, o texto e o ícone (`gradient="ai"`) com o degradê
- * de roxo para azul da IA. As demais props vão para o botão principal.
+ * vira um grupo com o nome `groupLabel`. As demais props vão para o botão principal.
  */
 export function ActionChip({
   tone = 'primary',
@@ -253,7 +246,7 @@ export function ActionChip({
         className={cn(CHIP_SEGMENT, 'gap-[7px] px-[7px] py-1 text-left uppercase whitespace-normal [overflow-wrap:anywhere] [&>[data-symbol]]:size-3.5')}
       >
         {icon}
-        <span className={cn(tone === 'ai' && AI_TEXT)}>{children}</span>
+        <span>{children}</span>
       </button>
       {actions && <span className="flex items-stretch border-l border-[color:color-mix(in_srgb,currentColor_30%,transparent)]">{actions}</span>}
     </span>

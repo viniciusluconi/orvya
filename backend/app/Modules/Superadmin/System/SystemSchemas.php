@@ -18,13 +18,6 @@ final class SystemSchemas
         ]);
     }
 
-    public static function releaseNotes(): Schema
-    {
-        return Z::object([
-            'version' => Z::string()->max(20)->optional()->nullable(),
-        ]);
-    }
-
     public static function saveReleaseNotes(): Schema
     {
         return Z::object([

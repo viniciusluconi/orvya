@@ -20,7 +20,7 @@ REVOKE ALL ON "ReconciliationRun", "ReconciliationItem", "PlatformMetricSnapshot
 REVOKE ALL ON "Session", "PushDevice", "PasswordResetToken", "LoginChallenge", "PendingSignup", "PhoneVerification", "SmsMessage", "UserPreference", "Subscription", "PlatformInvoice", "OutboundMessage", "GlobalSetting", "FeatureFlag", "InstallationState", "_prisma_migrations" FROM orvya_app;
 REVOKE ALL ON "PlatformNews", "PlatformNotice", "PlatformNoticeDismissal" FROM orvya_app;
 -- Atendimento da plataforma (Super Admin › Atendimento) e WhatsApp: conversas, contatos e modelos, sem dados de escritório.
-REVOKE ALL ON "SupportContact", "SupportConversation", "SupportMessage", "WhatsAppTemplate", "SupportVerification", "SupportAction", "SupportAiCall", "SupportConsent", "SupportOutreach" FROM orvya_app;
+REVOKE ALL ON "SupportContact", "SupportConversation", "SupportMessage", "WhatsAppTemplate", "SupportConsent", "SupportOutreach" FROM orvya_app;
 -- Cupons são geridos pela plataforma; o pool de runtime do escritório não tem acesso.
 REVOKE ALL ON "Coupon", "CouponRedemption" FROM orvya_app;
 -- Auditoria dentro de tx() deve ser atômica com a operação. Runtime pode apenas
@@ -452,10 +452,6 @@ BEGIN
     ('DebtCalculation', 'contactId', 'Contact', 'id', false, false),
     ('RgpsCalculation', 'matterId', 'Matter', 'id', false, false),
     ('RgpsCalculation', 'contactId', 'Contact', 'id', false, false),
-    ('AiAnalysis', 'publicationId', 'Publication', 'id', false, false),
-    ('AiAnalysis', 'matterId', 'Matter', 'id', false, false),
-    ('AiAnalysis', 'movementId', 'Movement', 'id', false, false),
-    ('AiAnalysis', 'documentId', 'Document', 'id', false, false),
     ('StakeholderRole', 'oppositeId', 'StakeholderRole', 'id', true, false)
   ) AS refs(source, field, target, target_key, allow_global, is_array)
   LOOP
@@ -591,22 +587,6 @@ ALTER TABLE "RgpsCalculation" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "RgpsCalculation" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "RgpsCalculation";
 CREATE POLICY tenant_isolation ON "RgpsCalculation" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
-
--- Análise com IA dos escritórios (publicações, processos, andamentos e documentos); o job grava no contexto do escritório.
-ALTER TABLE "AiAnalysis" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "AiAnalysis" FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS tenant_isolation ON "AiAnalysis";
-CREATE POLICY tenant_isolation ON "AiAnalysis" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
--- Créditos da análise com IA: lotes (franquia, avaliação, pacote, concessão) e extrato, que o runtime só acrescenta.
-ALTER TABLE "AiCreditBucket" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "AiCreditBucket" FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS tenant_isolation ON "AiCreditBucket";
-CREATE POLICY tenant_isolation ON "AiCreditBucket" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
-ALTER TABLE "AiCreditMovement" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "AiCreditMovement" FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS tenant_isolation ON "AiCreditMovement";
-CREATE POLICY tenant_isolation ON "AiCreditMovement" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
-REVOKE UPDATE, DELETE ON "AiCreditMovement" FROM orvya_app;
 
 -- Integração ODSign: conexão da conta (segredos cifrados) e espelho dos envelopes, por escritório.
 ALTER TABLE "OdsignConnection" ENABLE ROW LEVEL SECURITY;

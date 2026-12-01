@@ -48,7 +48,6 @@ export interface SystemPanelData {
   releases: Release[];
   active: Release | null;
   releaseNotes: ReleaseNotesDraft | null;
-  ai: { usable: boolean; model: string };
   executor: { available: boolean };
   github: { enabled: boolean; configured: boolean };
 }

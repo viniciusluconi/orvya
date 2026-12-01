@@ -121,7 +121,7 @@ class PlatformAdminController extends Controller
     #[RequirePlatform('platform.write')]
     public function googleEnabled()
     {
-        return $this->cfg->setGoogleEnabled($this->body(\App\Modules\Reviews\Schemas::enabled())['enabled']);
+        return $this->cfg->setGoogleEnabled($this->body(\App\Modules\Repository\Schemas::enabled())['enabled']);
     }
 
     #[RequirePlatform('platform.billing.write')]

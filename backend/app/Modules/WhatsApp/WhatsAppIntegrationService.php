@@ -14,7 +14,7 @@ use Throwable;
 /**
  * Super Admin › Atendimento › WhatsApp: conexão com a Cloud API da Meta (token permanente de
  * usuário do sistema, WABA, número, app e segredo do app, token de verificação gerado pelo Orvya e versão da Graph API),
- * no padrão das integrações Anthropic e SMS+ (GlobalSetting, `*Enc` e `*Last4`, `.env` valendo mais), e o painel do
+ * no padrão das outras integrações da plataforma (GlobalSetting, `*Enc` e `*Last4`, `.env` valendo mais), e o painel do
  * WhatsApp (Visão geral: primeiros passos, números, conta e webhook).
  */
 class WhatsAppIntegrationService
