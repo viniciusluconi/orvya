@@ -494,7 +494,7 @@ class OverviewService
         $destinations = [
             'whatsapp' => '/superadmin/support/whatsapp',
             'ads-conversions' => '/superadmin/acquisition/conversions',
-            'github' => '/superadmin/reviews?tab=repository',
+            'github' => '/superadmin/repository',
         ];
 
         return array_map(static fn ($i) => [

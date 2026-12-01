@@ -54,8 +54,10 @@ perguntas sobre IA (também do JSON-LD), a linha da tabela de planos (também no
 novo), a escolha "Publicações com IA" do tour, o sitemap, o feed e o índice da busca da central. Também saíram o chat
 (widget de atendimento) de todas as páginas e a faixa "Orvya para iPhone / Abrir app" acima do cabeçalho. O IndexNow
 foi avisado (chave nova em `/<chave>.txt`). Essas mudanças foram feitas no build publicado na Hostinger, que não tem o
-fonte: ao gerar um build novo a partir do código do site, repita-as lá. Ficaram a Política de Privacidade e o aviso de
-cookies, que ainda citam o chat e a IA (texto legal, com o dono).
+fonte: ao gerar um build novo a partir do código do site, repita-as lá. Os textos legais também saíram do chat e da IA no mesmo dia, a pedido
+do dono: na Privacidade, o telefone informado no chat, o parágrafo do processamento por IA e o vínculo "pelo acesso
+no aplicativo" (o chat do app saiu); no aviso de cookies de todas as páginas, a sessão do chat (agora "Guardam suas
+preferências de privacidade e o funcionamento básico do site.").
 
 As funções dos cartões e da tabela de Planos do site são uma cópia de
 `frontend/packages/shared/src/planFunctions.ts` (a lista de Super Admin › Planos › Funções); a marcação de cada plano

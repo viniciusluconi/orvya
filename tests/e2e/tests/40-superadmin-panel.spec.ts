@@ -152,7 +152,7 @@ test('planos, cobranças, funcionalidades, repositório e integrações com dado
 
   await page.goto('/superadmin/features');
   await expect(page.getByRole('heading', { level: 1, name: 'Planos' })).toBeVisible();
-  await expect(page.getByText('Busca automática de processos')).toBeVisible();
+  await expect(page.getByText('Busca automática de processos').first()).toBeVisible();
   await expect(page.getByRole('switch', { name: /Busca automática de processos no plano/ }).first()).toBeVisible();
   // As revisões por IA saíram (01/12/2026): o endereço antigo leva ao Repositório, que ficou só com o Git.
   await page.goto('/superadmin/reviews?tab=history');

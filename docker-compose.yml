@@ -415,6 +415,7 @@ services:
       checks-postgres: { condition: service_healthy }
       checks-redis: { condition: service_healthy }
       checks-minio: { condition: service_healthy }
+      checks-mailpit: { condition: service_started }
       checks-engine: { condition: service_healthy }
     networks: [checks]
 

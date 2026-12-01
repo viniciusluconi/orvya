@@ -16,13 +16,21 @@ use Illuminate\Support\Facades\DB;
  * - Apaga as chaves `aiAnalysis`, `aiAnalysisOpenAi` e `aiCredits` de "FeatureFlag" e das funções dos planos, e os
  *   ajustes `aiAnalysis.settings` e `aiCredits.settings` de "GlobalSetting".
  *
- * As faturas da plataforma de tipo AI_CREDITS e o registro de auditoria ficam como estão (histórico).
+ * As faturas da plataforma de tipo AI_CREDITS e o registro de auditoria ficam como estão (histórico). Fatura de créditos
+ * ainda em aberto (PENDING ou OVERDUE) impede a migration: o código já não a trata como pacote e ela passaria a contar
+ * como fatura da assinatura (régua de cobrança, PAST_DUE). Cancele a cobrança no Asaas e no banco antes de publicar.
  */
 return new class extends Migration
 {
     public function up(): void
     {
         DB::connection('owner')->unprepared(<<<'SQL'
+            DO $$ BEGIN
+              IF EXISTS (SELECT 1 FROM "PlatformInvoice" WHERE "kind" = 'AI_CREDITS' AND "status" IN ('PENDING', 'OVERDUE')) THEN
+                RAISE EXCEPTION 'Há faturas de créditos da IA (AI_CREDITS) em aberto: cancele no Asaas e no banco antes de publicar.';
+              END IF;
+            END $$;
+
             DROP TRIGGER IF EXISTS "AiAnalysis_publicationId_tenant_restrict" ON "Publication";
             DROP TRIGGER IF EXISTS "AiAnalysis_matterId_tenant_restrict" ON "Matter";
             DROP TRIGGER IF EXISTS "AiAnalysis_movementId_tenant_restrict" ON "Movement";
