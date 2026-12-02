@@ -168,7 +168,8 @@ test('planos, cobranças, funcionalidades, repositório e integrações com dado
   await page.goto('/superadmin/integrations');
   await expect(page.getByRole('heading', { level: 1, name: 'Integrações' })).toBeVisible();
   for (const name of ['Asaas da plataforma', 'Cobranças dos escritórios', 'E-mail', 'Armazenamento', 'Login com Google', 'Buscas judiciais', 'Índices de cálculo']) {
-    await expect(page.getByRole('link', { name: new RegExp(`^${name}`) })).toBeVisible();
+    // Só os cartões da página: o menu lateral também tem o link "E-mail" (caixa da plataforma).
+    await expect(page.getByRole('main').getByRole('link', { name: new RegExp(`^${name}`) })).toBeVisible();
   }
   // A Anthropic e a OpenAI saíram com a remoção da IA.
   for (const name of ['Anthropic', 'OpenAI']) await expect(page.getByRole('link', { name: new RegExp(`^${name}`) })).toHaveCount(0);

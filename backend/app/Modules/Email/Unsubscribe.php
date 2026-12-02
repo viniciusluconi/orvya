@@ -3,8 +3,8 @@
 namespace App\Modules\Email;
 
 use App\Models\User;
-use App\Modules\Auth\AuthService;
 use App\Models\UserPreference;
+use App\Modules\Auth\AuthService;
 
 /**
  * Descadastro em um clique dos avisos por e-mail: o link do rodapé (e o cabeçalho `List-Unsubscribe` no envio por SMTP)

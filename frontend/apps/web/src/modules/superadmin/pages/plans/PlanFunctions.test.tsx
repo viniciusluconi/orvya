@@ -66,7 +66,8 @@ describe('funções do plano', () => {
     const routine = await screen.findByRole('list', { name: 'Funções por plano' });
     // Um cartão por função; dentro, à venda primeiro (na ordem do catálogo), internos por último.
     const workflows = within(routine).getByRole('article', { name: 'Workflows' });
-    const names = within(workflows).getAllByRole('listitem').map((item) => item.textContent);
+    // Só o nome do plano: o botão de cada linha tem o próprio rótulo escondido ("Workflows no plano …").
+    const names = within(workflows).getAllByRole('listitem').map((item) => item.querySelector('span')?.textContent);
     expect(names).toEqual(['Essencial', 'Profissional', 'Cortesia· Interno']);
     expect(isOn(switchOf('Workflows no plano Profissional', routine))).toBe(false);
     expect(isOn(switchOf('Workflows no plano Essencial', routine))).toBe(true);

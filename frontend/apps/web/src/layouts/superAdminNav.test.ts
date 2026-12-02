@@ -14,7 +14,7 @@ const combinations = PLATFORM_AREAS.reduce<PlatformArea[][]>((all, area) => [...
 
 describe('menu do Super Admin', () => {
   it('tem os destinos do painel, na ordem combinada', () => {
-    expect(ADMIN_NAV.map((entry) => entry.label)).toEqual(['Painel', 'Contas e usuários', 'Aquisição', 'Atendimento', 'Planos', 'Cobranças', 'Integrações', 'Repositório', 'Atividades', 'Configurações']);
+    expect(ADMIN_NAV.map((entry) => entry.label)).toEqual(['Painel', 'Contas e usuários', 'Aquisição', 'Atendimento', 'E-mail', 'Planos', 'Cobranças', 'Integrações', 'Repositório', 'Atividades', 'Configurações']);
     expect(new Set(ADMIN_NAV.map((entry) => entry.to)).size).toBe(ADMIN_NAV.length);
   });
 
@@ -23,9 +23,9 @@ describe('menu do Super Admin', () => {
   });
 
   it('mostra a cada área só as páginas dela', () => {
-    expect(labels(user(['CLIENTS']))).toEqual(['Painel', 'Contas e usuários', 'Aquisição', 'Atendimento', 'Equipe Superadmin']);
+    expect(labels(user(['CLIENTS']))).toEqual(['Painel', 'Contas e usuários', 'Aquisição', 'Atendimento', 'Configurações']);
     expect(labels(user(['BILLING']))).toEqual(['Painel', 'Planos', 'Cobranças']);
-    expect(labels(user(['PLATFORM']))).toEqual(['Painel', 'Aquisição', 'Atendimento', 'Integrações', 'Atividades', 'Configurações']);
+    expect(labels(user(['PLATFORM']))).toEqual(['Painel', 'Aquisição', 'Atendimento', 'E-mail', 'Integrações', 'Atividades', 'Configurações']);
     expect(labels(user(['OPERATIONS']))).toEqual(['Painel', 'Integrações', 'Repositório', 'Configurações']);
     expect(labels(user([]))).toEqual(['Painel']);
     expect(labels(full)).toEqual(ADMIN_NAV.map((entry) => entry.label));
@@ -36,7 +36,7 @@ describe('menu do Super Admin', () => {
   });
 
   it('o suporte vê as mesmas páginas das áreas liberadas, inclusive o Atendimento', () => {
-    expect(labels(user(['CLIENTS'], { platformRole: 'SUPPORT' }))).toEqual(['Painel', 'Contas e usuários', 'Aquisição', 'Atendimento', 'Equipe Superadmin']);
+    expect(labels(user(['CLIENTS'], { platformRole: 'SUPPORT' }))).toEqual(['Painel', 'Contas e usuários', 'Aquisição', 'Atendimento', 'Configurações']);
   });
 
   it('o Atendimento só aparece com a chave do servidor (o painel é servido antes de a API nova entrar no ar)', () => {
@@ -55,13 +55,14 @@ describe('menu do Super Admin', () => {
     expect(labels(full)).toContain('Repositório');
   });
 
-  it('libera Configurações e Integrações para Plataforma ou Operação', () => {
+  it('libera Integrações para Plataforma ou Operação, e Configurações também para Clientes (aba Equipe)', () => {
     for (const label of ['Configurações', 'Integrações']) {
       expect(canOpen(user(['PLATFORM']), item(label)), label).toBe(true);
       expect(canOpen(user(['OPERATIONS']), item(label)), label).toBe(true);
-      expect(canOpen(user(['CLIENTS']), item(label)), label).toBe(false);
       expect(canOpen(user(['BILLING']), item(label)), label).toBe(false);
     }
+    expect(canOpen(user(['CLIENTS']), item('Integrações'))).toBe(false);
+    expect(canOpen(user(['CLIENTS']), item('Configurações'))).toBe(true);
   });
 
   it('o menu nunca oferece uma página que a guarda de rota recusaria', () => {

@@ -11,11 +11,11 @@ use PHPUnit\Framework\TestCase;
  */
 class SchemasPrismaTest extends TestCase
 {
-    /** Models que o engine não lê: a integração com o ODSign, o atendimento pelo WhatsApp e os aparelhos do push. */
+    /** Models que o engine não lê: a integração com o ODSign, o atendimento pelo WhatsApp, os aparelhos do push e o e-mail. */
     private const ENGINE_OMITS = [
         'OdsignConnection', 'OdsignOauthAttempt', 'OdsignEnvelope',
         'SupportConsent', 'SupportContact', 'SupportConversation', 'SupportMessage',
-        'SupportOutreach', 'WhatsAppTemplate', 'PushDevice',
+        'SupportOutreach', 'WhatsAppTemplate', 'PushDevice', 'EmailSuppression', 'EmailInbound',
     ];
 
     /** @return array<string, list<string>> linhas de cada model e enum, sem comentários e com os espaços normalizados */

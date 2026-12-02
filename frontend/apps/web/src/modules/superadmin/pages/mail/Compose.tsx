@@ -44,7 +44,7 @@ export function Compose({ seed, address, onClose }: { seed: ComposeSeed; address
   const quote = useMemo(() => {
     if (!src || seed.mode === 'forward') return '';
     const body = src.html.trim() ? src.html : `<p>${escapeHtml(src.text).replace(/\n/g, '<br>')}</p>`;
-    return `<p style="margin:24px 0 8px;color:#747474">Em ${escapeHtml(dateTime(src.date))}, ${escapeHtml(who(src.from))} &lt;${escapeHtml(src.from?.address ?? '')}&gt; escreveu:</p><blockquote style="margin:0;padding:0 0 0 12px;border-left:3px solid #d9d9d9;color:#555">${body}</blockquote>`;
+    return `<p style="margin:24px 0 8px;color:#747474">Em ${escapeHtml(dateTime(src.date))}, ${escapeHtml(who(src.from))} &lt;${escapeHtml(src.from?.address ?? '')}&gt; escreveu:</p><blockquote style="margin:0;padding:0 0 0 12px;border-left:3px solid #d9d9d9;color:#555">${body}</blockquote>`; // lint-allow-hex: HTML do e-mail, sem as variáveis do app
   }, [src, seed.mode]);
 
   const applyTemplate = (id: string) => {

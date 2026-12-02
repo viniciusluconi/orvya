@@ -15,6 +15,7 @@
   "settings": {
     "app.general":{"value":{"platformName":"Orvya","appUrl":"https://app.example.test","supportEmail":"suporte@example.test","helpCenterUrl":"https://example.test/ajuda","timezone":"America/Sao_Paulo"},"source":"db","updatedAt":null,"updatedBy":null},
     "signup":{"value":{"enabled":true,"trialPlanCode":"ESSENCIAL"},"source":"db","updatedAt":null,"updatedBy":null},
+    "public.tools":{"value":{"oabPreviewEnabled":false,"oabPreviewDailyCap":200},"source":"db","updatedAt":null,"updatedBy":null},
     "support.links":{"value":{"helpCenter":"https://example.test/ajuda","suggestions":"https://example.test/ideias","videos":[]},"source":"db","updatedAt":null,"updatedBy":null},
     "billing.general":{"value":{"fine":2,"interest":1,"sendInvoiceEmails":true},"source":"db","updatedAt":null,"updatedBy":null},
     "billing.dunning":{"value":{"enabled":true,"suspendAfterDays":15,"cancelAfterDays":60},"source":"db","updatedAt":null,"updatedBy":null},

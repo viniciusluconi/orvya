@@ -75,7 +75,8 @@ describe('configurações do Super Admin', () => {
     for (const [old, tab] of [['identity', 'Comunicação'], ['general', 'Cadastro'], ['signup', 'Cadastro'], ['server', 'Cadastro']]) {
       cleanup();
       renderPage(`/superadmin/settings?tab=${old}`);
-      await screen.findByRole('tablist', { name: 'Seções de configuração' });
+      // A aba aparece quando as seções chegam da API (antes, só Comunicação e Equipe).
+      await screen.findByRole('tab', { name: tab });
       expect(selected(tab), old).toBe('true');
     }
   });

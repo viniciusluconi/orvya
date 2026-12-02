@@ -44,8 +44,6 @@ final class Suppressions
 
     /**
      * Registra a devolução de `$email`. `$status` é o código do relatório de entrega (5.1.1, 4.2.2…).
-     *
-     * @return EmailSuppression
      */
     public static function recordBounce(string $email, string $status, string $detail): EmailSuppression
     {
