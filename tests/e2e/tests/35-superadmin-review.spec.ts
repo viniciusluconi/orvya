@@ -7,7 +7,8 @@ const run = uid();
 let tenantId: string, subscriptionId: string, planId: string, planCode: string, commercialId: string;
 
 // O Atendimento entra com `features.support` do servidor (versão com o módulo de suporte pelo WhatsApp).
-const MENU = ['Painel', 'Contas e usuários', 'Atendimento', 'Planos', 'Cobranças', 'Integrações', 'Repositório', 'Equipe Superadmin', 'Atividades', 'Configurações'];
+// Desde 01/12/2026 a Equipe Superadmin é uma aba de Configurações e Atividades é um ícone no cabeçalho (`headerOnly`).
+const MENU = ['Painel', 'Contas e usuários', 'Aquisição', 'Atendimento', 'E-mail', 'Planos', 'Cobranças', 'Integrações', 'Repositório', 'Configurações'];
 
 test.beforeAll(async ({ browser }) => {
   const session = await as(browser, U.sa, PW, { fresh: true });
@@ -31,7 +32,7 @@ test.afterAll(async () => {
   await context?.close();
 });
 
-test('onze destinos no menu, numa lista única, sem o grupo recolhido de operação técnica', async () => {
+test('dez destinos no menu, numa lista única, sem o grupo recolhido de operação técnica', async () => {
   await page.goto('/superadmin');
   await expect(page.getByRole('heading', { level: 1, name: 'Painel' })).toBeVisible();
   const nav = page.getByRole('navigation', { name: 'Menu do Super Admin' });

@@ -7,7 +7,8 @@ import { applyFilter, as, deleteTenant, pageTab, PW, U, uid } from './30-helpers
 test.describe.configure({ mode: 'serial' });
 
 // O Atendimento entra com `features.support` do servidor (versão com o módulo de suporte pelo WhatsApp).
-const MENU = ['Painel', 'Contas e usuários', 'Atendimento', 'Planos', 'Cobranças', 'Integrações', 'Repositório', 'Equipe Superadmin', 'Atividades', 'Configurações'];
+// Desde 01/12/2026 a Equipe Superadmin é uma aba de Configurações e Atividades é um ícone no cabeçalho (`headerOnly`).
+const MENU = ['Painel', 'Contas e usuários', 'Aquisição', 'Atendimento', 'E-mail', 'Planos', 'Cobranças', 'Integrações', 'Repositório', 'Configurações'];
 
 let sa: Awaited<ReturnType<typeof as>>;
 let T: { id: string; name: string };
@@ -45,7 +46,10 @@ test('menu lateral com as áreas, cabeçalho e painel sem itens removidos', asyn
   const page = sa.page;
   await page.goto('/superadmin');
   await expect(page.getByRole('heading', { level: 1, name: 'Painel' })).toBeVisible();
-  for (const item of MENU) await expect(page.getByRole('link', { name: item, exact: true }).first()).toBeVisible();
+  const nav = page.getByRole('navigation', { name: 'Menu do Super Admin' });
+  for (const item of MENU) await expect(nav.getByRole('link', { name: item, exact: true })).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Equipe Superadmin', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Atividades', exact: true })).toBeVisible();
   // Botão da pessoa no cabeçalho (o mesmo do aplicativo): nome acessível vindo do conteúdo, sem aria-label (WCAG 2.5.3).
   // Desde 26/11/2026 o botão mostra o nome, sem a foto: localizado pela marca do próprio componente (ShellProfileButton).
   const profile = page.getByRole('banner').locator('button[data-profile-button][aria-haspopup="menu"]');
