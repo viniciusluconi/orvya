@@ -12,8 +12,15 @@ describe('suspensão do JUS.BR', () => {
     expect(blockingRefusal(stale, now)).toBeNull();
   });
 
-  it('recusas do login continuam bloqueando até salvar ou testar no painel', () => {
-    for (const code of ['LOGIN_REFUSED', 'CERTIFICATE_REFUSED', 'TOTP_REQUIRED', 'ACTION_REQUIRED'] as const) {
+  it('o certificado recusado volta a ser tentado sozinho depois do prazo', () => {
+    const recent = { code: 'CERTIFICATE_REFUSED' as const, at: now - JUSBR_TIMING.certificateRetryMs + 1 };
+    const stale = { code: 'CERTIFICATE_REFUSED' as const, at: now - JUSBR_TIMING.certificateRetryMs };
+    expect(blockingRefusal(recent, now)).toEqual(recent);
+    expect(blockingRefusal(stale, now)).toBeNull();
+  });
+
+  it('senha, segundo fator e ação na conta continuam bloqueando até salvar ou testar no painel', () => {
+    for (const code of ['LOGIN_REFUSED', 'TOTP_REQUIRED', 'ACTION_REQUIRED'] as const) {
       const refused = { code, at: now - 7 * 24 * 60 * 60_000 };
       expect(blockingRefusal(refused, now)).toEqual(refused);
     }
