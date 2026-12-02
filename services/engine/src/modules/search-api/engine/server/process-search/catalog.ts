@@ -25,7 +25,7 @@ import {
  * Modalidades da Consulta processual montadas dos conectores próprios (`courts.ts`): uma por
  * conector e instância que ele lê (perfil principal, `alternatives` e `appellate`; turma recursal só
  * com perfil próprio), mais as nacionais: o JUS.BR pelo número, o STF por classe e número e o lote
- * por OAB pelo Comunica/DJEN. Só número CNJ nos tribunais (os conectores consultam pelo número),
+ * por OAB pelo JUS.BR e pelo Comunica/DJEN. Só número CNJ nos tribunais (os conectores consultam pelo número),
  * nenhum campo de credencial. A disponibilidade de cada uma é calculada à parte
  * (`availability.ts`). Alcançado pelo worker: só imports relativos.
  */
@@ -211,7 +211,7 @@ function nationalModalities(): ModalityDefinition[] {
       source: "OAB",
       court: null,
       grade: null,
-      systems: ["Comunica (DJEN)"],
+      systems: ["JUS.BR", "Comunica (DJEN)"],
       fields: [
         {
           name: "numero",
@@ -237,7 +237,7 @@ function nationalModalities(): ModalityDefinition[] {
         {
           code: "OAB_DJEN",
           tone: "info",
-          text: "Encontra os processos com publicações dessa OAB no Diário de Justiça Eletrônico Nacional. O tribunal e o JUS.BR completam só os dados que faltarem.",
+          text: "Procura os processos dessa OAB no JUS.BR e nas publicações do Diário de Justiça Eletrônico Nacional ao mesmo tempo; os primeiros aparecem em segundos. As partes que faltarem são completadas pelo JUS.BR, pelo DJEN e pelo tribunal. Processos sem andamento nem publicação há mais de dois anos aparecem marcados e ficam fora da importação automática.",
         },
         sealed,
       ],

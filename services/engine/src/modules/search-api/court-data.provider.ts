@@ -1,5 +1,5 @@
 import { modalityById } from './engine/server/process-search/catalog';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { formatMatterTitle, onlyDigits } from '@orvya/shared';
 import { fromZonedTime, formatInTimeZone } from 'date-fns-tz';
 import { Ctx } from '../../core/context';
@@ -34,6 +34,7 @@ import { DjenError, forEachCommunicationPage, type DjenCommunication } from './e
 import type { Priority } from './engine/server/cnj/rate-limiter';
 import { APP_TIMEZONE, nextDayStart, todayKey } from './engine/lib/dates';
 import { normalizeDegree, type DegreeCode } from './engine/lib/cnj';
+import { logServerFailure } from './engine/server/securityLog';
 import type { LookupRow } from './engine/lib/jusbr';
 
 const instance = (grade?: string | null): CourtLawsuit['instance'] =>
@@ -71,12 +72,14 @@ function collectCommunication(found: Map<string, CourtLawsuit>, p: DjenCommunica
     return pole ? [{ name: recipient.nome, role: POLE_ROLE[pole], pole }] : [];
   });
   const current = found.get(p.processNumber);
+  const day = /^\d{4}-\d{2}-\d{2}/.test(p.availableAt ?? '') ? p.availableAt.slice(0, 10) : null;
   if (current) {
     current.parties = mergeCourtParties(current.parties, parties);
     current.title = lawsuitTitle(current.parties, p.processNumberMasked);
     current.actionType ||= p.className ?? '';
     current.courtBranch ||= p.organ;
     current.courtCode ||= p.court || null;
+    current.lastPublicationAt = latestDay(current.lastPublicationAt, day);
     return;
   }
   const merged = mergeCourtParties(parties);
@@ -93,13 +96,61 @@ function collectCommunication(found: Map<string, CourtLawsuit>, p: DjenCommunica
     distributedAt: '',
     parties: merged,
     provenance: { source: 'DJEN', collectedAt: new Date().toISOString(), complete: false },
+    lastPublicationAt: day,
   });
 }
 
+/** A mais recente entre datas AAAA-MM-DD (as vazias não contam). */
+function latestDay(...days: (string | null | undefined)[]): string | null {
+  return days.filter((day): day is string => !!day).sort().at(-1) ?? null;
+}
+
+/** Data anterior a `STALE_AFTER_DAYS` dias atrás (vazia não conta). */
+function olderThanStale(day: string | null | undefined): boolean {
+  if (!day) return false;
+  const limit = new Date(Date.now() - STALE_AFTER_DAYS * 86_400_000).toISOString().slice(0, 10);
+  return day < limit;
+}
+
+/**
+ * Acervo antigo, fora da importação automática: último andamento (JUS.BR ou tribunal) há mais de
+ * `STALE_AFTER_DAYS` e nenhuma publicação no DJEN nesse período. Só a publicação não basta: a data dela
+ * não é a do último andamento (em 02/12/2026, 754 processos ativos tinham a última publicação em 2024).
+ */
+function staleLawsuit(lastMovementAt: string | null, lastPublicationAt: string | null): boolean {
+  return olderThanStale(lastMovementAt) && !(lastPublicationAt && !olderThanStale(lastPublicationAt));
+}
+
+/** Sigla do tribunal comparável entre fontes ("TRT-9", "TRT9" e "trt9" são o mesmo). */
+const courtKey = (code: string | null | undefined) => (code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+/** A busca foi pausada ou removida: interrompe tudo, sem tratar como falha de fonte. */
+const isStop = (error: unknown) => error instanceof AppError && error.code === 'SEARCH_STOPPED';
+
 /** Campos da capa que as demais fontes completam quando a Comunica não os traz. */
 const COVER_FIELDS = ['courtCode', 'actionType', 'courtBranch', 'courtForum', 'subject', 'claimValue', 'distributedAt'] as const;
-/** Processos da busca em lote sem dois polos na Comunica completados nas demais fontes ativas, por busca. */
+/** Processos da busca em lote completados pelo conector do tribunal (a fonte mais lenta), por busca. */
 const COMPLEMENT_LIMIT = 200;
+/** Páginas da lista do JUS.BR por OAB (100 processos cada): até 10.000 processos por busca. */
+const JUSBR_OAB_MAX_PAGES = 100;
+/**
+ * Prazos da busca por OAB, contados do início: a leitura do DJEN para em `OAB_DISCOVERY_BUDGET_MS`
+ * e o complemento das partes em `OAB_COMPLEMENT_BUDGET_MS`, para a busca terminar antes da espera
+ * do Laravel (3.300 s) com o que foi achado. Antes, um advogado com milhares de processos passava
+ * do prazo e a busca inteira era marcada como interrompida. A releitura semanal usa prazos curtos.
+ */
+const OAB_DISCOVERY_BUDGET_MS = 47 * 60_000;
+const OAB_COMPLEMENT_BUDGET_MS = 51 * 60_000;
+const OAB_RERUN_DISCOVERY_BUDGET_MS = 20 * 60_000;
+const OAB_RERUN_COMPLEMENT_BUDGET_MS = 25 * 60_000;
+/** Capas completadas pelo DataJud no fim da busca por OAB, no máximo (5 lotes por tribunal). */
+const DATAJUD_RESIDUAL_LIMIT = 500;
+/** Processo sem andamento conhecido há mais de dois anos fica marcado (`stale`). */
+const STALE_AFTER_DAYS = 730;
+/** Recusas do JUS.BR que valem só para o processo consultado (as demais desligam a fonte na busca). */
+const JUSBR_PROCESS_CODES = new Set(['REFUSED', 'NOT_FOUND', 'INVALID']);
+/** Fim da leitura do DJEN pelo prazo (não é falha da fonte). */
+class DiscoveryDeadline extends Error {}
 /** Falhas que valem para toda a busca: não adianta tentar a fonte de novo nos processos seguintes. */
 const SOURCE_EXHAUSTED = new Set(['SEARCH_NOT_CONFIGURED', 'JUSBR_QUOTA']);
 /**
@@ -123,6 +174,7 @@ function courtCapacityError(error: PublicCourtError) {
 @Injectable()
 export class RealCourtDataProvider implements CourtDataProvider {
   readonly name = 'tribunais-cnj';
+  private readonly log = new Logger('OabSearch');
   constructor(
     private readonly prisma: PrismaService,
     private readonly runtime: SearchApiService,
@@ -176,6 +228,7 @@ export class RealCourtDataProvider implements CourtDataProvider {
         source: p.court,
         provisional: false,
       })),
+      lastMovementAt: latestDay(...p.movements.map((m) => (/^\d{4}-\d{2}-\d{2}/.test(m.at) ? m.at.slice(0, 10) : null))),
     };
   }
   private mapJusbr(row: LookupRow): CourtLawsuit {
@@ -195,6 +248,7 @@ export class RealCourtDataProvider implements CourtDataProvider {
       distributedAt: (row.distributedAt ?? row.filedAt)?.slice(0, 10) ?? '',
       parties,
       provenance: { source: 'JUSBR', collectedAt: new Date().toISOString(), complete: false },
+      lastMovementAt: row.lastMovementAt?.slice(0, 10) ?? null,
     };
   }
   /**
@@ -456,6 +510,23 @@ export class RealCourtDataProvider implements CourtDataProvider {
     await this.datajudResidual([found], background ? 'LOW' : 'HIGH');
     return found;
   }
+  /**
+   * Busca por OAB (método híbrido, testado em 02/12/2026 com três escritórios):
+   * 1. Descoberta em paralelo: a lista do JUS.BR por OAB (100 processos por consulta, com capa e partes
+   *    completas) e todas as publicações do advogado na Comunica CNJ (DJEN). Cada processo sai assim que
+   *    tem dois polos; os do JUS.BR chegam em segundos. As fontes se completam: o JUS.BR não tem o acervo
+   *    antigo do Projudi (TJPR) e o DJEN só vê processos com publicações recentes (em SP, o JUS.BR trouxe
+   *    2.558 processos e o DJEN 549).
+   * 2. Complemento dos que seguem sem dois polos, nesta ordem (acertos nas amostras): JUS.BR por número
+   *    (24 de 36), todas as publicações do processo no DJEN (10 de 36) e, por último, o conector do
+   *    tribunal (4 de 36, o mais lento). Cada fonte esgotada (cota, suspensão, pausa) sai do restante.
+   * 3. DataJud só para as capas que ficaram incompletas, com teto e se ainda houver tempo.
+   * Prazos (`OAB_*_BUDGET_MS`) garantem que a busca termine com o que achou. Processos sem andamento
+   * (JUS.BR ou tribunal) nem publicação há mais de dois anos saem marcados (`stale`), fora da
+   * importação automática.
+   * Na releitura semanal (`since`), o JUS.BR entra com a cota das rotinas e só traz processos com
+   * andamento a partir de `since`.
+   */
   async searchByOab(
     oabNumber: string,
     uf: string,
@@ -464,75 +535,258 @@ export class RealCourtDataProvider implements CourtDataProvider {
     options?: CourtSearchOptions,
   ): Promise<CourtLawsuit[]> {
     await options?.assertActive?.();
-    const found = new Map<string, CourtLawsuit>();
-    const published = new Set<string>();
-    const publish = async (candidates: CourtLawsuit[]) => {
-      await options?.assertActive?.();
-      const ready = candidates.filter((item) => hasRegistrablePoles(item.parties) && !published.has(item.cnjNumber));
-      if (!ready.length || !options?.onResults) return;
-      await options.onResults(ready);
-      ready.forEach((item) => published.add(item.cnjNumber));
+    const started = Date.now();
+    const rerun = !!since;
+    const discoveryDeadline = started + (rerun ? OAB_RERUN_DISCOVERY_BUDGET_MS : OAB_DISCOVERY_BUDGET_MS);
+    const complementDeadline = started + (rerun ? OAB_RERUN_COMPLEMENT_BUDGET_MS : OAB_COMPLEMENT_BUDGET_MS);
+    const jusbrKind = rerun ? 'MONITORING' : 'LOOKUP';
+    const djen = new Map<string, CourtLawsuit>();
+    const jusbr = new Map<string, CourtLawsuit>();
+    const extra = new Map<string, CourtLawsuit>();
+    const view = (digits: string): CourtLawsuit | null => {
+      const fromJusbr = jusbr.get(digits);
+      const fromDjen = djen.get(digits);
+      const more = extra.get(digits);
+      const base = this.mergeDiscovery(fromJusbr, fromDjen);
+      const merged = base && more ? this.mergeLawsuits(base, more) : (base ?? more ?? null);
+      if (!merged) return null;
+      const last = latestDay(fromJusbr?.lastMovementAt, more?.lastMovementAt);
+      const publication = latestDay(fromDjen?.lastPublicationAt, more?.lastPublicationAt);
+      return { ...merged, lastMovementAt: last, lastPublicationAt: publication, stale: staleLawsuit(last, publication) };
     };
-    // Roda no worker (busca em lote e rotina semanal): espera as pausas do limitador em vez de
-    // falhar. Os avisos vão para o card do DJEN; a leitura incompleta falha no fim (DjenError).
-    // Antes, qualquer aviso (inclusive o do teto, que agora divide o período) encerrava a busca.
-    try {
-      await forEachCommunicationPage(
-        {
-          numeroOab: oabNumber.toUpperCase().replace(/\s/g, ''),
-          ufOab: uf,
-          ...(courtCode ? { siglaTribunal: courtCode } : {}),
-          ...(since ? { dataDisponibilizacaoInicio: formatInTimeZone(since, APP_TIMEZONE, 'yyyy-MM-dd') } : {}),
-          dataDisponibilizacaoFim: todayKey(APP_TIMEZONE),
+    const ready = (digits: string) => {
+      const lawsuit = view(digits);
+      return !!lawsuit && hasRegistrablePoles(lawsuit.parties);
+    };
+    // Cada processo sai quando tem dois polos e de novo quando uma fonte acrescenta algo (o Laravel
+    // mescla pelo número): a versão mais completa sempre substitui a anterior.
+    const published = new Map<string, string>();
+    const publish = async (list: Iterable<string>) => {
+      await options?.assertActive?.();
+      const out: CourtLawsuit[] = [];
+      const keys: Array<[string, string]> = [];
+      for (const digits of new Set(list)) {
+        const lawsuit = view(digits);
+        if (!lawsuit || !hasRegistrablePoles(lawsuit.parties)) continue;
+        const key = JSON.stringify([
+          lawsuit.parties.length, lawsuit.actionType, lawsuit.subject, lawsuit.claimValue, lawsuit.distributedAt,
+          lawsuit.courtBranch, lawsuit.instance, lawsuit.lastMovementAt, lawsuit.lastPublicationAt, lawsuit.provenance?.source, !!lawsuit.movements,
+        ]);
+        if (published.get(digits) === key) continue;
+        out.push(lawsuit);
+        keys.push([digits, key]);
+      }
+      if (!out.length || !options?.onResults) return;
+      await options.onResults(out);
+      for (const [digits, key] of keys) published.set(digits, key);
+    };
+
+    // ---------- 1. Descoberta: JUS.BR e DJEN ao mesmo tempo ----------
+    let jusbrUsable = true;
+    let jusbrPages = 0;
+    const jusbrTask = (async () => {
+      const cfg = await getJusbrConfig();
+      if (!cfg.enabled || !cfg.account) {
+        jusbrUsable = false;
+        return;
+      }
+      const oab = `${uf}${oabNumber}`.toUpperCase().replace(/[^0-9A-Z]/g, '');
+      const sinceDay = since ? formatInTimeZone(since, APP_TIMEZONE, 'yyyy-MM-dd') : null;
+      const wanted = courtCode ? courtKey(courtCode) : null;
+      let cursor: string | null = null;
+      for (let page = 0; page < JUSBR_OAB_MAX_PAGES && Date.now() < discoveryDeadline; page++) {
+        await options?.assertActive?.();
+        const result = await this.jusbr(
+          () => searchProcesses({ type: 'OAB', value: oab, cursor }, { publicOnly: true, exhaustive: true }),
+          jusbrKind,
+        );
+        jusbrPages++;
+        const fresh: string[] = [];
+        for (const row of result.rows) {
+          if (wanted && courtKey(row.court.acronym) !== wanted) continue;
+          const lawsuit = this.mapJusbr(row);
+          if (sinceDay && (lawsuit.lastMovementAt ?? '') < sinceDay) continue;
+          jusbr.set(row.digits, lawsuit);
+          fresh.push(row.digits);
+        }
+        await publish(fresh);
+        cursor = result.cursor;
+        if (!cursor || !result.pagination?.rawCount) break;
+      }
+    })().catch((error) => {
+      if (isStop(error)) throw error;
+      // Fonte complementar: a falha do JUS.BR (cota, suspensão, indisponibilidade) não derruba a busca,
+      // que segue com o DJEN; ele também sai do complemento desta busca.
+      jusbrUsable = false;
+      logServerFailure('search/oab:jusbr-listing', error);
+    });
+    let djenStopped = false;
+    const djenTask = forEachCommunicationPage(
+      {
+        numeroOab: oabNumber.toUpperCase().replace(/\s/g, ''),
+        ufOab: uf,
+        ...(courtCode ? { siglaTribunal: courtCode } : {}),
+        ...(since ? { dataDisponibilizacaoInicio: formatInTimeZone(since, APP_TIMEZONE, 'yyyy-MM-dd') } : {}),
+        dataDisponibilizacaoFim: todayKey(APP_TIMEZONE),
+      },
+      // Roda no worker: espera as pausas do limitador em vez de falhar. Os avisos vão para o card do
+      // DJEN; a leitura incompleta falha no fim (DjenError).
+      {
+        priority: 'HIGH',
+        waitPause: true,
+        beforeRequest: async () => {
+          await options?.assertActive?.();
+          if (Date.now() >= discoveryDeadline) throw new DiscoveryDeadline();
         },
-        { priority: 'HIGH', waitPause: true, beforeRequest: options?.assertActive },
-        async (items) => {
-          for (const p of items) collectCommunication(found, p);
-          await publish([...new Set(items.map((p) => p.processNumber))].flatMap((digits) => found.has(digits) ? [found.get(digits)!] : []));
-        },
-      );
-    } catch (error) {
+      },
+      async (items) => {
+        for (const p of items) collectCommunication(djen, p);
+        await publish(items.map((p) => p.processNumber));
+      },
+    ).catch((error) => {
+      // Prazo da descoberta: segue com o que foi lido (um advogado com dezenas de milhares de
+      // publicações não cabe numa busca; a releitura semanal continua a partir daqui).
+      if (error instanceof DiscoveryDeadline) {
+        djenStopped = true;
+        return;
+      }
+      throw error;
+    });
+    const [djenOutcome, jusbrOutcome] = await Promise.allSettled([djenTask, jusbrTask]);
+    if (jusbrOutcome.status === 'rejected') throw jusbrOutcome.reason;
+    if (djenOutcome.status === 'rejected') {
+      const error = djenOutcome.reason;
       if (!(error instanceof DjenError)) throw error;
       if (['PAUSED', 'BUSY', 'CIRCUIT_OPEN'].includes(error.code)) throw Errors.rateLimited(error.message);
       throw Errors.upstream(error.message, { code: `DJEN_${error.code}` });
     }
-    // Processo encontrado = ao menos dois polos (ativo e passivo, ou um deles e o terceiro interessado).
-    // Quem não chega lá pelas intimações do advogado é relido em todas as publicações do processo e, se
-    // ainda faltar, nas demais fontes ativas da API Buscas (tribunal e JUS.BR).
+
+    // ---------- 2. Complemento dos processos sem dois polos ----------
+    const addExtra = (digits: string, lawsuit: CourtLawsuit | null) => {
+      if (!lawsuit) return;
+      const current = extra.get(digits);
+      extra.set(digits, current ? this.mergeLawsuits(current, lawsuit)! : lawsuit);
+    };
+    const residual = [...new Set([...jusbr.keys(), ...djen.keys()])].filter((digits) => !ready(digits));
+    let djenUsable = true;
+    let courtUsable = true;
+    let courtUsed = 0;
     let complemented = 0;
-    let sourcesAvailable = true;
-    for (const digits of [...found.keys()]) {
+    let left = 0;
+    for (const [index, digits] of residual.entries()) {
+      if (Date.now() >= complementDeadline) {
+        left = residual.length - index;
+        break;
+      }
       await options?.assertActive?.();
-      let lawsuit = found.get(digits)!;
-      if (hasRegistrablePoles(lawsuit.parties)) continue;
-      try {
-        const all = await this.djenByProcess(digits, true, options?.assertActive);
-        if (all) {
-          lawsuit.parties = mergeCourtParties(lawsuit.parties, all.parties);
-          lawsuit.title = lawsuitTitle(lawsuit.parties, lawsuit.title);
-          lawsuit.actionType ||= all.actionType;
-          lawsuit.courtBranch ||= all.courtBranch;
+      if (jusbrUsable) {
+        try {
+          const page = await this.jusbr(
+            () => searchProcesses({ type: 'NUMERO', value: digits, cursor: null }, { publicOnly: true }),
+            jusbrKind,
+          );
+          const row = page.rows.find((item) => item.digits === digits);
+          addExtra(digits, row ? this.mapJusbr(row) : null);
+        } catch (error) {
+          if (isStop(error)) throw error;
+          const code = error instanceof AppError ? String(error.details?.code ?? error.code) : '';
+          if (!JUSBR_PROCESS_CODES.has(code)) jusbrUsable = false;
         }
-      } catch (error) {
-        if (!(error instanceof DjenError)) throw error;
+        if (ready(digits)) {
+          complemented++;
+          await publish([digits]);
+          continue;
+        }
       }
-      if (hasRegistrablePoles(lawsuit.parties)) { await publish([lawsuit]); continue; }
-      if (!sourcesAvailable || complemented >= COMPLEMENT_LIMIT) continue;
-      complemented++;
-      try {
-        lawsuit = this.mergeLawsuits(lawsuit, await this.lookupSources(digits, lawsuit.courtCode, options?.assertActive))!;
-        found.set(digits, lawsuit);
-      } catch (error) {
-        if (error instanceof AppError && SOURCE_EXHAUSTED.has(error.code)) sourcesAvailable = false;
+      if (djenUsable) {
+        try {
+          // Sem esperar pausas do limitador: pausado, o DJEN sai do complemento e a fila segue.
+          addExtra(digits, await this.djenByProcess(digits, false, options?.assertActive));
+        } catch (error) {
+          if (isStop(error)) throw error;
+          if (!(error instanceof DjenError)) throw error;
+          if (['PAUSED', 'BUSY', 'CIRCUIT_OPEN'].includes(error.code)) djenUsable = false;
+        }
+        if (ready(digits)) {
+          complemented++;
+          await publish([digits]);
+          continue;
+        }
       }
-      await publish([lawsuit]);
+      if (courtUsable && courtUsed < COMPLEMENT_LIMIT) {
+        courtUsed++;
+        try {
+          addExtra(digits, await this.courtLookup(digits, view(digits)?.courtCode, options?.assertActive));
+        } catch (error) {
+          if (isStop(error)) throw error;
+          if (error instanceof AppError && SOURCE_EXHAUSTED.has(error.code)) courtUsable = false;
+        }
+        if (ready(digits)) complemented++;
+        await publish([digits]);
+      }
     }
-    const registrable = [...found.values()].filter((lawsuit) => hasRegistrablePoles(lawsuit.parties));
-    await publish(registrable);
+
+    // ---------- 3. Fim: todos com dois polos; DataJud só nas capas incompletas ----------
+    const registrable = [...new Set([...jusbr.keys(), ...djen.keys(), ...extra.keys()])]
+      .map((digits) => view(digits))
+      .filter((lawsuit): lawsuit is CourtLawsuit => !!lawsuit && hasRegistrablePoles(lawsuit.parties));
+    await publish(registrable.map((lawsuit) => lawsuit.cnjNumber));
     await options?.assertActive?.();
-    await this.datajudResidual(registrable);
+    // Só com o complemento concluído antes do prazo sobra tempo (o DataJud leva até ~3 min com o teto).
+    if (Date.now() < complementDeadline) {
+      const pendingCover = registrable
+        .filter((p) => !p.actionType || !p.subject || !p.distributedAt || !p.courtBranch)
+        .slice(0, DATAJUD_RESIDUAL_LIMIT);
+      await this.datajudResidual(pendingCover);
+    }
+    this.log.log({
+      area: 'search/oab',
+      rerun,
+      jusbrPages,
+      jusbr: jusbr.size,
+      djen: djen.size,
+      registrable: registrable.length,
+      stale: registrable.filter((lawsuit) => lawsuit.stale).length,
+      residual: residual.length,
+      complemented,
+      left,
+      djenStopped,
+      seconds: Math.round((Date.now() - started) / 1000),
+    });
     return registrable;
   }
+
+  /**
+   * Junta o mesmo processo achado nas duas listas: a capa e os papéis do JUS.BR têm preferência
+   * (classe, assunto, valor, distribuição e vara completos), e as partes das publicações se somam.
+   */
+  private mergeDiscovery(fromJusbr?: CourtLawsuit, fromDjen?: CourtLawsuit): CourtLawsuit | null {
+    if (!fromJusbr || !fromDjen) return fromJusbr ?? fromDjen ?? null;
+    const parties = mergeCourtParties(fromJusbr.parties, fromDjen.parties);
+    const added = parties.length > fromJusbr.parties.length;
+    const provenance = fromJusbr.provenance ?? { source: 'JUSBR', collectedAt: new Date().toISOString(), complete: false };
+    return {
+      ...fromJusbr,
+      courtCode: fromJusbr.courtCode || fromDjen.courtCode,
+      actionType: fromJusbr.actionType || fromDjen.actionType,
+      courtBranch: fromJusbr.courtBranch || fromDjen.courtBranch,
+      parties,
+      title: lawsuitTitle(parties, fromJusbr.title),
+      provenance: added
+        ? { ...provenance, enrichment: [...(provenance.enrichment ?? []), { source: 'DJEN', provisional: false, fields: ['parties'] }] }
+        : provenance,
+    };
+  }
+
+  /** Só o conector do tribunal do número (conta da plataforma ou consulta pública), sem o JUS.BR. */
+  private async courtLookup(digits: string, courtCode?: string | null, assertActive?: () => Promise<void>): Promise<CourtLawsuit | null> {
+    await assertActive?.();
+    const candidate = this.resolveCourt(digits, courtCode);
+    if (!candidate || !(await getPublicCourtConfig(candidate)).enabled) return null;
+    const r = await queryPublicCourt(digits, { kind: 'LOOKUP', tenantId: Ctx.tenantId(), court: candidate });
+    return r.ok ? this.mapPublic(r.process, r.collectedAt) : null;
+  }
+
   async fetchMovements(
     cnj: string,
     courtCode?: string | null,

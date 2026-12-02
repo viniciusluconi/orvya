@@ -29,7 +29,8 @@ import { jusbrGet, type JusbrRequestOptions } from './http';
  *   `tramitacoes[]` (classe[], assunto[], partes[], orgaoJulgador, tribunal { sigla, segmento,
  *   jtr }, grau, dataHoraAjuizamento, dataHoraUltimaDistribuicao, ultimoMovimento, valorAcao).
  * - Partes: `{ polo: ATIVO|PASSIVO|…, tipoParte, nome, tipoPessoa: FISICA|JURIDICA, sigilosa,
- *   documentosPrincipais[{ tipo, numero }], representantes[{ nome, oab, tipoRepresentacao }] }`.
+ *   documentosPrincipais[{ tipo, numero }], representantes[{ nome, oab: [{ numero, uf }], situacao,
+ *   tipoRepresentacao }] }` (observado em 02/12/2026; a OAB era lida como texto e se perdia).
  *
  * Sigilo: processos e tramitações com `nivelSigilo` > 0 e partes com `sigilosa` nunca saem deste
  * arquivo.
@@ -76,6 +77,26 @@ const POLES: Record<string, LookupParty['pole']> = {
   PASSIVO: 'PASSIVE',
 };
 
+/**
+ * OAB do representante: o portal envia uma lista `[{ numero, uf }]` (às vezes duas inscrições) e,
+ * em respostas antigas, um texto. Sai no formato dos demais conectores ("PR14463"), separadas por
+ * vírgula quando houver mais de uma. Antes, a lista virava `null` e a OAB se perdia.
+ */
+function representativeOab(value: unknown): string | null {
+  const direct = text(value);
+  if (direct) return direct.slice(0, 40);
+  const list = Array.isArray(value) ? value : isRecord(value) ? [value] : [];
+  const out: string[] = [];
+  for (const item of list) {
+    if (!isRecord(item)) continue;
+    const number = text(item.numero ?? item.inscricao)?.replace(/\s/g, '').toUpperCase();
+    if (!number) continue;
+    const uf = text(item.uf)?.toUpperCase() ?? '';
+    out.push(`${uf}${number}`);
+  }
+  return out.length ? [...new Set(out)].join(', ').slice(0, 80) : null;
+}
+
 function party(value: Json): LookupParty | null {
   if (value.sigilosa === true) return null;
   const name = text(value.nome);
@@ -108,7 +129,7 @@ function party(value: Json): LookupParty | null {
       .filter((item) => item.tipoRepresentacao !== 'OUTRO' || item.oab)
       .flatMap((item) => {
         const lawyer = text(item.nome);
-        return lawyer ? [{ name: lawyer, oab: text(item.oab) }] : [];
+        return lawyer ? [{ name: lawyer, oab: representativeOab(item.oab) }] : [];
       }),
   };
 }

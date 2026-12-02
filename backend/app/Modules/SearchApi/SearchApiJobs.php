@@ -5,10 +5,14 @@ namespace App\Modules\SearchApi;
 use App\Core\Context\Ctx;
 use App\Core\Services\EngineClient;
 use App\Core\Services\FeatureAccess;
+use App\Core\Services\MailTemplates;
+use App\Core\Services\SettingsService;
 use App\Models\ProcessMonitoring;
 use App\Models\PublicationSearch;
+use App\Models\ServiceHeartbeat;
 use App\Models\Tenant;
 use App\Modules\Alerts\AlertsService;
+use App\Modules\Subscription\TenantLifecycleService;
 use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -21,12 +25,63 @@ class SearchApiJobs
 
     public const CAPTURE_FAILURE = 'Não foi possível consultar o DJEN na última captura. O período será lido de novo na próxima rodada.';
 
+    /** Situação do aviso de falha do JUS.BR (`since`: primeira falha vista; `alertedAt`: e-mail enviado). */
+    private const JUSBR_ALERT_KEY = 'ops.alert.searchApi.JUSBR';
+
+    /** Minutos de falha contínua antes do e-mail (uma suspensão `FORBIDDEN` se desfaz sozinha em 30 min). */
+    private const JUSBR_ALERT_AFTER_MINUTES = 20;
+
     public function __construct(
         private EngineClient $engine,
         private AlertsService $alerts,
         private SearchApiService $searchApi,
         private PlanLimitsService $limits,
+        private SettingsService $settings,
+        private TenantLifecycleService $lifecycle,
     ) {}
+
+    /**
+     * Aviso por e-mail aos Super Admins quando o JUS.BR fica parado: o engine marca o card de serviços com falha ao
+     * suspender a conta (certificado recusado, acesso negado) e volta ao normal quando ela responde. Com a integração
+     * ligada e a falha por mais de `JUSBR_ALERT_AFTER_MINUTES`, sai um e-mail por ocorrência, e outro na volta. Antes, a
+     * suspensão de 24/11/2026 passou 8 dias despercebida.
+     *
+     * @return array<string, mixed>
+     */
+    public function alertSourceHealth(): array
+    {
+        $integration = $this->settings->get('searchApi.integration.JUSBR');
+        $enabled = is_array($integration) && ($integration['enabled'] ?? false) === true;
+        $beat = ServiceHeartbeat::admin()->find('JUSBR');
+        $state = $this->settings->get(self::JUSBR_ALERT_KEY);
+        $state = is_array($state) ? $state : null;
+        $panel = 'Abra Super Admin › API Buscas › JUS.BR e use "Testar".';
+        if (! $enabled || ! $beat || $beat->ok) {
+            if ($state !== null) {
+                if (! empty($state['alertedAt'])) {
+                    $this->lifecycle->notifySuperAdmins('ops.alert', 'JUS.BR voltou a funcionar — Orvya', 'JUS.BR normalizado',
+                        '<p>A integração com o JUS.BR voltou a responder'.($enabled ? '' : ' (ou foi desligada no painel)').'. As buscas e o monitoramento voltam a usá-la.</p>');
+                }
+                $this->settings->remove(self::JUSBR_ALERT_KEY);
+            }
+
+            return ['failing' => false];
+        }
+        $since = isset($state['since']) ? Carbon::parse($state['since']) : ($beat->lastSeenAt ?? Carbon::now());
+        if ($state === null) {
+            $state = ['since' => $since->toIso8601String()];
+            $this->settings->set(self::JUSBR_ALERT_KEY, $state);
+        }
+        if (empty($state['alertedAt']) && $since->lte(Carbon::now()->subMinutes(self::JUSBR_ALERT_AFTER_MINUTES))) {
+            $when = $since->copy()->setTimezone('America/Sao_Paulo')->format('d/m/Y \à\s H:i');
+            $this->lifecycle->notifySuperAdmins('ops.alert', 'JUS.BR suspenso — Orvya', 'Integração JUS.BR suspensa',
+                '<p>A integração com o JUS.BR está parada desde '.MailTemplates::escapeHtml($when).'. Enquanto isso, as buscas por OAB e o monitoramento seguem só com as demais fontes.</p>'
+                .'<p>Motivo informado: '.MailTemplates::escapeHtml((string) ($beat->message ?: 'sem detalhe')).'</p><p>'.$panel.'</p>');
+            $this->settings->set(self::JUSBR_ALERT_KEY, [...$state, 'alertedAt' => Carbon::now()->toIso8601String()]);
+        }
+
+        return ['failing' => true, 'since' => $since->toIso8601String()];
+    }
 
     public function run(string $name): mixed
     {

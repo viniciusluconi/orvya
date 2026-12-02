@@ -6,7 +6,8 @@ import { readLimitedJson, readLimitedText } from '../outbound';
 import { logServerFailure } from '../securityLog';
 import { signChallenge } from './certificate';
 import { getJusbrConfig, requireJusbrAccount, type JusbrAccount, type JusbrConfig } from './config';
-import { JusbrError } from './errors';
+import { JusbrError, type JusbrErrorCode } from './errors';
+import { reportService } from '../heartbeat';
 import { msUntilNextStep, TOTP_STEP_SECONDS, totpCode, totpStep } from './totp';
 
 /**
@@ -111,7 +112,20 @@ type Refusal = { code: RefusalCode; at: number };
  */
 export function blockingRefusal(refused: Refusal | null, now = Date.now()): Refusal | null {
   if (refused?.code === 'FORBIDDEN' && now - refused.at >= JUSBR_TIMING.forbiddenRetryMs) return null;
+  // O certificado recusado é tentado de novo depois de `certificateRetryMs` (até 4 logins por dia):
+  // a recusa pode ser um erro passageiro do SSO. Senha, segundo fator e ação na conta continuam
+  // esperando o painel, porque repetir senha errada pode bloquear a conta.
+  if (refused?.code === 'CERTIFICATE_REFUSED' && now - refused.at >= JUSBR_TIMING.certificateRetryMs) return null;
   return refused;
+}
+
+/**
+ * Situação da conta no card de serviços (`ServiceHeartbeat`): a suspensão por recusa aparece como
+ * falha, e a volta como normal. O Laravel avisa os Super Admins quando a falha persiste. Antes, a
+ * suspensão não mudava o card e passou despercebida por 8 dias.
+ */
+function reportAccount(ok: boolean, code?: JusbrErrorCode): void {
+  void reportService('JUSBR', ok, ok || !code ? null : new JusbrError(code).message).catch(() => undefined);
 }
 
 /**
@@ -364,6 +378,7 @@ function renew(account: JusbrAccount, diagnostic: boolean, lane: number): Promis
         const next = { ...withLane(state, lane, renewed), refused: null };
         await writeStored(tx, next);
         ssoDownUntil = 0;
+        if (state.refused) reportAccount(true);
         return remember(account.fingerprint, lane, laneOf(next, lane));
       }
     }
@@ -395,6 +410,7 @@ function renew(account: JusbrAccount, diagnostic: boolean, lane: number): Promis
       };
       await writeStored(tx, next);
       ssoDownUntil = 0;
+      if (state.refused) reportAccount(true);
       return remember(account.fingerprint, lane, laneOf(next, lane));
     } catch (error) {
       if (error instanceof LoginStepError) {
@@ -408,6 +424,7 @@ function renew(account: JusbrAccount, diagnostic: boolean, lane: number): Promis
           lastTotpStep: error.step ?? attempt.lastTotpStep,
           refused: error.code === 'SSO_UNAVAILABLE' ? null : { code: error.code, at: Date.now() },
         });
+        if (error.code !== 'SSO_UNAVAILABLE') reportAccount(false, error.code);
         return new JusbrError(error.code);
       }
       if (error instanceof JusbrError) return error;
@@ -475,6 +492,7 @@ export async function onUnauthorized(access: AccessToken, final: boolean): Promi
       refused: { code: 'FORBIDDEN', at: now },
     });
     if (forced) logServerFailure('jusbr/session:forced-login');
+    reportAccount(false, 'FORBIDDEN');
     return new JusbrError('FORBIDDEN');
   });
 }
@@ -522,6 +540,7 @@ export async function noteJusbrSuccess(): Promise<void> {
     if (state.refused?.code === 'FORBIDDEN') {
       await writeStored(tx, { ...state, refused: null });
       logServerFailure('jusbr/session:forbidden-recovered', undefined, {});
+      reportAccount(true);
     }
   });
 }

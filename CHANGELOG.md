@@ -1,5 +1,25 @@
 # Histórico de versões
 
+## [2.3.4] — 02/12/2026
+
+- Busca por OAB: a marca de processo parado usa o último andamento informado pelo JUS.BR ou pelo tribunal; a última publicação do DJEN aparece à parte
+
+## [2.3.3] — 02/12/2026
+
+- Busca por OAB: JUS.BR e DJEN consultados ao mesmo tempo, com os primeiros processos em segundos
+- Busca por OAB: partes completadas pelo JUS.BR, pelo DJEN e pelo tribunal, nessa ordem, com a busca sempre terminando no prazo
+- Busca por OAB: processos sem andamento há mais de dois anos aparecem marcados e ficam fora da importação automática
+- Busca por OAB: o resultado mostra a data do último andamento
+- JUS.BR: um processo inacessível não suspende mais a integração
+- JUS.BR: certificado recusado volta a ser tentado sozinho a cada 6 horas
+- JUS.BR: OAB dos advogados lida corretamente
+- JUS.BR: aviso por e-mail aos Super Admins quando a integração ficar suspensa
+- Tribunais: a consulta de uma pessoa tem preferência sobre o monitoramento
+
+## [2.3.2] — 01/12/2026
+
+- Busca de processos por OAB: advogados com muitos processos não têm mais a busca interrompida aos 30 minutos
+
 ## [2.3.1] — 01/12/2026
 
 - E-mail: botões da janela de escrever no padrão dos demais modais

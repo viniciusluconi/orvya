@@ -32,6 +32,12 @@ export interface SearchResultItem {
   courtBranch?: string;
   courtForum?: string;
   distributedAt?: string;
+  /** Último andamento (AAAA-MM-DD), informado pelo JUS.BR ou pelo tribunal. */
+  lastMovementAt?: string | null;
+  /** Publicação mais recente do processo no DJEN (AAAA-MM-DD). */
+  lastPublicationAt?: string | null;
+  /** Sem andamento nem publicação há mais de dois anos: aparece no resultado, mas fica fora da importação automática. */
+  stale?: boolean;
   importError?: string;
   importedMatterId?: string | null;
   importedMatterTitle?: string | null;

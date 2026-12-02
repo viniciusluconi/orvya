@@ -30,8 +30,12 @@ class EngineCourtDataProvider implements CourtDataProvider
     /** Coletas passam por filas e pausas dos conectores: bem acima do padrão do EngineClient. */
     private const TIMEOUT = 300;
 
-    /** A busca por OAB percorre todas as publicações do advogado e pode levar vários minutos. */
-    private const OAB_TIMEOUT = 1800;
+    /**
+     * A busca por OAB percorre todas as publicações do advogado e relê, uma a uma, as dos processos sem as partes, sob o
+     * limite de consultas por minuto do DJEN: com mais de mil processos passa de 30 min. Abaixo do prazo de 3.400 s dos
+     * jobs `monitors.search` e `monitors.oab.weekly`.
+     */
+    private const OAB_TIMEOUT = 3300;
 
     private const SERIALIZABLE_OPTIONS = ['idempotencyKey', 'selectedSource', 'parameters', 'modalityId', 'resumeSearchId', 'grade', 'automatic'];
 

@@ -258,6 +258,16 @@ async function requestOnLane(
       throw toJusbrError(error);
     }
     if (result.status === 401) {
+      // O portal também responde 401 ("token inválido") ao processo que não existe no JUS.BR ou que a
+      // conta não alcança (02/12/2026: o mesmo token abria um processo público e levava 401 em outro).
+      // Nas consultas de um processo (`requestRefusal`), a sondagem da conta decide: respondida com o
+      // mesmo token, a recusa é só deste processo (`REFUSED`), sem descartar a sessão nem suspender o
+      // serviço. Antes, um único processo assim no monitoramento forçava login e suspendia o JUS.BR
+      // para todos os escritórios a cada liberação.
+      if (options.requestRefusal && !options.diagnostic && (await sessionStillValid(access, options, lane))) {
+        logServerFailure('jusbr/http:refused', undefined, { path, status: 401 });
+        throw new JusbrError('REFUSED');
+      }
       // Sessão vencida ou revogada (ex.: o titular entrou pelo navegador e passou do limite de
       // sessões): descarta o token e repete uma vez com outro. A recusa também do token novo
       // suspende a integração (`onUnauthorized` lança `FORBIDDEN`).
@@ -290,6 +300,24 @@ async function requestOnLane(
     if (result.status === 400 || result.status === 422) throw new JusbrError('INVALID');
     throw new JusbrError('UNAVAILABLE');
   }
+}
+
+/** Token confirmado pela sondagem da conta há pouco: os 401 seguintes com ele não repetem a sondagem. */
+let accountConfirmed: { token: string; until: number } | null = null;
+const ACCOUNT_CONFIRM_MS = 60_000;
+
+/**
+ * Depois do 401 de uma consulta de processo: a conta ainda responde com o mesmo token? A sondagem
+ * (`/v1/usuario`, a mesma do "Testar") segue o caminho comum da sessão: se o token caiu de fato, ela
+ * o renova (aí a consulta repete com o novo) ou suspende o serviço quando a conta foi recusada.
+ */
+async function sessionStillValid(access: AccessToken, options: JusbrRequestOptions, lane: number): Promise<boolean> {
+  if (accountConfirmed?.token === access.token && accountConfirmed.until > Date.now()) return true;
+  await jusbrAccountProbe({ priority: options.priority, waitPause: options.waitPause, lane });
+  const current = await getAccessToken({ lane });
+  if (current.token !== access.token) return false;
+  accountConfirmed = { token: access.token, until: Date.now() + ACCOUNT_CONFIRM_MS };
+  return true;
 }
 
 /** Resposta de `/v1/usuario`: só o formato é conferido; os dados do titular não são lidos. */

@@ -27,5 +27,7 @@ class SearchApiModule extends ServiceProvider
         $jobs->cron('searchApi.datajud.enrich', '0 */8 * * *', [SearchApiJobs::class, 'enrichDatajud'], JobsService::LONG);
         // A captura grava, por pesquisa, a situação da última rodada (falha visível em Configurar publicações).
         $jobs->cron('searchApi.publications', '0 */2 * * *', [SearchApiJobs::class, 'capturePublications'], JobsService::LONG);
+        // Aviso por e-mail aos Super Admins quando o JUS.BR fica suspenso (só lê o banco; fila principal).
+        $jobs->cron('searchApi.health.alert', '*/10 * * * *', [SearchApiJobs::class, 'alertSourceHealth']);
     }
 }

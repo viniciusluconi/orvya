@@ -329,6 +329,7 @@ async function gradeQuery(
       diagnostic: context.kind === 'TEST',
       concurrency: courtConcurrency(config, grade),
       service,
+      priority: context.kind === 'MONITORING' || context.kind === 'ENRICHMENT' ? 'LOW' : 'HIGH',
     });
   } catch (error) {
     // Vez não obtida (circuito, pausa, fila): nada saiu para o tribunal, nada é registrado.

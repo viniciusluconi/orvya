@@ -443,15 +443,18 @@ class MonitorsService
             }
             $remaining = false;
             $allImported = true;
+            $anyImported = false;
             foreach ($results as $item) {
                 $imported = Js::truthy($item['importedMatterId'] ?? null);
-                $allImported = $allImported && $imported;
-                $remaining = $remaining || (! $imported && ! Js::truthy($item['importError'] ?? null));
+                $anyImported = $anyImported || $imported;
+                // Processo parado há mais de dois anos (`stale`) não entra na importação automática.
+                $allImported = $allImported && ($imported || Js::truthy($item['stale'] ?? null));
+                $remaining = $remaining || self::awaitsImport($item);
             }
             $data = ['result' => $results];
             if ($finished) {
                 $data += [
-                    'status' => $results !== [] ? ($row->autoImport && $allImported ? 'LINKED' : 'FOUND') : 'NOT_FOUND',
+                    'status' => $results !== [] ? ($row->autoImport && $allImported && $anyImported ? 'LINKED' : 'FOUND') : 'NOT_FOUND',
                     'autoImportPending' => $row->autoImport && $remaining, 'lastSyncAt' => Carbon::now(), 'finishedAt' => Carbon::now(), 'errorCode' => null, 'errorMessage' => null,
                 ];
             }
@@ -468,7 +471,7 @@ class MonitorsService
             return;
         }
         foreach (CourtLink::monitorResults($row->result) as $index => $item) {
-            if (Js::truthy($item['importedMatterId'] ?? null) || Js::truthy($item['importError'] ?? null) || ($candidates !== null && ! in_array($item['cnjNumber'], $candidates, true))) {
+            if (! self::awaitsImport($item) || ($candidates !== null && ! in_array($item['cnjNumber'], $candidates, true))) {
                 continue;
             }
             try {
@@ -533,7 +536,7 @@ class MonitorsService
             }
             $results = CourtLink::monitorResults($row->result);
             foreach ($results as &$item) {
-                if (! Js::truthy($item['importedMatterId'] ?? null)) {
+                if (self::awaitsImport($item)) {
                     $item['importError'] = 'Quem criou esta busca não tem mais acesso ao escritório.';
                 }
             }
@@ -559,7 +562,7 @@ class MonitorsService
             foreach ($results as &$item) {
                 if (! Js::truthy($item['importedMatterId'] ?? null)) {
                     unset($item['importError']);
-                    $missing = true;
+                    $missing = $missing || ! Js::truthy($item['stale'] ?? null);
                 }
             }
             unset($item);
@@ -609,12 +612,24 @@ class MonitorsService
     private static function hasOpen(array $results): bool
     {
         foreach ($results as $item) {
-            if (! Js::truthy($item['importedMatterId'] ?? null) && ! Js::truthy($item['importError'] ?? null)) {
+            if (self::awaitsImport($item)) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /**
+     * Resultado que a importação automática ainda vai cadastrar: sem processo importado, sem erro e sem a marca `stale`
+     * (busca por OAB: sem andamento conhecido há mais de dois anos, o acervo antigo que o JUS.BR lista). O parado
+     * continua no resultado para importação manual.
+     *
+     * @param  array<string, mixed>  $item
+     */
+    private static function awaitsImport(array $item): bool
+    {
+        return ! Js::truthy($item['importedMatterId'] ?? null) && ! Js::truthy($item['importError'] ?? null) && ! Js::truthy($item['stale'] ?? null);
     }
 
     public function jobAutoImport(array $data, JobHandle $job): mixed
@@ -634,7 +649,7 @@ class MonitorsService
             return ['skipped' => true];
         }
         $item = CourtLink::monitorResults($row->result)[$data['index']] ?? null;
-        if (! $item || Js::truthy($item['importedMatterId'] ?? null) || Js::truthy($item['importError'] ?? null)) {
+        if (! $item || ! self::awaitsImport($item)) {
             return ['skipped' => true];
         }
         try {

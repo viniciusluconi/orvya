@@ -49,6 +49,9 @@ export type CourtSlot = {
  * Reserva a vez de consultar o tribunal: espera até `waitMs` pela vaga; com o circuito aberto, a
  * pausa ou a espera maior que isso, `PublicCourtError` (`CIRCUIT_OPEN`, `RATE_LIMITED`, `BUSY`).
  */
+/** Por quanto tempo a espera de uma consulta de pessoa vale sem ser renovada (ela confere a cada 2 s). */
+const HIGH_HOLD_MS = 5_000;
+
 export async function acquireCourtSlot(
   court: PublicCourt,
   options: {
@@ -57,6 +60,12 @@ export async function acquireCourtSlot(
     diagnostic?: boolean;
     concurrency?: number;
     service?: ServiceName;
+    /**
+     * `HIGH`: consulta de uma pessoa (busca, cadastro). Enquanto ela espera a vez, as rotinas de fundo
+     * (`LOW`: monitoramento, enriquecimento) cedem a vaga (`highWaitUntil`). Antes, o monitoramento do
+     * mesmo tribunal ocupava ~80% das vagas durante uma busca por OAB.
+     */
+    priority?: 'HIGH' | 'LOW';
   },
 ): Promise<CourtSlot> {
   // O perfil de 2º grau tem ritmo e circuito próprios (`PUBLIC_<TRIBUNAL>_G2`).
@@ -79,9 +88,14 @@ export async function acquireCourtSlot(
         const active = slots(state.inFlight, now);
         const nextAllowed = state.nextAllowedAt.getTime();
         const full = active.length >= concurrency;
-        if (full || nextAllowed > now) {
+        const lookupWaiting = state.highWaitUntil ? state.highWaitUntil.getTime() : 0;
+        const yieldTurn = options.priority === 'LOW' && lookupWaiting > now;
+        if (full || nextAllowed > now || yieldTurn) {
+          // A consulta de uma pessoa sem vaga marca a espera: as rotinas cedem a próxima vaga a ela.
+          if (options.priority === 'HIGH')
+            await tx.apiRateState.update({ where: { service }, data: { highWaitUntil: new Date(now + HIGH_HOLD_MS) } });
           // Vagas ocupadas: confere de novo em até 2 s (a consulta em andamento libera antes da validade).
-          const until = full ? Math.min(...active.map((slot) => slot.until)) : nextAllowed;
+          const until = full ? Math.min(...active.map((slot) => slot.until)) : nextAllowed > now ? nextAllowed : lookupWaiting;
           return Math.max(250, Math.min(until - now, 2_000));
         }
         await tx.apiRateState.update({

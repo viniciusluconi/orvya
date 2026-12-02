@@ -23,6 +23,9 @@ import {
 } from './api';
 import { SearchControls } from './SearchControls';
 
+/** Nome das fontes como aparecem para o escritório. */
+const SOURCE_LABEL: Record<string, string> = { JUSBR: 'JUS.BR', DJEN: 'DJEN (Comunica CNJ)', DATAJUD: 'DataJud' };
+
 const IMPORT_JOB_KEY = 'lawsuit-search.import';
 const OAB_RERUN_FAILED = 'OAB_RERUN_FAILED';
 /** Seleção da importação em lote: com `all`, `ids` guarda as exceções (vale também para os itens ainda não carregados). */
@@ -315,11 +318,17 @@ function SearchDetail({ search, results, canCreate, pagination }: { search: Laws
                 <strong>{formatNameCase(result.title)}</strong>
                 {result.provenance && (
                   <div className="text-xs text-muted-foreground">
-                    Fonte: {result.provenance.source}
+                    Fonte: {SOURCE_LABEL[result.provenance.source] ?? result.provenance.source}
                     {result.provenance.system ? ` · ${result.provenance.system}` : ''}
                     {!result.provenance.complete && ' · dados parciais'}
                     {result.provenance.enrichment?.some((item) => item.provisional) && ' · complemento DataJud provisório'}
+                    {result.lastMovementAt
+                      ? ` · último andamento em ${date(result.lastMovementAt)}`
+                      : result.lastPublicationAt && ` · última publicação em ${date(result.lastPublicationAt)}`}
                   </div>
+                )}
+                {result.stale && (
+                  <div className="text-xs text-muted-foreground">Sem andamento nem publicação há mais de dois anos: fica fora da importação automática.</div>
                 )}
               </>
             ),

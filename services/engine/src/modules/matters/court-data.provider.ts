@@ -21,6 +21,18 @@ export interface CourtLawsuit {
   provenance?: SearchProvenance;
   movements?: CourtMovement[];
   parties: CourtParty[];
+  /** Último andamento (AAAA-MM-DD), só das fontes que leem andamentos: JUS.BR e conectores dos tribunais. */
+  lastMovementAt?: string | null;
+  /**
+   * Publicação mais recente do processo no DJEN (AAAA-MM-DD). Não é o último andamento: muitos andamentos
+   * não geram publicação, e um processo ativo pode passar meses sem nenhuma.
+   */
+  lastPublicationAt?: string | null;
+  /**
+   * Busca por OAB: último andamento há mais de dois anos e nenhuma publicação nesse período (acervo antigo
+   * que o JUS.BR lista). Aparece no resultado, mas fica fora da importação automática.
+   */
+  stale?: boolean;
 }
 
 export interface CourtParty {

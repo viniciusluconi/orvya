@@ -45,6 +45,12 @@ export const JUSBR_TIMING = {
    */
   forbiddenRetryMs: 30 * 60_000,
   /**
+   * Recusa do certificado digital no login (`CERTIFICATE_REFUSED`): depois deste prazo, uma consulta
+   * tenta o login de novo sozinha (no máximo 4 por dia). O SSO também devolve erro passageiro no
+   * recurso do certificado, e a suspensão sem prazo deixou o JUS.BR parado de 24/11 a 02/12/2026.
+   */
+  certificateRetryMs: 6 * 60 * 60_000,
+  /**
    * Menor espaço, por sessão, entre logins forçados por um token renovado e recusado: cada login avisa
    * o titular, e o limite impede repeti-los a cada `forbiddenRetryMs` se a recusa não for da sessão.
    */
