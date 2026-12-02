@@ -13,6 +13,10 @@ use App\Models\OutboundMessage;
 use App\Models\TeamMember;
 use App\Models\UserPreference;
 use App\Modules\Activities\ActivityUtils;
+use App\Modules\Email\MailApiSettings;
+use App\Modules\Email\MailApiTransportException;
+use App\Modules\Email\Suppressions;
+use App\Modules\Email\Unsubscribe;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -224,26 +228,43 @@ class MailService
             if ($contentMissing) {
                 throw new RuntimeException('Conteúdo do e-mail indisponível para recuperação.');
             }
-            $s = $override ?? $this->smtpSettings();
-            if (! $s) {
-                throw new RuntimeException('SMTP não configurado');
+            $suppressed = $owned && ! in_array((string) ($row->template ?? ''), Suppressions::BYPASS_TEMPLATES, true) ? Suppressions::activeFor((string) $msg['to']) : null;
+            if ($suppressed) {
+                $update(['status' => 'CANCELED', 'error' => 'Endereço bloqueado ('.self::suppressionLabel($suppressed->reason).'): '.mb_substr((string) $suppressed->detail, 0, 300)]);
+
+                return;
             }
-            $email = (new Email)
-                ->from(new Address($s['fromEmail'], (string) ($s['fromName'] ?? '')))
-                ->replyTo(new Address(MailTemplates::MAIL_SUPPORT, 'Suporte Orvya'))
-                ->to($msg['to'])
-                ->subject($msg['subject'])
-                ->html($msg['html'])
-                ->text($msg['text'] ?? MailTemplates::mailText($msg['html']));
-            // Logo, símbolo, ícone do modelo e cadeado do template da identidade, em PNG 2x, embutidos por Content-ID.
-            foreach (MailTemplates::inlineImages($msg['html']) as $cid => $path) {
-                $email->embedFromPath($path, $cid, 'image/png');
+            // Link de descadastro do rodapé: o aviso com chave de preferência ganha o link assinado; os demais, as preferências.
+            $prefKey = $authorization['authorization']['prefKey'] ?? null;
+            $unsubscribe = is_string($prefKey) && $prefKey !== '' ? Unsubscribe::url((string) $authorization['authorization']['userId'], $prefKey) : null;
+            $msg['html'] = str_replace(Unsubscribe::PLACEHOLDER, htmlspecialchars($unsubscribe ?? Unsubscribe::preferencesUrl(), ENT_QUOTES), (string) $msg['html']);
+            if (isset($msg['text']) && is_string($msg['text'])) {
+                $msg['text'] = str_replace(Unsubscribe::PLACEHOLDER, $unsubscribe ?? Unsubscribe::preferencesUrl(), $msg['text']);
             }
-            if ($owned) {
-                $email->getHeaders()->addIdHeader('Message-ID', "outbound-{$owned['id']}@orvya.local");
+            $api = app(MailApiSettings::class);
+            $useApi = $override === null ? $api->sendingEnabled() : ($override['transport'] ?? null) === 'api';
+            if ($useApi) {
+                try {
+                    $this->sendViaApi($api, $msg);
+                    $delivered = true;
+                } catch (MailApiTransportException $e) {
+                    // Só vai pelo SMTP quando a API com certeza não aceitou a mensagem (sem risco de chegar duas vezes).
+                    $fallback = $override === null && $e->notSent ? $this->smtpSettings() : null;
+                    if (! $fallback) {
+                        throw $e;
+                    }
+                    Log::warning('E-mail: API da Hostinger indisponível, enviado pelo SMTP de reserva', ['error' => $e->getMessage()]);
+                    $this->sendViaSmtp($fallback, $msg, $owned, $unsubscribe);
+                    $delivered = true;
+                }
+            } else {
+                $s = $override ?? $this->smtpSettings();
+                if (! $s) {
+                    throw new RuntimeException('SMTP não configurado');
+                }
+                $this->sendViaSmtp($s, $msg, $owned, $unsubscribe);
+                $delivered = true;
             }
-            $this->transport($s)->send($email);
-            $delivered = true;
             if ($owned) {
                 $this->markSent($update);
             }
@@ -259,6 +280,69 @@ class MailService
             }
             throw $e;
         }
+    }
+
+    /** Envio pela Mail API da Hostinger, com as imagens do modelo embutidas por Content-ID. @param array<string, mixed> $msg */
+    private function sendViaApi(MailApiSettings $api, array $msg): void
+    {
+        $client = $api->client();
+        $mailbox = $api->mailboxId();
+        if (! $client || ! $mailbox) {
+            throw new MailApiTransportException('API de e-mail da Hostinger não conectada.', true);
+        }
+        $attachments = [];
+        foreach (MailTemplates::inlineImages((string) $msg['html']) as $cid => $path) {
+            $attachments[] = ['filename' => basename($path), 'content' => base64_encode((string) file_get_contents($path)), 'contentType' => 'image/png', 'cid' => $cid];
+        }
+        $client->send($mailbox, array_filter([
+            'to' => [(string) $msg['to']],
+            'displayName' => $api->fromName(),
+            'subject' => (string) $msg['subject'],
+            'html' => (string) $msg['html'],
+            'text' => (string) ($msg['text'] ?? MailTemplates::mailText((string) $msg['html'])),
+            'attachments' => $attachments ?: null,
+        ], static fn ($v) => $v !== null));
+    }
+
+    /**
+     * Envio pelo SMTP: Message-ID no domínio do remetente e, nos avisos com preferência, o descadastro em um clique
+     * (`List-Unsubscribe` + `List-Unsubscribe-Post`, RFC 8058).
+     *
+     * @param  array<string, mixed>  $s
+     * @param  array<string, mixed>  $msg
+     * @param  array<string, mixed>|null  $owned
+     */
+    private function sendViaSmtp(array $s, array $msg, ?array $owned, ?string $unsubscribe): void
+    {
+        $email = (new Email)
+            ->from(new Address($s['fromEmail'], (string) ($s['fromName'] ?? '')))
+            ->replyTo(new Address(MailTemplates::MAIL_SUPPORT, 'Suporte Orvya'))
+            ->to($msg['to'])
+            ->subject($msg['subject'])
+            ->html($msg['html'])
+            ->text($msg['text'] ?? MailTemplates::mailText($msg['html']));
+        // Logo, símbolo, ícone do modelo e cadeado do template da identidade, em PNG 2x, embutidos por Content-ID.
+        foreach (MailTemplates::inlineImages($msg['html']) as $cid => $path) {
+            $email->embedFromPath($path, $cid, 'image/png');
+        }
+        $domain = substr(strrchr((string) $s['fromEmail'], '@') ?: '@orvya.net', 1) ?: 'orvya.net';
+        if ($owned) {
+            $email->getHeaders()->addIdHeader('Message-ID', "outbound-{$owned['id']}@$domain");
+        }
+        if ($unsubscribe) {
+            $email->getHeaders()->addTextHeader('List-Unsubscribe', "<$unsubscribe>");
+            $email->getHeaders()->addTextHeader('List-Unsubscribe-Post', 'List-Unsubscribe=One-Click');
+        }
+        $this->transport($s)->send($email);
+    }
+
+    private static function suppressionLabel(string $reason): string
+    {
+        return match ($reason) {
+            'HARD_BOUNCE' => 'devolução permanente',
+            'SOFT_BOUNCE' => 'devoluções seguidas',
+            default => 'bloqueio manual',
+        };
     }
 
     private function markSent(callable $update): void

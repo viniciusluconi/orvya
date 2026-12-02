@@ -158,7 +158,7 @@ export function platformAreasForPage(pathname: string): readonly PlatformArea[] 
   }
   if (['accounts', 'tenants', 'users', 'team', 'admins', 'limits'].includes(page)) return ['CLIENTS'];
   if (['plans', 'features', 'feature-flags', 'coupons', 'subscriptions', 'invoices', 'dunning', 'billing'].includes(page)) return ['BILLING'];
-  if (['activity', 'notices', 'audit'].includes(page)) return ['PLATFORM'];
+  if (['activity', 'notices', 'audit', 'mail'].includes(page)) return ['PLATFORM'];
   if (page === 'system') return ['OPERATIONS'];
   return PLATFORM_AREAS;
 }

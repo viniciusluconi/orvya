@@ -1677,6 +1677,49 @@ model OutboundMessage {
   @@index([status, createdAt])
 }
 
+/// Endereço que não recebe mais e-mails da plataforma: devolução permanente, devoluções temporárias repetidas ou
+/// bloqueio manual. Conferido no envio (MailService::deliver); os e-mails de acesso (senha, código) ignoram o bloqueio.
+model EmailSuppression {
+  id             String    @id @default(cuid())
+  /// Endereço em minúsculas.
+  email          String    @unique
+  /// HARD_BOUNCE, SOFT_BOUNCE ou MANUAL.
+  reason         String
+  detail         String?
+  bounceCount    Int       @default(0)
+  lastEventAt    DateTime  @default(now())
+  /// Fim do bloqueio temporário (devoluções temporárias); vazio = até ser removido.
+  suppressedUntil DateTime?
+  /// Bloqueio ativo (as devoluções temporárias abaixo do limite ficam registradas sem bloquear).
+  active         Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([active, lastEventAt])
+}
+
+/// Mensagem recebida na caixa de envio (Agentic Mail da Hostinger), já classificada: devolução, resposta automática,
+/// atendimento ou outra. Uma linha por Message-ID: evita processar duas vezes a mesma mensagem.
+model EmailInbound {
+  id           String    @id @default(cuid())
+  /// UID na pasta INBOX da caixa.
+  uid          Int
+  messageId    String    @unique
+  fromEmail    String?
+  fromName     String?
+  toEmails     String?
+  subject      String?
+  /// BOUNCE, AUTO_REPLY, SUPPORT ou OTHER.
+  kind         String
+  bounceEmail  String?
+  bounceStatus String?
+  bounceDetail String?
+  receivedAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([kind, createdAt])
+}
+
 enum IndexRole {
   CORRECTION
   INTEREST_RATE

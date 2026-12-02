@@ -76,12 +76,13 @@ export function ConversationList({ rows, more, loading, fetching, failure, q, op
                     </span>
                     <span className="mt-0.5 flex items-center gap-2">
                       {c.direction === 'OUT' && <Icon name="check-double" size="xs" className="shrink-0 text-muted-foreground" aria-label="Enviada" />}
-                      <span className="truncate text-sm text-muted-foreground">{c.preview || c.phone || 'Sem mensagens'}</span>
+                      <span className="truncate text-sm text-muted-foreground">{c.preview || c.phone || c.email || 'Sem mensagens'}</span>
                       {c.unread > 0
                         ? <Counter className="ml-auto" tone="success" value={c.unread} label={`${c.unread} não ${c.unread === 1 ? 'lida' : 'lidas'}`} />
                         : opening === c.id && <span className="ml-auto text-xs text-muted-foreground">Abrindo…</span>}
                     </span>
                     <span className="mt-1 flex items-center gap-1.5">
+                      {c.channel === 'EMAIL' && <Badge>E-mail</Badge>}
                       {c.hasInbound && (c.closed ? <Badge>Encerrado</Badge> : <Badge tone={badge.tone}>{badge.label}</Badge>)}
                       {c.hasInbound && c.rating && <span className="inline-flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground"><Icon name="star" size="xs" className="text-priority-gold" aria-hidden />{c.rating}</span>}
                       {c.hasInbound && c.tenants[0] && <span className="truncate text-xs text-muted-foreground">{c.tenants[0]}{c.tenants.length > 1 ? ` +${c.tenants.length - 1}` : ''}</span>}

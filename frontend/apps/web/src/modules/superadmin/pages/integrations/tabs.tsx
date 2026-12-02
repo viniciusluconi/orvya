@@ -127,7 +127,7 @@ export function EmailTab({ smtp, test, defaultRecipient }: { smtp: Integrations[
   return (
     <>
       <Card
-        title="Configuração"
+        title="SMTP (reserva)"
         rows={[
           ['Remetente', smtp.fromEmail ? `${smtp.fromName ?? ''} <${smtp.fromEmail}>`.trim() : '—'],
           ['Servidor de envio', smtp.host ? `${smtp.host}:${smtp.port ?? ''}` : '—'],

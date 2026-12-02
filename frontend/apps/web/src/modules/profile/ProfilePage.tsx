@@ -280,6 +280,15 @@ const PREFS: Pref[] = [
   { key: 'dailyReport', label: 'Relatório do dia (agenda)', hint: 'Resumo diário, às 19h, das atividades do dia cumpridas, não cumpridas e pendentes.', ...daily('dailyReport') },
   { key: 'overdueTasks', label: 'Tarefas atrasadas', hint: 'Resumo diário, às 7h, das atividades em aberto que já venceram.', ...channel(['overdueTasks']) },
   { key: 'tasks', label: 'Tarefas delegadas', hint: 'Quando alguém delegar uma tarefa para você.', ...channel(['tasks']) },
+  // Campanhas do Orvya pelo Hostinger Reach: vem ligada; desligar descadastra o contato no Reach na sincronização seguinte.
+  {
+    key: 'news',
+    label: 'Novidades e dicas do Orvya',
+    hint: 'E-mails ocasionais sobre recursos novos, dicas de uso e conteúdos para escritórios. Dá para sair a qualquer momento pelo link do próprio e-mail.',
+    options: [{ value: 'ON', label: 'Receber por email' }, NOT_RECEIVE],
+    read: (p) => (emailPrefEnabled(p.email, 'news') ? 'ON' : 'OFF'),
+    write: (v) => ({ email: { news: v === 'ON' } }),
+  },
 ];
 
 // O push só sai do aviso gravado na área de notificações: desligada ali, a opção do celular fica indisponível.
@@ -296,6 +305,26 @@ interface PreferencesDto {
   timezone: string;
   notificationPrefs: Prefs;
   widgetsConfig: Record<string, boolean>;
+}
+
+/** Aviso quando os e-mails do Orvya para o endereço da conta estão voltando (endereço bloqueado por devolução). */
+function EmailBounceNotice() {
+  const toast = useToast();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['me', 'email-status'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<{ blocked: boolean; reason?: string; detail?: string | null; since?: string }>('/me/email-status', undefined, { signal }) });
+  const release = useMutation({
+    mutationFn: () => api.post('/me/email-status/release'),
+    onMutate: () => toast.loading('Liberando o seu e-mail…'),
+    onSuccess: (_r, _v, id) => { toast.success('Pronto. Os próximos e-mails do Orvya voltam a ser enviados.', { id }); void qc.invalidateQueries({ queryKey: ['me', 'email-status'] }); },
+    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+  });
+  if (!q.data?.blocked) return null;
+  return (
+    <Banner tone="danger" title="Os e-mails do Orvya para o seu endereço estão voltando">
+      <p className="m-0">O servidor do seu e-mail recusou as últimas mensagens{q.data.reason === 'SOFT_BOUNCE' ? ' (caixa cheia ou indisponível)' : ''}, e os avisos por e-mail foram pausados. Confira o endereço em Identificação ou libere o espaço da caixa e tente de novo.</p>
+      <Button className="mt-3" size="sm" variant="outline" loading={release.isPending} onClick={() => release.mutate()}>Já corrigi, voltar a enviar</Button>
+    </Banner>
+  );
 }
 
 function NotificationsTab() {
@@ -325,6 +354,7 @@ function NotificationsTab() {
   const set = (patch: Prefs) => setDraft((d) => deepMerge(d ?? {}, patch));
   return (
     <>
+      <EmailBounceNotice />
       <Card footer={<>
         <Button disabled={save.isPending} variant="cancel" onClick={() => editor.close(() => { editor.hydrate(); setDraft(q.data?.notificationPrefs ?? {}); })}>
           Cancelar

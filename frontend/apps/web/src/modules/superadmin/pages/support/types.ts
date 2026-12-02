@@ -3,7 +3,7 @@ import type { BadgeTone } from '@orvya/ui';
 
 export type SupportMode = 'AI' | 'HUMAN';
 export type MediaType = 'image' | 'video' | 'audio' | 'document';
-export type SupportChannelKey = 'WHATSAPP';
+export type SupportChannelKey = 'WHATSAPP' | 'EMAIL';
 
 export interface SupportCounts {
   /** Com a equipe, sem ninguém atribuído. */

@@ -125,7 +125,7 @@ export function ConversationThread(props: ThreadProps) {
       : c.windowEndsAt
         ? (c.windowOpen ? `Janela de 24 h aberta até ${dateTime(c.windowEndsAt)}` : `Janela de 24 h fechada desde ${dateTime(c.windowEndsAt)}`)
         : null;
-  const contactLine = c.contact?.phone ?? (c.username ? `@${c.username}` : 'Sem número');
+  const contactLine = c.contact?.phone ?? (c.channel === 'EMAIL' ? c.contact?.email ?? c.email ?? 'Sem e-mail' : c.username ? `@${c.username}` : 'Sem número');
   const menu = [
     { label: c.contact?.saved ? 'Editar contato' : 'Salvar contato', onClick: editContact, hidden: !canReply },
     { label: 'Encerrar atendimento', onClick: props.onCloseService, hidden: !canReply || c.closed || !c.hasInbound },
@@ -222,7 +222,7 @@ export function ConversationThread(props: ThreadProps) {
         <Field label="Nome completo" htmlFor="support-contact-name" hint="Vazio volta para o nome do cadastro.">
           <TextInput id="support-contact-name" value={contactName} maxLength={120} autoComplete="off" onChange={(e) => setContactName(e.target.value)} />
         </Field>
-        <p className="m-0 mt-3 text-sm text-muted-foreground">{c.contact?.phone ?? (c.username ? `@${c.username}` : '')}</p>
+        <p className="m-0 mt-3 text-sm text-muted-foreground">{c.contact?.phone ?? (c.channel === 'EMAIL' ? c.contact?.email ?? '' : c.username ? `@${c.username}` : '')}</p>
       </FormModal>
     </section>
   );

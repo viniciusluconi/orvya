@@ -23,6 +23,8 @@ export const billingPath = (tab?: BillingTab, query?: Record<string, string | un
   withQuery(`${SA}/billing`, { tab: tab && tab !== 'invoices' ? tab : undefined, ...query });
 export const invoicePath = (id: string) => `${SA}/billing/invoices/${id}`;
 export const integrationPath = (key?: string) => (key ? `${SA}/integrations/${key}` : `${SA}/integrations`);
+/** Caixa de e-mail da plataforma (Mail API da Hostinger). */
+export const mailPath = `${SA}/mail`;
 /** Atendimento; com `conversation`, abre a conversa (é o link do aviso por e-mail à equipe). */
 export const supportPath = (conversation?: string | null) => withQuery(`${SA}/support`, { conversation });
 export const whatsappPath = (tab?: 'overview' | 'connection' | 'templates', conversation?: string | null) =>

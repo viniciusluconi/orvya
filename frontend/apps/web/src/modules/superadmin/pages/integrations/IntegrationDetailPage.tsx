@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BackLink, Badge, Button, Card, PageHeader, Skeleton, Switch, useToast } from '@orvya/ui';
+import { BackLink, Badge, Button, PageHeader, Skeleton, Switch, useToast } from '@orvya/ui';
 import NotFoundPage from '@/pages/NotFoundPage';
 import { api, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/auth';
@@ -11,6 +11,7 @@ import { integrationPath, supportPath } from '../../paths';
 import { copyActive, useConnectionTest, useIntegrationTest, useIntegrationToggle, type Integrations } from './shared';
 import { AccountsTab, AsaasTab, EmailTab, GoogleTab, OdsignTab, StorageTab } from './tabs';
 import { MailOutbox } from './MailOutbox';
+import { EmailIntegration } from './EmailPanels';
 import { WhatsAppPanel } from './whatsapp/WhatsAppPanel';
 import { STATE_TONE, type IntegrationKey, type IntegrationSummary } from './types';
 import { AdsConversionsPanel } from './AdsConversionsPanel';
@@ -59,7 +60,7 @@ function LegacyIntegration({ k }: { k: IntegrationKey }) {
     <div className="space-y-6">
       {k === 'asaas' && <AsaasTab a={d.asaas} test={asaasTest} />}
       {k === 'office-charges' && <AccountsTab d={d} />}
-      {k === 'smtp' && <><EmailTab smtp={d.smtp} test={smtpTest} defaultRecipient={me.user.email} /><Card title="Mensagens enviadas" flush><MailOutbox /></Card></>}
+      {k === 'smtp' && <EmailIntegration defaultRecipient={me.user.email} smtp={<EmailTab smtp={d.smtp} test={smtpTest} defaultRecipient={me.user.email} />} sent={<MailOutbox />} />}
       {k === 'storage' && <StorageTab storage={d.storage} test={storageTest} copying={storageCopy.isPending} onCopy={() => storageCopy.mutate()} />}
       {k === 'google' && <GoogleTab google={d.google} test={googleTest} />}
       {k === 'odsign' && <OdsignTab odsign={d.odsign} test={odsignTest} />}

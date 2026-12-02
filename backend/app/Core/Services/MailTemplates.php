@@ -4,6 +4,7 @@ namespace App\Core\Services;
 
 use App\Core\Support\Js;
 use App\Core\Support\Sanitize;
+use App\Modules\Email\Unsubscribe;
 use InvalidArgumentException;
 
 /** Layout e inventário dos e-mails transacionais (core/mail-templates.ts). */
@@ -397,6 +398,8 @@ final class MailTemplates
         $links = ['<a href="'.$app.'" style="'.$footerLink.'">'.$site.'</a>'];
         if (! empty($info['preferences'])) {
             $links[] = '<a href="'.$app.'/app/profile/notifications" style="'.$footerLink.'">Preferências de notificação</a>';
+            // Trocado no envio (MailService) pelo descadastro em um clique deste aviso.
+            $links[] = '<a href="'.Unsubscribe::PLACEHOLDER.'" style="'.$footerLink.'">Parar de receber este aviso</a>';
         }
         $links[] = '<a href="'.$e((string) config('brand.links.privacy')).'" style="'.$footerLink.'">Política de Privacidade</a>';
         $links[] = '<a href="'.$e((string) config('brand.links.terms')).'" style="'.$footerLink.'">Termos de Uso</a>';

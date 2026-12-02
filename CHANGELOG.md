@@ -1,5 +1,43 @@
 # Histórico de versões
 
+## [2.3.1] — 01/12/2026
+
+- E-mail: botões da janela de escrever no padrão dos demais modais
+- E-mail: botões com texto sem ícone, no padrão do app
+
+## [2.3.0] — 01/12/2026
+
+- Super Admin: nova página E-mail, com a caixa da plataforma como um cliente de e-mail
+- E-mail: escrever, responder, responder a todos e encaminhar, com anexos
+- E-mail: assinaturas e modelos de e-mail da equipe
+- E-mail: seleção de várias mensagens e ações rápidas (lida, sinalizar, spam, lixeira e excluir de vez)
+- Integrações: e-mail em abas, com o atalho para a caixa
+
+## [2.2.3] — 01/12/2026
+
+- Super Admin: caixa de entrada com as pastas numa faixa, leitura mais larga e rolagem própria da lista e da mensagem
+
+## [2.2.2] — 01/12/2026
+
+- Super Admin: integração de e-mail em seções no menu lateral (visão geral, caixa de entrada, enviados, entregabilidade, bloqueados, API, SMTP e campanhas)
+- Super Admin: caixa de entrada como um cliente de e-mail, com pastas, lista, leitura e anexos
+- Super Admin: gráfico diário de envios na entregabilidade
+
+## [2.2.1] — 01/12/2026
+
+- E-mail: remetentes automáticos (noreply, notas fiscais) não abrem atendimento
+- Reach: a primeira sincronização espera a Hostinger criar os contatos antes das tags
+
+## [2.2.0] — 01/12/2026
+
+- E-mail: envio pela API de e-mail da Hostinger (Agentic Mail), com o SMTP de reserva
+- E-mail: devoluções lidas na caixa, endereços inválidos bloqueados e marcados como devolvidos
+- E-mail: descadastro em um clique nos avisos ("Parar de receber este aviso")
+- Super Admin: painel de e-mail com entregabilidade, endereços bloqueados e mensagens recebidas
+- Atendimento: canal E-mail (suporte@orvya.net entra na fila e a resposta sai por e-mail)
+- Campanhas: contatos e tags sincronizados com o Hostinger Reach; "Novidades e dicas do Orvya" no perfil
+- Perfil: aviso quando os e-mails do Orvya estão voltando
+
 ## [2.1.9] — 01/12/2026
 
 - Super Admin: Planos, Funções, Cupons, Adicionais e Convênios em cartões

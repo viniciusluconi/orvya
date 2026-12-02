@@ -25,6 +25,7 @@ const STATUS: Record<string, { label: string; tone: BadgeTone }> = {
   SENDING: { label: 'Enviando', tone: 'info' },
   SENT: { label: 'Enviado', tone: 'success' },
   CANCELED: { label: 'Cancelado', tone: 'danger' },
+  BOUNCED: { label: 'Devolvido', tone: 'danger' },
 };
 const FILTERS = { status: '', q: '' };
 const KEEP = ['tab', 'section'] as const;

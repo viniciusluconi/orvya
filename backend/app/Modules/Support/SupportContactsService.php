@@ -42,6 +42,10 @@ class SupportContactsService
     {
         $phone = isset($identity['phone']) && $identity['phone'] !== '' ? (string) $identity['phone'] : null;
         $bsuid = isset($identity['bsuid']) && $identity['bsuid'] !== '' ? (string) $identity['bsuid'] : null;
+        $email = isset($identity['email']) && is_string($identity['email']) && $identity['email'] !== '' ? mb_strtolower(trim($identity['email'])) : null;
+        if (! $phone && ! $bsuid && $email) {
+            return $this->resolveEmail($email, $identity);
+        }
         if (! $phone && ! $bsuid) {
             throw Errors::rule('SUPPORT_CONTACT_UNKNOWN', 'Contato sem número nem identificador.');
         }
@@ -87,6 +91,39 @@ class SupportContactsService
                 $contact->update($changes);
             }
             $this->remember($contact);
+
+            return $contact;
+        });
+    }
+
+    /**
+     * Contato de quem escreveu por e-mail (canal EMAIL): pelo endereço, ligado ao usuário do Orvya com o mesmo e-mail.
+     *
+     * @param  array<string, mixed>  $identity
+     */
+    private function resolveEmail(string $email, array $identity): SupportContact
+    {
+        return Db::adminTx(function () use ($email, $identity) {
+            Db::admin()->select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['support-contact:e:'.$email]);
+            $now = Carbon::now();
+            $contact = SupportContact::admin()->whereRaw('lower("email") = ?', [$email])->orderByRaw('"phone" IS NULL')->first();
+            $profile = isset($identity['profileName']) ? mb_substr(trim((string) $identity['profileName']), 0, 120) : '';
+            $user = User::admin()->whereRaw('lower(email) = ?', [$email])->first(['id', 'name']);
+            if (! $contact) {
+                $contact = SupportContact::admin()->create(array_filter([
+                    'email' => $email, 'profileName' => $profile ?: null, 'firstSeenAt' => $now, 'lastSeenAt' => $now,
+                    'userId' => $user?->id, 'name' => $user?->name ?: ($profile ?: null), 'nameSource' => $user ? 'USER' : null,
+                ], static fn ($v) => $v !== null));
+            } else {
+                $changes = ['lastSeenAt' => $now, 'firstSeenAt' => $contact->firstSeenAt ?? $now];
+                if ($profile !== '' && $contact->profileName !== $profile) {
+                    $changes['profileName'] = $profile;
+                }
+                if ($user && ! $contact->userId) {
+                    $changes['userId'] = $user->id;
+                }
+                $contact->update($changes);
+            }
 
             return $contact;
         });
