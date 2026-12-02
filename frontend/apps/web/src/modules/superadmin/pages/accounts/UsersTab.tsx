@@ -7,7 +7,7 @@ import { api } from '@/lib/api';
 import { date, relative, time } from '@/lib/format';
 import { CsvButton, ErrorCard, useSaPerms, type AdminPage } from '../../ui';
 import { accountsPath, officePath, userPath } from '../../paths';
-import { useListParams } from '../../kit';
+import { FilterSectionLayout, useListParams } from '../../kit';
 import { UserBulkModal, type UserBulk } from './bulk';
 import type { AccountsStats } from './AccountsPage';
 
@@ -31,14 +31,17 @@ export function UserStatusBadge({ u }: { u: Pick<UserRow, 'isActive' | 'lockedUn
 }
 
 const FILTERS = ['q', 'status', 'role', 'tenantId', 'tenantName'] as const;
+/** A situação fica no menu lateral, não nos filtros: "Limpar filtros" a mantém. */
+const KEEP = ['status'] as const;
 
 function statusQuery(status: string): Record<string, string> {
   if (status === 'neverLoggedIn') return { neverLoggedIn: '1' };
   return status ? { status } : {};
 }
 
+/** Usuários, separados por situação no menu lateral (com o total de cada uma), com filtros, busca e ações em lote. */
 export function UsersTab({ stats }: { stats?: AccountsStats }) {
-  const list = useListParams(FILTERS, { defaultSort: { key: 'createdAt', dir: 'desc' } });
+  const list = useListParams(FILTERS, { defaultSort: { key: 'createdAt', dir: 'desc' }, keep: KEEP });
   const perms = useSaPerms();
   const navigate = useNavigate();
   const [selected, setSelected] = useState<string[]>([]);
@@ -54,16 +57,16 @@ export function UsersTab({ stats }: { stats?: AccountsStats }) {
     placeholderData: keepPreviousData,
   });
   const u = stats?.users;
+  const statusGroup: FilterGroup = {
+    key: 'status', title: 'Situação', allLabel: 'Todas as situações',
+    options: [
+      { value: 'ACTIVE', label: 'Ativos', count: u?.active },
+      { value: 'LOCKED', label: 'Bloqueados', count: u?.locked },
+      { value: 'INACTIVE', label: 'Inativos', count: u?.inactive },
+      { value: 'neverLoggedIn', label: 'Nunca acessaram', count: u?.neverLoggedIn },
+    ],
+  };
   const filterGroups: FilterGroup[] = [
-    {
-      key: 'status', title: 'Situação', allLabel: 'Todas as situações',
-      options: [
-        { value: 'ACTIVE', label: 'Ativos', count: u?.active },
-        { value: 'LOCKED', label: 'Bloqueados', count: u?.locked },
-        { value: 'INACTIVE', label: 'Inativos', count: u?.inactive },
-        { value: 'neverLoggedIn', label: 'Nunca acessaram', count: u?.neverLoggedIn },
-      ],
-    },
     { key: 'role', title: 'Acesso ao painel', multiple: true, options: Object.entries(PLATFORM_ROLE_LABEL).map(([value, label]) => ({ value, label })) },
   ];
   const columns: Column<UserRow>[] = [
@@ -102,41 +105,46 @@ export function UsersTab({ stats }: { stats?: AccountsStats }) {
   ];
   return (
     <>
-      <Toolbar>
-        <FilterButton title="Filtros dos usuários" groups={filterGroups} value={list.filters} onApply={(next) => { setSelected([]); list.setFilter(next); }} />
-        <SearchBox autoComplete="off" inputLabel="Nome ou e-mail" placeholder="Nome ou e-mail" value={list.filters.q} minLength={2} onCommit={(value) => { setSelected([]); list.setFilter({ q: value }); }} />
-        {list.hasFilters && <Button variant="link" size="sm" onClick={() => { setSelected([]); list.clear(); }}>Limpar filtros</Button>}
-        <div className="ml-auto"><CsvButton path="/superadmin/users/export.csv" query={query} name="usuarios" /></div>
-      </Toolbar>
-      <FilterChips className="-mt-2 mb-4" groups={filterGroups} value={list.filters} onRemove={(key) => { setSelected([]); list.setFilter({ [key]: null }); }}>
-        {list.filters.tenantId && <Chip filter onRemove={() => list.setFilter({ tenantId: null, tenantName: null })}>{`Escritório: ${tenantName || 'selecionado'}`}</Chip>}
-      </FilterChips>
-      <BulkBar count={selected.length} onClear={() => setSelected([])}>
-        <Button size="sm" variant="outline" onClick={() => setBulk('revoke-sessions')}>Encerrar sessões</Button>
-        <Button size="sm" variant="outline" onClick={() => setBulk('unlock')}>Desbloquear</Button>
-        <Button size="sm" variant="outline" onClick={() => setBulk('password-reset')}>Enviar redefinição de senha</Button>
-      </BulkBar>
-      <Table
-        caption="Usuários"
-        columns={columns}
-        rows={q.data?.data ?? []}
-        rowKey={(row) => row.id}
-        loading={!q.data && !q.isError}
-        refreshing={q.isPlaceholderData}
-        error={q.isError && !q.data ? <ErrorCard error={q.error} onRetry={q.refetch} /> : undefined}
-        sort={list.sort}
-        onSort={list.setSort}
-        selectable={perms.canWrite}
-        selected={selected}
-        onSelectedChange={setSelected}
-        getRowLabel={(row) => row.name}
-        rowMenu={menu}
-        rowMenuLabel={(row) => `Ações para ${row.name}`}
-        empty={list.hasFilters
-          ? <EmptyState compact filtered title="Nenhum usuário encontrado" />
-          : <EmptyState compact illustration="team" title="Nenhum usuário cadastrado" action={<Link to={accountsPath('offices')}>Ver escritórios</Link>} />}
-      />
-      {q.data && <Pagination page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={list.setPage} onPageSize={list.setPageSize} />}
+      <FilterSectionLayout group={statusGroup} value={status} onChange={(next) => { setSelected([]); list.setFilter({ status: next }); }}>
+        <Toolbar>
+          <FilterButton title="Filtros dos usuários" groups={filterGroups} value={list.filters} onApply={(next) => { setSelected([]); list.setFilter(next); }} />
+          <SearchBox autoComplete="off" inputLabel="Nome ou e-mail" placeholder="Nome ou e-mail" value={list.filters.q} minLength={2} onCommit={(value) => { setSelected([]); list.setFilter({ q: value }); }} />
+          {list.hasFilters && <Button variant="link" size="sm" onClick={() => { setSelected([]); list.clear(); }}>Limpar filtros</Button>}
+          <div className="ml-auto"><CsvButton path="/superadmin/users/export.csv" query={query} name="usuarios" /></div>
+        </Toolbar>
+        <FilterChips className="-mt-2 mb-4" groups={filterGroups} value={list.filters} onRemove={(key) => { setSelected([]); list.setFilter({ [key]: null }); }}>
+          {list.filters.tenantId && <Chip filter onRemove={() => list.setFilter({ tenantId: null, tenantName: null })}>{`Escritório: ${tenantName || 'selecionado'}`}</Chip>}
+        </FilterChips>
+        <BulkBar count={selected.length} onClear={() => setSelected([])}>
+          <Button size="sm" variant="outline" onClick={() => setBulk('revoke-sessions')}>Encerrar sessões</Button>
+          <Button size="sm" variant="outline" onClick={() => setBulk('unlock')}>Desbloquear</Button>
+          <Button size="sm" variant="outline" onClick={() => setBulk('password-reset')}>Enviar redefinição de senha</Button>
+        </BulkBar>
+        <Table
+          caption="Usuários"
+          columns={columns}
+          rows={q.data?.data ?? []}
+          rowKey={(row) => row.id}
+          loading={!q.data && !q.isError}
+          refreshing={q.isPlaceholderData}
+          error={q.isError && !q.data ? <ErrorCard error={q.error} onRetry={q.refetch} /> : undefined}
+          sort={list.sort}
+          onSort={list.setSort}
+          selectable={perms.canWrite}
+          selected={selected}
+          onSelectedChange={setSelected}
+          getRowLabel={(row) => row.name}
+          rowMenu={menu}
+          rowMenuLabel={(row) => `Ações para ${row.name}`}
+          // A situação do menu lateral não é filtro: sem busca nem filtros, o vazio diz só que não há usuário nela.
+          empty={list.hasFilters
+            ? <EmptyState compact filtered title="Nenhum usuário encontrado" />
+            : status
+              ? <EmptyState compact illustration="team" title="Nenhum usuário nesta situação" />
+              : <EmptyState compact illustration="team" title="Nenhum usuário cadastrado" action={<Link to={accountsPath('offices')}>Ver escritórios</Link>} />}
+        />
+        {q.data && <Pagination page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={list.setPage} onPageSize={list.setPageSize} />}
+      </FilterSectionLayout>
       {bulk && <UserBulkModal action={bulk} ids={selected} onClose={() => setBulk(null)} onDone={() => setSelected([])} />}
     </>
   );

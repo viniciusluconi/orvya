@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { applyFilter, as, deleteTenant, pageTab, PW, U, uid } from './30-helpers';
+import { as, deleteTenant, pageTab, pickSection, PW, U, uid } from './30-helpers';
 
 // Super Admin reformulado: menu, abas e filtros na URL, gavetas com foco e Escape,
 // detalhe do escritório, permissões por área, acesso para atendimento, redirecionamentos das telas antigas e recursos
@@ -92,16 +92,19 @@ test('contas: busca, filtro, ordenação e aba na URL e gaveta de criação com 
   await page.getByPlaceholder(/Nome, CPF\/CNPJ/).fill(T.name);
   await expect(page).toHaveURL(/[?&]q=/);
   await expect(page.getByRole('link', { name: T.name })).toBeVisible();
-  // Filtro de situação na URL (no botão único "Filtrar"): o escritório de teste está em teste grátis e não aparece entre
-  // os suspensos.
-  await applyFilter(page, 'Filtros dos escritórios', /^Em teste grátis/);
+  // Situação no menu lateral da lista (fora do "Filtrar"), na URL: o escritório de teste está em teste grátis e não
+  // aparece entre os suspensos.
+  await pickSection(page, 'Situação', /^Em teste grátis/);
   await expect(page).toHaveURL(/[?&]status=TRIAL/);
   await expect(page.getByRole('link', { name: T.name })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Filtrar (1)' })).toBeVisible();
-  await applyFilter(page, 'Filtros dos escritórios', /^Suspensos/);
+  await pickSection(page, 'Situação', /^Suspensos/);
   await expect(page).toHaveURL(/[?&]status=SUSPENDED/);
   await expect(page.getByRole('link', { name: T.name })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Limpar filtros' }).click();
+  // "Limpar filtros" tira a busca e mantém a situação do menu lateral; "Todas as situações" a tira.
+  await page.getByRole('button', { name: 'Limpar filtros' }).first().click();
+  await expect(page).not.toHaveURL(/[?&]q=/);
+  await expect(page).toHaveURL(/[?&]status=SUSPENDED/);
+  await pickSection(page, 'Situação', 'Todas as situações');
   await expect(page).not.toHaveURL(/[?&](status|q)=/);
   // Ordenação na URL, com a ordem anunciada no cabeçalho da coluna.
   const column = page.getByRole('columnheader', { name: /^Escritório/ });

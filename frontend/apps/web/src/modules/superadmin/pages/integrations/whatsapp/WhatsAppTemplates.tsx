@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Badge, Banner, Button, Checkbox, DescriptionList, EmptyState, Icon, Modal, SearchBox, Segmented, Table, Toolbar, useConfirm, useToast, type Column } from '@orvya/ui';
+import { Badge, Banner, Button, Checkbox, DescriptionList, EmptyState, Icon, Modal, SearchBox, Table, Toolbar, useConfirm, useToast, type Column } from '@orvya/ui';
 import { AddButton } from '@/components/AddButton';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime, relative } from '@/lib/format';
+import { SectionLayout } from '../../../kit';
 import { useSaPerms } from '../../../ui';
 import { WaPreview } from '../../support/wa';
 import { QUALITY, TEMPLATE_TONE, type RecommendedTemplate, type TemplateCatalog, type WhatsAppTemplateRow } from './types';
@@ -12,9 +13,11 @@ import { WhatsAppTemplateDrawer, type TemplateDrawerMode } from './WhatsAppTempl
 const KEY = ['sa', 'integrations', 'whatsapp', 'templates'];
 type View = 'all' | 'approved' | 'pending' | 'rejected' | 'paused';
 const GROUPS: Record<Exclude<View, 'all'>, string[]> = { approved: ['APPROVED'], pending: ['PENDING', 'IN_APPEAL'], rejected: ['REJECTED'], paused: ['PAUSED', 'DISABLED', 'LIMIT_EXCEEDED', 'LOCKED', 'ARCHIVED'] };
+/** Total à direita de cada item do menu lateral da situação, como nos menus de situação das outras listas. */
+const total = (n: number) => <span className="text-xs text-muted-foreground tabular-nums">{n.toLocaleString('pt-BR')}</span>;
 
 /**
- * Modelos de mensagem da conta, sincronizados com a Meta: filtro por situação, busca, prévia, editar, duplicar e
+ * Modelos de mensagem da conta, sincronizados com a Meta: situação no menu lateral, busca, prévia, editar, duplicar e
  * excluir. O Atendimento usa os de Utilidade e de Marketing aprovados (começar conversa, retomar depois de 24 h e as
  * campanhas). A Meta avisa pelo webhook quando aprova, recusa, pausa ou muda a categoria de um modelo.
  */
@@ -116,46 +119,55 @@ export function WhatsAppTemplates({ catalog, configured }: { catalog: TemplateCa
   ];
 
   return (
-    <div className="flex flex-col gap-4">
-      <Toolbar>
-        <SearchBox value={q} onChange={setQ} inputLabel="Buscar modelos" placeholder="Nome ou texto" />
-        <Segmented<View> ariaLabel="Situação dos modelos" value={view} onChange={setView} options={[
-          { value: 'all', label: `Todos (${live.length})` },
-          { value: 'approved', label: `Aprovados (${count('approved')})` },
-          { value: 'pending', label: `Em análise (${count('pending')})` },
-          { value: 'rejected', label: `Rejeitados (${count('rejected')})` },
-          { value: 'paused', label: `Pausados (${count('paused')})` },
-        ]} />
-        {!ro && (
-          <span className="ml-auto flex flex-wrap gap-2">
-            <Button variant="outline" loading={sync.isPending} disabled={!configured} onClick={() => sync.mutate()}>Sincronizar</Button>
-            {missing.length > 0 && <Button variant="outline" disabled={!configured} onClick={() => { setPicked(missing.map((r) => r.name)); setRecommendedOpen(true); }}>Recomendados ({missing.length})</Button>}
-            <AddButton label="Adicionar modelo" disabled={!configured} onClick={() => setEditor({ mode: 'create', source: null })} />
-          </span>
-        )}
-      </Toolbar>
-      {catalog.syncedAt && <p className="m-0 text-xs text-muted-foreground">Sincronizado com a Meta {relative(catalog.syncedAt)}.</p>}
-
-      <Table
-        columns={columns}
-        rows={rows}
-        rowKey={(t) => t.id}
-        rowMenuLabel={(t) => `Ações para ${t.name}`}
-        rowMenu={ro ? undefined : (t) => [
-          { label: 'Editar', hidden: !t.editable, onClick: () => setEditor({ mode: 'edit', source: t }) },
-          { label: 'Duplicar como novo', hidden: !t.form, onClick: () => setEditor({ mode: 'duplicate', source: t }) },
-          { separator: true, hidden: !t.editable && !t.form },
-          { label: 'Excluir', danger: true, disabled: !t.deletable, onClick: () => void askRemove(t) },
+    <>
+      <SectionLayout<View>
+        label="Situação"
+        title="Situação"
+        value={view}
+        onChange={setView}
+        items={[
+          { key: 'all', label: 'Todas as situações', trailing: total(live.length) },
+          { key: 'approved', label: 'Aprovados', trailing: total(count('approved')) },
+          { key: 'pending', label: 'Em análise', trailing: total(count('pending')) },
+          { key: 'rejected', label: 'Rejeitados', trailing: total(count('rejected')) },
+          { key: 'paused', label: 'Pausados', trailing: total(count('paused')) },
         ]}
-        empty={(
-          <EmptyState
-            compact
-            illustration={live.length ? 'filter' : 'documents'}
-            title={live.length ? 'Nenhum modelo neste filtro' : 'Nenhum modelo ainda'}
-            description={live.length ? 'Troque o filtro ou a busca.' : 'Crie um modelo ou use os recomendados do Atendimento.'}
+      >
+        <div className="flex min-w-0 flex-col gap-4">
+          <Toolbar>
+            <SearchBox value={q} onChange={setQ} inputLabel="Buscar modelos" placeholder="Nome ou texto" />
+            {!ro && (
+              <span className="ml-auto flex flex-wrap gap-2">
+                <Button variant="outline" loading={sync.isPending} disabled={!configured} onClick={() => sync.mutate()}>Sincronizar</Button>
+                {missing.length > 0 && <Button variant="outline" disabled={!configured} onClick={() => { setPicked(missing.map((r) => r.name)); setRecommendedOpen(true); }}>Recomendados ({missing.length})</Button>}
+                <AddButton label="Adicionar modelo" disabled={!configured} onClick={() => setEditor({ mode: 'create', source: null })} />
+              </span>
+            )}
+          </Toolbar>
+          {catalog.syncedAt && <p className="m-0 text-xs text-muted-foreground">Sincronizado com a Meta {relative(catalog.syncedAt)}.</p>}
+
+          <Table
+            columns={columns}
+            rows={rows}
+            rowKey={(t) => t.id}
+            rowMenuLabel={(t) => `Ações para ${t.name}`}
+            rowMenu={ro ? undefined : (t) => [
+              { label: 'Editar', hidden: !t.editable, onClick: () => setEditor({ mode: 'edit', source: t }) },
+              { label: 'Duplicar como novo', hidden: !t.form, onClick: () => setEditor({ mode: 'duplicate', source: t }) },
+              { separator: true, hidden: !t.editable && !t.form },
+              { label: 'Excluir', danger: true, disabled: !t.deletable, onClick: () => void askRemove(t) },
+            ]}
+            empty={(
+              <EmptyState
+                compact
+                illustration={live.length ? 'filter' : 'documents'}
+                title={live.length ? 'Nenhum modelo neste filtro' : 'Nenhum modelo ainda'}
+                description={live.length ? 'Troque o filtro ou a busca.' : 'Crie um modelo ou use os recomendados do Atendimento.'}
+              />
+            )}
           />
-        )}
-      />
+        </div>
+      </SectionLayout>
 
       <Modal
         open={!!viewing}
@@ -222,6 +234,6 @@ export function WhatsAppTemplates({ catalog, configured }: { catalog: TemplateCa
       </Modal>
 
       {editor && <WhatsAppTemplateDrawer mode={editor.mode} source={editor.source} catalog={catalog} onClose={() => setEditor(null)} onSaved={(row) => { qc.setQueryData<TemplateCatalog>(KEY, (old) => old && { ...old, templates: [...old.templates.filter((t) => t.id !== row.id), row].sort((a, b) => a.name.localeCompare(b.name)) }); void qc.invalidateQueries({ queryKey: ['sa', 'integrations', 'overview'] }); }} />}
-    </div>
+    </>
   );
 }

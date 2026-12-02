@@ -6,7 +6,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { date, todayIso } from '@/lib/format';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import { ACTIVITY_TYPES, ACTIVITY_TYPE_LABEL } from '@orvya/shared';
-import { Icon, Button, Checkbox, Disclosure, Dropdown, EmptyState, rowActionsClass, Pagination, Skeleton, useToast } from '@orvya/ui';
+import { AvatarStack, Icon, Button, Checkbox, Disclosure, Dropdown, EmptyState, rowActionsClass, Pagination, Skeleton, useToast } from '@orvya/ui';
 import { useQuickAdd } from '@/app/quickAdd';
 import { api, errorMessage } from '@/lib/api';
 import { useMembers } from '@/lib/lookups';
@@ -176,7 +176,7 @@ function TrashList({ items, loading, onRestore }: { items: (Activity & { purgeAt
           {items.map((a) => (
             <li key={a.id} className={rowClass}>
               {!perms.readOnly && <Checkbox aria-label={`Selecionar ${a.title}`} checked={selection.selected.includes(a.id)} disabled={selection.busy} onCheckedChange={checked => selection.toggle(a, checked === true)} />}
-              <ResponsibleAvatar activity={a} name={name} meId={me.user.id} />
+              <AvatarStack><ResponsibleAvatar activity={a} name={name} meId={me.user.id} /></AvatarStack>
               <div className={rowMainClass}>
                 <span className={cn(titlePlainClass, 'activity-title')}>{a.title}</span>
                 <div className={rowMetaClass}>

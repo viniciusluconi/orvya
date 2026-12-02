@@ -8,6 +8,7 @@ import { Icon, Button, Field, FilterButton, FilterChips, FormModal, Pagination, 
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { adminListing, apiQuery, StatusBadge, TenantLink, useOperationToast, useQueryFilters, useSaPerms, type AdminPage, type OperationTracking } from '../../ui';
+import { FilterSectionLayout } from '../../kit';
 
 // Conferência com os provedores de pagamento (Asaas da plataforma; Asaas e Efí dos escritórios) — doc 06 §A.7 e §A.9.7.
 
@@ -45,12 +46,15 @@ const TYPE_LABEL: Record<string, string> = {
   UNKNOWN_STATUS: 'Status desconhecido',
 };
 const DEFAULTS = { section: '', runId: '', status: 'OPEN', type: '' };
+/** A situação das divergências fica no menu lateral, não nos filtros: "Limpar filtros" a mantém. */
+const KEEP = ['status'];
 /**
- * Filtros das divergências. "Abertas" é a situação padrão: aparece como etiqueta (é uma restrição em vigor), e "Todas"
- * (`ALL` na URL) é a opção que limpa o grupo.
+ * Situação das divergências, no menu lateral. "Abertas" é a padrão: sem `status` na URL, o valor padrão (`OPEN`) a deixa
+ * marcada. "Todas" (o item do topo) fica como `ALL` na URL, e a API recebe a consulta sem situação.
  */
+const ITEM_STATUS_GROUP: FilterGroup = { key: 'status', title: 'Situação', allLabel: 'Todas', options: [{ value: 'OPEN', label: 'Abertas' }, { value: 'AUTO_FIXED', label: 'Corrigidas automaticamente' }, { value: 'APPLIED', label: 'Aplicadas' }, { value: 'IGNORED', label: 'Ignoradas' }] };
+/** Filtros das divergências (a situação fica no menu lateral). */
 const ITEM_GROUPS: FilterGroup[] = [
-  { key: 'status', title: 'Situação', allLabel: 'Todas', options: [{ value: 'OPEN', label: 'Abertas' }, { value: 'AUTO_FIXED', label: 'Corrigidas automaticamente' }, { value: 'APPLIED', label: 'Aplicadas' }, { value: 'IGNORED', label: 'Ignoradas' }] },
   { key: 'type', title: 'Tipo', allLabel: 'Todos os tipos', options: Object.entries(TYPE_LABEL).map(([value, label]) => ({ value, label })) },
 ];
 
@@ -69,7 +73,7 @@ const snap = (s: Record<string, unknown> | null) =>
 
 /** Conferência com o provedor: execuções, divergências e as notificações de pagamento (webhooks). */
 export function ReconciliationTab() {
-  const f = useQueryFilters(DEFAULTS);
+  const f = useQueryFilters(DEFAULTS, KEEP);
   const perms = useSaPerms();
   const toast = useToast();
   const qc = useQueryClient();
@@ -122,7 +126,9 @@ export function ReconciliationTab() {
       
       <Tabs idPrefix="tabs-reconciliationpage-1"
         value={tab}
-        onChange={(k) => f.set({ section: k === 'runs' ? null : k, runId: null })}
+        // As divergências e as notificações guardam a situação no mesmo parâmetro (`status`), com valores próprios: ao entrar
+        // nas notificações ou sair delas, a situação volta ao padrão (o menu lateral de uma lista não mostra o valor da outra).
+        onChange={(k) => f.set({ section: k === 'runs' ? null : k, runId: null, ...((k === 'webhooks') !== (tab === 'webhooks') ? { status: null } : {}) })}
         items={[
           { key: 'runs', label: 'Conferências' },
           { key: 'items', label: f.values.runId ? 'Divergências da conferência' : 'Todas as divergências' },
@@ -178,7 +184,8 @@ function Items({ f }: { f: ReturnType<typeof useQueryFilters<typeof DEFAULTS>> }
   const [ignore, setIgnore] = useState<Item | null>(null);
   const [note, setNote] = useState('');
   const listing = adminListing(q, f, { title: 'Nenhuma divergência encontrada', illustration: 'alerts-ok' });
-  const filters = { status: f.values.status === 'ALL' ? '' : f.values.status, type: f.values.type };
+  // "Abertas" é a padrão e sai da URL; "Todas" (o item do topo, `null`) fica como `ALL`.
+  const setStatus = (status: string | null) => f.set({ status: status === null ? 'ALL' : status === 'OPEN' ? null : status });
   const resolve = useMutation({
     mutationFn: (p: { id: string; action: 'APPLY_REMOTE' | 'IGNORE'; note?: string }) => api.post(`/superadmin/billing/reconciliation/items/${p.id}/resolve`, { action: p.action, note: p.note ?? null }),
     onMutate: (p) => toast.loading(p.action === 'IGNORE' ? 'Ignorando divergência…' : 'Aplicando dados do provedor…'),
@@ -192,46 +199,51 @@ function Items({ f }: { f: ReturnType<typeof useQueryFilters<typeof DEFAULTS>> }
   });
   return (
     <>
-      <Toolbar>
-        <FilterButton title="Filtros das divergências" groups={ITEM_GROUPS} value={filters} onApply={(next) => f.set({ status: next.status === 'OPEN' ? null : next.status || 'ALL', type: next.type || null })} />
-        {f.values.runId && <Button variant="link" size="sm" onClick={() => f.set({ runId: null })}>Ver todas as divergências</Button>}
-      </Toolbar>
-      <FilterChips className="-mt-2 mb-4" groups={ITEM_GROUPS} value={filters} onRemove={(key) => f.set(key === 'status' ? { status: 'ALL' } : { [key]: null })} />
-      <Table<Item>
-        caption="Divergências encontradas"
-        {...listing.table}
-        rowKey={(r) => r.id}
-        actionsVisibility="always"
-        columns={[
-          { key: 'type', header: 'Tipo', width: COLUMN_WIDTH.short, render: (r) => TYPE_LABEL[r.type] ?? r.type },
-          { key: 'ref', header: 'Fatura / código no provedor', width: COLUMN_WIDTH.code, render: (r) => <div>{r.localRef && r.localRef.startsWith('c') ? <Link to={invoicePath(r.localRef)}>{r.localRef}</Link> : r.localRef ?? '—'}<div><code >{r.asaasPaymentId ?? ''}</code></div></div> },
-          { key: 'tenant', header: 'Escritório', render: (r) => <TenantLink tenant={r.tenant} /> },
-          { key: 'local', header: 'No Orvya', render: (r) => snap(r.localSnapshot) },
-          { key: 'remote', header: 'Provedor', render: (r) => snap(r.remoteSnapshot) },
-          { key: 'status', header: 'Resolução', render: (r) => <div><StatusBadge kind="generic" status={r.status} />{r.note && <div className="muted" >{r.note}</div>}</div> },
-          { key: 'at', header: 'Detectada em', width: COLUMN_WIDTH.dateTime, render: (r) => dateTime(r.createdAt) },
-        ]}
-        actions={(r) =>
-          perms.canBilling && r.status === 'OPEN' ? (
-            <div className="row flex-nowrap">
-              {r.remoteSnapshot && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  loading={resolve.isPending && resolve.variables?.id === r.id}
-                  onClick={async () => { if (await confirm({ title: 'Aplicar os dados do provedor?', message: 'A cobrança no Orvya passará a ter as informações registradas no provedor de pagamentos.', confirmLabel: 'Aplicar' })) resolve.mutate({ id: r.id, action: 'APPLY_REMOTE' }); }}
-                >
-                  Aplicar dados do provedor
+      <FilterSectionLayout group={ITEM_STATUS_GROUP} value={f.values.status} onChange={setStatus}>
+        <Toolbar>
+          <FilterButton title="Filtros das divergências" groups={ITEM_GROUPS} value={f.values} onApply={(next) => f.set({ type: next.type || null })} />
+          {f.values.runId && <Button variant="link" size="sm" onClick={() => f.set({ runId: null })}>Ver todas as divergências</Button>}
+        </Toolbar>
+        <FilterChips className="-mt-2 mb-4" groups={ITEM_GROUPS} value={f.values} onRemove={(key) => f.set({ [key]: null })} />
+        <Table<Item>
+          caption="Divergências encontradas"
+          {...listing.table}
+          rowKey={(r) => r.id}
+          actionsVisibility="always"
+          columns={[
+            { key: 'type', header: 'Tipo', width: COLUMN_WIDTH.short, render: (r) => TYPE_LABEL[r.type] ?? r.type },
+            { key: 'ref', header: 'Fatura / código no provedor', width: COLUMN_WIDTH.code, render: (r) => <div>{r.localRef && r.localRef.startsWith('c') ? <Link to={invoicePath(r.localRef)}>{r.localRef}</Link> : r.localRef ?? '—'}<div><code >{r.asaasPaymentId ?? ''}</code></div></div> },
+            { key: 'tenant', header: 'Escritório', render: (r) => <TenantLink tenant={r.tenant} /> },
+            { key: 'local', header: 'No Orvya', render: (r) => snap(r.localSnapshot) },
+            { key: 'remote', header: 'Provedor', render: (r) => snap(r.remoteSnapshot) },
+            { key: 'status', header: 'Resolução', render: (r) => <div><StatusBadge kind="generic" status={r.status} />{r.note && <div className="muted" >{r.note}</div>}</div> },
+            { key: 'at', header: 'Detectada em', width: COLUMN_WIDTH.dateTime, render: (r) => dateTime(r.createdAt) },
+          ]}
+          actions={(r) =>
+            perms.canBilling && r.status === 'OPEN' ? (
+              <div className="row flex-nowrap">
+                {r.remoteSnapshot && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    loading={resolve.isPending && resolve.variables?.id === r.id}
+                    onClick={async () => { if (await confirm({ title: 'Aplicar os dados do provedor?', message: 'A cobrança no Orvya passará a ter as informações registradas no provedor de pagamentos.', confirmLabel: 'Aplicar' })) resolve.mutate({ id: r.id, action: 'APPLY_REMOTE' }); }}
+                  >
+                    Aplicar dados do provedor
+                  </Button>
+                )}
+                <Button size="sm" variant="link" onClick={() => setIgnore(r)}>
+                  Ignorar
                 </Button>
-              )}
-              <Button size="sm" variant="link" onClick={() => setIgnore(r)}>
-                Ignorar
-              </Button>
-            </div>
-          ) : null
-        }
-      />
-      {listing.pagination && <Pagination {...listing.pagination} />}
+              </div>
+            ) : null
+          }
+        />
+        {listing.pagination && <Pagination {...listing.pagination} />}
+        <p className="muted mt-4 mb-0 text-sm">
+          Divergências de assinatura e situações desconhecidas exigem análise manual.
+        </p>
+      </FilterSectionLayout>
       {ignore && (
         <FormModal open onClose={() => setIgnore(null)} title="Ignorar divergência?" confirmLabel="Ignorar" loading={resolve.isPending} disabled={!note.trim()} onConfirm={() => resolve.mutate({ id: ignore.id, action: 'IGNORE', note })}>
           <Field label="Motivo" required>
@@ -239,9 +251,6 @@ function Items({ f }: { f: ReturnType<typeof useQueryFilters<typeof DEFAULTS>> }
           </Field>
         </FormModal>
       )}
-      <p className="muted mt-4 mb-0 text-sm">
-        Divergências de assinatura e situações desconhecidas exigem análise manual.
-      </p>
     </>
   );
 }

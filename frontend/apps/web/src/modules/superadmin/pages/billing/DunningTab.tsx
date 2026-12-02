@@ -8,6 +8,7 @@ import { api, errorMessage } from '@/lib/api';
 import { date, dateTime, money } from '@/lib/format';
 import { adminListing, apiQuery, StatusBadge, TenantLink, useQueryFilters, useSaPerms, type AdminPage } from '../../ui';
 import { usePlanOptions } from '../../components/tenant';
+import { FilterSectionLayout } from '../../kit';
 
 // Inadimplência — doc 06 §A.8 e §A.9.6.
 
@@ -25,12 +26,15 @@ interface Row {
   lastContactAt: string | null;
 }
 const DEFAULTS = { stage: '', overdueRange: '', plan: '' };
+/** A etapa da cobrança fica no menu lateral, não nos filtros: "Limpar filtros" a mantém. */
+const KEEP = ['stage'];
 const STAGES = ['Sem pendência', '1º aviso', '2º aviso', 'Aviso de suspensão', 'Suspenso', 'Cancelado'];
+const STAGE_GROUP: FilterGroup = { key: 'stage', title: 'Etapa da cobrança', allLabel: 'Todas as etapas', options: STAGES.map((label, i) => ({ value: String(i), label })) };
 const OVERDUE_RANGES = ['1-5', '6-15', '16-30', '31-60', '60+'].map((v) => ({ value: v, label: v === '60+' ? 'Mais de 60 dias' : `${v.replace('-', ' a ')} dias` }));
 
-/** Inadimplência: escritórios com pagamento em atraso e o que fazer com cada um. As regras ficam na aba Regras. */
+/** Inadimplência: escritórios com pagamento em atraso, separados por etapa da cobrança no menu lateral, e o que fazer com cada um. As regras ficam na aba Regras. */
 export function DunningTab() {
-  const f = useQueryFilters(DEFAULTS);
+  const f = useQueryFilters(DEFAULTS, KEEP);
   const perms = useSaPerms();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -43,9 +47,9 @@ export function DunningTab() {
   const [graceDays, setGraceDays] = useState('7');
   const [suspend, setSuspend] = useState<Row | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: ['sa', 'dunning'] });
-  const listing = adminListing(q, f, { title: 'Nenhum escritório inadimplente no momento', illustration: 'alerts-ok' });
+  // A etapa do menu lateral não conta como filtro: sem escritórios nela, o vazio diz isso, e não que ninguém está em atraso.
+  const listing = adminListing(q, f, { title: f.values.stage ? 'Nenhum escritório nesta etapa' : 'Nenhum escritório inadimplente no momento', illustration: 'alerts-ok' });
   const groups: FilterGroup[] = [
-    { key: 'stage', title: 'Etapa da cobrança', allLabel: 'Todas as etapas', options: STAGES.map((label, i) => ({ value: String(i), label })) },
     { key: 'overdueRange', title: 'Dias de atraso', allLabel: 'Qualquer atraso', options: OVERDUE_RANGES },
     { key: 'plan', title: 'Plano', allLabel: plans.isError ? 'Todos (não foi possível carregar os planos)' : 'Todos os planos', options: plans.options.map((p) => ({ value: p.value, label: p.label })) },
   ];
@@ -63,35 +67,37 @@ export function DunningTab() {
 
   return (
     <>
-      <Toolbar>
-        <FilterButton title="Filtros da inadimplência" groups={groups} value={f.values} onApply={(next) => f.set(next)} />
-        {f.hasFilters && <Button variant="link" size="sm" onClick={f.clear}>Limpar filtros</Button>}
-      </Toolbar>
-      <FilterChips className="-mt-2 mb-4" groups={groups} value={f.values} onRemove={(key) => f.set({ [key]: null })} />
-      <Table<Row>
-        caption="Escritórios inadimplentes"
-        {...listing.table}
-        rowKey={(r) => r.subscriptionId}
-        columns={[
-          { key: 'tenant', header: 'Escritório', render: (r) => <span className="row"><span className="font-medium"><TenantLink tenant={r.tenant} /></span><StatusBadge status={r.tenant.status} /></span> },
-          { key: 'plan', header: 'Plano', width: COLUMN_WIDTH.short, render: (r) => r.plan?.code ?? '—' },
-          { key: 'value', header: 'Valor vencido', width: COLUMN_WIDTH.money, align: 'right', render: (r) => money(r.overdueValue) },
-          { key: 'oldest', header: 'Fatura mais antiga', width: COLUMN_WIDTH.code, render: (r) => (r.oldestDueDate ? `${date(r.oldestDueDate)} (${r.daysOverdue} dias)` : '—') },
-          { key: 'stage', header: 'Etapa da cobrança', render: (r) => STAGES[r.stage] ?? r.stageLabel },
-          { key: 'next', header: 'Próxima ação', render: (r) => r.nextAction ?? '—' },
-          { key: 'paused', header: 'Pausada até', width: COLUMN_WIDTH.date, render: (r) => (r.pausedUntil ? date(r.pausedUntil) : '—') },
-          { key: 'contact', header: 'Último contato', width: COLUMN_WIDTH.dateTime, render: (r) => (r.lastContactAt ? dateTime(r.lastContactAt) : '—') },
-        ]}
-        rowMenuLabel={(r) => `Ações para ${r.tenant.name}`}
-        rowMenu={(r) => [
-          { label: 'Abrir escritório', onClick: () => navigate(officePath(r.tenant.id)), hidden: !perms.canClients },
-          { label: 'Selecionar cobrança para reenviar', onClick: () => navigate(billingPath('invoices', { tenantId: r.tenant.id, tenantLabel: r.tenant.name, status: 'OVERDUE' })), hidden: !perms.canBilling },
-          { label: 'Pausar cobrança automática', onClick: () => setPause(r), hidden: !perms.canBilling },
-          { label: 'Suspender agora', onClick: () => setSuspend(r), hidden: !perms.canWrite || !perms.canClients || r.tenant.status === 'SUSPENDED', danger: true },
-          { label: 'Reativar com carência', onClick: () => { setGraceDays('7'); setReactivation(r); }, hidden: !perms.canBilling || r.tenant.status !== 'SUSPENDED' },
-        ]}
-      />
-      {listing.pagination && <Pagination {...listing.pagination} />}
+      <FilterSectionLayout group={STAGE_GROUP} value={f.values.stage} onChange={(stage) => f.set({ stage })}>
+        <Toolbar>
+          <FilterButton title="Filtros da inadimplência" groups={groups} value={f.values} onApply={(next) => f.set(next)} />
+          {f.hasFilters && <Button variant="link" size="sm" onClick={f.clear}>Limpar filtros</Button>}
+        </Toolbar>
+        <FilterChips className="-mt-2 mb-4" groups={groups} value={f.values} onRemove={(key) => f.set({ [key]: null })} />
+        <Table<Row>
+          caption="Escritórios inadimplentes"
+          {...listing.table}
+          rowKey={(r) => r.subscriptionId}
+          columns={[
+            { key: 'tenant', header: 'Escritório', render: (r) => <span className="row"><span className="font-medium"><TenantLink tenant={r.tenant} /></span><StatusBadge status={r.tenant.status} /></span> },
+            { key: 'plan', header: 'Plano', width: COLUMN_WIDTH.short, render: (r) => r.plan?.code ?? '—' },
+            { key: 'value', header: 'Valor vencido', width: COLUMN_WIDTH.money, align: 'right', render: (r) => money(r.overdueValue) },
+            { key: 'oldest', header: 'Fatura mais antiga', width: COLUMN_WIDTH.code, render: (r) => (r.oldestDueDate ? `${date(r.oldestDueDate)} (${r.daysOverdue} dias)` : '—') },
+            { key: 'stage', header: 'Etapa da cobrança', render: (r) => STAGES[r.stage] ?? r.stageLabel },
+            { key: 'next', header: 'Próxima ação', render: (r) => r.nextAction ?? '—' },
+            { key: 'paused', header: 'Pausada até', width: COLUMN_WIDTH.date, render: (r) => (r.pausedUntil ? date(r.pausedUntil) : '—') },
+            { key: 'contact', header: 'Último contato', width: COLUMN_WIDTH.dateTime, render: (r) => (r.lastContactAt ? dateTime(r.lastContactAt) : '—') },
+          ]}
+          rowMenuLabel={(r) => `Ações para ${r.tenant.name}`}
+          rowMenu={(r) => [
+            { label: 'Abrir escritório', onClick: () => navigate(officePath(r.tenant.id)), hidden: !perms.canClients },
+            { label: 'Selecionar cobrança para reenviar', onClick: () => navigate(billingPath('invoices', { tenantId: r.tenant.id, tenantLabel: r.tenant.name, status: 'OVERDUE' })), hidden: !perms.canBilling },
+            { label: 'Pausar cobrança automática', onClick: () => setPause(r), hidden: !perms.canBilling },
+            { label: 'Suspender agora', onClick: () => setSuspend(r), hidden: !perms.canWrite || !perms.canClients || r.tenant.status === 'SUSPENDED', danger: true },
+            { label: 'Reativar com carência', onClick: () => { setGraceDays('7'); setReactivation(r); }, hidden: !perms.canBilling || r.tenant.status !== 'SUSPENDED' },
+          ]}
+        />
+        {listing.pagination && <Pagination {...listing.pagination} />}
+      </FilterSectionLayout>
       {reactivation && <FormModal open title={`Reativar ${reactivation.tenant.name}`} confirmLabel="Reativar escritório" onClose={() => setReactivation(null)} loading={reactivate.isPending} disabled={!/^\d+$/.test(graceDays) || Number(graceDays) > 60} onConfirm={() => reactivate.mutate(reactivation)}><Field label="Carência em dias" hint="De 0 a 60 dias. Sete dias são sugeridos; revise antes de confirmar."><TextInput aria-label="Carência em dias" type="number" min={0} max={60} value={graceDays} onChange={event => setGraceDays(event.target.value)} /></Field></FormModal>}
       {pause && <PauseModal row={pause} onClose={() => setPause(null)} onDone={refresh} />}
       {suspend && <SuspendModal row={suspend} onClose={() => setSuspend(null)} onDone={refresh} />}

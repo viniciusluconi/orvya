@@ -6,7 +6,7 @@ import { dateTime, relative } from '@/lib/format';
 import { CsvButton, ErrorCard, type AdminPage } from '../../ui';
 import { AuditDetailModal, type AuditItem } from '../../components/shared';
 import { loadTenants, loadUsers } from '../../components/lookups';
-import { useListParams } from '../../kit';
+import { FilterSectionLayout, useListParams } from '../../kit';
 
 const AREAS = [
   { value: 'tenant.', label: 'Escritórios' },
@@ -41,18 +41,20 @@ function periodRange(period: string) {
 }
 
 const FILTERS = ['period', 'action', 'actorId', 'actorLabel', 'tenantId', 'tenantLabel', 'origin', 'entity', 'entityId'] as const;
+/** A área fica no menu lateral, não nos filtros (o mesmo `action` na URL e na API): "Limpar filtros" a mantém. */
+const KEEP = ['action'] as const;
+const AREA_GROUP: FilterGroup = { key: 'action', title: 'Área', allLabel: 'Todas as áreas', options: AREAS };
 
 /** Grupos de escolha única do painel de filtros (o período padrão, 7 dias, não vai para a URL). */
 const GROUPS: FilterGroup[] = [
   { key: 'period', title: 'Período', options: PERIODS.map((p) => ({ value: p.value === '7d' ? '' : p.value, label: p.label })) },
-  { key: 'action', title: 'Área', allLabel: 'Todas as áreas', options: AREAS },
   { key: 'origin', title: 'Origem', allLabel: 'Todas as origens', options: [{ value: 'platform', label: 'Só do painel' }, { value: 'impersonation', label: 'Só acessos de atendimento' }] },
 ];
 
 /** Campos do painel além dos grupos: pessoa e escritório (com o nome guardado para a etiqueta do filtro). */
 const PERSON_FIELDS = ['actorId', 'actorLabel', 'tenantId', 'tenantLabel'] as const;
 
-/** Pessoa e escritório no painel único dos filtros, junto com período, área e origem. */
+/** Pessoa e escritório no painel único dos filtros, junto com período e origem. */
 function activityFields(draft: Record<string, string>, set: (patch: Record<string, string>) => void) {
   return (
     <>
@@ -67,11 +69,11 @@ function activityFields(draft: Record<string, string>, set: (patch: Record<strin
 }
 
 /**
- * Atividades: histórico administrativo com autor, ação, alvo e data. O detalhe (antes e depois) abre sob demanda,
- * sem segredos: credenciais e tokens já chegam ocultos da API.
+ * Atividades: histórico administrativo com autor, ação, alvo e data, separado por área no menu lateral. O detalhe
+ * (antes e depois) abre sob demanda, sem segredos: credenciais e tokens já chegam ocultos da API.
  */
 export default function ActivityPage() {
-  const list = useListParams(FILTERS);
+  const list = useListParams(FILTERS, { keep: KEEP });
   const [open, setOpen] = useState<string | null>(null);
   const [entity, setEntity] = useState(list.filters.entity);
   const [entityId, setEntityId] = useState(list.filters.entityId);
@@ -118,45 +120,47 @@ export default function ActivityPage() {
         subtitle="Quem fez o quê no painel e nos escritórios."
         actions={<CsvButton path="/superadmin/audit-logs/export.csv" query={query} name="atividades" />}
       />
-      <Toolbar>
-        <FilterButton
-          title="Filtros das atividades"
-          groups={GROUPS}
-          fields={activityFields}
-          fieldKeys={PERSON_FIELDS}
-          value={f}
-          count={[f.period, f.action, f.origin, f.actorId, f.tenantId].filter(Boolean).length}
-          onApply={(next) => list.setFilter(next)}
+      <FilterSectionLayout group={AREA_GROUP} value={f.action} onChange={(action) => list.setFilter({ action })}>
+        <Toolbar>
+          <FilterButton
+            title="Filtros das atividades"
+            groups={GROUPS}
+            fields={activityFields}
+            fieldKeys={PERSON_FIELDS}
+            value={f}
+            count={[f.period, f.origin, f.actorId, f.tenantId].filter(Boolean).length}
+            onApply={(next) => list.setFilter(next)}
+          />
+          {list.hasFilters && <Button variant="link" size="sm" onClick={() => { setEntity(''); setEntityId(''); list.clear(); }}>Limpar filtros</Button>}
+        </Toolbar>
+        <FilterChips className="-mt-2 mb-4" groups={GROUPS} value={f} onRemove={(key) => list.setFilter({ [key]: null })}>
+          {f.actorId && <Chip filter onRemove={() => list.setFilter({ actorId: null, actorLabel: null })}>{`Pessoa: ${f.actorLabel || f.actorId}`}</Chip>}
+          {f.tenantId && <Chip filter onRemove={() => list.setFilter({ tenantId: null, tenantLabel: null })}>{`Escritório: ${f.tenantLabel || f.tenantId}`}</Chip>}
+          {(f.entity || f.entityId) && <Chip filter onRemove={() => { setEntity(''); setEntityId(''); list.setFilter({ entity: null, entityId: null }); }}>{`Item: ${`${f.entity || '—'} ${f.entityId}`.trim()}`}</Chip>}
+        </FilterChips>
+        <Disclosure title="Localizar um item específico" defaultOpen={!!(f.entity || f.entityId)} className="mb-2">
+          <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); list.setFilter({ entity: entity.trim() || null, entityId: entityId.trim() || null }); }}>
+            <Field label="Tipo do item" hint="Ex.: Tenant, User, Plan"><TextInput aria-label="Tipo do item" value={entity} onChange={(e) => setEntity(e.target.value)} className="w-48" /></Field>
+            <Field label="Código do item"><TextInput aria-label="Código do item" value={entityId} onChange={(e) => setEntityId(e.target.value)} className="w-56" /></Field>
+            <Button type="submit" variant="outline">Aplicar</Button>
+          </form>
+        </Disclosure>
+        <Table
+          caption="Atividades"
+          columns={columns}
+          rows={q.data?.data ?? []}
+          rowKey={(r) => r.id}
+          loading={!q.data && !q.isError}
+          refreshing={q.isPlaceholderData}
+          error={q.isError && !q.data ? <ErrorCard error={q.error} onRetry={q.refetch} /> : undefined}
+          onRowClick={(r) => setOpen(r.id)}
+          rowLabel={(r) => `Ver detalhes: ${r.summary ?? r.actionLabel ?? r.action}`}
+          empty={list.hasFilters
+            ? <EmptyState compact filtered title="Nenhuma atividade encontrada" />
+            : <EmptyState compact illustration="history" title="Nenhuma atividade no período" />}
         />
-        {list.hasFilters && <Button variant="link" size="sm" onClick={() => { setEntity(''); setEntityId(''); list.clear(); }}>Limpar filtros</Button>}
-      </Toolbar>
-      <FilterChips className="-mt-2 mb-4" groups={GROUPS} value={f} onRemove={(key) => list.setFilter({ [key]: null })}>
-        {f.actorId && <Chip filter onRemove={() => list.setFilter({ actorId: null, actorLabel: null })}>{`Pessoa: ${f.actorLabel || f.actorId}`}</Chip>}
-        {f.tenantId && <Chip filter onRemove={() => list.setFilter({ tenantId: null, tenantLabel: null })}>{`Escritório: ${f.tenantLabel || f.tenantId}`}</Chip>}
-        {(f.entity || f.entityId) && <Chip filter onRemove={() => { setEntity(''); setEntityId(''); list.setFilter({ entity: null, entityId: null }); }}>{`Item: ${`${f.entity || '—'} ${f.entityId}`.trim()}`}</Chip>}
-      </FilterChips>
-      <Disclosure title="Localizar um item específico" defaultOpen={!!(f.entity || f.entityId)} className="mb-2">
-        <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); list.setFilter({ entity: entity.trim() || null, entityId: entityId.trim() || null }); }}>
-          <Field label="Tipo do item" hint="Ex.: Tenant, User, Plan"><TextInput aria-label="Tipo do item" value={entity} onChange={(e) => setEntity(e.target.value)} className="w-48" /></Field>
-          <Field label="Código do item"><TextInput aria-label="Código do item" value={entityId} onChange={(e) => setEntityId(e.target.value)} className="w-56" /></Field>
-          <Button type="submit" variant="outline">Aplicar</Button>
-        </form>
-      </Disclosure>
-      <Table
-        caption="Atividades"
-        columns={columns}
-        rows={q.data?.data ?? []}
-        rowKey={(r) => r.id}
-        loading={!q.data && !q.isError}
-        refreshing={q.isPlaceholderData}
-        error={q.isError && !q.data ? <ErrorCard error={q.error} onRetry={q.refetch} /> : undefined}
-        onRowClick={(r) => setOpen(r.id)}
-        rowLabel={(r) => `Ver detalhes: ${r.summary ?? r.actionLabel ?? r.action}`}
-        empty={list.hasFilters
-          ? <EmptyState compact filtered title="Nenhuma atividade encontrada" />
-          : <EmptyState compact illustration="history" title="Nenhuma atividade no período" />}
-      />
-      {q.data && <Pagination page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={list.setPage} onPageSize={list.setPageSize} />}
+        {q.data && <Pagination page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={list.setPage} onPageSize={list.setPageSize} />}
+      </FilterSectionLayout>
       <AuditDetailModal id={open} onClose={() => setOpen(null)} />
     </>
   );

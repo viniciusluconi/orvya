@@ -9,6 +9,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * Tabela "PlatformNotice". Gerado por scripts/tools/generate-models.mjs a partir de schema.prisma; não editar.
  *
  * @property string $id
+ * @property string $placement
+ * @property string $title
+ * @property string $imageUrl
  * @property string $text
  * @property int $fontSize
  * @property string $textColor

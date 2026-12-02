@@ -289,6 +289,16 @@ export async function applyFilter(page: Page, panel: string, option: RegExp | st
   await expect(dialog).toHaveCount(0);
 }
 
+/**
+ * Escolhe uma opção do menu lateral de uma lista (ex.: a Situação, no `FilterSectionLayout` do Super Admin), que fica
+ * fora do botão "Filtrar", e confere que ela ficou marcada.
+ */
+export async function pickSection(page: Page, nav: string, option: RegExp | string) {
+  const item = page.getByRole('navigation', { name: nav, exact: true }).getByRole('button', { name: option });
+  await item.click();
+  await expect(item).toHaveAttribute('aria-current', 'page');
+}
+
 /** Verifica ausência de rolagem horizontal. */
 export async function expectNoHScroll(page: Page) {
   const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

@@ -630,7 +630,7 @@ export default function MatterFormPage({
             onClick={lookupByNumber}
           >
             {/* Dentro de um span: o CSS global esconde os ícones soltos dos botões com texto, e este fica visível. */}
-            {!lookup.isPending && <span className="inline-flex -translate-y-0.5 self-center"><Icon name="robot" size="md" /></span>}
+            {!lookup.isPending && <span className="inline-flex -translate-y-0.5 self-center"><Icon name="sparkles" size="md" /></span>}
             {lookup.isPending ? 'Buscando…' : 'Buscar dados'}
           </Button>
         )}

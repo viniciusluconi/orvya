@@ -18,6 +18,12 @@ class NoticesController extends Controller
         return $this->notices->active();
     }
 
+    /** Novidades: os cards do fim do menu do app. */
+    public function cards()
+    {
+        return $this->notices->cards();
+    }
+
     #[HttpCode(204)]
     public function dismiss(string $id)
     {

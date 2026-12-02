@@ -114,10 +114,13 @@ Route::prefix('superadmin')->group(function () {
     Route::post('integrations/smtp/messages/{id}/retry', [P::class, 'retryMail']);
 
     Route::get('notices', [NA::class, 'list']);
+    Route::get('notices/blog', [NA::class, 'blog']);
+    Route::get('notices/blog/article', [NA::class, 'blogArticle']);
     Route::post('notices', [NA::class, 'create']);
     Route::put('notices/{id}', [NA::class, 'update']);
     Route::delete('notices/{id}', [NA::class, 'remove']);
 });
 
 Route::get('notices', [N::class, 'active']);
+Route::get('notices/cards', [N::class, 'cards']);
 Route::post('notices/{id}/dismiss', [N::class, 'dismiss']);

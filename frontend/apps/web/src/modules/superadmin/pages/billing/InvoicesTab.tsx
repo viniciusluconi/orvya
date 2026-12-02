@@ -14,14 +14,17 @@ import { InvoiceActionModal, invoiceMenu, type InvoiceAction } from '../../billi
 import { BILLING_TYPE_OPTIONS, billingTypeLabel, INVOICE_BILLING_TYPE_OPTIONS, OPEN_STATUSES, PAID_STATUSES, type Invoice } from '../../billing/shared';
 import { loadTenants } from '../../components/lookups';
 import { invoicePath } from '../../paths';
+import { FilterSectionLayout } from '../../kit';
 
 // Cobranças da plataforma (provedor de pagamentos) — doc 06 §A.9.2.
 
 const DEFAULTS = { status: '', tenantId: '', tenantLabel: '', billingType: '', kind: '', dueFrom: '', dueTo: '', paidFrom: '', paidTo: '', q: '' };
+/** A situação fica no menu lateral, não nos filtros: "Limpar filtros" a mantém. */
+const KEEP = ['status'];
 /** Campos do painel além dos grupos: escritório (com o nome para a etiqueta) e os períodos de vencimento e pagamento. */
 const FIELD_KEYS = ['tenantId', 'tenantLabel', 'dueFrom', 'dueTo', 'paidFrom', 'paidTo'] as const;
 
-/** Situações de uma vez (as antigas "Em aberto" e "Pagas") e cada situação do provedor. */
+/** Menu lateral: situações de uma vez (as antigas "Em aberto" e "Pagas") e cada situação do provedor. */
 const STATUS_GROUP: FilterGroup = {
   key: 'status',
   title: 'Situação',
@@ -33,7 +36,6 @@ const STATUS_GROUP: FilterGroup = {
   ],
 };
 const GROUPS: FilterGroup[] = [
-  STATUS_GROUP,
   { key: 'billingType', title: 'Forma de pagamento', allLabel: 'Todas as formas', options: INVOICE_BILLING_TYPE_OPTIONS },
   { key: 'kind', title: 'Tipo', allLabel: 'Todos os tipos', options: Object.entries(INVOICE_KIND_LABEL).map(([value, label]) => ({ value, label })) },
 ];
@@ -72,9 +74,9 @@ function invoiceFields(draft: Record<string, string>, set: (patch: Record<string
 
 type InvoicePage = AdminPage<Invoice> & { totals?: { gross: string; paid: string; open: string }; mode?: string };
 
-/** Faturas da assinatura Orvya (cobrança da plataforma aos escritórios). `?new=invoice` abre a cobrança avulsa. */
+/** Faturas da assinatura Orvya (cobrança da plataforma aos escritórios), separadas por situação no menu lateral. `?new=invoice` abre a cobrança avulsa. */
 export function InvoicesTab() {
-  const f = useQueryFilters(DEFAULTS);
+  const f = useQueryFilters(DEFAULTS, KEEP);
   const perms = useSaPerms();
   const navigate = useNavigate();
   const [act, setAct] = useState<{ inv: Invoice; a: InvoiceAction } | null>(null);
@@ -89,86 +91,89 @@ export function InvoicesTab() {
   const mode = q.data?.mode ?? status.data?.mode;
 
   const t = q.data?.totals;
-  const listing = adminListing(q, f, { title: 'Nenhuma cobrança emitida ainda', illustration: 'invoice' });
+  // A situação do menu lateral não conta como filtro: sem cobranças nela, o vazio diz isso, e não que nada foi emitido.
+  const listing = adminListing(q, f, { title: f.values.status ? 'Nenhuma cobrança nesta situação' : 'Nenhuma cobrança emitida ainda', illustration: 'invoice' });
   const due = periodText(f.values.dueFrom, f.values.dueTo);
   const paid = periodText(f.values.paidFrom, f.values.paidTo);
   const applied = activeFilters(GROUPS, f.values).length + [f.values.tenantId, due, paid].filter(Boolean).length;
 
   return (
     <>
-      {mode === 'SIMULATED' && <Banner tone="info" title="Ambiente de testes">Os pagamentos são fictícios e servem para conferir os fluxos.</Banner>}
-      {mode === 'DISCONNECTED' && <Banner tone="warning" title="Cobrança desconectada">Reconecte o Asaas da plataforma em Integrações para emitir novas cobranças. O histórico está preservado.</Banner>}
-      <Toolbar>
-        <FilterButton title="Filtros das cobranças" groups={GROUPS} fields={invoiceFields} fieldKeys={FIELD_KEYS} value={f.values} count={applied} onApply={(next) => f.set(next)} />
-        <SearchBox inputLabel="Buscar cobranças" value={f.values.q} onCommit={(value) => f.set({ q: value })} />
-        {f.hasFilters && <Button variant="link" size="sm" onClick={f.clear}>Limpar filtros</Button>}
-        <div className="ml-auto"><CsvButton path="/superadmin/invoices/export.csv" query={query} name="cobrancas" /></div>
-      </Toolbar>
-      <FilterChips className="-mt-2 mb-4" groups={GROUPS} value={f.values} onRemove={(key) => f.set({ [key]: null })}>
-        {f.values.tenantId && <Chip filter onRemove={() => f.set({ tenantId: null, tenantLabel: null })}>{`Escritório: ${tenantLabel || 'escritório selecionado'}`}</Chip>}
-        {due && <Chip filter onRemove={() => f.set({ dueFrom: null, dueTo: null })}>{`Vencimento: ${due}`}</Chip>}
-        {paid && <Chip filter onRemove={() => f.set({ paidFrom: null, paidTo: null })}>{`Pagamento: ${paid}`}</Chip>}
-      </FilterChips>
-      {t && (
-        <KpiRow label="Totais das cobranças filtradas" className="mb-5">
-          <Kpi label="Total bruto" value={money(t.gross)} />
-          <Kpi label="Total pago" value={money(t.paid)} />
-          <Kpi label="Em aberto" value={money(t.open)} />
-        </KpiRow>
-      )}
-      <Table<Invoice>
-        caption="Cobranças"
-        {...listing.table}
-        rowKey={(r) => r.id}
-        onRowClick={(r) => navigate(invoicePath(r.id))}
-        rowLabel={(r) => `Abrir cobrança: ${r.description ?? INVOICE_KIND_LABEL[r.kind]}${r.tenant ? ` · ${r.tenant.name}` : ''}`}
-        columns={[
-          { key: 'due', header: 'Vencimento', width: COLUMN_WIDTH.date, render: (r) => <span className={r.status === 'OVERDUE' ? 'text-destructive' : undefined}>{date(r.dueDate)}</span> },
-          { key: 'tenant', header: 'Escritório', render: (r) => <span className="font-medium"><TenantLink tenant={r.tenant} /></span> },
-          {
-            key: 'desc',
-            header: 'Descrição / tipo',
-            render: (r) => (
-              <div>
-                {r.description ?? INVOICE_KIND_LABEL[r.kind]}
-                {r.kind !== 'SUBSCRIPTION' && (
-                  <>
-                    {' '}
-                    {/* O tipo da fatura (e não a situação): o selo com o tom direto, o mesmo da aba Cobrança do escritório. */}
-                    <Badge tone="info">{INVOICE_KIND_LABEL[r.kind] ?? r.kind}</Badge>
-                  </>
-                )}
-              </div>
-            ),
-          },
-          {
-            key: 'value',
-            header: 'Valor', width: COLUMN_WIDTH.money,
-            align: 'right',
-            render: (r) => (
-              <div>
-                {money(r.value)}
-                {r.netValue && <Sub>líquido {money(r.netValue)}</Sub>}
-              </div>
-            ),
-          },
-          { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (r) => <StatusBadge kind="invoice" status={r.status} label={r.issuanceStatus === 'VERIFYING' ? 'Emissão em verificação' : r.issuanceStatus === 'FAILED' ? 'Emissão não concluída' : undefined} /> },
-          { key: 'type', header: 'Forma', width: COLUMN_WIDTH.short, render: (r) => billingTypeLabel(r.billingType) },
-          { key: 'paid', header: 'Pago em', width: COLUMN_WIDTH.date, render: (r) => date(r.paidAt) || '—' },
-        ]}
-        actions={(r) => (
-          <>
-            {r.invoiceUrl && (
-              <IconButton label="Abrir link da fatura" onClick={() => window.open(r.invoiceUrl!, '_blank', 'noopener')}>
-                <Icon name="external-link" />
-              </IconButton>
-            )}
-            <CopyButton iconOnly text={r.invoiceUrl} label="Copiar link" message="Link copiado." />
-            <RowMenu label="Mais ações" items={[{ label: 'Abrir', onClick: () => navigate(invoicePath(r.id)) }, ...invoiceMenu(r, (a) => setAct({ inv: r, a }), { canBilling: perms.canBilling, mode })]} />
-          </>
+      {mode === 'SIMULATED' && <Banner tone="info" title="Ambiente de testes" className="mb-4">Os pagamentos são fictícios e servem para conferir os fluxos.</Banner>}
+      {mode === 'DISCONNECTED' && <Banner tone="warning" title="Cobrança desconectada" className="mb-4">Reconecte o Asaas da plataforma em Integrações para emitir novas cobranças. O histórico está preservado.</Banner>}
+      <FilterSectionLayout group={STATUS_GROUP} value={f.values.status} onChange={(status) => f.set({ status })}>
+        <Toolbar>
+          <FilterButton title="Filtros das cobranças" groups={GROUPS} fields={invoiceFields} fieldKeys={FIELD_KEYS} value={f.values} count={applied} onApply={(next) => f.set(next)} />
+          <SearchBox inputLabel="Buscar cobranças" value={f.values.q} onCommit={(value) => f.set({ q: value })} />
+          {f.hasFilters && <Button variant="link" size="sm" onClick={f.clear}>Limpar filtros</Button>}
+          <div className="ml-auto"><CsvButton path="/superadmin/invoices/export.csv" query={query} name="cobrancas" /></div>
+        </Toolbar>
+        <FilterChips className="-mt-2 mb-4" groups={GROUPS} value={f.values} onRemove={(key) => f.set({ [key]: null })}>
+          {f.values.tenantId && <Chip filter onRemove={() => f.set({ tenantId: null, tenantLabel: null })}>{`Escritório: ${tenantLabel || 'escritório selecionado'}`}</Chip>}
+          {due && <Chip filter onRemove={() => f.set({ dueFrom: null, dueTo: null })}>{`Vencimento: ${due}`}</Chip>}
+          {paid && <Chip filter onRemove={() => f.set({ paidFrom: null, paidTo: null })}>{`Pagamento: ${paid}`}</Chip>}
+        </FilterChips>
+        {t && (
+          <KpiRow label="Totais das cobranças filtradas" className="mb-5">
+            <Kpi label="Total bruto" value={money(t.gross)} />
+            <Kpi label="Total pago" value={money(t.paid)} />
+            <Kpi label="Em aberto" value={money(t.open)} />
+          </KpiRow>
         )}
-      />
-      {listing.pagination && <Pagination {...listing.pagination} />}
+        <Table<Invoice>
+          caption="Cobranças"
+          {...listing.table}
+          rowKey={(r) => r.id}
+          onRowClick={(r) => navigate(invoicePath(r.id))}
+          rowLabel={(r) => `Abrir cobrança: ${r.description ?? INVOICE_KIND_LABEL[r.kind]}${r.tenant ? ` · ${r.tenant.name}` : ''}`}
+          columns={[
+            { key: 'due', header: 'Vencimento', width: COLUMN_WIDTH.date, render: (r) => <span className={r.status === 'OVERDUE' ? 'text-destructive' : undefined}>{date(r.dueDate)}</span> },
+            { key: 'tenant', header: 'Escritório', render: (r) => <span className="font-medium"><TenantLink tenant={r.tenant} /></span> },
+            {
+              key: 'desc',
+              header: 'Descrição / tipo',
+              render: (r) => (
+                <div>
+                  {r.description ?? INVOICE_KIND_LABEL[r.kind]}
+                  {r.kind !== 'SUBSCRIPTION' && (
+                    <>
+                      {' '}
+                      {/* O tipo da fatura (e não a situação): o selo com o tom direto, o mesmo da aba Cobrança do escritório. */}
+                      <Badge tone="info">{INVOICE_KIND_LABEL[r.kind] ?? r.kind}</Badge>
+                    </>
+                  )}
+                </div>
+              ),
+            },
+            {
+              key: 'value',
+              header: 'Valor', width: COLUMN_WIDTH.money,
+              align: 'right',
+              render: (r) => (
+                <div>
+                  {money(r.value)}
+                  {r.netValue && <Sub>líquido {money(r.netValue)}</Sub>}
+                </div>
+              ),
+            },
+            { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (r) => <StatusBadge kind="invoice" status={r.status} label={r.issuanceStatus === 'VERIFYING' ? 'Emissão em verificação' : r.issuanceStatus === 'FAILED' ? 'Emissão não concluída' : undefined} /> },
+            { key: 'type', header: 'Forma', width: COLUMN_WIDTH.short, render: (r) => billingTypeLabel(r.billingType) },
+            { key: 'paid', header: 'Pago em', width: COLUMN_WIDTH.date, render: (r) => date(r.paidAt) || '—' },
+          ]}
+          actions={(r) => (
+            <>
+              {r.invoiceUrl && (
+                <IconButton label="Abrir link da fatura" onClick={() => window.open(r.invoiceUrl!, '_blank', 'noopener')}>
+                  <Icon name="external-link" />
+                </IconButton>
+              )}
+              <CopyButton iconOnly text={r.invoiceUrl} label="Copiar link" message="Link copiado." />
+              <RowMenu label="Mais ações" items={[{ label: 'Abrir', onClick: () => navigate(invoicePath(r.id)) }, ...invoiceMenu(r, (a) => setAct({ inv: r, a }), { canBilling: perms.canBilling, mode })]} />
+            </>
+          )}
+        />
+        {listing.pagination && <Pagination {...listing.pagination} />}
+      </FilterSectionLayout>
       <InvoiceActionModal invoice={act?.inv ?? null} action={act?.a ?? null} onClose={() => setAct(null)} />
       {creating && <NewInvoiceModal onClose={() => setCreating(false)} />}
     </>

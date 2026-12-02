@@ -15,6 +15,8 @@ use App\Models\WebhookEvent;
 use App\Modules\Superadmin\RetentionService;
 use App\Modules\Superadmin\ZipBuilder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /** apps/api/test/superadmin-operations.api.test.ts, retention.service.test.ts e crons. */
@@ -54,6 +56,53 @@ class SuperadminOperationsTest extends TestCase
         $this->assertNotContains($id, array_column($office['client']->get('/notices')->json(), 'id'));
         $this->assertSame(204, $sa['client']->del("/superadmin/notices/$id")->getStatusCode());
         $this->assertNull(PlatformNotice::admin()->find($id));
+    }
+
+    public function test_novidades_ficam_no_menu_do_app_e_fora_dos_avisos(): void
+    {
+        $sa = $this->createSuperAdmin();
+        $office = $this->createTenantWithOwner();
+        $body = array_merge(Notices::NOTICE_DEFAULTS, [
+            'placement' => 'CARD', 'title' => 'Novidade '.self::uid(), 'text' => 'Conheça a nova agenda.', 'icon' => 'rocket-launch', 'imageUrl' => 'https://orvya.net/marca/orvya-social.png',
+            'hasButton' => true, 'buttonText' => 'Ver agenda', 'buttonUrl' => '/app/calendar', 'expiresAt' => Carbon::now()->addDay()->toIso8601String(),
+        ]);
+        // O card precisa do título e a imagem, de https; o botão pode abrir uma tela do app.
+        $this->assertSame(422, $sa['client']->post('/superadmin/notices', array_merge($body, ['title' => '']))->status());
+        $this->assertSame(422, $sa['client']->post('/superadmin/notices', array_merge($body, ['imageUrl' => 'http://orvya.net/x.png']))->status());
+        $created = $sa['client']->post('/superadmin/notices', $body);
+        $this->assertSame(201, $created->status(), $created->getContent());
+        $id = $created->json('id');
+        $this->assertSame('CARD', $created->json('placement'));
+        $this->assertSame('https://orvya.net/marca/orvya-social.png', $created->json('imageUrl'));
+        $this->assertContains($id, array_column($sa['client']->get('/superadmin/notices?placement=CARD')->json(), 'id'));
+        $this->assertNotContains($id, array_column($sa['client']->get('/superadmin/notices')->json(), 'id'));
+        // No app, fica nos cards do menu e não vira faixa.
+        $this->assertNotContains($id, array_column($office['client']->get('/notices')->json(), 'id'));
+        $this->assertContains($id, array_column($office['client']->get('/notices/cards')->json(), 'id'));
+        $this->assertSame(204, $office['client']->post("/notices/$id/dismiss")->getStatusCode());
+        $this->assertNotContains($id, array_column($office['client']->get('/notices/cards')->json(), 'id'));
+        $this->assertSame(204, $sa['client']->del("/superadmin/notices/$id")->getStatusCode());
+    }
+
+    public function test_novidades_leem_os_artigos_do_blog_do_site(): void
+    {
+        Cache::forget('sa:blog:articles');
+        $site = rtrim((string) config('brand.links.site'), '/');
+        Http::fake([
+            $site.'/blog/' => Http::response('<div class="directory"><a href="/blog/category/gestao/">Gestão</a><a href="/blog/um-artigo/"><div class="directory-top"><span class="meta-label">Gestão</span></div><div class="directory-main"><h3 class="directory-title">Um artigo</h3><p>Resumo do artigo.</p></div></a></div>'),
+            $site.'/blog/page/2/' => Http::response('', 404),
+            $site.'/blog/um-artigo/' => Http::response('<html><head><meta name="description" content="Descrição do artigo."><meta property="og:image" content="'.$site.'/marca/social.png"><meta property="article:published_time" content="2026-12-01T10:00:00Z"></head><body><h1>Um artigo</h1><article><img src="data:image/svg+xml,x"><img src="/blog/tela.webp" width="590" height="1280"><img src="/blog/capa.webp" width="1200" height="630"></article></body></html>'),
+        ]);
+        $sa = $this->createSuperAdmin();
+        $list = $sa['client']->get('/superadmin/notices/blog');
+        $this->assertSame(200, $list->status(), $list->getContent());
+        $this->assertSame([['url' => $site.'/blog/um-artigo/', 'title' => 'Um artigo', 'excerpt' => 'Resumo do artigo.', 'category' => 'Gestão']], $list->json());
+        // A capa é a primeira imagem horizontal do texto (ícones e telas de celular ficam de fora).
+        $article = $sa['client']->get('/superadmin/notices/blog/article?url='.urlencode($site.'/blog/um-artigo'));
+        $this->assertSame(200, $article->status(), $article->getContent());
+        $this->assertSame(['url' => $site.'/blog/um-artigo/', 'title' => 'Um artigo', 'excerpt' => 'Descrição do artigo.', 'imageUrl' => $site.'/blog/capa.webp', 'publishedAt' => '2026-12-01T10:00:00Z'], $article->json());
+        // Só lê o blog do site.
+        $this->assertSame(422, $sa['client']->get('/superadmin/notices/blog/article?url='.urlencode('https://exemplo.com/blog/um-artigo/'))->status());
     }
 
     public function test_email_lista_sem_conteudo_e_reenvia_so_falha(): void

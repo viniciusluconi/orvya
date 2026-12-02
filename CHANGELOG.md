@@ -1,5 +1,47 @@
 # Histórico de versões
 
+## [2.3.11] — 02/12/2026
+
+- App: a versão sai do menu lateral e fica centralizada no fim de todas as páginas
+- Menu: a seta que alterna os cards virou só o ícone, um pouco transparente, sobre a borda do card da frente
+
+## [2.3.10] — 02/12/2026
+
+- Menu: cards do fim do menu mais compactos, com imagens mais baixas (5:2) e menos espaço entre o título, o texto, a imagem e o rodapé
+
+## [2.3.9] — 02/12/2026
+
+- Menu: seta embaixo da pilha de cards, que alterna os cards em sequência
+- Menu: imagens nos cards do teste grátis, que leva aos planos, e do cadastro da OAB, que abre o modal
+- Menu: imagens dos cards um pouco mais baixas (2:1)
+
+## [2.3.8] — 02/12/2026
+
+- Menu: os cards do fim do menu no desenho dos cards de novidades do Chatwoot, com os de trás menores e mais claros, "Dispensar" com saída animada e "Dispensar tudo"
+- Menu: as Novidades vêm na frente, depois o lembrete da OAB e o teste grátis; a assinatura que pede ação fica na frente de todos
+- Super Admin: Novidades com artigo do blog, que preenche o título, o resumo, a imagem e o "Ler mais"
+- Favicon com o ícone do aplicativo da App Store
+
+## [2.3.7] — 02/12/2026
+
+- Menu: os cards do fim do menu (teste grátis, lembrete da OAB e Novidades) com o mesmo desenho: a frase inteira na frente e só o título, em cinza, atrás
+- Menu: os cards de trás sobem 8 px ao passar o mouse, e a troca entre eles ficou mais suave
+- Super Admin: Novidades em Configurações › Comunicação, com cards que aparecem no fim do menu do app, junto do teste grátis
+- Super Admin: a situação das listas fica num menu lateral, fora dos filtros (Assinaturas, Faturas, Inadimplência, Conferência, Notificações de pagamento, Escritórios, Usuários, Planos, Atividades, Fila de e-mails e Modelos do WhatsApp)
+- Super Admin: Configurações com menu lateral por bloco em Cadastro, Comunicação e Segurança
+
+## [2.3.6] — 02/12/2026
+
+- Menu: o lembrete da OAB e o card do teste grátis ficam um atrás do outro; o clique no título do card de trás o traz para a frente, com transição suave
+- Menu: títulos dos cards numa linha só, com reticências quando falta espaço
+- Processos: "Buscar dados" com o ícone de brilhos
+- Processos: terceiros interessados com o mesmo visual das partes, com o nome em azul e sem moldura
+
+## [2.3.5] — 02/12/2026
+
+- Atividades: avatares das listas num cinza um pouco mais escuro, também na Lixeira
+- Menu: o lembrete da OAB atrás do teste grátis sobe só um pouco ao passar o mouse e vem para a frente no clique do título
+
 ## [2.3.4] — 02/12/2026
 
 - Busca por OAB: a marca de processo parado usa o último andamento informado pelo JUS.BR ou pelo tribunal; a última publicação do DJEN aparece à parte

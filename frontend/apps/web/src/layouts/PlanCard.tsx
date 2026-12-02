@@ -1,8 +1,13 @@
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Button, Icon, Tooltip } from '@orvya/ui';
+import { Icon, Tooltip } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { useMe, usePerms, type Me } from '@/lib/auth';
 import { useWelcomeOabReminder, WelcomeOabReminder } from '@/modules/onboarding/WelcomeOabReminder';
+import { TrialArt } from './cardArt';
+import { CARD_ACTION, CARD_IMAGE, DeckCard } from './DeckCard';
+import { NewsCard, useDismissNews, useNewsCards } from './NewsCards';
+import { DECK_DISMISS_ALL, DECK_LEAVE_MS, DECK_NEXT, deckClass, type DeckSpot } from './noticeDeck';
 
 /** Aviso do rodapé do menu: o teste grátis (verde) ou a assinatura que pede ação (âmbar, o tom de atenção). */
 export interface PlanNotice {
@@ -13,12 +18,6 @@ export interface PlanNotice {
 }
 
 const PLAN_PATH = '/app/plan';
-
-/**
- * Na frente do lembrete da OAB: o card ganha o fundo opaco do menu (o lembrete não aparece através dele) e a cor
- * translúcida do tom passa para a camada de baixo do texto (`tint`), com sombra para destacar a camada.
- */
-const RAISED = 'relative z-10 bg-sidebar shadow-md before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:rounded-[inherit]';
 
 /** Texto do período de teste: os dias em destaque e o complemento na linha de baixo. */
 export function trialText(daysLeft: number | null): { title: string; detail?: string } {
@@ -60,47 +59,51 @@ export function planNotice(tenant: Me['tenant'], canManage: boolean, inPlanFlow:
 const TONES = {
   trial: {
     surface: 'border-success/25 bg-success/10',
-    tint: 'before:bg-success/10',
     text: 'text-success-soft-foreground dark:text-success',
     icon: 'text-success',
-    button: 'bg-green-700 hover:bg-green-800 active:bg-green-800 dark:bg-green-400 dark:hover:bg-green-300 dark:active:bg-green-300',
   },
   attention: {
     surface: 'border-warning/30 bg-warning/10',
-    tint: 'before:bg-warning/10',
     text: 'text-warning-soft-foreground dark:text-warning',
     icon: 'text-warning',
-    button: undefined,
   },
 } as const;
 
+/** Aviso do plano numa frase: "12 dias restantes do seu teste grátis"; complemento com maiúscula é outra frase ("Fatura vencida. Regularize…"). */
+export function noticeSummary(title: string, detail?: string) {
+  if (!detail) return title;
+  return /^\p{Lu}/u.test(detail) ? `${title}. ${detail}` : `${title} ${detail}`;
+}
+
 /**
- * Card do fim do menu lateral, com o ícone de atenção e a ação levando ao plano. No menu recuado vira um ícone de
- * 48 × 36 px, como os itens, com o texto na dica e o mesmo destino do botão.
+ * Card do plano no fim do menu lateral, no desenho dos cards de novidades do Chatwoot (`DeckCard`): o título na cor do
+ * tom (verde no teste, âmbar na assinatura que pede ação), o complemento em cinza e a ação levando ao plano no rodapé.
+ * Não tem "Dispensar". No menu recuado vira um ícone de 48 × 36 px, como os itens, com o texto na dica e o mesmo
+ * destino da ação.
  */
-export function PlanCard({ tone, title, detail, action, raised = false }: PlanNotice & { raised?: boolean }) {
+export function PlanCard({ tone, title, detail, action, spot, onFront }: PlanNotice & { spot?: DeckSpot; onFront?: (keyboard: boolean) => void }) {
   const style = TONES[tone];
-  // Na dica e no nome acessível: o complemento continua a frase ("12 dias restantes do seu teste grátis") ou, com
-  // maiúscula, é outra frase ("Fatura vencida. Regularize…").
-  const summary = !detail ? title : /^\p{Lu}/u.test(detail) ? `${title}. ${detail}` : `${title} ${detail}`;
+  const summary = noticeSummary(title, detail);
   const named = action ? `${summary}. ${action.label}` : summary;
   const compactClass = cn('mx-auto mt-2 mb-3 hidden h-9 w-12 shrink-0 items-center justify-center rounded-sm border group-data-[collapsible=icon]:flex', style.surface, style.icon);
   return (
     <>
-      <div data-slot="plan-card" data-tone={tone} data-raised={raised || undefined} className={cn('mx-2 mt-2 mb-1 grid shrink-0 gap-3 rounded-lg border p-3 group-data-[collapsible=icon]:hidden', style.surface, raised && [RAISED, style.tint])}>
-        <p className={cn('flex gap-2 text-sm', style.text)}>
-          <Icon name="exclamation-triangle" size="md" className={style.icon} />
-          <span className="grid min-w-0 text-balance">
-            <span className="font-normal">{title}</span>
-            {detail && <> <span>{detail}</span></>}
-          </span>
-        </p>
-        {action && (
-          <Button asChild className={cn('w-full', style.button)}>
-            <Link to={action.to}>{action.label}</Link>
-          </Button>
+      <DeckCard
+        slot="plan-card"
+        tone={tone}
+        spot={spot}
+        onFront={onFront}
+        title={title}
+        titleClass={style.text}
+        description={detail}
+        // No teste, a imagem leva aos planos, como o "Contratar" (atalho do mouse, fora do teclado e dos leitores de tela).
+        media={tone === 'trial' && action && (
+          <Link to={action.to} className={CARD_IMAGE} tabIndex={-1} aria-hidden>
+            <TrialArt />
+          </Link>
         )}
-      </div>
+        action={action && <Link to={action.to} className={CARD_ACTION}>{action.label}</Link>}
+      />
       <Tooltip side="right" content={named}>
         {action ? (
           <Link to={action.to} data-slot="plan-compact" className={cn(compactClass, tone === 'trial' ? 'hover:bg-success/15' : 'hover:bg-warning/15')}>
@@ -128,22 +131,89 @@ export function useOfficePlanNotice(): PlanNotice | null {
 }
 
 /** Card do escritório atual (teste grátis ou assinatura que pede ação). */
-export function OfficePlanCard({ raised = false }: { raised?: boolean }) {
+export function OfficePlanCard({ spot, onFront }: { spot?: DeckSpot; onFront?: (keyboard: boolean) => void }) {
   const notice = useOfficePlanNotice();
-  return notice && <PlanCard {...notice} raised={raised} />;
+  return notice && <PlanCard {...notice} spot={spot} onFront={onFront} />;
 }
 
+const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
 /**
- * Fim do menu: com o lembrete da OAB e o card do plano juntos, o do plano fica sempre na frente e o da OAB atrás, como
- * uma gaveta que se abre ao passar o mouse na pilha (`group/notices`).
+ * Fim do menu: o card do plano, o lembrete da OAB e as Novidades do Super Admin numa pilha (`noticeDeck`), no desenho do
+ * Chatwoot. Na frente, a assinatura que pede ação (urgente); depois as Novidades (as mais novas primeiro) e o lembrete da
+ * OAB; o teste grátis, que não se dispensa, fica por último. O clique na borda de um card de trás troca ele com o da
+ * frente (a ordem fica assim até o próximo clique; um card novo entra no fundo), e a seta embaixo alterna os cards em
+ * sequência: o da frente vai para o fundo e os outros avançam um nível. "Dispensar" faz o card subir, encolher e sumir
+ * (500 ms) enquanto os outros avançam; "Dispensar tudo", no topo, faz isso com todos os que se dispensam.
  */
 export function OfficeNotices() {
   const notice = useOfficePlanNotice();
-  const stacked = useWelcomeOabReminder().visible && !!notice;
+  const oab = useWelcomeOabReminder();
+  const news = useNewsCards();
+  const dismissNews = useDismissNews();
+  const urgent = notice?.tone === 'attention';
+  const ids = [
+    ...(notice && urgent ? ['plan'] : []),
+    ...news.map((item) => `news:${item.id}`),
+    ...(oab.visible ? ['oab'] : []),
+    ...(notice && !urgent ? ['plan'] : []),
+  ];
+  const [order, setOrder] = useState<string[]>([]);
+  const [leaving, setLeaving] = useState<string[]>([]);
+  const deck = [...order.filter((id) => ids.includes(id)), ...ids.filter((id) => !order.includes(id))];
+  const staying = deck.filter((id) => !leaving.includes(id));
+  const stack = useRef<HTMLDivElement>(null);
+  const focusFront = useRef(false);
+  const spot = (id: string): DeckSpot => ({ depth: Math.max(0, staying.indexOf(id)), behind: Math.max(0, staying.length - 1) });
+  const bring = (id: string) => (keyboard: boolean) => {
+    const index = staying.indexOf(id);
+    if (index <= 0) return;
+    focusFront.current = keyboard;
+    const swapped = [...staying];
+    [swapped[0], swapped[index]] = [swapped[index], swapped[0]];
+    setOrder(swapped);
+  };
+  // A seta: o card da frente vai para o fundo e os outros avançam, na mesma transição da pilha.
+  const next = () => {
+    if (staying.length > 1) setOrder([...staying.slice(1), staying[0]]);
+  };
+  // O card sai animado e só então é dispensado (a novidade no servidor; o lembrete da OAB por uma semana).
+  const dismissOne = (id: string) => (id === 'oab' ? Promise.resolve(oab.remindLater()) : dismissNews.mutateAsync(id.slice('news:'.length)));
+  const leave = (targets: string[]) => {
+    if (!targets.length) return;
+    setLeaving((previous) => [...new Set([...previous, ...targets])]);
+    window.setTimeout(() => {
+      void Promise.allSettled(targets.map(dismissOne)).then(() => setLeaving((previous) => previous.filter((id) => !targets.includes(id))));
+    }, reducedMotion() ? 0 : DECK_LEAVE_MS);
+  };
+  const dismissible = staying.filter((id) => id === 'oab' || (id.startsWith('news:') && news.find((item) => `news:${item.id}` === id)?.dismissible));
+  // O título clicado some ao ir para a frente: pelo teclado, o foco passa para o card que veio para a frente. Pelo
+  // mouse, não (o foco num card tira a sombra dele, pela regra de foco do styles/global.css).
+  useLayoutEffect(() => {
+    if (!focusFront.current) return;
+    focusFront.current = false;
+    stack.current?.querySelector<HTMLElement>('[data-deck="front"]')?.focus({ preventScroll: true });
+  }, [order]);
+  if (!deck.length) return null;
   return (
-    <div data-slot="office-notices" className="group/notices grid shrink-0">
-      <WelcomeOabReminder stacked={stacked} />
-      <OfficePlanCard raised={stacked} />
+    <div ref={stack} data-slot="office-notices" className={deckClass(deck.length > 1)}>
+      {staying.length > 1 && dismissible.length > 0 && (
+        <button type="button" data-slot="office-notices-dismiss-all" className={DECK_DISMISS_ALL} onClick={() => leave(dismissible)}>
+          <Icon name="times" size="xs" />
+          Dispensar tudo
+        </button>
+      )}
+      <WelcomeOabReminder spot={spot('oab')} leaving={leaving.includes('oab')} onFront={bring('oab')} onDismiss={() => leave(['oab'])} />
+      <OfficePlanCard spot={spot('plan')} onFront={bring('plan')} />
+      {news.map((item) => {
+        const id = `news:${item.id}`;
+        return <NewsCard key={item.id} notice={item} spot={spot(id)} leaving={leaving.includes(id)} onFront={bring(id)} onDismiss={() => leave([id])} />;
+      })}
+      {staying.length > 1 && (
+        <button type="button" data-slot="office-notices-next" aria-label="Mostrar o próximo card" className={DECK_NEXT} onClick={next}>
+          <Icon name="angle-down" size="xs" />
+        </button>
+      )}
     </div>
   );
 }

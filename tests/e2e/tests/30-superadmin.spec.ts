@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import * as fs from 'node:fs';
-import { addSuiteMember, applyFilter, as, BASE, createTenant, deleteTenant, inTenant, itemsOf, NEW_PW, pageTab, U, uid } from './30-helpers';
+import { addSuiteMember, as, BASE, createTenant, deleteTenant, inTenant, itemsOf, NEW_PW, pageTab, pickSection, U, uid } from './30-helpers';
 
 // SA — Painel Super Admin (doc 05 §8 e §9.2): guarda 404, painel, contas (busca/filtro/CSV/criação/suspensão/reativação),
 // impersonação somente leitura, exclusão com digitação do nome, planos, exceção de funcionalidade por escritório,
@@ -63,8 +63,8 @@ test('SA contas: busca e filtro de situação na URL e EXPORTAR CSV com as linha
   await expect(p).toHaveURL(/[?&]q=/);
   await expect(p.getByRole('link', { name: T.name })).toBeVisible();
   await expect(p.getByRole('link', { name: 'Silva & Associados' })).toHaveCount(0);
-  // filtro de situação (no botão único "Filtrar") — "Ativos" exclui o escritório em teste grátis; "Em teste grátis" o mantém
-  await applyFilter(p, 'Filtros dos escritórios', /^Ativos/);
+  // situação no menu lateral da lista — "Ativos" exclui o escritório em teste grátis; "Em teste grátis" o mantém
+  await pickSection(p, 'Situação', /^Ativos/);
   await expect(p).toHaveURL(/status=ACTIVE/);
   await expect(p.getByText('Nenhum escritório encontrado', { exact: true })).toBeVisible();
   await p.goto(`/superadmin/accounts?status=TRIAL&q=${encodeURIComponent(T.name)}`);

@@ -12,6 +12,7 @@ import { ChangePlanModal } from '../../billing/ChangePlanModal';
 import { BILLING_TYPE_OPTIONS, billingTypeLabel } from '../../billing/shared';
 import { usePlanOptions } from '../../components/tenant';
 import { CYCLE_OPTIONS, cycleLabel } from '../../format';
+import { FilterSectionLayout } from '../../kit';
 
 // Assinaturas — doc 05 §4.6 + doc 06 §A.9.1.
 
@@ -35,6 +36,9 @@ interface SubRow {
 }
 
 const DEFAULTS = { status: '', plan: '', cycle: '', billingType: '', scheduled: '', complimentary: '', q: '' };
+/** A situação fica no menu lateral, não nos filtros: "Limpar filtros" a mantém. */
+const KEEP = ['status'];
+const STATUS_GROUP: FilterGroup = { key: 'status', title: 'Situação', allLabel: 'Todas as situações', options: Object.entries(SUBSCRIPTION_STATUS_LABEL).map(([value, label]) => ({ value, label })) };
 type Act = 'plan' | 'billingType' | 'cancel' | 'reactivate' | 'sync' | 'unschedule' | 'abandon';
 /** Marcações do painel além dos grupos ("1" quando marcadas). */
 const FIELD_KEYS = ['scheduled', 'complimentary'] as const;
@@ -48,9 +52,9 @@ function subscriptionFields(draft: Record<string, string>, set: (patch: Record<s
   );
 }
 
-/** Assinaturas comerciais dos escritórios: plano, ciclo, valor, situação e mudanças agendadas. */
+/** Assinaturas comerciais dos escritórios, separadas por situação no menu lateral: plano, ciclo, valor e mudanças agendadas. */
 export function SubscriptionsTab() {
-  const f = useQueryFilters(DEFAULTS);
+  const f = useQueryFilters(DEFAULTS, KEEP);
   const perms = useSaPerms();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -62,7 +66,6 @@ export function SubscriptionsTab() {
   const refresh = () => qc.invalidateQueries({ queryKey: ['sa', 'subscriptions'] });
   const listing = adminListing(q, f, { title: 'Nenhuma assinatura encontrada' });
   const groups: FilterGroup[] = [
-    { key: 'status', title: 'Situação', allLabel: 'Todas as situações', options: Object.entries(SUBSCRIPTION_STATUS_LABEL).map(([value, label]) => ({ value, label })) },
     { key: 'plan', title: 'Plano', allLabel: plans.isError ? 'Todos (não foi possível carregar os planos)' : 'Todos os planos', options: plans.options.map((p) => ({ value: p.value, label: p.label })) },
     { key: 'cycle', title: 'Ciclo', allLabel: 'Todos os ciclos', options: CYCLE_OPTIONS },
     { key: 'billingType', title: 'Forma de pagamento', allLabel: 'Todas as formas', options: BILLING_TYPE_OPTIONS },
@@ -70,58 +73,60 @@ export function SubscriptionsTab() {
 
   return (
     <>
-      <Toolbar>
-        <FilterButton title="Filtros das assinaturas" groups={groups} fields={subscriptionFields} fieldKeys={FIELD_KEYS} value={f.values} onApply={(next) => f.set(next)} />
-        <SearchBox inputLabel="Buscar assinaturas" value={f.values.q} onCommit={(value) => f.set({ q: value })} />
-        {f.hasFilters && <Button variant="link" size="sm" onClick={f.clear}>Limpar filtros</Button>}
-        <div className="ml-auto"><CsvButton path="/superadmin/subscriptions/export.csv" query={query} name="assinaturas" /></div>
-      </Toolbar>
-      <FilterChips className="-mt-2 mb-4" groups={groups} value={f.values} onRemove={(key) => f.set({ [key]: null })}>
-        {FIELD_KEYS.filter((key) => f.values[key] === '1').map((key) => <Chip key={key} filter onRemove={() => f.set({ [key]: null })}>{FLAG_LABEL[key]}</Chip>)}
-      </FilterChips>
-      <Table<SubRow>
-        caption="Assinaturas"
-        {...listing.table}
-        rowKey={(r) => r.id}
-        columns={[
-          { key: 'tenant', header: 'Escritório', render: (r) => <span className="font-medium"><TenantLink tenant={r.tenant} /></span> },
-          { key: 'plan', header: 'Plano', width: COLUMN_WIDTH.short, render: (r) => r.plan.name },
-          { key: 'cycle', header: 'Ciclo', width: COLUMN_WIDTH.short, render: (r) => cycleLabel(r.cycle) },
-          {
-            key: 'value',
-            header: 'Valor', width: COLUMN_WIDTH.money,
-            align: 'right',
-            render: (r) => (
-              <div>
-                {r.isComplimentary ? 'R$ 0,00' : money(r.value)}
-                {r.isComplimentary ? <Sub>Cortesia</Sub> : r.customPrice ? <Sub>Valor negociado</Sub> : null}
-              </div>
-            ),
-          },
-          { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (r) => <StatusBadge kind="subscription" status={r.status} label={r.status === 'PENDING_PAYMENT' && !r.asaasSubscriptionId ? 'Cobrança pendente de emissão' : undefined} /> },
-          { key: 'type', header: 'Forma de pagamento', width: COLUMN_WIDTH.short, render: (r) => billingTypeLabel(r.billingType) },
-          { key: 'period', header: 'Período atual', render: (r) => (r.currentPeriodStart ? `${date(r.currentPeriodStart)} – ${date(r.currentPeriodEnd)}` : '—') },
-          {
-            key: 'pending',
-            header: 'Mudança agendada',
-            render: (r) =>
-              r.pendingPlan ? <><Icon name="arrow-right" size="sm" className="align-[-4px]" /> {`${r.pendingPlan.code} em ${date(r.pendingChangeAt)}`}</> : r.cancelAt && r.status !== 'CANCELED' ? `Cancela em ${date(r.cancelAt)}` : '—',
-          },
-        ]}
-        rowMenuLabel={(r) => `Ações para ${r.tenant.name}`}
-        rowMenu={(r) => [
-          { hidden: !perms.canClients, label: 'Abrir escritório', onClick: () => navigate(officePath(r.tenant.id)) },
-          { label: 'Alterar plano', onClick: () => setAct({ s: r, a: 'plan' }), hidden: !perms.canBilling || ['CANCELED', 'PENDING_PAYMENT'].includes(r.status) || !!r.cancelAt },
-          { label: 'Trocar forma de pagamento', onClick: () => setAct({ s: r, a: 'billingType' }), hidden: !perms.canBilling || r.isComplimentary || !r.asaasSubscriptionId },
-          { label: 'Cancelar mudança agendada', onClick: () => setAct({ s: r, a: 'unschedule' }), hidden: !perms.canBilling || !r.pendingPlan },
-          { label: 'Descartar contratação pendente', onClick: () => setAct({ s: r, a: 'abandon' }), hidden: !perms.canBilling || r.status !== 'PENDING_PAYMENT' },
-          { label: r.status === 'PENDING_PAYMENT' ? 'Verificar emissão' : 'Atualizar situação', onClick: () => setAct({ s: r, a: 'sync' }), hidden: !perms.canBilling || (!r.asaasSubscriptionId && r.status !== 'PENDING_PAYMENT') },
-          { label: 'Reativar', onClick: () => setAct({ s: r, a: 'reactivate' }), hidden: !perms.canBilling || !(r.status === 'CANCELED' || (r.cancelAt && r.status !== 'CANCELED')) },
-          { label: 'Copiar código no provedor', onClick: () => void copyText(r.asaasSubscriptionId!, toast, 'Código copiado.'), hidden: !r.asaasSubscriptionId },
-          { label: 'Cancelar assinatura', onClick: () => setAct({ s: r, a: 'cancel' }), hidden: !perms.canBilling || ['CANCELED', 'PENDING_PAYMENT'].includes(r.status) || !!r.cancelAt, danger: true },
-        ]}
-      />
-      {listing.pagination && <Pagination {...listing.pagination} />}
+      <FilterSectionLayout group={STATUS_GROUP} value={f.values.status} onChange={(status) => f.set({ status })}>
+        <Toolbar>
+          <FilterButton title="Filtros das assinaturas" groups={groups} fields={subscriptionFields} fieldKeys={FIELD_KEYS} value={f.values} onApply={(next) => f.set(next)} />
+          <SearchBox inputLabel="Buscar assinaturas" value={f.values.q} onCommit={(value) => f.set({ q: value })} />
+          {f.hasFilters && <Button variant="link" size="sm" onClick={f.clear}>Limpar filtros</Button>}
+          <div className="ml-auto"><CsvButton path="/superadmin/subscriptions/export.csv" query={query} name="assinaturas" /></div>
+        </Toolbar>
+        <FilterChips className="-mt-2 mb-4" groups={groups} value={f.values} onRemove={(key) => f.set({ [key]: null })}>
+          {FIELD_KEYS.filter((key) => f.values[key] === '1').map((key) => <Chip key={key} filter onRemove={() => f.set({ [key]: null })}>{FLAG_LABEL[key]}</Chip>)}
+        </FilterChips>
+        <Table<SubRow>
+          caption="Assinaturas"
+          {...listing.table}
+          rowKey={(r) => r.id}
+          columns={[
+            { key: 'tenant', header: 'Escritório', render: (r) => <span className="font-medium"><TenantLink tenant={r.tenant} /></span> },
+            { key: 'plan', header: 'Plano', width: COLUMN_WIDTH.short, render: (r) => r.plan.name },
+            { key: 'cycle', header: 'Ciclo', width: COLUMN_WIDTH.short, render: (r) => cycleLabel(r.cycle) },
+            {
+              key: 'value',
+              header: 'Valor', width: COLUMN_WIDTH.money,
+              align: 'right',
+              render: (r) => (
+                <div>
+                  {r.isComplimentary ? 'R$ 0,00' : money(r.value)}
+                  {r.isComplimentary ? <Sub>Cortesia</Sub> : r.customPrice ? <Sub>Valor negociado</Sub> : null}
+                </div>
+              ),
+            },
+            { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (r) => <StatusBadge kind="subscription" status={r.status} label={r.status === 'PENDING_PAYMENT' && !r.asaasSubscriptionId ? 'Cobrança pendente de emissão' : undefined} /> },
+            { key: 'type', header: 'Forma de pagamento', width: COLUMN_WIDTH.short, render: (r) => billingTypeLabel(r.billingType) },
+            { key: 'period', header: 'Período atual', render: (r) => (r.currentPeriodStart ? `${date(r.currentPeriodStart)} – ${date(r.currentPeriodEnd)}` : '—') },
+            {
+              key: 'pending',
+              header: 'Mudança agendada',
+              render: (r) =>
+                r.pendingPlan ? <><Icon name="arrow-right" size="sm" className="align-[-4px]" /> {`${r.pendingPlan.code} em ${date(r.pendingChangeAt)}`}</> : r.cancelAt && r.status !== 'CANCELED' ? `Cancela em ${date(r.cancelAt)}` : '—',
+            },
+          ]}
+          rowMenuLabel={(r) => `Ações para ${r.tenant.name}`}
+          rowMenu={(r) => [
+            { hidden: !perms.canClients, label: 'Abrir escritório', onClick: () => navigate(officePath(r.tenant.id)) },
+            { label: 'Alterar plano', onClick: () => setAct({ s: r, a: 'plan' }), hidden: !perms.canBilling || ['CANCELED', 'PENDING_PAYMENT'].includes(r.status) || !!r.cancelAt },
+            { label: 'Trocar forma de pagamento', onClick: () => setAct({ s: r, a: 'billingType' }), hidden: !perms.canBilling || r.isComplimentary || !r.asaasSubscriptionId },
+            { label: 'Cancelar mudança agendada', onClick: () => setAct({ s: r, a: 'unschedule' }), hidden: !perms.canBilling || !r.pendingPlan },
+            { label: 'Descartar contratação pendente', onClick: () => setAct({ s: r, a: 'abandon' }), hidden: !perms.canBilling || r.status !== 'PENDING_PAYMENT' },
+            { label: r.status === 'PENDING_PAYMENT' ? 'Verificar emissão' : 'Atualizar situação', onClick: () => setAct({ s: r, a: 'sync' }), hidden: !perms.canBilling || (!r.asaasSubscriptionId && r.status !== 'PENDING_PAYMENT') },
+            { label: 'Reativar', onClick: () => setAct({ s: r, a: 'reactivate' }), hidden: !perms.canBilling || !(r.status === 'CANCELED' || (r.cancelAt && r.status !== 'CANCELED')) },
+            { label: 'Copiar código no provedor', onClick: () => void copyText(r.asaasSubscriptionId!, toast, 'Código copiado.'), hidden: !r.asaasSubscriptionId },
+            { label: 'Cancelar assinatura', onClick: () => setAct({ s: r, a: 'cancel' }), hidden: !perms.canBilling || ['CANCELED', 'PENDING_PAYMENT'].includes(r.status) || !!r.cancelAt, danger: true },
+          ]}
+        />
+        {listing.pagination && <Pagination {...listing.pagination} />}
+      </FilterSectionLayout>
       {act?.a === 'plan' && (
         <ChangePlanModal endpoint={`/superadmin/subscriptions/${act.s.id}/change-plan`} current={{ tenantId: act.s.tenant.id, planCode: act.s.plan.code, cycle: act.s.cycle, customPrice: act.s.customPrice }} onClose={() => setAct(null)} onDone={refresh} />
       )}

@@ -1,6 +1,6 @@
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { RemoteUpdateNotice } from '@/components/RemoteUpdateNotice';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Icon, Banner, Button, Card, EmptyState, Field, FormRow, IconButton, MoneyInput, PageHeader, Select, Skeleton, Switch, Tabs, TextInput, Textarea, useConfirm, useToast } from '@orvya/ui';
@@ -8,7 +8,9 @@ import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { ErrorCard, useSaPerms } from '../../ui';
 import { billingPath } from '../../paths';
+import { SectionLayout, useUrlSection } from '../../kit';
 import { NoticesPanel } from './NoticesPanel';
+import { NewsPanel } from './NewsPanel';
 import TeamPanel from '../team/TeamPage';
 
 interface SettingItem {
@@ -34,6 +36,10 @@ interface Section {
   key: string;
   id?: string;
   title: string;
+  /** Nome no menu lateral da aba, quando o título é longo demais para ele. */
+  navLabel?: string;
+  /** Bloco no endereço (`?secao=`); padrão: `id` ou `key`. */
+  slug?: string;
   description?: string;
   fields: FieldDef[];
 }
@@ -53,6 +59,7 @@ const SECTIONS: Section[] = [
   },
   {
     key: 'public.tools',
+    slug: 'oab-search',
     title: 'Busca pela OAB no site',
     description: 'Ligue só depois de publicar a Política de Privacidade que descreve a busca.',
     fields: [
@@ -62,6 +69,7 @@ const SECTIONS: Section[] = [
   },
   {
     key: 'app.general',
+    slug: 'contact',
     title: 'Contato da plataforma',
     fields: [
       { name: 'supportEmail', label: 'E-mail de contato', type: 'text', placeholder: 'contato@orvya.net', hint: 'Use o mesmo cadastrado no Asaas, que recebe os alertas de pagamento.' },
@@ -69,6 +77,7 @@ const SECTIONS: Section[] = [
   },
   {
     key: 'support.links',
+    slug: 'videos',
     title: 'Vídeos da Central de ajuda',
     fields: [
       { name: 'videos', label: 'Vídeos', type: 'videos' },
@@ -98,6 +107,7 @@ const SECTIONS: Section[] = [
   {
     key: 'security',
     id: 'security.panel',
+    slug: 'panel-access',
     title: 'Acesso a este painel',
     fields: [
       { name: 'superadminIpAllowlist', label: 'Endereços IP autorizados', type: 'lines', placeholder: '203.0.113.10\n198.51.100.0/24', hint: 'Um por linha; em branco, libera todos. Seu endereço atual precisa estar na lista ao salvar.' },
@@ -107,6 +117,7 @@ const SECTIONS: Section[] = [
   {
     key: 'security',
     id: 'security.login',
+    slug: 'login',
     title: 'Proteção do login',
     description: 'Bloqueia por um tempo o endereço de rede que erra a senha demais.',
     fields: [
@@ -117,6 +128,7 @@ const SECTIONS: Section[] = [
   {
     key: 'retention',
     title: 'Por quanto tempo guardar os dados',
+    navLabel: 'Retenção dos dados',
     description: 'Depois do prazo, os registros são apagados automaticamente.',
     fields: [
       { name: 'auditDays', label: 'Histórico de alterações', type: 'number', hint: 'Em dias, de 180 a 3650.' },
@@ -149,6 +161,50 @@ const SETTING_TABS = [
   { key: 'maintenance', label: 'Manutenção', sections: ['maintenance'] },
   { key: 'team', label: 'Equipe Superadmin', sections: [] as string[] },
 ];
+type PlanOption = { value: string; label: string; free?: boolean };
+
+interface SettingBlock {
+  slug: string;
+  label: string;
+  /** Registro da API (para abrir o bloco pelos links antigos `#setting-…`). */
+  setting?: string;
+  content: ReactNode;
+}
+
+/**
+ * Blocos de uma aba no menu lateral secundário (`SectionLayout`, com o bloco em `?secao=`), quando a aba tem mais de um:
+ * Cadastro (cadastro de escritórios e busca pela OAB), Comunicação (avisos, novidades, contato e Central de ajuda) e Segurança
+ * (acesso ao painel, login e retenção). Com um bloco só, ele aparece direto. Todos os blocos ficam montados e só o
+ * escolhido aparece, para um rascunho não se perder ao trocar de bloco ou de aba. O link antigo `#setting-…` abre o bloco
+ * dele.
+ */
+function SettingSections({ group, data, plans, legacySection }: { group: (typeof SETTING_TABS)[number]; data: Record<string, SettingItem>; plans: PlanOption[]; legacySection: string }) {
+  const perms = useSaPerms();
+  const blocks: SettingBlock[] = [
+    // Avisos (faixas acima do cabeçalho) e Novidades (cards no fim do menu, junto do teste grátis), só da área Plataforma.
+    ...(group.key === 'communication' && perms.canPlatform ? [
+      { slug: 'notices', label: 'Avisos', content: <NoticesPanel /> },
+      { slug: 'news', label: 'Novidades', content: <NewsPanel /> },
+    ] : []),
+    ...SECTIONS.filter(section => group.sections.includes(section.key) && !!data[section.key])
+      .sort((x, y) => group.sections.indexOf(x.key) - group.sections.indexOf(y.key))
+      .map(section => ({
+        slug: section.slug ?? section.id ?? section.key,
+        label: section.navLabel ?? section.title,
+        setting: section.id ?? section.key,
+        content: <SettingCard section={section} item={data[section.key]} plans={plans} />,
+      })),
+  ];
+  const linked = legacySection ? blocks.find(block => block.setting === legacySection || block.setting?.startsWith(`${legacySection}.`) || (!!block.setting && legacySection.startsWith(`${block.setting}.`))) : undefined;
+  const [section, setSection] = useUrlSection(blocks.map(block => block.slug), linked?.slug ?? blocks[0]?.slug ?? '');
+  if (blocks.length < 2) return <div className="stack">{blocks.map(block => <Fragment key={block.slug}>{block.content}</Fragment>)}</div>;
+  return (
+    <SectionLayout label={`Blocos de ${group.label}`} items={blocks.map(({ slug, label }) => ({ key: slug, label }))} value={section} onChange={setSection}>
+      {blocks.map(block => <div key={block.slug} hidden={section !== block.slug}>{block.content}</div>)}
+    </SectionLayout>
+  );
+}
+
 /** Endereços antigos das abas continuam abrindo a aba equivalente; a antiga aba Servidor abre a primeira. */
 const LEGACY_TABS: Record<string, string> = { general: 'signup', identity: 'communication', support: 'communication', admins: 'team' };
 
@@ -168,7 +224,7 @@ function fromForm(f: FieldDef, v: unknown): unknown {
   return v;
 }
 
-function SettingCard({ section, item, plans }: { section: Section; item?: SettingItem; plans: { value: string; label: string; free?: boolean }[] }) {
+function SettingCard({ section, item, plans }: { section: Section; item?: SettingItem; plans: PlanOption[] }) {
   const perms = useSaPerms();
   const toast = useToast();
   const confirm = useConfirm();
@@ -321,6 +377,8 @@ export default function SettingsPage() {
       {available.length > 0 && <Tabs ariaLabel="Seções de configuração" className="mb-5" items={available} value={tab} onChange={key => setSearchParams(previous => {
         const next = new URLSearchParams(previous);
         next.set('tab', key);
+        // O bloco do menu lateral é da aba aberta: ao trocar de aba, a escolha sai do endereço.
+        next.delete('secao');
         return next;
       }, { replace: true })} />}
       {q.isError ? (
@@ -331,13 +389,9 @@ export default function SettingsPage() {
         <div>
           {available.map(group => (
             <div key={group.key} hidden={tab !== group.key} role="region" aria-label={group.label}>
-              <div className="stack">
-                {group.key === 'communication' && perms.canPlatform && <NoticesPanel />}
-                {group.key === 'team' && perms.canClients && tab === 'team' && <TeamPanel />}
-                {SECTIONS.filter(section => group.sections.includes(section.key) && !!q.data[section.key]).sort((x, y) => group.sections.indexOf(x.key) - group.sections.indexOf(y.key)).map(section => (
-                  <SettingCard key={section.id ?? section.key} section={section} item={q.data[section.key]} plans={plans} />
-                ))}
-              </div>
+              {group.key === 'team'
+                ? perms.canClients && tab === 'team' && <TeamPanel />
+                : <SettingSections group={group} data={q.data} plans={plans} legacySection={legacySection} />}
             </div>
           ))}
         </div>

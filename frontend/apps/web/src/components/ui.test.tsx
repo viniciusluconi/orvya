@@ -495,7 +495,7 @@ it('agrupa mais de um responsável em avatares de 24 px, cinza, com iniciais bra
   const stack = document.querySelector('[data-slot="avatar-stack"]')!;
   expect(stack.querySelectorAll('[data-slot="avatar"]')).toHaveLength(2);
   expect(stack.textContent).toBe('JPPA');
-  for (const name of ['-space-x-[5px]', '**:data-[slot=avatar]:size-6', '**:data-[slot=avatar]:ring-1', '**:data-[slot=avatar]:ring-white', '**:data-[slot=avatar-fallback]:bg-border', '**:data-[slot=avatar-fallback]:text-white']) {
+  for (const name of ['-space-x-[5px]', '**:data-[slot=avatar]:size-6', '**:data-[slot=avatar]:ring-1', '**:data-[slot=avatar]:ring-white', '**:data-[slot=avatar-fallback]:bg-neutral-400', '**:data-[slot=avatar-fallback]:text-white']) {
     expect(stack.className).toContain(name);
   }
 });

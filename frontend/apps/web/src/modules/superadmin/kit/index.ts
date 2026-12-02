@@ -2,5 +2,5 @@
 // abas, filtros, busca, tabela, paginação, modais e gavetas vêm todos de lá).
 export { useUrlTab } from './useUrlTab';
 export { useListParams, type ListParams, type SortState, type SortDir } from './useListParams';
-export { SectionLayout, useUrlSection, type SectionNavItem } from './SectionNav';
+export { FilterSectionLayout, SectionLayout, useUrlSection, type SectionNavItem } from './SectionNav';
 export { EntityCard, ENTITY_CARD_GRID, type EntityCardFact } from './EntityCard';

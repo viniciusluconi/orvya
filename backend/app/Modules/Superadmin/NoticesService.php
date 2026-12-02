@@ -17,16 +17,17 @@ class NoticesService
 {
     public function __construct(private AuditService $audit, private SettingsService $settings) {}
 
-    public function list(): mixed
+    /** Avisos (BANNER) ou Novidades (CARD) do Super Admin, os mais novos primeiro. */
+    public function list(string $placement = 'BANNER'): mixed
     {
-        return PlatformNotice::admin()->orderBy('createdAt', 'desc')->orderBy('id', 'desc')->get();
+        return PlatformNotice::admin()->where('placement', $placement)->orderBy('createdAt', 'desc')->orderBy('id', 'desc')->get();
     }
 
-    /** Avisos do usuário. O modo manutenção vem primeiro e não pode ser fechado. */
+    /** Avisos do usuário (só as faixas). O modo manutenção vem primeiro e não pode ser fechado. */
     public function active(): mixed
     {
         $userId = Ctx::userId();
-        $notices = PlatformNotice::admin()->where('enabled', true)->where('expiresAt', '>', Carbon::now())
+        $notices = PlatformNotice::admin()->where('placement', 'BANNER')->where('enabled', true)->where('expiresAt', '>', Carbon::now())
             ->whereDoesntHave('dismissals', static fn ($d) => $d->where('userId', $userId))
             ->orderBy('createdAt', 'desc')->orderBy('id', 'desc')->get();
         $maintenance = $this->settings->get('maintenance', ['enabled' => false]);
@@ -44,6 +45,16 @@ class NoticesService
             ]),
             ...$notices->all(),
         ];
+    }
+
+    /** Novidades do usuário: os cards do fim do menu do app que ele não fechou, até `Notices::CARD_LIMIT`, as mais novas primeiro. */
+    public function cards(): mixed
+    {
+        $userId = Ctx::userId();
+
+        return PlatformNotice::admin()->where('placement', 'CARD')->where('enabled', true)->where('expiresAt', '>', Carbon::now())
+            ->whereDoesntHave('dismissals', static fn ($d) => $d->where('userId', $userId))
+            ->orderBy('createdAt', 'desc')->orderBy('id', 'desc')->limit(Notices::CARD_LIMIT)->get();
     }
 
     public function save(array $input, ?string $id = null): PlatformNotice

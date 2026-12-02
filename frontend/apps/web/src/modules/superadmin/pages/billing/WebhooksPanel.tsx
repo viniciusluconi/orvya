@@ -6,6 +6,7 @@ import { api, errorMessage } from '@/lib/api';
 import { date, dateTime, relative } from '@/lib/format';
 import { adminListing, apiQuery, ErrorCard, StatusBadge, TenantLink, useOperationToast, useQueryFilters, useSaPerms, type AdminPage, type OperationTracking } from '../../ui';
 import { WEBHOOK_EVENT_OPTIONS, webhookEventLabel } from '../../billing/shared';
+import { FilterSectionLayout } from '../../kit';
 
 // Notificações de pagamento (webhooks do provedor) — doc 06 §A.9.5.
 
@@ -33,11 +34,13 @@ interface Health {
 }
 
 const DEFAULTS = { scope: '', tenantId: '', eventType: '', status: '', from: '', to: '', eventId: '' };
+/** A situação fica no menu lateral, não nos filtros: "Limpar filtros" a mantém. */
+const KEEP = ['status'];
 const STATUSES = ['RECEIVED', 'PROCESSED', 'IGNORED', 'IGNORED_STALE', 'FAILED'];
 const STATUS_LABEL: Record<string, string> = { RECEIVED: 'Recebido', PROCESSED: 'Processado', IGNORED: 'Ignorado', IGNORED_STALE: 'Ignorado (fora de ordem)', FAILED: 'Falhou' };
+const STATUS_GROUP: FilterGroup = { key: 'status', title: 'Situação', allLabel: 'Todas as situações', options: STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] })) };
 const GROUPS: FilterGroup[] = [
   { key: 'scope', title: 'Origem', allLabel: 'Todas as origens', options: [{ value: 'PLATFORM', label: 'Plataforma' }, { value: 'TENANT', label: 'Escritório' }] },
-  { key: 'status', title: 'Situação', allLabel: 'Todas as situações', options: STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] })) },
 ];
 const FIELD_KEYS = ['eventType', 'from', 'to'] as const;
 const periodText = (from?: string, to?: string) => (from && to ? `${date(from)} a ${date(to)}` : from ? `a partir de ${date(from)}` : to ? `até ${date(to)}` : '');
@@ -59,9 +62,9 @@ function webhookFields(draft: Record<string, string>, set: (patch: Record<string
   );
 }
 
-/** Notificações de pagamento recebidas dos provedores, com falhas para reprocessar. */
+/** Notificações de pagamento recebidas dos provedores, separadas por situação no menu lateral, com falhas para reprocessar. */
 export function WebhooksPanel() {
-  const f = useQueryFilters(DEFAULTS);
+  const f = useQueryFilters(DEFAULTS, KEEP);
   const perms = useSaPerms();
   const toast = useToast();
   const confirm = useConfirm();
@@ -70,7 +73,8 @@ export function WebhooksPanel() {
   const query = apiQuery(rest);
   const q = useQuery({ queryKey: ['sa', 'webhooks', query], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<AdminPage<Evt>>('/superadmin/billing/webhook-events', query, { signal }), placeholderData: keepPreviousData, refetchInterval: query => query.state.data?.data.some(event => event.status === 'RECEIVED') ? 2000 : false });
   const health = useQuery({ queryKey: ['sa', 'asaas-status', 'webhook'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Health>('/superadmin/billing/asaas/webhook-status', undefined, { signal }), retry: false });
-  const listing = adminListing(q, f, { title: 'Nenhuma notificação recebida ainda', illustration: 'notifications' });
+  // A situação do menu lateral não conta como filtro: sem notificações nela, o vazio diz isso, e não que nada chegou.
+  const listing = adminListing(q, f, { title: f.values.status ? 'Nenhuma notificação nesta situação' : 'Nenhuma notificação recebida ainda', illustration: 'notifications' });
 
   // O reprocessamento devolve o evento já processado; se ainda estiver na fila, o mesmo aviso acompanha a situação.
   const [tracking, setTracking] = useState<OperationTracking | null>(null);
@@ -172,38 +176,40 @@ export function WebhooksPanel() {
         ) : null}
       </Card>
       <div className="h-5" />
-      <Toolbar>
-        <FilterButton title="Filtros das notificações" groups={GROUPS} fields={webhookFields} fieldKeys={FIELD_KEYS} value={f.values} count={applied} onApply={(next) => f.set(next)} />
-        {f.hasFilters && <Button variant="link" size="sm" onClick={f.clear}>Limpar filtros</Button>}
-      </Toolbar>
-      <FilterChips className="-mt-2 mb-4" groups={GROUPS} value={f.values} onRemove={(key) => f.set({ [key]: null })}>
-        {f.values.eventType && <Chip filter onRemove={() => f.set({ eventType: null })}>{`Evento: ${webhookEventLabel(f.values.eventType)}`}</Chip>}
-        {received && <Chip filter onRemove={() => f.set({ from: null, to: null })}>{`Recebimento: ${received}`}</Chip>}
-      </FilterChips>
-      <Table<Evt>
-        caption="Notificações de pagamento"
-        {...listing.table}
-        rowKey={(r) => r.id}
-        onRowClick={(r) => f.set({ eventId: r.id }, false)}
-        rowLabel={(r) => `Ver notificação: ${webhookEventLabel(r.eventType)} de ${dateTime(r.receivedAt)}`}
-        actionsVisibility="always"
-        columns={[
-          { key: 'at', header: 'Recebido em', width: COLUMN_WIDTH.dateTime, render: (r) => dateTime(r.receivedAt) },
-          { key: 'scope', header: 'Origem', width: COLUMN_WIDTH.short, render: (r) => (r.scope === 'PLATFORM' ? 'Plataforma' : r.tenant ? <TenantLink tenant={r.tenant} /> : 'Escritório') },
-          { key: 'type', header: 'Evento', render: (r) => <Tooltip content={r.eventType}><span>{webhookEventLabel(r.eventType)}</span></Tooltip> },
-          { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (r) => <StatusBadge kind="webhook" status={r.status} /> },
-          { key: 'att', header: 'Tentativas', width: COLUMN_WIDTH.number, align: 'right', render: (r) => r.attempts },
-          { key: 'err', header: 'Erro', render: (r) => (r.error ? <Tooltip content={r.error}><span>{r.error.slice(0, 60)}</span></Tooltip> : '') },
-        ]}
-        actions={(r) =>
-          perms.canBilling && ['FAILED', 'IGNORED_STALE'].includes(r.status) ? (
-            <Button size="sm" variant="outline" loading={reprocess.isPending && reprocess.variables === r.id} onClick={() => reprocess.mutate(r.id)}>
-              Processar novamente
-            </Button>
-          ) : null
-        }
-      />
-      {listing.pagination && <Pagination {...listing.pagination} />}
+      <FilterSectionLayout group={STATUS_GROUP} value={f.values.status} onChange={(status) => f.set({ status })}>
+        <Toolbar>
+          <FilterButton title="Filtros das notificações" groups={GROUPS} fields={webhookFields} fieldKeys={FIELD_KEYS} value={f.values} count={applied} onApply={(next) => f.set(next)} />
+          {f.hasFilters && <Button variant="link" size="sm" onClick={f.clear}>Limpar filtros</Button>}
+        </Toolbar>
+        <FilterChips className="-mt-2 mb-4" groups={GROUPS} value={f.values} onRemove={(key) => f.set({ [key]: null })}>
+          {f.values.eventType && <Chip filter onRemove={() => f.set({ eventType: null })}>{`Evento: ${webhookEventLabel(f.values.eventType)}`}</Chip>}
+          {received && <Chip filter onRemove={() => f.set({ from: null, to: null })}>{`Recebimento: ${received}`}</Chip>}
+        </FilterChips>
+        <Table<Evt>
+          caption="Notificações de pagamento"
+          {...listing.table}
+          rowKey={(r) => r.id}
+          onRowClick={(r) => f.set({ eventId: r.id }, false)}
+          rowLabel={(r) => `Ver notificação: ${webhookEventLabel(r.eventType)} de ${dateTime(r.receivedAt)}`}
+          actionsVisibility="always"
+          columns={[
+            { key: 'at', header: 'Recebido em', width: COLUMN_WIDTH.dateTime, render: (r) => dateTime(r.receivedAt) },
+            { key: 'scope', header: 'Origem', width: COLUMN_WIDTH.short, render: (r) => (r.scope === 'PLATFORM' ? 'Plataforma' : r.tenant ? <TenantLink tenant={r.tenant} /> : 'Escritório') },
+            { key: 'type', header: 'Evento', render: (r) => <Tooltip content={r.eventType}><span>{webhookEventLabel(r.eventType)}</span></Tooltip> },
+            { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (r) => <StatusBadge kind="webhook" status={r.status} /> },
+            { key: 'att', header: 'Tentativas', width: COLUMN_WIDTH.number, align: 'right', render: (r) => r.attempts },
+            { key: 'err', header: 'Erro', render: (r) => (r.error ? <Tooltip content={r.error}><span>{r.error.slice(0, 60)}</span></Tooltip> : '') },
+          ]}
+          actions={(r) =>
+            perms.canBilling && ['FAILED', 'IGNORED_STALE'].includes(r.status) ? (
+              <Button size="sm" variant="outline" loading={reprocess.isPending && reprocess.variables === r.id} onClick={() => reprocess.mutate(r.id)}>
+                Processar novamente
+              </Button>
+            ) : null
+          }
+        />
+        {listing.pagination && <Pagination {...listing.pagination} />}
+      </FilterSectionLayout>
       {eventId && <EventModal id={eventId} onClose={() => f.set({ eventId: null }, false)} onReprocess={(id) => reprocess.mutate(id)} canBilling={perms.canBilling} pending={reprocess.isPending} />}
     </>
   );

@@ -43,7 +43,11 @@ describe('configurações do Super Admin', () => {
     await screen.findByRole('heading', { name: 'Cadastro de escritórios' });
     expect(tabs().getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Cadastro', 'Comunicação', 'Segurança', 'Manutenção', 'Equipe Superadmin']);
     expect(selected('Cadastro')).toBe('true');
-    // Cadastro, teste grátis e a busca pela OAB do site ficam juntos na aba Cadastro.
+    // Cadastro, teste grátis e a busca pela OAB do site ficam juntos na aba Cadastro, cada um num bloco do menu lateral.
+    const blocks = within(screen.getByRole('navigation', { name: 'Blocos de Cadastro' }));
+    expect(blocks.getAllByRole('button').map((button) => button.textContent)).toEqual(['Cadastro de escritórios', 'Busca pela OAB no site']);
+    expect(screen.queryByRole('heading', { name: 'Busca pela OAB no site' })).toBeNull();
+    fireEvent.click(blocks.getByRole('button', { name: 'Busca pela OAB no site' }));
     expect(screen.getByRole('heading', { name: 'Busca pela OAB no site' })).toBeTruthy();
     // Multa, juros e vencimentos ficam em Cobranças › Regras, a um clique do subtítulo.
     expect(screen.queryByRole('textbox', { name: 'Dias até o 1º vencimento' })).toBeNull();
@@ -52,7 +56,7 @@ describe('configurações do Super Admin', () => {
   });
 
   it('preserva alterações ao trocar de aba e ainda confirma a saída da página', async () => {
-    const router = renderPage('/superadmin/settings?tab=communication');
+    const router = renderPage('/superadmin/settings?tab=communication&secao=contact');
     fireEvent.change(await screen.findByRole('textbox', { name: EMAIL }), { target: { value: 'rascunho@example.test' } });
     fireEvent.click(tabs().getByRole('tab', { name: 'Segurança' }));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -60,6 +64,7 @@ describe('configurações do Super Admin', () => {
     expect(selected('Segurança')).toBe('true');
     expect(screen.queryByRole('textbox', { name: EMAIL })).toBeNull();
     fireEvent.click(tabs().getByRole('tab', { name: 'Comunicação' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Contato da plataforma' }));
     expect(screen.getByRole('textbox', { name: EMAIL })).toHaveProperty('value', 'rascunho@example.test');
     fireEvent.click(screen.getByRole('link', { name: 'Outra página' }));
     await screen.findByRole('dialog', { name: 'Descartar alterações?' });
@@ -81,14 +86,28 @@ describe('configurações do Super Admin', () => {
     }
   });
 
-  it('reúne na aba Comunicação os avisos, o contato e a Central de ajuda, sem as notícias públicas', async () => {
-    renderPage('/superadmin/settings?tab=support');
+  it('reúne na aba Comunicação, num menu lateral por bloco, os avisos, o contato e a Central de ajuda, sem as notícias públicas', async () => {
+    const router = renderPage('/superadmin/settings?tab=support');
     const region = await screen.findByRole('region', { name: 'Comunicação' });
+    const nav = within(region).getByRole('navigation', { name: 'Blocos de Comunicação' });
+    expect(within(nav).getAllByRole('button').map((button) => button.textContent)).toEqual(['Avisos', 'Novidades', 'Contato da plataforma', 'Vídeos da Central de ajuda']);
+    // Avisos abre primeiro; os outros blocos ficam montados, mas escondidos.
     expect(await within(region).findByRole('button', { name: 'Adicionar aviso' })).toBeTruthy();
     expect(within(region).queryByRole('button', { name: 'Adicionar notícia' })).toBeNull();
     expect(await within(region).findByText('Nenhum aviso cadastrado')).toBeTruthy();
+    expect(within(region).queryByRole('heading', { name: 'Contato da plataforma' })).toBeNull();
+    // Novidades: os cards do fim do menu do app, na mesma tabela dos avisos (`placement=CARD`).
+    fireEvent.click(within(nav).getByRole('button', { name: 'Novidades' }));
+    expect(await within(region).findByText('Nenhuma novidade cadastrada')).toBeTruthy();
+    expect(within(region).getByRole('button', { name: 'Adicionar novidade' })).toBeTruthy();
+    expect(api.get).toHaveBeenCalledWith('/superadmin/notices', { placement: 'CARD' }, expect.anything());
+    fireEvent.click(within(nav).getByRole('button', { name: 'Contato da plataforma' }));
     expect(within(region).getByRole('heading', { name: 'Contato da plataforma' })).toBeTruthy();
+    expect(within(region).queryByRole('button', { name: 'Adicionar aviso' })).toBeNull();
+    expect(router.state.location.search).toContain('secao=contact');
+    fireEvent.click(within(nav).getByRole('button', { name: 'Vídeos da Central de ajuda' }));
     expect(within(region).getByRole('heading', { name: 'Vídeos da Central de ajuda' })).toBeTruthy();
+    expect(within(nav).getByRole('button', { name: 'Vídeos da Central de ajuda' }).getAttribute('aria-current')).toBe('page');
     expect(selected('Comunicação')).toBe('true');
   });
 

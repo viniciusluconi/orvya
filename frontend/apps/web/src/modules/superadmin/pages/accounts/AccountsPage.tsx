@@ -17,7 +17,7 @@ export interface AccountsStats {
 const TABS = ['offices', 'users'] as const;
 type Tab = (typeof TABS)[number];
 
-/** Contas e usuários: escritórios e pessoas numa só área, com filtros (com a contagem de cada situação) e ações em lote. */
+/** Contas e usuários: escritórios e pessoas numa só área, com a situação no menu lateral (com a contagem de cada uma), filtros e ações em lote. */
 export default function AccountsPage() {
   const perms = useSaPerms();
   const [tab, setTab] = useUrlTab<Tab>(TABS, 'offices', ['q', 'status', 'plan', 'cycle', 'role', 'tenantId', 'tenantName', 'sort', 'pageSize']);

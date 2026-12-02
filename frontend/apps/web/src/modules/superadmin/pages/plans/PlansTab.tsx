@@ -1,5 +1,5 @@
 import { effectivePlanPromo } from '@orvya/shared';
-import { DragHandle, FilterButton, FormModal, SearchBox, type MenuItem } from '@orvya/ui';
+import { DragHandle, FormModal, SearchBox, type FilterGroup, type MenuItem } from '@orvya/ui';
 import { LayersIcon } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
 import { useEffect, useState, type CSSProperties } from 'react';
@@ -15,20 +15,26 @@ import { PlanCards, toCardData, type Cycle } from '@/modules/plan/PlanCards';
 import { ErrorCard, useQueryFilters, useSaPerms } from '../../ui';
 import { annualInfo, type PlanAdmin } from '../../billing/shared';
 import { CYCLE_OPTIONS } from '../../format';
-import { EntityCard, ENTITY_CARD_GRID } from '../../kit';
+import { EntityCard, ENTITY_CARD_GRID, FilterSectionLayout } from '../../kit';
 
 // Planos — doc 05 §4.5.
 
 const DEFAULTS = { active: '', public: '', q: '' };
+/** A situação (`active` e `public`) fica no menu lateral, não nos filtros: "Limpar filtros" a mantém. */
+const KEEP = ['active', 'public'];
 const SITUATIONS = [
   { value: 'SELLING', label: 'Vendendo', filter: { active: 'true', public: 'true' } },
   { value: 'INTERNAL', label: 'Interno', filter: { active: 'true', public: 'false' } },
   { value: 'ARCHIVED', label: 'Arquivado', filter: { active: 'false', public: null } },
 ];
+const SITUATION_GROUP: FilterGroup = { key: 'situation', title: 'Situação', allLabel: 'Todas as situações', options: SITUATIONS };
 
-/** Planos à venda, internos e arquivados, em cartões na ordem de venda (arrastáveis); o cartão abre a gaveta do plano. */
+/**
+ * Planos à venda, internos e arquivados (separados por situação no menu lateral), em cartões na ordem de venda
+ * (arrastáveis); o cartão abre a gaveta do plano.
+ */
 export function PlansTab({ onOpen, preview, onPreviewClose }: { onOpen: (id: string) => void; preview: boolean; onPreviewClose: () => void }) {
-  const f = useQueryFilters(DEFAULTS);
+  const f = useQueryFilters(DEFAULTS, KEEP);
   const perms = useSaPerms();
   const toast = useToast();
   const confirm = useConfirm();
@@ -39,7 +45,13 @@ export function PlansTab({ onOpen, preview, onPreviewClose }: { onOpen: (id: str
   const [dup, setDup] = useState<PlanAdmin | null>(null);
   useEffect(() => setRows(q.data ?? []), [q.data]);
   const refresh = () => qc.invalidateQueries({ queryKey: ['sa', 'plans'] });
-  const canReorder = perms.canBilling && !f.hasFilters;
+  const situation = SITUATIONS.find(({ filter }) => filter.active === f.values.active && (filter.public ?? '') === f.values.public)?.value ?? '';
+  // A ordem vale para a lista inteira: só dá para reordenar sem busca e sem situação escolhida (`active` ou `public`).
+  const bySituation = !!(f.values.active || f.values.public);
+  const canReorder = perms.canBilling && !f.hasFilters && !bySituation;
+  const reorderHint = bySituation
+    ? (f.hasFilters ? 'Limpe os filtros e escolha “Todas as situações” para reordenar.' : 'Escolha “Todas as situações” para reordenar.')
+    : f.hasFilters ? 'Limpe os filtros para reordenar.' : null;
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const reorder = useMutation({
@@ -89,66 +101,65 @@ export function PlansTab({ onOpen, preview, onPreviewClose }: { onOpen: (id: str
 
   return (
     <>
-      <Toolbar>
-        <FilterButton
-          title="Filtros dos planos"
-          groups={[{ key: 'situation', title: 'Situação', allLabel: 'Todas', options: SITUATIONS }]}
-          value={{ situation: SITUATIONS.find(({ filter }) => filter.active === f.values.active && (filter.public ?? '') === f.values.public)?.value ?? '' }}
-          onApply={(next) => f.set(SITUATIONS.find((option) => option.value === next.situation)?.filter ?? { active: null, public: null })}
-        />
-        <SearchBox inputLabel="Buscar plano" value={f.values.q} onCommit={(value) => f.set({ q: value })} />
-        {f.hasFilters && <Button variant="link" size="sm" onClick={f.clear}>Limpar filtros</Button>}
-        {perms.canBilling && f.hasFilters && <span className="text-sm text-muted-foreground">Limpe os filtros para reordenar.</span>}
-      </Toolbar>
-      {q.isError ? (
-        <ErrorCard error={q.error} onRetry={q.refetch} />
-      ) : q.isLoading ? (
-        <div className={ENTITY_CARD_GRID}>{Array.from({ length: 3 }, (_, i) => <Skeleton key={i} height={220} />)}</div>
-      ) : rows.length === 0 ? (
-        f.hasFilters ? (
-          <EmptyState filtered title="Nenhum plano encontrado" action={<Button variant="outline" onClick={f.clear}>Limpar filtros</Button>} />
+      <FilterSectionLayout group={SITUATION_GROUP} value={situation} onChange={(next) => f.set(SITUATIONS.find((option) => option.value === next)?.filter ?? { active: null, public: null })}>
+        <Toolbar>
+          <SearchBox inputLabel="Buscar plano" value={f.values.q} onCommit={(value) => f.set({ q: value })} />
+          {f.hasFilters && <Button variant="link" size="sm" onClick={f.clear}>Limpar filtros</Button>}
+          {perms.canBilling && reorderHint && <span className="text-sm text-muted-foreground">{reorderHint}</span>}
+        </Toolbar>
+        {q.isError ? (
+          <ErrorCard error={q.error} onRetry={q.refetch} />
+        ) : q.isLoading ? (
+          <div className={ENTITY_CARD_GRID}>{Array.from({ length: 3 }, (_, i) => <Skeleton key={i} height={220} />)}</div>
+        ) : rows.length === 0 ? (
+          f.hasFilters ? (
+            <EmptyState filtered title="Nenhum plano encontrado" action={<Button variant="outline" onClick={f.clear}>Limpar filtros</Button>} />
+          ) : bySituation ? (
+            // A situação do menu lateral não é filtro: o vazio diz só que não há plano nela.
+            <EmptyState illustration="plans" title="Nenhum plano nesta situação" />
+          ) : (
+            <EmptyState illustration="plans" title="Nenhum plano cadastrado" action={perms.canBilling ? <AddButton label="Adicionar plano" onClick={() => onOpen('new')} /> : undefined} />
+          )
         ) : (
-          <EmptyState illustration="plans" title="Nenhum plano cadastrado" action={perms.canBilling ? <AddButton label="Adicionar plano" onClick={() => onOpen('new')} /> : undefined} />
-        )
-      ) : (
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-          <SortableContext items={rows.map((r) => r.id)} strategy={rectSortingStrategy}>
-            <ul aria-label="Planos da plataforma" className={cn(ENTITY_CARD_GRID, 'm-0 list-none p-0')}>
-              {rows.map((p) => (
-                <PlanCard
-                  key={p.id}
-                  plan={p}
-                  draggable={canReorder}
-                  onOpen={() => onOpen(p.id)}
-                  menu={[
-                    { label: perms.canBilling ? 'Editar' : 'Abrir', onClick: () => onOpen(p.id) },
-                    { label: 'Duplicar', onClick: () => setDup(p), hidden: !perms.canBilling },
-                    {
-                      label: 'Arquivar',
-                      hidden: !perms.canBilling || (!p.isActive && !p.isPublic),
-                      onClick: async () => {
-                        if (await confirm({ title: `Arquivar o plano ${p.name}?`, message: 'O plano deixa de ser oferecido; os assinantes atuais são mantidos.', confirmLabel: 'Arquivar' })) archive.mutate(p);
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+            <SortableContext items={rows.map((r) => r.id)} strategy={rectSortingStrategy}>
+              <ul aria-label="Planos da plataforma" className={cn(ENTITY_CARD_GRID, 'm-0 list-none p-0')}>
+                {rows.map((p) => (
+                  <PlanCard
+                    key={p.id}
+                    plan={p}
+                    draggable={canReorder}
+                    onOpen={() => onOpen(p.id)}
+                    menu={[
+                      { label: perms.canBilling ? 'Editar' : 'Abrir', onClick: () => onOpen(p.id) },
+                      { label: 'Duplicar', onClick: () => setDup(p), hidden: !perms.canBilling },
+                      {
+                        label: 'Arquivar',
+                        hidden: !perms.canBilling || (!p.isActive && !p.isPublic),
+                        onClick: async () => {
+                          if (await confirm({ title: `Arquivar o plano ${p.name}?`, message: 'O plano deixa de ser oferecido; os assinantes atuais são mantidos.', confirmLabel: 'Arquivar' })) archive.mutate(p);
+                        },
                       },
-                    },
-                    {
-                      label: 'Excluir',
-                      danger: true,
-                      hidden: !perms.canBilling,
-                      onClick: async () => {
-                        if (p.everSubscribed) {
-                          if (await confirm({ title: 'Este plano possui assinaturas', message: 'Planos com assinaturas não podem ser excluídos. Deseja arquivá-lo?', confirmLabel: 'Arquivar' })) archive.mutate(p);
-                          return;
-                        }
-                        if (await confirm({ title: `Excluir o plano ${p.name}?`, message: 'Esta ação não pode ser desfeita.', confirmLabel: 'Excluir', danger: true })) remove.mutate(p);
+                      {
+                        label: 'Excluir',
+                        danger: true,
+                        hidden: !perms.canBilling,
+                        onClick: async () => {
+                          if (p.everSubscribed) {
+                            if (await confirm({ title: 'Este plano possui assinaturas', message: 'Planos com assinaturas não podem ser excluídos. Deseja arquivá-lo?', confirmLabel: 'Arquivar' })) archive.mutate(p);
+                            return;
+                          }
+                          if (await confirm({ title: `Excluir o plano ${p.name}?`, message: 'Esta ação não pode ser desfeita.', confirmLabel: 'Excluir', danger: true })) remove.mutate(p);
+                        },
                       },
-                    },
-                  ]}
-                />
-              ))}
-            </ul>
-          </SortableContext>
-        </DndContext>
-      )}
+                    ]}
+                  />
+                ))}
+              </ul>
+            </SortableContext>
+          </DndContext>
+        )}
+      </FilterSectionLayout>
       {preview && <PreviewModal plans={(q.data ?? []).filter((p) => p.isActive && p.isPublic)} onClose={() => onPreviewClose()} />}
       {dup && <DuplicateModal plan={dup} onClose={() => setDup(null)} onDone={(id) => onOpen(id)} />}
     </>
@@ -157,7 +168,8 @@ export function PlansTab({ onOpen, preview, onPreviewClose }: { onOpen: (id: str
 
 /**
  * Cartão do plano: nome e descrição, situação (e promoção vigente), o preço mensal em destaque com o anual abaixo, e no
- * rodapé assinantes, código e ordem. Com permissão e sem filtros, a alça à esquerda arrasta o cartão para reordenar.
+ * rodapé assinantes, código e ordem. Com permissão, sem busca e com todas as situações, a alça à esquerda arrasta o
+ * cartão para reordenar.
  */
 function PlanCard({ plan: p, draggable, onOpen, menu }: { plan: PlanAdmin; draggable: boolean; onOpen: () => void; menu: MenuItem[] }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: p.id, disabled: !draggable });

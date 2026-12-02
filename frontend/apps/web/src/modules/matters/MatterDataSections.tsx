@@ -185,12 +185,9 @@ export function MatterPartiesCard({ matter: m, onEdit }: { matter: MatterDetail;
                       return (
                         <li key={p.id} className="min-w-0">
                           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                            {pole ? (
-                              // Nome da parte no azul dos links, sublinhado só no hover (desde 26/11/2026).
-                              <Link to={`/app/contacts/${p.contactId}`} className="inline-link max-w-full text-primary-text no-underline [overflow-wrap:anywhere] hover:underline">{p.contactName}</Link>
-                            ) : (
-                              <Badge asChild wrap><Link to={`/app/contacts/${p.contactId}`}>{p.contactName}</Link></Badge>
-                            )}
+                            {/* Nome da parte no azul dos links, sublinhado só no hover (desde 26/11/2026), também nos
+                                terceiros interessados e demais sem polo (até 02/12/2026 eram selos com moldura). */}
+                            <Link to={`/app/contacts/${p.contactId}`} className="inline-link max-w-full text-primary-text no-underline [overflow-wrap:anywhere] hover:underline">{p.contactName}</Link>
                             {p.isMainClient ? (
                               <Badge tone="primary">Cliente principal</Badge>
                             ) : (

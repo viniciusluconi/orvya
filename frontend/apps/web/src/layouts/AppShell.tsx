@@ -205,7 +205,7 @@ function MainNavigation() {
       </SidebarMenuItem>
     );
   return (
-    <ShellSidebar id="main-navigation" label="Menu principal" className="px-1.5" notice={<OfficeNotices />} footer={<AppSidebarVersion />}>
+    <ShellSidebar id="main-navigation" label="Menu principal" className="px-1.5" notice={<OfficeNotices />}>
       <SidebarGroup className="px-2 py-0">
         <SidebarMenu className="gap-0.5">{[...items, ...secondary].map(render)}</SidebarMenu>
       </SidebarGroup>
@@ -453,6 +453,7 @@ export function AppShell() {
               <RecoveryBoundary><Suspense fallback={<PageLoading />}><Outlet /></Suspense></RecoveryBoundary>
             </div>
           </div>
+          <AppPageVersion />
         </SidebarInset>
       </div>
       <BackgroundJobsHost />
@@ -465,7 +466,10 @@ export function AppShell() {
   );
 }
 
-/** Versão definida no Super Admin, ancorada no rodapé da navegação lateral (a mesma do painel). */
-function AppSidebarVersion() {
-  return <ShellVersion version={useMe().appVersion} />;
+/**
+ * Versão definida no Super Admin (a mesma do painel), centralizada no fim de todas as páginas: depois do conteúdo e, em
+ * página curta, no fundo da tela (a coluna do conteúdo ocupa a altura que sobra).
+ */
+function AppPageVersion() {
+  return <ShellVersion version={useMe().appVersion} className="mt-6 pb-0" />;
 }

@@ -6,9 +6,17 @@ use App\Core\Support\Js;
 use App\Core\Validation\Schema;
 use App\Core\Validation\Z;
 
-/** Avisos globais do Super Admin (packages/shared/src/notices.ts). */
+/**
+ * Avisos globais do Super Admin (packages/shared/src/notices.ts): a faixa acima do cabeçalho do app (BANNER, os Avisos) e
+ * o card no fim do menu, junto do card do teste grátis (CARD, as Novidades).
+ */
 final class Notices
 {
+    public const PLACEMENTS = ['BANNER', 'CARD'];
+
+    /** Novidades que o app mostra de uma vez no fim do menu (as mais novas). */
+    public const CARD_LIMIT = 3;
+
     public const NOTICE_ICONS = [
         'info-circle' => 'Informação', 'bell' => 'Notificação', 'exclamation-triangle' => 'Atenção', 'exclamation-circle' => 'Erro',
         'check-circle' => 'Confirmação', 'bullhorn' => 'Comunicado', 'clock' => 'Prazo', 'calendar-check' => 'Evento',
@@ -17,7 +25,7 @@ final class Notices
     ];
 
     public const NOTICE_DEFAULTS = [
-        'text' => '', 'fontSize' => 14, 'textColor' => '#ffffff', 'backgroundColor' => '#2563eb',
+        'placement' => 'BANNER', 'title' => '', 'imageUrl' => '', 'text' => '', 'fontSize' => 14, 'textColor' => '#ffffff', 'backgroundColor' => '#2563eb',
         'icon' => 'info-circle', 'dismissible' => true, 'hasButton' => false, 'buttonText' => '', 'buttonUrl' => '', 'enabled' => true,
     ];
 
@@ -29,7 +37,10 @@ final class Notices
     public static function noticeInputSchema(): Schema
     {
         return Z::object([
-            'text' => Z::string()->trim()->min(1, 'Informe o texto do aviso.')->max(300),
+            'placement' => Z::enum(self::PLACEMENTS)->default('BANNER'),
+            'title' => Z::string()->trim()->max(120)->default(''),
+            'imageUrl' => Z::string()->trim()->max(2048)->default(''),
+            'text' => Z::string()->trim()->max(300),
             'fontSize' => Z::number()->int()->min(12)->max(18),
             'textColor' => self::color(),
             'backgroundColor' => self::color(),
@@ -41,14 +52,28 @@ final class Notices
             'buttonUrl' => Z::string()->trim()->max(2048)->default(''),
             'enabled' => Z::boolean(),
         ])->superRefine(static function ($value, $ctx) {
+            $card = $value['placement'] === 'CARD';
+            // O card precisa do título (o texto completa a frase); a faixa, do texto.
+            if ($card && ! Js::truthy($value['title'])) {
+                $ctx->addIssue(['code' => 'custom', 'path' => ['title'], 'message' => 'Informe o título da novidade.']);
+            }
+            if (! $card && ! Js::truthy($value['text'])) {
+                $ctx->addIssue(['code' => 'custom', 'path' => ['text'], 'message' => 'Informe o texto do aviso.']);
+            }
+            if (Js::truthy($value['imageUrl']) && ! Z::string()->url()->regex('/^https:\/\//i')->safeParse($value['imageUrl'])['success']) {
+                $ctx->addIssue(['code' => 'custom', 'path' => ['imageUrl'], 'message' => 'Informe o endereço da imagem com https://.']);
+            }
             if (! $value['hasButton']) {
                 return;
             }
             if (! Js::truthy($value['buttonText'])) {
                 $ctx->addIssue(['code' => 'custom', 'path' => ['buttonText'], 'message' => 'Informe o texto do botão.']);
             }
-            if (! Z::string()->url()->regex('/^https?:\/\//i')->safeParse($value['buttonUrl'])['success']) {
-                $ctx->addIssue(['code' => 'custom', 'path' => ['buttonUrl'], 'message' => 'Informe uma URL com http:// ou https://.']);
+            // O botão do card também pode abrir uma tela do app ("/app/…"), na mesma aba.
+            $external = Z::string()->url()->regex('/^https?:\/\//i')->safeParse($value['buttonUrl'])['success'];
+            $internal = $card && preg_match('/^\/(?!\/)\S*$/D', (string) $value['buttonUrl']) === 1;
+            if (! $external && ! $internal) {
+                $ctx->addIssue(['code' => 'custom', 'path' => ['buttonUrl'], 'message' => $card ? 'Informe um endereço do app (começando com /) ou uma URL com http:// ou https://.' : 'Informe uma URL com http:// ou https://.']);
             }
         });
     }

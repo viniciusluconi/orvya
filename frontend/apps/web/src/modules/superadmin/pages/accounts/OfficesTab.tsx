@@ -12,7 +12,7 @@ import { TenantStatusBadge, trialActionLabel, trialState, usePlanOptions } from 
 import { getTenantActions } from '../../components/tenantActions';
 import { CYCLE_OPTIONS, cycleLabel } from '../../format';
 import { officePath } from '../../paths';
-import { useListParams } from '../../kit';
+import { FilterSectionLayout, useListParams } from '../../kit';
 import { OfficeBulkModal, type OfficeBulk } from './bulk';
 import type { AccountsStats } from './AccountsPage';
 
@@ -36,8 +36,10 @@ export interface OfficeRow {
 }
 
 const FILTERS = ['q', 'status', 'plan', 'cycle'] as const;
+/** A situação fica no menu lateral, não nos filtros: "Limpar filtros" a mantém. */
+const KEEP = ['status'] as const;
 
-/** Situação escolhida no filtro → parâmetros da API de escritórios (mesmos filtros da tela anterior). */
+/** Situação escolhida no menu lateral → parâmetros da API de escritórios (mesmos filtros da tela anterior). */
 function statusQuery(status: string): Record<string, string> {
   switch (status) {
     case '': return {};
@@ -48,8 +50,9 @@ function statusQuery(status: string): Record<string, string> {
   }
 }
 
+/** Escritórios, separados por situação no menu lateral (com o total de cada uma), com filtros, busca e ações em lote. */
 export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreate: () => void }) {
-  const list = useListParams(FILTERS, { defaultSort: { key: 'createdAt', dir: 'desc' } });
+  const list = useListParams(FILTERS, { defaultSort: { key: 'createdAt', dir: 'desc' }, keep: KEEP });
   const perms = useSaPerms();
   const navigate = useNavigate();
   const plans = usePlanOptions();
@@ -95,8 +98,8 @@ export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreat
       { label: row.deletedAt ? 'Concluir exclusão' : 'Excluir', danger: true, onClick: () => go(row, 'delete'), ...a.delete },
     ];
   };
+  const statusGroup: FilterGroup = { key: 'status', title: 'Situação', allLabel: 'Todas as situações', options: statusOptions };
   const filterGroups: FilterGroup[] = [
-    { key: 'status', title: 'Situação', allLabel: 'Todas as situações', options: statusOptions },
     { key: 'plan', title: 'Plano', multiple: true, options: plans.options.map((p) => ({ value: p.value, label: p.label })) },
     { key: 'cycle', title: 'Ciclo', allLabel: 'Todos os ciclos', options: CYCLE_OPTIONS },
   ];
@@ -136,43 +139,48 @@ export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreat
   const selectedRows = (rows ?? []).filter((row) => selected.includes(row.id));
   return (
     <>
-      <Toolbar>
-        <FilterButton title="Filtros dos escritórios" groups={filterGroups} value={list.filters} onApply={(next) => { setSelected([]); list.setFilter(next); }} />
-        <SearchBox autoComplete="off" inputLabel="Nome, CPF/CNPJ, identificador ou e-mail" placeholder="Nome, CPF/CNPJ, identificador ou e-mail" value={rest.q} minLength={2} onCommit={(value) => { setSelected([]); list.setFilter({ q: value }); }} />
-        {list.hasFilters && <Button variant="link" size="sm" onClick={() => { setSelected([]); list.clear(); }}>Limpar filtros</Button>}
-        <div className="ml-auto"><CsvButton path="/superadmin/tenants/export.csv" query={query} name="escritorios" /></div>
-      </Toolbar>
-      <FilterChips className="-mt-2 mb-4" groups={filterGroups} value={list.filters} onRemove={(key) => { setSelected([]); list.setFilter({ [key]: null }); }} />
-      <BulkBar count={selected.length} onClear={() => setSelected([])}>
-        {perms.canBilling && <Button size="sm" variant="outline" onClick={() => setBulk('trial-extension')} disabled={!selectedRows.some((row) => trialState(row) !== null)}>Estender teste grátis</Button>}
-        {perms.canWrite && <Button size="sm" variant="outline" onClick={() => setBulk('suspend')}>Suspender</Button>}
-        {perms.canBilling && <Button size="sm" variant="outline" onClick={() => setBulk('reactivate')}>Reativar</Button>}
-        {perms.canWrite && <Button size="sm" variant="outline" onClick={() => setBulk('revoke-sessions')}>Encerrar sessões</Button>}
-        <CsvButton path="/superadmin/tenants/export.csv" query={{ ids: selected.join(','), includeDeleted: '1' }} name="escritorios-selecionados" />
-      </BulkBar>
-      <Table
-        caption="Escritórios"
-        columns={columns}
-        rows={rows ?? []}
-        rowKey={(t) => t.id}
-        loading={!rows && !q.isError}
-        refreshing={q.isPlaceholderData}
-        error={q.isError && !rows ? <ErrorCard error={q.error} onRetry={q.refetch} /> : undefined}
-        sort={list.sort}
-        onSort={list.setSort}
-        selectable={canBulk}
-        selected={selected}
-        onSelectedChange={setSelected}
-        isRowSelectable={(t) => !t.deletedAt}
-        getRowLabel={(t) => t.name}
-        rowMenu={menu}
-        rowMenuLabel={(t) => `Ações para ${t.name}`}
-        muted={(t) => !!t.deletedAt}
-        empty={list.hasFilters
-          ? <EmptyState compact filtered title="Nenhum escritório encontrado" />
-          : <EmptyState compact illustration="empty" title="Nenhum escritório cadastrado" action={perms.canWrite ? <AddButton label="Adicionar escritório" onClick={onCreate} /> : undefined} />}
-      />
-      {q.data && <Pagination page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={list.setPage} onPageSize={list.setPageSize} />}
+      <FilterSectionLayout group={statusGroup} value={status} onChange={(next) => { setSelected([]); list.setFilter({ status: next }); }}>
+        <Toolbar>
+          <FilterButton title="Filtros dos escritórios" groups={filterGroups} value={list.filters} onApply={(next) => { setSelected([]); list.setFilter(next); }} />
+          <SearchBox autoComplete="off" inputLabel="Nome, CPF/CNPJ, identificador ou e-mail" placeholder="Nome, CPF/CNPJ, identificador ou e-mail" value={rest.q} minLength={2} onCommit={(value) => { setSelected([]); list.setFilter({ q: value }); }} />
+          {list.hasFilters && <Button variant="link" size="sm" onClick={() => { setSelected([]); list.clear(); }}>Limpar filtros</Button>}
+          <div className="ml-auto"><CsvButton path="/superadmin/tenants/export.csv" query={query} name="escritorios" /></div>
+        </Toolbar>
+        <FilterChips className="-mt-2 mb-4" groups={filterGroups} value={list.filters} onRemove={(key) => { setSelected([]); list.setFilter({ [key]: null }); }} />
+        <BulkBar count={selected.length} onClear={() => setSelected([])}>
+          {perms.canBilling && <Button size="sm" variant="outline" onClick={() => setBulk('trial-extension')} disabled={!selectedRows.some((row) => trialState(row) !== null)}>Estender teste grátis</Button>}
+          {perms.canWrite && <Button size="sm" variant="outline" onClick={() => setBulk('suspend')}>Suspender</Button>}
+          {perms.canBilling && <Button size="sm" variant="outline" onClick={() => setBulk('reactivate')}>Reativar</Button>}
+          {perms.canWrite && <Button size="sm" variant="outline" onClick={() => setBulk('revoke-sessions')}>Encerrar sessões</Button>}
+          <CsvButton path="/superadmin/tenants/export.csv" query={{ ids: selected.join(','), includeDeleted: '1' }} name="escritorios-selecionados" />
+        </BulkBar>
+        <Table
+          caption="Escritórios"
+          columns={columns}
+          rows={rows ?? []}
+          rowKey={(t) => t.id}
+          loading={!rows && !q.isError}
+          refreshing={q.isPlaceholderData}
+          error={q.isError && !rows ? <ErrorCard error={q.error} onRetry={q.refetch} /> : undefined}
+          sort={list.sort}
+          onSort={list.setSort}
+          selectable={canBulk}
+          selected={selected}
+          onSelectedChange={setSelected}
+          isRowSelectable={(t) => !t.deletedAt}
+          getRowLabel={(t) => t.name}
+          rowMenu={menu}
+          rowMenuLabel={(t) => `Ações para ${t.name}`}
+          muted={(t) => !!t.deletedAt}
+          // A situação do menu lateral não é filtro: sem busca nem filtros, o vazio diz só que não há escritório nela.
+          empty={list.hasFilters
+            ? <EmptyState compact filtered title="Nenhum escritório encontrado" />
+            : status
+              ? <EmptyState compact illustration="empty" title="Nenhum escritório nesta situação" />
+              : <EmptyState compact illustration="empty" title="Nenhum escritório cadastrado" action={perms.canWrite ? <AddButton label="Adicionar escritório" onClick={onCreate} /> : undefined} />}
+        />
+        {q.data && <Pagination page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={list.setPage} onPageSize={list.setPageSize} />}
+      </FilterSectionLayout>
       {bulk && <OfficeBulkModal action={bulk} ids={selected} onClose={() => setBulk(null)} onDone={() => setSelected([])} />}
       {impersonate && <ImpersonateModal tenant={impersonate} onClose={() => setImpersonate(null)} />}
     </>

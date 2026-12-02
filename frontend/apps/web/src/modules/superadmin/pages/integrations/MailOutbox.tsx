@@ -1,8 +1,9 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, COLUMN_WIDTH, FilterButton, Pagination, SearchBox, Sub, Table, Toolbar, useToast, type BadgeTone, type Column, type FilterGroup } from '@orvya/ui';
+import { Badge, Button, COLUMN_WIDTH, Pagination, SearchBox, Sub, Table, Toolbar, useToast, type BadgeTone, type Column, type FilterGroup } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { adminListing, apiQuery, TenantLink, useQueryFilters, useSaPerms, type AdminPage } from '../../ui';
+import { FilterSectionLayout } from '../../kit';
 
 interface MailRow {
   id: string;
@@ -28,9 +29,10 @@ const STATUS: Record<string, { label: string; tone: BadgeTone }> = {
   BOUNCED: { label: 'Devolvido', tone: 'danger' },
 };
 const FILTERS = { status: '', q: '' };
-const KEEP = ['tab', 'section'] as const;
+/** A situação fica no menu lateral, não nos filtros: como a aba, não conta como filtro e "Limpar filtros" a mantém. */
+const KEEP = ['tab', 'section', 'status'] as const;
 
-/** E-mails enviados pela plataforma (sem o conteúdo), com reenvio dos que falharam. */
+/** E-mails enviados pela plataforma (sem o conteúdo), por situação no menu lateral, com reenvio dos que falharam. */
 export function MailOutbox() {
   const f = useQueryFilters(FILTERS, KEEP);
   const { canWrite } = useSaPerms();
@@ -65,29 +67,29 @@ export function MailOutbox() {
     { key: 'attempts', header: 'Tentativas', width: COLUMN_WIDTH.number, align: 'right', render: (row) => row.attempts },
   ];
   const summary = q.data?.summary;
-  // O que pede ação (e-mails com falha, que podem ser reenviados) aparece na própria opção do filtro.
+  // O que pede ação (e-mails com falha, que podem ser reenviados) aparece no próprio item do menu lateral.
   const counts: Record<string, number | undefined> = { FAILED: summary?.failed };
-  const filterGroups: FilterGroup[] = [{ key: 'status', title: 'Situação', allLabel: 'Todas', options: Object.entries(STATUS).map(([value, item]) => ({ value, label: item.label, count: counts[value] })) }];
+  const statusGroup: FilterGroup = { key: 'status', title: 'Situação', allLabel: 'Todas as situações', options: Object.entries(STATUS).map(([value, item]) => ({ value, label: item.label, count: counts[value] })) };
   const listing = adminListing(q, f, { title: 'Nenhum e-mail encontrado', illustration: 'inbox' });
-  // Dentro do cartão "Mensagens enviadas" (sem respiro lateral): a barra e a paginação recuperam o recuo do cartão.
+  // Dentro do cartão "E-mails enviados pelo Orvya" (sem respiro lateral): o menu da situação, a barra, a tabela e a
+  // paginação recuperam juntos o recuo do cartão.
   return (
-    <>
-      <div className="px-5">
+    <div className="px-5">
+      <FilterSectionLayout group={statusGroup} value={f.values.status} onChange={(status) => f.set({ status })}>
         <Toolbar>
-          <FilterButton title="Filtros dos e-mails" groups={filterGroups} value={f.values} onApply={(next) => f.set(next)} />
           <SearchBox inputLabel="Buscar por destinatário ou assunto" placeholder="Destinatário ou assunto" value={f.values.q} onCommit={(value) => f.set({ q: value })} />
           {f.hasFilters && <Button variant="link" size="sm" onClick={f.clear}>Limpar filtros</Button>}
         </Toolbar>
-      </div>
-      <Table<MailRow>
-        caption="E-mails enviados pela plataforma"
-        {...listing.table}
-        rowKey={(row) => row.id}
-        columns={columns}
-        actionsVisibility="always"
-        actions={(row) => (canWrite && row.status === 'FAILED' ? <Button size="sm" variant="outline" disabled={retry.isPending} onClick={() => retry.mutate(row.id)}>Reenviar</Button> : null)}
-      />
-      {listing.pagination && <div className="px-5"><Pagination {...listing.pagination} /></div>}
-    </>
+        <Table<MailRow>
+          caption="E-mails enviados pela plataforma"
+          {...listing.table}
+          rowKey={(row) => row.id}
+          columns={columns}
+          actionsVisibility="always"
+          actions={(row) => (canWrite && row.status === 'FAILED' ? <Button size="sm" variant="outline" disabled={retry.isPending} onClick={() => retry.mutate(row.id)}>Reenviar</Button> : null)}
+        />
+        {listing.pagination && <Pagination {...listing.pagination} />}
+      </FilterSectionLayout>
+    </div>
   );
 }
