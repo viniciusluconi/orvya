@@ -178,8 +178,11 @@ test('planos, cobranças, funcionalidades, repositório e integrações com dado
 
 test('equipe, atividades e configurações', async () => {
   const page = sa.page;
+  // A equipe é a aba Equipe Superadmin de Configurações; o endereço antigo leva até ela.
   await page.goto('/superadmin/team');
-  await expect(page.getByRole('heading', { level: 1, name: 'Equipe Superadmin' })).toBeVisible();
+  await expect(page).toHaveURL(/\/superadmin\/settings\?tab=team/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Configurações' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Equipe Superadmin' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByText(U.sa)).toBeVisible();
   await page.goto('/superadmin/activity?period=365d');
   await expect(page.getByRole('heading', { level: 1, name: 'Atividades' })).toBeVisible();
@@ -207,7 +210,7 @@ test('telas antigas redirecionam e recursos removidos não existem', async () =>
   const redirects: [string, RegExp][] = [
     ['/superadmin/tenants', /\/superadmin\/accounts(\?|$)/],
     ['/superadmin/users', /\/superadmin\/accounts\?tab=users/],
-    ['/superadmin/admins', /\/superadmin\/team/],
+    ['/superadmin/admins', /\/superadmin\/settings\?tab=team/],
     ['/superadmin/coupons', /\/superadmin\/plans\?tab=coupons/],
     ['/superadmin/invoices', /\/superadmin\/billing\?tab=invoices|\/superadmin\/billing$/],
     ['/superadmin/feature-flags', /\/superadmin\/plans\?tab=functions/],
