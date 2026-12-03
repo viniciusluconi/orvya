@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Cache;
  *   conversa para "Aguardando a equipe", com o motivo e o aviso na hora. A conversa fica na fila até alguém assumir,
  *   mesmo depois de aberta.
  * - Por conversa, no máximo AUTO_PER_HOUR mensagens automáticas por hora, contra robôs em loop.
+ * - Mensagem que fica para a equipe (TEAM_RESULTS) também vira push no app do iPhone (`SupportPush`).
  */
 class SupportAnsweringService
 {
@@ -33,6 +34,9 @@ class SupportAnsweringService
     /** Mensagens automáticas em resposta a quem escreve (contam no limite por hora). */
     public const AUTO_ACTIONS = ['handoff_reply', 'rating_thanks', 'optout_reply', 'outreach_reply'];
 
+    /** Desfechos em que a mensagem fica para a equipe (e vira push no app do iPhone de quem atende). */
+    public const TEAM_RESULTS = ['TEAM', 'HANDOFF', 'QUEUED', 'NOTIFIED'];
+
     /** Motivo do "Aguardando a equipe" quando a mensagem comum passa a conversa para a equipe. */
     public const QUEUE_REASON = 'Nova mensagem';
 
@@ -42,6 +46,7 @@ class SupportAnsweringService
         private SupportSettings $settings,
         private OutreachService $outreach,
         private SupportEvents $events,
+        private SupportPush $push,
     ) {}
 
     public static function handoffText(string $hours): string
@@ -68,6 +73,11 @@ class SupportAnsweringService
             $c = $this->conversations->find($m->conversationId);
             $result = $this->decide($c, $m);
             $this->markAnswered($c, $m);
+            // A mensagem que fica para a equipe também vira push no iPhone de quem atende (relido depois do desfecho:
+            // assumida, só para quem atende; na fila, para a equipe).
+            if (in_array($result, self::TEAM_RESULTS, true)) {
+                $this->push->queue($c->refresh(), $m);
+            }
 
             return $result;
         });

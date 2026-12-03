@@ -30,17 +30,29 @@ class SupportNotifier
     /** @return list<string> e-mails de quem pode responder no Atendimento */
     public static function recipients(): array
     {
+        return array_values(array_unique(array_filter(array_map(static fn (User $u) => (string) $u->email, self::team()))));
+    }
+
+    /** @return list<string> ids de quem pode responder no Atendimento (destinatários do push no app do iPhone) */
+    public static function recipientIds(): array
+    {
+        return array_values(array_map(static fn (User $u) => (string) $u->id, self::team()));
+    }
+
+    /** @return list<User> ativos, com a área Clientes e a permissão de responder */
+    private static function team(): array
+    {
         $primary = InstallationState::admin()->where('id', 1)->value('firstSuperAdminId');
         $users = User::admin()->whereIn('platformRole', ['SUPER_ADMIN', 'SUPPORT'])->where('isActive', true)->get(['id', 'email', 'platformRole', 'platformAreas']);
         $out = [];
         foreach ($users as $u) {
             $access = ['platformAreas' => (array) ($u->platformAreas ?? []), 'isPrimarySuperAdmin' => $primary === $u->id];
             if (Permissions::hasPlatformPermission($u->platformRole, 'platform.support.reply', $access)) {
-                $out[] = (string) $u->email;
+                $out[] = $u;
             }
         }
 
-        return array_values(array_unique(array_filter($out)));
+        return $out;
     }
 
     /**

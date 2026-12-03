@@ -11,15 +11,18 @@ use App\Models\AuditLog;
 use App\Models\Membership;
 use App\Models\OutboundMessage;
 use App\Models\PendingSignup;
+use App\Models\PushDevice;
 use App\Models\SupportContact;
 use App\Models\SupportConversation;
 use App\Models\SupportMessage;
 use App\Models\User;
 use App\Models\WhatsAppTemplate;
+use App\Modules\Alerts\ApnsClient;
 use App\Modules\Support\Outreach\OutreachConsent;
 use App\Modules\Support\Outreach\OutreachService;
 use App\Modules\Support\SupportConversationsService;
 use App\Modules\Support\SupportIntents;
+use App\Modules\Support\SupportPush;
 use App\Modules\Support\SupportRecorder;
 use App\Modules\Support\SupportSettings;
 use App\Modules\WhatsApp\TemplateBuilder;
@@ -591,6 +594,72 @@ class SupportChatTest extends TestCase
         $before = count($this->meta->messages());
         $this->text('Quero falar com um atendente');
         $this->assertCount($before, $this->meta->messages(), 'a resposta ao pedido passa do limite e não sai');
+    }
+
+    public function test_mensagem_para_a_equipe_vira_push_no_iphone_de_quem_atende(): void
+    {
+        $sa = $this->createSuperAdmin();
+        $support = $this->createSuperAdmin('SUPPORT', ['CLIENTS']);
+        $billing = $this->createSuperAdmin('SUPER_ADMIN', ['BILLING']);
+        // APNs ligado com uma chave gerada no teste e o envio guardado, sem rede.
+        $key = openssl_pkey_new(['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC]);
+        openssl_pkey_export($key, $pem);
+        config(['orvya.apns.key_id' => 'KEY1234567', 'orvya.apns.team_id' => 'X23B5MZ5FB', 'orvya.apns.topic' => 'net.orvya.ios', 'orvya.apns.key_p8' => base64_encode($pem)]);
+        $apns = new class extends ApnsClient
+        {
+            /** @var list<array{url: string, headers: list<string>, payload: array<string, mixed>}> */
+            public array $sent = [];
+
+            protected function request(string $url, array $headers, string $body): array
+            {
+                $this->sent[] = ['url' => $url, 'headers' => $headers, 'payload' => json_decode($body, true)];
+
+                return ['status' => 200, 'body' => ''];
+            }
+        };
+        $spy = new class(app(JobsService::class), $apns) extends SupportPush
+        {
+            /** @var list<string> */
+            public array $queued = [];
+
+            public function queue(SupportConversation $c, SupportMessage $m): void
+            {
+                $this->queued[] = $m->id;
+            }
+        };
+        $this->app->instance(SupportPush::class, $spy);
+        $token = bin2hex(random_bytes(32));
+        $sa['client']->post('/me/devices', ['token' => $token, 'environment' => 'production', 'platform' => 'IOS', 'appVersion' => '1.0.6 (12)'])->assertStatus(204);
+
+        $m = $this->text('Preciso de ajuda com a fatura');
+        $this->assertSame([$m->id], $spy->queued, 'a mensagem que fica para a equipe enfileira o push');
+        $c = $this->conversation();
+        $team = SupportPush::recipientIds($c);
+        $this->assertEqualsCanonicalizing([$sa['user']->id, $support['user']->id], $team, 'quem pode responder; sem a área Clientes, não');
+        $this->assertNotContains($billing['user']->id, $team);
+
+        $push = new SupportPush(app(JobsService::class), $apns);
+        $this->assertSame(['sent' => 1, 'removed' => 0], $push->sendJob(['conversationId' => $c->id, 'messageId' => $m->id]));
+        $payload = $apns->sent[0]['payload'];
+        $this->assertStringEndsWith('/3/device/'.$token, $apns->sent[0]['url']);
+        $this->assertSame('Preciso de ajuda com a fatura', $payload['aps']['alert']['body']);
+        $this->assertSame('Atendimento', $payload['aps']['alert']['subtitle']);
+        $this->assertSame('support-'.$c->id, $payload['aps']['thread-id']);
+        $this->assertSame('/superadmin/support?conversation='.$c->id, $payload['link']);
+        $this->assertSame($c->id, $payload['supportConversationId']);
+        $this->assertArrayNotHasKey('badge', $payload['aps'], 'o número do ícone continua sendo o das notificações');
+
+        // Assumida, o push vai só para quem atende (o Super Admin com o aparelho deixa de receber).
+        $support['client']->post('/superadmin/support/conversations/'.$c->id.'/take')->assertOk();
+        $this->assertSame([$support['user']->id], SupportPush::recipientIds($c->refresh()));
+        $m2 = $this->text('Ainda está aí?');
+        $this->assertSame(['sent' => 0, 'removed' => 0], $push->sendJob(['conversationId' => $c->id, 'messageId' => $m2->id]));
+
+        // Fila parada: mensagem de mais de 30 min não vira push.
+        $support['client']->post('/superadmin/support/conversations/'.$c->id.'/release')->assertOk();
+        $this->travel(31)->minutes();
+        $this->assertSame(['sent' => 0, 'removed' => 0], $push->sendJob(['conversationId' => $c->id, 'messageId' => $m2->id]));
+        $this->assertTrue(PushDevice::admin()->where('token', $token)->exists());
     }
 
     public function test_pedido_de_falar_com_uma_pessoa_por_texto_funciona_sem_ia(): void
