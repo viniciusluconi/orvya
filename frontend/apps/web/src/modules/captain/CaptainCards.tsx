@@ -11,7 +11,7 @@ const URGENCY_TONE = { ALTA: 'danger', MEDIA: 'warning', BAIXA: 'neutral' } as c
 function CaptainTitle({ children }: { children?: ReactNode }) {
   return (
     <span className="flex items-center gap-2">
-      <CaptainMark size={18} /> Captain{children}
+      <CaptainMark size={18} /> <span className="captain-text">Captain</span>{children}
     </span>
   );
 }
@@ -72,6 +72,7 @@ export function PublicationCaptainCard({ publicationId, canAssign, onAssign }: {
   const r = t.data?.result;
   return (
     <Card
+      className="captain-card"
       title={
         <CaptainTitle>
           {r && (
@@ -82,13 +83,13 @@ export function PublicationCaptainCard({ publicationId, canAssign, onAssign }: {
           )}
         </CaptainTitle>
       }
-      action={r ? <Button variant="ghost" size="sm" loading={t.busy} onClick={() => void t.run()}>Refazer</Button> : undefined}
+      action={r ? <Button variant="ghost" size="sm" className="captain-link" loading={t.busy} onClick={() => void t.run()}>Refazer</Button> : undefined}
     >
       <div className="flex flex-col gap-3 [overflow-wrap:anywhere]">
         {t.error && <Banner tone="danger">{t.error}</Banner>}
         {!r && (
           <div className="flex flex-wrap items-center gap-3">
-            <Button loading={t.busy} disabled={!t.feature.usable} title={t.feature.usable ? undefined : (t.feature.reason ?? undefined)} onClick={() => void t.run()}>Resumir e sugerir prazo</Button>
+            <Button className="captain-button" loading={t.busy} disabled={!t.feature.usable} title={t.feature.usable ? undefined : (t.feature.reason ?? undefined)} onClick={() => void t.run()}>Resumir e sugerir prazo</Button>
             <span className="text-sm text-muted-foreground">{t.feature.usable ? 'Resumo, providência e prazo sugerido, para você conferir.' : t.feature.reason}</span>
           </div>
         )}
@@ -113,7 +114,7 @@ export function PublicationCaptainCard({ publicationId, canAssign, onAssign }: {
             )}
             <List title="Pontos de atenção" items={r.attention} />
             {canAssign && r.suggestions.length > 0 && (
-              <Button size="sm" className="self-start" onClick={() => onAssign(r)}>{r.suggestions.length > 1 ? 'Adicionar atividades' : 'Adicionar atividade'}</Button>
+              <Button size="sm" className="captain-button self-start" onClick={() => onAssign(r)}>{r.suggestions.length > 1 ? 'Adicionar atividades' : 'Adicionar atividade'}</Button>
             )}
             <Footer data={t.data} />
           </>
@@ -129,14 +130,14 @@ export function MatterCaptainCard({ matterId, secret }: { matterId: string; secr
   if (!t.feature.visible) return null;
   const r = t.data?.result;
   return (
-    <Card title={<CaptainTitle />} action={r ? <Button variant="ghost" size="sm" loading={t.busy} onClick={() => void t.run()}>Refazer</Button> : undefined}>
+    <Card className="captain-card" title={<CaptainTitle />} action={r ? <Button variant="ghost" size="sm" className="captain-link" loading={t.busy} onClick={() => void t.run()}>Refazer</Button> : undefined}>
       <div className="flex flex-col gap-3 [overflow-wrap:anywhere]">
         {t.error && <Banner tone="danger">{t.error}</Banner>}
         {secret ? (
           <p className="m-0 text-sm text-muted-foreground">Processo em segredo de justiça: o Captain fica desligado para ele.</p>
         ) : !r ? (
           <div className="flex flex-wrap items-center gap-3">
-            <Button loading={t.busy} disabled={!t.feature.usable} title={t.feature.usable ? undefined : (t.feature.reason ?? undefined)} onClick={() => void t.run()}>Resumir processo</Button>
+            <Button className="captain-button" loading={t.busy} disabled={!t.feature.usable} title={t.feature.usable ? undefined : (t.feature.reason ?? undefined)} onClick={() => void t.run()}>Resumir processo</Button>
             <span className="text-sm text-muted-foreground">{t.feature.usable ? 'Situação, linha do tempo e próximos passos, a partir dos andamentos e publicações.' : t.feature.reason}</span>
           </div>
         ) : (

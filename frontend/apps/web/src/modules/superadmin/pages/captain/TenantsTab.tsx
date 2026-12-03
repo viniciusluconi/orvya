@@ -104,7 +104,7 @@ function PolicyCard() {
   };
 
   return (
-    <Card title="Política do Captain no app" action={canWrite && <Button loading={saving} onClick={() => void save()}>Salvar</Button>}>
+    <Card className="captain-card" title="Política do Captain no app" action={canWrite && <Button className="captain-button" loading={saving} onClick={() => void save()}>Salvar</Button>}>
       <FormStack>
         <Switch checked={draft.enabled} disabled={!canWrite} onChange={(v) => set({ enabled: v })} label="Captain ligado no app dos escritórios" />
         <div>
@@ -248,7 +248,7 @@ function InvoiceModal({ row, month, onClose }: { row: OfficeRow; month: string; 
       open
       onClose={onClose}
       title="Emitir cobrança do Captain"
-      footer={<><Button variant="cancel" onClick={onClose}>Cancelar</Button><Button loading={busy} disabled={!dueDate} onClick={() => void submit()}>Emitir</Button></>}
+      footer={<><Button variant="cancel" onClick={onClose}>Cancelar</Button><Button className="captain-button" loading={busy} disabled={!dueDate} onClick={() => void submit()}>Emitir</Button></>}
     >
       <FormStack>
         <p className="m-0 text-sm">

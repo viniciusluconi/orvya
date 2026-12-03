@@ -146,7 +146,7 @@ export function AssignModal({ publication, onClose, onDone, title = 'Adicionar a
                   <div key={i}>
                     {/* Celular: a caixa fica sozinha na primeira coluna e os campos empilham na segunda. Tablet: tipo e título ao lado da
                         caixa; data e responsável na linha de baixo, alinhados aos campos. */}
-                    <div className="grid grid-cols-[auto_140px_minmax(0,1fr)_190px_190px] items-end gap-2 border-b border-border py-2 max-md:grid-cols-[auto_minmax(0,1fr)] max-md:[&>*:not(:first-child)]:col-start-2 md:max-lg:grid-cols-[auto_repeat(2,minmax(0,1fr))] md:max-lg:[&>*:nth-child(4)]:col-start-2">
+                    <div className="grid grid-cols-[auto_140px_minmax(0,1fr)_190px_190px] items-end gap-2 py-2 max-md:grid-cols-[auto_minmax(0,1fr)] max-md:[&>*:not(:first-child)]:col-start-2 md:max-lg:grid-cols-[auto_repeat(2,minmax(0,1fr))] md:max-lg:[&>*:nth-child(4)]:col-start-2">
                       <Checkbox aria-label={`Criar atividade ${i + 1}`} checked={r.checked} onCheckedChange={(checked) => update(i, { checked: (checked === true) })} />
                       <Field label="Tipo">
                         <Select options={typeOptions} value={r.type} onChange={(e) => update(i, { type: e.target.value as ActivityType })} />
@@ -163,7 +163,8 @@ export function AssignModal({ publication, onClose, onDone, title = 'Adicionar a
                         <Select options={active.map((m) => ({ value: m.userId, label: m.name }))} value={r.responsibleId} onChange={(e) => update(i, { responsibleId: e.target.value })} />
                       </Field>
                     </div>
-                    {r.reason && <div className="col-[2/-1] -mt-1 text-sm text-muted-foreground max-md:col-[1/-1] max-md:mt-0">{r.reason}</div>}
+                    {/* Alinhado aos campos: a caixa (20 px) e o espaço da grade (8 px). */}
+                    {r.reason && <p className="m-0 pb-2 pl-7 text-sm text-muted-foreground">{r.reason}</p>}
                   </div>
                 );
               })}

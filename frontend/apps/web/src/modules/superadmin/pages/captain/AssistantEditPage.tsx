@@ -190,7 +190,7 @@ function AssistantEditPage() {
 
       {(creating || editsDraft) && (
         <div className="mt-4 flex justify-end">
-          <Button onClick={() => void save()} disabled={saving || !draft.name.trim()}>{creating ? 'Criar assistente' : 'Salvar e publicar versão'}</Button>
+          <Button className="captain-button" onClick={() => void save()} disabled={saving || !draft.name.trim()}>{creating ? 'Criar assistente' : 'Salvar e publicar versão'}</Button>
         </div>
       )}
     </>
@@ -241,7 +241,7 @@ function Scenarios({ assistantId }: { assistantId: string }) {
     <>
       <div className="mb-3 flex items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">Dê contexto ao assistente: o que fazer em situações específicas.</p>
-        <Button icon={<Icon name="plus" />} onClick={() => setEditing({ title: '', description: '', instruction: '', enabled: true })}>Novo cenário</Button>
+        <Button className="captain-button" icon={<Icon name="plus" />} onClick={() => setEditing({ title: '', description: '', instruction: '', enabled: true })}>Novo cenário</Button>
       </div>
       {list.isLoading && <Skeleton height={56} count={2} />}
       {list.data && (rows.length ? (
@@ -254,7 +254,7 @@ function Scenarios({ assistantId }: { assistantId: string }) {
           ))}
         </div>
       ) : <EmptyState title="Nenhum cenário" description="Ex.: pedido de cancelamento, usuário sem acesso ao escritório." />)}
-      <Modal open={!!editing} onClose={() => setEditing(null)} title={editing?.id ? 'Editar cenário' : 'Novo cenário'} footer={<><Button variant="cancel" onClick={() => setEditing(null)}>Cancelar</Button><Button onClick={() => editing && void save(editing)} disabled={!editing?.title?.trim() || !editing?.description?.trim() || !editing?.instruction?.trim()}>Salvar</Button></>}>
+      <Modal open={!!editing} onClose={() => setEditing(null)} title={editing?.id ? 'Editar cenário' : 'Novo cenário'} footer={<><Button variant="cancel" onClick={() => setEditing(null)}>Cancelar</Button><Button className="captain-button" onClick={() => editing && void save(editing)} disabled={!editing?.title?.trim() || !editing?.description?.trim() || !editing?.instruction?.trim()}>Salvar</Button></>}>
         <FormStack>
           <Field label="Título" htmlFor="sc-title" required><TextInput id="sc-title" maxLength={80} value={editing?.title ?? ''} onChange={(e) => setEditing((s) => ({ ...s, title: e.target.value }))} /></Field>
           <Field label="Quando vale" htmlFor="sc-desc" required><TextInput id="sc-desc" maxLength={500} value={editing?.description ?? ''} onChange={(e) => setEditing((s) => ({ ...s, description: e.target.value }))} /></Field>

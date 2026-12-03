@@ -59,7 +59,7 @@ export function PlaygroundTab({ assistant }: { assistant: AssistantSummary }) {
           {turns.length === 0 && <p className="text-sm text-muted-foreground">Escreva como se fosse um cliente. O Captain responde com a configuração publicada do assistente.</p>}
           {turns.map((t, i) => (
             <div key={i} className={t.role === 'user' ? 'ml-auto max-w-[80%] rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground' : 'mr-auto max-w-[80%] rounded-lg bg-muted px-3 py-2 text-sm'}>
-              {t.role === 'captain' && <span className="mb-1 flex items-center gap-1 text-xs text-muted-foreground"><CaptainMark size={11} /> Captain</span>}
+              {t.role === 'captain' && <span className="mb-1 flex items-center gap-1 text-xs text-muted-foreground"><CaptainMark size={11} /> <span className="captain-text">Captain</span></span>}
               <span className="whitespace-pre-wrap">{t.text}</span>
               {!!t.tools?.length && <span className="mt-1 block text-xs text-muted-foreground">Ferramentas: {t.tools.join(', ')}</span>}
               {t.effects && 'handoff' in t.effects && <span className="mt-1 block text-xs">Passaria para a equipe: {String(t.effects.handoff)}</span>}
@@ -70,7 +70,7 @@ export function PlaygroundTab({ assistant }: { assistant: AssistantSummary }) {
         </div>
         <div className="mt-3 flex items-end gap-2">
           <Textarea aria-label="Mensagem de teste" rows={2} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }} placeholder="Teste uma pergunta…" />
-          <Button onClick={() => void send()} disabled={busy || !text.trim()}>Enviar</Button>
+          <Button className="captain-button" onClick={() => void send()} disabled={busy || !text.trim()}>Enviar</Button>
         </div>
       </Card>
       <Card title="Sessão de teste">

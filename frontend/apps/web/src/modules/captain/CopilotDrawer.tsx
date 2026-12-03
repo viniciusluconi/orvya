@@ -66,8 +66,8 @@ function CopilotDrawer({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       placement="drawer"
       size="medium"
-      title={<span className="flex items-center gap-2"><CaptainMark size={18} /> Perguntar ao Captain</span>}
-      headerActions={turns.length > 0 ? <Button variant="ghost" size="sm" onClick={() => setTurns([])}>Nova conversa</Button> : undefined}
+      title={<span className="flex items-center gap-2"><CaptainMark size={18} /> Perguntar ao <span className="captain-text">Captain</span></span>}
+      headerActions={turns.length > 0 ? <Button variant="ghost" size="sm" className="captain-link" onClick={() => setTurns([])}>Nova conversa</Button> : undefined}
       footer={
         <div className="flex w-full items-end gap-2">
           <Textarea
@@ -84,7 +84,7 @@ function CopilotDrawer({ onClose }: { onClose: () => void }) {
               }
             }}
           />
-          <Button onClick={() => void send()} disabled={!feature.usable || busy || !text.trim()}>Enviar</Button>
+          <Button className="captain-button" onClick={() => void send()} disabled={!feature.usable || busy || !text.trim()}>Enviar</Button>
         </div>
       }
     >
@@ -99,7 +99,7 @@ function CopilotDrawer({ onClose }: { onClose: () => void }) {
         )}
         {turns.map((t, i) => (
           <div key={i} className={t.role === 'user' ? 'ml-auto max-w-[85%] rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground' : 'mr-auto max-w-[90%] rounded-lg bg-muted px-3 py-2 text-sm'}>
-            {t.role === 'assistant' && <span className="mb-1 flex items-center gap-1 text-xs text-muted-foreground"><CaptainMark size={11} /> Captain</span>}
+            {t.role === 'assistant' && <span className="mb-1 flex items-center gap-1 text-xs text-muted-foreground"><CaptainMark size={11} /> <span className="captain-text">Captain</span></span>}
             <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">{t.content}</span>
             {t.proposals?.map((p, n) => (
               <div key={n} className="mt-2 rounded-md border bg-background p-2">
@@ -107,7 +107,7 @@ function CopilotDrawer({ onClose }: { onClose: () => void }) {
                 <p className="m-0 text-xs text-muted-foreground">Vence em {date(p.dueDate)}{p.matterTitle ? ` · ${p.matterTitle}` : ''}</p>
                 <Button
                   size="sm"
-                  className="mt-2"
+                  className="captain-button mt-2"
                   onClick={() => quickAdd('DEADLINE', { title: p.title, date: p.dueDate, matterId: p.matterId ?? undefined, matterLabel: p.matterTitle ?? undefined, description: p.description ?? undefined })}
                 >
                   Revisar e criar prazo

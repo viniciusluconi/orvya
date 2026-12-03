@@ -113,14 +113,14 @@ export default function CaptainTab() {
   const option = (p: CaptainProvider, body: React.ReactNode) => {
     const selected = a.provider === p;
     return (
-      <div className={cn('flex flex-col gap-3 rounded-lg border p-4', selected && 'border-primary ring-1 ring-primary')}>
+      <div className={cn('flex flex-col gap-3 rounded-lg border p-4', selected && 'captain-selected')}>
         <div className="flex items-center gap-3">
           <ProviderLogo provider={p} size={28} />
           <div className="min-w-0 flex-1">
-            <p className="m-0 font-semibold">{p === 'CAPTAIN' ? 'Captain' : p === 'CHATGPT' ? 'ChatGPT' : 'Claude'}</p>
+            <p className="m-0 font-semibold">{p === 'CAPTAIN' ? <span className="captain-text">Captain</span> : p === 'CHATGPT' ? 'ChatGPT' : 'Claude'}</p>
             <p className="m-0 text-xs text-muted-foreground">{p === 'CAPTAIN' ? 'A IA do Orvya, incluída no plano' : p === 'CHATGPT' ? 'Pela sua assinatura do ChatGPT' : 'Pela chave de API da Anthropic'}</p>
           </div>
-          {selected ? <Badge tone="primary">Em uso</Badge> : null}
+          {selected ? <Badge className="captain-chip">Em uso</Badge> : null}
         </div>
         {body}
       </div>
@@ -134,7 +134,7 @@ export default function CaptainTab() {
         Sem conta externa. O plano inclui {a.usage.includedActions} ações do Captain por mês
         {a.usage.extraActionCents > 0 ? `; as extras custam ${brl(a.usage.extraActionCents)} cada, na fatura do Orvya.` : '.'}
       </p>
-      {a.provider !== 'CAPTAIN' && <Button variant="outline" size="sm" className="self-start" loading={busy === 'save'} onClick={() => void save({ provider: 'CAPTAIN' }, 'O escritório passou a usar o Captain.')}>Usar o Captain</Button>}
+      {a.provider !== 'CAPTAIN' && <Button size="sm" className="captain-button self-start" loading={busy === 'save'} onClick={() => void save({ provider: 'CAPTAIN' }, 'O escritório passou a usar o Captain.')}>Usar o Captain</Button>}
     </>,
   );
 
@@ -219,7 +219,7 @@ export default function CaptainTab() {
     <div className="flex flex-col gap-5">
       {a.lastError && <Banner tone="warning" title="Reconecte ou revise a conta de IA">{a.lastError}</Banner>}
       {!a.ready && !a.lastError && <Banner tone="info">A conta de IA escolhida ({PROVIDER_LABEL[a.provider]}) ainda não está pronta: conecte ou cadastre a chave abaixo.</Banner>}
-      <Card title="Conta de IA">
+      <Card className="captain-card" title="Conta de IA">
         <p className="mb-3 text-sm text-muted-foreground">Escolha com qual IA o Captain trabalha no escritório. Processos em segredo de justiça ficam sempre de fora.</p>
         <div className="grid gap-3 lg:grid-cols-3">
           {a.providers.CAPTAIN && captain}

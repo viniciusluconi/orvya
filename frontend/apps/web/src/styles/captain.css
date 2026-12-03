@@ -1,0 +1,128 @@
+/*
+ * Captain, a IA do Orvya: roxo próprio (identity-captain-*, em packages/tokens) e a faixa quadriculada do Super Admin
+ * (.sa-pixel-band) nos tons do Captain. Fora das camadas do Tailwind de propósito: vence as variantes do Button e o
+ * anel do Card sem !important.
+ *
+ * - .captain-mark: a marca (CaptainMark e o ícone `captain`) em roxo;
+ * - .captain-text: o nome "Captain" com o texto em degradê;
+ * - .captain-pixels: a faixa quadriculada em degradê roxo;
+ * - .captain-card: cartão com anel roxo e a faixa no topo, que se dissolve para baixo;
+ * - .captain-button: botão principal em degradê roxo, com brilho que corre no hover;
+ * - .captain-link: ação em texto (Refazer, Usar o Captain) em roxo;
+ * - .captain-chip: selo suave (Em uso, Captain incluído).
+ */
+:root {
+  --captain-ink: var(--identity-captain-700);
+  --captain-accent: var(--identity-captain-600);
+  --captain-line: color-mix(in srgb, var(--identity-captain-500) 30%, var(--border));
+  --captain-glow: color-mix(in srgb, var(--identity-captain-500) 28%, transparent);
+  --captain-soft: var(--identity-captain-50);
+  --captain-on: var(--identity-primary-foreground);
+}
+:root.dark {
+  --captain-ink: var(--identity-captain-200);
+  --captain-accent: var(--identity-captain-300);
+  --captain-line: color-mix(in srgb, var(--identity-captain-400) 32%, var(--border));
+  --captain-glow: color-mix(in srgb, var(--identity-captain-500) 35%, transparent);
+  --captain-soft: color-mix(in srgb, var(--identity-captain-500) 16%, var(--card));
+}
+
+.captain-mark { color: var(--captain-accent); }
+
+.captain-text {
+  background-image: linear-gradient(100deg, var(--identity-captain-700), var(--identity-captain-500) 60%, var(--identity-captain-400));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-weight: var(--font-weight-semibold, 600);
+}
+:root.dark .captain-text {
+  background-image: linear-gradient(100deg, var(--identity-captain-200), var(--identity-captain-300) 60%, var(--identity-captain-400));
+}
+
+.captain-pixels {
+  background-image:
+    linear-gradient(to right, var(--card) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--card) 1px, transparent 1px),
+    radial-gradient(circle at 92% 0%, color-mix(in srgb, var(--identity-captain-500) 60%, transparent), transparent 40%),
+    radial-gradient(circle at 70% 120%, color-mix(in srgb, var(--identity-captain-400) 50%, transparent), transparent 45%),
+    radial-gradient(circle at 35% -30%, color-mix(in srgb, var(--identity-captain-300) 45%, transparent), transparent 45%),
+    linear-gradient(to right, var(--identity-captain-50), var(--identity-captain-100));
+  background-size: 0.5rem 0.5rem, 0.5rem 0.5rem, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+}
+:root.dark .captain-pixels {
+  background-image:
+    linear-gradient(to right, var(--card) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--card) 1px, transparent 1px),
+    radial-gradient(circle at 92% 0%, color-mix(in srgb, var(--identity-captain-500) 55%, transparent), transparent 40%),
+    radial-gradient(circle at 70% 120%, color-mix(in srgb, var(--identity-captain-600) 50%, transparent), transparent 45%),
+    radial-gradient(circle at 35% -30%, color-mix(in srgb, var(--identity-captain-700) 45%, transparent), transparent 45%),
+    linear-gradient(to right, var(--identity-captain-950), var(--identity-captain-900));
+}
+
+/* O anel do Card é box-shadow do Tailwind (ring-1 ring-border): troca só a cor. A faixa fica atrás do conteúdo. */
+.captain-card {
+  --tw-ring-color: var(--captain-line);
+  position: relative;
+  isolation: isolate;
+}
+.captain-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 5.5rem;
+  z-index: -1;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, var(--foreground) 0%, color-mix(in srgb, var(--foreground) 55%, transparent) 45%, transparent 100%);
+  mask-image: linear-gradient(to bottom, var(--foreground) 0%, color-mix(in srgb, var(--foreground) 55%, transparent) 45%, transparent 100%);
+  background-image:
+    linear-gradient(to right, var(--card) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--card) 1px, transparent 1px),
+    radial-gradient(circle at 92% 0%, color-mix(in srgb, var(--identity-captain-500) 55%, transparent), transparent 42%),
+    radial-gradient(circle at 60% 0%, color-mix(in srgb, var(--identity-captain-300) 40%, transparent), transparent 45%),
+    linear-gradient(to right, var(--identity-captain-50), var(--identity-captain-100));
+  background-size: 0.5rem 0.5rem, 0.5rem 0.5rem, 100% 100%, 100% 100%, 100% 100%;
+}
+:root.dark .captain-card::before {
+  background-image:
+    linear-gradient(to right, var(--card) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--card) 1px, transparent 1px),
+    radial-gradient(circle at 92% 0%, color-mix(in srgb, var(--identity-captain-500) 45%, transparent), transparent 42%),
+    radial-gradient(circle at 60% 0%, color-mix(in srgb, var(--identity-captain-700) 40%, transparent), transparent 45%),
+    linear-gradient(to right, var(--identity-captain-950), var(--identity-captain-900));
+}
+
+.captain-button {
+  background-image: linear-gradient(115deg, var(--identity-captain-500), var(--identity-captain-700) 55%, var(--identity-captain-500));
+  background-size: 200% 100%;
+  background-position: 0% 50%;
+  background-color: var(--identity-captain-600);
+  color: var(--captain-on);
+  box-shadow: 0 1px 2px var(--captain-glow), 0 4px 14px -6px var(--captain-glow);
+  transition: background-position 0.5s ease, box-shadow 0.2s ease, transform 0.15s ease;
+}
+.captain-button:hover:not(:disabled):not([aria-disabled='true']) {
+  opacity: 1;
+  background-position: 100% 50%;
+  box-shadow: 0 1px 2px var(--captain-glow), 0 8px 22px -8px var(--captain-glow);
+}
+.captain-button:active:not(:disabled) { transform: translateY(1px); }
+.captain-button:focus-visible { box-shadow: 0 0 0 3px var(--captain-glow); }
+@media (prefers-reduced-motion: reduce) {
+  .captain-button { transition: none; }
+}
+
+.captain-link { color: var(--captain-accent); }
+.captain-link:hover:not(:disabled) { color: var(--captain-ink); background-color: var(--captain-soft); }
+
+.captain-chip {
+  background-color: var(--captain-soft);
+  color: var(--captain-ink);
+  border-color: var(--captain-line);
+}
+
+/* Cartão de provedor selecionado (Configurações › Captain). */
+.captain-selected {
+  border-color: var(--identity-captain-500);
+  box-shadow: 0 0 0 1px var(--identity-captain-500), 0 6px 20px -12px var(--captain-glow);
+}

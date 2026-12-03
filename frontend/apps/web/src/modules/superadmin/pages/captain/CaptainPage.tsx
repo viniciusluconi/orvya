@@ -58,7 +58,7 @@ function CaptainPage() {
   return (
     <>
       <PageHeader
-        title={<span className="inline-flex items-center gap-2"><CaptainMark size={26} /> Captain</span>}
+        title={<span className="inline-flex items-center gap-2"><CaptainMark size={26} /> <span className="captain-text">Captain</span></span>}
         subtitle="Assistente de IA do Atendimento: responde no WhatsApp, no site e no app, ajuda a equipe na conversa e aprende com as conversas resolvidas."
         back={<BackLink to={supportPath()} label="Atendimento" />}
       />
@@ -97,7 +97,7 @@ function CaptainPage() {
 function NoAssistant() {
   const navigate = useNavigate();
   const { canWrite } = useSaPerms();
-  return <EmptyState title="Nenhum assistente" description="Crie um assistente para cadastrar documentos, FAQs e ferramentas." action={canWrite && <Button icon={<Icon name="plus" />} onClick={() => navigate(captainAssistantPath('new'))}>Novo assistente</Button>} />;
+  return <EmptyState title="Nenhum assistente" description="Crie um assistente para cadastrar documentos, FAQs e ferramentas." action={canWrite && <Button className="captain-button" icon={<Icon name="plus" />} onClick={() => navigate(captainAssistantPath('new'))}>Novo assistente</Button>} />;
 }
 
 export function SyncBadge({ sync }: { sync: AssistantSummary['sync'] }) {
@@ -113,7 +113,7 @@ function AssistantsTab({ assistants }: { assistants: AssistantSummary[] }) {
     <>
       <div className="mb-3 flex items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">Cada assistente vira um agente nos Managed Agents da Anthropic; salvar publica uma nova versão.</p>
-        {canWrite && <Button icon={<Icon name="plus" />} onClick={() => navigate(captainAssistantPath('new'))}>Novo assistente</Button>}
+        {canWrite && <Button className="captain-button" icon={<Icon name="plus" />} onClick={() => navigate(captainAssistantPath('new'))}>Novo assistente</Button>}
       </div>
       {assistants.length ? (
         <Table
@@ -144,10 +144,10 @@ function Overview({ assistants }: { assistants: AssistantSummary[] }) {
   return (
     <div className="grid gap-4">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card title="Conversas no mês" compact>{u ? <span className="text-2xl font-semibold">{u.totals.conversations.toLocaleString('pt-BR')}</span> : <Skeleton height={28} />}</Card>
-        <Card title="Resolvidas sem a equipe" compact>{u ? <span className="text-2xl font-semibold">{rate == null ? '—' : `${Math.round(rate * 100)}%`}</span> : <Skeleton height={28} />}</Card>
-        <Card title="Passadas para a equipe" compact>{u ? <span className="text-2xl font-semibold">{u.totals.handoffs.toLocaleString('pt-BR')}</span> : <Skeleton height={28} />}</Card>
-        <Card title="Gasto no mês" compact>{u ? <span className="text-2xl font-semibold">{usd(u.totals.costCents)}<span className="ml-1 text-sm font-normal text-muted-foreground">de {usd(u.monthlyLimitCents)}</span></span> : <Skeleton height={28} />}</Card>
+        <Card className="captain-card" title="Conversas no mês" compact>{u ? <span className="text-2xl font-semibold">{u.totals.conversations.toLocaleString('pt-BR')}</span> : <Skeleton height={28} />}</Card>
+        <Card className="captain-card" title="Resolvidas sem a equipe" compact>{u ? <span className="text-2xl font-semibold">{rate == null ? '—' : `${Math.round(rate * 100)}%`}</span> : <Skeleton height={28} />}</Card>
+        <Card className="captain-card" title="Passadas para a equipe" compact>{u ? <span className="text-2xl font-semibold">{u.totals.handoffs.toLocaleString('pt-BR')}</span> : <Skeleton height={28} />}</Card>
+        <Card className="captain-card" title="Gasto no mês" compact>{u ? <span className="text-2xl font-semibold">{usd(u.totals.costCents)}<span className="ml-1 text-sm font-normal text-muted-foreground">de {usd(u.monthlyLimitCents)}</span></span> : <Skeleton height={28} />}</Card>
       </div>
       {pending > 0 && (
         <Banner tone="info" title={`${pending} FAQ${pending > 1 ? 's' : ''} aguardando revisão`} action={<Button variant="outline" size="sm" onClick={() => navigate(captainPath('faqs'))}>Revisar</Button>}>

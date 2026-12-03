@@ -95,12 +95,12 @@ export function CaptainConversationButton({ conversationId, canReply, onSuggesti
   return (
     <>
       <IconButton label="Captain" onClick={() => setOpen(true)}><CaptainMark size={18} /></IconButton>
-      <Modal open={open} onClose={() => setOpen(false)} placement="drawer" size="medium" title={<span className="flex items-center gap-2"><CaptainMark size={18} /> Captain</span>}>
+      <Modal open={open} onClose={() => setOpen(false)} placement="drawer" size="medium" title={<span className="flex items-center gap-2"><CaptainMark size={18} /> <span className="captain-text">Captain</span></span>}>
         <div className="flex flex-col gap-5">
           <section>
             <div className="mb-2 flex items-center justify-between gap-2">
               <h3 className="m-0 text-sm font-semibold">Resumo da conversa</h3>
-              <Button size="sm" variant="outline" loading={busy === 'summary'} onClick={() => void call('summary', () => api.post<{ text: string }>(`${BASE}/conversations/${conversationId}/summary`, {}), (r) => setSummary(r.text))}>
+              <Button size="sm" variant="outline" className="captain-link" loading={busy === 'summary'} onClick={() => void call('summary', () => api.post<{ text: string }>(`${BASE}/conversations/${conversationId}/summary`, {}), (r) => setSummary(r.text))}>
                 {summary ? 'Resumir de novo' : 'Resumir'}
               </Button>
             </div>
@@ -114,7 +114,7 @@ export function CaptainConversationButton({ conversationId, canReply, onSuggesti
                   <h3 className="m-0 text-sm font-semibold">Sugerir resposta</h3>
                   <p className="m-0 text-xs text-muted-foreground">Com a conversa e a base de conhecimento; vai para a caixa de mensagem para você revisar.</p>
                 </div>
-                <Button size="sm" variant="outline" loading={busy === 'suggest'} onClick={() => void call('suggest', () => api.post<{ text: string }>(`${BASE}/conversations/${conversationId}/suggest`, {}), (r) => { onSuggestion(r.text); setOpen(false); })}>
+                <Button size="sm" variant="outline" className="captain-link" loading={busy === 'suggest'} onClick={() => void call('suggest', () => api.post<{ text: string }>(`${BASE}/conversations/${conversationId}/suggest`, {}), (r) => { onSuggestion(r.text); setOpen(false); })}>
                   Sugerir
                 </Button>
               </div>
@@ -136,7 +136,7 @@ export function CaptainConversationButton({ conversationId, canReply, onSuggesti
             <Textarea aria-label="Pergunta ao Captain" rows={2} value={question} placeholder="Ex.: qual o plano do escritório e o que ele já tentou?" onChange={(e) => setQuestion(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(); } }} />
             <div className="mt-2 flex justify-end">
-              <Button size="sm" loading={busy === 'ask'} disabled={!question.trim()} onClick={ask}>Perguntar</Button>
+              <Button size="sm" className="captain-button" loading={busy === 'ask'} disabled={!question.trim()} onClick={ask}>Perguntar</Button>
             </div>
           </section>
 
@@ -147,7 +147,7 @@ export function CaptainConversationButton({ conversationId, canReply, onSuggesti
                   <h3 className="m-0 text-sm font-semibold">FAQs desta conversa</h3>
                   <p className="m-0 text-xs text-muted-foreground">Perguntas respondidas aqui, sem dados pessoais, entram como pendentes no assistente da caixa.</p>
                 </div>
-                <Button size="sm" variant="outline" loading={busy === 'faqs'} onClick={() => void call('faqs', () => api.post<{ faqs: { id: string; question: string }[] }>(`${BASE}/conversations/${conversationId}/faqs`, {}), (r) => setFaqs(r.faqs))}>
+                <Button size="sm" variant="outline" className="captain-link" loading={busy === 'faqs'} onClick={() => void call('faqs', () => api.post<{ faqs: { id: string; question: string }[] }>(`${BASE}/conversations/${conversationId}/faqs`, {}), (r) => setFaqs(r.faqs))}>
                   Gerar FAQs
                 </Button>
               </div>

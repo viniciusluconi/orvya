@@ -66,8 +66,8 @@ export function CaptainRewriteButton({ value, onApply, format = 'text', disabled
         align="end"
         items={OPERATIONS.map((o) => ({ label: o.label, onClick: () => void run(o.key), disabled: !feature.usable }))}
         trigger={(props) => (
-          <Button {...props} type="button" variant="ghost" size="sm" loading={busy} disabled={disabled || busy} title={feature.usable ? 'Reescrever com o Captain' : (feature.reason ?? undefined)}>
-            <CaptainMark size={14} /> Captain
+          <Button {...props} type="button" variant="ghost" size="sm" className="captain-link" loading={busy} disabled={disabled || busy} title={feature.usable ? 'Reescrever com o Captain' : (feature.reason ?? undefined)}>
+            <CaptainMark size={14} /> <span className="captain-text">Captain</span>
           </Button>
         )}
       />
@@ -79,6 +79,7 @@ export function CaptainRewriteButton({ value, onApply, format = 'text', disabled
           <>
             <Button variant="cancel" onClick={() => setPreview(null)}>Cancelar</Button>
             <Button
+              className="captain-button"
               onClick={() => {
                 if (preview) onApply(format === 'html' ? textToHtml(preview.text) : preview.text);
                 setPreview(null);

@@ -28,7 +28,7 @@ export function CaptainInboxCard({ inboxId, assistantId, onSaved }: { inboxId: s
   if (list.isLoading) return <Skeleton height={120} />;
   const assistants = list.data?.assistants ?? [];
   return (
-    <Card title={<span className="inline-flex items-center gap-2"><CaptainMark size={18} /> Captain</span>}>
+    <Card className="captain-card" title={<span className="inline-flex items-center gap-2"><CaptainMark size={18} /> <span className="captain-text">Captain</span></span>}>
       <p className="mb-3 text-sm text-muted-foreground">Com um assistente, as mensagens novas desta caixa passam primeiro pelo Captain. Quando a pessoa pede a equipe ou o Captain não consegue ajudar, a conversa vai para “Aguardando a equipe”.</p>
       {list.data && !list.data.configured && <p className="mb-3 text-sm text-warning">O motor do Captain ainda não tem chave: <Link className="underline" to={captainPath('engine')}>configurar</Link>.</p>}
       {assistants.length ? (
