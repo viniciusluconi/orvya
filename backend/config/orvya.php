@@ -149,5 +149,6 @@ return [
         'chatgpt_token_url' => env('CAPTAIN_CHATGPT_TOKEN_URL') ?: 'https://auth.openai.com/oauth/token',
         'chatgpt_api_url' => env('CAPTAIN_CHATGPT_API_URL') ?: 'https://chatgpt.com/backend-api/codex/responses',
         'chatgpt_model' => env('CAPTAIN_CHATGPT_MODEL') ?: 'gpt-5.1',
+        'chatgpt_scopes' => env('CAPTAIN_CHATGPT_SCOPES') ?: 'openid profile email offline_access',
     ],
 ];

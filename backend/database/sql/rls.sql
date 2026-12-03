@@ -602,6 +602,17 @@ ALTER TABLE "OdsignOauthAttempt" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "OdsignOauthAttempt";
 CREATE POLICY tenant_isolation ON "OdsignOauthAttempt" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
 
+-- Captain no app dos escritórios: a conta de IA (segredos cifrados) e o uso, por escritório. O uso só recebe INSERT.
+ALTER TABLE "CaptainAccount" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "CaptainAccount" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "CaptainAccount";
+CREATE POLICY tenant_isolation ON "CaptainAccount" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+ALTER TABLE "CaptainUsage" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "CaptainUsage" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "CaptainUsage";
+CREATE POLICY tenant_isolation ON "CaptainUsage" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+REVOKE UPDATE, DELETE ON "CaptainUsage" FROM orvya_app;
+
 -- Origem do escritório (medição sem cookie): UTM, cliques de anúncio, códigos e marcos do funil, por escritório.
 ALTER TABLE "TenantAttribution" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "TenantAttribution" FORCE ROW LEVEL SECURITY;

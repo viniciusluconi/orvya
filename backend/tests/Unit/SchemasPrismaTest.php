@@ -17,7 +17,7 @@ class SchemasPrismaTest extends TestCase
         'SupportConsent', 'SupportContact', 'SupportConversation', 'SupportMessage',
         'SupportOutreach', 'WhatsAppTemplate', 'PushDevice', 'EmailSuppression', 'EmailInbound',
         'SupportLabel', 'SupportConversationLabel', 'SupportNote', 'SupportInbox', 'SupportContactInbox',
-        'CaptainAssistant', 'CaptainDocument', 'CaptainResponse', 'CaptainScenario', 'CaptainCustomTool', 'CaptainMcpServer', 'CaptainSession',
+        'CaptainAssistant', 'CaptainDocument', 'CaptainResponse', 'CaptainScenario', 'CaptainCustomTool', 'CaptainMcpServer', 'CaptainSession', 'CaptainAccount', 'CaptainUsage',
     ];
 
     /** @return array<string, list<string>> linhas de cada model e enum, sem comentários e com os espaços normalizados */

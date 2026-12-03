@@ -1,0 +1,195 @@
+<?php
+
+namespace App\Modules\Captain\Office;
+
+use App\Core\Errors\Errors;
+use App\Core\Shared\Matters;
+use App\Core\Shared\Validators;
+use App\Core\Support\Js;
+use App\Models\Court;
+use App\Models\Matter;
+use App\Models\MatterParty;
+use App\Models\Movement;
+use App\Models\Publication;
+use App\Models\StakeholderRole;
+use App\Modules\Publications\PublicationRules;
+use Illuminate\Support\Carbon;
+
+/**
+ * Dados que o Captain lê de publicações e processos (porte de `AiAnalysisContext`, removido em 01/12/2026): o texto
+ * vai cortado nos tetos de caracteres, com o aviso do corte, e nunca entra processo em segredo de justiça.
+ */
+final class OfficeContext
+{
+    public const TZ = 'America/Sao_Paulo';
+
+    public const MAX_PUBLICATION_CHARS = 60000;
+
+    public const MAX_SUMMARY_MOVEMENTS = 200;
+
+    public const MAX_SUMMARY_MOVEMENT_CHARS = 4000;
+
+    public const MAX_SUMMARY_CHARS = 120000;
+
+    public const MAX_SUMMARY_PUBLICATIONS = 20;
+
+    public const MAX_SUMMARY_PUBLICATION_CHARS = 30000;
+
+    public const SECRECY = 'Processo em segredo de justiça: o Captain fica desligado para ele e para as publicações e andamentos dele.';
+
+    /** Recusa o processo em segredo de justiça. */
+    public static function guard(?string $matterId): void
+    {
+        if (Js::truthy($matterId) && Matter::query()->where('id', $matterId)->value('judicialSecrecy')) {
+            throw Errors::rule('CAPTAIN_SECRECY', self::SECRECY);
+        }
+    }
+
+    public static function date(?Carbon $d): string
+    {
+        return $d ? $d->copy()->setTimezone(self::TZ)->format('d/m/Y') : 'sem data';
+    }
+
+    public static function today(): string
+    {
+        return 'Hoje é '.Carbon::now(self::TZ)->format('d/m/Y').'.';
+    }
+
+    /** @param list<string> $notes */
+    public static function clip(string $text, int $max, string $what, array &$notes): string
+    {
+        if (mb_strlen($text) <= $max) {
+            return $text;
+        }
+        $notes[] = "O texto d$what passou de $max caracteres e foi cortado.";
+
+        return mb_substr($text, 0, $max).' [cortado]';
+    }
+
+    /**
+     * @param  list<string>  $notes
+     * @return list<string>
+     */
+    public static function publicationLines(Publication $p, array &$notes): array
+    {
+        $text = self::clip(PublicationRules::stripHtml($p->content), self::MAX_PUBLICATION_CHARS, 'a publicação', $notes);
+        $fromPublication = $p->source !== 'DJEN';
+
+        return [
+            '<publicacao>',
+            'Data: '.self::date($p->publishedAt).($fromPublication ? ' (data da publicação, informada na importação)' : ' (data de disponibilização no DJEN; a publicação é o 1º dia útil seguinte)'),
+            'Diário ou tribunal: '.($p->journal ?: 'não informado'),
+            'Número do processo: '.(Js::truthy($p->cnjNumber) ? Validators::formatCnj((string) $p->cnjNumber) : 'não informado'),
+            'Texto:',
+            $text,
+            '</publicacao>',
+        ];
+    }
+
+    /**
+     * Cadastro do processo. Com $names, as partes vão com o nome; sem, só o papel do cliente do escritório.
+     *
+     * @return list<string>
+     */
+    public static function matterLines(Matter $m, bool $names): array
+    {
+        $parties = MatterParty::query()->where('matterId', $m->id)->with('contact:id,name')->get();
+        $roleIds = $parties->pluck('roleId')->filter(Js::truthy(...))->values()->all();
+        $roles = $roleIds !== [] ? StakeholderRole::query()->whereIn('id', $roleIds)->get()->keyBy('id') : collect();
+        $courtRow = Js::truthy($m->courtId) ? Court::admin()->find($m->courtId) : null;
+        $pole = static fn (?string $p) => match ($p) {
+            'ACTIVE' => 'polo ativo', 'PASSIVE' => 'polo passivo', 'THIRD' => 'terceiro', default => 'polo não informado',
+        };
+        $court = implode(', ', array_filter([$m->courtDivision, $m->courtForum, $m->courtBranch, $courtRow?->code], Js::truthy(...)));
+        $lines = array_values(array_filter([
+            'Título: '.$m->title,
+            'Tipo: '.($m->type === 'CASE' ? 'caso (sem processo judicial)' : 'processo judicial').'; situação: '.($m->status === 'CLOSED' ? 'encerrado' : 'ativo'),
+            Js::truthy($m->cnjNumber) ? 'Número CNJ: '.Validators::formatCnj((string) $m->cnjNumber) : null,
+            Js::truthy($m->actionType) ? 'Ação: '.$m->actionType : null,
+            Js::truthy($m->subject) ? 'Assunto: '.$m->subject : null,
+            $court !== '' ? 'Juízo: '.$court : null,
+            Js::truthy($m->instance) ? 'Instância: '.$m->instance : null,
+            $names && $m->distributedAt ? 'Distribuído em: '.self::date($m->distributedAt) : null,
+            $names && $m->claimValue !== null ? 'Valor da causa: R$ '.number_format((float) $m->claimValue, 2, ',', '.') : null,
+        ]));
+        $people = [];
+        foreach ($parties as $p) {
+            /** @var MatterParty $p */
+            $role = Js::truthy($p->roleId) ? $roles->get($p->roleId) : null;
+            $side = $pole($p->pole ?? Matters::matterPartyPole($role?->name));
+            if ($names) {
+                $people[] = '- '.($p->contact?->name ?? 'Parte').' ('.implode(', ', array_filter([$role?->name, $side, $p->isClient ? 'cliente do escritório' : null])).')';
+            } elseif ($p->isClient) {
+                $people[] = '- Cliente do escritório: '.implode(', ', array_filter([$role?->name, $side]));
+            }
+        }
+        if ($people !== []) {
+            $lines = [...$lines, $names ? 'Partes:' : 'Papel do cliente:', ...$people];
+        }
+
+        return $lines;
+    }
+
+    /**
+     * Andamentos do mais recente ao mais antigo, até o limite de itens e de caracteres.
+     *
+     * @param  list<string>  $notes
+     * @return list<string>
+     */
+    public static function movementLines(Matter $m, int $limit, int $itemChars, int $totalChars, array &$notes): array
+    {
+        $total = Movement::query()->where('matterId', $m->id)->count();
+        $rows = Movement::query()->where('matterId', $m->id)->orderByDesc('occurredAt')->orderByDesc('createdAt')->orderByDesc('id')
+            ->limit($limit)->get(['id', 'occurredAt', 'contentHtml', 'source']);
+        $used = 0;
+        $items = [];
+        foreach ($rows as $mv) {
+            $text = PublicationRules::stripHtml((string) $mv->contentHtml);
+            if (mb_strlen($text) > $itemChars) {
+                $text = mb_substr($text, 0, $itemChars).' [cortado]';
+            }
+            if ($used + mb_strlen($text) > $totalChars) {
+                break;
+            }
+            $used += mb_strlen($text);
+            $origin = match ($mv->source) {
+                'AUTOMATIC' => 'tribunal', 'PUBLICATION' => 'publicação', default => 'escritório',
+            };
+            $items[] = '['.self::date($mv->occurredAt)."] ($origin) $text";
+        }
+        if (count($items) < $total) {
+            $notes[] = "O processo tem $total andamentos: o Captain considerou os ".count($items).' mais recentes.';
+        }
+
+        return ["<andamentos total=\"$total\" enviados=\"".count($items).'">', ...($items ?: ['Nenhum andamento cadastrado.']), '</andamentos>'];
+    }
+
+    /**
+     * Publicações do processo, das mais recentes, até o limite de itens e de caracteres.
+     *
+     * @param  list<string>  $notes
+     * @return list<string>
+     */
+    public static function matterPublicationLines(Matter $m, int $limit, int $itemChars, int $totalChars, array &$notes): array
+    {
+        $total = Publication::query()->where('matterId', $m->id)->where('status', '!=', 'EXCLUDED')->count();
+        $rows = Publication::query()->where('matterId', $m->id)->where('status', '!=', 'EXCLUDED')->orderByDesc('publishedAt')
+            ->limit($limit)->get(['id', 'publishedAt', 'content', 'journal']);
+        $used = 0;
+        $items = [];
+        foreach ($rows as $p) {
+            $text = PublicationRules::stripHtml($p->content);
+            $text = mb_strlen($text) > $itemChars ? mb_substr($text, 0, $itemChars).' [cortado]' : $text;
+            if ($used + mb_strlen($text) > $totalChars) {
+                break;
+            }
+            $used += mb_strlen($text);
+            $items[] = '['.self::date($p->publishedAt).'] '.($p->journal ? "({$p->journal}) " : '').$text;
+        }
+        if (count($items) < $total) {
+            $notes[] = "O processo tem $total publicações: o Captain considerou as ".count($items).' mais recentes.';
+        }
+
+        return ["<publicacoes total=\"$total\" enviadas=\"".count($items).'">', ...($items ?: ['Nenhuma publicação vinculada.']), '</publicacoes>'];
+    }
+}
