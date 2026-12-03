@@ -136,6 +136,7 @@ const SYMBOLS = {
   'minus': 'minus',
   'minus-square': 'square-minus',
   'money-bill': 'banknote',
+  'mobile': 'smartphone',
   'monitor-heart-rate': 'activity',
   'moon': 'moon',
   'network-wired': 'network',

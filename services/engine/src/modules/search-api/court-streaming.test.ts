@@ -3,7 +3,6 @@ import type { PrismaService } from '../../core/prisma.service';
 import type { SearchApiService } from './search-api.service';
 import { RealCourtDataProvider } from './court-data.provider';
 import { forEachCommunicationPage, type DjenCommunication } from './engine/server/cnj/djen';
-import { getIntegration } from './engine/server/integrationConfig';
 
 vi.mock('./engine/server/cnj/djen', async (original) => ({
   ...(await original<typeof import('./engine/server/cnj/djen')>()),
@@ -38,5 +37,4 @@ it('publica processos elegíveis antes de ler a próxima página, sem repetir o 
     onResults: async (items) => { events.push(...items.map((item) => item.cnjNumber)); },
   });
   expect(results.map((item) => item.cnjNumber)).toEqual([one, two]);
-  expect(vi.mocked(getIntegration)).toHaveBeenCalledWith('DATAJUD');
 });

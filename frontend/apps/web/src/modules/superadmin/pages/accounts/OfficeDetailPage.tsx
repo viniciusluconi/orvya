@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BackLink, Badge, Banner, Button, PageHeader, RowMenu, Skeleton, Tabs } from '@orvya/ui';
+import { BackLink, Badge, Banner, Button, Icon, RowMenu, Skeleton, Tabs } from '@orvya/ui';
 import { LogIn, SquarePen } from '@orvya/ui/icons';
 import { formatCpfCnpj, SUSPEND_REASON_LABEL } from '@orvya/shared';
-import { date, dateTime } from '@/lib/format';
+import { date, dateTime, money } from '@/lib/format';
 import { api } from '@/lib/api';
 import { ErrorCard, useSaPerms } from '../../ui';
 import { AdminCheckoutModal } from '../../billing/AdminCheckoutModal';
@@ -14,7 +14,7 @@ import { TenantActionModal, useExportTracker, type TenantDetail, type TenantModa
 import { TenantStatusBadge, trialActionLabel } from '../../components/tenant';
 import { cycleLabel } from '../../format';
 import { accountsPath, type OfficeTab } from '../../paths';
-import { useUrlTab } from '../../kit';
+import { HeroHeader, useUrlTab } from '../../kit';
 import { OverviewTab } from '../tenant/OverviewTab';
 import { MembersTab } from '../tenant/MembersTab';
 import { BillingTab } from '../tenant/BillingTab';
@@ -76,24 +76,25 @@ export default function OfficeDetailPage() {
     ...(deleted && !a.restore.disabled ? [{ label: 'Restaurar', onClick: () => setModal('restore'), ...a.restore }] : []),
     { label: deleted ? 'Concluir exclusão' : 'Excluir escritório', danger: true, onClick: () => setModal('delete'), ...a.delete },
   ];
-  const meta = [
-    t.email, t.document ? formatCpfCnpj(t.document) : null,
-    `cliente desde ${date(t.createdAt)}`,
-    t.owner ? `titular: ${t.owner.name}` : 'titular pendente',
-  ].filter(Boolean).join(' · ');
+  const monthly = s?.monthlyValue ?? s?.value ?? null;
+  const trialing = s?.status === 'TRIAL';
   return (
     <>
       {unavailable && <div className="mb-4"><Banner tone="warning">{unavailable}</Banner></div>}
-      <PageHeader
+      <HeroHeader
         back={<BackLink to={accountsPath('offices')} label="Contas e usuários" />}
-        summary
         title={t.name}
         badges={<>
           <TenantStatusBadge t={t} />
           {s && <Badge tone="info">{s.plan.name} · {cycleLabel(s.cycle).toLowerCase()}</Badge>}
           {s?.isComplimentary && <Badge tone="neutral">Cortesia</Badge>}
         </>}
-        subtitle={meta}
+        details={[
+          ...(t.email ? [{ icon: 'envelope' as const, text: t.email }] : []),
+          ...(t.document ? [{ icon: 'id-card' as const, text: formatCpfCnpj(t.document) }] : []),
+          { icon: 'calendar' as const, text: `cliente desde ${date(t.createdAt)}` },
+          { icon: 'user' as const, text: t.owner ? `titular: ${t.owner.name}` : 'titular pendente' },
+        ]}
         alert={deleted
           ? `Excluído em ${dateTime(t.deletedAt)}. ${t.purgedAt ? `Exclusão definitiva concluída em ${dateTime(t.purgedAt)}.` : 'Exclusão definitiva pendente.'}`
           : t.status === 'SUSPENDED'
@@ -106,6 +107,14 @@ export default function OfficeDetailPage() {
           {perms.canBilling && !deleted && s?.status === 'TRIAL' && <Button onClick={() => setCheckout(true)}>Enviar contratação</Button>}
           {(perms.canWrite || perms.canBilling) && <RowMenu items={menu} label="Mais ações" />}
         </>}
+        facts={[
+          { icon: 'layer-group', label: 'Plano', value: s?.plan.name ?? 'Sem plano', tone: 'text-primary' },
+          { icon: 'users', label: 'Membros ativos', value: t.activeMembers.toLocaleString('pt-BR'), tone: 'text-success' },
+          { icon: 'wallet', label: 'Mensalidade', value: s?.isComplimentary ? 'Cortesia' : monthly ? money(monthly) : '—', tone: 'text-warning' },
+          trialing
+            ? { icon: 'clock', label: 'Teste grátis até', value: t.trialEndsAt ? date(t.trialEndsAt) : '—' }
+            : { icon: 'calendar-check', label: 'Próximo vencimento', value: t.billingSummary?.nextDueAt ? date(t.billingSummary.nextDueAt) : '—' },
+        ]}
       />
       <Tabs<OfficeTab>
         ariaLabel="Seções do escritório"
@@ -113,13 +122,13 @@ export default function OfficeDetailPage() {
         value={tab}
         onChange={setTab}
         items={[
-          { key: 'overview', label: 'Cadastro' },
-          { key: 'members', label: 'Membros', count: t.activeMembers },
-          { key: 'plan', label: 'Plano e limites' },
-          { key: 'billing', label: 'Assinatura e faturas' },
-          { key: 'integrations', label: 'Contas de cobrança' },
-          { key: 'activity', label: 'Atividades' },
-          { key: 'exports', label: 'Exportações' },
+          { key: 'overview', label: 'Cadastro', icon: <Icon name="id-card" /> },
+          { key: 'members', label: 'Membros', icon: <Icon name="users" />, count: t.activeMembers },
+          { key: 'plan', label: 'Plano e limites', icon: <Icon name="layer-group" /> },
+          { key: 'billing', label: 'Assinatura e faturas', icon: <Icon name="receipt" /> },
+          { key: 'integrations', label: 'Contas de cobrança', icon: <Icon name="wallet" /> },
+          { key: 'activity', label: 'Atividades', icon: <Icon name="history" /> },
+          { key: 'exports', label: 'Exportações', icon: <Icon name="download" /> },
         ]}
       />
       {tab === 'overview' && <OverviewTab t={t} onEdit={() => setModal('edit')} />}

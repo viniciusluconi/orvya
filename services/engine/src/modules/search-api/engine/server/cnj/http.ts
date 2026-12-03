@@ -7,14 +7,13 @@ import { JUSBR_TIMING } from '../jusbr/timing';
 import { SEARCH_POLICY } from '../searchPolicy';
 
 /**
- * Cliente HTTP único das APIs do CNJ (Comunica/DJEN, a API do portal do JUS.BR/PDPJ e a API pública
- * do DataJud): um
+ * Cliente HTTP único das APIs do CNJ (Comunica/DJEN e a API do portal do JUS.BR/PDPJ): um
  * `https.Agent` com keep-alive por serviço (as conexões são reaproveitadas entre as requisições),
  * com no máximo tantas conexões quanto o limitador deixa em andamento. Só este arquivo abre
  * conexões com esses domínios; toda chamada passa antes pelo limitador (`rate-limiter.ts`).
  */
 
-export type CnjService = 'DJEN' | 'JUSBR' | 'DATAJUD';
+export type CnjService = 'DJEN' | 'JUSBR';
 
 /**
  * Conexões por serviço: igual ao máximo de requisições em andamento do limitador (no JUS.BR, uma
@@ -22,8 +21,7 @@ export type CnjService = 'DJEN' | 'JUSBR' | 'DATAJUD';
  */
 const MAX_SOCKETS: Record<CnjService, number> = {
   DJEN: SEARCH_POLICY.concurrency,
-  JUSBR: JUSBR_TIMING.maxSessionLanes,
-  DATAJUD: SEARCH_POLICY.concurrency,
+  JUSBR: JUSBR_TIMING.maxSessionLanes * JUSBR_TIMING.maxConnections,
 };
 
 /** Resposta acima deste tamanho é descartada (nunca lota a memória do processo). */

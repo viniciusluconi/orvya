@@ -21,6 +21,12 @@ Route::prefix('superadmin/support')->group(function () {
     Route::post('conversations/{id}/close', [S::class, 'close']);
     Route::put('conversations/{id}/contact', [S::class, 'contact']);
     Route::post('conversations/{id}/typing', [S::class, 'typing']);
+    Route::put('conversations/{id}/labels', [S::class, 'conversationLabels']);
+    Route::post('conversations/{id}/notes', [S::class, 'note']);
+    Route::post('conversations/{id}/snooze', [S::class, 'snooze']);
+    Route::get('labels', [S::class, 'labels']);
+    Route::put('labels', [S::class, 'saveLabels']);
+    Route::get('reports', [S::class, 'reports']);
     Route::get('contacts', [S::class, 'contactsList']);
     Route::delete('contacts/{id}', [S::class, 'deleteContact']);
     Route::get('quick-replies', [S::class, 'quickReplies']);

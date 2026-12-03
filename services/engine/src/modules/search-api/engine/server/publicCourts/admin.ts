@@ -1,6 +1,7 @@
 import {
   searchApiCourtUpdateSchema as publicCourtSettingsSchema,
   searchApiCaptchaUpdateSchema as captchaSettingsSchema,
+  searchApiTrtUpdateSchema,
 } from '@orvya/shared';
 export {
   searchApiCourtUpdateSchema as publicCourtSettingsSchema,
@@ -22,13 +23,17 @@ import {
   recordCaptchaBalance,
 } from './captcha';
 import { budgetView } from './captchaBudget';
-import { getPublicCourtConfig } from './config';
+import { getPublicCourtConfig, PJE_JT_GROUP_KEYS, readPublicCourtConfig } from './config';
+import { forgetPjeJtSessions, testPjeJtLogin } from './pjeJtAccount';
+import { readJusbrConfig } from '../jusbr/config';
+import { jusbrSessionStatus } from '../jusbr/session';
 import {
   chosenCourtRoute,
   courtGrade,
   courtHasGrade,
   GRADE_LABELS,
   gradeProfiles,
+  isLaborCourt,
   PUBLIC_COURT_DEFS,
   PUBLIC_COURTS,
   PUBLIC_GRADES,
@@ -56,6 +61,7 @@ import { PROJUDI_ACCOUNT_SEARCH_URL, testProjudiLogin, withProjudiAccount } from
 import { accountKeyFor, courtAccountView, isAccountCourt, testCourtLogin } from './courtAccount';
 import { browserHostsOfProfiles, createBrowserFetch } from './browserFetch';
 import { CourtSession, type FetchLike } from './session';
+import { courtFetch } from './egress';
 import { PUBLIC_ERROR_MESSAGES, PublicCourtError } from './types';
 
 /**
@@ -67,12 +73,34 @@ import { PUBLIC_ERROR_MESSAGES, PublicCourtError } from './types';
 
 // ---------- Visão geral ----------
 
+/**
+ * Tribunal ligado só pelo JUS.BR (`jusbrOnly`): a situação é a da rota do JUS.BR (conta configurada,
+ * integração ligada e login sem suspensão), sem consulta ao PJe do regional nem login novo no SSO.
+ */
+async function jusbrRoute(): Promise<{ ok: boolean; message: string }> {
+  const [jusbr, session] = await Promise.all([getIntegration('JUSBR'), jusbrSessionStatus()]);
+  if (!jusbr.enabled || !readJusbrConfig(jusbr).account)
+    return { ok: false, message: 'Consultado só pelo JUS.BR, mas o JUS.BR está desligado ou sem conta.' };
+  if (session.refused)
+    return { ok: false, message: 'Consultado só pelo JUS.BR, mas o login do JUS.BR está suspenso.' };
+  return { ok: true, message: 'Consultado só pelo JUS.BR (sem o sistema do tribunal, sem login e sem CAPTCHA).' };
+}
+
 async function courtState(court: PublicCourt) {
   const [config, events, limiter] = await Promise.all([
     getPublicCourtConfig(court),
     recentStatusEvents(court),
     courtLimiterState(court),
   ]);
+  if (config.enabled && config.jusbrOnly) {
+    const route = await jusbrRoute();
+    return {
+      config,
+      limiter,
+      status: (route.ok ? 'WORKING' : 'ERROR') as PublicCourtStatus,
+      message: route.message,
+    };
+  }
   return { config, limiter, ...courtStatusFrom(config.enabled, events, limiter) };
 }
 
@@ -93,6 +121,7 @@ export async function publicCourtsOverview(period: StatsPeriod) {
       slug: def.slug,
       label: def.label,
       systemLabel: def.systemLabel,
+      jusbrOnly: state.config.jusbrOnly,
       status: state.status,
       message: state.message,
       success: courtStats.success,
@@ -119,6 +148,139 @@ export async function publicCourtsOverview(period: StatsPeriod) {
     courts,
     captcha,
   };
+}
+
+// ---------- TRTs (PJe-JT) ----------
+
+const LABOR_COURTS = PUBLIC_COURTS.filter((court) => isLaborCourt(court));
+
+/**
+ * Aba "TRTs (PJe-JT)": a configuração única dos 24 regionais (integração `PJE_JT`, `config.ts`), a
+ * conta do JUS.BR que abre a sessão do PDPJ e a tabela compacta de cada TRT (interruptor próprio,
+ * situação, resultados no período e último teste).
+ */
+export async function trtOverview(period: StatsPeriod) {
+  const [group, stats, last, rows, jusbr, session, captcha] = await Promise.all([
+    getIntegration('PJE_JT'),
+    courtStats(period),
+    lastEvents(),
+    Promise.all(
+      LABOR_COURTS.map(async (court) => {
+        const [own, state] = await Promise.all([
+          getIntegration(PUBLIC_COURT_DEFS[court].integration),
+          courtState(court),
+        ]);
+        return { own, state };
+      }),
+    ),
+    getIntegration('JUSBR'),
+    jusbrSessionStatus(),
+    getCaptchaConfig(),
+  ]);
+  // Antes da primeira gravação, os valores do TRT1 (iguais nos regionais) e o login desligado.
+  const base = group.exists ? group : { ...rows[0].own, enabled: true };
+  const settings = readPublicCourtConfig('TRT1', {
+    ...base,
+    config: { ...base.config, useAccount: group.exists && group.config.useAccount === true },
+  });
+  const courts = LABOR_COURTS.map((court, index) => {
+    const def = PUBLIC_COURT_DEFS[court];
+    const { own, state } = rows[index];
+    const courtStats = stats.get(court) ?? emptyStats();
+    return {
+      court,
+      slug: def.slug,
+      acronym: def.acronym,
+      name: def.name,
+      enabled: own.enabled,
+      jusbrOnly: state.config.jusbrOnly,
+      status: state.status,
+      message: state.message,
+      success: courtStats.success,
+      notFound: courtStats.notFound,
+      errors: courtStats.errors,
+      total: courtStats.total,
+      lastQueryAt: last.get(court)?.at ?? null,
+      lastTest: own.lastTestAt
+        ? { at: own.lastTestAt, ok: own.lastTestOk, message: own.lastTestMessage }
+        : null,
+    };
+  });
+  const count = (statuses: PublicCourtStatus[]) =>
+    courts.filter((item) => statuses.includes(item.status)).length;
+  return {
+    period,
+    configured: group.exists,
+    settings: {
+      enabled: settings.enabled,
+      useAccount: settings.useAccount,
+      captchaAuto: settings.captchaAuto,
+      captchaTokenReuse: settings.captchaTokenReuse,
+      captchaTokenMaxUses: settings.captchaTokenMaxUses,
+      dailyLimit: settings.dailyLimit,
+      intervalSeconds: settings.intervalSeconds,
+      concurrency: settings.concurrency,
+      appellate: settings.appellate,
+    },
+    captchaApproved: rows.every(
+      ({ own }) => typeof own.config.captchaApprovedAt === 'string' && own.config.pjeApproved === true,
+    ),
+    captchaReady: captcha.enabled && !!captcha.apiKey,
+    account: {
+      configured: !!readJusbrConfig(jusbr).account,
+      enabled: jusbr.enabled,
+      loggedIn: session.loggedIn,
+      refused: session.refused,
+      ssoSince: session.ssoSince,
+    },
+    summary: {
+      working: count(['WORKING']),
+      problem: count(['UNSTABLE', 'ERROR']),
+      disabled: count(['DISABLED']),
+      unverified: count(['UNVERIFIED']),
+    },
+    courts,
+  };
+}
+
+/**
+ * Grava a configuração única dos TRTs. O CAPTCHA como reserva exige a aprovação dos termos do
+ * PJe-JT (Res. CNJ 185/2013), registrada em cada regional que ainda não a tinha (a reserva do
+ * 2Captcha confere por tribunal, `captchaBudget.ts`).
+ */
+export async function saveTrtSettings(body: unknown, approver?: { email: string }) {
+  const input = searchApiTrtUpdateSchema.parse(body);
+  const config: Record<string, unknown> = {};
+  for (const key of PJE_JT_GROUP_KEYS) if (input[key] !== undefined) config[key] = input[key];
+  if (input.captchaAuto) {
+    const owns = await Promise.all(
+      LABOR_COURTS.map((court) => getIntegration(PUBLIC_COURT_DEFS[court].integration)),
+    );
+    const missing = LABOR_COURTS.filter(
+      (_, index) => !owns[index].config.captchaApprovedAt || owns[index].config.pjeApproved !== true,
+    );
+    if (missing.length) {
+      if (!input.captchaTermsAccepted) {
+        const message =
+          'Confirme a aprovação dos termos do portal e da Res. CNJ 185/2013 (art. 29, §3º) para usar o CAPTCHA automático no PJe-JT. A consulta é só pelo número (Res. CNJ 121/2010, art. 4º, §1º).';
+        throw badRequest(message, { captchaTermsAccepted: message });
+      }
+      const approval = {
+        captchaApprovedAt: new Date().toISOString(),
+        captchaApprovedBy: approver?.email ?? 'painel',
+        pjeApproved: true,
+      };
+      for (const court of missing)
+        await saveIntegration(PUBLIC_COURT_DEFS[court].integration, { config: approval });
+    }
+  }
+  const group = await getIntegration('PJE_JT');
+  await saveIntegration('PJE_JT', {
+    enabled: input.enabled ?? (group.exists ? group.enabled : true),
+    config,
+  });
+  if (input.useAccount === false) forgetPjeJtSessions();
+  return trtOverview('7d');
 }
 
 // ---------- Tribunal ----------
@@ -265,6 +427,8 @@ export async function savePublicCourt(court: PublicCourt, body: unknown, approve
     'appellate',
   ] as const)
     if (input[key] !== undefined) config[key] = input[key];
+  // Só pelo JUS.BR (qualquer tribunal): sem o sistema do tribunal, sem login e sem CAPTCHA.
+  if (input.jusbrOnly !== undefined) config.jusbrOnly = input.jusbrOnly;
   // Reaproveitamento do token: só no PJe-JT dos TRTs.
   if (def.adapter === 'PJE_JT')
     for (const key of ['captchaTokenReuse', 'captchaTokenMaxUses'] as const)
@@ -339,13 +503,18 @@ export async function testPublicCourt(court: PublicCourt, requested?: PublicGrad
   const grade = requested && gradeProfiles(court, requested).length ? requested : courtGrade(court);
   const integration = PUBLIC_COURT_DEFS[court].integration;
   const config = await getPublicCourtConfig(court, { fresh: true });
+  if (config.jusbrOnly) {
+    const route = await jusbrRoute();
+    await recordIntegrationTest(integration, route.ok, route.message);
+    return { ok: route.ok, message: route.message, steps: [{ label: 'JUS.BR', ...route }] };
+  }
   const definitions = gradeProfiles(court, grade, undefined, { useAccount: config.useAccount });
   const def = definitions[0] ?? PUBLIC_COURT_DEFS[court];
   const steps: CourtTestStep[] = [];
   let captchaKind: string | null = null;
   let viaAccount = false;
   // Portais atrás de Akamai/F5 (TRF3, eproc do TRF6): a sondagem também sai pelo navegador.
-  const browser = createBrowserFetch(browserHostsOfProfiles(definitions), (url, init) => fetch(url, init));
+  const browser = createBrowserFetch(browserHostsOfProfiles(definitions), courtFetch);
   const probe = { timeoutMs: browser.fetch.timeoutMs ?? 20_000, fetch: browser.fetch };
   try {
     const session = new CourtSession(def.portalUrl, probe);
@@ -380,6 +549,11 @@ export async function testPublicCourt(court: PublicCourt, requested?: PublicGrad
     } else if (def.system === 'PROJUDI' && !def.adapter) {
       const page = await session.get(`${def.baseUrl}/processo/consultaPublica.do?actionType=iniciar`);
       captchaKind = parseProjudiForm(page.text).captcha?.kind ?? null;
+    } else if (def.adapter === 'PJE_JT' && isLaborCourt(court) && config.useAccount) {
+      // TRT com o login do PDPJ: entra no PJe do regional pela sessão do SSO da conta do JUS.BR; a
+      // consulta do número vem na etapa seguinte.
+      await testPjeJtLogin(court, grade === 'G2' ? 'G2' : 'G1', { fetch: probe.fetch });
+      viaAccount = true;
     } else if (def.adapter === 'PJE_JT') {
       // PJe-JT: a API da consulta responde JSON aos dados básicos do número de teste (204, "não
       // encontrado"); firewall ou desafio anti-robô na frente da API é `BLOCKED` (sem contorno).
@@ -406,9 +580,9 @@ export async function testPublicCourt(court: PublicCourt, requested?: PublicGrad
       captchaKind = parseCaptcha(page.text)?.kind ?? null;
     }
     steps.push({
-      label: viaAccount ? 'Login e portal (com a conta)' : 'Portal do tribunal',
+      label: viaAccount ? (isLaborCourt(court) ? 'Login pelo PDPJ' : 'Login e portal (com a conta)') : 'Portal do tribunal',
       ok: true,
-      message: `${viaAccount ? 'Login com a conta funcionando; página de consulta' : 'Página de consulta'} acessível${
+      message: `${viaAccount ? (isLaborCourt(court) ? 'Sessão aberta no PJe com a conta do JUS.BR; consulta' : 'Login com a conta funcionando; página de consulta') : 'Página de consulta'} acessível${
         captchaKind ? `; pede CAPTCHA (${CAPTCHA_LABELS[captchaKind] ?? captchaKind}).` : '.'
       }`,
     });

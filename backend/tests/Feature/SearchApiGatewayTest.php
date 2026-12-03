@@ -100,7 +100,7 @@ class SearchApiGatewayTest extends TestCase
             ['del', '/courts/tjpr/account', null, 'account', ['tjpr', 'delete'], 200],
             ['post', '/courts/tjpr/account/test', [], 'account', ['tjpr', 'test'], 200],
             ['get', '/sources/JUSBR', [], 'source', ['JUSBR'], 200],
-            ['put', '/sources/DATAJUD', ['enabled' => false], 'saveSource', ['DATAJUD', ['enabled' => false]], 200],
+            ['put', '/sources/DJEN', ['enabled' => false], 'saveSource', ['DJEN', ['enabled' => false]], 200],
             ['post', '/sources/DJEN/test', [], 'testSource', ['DJEN'], 200],
             ['post', '/sources/JUSBR/restart', [], 'restart', ['JUSBR'], 200],
             ['del', '/sources/JUSBR', null, 'removeSource', ['JUSBR'], 200],
@@ -166,7 +166,7 @@ class SearchApiGatewayTest extends TestCase
         $crons = collect($this->app->make(JobsService::class)->listCrons())->pluck('pattern', 'name');
         foreach ([
             'searchApi.publications' => '0 */2 * * *', 'searchApi.sessions' => '* * * * *', 'searchApi.captcha.balance' => '0 */6 * * *',
-            'searchApi.dailyList' => '35 * * * *', 'searchApi.probes' => '0 4 * * 1', 'searchApi.datajud.enrich' => '0 */8 * * *',
+            'searchApi.dailyList' => '35 * * * *', 'searchApi.probes' => '0 4 * * 1', 'searchApi.quota.reconcile' => '0 */8 * * *',
             'searchApi.metrics' => '15 3 * * *', 'searchApi.cleanup' => '30 3 * * *',
             'monitors.auto-import.recover' => '* * * * *', 'monitors.search.recover' => '* * * * *', 'monitors.sync' => '* * * * *', 'monitors.oab.weekly' => '0 5 * * 0',
         ] as $name => $pattern) {
@@ -247,7 +247,7 @@ class SearchApiGatewayTest extends TestCase
         return ProcessMonitoring::admin()->where('tenantId', $owner['tenant']->id)->where('cnjNumber', $cnj)->firstOrFail();
     }
 
-    public function test_enrich_reconcilia_cotas_antes_de_chamar_o_servico(): void
+    public function test_reconciliacao_de_cotas_roda_sem_chamar_o_servico(): void
     {
         $owner = $this->createTenantWithOwner();
         $monitoring = $this->monitoredMatter($owner, 7700000 + random_int(0, 99999));
@@ -255,19 +255,10 @@ class SearchApiGatewayTest extends TestCase
         $target = MonitoringTarget::admin()->where('monitoringId', $monitoring->id)->firstOrFail();
         Matter::admin()->where('id', $target->matterId)->update(['status' => 'CLOSED']);
         $this->calls = [];
-        $result = $this->app->make(JobsService::class)->runNow('searchApi.datajud.enrich');
-        $this->assertSame(['job' => 'searchApi.datajud.enrich'], $result);
-        $this->assertSame(['/v1/court/admin/source', '/v1/court/jobs/searchApi.datajud.enrich'], array_column($this->calls, 'path'));
+        $this->app->make(JobsService::class)->runNow('searchApi.quota.reconcile');
+        $this->assertSame([], array_values(array_filter(array_column($this->calls, 'path'), static fn ($p) => str_contains((string) $p, '/v1/court/jobs/'))));
         $this->assertFalse(MonitoringTarget::admin()->where('id', $target->id)->exists());
         $this->assertFalse((bool) ProcessMonitoring::admin()->find($monitoring->id)->requested);
-    }
-
-    public function test_enrich_nao_roda_sem_datajud_configurado(): void
-    {
-        Http::swap(new Factory);
-        Http::fake(['*/v1/court/admin/source' => Http::response(['result' => ['enabled' => true, 'configured' => false]]), '*' => Http::response(['result' => null, 'alerts' => []])]);
-        $this->assertSame(['enriched' => 0], $this->app->make(JobsService::class)->runNow('searchApi.datajud.enrich'));
-        Http::assertNotSent(static fn (Request $r) => str_contains($r->url(), '/v1/court/jobs/'));
     }
 
     public function test_parametros_de_modalidade(): void

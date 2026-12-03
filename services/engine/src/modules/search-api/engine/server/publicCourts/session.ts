@@ -1,6 +1,7 @@
 import { TextDecoder } from 'node:util';
 import { PublicCourtError, type PublicCourtErrorCode } from './types';
 import { OutboundError, readLimitedBytes } from '../outbound';
+import { courtFetch } from './egress';
 
 /**
  * Sessão HTTP de uma consulta pública: cookies próprios (a consulta do eproc liga o CAPTCHA, o
@@ -48,7 +49,7 @@ export type FetchLike = ((input: URL, init: RequestInit) => Promise<Response>) &
 const CLOUDFLARE_PASSIVE_SCRIPT = /\/cdn-cgi\/challenge-platform\/scripts\/jsd\/main\.js/g;
 
 /** Página de desafio ou bloqueio do Cloudflare, do AWS WAF ou do Anubis (não é o portal). */
-function looksBlocked(status: number, page: string, headers?: Headers): boolean {
+export function looksBlocked(status: number, page: string, headers?: Headers): boolean {
   if (status === 403) return true;
   if (headers?.get('x-amzn-waf-action')) return true;
   const text = page.replace(CLOUDFLARE_PASSIVE_SCRIPT, '');
@@ -210,7 +211,7 @@ export class CourtSession {
       this.options.timeoutMs ?? this.options.fetch?.timeoutMs ?? DEFAULT_TIMEOUT_MS,
     );
     const signal = this.options.signal ? AbortSignal.any([this.options.signal, timeout]) : timeout;
-    const doFetch: FetchLike = this.options.fetch ?? ((input, options) => fetch(input, options));
+    const doFetch: FetchLike = this.options.fetch ?? courtFetch;
     for (let hop = 0; ; hop++) {
       if (current.protocol !== 'https:' || current.origin !== this.origin)
         throw this.options.foreignRedirect && hop > 0

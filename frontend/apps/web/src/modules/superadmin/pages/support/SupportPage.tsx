@@ -6,32 +6,33 @@ import { cn } from '@orvya/ui/lib/utils';
 import { ApiError, api, errorMessage, qs } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 import NotFoundPage from '@/pages/NotFoundPage';
-import { whatsappPath } from '../../paths';
+import { supportReportsPath, whatsappPath } from '../../paths';
 import { useSaPerms } from '../../ui';
 import { OutreachDrawer } from './OutreachDrawer';
 import { ConversationList } from './ConversationList';
 import { ConversationThread, type ThreadBusy } from './ConversationThread';
 import { NewConversation } from './NewConversation';
+import { LabelsDrawer } from './LabelsDrawer';
 import { QuickRepliesDrawer } from './QuickRepliesDrawer';
 import { SettingsDrawer } from './SettingsDrawer';
 import { SUPPORT_COUNTS_KEY } from './supportCounts';
 import { TemplateDrawer } from './TemplateDrawer';
-import type { QuickReply, SupportCounts, SupportItem, SupportList, SupportThread } from './types';
+import type { QuickReply, SupportCounts, SupportFilter, SupportItem, SupportLabel, SupportList, SupportThread } from './types';
 
 const LIST_EVERY_MS = 10_000;
 const THREAD_EVERY_MS = 4_000;
 const PAGE = 40;
 
-const ORDER: Record<SupportItem['kind'], number> = { in: 0, out: 1, event: 2 };
+const ORDER: Record<SupportItem['kind'], number> = { in: 0, out: 1, event: 2, note: 3 };
 /** `seq` é um número em texto (bigint): compara pelo tamanho e depois pelos dígitos. */
 const compareSeq = (a: string, b: string) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0);
 /** Mesma ordem do servidor: hora, depois recebida, enviada e evento no mesmo instante, depois o `seq`. */
 const compareItems = (a: SupportItem, b: SupportItem) => Date.parse(a.at) - Date.parse(b.at) || ORDER[a.kind] - ORDER[b.kind] || compareSeq(a.seq, b.seq);
 
-/** Última mensagem mostrada (o cursor `after` da atualização); eventos não têm `seq`. */
+/** Última mensagem mostrada (o cursor `after` da atualização); eventos e notas não têm `seq`. */
 export function lastSeq(items: SupportItem[]): string | null {
   let last: string | null = null;
-  for (const i of items) if (i.kind !== 'event' && (last === null || compareSeq(i.seq, last) > 0)) last = i.seq;
+  for (const i of items) if (i.kind !== 'event' && i.kind !== 'note' && (last === null || compareSeq(i.seq, last) > 0)) last = i.seq;
   return last;
 }
 
@@ -56,7 +57,10 @@ type Action =
   | { kind: 'contact'; name: string }
   | { kind: 'take' }
   | { kind: 'release' }
-  | { kind: 'close' };
+  | { kind: 'close' }
+  | { kind: 'labels'; labelIds: string[] }
+  | { kind: 'note'; text: string }
+  | { kind: 'snooze'; until: string | null };
 
 /**
  * Super Admin › Atendimento: as conversas do WhatsApp do Orvya. O chat ocupa a área toda do
@@ -82,21 +86,23 @@ function SupportPage() {
   const [params, setParams] = useSearchParams();
   const param = params.get('conversation');
   const [q, setQ] = useState('');
+  const [filter, setFilter] = useState<SupportFilter>('all');
+  const [label, setLabel] = useState<string | null>(null);
   const [limit, setLimit] = useState(PAGE);
   const [panel, setPanel] = useState<'list' | 'new'>('list');
   const [thread, setThread] = useState<SupportThread | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
   const [busy, setBusy] = useState<ThreadBusy>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
-  const [drawer, setDrawer] = useState<'template' | 'replies' | 'settings' | 'outreach' | 'delete' | null>(null);
+  const [drawer, setDrawer] = useState<'template' | 'replies' | 'settings' | 'outreach' | 'delete' | 'labels' | null>(null);
   const [reason, setReason] = useState('');
   const [deleting, setDeleting] = useState(false);
   const current = useRef<string | null>(null);
   const threadId = thread?.conversation.id ?? null;
 
   const list = useQuery({
-    queryKey: ['sa', 'support', 'list', q, limit],
-    queryFn: ({ signal }) => api.get<SupportList>('/superadmin/support/conversations', { q: q || undefined, limit }, { signal }),
+    queryKey: ['sa', 'support', 'list', q, limit, filter, label],
+    queryFn: ({ signal }) => api.get<SupportList>('/superadmin/support/conversations', { q: q || undefined, limit, filter: filter === 'all' ? undefined : filter, label: label ?? undefined }, { signal }),
     placeholderData: keepPreviousData,
     refetchInterval: LIST_EVERY_MS,
     refetchIntervalInBackground: false,
@@ -224,6 +230,12 @@ function SupportPage() {
     setBusy(a.kind);
     try {
       if (a.kind === 'send') show(await api.post<SupportThread>(`${path}/messages`, { text: a.text }), 'after');
+      else if (a.kind === 'note') show(await api.post<SupportThread>(`${path}/notes`, { text: a.text }), 'after');
+      else if (a.kind === 'labels') show(await api.put<SupportThread>(`${path}/labels`, { labelIds: a.labelIds }), 'after');
+      else if (a.kind === 'snooze') {
+        show(await api.post<SupportThread>(`${path}/snooze`, { until: a.until }), 'after');
+        toast.success(a.until ? 'Conversa adiada: ela volta para a fila na hora marcada, ou antes se a pessoa escrever.' : 'Conversa reativada: voltou para a fila.');
+      }
       else if (a.kind === 'media') {
         const form = new FormData();
         form.append('file', a.file);
@@ -282,6 +294,12 @@ function SupportPage() {
     if (thread?.conversation.windowOpen) void api.post(`/superadmin/support/conversations/${thread.conversation.id}/typing`).catch(() => undefined);
   };
 
+  const savedLabels = (labels: SupportLabel[]) => {
+    queryClient.setQueriesData<SupportList>({ queryKey: ['sa', 'support', 'list'] }, (old) => old && { ...old, labels });
+    if (label && !labels.some((l) => l.id === label)) setLabel(null);
+    refreshList();
+  };
+
   const savedReplies = (replies: QuickReply[]) => {
     queryClient.setQueriesData<SupportList>({ queryKey: ['sa', 'support', 'list'] }, (old) => old && { ...old, quickReplies: replies });
   };
@@ -290,6 +308,8 @@ function SupportPage() {
   const rows = (data?.conversations ?? []).map((r) => (r.id === threadId && thread ? { ...r, ...thread.conversation, unread: 0 } : r));
   const replies = data?.quickReplies ?? [];
   const ready = data?.channel.ready ?? false;
+  const labels = data?.labels ?? [];
+  const team = data?.team ?? [];
 
   return (
     <div data-full-bleed className="flex h-[calc(100dvh-var(--shell-header-h))] min-h-[520px] flex-col">
@@ -313,11 +333,19 @@ function SupportPage() {
                 canReply={perms.canSupportReply}
                 ready={ready}
                 outreach={data?.outreach}
+                counts={data?.counts}
+                labels={labels}
+                filter={filter}
+                label={label}
+                onFilter={(next) => { setLimit(PAGE); setFilter(next); }}
+                onLabel={(next) => { setLimit(PAGE); setLabel(next); }}
+                onLabels={() => setDrawer('labels')}
                 onSearch={(value) => { setLimit(PAGE); setQ(value); }}
                 onMore={() => setLimit((l) => l + PAGE)}
                 onOpen={(id) => void open(id)}
                 onNew={() => setPanel('new')}
                 onReplies={() => setDrawer('replies')}
+                onReports={() => navigate(supportReportsPath)}
                 onWhatsApp={perms.canPlatform ? () => navigate(whatsappPath(undefined, threadId)) : undefined}
                 onSettings={() => setDrawer('settings')}
                 onOutreach={() => setDrawer('outreach')}
@@ -332,6 +360,12 @@ function SupportPage() {
               busy={busy}
               loadingOlder={loadingOlder}
               replies={replies}
+              labels={labels}
+              team={team}
+              onLabels={async (labelIds) => (await act({ kind: 'labels', labelIds })) === null}
+              onNote={async (text) => (await act({ kind: 'note', text })) === null}
+              onSnooze={(until) => void act({ kind: 'snooze', until })}
+              onManageLabels={() => setDrawer('labels')}
               onBack={back}
               onOlder={() => void older()}
               onSend={async (text) => (await act({ kind: 'send', text })) === null}
@@ -356,6 +390,7 @@ function SupportPage() {
       </div>
 
       {drawer === 'template' && thread && <TemplateDrawer conversation={thread.conversation} onClose={() => setDrawer(null)} onSent={(data) => { show(data, lastSeq(thread.items) ? 'after' : 'full'); refreshList(); }} />}
+      {drawer === 'labels' && <LabelsDrawer labels={labels} canEdit={perms.canSupportReply} onClose={() => setDrawer(null)} onSaved={savedLabels} />}
       {drawer === 'replies' && <QuickRepliesDrawer replies={replies} canEdit={perms.canSupportReply} onClose={() => setDrawer(null)} onSaved={savedReplies} />}
       {drawer === 'settings' && <SettingsDrawer canEdit={perms.canWrite} onClose={() => setDrawer(null)} />}
       {drawer === 'outreach' && <OutreachDrawer canEdit={perms.canWrite} onClose={() => setDrawer(null)} onOpenConversation={(id) => { setDrawer(null); void open(id); }} />}

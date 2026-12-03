@@ -5,7 +5,7 @@ import { db, type Tx } from '../db';
 import { readLimitedJson, readLimitedText } from '../outbound';
 import { logServerFailure } from '../securityLog';
 import { signChallenge } from './certificate';
-import { getJusbrConfig, requireJusbrAccount, type JusbrAccount, type JusbrConfig } from './config';
+import { getJusbrConfig, requireJusbrAccount, type JusbrAccount } from './config';
 import { JusbrError, type JusbrErrorCode } from './errors';
 import { reportService } from '../heartbeat';
 import { msUntilNextStep, TOTP_STEP_SECONDS, totpCode, totpStep } from './totp';
@@ -74,6 +74,41 @@ export const BROWSER_USER_AGENT =
 
 const SETTING_KEY = 'jusbrSession';
 const LOCK_KEY = 'jusbr:session';
+/**
+ * Vagas de cada conexão (conta) no número global da vaga: a conexão 1 usa 0 a 3, a 2 usa 10 a 13.
+ * As chaves `jusbr-session-<n>` e a sessão guardada da conexão 1 continuam as de antes.
+ */
+export const LANE_STRIDE = 10;
+
+/** Conexão (conta) da vaga global `lane`: 0 = a conexão 1. */
+export function connectionOfLane(lane: number): number {
+  return Math.floor(lane / LANE_STRIDE);
+}
+
+function localLane(lane: number): number {
+  return lane % LANE_STRIDE;
+}
+
+/** Sessão guardada de cada conexão: a 1 em `jusbrSession`, a 2 em `jusbrSession2`. */
+function storageKey(index: number): string {
+  return index === 0 ? SETTING_KEY : `${SETTING_KEY}${index + 1}`;
+}
+
+/** Conexão em uso: a conta, o índice (0 = a 1) e as sessões simultâneas do painel. */
+type Conn = { index: number; fingerprint: string; account: JusbrAccount; sessionLanes: number };
+/** O que identifica a sessão guardada de uma conexão. */
+type ConnRef = { index: number; fingerprint: string };
+
+/**
+ * Conexão `index` pronta para consultar: a integração precisa da conexão 1 completa (e ligada, salvo
+ * `allowDisabled`); a 2 só vale com a conta dela completa.
+ */
+async function requireConnection(index: number, options: { allowDisabled?: boolean } = {}): Promise<Conn> {
+  const config = await requireJusbrAccount(options);
+  const account = config.accounts[index];
+  if (!account) throw new JusbrError('NOT_CONFIGURED');
+  return { index, fingerprint: account.fingerprint, account, sessionLanes: config.sessionLanes };
+}
 /** Renova o token quando faltam menos que isto (as consultas esperam até 60 s na fila). */
 const REFRESH_MARGIN_MS = 2 * 60_000;
 /** Intervalo mínimo entre dois logins automáticos. */
@@ -124,7 +159,13 @@ export function blockingRefusal(refused: Refusal | null, now = Date.now()): Refu
  * falha, e a volta como normal. O Laravel avisa os Super Admins quando a falha persiste. Antes, a
  * suspensão não mudava o card e passou despercebida por 8 dias.
  */
-function reportAccount(ok: boolean, code?: JusbrErrorCode): void {
+function reportAccount(conn: ConnRef, ok: boolean, code?: JusbrErrorCode): void {
+  // A conexão 2 não muda o card do serviço (as consultas seguem pela 1); a recusa dela fica no log
+  // e no painel do JUS.BR.
+  if (conn.index > 0) {
+    if (!ok && code) logServerFailure('jusbr/session:connection-refused', undefined, { connection: conn.index + 1, code });
+    return;
+  }
   void reportService('JUSBR', ok, ok || !code ? null : new JusbrError(code).message).catch(() => undefined);
 }
 
@@ -140,8 +181,8 @@ export function mustForceLogin(
   return now - (tokens.forcedLoginAt ?? 0) >= JUSBR_TIMING.forcedLoginMs;
 }
 
-/** Uma consulta passou por uma suspensão `FORBIDDEN` vencida: a primeira resposta 2xx a retira. */
-let forbiddenRetrying = false;
+/** Conexões em que uma consulta passou por uma suspensão `FORBIDDEN` vencida: a primeira 2xx a retira. */
+const forbiddenRetrying = new Set<number>();
 
 /** Tokens de uma sessão da conta no SSO. */
 type LaneTokens = {
@@ -168,7 +209,18 @@ type StoredSession = LaneTokens & {
   lanes?: Record<string, LaneTokens>;
   /** O login de uma sessão derrubou outra: a conta volta a uma sessão até salvar de novo. */
   singleLaneSince?: number | null;
+  /**
+   * Cookies do SSO (`sso.cloud.pje.jus.br`) do último login concluído, de qualquer sessão: os TRTs
+   * (`pjeJtAccount.ts`) entram no PJe-JT com eles, na mesma sessão do SSO, sem novo login nem TOTP.
+   * Só vão ao próprio SSO.
+   */
+  sso?: SsoSession | null;
+  /** Último login pedido pelo PJe-JT (`renewSsoSession`). */
+  ssoForcedAt?: number | null;
 };
+
+/** Sessão do navegador no SSO do PDPJ: cookies do host do SSO e o instante do login. */
+export type SsoSession = { cookies: Record<string, string>; at: number };
 
 const EMPTY_LANE: LaneTokens = {
   accessToken: null,
@@ -216,8 +268,14 @@ function activeLanes(configured: number, state: StoredSession): number {
   return state.singleLaneSince ? 1 : Math.max(1, Math.min(JUSBR_TIMING.maxSessionLanes, configured));
 }
 
-/** Token válido em memória, por sessão (evita ler o banco a cada consulta). */
+/** Token válido em memória, por vaga global (evita ler o banco a cada consulta). */
 const memory = new Map<number, { fingerprint: string; token: string; expiresAt: number }>();
+
+/** Esquece os tokens em memória da conexão `index`. */
+function forgetConnection(index: number): void {
+  for (const lane of [...memory.keys()]) if (connectionOfLane(lane) === index) memory.delete(lane);
+  laneCache.delete(index);
+}
 /**
  * Renovação (ou login) em andamento neste processo, por sessão: quem precisa de token ao mesmo
  * tempo espera a mesma, em vez de abrir outra transação parada na trava (cada uma prendia uma
@@ -226,13 +284,17 @@ const memory = new Map<number, { fingerprint: string; token: string; expiresAt: 
 const renewals = new Map<number, { fingerprint: string; promise: Promise<AccessToken> }>();
 /** SSO sem resposta na última renovação deste processo: nenhuma nova tentativa até este instante. */
 let ssoDownUntil = 0;
-/** Sessões em uso lidas há pouco (`jusbrLaneCount`), para não abrir a sessão guardada a cada consulta. */
-let laneCache: { fingerprint: string; lanes: number; until: number } | null = null;
+/**
+ * Sessões em uso por conexão lidas há pouco (`jusbrLaneIds`), para não abrir a sessão guardada a
+ * cada consulta; `refused` = a conta está suspensa por recusa (a conexão sai do revezamento).
+ */
+const laneCache = new Map<number, { fingerprint: string; lanes: number; refused: boolean; until: number }>();
 const LANE_CACHE_MS = 15_000;
 
-async function readStored(client: Tx, fingerprint: string): Promise<StoredSession> {
+async function readStored(client: Tx, conn: ConnRef): Promise<StoredSession> {
+  const { fingerprint } = conn;
   const row = await client.globalSetting.findUnique({
-    where: { key: SETTING_KEY },
+    where: { key: storageKey(conn.index) },
   });
   const sealed =
     row && typeof row.value === 'object' && row.value !== null
@@ -254,11 +316,12 @@ async function readStored(client: Tx, fingerprint: string): Promise<StoredSessio
   }
 }
 
-async function writeStored(client: Tx, state: StoredSession): Promise<void> {
+async function writeStored(client: Tx, conn: ConnRef, state: StoredSession): Promise<void> {
   const value = { sealed: encryptJson(state) };
+  const key = storageKey(conn.index);
   await client.globalSetting.upsert({
-    where: { key: SETTING_KEY },
-    create: { key: SETTING_KEY, value },
+    where: { key },
+    create: { key, value },
     update: { value },
   });
 }
@@ -290,7 +353,7 @@ function remember(fingerprint: string, lane: number, tokens: LaneTokens): Access
   return { token: tokens.accessToken, lane };
 }
 
-/** Token e a sessão (0 a 2) a que ele pertence. */
+/** Token e a vaga global a que ele pertence (`connectionOfLane` dá a conexão). */
 export type AccessToken = { token: string; lane: number };
 
 /** Token guardado que ainda vale pelo menos `FALLBACK_MIN_MS` (uso com o SSO sem resposta). */
@@ -317,35 +380,35 @@ export async function getAccessToken(
   options: { diagnostic?: boolean; lane?: number } = {},
 ): Promise<AccessToken> {
   const lane = options.lane ?? 0;
-  const { account } = await requireJusbrAccount({
+  const conn = await requireConnection(connectionOfLane(lane), {
     allowDisabled: options.diagnostic,
   });
   const now = Date.now();
   const cached = memory.get(lane);
   if (
     !options.diagnostic &&
-    cached?.fingerprint === account.fingerprint &&
+    cached?.fingerprint === conn.fingerprint &&
     cached.expiresAt - now > REFRESH_MARGIN_MS
   )
     return { token: cached.token, lane };
-  const current = await readStored(db, account.fingerprint);
+  const current = await readStored(db, conn);
   const blocked = blockingRefusal(current.refused);
   if (blocked && !options.diagnostic) throw new JusbrError(blocked.code);
-  if (current.refused && !blocked) forbiddenRetrying = true;
-  const tokens = laneOf(current, lane);
-  if (usable(tokens, now)) return remember(account.fingerprint, lane, tokens);
-  if (options.diagnostic) return renew(account, true, lane);
+  if (current.refused && !blocked) forbiddenRetrying.add(conn.index);
+  const tokens = laneOf(current, localLane(lane));
+  if (usable(tokens, now)) return remember(conn.fingerprint, lane, tokens);
+  if (options.diagnostic) return renew(conn, true, lane);
   if (ssoDownUntil > now) {
     const fallback = stillValid(tokens, now);
     if (fallback) return { token: fallback, lane };
     throw new JusbrError('SSO_UNAVAILABLE');
   }
   const pending = renewals.get(lane);
-  if (pending?.fingerprint === account.fingerprint) return pending.promise;
-  const promise = renew(account, false, lane).finally(() => {
+  if (pending?.fingerprint === conn.fingerprint) return pending.promise;
+  const promise = renew(conn, false, lane).finally(() => {
     if (renewals.get(lane)?.promise === promise) renewals.delete(lane);
   });
-  renewals.set(lane, { fingerprint: account.fingerprint, promise });
+  renewals.set(lane, { fingerprint: conn.fingerprint, promise });
   return promise;
 }
 
@@ -354,14 +417,15 @@ export async function getAccessToken(
  * a terceira sessão só entram `laneLoginGapMs` depois do último login de qualquer sessão (cada login
  * avisa o titular) e nunca com a conta de volta a uma sessão (`singleLaneSince`).
  */
-function renew(account: JusbrAccount, diagnostic: boolean, lane: number): Promise<AccessToken> {
+function renew(conn: Conn, diagnostic: boolean, lane: number): Promise<AccessToken> {
+  const local = localLane(lane);
   return withSessionLock<AccessToken>(async (tx) => {
-    const state = await readStored(tx, account.fingerprint);
+    const state = await readStored(tx, conn);
     const blocked = blockingRefusal(state.refused);
     if (blocked && !diagnostic) return new JusbrError(blocked.code);
-    const tokens = laneOf(state, lane);
+    const tokens = laneOf(state, local);
     // Outra instância renovou enquanto esta esperava a vez.
-    if (usable(tokens)) return remember(account.fingerprint, lane, tokens);
+    if (usable(tokens)) return remember(conn.fingerprint, lane, tokens);
     if (tokens.refreshToken && tokens.refreshExpiresAt > Date.now() + 5_000) {
       let renewed: TokenFields | null;
       try {
@@ -375,61 +439,118 @@ function renew(account: JusbrAccount, diagnostic: boolean, lane: number): Promis
         return fallback ? { token: fallback, lane } : error;
       }
       if (renewed) {
-        const next = { ...withLane(state, lane, renewed), refused: null };
-        await writeStored(tx, next);
+        const next = { ...withLane(state, local, renewed), refused: null };
+        await writeStored(tx, conn, next);
         ssoDownUntil = 0;
-        if (state.refused) reportAccount(true);
-        return remember(account.fingerprint, lane, laneOf(next, lane));
+        if (state.refused) reportAccount(conn, true);
+        return remember(conn.fingerprint, lane, laneOf(next, local));
       }
     }
-    // Certificado vencido: o SSO recusaria (e a recusa conta como tentativa errada).
-    if (account.method === 'CERTIFICATE' && Date.parse(account.certificate.validTo) <= Date.now())
-      return new JusbrError('CERTIFICATE_EXPIRED');
-    if (!diagnostic && lane > 0 && state.singleLaneSince)
-      return new JusbrError('LOGIN_COOLDOWN', undefined, LANE_CACHE_MS);
-    const own = tokens.lastLoginAttemptAt ?? 0;
-    const shared = lane > 0 ? latestLoginAttempt(state) + JUSBR_TIMING.laneLoginGapMs : 0;
-    const allowedAt = Math.max(own ? own + LOGIN_COOLDOWN_MS : 0, shared);
-    if (!diagnostic && allowedAt > Date.now())
-      return new JusbrError('LOGIN_COOLDOWN', undefined, allowedAt - Date.now());
-    // A tentativa conta antes do login: uma falha no meio também respeita o intervalo. Ela e o
-    // passo TOTP usado são gravados fora da transação (`db`): um erro inesperado ou o tempo
-    // esgotado da transação a desfariam, e o login seguinte sairia na hora, talvez com o mesmo
-    // código (o Keycloak o recusa, e a recusa suspende a conta).
-    let attempt: StoredSession = withLane(state, lane, { lastLoginAttemptAt: Date.now() });
-    await writeStored(db, attempt);
-    try {
-      const result = await login(account, state.lastTotpStep, async (step) => {
-        attempt = { ...attempt, lastTotpStep: step };
-        await writeStored(db, attempt);
+    return loginLane(tx, conn, state, lane, diagnostic);
+  });
+}
+
+/**
+ * Login da sessão `lane` dentro da trava (`withSessionLock`): o intervalo entre logins, a tentativa
+ * e o passo TOTP gravados antes, os tokens e os cookies do SSO (`sso`) depois. Usado na renovação
+ * e quando o PJe-JT encontra a sessão do SSO vencida (`renewSsoSession`).
+ */
+async function loginLane(
+  tx: Tx,
+  conn: Conn,
+  state: StoredSession,
+  lane: number,
+  diagnostic: boolean,
+): Promise<AccessToken | JusbrError> {
+  const { account } = conn;
+  const local = localLane(lane);
+  const tokens = laneOf(state, local);
+  // Certificado vencido: o SSO recusaria (e a recusa conta como tentativa errada).
+  if (account.method === 'CERTIFICATE' && Date.parse(account.certificate.validTo) <= Date.now())
+    return new JusbrError('CERTIFICATE_EXPIRED');
+  if (!diagnostic && local > 0 && state.singleLaneSince)
+    return new JusbrError('LOGIN_COOLDOWN', undefined, LANE_CACHE_MS);
+  const own = tokens.lastLoginAttemptAt ?? 0;
+  const shared = local > 0 ? latestLoginAttempt(state) + JUSBR_TIMING.laneLoginGapMs : 0;
+  const allowedAt = Math.max(own ? own + LOGIN_COOLDOWN_MS : 0, shared);
+  if (!diagnostic && allowedAt > Date.now())
+    return new JusbrError('LOGIN_COOLDOWN', undefined, allowedAt - Date.now());
+  // A tentativa conta antes do login: uma falha no meio também respeita o intervalo. Ela e o
+  // passo TOTP usado são gravados fora da transação (`db`): um erro inesperado ou o tempo
+  // esgotado da transação a desfariam, e o login seguinte sairia na hora, talvez com o mesmo
+  // código (o Keycloak o recusa, e a recusa suspende a conta).
+  let attempt: StoredSession = withLane(state, local, { lastLoginAttemptAt: Date.now() });
+  await writeStored(db, conn, attempt);
+  try {
+    const result = await login(account, state.lastTotpStep, async (step) => {
+      attempt = { ...attempt, lastTotpStep: step };
+      await writeStored(db, conn, attempt);
+    });
+    const next: StoredSession = {
+      ...withLane(attempt, local, { ...result.tokens, loggedAt: Date.now() }),
+      lastTotpStep: result.step ?? attempt.lastTotpStep,
+      refused: null,
+      sso: result.sso,
+    };
+    await writeStored(tx, conn, next);
+    ssoDownUntil = 0;
+    if (state.refused) reportAccount(conn, true);
+    return remember(conn.fingerprint, lane, laneOf(next, local));
+  } catch (error) {
+    if (error instanceof LoginStepError) {
+      await writeStored(tx, conn, {
+        ...withLane(attempt, local, {
+          accessToken: null,
+          refreshToken: null,
+          expiresAt: 0,
+          refreshExpiresAt: 0,
+        }),
+        lastTotpStep: error.step ?? attempt.lastTotpStep,
+        refused: error.code === 'SSO_UNAVAILABLE' ? null : { code: error.code, at: Date.now() },
       });
-      const next: StoredSession = {
-        ...withLane(attempt, lane, { ...result.tokens, loggedAt: Date.now() }),
-        lastTotpStep: result.step ?? attempt.lastTotpStep,
-        refused: null,
-      };
-      await writeStored(tx, next);
-      ssoDownUntil = 0;
-      if (state.refused) reportAccount(true);
-      return remember(account.fingerprint, lane, laneOf(next, lane));
-    } catch (error) {
-      if (error instanceof LoginStepError) {
-        await writeStored(tx, {
-          ...withLane(attempt, lane, {
-            accessToken: null,
-            refreshToken: null,
-            expiresAt: 0,
-            refreshExpiresAt: 0,
-          }),
-          lastTotpStep: error.step ?? attempt.lastTotpStep,
-          refused: error.code === 'SSO_UNAVAILABLE' ? null : { code: error.code, at: Date.now() },
-        });
-        if (error.code !== 'SSO_UNAVAILABLE') reportAccount(false, error.code);
-        return new JusbrError(error.code);
-      }
-      if (error instanceof JusbrError) return error;
-      throw error;
+      if (error.code !== 'SSO_UNAVAILABLE') reportAccount(conn, false, error.code);
+      return new JusbrError(error.code);
     }
+    if (error instanceof JusbrError) return error;
+    throw error;
+  }
+}
+
+/** Intervalo mínimo entre dois logins pedidos pelo PJe-JT (`renewSsoSession`): cada login avisa o titular. */
+const SSO_FORCED_LOGIN_GAP_MS = 60 * 60_000;
+
+/**
+ * Sessão do SSO do último login (cookies cifrados na sessão guardada), ou `null` sem login desde a
+ * versão que passou a guardá-los. Não faz login.
+ */
+export async function getSsoSession(): Promise<SsoSession | null> {
+  const conn = await requireConnection(0);
+  const state = await readStored(db, conn);
+  if (blockingRefusal(state.refused)) return null;
+  return state.sso ?? null;
+}
+
+/**
+ * O PJe-JT encontrou a sessão do SSO `staleAt` vencida (o SSO mostrou o formulário de login), ou não
+ * há sessão guardada: outra instância já fez login depois dela (devolve a nova) ou, respeitando a
+ * recusa da conta, o intervalo entre logins e no máximo um login destes por hora, faz o login da
+ * primeira sessão do JUS.BR, que também renova os tokens dela.
+ */
+export async function renewSsoSession(staleAt: number | null): Promise<SsoSession> {
+  const conn = await requireConnection(0);
+  return withSessionLock<SsoSession>(async (tx) => {
+    const state = await readStored(tx, conn);
+    if (state.sso && state.sso.at > (staleAt ?? 0)) return state.sso;
+    const blocked = blockingRefusal(state.refused);
+    if (blocked) return new JusbrError(blocked.code);
+    const gapUntil = (state.ssoForcedAt ?? 0) + SSO_FORCED_LOGIN_GAP_MS;
+    if (gapUntil > Date.now()) return new JusbrError('LOGIN_COOLDOWN', undefined, gapUntil - Date.now());
+    const marked = { ...state, ssoForcedAt: Date.now() };
+    await writeStored(db, conn, marked);
+    const result = await loginLane(tx, conn, marked, 0, false);
+    if (result instanceof JusbrError) return result;
+    const next = await readStored(tx, conn);
+    return next.sso ?? new JusbrError('SSO_UNAVAILABLE');
   });
 }
 
@@ -457,59 +578,90 @@ function knockedOut(state: StoredSession, lane: number): boolean {
  * idade do token não decide: a renovação de rotina também emite tokens novos.
  */
 export async function onUnauthorized(access: AccessToken, final: boolean): Promise<{ collapsed: boolean }> {
-  const { account, sessionLanes } = await requireJusbrAccount({ allowDisabled: true });
+  const conn = await requireConnection(connectionOfLane(access.lane), { allowDisabled: true });
+  const local = localLane(access.lane);
   memory.delete(access.lane);
   return withSessionLock<{ collapsed: boolean }>(async (tx) => {
-    const state = await readStored(tx, account.fingerprint);
-    const own = laneOf(state, access.lane);
+    const state = await readStored(tx, conn);
+    const own = laneOf(state, local);
     const drop: Partial<LaneTokens> =
       own.accessToken === access.token ? { accessToken: null, expiresAt: 0 } : {};
-    if (sessionLanes > 1 && knockedOut(state, access.lane)) {
+    if (conn.sessionLanes > 1 && knockedOut(state, local)) {
       const first = state.singleLaneSince == null;
-      await writeStored(tx, {
-        ...withLane(state, access.lane, drop),
+      await writeStored(tx, conn, {
+        ...withLane(state, local, drop),
         lanes: {},
         singleLaneSince: state.singleLaneSince ?? Date.now(),
       });
-      memory.clear();
-      laneCache = null;
-      if (first) logServerFailure('jusbr/session:single-lane', undefined, { lane: access.lane });
+      forgetConnection(conn.index);
+      if (first)
+        logServerFailure('jusbr/session:single-lane', undefined, { lane: local, connection: conn.index + 1 });
       return { collapsed: true };
     }
     if (!final) {
       // Trocado por outra instância enquanto este pedido esperava: a repetição já usa o novo.
-      if (drop.accessToken === null) await writeStored(tx, withLane(state, access.lane, drop));
+      if (drop.accessToken === null) await writeStored(tx, conn, withLane(state, local, drop));
       return { collapsed: false };
     }
     const now = Date.now();
     const forced = own.accessToken === access.token && mustForceLogin(own, now);
-    await writeStored(tx, {
-      ...withLane(state, access.lane, {
+    await writeStored(tx, conn, {
+      ...withLane(state, local, {
         accessToken: null,
         expiresAt: 0,
         ...(forced ? { refreshToken: null, refreshExpiresAt: 0, forcedLoginAt: now } : {}),
       }),
       refused: { code: 'FORBIDDEN', at: now },
     });
-    if (forced) logServerFailure('jusbr/session:forced-login');
-    reportAccount(false, 'FORBIDDEN');
+    if (forced) logServerFailure('jusbr/session:forced-login', undefined, { connection: conn.index + 1 });
+    reportAccount(conn, false, 'FORBIDDEN');
     return new JusbrError('FORBIDDEN');
   });
 }
 
+/** Revezamento entre as conexões neste processo: cada consulta começa por uma conexão diferente. */
+let rotation = 0;
+
 /**
- * Sessões em uso nas consultas: as do painel (`sessionLanes`), ou uma depois que o login de uma
- * sessão derrubou outra. Lido da sessão guardada no máximo a cada 15 s por processo.
+ * Vagas (números globais) que as consultas podem usar agora, na ordem de preferência. Cada conexão
+ * entra com as sessões em uso dela (as do painel, ou uma depois que o login de uma derrubou outra);
+ * a conexão suspensa por recusa sai do revezamento. Com duas conexões, a ordem alterna a cada
+ * chamada (`[0, 10, 1, 11…]`, depois `[10, 0, 11, 1…]`): as consultas se dividem entre as contas, e
+ * as sessões extras de cada uma só entram com consultas simultâneas. Sem conexão disponível, a
+ * primeira vaga (a consulta mostra a recusa). Lido da sessão guardada no máximo a cada 15 s.
  */
-export async function jusbrLaneCount(): Promise<number> {
+export async function jusbrLaneIds(): Promise<number[]> {
   const config = await getJusbrConfig();
-  if (!config.account || config.sessionLanes <= 1) return 1;
+  if (!config.account) return [0];
   const now = Date.now();
-  if (laneCache?.fingerprint === config.account.fingerprint && laneCache.until > now)
-    return Math.min(laneCache.lanes, config.sessionLanes);
-  const lanes = activeLanes(config.sessionLanes, await readStored(db, config.account.fingerprint));
-  laneCache = { fingerprint: config.account.fingerprint, lanes, until: now + LANE_CACHE_MS };
-  return lanes;
+  const open: { index: number; lanes: number }[] = [];
+  for (const [index, account] of config.accounts.entries()) {
+    if (!account) continue;
+    let cached = laneCache.get(index);
+    if (!(cached?.fingerprint === account.fingerprint && cached.until > now)) {
+      const state = await readStored(db, { index, fingerprint: account.fingerprint });
+      cached = {
+        fingerprint: account.fingerprint,
+        lanes: activeLanes(config.sessionLanes, state),
+        refused: Boolean(blockingRefusal(state.refused, now)),
+        until: now + LANE_CACHE_MS,
+      };
+      laneCache.set(index, cached);
+    }
+    if (!cached.refused) open.push({ index, lanes: Math.min(cached.lanes, config.sessionLanes) });
+  }
+  if (!open.length) return [0];
+  const start = rotation++ % open.length;
+  const order = [...open.slice(start), ...open.slice(0, start)];
+  const ids: number[] = [];
+  for (let local = 0; local < JUSBR_TIMING.maxSessionLanes; local++)
+    for (const conn of order) if (local < conn.lanes) ids.push(conn.index * LANE_STRIDE + local);
+  return ids;
+}
+
+/** Quantas vagas as consultas podem usar agora (todas as conexões). */
+export async function jusbrLaneCount(): Promise<number> {
+  return (await jusbrLaneIds()).length;
 }
 
 /**
@@ -517,12 +669,13 @@ export async function jusbrLaneCount(): Promise<number> {
  * para salvar) e a volta a uma sessão, mantendo os tokens e o intervalo entre logins.
  * `fingerprint` é o da conta salva.
  */
-export async function clearJusbrRefusal(fingerprint: string): Promise<void> {
-  laneCache = null;
+export async function clearJusbrRefusal(fingerprint: string, index = 0): Promise<void> {
+  laneCache.delete(index);
+  const conn = { index, fingerprint };
   await withSessionLock<void>(async (tx) => {
-    const state = await readStored(tx, fingerprint);
+    const state = await readStored(tx, conn);
     if (state.refused || state.singleLaneSince)
-      await writeStored(tx, { ...state, refused: null, singleLaneSince: null });
+      await writeStored(tx, conn, { ...state, refused: null, singleLaneSince: null });
   });
 }
 
@@ -531,31 +684,40 @@ export async function clearJusbrRefusal(fingerprint: string): Promise<void> {
  * a responder, e a recusa sai sem precisar do "Testar" do painel. Sem nova tentativa em curso, nada
  * é lido nem gravado.
  */
-export async function noteJusbrSuccess(): Promise<void> {
-  if (!forbiddenRetrying) return;
-  forbiddenRetrying = false;
-  const { account } = await requireJusbrAccount({ allowDisabled: true });
+export async function noteJusbrSuccess(lane = 0): Promise<void> {
+  const index = connectionOfLane(lane);
+  if (!forbiddenRetrying.has(index)) return;
+  forbiddenRetrying.delete(index);
+  const conn = await requireConnection(index, { allowDisabled: true });
   await withSessionLock<void>(async (tx) => {
-    const state = await readStored(tx, account.fingerprint);
+    const state = await readStored(tx, conn);
     if (state.refused?.code === 'FORBIDDEN') {
-      await writeStored(tx, { ...state, refused: null });
-      logServerFailure('jusbr/session:forbidden-recovered', undefined, {});
-      reportAccount(true);
+      await writeStored(tx, conn, { ...state, refused: null });
+      logServerFailure('jusbr/session:forbidden-recovered', undefined, { connection: index + 1 });
+      reportAccount(conn, true);
     }
   });
 }
 
-/** Esquece a sessão (outra conta salva ou credenciais removidas). */
-export async function clearJusbrSession(): Promise<void> {
-  forgetJusbrToken();
-  await db.globalSetting.deleteMany({ where: { key: SETTING_KEY } });
+/**
+ * Esquece a sessão da conexão `index` (outra conta salva nela ou a conexão removida), ou de todas
+ * sem `index` (credenciais removidas).
+ */
+export async function clearJusbrSession(index?: number): Promise<void> {
+  if (index === undefined) forgetJusbrToken();
+  else forgetConnection(index);
+  const keys =
+    index === undefined
+      ? Array.from({ length: JUSBR_TIMING.maxConnections }, (_, i) => storageKey(i))
+      : [storageKey(index)];
+  await db.globalSetting.deleteMany({ where: { key: { in: keys } } });
 }
 
 /** Só o descarte em memória (reinício do serviço sem perder o login). */
 export function forgetJusbrToken(): void {
   memory.clear();
   ssoDownUntil = 0;
-  laneCache = null;
+  laneCache.clear();
 }
 
 /** O refresh token da sessão `lane` vence logo (`KEEP_ALIVE_AHEAD_MS`) e ainda pode ser usado. */
@@ -575,21 +737,26 @@ function keepAliveDue(state: StoredSession, lane: number, now: number): boolean 
  * tenta no próximo ciclo, enquanto o refresh token valer.
  */
 export async function keepJusbrSessionAlive(): Promise<void> {
-  let config: JusbrConfig & { account: JusbrAccount };
+  let config: Awaited<ReturnType<typeof requireJusbrAccount>>;
   try {
     config = await requireJusbrAccount();
   } catch (error) {
     if (error instanceof JusbrError) return;
     throw error;
   }
-  const { account } = config;
-  const initial = await readStored(db, account.fingerprint);
-  const due = laneIndexes(activeLanes(config.sessionLanes, initial)).filter((lane) =>
+  for (const [index, account] of config.accounts.entries()) {
+    if (account) await keepConnectionAlive({ index, fingerprint: account.fingerprint, account, sessionLanes: config.sessionLanes });
+  }
+}
+
+async function keepConnectionAlive(conn: Conn): Promise<void> {
+  const initial = await readStored(db, conn);
+  const due = laneIndexes(activeLanes(conn.sessionLanes, initial)).filter((lane) =>
     keepAliveDue(initial, lane, Date.now()),
   );
   if (!due.length) return;
   await withSessionLock<void>(async (tx) => {
-    let state = await readStored(tx, account.fingerprint);
+    let state = await readStored(tx, conn);
     for (const lane of due) {
       const tokens = laneOf(state, lane);
       if (!keepAliveDue(state, lane, Date.now()) || !tokens.refreshToken) continue;
@@ -603,18 +770,21 @@ export async function keepJusbrSessionAlive(): Promise<void> {
       if (!renewed) {
         // Sessão do SSO encerrada: o access token guardado ainda serve enquanto vale.
         state = withLane(state, lane, { refreshToken: null, refreshExpiresAt: 0 });
-        await writeStored(tx, state);
+        await writeStored(tx, conn, state);
         continue;
       }
       state = { ...withLane(state, lane, renewed), refused: null };
-      await writeStored(tx, state);
-      remember(account.fingerprint, lane, laneOf(state, lane));
+      await writeStored(tx, conn, state);
+      remember(conn.fingerprint, conn.index * LANE_STRIDE + lane, laneOf(state, lane));
     }
   });
 }
 
-/** Situação para o card do painel, sem tokens. */
-export async function jusbrSessionStatus(): Promise<{
+/** Situação de uma conexão no painel, sem tokens. */
+export type JusbrConnectionStatus = {
+  /** 1 ou 2. */
+  connection: number;
+  configured: boolean;
   loggedIn: boolean;
   expiresAt: string | null;
   refused: Refusal['code'] | null;
@@ -623,30 +793,67 @@ export async function jusbrSessionStatus(): Promise<{
   sessionLanes: number;
   /** A conta voltou a uma sessão porque o login de uma derrubou outra. */
   singleLaneSince: string | null;
-}> {
-  const config = await requireJusbrAccount({ allowDisabled: true }).catch(() => null);
-  if (!config)
+  /** Último login concluído em qualquer sessão da conexão. */
+  loggedAt: string | null;
+};
+
+function connectionStatus(index: number, state: StoredSession | null, sessionLanes: number): JusbrConnectionStatus {
+  if (!state)
     return {
+      connection: index + 1,
+      configured: false,
       loggedIn: false,
       expiresAt: null,
       refused: null,
       sessions: 0,
-      sessionLanes: 1,
+      sessionLanes,
       singleLaneSince: null,
+      loggedAt: null,
     };
-  const state = await readStored(db, config.account.fingerprint);
   const now = Date.now();
   const first = laneOf(state, 0);
   const valid = first.refreshExpiresAt > now;
+  const lanes = laneIndexes(activeLanes(sessionLanes, state));
+  const loggedAt = Math.max(0, ...lanes.map((lane) => laneOf(state, lane).loggedAt ?? 0));
   return {
+    connection: index + 1,
+    configured: true,
     loggedIn: valid,
     expiresAt: valid ? new Date(first.refreshExpiresAt).toISOString() : null,
     refused: state.refused?.code ?? null,
-    sessions: laneIndexes(activeLanes(config.sessionLanes, state)).filter(
-      (lane) => laneOf(state, lane).refreshExpiresAt > now,
-    ).length,
-    sessionLanes: config.sessionLanes,
+    sessions: lanes.filter((lane) => laneOf(state, lane).refreshExpiresAt > now).length,
+    sessionLanes,
     singleLaneSince: state.singleLaneSince ? new Date(state.singleLaneSince).toISOString() : null,
+    loggedAt: loggedAt ? new Date(loggedAt).toISOString() : null,
+  };
+}
+
+/**
+ * Situação para o card do painel, sem tokens: os campos de cima são da conexão 1 (a que decide a
+ * suspensão do serviço e abre a sessão do SSO dos TRTs); `connections` traz as duas.
+ */
+export async function jusbrSessionStatus(): Promise<
+  Omit<JusbrConnectionStatus, 'connection' | 'configured' | 'loggedAt'> & {
+    /** Login que abriu a sessão do SSO usada pelos TRTs (`sso`), se guardada. */
+    ssoSince: string | null;
+    connections: JusbrConnectionStatus[];
+  }
+> {
+  const config = await requireJusbrAccount({ allowDisabled: true }).catch(() => null);
+  const states = await Promise.all(
+    Array.from({ length: JUSBR_TIMING.maxConnections }, (_, index) => {
+      const account = config?.accounts[index];
+      return account ? readStored(db, { index, fingerprint: account.fingerprint }) : Promise.resolve(null);
+    }),
+  );
+  const sessionLanes = config?.sessionLanes ?? 1;
+  const connections = states.map((state, index) => connectionStatus(index, state, sessionLanes));
+  const { connection: _c, configured: _k, loggedAt: _l, ...first } = connections[0];
+  return {
+    ...first,
+    sessions: config ? first.sessions : 0,
+    ssoSince: states[0]?.sso ? new Date(states[0].sso.at).toISOString() : null,
+    connections,
   };
 }
 
@@ -786,7 +993,10 @@ const OTP_FIELD = /^(otp|totp|txtAcessoCodigo|codigo)$/i;
 /** Campo do formulário de login preenchido depois da assinatura do PJeOffice. */
 const CERTIFICATE_FIELD = 'pjeoffice-code';
 
-/** Cookies do SSO desta tentativa de login (só enviados ao próprio SSO; nunca guardados). */
+/**
+ * Cookies do SSO desta tentativa de login, só enviados ao próprio SSO. Os do login concluído ficam
+ * cifrados na sessão guardada (`sso`), para o PJe-JT dos TRTs entrar na mesma sessão do SSO.
+ */
 class CookieJar {
   private readonly cookies = new Map<string, string>();
   store(response: Response): void {
@@ -802,6 +1012,9 @@ class CookieJar {
   }
   header(): string {
     return [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; ');
+  }
+  export(): Record<string, string> {
+    return Object.fromEntries(this.cookies);
   }
 }
 
@@ -976,7 +1189,7 @@ async function login(
   account: JusbrAccount,
   lastStep: number | null,
   onStep: (step: number) => Promise<void>,
-): Promise<{ tokens: TokenFields; step: number | null }> {
+): Promise<{ tokens: TokenFields; step: number | null; sso: SsoSession }> {
   const jar = new CookieJar();
   const verifier = randomBytes(48).toString('base64url');
   const state = randomBytes(16).toString('hex');
@@ -1076,5 +1289,6 @@ async function login(
   return {
     tokens: readTokens(await readLimitedJson<unknown>(token, MAX_JSON_BYTES).catch(() => null), null),
     step,
+    sso: { cookies: jar.export(), at: Date.now() },
   };
 }

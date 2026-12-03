@@ -95,6 +95,30 @@ class SearchApiService
         return $this->call('overview', [$period]);
     }
 
+    /** Visão geral: uma linha por integração (estado em três cores, consultas e erros no período). */
+    public function board(string $period): mixed
+    {
+        return $this->call('board', [$period]);
+    }
+
+    /** Saídas alternativas dos tribunais (VMs da AWS): saúde, reservas automáticas e hosts. */
+    public function egress(): mixed
+    {
+        return $this->call('egress');
+    }
+
+    /** Página pública de status: só nome e estado, guardada por 60 s (rota sem login). */
+    public function publicStatus(): mixed
+    {
+        return Cache::remember('searchApi:publicStatus', 60, fn () => $this->call('publicStatus', [], true));
+    }
+
+    /** Cobertura pública dos tribunais (página do site), guardada por 10 min (rota sem login). */
+    public function publicCoverage(): mixed
+    {
+        return Cache::remember('searchApi:publicCoverage', 600, fn () => $this->call('publicCoverage', [], true));
+    }
+
     public function detail(string $slug, string $period): mixed
     {
         return $this->call('detail', [$slug, $period]);
@@ -123,6 +147,16 @@ class SearchApiService
     public function captchaSolves(int $page, int $limit): mixed
     {
         return $this->call('captchaSolves', [$page, $limit]);
+    }
+
+    public function trts(string $period): mixed
+    {
+        return $this->call('trts', [$period]);
+    }
+
+    public function saveTrts(array $input): mixed
+    {
+        return $this->mutate('saveTrts', [Js::obj($input)]);
     }
 
     public function saveCourt(string $slug, array $input): mixed

@@ -13,7 +13,8 @@ import { JusbrError, toJusbrError, type JusbrErrorCode } from './errors';
 import {
   BROWSER_USER_AGENT,
   getAccessToken,
-  jusbrLaneCount,
+  connectionOfLane,
+  jusbrLaneIds,
   noteJusbrSuccess,
   onUnauthorized,
   PORTAL_ORIGIN,
@@ -34,6 +35,10 @@ import { JUSBR_TIMING } from './timing';
  * (`app:jusbr-session-<n>`, entre app e worker) e usa o token dela. A sessão que ainda não consegue
  * token (login no intervalo, SSO fora) é pulada por um tempo e a chamada vai a outra; a primeira
  * sessão sempre atende.
+ *
+ * Duas conexões (contas) no painel: as vagas da conexão 2 (`10`, `11`…) entram no revezamento junto
+ * com as da 1 (`jusbrLaneIds`), e cada chamada começa por uma conexão diferente. A conexão 2 sem
+ * token (recusa, login no intervalo) sai do revezamento por um tempo e a chamada segue pela 1.
  *
  * Recusas: o 401 é da sessão (repetido uma vez com token novo; o segundo suspende a integração). Com
  * várias sessões, o 401 da sessão derrubada pelo login de outra leva a conta a uma sessão e a
@@ -98,10 +103,15 @@ async function assertEnabled(diagnostic: boolean | undefined): Promise<void> {
   if (!config.enabled) throw new JusbrError('DISABLED');
 }
 
-/** Ritmo do painel e sessões em uso agora (uma, depois que o login de uma derrubou outra). */
-async function currentPace(): Promise<JusbrPace> {
+/**
+ * Ritmo do painel e as vagas em uso agora, de todas as conexões (`jusbrLaneIds`, na ordem do
+ * revezamento). O ritmo continua um só para a plataforma: as conexões dividem as consultas, sem
+ * multiplicar o intervalo.
+ */
+async function currentPace(): Promise<{ pace: JusbrPace; laneIds: number[] }> {
   const config = await getJusbrConfig();
-  return { adaptive: config.pace === 'ADAPTIVE', lanes: await jusbrLaneCount() };
+  const laneIds = await jusbrLaneIds();
+  return { pace: { adaptive: config.pace === 'ADAPTIVE', lanes: laneIds.length }, laneIds };
 }
 
 /** Sessão reservada por outra chamada neste instante. */
@@ -117,6 +127,12 @@ class LaneCollapsed extends Error {}
 
 /** Recusas de token da 2ª e da 3ª sessão que não são da conta: só pulam a sessão. */
 const LANE_SKIP_CODES: ReadonlySet<JusbrErrorCode> = new Set(['LOGIN_COOLDOWN', 'SSO_UNAVAILABLE']);
+/**
+ * Na conexão 2, a falha ao conseguir token (inclusive a recusa da conta) só tira a conexão do
+ * revezamento por um tempo: a consulta segue pela conexão 1.
+ */
+const CONNECTION_HOLD_MS = 5 * 60_000;
+const CONNECTION_PASS_CODES: ReadonlySet<JusbrErrorCode> = new Set(['BUSY', 'PAUSED', 'DISABLED']);
 /** Sessões puladas neste processo até o instante (login no intervalo, SSO sem resposta). */
 const laneHoldUntil = new Map<number, number>();
 /** Reserva de uma sessão: fila do limitador, a chamada e a sondagem de um 403. */
@@ -143,14 +159,14 @@ function pause(ms: number, signal?: AbortSignal): Promise<void> {
  * tenta na rodada seguinte).
  */
 async function withJusbrLane<T>(
-  lanes: number,
+  laneIds: number[],
   waitMs: number,
   signal: AbortSignal | undefined,
   task: (lane: number) => Promise<T>,
 ): Promise<T> {
   const deadline = Date.now() + waitMs;
   for (;;) {
-    for (let lane = 0; lane < lanes; lane++) {
+    for (const lane of laneIds) {
       if (lane > 0 && (laneHoldUntil.get(lane) ?? 0) > Date.now()) continue;
       try {
         return await withOperationLease(
@@ -185,13 +201,20 @@ export async function jusbrGet(
   params: Record<string, string>,
   options: JusbrRequestOptions,
 ): Promise<CnjResult> {
-  const pace = await currentPace();
-  // "Testar" fica na primeira sessão; a sondagem de um 403 fica na sessão da busca.
-  if (options.lane !== undefined || options.diagnostic || pace.lanes <= 1)
-    return requestOnLane(path, params, options, options.lane ?? 0, pace);
+  const { pace, laneIds } = await currentPace();
+  // "Testar" fica na primeira sessão da conexão testada; a sondagem de um 403 fica na sessão da busca.
+  if (options.lane !== undefined || options.diagnostic || laneIds.length <= 1) {
+    try {
+      return await requestOnLane(path, params, options, options.lane ?? laneIds[0] ?? 0, pace);
+    } catch (error) {
+      // Só a conexão 2 no revezamento (a 1 suspensa) e ela sem token agora.
+      if (error instanceof LaneUnavailable) throw new JusbrError('BUSY', undefined, error.retryAfterMs);
+      throw error;
+    }
+  }
   try {
     return await withJusbrLane(
-      pace.lanes,
+      laneIds,
       options.waitPause ? 60_000 : JUSBR_TIMING.queueWaitMs,
       collectionSignals.getStore(),
       (lane) => requestOnLane(path, params, options, lane, pace),
@@ -220,6 +243,14 @@ async function requestOnLane(
     } catch (error) {
       if (lane > 0 && error instanceof JusbrError && LANE_SKIP_CODES.has(error.code))
         throw new LaneUnavailable(error.retryAfterMs ?? JUSBR_TIMING.laneLoginGapMs);
+      if (
+        connectionOfLane(lane) > 0 &&
+        !options.diagnostic &&
+        options.lane === undefined &&
+        error instanceof JusbrError &&
+        !CONNECTION_PASS_CODES.has(error.code)
+      )
+        throw new LaneUnavailable(CONNECTION_HOLD_MS);
       throw error;
     }
     let result: CnjResult;
@@ -293,7 +324,7 @@ async function requestOnLane(
     }
     if (result.status >= 200 && result.status < 300) {
       // A conta respondeu: retira uma suspensão `FORBIDDEN` vencida que esta consulta atravessou.
-      await noteJusbrSuccess().catch((error) => logServerFailure('jusbr/http:forbidden-clear', error));
+      await noteJusbrSuccess(lane).catch((error) => logServerFailure('jusbr/http:forbidden-clear', error));
       return result;
     }
     if (result.status === 404) throw new JusbrError('NOT_FOUND');

@@ -15,6 +15,7 @@ import {
   MaskedInput,
   Select,
   Skeleton,
+  Switch,
   TextInput,
   useConfirm,
   useToast,
@@ -203,19 +204,25 @@ export type FormField = {
   options?: { value: string; label: string }[];
   show?: (values: Record<string, unknown>) => boolean;
   step?: string;
+  /** Bloco do formulário (`groups` do `SettingsForm`); sem bloco, o campo fica acima deles. */
+  group?: string;
 };
+/** Bloco do formulário: metade da largura (ao lado de outro) ou a linha toda (`wide`), com os campos em colunas. */
+export type FormGroup = { id: string; title: string; description?: ReactNode; aside?: ReactNode; wide?: boolean };
 export function SettingsForm({
   schema,
   values,
   fields,
   path,
   saveLabel = 'Salvar configurações',
+  groups,
 }: {
   schema: z.ZodType;
   values: Record<string, unknown>;
   fields: FormField[];
   path: string;
   saveLabel?: string;
+  groups?: FormGroup[];
 }) {
   const toast = useToast();
   const qc = useQueryClient();
@@ -245,67 +252,89 @@ export function SettingsForm({
     onError: (e, _v, id) => applyApiErrors(e, form.setError, toast, id),
   });
   const draft = useDraftGuard(form.formState.isDirty, mutation.isPending);
+  const visible = fields.filter((f) => !f.show || f.show(current));
+  const renderField = (f: FormField) => (
+    <Field
+      key={f.name}
+      // Marcações ocupam a linha toda: não ficam desalinhadas ao lado de um campo com rótulo.
+      className={f.type === 'checkbox' ? 'md:col-span-2' : undefined}
+      label={f.type === 'checkbox' ? undefined : f.label}
+      hint={f.hint}
+      error={form.formState.errors[f.name]?.message}
+    >
+      {f.type === 'checkbox' ? (
+        // O Checkbox é um botão do Radix: `register` não recebe a marcação nem mostra o valor gravado.
+        <Controller
+          control={form.control}
+          name={f.name}
+          render={({ field }) => (
+            <Checkbox
+              label={f.label}
+              name={field.name}
+              ref={field.ref}
+              checked={field.value === true}
+              onCheckedChange={(checked) => field.onChange(checked === true)}
+              onBlur={field.onBlur}
+            />
+          )}
+        />
+      ) : f.type === 'select' ? (
+        <Select {...form.register(f.name)} options={f.options ?? []} />
+      ) : f.type === 'file' ? (
+        <CertificateDrop
+          value={typeof current[f.name] === 'string' ? (current[f.name] as string) : ''}
+          onChange={(base64) => form.setValue(f.name, base64, { shouldDirty: true, shouldValidate: true })}
+        />
+      ) : f.type === 'hosts' ? (
+        <Controller
+          name={f.name}
+          control={form.control}
+          render={({ field }) => (
+            <HostsInput values={Array.isArray(field.value) ? field.value : []} onChange={field.onChange} />
+          )}
+        />
+      ) : f.type === 'percent' ? (
+        <Controller control={form.control} name={f.name} render={({ field }) => <TextInput aria-label={f.label} type="number" min={0} max={100} step={1} value={field.value == null ? '' : String(Number(field.value) * 100)} onChange={event => field.onChange(event.target.value === '' ? '' : Number(event.target.value) / 100)} />} />
+      ) : f.type === 'cpf' ? (
+        <Controller control={form.control} name={f.name} render={({ field }) => <MaskedInput aria-label={f.label} mask="cpf" autoComplete="off" value={field.value == null ? '' : String(field.value)} onChange={field.onChange} />} />
+      ) : (
+        <TextInput
+          {...form.register(f.name)}
+          type={f.type === 'password' ? 'password' : f.type === 'number' ? 'number' : 'text'}
+          step={f.step ?? 'any'}
+          autoComplete={f.type === 'password' ? 'new-password' : 'off'}
+        />
+      )}
+    </Field>
+  );
   return (
     <form onSubmit={form.handleSubmit((v) => mutation.mutate(v), onInvalid(toast))}>
       <fieldset disabled={!perms.canWrite || mutation.isPending} className="m-0 min-w-0 border-0 p-0">
-        <FormRow cols={2}>
-          {fields
-            .filter((f) => !f.show || f.show(current))
-            .map((f) => (
-              <Field
-                key={f.name}
-                // Marcações ocupam a linha toda: não ficam desalinhadas ao lado de um campo com rótulo.
-                className={f.type === 'checkbox' ? 'md:col-span-2' : undefined}
-                label={f.type === 'checkbox' ? undefined : f.label}
-                hint={f.hint}
-                error={form.formState.errors[f.name]?.message}
-              >
-                {f.type === 'checkbox' ? (
-                  // O Checkbox é um botão do Radix: `register` não recebe a marcação nem mostra o valor gravado.
-                  <Controller
-                    control={form.control}
-                    name={f.name}
-                    render={({ field }) => (
-                      <Checkbox
-                        label={f.label}
-                        name={field.name}
-                        ref={field.ref}
-                        checked={field.value === true}
-                        onCheckedChange={(checked) => field.onChange(checked === true)}
-                        onBlur={field.onBlur}
-                      />
-                    )}
-                  />
-                ) : f.type === 'select' ? (
-                  <Select {...form.register(f.name)} options={f.options ?? []} />
-                ) : f.type === 'file' ? (
-                  <CertificateDrop
-                    value={typeof current[f.name] === 'string' ? (current[f.name] as string) : ''}
-                    onChange={(base64) => form.setValue(f.name, base64, { shouldDirty: true, shouldValidate: true })}
-                  />
-                ) : f.type === 'hosts' ? (
-                  <Controller
-                    name={f.name}
-                    control={form.control}
-                    render={({ field }) => (
-                      <HostsInput values={Array.isArray(field.value) ? field.value : []} onChange={field.onChange} />
-                    )}
-                  />
-                ) : f.type === 'percent' ? (
-                  <Controller control={form.control} name={f.name} render={({ field }) => <TextInput aria-label={f.label} type="number" min={0} max={100} step={1} value={field.value == null ? '' : String(Number(field.value) * 100)} onChange={event => field.onChange(event.target.value === '' ? '' : Number(event.target.value) / 100)} />} />
-                ) : f.type === 'cpf' ? (
-                  <Controller control={form.control} name={f.name} render={({ field }) => <MaskedInput aria-label={f.label} mask="cpf" autoComplete="off" value={field.value == null ? '' : String(field.value)} onChange={field.onChange} />} />
-                ) : (
-                  <TextInput
-                    {...form.register(f.name)}
-                    type={f.type === 'password' ? 'password' : f.type === 'number' ? 'number' : 'text'}
-                    step={f.step ?? 'any'}
-                    autoComplete={f.type === 'password' ? 'new-password' : 'off'}
-                  />
-                )}
-              </Field>
-            ))}
-        </FormRow>
+        {groups ? (
+          <div className="flex flex-col gap-4">
+            {visible.some((f) => !f.group) && <FormRow cols={2}>{visible.filter((f) => !f.group).map(renderField)}</FormRow>}
+            <div className="grid gap-4 md:grid-cols-2">
+              {groups.map((g) => (
+                <section
+                  key={g.id}
+                  aria-labelledby={`form-group-${g.id}`}
+                  className={`min-w-0 rounded-lg border border-border p-4${g.wide ? ' md:col-span-2' : ''}`}
+                >
+                  <div className="mb-3 flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 id={`form-group-${g.id}`} className="m-0 text-sm font-semibold">{g.title}</h3>
+                      {g.description && <p className="m-0 mt-1 text-xs text-muted-foreground">{g.description}</p>}
+                    </div>
+                    {g.aside}
+                  </div>
+                  <FormRow cols={g.wide ? 2 : 1}>{visible.filter((f) => f.group === g.id).map(renderField)}</FormRow>
+                </section>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <FormRow cols={2}>{visible.map(renderField)}</FormRow>
+        )}
       </fieldset>
       {perms.canWrite && (
         <div className="form-actions">
@@ -356,3 +385,87 @@ function HostsInput({ values, onChange }: { values: string[]; onChange: (values:
   useEffect(() => setText(values.join(', ')), [JSON.stringify(values)]);
   return <TextInput value={text} onChange={(event) => setText(event.target.value)} onBlur={() => onChange(text.split(',').map((host) => host.trim()).filter(Boolean))} />;
 }
+
+/** Teste de um tribunal na linha da lista: o desfecho vem no toast (as etapas ficam na página do tribunal). */
+export function CourtTestButton({ slug, acronym }: { slug: string; acronym: string }) {
+  const qc = useQueryClient();
+  const test = useTestAction<TestResult, unknown>(`${API_BASE}/courts/${slug}/test`, {
+    loading: `Testando o ${acronym}…`,
+    outcome: (r) => ({ tone: r.ok ? 'success' : 'error', message: `${acronym}: ${r.message}` }),
+    onDone: () => void qc.invalidateQueries({ queryKey: KEY }),
+  });
+  return <Button variant="outline" size="sm" loading={test.pending} onClick={() => test.run({})}>Testar</Button>;
+}
+
+/** Interruptor de um tribunal na linha da lista (só o dele; o resto da configuração fica na página do tribunal). */
+export function CourtSwitch({ slug, acronym, enabled, disabled = false }: { slug: string; acronym: string; enabled: boolean; disabled?: boolean }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const m = useMutation({
+    mutationFn: (value: boolean) => api.put(`${API_BASE}/courts/${slug}`, { enabled: value }),
+    onSuccess: (_r, value) => {
+      toast.success(`${acronym} ${value ? 'ligado' : 'desligado'}.`);
+      qc.invalidateQueries({ queryKey: KEY });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  return (
+    <Switch
+      checked={m.isPending ? !!m.variables : enabled}
+      disabled={disabled || m.isPending}
+      onChange={(value) => m.mutate(value)}
+      label={<span className="sr-only">Consultar o {acronym}</span>}
+    />
+  );
+}
+
+/** "Só JUS.BR" de um tribunal: sem consulta ao sistema dele (sem login e sem CAPTCHA), direto ao JUS.BR/DJEN. */
+export function JusbrOnlySwitch({ slug, acronym, jusbrOnly }: { slug: string; acronym: string; jusbrOnly: boolean }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const m = useMutation({
+    mutationFn: (value: boolean) => api.put(`${API_BASE}/courts/${slug}`, { jusbrOnly: value }),
+    onSuccess: (_r, value) => {
+      toast.success(`${acronym}: ${value ? 'só pelo JUS.BR' : 'pelo sistema do tribunal'}.`);
+      qc.invalidateQueries({ queryKey: KEY });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  return (
+    <Switch
+      checked={m.isPending ? !!m.variables : jusbrOnly}
+      disabled={m.isPending}
+      onChange={(value) => m.mutate(value)}
+      label={<span className="sr-only">Consultar o {acronym} só pelo JUS.BR</span>}
+    />
+  );
+}
+
+/** Estado em três cores (quadro de situação e página pública): verde, amarelo, vermelho; cinza para desligado ou sem dados. */
+export type BoardState = 'OPERATIONAL' | 'SLOW' | 'DOWN' | 'OFF' | 'UNKNOWN';
+export const BOARD_LABELS: Record<BoardState, string> = {
+  OPERATIONAL: 'Funcionando',
+  SLOW: 'Lentidão',
+  DOWN: 'Fora do ar',
+  OFF: 'Desligado',
+  UNKNOWN: 'Sem verificação',
+};
+const DOT: Record<BoardState, string> = {
+  OPERATIONAL: 'bg-success',
+  SLOW: 'bg-warning',
+  DOWN: 'bg-destructive',
+  OFF: 'bg-muted-foreground/40',
+  UNKNOWN: 'bg-muted-foreground/40',
+};
+export function StateDot({ state, title }: { state: BoardState; title?: string }) {
+  return (
+    <span className="inline-flex items-center gap-2 whitespace-nowrap" title={title}>
+      <span aria-hidden className={`inline-block size-2.5 shrink-0 rounded-full ${DOT[state]}`} />
+      {BOARD_LABELS[state]}
+    </span>
+  );
+}
+
+/** Situação dos conectores (WORKING…) no mesmo ponto colorido do quadro. */
+export const courtState = (status: string): BoardState =>
+  status === 'WORKING' ? 'OPERATIONAL' : status === 'UNSTABLE' ? 'SLOW' : status === 'ERROR' ? 'DOWN' : status === 'DISABLED' ? 'OFF' : 'UNKNOWN';

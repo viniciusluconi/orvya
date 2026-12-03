@@ -9,7 +9,6 @@ import { RealCourtDataProvider } from '../modules/search-api/court-data.provider
 import { DjenPublicationProvider } from '../modules/search-api/djen.provider';
 import { PublicationCaptureService } from '../modules/search-api/publication-capture.service';
 import { SearchApiService } from '../modules/search-api/search-api.service';
-import { PlanLimitsService } from '../modules/tenants/plan-limits.service';
 
 /** Monta os serviços copiados, na ordem que o `SearchApiModule` do original fazia pela injeção de dependência. */
 function compose() {
@@ -19,9 +18,8 @@ function compose() {
   const jobs = new JobsService();
   const audit = new AuditService(prisma);
   const rate = new RateLimitService(redis);
-  const limits = new PlanLimitsService();
   const alerts = new AlertsService();
-  const searchApi = new SearchApiService(prisma, crypto, audit, rate, jobs, limits);
+  const searchApi = new SearchApiService(prisma, crypto, audit, rate, jobs);
   const provider = new RealCourtDataProvider(prisma, searchApi);
   const publications = new DjenPublicationProvider(searchApi, prisma);
   const capture = new PublicationCaptureService(prisma, publications, audit, crypto, alerts, jobs);

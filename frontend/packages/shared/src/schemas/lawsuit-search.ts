@@ -31,7 +31,7 @@ export type LawsuitSearchGroup = (typeof LAWSUIT_SEARCH_GROUPS)[number];
 /**
  * Tipos de busca oferecidos ao escritório. Cada tipo tem uma única identidade, finalidade e regra de
  * monitoramento; os modos persistidos (inclusive os legados) pertencem a exatamente um tipo.
- * - CNJ: rota automática pelo número (Comunica/DJEN, conector do tribunal, JUS.BR e DataJud), em até 40 números.
+ * - CNJ: rota automática pelo número (Comunica/DJEN, conector do tribunal e JUS.BR), em até 40 números.
  * - OAB: processos com publicações da inscrição no DJEN, em todos os tribunais ou nos escolhidos.
  * - SOURCE: somente a fonte escolhida no catálogo (sistema do tribunal e instância, JUS.BR ou STF), sem alternativa.
  */

@@ -74,7 +74,7 @@ class IntegrationsOverviewService
         'google' => ['Login com Google', 'Entrada e cadastro com a conta Google.'],
         'whatsapp' => ['WhatsApp', 'Atendimento pelo WhatsApp da plataforma (Cloud API da Meta).'],
         'odsign' => ['ODSign', 'Aplicativo Orvya no ODSign: o botão Conectar com ODSign dos escritórios e os eventos em tempo real.'],
-        'courts' => ['Buscas judiciais', 'JUS.BR, DataJud, DJEN, lista diária, conectores dos tribunais e CAPTCHA.'],
+        'courts' => ['Buscas judiciais', 'JUS.BR, DJEN, lista diária, conectores dos tribunais e CAPTCHA.'],
         'indices' => ['Índices de cálculo', 'Banco Central, IBGE, IPEA e B3 para os cálculos jurídicos.'],
         'github' => ['GitHub', 'Estado do repositório, commit e envio, por ação explícita de um administrador.'],
         'ads-conversions' => ['Conversões de anúncios', 'Cadastros, ativações e pagamentos enviados pelo servidor ao Google Ads, à Meta e à Microsoft Ads, sem pixel.'],

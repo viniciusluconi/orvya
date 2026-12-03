@@ -31,6 +31,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property \Illuminate\Support\Carbon|null $closedAt
  * @property int|null $rating
  * @property string|null $ratingComment
+ * @property \Illuminate\Support\Carbon|null $snoozedUntil
  * @property \Illuminate\Support\Carbon $createdAt
  * @property \Illuminate\Support\Carbon $updatedAt
  */
@@ -55,6 +56,7 @@ class SupportConversation extends Model
         'ratingRequestedAt' => 'datetime',
         'closedAt' => 'datetime',
         'rating' => 'integer',
+        'snoozedUntil' => 'datetime',
         'createdAt' => 'datetime',
         'updatedAt' => 'datetime',
     ];
@@ -72,5 +74,15 @@ class SupportConversation extends Model
     public function outreach(): HasMany
     {
         return $this->hasMany(SupportOutreach::class, 'conversationId', 'id');
+    }
+
+    public function labels(): HasMany
+    {
+        return $this->hasMany(SupportConversationLabel::class, 'conversationId', 'id');
+    }
+
+    public function notes(): HasMany
+    {
+        return $this->hasMany(SupportNote::class, 'conversationId', 'id');
     }
 }

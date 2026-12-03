@@ -36,7 +36,9 @@ class SupportController extends Controller
         private SupportSettings $settings,
         private SupportRetentionService $retention,
         private SupportChannels $channels,
+        private SupportReportsService $reports,
         private RateLimitService $rate,
+        private SupportOrganizer $organizer,
     ) {}
 
     private static function me(): User
@@ -65,7 +67,9 @@ class SupportController extends Controller
         $whatsapp = $this->channels->has('WHATSAPP') ? $this->channels->get('WHATSAPP') : null;
         $outreach = app(Outreach\OutreachSettings::class);
 
-        return $this->timeline->listing(self::me(), (string) ($q['q'] ?? ''), (int) $q['limit']) + [
+        return $this->timeline->listing(self::me(), (string) ($q['q'] ?? ''), (int) $q['limit'], (string) $q['filter'], isset($q['label']) ? (string) $q['label'] : null) + [
+            'labels' => $this->organizer->labels(),
+            'team' => $this->organizer->team(),
             'quickReplies' => $this->settings->quickReplies(),
             'hours' => $this->settings->hours(),
             // Nova conversa e envio dependem do canal: a tela explica quando o WhatsApp não está pronto.
@@ -225,6 +229,15 @@ class SupportController extends Controller
     }
 
     /** Agenda da Nova conversa: contatos salvos e conversas, usuários com celular (confirmado ou não) e cadastros em andamento. */
+    /** Relatórios do atendimento: novos atendimentos por dia, primeira resposta, resolução, atendentes e notas. */
+    #[RequirePlatform('platform.read')]
+    public function reports()
+    {
+        $q = $this->query(Schemas::reportsQuery());
+
+        return $this->reports->report((int) $q['days'], isset($q['channel']) && $q['channel'] !== '' ? $q['channel'] : null);
+    }
+
     #[RequirePlatform('platform.read')]
     public function contactsList()
     {
@@ -287,6 +300,63 @@ class SupportController extends Controller
         }
 
         return $this->settingsView();
+    }
+
+    // ---------------------------------------------------------------- etiquetas, notas internas e adiar
+
+    #[RequirePlatform('platform.read')]
+    public function labels()
+    {
+        return ['labels' => $this->organizer->labels()];
+    }
+
+    /** Etiquetas da equipe: a lista inteira é salva de uma vez. */
+    #[RequirePlatform('platform.support.reply')]
+    public function saveLabels()
+    {
+        $input = $this->body(Schemas::labels());
+
+        return ['labels' => $this->organizer->saveLabels($input['labels'])];
+    }
+
+    /** Etiquetas da conversa (a lista inteira); devolve a conversa atualizada. */
+    #[RequirePlatform('platform.support.reply')]
+    #[HttpCode(200)]
+    public function conversationLabels(string $id)
+    {
+        $input = $this->body(Schemas::conversationLabels());
+        $c = $this->conversations->find($id);
+        $last = $this->lastSeq($c);
+        $this->organizer->setConversationLabels($c, $input['labelIds']);
+
+        return $this->thread($c->refresh(), null, $last);
+    }
+
+    /** Nota interna (só a equipe vê; quem for @mencionado é avisado). */
+    #[RequirePlatform('platform.support.reply')]
+    #[HttpCode(200)]
+    public function note(string $id)
+    {
+        $this->rate->hit('support:note:'.Ctx::userId(), 60, 60);
+        $input = $this->body(Schemas::note());
+        $c = $this->conversations->find($id);
+        $last = $this->lastSeq($c);
+        $this->organizer->addNote($c, self::me(), $input['text']);
+
+        return $this->thread($c->refresh(), null, $last);
+    }
+
+    /** Adia a conversa até `until` ou reativa (`until` vazio). */
+    #[RequirePlatform('platform.support.reply')]
+    #[HttpCode(200)]
+    public function snooze(string $id)
+    {
+        $input = $this->body(Schemas::snooze());
+        $c = $this->conversations->find($id);
+        $last = $this->lastSeq($c);
+        $this->organizer->snooze($c, $input['until'] ?? null);
+
+        return $this->thread($c->refresh(), null, $last);
     }
 
     private function lastSeq(SupportConversation $c): ?string

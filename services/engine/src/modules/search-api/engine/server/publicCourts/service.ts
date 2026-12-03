@@ -1,7 +1,7 @@
 import type { PublicCourt, PublicLookupKind } from '@prisma/client';
 import { logServerFailure } from '../securityLog';
 import { getCaptchaConfig, twoCaptchaSolver, type CaptchaSolver } from './captcha';
-import { courtConcurrency, getPublicCourtConfig, type PublicCourtConfig } from './config';
+import { courtConcurrency, getPublicCourtConfig, readsWithAccount, type PublicCourtConfig } from './config';
 import { connectorFor, noReaderError, type ConnectorDeps } from './connectors';
 import {
   appealCourtOf,
@@ -10,6 +10,7 @@ import {
   courtHasGrade,
   gradeMovementKey,
   gradeProfiles,
+  isLaborCourt,
   publicRetryAfterAccount,
   publicRouteFromCnj,
   PUBLIC_COURT_DEFS,
@@ -36,8 +37,8 @@ import {
 } from './types';
 import { publicCollectionKey, sharedPublicCollect, SHARED_TIMING } from './shared';
 import { readPublicProcess } from './payload';
-import { isAccountCourt } from './courtAccount';
 import { browserHostsOfProfiles, createBrowserFetch } from './browserFetch';
+import { courtFetch } from './egress';
 import { appealFromMovements, appealHint, mergeAppeal } from './appeal';
 
 /**
@@ -188,7 +189,7 @@ export async function activePublicRoute(digits: string): Promise<PublicRoute | n
   // Portal sem leitor (`noReader`): a busca vai direto ao JUS.BR, mesmo com o conector ligado.
   if (!route || PUBLIC_COURT_DEFS[route.court].noReader) return null;
   const config = await getPublicCourtConfig(route.court);
-  if (!config.enabled) return null;
+  if (!config.enabled || config.jusbrOnly) return null;
   return route.grade === courtGrade(route.court) || config.appellate ? route : null;
 }
 
@@ -232,6 +233,15 @@ async function externalPublicQuery(digits: string, context: PublicQueryContext):
       captcha: 'NONE',
     };
   const config = await courtConfigFor(route.court, context);
+  // Tribunal ligado só pelo JUS.BR (`jusbrOnly`): como o portal sem leitor, nenhuma requisição a ele.
+  if (config.jusbrOnly)
+    return {
+      ok: false,
+      court: route.court,
+      error: new PublicCourtError('NOT_SUPPORTED', `O ${PUBLIC_COURT_DEFS[route.court].acronym} é consultado só pelo JUS.BR.`),
+      eventId: null,
+      captcha: 'NONE',
+    };
   if (context.onlyGrade) {
     // Número do 1º grau: o recurso fica no conector do recurso (o próprio ou o TRF da seção).
     const target = route.grade === 'G1' ? appealCourtOf(route.court) : route.court;
@@ -340,12 +350,13 @@ async function gradeQuery(
   const trace: ConnectorDeps['trace'] = { captcha: 'NONE', httpRequests: 0 };
   // Hosts atrás de firewall que recusa o cliente do Node (TRF3, eproc do TRF6, TJPB, TJRN) saem pelo
   // navegador; com a conta, o host do sistema fica com o `fetch` da sessão autenticada.
-  const account = config.useAccount && isAccountCourt(court);
-  const browser = createBrowserFetch(
-    account ? new Set<string>() : browserHostsOfProfiles(definitions),
-    (url, init) => fetch(url, init),
-  );
+  const account = readsWithAccount(court, config);
+  const browserHosts = account ? new Set<string>() : browserHostsOfProfiles(definitions);
+  const browser = createBrowserFetch(browserHosts, courtFetch);
   const started = Date.now();
+  // Tempo de resposta do tribunal (até os cabeçalhos), para a concorrência adaptativa do limitador.
+  let responseMs = 0;
+  let responses = 0;
   const cpuBefore = process.cpuUsage();
   const rssBefore = process.memoryUsage().rss;
   let complete: boolean | null = null;
@@ -373,7 +384,16 @@ async function gradeQuery(
       fetch: Object.assign(
         async (url: URL, init: RequestInit) => {
           trace.httpRequests = (trace.httpRequests ?? 0) + 1;
-          return context.fetch ? context.fetch(url, init) : browser.fetch(url, init);
+          const requestStarted = Date.now();
+          try {
+            return await (context.fetch ? context.fetch(url, init) : browser.fetch(url, init));
+          } finally {
+            // O navegador do tribunal (TRF3, TJPB…) é lento por natureza: fica fora da média.
+            if (!browserHosts.has(url.hostname)) {
+              responseMs += Date.now() - requestStarted;
+              responses++;
+            }
+          }
         },
         context.fetch ? {} : { timeoutMs: browser.fetch.timeoutMs },
       ),
@@ -512,6 +532,7 @@ async function gradeQuery(
       failure && failure.code !== 'NOT_FOUND'
         ? { ok: false, code: failure.code, retryAfterMs: failure.retryAfterMs }
         : { ok: true },
+      responses ? responseMs / responses : null,
     );
   }
 }
@@ -550,10 +571,17 @@ export async function queryPublicCourt(
   // leitura sai `shareable: false` (`gradeQuery`, combinado acima) e o `sharedPublicCollect` o
   // entrega só a quem coletou, sem gravar. Assim o cache nunca recebe dado autenticado, e o 1º
   // grau sem recurso continua compartilhado.
-  if (isAccountCourt(court) && config.useAccount && !context.publicOnly) {
-    // 1º: a conta da plataforma no tribunal.
-    const authenticated = { ...(await externalPublicQuery(digits, context)), collectedAt: new Date(), shareable: false };
+  if (readsWithAccount(court, config) && !context.publicOnly) {
+    // 1º: a conta da plataforma no tribunal, sem 2Captcha: o CAPTCHA pago só entra no 2º passo,
+    // quando a conta não concluiu (perfil público do mesmo laço inclusive).
+    const authenticated = {
+      ...(await externalPublicQuery(digits, { ...context, solver: context.solver === undefined ? null : context.solver })),
+      collectedAt: new Date(),
+      shareable: false,
+    };
     if (authenticated.ok || !publicRetryAfterAccount(court, authenticated.error)) return authenticated;
+    // TRTs sem o CAPTCHA como reserva: a consulta pública pararia no desafio; vai direto ao JUS.BR.
+    if (isLaborCourt(court) && !config.captchaAuto) return authenticated;
     // 2º: a consulta pública do mesmo tribunal, com o 2Captcha. Só se ela também falhar quem chama
     // passa ao JUS.BR (3º). Fora dele: o tribunal que só a conta lê e o processo em segredo de justiça.
     return queryPublicCourt(digits, { ...context, publicOnly: true });

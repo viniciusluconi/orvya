@@ -2,7 +2,7 @@
  * Juízo dos processos num formato único, em todos os lugares: "3º Juizado Especial Cível de Cascavel/PR", "5ª Vara Cível
  * de Cascavel/PR", "Juizado Especial Cível de São Miguel do Iguaçu/PR", "1ª Vara Federal de Cascavel/PR".
  *
- * - Lê os nomes das buscas (Comunica/DJEN, DataJud, JUS.BR e conectores dos tribunais), do cadastro e das importações:
+ * - Lê os nomes das buscas (Comunica/DJEN, JUS.BR e conectores dos tribunais), do cadastro e das importações:
  *   "Juízo da 1º Juizado Especial Cível, Criminal e da Fazenda Pública de Cascavel", "02ª VARA DO TRABALHO DE CASCAVEL",
  *   "Medianeira - Vara Cível, da Fazenda Pública, ...", "Foro de Marília - 3ª Vara Cível", "Juízo Substituto da 1ª VF de
  *   Umuarama", "Vara do Jec - Passo Fundo/RS", "Terceira Vara Cível da Comarca de Joinville" e as siglas da importação

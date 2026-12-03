@@ -34,7 +34,6 @@ class SearchApiJobs
     public function __construct(
         private EngineClient $engine,
         private AlertsService $alerts,
-        private SearchApiService $searchApi,
         private PlanLimitsService $limits,
         private SettingsService $settings,
         private TenantLifecycleService $lifecycle,
@@ -149,13 +148,12 @@ class SearchApiJobs
         PublicationSearch::admin()->whereIn('id', $ids)->update(['lastError' => self::CAPTURE_FAILURE, 'lastErrorAt' => Carbon::now()]);
     }
 
-    /** Mesmas guardas de `enrichDatajud` antes de reconciliar as cotas, que o serviço Node não faz. */
-    public function enrichDatajud(): mixed
+    /**
+     * Reconcilia as cotas de monitoramento dos escritórios ativos com a busca liberada, a cada 8 h. Antes
+     * (até 03/12/2026) rodava antes do enriquecimento pelo DataJud, removido por não trazer resultado.
+     */
+    public function reconcileMonitoringQuotas(): mixed
     {
-        $source = $this->searchApi->source('DATAJUD');
-        if (! ($source->enabled ?? false) || ! ($source->configured ?? false)) {
-            return ['enriched' => 0];
-        }
         $offices = ProcessMonitoring::admin()->where('requested', true)->distinct()->pluck('tenantId')->all();
         $active = Tenant::admin()->whereIn('id', $offices)->whereIn('status', ['ACTIVE', 'TRIAL'])->whereNull('deletedAt')->pluck('id')->all();
         foreach ($active as $tenantId) {
@@ -164,6 +162,6 @@ class SearchApiJobs
             }
         }
 
-        return $this->run('searchApi.datajud.enrich');
+        return ['offices' => count($active)];
     }
 }

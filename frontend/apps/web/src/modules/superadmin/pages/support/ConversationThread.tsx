@@ -8,10 +8,11 @@ import { useSaPerms } from '../../ui';
 import { Composer, type ComposerHandle } from './Composer';
 import { MessageButtons, TEMPLATE_MEDIA } from './MessageButtons';
 import { MessageMedia } from './MessageMedia';
-import { avatarName, chatDay, chatTime, firstName, modeBadge, sameDay, type OutItem, type QuickReply, type SupportItem, type SupportThread } from './types';
+import { avatarName, chatDay, chatTime, firstName, modeBadge, sameDay, type OutItem, type QuickReply, type SupportItem, type SupportLabel, type SupportTeamMember, type SupportThread } from './types';
+import { ComposerModeToggle, ConversationLabels, NoteBubble, NoteComposer, SnoozeButton, SnoozedBanner } from './Organize';
 import { WaText } from './wa';
 
-export type ThreadBusy = 'send' | 'media' | 'contact' | 'take' | 'release' | 'close' | null;
+export type ThreadBusy = 'send' | 'media' | 'contact' | 'take' | 'release' | 'close' | 'labels' | 'note' | 'snooze' | null;
 
 interface ThreadProps {
   thread: SupportThread;
@@ -19,6 +20,14 @@ interface ThreadProps {
   busy: ThreadBusy;
   loadingOlder: boolean;
   replies: QuickReply[];
+  /** Etiquetas da equipe e quem pode ser @mencionado nas notas. */
+  labels: SupportLabel[];
+  team: SupportTeamMember[];
+  onLabels: (labelIds: string[]) => Promise<boolean>;
+  onNote: (text: string) => Promise<boolean>;
+  /** Adia até a hora (ISO) ou reativa (null). */
+  onSnooze: (until: string | null) => void;
+  onManageLabels: () => void;
   onBack: () => void;
   onOlder: () => void;
   onSend: (text: string) => Promise<boolean>;
@@ -56,6 +65,9 @@ export function ConversationThread(props: ThreadProps) {
   const [dragging, setDragging] = useState(false);
   const [editing, setEditing] = useState(false);
   const [contactName, setContactName] = useState('');
+  // Modo do editor: resposta à pessoa ou nota interna (só a equipe vê). Volta para a resposta ao trocar de conversa.
+  const [noteMode, setNoteMode] = useState(false);
+  useEffect(() => setNoteMode(false), [c.id]);
 
   // Rola para o fim quando chega mensagem nova (se já estava perto do fim) e ao abrir outra conversa.
   const lastKey = items.at(-1)?.key;
@@ -157,6 +169,7 @@ export function ConversationThread(props: ThreadProps) {
         </div>
         {c.rating && <span className="inline-flex items-center gap-0.5 text-sm" title="Nota do último atendimento"><Icon name="star" size="xs" className="text-priority-gold" aria-hidden />{c.rating}</span>}
         {c.closed && c.hasInbound ? <Badge>Atendimento encerrado</Badge> : <Badge tone={badge.tone}>{badge.label}</Badge>}
+        {canReply && c.hasInbound && !c.snoozedUntil && <SnoozeButton busy={busy === 'snooze'} onSnooze={props.onSnooze} />}
         {canReply && (c.mode === 'AI'
           ? <Button size="sm" loading={busy === 'take'} onClick={props.onTake}>Assumir conversa</Button>
           : <Button size="sm" variant="outline" loading={busy === 'release'} onClick={props.onRelease}>Devolver</Button>)}
@@ -181,6 +194,9 @@ export function ConversationThread(props: ThreadProps) {
         {windowText && <span className="inline-flex items-start gap-1"><Icon name="clock" size="xs" aria-hidden /><span>{windowText}</span></span>}
       </div>
 
+      <ConversationLabels all={props.labels} selected={c.labels ?? []} canEdit={canReply} busy={busy === 'labels'} onChange={(ids) => void props.onLabels(ids)} onManage={props.onManageLabels} />
+      {c.snoozedUntil && <SnoozedBanner until={c.snoozedUntil} canEdit={canReply} onWake={() => props.onSnooze(null)} />}
+
       {c.mode === 'HUMAN' && !c.assignee && c.handoffReason && <Banner tone="warning" title="Aguardando a equipe" className="mx-4 mt-3">{c.handoffReason}</Banner>}
 
       <div
@@ -197,8 +213,11 @@ export function ConversationThread(props: ThreadProps) {
       </div>
 
       <footer className="bg-chat-wallpaper px-3 pt-1 pb-3 sm:px-4">
+        {canReply && <ComposerModeToggle note={noteMode} onChange={setNoteMode} />}
         {!canReply
           ? <p className="m-0 rounded-md bg-card px-4 py-3 text-sm text-muted-foreground shadow-sm">Somente leitura: o seu acesso não responde no Atendimento.</p>
+          : noteMode
+            ? <NoteComposer team={props.team} busy={busy === 'note'} onNote={props.onNote} />
           : !blocked
             ? <Composer ref={composer} conversationId={c.id} busy={busy === 'send' || busy === 'media' ? busy : null} replies={replies} media={c.capabilities.media} templates={c.capabilities.templates} maxText={c.capabilities.maxText} firstName={firstName(c.title)}
                 onSend={props.onSend} onMedia={props.onMedia} onTemplate={props.onTemplate} onReplies={props.onReplies} onTyping={props.onTyping} />
@@ -228,13 +247,15 @@ export function ConversationThread(props: ThreadProps) {
   );
 }
 
-/** Mensagem ou evento da linha do tempo, com o separador do dia. */
+/** Mensagem, evento ou nota interna da linha do tempo, com o separador do dia. */
 function Item({ item: it, newDay, starts }: { item: SupportItem; newDay: boolean; starts: boolean }) {
   const pill = 'rounded-md bg-chat-incoming px-3 py-[5px] text-xs leading-4 text-muted-foreground shadow-sm';
   return (
     <>
       {newDay && <div className="flex justify-center pt-3 pb-1"><span className={pill}>{chatDay(it.at)}</span></div>}
-      {it.kind === 'event'
+      {it.kind === 'note'
+        ? <NoteBubble item={it} newDay={newDay} starts={starts} />
+        : it.kind === 'event'
         ? <p className={cn('m-0 flex justify-center', newDay ? 'mt-1.5' : 'mt-3')}><span className={cn(pill, 'max-w-xl text-center')}>{it.text} · {chatTime(it.at)}</span></p>
         : (
           <div className={cn('flex', it.kind === 'out' ? 'justify-end' : 'justify-start', newDay ? 'mt-1.5' : starts ? 'mt-3' : 'mt-1')}>

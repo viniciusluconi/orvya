@@ -2,10 +2,15 @@
 
 use App\Modules\SearchApi\SearchApiController as C;
 use App\Modules\SearchApi\SearchCatalogController;
+use App\Modules\SearchApi\StatusController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('superadmin/api-buscas/availability', [C::class, 'availability']);
 Route::get('superadmin/api-buscas', [C::class, 'overview']);
+Route::get('superadmin/api-buscas/board', [C::class, 'board']);
+Route::get('superadmin/api-buscas/egress', [C::class, 'egress']);
+Route::get('public/status', [StatusController::class, 'status']);
+Route::get('public/coverage', [StatusController::class, 'coverage']);
 Route::get('superadmin/api-buscas/jobs/{id}', [C::class, 'jobStatus']);
 Route::get('superadmin/api-buscas/coverage', [C::class, 'coverage']);
 Route::get('superadmin/api-buscas/credentials', [C::class, 'credentials']);
@@ -14,6 +19,8 @@ Route::get('superadmin/api-buscas/captcha/solves', [C::class, 'solves']);
 Route::put('superadmin/api-buscas/captcha', [C::class, 'saveCaptcha']);
 Route::post('superadmin/api-buscas/captcha/test', [C::class, 'testCaptcha']);
 Route::delete('superadmin/api-buscas/captcha', [C::class, 'clearCaptcha']);
+Route::get('superadmin/api-buscas/trts', [C::class, 'trts']);
+Route::put('superadmin/api-buscas/trts', [C::class, 'saveTrts']);
 Route::get('superadmin/api-buscas/courts/{slug}', [C::class, 'detail']);
 Route::get('superadmin/api-buscas/courts/{slug}/events', [C::class, 'events']);
 Route::put('superadmin/api-buscas/courts/{slug}', [C::class, 'saveCourt']);

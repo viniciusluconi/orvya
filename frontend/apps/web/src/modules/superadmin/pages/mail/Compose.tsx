@@ -6,14 +6,66 @@ import { dateTime } from '@/lib/format';
 import { addrList, escapeHtml, fileToBase64, MAIL_KEY, parseAddresses, useLibrary, who, type Message } from './mailShared';
 
 export type ComposeMode = 'new' | 'reply' | 'replyAll' | 'forward';
-export interface ComposeSeed { mode: ComposeMode; source?: Message; to?: string }
+export interface ComposeSeed {
+  mode: ComposeMode;
+  source?: Message;
+  to?: string;
+  /** Rascunho vindo da caixa de resposta da leitura, ao abrir a janela inteira. */
+  draft?: { to: string; cc: string; bcc: string; html: string; files: File[] };
+}
 
 const MAX_TOTAL = 20 * 1024 * 1024;
-const prefix = (subject: string | null, p: 'Re' | 'Enc') => {
+export const prefix = (subject: string | null, p: 'Re' | 'Enc') => {
   const s = (subject ?? '').trim();
   return new RegExp(`^${p === 'Re' ? '(re|res)' : '(enc|fwd?)'}\\s*:`, 'i').test(s) ? s : `${p}: ${s}`;
 };
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? '';
+
+/** Citação da mensagem respondida, no fim do e-mail. */
+export function quoteOf(src: Message): string {
+  const body = src.html.trim() ? src.html : `<p>${escapeHtml(src.text).replace(/\n/g, '<br>')}</p>`;
+  return `<p style="margin:24px 0 8px;color:#747474">Em ${escapeHtml(dateTime(src.date))}, ${escapeHtml(who(src.from))} &lt;${escapeHtml(src.from?.address ?? '')}&gt; escreveu:</p><blockquote style="margin:0;padding:0 0 0 12px;border-left:3px solid #d9d9d9;color:#555">${body}</blockquote>`; // lint-allow-hex: HTML do e-mail, sem as variáveis do app
+}
+
+/**
+ * Para quem vai a resposta: numa mensagem que a própria caixa enviou (pasta Enviados ou remetente igual à caixa), quem
+ * a recebeu; nas demais, o "responder para" ou o remetente.
+ */
+export function replyTargetOf(src: Message, address: string | null): string {
+  const own = src.folder === 'INBOX.Sent' || (!!address && src.from?.address.toLowerCase() === address.toLowerCase());
+  return own ? src.to.map((a) => a.address).join(', ') : src.replyTo[0]?.address ?? src.from?.address ?? '';
+}
+
+/** Destinatários de "Responder a todos": quem estava em Para e Cc, menos a própria caixa e o remetente. */
+export const replyAllCcOf = (src: Message, address: string | null) => {
+  const own = src.folder === 'INBOX.Sent' || (!!address && src.from?.address.toLowerCase() === address.toLowerCase());
+  // Na mensagem enviada pela caixa, quem estava em Para já vai em Para; em cópia ficam só os do Cc.
+  return (own ? src.cc : [...src.to, ...src.cc]).map((a) => a.address).filter((a) => a.toLowerCase() !== (address ?? '').toLowerCase() && a !== src.from?.address);
+};
+
+/**
+ * Envio pela caixa conectada, usado pela janela de escrever e pela caixa de resposta da leitura: confere os endereços e o
+ * {{nome}} dos modelos, junta assinatura e citação (na resposta) e manda os anexos em base64.
+ */
+export async function sendMail({ mode, source, to, cc, bcc, subject, html, files, signatureHtml }: {
+  mode: ComposeMode; source?: Message; to: string; cc: string; bcc: string; subject: string; html: string; files: File[]; signatureHtml: string | null;
+}) {
+  const toList = parseAddresses(to);
+  const ccList = parseAddresses(cc);
+  const bccList = parseAddresses(bcc);
+  const invalid = [...toList.invalid, ...ccList.invalid, ...bccList.invalid];
+  if (invalid.length) throw new Error(`Endereço inválido: ${invalid.join(', ')}`);
+  if (!toList.valid.length && !ccList.valid.length && !bccList.valid.length) throw new Error('Informe ao menos um destinatário.');
+  if (/\{\{\s*nome\s*\}\}/i.test(html + subject)) throw new Error('Troque o {{nome}} do modelo pelo nome de quem vai receber.');
+  const attachments = await Promise.all(files.map(async (f) => ({ filename: f.name, contentType: f.type || 'application/octet-stream', content: await fileToBase64(f) })));
+  const quote = source && mode !== 'forward' && mode !== 'new' ? quoteOf(source) : '';
+  const body = `${html || '<p></p>'}${signatureHtml ? `<div style="margin-top:20px">${signatureHtml}</div>` : ''}${quote}`;
+  return api.post('/superadmin/email/mailbox/send', {
+    to: toList.valid, cc: ccList.valid, bcc: bccList.valid, subject, html: body, attachments,
+    replyTo: (mode === 'reply' || mode === 'replyAll') && source ? { uid: source.uid, folder: source.folder } : undefined,
+    forwardOf: mode === 'forward' && source ? { uid: source.uid, folder: source.folder } : undefined,
+  });
+}
 
 /**
  * Escrever, responder, responder a todos e encaminhar, pela caixa conectada. A assinatura escolhida e a citação da
@@ -26,14 +78,14 @@ export function Compose({ seed, address, onClose }: { seed: ComposeSeed; address
   const qc = useQueryClient();
   const library = useLibrary();
   const src = seed.source;
-  const replyAllCc = src ? [...src.to, ...src.cc].map((a) => a.address).filter((a) => a.toLowerCase() !== (address ?? '').toLowerCase() && a !== src.from?.address) : [];
-  const [to, setTo] = useState(() => (seed.mode === 'reply' || seed.mode === 'replyAll' ? (src?.replyTo[0]?.address ?? src?.from?.address ?? '') : seed.to ?? ''));
-  const [cc, setCc] = useState(() => (seed.mode === 'replyAll' ? replyAllCc.join(', ') : ''));
-  const [bcc, setBcc] = useState('');
-  const [showCc, setShowCc] = useState(seed.mode === 'replyAll' && replyAllCc.length > 0);
+  const replyAllCc = src ? replyAllCcOf(src, address) : [];
+  const [to, setTo] = useState(() => seed.draft?.to ?? (seed.mode === 'reply' || seed.mode === 'replyAll' ? (src ? replyTargetOf(src, address) : '') : seed.to ?? ''));
+  const [cc, setCc] = useState(() => seed.draft?.cc ?? (seed.mode === 'replyAll' ? replyAllCc.join(', ') : ''));
+  const [bcc, setBcc] = useState(seed.draft?.bcc ?? '');
+  const [showCc, setShowCc] = useState(!!seed.draft?.cc || !!seed.draft?.bcc || (seed.mode === 'replyAll' && replyAllCc.length > 0));
   const [subject, setSubject] = useState(() => (src ? prefix(src.subject, seed.mode === 'forward' ? 'Enc' : 'Re') : ''));
-  const [html, setHtml] = useState('');
-  const [files, setFiles] = useState<File[]>([]);
+  const [html, setHtml] = useState(seed.draft?.html ?? '');
+  const [files, setFiles] = useState<File[]>(seed.draft?.files ?? []);
   const [signatureId, setSignatureId] = useState<string | null>(null);
   const [showQuote, setShowQuote] = useState(false);
   const signatures = library.data?.signatures ?? [];
@@ -41,11 +93,7 @@ export function Compose({ seed, address, onClose }: { seed: ComposeSeed; address
   const signature = signatures.find((s) => s.id === sigId) ?? null;
   const recipientName = seed.mode === 'reply' || seed.mode === 'replyAll' ? firstName(src?.from?.name ?? '') : '';
 
-  const quote = useMemo(() => {
-    if (!src || seed.mode === 'forward') return '';
-    const body = src.html.trim() ? src.html : `<p>${escapeHtml(src.text).replace(/\n/g, '<br>')}</p>`;
-    return `<p style="margin:24px 0 8px;color:#747474">Em ${escapeHtml(dateTime(src.date))}, ${escapeHtml(who(src.from))} &lt;${escapeHtml(src.from?.address ?? '')}&gt; escreveu:</p><blockquote style="margin:0;padding:0 0 0 12px;border-left:3px solid #d9d9d9;color:#555">${body}</blockquote>`; // lint-allow-hex: HTML do e-mail, sem as variáveis do app
-  }, [src, seed.mode]);
+  const quote = useMemo(() => (src && seed.mode !== 'forward' ? quoteOf(src) : ''), [src, seed.mode]);
 
   const applyTemplate = (id: string) => {
     const t = library.data?.templates.find((x) => x.id === id);
@@ -57,20 +105,7 @@ export function Compose({ seed, address, onClose }: { seed: ComposeSeed; address
 
   const send = useMutation({
     mutationFn: async () => {
-      const toList = parseAddresses(to);
-      const ccList = parseAddresses(cc);
-      const bccList = parseAddresses(bcc);
-      const invalid = [...toList.invalid, ...ccList.invalid, ...bccList.invalid];
-      if (invalid.length) throw new Error(`Endereço inválido: ${invalid.join(', ')}`);
-      if (!toList.valid.length && !ccList.valid.length && !bccList.valid.length) throw new Error('Informe ao menos um destinatário.');
-      if (/\{\{\s*nome\s*\}\}/i.test(html + subject)) throw new Error('Troque o {{nome}} do modelo pelo nome de quem vai receber.');
-      const attachments = await Promise.all(files.map(async (f) => ({ filename: f.name, contentType: f.type || 'application/octet-stream', content: await fileToBase64(f) })));
-      const body = `${html || '<p></p>'}${signature?.html ? `<div style="margin-top:20px">${signature.html}</div>` : ''}${quote}`;
-      return api.post('/superadmin/email/mailbox/send', {
-        to: toList.valid, cc: ccList.valid, bcc: bccList.valid, subject, html: body, attachments,
-        replyTo: (seed.mode === 'reply' || seed.mode === 'replyAll') && src ? { uid: src.uid, folder: src.folder } : undefined,
-        forwardOf: seed.mode === 'forward' && src ? { uid: src.uid, folder: src.folder } : undefined,
-      });
+      return sendMail({ mode: seed.mode, source: src, to, cc, bcc, subject, html, files, signatureHtml: signature?.html ?? null });
     },
     onMutate: () => toast.loading('Enviando…'),
     onSuccess: (_r, _v, id) => { toast.success('E-mail enviado.', { id }); void qc.invalidateQueries({ queryKey: MAIL_KEY }); onClose(); },

@@ -34,7 +34,6 @@ const WINDOW_MS = 60_000;
 const BASE_INTERVAL_MS: Record<CnjService, number> = {
   DJEN: SEARCH_POLICY.intervalMs,
   JUSBR: JUSBR_TIMING.intervalMs,
-  DATAJUD: SEARCH_POLICY.intervalMs,
 };
 /** Maior intervalo do DJEN depois de 429 seguidos (abaixo da espera de 60 s das rotinas). */
 const DJEN_PENALTY_MAX_MS = 30_000;
@@ -64,7 +63,6 @@ const MAX_ATTEMPTS = 3;
 const MAX_IN_FLIGHT: Record<CnjService, number> = {
   DJEN: SEARCH_POLICY.concurrency,
   JUSBR: SEARCH_POLICY.concurrency,
-  DATAJUD: SEARCH_POLICY.concurrency,
 };
 type Lease = {
   id: string;
@@ -147,7 +145,13 @@ function paceOf(service: CnjService, pace: JusbrPace | undefined): JusbrPace {
   if (service !== 'JUSBR') return { adaptive: false, lanes: MAX_IN_FLIGHT[service] };
   return {
     adaptive: pace?.adaptive ?? false,
-    lanes: Math.max(1, Math.min(JUSBR_TIMING.maxSessionLanes, Math.floor(pace?.lanes ?? JUSBR_TIMING.maxSessionLanes))),
+    lanes: Math.max(
+      1,
+      Math.min(
+        JUSBR_TIMING.maxSessionLanes * JUSBR_TIMING.maxConnections,
+        Math.floor(pace?.lanes ?? JUSBR_TIMING.maxSessionLanes),
+      ),
+    ),
   };
 }
 
@@ -518,7 +522,6 @@ type Outcome = 'OK' | 'NEUTRAL' | 'FAILURE';
 const SERVICE_NAMES: Record<CnjService, string> = {
   DJEN: 'DJEN',
   JUSBR: 'JUS.BR',
-  DATAJUD: 'DataJud',
 };
 export function circuitMessage(service: CnjService, until: Date): string {
   return `O ${SERVICE_NAMES[service]} falhou ${service === 'JUSBR' ? JUSBR_TIMING.circuitFailures : CIRCUIT_FAILURES} vezes seguidas. Novas consultas a partir das ${formatInTimeZone(until, APP_TIMEZONE, 'HH:mm:ss')}.`;

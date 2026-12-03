@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Badge, EmptyState, Icon, PageHeader, Skeleton, type MenuItem } from '@orvya/ui';
+import { Badge, EmptyState, PageHeader, Skeleton, type MenuItem } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
-import { BanknoteIcon, CalculatorIcon, ChartColumnIcon, CloudIcon, GavelIcon, GithubIcon, KeyRoundIcon, LandmarkIcon, MailIcon, MessagesSquareIcon, WalletIcon } from './icons';
+import { ChartColumnIcon, GithubIcon, LandmarkIcon } from './icons';
+import { OdsignSymbol } from '@/modules/odsign/OdsignSymbol';
 import { api } from '@/lib/api';
 import { relative } from '@/lib/format';
 import { ErrorCard, useSaPerms } from '../../ui';
@@ -11,18 +12,33 @@ import { integrationPath } from '../../paths';
 import { useConnectionTest, useIntegrationToggle } from './shared';
 import { STATE_TONE, type IntegrationKey, type IntegrationSummary } from './types';
 
+/** Logo oficial da marca no quadro do cartão (arquivos em public/brand/integrations, baixados dos sites das marcas). */
+const Logo = ({ src }: { src: string }) => <img src={src} alt="" className="size-5 rounded-[4px] object-contain" />;
+/** Dois logos sobrepostos no quadro (ex.: Asaas e Efí nas cobranças dos escritórios). */
+const LogoPair = ({ first, second }: { first: string; second: string }) => (
+  <span className="relative block size-full">
+    <img src={first} alt="" className="absolute top-1 left-1 size-[17px] rounded-[4px] bg-white object-contain ring-2 ring-white" />
+    <img src={second} alt="" className="absolute right-1 bottom-1 size-[17px] rounded-[4px] bg-white object-contain ring-2 ring-white" />
+  </span>
+);
+const BRAND = '/brand/integrations';
+
+/**
+ * Ícone de cada integração: o logo oficial quando a marca tem um (como os cartões de configuração do Chatwoot) e, sem
+ * logo oficial disponível (Fábrica de Cálculos/TRF3, conversões de anúncios), o ícone da função.
+ */
 const INTEGRATION_ICON: Record<IntegrationKey, ReactNode> = {
-  asaas: <BanknoteIcon />,
-  'office-charges': <WalletIcon />,
-  smtp: <MailIcon />,
-  storage: <CloudIcon />,
-  google: <KeyRoundIcon />,
-  whatsapp: <MessagesSquareIcon />,
-  odsign: <Icon name="file-signature" className="size-5" />,
+  asaas: <Logo src={`${BRAND}/asaas.ico`} />,
+  'office-charges': <LogoPair first={`${BRAND}/asaas.ico`} second={`${BRAND}/efi.png`} />,
+  smtp: <Logo src={`${BRAND}/hostinger.svg`} />,
+  storage: <Logo src={`${BRAND}/amazon-s3.svg`} />,
+  google: <Logo src="/google.svg" />,
+  whatsapp: <Logo src="/whatsapp.svg" />,
+  odsign: <OdsignSymbol className="size-5" />,
   'ads-conversions': <ChartColumnIcon />,
   'fabrica-calculos': <LandmarkIcon />,
-  courts: <GavelIcon />,
-  indices: <CalculatorIcon />,
+  courts: <Logo src={`${BRAND}/jusbr.ico`} />,
+  indices: <Logo src={`${BRAND}/bcb.ico`} />,
   github: <GithubIcon />,
 };
 

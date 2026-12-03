@@ -129,11 +129,10 @@ export type LookupParty = {
 /**
  * Fonte da linha: o JUS.BR (`PDPJ`, padrão das linhas sem este campo), a consulta pública de um
  * tribunal (`TJPR`, `TJSC`, `TJRS`, `TJSP`), com o sistema ("eproc", "e-SAJ"), ou as comunicações
- * do DJEN (`DJEN`: resumo das publicações, partes pelos destinatários, sem CPF/CNPJ) ou a capa do
- * DataJud (`DATAJUD`: códigos da TPU, sem partes; só no servidor, no enriquecimento).
+ * do DJEN (`DJEN`: resumo das publicações, partes pelos destinatários, sem CPF/CNPJ).
  */
 export type LookupSource = {
-  connector: 'PDPJ' | 'DJEN' | 'DATAJUD' | PublicCourt;
+  connector: 'PDPJ' | 'DJEN' | PublicCourt;
   system: string | null;
   collectedAt: string;
   movementsComplete?: boolean;

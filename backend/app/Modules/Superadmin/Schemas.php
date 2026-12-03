@@ -221,6 +221,11 @@ final class Schemas
         return Z::object(['delivery' => Z::enum(['EMAIL', 'LINK'])->default('EMAIL')]);
     }
 
+    public static function deviceTest(): Schema
+    {
+        return Z::object(['deviceId' => Z::string()->max(40)->optional()->nullable()]);
+    }
+
     public static function revokeSessions(): Schema
     {
         return Z::object(['sessionId' => Z::string()->optional()->nullable()]);

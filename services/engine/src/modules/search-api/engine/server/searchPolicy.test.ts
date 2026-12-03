@@ -79,7 +79,7 @@ it('permite quatro consultas públicas, espaça os inícios em 3 s e espera uma 
   expect(row.inFlight).toHaveLength(4);
 });
 
-describe.each(['DJEN', 'DATAJUD', 'JUSBR'] as const)('%s', (service) => {
+describe.each(['DJEN', 'JUSBR'] as const)('%s', (service) => {
   it('mantém quatro requisições em andamento e segura a quinta até liberar uma vaga', async () => {
     row.service = service;
     const finish: (() => void)[] = [];

@@ -5,11 +5,11 @@ export function mask(_field: string, value?: string) {
   return value ? `••••${value.slice(-4)}` : null;
 }
 export function integrationStatus(
-  kind: 'DATAJUD' | 'JUSBR',
+  kind: 'JUSBR',
   state: IntegrationState,
   heartbeat: ServiceHeartbeat | null | undefined,
 ): 'NOT_CONFIGURED' | 'OFF' | 'PROBLEM' | 'WORKING' | 'UNVERIFIED' {
-  if (kind === 'DATAJUD' ? !state.secrets.apiKey : !readJusbrConfig(state).account) return 'NOT_CONFIGURED';
+  if (!readJusbrConfig(state).account) return 'NOT_CONFIGURED';
   if (!state.enabled) return 'OFF';
   const time = (ok: boolean) =>
     Math.max(

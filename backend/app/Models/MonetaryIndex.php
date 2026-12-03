@@ -58,6 +58,16 @@ class MonetaryIndex extends Model
         return $this->hasMany(MonetaryIndexDependency::class, 'indexCode', 'code');
     }
 
+    public function dependents(): HasMany
+    {
+        return $this->hasMany(MonetaryIndexDependency::class, 'dependsOn', 'code');
+    }
+
+    public function syncJobs(): HasMany
+    {
+        return $this->hasMany(IndexSyncJob::class, 'indexCode', 'code');
+    }
+
     public function calculations(): HasMany
     {
         return $this->hasMany(DebtCalculation::class, 'indexCode', 'code');

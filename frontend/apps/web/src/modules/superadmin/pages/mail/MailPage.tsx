@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Avatar, Badge, Button, Checkbox, EmptyState, Icon, IconButton, PageHeader, Pagination, Skeleton, useConfirm, useToast, type IconName } from '@orvya/ui';
+import { Avatar, Badge, Button, Checkbox, EmptyState, Icon, IconButton, Pagination, Skeleton, useConfirm, useToast, type IconName } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { api, errorMessage } from '@/lib/api';
 import { bytes, dateTime } from '@/lib/format';
@@ -9,6 +9,7 @@ import { ErrorCard, useSaPerms } from '../../ui';
 import { integrationPath, supportPath } from '../../paths';
 import { Compose, type ComposeSeed } from './Compose';
 import { LibraryManager } from './LibraryManager';
+import { ReplyBox } from './ReplyBox';
 import { addrList, KIND, listDate, MAIL_KEY, useMailAction, who, type MailAction, type MailboxPage, type Message } from './mailShared';
 
 const FOLDER_ICON: Record<string, IconName> = { INBOX: 'inbox', 'INBOX.Sent': 'paper-plane', 'INBOX.Junk': 'ban', 'INBOX.Trash': 'trash-alt', 'INBOX.Drafts': 'file-edit' };
@@ -27,27 +28,29 @@ export default function MailPage() {
   const [library, setLibrary] = useState(false);
   const address = overview.data?.api.address ?? null;
   return (
-    <>
-      <PageHeader
-        title="E-mail"
-        subtitle={address ? `Caixa ${address}, com os aliases suporte@, contato@ e orvya@.` : 'Caixa de e-mail da plataforma.'}
-        actions={<>
-          <Button variant="outline" onClick={() => setLibrary(true)}><Icon name="signature" size="sm" aria-hidden />Assinaturas e modelos</Button>
-          <Button variant="outline" asChild><Link to={integrationPath('smtp')}>Configurações</Link></Button>
-        </>}
-      />
-      {overview.isError ? <ErrorCard error={overview.error} onRetry={overview.refetch} />
-        : !overview.data ? <Skeleton height={400} />
+    // Tela inteira, como a caixa de conversas do app do Chatwoot: barra de 48 px com o título e as ações e, abaixo, pastas,
+    // lista e leitura ocupando o resto da altura.
+    <div data-full-bleed className="flex h-[calc(100dvh-var(--shell-header-h))] min-h-[560px] flex-col">
+      <header data-slot="page-header" className="mb-0! flex min-h-12 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-0 border-b border-solid border-border bg-card px-4 py-1.5">
+        <div className="min-w-0 flex-1">
+          <h1 className="m-0 text-sm! leading-5! font-medium">E-mail</h1>
+          <p className="m-0 truncate text-xs text-muted-foreground">{address ? `Caixa ${address}, com os aliases suporte@, contato@ e orvya@.` : 'Caixa de e-mail da plataforma.'}</p>
+        </div>
+        <Button variant="outline" size="sm" onClick={() => setLibrary(true)}><Icon name="signature" size="sm" aria-hidden />Assinaturas e modelos</Button>
+        <Button variant="outline" size="sm" asChild><Link to={integrationPath('smtp')}>Configurações</Link></Button>
+      </header>
+      {overview.isError ? <div className="p-4"><ErrorCard error={overview.error} onRetry={overview.refetch} /></div>
+        : !overview.data ? <div className="p-4"><Skeleton height={400} /></div>
           : !overview.data.api.connected ? (
-            <EmptyState title="Conecte a API de e-mail da Hostinger" description="A caixa é lida e os e-mails saem pela API conectada em Integrações › E-mail." illustration="inbox" action={<Button asChild><Link to={`${integrationPath('smtp')}?tab=api`}>Conectar</Link></Button>} />
-          ) : <Mailbox canWrite={perms.canWrite} onCompose={setCompose} />}
+            <div className="p-4"><EmptyState title="Conecte a API de e-mail da Hostinger" description="A caixa é lida e os e-mails saem pela API conectada em Integrações › E-mail." illustration="inbox" action={<Button asChild><Link to={`${integrationPath('smtp')}?tab=api`}>Conectar</Link></Button>} /></div>
+          ) : <Mailbox canWrite={perms.canWrite} address={address} onCompose={setCompose} />}
       {compose && <Compose seed={compose} address={address} onClose={() => setCompose(null)} />}
       {library && <LibraryManager onClose={() => setLibrary(false)} />}
-    </>
+    </div>
   );
 }
 
-function Mailbox({ canWrite, onCompose }: { canWrite: boolean; onCompose: (s: ComposeSeed) => void }) {
+function Mailbox({ canWrite, address, onCompose }: { canWrite: boolean; address: string | null; onCompose: (s: ComposeSeed) => void }) {
   const [folder, setFolder] = useState('INBOX');
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState<number | null>(null);
@@ -83,16 +86,16 @@ function Mailbox({ canWrite, onCompose }: { canWrite: boolean; onCompose: (s: Co
   const anyUnflagged = selRows.some((r) => !r.flagged);
 
   return (
-    <div className="grid min-w-0 overflow-hidden rounded-xl border border-border bg-card lg:grid-cols-[220px_minmax(0,1fr)]">
-      <aside className={cn('flex flex-col gap-3 border-border p-3 max-lg:border-b lg:border-r', open !== null && 'max-xl:hidden')}>
+    <div className="grid min-h-0 min-w-0 flex-1 bg-card lg:grid-cols-[220px_minmax(0,1fr)]">
+      <aside className={cn('flex flex-col gap-3 border-0 border-solid border-border bg-(--sa-sidebar) p-3 max-lg:border-b lg:border-r', open !== null && 'max-xl:hidden')}>
         {canWrite && <Button className="w-full justify-center" onClick={() => onCompose({ mode: 'new' })}><Icon name="pen-to-square" size="sm" aria-hidden />Escrever</Button>}
         <nav aria-label="Pastas">
-          <ul className="m-0 flex list-none gap-1 overflow-x-auto p-0 lg:flex-col">
+          <ul className="m-0 flex list-none gap-0.5 overflow-x-auto p-0 lg:flex-col">
             {(d?.folders ?? [{ path: 'INBOX', label: 'Entrada', total: 0, unread: 0 }]).map((f) => (
               <li key={f.path} className="shrink-0">
                 <button type="button" onClick={() => pick(f.path)} aria-current={folder === f.path ? 'page' : undefined}
-                  className={cn('flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm whitespace-nowrap hover:bg-action-hover', folder === f.path ? 'bg-primary/10 font-medium text-primary' : 'text-muted-foreground')}>
-                  <Icon name={FOLDER_ICON[f.path] ?? 'folder'} size="sm" aria-hidden />
+                  className={cn('group flex min-h-8 w-full cursor-pointer items-center gap-2.5 rounded-lg border-0 bg-transparent px-2.5 text-left text-sm whitespace-nowrap text-(--sa-slate-11) hover:bg-(--sa-alpha-2) hover:text-foreground', folder === f.path && 'bg-(--sa-alpha-2) font-medium text-foreground')}>
+                  <Icon name={FOLDER_ICON[f.path] ?? 'folder'} size="xs" aria-hidden className={folder === f.path ? 'text-primary' : 'text-(--sa-faint)'} />
                   <span className="min-w-0 flex-1 truncate">{f.label}</span>
                   {f.unread > 0 && <span className="text-xs font-semibold">{f.unread}</span>}
                 </button>
@@ -101,9 +104,9 @@ function Mailbox({ canWrite, onCompose }: { canWrite: boolean; onCompose: (s: Co
           </ul>
         </nav>
       </aside>
-      <div className="grid h-[calc(100dvh-230px)] min-h-[560px] min-w-0 grid-cols-1 xl:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
-        <section aria-label="Mensagens" className={cn('flex min-h-0 min-w-0 flex-col border-border xl:border-r', open !== null && 'max-xl:hidden')}>
-          <div className="flex min-h-12 items-center gap-1 border-b border-border px-3 py-1.5">
+      <div className="grid min-h-0 min-w-0 grid-cols-1 xl:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
+        <section aria-label="Mensagens" className={cn('flex min-h-0 min-w-0 flex-col border-0 border-solid border-border xl:border-r', open !== null && 'max-xl:hidden')}>
+          <div className="flex min-h-12 items-center gap-1 border-0 border-b border-solid border-border px-3 py-1.5">
             <Checkbox aria-label={allChecked ? 'Desmarcar todas' : 'Selecionar todas desta página'} checked={allChecked} indeterminate={someChecked} disabled={!rows.length || !canWrite}
               onCheckedChange={() => setSelected(allChecked ? [] : rows.map((r) => r.uid))} />
             {selected.length > 0 ? (
@@ -124,28 +127,29 @@ function Mailbox({ canWrite, onCompose }: { canWrite: boolean; onCompose: (s: Co
           {!d ? <div className="p-4"><Skeleton count={8} height={56} /></div> : rows.length === 0 ? (
             <div className="flex flex-1 items-center justify-center p-8"><EmptyState title="Nenhuma mensagem nesta pasta" illustration="inbox" /></div>
           ) : (
-            <ul className="m-0 min-h-0 flex-1 list-none divide-y divide-border overflow-y-auto p-0">
+            <ul className="m-0 min-h-0 flex-1 list-none overflow-y-auto p-0">
               {rows.map((m) => {
                 const k = m.kind ? KIND[m.kind] : null;
                 const active = open === m.uid;
                 const checked = selected.includes(m.uid);
                 return (
-                  <li key={m.uid} className={cn('group relative flex items-start gap-2 pr-3 pl-2 transition-colors', active ? 'bg-primary/8 shadow-[inset_3px_0_0_var(--color-primary)]' : checked ? 'bg-primary/5' : 'hover:bg-muted/60')}>
+                  // Cartão de conversa do Chatwoot: avatar de 24 px, nome em 15 px, hora apagada à direita e o assunto abaixo.
+                  <li key={m.uid} className={cn('group relative flex items-start gap-2 pr-3 pl-2 transition-colors', active || checked ? 'bg-(--sa-alpha-2)' : 'hover:bg-(--sa-alpha-2)')}>
                     <div className="flex h-full items-center pt-4">
                       <Checkbox aria-label={`Selecionar: ${m.subject || '(sem assunto)'}`} checked={checked} disabled={!canWrite}
                         onCheckedChange={() => setSelected((s) => (s.includes(m.uid) ? s.filter((x) => x !== m.uid) : [...s, m.uid]))} />
                     </div>
-                    <button type="button" onClick={() => setOpen(m.uid)} aria-current={active ? 'true' : undefined} className="flex min-w-0 flex-1 gap-3 py-3 text-left">
-                      <span className="relative">
-                        <Avatar name={folder === 'INBOX.Sent' ? who(m.to[0]) : who(m.from)} decorative />
+                    <button type="button" onClick={() => setOpen(m.uid)} aria-current={active ? 'true' : undefined} className="flex min-w-0 flex-1 cursor-pointer gap-3 border-0 bg-transparent px-1 py-4 text-left">
+                      <span className="relative pt-0.5">
+                        <Avatar name={folder === 'INBOX.Sent' ? who(m.to[0]) : who(m.from)} size="sm" decorative />
                         {m.unseen && <span aria-label="Não lida" className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full border-2 border-card bg-primary" />}
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex items-baseline gap-2">
-                          <span className={cn('truncate text-sm', m.unseen ? 'font-semibold text-foreground' : 'text-foreground')}>{folder === 'INBOX.Sent' ? `Para: ${who(m.to[0])}` : who(m.from)}</span>
-                          <span className={cn('ml-auto shrink-0 text-xs group-hover:invisible', m.unseen ? 'font-semibold text-primary' : 'text-muted-foreground')}>{listDate(m.date)}</span>
+                          <span className={cn('truncate text-[15px] text-foreground', m.unseen ? 'font-semibold' : 'font-medium')}>{folder === 'INBOX.Sent' ? `Para: ${who(m.to[0])}` : who(m.from)}</span>
+                          <span className={cn('ml-auto shrink-0 text-[13px] group-hover:invisible', m.unseen ? 'font-semibold text-primary' : 'text-(--sa-faint)')}>{listDate(m.date)}</span>
                         </span>
-                        <span className={cn('mt-0.5 block truncate text-sm', m.unseen ? 'font-medium text-foreground' : 'text-muted-foreground')}>{m.subject || '(sem assunto)'}</span>
+                        <span className={cn('mt-0.5 block truncate text-sm', m.unseen ? 'font-medium text-foreground' : 'text-(--sa-slate-11)')}>{m.subject || '(sem assunto)'}</span>
                         {(k || m.hasAttachments || m.flagged) && (
                           <span className="mt-1.5 flex items-center gap-1.5">
                             {m.flagged && <Icon name="flag" size="xs" className="text-priority-gold" aria-label="Sinalizada" />}
@@ -167,12 +171,12 @@ function Mailbox({ canWrite, onCompose }: { canWrite: boolean; onCompose: (s: Co
               })}
             </ul>
           )}
-          {d && d.total > d.pageSize && <div className="border-t border-border px-3 py-2"><Pagination page={page} pageSize={d.pageSize} total={d.total} onPage={(p) => { setPage(p); setOpen(null); }} /></div>}
+          {d && d.total > d.pageSize && <div className="border-0 border-t border-solid border-border px-3 py-2"><Pagination page={page} pageSize={d.pageSize} total={d.total} onPage={(p) => { setPage(p); setOpen(null); }} /></div>}
         </section>
-        <section aria-label="Leitura" className={cn('min-h-0 min-w-0 overflow-y-auto', open === null && 'max-xl:hidden')}>
+        <section aria-label="Leitura" className={cn('flex min-h-0 min-w-0 flex-col overflow-y-auto bg-background', open === null && 'max-xl:hidden')}>
           {open === null
             ? <div className="flex h-full items-center justify-center p-8 text-center text-sm text-muted-foreground"><span><Icon name="envelope-open" size="xl" className="mx-auto mb-3 block opacity-50" aria-hidden />Escolha uma mensagem para ler</span></div>
-            : <Reader key={`${folder}:${open}`} uid={open} folder={folder} canWrite={canWrite} onBack={() => setOpen(null)} onCompose={onCompose} onAction={(a) => run(a, [open])} />}
+            : <Reader key={`${folder}:${open}`} uid={open} folder={folder} address={address} canWrite={canWrite} onBack={() => setOpen(null)} onCompose={onCompose} onAction={(a) => run(a, [open])} />}
         </section>
       </div>
     </div>
@@ -183,7 +187,7 @@ function ToolButton({ icon, label, onClick, danger }: { icon: IconName; label: s
   return <IconButton label={label} title={label} onClick={onClick} className={cn(danger && 'text-destructive')}><Icon name={icon} size="sm" aria-hidden /></IconButton>;
 }
 
-function Reader({ uid, folder, canWrite, onBack, onCompose, onAction }: { uid: number; folder: string; canWrite: boolean; onBack: () => void; onCompose: (s: ComposeSeed) => void; onAction: (a: MailAction) => void }) {
+function Reader({ uid, folder, address, canWrite, onBack, onCompose, onAction }: { uid: number; folder: string; address: string | null; canWrite: boolean; onBack: () => void; onCompose: (s: ComposeSeed) => void; onAction: (a: MailAction) => void }) {
   const qc = useQueryClient();
   const toast = useToast();
   const q = useQuery({
@@ -203,80 +207,74 @@ function Reader({ uid, folder, canWrite, onBack, onCompose, onAction }: { uid: n
   const download = (a: Message['attachments'][number]) => {
     api.download(`/superadmin/email/mailbox/${uid}/attachments/${encodeURIComponent(a.id)}`, { folder }, a.filename ?? 'anexo').catch((e) => toast.error(errorMessage(e)));
   };
-  const multi = m.to.length + m.cc.length > 1;
+  const outgoing = folder === 'INBOX.Sent' || folder === 'INBOX.Drafts';
+  const contact = outgoing ? m.to[0] ?? null : m.from;
+  // Balão de e-mail do Chatwoot: recebido em Slate 4 à esquerda, enviado em azul-claro à direita, com De, Para, Cc e
+  // Assunto no alto, separados do corpo por uma linha.
+  const bubble = outgoing ? 'mr-12 ml-4 bg-(--sa-bubble-out) [--sa-bubble-line:var(--sa-bubble-out-line)]' : 'mr-4 ml-12 bg-(--sa-bubble-in) [--sa-bubble-line:var(--sa-bubble-in-line)]';
   return (
-    <article className="flex min-w-0 flex-col">
-      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-1 border-b border-border bg-card/95 px-3 py-1.5 backdrop-blur">
-        <IconButton label="Voltar" className="xl:hidden" onClick={onBack}><Icon name="arrow-left" size="sm" aria-hidden /></IconButton>
-        {canWrite && <>
-          <Button size="sm" variant="ghost" onClick={() => onCompose({ mode: 'reply', source: m })}><Icon name="undo" size="sm" aria-hidden />Responder</Button>
-          {multi && <Button size="sm" variant="ghost" onClick={() => onCompose({ mode: 'replyAll', source: m })}><Icon name="undo-alt" size="sm" aria-hidden />Responder a todos</Button>}
-          <Button size="sm" variant="ghost" onClick={() => onCompose({ mode: 'forward', source: m })}><Icon name="share-alt" size="sm" aria-hidden />Encaminhar</Button>
-          <span className="ml-auto flex items-center gap-0.5">
-            <ToolButton icon="envelope" label="Marcar como não lida" onClick={() => onAction('unread')} />
-            <ToolButton icon="flag" label="Sinalizar" onClick={() => onAction('flag')} />
-            {folder === 'INBOX.Junk' || inTrash ? <ToolButton icon="inbox" label="Mover para a Entrada" onClick={() => onAction('inbox')} /> : <ToolButton icon="ban" label="Marcar como spam" onClick={() => onAction('spam')} />}
-            {inTrash ? <ToolButton icon="trash-alt" label="Excluir de vez" danger onClick={() => onAction('delete')} /> : <ToolButton icon="trash-alt" label="Mover para a Lixeira" onClick={() => onAction('trash')} />}
-          </span>
-        </>}
-      </div>
-      <header className="px-5 pt-4 pb-3">
-        <h2 className="m-0 text-xl leading-snug font-semibold break-words">{m.subject || '(sem assunto)'}</h2>
-        {(k || m.conversationId) && (
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            {k && <Badge tone={k.tone}>{k.label}</Badge>}
-            {m.conversationId && <Link to={supportPath(m.conversationId)} className="text-sm font-medium text-primary hover:underline">Abrir a conversa no Atendimento</Link>}
+    <>
+      <article className="flex min-w-0 flex-1 flex-col pb-2">
+        <div className="sticky top-0 z-10 flex min-h-12 items-center gap-2 border-0 border-b border-solid border-border bg-card px-3 py-1.5">
+          <IconButton label="Voltar" className="xl:hidden" onClick={onBack}><Icon name="arrow-left" size="sm" aria-hidden /></IconButton>
+          <Avatar name={who(contact)} decorative />
+          <div className="min-w-0 flex-1">
+            <p className="m-0 truncate text-sm leading-[18px] font-medium">{who(contact)}</p>
+            <p className="m-0 truncate text-xs leading-4 text-(--sa-slate-11)">{outgoing ? 'Enviado' : 'Recebido'} • {m.subject || '(sem assunto)'}</p>
           </div>
-        )}
-        <div className="mt-4 flex items-start gap-3">
-          <Avatar name={who(m.from)} />
-          <div className="min-w-0 flex-1 text-sm">
-            <div className="flex items-start gap-3">
-              <p className="m-0 min-w-0 flex-1">
-                <span className="font-semibold">{who(m.from)}</span>
-                {m.from?.name.trim() && <span className="ml-1.5 break-all text-muted-foreground">&lt;{m.from.address}&gt;</span>}
-              </p>
-              <span className="shrink-0 pt-0.5 text-xs whitespace-nowrap text-muted-foreground">{dateTime(m.date)}</span>
+          {canWrite && (
+            <span className="flex shrink-0 items-center gap-0.5">
+              <ToolButton icon="envelope" label="Marcar como não lida" onClick={() => onAction('unread')} />
+              <ToolButton icon="flag" label="Sinalizar" onClick={() => onAction('flag')} />
+              {folder === 'INBOX.Junk' || inTrash ? <ToolButton icon="inbox" label="Mover para a Entrada" onClick={() => onAction('inbox')} /> : <ToolButton icon="ban" label="Marcar como spam" onClick={() => onAction('spam')} />}
+              {inTrash ? <ToolButton icon="trash-alt" label="Excluir de vez" danger onClick={() => onAction('delete')} /> : <ToolButton icon="trash-alt" label="Mover para a Lixeira" onClick={() => onAction('trash')} />}
+            </span>
+          )}
+        </div>
+        <div className={cn('mt-4 rounded-xl text-sm', outgoing ? 'rounded-br-sm' : 'rounded-bl-sm', bubble)}>
+          <section className="space-y-1 border-0 border-b border-solid border-(--sa-bubble-line) p-3 break-words text-(--sa-slate-11)">
+            <p className="m-0 text-(--sa-slate-12)">
+              <span className="font-medium">{who(m.from)}</span>
+              {m.from?.name.trim() && <span className="ml-1 break-all">&lt;{m.from.address}&gt;</span>}
+            </p>
+            {m.to.length > 0 && <p className="m-0">Para: {addrList(m.to)}</p>}
+            {m.cc.length > 0 && <p className="m-0">Cc: {addrList(m.cc)}</p>}
+            <p className="m-0">Assunto: {m.subject || '(sem assunto)'}</p>
+            {(k || m.conversationId) && (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {k && <Badge tone={k.tone}>{k.label}</Badge>}
+                {m.conversationId && <Link to={supportPath(m.conversationId)} className="text-sm font-medium text-primary hover:underline">Abrir a conversa no Atendimento</Link>}
+              </div>
+            )}
+          </section>
+          {m.bounce && (
+            <div className="border-0 border-b border-solid border-(--sa-bubble-line) px-3 py-2.5">
+              <p className="m-0 font-medium text-destructive">E-mail não entregue{m.bounce.email ? ` para ${m.bounce.email}` : ''}{m.bounce.status ? ` (${m.bounce.status})` : ''}</p>
+              {m.bounce.detail && <p className="m-0 mt-1 break-words text-muted-foreground">{m.bounce.detail}</p>}
+              <p className="m-0 mt-1 text-muted-foreground">{m.bounce.status?.startsWith('5') ? 'O endereço foi bloqueado para os próximos envios do Orvya.' : 'Devolução temporária: o endereço só é bloqueado a partir da terceira em 7 dias.'}</p>
             </div>
-            {m.to.length > 0 && <p className="m-0 mt-0.5 break-words text-muted-foreground">Para: {addrList(m.to)}</p>}
-            {m.cc.length > 0 && <p className="m-0 mt-0.5 break-words text-muted-foreground">Cc: {addrList(m.cc)}</p>}
+          )}
+          <div className="p-3">
+            {m.html.trim() ? <div className="overflow-hidden rounded-lg bg-white"><HtmlBody html={m.html} /></div> : <pre className="m-0 font-sans text-sm leading-relaxed whitespace-pre-wrap break-words text-foreground">{m.text || '(mensagem sem texto)'}</pre>}
           </div>
+          {m.attachments.length > 0 && (
+            <ul className="m-0 flex list-none flex-wrap gap-2 px-3 pb-3">
+              {m.attachments.map((a) => (
+                <li key={a.id}>
+                  <button type="button" onClick={() => download(a)} className="flex max-w-64 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-left text-sm hover:bg-muted">
+                    <Icon name="paperclip" size="sm" aria-hidden className="shrink-0 text-muted-foreground" />
+                    <span className="min-w-0"><span className="block truncate font-medium">{a.filename ?? 'anexo'}</span><span className="block text-xs text-muted-foreground">{bytes(a.size)}</span></span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
-      </header>
-      {m.bounce && (
-        <Notice>
-          <p className="m-0 font-medium text-destructive">E-mail não entregue{m.bounce.email ? ` para ${m.bounce.email}` : ''}{m.bounce.status ? ` (${m.bounce.status})` : ''}</p>
-          {m.bounce.detail && <p className="m-0 mt-1 break-words text-muted-foreground">{m.bounce.detail}</p>}
-          <p className="m-0 mt-1 text-muted-foreground">{m.bounce.status?.startsWith('5') ? 'O endereço foi bloqueado para os próximos envios do Orvya.' : 'Devolução temporária: o endereço só é bloqueado a partir da terceira em 7 dias.'}</p>
-        </Notice>
-      )}
-      {m.attachments.length > 0 && (
-        <ul className="m-0 flex list-none flex-wrap gap-2 px-5 pb-3">
-          {m.attachments.map((a) => (
-            <li key={a.id}>
-              <button type="button" onClick={() => download(a)} className="flex max-w-64 items-center gap-2 rounded-md border border-border px-3 py-2 text-left text-sm hover:bg-muted">
-                <Icon name="paperclip" size="sm" aria-hidden className="shrink-0 text-muted-foreground" />
-                <span className="min-w-0"><span className="block truncate font-medium">{a.filename ?? 'anexo'}</span><span className="block text-xs text-muted-foreground">{bytes(a.size)}</span></span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="border-t border-border px-5 py-4">
-        {m.html.trim() ? <HtmlBody html={m.html} /> : <pre className="m-0 font-sans text-sm leading-relaxed whitespace-pre-wrap break-words">{m.text || '(mensagem sem texto)'}</pre>}
-      </div>
-      {canWrite && (
-        <div className="flex flex-wrap gap-2 px-5 pb-6">
-          <Button variant="outline" onClick={() => onCompose({ mode: 'reply', source: m })}><Icon name="undo" size="sm" aria-hidden />Responder</Button>
-          <Button variant="outline" onClick={() => onCompose({ mode: 'forward', source: m })}><Icon name="share-alt" size="sm" aria-hidden />Encaminhar</Button>
-        </div>
-      )}
-    </article>
+        <p className={cn('m-0 mt-1.5 text-xs text-(--sa-slate-10)', outgoing ? 'mr-12 text-right' : 'mr-4 text-right')}>{dateTime(m.date)}</p>
+      </article>
+      {canWrite && <ReplyBox key={m.uid} message={m} address={address} onExpand={onCompose} />}
+    </>
   );
-}
-
-function Notice({ children }: { children: ReactNode }) {
-  return <div className="mx-5 mb-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm">{children}</div>;
 }
 
 /**

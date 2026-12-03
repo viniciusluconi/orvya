@@ -344,9 +344,19 @@ const TRF4_KEEP_ALIVE_MS = 14 * 60_000;
  */
 const TRF4_SESSION_LANES = ACCOUNT_SESSION_LANES;
 
+/**
+ * Entrada do login no eproc da 4ª Região (03/12/2026): a raiz deixou de redirecionar ao SSO e mostra
+ * o login nativo do eproc (`frmLogin`); o caminho pelo broker do PDPJ e pelo Keycloak do TRF4 segue
+ * igual a partir de `externo_controlador.php?acao=SSO/login` (o mesmo do TJRJ). Com a sessão aberta,
+ * a raiz continua mostrando a página logada (conferência do keep-alive).
+ */
+const trf4Entry = (base: string) => `${base}/externo_controlador.php?acao=SSO/login`;
+
 function trf4Profile(court: 'JFPR' | 'JFSC' | 'JFRS'): AccountProfile {
+  const profile = eprocProfile(court, TRF4_SSO_ORIGINS, TRF4_SESSION_LANES, EPROC_USERNAME_EXAMPLE);
   return {
-    ...eprocProfile(court, TRF4_SSO_ORIGINS, TRF4_SESSION_LANES, EPROC_USERNAME_EXAMPLE),
+    ...profile,
+    entryUrl: trf4Entry(profile.appBase),
     ssoRenewal: false,
     ssoRealm: TRF4_SSO_REALM,
     loginCooldownMs: TRF4_LOGIN_COOLDOWN_MS,
@@ -361,15 +371,17 @@ function trf4Profile(court: 'JFPR' | 'JFSC' | 'JFRS'): AccountProfile {
  * somado às seções. Cada sessão nova do eproc do TRF4 custa usuário, senha e código.
  */
 function trf4AppealProfile(): AccountProfile {
+  const profile = eprocProfileAt(
+    'TRF4',
+    PUBLIC_COURT_DEFS.TRF4.accountBaseUrl!,
+    PUBLIC_COURT_DEFS.JFPR.integration,
+    TRF4_SSO_ORIGINS,
+    ACCOUNT_SESSION_LANES,
+    EPROC_USERNAME_EXAMPLE,
+  );
   return {
-    ...eprocProfileAt(
-      'TRF4',
-      PUBLIC_COURT_DEFS.TRF4.accountBaseUrl!,
-      PUBLIC_COURT_DEFS.JFPR.integration,
-      TRF4_SSO_ORIGINS,
-      ACCOUNT_SESSION_LANES,
-      EPROC_USERNAME_EXAMPLE,
-    ),
+    ...profile,
+    entryUrl: trf4Entry(profile.appBase),
     ssoRenewal: false,
     ssoRealm: TRF4_SSO_REALM,
     loginCooldownMs: TRF4_LOGIN_COOLDOWN_MS,

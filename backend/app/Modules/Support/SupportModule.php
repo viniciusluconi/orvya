@@ -26,6 +26,8 @@ class SupportModule extends ServiceProvider
         $jobs->register('support.answer', static fn (array $d) => $answering()->answer((string) $d['messageId']));
         // Push das mensagens recebidas no app do iPhone de quem atende.
         $jobs->register(SupportPush::JOB, fn (array $d) => $this->app->make(SupportPush::class)->sendJob($d));
+        // Aviso a quem foi @mencionado numa nota interna (e-mail e push no app do iPhone).
+        $jobs->register(SupportOrganizer::JOB_MENTION, fn (array $d) => $this->app->make(SupportOrganizer::class)->mentionJob($d));
         $jobs->cron('support.prune', '40 3 * * *', static fn () => $retention()->prune());
         // Mensagens automáticas (jornadas de conta, cobrança e marketing), só no horário de envio; e as boas-vindas logo
         // depois do aceite no app.

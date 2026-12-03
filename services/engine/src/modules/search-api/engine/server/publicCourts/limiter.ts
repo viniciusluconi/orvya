@@ -14,7 +14,12 @@ import { SEARCH_POLICY } from '../searchPolicy';
  *   início de duas (`nextAllowedAt`), qualquer que seja a vaga;
  * - 429 do tribunal: pausa (`pausedUntil`) pelo prazo informado;
  * - falhas seguidas do tribunal (rede, bloqueio, página fora do formato): com 3, o circuito abre
- *   por 15 min, dobrando a cada reabertura até 6 h (`circuitGeneration`); um sucesso fecha.
+ *   por 15 min, dobrando a cada reabertura até 6 h (`circuitGeneration`); um sucesso fecha;
+ * - concorrência que se ajusta sozinha (03/12/2026): depois de um 429 (até 10 min além da pausa) ou
+ *   de uma consulta cujas respostas do tribunal demoraram em média `SLOW_RESPONSE_MS` ou mais (por
+ *   `SLOW_HOLD_MS`), o tribunal fica com uma consulta por vez (`reducedUntil`); passado o prazo, volta
+ *   à `concurrency` do painel (até 4). O ritmo (`nextAllowedAt`) vale sempre, qualquer que seja a
+ *   saída (direta ou pelas VMs de `egress.ts`).
  * Quem espera a vez (até `waitMs`) dorme fora da transação.
  */
 
@@ -22,6 +27,11 @@ const LEASE_MS = 4 * 60_000;
 const CIRCUIT_THRESHOLD = 3;
 const CIRCUIT_BASE_MS = 15 * 60_000;
 const CIRCUIT_MAX_MS = 6 * 60 * 60_000;
+/** Média de resposta do tribunal (por pedido) a partir da qual ele passa a uma consulta por vez. */
+const SLOW_RESPONSE_MS = 8_000;
+const SLOW_HOLD_MS = 5 * 60_000;
+/** Depois da pausa de um 429, mais este tempo com uma consulta por vez. */
+const RATE_LIMIT_HOLD_MS = 10 * 60_000;
 
 type Slot = { id: string; until: number };
 
@@ -42,6 +52,8 @@ export type CourtSlot = {
   /** Fecha a vaga com o desfecho (circuito, pausa). */
   release(
     outcome: { ok: true } | { ok: false; code: PublicCourtErrorCode; retryAfterMs?: number | null },
+    /** Média de resposta dos pedidos ao tribunal nesta consulta (sem a resolução de CAPTCHA). */
+    responseMs?: number | null,
   ): Promise<void>;
 };
 
@@ -87,7 +99,9 @@ export async function acquireCourtSlot(
           throw new PublicCourtError('RATE_LIMITED', undefined, state.pausedUntil.getTime() - now);
         const active = slots(state.inFlight, now);
         const nextAllowed = state.nextAllowedAt.getTime();
-        const full = active.length >= concurrency;
+        // Tribunal lento ou que pediu pausa há pouco: uma consulta por vez até `reducedUntil`.
+        const reduced = !options.diagnostic && (state.reducedUntil?.getTime() ?? 0) > now;
+        const full = active.length >= (reduced ? 1 : concurrency);
         const lookupWaiting = state.highWaitUntil ? state.highWaitUntil.getTime() : 0;
         const yieldTurn = options.priority === 'LOW' && lookupWaiting > now;
         if (full || nextAllowed > now || yieldTurn) {
@@ -114,7 +128,7 @@ export async function acquireCourtSlot(
     await sleep(wait);
   }
   return {
-    async release(outcome) {
+    async release(outcome, responseMs) {
       await db
         .$transaction(async (tx) => {
           await tx.$queryRaw`SELECT "service" FROM "ApiRateState" WHERE "service" = ${service}::"ServiceName" FOR UPDATE`;
@@ -136,6 +150,9 @@ export async function acquireCourtSlot(
             const delay =
               typeof retry === 'number' && Number.isFinite(retry) ? Math.max(60_000, retry) : CIRCUIT_BASE_MS;
             data.pausedUntil = new Date(Math.max(state.pausedUntil?.getTime() ?? 0, now + delay));
+            data.reducedUntil = new Date(
+              Math.max(state.reducedUntil?.getTime() ?? 0, data.pausedUntil.getTime() + RATE_LIMIT_HOLD_MS),
+            );
           } else if (CIRCUIT_FAILURES.has(outcome.code)) {
             const failures = state.consecutiveFailures + 1;
             data.consecutiveFailures = failures;
@@ -148,6 +165,13 @@ export async function acquireCourtSlot(
               data.consecutiveFailures = 0;
             }
           }
+          if (typeof responseMs === 'number' && responseMs >= SLOW_RESPONSE_MS)
+            data.reducedUntil = new Date(
+              Math.max(
+                (data.reducedUntil as Date | undefined)?.getTime() ?? state.reducedUntil?.getTime() ?? 0,
+                now + SLOW_HOLD_MS,
+              ),
+            );
           await tx.apiRateState.update({ where: { service }, data });
         })
         .catch(() => undefined);
@@ -162,7 +186,7 @@ export async function courtLimiterState(
 ) {
   const row = await db.apiRateState.findUnique({
     where: { service },
-    select: { circuitOpenUntil: true, pausedUntil: true, consecutiveFailures: true },
+    select: { circuitOpenUntil: true, pausedUntil: true, reducedUntil: true, consecutiveFailures: true },
   });
   const now = Date.now();
   return {
@@ -171,6 +195,9 @@ export async function courtLimiterState(
         ? row.circuitOpenUntil.toISOString()
         : null,
     pausedUntil: row?.pausedUntil && row.pausedUntil.getTime() > now ? row.pausedUntil.toISOString() : null,
+    /** Uma consulta por vez até aqui (tribunal lento ou 429 recente). */
+    reducedUntil:
+      row?.reducedUntil && row.reducedUntil.getTime() > now ? row.reducedUntil.toISOString() : null,
     consecutiveFailures: row?.consecutiveFailures ?? 0,
   };
 }

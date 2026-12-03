@@ -25,6 +25,8 @@ export const JUSBR_TIMING = {
   refusalPauseMs: 2 * 60_000,
   refusalSlowMs: 30 * 60_000,
   maxSessionLanes: SEARCH_POLICY.concurrency,
+  /** Contas (conexões) da plataforma no JUS.BR: as consultas se revezam entre elas. */
+  maxConnections: 2,
   /** Menor espaço entre os logins de duas sessões diferentes (cada login avisa o titular). */
   laneLoginGapMs: 2 * 60_000,
   jitterMs: 0,

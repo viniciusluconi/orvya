@@ -93,7 +93,7 @@ describe('rotas do Super Admin', () => {
     ['/superadmin/features?q=chave', '/superadmin/plans?tab=functions&q=chave', 'Página: Planos'],
     ['/superadmin/notices', '/superadmin/settings?tab=communication', 'Página: Configurações'],
     ['/superadmin/api-buscas', '/superadmin/integrations/courts', 'Página: Tribunais'],
-    ['/superadmin/api-buscas/datajud', '/superadmin/integrations/courts/datajud', 'Página: Fonte'],
+    ['/superadmin/api-buscas/djen', '/superadmin/integrations/courts/djen', 'Página: Fonte'],
     ['/superadmin/api-buscas/tribunais/tjsp', '/superadmin/integrations/courts/tribunais/tjsp', 'Página: Tribunal'],
     ['/superadmin/system', '/superadmin', 'Página: Painel'],
   ])('redireciona o endereço antigo %s para %s', async (from, to, page) => {

@@ -4,3 +4,4 @@ export { useUrlTab } from './useUrlTab';
 export { useListParams, type ListParams, type SortState, type SortDir } from './useListParams';
 export { FilterSectionLayout, SectionLayout, useUrlSection, type SectionNavItem } from './SectionNav';
 export { EntityCard, ENTITY_CARD_GRID, type EntityCardFact } from './EntityCard';
+export { HeroHeader, type HeroFact } from './HeroHeader';

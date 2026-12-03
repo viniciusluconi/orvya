@@ -2,7 +2,7 @@ import type { PublicCourt } from '@prisma/client';
 import { formatCnjNumber } from '../../lib/cnj';
 import { CaptchaError, type CaptchaSolution, type CaptchaSolver } from './captcha';
 import type { PublicCourtConfig } from './config';
-import { PUBLIC_COURT_DEFS, type PublicCourtDef } from './courts';
+import { isLaborCourt, PUBLIC_COURT_DEFS, type PublicCourtDef } from './courts';
 import {
   classifyEprocResult,
   classifyEsajResult,
@@ -31,6 +31,7 @@ import { accountKeyFor, eprocLoggedIn, isAccountCourt, withCourtAccount } from '
 import { runRegionalPortal } from './regional';
 import { runTjmt } from './tjmt';
 import { runPjeJt } from './pjeJt';
+import { runPjeJtAccount } from './pjeJtAccount';
 import { runTjdft } from './tjdft';
 import { runTjpa } from './tjpa';
 import { runStj } from './stj';
@@ -728,7 +729,10 @@ export function connectorFor(
           : def.adapter === 'TJDFT_API'
             ? runTjdft
             : def.adapter === 'PJE_JT'
-              ? runPjeJt
+              ? // TRTs com o login do PDPJ (aba "TRTs (PJe-JT)"); a 2ª tentativa (`publicOnly`) e o TST, a consulta pública.
+                deps.config.useAccount && isLaborCourt(court)
+                ? runPjeJtAccount
+                : runPjeJt
               : def.adapter === 'PJE_SEAM'
                 ? runPjeSeam
                 : def.adapter === 'TJPA_UNIFICADA'

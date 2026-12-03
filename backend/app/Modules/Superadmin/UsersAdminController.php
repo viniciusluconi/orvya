@@ -13,7 +13,7 @@ use App\Core\Shared\Schemas\Common;
 #[RequirePlatformAreas('CLIENTS')]
 class UsersAdminController extends Controller
 {
-    public function __construct(private UsersAdminService $u) {}
+    public function __construct(private UsersAdminService $u, private UserDevicesService $devices) {}
 
     private function q(): array
     {
@@ -85,6 +85,25 @@ class UsersAdminController extends Controller
     public function unlock(string $id)
     {
         return $this->u->unlock($id);
+    }
+
+    #[RequirePlatform('platform.read')]
+    public function devices(string $id)
+    {
+        return $this->devices->list($id);
+    }
+
+    #[RequirePlatform('platform.write')]
+    #[HttpCode(200)]
+    public function testDevices(string $id)
+    {
+        return $this->devices->test($id, $this->body(Schemas::deviceTest())['deviceId'] ?? null);
+    }
+
+    #[RequirePlatform('platform.write')]
+    public function removeDevice(string $id, string $deviceId)
+    {
+        return $this->devices->remove($id, $deviceId);
     }
 
     #[RequirePlatform('platform.read')]

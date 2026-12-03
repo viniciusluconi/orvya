@@ -1,8 +1,6 @@
-import { PlanLimitsService } from '../tenants/plan-limits.service';
 import { processSearchCatalog, resetModalityAvailability } from './engine/server/process-search/availability';
-import { DatajudError, datajudByNumbers } from './engine/server/cnj/datajud';
 import { Injectable } from '@nestjs/common';
-import { normalizeCourtName, type SearchApiSource, type SearchApiSourceUpdate } from '@orvya/shared';
+import { type SearchApiSource, type SearchApiSourceUpdate } from '@orvya/shared';
 import type { PublicCourt } from '@prisma/client';
 import { AuditService } from '../../core/audit.service';
 import { Ctx } from '../../core/context';
@@ -29,15 +27,17 @@ import {
 } from './engine/server/publicCourts/courtAccount';
 import { checkCaptchaBalance } from './engine/server/publicCourts/captcha';
 import { cleanupPublicEvents, type StatsPeriod } from './engine/server/publicCourts/events';
-import { testDatajud } from './engine/server/cnj/datajud';
 import { resetDjenClient, testDjen } from './engine/server/cnj/djen';
 import { runDailyList, testDailyList } from './engine/server/cnj/dailyList';
 import { clearJusbrRefusal, clearJusbrSession, keepJusbrSessionAlive } from './engine/server/jusbr/session';
-import { readJusbrConfig } from './engine/server/jusbr/config';
+import { accountHolder, readJusbrConfig } from './engine/server/jusbr/config';
 import { CertificateFileError, readPfx } from './engine/server/jusbr/certificate';
 import { jusbrPanelInfo, resetJusbrClient, testJusbr } from './engine/server/jusbr/admin';
 import { listPlatformCredentials } from './engine/server/admin/credentials';
 import { coverageOverview } from './engine/server/quality/coverage';
+import { publicStatusBoard, statusBoard } from './engine/server/admin/statusBoard';
+import { publicCoverage } from './engine/server/admin/publicCoverage';
+import { egressStatus } from './engine/server/publicCourts/egress';
 
 @Injectable()
 export class SearchApiService {
@@ -47,7 +47,6 @@ export class SearchApiService {
     private readonly audit: AuditService,
     private readonly rate: RateLimitService,
     private readonly jobs: JobsService,
-    private readonly limits: PlanLimitsService,
   ) {
     bindSearchRuntime({ prisma, crypto });
     jobs.cron('searchApi.sessions', '* * * * *', async () => {
@@ -57,7 +56,6 @@ export class SearchApiService {
     jobs.cron('searchApi.captcha.balance', '0 */6 * * *', () => checkCaptchaBalance());
     jobs.cron('searchApi.dailyList', '35 * * * *', () => this.readDailyList());
     jobs.cron('searchApi.probes', '0 4 * * 1', () => this.probeCourts());
-    jobs.cron('searchApi.datajud.enrich', '0 */8 * * *', () => this.enrichDatajud());
     jobs.cron('searchApi.metrics', '15 3 * * *', () => this.recordMetrics());
     jobs.cron('searchApi.cleanup', '30 3 * * *', () => cleanupPublicEvents());
   }
@@ -82,7 +80,7 @@ export class SearchApiService {
   }
   async availability() {
     const overview = await courts.publicCourtsOverview('24h');
-    const sources = await Promise.all((['JUSBR', 'DATAJUD', 'DJEN', 'CNJ_DAILY_LIST'] as const).map(async kind => {
+    const sources = await Promise.all((['JUSBR', 'DJEN', 'CNJ_DAILY_LIST'] as const).map(async kind => {
       const [state, heartbeat] = await Promise.all([getIntegration(kind), this.prisma.admin.serviceHeartbeat.findUnique({ where: { service: kind } })]);
       return { name: kind === 'CNJ_DAILY_LIST' ? 'Lista diária CNJ' : kind, enabled: state.enabled, status: !state.enabled ? 'Desativado' : heartbeat?.ok ? 'Funcionando' : heartbeat ? 'Precisa de atenção' : 'Não verificado', lastSeenAt: heartbeat?.lastSeenAt ?? null };
     }));
@@ -91,6 +89,22 @@ export class SearchApiService {
 
   overview(period: StatsPeriod) {
     return courts.publicCourtsOverview(period);
+  }
+  /** Visão geral: uma linha por integração, com o estado em três cores e as contagens do período. */
+  board(period: StatsPeriod) {
+    return statusBoard(period);
+  }
+  /** Saídas alternativas dos tribunais (VMs da AWS): saúde, reservas automáticas e hosts. */
+  egress() {
+    return egressStatus();
+  }
+  /** Página pública de status: só nome e estado (sem contagens nem mensagens). */
+  publicStatus() {
+    return publicStatusBoard();
+  }
+  /** Cobertura pública dos tribunais (página do site): sigla, UFs, instâncias, sistemas e forma de coleta. */
+  publicCoverage() {
+    return publicCoverage();
   }
   detail(slug: string, period: StatsPeriod) {
     return courts.publicCourtDetail(this.court(slug), period);
@@ -132,6 +146,18 @@ export class SearchApiService {
     await courts.savePublicCourt(court, input, user);
     await this.log('court.update', court, input);
     return this.detail(slug, '7d');
+  }
+  trts(period: StatsPeriod) {
+    return courts.trtOverview(period);
+  }
+  async saveTrts(input: unknown) {
+    const user = await this.prisma.admin.user.findUniqueOrThrow({
+      where: { id: Ctx.userId() },
+      select: { email: true },
+    });
+    const result = await courts.saveTrtSettings(input, user);
+    await this.log('trts.update', 'PJE_JT', input);
+    return result;
   }
   async testCourt(slug: string, grade?: PublicGrade) {
     await this.sensitive();
@@ -175,16 +201,22 @@ export class SearchApiService {
     const config = { ...state.config };
     delete config.cpf;
     delete config.accountUsername;
+    const account2 = jusbrAccount2Config(state.config);
+    if (account2) config.account2 = { ...account2, cpf: undefined };
+    const maskCpf = (value: unknown) =>
+      value ? String(value).replace(/^(\d{3})\d+(\d{2})$/, '$1.•••.•••-$2') : null;
     return {
       kind,
       enabled: state.enabled,
       config,
       configured:
-        kind === 'JUSBR' ? !!readJusbrConfig(state).account : kind === 'DATAJUD' ? !!state.secrets.apiKey : true,
+        kind === 'JUSBR' ? !!readJusbrConfig(state).account : true,
+      configured2: kind === 'JUSBR' ? !!readJusbrConfig(state).accounts[1] : false,
+      identity2: account2?.authMethod === 'PASSWORD' ? maskCpf(account2.cpf) : null,
       secrets: Object.fromEntries(
         Object.entries(state.secrets).map(([k, v]) => [
           k,
-          { configured: !!v, masked: ['apiKey'].includes(k) ? `••••${v.slice(-4)}` : null },
+          { configured: !!v, masked: null },
         ]),
       ),
       identity: state.config.cpf ? String(state.config.cpf).replace(/^(\d{3})\d+(\d{2})$/, '$1.•••.•••-$2') : null,
@@ -220,15 +252,7 @@ export class SearchApiService {
     const current = await getIntegration(kind);
     if (kind === 'JUSBR') {
       const authMethod = input.authMethod ?? (current.config.authMethod === 'CERTIFICATE' ? 'CERTIFICATE' : 'PASSWORD');
-      let certificate: ReturnType<typeof readPfx> | null = null;
-      if (input.certificate) {
-        try {
-          certificate = readPfx(input.certificate, input.certificatePassword ?? '');
-        } catch (error) {
-          if (error instanceof CertificateFileError) throw Errors.field(error.field, error.message);
-          throw error;
-        }
-      }
+      const certificate = readCertificateField(input.certificate, input.certificatePassword, 'certificate');
       if (
         authMethod === 'PASSWORD' &&
         input.enabled !== false &&
@@ -239,38 +263,88 @@ export class SearchApiService {
         throw Errors.rule('JUSBR_ACCOUNT_REQUIRED', 'Informe CPF, senha e chave TOTP para configurar a conta.');
       if (input.enabled !== false && authMethod === 'CERTIFICATE' && !certificate && !current.secrets.certificateKey)
         throw Errors.field('certificate', 'Escolha um certificado A1.');
-      const config = Object.fromEntries(
+      const config: Record<string, unknown> = Object.fromEntries(
         ['dailyQuotaOffice', 'dailyQuotaGlobal', 'weeklyOabRerun', 'pace', 'sessionLanes']
           .filter((k) => input[k as keyof SearchApiSourceUpdate] !== undefined)
           .map((k) => [k, input[k as keyof SearchApiSourceUpdate]]),
       );
+      Object.assign(config, {
+        authMethod,
+        ...(input.cpf ? { cpf: input.cpf } : {}),
+        ...(certificate ? { certificate: certificate.info } : {}),
+      });
+      const secrets: Record<string, string | undefined> = {
+        password: input.password,
+        totpSecret: input.totpSecret,
+        ...(certificate ? { certificateKey: certificate.privateKey, certificateChain: certificate.certChain } : {}),
+      };
+      // Conexão 2: as mesmas opções da 1, em `config.account2` e nos segredos com sufixo `2`. Só entra
+      // quando já existe ou quando chega algum dado dela (o modo de entrada sozinho não cria a conexão).
+      const removeSecrets: string[] = [];
+      const previous2 = jusbrAccount2Config(current.config);
+      const sent2 = Boolean(input.cpf2 || input.password2 || input.totpSecret2 || input.certificate2);
+      if (input.removeAccount2) {
+        config.account2 = null;
+        removeSecrets.push('password2', 'totpSecret2', 'certificateKey2', 'certificateChain2');
+      } else if (previous2 || sent2) {
+        const method2 = input.authMethod2 ?? (previous2?.authMethod === 'CERTIFICATE' ? 'CERTIFICATE' : 'PASSWORD');
+        const certificate2 = readCertificateField(input.certificate2, input.certificatePassword2, 'certificate2');
+        if (
+          method2 === 'PASSWORD' &&
+          (!(input.cpf2 || previous2?.cpf) ||
+            !(input.password2 || current.secrets.password2) ||
+            !(input.totpSecret2 || current.secrets.totpSecret2))
+        )
+          throw Errors.rule('JUSBR_ACCOUNT2_REQUIRED', 'Informe CPF, senha e chave TOTP da conexão 2.');
+        if (method2 === 'CERTIFICATE' && !certificate2 && !current.secrets.certificateKey2)
+          throw Errors.field('certificate2', 'Escolha um certificado A1 para a conexão 2.');
+        config.account2 = {
+          ...(previous2 ?? {}),
+          authMethod: method2,
+          ...(input.cpf2 ? { cpf: input.cpf2 } : {}),
+          ...(certificate2 ? { certificate: certificate2.info } : {}),
+        };
+        Object.assign(secrets, {
+          password2: input.password2,
+          totpSecret2: input.totpSecret2,
+          ...(certificate2
+            ? { certificateKey2: certificate2.privateKey, certificateChain2: certificate2.certChain }
+            : {}),
+        });
+      }
+      // As duas conexões precisam ser de titulares diferentes: duas sessões da mesma conta, cada
+      // uma com o próprio login, derrubariam uma à outra.
+      const merged = { ...current.secrets };
+      for (const [k, v] of Object.entries(secrets)) if (v?.trim()) merged[k] = v.trim();
+      for (const k of removeSecrets) delete merged[k];
+      const planned = readJusbrConfig({ ...current, config: { ...current.config, ...config }, secrets: merged });
+      const [first, second] = planned.accounts;
+      if (first && second && accountHolder(first) && accountHolder(first) === accountHolder(second))
+        throw Errors.field(
+          second.method === 'PASSWORD' ? 'cpf2' : 'certificate2',
+          'A conexão 2 precisa ser de outro titular (a mesma conta nas duas derruba as sessões).',
+        );
       await saveIntegration(kind, {
         enabled: input.enabled,
-        config: {
-          ...config,
-          authMethod,
-          ...(input.cpf ? { cpf: input.cpf } : {}),
-          ...(certificate ? { certificate: certificate.info } : {}),
-        },
-        secrets: {
-          password: input.password,
-          totpSecret: input.totpSecret,
-          ...(certificate ? { certificateKey: certificate.privateKey, certificateChain: certificate.certChain } : {}),
-        },
-        credentialKeys: ['authMethod', 'cpf', 'password', 'totpSecret', 'certificateKey', 'certificateChain'],
+        config,
+        secrets,
+        removeSecrets,
+        credentialKeys: [
+          'authMethod', 'cpf', 'password', 'totpSecret', 'certificateKey', 'certificateChain',
+          'account2', 'password2', 'totpSecret2', 'certificateKey2', 'certificateChain2',
+        ],
       });
-      const next = await getIntegration(kind);
-      const fingerprint = readJusbrConfig(next).account?.fingerprint;
-      if (fingerprint !== readJusbrConfig(current).account?.fingerprint) await clearJusbrSession();
-      else if (fingerprint) await clearJusbrRefusal(fingerprint);
+      const before = readJusbrConfig(current).accounts;
+      const after = readJusbrConfig(await getIntegration(kind)).accounts;
+      for (const [index, account] of after.entries()) {
+        const fingerprint = account?.fingerprint;
+        if (fingerprint !== before[index]?.fingerprint) await clearJusbrSession(index);
+        else if (fingerprint) await clearJusbrRefusal(fingerprint, index);
+      }
     } else {
-      if (kind === 'DATAJUD' && input.enabled && !(input.apiKey || current.secrets.apiKey))
-        throw Errors.field('apiKey', 'Informe a chave pública do DataJud.');
       await saveIntegration(kind, {
         enabled: input.enabled,
         config: kind === 'CNJ_DAILY_LIST' && input.extraHosts ? { extraHosts: input.extraHosts } : {},
-        secrets: kind === 'DATAJUD' ? { apiKey: input.apiKey } : undefined,
-        credentialKeys: ['apiKey'],
       });
     }
     await this.log('source.update', kind, { changed: true, enabled: input.enabled });
@@ -279,19 +353,13 @@ export class SearchApiService {
   async testSource(kind: SearchApiSource) {
     await this.sensitive();
     const r =
-      kind === 'JUSBR'
-        ? await testJusbr()
-        : kind === 'DATAJUD'
-          ? await testDatajud()
-          : kind === 'DJEN'
-            ? await testDjen()
-            : await testDailyList();
+      kind === 'JUSBR' ? await testJusbr() : kind === 'DJEN' ? await testDjen() : await testDailyList();
     await recordIntegrationTest(kind, r.ok, r.message);
     await this.log('source.test', kind, r);
     return r;
   }
   async removeSource(kind: SearchApiSource) {
-    if (!['JUSBR', 'DATAJUD'].includes(kind)) throw Errors.rule('NO_CREDENTIALS', 'Esta fonte não possui credenciais.');
+    if (kind !== 'JUSBR') throw Errors.rule('NO_CREDENTIALS', 'Esta fonte não possui credenciais.');
     await clearIntegration(kind);
     if (kind === 'JUSBR') await clearJusbrSession();
     await this.log('source.delete', kind);
@@ -315,148 +383,6 @@ export class SearchApiService {
     await this.log('dailyList.enqueue', 'CNJ_DAILY_LIST', { jobId: job.id });
     return { jobId: job.id };
   }
-  /**
-   * DataJud residual: preenche só classe, assunto, vara e distribuição ainda vazios nos processos monitorados.
-   * Não grava andamentos nem partes; a base é a Comunica CNJ e os andamentos vêm do tribunal ou do JUS.BR.
-   */
-  async enrichDatajud() {
-    const config = await getIntegration('DATAJUD');
-    if (!config.enabled || !config.secrets.apiKey) return { enriched: 0 };
-    const offices = await this.prisma.admin.processMonitoring.findMany({
-      where: { requested: true },
-      distinct: ['tenantId'],
-      select: { tenantId: true },
-    });
-    const candidates = await this.prisma.admin.tenant.findMany({
-      where: {
-        id: { in: offices.map((office) => office.tenantId) },
-        status: { in: ['ACTIVE', 'TRIAL'] },
-        deletedAt: null,
-      },
-      select: { id: true, subscription: { select: { plan: { select: { features: true } } } } },
-    });
-    const activeOffices = candidates.filter((office) => {
-      const features = office.subscription?.plan.features;
-      return !features || typeof features !== 'object' || Array.isArray(features) || features.lawsuitSearch !== false;
-    });
-    for (const office of activeOffices) await this.limits.monitoringQuota(office.id);
-    const targets = await this.prisma.admin.monitoringTarget.findMany({
-      where: {
-        tenantId: { in: activeOffices.map((office) => office.id) },
-        instanceId: null,
-        monitoring: { requested: true, suspended: false },
-      },
-      include: { monitoring: true },
-    });
-    const matters = await this.prisma.admin.matter.findMany({
-      where: {
-        id: { in: targets.map((target) => target.matterId) },
-        deletedAt: null,
-        status: 'ACTIVE',
-        OR: [
-          { actionType: null },
-          { actionType: '' },
-          { subject: null },
-          { subject: '' },
-          // Sem juízo: nenhum dos três campos preenchido (o cadastro grava o juízo em courtDivision).
-          {
-            AND: [
-              { OR: [{ courtDivision: null }, { courtDivision: '' }] },
-              { OR: [{ courtBranch: null }, { courtBranch: '' }] },
-              { OR: [{ courtForum: null }, { courtForum: '' }] },
-            ],
-          },
-          { distributedAt: null },
-        ],
-      },
-      select: { id: true, instance: true },
-    });
-    const byMatter = new Map(matters.map((row) => [row.id, row]));
-    const rows = targets.filter((target) => byMatter.has(target.matterId));
-    let enriched = 0;
-    for (let offset = 0; offset < rows.length; offset += 100) {
-      const batch = rows.slice(offset, offset + 100);
-      let documents: Awaited<ReturnType<typeof datajudByNumbers>>;
-      try {
-        documents = await datajudByNumbers([...new Set(batch.map((row) => row.monitoring.cnjNumber))], {
-          priority: 'LOW',
-          coverOnly: true,
-        });
-      } catch (error) {
-        if (!(error instanceof DatajudError)) throw error;
-        // Chave recusada é configuração a corrigir no painel: a falha fica registrada com o motivo real.
-        if (error.code === 'FORBIDDEN') throw Errors.upstream(error.message, { code: error.code });
-        // Pausa, limite, circuito aberto ou resposta parcial do DataJud: a rodada para aqui sem falhar o cron.
-        // O que já foi gravado fica; os processos restantes voltam na próxima rodada (a cada 8 h).
-        console.warn(`[datajud] Enriquecimento adiado (${error.code}): ${error.message} ${enriched} processo(s) completado(s) nesta rodada.`);
-        return { enriched, deferred: error.code };
-      }
-      for (const row of batch) {
-        const instance = byMatter.get(row.matterId)!.instance;
-        const degree = instance === 'SECOND' ? 'G2' : instance === 'FIRST' ? 'G1' : null;
-        const data = documents.get(row.monitoring.cnjNumber)?.find((record) => !degree || record.degree === degree);
-        if (!data) continue;
-        const persisted = await Ctx.runAsTenant(row.tenantId, () =>
-          this.prisma.tx(async (tx) => {
-            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${row.tenantId + ':monitoring-quota'},0))`;
-            const current = await tx.monitoringTarget.findFirst({
-              where: {
-                id: row.id,
-                tenantId: row.tenantId,
-                monitoring: {
-                  id: row.monitoringId,
-                  requested: true,
-                  suspended: false,
-                  generation: row.monitoring.generation,
-                },
-              },
-            });
-            if (!current) return false;
-            await tx.$queryRaw`SELECT id FROM "Matter" WHERE id=${row.matterId} AND "tenantId"=${row.tenantId} FOR UPDATE`;
-            const matter = await tx.matter.findFirst({
-              where: { id: row.matterId, tenantId: row.tenantId, deletedAt: null, status: 'ACTIVE' },
-            });
-            if (!matter) return false;
-            // Juízo no formato do app ("3º Juizado Especial Cível de Cascavel/PR"), só para processo ainda sem juízo.
-            const court =
-              !matter.courtDivision && !matter.courtBranch && !matter.courtForum && data.organ
-                ? normalizeCourtName(data.organ.name, {
-                    actionType: matter.actionType || data.classe?.name,
-                    cnjNumber: matter.cnjNumber ?? row.monitoring.cnjNumber,
-                    instance: matter.instance,
-                  })
-                : '';
-            const fields = {
-              ...(!matter.actionType && data.classe ? { actionType: data.classe.name } : {}),
-              ...(!matter.subject && data.subjects.length
-                ? { subject: data.subjects.map((subject) => subject.name).join('; ') }
-                : {}),
-              ...(court ? { courtDivision: court } : {}),
-              ...(!matter.distributedAt && data.filedAt
-                ? { distributedAt: new Date(data.filedAt.slice(0, 10) + 'T00:00:00Z') }
-                : {}),
-            };
-            if (!Object.keys(fields).length) return false;
-            await tx.matter.updateMany({ where: { id: matter.id, tenantId: row.tenantId }, data: fields });
-            await this.audit.log(
-              {
-                action: 'searchApi.datajud.enrich',
-                entity: 'Matter',
-                entityId: row.matterId,
-                tenantId: row.tenantId,
-                after: { source: 'DATAJUD', provisional: true, fields: Object.keys(fields), loadedAt: data.loadedAt },
-              },
-              tx,
-            );
-            return true;
-          }),
-        );
-        if (persisted) enriched++;
-      }
-    }
-    return { enriched };
-  }
-
   async readDailyList() {
     const started = new Date();
     const result = await runDailyList();
@@ -545,5 +471,29 @@ export class SearchApiService {
           update: { value: value ?? 0, sample: row.total },
         });
     return { monitored: rows.length };
+  }
+}
+
+/** Dados públicos salvos da conexão 2 do JUS.BR (`config.account2`), ou `null` sem ela. */
+function jusbrAccount2Config(config: Record<string, unknown>): Record<string, unknown> | null {
+  const value = config.account2;
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+/** Lê o .pfx enviado num campo do painel (`certificate` ou `certificate2`), ou `null` sem arquivo. */
+function readCertificateField(
+  file: string | undefined,
+  password: string | undefined,
+  field: 'certificate' | 'certificate2',
+): ReturnType<typeof readPfx> | null {
+  if (!file) return null;
+  try {
+    return readPfx(file, password ?? '');
+  } catch (error) {
+    if (error instanceof CertificateFileError)
+      throw Errors.field(error.field === 'certificatePassword' ? `${error.field}${field.slice(11)}` : field, error.message);
+    throw error;
   }
 }

@@ -21,23 +21,36 @@ export interface AdminNavItem {
   end?: boolean;
   /** Fica fora do menu lateral (vira botão no cabeçalho), mas continua na pesquisa e nas permissões. */
   headerOnly?: boolean;
+  /** Grupo do menu lateral (rótulo em caixa alta pequena acima do primeiro item, como no console do Chatwoot). */
+  group?: AdminNavGroup;
+  /** Sempre na barra de abas do celular; os demais ficam em "Mais". */
+  pinned?: boolean;
+  /** Nome curto para a barra de abas do celular, abaixo do ícone. */
+  tabLabel?: string;
 }
+
+/** Grupos do menu, na ordem em que aparecem: o Painel fica sozinho no topo, sem rótulo. */
+export const ADMIN_NAV_GROUPS = ['Clientes', 'Comercial', 'Plataforma'] as const;
+export type AdminNavGroup = (typeof ADMIN_NAV_GROUPS)[number];
 
 const SA = '/superadmin';
 
-/** Os destinos, numa lista única sem títulos: o Painel, os de clientes, os comerciais, os da plataforma e os da administração do painel. */
+/**
+ * Os destinos, no método do console do Chatwoot (03/12/2026): o Painel sozinho no topo e os demais em grupos com rótulo —
+ * Clientes, Comercial e Plataforma (onde ficam também Atividades e Configurações, como a "Instância" do Chatwoot).
+ */
 export const ADMIN_NAV: AdminNavItem[] = [
-  { to: SA, label: 'Painel', icon: <LayoutDashboardIcon />, end: true, keywords: 'início visão geral serviços sistema versão erros servidor' },
-  { to: `${SA}/accounts`, label: 'Contas e usuários', icon: <Building2Icon />, keywords: 'escritórios clientes contas usuários pessoas sessões membros exportações limites uso teste grátis estender renovar' },
-  { to: `${SA}/acquisition`, label: 'Aquisição', areasAny: ['CLIENTS', 'PLATFORM'], icon: <Icon name="bullseye-pointer" />, keywords: 'origem campanha anúncio utm google ads meta microsoft funil conversão cadastro custo por cliente gasto marketing' },
-  { to: `${SA}/support`, label: 'Atendimento', areasAny: ['CLIENTS', 'PLATFORM'], icon: <SupportAgentIcon />, feature: 'support', keywords: 'suporte whatsapp meta conexão credenciais webhook conversas mensagens chat ajuda respostas rápidas modelos' },
-  { to: `${SA}/mail`, label: 'E-mail', areasAny: ['PLATFORM'], icon: <Icon name="envelope" />, keywords: 'caixa de entrada mensagens enviar responder encaminhar assinatura modelos templates suporte contato devoluções' },
-  { to: `${SA}/plans`, label: 'Planos', icon: <LayersIcon />, keywords: 'preços ciclos cupons descontos adicionais limites promoções funções recursos incluídos' },
-  { to: `${SA}/billing`, label: 'Cobranças', icon: <ReceiptTextIcon />, keywords: 'faturas boletos pix assinaturas inadimplência conciliação conferência webhooks notificações de pagamento regras multa juros resultados receita' },
-  { to: `${SA}/integrations`, label: 'Integrações', icon: <PlugIcon />, areasAny: ['PLATFORM', 'OPERATIONS'], keywords: 'asaas efí e-mail smtp armazenamento s3 google consultas judiciais jusbr datajud djen captcha índices' },
-  { to: `${SA}/repository`, label: 'Repositório', icon: <Merge />, feature: 'gitPanel', keywords: 'código commit envio pull repositório github git branch' },
-  { to: `${SA}/activity`, label: 'Atividades', icon: <HistoryIcon />, headerOnly: true, keywords: 'auditoria histórico alterações quem alterou log' },
-  { to: `${SA}/settings`, label: 'Configurações', icon: <SettingsIcon />, areasAny: ['PLATFORM', 'OPERATIONS', 'CLIENTS'], keywords: 'equipe superadmin administradores acessos permissões áreas contato cadastro teste grátis avaliação segurança retenção comunicação avisos central de ajuda manutenção' },
+  { to: SA, label: 'Painel', icon: <LayoutDashboardIcon />, end: true, pinned: true, keywords: 'início visão geral serviços sistema versão erros servidor' },
+  { to: `${SA}/accounts`, label: 'Contas e usuários', tabLabel: 'Contas', group: 'Clientes', pinned: true, icon: <Building2Icon />, keywords: 'escritórios clientes contas usuários pessoas sessões membros exportações limites uso teste grátis estender renovar' },
+  { to: `${SA}/acquisition`, label: 'Aquisição', group: 'Clientes', areasAny: ['CLIENTS', 'PLATFORM'], icon: <Icon name="bullseye-pointer" />, keywords: 'origem campanha anúncio utm google ads meta microsoft funil conversão cadastro custo por cliente gasto marketing' },
+  { to: `${SA}/support`, label: 'Atendimento', group: 'Clientes', pinned: true, areasAny: ['CLIENTS', 'PLATFORM'], icon: <SupportAgentIcon />, feature: 'support', keywords: 'suporte whatsapp meta conexão credenciais webhook conversas mensagens chat ajuda respostas rápidas modelos relatórios primeira resposta resolução notas avaliações atendentes' },
+  { to: `${SA}/mail`, label: 'E-mail', group: 'Clientes', areasAny: ['PLATFORM'], icon: <Icon name="envelope" />, keywords: 'caixa de entrada mensagens enviar responder encaminhar assinatura modelos templates suporte contato devoluções' },
+  { to: `${SA}/plans`, label: 'Planos', group: 'Comercial', icon: <LayersIcon />, keywords: 'preços ciclos cupons descontos adicionais limites promoções funções recursos incluídos' },
+  { to: `${SA}/billing`, label: 'Cobranças', group: 'Comercial', icon: <ReceiptTextIcon />, keywords: 'faturas boletos pix assinaturas inadimplência conciliação conferência webhooks notificações de pagamento regras multa juros resultados receita' },
+  { to: `${SA}/integrations`, label: 'Integrações', group: 'Plataforma', icon: <PlugIcon />, areasAny: ['PLATFORM', 'OPERATIONS'], keywords: 'asaas efí e-mail smtp armazenamento s3 google consultas judiciais jusbr djen captcha índices' },
+  { to: `${SA}/repository`, label: 'Repositório', group: 'Plataforma', icon: <Merge />, feature: 'gitPanel', keywords: 'código commit envio pull repositório github git branch' },
+  { to: `${SA}/activity`, label: 'Atividades', group: 'Plataforma', icon: <HistoryIcon />, keywords: 'auditoria histórico alterações quem alterou log' },
+  { to: `${SA}/settings`, label: 'Configurações', tabLabel: 'Ajustes', group: 'Plataforma', pinned: true, icon: <SettingsIcon />, areasAny: ['PLATFORM', 'OPERATIONS', 'CLIENTS'], keywords: 'equipe superadmin administradores acessos permissões áreas contato cadastro teste grátis avaliação segurança retenção comunicação avisos central de ajuda manutenção' },
 ];
 
 type AdminUser = PlatformAccess & { platformRole: string };

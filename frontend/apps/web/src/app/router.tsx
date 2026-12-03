@@ -147,6 +147,14 @@ function PlanModule({ name }: { name: string }) {
     : <Outlet />;
 }
 
+/** Endereço que saiu do app: leva ao novo, fora dele. */
+function ExternalRedirect({ to }: { to: string }) {
+  useEffect(() => {
+    window.location.replace(to);
+  }, [to]);
+  return <PageLoading />;
+}
+
 const appRoutes: RouteObject[] = [
   { index: true, element: <Navigate to="workspace" replace /> },
   { element: <PlanModule name="workflows" />, children: workflows },
@@ -170,6 +178,8 @@ export const router = createBrowserRouter([{ element: <NavigationCoordinator />,
       { path: '/invite/:token', element: <Pw.Invite /> },
       { path: '/signup', element: <Pw.Signup /> },
       { path: '/install', element: <InstallPage /> },
+      // A página pública de status mudou para a hospedagem do site (status.orvya.net, 03/12/2026).
+      { path: '/status', element: <ExternalRedirect to="https://status.orvya.net/" /> },
       { path: '*', element: <OutsideApp /> },
     ],
   },

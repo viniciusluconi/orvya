@@ -4,7 +4,7 @@ import { TabPanel } from '@orvya/ui';
 import { useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Avatar, BackLink, Button, Card, CopyButton, Field, FormModal, Modal, PageHeader, RadioGroup, RowMenu, Skeleton, Table, Tabs, TextInput, useToast, useConfirm, type Column, type ToastId } from '@orvya/ui';
+import { Avatar, BackLink, Button, Card, CopyButton, Field, FormModal, Icon, Modal, RadioGroup, RowMenu, Skeleton, Table, Tabs, TextInput, useToast, useConfirm, type Column, type ToastId } from '@orvya/ui';
 import { PLATFORM_ROLE_LABEL, SIGNUP_GOAL_LABELS, SIGNUP_PROCESS_VOLUME_LABELS, SIGNUP_SOURCE_LABELS, type SignupGoal, type SignupProcessVolume, type SignupSource } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
@@ -13,6 +13,8 @@ import { AuditList } from '../components/shared';
 import { PROFILE_LABEL } from '../format';
 import { UserStatusBadge as UserStatus } from './accounts/UsersTab';
 import { accountsPath } from '../paths';
+import { HeroHeader } from '../kit';
+import { UserDevicesTab } from './UserDevicesTab';
 import { Badge } from '@orvya/ui';
 
 interface UserDetail {
@@ -39,7 +41,7 @@ export default function UserDetailPage() {
   const toast = useToast();
   const qc = useQueryClient();
   const f = useQueryFilters({ tab: 'tenants' });
-  const tab = ['tenants', 'sessions', 'audit'].includes(f.values.tab) ? f.values.tab : 'tenants';
+  const tab = ['tenants', 'sessions', 'devices', 'audit'].includes(f.values.tab) ? f.values.tab : 'tenants';
   const setTab = (key: string) => f.set({ tab: key });
   const [modal, setModal] = useState<UserModal>(null);
   const [revokeOne, setRevokeOne] = useState<string | null>(null);
@@ -105,16 +107,26 @@ export default function UserDetailPage() {
   ];
   return (
     <>
-      <PageHeader
+      <HeroHeader
         back={<BackLink to={accountsPath('users')} label="Contas e usuários" />}
-        media={<Avatar name={u.name} size="xl" decorative />}
+        avatar={<Avatar name={u.name} size="xl" decorative />}
         title={u.name}
         badges={<>
           <UserStatus u={u} />
           {u.platformRole !== 'NONE' && <Badge tone="info">{PLATFORM_ROLE_LABEL[u.platformRole] ?? u.platformRole}</Badge>}
           {u.isPrimary && <Badge tone="neutral">Superadministrador padrão</Badge>}
         </>}
-        subtitle={`${u.email} · criado em ${dateTime(u.createdAt)} · ${u.lastLoginAt ? `último acesso ${dateTime(u.lastLoginAt)}` : 'nunca acessou'}`}
+        details={[
+          { icon: 'envelope', text: u.email },
+          { icon: 'calendar', text: `criado em ${dateTime(u.createdAt)}` },
+          { icon: 'clock', text: u.lastLoginAt ? `último acesso ${dateTime(u.lastLoginAt)}` : 'nunca acessou' },
+        ]}
+        facts={[
+          { icon: 'building', label: 'Escritórios', value: d.memberships.length.toLocaleString('pt-BR'), tone: 'text-primary' },
+          { icon: 'desktop', label: 'Sessões ativas', value: d.sessions.length.toLocaleString('pt-BR'), tone: 'text-success' },
+          { icon: 'sign-in', label: 'Último acesso', value: u.lastLoginAt ? dateTime(u.lastLoginAt) : 'Nunca', tone: 'text-warning' },
+          { icon: 'lock', label: 'Tentativas com erro', value: u.failedLoginCount.toLocaleString('pt-BR') },
+        ]}
         actions={canManage ? <RowMenu label="Mais ações" items={[
                 { label: 'Excluir usuário', danger: true, hidden: u.isPrimary, disabled: remove.isPending, onClick: async () => {
                   if (await confirm({ title: 'Excluir conta de usuário', message: `Excluir a conta de ${u.name} (${u.email}) da plataforma inteira agora? Todos os vínculos e acessos serão removidos imediatamente. Os registros dos escritórios serão preservados e as responsabilidades serão transferidas para os administradores. Esta ação não pode ser desfeita.`, confirmLabel: 'Excluir conta', danger: true })) remove.mutate();
@@ -132,9 +144,10 @@ export default function UserDetailPage() {
             value={tab}
             onChange={setTab}
             items={[
-              { key: 'tenants', label: 'Escritórios' },
-              { key: 'sessions', label: 'Sessões ativas' },
-              { key: 'audit', label: 'Histórico' },
+              { key: 'tenants', label: 'Escritórios', icon: <Icon name="building" /> },
+              { key: 'sessions', label: 'Sessões ativas', icon: <Icon name="desktop" /> },
+              { key: 'devices', label: 'Aparelhos', icon: <Icon name="mobile" /> },
+              { key: 'audit', label: 'Histórico', icon: <Icon name="history" /> },
             ]}
           /><TabPanel idPrefix="tabs-userdetailpage-1" value={tab}>
           <div className="mt-5">
@@ -157,6 +170,7 @@ export default function UserDetailPage() {
               ) : (
                 <EmptyState compact illustration="devices" title="Nenhuma sessão ativa" />
               ))}
+            {tab === 'devices' && <UserDevicesTab userId={id} canManage={canManage} />}
             {tab === 'audit' && <AuditList path={`/superadmin/users/${id}/audit`} withTenant />}
           </div>
         </TabPanel></div>

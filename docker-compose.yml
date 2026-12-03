@@ -313,6 +313,14 @@ services:
       REDIS_KEY_PREFIX: 'orvya_php:'
       COURT_BROWSER_URL: http://court-browser:3200
       APP_URL: ${APP_URL:-http://localhost:8088}
+      # Saídas alternativas (VMs na AWS): sempre nos hosts listados e como reserva dos demais *.jus.br
+      # que recusam a saída direta; vazias, tudo sai direto (publicCourts/egress.ts).
+      COURT_PROXY_URLS: ${COURT_PROXY_URLS:-}
+      COURT_PROXY_URL: ${COURT_PROXY_URL:-}
+      COURT_PROXY_HOSTS: ${COURT_PROXY_HOSTS:-}
+      COURT_PROXY_FALLBACK: ${COURT_PROXY_FALLBACK:-on}
+      # Hosts com IPv6 (TRTs, DJEN) saem pelo IPv6; os demais seguem no IPv4 (happy eyeballs do Node).
+      NODE_OPTIONS: --dns-result-order=ipv6first
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -502,6 +510,12 @@ services:
 
 networks:
   internal:
+    # IPv6 (NAT do Docker): parte dos TRTs recusa o IPv4 do VPS no AWS WAF e responde pelo IPv6 (03/12/2026).
+    enable_ipv6: true
+    ipam:
+      config:
+        - subnet: 172.18.0.0/16
+        - subnet: fd42:6f72:7679::/64
   # Sem saída externa: só as verificações e os serviços de teste.
   checks:
     internal: true

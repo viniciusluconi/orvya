@@ -158,6 +158,21 @@ class Matter extends Model
         return $this->hasMany(FinancialEntry::class, 'matterId', 'id');
     }
 
+    public function restrictedActivities(): HasMany
+    {
+        return $this->hasMany(Activity::class, 'restrictedMatterId', 'id');
+    }
+
+    public function restrictedConsultations(): HasMany
+    {
+        return $this->hasMany(Consultation::class, 'restrictedMatterId', 'id');
+    }
+
+    public function restrictedDocuments(): HasMany
+    {
+        return $this->hasMany(Document::class, 'restrictedMatterId', 'id');
+    }
+
     public function odsignEnvelopes(): HasMany
     {
         return $this->hasMany(OdsignEnvelope::class, 'matterId', 'id');

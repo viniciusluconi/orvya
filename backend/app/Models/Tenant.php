@@ -91,6 +91,11 @@ class Tenant extends Model
         return $this->hasOne(Subscription::class, 'tenantId', 'id');
     }
 
+    public function couponRedemptions(): HasMany
+    {
+        return $this->hasMany(CouponRedemption::class, 'tenantId', 'id');
+    }
+
     public function billingSettings(): HasOne
     {
         return $this->hasOne(OfficeBillingSettings::class, 'tenantId', 'id');

@@ -8,7 +8,6 @@ export const SEARCH_API_ROUTES = {
   /** Visão geral dos tribunais. */
   courts: `${SEARCH_API_HREF}/tribunais`,
   jusbr: `${SEARCH_API_HREF}/jusbr`,
-  datajud: `${SEARCH_API_HREF}/datajud`,
   djen: `${SEARCH_API_HREF}/djen`,
   dailyList: `${SEARCH_API_HREF}/lista-diaria`,
   captcha: `${SEARCH_API_HREF}/2captcha`,
