@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom';
 import { PageHeader, Tabs } from '@orvya/ui';
 import { usePerms } from '@/lib/auth';
+import { useCaptainStatus } from '@/modules/captain/api';
 
-export type AdminTabKey = 'office' | 'teams' | 'access' | 'publications' | 'templates' | 'integrations' | 'workflows' | 'tables' | 'holidays' | 'plan';
+export type AdminTabKey = 'office' | 'teams' | 'access' | 'publications' | 'templates' | 'integrations' | 'workflows' | 'tables' | 'holidays' | 'plan' | 'captain';
 
 /**
  * Abas que ficam em outros módulos: a página do módulo repete o cabeçalho e as abas das configurações.
@@ -18,6 +19,7 @@ export const ADMIN_TAB_LINKS: Partial<Record<AdminTabKey, string>> = {
 
 export function useAdminTabItems() {
   const perms = usePerms();
+  const captain = useCaptainStatus(perms.can('admin.access'));
   const items: { key: AdminTabKey; label: string; hidden?: boolean }[] = [
     { key: 'office', label: 'Escritório' },
     { key: 'teams', label: 'Equipe' },
@@ -25,6 +27,7 @@ export function useAdminTabItems() {
     { key: 'plan', label: 'Plano de uso', hidden: !perms.can('plan.manage') },
     { key: 'templates', label: 'Modelos de documento' },
     { key: 'integrations', label: 'Integrações' },
+    { key: 'captain', label: 'Captain', hidden: !captain.data?.available },
     { key: 'workflows', label: 'Workflows', hidden: !perms.feature('workflows') },
 
     { key: 'tables', label: 'Tabelas' },

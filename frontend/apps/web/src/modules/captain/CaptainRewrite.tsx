@@ -1,0 +1,97 @@
+import { useState } from 'react';
+import { Button, Dropdown, Modal, Textarea, useToast } from '@orvya/ui';
+import { CaptainMark } from '@/widget/icons';
+import { api, errorMessage } from '@/lib/api';
+import { useCaptainFeature } from './api';
+
+export type RewriteOperation = 'fix' | 'improve' | 'formal' | 'simple' | 'shorter' | 'friendly' | 'translate_en' | 'translate_es';
+
+const OPERATIONS: { key: RewriteOperation; label: string }[] = [
+  { key: 'simple', label: 'Linguagem simples (para o cliente)' },
+  { key: 'formal', label: 'Mais formal' },
+  { key: 'shorter', label: 'Mais curto' },
+  { key: 'friendly', label: 'Mais cordial' },
+  { key: 'improve', label: 'Melhorar a escrita' },
+  { key: 'fix', label: 'Corrigir ortografia e gramática' },
+  { key: 'translate_en', label: 'Traduzir para o inglês' },
+  { key: 'translate_es', label: 'Traduzir para o espanhol' },
+];
+
+/** Texto do editor rico, com um parágrafo por linha. */
+export function htmlToText(html: string): string {
+  const doc = new DOMParser().parseFromString(html.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li|h\d)>/gi, '\n'), 'text/html');
+  return (doc.body.textContent ?? '').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** Volta para o editor rico: cada linha vira um parágrafo. */
+export function textToHtml(text: string): string {
+  return text
+    .split(/\n/)
+    .map((line) => line.trim())
+    .filter((line, i, all) => line !== '' || (i > 0 && all[i - 1] !== ''))
+    .map((line) => (line ? `<p>${escape(line)}</p>` : ''))
+    .join('');
+}
+
+/**
+ * Botão Captain dos textos (porte das tarefas do editor do Chatwoot): linguagem simples, mais formal, mais curto,
+ * cordial, melhorar, corrigir e traduzir. A resposta aparece para conferir; só substitui o texto ao confirmar.
+ * `format="html"` lê e devolve o HTML do editor rico (a formatação vira parágrafos).
+ */
+export function CaptainRewriteButton({ value, onApply, format = 'text', disabled }: { value: string; onApply: (next: string) => void; format?: 'text' | 'html'; disabled?: boolean }) {
+  const feature = useCaptainFeature('editor');
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<{ op: RewriteOperation; text: string } | null>(null);
+  if (!feature.visible) return null;
+  const plain = format === 'html' ? htmlToText(value) : value.trim();
+  const run = async (op: RewriteOperation) => {
+    if (!plain) return toast.error('Escreva o texto antes de usar o Captain.');
+    setBusy(true);
+    try {
+      const r = await api.post<{ text: string }>('/captain/tasks/rewrite', { operation: op, text: plain });
+      setPreview({ op, text: r.text });
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const label = OPERATIONS.find((o) => o.key === preview?.op)?.label ?? 'Captain';
+  return (
+    <>
+      <Dropdown
+        align="end"
+        items={OPERATIONS.map((o) => ({ label: o.label, onClick: () => void run(o.key), disabled: !feature.usable }))}
+        trigger={(props) => (
+          <Button {...props} type="button" variant="ghost" size="sm" loading={busy} disabled={disabled || busy} title={feature.usable ? 'Reescrever com o Captain' : (feature.reason ?? undefined)}>
+            <CaptainMark size={14} /> Captain
+          </Button>
+        )}
+      />
+      <Modal
+        open={!!preview}
+        onClose={() => setPreview(null)}
+        title={<span className="flex items-center gap-2"><CaptainMark size={16} /> {label}</span>}
+        footer={
+          <>
+            <Button variant="cancel" onClick={() => setPreview(null)}>Cancelar</Button>
+            <Button
+              onClick={() => {
+                if (preview) onApply(format === 'html' ? textToHtml(preview.text) : preview.text);
+                setPreview(null);
+              }}
+            >
+              Usar este texto
+            </Button>
+          </>
+        }
+      >
+        <Textarea aria-label="Texto sugerido pelo Captain" rows={10} value={preview?.text ?? ''} onChange={(e) => setPreview((p) => (p ? { ...p, text: e.target.value } : p))} />
+        <p className="mt-2 text-xs text-muted-foreground">Gerado pelo Captain. Confira e ajuste antes de usar.</p>
+      </Modal>
+    </>
+  );
+}

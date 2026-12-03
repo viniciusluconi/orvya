@@ -8,6 +8,8 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { date, dateTime } from '@/lib/format';
+import { PublicationCaptainCard } from '@/modules/captain/CaptainCards';
+import type { PublicationCaptainResult } from '@/modules/captain/api';
 import { AssignModal } from './AssignModal';
 import { PublicationActivitiesCard, type SuggestionItem } from './PublicationActivitiesCard';
 import { matterTitle, PublicationMatterCard } from './PublicationMatterCard';
@@ -89,9 +91,11 @@ export default function PublicationDetailPage() {
 
   const [treated, setTreated] = useState<Exclude<Treatment, 'exclude'> | null>(null);
   const [assign, setAssign] = useState(false);
+  const [captainAssign, setCaptainAssign] = useState<PublicationCaptainResult | null>(null);
   useEffect(() => {
     setTreated(null);
     setAssign(false);
+    setCaptainAssign(null);
   }, [id]);
   // A atividade aberta por cima da página pode ter sido concluída ou cancelada: ao fechar, a lista dela se atualiza.
   const openActivity = sp.get('activity');
@@ -277,6 +281,16 @@ export default function PublicationDetailPage() {
       )}
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,22.5rem)]">
         <div className="min-w-0 space-y-5">
+          {canAccess && (
+            <PublicationCaptainCard
+              publicationId={p.id}
+              canAssign={!readOnly}
+              onAssign={(r) => {
+                setCaptainAssign(r);
+                setAssign(true);
+              }}
+            />
+          )}
           <PublicationTextCard text={content} query={term} details={detailsRows} />
         </div>
         <div className="min-w-0 space-y-5">
@@ -304,9 +318,14 @@ export default function PublicationDetailPage() {
         <AssignModal
           publication={p}
           title="Criar atividades e concluir"
-          onClose={() => setAssign(false)}
+          captainSuggestions={captainAssign?.suggestions}
+          onClose={() => {
+            setAssign(false);
+            setCaptainAssign(null);
+          }}
           onDone={() => {
             setAssign(false);
+            setCaptainAssign(null);
             setTreated('complete');
             void refresh();
           }}

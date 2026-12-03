@@ -8,10 +8,11 @@ import { useMe } from '@/lib/auth';
 import NotFoundPage from '@/pages/NotFoundPage';
 import { supportInboxesPath } from '../../../paths';
 import { useSaPerms } from '../../../ui';
+import { CaptainInboxCard } from '../../captain/CaptainInboxCard';
 import { WidgetPreview } from './WidgetPreview';
 import { FIELD_MODES, REPLY_TIMES, WEEK_DAYS, type FieldMode, type InboxDetail, type InboxSettings, type ReplyTime } from './types';
 
-type Tab = 'settings' | 'appearance' | 'prechat' | 'hours' | 'install';
+type Tab = 'settings' | 'appearance' | 'prechat' | 'hours' | 'install' | 'captain';
 
 const TABS: { key: Tab; label: string }[] = [
   { key: 'settings', label: 'Configurações' },
@@ -19,6 +20,7 @@ const TABS: { key: Tab; label: string }[] = [
   { key: 'prechat', label: 'Formulário inicial' },
   { key: 'hours', label: 'Horário' },
   { key: 'install', label: 'Instalação' },
+  { key: 'captain', label: 'Captain' },
 ];
 
 const DEFAULTS: InboxSettings = {
@@ -147,6 +149,7 @@ function InboxEditPage() {
           </FormStack>
         </Card>
       )}
+      {!creating && tab === 'captain' && inbox && <CaptainInboxCard inboxId={inbox.id} assistantId={inbox.captainAssistantId} onSaved={() => void detail.refetch()} />}
       {(creating || tab === 'appearance') && (
         <Card title="Aparência">
           <div className="grid gap-6 lg:grid-cols-[1fr_380px]">

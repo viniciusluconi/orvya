@@ -1,5 +1,6 @@
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { HEADER_ICON_BUTTON } from './headerIconButton';
+import { CaptainCopilotButton } from '@/modules/captain/CopilotDrawer';
 import { AddActionButton } from '@/components/AddButton';
 import { sessionContext } from '@/lib/sessionContext';
 import { siteUrl } from '@/lib/siteLinks';
@@ -289,6 +290,7 @@ function Header() {
       <div className="ml-auto flex shrink-0 items-center gap-x-0">
         <IconButton label="Pesquisar no escritório" className="md:hidden" aria-haspopup="dialog" onClick={mobileSearch.show}><SearchIcon /></IconButton>
         <ThemeToggle className="max-md:hidden" />
+        <CaptainCopilotButton className={HEADER_ICON_BUTTON} />
         <IconButton
           ref={bell}
           size="icon-sm"

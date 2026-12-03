@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, 
 import { Dropdown, Field, FloatingPanel, Icon, IconButton, Modal, ModalActions, Textarea, type IconName } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { bytes } from '@/lib/format';
+import { CaptainComposerMenu } from './CaptainCopilot';
 import { EmojiPicker } from './EmojiPicker';
 import type { MediaRule, MediaType, QuickReply } from './types';
 
@@ -12,7 +13,7 @@ import type { MediaRule, MediaType, QuickReply } from './types';
  * conversa (`attach`); antes de sair, a prévia com a legenda. Escrever avisa "digitando…" no máximo a cada 20 s. O "+"
  * mostra só o que o canal aceita (arquivos, modelos e respostas rápidas).
  */
-export interface ComposerHandle { attach: (file: File) => void; focus: () => void }
+export interface ComposerHandle { attach: (file: File) => void; focus: () => void; /** Põe o texto na caixa (sugestão do Captain). */ fill: (text: string) => void }
 
 interface ComposerProps {
   conversationId: string;
@@ -29,6 +30,8 @@ interface ComposerProps {
   onTemplate: () => void;
   onReplies: () => void;
   onTyping: () => void;
+  /** Mostra o Captain (sugerir resposta e reescrever) na caixa. */
+  captain?: boolean;
 }
 
 const TYPES: MediaType[] = ['image', 'video', 'audio', 'document'];
@@ -43,7 +46,7 @@ export function classify(file: File, media: Partial<Record<MediaType, MediaRule>
   return TYPES.find((t) => !!media[t]?.accept.split(',').some((a) => a === ext || (!!file.type && a === file.type.toLowerCase()))) ?? null;
 }
 
-export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Composer({ conversationId, busy, replies, media, templates = true, firstName, maxText, onSend, onMedia, onTemplate, onReplies, onTyping }, ref) {
+export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Composer({ conversationId, busy, replies, media, templates = true, firstName, maxText, onSend, onMedia, onTemplate, onReplies, onTyping, captain = false }, ref) {
   const [text, setText] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const [emojiOpen, setEmojiOpen] = useState(false);
@@ -87,7 +90,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     setCaption(text.trim());
     setPending({ file, type, url: type === 'document' ? null : URL.createObjectURL(file) });
   };
-  useImperativeHandle(ref, () => ({ attach, focus }));
+  useImperativeHandle(ref, () => ({ attach, focus, fill: (value: string) => { change(value.slice(0, maxText)); focus(); } }));
 
   // Outra conversa: limpa tudo o que era da anterior.
   useEffect(() => {
@@ -234,6 +237,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
         <IconButton label="Emojis" data-emoji-toggle aria-expanded={emojiOpen} onClick={() => setEmojiOpen((v) => !v)}>
           <Icon name="smile" />
         </IconButton>
+        {captain && <CaptainComposerMenu conversationId={conversationId} text={text} onText={(v) => { change(v.slice(0, maxText)); focus(); }} />}
         <textarea
           ref={textarea}
           value={text}

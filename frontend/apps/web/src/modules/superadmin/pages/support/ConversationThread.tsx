@@ -5,6 +5,7 @@ import { cn } from '@orvya/ui/lib/utils';
 import { dateTime } from '@/lib/format';
 import { officePath, userPath } from '../../paths';
 import { useSaPerms } from '../../ui';
+import { CaptainConversationButton } from './CaptainCopilot';
 import { Composer, type ComposerHandle } from './Composer';
 import { MessageButtons, TEMPLATE_MEDIA } from './MessageButtons';
 import { MessageMedia } from './MessageMedia';
@@ -57,6 +58,8 @@ export function ConversationThread(props: ThreadProps) {
   const c = thread.conversation;
   const perms = useSaPerms();
   const canReply = perms.canSupportReply;
+  // Copilot do Captain: a área Clientes e escrita (as rotas do Captain no Super Admin).
+  const captain = perms.canClients && perms.canWrite;
   const badge = modeBadge(c, me);
   const files = Object.values(c.capabilities.media).some(Boolean);
   const items = thread.items;
@@ -175,6 +178,7 @@ export function ConversationThread(props: ThreadProps) {
         {canReply && (c.mode === 'AI'
           ? <Button size="sm" loading={busy === 'take'} onClick={props.onTake}>Assumir conversa</Button>
           : <Button size="sm" variant="outline" loading={busy === 'release'} onClick={props.onRelease}>Devolver</Button>)}
+        {captain && <CaptainConversationButton conversationId={c.id} canReply={canReply && !blocked && !noteMode} onSuggestion={(t) => composer.current?.fill(t)} />}
         <RowMenu items={menu} label={`Mais ações para ${c.title}`} />
       </header>
 
@@ -229,7 +233,7 @@ export function ConversationThread(props: ThreadProps) {
           : noteMode
             ? <NoteComposer team={props.team} busy={busy === 'note'} onNote={props.onNote} />
           : !blocked
-            ? <Composer ref={composer} conversationId={c.id} busy={busy === 'send' || busy === 'media' ? busy : null} replies={replies} media={c.capabilities.media} templates={c.capabilities.templates} maxText={c.capabilities.maxText} firstName={firstName(c.title)}
+            ? <Composer ref={composer} conversationId={c.id} busy={busy === 'send' || busy === 'media' ? busy : null} replies={replies} media={c.capabilities.media} templates={c.capabilities.templates} maxText={c.capabilities.maxText} firstName={firstName(c.title)} captain={captain}
                 onSend={props.onSend} onMedia={props.onMedia} onTemplate={props.onTemplate} onReplies={props.onReplies} onTyping={props.onTyping} />
             : (
               <div className="flex flex-wrap items-center gap-3 rounded-md bg-card px-4 py-3 shadow-sm">

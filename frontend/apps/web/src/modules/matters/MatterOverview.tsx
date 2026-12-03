@@ -14,6 +14,7 @@ import {
 } from './MatterDataSections';
 import { MatterConsultations } from './MatterConsultations';
 import { MovementList, useMovementHearings } from './MatterHistoryTab';
+import { MatterCaptainCard } from '@/modules/captain/CaptainCards';
 import { useMediaQuery } from './useMediaQuery';
 import { instanceLabel, type Overview } from './types';
 
@@ -184,7 +185,7 @@ export function RecentMovements({ data, onAdd, onNavigate }: { data: Overview; o
 
 /**
  * Visão geral: capa (dados, partes, últimos andamentos e assunto) na coluna principal e,
- * ao lado, o que o escritório acompanha — agenda, responsável, vínculos e atendimentos.
+ * ao lado, o que o escritório acompanha — agenda, responsável, Captain, vínculos e atendimentos.
  */
 export function MatterOverview({
   data,
@@ -230,6 +231,7 @@ export function MatterOverview({
         <div className="min-w-0 space-y-5">
           {wide && upcoming}
           <MatterAccessCard matter={m} onEdit={onEdit} />
+          <MatterCaptainCard matterId={m.id} secret={!!m.judicialSecrecy} />
           <MatterRelationships data={data} onAdd={onAdd} />
           <MatterConsultations matterId={m.id} onAdd={() => onAdd('CONSULTATION')} />
         </div>

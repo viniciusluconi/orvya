@@ -123,7 +123,7 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
             ? { id: context.consultationId, label: context.consultationLabel ?? 'Atendimento', kind: 'CONSULTATION' }
             : null;
     return {
-      title: existing?.title ?? '',
+      title: existing?.title ?? context.title ?? '',
       titleItemId: existing?.titleItemId ?? '',
       // Nova audiência sugerida: o texto do andamento vai para as observações.
       description: existing?.description ?? (detected?.excerpt ? `Andamento do tribunal:\n${detected.excerpt}` : context.description ?? ''),
