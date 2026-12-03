@@ -81,7 +81,7 @@ class AuthTest extends TestCase
         ['agent' => $agent, 'user' => $user, 'tenant' => $tenant] = $this->escritorio();
         $tenant->update(['status' => 'TRIAL', 'trialEndsAt' => Carbon::now()->addDays(3)->addHour()]);
         $body = $agent->get('/auth/me')->assertOk()->json();
-        $this->assertEqualsCanonicalizing(['sessionKind', 'user', 'tenant', 'membership', 'memberships', 'impersonation', 'plan', 'features', 'preferences', 'appVersion'], array_keys($body));
+        $this->assertEqualsCanonicalizing(['sessionKind', 'user', 'tenant', 'membership', 'memberships', 'impersonation', 'plan', 'features', 'preferences', 'appVersion', 'supportChat'], array_keys($body));
         $this->assertEqualsCanonicalizing(['id', 'name', 'nickname', 'email', 'welcomeOabPending', 'platformRole', 'platformAreas', 'isPrimarySuperAdmin', 'hasPhoto', 'hasPassword', 'phone', 'phoneVerifiedAt', 'google', 'apple'], array_keys($body['user']));
         $this->assertSame([true, null, null], [$body['user']['hasPassword'], $body['user']['phone'], $body['user']['phoneVerifiedAt']]);
         $this->assertSame('APP', $body['sessionKind']);
