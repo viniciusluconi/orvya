@@ -5,6 +5,7 @@ namespace App\Modules\Support;
 use App\Core\Services\AuditService;
 use App\Models\AuditLog;
 use App\Models\SupportConversation;
+use Illuminate\Support\Carbon;
 
 /**
  * Eventos da conversa (assumiu, devolveu, passou para a equipe, contato salvo, encerrado, reaberto, nota…): cada um é
@@ -63,7 +64,7 @@ class SupportEvents
             'support.optout' => ($d['escopo'] ?? null) === 'MARKETING' ? 'A pessoa pediu para não receber mais novidades e ofertas' : 'A pessoa pediu para não receber mais os avisos automáticos',
             'support.invoiceEmailed' => 'Fatura do aviso automático reenviada aos e-mails de cobrança do escritório',
             'support.labels' => self::labelsText($who, $d),
-            'support.snoozed' => ($who ?? 'A equipe').' adiou a conversa até '.(isset($d['ate']) && is_string($d['ate']) ? \Illuminate\Support\Carbon::parse($d['ate'])->setTimezone('America/Sao_Paulo')->format('d/m/Y \à\s H:i') : 'mais tarde'),
+            'support.snoozed' => ($who ?? 'A equipe').' adiou a conversa até '.(isset($d['ate']) && is_string($d['ate']) ? Carbon::parse($d['ate'])->setTimezone('America/Sao_Paulo')->format('d/m/Y \à\s H:i') : 'mais tarde'),
             'support.unsnoozed' => $why ? "A conversa voltou para a fila ({$why})" : ($who ?? 'A equipe').' reativou a conversa adiada',
             default => $l->action,
         };

@@ -4,6 +4,8 @@ namespace App\Modules\Support;
 
 use App\Models\SupportConversation;
 use App\Models\SupportMessage;
+use App\Modules\Support\Inbox\InboxSettings;
+use App\Modules\Support\Inbox\WebsiteChannel;
 use App\Modules\Support\Outreach\OutreachJourneys;
 use App\Modules\Support\Outreach\OutreachService;
 use Illuminate\Support\Carbon;
@@ -32,7 +34,10 @@ class SupportAnsweringService
     public const AUTO_PER_HOUR = 3;
 
     /** Mensagens automáticas em resposta a quem escreve (contam no limite por hora). */
-    public const AUTO_ACTIONS = ['handoff_reply', 'rating_thanks', 'optout_reply', 'outreach_reply'];
+    public const AUTO_ACTIONS = ['handoff_reply', 'rating_thanks', 'optout_reply', 'outreach_reply', 'away_reply'];
+
+    /** Intervalo mínimo entre duas mensagens de fora do horário no widget. */
+    public const AWAY_REPLY_HOURS = 12;
 
     /** Desfechos em que a mensagem fica para a equipe (e vira push no app do iPhone de quem atende). */
     public const TEAM_RESULTS = ['TEAM', 'HANDOFF', 'QUEUED', 'NOTIFIED'];
@@ -114,6 +119,7 @@ class SupportAnsweringService
         if ($c->mode === 'HUMAN') {
             if (! $c->assignedToId) {
                 $this->notifier->notify($c, $m);
+                $this->away($c, $channel);
             }
 
             return 'TEAM';
@@ -124,7 +130,22 @@ class SupportAnsweringService
             return 'RATING';
         }
 
-        return $this->toTeam($c, $m);
+        return $this->toTeam($c, $m, $channel);
+    }
+
+    /**
+     * Widget fora do horário da caixa: a mensagem de ausência, no máximo uma a cada AWAY_REPLY_HOURS horas (só com a
+     * mensagem preenchida nos ajustes da caixa).
+     */
+    private function away(SupportConversation $c, SupportChannel $channel): void
+    {
+        if (! $channel instanceof WebsiteChannel || ! ($inbox = WebsiteChannel::inbox($c)) || InboxSettings::online($inbox)) {
+            return;
+        }
+        $text = InboxSettings::of($inbox)['awayMessage'];
+        if ($text !== '' && ! $this->recent($c, 'away_reply', self::AWAY_REPLY_HOURS)) {
+            $this->auto($c, $channel, $text, 'away_reply');
+        }
     }
 
     /**
@@ -198,10 +219,11 @@ class SupportAnsweringService
      * Sem resposta automática: a mensagem fica para a equipe, que é avisada na hora. A conversa vai para "Aguardando a
      * equipe", com o motivo, e fica na fila até alguém assumir.
      */
-    private function toTeam(SupportConversation $c, SupportMessage $m): string
+    private function toTeam(SupportConversation $c, SupportMessage $m, ?SupportChannel $channel = null): string
     {
         $queued = $this->conversations->handoff($c, self::QUEUE_REASON);
         $this->notifier->notify($c, $m, $queued);
+        $this->away($c, $channel ?? $this->conversations->channel($c));
 
         return $queued ? 'QUEUED' : 'NOTIFIED';
     }

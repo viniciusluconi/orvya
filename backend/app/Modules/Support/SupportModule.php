@@ -18,8 +18,15 @@ class SupportModule extends ServiceProvider
         $this->app->singleton(SupportChannels::class);
     }
 
+    /** O canal das caixas de website (o widget) é do próprio núcleo. */
+    private function registerWebsite(): void
+    {
+        $this->app->make(SupportChannels::class)->register(Inbox\WebsiteChannel::KEY, Inbox\WebsiteChannel::class);
+    }
+
     public function boot(): void
     {
+        $this->registerWebsite();
         $jobs = $this->app->make(JobsService::class);
         $answering = fn (): SupportAnsweringService => $this->app->make(SupportAnsweringService::class);
         $retention = fn (): SupportRetentionService => $this->app->make(SupportRetentionService::class);

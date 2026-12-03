@@ -111,6 +111,12 @@ model PlatformNews {
 
 model PlatformNotice {
   id              String   @id @default(cuid())
+  /// BANNER: faixa acima do cabeçalho (Avisos); CARD: card no fim do menu, junto do teste grátis (Novidades).
+  placement       String   @default("BANNER")
+  /// Título do card (CARD); vazio nas faixas.
+  title           String   @default("")
+  /// Imagem do card (CARD), em geral a de um artigo do blog; vazia nas faixas.
+  imageUrl        String   @default("")
   text            String
   fontSize        Int      @default(14)
   textColor       String
@@ -127,6 +133,7 @@ model PlatformNotice {
   dismissals      PlatformNoticeDismissal[]
 
   @@index([enabled, expiresAt])
+  @@index([placement, enabled, expiresAt])
 }
 
 model PlatformNoticeDismissal {

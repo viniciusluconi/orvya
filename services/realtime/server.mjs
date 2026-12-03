@@ -1,4 +1,5 @@
-// Relay de tempo real do Orvya (REV-001): atende `GET /api/v1/events/stream` sem um processo PHP por conexão.
+// Relay de tempo real do Orvya (REV-001): atende `GET /api/v1/events/stream` sem um processo PHP por conexão, e o
+// `GET /api/v1/widget/stream` dos visitantes do widget das caixas de website.
 //
 // Uma única conexão com o Redis assina os canais dos usuários conectados (contagem de referências) e repassa as
 // mensagens às abas. As regras de sessão ficam no PHP: na abertura, `GET /api/v1/events/authorize` (com o cookie
@@ -208,6 +209,62 @@ async function stream(req, res) {
   res.on('error', () => close());
 }
 
+// ---------------------------------------------------------------- widget das caixas de website
+
+// `GET /api/v1/widget/stream?websiteToken=…&token=…`: o visitante do widget (sem sessão nem cookie). O PHP confere os
+// dois tokens em `GET /api/v1/widget/stream/authorize` e devolve o canal do visitante; os eventos só avisam que algo
+// mudou (o widget busca pela API). O heartbeat não consulta o PHP: o token não é revogado (a caixa desligada responde
+// 503 na próxima consulta do widget). Falha: 503, e o widget consulta a cada poucos segundos.
+async function widgetStream(req, res) {
+  if (active >= MAX_STREAMS) {
+    res.writeHead(503, { 'content-type': 'application/json' });
+    res.end('{}');
+    return;
+  }
+  const query = new URL(req.url ?? '/', 'http://relay').searchParams;
+  let auth;
+  try {
+    const params = new URLSearchParams({ websiteToken: query.get('websiteToken') ?? '', token: query.get('token') ?? '' });
+    auth = await fetch(`${APP}/api/v1/widget/stream/authorize?${params}`, {
+      headers: { accept: 'application/json', 'x-realtime-token': TOKEN, 'x-forwarded-for': req.headers['x-forwarded-for'] ?? '' },
+      signal: AbortSignal.timeout(AUTH_TIMEOUT_MS),
+    });
+  } catch (err) {
+    res.writeHead(503, { 'content-type': 'application/json' });
+    res.end('{}');
+    log(`widget: autorização falhou: ${err.message}`);
+    return;
+  }
+  if (!auth.ok) {
+    await auth.arrayBuffer().catch(() => {});
+    res.writeHead(auth.status === 503 ? 503 : 404, { 'content-type': 'application/json' });
+    res.end('{}');
+    return;
+  }
+  const { channel } = await auth.json();
+  if (typeof channel !== 'string' || !channel.startsWith('widget:')) {
+    res.writeHead(404, { 'content-type': 'application/json' });
+    res.end('{}');
+    return;
+  }
+  active++;
+  res.writeHead(200, SSE_HEADERS);
+  res.write(preamble());
+  let closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    active--;
+    clearInterval(timer);
+    unsubscribe();
+    res.end();
+  };
+  const unsubscribe = subscribe(channel, (message) => { if (!closed) res.write(frame(message)); });
+  const timer = setInterval(() => { if (!closed) res.write(`: heartbeat ${Date.now()}\n\n`); }, HEARTBEAT_MS);
+  req.on('close', close);
+  res.on('error', close);
+}
+
 const server = http.createServer((req, res) => {
   const path = (req.url ?? '').split('?')[0];
   if (req.method === 'GET' && path === '/healthz') {
@@ -217,6 +274,10 @@ const server = http.createServer((req, res) => {
   }
   if (req.method === 'GET' && path === '/api/v1/events/stream') {
     stream(req, res).catch((err) => { log(`stream: ${err.message}`); if (!res.headersSent) res.writeHead(500); res.end(); });
+    return;
+  }
+  if (req.method === 'GET' && path === '/api/v1/widget/stream') {
+    widgetStream(req, res).catch((err) => { log(`widget: ${err.message}`); if (!res.headersSent) res.writeHead(500); res.end(); });
     return;
   }
   res.writeHead(404, { 'content-type': 'application/json' });

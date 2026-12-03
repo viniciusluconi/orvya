@@ -16,6 +16,7 @@ final class Schemas
             // Filtros da lista (como os do Chatwoot): todas, aguardando a equipe, minhas e adiadas; e por etiqueta.
             'filter' => Z::enum(['all', 'waiting', 'mine', 'snoozed'])->default('all'),
             'label' => Z::string()->max(40)->optional(),
+            'inbox' => Z::string()->max(40)->optional(),
         ]);
     }
 
@@ -170,5 +171,79 @@ final class Schemas
     public static function deleteContact(): Schema
     {
         return Z::object(['reason' => Z::string()->trim()->max(300)->optional()->nullable()]);
+    }
+
+    // ---------------------------------------------------------------- caixas de entrada e widget
+
+    /** Nova caixa de website. */
+    public static function inboxCreate(): Schema
+    {
+        return Z::object([
+            'name' => Z::string('Informe o nome.')->trim()->min(1, 'Informe o nome.')->max(60, 'Use até 60 caracteres.'),
+            'allowedDomains' => Z::array(Z::string()->max(200))->max(30, 'Use até 30 domínios.')->optional(),
+            'settings' => Z::record(Z::string()->max(40), Z::any())->optional(),
+        ]);
+    }
+
+    /** Edição da caixa (na do WhatsApp, só o nome). */
+    public static function inboxUpdate(): Schema
+    {
+        return Z::object([
+            'name' => Z::string('Informe o nome.')->trim()->min(1, 'Informe o nome.')->max(60, 'Use até 60 caracteres.')->optional(),
+            'enabled' => Z::boolean()->optional(),
+            'hmacMandatory' => Z::boolean()->optional(),
+            'allowMobileWebview' => Z::boolean()->optional(),
+            'allowedDomains' => Z::array(Z::string()->max(200))->max(30, 'Use até 30 domínios.')->optional(),
+            'settings' => Z::record(Z::string()->max(40), Z::any())->optional(),
+        ]);
+    }
+
+    /** Dados do contato no widget (formulário inicial e `setUser`). */
+    private static function widgetContactShape(): array
+    {
+        return [
+            'name' => Z::string()->trim()->max(80, 'Use até 80 caracteres.')->optional()->nullable(),
+            'email' => Z::string()->trim()->max(200)->email('E-mail inválido.')->optional()->nullable(),
+            'phone' => Z::string()->trim()->max(30)->optional()->nullable(),
+        ];
+    }
+
+    public static function widgetContact(): Schema
+    {
+        return Z::object(self::widgetContactShape());
+    }
+
+    /** `setUser` do SDK: identificador (até 120), o HMAC em hex e os atributos (até 50, valores simples). */
+    public static function widgetSetUser(): Schema
+    {
+        return Z::object(self::widgetContactShape() + [
+            'identifier' => Z::string('Informe o identificador.')->trim()->min(1, 'Informe o identificador.')->max(120),
+            'identifierHash' => Z::string()->regex('/^[0-9a-fA-F]{64}$/D', 'HMAC inválido.')->optional()->nullable(),
+            'customAttributes' => Z::record(Z::string()->regex('/^[A-Za-z0-9_.-]{1,40}$/D'), Z::union([Z::string()->max(500), Z::number(), Z::boolean(), Z::null()]))->optional()->nullable(),
+        ]);
+    }
+
+    public static function widgetMessage(): Schema
+    {
+        return Z::object([
+            'text' => Z::string()->max(4096, 'A mensagem passa de 4.096 caracteres.')->optional()->nullable(),
+            'replyId' => Z::string()->regex('/^[A-Za-z0-9:_-]{1,80}$/D')->optional()->nullable(),
+            'page' => Z::string()->max(2000)->optional()->nullable(),
+            'locale' => Z::string()->max(20)->optional()->nullable(),
+            'contact' => Z::object(self::widgetContactShape())->optional()->nullable(),
+        ]);
+    }
+
+    public static function widgetPoll(): Schema
+    {
+        return Z::object([
+            'after' => Z::string()->regex('/^\d{1,19}$/D', 'Cursor inválido.')->optional(),
+            'before' => Z::string()->regex('/^\d{1,19}$/D', 'Cursor inválido.')->optional(),
+        ]);
+    }
+
+    public static function widgetTyping(): Schema
+    {
+        return Z::object(['typing' => Z::boolean()]);
     }
 }

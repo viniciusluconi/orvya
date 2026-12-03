@@ -10,6 +10,9 @@ use App\Models\AuditLog;
 use App\Models\SupportConversation;
 use App\Models\SupportMessage;
 use App\Models\User;
+use App\Modules\Support\Inbox\InboxSettings;
+use App\Modules\Support\Inbox\SupportInboxesService;
+use App\Modules\Support\Inbox\WebsiteChannel;
 use App\Modules\Support\Outreach\OutreachService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -51,7 +54,8 @@ class SupportConversationsService
     /** Conversa do canal com a chave (criação concorrente segura: índice único e leitura da linha que ficou). */
     public function conversation(string $channel, string $key, string $contactId): SupportConversation
     {
-        $c = SupportConversation::upsertOne(['channel' => $channel, 'channelKey' => $key], ['contactId' => $contactId, 'mode' => 'AI'], [], 'admin');
+        $inbox = $channel === 'WHATSAPP' ? app(SupportInboxesService::class)->whatsapp()->id : null;
+        $c = SupportConversation::upsertOne(['channel' => $channel, 'channelKey' => $key], array_filter(['contactId' => $contactId, 'mode' => 'AI', 'inboxId' => $inbox]), [], 'admin');
         if ($c->contactId !== $contactId) {
             $c->update(['contactId' => $contactId]);
         }
@@ -245,15 +249,29 @@ class SupportConversationsService
         }
         $this->close($c, 'equipe');
         $c->update(['mode' => 'AI', 'assignedToId' => null, 'handoffReason' => null, 'handoffAt' => null]);
-        $channel = $this->channel($c);
-        if ($channel->ready() && ! $channel->replyBlocked($c) && $channel->capabilities()['buttons']) {
-            $m = $channel->sendInteractive($c, $channel->format(self::RATING_TEXT), ['type' => 'list', 'button' => 'Dar nota', 'sections' => [['title' => 'Nota do atendimento', 'rows' => SupportIntents::ratingRows()]]], ['author' => 'SYSTEM', 'senderId' => $by->id, 'action' => 'rating_request']);
-            if ($m->status !== 'failed') {
-                $this->requestRating($c);
-            }
-        }
+        $this->requestRatingIfEnabled($c, $by);
 
         return $c->refresh();
+    }
+
+    /**
+     * Pede a nota de 1 a 5 quando o canal tem botões e deixa enviar (no WhatsApp, a janela aberta; no widget, a
+     * avaliação ligada na caixa).
+     */
+    public function requestRatingIfEnabled(SupportConversation $c, ?User $by): void
+    {
+        $channel = $this->channel($c);
+        if (! $channel->ready() || $channel->replyBlocked($c) || ! $channel->capabilities()['buttons']) {
+            return;
+        }
+        if ($channel instanceof WebsiteChannel && ! (($inbox = WebsiteChannel::inbox($c)) && InboxSettings::of($inbox)['csat'])) {
+            return;
+        }
+        $text = $channel instanceof WebsiteChannel ? 'Sua conversa foi encerrada. Como você avalia o atendimento?' : self::RATING_TEXT;
+        $m = $channel->sendInteractive($c, $channel->format($text), ['type' => 'list', 'button' => 'Dar nota', 'sections' => [['title' => 'Nota do atendimento', 'rows' => SupportIntents::ratingRows()]]], ['author' => 'SYSTEM', 'senderId' => $by?->id, 'action' => 'rating_request']);
+        if ($m->status !== 'failed') {
+            $this->requestRating($c);
+        }
     }
 
     /** Último sinal da equipe na conversa: mensagem enviada, quando alguém assumiu ou quando a conversa passou para ela. */
@@ -369,6 +387,7 @@ class SupportConversationsService
     public function start(string $number, ?string $name = null): SupportConversation
     {
         $e164 = Phone::e164($number) ?? throw Errors::field('phone', 'Informe um celular válido com DDD (fora do Brasil, comece com + e o código do país).');
+        // Nova conversa por número: sempre pelo WhatsApp (o widget só começa quando o visitante escreve).
         $channel = $this->channels->get('WHATSAPP');
         $key = $channel->keyFor($e164) ?? throw Errors::field('phone', 'Número inválido para o WhatsApp.');
         $contact = $this->contacts->resolve(['phone' => $e164]);

@@ -2649,11 +2649,16 @@ model SupportContact {
   username      String?
   userId        String?
   userLink      String?
+  /// Identificador do usuário no site ou app que embute o widget (`setUser`); único.
+  identifier    String?               @unique
+  /// Atributos enviados pelo widget (`setCustomAttributes`).
+  customAttributes Json?
   firstSeenAt   DateTime?
   lastSeenAt    DateTime?
   createdAt     DateTime              @default(now())
   updatedAt     DateTime              @updatedAt
   conversations SupportConversation[]
+  inboxes       SupportContactInbox[]
 
   @@index([userId])
 }
@@ -2661,10 +2666,12 @@ model SupportContact {
 /// Conversa de um canal com uma pessoa. `channelKey`: `wa:<número no formato da Cloud API>` ou `bsuid:<BSUID>`.
 model SupportConversation {
   id                String           @id @default(cuid())
-  /// WHATSAPP.
+  /// WHATSAPP ou WEBSITE.
   channel           String
   channelKey        String
   contactId         String
+  /// Caixa de entrada (WhatsApp ou um widget de site/app).
+  inboxId           String?
   /// Número da plataforma que recebeu a última mensagem (as respostas saem por ele).
   phoneNumberId     String?
   /// AI (atendimento automático: só as respostas automáticas sem IA) ou HUMAN (equipe; assignedToId vazio = aguardando
@@ -2690,9 +2697,18 @@ model SupportConversation {
   ratingComment     String?
   /// Adiada até esta hora: fora da fila e do contador até lá; volta antes se a pessoa escrever.
   snoozedUntil      DateTime?
+  /// "Digitando…" da equipe (ou do Captain) para o visitante do widget, até esta hora.
+  typingUntil       DateTime?
+  /// "Digitando…" do visitante do widget para a equipe, até esta hora.
+  contactTypingUntil DateTime?
+  /// Última vez que o visitante do widget viu a conversa (as mensagens até aí estão lidas).
+  contactSeenAt     DateTime?
+  /// Widget: página de início (só o caminho), idioma do navegador e o que o formulário inicial informou.
+  meta              Json?
   createdAt         DateTime         @default(now())
   updatedAt         DateTime         @updatedAt
   contact           SupportContact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  inbox             SupportInbox?    @relation(fields: [inboxId], references: [id], onDelete: SetNull)
   messages          SupportMessage[]
   outreach          SupportOutreach[]
   labels            SupportConversationLabel[]
@@ -2700,6 +2716,7 @@ model SupportConversation {
 
   @@unique([channel, channelKey])
   @@index([contactId])
+  @@index([inboxId, lastMessageAt])
   @@index([lastMessageAt])
   @@index([mode, assignedToId])
   @@index([snoozedUntil])
@@ -2788,6 +2805,52 @@ model SupportMessage {
 }
 
 /// Modelo de mensagem da conta WhatsApp Business, sincronizado com a Meta.
+/// Caixa de entrada do Atendimento (como as do Chatwoot): a do WhatsApp da plataforma (uma só) e os widgets de site ou
+/// app (cada um com o seu token público, usado em quantos sites e apps quiser).
+model SupportInbox {
+  id                 String                @id @default(cuid())
+  /// WHATSAPP ou WEBSITE.
+  channel            String
+  name               String
+  /// Token público do widget (no script de instalação). Só WEBSITE.
+  websiteToken       String?               @unique
+  /// Segredo da verificação de identidade (HMAC-SHA256 do identificador), cifrado.
+  hmacSecretEnc      String?
+  /// Recusa `setUser` sem o `identifierHash` válido.
+  hmacMandatory      Boolean               @default(false)
+  /// Domínios em que o widget pode ser embutido (vazio: qualquer um), em `frame-ancestors`.
+  allowedDomains     Json                  @default("[]")
+  /// Aceita ser aberto em WebView de app (origem vazia, `null` ou `file://`).
+  allowMobileWebview Boolean               @default(false)
+  /// Aparência, mensagens, formulário inicial, horário e tempo de resposta do widget.
+  settings           Json                  @default("{}")
+  enabled            Boolean               @default(true)
+  position           Int                   @default(0)
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+  conversations      SupportConversation[]
+  contacts           SupportContactInbox[]
+
+  @@index([channel])
+}
+
+/// Visitante de um widget: o contato em cada caixa, pelo identificador do navegador (`sourceId`).
+model SupportContactInbox {
+  id           String         @id @default(cuid())
+  contactId    String
+  inboxId      String
+  sourceId     String
+  /// O site ou app confirmou a identidade pelo HMAC.
+  hmacVerified Boolean        @default(false)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  contact      SupportContact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  inbox        SupportInbox   @relation(fields: [inboxId], references: [id], onDelete: Cascade)
+
+  @@unique([inboxId, sourceId])
+  @@index([contactId])
+}
+
 model WhatsAppTemplate {
   id              String    @id @default(cuid())
   metaId          String?   @unique
