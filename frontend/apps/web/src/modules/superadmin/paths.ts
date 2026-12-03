@@ -27,6 +27,8 @@ export const integrationPath = (key?: string) => (key ? `${SA}/integrations/${ke
 export const mailPath = `${SA}/mail`;
 /** Atendimento; com `conversation`, abre a conversa (é o link do aviso por e-mail à equipe). */
 export const supportPath = (conversation?: string | null) => withQuery(`${SA}/support`, { conversation });
+/** Caixas de entrada do Atendimento (WhatsApp e widgets de site e app); `new` é a criação de uma caixa de website. */
+export const supportInboxesPath = (id?: string | 'new', tab?: string) => withQuery(id ? `${SA}/support/inboxes/${id}` : `${SA}/support/inboxes`, { tab });
 /** Relatórios do atendimento (período e canal na URL). */
 export const supportReportsPath = `${SA}/support/reports`;
 export const whatsappPath = (tab?: 'overview' | 'connection' | 'templates', conversation?: string | null) =>

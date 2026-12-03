@@ -27,7 +27,7 @@ class WebsiteChannel implements SupportChannel
 
     public const TYPING_SECONDS = 20;
 
-    public function __construct(private SupportRecorder $recorder, private SupportMedia $media) {}
+    public function __construct(private SupportRecorder $recorder, private SupportMedia $media, private WidgetPush $push) {}
 
     public function key(): string
     {
@@ -56,7 +56,7 @@ class WebsiteChannel implements SupportChannel
 
     public function capabilities(): array
     {
-        return ['windowHours' => null, 'templates' => false, 'buttons' => true, 'media' => true, 'maxText' => self::MAX_TEXT];
+        return ['windowHours' => null, 'templates' => false, 'buttons' => true, 'media' => SupportMedia::rules(), 'maxText' => self::MAX_TEXT];
     }
 
     public static function inbox(SupportConversation $c): ?SupportInbox
@@ -140,6 +140,8 @@ class WebsiteChannel implements SupportChannel
             SupportConversation::admin()->where('id', $c->id)->whereNotNull('typingUntil')->update(['typingUntil' => null]);
         }
         WidgetEvents::publish($c, 'message.created', ['seq' => (string) $m->seq]);
+        // Usuário do app com o widget fechado: push no aparelho.
+        $this->push->queue($c, $m);
 
         return $m;
     }

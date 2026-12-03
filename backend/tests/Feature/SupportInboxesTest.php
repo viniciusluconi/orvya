@@ -13,6 +13,7 @@ use App\Models\SupportInbox;
 use App\Models\SupportMessage;
 use App\Models\User;
 use App\Modules\Support\Inbox\SupportInboxesService;
+use App\Modules\Support\Inbox\WidgetPush;
 use App\Modules\Support\Inbox\WidgetToken;
 use App\Modules\Support\SupportConversationsService;
 use Illuminate\Http\UploadedFile;
@@ -201,6 +202,31 @@ class SupportInboxesTest extends TestCase
         $this->assertSame($c->id, $this->conversationOf($again['visitor']['token'])->id);
     }
 
+    public function test_chat_do_suporte_no_app_com_o_hmac_do_usuario(): void
+    {
+        $owner = $this->createTenantWithOwner();
+        $this->assertNull($owner['client']->get('/auth/me')->assertOk()->json('supportChat'), 'sem caixa ligada aos usuários, o app não carrega o widget');
+
+        [$sa, $inbox] = $this->website(['settings' => ['linkOrvyaUsers' => true]]);
+        $chat = $owner['client']->get('/auth/me')->assertOk()->json('supportChat');
+        $this->assertSame($inbox['websiteToken'], $chat['websiteToken']);
+        $this->assertSame($owner['user']->id, $chat['identifier']);
+        $this->assertSame(hash_hmac('sha256', $owner['user']->id, $inbox['hmacSecret']), $chat['identifierHash']);
+        $this->assertNull($sa['client']->get('/auth/me')->assertOk()->json('supportChat'), 'a equipe da plataforma não recebe o chat');
+
+        // O app identifica o usuário: a conversa fica ligada ao cadastro.
+        $ok = $this->widget('POST', '/contact', $inbox, null, ['identifier' => $chat['identifier'], 'identifierHash' => $chat['identifierHash'], 'name' => 'Dono'])->assertOk()->json();
+        $this->assertTrue($ok['visitor']['identified']);
+        $sent = $this->widget('POST', '/messages', $inbox, $ok['visitor']['token'], ['text' => 'Preciso de ajuda'])->assertOk()->json();
+        $conversation = $this->conversationOf($sent['visitor']['token']);
+        $this->assertSame($owner['user']->id, WidgetPush::userOf($conversation), 'a resposta da equipe vira push no app do usuário');
+        $reply = SupportMessage::admin()->make(['direction' => 'OUT', 'author' => 'AI', 'type' => 'text', 'body' => "Olá!\n\nPosso ajudar."]);
+        $this->assertSame(['Captain · Suporte Orvya', 'Olá! Posso ajudar.'], WidgetPush::text($reply));
+
+        $sa['client']->put("/superadmin/support/inboxes/{$inbox['id']}", ['enabled' => false])->assertOk();
+        $this->assertNull($owner['client']->get('/auth/me')->assertOk()->json('supportChat'), 'caixa desligada: sem chat');
+    }
+
     public function test_arquivo_encerrar_nota_e_transcricao(): void
     {
         [$sa, $inbox] = $this->website();
@@ -236,7 +262,7 @@ class SupportInboxesTest extends TestCase
     {
         [$sa, $inbox] = $this->website();
         $frame = $this->call('GET', '/api/v1/widget/frame', [], [], [], ['HTTP_X_ORIGINAL_URI' => '/widget?websiteToken='.$inbox['websiteToken']])->assertNoContent();
-        $this->assertSame('https://orvya.net https://*.orvya.net', $frame->headers->get('X-Widget-Ancestors'));
+        $this->assertSame("'self' https://orvya.net https://*.orvya.net", $frame->headers->get('X-Widget-Ancestors'));
         $sa['client']->put("/superadmin/support/inboxes/{$inbox['id']}", ['allowMobileWebview' => true])->assertOk();
         $this->assertSame('*', $this->call('GET', '/api/v1/widget/frame', [], [], [], ['HTTP_X_ORIGINAL_URI' => '/widget?websiteToken='.$inbox['websiteToken'], 'HTTP_ORIGIN' => 'null'])->headers->get('X-Widget-Ancestors'));
         $this->call('GET', '/api/v1/widget/frame', [], [], [], ['HTTP_X_ORIGINAL_URI' => '/widget?websiteToken=naoexiste-naoexiste-123'])->assertNotFound();

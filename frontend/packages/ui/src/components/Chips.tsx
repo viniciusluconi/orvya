@@ -306,7 +306,7 @@ export function Avatar({
 }
 
 /**
- * Pessoas de um registro nas listas (desde 25/11/2026): avatares de 24 px no cinza neutro 400 (`#B4B4B4`)
+ * Pessoas de um registro nas listas (desde 25/11/2026): avatares de 24 px no cinza neutro 400 (token `neutral-400`)
  * com as iniciais brancas de 12 px em 600, sobrepostos 5 px, cada um com um anel branco de 1 px que o separa do
  * anterior. Com uma pessoa só, a lista usa o mesmo grupo, para o avatar ter o mesmo visual.
  */

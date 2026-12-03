@@ -94,6 +94,28 @@ class SupportInboxesService
         ];
     }
 
+    /**
+     * Chat do suporte dentro do app dos escritórios (`supportChat` do /auth/me): a primeira caixa de website ligada com
+     * "o identificador é o usuário do Orvya" e o HMAC do id do usuário, como o `identifier_hash` do Chatwoot. Sem
+     * caixa assim, null (o app não carrega o widget).
+     *
+     * @return array{websiteToken: string, identifier: string, identifierHash: string}|null
+     */
+    public function appChat(string $userId): ?array
+    {
+        $inbox = SupportInbox::admin()->where('channel', 'WEBSITE')->where('enabled', true)->orderBy('position')->get()
+            ->first(static fn (SupportInbox $i) => InboxSettings::of($i)['linkOrvyaUsers'] && $i->hmacSecretEnc);
+        if (! $inbox) {
+            return null;
+        }
+
+        return [
+            'websiteToken' => $inbox->websiteToken,
+            'identifier' => $userId,
+            'identifierHash' => hash_hmac('sha256', $userId, Crypto::decrypt($inbox->hmacSecretEnc)),
+        ];
+    }
+
     /** Script de instalação, como o do Chatwoot (com `window.orvyaSettings` e `window.orvyaSDK.run`). */
     public static function script(SupportInbox $i): string
     {

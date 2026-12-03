@@ -3,6 +3,7 @@ import { HEADER_ICON_BUTTON } from './headerIconButton';
 import { AddActionButton } from '@/components/AddButton';
 import { sessionContext } from '@/lib/sessionContext';
 import { siteUrl } from '@/lib/siteLinks';
+import { supportChat, useSupportChat, useSupportChatState } from '@/lib/supportChat';
 import { RecoveryBoundary } from '@/components/RecoveryBoundary';
 import { useGlobalNotice } from '@/components/GlobalNoticeBanner';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -10,7 +11,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BellIcon, BookOpen, BriefcaseIcon, CheckIcon, ChevronDownIcon,
   CreditCardIcon, SearchIcon, SupportIcon, LockIcon, LogOutIcon,
-  ShieldIcon, UserIcon,
+  MessagesSquare, ShieldIcon, UserIcon,
 } from '@orvya/ui/icons';
 import { Banner, Button, COMPACT_HEADER_LOGO_WIDTH, CORNER_COUNTER, Counter, Icon, IconButton, HEADER_LOGO_OFFSET, Logo, LogoSymbol, PageLoading, draftRegistry, useConfirm, useToast } from '@orvya/ui';
 import { useQuery } from '@tanstack/react-query';
@@ -223,6 +224,8 @@ function Header() {
   const toast = useToast();
   const refresh = useRefreshMe();
   const unread = useAlertCounts().data?.unread ?? 0;
+  useSupportChat(me.supportChat, me.user);
+  const chat = useSupportChatState();
   // Sino: abre o painel de notificações à direita (a página completa fica no rodapé dele).
   const bell = useRef<HTMLButtonElement>(null);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -337,6 +340,7 @@ function Header() {
             <DropdownMenuItem onSelect={() => navigate('/app/profile/security')}><LockIcon />Segurança</DropdownMenuItem>
             {perms.can('plan.manage') && <DropdownMenuItem onSelect={() => navigate('/app/plan')}><CreditCardIcon />Plano de uso</DropdownMenuItem>}
             <DropdownMenuItem onSelect={() => navigate('/app/support')}><SupportIcon />Suporte</DropdownMenuItem>
+            {chat.available && <DropdownMenuItem onSelect={() => supportChat.open()}><MessagesSquare />Conversar com o suporte {chat.unread > 0 && <Counter value={chat.unread} />}</DropdownMenuItem>}
             <DropdownMenuItem onSelect={() => window.open(siteUrl('/ajuda'), '_blank', 'noopener,noreferrer')}><BookOpen />Central de ajuda</DropdownMenuItem>
             {me.user.platformRole !== 'NONE' && !me.impersonation && <DropdownMenuItem onSelect={() => navigate('/superadmin')}><ShieldIcon />Painel Super Admin</DropdownMenuItem>}
             {me.memberships.length > 1 && (

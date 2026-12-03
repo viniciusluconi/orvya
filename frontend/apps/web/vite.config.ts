@@ -73,6 +73,8 @@ export default defineConfig({
     sourcemap: false,
     chunkSizeWarningLimit: 1500,
     rollupOptions: {
+      // Duas páginas: o app (index.html) e o widget das caixas de website (widget.html, servida em /widget).
+      input: { main: r('./index.html'), widget: r('./widget.html') },
       output: {
         // Mantém dependências compartilhadas fora de chunks de módulos opcionais (como gráficos).
         onlyExplicitManualChunks: true,

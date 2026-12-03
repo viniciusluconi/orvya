@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Modules\Support\Inbox\InboxSettings;
 use App\Modules\Support\Inbox\SupportInboxesService;
 use App\Modules\Support\Inbox\WebsiteChannel;
+use App\Modules\Support\Inbox\WidgetEvents;
 use App\Modules\Support\Outreach\OutreachService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -236,6 +237,9 @@ class SupportConversationsService
             ->where('createdAt', '>=', $c->openedAt ?? $c->createdAt)->exists();
         $c->update(['closedAt' => Carbon::now()]);
         $this->events->log($c, 'support.closed', ['motivo' => $reason, 'semEquipe' => ! $teamJoined]);
+        if ($c->channel === WebsiteChannel::KEY) {
+            WidgetEvents::publish($c, 'conversation.updated', ['status' => 'resolved']);
+        }
     }
 
     /**

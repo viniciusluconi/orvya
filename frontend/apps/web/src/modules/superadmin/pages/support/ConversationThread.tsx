@@ -137,7 +137,9 @@ export function ConversationThread(props: ThreadProps) {
       : c.windowEndsAt
         ? (c.windowOpen ? `Janela de 24 h aberta até ${dateTime(c.windowEndsAt)}` : `Janela de 24 h fechada desde ${dateTime(c.windowEndsAt)}`)
         : null;
-  const contactLine = c.contact?.phone ?? (c.channel === 'EMAIL' ? c.contact?.email ?? c.email ?? 'Sem e-mail' : c.username ? `@${c.username}` : 'Sem número');
+  const contactLine = c.contact?.phone ?? (c.channel === 'EMAIL' || c.channel === 'WEBSITE' ? c.contact?.email ?? c.email ?? (c.channel === 'WEBSITE' ? 'Visitante sem e-mail' : 'Sem e-mail') : c.username ? `@${c.username}` : 'Sem número');
+  const widget = c.channel === 'WEBSITE' ? c.widget : null;
+  const attributes = widget ? Object.entries(widget.customAttributes ?? {}) : [];
   const menu = [
     { label: c.contact?.saved ? 'Editar contato' : 'Salvar contato', onClick: editContact, hidden: !canReply },
     { label: 'Encerrar atendimento', onClick: props.onCloseService, hidden: !canReply || c.closed || !c.hasInbound },
@@ -177,11 +179,19 @@ export function ConversationThread(props: ThreadProps) {
       </header>
 
       <div className="flex flex-wrap gap-x-5 gap-y-1 border-b border-border px-4 py-2 text-xs text-muted-foreground">
-        <span className="inline-flex items-center gap-1"><Icon name="comment-alt" size="xs" aria-hidden />WhatsApp</span>
+        {c.channel === 'WEBSITE'
+          ? <span className="inline-flex items-center gap-1"><Icon name="globe" size="xs" aria-hidden />{c.inbox?.name ?? 'Website'}</span>
+          : <span className="inline-flex items-center gap-1"><Icon name="whatsapp" size="xs" aria-hidden />{c.inbox?.name ?? 'WhatsApp'}</span>}
+        {widget?.page && <span className="inline-flex items-center gap-1" title="Página em que a conversa começou"><Icon name="link" size="xs" aria-hidden />{widget.page}</span>}
+        {widget?.phone && <span className="inline-flex items-center gap-1" title="Celular informado no chat (identidade não confirmada)"><Icon name="phone" size="xs" aria-hidden />{widget.phone}</span>}
+        {widget && (widget.verified
+          ? <span className="inline-flex items-center gap-1 text-success-soft-foreground"><Icon name="shield-check" size="xs" aria-hidden />Identidade confirmada pelo site</span>
+          : <span className="inline-flex items-center gap-1"><Icon name="shield" size="xs" aria-hidden />Identidade não confirmada</span>)}
+        {attributes.length > 0 && <span className="inline-flex items-start gap-1"><Icon name="tag" size="xs" aria-hidden /><span>{attributes.map(([k, v]) => `${k}: ${v ?? '—'}`).join(' · ')}</span></span>}
         {c.user && (
           <span className="inline-flex items-start gap-1">
             <Icon name="user" size="xs" aria-hidden />
-            <span>Celular do cadastro de {perms.canClients ? <Link to={userPath(c.user.id)}>{c.user.name}</Link> : c.user.name} (identidade não confirmada)</span>
+            <span>{c.user.link === 'WIDGET' ? 'Usuário' : 'Celular do cadastro de'} {perms.canClients ? <Link to={userPath(c.user.id)}>{c.user.name}</Link> : c.user.name} {c.user.link === 'WIDGET' ? '(confirmado no app)' : '(identidade não confirmada)'}</span>
           </span>
         )}
         {c.user?.tenants.filter((t) => !t.portal).map((t) => (

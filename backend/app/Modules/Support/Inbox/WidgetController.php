@@ -171,7 +171,8 @@ class WidgetController extends Controller
         $domains = is_array($inbox->allowedDomains) ? array_values($inbox->allowedDomains) : [];
         $origin = (string) $request->header('Origin', '');
         $webview = $inbox->allowMobileWebview && ($origin === '' || $origin === 'null' || str_starts_with($origin, 'file://'));
-        $ancestors = $domains && ! $webview ? implode(' ', array_map(static fn (string $d) => str_contains($d, '://') ? $d : 'https://'.$d, $domains)) : '*';
+        // O próprio app (chat do suporte para os escritórios) sempre pode embutir.
+        $ancestors = $domains && ! $webview ? "'self' ".implode(' ', array_map(static fn (string $d) => str_contains($d, '://') ? $d : 'https://'.$d, $domains)) : '*';
 
         return response()->noContent()->withHeaders(['X-Widget-Ancestors' => $ancestors, 'Cache-Control' => 'no-store']);
     }
