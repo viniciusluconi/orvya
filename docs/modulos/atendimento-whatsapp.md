@@ -4,6 +4,8 @@ Suporte do Orvya pelo número de WhatsApp da plataforma (Meta Cloud API), respon
 
 Fase 1: respostas automáticas (sem IA) e a equipe. Fase 3: as mensagens automáticas (boas-vindas, avisos da conta e da assinatura, cobrança e marketing), na seção [Mensagens automáticas](#mensagens-automáticas-fase-3), desligadas por padrão. O assistente de IA do atendimento (fase 2, Anthropic ou OpenAI), o chat do site (orvya.net) e o chat dentro do app foram removidos em 01/12/2026 ([descontinuados](descontinuados.md)); a migration `2026_12_01_110000_remove_support_assistant_and_site_chat` apagou as conversas dos canais `SITE` e `APP` e as tabelas do assistente.
 
+Desde 12/2026 o WhatsApp é uma das caixas de entrada do Atendimento, ao lado das caixas de website, e o Captain pode responder em qualquer caixa: ver [caixas de website e Captain](atendimento-website-e-captain.md).
+
 Fonte das regras da Meta: a documentação da Meta (Cloud API, webhooks e overrides, BSUID e changelog), conferida em 11/2026, e o que foi aprendido em produção, registrado nesta página.
 
 ## Arquivos
