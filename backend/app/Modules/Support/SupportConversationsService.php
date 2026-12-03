@@ -10,6 +10,7 @@ use App\Models\AuditLog;
 use App\Models\SupportConversation;
 use App\Models\SupportMessage;
 use App\Models\User;
+use App\Modules\Captain\CaptainReplyService;
 use App\Modules\Support\Inbox\InboxSettings;
 use App\Modules\Support\Inbox\SupportInboxesService;
 use App\Modules\Support\Inbox\WebsiteChannel;
@@ -240,6 +241,8 @@ class SupportConversationsService
         if ($c->channel === WebsiteChannel::KEY) {
             WidgetEvents::publish($c, 'conversation.updated', ['status' => 'resolved']);
         }
+        // Captain com "aprender com as conversas": FAQs pendentes a partir da conversa encerrada.
+        app(CaptainReplyService::class)->conversationClosed($c);
     }
 
     /**

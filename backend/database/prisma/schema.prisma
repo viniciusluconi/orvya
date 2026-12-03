@@ -2828,6 +2828,9 @@ model SupportInbox {
   position           Int                   @default(0)
   createdAt          DateTime              @default(now())
   updatedAt          DateTime              @updatedAt
+  /// Assistente do Captain que responde nesta caixa (null: sem Captain).
+  captainAssistantId String?
+  captainAssistant   CaptainAssistant?     @relation(fields: [captainAssistantId], references: [id], onDelete: SetNull)
   conversations      SupportConversation[]
   contacts           SupportContactInbox[]
 
@@ -3032,4 +3035,144 @@ model Partner {
   createdById  String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @default(now()) @updatedAt
+}
+
+/// Assistente do Captain (Super Admin › Captain, como o Captain::Assistant do Chatwoot). Cada um é um agente do
+/// Anthropic Managed Agents (`anthropicAgentId`, versão em `anthropicAgentVersion`), recriado como nova versão a cada
+/// alteração. `config`: produto, recursos ligados (FAQ, transferir, resolver, notas, etiquetas), mensagens e tetos.
+model CaptainAssistant {
+  id                    String              @id @default(cuid())
+  name                  String
+  description           String
+  model                 String              @default("claude-opus-5-5")
+  config                Json                @default("{}")
+  responseGuidelines    Json                @default("[]")
+  guardrails            Json                @default("[]")
+  anthropicAgentId      String?
+  anthropicAgentVersion Int?
+  syncedAt              DateTime?
+  syncError             String?
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+  inboxes               SupportInbox[]
+  documents             CaptainDocument[]
+  responses             CaptainResponse[]
+  scenarios             CaptainScenario[]
+  customTools           CaptainCustomTool[]
+  mcpServers            CaptainMcpServer[]
+  sessions              CaptainSession[]
+}
+
+/// Documento da base de conhecimento do assistente (texto colado, página ou PDF já convertido em texto).
+model CaptainDocument {
+  id          String            @id @default(cuid())
+  assistantId String
+  title       String
+  sourceUrl   String?
+  content     String
+  /// ready, processing ou failed.
+  status      String            @default("ready")
+  error       String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  assistant   CaptainAssistant  @relation(fields: [assistantId], references: [id], onDelete: Cascade)
+  responses   CaptainResponse[]
+
+  @@index([assistantId])
+}
+
+/// Pergunta e resposta (FAQ) do assistente. `pending`: sugerida a partir de um documento ou conversa, aguardando
+/// revisão; só `approved` entra nas respostas.
+model CaptainResponse {
+  id             String           @id @default(cuid())
+  assistantId    String
+  question       String
+  answer         String
+  status         String           @default("approved")
+  documentId     String?
+  conversationId String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  assistant      CaptainAssistant @relation(fields: [assistantId], references: [id], onDelete: Cascade)
+  document       CaptainDocument? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+
+  @@index([assistantId, status])
+}
+
+/// Cenário: instruções especializadas para um tipo de pedido, com as ferramentas que ele pode usar.
+model CaptainScenario {
+  id          String           @id @default(cuid())
+  assistantId String
+  title       String
+  description String
+  instruction String
+  tools       Json             @default("[]")
+  enabled     Boolean          @default(true)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  assistant   CaptainAssistant @relation(fields: [assistantId], references: [id], onDelete: Cascade)
+
+  @@index([assistantId])
+}
+
+/// Ferramenta HTTP própria (como a Captain::CustomTool): o Captain chama a API com os parâmetros que ele preenche.
+/// A credencial fica cifrada e é usada só pelo servidor (nunca vai para o agente).
+model CaptainCustomTool {
+  id             String           @id @default(cuid())
+  assistantId    String
+  slug           String
+  title          String
+  description    String
+  endpointUrl    String
+  httpMethod     String           @default("GET")
+  authType       String           @default("none")
+  authHeader     String?
+  authSecretEnc  String?
+  params         Json             @default("[]")
+  requestTemplate String?
+  enabled        Boolean          @default(true)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  assistant      CaptainAssistant @relation(fields: [assistantId], references: [id], onDelete: Cascade)
+
+  @@unique([assistantId, slug])
+}
+
+/// Servidor MCP do assistente: declarado no agente; o token fica num vault da Anthropic (`anthropicVaultId`).
+model CaptainMcpServer {
+  id                    String           @id @default(cuid())
+  assistantId           String
+  name                  String
+  url                   String
+  tokenEnc              String?
+  anthropicVaultId      String?
+  anthropicCredentialId String?
+  enabled               Boolean          @default(true)
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+  assistant             CaptainAssistant @relation(fields: [assistantId], references: [id], onDelete: Cascade)
+
+  @@unique([assistantId, name])
+}
+
+/// Sessão do Managed Agents de cada conversa do Atendimento (ou do playground, sem conversa). Custo em centavos de
+/// dólar (preço de lista informado pela Anthropic) e tokens acumulados.
+model CaptainSession {
+  id                 String           @id @default(cuid())
+  assistantId        String
+  conversationId     String?          @unique
+  anthropicSessionId String
+  agentVersion       Int?
+  playground         Boolean          @default(false)
+  costCents          Int              @default(0)
+  inputTokens        Int              @default(0)
+  outputTokens       Int              @default(0)
+  replies            Int              @default(0)
+  handoffs           Int              @default(0)
+  lastError          String?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+  assistant          CaptainAssistant @relation(fields: [assistantId], references: [id], onDelete: Cascade)
+
+  @@index([assistantId, createdAt])
 }

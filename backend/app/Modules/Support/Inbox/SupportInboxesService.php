@@ -6,6 +6,7 @@ use App\Core\Database\Db;
 use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Support\Crypto;
+use App\Models\CaptainAssistant;
 use App\Models\SupportConversation;
 use App\Models\SupportInbox;
 use App\Modules\Support\SupportRetentionService;
@@ -174,6 +175,14 @@ class SupportInboxesService
     {
         $before = ['nome' => $i->name, 'ligada' => (bool) $i->enabled];
         $changes = array_intersect_key($input, array_flip(['name']));
+        // Assistente do Captain que responde na caixa (WhatsApp ou website); null tira o Captain.
+        if (array_key_exists('captainAssistantId', $input)) {
+            $assistant = $input['captainAssistantId'];
+            if ($assistant !== null && ! CaptainAssistant::admin()->where('id', $assistant)->exists()) {
+                throw Errors::field('captainAssistantId', 'Assistente não encontrado.');
+            }
+            $changes['captainAssistantId'] = $assistant;
+        }
         if ($i->channel === 'WEBSITE') {
             $changes += array_intersect_key($input, array_flip(['enabled', 'hmacMandatory', 'allowMobileWebview']));
             if (array_key_exists('allowedDomains', $input)) {

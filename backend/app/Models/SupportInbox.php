@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Core\Database\Casts\JsonValue;
 use App\Core\Database\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
@@ -22,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $position
  * @property \Illuminate\Support\Carbon $createdAt
  * @property \Illuminate\Support\Carbon $updatedAt
+ * @property string|null $captainAssistantId
  */
 class SupportInbox extends Model
 {
@@ -43,6 +45,11 @@ class SupportInbox extends Model
         'createdAt' => 'datetime',
         'updatedAt' => 'datetime',
     ];
+
+    public function captainAssistant(): BelongsTo
+    {
+        return $this->belongsTo(CaptainAssistant::class, 'captainAssistantId', 'id');
+    }
 
     public function conversations(): HasMany
     {

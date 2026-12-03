@@ -4,6 +4,7 @@ namespace App\Modules\Support;
 
 use App\Models\SupportConversation;
 use App\Models\SupportMessage;
+use App\Modules\Captain\CaptainReplyService;
 use App\Modules\Support\Inbox\InboxSettings;
 use App\Modules\Support\Inbox\WebsiteChannel;
 use App\Modules\Support\Outreach\OutreachJourneys;
@@ -13,14 +14,17 @@ use Illuminate\Support\Facades\Cache;
 
 /**
  * Resposta a uma mensagem recebida (job `support.answer`, pela fila, porque o webhook precisa responder rápido) e o
- * aviso à equipe. Só respostas automáticas sem IA (o assistente de IA foi removido em 12/2026):
+ * aviso à equipe. As respostas automáticas fixas ficam aqui; a mensagem comum de uma caixa com assistente do Captain
+ * (Super Admin › Captain) vai para o job `captain.reply` (`CaptainReplyService`), que responde com IA e devolve para
+ * a equipe quando não consegue:
  *
  * - "Falar com a equipe" (botão ou pedido claro): a conversa vai para a equipe sem ninguém atribuído ("Aguardando a
  *   equipe"), a equipe recebe o aviso e a pessoa recebe o horário, com suporte@orvya.net como alternativa.
  * - Com a equipe atendendo, nada automático sai; aguardando a equipe, só o aviso agrupado.
  * - Nota do atendimento: o agradecimento. Pedido para parar e botões dos avisos automáticos: ver `optOut` e
  *   `outreachReply`.
- * - Mensagem comum: não recebe resposta automática (a confirmação de recebimento foi retirada em 11/2026) e passa a
+ * - Mensagem comum numa caixa com o Captain: o Captain responde (`CAPTAIN`).
+ * - Mensagem comum sem o Captain: não recebe resposta automática (a confirmação de recebimento foi retirada em 11/2026) e passa a
  *   conversa para "Aguardando a equipe", com o motivo e o aviso na hora. A conversa fica na fila até alguém assumir,
  *   mesmo depois de aberta.
  * - Por conversa, no máximo AUTO_PER_HOUR mensagens automáticas por hora, contra robôs em loop.
@@ -52,6 +56,7 @@ class SupportAnsweringService
         private OutreachService $outreach,
         private SupportEvents $events,
         private SupportPush $push,
+        private CaptainReplyService $captain,
     ) {}
 
     public static function handoffText(string $hours): string
@@ -129,8 +134,26 @@ class SupportAnsweringService
 
             return 'RATING';
         }
+        if ($this->captain->take($c, $m)) {
+            return 'CAPTAIN';
+        }
 
         return $this->toTeam($c, $m, $channel);
+    }
+
+    /** O Captain não respondeu: a mensagem fica para a equipe, como sem o Captain (com o push de quem atende). */
+    public function captainFallback(SupportConversation $c, SupportMessage $m): string
+    {
+        $result = $this->toTeam($c, $m);
+        $this->push->queue($c->refresh(), $m);
+
+        return $result;
+    }
+
+    /** Push para quem atende depois que o Captain passou a conversa para a equipe. */
+    public function queuePush(SupportConversation $c, SupportMessage $m): void
+    {
+        $this->push->queue($c->refresh(), $m);
     }
 
     /**

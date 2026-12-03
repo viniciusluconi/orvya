@@ -195,6 +195,7 @@ final class Schemas
             'allowMobileWebview' => Z::boolean()->optional(),
             'allowedDomains' => Z::array(Z::string()->max(200))->max(30, 'Use até 30 domínios.')->optional(),
             'settings' => Z::record(Z::string()->max(40), Z::any())->optional(),
+            'captainAssistantId' => Z::string()->max(40)->optional()->nullable(),
         ]);
     }
 

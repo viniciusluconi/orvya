@@ -10,7 +10,7 @@ final class Modules
         'Matters', 'Consultations', 'Activities', 'Workflows', 'Alerts', 'Ical', 'Workspace', 'Documents', 'Billing',
         'Financial', 'Superadmin', 'Plans', 'Coupons', 'Subscription', 'Asaas', 'Efi', 'Charges', 'Publications', 'Monitors',
         'SearchApi', 'Dashboards', 'Portal', 'Repository', 'Odsign', 'Support', 'WhatsApp', 'Email', 'Marketing', 'PublicTools',
-        'PublicSite', 'Rgps',
+        'PublicSite', 'Rgps', 'Captain',
     ];
 
     /** @return list<string> */

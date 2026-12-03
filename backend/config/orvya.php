@@ -139,4 +139,15 @@ return [
     // Área Operação do Super Admin (versões, servidor, funcionalidades, buscas judiciais, índices): exige a
     // lista de IPs do painel (Configurações › Segurança) preenchida. Ligada por padrão em produção.
     'operations_require_ip_allowlist' => $flag('OPERATIONS_REQUIRE_IP_ALLOWLIST', $production),
+    // Captain (IA do Orvya): chave da API da Anthropic da plataforma quando não foi salva em Super Admin › Captain ›
+    // Configurações. "Entrar com o ChatGPT" dos escritórios (Configurações › Captain): o OAuth com PKCE da conta do
+    // ChatGPT; sem CAPTAIN_CHATGPT_CLIENT_ID, a opção fica indisponível.
+    'captain' => [
+        'anthropic_key' => env('ANTHROPIC_API_KEY') ?: null,
+        'chatgpt_client_id' => env('CAPTAIN_CHATGPT_CLIENT_ID') ?: null,
+        'chatgpt_authorize_url' => env('CAPTAIN_CHATGPT_AUTHORIZE_URL') ?: 'https://auth.openai.com/oauth/authorize',
+        'chatgpt_token_url' => env('CAPTAIN_CHATGPT_TOKEN_URL') ?: 'https://auth.openai.com/oauth/token',
+        'chatgpt_api_url' => env('CAPTAIN_CHATGPT_API_URL') ?: 'https://chatgpt.com/backend-api/codex/responses',
+        'chatgpt_model' => env('CAPTAIN_CHATGPT_MODEL') ?: 'gpt-5.1',
+    ],
 ];
