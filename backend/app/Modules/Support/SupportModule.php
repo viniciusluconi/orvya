@@ -18,14 +18,22 @@ class SupportModule extends ServiceProvider
         $this->app->singleton(SupportChannels::class);
     }
 
+    /** O canal das caixas de website (o widget) é do próprio núcleo. */
+    private function registerWebsite(): void
+    {
+        $this->app->make(SupportChannels::class)->register(Inbox\WebsiteChannel::KEY, Inbox\WebsiteChannel::class);
+    }
+
     public function boot(): void
     {
+        $this->registerWebsite();
         $jobs = $this->app->make(JobsService::class);
         $answering = fn (): SupportAnsweringService => $this->app->make(SupportAnsweringService::class);
         $retention = fn (): SupportRetentionService => $this->app->make(SupportRetentionService::class);
         $jobs->register('support.answer', static fn (array $d) => $answering()->answer((string) $d['messageId']));
         // Push das mensagens recebidas no app do iPhone de quem atende.
         $jobs->register(SupportPush::JOB, fn (array $d) => $this->app->make(SupportPush::class)->sendJob($d));
+        $jobs->register(Inbox\WidgetPush::JOB, fn (array $d) => $this->app->make(Inbox\WidgetPush::class)->sendJob($d));
         // Aviso a quem foi @mencionado numa nota interna (e-mail e push no app do iPhone).
         $jobs->register(SupportOrganizer::JOB_MENTION, fn (array $d) => $this->app->make(SupportOrganizer::class)->mentionJob($d));
         $jobs->cron('support.prune', '40 3 * * *', static fn () => $retention()->prune());

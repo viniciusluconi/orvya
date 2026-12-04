@@ -20,7 +20,7 @@ REVOKE ALL ON "ReconciliationRun", "ReconciliationItem", "PlatformMetricSnapshot
 REVOKE ALL ON "Session", "PushDevice", "PasswordResetToken", "LoginChallenge", "PendingSignup", "PhoneVerification", "SmsMessage", "UserPreference", "Subscription", "PlatformInvoice", "OutboundMessage", "GlobalSetting", "FeatureFlag", "InstallationState", "_prisma_migrations" FROM orvya_app;
 REVOKE ALL ON "PlatformNews", "PlatformNotice", "PlatformNoticeDismissal" FROM orvya_app;
 -- Atendimento da plataforma (Super Admin › Atendimento) e WhatsApp: conversas, contatos e modelos, sem dados de escritório.
-REVOKE ALL ON "SupportContact", "SupportConversation", "SupportMessage", "WhatsAppTemplate", "SupportConsent", "SupportOutreach", "SupportLabel", "SupportConversationLabel", "SupportNote" FROM orvya_app;
+REVOKE ALL ON "SupportContact", "SupportConversation", "SupportMessage", "WhatsAppTemplate", "SupportConsent", "SupportOutreach", "SupportLabel", "SupportConversationLabel", "SupportNote", "SupportInbox", "SupportContactInbox", "CaptainAssistant", "CaptainDocument", "CaptainResponse", "CaptainScenario", "CaptainCustomTool", "CaptainMcpServer", "CaptainSession" FROM orvya_app;
 -- Cupons são geridos pela plataforma; o pool de runtime do escritório não tem acesso.
 REVOKE ALL ON "Coupon", "CouponRedemption" FROM orvya_app;
 -- Auditoria dentro de tx() deve ser atômica com a operação. Runtime pode apenas
@@ -601,6 +601,26 @@ ALTER TABLE "OdsignOauthAttempt" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "OdsignOauthAttempt" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "OdsignOauthAttempt";
 CREATE POLICY tenant_isolation ON "OdsignOauthAttempt" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+
+-- Captain no app dos escritórios: a conta de IA (segredos cifrados) e o uso, por escritório. O uso só recebe INSERT.
+ALTER TABLE "CaptainAccount" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "CaptainAccount" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "CaptainAccount";
+CREATE POLICY tenant_isolation ON "CaptainAccount" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+ALTER TABLE "CaptainUsage" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "CaptainUsage" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "CaptainUsage";
+CREATE POLICY tenant_isolation ON "CaptainUsage" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+REVOKE UPDATE, DELETE ON "CaptainUsage" FROM orvya_app;
+-- Chat do Captain: as conversas e as mensagens de cada pessoa, por escritório (o filtro por pessoa fica no serviço).
+ALTER TABLE "CaptainChat" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "CaptainChat" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "CaptainChat";
+CREATE POLICY tenant_isolation ON "CaptainChat" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+ALTER TABLE "CaptainChatMessage" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "CaptainChatMessage" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "CaptainChatMessage";
+CREATE POLICY tenant_isolation ON "CaptainChatMessage" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
 
 -- Origem do escritório (medição sem cookie): UTM, cliques de anúncio, códigos e marcos do funil, por escritório.
 ALTER TABLE "TenantAttribution" ENABLE ROW LEVEL SECURITY;

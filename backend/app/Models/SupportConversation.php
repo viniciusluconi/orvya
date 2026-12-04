@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Core\Database\Casts\BigIntString;
+use App\Core\Database\Casts\JsonValue;
 use App\Core\Database\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -14,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $channel
  * @property string $channelKey
  * @property string $contactId
+ * @property string|null $inboxId
  * @property string|null $phoneNumberId
  * @property string $mode
  * @property string|null $assignedToId
@@ -32,6 +34,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $rating
  * @property string|null $ratingComment
  * @property \Illuminate\Support\Carbon|null $snoozedUntil
+ * @property \Illuminate\Support\Carbon|null $typingUntil
+ * @property \Illuminate\Support\Carbon|null $contactTypingUntil
+ * @property \Illuminate\Support\Carbon|null $contactSeenAt
+ * @property mixed|null $meta
  * @property \Illuminate\Support\Carbon $createdAt
  * @property \Illuminate\Support\Carbon $updatedAt
  */
@@ -57,6 +63,10 @@ class SupportConversation extends Model
         'closedAt' => 'datetime',
         'rating' => 'integer',
         'snoozedUntil' => 'datetime',
+        'typingUntil' => 'datetime',
+        'contactTypingUntil' => 'datetime',
+        'contactSeenAt' => 'datetime',
+        'meta' => JsonValue::class,
         'createdAt' => 'datetime',
         'updatedAt' => 'datetime',
     ];
@@ -64,6 +74,11 @@ class SupportConversation extends Model
     public function contact(): BelongsTo
     {
         return $this->belongsTo(SupportContact::class, 'contactId', 'id');
+    }
+
+    public function inbox(): BelongsTo
+    {
+        return $this->belongsTo(SupportInbox::class, 'inboxId', 'id');
     }
 
     public function messages(): HasMany

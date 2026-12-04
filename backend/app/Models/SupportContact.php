@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Core\Database\Casts\JsonValue;
 use App\Core\Database\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -19,6 +20,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $username
  * @property string|null $userId
  * @property string|null $userLink
+ * @property string|null $identifier
+ * @property mixed|null $customAttributes
  * @property \Illuminate\Support\Carbon|null $firstSeenAt
  * @property \Illuminate\Support\Carbon|null $lastSeenAt
  * @property \Illuminate\Support\Carbon $createdAt
@@ -35,6 +38,7 @@ class SupportContact extends Model
     const UPDATED_AT = 'updatedAt';
 
     protected $casts = [
+        'customAttributes' => JsonValue::class,
         'firstSeenAt' => 'datetime',
         'lastSeenAt' => 'datetime',
         'createdAt' => 'datetime',
@@ -44,5 +48,10 @@ class SupportContact extends Model
     public function conversations(): HasMany
     {
         return $this->hasMany(SupportConversation::class, 'contactId', 'id');
+    }
+
+    public function inboxes(): HasMany
+    {
+        return $this->hasMany(SupportContactInbox::class, 'contactId', 'id');
     }
 }

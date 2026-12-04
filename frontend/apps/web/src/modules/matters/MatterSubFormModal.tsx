@@ -11,6 +11,7 @@ import { useMe, useRefreshMe } from '@/lib/auth';
 import { applyApiErrors } from '@/lib/forms';
 import { isCivilDate, splitDateTime, todayIso } from '@/lib/format';
 import { suggest, useMembers } from '@/lib/lookups';
+import { CaptainRewriteButton } from '@/modules/captain/CaptainRewrite';
 import { instanceLabel, type MatterInstanceRow, type Movement } from './types';
 
 const VALIDATION = 'Revise os campos indicados';
@@ -78,7 +79,7 @@ export function MovementModal({ matterId, matterLabel, movement, onClose, onSave
             <Autocomplete aria-label="Processo" placeholder="Digite o título ou número do processo" value={matter} onChange={setMatter} load={suggest('matter')} invalid={!!errors.matter} />
           </Field>
         )}
-        <Field label="Andamento" required error={errors.contentHtml}>
+        <Field label="Andamento" required error={errors.contentHtml} labelExtra={<CaptainRewriteButton format="html" value={html} onApply={setHtml} />}>
           <RichTextEditor value={html} onChange={setHtml} invalid={!!errors.contentHtml} ariaLabel="Texto do andamento" />
         </Field>
         <FormRow>

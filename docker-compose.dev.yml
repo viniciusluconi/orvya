@@ -60,6 +60,7 @@ services:
     volumes:
       - ./infra/nginx/default.hmr.conf:/etc/nginx/conf.d/default.conf:ro
       - ./infra/nginx/security-headers.hmr.conf:/etc/nginx/orvya/security-headers.conf:ro
+      - ./infra/nginx/widget-headers.hmr.conf:/etc/nginx/orvya/widget-headers.conf:ro
 
 volumes:
   backend-vendor:

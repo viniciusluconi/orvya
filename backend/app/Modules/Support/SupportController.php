@@ -67,7 +67,8 @@ class SupportController extends Controller
         $whatsapp = $this->channels->has('WHATSAPP') ? $this->channels->get('WHATSAPP') : null;
         $outreach = app(Outreach\OutreachSettings::class);
 
-        return $this->timeline->listing(self::me(), (string) ($q['q'] ?? ''), (int) $q['limit'], (string) $q['filter'], isset($q['label']) ? (string) $q['label'] : null) + [
+        return $this->timeline->listing(self::me(), (string) ($q['q'] ?? ''), (int) $q['limit'], (string) $q['filter'], isset($q['label']) ? (string) $q['label'] : null, isset($q['inbox']) ? (string) $q['inbox'] : null) + [
+            'inboxes' => app(Inbox\SupportInboxesService::class)->list(),
             'labels' => $this->organizer->labels(),
             'team' => $this->organizer->team(),
             'quickReplies' => $this->settings->quickReplies(),

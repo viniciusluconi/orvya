@@ -1,5 +1,15 @@
 # Histórico de versões
 
+## [2.3.33] — 03/12/2026
+
+- Super Admin › Atendimento: caixas de entrada de website, com o widget do Chatwoot para vários sites e apps, identidade por HMAC e conversas na mesma lista do WhatsApp; chat do suporte dentro do app
+- Super Admin › Captain: assistentes de IA que respondem nas caixas pelos Managed Agents da Anthropic, com documentos, FAQs, ferramentas, MCP, playground e tetos de gasto
+- Super Admin › Atendimento: Copilot do Captain na conversa (resumo, sugerir resposta, perguntas e FAQs) e reescritas na caixa de mensagem
+- Configurações › Captain: conta de IA do escritório (Captain incluído no plano, ChatGPT pela assinatura ou Claude por chave de API), funcionalidades, quem usa, teto e uso do mês
+- Captain no app: botão nos textos, resumo e prazo sugerido nas publicações e resumo do processo
+- Chat do Captain ("Perguntar ao Captain"): página com as conversas guardadas, @ para citar processos, contatos, atividades, documentos e publicações, / para habilidades (resumir processo, minha semana, triagem de publicações, redigir minuta, calcular prazo e outras), resposta em tempo real e propostas de prazo, tarefa, audiência, evento e minuta para conferir e salvar
+- Super Admin › Captain › App dos escritórios: franquia por plano, escritórios do mês e cobrança das ações extras
+
 ## [2.3.32] — 03/12/2026
 
 - Super Admin › ficha do usuário › Aparelhos: colunas mais largas, data de registro na dica do token e remoção no menu de ações

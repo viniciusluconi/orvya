@@ -11,6 +11,7 @@ use App\Models\Membership;
 use App\Models\SupportConversation;
 use App\Models\SupportMessage;
 use App\Models\User;
+use App\Modules\Support\Inbox\WebsiteChannel;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -78,21 +79,25 @@ class SupportNotifier
             $contact = $c->contact;
             $user = $contact?->userId ? User::admin()->where('id', $contact->userId)->first(['id', 'name', 'email']) : null;
             $title = $contact ? SupportContactsService::title($contact, $user) : 'Contato';
+            $website = $c->channel === WebsiteChannel::KEY ? WebsiteChannel::inbox($c) : null;
+            $via = $website ? 'pelo widget "'.MailTemplates::escapeHtml($website->name).'"' : 'pelo WhatsApp';
             $tenants = $user ? Membership::admin()->where('userId', $user->id)->where('status', 'ACTIVE')->with('tenant:id,name')->get()
                 ->map(static fn ($ms) => ($ms->tenant?->name ?? '').($ms->isCustomerPortal ? ' (cliente do portal)' : ''))->filter()->unique()->values()->all() : [];
             $rows = array_values(array_filter([
                 ['Quem escreveu', $title],
-                ['Celular', $contact?->phone ? Phone::formatE164($contact->phone) : ($contact?->username ? 'Sem número (nome de usuário @'.$contact->username.')' : 'Sem número')],
+                $website ? ['Caixa de entrada', $website->name] : null,
+                $website && $contact?->email ? ['E-mail', $contact->email] : null,
+                ! $website || $contact?->phone ? ['Celular', $contact?->phone ? Phone::formatE164($contact->phone) : ($contact?->username ? 'Sem número (nome de usuário @'.$contact->username.')' : 'Sem número')] : null,
                 $user ? ['Usuário', $user->name.' · '.$user->email.($contact?->userLink === 'VERIFIED' ? '' : ' (pelo celular, identidade não confirmada)')] : null,
                 $tenants ? ['Escritórios', implode(', ', $tenants)] : null,
                 $m && $m->body ? ['Mensagem', mb_strimwidth((string) $m->body, 0, 500, '…')] : null,
             ]));
             $who = MailTemplates::escapeHtml($title);
             [$headline, $lead] = $reason === 'handoff'
-                ? ['Pedido para falar com a equipe', "<p>{$who} pediu para falar com a equipe do suporte do Orvya pelo WhatsApp.</p>"]
-                : ['Nova mensagem no Atendimento', "<p>{$who} escreveu para o suporte do Orvya pelo WhatsApp.</p>"];
+                ? ['Pedido para falar com a equipe', "<p>{$who} pediu para falar com a equipe do suporte do Orvya {$via}.</p>"]
+                : ['Nova mensagem no Atendimento', "<p>{$who} escreveu para o suporte do Orvya {$via}.</p>"];
             $html = MailTemplates::mailTemplate('support.message', $headline, $lead.MailTemplates::mailDetails($rows)
-                .'<p>Responda pelo Atendimento do Super Admin em até 24 horas da última mensagem da pessoa. Depois disso, a conversa só pode ser retomada com um modelo aprovado.</p>',
+                .($website ? '<p>Responda pelo Atendimento do Super Admin: a resposta aparece no widget enquanto a pessoa estiver na página.</p>' : '<p>Responda pelo Atendimento do Super Admin em até 24 horas da última mensagem da pessoa. Depois disso, a conversa só pode ser retomada com um modelo aprovado.</p>'),
                 ['label' => 'Responder no Atendimento', 'url' => rtrim((string) config('orvya.app_url'), '/').'/superadmin/support?conversation='.$c->id]);
             foreach ($to as $email) {
                 $this->mail->send(['to' => $email, 'subject' => 'Atendimento: '.($reason === 'handoff' ? 'pedido de ' : 'mensagem de ').$title, 'template' => 'support.message', 'html' => $html]);

@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Icon, Modal, PageHeader } from '@orvya/ui';
+import { Button, Icon, Modal, PageHeader } from '@orvya/ui';
 import { api } from '@/lib/api';
 import { siteUrl } from '@/lib/siteLinks';
+import { supportChat, useSupportChatState } from '@/lib/supportChat';
 import { HelpTopicIcon, type HelpIconName } from './HelpTopicIcon';
 
 /** Vídeos cadastrados no Super Admin (Configurações › Suporte). */
@@ -81,9 +82,10 @@ export default function SupportPage() {
   const [playing, setPlaying] = useState<Video | null>(null);
   // YouTube e arquivos de vídeo tocam no modal; outros endereços (Vimeo, uma página) continuam abrindo em outra aba.
   const play = (v: Video) => (youtubeId(v.url) || isVideoFile(v.url) ? setPlaying(v) : window.open(v.url, '_blank', 'noopener,noreferrer'));
+  const chat = useSupportChatState();
   return (
     <>
-      <PageHeader title="Suporte" />
+      <PageHeader title="Suporte" actions={chat.available && <Button icon={<Icon name="comment-dot" />} onClick={() => supportChat.open()}>Conversar com o suporte</Button>} />
       <div className="flex max-w-[1100px] flex-col gap-6">
         <section aria-labelledby="support-featured" className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-card p-5">
           {/* Cabeçalho com o selo de destaque (estrela no azul suave) e uma linha de apoio. */}

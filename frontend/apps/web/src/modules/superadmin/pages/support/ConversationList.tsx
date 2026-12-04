@@ -3,7 +3,7 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { cn } from '@orvya/ui/lib/utils';
 import { outreachState } from './OutreachDrawer';
 import { LabelChip, snoozeText } from './Organize';
-import { avatarName, listWhen, modeBadge, type SupportCounts, type SupportFilter, type SupportLabel, type SupportRow } from './types';
+import { avatarName, listWhen, modeBadge, type SupportCounts, type SupportFilter, type SupportInboxSummary, type SupportLabel, type SupportRow } from './types';
 
 interface ListProps {
   rows: SupportRow[];
@@ -28,6 +28,11 @@ interface ListProps {
   onFilter: (filter: SupportFilter) => void;
   onLabel: (labelId: string | null) => void;
   onLabels: () => void;
+  /** Caixas de entrada (WhatsApp e widgets), o filtro e a tela das caixas. */
+  inboxes?: SupportInboxSummary[];
+  inbox?: string | null;
+  onInbox?: (inboxId: string | null) => void;
+  onInboxes?: () => void;
   onSearch: (q: string) => void;
   onMore: () => void;
   onOpen: (id: string) => void;
@@ -45,6 +50,8 @@ const FILTERS: { key: SupportFilter; label: string; count?: keyof SupportCounts 
   { key: 'mine', label: 'Minhas', count: 'mine' },
   { key: 'snoozed', label: 'Adiadas', count: 'snoozed' },
 ];
+/** Ícone do canal da caixa: o do WhatsApp ou o globo do widget de site e app. */
+export const channelIcon = (channel: 'WHATSAPP' | 'WEBSITE' | 'EMAIL') => (channel === 'WHATSAPP' ? 'whatsapp' : channel === 'EMAIL' ? 'envelope' : 'globe');
 const FILTER_CHIP = 'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-solid border-(--sa-slate-6) bg-card px-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-(--sa-alpha-2) hover:text-foreground aria-pressed:border-(--identity-primary-300) aria-pressed:bg-primary-soft aria-pressed:text-primary-soft-foreground';
 
 /**
@@ -52,7 +59,7 @@ const FILTER_CHIP = 'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded
  * (nome, celular, e-mail, usuário ou escritório), e em cada linha a pessoa, a última mensagem, a hora, as não lidas,
  * quem atende e a nota do último atendimento. A conversa aberta fica destacada.
  */
-export function ConversationList({ rows, more, loading, fetching, failure, q, openId, opening, me, canReply, ready, outreach, counts, labels, filter, label, onFilter, onLabel, onLabels, onSearch, onMore, onOpen, onNew, onReplies, onWhatsApp, onSettings, onOutreach, onReports }: ListProps) {
+export function ConversationList({ rows, more, loading, fetching, failure, q, openId, opening, me, canReply, ready, outreach, counts, labels, filter, label, onFilter, onLabel, onLabels, inboxes = [], inbox = null, onInbox, onInboxes, onSearch, onMore, onOpen, onNew, onReplies, onWhatsApp, onSettings, onOutreach, onReports }: ListProps) {
   const sending = outreachState(outreach);
   return (
     <>
@@ -64,6 +71,7 @@ export function ConversationList({ rows, more, loading, fetching, failure, q, op
           align="end"
           trigger={(props) => <IconButton label="Opções do atendimento" title="Opções do atendimento" {...props}><Icon name="cog" aria-hidden /></IconButton>}
           items={[
+            { label: 'Caixas de entrada', icon: <Icon name="inbox" />, onClick: onInboxes, hidden: !onInboxes },
             { label: 'Configurar WhatsApp', icon: <Icon name="comment-alt" />, onClick: onWhatsApp, hidden: !onWhatsApp },
             { label: 'Ajustes do atendimento', icon: <Icon name="cog" />, onClick: onSettings },
             { label: 'Respostas rápidas', icon: <Icon name="bolt" />, onClick: onReplies },
@@ -105,6 +113,28 @@ export function ConversationList({ rows, more, loading, fetching, failure, q, op
             { label: labels.length ? 'Gerenciar etiquetas…' : 'Criar etiquetas…', icon: <Icon name="cog" />, onClick: onLabels },
           ]}
         />
+        {onInbox && inboxes.length > 1 && (
+          <Dropdown
+            trigger={(props) => {
+              const current = inboxes.find((i) => i.id === inbox);
+              return (
+                <button type="button" aria-pressed={!!current} {...props} className={FILTER_CHIP}>
+                  <Icon name={current ? channelIcon(current.channel) : 'inbox'} size="xs" aria-hidden />
+                  {current ? current.name : 'Caixa'}
+                </button>
+              );
+            }}
+            items={[
+              ...(inbox ? [{ label: 'Todas as caixas', icon: <Icon name="times" />, onClick: () => onInbox(null) }, { separator: true }] : []),
+              ...inboxes.map((i) => ({
+                label: <><span className="flex-1">{i.name}</span>{!i.enabled && <Badge>Desligada</Badge>}{!!i.openConversations && <span className="ml-4 text-xs text-muted-foreground tabular-nums">{i.openConversations}</span>}</>,
+                icon: <Icon name={channelIcon(i.channel)} />,
+                onClick: () => onInbox(i.id),
+              })),
+              ...(onInboxes ? [{ separator: true }, { label: 'Gerenciar caixas…', icon: <Icon name="cog" />, onClick: onInboxes }] : []),
+            ]}
+          />
+        )}
       </div>
       {loading ? <Spinner label="Carregando as conversas…" /> : rows.length > 0 && (
         <ul className="m-0 min-h-0 flex-1 list-none overflow-y-auto p-0 px-2 pb-2" aria-label="Conversas" aria-busy={fetching}>
@@ -127,13 +157,20 @@ export function ConversationList({ rows, more, loading, fetching, failure, q, op
                     </span>
                     <span className="mt-0.5 flex items-center gap-2">
                       {c.direction === 'OUT' && <Icon name="check-double" size="xs" className="shrink-0 text-muted-foreground" aria-label="Enviada" />}
-                      <span className="truncate text-sm text-muted-foreground">{c.preview || c.phone || c.email || 'Sem mensagens'}</span>
+                      {c.contactTyping
+                        ? <span className="truncate text-sm text-success-soft-foreground">digitando…</span>
+                        : <span className="truncate text-sm text-muted-foreground">{c.preview || c.phone || c.email || 'Sem mensagens'}</span>}
                       {c.unread > 0
                         ? <Counter className="ml-auto" tone="success" value={c.unread} label={`${c.unread} não ${c.unread === 1 ? 'lida' : 'lidas'}`} />
                         : opening === c.id && <span className="ml-auto text-xs text-muted-foreground">Abrindo…</span>}
                     </span>
                     <span className="mt-1 flex items-center gap-1.5">
                       {c.channel === 'EMAIL' && <Badge>E-mail</Badge>}
+                      {c.inbox && inboxes.length > 1 && (
+                        <span className="inline-flex max-w-[45%] shrink-0 items-center gap-1 truncate text-xs text-muted-foreground" title={`Caixa: ${c.inbox.name}`}>
+                          <Icon name={channelIcon(c.inbox.channel)} size="xs" aria-hidden /><span className="truncate">{c.inbox.name}</span>
+                        </span>
+                      )}
                       {c.hasInbound && (c.closed ? <Badge>Encerrado</Badge> : <Badge tone={badge.tone}>{badge.label}</Badge>)}
                       {c.hasInbound && c.rating && <span className="inline-flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground"><Icon name="star" size="xs" className="text-priority-gold" aria-hidden />{c.rating}</span>}
                       {c.hasInbound && c.tenants[0] && <span className="truncate text-xs text-muted-foreground">{c.tenants[0]}{c.tenants.length > 1 ? ` +${c.tenants.length - 1}` : ''}</span>}
@@ -160,7 +197,7 @@ export function ConversationList({ rows, more, loading, fetching, failure, q, op
             <EmptyState
               compact
               illustration={q ? 'search' : 'consultations'}
-              title={q || filter !== 'all' || label ? 'Nenhuma conversa encontrada' : 'Nenhuma conversa ainda'}
+              title={q || filter !== 'all' || label || inbox ? 'Nenhuma conversa encontrada' : 'Nenhuma conversa ainda'}
               description={q ? 'Confira o nome, o celular ou o e-mail.' : ready ? undefined : 'O canal do WhatsApp está desconectado.'}
             />
           )}

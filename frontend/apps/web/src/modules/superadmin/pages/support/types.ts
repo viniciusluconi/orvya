@@ -3,7 +3,10 @@ import type { BadgeTone } from '@orvya/ui';
 
 export type SupportMode = 'AI' | 'HUMAN';
 export type MediaType = 'image' | 'video' | 'audio' | 'document';
-export type SupportChannelKey = 'WHATSAPP' | 'EMAIL';
+export type SupportChannelKey = 'WHATSAPP' | 'WEBSITE' | 'EMAIL';
+
+/** Caixa de entrada (como as do Chatwoot): a do WhatsApp e as de website (widget). */
+export interface SupportInboxSummary { id: string; channel: 'WHATSAPP' | 'WEBSITE'; name: string; enabled: boolean; color: string | null; captainAssistantId?: string | null; openConversations?: number }
 
 export interface SupportCounts {
   /** Com a equipe, sem ninguém atribuído. */
@@ -28,6 +31,10 @@ export type SupportFilter = 'all' | 'waiting' | 'mine' | 'snoozed';
 export interface SupportRow {
   id: string;
   channel: SupportChannelKey;
+  /** Caixa de entrada da conversa (uma API anterior não envia). */
+  inbox?: { id: string; name: string; channel: 'WHATSAPP' | 'WEBSITE' } | null;
+  /** O visitante do widget está digitando. */
+  contactTyping?: boolean;
   title: string;
   phone: string | null;
   username: string | null;
@@ -59,7 +66,7 @@ export interface SupportDetail extends SupportRow {
   contact: {
     id: string;
     name: string | null;
-    nameSource: 'MANUAL' | 'USER' | 'SIGNUP' | 'WHATSAPP' | null;
+    nameSource: 'MANUAL' | 'USER' | 'SIGNUP' | 'WHATSAPP' | 'WIDGET' | null;
     saved: string | null;
     profileName: string | null;
     number: string | null;
@@ -74,7 +81,7 @@ export interface SupportDetail extends SupportRow {
     email: string;
     active: boolean;
     phoneVerified: boolean;
-    link: 'PHONE_MATCH' | 'VERIFIED' | null;
+    link: 'PHONE_MATCH' | 'VERIFIED' | 'WIDGET' | null;
     tenants: { id: string; name: string | null; status: string | null; profile: string; isAdmin: boolean; portal: boolean }[];
   } | null;
   windowEndsAt: string | null;
@@ -89,6 +96,8 @@ export interface SupportDetail extends SupportRow {
   replyBlocked: string | null;
   /** O que o canal aceita (janela, modelos, botões, arquivos e o tamanho do texto). */
   capabilities: { windowHours: number | null; templates: boolean; buttons: boolean; media: Partial<Record<MediaType, MediaRule>>; maxText: number };
+  /** Conversa do widget: página de início, idioma, celular informado, identidade e atributos do site. */
+  widget?: { page: string | null; locale: string | null; phone: string | null; identifier: string | null; verified: boolean; customAttributes: Record<string, string | number | boolean | null>; seenAt: string | null } | null;
 }
 
 export interface ItemMedia {
@@ -183,6 +192,8 @@ export interface SupportList {
   /** Etiquetas da equipe e quem pode ser @mencionado (uma API anterior não envia). */
   labels?: SupportLabel[];
   team?: SupportTeamMember[];
+  /** Caixas de entrada, para o filtro da lista (uma API anterior não envia). */
+  inboxes?: SupportInboxSummary[];
 }
 
 export interface AgendaContact {

@@ -1,8 +1,12 @@
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { HEADER_ICON_BUTTON } from './headerIconButton';
+import { CAPTAIN_CHAT_PATH, CaptainCopilotButton } from '@/modules/captain/CaptainChatButton';
+import { useCaptainFeature } from '@/modules/captain/api';
+import { CaptainMark } from '@/widget/icons';
 import { AddActionButton } from '@/components/AddButton';
 import { sessionContext } from '@/lib/sessionContext';
 import { siteUrl } from '@/lib/siteLinks';
+import { supportChat, useSupportChat, useSupportChatState } from '@/lib/supportChat';
 import { RecoveryBoundary } from '@/components/RecoveryBoundary';
 import { useGlobalNotice } from '@/components/GlobalNoticeBanner';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -10,7 +14,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BellIcon, BookOpen, BriefcaseIcon, CheckIcon, ChevronDownIcon,
   CreditCardIcon, SearchIcon, SupportIcon, LockIcon, LogOutIcon,
-  ShieldIcon, UserIcon,
+  MessagesSquare, ShieldIcon, UserIcon,
 } from '@orvya/ui/icons';
 import { Banner, Button, COMPACT_HEADER_LOGO_WIDTH, CORNER_COUNTER, Counter, Icon, IconButton, HEADER_LOGO_OFFSET, Logo, LogoSymbol, PageLoading, draftRegistry, useConfirm, useToast } from '@orvya/ui';
 import { useQuery } from '@tanstack/react-query';
@@ -223,6 +227,8 @@ function Header() {
   const toast = useToast();
   const refresh = useRefreshMe();
   const unread = useAlertCounts().data?.unread ?? 0;
+  useSupportChat(me.supportChat, me.user);
+  const chat = useSupportChatState();
   // Sino: abre o painel de notificações à direita (a página completa fica no rodapé dele).
   const bell = useRef<HTMLButtonElement>(null);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -237,6 +243,7 @@ function Header() {
   const signOut = useSignOut();
   const confirm = useConfirm();
   const mobileSearch = useMobileHeaderSearch();
+  const captainChat = useCaptainFeature('copilot');
   const switchTenant = async (tenantId: string) => {
     if (!(await draftRegistry.requestExit(confirm))) return;
     const id = toast.loading('Trocando de escritório…');
@@ -286,6 +293,7 @@ function Header() {
       <div className="ml-auto flex shrink-0 items-center gap-x-0">
         <IconButton label="Pesquisar no escritório" className="md:hidden" aria-haspopup="dialog" onClick={mobileSearch.show}><SearchIcon /></IconButton>
         <ThemeToggle className="max-md:hidden" />
+        <CaptainCopilotButton className={HEADER_ICON_BUTTON} />
         <IconButton
           ref={bell}
           size="icon-sm"
@@ -331,12 +339,14 @@ function Header() {
                 <DropdownMenuSubContent>{addItems}</DropdownMenuSubContent>
               </DropdownMenuSub>
               <DropdownMenuItem onSelect={() => navigate('/app/alerts')}><BellIcon />Notificações {unread > 0 && <Counter value={unread} />}</DropdownMenuItem>
+              {captainChat.visible && <DropdownMenuItem onSelect={() => navigate(CAPTAIN_CHAT_PATH)}><CaptainMark size={16} />Perguntar ao Captain</DropdownMenuItem>}
               <DropdownMenuSeparator />
             </>}
             <DropdownMenuItem onSelect={() => navigate('/app/profile')}><UserIcon />Meu perfil</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => navigate('/app/profile/security')}><LockIcon />Segurança</DropdownMenuItem>
             {perms.can('plan.manage') && <DropdownMenuItem onSelect={() => navigate('/app/plan')}><CreditCardIcon />Plano de uso</DropdownMenuItem>}
             <DropdownMenuItem onSelect={() => navigate('/app/support')}><SupportIcon />Suporte</DropdownMenuItem>
+            {chat.available && <DropdownMenuItem onSelect={() => supportChat.open()}><MessagesSquare />Conversar com o suporte {chat.unread > 0 && <Counter value={chat.unread} />}</DropdownMenuItem>}
             <DropdownMenuItem onSelect={() => window.open(siteUrl('/ajuda'), '_blank', 'noopener,noreferrer')}><BookOpen />Central de ajuda</DropdownMenuItem>
             {me.user.platformRole !== 'NONE' && !me.impersonation && <DropdownMenuItem onSelect={() => navigate('/superadmin')}><ShieldIcon />Painel Super Admin</DropdownMenuItem>}
             {me.memberships.length > 1 && (
@@ -445,7 +455,8 @@ export function AppShell() {
       <Header />
       <div className="flex flex-1 pt-[calc(var(--shell-header-h)+var(--shell-top-offset))]">
         <MainNavigation />
-        <SidebarInset id="conteudo" className="min-w-0 p-4 md:p-6">
+        {/* Página de altura total (`data-full-bleed`, ex.: o chat do Captain): sem o espaçamento e sem a versão no rodapé. */}
+        <SidebarInset id="conteudo" className="min-w-0 p-4 md:p-6 has-[[data-full-bleed]]:p-0 has-[[data-full-bleed]]:[&>[data-app-footer]]:hidden">
           <div className="flex min-w-0 flex-1 flex-col">
             <TopBanners />
             <NavigationBreadcrumb />

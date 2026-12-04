@@ -1,7 +1,7 @@
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ACTIVITY_TYPE_LABEL, ACTIVITY_TYPES, type ActivityType } from '@orvya/shared';
+import { ACTIVITY_TYPE_LABEL, ACTIVITY_TYPES, type ActivityType, type PublicationSuggestion } from '@orvya/shared';
 import { AddLink, Autocomplete, Button, Checkbox, CodeBlock, DateInput, Field, Modal, Select, Skeleton, TextInput, isClockTime, useToast, type AcOption, ModalActions } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -23,9 +23,10 @@ interface Row {
 /**
  * "Adicionar atividade" da publicação: no processo vinculado (automaticamente pelo CNJ ou escolhido
  * aqui), cria as atividades sugeridas pelo texto (revisáveis) e, opcionalmente, um workflow; ao salvar,
- * a publicação fica concluída.
+ * a publicação fica concluída. Vindo do Captain, as sugestões dele entram primeiro (as das regras que repetem o mesmo
+ * tipo e data ficam de fora), sempre para revisão.
  */
-export function AssignModal({ publication, onClose, onDone, title = 'Adicionar atividade' }: { publication: Publication; onClose: () => void; onDone: () => void; title?: string }) {
+export function AssignModal({ publication, onClose, onDone, title = 'Adicionar atividade', captainSuggestions }: { publication: Publication; onClose: () => void; onDone: () => void; title?: string; captainSuggestions?: PublicationSuggestion[] }) {
   const me = useMe();
   const perms = usePerms();
   const toast = useToast();
@@ -55,15 +56,18 @@ export function AssignModal({ publication, onClose, onDone, title = 'Adicionar a
 
   useEffect(() => {
     if (rows !== null) return;
-    if (sug.data) {
+    if (sug.data || (sug.isError && captainSuggestions?.length)) {
+      const fromCaptain = captainSuggestions ?? [];
+      const day = (x: PublicationSuggestion) => x.dueDate ?? x.startAt?.slice(0, 10) ?? '';
+      const rules = (sug.data?.suggestions ?? []).filter((x) => !fromCaptain.some((y) => y.type === x.type && day(y) === day(x)));
       setRows(
-        sug.data.suggestions.map((x) => {
+        [...fromCaptain, ...rules].map((x) => {
           const dt = x.startAt ? splitDateTime(x.startAt) : { date: x.dueDate ?? '', time: '' };
           return { checked: perms.canCreateActivity(x.type), type: x.type, title: x.title, date: dt.date || null, time: dt.time || '09:00', responsibleId: me.user.id, reason: x.reason };
         }),
       );
     }
-  }, [sug.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sug.data, sug.isError]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = useMutation({
     mutationFn: () => {
@@ -142,7 +146,7 @@ export function AssignModal({ publication, onClose, onDone, title = 'Adicionar a
                   <div key={i}>
                     {/* Celular: a caixa fica sozinha na primeira coluna e os campos empilham na segunda. Tablet: tipo e título ao lado da
                         caixa; data e responsável na linha de baixo, alinhados aos campos. */}
-                    <div className="grid grid-cols-[auto_140px_minmax(0,1fr)_190px_190px] items-end gap-2 border-b border-border py-2 max-md:grid-cols-[auto_minmax(0,1fr)] max-md:[&>*:not(:first-child)]:col-start-2 md:max-lg:grid-cols-[auto_repeat(2,minmax(0,1fr))] md:max-lg:[&>*:nth-child(4)]:col-start-2">
+                    <div className="grid grid-cols-[auto_140px_minmax(0,1fr)_190px_190px] items-end gap-2 py-2 max-md:grid-cols-[auto_minmax(0,1fr)] max-md:[&>*:not(:first-child)]:col-start-2 md:max-lg:grid-cols-[auto_repeat(2,minmax(0,1fr))] md:max-lg:[&>*:nth-child(4)]:col-start-2">
                       <Checkbox aria-label={`Criar atividade ${i + 1}`} checked={r.checked} onCheckedChange={(checked) => update(i, { checked: (checked === true) })} />
                       <Field label="Tipo">
                         <Select options={typeOptions} value={r.type} onChange={(e) => update(i, { type: e.target.value as ActivityType })} />
@@ -159,7 +163,8 @@ export function AssignModal({ publication, onClose, onDone, title = 'Adicionar a
                         <Select options={active.map((m) => ({ value: m.userId, label: m.name }))} value={r.responsibleId} onChange={(e) => update(i, { responsibleId: e.target.value })} />
                       </Field>
                     </div>
-                    {r.reason && <div className="col-[2/-1] -mt-1 text-sm text-muted-foreground max-md:col-[1/-1] max-md:mt-0">{r.reason}</div>}
+                    {/* Alinhado aos campos: a caixa (20 px) e o espaço da grade (8 px). */}
+                    {r.reason && <p className="m-0 pb-2 pl-7 text-sm text-muted-foreground">{r.reason}</p>}
                   </div>
                 );
               })}

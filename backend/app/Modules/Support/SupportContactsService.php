@@ -282,7 +282,12 @@ class SupportContactsService
             return '@'.$c->username;
         }
 
-        return ! $c->bsuid && $c->email ? $c->email : 'Sem número';
+        if (! $c->bsuid && $c->email) {
+            return $c->email;
+        }
+
+        // Visitante do widget que ainda não se identificou.
+        return $c->bsuid ? 'Sem número' : 'Visitante '.strtoupper(substr($c->id, -4));
     }
 
     // ---------------------------------------------------------------- agenda da Nova conversa

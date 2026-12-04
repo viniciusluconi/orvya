@@ -1,6 +1,6 @@
 # Plano: caixa de entrada de website e Captain no Atendimento
 
-Status: **aprovado em 03/12/2026** (Atendimento com caixas de website e Captain no Super Admin; Captain no app dos escritórios). Próximo passo: Fase 0. Protótipo navegável: https://claude.ai/artifact/3xq1QFrxnTA2E3nnio4YYn (privado).
+Status: **aprovado em 03/12/2026** (Atendimento com caixas de website e Captain no Super Admin; Captain no app dos escritórios). Implementado em 03/12/2026 na branch `feat/captain` (fases 1 a 5 e A1 a A4; apps iOS e Android na branch `feat/captain-widget`), sem deploy. Pendente fora do código: A0 (client ID do Sign in with ChatGPT pela OpenAI) e a chave da Anthropic da plataforma. Comportamento atual em [caixas de website e Captain](../modulos/atendimento-website-e-captain.md). Protótipo navegável: https://claude.ai/artifact/3xq1QFrxnTA2E3nnio4YYn (privado).
 
 ## O que muda para quem usa
 

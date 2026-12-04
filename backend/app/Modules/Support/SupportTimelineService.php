@@ -6,6 +6,7 @@ use App\Core\Database\Db;
 use App\Core\Support\Phone;
 use App\Models\AuditLog;
 use App\Models\Membership;
+use App\Models\SupportContactInbox;
 use App\Models\SupportConversation;
 use App\Models\SupportMessage;
 use App\Models\SupportNote;
@@ -45,15 +46,18 @@ class SupportTimelineService
     // ---------------------------------------------------------------- lista
 
     /**
-     * Lista com os filtros do Chatwoot: `filter` (all, waiting = aguardando a equipe, mine = minhas, snoozed = adiadas)
-     * e `label` (uma etiqueta). Fora de "Adiadas", as conversas adiadas não aparecem em "Aguardando" e "Minhas".
+     * Lista com os filtros do Chatwoot: `filter` (all, waiting = aguardando a equipe, mine = minhas, snoozed = adiadas),
+     * `label` (uma etiqueta) e `inbox` (uma caixa de entrada: o WhatsApp ou um widget). Fora de "Adiadas", as conversas adiadas não aparecem em "Aguardando" e "Minhas".
      *
      * @return array{conversations: list<array<string, mixed>>, more: bool, counts: array<string, int>}
      */
-    public function listing(User $me, string $search = '', int $limit = 40, string $filter = 'all', ?string $label = null): array
+    public function listing(User $me, string $search = '', int $limit = 40, string $filter = 'all', ?string $label = null, ?string $inbox = null): array
     {
         // Conversa sem mensagens é só um contato da agenda (Nova conversa).
-        $q = SupportConversation::admin()->with('contact')->whereNotNull('lastMessageAt');
+        $q = SupportConversation::admin()->with(['contact', 'inbox'])->whereNotNull('lastMessageAt');
+        if ($inbox !== null && $inbox !== '') {
+            $q->where('inboxId', $inbox);
+        }
         $now = Carbon::now();
         $awake = static fn ($w) => $w->whereNull('snoozedUntil')->orWhere('snoozedUntil', '<=', $now);
         match ($filter) {
@@ -145,6 +149,8 @@ class SupportTimelineService
         return [
             'id' => $c->id,
             'channel' => $c->channel,
+            'inbox' => $c->inbox ? ['id' => $c->inbox->id, 'name' => $c->inbox->name, 'channel' => $c->inbox->channel] : null,
+            'contactTyping' => (bool) $c->contactTypingUntil?->isFuture(),
             'title' => $contact ? SupportContactsService::title($contact, $user) : 'Contato',
             'phone' => $contact?->phone ? Phone::formatE164($contact->phone) : null,
             'username' => $contact?->username,
@@ -184,7 +190,7 @@ class SupportTimelineService
     /** @return array<string, mixed> cabeçalho da conversa aberta: contato, usuário e escritórios, quem atende e o canal */
     public function detail(SupportConversation $c): array
     {
-        $c->loadMissing('contact');
+        $c->loadMissing(['contact', 'inbox']);
         $context = $this->context(collect([$c]));
         $contact = $c->contact;
         $user = $contact?->userId ? ($context['users'][$contact->userId] ?? null) : null;
@@ -221,6 +227,16 @@ class SupportTimelineService
             'channelReason' => $channel->unavailableReason(),
             'replyBlocked' => $channel->replyBlocked($c),
             'capabilities' => $channel->capabilities(),
+            // Widget: página de início, idioma, o celular informado (quando é de outro contato) e os atributos do site.
+            'widget' => $c->channel === 'WEBSITE' ? [
+                'page' => is_array($c->meta) ? ($c->meta['page'] ?? null) : null,
+                'locale' => is_array($c->meta) ? ($c->meta['locale'] ?? null) : null,
+                'phone' => is_array($c->meta) && isset($c->meta['phone']) ? Phone::formatE164((string) $c->meta['phone']) : null,
+                'identifier' => $contact?->identifier,
+                'verified' => (bool) ($contact && SupportContactInbox::admin()->where('contactId', $contact->id)->where('inboxId', $c->inboxId)->where('hmacVerified', true)->exists()),
+                'customAttributes' => $contact && is_array($contact->customAttributes) ? $contact->customAttributes : (object) [],
+                'seenAt' => $c->contactSeenAt,
+            ] : null,
         ];
     }
 

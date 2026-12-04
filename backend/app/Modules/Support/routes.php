@@ -1,5 +1,7 @@
 <?php
 
+use App\Modules\Support\Inbox\InboxesController as I;
+use App\Modules\Support\Inbox\WidgetController as W;
 use App\Modules\Support\Outreach\ConsentController as C;
 use App\Modules\Support\Outreach\OutreachController as O;
 use App\Modules\Support\SupportController as S;
@@ -33,6 +35,12 @@ Route::prefix('superadmin/support')->group(function () {
     Route::put('quick-replies', [S::class, 'saveQuickReplies']);
     Route::get('settings', [S::class, 'settingsView']);
     Route::put('settings', [S::class, 'saveSettings']);
+    Route::get('inboxes', [I::class, 'list']);
+    Route::post('inboxes', [I::class, 'create']);
+    Route::get('inboxes/{id}', [I::class, 'show']);
+    Route::put('inboxes/{id}', [I::class, 'update']);
+    Route::post('inboxes/{id}/hmac', [I::class, 'rotateHmac']);
+    Route::delete('inboxes/{id}', [I::class, 'delete']);
     Route::get('outreach', [O::class, 'view']);
     Route::put('outreach', [O::class, 'save']);
     Route::get('outreach/sends', [O::class, 'sends']);
@@ -42,3 +50,20 @@ Route::prefix('superadmin/support')->group(function () {
 // Aceite das mensagens automáticas pelo WhatsApp do Orvya (Meu perfil › Notificações e o aviso do primeiro acesso).
 Route::get('me/whatsapp', [C::class, 'view']);
 Route::put('me/whatsapp', [C::class, 'save']);
+
+// Widget das caixas de website (público, como a api/v1/widget do Chatwoot): a página do widget no iframe chama estas rotas.
+Route::prefix('widget')->group(function () {
+    Route::get('frame', [W::class, 'frame']);
+    Route::get('stream/authorize', [W::class, 'streamAuthorize']);
+    Route::post('config', [W::class, 'config']);
+    Route::get('messages', [W::class, 'messages']);
+    Route::post('messages', [W::class, 'send']);
+    Route::post('files', [W::class, 'upload']);
+    Route::get('files/{id}', [W::class, 'file']);
+    Route::post('contact', [W::class, 'setUser']);
+    Route::patch('contact', [W::class, 'contact']);
+    Route::post('typing', [W::class, 'typing']);
+    Route::post('seen', [W::class, 'seen']);
+    Route::post('end', [W::class, 'end']);
+    Route::post('transcript', [W::class, 'transcript']);
+});

@@ -4,6 +4,7 @@ namespace App\Modules\Support;
 
 use App\Core\Errors\Errors;
 use App\Core\Jobs\JobsService;
+use App\Core\Services\AuditService;
 use App\Core\Services\MailService;
 use App\Core\Services\MailTemplates;
 use App\Models\PushDevice;
@@ -83,7 +84,7 @@ class SupportOrganizer
         if ($removed) {
             SupportLabel::admin()->whereIn('id', $removed)->delete();
         }
-        app(\App\Core\Services\AuditService::class)->log(['action' => 'support.labelsSaved', 'entity' => 'SupportLabel', 'entityId' => null, 'tenantId' => null, 'after' => ['etiquetas' => array_map(static fn ($l) => $l['name'], $input)]]);
+        app(AuditService::class)->log(['action' => 'support.labelsSaved', 'entity' => 'SupportLabel', 'entityId' => null, 'tenantId' => null, 'after' => ['etiquetas' => array_map(static fn ($l) => $l['name'], $input)]]);
 
         return $this->labels();
     }

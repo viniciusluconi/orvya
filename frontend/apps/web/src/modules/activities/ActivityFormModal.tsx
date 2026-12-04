@@ -123,7 +123,7 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
             ? { id: context.consultationId, label: context.consultationLabel ?? 'Atendimento', kind: 'CONSULTATION' }
             : null;
     return {
-      title: existing?.title ?? '',
+      title: existing?.title ?? context.title ?? '',
       titleItemId: existing?.titleItemId ?? '',
       // Nova audiência sugerida: o texto do andamento vai para as observações.
       description: existing?.description ?? (detected?.excerpt ? `Andamento do tribunal:\n${detected.excerpt}` : context.description ?? ''),
@@ -406,7 +406,7 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
             {type === 'TASK' && (
               <>
                 <Field label="Título da tarefa" required error={err('titleItemId') ?? err('title')} htmlFor="af-title">
-                  <Controller control={control} name="titleItemId" render={({ field }) => <ActivityTitleSelect type="TASK" value={field.value} invalid={!!err('titleItemId') || !!err('title')} legacyTitle={existing && !existing.titleItemId ? existing.title : undefined} onChange={(item) => { field.onChange(item?.id ?? ''); selectTitle(item); }} />} />
+                  <Controller control={control} name="titleItemId" render={({ field }) => <ActivityTitleSelect type="TASK" suggestedId={context.titleItemId} suggestedTitle={context.title} value={field.value} invalid={!!err('titleItemId') || !!err('title')} legacyTitle={existing && !existing.titleItemId ? existing.title : undefined} onChange={(item) => { field.onChange(item?.id ?? ''); selectTitle(item); }} />} />
                 </Field>
                 <FormRow cols={3} style={cols('10rem 11rem minmax(0,1fr)')}>
                   <Field label="Data" error={err('dueDate')}>
@@ -462,7 +462,7 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
             {type === 'EVENT' && (
               <>
                 <Field label="Título do evento" required error={err('titleItemId') ?? err('title')} htmlFor="af-title">
-                  <Controller control={control} name="titleItemId" render={({ field }) => <ActivityTitleSelect type="EVENT" value={field.value} invalid={!!err('titleItemId') || !!err('title')} legacyTitle={existing && !existing.titleItemId ? existing.title : undefined} onChange={(item) => { field.onChange(item?.id ?? ''); selectTitle(item); }} />} />
+                  <Controller control={control} name="titleItemId" render={({ field }) => <ActivityTitleSelect type="EVENT" suggestedId={context.titleItemId} suggestedTitle={context.title} value={field.value} invalid={!!err('titleItemId') || !!err('title')} legacyTitle={existing && !existing.titleItemId ? existing.title : undefined} onChange={(item) => { field.onChange(item?.id ?? ''); selectTitle(item); }} />} />
                 </Field>
                 <FormRow cols={3} style={cols('11.5rem 11.5rem max-content')}>
                   <Field label="De" required error={err('startDate')}>
@@ -524,7 +524,7 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
             {type === 'DEADLINE' && (
               <>
                 <Field label="Título do prazo" required error={err('titleItemId') ?? err('title')} htmlFor="af-title">
-                  <Controller control={control} name="titleItemId" render={({ field }) => <ActivityTitleSelect type="DEADLINE" value={field.value} invalid={!!err('titleItemId') || !!err('title')} legacyTitle={existing && !existing.titleItemId ? existing.title : undefined} onChange={(item) => { field.onChange(item?.id ?? ''); selectTitle(item); }} />} />
+                  <Controller control={control} name="titleItemId" render={({ field }) => <ActivityTitleSelect type="DEADLINE" suggestedId={context.titleItemId} suggestedTitle={context.title} value={field.value} invalid={!!err('titleItemId') || !!err('title')} legacyTitle={existing && !existing.titleItemId ? existing.title : undefined} onChange={(item) => { field.onChange(item?.id ?? ''); selectTitle(item); }} />} />
                 </Field>
                 <FormRow cols={3} style={cols('10rem max-content minmax(0,1fr)')}>
                   <Field label="Data limite" required error={err('dueDate')}>
@@ -544,7 +544,7 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
             {type === 'HEARING' && (
               <>
                 <Field label="Título da audiência" required error={err('titleItemId') ?? err('title')} htmlFor="af-title">
-                  <Controller control={control} name="titleItemId" render={({ field }) => <ActivityTitleSelect type="HEARING" suggestedTitle={context.hearingSuggestion?.title} value={field.value} invalid={!!err('titleItemId') || !!err('title')} legacyTitle={existing && !existing.titleItemId ? existing.title : undefined} onChange={(item) => { field.onChange(item?.id ?? ''); selectTitle(item); }} />} />
+                  <Controller control={control} name="titleItemId" render={({ field }) => <ActivityTitleSelect type="HEARING" suggestedId={context.titleItemId} suggestedTitle={context.hearingSuggestion?.title ?? context.title} value={field.value} invalid={!!err('titleItemId') || !!err('title')} legacyTitle={existing && !existing.titleItemId ? existing.title : undefined} onChange={(item) => { field.onChange(item?.id ?? ''); selectTitle(item); }} />} />
                 </Field>
                 <FormRow cols={3} style={cols('minmax(0,1fr) 6rem max-content')}>
                   <Field label="Data e hora de início" required error={err('startDate') ?? err('startTime')}>

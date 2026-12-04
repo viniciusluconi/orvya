@@ -37,6 +37,7 @@ use App\Modules\Marketing\AttributionService;
 use App\Modules\Marketing\MarketingEvents;
 use App\Modules\Plans\CommercialOffer;
 use App\Modules\Subscription\BillingUtil;
+use App\Modules\Support\Inbox\SupportInboxesService;
 use App\Modules\Support\Outreach\OutreachService;
 use App\Modules\Support\Outreach\OutreachSettings;
 use App\Modules\Tenants\PlanLimitsService;
@@ -445,6 +446,8 @@ class AuthService
             // O token do feed é credencial permanente do usuário: não pode sair em sessão de impersonação.
             'preferences' => $preferences,
             'appVersion' => is_array($appVersion) && isset($appVersion['version']) ? $appVersion['version'] : config('orvya.app_version'),
+            // Chat do suporte (caixa de website do Atendimento): só para quem usa o app de um escritório, na própria sessão.
+            'supportChat' => $user->platformRole === 'NONE' && ($session?->kind ?? 'APP') === 'APP' && ! $c->impersonatedBy ? app(SupportInboxesService::class)->appChat($user->id) : null,
         ];
     }
 

@@ -35,6 +35,8 @@ export interface Me {
   features: Record<string, boolean>;
   /** Versão do app exibida no rodapé (Super Admin › Visão geral). */
   appVersion?: string;
+  /** Chat do suporte (caixa de website do Atendimento ligada aos usuários): o widget com o HMAC do usuário. */
+  supportChat?: { websiteToken: string; identifier: string; identifierHash: string } | null;
   preferences: { timezone: string; notificationPrefs: any; widgetsConfig: Record<string, boolean>; icalToken?: string } | null;
 }
 

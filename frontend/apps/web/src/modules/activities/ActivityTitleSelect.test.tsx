@@ -82,3 +82,40 @@ it('escolher um título existente não cadastra', async () => {
   expect(post).not.toHaveBeenCalled();
   qc.clear();
 });
+
+function renderSuggested(suggested: { suggestedId?: string; suggestedTitle?: string }) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const changed = vi.fn();
+  function Form() {
+    const [item, setItem] = useState<ActivityTitleItem | null>(null);
+    return <Field label="Título" htmlFor="af-title"><ActivityTitleSelect type="DEADLINE" value={item?.id ?? ''} {...suggested} onChange={(next) => { setItem(next); changed(next); }} /></Field>;
+  }
+  render(<QueryClientProvider client={qc}><FeedbackProvider><Form /></FeedbackProvider></QueryClientProvider>);
+  return { qc, changed, select: screen.getByRole<HTMLSelectElement>('combobox', { name: 'Título' }) };
+}
+
+const deadlineTitles: ActivityTitleItem[] = [{ id: 'contestacao', type: 'DEADLINE', name: 'Contestação' }, { id: 'replica', type: 'DEADLINE', name: 'Réplica' }];
+
+it('a sugestão pelo id (o título proposto pelo Captain) vem selecionada, como quem escolhe na lista', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue(deadlineTitles);
+  const { qc, changed, select } = renderSuggested({ suggestedId: 'replica', suggestedTitle: 'Contestação' });
+  await waitFor(() => expect(select.value).toBe('replica'));
+  expect(changed).toHaveBeenCalledTimes(1);
+  expect(changed).toHaveBeenCalledWith(deadlineTitles[1]);
+  qc.clear();
+});
+
+it('sem id, a sugestão vale pelo nome, sem acentos nem caixa; sem correspondente, nada é selecionado', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue(deadlineTitles);
+  const first = renderSuggested({ suggestedTitle: '  CONTESTACAO ' });
+  await waitFor(() => expect(first.select.value).toBe('contestacao'));
+  expect(first.changed).toHaveBeenCalledWith(deadlineTitles[0]);
+  first.qc.clear();
+  cleanup();
+
+  const second = renderSuggested({ suggestedTitle: 'Apresentar contestação' });
+  await waitFor(() => expect(second.select.disabled).toBe(false));
+  expect(second.select.value).toBe('');
+  expect(second.changed).not.toHaveBeenCalled();
+  second.qc.clear();
+});

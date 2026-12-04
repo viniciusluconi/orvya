@@ -77,6 +77,12 @@ class SupportRetentionService
         return ['conversations' => count($ids), 'files' => $files];
     }
 
+    /** Apaga do armazenamento as cópias dos arquivos da conversa (também ao excluir uma caixa de website). */
+    public function deleteConversationFiles(string $conversationId): int
+    {
+        return $this->removeFiles($conversationId);
+    }
+
     /** Apaga do armazenamento as cópias dos arquivos da conversa. */
     private function removeFiles(string $conversationId): int
     {

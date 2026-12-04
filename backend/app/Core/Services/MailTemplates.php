@@ -161,7 +161,8 @@ final class MailTemplates
             'invoice-refund' => $operation('Um estorno parcial foi registrado para conferência.'),
             'invoice-alert' => $operation('Uma fatura exige conferência na administração da plataforma.'),
             'subscription-mismatch' => $operation('Confira a situação da assinatura e a conciliação com o provedor.'),
-            'support.message' => $operation('Uma pessoa escreveu para o suporte do Orvya pelo WhatsApp.'),
+            'support.message' => $operation('Uma pessoa escreveu para o suporte do Orvya pelo WhatsApp ou pelo chat.'),
+            'support.transcript' => ['category' => 'Atendimento', 'preheader' => 'A cópia da sua conversa pelo chat.', 'reason' => 'Você recebeu este e-mail porque pediu a cópia da conversa no chat.'],
         ];
     }
 

@@ -1,5 +1,6 @@
 @import '@orvya/tokens/layout.css';
 @import './superadmin.css';
+@import './captain.css';
 
 /* Altura do aviso da plataforma no topo do app: uma linha no computador, duas no celular (GlobalNoticeBanner). */
 :root { --notice-banner-h: 36px; }
