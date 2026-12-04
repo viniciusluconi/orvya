@@ -82,6 +82,11 @@ class Activity extends Model
         'deletedAt' => 'datetime',
     ];
 
+    public function titleItem(): BelongsTo
+    {
+        return $this->belongsTo(ActivityTitleItem::class, 'titleItemId', 'id');
+    }
+
     public function responsibleTeam(): BelongsTo
     {
         return $this->belongsTo(Team::class, 'responsibleTeamId', 'id');

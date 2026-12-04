@@ -1,6 +1,6 @@
 import { useId, useState, type PointerEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Panel } from '@orvya/ui';
+import { Icon, type IconName } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { api } from '@/lib/api';
 import type { Resources } from './types';
@@ -29,8 +29,11 @@ function clock(t: number) {
  * Cartão de uso de um recurso: valor atual e minigráfico do histórico recente. Sem `format`, percentual (escala 0–100,
  * cor por limite); com `format`, outra unidade (tráfego) e escala pelo maior valor do histórico.
  */
-export function ResourceCard({ label, value, detail, points, format }: {
+export function ResourceCard({ label, value, detail, points, format, icon, tone = 'bg-(--sa-tone-blue-bg) text-(--sa-tone-blue-fg)' }: {
   label: string;
+  /** Ícone no quadro colorido ao lado do rótulo, como nos indicadores do console do Chatwoot. */
+  icon?: IconName;
+  tone?: string;
   value: number | null;
   detail?: string;
   points: { t: number; v: number | null }[];
@@ -43,7 +46,7 @@ export function ResourceCard({ label, value, detail, points, format }: {
     ? { n: '—', unit: '' }
     : isPercent ? { n: num(value), unit: '%' } : (() => { const [n, ...unit] = format(value).split(' '); return { n, unit: unit.join(' ') }; })();
   const p = isPercent ? value ?? 0 : 0;
-  const tone = p >= 90 ? 'text-destructive' : p >= 75 ? 'text-warning' : 'text-primary-text';
+  const valueTone = p >= 90 ? 'text-destructive' : p >= 75 ? 'text-warning' : 'text-foreground';
   const valid = points.filter((pt): pt is { t: number; v: number } => pt.v !== null);
   const max = isPercent ? 100 : Math.max(1, ...valid.map((pt) => pt.v)) * 1.15;
   const coords = valid.map((pt, i) => ({ ...pt, x: valid.length === 1 ? W : (i / (valid.length - 1)) * W, y: H - 2 - (Math.min(max, Math.max(0, pt.v)) / max) * (H - 4) }));
@@ -57,15 +60,18 @@ export function ResourceCard({ label, value, detail, points, format }: {
   };
   const hovered = hover !== null ? coords[hover] : null;
   return (
-    // Superfície compartilhada dos cartões (Panel) e o valor em font-heading, como nos indicadores (Kpi).
-    <Panel className="@container min-w-0 px-5 py-4">
-      <div className="flex items-baseline justify-between gap-2">
-        <p className="m-0 truncate text-sm text-muted-foreground">{label}</p>
+    // Célula da faixa de indicadores (fundo do cartão sobre a grade de 1 px), com o quadro do ícone e o valor grande.
+    <div className="@container flex min-w-0 flex-col gap-3 bg-card p-4">
+      <div className="flex items-center justify-between gap-2">
+        <p className="m-0 flex min-w-0 items-center gap-2.5 text-sm text-muted-foreground">
+          {icon && <span aria-hidden className={cn('grid size-8 shrink-0 place-items-center rounded-lg [&_:is(svg,[data-symbol])]:size-4', tone)}><Icon name={icon} /></span>}
+          <span className="truncate">{label}</span>
+        </p>
         {hovered && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{clock(hovered.t)} · {isPercent ? `${num(hovered.v)}%` : format(hovered.v)}</span>}
       </div>
-      <div className="mt-1 flex items-end justify-between gap-3">
-        <p className={cn('m-0 shrink-0 font-heading text-2xl font-semibold tabular-nums', tone)}>{display.n}<span className="ml-0.5 font-sans text-sm font-normal">{display.unit}</span></p>
-        <div className={cn('relative h-10 min-w-0 flex-1', tone)}>
+      <div className="flex items-end justify-between gap-3">
+        <p className={cn('m-0 shrink-0 font-heading text-3xl font-semibold tracking-tight tabular-nums', valueTone)}>{display.n}<span className="ml-0.5 font-sans text-sm font-normal">{display.unit}</span></p>
+        <div className={cn('relative h-10 min-w-0 flex-1', valueTone)}>
           {line && (
             <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-full w-full overflow-visible" role="img" aria-label={`Histórico de ${label.toLowerCase()}`} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
               <defs>
@@ -81,10 +87,19 @@ export function ResourceCard({ label, value, detail, points, format }: {
           {marker && <span aria-hidden className="pointer-events-none absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-current" style={{ left: `${(marker.x / W) * 100}%`, top: `${(marker.y / H) * 100}%` }} />}
         </div>
       </div>
-      {detail && <p className="m-0 mt-1 truncate text-xs text-muted-foreground" title={detail}>{detail}</p>}
-    </Panel>
+      {detail && <p className="m-0 -mt-2 truncate text-xs text-muted-foreground" title={detail}>{detail}</p>}
+    </div>
   );
 }
+
+/** Ícone e tom de cada recurso na faixa de indicadores. */
+const RESOURCE_ICONS: Record<string, [IconName, string]> = {
+  vCPUs: ['microchip', 'bg-(--sa-tone-blue-bg) text-(--sa-tone-blue-fg)'],
+  'Memória RAM': ['memory', 'bg-(--sa-tone-teal-bg) text-(--sa-tone-teal-fg)'],
+  Armazenamento: ['hdd', 'bg-(--sa-tone-amber-bg) text-(--sa-tone-amber-fg)'],
+  'Tráfego de entrada': ['cloud-download', 'bg-(--sa-tone-slate-bg) text-(--sa-tone-slate-fg)'],
+  'Tráfego de saída': ['cloud-upload-alt', 'bg-(--sa-tone-ruby-bg) text-(--sa-tone-ruby-fg)'],
+};
 
 /** Uso do servidor ao vivo (CPU, RAM, disco e tráfego), atualizado a cada 5 s enquanto a aba está visível. */
 export function ResourceCards() {
@@ -97,8 +112,8 @@ export function ResourceCards() {
   const r = q.data;
   if (!r) {
     return (
-      <section aria-label="Uso do servidor" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-        {['vCPUs', 'Memória RAM', 'Armazenamento', 'Tráfego de entrada', 'Tráfego de saída'].map((label) => <ResourceCard key={label} label={label} value={null} points={[]} detail={q.isError ? 'Sem leitura do servidor' : 'Carregando…'} />)}
+      <section aria-label="Uso do servidor" className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
+        {['vCPUs', 'Memória RAM', 'Armazenamento', 'Tráfego de entrada', 'Tráfego de saída'].map((label) => <ResourceCard key={label} label={label} icon={RESOURCE_ICONS[label]?.[0]} tone={RESOURCE_ICONS[label]?.[1]} value={null} points={[]} detail={q.isError ? 'Sem leitura do servidor' : 'Carregando…'} />)}
       </section>
     );
   }
@@ -108,12 +123,12 @@ export function ResourceCards() {
   const cpuDetail = r.cpu.load?.length ? `${cores} · carga ${r.cpu.load.map((l) => l.toLocaleString('pt-BR')).join(' / ')}` : cores;
   const netDetail = (total: number | null) => [total === null ? null : `${bytes(total)} desde a inicialização`, r.network.interface ? (r.network.host ? r.network.interface : `${r.network.interface} (contêiner)`) : null].filter(Boolean).join(' · ');
   return (
-    <section aria-label="Uso do servidor" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-      <ResourceCard label="vCPUs" value={r.cpu.percent} detail={cpuDetail} points={series('cpu')} />
-      <ResourceCard label="Memória RAM" value={r.memory.percent} detail={`${gb(r.memory.usedMb)} de ${gb(r.memory.totalMb)} GB`} points={series('mem')} />
-      <ResourceCard label="Armazenamento" value={r.disk.percent} detail={`${num(r.disk.usedGb)} de ${num(r.disk.totalGb)} GB`} points={series('disk')} />
-      <ResourceCard label="Tráfego de entrada" value={r.network.rxBps} detail={netDetail(r.network.rxTotal)} points={series('rx')} format={rate} />
-      <ResourceCard label="Tráfego de saída" value={r.network.txBps} detail={netDetail(r.network.txTotal)} points={series('tx')} format={rate} />
+    <section aria-label="Uso do servidor" className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
+      <ResourceCard label="vCPUs" icon={RESOURCE_ICONS['vCPUs'][0]} tone={RESOURCE_ICONS['vCPUs'][1]} value={r.cpu.percent} detail={cpuDetail} points={series('cpu')} />
+      <ResourceCard label="Memória RAM" icon={RESOURCE_ICONS['Memória RAM'][0]} tone={RESOURCE_ICONS['Memória RAM'][1]} value={r.memory.percent} detail={`${gb(r.memory.usedMb)} de ${gb(r.memory.totalMb)} GB`} points={series('mem')} />
+      <ResourceCard label="Armazenamento" icon={RESOURCE_ICONS['Armazenamento'][0]} tone={RESOURCE_ICONS['Armazenamento'][1]} value={r.disk.percent} detail={`${num(r.disk.usedGb)} de ${num(r.disk.totalGb)} GB`} points={series('disk')} />
+      <ResourceCard label="Tráfego de entrada" icon={RESOURCE_ICONS['Tráfego de entrada'][0]} tone={RESOURCE_ICONS['Tráfego de entrada'][1]} value={r.network.rxBps} detail={netDetail(r.network.rxTotal)} points={series('rx')} format={rate} />
+      <ResourceCard label="Tráfego de saída" icon={RESOURCE_ICONS['Tráfego de saída'][0]} tone={RESOURCE_ICONS['Tráfego de saída'][1]} value={r.network.txBps} detail={netDetail(r.network.txTotal)} points={series('tx')} format={rate} />
     </section>
   );
 }

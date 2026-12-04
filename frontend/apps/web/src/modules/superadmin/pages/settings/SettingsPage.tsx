@@ -7,7 +7,8 @@ import { Icon, Banner, Button, Card, EmptyState, Field, FormRow, IconButton, Mon
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { ErrorCard, useSaPerms } from '../../ui';
-import { billingPath } from '../../paths';
+import { billingPath, settingsPath } from '../../paths';
+import { useAdminSectionNav } from '@/layouts/superAdminSection';
 import { SectionLayout, useUrlSection } from '../../kit';
 import { NoticesPanel } from './NoticesPanel';
 import { NewsPanel } from './NewsPanel';
@@ -155,11 +156,11 @@ const SECTIONS: Section[] = [
  * cobrança ficam em Cobranças › Regras; os dados do servidor, no Painel.
  */
 const SETTING_TABS = [
-  { key: 'signup', label: 'Cadastro', sections: ['signup', 'public.tools'] },
-  { key: 'communication', label: 'Comunicação', sections: ['app.general', 'support.links'] },
-  { key: 'security', label: 'Segurança', sections: ['security', 'retention'] },
-  { key: 'maintenance', label: 'Manutenção', sections: ['maintenance'] },
-  { key: 'team', label: 'Equipe Superadmin', sections: [] as string[] },
+  { key: 'signup', label: 'Cadastro', icon: <Icon name="user-plus" />, sections: ['signup', 'public.tools'] },
+  { key: 'communication', label: 'Comunicação', icon: <Icon name="bullhorn" />, sections: ['app.general', 'support.links'] },
+  { key: 'security', label: 'Segurança', icon: <Icon name="shield-check" />, sections: ['security', 'retention'] },
+  { key: 'maintenance', label: 'Manutenção', icon: <Icon name="wrench" />, sections: ['maintenance'] },
+  { key: 'team', label: 'Equipe Superadmin', icon: <Icon name="users" />, sections: [] as string[] },
 ];
 type PlanOption = { value: string; label: string; free?: boolean };
 
@@ -356,6 +357,15 @@ function SettingCard({ section, item, plans }: { section: Section; item?: Settin
   );
 }
 
+/** As abas das Configurações tomam o menu lateral enquanto a página está aberta, com "Voltar" ao menu principal. */
+function SettingsSectionNav({ available, tab }: { available: typeof SETTING_TABS; tab: string }) {
+  useAdminSectionNav(available.length ? {
+    label: 'Configurações',
+    items: available.map(group => ({ key: group.key, label: group.label, icon: group.icon, to: settingsPath(group.key === available[0]?.key ? undefined : group.key), active: group.key === tab })),
+  } : null);
+  return null;
+}
+
 export default function SettingsPage() {
   const perms = useSaPerms();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -369,12 +379,15 @@ export default function SettingsPage() {
   if ((requested === 'billing' || legacySection.startsWith('billing.')) && perms.canBillingRead) return <Navigate to={billingPath('rules')} replace />;
   const available = SETTING_TABS.filter(group => group.key === 'team' ? perms.canClients : (group.key === 'communication' && perms.canPlatform) || group.sections.some(key => !!q.data?.[key]));
   const tab = available.find(t => t.key === wanted)?.key ?? available.find(t => t.sections.some(key => legacySection === key || legacySection.startsWith(`${key}.`)))?.key ?? available[0]?.key ?? 'signup';
+  const current = available.find(t => t.key === tab);
   return (
     <>
-      <PageHeader title="Configurações" subtitle={perms.canBillingRead ? <>As regras de cobrança ficam em <Link to={billingPath('rules')}>Cobranças › Regras</Link>.</> : undefined} />
+      <SettingsSectionNav available={available} tab={tab} />
+      {/* A partir de 1024 px as abas vão para o menu lateral (como no console do Chatwoot) e o título é o da aba aberta. */}
+      <PageHeader title={current ? <><span className="lg:hidden">Configurações</span><span className="hidden lg:inline">{current.label}</span></> : 'Configurações'} subtitle={perms.canBillingRead ? <>As regras de cobrança ficam em <Link to={billingPath('rules')}>Cobranças › Regras</Link>.</> : undefined} />
       {q.data && !available.length && <EmptyState illustration="lock" title="Seu acesso não inclui configurações" description="Peça a um administrador com acesso à área de Plataforma ou de Operação." />}
       {plansQ.isError && <div className="mb-4"><Banner tone="warning">Não foi possível carregar os planos. Os campos de plano ficam sem opções até a página ser atualizada.</Banner></div>}
-      {available.length > 0 && <Tabs ariaLabel="Seções de configuração" className="mb-5" items={available} value={tab} onChange={key => setSearchParams(previous => {
+      {available.length > 0 && <Tabs ariaLabel="Seções de configuração" className="mb-5 lg:hidden" items={available} value={tab} onChange={key => setSearchParams(previous => {
         const next = new URLSearchParams(previous);
         next.set('tab', key);
         // O bloco do menu lateral é da aba aberta: ao trocar de aba, a escolha sai do endereço.

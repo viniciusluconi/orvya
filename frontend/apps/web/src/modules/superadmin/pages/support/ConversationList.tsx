@@ -2,7 +2,8 @@ import { Avatar, Badge, Button, Counter, Dropdown, EmptyState, Icon, IconButton,
 import { ErrorCard } from '@/components/ErrorCard';
 import { cn } from '@orvya/ui/lib/utils';
 import { outreachState } from './OutreachDrawer';
-import { avatarName, listWhen, modeBadge, type SupportRow } from './types';
+import { LabelChip, snoozeText } from './Organize';
+import { avatarName, listWhen, modeBadge, type SupportCounts, type SupportFilter, type SupportLabel, type SupportRow } from './types';
 
 interface ListProps {
   rows: SupportRow[];
@@ -19,6 +20,14 @@ interface ListProps {
   ready: boolean;
   /** Mensagens automáticas (sem a fase 3 no servidor, o botão não aparece). */
   outreach?: { enabled: boolean; active: boolean };
+  counts?: SupportCounts;
+  /** Etiquetas da equipe, o filtro da lista e a etiqueta escolhida. */
+  labels: SupportLabel[];
+  filter: SupportFilter;
+  label: string | null;
+  onFilter: (filter: SupportFilter) => void;
+  onLabel: (labelId: string | null) => void;
+  onLabels: () => void;
   onSearch: (q: string) => void;
   onMore: () => void;
   onOpen: (id: string) => void;
@@ -27,20 +36,30 @@ interface ListProps {
   onWhatsApp?: () => void;
   onSettings: () => void;
   onOutreach?: () => void;
+  onReports?: () => void;
 }
+
+const FILTERS: { key: SupportFilter; label: string; count?: keyof SupportCounts }[] = [
+  { key: 'all', label: 'Todas' },
+  { key: 'waiting', label: 'Aguardando', count: 'waiting' },
+  { key: 'mine', label: 'Minhas', count: 'mine' },
+  { key: 'snoozed', label: 'Adiadas', count: 'snoozed' },
+];
+const FILTER_CHIP = 'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-solid border-(--sa-slate-6) bg-card px-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-(--sa-alpha-2) hover:text-foreground aria-pressed:border-(--identity-primary-300) aria-pressed:bg-primary-soft aria-pressed:text-primary-soft-foreground';
 
 /**
  * Lista de conversas no formato do WhatsApp para computador: Nova conversa, respostas rápidas e ajustes no topo, busca
  * (nome, celular, e-mail, usuário ou escritório), e em cada linha a pessoa, a última mensagem, a hora, as não lidas,
  * quem atende e a nota do último atendimento. A conversa aberta fica destacada.
  */
-export function ConversationList({ rows, more, loading, fetching, failure, q, openId, opening, me, canReply, ready, outreach, onSearch, onMore, onOpen, onNew, onReplies, onWhatsApp, onSettings, onOutreach }: ListProps) {
+export function ConversationList({ rows, more, loading, fetching, failure, q, openId, opening, me, canReply, ready, outreach, counts, labels, filter, label, onFilter, onLabel, onLabels, onSearch, onMore, onOpen, onNew, onReplies, onWhatsApp, onSettings, onOutreach, onReports }: ListProps) {
   const sending = outreachState(outreach);
   return (
     <>
       <div className="flex items-center gap-1 px-4 pt-3">
         <h2 className="m-0 flex-1 text-base">Conversas</h2>
         {canReply && <IconButton label="Nova conversa" title="Nova conversa" disabled={!ready} onClick={onNew}><Icon name="comment-plus" aria-hidden /></IconButton>}
+        {onReports && <IconButton label="Relatórios" title="Relatórios" onClick={onReports}><Icon name="chart-column" aria-hidden /></IconButton>}
         <Dropdown
           align="end"
           trigger={(props) => <IconButton label="Opções do atendimento" title="Opções do atendimento" {...props}><Icon name="cog" aria-hidden /></IconButton>}
@@ -48,12 +67,44 @@ export function ConversationList({ rows, more, loading, fetching, failure, q, op
             { label: 'Configurar WhatsApp', icon: <Icon name="comment-alt" />, onClick: onWhatsApp, hidden: !onWhatsApp },
             { label: 'Ajustes do atendimento', icon: <Icon name="cog" />, onClick: onSettings },
             { label: 'Respostas rápidas', icon: <Icon name="bolt" />, onClick: onReplies },
+            { label: 'Etiquetas', icon: <Icon name="tag" />, onClick: onLabels },
             { label: <>Mensagens automáticas <Badge tone={sending.tone}>{sending.label}</Badge></>, icon: <Icon name="paper-plane" />, onClick: onOutreach, hidden: !outreach || !onOutreach },
           ]}
         />
       </div>
       <div className="px-4 pt-3 pb-2">
         <SearchBox value={q} onCommit={onSearch} inputLabel="Buscar conversas" placeholder="Nome, celular, e-mail ou escritório" />
+      </div>
+      {/* Filtros do Chatwoot: todas, aguardando a equipe, minhas, adiadas e por etiqueta. */}
+      <div role="group" aria-label="Filtros das conversas" className="flex flex-wrap gap-1.5 px-4 pb-2">
+        {FILTERS.map((f) => {
+          const n = f.count ? counts?.[f.count] : undefined;
+          return (
+            <button key={f.key} type="button" aria-pressed={filter === f.key} onClick={() => onFilter(f.key)} className={FILTER_CHIP}>
+              {f.key === 'snoozed' && <Icon name="clock" size="xs" aria-hidden />}{f.label}{!!n && <span className="text-[11px] tabular-nums opacity-75">{n}</span>}
+            </button>
+          );
+        })}
+        <Dropdown
+          trigger={(props) => {
+            const current = labels.find((l) => l.id === label);
+            return (
+              <button type="button" aria-pressed={!!current} {...props} className={FILTER_CHIP}>
+                {current ? <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: current.color }} /> : <Icon name="tag" size="xs" aria-hidden />}
+                {current ? current.name : 'Etiqueta'}
+              </button>
+            );
+          }}
+          items={[
+            ...(label ? [{ label: 'Todas as etiquetas', icon: <Icon name="times" />, onClick: () => onLabel(null) }, { separator: true }] : []),
+            ...labels.map((l) => ({
+              label: <><span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: l.color }} /><span className="flex-1">{l.name}</span><span className="ml-4 text-xs text-muted-foreground tabular-nums">{l.count ?? 0}</span></>,
+              onClick: () => onLabel(l.id),
+            })),
+            ...(labels.length ? [{ separator: true }] : []),
+            { label: labels.length ? 'Gerenciar etiquetas…' : 'Criar etiquetas…', icon: <Icon name="cog" />, onClick: onLabels },
+          ]}
+        />
       </div>
       {loading ? <Spinner label="Carregando as conversas…" /> : rows.length > 0 && (
         <ul className="m-0 min-h-0 flex-1 list-none overflow-y-auto p-0 px-2 pb-2" aria-label="Conversas" aria-busy={fetching}>
@@ -87,6 +138,12 @@ export function ConversationList({ rows, more, loading, fetching, failure, q, op
                       {c.hasInbound && c.rating && <span className="inline-flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground"><Icon name="star" size="xs" className="text-priority-gold" aria-hidden />{c.rating}</span>}
                       {c.hasInbound && c.tenants[0] && <span className="truncate text-xs text-muted-foreground">{c.tenants[0]}{c.tenants.length > 1 ? ` +${c.tenants.length - 1}` : ''}</span>}
                     </span>
+                    {((c.labels?.length ?? 0) > 0 || c.snoozedUntil) && (
+                      <span className="mt-1 flex flex-wrap items-center gap-1">
+                        {c.snoozedUntil && <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded-md border border-border bg-card px-1.5 text-xs text-muted-foreground"><Icon name="clock" size="xs" aria-hidden />até {snoozeText(c.snoozedUntil)}</span>}
+                        {c.labels?.map((l) => <LabelChip key={l.id} label={l} />)}
+                      </span>
+                    )}
                   </span>
                 </button>
               </li>
@@ -103,7 +160,7 @@ export function ConversationList({ rows, more, loading, fetching, failure, q, op
             <EmptyState
               compact
               illustration={q ? 'search' : 'consultations'}
-              title={q ? 'Nenhuma conversa encontrada' : 'Nenhuma conversa ainda'}
+              title={q || filter !== 'all' || label ? 'Nenhuma conversa encontrada' : 'Nenhuma conversa ainda'}
               description={q ? 'Confira o nome, o celular ou o e-mail.' : ready ? undefined : 'O canal do WhatsApp está desconectado.'}
             />
           )}

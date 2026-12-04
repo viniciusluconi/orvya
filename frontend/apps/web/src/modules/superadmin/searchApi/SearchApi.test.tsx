@@ -25,7 +25,7 @@ afterEach(() => {
   role.value = 'SUPER_ADMIN';
 });
 // As telas ficam em Integrações › Consultas judiciais; a API continua em /superadmin/api-buscas.
-function open(component: React.JSX.Element, path = '/superadmin/integrations/courts/datajud') {
+function open(component: React.JSX.Element, path = '/superadmin/integrations/courts/jusbr') {
   const q = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(q);
   render(
@@ -50,67 +50,45 @@ const source = {
   usage: null,
   info: null,
   runs: [],
-  secrets: { apiKey: { configured: true, masked: '••••1234' } },
+  secrets: {},
 };
-it('mostra a integração ligada conforme gravado e envia a marcação alterada', async () => {
+it('mostra a rotina ligada conforme gravado e envia a marcação alterada', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({ ...source, enabled: true });
   const put = vi.spyOn(api, 'put').mockResolvedValue({ ...source, enabled: false });
-  open(<SourcePage />);
-  const checkbox = await screen.findByRole('checkbox', { name: 'Integração ligada' });
+  open(<SourcePage />, '/superadmin/integrations/courts/lista-diaria');
+  const checkbox = await screen.findByRole('checkbox', { name: 'Rotina ligada' });
   expect(checkbox.getAttribute('aria-checked')).toBe('true');
   fireEvent.click(checkbox);
   expect(checkbox.getAttribute('aria-checked')).toBe('false');
   fireEvent.click(screen.getByRole('button', { name: 'Salvar configurações' }));
   await waitFor(() =>
-    expect(put).toHaveBeenCalledWith('/superadmin/api-buscas/sources/DATAJUD', { enabled: false, apiKey: '' }),
+    expect(put).toHaveBeenCalledWith('/superadmin/api-buscas/sources/CNJ_DAILY_LIST', expect.objectContaining({ enabled: false })),
   );
   fireEvent.click(checkbox);
   fireEvent.click(screen.getByRole('button', { name: 'Salvar configurações' }));
   await waitFor(() =>
-    expect(put).toHaveBeenLastCalledWith('/superadmin/api-buscas/sources/DATAJUD', { enabled: true, apiKey: '' }),
-  );
-});
-it('envia a chave digitada, limpa o campo e mantém credenciais em branco no próximo salvamento', async () => {
-  vi.spyOn(api, 'get').mockResolvedValue(source);
-  const put = vi.spyOn(api, 'put').mockResolvedValue(source);
-  open(<SourcePage />);
-  const input = await screen.findByLabelText('Chave pública do DataJud');
-  fireEvent.change(input, { target: { value: 'test-only-secret-key' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Salvar configurações' }));
-  await waitFor(() =>
-    expect(put).toHaveBeenCalledWith('/superadmin/api-buscas/sources/DATAJUD', {
-      enabled: false,
-      apiKey: 'test-only-secret-key',
-    }),
-  );
-  await waitFor(() => expect((input as HTMLInputElement).value).toBe(''));
-  fireEvent.click(screen.getByRole('button', { name: 'Salvar configurações' }));
-  await waitFor(() =>
-    expect(put).toHaveBeenLastCalledWith('/superadmin/api-buscas/sources/DATAJUD', {
-      enabled: false,
-      apiKey: '',
-    }),
+    expect(put).toHaveBeenLastCalledWith('/superadmin/api-buscas/sources/CNJ_DAILY_LIST', expect.objectContaining({ enabled: true })),
   );
 });
 it('confirma a remoção e chama o endpoint da credencial correta', async () => {
   vi.spyOn(api, 'get').mockResolvedValue(source);
   const del = vi.spyOn(api, 'del').mockResolvedValue(undefined);
-  open(<SourcePage />);
+  open(<SourcePage />, '/superadmin/integrations/courts/jusbr');
   fireEvent.click(await screen.findByRole('button', { name: 'Remover credenciais' }));
   const dialog = screen.getByRole('dialog');
   fireEvent.click(within(dialog).getByRole('button', { name: 'Remover' }));
-  await waitFor(() => expect(del).toHaveBeenCalledWith('/superadmin/api-buscas/sources/DATAJUD'));
+  await waitFor(() => expect(del).toHaveBeenCalledWith('/superadmin/api-buscas/sources/JUSBR'));
 });
 it('o teste de conexão informa o andamento e o desfecho no mesmo aviso, sem banner de resultado', async () => {
   vi.spyOn(api, 'get').mockResolvedValue(source);
   let finish: (value: unknown) => void = () => {};
   const post = vi.spyOn(api, 'post').mockImplementation(() => new Promise((resolve) => { finish = resolve; }) as never);
-  open(<SourcePage />);
+  open(<SourcePage />, '/superadmin/integrations/courts/jusbr');
   fireEvent.click(await screen.findByRole('button', { name: 'Testar conexão' }));
   await screen.findByText('Testando conexão…');
-  expect(post).toHaveBeenCalledWith('/superadmin/api-buscas/sources/DATAJUD/test', {});
-  finish({ ok: false, message: 'Chave recusada pelo DataJud.', steps: [{ label: 'Autenticação', ok: false, message: 'recusada' }] });
-  await waitFor(() => expect(document.querySelector('[data-sonner-toast][data-type="error"]')?.textContent).toContain('Chave recusada pelo DataJud.'));
+  expect(post).toHaveBeenCalledWith('/superadmin/api-buscas/sources/JUSBR/test', {});
+  finish({ ok: false, message: 'Login recusado pelo JUS.BR.', steps: [{ label: 'Autenticação', ok: false, message: 'recusada' }] });
+  await waitFor(() => expect(document.querySelector('[data-sonner-toast][data-type="error"]')?.textContent).toContain('Login recusado pelo JUS.BR.'));
   expect(document.querySelector('[data-sonner-toast][data-type="loading"]')).toBeNull();
   expect(screen.queryByText('Teste com falha')).toBeNull();
   expect(within(screen.getByRole('list', { name: 'Etapas do teste' })).getByText(/Autenticação: recusada/)).toBeTruthy();
@@ -118,12 +96,11 @@ it('o teste de conexão informa o andamento e o desfecho no mesmo aviso, sem ban
 it('suporte consulta a configuração sem botões de alteração ou teste', async () => {
   role.value = 'SUPPORT';
   vi.spyOn(api, 'get').mockResolvedValue(source);
-  open(<SourcePage />);
-  await screen.findByLabelText('Chave pública do DataJud');
+  open(<SourcePage />, '/superadmin/integrations/courts/lista-diaria');
+  await screen.findByRole('checkbox', { name: 'Rotina ligada' });
   expect(screen.queryByRole('button', { name: 'Salvar configurações' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Testar conexão' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Remover credenciais' })).toBeNull();
-  expect(screen.getByLabelText('Chave pública do DataJud').matches(':disabled')).toBe(true);
 });
 it('filtra tribunais sem confundir conector desativado com conexão funcionando', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({
@@ -172,18 +149,18 @@ it('exibe apenas a identidade mascarada da lista consolidada', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({
     items: [
       {
-        key: 'DATAJUD',
-        label: 'DataJud',
-        kind: 'Chave pública',
+        key: 'TWOCAPTCHA',
+        label: '2Captcha',
+        kind: 'Chave de API',
         status: 'UNVERIFIED',
         identity: '••••1234',
         secondFactor: null,
         expiresAt: null,
-        usedBy: ['Enriquecimento'],
+        usedBy: ['CAPTCHA dos tribunais'],
         lastTest: null,
         lastUsedAt: null,
         changedAt: null,
-        editHref: '/superadmin/api-buscas/datajud',
+        editHref: '/superadmin/api-buscas/2captcha',
       },
     ],
   });
@@ -193,6 +170,6 @@ it('exibe apenas a identidade mascarada da lista consolidada', async () => {
   expect(screen.getByText('Não verificado')).toBeTruthy();
   // O endereço vem da API (formato antigo); a rota antiga redireciona para Integrações › Consultas judiciais.
   expect(screen.getByRole('link', { name: 'Configurar' }).getAttribute('href')).toBe(
-    '/superadmin/api-buscas/datajud',
+    '/superadmin/api-buscas/2captcha',
   );
 });

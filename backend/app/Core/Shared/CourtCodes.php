@@ -13,7 +13,7 @@ use Normalizer;
  * Sigla não reconhecida fica com as letras e números em caixa alta; nome por extenso não reconhecido fica como veio.
  * Aplicar de novo não muda nada.
  *
- * O motor de busca e o DataJud usam a sigla sem hífen ("TRF4"): `external` converte na saída.
+ * O motor de busca usa a sigla sem hífen ("TRF4"): `external` converte na saída.
  */
 final class CourtCodes
 {
@@ -41,7 +41,7 @@ final class CourtCodes
         return self::fromName($text) ?? self::fromAcronym($text);
     }
 
-    /** Sigla como o motor de busca e o DataJud recebem: "TRF-4" → "TRF4". */
+    /** Sigla como o motor de busca recebe: "TRF-4" → "TRF4". */
     public static function external(?string $value): ?string
     {
         $code = self::normalize($value);

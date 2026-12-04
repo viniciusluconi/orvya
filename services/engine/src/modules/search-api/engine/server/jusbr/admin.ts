@@ -5,7 +5,7 @@ import { requireJusbrAccount } from './config';
 import { toJusbrError } from './errors';
 import { jusbrAccountProbe } from './http';
 import { quotaUsage } from './quota';
-import { forgetJusbrToken, jusbrSessionStatus } from './session';
+import { forgetJusbrToken, jusbrSessionStatus, LANE_STRIDE } from './session';
 
 /**
  * Painel › API Buscas › JUS.BR (`/admin/api-buscas/jusbr`): "Testar" (login, quando preciso, e a
@@ -17,16 +17,22 @@ import { forgetJusbrToken, jusbrSessionStatus } from './session';
 
 export async function testJusbr(): Promise<TestResult> {
   try {
-    await requireJusbrAccount({ allowDisabled: true });
+    const config = await requireJusbrAccount({ allowDisabled: true });
     // Dados da própria conta, como o portal faz ao abrir: confere login e acesso à API sem
     // consultar processo (a mesma sondagem que confirma o 403 da busca).
     await jusbrAccountProbe({ priority: 'HIGH', waitPause: false, diagnostic: true });
     const session = await jusbrSessionStatus();
     await reportService('JUSBR', true, null, { force: true });
-    return {
-      ok: true,
-      message: session.expiresAt ? 'Login e acesso ao JUS.BR funcionando.' : 'Acesso ao JUS.BR funcionando.',
-    };
+    const first = session.expiresAt ? 'Login e acesso ao JUS.BR funcionando.' : 'Acesso ao JUS.BR funcionando.';
+    if (!config.accounts[1]) return { ok: true, message: first };
+    // Conexão 2: a mesma sondagem na primeira vaga dela. A falha não muda o card do serviço (as
+    // consultas seguem pela conexão 1), só a mensagem do teste.
+    try {
+      await jusbrAccountProbe({ priority: 'HIGH', waitPause: false, diagnostic: true, lane: LANE_STRIDE });
+      return { ok: true, message: `Conexão 1 e conexão 2 funcionando.` };
+    } catch (error) {
+      return { ok: false, message: `Conexão 1 funcionando. Conexão 2: ${toJusbrError(error).message}` };
+    }
   } catch (error) {
     const failure = toJusbrError(error);
     const transient =

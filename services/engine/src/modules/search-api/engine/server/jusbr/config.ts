@@ -46,7 +46,15 @@ export type JusbrAccount =
 export type JusbrConfig = {
   enabled: boolean;
   authMethod: JusbrAuthMethod;
+  /** Conexão 1 (a principal: também abre a sessão do SSO usada pelos TRTs). */
   account: JusbrAccount | null;
+  /**
+   * Conexões em ordem (`[conexão 1, conexão 2]`), `null` onde não há conta completa. Com as duas, as
+   * consultas se revezam entre elas (`jusbrLaneIds`), cada uma com a própria sessão no SSO.
+   */
+  accounts: (JusbrAccount | null)[];
+  /** Modo de entrada da conexão 2 (`null` sem conexão 2 salva). */
+  authMethod2: JusbrAuthMethod | null;
   dailyQuotaOffice: number;
   dailyQuotaGlobal: number;
   /** Releitura semanal das coletas por OAB (item 3.5 do plano de buscas). */
@@ -68,9 +76,46 @@ export function jusbrAuthMethod(state: IntegrationState): JusbrAuthMethod {
   return state.config.authMethod === 'CERTIFICATE' ? 'CERTIFICATE' : 'PASSWORD';
 }
 
-/** Dados públicos do certificado gravados no `config` ao salvar. */
-export function storedCertificateInfo(state: IntegrationState): CertificateInfo | null {
-  const value = state.config.certificate;
+/** Conexões possíveis da integração (a 1 e a 2). */
+export const JUSBR_CONNECTIONS = JUSBR_TIMING.maxConnections;
+
+/**
+ * Onde cada conexão guarda os dados: a 1 nos campos de sempre (`config.cpf`, `config.certificate`,
+ * segredos `password`, `totpSecret`, `certificateKey`, `certificateChain`); a 2 em `config.account2`
+ * (`authMethod`, `cpf`, `certificate`) e nos mesmos segredos com o sufixo `2`.
+ */
+export function connectionSecretKey(
+  name: 'password' | 'totpSecret' | 'certificateKey' | 'certificateChain',
+  index: number,
+): string {
+  return index === 0 ? name : `${name}${index + 1}`;
+}
+
+function connectionConfig(state: IntegrationState, index: number): Record<string, unknown> | null {
+  if (index === 0) return state.config;
+  const value = state.config[`account${index + 1}`];
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+/** Modo de entrada da conexão `index` (`null` na 2 sem dados salvos). */
+export function connectionAuthMethod(state: IntegrationState, index: number): JusbrAuthMethod | null {
+  if (index === 0) return jusbrAuthMethod(state);
+  const config = connectionConfig(state, index);
+  if (!config) return null;
+  return config.authMethod === 'CERTIFICATE' ? 'CERTIFICATE' : 'PASSWORD';
+}
+
+/** CPF salvo da conexão `index` (só no modo senha). */
+export function connectionCpf(state: IntegrationState, index: number): string {
+  const value = connectionConfig(state, index)?.cpf;
+  return typeof value === 'string' ? value.replace(/\D/g, '') : '';
+}
+
+/** Dados públicos do certificado gravados no `config` ao salvar (conexão `index`, padrão a 1). */
+export function storedCertificateInfo(state: IntegrationState, index = 0): CertificateInfo | null {
+  const value = connectionConfig(state, index)?.certificate;
   if (typeof value !== 'object' || value === null) return null;
   const info = value as Record<string, unknown>;
   if (
@@ -94,12 +139,16 @@ export function storedCertificateInfo(state: IntegrationState): CertificateInfo 
   };
 }
 
-function readAccount(state: IntegrationState): JusbrAccount | null {
-  const totpSecret = state.secrets.totpSecret ?? '';
-  if (jusbrAuthMethod(state) === 'CERTIFICATE') {
-    const privateKey = state.secrets.certificateKey ?? '';
-    const certChain = state.secrets.certificateChain ?? '';
-    const certificate = storedCertificateInfo(state);
+function readAccount(state: IntegrationState, index = 0): JusbrAccount | null {
+  const method = connectionAuthMethod(state, index);
+  if (!method) return null;
+  const secret = (name: Parameters<typeof connectionSecretKey>[0]) =>
+    state.secrets[connectionSecretKey(name, index)] ?? '';
+  const totpSecret = secret('totpSecret');
+  if (method === 'CERTIFICATE') {
+    const privateKey = secret('certificateKey');
+    const certChain = secret('certificateChain');
+    const certificate = storedCertificateInfo(state, index);
     if (!privateKey || !certChain || !certificate) return null;
     return {
       method: 'CERTIFICATE',
@@ -110,8 +159,8 @@ function readAccount(state: IntegrationState): JusbrAccount | null {
       fingerprint: fingerprint('CERTIFICATE', privateKey, certChain, totpSecret),
     };
   }
-  const cpf = typeof state.config.cpf === 'string' ? state.config.cpf.replace(/\D/g, '') : '';
-  const password = state.secrets.password ?? '';
+  const cpf = connectionCpf(state, index);
+  const password = secret('password');
   if (cpf.length !== 11 || !password || !totpSecret) return null;
   return {
     method: 'PASSWORD',
@@ -128,11 +177,19 @@ function quota(value: unknown, fallback: number): number {
   return Number.isInteger(number) && number >= 0 ? number : fallback;
 }
 
+/** Titular da conta (CPF ou documento do certificado): duas conexões da mesma pessoa não valem. */
+export function accountHolder(account: JusbrAccount): string | null {
+  return account.method === 'PASSWORD' ? account.cpf : (account.certificate.document ?? null);
+}
+
 export function readJusbrConfig(state: IntegrationState): JusbrConfig {
+  const accounts = Array.from({ length: JUSBR_CONNECTIONS }, (_, index) => readAccount(state, index));
   return {
     enabled: state.enabled,
     authMethod: jusbrAuthMethod(state),
-    account: readAccount(state),
+    account: accounts[0],
+    accounts,
+    authMethod2: connectionAuthMethod(state, 1),
     dailyQuotaOffice: quota(state.config.dailyQuotaOffice, DEFAULT_DAILY_QUOTA_OFFICE),
     dailyQuotaGlobal: quota(state.config.dailyQuotaGlobal, DEFAULT_DAILY_QUOTA_GLOBAL),
     weeklyOabRerun: state.config.weeklyOabRerun === 'ON',

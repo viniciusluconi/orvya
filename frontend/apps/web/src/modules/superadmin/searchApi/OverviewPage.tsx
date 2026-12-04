@@ -1,14 +1,15 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, EmptyState, FilterButton, FilterChips, Pagination, SearchBox, Table, Toolbar, type Column, type FilterGroup, COLUMN_WIDTH } from '@orvya/ui';
-import { useQueryFilters } from '../ui';
-import { BASE, PeriodSelect, QueryState, Status, usd, useData, when, type Period } from './common';
+import { Button, Card, EmptyState, FilterButton, FilterChips, SearchBox, Table, Toolbar, type Column, type FilterGroup, COLUMN_WIDTH } from '@orvya/ui';
+import { useQueryFilters, useSaPerms } from '../ui';
+import { BASE, CourtSwitch, CourtTestButton, JusbrOnlySwitch, PeriodSelect, QueryState, StateDot, courtState, useData, when, type BoardState, type Period, BOARD_LABELS } from './common';
+
 type Row = {
   court: string;
   slug: string;
   acronym: string;
   label: string;
   systemLabel: string;
+  jusbrOnly: boolean;
   status: string;
   message: string;
   success: number;
@@ -16,53 +17,40 @@ type Row = {
   errors: number;
   total: number;
   lastQueryAt: string | null;
-  officesServed: number;
-  duplicatesAvoided: number;
-  captchaAvoided: number;
-  costUsd: number | null;
 };
-type Overview = {
-  summary: { working: number; problem: number; disabled: number; unverified: number };
-  courts: Row[];
-  captcha: { status: string; message: string };
+type Overview = { courts: Row[] };
+export type CourtSegment = 'STATE' | 'FEDERAL' | 'SUPERIOR';
+
+const TITLES: Record<CourtSegment, string> = {
+  STATE: 'Justiça Estadual',
+  FEDERAL: 'Justiça Federal',
+  SUPERIOR: 'Tribunais Superiores e Conselhos',
 };
-const SEGMENTS = [
-  { value: 'STATE', label: 'Justiça Estadual' },
-  { value: 'FEDERAL', label: 'Justiça Federal' },
-  { value: 'LABOR', label: 'Justiça do Trabalho' },
-  { value: 'SUPERIOR', label: 'Superiores e conselhos' },
-];
-const STATUSES = [
-  { value: 'WORKING', label: 'Funcionando' },
-  { value: 'UNSTABLE', label: 'Instável' },
-  { value: 'ERROR', label: 'Com problema' },
-  { value: 'DISABLED', label: 'Desativado' },
-  { value: 'UNVERIFIED', label: 'Não verificado' },
-];
-const segmentOf = (court: string) => (court.startsWith('TJ') ? 'STATE' : court.startsWith('TRT') ? 'LABOR' : /^(JF|TRF)/.test(court) ? 'FEDERAL' : ['STJ', 'TST', 'CNJ'].includes(court) ? 'SUPERIOR' : '');
+const segmentOf = (court: string): CourtSegment | 'LABOR' =>
+  court.startsWith('TJ') ? 'STATE' : court.startsWith('TRT') ? 'LABOR' : /^(JF|TRF)/.test(court) ? 'FEDERAL' : 'SUPERIOR';
+const STATES: BoardState[] = ['OPERATIONAL', 'SLOW', 'DOWN', 'OFF', 'UNKNOWN'];
 const number = (value: number) => value.toLocaleString('pt-BR');
 
-/** Tribunais: conectores das consultas públicas, com situação, resultados e custo no período, filtros e busca. */
-export default function OverviewPage() {
-  const f = useQueryFilters({ period: '7d', q: '', segment: '', status: '', page: '1' });
+/**
+ * Lista compacta dos tribunais de um segmento (estaduais, federais, superiores): situação no ponto colorido, consultas e
+ * erros no período, teste e interruptor na linha. Os detalhes (estatísticas, histórico e configuração) ficam na página
+ * de cada tribunal; os TRTs têm aba própria, com a configuração única do PJe-JT.
+ */
+export default function OverviewPage({ segment = 'STATE' }: { segment?: CourtSegment }) {
+  const f = useQueryFilters({ period: '7d', q: '', status: '' });
   const period = (['24h', '7d', '30d', 'all'].includes(f.values.period) ? f.values.period : '7d') as Period;
   const search = f.values.q;
-  // Endereços antigos usavam ALL como "todos".
-  const segment = f.values.segment === 'ALL' ? '' : f.values.segment;
   const status = f.values.status === 'ALL' ? '' : f.values.status;
-  const page = Math.max(1, Number(f.values.page) || 1);
-  const [pageSize, setPageSize] = useState(30);
+  const perms = useSaPerms();
   const q = useData<Overview>('', { period });
-  const courts = q.data?.courts ?? [];
+  const courts = (q.data?.courts ?? []).filter((r) => segmentOf(r.court) === segment);
   const rows = courts.filter(
     (r) =>
-      (!search || `${r.label} ${r.systemLabel}`.toLowerCase().includes(search.toLowerCase()))
-      && (!segment || segmentOf(r.court) === segment)
-      && (!status || r.status === status),
+      (!search || `${r.label} ${r.acronym} ${r.systemLabel}`.toLowerCase().includes(search.toLowerCase()))
+      && (!status || courtState(r.status) === status),
   );
   const groups: FilterGroup[] = [
-    { key: 'segment', title: 'Segmento', allLabel: 'Todos os segmentos', options: SEGMENTS.map((o) => ({ ...o, count: courts.filter((r) => segmentOf(r.court) === o.value).length })) },
-    { key: 'status', title: 'Situação', allLabel: 'Todas as situações', options: STATUSES.map((o) => ({ ...o, count: courts.filter((r) => r.status === o.value).length })) },
+    { key: 'status', title: 'Situação', allLabel: 'Todas as situações', options: STATES.map((value) => ({ value, label: BOARD_LABELS[value], count: courts.filter((r) => courtState(r.status) === value).length })) },
   ];
   const columns: Column<Row>[] = [
     {
@@ -70,37 +58,38 @@ export default function OverviewPage() {
       header: 'Tribunal',
       render: (r) => <Link to={`${BASE}/tribunais/${r.slug}`} className="font-medium text-foreground no-underline hover:underline">{r.label}</Link>,
     },
-    { key: 'system', header: 'Sistema', width: COLUMN_WIDTH.short, render: (r) => r.systemLabel },
-    { key: 'status', header: 'Situação', width: COLUMN_WIDTH.status, render: (r) => <span title={r.message}><Status value={r.status} /></span> },
-    { key: 'success', header: 'Sucesso', width: COLUMN_WIDTH.number, align: 'right', render: (r) => number(r.success) },
-    { key: 'notFound', header: 'Não encontrado', width: 128, align: 'right', render: (r) => number(r.notFound) },
+    { key: 'system', header: 'Sistema', width: COLUMN_WIDTH.short, hideBelow: 'lg', render: (r) => <span className="text-muted-foreground">{r.jusbrOnly ? 'Só JUS.BR' : r.systemLabel}</span> },
+    { key: 'status', header: 'Situação', width: COLUMN_WIDTH.status, render: (r) => <StateDot state={courtState(r.status)} title={r.message} /> },
+    { key: 'total', header: 'Consultas', width: COLUMN_WIDTH.number, align: 'right', render: (r) => number(r.total) },
     { key: 'errors', header: 'Erros', width: COLUMN_WIDTH.number, align: 'right', render: (r) => <span className={r.errors ? 'text-destructive' : undefined}>{number(r.errors)}</span> },
-    { key: 'offices', header: 'Escritórios', width: COLUMN_WIDTH.number, align: 'right', hideBelow: 'xl', render: (r) => number(r.officesServed) },
-    { key: 'cost', header: 'Custo (US$)', width: COLUMN_WIDTH.money, align: 'right', hideBelow: 'xl', render: (r) => usd(r.costUsd, 4) },
-    { key: 'last', header: 'Última consulta', width: COLUMN_WIDTH.dateTime, render: (r) => <span className="whitespace-nowrap">{when(r.lastQueryAt)}</span> },
+    { key: 'last', header: 'Última consulta', width: COLUMN_WIDTH.dateTime, hideBelow: 'xl', render: (r) => <span className="whitespace-nowrap">{when(r.lastQueryAt)}</span> },
+    ...(perms.canWrite
+      ? [
+          { key: 'run', header: <span className="sr-only">Testar</span>, label: 'Testar', width: 96, render: (r: Row) => <CourtTestButton slug={r.slug} acronym={r.acronym} /> },
+          { key: 'jusbrOnly', header: 'Só JUS.BR', width: 96, render: (r: Row) => <JusbrOnlySwitch slug={r.slug} acronym={r.acronym} jusbrOnly={!!r.jusbrOnly} /> },
+          { key: 'enabled', header: 'Ligado', width: 80, render: (r: Row) => <CourtSwitch slug={r.slug} acronym={r.acronym} enabled={r.status !== 'DISABLED'} /> },
+        ]
+      : []),
   ];
-  const filtered = !!(search || segment || status);
+  const filtered = !!(search || status);
   return (
-    <Card title="Consultas públicas" flush action={<PeriodSelect value={period} onChange={(value) => f.set({ period: value })} />}>
+    <Card title={TITLES[segment]} meta={`${number(courts.length)} conectores`} flush action={<PeriodSelect value={period} onChange={(value) => f.set({ period: value })} />}>
       <QueryState query={q}>
         <div className="px-5">
           <Toolbar>
-            <FilterButton title="Filtros dos tribunais" groups={groups} value={{ segment, status }} onApply={(next) => f.set({ segment: next.segment || null, status: next.status || null })} />
+            <FilterButton title="Filtros dos tribunais" groups={groups} value={{ status }} onApply={(next) => f.set({ status: next.status || null })} />
             <SearchBox inputLabel="Buscar tribunal" placeholder="Tribunal ou sistema" value={search} onChange={(value) => f.set({ q: value })} />
-            {filtered && <Button variant="link" size="sm" onClick={() => f.set({ q: null, segment: null, status: null })}>Limpar filtros</Button>}
+            {filtered && <Button variant="link" size="sm" onClick={() => f.set({ q: null, status: null })}>Limpar filtros</Button>}
           </Toolbar>
-          <FilterChips className="-mt-2 mb-4" groups={groups} value={{ segment, status }} onRemove={(key) => f.set({ [key]: null })} />
+          <FilterChips className="-mt-2 mb-4" groups={groups} value={{ status }} onRemove={(key) => f.set({ [key]: null })} />
         </div>
         <Table
-          caption="Tribunais"
+          caption={TITLES[segment]}
           columns={columns}
-          rows={rows.slice((page - 1) * pageSize, page * pageSize)}
+          rows={rows}
           rowKey={(r) => r.court}
-          empty={<EmptyState compact filtered title="Nenhum tribunal encontrado" />}
+          empty={<EmptyState compact filtered={filtered} title="Nenhum tribunal encontrado" />}
         />
-        <div className="px-5">
-          <Pagination page={page} pageSize={pageSize} total={rows.length} onPage={(value) => f.set({ page: String(value) }, false)} onPageSize={(size) => { setPageSize(size); f.set({ page: '1' }, false); }} />
-        </div>
       </QueryState>
     </Card>
   );

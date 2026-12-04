@@ -88,7 +88,7 @@ export default function GeneratedDocumentForm({ context, onClose }: QuickAddProp
             <RadioGroup name="generated-format" value={format} onChange={setFormat} options={[{ value: 'DOCX', label: 'Word (.docx)' }, { value: 'PDF', label: 'PDF', disabled: !pdfEnabled }]} />
           </Field>
         </FormRow>
-        {!templates.data?.length && <EmptyState compact illustration="documents" title="Nenhum modelo cadastrado" action={<Link to="/app/documents/templates" onClick={onClose}>Cadastrar modelos</Link>} />}
+        {!templates.data?.length && <EmptyState compact illustration="documents" title="Nenhum modelo cadastrado" action={<Link to="/app/documents/templates" onClick={onClose} className="text-primary no-underline hover:underline">Cadastrar modelos</Link>} />}
         {preview.isError && <ErrorCard title="Não foi possível atualizar o título." error={preview.error} onRetry={() => void preview.refetch()} />}
       </FormStack>}
     </>}

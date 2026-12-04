@@ -27,6 +27,18 @@ class SearchApiController extends Controller
     }
 
     #[RequirePlatform('platform.read')]
+    public function board()
+    {
+        return $this->service->board($this->query(Schemas::query())['period']);
+    }
+
+    #[RequirePlatform('platform.read')]
+    public function egress()
+    {
+        return $this->service->egress();
+    }
+
+    #[RequirePlatform('platform.read')]
     public function jobStatus(string $id)
     {
         return $this->service->jobStatus($id);
@@ -75,6 +87,18 @@ class SearchApiController extends Controller
     public function clearCaptcha()
     {
         return $this->service->clearCaptcha();
+    }
+
+    #[RequirePlatform('platform.read')]
+    public function trts()
+    {
+        return $this->service->trts($this->query(Schemas::query())['period']);
+    }
+
+    #[RequirePlatform('platform.write')]
+    public function saveTrts()
+    {
+        return $this->service->saveTrts($this->body(Schemas::trtSettingsSchema()));
     }
 
     #[RequirePlatform('platform.read')]

@@ -56,11 +56,12 @@ async function courtState(court: PublicCourt): Promise<CourtState> {
   ]);
   const captchaKind = typeof integration.config.captchaKind === "string" ? integration.config.captchaKind : "";
   return {
-    enabled: config.enabled,
+    // TRT só pelo JUS.BR (`jusbrOnly`): o conector não lê; a modalidade segue o JUS.BR.
+    enabled: config.enabled && !config.jusbrOnly,
     appellate: config.appellate,
     account: isAccountCourt(court) && config.useAccount,
     captcha: Boolean(captchaKind) && !config.captchaAuto,
-    status: courtStatusFrom(config.enabled, events, limiter),
+    status: courtStatusFrom(config.enabled && !config.jusbrOnly, events, limiter),
     appellateCircuit: Boolean(appellateLimiter?.circuitOpenUntil),
   };
 }

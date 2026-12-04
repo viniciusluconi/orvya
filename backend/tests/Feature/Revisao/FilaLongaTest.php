@@ -40,7 +40,7 @@ class FilaLongaTest extends TestCase
     {
         $jobs = app(JobsService::class);
         $long = [
-            'searchApi.publications', 'searchApi.datajud.enrich', 'searchApi.dailyList', 'searchApi.probes', 'searchApi.sessions',
+            'searchApi.publications', 'searchApi.quota.reconcile', 'searchApi.dailyList', 'searchApi.probes', 'searchApi.sessions',
             'tenants.export', PlatformConfigService::STORAGE_COPY_JOB, MonitorsService::IMPORT_JOB, MattersService::BULK_JOB,
             'subscriptions.repriceBatch', 'asaas.reconcile.run',
         ];

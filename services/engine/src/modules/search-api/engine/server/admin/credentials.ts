@@ -24,7 +24,7 @@ import { integrationStatus, mask } from './integrations';
 /**
  * API Buscas › Credenciais (`GET /api/platform/credentials`): as credenciais da plataforma usadas
  * pelas buscas — a conta do JUS.BR, as contas dos tribunais (Projudi do TJPR, eproc do TJPR, TJSC,
- * TJRS, TJRJ, TJMS e das seções do TRF4), a chave do 2Captcha e a do DataJud —, cada uma com a situação,
+ * TJRS, TJRJ, TJMS e das seções do TRF4), a chave do 2Captcha —, cada uma com a situação,
  * a identificação mascarada, quem usa, o último teste, o último uso, a data da troca
  * (`credentialsChangedAt`, gravada só quando usuário, senha, TOTP, certificado ou chave mudam) e o
  * link para editar. As credenciais são só da plataforma (nenhuma por escritório). Só leitura do
@@ -35,7 +35,7 @@ import { integrationStatus, mask } from './integrations';
 export type CredentialStatus = 'WORKING' | 'PROBLEM' | 'REFUSED' | 'UNVERIFIED' | 'OFF' | 'NOT_CONFIGURED';
 
 export type PlatformCredential = {
-  /** "JUSBR", "PUBLIC_TJPR", "TWOCAPTCHA", "DATAJUD". */
+  /** "JUSBR", "PUBLIC_TJPR", "TWOCAPTCHA". */
   key: string;
   label: string;
   /** Tipo da credencial ("Usuário, senha e TOTP", "Chave da API"). */
@@ -209,38 +209,18 @@ async function captchaCredential(): Promise<PlatformCredential> {
   };
 }
 
-async function datajudCredential(heartbeat: ServiceHeartbeat | undefined): Promise<PlatformCredential> {
-  const state = await getIntegration('DATAJUD');
-  return {
-    key: 'DATAJUD',
-    label: 'DataJud',
-    kind: 'Chave pública',
-    status: integrationStatus('DATAJUD', state, heartbeat),
-    detail: null,
-    identity: mask('apiKey', state.secrets.apiKey),
-    secondFactor: null,
-    expiresAt: null,
-    usedBy: ['Capa e andamentos dos processos cadastrados'],
-    lastTest: lastTestOf(state),
-    lastUsedAt: lastOk(heartbeat),
-    changedAt: changedAtOf(state),
-    editHref: SEARCH_API_ROUTES.datajud,
-  };
-}
-
-/** JUS.BR, as contas dos tribunais, o 2Captcha e o DataJud, nesta ordem. */
+/** JUS.BR, as contas dos tribunais e o 2Captcha, nesta ordem. */
 export async function listPlatformCredentials(): Promise<{ items: PlatformCredential[] }> {
   const heartbeats = new Map(
-    (await db.serviceHeartbeat.findMany({ where: { service: { in: ['JUSBR', 'DATAJUD'] } } })).map((row) => [
+    (await db.serviceHeartbeat.findMany({ where: { service: { in: ['JUSBR'] } } })).map((row) => [
       row.service as string,
       row,
     ]),
   );
-  const [jusbr, accounts, captcha, datajud] = await Promise.all([
+  const [jusbr, accounts, captcha] = await Promise.all([
     jusbrCredential(heartbeats.get('JUSBR')),
     Promise.all(ACCOUNT_CREDENTIAL_COURTS.map((court) => accountCredentialView(court))),
     captchaCredential(),
-    datajudCredential(heartbeats.get('DATAJUD')),
   ]);
-  return { items: [jusbr, ...accounts.map(accountCredential), captcha, datajud] };
+  return { items: [jusbr, ...accounts.map(accountCredential), captcha] };
 }

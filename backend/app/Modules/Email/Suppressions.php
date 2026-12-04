@@ -10,7 +10,7 @@ use Illuminate\Support\Carbon;
  * Endereços que não recebem e-mails da plataforma. Devolução permanente (5.x.x: caixa inexistente, domínio sem e-mail)
  * bloqueia até alguém remover; devoluções temporárias (4.x.x: caixa cheia, servidor fora) só bloqueiam a partir da
  * terceira em 7 dias, por 7 dias. Os e-mails de acesso (redefinição de senha, códigos, troca de e-mail) ignoram o
- * bloqueio: são a forma de a pessoa recuperar a conta depois de corrigir a caixa.
+ * bloqueio (são a forma de a pessoa recuperar a conta), salvo devolução 5.1.x: a caixa não existe.
  */
 final class Suppressions
 {
@@ -40,6 +40,24 @@ final class Suppressions
         }
 
         return $row;
+    }
+
+    /**
+     * Bloqueio que impede este envio. Os modelos de acesso passam por cima, exceto quando a caixa comprovadamente não
+     * existe (devolução 5.1.x: usuário ou domínio inexistente): reenviar só gera nova devolução e piora a reputação.
+     * O teste de SMTP sempre sai.
+     */
+    public static function blocking(string $email, string $template): ?EmailSuppression
+    {
+        if ($template === 'smtp.test') {
+            return null;
+        }
+        $row = self::activeFor($email);
+        if (! $row || ! in_array($template, self::BYPASS_TEMPLATES, true)) {
+            return $row;
+        }
+
+        return $row->reason === 'HARD_BOUNCE' && str_starts_with(ltrim((string) $row->detail), '5.1.') ? $row : null;
     }
 
     /**

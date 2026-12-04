@@ -1,5 +1,111 @@
 # Histórico de versões
 
+## [2.3.32] — 03/12/2026
+
+- Super Admin › ficha do usuário › Aparelhos: colunas mais largas, data de registro na dica do token e remoção no menu de ações
+
+## [2.3.31] — 03/12/2026
+
+- Super Admin › ficha do usuário: aba Aparelhos com os iPhones e Androids que recebem push, notificação de teste e remoção do aparelho, registradas em Atividades
+
+## [2.3.30] — 03/12/2026
+
+- Super Admin: logos oficiais nos cartões de Integrações (Asaas, Efí, Hostinger, Amazon S3, Google, ODSign, JUS.BR, Banco Central)
+- Super Admin › E-mail: responder a uma mensagem enviada vai para quem a recebeu
+
+## [2.3.29] — 03/12/2026
+
+- Super Admin: E-mail no formato da caixa de conversas do Chatwoot, com balões e caixa de resposta embaixo
+- Super Admin: cartões de integrações e planos compactos; cabeçalho das listas mais baixo
+- Super Admin: formulários em linhas, dados em duas colunas nos cartões largos e cabeçalho das integrações sem faixa
+
+## [2.3.28] — 03/12/2026
+
+- Super Admin: espaço entre os nomes das abas
+
+## [2.3.27] — 03/12/2026
+
+- Super Admin: detalhe do escritório e do usuário com cabeçalho em faixa, dados com ícones e grade de números
+- Super Admin: filtros de situação em fichas acima das listas; abas de detalhe com ícones
+- Super Admin: correções do menu (seção ativa nas Configurações, espaços), abas, tabelas largas e cartões
+- Super Admin: botões, busca, menus, avisos e diálogos no padrão do novo visual
+
+## [2.3.26] — 03/12/2026
+
+- Super Admin: novo layout no método do console do Chatwoot (menu lateral claro com grupos, conta no rodapé, sem barra superior no computador)
+- Super Admin: barra de comandos (⌘K / Ctrl K) para ir a páginas, ações e buscar escritórios, usuários e cobranças
+- Super Admin: Configurações com as seções no menu lateral; Painel com cabeçalho, instalação, atalhos e uso do servidor em faixa
+- Super Admin: cartões, tabelas, selos e abas no novo visual; barra de abas e "Mais" no celular
+
+## [2.3.25] — 03/12/2026
+
+- JUS.BR: segunda conexão (conta) com as mesmas opções de login e revezamento das consultas entre as duas
+- Painel: página do JUS.BR em blocos e colunas, com as duas conexões lado a lado
+- Consultas judiciais: DataJud removido (sem uso)
+
+## [2.3.24] — 03/12/2026
+
+- Consultas judiciais: tribunal que recusa o IP de uma VM da AWS passa automaticamente para a outra
+- Painel: recusas por VM na aba Saídas (AWS)
+
+## [2.3.23] — 03/12/2026
+
+- Consultas judiciais: duas saídas alternativas na AWS, com reserva automática para tribunais que recusam a saída direta
+- Concorrência de cada tribunal se ajusta sozinha depois de 429 ou de respostas lentas
+- "Só JUS.BR" disponível para qualquer tribunal (TJES e TJPI marcados)
+- Painel: aba Saídas (AWS) em Integrações gerais e as VMs na visão geral
+- eproc da 4ª Região (JFSC, JFRS, TRF4): login volta a funcionar pela nova entrada do SSO
+
+## [2.3.22] — 03/12/2026
+
+- Status público dos tribunais: correção do histórico de 90 dias da página status.orvya.net
+
+## [2.3.21] — 03/12/2026
+
+- Status público dos tribunais: dados com histórico de 90 dias para a página status.orvya.net (só os tribunais, pela sigla); /status do app passa a levar para lá
+- Cobertura pública dos tribunais para a página do site
+- Consultas judiciais: grupos renomeados (Justiça Estadual, Justiça Federal, Tribunais Superiores e Conselhos)
+
+## [2.3.20] — 03/12/2026
+
+- Consultas judiciais: abas reorganizadas (Visão geral, Estaduais, Federais, Trabalho, Superiores, JUS.BR, Fontes do CNJ e Integrações gerais), listas compactas com situação em verde, amarelo ou vermelho
+- Página pública de status das integrações em /status, sem login, só com o estado de cada integração
+
+## [2.3.19] — 03/12/2026
+
+- TRTs: opção "Só JUS.BR" por regional na aba TRTs (PJe-JT); o TRT fica ligado no painel, mas a busca e o monitoramento vão direto ao JUS.BR/DJEN, sem login no PJe e sem CAPTCHA
+
+## [2.3.18] — 03/12/2026
+
+- TRTs: o login pelo PDPJ segue o redirecionamento do PJe para o painel
+
+## [2.3.17] — 03/12/2026
+
+- Monitoramento: processo em segredo de justiça desliga a busca automática e avisa o responsável; cada processo vai ao JUS.BR no máximo uma vez por dia; processos com falha vão para o fim da fila
+- TRTs: aba "TRTs (PJe-JT)" em Consultas judiciais, com login único pelo PDPJ usando a conta do JUS.BR (sem CAPTCHA), CAPTCHA como reserva opcional e liga/desliga e teste de cada regional; os TRTs saem da lista de Tribunais
+- TRTs que recusam o IP do servidor (TRT2, 5, 9, 14, 17 e 21) passam por uma saída alternativa
+
+## [2.3.16] — 03/12/2026
+
+- Monitoramento: falhas seguidas espaçam a nova tentativa de 30 min até 24 h, em vez de repetir a cada 30 min para sempre
+
+## [2.3.15] — 03/12/2026
+
+- Tribunais com conta: a busca logada vem sempre primeiro e não gasta CAPTCHA; o CAPTCHA só entra na consulta pública quando a conta falha
+
+## [2.3.14] — 03/12/2026
+
+- E-mail: códigos e redefinição de senha não são mais reenviados para caixa que o provedor já informou não existir (devolução 5.1.1), evitando novas devoluções
+
+## [2.3.13] — 03/12/2026
+
+- Ação principal dos modais, filtros e popovers como botão primário de altura reduzida
+- Link "Cadastrar modelos" em azul, sublinhado no hover
+
+## [2.3.12] — 03/12/2026
+
+- Atendimento: mensagem recebida que fica para a equipe vira notificação push no app do iPhone de quem atende (conversa assumida avisa só quem atende; sem ninguém, toda a equipe com a área Clientes); o toque abre a conversa
+
 ## [2.3.11] — 02/12/2026
 
 - App: a versão sai do menu lateral e fica centralizada no fim de todas as páginas

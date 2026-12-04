@@ -8,7 +8,6 @@ import {
   parseCaptcha,
   classifyEsajResult,
 } from './engine/server/publicCourts/parsers';
-import { parseDatajudSource, datajudDate } from './engine/server/cnj/datajud';
 import { parseSearchPage } from './engine/server/jusbr/client';
 import { allowedHost, parseDailyListLine } from './engine/server/cnj/dailyList';
 import { publicCollectionKey } from './engine/server/publicCourts/shared';
@@ -46,9 +45,8 @@ describe('parsers judiciais adaptados do repositório original', () => {
     expect(p.movements.some((m) => m.sequence !== null)).toBe(true);
     expect(p.movements.some((m) => m.movedBy)).toBe(true);
   });
-  it('identifica Turnstile e recusa dados sigilosos no DataJud e JUS.BR', () => {
+  it('identifica Turnstile e recusa dados sigilosos no JUS.BR', () => {
     expect(parseCaptcha(fixture('eproc-form-turnstile.html'))?.kind).toBe('TURNSTILE');
-    expect(parseDatajudSource({ numeroProcesso: '10001230620228260100', nivelSigilo: 1 }, 'tjsp')).toBeNull();
     expect(
       parseSearchPage(
         { content: [{ numeroProcesso: '10001230620228260100', nivelSigilo: 1, tramitacoes: [] }] },
@@ -56,8 +54,7 @@ describe('parsers judiciais adaptados do repositório original', () => {
       ).rows,
     ).toHaveLength(0);
   });
-  it('preserva o fuso do DataJud e valida a allowlist do arquivo diário', () => {
-    expect(datajudDate('2026-10-01T14:22:05.000Z', { seconds: true })).toBe('2026-10-01T11:22:05');
+  it('valida a allowlist do arquivo diário', () => {
     expect(allowedHost(new URL('https://evil.example/file'), [])).toBe(false);
     expect(allowedHost(new URL('http://cnj.jus.br/file'), [])).toBe(false);
     expect(allowedHost(new URL('https://cnj-public.s3-sa-east-1.amazonaws.com/file'), [])).toBe(true);

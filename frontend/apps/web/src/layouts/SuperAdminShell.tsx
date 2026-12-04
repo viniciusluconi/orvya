@@ -1,229 +1,321 @@
-import { Suspense, useEffect } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { IconButton, draftRegistry, LogoSymbol, PageLoading, SuperAdminLogo, useConfirm, useToast, useToastPosition } from '@orvya/ui';
+import { Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Icon, IconButton, draftRegistry, LogoSymbol, useConfirm, useToast, useToastPosition } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
-import { ArrowLeft, LogOutIcon, SearchIcon, UserIcon } from '@orvya/ui/icons';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@orvya/ui/shadcn/dropdown-menu';
-import { useSidebar, SidebarGroup, SidebarGroupContent, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@orvya/ui/shadcn/sidebar';
-import { hasFullPlatformAccess, hasPlatformArea, INVOICE_STATUS_LABEL, platformHome, TENANT_STATUS_LABEL } from '@orvya/shared';
-import { ThemeToggle } from '@/components/ThemeToggle';
-import { HeaderSearch, useMobileHeaderSearch, type HeaderSearchSource } from '@/components/HeaderSearch';
+import { Sheet, SheetContent, SheetTitle } from '@orvya/ui/shadcn/sheet';
+import { hasPlatformArea, hasPlatformPermission, platformHome } from '@orvya/shared';
 import { RecoveryBoundary } from '@/components/RecoveryBoundary';
-import { api, errorMessage } from '@/lib/api';
+import { errorMessage } from '@/lib/api';
 import { useMe, useSignOut } from '@/lib/auth';
-import { money } from '@/lib/format';
+import { DARK_MODE_ENABLED, getAppTheme, setAppTheme, subscribeAppTheme } from '@/lib/theme';
 import { useSupportCounts } from '@/modules/superadmin/pages/support/supportCounts';
-import { ShellMenuTrigger, ShellNavCount, ShellProvider, ShellSidebar } from './ShellSidebar';
-import { ShellProfileButton, ShellVersion } from './ShellUser';
-import { isNavItemActive, visibleNav, type AdminNavItem } from './superAdminNav';
-import { HEADER_ICON_LOOK } from './headerIconButton';
+import { ADMIN_NAV_GROUPS, isNavItemActive, visibleNav, type AdminNavItem } from './superAdminNav';
+import { AdminSectionProvider, type AdminSectionNav } from './superAdminSection';
+import { COMMAND_SHORTCUT, Kbd, SuperAdminCommandBar, type CommandItem } from './SuperAdminCommandBar';
 
-interface SearchResults {
-  tenants: { id: string; name: string; slug: string; status: string }[];
-  users: { id: string; name: string; email: string }[];
-  invoices: { id: string; asaasPaymentId: string | null; tenantName: string; value: string; status: string }[];
-}
-
-/** Resultados da pesquisa do cabeçalho: páginas para todos; escritórios, usuários e cobranças para quem tem acesso total. */
-function useAdminSearchSource(): HeaderSearchSource {
-  const me = useMe();
-  const full = hasFullPlatformAccess(me.user);
-  return {
-    key: 'superadmin',
-    hint: full ? 'Digite para buscar escritórios, usuários, cobranças e páginas do painel.' : 'Digite o nome de uma página do painel.',
-    icons: { page: 'link', tenant: 'landmark', user: 'user', invoice: 'receipt' },
-    search: async (term, signal) => {
-      const pages = visibleNav(me.user, term, me.features).slice(0, 6)
-        .map((item) => ({ id: item.to, type: 'page', typeLabel: 'Página', title: item.label, subtitle: null, link: item.to }));
-      if (!full) return pages;
-      const data = await api.get<SearchResults>('/superadmin/search', { q: term }, { signal });
-      return [
-        ...pages,
-        ...data.tenants.map((t) => ({ id: t.id, type: 'tenant', typeLabel: 'Escritório', title: t.name, subtitle: TENANT_STATUS_LABEL[t.status as keyof typeof TENANT_STATUS_LABEL] ?? t.status, link: `/superadmin/accounts/offices/${t.id}` })),
-        ...data.users.map((u) => ({ id: u.id, type: 'user', typeLabel: 'Usuário', title: u.name, subtitle: u.email, link: `/superadmin/accounts/users/${u.id}` })),
-        ...data.invoices.map((i) => ({ id: i.id, type: 'invoice', typeLabel: 'Cobrança', title: `${i.tenantName} · ${money(i.value)}`, subtitle: INVOICE_STATUS_LABEL[i.status as keyof typeof INVOICE_STATUS_LABEL] ?? i.status, link: `/superadmin/billing/invoices/${i.id}` })),
-      ];
-    },
-  };
-}
-
-/** Mesmo campo de pesquisa do aplicativo, no meio do cabeçalho a partir de 768px. */
-function AdminSearch() {
-  const source = useAdminSearchSource();
-  return <div className="hidden min-w-0 flex-1 justify-start md:flex"><HeaderSearch source={source} className="relative" /></div>;
-}
-
-/** Em telas pequenas a pesquisa vira um botão junto às ações da direita e abre em janela. */
-function AdminMobileSearch() {
-  const source = useAdminSearchSource();
-  const { show, dialog } = useMobileHeaderSearch(source);
-  return <><IconButton label="Pesquisar" className="md:hidden" aria-haspopup="dialog" onClick={show}><SearchIcon /></IconButton>{dialog}</>;
-}
-
-/**
- * Item do menu escuro, com as mesmas proporções do menu do escritório e a página atual com o fundo do hover.
+/*
+ * Shell do painel global no método do console do Chatwoot (03/12/2026):
+ * - a partir de 1024 px, menu lateral claro de 208 px (Slate 2, borda à direita): a marca com a versão, o campo que abre
+ *   a barra de comandos (⌘K), os destinos em grupos com rótulo e a conta no rodapé; sem barra superior;
+ * - nas Configurações (e em outra página que publique a sua seção), o menu troca os destinos pelos links da seção, com
+ *   "Voltar" para o menu principal;
+ * - abaixo de 1024 px, barra superior com a marca, a busca e a conta, e uma segunda linha com os destinos que fica
+ *   presa no topo quando a marca sai da tela; abaixo de 768 px ela vira barra de abas com ícones, e no celular só os
+ *   destinos fixos aparecem, com os demais em "Mais".
  */
-const NAV_ROW = 'sidebar-nav-item relative h-10 gap-2 rounded-sm px-4 py-2 text-sm text-sa-sidebar-foreground transition-colors hover:bg-sa-sidebar-hover hover:text-primary-foreground aria-[current=page]:bg-sa-sidebar-hover aria-[current=page]:text-primary-foreground data-[active=true]:font-medium';
 
-/** Item do menu; `count` é o contador vermelho do que pede a equipe (no menu recolhido, um selo sobre o ícone). */
-function NavRow({ item, count = 0, countLabel }: { item: AdminNavItem; count?: number; countLabel?: string }) {
-  const { pathname } = useLocation();
-  const active = isNavItemActive(item, pathname);
-  return (
-    <SidebarMenuItem>
-      <SidebarMenuButton
-        tooltip={item.label}
-        asChild
-        isActive={active}
-        className={NAV_ROW}
-      >
-        <NavLink to={item.to} end={item.end} aria-current={active ? 'page' : undefined}>
-          {item.icon}
-          <span className="min-w-0 truncate">{item.label}</span>
-          <ShellNavCount count={count} label={countLabel} />
-        </NavLink>
-      </SidebarMenuButton>
-    </SidebarMenuItem>
-  );
-}
+/** Item do menu lateral: 32 px, ícone de 16 px em cinza (azul na página atual) e fundo translúcido no hover e na atual. */
+const NAV_ITEM = 'group flex min-h-8 items-center gap-2.5 rounded-lg px-2.5 text-sm text-(--sa-sidebar-foreground) no-underline transition-colors hover:bg-(--sa-alpha-2) hover:text-foreground aria-[current=page]:bg-(--sa-alpha-2) aria-[current=page]:font-medium aria-[current=page]:text-foreground pointer-coarse:min-h-11 [&_:is(svg,[data-symbol])]:size-4 [&_:is(svg,[data-symbol])]:shrink-0';
+const NAV_ICON = 'flex text-(--sa-faint) transition-colors group-hover:text-foreground group-aria-[current=page]:text-primary';
+const GROUP_LABEL = 'm-0 mb-1.5 px-2.5 text-xs font-medium tracking-wider text-(--sa-faint) uppercase';
 
-function UserMenu() {
-  const me = useMe();
+function useAdminSignOut() {
   const navigate = useNavigate();
   const signOut = useSignOut();
   const confirm = useConfirm();
   const toast = useToast();
+  return useCallback(async () => {
+    try {
+      if (!(await draftRegistry.requestExit(confirm))) return;
+      await signOut();
+      navigate('/login');
+    } catch (error) { toast.error(errorMessage(error)); }
+  }, [confirm, navigate, signOut, toast]);
+}
+
+/** Contador vermelho do Atendimento (conversas que pedem a equipe). */
+function NavCount({ count, label }: { count: number; label: string }) {
+  if (!count) return null;
+  return (
+    <span className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-destructive px-1.5 text-xs font-medium text-white tabular-nums">
+      {count > 99 ? '99+' : count}<span className="sr-only"> {label}</span>
+    </span>
+  );
+}
+
+function NavItemLink({ item, count = 0, onNavigate }: { item: AdminNavItem; count?: number; onNavigate?: () => void }) {
+  const { pathname } = useLocation();
+  const active = isNavItemActive(item, pathname);
+  return (
+    <li>
+      <Link to={item.to} onClick={onNavigate} aria-current={active ? 'page' : undefined} className={NAV_ITEM}>
+        <span aria-hidden className={NAV_ICON}>{item.icon}</span>
+        <span className="min-w-0 truncate">{item.label}</span>
+        <NavCount count={count} label={count === 1 ? 'conversa pede a equipe' : 'conversas pedem a equipe'} />
+      </Link>
+    </li>
+  );
+}
+
+/** Destinos agrupados: o Painel sozinho no topo e os demais sob o rótulo do grupo. */
+function NavGroups({ items, attention, onNavigate }: { items: AdminNavItem[]; attention: number; onNavigate?: () => void }) {
+  const ungrouped = items.filter((item) => !item.group);
+  const groups = ADMIN_NAV_GROUPS.map((group) => ({ group, entries: items.filter((item) => item.group === group) })).filter((entry) => entry.entries.length);
+  const row = (item: AdminNavItem) => <NavItemLink key={item.to} item={item} count={item.to === '/superadmin/support' ? attention : 0} onNavigate={onNavigate} />;
+  return (
+    <div className="flex flex-col gap-5">
+      {ungrouped.length > 0 && <ul className="m-0 flex list-none flex-col gap-0.5 p-0">{ungrouped.map(row)}</ul>}
+      {groups.map(({ group, entries }) => (
+        <div key={group}>
+          <p className={GROUP_LABEL}>{group}</p>
+          <ul className="m-0 flex list-none flex-col gap-0.5 p-0">{entries.map(row)}</ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Links da seção que tomou o menu (ex.: as abas das Configurações). */
+function SectionLinks({ section, onNavigate }: { section: AdminSectionNav; onNavigate?: () => void }) {
+  return (
+    <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+      {section.items.map((item) => (
+        <li key={item.key}>
+          <Link to={item.to} onClick={onNavigate} aria-current={item.active ? 'page' : undefined} className={NAV_ITEM}>
+            {item.icon && <span aria-hidden className={NAV_ICON}>{item.icon}</span>}
+            <span className="min-w-0 truncate">{item.label}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Marca: o símbolo, "Orvya" com a versão em uso e "Super Admin" embaixo. */
+function Brand({ home }: { home: string }) {
+  const me = useMe();
+  return (
+    <div className="flex h-14 shrink-0 items-center gap-3">
+      <Link to={home} tabIndex={-1} aria-hidden className="flex shrink-0"><LogoSymbol size={32} /></Link>
+      <div className="min-w-0 whitespace-nowrap">
+        <div className="flex items-baseline gap-1.5 leading-5">
+          <Link to={home} className="text-sm font-medium text-foreground no-underline" aria-label="Painel Super Admin">Orvya</Link>
+          {me.appVersion && <span data-app-footer className="text-xs text-(--sa-faint) tabular-nums">v{me.appVersion}</span>}
+        </div>
+        <div className="text-xs leading-4 text-(--sa-faint)">Super Admin</div>
+      </div>
+    </div>
+  );
+}
+
+/** Setas de abrir a conta (chevrons-up-down do Lucide), as mesmas do console do Chatwoot. */
+function ChevronsUpDown() {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-4 shrink-0 text-(--sa-faint)">
+      <path d="m7 15 5 5 5-5" /><path d="m7 9 5-5 5 5" />
+    </svg>
+  );
+}
+
+function useTheme() {
+  return useSyncExternalStore(subscribeAppTheme, getAppTheme, () => 'light' as const);
+}
+
+/** Conta: no menu lateral, linha com a foto, o nome e as setas; abre para cima. No celular, só a foto. */
+function AccountMenu({ expanded = false, onSignOut }: { expanded?: boolean; onSignOut: () => void }) {
+  const me = useMe();
+  const navigate = useNavigate();
+  const theme = useTheme();
   const hasOffice = me.memberships.length > 0;
+  const initial = (me.user.name || me.user.email || '?').trim().charAt(0).toUpperCase();
+  const avatar = <span aria-hidden className={cn('grid shrink-0 place-items-center rounded-full border border-border bg-muted text-xs font-medium text-muted-foreground uppercase', expanded ? 'size-7' : 'size-9')}>{initial}</span>;
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        {/* O mesmo botão do aplicativo, com o nome visível ao lado da foto. */}
-        <ShellProfileButton name={me.user.name} showName />
+        {expanded ? (
+          <button type="button" aria-label={me.user.name} className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg border-0 bg-transparent px-2 py-1 text-left text-(--sa-sidebar-foreground) transition-colors outline-none hover:bg-(--sa-alpha-2) hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+            {avatar}
+            <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{me.user.name}</span>
+            <ChevronsUpDown />
+          </button>
+        ) : (
+          <button type="button" aria-label={me.user.name} className="flex cursor-pointer rounded-full border-0 bg-transparent p-0 outline-none focus-visible:ring-2 focus-visible:ring-ring">{avatar}</button>
+        )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-56">
-        <DropdownMenuLabel className="font-normal">
-          <span className="block truncate text-foreground">{me.user.name}</span>
-          <span className="block truncate text-xs text-muted-foreground">{me.user.email}</span>
+      <DropdownMenuContent side={expanded ? 'top' : 'bottom'} align={expanded ? 'start' : 'end'} sideOffset={8} className={cn('rounded-xl p-1', expanded ? 'w-(--radix-dropdown-menu-trigger-width) min-w-56' : 'w-64')}>
+        <DropdownMenuLabel className="border-b border-border px-2.5 py-2 font-normal tracking-normal normal-case">
+          <span className="block truncate text-sm font-medium text-foreground">{me.user.name}</span>
+          <span className="block truncate text-xs font-normal text-muted-foreground">{me.user.email}</span>
         </DropdownMenuLabel>
+        {DARK_MODE_ENABLED && (
+          <div className="flex items-center justify-between gap-3 px-2.5 py-2">
+            <span className="text-sm text-muted-foreground">Tema</span>
+            <div role="group" aria-label="Tema" className="flex gap-0.5 rounded-lg border border-border p-0.5">
+              {([['light', 'Claro', 'sun'], ['dark', 'Escuro', 'moon']] as const).map(([value, label, icon]) => (
+                <button key={value} type="button" title={label} aria-label={label} aria-pressed={theme === value} onClick={() => setAppTheme(value)} className="grid size-7 cursor-pointer place-items-center rounded-md border-0 bg-transparent text-(--sa-faint) transition-colors hover:text-foreground aria-pressed:bg-(--sa-alpha-2) aria-pressed:text-foreground">
+                  <Icon name={icon} size="xs" />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => navigate(hasOffice ? '/app/profile' : '/superadmin/profile')}><UserIcon />Meu perfil</DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          onSelect={async () => {
-            try {
-              if (!(await draftRegistry.requestExit(confirm))) return;
-              await signOut();
-              navigate('/login');
-            } catch (error) { toast.error(errorMessage(error)); }
-          }}
-        >
-          <LogOutIcon />Sair
-        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => navigate(hasOffice ? '/app/profile' : '/superadmin/profile')}><Icon name="user" />Meu perfil</DropdownMenuItem>
+        {hasOffice && <DropdownMenuItem onSelect={() => navigate('/app/workspace')}><Icon name="arrow-left" />Voltar ao app</DropdownMenuItem>}
+        <DropdownMenuItem onSelect={onSignOut}><Icon name="sign-out" />Sair</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
 }
 
-/**
- * Shell do painel global: menu lateral simples e escuro com os destinos (sem títulos de seção), cabeçalho com a
- * pesquisa e o menu do usuário, e o título de cada página dentro do conteúdo. A página que marca a raiz com
- * `data-full-bleed` (o Atendimento) ocupa a área toda do conteúdo, sem o espaçamento.
- */
+/** Barra fina no topo enquanto a próxima página carrega (fallback do Suspense das rotas). */
+function RouteProgress() {
+  return (
+    <div role="progressbar" aria-label="Carregando página" className="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5">
+      <div className="sa-page-progress h-full origin-left bg-primary" />
+    </div>
+  );
+}
+
 export function SuperAdminShell() {
-  // As cores do menu escuro valem só com o painel montado, inclusive na gaveta do celular (fora deste nó).
+  // Os tokens do console (styles/superadmin.css) valem só com o painel montado, inclusive nas gavetas e nos menus,
+  // que são renderizados fora deste nó.
   useEffect(() => {
     document.documentElement.dataset.shell = 'superadmin';
     return () => { delete document.documentElement.dataset.shell; };
   }, []);
-  // Criação e edição abrem em gavetas à direita: os avisos ficam no canto inferior esquerdo, sem cobrir
-  // o rodapé da gaveta com o botão principal.
+  // Criação e edição abrem em gavetas à direita: os avisos ficam no canto inferior esquerdo, sem cobrir o rodapé da
+  // gaveta com o botão principal.
   useToastPosition('bottom-left');
-  return <ShellProvider headerHeight="var(--size-sa-header-h)" sidebarWidth="var(--size-sa-sidebar-w)"><SuperAdminContent /></ShellProvider>;
+  const [section, setSection] = useState<AdminSectionNav | null>(null);
+  return <AdminSectionProvider value={setSection}><SuperAdminLayout section={section} /></AdminSectionProvider>;
 }
 
-function SuperAdminContent() {
-  const { open: sidebarOpen } = useSidebar();
-  const me = useMe();
-  const { pathname } = useLocation();
-  const visible = visibleNav(me.user, '', me.features);
-  const items = visible.filter((item) => !item.headerOnly);
-  const headerItems = visible.filter((item) => item.headerOnly);
-  const home = platformHome(me.user);
-  // Atendimento: o menu mostra as conversas que pedem a equipe e as não lidas.
-  const support = useSupportCounts(me.features?.support === true && hasPlatformArea(me.user, 'CLIENTS'));
-  const attention = support.data?.attention ?? 0;
-  return (
-    <>
-      <a className="skip-link" href="#conteudo">Pular para o conteúdo</a>
-      <header className={cn('fixed inset-x-0 top-0 z-40 flex h-(--shell-header-h) items-center gap-3 border-b border-border bg-background px-4 md:gap-4 md:px-8 lg:left-(--shell-sidebar-width)')}>
-        <div className={cn('flex shrink-0 items-center gap-2', sidebarOpen && 'lg:hidden')}>
-          <ShellMenuTrigger controls="admin-navigation" />
-          {/* Barra superior clara: logo SuperAdmin horizontal em cor, no mínimo da marca (32 px de altura); no celular, o símbolo. */}
-          <NavLink to={home} data-slot="logo-link" className={cn('flex h-9 shrink-0 items-center', sidebarOpen && 'lg:hidden')} aria-label="Painel Super Admin">
-            <span className="md:hidden"><LogoSymbol size={28} /></span>
-            <span className="max-md:hidden"><SuperAdminLogo height={32} /></span>
-          </NavLink>
-        </div>
-        <AdminSearch />
-        <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
-          <AdminMobileSearch />
-          {/* Atividades (e outros destinos `headerOnly`): só o ícone no cabeçalho, fora do menu lateral. */}
-          {headerItems.map((item) => (
-            <IconButton key={item.to} asChild label={item.label} className={cn(HEADER_ICON_LOOK, isNavItemActive(item, pathname) && 'bg-action-hover')}>
-              <NavLink to={item.to} aria-current={isNavItemActive(item, pathname) ? 'page' : undefined}>{item.icon}</NavLink>
-            </IconButton>
-          ))}
-          <ThemeToggle className="max-md:hidden" />
-          <UserMenu />
-        </div>
-      </header>
-      <div className="flex flex-1 pt-(--shell-header-h)">
-        <ShellSidebar
-          id="admin-navigation"
-          label="Menu do Super Admin"
-          home={home}
-          homeLabel="Painel Super Admin"
-          // Menu em Marinho: o logo empilhado todo em branco, também o selo (desde 26/11/2026).
-          logo={<SuperAdminLogo stacked width={128} tone="white" />}
-          headerClassName="h-auto items-start pt-6 pb-5"
-          footer={<SidebarFooterInfo />}
-        >
-          <SidebarGroup className="px-2 py-0">
-            <SidebarGroupContent>
-              <SidebarMenu className="gap-0.5">
-                {items.map((item) => item.to === '/superadmin/support'
-                  ? <NavRow key={item.to} item={item} count={attention} countLabel={attention === 1 ? 'conversa pede a equipe' : 'conversas pedem a equipe'} />
-                  : <NavRow key={item.to} item={item} />)}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        </ShellSidebar>
-        <SidebarInset id="conteudo" className="min-w-0 bg-background p-4 text-foreground md:p-8 has-[>[data-full-bleed]]:p-0">
-          <RecoveryBoundary><Suspense fallback={<PageLoading />}><Outlet /></Suspense></RecoveryBoundary>
-        </SidebarInset>
-      </div>
-    </>
-  );
-}
-
-/** Rodapé do menu: volta ao aplicativo (quem participa de um escritório) e a versão em uso. */
-function SidebarFooterInfo() {
+function SuperAdminLayout({ section }: { section: AdminSectionNav | null }) {
   const me = useMe();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const signOut = useAdminSignOut();
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const items = visibleNav(me.user, '', me.features);
+  const home = platformHome(me.user);
+  // Atendimento: o menu mostra as conversas que pedem a equipe.
+  const support = useSupportCounts(me.features?.support === true && hasPlatformArea(me.user, 'CLIENTS'));
+  const attention = support.data?.attention ?? 0;
+  const moreItems = items.filter((item) => !item.pinned);
+  const moreActive = moreItems.some((item) => isNavItemActive(item, pathname));
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setCommandOpen((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const canNewOffice = hasPlatformArea(me.user, 'CLIENTS') && hasPlatformPermission(me.user.platformRole, 'platform.write', me.user);
+  const actions = useMemo<CommandItem[]>(() => [
+    ...(canNewOffice ? [{ id: 'action:new-office', label: 'Novo escritório', icon: <Icon name="plus" />, group: 'Ações', keywords: 'criar cadastrar conta cliente', run: () => navigate('/superadmin/accounts?new=office') }] : []),
+    { id: 'action:profile', label: 'Meu perfil', icon: <Icon name="user" />, group: 'Ações', keywords: 'conta senha', run: () => navigate(me.memberships.length > 0 ? '/app/profile' : '/superadmin/profile') },
+    ...(me.memberships.length > 0 ? [{ id: 'action:app', label: 'Voltar ao app', icon: <Icon name="arrow-left" />, group: 'Ações', keywords: 'escritório área de trabalho', run: () => navigate('/app/workspace') }] : []),
+    { id: 'action:logout', label: 'Sair', icon: <Icon name="sign-out" />, group: 'Ações', keywords: 'logout encerrar sessão', run: () => { void signOut(); } },
+  ], [canNewOffice, me.memberships.length, navigate, signOut]);
+
+  const searchButton = (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      onClick={() => setCommandOpen(true)}
+      className="flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-2.5 text-sm text-(--sa-faint) transition-colors outline-none hover:border-(--sa-slate-7) hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <Icon name="search" size="xs" className="shrink-0" />
+      <span className="min-w-0 flex-1 truncate text-left">Buscar…</span>
+      <Kbd>{COMMAND_SHORTCUT}</Kbd>
+    </button>
+  );
+
+  // Abas do tablet e do celular: 56 px com ícone e nome curto embaixo; a partir de 768 px, pílulas de 36 px só com o nome.
+  const tab = 'flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 border-0 border-b-2 border-solid border-transparent bg-transparent text-[0.6875rem] font-medium text-muted-foreground no-underline transition-colors hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground md:h-9 md:shrink-0 md:flex-row md:rounded-lg md:border-b-0 md:px-2.5 md:text-sm md:font-normal md:hover:bg-(--sa-alpha-2) md:aria-[current=page]:bg-(--sa-alpha-2) md:aria-[current=page]:font-medium [&_:is(svg,[data-symbol])]:size-5';
+
   return (
-    <div className="px-2 pb-3">
-      {/* Mesmo item dos destinos do menu (SidebarMenuButton), com o ícone de voltar. */}
-      {me.memberships.length > 0 && (
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton type="button" onClick={() => navigate('/app/workspace')} className={NAV_ROW}>
-              <ArrowLeft aria-hidden />
-              <span className="min-w-0 flex-1 truncate">Voltar ao app</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      )}
-      <ShellVersion version={me.appVersion} className="pb-0 text-sa-sidebar-muted" />
+    <div
+      style={{ '--shell-header-h': '3.5rem' } as CSSProperties}
+      className="min-h-dvh bg-background text-foreground lg:flex lg:[--shell-header-h:0px]!"
+    >
+      <a className="skip-link" href="#conteudo">Pular para o conteúdo</a>
+
+      {/* Menu lateral, a partir de 1024 px. */}
+      <aside id="admin-navigation" aria-label="Menu do Super Admin" className="hidden border-0 border-r border-solid border-border bg-(--sa-sidebar) lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-52 lg:shrink-0 lg:flex-col">
+        <div className="shrink-0 px-4"><Brand home={home} /></div>
+        <div className="shrink-0 px-3 pt-1">{searchButton}</div>
+        <nav aria-label={section ? section.label : 'Destinos do painel'} className="min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-4">
+          {section ? (
+            <>
+              <ul className="m-0 mb-4 list-none p-0">
+                <li><Link to={home} className={NAV_ITEM}><span aria-hidden className={NAV_ICON}><Icon name="arrow-left" /></span><span>Voltar</span></Link></li>
+              </ul>
+              <h2 className="m-0 mb-2 px-2.5 text-sm font-medium text-foreground">{section.label}</h2>
+              <SectionLinks section={section} />
+            </>
+          ) : <NavGroups items={items} attention={attention} />}
+        </nav>
+        <div className="shrink-0 border-0 border-t border-solid border-border p-1"><AccountMenu expanded onSignOut={() => void signOut()} /></div>
+      </aside>
+
+      {/* Barra superior com a segunda linha de destinos, abaixo de 1024 px. A marca sai da tela e os destinos ficam. */}
+      <header className="sticky -top-14 z-30 border-0 border-b border-solid border-border bg-background lg:hidden">
+        <div className="flex flex-wrap items-center gap-x-3 px-[clamp(1rem,3vw,3rem)]">
+          <Brand home={home} />
+          <IconButton label="Buscar ou ir para" aria-haspopup="dialog" className="ml-auto" onClick={() => setCommandOpen(true)}><Icon name="search" /></IconButton>
+          <AccountMenu onSignOut={() => void signOut()} />
+          <nav aria-label="Destinos do painel" className="grid w-full auto-cols-fr grid-flow-col md:flex md:gap-0.5 md:overflow-x-auto md:pb-2.5">
+            {items.map((item) => {
+              const active = isNavItemActive(item, pathname);
+              return (
+                <Link key={item.to} to={item.to} aria-current={active ? 'page' : undefined} className={cn(tab, !item.pinned && 'hidden sm:flex')}>
+                  <span aria-hidden className="flex md:hidden">{item.icon}</span>
+                  {item.tabLabel ? <><span className="md:hidden">{item.tabLabel}</span><span className="hidden md:inline">{item.label}</span></> : <span className="max-w-full truncate">{item.label}</span>}
+                </Link>
+              );
+            })}
+            {moreItems.length > 0 && (
+              <button type="button" aria-haspopup="dialog" aria-current={moreActive ? 'page' : undefined} onClick={() => setMoreOpen(true)} className={cn(tab, 'cursor-pointer sm:hidden')}>
+                <Icon name="ellipsis-h" aria-hidden />Mais
+              </button>
+            )}
+          </nav>
+        </div>
+      </header>
+
+      <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
+        <SheetContent side="top" className="rounded-b-2xl px-[clamp(1rem,3vw,3rem)] pt-2 pb-4">
+          <SheetTitle className="flex h-11 items-center text-xs font-medium tracking-wider text-(--sa-faint) uppercase">Mais</SheetTitle>
+          <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+            {moreItems.map((item) => <NavItemLink key={item.to} item={item} count={item.to === '/superadmin/support' ? attention : 0} onNavigate={() => setMoreOpen(false)} />)}
+          </ul>
+        </SheetContent>
+      </Sheet>
+
+      <main id="conteudo" tabIndex={-1} className="mx-auto w-full max-w-[120rem] min-w-0 flex-1 px-[clamp(1rem,3vw,3rem)] pt-6 pb-12 outline-none lg:pt-8 has-[>[data-full-bleed]]:max-w-none has-[>[data-full-bleed]]:p-0">
+        <RecoveryBoundary><Suspense fallback={<RouteProgress />}><Outlet /></Suspense></RecoveryBoundary>
+      </main>
+
+      <SuperAdminCommandBar open={commandOpen} onOpenChange={setCommandOpen} actions={actions} />
     </div>
   );
 }

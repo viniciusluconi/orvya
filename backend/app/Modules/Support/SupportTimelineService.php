@@ -8,6 +8,7 @@ use App\Models\AuditLog;
 use App\Models\Membership;
 use App\Models\SupportConversation;
 use App\Models\SupportMessage;
+use App\Models\SupportNote;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -43,11 +44,27 @@ class SupportTimelineService
 
     // ---------------------------------------------------------------- lista
 
-    /** @return array{conversations: list<array<string, mixed>>, more: bool, counts: array<string, int>} */
-    public function listing(User $me, string $search = '', int $limit = 40): array
+    /**
+     * Lista com os filtros do Chatwoot: `filter` (all, waiting = aguardando a equipe, mine = minhas, snoozed = adiadas)
+     * e `label` (uma etiqueta). Fora de "Adiadas", as conversas adiadas não aparecem em "Aguardando" e "Minhas".
+     *
+     * @return array{conversations: list<array<string, mixed>>, more: bool, counts: array<string, int>}
+     */
+    public function listing(User $me, string $search = '', int $limit = 40, string $filter = 'all', ?string $label = null): array
     {
         // Conversa sem mensagens é só um contato da agenda (Nova conversa).
         $q = SupportConversation::admin()->with('contact')->whereNotNull('lastMessageAt');
+        $now = Carbon::now();
+        $awake = static fn ($w) => $w->whereNull('snoozedUntil')->orWhere('snoozedUntil', '<=', $now);
+        match ($filter) {
+            'waiting' => $q->where('mode', 'HUMAN')->whereNull('assignedToId')->where($awake),
+            'mine' => $q->where('mode', 'HUMAN')->where('assignedToId', $me->id)->where($awake),
+            'snoozed' => $q->where('snoozedUntil', '>', $now),
+            default => null,
+        };
+        if ($label !== null && $label !== '') {
+            $q->whereExists(static fn ($e) => $e->selectRaw('1')->from('SupportConversationLabel')->whereColumn('SupportConversationLabel.conversationId', 'SupportConversation.id')->where('SupportConversationLabel.labelId', $label));
+        }
         if (($search = trim($search)) !== '') {
             $digits = (string) preg_replace('/\D+/', '', $search);
             $like = '%'.Db::likeEscape($search).'%';
@@ -73,11 +90,13 @@ class SupportTimelineService
      * Contadores do menu e da lista. `attention` é o que o item do menu mostra: as conversas aguardando a equipe e as
      * que têm mensagem não lida.
      *
-     * @return array{waiting: int, mine: int, unread: int, attention: int}
+     * @return array{waiting: int, mine: int, unread: int, attention: int, snoozed: int}
      */
     public function counts(User $me): array
     {
-        $base = static fn () => SupportConversation::admin()->whereNotNull('lastMessageAt');
+        // Adiada até uma hora que ainda não chegou fica fora da fila e do contador do menu.
+        $now = Carbon::now();
+        $base = static fn () => SupportConversation::admin()->whereNotNull('lastMessageAt')->where(static fn ($w) => $w->whereNull('snoozedUntil')->orWhere('snoozedUntil', '<=', $now));
         $waiting = $base()->where('mode', 'HUMAN')->whereNull('assignedToId')->count();
         $unread = $base()->where('unread', '>', 0)->count();
 
@@ -86,6 +105,7 @@ class SupportTimelineService
             'mine' => $base()->where('mode', 'HUMAN')->where('assignedToId', $me->id)->count(),
             'unread' => $unread,
             'attention' => $base()->where(static fn ($q) => $q->where('unread', '>', 0)->orWhere(static fn ($w) => $w->where('mode', 'HUMAN')->whereNull('assignedToId')))->count(),
+            'snoozed' => SupportConversation::admin()->whereNotNull('lastMessageAt')->where('snoozedUntil', '>', $now)->count(),
         ];
     }
 
@@ -93,7 +113,7 @@ class SupportTimelineService
      * Usuários ligados aos contatos, os escritórios de cada um e os nomes de quem atende, de uma vez para a página.
      *
      * @param  Collection<int, SupportConversation>  $conversations
-     * @return array{users: Collection<string, User>, memberships: Collection<string, Collection<int, Membership>>, assignees: Collection<string, User>}
+     * @return array{users: Collection<string, User>, memberships: Collection<string, Collection<int, Membership>>, assignees: Collection<string, User>, labels: Collection<string, list<array{id: string, name: string, color: string}>>}
      */
     private function context(Collection $conversations): array
     {
@@ -103,12 +123,13 @@ class SupportTimelineService
             ->whereHas('tenant', static fn ($q) => $q->whereNull('deletedAt'))->with('tenant:id,name,status')->get()->groupBy('userId') : collect();
         $assigneeIds = $conversations->pluck('assignedToId')->filter()->unique()->values()->all();
         $assignees = $assigneeIds ? User::admin()->whereIn('id', $assigneeIds)->get(['id', 'name'])->keyBy('id') : collect();
+        $labels = app(SupportOrganizer::class)->labelsFor($conversations->pluck('id')->all());
 
-        return compact('users', 'memberships', 'assignees');
+        return compact('users', 'memberships', 'assignees', 'labels');
     }
 
     /**
-     * @param  array{users: Collection<string, User>, memberships: Collection<string, Collection<int, Membership>>, assignees: Collection<string, User>}  $context
+     * @param  array{users: Collection<string, User>, memberships: Collection<string, Collection<int, Membership>>, assignees: Collection<string, User>, labels: Collection<string, list<array{id: string, name: string, color: string}>>}  $context
      * @return array<string, mixed> linha da lista de conversas
      */
     public function row(SupportConversation $c, array $context): array
@@ -142,6 +163,8 @@ class SupportTimelineService
             'rating' => $c->rating,
             'closed' => (bool) $c->closedAt,
             'hasInbound' => (bool) $c->lastInboundAt,
+            'labels' => $context['labels'][$c->id] ?? [],
+            'snoozedUntil' => SupportOrganizer::snoozed($c) ? $c->snoozedUntil : null,
         ];
     }
 
@@ -215,20 +238,25 @@ class SupportTimelineService
     {
         $messages = SupportMessage::admin()->where('conversationId', $c->id);
         $events = AuditLog::admin()->where('entity', SupportEvents::ENTITY)->where('entityId', $c->id)->whereIn('action', SupportEvents::ACTIONS);
+        // Notas internas entram como os eventos: pela hora, com o mesmo corte das mensagens.
+        $notes = SupportNote::admin()->where('conversationId', $c->id);
         $more = false;
         if ($after !== null && ctype_digit($after)) {
             $boundary = SupportMessage::admin()->where('conversationId', $c->id)->where('seq', $after)->value('createdAt');
             $list = $messages->where('seq', '>', $after)->orderBy('seq')->limit(500)->get();
             if ($boundary) {
                 $events->where('createdAt', '>=', $boundary);
+                $notes->where('createdAt', '>=', $boundary);
             }
             $log = $events->orderBy('createdAt')->limit(500)->get();
+            $noteList = $notes->orderBy('createdAt')->limit(500)->get();
         } else {
             if ($before !== null && ctype_digit($before)) {
                 $boundary = SupportMessage::admin()->where('conversationId', $c->id)->where('seq', $before)->value('createdAt');
                 $messages->where('seq', '<', $before);
                 if ($boundary) {
                     $events->where('createdAt', '<', $boundary);
+                    $notes->where('createdAt', '<', $boundary);
                 }
             }
             $list = $messages->orderByDesc('seq')->limit(self::PAGE + 1)->get();
@@ -236,15 +264,23 @@ class SupportTimelineService
             $list = $list->take(self::PAGE)->reverse()->values();
             if ($more && ($oldest = $list->first())) {
                 $events->where('createdAt', '>=', $oldest->createdAt);
+                $notes->where('createdAt', '>=', $oldest->createdAt);
             }
             $log = $events->orderByDesc('createdAt')->limit(500)->get();
+            $noteList = $notes->orderByDesc('createdAt')->limit(500)->get();
         }
-        $senders = $list->pluck('senderId')->merge($log->pluck('actorId'))->filter()->unique()->values()->all();
+        $mentioned = $noteList->flatMap(static fn (SupportNote $n) => is_array($n->mentions) ? $n->mentions : []);
+        $senders = $list->pluck('senderId')->merge($log->pluck('actorId'))->merge($noteList->pluck('authorId'))->merge($mentioned)->filter()->unique()->values()->all();
         $names = $senders ? User::admin()->whereIn('id', $senders)->pluck('name', 'id') : collect();
         $items = $list->map(fn (SupportMessage $m) => $this->messageItem($c, $m, $names))
             ->concat($log->map(static fn (AuditLog $l) => [
                 'key' => 'ev-'.$l->id, 'kind' => 'event', 'at' => $l->createdAt, 'order' => 2, 'seq' => '0', 'action' => $l->action,
                 'text' => SupportEvents::text($l, $l->actorId ? ($names[$l->actorId] ?? null) : null),
+            ]))
+            ->concat($noteList->map(static fn (SupportNote $n) => [
+                'key' => 'n-'.$n->id, 'kind' => 'note', 'at' => $n->createdAt, 'order' => 3, 'seq' => '0', 'text' => $n->body,
+                'label' => $n->authorId ? ($names[$n->authorId] ?? 'Equipe') : 'Equipe',
+                'mentions' => array_values(array_filter(array_map(static fn ($id) => is_string($id) ? ($names[$id] ?? null) : null, is_array($n->mentions) ? $n->mentions : []))),
             ]))
             ->sortBy([static fn ($a, $b) => $a['at']->getTimestampMs() <=> $b['at']->getTimestampMs(), static fn ($a, $b) => $a['order'] <=> $b['order'], static fn ($a, $b) => (int) $a['seq'] <=> (int) $b['seq']])
             ->values()

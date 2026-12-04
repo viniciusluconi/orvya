@@ -22,6 +22,7 @@ class SupportEvents
     public const ACTIONS = [
         'support.takeover', 'support.handback', 'support.handoff', 'support.contact', 'support.closed', 'support.reopened',
         'support.rating', 'support.ratingRequested', 'support.optout', 'support.invoiceEmailed',
+        'support.labels', 'support.snoozed', 'support.unsnoozed',
     ];
 
     public function __construct(private AuditService $audit) {}
@@ -30,6 +31,18 @@ class SupportEvents
     public function log(SupportConversation $c, string $action, array $details = []): AuditLog
     {
         return $this->audit->log(['action' => $action, 'entity' => self::ENTITY, 'entityId' => $c->id, 'tenantId' => null, 'after' => $details ?: null]);
+    }
+
+    /** @param  array<string, mixed>  $d */
+    private static function labelsText(?string $who, array $d): string
+    {
+        $list = static fn ($v) => is_array($v) ? implode(', ', array_filter($v, 'is_string')) : '';
+        $parts = array_filter([
+            ($added = $list($d['adicionadas'] ?? null)) !== '' ? "marcou {$added}" : null,
+            ($removed = $list($d['removidas'] ?? null)) !== '' ? "tirou {$removed}" : null,
+        ]);
+
+        return ($who ?? 'A equipe').' '.($parts ? implode(' e ', $parts) : 'mudou as etiquetas');
     }
 
     /** Texto do evento na linha do tempo. */
@@ -49,6 +62,9 @@ class SupportEvents
             'support.ratingRequested' => 'Pedido da nota do atendimento enviado',
             'support.optout' => ($d['escopo'] ?? null) === 'MARKETING' ? 'A pessoa pediu para não receber mais novidades e ofertas' : 'A pessoa pediu para não receber mais os avisos automáticos',
             'support.invoiceEmailed' => 'Fatura do aviso automático reenviada aos e-mails de cobrança do escritório',
+            'support.labels' => self::labelsText($who, $d),
+            'support.snoozed' => ($who ?? 'A equipe').' adiou a conversa até '.(isset($d['ate']) && is_string($d['ate']) ? \Illuminate\Support\Carbon::parse($d['ate'])->setTimezone('America/Sao_Paulo')->format('d/m/Y \à\s H:i') : 'mais tarde'),
+            'support.unsnoozed' => $why ? "A conversa voltou para a fila ({$why})" : ($who ?? 'A equipe').' reativou a conversa adiada',
             default => $l->action,
         };
     }

@@ -1,24 +1,49 @@
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { BackLink, PageHeader, Tabs } from '@orvya/ui';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { BackLink, PageHeader, Segmented, Tabs } from '@orvya/ui';
 import { integrationPath } from '../paths';
 
 const BASE = '/superadmin/integrations/courts';
+/**
+ * Abas (03/12/2026): visão geral, os tribunais por segmento, o JUS.BR e, agrupadas com subabas, as fontes do CNJ e as
+ * integrações gerais (auxiliares das buscas). Cada aba aponta para a primeira subaba do grupo.
+ */
 const LINKS = [
-  { key: '', label: 'Tribunais' },
+  { key: '', label: 'Visão geral' },
+  { key: 'estaduais', label: 'Estaduais' },
+  { key: 'federais', label: 'Federais' },
+  { key: 'trts', label: 'Trabalho (TRTs)' },
+  { key: 'superiores', label: 'Superiores' },
   { key: 'jusbr', label: 'JUS.BR' },
-  { key: 'datajud', label: 'DataJud' },
-  { key: 'djen', label: 'Publicações (DJEN)' },
-  { key: 'lista-diaria', label: 'Lista diária do CNJ' },
-  { key: '2captcha', label: 'CAPTCHA (2Captcha)' },
-  { key: 'credenciais', label: 'Credenciais' },
-  // Relatório de cobertura e custo: por último, depois das fontes que se configuram.
-  { key: 'cobertura', label: 'Cobertura' },
+  { key: 'cnj', label: 'Fontes do CNJ', target: 'djen' },
+  { key: 'gerais', label: 'Integrações gerais', target: '2captcha' },
 ];
+const SUBTABS: Record<string, { value: string; label: string }[]> = {
+  cnj: [
+    { value: 'djen', label: 'Publicações (DJEN)' },
+    { value: 'lista-diaria', label: 'Lista diária do CNJ' },
+  ],
+  gerais: [
+    { value: '2captcha', label: 'CAPTCHA (2Captcha)' },
+    { value: 'credenciais', label: 'Credenciais' },
+    { value: 'cobertura', label: 'Cobertura' },
+    { value: 'saidas', label: 'Saídas (AWS)' },
+  ],
+};
+
+/** Aba do endereço atual; a página de um tribunal (`tribunais/<slug>`) fica na aba do segmento dele. */
+function activeTab(current: string, slug: string): string {
+  if (current === 'tribunais')
+    return slug.startsWith('tj') ? 'estaduais' : slug.startsWith('trt') ? 'trts' : /^(jf|trf)/.test(slug) ? 'federais' : slug ? 'superiores' : 'estaduais';
+  const group = Object.keys(SUBTABS).find((key) => SUBTABS[key].some((item) => item.value === current));
+  return group ?? current;
+}
 
 export default function SearchApiLayout() {
   const { pathname } = useLocation();
-  const current = pathname.slice(BASE.length + 1).split('/')[0];
-  const active = current === 'tribunais' ? '' : current;
+  const navigate = useNavigate();
+  const [current = '', slug = ''] = pathname.slice(BASE.length + 1).split('/');
+  const active = activeTab(current, slug);
+  const subtabs = SUBTABS[active];
   return (
     <>
       <PageHeader
@@ -26,13 +51,24 @@ export default function SearchApiLayout() {
         title="Consultas judiciais"
         subtitle="Fontes das buscas, do monitoramento e das publicações."
       />
-      <div className="mb-5">
+      <div className="mb-5 space-y-4">
         <Tabs
           ariaLabel="Seções das consultas judiciais"
           items={LINKS}
           value={active}
-          renderLink={(item, props, content) => <NavLink end to={BASE + (item.key ? `/${item.key}` : '')} {...props}>{content}</NavLink>}
+          renderLink={(item, props, content) => {
+            const to = LINKS.find((link) => link.key === item.key)?.target ?? item.key;
+            return <NavLink end to={BASE + (to ? `/${to}` : '')} {...props}>{content}</NavLink>;
+          }}
         />
+        {subtabs && (
+          <Segmented
+            ariaLabel="Subseções"
+            value={current}
+            onChange={(value) => navigate(`${BASE}/${value}`)}
+            options={subtabs}
+          />
+        )}
       </div>
       <div className="stack">
         <Outlet />

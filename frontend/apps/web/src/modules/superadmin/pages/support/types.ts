@@ -12,7 +12,18 @@ export interface SupportCounts {
   unread: number;
   /** O que o item do menu mostra: as conversas aguardando a equipe e as com mensagem não lida. */
   attention: number;
+  /** Adiadas agora (fora da fila e do contador até a hora marcada). */
+  snoozed?: number;
 }
+
+/** Etiqueta do Atendimento (cor em #rrggbb); `count` só na lista da equipe. */
+export interface SupportLabel { id: string; name: string; color: string; count?: number }
+
+/** Quem atende e pode ser @mencionado numa nota interna. */
+export interface SupportTeamMember { id: string; name: string }
+
+/** Filtros da lista, como os do Chatwoot. */
+export type SupportFilter = 'all' | 'waiting' | 'mine' | 'snoozed';
 
 export interface SupportRow {
   id: string;
@@ -36,6 +47,10 @@ export interface SupportRow {
   rating: number | null;
   closed: boolean;
   hasInbound: boolean;
+  /** Etiquetas da conversa (uma API anterior não envia). */
+  labels?: SupportLabel[];
+  /** Adiada até esta hora (só enquanto ela não chegou). */
+  snoozedUntil?: string | null;
 }
 
 export interface MediaRule { label: string; maxMb: number; accept: string }
@@ -138,7 +153,10 @@ export interface OutInteractive {
 
 export interface EventItem extends ItemBase { kind: 'event'; action: string; text: string }
 
-export type SupportItem = InItem | OutItem | EventItem;
+/** Nota interna: só a equipe vê; `label` é quem escreveu e `mentions`, os nomes de quem foi @mencionado. */
+export interface NoteItem extends ItemBase { kind: 'note'; text: string; label: string; mentions: string[] }
+
+export type SupportItem = InItem | OutItem | EventItem | NoteItem;
 
 export interface SupportThread {
   conversation: SupportDetail;
@@ -162,6 +180,9 @@ export interface SupportList {
   channel: { ready: boolean; reason: string | null };
   /** Mensagens automáticas ligadas e prontas (sem a fase 3 no servidor, não vem). */
   outreach?: { enabled: boolean; active: boolean };
+  /** Etiquetas da equipe e quem pode ser @mencionado (uma API anterior não envia). */
+  labels?: SupportLabel[];
+  team?: SupportTeamMember[];
 }
 
 export interface AgendaContact {

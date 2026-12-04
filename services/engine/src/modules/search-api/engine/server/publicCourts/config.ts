@@ -2,7 +2,7 @@ import type { PublicCourt } from '@prisma/client';
 import { isValidCnjNumber } from '../../lib/cnj';
 import { getIntegration, type IntegrationState } from '../integrationConfig';
 import { ACCOUNT_PROFILES, accountKeyFor, isAccountCourt } from './courtAccount';
-import { PUBLIC_COURT_DEFS, type PublicGrade } from './courts';
+import { isLaborCourt, PUBLIC_COURT_DEFS, type PublicGrade } from './courts';
 import { SEARCH_POLICY } from '../searchPolicy';
 
 /**
@@ -45,6 +45,13 @@ export type PublicCourtConfig = {
   captchaTokenMaxUses: number;
   /** Ler o 2º grau e a turma recursal (perfis `appellate`). */
   appellate: boolean;
+  /**
+   * Tribunal ligado só pelo JUS.BR (03/12/2026: TRT1, 3, 12 e 23, que recusam o IP da produção e as
+   * VMs de saída; TJES e TJPI, cujo portal manda a consulta para o JUS.BR): nenhuma consulta ao
+   * sistema do tribunal (sem login e sem CAPTCHA); a busca e o monitoramento vão direto ao
+   * JUS.BR/DJEN. Fica ligado no painel para controle. Vale para qualquer tribunal.
+   */
+  jusbrOnly: boolean;
 };
 
 export const PUBLIC_COURT_LIMITS = {
@@ -103,14 +110,42 @@ export function readPublicCourtConfig(court: PublicCourt, state: IntegrationStat
       PUBLIC_COURT_LIMITS.captchaTokenMaxUses,
     ),
     appellate: state.config.appellate !== false,
+    jusbrOnly: state.config.jusbrOnly === true,
   };
+}
+
+/**
+ * Configuração única dos TRTs (aba "TRTs (PJe-JT)" do painel, integração `PJE_JT`): o interruptor
+ * geral, o login pelo PDPJ com a conta do JUS.BR (`useAccount`, `pjeJtAccount.ts`), o CAPTCHA como
+ * reserva e o ritmo valem para os 24 regionais. Cada TRT guarda só o próprio interruptor e o
+ * processo de referência (`PUBLIC_TRT<N>`). Sem a integração gravada, vale a configuração antiga de
+ * cada TRT, sem login.
+ */
+export const PJE_JT_GROUP_KEYS = [
+  'useAccount',
+  'captchaAuto',
+  'captchaTokenReuse',
+  'captchaTokenMaxUses',
+  'dailyLimit',
+  'intervalSeconds',
+  'concurrency',
+  'appellate',
+] as const;
+
+export function withPjeJtGroup(state: IntegrationState, group: IntegrationState): IntegrationState {
+  if (!group.exists) return { ...state, config: { ...state.config, useAccount: false } };
+  const shared = Object.fromEntries(
+    PJE_JT_GROUP_KEYS.filter((key) => group.config[key] !== undefined).map((key) => [key, group.config[key]]),
+  );
+  return { ...state, enabled: state.enabled && group.enabled, config: { ...state.config, ...shared } };
 }
 
 export async function getPublicCourtConfig(
   court: PublicCourt,
   options: { fresh?: boolean } = {},
 ): Promise<PublicCourtConfig> {
-  const state = await getIntegration(PUBLIC_COURT_DEFS[court].integration, options);
+  const own = await getIntegration(PUBLIC_COURT_DEFS[court].integration, options);
+  const state = isLaborCourt(court) ? withPjeJtGroup(own, await getIntegration('PJE_JT', options)) : own;
   const config = readPublicCourtConfig(court, state);
   // Conta emprestada (o TRF4 usa a conta da JFPR, no mesmo realm): sem escolha própria no cartão, o
   // "consultar com a conta" segue o da conta.
@@ -122,6 +157,11 @@ export async function getPublicCourtConfig(
     config.useAccount =
       (await getIntegration(ACCOUNT_PROFILES[court].integration, options)).config.useAccount === true;
   return config;
+}
+
+/** Leitura autenticada: a conta do tribunal (`courtAccount.ts`) ou, nos TRTs, o login pelo PDPJ. */
+export function readsWithAccount(court: PublicCourt, config: Pick<PublicCourtConfig, 'useAccount'>): boolean {
+  return config.useAccount && (isAccountCourt(court) || isLaborCourt(court));
 }
 
 /**

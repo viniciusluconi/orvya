@@ -24,7 +24,7 @@ import {
 import { SearchControls } from './SearchControls';
 
 /** Nome das fontes como aparecem para o escritório. */
-const SOURCE_LABEL: Record<string, string> = { JUSBR: 'JUS.BR', DJEN: 'DJEN (Comunica CNJ)', DATAJUD: 'DataJud' };
+const SOURCE_LABEL: Record<string, string> = { JUSBR: 'JUS.BR', DJEN: 'DJEN (Comunica CNJ)' };
 
 const IMPORT_JOB_KEY = 'lawsuit-search.import';
 const OAB_RERUN_FAILED = 'OAB_RERUN_FAILED';
@@ -321,7 +321,6 @@ function SearchDetail({ search, results, canCreate, pagination }: { search: Laws
                     Fonte: {SOURCE_LABEL[result.provenance.source] ?? result.provenance.source}
                     {result.provenance.system ? ` · ${result.provenance.system}` : ''}
                     {!result.provenance.complete && ' · dados parciais'}
-                    {result.provenance.enrichment?.some((item) => item.provisional) && ' · complemento DataJud provisório'}
                     {result.lastMovementAt
                       ? ` · último andamento em ${date(result.lastMovementAt)}`
                       : result.lastPublicationAt && ` · última publicação em ${date(result.lastPublicationAt)}`}

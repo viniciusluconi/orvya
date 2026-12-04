@@ -97,6 +97,8 @@ class SupportConversationsService
         if (SupportIntents::silent($m->type)) {
             return $m;
         }
+        // Conversa adiada: a pessoa escreveu, ela volta para a fila na hora.
+        app(SupportOrganizer::class)->wake($c);
         $replyId = is_array($m->interactive) && isset($m->interactive['id']) && is_string($m->interactive['id']) ? $m->interactive['id'] : null;
         $rating = $this->ratingFrom($c, $m, $replyId);
         if ($rating !== null) {

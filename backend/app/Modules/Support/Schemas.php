@@ -13,7 +13,40 @@ final class Schemas
         return Z::object([
             'q' => Z::string()->max(100)->optional(),
             'limit' => Z::coerceNumber()->int()->min(10)->max(400)->default(40),
+            // Filtros da lista (como os do Chatwoot): todas, aguardando a equipe, minhas e adiadas; e por etiqueta.
+            'filter' => Z::enum(['all', 'waiting', 'mine', 'snoozed'])->default('all'),
+            'label' => Z::string()->max(40)->optional(),
         ]);
+    }
+
+    /** Etiquetas da equipe: a lista inteira é salva de uma vez (sem `id` cria; o que sumir da lista é apagado). */
+    public static function labels(): Schema
+    {
+        return Z::object([
+            'labels' => Z::array(Z::object([
+                'id' => Z::string()->max(40)->optional()->nullable(),
+                'name' => Z::string('Informe o nome.')->trim()->min(1, 'Informe o nome.')->max(40, 'Use até 40 caracteres no nome.'),
+                'color' => Z::string()->regex('/^#[0-9a-fA-F]{6}$/D', 'Cor inválida.'),
+            ]))->max(SupportOrganizer::MAX_LABELS, 'Use até 50 etiquetas.'),
+        ]);
+    }
+
+    /** Etiquetas da conversa (a lista inteira). */
+    public static function conversationLabels(): Schema
+    {
+        return Z::object(['labelIds' => Z::array(Z::string()->max(40))->max(SupportOrganizer::MAX_LABELS)]);
+    }
+
+    /** Nota interna: o texto (as @menções vêm no texto, pelo nome de quem atende). */
+    public static function note(): Schema
+    {
+        return Z::object(['text' => Z::string('Escreva a nota.')->trim()->min(1, 'Escreva a nota.')->max(4096, 'A nota passa de 4.096 caracteres.')]);
+    }
+
+    /** Adiar até uma data e hora (no futuro, até 90 dias) ou reativar (`until` vazio). */
+    public static function snooze(): Schema
+    {
+        return Z::object(['until' => Z::isoDatetime()->optional()->nullable()]);
     }
 
     /**
@@ -122,6 +155,15 @@ final class Schemas
         return Z::object([
             'account' => Z::boolean()->optional()->nullable(),
             'marketing' => Z::boolean()->optional()->nullable(),
+        ]);
+    }
+
+    /** Relatórios: período em dias (7, 30 ou 90) e canal (vazio: todos). */
+    public static function reportsQuery(): Schema
+    {
+        return Z::object([
+            'days' => Z::coerceNumber()->int()->refine(static fn ($v) => in_array($v, [7, 30, 90], true), 'Use 7, 30 ou 90 dias.')->default(30),
+            'channel' => Z::string()->regex('/^[A-Z_]{1,20}$/D', 'Canal inválido.')->optional(),
         ]);
     }
 

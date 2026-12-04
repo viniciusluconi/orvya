@@ -115,6 +115,9 @@ function Court({ slug }: { slug: string }) {
   const q = useData<Detail>(`/courts/${slug}`, { period });
   const events = useData<Page<Event>>(`/courts/${slug}/events`, { page, pageSize: 30 });
   const d = q.data;
+  // TRTs: captcha, ritmo e login vêm da configuração única da aba TRTs (PJe-JT); aqui, só o interruptor e o processo de referência.
+  const labor = /^trt\d+$/.test(slug);
+  const courtFields = labor ? fields.filter((f) => f.name === 'enabled' || f.name === 'testNumber') : fields;
   const columns: Column<Event>[] = [
     { key: 'date', header: 'Quando', width: COLUMN_WIDTH.dateTime, render: (r) => <span className="whitespace-nowrap">{when(r.createdAt)}</span> },
     { key: 'number', header: 'Processo', render: (r) => (r.number ? <span className="font-mono text-xs lg:whitespace-nowrap">{r.number}</span> : '—') },
@@ -136,7 +139,7 @@ function Court({ slug }: { slug: string }) {
   ];
   return (
     <>
-      <BackLink to={BASE} label="Tribunais" />
+      <BackLink to={labor ? `${BASE}/trts` : BASE} label={labor ? 'TRTs (PJe-JT)' : 'Tribunais'} />
       <QueryState query={q}>
         {d && (
           <>
@@ -163,19 +166,19 @@ function Court({ slug }: { slug: string }) {
                 <TestButton key={g.grade} path={`/courts/${slug}/test`} label={`Testar ${g.label} (${g.systems.map((x) => x.label).join(', ')})`} body={{ grade: g.grade }} />
               ))}
             />
-            <Card title="Configurações do conector">
+            <Card title="Configurações do conector" meta={labor ? 'CAPTCHA, login e ritmo ficam na configuração única da aba TRTs (PJe-JT).' : undefined}>
               <SettingsForm
                 path={`/courts/${slug}`}
                 schema={searchApiCourtUpdateSchema}
                 values={Object.fromEntries(
                   Object.entries({ ...d.config, enabled: d.enabled, captchaTermsAccepted: false }).filter(
                     ([key]) =>
-                      [...fields.map((f) => f.name), 'captchaTokenReuse', 'captchaTokenMaxUses'].includes(key),
+                      [...courtFields.map((f) => f.name), ...(labor ? [] : ['captchaTokenReuse', 'captchaTokenMaxUses'])].includes(key),
                   ),
                 )}
                 fields={[
-                  ...fields,
-                  ...(d.usesCaptchaToken
+                  ...courtFields,
+                  ...(d.usesCaptchaToken && !labor
                     ? [
                         { name: 'captchaTokenReuse', label: 'Reaproveitar token de CAPTCHA aceito', type: 'checkbox' as const },
                         { name: 'captchaTokenMaxUses', label: 'Máximo de usos do token', type: 'number' as const },

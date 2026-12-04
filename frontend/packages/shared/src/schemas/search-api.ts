@@ -1,28 +1,39 @@
 import { z } from 'zod';
 import { isValidCnj, isValidCpf, onlyDigits } from '../validators';
 
-export const searchApiSourceSchema = z.enum(['JUSBR', 'DATAJUD', 'DJEN', 'CNJ_DAILY_LIST']);
+export const searchApiSourceSchema = z.enum(['JUSBR', 'DJEN', 'CNJ_DAILY_LIST']);
+const cpfField = z
+  .string()
+  .trim()
+  .transform(onlyDigits)
+  .refine((v) => !v || isValidCpf(v), 'CPF inválido.')
+  .optional();
+const totpField = z
+  .string()
+  .trim()
+  .max(500)
+  .transform((v) => v.replace(/[\s-]/g, '').toUpperCase())
+  .refine((v) => !v || /^[A-Z2-7]{16,128}=*$/.test(v), 'Chave TOTP inválida.')
+  .optional();
+
 export const searchApiSourceUpdateSchema = z
   .object({
     enabled: z.boolean().optional(),
-    apiKey: z.string().trim().max(500).optional(),
     authMethod: z.enum(['PASSWORD', 'CERTIFICATE']).optional(),
-    cpf: z
-      .string()
-      .trim()
-      .transform(onlyDigits)
-      .refine((v) => !v || isValidCpf(v), 'CPF inválido.')
-      .optional(),
+    cpf: cpfField,
     password: z.string().max(200).optional(),
-    totpSecret: z
-      .string()
-      .trim()
-      .max(500)
-      .transform((v) => v.replace(/[\s-]/g, '').toUpperCase())
-      .refine((v) => !v || /^[A-Z2-7]{16,128}=*$/.test(v), 'Chave TOTP inválida.')
-      .optional(),
+    totpSecret: totpField,
     certificate: z.string().max(1400000).optional(),
     certificatePassword: z.string().max(200).optional(),
+    /** Conexão 2 do JUS.BR: as mesmas opções de entrada da 1, numa conta de outro titular. */
+    authMethod2: z.enum(['PASSWORD', 'CERTIFICATE']).optional(),
+    cpf2: cpfField,
+    password2: z.string().max(200).optional(),
+    totpSecret2: totpField,
+    certificate2: z.string().max(1400000).optional(),
+    certificatePassword2: z.string().max(200).optional(),
+    /** Remove a conexão 2 (as consultas voltam a usar só a 1). */
+    removeAccount2: z.boolean().optional(),
     dailyQuotaOffice: z.coerce.number().int().min(0).max(100000).optional(),
     dailyQuotaGlobal: z.coerce.number().int().min(0).max(1000000).optional(),
     weeklyOabRerun: z.enum(['ON', 'OFF']).optional(),
@@ -75,6 +86,8 @@ export const searchApiCourtUpdateSchema = z
     captchaTokenReuse: z.boolean().optional(),
     appellate: z.boolean().optional(),
     captchaTokenMaxUses: optionalInteger(1, 200),
+    /** TRTs: consultar só pelo JUS.BR (sem PJe do regional, sem login e sem CAPTCHA). */
+    jusbrOnly: z.boolean().optional(),
     testNumber: z
       .string()
       .trim()
@@ -82,6 +95,21 @@ export const searchApiCourtUpdateSchema = z
       .transform(onlyDigits)
       .refine((v) => !v || isValidCnj(v), 'Número CNJ inválido.')
       .optional(),
+  })
+  .strict();
+/** Configuração única dos TRTs (aba "TRTs (PJe-JT)"; integração `PJE_JT` do engine). */
+export const searchApiTrtUpdateSchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    useAccount: z.boolean().optional(),
+    captchaAuto: z.boolean().optional(),
+    captchaTermsAccepted: z.boolean().optional(),
+    captchaTokenReuse: z.boolean().optional(),
+    captchaTokenMaxUses: optionalInteger(1, 200),
+    dailyLimit: optionalInteger(0, 100000),
+    intervalSeconds: optionalInteger(2, 600),
+    concurrency: optionalInteger(1, 4),
+    appellate: z.boolean().optional(),
   })
   .strict();
 export const searchApiCaptchaUpdateSchema = z

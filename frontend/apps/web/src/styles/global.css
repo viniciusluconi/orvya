@@ -1,4 +1,5 @@
 @import '@orvya/tokens/layout.css';
+@import './superadmin.css';
 
 /* Altura do aviso da plataforma no topo do app: uma linha no computador, duas no celular (GlobalNoticeBanner). */
 :root { --notice-banner-h: 36px; }
@@ -477,17 +478,20 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
 :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) {
   column-gap: 1.5rem;
 }
-:is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button)):is([data-variant='default'], [data-variant='outline'], [data-variant='secondary'], [data-variant='filter'], [data-variant='destructive']) {
+:is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button)):is([data-variant='default'][data-delete], [data-variant='outline'], [data-variant='secondary'], [data-variant='filter'], [data-variant='destructive']) {
   background: transparent;
   box-shadow: none;
 }
-:is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button))[data-variant='default'] {
-  color: var(--primary-text);
+/* Ação principal (desde 03/12/2026): botão primário azul com fundo, na altura reduzida (a do xs, 31 px). */
+:is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button))[data-variant='default']:not([data-delete], [data-size^='icon'], [data-size='inline']) {
+  height: var(--control-h-sm);
+  padding-inline: 1rem;
+  border-radius: var(--radius-control-sm);
 }
 :is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button)):is([data-variant='outline'], [data-variant='secondary'], [data-variant='filter']) {
   color: var(--secondary-foreground);
 }
-:is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button)):is([data-variant='default'], [data-variant='outline'], [data-variant='secondary'], [data-variant='filter'], [data-variant='destructive'], [data-variant='cancel']):not([data-size^='icon'], [data-size='inline']) {
+:is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button)):is([data-variant='default'][data-delete], [data-variant='outline'], [data-variant='secondary'], [data-variant='filter'], [data-variant='destructive'], [data-variant='cancel']):not([data-size^='icon'], [data-size='inline']) {
   padding-inline: 0;
   font-weight: 500;
 }

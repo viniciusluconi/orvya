@@ -9,7 +9,7 @@ const withQuery = (path: string, query?: Record<string, string | undefined | nul
 };
 
 export type OfficeTab = 'overview' | 'members' | 'plan' | 'billing' | 'integrations' | 'activity' | 'exports';
-export type UserTab = 'tenants' | 'sessions' | 'audit';
+export type UserTab = 'tenants' | 'sessions' | 'devices' | 'audit';
 export type BillingTab = 'invoices' | 'subscriptions' | 'dunning' | 'reconciliation' | 'rules' | 'results';
 
 export const accountsPath = (tab: 'offices' | 'users' = 'offices', query?: Record<string, string | undefined | null>) =>
@@ -27,6 +27,8 @@ export const integrationPath = (key?: string) => (key ? `${SA}/integrations/${ke
 export const mailPath = `${SA}/mail`;
 /** Atendimento; com `conversation`, abre a conversa (é o link do aviso por e-mail à equipe). */
 export const supportPath = (conversation?: string | null) => withQuery(`${SA}/support`, { conversation });
+/** Relatórios do atendimento (período e canal na URL). */
+export const supportReportsPath = `${SA}/support/reports`;
 export const whatsappPath = (tab?: 'overview' | 'connection' | 'templates', conversation?: string | null) =>
   withQuery(`${SA}/support/whatsapp`, { tab: tab === 'overview' ? undefined : tab, conversation });
 export const conversionsPath = `${SA}/acquisition/conversions`;

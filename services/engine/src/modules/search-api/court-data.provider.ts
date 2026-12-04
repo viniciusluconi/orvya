@@ -20,8 +20,14 @@ import { getIntegration } from './engine/server/integrationConfig';
 import { getPublicCourtConfig } from './engine/server/publicCourts/config';
 import { PUBLIC_COURT_DEFS, publicRouteFromCnj } from './engine/server/publicCourts/courts';
 import { queryPublicCourt } from './engine/server/publicCourts/service';
+
+/** O conector do tribunal lê o processo: ligado e sem a leitura só pelo JUS.BR (`jusbrOnly`). */
+async function courtReads(court: Parameters<typeof getPublicCourtConfig>[0]): Promise<boolean> {
+  const config = await getPublicCourtConfig(court);
+  return config.enabled && !config.jusbrOnly;
+}
 import { recordFallback } from './engine/server/publicCourts/events';
-import { type PublicCourtError, type PublicProcess } from './engine/server/publicCourts/types';
+import { PUBLIC_SEALED_MESSAGE, type PublicCourtError, type PublicProcess } from './engine/server/publicCourts/types';
 import { LOOKUP_RESERVE_SHARE } from './engine/server/publicCourts/captchaBudget';
 import { MONITORING_COURT_BUSY_MESSAGE, MONITORING_COURT_DAILY_LIMIT_MESSAGE } from '../monitors/monitoring-schedule';
 import { searchProcesses } from './engine/server/jusbr/client';
@@ -29,7 +35,6 @@ import { fetchMovementPage } from './engine/server/jusbr/movements';
 import { JusbrError } from './engine/server/jusbr/errors';
 import { withDispatchRecord, type DispatchRecord } from './engine/server/jusbr/http';
 import { getJusbrConfig } from './engine/server/jusbr/config';
-import { datajudByNumbers, type DatajudProcess } from './engine/server/cnj/datajud';
 import { DjenError, forEachCommunicationPage, type DjenCommunication } from './engine/server/cnj/djen';
 import type { Priority } from './engine/server/cnj/rate-limiter';
 import { APP_TIMEZONE, nextDayStart, todayKey } from './engine/lib/dates';
@@ -143,8 +148,6 @@ const OAB_DISCOVERY_BUDGET_MS = 47 * 60_000;
 const OAB_COMPLEMENT_BUDGET_MS = 51 * 60_000;
 const OAB_RERUN_DISCOVERY_BUDGET_MS = 20 * 60_000;
 const OAB_RERUN_COMPLEMENT_BUDGET_MS = 25 * 60_000;
-/** Capas completadas pelo DataJud no fim da busca por OAB, no máximo (5 lotes por tribunal). */
-const DATAJUD_RESIDUAL_LIMIT = 500;
 /** Processo sem andamento conhecido há mais de dois anos fica marcado (`stale`). */
 const STALE_AFTER_DAYS = 730;
 /** Recusas do JUS.BR que valem só para o processo consultado (as demais desligam a fonte na busca). */
@@ -161,6 +164,11 @@ const SOURCE_EXHAUSTED = new Set(['SEARCH_NOT_CONFIGURED', 'JUSBR_QUOTA']);
  */
 const COURT_CAPACITY_CODES: ReadonlySet<PublicCourtError['code']> = new Set(['BUSY', 'DAILY_LIMIT', 'LOGIN_COOLDOWN']);
 const BUSY_RETRY_MS = 30 * 60_000;
+/**
+ * Coletas automáticas pelo JUS.BR por processo e dia: uma basta para a atualização diária. Conta só a
+ * 1ª página de cada coleta (as seguintes da mesma coleta terminam o histórico sem nova cobrança).
+ */
+const PROCESS_DAILY_JUSBR_MONITORING = 1;
 
 function courtCapacityError(error: PublicCourtError) {
   const daily = error.code === 'DAILY_LIMIT';
@@ -255,7 +263,7 @@ export class RealCourtDataProvider implements CourtDataProvider {
    * `MONITORING`: coleta automática. Para quando o dia já consumiu a parte da cota não reservada à
    * busca manual (`LOOKUP_RESERVE_SHARE`), para o monitoramento não deixar a busca da pessoa sem cota.
    */
-  private async jusbr<T>(task: () => Promise<T>, kind: 'LOOKUP' | 'MONITORING' = 'LOOKUP'): Promise<T> {
+  private async jusbr<T>(task: () => Promise<T>, kind: 'LOOKUP' | 'MONITORING' = 'LOOKUP', digits = ''): Promise<T> {
     const tenantId = Ctx.tenantId();
     const cfg = await getJusbrConfig();
     if (!cfg.enabled || !cfg.account)
@@ -281,11 +289,21 @@ export class RealCourtDataProvider implements CourtDataProvider {
         (cfg.dailyQuotaOffice > 0 && office >= cap(cfg.dailyQuotaOffice))
       )
         throw Errors.rule('JUSBR_QUOTA', 'Limite diário de consultas judiciais atingido.', { retryAt: nextDayStart().toISOString() });
+      // Teto por processo na coleta automática: um número que falha sempre não esgota sozinho a cota
+      // do escritório e atrasa a carteira inteira (03/12/2026: 46 sigilosos do Projudi gastavam as 140).
+      // `digits` vem só na 1ª página da coleta; o processo espera o dia seguinte (adiamento, não falha).
+      if (kind === 'MONITORING' && digits) {
+        const own = await tx.publicCollectionUse.count({
+          where: { source: 'JUSBR', tenantId, numberDigits: digits, reused: false, createdAt: { gte: day } },
+        });
+        if (own >= PROCESS_DAILY_JUSBR_MONITORING)
+          throw Errors.rule('PROCESS_DAILY_LIMIT', 'Consulta diária deste processo já realizada.', { retryAt: nextDayStart().toISOString() });
+      }
       return tx.publicCollectionUse.create({
         data: {
           source: 'JUSBR',
           tenantId,
-          numberDigits: '',
+          numberDigits: digits,
           collectionId: 'request',
           kind,
           collectedAt: new Date(),
@@ -337,7 +355,7 @@ export class RealCourtDataProvider implements CourtDataProvider {
     await assertActive?.();
     const candidate = this.resolveCourt(digits, courtCode);
     let eventId: string | null = null;
-    if (candidate && (await getPublicCourtConfig(candidate)).enabled) {
+    if (candidate && (await courtReads(candidate))) {
       const r = await queryPublicCourt(digits, { kind: 'LOOKUP', tenantId: Ctx.tenantId(), court: candidate });
       eventId = r.eventId;
       if (r.ok) return this.mapPublic(r.process, r.collectedAt);
@@ -399,41 +417,6 @@ export class RealCourtDataProvider implements CourtDataProvider {
     };
     return merged;
   }
-  /** DataJud é residual: só preenche classe, assunto, vara e distribuição ainda vazios, sem partes nem andamentos. */
-  private async datajudResidual(items: CourtLawsuit[], priority: Priority = 'HIGH') {
-    const pending = items.filter((p) => !p.actionType || !p.subject || !p.distributedAt || !p.courtBranch);
-    if (!pending.length) return;
-    const datajud = await getIntegration('DATAJUD');
-    if (!datajud.enabled || !datajud.secrets.apiKey) return;
-    // Complemento opcional: a falha do DataJud não descarta os processos achados nas demais fontes.
-    const records = await datajudByNumbers([...new Set(pending.map((p) => p.cnjNumber))], {
-      priority,
-      coverOnly: true,
-    }).catch(() => new Map<string, DatajudProcess[]>());
-    for (const p of pending) {
-      const values = records.get(p.cnjNumber) ?? [];
-      const onlyDjen = p.provenance?.source === 'DJEN' && !p.provenance.enrichment?.length;
-      const data = (onlyDjen ? null : values.find((value) => instance(value.degree) === p.instance)) ?? values[0];
-      if (!data) continue;
-      const fields = [
-        ...(!p.actionType && data.classe?.name ? ['actionType'] : []),
-        ...(!p.subject && data.subjects.length ? ['subject'] : []),
-        ...(!p.courtBranch && data.organ?.name ? ['courtBranch'] : []),
-        ...(!p.distributedAt && data.filedAt ? ['distributedAt'] : []),
-      ];
-      p.actionType ||= data.classe?.name ?? '';
-      p.subject ||= data.subjects.map((s) => s.name).join('; ');
-      p.courtBranch ||= data.organ?.name ?? '';
-      p.distributedAt ||= data.filedAt?.slice(0, 10) ?? '';
-      // A Comunica não informa o grau; sem outra fonte, o do DataJud é o melhor indício.
-      if (onlyDjen) p.instance = instance(data.degree);
-      if (fields.length && p.provenance)
-        p.provenance.enrichment = [
-          ...(p.provenance.enrichment ?? []),
-          { source: 'DATAJUD', provisional: true, fields },
-        ];
-    }
-  }
   async searchByCnj(
     cnj: string,
     courtCode?: string | null,
@@ -466,7 +449,7 @@ export class RealCourtDataProvider implements CourtDataProvider {
     if (options?.selectedSource || modality?.source === 'COURT') {
       // Fonte escolhida pela pessoa: só ela é consultada.
       const candidate = this.resolveCourt(digits, modality?.court ?? courtCode);
-      if (candidate && (await getPublicCourtConfig(candidate)).enabled) {
+      if (candidate && (await courtReads(candidate))) {
         const r = await queryPublicCourt(digits, {
           kind: 'LOOKUP',
           tenantId: Ctx.tenantId(),
@@ -478,10 +461,10 @@ export class RealCourtDataProvider implements CourtDataProvider {
         if (r.error.code === 'NOT_FOUND') return null;
         throw Errors.rule('SEARCH_SOURCE_UNAVAILABLE', r.error.message, { code: r.error.code });
       }
-      throw Errors.rule('SEARCH_NOT_CONFIGURED', 'O conector escolhido está desativado.');
+      throw Errors.rule('SEARCH_NOT_CONFIGURED', 'O conector escolhido está desativado ou o tribunal é consultado só pelo JUS.BR.');
     }
     // Busca automática, como a busca em lote: primeiro todas as publicações da Comunica CNJ (DJEN); depois o
-    // conector do tribunal ou o JUS.BR completam o que faltar; por último, o DataJud preenche lacunas da capa.
+    // conector do tribunal ou o JUS.BR completam o que faltar.
     const background = !!options?.idempotencyKey;
     const djenEnabled = (await getIntegration('DJEN')).enabled;
     let djen: CourtLawsuit | null = null;
@@ -506,8 +489,6 @@ export class RealCourtDataProvider implements CourtDataProvider {
       if (failure) throw failure;
       return null;
     }
-    await options?.assertActive?.();
-    await this.datajudResidual([found], background ? 'LOW' : 'HIGH');
     return found;
   }
   /**
@@ -520,7 +501,6 @@ export class RealCourtDataProvider implements CourtDataProvider {
    * 2. Complemento dos que seguem sem dois polos, nesta ordem (acertos nas amostras): JUS.BR por número
    *    (24 de 36), todas as publicações do processo no DJEN (10 de 36) e, por último, o conector do
    *    tribunal (4 de 36, o mais lento). Cada fonte esgotada (cota, suspensão, pausa) sai do restante.
-   * 3. DataJud só para as capas que ficaram incompletas, com teto e se ainda houver tempo.
    * Prazos (`OAB_*_BUDGET_MS`) garantem que a busca termine com o que achou. Processos sem andamento
    * (JUS.BR ou tribunal) nem publicação há mais de dois anos saem marcados (`stale`), fora da
    * importação automática.
@@ -726,19 +706,11 @@ export class RealCourtDataProvider implements CourtDataProvider {
       }
     }
 
-    // ---------- 3. Fim: todos com dois polos; DataJud só nas capas incompletas ----------
+    // ---------- 3. Fim: todos com dois polos ----------
     const registrable = [...new Set([...jusbr.keys(), ...djen.keys(), ...extra.keys()])]
       .map((digits) => view(digits))
       .filter((lawsuit): lawsuit is CourtLawsuit => !!lawsuit && hasRegistrablePoles(lawsuit.parties));
     await publish(registrable.map((lawsuit) => lawsuit.cnjNumber));
-    await options?.assertActive?.();
-    // Só com o complemento concluído antes do prazo sobra tempo (o DataJud leva até ~3 min com o teto).
-    if (Date.now() < complementDeadline) {
-      const pendingCover = registrable
-        .filter((p) => !p.actionType || !p.subject || !p.distributedAt || !p.courtBranch)
-        .slice(0, DATAJUD_RESIDUAL_LIMIT);
-      await this.datajudResidual(pendingCover);
-    }
     this.log.log({
       area: 'search/oab',
       rerun,
@@ -782,7 +754,7 @@ export class RealCourtDataProvider implements CourtDataProvider {
   private async courtLookup(digits: string, courtCode?: string | null, assertActive?: () => Promise<void>): Promise<CourtLawsuit | null> {
     await assertActive?.();
     const candidate = this.resolveCourt(digits, courtCode);
-    if (!candidate || !(await getPublicCourtConfig(candidate)).enabled) return null;
+    if (!candidate || !(await courtReads(candidate))) return null;
     const r = await queryPublicCourt(digits, { kind: 'LOOKUP', tenantId: Ctx.tenantId(), court: candidate });
     return r.ok ? this.mapPublic(r.process, r.collectedAt) : null;
   }
@@ -801,7 +773,7 @@ export class RealCourtDataProvider implements CourtDataProvider {
       modality?.source === 'JUSBR' || modality?.source === 'STF'
         ? null
         : this.resolveCourt(digits, modality?.court ?? courtCode);
-    if (candidate && (await getPublicCourtConfig(candidate)).enabled) {
+    if (candidate && (await courtReads(candidate))) {
       const signal = await this.prisma.admin.processChangeSignal.findFirst({
         where: { numberDigits: digits, ...(since ? { createdAt: { gt: since } } : {}) },
         orderBy: { createdAt: 'desc' },
@@ -826,11 +798,14 @@ export class RealCourtDataProvider implements CourtDataProvider {
         return snapshot.movements!;
       }
       if (options?.automatic && COURT_CAPACITY_CODES.has(r.error.code)) throw courtCapacityError(r.error);
+      // Segredo de justiça: a consulta pública do JUS.BR também não mostra; não gasta a cota à toa.
+      if (options?.automatic && r.error.code === 'NOT_FOUND' && r.error.message === PUBLIC_SEALED_MESSAGE)
+        throw Errors.rule('SEARCH_SEALED', PUBLIC_SEALED_MESSAGE);
       if (options?.selectedSource || modality?.source === 'COURT')
         throw Errors.rule('SEARCH_SOURCE_UNAVAILABLE', r.error.message, { code: r.error.code });
     }
     if (options?.selectedSource || modality?.source === 'COURT')
-      throw Errors.rule('SEARCH_NOT_CONFIGURED', 'O conector escolhido está desativado.');
+      throw Errors.rule('SEARCH_NOT_CONFIGURED', 'O conector escolhido está desativado ou o tribunal é consultado só pelo JUS.BR.');
     const out: CourtMovement[] = [];
     let cursor: string | null = null;
     const seen = new Set<string>();
@@ -845,9 +820,10 @@ export class RealCourtDataProvider implements CourtDataProvider {
       return degrees.get(key)!;
     };
     for (let page = 0; page < 200; page++) {
-      const r = await this.jusbr(
+      const r: Awaited<ReturnType<typeof fetchMovementPage>> = await this.jusbr(
         () => fetchMovementPage(digits, cursor, { publicOnly: true }),
         options?.automatic ? 'MONITORING' : 'LOOKUP',
+        cursor ? '' : digits,
       );
       if (r.capa) options?.onSnapshot?.(this.mapJusbr(r.capa));
       out.push(

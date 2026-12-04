@@ -228,7 +228,7 @@ class MailService
             if ($contentMissing) {
                 throw new RuntimeException('Conteúdo do e-mail indisponível para recuperação.');
             }
-            $suppressed = $owned && ! in_array((string) ($row->template ?? ''), Suppressions::BYPASS_TEMPLATES, true) ? Suppressions::activeFor((string) $msg['to']) : null;
+            $suppressed = $owned ? Suppressions::blocking((string) $msg['to'], (string) ($row->template ?? '')) : null;
             if ($suppressed) {
                 $update(['status' => 'CANCELED', 'error' => 'Endereço bloqueado ('.self::suppressionLabel($suppressed->reason).'): '.mb_substr((string) $suppressed->detail, 0, 300)]);
 

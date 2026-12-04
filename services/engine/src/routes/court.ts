@@ -4,6 +4,7 @@ import {
   searchApiAccountUpdateSchema,
   searchApiCaptchaUpdateSchema,
   searchApiCourtUpdateSchema,
+  searchApiTrtUpdateSchema,
   searchApiPeriodSchema,
   searchApiQuerySchema,
   searchApiSourceSchema,
@@ -183,6 +184,10 @@ const grade = z.enum(['G1', 'G2', 'TR', 'SUP']).optional();
 const adminMethods: Record<string, (args: unknown[]) => unknown> = {
   availability: () => courtRuntime().searchApi.availability(),
   overview: ([p]) => courtRuntime().searchApi.overview(period.parse(p)),
+  board: ([p]) => courtRuntime().searchApi.board(period.parse(p)),
+  egress: () => courtRuntime().searchApi.egress(),
+  publicStatus: () => courtRuntime().searchApi.publicStatus(),
+  publicCoverage: () => courtRuntime().searchApi.publicCoverage(),
   detail: ([s, p]) => courtRuntime().searchApi.detail(slug.parse(s), period.parse(p)),
   events: ([s, p, l]) => courtRuntime().searchApi.events(slug.parse(s), page.parse(p), limit.parse(l)),
   credentials: () => courtRuntime().searchApi.credentials(),
@@ -193,6 +198,8 @@ const adminMethods: Record<string, (args: unknown[]) => unknown> = {
   testCaptcha: () => courtRuntime().searchApi.testCaptcha(),
   clearCaptcha: () => courtRuntime().searchApi.clearCaptcha(),
   saveCourt: ([s, input]) => courtRuntime().searchApi.saveCourt(slug.parse(s), searchApiCourtUpdateSchema.strict().parse(input)),
+  trts: ([p]) => courtRuntime().searchApi.trts(period.parse(p)),
+  saveTrts: ([input]) => courtRuntime().searchApi.saveTrts(searchApiTrtUpdateSchema.strict().parse(input)),
   testCourt: ([s, g]) => courtRuntime().searchApi.testCourt(slug.parse(s), grade.parse(g ?? undefined)),
   account: ([s, operation, input]) => {
     const op = z.enum(['save', 'delete', 'test']).parse(operation);

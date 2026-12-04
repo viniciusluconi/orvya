@@ -24,6 +24,7 @@ final class SuperadminUtil
         'export.request' => 'Exportação solicitada', 'export.done' => 'Exportação concluída', 'export.download' => 'Exportação baixada',
         'user.update' => 'Usuário editado', 'user.deactivate' => 'Usuário desativado', 'user.reactivate' => 'Usuário reativado', 'user.unlock' => 'Usuário desbloqueado',
         'user.sessions.revoke' => 'Sessões do usuário revogadas', 'user.password_reset.send' => 'Redefinição de senha enviada', 'user.password_reset.link' => 'Link de redefinição gerado',
+        'user.devices.test' => 'Notificação de teste enviada aos aparelhos', 'user.device.remove' => 'Aparelho removido do push',
         'superadmin.grant' => 'Papel de plataforma concedido', 'superadmin.update' => 'Papel de plataforma alterado', 'superadmin.revoke' => 'Papel de plataforma removido',
         'plan.create' => 'Plano criado', 'plan.update' => 'Plano editado', 'plan.delete' => 'Plano excluído', 'plan.archive' => 'Plano arquivado', 'plan.reorder' => 'Planos reordenados',
         'subscription.checkout' => 'Assinatura contratada', 'subscription.plan.change' => 'Plano alterado', 'subscription.cancel' => 'Assinatura cancelada', 'subscription.cancel.undo' => 'Cancelamento desfeito',

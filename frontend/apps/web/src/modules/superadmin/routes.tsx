@@ -12,6 +12,7 @@ const P = {
   OfficeDetail: lazy(() => import('./pages/accounts/OfficeDetailPage')),
   UserDetail: lazy(() => import('./pages/UserDetailPage')),
   Support: lazy(() => import('./pages/support/SupportPage')),
+  SupportReports: lazy(() => import('./pages/support/ReportsPage')),
   Mail: lazy(() => import('./pages/mail/MailPage')),
   Plans: lazy(() => import('./pages/plans/PlansPage')),
   Billing: lazy(() => import('./pages/billing/BillingPage')),
@@ -27,11 +28,14 @@ const NotFound = lazy(() => import('@/pages/NotFoundPage'));
 const Search = {
   Layout: lazy(() => import('./searchApi/Layout')),
   Overview: lazy(() => import('./searchApi/OverviewPage')),
+  Board: lazy(() => import('./searchApi/BoardPage')),
   Court: lazy(() => import('./searchApi/CourtPage')),
   Source: lazy(() => import('./searchApi/SourcePage')),
   Captcha: lazy(() => import('./searchApi/CaptchaPage')),
   Credentials: lazy(() => import('./searchApi/CredentialsPage')),
   Coverage: lazy(() => import('./searchApi/CoveragePage')),
+  Egress: lazy(() => import('./searchApi/EgressPage')),
+  Trts: lazy(() => import('./searchApi/TrtPage')),
 };
 const Indices = lazy(() => import('./pages/integrations/IndicesIntegrationPage'));
 
@@ -49,8 +53,8 @@ function Redirect({ to }: { to: string | ((params: Record<string, string | undef
 }
 
 const OFFICE_TABS: Record<string, OfficeTab> = { overview: 'overview', users: 'members', billing: 'billing', limits: 'plan', integrations: 'integrations', audit: 'activity', exports: 'exports' };
-const USER_TABS: Record<string, UserTab> = { tenants: 'tenants', sessions: 'sessions', audit: 'audit' };
-const SEARCH_SOURCES = new Set(['jusbr', 'datajud', 'djen', 'lista-diaria', '2captcha', 'credenciais', 'cobertura', 'tribunais']);
+const USER_TABS: Record<string, UserTab> = { tenants: 'tenants', sessions: 'sessions', devices: 'devices', audit: 'audit' };
+const SEARCH_SOURCES = new Set(['estaduais', 'federais', 'superiores', 'jusbr', 'trts', 'djen', 'lista-diaria', '2captcha', 'credenciais', 'cobertura', 'saidas', 'tribunais']);
 
 export const routes: RouteObject[] = [
   { index: true, element: <P.Dashboard /> },
@@ -64,6 +68,7 @@ export const routes: RouteObject[] = [
   { path: 'support', element: <P.Support /> },
   { path: 'mail', element: <P.Mail /> },
   { path: 'support/whatsapp', element: <P.IntegrationDetail section="whatsapp" /> },
+  { path: 'support/reports', element: <P.SupportReports /> },
   { path: 'plans', element: <P.Plans /> },
   { path: 'billing', element: <P.Billing /> },
   { path: 'billing/invoices/:id', element: <P.InvoiceDetail /> },
@@ -73,13 +78,18 @@ export const routes: RouteObject[] = [
   { path: 'reviews', element: <Navigate to={repositoryPath()} replace /> },
   { path: 'integrations', element: <P.Integrations /> },
   { path: 'integrations/courts', element: <Search.Layout />, children: [
-    { index: true, element: <Search.Overview /> },
-    { path: 'tribunais', element: <Search.Overview /> },
+    { index: true, element: <Search.Board /> },
+    { path: 'estaduais', element: <Search.Overview segment="STATE" /> },
+    { path: 'federais', element: <Search.Overview segment="FEDERAL" /> },
+    { path: 'superiores', element: <Search.Overview segment="SUPERIOR" /> },
+    { path: 'tribunais', element: <Navigate to={`${integrationPath('courts')}/estaduais`} replace /> },
     { path: 'tribunais/:slug', element: <Search.Court /> },
-    ...['jusbr', 'datajud', 'djen', 'lista-diaria'].map((path) => ({ path, element: <Search.Source /> })),
+    ...['jusbr', 'djen', 'lista-diaria'].map((path) => ({ path, element: <Search.Source /> })),
+    { path: 'trts', element: <Search.Trts /> },
     { path: '2captcha', element: <Search.Captcha /> },
     { path: 'credenciais', element: <Search.Credentials /> },
     { path: 'cobertura', element: <Search.Coverage /> },
+    { path: 'saidas', element: <Search.Egress /> },
   ] },
   { path: 'integrations/indices', element: <Indices /> },
   { path: 'integrations/whatsapp', element: <Redirect to={whatsappPath()} /> },

@@ -24,7 +24,7 @@ class SearchApiModule extends ServiceProvider
         foreach (self::CRONS as $name => $pattern) {
             $jobs->cron($name, $pattern, static fn () => app(SearchApiJobs::class)->run($name), JobsService::LONG);
         }
-        $jobs->cron('searchApi.datajud.enrich', '0 */8 * * *', [SearchApiJobs::class, 'enrichDatajud'], JobsService::LONG);
+        $jobs->cron('searchApi.quota.reconcile', '0 */8 * * *', [SearchApiJobs::class, 'reconcileMonitoringQuotas'], JobsService::LONG);
         // A captura grava, por pesquisa, a situação da última rodada (falha visível em Configurar publicações).
         $jobs->cron('searchApi.publications', '0 */2 * * *', [SearchApiJobs::class, 'capturePublications'], JobsService::LONG);
         // Aviso por e-mail aos Super Admins quando o JUS.BR fica suspenso (só lê o banco; fila principal).

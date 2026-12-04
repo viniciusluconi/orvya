@@ -74,7 +74,7 @@ class MonitorsService
 
     private const PENDING = Schemas::LAWSUIT_MONITOR_PENDING_STATUSES;
 
-    private const MOVEMENTS_RETRY_LATER = ['SEARCH_SOURCE_UNAVAILABLE', 'RATE_LIMITED', 'UPSTREAM_ERROR', 'SEARCH_NOT_CONFIGURED', 'JUSBR_QUOTA', 'COURT_CAPACITY'];
+    private const MOVEMENTS_RETRY_LATER = ['SEARCH_SOURCE_UNAVAILABLE', 'RATE_LIMITED', 'UPSTREAM_ERROR', 'SEARCH_NOT_CONFIGURED', 'JUSBR_QUOTA', 'COURT_CAPACITY', 'SEARCH_SEALED', 'PROCESS_DAILY_LIMIT'];
 
     public function __construct(
         private AuditService $audit,
@@ -1518,7 +1518,11 @@ class MonitorsService
                         return;
                     }
                     $this->limits->monitoringQuota($tenant->id);
+                    // Fila justa: quem vem falhando (erro que não é adiamento, ou ativo há mais de um dia sem nunca
+                    // concluir) entra depois dos saudáveis, para não gastar primeiro a cota do dia da carteira.
+                    $deferrals = implode(',', array_map(static fn ($m) => Database::getPdo()->quote($m), MonitoringSchedule::MONITORING_DEFERRAL_MESSAGES));
                     $rows = ProcessMonitoring::query()->where('requested', true)->where('suspended', false)->where('nextAttemptAt', '<=', Carbon::now())
+                        ->orderByRaw("CASE WHEN (\"lastError\" IS NOT NULL AND \"lastError\" NOT IN ($deferrals)) OR (\"lastCompleteAt\" IS NULL AND \"enabledAt\" < now() - interval '1 day') THEN 1 ELSE 0 END")
                         ->orderBy('nextAttemptAt')->orderBy('id')->limit(100)->pluck('id')->all();
                     $batches[] = ['tenantId' => $tenant->id, 'ids' => $rows];
                 });
@@ -1730,9 +1734,19 @@ class MonitorsService
                 }
             }
         } catch (Throwable $error) {
+            // Segredo de justiça: nenhuma consulta pública mostra o processo. Desliga a busca automática em
+            // vez de repetir para sempre (gastava a cota do JUS.BR e atrasava a carteira inteira).
+            if ($error instanceof AppError && $error->errorCode === 'SEARCH_SEALED') {
+                $this->disableSealedMonitoring($row->id, $tenantId);
+
+                return ['monitors' => 1, 'movementsAdded' => 0, 'outcome' => 'SEALED_DISABLED'];
+            }
             $sourceCode = $error instanceof AppError && is_string($error->details['code'] ?? null) ? '/'.$error->details['code'] : '';
             $retryAt = MonitoringSchedule::monitoringRetryAt($error);
             $deferred = MonitoringSchedule::isMonitoringDeferral($error);
+            if (! $deferred) {
+                $retryAt = MonitoringSchedule::failureStreakRetryAt($retryAt, $row->lastError, $row->lastCompleteAt, $row->enabledAt);
+            }
             Log::warning("Coleta {$row->id} do escritório $tenantId ".($deferred ? 'adiada' : 'falhou').' ('.($error instanceof AppError ? $error->errorCode : 'INTERNAL')."$sourceCode); nova tentativa em ".$retryAt->toISOString().'.');
             Db::tx(function () use ($row, $tenantId, $generation, $error, $retryAt, $startedAt, $deferred) {
                 $this->advisoryLock($tenantId.':monitoring-quota');
@@ -1754,6 +1768,50 @@ class MonitorsService
         }
 
         return ['monitors' => 1, 'movementsAdded' => $movementsAdded, 'outcome' => $outcome];
+    }
+
+    /**
+     * Desliga o monitoramento dos processos (e instâncias) ligados a esta coleta, como o "desvincular" do
+     * processo, marca o segredo de justiça e avisa o responsável. Quem tiver acesso religa no processo.
+     */
+    private function disableSealedMonitoring(string $monitoringId, string $tenantId): void
+    {
+        $matters = [];
+        Db::tx(function () use ($monitoringId, $tenantId, &$matters) {
+            $targets = MonitoringTarget::query()->where('tenantId', $tenantId)->where('monitoringId', $monitoringId)->get(['matterId', 'instanceId']);
+            foreach ($targets as $target) {
+                $this->limits->deactivateMonitoring($target->matterId, $target->instanceId);
+                if ($target->instanceId) {
+                    MatterInstance::query()->where('tenantId', $tenantId)->where('id', $target->instanceId)->update(['isMonitored' => false]);
+
+                    continue;
+                }
+                Matter::query()->where('id', $target->matterId)->where('tenantId', $tenantId)
+                    ->update(['isMonitored' => false, 'monitorStatus' => null, 'judicialSecrecy' => true, 'version' => Database::raw('"version" + 1')]);
+                $matters[$target->matterId] = true;
+            }
+            $this->limits->reconcileMonitoring($tenantId);
+            $this->audit->log(['action' => 'monitoring.sealed_disabled', 'entity' => 'ProcessMonitoring', 'entityId' => $monitoringId, 'after' => ['matterIds' => array_keys($matters)]], 'pgsql');
+        });
+        Log::info("Coleta $monitoringId do escritório $tenantId desligada: processo em segredo de justiça.");
+        foreach (array_keys($matters) as $matterId) {
+            $matter = Matter::query()->where('id', $matterId)->where('tenantId', $tenantId)->first(['id', 'title', 'cnjNumber', 'responsibleId', 'createdById']);
+            $userId = $matter?->responsibleId ?: $matter?->createdById;
+            if (! $matter || ! $userId) {
+                continue;
+            }
+            try {
+                $this->alerts->notify($userId, [
+                    'tenantId' => $tenantId,
+                    'category' => 'LAWSUIT',
+                    'title' => 'Monitoramento desligado: processo em segredo de justiça',
+                    'body' => trim(($matter->title ?: '').' '.($matter->cnjNumber ? "({$matter->cnjNumber})" : '')).'. As consultas públicas não mostram processos em segredo de justiça, então a busca automática foi desligada.',
+                    'link' => "/app/matters/{$matter->id}",
+                ]);
+            } catch (Throwable) {
+                // o aviso é opcional; o desligamento já foi gravado
+            }
+        }
     }
 
     private function movementNotice(string $tenantId, array $notice): array

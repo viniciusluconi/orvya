@@ -39,11 +39,11 @@ class SupportNotifier
         return array_values(array_map(static fn (User $u) => (string) $u->id, self::team()));
     }
 
-    /** @return list<User> ativos, com a área Clientes e a permissão de responder */
-    private static function team(): array
+    /** @return list<User> ativos, com a área Clientes e a permissão de responder (também os que podem ser @mencionados nas notas) */
+    public static function team(): array
     {
         $primary = InstallationState::admin()->where('id', 1)->value('firstSuperAdminId');
-        $users = User::admin()->whereIn('platformRole', ['SUPER_ADMIN', 'SUPPORT'])->where('isActive', true)->get(['id', 'email', 'platformRole', 'platformAreas']);
+        $users = User::admin()->whereIn('platformRole', ['SUPER_ADMIN', 'SUPPORT'])->where('isActive', true)->orderBy('name')->get(['id', 'name', 'email', 'platformRole', 'platformAreas']);
         $out = [];
         foreach ($users as $u) {
             $access = ['platformAreas' => (array) ($u->platformAreas ?? []), 'isPrimarySuperAdmin' => $primary === $u->id];

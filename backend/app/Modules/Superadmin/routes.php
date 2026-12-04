@@ -54,6 +54,10 @@ Route::prefix('superadmin')->group(function () {
     Route::post('users/{id}/password-reset', [U::class, 'reset']);
     Route::post('users/{id}/sessions/revoke', [U::class, 'revoke']);
     Route::post('users/{id}/unlock', [U::class, 'unlock']);
+    // Diagnóstico dos aparelhos (push do app do iPhone e do Android) na ficha do usuário.
+    Route::get('users/{id}/devices', [U::class, 'devices']);
+    Route::post('users/{id}/devices/test', [U::class, 'testDevices']);
+    Route::delete('users/{id}/devices/{deviceId}', [U::class, 'removeDevice']);
     Route::get('admins', [U::class, 'admins']);
     Route::get('admins/lookup', [U::class, 'lookup']);
     Route::post('admins', [U::class, 'grant']);
