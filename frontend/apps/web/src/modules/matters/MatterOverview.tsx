@@ -231,7 +231,7 @@ export function MatterOverview({
         <div className="min-w-0 space-y-5">
           {wide && upcoming}
           <MatterAccessCard matter={m} onEdit={onEdit} />
-          <MatterCaptainCard matterId={m.id} secret={!!m.judicialSecrecy} />
+          <MatterCaptainCard matterId={m.id} title={m.title} secret={!!m.judicialSecrecy} />
           <MatterRelationships data={data} onAdd={onAdd} />
           <MatterConsultations matterId={m.id} onAdd={() => onAdd('CONSULTATION')} />
         </div>

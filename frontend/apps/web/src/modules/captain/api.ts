@@ -71,22 +71,13 @@ export interface CaptainTaskResponse<T> {
   model: string;
 }
 
-export interface CopilotProposal {
-  type: 'DEADLINE';
-  title: string;
-  dueDate: string;
-  matterId: string | null;
-  matterTitle: string | null;
-  description: string | null;
-}
-
 export const PROVIDER_LABEL: Record<CaptainProvider, string> = { CAPTAIN: 'Captain', CHATGPT: 'ChatGPT', CLAUDE: 'Claude' };
 
 export const LEVEL_LABEL = { ALTA: 'Alta', MEDIA: 'Média', BAIXA: 'Baixa' } as const;
 
 export const STATUS_KEY = ['captain', 'status'] as const;
 
-/** Situação do Captain para quem está no app (botões, gaveta do Copilot). */
+/** Situação do Captain para quem está no app (botões e o chat do Captain). */
 export function useCaptainStatus(enabled = true) {
   return useQuery({
     queryKey: STATUS_KEY,

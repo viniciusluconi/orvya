@@ -50,7 +50,7 @@ Route::prefix('superadmin/captain/offices')->group(function () {
     Route::post('{tenantId}/invoice', [OA::class, 'invoice']);
 });
 
-// Captain no app do escritório: situação, conta de IA (administradores), tarefas e "Perguntar ao Captain".
+// Captain no app do escritório: situação, conta de IA (administradores), tarefas, Copilot e o chat.
 Route::prefix('captain')->group(function () {
     Route::get('status', [O::class, 'status']);
     Route::get('account', [O::class, 'view']);
@@ -65,4 +65,12 @@ Route::prefix('captain')->group(function () {
     Route::post('tasks/publications/{id}', [O::class, 'publication']);
     Route::post('tasks/matters/{id}', [O::class, 'matter']);
     Route::post('copilot', [O::class, 'ask']);
+    // Chat do Captain (página "Perguntar ao Captain"): conversas da pessoa, @ e a resposta em tempo real.
+    Route::get('chat/config', [O::class, 'chatConfig']);
+    Route::get('chat/mentions', [O::class, 'mentions']);
+    Route::post('chat/messages', [O::class, 'sendChat']);
+    Route::get('chats', [O::class, 'chats']);
+    Route::get('chats/{id}', [O::class, 'chat']);
+    Route::patch('chats/{id}', [O::class, 'updateChat']);
+    Route::delete('chats/{id}', [O::class, 'removeChat']);
 });

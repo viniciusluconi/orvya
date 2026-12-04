@@ -38,6 +38,7 @@ import { routes as portal } from '@/modules/portal/routes';
 
 import { routes as calculations } from '@/modules/calculations/routes';
 import { routes as reports } from '@/modules/reports/routes';
+import { routes as captain } from '@/modules/captain/chat/routes';
 
 const LoginPage = lazy(() => import('@/pages/access/LoginPage'));
 const SignOutPage = lazy(() => import('@/pages/SignOutPage'));
@@ -162,7 +163,7 @@ const appRoutes: RouteObject[] = [
   { element: <PlanModule name="calculations" />, children: calculations },
   { element: <PlanModule name="reports" />, children: reports },
   { element: <PlanModule name="lawsuitSearch" />, children: lawsuitSearch },
-  ...workspace, ...calendar, ...contacts, ...consultations, ...matters, ...financial, ...charges, ...billing, ...documents, ...dashboards, ...alerts, ...support, ...admin, ...profile, ...plan, ...search, ...integrations, ...odsign,
+  ...workspace, ...calendar, ...contacts, ...consultations, ...matters, ...financial, ...charges, ...billing, ...documents, ...dashboards, ...alerts, ...support, ...admin, ...profile, ...plan, ...search, ...integrations, ...odsign, ...captain,
   { path: '*', element: <NotFoundPage /> },
 ];
 

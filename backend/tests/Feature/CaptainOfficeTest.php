@@ -18,8 +18,12 @@ use App\Modules\Captain\Office\OfficeLlmClient;
 use App\Modules\Captain\Office\OfficeLlmException;
 use App\Modules\Captain\Office\OfficePolicy;
 use App\Modules\Subscription\BillingUtil as B;
+use GuzzleHttp\Psr7\Response as PsrResponse;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
+use Psr\Http\Client\ClientInterface;
+use Psr\Http\Message\RequestInterface;
+use Psr\Http\Message\ResponseInterface;
 use Tests\TestCase;
 
 require_once __DIR__.'/PlanosFixtures.php';
@@ -236,18 +240,18 @@ class CaptainOfficeTest extends TestCase
         $t['client']->post("/captain/tasks/matters/{$m->id}", [])->assertStatus(502);
     }
 
-    public function test_copilot_le_com_as_permissoes_de_quem_pergunta_e_so_propoe_o_prazo(): void
+    public function test_copilot_le_com_as_permissoes_de_quem_pergunta_e_so_propoe_a_atividade(): void
     {
         $this->enable();
         $t = $this->createTenantWithOwner();
         $open = Matter::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'LAWSUIT', 'title' => 'Revisional Silva', 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]);
         Matter::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'LAWSUIT', 'title' => 'Revisional sigilosa', 'judicialSecrecy' => true, 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]);
-        $this->llm->script = [['tools' => [['buscar_processos', ['termo' => 'Revisional']], ['propor_prazo', ['titulo' => 'Réplica', 'data' => '2026-12-20', 'processoId' => $open->id]], ['ver_processo', ['id' => $open->id]]], 'text' => 'Encontrei o processo e propus o prazo.']];
+        $this->llm->script = [['tools' => [['buscar_processos', ['termo' => 'Revisional']], ['propor_atividade', ['tipo' => 'DEADLINE', 'titulo' => 'Réplica', 'data' => '2026-12-20', 'processoId' => $open->id]], ['ver_processo', ['id' => $open->id]]], 'text' => 'Encontrei o processo e propus o prazo.']];
         $r = $t['client']->post('/captain/copilot', ['message' => 'Crie o prazo da réplica na revisional', 'history' => [['role' => 'assistant', 'content' => 'Olá!']]])->assertOk();
         $this->assertSame('Encontrei o processo e propus o prazo.', $r->json('text'));
         $found = $this->llm->toolResults[0]['result'];
         $this->assertSame(['Revisional Silva'], array_column($found, 'titulo'));
-        $this->assertSame([['type' => 'DEADLINE', 'title' => 'Réplica', 'dueDate' => '2026-12-20', 'matterId' => $open->id, 'matterTitle' => 'Revisional Silva', 'description' => null]], $r->json('proposals'));
+        $this->assertSame([['type' => 'DEADLINE', 'title' => 'Réplica', 'date' => '2026-12-20', 'time' => null, 'matterId' => $open->id, 'matterTitle' => 'Revisional Silva', 'description' => null]], $r->json('proposals'));
         $this->assertContains('Título: Revisional Silva', $this->llm->toolResults[2]['result']['cadastro']);
         $this->assertSame(0, Activity::admin()->where('tenantId', $t['tenant']->id)->where('title', 'Réplica')->count());
         $tools = $this->llm->calls[0]['tools'];
@@ -357,5 +361,103 @@ class CaptainOfficeTest extends TestCase
         } catch (OfficeLlmException $e) {
             $this->assertSame('AUTH', $e->kind);
         }
+    }
+
+    public function test_cliente_do_claude_por_streaming_conduz_as_ferramentas_e_para_quando_pedem(): void
+    {
+        $sse = static fn (array $events) => implode('', array_map(static fn (array $e) => 'event: '.$e['type']."\ndata: ".json_encode($e)."\n\n", $events));
+        $start = static fn (int $in) => ['type' => 'message_start', 'message' => ['id' => 'msg_'.$in, 'type' => 'message', 'role' => 'assistant', 'model' => 'claude-opus-5-5', 'content' => [], 'stop_reason' => null, 'stop_sequence' => null, 'usage' => ['input_tokens' => $in, 'output_tokens' => 1]]];
+        $text = static fn (int $i, array $chunks) => [
+            ['type' => 'content_block_start', 'index' => $i, 'content_block' => ['type' => 'text', 'text' => '']],
+            ...array_map(static fn (string $c) => ['type' => 'content_block_delta', 'index' => $i, 'delta' => ['type' => 'text_delta', 'text' => $c]], $chunks),
+            ['type' => 'content_block_stop', 'index' => $i],
+        ];
+        $end = static fn (string $reason, int $out) => [['type' => 'message_delta', 'delta' => ['stop_reason' => $reason, 'stop_sequence' => null], 'usage' => ['output_tokens' => $out]], ['type' => 'message_stop']];
+        $bodies = [
+            $sse([$start(10), ...$text(0, ['Vou ', 'buscar.']),
+                ['type' => 'content_block_start', 'index' => 1, 'content_block' => ['type' => 'tool_use', 'id' => 'tu_1', 'name' => 'buscar', 'input' => (object) []]],
+                ['type' => 'content_block_delta', 'index' => 1, 'delta' => ['type' => 'input_json_delta', 'partial_json' => '{"termo":"Silva"}']],
+                ['type' => 'content_block_stop', 'index' => 1], ...$end('tool_use', 20)]),
+            $sse([$start(30), ...$text(0, ['Achei ', '1 processo.']), ...$end('end_turn', 8)]),
+            $sse([$start(5), ...$text(0, ['Uma ', 'resposta ', 'longa.']), ...$end('end_turn', 3)]),
+        ];
+        $transport = new class($bodies) implements ClientInterface
+        {
+            /** @var list<RequestInterface> */
+            public array $requests = [];
+
+            /** @param list<string> $bodies */
+            public function __construct(private array $bodies) {}
+
+            public function sendRequest(RequestInterface $request): ResponseInterface
+            {
+                $this->requests[] = $request;
+
+                return new PsrResponse(200, ['Content-Type' => 'text/event-stream'], array_shift($this->bodies) ?? '');
+            }
+        };
+        $client = new OfficeLlmClient(['transporter' => $transport, 'streamingTransporter' => $transport, 'maxRetries' => 0]);
+        $events = [];
+        $seen = [];
+        $tools = [['name' => 'buscar', 'description' => 'd', 'schema' => ['type' => 'object', 'properties' => (object) []]]];
+        $r = $client->run(['provider' => 'CAPTAIN', 'apiKey' => 'sk-ant-x'], 'claude-opus-5-5', 's', [['role' => 'user', 'content' => 'Busque Silva']], $tools,
+            function (string $name, array $in) use (&$seen) {
+                $seen[] = [$name, $in];
+
+                return ['ok' => 1];
+            }, 4000, function (string $type, array $data) use (&$events) {
+                $events[] = [$type, $data['text'] ?? $data['name']];
+
+                return null;
+            });
+        $this->assertSame([['text', 'Vou '], ['text', 'buscar.'], ['tool', 'buscar'], ['text', "\n\nAchei "], ['text', '1 processo.']], $events);
+        $this->assertSame([['buscar', ['termo' => 'Silva']]], $seen);
+        $this->assertSame(['text' => "Vou buscar.\n\nAchei 1 processo.", 'tools' => ['buscar'], 'inputTokens' => 40, 'outputTokens' => 28], $r);
+        // A segunda volta leva a resposta da ferramenta.
+        $second = json_decode((string) $transport->requests[1]->getBody(), true);
+        $this->assertTrue($second['stream']);
+        $this->assertSame('tool_result', end($second['messages'])['content'][0]['type']);
+        $this->assertSame('{"ok":1}', end($second['messages'])['content'][0]['content']);
+
+        $n = 0;
+        $r = $client->run(['provider' => 'CAPTAIN', 'apiKey' => 'sk-ant-x'], 'claude-opus-5-5', 's', [['role' => 'user', 'content' => 'Explique']], [], null, 4000, function () use (&$n) {
+            return ++$n < 2 ? null : false;
+        });
+        $this->assertTrue($r['stopped']);
+        $this->assertSame('Uma resposta', $r['text']);
+    }
+
+    public function test_cliente_do_chatgpt_manda_os_trechos_em_tempo_real_e_para_quando_pedem(): void
+    {
+        $delta = static fn (string $t) => 'data: '.json_encode(['type' => 'response.output_text.delta', 'delta' => $t])."\n\n";
+        $call = 'data: '.json_encode(['type' => 'response.output_item.added', 'item' => ['type' => 'function_call', 'name' => 'buscar']])."\n\n"
+            .'data: '.json_encode(['type' => 'response.completed', 'response' => ['output' => [['type' => 'function_call', 'call_id' => 'c1', 'name' => 'buscar', 'arguments' => '{}']], 'usage' => ['input_tokens' => 5, 'output_tokens' => 1]]])."\n\n";
+        $answer = $delta('Achei ').$delta('1 processo.')
+            .'data: '.json_encode(['type' => 'response.completed', 'response' => ['output' => [['type' => 'message', 'content' => [['type' => 'output_text', 'text' => 'Achei 1 processo.']]]], 'usage' => ['input_tokens' => 9, 'output_tokens' => 4]]])."\n\n";
+        Http::fake(['chatgpt.com/*' => Http::sequence()
+            ->push($delta('Vou buscar.').$call, 200, ['Content-Type' => 'text/event-stream'])
+            ->push($answer, 200, ['Content-Type' => 'text/event-stream'])
+            ->push($delta('Uma ').$delta('resposta ').$delta('longa.'), 200, ['Content-Type' => 'text/event-stream']),
+        ]);
+        $client = new OfficeLlmClient;
+        $events = [];
+        $tools = [['name' => 'buscar', 'description' => 'd', 'schema' => ['type' => 'object', 'properties' => (object) []]]];
+        $r = $client->run(['provider' => 'CHATGPT', 'accessToken' => 'at'], 'gpt-5.1', 's', [['role' => 'user', 'content' => 'Busque']], $tools, static fn () => ['ok' => 1], 4000,
+            function (string $type, array $data) use (&$events) {
+                $events[] = [$type, $data['text'] ?? $data['name']];
+
+                return null;
+            });
+        // O texto de cada volta chega em trechos; o da volta seguinte começa num parágrafo novo.
+        $this->assertSame([['text', 'Vou buscar.'], ['tool', 'buscar'], ['text', "\n\nAchei "], ['text', '1 processo.']], $events);
+        $this->assertSame("Vou buscar.\n\nAchei 1 processo.", $r['text']);
+
+        // Interrompida no segundo trecho: volta com o que chegou.
+        $n = 0;
+        $r = $client->run(['provider' => 'CHATGPT', 'accessToken' => 'at'], 'gpt-5.1', 's', [['role' => 'user', 'content' => 'Explique']], [], null, 4000, function () use (&$n) {
+            return ++$n < 2 ? null : false;
+        });
+        $this->assertTrue($r['stopped']);
+        $this->assertSame('Uma resposta', $r['text']);
     }
 }

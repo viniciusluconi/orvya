@@ -5,7 +5,7 @@ Duas peças do Chatwoot trazidas para o Orvya, com a marca e o código do origin
 - **Caixas de entrada** no Super Admin › Atendimento: além do WhatsApp, caixas de **website**, cada uma com um widget que pode ir para vários sites e apps. Todas as conversas caem na mesma lista do Atendimento ([atendimento pelo WhatsApp](atendimento-whatsapp.md)).
 - **Captain** (a IA do Orvya):
   - no Atendimento: assistentes que respondem nas caixas pelos Managed Agents da Anthropic, base de conhecimento, ferramentas e Copilot da equipe;
-  - no app dos escritórios: o botão Captain nos textos, os resumos de publicações e processos e o "Perguntar ao Captain", com a conta de IA que o escritório escolher.
+  - no app dos escritórios: o botão Captain nos textos, os resumos de publicações e processos e o chat do Captain ("Perguntar ao Captain"), com a conta de IA que o escritório escolher.
 
 Nada aqui atende os clientes dos escritórios: o Captain no app ajuda só a equipe do escritório.
 
@@ -61,9 +61,9 @@ Nada aqui atende os clientes dos escritórios: o Captain no app ajuda só a equi
 
 | Camada | Arquivos |
 | --- | --- |
-| Banco | migration `2026_12_04_300000_captain_office`:<br>• `CaptainAccount`, uma por escritório: provedor `CAPTAIN`, `CHATGPT` ou `CLAUDE`, modelo, funcionalidades, quem usa, teto do mês, chave do Claude e tokens do ChatGPT cifrados, último erro;<br>• `CaptainUsage`: uma linha por pedido, com funcionalidade, tarefa, situação e tokens.<br>RLS por escritório; o `orvya_app` só lê e insere o uso (`database/sql/rls.sql`) |
-| Backend | `Modules/Captain/Office/`:<br>• política e conta: `OfficePolicy` (GlobalSetting `captain.office`), `OfficeAccountService` (conta, credenciais, permissões, tetos, franquia e registro do uso), `ChatGptOAuth` (PKCE S256, state e nonce presos ao escritório e à pessoa, renovação);<br>• motor: `OfficeLlm`, `OfficeLlmClient` (Messages API da Anthropic com ciclo de ferramentas; API Responses do ChatGPT por SSE), `OfficeLlmException`, `FakeOfficeLlm` (testes);<br>• tarefas: `OfficeContext` (contexto do processo e da publicação, sem segredo de justiça), `OfficeTasks` (reescrever, publicação e processo), `OfficeCopilot` (ferramentas de leitura e proposta de prazo);<br>• Super Admin: `OfficeAdminService` (escritórios do mês e fatura das extras);<br>• HTTP: `OfficeController`, `OfficeAdminController` e `Schemas` |
-| Frontend | `modules/admin/CaptainTab.tsx` (Configurações › Captain); `modules/captain/`: `api.ts`, `ProviderLogo`, `CaptainRewrite` (botão nos textos), `CaptainCards` (publicação e processo) e `CopilotDrawer` ("Perguntar ao Captain" no cabeçalho); `pages/captain/TenantsTab.tsx` (Super Admin) |
+| Banco | migration `2026_12_04_300000_captain_office`:<br>• `CaptainAccount`, uma por escritório: provedor `CAPTAIN`, `CHATGPT` ou `CLAUDE`, modelo, funcionalidades, quem usa, teto do mês, chave do Claude e tokens do ChatGPT cifrados, último erro;<br>• `CaptainUsage`: uma linha por pedido, com funcionalidade, tarefa, situação e tokens.<br>RLS por escritório; o `orvya_app` só lê e insere o uso (`database/sql/rls.sql`).<br>migration `2026_12_04_400000_captain_chat`:<br>• `CaptainChat`: conversa de uma pessoa (só ela vê), com título, fixada e data da última mensagem;<br>• `CaptainChatMessage`: mensagens; a da pessoa traz as menções e a habilidade, a do Captain traz as partes (texto e consultas, na ordem), as propostas e a situação (`OK`, `FAILED` ou `STOPPED`).<br>RLS por escritório; o filtro por pessoa fica no serviço |
+| Backend | `Modules/Captain/Office/`:<br>• política e conta: `OfficePolicy` (GlobalSetting `captain.office`), `OfficeAccountService` (conta, credenciais, permissões, tetos, franquia e registro do uso), `ChatGptOAuth` (PKCE S256, state e nonce presos ao escritório e à pessoa, renovação);<br>• motor: `OfficeLlm`, `OfficeLlmClient` (Messages API da Anthropic com ciclo de ferramentas; API Responses do ChatGPT por SSE), `OfficeLlmException`, `FakeOfficeLlm` (testes);<br>• tarefas: `OfficeContext` (contexto do processo e da publicação, sem segredo de justiça), `OfficeTasks` (reescrever, publicação e processo), `OfficeCopilot` (ferramentas de leitura, cálculo de prazo e propostas de atividade e minuta);<br>• chat: `OfficeChat` (conversas, menções, habilidades e a resposta em eventos SSE no corpo do POST);<br>• Super Admin: `OfficeAdminService` (escritórios do mês e fatura das extras);<br>• HTTP: `OfficeController`, `OfficeAdminController` e `Schemas` |
+| Frontend | `modules/admin/CaptainTab.tsx` (Configurações › Captain); `modules/captain/`: `api.ts`, `ProviderLogo`, `CaptainRewrite` (botão nos textos), `CaptainCards` (publicação e processo, com o atalho "Conversar sobre…") e `CaptainChatButton` ("Perguntar ao Captain" no cabeçalho e no menu do celular); `modules/captain/chat/`: `CaptainChatPage` (página `/app/captain/:chatId?`), `Composer` (caixa com @ e /), `MessageView` (respostas e cartões de proposta) e `markdown` (Markdown seguro e HTML da minuta); `pages/captain/TenantsTab.tsx` (Super Admin) |
 
 **Conta de IA do escritório** (Configurações › Captain, administradores):
 
@@ -90,7 +90,11 @@ Nada aqui atende os clientes dos escritórios: o Captain no app ajuda só a equi
 | `POST tasks/rewrite` | Reescrever |
 | `POST tasks/publications/{id}` | Tarefa da publicação |
 | `POST tasks/matters/{id}` | Tarefa do processo |
-| `POST copilot` | Perguntar ao Captain |
+| `POST copilot` | Pergunta avulsa (o app usa o chat; fica por compatibilidade) |
+| `GET chat/config` | Habilidades e tipos de menção que a pessoa pode usar |
+| `GET chat/mentions` | Itens para citar com @ (`q`, `type`), com as permissões e sem segredo de justiça |
+| `POST chat/messages` | Envia a mensagem (ou `regenerate`) e devolve a resposta em eventos: `start`, `text`, `tool`, `tool_done`, `proposal`, `done` e `error` |
+| `GET chats`, `GET`, `PATCH` e `DELETE chats/{id}` | Conversas da pessoa: busca (título e mensagens), abrir, renomear, fixar e excluir |
 
 **O que o Captain faz no app:**
 
@@ -100,10 +104,17 @@ Nada aqui atende os clientes dos escritórios: o Captain no app ajuda só a equi
   - prazo sugerido, calculado no servidor com `Dates::deadline` e os feriados do escritório;
   - as sugestões entram na distribuição.
 - **Processo:** resumo, situação atual, linha do tempo e próximos passos.
-- **Perguntar ao Captain:**
-  - lê processos, prazos, contatos e, com a permissão de cada um, publicações e financeiro;
-  - prazos saem só como proposta, que abre o formulário de prazo para a pessoa confirmar.
-- **Sem persistência:** os resultados não ficam salvos; cada pedido conta uma ação.
+- **Chat do Captain** (`/app/captain`, o "Perguntar ao Captain" do cabeçalho):
+  - página inteira, com as conversas da pessoa à esquerda (fixadas, hoje, ontem, 7 e 30 dias), busca no título e nas mensagens, renomear, fixar e excluir;
+  - **@** cita um processo, contato, atividade, documento ou publicação. O item vira selo, vai ao servidor só como id e é relido com as permissões de quem pergunta. Itens sem acesso entram como "indisponível";
+  - **/** escolhe uma habilidade: resumir processo, minha semana, triagem de publicações, preparar audiência, panorama do cliente, explicar ao cliente, redigir minuta, escrever e-mail, revisar texto, calcular prazo, transformar em tarefas e resumo financeiro. A habilidade que pede um item abre a busca do @ já filtrada;
+  - ferramentas: ler processos, contatos, atividades, documentos (o texto do documento padrão), publicações e financeiro, cada um com a permissão de quem pergunta;
+  - o prazo é calculado no servidor (`Dates::deadline`, feriados e recesso do escritório), nunca pelo modelo;
+  - propostas viram cartões: prazo, tarefa, audiência e evento abrem o formulário de sempre, preenchido; a minuta tem prévia, copiar e "Salvar nos documentos" (documento padrão, vinculado ao processo ou contato). Nada é criado sem a pessoa salvar;
+  - a resposta chega em tempo real, com as consultas ao Orvya em etapas recolhíveis. Parar guarda a resposta até onde chegou; refazer troca a última; copiar leva o texto sem a marcação;
+  - os cartões do processo e da publicação têm "Conversar sobre…", que abre o chat com o item citado (pelo estado da navegação, fora da URL);
+  - cada resposta conta uma ação (tarefa `chat` ou `chat:<habilidade>`).
+- **Persistência:** as conversas do chat ficam guardadas para a pessoa; os resultados das tarefas (textos, publicação e processo) não.
 
 **Privacidade:**
 
@@ -126,8 +137,8 @@ Nada aqui atende os clientes dos escritórios: o Captain no app ajuda só a equi
 
 ## Testes
 
-- **Backend:** `SupportInboxesTest`, `CaptainTest` e `CaptainOfficeTest`. Os motores são trocados por `FakeEngine` e `FakeOfficeLlm`, e nenhum teste chama API paga.
-- **Frontend:** `InboxesPage.test`, `CaptainTab.test`, `TenantsTab.test` e `CaptainCopilot.test`.
+- **Backend:** `SupportInboxesTest`, `CaptainTest`, `CaptainOfficeTest` (inclui os clientes do Claude e do ChatGPT por streaming, com transporte falso) e `CaptainChatTest`. Os motores são trocados por `FakeEngine` e `FakeOfficeLlm`, e nenhum teste chama API paga.
+- **Frontend:** `InboxesPage.test`, `CaptainTab.test`, `TenantsTab.test`, `CaptainCopilot.test` e, no chat, `CaptainChatPage.test`, `Composer.test` e `markdown.test`.
 
 ## Limitações conhecidas
 
@@ -135,3 +146,5 @@ Nada aqui atende os clientes dos escritórios: o Captain no app ajuda só a equi
 - Não há revogação remota do token do ChatGPT ao desconectar: o Orvya apaga os tokens.
 - Não há opt-out de IA por cliente do escritório (`Contact.aiOptOut` saiu em 01/12/2026). Só o segredo de justiça bloqueia.
 - Os resultados das tarefas não ficam salvos.
+- O chat não tem anexos nem ditado por voz: o reconhecimento de voz do navegador manda o áudio ao Google. Para usar um arquivo, salve-o nos documentos e cite com @.
+- A resposta em tempo real precisa do `location` próprio no nginx (`/api/v1/captain/chat/messages`, com `fastcgi_buffering off`); sem ele, o texto chega todo no fim.

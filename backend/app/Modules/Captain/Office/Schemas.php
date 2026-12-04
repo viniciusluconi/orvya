@@ -65,6 +65,38 @@ final class Schemas
         ]);
     }
 
+    public static function chatMessage(): Schema
+    {
+        return Z::object([
+            'chatId' => Z::string()->max(40)->optional()->nullable(),
+            'content' => Z::string()->max(8000, 'Use até 8.000 caracteres.')->optional(),
+            'mentions' => Z::array(Z::object([
+                'type' => Z::enum(OfficeChat::MENTION_TYPES, 'Item inválido.'),
+                'id' => Z::string()->min(1)->max(40),
+            ]))->max(6, 'Cite até 6 itens por mensagem.')->optional(),
+            'skill' => Z::enum(array_keys(OfficeChat::SKILLS), 'Habilidade inválida.')->optional()->nullable(),
+            'regenerate' => Z::boolean()->optional(),
+        ]);
+    }
+
+    public static function chatUpdate(): Schema
+    {
+        return Z::object([
+            'title' => Z::string('Informe o título.')->trim()->min(1, 'Informe o título.')->max(120, 'Use até 120 caracteres.')->optional(),
+            'pinned' => Z::boolean()->optional(),
+        ]);
+    }
+
+    public static function chatQuery(): Schema
+    {
+        return Z::object(['q' => Z::string()->max(100)->optional()]);
+    }
+
+    public static function mentionsQuery(): Schema
+    {
+        return Z::object(['q' => Z::string()->max(100)->optional(), 'type' => Z::enum(OfficeChat::MENTION_TYPES, 'Tipo inválido.')->optional()]);
+    }
+
     public static function policy(): Schema
     {
         return Z::object([

@@ -334,18 +334,21 @@ class OfficeAccountService
     /**
      * Executa uma ação do Captain: tetos, credencial, motor e registro do uso.
      *
+     * Com `$onEvent`, a resposta chega em tempo real ({@see OfficeLlm::run()}); interrompida pela pessoa, conta como
+     * ação (os tokens foram gastos) e volta com `stopped`.
+     *
      * @param  list<array{role: string, content: string}>  $messages
      * @param  list<array{name: string, description: string, schema: array<string, mixed>}>  $tools
-     * @return array{text: string, tools: list<string>, provider: string, model: string}
+     * @return array{text: string, tools: list<string>, provider: string, model: string, stopped: bool}
      */
-    public function run(string $feature, string $task, string $system, array $messages, array $tools = [], ?callable $execute = null, int $maxTokens = 4000): array
+    public function run(string $feature, string $task, string $system, array $messages, array $tools = [], ?callable $execute = null, int $maxTokens = 4000, ?callable $onEvent = null): array
     {
         $a = $this->assertCanUse($feature);
         $model = $a->provider === 'CHATGPT' ? (string) config('orvya.captain.chatgpt_model') : ($a->provider === 'CLAUDE' ? ($a->model ?? OfficePolicy::DEFAULT_MODEL) : $this->policy->model());
         try {
             $c = $this->credential($a);
             $model = $c['model'];
-            $r = $this->llm->run($c['credential'], $model, $system, $messages, $tools, $execute, $maxTokens);
+            $r = $this->llm->run($c['credential'], $model, $system, $messages, $tools, $execute, $maxTokens, $onEvent);
         } catch (OfficeLlmException $e) {
             $this->record($a, $feature, $task, $model, 'FAILED', 0, 0, $e->getMessage());
             if ($e->kind === 'AUTH') {
@@ -358,7 +361,7 @@ class OfficeAccountService
             $a->update(['lastError' => null, 'lastErrorAt' => null]);
         }
 
-        return ['text' => $r['text'], 'tools' => $r['tools'], 'provider' => $a->provider, 'model' => $model];
+        return ['text' => $r['text'], 'tools' => $r['tools'], 'provider' => $a->provider, 'model' => $model, 'stopped' => (bool) ($r['stopped'] ?? false)];
     }
 
     private function record(CaptainAccount $a, string $feature, string $task, string $model, string $status, int $in, int $out, ?string $error = null): void

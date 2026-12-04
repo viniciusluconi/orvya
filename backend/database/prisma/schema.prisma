@@ -3226,3 +3226,42 @@ model CaptainUsage {
   @@index([userId])
   @@index([createdAt])
 }
+
+/// Conversa do chat do Captain no app (04/12/2026), de uma pessoa: só ela vê (filtro no serviço). Título, fixada e a
+/// data da última mensagem, que ordena o histórico. RLS por escritório.
+model CaptainChat {
+  id            String   @id @default(cuid())
+  tenantId      String
+  userId        String
+  title         String
+  pinned        Boolean  @default(false)
+  lastMessageAt DateTime @default(now())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([tenantId, userId, lastMessageAt(sort: Desc)])
+}
+
+/// Mensagem do chat do Captain: USER (texto, menções e habilidade) ou ASSISTANT (texto, partes na ordem em que chegaram,
+/// propostas e resultado OK, FAILED ou STOPPED, com o provedor e o modelo). RLS por escritório.
+model CaptainChatMessage {
+  id        String   @id @default(cuid())
+  tenantId  String
+  chatId    String
+  role      String
+  content   String   @default("")
+  /// [{ type: 'text', text } | { type: 'tool', name, label }], na ordem da resposta.
+  parts     Json     @default("[]")
+  /// [{ type, id, label }]: processos, contatos, atividades, documentos e publicações citados com @.
+  mentions  Json     @default("[]")
+  skill     String?
+  proposals Json     @default("[]")
+  status    String   @default("OK")
+  error     String?
+  provider  String?
+  model     String?
+  createdAt DateTime @default(now())
+
+  @@index([chatId, createdAt])
+  @@index([tenantId])
+}

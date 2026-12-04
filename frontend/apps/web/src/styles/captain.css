@@ -126,3 +126,24 @@
   border-color: var(--identity-captain-500);
   box-shadow: 0 0 0 1px var(--identity-captain-500), 0 6px 20px -12px var(--captain-glow);
 }
+
+/* Cursor que pisca no fim do texto enquanto a resposta do Captain chega (chat do Captain). */
+.captain-caret > :is(p, h2, h3, h4):last-child::after,
+.captain-caret > :is(ul, ol):last-child > li:last-child > :last-child::after {
+  content: '';
+  display: inline-block;
+  width: 0.45em;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -0.15em;
+  border-radius: 1px;
+  background-color: var(--captain-accent);
+  animation: captain-caret 1s steps(2, start) infinite;
+}
+@keyframes captain-caret {
+  to { visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .captain-caret > :is(p, h2, h3, h4):last-child::after,
+  .captain-caret > :is(ul, ol):last-child > li:last-child > :last-child::after { animation: none; }
+}

@@ -19,11 +19,16 @@ interface OfficeLlm
      * @param  list<array{role: string, content: string}>  $messages
      * @param  list<array{name: string, description: string, schema: array<string, mixed>}>  $tools
      * @param  (callable(string, array<string, mixed>): mixed)|null  $execute  executa a ferramenta e devolve o resultado (serializado em JSON)
-     * @return array{text: string, tools: list<string>, inputTokens: int, outputTokens: int}
+     * @param  (callable(string, array<string, mixed>): (bool|null))|null  $onEvent  resposta em tempo real: `text` ({text}) a cada
+     *                                                                               trecho e `tool` ({name}) quando o modelo começa a pedir uma ferramenta; devolver false interrompe
+     * @return array{text: string, tools: list<string>, inputTokens: int, outputTokens: int, stopped?: bool}
+     *
+     * Com `$onEvent`, o texto devolvido junta o de todas as voltas do ciclo de ferramentas (o que a pessoa viu chegar);
+     * sem ele, só o da última. Interrompida, a resposta volta com o que chegou até ali e `stopped`.
      *
      * @throws OfficeLlmException
      */
-    public function run(array $credential, string $model, string $system, array $messages, array $tools = [], ?callable $execute = null, int $maxTokens = 4000): array;
+    public function run(array $credential, string $model, string $system, array $messages, array $tools = [], ?callable $execute = null, int $maxTokens = 4000, ?callable $onEvent = null): array;
 
     /** Confere a chave de API do Claude (GET /v1/models, como o KeyValidator do Chatwoot). */
     public function validateClaudeKey(string $key): bool;

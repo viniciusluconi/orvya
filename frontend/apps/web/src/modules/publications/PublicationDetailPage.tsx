@@ -284,6 +284,7 @@ export default function PublicationDetailPage() {
           {canAccess && (
             <PublicationCaptainCard
               publicationId={p.id}
+              label={`Publicação de ${date(p.publishedAt)}${p.journal ? ` · ${p.journal}` : ''}`}
               canAssign={!readOnly}
               onAssign={(r) => {
                 setCaptainAssign(r);

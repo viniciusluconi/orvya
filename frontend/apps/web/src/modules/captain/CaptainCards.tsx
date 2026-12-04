@@ -5,6 +5,7 @@ import { CaptainMark } from '@/widget/icons';
 import { api, errorMessage } from '@/lib/api';
 import { date, dateTime } from '@/lib/format';
 import { LEVEL_LABEL, PROVIDER_LABEL, useCaptainFeature, type CaptainFeature, type CaptainTaskResponse, type MatterCaptainResult, type PublicationCaptainResult } from './api';
+import { CaptainChatLink } from './CaptainChatButton';
 
 const URGENCY_TONE = { ALTA: 'danger', MEDIA: 'warning', BAIXA: 'neutral' } as const;
 
@@ -66,7 +67,7 @@ function useCaptainTask<T>(feature: CaptainFeature, path: string, key: readonly 
  * pelo servidor, com os feriados do escritório) e pontos de atenção. "Adicionar atividades" abre o formulário de
  * sempre com as sugestões preenchidas; nada é criado sem salvar.
  */
-export function PublicationCaptainCard({ publicationId, canAssign, onAssign }: { publicationId: string; canAssign: boolean; onAssign: (r: PublicationCaptainResult) => void }) {
+export function PublicationCaptainCard({ publicationId, label, canAssign, onAssign }: { publicationId: string; label?: string; canAssign: boolean; onAssign: (r: PublicationCaptainResult) => void }) {
   const t = useCaptainTask<PublicationCaptainResult>('publications', `/captain/tasks/publications/${publicationId}`, ['captain', 'publication', publicationId]);
   if (!t.feature.visible) return null;
   const r = t.data?.result;
@@ -116,6 +117,7 @@ export function PublicationCaptainCard({ publicationId, canAssign, onAssign }: {
             {canAssign && r.suggestions.length > 0 && (
               <Button size="sm" className="captain-button self-start" onClick={() => onAssign(r)}>{r.suggestions.length > 1 ? 'Adicionar atividades' : 'Adicionar atividade'}</Button>
             )}
+            <CaptainChatLink prefill={{ mention: { type: 'publication', id: publicationId, label: label ?? 'Publicação' } }}>Conversar sobre esta publicação</CaptainChatLink>
             <Footer data={t.data} />
           </>
         )}
@@ -125,7 +127,7 @@ export function PublicationCaptainCard({ publicationId, canAssign, onAssign }: {
 }
 
 /** Captain na visão geral do processo: resumo, situação atual, linha do tempo, próximos passos e pontos de atenção. */
-export function MatterCaptainCard({ matterId, secret }: { matterId: string; secret?: boolean }) {
+export function MatterCaptainCard({ matterId, title, secret }: { matterId: string; title?: string; secret?: boolean }) {
   const t = useCaptainTask<MatterCaptainResult>('matters', `/captain/tasks/matters/${matterId}`, ['captain', 'matter', matterId]);
   if (!t.feature.visible) return null;
   const r = t.data?.result;
@@ -157,6 +159,7 @@ export function MatterCaptainCard({ matterId, secret }: { matterId: string; secr
               )}
               <List title="Próximos passos" items={r.nextSteps} />
               <List title="Pontos de atenção" items={r.attention} />
+              <CaptainChatLink prefill={{ mention: { type: 'matter', id: matterId, label: title ?? 'Processo' } }}>Conversar sobre este processo</CaptainChatLink>
               <Footer data={t.data} />
             </>
           )

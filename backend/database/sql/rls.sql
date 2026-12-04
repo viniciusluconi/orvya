@@ -612,6 +612,15 @@ ALTER TABLE "CaptainUsage" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "CaptainUsage";
 CREATE POLICY tenant_isolation ON "CaptainUsage" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
 REVOKE UPDATE, DELETE ON "CaptainUsage" FROM orvya_app;
+-- Chat do Captain: as conversas e as mensagens de cada pessoa, por escritório (o filtro por pessoa fica no serviço).
+ALTER TABLE "CaptainChat" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "CaptainChat" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "CaptainChat";
+CREATE POLICY tenant_isolation ON "CaptainChat" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+ALTER TABLE "CaptainChatMessage" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "CaptainChatMessage" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "CaptainChatMessage";
+CREATE POLICY tenant_isolation ON "CaptainChatMessage" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
 
 -- Origem do escritório (medição sem cookie): UTM, cliques de anúncio, códigos e marcos do funil, por escritório.
 ALTER TABLE "TenantAttribution" ENABLE ROW LEVEL SECURITY;

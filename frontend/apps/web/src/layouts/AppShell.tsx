@@ -1,6 +1,8 @@
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { HEADER_ICON_BUTTON } from './headerIconButton';
-import { CaptainCopilotButton } from '@/modules/captain/CopilotDrawer';
+import { CAPTAIN_CHAT_PATH, CaptainCopilotButton } from '@/modules/captain/CaptainChatButton';
+import { useCaptainFeature } from '@/modules/captain/api';
+import { CaptainMark } from '@/widget/icons';
 import { AddActionButton } from '@/components/AddButton';
 import { sessionContext } from '@/lib/sessionContext';
 import { siteUrl } from '@/lib/siteLinks';
@@ -241,6 +243,7 @@ function Header() {
   const signOut = useSignOut();
   const confirm = useConfirm();
   const mobileSearch = useMobileHeaderSearch();
+  const captainChat = useCaptainFeature('copilot');
   const switchTenant = async (tenantId: string) => {
     if (!(await draftRegistry.requestExit(confirm))) return;
     const id = toast.loading('Trocando de escritório…');
@@ -336,6 +339,7 @@ function Header() {
                 <DropdownMenuSubContent>{addItems}</DropdownMenuSubContent>
               </DropdownMenuSub>
               <DropdownMenuItem onSelect={() => navigate('/app/alerts')}><BellIcon />Notificações {unread > 0 && <Counter value={unread} />}</DropdownMenuItem>
+              {captainChat.visible && <DropdownMenuItem onSelect={() => navigate(CAPTAIN_CHAT_PATH)}><CaptainMark size={16} />Perguntar ao Captain</DropdownMenuItem>}
               <DropdownMenuSeparator />
             </>}
             <DropdownMenuItem onSelect={() => navigate('/app/profile')}><UserIcon />Meu perfil</DropdownMenuItem>
@@ -451,7 +455,8 @@ export function AppShell() {
       <Header />
       <div className="flex flex-1 pt-[calc(var(--shell-header-h)+var(--shell-top-offset))]">
         <MainNavigation />
-        <SidebarInset id="conteudo" className="min-w-0 p-4 md:p-6">
+        {/* Página de altura total (`data-full-bleed`, ex.: o chat do Captain): sem o espaçamento e sem a versão no rodapé. */}
+        <SidebarInset id="conteudo" className="min-w-0 p-4 md:p-6 has-[[data-full-bleed]]:p-0 has-[[data-full-bleed]]:[&>[data-app-footer]]:hidden">
           <div className="flex min-w-0 flex-1 flex-col">
             <TopBanners />
             <NavigationBreadcrumb />
