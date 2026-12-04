@@ -11,25 +11,30 @@ const normalize = (name: string) => name.normalize('NFD').replace(/\p{M}/gu, '')
 /**
  * Título da atividade escolhido no catálogo do tipo. O cadastro fica no botão "+" do `Select`, que abre o
  * `TitleItemModal`; o item salvo entra no catálogo e já volta selecionado.
+ *
+ * Uma sugestão (o item `suggestedId` ou o nome `suggestedTitle`, comparado sem acentos nem caixa) é escolhida uma vez,
+ * quando o catálogo chega e nada está selecionado, pelo mesmo `onChange` de quem escolhe na lista.
  */
-export function ActivityTitleSelect({ type, value, onChange, invalid, legacyTitle, suggestedTitle }: {
+export function ActivityTitleSelect({ type, value, onChange, invalid, legacyTitle, suggestedTitle, suggestedId }: {
   type: ActivityTitleType;
   value: string;
   onChange: (item: ActivityTitleItem | null) => void;
   invalid?: boolean;
   legacyTitle?: string;
   suggestedTitle?: string;
+  suggestedId?: string;
 }) {
   const items = useTitleItems(type);
   const [registering, setRegistering] = useState(false);
   const suggested = useRef(false);
   useEffect(() => {
-    if (!suggestedTitle || !items.data || suggested.current) return;
+    if ((!suggestedTitle && !suggestedId) || !items.data || suggested.current) return;
     suggested.current = true;
     if (value || legacyTitle) return;
-    const match = items.data.find((item) => normalize(item.name) === normalize(suggestedTitle));
+    const match = (suggestedId ? items.data.find((item) => item.id === suggestedId) : undefined)
+      ?? (suggestedTitle ? items.data.find((item) => normalize(item.name) === normalize(suggestedTitle)) : undefined);
     if (match) onChange(match);
-  }, [items.data, suggestedTitle, value, legacyTitle, onChange]);
+  }, [items.data, suggestedTitle, suggestedId, value, legacyTitle, onChange]);
   return (
     <>
       <Select placeholderOnly id="af-title" value={value || (legacyTitle ? '__legacy__' : '')} invalid={invalid} disabled={items.isLoading}

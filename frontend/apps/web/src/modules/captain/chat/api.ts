@@ -46,6 +46,8 @@ export type ActivityKind = 'DEADLINE' | 'TASK' | 'HEARING' | 'EVENT';
 export interface ActivityProposal {
   type: ActivityKind;
   title: string;
+  /** Item da tabela de títulos do escritório; ausente quando o tipo não tem títulos cadastrados (e nas propostas antigas). */
+  titleItemId?: string;
   date: string;
   time: string | null;
   matterId: string | null;

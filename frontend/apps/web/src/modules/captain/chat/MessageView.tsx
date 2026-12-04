@@ -192,6 +192,7 @@ function ActivityCard({ proposal: p }: { proposal: ActivityProposal }) {
           title={allowed ? undefined : perms.readOnly ? 'Escritório em modo somente leitura' : `Seu perfil não permite criar ${copy.plural}`}
           onClick={() => quickAdd(p.type, {
             title: p.title,
+            titleItemId: p.titleItemId,
             date: p.date,
             time: p.time ?? undefined,
             matterId: p.matterId ?? undefined,

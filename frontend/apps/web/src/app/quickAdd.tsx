@@ -31,8 +31,12 @@ export interface QuickAddContext {
   publicationId?: string;
   /** Observações iniciais da atividade nova (ex.: a publicação de onde ela foi criada), editáveis no formulário. */
   description?: string;
-  /** Título inicial da atividade nova (ex.: o prazo proposto pelo Captain), editável no formulário. */
+  /**
+   * Título inicial da atividade nova (ex.: o prazo proposto pelo Captain), editável no formulário. O formulário já abre
+   * com o item da tabela de títulos selecionado: o `titleItemId`, quando vier, ou o título de mesmo nome.
+   */
   title?: string;
+  titleItemId?: string;
   movementId?: string;
   /** Valores detectados no tribunal, sempre revisados no formulário antes de salvar. */
   hearingSuggestion?: CourtHearingDetection & { excerpt?: string | null };

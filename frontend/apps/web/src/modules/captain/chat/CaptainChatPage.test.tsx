@@ -73,7 +73,7 @@ function open(path: string, get: (path: string, query?: unknown) => unknown) {
 
 it('na conversa vazia saúda e sugere; a resposta chega em tempo real, com as consultas, a proposta e a conversa na URL', async () => {
   let created = false;
-  const proposal = { type: 'DEADLINE', title: 'Contestação', date: '2026-03-23', time: null, matterId: 'm1', matterTitle: 'Silva x Banco', description: 'Prazo de 15 dias úteis.' };
+  const proposal = { type: 'DEADLINE', title: 'Contestação', titleItemId: 't-contestacao', date: '2026-03-23', time: null, matterId: 'm1', matterTitle: 'Silva x Banco', description: 'Prazo de 15 dias úteis.' };
   const answer = 'Você tem **2 prazos** nesta semana.';
   const saved = [
     msg({ id: 'mu1', role: 'USER', content: 'Quais prazos vencem nesta semana?', provider: null }),
@@ -121,7 +121,7 @@ it('na conversa vazia saúda e sugere; a resposta chega em tempo real, com as co
 
   expect(screen.getByText('Contestação')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Revisar e criar' }));
-  expect(quick.add).toHaveBeenCalledWith('DEADLINE', expect.objectContaining({ title: 'Contestação', date: '2026-03-23', matterId: 'm1', matterLabel: 'Silva x Banco', description: 'Prazo de 15 dias úteis.' }));
+  expect(quick.add).toHaveBeenCalledWith('DEADLINE', expect.objectContaining({ title: 'Contestação', titleItemId: 't-contestacao', date: '2026-03-23', matterId: 'm1', matterLabel: 'Silva x Banco', description: 'Prazo de 15 dias úteis.' }));
 });
 
 it('abre a conversa guardada, salva a minuta nos documentos, refaz a última resposta e exclui a conversa', async () => {

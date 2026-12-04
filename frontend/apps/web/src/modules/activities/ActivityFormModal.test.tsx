@@ -134,6 +134,21 @@ it('valida título e data juntos quando falta selecionar um item', async () => {
   expect(api.post).not.toHaveBeenCalled();
 });
 
+it('atividade proposta pelo Captain abre com o título da tabela já escolhido e salva com o item', async () => {
+  const original = vi.mocked(api.get).getMockImplementation()!;
+  vi.mocked(api.get).mockImplementation(async (url, ...rest) => url === '/activity-title-items/DEADLINE' ? [
+    { id: 'contestacao', type: 'DEADLINE', name: 'Contestação', defaultDescription: 'Conferir a procuração' },
+    { id: 'replica', type: 'DEADLINE', name: 'Réplica' },
+  ] as never : original(url, ...rest));
+  open('DEADLINE', { date: '2026-12-15', title: 'Contestação', titleItemId: 'contestacao', description: 'Contestação da ação de cobrança.' });
+  const select = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Título do prazo' });
+  await waitFor(() => expect(select.value).toBe('contestacao'));
+  // Como quem escolhe na lista: a observação padrão do título vem antes do que o Captain escreveu.
+  expect((screen.getByRole('textbox', { name: 'Observações' }) as HTMLTextAreaElement).value).toBe('Conferir a procuração\n\nContestação da ação de cobrança.');
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/activities', expect.objectContaining({ type: 'DEADLINE', title: 'Contestação', titleItemId: 'contestacao' })));
+});
+
 it('tarefa nova salva as observações com as quebras de linha', async () => {
   open('TASK');
   const title = await screen.findByRole('combobox', { name: 'Título da tarefa' });

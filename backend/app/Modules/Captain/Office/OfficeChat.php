@@ -432,7 +432,8 @@ class OfficeChat
     private static function summary(string $name, mixed $result): string
     {
         if (is_array($result) && isset($result['erro']) && is_string($result['erro'])) {
-            return $result['erro'];
+            // Título fora da tabela do escritório: a IA tenta de novo com um dos cadastrados, sem o recado inteiro na etapa.
+            return isset($result['titulos']) ? 'Escolhendo um título da tabela do escritório' : $result['erro'];
         }
         if (is_array($result) && array_is_list($result)) {
             $n = count($result);

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Core\Services\SettingsService;
 use App\Models\Activity;
+use App\Models\ActivityTitleItem;
 use App\Models\CaptainChat;
 use App\Models\CaptainChatMessage;
 use App\Models\CaptainUsage;
@@ -152,6 +153,56 @@ class CaptainChatTest extends TestCase
         $this->assertStringNotContainsString('sigiloso', (string) json_encode($this->llm->toolResults, JSON_UNESCAPED_UNICODE));
         $first = static fn (string $name) => array_values(array_filter($events, static fn ($e) => $e[0] === $name))[0][1];
         $this->assertSame(['Contando os processos', '4 no total, 3 ativos'], [$first('tool')['label'], $first('tool_done')['summary']]);
+    }
+
+    public function test_proposta_de_atividade_usa_o_titulo_da_tabela_do_escritorio(): void
+    {
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        $other = $this->createTenantWithOwner();
+        $title = static fn (array $office, string $type, string $name) => ActivityTitleItem::admin()->create(['tenantId' => $office['tenant']->id, 'type' => $type, 'name' => $name]);
+        $contestacao = $title($t, 'DEADLINE', 'Contestação');
+        $title($t, 'DEADLINE', 'Impugnação à contestação');
+        $title($t, 'DEADLINE', 'Réplica');
+        $title($t, 'HEARING', 'Audiência de Conciliação');
+        $title($other, 'DEADLINE', 'Título de outro escritório');
+        $this->llm->script = [['tools' => [
+            ['propor_atividade', ['tipo' => 'DEADLINE', 'titulo' => 'Apresentar contestação', 'data' => '2026-12-15']],
+            ['propor_atividade', ['tipo' => 'DEADLINE', 'titulo' => 'Audiência de Conciliação', 'data' => '2026-12-15']],
+            ['propor_atividade', ['tipo' => 'DEADLINE', 'titulo' => ' CONTESTACAO ', 'data' => '2026-12-15', 'descricao' => 'Contestação da ação de cobrança.']],
+            ['propor_atividade', ['tipo' => 'TASK', 'titulo' => 'Pedir documentos ao cliente', 'data' => '2026-12-10']],
+        ], 'text' => 'Propus o prazo e a tarefa.']];
+
+        $events = self::events($t['client']->post('/captain/chat/messages', ['content' => 'Crie o prazo da contestação e a tarefa dos documentos']));
+        [$free, $otherType, $exact, $noTitles] = array_column($this->llm->toolResults, 'result');
+
+        // A ferramenta traz a tabela do escritório, por tipo; a de outro escritório fica de fora.
+        $description = $this->llm->calls[0]['descriptions']['propor_atividade'];
+        $this->assertStringContainsString('- prazo (DEADLINE): "Contestação", "Impugnação à contestação", "Réplica".', $description);
+        $this->assertStringContainsString('- audiência (HEARING): "Audiência de Conciliação".', $description);
+        $this->assertStringContainsString('- tarefa (TASK): nenhum cadastrado', $description);
+        $this->assertStringNotContainsString('outro escritório', $description);
+
+        // Fora da tabela do tipo: nenhuma proposta; a IA recebe os títulos do tipo, o mais parecido primeiro, e tenta de novo.
+        $this->assertStringContainsString('não está na tabela de títulos de prazo', $free['erro']);
+        $this->assertSame(['Contestação', 'Impugnação à contestação', 'Réplica'], $free['titulos']);
+        $this->assertEqualsCanonicalizing(['Contestação', 'Impugnação à contestação', 'Réplica'], $otherType['titulos']);
+
+        // Sem acento, caixa ou espaços de sobra, vale o título cadastrado, com o id: o formulário abre com ele selecionado.
+        $proposals = array_values(array_map(static fn ($e) => $e[1]['proposal'], array_filter($events, static fn ($e) => $e[0] === 'proposal')));
+        $this->assertCount(2, $proposals);
+        $this->assertSame(['type' => 'DEADLINE', 'title' => 'Contestação', 'titleItemId' => $contestacao->id, 'date' => '2026-12-15', 'time' => null, 'matterId' => null, 'matterTitle' => null, 'description' => 'Contestação da ação de cobrança.'], $proposals[0]);
+        $this->assertArrayHasKey('ok', $exact);
+
+        // Tipo sem títulos cadastrados: segue o título sugerido, sem item; a pessoa escolhe ou cadastra no formulário.
+        $this->assertSame(['TASK', 'Pedir documentos ao cliente'], [$proposals[1]['type'], $proposals[1]['title']]);
+        $this->assertArrayNotHasKey('titleItemId', $proposals[1]);
+        $this->assertArrayHasKey('ok', $noTitles);
+
+        // A etapa resume a nova tentativa em poucas palavras, sem o recado inteiro para a IA.
+        $summaries = array_map(static fn ($e) => $e[1]['summary'], array_values(array_filter($events, static fn ($e) => $e[0] === 'tool_done')));
+        $retry = 'Escolhendo um título da tabela do escritório';
+        $this->assertSame([$retry, $retry, 'Proposta pronta para conferir', 'Proposta pronta para conferir'], $summaries);
     }
 
     public function test_mencoes_respeitam_as_permissoes_e_deixam_o_segredo_de_justica_de_fora(): void
