@@ -7,9 +7,10 @@ import { useQuickAdd } from '@/app/quickAdd';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { date } from '@/lib/format';
-import { CaptainMark } from '@/widget/icons';
+import { AmicusAnimated, CaptainMark } from '@/widget/icons';
 import { PROVIDER_LABEL } from '../api';
 import { ACTIVITY_COPY, MENTION_META, mentionHref, type ActivityKind, type ActivityProposal, type ChatMessage, type ChatPart, type ChatProposal, type ChatSkill, type DocumentProposal } from './api';
+import { attachmentIcon, formatSize } from './attachments';
 import { mentionIcon, skillIcon } from './Composer';
 import { Markdown, markdownToHtml, markdownToText } from './markdown';
 
@@ -19,8 +20,28 @@ const ACTIVITY_ICON: Record<ActivityKind, IconName> = { DEADLINE: 'calendar-chec
 export function UserMessage({ message, skills }: { message: ChatMessage; skills: ChatSkill[] }) {
   const skill = message.skill ? skills.find((s) => s.id === message.skill) : null;
   const hasChips = !!message.skill || message.mentions.length > 0;
+  const files = message.parts.filter((p): p is Extract<ChatPart, { type: 'attachment' }> => p.type === 'attachment');
   return (
     <div className="flex flex-col items-end gap-1" data-role="user">
+      {files.length > 0 && (
+        <ul className="m-0 flex max-w-[85%] list-none flex-wrap justify-end gap-1.5 p-0" aria-label="Arquivos anexados">
+          {files.map((f, n) => (
+            <li key={`${f.name}-${n}`} title={`${f.name} · ${formatSize(f.size)}`}>
+              {f.preview ? (
+                <img src={f.preview} alt={f.name} className="block max-h-40 max-w-60 rounded-xl border border-border object-cover" />
+              ) : (
+                <span className="flex max-w-60 items-center gap-2 rounded-xl border border-border bg-card px-2.5 py-1.5 text-xs">
+                  <Icon name={attachmentIcon(f.mime)} size="sm" aria-hidden className="shrink-0 text-muted-foreground" />
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{f.name}</span>
+                    <span className="block text-[11px] text-muted-foreground">{formatSize(f.size)}</span>
+                  </span>
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       {hasChips && (
         <div className="flex max-w-[85%] flex-wrap justify-end gap-1.5">
           {message.skill && (
@@ -80,25 +101,35 @@ function ToolSteps({ tools, live }: { tools: Extract<ChatPart, { type: 'tool' }>
       >
         {running ? <Icon name="spinner-third" size="xs" aria-hidden className="animate-spin captain-mark" /> : <Icon name="check-circle" size="xs" aria-hidden className="captain-mark" />}
         <span className="truncate">{label}</span>
-        <Icon name={open ? 'angle-up' : 'angle-down'} size="xs" aria-hidden />
+        <Icon name="angle-down" size="xs" aria-hidden className="transition-transform duration-300 ease-[cubic-bezier(.2,0,0,1)] motion-reduce:transition-none group-aria-expanded/steps:rotate-180" />
       </button>
-      {open && (
-        <ol className="mt-1.5 ml-1 flex list-none flex-col gap-1 border-l border-border p-0 pl-3">
-          {tools.map((t, n) => (
-            <li key={n} className="text-xs">
-              <span className="font-medium text-foreground">{t.label}</span>
-              <span className="text-muted-foreground"> · {t.summary ?? (live ? 'consultando…' : 'sem resposta')}</span>
-            </li>
-          ))}
-        </ol>
-      )}
+      {/* Abre e fecha deslizando: a linha da grade vai de 0fr à altura do conteúdo, com o esmaecer junto. Fechada, a lista
+          fica inerte (fora do foco e dos leitores de tela). */}
+      <div
+        inert={!open}
+        className={cn(
+          'grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(.2,0,0,1)] motion-reduce:transition-none',
+          open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
+        )}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <ol className="mt-1.5 ml-1 flex list-none flex-col gap-1 border-l border-border p-0 pl-3">
+            {tools.map((t, n) => (
+              <li key={n} className="text-xs">
+                <span className="font-medium text-foreground">{t.label}</span>
+                <span className="text-muted-foreground"> · {t.summary ?? (live ? 'consultando…' : 'sem resposta')}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
     </div>
   );
 }
 
 /**
- * Resposta do Captain: o texto em Markdown, as consultas feitas ao Orvya (recolhidas), os cartões do que ele propõe
- * criar (a pessoa confere e salva: o Captain não altera nada sozinho) e as ações de copiar e refazer.
+ * Resposta do Amicus: o texto em Markdown, as consultas feitas ao Orvya (recolhidas), os cartões do que ele propõe
+ * criar (a pessoa confere e salva: o Amicus não altera nada sozinho) e as ações de copiar e refazer.
  */
 export function AssistantMessage({ message, last, onRegenerate }: { message: ChatMessage; last: boolean; onRegenerate?: () => void }) {
   const live = message.status === 'STREAMING';
@@ -107,12 +138,13 @@ export function AssistantMessage({ message, last, onRegenerate }: { message: Cha
   const text = message.content || message.parts.filter((p) => p.type === 'text').map((p) => (p as { text: string }).text).join('\n\n');
   return (
     <div className="group/message flex gap-2.5" data-role="assistant" aria-busy={live || undefined}>
-      <span className="captain-pixels mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md border border-(--captain-line)" aria-hidden>
-        <CaptainMark size={14} />
+      {/* A marca do Amicus sem moldura, como no cabeçalho e na saudação; no modo trabalhando enquanto a resposta chega. */}
+      <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center" aria-hidden>
+        {live ? <AmicusAnimated size={22} mode="working" /> : <CaptainMark size={22} />}
       </span>
       <div className="min-w-0 flex-1">
         <p className="m-0 mb-0.5 flex items-center gap-1.5 text-[11px] leading-6">
-          <span className="captain-text">Captain</span>
+          <span className="captain-text">Amicus</span>
           {message.provider && message.provider !== 'CAPTAIN' && <span className="text-muted-foreground">· {PROVIDER_LABEL[message.provider]}</span>}
         </p>
         {thinking && (
@@ -140,16 +172,18 @@ export function AssistantMessage({ message, last, onRegenerate }: { message: Cha
           <Banner
             tone="danger"
             className="mt-2"
-            title={message.error ?? 'O Captain não conseguiu responder agora.'}
+            title={message.error ?? 'O Amicus não conseguiu responder agora.'}
             action={last && onRegenerate ? <Button size="sm" variant="outline" onClick={onRegenerate}>Tentar de novo</Button> : undefined}
           />
         )}
         {!live && message.status !== 'FAILED' && (
-          <div className={cn('mt-1 flex items-center gap-0.5 transition-opacity', !last && 'opacity-0 group-hover/message:opacity-100 focus-within:opacity-100')}>
+          <div className={cn('mt-1.5 flex items-center gap-3 transition-opacity', !last && 'opacity-0 group-hover/message:opacity-100 focus-within:opacity-100')}>
             {text && <CopyButton text={markdownToText(text)} iconOnly label="Copiar resposta" size="icon-xs" variant="ghost" />}
             {last && onRegenerate && (
-              <IconButton size="icon-xs" variant="ghost" label="Refazer a resposta" onClick={onRegenerate}>
-                <Icon name="sync-alt" size="sm" aria-hidden />
+              // Mesmo tamanho do "Copiar resposta" ao lado (ícone de 12 px, área de clique ampliada pelo ::after).
+              <IconButton size="icon-xs" variant="ghost" label="Refazer a resposta" onClick={onRegenerate}
+                className="relative size-3! min-w-0 p-0 [&_:is(svg,[data-symbol])]:size-3! after:absolute after:-inset-1.5 after:content-[''] pointer-coarse:after:-inset-3">
+                <Icon name="sync-alt" aria-hidden />
               </IconButton>
             )}
           </div>
@@ -208,7 +242,7 @@ function ActivityCard({ proposal: p }: { proposal: ActivityProposal }) {
   );
 }
 
-/** Minuta redigida pelo Captain: prévia, copiar e salvar como documento do Orvya (vinculado ao processo/contato). */
+/** Minuta redigida pelo Amicus: prévia, copiar e salvar como documento do Orvya (vinculado ao processo/contato). */
 function DocumentCard({ proposal: p }: { proposal: DocumentProposal }) {
   const toast = useToast();
   const navigate = useNavigate();

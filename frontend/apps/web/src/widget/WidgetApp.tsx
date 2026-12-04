@@ -263,7 +263,7 @@ export function WidgetApp({ websiteToken, initialToken }: { websiteToken: string
         <Composer inbox={inbox} onSend={sendText} onUpload={upload} onTyping={(on) => { if (token) void api.typing(on).catch(() => undefined); }} color={inbox.color} onBrand={onBrand} />
       )}
       <footer className="shrink-0 pb-2 text-center text-[11px] text-muted-foreground">
-        {inbox.captain && <span className="block px-4 pb-1">Algumas respostas podem ser geradas pelo Captain, a IA do Orvya, e revisadas pela equipe.</span>}
+        {inbox.captain && <span className="block px-4 pb-1">Algumas respostas podem ser geradas pelo Amicus, a IA do Orvya, e revisadas pela equipe.</span>}
         Atendimento com <strong className="font-semibold">Orvya</strong>
       </footer>
     </Shell>
@@ -288,7 +288,7 @@ function Messages({ api, messages, greeting, typing, lastInteractive, onReply, r
         const showName = !mine && m.senderName && (prev?.direction !== 'OUT' || prev?.senderName !== m.senderName);
         return (
           <div key={m.id} className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}>
-            {showName && <span className="mb-0.5 px-1 text-[11px] text-muted-foreground">{m.author === 'AI' ? <><CaptainMark size={11} /> Captain</> : m.senderName}</span>}
+            {showName && <span className="mb-0.5 px-1 text-[11px] text-muted-foreground">{m.author === 'AI' ? <><CaptainMark size={11} /> Amicus</> : m.senderName}</span>}
             {(m.text || m.file) && (
               <Bubble mine={mine} color={color} onBrand={onBrand}>
                 {m.file && <FileView api={api} id={m.id} file={m.file} />}

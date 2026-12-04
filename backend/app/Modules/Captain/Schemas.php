@@ -5,14 +5,16 @@ namespace App\Modules\Captain;
 use App\Core\Validation\Schema;
 use App\Core\Validation\Z;
 
-/** Validação do Captain (Super Admin › Captain e o Copilot do Atendimento). */
+/** Validação do Amicus (Super Admin › Amicus e o Copilot do Atendimento). */
 final class Schemas
 {
     public static function settings(): Schema
     {
         return Z::object([
             'enabled' => Z::boolean()->optional(),
-            'apiKey' => Z::string()->trim()->max(300)->regex('/^sk-ant-[A-Za-z0-9_\-]{10,}$/D', 'Chave da API da Anthropic inválida.')->optional()->nullable(),
+            'apiKey' => Z::string()->trim()->max(300)->regex('/^sk-ant-[A-Za-z0-9_\-]{10,}$/D', 'Chave da API ou token do Claude Code inválido: começa com sk-ant-.')->optional()->nullable(),
+            'officeProvider' => Z::enum(CaptainSettings::PROVIDERS, 'Conta inválida.')->optional(),
+            'supportProvider' => Z::enum(CaptainSettings::PROVIDERS, 'Conta inválida.')->optional(),
             'removeKey' => Z::boolean()->optional(),
             'sessionBudgetCents' => Z::coerceNumber()->int()->min(10, 'Use pelo menos US$ 0,10.')->max(10000, 'Use até US$ 100.')->optional(),
             'monthlyLimitCents' => Z::coerceNumber()->int()->min(0)->max(10_000_000)->optional(),
@@ -100,7 +102,7 @@ final class Schemas
             'id' => Z::string()->max(40)->optional()->nullable(),
             'slug' => Z::string('Informe o identificador.')->trim()->regex('/^[a-z][a-z0-9_]{1,39}$/D', 'Use letras minúsculas, números e "_" (2 a 40, começando por letra).'),
             'title' => Z::string('Informe o nome.')->trim()->min(1, 'Informe o nome.')->max(80),
-            'description' => Z::string('Diga quando o Captain deve usar a ferramenta.')->trim()->min(1, 'Diga quando o Captain deve usar a ferramenta.')->max(1000),
+            'description' => Z::string('Diga quando o Amicus deve usar a ferramenta.')->trim()->min(1, 'Diga quando o Amicus deve usar a ferramenta.')->max(1000),
             'endpointUrl' => Z::string('Informe a URL.')->trim()->min(9, 'Informe a URL.')->max(1000),
             'httpMethod' => Z::enum(['GET', 'POST'])->optional(),
             'authType' => Z::enum(['none', 'bearer', 'basic', 'header'])->optional(),

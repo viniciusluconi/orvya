@@ -8,7 +8,7 @@ import { Spinner as InlineSpinner } from '@orvya/ui/shadcn/spinner';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe, usePerms, useRefreshMe } from '@/lib/auth';
 import { useWelcomeOabAllowed } from '@/modules/onboarding/welcomeOabState';
-import { AccessBrand, AccessCard, AccessFooter, AccessHeading, WelcomeSteps } from './AccessFrame';
+import { AccessBrand, AccessCard, AccessHeading, WelcomeSteps } from './AccessFrame';
 import { readSiteOab } from './accessData';
 import { WELCOME_GOAL_KEYS, WELCOME_GOALS } from './welcomeGoals';
 
@@ -126,7 +126,6 @@ function WelcomeFlow() {
           </div>
         </div>
       </main>
-      <AccessFooter />
     </div>
   );
 }

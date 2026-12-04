@@ -25,7 +25,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 /**
- * "Perguntar ao Captain" no app do escritório: um Copilot sobre processos, prazos, publicações, contatos e
+ * "Perguntar ao Amicus" no app do escritório: um Copilot sobre processos, prazos, publicações, contatos e
  * financeiro, com as permissões de quem pergunta (RLS do escritório, visibilidade dos processos, acesso a
  * publicações e ao financeiro). Processos em segredo de justiça ficam de fora.
  *
@@ -38,7 +38,7 @@ class OfficeCopilot
     private const LIMIT = 10;
 
     private const SYSTEM = <<<'TXT'
-        Você é o Captain, a IA do Orvya, o copiloto da equipe de um escritório de advocacia brasileiro dentro do sistema de gestão Orvya.
+        Você é o Amicus, a IA do Orvya, o copiloto da equipe de um escritório de advocacia brasileiro dentro do sistema de gestão Orvya.
         Responda em português do Brasil, com frases curtas e diretas. Use listas quando ajudarem.
         Para responder sobre processos, prazos, audiências, publicações, contatos ou financeiro, consulte as ferramentas: não responda de memória. Diga quando não encontrar algo ou quando a pessoa não tiver acesso.
         Nunca invente número de processo, data, valor, nome, artigo de lei ou jurisprudência. Você não dá parecer jurídico definitivo: organiza a informação para o advogado decidir.
@@ -478,7 +478,7 @@ class OfficeCopilot
             return $base + ['texto' => mb_substr($text, 0, 15000), 'cortado' => mb_strlen($text) > 15000];
         }
 
-        return $base + ['arquivo' => $d->fileName, 'aviso' => $d->kind === 'LINK' ? 'É um link externo: o Captain não abre o endereço.' : 'É um arquivo enviado: o Captain não lê o conteúdo de arquivos.'];
+        return $base + ['arquivo' => $d->fileName, 'aviso' => $d->kind === 'LINK' ? 'É um link externo: o Amicus não abre o endereço.' : 'É um arquivo enviado: o Amicus não lê o conteúdo de arquivos.'];
     }
 
     /** @return array<string, mixed> */

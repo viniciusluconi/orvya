@@ -71,7 +71,7 @@ TXT;
     private function ready(): void
     {
         if (! $this->settings->configured()) {
-            throw Errors::rule('CAPTAIN_NOT_CONFIGURED', 'O Captain não está configurado. Salve a chave em Super Admin › Captain › Configurações.');
+            throw Errors::rule('CAPTAIN_NOT_CONFIGURED', 'O Amicus não está configurado. Salve a chave em Super Admin › Amicus › Configurações.');
         }
     }
 
@@ -88,10 +88,10 @@ TXT;
         try {
             $text = $this->engine->complete($this->model($c), $system, [['role' => 'user', 'content' => $user]], $max)['text'];
         } catch (Throwable $e) {
-            throw Errors::upstream('O Captain não respondeu agora. Tente de novo.', ['erro' => mb_substr($e->getMessage(), 0, 200)]);
+            throw Errors::upstream('O Amicus não respondeu agora. Tente de novo.', ['erro' => mb_substr($e->getMessage(), 0, 200)]);
         }
         if ($text === '') {
-            throw Errors::upstream('O Captain não respondeu agora. Tente de novo.');
+            throw Errors::upstream('O Amicus não respondeu agora. Tente de novo.');
         }
 
         return $text;
@@ -156,7 +156,7 @@ TXT;
     {
         $a = CaptainReplyService::assistantFor($c);
         $docs = $a ? $this->knowledge->lookupText($a->id, $question) : '';
-        $system = "You are Captain Copilot, an assistant for the Orvya support team. Answer the agent's question about the conversation below, in Brazilian Portuguese, briefly. Base factual statements about the product only on the documentation provided; if it does not cover the question, say so.\n\n<conversation>\n".self::transcript($c, 50)."\n</conversation>"
+        $system = "You are Amicus Copilot, an assistant for the Orvya support team. Answer the agent's question about the conversation below, in Brazilian Portuguese, briefly. Base factual statements about the product only on the documentation provided; if it does not cover the question, say so.\n\n<conversation>\n".self::transcript($c, 50)."\n</conversation>"
             .($docs !== '' ? "\n\n--- BEGIN DOCUMENTATION ---\n{$docs}\n--- END DOCUMENTATION ---" : '');
 
         return $this->call($system, mb_substr($question, 0, 2000), $c, 1500);

@@ -96,7 +96,7 @@ function renderSuggested(suggested: { suggestedId?: string; suggestedTitle?: str
 
 const deadlineTitles: ActivityTitleItem[] = [{ id: 'contestacao', type: 'DEADLINE', name: 'Contestação' }, { id: 'replica', type: 'DEADLINE', name: 'Réplica' }];
 
-it('a sugestão pelo id (o título proposto pelo Captain) vem selecionada, como quem escolhe na lista', async () => {
+it('a sugestão pelo id (o título proposto pelo Amicus) vem selecionada, como quem escolhe na lista', async () => {
   vi.spyOn(api, 'get').mockResolvedValue(deadlineTitles);
   const { qc, changed, select } = renderSuggested({ suggestedId: 'replica', suggestedTitle: 'Contestação' });
   await waitFor(() => expect(select.value).toBe('replica'));

@@ -5,14 +5,15 @@ import { Banner, Button, Dropdown, EmptyState, Icon, IconButton, SearchBox, Skel
 import { cn } from '@orvya/ui/lib/utils';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { useMe, usePerms } from '@/lib/auth';
-import { CaptainMark } from '@/widget/icons';
+import { AmicusAnimated, CaptainMark } from '@/widget/icons';
 import { useCaptainFeature, useCaptainStatus } from '../api';
 import type { CaptainChatPrefill } from '../CaptainChatButton';
 import { CHAT_KEYS, MENTION_META, streamChat, useChat, useChatConfig, useChats, type ChatMessage, type ChatSkill, type ChatSummary, type MentionType, type SendBody } from './api';
 import { Composer, skillIcon, type ComposerHandle, type ComposerSubmit } from './Composer';
+import { attachmentBody } from './attachments';
 import { AssistantMessage, UserMessage } from './MessageView';
 
-/** Mensagens do Captain montadas na tela (ainda chegando, ou interrompidas antes de o servidor mandar a versão gravada). */
+/** Mensagens do Amicus montadas na tela (ainda chegando, ou interrompidas antes de o servidor mandar a versão gravada). */
 const LOCAL_ASSISTANT = 'captain-local-';
 /** Sugestões da conversa vazia, na ordem: as do dia a dia primeiro. */
 const SUGGESTED = ['agenda', 'publicacoes', 'resumo', 'minuta', 'prazo', 'cliente'];
@@ -43,8 +44,8 @@ function groupChats(chats: ChatSummary[]) {
 }
 
 /**
- * Chat do Captain (o "Perguntar ao Captain" do cabeçalho): página inteira com as conversas da pessoa à esquerda, como
- * nos chats de IA. O Captain consulta o escritório com as permissões de quem pergunta (processos, contatos, atividades,
+ * Chat do Amicus (o "Perguntar ao Amicus" do cabeçalho): página inteira com as conversas da pessoa à esquerda, como
+ * nos chats de IA. O Amicus consulta o escritório com as permissões de quem pergunta (processos, contatos, atividades,
  * documentos, publicações e financeiro), calcula prazos no servidor e propõe o que criar — prazo, tarefa, audiência,
  * evento ou minuta —, sempre para a pessoa conferir e salvar. "@" cita um item do Orvya e "/" escolhe uma habilidade.
  */
@@ -84,6 +85,13 @@ export default function CaptainChatPage() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [search, setSearch] = useState('');
+  // Busca recolhida no ícone da lupa, como no Gemini; fica aberta enquanto houver um termo.
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchWrap = useRef<HTMLDivElement>(null);
+  // Ao abrir a busca pela lupa, o cursor já vai para o campo.
+  useEffect(() => {
+    if (searchOpen) searchWrap.current?.querySelector('input')?.focus();
+  }, [searchOpen]);
   /** Conversa sendo renomeada e onde (na lista ou no cabeçalho): um campo só, para o foco não pular entre dois. */
   const [renaming, setRenaming] = useState<{ id: string; at: 'list' | 'header' } | null>(null);
   const chats = useChats(search);
@@ -96,6 +104,37 @@ export default function CaptainChatPage() {
   const skills = useMemo(() => config.data?.skills ?? [], [config.data]);
   /** Conversa nova, ainda sem mensagens: saudação, sugestões e o composer no centro da tela. */
   const empty = !chatId && thread.messages.length === 0;
+  // Saudação parada: depois de ~10 s sem digitar, clicar ou rolar, o Amicus boceja (2,8 s); parado ainda, boceja de novo
+  // a cada 30 s. Qualquer atividade recomeça a contagem.
+  const [yawn, setYawn] = useState(false);
+  useEffect(() => {
+    if (!empty) {
+      setYawn(false);
+      return;
+    }
+    let idle: ReturnType<typeof setTimeout> | undefined;
+    let stop: ReturnType<typeof setTimeout> | undefined;
+    const arm = (ms: number) => {
+      clearTimeout(idle);
+      idle = setTimeout(() => {
+        setYawn(true);
+        stop = setTimeout(() => { setYawn(false); arm(30_000); }, 2_800);
+      }, ms);
+    };
+    const reset = () => {
+      clearTimeout(stop);
+      setYawn(false);
+      arm(10_000);
+    };
+    const events = ['keydown', 'pointerdown', 'input', 'wheel'] as const;
+    events.forEach((e) => window.addEventListener(e, reset, { passive: true }));
+    arm(10_000);
+    return () => {
+      clearTimeout(idle);
+      clearTimeout(stop);
+      events.forEach((e) => window.removeEventListener(e, reset));
+    };
+  }, [empty]);
   const mentionTypes = useMemo<MentionType[]>(() => config.data?.mentionTypes ?? [], [config.data]);
   const provider = feature.status?.provider ?? null;
 
@@ -180,7 +219,7 @@ export default function CaptainChatPage() {
     pendingText.current = '';
     stick.current = true;
     setBusy(true);
-    setAnnounce('O Captain está respondendo…');
+    setAnnounce('O Amicus está respondendo…');
     streamingId.current = `${LOCAL_ASSISTANT}${Date.now()}`;
     const assistant: ChatMessage = {
       id: streamingId.current, role: 'ASSISTANT', content: '', parts: [], mentions: [], skill: null, proposals: [], status: 'STREAMING', error: null,
@@ -197,7 +236,8 @@ export default function CaptainChatPage() {
             ...t,
             id: chat?.id ?? t.id,
             chat: chat ?? t.chat,
-            messages: optimistic ? t.messages.map((m) => (m.id === optimistic.id ? message : m)) : t.messages,
+            // A miniatura local das imagens continua na mensagem gravada (o servidor não devolve o arquivo).
+            messages: optimistic ? t.messages.map((m) => (m.id === optimistic.id ? { ...message, parts: message.parts.map((p, i) => (p.type === 'attachment' && optimistic.parts[i]?.type === 'attachment' ? { ...p, preview: (optimistic.parts[i] as { preview?: string | null }).preview ?? null } : p)) } : m)) : t.messages,
           }));
           if (chat && !body.chatId) navigate(`/app/captain/${chat.id}`, { replace: true });
           void qc.invalidateQueries({ queryKey: CHAT_KEYS.lists });
@@ -250,7 +290,7 @@ export default function CaptainChatPage() {
         patchAssistant((m) => ({ ...m, status: 'STOPPED' }));
         scheduleSync();
       } else if (!started && e instanceof ApiError) {
-        // Nada começou (Captain indisponível, teto do mês, muitas perguntas seguidas): a pergunta volta para a caixa.
+        // Nada começou (Amicus indisponível, teto do mês, muitas perguntas seguidas): a pergunta volta para a caixa.
         setThread((t) => ({ ...t, messages: t.messages.filter((m) => m.id !== streamingId.current && m.id !== optimistic?.id) }));
         if (restore) setRestoreValue(restore);
         toast.error(errorMessage(e));
@@ -262,7 +302,7 @@ export default function CaptainChatPage() {
     } finally {
       if (stream.current === controller) stream.current = null;
       setBusy(!!stream.current);
-      if (!stream.current) setAnnounce(finished ? 'Resposta do Captain pronta.' : '');
+      if (!stream.current) setAnnounce(finished ? 'Resposta do Amicus pronta.' : '');
       void qc.invalidateQueries({ queryKey: CHAT_KEYS.lists });
       const id = threadRef.current.id;
       if (finished && id) {
@@ -275,14 +315,27 @@ export default function CaptainChatPage() {
     }
   };
 
-  const send = (value: ComposerSubmit) => {
+  const send = async (value: ComposerSubmit) => {
     if (busy) return;
     if (!threadRef.current.id && !threadRef.current.messages.length) rememberDock();
+    const files = value.attachments ?? [];
     const optimistic: ChatMessage = {
-      id: `local-${Date.now()}`, role: 'USER', content: value.content, parts: [], mentions: value.mentions, skill: value.skill?.id ?? null, proposals: [],
-      status: 'OK', error: null, provider: null, createdAt: new Date().toISOString(),
+      id: `local-${Date.now()}`, role: 'USER', content: value.content,
+      parts: files.map((a) => ({ type: 'attachment' as const, name: a.name, mime: a.type, size: a.size, preview: a.preview })),
+      mentions: value.mentions, skill: value.skill?.id ?? null, proposals: [], status: 'OK', error: null, provider: null, createdAt: new Date().toISOString(),
     };
-    void run({ chatId: threadRef.current.id, content: value.content, mentions: value.mentions.map(({ type, id }) => ({ type, id })), skill: value.skill?.id ?? null }, optimistic, value);
+    let attachments: Awaited<ReturnType<typeof attachmentBody>>[] = [];
+    try {
+      attachments = await Promise.all(files.map(attachmentBody));
+    } catch {
+      toast.error('Não foi possível ler os arquivos anexados.');
+      setRestoreValue(value);
+      return;
+    }
+    void run({
+      chatId: threadRef.current.id, content: value.content, mentions: value.mentions.map(({ type, id }) => ({ type, id })), skill: value.skill?.id ?? null,
+      ...(attachments.length ? { attachments } : {}),
+    }, optimistic, value);
   };
 
   const regenerate = () => {
@@ -293,7 +346,7 @@ export default function CaptainChatPage() {
   };
 
   const suggest = (skill: ChatSkill) => {
-    if (INSTANT.has(skill.id) && !skill.mention) send({ content: '', mentions: [], skill });
+    if (INSTANT.has(skill.id) && !skill.mention) void send({ content: '', mentions: [], skill, attachments: [] });
     else composer.current?.applySkill(skill);
   };
 
@@ -396,11 +449,11 @@ export default function CaptainChatPage() {
   if (!feature.visible) {
     return (
       <div className="py-10">
-        <h1 className="sr-only">Captain</h1>
+        <h1 className="sr-only">Amicus</h1>
         <EmptyState
-          title="O Captain não está ativo neste escritório"
-          description="O Captain responde perguntas sobre processos, prazos, publicações e clientes, calcula prazos e redige minutas. Quem administra o escritório liga em Configurações › Captain."
-          action={perms.can('admin.access') ? <Button asChild className="captain-button"><Link to="/app/config/captain">Abrir as configurações do Captain</Link></Button> : undefined}
+          title="O Amicus não está ativo neste escritório"
+          description="O Amicus responde perguntas sobre processos, prazos, publicações e clientes, calcula prazos e redige minutas. Quem administra o escritório liga em Configurações › Amicus."
+          action={perms.can('admin.access') ? <Button asChild className="captain-button"><Link to="/app/config/captain">Abrir as configurações do Amicus</Link></Button> : undefined}
         />
       </div>
     );
@@ -428,22 +481,51 @@ export default function CaptainChatPage() {
     // tratam o deles antes).
     <div data-full-bleed onKeyDown={onPageKeyDown} className="relative flex h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset))] min-h-[480px] w-full overflow-hidden">
       <p className="sr-only" role="status">{announce}</p>
-      {mobileOpen && <button type="button" aria-label="Fechar as conversas" className="fixed inset-0 z-40 bg-black/40 md:hidden" onClick={() => setMobileOpen(false)} />}
+      {/* O painel abre e fecha deslizando: no computador a largura vai de 0 a 18 rem (o conteúdo tem largura fixa e não se
+          espreme); no celular a gaveta entra pela esquerda e o fundo escurece junto. Fechado, fica `invisible` (fora do
+          teclado e dos leitores de tela) só depois que a animação termina. */}
+      <button
+        type="button"
+        aria-label="Fechar as conversas"
+        tabIndex={-1}
+        className={cn(
+          'fixed inset-0 z-40 bg-black/40 duration-300 ease-[cubic-bezier(.2,0,0,1)] motion-reduce:transition-none md:hidden',
+          mobileOpen ? 'opacity-100 transition-opacity' : 'invisible opacity-0 transition-[opacity,visibility]',
+        )}
+        onClick={() => setMobileOpen(false)}
+      />
       <aside
         ref={aside}
-        aria-label="Conversas com o Captain"
+        aria-label="Conversas com o Amicus"
         className={cn(
-          'flex w-72 shrink-0 flex-col border-r border-border bg-background',
+          'flex shrink-0 overflow-hidden bg-background duration-300 ease-[cubic-bezier(.2,0,0,1)] motion-reduce:transition-none',
+          // A visibilidade só anima ao fechar: ao abrir o painel já fica visível (e focável) desde o primeiro quadro.
+          'md:border-r md:border-border',
+          sidebarOpen ? 'md:w-72 md:transition-[width,border-color]' : 'md:invisible md:w-0 md:border-transparent md:transition-[width,border-color,visibility]',
           'max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-50 max-md:w-[85vw] max-md:max-w-80 max-md:shadow-xl',
-          mobileOpen ? 'max-md:flex' : 'max-md:hidden',
-          sidebarOpen ? 'md:flex' : 'md:hidden',
+          mobileOpen ? 'max-md:translate-x-0 max-md:transition-transform' : 'max-md:invisible max-md:-translate-x-full max-md:transition-[transform,visibility]',
         )}
       >
-        <div className="flex items-center gap-2 px-3 pt-3">
-          <span className="flex min-w-0 flex-1 items-center gap-2 text-sm">
-            <CaptainMark size={18} />
-            <span className="captain-text truncate">Captain</span>
+        <div className="flex h-full w-72 shrink-0 flex-col max-md:w-full">
+        {/* Barra no estilo do Gemini: marca, lupa e recolher no topo; "Novo chat" como item de navegação; o histórico em
+            linhas de pílula, sem fundo em repouso, com os grupos em texto discreto. */}
+        <div className="flex h-12 items-center gap-1 pr-2 pl-4">
+          <span className="flex min-w-0 flex-1 items-center gap-2 text-base font-medium">
+            <CaptainMark size={20} />
+            <span className="captain-text truncate">Amicus</span>
           </span>
+          <IconButton
+            size="icon-sm"
+            label={searchOpen || search ? 'Fechar a busca' : 'Buscar'}
+            aria-expanded={searchOpen || !!search}
+            onClick={() => {
+              const opened = searchOpen || !!search;
+              setSearchOpen(!opened);
+              if (opened) setSearch('');
+            }}
+          >
+            <Icon name="search" size="md" aria-hidden />
+          </IconButton>
           <IconButton size="icon-sm" label="Esconder as conversas" className="max-md:hidden" onClick={() => setSidebarOpen(false)}>
             <Icon name="sidebar" size="md" aria-hidden />
           </IconButton>
@@ -451,21 +533,45 @@ export default function CaptainChatPage() {
             <Icon name="times" size="md" aria-hidden />
           </IconButton>
         </div>
-        <div className="flex flex-col gap-2 p-3">
-          <Button data-new-chat variant="outline" className="justify-start gap-2" onClick={newChat}>
-            <Icon name="pen-to-square" size="sm" aria-hidden className="captain-mark" /> Novo chat
-          </Button>
-          <SearchBox value={search} onCommit={setSearch} commitDelay={250} inputLabel="Buscar nas conversas" placeholder="Buscar nas conversas…" className="w-full" />
+        {/* A busca desce e sobe deslizando (a linha da grade vai de 0fr à altura do campo), em formato de pílula. Fechada,
+            fica `invisible` depois da animação, fora do teclado e dos leitores de tela. */}
+        <div
+          ref={searchWrap}
+          className={cn(
+            'grid duration-300 ease-[cubic-bezier(.2,0,0,1)] motion-reduce:transition-none',
+            // A visibilidade só anima ao fechar (some no fim); ao abrir já fica visível, para o foco ir direto ao campo.
+            searchOpen || search ? 'grid-rows-[1fr] opacity-100 transition-[grid-template-rows,opacity]' : 'invisible grid-rows-[0fr] opacity-0 transition-[grid-template-rows,opacity,visibility]',
+          )}
+        >
+          <div className="min-h-0 overflow-hidden">
+            <div className="px-3 pt-0.5 pb-2">
+              <SearchBox value={search} onCommit={setSearch} commitDelay={250} inputLabel="Buscar nas conversas" placeholder="Buscar nas conversas…"
+                className="w-full [&_[data-slot=input-group]]:rounded-full" />
+            </div>
+          </div>
+        </div>
+        <div className="px-2 pt-1 pb-2">
+          <button
+            type="button"
+            data-new-chat
+            onClick={newChat}
+            className={cn(
+              'flex h-10 w-full items-center gap-3 rounded-full px-3 text-sm text-foreground transition-colors hover:bg-action-hover',
+              !chatId && 'bg-accent font-medium text-accent-foreground',
+            )}
+          >
+            <Icon name="pen-to-square" size="md" aria-hidden /> Novo chat
+          </button>
         </div>
         <nav aria-label="Histórico de conversas" className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
           {chats.isPending && <div className="flex flex-col gap-2 px-1"><Skeleton height={32} count={4} /></div>}
           {chats.error && <p className="m-0 px-2 text-sm text-destructive">{errorMessage(chats.error)}</p>}
           {chats.data && !chats.data.length && (
-            <p className="m-0 px-2 py-4 text-sm text-muted-foreground">{search ? `Nenhuma conversa com “${search}”.` : 'Suas conversas com o Captain aparecem aqui. Só você as vê.'}</p>
+            <p className="m-0 px-2 py-4 text-sm text-muted-foreground">{search ? `Nenhuma conversa com “${search}”.` : 'Suas conversas com o Amicus aparecem aqui. Só você as vê.'}</p>
           )}
           {groups.map((group) => (
-            <section key={group.label} aria-label={group.label} className="mt-3 first:mt-1">
-              <h2 className="m-0 px-2 pb-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{group.label}</h2>
+            <section key={group.label} aria-label={group.label} className="mt-4 first:mt-2">
+              <h2 className="m-0 px-3 pb-1.5 text-sm font-normal text-muted-foreground">{group.label}</h2>
               <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
                 {group.chats.map((chat) => (
                   <li key={chat.id} className="group/chat relative">
@@ -477,12 +583,13 @@ export default function CaptainChatPage() {
                           to={`/app/captain/${chat.id}`}
                           onClick={() => setMobileOpen(false)}
                           className={({ isActive }) => cn(
-                            'flex h-9 items-center gap-2 rounded-md pr-9 pl-2 text-sm text-foreground no-underline hover:bg-action-hover',
+                            'flex h-9 items-center gap-2 rounded-full pr-2 pl-3 text-sm group-hover/chat:pr-9 group-focus-within/chat:pr-9 group-has-[[aria-expanded=true]]/chat:pr-9 max-md:pr-9 text-foreground no-underline transition-colors hover:bg-action-hover',
                             isActive && 'bg-accent font-medium text-accent-foreground',
                           )}
                         >
-                          {chat.pinned && <Icon name="star" size="xs" aria-label="Fixada" className="shrink-0 captain-mark" />}
-                          <span className="truncate">{chat.title}</span>
+                          <span className="min-w-0 flex-1 truncate">{chat.title}</span>
+                          {/* Fixada: a marca à direita, como no Gemini; dá lugar ao menu da conversa no hover. */}
+                          {chat.pinned && <Icon name="star" size="xs" aria-label="Fixada" className="shrink-0 text-muted-foreground transition-opacity group-hover/chat:opacity-0 group-focus-within/chat:opacity-0 max-md:hidden" />}
                         </NavLink>
                         <span className="absolute top-1/2 right-1 -translate-y-1/2 opacity-0 transition-opacity group-hover/chat:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100 max-md:opacity-100">
                           <Dropdown
@@ -503,6 +610,7 @@ export default function CaptainChatPage() {
             </section>
           ))}
         </nav>
+        </div>
       </aside>
 
       <section className="relative flex min-w-0 flex-1 flex-col" aria-label="Conversa">
@@ -543,15 +651,13 @@ export default function CaptainChatPage() {
         </header>
 
         {!feature.usable && feature.reason && (
-          <Banner tone="warning" className="m-3 mb-0" title="O Captain não pode responder agora">{feature.reason}</Banner>
+          <Banner tone="warning" className="m-3 mb-0" title="O Amicus não pode responder agora">{feature.reason}</Banner>
         )}
 
         {empty ? (
-          <div className="flex min-h-0 flex-1 flex-col justify-end overflow-y-auto px-4 pt-6">
+          <div className="flex min-h-0 flex-1 flex-col justify-center overflow-y-auto px-4 py-6">
             <div className="mx-auto mb-4 flex w-full max-w-2xl flex-col items-center text-center motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300">
-              <span className="captain-pixels mb-3 flex size-10 items-center justify-center rounded-xl border border-(--captain-line)" aria-hidden>
-                <CaptainMark size={22} />
-              </span>
+              <AmicusAnimated size={48} className="captain-mark mb-3" mode={yawn ? 'yawn' : 'idle'} />
               <h2 className="m-0 text-xl font-semibold tracking-tight">Olá{first ? `, ${first}` : ''} 👋</h2>
               <p className="m-0 mt-1 text-sm text-muted-foreground">Como posso ajudar no escritório hoje?</p>
             </div>
@@ -569,7 +675,7 @@ export default function CaptainChatPage() {
                 <EmptyState
                   compact
                   title="Conversa não encontrada"
-                  description="Ela pode ter sido excluída. As conversas com o Captain são só de quem as começou."
+                  description="Ela pode ter sido excluída. As conversas com o Amicus são só de quem as começou."
                   action={<Button className="captain-button" onClick={newChat}>Começar uma conversa</Button>}
                 />
               )}
@@ -592,20 +698,14 @@ export default function CaptainChatPage() {
           </IconButton>
         )}
         {!missing && (
-          <div ref={dock} className={cn('mx-auto w-full shrink-0 px-4', empty ? 'max-w-2xl' : 'max-w-3xl pb-2.5')}>
+          <div ref={dock} className={cn('mx-auto w-full shrink-0 px-4 pb-2.5', empty ? 'max-w-2xl' : 'max-w-3xl')}>
             <Suggestions skills={suggestions} show={empty && feature.usable} onPick={suggest} />
             <Composer ref={composer} hero={empty} autoFocus {...composerProps} />
-            {empty ? (
-              <p className="m-0 mt-3 text-center text-[11px] text-muted-foreground">
-                Digite <kbd className="rounded border border-border bg-muted px-1 font-sans">@</kbd> para citar um processo, contato, atividade, documento ou publicação e{' '}
-                <kbd className="rounded border border-border bg-muted px-1 font-sans">/</kbd> para escolher uma habilidade.
-              </p>
-            ) : (
-              <p className="m-0 mt-1.5 text-center text-[11px] text-muted-foreground">O Captain pode errar. Confira prazos, datas e dados importantes antes de usar.</p>
+            {!empty && (
+              <p className="m-0 mt-1.5 text-center text-[11px] text-muted-foreground">O Amicus pode errar. Confira prazos, datas e dados importantes antes de usar.</p>
             )}
           </div>
         )}
-        {empty && <div aria-hidden className="min-h-6 flex-[1.15]" />}
       </section>
     </div>
   );

@@ -131,7 +131,7 @@ describe('catálogo de ícones do app', () => {
     expect(missing).toEqual([]);
   });
 
-  it('usa só desenhos de traço do Lucide, na grade de 24 sem a margem (o WhatsApp segue o logo do FA 4.7 e o Captain a marca do Chatwoot, preenchidos)', () => {
+  it('usa só desenhos de traço do Lucide, na grade de 24 sem a margem (o WhatsApp segue o logo do FA 4.7 e o ícone captain a marca do Amicus, preenchidos)', () => {
     for (const [name, entry] of Object.entries(ICON_PATHS)) {
       const { viewBox, d } = entry;
       const stroke = 'stroke' in entry && entry.stroke;

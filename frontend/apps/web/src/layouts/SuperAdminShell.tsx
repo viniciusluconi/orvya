@@ -8,6 +8,7 @@ import { hasPlatformArea, hasPlatformPermission, platformHome } from '@orvya/sha
 import { RecoveryBoundary } from '@/components/RecoveryBoundary';
 import { errorMessage } from '@/lib/api';
 import { useMe, useSignOut } from '@/lib/auth';
+import { useSupportChat } from '@/lib/supportChat';
 import { DARK_MODE_ENABLED, getAppTheme, setAppTheme, subscribeAppTheme } from '@/lib/theme';
 import { useSupportCounts } from '@/modules/superadmin/pages/support/supportCounts';
 import { ADMIN_NAV_GROUPS, isNavItemActive, visibleNav, type AdminNavItem } from './superAdminNav';
@@ -207,6 +208,8 @@ function SuperAdminLayout({ section }: { section: AdminSectionNav | null }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const signOut = useAdminSignOut();
+  // Chat do suporte (o widget da caixa de website), como no app dos escritórios.
+  useSupportChat(me.supportChat, me.user);
   const [commandOpen, setCommandOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const items = visibleNav(me.user, '', me.features);

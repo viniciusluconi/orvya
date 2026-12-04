@@ -175,7 +175,7 @@ class SupportInboxesService
     {
         $before = ['nome' => $i->name, 'ligada' => (bool) $i->enabled];
         $changes = array_intersect_key($input, array_flip(['name']));
-        // Assistente do Captain que responde na caixa (WhatsApp ou website); null tira o Captain.
+        // Assistente do Amicus que responde na caixa (WhatsApp ou website); null tira o Amicus.
         if (array_key_exists('captainAssistantId', $input)) {
             $assistant = $input['captainAssistantId'];
             if ($assistant !== null && ! CaptainAssistant::admin()->where('id', $assistant)->exists()) {

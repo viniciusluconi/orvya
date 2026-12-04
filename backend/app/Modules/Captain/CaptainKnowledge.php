@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
- * Base de conhecimento do Captain: os FAQs aprovados e os documentos prontos do assistente, com a busca de texto do
+ * Base de conhecimento do Amicus: os FAQs aprovados e os documentos prontos do assistente, com a busca de texto do
  * PostgreSQL em português (índices GIN da migration). Faz o papel do `faq_lookup` do Chatwoot, que lá usa embeddings;
  * aqui a busca é por termos (qualquer termo, ordenado pela relevância), sem serviço de vetores.
  */

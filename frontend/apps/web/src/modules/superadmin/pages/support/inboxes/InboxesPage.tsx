@@ -59,7 +59,7 @@ function InboxesPage() {
             },
             { key: 'channel', header: 'Canal', render: (i) => (i.channel === 'WHATSAPP' ? 'WhatsApp' : 'Website (widget)') },
             { key: 'open', header: 'Conversas abertas', align: 'right', render: (i) => (i.openConversations ?? 0).toLocaleString('pt-BR') },
-            { key: 'captain', header: 'Captain', render: (i) => (i.captainAssistantId ? <Badge tone="info">Ligado</Badge> : <span className="text-muted-foreground">—</span>) },
+            { key: 'captain', header: 'Amicus', render: (i) => (i.captainAssistantId ? <Badge tone="info">Ligado</Badge> : <span className="text-muted-foreground">—</span>) },
             { key: 'state', header: 'Situação', render: (i) => (i.enabled ? <Badge tone="success">Ligada</Badge> : <Badge>Desligada</Badge>) },
           ]}
         />

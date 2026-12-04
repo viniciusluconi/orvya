@@ -11,13 +11,14 @@ use Anthropic\Beta\Agents\BetaManagedAgentsURLMCPServerParams;
 use Anthropic\Beta\Vaults\Credentials\ManagedAgentsStaticBearerCreateParams;
 use Anthropic\Client;
 use App\Core\Errors\Errors;
+use App\Modules\Captain\AnthropicClient;
 use App\Modules\Captain\CaptainSettings;
 use GuzzleHttp\Client as GuzzleClient;
 use Throwable;
 
 /**
- * Captain pelos Managed Agents da Anthropic (SDK anthropic-ai/sdk). O agente não recebe o toolset de sandbox
- * (bash, arquivos, web): só as ferramentas próprias do Captain e os servidores MCP da caixa, com permissão liberada
+ * Amicus pelos Managed Agents da Anthropic (SDK anthropic-ai/sdk). O agente não recebe o toolset de sandbox
+ * (bash, arquivos, web): só as ferramentas próprias do Amicus e os servidores MCP da caixa, com permissão liberada
  * (foram cadastrados pelo Super Admin). O stream da sessão usa um transporte Guzzle com `stream` ligado, como pede o SDK.
  */
 class ManagedAgentsEngine implements CaptainEngine
@@ -33,10 +34,11 @@ class ManagedAgentsEngine implements CaptainEngine
         }
         $key = $this->settings->apiKey();
         if ($key === null) {
-            throw Errors::rule('CAPTAIN_NOT_CONFIGURED', 'Salve a chave da API da Anthropic em Captain › Configurações.');
+            throw Errors::rule('CAPTAIN_NOT_CONFIGURED', 'Salve a chave da API da Anthropic ou conecte o Claude em Amicus › Motor.');
         }
 
-        return $this->client = new Client(apiKey: $key);
+        // Chave de API ou token do Claude Code (Bearer + beta de OAuth junto ao beta dos Managed Agents).
+        return $this->client = AnthropicClient::for($key);
     }
 
     public function syncAgent(array $spec, ?string $agentId, ?int $version): array
@@ -136,7 +138,7 @@ class ManagedAgentsEngine implements CaptainEngine
                         $out['costCents'] = (int) round((float) $amount);
                     }
                 } elseif ($type === 'session.error') {
-                    $out['error'] = mb_substr((string) ($e['error']['message'] ?? 'Erro na sessão do Captain.'), 0, 500);
+                    $out['error'] = mb_substr((string) ($e['error']['message'] ?? 'Erro na sessão do Amicus.'), 0, 500);
                 } elseif ($type === 'session.status_terminated') {
                     $out['stop'] = 'terminated';
                     break;
@@ -163,7 +165,7 @@ class ManagedAgentsEngine implements CaptainEngine
     public function mcpCredential(string $name, string $url, string $token, ?string $vaultId): array
     {
         $vaults = $this->client()->beta->vaults;
-        $vaultId ??= $vaults->create(displayName: 'Captain · '.mb_substr($name, 0, 60), metadata: ['app' => 'orvya-captain'])->id;
+        $vaultId ??= $vaults->create(displayName: 'Amicus · '.mb_substr($name, 0, 60), metadata: ['app' => 'orvya-captain'])->id;
         $cred = $vaults->credentials->create(vaultID: $vaultId, auth: ManagedAgentsStaticBearerCreateParams::with(token: $token, mcpServerURL: $url), displayName: mb_substr($name, 0, 60));
 
         return ['vaultId' => $vaultId, 'credentialId' => $cred->id];

@@ -15,36 +15,60 @@ use Illuminate\Support\Str;
  * código no Orvya, e o fluxo é o mesmo.
  *
  * A tentativa fica 10 min no cache, presa ao escritório e ao usuário que começou. O client ID (`oaiapp_…`) vem da
- * aprovação do Orvya no programa da OpenAI (CAPTAIN_CHATGPT_CLIENT_ID). Sem ele, o fluxo usa o provedor simulado
- * ({@see SimulatedChatGptProvider}) quando CAPTAIN_CHATGPT_SIMULATED=true; o padrão é ligado fora de produção e
- * desligado em produção. Sem client ID e sem o simulado, a opção aparece como aguardando aprovação.
+ * aprovação do Orvya no programa da OpenAI (CAPTAIN_CHATGPT_CLIENT_ID). Sem ele, o "Continuar com ChatGPT" não aparece
+ * e a conexão é pelo login do Codex ({@see fromCodexAuth()}).
  */
 class ChatGptOAuth
 {
     private const TTL = 600;
 
-    public function __construct(private SimulatedChatGptProvider $simulated) {}
+    /** Marca, no refresh token guardado, a conexão feita pelo login do Codex CLI (renova com o client ID do Codex). */
+    public const CODEX_REFRESH_PREFIX = 'codex:';
+
+    /** "Conectar com o Codex": o auth.json do `codex login` colado na tela (CAPTAIN_CHATGPT_CODEX). */
+    public static function codexEnabled(): bool
+    {
+        return (bool) config('orvya.captain.chatgpt_codex');
+    }
+
+    /**
+     * Conexão pelo login do Codex CLI: lê o ~/.codex/auth.json colado (`tokens.access_token`, `refresh_token`,
+     * `id_token` e `account_id`). A validade vem do `exp` do access token; e-mail e plano, do id_token.
+     *
+     * @return array{accessToken: string, refreshToken: ?string, expiresAt: int, accountId: ?string, email: ?string, plan: ?string}
+     */
+    public function fromCodexAuth(string $json): array
+    {
+        $data = json_decode($json, true);
+        $tokens = is_array($data) && is_array($data['tokens'] ?? null) ? $data['tokens'] : null;
+        if ($tokens === null || ! is_string($tokens['access_token'] ?? null) || $tokens['access_token'] === '') {
+            throw Errors::field('auth', 'Cole o conteúdo inteiro do auth.json do Codex: ele tem um bloco "tokens" depois do codex login com a conta do ChatGPT.');
+        }
+        $exp = (int) (self::claims($tokens['access_token'])['exp'] ?? 0);
+        $refresh = is_string($tokens['refresh_token'] ?? null) && $tokens['refresh_token'] !== '' ? $tokens['refresh_token'] : null;
+        if ($exp > 0 && $exp <= time() && $refresh === null) {
+            throw Errors::field('auth', 'Este login do Codex já expirou. Rode codex login de novo e cole o auth.json novo.');
+        }
+        $r = self::result(['access_token' => $tokens['access_token'], 'refresh_token' => $refresh, 'expires_in' => $exp > 0 ? $exp - time() : 3600], self::claims((string) ($tokens['id_token'] ?? '')));
+        if (is_string($tokens['account_id'] ?? null) && $tokens['account_id'] !== '') {
+            $r['accountId'] = $tokens['account_id'];
+        }
+        if ($r['accountId'] === null) {
+            throw Errors::field('auth', 'O auth.json não traz a conta do ChatGPT. Rode codex login entrando com a conta do ChatGPT (não com chave de API).');
+        }
+        $r['refreshToken'] = $refresh !== null ? self::CODEX_REFRESH_PREFIX.$refresh : null;
+
+        return $r;
+    }
 
     public static function configured(): bool
     {
         return self::clientId() !== '';
     }
 
-    /** O client ID real sempre vence; o simulado entra quando configurado (em produção, só com a opção explícita). */
-    public static function simulated(): bool
-    {
-        if (trim((string) config('orvya.captain.chatgpt_client_id')) !== '') {
-            return false;
-        }
-
-        return (bool) config('orvya.captain.chatgpt_simulated');
-    }
-
     public static function clientId(): string
     {
-        $real = trim((string) config('orvya.captain.chatgpt_client_id'));
-
-        return $real !== '' ? $real : (self::simulated() ? SimulatedChatGptProvider::CLIENT_ID : '');
+        return trim((string) config('orvya.captain.chatgpt_client_id'));
     }
 
     public static function redirectUri(): string
@@ -68,7 +92,6 @@ class ChatGptOAuth
         if (! self::configured()) {
             throw Errors::rule('CAPTAIN_CHATGPT_UNAVAILABLE', 'A conexão com o ChatGPT ainda aguarda a aprovação do Orvya pela OpenAI.');
         }
-        $simulated = self::simulated();
         $clientId = self::clientId();
         $verifier = self::b64url(random_bytes(48));
         $state = Str::random(40);
@@ -79,7 +102,6 @@ class ChatGptOAuth
             'verifier' => $verifier,
             'nonce' => $nonce,
             'clientId' => $clientId,
-            'simulated' => $simulated,
         ], self::TTL);
         $query = http_build_query([
             'response_type' => 'code',
@@ -91,7 +113,7 @@ class ChatGptOAuth
             'code_challenge' => self::b64url(hash('sha256', $verifier, true)),
             'code_challenge_method' => 'S256',
         ], '', '&', PHP_QUERY_RFC3986);
-        $authorize = $simulated ? SimulatedChatGptProvider::authorizeUrl() : (string) config('orvya.captain.chatgpt_authorize_url');
+        $authorize = (string) config('orvya.captain.chatgpt_authorize_url');
 
         return ['url' => $authorize.(str_contains($authorize, '?') ? '&' : '?').$query, 'redirectUri' => self::redirectUri()];
     }
@@ -114,7 +136,7 @@ class ChatGptOAuth
             'client_id' => (string) ($attempt['clientId'] ?? self::clientId()),
             'code_verifier' => (string) ($attempt['verifier'] ?? ''),
         ];
-        $tokens = ($attempt['simulated'] ?? false) ? $this->simulated->token($form) : $this->token($form);
+        $tokens = $this->token($form);
         $claims = self::claims((string) ($tokens['id_token'] ?? ''));
         if (isset($claims['nonce']) && $claims['nonce'] !== ($attempt['nonce'] ?? null)) {
             throw Errors::rule('CAPTAIN_CHATGPT_STATE', 'A resposta da OpenAI não corresponde a esta autorização. Tente de novo.');
@@ -130,11 +152,16 @@ class ChatGptOAuth
      */
     public function refresh(string $refreshToken): array
     {
-        if (str_starts_with($refreshToken, SimulatedChatGptProvider::REFRESH_PREFIX)) {
-            if (! self::simulated()) {
-                throw new OfficeLlmException('AUTH', 'A conexão simulada com o ChatGPT não vale mais neste ambiente. Conecte de novo.');
+        if (str_starts_with($refreshToken, self::CODEX_REFRESH_PREFIX)) {
+            $codexClient = trim((string) config('orvya.captain.codex_client_id'));
+            if ($codexClient === '') {
+                throw new OfficeLlmException('AUTH', 'O login do Codex venceu. Rode codex login de novo e cole o auth.json em Configurações › Amicus.');
             }
-            $tokens = $this->simulated->refresh($refreshToken);
+            $tokens = $this->token(['grant_type' => 'refresh_token', 'refresh_token' => substr($refreshToken, strlen(self::CODEX_REFRESH_PREFIX)), 'client_id' => $codexClient]);
+            $r = self::result($tokens, self::claims((string) ($tokens['id_token'] ?? '')));
+            $r['refreshToken'] = $r['refreshToken'] !== null ? self::CODEX_REFRESH_PREFIX.$r['refreshToken'] : null;
+
+            return $r;
         } else {
             $tokens = $this->token(['grant_type' => 'refresh_token', 'refresh_token' => $refreshToken, 'client_id' => self::clientId()]);
         }

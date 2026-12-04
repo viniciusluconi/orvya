@@ -275,28 +275,28 @@
   box-shadow: none !important;
 }
 
-/* Listas e dropdowns, como os menus compactos do Astrea: painel branco com borda fina, 4 px de raio e sombra curta,
-   5 px acima e abaixo, opções de 30 px (5 px acima e abaixo do texto) sem divisórias, com texto de 14 px alinhado ao dos campos (10 px), sempre à
-   esquerda, e a opção ativa ou selecionada em cinza claro (--muted), na cor do texto. */
+/* Listas e dropdowns dos campos, como as listas do shadcn nas cores do Orvya: painel com borda fina, 8 px de raio e
+   sombra suave, 4 px de respiro, opções arredondadas (6 px) com texto de 14 px a 8 px da borda, e a opção ativa ou
+   selecionada no fundo de destaque (--accent), na cor do texto. */
 [data-field-options] { border-radius: 0; padding: 0; }
 .field-options-list,
 [data-field-options] [data-slot='command-list'] {
   max-height: min(200px, var(--radix-popover-content-available-height, 200px));
-  overflow-y: auto; padding: 5px 0; scrollbar-width: thin;
+  overflow-y: auto; padding: 4px; scrollbar-width: thin;
 }
 [data-field-options] [data-slot='command-list']::-webkit-scrollbar,
 .field-options-list::-webkit-scrollbar { display: block; width: 6px; height: 6px; }
 .field-option,
 [data-field-options] [data-slot='command-item'] {
-  display: flex; align-items: center; justify-content: flex-start; min-height: 30px; padding: 5px var(--space-control);
-  border: 0; border-radius: 0; font-size: var(--text-sm); line-height: 20px; text-align: left;
-  font-weight: 400; cursor: pointer;
+  display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; padding: 6px 8px;
+  border: 0; border-radius: 6px; font-size: var(--text-sm); line-height: 20px; text-align: left;
+  font-weight: 400; cursor: default;
 }
-/* Cadastro permanece a última ação da lista; ativo, ganha o mesmo cinza das demais opções. */
-.field-option[data-field-create][data-active='true'] { outline: none; box-shadow: none; background: var(--muted); }
+/* Cadastro permanece a última ação da lista; ativo, ganha o mesmo destaque das demais opções. */
+.field-option[data-field-create][data-active='true'] { outline: none; box-shadow: none; background: var(--accent); }
 .field-option[data-active='true']:not([data-field-create]),
 [data-field-options] [data-slot='command-item'][data-selected='true']:not([data-disabled='true'], [data-field-create]) {
-  background: var(--muted); color: var(--foreground);
+  background: var(--accent); color: var(--accent-foreground);
 }
 
 /* O foco segue o desenho do Astrea: uma linha de 1 px na cor do foco e um anel liso de 2 px em azul claro por fora
@@ -356,17 +356,17 @@
   outline: 1px solid var(--focus-outline);
   outline-offset: 0;
 }
-/* Itens de menu, como no Astrea: sem contorno nem anel; o foco do teclado é o mesmo fundo cinza claro do hover
-   (--muted), com o texto no azul dos links. */
+/* Itens de menu, como no shadcn: sem contorno nem anel; o foco do teclado é o mesmo fundo de destaque do hover
+   (--accent), na cor do texto. */
 :is([data-slot='dropdown-menu-item'], [data-slot='dropdown-menu-checkbox-item'], [data-slot='dropdown-menu-radio-item'],
     [data-slot='dropdown-menu-sub-trigger']):focus-visible:not([data-variant='destructive']) {
-  color: var(--primary-text);
+  color: var(--accent-foreground);
 }
 :is([data-slot='dropdown-menu-item'], [data-slot='dropdown-menu-checkbox-item'], [data-slot='dropdown-menu-radio-item'],
     [data-slot='dropdown-menu-sub-trigger']):focus-visible {
   outline: none;
   box-shadow: none;
-  background: var(--muted);
+  background: var(--accent);
 }
 /* Painéis flutuantes (menus, filtros, calendários, listas suspensas e seletores): a sombra padrão dos dropdowns do
    Astrea (--shadow-floating) é compartilhada por todos os que usam o FloatingPanel e continua com o foco dentro do
@@ -467,44 +467,47 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
 :is([data-slot='button'], .group\/button):is([data-variant='default'], [data-variant='outline'], [data-variant='secondary'], [data-variant='filter'], [data-variant='destructive'], [data-variant='cancel']):not([data-size^='icon'], [data-size='inline'], [aria-pressed], [aria-current]) {
   line-height: 1;
 }
-/* Rodapé dos modais, das gavetas e das confirmações (desde 26/11/2026): todos os botões só em texto, sem fundo, com a
-   tipografia dos botões com fundo (14 px, regra acima), mas no peso 600 (desde 29/11/2026), como o "Cancelar". A ação principal fica no azul dos links, as neutras no cinza 600 (o hover vai para a cor do texto) e as
-   destrutivas, todos os "Excluir…" e os "Cancelar …" (`data-delete`, marcado pelo Button) em vermelho, com o hover num vermelho um pouco
-   mais claro. Sem fundo, os botões não têm padding lateral (só o texto, alinhado às bordas do conteúdo do modal) e ficam a
-   24 px um do outro, no rodapé e nas barras de ações dentro dele. Vale também, em todo o app, para os grupos de botões
-   com um "Cancelar" em texto (painel de filtros, edições nas páginas, popovers) e para os marcados com
-   `data-text-actions` (o "Aplicar" do calendário com horário), desde 26/11/2026. */
+/* Rodapé dos modais, das gavetas e das confirmações, como o DialogFooter do shadcn nas cores do Orvya (desde 04/12/2026;
+   antes, botões só em texto): todos os botões com texto na altura compacta (a do xs, 31 px) e a 8 px um do outro. A ação
+   principal é o botão azul; as secundárias ("Editar", "Fechar", "Cancelar" que só fecha) ficam em contorno (borda fina,
+   fundo da página e o hover no fundo de destaque); as destrutivas secundárias — "Excluir…" e "Cancelar …" em contorno
+   (`data-delete`, marcado pelo Button) — com o texto em vermelho e o hover num vermelho bem claro, e o "Excluir" como
+   ação principal no vermelho sólido.
+   Vale também para os grupos de botões com um "Cancelar" (painel de filtros, edições nas páginas, popovers) e para os
+   marcados com `data-text-actions` (o "Aplicar" do calendário com horário). */
 :is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']),
 :is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) > div,
 :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) {
-  column-gap: 1.5rem;
+  column-gap: 0.5rem;
 }
-:is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button)):is([data-variant='default'][data-delete], [data-variant='outline'], [data-variant='secondary'], [data-variant='filter'], [data-variant='destructive']) {
-  background: transparent;
-  box-shadow: none;
-}
-/* Ação principal (desde 03/12/2026): botão primário azul com fundo, na altura reduzida (a do xs, 31 px). */
-:is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button))[data-variant='default']:not([data-delete], [data-size^='icon'], [data-size='inline']) {
+:is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button)):not([data-size^='icon'], [data-size='inline']) {
   height: var(--control-h-sm);
-  padding-inline: 1rem;
+  padding-inline: 0.75rem;
   border-radius: var(--radius-control-sm);
-}
-:is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button)):is([data-variant='outline'], [data-variant='secondary'], [data-variant='filter']) {
-  color: var(--secondary-foreground);
-}
-:is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button)):is([data-variant='default'][data-delete], [data-variant='outline'], [data-variant='secondary'], [data-variant='filter'], [data-variant='destructive'], [data-variant='cancel']):not([data-size^='icon'], [data-size='inline']) {
-  padding-inline: 0;
   font-weight: 500;
 }
-:is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button)):is([data-variant='outline'], [data-variant='secondary'], [data-variant='filter']):not([data-delete]):is(:hover, [aria-expanded='true']):not(:disabled, [aria-disabled='true']) {
+:is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button)):is([data-variant='outline'], [data-variant='secondary'], [data-variant='filter'], [data-variant='cancel']):not([data-size^='icon'], [data-size='inline']) {
+  border: 1px solid var(--border);
+  background: var(--background);
   color: var(--foreground);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--identity-overlay) 5%, transparent);
+  opacity: 1;
 }
-:is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button)):is([data-variant='destructive'], [data-delete]) {
+:is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button)):is([data-variant='outline'], [data-variant='secondary'], [data-variant='filter'], [data-variant='cancel']):not([data-delete], [data-size^='icon'], [data-size='inline']):is(:hover, [aria-expanded='true']):not(:disabled, [aria-disabled='true']) {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+:is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button)):is([data-variant='outline'], [data-variant='secondary'], [data-variant='filter'], [data-variant='cancel'])[data-delete]:not([data-size^='icon'], [data-size='inline']) {
   color: var(--identity-danger);
 }
-:is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button)):is([data-variant='destructive'], [data-delete]):is(:hover, [aria-expanded='true']):not(:disabled, [aria-disabled='true']) {
-  color: color-mix(in oklch, var(--identity-danger), var(--background) 25%);
-  opacity: 1;
+:is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button)):is([data-variant='outline'], [data-variant='secondary'], [data-variant='filter'], [data-variant='cancel'])[data-delete]:not([data-size^='icon'], [data-size='inline']):is(:hover, [aria-expanded='true']):not(:disabled, [aria-disabled='true']) {
+  background: color-mix(in srgb, var(--identity-danger) 8%, var(--background));
+  color: var(--identity-danger);
+}
+/* "Excluir" como ação principal (confirmações): o botão destrutivo sólido do shadcn, em vermelho com texto branco. */
+:is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button))[data-variant='default'][data-delete]:not([data-size^='icon'], [data-size='inline']) {
+  background: var(--identity-danger);
+  color: var(--identity-primary-foreground);
 }
 /* A navegação lateral usa o peso 500 (Medium) em todos os itens, inclusive no ativo e durante o hover (desde 29/11/2026;
    antes, Regular). */
@@ -654,13 +657,17 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
   inherits: true;
   initial-value: 0%;
 }
-:where(body *) {
-  --scrollbar-alpha: 0%;
-  transition: --scrollbar-alpha 300ms ease-out;
-}
-:where(body *)[data-scrolling] {
-  --scrollbar-alpha: 10%;
-  transition-duration: 200ms;
+/* Na camada base: fora dela (CSS sem camada vence as utilidades do Tailwind 4), o `transition` abaixo anulava todas as
+   classes transition-* do app. Elementos com transição própria trocam o esmaecer da barra pela deles. */
+@layer base {
+  :where(body *) {
+    --scrollbar-alpha: 0%;
+    transition: --scrollbar-alpha 300ms ease-out;
+  }
+  :where(body *)[data-scrolling] {
+    --scrollbar-alpha: 10%;
+    transition-duration: 200ms;
+  }
 }
 :where(body *)::-webkit-scrollbar { width: 6px; height: 6px; }
 :where(body *)::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
@@ -675,4 +682,11 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
     scrollbar-width: thin;
     scrollbar-color: color-mix(in oklch, var(--foreground) var(--scrollbar-alpha), transparent) transparent;
   }
+}
+
+/* Chat do suporte (widget da caixa de website, lib/supportChat.ts): o botão flutuante some enquanto um modal, uma gaveta
+   ou um painel lateral está aberto — no canto inferior direito ele cobriria o rodapé das gavetas com o botão principal, e
+   com o modal aberto nem receberia o clique. A janela do chat, se aberta, continua. */
+body:has(:is([data-slot='dialog-content'], [data-slot='alert-dialog-content'], [data-slot='drawer-content'], [data-slot='sheet-content'])) .orvya-widget-holder:not(.orvya--open) ~ .orvya-bubble {
+  visibility: hidden;
 }

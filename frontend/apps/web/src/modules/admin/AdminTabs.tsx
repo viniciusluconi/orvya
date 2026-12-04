@@ -27,7 +27,7 @@ export function useAdminTabItems() {
     { key: 'plan', label: 'Plano de uso', hidden: !perms.can('plan.manage') },
     { key: 'templates', label: 'Modelos de documento' },
     { key: 'integrations', label: 'Integrações' },
-    { key: 'captain', label: 'Captain', hidden: !captain.data?.available },
+    { key: 'captain', label: 'Amicus', hidden: !captain.data?.available },
     { key: 'workflows', label: 'Workflows', hidden: !perms.feature('workflows') },
 
     { key: 'tables', label: 'Tabelas' },

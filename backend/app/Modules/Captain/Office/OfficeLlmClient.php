@@ -13,17 +13,21 @@ use Anthropic\Messages\RawContentBlockDeltaEvent;
 use Anthropic\Messages\RawContentBlockStartEvent;
 use Anthropic\Messages\TextDelta;
 use Anthropic\Messages\ToolUseBlock;
+use App\Modules\Captain\AnthropicClient;
+use App\Modules\Captain\ClaudeCodeRunner;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Psr\Http\Message\ResponseInterface;
 use Throwable;
 
 /**
- * {@see OfficeLlm} de verdade: Messages API pelo SDK da Anthropic (Captain e Claude) e a API Responses do ChatGPT
+ * {@see OfficeLlm} de verdade: Messages API pelo SDK da Anthropic (Amicus e Claude) e a API Responses do ChatGPT
  * (Sign in with ChatGPT) pelo cliente HTTP. Uma nova tentativa em falha transitória (5xx, sobrecarga, rede), desde que
  * nenhum trecho da volta tenha chegado à pessoa (senão o texto sairia repetido).
  *
- * Com `$onEvent` (o chat do Captain), a Messages API vai por streaming (`createStream` e o `MessageAccumulator` do SDK)
+ * Com `$onEvent` (o chat do Amicus), a Messages API vai por streaming (`createStream` e o `MessageAccumulator` do SDK)
  * e a API Responses é lida evento a evento, à medida que chega.
  */
 class OfficeLlmClient implements OfficeLlm
@@ -33,19 +37,45 @@ class OfficeLlmClient implements OfficeLlm
     /** @param array<string, mixed> $requestOptions opções do SDK (os testes passam um `transporter` falso) */
     public function __construct(private array $requestOptions = []) {}
 
-    public function run(array $credential, string $model, string $system, array $messages, array $tools = [], ?callable $execute = null, int $maxTokens = 4000, ?callable $onEvent = null): array
+    public function run(array $credential, string $model, string $system, array $messages, array $tools = [], ?callable $execute = null, int $maxTokens = 4000, ?callable $onEvent = null, ?string $effort = null): array
     {
         return $credential['provider'] === 'CHATGPT'
-            ? $this->chatgpt($credential, $model, $system, $messages, $tools, $execute, $maxTokens, $onEvent)
-            : $this->anthropic((string) ($credential['apiKey'] ?? ''), $model, $system, $messages, $tools, $execute, $maxTokens, $onEvent);
+            ? $this->chatgpt($credential, $model, $system, $messages, $tools, $execute, $maxTokens, $onEvent, $effort)
+            : $this->anthropic((string) ($credential['apiKey'] ?? ''), $model, $system, $messages, $tools, $execute, $maxTokens, $onEvent, $effort);
+    }
+
+    /** Beta que a Messages API pede junto com um token OAuth (Authorization: Bearer) no lugar da chave de API. */
+    public const OAUTH_BETA = AnthropicClient::OAUTH_BETA;
+
+    /** Token do Claude Code (`claude setup-token`): sk-ant-oat…; a chave de API do Console é sk-ant-api…. */
+    public static function isClaudeCodeToken(string $credential): bool
+    {
+        return AnthropicClient::isClaudeCodeToken($credential);
     }
 
     public function validateClaudeKey(string $key): bool
     {
+        $headers = self::isClaudeCodeToken($key)
+            ? ['Authorization' => 'Bearer '.$key, 'anthropic-beta' => self::OAUTH_BETA, 'anthropic-version' => '2023-06-01']
+            : ['x-api-key' => $key, 'anthropic-version' => '2023-06-01'];
         try {
-            $r = Http::timeout(15)->withHeaders(['x-api-key' => $key, 'anthropic-version' => '2023-06-01'])->get('https://api.anthropic.com/v1/models', ['limit' => 1]);
+            $r = Http::timeout(15)->withHeaders($headers)->get('https://api.anthropic.com/v1/models', ['limit' => 1]);
         } catch (ConnectionException) {
             throw new OfficeLlmException('UPSTREAM', 'Não foi possível falar com a Anthropic para conferir a chave. Tente de novo.');
+        }
+        if (self::isClaudeCodeToken($key)) {
+            // Token do Claude Code: só o 401 diz que ele não vale. O token do `claude setup-token` é de inferência e a
+            // listagem de modelos pode responder 403 por escopo, com o token válido.
+            if ($r->status() === 401) {
+                Log::warning('Amicus: token do Claude Code recusado na conferência', ['status' => 401, 'erro' => mb_substr((string) $r->json('error.message'), 0, 200), 'tamanho' => strlen($key), 'fim' => substr($key, -4)]);
+
+                return false;
+            }
+            if ($r->serverError()) {
+                throw new OfficeLlmException('UPSTREAM', 'A Anthropic não conferiu o token agora (HTTP '.$r->status().'). Tente de novo.');
+            }
+
+            return true;
         }
         if ($r->status() === 401 || $r->status() === 403) {
             return false;
@@ -58,6 +88,37 @@ class OfficeLlmClient implements OfficeLlm
     }
 
     /** @return array<string, mixed> */
+    /**
+     * Conteúdo de uma mensagem na Messages API: o texto puro, ou os anexos (imagem, PDF) antes do texto.
+     *
+     * @param  array{role: string, content: string, attachments?: list<array{name: string, mime: string, data: string}>}  $m
+     */
+    private static function anthropicContent(array $m): string|array
+    {
+        $files = $m['role'] === 'user' ? ($m['attachments'] ?? []) : [];
+        if ($files === []) {
+            return $m['content'];
+        }
+        $blocks = array_map(static fn (array $f) => $f['mime'] === 'application/pdf'
+            ? ['type' => 'document', 'source' => ['type' => 'base64', 'media_type' => 'application/pdf', 'data' => $f['data']], 'title' => $f['name']]
+            : ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => $f['mime'], 'data' => $f['data']]], $files);
+
+        return [...$blocks, ['type' => 'text', 'text' => $m['content']]];
+    }
+
+    /**
+     * Anexos (imagem, PDF) de uma mensagem da pessoa na API Responses, antes do texto.
+     *
+     * @param  array{role: string, content: string, attachments?: list<array{name: string, mime: string, data: string}>}  $m
+     * @return list<array<string, string>>
+     */
+    private static function responsesFiles(array $m): array
+    {
+        return array_map(static fn (array $f) => $f['mime'] === 'application/pdf'
+            ? ['type' => 'input_file', 'filename' => $f['name'], 'file_data' => 'data:application/pdf;base64,'.$f['data']]
+            : ['type' => 'input_image', 'image_url' => 'data:'.$f['mime'].';base64,'.$f['data']], $m['role'] === 'user' ? ($m['attachments'] ?? []) : []);
+    }
+
     private static function decode(mixed $v): array
     {
         $d = json_decode((string) json_encode($v), true);
@@ -88,12 +149,39 @@ class OfficeLlmClient implements OfficeLlm
         }
     }
 
-    /** Erro da Messages API (no pedido ou no meio do stream) como falha do Captain. */
-    private static function anthropicError(Throwable $e): OfficeLlmException
+    /** A resposta 429 traz os cabeçalhos de um limite de uso de verdade (quando tentar de novo, situação do limite)? */
+    private static function hasRateLimitHeaders(RateLimitException $e): bool
     {
+        $response = $e->response ?? null;
+        if (! $response instanceof ResponseInterface) {
+            return true;
+        }
+        if ($response->hasHeader('retry-after')) {
+            return true;
+        }
+        foreach (array_keys($response->getHeaders()) as $name) {
+            if (str_starts_with(strtolower((string) $name), 'anthropic-ratelimit-')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Erro da Messages API (no pedido ou no meio do stream) como falha do Amicus. */
+    private static function anthropicError(Throwable $e, string $key = ''): OfficeLlmException
+    {
+        // Token da assinatura (Claude Code) recusado pela Anthropic fora do Claude Code: 429 com a mensagem genérica
+        // "Error" e sem os cabeçalhos de limite (retry-after, anthropic-ratelimit-*) de um limite de uso de verdade.
+        if ($e instanceof RateLimitException && self::isClaudeCodeToken($key) && ! self::hasRateLimitHeaders($e)) {
+            Log::warning('Amicus: a Anthropic recusou o token da assinatura (429 sem cabeçalhos de limite)', ['mensagem' => mb_substr((string) $e->getAPIMessage(), 0, 200)]);
+
+            return new OfficeLlmException('REQUEST', 'A Anthropic não aceitou o token da assinatura do Claude neste uso (resposta 429 sem limite de uso informado). Não é o limite da sua conta: use uma chave de API do Console da Anthropic ou conecte outra conta de IA.');
+        }
+
         return match (true) {
             $e instanceof OfficeLlmException => $e,
-            $e instanceof AuthenticationException, $e instanceof PermissionDeniedException => new OfficeLlmException('AUTH', 'A chave da API da Anthropic foi recusada. Revise a conta de IA em Configurações › Captain.'),
+            $e instanceof AuthenticationException, $e instanceof PermissionDeniedException => new OfficeLlmException('AUTH', 'A chave da API da Anthropic foi recusada. Revise a conta de IA em Configurações › Amicus.'),
             $e instanceof RateLimitException => new OfficeLlmException('LIMIT', 'A conta da Anthropic atingiu o limite de uso. Tente mais tarde ou revise os limites no Console da Anthropic.'),
             // No meio do stream, o erro chega num evento de uma resposta 200 (sobrecarga, falha interna): vale nova tentativa.
             $e instanceof APIStatusException => new OfficeLlmException((($e->status ?? 500) >= 500 || ($e->status ?? 500) < 400) ? 'UPSTREAM' : 'REQUEST', 'A Anthropic recusou o pedido (HTTP '.($e->status ?? '?').').'),
@@ -107,33 +195,52 @@ class OfficeLlmClient implements OfficeLlm
      * @param  list<array{name: string, description: string, schema: array<string, mixed>}>  $tools
      * @return array{text: string, tools: list<string>, inputTokens: int, outputTokens: int, stopped?: bool}
      */
-    private function anthropic(string $key, string $model, string $system, array $messages, array $tools, ?callable $execute, int $maxTokens, ?callable $onEvent): array
+    private function anthropic(string $key, string $model, string $system, array $messages, array $tools, ?callable $execute, int $maxTokens, ?callable $onEvent, ?string $effort = null): array
     {
-        $client = new Client(apiKey: $key, requestOptions: $this->requestOptions !== [] ? $this->requestOptions : null);
+        // Token da assinatura do Claude: a resposta vem do Claude Code oficial rodando no serviço isolado (a API recusa
+        // esse token fora do Claude Code). Com um transporte próprio (os testes do cliente), vai direto à API.
+        if (self::isClaudeCodeToken($key) && $this->requestOptions === [] && ClaudeCodeRunner::available()) {
+            $runner = app(ClaudeCodeRunner::class);
+            // Com ferramentas, o Claude Code consulta o Orvya pela ponte MCP e cada consulta roda aqui.
+            if ($tools !== [] && $execute !== null) {
+                return $runner->runWithTools($key, $model, $system, $messages, $tools, $execute, $effort, $onEvent);
+            }
+            $r = $runner->run($key, $model, $system, $messages, $effort);
+            if ($onEvent !== null && $r['text'] !== '') {
+                $onEvent('text', ['text' => $r['text']]);
+            }
+
+            return $r;
+        }
+        // Chave de API ou token do Claude Code (Authorization: Bearer com o beta de OAuth em todo pedido).
+        $client = AnthropicClient::for($key, $this->requestOptions);
         $params = array_map(static fn (array $t) => ['name' => $t['name'], 'description' => $t['description'], 'input_schema' => $t['schema']], $tools);
-        $msgs = array_map(static fn (array $m) => ['role' => $m['role'], 'content' => $m['content']], $messages);
+        $msgs = array_map(static fn (array $m) => ['role' => $m['role'], 'content' => self::anthropicContent($m)], $messages);
         $used = [];
         $in = 0;
         $out = 0;
         $shown = '';
         for ($turn = 0; $turn < self::MAX_TURNS; $turn++) {
             $args = ['maxTokens' => $maxTokens, 'messages' => $msgs, 'model' => $model, 'system' => $system, 'thinking' => ['type' => 'adaptive']];
+            if ($effort !== null) {
+                $args['outputConfig'] = ['effort' => $effort];
+            }
             if ($params !== []) {
                 $args['tools'] = $params;
             }
             $stopped = false;
             if ($onEvent === null) {
-                $res = self::decode(self::retrying(static function () use ($client, $args) {
+                $res = self::decode(self::retrying(static function () use ($client, $args, $key) {
                     try {
                         return $client->messages->create(...$args);
                     } catch (Throwable $e) {
-                        throw self::anthropicError($e);
+                        throw self::anthropicError($e, $key);
                     }
                 }));
             } else {
                 $emitted = false;
-                $res = self::retrying(function () use ($client, $args, $onEvent, &$emitted, &$stopped, $shown) {
-                    return $this->anthropicStream($client, $args, $onEvent, $emitted, $stopped, $shown);
+                $res = self::retrying(function () use ($client, $args, $onEvent, &$emitted, &$stopped, $shown, $key) {
+                    return $this->anthropicStream($client, $args, $onEvent, $emitted, $stopped, $shown, $key);
                 }, static function () use (&$emitted) {
                     return ! $emitted;
                 });
@@ -151,7 +258,7 @@ class OfficeLlmClient implements OfficeLlm
             $calls = array_values(array_filter($content, static fn ($b) => is_array($b) && ($b['type'] ?? null) === 'tool_use'));
             if (($res['stop_reason'] ?? null) !== 'tool_use' || $calls === [] || $execute === null) {
                 if (($res['stop_reason'] ?? null) === 'refusal' && trim($text) === '') {
-                    $text = 'O Captain não pode ajudar com este pedido.';
+                    $text = 'O Amicus não pode ajudar com este pedido.';
                     if ($onEvent !== null) {
                         $onEvent('text', ['text' => ($shown !== '' ? "\n\n" : '').$text]);
                         $shown .= ($shown !== '' ? "\n\n" : '').$text;
@@ -174,7 +281,7 @@ class OfficeLlmClient implements OfficeLlm
             $msgs[] = ['role' => 'user', 'content' => $results];
         }
 
-        throw new OfficeLlmException('UPSTREAM', 'O Captain usou ferramentas demais nesta pergunta. Reformule de forma mais específica.');
+        throw new OfficeLlmException('UPSTREAM', 'O Amicus usou ferramentas demais nesta pergunta. Reformule de forma mais específica.');
     }
 
     /**
@@ -184,7 +291,7 @@ class OfficeLlmClient implements OfficeLlm
      * @param  array<string, mixed>  $args
      * @return array<string, mixed>
      */
-    private function anthropicStream(Client $client, array $args, callable $onEvent, bool &$emitted, bool &$stopped, string $shown): array
+    private function anthropicStream(Client $client, array $args, callable $onEvent, bool &$emitted, bool &$stopped, string $shown, string $key = ''): array
     {
         $acc = MessageAccumulator::forMessages();
         $started = false;
@@ -211,7 +318,7 @@ class OfficeLlmClient implements OfficeLlm
                 }
             }
         } catch (Throwable $e) {
-            throw self::anthropicError($e);
+            throw self::anthropicError($e, $key);
         }
         if (! $started) {
             return ['content' => [], 'usage' => []];
@@ -222,7 +329,7 @@ class OfficeLlmClient implements OfficeLlm
             if ($stopped) {
                 return ['content' => [], 'usage' => []];
             }
-            throw self::anthropicError($e);
+            throw self::anthropicError($e, $key);
         }
     }
 
@@ -232,15 +339,11 @@ class OfficeLlmClient implements OfficeLlm
      * @param  list<array{name: string, description: string, schema: array<string, mixed>}>  $tools
      * @return array{text: string, tools: list<string>, inputTokens: int, outputTokens: int, stopped?: bool}
      */
-    private function chatgpt(array $cred, string $model, string $system, array $messages, array $tools, ?callable $execute, int $maxTokens, ?callable $onEvent): array
+    private function chatgpt(array $cred, string $model, string $system, array $messages, array $tools, ?callable $execute, int $maxTokens, ?callable $onEvent, ?string $effort = null): array
     {
-        // Token do provedor OAuth simulado: não vale na API real e não sai do servidor.
-        if (str_starts_with((string) ($cred['accessToken'] ?? ''), SimulatedChatGptProvider::ACCESS_PREFIX)) {
-            throw new OfficeLlmException('REQUEST', 'A conexão com o ChatGPT é simulada: o ChatGPT real não responde a ela. Use o Captain ou o Claude, ou configure o client ID aprovado pela OpenAI.');
-        }
         $input = array_map(static fn (array $m) => [
             'role' => $m['role'],
-            'content' => [['type' => $m['role'] === 'assistant' ? 'output_text' : 'input_text', 'text' => $m['content']]],
+            'content' => [...self::responsesFiles($m), ['type' => $m['role'] === 'assistant' ? 'output_text' : 'input_text', 'text' => $m['content']]],
         ], $messages);
         $fns = array_map(static fn (array $t) => ['type' => 'function', 'name' => $t['name'], 'description' => $t['description'], 'parameters' => $t['schema'], 'strict' => false], $tools);
         $used = [];
@@ -249,6 +352,10 @@ class OfficeLlmClient implements OfficeLlm
         $shown = '';
         for ($turn = 0; $turn < self::MAX_TURNS; $turn++) {
             $body = ['model' => $model, 'instructions' => $system, 'input' => $input, 'store' => false, 'stream' => true, 'max_output_tokens' => $maxTokens];
+            if ($effort !== null) {
+                // O ChatGPT aceita até high: xhigh e max viram high.
+                $body['reasoning'] = ['effort' => in_array($effort, ['low', 'medium'], true) ? $effort : 'high'];
+            }
             if ($fns !== []) {
                 $body['tools'] = $fns;
                 $body['tool_choice'] = 'auto';
@@ -299,7 +406,7 @@ class OfficeLlmClient implements OfficeLlm
             }
         }
 
-        throw new OfficeLlmException('UPSTREAM', 'O Captain usou ferramentas demais nesta pergunta. Reformule de forma mais específica.');
+        throw new OfficeLlmException('UPSTREAM', 'O Amicus usou ferramentas demais nesta pergunta. Reformule de forma mais específica.');
     }
 
     /**
@@ -392,7 +499,7 @@ class OfficeLlmClient implements OfficeLlm
     private static function chatgptStatus(Response $r): void
     {
         if ($r->status() === 401 || $r->status() === 403) {
-            throw new OfficeLlmException('AUTH', 'A conexão com o ChatGPT expirou ou foi revogada. Reconecte em Configurações › Captain.');
+            throw new OfficeLlmException('AUTH', 'A conexão com o ChatGPT expirou ou foi revogada. Reconecte em Configurações › Amicus.');
         }
         if ($r->status() === 429) {
             throw new OfficeLlmException('LIMIT', 'O plano do ChatGPT atingiu o limite de uso. Tente mais tarde.');

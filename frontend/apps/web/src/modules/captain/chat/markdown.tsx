@@ -5,7 +5,7 @@ import { cn } from '@orvya/ui/lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@orvya/ui/shadcn/table';
 
 /**
- * Markdown das respostas do Captain, sem HTML cru: o texto vira uma árvore (blocos e trechos) que é desenhada em React
+ * Markdown das respostas do Amicus, sem HTML cru: o texto vira uma árvore (blocos e trechos) que é desenhada em React
  * (nada de dangerouslySetInnerHTML) ou convertida em HTML escapado para salvar a minuta nos documentos (o servidor ainda
  * sanitiza). Cobre o que os modelos escrevem: títulos, parágrafos, listas (com níveis), citação, código, linha, tabela,
  * negrito, itálico, tachado, código em linha e links (http, https, mailto e páginas do app em /app/). Tolerante a texto

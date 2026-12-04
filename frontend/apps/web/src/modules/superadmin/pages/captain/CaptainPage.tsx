@@ -34,7 +34,7 @@ const PER_ASSISTANT: CaptainTab[] = ['docs', 'faqs', 'tools', 'playground'];
 /**
  * Super Admin › Captain (a marca e as telas do Captain do Chatwoot): assistentes que respondem nas caixas do
  * Atendimento pelos Managed Agents da Anthropic, a base de conhecimento, as ferramentas, o playground, o motor (chave e
- * tetos) e a política do Captain no app dos escritórios.
+ * tetos) e a política do Amicus no app dos escritórios.
  */
 export default function CaptainRoute() {
   const me = useMe();
@@ -58,13 +58,13 @@ function CaptainPage() {
   return (
     <>
       <PageHeader
-        title={<span className="inline-flex items-center gap-2"><CaptainMark size={26} /> <span className="captain-text">Captain</span></span>}
+        title={<span className="inline-flex items-center gap-2"><CaptainMark size={26} /> <span className="captain-text">Amicus</span></span>}
         subtitle="Assistente de IA do Atendimento: responde no WhatsApp, no site e no app, ajuda a equipe na conversa e aprende com as conversas resolvidas."
         back={<BackLink to={supportPath()} label="Atendimento" />}
       />
-      <Tabs items={TABS} value={tab} onChange={setTab} ariaLabel="Seções do Captain" className="mb-4" />
+      <Tabs items={TABS} value={tab} onChange={setTab} ariaLabel="Seções do Amicus" className="mb-4" />
       {list.data && !list.data.configured && tab !== 'engine' && tab !== 'tenants' && (
-        <Banner tone="warning" title="O Captain ainda não está ligado" className="mb-4" action={<Button variant="outline" size="sm" onClick={() => setTab('engine')}>Configurar o motor</Button>}>
+        <Banner tone="warning" title="O Amicus ainda não está ligado" className="mb-4" action={<Button variant="outline" size="sm" onClick={() => setTab('engine')}>Configurar o motor</Button>}>
           Salve a chave da API da Anthropic em Motor (Claude) para os assistentes responderem.
         </Banner>
       )}
@@ -76,7 +76,7 @@ function CaptainPage() {
         </div>
       )}
       {list.isLoading && <Skeleton height={44} count={4} />}
-      {list.isError && <ErrorCard title="Não foi possível carregar o Captain." error={list.error} onRetry={() => void list.refetch()} />}
+      {list.isError && <ErrorCard title="Não foi possível carregar o Amicus." error={list.error} onRetry={() => void list.refetch()} />}
       {list.data && (
         <>
           {tab === 'overview' && <Overview assistants={assistants} />}
@@ -151,7 +151,7 @@ function Overview({ assistants }: { assistants: AssistantSummary[] }) {
       </div>
       {pending > 0 && (
         <Banner tone="info" title={`${pending} FAQ${pending > 1 ? 's' : ''} aguardando revisão`} action={<Button variant="outline" size="sm" onClick={() => navigate(captainPath('faqs'))}>Revisar</Button>}>
-          O Captain aprendeu com conversas encerradas. Aprove para entrarem nas respostas.
+          O Amicus aprendeu com conversas encerradas. Aprove para entrarem nas respostas.
         </Banner>
       )}
       <Card title="Assistentes">

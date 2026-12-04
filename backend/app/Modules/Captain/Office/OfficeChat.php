@@ -25,12 +25,12 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 /**
- * Chat do Captain (página "Perguntar ao Captain"): conversas guardadas por pessoa, itens do escritório citados com @
+ * Chat do Amicus (página "Perguntar ao Amicus"): conversas guardadas por pessoa, itens do escritório citados com @
  * (processo, contato, atividade, documento, publicação), habilidades escolhidas com / e a resposta em tempo real.
  *
- * O Captain responde com as ferramentas do {@see OfficeCopilot} (as permissões de quem pergunta, sem os processos em
+ * O Amicus responde com as ferramentas do {@see OfficeCopilot} (as permissões de quem pergunta, sem os processos em
  * segredo de justiça) e só propõe: atividades e minutas viram cartões que a pessoa confere e salva. Cada resposta é uma
- * ação do Captain (funcionalidade Copilot), contada e cobrada como as demais.
+ * ação do Amicus (funcionalidade Copilot), contada e cobrada como as demais.
  *
  * A resposta vai por eventos (SSE) no corpo do POST: `start` (mensagem da pessoa e a conversa), `text` (trecho),
  * `tool` e `tool_done` (consulta às ferramentas, com o resumo), `proposal`, e `done` ou `error` no fim. Se a pessoa
@@ -46,12 +46,12 @@ class OfficeChat
     private const MAX_MENTIONS = 6;
 
     private const SYSTEM = <<<'TXT'
-        Você está no chat do Captain, numa página inteira do Orvya. Escreva em Markdown: títulos curtos quando a resposta for longa, listas, tabelas quando compararem itens e negrito com moderação. Não mostre ids internos.
+        Você está no chat do Amicus, numa página inteira do Orvya. Escreva em Markdown: títulos curtos quando a resposta for longa, listas, tabelas quando compararem itens e negrito com moderação. Não mostre ids internos.
         Quando a pessoa citar itens com @, os dados deles vêm junto da mensagem; use as ferramentas para buscar o que faltar.
         Seja prático: termine respostas sobre processos, prazos e publicações com o próximo passo útil em uma linha (por exemplo, criar o prazo ou avisar o cliente).
         TXT;
 
-    /** Rótulo da consulta mostrada enquanto o Captain usa cada ferramenta. */
+    /** Rótulo da consulta mostrada enquanto o Amicus usa cada ferramenta. */
     public const TOOL_LABELS = [
         'buscar_processos' => 'Buscando processos', 'panorama_processos' => 'Contando os processos', 'ver_processo' => 'Lendo o processo', 'listar_prazos' => 'Consultando prazos e audiências',
         'buscar_contatos' => 'Buscando contatos', 'ver_contato' => 'Lendo a ficha do contato', 'buscar_atividades' => 'Buscando atividades',
@@ -132,7 +132,7 @@ class OfficeChat
     /** Para os testes: diz se a pessoa fechou a conexão (padrão: connection_aborted). */
     public static ?Closure $aborted = null;
 
-    public function __construct(private OfficeAccountService $account, private OfficeCopilot $copilot) {}
+    public function __construct(private OfficeAccountService $account, private OfficeCopilot $copilot, private OfficeChatAttachments $attachments) {}
 
     private static function needs(?string $module): bool
     {
@@ -145,7 +145,7 @@ class OfficeChat
         };
     }
 
-    /** Habilidades e tipos de @ que a pessoa pode usar, com a situação do Captain. */
+    /** Habilidades e tipos de @ que a pessoa pode usar, com a situação do Amicus. */
     public function config(): array
     {
         $skills = [];
@@ -179,7 +179,7 @@ class OfficeChat
     private static function messageView(CaptainChatMessage $m): array
     {
         return [
-            'id' => $m->id, 'role' => $m->role, 'content' => $m->content, 'parts' => is_array($m->parts) ? $m->parts : [], 'mentions' => is_array($m->mentions) ? $m->mentions : [],
+            'id' => $m->id, 'role' => $m->role, 'content' => $m->content, 'parts' => OfficeChatAttachments::view($m->parts), 'mentions' => is_array($m->mentions) ? $m->mentions : [],
             'skill' => $m->skill, 'proposals' => is_array($m->proposals) ? $m->proposals : [], 'status' => $m->status, 'error' => $m->error, 'provider' => $m->provider,
             'createdAt' => $m->createdAt?->toIso8601String(),
         ];
@@ -221,7 +221,10 @@ class OfficeChat
 
     public function remove(string $id): void
     {
-        self::find($id)->delete();
+        $chat = self::find($id);
+        $files = CaptainChatMessage::query()->where('chatId', $chat->id)->where('role', 'USER')->pluck('parts')->all();
+        $chat->delete();
+        $this->attachments->remove($files);
     }
 
     private static function like(string $q): string
@@ -413,6 +416,10 @@ class OfficeChat
                 if ($refs !== []) {
                     $content .= "\n\n[Itens citados: ".implode('; ', $refs).']';
                 }
+                $files = array_map(static fn ($p) => '«'.$p['name'].'»', OfficeChatAttachments::of($m->parts));
+                if ($files !== []) {
+                    $content .= "\n\n[Arquivos anexados nesta mensagem: ".implode('; ', $files).']';
+                }
                 if ($m->skill !== null && isset(self::SKILLS[$m->skill])) {
                     $content = '/'.self::SKILLS[$m->skill]['label'].' '.$content;
                 }
@@ -459,7 +466,7 @@ class OfficeChat
 
     /**
      * Envia a mensagem (ou refaz a última resposta) e devolve a resposta em eventos. O que pode falhar antes de responder
-     * (conversa de outra pessoa, Captain indisponível, sem permissão, teto do mês) vira o erro de sempre, sem stream.
+     * (conversa de outra pessoa, Amicus indisponível, sem permissão, teto do mês) vira o erro de sempre, sem stream.
      *
      * @param  array{chatId?: string|null, content?: string, mentions?: list<array{type: string, id: string}>, skill?: string|null, regenerate?: bool}  $in
      */
@@ -485,21 +492,23 @@ class OfficeChat
                 throw Errors::rule('CAPTAIN_NOTHING_TO_REDO', 'Não há pergunta para refazer nesta conversa.');
             }
             $resolved = $this->resolveMentions(is_array($user->mentions) ? $user->mentions : []);
+            $files = $this->attachments->load($user->parts);
             if ($last !== null && $last->role === 'ASSISTANT') {
                 $last->delete();
             }
             $skill = $user->skill;
         } else {
-            if ($content === '' && $skill === null) {
+            $files = $this->attachments->parse($in['attachments'] ?? []);
+            if ($content === '' && $skill === null && $files === []) {
                 throw Errors::field('content', 'Escreva a mensagem.');
             }
             $resolved = $this->resolveMentions($in['mentions'] ?? []);
             if ($chat === null) {
-                $chat = CaptainChat::query()->create(['tenantId' => Ctx::tenantId(), 'userId' => Ctx::userId(), 'title' => self::titleFrom($content, $skill), 'lastMessageAt' => Carbon::now()]);
+                $chat = CaptainChat::query()->create(['tenantId' => Ctx::tenantId(), 'userId' => Ctx::userId(), 'title' => self::titleFrom($content !== '' || $skill !== null ? $content : 'Arquivo: '.$files[0]['name'], $skill), 'lastMessageAt' => Carbon::now()]);
             }
             $user = CaptainChatMessage::query()->create([
                 'tenantId' => Ctx::tenantId(), 'chatId' => $chat->id, 'role' => 'USER', 'content' => mb_substr($content, 0, 8000),
-                'mentions' => $resolved['mentions'], 'skill' => $skill,
+                'mentions' => $resolved['mentions'], 'skill' => $skill, 'parts' => $this->attachments->store(Ctx::tenantId(), $files),
             ]);
             $chat->update(['lastMessageAt' => Carbon::now()]);
         }
@@ -508,11 +517,17 @@ class OfficeChat
         if ($skill !== null) {
             $system .= "\n\nHabilidade escolhida pela pessoa: ".self::SKILLS[$skill]['label'].".\n".self::SKILLS[$skill]['prompt'];
         }
-        $question = $user->content !== '' ? $user->content : self::SKILLS[$skill ?? 'resumo']['label'];
+        $question = $user->content !== '' ? $user->content : ($skill !== null ? self::SKILLS[$skill]['label'] : ($files !== [] ? 'Veja o que anexei.' : self::SKILLS['resumo']['label']));
         if ($resolved['context'] !== '') {
             $question .= "\n\n".$resolved['context'];
         }
-        $messages = [...self::history($chat, $user->id), ['role' => 'user', 'content' => $question]];
+        $model = OfficeChatAttachments::forModel($files);
+        $question .= $model['text'];
+        $last = ['role' => 'user', 'content' => $question];
+        if ($model['blocks'] !== []) {
+            $last['attachments'] = $model['blocks'];
+        }
+        $messages = [...self::history($chat, $user->id), $last];
         $ctx = Ctx::get();
         $userView = self::messageView($user);
         $chatId = $chat->id;
@@ -617,7 +632,7 @@ class OfficeChat
         } catch (Throwable $e) {
             report($e);
             $status = 'FAILED';
-            $error = 'O Captain não conseguiu responder agora. Tente de novo.';
+            $error = 'O Amicus não conseguiu responder agora. Tente de novo.';
         }
         $message = CaptainChatMessage::query()->create([
             'tenantId' => Ctx::tenantId(), 'chatId' => $chatId, 'role' => 'ASSISTANT', 'content' => trim($text), 'parts' => array_values(array_filter($parts, static fn ($p) => $p['type'] !== 'text' || trim($p['text']) !== '')),

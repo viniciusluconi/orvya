@@ -13,8 +13,8 @@ use Illuminate\Support\Carbon;
 use Ramsey\Uuid\Uuid;
 
 /**
- * Super Admin › Captain › App dos escritórios: quantos escritórios usam cada conta de IA, as ações do mês por
- * escritório e a cobrança das ações do Captain além da franquia do plano. O Super Admin não vê chaves nem tokens.
+ * Super Admin › Amicus › App dos escritórios: quantos escritórios usam cada conta de IA, as ações do mês por
+ * escritório e a cobrança das ações do Amicus além da franquia do plano. O Super Admin não vê chaves nem tokens.
  *
  * A cobrança é uma fatura avulsa ({@see InvoicesAdminService::create()}) com a operação derivada do escritório e do
  * mês (UUID v5): emitir de novo o mesmo mês devolve a mesma fatura, sem duplicar.
@@ -83,7 +83,7 @@ class OfficeAdminService
     }
 
     /**
-     * Emite a fatura das ações extras do Captain de um mês fechado.
+     * Emite a fatura das ações extras do Amicus de um mês fechado.
      *
      * @param  array{month: string, dueDate: string, billingType: string}  $input
      * @return array<string, mixed>
@@ -96,13 +96,13 @@ class OfficeAdminService
         }
         $price = $this->policy->extraActionCents();
         if ($price <= 0) {
-            throw Errors::rule('CAPTAIN_NO_EXTRA_PRICE', 'Defina o preço da ação extra na política do Captain antes de cobrar.');
+            throw Errors::rule('CAPTAIN_NO_EXTRA_PRICE', 'Defina o preço da ação extra na política do Amicus antes de cobrar.');
         }
         $used = OfficeAccountService::monthActions($tenantId, $month);
         $included = $this->policy->forPlan(OfficePolicy::planOf($tenantId))['includedActions'];
         $extra = max(0, $used['captain'] - $included);
         if ($extra === 0) {
-            throw Errors::rule('CAPTAIN_NOTHING_TO_BILL', 'O escritório não passou da franquia do Captain neste mês.');
+            throw Errors::rule('CAPTAIN_NOTHING_TO_BILL', 'O escritório não passou da franquia do Amicus neste mês.');
         }
         if ($extra * $price < 500) {
             throw Errors::rule('CAPTAIN_BELOW_MINIMUM', 'O valor das ações extras deste mês fica abaixo do mínimo de R$ 5,00 por fatura.');
@@ -114,7 +114,7 @@ class OfficeAdminService
             'tenantId' => $tenantId,
             'value' => number_format($extra * $price / 100, 2, '.', ''),
             'dueDate' => $input['dueDate'],
-            'description' => "Captain: {$extra} ".($extra === 1 ? 'ação' : 'ações')." além da franquia do plano em $m/$y",
+            'description' => "Amicus: {$extra} ".($extra === 1 ? 'ação' : 'ações')." além da franquia do plano em $m/$y",
             'billingType' => $input['billingType'],
         ]);
     }

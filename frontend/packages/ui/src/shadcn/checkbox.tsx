@@ -19,9 +19,9 @@ function Checkbox({
       <CheckboxPrimitive.Indicator
         forceMount
         data-slot="checkbox-indicator"
-        className="pointer-events-none flex size-3/4 items-center justify-center rounded-[2px] border border-current bg-transparent text-current transition-none group-data-[state=checked]/checkbox:border-primary-action group-data-[state=checked]/checkbox:bg-primary-action group-data-[state=checked]/checkbox:text-primary-foreground group-data-[state=indeterminate]/checkbox:border-primary-action group-data-[state=indeterminate]/checkbox:bg-primary-action group-data-[state=indeterminate]/checkbox:text-primary-foreground"
+        className="pointer-events-none flex size-4 items-center justify-center rounded-[4px] border border-current shadow-xs bg-transparent text-current transition-none group-data-[state=checked]/checkbox:border-primary-action group-data-[state=checked]/checkbox:bg-primary-action group-data-[state=checked]/checkbox:text-primary-foreground group-data-[state=indeterminate]/checkbox:border-primary-action group-data-[state=indeterminate]/checkbox:bg-primary-action group-data-[state=indeterminate]/checkbox:text-primary-foreground"
       >
-        <Check className="hidden size-full group-data-[state=checked]/checkbox:inline-flex" />
+        <Check className="hidden size-3.5 group-data-[state=checked]/checkbox:inline-flex" />
         <span className="hidden h-0.5 w-2 bg-current group-data-[state=indeterminate]/checkbox:block" />
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>

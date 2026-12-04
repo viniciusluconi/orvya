@@ -1,7 +1,6 @@
 import { SearchBox } from '@orvya/ui';
 import { collectCursorResults, runIdBatches } from '@/lib/bulkSelection';
 import { useAllResultsSelection } from '@/lib/useAllResultsSelection';
-import { Tooltip, COLUMN_WIDTH } from '@orvya/ui';
 import { usePerms } from '@/lib/auth';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useDebounced } from '@/lib/useDebounced';
@@ -9,11 +8,13 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { usePagedQuery } from '@/lib/usePagedQuery';
-import { Icon, BulkBar, Button, Dropdown, EmptyState, EntityIcon, FilterButton, FilterChips, IconButton, PageHeader, Pagination, Sub, Table, TableCount, useConfirm, useToast, type FilterGroup } from '@orvya/ui';
+import { Icon, Avatar, Badge, BulkBar, Button, Checkbox, Dropdown, EmptyState, FilterButton, FilterChips, IconButton, PageTitle, Pagination, Skeleton, useConfirm, useToast, type FilterGroup } from '@orvya/ui';
+import { cn } from '@orvya/ui/lib/utils';
 import { CONTACT_NOTIFICATION_TYPE_LABEL, CONTACT_PHONE_TYPE_LABEL, type ContactBatchInput } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { ImportModal } from './ImportModal';
-import type { ContactListItem, ContactsPage, Phone } from './types';
+import { date } from '@/lib/format';
+import { docLabel, emailTypeLabel, phoneLabel, type ContactListItem, type ContactsPage, type Phone } from './types';
 
 import { AddActionButton } from '@/components/AddButton';
 const CLIENT_OPTS = [
@@ -44,9 +45,139 @@ const FILTERS: FilterGroup[] = [
   { key: 'notificationType', title: 'Tipo de notificação', options: NOTIF_TYPE_OPTS },
 ];
 type FilterValues = Record<'isClient' | 'notifications' | 'notificationType', string>;
-/** Número na linha de cima e o tipo embaixo, para caber na coluna sem partir o número. */
-const PhoneCell = ({ phone }: { phone?: Phone }) =>
-  phone ? <>{phone.number}{phone.type && <Sub>{CONTACT_PHONE_TYPE_LABEL[phone.type as keyof typeof CONTACT_PHONE_TYPE_LABEL] ?? phone.type}</Sub>}</> : <>—</>;
+/** Telefone principal com o tipo ("(11) 98765-4321 · Celular"), como na linha de dados do cartão. */
+const phoneShort = (phone?: Phone) =>
+  phone ? `${phone.number}${phone.type ? ` · ${CONTACT_PHONE_TYPE_LABEL[phone.type as keyof typeof CONTACT_PHONE_TYPE_LABEL] ?? phone.type}` : ''}` : null;
+
+/** Traço vertical entre os dados da segunda linha do cartão. */
+const Sep = () => <span aria-hidden className="h-3 w-px shrink-0 bg-border" />;
+
+/**
+ * Cartão do contato (padrão do módulo Contatos do Chatwoot): avatar com a seleção por cima, nome com o perfil e o
+ * apelido, uma linha de dados separados por traços e o link "Ver detalhes". A seta abre os dados do cadastro e as ações.
+ */
+function ContactCard({
+  c, selectable, selected, onSelect, expanded, onToggle, readOnly, onDelete,
+}: {
+  c: ContactListItem;
+  selectable: boolean;
+  selected: boolean;
+  onSelect: (value: boolean) => void;
+  expanded: boolean;
+  onToggle: () => void;
+  readOnly: boolean;
+  onDelete: () => void;
+}) {
+  const href = `/app/contacts/${c.id}/data`;
+  const kind = c.kind === 'PERSON' ? 'Pessoa física' : 'Pessoa jurídica';
+  const doc = docLabel(c.documents);
+  const meta = [c.emails[0]?.address, phoneShort(c.phones[0]), kind].filter(Boolean) as string[];
+  const panel = `contact-card-${c.id}`;
+  return (
+    <li
+      data-slot="contact-card"
+      aria-label={c.name}
+      className={cn('group/card overflow-hidden rounded-xl bg-card ring-1 ring-border dark:ring-ink-neutral/10', selected && 'bg-list-selected')}
+    >
+      <div className="flex items-center gap-3 px-4 py-4 sm:gap-4 sm:px-6 sm:py-5">
+        <div className="relative shrink-0">
+          <Avatar name={c.name} decorative tooltip={false} size="lg" className="size-[42px] data-[size=lg]:size-[42px]" />
+          {selectable && (
+            <div
+              className={cn(
+                'absolute inset-0 flex items-center justify-center rounded-full bg-card/70 ring-1 ring-border backdrop-blur-[2px] transition-opacity',
+                selected ? 'opacity-100' : 'opacity-0 group-hover/card:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100',
+              )}
+            >
+              <Checkbox aria-label={`Selecionar ${c.name}`} checked={selected} onCheckedChange={(value) => onSelect(value === true)} />
+            </div>
+          )}
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Link to={href} className="min-w-0 truncate text-base font-medium text-foreground no-underline hover:underline">{c.name}</Link>
+            <Badge tone={c.isClient ? 'info' : 'neutral'}>{c.isClient ? 'Cliente' : 'Contato'}</Badge>
+            {c.nickname && (
+              <span className="inline-flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
+                <Icon name={c.kind === 'PERSON' ? 'user' : 'building'} className="size-3.5 shrink-0" />
+                <span className="truncate">{c.nickname}</span>
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+            {meta.map((item, index) => (
+              <span key={index} className="contents">
+                {index > 0 && <Sep />}
+                <span className="max-w-72 truncate" title={item}>{item}</span>
+              </span>
+            ))}
+            {c.notificationsCount > 0 && (
+              <>
+                <Sep />
+                <span className="inline-flex items-center gap-1">
+                  <Icon name="bell" className="size-3.5" />
+                  {c.notificationsCount} {c.notificationsCount === 1 ? 'notificação' : 'notificações'}
+                </span>
+              </>
+            )}
+            <Sep />
+            <Link to={href} className="text-xs font-medium text-primary-text no-underline hover:text-primary-text-hover hover:underline" aria-label={`Ver detalhes de ${c.name}`}>
+              Ver detalhes
+            </Link>
+          </div>
+        </div>
+        <IconButton
+          label={expanded ? `Recolher ${c.name}` : `Expandir ${c.name}`}
+          variant="ghost"
+          size="icon-sm"
+          aria-expanded={expanded}
+          aria-controls={panel}
+          onClick={onToggle}
+        >
+          <Icon name="angle-down" className={cn('transition-transform duration-200', expanded && 'rotate-180')} />
+        </IconButton>
+      </div>
+      {expanded && (
+        <div id={panel}>
+          <div className="flex flex-col gap-5 border-t border-border px-4 py-5 sm:px-6">
+            <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-x-6 gap-y-4">
+              <div className="flex flex-col gap-0.5"><dt className="text-[13px] text-muted-foreground">{c.kind === 'PERSON' ? 'CPF' : 'CNPJ'}</dt><dd className="m-0 text-sm text-foreground">{doc || '—'}</dd></div>
+              <div className="flex flex-col gap-0.5">
+                <dt className="text-[13px] text-muted-foreground">Telefone</dt>
+                <dd className="m-0 flex flex-col text-sm text-foreground">{c.phones.length ? c.phones.map((p, i) => <span key={i}>{phoneLabel(p)}</span>) : '—'}</dd>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <dt className="text-[13px] text-muted-foreground">Email</dt>
+                <dd className="m-0 flex min-w-0 flex-col text-sm text-foreground">
+                  {c.emails.length ? c.emails.map((e, i) => <span key={i} className="truncate"><a href={`mailto:${e.address}`}>{e.address}</a> <span className="text-muted-foreground">{emailTypeLabel(e.type)}</span></span>) : '—'}
+                </dd>
+              </div>
+              <div className="flex flex-col gap-0.5"><dt className="text-[13px] text-muted-foreground">Criado em</dt><dd className="m-0 text-sm text-foreground">{date(c.createdAt) || '—'}</dd></div>
+            </dl>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" asChild><Link to={href} className="no-underline">Abrir cadastro</Link></Button>
+              {!readOnly && c.canEdit !== false && <Button size="sm" variant="secondary" asChild><Link to={`/app/contacts/${c.id}/edit`} className="no-underline">Editar</Link></Button>}
+              <Button size="sm" variant="secondary" asChild>
+                <Link to={`/app/contacts/${c.id}/notifications`} className="no-underline">
+                  Notificações{c.notificationsCount ? ` (${c.notificationsCount})` : ''}
+                </Link>
+              </Button>
+            </div>
+          </div>
+          {!readOnly && c.canDelete !== false && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-4 sm:px-6">
+              <div className="flex min-w-0 flex-col gap-1">
+                <span className="text-sm font-medium text-foreground">Excluir contato</span>
+                <span className="text-[13px] text-muted-foreground">Contatos vinculados a processos ativos não podem ser excluídos.</span>
+              </div>
+              <Button size="sm" variant="destructive" onClick={onDelete}>Excluir</Button>
+            </div>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
 
 /** Lista de contatos (doc 01 §3.7). */
 export default function ContactsListPage() {
@@ -63,6 +194,7 @@ export default function ContactsListPage() {
   useEffect(() => { if (dq !== (sp.get('q') ?? '')) setSp((previous) => { const next = new URLSearchParams(previous); next.delete('contacts.page'); if (dq) next.set('q', dq); else next.delete('q'); return next; }, { replace: true }); }, [dq]);
   const [selected, setSelected] = useState<string[]>([]);
   const [importOpen, setImportOpen] = useState(false);
+  const [expanded, setExpanded] = useState<string | null>(null);
 
   const isClient = sp.get('isClient') ?? '';
   const notifications = sp.get('notifications') ?? '';
@@ -133,44 +265,62 @@ export default function ContactsListPage() {
     if (await confirm({ title: 'Excluir contato', message: `Confirma a exclusão do contato ${c.name}?`, confirmLabel: 'Excluir', danger: true })) del.mutate(c.id);
   };
 
+  const selectable = !perms.readOnly && q === urlQuery && !query.isLoading;
+  const pageIds = rows.map((r) => r.id);
+  const pageSelected = pageIds.filter((rowId) => selected.includes(rowId)).length;
+  const togglePage = (value: boolean) =>
+    setSelected(value ? [...new Set([...selected, ...pageIds])] : selected.filter((rowId) => !pageIds.includes(rowId)));
+  const loading = query.isLoading || q !== urlQuery;
+  const addMenu = (
+    <Dropdown
+      align="end"
+      trigger={(p) => (
+        <AddActionButton text="Adicionar" label="Adicionar contato" disabled={perms.readOnly} title={perms.readOnly ? 'Escritório em modo somente leitura' : undefined} {...p} />
+      )}
+      items={[
+        { label: 'Adicionar contato', icon: <Icon name="user-plus" />, onClick: () => navigate('/app/contacts/new') },
+        { label: 'Importar planilha', icon: <Icon name="file-upload" />, onClick: () => setImportOpen(true) },
+      ]}
+    />
+  );
+
   return (
-    <>
-      <PageHeader
-        title="Contatos"
-        actions={
-          <Dropdown
-            align="end"
-            trigger={(p) => (
-              <AddActionButton text="Adicionar" label="Adicionar contato" disabled={perms.readOnly} title={perms.readOnly ? 'Escritório em modo somente leitura' : undefined} {...p} />
-            )}
-            items={[
-              { label: 'Adicionar contato', icon: <Icon name="user-plus" />, onClick: () => navigate('/app/contacts/new') },
-              { label: 'Importar planilha', icon: <Icon name="file-upload" />, onClick: () => setImportOpen(true) },
-            ]}
-          />
-        }
-      />
-      <div className="page-toolbar mb-4">
-        <FilterButton title="Filtros dos contatos" groups={FILTERS} value={filterValues} onApply={setParams} />
-        <SearchBox inputLabel="Buscar contatos" value={q} onChange={(value) => {
+    <div className="mx-auto w-full max-w-5xl">
+      {/* Cabeçalho no padrão do Chatwoot: título à esquerda; busca, filtros e a ação principal à direita. */}
+      <div data-slot="page-header" className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <PageTitle className="text-xl leading-7 font-medium">Contatos</PageTitle>
+        <div className="page-toolbar ml-auto justify-end gap-2 sm:gap-4">
+          <SearchBox
+            className="w-60 max-sm:flex-1"
+            inputLabel="Buscar contatos"
+            value={q}
+            onChange={(value) => {
               setQ(value);
               setSelected([]);
-            }} />
-        {hasFilters && (
-          <Button
-            variant="link"
-            size="sm"
-            onClick={() => {
-              setQ('');
-              setSp(new URLSearchParams(), { replace: true });
             }}
-          >
-            Limpar filtros
-          </Button>
-        )}
+          />
+          <FilterButton title="Filtros dos contatos" groups={FILTERS} value={filterValues} onApply={setParams} />
+          <span aria-hidden className="h-4 w-px bg-border max-sm:hidden" />
+          {addMenu}
+        </div>
       </div>
-      <FilterChips className="-mt-2 mb-4" groups={FILTERS} value={filterValues} onRemove={(key) => setParams({ [key]: '' })} />
-      {!query.isLoading && !query.isError && hasFilters && <TableCount>{contactsCount(total)}</TableCount>}
+      {hasFilters && (
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <FilterChips groups={FILTERS} value={filterValues} onRemove={(key) => setParams({ [key]: '' })} />
+          {(
+            <Button
+              variant="link"
+              size="sm"
+              onClick={() => {
+                setQ('');
+                setSp(new URLSearchParams(), { replace: true });
+              }}
+            >
+              Limpar filtros
+            </Button>
+          )}
+        </div>
+      )}
       <BulkBar
         count={selected.length}
         onClear={() => setSelected([])}
@@ -211,65 +361,48 @@ export default function ContactsListPage() {
             </div>
           }
         />
+      ) : query.isError ? (
+        <ErrorCard error={query.error} onRetry={() => query.refetch()} />
+      ) : loading ? (
+        <div className="flex flex-col gap-4" role="status" aria-label="Carregando contatos">
+          <Skeleton height={84} count={5} />
+        </div>
+      ) : rows.length === 0 ? (
+        <EmptyState compact filtered title="Nenhum contato encontrado" />
       ) : (
-        <Table<ContactListItem>
-          rows={rows}
-          rowKey={(r) => r.id}
-          getRowLabel={(r) => r.name}
-          caption="Contatos do escritório"
-          renderRowLink={(row, children) => <Link to={`/app/contacts/${row.id}/data`}>{children}</Link>}
-          linkColumnKey="name" rowHref={(r) => `/app/contacts/${r.id}/data`}
-          loading={query.isLoading || q !== urlQuery} error={query.isError ? <ErrorCard error={query.error} onRetry={() => query.refetch()} /> : undefined}
-          selectable={!perms.readOnly && q === urlQuery && !query.isLoading}
-          selected={selected}
-          onSelectedChange={setSelected}
-          selectingAllResults={allResults.loading}
-          onRowClick={(r) => navigate(`/app/contacts/${r.id}/data`)}
-          columns={[
-            {
-              key: 'kind',
-              header: 'Tipo',
-              width: 64,
-              render: (r) => (
-                <Tooltip content={`${r.kind === 'PERSON' ? 'Pessoa física' : 'Pessoa jurídica'} · ${r.isClient ? 'Cliente' : 'Contato'}`}><span className="inline-flex">
-                  <EntityIcon size="sm" active={r.isClient}>{r.kind === 'PERSON' ? <Icon name="user" className="size-3!" /> : <Icon name="building" className="size-3!" />}</EntityIcon>
-                  <span className="sr-only">{r.kind === 'PERSON' ? 'Pessoa física' : 'Pessoa jurídica'}, {r.isClient ? 'cliente' : 'contato'}</span>
-                </span></Tooltip>
-              ),
-            },
-            {
-              key: 'name',
-              header: 'Nome',
-              render: (r) => (
-                <div>
-                  <div className="font-medium text-foreground">{r.name}</div>
-                  {r.nickname && <Sub>{r.nickname}</Sub>}
-                </div>
-              ),
-            },
-            { key: 'phone', header: 'Telefone', width: COLUMN_WIDTH.code, render: (r) => <PhoneCell phone={r.phones[0]} /> },
-            { key: 'email', header: 'Email', render: (r) => r.emails[0]?.address ?? '—' },
-
-          ]}
-          actions={(r) => (
-            <>
-              <IconButton label={r.notificationsCount ? `Notificações (${r.notificationsCount})` : 'Notificações'} variant="ghost" onClick={() => navigate(`/app/contacts/${r.id}/notifications`)} size="icon-sm">
-                <Icon name="bell" className={r.notificationsCount ? 'text-primary-text' : undefined} />
-              </IconButton>
-              <IconButton disabled={perms.readOnly || !r.canEdit} label="Editar" variant="ghost" onClick={() => navigate(`/app/contacts/${r.id}/edit`)} size="icon-sm">
-                <Icon name="edit" />
-              </IconButton>
-              <IconButton disabled={perms.readOnly || !r.canDelete} label="Excluir" variant="ghost" onClick={() => remove(r)} size="icon-sm">
-                <Icon name="trash-alt" />
-              </IconButton>
-            </>
-          )}
-          empty={<EmptyState compact filtered title="Nenhum contato encontrado" />}
-        />
+        <>
+          <div className="mb-3 flex min-h-8 items-center gap-3 px-1 text-sm text-muted-foreground">
+            {selectable && (
+              <Checkbox
+                aria-label="Selecionar todos os contatos desta página"
+                checked={pageSelected > 0 && pageSelected === pageIds.length}
+                indeterminate={pageSelected > 0 && pageSelected < pageIds.length}
+                onCheckedChange={(value) => togglePage(value === true)}
+              />
+            )}
+            <span>{contactsCount(total)}</span>
+          </div>
+          <ul aria-label="Contatos do escritório" className="m-0 flex list-none flex-col gap-4 p-0">
+            {rows.map((r) => (
+              <ContactCard
+                key={r.id}
+                c={r}
+                selectable={selectable}
+                selected={selected.includes(r.id)}
+                onSelect={(value) => setSelected(value ? [...selected, r.id] : selected.filter((rowId) => rowId !== r.id))}
+                expanded={expanded === r.id}
+                onToggle={() => setExpanded(expanded === r.id ? null : r.id)}
+                readOnly={perms.readOnly}
+                onDelete={() => void remove(r)}
+              />
+            ))}
+          </ul>
+        </>
       )}
-      <Pagination {...pagination} />
+      <div className="mt-4">
+        <Pagination {...pagination} />
+      </div>
       {importOpen && <ImportModal onClose={() => setImportOpen(false)} />}
-
-    </>
+    </div>
   );
 }

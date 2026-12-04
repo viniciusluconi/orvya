@@ -24,9 +24,9 @@ use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
- * Captain (Super Admin › Captain e a resposta no Atendimento) com o motor falso no lugar dos Managed Agents:
+ * Amicus (Super Admin › Amicus e a resposta no Atendimento) com o motor falso no lugar dos Managed Agents:
  * configurações, assistentes e a sincronização do agente, base de conhecimento, a resposta no widget (sessão por
- * conversa, FAQ, nota, passar para a equipe, encerrar), a volta para a equipe quando o Captain falha, o playground,
+ * conversa, FAQ, nota, passar para a equipe, encerrar), a volta para a equipe quando o Amicus falha, o playground,
  * o uso e o Copilot. Tudo numa transação desfeita.
  */
 class CaptainTest extends TestCase
@@ -107,7 +107,7 @@ class CaptainTest extends TestCase
         $synced = $sa['client']->post("/superadmin/captain/assistants/{$a['id']}/sync")->assertOk()->json('assistant');
         $this->assertSame(['synced', 1], [$synced['sync']['status'], $synced['sync']['version']]);
         $spec = end($this->engine->agents);
-        $this->assertSame(['Captain · Suporte', 'claude-opus-5-5'], [$spec['name'], $spec['model']]);
+        $this->assertSame(['Amicus · Suporte', 'claude-opus-5-5'], [$spec['name'], $spec['model']]);
         $this->assertStringContainsString('You are Suporte', $spec['system']);
         $this->assertStringContainsString('- Seja breve', $spec['system']);
         $this->assertStringContainsString('## Cobrança', $spec['system']);
@@ -151,12 +151,12 @@ class CaptainTest extends TestCase
         $sa['client']->post("/superadmin/captain/assistants/{$a['id']}/responses", ['question' => 'Como emitir fatura?', 'answer' => 'Em Financeiro › Faturas.'])->assertStatus(201);
         [$inbox, $token, $c, $m] = $this->conversation($sa, $a);
         $this->assertSame('CAPTAIN', $this->job('support.answer', ['messageId' => $m->id]));
-        $this->assertSame('AI', $c->refresh()->mode, 'com o Captain, a conversa não vai para a fila da equipe');
+        $this->assertSame('AI', $c->refresh()->mode, 'com o Amicus, a conversa não vai para a fila da equipe');
 
         $this->engine->script = [['tools' => [[CaptainPrompt::TOOL_FAQ, ['query' => 'emitir fatura']], [CaptainPrompt::TOOL_NOTE, ['note' => 'Cliente novo']]], 'messages' => ['Você emite em Financeiro › Faturas.'], 'costCents' => 4]];
         $this->assertSame('CAPTAIN', $this->job(CaptainReplyService::JOB, ['conversationId' => $c->id, 'messageId' => $m->id]));
         $this->assertStringContainsString('Em Financeiro › Faturas.', $this->engine->toolResults[0][1], 'a busca devolve o FAQ ao agente');
-        $this->assertSame('[Captain] Cliente novo', SupportNote::admin()->where('conversationId', $c->id)->value('body'));
+        $this->assertSame('[Amicus] Cliente novo', SupportNote::admin()->where('conversationId', $c->id)->value('body'));
         $session = $this->engine->sessions[0];
         $this->assertSame([50, 'agent_1', 1], [$session['budgetCents'], $session['agentId'], $session['version']]);
         $events = $this->engine->runs[0]['events'];
@@ -179,10 +179,10 @@ class CaptainTest extends TestCase
         $this->assertCount(1, $this->engine->sessions);
         $this->assertSame(['user.message'], array_column($this->engine->runs[1]['events'], 'type'));
         $c->refresh();
-        $this->assertSame(['HUMAN', null, 'Captain: Erro na emissão'], [$c->mode, $c->assignedToId, $c->handoffReason]);
+        $this->assertSame(['HUMAN', null, 'Amicus: Erro na emissão'], [$c->mode, $c->assignedToId, $c->handoffReason]);
         $this->assertSame(1, CaptainSession::admin()->where('conversationId', $c->id)->value('handoffs'));
 
-        // Com a equipe, o Captain não responde mais.
+        // Com a equipe, o Amicus não responde mais.
         $this->widget('POST', '/messages', $inbox, $token, ['text' => 'Alô?'])->assertOk();
         $m3 = SupportMessage::admin()->where('conversationId', $c->id)->where('direction', 'IN')->orderByDesc('seq')->firstOrFail();
         $this->assertSame('TEAM', $this->job('support.answer', ['messageId' => $m3->id]));
@@ -203,7 +203,7 @@ class CaptainTest extends TestCase
         $this->assertSame('FALLBACK', $this->job(CaptainReplyService::JOB, ['conversationId' => $c2->id, 'messageId' => $m2->id]));
         $this->assertSame('HUMAN', $c2->refresh()->mode);
 
-        // Teto do mês atingido: o Atendimento nem chama o Captain.
+        // Teto do mês atingido: o Atendimento nem chama o Amicus.
         $sa['client']->put('/superadmin/captain/settings', ['monthlyLimitCents' => 0])->assertOk();
         [, , , $m3] = $this->conversation($sa, $a, 'Mais uma');
         $this->assertSame('QUEUED', $this->job('support.answer', ['messageId' => $m3->id]));

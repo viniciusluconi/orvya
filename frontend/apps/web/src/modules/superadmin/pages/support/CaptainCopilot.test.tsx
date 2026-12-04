@@ -9,11 +9,11 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 const wrap = (node: React.ReactNode) => render(<MemoryRouter><FeedbackProvider>{node}</FeedbackProvider></MemoryRouter>);
 
-it('sem texto, o Captain da caixa só sugere a resposta; com texto, reescreve e devolve para a caixa', async () => {
+it('sem texto, o Amicus da caixa só sugere a resposta; com texto, reescreve e devolve para a caixa', async () => {
   const onText = vi.fn();
   const post = vi.spyOn(api, 'post').mockResolvedValue({ text: ' Olá! Já verifiquei a sua fatura. ' } as never);
   const view = wrap(<CaptainComposerMenu conversationId="c1" text="" onText={onText} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Captain' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Amicus' }));
   expect(await screen.findByRole('menuitem', { name: 'Sugerir resposta' })).toBeTruthy();
   expect(screen.queryByRole('menuitem', { name: 'Tom profissional' })).toBeNull();
   fireEvent.click(screen.getByRole('menuitem', { name: 'Sugerir resposta' }));
@@ -22,7 +22,7 @@ it('sem texto, o Captain da caixa só sugere a resposta; com texto, reescreve e 
   view.unmount();
 
   wrap(<CaptainComposerMenu conversationId="c1" text="oi vou ver isso" onText={onText} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Captain' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Amicus' }));
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Tom profissional' }));
   await waitFor(() => expect(post).toHaveBeenCalledWith('/superadmin/captain/copilot/rewrite', { operation: 'professional', content: 'oi vou ver isso', conversationId: 'c1' }));
 });
@@ -36,10 +36,10 @@ it('o painel da conversa resume, responde perguntas e manda a sugestão para a c
     return { text: 'Posso trocar agora para você.' } as never;
   });
   wrap(<CaptainConversationButton conversationId="c1" canReply onSuggestion={onSuggestion} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Captain' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Amicus' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Resumir' }));
   expect(await screen.findByText('A pessoa quer trocar o plano.')).toBeTruthy();
-  fireEvent.change(screen.getByLabelText('Pergunta ao Captain'), { target: { value: 'Qual o plano?' } });
+  fireEvent.change(screen.getByLabelText('Pergunta ao Amicus'), { target: { value: 'Qual o plano?' } });
   fireEvent.click(screen.getByRole('button', { name: 'Perguntar' }));
   await waitFor(() => expect(post).toHaveBeenCalledWith('/superadmin/captain/copilot/conversations/c1/ask', { question: 'Qual o plano?' }));
   expect(await screen.findByText('O escritório está no plano Essencial.')).toBeTruthy();
@@ -51,7 +51,7 @@ it('o painel da conversa resume, responde perguntas e manda a sugestão para a c
 
 it('sem permissão de responder, o painel não sugere resposta nem gera FAQs', async () => {
   wrap(<CaptainConversationButton conversationId="c1" canReply={false} onSuggestion={vi.fn()} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Captain' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Amicus' }));
   expect(await screen.findByRole('button', { name: 'Resumir' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Sugerir' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Gerar FAQs' })).toBeNull();

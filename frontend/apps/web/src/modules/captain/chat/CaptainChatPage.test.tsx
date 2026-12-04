@@ -101,9 +101,9 @@ it('na conversa vazia saúda e sugere; a resposta chega em tempo real, com as co
   expect(await screen.findByRole('heading', { name: 'Olá, Ana 👋' })).toBeTruthy();
   const suggestions = screen.getByRole('list', { name: 'Sugestões' });
   expect(within(suggestions).getByText('Minha semana')).toBeTruthy();
-  expect(screen.getByText('Suas conversas com o Captain aparecem aqui. Só você as vê.')).toBeTruthy();
+  expect(screen.getByText('Suas conversas com o Amicus aparecem aqui. Só você as vê.')).toBeTruthy();
 
-  const box = screen.getByLabelText('Mensagem para o Captain');
+  const box = screen.getByLabelText('Mensagem para o Amicus');
   fireEvent.change(box, { target: { value: 'Quais prazos vencem nesta semana?' } });
   fireEvent.keyDown(box, { key: 'Enter' });
 
@@ -111,7 +111,7 @@ it('na conversa vazia saúda e sugere; a resposta chega em tempo real, com as co
   expect(response).toHaveBeenCalledWith('POST', '/captain/chat/messages', { chatId: null, content: 'Quais prazos vencem nesta semana?', mentions: [], skill: null }, expect.objectContaining({ headers: { Accept: 'text/event-stream' } }));
   // As sugestões se recolhem (saem da leitura de tela) e o composer é o mesmo: não perde o foco nem o que estiver nele.
   expect(screen.queryByRole('list', { name: 'Sugestões' })).toBeNull();
-  expect(screen.getByLabelText('Mensagem para o Captain')).toBe(box);
+  expect(screen.getByLabelText('Mensagem para o Amicus')).toBe(box);
   await waitFor(() => expect(screen.getByLabelText('Endereço').textContent).toBe('/app/captain/c9'));
   expect(screen.getByRole('heading', { level: 1, name: 'Quais prazos vencem nesta semana?' })).toBeTruthy();
   expect(await screen.findByRole('link', { name: 'Quais prazos vencem nesta semana?' })).toBeTruthy();
@@ -213,11 +213,11 @@ it('a pergunta recusada antes de começar volta para a caixa; parar guarda a res
     return undefined;
   });
   const response = vi.spyOn(api, 'response').mockRejectedValueOnce(new ApiError(422, 'CAPTAIN_LIMIT', 'O escritório chegou ao teto de ações do mês.'));
-  const box = await screen.findByLabelText('Mensagem para o Captain') as HTMLTextAreaElement;
+  const box = await screen.findByLabelText('Mensagem para o Amicus') as HTMLTextAreaElement;
   fireEvent.change(box, { target: { value: 'Resuma o processo' } });
   fireEvent.keyDown(box, { key: 'Enter' });
   expect(await screen.findByText('O escritório chegou ao teto de ações do mês.')).toBeTruthy();
-  await waitFor(() => expect((screen.getByLabelText('Mensagem para o Captain') as HTMLTextAreaElement).value).toBe('Resuma o processo'));
+  await waitFor(() => expect((screen.getByLabelText('Mensagem para o Amicus') as HTMLTextAreaElement).value).toBe('Resuma o processo'));
   expect(screen.getByRole('heading', { name: 'Olá, Ana 👋' })).toBeTruthy();
 
   response.mockImplementationOnce(async (_m, _p, _b, options) => {
@@ -230,7 +230,7 @@ it('a pergunta recusada antes de começar volta para a caixa; parar guarda a res
       },
     }));
   });
-  const again = screen.getByLabelText('Mensagem para o Captain');
+  const again = screen.getByLabelText('Mensagem para o Amicus');
   fireEvent.keyDown(again, { key: 'Enter' });
   expect(await screen.findByText('Começando o resumo')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Parar a resposta' }));
@@ -239,7 +239,7 @@ it('a pergunta recusada antes de começar volta para a caixa; parar guarda a res
   expect(screen.getByRole('button', { name: 'Enviar' })).toBeTruthy();
 });
 
-it('sem o Captain ligado no escritório, explica e leva às configurações', async () => {
+it('sem o Amicus ligado no escritório, explica e leva às configurações', async () => {
   vi.spyOn(api, 'get').mockImplementation(async (p: string) => (p === '/captain/status' ? { available: true, features: { copilot: false } } : []) as never);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
@@ -250,8 +250,8 @@ it('sem o Captain ligado no escritório, explica e leva às configurações', as
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  expect(await screen.findByText('O Captain não está ativo neste escritório')).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Abrir as configurações do Captain' }).getAttribute('href')).toBe('/app/config/captain');
+  expect(await screen.findByText('O Amicus não está ativo neste escritório')).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Abrir as configurações do Amicus' }).getAttribute('href')).toBe('/app/config/captain');
 });
 
 it('vindo de um processo, a caixa já chega com o processo citado (pelo estado da navegação, fora da URL)', async () => {

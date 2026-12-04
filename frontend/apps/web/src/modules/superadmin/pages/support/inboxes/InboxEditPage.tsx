@@ -20,7 +20,7 @@ const TABS: { key: Tab; label: string }[] = [
   { key: 'prechat', label: 'Formulário inicial' },
   { key: 'hours', label: 'Horário' },
   { key: 'install', label: 'Instalação' },
-  { key: 'captain', label: 'Captain' },
+  { key: 'captain', label: 'Amicus' },
 ];
 
 const DEFAULTS: InboxSettings = {

@@ -18,6 +18,8 @@ const POLICY = {
   providers: { CAPTAIN: true, CHATGPT: true, CLAUDE: true },
   model: 'claude-sonnet-5-5',
   models: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'],
+  effort: 'medium',
+  efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
   extraActionCents: 20,
   defaultIncludedActions: 100,
   plans: [{ id: 'p1', code: 'essencial', name: 'Essencial', isActive: true, enabled: true, includedActions: 100 }],
@@ -50,7 +52,7 @@ it('salva a política com a franquia de cada plano', async () => {
   fireEvent.change(input, { target: { value: '250' } });
   fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
   await waitFor(() => expect(put).toHaveBeenCalledWith('/superadmin/captain/offices/policy', expect.objectContaining({
-    enabled: true, model: 'claude-sonnet-5-5', extraActionCents: 20, plans: [{ id: 'p1', enabled: true, includedActions: 250 }],
+    enabled: true, model: 'claude-sonnet-5-5', effort: 'medium', extraActionCents: 20, plans: [{ id: 'p1', enabled: true, includedActions: 250 }],
   })));
 });
 
@@ -60,8 +62,8 @@ it('lista os escritórios do mês e emite a cobrança das ações extras', async
   expect(screen.getByText('150 / 100')).toBeTruthy();
   const post = vi.spyOn(api, 'post').mockResolvedValue({ invoice: { id: 'i1' } } as never);
   fireEvent.click(screen.getByRole('button', { name: 'Emitir cobrança' }));
-  const dialog = await screen.findByRole('dialog', { name: 'Emitir cobrança do Captain' });
-  expect(within(dialog).getByText(/50 ações extras do Captain/)).toBeTruthy();
+  const dialog = await screen.findByRole('dialog', { name: 'Emitir cobrança do Amicus' });
+  expect(within(dialog).getByText(/50 ações extras do Amicus/)).toBeTruthy();
   fireEvent.change(within(dialog).getByLabelText('Forma de pagamento'), { target: { value: 'BOLETO' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Emitir' }));
   await waitFor(() => expect(post).toHaveBeenCalledWith('/superadmin/captain/offices/t1/invoice', expect.objectContaining({ month: '2026-11', billingType: 'BOLETO' })));

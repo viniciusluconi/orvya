@@ -5,9 +5,10 @@ namespace App\Modules\Captain\Office;
 use App\Core\Shared\Schemas\Common;
 use App\Core\Validation\Schema;
 use App\Core\Validation\Z;
+use App\Modules\Captain\CliLogin;
 use App\Modules\Subscription\Schemas as SubscriptionSchemas;
 
-/** Validação do Captain no app dos escritórios e da política no Super Admin. */
+/** Validação do Amicus no app dos escritórios e da política no Super Admin. */
 final class Schemas
 {
     public static function account(): Schema
@@ -15,6 +16,7 @@ final class Schemas
         return Z::object([
             'provider' => Z::enum(OfficePolicy::PROVIDERS, 'Conta de IA inválida.')->optional(),
             'model' => Z::string()->max(80)->optional()->nullable(),
+            'effort' => Z::enum(OfficePolicy::EFFORTS, 'Inteligência inválida.')->optional()->nullable(),
             'features' => Z::object([
                 'editor' => Z::boolean()->optional(),
                 'publications' => Z::boolean()->optional(),
@@ -29,7 +31,24 @@ final class Schemas
     public static function claudeKey(): Schema
     {
         return Z::object([
-            'apiKey' => Z::string('Cole a chave.')->trim()->regex('/^sk-ant-[A-Za-z0-9_\-]{10,300}$/D', 'Chave da API da Anthropic inválida: começa com sk-ant-.'),
+            'apiKey' => Z::string('Cole a chave.')->trim()->regex('/^sk-ant-[A-Za-z0-9_\-]{10,300}$/D', 'Token do Claude Code inválido: começa com sk-ant-oat.'),
+        ]);
+    }
+
+    public static function cliLogin(): Schema
+    {
+        return Z::object(['provider' => Z::enum(CliLogin::PROVIDERS, 'Conta inválida.')]);
+    }
+
+    public static function cliLoginCode(): Schema
+    {
+        return Z::object(['code' => Z::string('Cole o código.')->trim()->min(4, 'Cole o código.')->max(2000)]);
+    }
+
+    public static function chatgptCodex(): Schema
+    {
+        return Z::object([
+            'auth' => Z::string('Cole o conteúdo do auth.json do Codex.')->trim()->min(20, 'Cole o conteúdo do auth.json do Codex.')->max(20000, 'O conteúdo colado é grande demais para um auth.json do Codex.'),
         ]);
     }
 
@@ -75,6 +94,12 @@ final class Schemas
                 'id' => Z::string()->min(1)->max(40),
             ]))->max(6, 'Cite até 6 itens por mensagem.')->optional(),
             'skill' => Z::enum(array_keys(OfficeChat::SKILLS), 'Habilidade inválida.')->optional()->nullable(),
+            // Anexos em base64 (até 10 MB por arquivo, ~13,4 milhões de caracteres); tipos e tamanhos em OfficeChatAttachments.
+            'attachments' => Z::array(Z::object([
+                'name' => Z::string()->max(255),
+                'type' => Z::string()->max(100),
+                'data' => Z::string()->min(1)->max(14_000_000, 'Arquivo grande demais.'),
+            ]))->max(OfficeChatAttachments::MAX_FILES, 'Anexe até '.OfficeChatAttachments::MAX_FILES.' arquivos por mensagem.')->optional(),
             'regenerate' => Z::boolean()->optional(),
         ]);
     }
@@ -107,6 +132,7 @@ final class Schemas
                 'CLAUDE' => Z::boolean()->optional(),
             ])->optional(),
             'model' => Z::enum(OfficePolicy::CLAUDE_MODELS, 'Modelo inválido.')->optional(),
+            'effort' => Z::enum(OfficePolicy::EFFORTS, 'Inteligência inválida.')->optional(),
             'extraActionCents' => Z::coerceNumber()->int()->min(0)->max(100_000)->optional(),
             'defaultIncludedActions' => Z::coerceNumber()->int()->min(0)->max(1_000_000)->optional(),
             'plans' => Z::array(Z::object([

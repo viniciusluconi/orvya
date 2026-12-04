@@ -15,12 +15,12 @@ import {
   type ActivityType,
   type ActivityTitleItem,
 } from '@orvya/shared';
-import { Icon, IconButton, addIconButtonClass, AddLink, Autocomplete, Button, Checkbox, DateInput, Field, FormRow, FormStack, Modal, MultiAutocomplete, Select, Spinner, TextInput, Textarea, TimeInput, useToast, type AcOption } from '@orvya/ui';
+import { Icon, IconButton, addIconButtonClass, AddLink, Autocomplete, Button, Checkbox, DateInput, Field, FormRow, FormStack, Modal, MultiAutocomplete, Select, Spinner, TextInput, Textarea, useToast, type AcOption } from '@orvya/ui';
 import type { QuickAddProps } from '@/app/quickAdd';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 import { applyApiErrors } from '@/lib/forms';
-import { combineDateTime, isCivilDate, splitDateTime, todayIso } from '@/lib/format';
+import { combineDateTime, splitDateTime, todayIso } from '@/lib/format';
 import { suggest, useMembers } from '@/lib/lookups';
 import { TYPE_NOUN, useInvalidateActivities, useTaskLists, type ActivityDetail } from './api';
 import { ActivityTitleSelect } from './ActivityTitleSelect';
@@ -66,7 +66,8 @@ const plus30 = (date: string, time: string) => splitDateTime(new Date(new Date(c
 
 const FIELD_MAP: Record<string, keyof FormValues> = {
   startAt: 'startDate',
-  endAt: 'endDate',
+  // Sem o campo "Até" (04/12/2026), o erro do término aparece no início.
+  endAt: 'startDate',
   matterId: 'matter',
   consultationId: 'matter',
   responsibleId: 'responsible',
@@ -131,7 +132,6 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
       startDate: start.date || null,
       startTime: existing?.allDay ? '' : start.time,
       endDate: end.date || null,
-      // Nova atividade: "Até" começa em branco para o horário de término ser escolhido.
       endTime: detected || !existing || existing.allDay || !existing.endAt ? '' : end.time,
       allDay: existing?.allDay ?? false,
       taskListId: existing?.taskListId ?? '',
@@ -176,10 +176,6 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
     label: 'Hora de início', value: watch('startTime'), required: type === 'HEARING',
     onChange: (time: string) => setValue('startTime', time, { shouldDirty: true, shouldValidate: true }),
   };
-  const endClock = {
-    label: 'Hora de término', value: watch('endTime'),
-    onChange: (time: string) => setValue('endTime', time, { shouldDirty: true, shouldValidate: true }),
-  };
   const recurrenceRule = watch('recurrenceRule');
   const recurrenceUntil = watch('recurrenceUntil');
   // Virtual ou Híbrida: fórum, sala e endereço dão lugar ao link da sala virtual.
@@ -200,9 +196,20 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
     const m = v.matter;
     const timed = type === 'EVENT' || type === 'HEARING';
     const startAt = timed && v.startDate ? combineDateTime(v.startDate, v.allDay ? '00:00' : v.startTime || '00:00') : null;
+    // Sem o campo "Até" (pedido do responsável em 04/12/2026), o término acompanha o início: na edição, mantém a duração
+    // que a atividade já tinha; o evento novo dura 30 minutos (ou o próprio dia, se for o dia inteiro) e a audiência nova
+    // fica sem término, que nela é opcional.
+    const span = existing?.startAt && existing.endAt ? new Date(existing.endAt).getTime() - new Date(existing.startAt).getTime() : 0;
+    const shift = (from: string, ms: number) => {
+      const end = splitDateTime(new Date(new Date(from).getTime() + ms).toISOString());
+      return combineDateTime(end.date, end.time);
+    };
     let endAt: string | null = null;
-    if (type === 'EVENT' && v.endDate && (v.allDay || v.endTime)) endAt = combineDateTime(v.endDate, v.allDay ? '00:00' : v.endTime);
-    if (type === 'HEARING' && v.startDate && v.endTime) endAt = combineDateTime(v.startDate, v.endTime);
+    if (type === 'EVENT' && startAt) {
+      const DAY = 24 * 60 * 60 * 1000;
+      endAt = shift(startAt, v.allDay ? Math.max(0, Math.round(span / DAY)) * DAY : span > 0 ? span : 30 * 60 * 1000);
+    }
+    if (type === 'HEARING' && startAt && span > 0) endAt = shift(startAt, span);
     return {
       type,
       title: v.title,
@@ -464,21 +471,11 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                 <Field label="Título do evento" required error={err('titleItemId') ?? err('title')} htmlFor="af-title">
                   <Controller control={control} name="titleItemId" render={({ field }) => <ActivityTitleSelect type="EVENT" suggestedId={context.titleItemId} suggestedTitle={context.title} value={field.value} invalid={!!err('titleItemId') || !!err('title')} legacyTitle={existing && !existing.titleItemId ? existing.title : undefined} onChange={(item) => { field.onChange(item?.id ?? ''); selectTitle(item); }} />} />
                 </Field>
-                <FormRow cols={3} style={cols('11.5rem 11.5rem max-content')}>
-                  <Field label="De" required error={err('startDate')}>
+                <FormRow cols={2} style={cols('11.5rem max-content')}>
+                  <Field label={allDay ? 'Data de início' : 'Data e hora de início'} required error={err('startDate')}>
                     <Controller control={control} name="startDate" render={({ field }) => (
-                      <DateInput value={field.value} aria-label={allDay ? 'Data de início' : 'Data e hora de início'} invalid={!!err('startDate')}
-                        timeFields={allDay ? undefined : [startClock]}
-                        onChange={day => {
-                          field.onChange(day);
-                          if (day && isCivilDate(day) && !getValues('endDate')) setValue('endDate', day);
-                        }} />
-                    )} />
-                  </Field>
-                  <Field label="Até" required error={err('endDate')}>
-                    <Controller control={control} name="endDate" render={({ field }) => (
-                      <DateInput value={field.value} onChange={field.onChange} aria-label={allDay ? 'Data de término' : 'Data e hora de término'}
-                        timeFields={allDay ? undefined : [endClock]} invalid={!!err('endDate')} />
+                      <DateInput value={field.value} onChange={field.onChange} aria-label={allDay ? 'Data de início' : 'Data e hora de início'} invalid={!!err('startDate')}
+                        timeFields={allDay ? undefined : [startClock]} />
                     )} />
                   </Field>
                   {alertField(['HOURS', 'DAYS'])}
@@ -546,15 +543,12 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                 <Field label="Título da audiência" required error={err('titleItemId') ?? err('title')} htmlFor="af-title">
                   <Controller control={control} name="titleItemId" render={({ field }) => <ActivityTitleSelect type="HEARING" suggestedId={context.titleItemId} suggestedTitle={context.hearingSuggestion?.title ?? context.title} value={field.value} invalid={!!err('titleItemId') || !!err('title')} legacyTitle={existing && !existing.titleItemId ? existing.title : undefined} onChange={(item) => { field.onChange(item?.id ?? ''); selectTitle(item); }} />} />
                 </Field>
-                <FormRow cols={3} style={cols('minmax(0,1fr) 6rem max-content')}>
+                <FormRow cols={2} style={cols('minmax(0,1fr) max-content')}>
                   <Field label="Data e hora de início" required error={err('startDate') ?? err('startTime')}>
                     <Controller control={control} name="startDate" render={({ field }) => (
                       <DateInput value={field.value} onChange={field.onChange} aria-label="Data e hora da audiência"
-                        timeFields={[startClock, endClock]} invalid={!!err('startDate') || !!err('startTime')} />
+                        timeFields={[startClock]} invalid={!!err('startDate') || !!err('startTime')} />
                     )} />
-                  </Field>
-                  <Field label="Até" error={err('endDate')}>
-                    <Controller control={control} name="endTime" render={({ field }) => <TimeInput value={field.value} onChange={field.onChange} aria-label="Hora de término" />} />
                   </Field>
                   {alertField(['HOURS', 'DAYS'])}
                 </FormRow>

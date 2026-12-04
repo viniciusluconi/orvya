@@ -3185,6 +3185,8 @@ model CaptainAccount {
   tenantId           String    @unique
   provider           String    @default("CAPTAIN")
   model              String?
+  /// Inteligência (effort) do Claude do escritório: low, medium, high, xhigh ou max; nula = o padrão do modelo.
+  effort             String?
   /// { editor, publications, matters, copilot }: ausente vale ligado.
   features           Json      @default("{}")
   members            String    @default("ALL")

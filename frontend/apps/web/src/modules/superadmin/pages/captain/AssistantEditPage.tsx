@@ -129,7 +129,7 @@ function AssistantEditPage() {
       <PageHeader
         title={<span className="inline-flex items-center gap-2"><CaptainMark size={22} /> {creating ? 'Novo assistente' : a?.name}</span>}
         subtitle={creating ? 'O assistente vira um agente nos Managed Agents da Anthropic.' : `${MODEL_LABEL[a?.model ?? ''] ?? a?.model} · ${a?.inboxes.length ?? 0} caixa(s) de entrada`}
-        back={<BackLink to={captainPath('assistants')} label="Captain" />}
+        back={<BackLink to={captainPath('assistants')} label="Amicus" />}
         badges={a && <SyncBadge sync={a.sync} />}
         actions={!creating && (
           <span className="flex gap-2">
@@ -146,12 +146,12 @@ function AssistantEditPage() {
           <FormStack>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Nome" htmlFor="as-name" required><TextInput id="as-name" value={draft.name} maxLength={60} onChange={(e) => set({ name: e.target.value })} /></Field>
-              <Field label="Nome do produto" htmlFor="as-product" hint="O Captain só fala deste produto."><TextInput id="as-product" value={draft.config.productName} maxLength={60} onChange={(e) => setCfg({ productName: e.target.value })} /></Field>
+              <Field label="Nome do produto" htmlFor="as-product" hint="O Amicus só fala deste produto."><TextInput id="as-product" value={draft.config.productName} maxLength={60} onChange={(e) => setCfg({ productName: e.target.value })} /></Field>
             </div>
             <Field label="Modelo" htmlFor="as-model"><Select id="as-model" value={draft.model} onChange={(e) => set({ model: e.target.value })} options={Object.entries(MODEL_LABEL).map(([value, label]) => ({ value, label }))} /></Field>
             {creating && <Field label="Instruções" htmlFor="as-desc" hint="Quem o assistente atende e como deve agir."><Textarea id="as-desc" rows={6} value={draft.description} onChange={(e) => set({ description: e.target.value })} /></Field>}
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Mensagem ao passar para a equipe" htmlFor="as-handoff" hint="Usada quando o Captain passa sem escrever nada."><Textarea id="as-handoff" rows={2} value={draft.config.handoffMessage} onChange={(e) => setCfg({ handoffMessage: e.target.value })} /></Field>
+              <Field label="Mensagem ao passar para a equipe" htmlFor="as-handoff" hint="Usada quando o Amicus passa sem escrever nada."><Textarea id="as-handoff" rows={2} value={draft.config.handoffMessage} onChange={(e) => setCfg({ handoffMessage: e.target.value })} /></Field>
               <Field label="Mensagem ao resolver" htmlFor="as-resolve"><Textarea id="as-resolve" rows={2} value={draft.config.resolutionMessage} onChange={(e) => setCfg({ resolutionMessage: e.target.value })} /></Field>
             </div>
           </FormStack>
@@ -182,7 +182,7 @@ function AssistantEditPage() {
             <Switch checked={draft.config.featureNotes} onChange={(v) => setCfg({ featureNotes: v })} label="Adicionar notas privadas para a equipe" />
             <Switch checked={draft.config.featureLabels} onChange={(v) => setCfg({ featureLabels: v })} label="Adicionar etiquetas à conversa" />
           </div>
-          <p className="mt-3 text-sm text-muted-foreground">Ferramentas HTTP e servidores MCP ficam em Captain › Ferramentas.</p>
+          <p className="mt-3 text-sm text-muted-foreground">Ferramentas HTTP e servidores MCP ficam em Amicus › Ferramentas.</p>
         </Card>
       )}
       {!creating && tab === 'scen' && a && <Scenarios assistantId={a.id} />}
@@ -274,7 +274,7 @@ function Inboxes({ assistant }: { assistant: AssistantDetail }) {
       await api.put(`/superadmin/support/inboxes/${inbox.id}`, { captainAssistantId: on ? assistant.id : null });
       void qc.invalidateQueries({ queryKey: ['sa', 'support', 'inboxes'] });
       void qc.invalidateQueries({ queryKey: ['sa', 'captain'] });
-      toast.success(on ? `O Captain passa a responder em ${inbox.name}.` : `${inbox.name} volta a mandar as conversas para a equipe.`);
+      toast.success(on ? `O Amicus passa a responder em ${inbox.name}.` : `${inbox.name} volta a mandar as conversas para a equipe.`);
     } catch (e) {
       toast.error(errorMessage(e));
     }
@@ -283,7 +283,7 @@ function Inboxes({ assistant }: { assistant: AssistantDetail }) {
   if (list.isError) return <ErrorCard title="Não foi possível carregar as caixas." error={list.error} onRetry={() => void list.refetch()} />;
   return (
     <Card title="Onde o assistente responde">
-      <p className="mb-3 text-sm text-muted-foreground">Mensagens novas nestas caixas passam primeiro pelo Captain. Quando a pessoa pede a equipe, ou o Captain não consegue ajudar, a conversa vai para “Aguardando a equipe”.</p>
+      <p className="mb-3 text-sm text-muted-foreground">Mensagens novas nestas caixas passam primeiro pelo Amicus. Quando a pessoa pede a equipe, ou o Amicus não consegue ajudar, a conversa vai para “Aguardando a equipe”.</p>
       <ul className="divide-y">
         {(list.data?.inboxes ?? []).map((i) => {
           const other = i.captainAssistantId && i.captainAssistantId !== assistant.id;

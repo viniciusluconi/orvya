@@ -4,6 +4,8 @@ import { Link, RouterProvider } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import './styles/shadcn.css';
 import './styles/global.css';
+// Componentes no desenho do Chatwoot, depois do global.css para vencer as regras de mesma especificidade.
+import './styles/chatwoot.css';
 import { installTransientScrollbars } from './lib/transientScrollbars';
 import { FeedbackProvider, LinkProvider, draftRegistry } from '@orvya/ui';
 import { errorMessage, setApiHandlers } from './lib/api';

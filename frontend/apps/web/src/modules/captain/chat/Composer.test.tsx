@@ -24,7 +24,7 @@ function setup(props: Partial<Parameters<typeof Composer>[0]> = {}) {
       <Composer ref={ref} skills={SKILLS} mentionTypes={TYPES} usable busy={false} provider="CAPTAIN" onSubmit={onSubmit} onStop={onStop} {...props} />
     </FeedbackProvider>,
   );
-  const box = screen.getByLabelText('Mensagem para o Captain') as HTMLTextAreaElement;
+  const box = screen.getByLabelText('Mensagem para o Amicus') as HTMLTextAreaElement;
   const type = (value: string) => {
     fireEvent.change(box, { target: { value } });
     box.setSelectionRange(value.length, value.length);
@@ -53,7 +53,7 @@ it('com @ busca no escritório, as setas escolhem, o item vira selo e segue como
 
   type('Resuma a situação do cliente');
   fireEvent.keyDown(box, { key: 'Enter' });
-  expect(onSubmit).toHaveBeenCalledWith({ content: 'Resuma a situação do cliente', mentions: [{ type: 'contact', id: 'c1', label: 'João Silva', sublabel: 'Cliente' }], skill: null });
+  expect(onSubmit).toHaveBeenCalledWith({ content: 'Resuma a situação do cliente', mentions: [{ type: 'contact', id: 'c1', label: 'João Silva', sublabel: 'Cliente' }], skill: null, attachments: [] });
   expect(box.value).toBe('');
 });
 
@@ -61,7 +61,7 @@ it('com / lista as habilidades; a que pede um processo abre a busca de processos
   const get = vi.spyOn(api, 'get').mockResolvedValue([{ type: 'matter', id: 'm1', label: 'Silva x Banco', sublabel: null }] as never);
   const { box, type } = setup();
   type('/res');
-  const list = await screen.findByRole('listbox', { name: 'Habilidades do Captain' });
+  const list = await screen.findByRole('listbox', { name: 'Habilidades do Amicus' });
   expect(within(list).getAllByRole('option').map((o) => o.textContent)).toEqual([expect.stringContaining('Resumir processo')]);
   fireEvent.keyDown(box, { key: 'Enter' });
 
@@ -92,7 +92,7 @@ it('a habilidade sem item envia sozinha; e-mails e datas não abrem as listas', 
   fireEvent.keyDown(box, { key: 'Enter' });
   expect(box.value).toBe('');
   fireEvent.keyDown(box, { key: 'Enter' });
-  expect(onSubmit).toHaveBeenCalledWith({ content: '', mentions: [], skill: SKILLS[1] });
+  expect(onSubmit).toHaveBeenCalledWith({ content: '', mentions: [], skill: SKILLS[1], attachments: [] });
 });
 
 it('sem poder usar, a caixa mostra o motivo; durante a resposta o botão vira Parar', () => {
@@ -120,4 +120,31 @@ it('vindo de outra tela, preenche o item e a habilidade sem abrir a busca', () =
     expect(screen.queryByRole('listbox')).toBeNull();
     expect(get).not.toHaveBeenCalled();
   });
+});
+
+it('colar um print ou arquivo vira anexo, texto colado continua texto e tipos não aceitos avisam', async () => {
+  const { box, onSubmit } = setup();
+  const png = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'image.png', { type: 'image/png' });
+  const pdf = new File(['%PDF-1.4'], 'peticao.pdf', { type: 'application/pdf' });
+
+  fireEvent.paste(box, { clipboardData: { files: [png, pdf], getData: () => '' } });
+  const list = screen.getByRole('list', { name: 'Arquivos anexados' });
+  expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+  expect(within(list).getByText('peticao.pdf')).toBeTruthy();
+  expect(within(list).getByRole('button', { name: /^Tirar imagem-colada-/ })).toBeTruthy();
+
+  // Texto junto com arquivo (célula de planilha) fica como texto: nada novo nos anexos.
+  fireEvent.paste(box, { clipboardData: { files: [pdf], getData: () => 'R$ 1.200,00' } });
+  expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+
+  fireEvent.paste(box, { clipboardData: { files: [new File(['MZ'], 'app.exe', { type: 'application/x-msdownload' })], getData: () => '' } });
+  expect(await screen.findByText(/o Amicus lê imagens/)).toBeTruthy();
+
+  // Só com anexo já dá para enviar.
+  fireEvent.keyDown(box, { key: 'Enter' });
+  expect(onSubmit).toHaveBeenCalledTimes(1);
+  const sent = onSubmit.mock.calls[0][0];
+  expect(sent.content).toBe('');
+  expect(sent.attachments.map((a: { name: string; type: string }) => a.type)).toEqual(['image/png', 'application/pdf']);
+  expect(screen.queryByRole('list', { name: 'Arquivos anexados' })).toBeNull();
 });

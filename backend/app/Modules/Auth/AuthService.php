@@ -446,8 +446,9 @@ class AuthService
             // O token do feed é credencial permanente do usuário: não pode sair em sessão de impersonação.
             'preferences' => $preferences,
             'appVersion' => is_array($appVersion) && isset($appVersion['version']) ? $appVersion['version'] : config('orvya.app_version'),
-            // Chat do suporte (caixa de website do Atendimento): só para quem usa o app de um escritório, na própria sessão.
-            'supportChat' => $user->platformRole === 'NONE' && ($session?->kind ?? 'APP') === 'APP' && ! $c->impersonatedBy ? app(SupportInboxesService::class)->appChat($user->id) : null,
+            // Chat do suporte (caixa de website do Atendimento): no app dos escritórios e no Super Admin (desde 04/12/2026),
+            // na própria sessão — nunca no portal do cliente nem em impersonação.
+            'supportChat' => ($session?->kind ?? 'APP') === 'APP' && ! $c->impersonatedBy ? app(SupportInboxesService::class)->appChat($user->id) : null,
         ];
     }
 

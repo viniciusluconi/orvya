@@ -6,7 +6,7 @@ test.describe('F-08 Contatos', () => {
   test.describe.configure({ timeout: 120_000 });
   test.use({ storageState: async ({}, use) => use(await sessionFile(U.coord)) });
 
-  test('cria PF com telefones/e-mails/endereço repetíveis e mostra o detalhe com 8 abas', async ({ page }) => {
+  test('cria PF com telefones/e-mails/endereço repetíveis e mostra o detalhe com o cadastro e as abas de vínculos', async ({ page }) => {
     const sfx = uid();
     const name = `Joaquim Conceição ${sfx}`;
     await page.goto('/app/contacts/new');
@@ -64,11 +64,12 @@ test.describe('F-08 Contatos', () => {
     await expect(page).toHaveURL(/\/app\/contacts\/[^/]+\/data$/);
     await expect(page.getByRole('heading', { name })).toBeVisible();
     await expect(page.getByText(/Criado em \d{2}\/\d{2}\/\d{4}/)).toBeVisible();
-    // O perfil é o selo (Badge) ao lado do nome, no cabeçalho da página.
+    // O perfil é o selo (Badge) no resumo do contato, abaixo do nome (padrão do Chatwoot).
     await expect(page.locator('[data-slot="page-header"] [data-slot="badge"]').filter({ hasText: /^Contato$/ })).toBeVisible();
+    // O cadastro fica sempre na coluna central; os vínculos ficam nas abas do painel lateral.
     const tabs = page.getByRole('navigation', { name: 'Abas do contato' }).getByRole('link');
-    await expect(tabs).toHaveCount(8);
-    for (const t of ['Cadastro', 'Documentos', 'Atendimentos', 'Processos', 'Despesas', 'Honorários', 'Notificações']) {
+    await expect(tabs).toHaveCount(7);
+    for (const t of ['Documentos', 'Atendimentos', 'Processos', 'Despesas', 'Honorários', 'Notificações']) {
       await expect(page.getByRole('navigation', { name: 'Abas do contato' }).getByRole('link', { name: new RegExp(`^${t}`) })).toBeVisible();
     }
     await expect(page.getByText('(11) 98765-4321')).toBeVisible();
@@ -123,7 +124,7 @@ test.describe('F-08 Contatos', () => {
     // Busca por nome fantasia sem acento
     await page.goto('/app/contacts');
     await (await openPageSearch(page, 'Buscar contatos')).fill(`omega fantasia ${sfx}`);
-    await expect(page.getByRole('row').filter({ hasText: name })).toBeVisible();
+    await expect(page.locator('[data-slot="contact-card"]').filter({ hasText: name })).toBeVisible();
   });
 
   test('busca sem acentos e por apelido', async ({ page }) => {
@@ -134,9 +135,9 @@ test.describe('F-08 Contatos', () => {
     await page.goto('/app/contacts');
     const search = (await openPageSearch(page, 'Buscar contatos'));
     await search.fill(`zelia avila ${sfx}`);
-    await expect(page.getByRole('row').filter({ hasText: name })).toBeVisible();
+    await expect(page.locator('[data-slot="contact-card"]').filter({ hasText: name })).toBeVisible();
     await search.fill(`zezinha ${sfx}`);
-    await expect(page.getByRole('row').filter({ hasText: name })).toBeVisible();
+    await expect(page.locator('[data-slot="contact-card"]').filter({ hasText: name })).toBeVisible();
   });
 
   test('excluir pede confirmação e mostra toast; contato com processo ativo → 409', async ({ page }) => {
@@ -150,10 +151,10 @@ test.describe('F-08 Contatos', () => {
     });
     await (await openPageSearch(page, 'Buscar contatos')).fill(`Excluível ${sfx}`);
     await filtered;
-    const row = page.getByRole('row').filter({ hasText: `Excluível ${sfx}` });
+    const row = page.locator('[data-slot="contact-card"]').filter({ hasText: `Excluível ${sfx}` });
     await expect(row).toBeVisible();
-    await row.hover();
-    await row.getByRole('button', { name: 'Excluir' }).click();
+    await row.getByRole('button', { name: `Expandir Excluível ${sfx}` }).click();
+    await row.getByRole('button', { name: 'Excluir', exact: true }).click();
     const dlg = page.getByRole('dialog', { name: 'Excluir contato' });
     await expect(dlg).toContainText(`Confirma a exclusão do contato Excluível ${sfx}?`);
     await dlg.getByRole('button', { name: 'Excluir' }).click();
@@ -185,8 +186,8 @@ test.describe('F-08 Contatos', () => {
     await page.goto('/app/contacts');
     await (await openPageSearch(page, 'Buscar contatos')).fill(`Mesclar`);
     await (await openPageSearch(page, 'Buscar contatos')).fill(`${sfx}`);
-    await expect(page.locator('tbody tr')).toHaveCount(2);
-    await page.getByLabel('Selecionar todos').check();
+    await expect(page.locator('[data-slot="contact-card"]')).toHaveCount(2);
+    await page.getByRole('checkbox', { name: 'Selecionar todos os contatos desta página' }).check();
     await page.getByRole('region', { name: 'Ações em lote' }).getByRole('button', { name: 'Ações' }).click();
     await page.getByRole('menuitem', { name: 'Mesclar contatos' }).click();
     await expect(page).toHaveURL(/\/app\/contacts\/merge\?ids=/);

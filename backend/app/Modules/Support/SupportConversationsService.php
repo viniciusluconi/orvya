@@ -241,7 +241,7 @@ class SupportConversationsService
         if ($c->channel === WebsiteChannel::KEY) {
             WidgetEvents::publish($c, 'conversation.updated', ['status' => 'resolved']);
         }
-        // Captain com "aprender com as conversas": FAQs pendentes a partir da conversa encerrada.
+        // Amicus com "aprender com as conversas": FAQs pendentes a partir da conversa encerrada.
         app(CaptainReplyService::class)->conversationClosed($c);
     }
 

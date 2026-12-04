@@ -19,7 +19,12 @@
   border-bottom: 1px solid var(--border);
   overflow-x: auto;
   scrollbar-width: none;
+  /* 24 px entre as abas, que não têm respiro lateral (pedido do responsável em 04/12/2026). */
+  gap: 24px;
 }
+
+/* Nas abas em rota a barra é o NavigationMenu e a lista fica dentro dela: o espaço entre as abas vai na lista. */
+.orvya-tab-bar [data-slot='navigation-menu-list'] { gap: 24px; justify-content: flex-start; }
 
 /* No escuro, a borda inferior da aba atual fica em Céu. */
 .dark .orvya-tab-bar { --tab-indicator: var(--identity-sky); }
@@ -27,11 +32,12 @@
 .orvya-tab {
   flex: none;
   /*
-   * 40 px de aba e os 2 px da borda inferior, transparente fora da aba atual, com 24 px de padding lateral: o texto de
-   * 14 px fica centrado, no peso 500 dos controles (o mesmo na aba atual, que se marca pela cor e pela borda).
+   * 40 px de aba e os 2 px da borda inferior, transparente fora da aba atual, sem padding lateral (a borda azul fica do
+   * tamanho do texto): o texto de 14 px, no peso 500 dos controles (o mesmo na aba atual, que se marca pela cor e pela
+   * borda).
    */
   height: 42px;
-  padding: 0 24px;
+  padding: 0;
   border: 0;
   border-bottom: 2px solid transparent;
   border-radius: 0;

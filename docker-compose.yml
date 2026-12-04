@@ -68,10 +68,16 @@ x-php-env: &php-env
   WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
   WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
   WHATSAPP_API_VERSION: ${WHATSAPP_API_VERSION:-}
-  # ChatGPT dos escritórios (Configurações › Captain): sem CAPTAIN_CHATGPT_CLIENT_ID, o fluxo usa o provedor simulado
-  # quando CAPTAIN_CHATGPT_SIMULATED=true. Em branco, o config/orvya.php aplica o padrão de cada ambiente.
+  # Amicus: "Continuar com ChatGPT" só com CAPTAIN_CHATGPT_CLIENT_ID (aprovado pela OpenAI); login do Codex
+  # (CAPTAIN_CHATGPT_CODEX, renovação com CAPTAIN_CODEX_CLIENT_ID) e token do Claude Code (CAPTAIN_CLAUDE_CODE_TOKEN).
+  # Em branco, o config/orvya.php aplica o padrão.
   CAPTAIN_CHATGPT_CLIENT_ID: ${CAPTAIN_CHATGPT_CLIENT_ID:-}
-  CAPTAIN_CHATGPT_SIMULATED: ${CAPTAIN_CHATGPT_SIMULATED:-}
+  CAPTAIN_CHATGPT_CODEX: ${CAPTAIN_CHATGPT_CODEX:-}
+  CAPTAIN_CODEX_CLIENT_ID: ${CAPTAIN_CODEX_CLIENT_ID:-}
+  CAPTAIN_CLAUDE_CODE_TOKEN: ${CAPTAIN_CLAUDE_CODE_TOKEN:-}
+  # Serviço ai-login (login das contas de IA pelas CLIs oficiais, isolado): endereço interno e segredo compartilhado.
+  CAPTAIN_AI_LOGIN_URL: ${CAPTAIN_AI_LOGIN_URL:-http://ai-login:3400}
+  CAPTAIN_AI_LOGIN_SECRET: ${CAPTAIN_AI_LOGIN_SECRET:-}
   CAPTAIN_CHATGPT_AUTHORIZE_URL: ${CAPTAIN_CHATGPT_AUTHORIZE_URL:-}
   CAPTAIN_CHATGPT_TOKEN_URL: ${CAPTAIN_CHATGPT_TOKEN_URL:-}
   CAPTAIN_CHATGPT_API_URL: ${CAPTAIN_CHATGPT_API_URL:-}
@@ -354,6 +360,24 @@ services:
     tmpfs: ['/tmp:mode=1777,size=512m']
     shm_size: 512mb
     mem_limit: ${COURT_BROWSER_MEM_LIMIT:-1280m}
+    networks: [internal]
+
+  # Login das contas de IA dos escritórios e do Motor pelas CLIs oficiais (claude setup-token e codex login
+  # --device-auth). Cada login roda num diretório próprio no tmpfs /sessions e é apagado ao terminar; o contêiner não
+  # grava em disco e só a API fala com ele (rede interna + CAPTAIN_AI_LOGIN_SECRET).
+  ai-login:
+    build:
+      context: .
+      dockerfile: infra/docker/ai-login.Dockerfile
+    image: orvya-php/ai-login:${APP_VERSION:-2.0.0}
+    restart: unless-stopped
+    init: true
+    environment:
+      AI_LOGIN_SECRET: ${CAPTAIN_AI_LOGIN_SECRET:-}
+      AI_LOGIN_MAX_SESSIONS: ${CAPTAIN_AI_LOGIN_MAX_SESSIONS:-8}
+    read_only: true
+    tmpfs: ['/tmp:mode=1777,size=64m', '/sessions:mode=1777,size=64m', '/home/node:mode=1777,size=16m']
+    mem_limit: ${CAPTAIN_AI_LOGIN_MEM_LIMIT:-512m}
     networks: [internal]
 
   # ---------------------------------------------------------------- Git pelo painel (perfil "review")

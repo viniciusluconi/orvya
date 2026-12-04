@@ -30,7 +30,7 @@ use Throwable;
  * ({@see WidgetToken}). O visitante só nasce quando escreve ou se identifica: abrir o widget não cria contato.
  *
  * - Mensagens: texto, arquivo e a resposta aos botões (a nota do atendimento) entram pelo núcleo do atendimento, como
- *   as do WhatsApp (fila "Aguardando a equipe", aviso à equipe e, na Fase 3, o Captain).
+ *   as do WhatsApp (fila "Aguardando a equipe", aviso à equipe e, na Fase 3, o Amicus).
  * - Identidade: `setUser` com o identificador do site ou app. Com o HMAC certo (`identifierHash`), a conversa passa para
  *   o contato desse identificador (ou do celular informado) e, na caixa que liga usuários do Orvya, ao usuário. Sem o
  *   HMAC, só o contato do próprio visitante recebe o nome, o e-mail e os atributos (nunca junta com outro contato nem
@@ -232,7 +232,7 @@ class WidgetService
                 'author' => $m->author,
                 'senderName' => match (true) {
                     $m->author === 'TEAM' && $sender !== null => (string) ($sender->nickname ?: strtok((string) $sender->name, ' ')),
-                    $m->author === 'AI' => 'Captain',
+                    $m->author === 'AI' => 'Amicus',
                     default => null,
                 },
                 'type' => $m->type,
@@ -424,7 +424,7 @@ class WidgetService
         $rows = SupportMessage::admin()->where('conversationId', $c->id)->where(static fn ($w) => $w->where('direction', 'IN')->orWhere('status', '!=', 'failed'))
             ->orderBy('seq')->limit(500)->get();
         $lines = $rows->map(static function (SupportMessage $m) {
-            $who = $m->direction === 'IN' ? 'Você' : ($m->author === 'AI' ? 'Captain' : 'Equipe');
+            $who = $m->direction === 'IN' ? 'Você' : ($m->author === 'AI' ? 'Amicus' : 'Equipe');
             $text = $m->body !== null && $m->body !== '' ? $m->body : '['.(SupportMedia::TYPE_LABELS[$m->type] ?? 'Arquivo').']';
 
             return '<p><strong>'.MailTemplates::escapeHtml($who).'</strong> <small>'.$m->createdAt->setTimezone('America/Sao_Paulo')->format('d/m/Y H:i').'</small><br>'.nl2br(MailTemplates::escapeHtml((string) $text)).'</p>';

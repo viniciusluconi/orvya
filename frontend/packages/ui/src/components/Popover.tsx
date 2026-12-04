@@ -333,9 +333,10 @@ export function FilterPanel({
   className?: string;
 }) {
   return (
-    <div data-filter-panel="" className={cn('flex max-w-[calc(100vw-var(--space-5))] min-w-[min(var(--size-filter-w),calc(100vw-var(--space-5)))] flex-col gap-3 p-4', className)}>
+    // Como um Popover do shadcn com formulário: 16 px de respiro, seções com título em destaque e o rodapé separado.
+    <div data-filter-panel="" className={cn('flex max-w-[calc(100vw-var(--space-5))] min-w-[min(var(--size-filter-w),calc(100vw-var(--space-5)))] flex-col gap-4 p-4', className)}>
       {children}
-      <div className="flex flex-wrap justify-end gap-2 border-t border-divider pt-2">
+      <div className="-mx-4 flex flex-wrap justify-end gap-2 border-t border-border px-4 pt-3">
         <Button type="button" variant="cancel" size="sm" onClick={onCancel}>
           Cancelar
         </Button>
@@ -556,8 +557,8 @@ export function FilterSection({
   children: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-2 text-sm font-normal text-muted-foreground">
+    <div className="flex flex-col gap-2.5">
+      <div className="flex items-center justify-between gap-2 text-sm font-medium text-foreground">
         <span>{title}</span>
         {action}
       </div>

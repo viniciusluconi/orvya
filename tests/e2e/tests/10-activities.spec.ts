@@ -35,7 +35,7 @@ test('cada tipo abre o modal sem borda colorida e com os campos do doc 01', asyn
   await page.goto('/app/workspace');
   const fields: Record<keyof typeof COLORS, string[]> = {
     Tarefa: ['Título da tarefa', 'Lista de tarefas', 'Prioridade', 'Observações'],
-    Evento: ['Título do evento', 'Data e hora de início', 'Data e hora de término', 'Endereço ou local', 'Modalidade'],
+    Evento: ['Título do evento', 'Data e hora de início', 'Endereço ou local', 'Modalidade'],
     Prazo: ['Título do prazo', 'Data limite', 'Processo'],
     Audiência: ['Título da audiência', 'Data e hora da audiência', 'Fórum', 'Sala do fórum', 'Processo'],
   };
@@ -146,7 +146,6 @@ test('evento recorrente "toda semana até 31/12" gera ocorrências semanais; "Es
   const d = await openAdd(page, 'Evento');
   await registerTitle(page, d.getByLabel('Título do evento'), title);
   await d.getByLabel('Data e hora de início').fill(`${br(start)} 10:00`);
-  await d.getByLabel('Data e hora de término').fill(`${br(start)} 11:00`);
   await d.getByRole('button', { name: 'Adicionar recorrência' }).click();
   const rec = page.getByRole('dialog', { name: 'Recorrência do evento' });
   await rec.getByLabel('Repete').selectOption({ label: 'Repetir toda semana' });

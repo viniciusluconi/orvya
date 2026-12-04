@@ -3,17 +3,18 @@
 use App\Modules\Captain\CaptainController as C;
 use App\Modules\Captain\Office\OfficeAdminController as OA;
 use App\Modules\Captain\Office\OfficeController as O;
-use App\Modules\Captain\Office\SimulatedChatGptController as SG;
 use Illuminate\Support\Facades\Route;
 
-// Provedor OAuth 2.0 simulado do "Continuar com ChatGPT" (desenvolvimento e demonstração).
-Route::get('captain/chatgpt/simulado/authorize', [SG::class, 'authorize']);
-Route::post('captain/chatgpt/simulado/token', [SG::class, 'token']);
-
-// Super Admin › Captain (IA do Orvya: assistentes pelos Managed Agents da Anthropic) e o Copilot do Atendimento.
+// Super Admin › Amicus (IA do Orvya: assistentes pelos Managed Agents da Anthropic) e o Copilot do Atendimento.
 Route::prefix('superadmin/captain')->group(function () {
     Route::get('settings', [C::class, 'settingsView']);
     Route::put('settings', [C::class, 'saveSettings']);
+    Route::put('settings/chatgpt', [C::class, 'saveChatgpt']);
+    Route::delete('settings/chatgpt', [C::class, 'removeChatgpt']);
+    Route::post('settings/cli-login', [C::class, 'cliLoginStart']);
+    Route::get('settings/cli-login/{id}', [C::class, 'cliLoginStatus']);
+    Route::post('settings/cli-login/{id}/code', [C::class, 'cliLoginCode']);
+    Route::delete('settings/cli-login/{id}', [C::class, 'cliLoginCancel']);
     Route::get('usage', [C::class, 'usage']);
     Route::get('assistants', [C::class, 'list']);
     Route::post('assistants', [C::class, 'create']);
@@ -47,7 +48,7 @@ Route::prefix('superadmin/captain')->group(function () {
     Route::post('copilot/conversations/{id}/faqs', [C::class, 'faqs']);
 });
 
-// Super Admin › Captain › App dos escritórios: política por plano, escritórios por conta de IA e cobrança das extras.
+// Super Admin › Amicus › App dos escritórios: política por plano, escritórios por conta de IA e cobrança das extras.
 Route::prefix('superadmin/captain/offices')->group(function () {
     Route::get('policy', [OA::class, 'policy']);
     Route::put('policy', [OA::class, 'savePolicy']);
@@ -55,7 +56,7 @@ Route::prefix('superadmin/captain/offices')->group(function () {
     Route::post('{tenantId}/invoice', [OA::class, 'invoice']);
 });
 
-// Captain no app do escritório: situação, conta de IA (administradores), tarefas, Copilot e o chat.
+// Amicus no app do escritório: situação, conta de IA (administradores), tarefas, Copilot e o chat.
 Route::prefix('captain')->group(function () {
     Route::get('status', [O::class, 'status']);
     Route::get('account', [O::class, 'view']);
@@ -64,13 +65,18 @@ Route::prefix('captain')->group(function () {
     Route::delete('account/claude-key', [O::class, 'removeClaudeKey']);
     Route::post('account/chatgpt/start', [O::class, 'chatgptStart']);
     Route::post('account/chatgpt/finish', [O::class, 'chatgptFinish']);
+    Route::put('account/chatgpt/codex', [O::class, 'chatgptCodex']);
+    Route::post('account/cli-login', [O::class, 'cliLoginStart']);
+    Route::get('account/cli-login/{id}', [O::class, 'cliLoginStatus']);
+    Route::post('account/cli-login/{id}/code', [O::class, 'cliLoginCode']);
+    Route::delete('account/cli-login/{id}', [O::class, 'cliLoginCancel']);
     Route::delete('account/chatgpt', [O::class, 'chatgptDisconnect']);
     Route::get('usage', [O::class, 'usage']);
     Route::post('tasks/rewrite', [O::class, 'rewrite']);
     Route::post('tasks/publications/{id}', [O::class, 'publication']);
     Route::post('tasks/matters/{id}', [O::class, 'matter']);
     Route::post('copilot', [O::class, 'ask']);
-    // Chat do Captain (página "Perguntar ao Captain"): conversas da pessoa, @ e a resposta em tempo real.
+    // Chat do Amicus (página "Perguntar ao Amicus"): conversas da pessoa, @ e a resposta em tempo real.
     Route::get('chat/config', [O::class, 'chatConfig']);
     Route::get('chat/mentions', [O::class, 'mentions']);
     Route::post('chat/messages', [O::class, 'sendChat']);

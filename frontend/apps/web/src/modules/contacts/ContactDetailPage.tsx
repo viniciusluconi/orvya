@@ -1,12 +1,13 @@
-import { TabPanel, COLUMN_WIDTH, ModalActions } from '@orvya/ui';
+import { TabPanel, ModalActions } from '@orvya/ui';
+import { cn } from '@orvya/ui/lib/utils';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useState, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import {
-  Icon, Badge, Button, DescriptionList, Dropdown, EmptyState, Field, FormSection, IconButton, Kpi, KpiRow, Modal, PageHeader, Select, PageLoading, Sub, Table, Tabs, TextInput,
+  Icon, Avatar, Badge, Button, Dropdown, EmptyState, Field, IconButton, Kpi, KpiRow, Modal, PageTitle, Select, PageLoading, Skeleton, Tabs, TextInput,
   useConfirm, useToast,
 } from '@orvya/ui';
 import {
@@ -84,81 +85,118 @@ export default function ContactDetailPage() {
   // Contador das abas (o mesmo das demais abas do app): só aparece com itens.
   const count = (n?: number | null) => n || undefined;
 
+  const sideTab: ContactTab = tab === 'data' ? 'matters' : (tab as ContactTab);
+  const removeContact = async () => {
+    if (await confirm({ title: 'Excluir contato', message: `Confirma a exclusão do contato ${c.name}?`, confirmLabel: 'Excluir', danger: true })) del.mutate();
+  };
+  const doc = docLabel(c.documents);
+
   return (
-    <>
-      <PageHeader
-          title={c.name}
-          // O perfil é um selo ao lado do nome (Badge), como a situação nas demais páginas de detalhe.
-          badges={<Badge tone={c.isClient ? 'info' : 'neutral'}>{c.isClient ? 'Cliente' : 'Contato'}</Badge>}
-          subtitle={
-            <div className="mt-1 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-              <span>Criado em {date(c.createdAt)}{c.createdByName ? ` por ${c.createdByName}` : ''}</span>
-              <span>{c.kind === 'PERSON' ? 'Pessoa física' : 'Pessoa jurídica'}</span>
-            </div>
-          }
-          actions={
-            <>
-              <Dropdown
-                align="end"
-                trigger={(p) => (
-                  <Button variant="outline" icon={<Icon name="plus" />} iconRight={<Icon name="angle-down" />} {...p}>
-                    Adicionar ao contato
+    // Padrão do detalhe de contato do Chatwoot: coluna central estreita com o perfil e o cadastro; os vínculos ficam
+    // no painel lateral com abas (abaixo do cadastro em telas menores que 1280 px).
+    <div className="flex flex-col items-stretch gap-6 xl:flex-row xl:items-start">
+      <div className="min-w-0 flex-1">
+        <div className="mx-auto flex w-full max-w-[40.625rem] flex-col gap-8">
+          {/* A trilha (Contatos › nome) já fica no topo do aplicativo; as ações ficam ao lado do avatar. */}
+          <section data-slot="page-header" aria-label="Resumo" className="flex flex-col items-start gap-3">
+            <div className="flex w-full flex-wrap items-start justify-between gap-3">
+              <Avatar name={c.name} decorative tooltip={false} size="lg" className="size-[72px] data-[size=lg]:size-[72px]" fallbackClassName="text-2xl" />
+              <div className="flex flex-wrap items-center gap-2">
+                {c.canEdit && (
+                  <Button size="sm" variant="secondary" icon={<Icon name="edit" />} onClick={() => navigate(`/app/contacts/${id}/edit`)}>
+                    Editar
                   </Button>
                 )}
-                items={[
-                  { label: 'Processo', onClick: () => quickAdd('MATTER', ctx) },
-                  { label: 'Atendimento', onClick: () => quickAdd('CONSULTATION', ctx) },
-                  { label: 'Documento', onClick: () => quickAdd('DOCUMENT_FILE', ctx) },
-                  { separator: true, hidden: !canMoney },
-                  { label: 'Honorário', onClick: () => quickAdd('HONORARY', ctx), hidden: !canMoney },
-                  { label: 'Despesa', onClick: () => quickAdd('EXPENSE', ctx), hidden: !canMoney },
-                ]}
-              />
-              {c.canEdit && (
-                <IconButton label="Editar contato" onClick={() => navigate(`/app/contacts/${id}/edit`)}>
-                  <Icon name="edit" />
-                </IconButton>
+                <Dropdown
+                  align="end"
+                  trigger={(p) => (
+                    <Button size="sm" icon={<Icon name="plus" />} iconRight={<Icon name="angle-down" />} {...p}>
+                      Adicionar ao contato
+                    </Button>
+                  )}
+                  items={[
+                    { label: 'Processo', onClick: () => quickAdd('MATTER', ctx) },
+                    { label: 'Atendimento', onClick: () => quickAdd('CONSULTATION', ctx) },
+                    { label: 'Documento', onClick: () => quickAdd('DOCUMENT_FILE', ctx) },
+                    { separator: true, hidden: !canMoney },
+                    { label: 'Honorário', onClick: () => quickAdd('HONORARY', ctx), hidden: !canMoney },
+                    { label: 'Despesa', onClick: () => quickAdd('EXPENSE', ctx), hidden: !canMoney },
+                  ]}
+                />
+              </div>
+            </div>
+            <div className="flex min-w-0 flex-col gap-1">
+              <PageTitle className="text-lg leading-7 font-medium">{c.name}</PageTitle>
+              <div className="flex flex-col gap-1.5 text-sm text-muted-foreground">
+                {doc && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Icon name="id-card" className="size-4 shrink-0" />
+                    {c.documents?.cpf ? 'CPF' : 'CNPJ'} {doc}
+                  </span>
+                )}
+                <span className="inline-flex flex-wrap items-center gap-1.5">
+                  <Icon name="history" className="size-4 shrink-0" />
+                  Criado em {date(c.createdAt)}{c.createdByName ? ` por ${c.createdByName}` : ''}
+                </span>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {/* O perfil é um selo, como a situação nas demais páginas de detalhe. */}
+              <Badge tone={c.isClient ? 'info' : 'neutral'}>{c.isClient ? 'Cliente' : 'Contato'}</Badge>
+              <Badge tone="neutral">{c.kind === 'PERSON' ? 'Pessoa física' : 'Pessoa jurídica'}</Badge>
+              {c.isDeceased && <Badge tone="neutral">Falecido</Badge>}
+              {!!sm?.counts.notifications && (
+                <Badge tone="warning">
+                  <Icon name="bell" className="size-3" />
+                  {sm.counts.notifications} {sm.counts.notifications === 1 ? 'notificação' : 'notificações'}
+                </Badge>
               )}
-              {c.canDelete && (
-                <IconButton
-                  label="Excluir contato"
-                  onClick={async () => {
-                    if (await confirm({ title: 'Excluir contato', message: `Confirma a exclusão do contato ${c.name}?`, confirmLabel: 'Excluir', danger: true })) del.mutate();
-                  }}
-                >
-                  <Icon name="trash-alt" />
-                </IconButton>
-              )}
-            </>
-          }
-        />
-      <Tabs<ContactTab>
-        value={tab as ContactTab} renderLink={(item, props, content) => <Link to={`/app/contacts/${id}/${item.key}`} {...props}>{content}</Link>}
-        ariaLabel="Abas do contato"
-        items={[
-          { key: 'data', label: 'Cadastro' },
-          { key: 'documents', label: 'Documentos', count: count(sm?.counts.documents) },
-          { key: 'consultations', label: 'Atendimentos', count: count(sm?.counts.consultations) },
-          { key: 'matters', label: 'Processos', count: count(sm?.counts.matters) },
-          { key: 'expenses', label: 'Despesas', count: count(sm?.counts.expenses), hidden: !canMoney },
-          { key: 'honoraries', label: 'Honorários', count: count(sm?.counts.honoraries), hidden: !canMoney },
-          { key: 'charges', label: 'Cobranças', hidden: !canCharges },
-          { key: 'notifications', label: 'Notificações', count: count(sm?.counts.notifications) },
-          { key: 'signatures', label: 'Assinaturas', hidden: !odsignEnabled },
-        ]}
-      />
-      <div className="flex flex-col gap-5 pt-6">
-        {tab === 'data' && <DataTab c={c} />}
-        {tab === 'documents' && <DocumentsTab id={id} onAdd={() => quickAdd('DOCUMENT_FILE', ctx)} />}
-        {tab === 'consultations' && <ConsultationsTab id={id} onAdd={() => quickAdd('CONSULTATION', ctx)} />}
-        {tab === 'matters' && <MattersTab id={id} onAdd={() => quickAdd('MATTER', ctx)} />}
-        {tab === 'expenses' && canMoney && <ExpensesTab id={id} sm={sm} onAdd={() => quickAdd('EXPENSE', ctx)} />}
-        {tab === 'honoraries' && canMoney && <HonorariesTab id={id} sm={sm} onAdd={() => quickAdd('HONORARY', ctx)} />}
-        {tab === 'charges' && canCharges && <ContactChargesTab contactId={id} />}
-        {tab === 'notifications' && <NotificationsTab c={c} onChange={refresh} />}
-        {tab === 'signatures' && odsignEnabled && <ContactSignaturesTab contactId={id} />}
+            </div>
+          </section>
+
+          <DataTab c={c} />
+
+          {c.canDelete && (
+            <section aria-labelledby="contact-delete-title" className="flex flex-col items-start gap-4 border-t border-border pt-6">
+              <div className="flex flex-col gap-2">
+                <h2 id="contact-delete-title" className="m-0 text-base font-medium text-foreground">Excluir contato</h2>
+                <p className="m-0 text-sm text-muted-foreground">Remove o contato do escritório. Contatos vinculados a processos ativos não podem ser excluídos.</p>
+              </div>
+              <Button variant="destructive" onClick={() => void removeContact()} loading={del.isPending}>
+                Excluir contato
+              </Button>
+            </section>
+          )}
+        </div>
       </div>
-    </>
+
+      <aside aria-label="Vínculos do contato" className="flex w-full min-w-0 flex-col gap-4 rounded-xl bg-card p-4 ring-1 ring-border sm:p-6 xl:w-[30rem] xl:shrink-0 dark:ring-ink-neutral/10">
+        <Tabs<ContactTab>
+          value={sideTab} renderLink={(item, props, content) => <Link to={`/app/contacts/${id}/${item.key}`} {...props}>{content}</Link>}
+          ariaLabel="Abas do contato"
+          items={[
+            { key: 'matters', label: 'Processos', count: count(sm?.counts.matters) },
+            { key: 'consultations', label: 'Atendimentos', count: count(sm?.counts.consultations) },
+            { key: 'documents', label: 'Documentos', count: count(sm?.counts.documents) },
+            { key: 'notifications', label: 'Notificações', count: count(sm?.counts.notifications) },
+            { key: 'honoraries', label: 'Honorários', count: count(sm?.counts.honoraries), hidden: !canMoney },
+            { key: 'expenses', label: 'Despesas', count: count(sm?.counts.expenses), hidden: !canMoney },
+            { key: 'charges', label: 'Cobranças', hidden: !canCharges },
+            { key: 'signatures', label: 'Assinaturas', hidden: !odsignEnabled },
+          ]}
+        />
+        <div className="flex flex-col gap-4">
+          {sideTab === 'documents' && <DocumentsTab id={id} onAdd={() => quickAdd('DOCUMENT_FILE', ctx)} />}
+          {sideTab === 'consultations' && <ConsultationsTab id={id} onAdd={() => quickAdd('CONSULTATION', ctx)} />}
+          {sideTab === 'matters' && <MattersTab id={id} onAdd={() => quickAdd('MATTER', ctx)} />}
+          {sideTab === 'expenses' && canMoney && <ExpensesTab id={id} sm={sm} onAdd={() => quickAdd('EXPENSE', ctx)} />}
+          {sideTab === 'honoraries' && canMoney && <HonorariesTab id={id} sm={sm} onAdd={() => quickAdd('HONORARY', ctx)} />}
+          {sideTab === 'charges' && canCharges && <ContactChargesTab contactId={id} />}
+          {sideTab === 'notifications' && <NotificationsTab c={c} onChange={refresh} />}
+          {sideTab === 'signatures' && odsignEnabled && <ContactSignaturesTab contactId={id} />}
+        </div>
+      </aside>
+    </div>
   );
 }
 
@@ -222,42 +260,107 @@ function DataTab({ c }: { c: Contact }) {
     ['Conta', ba.account],
     ['Chave PIX', ba.pix],
   ];
-  // Identificação e contato sempre inteiros (o "—" mostra o que falta); as opcionais só aparecem com algum dado.
-  const optional = [
+  // Seções empilhadas na coluna central, como no Chatwoot; só as linhas preenchidas.
+  const sections = [
+    { title: 'Identificação', items: filled(identity) },
+    { title: 'Contato', items: filled(contactItems) },
     { title: 'Dados complementares', items: pf ? filled(additional) : [] },
     { title: 'Outros documentos', items: pf ? filled(otherDocs) : [] },
     { title: 'Conta bancária', items: filled(bank) },
-  ].filter((s) => s.items.length > 0);
-  // Seções lado a lado a partir de 1280 px; abaixo disso, uma embaixo da outra.
+  ].filter((section) => section.items.length > 0);
   return (
-    <div className="grid grid-cols-1 items-start gap-x-10 gap-y-8 xl:grid-cols-2">
-      <FormSection title="Identificação">
-        <DescriptionList items={identity} />
-      </FormSection>
-      <FormSection title="Contato">
-        <DescriptionList items={contactItems} />
-      </FormSection>
-      {optional.map((s) => (
-        <FormSection key={s.title} title={s.title}>
-          <DescriptionList items={s.items} />
-        </FormSection>
+    <div className="flex flex-col gap-6">
+      {sections.map((section, index) => (
+        <InfoSection key={section.title} title={section.title} items={section.items} divided={index > 0} />
       ))}
       {c.comments && (
-        <FormSection title="Comentários">
-          <p className="m-0 whitespace-pre-wrap">{c.comments}</p>
-        </FormSection>
+        <section className={cn('flex flex-col gap-3', sections.length > 0 && 'border-t border-border pt-6')}>
+          <h2 className="m-0 text-sm font-medium text-foreground">Comentários</h2>
+          <p className="m-0 text-sm leading-relaxed whitespace-pre-wrap text-foreground">{c.comments}</p>
+        </section>
       )}
     </div>
   );
 }
 
-const AddBar = ({ onAdd, label }: { onAdd: () => void; label: string }) => (
-  <div className="row" style={{ justifyContent: 'flex-end' }}>
-    <Button variant="outline" icon={<Icon name="plus" />} onClick={onAdd}>
+/** Seção do cadastro: título curto e pares rótulo/valor em grade de duas colunas (uma no celular). */
+function InfoSection({ title, items, divided }: { title: string; items: [ReactNode, ReactNode][]; divided?: boolean }) {
+  return (
+    <section className={cn('flex flex-col gap-3', divided && 'border-t border-border pt-6')}>
+      <h2 className="m-0 text-sm font-medium text-foreground">{title}</h2>
+      <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-x-6 gap-y-4">
+        {items.map(([key, value], index) => (
+          <div key={index} className="flex min-w-0 flex-col gap-0.5">
+            <dt className="text-[13px] text-muted-foreground">{key}</dt>
+            <dd className="m-0 text-sm text-foreground [overflow-wrap:anywhere]">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+/** Topo de cada aba do painel: o nome da lista e a ação de adicionar. */
+const AddBar = ({ onAdd, label, title }: { onAdd: () => void; label: string; title: string }) => (
+  <div className="flex flex-wrap items-center justify-between gap-2">
+    <h2 className="m-0 text-sm font-medium text-foreground">{title}</h2>
+    <Button variant="link" size="sm" icon={<Icon name="plus" />} onClick={onAdd}>
       {label}
     </Button>
   </div>
 );
+
+/** Lista de vínculos em cartões (painel lateral): carregamento, erro e vazio no mesmo lugar. */
+function RelatedList<T extends { id: string }>({ query, rows, label, empty, render }: {
+  query: UseQueryResult<T[]>;
+  rows?: T[];
+  label: string;
+  empty: ReactNode;
+  render: (row: T) => ReactNode;
+}) {
+  if (query.isLoading) return <div role="status" aria-label="Carregando"><Skeleton height={76} count={3} /></div>;
+  if (query.isError) return <ErrorCard error={query.error} onRetry={() => query.refetch()} />;
+  const items = rows ?? query.data ?? [];
+  if (!items.length) return <>{empty}</>;
+  return (
+    <ul aria-label={label} className="m-0 flex list-none flex-col gap-3 p-0">
+      {items.map((row) => <li key={row.id}>{render(row)}</li>)}
+    </ul>
+  );
+}
+
+/**
+ * Cartão de um vínculo: título (link para o registro, quando há um), selo, valor à direita e linhas de apoio. O link
+ * cobre o cartão inteiro; a ação (`action`) fica acima dele.
+ */
+function RelatedCard({ title, to, badge, trailing, lines, action }: {
+  title: ReactNode;
+  to?: string;
+  badge?: ReactNode;
+  trailing?: ReactNode;
+  lines: ReactNode[];
+  action?: ReactNode;
+}) {
+  return (
+    <div className="relative flex flex-col gap-1 rounded-xl bg-card px-4 py-3 ring-1 ring-border dark:ring-ink-neutral/10">
+      <div className="flex items-start justify-between gap-2">
+        {to ? (
+          <Link to={to} className="min-w-0 text-sm leading-5 font-medium text-foreground no-underline after:absolute after:inset-0 after:rounded-xl hover:underline">{title}</Link>
+        ) : (
+          <span className="min-w-0 text-sm leading-5 font-medium text-foreground">{title}</span>
+        )}
+        <div className="relative z-10 flex shrink-0 items-center gap-2">
+          {trailing && <span className="text-sm font-medium tabular-nums text-foreground">{trailing}</span>}
+          {badge}
+          {action}
+        </div>
+      </div>
+      {lines.filter(Boolean).map((line, index) => (
+        <span key={index} className="text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{line}</span>
+      ))}
+    </div>
+  );
+}
 
 interface DocRow { id: string; kind: DocumentItem['kind']; description: string; fileName: string | null; url: string | null; createdAt: string; responsibleName: string | null }
 function DocumentsTab({ id, onAdd }: { id: string; onAdd: () => void }) {
@@ -271,29 +374,23 @@ function DocumentsTab({ id, onAdd }: { id: string; onAdd: () => void }) {
     }).catch(() => undefined);
   return (
     <>
-      <AddBar onAdd={onAdd} label="Adicionar documento" />
-      <Table<DocRow>
-        rows={q.data ?? []}
-        loading={q.isLoading} error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
-        rowKey={(r) => r.id}
-        columns={[
-          { key: 'desc', header: 'Descrição', render: (r) => <div><div className="font-medium text-foreground">{r.description}</div>{r.fileName && <Sub>{r.fileName}</Sub>}</div> },
-          { key: 'kind', header: 'Tipo', width: COLUMN_WIDTH.short, render: (r) => (r.url ? 'Link' : r.fileName ? 'Arquivo' : 'Documento') },
-          { key: 'resp', header: 'Responsável', width: COLUMN_WIDTH.person, render: (r) => r.responsibleName ?? '—' },
-          { key: 'date', header: 'Data', width: COLUMN_WIDTH.date, render: (r) => date(r.createdAt) },
-        ]}
-        actions={(r) =>
-          r.url ? (
-            <IconButton label="Abrir link" variant="ghost" onClick={() => window.open(r.url!, '_blank', 'noopener')} size="icon-sm">
-              <Icon name="external-link" />
-            </IconButton>
-          ) : (
-            <IconButton label="Abrir documento" variant="ghost" onClick={() => open(r)} size="icon-sm">
-              <Icon name="external-link" />
-            </IconButton>
-          )
-        }
+      <AddBar onAdd={onAdd} title="Documentos" label="Adicionar documento" />
+      <RelatedList<DocRow>
+        query={q}
+        label="Documentos do contato"
         empty={<EmptyState compact illustration="documents" title="Nenhum documento encontrado" />}
+        render={(r) => (
+          <RelatedCard
+            title={r.description}
+            badge={<Badge tone={r.url ? 'info' : 'neutral'}>{r.url ? 'Link' : r.fileName ? 'Arquivo' : 'Documento'}</Badge>}
+            lines={[r.fileName, [r.responsibleName, date(r.createdAt)].filter(Boolean).join(' · ')]}
+            action={
+              <IconButton label={r.url ? 'Abrir link' : 'Abrir documento'} variant="ghost" size="icon-sm" onClick={() => (r.url ? window.open(r.url, '_blank', 'noopener') : open(r))}>
+                <Icon name="external-link" />
+              </IconButton>
+            }
+          />
+        )}
       />
     </>
   );
@@ -302,22 +399,21 @@ function DocumentsTab({ id, onAdd }: { id: string; onAdd: () => void }) {
 interface ConsRow { id: string; subject: string; status: string; responsibleName: string | null; lastNoteAt: string | null; createdAt: string }
 function ConsultationsTab({ id, onAdd }: { id: string; onAdd: () => void }) {
   const q = useRelated<ConsRow>(id, 'consultations');
-  const navigate = useNavigate();
   return (
     <>
-      <AddBar onAdd={onAdd} label="Adicionar atendimento" />
-      <Table<ConsRow>
-        rows={q.data ?? []}
-        loading={q.isLoading} error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
-        rowKey={(r) => r.id}
-        onRowClick={(r) => navigate(`/app/consultations/${r.id}`)}
-        columns={[
-          { key: 'subject', header: 'Assunto', render: (r) => <span className="font-medium text-foreground">{r.subject}</span> },
-          { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (r) => <Badge tone={r.status === 'ACTIVE' ? 'success' : 'neutral'}>{r.status === 'ACTIVE' ? 'Ativo' : 'Encerrado'}</Badge> },
-          { key: 'resp', header: 'Responsável', width: COLUMN_WIDTH.person, render: (r) => r.responsibleName ?? '—' },
-          { key: 'last', header: 'Último registro', width: COLUMN_WIDTH.dateTime, render: (r) => date(r.lastNoteAt ?? r.createdAt) },
-        ]}
+      <AddBar onAdd={onAdd} title="Atendimentos" label="Adicionar atendimento" />
+      <RelatedList<ConsRow>
+        query={q}
+        label="Atendimentos do contato"
         empty={<EmptyState compact illustration="consultations" title="Nenhum atendimento encontrado" />}
+        render={(r) => (
+          <RelatedCard
+            title={r.subject}
+            to={`/app/consultations/${r.id}`}
+            badge={<Badge tone={r.status === 'ACTIVE' ? 'success' : 'neutral'}>{r.status === 'ACTIVE' ? 'Ativo' : 'Encerrado'}</Badge>}
+            lines={[r.responsibleName ? `Responsável: ${r.responsibleName}` : null, `Último registro em ${date(r.lastNoteAt ?? r.createdAt)}`]}
+          />
+        )}
       />
     </>
   );
@@ -326,23 +422,24 @@ function ConsultationsTab({ id, onAdd }: { id: string; onAdd: () => void }) {
 interface MatterRow { id: string; title: string; type: 'LAWSUIT' | 'CASE'; status: 'ACTIVE' | 'CLOSED'; cnjNumber: string | null; isClient: boolean; responsibleName: string | null; lastMovementAt: string | null }
 function MattersTab({ id, onAdd }: { id: string; onAdd: () => void }) {
   const q = useRelated<MatterRow>(id, 'matters');
-  const navigate = useNavigate();
   return (
     <>
-      <AddBar onAdd={onAdd} label="Adicionar processo" />
-      <Table<MatterRow>
-        rows={q.data ?? []}
-        loading={q.isLoading} error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
-        rowKey={(r) => r.id}
-        onRowClick={(r) => navigate(`/app/matters/${r.id}`)}
-        columns={[
-          { key: 'title', header: 'Título', width: COLUMN_WIDTH.primary, render: (r) => <div><div className="font-medium text-foreground">{r.title}</div>{r.cnjNumber && <Sub>{formatCnj(r.cnjNumber)}</Sub>}</div> },
-          { key: 'type', header: 'Tipo', width: COLUMN_WIDTH.short, render: (r) => MATTER_TYPE_LABEL[r.type] },
-          { key: 'part', header: 'Participação', render: (r) => (r.isClient ? 'Cliente' : 'Envolvido') },
-          { key: 'resp', header: 'Responsável', width: COLUMN_WIDTH.person, render: (r) => r.responsibleName ?? '—' },
-          { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (r) => <Badge tone={r.status === 'ACTIVE' ? 'success' : 'neutral'}>{MATTER_STATUS_LABEL[r.status]}</Badge> },
-        ]}
+      <AddBar onAdd={onAdd} title="Processos" label="Adicionar processo" />
+      <RelatedList<MatterRow>
+        query={q}
+        label="Processos do contato"
         empty={<EmptyState compact illustration="matters" title="Nenhum processo encontrado" />}
+        render={(r) => (
+          <RelatedCard
+            title={r.title}
+            to={`/app/matters/${r.id}`}
+            badge={<Badge tone={r.status === 'ACTIVE' ? 'success' : 'neutral'}>{MATTER_STATUS_LABEL[r.status]}</Badge>}
+            lines={[
+              r.cnjNumber ? formatCnj(r.cnjNumber) : null,
+              [MATTER_TYPE_LABEL[r.type], r.isClient ? 'Cliente' : 'Envolvido', r.responsibleName].filter(Boolean).join(' · '),
+            ]}
+          />
+        )}
       />
     </>
   );
@@ -367,19 +464,22 @@ function ExpensesTab({ id, sm, onAdd }: { id: string; sm?: ContactSummary; onAdd
           Adicionar despesa
         </Button>
       </div><TabPanel idPrefix="tabs-contactdetailpage-2" value={sub}>
-      <Table<ExpRow>
+      <RelatedList<ExpRow>
+        query={q}
         rows={rows}
-        loading={q.isLoading} error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
-        rowKey={(r) => r.id}
-        columns={[
-          { key: 'kind', header: 'Tipo', width: COLUMN_WIDTH.short, render: (r) => (r.kind === 'ADVANCE' ? 'Adiantamento' : 'Despesa') },
-          { key: 'date', header: 'Data', width: COLUMN_WIDTH.date, render: (r) => date(r.date) },
-          { key: 'desc', header: 'Descrição', render: (r) => <div><div className="font-medium">{r.description}</div>{r.matterTitle && <Sub>{r.matterTitle}</Sub>}</div> },
-          { key: 'bill', header: 'Número da fatura', width: COLUMN_WIDTH.code, render: (r) => r.billNumber ?? '—' },
-          { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <span className="tabular">{money(r.value)}</span> },
-          { key: 'bal', header: 'Saldo do cliente', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <span className={`tabular ${Number(r.clientBalance) < 0 ? 'money-out' : ''}`}>{money(r.clientBalance)}</span> },
-        ]}
+        label={sub === 'ADVANCE' ? 'Adiantamentos do contato' : 'Despesas do contato'}
         empty={<EmptyState compact illustration="money" title={sub === 'ADVANCE' ? 'Nenhum adiantamento encontrado' : 'Nenhuma despesa encontrada'} />}
+        render={(r) => (
+          <RelatedCard
+            title={r.description}
+            trailing={money(r.value)}
+            lines={[
+              r.matterTitle,
+              [date(r.date), r.billNumber ? `Fatura nº ${r.billNumber}` : null].filter(Boolean).join(' · '),
+              <>Saldo do cliente: <span className={cn('tabular-nums', Number(r.clientBalance) < 0 && 'money-out')}>{money(r.clientBalance)}</span></>,
+            ]}
+          />
+        )}
       />
     </TabPanel></>
   );
@@ -395,21 +495,23 @@ function HonorariesTab({ id, sm, onAdd }: { id: string; sm?: ContactSummary; onA
         <Kpi label="Total faturado-recebido (líquido)" value={money(sm?.honoraries?.billedReceived ?? 0)} tone="success" />
         <Kpi label="Total a faturar (líquido)" value={money(sm?.honoraries?.toBill ?? 0)} />
       </KpiRow>
-      <AddBar onAdd={onAdd} label="Adicionar honorário" />
-      <Table<HonRow>
-        rows={q.data ?? []}
-        loading={q.isLoading} error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
-        rowKey={(r) => r.id}
-        columns={[
-          { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (r) => statusBadge(r.status) },
-          { key: 'due', header: 'Vencimento', width: COLUMN_WIDTH.date, render: (r) => date(r.dueDate) || '—' },
-          { key: 'desc', header: 'Descrição', render: (r) => <span className="font-medium">{r.description}</span> },
-          { key: 'case', header: 'Processo/cliente', render: (r) => r.matterTitle ?? '—' },
-          { key: 'resp', header: 'Responsável', width: COLUMN_WIDTH.person, render: (r) => r.responsibleName ?? '—' },
-          { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <span className="tabular">{r.value ? money(r.value) : '—'}</span> },
-          { key: 'recv', header: 'Valor recebido', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <span className="tabular">{r.receivedValue ? money(r.receivedValue) : '—'}</span> },
-        ]}
+      <AddBar onAdd={onAdd} title="Honorários" label="Adicionar honorário" />
+      <RelatedList<HonRow>
+        query={q}
+        label="Honorários do contato"
         empty={<EmptyState compact illustration="finance" title="Nenhum honorário encontrado" />}
+        render={(r) => (
+          <RelatedCard
+            title={r.description}
+            trailing={r.value ? money(r.value) : undefined}
+            badge={statusBadge(r.status)}
+            lines={[
+              r.matterTitle,
+              [r.dueDate ? `Vence em ${date(r.dueDate)}` : null, r.responsibleName].filter(Boolean).join(' · '),
+              r.receivedValue ? `Recebido: ${money(r.receivedValue)}` : null,
+            ]}
+          />
+        )}
       />
     </>
   );
@@ -460,7 +562,8 @@ function NotificationsTab({ c, onChange }: { c: Contact; onChange: () => void })
   const submit = () => void flight(() => add.mutateAsync().catch(() => undefined));
   return (
     <>
-      {!perms.readOnly && <AddBar
+      {perms.readOnly ? <h2 className="m-0 text-sm font-medium text-foreground">Notificações</h2> : <AddBar
+        title="Notificações"
         label="Adicionar notificação"
         onAdd={() => {
           setErrors({});
@@ -470,16 +573,15 @@ function NotificationsTab({ c, onChange }: { c: Contact; onChange: () => void })
           setOpen(true);
         }}
       />}
-      <Table<NotifRow>
-        rows={q.data ?? []}
-        loading={q.isLoading} error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
-        rowKey={(r) => r.id}
-        columns={[
-          { key: 'type', header: 'Tipo', width: COLUMN_WIDTH.short, render: (r) => CONTACT_NOTIFICATION_TYPE_LABEL[r.type as keyof typeof CONTACT_NOTIFICATION_TYPE_LABEL] ?? r.type },
-          { key: 'email', header: 'Email', render: (r) => r.email },
-          { key: 'last', header: 'Último envio', width: COLUMN_WIDTH.dateTime, render: (r) => (r.lastSentAt ? dateTime(r.lastSentAt) : '—') },
-        ]}
-        actions={(r) => (
+      <RelatedList<NotifRow>
+        query={q}
+        label="Notificações do contato"
+        empty={<EmptyState compact illustration="notifications" title="Nenhuma notificação cadastrada" description="Envie ao cliente, por e-mail, as novidades dos processos." />}
+        render={(r) => (
+          <RelatedCard
+            title={CONTACT_NOTIFICATION_TYPE_LABEL[r.type as keyof typeof CONTACT_NOTIFICATION_TYPE_LABEL] ?? r.type}
+            lines={[r.email, r.lastSentAt ? `Último envio em ${dateTime(r.lastSentAt)}` : 'Ainda não enviada']}
+            action={
           <IconButton
             label="Remover notificação"
             disabled={perms.readOnly || del.isPending}
@@ -490,8 +592,9 @@ function NotificationsTab({ c, onChange }: { c: Contact; onChange: () => void })
           >
             <Icon name="trash-alt" />
           </IconButton>
+            }
+          />
         )}
-        empty={<EmptyState compact illustration="notifications" title="Nenhuma notificação cadastrada" description="Envie ao cliente, por e-mail, as novidades dos processos." />}
       />
       <Modal
         open={open}

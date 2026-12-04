@@ -58,7 +58,7 @@ export function ConversationThread(props: ThreadProps) {
   const c = thread.conversation;
   const perms = useSaPerms();
   const canReply = perms.canSupportReply;
-  // Copilot do Captain: a área Clientes e escrita (as rotas do Captain no Super Admin).
+  // Copilot do Amicus: a área Clientes e escrita (as rotas do Amicus no Super Admin).
   const captain = perms.canClients && perms.canWrite;
   const badge = modeBadge(c, me);
   const files = Object.values(c.capabilities.media).some(Boolean);

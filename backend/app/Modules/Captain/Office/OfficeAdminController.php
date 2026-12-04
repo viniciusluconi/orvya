@@ -10,7 +10,7 @@ use App\Core\Http\Controller;
 use App\Core\Services\AuditService;
 
 /**
- * Super Admin › Captain › App dos escritórios: a política (liga, provedores, franquia por plano, preço da ação extra,
+ * Super Admin › Amicus › App dos escritórios: a política (liga, provedores, franquia por plano, preço da ação extra,
  * modelo) e os escritórios por conta de IA. A cobrança das ações extras exige também a área Cobrança.
  */
 #[RequirePlatformAreas('CLIENTS')]

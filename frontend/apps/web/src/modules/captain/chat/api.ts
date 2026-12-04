@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import type { CaptainProvider, CaptainStatus } from '../api';
 
-/** Itens do escritório que a pessoa cita com @ no chat do Captain. */
+/** Itens do escritório que a pessoa cita com @ no chat do Amicus. */
 export type MentionType = 'matter' | 'contact' | 'activity' | 'document' | 'publication';
 
 export interface ChatMention {
@@ -12,7 +12,7 @@ export interface ChatMention {
   sublabel?: string | null;
 }
 
-/** Habilidade do / : instruções prontas do Captain para uma tarefa do dia a dia do escritório. */
+/** Habilidade do / : instruções prontas do Amicus para uma tarefa do dia a dia do escritório. */
 export interface ChatSkill {
   id: string;
   label: string;
@@ -39,7 +39,9 @@ export interface ChatSummary {
 
 export type ChatPart =
   | { type: 'text'; text: string }
-  | { type: 'tool'; name: string; label: string; summary: string | null };
+  | { type: 'tool'; name: string; label: string; summary: string | null }
+  /** Arquivo anexado pela pessoa (só nas mensagens dela). `preview` só existe na tela, antes de o servidor responder. */
+  | { type: 'attachment'; name: string; mime: string; size: number; preview?: string | null };
 
 export type ActivityKind = 'DEADLINE' | 'TASK' | 'HEARING' | 'EVENT';
 
@@ -126,6 +128,7 @@ export interface SendBody {
   content?: string;
   mentions?: { type: MentionType; id: string }[];
   skill?: string | null;
+  attachments?: { name: string; type: string; data: string }[];
   regenerate?: boolean;
 }
 
@@ -167,7 +170,7 @@ export function dispatchFrame(frame: string, h: StreamHandlers) {
 }
 
 /**
- * Envia a mensagem e lê a resposta em eventos (SSE no corpo do POST). Erros antes do stream (Captain indisponível, teto
+ * Envia a mensagem e lê a resposta em eventos (SSE no corpo do POST). Erros antes do stream (Amicus indisponível, teto
  * do mês, conversa de outra pessoa) chegam como ApiError; `signal` interrompe a resposta (o servidor guarda até ali).
  */
 export async function streamChat(body: SendBody, handlers: StreamHandlers, signal?: AbortSignal): Promise<void> {
@@ -204,10 +207,10 @@ export const MENTION_META: Record<MentionType, { label: string; plural: string }
 
 /** Textos de cada tipo de atividade proposta, com a concordância de cada um ("tarefa proposta", "prazo proposto"). */
 export const ACTIVITY_COPY: Record<ActivityKind, { proposed: string; plural: string }> = {
-  DEADLINE: { proposed: 'Prazo proposto pelo Captain', plural: 'prazos' },
-  TASK: { proposed: 'Tarefa proposta pelo Captain', plural: 'tarefas' },
-  HEARING: { proposed: 'Audiência proposta pelo Captain', plural: 'audiências' },
-  EVENT: { proposed: 'Evento proposto pelo Captain', plural: 'eventos' },
+  DEADLINE: { proposed: 'Prazo proposto pelo Amicus', plural: 'prazos' },
+  TASK: { proposed: 'Tarefa proposta pelo Amicus', plural: 'tarefas' },
+  HEARING: { proposed: 'Audiência proposta pelo Amicus', plural: 'audiências' },
+  EVENT: { proposed: 'Evento proposto pelo Amicus', plural: 'eventos' },
 };
 
 /** Página do item citado (a atividade abre por cima da página atual, como no resto do app). */

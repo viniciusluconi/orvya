@@ -20,9 +20,9 @@ class FakeOfficeLlm implements OfficeLlm
 
     public bool $validKey = true;
 
-    public function run(array $credential, string $model, string $system, array $messages, array $tools = [], ?callable $execute = null, int $maxTokens = 4000, ?callable $onEvent = null): array
+    public function run(array $credential, string $model, string $system, array $messages, array $tools = [], ?callable $execute = null, int $maxTokens = 4000, ?callable $onEvent = null, ?string $effort = null): array
     {
-        $this->calls[] = ['credential' => $credential, 'model' => $model, 'system' => $system, 'messages' => $messages, 'tools' => array_column($tools, 'name'), 'descriptions' => array_column($tools, 'description', 'name'), 'maxTokens' => $maxTokens];
+        $this->calls[] = ['credential' => $credential, 'model' => $model, 'effort' => $effort, 'system' => $system, 'messages' => $messages, 'tools' => array_column($tools, 'name'), 'descriptions' => array_column($tools, 'description', 'name'), 'maxTokens' => $maxTokens];
         $step = array_shift($this->script) ?? ['text' => 'ok'];
         if (isset($step['throw'])) {
             throw new OfficeLlmException($step['throw'][0], $step['throw'][1]);

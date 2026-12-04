@@ -33,7 +33,7 @@ class MailTemplatesTest extends TestCase
         // Destaque em Marinho com o botão em Céu e texto Marinho, com o raio de 8 px do design system nos quatro cantos e o
         // texto dos botões com fundo do app (14 px, Medium, sem caixa alta).
         $this->assertStringContainsString('bgcolor="#2B2B2B"', $html);
-        $this->assertStringContainsString('background-color:#79B0E7;border:1px solid #79B0E7;border-radius:8px;color:#2B2B2B', $html);
+        $this->assertStringContainsString('background-color:#82B6FA;border:1px solid #82B6FA;border-radius:8px;color:#2B2B2B', $html);
         $this->assertStringContainsString("font-family:'Inter', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;font-size:14px;line-height:16px;font-weight:500", $html);
         $this->assertStringContainsString("font-family:'Inter Display', 'Inter', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;font-size:28px;line-height:34px;font-weight:400", $html);
         $this->assertStringContainsString('@font-face{font-family:\'Inter\';font-weight:100 900;font-style:normal;src:url("'.config('orvya.app_url').'/assets/fonts/inter/inter-4.1-variable.woff2")', $html);

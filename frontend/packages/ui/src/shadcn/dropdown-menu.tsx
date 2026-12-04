@@ -46,9 +46,9 @@ function DropdownMenuContent({
           align={align}
           {...props}
         >
-          {/* Menus compactos do Astrea: 5 px acima e abaixo das opções, sem seta, a 4 px do botão; opções de 30 px (5 px acima e abaixo do texto), com
-              texto de 14 px e 10 px de margem lateral, ícones (quando há) de 16 px e divisórias finas a 10 px das bordas, como o texto. */}
-          <div className="max-h-[calc(var(--radix-dropdown-menu-content-available-height)-2px)] overflow-auto py-[5px]">
+          {/* Como o DropdownMenu do shadcn, nas cores do Orvya: painel com 4 px de respiro, opções arredondadas (6 px) com
+              8 px de margem lateral e o fundo de destaque (--accent) no foco, rótulos discretos e divisórias de ponta a ponta. */}
+          <div className="max-h-[calc(var(--radix-dropdown-menu-content-available-height)-2px)] overflow-auto p-1">
             {children}
           </div>
         </DropdownMenuPrimitive.Content>
@@ -80,7 +80,7 @@ function DropdownMenuItem({
       data-inset={inset}
       data-variant={variant}
       className={cn(
-        "group/dropdown-menu-item relative flex min-h-[30px] cursor-pointer items-center gap-1.5 whitespace-nowrap max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere] rounded-none px-2.5 py-[5px] text-left text-sm leading-5 outline-hidden select-none focus:bg-muted focus:text-primary-text not-data-[variant=destructive]:focus:**:text-primary-text data-inset:pl-8 data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-muted data-[variant=destructive]:focus:text-destructive data-disabled:pointer-events-none data-disabled:opacity-50 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-3 data-[variant=destructive]:*:[:is(svg,[data-symbol])]:text-destructive",
+        "group/dropdown-menu-item relative flex cursor-default items-center gap-2 whitespace-nowrap max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere] rounded-md px-2 py-1.5 text-left text-sm leading-5 outline-hidden select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-inset:pl-8 data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive data-disabled:pointer-events-none data-disabled:opacity-50 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-3 data-[variant=destructive]:*:[:is(svg,[data-symbol])]:text-destructive",
         className
       )}
       {...props}
@@ -102,18 +102,18 @@ function DropdownMenuCheckboxItem({
       data-slot="dropdown-menu-checkbox-item"
       data-inset={inset}
       className={cn(
-        "relative flex min-h-[30px] cursor-pointer items-center gap-1.5 whitespace-nowrap max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere] rounded-none py-[5px] pr-8 pl-2.5 text-sm leading-5 outline-hidden select-none focus:bg-muted focus:text-primary-text focus:**:text-primary-text data-inset:pl-8 data-disabled:pointer-events-none data-disabled:opacity-50 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-3",
+        "relative flex cursor-default items-center gap-2 whitespace-nowrap max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere] rounded-md py-1.5 pr-8 pl-2 text-sm leading-5 outline-hidden select-none focus:bg-accent focus:text-accent-foreground focus:**:text-accent-foreground data-inset:pl-8 data-disabled:pointer-events-none data-disabled:opacity-50 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-3",
         className
       )}
       checked={checked}
       {...props}
     >
       <span
-        className="pointer-events-none absolute right-2.5 flex items-center justify-center"
+        className="pointer-events-none absolute right-2 flex size-3.5 items-center justify-center"
         data-slot="dropdown-menu-checkbox-item-indicator"
       >
         <DropdownMenuPrimitive.ItemIndicator>
-          <CheckIcon className="size-2.5!" />
+          <CheckIcon className="size-4!" />
         </DropdownMenuPrimitive.ItemIndicator>
       </span>
       {children}
@@ -145,17 +145,17 @@ function DropdownMenuRadioItem({
       data-slot="dropdown-menu-radio-item"
       data-inset={inset}
       className={cn(
-        "relative flex min-h-[30px] cursor-pointer items-center gap-1.5 whitespace-nowrap max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere] rounded-none py-[5px] pr-8 pl-2.5 text-sm leading-5 outline-hidden select-none focus:bg-muted focus:text-primary-text focus:**:text-primary-text data-inset:pl-8 data-disabled:pointer-events-none data-disabled:opacity-50 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-3",
+        "relative flex cursor-default items-center gap-2 whitespace-nowrap max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere] rounded-md py-1.5 pr-8 pl-2 text-sm leading-5 outline-hidden select-none focus:bg-accent focus:text-accent-foreground focus:**:text-accent-foreground data-inset:pl-8 data-disabled:pointer-events-none data-disabled:opacity-50 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-3",
         className
       )}
       {...props}
     >
       <span
-        className="pointer-events-none absolute right-2.5 flex items-center justify-center"
+        className="pointer-events-none absolute right-2 flex size-3.5 items-center justify-center"
         data-slot="dropdown-menu-radio-item-indicator"
       >
         <DropdownMenuPrimitive.ItemIndicator>
-          <CheckIcon className="size-2.5!" />
+          <CheckIcon className="size-4!" />
         </DropdownMenuPrimitive.ItemIndicator>
       </span>
       {children}
@@ -175,7 +175,7 @@ function DropdownMenuLabel({
       data-slot="dropdown-menu-label"
       data-inset={inset}
       className={cn(
-        "px-2.5 pt-1.5 pb-0.5 text-[11px] font-semibold uppercase text-foreground data-inset:pl-8",
+        "px-2 py-1.5 text-sm font-medium text-foreground data-inset:pl-8",
         className
       )}
       {...props}
@@ -190,7 +190,7 @@ function DropdownMenuSeparator({
   return (
     <DropdownMenuPrimitive.Separator
       data-slot="dropdown-menu-separator"
-      className={cn("mx-2.5 my-1 h-px bg-divider", className)}
+      className={cn("-mx-1 my-1 h-px bg-border", className)}
       {...props}
     />
   )
@@ -231,7 +231,7 @@ function DropdownMenuSubTrigger({
       data-slot="dropdown-menu-sub-trigger"
       data-inset={inset}
       className={cn(
-        "flex min-h-[30px] cursor-pointer items-center gap-1.5 whitespace-nowrap max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere] rounded-none px-2.5 py-[5px] text-left text-sm leading-5 outline-hidden select-none focus:bg-muted focus:text-primary-text not-data-[variant=destructive]:focus:**:text-primary-text data-inset:pl-8 data-open:bg-muted data-open:text-primary-text [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-3",
+        "flex cursor-default items-center gap-2 whitespace-nowrap max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere] rounded-md px-2 py-1.5 text-left text-sm leading-5 outline-hidden select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-inset:pl-8 data-open:bg-accent data-open:text-accent-foreground [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-3",
         className
       )}
       {...props}
@@ -247,7 +247,7 @@ function DropdownMenuSubContent({
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.SubContent>) {
   return (
-    <FloatingPanel className={cn("z-50 max-h-(--radix-dropdown-menu-content-available-height) w-max min-w-32 max-w-[calc(100vw-1rem)] origin-(--radix-dropdown-menu-content-transform-origin) overflow-auto overscroll-contain px-0 py-[5px]", className)}>
+    <FloatingPanel className={cn("z-50 max-h-(--radix-dropdown-menu-content-available-height) w-max min-w-32 max-w-[calc(100vw-1rem)] origin-(--radix-dropdown-menu-content-transform-origin) overflow-auto overscroll-contain p-1", className)}>
       <DropdownMenuPrimitive.SubContent data-slot="dropdown-menu-sub-content" {...props} />
     </FloatingPanel>
   )

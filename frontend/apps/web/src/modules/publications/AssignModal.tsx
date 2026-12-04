@@ -23,7 +23,7 @@ interface Row {
 /**
  * "Adicionar atividade" da publicação: no processo vinculado (automaticamente pelo CNJ ou escolhido
  * aqui), cria as atividades sugeridas pelo texto (revisáveis) e, opcionalmente, um workflow; ao salvar,
- * a publicação fica concluída. Vindo do Captain, as sugestões dele entram primeiro (as das regras que repetem o mesmo
+ * a publicação fica concluída. Vindo do Amicus, as sugestões dele entram primeiro (as das regras que repetem o mesmo
  * tipo e data ficam de fora), sempre para revisão.
  */
 export function AssignModal({ publication, onClose, onDone, title = 'Adicionar atividade', captainSuggestions }: { publication: Publication; onClose: () => void; onDone: () => void; title?: string; captainSuggestions?: PublicationSuggestion[] }) {

@@ -14,8 +14,8 @@ use Illuminate\Support\Facades\Cache;
 
 /**
  * Resposta a uma mensagem recebida (job `support.answer`, pela fila, porque o webhook precisa responder rápido) e o
- * aviso à equipe. As respostas automáticas fixas ficam aqui; a mensagem comum de uma caixa com assistente do Captain
- * (Super Admin › Captain) vai para o job `captain.reply` (`CaptainReplyService`), que responde com IA e devolve para
+ * aviso à equipe. As respostas automáticas fixas ficam aqui; a mensagem comum de uma caixa com assistente do Amicus
+ * (Super Admin › Amicus) vai para o job `captain.reply` (`CaptainReplyService`), que responde com IA e devolve para
  * a equipe quando não consegue:
  *
  * - "Falar com a equipe" (botão ou pedido claro): a conversa vai para a equipe sem ninguém atribuído ("Aguardando a
@@ -23,8 +23,8 @@ use Illuminate\Support\Facades\Cache;
  * - Com a equipe atendendo, nada automático sai; aguardando a equipe, só o aviso agrupado.
  * - Nota do atendimento: o agradecimento. Pedido para parar e botões dos avisos automáticos: ver `optOut` e
  *   `outreachReply`.
- * - Mensagem comum numa caixa com o Captain: o Captain responde (`CAPTAIN`).
- * - Mensagem comum sem o Captain: não recebe resposta automática (a confirmação de recebimento foi retirada em 11/2026) e passa a
+ * - Mensagem comum numa caixa com o Amicus: o Amicus responde (`CAPTAIN`).
+ * - Mensagem comum sem o Amicus: não recebe resposta automática (a confirmação de recebimento foi retirada em 11/2026) e passa a
  *   conversa para "Aguardando a equipe", com o motivo e o aviso na hora. A conversa fica na fila até alguém assumir,
  *   mesmo depois de aberta.
  * - Por conversa, no máximo AUTO_PER_HOUR mensagens automáticas por hora, contra robôs em loop.
@@ -141,7 +141,7 @@ class SupportAnsweringService
         return $this->toTeam($c, $m, $channel);
     }
 
-    /** O Captain não respondeu: a mensagem fica para a equipe, como sem o Captain (com o push de quem atende). */
+    /** O Amicus não respondeu: a mensagem fica para a equipe, como sem o Amicus (com o push de quem atende). */
     public function captainFallback(SupportConversation $c, SupportMessage $m): string
     {
         $result = $this->toTeam($c, $m);
@@ -150,7 +150,7 @@ class SupportAnsweringService
         return $result;
     }
 
-    /** Push para quem atende depois que o Captain passou a conversa para a equipe. */
+    /** Push para quem atende depois que o Amicus passou a conversa para a equipe. */
     public function queuePush(SupportConversation $c, SupportMessage $m): void
     {
         $this->push->queue($c->refresh(), $m);

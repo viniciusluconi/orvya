@@ -45,29 +45,32 @@ it.each([
   await waitFor(() => expect((select as HTMLSelectElement).disabled).toBe(false));
   expect(screen.queryByRole('textbox', { name: label })).toBeNull();
   await choose(select, 'Título cadastrado');
+  // Sem o campo "Até": só o início; o evento novo termina 30 minutos depois.
+  expect(screen.queryByRole('textbox', { name: 'Data e hora de término' })).toBeNull();
   if (type === 'EVENT') {
     const start = screen.getByRole('textbox', { name: 'Data e hora de início' }) as HTMLInputElement;
-    const end = screen.getByRole('textbox', { name: 'Data e hora de término' }) as HTMLInputElement;
-    expect(end.value).not.toContain(':');
     expect(start.placeholder).toBe('dd/mm/aaaa hh:mm');
     fireEvent.change(start, { target: { value: '011220260900' } });
-    fireEvent.change(end, { target: { value: '011220261000' } });
     expect(start.value).toBe('01/12/2026 09:00');
-    expect(end.value).toBe('01/12/2026 10:00');
   }
   if (type === 'HEARING') {
     fireEvent.click(screen.getByRole('button', { name: 'Abrir calendário' }));
     const calendar = within(await screen.findByRole('dialog', { name: 'Escolher data e horário' }));
     fireEvent.click(calendar.getByRole('button', { name: '2 de dezembro de 2026' }));
     fireEvent.change(calendar.getByLabelText('Hora de início'), { target: { value: '09:15' } });
-    fireEvent.change(calendar.getByLabelText('Hora de término'), { target: { value: '10:45' } });
+    expect(calendar.queryByLabelText('Hora de término')).toBeNull();
     fireEvent.click(calendar.getByRole('button', { name: 'Aplicar' }));
   }
   fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
   await waitFor(() => expect(api.post).toHaveBeenCalledWith('/activities', expect.objectContaining({ type, titleItemId: 'title-item', title: 'Título cadastrado' })));
+  if (type === 'EVENT') {
+    expect(api.post).toHaveBeenCalledWith('/activities', expect.objectContaining({
+      startAt: combineDateTime('2026-12-01', '09:00'), endAt: combineDateTime('2026-12-01', '09:30'),
+    }));
+  }
   if (type === 'HEARING') {
     expect(api.post).toHaveBeenCalledWith('/activities', expect.objectContaining({
-      startAt: combineDateTime('2026-12-02', '09:15'), endAt: combineDateTime('2026-12-02', '10:45'),
+      startAt: combineDateTime('2026-12-02', '09:15'), endAt: null,
     }));
   }
   expect(closed).toHaveBeenCalled();
@@ -134,7 +137,7 @@ it('valida título e data juntos quando falta selecionar um item', async () => {
   expect(api.post).not.toHaveBeenCalled();
 });
 
-it('atividade proposta pelo Captain abre com o título da tabela já escolhido e salva com o item', async () => {
+it('atividade proposta pelo Amicus abre com o título da tabela já escolhido e salva com o item', async () => {
   const original = vi.mocked(api.get).getMockImplementation()!;
   vi.mocked(api.get).mockImplementation(async (url, ...rest) => url === '/activity-title-items/DEADLINE' ? [
     { id: 'contestacao', type: 'DEADLINE', name: 'Contestação', defaultDescription: 'Conferir a procuração' },
@@ -143,7 +146,7 @@ it('atividade proposta pelo Captain abre com o título da tabela já escolhido e
   open('DEADLINE', { date: '2026-12-15', title: 'Contestação', titleItemId: 'contestacao', description: 'Contestação da ação de cobrança.' });
   const select = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Título do prazo' });
   await waitFor(() => expect(select.value).toBe('contestacao'));
-  // Como quem escolhe na lista: a observação padrão do título vem antes do que o Captain escreveu.
+  // Como quem escolhe na lista: a observação padrão do título vem antes do que o Amicus escreveu.
   expect((screen.getByRole('textbox', { name: 'Observações' }) as HTMLTextAreaElement).value).toBe('Conferir a procuração\n\nContestação da ação de cobrança.');
   fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
   await waitFor(() => expect(api.post).toHaveBeenCalledWith('/activities', expect.objectContaining({ type: 'DEADLINE', title: 'Contestação', titleItemId: 'contestacao' })));

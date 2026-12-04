@@ -293,7 +293,7 @@ function Header() {
       <div className="ml-auto flex shrink-0 items-center gap-x-0">
         <IconButton label="Pesquisar no escritório" className="md:hidden" aria-haspopup="dialog" onClick={mobileSearch.show}><SearchIcon /></IconButton>
         <ThemeToggle className="max-md:hidden" />
-        <CaptainCopilotButton className={HEADER_ICON_BUTTON} />
+        <CaptainCopilotButton className="mx-1.5 max-md:hidden" />
         <IconButton
           ref={bell}
           size="icon-sm"
@@ -339,7 +339,7 @@ function Header() {
                 <DropdownMenuSubContent>{addItems}</DropdownMenuSubContent>
               </DropdownMenuSub>
               <DropdownMenuItem onSelect={() => navigate('/app/alerts')}><BellIcon />Notificações {unread > 0 && <Counter value={unread} />}</DropdownMenuItem>
-              {captainChat.visible && <DropdownMenuItem onSelect={() => navigate(CAPTAIN_CHAT_PATH)}><CaptainMark size={16} />Perguntar ao Captain</DropdownMenuItem>}
+              {captainChat.visible && <DropdownMenuItem onSelect={() => navigate(CAPTAIN_CHAT_PATH)}><CaptainMark size={16} />Perguntar ao Amicus</DropdownMenuItem>}
               <DropdownMenuSeparator />
             </>}
             <DropdownMenuItem onSelect={() => navigate('/app/profile')}><UserIcon />Meu perfil</DropdownMenuItem>
@@ -455,7 +455,7 @@ export function AppShell() {
       <Header />
       <div className="flex flex-1 pt-[calc(var(--shell-header-h)+var(--shell-top-offset))]">
         <MainNavigation />
-        {/* Página de altura total (`data-full-bleed`, ex.: o chat do Captain): sem o espaçamento e sem a versão no rodapé. */}
+        {/* Página de altura total (`data-full-bleed`, ex.: o chat do Amicus): sem o espaçamento e sem a versão no rodapé. */}
         <SidebarInset id="conteudo" className="min-w-0 p-4 md:p-6 has-[[data-full-bleed]]:p-0 has-[[data-full-bleed]]:[&>[data-app-footer]]:hidden">
           <div className="flex min-w-0 flex-1 flex-col">
             <TopBanners />

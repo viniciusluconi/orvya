@@ -29,7 +29,7 @@ const ANSWER = [
   '[site](https://orvya.net) e [ruim](javascript:alert(1)) <b>x</b>',
 ].join('\n');
 
-describe('Markdown das respostas do Captain', () => {
+describe('Markdown das respostas do Amicus', () => {
   it('vira HTML escapado para a minuta, sem links perigosos', () => {
     const html = markdownToHtml(ANSWER);
     expect(html).toContain('<h2>Prazos da semana</h2>');

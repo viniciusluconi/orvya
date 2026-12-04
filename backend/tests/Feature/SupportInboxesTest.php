@@ -133,7 +133,7 @@ class SupportInboxesTest extends TestCase
         $c = $this->conversationOf($token);
         $this->assertSame(['WEBSITE', $inbox['id'], 'orvya.net/planos', 'pt-BR'], [$c->channel, $c->inboxId, $c->meta['page'], $c->meta['locale']]);
         $m = SupportMessage::admin()->where('conversationId', $c->id)->where('direction', 'IN')->firstOrFail();
-        $this->assertSame('QUEUED', $this->answer($m), 'sem Captain, a mensagem vai para "Aguardando a equipe"');
+        $this->assertSame('QUEUED', $this->answer($m), 'sem Amicus, a mensagem vai para "Aguardando a equipe"');
 
         // A equipe vê na lista (com a caixa) e responde; o widget recebe.
         $list = $sa['client']->get('/superadmin/support/conversations?inbox='.$inbox['id'])->assertOk()->json();
@@ -212,7 +212,9 @@ class SupportInboxesTest extends TestCase
         $this->assertSame($inbox['websiteToken'], $chat['websiteToken']);
         $this->assertSame($owner['user']->id, $chat['identifier']);
         $this->assertSame(hash_hmac('sha256', $owner['user']->id, $inbox['hmacSecret']), $chat['identifierHash']);
-        $this->assertNull($sa['client']->get('/auth/me')->assertOk()->json('supportChat'), 'a equipe da plataforma não recebe o chat');
+        $platform = $sa['client']->get('/auth/me')->assertOk()->json('supportChat');
+        $this->assertSame($inbox['websiteToken'], $platform['websiteToken'], 'o Super Admin também carrega o chat');
+        $this->assertSame(hash_hmac('sha256', $platform['identifier'], $inbox['hmacSecret']), $platform['identifierHash']);
 
         // O app identifica o usuário: a conversa fica ligada ao cadastro.
         $ok = $this->widget('POST', '/contact', $inbox, null, ['identifier' => $chat['identifier'], 'identifierHash' => $chat['identifierHash'], 'name' => 'Dono'])->assertOk()->json();
@@ -221,7 +223,7 @@ class SupportInboxesTest extends TestCase
         $conversation = $this->conversationOf($sent['visitor']['token']);
         $this->assertSame($owner['user']->id, WidgetPush::userOf($conversation), 'a resposta da equipe vira push no app do usuário');
         $reply = SupportMessage::admin()->make(['direction' => 'OUT', 'author' => 'AI', 'type' => 'text', 'body' => "Olá!\n\nPosso ajudar."]);
-        $this->assertSame(['Captain · Suporte Orvya', 'Olá! Posso ajudar.'], WidgetPush::text($reply));
+        $this->assertSame(['Amicus · Suporte Orvya', 'Olá! Posso ajudar.'], WidgetPush::text($reply));
 
         $sa['client']->put("/superadmin/support/inboxes/{$inbox['id']}", ['enabled' => false])->assertOk();
         $this->assertNull($owner['client']->get('/auth/me')->assertOk()->json('supportChat'), 'caixa desligada: sem chat');

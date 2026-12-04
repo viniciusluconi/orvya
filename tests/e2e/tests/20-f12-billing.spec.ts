@@ -74,7 +74,7 @@ test.describe('F-12 Faturamento → Fatura → Recebimento', () => {
     await expect(page.locator('main')).toContainText(/Total lançado \(bruto\)\s*R\$\s?1\.500,00/);
     await page.goto(`/app/contacts/${client.id}/expenses`);
     await page.getByRole('tab', { name: 'Despesas', exact: true }).click();
-    await expect(page.getByRole('row').filter({ hasText: `Custas iniciais ${sfx}` })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Despesas do contato' }).getByRole('listitem').filter({ hasText: `Custas iniciais ${sfx}` })).toBeVisible();
 
     // Central "A faturar"
     await page.goto('/app/financial/bills');

@@ -185,7 +185,7 @@ export function RecentMovements({ data, onAdd, onNavigate }: { data: Overview; o
 
 /**
  * Visão geral: capa (dados, partes, últimos andamentos e assunto) na coluna principal e,
- * ao lado, o que o escritório acompanha — agenda, responsável, Captain, vínculos e atendimentos.
+ * ao lado, o que o escritório acompanha — Amicus, agenda, responsável, vínculos e atendimentos.
  */
 export function MatterOverview({
   data,
@@ -229,9 +229,10 @@ export function MatterOverview({
               na aba própria e o assunto e as observações, na edição do processo. */}
         </div>
         <div className="min-w-0 space-y-5">
+          {/* O Amicus abre a lateral, acima da agenda e do responsável. */}
+          <MatterCaptainCard matterId={m.id} title={m.title} secret={!!m.judicialSecrecy} />
           {wide && upcoming}
           <MatterAccessCard matter={m} onEdit={onEdit} />
-          <MatterCaptainCard matterId={m.id} title={m.title} secret={!!m.judicialSecrecy} />
           <MatterRelationships data={data} onAdd={onAdd} />
           <MatterConsultations matterId={m.id} onAdd={() => onAdd('CONSULTATION')} />
         </div>

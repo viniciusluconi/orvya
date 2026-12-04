@@ -284,7 +284,7 @@ function Reader({ uid, folder, address, canWrite, onBack, onCompose, onAction }:
 function HtmlBody({ html }: { html: string }) {
   const ref = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(480);
-  const doc = `<!doctype html><html><head><meta charset="utf-8"><base target="_blank"><style>html,body{margin:0;padding:0;background:#fff;color:#2b2b2b;font-family:Inter,-apple-system,Segoe UI,Roboto,sans-serif;font-size:14px;line-height:1.55;word-break:break-word}img{max-width:100%;height:auto}table{max-width:100%}a{color:#006ED5}</style></head><body>${html}</body></html>`; // lint-allow-hex: documento isolado no iframe, sem as variáveis do app
+  const doc = `<!doctype html><html><head><meta charset="utf-8"><base target="_blank"><style>html,body{margin:0;padding:0;background:#fff;color:#2b2b2b;font-family:Inter,-apple-system,Segoe UI,Roboto,sans-serif;font-size:14px;line-height:1.55;word-break:break-word}img{max-width:100%;height:auto}table{max-width:100%}a{color:#2781F6}</style></head><body>${html}</body></html>`; // lint-allow-hex: documento isolado no iframe, sem as variáveis do app
   const measure = () => {
     const body = ref.current?.contentDocument?.body;
     if (body) setHeight(Math.min(Math.max(body.scrollHeight + 24, 160), 6000));

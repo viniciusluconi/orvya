@@ -3,8 +3,8 @@
 namespace App\Modules\Captain\Engine;
 
 /**
- * Motor do Captain. Em produção são os Managed Agents da Anthropic (`ManagedAgentsEngine`): cada assistente vira um
- * agente versionado, cada conversa uma sessão, e as ferramentas do Captain (FAQ, passar para a equipe, notas,
+ * Motor do Amicus. Em produção são os Managed Agents da Anthropic (`ManagedAgentsEngine`): cada assistente vira um
+ * agente versionado, cada conversa uma sessão, e as ferramentas do Amicus (FAQ, passar para a equipe, notas,
  * etiquetas, ferramentas HTTP) rodam no servidor do Orvya como ferramentas próprias. As tarefas curtas (reescrever,
  * resumir, sugerir resposta, FAQ a partir da conversa) usam a API de mensagens (`complete`). Nos testes, `FakeEngine`.
  */

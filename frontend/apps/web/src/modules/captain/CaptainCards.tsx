@@ -12,7 +12,7 @@ const URGENCY_TONE = { ALTA: 'danger', MEDIA: 'warning', BAIXA: 'neutral' } as c
 function CaptainTitle({ children }: { children?: ReactNode }) {
   return (
     <span className="flex items-center gap-2">
-      <CaptainMark size={18} /> <span className="captain-text">Captain</span>{children}
+      <CaptainMark size={18} /> <span className="captain-text">Amicus</span>{children}
     </span>
   );
 }
@@ -33,14 +33,14 @@ function Footer({ data }: { data: CaptainTaskResponse<unknown> }) {
   return (
     <>
       {data.notes.length > 0 && <ul className="m-0 list-none space-y-0.5 p-0 text-xs text-muted-foreground">{data.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
-      <p className="m-0 text-xs text-muted-foreground">Gerado pelo Captain ({PROVIDER_LABEL[data.provider]}). Confira antes de usar.</p>
+      <p className="m-0 text-xs text-muted-foreground">Gerado pelo Amicus ({PROVIDER_LABEL[data.provider]}). Confira antes de usar.</p>
     </>
   );
 }
 
 /**
- * Pedido de uma tarefa do Captain (publicação ou processo): o resultado fica na sessão (cache do React Query) e só
- * é pedido de novo no "Refazer". Cada pedido conta uma ação do Captain.
+ * Pedido de uma tarefa do Amicus (publicação ou processo): o resultado fica na sessão (cache do React Query) e só
+ * é pedido de novo no "Refazer". Cada pedido conta uma ação do Amicus.
  */
 function useCaptainTask<T>(feature: CaptainFeature, path: string, key: readonly unknown[]) {
   const qc = useQueryClient();
@@ -63,7 +63,7 @@ function useCaptainTask<T>(feature: CaptainFeature, path: string, key: readonly 
 }
 
 /**
- * Captain na página da publicação: resumo, ato, providência, prazo e audiência sugeridos (o vencimento vem calculado
+ * Amicus na página da publicação: resumo, ato, providência, prazo e audiência sugeridos (o vencimento vem calculado
  * pelo servidor, com os feriados do escritório) e pontos de atenção. "Adicionar atividades" abre o formulário de
  * sempre com as sugestões preenchidas; nada é criado sem salvar.
  */
@@ -126,7 +126,7 @@ export function PublicationCaptainCard({ publicationId, label, canAssign, onAssi
   );
 }
 
-/** Captain na visão geral do processo: resumo, situação atual, linha do tempo, próximos passos e pontos de atenção. */
+/** Amicus na visão geral do processo: resumo, situação atual, linha do tempo, próximos passos e pontos de atenção. */
 export function MatterCaptainCard({ matterId, title, secret }: { matterId: string; title?: string; secret?: boolean }) {
   const t = useCaptainTask<MatterCaptainResult>('matters', `/captain/tasks/matters/${matterId}`, ['captain', 'matter', matterId]);
   if (!t.feature.visible) return null;
@@ -136,7 +136,7 @@ export function MatterCaptainCard({ matterId, title, secret }: { matterId: strin
       <div className="flex flex-col gap-3 [overflow-wrap:anywhere]">
         {t.error && <Banner tone="danger">{t.error}</Banner>}
         {secret ? (
-          <p className="m-0 text-sm text-muted-foreground">Processo em segredo de justiça: o Captain fica desligado para ele.</p>
+          <p className="m-0 text-sm text-muted-foreground">Processo em segredo de justiça: o Amicus fica desligado para ele.</p>
         ) : !r ? (
           <div className="flex flex-wrap items-center gap-3">
             <Button className="captain-button" loading={t.busy} disabled={!t.feature.usable} title={t.feature.usable ? undefined : (t.feature.reason ?? undefined)} onClick={() => void t.run()}>Resumir processo</Button>

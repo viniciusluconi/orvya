@@ -9,6 +9,9 @@ import { PROVIDER_LABEL, type CaptainProvider } from '@/modules/captain/api';
 import { TenantLink, useSaPerms } from '../../ui';
 import { MODEL_LABEL } from './types';
 
+/** Nomes da inteligência (effort) do modelo, do mais rápido ao mais cuidadoso. */
+const EFFORT_LABEL: Record<string, string> = { low: 'Baixa (mais rápida)', medium: 'Média (padrão)', high: 'Alta', xhigh: 'Muito alta', max: 'Máxima (mais lenta)' };
+
 interface PlanRow { id: string; code: string; name: string; isActive: boolean; enabled: boolean; includedActions: number }
 
 interface OfficePolicyView {
@@ -16,6 +19,9 @@ interface OfficePolicyView {
   providers: Record<CaptainProvider, boolean>;
   model: string;
   models: string[];
+  /** Inteligência (effort) do modelo do Amicus: low, medium, high, xhigh ou max. */
+  effort: string;
+  efforts: string[];
   extraActionCents: number;
   defaultIncludedActions: number;
   plans: PlanRow[];
@@ -54,8 +60,8 @@ const lastMonths = (n: number) => {
 };
 
 /**
- * Super Admin › Captain › App dos escritórios: a política do Captain no app (liga, contas de IA permitidas, modelo do
- * Captain, preço da ação extra e franquia por plano) e os escritórios do mês, com a cobrança das ações extras.
+ * Super Admin › Amicus › App dos escritórios: a política do Amicus no app (liga, contas de IA permitidas, modelo do
+ * Amicus, preço da ação extra e franquia por plano) e os escritórios do mês, com a cobrança das ações extras.
  */
 export function TenantsTab() {
   return (
@@ -78,7 +84,7 @@ function PolicyCard() {
   }, [q.data]);
 
   if (q.isLoading) return <Skeleton height={180} />;
-  if (q.isError || !draft) return <ErrorCard title="Não foi possível carregar a política do Captain." error={q.error} onRetry={() => void q.refetch()} />;
+  if (q.isError || !draft) return <ErrorCard title="Não foi possível carregar a política do Amicus." error={q.error} onRetry={() => void q.refetch()} />;
   const set = (patch: Partial<OfficePolicyView>) => setDraft((d) => (d ? { ...d, ...patch } : d));
   const setPlan = (id: string, patch: Partial<PlanRow>) => set({ plans: draft.plans.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
 
@@ -89,13 +95,14 @@ function PolicyCard() {
         enabled: draft.enabled,
         providers: draft.providers,
         model: draft.model,
+        effort: draft.effort,
         extraActionCents: draft.extraActionCents,
         defaultIncludedActions: draft.defaultIncludedActions,
         plans: draft.plans.map((p) => ({ id: p.id, enabled: p.enabled, includedActions: p.includedActions })),
       });
       qc.setQueryData(POLICY_KEY, r);
       void qc.invalidateQueries({ queryKey: ['sa', 'captain', 'offices', 'list'] });
-      toast.success('Política do Captain salva.');
+      toast.success('Política do Amicus salva.');
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
@@ -104,9 +111,9 @@ function PolicyCard() {
   };
 
   return (
-    <Card className="captain-card" title="Política do Captain no app" action={canWrite && <Button className="captain-button" loading={saving} onClick={() => void save()}>Salvar</Button>}>
+    <Card className="captain-card" title="Política do Amicus no app" action={canWrite && <Button className="captain-button" loading={saving} onClick={() => void save()}>Salvar</Button>}>
       <FormStack>
-        <Switch checked={draft.enabled} disabled={!canWrite} onChange={(v) => set({ enabled: v })} label="Captain ligado no app dos escritórios" />
+        <Switch checked={draft.enabled} disabled={!canWrite} onChange={(v) => set({ enabled: v })} label="Amicus ligado no app dos escritórios" />
         <div>
           <p className="mb-2 text-sm font-medium">Contas de IA que os escritórios podem usar</p>
           <div className="flex flex-wrap gap-4">
@@ -121,11 +128,14 @@ function PolicyCard() {
             <Banner tone="info" className="mt-3">O "Continuar com ChatGPT" fica como "aguardando aprovação" até o client ID da OpenAI ser configurado (CAPTAIN_CHATGPT_CLIENT_ID).</Banner>
           )}
         </div>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Modelo do Captain" htmlFor="captain-office-model" hint="O modelo da Anthropic que responde quando o escritório usa o Captain.">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label="Modelo do Amicus" htmlFor="captain-office-model" hint="O modelo da Anthropic que responde quando o escritório usa o Amicus.">
             <Select id="captain-office-model" disabled={!canWrite} value={draft.model} onChange={(e) => set({ model: e.target.value })} options={draft.models.map((m) => ({ value: m, label: MODEL_LABEL[m] ?? m }))} />
           </Field>
-          <Field label="Preço da ação extra" htmlFor="captain-office-extra" hint="Zero: o Captain para quando a franquia acaba.">
+          <Field label="Inteligência do Amicus" htmlFor="captain-office-effort" hint="Quanto o modelo raciocina antes de responder: mais inteligência, respostas mais cuidadosas, mais lentas e mais caras.">
+            <Select id="captain-office-effort" disabled={!canWrite} value={draft.effort} onChange={(e) => set({ effort: e.target.value })} options={draft.efforts.map((e) => ({ value: e, label: EFFORT_LABEL[e] ?? e }))} />
+          </Field>
+          <Field label="Preço da ação extra" htmlFor="captain-office-extra" hint="Zero: o Amicus para quando a franquia acaba.">
             <MoneyInput id="captain-office-extra" disabled={!canWrite} value={(draft.extraActionCents / 100).toFixed(2)} onChange={(v) => set({ extraActionCents: Math.round(Number(v ?? 0) * 100) })} />
           </Field>
           <Field label="Franquia padrão por mês" htmlFor="captain-office-default" hint="Para os planos sem franquia própria.">
@@ -139,17 +149,17 @@ function PolicyCard() {
           rowKey={(p) => p.id}
           columns={[
             { key: 'name', header: 'Plano', render: (p) => <span>{p.name}{!p.isActive && <Badge tone="neutral" className="ml-2">Inativo</Badge>}</span> },
-            { key: 'enabled', header: 'Captain no plano', render: (p) => <Switch checked={p.enabled} disabled={!canWrite} onChange={(v) => setPlan(p.id, { enabled: v })} label={p.enabled ? 'Incluído' : 'Fora'} /> },
+            { key: 'enabled', header: 'Amicus no plano', render: (p) => <Switch checked={p.enabled} disabled={!canWrite} onChange={(v) => setPlan(p.id, { enabled: v })} label={p.enabled ? 'Incluído' : 'Fora'} /> },
             {
               key: 'included',
-              header: 'Ações do Captain incluídas por mês',
+              header: 'Ações do Amicus incluídas por mês',
               render: (p) => (
                 <TextInput aria-label={`Ações incluídas no plano ${p.name}`} inputMode="numeric" className="max-w-32" disabled={!canWrite || !p.enabled} value={String(p.includedActions)} onChange={(e) => setPlan(p.id, { includedActions: Number(e.target.value.replace(/\D/g, '') || 0) })} />
               ),
             },
           ]}
         />
-        <p className="mt-2 text-xs text-muted-foreground">A franquia vale só para o Captain. O ChatGPT e o Claude usam a conta do próprio escritório e não entram na fatura do Orvya.</p>
+        <p className="mt-2 text-xs text-muted-foreground">A franquia vale só para o Amicus. O ChatGPT e o Claude usam a conta do próprio escritório e não entram na fatura do Orvya.</p>
       </div>
     </Card>
   );
@@ -199,8 +209,8 @@ function OfficesCard() {
                       </span>
                     ) : <span className="text-muted-foreground">—</span>,
                 },
-                { key: 'actions', header: 'Ações', align: 'right', render: (r) => <span title={`Captain ${r.byProvider.CAPTAIN} · ChatGPT ${r.byProvider.CHATGPT} · Claude ${r.byProvider.CLAUDE}`}>{r.actions.toLocaleString('pt-BR')}</span> },
-                { key: 'captain', header: 'Captain / franquia', align: 'right', render: (r) => `${r.byProvider.CAPTAIN} / ${r.includedActions}` },
+                { key: 'actions', header: 'Ações', align: 'right', render: (r) => <span title={`Amicus ${r.byProvider.CAPTAIN} · ChatGPT ${r.byProvider.CHATGPT} · Claude ${r.byProvider.CLAUDE}`}>{r.actions.toLocaleString('pt-BR')}</span> },
+                { key: 'captain', header: 'Amicus / franquia', align: 'right', render: (r) => `${r.byProvider.CAPTAIN} / ${r.includedActions}` },
                 { key: 'extra', header: 'Extras', align: 'right', render: (r) => (r.extraActions ? <span>{r.extraActions}<span className="block text-xs text-muted-foreground">{money(r.extraCents / 100)}</span></span> : '—') },
                 {
                   key: 'invoice',
@@ -215,7 +225,7 @@ function OfficesCard() {
               ]}
             />
           ) : (
-            <p className="p-4 text-sm text-muted-foreground">Nenhum escritório usou ou configurou o Captain em {monthLabel(month)}.</p>
+            <p className="p-4 text-sm text-muted-foreground">Nenhum escritório usou ou configurou o Amicus em {monthLabel(month)}.</p>
           )}
         </>
       )}
@@ -247,12 +257,12 @@ function InvoiceModal({ row, month, onClose }: { row: OfficeRow; month: string; 
     <Modal
       open
       onClose={onClose}
-      title="Emitir cobrança do Captain"
+      title="Emitir cobrança do Amicus"
       footer={<><Button variant="cancel" onClick={onClose}>Cancelar</Button><Button className="captain-button" loading={busy} disabled={!dueDate} onClick={() => void submit()}>Emitir</Button></>}
     >
       <FormStack>
         <p className="m-0 text-sm">
-          {row.name}: {row.extraActions} ações extras do Captain em {monthLabel(month)}, total de <b>{money(row.extraCents / 100)}</b>.
+          {row.name}: {row.extraActions} ações extras do Amicus em {monthLabel(month)}, total de <b>{money(row.extraCents / 100)}</b>.
         </p>
         <Field label="Vencimento" htmlFor="captain-invoice-due">
           <DateInput id="captain-invoice-due" value={dueDate} onChange={setDueDate} />

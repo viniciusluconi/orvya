@@ -7,16 +7,16 @@ use App\Models\Plan;
 use App\Models\Subscription;
 
 /**
- * Política do Captain nos escritórios (Super Admin › Captain › App dos escritórios), em GlobalSetting
+ * Política do Amicus nos escritórios (Super Admin › Amicus › App dos escritórios), em GlobalSetting
  * `captain.office`:
  *
- * - `enabled`: o Captain aparece no app dos escritórios (desligado por padrão).
- * - `providers`: quais contas de IA o escritório pode escolher (Captain, ChatGPT pela assinatura, Claude por chave).
- * - `plans`: por plano, se libera o Captain e quantas ações do Captain (a IA do Orvya) estão incluídas por mês.
+ * - `enabled`: o Amicus aparece no app dos escritórios (desligado por padrão).
+ * - `providers`: quais contas de IA o escritório pode escolher (Amicus, ChatGPT pela assinatura, Claude por chave).
+ * - `plans`: por plano, se libera o Amicus e quantas ações do Amicus (a IA do Orvya) estão incluídas por mês.
  *   Plano sem entrada usa `defaultIncludedActions` e fica liberado.
  * - `extraActionCents`: preço de cada ação além da franquia, em centavos de real (0: sem ações extras, a franquia é
  *   o teto).
- * - `model`: o modelo Claude do Captain (chave da plataforma).
+ * - `model`: o modelo Claude do Amicus (chave da plataforma).
  *
  * Com ChatGPT e Claude, o custo é da conta do escritório: a franquia não se aplica, só o teto do escritório.
  */
@@ -31,6 +31,24 @@ class OfficePolicy
     public const DEFAULT_MODEL = 'claude-opus-5-5';
 
     public const DEFAULT_INCLUDED = 100;
+
+    /** Inteligência (effort) do modelo do Amicus: quanto ele raciocina antes de responder. */
+    public const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+
+    /** Inteligência que o ChatGPT aceita (o `reasoning.effort` da API Responses vai até high). */
+    public const CHATGPT_EFFORTS = ['low', 'medium', 'high'];
+
+    /** Modelos do ChatGPT que o escritório pode escolher; o padrão é o de CAPTAIN_CHATGPT_MODEL. */
+    public static function chatgptModels(): array
+    {
+        $default = (string) config('orvya.captain.chatgpt_model');
+        $list = (array) config('orvya.captain.chatgpt_models');
+
+        return array_values(array_unique([$default, ...array_filter($list, 'is_string')]));
+    }
+
+    /** Padrão do Claude Opus 5.5 na API. */
+    public const DEFAULT_EFFORT = 'medium';
 
     public function __construct(private SettingsService $settings) {}
 
@@ -53,6 +71,13 @@ class OfficePolicy
         $p = is_array($this->raw()['providers'] ?? null) ? $this->raw()['providers'] : [];
 
         return ['CAPTAIN' => (bool) ($p['CAPTAIN'] ?? true), 'CHATGPT' => (bool) ($p['CHATGPT'] ?? true), 'CLAUDE' => (bool) ($p['CLAUDE'] ?? true)];
+    }
+
+    public function effort(): string
+    {
+        $e = $this->raw()['effort'] ?? null;
+
+        return is_string($e) && in_array($e, self::EFFORTS, true) ? $e : self::DEFAULT_EFFORT;
     }
 
     public function model(): string
@@ -86,7 +111,7 @@ class OfficePolicy
         return Subscription::admin()->where('tenantId', $tenantId)->value('planId');
     }
 
-    /** O Captain está disponível para o escritório (ligado na plataforma e no plano)? */
+    /** O Amicus está disponível para o escritório (ligado na plataforma e no plano)? */
     public function availableFor(string $tenantId): bool
     {
         return $this->enabled() && $this->forPlan(self::planOf($tenantId))['enabled'];
@@ -102,6 +127,8 @@ class OfficePolicy
             'providers' => $this->providers(),
             'model' => $this->model(),
             'models' => self::CLAUDE_MODELS,
+            'effort' => $this->effort(),
+            'efforts' => self::EFFORTS,
             'extraActionCents' => $this->extraActionCents(),
             'defaultIncludedActions' => $this->defaultIncluded(),
             'plans' => $plans->map(fn (Plan $p) => ['id' => $p->id, 'code' => $p->code, 'name' => $p->name, 'isActive' => (bool) $p->isActive, ...$this->forPlan($p->id)])->values()->all(),
@@ -117,7 +144,7 @@ class OfficePolicy
     {
         $raw = $this->raw();
         $changed = [];
-        foreach (['enabled', 'model', 'extraActionCents', 'defaultIncludedActions'] as $k) {
+        foreach (['enabled', 'model', 'effort', 'extraActionCents', 'defaultIncludedActions'] as $k) {
             if (array_key_exists($k, $input)) {
                 $raw[$k] = $input[$k];
                 $changed[] = $k;

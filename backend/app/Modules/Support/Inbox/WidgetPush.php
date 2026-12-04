@@ -16,7 +16,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Push das respostas do suporte no chat do app (Fase 2 das caixas de website): a resposta da equipe ou do Captain numa
+ * Push das respostas do suporte no chat do app (Fase 2 das caixas de website): a resposta da equipe ou do Amicus numa
  * conversa de widget cujo contato é um usuário do Orvya confirmado pelo HMAC (caixa com "o identificador é o usuário
  * do Orvya") vira push nos aparelhos dele. O toque abre o chat do suporte (`supportChat: 1` e `link`, contrato dos
  * apps em OrvyaKit/Push e no Android em push/). Sem APNs nem FCM, nada é enfileirado.
@@ -136,7 +136,7 @@ class WidgetPush
     /** @return array{0: string, 1: string} título e texto do push */
     public static function text(SupportMessage $m): array
     {
-        $title = $m->author === 'AI' ? 'Captain · Suporte Orvya' : 'Suporte Orvya';
+        $title = $m->author === 'AI' ? 'Amicus · Suporte Orvya' : 'Suporte Orvya';
         $body = trim((string) preg_replace('/\s+/u', ' ', (string) ($m->body ?? '')));
         if ($body === '') {
             $body = SupportMedia::TYPE_LABELS[$m->type] ?? 'Nova mensagem';

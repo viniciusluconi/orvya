@@ -19,7 +19,7 @@ const REWRITE: { key: string; label: string }[] = [
 const BASE = '/superadmin/captain/copilot';
 
 /**
- * Captain na caixa de mensagem do Atendimento: sem texto, "Sugerir resposta" (a partir da conversa e da base de
+ * Amicus na caixa de mensagem do Atendimento: sem texto, "Sugerir resposta" (a partir da conversa e da base de
  * conhecimento); com texto, as reescritas do Copilot. O resultado entra na caixa, para a equipe revisar antes de enviar.
  */
 export function CaptainComposerMenu({ conversationId, text, onText }: { conversationId: string; text: string; onText: (text: string) => void }) {
@@ -44,7 +44,7 @@ export function CaptainComposerMenu({ conversationId, text, onText }: { conversa
         ...(hasText ? REWRITE.map((o) => ({ label: o.label, onClick: () => void run(() => api.post<{ text: string }>(`${BASE}/rewrite`, { operation: o.key, content: text, conversationId })) })) : []),
       ]}
       trigger={({ onClick, ...props }) => (
-        <IconButton label="Captain" loading={busy} onClick={onClick} {...props}>
+        <IconButton label="Amicus" loading={busy} onClick={onClick} {...props}>
           {busy ? null : <CaptainMark size={18} />}
         </IconButton>
       )}
@@ -94,8 +94,8 @@ export function CaptainConversationButton({ conversationId, canReply, onSuggesti
 
   return (
     <>
-      <IconButton label="Captain" onClick={() => setOpen(true)}><CaptainMark size={18} /></IconButton>
-      <Modal open={open} onClose={() => setOpen(false)} placement="drawer" size="medium" title={<span className="flex items-center gap-2"><CaptainMark size={18} /> <span className="captain-text">Captain</span></span>}>
+      <IconButton label="Amicus" onClick={() => setOpen(true)}><CaptainMark size={18} /></IconButton>
+      <Modal open={open} onClose={() => setOpen(false)} placement="drawer" size="medium" title={<span className="flex items-center gap-2"><CaptainMark size={18} /> <span className="captain-text">Amicus</span></span>}>
         <div className="flex flex-col gap-5">
           <section>
             <div className="mb-2 flex items-center justify-between gap-2">
@@ -122,7 +122,7 @@ export function CaptainConversationButton({ conversationId, canReply, onSuggesti
           )}
 
           <section>
-            <h3 className="m-0 mb-2 text-sm font-semibold">Perguntar ao Captain</h3>
+            <h3 className="m-0 mb-2 text-sm font-semibold">Perguntar ao Amicus</h3>
             {turns.length > 0 && (
               <ul className="m-0 mb-3 flex list-none flex-col gap-3 p-0">
                 {turns.map((t, i) => (
@@ -133,7 +133,7 @@ export function CaptainConversationButton({ conversationId, canReply, onSuggesti
                 ))}
               </ul>
             )}
-            <Textarea aria-label="Pergunta ao Captain" rows={2} value={question} placeholder="Ex.: qual o plano do escritório e o que ele já tentou?" onChange={(e) => setQuestion(e.target.value)}
+            <Textarea aria-label="Pergunta ao Amicus" rows={2} value={question} placeholder="Ex.: qual o plano do escritório e o que ele já tentou?" onChange={(e) => setQuestion(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(); } }} />
             <div className="mt-2 flex justify-end">
               <Button size="sm" className="captain-button" loading={busy === 'ask'} disabled={!question.trim()} onClick={ask}>Perguntar</Button>

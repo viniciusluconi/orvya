@@ -27,7 +27,7 @@ class FakeEngine implements CaptainEngine
     /** @var list<array<string, mixed>> */
     public array $completions = [];
 
-    public string $completion = 'Texto do Captain.';
+    public string $completion = 'Texto do Amicus.';
 
     public array $archived = [];
 

@@ -271,7 +271,7 @@ test('busca, filtro, erro recuperável e navegação móvel com teclado', async 
   await expect(page.getByRole('button', { name: 'Tentar novamente' })).toBeVisible({ timeout: 20_000 });
   await page.unroute('**/api/v1/contacts?**');
   await page.getByRole('button', { name: 'Tentar novamente' }).click();
-  await expect(page.getByRole('table', { name: 'Contatos' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Contatos do escritório' })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   const menu = page.getByRole('button', { name: 'Abrir menu' });
   await menu.click();

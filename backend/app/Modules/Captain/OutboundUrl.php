@@ -7,7 +7,7 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 
 /**
- * Chamadas do servidor para endereços cadastrados no Captain (documentos por URL e ferramentas HTTP): só https, sem
+ * Chamadas do servidor para endereços cadastrados no Amicus (documentos por URL e ferramentas HTTP): só https, sem
  * usuário e senha na URL, e o nome tem de resolver para IPs públicos. A conexão fica presa ao IP conferido
  * (CURLOPT_RESOLVE), sem redirecionamento: um DNS que muda entre a conferência e a conexão não leva à rede interna.
  */

@@ -30,7 +30,7 @@ export function SelectContent({ children, className, viewport = true, ...props }
     <Primitive.Portal>
       <FloatingPanel className={cn('z-50 max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) overflow-hidden', className)}>
         <Primitive.Content data-slot="select-content" position="popper" sideOffset={4} collisionPadding={8} {...props}>
-          {viewport ? <Primitive.Viewport className="py-[5px]">{children}</Primitive.Viewport> : children}
+          {viewport ? <Primitive.Viewport className="p-1">{children}</Primitive.Viewport> : children}
         </Primitive.Content>
       </FloatingPanel>
     </Primitive.Portal>
@@ -40,11 +40,11 @@ export function SelectContent({ children, className, viewport = true, ...props }
 export function SelectItem({ children, className, ...props }: ComponentProps<typeof Primitive.Item>) {
   return (
     <Primitive.Item data-slot="select-item"
-      className={cn('relative flex min-h-[30px] cursor-pointer items-center rounded-none py-[5px] pr-8 pl-2.5 text-left text-sm leading-5 outline-none select-none focus:bg-muted focus:text-foreground data-disabled:pointer-events-none data-disabled:opacity-50', className)}
+      className={cn('relative flex w-full cursor-default items-center gap-2 rounded-md py-1.5 pr-8 pl-2 text-left text-sm leading-5 outline-none select-none focus:bg-accent focus:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50', className)}
       {...props}>
       <Primitive.ItemText>{children}</Primitive.ItemText>
-      {/* Check da opção escolhida com 10 px (27/11/2026), o mesmo dos itens marcáveis dos menus. */}
-      <Primitive.ItemIndicator className="absolute right-2.5 flex items-center"><CheckIcon className="size-2.5!" /></Primitive.ItemIndicator>
+      {/* Check da opção escolhida à direita, como no Select do shadcn. */}
+      <Primitive.ItemIndicator className="absolute right-2 flex size-3.5 items-center justify-center"><CheckIcon className="size-4!" /></Primitive.ItemIndicator>
     </Primitive.Item>
   );
 }

@@ -95,7 +95,7 @@ function CustomTools({ assistant }: { assistant: AssistantSummary }) {
   return (
     <>
       <div className="mb-3 flex items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">Chamadas HTTP que o Captain pode fazer durante a conversa, com os parâmetros que ele preenche. Só endereços https públicos.</p>
+        <p className="text-sm text-muted-foreground">Chamadas HTTP que o Amicus pode fazer durante a conversa, com os parâmetros que ele preenche. Só endereços https públicos.</p>
         {canWrite && <Button className="captain-button" icon={<Icon name="plus" />} onClick={() => setEditing({ ...EMPTY_TOOL })}>Nova ferramenta</Button>}
       </div>
       {list.isLoading && <Skeleton height={44} count={3} />}
@@ -126,7 +126,7 @@ function CustomTools({ assistant }: { assistant: AssistantSummary }) {
               <Field label="Nome" htmlFor="tool-title" required><TextInput id="tool-title" value={editing.title ?? ''} maxLength={80} onChange={(e) => set({ title: e.target.value })} /></Field>
               <Field label="Identificador" htmlFor="tool-slug" required hint="Letras minúsculas, números e _"><TextInput id="tool-slug" value={editing.slug ?? ''} maxLength={40} onChange={(e) => set({ slug: e.target.value })} /></Field>
             </div>
-            <Field label="Quando usar" htmlFor="tool-desc" required hint="O Captain lê esta descrição para decidir quando chamar."><Textarea id="tool-desc" rows={3} value={editing.description ?? ''} onChange={(e) => set({ description: e.target.value })} /></Field>
+            <Field label="Quando usar" htmlFor="tool-desc" required hint="O Amicus lê esta descrição para decidir quando chamar."><Textarea id="tool-desc" rows={3} value={editing.description ?? ''} onChange={(e) => set({ description: e.target.value })} /></Field>
             <div className="grid gap-3 sm:grid-cols-[120px_1fr]">
               <Field label="Método" htmlFor="tool-method"><Select id="tool-method" value={editing.httpMethod ?? 'GET'} onChange={(e) => set({ httpMethod: e.target.value as 'GET' | 'POST' })} options={[{ value: 'GET', label: 'GET' }, { value: 'POST', label: 'POST' }]} /></Field>
               <Field label="URL" htmlFor="tool-url" required hint="Use {{parametro}} para pôr um valor no caminho."><TextInput id="tool-url" value={editing.endpointUrl ?? ''} onChange={(e) => set({ endpointUrl: e.target.value })} /></Field>

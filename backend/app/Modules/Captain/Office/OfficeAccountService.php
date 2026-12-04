@@ -12,14 +12,15 @@ use App\Models\Membership;
 use App\Models\User;
 use App\Modules\Alerts\AlertsService;
 use App\Modules\Captain\CaptainSettings;
+use App\Modules\Captain\CliLogin;
 use Illuminate\Support\Carbon;
 use Throwable;
 
 /**
- * Conta de IA do escritório (Configurações › Captain): o provedor, a chave do Claude, a conexão com o ChatGPT, as
+ * Conta de IA do escritório (Configurações › Amicus): o provedor, a chave do Claude, a conexão com o ChatGPT, as
  * funcionalidades, quem pode usar, o teto do mês e o uso. Os segredos ficam cifrados e nunca saem do servidor.
  *
- * Toda ação passa por {@see run()}: confere a disponibilidade, a permissão, os tetos (franquia do plano no Captain,
+ * Toda ação passa por {@see run()}: confere a disponibilidade, a permissão, os tetos (franquia do plano no Amicus,
  * teto do escritório em todos), resolve a credencial (renovando o token do ChatGPT), chama o motor e registra o uso.
  * Chave recusada ou token revogado grava o erro na conta e avisa os administradores uma vez.
  */
@@ -72,7 +73,7 @@ class OfficeAccountService
             : Carbon::now(self::TZ)->startOfMonth()->utc();
     }
 
-    /** Ações do mês que deram certo, no total e só do Captain (a IA do Orvya, que entra na fatura). */
+    /** Ações do mês que deram certo, no total e só do Amicus (a IA do Orvya, que entra na fatura). */
     public static function monthActions(string $tenantId, ?string $month = null): array
     {
         $start = self::monthStart($month);
@@ -86,14 +87,14 @@ class OfficeAccountService
     private function providerReady(CaptainAccount $a): bool
     {
         return match ($a->provider) {
-            'CAPTAIN' => $this->platform->apiKey() !== null,
+            'CAPTAIN' => $this->platform->ready($this->platform->officeProvider()),
             'CLAUDE' => $a->claudeKeyEnc !== null,
-            'CHATGPT' => $a->chatgptAccessEnc !== null && ChatGptOAuth::configured(),
+            'CHATGPT' => $a->chatgptAccessEnc !== null && (ChatGptOAuth::configured() || self::viaCodex($a)),
             default => false,
         };
     }
 
-    /** O que a tela do usuário precisa saber para mostrar os botões do Captain. */
+    /** O que a tela do usuário precisa saber para mostrar os botões do Amicus. */
     public function status(): array
     {
         $tenantId = Ctx::tenantId();
@@ -111,7 +112,7 @@ class OfficeAccountService
             'ready' => $ready,
             'canUse' => $canUse,
             'features' => self::features($a),
-            'reason' => ! $ready ? 'A conta de IA do escritório não está pronta. Um administrador revisa em Configurações › Captain.' : (! $canUse ? 'Só os administradores do escritório usam o Captain.' : null),
+            'reason' => ! $ready ? 'A conta de IA do escritório não está pronta. Um administrador revisa em Configurações › Amicus.' : (! $canUse ? 'Só os administradores do escritório usam o Amicus.' : null),
             'error' => $a->lastError,
         ];
     }
@@ -130,17 +131,34 @@ class OfficeAccountService
             'providers' => $this->policy->providers(),
             'provider' => $a->provider,
             'model' => $a->model,
-            'models' => ['CLAUDE' => OfficePolicy::CLAUDE_MODELS, 'CHATGPT' => [(string) config('orvya.captain.chatgpt_model')], 'CAPTAIN' => [$this->policy->model()]],
+            'effort' => $a->effort,
+            // Inteligência por conta: o Claude vai de low a max; o ChatGPT, até high. A do Amicus é a da plataforma.
+            'efforts' => ['CLAUDE' => OfficePolicy::EFFORTS, 'CHATGPT' => OfficePolicy::CHATGPT_EFFORTS, 'CAPTAIN' => [$this->policy->effort()]],
+            'defaultEffort' => OfficePolicy::DEFAULT_EFFORT,
+            'models' => ['CLAUDE' => OfficePolicy::CLAUDE_MODELS, 'CHATGPT' => OfficePolicy::chatgptModels(), 'CAPTAIN' => [$this->policy->model()]],
             'features' => self::features($a),
             'members' => $a->members,
             'monthlyActionLimit' => $a->monthlyActionLimit,
             'ready' => $this->providerReady($a),
-            'captainReady' => $this->platform->apiKey() !== null,
-            'claude' => ['connected' => $a->claudeKeyEnc !== null, 'last4' => $a->claudeKeyLast4, 'checkedAt' => $a->claudeKeyCheckedAt?->toIso8601String()],
+            'captainReady' => $this->platform->ready($this->platform->officeProvider()),
+            'claude' => [
+                'connected' => $a->claudeKeyEnc !== null,
+                'last4' => $a->claudeKeyLast4,
+                'checkedAt' => $a->claudeKeyCheckedAt?->toIso8601String(),
+                // Como o Claude foi conectado: chave de API do Console ou token do Claude Code (claude setup-token).
+                'kind' => $a->claudeKeyEnc === null ? null : (OfficeLlmClient::isClaudeCodeToken(Crypto::decrypt($a->claudeKeyEnc)) ? 'CLAUDE_CODE' : 'API_KEY'),
+                'codeTokenAvailable' => (bool) config('orvya.captain.claude_code_token'),
+                // Login pelo servidor (popup com o link do claude setup-token); sem ele, o token é colado.
+                'serverLogin' => CliLogin::configured(),
+            ],
             'chatgpt' => [
                 'available' => ChatGptOAuth::configured(),
-                'simulated' => ChatGptOAuth::simulated(),
                 'connected' => $a->chatgptAccessEnc !== null,
+                // Conectado pelo "Continuar com ChatGPT" (OAUTH) ou pelo login do Codex CLI (CODEX).
+                'via' => $a->chatgptAccessEnc === null ? null : (self::viaCodex($a) ? 'CODEX' : 'OAUTH'),
+                'codexAvailable' => ChatGptOAuth::codexEnabled(),
+                // Login pelo servidor (popup com o device code do codex login); sem ele, o auth.json é colado.
+                'serverLogin' => CliLogin::configured(),
                 'email' => $a->chatgptEmail,
                 'plan' => $a->chatgptPlan,
                 'connectedBy' => $connectedBy,
@@ -170,15 +188,28 @@ class OfficeAccountService
             }
             $patch['provider'] = $input['provider'];
             $patch['model'] = null;
+            $patch['effort'] = null;
             $patch['lastError'] = null;
             $patch['lastErrorAt'] = null;
         }
+        // Modelo e inteligência da conta própria em uso (Claude ou ChatGPT); os do Amicus são da plataforma.
+        $provider = $patch['provider'] ?? $a->provider;
         if (array_key_exists('model', $input)) {
-            $provider = $patch['provider'] ?? $a->provider;
-            if ($input['model'] !== null && $provider === 'CLAUDE' && ! in_array($input['model'], OfficePolicy::CLAUDE_MODELS, true)) {
+            $models = match ($provider) {
+                'CLAUDE' => OfficePolicy::CLAUDE_MODELS,
+                'CHATGPT' => OfficePolicy::chatgptModels(),
+                default => [],
+            };
+            if ($input['model'] !== null && ! in_array($input['model'], $models, true)) {
                 throw Errors::field('model', 'Modelo inválido.');
             }
-            $patch['model'] = $provider === 'CLAUDE' ? $input['model'] : null;
+            $patch['model'] = $models !== [] ? $input['model'] : null;
+        }
+        if (array_key_exists('effort', $input)) {
+            if ($input['effort'] !== null && $provider === 'CHATGPT' && ! in_array($input['effort'], OfficePolicy::CHATGPT_EFFORTS, true)) {
+                throw Errors::field('effort', 'O ChatGPT aceita inteligência baixa, média ou alta.');
+            }
+            $patch['effort'] = $provider === 'CAPTAIN' ? null : $input['effort'];
         }
         if (isset($input['features'])) {
             $patch['features'] = [...self::features($a), ...array_intersect_key($input['features'], array_flip(self::FEATURES))];
@@ -199,12 +230,22 @@ class OfficeAccountService
 
     public function setClaudeKey(string $key): array
     {
+        $token = OfficeLlmClient::isClaudeCodeToken($key);
+        // Escritórios conectam o Claude só pela assinatura (token do Claude Code); a chave de API do Console fica para o Motor.
+        if (! $token) {
+            throw Errors::field('apiKey', 'Conecte o Claude pela sua assinatura (Conectar com o Claude). Chave de API do Console não é aceita no escritório.');
+        }
+        if (! config('orvya.captain.claude_code_token')) {
+            throw Errors::field('apiKey', 'A conexão pelo token do Claude Code está desligada. Use uma chave de API do Console da Anthropic.');
+        }
         if (! $this->llm->validateClaudeKey($key)) {
-            throw Errors::field('apiKey', 'A Anthropic recusou esta chave. Confira no Console da Anthropic e cole de novo.');
+            throw Errors::field('apiKey', $token
+                ? 'A Anthropic recusou este token. Gere outro com claude setup-token e cole de novo.'
+                : 'A Anthropic recusou esta chave. Confira no Console da Anthropic e cole de novo.');
         }
         $a = $this->account();
         $a->update(['claudeKeyEnc' => Crypto::encrypt($key), 'claudeKeyLast4' => substr($key, -4), 'claudeKeyCheckedAt' => Carbon::now(), 'lastError' => null, 'lastErrorAt' => null]);
-        $this->audit->log(['action' => 'captain.account.claudeKey', 'entity' => 'CaptainAccount', 'entityId' => $a->id, 'after' => ['last4' => substr($key, -4)]]);
+        $this->audit->log(['action' => 'captain.account.claudeKey', 'entity' => 'CaptainAccount', 'entityId' => $a->id, 'after' => ['last4' => substr($key, -4), 'kind' => $token ? 'CLAUDE_CODE' : 'API_KEY']]);
 
         return $this->view();
     }
@@ -234,6 +275,32 @@ class OfficeAccountService
         } catch (OfficeLlmException $e) {
             throw Errors::rule('CAPTAIN_CHATGPT_FAILED', $e->getMessage());
         }
+
+        return $this->saveChatgpt($t, 'captain.account.chatgpt.connect');
+    }
+
+    /** "Conectar com o Codex": o auth.json do `codex login` colado; a conta passa a usar o ChatGPT, como no OAuth. */
+    public function chatgptCodex(string $auth): array
+    {
+        if (! $this->policy->providers()['CHATGPT']) {
+            throw Errors::rule('CAPTAIN_PROVIDER_OFF', 'O ChatGPT não está liberado para o escritório.');
+        }
+        if (! ChatGptOAuth::codexEnabled()) {
+            throw Errors::rule('CAPTAIN_CHATGPT_UNAVAILABLE', 'A conexão pelo Codex está desligada.');
+        }
+
+        return $this->saveChatgpt($this->oauth->fromCodexAuth($auth), 'captain.account.chatgpt.codex');
+    }
+
+    /** Conexão do ChatGPT pelo login do Codex (o refresh token guardado leva a marca do Codex). */
+    private static function viaCodex(CaptainAccount $a): bool
+    {
+        return $a->chatgptRefreshEnc !== null && str_starts_with(Crypto::decrypt($a->chatgptRefreshEnc), ChatGptOAuth::CODEX_REFRESH_PREFIX);
+    }
+
+    /** @param array{accessToken: string, refreshToken: ?string, expiresAt: int, accountId: ?string, email: ?string, plan: ?string} $t */
+    private function saveChatgpt(array $t, string $action): array
+    {
         $a = $this->account();
         $a->update([
             'chatgptAccessEnc' => Crypto::encrypt($t['accessToken']),
@@ -249,7 +316,7 @@ class OfficeAccountService
             'lastError' => null,
             'lastErrorAt' => null,
         ]);
-        $this->audit->log(['action' => 'captain.account.chatgpt.connect', 'entity' => 'CaptainAccount', 'entityId' => $a->id, 'after' => ['plan' => $t['plan']]]);
+        $this->audit->log(['action' => $action, 'entity' => 'CaptainAccount', 'entityId' => $a->id, 'after' => ['plan' => $t['plan']]]);
 
         return $this->view();
     }
@@ -271,22 +338,30 @@ class OfficeAccountService
     private function credential(CaptainAccount $a): array
     {
         if ($a->provider === 'CAPTAIN') {
-            $key = $this->platform->apiKey() ?? throw Errors::rule('CAPTAIN_NOT_READY', 'O Captain está indisponível no momento. Tente mais tarde.');
+            // O Amicus do escritório usa a conta escolhida no Motor (Super Admin): Anthropic (chave ou token) ou ChatGPT.
+            if ($this->platform->officeProvider() === 'CHATGPT') {
+                if (! $this->platform->chatgptConnected()) {
+                    throw Errors::rule('CAPTAIN_NOT_READY', 'O Amicus está indisponível no momento. Tente mais tarde.');
+                }
+
+                return ['credential' => $this->platform->chatgptCredential($this->oauth), 'model' => (string) config('orvya.captain.chatgpt_model')];
+            }
+            $key = $this->platform->apiKey() ?? throw Errors::rule('CAPTAIN_NOT_READY', 'O Amicus está indisponível no momento. Tente mais tarde.');
 
             return ['credential' => ['provider' => 'CAPTAIN', 'apiKey' => $key], 'model' => $this->policy->model()];
         }
         if ($a->provider === 'CLAUDE') {
-            $enc = $a->claudeKeyEnc ?? throw Errors::rule('CAPTAIN_NOT_READY', 'Cadastre a chave de API do Claude em Configurações › Captain.');
+            $enc = $a->claudeKeyEnc ?? throw Errors::rule('CAPTAIN_NOT_READY', 'Cadastre a chave de API ou o token do Claude Code em Configurações › Amicus.');
 
             return ['credential' => ['provider' => 'CLAUDE', 'apiKey' => Crypto::decrypt($enc)], 'model' => $a->model ?? OfficePolicy::DEFAULT_MODEL];
         }
-        if ($a->chatgptAccessEnc === null || ! ChatGptOAuth::configured()) {
-            throw Errors::rule('CAPTAIN_NOT_READY', 'Conecte a conta do ChatGPT em Configurações › Captain.');
+        if ($a->chatgptAccessEnc === null || ! (ChatGptOAuth::configured() || self::viaCodex($a))) {
+            throw Errors::rule('CAPTAIN_NOT_READY', 'Conecte a conta do ChatGPT em Configurações › Amicus.');
         }
         $access = Crypto::decrypt($a->chatgptAccessEnc);
         if ($a->chatgptExpiresAt !== null && $a->chatgptExpiresAt->lt(Carbon::now()->addMinutes(2))) {
             if ($a->chatgptRefreshEnc === null) {
-                throw new OfficeLlmException('AUTH', 'A conexão com o ChatGPT expirou. Reconecte em Configurações › Captain.');
+                throw new OfficeLlmException('AUTH', 'A conexão com o ChatGPT expirou. Reconecte em Configurações › Amicus.');
             }
             $t = $this->oauth->refresh(Crypto::decrypt($a->chatgptRefreshEnc));
             $access = $t['accessToken'];
@@ -298,7 +373,7 @@ class OfficeAccountService
             ]);
         }
 
-        return ['credential' => ['provider' => 'CHATGPT', 'accessToken' => $access, 'accountId' => $a->chatgptAccountId], 'model' => (string) config('orvya.captain.chatgpt_model')];
+        return ['credential' => ['provider' => 'CHATGPT', 'accessToken' => $access, 'accountId' => $a->chatgptAccountId], 'model' => in_array($a->model, OfficePolicy::chatgptModels(), true) ? $a->model : (string) config('orvya.captain.chatgpt_model')];
     }
 
     /** Pode usar a funcionalidade agora? Lança o motivo quando não. */
@@ -306,26 +381,26 @@ class OfficeAccountService
     {
         $tenantId = Ctx::tenantId();
         if (! $this->policy->availableFor($tenantId)) {
-            throw Errors::rule('CAPTAIN_UNAVAILABLE', 'O Captain não está disponível no plano do escritório.');
+            throw Errors::rule('CAPTAIN_UNAVAILABLE', 'O Amicus não está disponível no plano do escritório.');
         }
         $a = $this->account();
         if ($a->members === 'ADMINS' && ! Ctx::member()->isAdmin) {
-            throw Errors::forbidden('Só os administradores do escritório usam o Captain.');
+            throw Errors::forbidden('Só os administradores do escritório usam o Amicus.');
         }
         if (! self::features($a)[$feature]) {
-            throw Errors::rule('CAPTAIN_FEATURE_OFF', 'Esta funcionalidade do Captain está desligada em Configurações › Captain.');
+            throw Errors::rule('CAPTAIN_FEATURE_OFF', 'Esta funcionalidade do Amicus está desligada em Configurações › Amicus.');
         }
         if (! $this->policy->providers()[$a->provider]) {
-            throw Errors::rule('CAPTAIN_PROVIDER_OFF', 'A conta de IA escolhida não está mais liberada. Um administrador escolhe outra em Configurações › Captain.');
+            throw Errors::rule('CAPTAIN_PROVIDER_OFF', 'A conta de IA escolhida não está mais liberada. Um administrador escolhe outra em Configurações › Amicus.');
         }
         $used = self::monthActions($tenantId);
         if ($a->monthlyActionLimit !== null && $used['total'] >= $a->monthlyActionLimit) {
-            throw Errors::planLimit("O escritório chegou ao teto de {$a->monthlyActionLimit} ações do Captain neste mês.");
+            throw Errors::planLimit("O escritório chegou ao teto de {$a->monthlyActionLimit} ações do Amicus neste mês.");
         }
         if ($a->provider === 'CAPTAIN' && $this->policy->extraActionCents() === 0) {
             $included = $this->policy->forPlan(OfficePolicy::planOf($tenantId))['includedActions'];
             if ($used['captain'] >= $included) {
-                throw Errors::planLimit("O plano inclui {$included} ações do Captain por mês, e elas acabaram. Use a conta do ChatGPT ou do Claude, ou aguarde o próximo mês.");
+                throw Errors::planLimit("O plano inclui {$included} ações do Amicus por mês, e elas acabaram. Use a conta do ChatGPT ou do Claude, ou aguarde o próximo mês.");
             }
         }
 
@@ -333,7 +408,7 @@ class OfficeAccountService
     }
 
     /**
-     * Executa uma ação do Captain: tetos, credencial, motor e registro do uso.
+     * Executa uma ação do Amicus: tetos, credencial, motor e registro do uso.
      *
      * Com `$onEvent`, a resposta chega em tempo real ({@see OfficeLlm::run()}); interrompida pela pessoa, conta como
      * ação (os tokens foram gastos) e volta com `stopped`.
@@ -345,11 +420,17 @@ class OfficeAccountService
     public function run(string $feature, string $task, string $system, array $messages, array $tools = [], ?callable $execute = null, int $maxTokens = 4000, ?callable $onEvent = null): array
     {
         $a = $this->assertCanUse($feature);
-        $model = $a->provider === 'CHATGPT' ? (string) config('orvya.captain.chatgpt_model') : ($a->provider === 'CLAUDE' ? ($a->model ?? OfficePolicy::DEFAULT_MODEL) : $this->policy->model());
+        $model = $a->provider === 'CHATGPT' ? ($a->model ?? (string) config('orvya.captain.chatgpt_model')) : ($a->provider === 'CLAUDE' ? ($a->model ?? OfficePolicy::DEFAULT_MODEL) : $this->policy->model());
         try {
             $c = $this->credential($a);
             $model = $c['model'];
-            $r = $this->llm->run($c['credential'], $model, $system, $messages, $tools, $execute, $maxTokens, $onEvent);
+            // Inteligência: a da plataforma no Amicus, a escolhida pelo escritório no Claude e no ChatGPT (nula = padrão do modelo).
+            $effort = match ($a->provider) {
+                'CAPTAIN' => $this->policy->effort(),
+                'CLAUDE', 'CHATGPT' => $a->effort,
+                default => null,
+            };
+            $r = $this->llm->run($c['credential'], $model, $system, $messages, $tools, $execute, $maxTokens, $onEvent, $effort);
         } catch (OfficeLlmException $e) {
             $this->record($a, $feature, $task, $model, 'FAILED', 0, 0, $e->getMessage());
             if ($e->kind === 'AUTH') {
@@ -384,7 +465,7 @@ class OfficeAccountService
         }
         try {
             $admins = Membership::query()->where('isAdmin', true)->where('status', 'ACTIVE')->where('isCustomerPortal', false)->pluck('userId')->all();
-            $this->alerts->notify($admins, ['tenantId' => $a->tenantId, 'category' => 'INTEGRATION', 'title' => 'Reconecte ou revise a conta de IA do Captain', 'body' => $message, 'link' => '/app/config/captain']);
+            $this->alerts->notify($admins, ['tenantId' => $a->tenantId, 'category' => 'INTEGRATION', 'title' => 'Reconecte ou revise a conta de IA do Amicus', 'body' => $message, 'link' => '/app/config/captain']);
         } catch (Throwable) {
             // O aviso é complementar: a tela já mostra o erro da conta.
         }

@@ -113,10 +113,10 @@ it('no desktop, recolhe e expande pelo topo do próprio menu e lembra o menu rec
   expect(screen.queryByRole('button', { name: 'Abrir menu' })).toBeNull();
   const navigation = screen.getByRole('navigation', { name: 'Menu de teste' });
   const collapse = screen.getByRole('button', { name: 'Recolher menu' });
-  expect(collapse.querySelector('[data-symbol="bars"]')).toBeTruthy();
+  expect(collapse.querySelector('[data-symbol="sidebar"]')).toBeTruthy();
   fireEvent.click(collapse);
   const expand = screen.getByRole('button', { name: 'Expandir menu' });
-  expect(expand.querySelector('[data-symbol="bars"]')).toBeTruthy();
+  expect(expand.querySelector('[data-symbol="sidebar"]')).toBeTruthy();
   expect(navigation.contains(expand)).toBe(true);
   unmount();
   render(shell());

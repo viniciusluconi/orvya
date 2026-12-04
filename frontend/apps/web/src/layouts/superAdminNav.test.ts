@@ -14,7 +14,7 @@ const combinations = PLATFORM_AREAS.reduce<PlatformArea[][]>((all, area) => [...
 
 describe('menu do Super Admin', () => {
   it('tem os destinos do painel, na ordem combinada', () => {
-    expect(ADMIN_NAV.map((entry) => entry.label)).toEqual(['Painel', 'Contas e usuários', 'Aquisição', 'Atendimento', 'Captain', 'E-mail', 'Planos', 'Cobranças', 'Integrações', 'Repositório', 'Atividades', 'Configurações']);
+    expect(ADMIN_NAV.map((entry) => entry.label)).toEqual(['Painel', 'Contas e usuários', 'Aquisição', 'Atendimento', 'Amicus', 'E-mail', 'Planos', 'Cobranças', 'Integrações', 'Repositório', 'Atividades', 'Configurações']);
     expect(new Set(ADMIN_NAV.map((entry) => entry.to)).size).toBe(ADMIN_NAV.length);
   });
 
@@ -23,7 +23,7 @@ describe('menu do Super Admin', () => {
   });
 
   it('mostra a cada área só as páginas dela', () => {
-    expect(labels(user(['CLIENTS']))).toEqual(['Painel', 'Contas e usuários', 'Aquisição', 'Atendimento', 'Captain', 'Configurações']);
+    expect(labels(user(['CLIENTS']))).toEqual(['Painel', 'Contas e usuários', 'Aquisição', 'Atendimento', 'Amicus', 'Configurações']);
     expect(labels(user(['BILLING']))).toEqual(['Painel', 'Planos', 'Cobranças']);
     expect(labels(user(['PLATFORM']))).toEqual(['Painel', 'Aquisição', 'Atendimento', 'E-mail', 'Integrações', 'Atividades', 'Configurações']);
     expect(labels(user(['OPERATIONS']))).toEqual(['Painel', 'Integrações', 'Repositório', 'Configurações']);
@@ -36,7 +36,7 @@ describe('menu do Super Admin', () => {
   });
 
   it('o suporte vê as mesmas páginas das áreas liberadas, inclusive o Atendimento', () => {
-    expect(labels(user(['CLIENTS'], { platformRole: 'SUPPORT' }))).toEqual(['Painel', 'Contas e usuários', 'Aquisição', 'Atendimento', 'Captain', 'Configurações']);
+    expect(labels(user(['CLIENTS'], { platformRole: 'SUPPORT' }))).toEqual(['Painel', 'Contas e usuários', 'Aquisição', 'Atendimento', 'Amicus', 'Configurações']);
   });
 
   it('o Atendimento só aparece com a chave do servidor (o painel é servido antes de a API nova entrar no ar)', () => {
@@ -96,7 +96,7 @@ describe('menu do Super Admin', () => {
     expect(labels(full, 'usuários')).toEqual(['Contas e usuários']);
     expect(labels(full, 'webhook')).toEqual(['Atendimento', 'Cobranças']);
     expect(labels(full, 'auditoria')).toEqual(['Atividades']);
-    expect(labels(full, 'anthropic')).toEqual(['Captain']);
+    expect(labels(full, 'anthropic')).toEqual(['Amicus']);
     expect(labels(full, 'commit')).toEqual(['Repositório']);
     expect(labels(full, 'multa')).toEqual(['Cobranças']);
     expect(labels(full, 'central de ajuda')).toEqual(['Configurações']);

@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Core\Services\SettingsService;
+use App\Core\Services\StorageService;
+use App\Core\Support\Crypto;
 use App\Models\Activity;
 use App\Models\ActivityTitleItem;
 use App\Models\CaptainChat;
@@ -19,7 +21,7 @@ use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
- * Chat do Captain (página "Perguntar ao Captain") com o motor falso: a conversa guardada só para a pessoa, a resposta em
+ * Chat do Amicus (página "Perguntar ao Amicus") com o motor falso: a conversa guardada só para a pessoa, a resposta em
  * eventos (texto, consultas às ferramentas, propostas), os itens citados com @ lidos com as permissões de quem pergunta
  * e sem os processos em segredo de justiça, as habilidades, a falha, o refazer e a interrupção.
  */
@@ -321,5 +323,64 @@ class CaptainChatTest extends TestCase
         $t['client']->post('/captain/chat/messages', ['content' => ''])->assertStatus(422);
         $t['client']->post('/captain/chat/messages', ['chatId' => 'inexistente', 'regenerate' => true])->assertStatus(404);
         $this->assertSame(0, CaptainChat::admin()->where('tenantId', $t['tenant']->id)->count());
+    }
+
+    public function test_anexos_colados_vao_ao_modelo_ficam_cifrados_e_voltam_no_refazer(): void
+    {
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        $png = "\x89PNG\r\n\x1A\n".str_repeat("\x00", 32);
+        $pdf = "%PDF-1.4\n%fim";
+        $this->llm->script = [['text' => 'Vi a imagem.'], ['text' => 'Vi de novo.']];
+
+        $events = self::events($t['client']->post('/captain/chat/messages', ['content' => 'O que tem aqui?', 'attachments' => [
+            ['name' => 'print.png', 'type' => 'image/png', 'data' => base64_encode($png)],
+            ['name' => 'peticao.pdf', 'type' => 'application/pdf', 'data' => base64_encode($pdf)],
+            ['name' => 'notas.txt', 'type' => 'text/plain', 'data' => base64_encode('prazo em 15 dias')],
+        ]]));
+        $start = self::last($events, 'start');
+        $chatId = $start['chat']['id'];
+        $last = end($this->llm->calls[0]['messages']);
+        $this->assertSame(['image/png', 'application/pdf'], array_column($last['attachments'], 'mime'));
+        $this->assertSame(base64_encode($png), $last['attachments'][0]['data']);
+        $this->assertStringContainsString("[Arquivo anexado «notas.txt»]\n```\nprazo em 15 dias", $last['content'], 'o texto do arquivo entra na pergunta');
+
+        // A tela recebe nome, tipo e tamanho, sem a chave do armazenamento; o arquivo guardado fica cifrado.
+        $this->assertEquals([['type' => 'attachment', 'name' => 'print.png', 'mime' => 'image/png', 'size' => strlen($png)], ['type' => 'attachment', 'name' => 'peticao.pdf', 'mime' => 'application/pdf', 'size' => strlen($pdf)], ['type' => 'attachment', 'name' => 'notas.txt', 'mime' => 'text/plain', 'size' => 16]], $start['message']['parts']);
+        $parts = CaptainChatMessage::admin()->where('chatId', $chatId)->where('role', 'USER')->first()->parts;
+        $stored = app(StorageService::class)->getBuffer($parts[0]['key']);
+        $this->assertNotSame($png, $stored);
+        $this->assertSame($png, Crypto::decryptBuffer($stored));
+
+        // Refazer manda os mesmos arquivos; a mensagem seguinte cita os anexos pelo nome no histórico.
+        self::events($t['client']->post('/captain/chat/messages', ['chatId' => $chatId, 'regenerate' => true]));
+        $this->assertSame(base64_encode($png), end($this->llm->calls[1]['messages'])['attachments'][0]['data']);
+        self::events($t['client']->post('/captain/chat/messages', ['chatId' => $chatId, 'content' => 'E agora?']));
+        $this->assertStringContainsString('[Arquivos anexados nesta mensagem: «print.png»; «peticao.pdf»; «notas.txt»]', $this->llm->calls[2]['messages'][0]['content']);
+        $this->assertArrayNotHasKey('attachments', $this->llm->calls[2]['messages'][0], 'imagens antigas não vão de novo');
+
+        // Excluir a conversa apaga os arquivos.
+        $t['client']->del("/captain/chats/{$chatId}")->assertStatus(204);
+        $this->assertNull(app(StorageService::class)->size($parts[0]['key']));
+    }
+
+    public function test_anexo_sozinho_abre_a_conversa_e_anexos_invalidos_sao_recusados(): void
+    {
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        $jpeg = "\xFF\xD8\xFF\xE0".str_repeat('x', 16);
+
+        $start = self::last(self::events($t['client']->post('/captain/chat/messages', ['attachments' => [['name' => 'foto.jpg', 'type' => 'image/jpeg', 'data' => base64_encode($jpeg)]]])), 'start');
+        $this->assertSame('Arquivo: foto.jpg', $start['chat']['title']);
+        $this->assertSame('Veja o que anexei.', end($this->llm->calls[0]['messages'])['content']);
+
+        $send = fn (array $file) => $t['client']->post('/captain/chat/messages', ['content' => 'oi', 'attachments' => [$file]]);
+        $send(['name' => 'falsa.png', 'type' => 'image/png', 'data' => base64_encode('não é png')])->assertStatus(422);
+        $send(['name' => 'app.exe', 'type' => 'application/x-msdownload', 'data' => base64_encode('MZ')])->assertStatus(422);
+        $send(['name' => 'binario.txt', 'type' => 'text/plain', 'data' => base64_encode("a\0b")])->assertStatus(422);
+        $send(['name' => 'quebrado.png', 'type' => 'image/png', 'data' => '***'])->assertStatus(422);
+        $five = array_fill(0, 5, ['name' => 'a.txt', 'type' => 'text/plain', 'data' => base64_encode('a')]);
+        $t['client']->post('/captain/chat/messages', ['content' => 'oi', 'attachments' => $five])->assertStatus(422);
+        $this->assertCount(1, $this->llm->calls);
     }
 }

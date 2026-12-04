@@ -1,15 +1,16 @@
 /*
- * Captain, a IA do Orvya: roxo próprio (identity-captain-*, em packages/tokens) e a faixa quadriculada do Super Admin
- * (.sa-pixel-band) nos tons do Captain. Fora das camadas do Tailwind de propósito: vence as variantes do Button e o
+ * Captain, a IA do Orvya: usa o azul primário do app (identity-captain-* aponta para identity-primary-*, em packages/tokens)
+ * e a faixa quadriculada do Super Admin (.sa-pixel-band) nos mesmos tons. Fora das camadas do Tailwind de propósito: vence as variantes do Button e o
  * anel do Card sem !important.
  *
- * - .captain-mark: a marca (CaptainMark e o ícone `captain`) em roxo;
+ * - .captain-mark: a marca (CaptainMark e o ícone `captain`) em azul;
  * - .captain-text: o nome "Captain" com o texto em degradê;
- * - .captain-pixels: a faixa quadriculada em degradê roxo;
- * - .captain-card: cartão com anel roxo e a faixa no topo, que se dissolve para baixo;
- * - .captain-button: botão principal em degradê roxo, com brilho que corre no hover;
- * - .captain-link: ação em texto (Refazer, Usar o Captain) em roxo;
- * - .captain-chip: selo suave (Em uso, Captain incluído).
+ * - .captain-pixels: a faixa quadriculada em degradê azul;
+ * - .captain-card: cartão com anel azul e a faixa no topo, que se dissolve para baixo;
+ * - .captain-button: botão principal em degradê azul, com brilho que corre no hover;
+ * - .captain-link: ação em texto (Refazer, Usar o Captain) em azul;
+ * - .captain-chip: selo suave (Em uso, Captain incluído);
+ * - .captain-icon-button: botão do Captain no cabeçalho, com a faixa quadriculada (discreta, com fade) no hover e o ícone em destaque.
  */
 :root {
   --captain-ink: var(--identity-captain-700);
@@ -58,6 +59,59 @@
     radial-gradient(circle at 70% 120%, color-mix(in srgb, var(--identity-captain-600) 50%, transparent), transparent 45%),
     radial-gradient(circle at 35% -30%, color-mix(in srgb, var(--identity-captain-700) 45%, transparent), transparent 45%),
     linear-gradient(to right, var(--identity-captain-950), var(--identity-captain-900));
+}
+
+/* Botão do Captain no cabeçalho: no hover (e no foco e na página do chat) a faixa quadriculada azul aparece atrás do
+   ícone num ::before, com fade de entrada e saída (background-image não anima, a opacidade sim). A faixa é discreta e o
+   ícone ganha o destaque: fica no tom mais forte do Captain e cresce um pouco. As linhas da grade usam o fundo do
+   cabeçalho (--background) para o quadriculado aparecer. */
+.captain-icon-button {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.captain-icon-button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background-color: var(--identity-captain-50);
+  background-image:
+    linear-gradient(to right, var(--background) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--background) 1px, transparent 1px),
+    radial-gradient(circle at 85% 0%, color-mix(in srgb, var(--identity-captain-400) 22%, transparent), transparent 60%),
+    radial-gradient(circle at 15% 110%, color-mix(in srgb, var(--identity-captain-200) 30%, transparent), transparent 60%),
+    linear-gradient(to bottom right, var(--identity-captain-50), color-mix(in srgb, var(--identity-captain-100) 70%, var(--background)));
+  background-size: 0.3125rem 0.3125rem, 0.3125rem 0.3125rem, 100% 100%, 100% 100%, 100% 100%;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--identity-captain-500) 18%, transparent);
+  transition: opacity 0.3s ease;
+}
+:root.dark .captain-icon-button::before {
+  background-color: var(--identity-captain-950);
+  background-image:
+    linear-gradient(to right, var(--background) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--background) 1px, transparent 1px),
+    radial-gradient(circle at 85% 0%, color-mix(in srgb, var(--identity-captain-500) 22%, transparent), transparent 60%),
+    radial-gradient(circle at 15% 110%, color-mix(in srgb, var(--identity-captain-700) 25%, transparent), transparent 60%),
+    linear-gradient(to bottom right, var(--identity-captain-950), var(--identity-captain-900));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--identity-captain-400) 22%, transparent);
+}
+.captain-icon-button:is(:hover, :focus-visible, [aria-current='page'])::before { opacity: 1; }
+.captain-icon-button .captain-mark {
+  transition: color 0.3s ease, transform 0.3s ease, filter 0.3s ease;
+}
+.captain-icon-button:is(:hover, :focus-visible, [aria-current='page']) .captain-mark {
+  color: var(--captain-ink);
+  transform: scale(1.1);
+  filter: drop-shadow(0 1px 2px var(--captain-glow));
+}
+@media (prefers-reduced-motion: reduce) {
+  .captain-icon-button::before,
+  .captain-icon-button .captain-mark { transition: none; }
+  .captain-icon-button:is(:hover, :focus-visible, [aria-current='page']) .captain-mark { transform: none; }
 }
 
 /* O anel do Card é box-shadow do Tailwind (ring-1 ring-border): troca só a cor. A faixa fica atrás do conteúdo. */
@@ -112,11 +166,21 @@
   .captain-button { transition: none; }
 }
 
-/* Composer do chat: o foco desenha a moldura inteira (cantos arredondados, borda e brilho do Captain). Sem isto, as
-   regras globais de foco (global.css) poriam o contorno azul no campo de texto e tirariam a sombra da moldura. */
+/* Composer do chat: no foco a moldura só ganha uma sombra leve e neutra (sem borda nem anel azul), como no Claude. Sem
+   isto, as regras globais de foco (global.css) poriam o contorno azul no campo de texto.
+   A sombra entra e sai suavemente (300 ms, desacelerando), em vez da troca seca dos 150 ms padrão. */
+.captain-composer {
+  transition: border-color .3s cubic-bezier(.2, 0, 0, 1), box-shadow .3s cubic-bezier(.2, 0, 0, 1);
+}
 .captain-composer:focus-within {
-  border-color: color-mix(in srgb, var(--captain-accent) 60%, var(--border));
-  box-shadow: 0 0 0 3px var(--captain-glow);
+  border-color: color-mix(in srgb, var(--foreground) 16%, var(--border));
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--foreground) 6%, transparent), 0 6px 20px -4px color-mix(in srgb, var(--foreground) 12%, transparent);
+}
+:root.dark .captain-composer:focus-within {
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--identity-overlay) 30%, transparent), 0 6px 20px -4px color-mix(in srgb, var(--identity-overlay) 45%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .captain-composer { transition: none; }
 }
 .captain-composer textarea:focus-visible {
   outline: none;
@@ -157,4 +221,120 @@
 @media (prefers-reduced-motion: reduce) {
   .captain-caret > :is(p, h2, h3, h4):last-child::after,
   .captain-caret > :is(ul, ol):last-child > li:last-child > :last-child::after { animation: none; }
+}
+
+/* Marca do Amicus animada (AmicusAnimated, a saudação do chat), sem fundo. Ciclo de 6 s: os olhos olham para a faísca
+   (canto de cima, à direita), a faísca brilha e gira 90° (a estrela de quatro pontas volta igual), os olhos voltam e
+   piscam. transform-box: fill-box faz cada parte girar e piscar em torno do próprio centro. */
+.amicus-anim :is(.amicus-anim-spark, .amicus-anim-look, .amicus-anim-blink) {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation-duration: 6s;
+  animation-iteration-count: infinite;
+  animation-timing-function: ease-in-out;
+}
+.amicus-anim-look { animation-name: amicus-look; }
+.amicus-anim-blink { animation-name: amicus-blink; }
+.amicus-anim-spark { animation-name: amicus-spark; }
+@keyframes amicus-look {
+  0%, 10% { transform: translate(0, 0); }
+  18%, 40% { transform: translate(16px, -10px); }
+  48%, 100% { transform: translate(0, 0); }
+}
+@keyframes amicus-blink {
+  0%, 62%, 70%, 100% { transform: scaleY(1); }
+  66% { transform: scaleY(0.12); }
+}
+@keyframes amicus-spark {
+  0%, 18% { transform: scale(1) rotate(0deg); }
+  27% { transform: scale(1.35) rotate(45deg); }
+  36%, 100% { transform: scale(1) rotate(90deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .amicus-anim :is(.amicus-anim-spark, .amicus-anim-look, .amicus-anim-blink) { animation: none; }
+}
+
+/* Botão do Amicus no cabeçalho (CaptainCopilotButton): pílula com a marca e o nome, no fundo suave do Amicus. No hover,
+   no foco e na página do chat a borda e o texto ficam no tom forte e a marca se anima (o mesmo ciclo da saudação do
+   chat, que só roda aqui enquanto o ponteiro está em cima). */
+.amicus-header-button {
+  color: var(--captain-ink);
+  background-color: var(--captain-soft);
+  border: 1.5px solid var(--captain-line);
+  transition: border-color 0.3s ease, box-shadow 0.3s ease, background-color 0.3s ease;
+}
+.amicus-header-button .captain-mark { color: currentColor; }
+.amicus-header-button .amicus-anim :is(.amicus-anim-spark, .amicus-anim-look, .amicus-anim-blink) { animation-name: none; }
+.amicus-header-button:is(:hover, :focus-visible) .amicus-anim-look { animation-name: amicus-look; }
+.amicus-header-button:is(:hover, :focus-visible) .amicus-anim-blink { animation-name: amicus-blink; }
+.amicus-header-button:is(:hover, :focus-visible) .amicus-anim-spark { animation-name: amicus-spark; }
+.amicus-header-button:is(:hover, :focus-visible, [aria-current='page']) {
+  border-color: color-mix(in srgb, var(--identity-captain-500) 55%, var(--border));
+  box-shadow: 0 1px 6px var(--captain-glow);
+}
+.amicus-header-button:focus-visible { outline: 2px solid var(--identity-captain-500); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .amicus-header-button { transition: none; }
+  .amicus-header-button:is(:hover, :focus-visible) .amicus-anim :is(.amicus-anim-spark, .amicus-anim-look, .amicus-anim-blink) { animation: none; }
+}
+
+/* Amicus trabalhando (AmicusAnimated mode="working", o avatar da resposta que está chegando): os olhos leem de um lado
+   para o outro, um pouco abaixo (como quem lê o texto), e a faísca pulsa e gira 90° a cada batida, sem pausa. O ritmo
+   é mais rápido que o da saudação para mostrar atividade; para quem prefere menos movimento, fica parado como os outros. */
+.amicus-anim--working .amicus-anim-look { animation: amicus-read 1.6s ease-in-out infinite; }
+.amicus-anim--working .amicus-anim-blink { animation: amicus-blink-quick 3.2s ease-in-out infinite; }
+.amicus-anim--working .amicus-anim-spark { animation: amicus-work-spark 0.8s ease-in-out infinite; }
+@keyframes amicus-read {
+  0%, 100% { transform: translate(-18px, 10px); }
+  45%, 55% { transform: translate(22px, 10px); }
+}
+@keyframes amicus-blink-quick {
+  0%, 46%, 54%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(0.12); }
+}
+@keyframes amicus-work-spark {
+  0% { transform: scale(0.85) rotate(0deg); opacity: 0.75; }
+  50% { transform: scale(1.3) rotate(45deg); opacity: 1; }
+  100% { transform: scale(0.85) rotate(90deg); opacity: 0.75; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .amicus-anim--working :is(.amicus-anim-spark, .amicus-anim-look, .amicus-anim-blink) { animation: none; }
+}
+
+/* Bocejo do Amicus (AmicusAnimated mode="yawn", a saudação do chat parada por um tempo): uma vez só, 2,8 s. Os olhos se
+   fecham, a boca (escondida no resto do tempo) abre devagar e fecha, a faísca murcha e volta. */
+.amicus-anim .amicus-anim-mouth { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.amicus-anim--yawn :is(.amicus-anim-look, .amicus-anim-blink, .amicus-anim-spark, .amicus-anim-mouth) {
+  animation-duration: 2.8s;
+  animation-iteration-count: 1;
+  animation-timing-function: ease-in-out;
+  animation-fill-mode: both;
+}
+.amicus-anim--yawn .amicus-anim-look { animation-name: amicus-yawn-head; }
+.amicus-anim--yawn .amicus-anim-blink { animation-name: amicus-yawn-eyes; }
+.amicus-anim--yawn .amicus-anim-spark { animation-name: amicus-yawn-spark; }
+.amicus-anim--yawn .amicus-anim-mouth { animation-name: amicus-yawn-mouth; }
+@keyframes amicus-yawn-head {
+  0%, 100% { transform: translate(0, 0); }
+  30%, 65% { transform: translate(0, -14px); }
+}
+@keyframes amicus-yawn-eyes {
+  0%, 100% { transform: scaleY(1); }
+  18%, 70% { transform: scaleY(0.12); }
+  85% { transform: scaleY(1); }
+}
+@keyframes amicus-yawn-spark {
+  0%, 100% { transform: scale(1) rotate(0deg); opacity: 1; }
+  35%, 65% { transform: scale(0.7) rotate(-12deg); opacity: 0.6; }
+}
+@keyframes amicus-yawn-mouth {
+  0% { opacity: 0; transform: scale(0.3, 0); }
+  15% { opacity: 1; transform: scale(0.5, 0.3); }
+  40% { opacity: 1; transform: scale(0.95, 1); }
+  60% { opacity: 1; transform: scale(1, 1.1); }
+  82% { opacity: 1; transform: scale(0.6, 0.25); }
+  100% { opacity: 0; transform: scale(0.3, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .amicus-anim--yawn :is(.amicus-anim-look, .amicus-anim-blink, .amicus-anim-spark, .amicus-anim-mouth) { animation: none; }
 }

@@ -151,7 +151,7 @@ class EmailChannel implements SupportChannel
         $subject = $last?->subject ? (preg_match('/^\s*(re|res)\s*:/i', $last->subject) ? $last->subject : 'Re: '.$last->subject) : 'Atendimento Orvya';
         $html = '<div style="font-family:Inter,-apple-system,Segoe UI,Roboto,sans-serif;font-size:15px;line-height:24px;color:#2b2b2b">'
             .nl2br(e($text), false)
-            .'<p style="margin:24px 0 0;font-size:13px;line-height:20px;color:#747474">Equipe Orvya · <a href="https://orvya.net" style="color:#006ED5">orvya.net</a><br>Responda este e-mail para continuar o atendimento.</p></div>';
+            .'<p style="margin:24px 0 0;font-size:13px;line-height:20px;color:#747474">Equipe Orvya · <a href="https://orvya.net" style="color:#2781F6">orvya.net</a><br>Responda este e-mail para continuar o atendimento.</p></div>';
         $payload = array_filter([
             'to' => [$to],
             'displayName' => 'Suporte Orvya',

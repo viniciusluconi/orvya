@@ -44,7 +44,7 @@ export function DocumentsTab({ assistant }: { assistant: AssistantSummary }) {
     }
   };
   const remove = async (d: CaptainDocumentRow) => {
-    if (!(await confirm({ title: 'Excluir o documento?', message: `O Captain deixa de consultar “${d.title}”.`, confirmLabel: 'Excluir', danger: true }))) return;
+    if (!(await confirm({ title: 'Excluir o documento?', message: `O Amicus deixa de consultar “${d.title}”.`, confirmLabel: 'Excluir', danger: true }))) return;
     try {
       qc.setQueryData(key, await api.del<{ documents: CaptainDocumentRow[] }>(`/superadmin/captain/assistants/${assistant.id}/documents/${d.id}`));
     } catch (e) {
@@ -55,7 +55,7 @@ export function DocumentsTab({ assistant }: { assistant: AssistantSummary }) {
   return (
     <>
       <div className="mb-3 flex items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">Fontes que o Captain consulta antes de responder. Páginas são lidas pelo servidor; o texto colado vale como está.</p>
+        <p className="text-sm text-muted-foreground">Fontes que o Amicus consulta antes de responder. Páginas são lidas pelo servidor; o texto colado vale como está.</p>
         {canWrite && <Button className="captain-button" icon={<Icon name="plus" />} onClick={() => setOpen(true)}>Novo documento</Button>}
       </div>
       {docs.isLoading && <Skeleton height={44} count={3} />}
@@ -172,7 +172,7 @@ export function FaqsTab({ assistant }: { assistant: AssistantSummary }) {
             </li>
           ))}
         </ul>
-      ) : <EmptyState title={status === 'pending' ? 'Nenhum FAQ pendente' : 'Nenhum FAQ'} description={status === 'pending' ? 'Ligue “Aprender com as conversas” no assistente para o Captain sugerir FAQs.' : undefined} />)}
+      ) : <EmptyState title={status === 'pending' ? 'Nenhum FAQ pendente' : 'Nenhum FAQ'} description={status === 'pending' ? 'Ligue “Aprender com as conversas” no assistente para o Amicus sugerir FAQs.' : undefined} />)}
       <Modal open={!!editing} onClose={() => setEditing(null)} title={editing?.id ? 'Editar FAQ' : 'Novo FAQ'} footer={<><Button variant="cancel" onClick={() => setEditing(null)}>Cancelar</Button><Button className="captain-button" onClick={() => void save()} disabled={!editing?.question?.trim() || !editing?.answer?.trim()}>Salvar</Button></>}>
         <FormStack>
           <Field label="Pergunta" htmlFor="faq-q" required><TextInput id="faq-q" maxLength={500} value={editing?.question ?? ''} onChange={(e) => setEditing((s) => ({ ...s, question: e.target.value }))} /></Field>

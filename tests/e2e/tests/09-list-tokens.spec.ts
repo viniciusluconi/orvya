@@ -51,7 +51,8 @@ for (const width of [390, 1366]) {
           : [];
         return route.fulfill({ json });
       });
-      for (const route of ['/app/calculos', '/app/documents', '/app/contacts', '/app/financial/honoraries']) {
+      // Contatos usa a lista em cartões (padrão do Chatwoot), fora do contrato das tabelas.
+      for (const route of ['/app/calculos', '/app/documents', '/app/financial/honoraries']) {
         await page.goto(route);
         await expect(page.locator('tbody tr td').first()).toBeVisible();
         await page.evaluate(value => document.documentElement.classList.toggle('dark', value), dark);

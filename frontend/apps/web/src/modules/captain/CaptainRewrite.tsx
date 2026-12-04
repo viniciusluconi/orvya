@@ -48,7 +48,7 @@ export function CaptainRewriteButton({ value, onApply, format = 'text', disabled
   if (!feature.visible) return null;
   const plain = format === 'html' ? htmlToText(value) : value.trim();
   const run = async (op: RewriteOperation) => {
-    if (!plain) return toast.error('Escreva o texto antes de usar o Captain.');
+    if (!plain) return toast.error('Escreva o texto antes de usar o Amicus.');
     setBusy(true);
     try {
       const r = await api.post<{ text: string }>('/captain/tasks/rewrite', { operation: op, text: plain });
@@ -59,15 +59,15 @@ export function CaptainRewriteButton({ value, onApply, format = 'text', disabled
       setBusy(false);
     }
   };
-  const label = OPERATIONS.find((o) => o.key === preview?.op)?.label ?? 'Captain';
+  const label = OPERATIONS.find((o) => o.key === preview?.op)?.label ?? 'Amicus';
   return (
     <>
       <Dropdown
         align="end"
         items={OPERATIONS.map((o) => ({ label: o.label, onClick: () => void run(o.key), disabled: !feature.usable }))}
         trigger={(props) => (
-          <Button {...props} type="button" variant="ghost" size="sm" className="captain-link" loading={busy} disabled={disabled || busy} title={feature.usable ? 'Reescrever com o Captain' : (feature.reason ?? undefined)}>
-            <CaptainMark size={14} /> <span className="captain-text">Captain</span>
+          <Button {...props} type="button" variant="ghost" size="sm" className="captain-link" loading={busy} disabled={disabled || busy} title={feature.usable ? 'Reescrever com o Amicus' : (feature.reason ?? undefined)}>
+            <CaptainMark size={14} /> <span className="captain-text">Amicus</span>
           </Button>
         )}
       />
@@ -90,8 +90,8 @@ export function CaptainRewriteButton({ value, onApply, format = 'text', disabled
           </>
         }
       >
-        <Textarea aria-label="Texto sugerido pelo Captain" rows={10} value={preview?.text ?? ''} onChange={(e) => setPreview((p) => (p ? { ...p, text: e.target.value } : p))} />
-        <p className="mt-2 text-xs text-muted-foreground">Gerado pelo Captain. Confira e ajuste antes de usar.</p>
+        <Textarea aria-label="Texto sugerido pelo Amicus" rows={10} value={preview?.text ?? ''} onChange={(e) => setPreview((p) => (p ? { ...p, text: e.target.value } : p))} />
+        <p className="mt-2 text-xs text-muted-foreground">Gerado pelo Amicus. Confira e ajuste antes de usar.</p>
       </Modal>
     </>
   );

@@ -89,11 +89,11 @@ class CaptainTools
 
                 return $q === '' ? ['Provide a query.', true] : [$this->knowledge->lookupText($a->id, $q), false];
             case CaptainPrompt::TOOL_HANDOFF:
-                $effects['handoff'] = $text('reason', 200) ?: 'Captain passou a conversa para a equipe';
+                $effects['handoff'] = $text('reason', 200) ?: 'Amicus passou a conversa para a equipe';
 
                 return ['Conversation handed off to a human agent.', false];
             case CaptainPrompt::TOOL_RESOLVE:
-                $effects['resolve'] = $text('reason', 200) ?: 'Resolvida pelo Captain';
+                $effects['resolve'] = $text('reason', 200) ?: 'Resolvida pelo Amicus';
 
                 return ['Conversation will be marked as resolved.', false];
             case CaptainPrompt::TOOL_NOTE:
@@ -102,7 +102,7 @@ class CaptainTools
                     return ['Provide the note text.', true];
                 }
                 if ($c) {
-                    SupportNote::admin()->create(['conversationId' => $c->id, 'authorId' => null, 'body' => '[Captain] '.$note, 'mentions' => null]);
+                    SupportNote::admin()->create(['conversationId' => $c->id, 'authorId' => null, 'body' => '[Amicus] '.$note, 'mentions' => null]);
                 }
                 $effects['notes'] = ($effects['notes'] ?? 0) + 1;
 

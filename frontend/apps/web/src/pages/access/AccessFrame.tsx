@@ -4,12 +4,11 @@ import { Link } from 'react-router-dom';
 import { Button, Logo, Spinner } from '@orvya/ui';
 import { Check, ChevronRight } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
-import { siteUrl } from '@/lib/siteLinks';
 import './access.css';
 
 /**
- * Página de acesso: fundo cinza claro, a coluna central com o cartão e, abaixo dele, a frase de apoio (`aside`) e o
- * rodapé com os direitos e os atalhos de ajuda. `brand` mostra a marca acima do cartão (nas telas de etapas); no login
+ * Página de acesso: fundo branco com a grade azul no topo, a coluna central com o cartão e, abaixo dele, a frase de
+ * apoio (`aside`). Sem rodapé, como na tela de referência. `brand` mostra a marca acima do cartão (nas telas de etapas); no login
  * ela fica dentro do cartão.
  */
 export function AccessPage({ children, aside, size = 'base', brand }: {
@@ -28,7 +27,6 @@ export function AccessPage({ children, aside, size = 'base', brand }: {
           {aside && <p className="access-aside">{aside}</p>}
         </div>
       </main>
-      <AccessFooter />
     </div>
   );
 }
@@ -40,16 +38,6 @@ export function AccessBrand({ to }: { to: 'login' | 'app' | 'static' }) {
     <div className="access-brand">
       {to === 'static' ? <span>{logo}</span> : <Link to={to === 'login' ? '/login' : '/app/workspace'} aria-label={to === 'login' ? 'Orvya, ir para o login' : 'Orvya, ir para a Área de trabalho'}>{logo}</Link>}
     </div>
-  );
-}
-
-export function AccessFooter() {
-  return (
-    <footer className="access-footer">
-      <span>© {new Date().getFullYear()} Orvya</span>
-      <a href={siteUrl('/ajuda')} target="_blank" rel="noreferrer">Central de ajuda</a>
-      <a href={siteUrl()} target="_blank" rel="noreferrer">orvya.net</a>
-    </footer>
   );
 }
 

@@ -58,7 +58,7 @@ function Reminder({ spot, leaving, onFront, onDismiss }: { spot?: DeckSpot; leav
           type="button"
           data-slot="welcome-oab-compact"
           onClick={open}
-          className="relative mx-auto mt-2 mb-1 hidden h-9 w-12 shrink-0 items-center justify-center rounded-sm border bg-card text-primary-text shadow-sm hover:bg-accent group-data-[collapsible=icon]:flex"
+          className="relative mx-auto mt-2 mb-1 hidden size-8 shrink-0 items-center justify-center rounded-sm border bg-card text-primary-text shadow-sm hover:bg-accent group-data-[collapsible=icon]:flex"
         >
           <Icon name="id-card" size="lg" />
           <span className="sr-only">Cadastre sua OAB</span>

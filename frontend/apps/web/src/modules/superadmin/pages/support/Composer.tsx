@@ -13,7 +13,7 @@ import type { MediaRule, MediaType, QuickReply } from './types';
  * conversa (`attach`); antes de sair, a prévia com a legenda. Escrever avisa "digitando…" no máximo a cada 20 s. O "+"
  * mostra só o que o canal aceita (arquivos, modelos e respostas rápidas).
  */
-export interface ComposerHandle { attach: (file: File) => void; focus: () => void; /** Põe o texto na caixa (sugestão do Captain). */ fill: (text: string) => void }
+export interface ComposerHandle { attach: (file: File) => void; focus: () => void; /** Põe o texto na caixa (sugestão do Amicus). */ fill: (text: string) => void }
 
 interface ComposerProps {
   conversationId: string;
@@ -30,7 +30,7 @@ interface ComposerProps {
   onTemplate: () => void;
   onReplies: () => void;
   onTyping: () => void;
-  /** Mostra o Captain (sugerir resposta e reescrever) na caixa. */
+  /** Mostra o Amicus (sugerir resposta e reescrever) na caixa. */
   captain?: boolean;
 }
 

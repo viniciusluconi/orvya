@@ -28,10 +28,10 @@ use Throwable;
  *
  * - Uma sessão do agente gerenciado por conversa, com o teto de gasto das configurações. A primeira mensagem da
  *   sessão leva o contexto (hora, contato, atributos e as últimas mensagens) como `system.message`.
- * - As respostas saem pelo canal da conversa com o autor AI ("Captain" na tela e no widget).
+ * - As respostas saem pelo canal da conversa com o autor AI ("Amicus" na tela e no widget).
  * - `handoff` passa para a equipe (com o aviso de sempre); `resolve_conversation` encerra.
  * - Sem chave, acima do teto do mês, com a sessão no teto, com erro ou sem resposta, a conversa vai para a equipe
- *   como antes do Captain.
+ *   como antes do Amicus.
  */
 class CaptainReplyService
 {
@@ -50,7 +50,7 @@ class CaptainReplyService
         private JobsService $jobs,
     ) {}
 
-    /** Assistente da caixa da conversa (null: a caixa não usa o Captain). */
+    /** Assistente da caixa da conversa (null: a caixa não usa o Amicus). */
     public static function assistantFor(SupportConversation $c): ?CaptainAssistant
     {
         if (! $c->inboxId) {
@@ -73,11 +73,11 @@ class CaptainReplyService
         try {
             $this->jobs->enqueue(self::JOB_FAQS, ['conversationId' => $c->id], ['jobId' => 'captain-faqs-'.$c->id.'-'.($c->closedAt?->timestamp ?? time()), 'delay' => 300_000, 'attempts' => 2, 'removeOnComplete' => ['age' => 3600], 'removeOnFail' => ['age' => 86400]]);
         } catch (Throwable $e) {
-            Log::warning('Captain: FAQs da conversa não enfileirados: '.$e->getMessage());
+            Log::warning('Amicus: FAQs da conversa não enfileirados: '.$e->getMessage());
         }
     }
 
-    /** O Captain assume a mensagem (chamado pelo Atendimento antes de mandar para a equipe). */
+    /** O Amicus assume a mensagem (chamado pelo Atendimento antes de mandar para a equipe). */
     public function take(SupportConversation $c, SupportMessage $m): bool
     {
         if (! $this->settings->configured() || ! self::assistantFor($c)) {
@@ -94,7 +94,7 @@ class CaptainReplyService
                 'removeOnFail' => ['age' => 86400],
             ]);
         } catch (Throwable $e) {
-            Log::warning('Captain: resposta não enfileirada: '.$e->getMessage());
+            Log::warning('Amicus: resposta não enfileirada: '.$e->getMessage());
 
             return false;
         }
@@ -131,16 +131,16 @@ class CaptainReplyService
 
     public function reply(SupportConversation $c, SupportMessage $m): string
     {
-        // A equipe assumiu (ou a pessoa pediu a equipe) enquanto a mensagem esperava: nada do Captain.
+        // A equipe assumiu (ou a pessoa pediu a equipe) enquanto a mensagem esperava: nada do Amicus.
         if ($c->mode !== 'AI') {
             return 'SKIPPED';
         }
         $a = self::assistantFor($c);
         if (! $a || ! $this->settings->configured()) {
-            return $this->fallback($c, $m, 'Captain desligado');
+            return $this->fallback($c, $m, 'Amicus desligado');
         }
         if (CaptainAssistantsService::monthCostCents() >= $this->settings->monthlyLimitCents()) {
-            return $this->fallback($c, $m, 'Teto do mês do Captain atingido');
+            return $this->fallback($c, $m, 'Teto do mês do Amicus atingido');
         }
         $channel = $this->conversations->channel($c);
         if (! $channel->ready() || $channel->replyBlocked($c)) {
@@ -164,10 +164,10 @@ class CaptainReplyService
                 return $this->tools->execute($a, $c, $name, $input, $effects);
             });
         } catch (Throwable $e) {
-            Log::warning('Captain: falha na resposta', ['conversation' => $c->id, 'error' => $e->getMessage()]);
+            Log::warning('Amicus: falha na resposta', ['conversation' => $c->id, 'error' => $e->getMessage()]);
             $session?->update(['lastError' => mb_substr($e->getMessage(), 0, 500)]);
 
-            return $this->fallback($c, $m, 'Falha no Captain');
+            return $this->fallback($c, $m, 'Falha no Amicus');
         }
 
         $c->refresh();
@@ -178,7 +178,7 @@ class CaptainReplyService
             'outputTokens' => $session->outputTokens + $result['outputTokens'],
             'lastError' => $result['error'],
         ]);
-        // A equipe assumiu durante a resposta: o texto do Captain não sai.
+        // A equipe assumiu durante a resposta: o texto do Amicus não sai.
         if ($c->mode !== 'AI') {
             return 'SKIPPED';
         }
@@ -193,7 +193,7 @@ class CaptainReplyService
                 $channel->sendText($c, $channel->format($cfg['handoffMessage']), ['author' => 'AI', 'senderId' => null, 'action' => 'captain_handoff']);
                 $sent++;
             }
-            $switched = $this->conversations->handoff($c, 'Captain: '.$effects['handoff']);
+            $switched = $this->conversations->handoff($c, 'Amicus: '.$effects['handoff']);
             $this->notifier->notify($c->refresh(), $m, $switched, 'handoff');
             $session->update(['replies' => $session->replies + $sent, 'handoffs' => $session->handoffs + 1]);
             app(SupportAnsweringService::class)->queuePush($c, $m);
@@ -205,7 +205,7 @@ class CaptainReplyService
                 $channel->sendText($c, $channel->format($cfg['resolutionMessage']), ['author' => 'AI', 'senderId' => null, 'action' => 'captain_resolve']);
                 $sent++;
             }
-            $this->conversations->close($c, 'Captain: '.$effects['resolve']);
+            $this->conversations->close($c, 'Amicus: '.$effects['resolve']);
             $session->update(['replies' => $session->replies + $sent]);
 
             return 'CAPTAIN_RESOLVED';
@@ -214,9 +214,9 @@ class CaptainReplyService
         if ($sent === 0) {
             $why = match ($result['stop']) {
                 'budget_reached' => 'Teto de gasto da conversa atingido',
-                'timeout' => 'O Captain demorou demais',
-                'refusal' => 'O Captain recusou a resposta',
-                default => $result['error'] ? 'Erro do Captain' : 'O Captain não respondeu',
+                'timeout' => 'O Amicus demorou demais',
+                'refusal' => 'O Amicus recusou a resposta',
+                default => $result['error'] ? 'Erro do Amicus' : 'O Amicus não respondeu',
             };
             $session->update(['handoffs' => $session->handoffs + 1]);
 
@@ -300,7 +300,7 @@ class CaptainReplyService
     public function playground(CaptainAssistant $a, string $userId, string $text, bool $reset = false): array
     {
         if (! $this->settings->configured()) {
-            throw Errors::rule('CAPTAIN_NOT_CONFIGURED', 'Salve a chave da API da Anthropic em Captain › Configurações.');
+            throw Errors::rule('CAPTAIN_NOT_CONFIGURED', 'Salve a chave da API da Anthropic em Amicus › Configurações.');
         }
         if (! $a->syncedAt || ! $a->anthropicAgentId) {
             $a = $this->assistants->sync($a);
@@ -335,7 +335,7 @@ class CaptainReplyService
             'lastError' => $result['error'],
         ]);
         if ($result['error'] && ! $result['messages']) {
-            throw Errors::upstream('O Captain não respondeu: '.$result['error']);
+            throw Errors::upstream('O Amicus não respondeu: '.$result['error']);
         }
 
         return ['messages' => $result['messages'], 'tools' => $result['tools'], 'effects' => $effects, 'costCents' => $result['costCents']];

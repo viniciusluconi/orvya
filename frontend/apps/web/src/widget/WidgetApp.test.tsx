@@ -122,10 +122,10 @@ describe('widget das caixas de website', () => {
     expect(await screen.findByText('Este chat não está disponível.')).toBeTruthy();
   });
 
-  it('mostra o aviso do Captain quando a caixa tem um assistente', async () => {
+  it('mostra o aviso do Amicus quando a caixa tem um assistente', async () => {
     mockApi({ 'POST config': () => ({ inbox: { ...INBOX, captain: true }, visitor: null, conversation: null }) });
     render(<WidgetApp websiteToken="site123" initialToken={null} />);
-    expect(await screen.findByText(/geradas pelo Captain/)).toBeTruthy();
+    expect(await screen.findByText(/geradas pelo Amicus/)).toBeTruthy();
   });
 });
 

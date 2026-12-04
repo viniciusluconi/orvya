@@ -12,6 +12,7 @@ use App\Core\Database\Model;
  * @property string $tenantId
  * @property string $provider
  * @property string|null $model
+ * @property string|null $effort
  * @property mixed $features
  * @property string $members
  * @property int|null $monthlyActionLimit

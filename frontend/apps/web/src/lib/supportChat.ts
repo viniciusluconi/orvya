@@ -1,8 +1,9 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
 // Chat do suporte dentro do app dos escritórios (Fase 2 das caixas de website): com `supportChat` no /auth/me, o app
-// carrega o SDK do widget (/widget/sdk.js, o mesmo dos sites), sem o botão flutuante, e identifica o usuário com o HMAC
-// calculado pelo servidor. "Conversar com o suporte" (menu do perfil e página Suporte) abre a janela.
+// carrega o SDK do widget (/widget/sdk.js, o mesmo dos sites), com o botão flutuante da caixa (pedido do responsável em
+// 04/12/2026; antes ficava escondido), e identifica o usuário com o HMAC calculado pelo servidor. "Conversar com o
+// suporte" (menu do perfil e página Suporte) também abre a janela.
 
 export interface SupportChat {
   websiteToken: string;
@@ -65,7 +66,7 @@ export function useSupportChat(chat: SupportChat | null | undefined, user: { nam
       return;
     }
     let cancelled = false;
-    window.orvyaSettings = { ...(window.orvyaSettings ?? {}), hideMessageBubble: true, locale: 'pt-BR' };
+    window.orvyaSettings = { ...(window.orvyaSettings ?? {}), hideMessageBubble: false, locale: 'pt-BR' };
     void loadSdk().then(() => {
       if (cancelled || !window.orvyaSDK) return;
       if (active && active !== key) window.$orvya?.reset();

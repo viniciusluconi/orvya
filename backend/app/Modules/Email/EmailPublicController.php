@@ -86,7 +86,7 @@ class EmailPublicController extends Controller
         $t = e($title);
         $html = <<<HTML
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>{$t} · Orvya</title>
-<style>body{margin:0;background:#f5f5f5;font-family:Inter,-apple-system,Segoe UI,Roboto,sans-serif;color:#2b2b2b}main{max-width:460px;margin:12vh auto;padding:32px;background:#fff;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}h1{font-size:22px;font-weight:600;margin:0 0 16px}p{font-size:15px;line-height:24px;margin:0 0 16px}.muted{color:#747474;font-size:13px;line-height:20px}a{color:#006ED5}button{background:#006ED5;color:#fff;border:0;border-radius:8px;padding:12px 20px;font:500 14px Inter,sans-serif;cursor:pointer;margin:0 0 16px}button:hover{background:#005bb0}.brand{font-weight:600;color:#006ED5;margin:0 0 24px;font-size:18px}</style></head>
+<style>body{margin:0;background:#f5f5f5;font-family:Inter,-apple-system,Segoe UI,Roboto,sans-serif;color:#2b2b2b}main{max-width:460px;margin:12vh auto;padding:32px;background:#fff;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}h1{font-size:22px;font-weight:600;margin:0 0 16px}p{font-size:15px;line-height:24px;margin:0 0 16px}.muted{color:#747474;font-size:13px;line-height:20px}a{color:#2781F6}button{background:#2781F6;color:#fff;border:0;border-radius:8px;padding:12px 20px;font:500 14px Inter,sans-serif;cursor:pointer;margin:0 0 16px}button:hover{background:#206ACA}.brand{font-weight:600;color:#2781F6;margin:0 0 24px;font-size:18px}</style></head>
 <body><main><p class="brand">Orvya</p><h1>{$t}</h1>{$body}</main></body></html>
 HTML;
 

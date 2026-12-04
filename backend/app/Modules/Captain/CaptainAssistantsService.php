@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Assistentes do Captain (Super Admin › Captain): cadastro, base de conhecimento (documentos e FAQs), cenários,
+ * Assistentes do Amicus (Super Admin › Amicus): cadastro, base de conhecimento (documentos e FAQs), cenários,
  * ferramentas HTTP, servidores MCP, a sincronização com o agente gerenciado e o uso do mês.
  *
  * Cada alteração marca o assistente para sincronizar (`syncedAt` vazio) e enfileira `captain.sync`; a resposta a uma
@@ -168,7 +168,7 @@ class CaptainAssistantsService
                 $this->engine->archiveVault($v);
             }
         } catch (Throwable $e) {
-            Log::warning('Captain: agente ou cofre não arquivado: '.$e->getMessage());
+            Log::warning('Amicus: agente ou cofre não arquivado: '.$e->getMessage());
         }
     }
 
@@ -208,7 +208,7 @@ class CaptainAssistantsService
         try {
             $this->jobs->enqueue(self::JOB_SYNC, ['assistantId' => $a->id], ['jobId' => 'captain-sync-'.$a->id.'-'.intdiv(time(), 5), 'delay' => 3000, 'attempts' => 3, 'backoff' => ['type' => 'exponential', 'delay' => 10_000], 'removeOnComplete' => ['age' => 3600], 'removeOnFail' => ['age' => 86400]]);
         } catch (Throwable $e) {
-            Log::warning('Captain: sincronização não enfileirada: '.$e->getMessage());
+            Log::warning('Amicus: sincronização não enfileirada: '.$e->getMessage());
         }
     }
 
@@ -238,8 +238,8 @@ class CaptainAssistantsService
             }
             $scenarios = CaptainScenario::admin()->where('assistantId', $a->id)->orderBy('title')->get();
             $agent = $this->engine->syncAgent([
-                'name' => 'Captain · '.$a->name,
-                'description' => mb_substr($a->description ?: 'Assistente Captain do Orvya', 0, 500),
+                'name' => 'Amicus · '.$a->name,
+                'description' => mb_substr($a->description ?: 'Assistente Amicus do Orvya', 0, 500),
                 'model' => $a->model,
                 'system' => CaptainPrompt::system($a, $scenarios),
                 'tools' => $this->tools->definitions($a),
@@ -494,7 +494,7 @@ class CaptainAssistantsService
             try {
                 $this->engine->archiveVault($s->anthropicVaultId);
             } catch (Throwable $e) {
-                Log::warning('Captain: cofre não arquivado: '.$e->getMessage());
+                Log::warning('Amicus: cofre não arquivado: '.$e->getMessage());
             }
         }
         $this->queueSync($a);

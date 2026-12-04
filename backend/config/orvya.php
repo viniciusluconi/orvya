@@ -141,17 +141,28 @@ return [
     'operations_require_ip_allowlist' => $flag('OPERATIONS_REQUIRE_IP_ALLOWLIST', $production),
     // Captain (IA do Orvya): chave da API da Anthropic da plataforma quando não foi salva em Super Admin › Captain ›
     // Configurações. "Entrar com o ChatGPT" dos escritórios (Configurações › Captain): o OAuth com PKCE da conta do
-    // ChatGPT. Sem CAPTAIN_CHATGPT_CLIENT_ID, o fluxo usa o provedor simulado quando CAPTAIN_CHATGPT_SIMULATED=true.
-    // O padrão é ligado fora de produção e desligado em produção; lá, a opção só funciona com a variável explícita.
-    // O client ID real sempre vence o simulado.
+    // ChatGPT, com o client ID aprovado pela OpenAI (CAPTAIN_CHATGPT_CLIENT_ID); sem ele, só o login do Codex.
     'captain' => [
         'anthropic_key' => env('ANTHROPIC_API_KEY') ?: null,
+        // Token do Claude Code (`claude setup-token`, sk-ant-oat…) no lugar da chave de API do Claude, com uso aprovado
+        // pela Anthropic para o Orvya. CAPTAIN_CLAUDE_CODE_TOKEN=false esconde a opção e recusa tokens novos.
+        'claude_code_token' => $flag('CAPTAIN_CLAUDE_CODE_TOKEN', true),
+        // ChatGPT pelo login do Codex CLI (`codex login`, o arquivo ~/.codex/auth.json colado na tela), com uso aprovado
+        // pela OpenAI para o Orvya. CAPTAIN_CHATGPT_CODEX=false esconde a opção. A renovação do token usa o client ID
+        // do Codex em CAPTAIN_CODEX_CLIENT_ID; sem ele, quando o token vence, é preciso colar o auth.json de novo.
+        'chatgpt_codex' => $flag('CAPTAIN_CHATGPT_CODEX', true),
+        'codex_client_id' => env('CAPTAIN_CODEX_CLIENT_ID') ?: null,
+        // Serviço ai-login: roda `claude setup-token` e `codex login --device-auth` isolados, para o login ser feito
+        // pelo popup do Orvya. Sem o segredo, os botões voltam ao passo a passo de colar o token/auth.json.
+        'ai_login_url' => env('CAPTAIN_AI_LOGIN_URL') ?: 'http://ai-login:3400',
+        'ai_login_secret' => env('CAPTAIN_AI_LOGIN_SECRET') ?: null,
         'chatgpt_client_id' => env('CAPTAIN_CHATGPT_CLIENT_ID') ?: null,
-        'chatgpt_simulated' => $flag('CAPTAIN_CHATGPT_SIMULATED', ! $production),
         'chatgpt_authorize_url' => env('CAPTAIN_CHATGPT_AUTHORIZE_URL') ?: 'https://auth.openai.com/oauth/authorize',
         'chatgpt_token_url' => env('CAPTAIN_CHATGPT_TOKEN_URL') ?: 'https://auth.openai.com/oauth/token',
         'chatgpt_api_url' => env('CAPTAIN_CHATGPT_API_URL') ?: 'https://chatgpt.com/backend-api/codex/responses',
         'chatgpt_model' => env('CAPTAIN_CHATGPT_MODEL') ?: 'gpt-5.1',
+        // Modelos do ChatGPT que o escritório pode escolher (o primeiro é o padrão quando não há CAPTAIN_CHATGPT_MODEL).
+        'chatgpt_models' => array_values(array_filter(array_map('trim', explode(',', (string) (env('CAPTAIN_CHATGPT_MODELS') ?: 'gpt-5.1,gpt-5.1-codex,gpt-5.1-codex-mini'))))),
         'chatgpt_scopes' => env('CAPTAIN_CHATGPT_SCOPES') ?: 'openid profile email offline_access',
     ],
 ];

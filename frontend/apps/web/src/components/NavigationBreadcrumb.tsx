@@ -65,7 +65,7 @@ export function NavigationBreadcrumb() {
 
   const parts = pathname.replace(/^\/app\/?/, '').split('/').filter(Boolean);
   const section = parts[0];
-  // O chat do Captain ocupa a tela inteira, com o próprio cabeçalho (título da conversa).
+  // O chat do Amicus ocupa a tela inteira, com o próprio cabeçalho (título da conversa).
   if (!section || pathname === '/app/workspace' || section === 'captain') return null;
   const currentTitle = heading?.path === pathname ? heading.title : '';
   const sectionTitle = SECTIONS[section] ?? (section === 'lawsuit-search' ? 'Consultas judiciais' : currentTitle || 'Página');

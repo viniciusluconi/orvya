@@ -20,7 +20,7 @@ export function CaptainInboxCard({ inboxId, assistantId, onSaved }: { inboxId: s
       void qc.invalidateQueries({ queryKey: ['sa', 'captain'] });
       void qc.invalidateQueries({ queryKey: ['sa', 'support', 'inboxes'] });
       onSaved();
-      toast.success(value ? 'O Captain passa a responder nesta caixa.' : 'Captain desligado nesta caixa.');
+      toast.success(value ? 'O Amicus passa a responder nesta caixa.' : 'Amicus desligado nesta caixa.');
     } catch (e) {
       toast.error(errorMessage(e));
     }
@@ -28,9 +28,9 @@ export function CaptainInboxCard({ inboxId, assistantId, onSaved }: { inboxId: s
   if (list.isLoading) return <Skeleton height={120} />;
   const assistants = list.data?.assistants ?? [];
   return (
-    <Card className="captain-card" title={<span className="inline-flex items-center gap-2"><CaptainMark size={18} /> <span className="captain-text">Captain</span></span>}>
-      <p className="mb-3 text-sm text-muted-foreground">Com um assistente, as mensagens novas desta caixa passam primeiro pelo Captain. Quando a pessoa pede a equipe ou o Captain não consegue ajudar, a conversa vai para “Aguardando a equipe”.</p>
-      {list.data && !list.data.configured && <p className="mb-3 text-sm text-warning">O motor do Captain ainda não tem chave: <Link className="underline" to={captainPath('engine')}>configurar</Link>.</p>}
+    <Card className="captain-card" title={<span className="inline-flex items-center gap-2"><CaptainMark size={18} /> <span className="captain-text">Amicus</span></span>}>
+      <p className="mb-3 text-sm text-muted-foreground">Com um assistente, as mensagens novas desta caixa passam primeiro pelo Amicus. Quando a pessoa pede a equipe ou o Amicus não consegue ajudar, a conversa vai para “Aguardando a equipe”.</p>
+      {list.data && !list.data.configured && <p className="mb-3 text-sm text-warning">O motor do Amicus ainda não tem chave: <Link className="underline" to={captainPath('engine')}>configurar</Link>.</p>}
       {assistants.length ? (
         <div className="flex flex-wrap items-end gap-3">
           <Field label="Assistente" htmlFor="inbox-captain" className="min-w-64">

@@ -1,28 +1,31 @@
-import { forwardRef, useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { Dropdown, Icon, IconButton, Tooltip } from '@orvya/ui';
+import { forwardRef, useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { Dropdown, Icon, IconButton, Tooltip, useToast } from '@orvya/ui';
 import type { IconName } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
+import { APP_NAV_ICONS } from '@/layouts/navIcons';
 import { errorMessage } from '@/lib/api';
 import { PROVIDER_LABEL, type CaptainProvider } from '../api';
 import { ProviderLogo } from '../ProviderLogo';
 import { MENTION_META, searchMentions, type ChatMention, type ChatSkill, type MentionType } from './api';
+import { ATTACHMENT_ACCEPT, MAX_ATTACHMENTS, addAttachments, attachmentIcon, formatSize, releaseAttachment, type ComposerAttachment } from './attachments';
 
 /** Ícone de cada habilidade do / (o servidor manda o id; o desenho é do app). */
 export const SKILL_ICON: Record<string, IconName> = {
-  resumo: 'briefcase',
-  agenda: 'calendar-alt',
-  publicacoes: 'newspaper',
+  resumo: APP_NAV_ICONS.matters,
+  agenda: APP_NAV_ICONS.calendar,
+  publicacoes: APP_NAV_ICONS.publications,
   audiencia: 'gavel',
-  cliente: 'user',
+  cliente: APP_NAV_ICONS.contacts,
   explicar: 'comment-dot',
-  minuta: 'file-signature',
+  minuta: APP_NAV_ICONS.documents,
   email: 'envelope',
   revisar: 'pen-to-square',
-  prazo: 'calculator',
+  prazo: APP_NAV_ICONS.calculations,
   tarefas: 'tasks',
-  financeiro: 'dollar-sign',
+  financeiro: APP_NAV_ICONS.financial,
 };
-const MENTION_ICON: Record<MentionType, IconName> = { matter: 'briefcase', contact: 'user', activity: 'calendar-check', document: 'file-alt', publication: 'newspaper' };
+/** Os mesmos ícones dos módulos no menu do app (layouts/navIcons.ts). */
+const MENTION_ICON: Record<MentionType, IconName> = { matter: APP_NAV_ICONS.matters, contact: APP_NAV_ICONS.contacts, activity: APP_NAV_ICONS.calendar, document: APP_NAV_ICONS.documents, publication: APP_NAV_ICONS.publications };
 export const skillIcon = (id: string | null | undefined): IconName => (id && SKILL_ICON[id]) || 'sparkles';
 export const mentionIcon = (type: MentionType): IconName => MENTION_ICON[type] ?? 'file-alt';
 
@@ -42,6 +45,8 @@ export interface ComposerSubmit {
   content: string;
   mentions: ChatMention[];
   skill: ChatSkill | null;
+  /** Arquivos colados (Ctrl+V), arrastados ou escolhidos no "+". */
+  attachments: ComposerAttachment[];
 }
 
 export interface ComposerHandle {
@@ -61,7 +66,7 @@ export interface ComposerHandle {
 interface ComposerProps {
   skills: ChatSkill[];
   mentionTypes: MentionType[];
-  /** O Captain pode responder agora (conta pronta, permissão e teto do mês). */
+  /** O Amicus pode responder agora (conta pronta, permissão e teto do mês). */
   usable: boolean;
   unusableReason?: string | null;
   busy: boolean;
@@ -75,7 +80,7 @@ interface ComposerProps {
 }
 
 /**
- * Caixa de mensagem do chat do Captain: o texto cresce com o conteúdo; "@" cita um item do escritório (processo,
+ * Caixa de mensagem do chat do Amicus: o texto cresce com o conteúdo; "@" cita um item do escritório (processo,
  * contato, atividade, documento ou publicação, buscados no servidor com as permissões de quem pergunta) e "/" escolhe uma
  * habilidade (instruções prontas para uma tarefa do dia a dia). Os itens e a habilidade viram selos acima do texto e
  * seguem para o servidor como ids, conferidos lá. Enter envia, Shift+Enter quebra a linha; com a lista aberta, as setas
@@ -88,6 +93,10 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   const [text, setText] = useState('');
   const [mentions, setMentions] = useState<ChatMention[]>([]);
   const [skill, setSkill] = useState<ChatSkill | null>(null);
+  const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
+  const [dragging, setDragging] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const toast = useToast();
   const [picker, setPicker] = useState<Picker | null>(null);
   const [mentionType, setMentionType] = useState<MentionType | null>(null);
   const [active, setActive] = useState(0);
@@ -257,13 +266,47 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     setPicker(null);
   };
 
-  const canSend = usable && !busy && (!!text.trim() || !!skill);
+  const addFiles = (files: File[]) => {
+    if (!files.length || !usable) return;
+    const { list, error } = addAttachments(attachments, files);
+    setAttachments(list);
+    if (error) toast.error(error);
+    input.current?.focus({ preventScroll: true });
+  };
+  const removeAttachment = (a: ComposerAttachment) => {
+    releaseAttachment(a);
+    setAttachments((list) => list.filter((x) => x.id !== a.id));
+  };
+  // Colar (Ctrl+V): prints e arquivos copiados viram anexos. Texto colado junto (planilha, página) continua sendo texto.
+  const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    const files = Array.from(e.clipboardData?.files ?? []);
+    if (!files.length) return;
+    const pasted = e.clipboardData.getData('text/plain').trim();
+    if (pasted && !files.some((f) => f.name === pasted)) return;
+    e.preventDefault();
+    addFiles(files);
+  };
+  const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
+  const onDragOver = (e: DragEvent<HTMLDivElement>) => {
+    if (!hasFiles(e) || !usable) return;
+    e.preventDefault();
+    setDragging(true);
+  };
+  const onDrop = (e: DragEvent<HTMLDivElement>) => {
+    setDragging(false);
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    addFiles(Array.from(e.dataTransfer.files));
+  };
+
+  const canSend = usable && !busy && (!!text.trim() || !!skill || attachments.length > 0);
   const submit = () => {
     if (!canSend) return;
-    onSubmit({ content: text.trim(), mentions, skill });
+    onSubmit({ content: text.trim(), mentions, skill, attachments });
     setText('');
     setMentions([]);
     setSkill(null);
+    setAttachments([]);
     setPicker(null);
     setMentionType(null);
     dismissed.current = null;
@@ -287,6 +330,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       setText(value.content);
       setMentions(value.mentions);
       setSkill(value.skill);
+      setAttachments(value.attachments ?? []);
     },
     prefill: ({ text: value, skill: s, mention }) => {
       const base = value ?? text;
@@ -342,11 +386,11 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   };
 
   const placeholder = !usable
-    ? (unusableReason ?? 'O Captain não está disponível agora.')
+    ? (unusableReason ?? 'O Amicus não está disponível agora.')
     : skill
       ? skill.placeholder
       : hero
-        ? 'Pergunte ao Captain… use @ para citar um processo, contato ou documento e / para as habilidades'
+        ? 'Pergunte ao Amicus… use @ para citar um processo, contato ou documento e / para as habilidades'
         : 'Responda ou peça outra coisa… (@ cita, / habilidades)';
 
   let optionIndex = -1;
@@ -361,7 +405,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
         role="option"
         aria-selected={selected}
         tabIndex={-1}
-        className={cn('flex cursor-pointer items-center gap-3 rounded-md px-2.5 py-2 text-sm', selected ? 'bg-accent text-accent-foreground' : 'hover:bg-action-hover')}
+        className={cn('flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-xs', selected ? 'bg-accent text-accent-foreground' : 'hover:bg-action-hover')}
         // O foco fica no campo de texto: o clique escolhe sem tirá-lo de lá.
         onMouseDown={(e) => e.preventDefault()}
         onMouseMove={() => { if (!selected) setActive(n); }}
@@ -376,10 +420,19 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
 
   return (
     <div ref={root} className="relative">
+      <input
+        ref={fileInput}
+        type="file"
+        multiple
+        hidden
+        accept={ATTACHMENT_ACCEPT}
+        aria-label="Anexar imagem ou arquivo"
+        onChange={(e) => { addFiles(Array.from(e.target.files ?? [])); e.target.value = ''; }}
+      />
       {picker && (
         <div className="absolute inset-x-0 bottom-full z-30 mb-2 overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-lg">
           {picker.kind === 'mention' && (
-            <div className="flex items-center gap-1 overflow-x-auto border-b border-border px-2 py-1.5" role="group" aria-label="Tipo de item">
+            <div className="flex items-center gap-1 overflow-x-auto border-b border-border px-1.5 py-1" role="group" aria-label="Tipo de item">
               {typeTabs.map((type) => (
                 <button
                   key={type ?? 'all'}
@@ -387,7 +440,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                   aria-pressed={mentionType === type}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => { setMentionType(type); setActive(0); input.current?.focus({ preventScroll: true }); }}
-                  className={cn('flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs', mentionType === type ? 'captain-chip border font-medium' : 'border border-transparent text-muted-foreground hover:bg-action-hover')}
+                  className={cn('flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px]', mentionType === type ? 'captain-chip border font-medium' : 'border border-transparent text-muted-foreground hover:bg-action-hover')}
                 >
                   {type && <Icon name={mentionIcon(type)} size="xs" aria-hidden />}
                   {type ? MENTION_META[type].plural : 'Tudo'}
@@ -395,19 +448,19 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
               ))}
             </div>
           )}
-          <ul id={listId} role="listbox" aria-label={picker.kind === 'mention' ? 'Itens do Orvya' : 'Habilidades do Captain'} className="m-0 max-h-80 list-none overflow-y-auto p-1.5">
+          <ul id={listId} role="listbox" aria-label={picker.kind === 'mention' ? 'Itens do Orvya' : 'Habilidades do Amicus'} className="m-0 max-h-72 list-none overflow-y-auto p-1">
             {picker.kind === 'skill' && groups.map(([group, list]) => (
               <li key={group} role="presentation">
-                <p className="m-0 px-2.5 pt-2 pb-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{group}</p>
+                <p className="m-0 px-2 pt-1.5 pb-0.5 text-[10px] font-medium tracking-wide text-muted-foreground uppercase">{group}</p>
                 <ul role="group" aria-label={group} className="m-0 list-none p-0">
                   {list.map((s) => option(
                     <>
-                      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg captain-chip border"><Icon name={skillIcon(s.id)} size="sm" aria-hidden /></span>
+                      <span className="flex size-6 shrink-0 items-center justify-center rounded-md captain-chip border"><Icon name={skillIcon(s.id)} size="xs" aria-hidden /></span>
                       <span className="min-w-0 flex-1">
                         <span className="block font-medium">{s.label}</span>
-                        <span className="block truncate text-xs text-muted-foreground">{s.description}</span>
+                        <span className="block truncate text-[11px] leading-tight text-muted-foreground">{s.description}</span>
                       </span>
-                      {s.mention && <span className="shrink-0 text-xs text-muted-foreground">@{MENTION_META[s.mention].label.toLowerCase()}</span>}
+                      {s.mention && <span className="shrink-0 text-[11px] text-muted-foreground">@{MENTION_META[s.mention].label.toLowerCase()}</span>}
                     </>,
                     s,
                     s.id,
@@ -415,17 +468,17 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                 </ul>
               </li>
             ))}
-            {picker.kind === 'skill' && !skillOptions.length && <li role="presentation" className="px-2.5 py-3 text-sm text-muted-foreground">Nenhuma habilidade com “{picker.query}”.</li>}
+            {picker.kind === 'skill' && !skillOptions.length && <li role="presentation" className="px-2 py-2 text-xs text-muted-foreground">Nenhuma habilidade com “{picker.query}”.</li>}
             {picker.kind === 'mention' && mentionGroups.map(([type, list]) => (
               <li key={type} role="presentation">
-                {!mentionType && <p className="m-0 px-2.5 pt-2 pb-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{MENTION_META[type].plural}</p>}
+                {!mentionType && <p className="m-0 px-2 pt-1.5 pb-0.5 text-[10px] font-medium tracking-wide text-muted-foreground uppercase">{MENTION_META[type].plural}</p>}
                 <ul role="group" aria-label={MENTION_META[type].plural} className="m-0 list-none p-0">
                   {list.map((m) => option(
                     <>
-                      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"><Icon name={mentionIcon(m.type)} size="sm" aria-hidden /></span>
+                      <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground"><Icon name={mentionIcon(m.type)} size="xs" aria-hidden /></span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium">{m.label}</span>
-                        {m.sublabel && <span className="block truncate text-xs text-muted-foreground">{m.sublabel}</span>}
+                        {m.sublabel && <span className="block truncate text-[11px] leading-tight text-muted-foreground">{m.sublabel}</span>}
                       </span>
                     </>,
                     m,
@@ -435,13 +488,13 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
               </li>
             ))}
             {picker.kind === 'mention' && !searching && !mentionOptions.length && (
-              <li role="presentation" className="px-2.5 py-3 text-sm text-muted-foreground">
+              <li role="presentation" className="px-2 py-2 text-xs text-muted-foreground">
                 {results?.error ?? (mentionQuery ? `Nada encontrado com “${mentionQuery}”${mentionType ? ` em ${MENTION_META[mentionType].plural.toLowerCase()}` : ''}.` : 'Digite para buscar no escritório.')}
               </li>
             )}
-            {searching && !mentionOptions.length && <li role="presentation" className="px-2.5 py-3 text-sm text-muted-foreground">Buscando…</li>}
+            {searching && !mentionOptions.length && <li role="presentation" className="px-2 py-2 text-xs text-muted-foreground">Buscando…</li>}
           </ul>
-          <p className="m-0 hidden border-t border-border px-3 py-1.5 text-[11px] text-muted-foreground sm:block">
+          <p className="m-0 hidden border-t border-border px-2.5 py-1 text-[10px] text-muted-foreground sm:block">
             <kbd className="font-sans">↑</kbd> <kbd className="font-sans">↓</kbd> navegar · <kbd className="font-sans">Enter</kbd> escolher · <kbd className="font-sans">Esc</kbd> fechar
           </p>
         </div>
@@ -449,11 +502,42 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
 
       <div
         className={cn(
-          // O foco é da moldura inteira, nos cantos e na cor do Captain (captain.css), e não do campo de texto.
-          'captain-composer flex flex-col rounded-2xl border border-border bg-card shadow-sm transition-[border-color,box-shadow]',
+          // O foco é da moldura inteira, nos cantos e na cor do Amicus (captain.css), e não do campo de texto.
+          'captain-composer flex flex-col rounded-2xl border border-border bg-card shadow-sm',
           hero && 'shadow-md',
+          dragging && 'border-dashed border-primary',
         )}
+        onDragOver={onDragOver}
+        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false); }}
+        onDrop={onDrop}
       >
+        {attachments.length > 0 && (
+          <ul className="m-0 flex list-none flex-wrap gap-1.5 px-3 pt-2.5 pb-0" aria-label="Arquivos anexados">
+            {attachments.map((a) => (
+              <li key={a.id} className="group relative" title={`${a.name} · ${formatSize(a.size)}`}>
+                {a.preview ? (
+                  <img src={a.preview} alt={a.name} className="block size-12 rounded-lg border border-border object-cover" />
+                ) : (
+                  <span className="flex h-12 max-w-52 items-center gap-2 rounded-lg border border-border bg-muted py-1 pr-6 pl-2 text-xs">
+                    <Icon name={attachmentIcon(a.type)} size="sm" aria-hidden className="shrink-0 text-muted-foreground" />
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">{a.name}</span>
+                      <span className="block text-[11px] text-muted-foreground">{formatSize(a.size)}</span>
+                    </span>
+                  </span>
+                )}
+                <button
+                  type="button"
+                  aria-label={`Tirar ${a.name}`}
+                  onClick={() => removeAttachment(a)}
+                  className="absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-sm hover:text-foreground"
+                >
+                  <Icon name="times" size="xs" aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         {(skill || mentions.length > 0) && (
           <div className="flex flex-wrap gap-1.5 px-3 pt-2.5" aria-label="Itens da mensagem">
             {skill && (
@@ -468,7 +552,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
           ref={input}
           rows={1}
           value={text}
-          aria-label="Mensagem para o Captain"
+          aria-label="Mensagem para o Amicus"
           aria-autocomplete="list"
           aria-controls={picker ? listId : undefined}
           aria-activedescendant={picker && options.length ? optionId(activeIndex) : undefined}
@@ -485,26 +569,29 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
           }}
           onBlur={(e) => { if (!root.current?.contains(e.relatedTarget as Node | null)) setPicker(null); }}
           onKeyDown={onKeyDown}
+          onPaste={onPaste}
           className={cn(
             'w-full resize-none border-0 bg-transparent px-3.5 text-[13px] leading-normal outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed',
-            hero ? 'min-h-14 max-h-72 pt-3 pb-1.5' : 'min-h-10 max-h-60 pt-2.5 pb-1',
+            hero ? 'min-h-11 max-h-60 pt-2.5 pb-1' : 'min-h-10 max-h-60 pt-2.5 pb-1',
           )}
         />
         <div className="flex items-center gap-0.5 px-1.5 pb-1.5">
           <Dropdown
             trigger={(p) => (
-              <IconButton {...p} size="icon-xs" label="Mais opções" className="rounded-full" disabled={!usable}>
+              <IconButton {...p} size="icon-xs" label="Mais opções" disabled={!usable}
+                className="rounded-full transition-colors duration-150 hover:bg-transparent! aria-expanded:bg-transparent! enabled:hover:text-muted-foreground aria-expanded:text-muted-foreground">
                 <Icon name="plus" size="sm" aria-hidden />
               </IconButton>
             )}
             items={[
+              { label: 'Anexar imagem ou arquivo', icon: <Icon name="paperclip" size="sm" aria-hidden />, onClick: () => fileInput.current?.click(), disabled: attachments.length >= MAX_ATTACHMENTS },
               { label: 'Usar uma habilidade', icon: <Icon name="sparkles" size="sm" aria-hidden />, onClick: () => insertTrigger('skill'), disabled: !!skill },
-              { label: 'Citar um item do Orvya', icon: <Icon name="briefcase" size="sm" aria-hidden />, onClick: () => openMentionFor(null), disabled: mentions.length >= MAX_MENTIONS },
+              { label: 'Citar um item do Orvya', icon: <Icon name={APP_NAV_ICONS.matters} size="sm" aria-hidden />, onClick: () => openMentionFor(null), disabled: mentions.length >= MAX_MENTIONS },
               ...(onNewChat ? [{ separator: true }, { label: 'Nova conversa', icon: <Icon name="pen-to-square" size="sm" aria-hidden />, onClick: onNewChat }] : []),
             ]}
           />
           <Tooltip content="Citar processo, contato, atividade, documento ou publicação">
-            <button type="button" disabled={!usable} onMouseDown={(e) => e.preventDefault()} onClick={() => openMentionFor(null)} className="hidden h-7 items-center gap-1 rounded-full px-2 text-xs text-muted-foreground hover:bg-action-hover disabled:opacity-50 sm:flex">
+            <button type="button" disabled={!usable} onMouseDown={(e) => e.preventDefault()} onClick={() => openMentionFor(null)} className="hidden h-7 items-center gap-1 rounded-full px-2 text-xs text-muted-foreground transition-colors duration-150 enabled:hover:text-foreground disabled:opacity-50 sm:flex">
               <span className="font-semibold">@</span> Citar
             </button>
           </Tooltip>
@@ -514,7 +601,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
               disabled={!usable || !!skill}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => insertTrigger('skill')}
-              className="hidden h-7 items-center gap-1 rounded-full px-2 text-xs text-muted-foreground hover:bg-action-hover disabled:opacity-50 sm:flex"
+              className="hidden h-7 items-center gap-1 rounded-full px-2 text-xs text-muted-foreground transition-colors duration-150 enabled:hover:text-foreground disabled:opacity-50 sm:flex"
             >
               <span className="font-semibold">/</span> Habilidades
             </button>
@@ -531,7 +618,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                 <Icon name="square" size="sm" aria-hidden className="[&_svg]:fill-current" />
               </IconButton>
             ) : (
-              <IconButton size="icon-xs" label="Enviar" className="captain-button rounded-full" disabled={!canSend} onClick={submit}>
+              <IconButton size="icon-xs" variant="default" label="Enviar" className="rounded-full" disabled={!canSend} onClick={submit}>
                 <Icon name="arrow-up" size="sm" aria-hidden />
               </IconButton>
             )}

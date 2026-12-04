@@ -1,4 +1,4 @@
-// Tipos do Captain no Super Admin (respostas de /superadmin/captain/*).
+// Tipos do Amicus no Super Admin (respostas de /superadmin/captain/*).
 
 export interface CaptainSync {
   status: 'synced' | 'pending' | 'failed';
@@ -52,11 +52,24 @@ export interface AssistantDetail {
   tools: { name: string; description: string }[];
 }
 
+export type EngineProvider = 'ANTHROPIC' | 'CHATGPT';
+
 export interface CaptainSettingsView {
   enabled: boolean;
   configured: boolean;
   keySource: 'settings' | 'env' | null;
   keyLast4: string | null;
+  /** Credencial da Anthropic: chave de API do Console ou token do Claude Code (`claude setup-token`). */
+  keyKind: 'API_KEY' | 'CLAUDE_CODE' | null;
+  codeTokenAvailable: boolean;
+  /** Login pelo servidor (popup com o link); sem ele, o token/auth.json é colado. */
+  serverLogin: boolean;
+  /** ChatGPT do motor, pelo login do Codex CLI. */
+  chatgpt: { connected: boolean; email: string | null; plan: string | null; connectedAt: string | null; codexAvailable: boolean };
+  /** Conta do Amicus no app do escritório e conta do Atendimento. */
+  officeProvider: EngineProvider;
+  supportProvider: EngineProvider;
+  ready: Record<EngineProvider, boolean>;
   environmentId: string | null;
   sessionBudgetCents: number;
   monthlyLimitCents: number;

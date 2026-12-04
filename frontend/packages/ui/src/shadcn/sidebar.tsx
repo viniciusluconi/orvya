@@ -1,4 +1,4 @@
-import { Menu } from "@orvya/ui/icons"
+import { Icon } from "../components/Icon"
 "use client"
 
 import * as React from "react"
@@ -266,15 +266,17 @@ function SidebarTrigger({
       data-slot="sidebar-trigger"
       variant="ghost"
       size="icon-sm"
-      className={cn(className)}
+      // Como o SidebarTrigger do shadcn: 28 px, o ícone de painel lateral de 16 px e fundo só no hover (o menu aberto,
+      // aria-expanded, não pinta o botão), no cinza do menu.
+      className={cn("size-7 rounded-md bg-transparent text-muted-foreground aria-expanded:bg-transparent aria-expanded:text-muted-foreground hover:bg-sidebar-accent! hover:text-sidebar-accent-foreground! [&_:is(svg,[data-symbol])]:size-4!", className)}
       onClick={(event) => {
         onClick?.(event)
         toggleSidebar()
       }}
       {...props}
     >
-      <Menu />
-      <span className="sr-only">Toggle Sidebar</span>
+      <Icon name="sidebar" aria-hidden />
+      <span className="sr-only">Alternar menu</span>
     </Button>
   )
 }
