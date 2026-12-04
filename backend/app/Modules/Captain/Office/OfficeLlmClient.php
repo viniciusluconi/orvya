@@ -234,6 +234,10 @@ class OfficeLlmClient implements OfficeLlm
      */
     private function chatgpt(array $cred, string $model, string $system, array $messages, array $tools, ?callable $execute, int $maxTokens, ?callable $onEvent): array
     {
+        // Token do provedor OAuth simulado: não vale na API real e não sai do servidor.
+        if (str_starts_with((string) ($cred['accessToken'] ?? ''), SimulatedChatGptProvider::ACCESS_PREFIX)) {
+            throw new OfficeLlmException('REQUEST', 'A conexão com o ChatGPT é simulada: o ChatGPT real não responde a ela. Use o Captain ou o Claude, ou configure o client ID aprovado pela OpenAI.');
+        }
         $input = array_map(static fn (array $m) => [
             'role' => $m['role'],
             'content' => [['type' => $m['role'] === 'assistant' ? 'output_text' : 'input_text', 'text' => $m['content']]],

@@ -141,10 +141,13 @@ return [
     'operations_require_ip_allowlist' => $flag('OPERATIONS_REQUIRE_IP_ALLOWLIST', $production),
     // Captain (IA do Orvya): chave da API da Anthropic da plataforma quando não foi salva em Super Admin › Captain ›
     // Configurações. "Entrar com o ChatGPT" dos escritórios (Configurações › Captain): o OAuth com PKCE da conta do
-    // ChatGPT; sem CAPTAIN_CHATGPT_CLIENT_ID, a opção fica indisponível.
+    // ChatGPT. Sem CAPTAIN_CHATGPT_CLIENT_ID, o fluxo usa o provedor simulado quando CAPTAIN_CHATGPT_SIMULATED=true.
+    // O padrão é ligado fora de produção e desligado em produção; lá, a opção só funciona com a variável explícita.
+    // O client ID real sempre vence o simulado.
     'captain' => [
         'anthropic_key' => env('ANTHROPIC_API_KEY') ?: null,
         'chatgpt_client_id' => env('CAPTAIN_CHATGPT_CLIENT_ID') ?: null,
+        'chatgpt_simulated' => $flag('CAPTAIN_CHATGPT_SIMULATED', ! $production),
         'chatgpt_authorize_url' => env('CAPTAIN_CHATGPT_AUTHORIZE_URL') ?: 'https://auth.openai.com/oauth/authorize',
         'chatgpt_token_url' => env('CAPTAIN_CHATGPT_TOKEN_URL') ?: 'https://auth.openai.com/oauth/token',
         'chatgpt_api_url' => env('CAPTAIN_CHATGPT_API_URL') ?: 'https://chatgpt.com/backend-api/codex/responses',

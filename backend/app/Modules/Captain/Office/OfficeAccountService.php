@@ -139,6 +139,7 @@ class OfficeAccountService
             'claude' => ['connected' => $a->claudeKeyEnc !== null, 'last4' => $a->claudeKeyLast4, 'checkedAt' => $a->claudeKeyCheckedAt?->toIso8601String()],
             'chatgpt' => [
                 'available' => ChatGptOAuth::configured(),
+                'simulated' => ChatGptOAuth::simulated(),
                 'connected' => $a->chatgptAccessEnc !== null,
                 'email' => $a->chatgptEmail,
                 'plan' => $a->chatgptPlan,

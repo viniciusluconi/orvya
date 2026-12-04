@@ -14,7 +14,6 @@ services:
       - ./backend:/var/www/html
       - backend-vendor:/var/www/html/vendor
       - database-control:/var/lib/orvya/database
-      - ./CHANGELOG.md:/var/www/CHANGELOG.md:ro
   horizon:
     volumes: *backend-volumes
   scheduler:

@@ -3,7 +3,12 @@
 use App\Modules\Captain\CaptainController as C;
 use App\Modules\Captain\Office\OfficeAdminController as OA;
 use App\Modules\Captain\Office\OfficeController as O;
+use App\Modules\Captain\Office\SimulatedChatGptController as SG;
 use Illuminate\Support\Facades\Route;
+
+// Provedor OAuth 2.0 simulado do "Continuar com ChatGPT" (desenvolvimento e demonstração).
+Route::get('captain/chatgpt/simulado/authorize', [SG::class, 'authorize']);
+Route::post('captain/chatgpt/simulado/token', [SG::class, 'token']);
 
 // Super Admin › Captain (IA do Orvya: assistentes pelos Managed Agents da Anthropic) e o Copilot do Atendimento.
 Route::prefix('superadmin/captain')->group(function () {
