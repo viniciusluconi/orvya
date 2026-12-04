@@ -20,7 +20,7 @@ export function UserMessage({ message, skills }: { message: ChatMessage; skills:
   const skill = message.skill ? skills.find((s) => s.id === message.skill) : null;
   const hasChips = !!message.skill || message.mentions.length > 0;
   return (
-    <div className="flex flex-col items-end gap-1.5" data-role="user">
+    <div className="flex flex-col items-end gap-1" data-role="user">
       {hasChips && (
         <div className="flex max-w-[85%] flex-wrap justify-end gap-1.5">
           {message.skill && (
@@ -42,7 +42,7 @@ export function UserMessage({ message, skills }: { message: ChatMessage; skills:
         </div>
       )}
       {message.content && (
-        <div className="max-w-[85%] rounded-2xl rounded-br-md bg-muted px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{message.content}</div>
+        <div className="max-w-[85%] rounded-2xl rounded-br-md bg-muted px-3.5 py-2 text-[13px] leading-[1.6] whitespace-pre-wrap [overflow-wrap:anywhere]">{message.content}</div>
       )}
     </div>
   );
@@ -71,19 +71,19 @@ function ToolSteps({ tools, live }: { tools: Extract<ChatPart, { type: 'tool' }>
   const current = running ? tools.find((t) => t.summary === null) : null;
   const label = current ? `${current.label}…` : tools.length === 1 ? tools[0].label : `${tools.length} consultas ao Orvya`;
   return (
-    <div className="my-2 first:mt-0">
+    <div className="my-1.5 first:mt-0">
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="group/steps inline-flex max-w-full items-center gap-2 rounded-full border border-border bg-card px-2.5 py-1 text-xs text-muted-foreground hover:bg-action-hover"
+        className="group/steps inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-card px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-action-hover"
       >
         {running ? <Icon name="spinner-third" size="xs" aria-hidden className="animate-spin captain-mark" /> : <Icon name="check-circle" size="xs" aria-hidden className="captain-mark" />}
         <span className="truncate">{label}</span>
         <Icon name={open ? 'angle-up' : 'angle-down'} size="xs" aria-hidden />
       </button>
       {open && (
-        <ol className="mt-2 ml-1 flex list-none flex-col gap-1.5 border-l border-border p-0 pl-3">
+        <ol className="mt-1.5 ml-1 flex list-none flex-col gap-1 border-l border-border p-0 pl-3">
           {tools.map((t, n) => (
             <li key={n} className="text-xs">
               <span className="font-medium text-foreground">{t.label}</span>
@@ -106,17 +106,17 @@ export function AssistantMessage({ message, last, onRegenerate }: { message: Cha
   const thinking = live && parts.length === 0;
   const text = message.content || message.parts.filter((p) => p.type === 'text').map((p) => (p as { text: string }).text).join('\n\n');
   return (
-    <div className="group/message flex gap-3" data-role="assistant" aria-busy={live || undefined}>
-      <span className="captain-pixels mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg border border-(--captain-line)" aria-hidden>
-        <CaptainMark size={16} />
+    <div className="group/message flex gap-2.5" data-role="assistant" aria-busy={live || undefined}>
+      <span className="captain-pixels mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md border border-(--captain-line)" aria-hidden>
+        <CaptainMark size={14} />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="m-0 mb-1 flex items-center gap-1.5 text-xs">
+        <p className="m-0 mb-0.5 flex items-center gap-1.5 text-[11px] leading-6">
           <span className="captain-text">Captain</span>
           {message.provider && message.provider !== 'CAPTAIN' && <span className="text-muted-foreground">· {PROVIDER_LABEL[message.provider]}</span>}
         </p>
         {thinking && (
-          <p className="m-0 flex items-center gap-2 text-sm text-muted-foreground">
+          <p className="m-0 flex items-center gap-2 text-[13px] text-muted-foreground">
             <span className="flex gap-1" aria-hidden>
               <span className="size-1.5 animate-bounce rounded-full bg-(--captain-accent) [animation-delay:-0.3s]" />
               <span className="size-1.5 animate-bounce rounded-full bg-(--captain-accent) [animation-delay:-0.15s]" />
@@ -127,11 +127,11 @@ export function AssistantMessage({ message, last, onRegenerate }: { message: Cha
         )}
         {parts.map((segment, n) =>
           segment.kind === 'text'
-            ? <Markdown key={n} text={segment.text} className={cn('my-2 first:mt-0 last:mb-0', live && n === parts.length - 1 && 'captain-caret')} />
+            ? <Markdown key={n} text={segment.text} className={cn('my-1.5 first:mt-0 last:mb-0', live && n === parts.length - 1 && 'captain-caret')} />
             : <ToolSteps key={n} tools={segment.tools} live={live} />,
         )}
         {message.proposals.length > 0 && (
-          <div className="mt-3 flex flex-col gap-2">
+          <div className="mt-2.5 flex flex-col gap-2">
             {message.proposals.map((p, n) => <ProposalCard key={n} proposal={p} />)}
           </div>
         )}
@@ -145,7 +145,7 @@ export function AssistantMessage({ message, last, onRegenerate }: { message: Cha
           />
         )}
         {!live && message.status !== 'FAILED' && (
-          <div className={cn('mt-1.5 flex items-center gap-0.5 transition-opacity', !last && 'opacity-0 group-hover/message:opacity-100 focus-within:opacity-100')}>
+          <div className={cn('mt-1 flex items-center gap-0.5 transition-opacity', !last && 'opacity-0 group-hover/message:opacity-100 focus-within:opacity-100')}>
             {text && <CopyButton text={markdownToText(text)} iconOnly label="Copiar resposta" size="icon-xs" variant="ghost" />}
             {last && onRegenerate && (
               <IconButton size="icon-xs" variant="ghost" label="Refazer a resposta" onClick={onRegenerate}>
@@ -171,13 +171,13 @@ function ActivityCard({ proposal: p }: { proposal: ActivityProposal }) {
   const copy = ACTIVITY_COPY[p.type];
   const allowed = !perms.readOnly && perms.canCreateActivity(p.type);
   return (
-    <div className="captain-card flex flex-col gap-2 overflow-hidden rounded-xl border border-(--captain-line) bg-card p-3 sm:flex-row sm:items-center sm:gap-3">
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-(--captain-line) bg-card captain-mark" aria-hidden>
-        <Icon name={ACTIVITY_ICON[p.type]} size="md" />
+    <div className="captain-card flex flex-col gap-2 overflow-hidden rounded-xl border border-(--captain-line) bg-card p-2.5 sm:flex-row sm:items-center sm:gap-2.5">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-(--captain-line) bg-card captain-mark" aria-hidden>
+        <Icon name={ACTIVITY_ICON[p.type]} size="sm" />
       </span>
       <div className="min-w-0 flex-1">
         <p className="m-0 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{copy.proposed}</p>
-        <p className="m-0 truncate text-sm font-medium" title={p.title}>{p.title}</p>
+        <p className="m-0 truncate text-[13px] font-medium" title={p.title}>{p.title}</p>
         <p className="m-0 truncate text-xs text-muted-foreground">
           {date(p.date)}{p.time ? ` às ${p.time}` : ''}{p.matterTitle ? ` · ${p.matterTitle}` : ''}
         </p>
@@ -234,21 +234,21 @@ function DocumentCard({ proposal: p }: { proposal: DocumentProposal }) {
   };
   return (
     <div className="captain-card overflow-hidden rounded-xl border border-(--captain-line) bg-card">
-      <div className="flex items-center gap-3 px-3 pt-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-(--captain-line) bg-card captain-mark" aria-hidden>
-          <Icon name="file-signature" size="md" />
+      <div className="flex items-center gap-2.5 px-2.5 pt-2.5">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-(--captain-line) bg-card captain-mark" aria-hidden>
+          <Icon name="file-signature" size="sm" />
         </span>
         <div className="min-w-0 flex-1">
           <p className="m-0 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Minuta para revisar</p>
-          <p className="m-0 truncate text-sm font-medium" title={p.title}>{p.title}</p>
+          <p className="m-0 truncate text-[13px] font-medium" title={p.title}>{p.title}</p>
           {(p.matterTitle || p.contactName) && <p className="m-0 truncate text-xs text-muted-foreground">{[p.matterTitle, p.contactName].filter(Boolean).join(' · ')}</p>}
         </div>
       </div>
-      <div className={cn('relative mx-3 mt-3 rounded-lg border border-border bg-background px-4 py-3', !expanded && long && 'max-h-64 overflow-hidden')}>
+      <div className={cn('relative mx-2.5 mt-2.5 rounded-lg border border-border bg-background px-3.5 py-2.5', !expanded && long && 'max-h-60 overflow-hidden')}>
         <Markdown text={p.content} />
         {!expanded && long && <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-background to-transparent" aria-hidden />}
       </div>
-      <div className="flex flex-wrap items-center gap-2 p-3">
+      <div className="flex flex-wrap items-center gap-2 p-2.5">
         {long && <Button size="sm" variant="ghost" className="captain-link" onClick={() => setExpanded((v) => !v)}>{expanded ? 'Recolher' : 'Ver a minuta inteira'}</Button>}
         <span className="ml-auto flex flex-wrap items-center gap-2">
           <CopyButton text={markdownToText(p.content)} label="Copiar texto" variant="outline" size="sm" message="Minuta copiada." />

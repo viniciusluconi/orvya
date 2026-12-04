@@ -106,9 +106,10 @@ Nada aqui atende os clientes dos escritórios: o Captain no app ajuda só a equi
 - **Processo:** resumo, situação atual, linha do tempo e próximos passos.
 - **Chat do Captain** (`/app/captain`, o "Perguntar ao Captain" do cabeçalho):
   - página inteira, com as conversas da pessoa à esquerda (fixadas, hoje, ontem, 7 e 30 dias), busca no título e nas mensagens, renomear, fixar e excluir;
+  - na conversa nova, a saudação, as sugestões compactas acima do composer e o composer no centro. Ao enviar, as sugestões se recolhem com transição e o composer (o mesmo elemento, sem perder o foco) desliza para o rodapé; com "reduzir movimento", sem animação. O foco desenha a moldura inteira do composer, na cor do Captain;
   - **@** cita um processo, contato, atividade, documento ou publicação. O item vira selo, vai ao servidor só como id e é relido com as permissões de quem pergunta. Itens sem acesso entram como "indisponível";
   - **/** escolhe uma habilidade: resumir processo, minha semana, triagem de publicações, preparar audiência, panorama do cliente, explicar ao cliente, redigir minuta, escrever e-mail, revisar texto, calcular prazo, transformar em tarefas e resumo financeiro. A habilidade que pede um item abre a busca do @ já filtrada;
-  - ferramentas: ler processos, contatos, atividades, documentos (o texto do documento padrão), publicações e financeiro, cada um com a permissão de quem pergunta;
+  - ferramentas: ler processos, contatos, atividades, documentos (o texto do documento padrão), publicações e financeiro, cada um com a permissão de quem pergunta. Para "quantos processos tenho?" ou "quais são os meus processos?", o `panorama_processos` conta a carteira sem precisar de termo (ativos, encerrados, por tipo, em segredo de justiça e os da pessoa ou da equipe dela) e lista os 15 mais recentes;
   - o prazo é calculado no servidor (`Dates::deadline`, feriados e recesso do escritório), nunca pelo modelo;
   - propostas viram cartões: prazo, tarefa, audiência e evento abrem o formulário de sempre, preenchido; a minuta tem prévia, copiar e "Salvar nos documentos" (documento padrão, vinculado ao processo ou contato). Nada é criado sem a pessoa salvar;
   - a resposta chega em tempo real, com as consultas ao Orvya em etapas recolhíveis. Parar guarda a resposta até onde chegou; refazer troca a última; copiar leva o texto sem a marcação;
@@ -118,7 +119,7 @@ Nada aqui atende os clientes dos escritórios: o Captain no app ajuda só a equi
 
 **Privacidade:**
 
-- Processos em segredo de justiça ficam sempre fora: nas tarefas e nas ferramentas do Copilot.
+- Processos em segredo de justiça ficam sempre fora: nas tarefas e nas ferramentas do Copilot. No panorama da carteira entram só na contagem, sem título nem dados.
 - Chaves e tokens são cifrados e nunca voltam para a tela.
 
 **Super Admin › Captain › App dos escritórios** (área Clientes):

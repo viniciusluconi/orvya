@@ -56,7 +56,10 @@ class OfficeCopilot
         $tenantId = Ctx::tenantId();
         $obj = static fn (array $props, array $required = []) => ['type' => 'object', 'properties' => (object) $props, 'required' => $required];
         $tools = [
-            ['name' => 'buscar_processos', 'description' => 'Busca processos e casos do escritório pelo título, número CNJ, número interno ou nome do cliente. Devolve até 10, com o id.', 'schema' => $obj(['termo' => ['type' => 'string', 'description' => 'Texto a buscar']], ['termo'])],
+            ['name' => 'buscar_processos', 'description' => 'Busca processos e casos do escritório pelo título, número CNJ, número interno ou nome do cliente. Devolve até 10, com o id. Para contar ou listar sem termo, use panorama_processos.', 'schema' => $obj(['termo' => ['type' => 'string', 'description' => 'Texto a buscar']], ['termo'])],
+            ['name' => 'panorama_processos', 'description' => 'Carteira de processos e casos que a pessoa vê, sem precisar de termo: quantos são (ativos, encerrados, por tipo e em segredo de justiça), em quantos ela ou a equipe dela é responsável e os 15 atualizados mais recentemente, com o id. Use para "quantos processos tenho", "quais são os meus processos" ou "processos ativos". meus=true conta e lista só aqueles de que a pessoa (ou a equipe dela) é responsável; situacao filtra a lista: ativo (padrão), encerrado ou todos; tipo: processo ou caso.', 'schema' => $obj([
+                'meus' => ['type' => 'boolean'], 'situacao' => ['type' => 'string', 'enum' => ['ativo', 'encerrado', 'todos']], 'tipo' => ['type' => 'string', 'enum' => ['processo', 'caso']],
+            ])],
             ['name' => 'ver_processo', 'description' => 'Cadastro, partes, últimos andamentos e próximas atividades de um processo, pelo id devolvido em buscar_processos.', 'schema' => $obj(['id' => ['type' => 'string']], ['id'])],
             ['name' => 'listar_prazos', 'description' => 'Prazos e audiências em aberto num período (padrão: hoje até 15 dias). Datas em AAAA-MM-DD.', 'schema' => $obj(['de' => ['type' => 'string'], 'ate' => ['type' => 'string'], 'processoId' => ['type' => 'string']])],
             ['name' => 'buscar_contatos', 'description' => 'Busca clientes e contatos pelo nome ou apelido. Devolve até 10.', 'schema' => $obj(['termo' => ['type' => 'string']], ['termo'])],
@@ -135,6 +138,7 @@ class OfficeCopilot
 
         return match ($name) {
             'buscar_processos' => $this->searchMatters($str('termo')),
+            'panorama_processos' => $this->mattersOverview(($in['meus'] ?? false) === true, $str('situacao'), $str('tipo')),
             'ver_processo' => $this->matter($str('id')),
             'listar_prazos' => $this->deadlines($str('de'), $str('ate'), $str('processoId')),
             'buscar_contatos' => Contact::query()->whereNull('deletedAt')
@@ -165,7 +169,7 @@ class OfficeCopilot
     private function searchMatters(string $term): array
     {
         if ($term === '') {
-            return ['erro' => 'Informe o termo.'];
+            return ['erro' => 'Informe o termo. Para contar ou listar os processos sem termo, use panorama_processos.'];
         }
         $digits = preg_replace('/\D/', '', $term);
         $like = '%'.self::like($term).'%';
@@ -182,6 +186,60 @@ class OfficeCopilot
             'id' => $m->id, 'titulo' => $m->title, 'cnj' => Js::truthy($m->cnjNumber) ? Validators::formatCnj((string) $m->cnjNumber) : null,
             'situacao' => $m->status === 'CLOSED' ? 'encerrado' : 'ativo', 'tipo' => $m->type === 'CASE' ? 'caso' : 'processo',
         ])->all();
+    }
+
+    /**
+     * Panorama da carteira que a pessoa vê, para perguntas sem termo ("quantos processos tenho?"). Os processos em segredo
+     * de justiça entram só nas contagens: nem o título vai ao modelo.
+     *
+     * @return array<string, mixed>
+     */
+    private function mattersOverview(bool $mine, string $status, string $type): array
+    {
+        $member = Ctx::member();
+        $scope = static function (bool $onlyMine) use ($member, $type) {
+            $q = Matter::query()->whereNull('deletedAt')->where(ActivityUtils::visibleMatterWhere($member));
+            if ($onlyMine) {
+                $q->where(ActivityUtils::myResponsibleWhere($member));
+            }
+            if ($type === 'processo' || $type === 'caso') {
+                $q->where('type', $type === 'caso' ? 'CASE' : 'LAWSUIT');
+            }
+
+            return $q;
+        };
+        $num = static fn (mixed $v): int => is_numeric($v) ? (int) $v : 0;
+        $c = $scope($mine)->toBase()->selectRaw(
+            'count(*) filter (where "status" = \'ACTIVE\') as ativos, count(*) filter (where "status" = \'CLOSED\') as encerrados, '
+            .'count(*) filter (where "type" = \'CASE\') as casos, count(*) filter (where "judicialSecrecy") as sigilo'
+        )->first();
+        $active = $num($c->ativos ?? null);
+        $closed = $num($c->encerrados ?? null);
+        $cases = $num($c->casos ?? null);
+        $list = $scope($mine)->where('judicialSecrecy', false);
+        if ($status !== 'todos') {
+            $list->where('status', $status === 'encerrado' ? 'CLOSED' : 'ACTIVE');
+        }
+        $rows = $list->orderByDesc('updatedAt')->limit(15)->get(['id', 'title', 'cnjNumber', 'status', 'type', 'responsibleId', 'responsibleTeamId']);
+        $isMine = static fn (Matter $m) => $m->responsibleId === $member->userId || ($m->responsibleTeamId !== null && in_array($m->responsibleTeamId, $member->teamIds, true));
+        $out = [
+            'total' => $active + $closed,
+            'ativos' => $active,
+            'encerrados' => $closed,
+            'porTipo' => ['processos' => $active + $closed - $cases, 'casos' => $cases],
+            'emSegredoDeJustica' => $num($c->sigilo ?? null),
+            'somenteOsSeus' => $mine,
+        ];
+        if (! $mine) {
+            $out['ondeVoceEResponsavel'] = $scope(true)->count();
+        }
+        $out['lista'] = $rows->map(static fn (Matter $m) => [
+            'id' => $m->id, 'titulo' => $m->title, 'cnj' => Js::truthy($m->cnjNumber) ? Validators::formatCnj((string) $m->cnjNumber) : null,
+            'situacao' => $m->status === 'CLOSED' ? 'encerrado' : 'ativo', 'tipo' => $m->type === 'CASE' ? 'caso' : 'processo', 'meu' => $isMine($m),
+        ])->all();
+        $out['observacao'] = 'A lista traz até 15, dos atualizados mais recentemente; os em segredo de justiça só entram nas contagens.';
+
+        return $out;
     }
 
     /** @return array<string, mixed> */

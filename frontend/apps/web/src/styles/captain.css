@@ -112,6 +112,17 @@
   .captain-button { transition: none; }
 }
 
+/* Composer do chat: o foco desenha a moldura inteira (cantos arredondados, borda e brilho do Captain). Sem isto, as
+   regras globais de foco (global.css) poriam o contorno azul no campo de texto e tirariam a sombra da moldura. */
+.captain-composer:focus-within {
+  border-color: color-mix(in srgb, var(--captain-accent) 60%, var(--border));
+  box-shadow: 0 0 0 3px var(--captain-glow);
+}
+.captain-composer textarea:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
 .captain-link { color: var(--captain-accent); }
 .captain-link:hover:not(:disabled) { color: var(--captain-ink); background-color: var(--captain-soft); }
 

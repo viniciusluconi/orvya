@@ -94,6 +94,8 @@ export default function CaptainChatPage() {
   const [showJump, setShowJump] = useState(false);
 
   const skills = useMemo(() => config.data?.skills ?? [], [config.data]);
+  /** Conversa nova, ainda sem mensagens: saudação, sugestões e o composer no centro da tela. */
+  const empty = !chatId && thread.messages.length === 0;
   const mentionTypes = useMemo<MentionType[]>(() => config.data?.mentionTypes ?? [], [config.data]);
   const provider = feature.status?.provider ?? null;
 
@@ -275,6 +277,7 @@ export default function CaptainChatPage() {
 
   const send = (value: ComposerSubmit) => {
     if (busy) return;
+    if (!threadRef.current.id && !threadRef.current.messages.length) rememberDock();
     const optimistic: ChatMessage = {
       id: `local-${Date.now()}`, role: 'USER', content: value.content, parts: [], mentions: value.mentions, skill: value.skill?.id ?? null, proposals: [],
       status: 'OK', error: null, provider: null, createdAt: new Date().toISOString(),
@@ -328,11 +331,30 @@ export default function CaptainChatPage() {
     el.scrollTo?.({ top: el.scrollHeight, behavior: 'smooth' });
   };
 
+  // ---------- transição entre a conversa nova e a conversa em curso ----------
+
+  // O composer é um só nas duas telas (não perde o foco nem o texto): ao enviar a primeira mensagem ele desliza do
+  // centro para o rodapé, e ao começar outra conversa volta ao centro (FLIP: mede antes e depois e anima a diferença).
+  const dock = useRef<HTMLDivElement>(null);
+  const dockTop = useRef<number | null>(null);
+  const rememberDock = () => {
+    dockTop.current = dock.current?.getBoundingClientRect().top ?? null;
+  };
+  useLayoutEffect(() => {
+    const el = dock.current;
+    const from = dockTop.current;
+    dockTop.current = null;
+    if (!el || from === null || window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
+    const delta = from - el.getBoundingClientRect().top;
+    if (Math.abs(delta) > 1) el.animate?.([{ transform: `translateY(${delta}px)` }, { transform: 'none' }], { duration: 360, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+  }, [empty]);
+
   // ---------- conversas ----------
 
   const newChat = () => {
     setMobileOpen(false);
     if (!chatId && !threadRef.current.messages.length) return composer.current?.focus();
+    rememberDock();
     navigate('/app/captain');
   };
 
@@ -386,7 +408,6 @@ export default function CaptainChatPage() {
 
   const groups = groupChats(chats.data ?? []);
   const first = me.user.name.trim().split(/\s+/)[0] ?? '';
-  const empty = !chatId && thread.messages.length === 0;
   const loadingChat = !!chatId && thread.messages.length === 0 && detail.isPending;
   const missing = !!chatId && detail.error instanceof ApiError && detail.error.status === 404 && thread.messages.length === 0;
   const title = thread.chat?.title ?? (chatId ? (chats.data?.find((c) => c.id === chatId)?.title ?? '') : 'Nova conversa');
@@ -526,85 +547,103 @@ export default function CaptainChatPage() {
         )}
 
         {empty ? (
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-            <div className="m-auto w-full max-w-2xl px-4 py-8">
-              <div className="mb-6 flex flex-col items-center text-center">
-                <span className="captain-pixels mb-4 flex size-12 items-center justify-center rounded-2xl border border-(--captain-line)" aria-hidden>
-                  <CaptainMark size={26} />
-                </span>
-                <h2 className="m-0 text-2xl font-semibold tracking-tight">Olá{first ? `, ${first}` : ''} 👋</h2>
-                <p className="m-0 mt-1.5 text-muted-foreground">Como posso ajudar no escritório hoje?</p>
-              </div>
-              <Composer ref={composer} hero autoFocus {...composerProps} />
-              {suggestions.length > 0 && feature.usable && (
-                <ul className="m-0 mt-4 grid list-none gap-2 p-0 sm:grid-cols-2 lg:grid-cols-3" aria-label="Sugestões">
-                  {suggestions.map((skill) => (
-                    <li key={skill.id}>
-                      <button
-                        type="button"
-                        onClick={() => suggest(skill)}
-                        className="group/suggestion flex h-full w-full items-start gap-3 rounded-xl border border-border bg-card p-3 text-left transition-colors hover:border-(--captain-line) hover:bg-(--captain-soft)"
-                      >
-                        <span className="captain-chip flex size-8 shrink-0 items-center justify-center rounded-lg border"><Icon name={skillIcon(skill.id)} size="sm" aria-hidden /></span>
-                        <span className="min-w-0">
-                          <span className="block text-sm font-medium">{skill.label}</span>
-                          <span className="mt-0.5 line-clamp-2 block text-xs text-muted-foreground">{skill.description}</span>
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <p className="m-0 mt-5 text-center text-xs text-muted-foreground">
-                Digite <kbd className="rounded border border-border bg-muted px-1 font-sans">@</kbd> para citar um processo, contato, atividade, documento ou publicação e{' '}
-                <kbd className="rounded border border-border bg-muted px-1 font-sans">/</kbd> para escolher uma habilidade.
-              </p>
+          <div className="flex min-h-0 flex-1 flex-col justify-end overflow-y-auto px-4 pt-6">
+            <div className="mx-auto mb-4 flex w-full max-w-2xl flex-col items-center text-center motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300">
+              <span className="captain-pixels mb-3 flex size-10 items-center justify-center rounded-xl border border-(--captain-line)" aria-hidden>
+                <CaptainMark size={22} />
+              </span>
+              <h2 className="m-0 text-xl font-semibold tracking-tight">Olá{first ? `, ${first}` : ''} 👋</h2>
+              <p className="m-0 mt-1 text-sm text-muted-foreground">Como posso ajudar no escritório hoje?</p>
             </div>
           </div>
         ) : (
-          <>
-            <div ref={scroller} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto">
-              <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6">
-                {loadingChat && [0, 1].map((n) => (
-                  <div key={n} className="flex flex-col gap-3">
-                    <div className="ml-auto w-2/3"><Skeleton height={40} /></div>
-                    <Skeleton height={96} />
-                  </div>
-                ))}
-                {missing && (
-                  <EmptyState
-                    compact
-                    title="Conversa não encontrada"
-                    description="Ela pode ter sido excluída. As conversas com o Captain são só de quem as começou."
-                    action={<Button className="captain-button" onClick={newChat}>Começar uma conversa</Button>}
-                  />
-                )}
-                {!missing && detail.error && !(detail.error instanceof ApiError && detail.error.status === 404) && thread.messages.length === 0 && (
-                  <Banner tone="danger" title="Não foi possível abrir a conversa." action={<Button size="sm" variant="outline" onClick={() => void detail.refetch()}>Tentar de novo</Button>}>
-                    {errorMessage(detail.error)}
-                  </Banner>
-                )}
-                {thread.messages.map((message, n) =>
-                  message.role === 'USER'
-                    ? <UserMessage key={message.id} message={message} skills={skills} />
-                    : <AssistantMessage key={message.id} message={message} last={n === lastIndex} onRegenerate={!busy && feature.usable ? regenerate : undefined} />,
-                )}
-              </div>
+          <div ref={scroller} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto">
+            <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-5 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300">
+              {loadingChat && [0, 1].map((n) => (
+                <div key={n} className="flex flex-col gap-3">
+                  <div className="ml-auto w-2/3"><Skeleton height={36} /></div>
+                  <Skeleton height={80} />
+                </div>
+              ))}
+              {missing && (
+                <EmptyState
+                  compact
+                  title="Conversa não encontrada"
+                  description="Ela pode ter sido excluída. As conversas com o Captain são só de quem as começou."
+                  action={<Button className="captain-button" onClick={newChat}>Começar uma conversa</Button>}
+                />
+              )}
+              {!missing && detail.error && !(detail.error instanceof ApiError && detail.error.status === 404) && thread.messages.length === 0 && (
+                <Banner tone="danger" title="Não foi possível abrir a conversa." action={<Button size="sm" variant="outline" onClick={() => void detail.refetch()}>Tentar de novo</Button>}>
+                  {errorMessage(detail.error)}
+                </Banner>
+              )}
+              {thread.messages.map((message, n) =>
+                message.role === 'USER'
+                  ? <UserMessage key={message.id} message={message} skills={skills} />
+                  : <AssistantMessage key={message.id} message={message} last={n === lastIndex} onRegenerate={!busy && feature.usable ? regenerate : undefined} />,
+              )}
             </div>
-            {showJump && (
-              <IconButton size="icon-sm" variant="outline" label="Ir para o fim da conversa" className="absolute bottom-36 left-1/2 z-10 -translate-x-1/2 rounded-full bg-card shadow-md" onClick={jump}>
-                <Icon name="arrow-down" size="sm" aria-hidden />
-              </IconButton>
-            )}
-            {!missing && (
-              <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-3">
-                <Composer ref={composer} autoFocus {...composerProps} />
-                <p className="m-0 mt-2 text-center text-[11px] text-muted-foreground">O Captain pode errar. Confira prazos, datas e dados importantes antes de usar.</p>
-              </div>
-            )}
-          </>
+          </div>
         )}
+        {showJump && !empty && (
+          <IconButton size="icon-sm" variant="outline" label="Ir para o fim da conversa" className="absolute bottom-28 left-1/2 z-10 -translate-x-1/2 rounded-full bg-card shadow-md" onClick={jump}>
+            <Icon name="arrow-down" size="sm" aria-hidden />
+          </IconButton>
+        )}
+        {!missing && (
+          <div ref={dock} className={cn('mx-auto w-full shrink-0 px-4', empty ? 'max-w-2xl' : 'max-w-3xl pb-2.5')}>
+            <Suggestions skills={suggestions} show={empty && feature.usable} onPick={suggest} />
+            <Composer ref={composer} hero={empty} autoFocus {...composerProps} />
+            {empty ? (
+              <p className="m-0 mt-3 text-center text-[11px] text-muted-foreground">
+                Digite <kbd className="rounded border border-border bg-muted px-1 font-sans">@</kbd> para citar um processo, contato, atividade, documento ou publicação e{' '}
+                <kbd className="rounded border border-border bg-muted px-1 font-sans">/</kbd> para escolher uma habilidade.
+              </p>
+            ) : (
+              <p className="m-0 mt-1.5 text-center text-[11px] text-muted-foreground">O Captain pode errar. Confira prazos, datas e dados importantes antes de usar.</p>
+            )}
+          </div>
+        )}
+        {empty && <div aria-hidden className="min-h-6 flex-[1.15]" />}
       </section>
+    </div>
+  );
+}
+
+/**
+ * Sugestões da conversa nova, compactas e acima do composer. Ao enviar a primeira mensagem elas se recolhem (altura e
+ * opacidade, com transição) e voltam na próxima conversa nova; recolhidas, saem do foco e da leitura de tela.
+ */
+function Suggestions({ skills, show, onPick }: { skills: ChatSkill[]; show: boolean; onPick: (skill: ChatSkill) => void }) {
+  const visible = show && skills.length > 0;
+  return (
+    <div
+      inert={!visible}
+      aria-hidden={!visible || undefined}
+      className={cn(
+        'grid transition-[grid-template-rows,opacity,margin-bottom] duration-300 ease-out motion-reduce:transition-none',
+        visible ? 'mb-1.5 grid-rows-[1fr] opacity-100' : 'mb-0 grid-rows-[0fr] opacity-0',
+      )}
+    >
+      <div className="min-h-0 overflow-hidden">
+        {/* O respiro de 4 px deixa o anel de foco dos botões aparecer inteiro dentro do recorte. */}
+        <ul aria-label="Sugestões" className="m-0 flex list-none flex-wrap justify-center gap-1.5 p-1">
+          {skills.map((skill) => (
+            <li key={skill.id}>
+              <button
+                type="button"
+                title={skill.description}
+                onClick={() => onPick(skill)}
+                className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-card px-2.5 text-xs text-foreground transition-colors hover:border-(--captain-line) hover:bg-(--captain-soft)"
+              >
+                <Icon name={skillIcon(skill.id)} size="xs" aria-hidden className="captain-mark" />
+                {skill.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   );
 }

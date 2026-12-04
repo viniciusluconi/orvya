@@ -123,6 +123,37 @@ class CaptainChatTest extends TestCase
         $this->assertSame(0, CaptainChatMessage::admin()->where('chatId', $chatId)->count());
     }
 
+    public function test_panorama_da_carteira_conta_sem_termo_e_deixa_o_segredo_so_no_numero(): void
+    {
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        $other = $this->addMember($t['tenant']->id, 'COORDINATOR');
+        $make = static fn (array $a) => Matter::admin()->create($a + ['tenantId' => $t['tenant']->id, 'type' => 'LAWSUIT', 'createdById' => $t['user']->id, 'responsibleId' => $t['user']->id]);
+        $make(['title' => 'Revisional Silva']);
+        $make(['title' => 'Consultoria Souza', 'type' => 'CASE', 'responsibleId' => $other['user']->id]);
+        $make(['title' => 'Trabalhista Lima', 'status' => 'CLOSED']);
+        $make(['title' => 'Inventário sigiloso', 'judicialSecrecy' => true]);
+        $this->llm->script = [['tools' => [['panorama_processos', []], ['panorama_processos', ['meus' => true, 'situacao' => 'todos']], ['buscar_processos', []]], 'text' => 'Você vê 4 processos e casos.']];
+
+        $events = self::events($t['client']->post('/captain/chat/messages', ['content' => 'Quantos processos eu tenho?']));
+        [$all, $mine, $search] = array_column($this->llm->toolResults, 'result');
+
+        // Sem termo: as contagens incluem o processo em segredo de justiça, a lista não.
+        $this->assertSame([4, 3, 1, ['processos' => 3, 'casos' => 1], 1, 3], [$all['total'], $all['ativos'], $all['encerrados'], $all['porTipo'], $all['emSegredoDeJustica'], $all['ondeVoceEResponsavel']]);
+        $this->assertEquals(['Revisional Silva' => true, 'Consultoria Souza' => false], array_column($all['lista'], 'meu', 'titulo'));
+
+        // Só os da pessoa, em todas as situações.
+        $this->assertSame([3, 2, 1, 1, true], [$mine['total'], $mine['ativos'], $mine['encerrados'], $mine['emSegredoDeJustica'], $mine['somenteOsSeus']]);
+        $this->assertArrayNotHasKey('ondeVoceEResponsavel', $mine);
+        $this->assertEqualsCanonicalizing(['Revisional Silva', 'Trabalhista Lima'], array_column($mine['lista'], 'titulo'));
+
+        // A busca sem termo indica o panorama; o nome do processo em segredo de justiça nunca vai ao modelo.
+        $this->assertStringContainsString('panorama_processos', $search['erro']);
+        $this->assertStringNotContainsString('sigiloso', (string) json_encode($this->llm->toolResults, JSON_UNESCAPED_UNICODE));
+        $first = static fn (string $name) => array_values(array_filter($events, static fn ($e) => $e[0] === $name))[0][1];
+        $this->assertSame(['Contando os processos', '4 no total, 3 ativos'], [$first('tool')['label'], $first('tool_done')['summary']]);
+    }
+
     public function test_mencoes_respeitam_as_permissoes_e_deixam_o_segredo_de_justica_de_fora(): void
     {
         $this->enable();

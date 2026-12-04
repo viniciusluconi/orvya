@@ -449,12 +449,13 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
 
       <div
         className={cn(
-          'flex flex-col rounded-2xl border border-border bg-card shadow-sm transition-shadow focus-within:border-(--captain-line) focus-within:shadow-[0_0_0_3px_var(--captain-glow)]',
+          // O foco é da moldura inteira, nos cantos e na cor do Captain (captain.css), e não do campo de texto.
+          'captain-composer flex flex-col rounded-2xl border border-border bg-card shadow-sm transition-[border-color,box-shadow]',
           hero && 'shadow-md',
         )}
       >
         {(skill || mentions.length > 0) && (
-          <div className="flex flex-wrap gap-1.5 px-3 pt-3" aria-label="Itens da mensagem">
+          <div className="flex flex-wrap gap-1.5 px-3 pt-2.5" aria-label="Itens da mensagem">
             {skill && (
               <Chip icon={skillIcon(skill.id)} label={`/${skill.label}`} tone="captain" onRemove={() => setSkill(null)} removeLabel={`Tirar a habilidade ${skill.label}`} />
             )}
@@ -485,15 +486,15 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
           onBlur={(e) => { if (!root.current?.contains(e.relatedTarget as Node | null)) setPicker(null); }}
           onKeyDown={onKeyDown}
           className={cn(
-            'w-full resize-none border-0 bg-transparent px-4 text-sm leading-relaxed outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed',
-            hero ? 'min-h-16 max-h-72 pt-4 pb-2 text-base' : 'min-h-11 max-h-60 pt-3 pb-1',
+            'w-full resize-none border-0 bg-transparent px-3.5 text-[13px] leading-normal outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed',
+            hero ? 'min-h-14 max-h-72 pt-3 pb-1.5' : 'min-h-10 max-h-60 pt-2.5 pb-1',
           )}
         />
-        <div className="flex items-center gap-1 px-2 pb-2">
+        <div className="flex items-center gap-0.5 px-1.5 pb-1.5">
           <Dropdown
             trigger={(p) => (
-              <IconButton {...p} size="icon-sm" label="Mais opções" className="rounded-full" disabled={!usable}>
-                <Icon name="plus" size="md" aria-hidden />
+              <IconButton {...p} size="icon-xs" label="Mais opções" className="rounded-full" disabled={!usable}>
+                <Icon name="plus" size="sm" aria-hidden />
               </IconButton>
             )}
             items={[
@@ -503,7 +504,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
             ]}
           />
           <Tooltip content="Citar processo, contato, atividade, documento ou publicação">
-            <button type="button" disabled={!usable} onMouseDown={(e) => e.preventDefault()} onClick={() => openMentionFor(null)} className="hidden h-8 items-center gap-1 rounded-full px-2.5 text-xs text-muted-foreground hover:bg-action-hover disabled:opacity-50 sm:flex">
+            <button type="button" disabled={!usable} onMouseDown={(e) => e.preventDefault()} onClick={() => openMentionFor(null)} className="hidden h-7 items-center gap-1 rounded-full px-2 text-xs text-muted-foreground hover:bg-action-hover disabled:opacity-50 sm:flex">
               <span className="font-semibold">@</span> Citar
             </button>
           </Tooltip>
@@ -513,7 +514,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
               disabled={!usable || !!skill}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => insertTrigger('skill')}
-              className="hidden h-8 items-center gap-1 rounded-full px-2.5 text-xs text-muted-foreground hover:bg-action-hover disabled:opacity-50 sm:flex"
+              className="hidden h-7 items-center gap-1 rounded-full px-2 text-xs text-muted-foreground hover:bg-action-hover disabled:opacity-50 sm:flex"
             >
               <span className="font-semibold">/</span> Habilidades
             </button>
@@ -526,12 +527,12 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
               </span>
             )}
             {busy ? (
-              <IconButton size="icon-sm" label="Parar a resposta" className="rounded-full bg-foreground text-background hover:bg-foreground/85" onClick={onStop}>
+              <IconButton size="icon-xs" label="Parar a resposta" className="rounded-full bg-foreground text-background hover:bg-foreground/85" onClick={onStop}>
                 <Icon name="square" size="sm" aria-hidden className="[&_svg]:fill-current" />
               </IconButton>
             ) : (
-              <IconButton size="icon-sm" label="Enviar" className="captain-button rounded-full" disabled={!canSend} onClick={submit}>
-                <Icon name="arrow-up" size="md" aria-hidden />
+              <IconButton size="icon-xs" label="Enviar" className="captain-button rounded-full" disabled={!canSend} onClick={submit}>
+                <Icon name="arrow-up" size="sm" aria-hidden />
               </IconButton>
             )}
           </span>

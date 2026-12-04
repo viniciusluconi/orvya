@@ -109,6 +109,9 @@ it('na conversa vazia saúda e sugere; a resposta chega em tempo real, com as co
 
   expect(await screen.findByText((_, el) => el?.tagName === 'P' && el.textContent === 'Você tem 2 prazos nesta semana.')).toBeTruthy();
   expect(response).toHaveBeenCalledWith('POST', '/captain/chat/messages', { chatId: null, content: 'Quais prazos vencem nesta semana?', mentions: [], skill: null }, expect.objectContaining({ headers: { Accept: 'text/event-stream' } }));
+  // As sugestões se recolhem (saem da leitura de tela) e o composer é o mesmo: não perde o foco nem o que estiver nele.
+  expect(screen.queryByRole('list', { name: 'Sugestões' })).toBeNull();
+  expect(screen.getByLabelText('Mensagem para o Captain')).toBe(box);
   await waitFor(() => expect(screen.getByLabelText('Endereço').textContent).toBe('/app/captain/c9'));
   expect(screen.getByRole('heading', { level: 1, name: 'Quais prazos vencem nesta semana?' })).toBeTruthy();
   expect(await screen.findByRole('link', { name: 'Quais prazos vencem nesta semana?' })).toBeTruthy();

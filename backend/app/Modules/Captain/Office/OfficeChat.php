@@ -53,7 +53,7 @@ class OfficeChat
 
     /** Rótulo da consulta mostrada enquanto o Captain usa cada ferramenta. */
     public const TOOL_LABELS = [
-        'buscar_processos' => 'Buscando processos', 'ver_processo' => 'Lendo o processo', 'listar_prazos' => 'Consultando prazos e audiências',
+        'buscar_processos' => 'Buscando processos', 'panorama_processos' => 'Contando os processos', 'ver_processo' => 'Lendo o processo', 'listar_prazos' => 'Consultando prazos e audiências',
         'buscar_contatos' => 'Buscando contatos', 'ver_contato' => 'Lendo a ficha do contato', 'buscar_atividades' => 'Buscando atividades',
         'ver_atividade' => 'Lendo a atividade', 'buscar_documentos' => 'Buscando documentos', 'ver_documento' => 'Lendo o documento',
         'listar_publicacoes' => 'Consultando publicações', 'ver_publicacao' => 'Lendo a publicação', 'resumo_financeiro' => 'Consultando o financeiro',
@@ -442,6 +442,7 @@ class OfficeChat
 
         return match ($name) {
             'calcular_prazo' => 'Vence em '.($result['vencimentoFormatado'] ?? ''),
+            'panorama_processos' => sprintf('%d no total, %d ativos', (int) ($result['total'] ?? 0), (int) ($result['ativos'] ?? 0)),
             'ver_processo' => 'Cadastro, andamentos e atividades',
             'ver_contato' => (string) ($result['nome'] ?? 'Ficha lida'),
             'propor_atividade', 'propor_documento' => 'Proposta pronta para conferir',

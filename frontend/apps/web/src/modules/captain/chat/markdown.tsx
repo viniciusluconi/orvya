@@ -269,9 +269,9 @@ export function parseInline(source: string): Inline[] {
 // ---------- React ----------
 
 const HEADING_CLASS: Record<number, string> = {
-  1: 'mt-5 mb-2 text-lg font-semibold first:mt-0',
-  2: 'mt-5 mb-2 text-base font-semibold first:mt-0',
-  3: 'mt-4 mb-1.5 text-[0.95rem] font-semibold first:mt-0',
+  1: 'mt-4 mb-1.5 text-[15px] font-semibold first:mt-0',
+  2: 'mt-4 mb-1.5 text-sm font-semibold first:mt-0',
+  3: 'mt-3 mb-1 text-[13px] font-semibold first:mt-0',
 };
 
 function InlineView({ nodes }: { nodes: Inline[] }) {
@@ -295,44 +295,44 @@ function InlineView({ nodes }: { nodes: Inline[] }) {
   );
 }
 
-const CELL = 'border border-border px-2.5 py-1.5 whitespace-normal first:pl-2.5 last:pr-2.5';
+const CELL = 'border border-border px-2 py-1 text-xs whitespace-normal first:pl-2 last:pr-2';
 const ALIGN = { left: 'text-left', center: 'text-center', right: 'text-right' } as const;
 
 function BlockView({ block, tight }: { block: Block; tight?: boolean }): ReactNode {
   switch (block.t) {
     case 'h': {
       const Tag = (`h${Math.min(block.level + 1, 6)}`) as 'h2';
-      return <Tag className={HEADING_CLASS[block.level] ?? 'mt-3 mb-1 text-sm font-semibold first:mt-0'}><InlineView nodes={block.c} /></Tag>;
+      return <Tag className={HEADING_CLASS[block.level] ?? 'mt-3 mb-1 text-[13px] font-semibold first:mt-0'}><InlineView nodes={block.c} /></Tag>;
     }
-    case 'p': return <p className={tight ? 'm-0' : 'my-2.5 leading-relaxed first:mt-0 last:mb-0'}><InlineView nodes={block.c} /></p>;
+    case 'p': return <p className={tight ? 'm-0' : 'my-2 first:mt-0 last:mb-0'}><InlineView nodes={block.c} /></p>;
     case 'ul':
     case 'ol': {
       const Tag = block.t;
       const tightItems = block.items.every((item) => item.filter((b) => b.t === 'p').length <= 1);
       return (
-        <Tag start={block.t === 'ol' && block.start !== 1 ? block.start : undefined} className={cn('my-2.5 flex flex-col gap-1 pl-5 first:mt-0 last:mb-0', block.t === 'ul' ? 'list-disc' : 'list-decimal', '[&_:is(ul,ol)]:my-1')}>
+        <Tag start={block.t === 'ol' && block.start !== 1 ? block.start : undefined} className={cn('my-2 flex flex-col gap-0.5 pl-5 first:mt-0 last:mb-0', block.t === 'ul' ? 'list-disc' : 'list-decimal', '[&_:is(ul,ol)]:my-0.5')}>
           {block.items.map((item, n) => (
-            <li key={n} className="pl-0.5 leading-relaxed marker:text-muted-foreground">
+            <li key={n} className="pl-0.5 marker:text-muted-foreground">
               {item.map((child, k) => <BlockView key={k} block={child} tight={tightItems} />)}
             </li>
           ))}
         </Tag>
       );
     }
-    case 'quote': return <blockquote className="my-2.5 border-l-2 border-border pl-3 text-muted-foreground first:mt-0 last:mb-0">{block.c.map((child, n) => <BlockView key={n} block={child} />)}</blockquote>;
+    case 'quote': return <blockquote className="my-2 border-l-2 border-border pl-3 text-muted-foreground first:mt-0 last:mb-0">{block.c.map((child, n) => <BlockView key={n} block={child} />)}</blockquote>;
     case 'code':
       return (
-        <div className="group/code relative my-3 first:mt-0 last:mb-0">
-          <pre className="m-0 overflow-x-auto rounded-md border border-border bg-muted p-3 pr-10 font-mono text-[0.8rem] leading-relaxed"><code>{block.v}</code></pre>
+        <div className="group/code relative my-2.5 first:mt-0 last:mb-0">
+          <pre className="m-0 overflow-x-auto rounded-md border border-border bg-muted p-2.5 pr-10 font-mono text-xs leading-relaxed"><code>{block.v}</code></pre>
           <span className="absolute top-1.5 right-1.5 opacity-70 transition-opacity group-hover/code:opacity-100">
             <CopyButton text={block.v} iconOnly label="Copiar código" size="icon-xs" variant="ghost" />
           </span>
         </div>
       );
-    case 'hr': return <hr className="my-4 border-border" />;
+    case 'hr': return <hr className="my-3 border-border" />;
     case 'table':
       return (
-        <div className="my-3 first:mt-0 last:mb-0">
+        <div className="my-2.5 first:mt-0 last:mb-0">
           <Table className="border-collapse">
             <TableHeader>
               <TableRow className="hover:bg-transparent">
@@ -356,7 +356,7 @@ function BlockView({ block, tight }: { block: Block; tight?: boolean }): ReactNo
 
 export function Markdown({ text, className }: { text: string; className?: string }) {
   const blocks = parseBlocks(text);
-  return <div className={cn('text-sm [overflow-wrap:anywhere]', className)}>{blocks.map((block, n) => <BlockView key={n} block={block} />)}</div>;
+  return <div className={cn('text-[13px] leading-[1.6] [overflow-wrap:anywhere]', className)}>{blocks.map((block, n) => <BlockView key={n} block={block} />)}</div>;
 }
 
 // ---------- HTML (minuta salva nos documentos) ----------
