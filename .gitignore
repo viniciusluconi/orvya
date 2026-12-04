@@ -34,3 +34,8 @@ tests/e2e/.auth-*/
 tests/e2e/test-results/
 tests/e2e/playwright-report/
 tests/e2e/full-results/
+
+# Backups locais do servidor (dumps do banco de produção, cópias de configuração e do compose): nunca versionar
+/backups/
+backend/storage/*-backup-*.json
+*.bak-*
