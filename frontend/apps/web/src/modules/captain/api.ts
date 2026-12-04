@@ -29,7 +29,7 @@ export interface CaptainAccountView {
   ready: boolean;
   captainReady: boolean;
   claude: { connected: boolean; last4: string | null; checkedAt: string | null };
-  chatgpt: { available: boolean; connected: boolean; email: string | null; plan: string | null; connectedBy: string | null; connectedAt: string | null };
+  chatgpt: { available: boolean; simulated: boolean; connected: boolean; email: string | null; plan: string | null; connectedBy: string | null; connectedAt: string | null };
   usage: { month: string; actions: number; captainActions: number; includedActions: number; extraActions: number; extraActionCents: number };
   lastError: string | null;
   lastErrorAt: string | null;

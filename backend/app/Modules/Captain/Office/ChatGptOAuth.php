@@ -15,16 +15,36 @@ use Illuminate\Support\Str;
  * código no Orvya, e o fluxo é o mesmo.
  *
  * A tentativa fica 10 min no cache, presa ao escritório e ao usuário que começou. O client ID (`oaiapp_…`) vem da
- * aprovação do Orvya no programa da OpenAI (CAPTAIN_CHATGPT_CLIENT_ID); sem ele, a opção aparece como aguardando
- * aprovação.
+ * aprovação do Orvya no programa da OpenAI (CAPTAIN_CHATGPT_CLIENT_ID). Sem ele, o fluxo usa o provedor simulado
+ * ({@see SimulatedChatGptProvider}) quando CAPTAIN_CHATGPT_SIMULATED=true; o padrão é ligado fora de produção e
+ * desligado em produção. Sem client ID e sem o simulado, a opção aparece como aguardando aprovação.
  */
 class ChatGptOAuth
 {
     private const TTL = 600;
 
+    public function __construct(private SimulatedChatGptProvider $simulated) {}
+
     public static function configured(): bool
     {
-        return (string) config('orvya.captain.chatgpt_client_id') !== '';
+        return self::clientId() !== '';
+    }
+
+    /** O client ID real sempre vence; o simulado entra quando configurado (em produção, só com a opção explícita). */
+    public static function simulated(): bool
+    {
+        if (trim((string) config('orvya.captain.chatgpt_client_id')) !== '') {
+            return false;
+        }
+
+        return (bool) config('orvya.captain.chatgpt_simulated');
+    }
+
+    public static function clientId(): string
+    {
+        $real = trim((string) config('orvya.captain.chatgpt_client_id'));
+
+        return $real !== '' ? $real : (self::simulated() ? SimulatedChatGptProvider::CLIENT_ID : '');
     }
 
     public static function redirectUri(): string
@@ -48,13 +68,22 @@ class ChatGptOAuth
         if (! self::configured()) {
             throw Errors::rule('CAPTAIN_CHATGPT_UNAVAILABLE', 'A conexão com o ChatGPT ainda aguarda a aprovação do Orvya pela OpenAI.');
         }
+        $simulated = self::simulated();
+        $clientId = self::clientId();
         $verifier = self::b64url(random_bytes(48));
         $state = Str::random(40);
         $nonce = Str::random(32);
-        Cache::put(self::cacheKey($state), ['tenantId' => $tenantId, 'userId' => $userId, 'verifier' => $verifier, 'nonce' => $nonce], self::TTL);
+        Cache::put(self::cacheKey($state), [
+            'tenantId' => $tenantId,
+            'userId' => $userId,
+            'verifier' => $verifier,
+            'nonce' => $nonce,
+            'clientId' => $clientId,
+            'simulated' => $simulated,
+        ], self::TTL);
         $query = http_build_query([
             'response_type' => 'code',
-            'client_id' => (string) config('orvya.captain.chatgpt_client_id'),
+            'client_id' => $clientId,
             'redirect_uri' => self::redirectUri(),
             'scope' => (string) config('orvya.captain.chatgpt_scopes'),
             'state' => $state,
@@ -62,8 +91,9 @@ class ChatGptOAuth
             'code_challenge' => self::b64url(hash('sha256', $verifier, true)),
             'code_challenge_method' => 'S256',
         ], '', '&', PHP_QUERY_RFC3986);
+        $authorize = $simulated ? SimulatedChatGptProvider::authorizeUrl() : (string) config('orvya.captain.chatgpt_authorize_url');
 
-        return ['url' => (string) config('orvya.captain.chatgpt_authorize_url').'?'.$query, 'redirectUri' => self::redirectUri()];
+        return ['url' => $authorize.(str_contains($authorize, '?') ? '&' : '?').$query, 'redirectUri' => self::redirectUri()];
     }
 
     /**
@@ -74,18 +104,19 @@ class ChatGptOAuth
     public function finish(string $tenantId, string $userId, string $code, string $state): array
     {
         $attempt = Cache::pull(self::cacheKey($state));
-        if (! is_array($attempt) || $attempt['tenantId'] !== $tenantId || $attempt['userId'] !== $userId) {
+        if (! is_array($attempt) || ($attempt['tenantId'] ?? null) !== $tenantId || ($attempt['userId'] ?? null) !== $userId) {
             throw Errors::rule('CAPTAIN_CHATGPT_STATE', 'Esta autorização expirou ou não foi iniciada por você. Clique em Continuar com ChatGPT de novo.');
         }
-        $tokens = $this->token([
+        $form = [
             'grant_type' => 'authorization_code',
             'code' => $code,
             'redirect_uri' => self::redirectUri(),
-            'client_id' => (string) config('orvya.captain.chatgpt_client_id'),
-            'code_verifier' => $attempt['verifier'],
-        ]);
+            'client_id' => (string) ($attempt['clientId'] ?? self::clientId()),
+            'code_verifier' => (string) ($attempt['verifier'] ?? ''),
+        ];
+        $tokens = ($attempt['simulated'] ?? false) ? $this->simulated->token($form) : $this->token($form);
         $claims = self::claims((string) ($tokens['id_token'] ?? ''));
-        if (isset($claims['nonce']) && $claims['nonce'] !== $attempt['nonce']) {
+        if (isset($claims['nonce']) && $claims['nonce'] !== ($attempt['nonce'] ?? null)) {
             throw Errors::rule('CAPTAIN_CHATGPT_STATE', 'A resposta da OpenAI não corresponde a esta autorização. Tente de novo.');
         }
 
@@ -99,7 +130,14 @@ class ChatGptOAuth
      */
     public function refresh(string $refreshToken): array
     {
-        $tokens = $this->token(['grant_type' => 'refresh_token', 'refresh_token' => $refreshToken, 'client_id' => (string) config('orvya.captain.chatgpt_client_id')]);
+        if (str_starts_with($refreshToken, SimulatedChatGptProvider::REFRESH_PREFIX)) {
+            if (! self::simulated()) {
+                throw new OfficeLlmException('AUTH', 'A conexão simulada com o ChatGPT não vale mais neste ambiente. Conecte de novo.');
+            }
+            $tokens = $this->simulated->refresh($refreshToken);
+        } else {
+            $tokens = $this->token(['grant_type' => 'refresh_token', 'refresh_token' => $refreshToken, 'client_id' => self::clientId()]);
+        }
 
         return self::result($tokens, self::claims((string) ($tokens['id_token'] ?? '')));
     }

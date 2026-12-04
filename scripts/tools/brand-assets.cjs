@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Gera os derivados da identidade visual a partir dos arquivos oficiais (docs/identidade-visual/arquivos-da-marca):
+// Gera os derivados da identidade visual a partir dos arquivos oficiais (assets/brand):
 // favicon e ícone do aplicativo, SVGs públicos da marca, PNGs 2x dos e-mails (logo, símbolo e ícones dos modelos) e o
 // logo dos PDFs do engine. Os derivados usam os traçados originais e as cores do app.
 //
@@ -12,7 +12,7 @@ const { dirname, join } = require('node:path');
 
 const sharp = require(require.resolve('sharp', { paths: [process.cwd(), '/app/node_modules', join(__dirname, '../../services/engine/node_modules')] }));
 const ROOT = join(__dirname, '../..');
-const SRC = join(ROOT, 'docs/identidade-visual/arquivos-da-marca');
+const SRC = join(ROOT, 'assets/brand');
 /** Remove os metadados C2PA (manifesto em base64) e os atributos que só servem a eles. */
 const strip = (svg) => svg.replace(/<metadata>[\s\S]*?<\/metadata>/g, '').replace(/\s+xmlns:c2pa="[^"]*"/, '').trim() + '\n';
 const out = (file, data) => {

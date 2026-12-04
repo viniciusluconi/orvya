@@ -22,7 +22,7 @@ const ACCOUNT: CaptainAccountView = {
   ready: true,
   captainReady: true,
   claude: { connected: false, last4: null, checkedAt: null },
-  chatgpt: { available: true, connected: false, email: null, plan: null, connectedBy: null, connectedAt: null },
+  chatgpt: { available: true, simulated: false, connected: false, email: null, plan: null, connectedBy: null, connectedAt: null },
   usage: { month: '2026-12', actions: 12, captainActions: 12, includedActions: 100, extraActions: 0, extraActionCents: 20 },
   lastError: null,
   lastErrorAt: null,
@@ -86,6 +86,28 @@ it('"Continuar com ChatGPT" abre a autorização e aceita o código colado, com 
   fireEvent.click(screen.getByRole('button', { name: 'Concluir' }));
   await waitFor(() => expect(post).toHaveBeenCalledWith('/captain/account/chatgpt/finish', { code: 'cod-123', state: 'st-1' }));
   expect(await screen.findByText(/Conectado como ana@example.test · Plus/)).toBeTruthy();
+});
+
+it('avisa que a conexão com o ChatGPT é simulada', async () => {
+  open({ chatgpt: { ...ACCOUNT.chatgpt, simulated: true } });
+  expect(await screen.findByText(/Modo simulado: a autorização acontece dentro do próprio Orvya/)).toBeTruthy();
+});
+
+it('relê a conta ao voltar para a aba depois de autorizar na outra janela', async () => {
+  open({ chatgpt: { ...ACCOUNT.chatgpt, simulated: true } });
+  await screen.findByText('Pela sua assinatura do ChatGPT');
+  vi.spyOn(window, 'open').mockReturnValue(null);
+  vi.spyOn(api, 'post').mockResolvedValue({ url: 'http://localhost/api/v1/captain/chatgpt/simulado/authorize?client_id=orvya-captain-simulado&state=st-2' } as never);
+  fireEvent.click(screen.getByRole('button', { name: 'Continuar com ChatGPT' }));
+  await screen.findByLabelText('Código de autorização');
+  const get = vi.mocked(api.get);
+  get.mockImplementation(async (path: string) => {
+    if (path === '/captain/usage') return { month: '2026-12', byFeature: {}, byUser: [], failed: 0 } as never;
+    return { ...ACCOUNT, provider: 'CHATGPT', chatgpt: { ...ACCOUNT.chatgpt, simulated: true, connected: true, email: 'chatgpt.simulado@orvya.test', plan: 'plus' } } as never;
+  });
+  fireEvent.focus(window);
+  expect(await screen.findByText(/Conectado como chatgpt.simulado@orvya.test · Plus/)).toBeTruthy();
+  expect(screen.getByText(/Conexão simulada para demonstração/)).toBeTruthy();
 });
 
 it('conclui a volta do ChatGPT pela querystring e volta para Configurações › Captain', async () => {

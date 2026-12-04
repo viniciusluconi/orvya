@@ -11,6 +11,7 @@ use App\Models\Matter;
 use App\Models\PlatformInvoice;
 use App\Models\Publication;
 use App\Models\Subscription;
+use App\Modules\Captain\Office\ChatGptOAuth;
 use App\Modules\Captain\Office\FakeOfficeLlm;
 use App\Modules\Captain\Office\OfficeAdminService;
 use App\Modules\Captain\Office\OfficeLlm;
@@ -154,6 +155,7 @@ class CaptainOfficeTest extends TestCase
     public function test_chatgpt_pela_assinatura_com_pkce_state_e_renovacao_do_token(): void
     {
         $this->enable();
+        config(['orvya.captain.chatgpt_client_id' => null, 'orvya.captain.chatgpt_simulated' => false]);
         $t = $this->createTenantWithOwner();
         $t['client']->post('/captain/account/chatgpt/start', [])->assertStatus(422)->assertJsonPath('error.code', 'CAPTAIN_CHATGPT_UNAVAILABLE');
         config(['orvya.captain.chatgpt_client_id' => 'oaiapp_teste']);
@@ -192,6 +194,118 @@ class CaptainOfficeTest extends TestCase
         Http::assertSent(static fn ($r) => ($r['grant_type'] ?? null) === 'refresh_token' && $r['refresh_token'] === 'rt-1');
 
         $t['client']->del('/captain/account/chatgpt')->assertOk()->assertJsonPath('chatgpt.connected', false);
+    }
+
+    public function test_chatgpt_simulado_com_pkce_state_e_renovacao_local(): void
+    {
+        config(['orvya.captain.chatgpt_client_id' => null, 'orvya.captain.chatgpt_simulated' => true]);
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+
+        // O start aponta para o provedor local com o client ID simulado e PKCE S256.
+        $start = $t['client']->post('/captain/account/chatgpt/start', [])->assertOk();
+        $url = (string) $start->json('url');
+        $this->assertStringContainsString('/api/v1/captain/chatgpt/simulado/authorize?', $url);
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $q);
+        $this->assertSame('orvya-captain-simulado', $q['client_id']);
+        $this->assertSame('S256', $q['code_challenge_method']);
+        $this->assertSame(ChatGptOAuth::redirectUri(), $q['redirect_uri']);
+        $this->assertNotEmpty($q['state']);
+        $this->assertNotEmpty($q['nonce']);
+        $this->assertNotEmpty($q['code_challenge']);
+
+        // A autorização simula o consentimento e volta com code/state.
+        $auth = $t['client']->get('/captain/chatgpt/simulado/authorize?'.(string) parse_url($url, PHP_URL_QUERY))->assertStatus(302);
+        $location = (string) $auth->headers->get('Location');
+        $this->assertStringStartsWith(ChatGptOAuth::redirectUri().'?', $location);
+        parse_str((string) parse_url($location, PHP_URL_QUERY), $cb);
+        $this->assertSame($q['state'], $cb['state']);
+        $this->assertNotEmpty($cb['code']);
+
+        // A volta conclui o OAuth local: conta e plano simulados, sem token na resposta.
+        $view = $t['client']->post('/captain/account/chatgpt/finish', ['code' => $cb['code'], 'state' => $cb['state']])->assertOk();
+        $this->assertSame('CHATGPT', $view->json('provider'));
+        $this->assertSame('chatgpt.simulado@orvya.test', $view->json('chatgpt.email'));
+        $this->assertSame('plus', $view->json('chatgpt.plan'));
+        $this->assertTrue($view->json('chatgpt.simulated'));
+        $this->assertStringNotContainsString('sim_at_', $view->getContent());
+        $this->assertStringNotContainsString('sim_rt_', $view->getContent());
+
+        // O token simulado alimenta o motor e a renovação acontece no próprio Orvya.
+        $this->llm->script = [['text' => 'ok']];
+        $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'texto'])->assertOk();
+        $first = (string) $this->llm->calls[0]['credential']['accessToken'];
+        $this->assertStringStartsWith('sim_at_', $first);
+        CaptainAccount::admin()->where('tenantId', $t['tenant']->id)->update(['chatgptExpiresAt' => Carbon::now()->subMinute()]);
+        $this->llm->script[] = ['text' => 'ok'];
+        $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'texto'])->assertOk();
+        $second = (string) $this->llm->calls[1]['credential']['accessToken'];
+        $this->assertStringStartsWith('sim_at_', $second);
+        $this->assertNotSame($first, $second);
+
+        // O state é de uso único.
+        $t['client']->post('/captain/account/chatgpt/finish', ['code' => $cb['code'], 'state' => $cb['state']])
+            ->assertStatus(422)->assertJsonPath('error.code', 'CAPTAIN_CHATGPT_STATE');
+
+        // O endpoint de token recusa PKCE que não confere com o challenge emitido.
+        $start = $t['client']->post('/captain/account/chatgpt/start', [])->assertOk();
+        $query = (string) parse_url((string) $start->json('url'), PHP_URL_QUERY);
+        $auth = $t['client']->get('/captain/chatgpt/simulado/authorize?'.$query)->assertStatus(302);
+        parse_str((string) parse_url((string) $auth->headers->get('Location'), PHP_URL_QUERY), $cb);
+        $t['client']->post('/captain/chatgpt/simulado/token', [
+            'grant_type' => 'authorization_code',
+            'code' => $cb['code'],
+            'redirect_uri' => ChatGptOAuth::redirectUri(),
+            'client_id' => 'orvya-captain-simulado',
+            'code_verifier' => str_repeat('a', 64),
+        ])->assertStatus(422)->assertJsonPath('error.code', 'CAPTAIN_CHATGPT_OAUTH');
+
+        // Sem client_id, ou com outro redirect_uri, a autorização é recusada.
+        $start = $t['client']->post('/captain/account/chatgpt/start', [])->assertOk();
+        parse_str((string) parse_url((string) $start->json('url'), PHP_URL_QUERY), $q);
+        $t['client']->get('/captain/chatgpt/simulado/authorize?'.http_build_query(['client_id' => 'outro'] + $q))->assertStatus(422);
+        $t['client']->get('/captain/chatgpt/simulado/authorize?'.http_build_query(['redirect_uri' => 'https://evil.test/cb'] + $q))->assertStatus(422);
+        $auth = $t['client']->get('/captain/chatgpt/simulado/authorize?'.http_build_query($q))->assertStatus(302);
+        parse_str((string) parse_url((string) $auth->headers->get('Location'), PHP_URL_QUERY), $cb);
+        $t['client']->post('/captain/chatgpt/simulado/token', ['grant_type' => 'authorization_code', 'code' => $cb['code'], 'redirect_uri' => ChatGptOAuth::redirectUri(), 'code_verifier' => str_repeat('a', 64)])
+            ->assertStatus(422)->assertJsonPath('error.code', 'CAPTAIN_CHATGPT_OAUTH');
+
+        // Com o client ID real configurado, o simulado some e a conexão simulada não renova mais.
+        config(['orvya.captain.chatgpt_client_id' => 'oaiapp_teste']);
+        $t['client']->get('/captain/chatgpt/simulado/authorize?'.http_build_query($q))->assertStatus(404);
+        CaptainAccount::admin()->where('tenantId', $t['tenant']->id)->update(['chatgptExpiresAt' => Carbon::now()->subMinute()]);
+        Http::preventStrayRequests();
+        $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'texto'])->assertStatus(502);
+        $this->assertNotNull(CaptainAccount::admin()->where('tenantId', $t['tenant']->id)->value('lastError'));
+    }
+
+    public function test_chatgpt_simulado_pode_ser_habilitado_em_producao(): void
+    {
+        $this->app->detectEnvironment(static fn () => 'production');
+        config(['orvya.captain.chatgpt_client_id' => null, 'orvya.captain.chatgpt_simulated' => true]);
+        $this->assertTrue(ChatGptOAuth::simulated());
+        $this->assertSame('orvya-captain-simulado', ChatGptOAuth::clientId());
+
+        // O padrão em produção é desligado; só a variável explícita liga.
+        config(['orvya.captain.chatgpt_simulated' => false]);
+        $this->assertFalse(ChatGptOAuth::simulated());
+
+        // Com o client ID real, o simulado continua fora, mesmo ligado.
+        config(['orvya.captain.chatgpt_simulated' => true, 'orvya.captain.chatgpt_client_id' => 'oaiapp_teste']);
+        $this->assertFalse(ChatGptOAuth::simulated());
+        $this->assertSame('oaiapp_teste', ChatGptOAuth::clientId());
+    }
+
+    public function test_token_simulado_nunca_vai_para_a_api_real_do_chatgpt(): void
+    {
+        Http::preventStrayRequests();
+        try {
+            (new OfficeLlmClient)->run(['provider' => 'CHATGPT', 'accessToken' => 'sim_at_abc', 'accountId' => 'acc_simulado'], 'gpt-5.1', 'sistema', [['role' => 'user', 'content' => 'oi']]);
+            $this->fail('O token simulado não deveria chegar à API.');
+        } catch (OfficeLlmException $e) {
+            $this->assertSame('REQUEST', $e->kind);
+            $this->assertStringContainsString('simulada', $e->getMessage());
+        }
     }
 
     public function test_publicacao_resume_e_sugere_prazo_com_os_feriados_e_respeita_o_segredo(): void

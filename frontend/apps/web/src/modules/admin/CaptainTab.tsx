@@ -78,6 +78,14 @@ export default function CaptainTab() {
       setCode('');
     }
   };
+  // Com a autorização em outra janela, ao voltar para esta o estado da conta é relido (o fluxo simulado conclui na
+  // janela nova e esta ficaria com a conta antiga até recarregar).
+  useEffect(() => {
+    if (!pending) return;
+    const onFocus = () => void q.refetch();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [pending, q.refetch]);
   // Volta do "Continuar com ChatGPT" (código e state na querystring).
   useEffect(() => {
     const c = sp.get('code');
@@ -147,6 +155,7 @@ export default function CaptainTab() {
         <p className="m-0 text-sm">
           Conectado{a.chatgpt.email ? ` como ${a.chatgpt.email}` : ''}{a.chatgpt.plan ? ` · ${a.chatgpt.plan[0].toUpperCase()}${a.chatgpt.plan.slice(1)}` : ''}.
           {a.chatgpt.connectedBy && <span className="block text-xs text-muted-foreground">Por {a.chatgpt.connectedBy}{a.chatgpt.connectedAt ? ` em ${date(a.chatgpt.connectedAt)}` : ''}. O plano é pessoal: os limites são os da conta de quem conectou.</span>}
+          {a.chatgpt.simulated && <span className="block text-xs text-muted-foreground">Conexão simulada para demonstração: os tokens não valem no ChatGPT real.</span>}
         </p>
         <div className="flex flex-wrap gap-2">
           {a.provider !== 'CHATGPT' && <Button variant="outline" size="sm" loading={busy === 'save'} onClick={() => void save({ provider: 'CHATGPT' }, 'O escritório passou a usar o ChatGPT.')}>Usar o ChatGPT</Button>}
@@ -165,6 +174,7 @@ export default function CaptainTab() {
     ) : (
       <>
         <Button className="self-start" loading={busy === 'chatgpt'} onClick={() => void startChatgpt()}>Continuar com ChatGPT</Button>
+        {a.chatgpt.simulated && <p className="m-0 text-xs text-muted-foreground">Modo simulado: a autorização acontece dentro do próprio Orvya e não acessa o ChatGPT.</p>}
         {pending && (
           <FormStack>
             <p className="m-0 text-sm text-muted-foreground">Entre na sua conta do ChatGPT na janela que abriu e autorize o Orvya. Se a OpenAI mostrar um código, cole aqui.</p>
