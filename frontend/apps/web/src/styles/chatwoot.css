@@ -13,7 +13,7 @@
  * - menus: painel em rounded-xl (12 px), itens com cantos de 8 px e hover alpha-2;
  * - tabelas: cabeçalho sem caixa alta, na cor do texto, linhas separadas pela borda weak;
  * - selos: a etiqueta do Chatwoot (texto normal, cantos de 6 px, fundo tingido no tom do selo).
- * Mantidas como no Orvya: as abas (sublinhadas, a pedido do responsável).
+ * - abas: o TabBar (pílula de 32 px, aba atual em branco com o texto azul), numa linha, com o "Mais" para as que sobram.
  * Mantidos por acessibilidade (WCAG 1.4.11, 3:1): a borda do checkbox e o trilho do switch desligado, que no Chatwoot
  * ficam claros demais, e o foco do teclado (linha azul com o anel claro do global.css).
  */
@@ -161,6 +161,46 @@
 /* ---- Chips de filtro e de ação: texto normal (sem caixa alta) e cantos de 8 px, como os filtros ativos do Chatwoot ---- */
 [data-slot='action-chip'] { border-radius: 8px; }
 [data-slot='action-chip'], [data-slot='action-chip'] * { text-transform: none; }
+
+/* ---- Abas: o TabBar do Chatwoot, nas medidas dele — pílula em cinza translúcido, sem a linha de baixo, abas de 32 px
+   com 16 px de respiro, texto de 14 px no peso normal; a atual em branco, com sombra leve, contorno fino e o texto azul;
+   as outras em cinza, que fica azul no hover. Numa linha só: as abas que não cabem vão para o menu "Mais" no fim da
+   pílula (Layout.tsx › Tabs; antes sumiam numa rolagem horizontal, no painel estreito do contato). Vale para as
+   abas comuns (tabs-list) e as de rota (navigation-menu), no app e no Super Admin: o `:is(:root, :root[data-shell])`
+   vence o tabs.css (carregado depois) e o superadmin.css. ---- */
+:is(:root, :root[data-shell]) .orvya-tab-bar:not([data-orientation='vertical']) {
+  width: fit-content;
+  max-width: 100%;
+  flex-wrap: nowrap;
+  gap: 0;
+  overflow: visible;
+  border-bottom: 0;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+}
+:is(:root, :root[data-shell]) .orvya-tab-bar [data-slot='navigation-menu-list'] { flex-wrap: nowrap; gap: 0; }
+/* A lista dentro da pílula (abas comuns) e o medidor invisível não repetem o fundo nem os cantos da pílula. */
+:is(:root, :root[data-shell]) :is([data-tab-frame], .orvya-tab-ruler) > .orvya-tab-bar { background: none; border-radius: 0; }
+:is(:root, :root[data-shell]) .orvya-tab-ruler > .orvya-tab-bar { width: max-content; max-width: none; }
+:is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab {
+  height: 2rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 8px;
+  color: var(--muted-foreground);
+  font-weight: 400;
+  transition: color .2s ease-out, background-color .2s ease-out, box-shadow .2s ease-out;
+}
+:is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab:hover { color: var(--primary-text); }
+:is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab:is([aria-selected='true'], [aria-current='page']) {
+  background: var(--card);
+  color: var(--primary-text);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 6%), inset 0 0 0 1px var(--cw-weak);
+}
+:is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab:focus-visible { outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) {
+  :is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab { transition: none; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   :is([data-slot='button'], .group\/button) { transition: none; }

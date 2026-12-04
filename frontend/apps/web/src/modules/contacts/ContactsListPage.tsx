@@ -77,7 +77,7 @@ function ContactCard({
     <li
       data-slot="contact-card"
       aria-label={c.name}
-      className={cn('group/card overflow-hidden rounded-xl bg-card ring-1 ring-border dark:ring-ink-neutral/10', selected && 'bg-list-selected')}
+      className={cn('group/card overflow-hidden rounded-xl border border-border bg-card dark:border-ink-neutral/10', selected && 'bg-list-selected')}
     >
       <div className="flex items-center gap-3 px-4 py-4 sm:gap-4 sm:px-6 sm:py-5">
         <div className="relative shrink-0">
@@ -85,7 +85,7 @@ function ContactCard({
           {selectable && (
             <div
               className={cn(
-                'absolute inset-0 flex items-center justify-center rounded-full bg-card/70 ring-1 ring-border backdrop-blur-[2px] transition-opacity',
+                'absolute inset-0 flex items-center justify-center rounded-full border border-border bg-card/70 backdrop-blur-[2px] transition-opacity',
                 selected ? 'opacity-100' : 'opacity-0 group-hover/card:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100',
               )}
             >

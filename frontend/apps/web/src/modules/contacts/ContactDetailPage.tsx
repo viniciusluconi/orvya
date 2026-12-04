@@ -170,7 +170,7 @@ export default function ContactDetailPage() {
         </div>
       </div>
 
-      <aside aria-label="Vínculos do contato" className="flex w-full min-w-0 flex-col gap-4 rounded-xl bg-card p-4 ring-1 ring-border sm:p-6 xl:w-[30rem] xl:shrink-0 dark:ring-ink-neutral/10">
+      <aside aria-label="Vínculos do contato" className="flex w-full min-w-0 flex-col gap-4 rounded-xl bg-card p-4 border border-border sm:p-6 xl:w-[30rem] xl:shrink-0 dark:border-ink-neutral/10">
         <Tabs<ContactTab>
           value={sideTab} renderLink={(item, props, content) => <Link to={`/app/contacts/${id}/${item.key}`} {...props}>{content}</Link>}
           ariaLabel="Abas do contato"
@@ -342,7 +342,7 @@ function RelatedCard({ title, to, badge, trailing, lines, action }: {
   action?: ReactNode;
 }) {
   return (
-    <div className="relative flex flex-col gap-1 rounded-xl bg-card px-4 py-3 ring-1 ring-border dark:ring-ink-neutral/10">
+    <div className="relative flex flex-col gap-1 rounded-xl border border-border bg-card px-4 py-3 dark:border-ink-neutral/10">
       <div className="flex items-start justify-between gap-2">
         {to ? (
           <Link to={to} className="min-w-0 text-sm leading-5 font-medium text-foreground no-underline after:absolute after:inset-0 after:rounded-xl hover:underline">{title}</Link>

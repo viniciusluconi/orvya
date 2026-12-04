@@ -66,3 +66,26 @@
   flex-direction: column;
   align-items: stretch;
 }
+
+/* A pílula das abas comuns envolve a lista (tablist) e o "Mais" (Layout.tsx › Tabs): a lista interna não repete a barra. */
+[data-tab-frame] > .orvya-tab-bar {
+  width: auto;
+  max-width: none;
+  border-bottom: 0;
+  overflow: visible;
+  gap: inherit;
+}
+
+/* Medidor invisível das abas (Layout.tsx › TabRuler): mede a largura de cada aba e do "Mais" sem ocupar espaço, sem
+   criar rolagem na página e fora da leitura e do foco. */
+.orvya-tab-ruler {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+.orvya-tab-ruler > .orvya-tab-bar { width: max-content; max-width: none; flex-wrap: nowrap; }

@@ -17,6 +17,7 @@ import { Progress } from '@orvya/ui/shadcn/progress';
 import { Skeleton as SkeletonBlock } from '@orvya/ui/shadcn/skeleton';
 import { Spinner as SpinnerIcon } from '@orvya/ui/shadcn/spinner';
 import { Tabs as TabsRoot, TabsList, TabsTrigger } from '@orvya/ui/shadcn/tabs';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@orvya/ui/shadcn/dropdown-menu';
 import { Illustration, type IllustrationName } from './Illustration';
 
 export interface TabItem<K extends string = string> {
@@ -77,9 +78,91 @@ export function useActiveItemInView(root: RefObject<HTMLElement | null>, value: 
 export type TabLinkRenderer<K extends string> = (item: TabItem<K>, props: { className: string; 'aria-current'?: 'page' }, content: ReactNode) => ReactNode;
 
 /**
+ * Abas que cabem na barra e as que vão para o menu "Mais" (desde 04/12/2026: a barra fica numa linha só, sem esconder
+ * abas numa rolagem). Um medidor invisível (`ruler`) tem todas as abas e o "Mais", com as mesmas classes, e dá a largura
+ * de cada uma; `frame` é o elemento cuja largura útil é o espaço da barra. A aba atual sempre fica na barra (entra
+ * primeiro, seguida das outras na ordem). Sem medida (jsdom, ou antes do layout), todas aparecem.
+ */
+function useTabOverflow<K extends string>(keys: K[], active: K) {
+  const frame = useRef<HTMLElement | null>(null);
+  const ruler = useRef<HTMLDivElement | null>(null);
+  const [shown, setShown] = useState<K[] | null>(null);
+  const signature = keys.join('\u0000');
+  useLayoutEffect(() => {
+    const host = frame.current;
+    const meter = ruler.current;
+    if (!host || !meter) return;
+    const calc = () => {
+      const style = getComputedStyle(host);
+      const room = host.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
+      const cells = Array.from(meter.children) as HTMLElement[];
+      const widths = keys.map((_, i) => cells[i]?.getBoundingClientRect().width ?? 0);
+      const more = cells[keys.length]?.getBoundingClientRect().width ?? 0;
+      const total = widths.reduce((sum, w) => sum + w, 0);
+      let next: K[] | null = null;
+      if (room > 0 && total > room + 0.5) {
+        const activeIndex = keys.indexOf(active);
+        const order = keys.map((_, i) => i).filter((i) => i !== activeIndex);
+        if (activeIndex >= 0) order.unshift(activeIndex);
+        const picked = new Set<number>();
+        let used = more;
+        for (const i of order) {
+          if (picked.size > 0 && used + widths[i] > room + 0.5) break;
+          used += widths[i];
+          picked.add(i);
+        }
+        next = keys.filter((_, i) => picked.has(i));
+      }
+      setShown((prev) => (prev === next || (prev && next && prev.length === next.length && prev.every((k, i) => k === next![i])) ? prev : next));
+    };
+    calc();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(calc);
+    observer.observe(host);
+    observer.observe(meter);
+    return () => observer.disconnect();
+    // `signature` resume as chaves visíveis.
+  }, [signature, active]);
+  return { frame, ruler, shown };
+}
+
+/** Medidor invisível das abas (largura de cada uma e do "Mais"), fora da leitura e do foco. */
+function TabRuler<K extends string>({ items, rulerRef }: { items: TabItem<K>[]; rulerRef: RefObject<HTMLDivElement | null> }) {
+  return (
+    <div aria-hidden className="orvya-tab-ruler">
+      <div ref={rulerRef} className="orvya-tab-bar">
+        {items.map((item) => <span key={item.key} className="orvya-tab inline-flex items-center gap-1.5"><TabContent item={item} /></span>)}
+        <span className="orvya-tab inline-flex items-center gap-1.5">Mais<ChevronDownIcon className="size-4" /></span>
+      </div>
+    </div>
+  );
+}
+
+/** "Mais": as abas que não couberam, num menu no fim da barra (links de rota com `renderLink`). */
+function TabMore<K extends string>({ items, onPick, renderLink }: { items: TabItem<K>[]; onPick?: (k: K) => void; renderLink?: TabLinkRenderer<K> }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className="orvya-tab inline-flex items-center gap-1.5" data-tab-more="">
+          Mais<ChevronDownIcon className="size-4" aria-hidden />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {items.map((item) => renderLink ? (
+          <DropdownMenuItem key={item.key} asChild>{renderLink(item, { className: '' }, <TabContent item={item} />)}</DropdownMenuItem>
+        ) : (
+          <DropdownMenuItem key={item.key} onSelect={() => onPick?.(item.key)}><TabContent item={item} /></DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/**
  * Abas do shadcn com ativação manual: setas, Home e End movem o foco; clique, Enter ou Espaço abrem o painel.
  * Com `renderLink` (ou itens com `to`), as abas viram links de rota dentro de uma navegação com a mesma aparência; o
- * link recebe o conteúdo padrão da aba (`content`), com a situação e sem contador.
+ * link recebe o conteúdo padrão da aba (`content`), com a situação e sem contador. As abas que não cabem na linha vão
+ * para o menu "Mais", no fim da barra.
  */
 export function Tabs<K extends string>({
   items,
@@ -100,8 +183,10 @@ export function Tabs<K extends string>({
 }) {
   const visible = items.filter((item) => !item.hidden);
   const bar = useRef<HTMLElement | null>(null);
-  // No celular a barra rola na horizontal: a aba atual (inclusive a de uma rota no fim da lista) fica à vista.
   useActiveItemInView(bar, value);
+  const { frame, ruler, shown } = useTabOverflow(visible.map((item) => item.key), value);
+  const inBar = shown ? visible.filter((item) => shown.includes(item.key)) : visible;
+  const extra = shown ? visible.filter((item) => !shown.includes(item.key)) : [];
   const renderLink: TabLinkRenderer<K> | undefined = customLink ?? (visible.some((item) => item.to)
     ? (item, props, content) => (
       <RouteLink to={item.to ?? '#'} {...props} className="inline-flex items-center gap-2 no-underline">{content}</RouteLink>
@@ -109,36 +194,43 @@ export function Tabs<K extends string>({
     : undefined);
   if (renderLink) {
     return (
-      <NavigationMenu ref={(node: HTMLElement | null) => { bar.current = node; }} aria-label={ariaLabel} className={cn('orvya-tab-bar', className)}>
+      // A barra é a própria navegação (largura do conteúdo): o espaço disponível é o do elemento em volta.
+      <NavigationMenu ref={(node: HTMLElement | null) => { bar.current = node; frame.current = node?.parentElement ?? null; }} aria-label={ariaLabel} className={cn('orvya-tab-bar', className)}>
         <NavigationMenuList>
-          {visible.map((item) => (
-            // Abas não encolhem nem quebram linha: com muitas abas, a barra rola na horizontal.
+          {inBar.map((item) => (
             <NavigationMenuItem key={item.key} className="shrink-0">
               <NavigationMenuLink asChild active={value === item.key} className="orvya-tab">
                 {renderLink(item, { className: '', 'aria-current': value === item.key ? 'page' : undefined }, <TabContent item={item} />)}
               </NavigationMenuLink>
             </NavigationMenuItem>
           ))}
+          {extra.length > 0 && <NavigationMenuItem className="shrink-0"><TabMore items={extra} renderLink={renderLink} /></NavigationMenuItem>}
         </NavigationMenuList>
+        <TabRuler items={visible} rulerRef={ruler} />
       </NavigationMenu>
     );
   }
   return (
-    // O clique chama `onChange`; o Radix só cuida do foco itinerante e do estado selecionado.
-    <TabsRoot ref={(node: HTMLDivElement | null) => { bar.current = node; }} value={value} activationMode="manual" className={cn('max-w-full min-w-0 self-stretch', className)}>
-      <TabsList aria-label={ariaLabel}>
-        {visible.map((item) => (
-          <TabsTrigger
-            key={item.key}
-            value={item.key}
-            id={idPrefix ? `${idPrefix}-tab-${item.key}` : undefined}
-            aria-controls={idPrefix ? `${idPrefix}-panel-${item.key}` : undefined}
-            onClick={() => onChange?.(item.key)}
-          >
-            <TabContent item={item} />
-          </TabsTrigger>
-        ))}
-      </TabsList>
+    // O clique chama `onChange`; o Radix só cuida do foco itinerante e do estado selecionado. A pílula envolve a lista e
+    // o "Mais", que fica fora do tablist (lá só cabem abas).
+    <TabsRoot ref={(node: HTMLDivElement | null) => { bar.current = node; frame.current = node; }} value={value} activationMode="manual" className={cn('relative max-w-full min-w-0 self-stretch', className)}>
+      <div data-tab-frame="" className="orvya-tab-bar">
+        <TabsList aria-label={ariaLabel}>
+          {inBar.map((item) => (
+            <TabsTrigger
+              key={item.key}
+              value={item.key}
+              id={idPrefix ? `${idPrefix}-tab-${item.key}` : undefined}
+              aria-controls={idPrefix ? `${idPrefix}-panel-${item.key}` : undefined}
+              onClick={() => onChange?.(item.key)}
+            >
+              <TabContent item={item} />
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        {extra.length > 0 && <TabMore items={extra} onPick={onChange} />}
+      </div>
+      <TabRuler items={visible} rulerRef={ruler} />
     </TabsRoot>
   );
 }
