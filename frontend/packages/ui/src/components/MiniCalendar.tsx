@@ -187,7 +187,7 @@ export function DateTimeCalendar({ value, shortcuts, timeFields, onApply, editab
         <div className="flex gap-2">
           {timeFields.map((field, index) => (
             <label key={field.label} className="grid min-w-0 flex-1 gap-1 text-sm">
-              {editableDate && index === 0 ? 'Data e hora de início' : field.label}
+              {editableDate && index === 0 ? 'Data e hora' : field.label}
               {editableDate && index === 0 ? (
                 <DateTimeTextInput day={day} clock={times[index]} required={field.required}
                   onChange={(date, time) => { setDay(date); setClock(index, time); }} />

@@ -3,6 +3,7 @@ import { mergeMessages, WidgetApi, WidgetError, type PublicInbox, type Visitor, 
 import { FormattedText } from './format';
 import { CaptainMark, WIcon } from './icons';
 import { bridge, type ParentEvent } from './bridge';
+import { EmojiButton, Reactions } from './emoji';
 
 /**
  * Página do widget das caixas de website (como o app `widget` do Chatwoot), aberta no iframe que o SDK cria nos sites
@@ -71,6 +72,21 @@ export function WidgetApp({ websiteToken, initialToken }: { websiteToken: string
     }
   }, [api, applyConversation]);
 
+  // Mensagens já carregadas que mudaram (a reação da equipe): busca a última página de novo e junta.
+  const reload = useCallback(async () => {
+    if (!api.token) return;
+    try {
+      applyConversation((await api.poll(0)).conversation);
+    } catch { /* a próxima consulta tenta de novo */ }
+  }, [api, applyConversation]);
+
+  const react = useCallback(async (id: string, emoji: string | null) => {
+    try {
+      const r = await api.react(id, emoji);
+      setConversation((prev) => prev && { ...prev, messages: prev.messages.map((m) => (m.id === id ? { ...m, reactions: r.reactions } : m)) });
+    } catch { /* a reação não muda */ }
+  }, [api]);
+
   // Carga inicial.
   useEffect(() => {
     let alive = true;
@@ -103,6 +119,7 @@ export function WidgetApp({ websiteToken, initialToken }: { websiteToken: string
     source.addEventListener('ready', () => setStreamOk(true));
     source.addEventListener('message.created', changed);
     source.addEventListener('conversation.updated', changed);
+    source.addEventListener('message.updated', () => void reload());
     source.addEventListener('typing.on', () => {
       changed();
       clearTimeout(typingTimer);
@@ -114,15 +131,16 @@ export function WidgetApp({ websiteToken, initialToken }: { websiteToken: string
       source.close();
       setStreamOk(false);
     };
-  }, [api, token, refresh]);
+  }, [api, token, refresh, reload]);
 
   // Sem o relay, consulta (mais vezes com a janela aberta); com ele, de vez em quando, por segurança.
   useEffect(() => {
     if (!token) return;
     const every = streamOk ? 60_000 : open ? 4_000 : 20_000;
-    const timer = setInterval(() => void refresh(), every);
+    // Sem o relay, a consulta traz a última página inteira: as reações da equipe chegam junto.
+    const timer = setInterval(() => void (streamOk ? refresh() : reload()), every);
     return () => clearInterval(timer);
-  }, [token, streamOk, open, refresh]);
+  }, [token, streamOk, open, refresh, reload]);
 
   // Visto: com a janela aberta e a aba visível, as respostas chegaram ao visitante.
   const unseen = conversation?.messages.some((m) => m.direction === 'OUT' && m.status !== 'read') ?? false;
@@ -229,10 +247,11 @@ export function WidgetApp({ websiteToken, initialToken }: { websiteToken: string
           {started && (inbox.endConversation || visitor?.email) && (
             <div className="relative">
               <button type="button" aria-label="Mais opções" aria-expanded={menu} onClick={() => setMenu((v) => !v)} className="flex size-8 items-center justify-center rounded-full hover:bg-black/10"><WIcon name="more" /></button>
+              {/* O mesmo desenho do menu do app (DropdownMenu): painel com 4 px de respiro e opções arredondadas. */}
               {menu && (
-                <div role="menu" className="absolute right-0 top-9 z-10 w-60 overflow-hidden rounded-lg bg-card py-1 text-sm text-foreground shadow-lg ring-1 ring-border">
-                  {inbox.endConversation && conversation?.status === 'open' && <button role="menuitem" type="button" onClick={() => void end().catch(() => undefined)} className="block w-full px-3 py-2 text-left hover:bg-muted">Encerrar conversa</button>}
-                  {visitor?.email && <button role="menuitem" type="button" onClick={() => void transcript().catch(() => undefined)} className="block w-full px-3 py-2 text-left hover:bg-muted">Enviar a conversa por e-mail</button>}
+                <div role="menu" className="absolute right-0 top-9 z-10 w-max min-w-40 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-popover p-1 text-sm text-popover-foreground shadow-md">
+                  {inbox.endConversation && conversation?.status === 'open' && <button role="menuitem" type="button" onClick={() => void end().catch(() => undefined)} className="flex w-full items-center rounded-md px-2 py-1.5 text-left text-sm leading-5 outline-none hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent">Encerrar conversa</button>}
+                  {visitor?.email && <button role="menuitem" type="button" onClick={() => void transcript().catch(() => undefined)} className="flex w-full items-center rounded-md px-2 py-1.5 text-left text-sm leading-5 outline-none hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent">Enviar a conversa por e-mail</button>}
                 </div>
               )}
             </div>
@@ -254,7 +273,7 @@ export function WidgetApp({ websiteToken, initialToken }: { websiteToken: string
           <p className="m-0 mt-0.5 text-xs text-muted-foreground">{online ? inbox.replyTimeLabel : inbox.awayMessage ?? 'Deixe a sua mensagem que respondemos assim que voltarmos.'}</p>
         </div>
       )}
-      <Messages api={api} messages={messages} greeting={!started ? inbox.greeting : null} typing={!!conversation?.typing} lastInteractive={lastInteractive?.interactive ? lastInteractive.id : null} onReply={(id) => void reply(id).catch(() => undefined)} resolved={conversation?.status === 'resolved'} color={inbox.color} onBrand={onBrand} />
+      <Messages api={api} messages={messages} greeting={!started ? inbox.greeting : null} typing={!!conversation?.typing} lastInteractive={lastInteractive?.interactive ? lastInteractive.id : null} onReply={(id) => void reply(id).catch(() => undefined)} resolved={conversation?.status === 'resolved'} color={inbox.color} onBrand={onBrand}  onReact={(id, emoji) => void react(id, emoji)} />
       {notice && <p role="status" className="m-0 mx-3 mb-2 rounded-md bg-muted px-3 py-2 text-xs">{notice}</p>}
       {error && <p role="alert" className="m-0 mx-3 mb-2 rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</p>}
       {needsPreChat ? (
@@ -262,10 +281,12 @@ export function WidgetApp({ websiteToken, initialToken }: { websiteToken: string
       ) : (
         <Composer inbox={inbox} onSend={sendText} onUpload={upload} onTyping={(on) => { if (token) void api.typing(on).catch(() => undefined); }} color={inbox.color} onBrand={onBrand} />
       )}
-      <footer className="shrink-0 pb-2 text-center text-[11px] text-muted-foreground">
-        {inbox.captain && <span className="block px-4 pb-1">Algumas respostas podem ser geradas pelo Amicus, a IA do Orvya, e revisadas pela equipe.</span>}
-        Atendimento com <strong className="font-semibold">Orvya</strong>
-      </footer>
+      {/* Sem o "Atendimento com Orvya" (05/12/2026): o rodapé fica só com o aviso do Amicus, quando ele responde. */}
+      {inbox.captain && (
+        <footer className="shrink-0 pb-2 text-center text-[11px] text-muted-foreground">
+          <span className="block px-4 pb-1">Algumas respostas podem ser geradas pelo Amicus, a IA do Orvya, e revisadas pela equipe.</span>
+        </footer>
+      )}
     </Shell>
   );
 }
@@ -274,8 +295,8 @@ function Shell({ children }: { children: React.ReactNode }) {
   return <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground antialiased">{children}</div>;
 }
 
-function Messages({ api, messages, greeting, typing, lastInteractive, onReply, resolved, color, onBrand }: {
-  api: WidgetApi; messages: WidgetMessage[]; greeting: string | null; typing: boolean; lastInteractive: string | null; onReply: (id: string) => void; resolved: boolean; color: string; onBrand: string;
+function Messages({ api, messages, greeting, typing, lastInteractive, onReply, onReact, resolved, color, onBrand }: {
+  api: WidgetApi; messages: WidgetMessage[]; greeting: string | null; typing: boolean; lastInteractive: string | null; onReply: (id: string) => void; onReact: (id: string, emoji: string | null) => void; resolved: boolean; color: string; onBrand: string;
 }) {
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { end.current?.scrollIntoView?.({ block: 'end' }); }, [messages.length, typing]);
@@ -287,7 +308,7 @@ function Messages({ api, messages, greeting, typing, lastInteractive, onReply, r
         const prev = messages[i - 1];
         const showName = !mine && m.senderName && (prev?.direction !== 'OUT' || prev?.senderName !== m.senderName);
         return (
-          <div key={m.id} className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}>
+          <div key={m.id} className={`group/msg flex flex-col ${mine ? 'items-end' : 'items-start'}`}>
             {showName && <span className="mb-0.5 px-1 text-[11px] text-muted-foreground">{m.author === 'AI' ? <><CaptainMark size={11} /> Amicus</> : m.senderName}</span>}
             {(m.text || m.file) && (
               <Bubble mine={mine} color={color} onBrand={onBrand}>
@@ -295,6 +316,7 @@ function Messages({ api, messages, greeting, typing, lastInteractive, onReply, r
                 {m.text && <span className={m.file ? 'mt-1.5 block' : undefined}><FormattedText text={m.text} /></span>}
               </Bubble>
             )}
+            {(m.text || m.file) && <Reactions reactions={m.reactions ?? null} mine={mine} onReact={(emoji) => onReact(m.id, emoji)} />}
             {m.interactive && (
               <div className="mt-1.5 flex max-w-[85%] flex-wrap gap-1.5">
                 {(m.interactive.buttons ?? m.interactive.rows ?? []).map((b) => (
@@ -361,6 +383,7 @@ function Composer({ inbox, onSend, onUpload, onTyping, color, onBrand }: {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const textRef = useRef<HTMLTextAreaElement>(null);
   const typingAt = useRef(0);
   const submit = async (e?: FormEvent) => {
     e?.preventDefault();
@@ -392,10 +415,18 @@ function Composer({ inbox, onSend, onUpload, onTyping, color, onBrand }: {
       onTyping(true);
     }
   };
+  // Composer em pílula, com 42 px de altura (05/12/2026; antes, 50 px e cantos de 12 px): o raio acompanha o botão redondo de enviar.
   return (
-    <form onSubmit={(e) => void submit(e)} className="mx-3 mb-2 flex shrink-0 items-end gap-1 rounded-xl border border-border bg-card p-1.5 focus-within:ring-2 focus-within:ring-ring/40">
+    <form onSubmit={(e) => void submit(e)} className="mx-3 mb-2 flex shrink-0 items-end gap-1 rounded-[22px] border border-border bg-card p-1 focus-within:ring-2 focus-within:ring-ring/40">
       <label htmlFor="widget-text" className="sr-only">Mensagem</label>
-      <textarea id="widget-text" rows={1} value={text} maxLength={inbox.maxText} onChange={(e) => change(e.target.value)} onKeyDown={keyDown} onBlur={() => { if (typingAt.current) { typingAt.current = 0; onTyping(false); } }} placeholder="Escreva sua mensagem…" className="max-h-32 min-h-9 flex-1 resize-none bg-transparent px-2 py-2 text-sm outline-none [field-sizing:content]" />
+      <textarea ref={textRef} id="widget-text" rows={1} value={text} maxLength={inbox.maxText} onChange={(e) => change(e.target.value)} onKeyDown={keyDown} onBlur={() => { if (typingAt.current) { typingAt.current = 0; onTyping(false); } }} placeholder="Escreva sua mensagem…" className="max-h-32 min-h-8 flex-1 resize-none bg-transparent px-3 py-1.5 text-sm outline-none [field-sizing:content]" />
+      <EmojiButton disabled={busy} onPick={(emoji) => {
+        const el = textRef.current;
+        const at = el ? el.selectionStart ?? text.length : text.length;
+        const end = el ? el.selectionEnd ?? at : at;
+        change(text.slice(0, at) + emoji + text.slice(end));
+        requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(at + emoji.length, at + emoji.length); });
+      }} />
       {inbox.attachments && (
         <>
           <input ref={fileRef} type="file" className="hidden" aria-label="Anexar arquivo" onChange={(e) => {
@@ -405,10 +436,10 @@ function Composer({ inbox, onSend, onUpload, onTyping, color, onBrand }: {
             setBusy(true);
             void onUpload(f).catch(() => undefined).finally(() => setBusy(false));
           }} />
-          <button type="button" aria-label="Anexar arquivo" disabled={busy} onClick={() => fileRef.current?.click()} className="flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted disabled:opacity-50"><WIcon name="clip" /></button>
+          <button type="button" aria-label="Anexar arquivo" disabled={busy} onClick={() => fileRef.current?.click()} className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted disabled:opacity-50"><WIcon name="clip" /></button>
         </>
       )}
-      <button type="submit" aria-label="Enviar" disabled={busy || !text.trim()} className={`flex size-9 shrink-0 items-center justify-center rounded-full disabled:opacity-40 ${onBrand}`} style={{ backgroundColor: color }}><WIcon name="send" /></button>
+      <button type="submit" aria-label="Enviar" disabled={busy || !text.trim()} className={`flex size-8 shrink-0 items-center justify-center rounded-full disabled:opacity-40 ${onBrand}`} style={{ backgroundColor: color }}><WIcon name="send" /></button>
     </form>
   );
 }

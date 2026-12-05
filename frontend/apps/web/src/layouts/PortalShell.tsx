@@ -62,7 +62,7 @@ export function PortalShell() {
   return (
     <div className="flex min-h-svh flex-col">
       <a className="skip-link" href="#conteudo">Pular para o conteúdo</a>
-      <header className="sticky top-0 z-40 border-b border-border bg-background">
+      <header data-app-header="" className="sticky top-0 z-40 border-b border-border bg-background">
         <div className="mx-auto flex min-h-(--size-header-h) max-w-[1100px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 md:gap-6 md:px-6">
           <div className="flex items-center gap-2 md:hidden">
             <MobileMenuButton controls="portal-navigation" open={menu.open} onClick={() => menu.setOpen(!menu.open)} />

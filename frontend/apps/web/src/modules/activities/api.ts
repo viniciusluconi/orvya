@@ -18,8 +18,6 @@ export interface Activity {
   dueDate: string | null;
   location: string | null;
   modality: string | null;
-  courthouse: string | null;
-  courtRoom: string | null;
   meetingUrl: string | null;
   alertAmount: number | null;
   alertUnit: 'HOURS' | 'DAYS' | null;

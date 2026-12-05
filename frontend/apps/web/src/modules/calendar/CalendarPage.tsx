@@ -1,4 +1,3 @@
-import { PageActionLink } from '@/components/PageActionLink';
 import { Card as CalendarCard } from '@orvya/ui/shadcn/card';
 import { Tooltip } from '@orvya/ui';
 import { Banner } from '@orvya/ui';
@@ -224,8 +223,6 @@ export default function CalendarPage() {
         title="Agenda"
         actions={
           <div className="flex flex-wrap items-center justify-end gap-x-6 gap-y-2 max-sm:gap-x-2">
-            {/* No celular só o ícone (o nome segue para leitores de tela), para o título e as ações caberem numa linha. */}
-            <PageActionLink to="/app/dashboards" icon="chart-line" title="Business Intelligence" className="max-sm:size-9.5 max-sm:justify-center max-sm:[&>span]:sr-only">Business Intelligence</PageActionLink>
             <Dropdown
               align="end"
               trigger={(tp) => (
@@ -239,7 +236,7 @@ export default function CalendarPage() {
 
       {/* Uma coluna só (desde 29/11/2026, à noite; antes, controles numa coluna à esquerda): na primeira linha a
           visualização (Lista, Semana, Mês), o "Filtrar" (só ícone; atribuição, pessoas e situação) e o "Exibir" (tipos de
-          atividade); abaixo, os selos dos filtros ativos; depois o período entre as setas e as atividades. */}
+          atividade); ao lado, o período entre as setas; abaixo, os selos dos filtros ativos e as atividades. */}
       <div className="flex min-w-0 flex-col gap-4">
         <div className="flex min-w-0 flex-col gap-3" role="group" aria-label="Controles da agenda">
           <div className="flex flex-wrap items-center gap-2">
@@ -265,6 +262,8 @@ export default function CalendarPage() {
                 close();
               }} />}
             </FilterButton>
+            {/* O período entre as setas fica ao lado do "Exibir" (desde 05/12/2026; antes, numa linha própria acima do calendário). */}
+            <PeriodNav className="[&_[data-slot=button]]:size-7 [&_[data-slot=button]]:min-w-7 [&_[data-slot=button]]:text-muted-foreground [&_[data-slot=button]:hover]:bg-transparent! [&_[data-slot=button]:hover]:text-foreground pointer-coarse:[&_[data-slot=button]]:size-9 [&_[data-slot=button]_[data-symbol]]:size-6!" label={title.charAt(0).toLocaleUpperCase('pt-BR') + title.slice(1)} onPrevious={() => move(-1)} onNext={() => move(1)} disabled={overdueMode} />
           </div>
           <FilterChips className="items-center">
             {people.length > 0 && <Chip filter onRemove={() => setParam({ filters: JSON.stringify({ ...applied, people: [], roles: defaults.roles }) })}>{`Pessoas: ${peopleLabel}`}</Chip>}
@@ -279,12 +278,6 @@ export default function CalendarPage() {
         </div>
 
         <section className="min-w-0" aria-label="Calendário"><CalendarCard className={cn('min-w-0 gap-0 overflow-hidden rounded-none border-0 pt-0 shadow-none ring-0', view === 'list' && 'py-0')} aria-label="Calendário">
-          <header className="mb-3 flex h-7 items-center pointer-coarse:h-9">
-            {/* O período fica entre as setas nas três visões, na mesma navegação de período do financeiro, abaixo dos
-                controles: setas de 28 px (36 px no toque), com o ícone de 24 px em cinza, sem fundo no hover: só o ícone
-                escurece. */}
-            <PeriodNav className="[&_[data-slot=button]]:size-7 [&_[data-slot=button]]:min-w-7 [&_[data-slot=button]]:text-muted-foreground [&_[data-slot=button]:hover]:bg-transparent! [&_[data-slot=button]:hover]:text-foreground pointer-coarse:[&_[data-slot=button]]:size-9 [&_[data-slot=button]_[data-symbol]]:size-6!" label={title.charAt(0).toLocaleUpperCase('pt-BR') + title.slice(1)} onPrevious={() => move(-1)} onNext={() => move(1)} disabled={overdueMode} />
-          </header>
           {listQ.isError ? <ErrorCard error={listQ.error} onRetry={() => listQ.refetch()} /> : listQ.isLoading ? (
             <div className="p-4">
               <Skeleton height={40} count={6} />
@@ -629,7 +622,7 @@ function MonthGrid({ date, byDay, onOpen, onDay, onReschedule }: { date: string;
               else onReschedule(a, { dueDate: d });
             }}
           >
-            <ShadButton variant="ghost" size="icon-sm" className="size-7 min-w-7 shrink-0 self-end rounded-full p-0 max-sm:self-center" onClick={() => onDay(d)} aria-current={d === today ? 'date' : undefined} aria-label={`Ver ${longDate(d)}`}>
+            <ShadButton variant="ghost" size="icon-sm" className="no-fill size-7 min-w-7 shrink-0 self-end rounded-full p-0 max-sm:self-center" onClick={() => onDay(d)} aria-current={d === today ? 'date' : undefined} aria-label={`Ver ${longDate(d)}`}>
               {Number(d.slice(8, 10))}
             </ShadButton>
             {/* No celular a célula tem ~50 px: em vez das pílulas ilegíveis, um ponto por atividade (cor do tipo) que abre

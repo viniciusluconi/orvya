@@ -2,6 +2,8 @@ import { useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Icon, PageHeader, Spinner, useToast } from '@orvya/ui';
+import { BI_TABS, DashboardsPanel, type Tab as BiTab } from '../dashboards/DashboardsPage';
+import { ActivitiesAnalysisPanel } from '../dashboards/ActivitiesAnalysisPage';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -17,6 +19,9 @@ export default function ReportsPage() {
   const reports = REPORT_TABS.filter((report) =>
     (!('financial' in report) || perms.can('financial.access')) && (report.key !== 'cash-flow' || perms.feature('financial')),
   );
+  const analysis = params.get('tab') === 'analysis';
+  const bi = params.get('tab') === 'bi';
+  const biTab = ((BI_TABS as readonly string[]).includes(params.get('view') ?? '') ? params.get('view') : 'overview') as BiTab;
   const report = reports.find((item) => item.key === params.get('tab')) ?? reports[0];
   const type = report.key;
   const [drafts, setDrafts] = useState<Partial<Record<ReportType, Filters>>>({});
@@ -35,7 +40,7 @@ export default function ReportsPage() {
   const draftSelection = needsSelection(type, draft);
   const period = (type === 'matters' ? draft.model === 'DETAIL' ? {} : draft.lastMovement ?? {} : draft) as { from?: string; to?: string };
   const badRange = !!period.from && !!period.to && period.from > period.to;
-  const count = useQuery({ queryKey: ['reports', type, filters], queryFn: ({ signal }) => api.get<{ count: number; unit: string }>(`/reports/${type}/count`, { filters: JSON.stringify(filters) }, { signal }), enabled: !selection, retry: false });
+  const count = useQuery({ queryKey: ['reports', type, filters], queryFn: ({ signal }) => api.get<{ count: number; unit: string }>(`/reports/${type}/count`, { filters: JSON.stringify(filters) }, { signal }), enabled: !bi && !analysis && !selection, retry: false });
   const target = exportTarget(type, filters);
   const disabled = busy || dirty || badRange || !!selection || count.isFetching || count.isError || !count.data?.count;
   const customized = customFilterCount(type, effective(draft));
@@ -58,6 +63,20 @@ export default function ReportsPage() {
     } catch { /* O toast apresenta o erro, preservando os filtros para nova tentativa. */ }
     finally { exportLock.current = false; setBusy(false); }
   };
+
+  if (bi) return <>
+    <PageHeader title="Relatórios" />
+    <ReportSelector type="bi" reports={reports}>
+      <section aria-label="Business Intelligence" className="min-w-0"><DashboardsPanel tab={biTab} /></section>
+    </ReportSelector>
+  </>;
+
+  if (analysis) return <>
+    <PageHeader title="Relatórios" />
+    <ReportSelector type="analysis" reports={reports}>
+      <section aria-label="Análise de atividades" className="min-w-0"><ActivitiesAnalysisPanel /></section>
+    </ReportSelector>
+  </>;
 
   return <>
     <PageHeader title="Relatórios" />

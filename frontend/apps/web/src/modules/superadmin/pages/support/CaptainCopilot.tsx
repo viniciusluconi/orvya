@@ -136,7 +136,7 @@ export function CaptainConversationButton({ conversationId, canReply, onSuggesti
             <Textarea aria-label="Pergunta ao Amicus" rows={2} value={question} placeholder="Ex.: qual o plano do escritório e o que ele já tentou?" onChange={(e) => setQuestion(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(); } }} />
             <div className="mt-2 flex justify-end">
-              <Button size="sm" className="captain-button" loading={busy === 'ask'} disabled={!question.trim()} onClick={ask}>Perguntar</Button>
+              <Button size="sm" loading={busy === 'ask'} disabled={!question.trim()} onClick={ask}>Perguntar</Button>
             </div>
           </section>
 

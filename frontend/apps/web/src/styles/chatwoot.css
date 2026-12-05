@@ -54,24 +54,27 @@
   filter: brightness(1.1);
 }
 
-/* Filtro: o botão "ghost slate" do cabeçalho das listas do Chatwoot, sem fundo nem borda, com o hover alpha-2. */
+/* Filtro: o mesmo layout dos botões só de ícone (05/12/2026): cinza claro, hover um pouco mais escuro e o raio dos controles. */
 :is([data-slot='button'], .group\/button)[data-variant='filter'] {
   border-color: transparent;
-  background-color: transparent;
+  background-color: var(--secondary);
   color: var(--foreground);
+  border-radius: var(--radius-control-md);
 }
 :is([data-slot='button'], .group\/button)[data-variant='filter']:is(:hover, [aria-expanded='true']):not(:disabled, [aria-disabled='true']) {
-  background-color: var(--cw-alpha-2);
+  background-color: color-mix(in oklch, var(--secondary), var(--ink-neutral) 6%);
 }
 
-/* Neutros (outline e secundário): o "slate solid" do Chatwoot, branco com contorno fino e hover alpha-2. */
+/* Neutros (outline e secundário): o mesmo layout dos botões só de ícone e dos filtros (05/12/2026; antes, branco com
+   contorno fino): cinza claro sem borda, hover um pouco mais escuro e o raio dos controles. */
 :is([data-slot='button'], .group\/button):is([data-variant='outline'], [data-variant='secondary']) {
-  border-color: var(--cw-weak);
-  background-color: var(--card);
+  border-color: transparent;
+  background-color: var(--secondary);
   color: var(--foreground);
+  border-radius: var(--radius-control-md);
 }
 :is([data-slot='button'], .group\/button):is([data-variant='outline'], [data-variant='secondary']):is(:hover, [aria-expanded='true']):not(:disabled, [aria-disabled='true']) {
-  background-color: var(--cw-button-hover);
+  background-color: color-mix(in oklch, var(--secondary), var(--ink-neutral) 6%);
 }
 
 /* Ações secundárias desses grupos ("Cancelar", "Fechar"): o "faded slate" do Chatwoot, cinza translúcido sem borda. */
@@ -103,6 +106,9 @@
 }
 /* O controle dentro do grupo não tem fundo próprio: o fundo é da moldura. */
 [data-field-frame] :is([data-slot='input-group-control'], input, textarea) { background-color: transparent; }
+/* Com a busca aberta, o editor cobre o gatilho e o fundo do campo é translúcido: o gatilho some para o texto selecionado não
+   aparecer por baixo do que se digita (05/12/2026). */
+[data-field-picker][aria-hidden='true'] { visibility: hidden; }
 
 /* Pesquisa das páginas: a busca do cabeçalho das listas do Chatwoot — sem borda em repouso (só no foco), fundo alpha-2. */
 [data-slot='search-box'][data-appearance='filled'] [data-field-frame] {
@@ -194,7 +200,7 @@
 :is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab:hover { color: var(--primary-text); }
 :is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab:is([aria-selected='true'], [aria-current='page']) {
   background: var(--card);
-  color: var(--primary-text);
+  color: var(--primary);
   box-shadow: 0 1px 2px rgb(0 0 0 / 6%), inset 0 0 0 1px var(--cw-weak);
 }
 :is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab:focus-visible { outline-offset: -2px; }
@@ -206,3 +212,6 @@
   :is([data-slot='button'], .group\/button) { transition: none; }
   :is([data-slot='button'], .group\/button):active { transform: none; }
 }
+
+/* Busca do cabeçalho: o hover fica igual ao foco, com a borda azul primária (05/12/2026). */
+.header-search [data-field-frame]:hover:not(:disabled, [aria-disabled='true'], :has(:disabled)) { border-color: var(--primary); }

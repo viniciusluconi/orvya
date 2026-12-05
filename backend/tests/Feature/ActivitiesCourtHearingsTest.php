@@ -23,7 +23,7 @@ class ActivitiesCourtHearingsTest extends TestCase
     public function test_combina_o_titulo_com_data_horario_e_modalidade_presentes_somente_na_descricao(): void
     {
         $this->assertDetected(
-            ['event' => 'SCHEDULED', 'title' => 'Audiência de conciliação', 'date' => '2026-12-18', 'time' => '14:30', 'modality' => 'VIRTUAL', 'meetingUrl' => 'https://meet.example/sala', 'courtRoom' => '3'],
+            ['event' => 'SCHEDULED', 'title' => 'Audiência de conciliação', 'date' => '2026-12-18', 'time' => '14:30', 'modality' => 'VIRTUAL', 'meetingUrl' => 'https://meet.example/sala'],
             '<p><strong>AUDIÊNCIA AGENDADA</strong><br>Conciliação. Data: 18/12/2026 às 14h30.<br>Modalidade: videoconferência<br>Link: https://meet.example/sala<br>Sala: 3</p>',
         );
     }
@@ -31,7 +31,7 @@ class ActivitiesCourtHearingsTest extends TestCase
     public function test_detecta_o_ato_na_descricao_mesmo_com_titulo_generico(): void
     {
         $this->assertDetected(
-            ['event' => 'SCHEDULED', 'title' => 'Audiência de instrução e julgamento', 'date' => '2026-11-05', 'time' => '09:00', 'modality' => 'PRESENCIAL', 'courthouse' => 'Central', 'location' => 'Rua A, 100', 'courtRoom' => '12'],
+            ['event' => 'SCHEDULED', 'title' => 'Audiência de instrução e julgamento', 'date' => '2026-11-05', 'time' => '09:00', 'modality' => 'PRESENCIAL', 'location' => 'Rua A, 100'],
             '<p><strong>PROFERIDO DESPACHO</strong><br>Designo audiência de instrução para 5 de novembro de 2026 às 9 horas, presencial.<br>Fórum: Central<br>Local: Rua A, 100<br>Sala 12</p>',
         );
     }

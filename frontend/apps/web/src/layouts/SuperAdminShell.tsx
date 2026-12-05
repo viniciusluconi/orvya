@@ -281,7 +281,7 @@ function SuperAdminLayout({ section }: { section: AdminSectionNav | null }) {
       </aside>
 
       {/* Barra superior com a segunda linha de destinos, abaixo de 1024 px. A marca sai da tela e os destinos ficam. */}
-      <header className="sticky -top-14 z-30 border-0 border-b border-solid border-border bg-background lg:hidden">
+      <header data-app-header="" className="sticky -top-14 z-30 border-0 border-b border-solid border-border bg-background lg:hidden">
         <div className="flex flex-wrap items-center gap-x-3 px-[clamp(1rem,3vw,3rem)]">
           <Brand home={home} />
           <IconButton label="Buscar ou ir para" aria-haspopup="dialog" className="ml-auto" onClick={() => setCommandOpen(true)}><Icon name="search" /></IconButton>

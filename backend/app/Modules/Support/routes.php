@@ -23,6 +23,7 @@ Route::prefix('superadmin/support')->group(function () {
     Route::post('conversations/{id}/close', [S::class, 'close']);
     Route::put('conversations/{id}/contact', [S::class, 'contact']);
     Route::post('conversations/{id}/typing', [S::class, 'typing']);
+    Route::post('conversations/{id}/messages/{item}/reaction', [S::class, 'react']);
     Route::put('conversations/{id}/labels', [S::class, 'conversationLabels']);
     Route::post('conversations/{id}/notes', [S::class, 'note']);
     Route::post('conversations/{id}/snooze', [S::class, 'snooze']);
@@ -64,6 +65,7 @@ Route::prefix('widget')->group(function () {
     Route::patch('contact', [W::class, 'contact']);
     Route::post('typing', [W::class, 'typing']);
     Route::post('seen', [W::class, 'seen']);
+    Route::post('reactions', [W::class, 'react']);
     Route::post('end', [W::class, 'end']);
     Route::post('transcript', [W::class, 'transcript']);
 });

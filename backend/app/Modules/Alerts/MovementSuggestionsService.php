@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Builder;
 /** As sugestões refletem as audiências atuais, inclusive depois de concluir/cancelar uma atividade (movement-suggestions.service.ts). */
 class MovementSuggestionsService
 {
-    private const DETAIL_FIELDS = ['time', 'previousDate', 'previousTime', 'modality', 'location', 'courthouse', 'courtRoom', 'meetingUrl'];
+    private const DETAIL_FIELDS = ['time', 'previousDate', 'previousTime', 'modality', 'location', 'meetingUrl'];
 
     private const MOVEMENT_SELECT = ['id', 'matterId', 'instanceId', 'contentHtml', 'occurredAt'];
 

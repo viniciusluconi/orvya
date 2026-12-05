@@ -58,8 +58,6 @@ export const activityFields = z.object({
     .union([z.enum(MODALITIES), z.literal(''), z.null()])
     .optional()
     .transform((v) => (v ? v : null)),
-  courthouse: nullableStr(200),
-  courtRoom: nullableStr(100),
   meetingUrl: nullableUrl,
   alertAmount: z
     .union([z.coerce.number().int().min(1, 'Mínimo 1').max(365, 'Máximo 365'), z.literal(''), z.null()])

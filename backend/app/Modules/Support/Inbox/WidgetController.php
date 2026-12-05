@@ -128,6 +128,14 @@ class WidgetController extends Controller
     }
 
     #[HttpCode(200)]
+    public function react(Request $request)
+    {
+        $input = $this->body(Schemas::reaction(), $request);
+
+        return $this->widget->react($this->inbox($request), self::token($request), (string) ($input['messageId'] ?? ''), $input['emoji'] ?? null);
+    }
+
+    #[HttpCode(200)]
     public function end(Request $request)
     {
         return $this->widget->end($this->inbox($request), self::token($request));

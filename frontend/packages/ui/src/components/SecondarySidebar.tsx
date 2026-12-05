@@ -47,6 +47,7 @@ export function SecondarySidebar<K extends string>({
             : null;
           return (
             <Fragment key={item.key}>
+              {item.divider && index > 0 && <hr data-slot="secondary-sidebar-divider" aria-hidden className="mx-3 my-2 hidden border-0 border-t border-sidebar-border lg:block" />}
               {group}
               {renderLink ? renderLink(item, { className: itemClass, 'aria-current': active ? 'page' : undefined }, content) : (
                 <button type="button" className={itemClass} aria-current={active || undefined} onClick={() => onChange?.(item.key)}>

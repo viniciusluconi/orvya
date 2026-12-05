@@ -189,8 +189,6 @@ function HearingSuggestionReview({ origin, suggestion, onClose }: { origin: Hear
           <dt>Horário</dt><dd>{suggestion.time ?? 'Não identificado'}</dd>
           {suggestion.modality && <><dt>Modalidade</dt><dd>{MODALITY_LABEL[suggestion.modality]}</dd></>}
           {suggestion.location && <><dt>Local</dt><dd className="break-words">{suggestion.location}</dd></>}
-          {suggestion.courthouse && <><dt>Fórum</dt><dd>{suggestion.courthouse}</dd></>}
-          {suggestion.courtRoom && <><dt>Sala</dt><dd>{suggestion.courtRoom}</dd></>}
           {suggestion.meetingUrl && <><dt>Link</dt><dd className="break-all">{suggestion.meetingUrl}</dd></>}
         </dl>
         {suggestion.event === 'RESCHEDULED' && suggestion.action === 'CREATE' && <p>Não há audiência ativa neste processo: a sugestão é criar uma nova.</p>}

@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $body
  * @property mixed|null $media
  * @property mixed|null $interactive
+ * @property mixed|null $reactions
  * @property string|null $templateName
  * @property string|null $templateLanguage
  * @property string|null $intent
@@ -57,6 +58,7 @@ class SupportMessage extends Model
         'seq' => BigIntString::class,
         'media' => JsonValue::class,
         'interactive' => JsonValue::class,
+        'reactions' => JsonValue::class,
         'billable' => 'boolean',
         'sentAt' => 'datetime',
         'deliveredAt' => 'datetime',

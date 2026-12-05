@@ -35,7 +35,7 @@ it('navega entre os nove relatórios e mostra a quantidade, sem listar registros
   open();
   await screen.findByText('47');
   const nav = within(screen.getByRole('navigation', { name: 'Tipos de relatório' }));
-  expect(nav.getAllByRole('link')).toHaveLength(9);
+  expect(nav.getAllByRole('link')).toHaveLength(11); // nove relatórios, a Análise de atividades e o Business Intelligence
   expect(nav.getByRole('link', { name: 'Atividades' }).getAttribute('aria-current')).toBe('page');
   expect(screen.queryByRole('table')).toBeNull();
   expect(screen.queryByText('Registro que não deve ser listado')).toBeNull();

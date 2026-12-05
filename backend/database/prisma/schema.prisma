@@ -1151,8 +1151,6 @@ model Activity {
   dueDate             DateTime?             @db.Date
   location            String?
   modality            String?
-  courthouse          String?
-  courtRoom           String?
   /// Link da sala virtual; só existe com modalidade Virtual ou Híbrida.
   meetingUrl          String?
   alertAmount         Int?
@@ -2777,6 +2775,7 @@ model SupportMessage {
   body             String?
   media            Json?
   interactive      Json?
+  reactions        Json?
   templateName     String?
   templateLanguage String?
   intent           String?

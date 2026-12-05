@@ -115,7 +115,7 @@ function Button({
     asChild?: boolean
   }) {
   const Comp = asChild ? Slot.Root : "button"
-  // Menus só com ícone seguem os botões do cabeçalho, inclusive quando a tela pede outline.
+  // Menus só com ícone seguem os demais botões só de ícone (desde 05/12/2026; antes, redondos), mesmo quando a tela pede outline.
   const iconMenu = variant !== "icon-link" && size?.startsWith("icon") && props["aria-haspopup"] === "menu"
   const resolvedVariant = iconMenu ? "ghost" : variant
   // Links em frases (`size="inline"`) seguem o texto em volta. Com `asChild`, o texto é o do filho (ex.: <Link>).
@@ -138,8 +138,7 @@ function Button({
       data-delete={deletes || undefined}
       data-size={size}
       className={cn(
-        buttonVariants({ variant: resolvedVariant, size, className }),
-        iconMenu && "rounded-full border-0 bg-transparent hover:bg-muted aria-expanded:bg-muted"
+        buttonVariants({ variant: resolvedVariant, size, className })
       )}
       {...props}
     >

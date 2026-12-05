@@ -102,6 +102,19 @@ class SupportController extends Controller
         return $this->thread($c, $q['before'] ?? null, $q['after'] ?? null, $q['since'] ?? null);
     }
 
+    /** Reação da equipe a uma mensagem da conversa (um emoji; o mesmo de novo, ou nulo, tira). */
+    #[RequirePlatform('platform.support.reply')]
+    #[HttpCode(200)]
+    public function react(string $id, string $item)
+    {
+        $this->rate->hit('support:react:'.Ctx::userId(), 60, 60);
+        $input = $this->body(Schemas::reaction());
+        $c = $this->conversations->find($id);
+        $m = SupportMessage::admin()->where('conversationId', $c->id)->where('id', $item)->first() ?? throw Errors::notFound('Mensagem não encontrada.');
+
+        return ['reactions' => SupportReactions::set($m, 'team', $input['emoji'] ?? null)];
+    }
+
     #[RequirePlatform('platform.support.reply')]
     #[HttpCode(200)]
     public function send(string $id)

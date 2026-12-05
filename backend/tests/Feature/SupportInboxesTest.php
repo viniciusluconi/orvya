@@ -168,6 +168,35 @@ class SupportInboxesTest extends TestCase
         $sa['client']->post("/superadmin/support/conversations/{$c->id}/messages", ['text' => 'Ainda aí?'])->assertStatus(422);
     }
 
+    public function test_reacoes_do_visitante_e_da_equipe_nas_mensagens(): void
+    {
+        [$sa, $inbox] = $this->website();
+        $sent = $this->widget('POST', '/messages', $inbox, null, ['text' => 'Olá'])->assertOk()->json();
+        $token = $sent['visitor']['token'];
+        $c = $this->conversationOf($token);
+        $sa['client']->post("/superadmin/support/conversations/{$c->id}/messages", ['text' => 'Oi! Em que posso ajudar?'])->assertOk();
+        $reply = SupportMessage::admin()->where('conversationId', $c->id)->where('direction', 'OUT')->orderByDesc('seq')->firstOrFail();
+        $mine = SupportMessage::admin()->where('conversationId', $c->id)->where('direction', 'IN')->firstOrFail();
+
+        // O visitante reage à resposta; o mesmo emoji de novo tira; texto não vale.
+        $this->assertSame(['visitor' => '👍'], $this->widget('POST', '/reactions', $inbox, $token, ['messageId' => $reply->id, 'emoji' => '👍'])->assertOk()->json('reactions'));
+        $this->assertSame(['visitor' => '👍'], collect($this->widget('GET', '/messages', $inbox, $token)->json('conversation.messages'))->firstWhere('id', $reply->id)['reactions']);
+        $this->widget('POST', '/reactions', $inbox, $token, ['messageId' => $reply->id, 'emoji' => 'oi'])->assertStatus(422);
+        $this->assertNull($this->widget('POST', '/reactions', $inbox, $token, ['messageId' => $reply->id, 'emoji' => '👍'])->assertOk()->json('reactions'));
+        $this->widget('POST', '/reactions', $inbox, $token, ['messageId' => $reply->id, 'emoji' => '❤️'])->assertOk();
+
+        // A equipe reage à mensagem do visitante e vê as duas reações na conversa.
+        $this->assertSame(['team' => '🙏'], $sa['client']->post("/superadmin/support/conversations/{$c->id}/messages/{$mine->id}/reaction", ['emoji' => '🙏'])->assertOk()->json('reactions'));
+        $items = collect($sa['client']->get("/superadmin/support/conversations/{$c->id}")->assertOk()->json('items'));
+        $this->assertSame(['visitor' => '❤️'], $items->firstWhere('id', $reply->id)['reactions']);
+        $this->assertSame(['team' => '🙏'], $items->firstWhere('id', $mine->id)['reactions']);
+
+        // Mensagem de outra conversa não aceita reação.
+        [, $other] = $this->website();
+        $otherToken = $this->widget('POST', '/messages', $other, null, ['text' => 'Oi'])->json('visitor.token');
+        $this->widget('POST', '/reactions', $other, $otherToken, ['messageId' => $reply->id, 'emoji' => '👍'])->assertNotFound();
+    }
+
     public function test_identidade_pelo_hmac_junta_com_o_contato_e_liga_o_usuario_do_orvya(): void
     {
         [$sa, $inbox] = $this->website(['settings' => ['linkOrvyaUsers' => true]]);

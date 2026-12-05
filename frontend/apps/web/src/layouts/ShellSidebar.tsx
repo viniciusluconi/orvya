@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Counter, HEADER_LOGO_OFFSET, IconButton, Logo, SIDEBAR_LOGO_WIDTH, useOverlayFocus, useModalNavigation } from '@orvya/ui';
+import { Counter, HEADER_LOGO_OFFSET, IconButton, Logo, Tooltip, SIDEBAR_LOGO_WIDTH, useOverlayFocus, useModalNavigation } from '@orvya/ui';
 import { MobileMenuButton, MobileNavigation } from './MobileNavigation';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { DARK_MODE_ENABLED } from '@/lib/theme';
@@ -135,16 +135,17 @@ export function ShellSidebar({ id, label, home = '/app/workspace', homeLabel = '
               {logo ?? <Logo width={SIDEBAR_LOGO_WIDTH} inverted={invertedLogo} />}
             </Link>
             {wide && (
-              <SidebarTrigger
-                className="shrink-0"
-                aria-label={open ? 'Recolher menu' : 'Expandir menu'}
-                aria-controls={id}
-                aria-expanded={open}
-                title={open ? 'Recolher menu' : 'Expandir menu'}
-              />
+              <Tooltip content={open ? 'Recolher menu' : 'Expandir menu'} side={open ? 'bottom' : 'right'}>
+                <SidebarTrigger
+                  className="shrink-0 group-data-[collapsible=icon]:size-[38px]"
+                  aria-label={open ? 'Recolher menu' : 'Expandir menu'}
+                  aria-controls={id}
+                  aria-expanded={open}
+                />
+              </Tooltip>
             )}
             {drawer && (
-              <IconButton className={closeButtonClass} label="Fechar menu" onClick={close}><Menu className="size-[15px]!" /></IconButton>
+              <IconButton className={closeButtonClass} label="Fechar menu" onClick={close}><Menu className="size-[16px]!" /></IconButton>
             )}
           </SidebarHeader>
           {content}

@@ -126,7 +126,7 @@ export function EngineTab() {
                   )}
                   <Field label={s.keySource === 'settings' ? 'Trocar pela chave de API' : 'Chave de API'} htmlFor="captain-key"><TextInput id="captain-key" type="password" autoComplete="off" placeholder="sk-ant-…" value={key} onChange={(e) => setKey(e.target.value)} /></Field>
                   <div className="flex gap-2">
-                    <Button className="captain-button" onClick={() => void save({ apiKey: key }, 'Chave salva.')} disabled={!key.trim()}>Salvar chave</Button>
+                    <Button onClick={() => void save({ apiKey: key }, 'Chave salva.')} disabled={!key.trim()}>Salvar chave</Button>
                     {s.keySource === 'settings' && <ConnectAiButton provider="CLAUDE" action="disconnect" onClick={() => void removeKey()} />}
                   </div>
                 </>

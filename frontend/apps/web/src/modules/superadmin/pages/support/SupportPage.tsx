@@ -17,7 +17,7 @@ import { QuickRepliesDrawer } from './QuickRepliesDrawer';
 import { SettingsDrawer } from './SettingsDrawer';
 import { SUPPORT_COUNTS_KEY } from './supportCounts';
 import { TemplateDrawer } from './TemplateDrawer';
-import type { QuickReply, SupportCounts, SupportFilter, SupportItem, SupportLabel, SupportList, SupportThread } from './types';
+import type { ItemReactions, QuickReply, SupportCounts, SupportFilter, SupportItem, SupportLabel, SupportList, SupportThread } from './types';
 
 const LIST_EVERY_MS = 10_000;
 const THREAD_EVERY_MS = 4_000;
@@ -381,6 +381,16 @@ function SupportPage() {
               onTemplate={() => setDrawer('template')}
               onReplies={() => setDrawer('replies')}
               onTyping={typing}
+              onReact={async (id, emoji) => {
+                const t = thread;
+                if (!t) return;
+                try {
+                  const r = await api.post<{ reactions: ItemReactions }>(`/superadmin/support/conversations/${t.conversation.id}/messages/${id}/reaction`, { emoji });
+                  setThread((cur) => cur && { ...cur, items: cur.items.map((i) => ((i.kind === 'in' || i.kind === 'out') && i.id === id ? { ...i, reactions: r.reactions } : i)) });
+                } catch (e) {
+                  toast.error(errorMessage(e));
+                }
+              }}
               onTake={() => void act({ kind: 'take' })}
               onRelease={() => void act({ kind: 'release' })}
               onCloseService={() => void closeService()}

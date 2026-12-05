@@ -55,7 +55,8 @@ export type BadgeTone = 'success' | 'danger' | 'warning' | 'caution' | 'info' | 
 
 /** O tom define a cor do texto e do contorno do Badge. */
 const tones: Record<BadgeTone, { variant: 'default' | 'secondary' | 'destructive' | 'outline'; className?: string }> = {
-  success: { variant: 'secondary', className: 'text-success-soft-foreground' },
+  // Verde (05/12/2026): fundo verde suave com o texto verde, como o "Ativo" dos processos.
+  success: { variant: 'secondary', className: 'bg-success-soft text-success-soft-foreground' },
   danger: { variant: 'destructive' },
   warning: { variant: 'outline', className: 'text-warning-soft-foreground' },
   // A marca tem um só âmbar: atenção e cautela compartilham o tom.

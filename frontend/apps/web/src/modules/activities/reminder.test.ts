@@ -9,7 +9,7 @@ const hearing = {
     { contactName: 'Banco', roleName: 'Réu' }, { contactName: 'Ana', roleName: 'Autora' },
     { contactName: 'Bruna', roleName: 'Autor' }, { contactName: 'Carla', roleName: 'Juiz' },
   ] },
-  consultation: null, location: null, modality: 'VIRTUAL', courthouse: null, courtRoom: null,
+  consultation: null, location: null, modality: 'VIRTUAL',
   meetingUrl: 'https://audiencia.test/sala?a=1&b=2', description: 'Trazer RG.\nChegar com antecedência.',
 };
 afterEach(() => setTimeZone('America/Sao_Paulo'));

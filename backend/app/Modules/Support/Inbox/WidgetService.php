@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Modules\Support\SupportConversationsService;
 use App\Modules\Support\SupportEvents;
 use App\Modules\Support\SupportMedia;
+use App\Modules\Support\SupportReactions;
 use App\Modules\Support\SupportRecorder;
 use Illuminate\Support\Carbon;
 use Throwable;
@@ -239,6 +240,7 @@ class WidgetService
                 'text' => $m->body,
                 'file' => $media && isset($media['storageKey']) ? ['type' => $media['type'] ?? 'document', 'name' => $media['name'] ?? 'arquivo', 'mime' => $media['mime'] ?? null, 'size' => $media['size'] ?? null] : null,
                 'interactive' => is_array($m->interactive) && $m->direction === 'OUT' ? $m->interactive : null,
+                'reactions' => SupportReactions::of($m),
                 'status' => $m->status,
                 'at' => $m->createdAt->toIso8601ZuluString('millisecond'),
             ];
@@ -392,6 +394,20 @@ class WidgetService
         if ($c && $last !== null) {
             $this->seenUpTo($c, (int) $last, Carbon::now());
         }
+    }
+
+    /**
+     * Reação do visitante a uma mensagem da própria conversa (um emoji; o mesmo de novo, ou nulo, tira).
+     *
+     * @return array{reactions: array<string, string>|null}
+     */
+    public function react(SupportInbox $inbox, ?string $token, string $messageId, ?string $emoji): array
+    {
+        $v = $this->requireVisitor($inbox, $token);
+        $c = $this->conversationOf($v) ?? throw Errors::notFound('Mensagem não encontrada.');
+        $m = SupportMessage::admin()->where('conversationId', $c->id)->where('id', $messageId)->first() ?? throw Errors::notFound('Mensagem não encontrada.');
+
+        return ['reactions' => SupportReactions::set($m, 'visitor', $emoji)];
     }
 
     /** O visitante encerra a conversa (botão "Encerrar conversa"): volta para o atendimento automático e pede a nota. */

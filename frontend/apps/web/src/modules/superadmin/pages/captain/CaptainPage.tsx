@@ -97,7 +97,7 @@ function CaptainPage() {
 function NoAssistant() {
   const navigate = useNavigate();
   const { canWrite } = useSaPerms();
-  return <EmptyState title="Nenhum assistente" description="Crie um assistente para cadastrar documentos, FAQs e ferramentas." action={canWrite && <Button className="captain-button" icon={<Icon name="plus" />} onClick={() => navigate(captainAssistantPath('new'))}>Novo assistente</Button>} />;
+  return <EmptyState title="Nenhum assistente" description="Crie um assistente para cadastrar documentos, FAQs e ferramentas." action={canWrite && <Button icon={<Icon name="plus" />} onClick={() => navigate(captainAssistantPath('new'))}>Novo assistente</Button>} />;
 }
 
 export function SyncBadge({ sync }: { sync: AssistantSummary['sync'] }) {
@@ -113,7 +113,7 @@ function AssistantsTab({ assistants }: { assistants: AssistantSummary[] }) {
     <>
       <div className="mb-3 flex items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">Cada assistente vira um agente nos Managed Agents da Anthropic; salvar publica uma nova versão.</p>
-        {canWrite && <Button className="captain-button" icon={<Icon name="plus" />} onClick={() => navigate(captainAssistantPath('new'))}>Novo assistente</Button>}
+        {canWrite && <Button icon={<Icon name="plus" />} onClick={() => navigate(captainAssistantPath('new'))}>Novo assistente</Button>}
       </div>
       {assistants.length ? (
         <Table

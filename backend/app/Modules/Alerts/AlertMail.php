@@ -248,7 +248,7 @@ final class AlertMail
 
     /**
      * Atividades dos e-mails diários da agenda, cada uma completa como na página da atividade: tipo e horário, título,
-     * responsável, envolvidos, prioridade, processo, atendimento, local, fórum, sala virtual,
+     * responsável, envolvidos, prioridade, processo, atendimento, local, sala virtual,
      * alerta, autor e observações; no relatório (`report`), também quem concluiu e quando, o resultado e o
      * motivo do cancelamento. O que a pessoa não vê na Agenda (`$visible`) aparece só com o tipo e o horário. Os horários
      * seguem o fuso do perfil (`zone`), como na Agenda; a atividade de outro dia que não o do e-mail (`day`) traz a data.
@@ -587,7 +587,7 @@ final class AlertMail
 
     /**
      * Linhas de detalhe da atividade (valor em HTML), na ordem da ficha: responsável, envolvidos, prioridade, processo ou
-     * atendimento, atividade principal, local, fórum, sala virtual, alerta, resultado e autor.
+     * atendimento, atividade principal, local, sala virtual, alerta, resultado e autor.
      *
      * @param  array<string, array<string, mixed>>  $lookups
      * @param  list<string>  $fields
@@ -629,10 +629,6 @@ final class AlertMail
             $place = self::join([Js::truthy($a->location) ? (string) $a->location : null, $a->modality ? (Enums::MODALITY_LABEL[$a->modality] ?? null) : null]);
             if ($place) {
                 $rows[] = ['Local', $e($place)];
-            }
-            $court = implode(' — ', array_filter([(string) $a->courthouse, (string) $a->courtRoom], Js::truthy(...)));
-            if ($court !== '') {
-                $rows[] = ['Fórum', $e($court)];
             }
             if (Js::truthy($a->meetingUrl)) {
                 $url = (string) $a->meetingUrl;

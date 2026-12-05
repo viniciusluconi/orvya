@@ -576,10 +576,11 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
           )}
         />
         <div className="flex items-center gap-0.5 px-1.5 pb-1.5">
+          {/* Sem fundo em repouso; o cinza claro aparece no hover e com o menu aberto (05/12/2026). */}
           <Dropdown
             trigger={(p) => (
               <IconButton {...p} size="icon-xs" label="Mais opções" disabled={!usable}
-                className="rounded-full transition-colors duration-150 hover:bg-transparent! aria-expanded:bg-transparent! enabled:hover:text-muted-foreground aria-expanded:text-muted-foreground">
+                className="no-fill rounded-control-md transition-colors duration-150 enabled:hover:bg-secondary aria-expanded:bg-secondary">
                 <Icon name="plus" size="sm" aria-hidden />
               </IconButton>
             )}

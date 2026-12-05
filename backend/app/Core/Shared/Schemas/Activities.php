@@ -87,8 +87,6 @@ class Activities
             'dueDate' => self::dateOrNull(),
             'location' => self::nullableStr(300),
             'modality' => Z::union([Z::enum(Enums::MODALITIES), Z::literal(''), Z::null()])->optional()->transform(self::emptyToNull(...)),
-            'courthouse' => self::nullableStr(200),
-            'courtRoom' => self::nullableStr(100),
             'meetingUrl' => self::nullableUrl(),
             'alertAmount' => Z::union([Z::coerceNumber()->int()->min(1, 'Mínimo 1')->max(365, 'Máximo 365'), Z::literal(''), Z::null()])
                 ->optional()->transform(static fn ($v) => $v === '' || $v === null ? null : $v),

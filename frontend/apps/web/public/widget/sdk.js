@@ -70,14 +70,14 @@
     var s = window.$orvya;
     var side = s.position === 'left' ? 'left' : 'right';
     return [
-      '.orvya-widget-holder{position:fixed;z-index:2147483000;bottom:104px;' + side + ':20px;width:400px;height:calc(100% - 128px);max-height:640px;border-radius:16px;overflow:hidden;box-shadow:0 12px 48px rgba(0,0,0,.18);opacity:0;transform:translateY(16px);pointer-events:none;transition:opacity .2s ease,transform .2s ease;background:transparent}',
+      '.orvya-widget-holder{position:fixed;z-index:2147483000;bottom:96px;' + side + ':20px;width:400px;height:calc(100% - 120px);max-height:640px;border-radius:16px;overflow:hidden;box-shadow:0 12px 48px rgba(0,0,0,.18);opacity:0;transform:translateY(16px);pointer-events:none;transition:opacity .2s ease,transform .2s ease;background:transparent}',
       '.orvya-widget-holder.orvya--open{opacity:1;transform:none;pointer-events:auto}',
       '.orvya-widget-holder iframe{border:0;width:100%;height:100%;color-scheme:normal}',
-      '.orvya-bubble{position:fixed;z-index:2147483000;bottom:20px;' + side + ':20px;height:64px;min-width:64px;border-radius:32px;border:0;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 20px;color:#fff;font:600 15px/1 system-ui,-apple-system,"Segoe UI",sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.2);transition:transform .15s ease}',
+      '.orvya-bubble{position:fixed;z-index:2147483000;bottom:20px;' + side + ':20px;height:56px;min-width:56px;border-radius:28px;border:0;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 20px;color:#fff;font:600 15px/1 system-ui,-apple-system,"Segoe UI",sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.2);transition:transform .15s ease}',
       '.orvya-bubble:hover{transform:scale(1.05)}',
-      '.orvya-bubble.orvya--round{width:64px;padding:0}',
-      '.orvya-bubble svg{width:26px;height:26px;fill:currentColor;flex:none}',
-      '.orvya-bubble .orvya-dot{position:absolute;top:4px;' + (side === 'left' ? 'right' : 'right') + ':4px;width:14px;height:14px;border-radius:7px;background:#e5484d;border:2px solid #fff;display:none}',
+      '.orvya-bubble.orvya--round{width:56px;padding:0}',
+      '.orvya-bubble svg{width:30px;height:30px;fill:currentColor;flex:none}',
+      '.orvya-bubble .orvya-dot{position:absolute;top:2px;' + (side === 'left' ? 'right' : 'right') + ':2px;width:18px;height:18px;border-radius:9px;background:#e5484d;border:2px solid #fff;display:none}',
       '.orvya-bubble.orvya--unread .orvya-dot{display:block}',
       '.orvya-hidden{display:none!important}',
       '@media (max-width:668px){.orvya-widget-holder{inset:0;width:100%;height:100%;max-height:none;border-radius:0;bottom:0}.orvya-widget-holder.orvya--open~.orvya-bubble{display:none}}',

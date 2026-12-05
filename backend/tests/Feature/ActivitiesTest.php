@@ -126,7 +126,7 @@ class ActivitiesTest extends TestCase
         }
         $r = $c->post('/activities', $this->catalogTitle($c, 'HEARING', 'Audiência de conciliação') + [
             'startAt' => '2026-11-20T17:30:00.000Z', 'endAt' => '2026-11-20T18:30:00.000Z', 'matterId' => $matter->id,
-            'responsibleId' => $user->id, 'courthouse' => 'Fórum Central', 'courtRoom' => 'Sala 3', 'modality' => 'PRESENCIAL',
+            'responsibleId' => $user->id, 'modality' => 'PRESENCIAL',
         ]);
         $r->assertStatus(201);
         $this->assertSame('2026-11-20', $r->json('dueDate'));

@@ -50,6 +50,8 @@ export interface WidgetMessage {
   text: string | null;
   file: WidgetFile | null;
   interactive: { type: 'button' | 'list'; buttons?: { id: string; title: string }[]; button?: string; rows?: { id: string; title: string; description?: string }[] } | null;
+  /** Reações (05/12/2026): um emoji por lado. */
+  reactions?: { visitor?: string; team?: string } | null;
   status: string;
   at: string;
 }
@@ -126,6 +128,7 @@ export class WidgetApi {
   contact = (body: { name?: string | null; email?: string | null; phone?: string | null }) => this.request<{ visitor: Visitor }>('PATCH', 'contact', body);
   typing = (typing: boolean) => this.request<void>('POST', 'typing', { typing });
   seen = () => this.request<void>('POST', 'seen', {});
+  react = (messageId: string, emoji: string | null) => this.request<{ reactions: WidgetMessage['reactions'] }>('POST', 'reactions', { messageId, emoji });
   end = () => this.request<{ conversation: WidgetConversation }>('POST', 'end', {});
   transcript = () => this.request<void>('POST', 'transcript', {});
 

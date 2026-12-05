@@ -62,7 +62,7 @@ interface NavItem {
   /** Subcaminho que tem item próprio no menu e não deve destacar este. */
   exclude?: string;
   /** Caminho que destaca o item (padrão: o de `to`, sem a consulta). */
-  match?: string;
+  match?: string | string[];
   /** Classes somadas às do botão (ex.: as cores da marca no item do ODSign). */
   className?: string;
 }
@@ -148,13 +148,13 @@ function MainNavigation() {
   ];
   const secondary: NavItem[] = [
     // Relatórios com o gráfico, e não o documento: Documentos já usa a folha, e os dois ficam lado a lado no menu.
-    { to: '/app/reports', label: 'Relatórios', hidden: !perms.feature('reports'), icon: <Icon name={APP_NAV_ICONS.reports} /> },
+    { to: '/app/reports', label: 'Relatórios', hidden: !perms.feature('reports'), icon: <Icon name={APP_NAV_ICONS.reports} />, match: ['/app/reports', '/app/dashboards'] },
     { to: '/app/config', label: 'Configurações', icon: <Icon name={APP_NAV_ICONS.settings} />, hidden: !perms.can('admin.access') },
   ];
   const isActive = (i: NavItem, child = false) => {
     const [to, search] = i.to.split('?');
-    const path = i.match ?? to;
-    if (!(loc.pathname === path || loc.pathname.startsWith(`${path}/`)) || (i.exclude && loc.pathname.startsWith(i.exclude))) return false;
+    const paths = Array.isArray(i.match) ? i.match : [i.match ?? to];
+    if (!paths.some((path) => loc.pathname === path || loc.pathname.startsWith(`${path}/`)) || (i.exclude && loc.pathname.startsWith(i.exclude))) return false;
     // A visão na consulta (`?view=`) só distingue subitens; o item simples vale para todas.
     const view = child ? new URLSearchParams(search).get('view') : null;
     return !view || view === (new URLSearchParams(loc.search).get('view') ?? 'week');
@@ -162,7 +162,7 @@ function MainNavigation() {
   // Itens do menu principal com 40 px de altura, abertos ou recuados (o menu secundário usa o mesmo item, sem ícone), e os
   // rótulos em 15 px (desde 26/11/2026; os subitens seguem em 14 px), com 20 px de espaço lateral (16 px até 29/11/2026; no
   // menu recuado o botão centraliza o ícone, sem espaço lateral).
-  const navItemClass = cn(sidebarNavigationItemClass, 'h-10 px-5');
+  const navItemClass = cn(sidebarNavigationItemClass, 'h-10 px-3');
   const renderGroup = (i: NavItem) => {
     const children = i.children!.filter((child) => !child.hidden);
     if (!children.length) return null;
@@ -279,7 +279,7 @@ function Header() {
     </>
   );
   return (
-    <header className={cn("fixed inset-x-0 top-(--shell-top-offset) z-40 flex h-(--shell-header-h) items-center gap-3 max-[400px]:gap-2 border-b border-border bg-background px-4 md:px-6 lg:left-(--shell-sidebar-width) lg:gap-6")}>
+    <header data-app-header="" className={cn("fixed inset-x-0 top-(--shell-top-offset) z-40 flex h-(--shell-header-h) items-center gap-3 max-[400px]:gap-2 border-b border-border bg-background px-4 md:px-6 lg:left-(--shell-sidebar-width) lg:gap-6")}>
       <div className={cn("flex shrink-0 items-center gap-2", sidebarOpen && "lg:hidden")}>
         <ShellMenuTrigger controls="main-navigation" />
         <NavLink to="/app/workspace" data-slot="logo-link" className={cn("flex h-9 w-9 shrink-0 items-center justify-center md:w-24", !isMobile && HEADER_LOGO_OFFSET)} aria-label="Orvya — Área de trabalho">

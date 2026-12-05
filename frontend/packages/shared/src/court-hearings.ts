@@ -8,8 +8,6 @@ export interface CourtHearingDetection {
   previousTime?: string | null;
   modality: 'PRESENCIAL' | 'VIRTUAL' | 'HIBRIDO' | null;
   location: string | null;
-  courthouse: string | null;
-  courtRoom: string | null;
   meetingUrl: string | null;
   /**
    * Regra que escolheu a data (`EVENTO/CONTEXTO`, ex.: `SCHEDULED/AGENDADA_PARA`). Agrupa os votos de
@@ -161,8 +159,7 @@ export function detectCourtHearing(contentHtml: string): CourtHearingDetection |
     previousDate: previous?.date ?? null,
     previousTime: previous && chosen ? readTime(n.slice(previous.end, chosen.index), true) ?? readTime(n.slice(previous.end, chosen.index)) : null,
     modality, meetingUrl,
-    location: field('local|endere[çc]o', 300), courthouse: field('f[óo]rum', 200),
-    courtRoom: field('sala', 100) ?? text.match(/\bsala\s+(\d+[\w-]*)/i)?.[1] ?? null,
+    location: field('local|endere[çc]o', 300),
     rule: `${event}/${context}`, confidence: Math.round(confidence * 100) / 100,
   };
 }

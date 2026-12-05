@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Banner, Button, Field, FormStack, Modal, Spinner, TextInput, useToast } from '@orvya/ui';
 import { ApiError, api, errorMessage } from '@/lib/api';
+import { buttonVariants } from '@orvya/ui/shadcn/button';
+import { cn } from '@orvya/ui/lib/utils';
 
 /** Situação de um login pelo servidor (serviço ai-login): o link e, no Codex, o código de uso único. */
 export interface CliLoginView {
@@ -157,7 +159,7 @@ export function CliLoginModal<T>({ provider, base, onClose, onConnected }: {
                 </>
               )}
             </ol>
-            <a href={login.url} target="_blank" rel="noopener noreferrer" className="captain-button inline-flex h-10 items-center justify-center self-start rounded-control-md px-5 text-sm font-semibold no-underline">
+            <a href={login.url} target="_blank" rel="noopener noreferrer" className={cn(buttonVariants(), 'self-start no-underline')}>
               Abrir o login do {name}
             </a>
             <p className="m-0 break-all text-xs text-muted-foreground">{login.url}</p>

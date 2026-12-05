@@ -32,7 +32,7 @@ export const MODALITIES = ['PRESENCIAL', 'VIRTUAL', 'HIBRIDO', 'NAO_SE_APLICA'] 
 export const MODALITY_LABEL: Record<(typeof MODALITIES)[number], string> = {
   PRESENCIAL: 'Presencial',
   VIRTUAL: 'Virtual',
-  HIBRIDO: 'Híbrido',
+  HIBRIDO: 'Semipresencial',
   NAO_SE_APLICA: 'Não se aplica',
 };
 

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Avatar, Badge, Banner, Button, Field, FormModal, Icon, IconButton, RowMenu, TextInput, type IconName } from '@orvya/ui';
+import { Avatar, Badge, Banner, Button, Dropdown, Field, FormModal, Icon, IconButton, RowMenu, TextInput, type IconName } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { dateTime } from '@/lib/format';
 import { officePath, userPath } from '../../paths';
@@ -37,6 +37,8 @@ interface ThreadProps {
   onTemplate: () => void;
   onReplies: () => void;
   onTyping: () => void;
+  /** Reação da equipe a uma mensagem (um emoji; o mesmo de novo, ou nulo, tira). */
+  onReact: (id: string, emoji: string | null) => Promise<void>;
   onTake: () => void;
   onRelease: () => void;
   onCloseService: () => void;
@@ -222,7 +224,7 @@ export function ConversationThread(props: ThreadProps) {
         <div ref={content}>
           {thread.hasMore && <div className="pt-2 text-center"><Button size="sm" variant="ghost" loading={loadingOlder} onClick={props.onOlder}>Mensagens anteriores</Button></div>}
           {!items.length && <p className="m-0 flex justify-center py-10"><span className="rounded-md bg-chat-incoming px-3 py-[5px] text-xs leading-4 text-muted-foreground shadow-sm">Nenhuma mensagem nesta conversa.</span></p>}
-          {items.map((it, i) => <Item key={it.key} item={it} newDay={i === 0 || !sameDay(items[i - 1].at, it.at)} starts={starts(i)} />)}
+          {items.map((it, i) => <Item key={it.key} item={it} newDay={i === 0 || !sameDay(items[i - 1].at, it.at)} starts={starts(i)} onReact={canReply ? props.onReact : undefined} />)}
         </div>
       </div>
 
@@ -262,7 +264,7 @@ export function ConversationThread(props: ThreadProps) {
 }
 
 /** Mensagem, evento ou nota interna da linha do tempo, com o separador do dia. */
-function Item({ item: it, newDay, starts }: { item: SupportItem; newDay: boolean; starts: boolean }) {
+function Item({ item: it, newDay, starts, onReact }: { item: SupportItem; newDay: boolean; starts: boolean; onReact?: (id: string, emoji: string | null) => Promise<void> }) {
   const pill = 'rounded-md bg-chat-incoming px-3 py-[5px] text-xs leading-4 text-muted-foreground shadow-sm';
   return (
     <>
@@ -308,9 +310,33 @@ function Item({ item: it, newDay, starts }: { item: SupportItem; newDay: boolean
               {it.kind === 'out' && it.interactive?.footer && <p className="m-0 mt-0.5 text-xs text-muted-foreground">{it.interactive.footer}</p>}
               {it.kind === 'out' && it.error && <p className={cn('m-0 mt-1 text-xs', it.status === 'failed' ? 'text-destructive' : 'text-warning-soft-foreground')}>{it.status === 'failed' ? `${it.statusLabel}: ` : ''}{it.error}</p>}
               {it.kind === 'out' && it.interactive && (it.interactive.type === 'list' || !!it.interactive.buttons?.length) && <MessageButtons interactive={it.interactive} />}
+              <MessageReactions reactions={it.reactions ?? null} out={it.kind === 'out'} onReact={onReact && ((emoji) => onReact(it.id, emoji))} />
             </div>
           </div>
         )}
     </>
+  );
+}
+
+const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+
+/**
+ * Reações da mensagem (05/12/2026): a do visitante do chat do site e a da equipe, e o botão para a equipe reagir.
+ * Tocar na reação da equipe tira; o mesmo emoji no menu também.
+ */
+function MessageReactions({ reactions, out, onReact }: { reactions: { visitor?: string; team?: string } | null; out: boolean; onReact?: (emoji: string | null) => Promise<void> }) {
+  if (!reactions && !onReact) return null;
+  const chip = 'inline-flex h-6 items-center rounded-full border bg-background px-1.5 text-sm leading-none shadow-sm';
+  return (
+    <div className={cn('group/react mt-1 -mb-1 flex items-center gap-1', out ? 'justify-end' : 'justify-start')}>
+      {reactions?.visitor && <span className={cn(chip, 'border-border')} title="Reação do contato" aria-label={`Reação do contato: ${reactions.visitor}`}>{reactions.visitor}</span>}
+      {reactions?.team && (onReact
+        ? <button type="button" className={cn(chip, 'border-primary/50')} title="Sua reação (tirar)" aria-label={`Reação da equipe: ${reactions.team}; tirar`} onClick={() => void onReact(null)}>{reactions.team}</button>
+        : <span className={cn(chip, 'border-primary/50')} aria-label={`Reação da equipe: ${reactions.team}`}>{reactions.team}</span>)}
+      {onReact && (
+        <Dropdown align={out ? 'end' : 'start'} items={QUICK_REACTIONS.map((e) => ({ label: e, onClick: () => void onReact(e) }))}
+          trigger={(p) => <IconButton label="Reagir" size="icon-xs" className="no-fill opacity-0 group-hover/react:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100" {...p}><Icon name="smile" aria-hidden /></IconButton>} />
+      )}
+    </div>
   );
 }

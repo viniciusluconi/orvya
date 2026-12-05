@@ -11,7 +11,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Icon,
-  IconButton,
+  RowMenu,
   Autocomplete,
   Button,
   CopyButton,
@@ -419,16 +419,6 @@ export default function MatterDetailPage() {
               {m.actionType && <span>{m.actionType}</span>}
               <span>Ficha {m.recordNumber}</span>
             </span>
-            {mainClient && (
-              <dl className="m-0 mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm text-foreground">
-                <div className="flex min-w-0 gap-1.5">
-                  <dt className="text-muted-foreground">Cliente:</dt>
-                  <dd className="m-0 min-w-0 [overflow-wrap:anywhere]">
-                    <Link to={`/app/contacts/${mainClient.contactId}`}>{mainClient.contactName}</Link>
-                  </dd>
-                </div>
-              </dl>
-            )}
             </>
           }
           actions={
@@ -447,23 +437,7 @@ export default function MatterDetailPage() {
                 items={plus}
               />
             )}
-            <Dropdown
-              align="end"
-              trigger={(p) => (
-                <IconButton
-                  label="Mais ações"
-                  variant="outline"
-                  {...p}
-                  ref={(el: HTMLButtonElement | null) => {
-                    p.ref.current = el;
-                    moreActions.current = el;
-                  }}
-                >
-                  <Icon name="ellipsis-v" />
-                </IconButton>
-              )}
-              items={menu}
-            />
+            <RowMenu label="Mais ações" items={menu} triggerRef={moreActions} />
           </>
           }
         />

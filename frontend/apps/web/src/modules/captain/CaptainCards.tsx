@@ -90,7 +90,7 @@ export function PublicationCaptainCard({ publicationId, label, canAssign, onAssi
         {t.error && <Banner tone="danger">{t.error}</Banner>}
         {!r && (
           <div className="flex flex-wrap items-center gap-3">
-            <Button className="captain-button" loading={t.busy} disabled={!t.feature.usable} title={t.feature.usable ? undefined : (t.feature.reason ?? undefined)} onClick={() => void t.run()}>Resumir e sugerir prazo</Button>
+            <Button loading={t.busy} disabled={!t.feature.usable} title={t.feature.usable ? undefined : (t.feature.reason ?? undefined)} onClick={() => void t.run()}>Resumir e sugerir prazo</Button>
             <span className="text-sm text-muted-foreground">{t.feature.usable ? 'Resumo, providência e prazo sugerido, para você conferir.' : t.feature.reason}</span>
           </div>
         )}
@@ -115,7 +115,7 @@ export function PublicationCaptainCard({ publicationId, label, canAssign, onAssi
             )}
             <List title="Pontos de atenção" items={r.attention} />
             {canAssign && r.suggestions.length > 0 && (
-              <Button size="sm" className="captain-button self-start" onClick={() => onAssign(r)}>{r.suggestions.length > 1 ? 'Adicionar atividades' : 'Adicionar atividade'}</Button>
+              <Button size="sm" className="self-start" onClick={() => onAssign(r)}>{r.suggestions.length > 1 ? 'Adicionar atividades' : 'Adicionar atividade'}</Button>
             )}
             <CaptainChatLink prefill={{ mention: { type: 'publication', id: publicationId, label: label ?? 'Publicação' } }}>Conversar sobre esta publicação</CaptainChatLink>
             <Footer data={t.data} />
@@ -139,7 +139,7 @@ export function MatterCaptainCard({ matterId, title, secret }: { matterId: strin
           <p className="m-0 text-sm text-muted-foreground">Processo em segredo de justiça: o Amicus fica desligado para ele.</p>
         ) : !r ? (
           <div className="flex flex-wrap items-center gap-3">
-            <Button className="captain-button" loading={t.busy} disabled={!t.feature.usable} title={t.feature.usable ? undefined : (t.feature.reason ?? undefined)} onClick={() => void t.run()}>Resumir processo</Button>
+            <Button loading={t.busy} disabled={!t.feature.usable} title={t.feature.usable ? undefined : (t.feature.reason ?? undefined)} onClick={() => void t.run()}>Resumir processo</Button>
             <span className="text-sm text-muted-foreground">{t.feature.usable ? 'Situação, linha do tempo e próximos passos, a partir dos andamentos e publicações.' : t.feature.reason}</span>
           </div>
         ) : (

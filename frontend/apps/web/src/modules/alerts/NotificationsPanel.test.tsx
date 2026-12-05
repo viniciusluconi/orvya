@@ -17,7 +17,7 @@ vi.mock('@/lib/auth', () => ({
 
 const suggestion = {
   event: 'SCHEDULED', action: 'CREATE', title: 'Audiência de conciliação', movementId: 'mv1', date: '2026-12-18', time: '14:30', previousDate: null,
-  modality: 'VIRTUAL', location: null, courthouse: null, courtRoom: null, meetingUrl: null, activities: [], canApply: true, rule: 'SCHEDULED/AGENDADA_PARA', confidence: 0.9,
+  modality: 'VIRTUAL', location: null, meetingUrl: null, activities: [], canApply: true, rule: 'SCHEDULED/AGENDADA_PARA', confidence: 0.9,
 } as MovementHearingSuggestion;
 // Relógio parado em 17/11/2026, 12h de Brasília: a primeira notificação chegou há 5 minutos; as demais, em 13/11/2026.
 const NOW = '2026-11-17T15:00:00Z';

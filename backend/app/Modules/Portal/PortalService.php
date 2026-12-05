@@ -94,7 +94,7 @@ class PortalService
         }
         $movements = Movement::query()->where('matterId', $m->id)->where('shareWithClient', true)->orderByDesc('occurredAt')->limit(200)->get(['id', 'occurredAt', 'contentHtml']);
         $hearings = Activity::query()->where('matterId', $m->id)->where('type', 'HEARING')->where('status', 'OPEN')->whereNull('deletedAt')->where('startAt', '>=', Carbon::now())
-            ->orderBy('startAt')->get(['id', 'title', 'startAt', 'endAt', 'location', 'modality', 'courthouse', 'courtRoom', 'meetingUrl']);
+            ->orderBy('startAt')->get(['id', 'title', 'startAt', 'endAt', 'location', 'modality', 'meetingUrl']);
         $documents = Document::query()->where('matterId', $m->id)->where('shareWithClient', true)->whereNull('deletedAt')->orderByDesc('createdAt')
             ->get(['id', 'kind', 'description', 'fileName', 'mimeType', 'sizeBytes', 'url', 'createdAt']);
         $responsible = User::admin()->find($m->responsibleId, ['name']);

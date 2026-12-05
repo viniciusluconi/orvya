@@ -7,7 +7,6 @@
  * - .captain-text: o nome "Captain" com o texto em degradê;
  * - .captain-pixels: a faixa quadriculada em degradê azul;
  * - .captain-card: cartão com anel azul e a faixa no topo, que se dissolve para baixo;
- * - .captain-button: botão principal em degradê azul, com brilho que corre no hover;
  * - .captain-link: ação em texto (Refazer, Usar o Captain) em azul;
  * - .captain-chip: selo suave (Em uso, Captain incluído);
  * - .captain-icon-button: botão do Captain no cabeçalho, com a faixa quadriculada (discreta, com fade) no hover e o ícone em destaque.
@@ -144,26 +143,6 @@
     radial-gradient(circle at 92% 0%, color-mix(in srgb, var(--identity-captain-500) 45%, transparent), transparent 42%),
     radial-gradient(circle at 60% 0%, color-mix(in srgb, var(--identity-captain-700) 40%, transparent), transparent 45%),
     linear-gradient(to right, var(--identity-captain-950), var(--identity-captain-900));
-}
-
-.captain-button {
-  background-image: linear-gradient(115deg, var(--identity-captain-500), var(--identity-captain-700) 55%, var(--identity-captain-500));
-  background-size: 200% 100%;
-  background-position: 0% 50%;
-  background-color: var(--identity-captain-600);
-  color: var(--captain-on);
-  box-shadow: 0 1px 2px var(--captain-glow), 0 4px 14px -6px var(--captain-glow);
-  transition: background-position 0.5s ease, box-shadow 0.2s ease, transform 0.15s ease;
-}
-.captain-button:hover:not(:disabled):not([aria-disabled='true']) {
-  opacity: 1;
-  background-position: 100% 50%;
-  box-shadow: 0 1px 2px var(--captain-glow), 0 8px 22px -8px var(--captain-glow);
-}
-.captain-button:active:not(:disabled) { transform: translateY(1px); }
-.captain-button:focus-visible { box-shadow: 0 0 0 3px var(--captain-glow); }
-@media (prefers-reduced-motion: reduce) {
-  .captain-button { transition: none; }
 }
 
 /* Composer do chat: no foco a moldura só ganha uma sombra leve e neutra (sem borda nem anel azul), como no Claude. Sem

@@ -10,10 +10,17 @@ const reportIcons: Record<ReportType, IconName> = {
   'cash-flow': 'chart-line', charges: APP_NAV_ICONS.charges, statement: 'receipt',
 };
 
-export function ReportSelector({ type, reports, children }: { type: ReportType; reports: (typeof REPORT_TABS)[number][]; children: ReactNode }) {
-  const items = REPORT_GROUPS.flatMap(group => reports.filter(report => report.group === group.key).map(report => ({ key: report.key, label: report.label, icon: <Icon name={reportIcons[report.key]} /> })));
+/** Abaixo de uma divisória, a Análise de atividades e o Business Intelligence, abertos na mesma página (desde 05/12/2026). */
+export type ReportsItem = ReportType | 'analysis' | 'bi';
+
+export function ReportSelector({ type, reports, children }: { type: ReportsItem; reports: (typeof REPORT_TABS)[number][]; children: ReactNode }) {
+  const items: { key: ReportsItem; label: string; icon: ReactNode; divider?: boolean }[] = [
+    ...REPORT_GROUPS.flatMap(group => reports.filter(report => report.group === group.key).map(report => ({ key: report.key, label: report.label, icon: <Icon name={reportIcons[report.key]} /> }))),
+    { key: 'analysis', label: 'Análise de atividades', icon: <Icon name="chart-area" />, divider: true },
+    { key: 'bi', label: 'Business Intelligence', icon: <Icon name="chart-line" /> },
+  ];
   return (
-    <SecondarySidebar<ReportType>
+    <SecondarySidebar<ReportsItem>
       value={type}
       items={items}
       ariaLabel="Tipos de relatório"

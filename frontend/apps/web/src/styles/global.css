@@ -88,7 +88,8 @@
   .list-actions :is(button,a):is([data-size='xs'], [data-size='sm'], [data-size='lg']) {
     height: var(--row-action-size);
   }
-  :is([data-row-action], .list-actions [data-size^='icon']) {
+  /* O "Mais ações" (`data-more-actions`) fica de fora: tem o tamanho do botão de filtro (38 px, ícone de 20 px) em todo o app. */
+  :is([data-row-action], .list-actions [data-size^='icon']):not([data-more-actions]) {
     width: var(--row-action-size);
     height: var(--row-action-size);
     padding: 0;
@@ -97,7 +98,7 @@
     vertical-align: middle;
   }
   /* Ícones das ações de linha com 17 px, todos iguais (14 px desde 28/11/2026; 17 px desde 29/11/2026), no mesmo botão. */
-  :is([data-row-action], .list-actions [data-size^='icon']) > .app-icon {
+  :is([data-row-action], .list-actions [data-size^='icon']):not([data-more-actions]) > .app-icon {
     --icon-size: 17px;
     width: 17px;
     height: 17px;
@@ -512,26 +513,15 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
 /* A navegação lateral usa o peso 500 (Medium) em todos os itens, inclusive no ativo e durante o hover (desde 29/11/2026;
    antes, Regular). */
 :is(.sidebar-nav-item, [data-slot='sidebar-menu-button'], [data-slot='sidebar-menu-sub-button']) { font-weight: 500; }
-/* Item ativo: barra azul de 5 × 20 px na borda esquerda (desde 29/11/2026, à noite; antes 5 × 18, 6 × 16, 4 × 16, 6 × 20, 5 × 20 e 4 × 24 px), menor
-   que a altura do item e centrada nela, com só os cantos da direita arredondados (desde 28/11/2026). */
-.sidebar-nav-item:is([aria-current='page'], [aria-current='true'])::before {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 0;
-  width: 5px;
-  height: 20px;
-  border-radius: 0 9999px 9999px 0;
-  background: var(--primary);
-  transform: translateY(-50%);
-  pointer-events: none;
-}
+/* Item ativo: sem barra azul na borda esquerda (removida em 05/12/2026; antes, 5 × 20 px). */
+/* Item ativo: texto e ícone na cor azul primária do app (05/12/2026). */
+:is(.sidebar-nav-item, [data-slot='sidebar-menu-button'], [data-slot='sidebar-menu-sub-button']):is([aria-current='page'], [aria-current='true'], [data-active='true']) { color: var(--primary) !important; }
 
-/* Ícones do menu lateral (escritório, Super Admin e menu secundário): todos com 15 px (14 px até 29/11/2026), expandido ou
+/* Ícones do menu lateral (escritório, Super Admin e menu secundário): todos com 17 px (15 px até 05/12/2026; 14 px até 29/11/2026), expandido ou
    recolhido, com o desenho ocupando a caixa inteira (desde 28/11/2026). O ícone do botão do menu tem o mesmo tamanho. */
 .sidebar-nav-item > .app-icon:first-child {
-  width: 15px !important;
-  height: 15px !important;
+  width: 16px !important;
+  height: 16px !important;
 
   > svg {
     --icon-inset-total: 0px;
@@ -689,4 +679,24 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
    com o modal aberto nem receberia o clique. A janela do chat, se aberta, continua. */
 body:has(:is([data-slot='dialog-content'], [data-slot='alert-dialog-content'], [data-slot='drawer-content'], [data-slot='sheet-content'])) .orvya-widget-holder:not(.orvya--open) ~ .orvya-bubble {
   visibility: hidden;
+}
+
+/* Botões só de ícone (05/12/2026): todos no cinza claro do botão secundário, com o hover um pouco mais escuro e o mesmo
+   raio dos controles — inclusive os de ação das listagens, os do cabeçalho e os que abrem menu. Ficam de fora o primário,
+   o destrutivo, o ícone-link (`icon-link`) os dias e setas dos calendários (seletores de data)
+   os botões de fechar (`.close-button`, o X dos modais, igual ao botão do WhatsApp do lembrete) e os marcados com
+   `.no-fill` (o número do dia no calendário mensal da Agenda). Os que abrem menu chegam com `data-slot` do gatilho do
+   Radix (`dropdown-menu-trigger`), que substitui o do botão. */
+:is([data-slot='button'], [data-slot='dropdown-menu-trigger']):is([data-size='icon-xs'], [data-size='icon-sm'], [data-size='icon-lg']):not([data-variant='default'], [data-variant='destructive'], [data-variant='icon-link']):not([data-slot='calendar'] *, .close-button, .no-fill) {
+  background-color: var(--secondary) !important;
+  color: var(--secondary-foreground);
+  border-radius: var(--radius-control-md) !important;
+}
+:is([data-slot='button'], [data-slot='dropdown-menu-trigger']):is([data-size='icon-xs'], [data-size='icon-sm'], [data-size='icon-lg']):not([data-variant='default'], [data-variant='destructive'], [data-variant='icon-link']):not([data-slot='calendar'] *, .close-button, .no-fill):is(:hover:not(:disabled, [aria-disabled='true']), [aria-expanded='true']) {
+  background-color: color-mix(in oklch, var(--secondary), var(--ink-neutral) 6%) !important;
+  color: var(--foreground);
+}
+/* No cabeçalho do app e nas setas de período e de calendário, os botões só de ícone ficam sem fundo em repouso; o cinza aparece só no hover e com o menu aberto. */
+:is([data-app-header], [data-slot='period-nav'], .rdp-nav) :is([data-slot='button'], [data-slot='dropdown-menu-trigger']):is([data-size='icon-xs'], [data-size='icon-sm'], [data-size='icon-lg']):not([data-variant='default'], [data-variant='destructive'], [data-variant='icon-link']):not(:hover, [aria-expanded='true']) {
+  background-color: transparent !important;
 }

@@ -54,7 +54,7 @@ it('reagenda a audiência no horário local e só grava ao aplicar', async () =>
   render(<ScheduleButton activity={activity} compact onPick={(day, hour) => void rescheduleActivity('audiencia', day, hour)} />);
   const trigger = screen.getByRole('button', { name: 'Reagendar' });
   fireEvent.click(trigger);
-  const hour = await screen.findByLabelText<HTMLInputElement>('Data e hora de início');
+  const hour = await screen.findByLabelText<HTMLInputElement>('Data e hora');
   expect(hour.value).toBe('01/12/2026 23:30');
   expect(screen.getByRole('button', { name: '1 de dezembro de 2026' }).getAttribute('aria-pressed')).toBe('true');
   fireEvent.change(hour, { target: { value: '011220261015' } });
@@ -62,7 +62,7 @@ it('reagenda a audiência no horário local e só grava ao aplicar', async () =>
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Reagendar' })).toBeNull());
   expect(patch).not.toHaveBeenCalled();
   fireEvent.click(trigger);
-  const reopened = await screen.findByLabelText<HTMLInputElement>('Data e hora de início');
+  const reopened = await screen.findByLabelText<HTMLInputElement>('Data e hora');
   expect(reopened.value).toBe('01/12/2026 23:30');
   fireEvent.click(screen.getByRole('button', { name: '3 de dezembro de 2026' }));
   fireEvent.change(reopened, { target: { value: '031220262245' } });

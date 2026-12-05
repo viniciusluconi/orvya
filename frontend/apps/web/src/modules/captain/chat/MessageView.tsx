@@ -221,7 +221,7 @@ function ActivityCard({ proposal: p }: { proposal: ActivityProposal }) {
       ) : (
         <Button
           size="sm"
-          className="captain-button shrink-0"
+          className="shrink-0"
           disabled={!allowed}
           title={allowed ? undefined : perms.readOnly ? 'Escritório em modo somente leitura' : `Seu perfil não permite criar ${copy.plural}`}
           onClick={() => quickAdd(p.type, {
@@ -292,7 +292,7 @@ function DocumentCard({ proposal: p }: { proposal: DocumentProposal }) {
               <Icon name="check-circle" size="sm" aria-hidden className="text-success" /> Abrir documento
             </Button>
           ) : (
-            <Button size="sm" className="captain-button" loading={saving} onClick={() => void save()}>Salvar nos documentos</Button>
+            <Button size="sm" loading={saving} onClick={() => void save()}>Salvar nos documentos</Button>
           )}
         </span>
       </div>

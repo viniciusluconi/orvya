@@ -181,7 +181,6 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
           {(a.type === 'EVENT' || a.type === 'HEARING') && (p.canEdit || a.location || a.modality) && (
             <Meta label="Local"><LocalEditor activity={a} disabled={!p.canEdit} onSave={edit} /></Meta>
           )}
-          {(a.courthouse || a.courtRoom) && <Meta label="Fórum">{[a.courthouse, a.courtRoom].filter(Boolean).join(' — ')}</Meta>}
           {a.meetingUrl && <Meta label="Sala virtual"><a href={a.meetingUrl} target="_blank" rel="noopener noreferrer" className="inline-link [overflow-wrap:anywhere]">Acessar sala virtual</a></Meta>}
           {/* O mesmo "Avisar com antecedência" do formulário: "1 dia antes", "2 horas antes". */}
           {a.type !== 'TASK' && (p.canEdit || !!a.alertAmount) && (

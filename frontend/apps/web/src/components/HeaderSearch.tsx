@@ -204,7 +204,7 @@ export function HeaderSearch({ className, source, inlineResults }: { className?:
   );
   return (
     <form ref={form}
-      className={cn('relative w-full min-w-0 max-w-full shrink',
+      className={cn('header-search relative w-full min-w-0 max-w-full shrink',
         // Sempre no tamanho expandido (480 px), sem crescer no hover nem no foco (desde 26/11/2026).
         !inlineResults && 'md:w-(--size-search-header-w)', className)}
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setOpen(false); }}

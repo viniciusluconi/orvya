@@ -35,7 +35,7 @@ export function WidgetPreview({ name, settings }: { name: string; settings: Inbo
       <div className={`absolute bottom-3 flex items-center ${right ? 'right-3' : 'left-3'}`}>
         {settings.launcher === 'expanded_bubble'
           ? <span className="inline-flex h-12 items-center gap-2 rounded-full px-4 text-sm font-medium text-white shadow-md" style={{ backgroundColor: settings.color }}><Icon name="comment-dot" size="sm" aria-hidden />{settings.launcherTitle}</span>
-          : <span className="flex size-12 items-center justify-center rounded-full text-white shadow-md" style={{ backgroundColor: settings.color }}><Icon name="comment-dot" size="md" aria-hidden /></span>}
+          : <span className="flex size-12 items-center justify-center rounded-full text-white shadow-md" style={{ backgroundColor: settings.color }}><Icon name="comment-dot" size="lg" aria-hidden /></span>}
       </div>
     </div>
   );

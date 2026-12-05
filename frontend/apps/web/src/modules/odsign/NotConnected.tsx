@@ -1,4 +1,4 @@
-import { EmptyState, Icon, PageHeader } from '@orvya/ui';
+import { EmptyState, PageHeader } from '@orvya/ui';
 import { siteUrl } from '@/lib/siteLinks';
 import { OdsignConnectCta } from './ConnectButton';
 import { useOdsignConnect } from './useOdsignConnect';
@@ -11,7 +11,7 @@ export function NotConnected({ canManage, available = true }: { canManage: boole
   const connect = useOdsignConnect();
   return (
     <>
-      <PageHeader title={<span className="inline-flex items-center gap-2"><Icon name="file-signature" size="lg" />Assinaturas eletrônicas</span>} />
+      <PageHeader title="Assinaturas eletrônicas" />
       <EmptyState
         illustration="integrations"
         title="Conecte a conta ODSign do escritório"

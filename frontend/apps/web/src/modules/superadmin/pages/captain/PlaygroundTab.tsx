@@ -70,7 +70,7 @@ export function PlaygroundTab({ assistant }: { assistant: AssistantSummary }) {
         </div>
         <div className="mt-3 flex items-end gap-2">
           <Textarea aria-label="Mensagem de teste" rows={2} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }} placeholder="Teste uma pergunta…" />
-          <Button className="captain-button" onClick={() => void send()} disabled={busy || !text.trim()}>Enviar</Button>
+          <Button onClick={() => void send()} disabled={busy || !text.trim()}>Enviar</Button>
         </div>
       </Card>
       <Card title="Sessão de teste">

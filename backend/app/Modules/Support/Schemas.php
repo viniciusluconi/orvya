@@ -235,6 +235,15 @@ final class Schemas
         ]);
     }
 
+    /** Reação a uma mensagem: um emoji, ou nulo para tirar. */
+    public static function reaction(): Schema
+    {
+        return Z::object([
+            'messageId' => Z::string()->regex('/^[A-Za-z0-9_-]{1,40}$/D', 'Mensagem inválida.')->optional(),
+            'emoji' => Z::string()->max(16, 'Escolha um emoji.')->optional()->nullable(),
+        ]);
+    }
+
     public static function widgetPoll(): Schema
     {
         return Z::object([

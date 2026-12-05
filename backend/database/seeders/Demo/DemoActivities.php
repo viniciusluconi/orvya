@@ -118,8 +118,6 @@ final class DemoActivities
             $d['dueDate'] = Carbon::parse("{$dateIso}T00:00:00.000Z")->utc();
             $d['location'] = $startAt ? $c->pick(self::PLACES) : null;
             $d['modality'] = $type === 'HEARING' ? $c->pick(['PRESENCIAL', 'VIRTUAL', 'HIBRIDO']) : ($type === 'EVENT' ? $c->pick(['PRESENCIAL', 'VIRTUAL', 'NAO_SE_APLICA']) : null);
-            $d['courthouse'] = $type === 'HEARING' ? 'Fórum Central' : null;
-            $d['courtRoom'] = $type === 'HEARING' ? 'Sala '.(1 + (int) floor($c->rand() * 20)) : null;
             $d['alertAmount'] = $type === 'DEADLINE' ? 2 : ($type === 'HEARING' ? 1 : null);
             $d['alertUnit'] = $legal ? 'DAYS' : null;
             $d['alertSentAt'] = $past ? Carbon::now() : null;

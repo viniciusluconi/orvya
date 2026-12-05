@@ -172,7 +172,7 @@ final class CourtHearings
      * Uma data só vira data da audiência quando o texto a apresenta como agendamento ("agendada para",
      * "Data:", "às 14h"…); datas de registro, publicação, prazo e de eventos referidos são descartadas.
      *
-     * @return array{event: string, title: string, date: ?string, time: ?string, previousDate: ?string, previousTime: ?string, modality: ?string, meetingUrl: ?string, location: ?string, courthouse: ?string, courtRoom: ?string, rule: string, confidence: float}|null
+     * @return array{event: string, title: string, date: ?string, time: ?string, previousDate: ?string, previousTime: ?string, modality: ?string, meetingUrl: ?string, location: ?string, rule: string, confidence: float}|null
      */
     public static function detectCourtHearing(string $contentHtml): ?array
     {
@@ -316,7 +316,6 @@ final class CourtHearings
             $base = $chosen['score'] >= 30 ? 0.85 : ($chosen['score'] >= 20 ? 0.75 : 0.55);
             $confidence = min(0.95, $base + ($time !== null ? 0.05 : 0) - ($ownEvent !== null ? 0 : 0.15));
         }
-        $courtRoom = self::field($text, 'sala', 100) ?? (self::match('\bsala\s+(\d+[A-Za-z0-9_-]*)', $text, 'i')[1] ?? null);
 
         return [
             'event' => $event,
@@ -328,8 +327,6 @@ final class CourtHearings
             'modality' => $modality,
             'meetingUrl' => $meetingUrl === null ? null : mb_substr((string) preg_replace('/[.,;)]+$/D', '', $meetingUrl[0]), 0, 2000),
             'location' => self::field($text, 'local|endere[çc]o', 300),
-            'courthouse' => self::field($text, 'f[óo]rum', 200),
-            'courtRoom' => $courtRoom,
             'rule' => "$event/$context",
             'confidence' => floor($confidence * 100 + 0.5) / 100,
         ];

@@ -112,9 +112,13 @@ export interface ItemMedia {
 
 interface ItemBase { key: string; at: string; seq: string }
 
+/** Reações da mensagem (05/12/2026): um emoji por lado, do visitante do chat do site e da equipe. */
+export type ItemReactions = { visitor?: string; team?: string } | null;
+
 export interface InItem extends ItemBase {
   kind: 'in';
   id: string;
+  reactions?: ItemReactions;
   type: string;
   typeLabel: string | null;
   text: string | null;
@@ -129,6 +133,7 @@ export interface InItem extends ItemBase {
 export interface OutItem extends ItemBase {
   kind: 'out';
   id: string;
+  reactions?: ItemReactions;
   type: string;
   typeLabel: string | null;
   text: string | null;

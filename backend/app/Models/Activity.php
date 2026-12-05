@@ -24,8 +24,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property \Illuminate\Support\Carbon|null $dueDate
  * @property string|null $location
  * @property string|null $modality
- * @property string|null $courthouse
- * @property string|null $courtRoom
  * @property string|null $meetingUrl
  * @property int|null $alertAmount
  * @property string|null $alertUnit

@@ -320,7 +320,7 @@ class SupportTimelineService
      */
     private function messageItem(SupportConversation $c, SupportMessage $m, Collection $names): array
     {
-        $base = ['key' => 'm-'.$m->id, 'id' => $m->id, 'seq' => (string) $m->seq, 'at' => $m->createdAt, 'type' => $m->type, 'typeLabel' => SupportMedia::TYPE_LABELS[$m->type] ?? null, 'text' => $m->body, 'media' => $this->mediaItem($c, $m)];
+        $base = ['key' => 'm-'.$m->id, 'id' => $m->id, 'seq' => (string) $m->seq, 'at' => $m->createdAt, 'type' => $m->type, 'typeLabel' => SupportMedia::TYPE_LABELS[$m->type] ?? null, 'text' => $m->body, 'media' => $this->mediaItem($c, $m), 'reactions' => SupportReactions::of($m)];
         $interactive = is_array($m->interactive) ? $m->interactive : null;
         if ($m->direction === 'IN') {
             return $base + [

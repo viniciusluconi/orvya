@@ -144,7 +144,7 @@ class AlertsHearingSuggestionsTest extends TestCase
     public function test_detecta_redesignacao_com_data_anterior_e_sala(): void
     {
         $d = CourtHearings::detectCourtHearing('Audiência de conciliação redesignada de 18/12/2026 às 14h30 para 22/12/2026 às 10h. Sala 3');
-        $this->assertSame(['RESCHEDULED', '2026-12-22', '10:00', '2026-12-18', '14:30', '3'], [$d['event'], $d['date'], $d['time'], $d['previousDate'], $d['previousTime'], $d['courtRoom']]);
+        $this->assertSame(['RESCHEDULED', '2026-12-22', '10:00', '2026-12-18', '14:30'], [$d['event'], $d['date'], $d['time'], $d['previousDate'], $d['previousTime']]);
         $this->assertSame("Linha\nDois", CourtHearings::courtMovementText('<p><strong>Linha</strong></p><p>Dois</p>'));
         $this->assertSame('São Paulo – ç', CourtHearings::courtMovementText('S&atilde;o Paulo &#8211; &ccedil;'));
     }
@@ -582,7 +582,7 @@ class AlertsHearingSuggestionsTest extends TestCase
         $all = $this->suggestions();
         $this->assertCount(1, $all);
         // O andamento mais recente prevalece e herda o horário e a sala dos anteriores.
-        $this->assertSame([$latest->id, 'CREATE', '2026-12-18', '14:30', '3'], [$all[0]['movementId'], $all[0]['action'], $all[0]['date'], $all[0]['time'], $all[0]['courtRoom']]);
+        $this->assertSame([$latest->id, 'CREATE', '2026-12-18', '14:30'], [$all[0]['movementId'], $all[0]['action'], $all[0]['date'], $all[0]['time']]);
         $this->assertNotSame($intimation->id, $latest->id);
         $this->assertStringContainsString('Audiência designada', $all[0]['excerpt']);
     }

@@ -437,7 +437,7 @@ export default function CaptainChatPage() {
   };
 
   const chatMenu = (chat: ChatSummary, at: 'list' | 'header') => [
-    { label: chat.pinned ? 'Desafixar' : 'Fixar', icon: <Icon name="star" size="sm" aria-hidden />, onClick: () => void updateChat(chat, { pinned: !chat.pinned }) },
+    { label: chat.pinned ? 'Desafixar' : 'Fixar', icon: <Icon name="pin" size="sm" aria-hidden />, onClick: () => void updateChat(chat, { pinned: !chat.pinned }) },
     { label: 'Renomear', icon: <Icon name="edit" size="sm" aria-hidden />, onClick: () => setRenaming({ id: chat.id, at }) },
     { separator: true },
     { label: 'Excluir', icon: <Icon name="trash-alt" size="sm" aria-hidden />, danger: true, onClick: () => void removeChat(chat) },
@@ -453,7 +453,7 @@ export default function CaptainChatPage() {
         <EmptyState
           title="O Amicus não está ativo neste escritório"
           description="O Amicus responde perguntas sobre processos, prazos, publicações e clientes, calcula prazos e redige minutas. Quem administra o escritório liga em Configurações › Amicus."
-          action={perms.can('admin.access') ? <Button asChild className="captain-button"><Link to="/app/config/captain">Abrir as configurações do Amicus</Link></Button> : undefined}
+          action={perms.can('admin.access') ? <Button asChild><Link to="/app/config/captain">Abrir as configurações do Amicus</Link></Button> : undefined}
         />
       </div>
     );
@@ -589,7 +589,7 @@ export default function CaptainChatPage() {
                         >
                           <span className="min-w-0 flex-1 truncate">{chat.title}</span>
                           {/* Fixada: a marca à direita, como no Gemini; dá lugar ao menu da conversa no hover. */}
-                          {chat.pinned && <Icon name="star" size="xs" aria-label="Fixada" className="shrink-0 text-muted-foreground transition-opacity group-hover/chat:opacity-0 group-focus-within/chat:opacity-0 max-md:hidden" />}
+                          {chat.pinned && <Icon name="pin" size="xs" aria-label="Fixada" className="shrink-0 text-muted-foreground transition-opacity group-hover/chat:opacity-0 group-focus-within/chat:opacity-0 max-md:hidden" />}
                         </NavLink>
                         <span className="absolute top-1/2 right-1 -translate-y-1/2 opacity-0 transition-opacity group-hover/chat:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100 max-md:opacity-100">
                           <Dropdown
@@ -676,7 +676,7 @@ export default function CaptainChatPage() {
                   compact
                   title="Conversa não encontrada"
                   description="Ela pode ter sido excluída. As conversas com o Amicus são só de quem as começou."
-                  action={<Button className="captain-button" onClick={newChat}>Começar uma conversa</Button>}
+                  action={<Button onClick={newChat}>Começar uma conversa</Button>}
                 />
               )}
               {!missing && detail.error && !(detail.error instanceof ApiError && detail.error.status === 404) && thread.messages.length === 0 && (

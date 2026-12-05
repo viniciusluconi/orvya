@@ -35,6 +35,8 @@ export interface TabItem<K extends string = string> {
   hidden?: boolean;
   /** Grupo do item no menu secundário (`SecondarySidebar`): o rótulo aparece antes do primeiro item do grupo. */
   group?: string;
+  /** Linha divisória antes do item, no menu secundário (ex.: análises abaixo dos relatórios). */
+  divider?: boolean;
 }
 
 /**

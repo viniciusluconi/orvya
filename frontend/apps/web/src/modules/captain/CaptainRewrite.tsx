@@ -79,7 +79,7 @@ export function CaptainRewriteButton({ value, onApply, format = 'text', disabled
           <>
             <Button variant="cancel" onClick={() => setPreview(null)}>Cancelar</Button>
             <Button
-              className="captain-button"
+             
               onClick={() => {
                 if (preview) onApply(format === 'html' ? textToHtml(preview.text) : preview.text);
                 setPreview(null);

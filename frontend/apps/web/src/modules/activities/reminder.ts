@@ -2,7 +2,7 @@ import { ACTIVITY_TYPE_LABEL, MODALITY_LABEL, matterPartyPole } from '@orvya/sha
 import { date, splitDateTime } from '@/lib/format';
 import type { ActivityDetail } from './api';
 
-type ReminderActivity = Pick<ActivityDetail, 'type' | 'title' | 'dueDate' | 'startAt' | 'endAt' | 'allDay' | 'matter' | 'consultation' | 'location' | 'modality' | 'courthouse' | 'courtRoom' | 'meetingUrl' | 'description'>;
+type ReminderActivity = Pick<ActivityDetail, 'type' | 'title' | 'dueDate' | 'startAt' | 'endAt' | 'allDay' | 'matter' | 'consultation' | 'location' | 'modality' | 'meetingUrl' | 'description'>;
 
 export function activityReminderMessage(activity: ReminderActivity): string {
   const start = splitDateTime(activity.startAt);
@@ -29,8 +29,6 @@ export function activityReminderMessage(activity: ReminderActivity): string {
   if (activity.consultation) lines.push(`Atendimento: ${activity.consultation.subject}`);
   if (activity.modality) lines.push(`Modalidade: ${MODALITY_LABEL[activity.modality as keyof typeof MODALITY_LABEL] ?? activity.modality}`);
   if (activity.location?.trim()) lines.push(`Local: ${activity.location.trim()}`);
-  const courthouse = [activity.courthouse?.trim(), activity.courtRoom?.trim()].filter(Boolean).join(' — ');
-  if (courthouse) lines.push(`Fórum/sala: ${courthouse}`);
   if (activity.meetingUrl?.trim()) lines.push('', `${activity.type === 'HEARING' ? 'Link da audiência' : 'Link da reunião'}: ${activity.meetingUrl.trim()}`);
   if (activity.description?.trim()) lines.push('', `Observações:\n${activity.description.trim()}`);
   return lines.join('\n');

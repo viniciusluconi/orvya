@@ -181,7 +181,7 @@ export default function CaptainTab() {
         {a.usage.extraActionCents > 0 ? `; as extras custam ${brl(a.usage.extraActionCents)} cada, na fatura do Orvya.` : '.'}
       </p>
       {a.provider !== 'CAPTAIN' ? (
-        <Button size="sm" className="captain-button self-start" loading={busy === 'save'} onClick={() => void save({ provider: 'CAPTAIN' }, 'O escritório passou a usar o Amicus.')}>Usar o Amicus</Button>
+        <Button size="sm" className="self-start" loading={busy === 'save'} onClick={() => void save({ provider: 'CAPTAIN' }, 'O escritório passou a usar o Amicus.')}>Usar o Amicus</Button>
       ) : (
         // Deixar o Amicus = passar para outra conta de IA já conectada (o Claude primeiro): o escritório sempre tem uma.
         <ConnectAiButton

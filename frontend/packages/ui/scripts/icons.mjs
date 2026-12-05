@@ -149,6 +149,7 @@ const SYMBOLS = {
   'pause': 'pause',
   'pen-to-square': 'pencil',
   'phone': 'phone',
+  'pin': 'pin',
   'play': 'play',
   'play-circle': 'circle-play',
   'plug': 'plug',

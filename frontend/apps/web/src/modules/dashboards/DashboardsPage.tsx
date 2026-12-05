@@ -1,4 +1,3 @@
-import { PageActionLink } from '@/components/PageActionLink';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent } from '@orvya/ui/shadcn/chart';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useState } from 'react';
@@ -6,11 +5,11 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { Bar, BarChart, Cell, Pie, PieChart, XAxis, YAxis } from 'recharts';
 import { ACTIVITY_TYPE_LABEL } from '@orvya/shared';
-import { PageHeader, Segmented, Select, Tabs } from '@orvya/ui';
+import { Segmented, Select, Tabs } from '@orvya/ui';
 import { api } from '@/lib/api';
 import { axis, ByResponsibleChart, ByResponsibleTable, ChartCard, ChartData, dash, DashboardFilters, DashboardToolbar, grid, type DashboardFilterValue, RankingChart, SERIES, ShareList, TYPE_COLOR, TYPE_ORDER, TypeKpis, type ByResp, type Totals } from './charts';
 
-type Tab = 'overview' | 'strategic' | 'personal';
+export type Tab = 'overview' | 'strategic' | 'personal';
 export const PERIOD_OPTIONS = [
   { value: 'week', label: 'Esta semana' },
   { value: 'month', label: 'Este mês' },
@@ -41,16 +40,24 @@ interface Personal {
   totals: Totals;
 }
 
-/** Business Intelligence (doc 01 §3.17): Visão geral | Gestão estratégica | Estatísticas pessoais. */
+export const BI_TABS = ['overview', 'strategic', 'personal'] as const;
+
+/** Endereço do Business Intelligence: um item do menu secundário de Relatórios (desde 05/12/2026). */
+export const biPath = (tab: string = 'overview') => `/app/reports?tab=bi&view=${tab}`;
+
+/** Endereços antigos (/app/dashboards/:tab) seguem para o Business Intelligence dentro de Relatórios. */
 export default function DashboardsPage() {
   const { tab = 'overview' } = useParams();
-  if (!['overview', 'strategic', 'personal'].includes(tab)) return <Navigate to="/app/dashboards/overview" replace />;
+  return <Navigate to={biPath((BI_TABS as readonly string[]).includes(tab) ? tab : 'overview')} replace />;
+}
+
+/** Business Intelligence (doc 01 §3.17): Visão geral | Gestão estratégica | Estatísticas pessoais. */
+export function DashboardsPanel({ tab }: { tab: Tab }) {
   return (
     <>
-      <PageHeader title="Business Intelligence" actions={<PageActionLink to="/app/dashboards/activities" icon="chart-area">Análise de atividades</PageActionLink>} />
       <div className="stack-sm">
         <Tabs<Tab>
-          value={tab as Tab} renderLink={(item, props, content) => <Link to={`/app/dashboards/${item.key}`} {...props}>{content}</Link>}
+          value={tab} renderLink={(item, props, content) => <Link to={biPath(item.key)} {...props}>{content}</Link>}
           items={[
             { key: 'overview', label: 'Visão geral' },
             { key: 'strategic', label: 'Gestão estratégica' },

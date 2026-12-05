@@ -12,7 +12,7 @@ import {
 import { Button as ShadButton } from '@orvya/ui/shadcn/button';
 import { Skeleton } from '@orvya/ui/shadcn/skeleton';
 import { cn } from '@orvya/ui/lib/utils';
-import { Button, IconButton, RowActionButton } from './Button';
+import { Button, IconButton } from './Button';
 import { Checkbox, Select } from './Form';
 import { EmptyState } from './Layout';
 import { Icon } from './Icon';
@@ -131,7 +131,12 @@ export interface TableProps<T> {
 }
 
 /** Menu ⋮ das linhas e dos cabeçalhos de detalhe: some quando nenhum item está disponível. */
-export function RowMenu({ items, label }: { items: MenuItem[]; label: string }) {
+/**
+ * Botão "Mais ações" (⋮) do app inteiro: listagens, cabeçalhos das páginas de detalhe e cartões. O mesmo layout dos
+ * demais botões só de ícone, quadrado com o raio dos controles e o cinza claro (desde 05/12/2026; antes, redondo nas
+ * linhas e com contorno no processo). `triggerRef` recebe o botão, para devolver o foco a ele.
+ */
+export function RowMenu({ items, label, triggerRef }: { items: MenuItem[]; label: string; triggerRef?: { current: HTMLButtonElement | null } }) {
   const visible = items.filter((item) => !item.hidden);
   if (!visible.some((item) => !item.separator && !item.group)) return null;
   return (
@@ -139,9 +144,10 @@ export function RowMenu({ items, label }: { items: MenuItem[]; label: string }) 
       align="end"
       items={visible}
       trigger={(props) => (
-        <RowActionButton label={label} {...props}>
+        <IconButton label={label} data-more-actions="" {...props}
+          ref={(el: HTMLButtonElement | null) => { props.ref.current = el; if (triggerRef) triggerRef.current = el; }}>
           <Icon name="ellipsis-v" />
-        </RowActionButton>
+        </IconButton>
       )}
     />
   );

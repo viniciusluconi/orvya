@@ -45,8 +45,6 @@ interface FormValues {
   priority: string;
   location: string;
   modality: string;
-  courthouse: string;
-  courtRoom: string;
   meetingUrl: string;
   alertAmount: string;
   alertUnit: string;
@@ -143,8 +141,6 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
       priority: String(existing?.priority ?? 0),
       location: detected?.location ?? existing?.location ?? '',
       modality: detected?.modality ?? existing?.modality ?? '',
-      courthouse: detected?.courthouse ?? existing?.courthouse ?? '',
-      courtRoom: detected?.courtRoom ?? existing?.courtRoom ?? '',
       meetingUrl: detected?.meetingUrl ?? existing?.meetingUrl ?? '',
       alertAmount: existing?.alertAmount ? String(existing.alertAmount) : '',
       alertUnit: existing?.alertUnit ?? (type === 'DEADLINE' ? 'DAYS' : 'HOURS'),
@@ -178,7 +174,7 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
   };
   const recurrenceRule = watch('recurrenceRule');
   const recurrenceUntil = watch('recurrenceUntil');
-  // Virtual ou Híbrida: fórum, sala e endereço dão lugar ao link da sala virtual.
+  // Virtual ou Semipresencial: o endereço dá lugar ao link da sala virtual.
   const online = ['VIRTUAL', 'HIBRIDO'].includes(watch('modality'));
 
   // Lista padrão quando as listas chegam.
@@ -229,8 +225,6 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
       participantIds: v.participants.map((p) => p.id),
       location: timed && !online ? v.location || null : null,
       modality: timed ? v.modality || null : null,
-      courthouse: type === 'HEARING' && !online ? v.courthouse || null : null,
-      courtRoom: type === 'HEARING' && !online ? v.courtRoom || null : null,
       meetingUrl: timed && online ? v.meetingUrl || null : null,
       alertAmount: type !== 'TASK' && v.alertAmount ? Number(v.alertAmount) : null,
       alertUnit: type !== 'TASK' && v.alertAmount ? (type === 'DEADLINE' ? 'DAYS' : v.alertUnit) : null,
@@ -326,7 +320,7 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
     </Field>
   );
 
-  /** Ao lado de Modalidade: endereço presencial ou, em Virtual/Híbrida, o link da sala virtual. */
+  /** Ao lado de Modalidade: endereço presencial ou, em Virtual/Semipresencial, o link da sala virtual. */
   const placeField = online ? (
     <Field label="Link" htmlFor="af-link" error={err('meetingUrl')}>
       <TextInput id="af-link" type="url" inputMode="url" placeholder="https://" invalid={!!err('meetingUrl')} {...register('meetingUrl')} />
@@ -472,9 +466,9 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                   <Controller control={control} name="titleItemId" render={({ field }) => <ActivityTitleSelect type="EVENT" suggestedId={context.titleItemId} suggestedTitle={context.title} value={field.value} invalid={!!err('titleItemId') || !!err('title')} legacyTitle={existing && !existing.titleItemId ? existing.title : undefined} onChange={(item) => { field.onChange(item?.id ?? ''); selectTitle(item); }} />} />
                 </Field>
                 <FormRow cols={2} style={cols('11.5rem max-content')}>
-                  <Field label={allDay ? 'Data de início' : 'Data e hora de início'} required error={err('startDate')}>
+                  <Field label={allDay ? 'Data' : 'Data e hora'} required error={err('startDate')}>
                     <Controller control={control} name="startDate" render={({ field }) => (
-                      <DateInput value={field.value} onChange={field.onChange} aria-label={allDay ? 'Data de início' : 'Data e hora de início'} invalid={!!err('startDate')}
+                      <DateInput value={field.value} onChange={field.onChange} aria-label={allDay ? 'Data' : 'Data e hora'} invalid={!!err('startDate')}
                         timeFields={allDay ? undefined : [startClock]} />
                     )} />
                   </Field>
@@ -544,7 +538,7 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                   <Controller control={control} name="titleItemId" render={({ field }) => <ActivityTitleSelect type="HEARING" suggestedId={context.titleItemId} suggestedTitle={context.hearingSuggestion?.title ?? context.title} value={field.value} invalid={!!err('titleItemId') || !!err('title')} legacyTitle={existing && !existing.titleItemId ? existing.title : undefined} onChange={(item) => { field.onChange(item?.id ?? ''); selectTitle(item); }} />} />
                 </Field>
                 <FormRow cols={2} style={cols('minmax(0,1fr) max-content')}>
-                  <Field label="Data e hora de início" required error={err('startDate') ?? err('startTime')}>
+                  <Field label="Data e hora" required error={err('startDate') ?? err('startTime')}>
                     <Controller control={control} name="startDate" render={({ field }) => (
                       <DateInput value={field.value} onChange={field.onChange} aria-label="Data e hora da audiência"
                         timeFields={[startClock]} invalid={!!err('startDate') || !!err('startTime')} />
@@ -552,21 +546,11 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                   </Field>
                   {alertField(['HOURS', 'DAYS'])}
                 </FormRow>
-                {/* A modalidade vem antes do local: Virtual e Híbrida trocam fórum, sala e endereço pelo link. */}
+                {/* A modalidade vem antes do local: Virtual e Semipresencial trocam o endereço pelo link. */}
                 <FormRow style={cols('11rem minmax(0,1fr)')}>
                   {modalityField}
                   {placeField}
                 </FormRow>
-                {!online && (
-                  <FormRow style={cols('minmax(0,1fr) 9rem')}>
-                    <Field label="Fórum" htmlFor="af-forum">
-                      <TextInput id="af-forum" placeholder="Digite o fórum" {...register('courthouse')} />
-                    </Field>
-                    <Field label="Sala do fórum" htmlFor="af-room">
-                      <TextInput id="af-room" placeholder="Digite a sala" {...register('courtRoom')} />
-                    </Field>
-                  </FormRow>
-                )}
                 <FormRow style={matterAndPerson}>
                   {matterField('Processo', true)}
                   {responsibleField}

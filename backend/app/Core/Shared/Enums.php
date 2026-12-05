@@ -26,7 +26,7 @@ final class Enums
 
     public const MODALITIES = ['PRESENCIAL', 'VIRTUAL', 'HIBRIDO', 'NAO_SE_APLICA'];
 
-    public const MODALITY_LABEL = ['PRESENCIAL' => 'Presencial', 'VIRTUAL' => 'Virtual', 'HIBRIDO' => 'Híbrido', 'NAO_SE_APLICA' => 'Não se aplica'];
+    public const MODALITY_LABEL = ['PRESENCIAL' => 'Presencial', 'VIRTUAL' => 'Virtual', 'HIBRIDO' => 'Semipresencial', 'NAO_SE_APLICA' => 'Não se aplica'];
 
     public const RECURRENCE_RULES = ['DAILY', 'WEEKDAYS', 'WEEKLY', 'MONTHLY', 'YEARLY', 'BIWEEKLY', 'QUARTERLY', 'SEMIANNUAL'];
 

@@ -26,7 +26,7 @@ interface Detail {
   lastMovementAt: string | null;
   responsibleName: string | null;
   movements: { id: string; occurredAt: string; contentHtml: string }[];
-  hearings: { id: string; title: string; startAt: string; location: string | null; modality: keyof typeof MODALITY_LABEL | null; courthouse: string | null; courtRoom: string | null; meetingUrl: string | null }[];
+  hearings: { id: string; title: string; startAt: string; location: string | null; modality: keyof typeof MODALITY_LABEL | null; meetingUrl: string | null }[];
   documents: { id: string; kind: string; description: string; fileName: string | null; url: string | null; createdAt: string }[];
 }
 
@@ -88,7 +88,7 @@ export default function PortalMatterPage() {
                   <li key={h.id} className={timelineItem}>
                     <strong>{h.title}</strong>
                     <div className={muted}>{dateTime(h.startAt)}</div>
-                    <div className={muted}>{[h.modality ? MODALITY_LABEL[h.modality] : null, h.courthouse, h.courtRoom, h.location].filter(Boolean).join(' · ')}</div>
+                    <div className={muted}>{[h.modality ? MODALITY_LABEL[h.modality] : null, h.location].filter(Boolean).join(' · ')}</div>
                     {h.meetingUrl && <a href={h.meetingUrl} target="_blank" rel="noopener noreferrer" className="inline-link">Acessar sala virtual</a>}
                   </li>
                 ))}

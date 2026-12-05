@@ -433,7 +433,7 @@ class OfficeCopilot
         return array_filter([
             'id' => $a->id, 'tipo' => self::ACTIVITY_TYPES[$a->type] ?? $a->type, 'titulo' => $a->title, 'situacao' => $a->status === 'DONE' ? 'concluída' : 'aberta', 'data' => $when,
             'descricao' => Js::truthy($a->description) ? mb_substr(PublicationRules::stripHtml((string) $a->description), 0, 4000) : null,
-            'local' => implode(', ', array_filter([$a->location, $a->courthouse, $a->courtRoom], Js::truthy(...))) ?: null, 'modalidade' => $a->modality, 'link' => $a->meetingUrl,
+            'local' => implode(', ', array_filter([$a->location], Js::truthy(...))) ?: null, 'modalidade' => $a->modality, 'link' => $a->meetingUrl,
             'processo' => $a->matter?->title, 'processoId' => $a->matter?->id,
             'responsavel' => $a->responsibleId ? User::admin()->where('id', $a->responsibleId)->value('name') : null,
             'resultado' => $a->completionResult,

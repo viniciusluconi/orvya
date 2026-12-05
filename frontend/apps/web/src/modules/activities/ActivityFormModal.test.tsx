@@ -48,7 +48,7 @@ it.each([
   // Sem o campo "Até": só o início; o evento novo termina 30 minutos depois.
   expect(screen.queryByRole('textbox', { name: 'Data e hora de término' })).toBeNull();
   if (type === 'EVENT') {
-    const start = screen.getByRole('textbox', { name: 'Data e hora de início' }) as HTMLInputElement;
+    const start = screen.getByRole('textbox', { name: 'Data e hora' }) as HTMLInputElement;
     expect(start.placeholder).toBe('dd/mm/aaaa hh:mm');
     fireEvent.change(start, { target: { value: '011220260900' } });
     expect(start.value).toBe('01/12/2026 09:00');
@@ -170,7 +170,7 @@ it('editar tarefa carrega e grava as observações', async () => {
     id: 'task-1', type: 'TASK', version: 7, title: 'Tarefa existente', titleItemId: null, description: 'Antes', status: 'OPEN', priority: 0,
     dueDate: '2026-12-01', startAt: null, endAt: null, allDay: false, taskListId: 'list', responsibleId: 'owner', createdById: 'owner',
     participantIds: [], matter: null, consultation: null, location: null, modality: null,
-    courthouse: null, courtRoom: null, meetingUrl: null, alertAmount: null, alertUnit: null, externalEmails: [], recurrenceRule: null,
+    meetingUrl: null, alertAmount: null, alertUnit: null, externalEmails: [], recurrenceRule: null,
     recurrenceUntil: null, recurrenceParentId: null,
   };
   const get = vi.mocked(api.get).getMockImplementation()!;
@@ -189,7 +189,7 @@ it('editar tarefa de uma equipe mantém a equipe como responsável', async () =>
     id: 'task-2', type: 'TASK', version: 3, title: 'Tarefa da equipe', titleItemId: null, description: null, status: 'OPEN', priority: 0,
     dueDate: '2026-12-01', startAt: null, endAt: null, allDay: false, taskListId: 'list', responsibleId: null, responsibleTeamId: 'team-1',
     responsibleTeam: { id: 'team-1', name: 'Contencioso' }, createdById: 'owner', participantIds: [], matter: null, consultation: null,
-    location: null, modality: null, courthouse: null, courtRoom: null, meetingUrl: null, alertAmount: null,
+    location: null, modality: null, meetingUrl: null, alertAmount: null,
     alertUnit: null, externalEmails: [], recurrenceRule: null, recurrenceUntil: null, recurrenceParentId: null,
   };
   const get = vi.mocked(api.get).getMockImplementation()!;
@@ -234,7 +234,7 @@ it('edita os anexos imediatamente sem salvar ou perder as observações da ativi
     id: 'task-files', type: 'TASK', version: 7, title: 'Tarefa com documentos', titleItemId: null, description: 'Antes', status: 'OPEN', priority: 0,
     dueDate: '2026-12-01', startAt: null, endAt: null, allDay: false, taskListId: 'list', responsibleId: 'owner', createdById: 'owner',
     participantIds: [], matter: null, consultation: null, location: null, modality: null,
-    courthouse: null, courtRoom: null, meetingUrl: null, alertAmount: null, alertUnit: null, externalEmails: [], recurrenceRule: null,
+    meetingUrl: null, alertAmount: null, alertUnit: null, externalEmails: [], recurrenceRule: null,
     recurrenceUntil: null, recurrenceParentId: null, attachments: [oldFile], permissions: { canEdit: true },
   };
   const get = vi.mocked(api.get).getMockImplementation()!;

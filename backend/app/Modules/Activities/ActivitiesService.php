@@ -57,7 +57,7 @@ class ActivitiesService
     ];
 
     private const COPY_FIELDS = [
-        'type', 'title', 'titleItemId', 'description', 'priority', 'allDay', 'location', 'modality', 'courthouse', 'courtRoom', 'meetingUrl', 'alertAmount', 'alertUnit',
+        'type', 'title', 'titleItemId', 'description', 'priority', 'allDay', 'location', 'modality', 'meetingUrl', 'alertAmount', 'alertUnit',
         'externalEmails', 'responsibleId', 'responsibleTeamId', 'createdById', 'taskListId', 'matterId', 'restrictedMatterId', 'consultationId',
         'recurrenceRule', 'recurrenceUntil',
     ];
@@ -73,8 +73,6 @@ class ActivitiesService
         ['key' => 'priority', 'label' => 'a prioridade', 'kind' => 'priority'],
         ['key' => 'location', 'label' => 'o local', 'kind' => null],
         ['key' => 'modality', 'label' => 'a modalidade', 'kind' => 'modality'],
-        ['key' => 'courthouse', 'label' => 'o fórum', 'kind' => null],
-        ['key' => 'courtRoom', 'label' => 'a sala do fórum', 'kind' => null],
         ['key' => 'meetingUrl', 'label' => 'o link da sala virtual', 'kind' => null],
         ['key' => 'matterId', 'label' => 'o processo/caso', 'kind' => 'skip'],
         ['key' => 'consultationId', 'label' => 'o atendimento', 'kind' => 'skip'],
@@ -329,11 +327,9 @@ class ActivitiesService
             'endAt' => $endAt,
             'allDay' => ($type === 'EVENT' || $type === 'HEARING') && $has('allDay'),
             'dueDate' => $dueDate,
-            // Virtual ou Híbrida: só o link da sala virtual; local, fórum e sala ficam vazios (e vice-versa).
+            // Virtual ou Semipresencial: só o link da sala virtual; o local fica vazio (e vice-versa).
             'location' => $online ? null : ($a['location'] ?? null),
             'modality' => $modality,
-            'courthouse' => $type === 'HEARING' && ! $online ? ($a['courthouse'] ?? null) : null,
-            'courtRoom' => $type === 'HEARING' && ! $online ? ($a['courtRoom'] ?? null) : null,
             'meetingUrl' => $online ? ($a['meetingUrl'] ?? null) : null,
             'alertAmount' => $a['alertAmount'] ?? null,
             'alertUnit' => $has('alertAmount') ? ($a['alertUnit'] ?? null) : null,
@@ -933,8 +929,6 @@ class ActivitiesService
             'dueDate' => ActivityUtils::isoOf($a->dueDate),
             'location' => $a->location,
             'modality' => $a->modality,
-            'courthouse' => $a->courthouse,
-            'courtRoom' => $a->courtRoom,
             'meetingUrl' => $a->meetingUrl,
             'alertAmount' => $a->alertAmount,
             'alertUnit' => $a->alertUnit,
@@ -1016,7 +1010,7 @@ class ActivitiesService
         $dueShiftDays = ! $a->startAt && $a->dueDate && $updated->dueDate ? (int) round(($updated->dueDate->getTimestampMs() - $a->dueDate->getTimestampMs()) / 86400000) : 0;
         $durationMs = $updated->startAt && $updated->endAt ? $updated->endAt->getTimestampMs() - $updated->startAt->getTimestampMs() : null;
         $plain = [];
-        foreach (['title', 'titleItemId', 'description', 'priority', 'allDay', 'location', 'modality', 'courthouse', 'courtRoom', 'meetingUrl', 'alertAmount', 'alertUnit', 'externalEmails', 'responsibleId', 'responsibleTeamId', 'matterId', 'consultationId', 'taskListId'] as $k) {
+        foreach (['title', 'titleItemId', 'description', 'priority', 'allDay', 'location', 'modality', 'meetingUrl', 'alertAmount', 'alertUnit', 'externalEmails', 'responsibleId', 'responsibleTeamId', 'matterId', 'consultationId', 'taskListId'] as $k) {
             if (array_key_exists($k, $patch)) {
                 $plain[$k] = $updated->{$k};
             }

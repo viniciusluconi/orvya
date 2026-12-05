@@ -56,7 +56,7 @@ export function DocumentsTab({ assistant }: { assistant: AssistantSummary }) {
     <>
       <div className="mb-3 flex items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">Fontes que o Amicus consulta antes de responder. Páginas são lidas pelo servidor; o texto colado vale como está.</p>
-        {canWrite && <Button className="captain-button" icon={<Icon name="plus" />} onClick={() => setOpen(true)}>Novo documento</Button>}
+        {canWrite && <Button icon={<Icon name="plus" />} onClick={() => setOpen(true)}>Novo documento</Button>}
       </div>
       {docs.isLoading && <Skeleton height={44} count={3} />}
       {docs.isError && <ErrorCard title="Não foi possível carregar os documentos." error={docs.error} onRetry={() => void docs.refetch()} />}
@@ -72,7 +72,7 @@ export function DocumentsTab({ assistant }: { assistant: AssistantSummary }) {
           ]}
         />
       ) : <EmptyState title="Nenhum documento" description="Adicione a central de ajuda, páginas de planos ou textos de referência." />)}
-      <Modal open={open} onClose={() => setOpen(false)} title="Novo documento" footer={<><Button variant="cancel" onClick={() => setOpen(false)}>Cancelar</Button><Button className="captain-button" onClick={() => void save()} disabled={saving || (mode === 'url' ? !form.url.trim() : !form.content.trim())}>Adicionar</Button></>}>
+      <Modal open={open} onClose={() => setOpen(false)} title="Novo documento" footer={<><Button variant="cancel" onClick={() => setOpen(false)}>Cancelar</Button><Button onClick={() => void save()} disabled={saving || (mode === 'url' ? !form.url.trim() : !form.content.trim())}>Adicionar</Button></>}>
         <Tabs items={[{ key: 'url', label: 'Página (URL)' }, { key: 'text', label: 'Texto' }]} value={mode} onChange={setMode} ariaLabel="Tipo do documento" className="mb-3" />
         <FormStack>
           <Field label="Título" htmlFor="doc-title" hint={mode === 'url' ? 'Opcional: sem título, vale o da página.' : undefined}>
@@ -148,7 +148,7 @@ export function FaqsTab({ assistant }: { assistant: AssistantSummary }) {
         <Tabs items={[{ key: 'approved', label: `Aprovados (${assistant.responses})` }, { key: 'pending', label: `Pendentes (${assistant.pendingResponses})` }]} value={status} onChange={setStatus} ariaLabel="Situação dos FAQs" />
         <div className="flex items-center gap-2">
           <SearchBox value={q} onChange={setQ} inputLabel="Buscar nos FAQs" placeholder="Buscar nos FAQs" />
-          {canWrite && <Button className="captain-button" icon={<Icon name="plus" />} onClick={() => setEditing({ question: '', answer: '' })}>Novo FAQ</Button>}
+          {canWrite && <Button icon={<Icon name="plus" />} onClick={() => setEditing({ question: '', answer: '' })}>Novo FAQ</Button>}
         </div>
       </div>
       {list.isLoading && <Skeleton height={56} count={3} />}
@@ -164,7 +164,7 @@ export function FaqsTab({ assistant }: { assistant: AssistantSummary }) {
               </div>
               {canWrite && (
                 <div className="flex shrink-0 gap-1">
-                  {r.status === 'pending' && <Button className="captain-button" size="sm" onClick={() => void approve(r)}>Aprovar</Button>}
+                  {r.status === 'pending' && <Button size="sm" onClick={() => void approve(r)}>Aprovar</Button>}
                   <Button variant="ghost" size="sm" onClick={() => setEditing(r)}>Editar</Button>
                   <Button variant="ghost" size="sm" onClick={() => void remove(r)}>Excluir</Button>
                 </div>
@@ -173,7 +173,7 @@ export function FaqsTab({ assistant }: { assistant: AssistantSummary }) {
           ))}
         </ul>
       ) : <EmptyState title={status === 'pending' ? 'Nenhum FAQ pendente' : 'Nenhum FAQ'} description={status === 'pending' ? 'Ligue “Aprender com as conversas” no assistente para o Amicus sugerir FAQs.' : undefined} />)}
-      <Modal open={!!editing} onClose={() => setEditing(null)} title={editing?.id ? 'Editar FAQ' : 'Novo FAQ'} footer={<><Button variant="cancel" onClick={() => setEditing(null)}>Cancelar</Button><Button className="captain-button" onClick={() => void save()} disabled={!editing?.question?.trim() || !editing?.answer?.trim()}>Salvar</Button></>}>
+      <Modal open={!!editing} onClose={() => setEditing(null)} title={editing?.id ? 'Editar FAQ' : 'Novo FAQ'} footer={<><Button variant="cancel" onClick={() => setEditing(null)}>Cancelar</Button><Button onClick={() => void save()} disabled={!editing?.question?.trim() || !editing?.answer?.trim()}>Salvar</Button></>}>
         <FormStack>
           <Field label="Pergunta" htmlFor="faq-q" required><TextInput id="faq-q" maxLength={500} value={editing?.question ?? ''} onChange={(e) => setEditing((s) => ({ ...s, question: e.target.value }))} /></Field>
           <Field label="Resposta" htmlFor="faq-a" required><Textarea id="faq-a" rows={6} maxLength={4000} value={editing?.answer ?? ''} onChange={(e) => setEditing((s) => ({ ...s, answer: e.target.value }))} /></Field>

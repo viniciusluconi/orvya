@@ -107,7 +107,6 @@ class IcalService
             $desc = implode("\n", array_filter([
                 $a->matter?->title ? "Processo/caso: {$a->matter->title}" : '',
                 $a->modality ? 'Modalidade: '.(Enums::MODALITY_LABEL[$a->modality] ?? $a->modality) : '',
-                $a->courthouse ? "Fórum: {$a->courthouse}".($a->courtRoom ? " — {$a->courtRoom}" : '') : '',
                 $a->meetingUrl ? "Sala virtual: {$a->meetingUrl}" : '',
                 Reports::htmlToText($a->description),
             ], Js::truthy(...)));

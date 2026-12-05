@@ -1,5 +1,4 @@
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@orvya/ui/shadcn/chart';
-import { updatedAt } from '@/lib/format';
 import { TYPE_COLOR } from '@/lib/activityAppearance';
 import { useState, type ReactNode } from 'react';
 import { Bar, BarChart, CartesianGrid, LabelList, XAxis, YAxis } from 'recharts';
@@ -86,36 +85,34 @@ export function DashboardFilters({ title, periods, defaultPeriod = '', people = 
     clientId: value.client?.id ?? '',
     clientLabel: value.client?.label ?? '',
   };
-  const count = (encoded.period ? 1 : 0) + (value.people.length ? 1 : 0) + (value.client ? 1 : 0);
-  const fields = (draft: Record<string, string>, set: (patch: Record<string, string>) => void) => (
-    <>
-      {people && (
-        <FilterSection title="Responsáveis">
-          <MultiAutocomplete aria-label="Responsáveis" placeholder="Todos os responsáveis" values={decodePeople(draft.people)} onChange={(next) => set({ people: next.length ? JSON.stringify(next) : '' })} load={suggest('user')} />
-        </FilterSection>
-      )}
-      {client && (
-        <FilterSection title="Cliente">
-          <Autocomplete aria-label="Cliente" placeholder="Todos os clientes" value={draft.clientId ? { id: draft.clientId, label: draft.clientLabel || draft.clientId } : null} onChange={(o) => set({ clientId: o?.id ?? '', clientLabel: o?.label ?? '' })} load={suggest('client')} />
-        </FilterSection>
-      )}
-    </>
-  );
+  // Cada botão devolve só as próprias chaves: as dos outros filtros seguem como estão.
+  const apply = (patch: Record<string, string | undefined>) => { const next = { ...encoded, ...patch }; onChange({
+    period: periods ? next.period || defaultPeriod : value.period,
+    people: decodePeople(next.people ?? ''),
+    client: next.clientId ? { id: next.clientId, label: next.clientLabel || next.clientId } : null,
+  }); };
+  // Um botão por tipo de filtro (desde 05/12/2026; antes, todos num só "Filtrar").
   return (
     <>
-      <FilterButton
-        title={title}
-        groups={groups}
-        fields={people || client ? fields : undefined}
-        fieldKeys={['people', 'clientId', 'clientLabel']}
-        value={encoded}
-        count={count}
-        onApply={(next) => onChange({
-          period: periods ? next.period || defaultPeriod : value.period,
-          people: decodePeople(next.people),
-          client: next.clientId ? { id: next.clientId, label: next.clientLabel || next.clientId } : null,
-        })}
-      />
+      {periods && (
+        <FilterButton label="Período" title={`${title}: período`} groups={groups} value={encoded} count={encoded.period ? 1 : 0} onApply={apply} />
+      )}
+      {people && (
+        <FilterButton label="Responsáveis" title={`${title}: responsáveis`} groups={[]} value={encoded} count={value.people.length ? 1 : 0} fieldKeys={['people']} onApply={apply}
+          fields={(draft, set) => (
+            <FilterSection title="Responsáveis">
+              <MultiAutocomplete aria-label="Responsáveis" placeholder="Todos os responsáveis" values={decodePeople(draft.people)} onChange={(next) => set({ people: next.length ? JSON.stringify(next) : '' })} load={suggest('user')} />
+            </FilterSection>
+          )} />
+      )}
+      {client && (
+        <FilterButton label="Cliente" title={`${title}: cliente`} groups={[]} value={encoded} count={value.client ? 1 : 0} fieldKeys={['clientId', 'clientLabel']} onApply={apply}
+          fields={(draft, set) => (
+            <FilterSection title="Cliente">
+              <Autocomplete aria-label="Cliente" placeholder="Todos os clientes" value={draft.clientId ? { id: draft.clientId, label: draft.clientLabel || draft.clientId } : null} onChange={(o) => set({ clientId: o?.id ?? '', clientLabel: o?.label ?? '' })} load={suggest('client')} />
+            </FilterSection>
+          )} />
+      )}
       <FilterChips className="basis-full" groups={groups} value={encoded} onRemove={() => onChange({ ...value, period: defaultPeriod })}>
         {value.people.map((person) => (
           <Chip key={person.id} filter onRemove={() => onChange({ ...value, people: value.people.filter((item) => item.id !== person.id) })}>{`Responsável: ${person.label}`}</Chip>
@@ -127,13 +124,11 @@ export function DashboardFilters({ title, periods, defaultPeriod = '', people = 
 }
 
 /** Filtros da tela à esquerda; horário da última atualização à direita, uma vez por tela. */
-export function DashboardToolbar({ children, updated }: { children?: ReactNode; updated?: string }) {
+/** Barra dos filtros. Sem o "Atualizado às…" desde 05/12/2026 (`updated` fica aceito e ignorado). */
+export function DashboardToolbar({ children }: { children?: ReactNode; updated?: string }) {
   return (
     <div className={dash.topbar}>
       <div className={cn(dash.filters, 'min-w-0 flex-1')}>{children}</div>
-      <div className="ml-auto flex items-center gap-2">
-        {updated && <span className="text-sm whitespace-nowrap text-muted-foreground">{updatedAt(updated)}</span>}
-      </div>
     </div>
   );
 }

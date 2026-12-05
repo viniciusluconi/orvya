@@ -96,7 +96,7 @@ function CustomTools({ assistant }: { assistant: AssistantSummary }) {
     <>
       <div className="mb-3 flex items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">Chamadas HTTP que o Amicus pode fazer durante a conversa, com os parâmetros que ele preenche. Só endereços https públicos.</p>
-        {canWrite && <Button className="captain-button" icon={<Icon name="plus" />} onClick={() => setEditing({ ...EMPTY_TOOL })}>Nova ferramenta</Button>}
+        {canWrite && <Button icon={<Icon name="plus" />} onClick={() => setEditing({ ...EMPTY_TOOL })}>Nova ferramenta</Button>}
       </div>
       {list.isLoading && <Skeleton height={44} count={3} />}
       {list.isError && <ErrorCard title="Não foi possível carregar as ferramentas." error={list.error} onRetry={() => void list.refetch()} />}
@@ -119,7 +119,7 @@ function CustomTools({ assistant }: { assistant: AssistantSummary }) {
         />
       ) : <EmptyState title="Nenhuma ferramenta personalizada" description="Ex.: consultar o plano de um escritório ou o status de uma cobrança no seu sistema." />)}
 
-      <Modal open={!!editing} onClose={() => setEditing(null)} size="wide" title={editing?.id ? 'Editar ferramenta' : 'Nova ferramenta'} footer={<><Button variant="cancel" onClick={() => setEditing(null)}>Cancelar</Button><Button className="captain-button" onClick={() => void save()}>Salvar</Button></>}>
+      <Modal open={!!editing} onClose={() => setEditing(null)} size="wide" title={editing?.id ? 'Editar ferramenta' : 'Nova ferramenta'} footer={<><Button variant="cancel" onClick={() => setEditing(null)}>Cancelar</Button><Button onClick={() => void save()}>Salvar</Button></>}>
         {editing && (
           <FormStack>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -158,7 +158,7 @@ function CustomTools({ assistant }: { assistant: AssistantSummary }) {
         )}
       </Modal>
 
-      <Modal open={!!test} onClose={() => setTest(null)} title={`Testar ${test?.tool.title ?? ''}`} footer={<><Button variant="cancel" onClick={() => setTest(null)}>Fechar</Button><Button className="captain-button" onClick={() => void runTest()}>Chamar</Button></>}>
+      <Modal open={!!test} onClose={() => setTest(null)} title={`Testar ${test?.tool.title ?? ''}`} footer={<><Button variant="cancel" onClick={() => setTest(null)}>Fechar</Button><Button onClick={() => void runTest()}>Chamar</Button></>}>
         {test && (
           <FormStack>
             {test.tool.params.map((p) => <Field key={p.name} label={p.name} htmlFor={`t-${p.name}`}><TextInput id={`t-${p.name}`} value={test.input[p.name] ?? ''} onChange={(e) => setTest({ ...test, input: { ...test.input, [p.name]: e.target.value } })} /></Field>)}
@@ -201,7 +201,7 @@ function McpServers({ assistant }: { assistant: AssistantSummary }) {
     <>
       <div className="mb-3 flex items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">Servidores MCP remotos que o agente acessa. O token fica no cofre (vault) da Anthropic e é aplicado na saída: nunca entra no prompt.</p>
-        {canWrite && <Button className="captain-button" icon={<Icon name="plus" />} onClick={() => setEditing({ name: '', url: 'https://', token: '', enabled: true })}>Novo servidor</Button>}
+        {canWrite && <Button icon={<Icon name="plus" />} onClick={() => setEditing({ name: '', url: 'https://', token: '', enabled: true })}>Novo servidor</Button>}
       </div>
       {list.isLoading && <Skeleton height={44} count={2} />}
       {list.isError && <ErrorCard title="Não foi possível carregar os servidores." error={list.error} onRetry={() => void list.refetch()} />}
@@ -222,7 +222,7 @@ function McpServers({ assistant }: { assistant: AssistantSummary }) {
           ]}
         />
       ) : <EmptyState title="Nenhum servidor MCP" />)}
-      <Modal open={!!editing} onClose={() => setEditing(null)} title={editing?.id ? 'Editar servidor MCP' : 'Novo servidor MCP'} footer={<><Button variant="cancel" onClick={() => setEditing(null)}>Cancelar</Button><Button className="captain-button" onClick={() => void save()}>Salvar</Button></>}>
+      <Modal open={!!editing} onClose={() => setEditing(null)} title={editing?.id ? 'Editar servidor MCP' : 'Novo servidor MCP'} footer={<><Button variant="cancel" onClick={() => setEditing(null)}>Cancelar</Button><Button onClick={() => void save()}>Salvar</Button></>}>
         {editing && (
           <FormStack>
             <Field label="Nome" htmlFor="mcp-name" required hint="Letras minúsculas, números, - e _"><TextInput id="mcp-name" value={editing.name} maxLength={40} onChange={(e) => setEditing({ ...editing, name: e.target.value })} /></Field>

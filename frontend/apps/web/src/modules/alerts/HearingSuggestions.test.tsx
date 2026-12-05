@@ -18,7 +18,7 @@ function open(overrides: Partial<MovementHearingSuggestion> = {}) {
   const suggestion: MovementHearingSuggestion = {
     event: 'SCHEDULED', action: 'CREATE', title: 'Audiência de conciliação', movementId: 'movement',
     date: '2026-12-18', time: '14:30', previousDate: null, modality: 'VIRTUAL',
-    location: null, courthouse: null, courtRoom: null, meetingUrl: 'https://meet.example/sala',
+    location: null, meetingUrl: 'https://meet.example/sala',
     activities: [], canApply: true, rule: 'SCHEDULED/AGENDADA_PARA', confidence: 0.9, ...overrides,
   };
   const alert: AlertRow = {
@@ -56,7 +56,7 @@ it('redesignação da única audiência ativa abre direto a edição', async () 
 
 it('usa a ação recebida, como no painel que fecha antes de abrir o formulário', () => {
   const onSelect = vi.fn();
-  const suggestion = { event: 'SCHEDULED', action: 'CREATE', title: 'Audiência', movementId: 'm', date: null, time: null, previousDate: null, modality: null, location: null, courthouse: null, courtRoom: null, meetingUrl: null, activities: [], canApply: true, rule: 'SCHEDULED/SEM_DATA', confidence: 0.4 } as MovementHearingSuggestion;
+  const suggestion = { event: 'SCHEDULED', action: 'CREATE', title: 'Audiência', movementId: 'm', date: null, time: null, previousDate: null, modality: null, location: null, meetingUrl: null, activities: [], canApply: true, rule: 'SCHEDULED/SEM_DATA', confidence: 0.4 } as MovementHearingSuggestion;
   const alert: AlertRow = { id: 'a', category: 'MOVEMENT', title: 'Novo andamento', body: null, important: false, link: null, readAt: null, createdAt: '2026-11-02T12:00:00Z', matter: { id: 'matter', title: 'Processo', cnjNumber: null }, hearingSuggestions: [suggestion] };
   const qc = new QueryClient();
   clients.push(qc);
@@ -99,7 +99,7 @@ it.each([false, true])('permite consultar, mas não aplicar sem acesso de escrit
 function renderBadge(overrides: Partial<MovementHearingSuggestion> = {}) {
   const suggestion: MovementHearingSuggestion = {
     event: 'SCHEDULED', action: 'CREATE', title: 'Audiência de conciliação', movementId: 'movement',
-    date: '2026-12-18', time: '14:30', previousDate: null, modality: 'VIRTUAL', location: null, courthouse: null, courtRoom: null, meetingUrl: null,
+    date: '2026-12-18', time: '14:30', previousDate: null, modality: 'VIRTUAL', location: null, meetingUrl: null,
     activities: [], canApply: true, rule: 'SCHEDULED/AGENDADA_PARA', confidence: 0.9, feedback: null, ...overrides,
   };
   const alert: AlertRow = {
@@ -151,7 +151,7 @@ describe('fora do aviso, na lista de andamentos do processo', () => {
   function renderInMatter(overrides: Partial<MovementHearingSuggestion> = {}) {
     const suggestion: MovementHearingSuggestion = {
       event: 'SCHEDULED', action: 'CREATE', title: 'Audiência de conciliação', movementId: 'movement',
-      date: '2026-12-18', time: '14:30', previousDate: null, modality: 'VIRTUAL', location: null, courthouse: null, courtRoom: null, meetingUrl: null,
+      date: '2026-12-18', time: '14:30', previousDate: null, modality: 'VIRTUAL', location: null, meetingUrl: null,
       activities: [], canApply: true, rule: 'SCHEDULED/AGENDADA_PARA', confidence: 0.9, feedback: null, ...overrides,
     };
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
