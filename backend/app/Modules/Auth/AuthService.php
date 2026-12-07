@@ -383,7 +383,6 @@ class AuthService
             ->whereHas('tenant', static fn ($q) => $q->whereNull('deletedAt'))->with('tenant:id,name,status')->get();
         $office = $c->tenantId ? Tenant::admin()->with('subscription.plan')->findOrFail($c->tenantId) : null;
         $install = InstallationState::admin()->where('id', 1)->first(['firstSuperAdminId']);
-        $appVersion = $this->settings->get(SettingsService::APP_VERSION_SETTING_KEY);
         $tenant = null;
         $plan = null;
         if ($office) {
@@ -445,7 +444,8 @@ class AuthService
             'features' => $features === [] ? new stdClass : $features,
             // O token do feed é credencial permanente do usuário: não pode sair em sessão de impersonação.
             'preferences' => $preferences,
-            'appVersion' => is_array($appVersion) && isset($appVersion['version']) ? $appVersion['version'] : config('orvya.app_version'),
+            // A versão em execução, e não a gravada no banco: publicações feitas fora do Super Admin não atualizam o registro.
+            'appVersion' => config('orvya.app_version'),
             // Chat do suporte (caixa de website do Atendimento): no app dos escritórios e no Super Admin (desde 04/12/2026),
             // na própria sessão — nunca no portal do cliente nem em impersonação.
             'supportChat' => ($session?->kind ?? 'APP') === 'APP' && ! $c->impersonatedBy ? app(SupportInboxesService::class)->appChat($user->id) : null,
