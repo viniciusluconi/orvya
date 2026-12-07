@@ -1,11 +1,13 @@
-import type { ServiceName } from '@prisma/client';
+import { Prisma, type PublicCourt, type ServiceName } from '@prisma/client';
 import { db } from '../db';
 import { getIntegration } from '../integrationConfig';
 import { readJusbrConfig } from '../jusbr/config';
 import { captchaStatus, publicCourtsOverview } from '../publicCourts/admin';
 import { egressStatus } from '../publicCourts/egress';
+import { getPublicCourtConfig } from '../publicCourts/config';
 import { PUBLIC_COURT_DEFS, PUBLIC_COURTS } from '../publicCourts/courts';
-import { periodStart, type StatsPeriod } from '../publicCourts/events';
+import { NOT_CONNECTOR_FAILURES, periodStart, recentStatusEvents, type StatsPeriod } from '../publicCourts/events';
+import { courtLimiterState } from '../publicCourts/limiter';
 import { integrationStatus } from './integrations';
 
 /**
@@ -298,13 +300,49 @@ export async function statusBoard(period: StatsPeriod) {
 
 /** Grupos da página pública: só os tribunais (sem o JUS.BR, as fontes do CNJ e as auxiliares). */
 const PUBLIC_GROUPS: BoardGroup[] = ['STATE', 'FEDERAL', 'LABOR', 'SUPERIOR'];
-type PublicState = 'OPERATIONAL' | 'SLOW' | 'DOWN';
-const SEVERITY: Record<PublicState, number> = { OPERATIONAL: 0, SLOW: 1, DOWN: 2 };
+/**
+ * Estados da página pública: só erro do conector tira o verde. UNSTABLE (amarelo) = falhas
+ * intermitentes; DOWN (vermelho) = as consultas não estão funcionando. Demora não conta: o tribunal
+ * que responde devagar, mas responde, está funcionando (no painel, continua como SLOW).
+ */
+export type PublicState = 'OPERATIONAL' | 'UNSTABLE' | 'DOWN';
+const SEVERITY: Record<PublicState, number> = { OPERATIONAL: 0, UNSTABLE: 1, DOWN: 2 };
+/** Com a última consulta concluída, só é instável com este número de falhas nas últimas 24 horas. */
+const UNSTABLE_FAILURES = 3;
+
+/**
+ * Estado público pelas últimas consultas (da mais nova para a mais antiga, sem as de
+ * `NOT_CONNECTOR_FAILURES`); `null` sem consultas para dizer.
+ */
+export function publicStateFrom(
+  events: { outcome: string; createdAt: Date }[],
+  circuitOpen: boolean,
+  now = Date.now(),
+): PublicState | null {
+  if (circuitOpen) return 'DOWN';
+  if (!events.length) return null;
+  const failed = (event: { outcome: string }) => event.outcome === 'ERROR';
+  if (events.slice(0, 3).every(failed)) return 'DOWN';
+  if (failed(events[0])) return 'UNSTABLE';
+  const recent = events.filter((event) => failed(event) && now - event.createdAt.getTime() <= 86_400_000);
+  return recent.length >= UNSTABLE_FAILURES ? 'UNSTABLE' : 'OPERATIONAL';
+}
+
+async function publicCourtState(item: BoardItem): Promise<PublicState> {
+  const court = item.key as PublicCourt;
+  const fromBoard: PublicState = item.state === 'DOWN' ? 'DOWN' : 'OPERATIONAL';
+  // Consultado só pelo JUS.BR: vale a situação dessa rota, não as consultas antigas ao tribunal.
+  if ((await getPublicCourtConfig(court)).jusbrOnly) return fromBoard;
+  const [events, limiter] = await Promise.all([recentStatusEvents(court, NOT_CONNECTOR_FAILURES), courtLimiterState(court)]);
+  // Sem consultas recentes, o quadro já usa o último "Testar conexão".
+  return publicStateFrom(events, Boolean(limiter.circuitOpenUntil)) ?? fromBoard;
+}
+
 /** Dias do histórico da página pública (barras por dia, como nas páginas de status das APIs). */
 const HISTORY_DAYS = 90;
-/** Dia com consultas: verde com ≥ 95% concluídas, amarelo com ≥ 75%, vermelho abaixo; sem consultas, sem dado. */
-const dayState = (ok: number, errors: number): PublicState | null =>
-  ok + errors === 0 ? null : ok / (ok + errors) >= 0.95 ? 'OPERATIONAL' : ok / (ok + errors) >= 0.75 ? 'SLOW' : 'DOWN';
+/** Dia com consultas: verde com ≥ 95% concluídas, vermelho com menos da metade, amarelo no meio; sem consultas, sem dado. */
+export const dayState = (ok: number, errors: number): PublicState | null =>
+  ok + errors === 0 ? null : ok / (ok + errors) >= 0.95 ? 'OPERATIONAL' : ok / (ok + errors) >= 0.5 ? 'UNSTABLE' : 'DOWN';
 
 /** Dias (fuso do app) dos últimos `HISTORY_DAYS`, do mais antigo para hoje. */
 function historyDays(now = new Date()): string[] {
@@ -316,7 +354,7 @@ function historyDays(now = new Date()): string[] {
   });
 }
 
-/** Consultas concluídas (encontrado ou não encontrado) e com erro, por tribunal e dia. */
+/** Consultas concluídas (encontrado ou não encontrado) e com erro do conector, por tribunal e dia. */
 async function dailyOutcomes(): Promise<Map<string, Map<string, { ok: number; errors: number }>>> {
   const rows = await db.$queryRaw<{ court: string; day: string; ok: number; errors: number }[]>`
     SELECT "court"::text AS "court",
@@ -325,6 +363,7 @@ async function dailyOutcomes(): Promise<Map<string, Map<string, { ok: number; er
            count(*) FILTER (WHERE "outcome" = 'ERROR')::int AS "errors"
     FROM "PublicLookupEvent"
     WHERE "createdAt" >= ${new Date(Date.now() - (HISTORY_DAYS + 1) * 86_400_000)}
+      AND ("errorCode" IS NULL OR "errorCode" NOT IN (${Prisma.join(NOT_CONNECTOR_FAILURES)}))
     GROUP BY 1, 2`;
   const map = new Map<string, Map<string, { ok: number; errors: number }>>();
   for (const row of rows) {
@@ -345,15 +384,18 @@ export async function publicStatusBoard() {
   const [board, outcomes] = await Promise.all([statusBoard('24h'), dailyOutcomes()]);
   const days = historyDays();
   const byCourt = new Map<string, { name: string; group: BoardGroup; state: PublicState; keys: string[] }>();
-  for (const item of board.items) {
-    if (!PUBLIC_GROUPS.includes(item.group)) continue;
-    if (item.state !== 'OPERATIONAL' && item.state !== 'SLOW' && item.state !== 'DOWN') continue;
+  const items = board.items.filter(
+    (item) => PUBLIC_GROUPS.includes(item.group) && ['OPERATIONAL', 'SLOW', 'DOWN'].includes(item.state),
+  );
+  const states = await Promise.all(items.map(publicCourtState));
+  for (const [index, item] of items.entries()) {
+    const state = states[index];
     const name = PUBLIC_COURT_DEFS[item.key as keyof typeof PUBLIC_COURT_DEFS]?.acronym ?? item.name;
     const current = byCourt.get(name);
-    if (!current) byCourt.set(name, { name, group: item.group, state: item.state, keys: [item.key] });
+    if (!current) byCourt.set(name, { name, group: item.group, state, keys: [item.key] });
     else {
       current.keys.push(item.key);
-      if (SEVERITY[item.state] > SEVERITY[current.state]) current.state = item.state;
+      if (SEVERITY[state] > SEVERITY[current.state]) current.state = state;
     }
   }
   const visible = [...byCourt.values()].map((court) => {
@@ -379,8 +421,8 @@ export async function publicStatusBoard() {
   });
   const overall: PublicState = visible.some((item) => item.state === 'DOWN')
     ? 'DOWN'
-    : visible.some((item) => item.state === 'SLOW')
-      ? 'SLOW'
+    : visible.some((item) => item.state === 'UNSTABLE')
+      ? 'UNSTABLE'
       : 'OPERATIONAL';
   return {
     at: board.at,

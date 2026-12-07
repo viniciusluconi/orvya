@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## [2.3.42] — 07/12/2026
+
+- Status dos tribunais: tribunal lento, mas que responde, aparece como funcionando; amarelo e vermelho só quando as consultas falham
+
 ## [2.3.41] — 07/12/2026
 
 - Versão: o rodapé e o painel do Super Admin mostram sempre a versão que está no ar

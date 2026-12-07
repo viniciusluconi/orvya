@@ -153,13 +153,23 @@ export function courtStatusFrom(
   };
 }
 
-export async function recentStatusEvents(court: PublicCourt): Promise<StatusEvent[]> {
+/** Recusas de configuração do próprio Orvya: não dizem nada sobre o tribunal. */
+const OWN_REFUSALS: PublicCourtErrorCode[] = ['DISABLED', 'DAILY_LIMIT', 'NOT_SUPPORTED'];
+/**
+ * Consultas que nem chegaram a um resultado por espera (fila do Orvya, pausa pedida pelo tribunal,
+ * intervalo entre logins): são demora, não erro do conector. Ficam fora da página pública de status.
+ */
+export const NOT_CONNECTOR_FAILURES: PublicCourtErrorCode[] = [...OWN_REFUSALS, 'BUSY', 'RATE_LIMITED', 'LOGIN_COOLDOWN'];
+
+export async function recentStatusEvents(
+  court: PublicCourt,
+  ignoredCodes: PublicCourtErrorCode[] = OWN_REFUSALS,
+): Promise<StatusEvent[]> {
   return db.publicLookupEvent.findMany({
     where: {
       court,
       createdAt: { gte: new Date(Date.now() - STATUS_DAYS * 86_400_000) },
-      // Recusas de configuração do próprio Orvya não dizem nada sobre o tribunal.
-      OR: [{ errorCode: null }, { errorCode: { notIn: ['DISABLED', 'DAILY_LIMIT', 'NOT_SUPPORTED'] } }],
+      OR: [{ errorCode: null }, { errorCode: { notIn: ignoredCodes } }],
     },
     orderBy: { createdAt: 'desc' },
     take: STATUS_WINDOW,
