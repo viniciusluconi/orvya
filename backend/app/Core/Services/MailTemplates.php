@@ -14,14 +14,13 @@ final class MailTemplates
 
     public const MAIL_LOGO_CID = 'orvya-logo@orvya.net';
 
+    /** Símbolo e cadeado do layout anterior: só para as mensagens já gravadas na fila, que ainda os referenciam. */
     private const MAIL_SYMBOL_CID = 'orvya-simbolo@orvya.net';
 
     private const MAIL_SECURITY_CID = 'orvya-seguranca@orvya.net';
 
-    /** Copyright e endereço do rodapé fixo (Identidade visual › Template de e-mail). */
+    /** Copyright do rodapé. */
     private const COMPANY = 'Orvya Digital Ltda.';
-
-    private const COMPANY_ADDRESS = 'R. Cuiabá 4624 Centro, Cascavel - PR, CEP 85805-025';
 
     private const PERSONAL_LINK = 'Este link é pessoal e pode permitir acesso a informações restritas. Não encaminhe esta mensagem.';
 
@@ -42,7 +41,7 @@ final class MailTemplates
         'INTEGRATION' => 'Atualização de integração', 'OTHER' => 'Nova notificação disponível',
     ];
 
-    /** Os avisos e o resumo da agenda reproduzem dados do escritório: lembrete no quadro de nota do template. */
+    /** Os avisos e o resumo da agenda reproduzem dados do escritório: lembrete na nota depois do botão. */
     public const CONFIDENTIAL_NOTE = 'Esta mensagem reproduz informações do escritório, que podem estar protegidas por sigilo profissional. Não a encaminhe a quem não tem acesso a elas no Orvya.';
 
     /** Texto mais longo que isto entra recolhido, com "Ver mais", onde o leitor de e-mail permite. */
@@ -72,13 +71,10 @@ final class MailTemplates
         if ($theme === null) {
             $tokens = json_decode((string) file_get_contents(resource_path('orvya/tokens.json')), true);
             $theme = [
-                'brand' => $tokens['identity-brand'], 'link' => $tokens['identity-primary-text'], 'text' => $tokens['email-text'], 'body' => $tokens['email-body'],
-                'muted' => $tokens['email-muted'], 'background' => $tokens['email-background'], 'surface' => $tokens['email-surface'],
-                'border' => $tokens['email-border'], 'divider' => $tokens['email-divider'], 'footer' => $tokens['email-footer'],
-                'highlight' => $tokens['email-highlight'], 'highlightText' => $tokens['email-highlight-text'], 'highlightMuted' => $tokens['email-highlight-muted'],
-                'action' => $tokens['email-highlight-action'], 'actionText' => $tokens['email-highlight-action-text'], 'actionHover' => $tokens['identity-primary-200'],
-                'subtle' => $tokens['email-subtle'], 'subtleText' => $tokens['email-subtle-text'],
-                'font' => $tokens['email-font-family'], 'fontHeading' => $tokens['email-font-family-heading'],
+                'brand' => $tokens['identity-brand'], 'link' => $tokens['identity-primary-text'],
+                'text' => $tokens['email-text'], 'body' => $tokens['email-body'], 'muted' => $tokens['email-muted'],
+                'surface' => $tokens['email-surface'], 'border' => $tokens['email-border'],
+                'action' => $tokens['email-action'], 'actionText' => $tokens['email-action-text'], 'font' => $tokens['email-font-family'],
             ];
         }
 
@@ -86,7 +82,7 @@ final class MailTemplates
     }
 
     /**
-     * Imagens embutidas por Content-ID referenciadas no HTML (logo, símbolo e cadeado).
+     * Imagens embutidas por Content-ID referenciadas no HTML (o logo e, nas mensagens do layout anterior, símbolo e cadeado).
      *
      * @return array<string, string> cid => arquivo PNG
      */
@@ -123,16 +119,16 @@ final class MailTemplates
         $operation = static fn (string $p) => ['category' => 'Operação da plataforma', 'preheader' => $p, 'reason' => self::OPERATION_REASON];
 
         return [
-            'password.reset' => ['category' => 'Segurança da conta', 'preheader' => 'Redefina sua senha com um link de uso único, válido por 1 hora.', 'reason' => self::ACCOUNT_REASON, 'note' => self::PERSONAL_LINK],
-            'login-code' => ['category' => 'Segurança da conta', 'preheader' => 'Seu link temporário para acessar o Orvya.', 'reason' => 'Você recebeu esta mensagem porque foi solicitado um link de acesso ao Orvya para este endereço.'],
+            'password.reset' => ['category' => 'Segurança da conta', 'preheader' => 'Redefina sua senha com um link de uso único, válido por 1 hora.', 'reason' => self::ACCOUNT_REASON, 'note' => self::PERSONAL_LINK, 'fallback' => true],
+            'login-code' => ['category' => 'Segurança da conta', 'preheader' => 'Seu link temporário para acessar o Orvya.', 'reason' => 'Você recebeu esta mensagem porque foi solicitado um link de acesso ao Orvya para este endereço.', 'fallback' => true],
             'signup-verification' => ['category' => 'Segurança da conta', 'preheader' => 'Confirme seu endereço de e-mail para continuar o cadastro.', 'reason' => 'Você recebeu esta mensagem porque este endereço foi informado em uma solicitação de cadastro no Orvya.'],
             'phone.changed' => ['category' => 'Segurança da conta', 'preheader' => 'Confira a alteração do celular que recebe os códigos da sua conta.', 'reason' => self::ACCOUNT_REASON, 'note' => 'Se não reconhece esta alteração, redefina sua senha e entre em contato com o suporte em suporte@orvya.net. Não envie sua senha.'],
             'user.email.changed' => ['category' => 'Segurança da conta', 'preheader' => 'Confira a alteração do endereço usado para acessar sua conta.', 'reason' => self::ACCOUNT_REASON, 'note' => 'Se não reconhece esta alteração, entre em contato imediatamente com o suporte em suporte@orvya.net. Não envie sua senha.'],
             'account.deleted' => ['category' => 'Segurança da conta', 'preheader' => 'A exclusão da sua conta no Orvya foi concluída.', 'reason' => self::ACCOUNT_REASON, 'note' => 'Se não reconhece esta exclusão, entre em contato imediatamente com o suporte em suporte@orvya.net.'],
             'account.deletion.requested' => ['category' => 'Segurança da conta', 'preheader' => 'Recebemos um pedido de exclusão de conta.', 'reason' => self::ACCOUNT_REASON, 'note' => 'Se não reconhece este pedido, entre em contato com o suporte em suporte@orvya.net.'],
-            'membership.invite' => ['category' => 'Convite de acesso', 'preheader' => 'Um escritório convidou você para trabalhar no Orvya.', 'reason' => 'Você recebeu esta mensagem porque um administrador informou este e-mail em um convite para um escritório no Orvya.', 'note' => self::INVITATION_NOTE],
-            'portal.invite' => ['category' => 'Convite de acesso', 'preheader' => 'Um escritório liberou um convite para o Portal do Cliente.', 'reason' => 'Você recebeu esta mensagem porque um escritório informou este e-mail para convidar você ao Portal do Cliente.', 'note' => self::INVITATION_NOTE],
-            'superadmin.invite' => ['category' => 'Convite de acesso', 'preheader' => 'Defina sua senha para acessar a administração da plataforma.', 'reason' => 'Você recebeu esta mensagem porque um administrador da plataforma concedeu acesso a este endereço.', 'note' => self::INVITATION_NOTE],
+            'membership.invite' => ['category' => 'Convite de acesso', 'preheader' => 'Um escritório convidou você para trabalhar no Orvya.', 'reason' => 'Você recebeu esta mensagem porque um administrador informou este e-mail em um convite para um escritório no Orvya.', 'note' => self::INVITATION_NOTE, 'fallback' => true],
+            'portal.invite' => ['category' => 'Convite de acesso', 'preheader' => 'Um escritório liberou um convite para o Portal do Cliente.', 'reason' => 'Você recebeu esta mensagem porque um escritório informou este e-mail para convidar você ao Portal do Cliente.', 'note' => self::INVITATION_NOTE, 'fallback' => true],
+            'superadmin.invite' => ['category' => 'Convite de acesso', 'preheader' => 'Defina sua senha para acessar a administração da plataforma.', 'reason' => 'Você recebeu esta mensagem porque um administrador da plataforma concedeu acesso a este endereço.', 'note' => self::INVITATION_NOTE, 'fallback' => true],
             'tenant.owner' => $office('Seu acesso como titular de um escritório foi registrado.'),
             'tenant.owner.transfer' => $office('A titularidade de um escritório foi transferida.') + ['note' => 'Se não reconhece esta transferência, contate o suporte em suporte@orvya.net para verificar a operação.'],
             'tenant.deleted' => $office('A exclusão definitiva de um escritório foi concluída.'),
@@ -162,6 +158,7 @@ final class MailTemplates
             'invoice-alert' => $operation('Uma fatura exige conferência na administração da plataforma.'),
             'subscription-mismatch' => $operation('Confira a situação da assinatura e a conciliação com o provedor.'),
             'support.message' => $operation('Uma pessoa escreveu para o suporte do Orvya pelo WhatsApp ou pelo chat.'),
+            'support.mention' => ['category' => 'Atendimento', 'preheader' => 'Uma pessoa da equipe mencionou você numa nota interna.', 'reason' => 'Você recebeu esta mensagem porque faz parte da equipe de atendimento do Orvya e foi mencionado em uma nota interna.'],
             'support.transcript' => ['category' => 'Atendimento', 'preheader' => 'A cópia da sua conversa pelo chat.', 'reason' => 'Você recebeu este e-mail porque pediu a cópia da conversa no chat.'],
         ];
     }
@@ -176,16 +173,16 @@ final class MailTemplates
         return $value;
     }
 
-    /** Código em destaque (sem botão): na fonte dos títulos, como os números grandes da identidade, sobre Bruma. */
+    /** Código em destaque pelo tamanho e pelo espaçamento, sem fundo. */
     public static function mailCode(string $code): string
     {
         $t = self::theme();
 
-        return '<p style="margin:24px 0;padding:20px 12px;background:'.$t['subtle'].';border-radius:8px;text-align:center;font-family:'.$t['fontHeading'].';font-size:32px;line-height:40px;font-weight:500;letter-spacing:6px;color:'.$t['subtleText'].'"><strong style="font-weight:500">'.self::escapeHtml($code).'</strong></p>';
+        return '<p style="margin:0 0 16px;font-size:24px;line-height:32px;font-weight:500;letter-spacing:4px;color:'.$t['text'].'"><strong style="font-weight:500">'.self::escapeHtml($code).'</strong></p>';
     }
 
     /**
-     * Quadro de detalhes em Bruma: rótulos em Grafite numa coluna de 120 px e valores em Marinho.
+     * Tabela de detalhes com fios entre as linhas, sem fundo: rótulos em cinza numa coluna de 140 px e valores no tom do texto.
      *
      * @param  list<array{0: string, 1: string}>  $rows
      */
@@ -195,7 +192,7 @@ final class MailTemplates
     }
 
     /**
-     * O mesmo quadro de `mailDetails`, com o valor já em HTML (link, quebra de linha), escapado por quem chama.
+     * A mesma tabela de `mailDetails`, com o valor já em HTML (link, quebra de linha), escapado por quem chama.
      *
      * @param  list<array{0: string, 1: string}>  $rows
      */
@@ -204,32 +201,32 @@ final class MailTemplates
         $t = self::theme();
         $cells = '';
         foreach ($rows as [$label, $value]) {
-            $cells .= '<tr><td width="120" style="width:120px;padding:5px 16px 5px 0;color:'.$t['muted'].';font-size:14px;line-height:22px;vertical-align:top">'.self::escapeHtml($label).'</td><td style="padding:5px 0;font-size:14px;line-height:22px;font-weight:500;color:'.$t['text'].';vertical-align:top;word-break:break-word">'.$value.'</td></tr>';
+            $cells .= '<tr><td width="140" style="width:140px;padding:10px 16px 10px 0;border-bottom:1px solid '.$t['border'].';color:'.$t['muted'].';font-size:14px;line-height:22px;vertical-align:top">'.self::escapeHtml($label).'</td><td style="padding:10px 0;border-bottom:1px solid '.$t['border'].';font-size:14px;line-height:22px;color:'.$t['text'].';vertical-align:top;word-break:break-word">'.$value.'</td></tr>';
         }
 
-        return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="'.$t['subtle'].'" style="margin:20px 0;background:'.$t['subtle'].';border-radius:8px;border-collapse:separate"><tr><td style="padding:13px 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">'.$cells.'</table></td></tr></table>';
+        return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:24px 0;border-top:1px solid '.$t['border'].'">'.$cells.'</table>';
     }
 
-    /** Título de seção da mensagem em Inter Display Regular de 18 px. */
+    /** Título de seção da mensagem, em Medium de 16 px. */
     public static function mailHeading(string $text): string
     {
         $t = self::theme();
 
-        return '<h2 style="margin:28px 0 12px;font-family:'.$t['fontHeading'].';font-size:18px;line-height:26px;font-weight:400;color:'.$t['text'].'">'.self::escapeHtml($text).'</h2>';
+        return '<h2 style="margin:28px 0 12px;font-size:16px;line-height:24px;font-weight:500;color:'.$t['text'].'">'.self::escapeHtml($text).'</h2>';
     }
 
     /**
      * A notificação como aparece no sino e na página Notificações: título, vínculo (processo, atividade, contato), texto,
-     * categoria e hora, no quadro em Bruma dos detalhes.
+     * categoria e hora, entre dois fios.
      *
      * @param  array{title: string, context?: string|null, body?: string|null, meta?: string|null}  $n
      */
     public static function mailNotification(array $n): string
     {
         $t = self::theme();
-        $html = '<p style="margin:0;font-size:15px;line-height:22px;font-weight:400;color:'.$t['text'].'">'.self::escapeHtml($n['title']).'</p>';
+        $html = '<p style="margin:0;font-size:15px;line-height:22px;font-weight:500;color:'.$t['text'].'">'.self::escapeHtml($n['title']).'</p>';
         if (! empty($n['context'])) {
-            $html .= '<p style="margin:4px 0 0;font-size:14px;line-height:22px;font-weight:500;color:'.$t['text'].'">'.self::escapeHtml($n['context']).'</p>';
+            $html .= '<p style="margin:4px 0 0;font-size:14px;line-height:22px;color:'.$t['text'].'">'.self::escapeHtml($n['context']).'</p>';
         }
         if (! empty($n['body'])) {
             $html .= '<div style="margin:8px 0 0;font-size:14px;line-height:22px;color:'.$t['body'].'">'.self::mailLongText($n['body']).'</div>';
@@ -238,13 +235,13 @@ final class MailTemplates
             $html .= '<p style="margin:8px 0 0;font-size:13px;line-height:20px;color:'.$t['muted'].'">'.self::escapeHtml($n['meta']).'</p>';
         }
 
-        return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="'.$t['subtle'].'" style="margin:20px 0;background:'.$t['subtle'].';border-radius:8px;border-collapse:separate"><tr><td style="padding:16px 20px;word-break:break-word">'.$html.'</td></tr></table>';
+        return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:24px 0"><tr><td style="padding:16px 0;border-top:1px solid '.$t['border'].';border-bottom:1px solid '.$t['border'].';word-break:break-word">'.$html.'</td></tr></table>';
     }
 
     /**
-     * Registros em sequência (andamentos, publicações, atividades), separados por um fio: linha de apoio em Grafite,
-     * título em Marinho, quadro de detalhes, texto completo (com o rótulo do bloco, como "Observações"), blocos
-     * seguintes já em HTML (`after`) e linhas finais em Grafite.
+     * Registros em sequência (andamentos, publicações, atividades), separados por um fio: linha de apoio em cinza,
+     * título em Medium, tabela de detalhes, texto completo (com o rótulo do bloco, como "Observações"), blocos
+     * seguintes já em HTML (`after`) e linhas finais em cinza.
      *
      * @param  list<array{meta?: string|null, title?: string|null, html?: string|null, text?: string|null, textLabel?: string|null, after?: string|null, footer?: list<string>|string|null}>  $entries
      */
@@ -260,7 +257,7 @@ final class MailTemplates
                 $cell .= '<p style="margin:0 0 4px;font-size:13px;line-height:20px;color:'.$t['muted'].'">'.self::escapeHtml($entry['meta']).'</p>';
             }
             if (! empty($entry['title'])) {
-                $cell .= '<p style="margin:0 0 6px;font-size:15px;line-height:22px;font-weight:400;color:'.$t['text'].'">'.self::escapeHtml($entry['title']).'</p>';
+                $cell .= '<p style="margin:0 0 6px;font-size:15px;line-height:22px;font-weight:500;color:'.$t['text'].'">'.self::escapeHtml($entry['title']).'</p>';
             }
             $cell .= $entry['html'] ?? '';
             if (! empty($entry['text'])) {
@@ -355,18 +352,16 @@ final class MailTemplates
     }
 
     /**
-     * Template base da identidade visual: um único layout para todos os e-mails. Cada modelo troca só os textos e o
-     * botão; cabeçalho, segurança e rodapé não mudam. 600 px, HTML tabular com estilos inline (Outlook, Gmail e
-     * telas estreitas). Os clientes com suporte a fontes web podem carregar a Inter (e a Inter Display nos títulos) hospedada no Orvya (fonte variável, com o Regular no 400 e o Medium no 500). Os demais
-     * usam a pilha de fontes locais definida nos tokens. Mesmo desenho do
-     * app: superfícies, quadros e botão com 8 px de raio e o botão com fundo em 14 px, Medium (500), sem caixa alta, com 40 px de altura e 20 px de padding lateral.
-     * Imagens em PNG 2x, embutidas por Content-ID.
+     * Layout único de todos os e-mails, corporativo e sem fundos, quadros ou ícones: só o botão tem cor. Cada modelo troca os
+     * textos e o botão. Coluna de 560 px sobre branco, HTML tabular com estilos inline (Outlook, Gmail e telas estreitas) e
+     * a Inter hospedada no Orvya onde o leitor aceita fontes web; os demais usam a pilha de fontes dos tokens.
      *
-     * 1. Cabeçalho: logo horizontal de 132 px com link para a plataforma.
-     * 2. Destaque sobre Marinho: título, frase de apoio e botão principal em Céu com texto Marinho, sem ícone.
-     * 3. Mensagem: saudação, texto do modelo e quadro de detalhes em Bruma.
-     * 4. Segurança: o Orvya não pede senha e acesso alternativo pelo endereço do botão ou da plataforma.
-     * 5. Rodapé: símbolo, copyright da Orvya Digital, motivo do envio e links.
+     * 1. Cabeçalho: logo de 96 px (PNG embutido por Content-ID) e um fio.
+     * 2. Mensagem: título, texto do modelo, botão, endereço do botão por extenso (só nos modelos com `fallback`, que
+     *    dependem do link) e nota.
+     * 3. Rodapé: segurança e suporte, motivo do envio, copyright e links, sem o endereço do aplicativo nem o da empresa.
+     *
+     * O `preheader` só aparece na prévia da caixa de entrada.
      *
      * @param  array{label: string, url: string}|null  $cta
      * @param  array<string, mixed>|null  $info
@@ -376,51 +371,38 @@ final class MailTemplates
         $info ??= ['category' => 'Gestão do escritório', 'preheader' => 'Confira uma atualização do Orvya.', 'reason' => 'Você recebeu esta mensagem em razão de uma operação relacionada ao Orvya.'];
         $t = self::theme();
         $e = self::escapeHtml(...);
-        $appUrl = rtrim((string) config('orvya.app_url'), '/');
-        $site = $e((string) (parse_url($appUrl, PHP_URL_HOST) ?: $appUrl));
-        $app = $e($appUrl);
-        $inlineLink = 'color:'.$t['link'].';font-weight:500;text-decoration:underline';
-        $footerLink = 'color:'.$t['link'].';font-weight:500;text-decoration:none';
+        $app = $e(rtrim((string) config('orvya.app_url'), '/'));
+        $small = 'font-size:13px;line-height:20px;color:'.$t['muted'];
+        $footerLink = 'color:'.$t['muted'].';text-decoration:underline';
         $support = self::MAIL_SUPPORT;
-        $help = 'Precisa de ajuda? Escreva para <a href="mailto:'.$support.'" style="'.$inlineLink.'">'.$support.'</a>.';
 
         $action = '';
-        $access = '<p style="margin:0">Por segurança, o Orvya nunca pede sua senha por e-mail. Em caso de dúvida, acesse <a href="'.$app.'" style="'.$inlineLink.'">'.$site.'</a> e entre na sua conta. '.$help.'</p>';
         if ($cta) {
             $url = $e(self::safeActionUrl($cta['url']));
-            $radius = 'border-radius:8px';
-            $action = '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0 0"><tr><td bgcolor="'.$t['action'].'" style="background-color:'.$t['action'].';'.$radius.';mso-padding-alt:12px 20px"><a class="email-action" href="'.$url.'" style="display:inline-block;padding:12px 20px;background-color:'.$t['action'].';border:1px solid '.$t['action'].';'.$radius.';color:'.$t['actionText'].';font-family:'.$t['font'].';font-size:14px;line-height:16px;font-weight:500;text-decoration:none;mso-padding-alt:0"><!--[if mso]><i style="mso-font-width:180%;mso-text-raise:18pt" hidden>&emsp;</i><![endif]-->'.$e($cta['label']).'<!--[if mso]><i style="mso-font-width:180%" hidden>&emsp;&#8203;</i><![endif]--></a></td></tr></table>';
-            $access = '<p style="margin:0">Por segurança, o Orvya nunca pede sua senha por e-mail. '.$help.'</p>'."\n"
-                .'<p class="email-fallback" style="margin:8px 0 0">Se o botão não funcionar, copie e cole este endereço no navegador:<br><a href="'.$url.'" style="color:'.$t['link'].';word-break:break-all;overflow-wrap:anywhere">'.$url.'</a></p>';
+            $action = '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0 0"><tr><td bgcolor="'.$t['action'].'" style="background-color:'.$t['action'].';border-radius:4px;mso-padding-alt:12px 20px"><a class="email-action" href="'.$url.'" style="display:inline-block;padding:12px 20px;border-radius:4px;color:'.$t['actionText'].';font-family:'.$t['font'].';font-size:14px;line-height:16px;font-weight:500;text-decoration:none;mso-padding-alt:0"><!--[if mso]><i style="mso-font-width:180%;mso-text-raise:18pt" hidden>&emsp;</i><![endif]-->'.$e($cta['label']).'<!--[if mso]><i style="mso-font-width:180%" hidden>&emsp;&#8203;</i><![endif]--></a></td></tr></table>';
+            if (! empty($info['fallback'])) {
+                $action .= "\n".'<p class="email-fallback" style="margin:16px 0 0;'.$small.'">Se o botão não funcionar, copie e cole este endereço no navegador:<br><a href="'.$url.'" style="color:'.$t['link'].';word-break:break-all;overflow-wrap:anywhere">'.$url.'</a></p>';
+            }
         }
-        // A saudação ("Olá, Ana.") abre a mensagem em Medium, como no template.
-        $body = preg_replace('/^<p>(Olá\b[^<]*)<\/p>/u', '<p class="email-greeting" style="margin:0 0 16px;font-size:16px;line-height:26px;font-weight:500;color:'.$t['text'].'">$1</p>', $bodyHtml, 1) ?? $bodyHtml;
-        $note = ! empty($info['note']) ? '<p style="margin:24px 0 0;padding:14px 18px;background:'.$t['subtle'].';border-radius:8px;font-size:13px;line-height:20px;color:'.$t['subtleText'].'">'.$e($info['note']).'</p>' : '';
-        $links = ['<a href="'.$app.'" style="'.$footerLink.'">'.$site.'</a>'];
+        $note = ! empty($info['note']) ? '<p style="margin:24px 0 0;'.$small.'">'.$e($info['note']).'</p>' : '';
+        $links = [];
         if (! empty($info['preferences'])) {
-            $links[] = '<a href="'.$app.'/app/profile/notifications" style="'.$footerLink.'">Preferências de notificação</a>';
+            $links[$app.'/app/profile/notifications'] = 'Preferências de notificação';
             // Trocado no envio (MailService) pelo descadastro em um clique deste aviso.
-            $links[] = '<a href="'.Unsubscribe::PLACEHOLDER.'" style="'.$footerLink.'">Parar de receber este aviso</a>';
+            $links[Unsubscribe::PLACEHOLDER] = 'Parar de receber este aviso';
         }
-        $links[] = '<a href="'.$e((string) config('brand.links.privacy')).'" style="'.$footerLink.'">Política de Privacidade</a>';
-        $links[] = '<a href="'.$e((string) config('brand.links.terms')).'" style="'.$footerLink.'">Termos de Uso</a>';
-        $service = ! empty($info['preferences'])
-            ? 'Os tipos de aviso e a frequência podem ser alterados nas preferências de notificação. Comunicados de segurança e da contratação são enviados quando necessários à prestação do serviço.'
-            : (string) ($info['footer'] ?? 'Esta é uma comunicação de serviço, sem conteúdo promocional.');
+        $links[$e((string) config('brand.links.privacy'))] = 'Política de Privacidade';
+        $links[$e((string) config('brand.links.terms'))] = 'Termos de Uso';
+        $linkRow = implode(' &nbsp;|&nbsp; ', array_map(static fn (string $href, string $label) => '<a href="'.$href.'" style="'.$footerLink.';white-space:nowrap">'.$label.'</a>', array_keys($links), $links));
         $year = now('America/Sao_Paulo')->year;
         $company = self::COMPANY;
-        $address = self::COMPANY_ADDRESS;
         $logoCid = self::MAIL_LOGO_CID;
-        $symbolCid = self::MAIL_SYMBOL_CID;
-        $securityCid = self::MAIL_SECURITY_CID;
-        $linkRow = implode(' &nbsp;·&nbsp; ', $links);
-        $moreCss = str_contains($body, 'class="email-more"') ? '<style>'.self::MORE_CSS.'</style>' : '';
+        $moreCss = str_contains($bodyHtml, 'class="email-more"') ? '<style>'.self::MORE_CSS.'</style>' : '';
         $fontUrl = $app.'/assets/fonts/inter';
         $fontCss = <<<HTML
 <!--[if !mso]><!--><style>
 @font-face{font-family:'Inter';font-weight:100 900;font-style:normal;src:url("{$fontUrl}/inter-4.1-variable.woff2") format("woff2")}
 @font-face{font-family:'Inter';font-weight:100 900;font-style:italic;src:url("{$fontUrl}/inter-4.1-italic-variable.woff2") format("woff2")}
-@font-face{font-family:'Inter Display';font-weight:100 900;font-style:normal;src:url("{$fontUrl}/inter-display-4.1-variable.woff2") format("woff2")}
 </style><!--<![endif]-->
 HTML;
 
@@ -428,31 +410,24 @@ HTML;
 <!doctype html>
 <html lang="pt-BR" xmlns="http://www.w3.org/1999/xhtml"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>{$e($title)} — Orvya</title>
 {$fontCss}
-<style>body,table,td,a{-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%}table{border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt}img{border:0;outline:none;text-decoration:none}a{color:{$t['link']}}.email-action:hover{background-color:{$t['actionHover']}!important;border-color:{$t['actionHover']}!important;color:{$t['actionText']}!important}.email-copy p{margin:0 0 16px}.email-copy p:last-child{margin-bottom:0}.email-copy li{margin-bottom:8px}.email-copy strong{color:{$t['text']};font-weight:500}.email-copy a{color:{$t['link']};font-weight:500}@media screen and (max-width:620px){.email-outer{padding:20px 12px!important}.email-pad{padding:28px 24px!important}.email-title{font-size:24px!important;line-height:30px!important}}@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}</style>{$moreCss}</head>
-<body style="margin:0;padding:0;width:100%;background:{$t['background']};color:{$t['text']};font-family:{$t['font']};font-weight:400">
+<style>body,table,td,a{-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%}table{border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt}img{border:0;outline:none;text-decoration:none}.email-copy p{margin:0 0 16px}.email-copy>:last-child{margin-bottom:0!important}.email-copy li{margin-bottom:8px}.email-copy strong{color:{$t['text']};font-weight:500}.email-copy a{color:{$t['link']}}@media screen and (max-width:620px){.email-outer{padding:24px 20px!important}}</style>{$moreCss}</head>
+<body style="margin:0;padding:0;width:100%;background:{$t['surface']};color:{$t['body']};font-family:{$t['font']};font-weight:400">
 <div data-preheader="true" style="display:none!important;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all" aria-hidden="true">{$e($info['preheader'])}</div>
 <div role="main" aria-label="Mensagem do Orvya">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="{$t['background']}"><tr><td class="email-outer" align="center" style="padding:40px 16px">
-<!--[if mso]><table role="presentation" width="600" align="center"><tr><td><![endif]-->
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="{$t['surface']}" style="width:100%;max-width:600px;background:{$t['surface']};border-radius:8px;border-collapse:separate;border-spacing:0;overflow:hidden;font-family:{$t['font']};font-weight:400">
-<tr><td class="email-pad" style="padding:28px 40px"><a href="{$app}" style="display:inline-block;text-decoration:none"><img src="cid:{$logoCid}" alt="Orvya" width="132" height="38" style="display:block;width:132px;height:38px;color:{$t['brand']};font-family:{$t['fontHeading']};font-size:24px;font-weight:500"></a></td></tr>
-<tr><td class="email-pad" bgcolor="{$t['highlight']}" style="padding:40px;background:{$t['highlight']};font-family:{$t['font']}">
-<h1 class="email-title" style="margin:0;font-family:{$t['fontHeading']};font-size:28px;line-height:34px;font-weight:400;letter-spacing:-0.28px;color:{$t['highlightText']}">{$e($title)}</h1>
-<p style="margin:16px 0 0;font-size:15px;line-height:24px;color:{$t['highlightMuted']}">{$e($info['preheader'])}</p>{$action}
-</td></tr>
-<tr><td class="email-pad" style="padding:32px 40px;color:{$t['body']};font-family:{$t['font']}">
-<div class="email-copy" style="font-size:15px;line-height:24px;color:{$t['body']};word-break:break-word">{$body}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="email-outer" align="center" style="padding:40px 24px">
+<!--[if mso]><table role="presentation" width="560" align="center"><tr><td><![endif]-->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;max-width:560px;text-align:left;font-family:{$t['font']};font-weight:400">
+<tr><td style="padding:0 0 20px;border-bottom:1px solid {$t['border']}"><img src="cid:{$logoCid}" alt="Orvya" width="96" height="28" style="display:block;width:96px;height:28px;color:{$t['brand']};font-family:{$t['font']};font-size:20px;font-weight:500"></td></tr>
+<tr><td style="padding:32px 0;color:{$t['body']};font-family:{$t['font']}">
+<h1 style="margin:0 0 20px;font-size:20px;line-height:28px;font-weight:500;color:{$t['text']}">{$e($title)}</h1>
+<div class="email-copy" style="font-size:15px;line-height:24px;color:{$t['body']};word-break:break-word">{$bodyHtml}</div>
+{$action}
 {$note}
 </td></tr>
-<tr><td class="email-pad" style="padding:24px 40px;border-top:1px solid {$t['border']};font-family:{$t['font']}">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td width="18" valign="top" style="width:18px;padding:1px 12px 0 0;vertical-align:top"><img src="cid:{$securityCid}" alt="" width="18" height="18" style="display:block;width:18px;height:18px"></td>
-<td style="font-size:13px;line-height:20px;color:{$t['muted']};word-break:break-word">{$access}</td></tr></table>
-</td></tr>
-<tr><td class="email-pad" bgcolor="{$t['footer']}" style="padding:28px 40px;background:{$t['footer']};font-size:12px;line-height:18px;color:{$t['muted']};font-family:{$t['font']}">
-<img src="cid:{$symbolCid}" alt="" width="20" height="20" style="display:block;width:20px;height:20px;margin:0 0 12px">
-<p style="margin:0 0 12px">Copyright © {$year} {$company} Todos os direitos reservados.<br>{$address}</p>
-<p style="margin:0 0 12px">{$e($info['reason'])} {$e($service)}</p>
-<p style="margin:0 0 12px">Para exercer direitos sobre seus dados pessoais, escreva para <a href="mailto:{$support}?subject=Prote%C3%A7%C3%A3o%20de%20dados" style="color:{$t['link']};text-decoration:underline">{$support}</a>, com o assunto “Proteção de dados”. Se recebeu esta mensagem por engano, avise o suporte e exclua o e-mail.</p>
+<tr><td style="padding:20px 0 0;border-top:1px solid {$t['border']};font-size:12px;line-height:18px;color:{$t['muted']};font-family:{$t['font']}">
+<p style="margin:0 0 10px">Por segurança, o Orvya nunca pede sua senha por e-mail. Precisa de ajuda? Escreva para <a href="mailto:{$support}" style="{$footerLink}">{$support}</a>.</p>
+<p style="margin:0 0 10px">{$e($info['reason'])}</p>
+<p style="margin:0 0 10px">© {$year} {$company}</p>
 <p style="margin:0">{$linkRow}</p>
 </td></tr></table>
 <!--[if mso]></td></tr></table><![endif]-->
@@ -462,7 +437,7 @@ HTML;
 
     /**
      * @param  array{label: string, url: string}|null  $cta
-     * @param  array{preheader?: string}  $overrides  frase de apoio do aviso (também a prévia na caixa de entrada)
+     * @param  array{preheader?: string}  $overrides  prévia do aviso na caixa de entrada
      */
     public static function mailTemplate(string $id, string $title, string $bodyHtml, ?array $cta = null, array $overrides = []): string
     {

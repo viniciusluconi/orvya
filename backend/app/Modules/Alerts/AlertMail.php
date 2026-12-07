@@ -650,7 +650,7 @@ final class AlertMail
         return $rows;
     }
 
-    /** Detalhes curtos dentro de um registro: rótulo em Grafite e valor em Marinho, uma linha cada. @param list<array{0: string, 1: string}> $rows */
+    /** Detalhes curtos dentro de um registro: rótulo em cinza e valor no tom do texto, uma linha cada. @param list<array{0: string, 1: string}> $rows */
     private static function compactRows(array $rows): string
     {
         $t = MailTemplates::theme();

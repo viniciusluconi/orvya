@@ -53,8 +53,8 @@ const lockSvg = (color) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${L
   out('frontend/apps/web/public/brand/orvya-logo-white.svg', logoWhite);
   out('frontend/apps/web/public/brand/orvya-symbol-white.svg', symbolWhite);
 
-  // E-mails: PNG em 2x. Logo horizontal de 132 px, símbolo de 20 px no rodapé e cadeado (Lucide) de 18 px em Azul Profundo no
-  // aviso de segurança. O destaque sobre Marinho não tem ícone.
+  // E-mails: PNG do logo horizontal, exibido com 96 px. O símbolo e o cadeado (Lucide) são do layout anterior e ficam só
+  // para as mensagens já gravadas na fila de envio.
   await png('backend/resources/orvya/brand/orvya-logo.png', logo, 264, 77);
   await png('backend/resources/orvya/brand/orvya-symbol.png', symbol, 40, 40);
   await png('backend/resources/orvya/brand/email/security.png', lockSvg(colors['identity-deep']), 36, 36);

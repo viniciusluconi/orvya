@@ -131,11 +131,14 @@ class TenantLifecycleService
         $delivery->afterCommit->append(fn () => $this->mail->enqueuePersisted($out));
     }
 
-    /** @param array{label: string, url: string}|null $cta */
-    public function notifyTenantAdmins(string $tenantId, string $template, string $subject, string $title, string $bodyHtml, ?array $cta = null, ?NotificationTransaction $delivery = null): void
+    /**
+     * @param  array{label: string, url: string}|null  $cta
+     * @param  bool  $officeLine  acrescenta o nome do escritório no fim do texto; `false` quando o corpo já o traz
+     */
+    public function notifyTenantAdmins(string $tenantId, string $template, string $subject, string $title, string $bodyHtml, ?array $cta = null, ?NotificationTransaction $delivery = null, bool $officeLine = true): void
     {
         try {
-            $name = Tenant::admin()->where('id', $tenantId)->value('name');
+            $name = $officeLine ? Tenant::admin()->where('id', $tenantId)->value('name') : null;
             $content = $bodyHtml.($name !== null ? '<p>Escritório: <strong>'.MailTemplates::escapeHtml($name).'</strong>.</p>' : '');
             foreach ($this->adminEmails($tenantId) as $to) {
                 $this->notifyMail([

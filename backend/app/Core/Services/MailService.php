@@ -321,7 +321,7 @@ class MailService
             ->subject($msg['subject'])
             ->html($msg['html'])
             ->text($msg['text'] ?? MailTemplates::mailText($msg['html']));
-        // Logo, símbolo, ícone do modelo e cadeado do template da identidade, em PNG 2x, embutidos por Content-ID.
+        // Logo do template, em PNG 2x, embutido por Content-ID.
         foreach (MailTemplates::inlineImages($msg['html']) as $cid => $path) {
             $email->embedFromPath($path, $cid, 'image/png');
         }

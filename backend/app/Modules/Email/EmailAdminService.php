@@ -247,7 +247,7 @@ final class EmailAdminService
             'superadmin.invite' => 'Convite para o Super Admin', 'superadmin.change' => 'Alteração no Super Admin', 'invoice-resend' => 'Reenvio de fatura',
             'export.done' => 'Exportação concluída', 'smtp.test' => 'Teste de envio', 'user.email.changed' => 'Troca de e-mail', 'account.deleted' => 'Conta excluída',
             'account.deletion.requested' => 'Pedido de exclusão de conta', 'asaas.key.changed' => 'Chave do Asaas alterada', 'support.reply' => 'Atendimento por e-mail',
-            'support.transcript' => 'Transcrição do chat',
+            'support.transcript' => 'Transcrição do chat', 'support.mention' => 'Menção no Atendimento',
         ][$template] ?? $template;
     }
 

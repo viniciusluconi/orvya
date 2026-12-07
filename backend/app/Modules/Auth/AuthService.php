@@ -554,7 +554,7 @@ class AuthService
             'to' => $user->email,
             'template' => 'password.reset',
             'subject' => 'Redefinição de senha — Orvya',
-            'html' => MailTemplates::mailTemplate('password.reset', 'Redefina sua senha', '<p>Olá, '.MailTemplates::escapeHtml($user->name).'.</p><p>Recebemos uma solicitação para redefinir a senha da sua conta. Use o botão acima para escolher uma nova senha.</p>'.$codeHtml.'<p>'.($code ? 'O link e o código são válidos por <strong>1 hora</strong> e podem ser usados uma única vez.' : 'O link é válido por <strong>1 hora</strong> e pode ser usado uma única vez.').'</p><p>Se não fez esta solicitação, ignore esta mensagem. Sua senha permanecerá a mesma.</p><p>Se o link expirar, solicite uma nova redefinição na tela de acesso.</p>', ['label' => 'Redefinir senha', 'url' => $url]),
+            'html' => MailTemplates::mailTemplate('password.reset', 'Redefina sua senha', '<p>Olá, '.MailTemplates::escapeHtml($user->name).'.</p><p>Recebemos uma solicitação para redefinir a senha da sua conta. Use o botão abaixo para escolher uma nova senha.</p>'.$codeHtml.'<p>'.($code ? 'O link e o código são válidos por <strong>1 hora</strong> e podem ser usados uma única vez.' : 'O link é válido por <strong>1 hora</strong> e pode ser usado uma única vez.').'</p><p>Se não fez esta solicitação, ignore esta mensagem. Sua senha permanecerá a mesma.</p><p>Se o link expirar, solicite uma nova redefinição na tela de acesso.</p>', ['label' => 'Redefinir senha', 'url' => $url]),
         ]);
     }
 

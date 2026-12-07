@@ -5,6 +5,7 @@ namespace App\Modules\Subscription;
 use App\Core\Context\Ctx;
 use App\Core\Database\Db;
 use App\Core\Services\AuditService;
+use App\Core\Services\MailTemplates;
 use App\Core\Shared\Money;
 use App\Core\Support\Js;
 use App\Models\Plan;
@@ -317,11 +318,13 @@ class BillingEventsService
         if (! $this->subs->billingGeneral()['sendInvoiceEmails']) {
             return;
         }
+        $details = [['Escritório', (string) Tenant::admin()->where('id', $tenantId)->value('name')], ['Valor', $this->subs->brl((string) $inv->value)], ['Vencimento', B::brDate($inv->dueDate)]];
         $this->lifecycle->notifyTenantAdmins(
             $tenantId, 'invoice-created', 'Nova fatura disponível — Orvya', 'Nova fatura disponível',
-            '<p>Uma nova fatura da assinatura do escritório está disponível.</p><p>Valor: <strong>'.$this->subs->brl((string) $inv->value).'</strong><br>Vencimento: <strong>'.B::brDate($inv->dueDate).'</strong></p><p>Confira o favorecido, o valor e as condições antes de confirmar o pagamento. Se já pagou, aguarde a confirmação do provedor antes de pagar novamente.</p>',
+            '<p>Uma nova fatura da assinatura do escritório está disponível.</p>'.MailTemplates::mailDetails($details).'<p>Confira o favorecido, o valor e as condições antes de confirmar o pagamento. Se já pagou, aguarde a confirmação do provedor antes de pagar novamente.</p>',
             Js::truthy($inv->invoiceUrl) ? ['label' => 'Consultar fatura', 'url' => $inv->invoiceUrl] : null,
             $delivery,
+            officeLine: false,
         );
     }
 

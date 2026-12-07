@@ -6,16 +6,21 @@ use App\Core\Context\Ctx;
 use App\Core\Context\RequestCtx;
 use App\Core\Jobs\JobsService;
 use App\Models\OutboundMessage;
+use App\Models\PushDevice;
+use App\Models\Session;
 use App\Models\SupportContact;
 use App\Models\SupportContactInbox;
 use App\Models\SupportConversation;
 use App\Models\SupportInbox;
 use App\Models\SupportMessage;
+use App\Models\SupportNote;
 use App\Models\User;
+use App\Modules\Alerts\ApnsClient;
 use App\Modules\Support\Inbox\SupportInboxesService;
 use App\Modules\Support\Inbox\WidgetPush;
 use App\Modules\Support\Inbox\WidgetToken;
 use App\Modules\Support\SupportConversationsService;
+use App\Modules\Support\SupportOrganizer;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB as Database;
@@ -325,5 +330,32 @@ class SupportInboxesTest extends TestCase
         $contact = SupportContact::admin()->create(['phone' => '55459'.random_int(10000000, 99999999)]);
         $c = app(SupportConversationsService::class)->conversation('WHATSAPP', 'wa:'.$contact->phone, $contact->id);
         $this->assertSame(app(SupportInboxesService::class)->whatsapp()->id, $c->inboxId);
+    }
+
+    /** A pessoa mencionada numa nota interna recebe o e-mail e o push no iPhone; quem escreveu, não. */
+    public function test_mencao_em_nota_interna_avisa_por_email_e_push(): void
+    {
+        $author = $this->createSuperAdmin();
+        $mentioned = $this->createSuperAdmin();
+        $contact = SupportContact::admin()->create(['name' => 'Cliente Exemplo', 'phone' => '55459'.random_int(10000000, 99999999)]);
+        $c = app(SupportConversationsService::class)->conversation('WHATSAPP', 'wa:'.$contact->phone, $contact->id);
+        $session = Session::admin()->where('userId', $mentioned['user']->id)->firstOrFail();
+        $token = bin2hex(random_bytes(32));
+        PushDevice::admin()->create(['userId' => $mentioned['user']->id, 'sessionId' => $session->id, 'platform' => 'IOS', 'environment' => 'production', 'token' => $token]);
+        $this->mock(ApnsClient::class, static function ($m) use ($token) {
+            $m->shouldReceive('configured')->andReturnTrue();
+            $m->shouldReceive('send')->once()->withArgs(static fn ($env, $to) => $to === $token)->andReturn(['status' => 200, 'reason' => null]);
+        });
+
+        $author['client']->post("/superadmin/support/conversations/{$c->id}/notes", ['text' => '@'.$mentioned['user']->name.' pode conferir o <contrato>?'])->assertSuccessful();
+        $note = SupportNote::admin()->where('conversationId', $c->id)->sole();
+        $this->assertSame([$mentioned['user']->id], $note->mentions);
+        $this->assertSame(['emails' => 1, 'pushes' => 1], app(SupportOrganizer::class)->mentionJob(['noteId' => $note->id]));
+
+        $mail = OutboundMessage::admin()->where('template', 'support.mention')->where('to', $mentioned['email'])->sole();
+        $this->assertSame("Atendimento: {$author['user']->name} mencionou você", $mail->subject);
+        $this->assertStringContainsString('pode conferir o &lt;contrato&gt;?', $mail->payload['html']);
+        $this->assertStringContainsString('/superadmin/support?conversation='.$c->id, $mail->payload['html']);
+        $this->assertFalse(OutboundMessage::admin()->where('template', 'support.mention')->where('to', $author['email'])->exists());
     }
 }
