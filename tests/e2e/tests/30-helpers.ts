@@ -290,13 +290,13 @@ export async function applyFilter(page: Page, panel: string, option: RegExp | st
 }
 
 /**
- * Escolhe uma opção do menu lateral de uma lista (ex.: a Situação, no `FilterSectionLayout` do Super Admin), que fica
- * fora do botão "Filtrar", e confere que ela ficou marcada.
+ * Escolhe uma das fichas acima de uma lista (ex.: a Situação, no `FilterSectionLayout` do Super Admin), que ficam fora
+ * do botão "Filtrar", e confere que ela ficou marcada.
  */
-export async function pickSection(page: Page, nav: string, option: RegExp | string) {
-  const item = page.getByRole('navigation', { name: nav, exact: true }).getByRole('button', { name: option });
+export async function pickSection(page: Page, group: string, option: RegExp | string) {
+  const item = page.getByRole('group', { name: group, exact: true }).getByRole('button', { name: option });
   await item.click();
-  await expect(item).toHaveAttribute('aria-current', 'page');
+  await expect(item).toHaveAttribute('aria-pressed', 'true');
 }
 
 /** Verifica ausência de rolagem horizontal. */

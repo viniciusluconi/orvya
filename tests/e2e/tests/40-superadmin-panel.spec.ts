@@ -104,7 +104,7 @@ test('contas: busca, filtro, ordenação e aba na URL e gaveta de criação com 
   await page.getByPlaceholder(/Nome, CPF\/CNPJ/).fill(T.name);
   await expect(page).toHaveURL(/[?&]q=/);
   await expect(page.getByRole('link', { name: T.name })).toBeVisible();
-  // Situação no menu lateral da lista (fora do "Filtrar"), na URL: o escritório de teste está em teste grátis e não
+  // Situação nas fichas acima da lista (fora do "Filtrar"), na URL: o escritório de teste está em teste grátis e não
   // aparece entre os suspensos.
   await pickSection(page, 'Situação', /^Em teste grátis/);
   await expect(page).toHaveURL(/[?&]status=TRIAL/);
@@ -112,7 +112,7 @@ test('contas: busca, filtro, ordenação e aba na URL e gaveta de criação com 
   await pickSection(page, 'Situação', /^Suspensos/);
   await expect(page).toHaveURL(/[?&]status=SUSPENDED/);
   await expect(page.getByRole('link', { name: T.name })).toHaveCount(0);
-  // "Limpar filtros" tira a busca e mantém a situação do menu lateral; "Todas as situações" a tira.
+  // "Limpar filtros" tira a busca e mantém a situação escolhida nas fichas; "Todas as situações" a tira.
   await page.getByRole('button', { name: 'Limpar filtros' }).first().click();
   await expect(page).not.toHaveURL(/[?&]q=/);
   await expect(page).toHaveURL(/[?&]status=SUSPENDED/);
