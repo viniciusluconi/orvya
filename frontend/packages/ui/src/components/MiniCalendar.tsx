@@ -50,8 +50,8 @@ function DayButton({ children, className, ...props }: ComponentProps<typeof Cale
       aria-pressed={!!modifiers.selected}
     >
       {children}
-      {/* O contador sólido do canto do dia, o mesmo do sino do cabeçalho (CORNER_COUNTER). */}
-      {count > 0 && <Counter value={count} tone="danger" solid className={cn('pointer-events-none absolute -top-1.5 -right-1.5 z-10', CORNER_COUNTER)} />}
+      {/* Contador do canto do dia, em azul claro: a quantidade informa, sem o alarme do vermelho em todo o mês. */}
+      {count > 0 && <Counter value={count} tone="info" solid className={cn('pointer-events-none absolute -top-1.5 -right-1.5 z-10 bg-blue-100 text-blue-700', CORNER_COUNTER)} />}
     </CalendarDayButton>
   );
 }
@@ -64,7 +64,7 @@ function CaptionLabel({ children, ...props }: ComponentProps<'span'>) {
       {children}
       {showMonthCount && total > 0 && (
         <>
-          <Counter value={total} tone="danger" solid />
+          <Counter value={total} tone="info" solid className="bg-blue-100 text-blue-700" />
           <span className="sr-only">{total === 1 ? 'compromisso' : 'compromissos'} no mês</span>
         </>
       )}

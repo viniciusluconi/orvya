@@ -59,10 +59,7 @@ const activityTitle = 'activity-title calendar-activity-title min-w-0 truncate t
 /** Horário ao lado do título nas atividades com hora marcada. */
 function ActivityTime({ a }: { a: Activity }) {
   return (
-    <span className="inline-flex shrink-0 items-center gap-0.5 self-center text-xs leading-none font-normal tabular">
-      <Icon name="clock" className="size-2.5" aria-hidden />
-      {whenLabel(a).slice(11, 16)}
-    </span>
+    <span className="shrink-0 self-center text-xs leading-none font-normal tabular">{whenLabel(a).slice(11, 16)}</span>
   );
 }
 /** Coluna das horas à esquerda da grade. */
@@ -557,10 +554,11 @@ function TimeGrid({ days, byDay, onOpen, onReschedule, onCreate }: { days: strin
                     drag.current = { a: p.a, offsetMin: ((e.clientY - rect.top) / HOUR_PX) * 60 };
                   }}
                   onClick={() => onOpen(p.a.id)}
-                  className={cn("absolute z-[1] flex flex-col items-stretch justify-start overflow-hidden text-left whitespace-normal hover:z-[3] focus-visible:z-[3]", chipHover, typeTint, 'rounded-md border-l-0 px-3 py-1 text-xs text-foreground', p.a.status !== 'OPEN' && strike)}
+                  className={cn("absolute z-[1] flex flex-col items-stretch justify-start overflow-hidden text-left whitespace-normal hover:z-[3] focus-visible:z-[3]", chipHover, typeTint, 'rounded-md border-l-0 px-2 py-1 text-xs text-foreground', p.a.status !== 'OPEN' && strike)}
                   style={{ top: p.top, height: p.height, left: `calc(${(p.col / p.cols) * 100}% + 2px)`, width: `calc(${100 / p.cols}% - 4px)`, ['--type-color' as string]: TYPE_COLOR[p.a.type] } as CSSProperties}
                 >
-                  <span className="flex w-full min-w-0 items-center gap-1 whitespace-nowrap">
+                  {/* Com altura para duas linhas, o título que não cabe ao lado da hora desce e usa a largura toda. */}
+                  <span className={cn('flex w-full min-w-0 items-center gap-1 whitespace-nowrap', p.height >= 40 && 'flex-wrap gap-y-0.5')}>
                     <ActivityTime a={p.a} />{' '}
                     <span className={activityTitle}>{p.a.title}</span>
                   </span>

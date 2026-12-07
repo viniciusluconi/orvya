@@ -7,7 +7,7 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
 import { jobToastId, useJobPolling } from '@/lib/backgroundJobs';
-import { date, dateTime } from '@/lib/format';
+import { date, dateTime, plural } from '@/lib/format';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import {
   isSearchPending,
@@ -87,7 +87,7 @@ export function SearchResultModal({ id, canCreate, onClose }: { id: string; canC
 function PausedSearchDetail({ search, results, pagination }: { search: LawsuitSearch; results: SearchResultItem[]; pagination: React.ReactNode }) {
   return <>
     <Banner tone="warning">Busca pausada. Os resultados recebidos e os processos já importados foram mantidos.</Banner>
-    <TableCount>{search.resultCount} processo(s) encontrado(s) · {search.importedCount ?? 0} importado(s)</TableCount>
+    <TableCount>{plural(search.resultCount, 'processo encontrado', 'processos encontrados')} · {plural(search.importedCount ?? 0, 'importado', 'importados')}</TableCount>
     <Table<SearchResultItem> caption="Resultados da busca pausada" rows={results} rowKey={(result) => String(result.resultIndex)}
       columns={[
         { key: 'title', header: 'Processo', render: (result) => <span className="font-medium">{formatNameCase(result.title)}</span> },
@@ -159,10 +159,10 @@ function AutoImportDetail({ search, results, canCreate, pagination }: { search: 
       )}
       {!!search.importFailedCount && (
         <Banner tone="warning" action={<Button variant="outline" disabled={!canCreate} loading={retryAuto.isPending} onClick={() => retryAuto.mutate()}>Tentar adicionar pendentes</Button>}>
-          {search.importFailedCount} processo(s) não puderam ser adicionados. Os demais já estão no escritório.
+          {plural(search.importFailedCount ?? 0, 'processo não pôde ser adicionado', 'processos não puderam ser adicionados')}. Os demais já estão no escritório.
         </Banner>
       )}
-      <TableCount>{search.importedCount ?? 0} processo(s) adicionado(s) · {search.resultCount} encontrado(s)</TableCount>
+      <TableCount>{plural(search.importedCount ?? 0, 'processo adicionado', 'processos adicionados')} · {plural(search.resultCount, 'encontrado', 'encontrados')}</TableCount>
       {search.status === 'NOT_FOUND' ? <EmptyState illustration="search" title="Nenhum processo encontrado" />
         : <>
           <Table<SearchResultItem>
@@ -204,7 +204,7 @@ function SearchDetail({ search, results, canCreate, pagination }: { search: Laws
       const action = { label: 'Abrir processo', onClick: () => navigate(`/app/matters/${result.id}`) };
       if (result.movementsPending) toast.warning(result.monitoring ? 'Processo importado. Os andamentos serão buscados na próxima sincronização.' : 'Processo importado com os dados disponíveis, sem monitoramento ativo.', { id, action });
       else if (result.monitoring === false && (monitor || monitorsOnImport)) toast.warning('Processo cadastrado sem monitoramento. Confira as vagas do plano e a situação do processo.', { id, action });
-      else toast.success(result.created ? `Processo importado com ${result.movements} andamento(s).` : 'Processo já cadastrado atualizado com os dados disponíveis.', { id, action });
+      else toast.success(result.created ? `Processo importado com ${plural(result.movements, 'andamento', 'andamentos')}.` : 'Processo já cadastrado atualizado com os dados disponíveis.', { id, action });
       refresh();
     },
     onError: (error, _index, id) =>
@@ -215,7 +215,7 @@ function SearchDetail({ search, results, canCreate, pagination }: { search: Laws
     setPick(NO_PICK);
     void refreshMe();
     void qc.invalidateQueries({ queryKey: ['alerts'] });
-    if (result?.interrupted) return { tone: 'warning', message: `Importação interrompida. ${result.done} processo(s) importado(s) foram preservados.` };
+    if (result?.interrupted) return { tone: 'warning', message: `Importação interrompida. ${plural(result.done, 'processo importado foi preservado', 'processos importados foram preservados')}.` };
     if (job.state === 'failed' || !result || result.failed > 0) return; // desfecho padrão (falha ou parcial)
     if (result.unmonitored) return { tone: 'warning', message: `${result.done} processos importados; ${result.unmonitored} sem monitoramento por falta de vagas.` };
     return {
@@ -270,7 +270,7 @@ function SearchDetail({ search, results, canCreate, pagination }: { search: Laws
   const runImportBatch = async () => {
     if (!pickedCount) return;
     const confirmed = await confirm({
-      title: `Importar ${pickedCount} processo(s)?`,
+      title: `Importar ${plural(pickedCount, 'processo', 'processos')}?`,
       message: `O cadastro é feito em segundo plano, com os andamentos disponíveis. ${monitor || monitorsOnImport ? 'O monitoramento depende das vagas do plano.' : 'Eles não serão monitorados.'}`,
       confirmLabel: 'Importar processos',
     });
@@ -285,7 +285,7 @@ function SearchDetail({ search, results, canCreate, pagination }: { search: Laws
   return (
     <>
       <TableCount>
-        {search.resultCount} processo(s) encontrado(s){importable < search.resultCount ? ` · ${importable} a importar` : ''}
+        {plural(search.resultCount, 'processo encontrado', 'processos encontrados')}{importable < search.resultCount ? ` · ${importable} a importar` : ''}
       </TableCount>
       {canImport && (monitorsOnImport
         ? <p className="m-0 text-sm text-muted-foreground">Os processos importados passam a ser monitorados quando houver vaga.</p>

@@ -6,7 +6,7 @@ import { AddLink, Autocomplete, Button, Checkbox, CodeBlock, DateInput, Field, M
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useMe, usePerms } from '@/lib/auth';
-import { combineDateTime, splitDateTime, isCivilDate } from '@/lib/format';
+import { combineDateTime, splitDateTime, isCivilDate, plural } from '@/lib/format';
 import { useMembers, suggest } from '@/lib/lookups';
 import type { Publication, SuggestionsResponse } from './types';
 
@@ -81,7 +81,7 @@ export function AssignModal({ publication, onClose, onDone, title = 'Adicionar a
     },
     onMutate: () => toast.loading('Concluindo publicação no processo…'),
     onSuccess: (r, _v, id) => {
-      toast.success(r.createdActivities.length ? `${r.createdActivities.length} atividade(s) criada(s) e publicação concluída.` : 'Publicação concluída no processo.', { id });
+      toast.success(r.createdActivities.length ? `${plural(r.createdActivities.length, 'atividade criada', 'atividades criadas')} e publicação concluída.` : 'Publicação concluída no processo.', { id });
       editor.commit();
       onDone();
     },

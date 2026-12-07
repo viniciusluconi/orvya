@@ -244,7 +244,7 @@ export function Table<T>({
             Selecionar todos os {selectionTotal} resultados
           </Button>
           {selected.length > 0 && <>
-            <span>{selected.length} selecionado(s)</span>
+            <span>{selected.length} {selected.length === 1 ? 'selecionado' : 'selecionados'}</span>
             <Button variant="link" size="sm" onClick={() => onSelectedChange?.([])}>Limpar seleção</Button>
           </>}
         </div>
@@ -452,7 +452,7 @@ export function BulkBar({
           role="region"
           aria-label="Ações em lote"
         >
-          <strong className="font-semibold">{count} selecionado(s)</strong>
+          <strong className="font-semibold">{count} {count === 1 ? 'selecionado' : 'selecionados'}</strong>
           {onSelectAll && !!total && (
             <Button variant="link" size="sm" loading={selectingAll} disabled={disabled || count >= total} onClick={onSelectAll}>
               Selecionar todos os {total} resultados

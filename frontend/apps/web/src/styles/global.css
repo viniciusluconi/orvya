@@ -127,6 +127,25 @@
     grid-template-rows: 1fr;
     animation: bulk-bar-reveal 300ms cubic-bezier(0.2, 0, 0, 1) both;
   }
+  /* Ações de linha de todas as listas (concluir, responsável, reagendar, editar, "Mais ações"): redondas, sem fundo em
+     repouso e com o hover num cinza mais escuro que o da linha, para se destacarem nela. O `!important` em camada vence o
+     dos botões só de ícone, no fim do arquivo, que está fora das camadas. */
+  .list-actions, [data-row-action] { --action-hover: color-mix(in oklch, var(--secondary), var(--ink-neutral) 16%); }
+  :is([data-row-action], .list-actions [data-size^='icon']):not([data-variant='default'], [data-variant='destructive'], [data-variant='icon-link']) {
+    border-radius: calc(infinity * 1px) !important;
+  }
+  :is([data-row-action], .list-actions [data-size^='icon']):not([data-variant='default'], [data-variant='destructive'], [data-variant='icon-link']):not(:hover, [aria-expanded='true']),
+  :is([data-row-action], .list-actions [data-size^='icon']):not([data-variant='default'], [data-variant='destructive'], [data-variant='icon-link']):is(:disabled, [aria-disabled='true']) {
+    background-color: transparent !important;
+  }
+  :is([data-row-action], .list-actions [data-size^='icon']):not([data-variant='default'], [data-variant='destructive'], [data-variant='icon-link']):is(:hover, [aria-expanded='true']):not(:disabled, [aria-disabled='true']) {
+    background-color: var(--action-hover) !important;
+  }
+  /* Botões dentro dos campos (a seta das opções, limpar, abrir o calendário, mostrar a senha): o campo já tem a borda, sem
+     outra caixa dentro, em repouso, no hover ou com a lista aberta. */
+  [data-field-frame] [data-size^='icon'] {
+    background-color: transparent !important;
+  }
   .activity-completing [data-activity-completion] {
     animation: activity-check-in 400ms ease-out both;
   }
@@ -544,10 +563,16 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
 :is(a, button):is(:hover, :focus-visible) .activity-title {
   text-decoration-line: underline;
 }
-/* Cabeçalhos de listas e tabelas, no app e no Super Admin: 11 px no Semibold (600, desde 29/11/2026; antes 700), caixa
-   alta com 0,04em de espaçamento e Grafite em todas as colunas, inclusive nas ordenáveis (botões fantasma, que sem esta
-   regra herdariam os 14 px dos botões) (desde 28/11/2026). */
-:is([data-slot='table-head'], [data-slot='table-head'] :is([data-slot='button'], button)) { font-family: var(--font-sans); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; }
+/* Cabeçalhos de listas e tabelas, no app e no Super Admin: 12 px (desde 07/12/2026; antes 11) no Semibold (600), com
+   0,04em de espaçamento em todas as colunas, inclusive nas ordenáveis (botões fantasma, que sem esta regra herdariam os
+   14 px dos botões). */
+:is([data-slot='table-head'], [data-slot='table-head'] :is([data-slot='button'], button)) { font-family: var(--font-sans); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; }
+/* Faixa do cabeçalho em cinza claro. Abaixo de 1024 px as linhas da Table viram cartões e o cabeçalho, quando aparece, é só
+   a caixa "Selecionar todos": fica sem fundo. O Super Admin tem o próprio cinza (superadmin.css). */
+[data-slot='table-head'] { background-color: var(--muted); }
+@media (max-width: 1023px) {
+  [data-slot='data-table'] [data-slot='table-head'] { background-color: transparent; }
+}
 /* Listas do Astrea, em todo o app: no computador, a tabela (Table e TableSurface) fica num quadro com a borda e o raio das
    superfícies, também dentro de cartões, painéis, modais e gavetas (a rolagem horizontal do contêiner
    recorta o hover das linhas nos cantos). Abaixo de 1024 px as linhas da Table viram cartões próprios. */
@@ -674,6 +699,15 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
   }
 }
 
+/* O espaço da barra de rolagem fica sempre reservado: a página não anda para o lado ao abrir um modal nem ao passar de uma
+   tela curta para uma longa. Com ele, a margem que o Radix põe no `body` ao travar a rolagem sobraria. */
+html { scrollbar-gutter: stable; }
+html body[data-scroll-locked] { margin-right: 0 !important; }
+/* O fundo escurecido dos modais não alcança esse espaço: ele recebe a mesma cor pelo fundo do `html`. */
+html:has(:is([data-slot='dialog-overlay'], [data-slot='alert-dialog-overlay'], [data-slot='sheet-overlay'], [data-slot='drawer-overlay'])) {
+  background-color: color-mix(in srgb, var(--modal-overlay) 40%, var(--background));
+}
+
 /* Chat do suporte (widget da caixa de website, lib/supportChat.ts): o botão flutuante some enquanto um modal, uma gaveta
    ou um painel lateral está aberto — no canto inferior direito ele cobriria o rodapé das gavetas com o botão principal, e
    com o modal aberto nem receberia o clique. A janela do chat, se aberta, continua. */
@@ -685,8 +719,8 @@ body:has(:is([data-slot='dialog-content'], [data-slot='alert-dialog-content'], [
    raio dos controles — inclusive os de ação das listagens, os do cabeçalho e os que abrem menu. Ficam de fora o primário,
    o destrutivo, o ícone-link (`icon-link`) os dias e setas dos calendários (seletores de data)
    os botões de fechar (`.close-button`, o X dos modais, igual ao botão do WhatsApp do lembrete) e os marcados com
-   `.no-fill` (o número do dia no calendário mensal da Agenda). Os que abrem menu chegam com `data-slot` do gatilho do
-   Radix (`dropdown-menu-trigger`), que substitui o do botão. */
+   `.no-fill` (o número do dia no calendário mensal da Agenda, o círculo de concluir das listagens de atividades, a seta
+   dos cartões de contato e as setas da paginação). Os que abrem menu chegam com `data-slot` do gatilho do Radix (`dropdown-menu-trigger`), que substitui o do botão. */
 :is([data-slot='button'], [data-slot='dropdown-menu-trigger']):is([data-size='icon-xs'], [data-size='icon-sm'], [data-size='icon-lg']):not([data-variant='default'], [data-variant='destructive'], [data-variant='icon-link']):not([data-slot='calendar'] *, .close-button, .no-fill) {
   background-color: var(--secondary) !important;
   color: var(--secondary-foreground);

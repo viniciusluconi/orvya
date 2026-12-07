@@ -17,7 +17,7 @@ import { cn } from '@orvya/ui/lib/utils';
 import { emailPrefEnabled, profileSchema, pushPrefEnabled, TIMEZONE_OPTIONS, type ProfileInput } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { ME_KEY, useMe, useRefreshMe } from '@/lib/auth';
-import { dateTime, relative } from '@/lib/format';
+import { dateTime, relative, plural } from '@/lib/format';
 import { applyApiErrors, onInvalid } from '@/lib/forms';
 import { runBulkItems } from '@/lib/bulkSelection';
 import { useOdsignEnabled } from '@/modules/odsign/api';
@@ -185,7 +185,6 @@ function IdentificationTab() {
               </Button>
             </div>
             <DescriptionList
-              upper
               items={[
                 ['E-mail', <>{me.user.email}<span className="block text-sm text-muted-foreground">Para alterar, procure o suporte.</span></>],
                 [
@@ -556,7 +555,7 @@ function SecurityTab() {
               size="sm"
               icon={<Icon name="sign-out" />}
               onClick={async () => {
-                if (await confirm({ title: 'Encerrar outras sessões', message: `Encerrar ${others.length} sessão(ões) em outros dispositivos?`, confirmLabel: 'Encerrar', danger: true })) revoke.mutate(others.map((x) => x.id));
+                if (await confirm({ title: 'Encerrar outras sessões', message: `Encerrar ${plural(others.length, 'sessão', 'sessões')} em outros dispositivos?`, confirmLabel: 'Encerrar', danger: true })) revoke.mutate(others.map((x) => x.id));
               }}
             >
               Encerrar outras sessões

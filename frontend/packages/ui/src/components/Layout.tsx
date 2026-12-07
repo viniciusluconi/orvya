@@ -296,9 +296,10 @@ export type KpiTone = 'default' | 'accent' | 'success' | 'warning' | 'danger';
 /** Cor do valor dos indicadores, sempre pelos tokens do tema. */
 export const KPI_TONE_TEXT: Record<KpiTone, string> = {
   default: 'text-foreground',
-  accent: 'text-primary-text',
+  // Destaque e aviso ficam na barra: o valor em cor só quando é positivo ou negativo.
+  accent: 'text-foreground',
   success: 'text-success',
-  warning: 'text-warning',
+  warning: 'text-foreground',
   danger: 'text-destructive',
 };
 
@@ -379,7 +380,7 @@ export function Kpi({
       {hint && !loading && <p data-slot="kpi-hint" aria-hidden={hidden} className="m-0 text-xs text-muted-foreground">{hint}</p>}
       {share !== undefined && (
         <div data-slot="kpi-share" aria-hidden={hidden} className="mt-2">
-          <ProgressBar value={loading ? 0 : share * 100} label={label} tone={KPI_TONE_BAR[tone]} className="h-1.5 flex-none" />
+          <ProgressBar value={loading ? 0 : share * 100} label={label} tone={KPI_TONE_BAR[tone]} className="h-1 flex-none" />
         </div>
       )}
     </CardHeader>
@@ -812,7 +813,7 @@ export function Skeleton({
  * Pares de chave e valor. O padrão é a grade de duas colunas dos detalhes; `inline` põe a chave à esquerda e o valor
  * à direita na mesma linha (resumos em cartões estreitos) e `divided` separa cada linha (cartões `flush`).
  */
-export function DescriptionList({ items, upper, inline, divided }: { items: [ReactNode, ReactNode][]; upper?: boolean; inline?: boolean; divided?: boolean }) {
+export function DescriptionList({ items, inline, divided }: { items: [ReactNode, ReactNode][]; inline?: boolean; divided?: boolean }) {
   if (inline) {
     return (
       <dl data-slot="description-list" className={cn('m-0 text-sm', divided ? 'divide-y divide-border' : 'flex flex-col gap-2.5')}>
@@ -820,7 +821,7 @@ export function DescriptionList({ items, upper, inline, divided }: { items: [Rea
             números como "R$ 10.890,50" ao lado de uma chave longa no celular). */}
         {items.map(([k, v], i) => (
           <div key={i} className={cn('flex flex-wrap justify-between gap-x-4 gap-y-0.5', divided && 'items-center px-5 py-2.5')}>
-            <dt className={cn('min-w-0 text-muted-foreground', upper && 'text-xs font-normal uppercase')}>{k}</dt>
+            <dt className="min-w-0 text-muted-foreground">{k}</dt>
             <dd className="m-0 ml-auto min-w-0 max-w-full text-right text-foreground [overflow-wrap:anywhere]">{v === null || v === undefined || v === '' ? '—' : v}</dd>
           </div>
         ))}
@@ -834,7 +835,7 @@ export function DescriptionList({ items, upper, inline, divided }: { items: [Rea
     >
       {items.map(([k, v], i) => (
         <div key={i} className="contents">
-          <dt className={cn('text-muted-foreground', upper && 'text-xs font-normal uppercase')}>{k}</dt>
+          <dt className="text-muted-foreground">{k}</dt>
           <dd className="m-0 break-words text-foreground max-md:mb-3">{v === null || v === undefined || v === '' ? '—' : v}</dd>
         </div>
       ))}
@@ -943,7 +944,7 @@ export function Pagination({
               variant="ghost"
               size="icon-sm"
               // Só a seta, sem o texto "Anterior" (desde 26/11/2026); o nome fica no rótulo acessível.
-              className="h-8 w-5 text-muted-foreground hover:bg-transparent hover:text-foreground aria-expanded:bg-transparent [&_:is(svg,[data-symbol])]:size-(--icon-lg)!"
+              className="no-fill h-8 w-5 text-muted-foreground hover:bg-transparent hover:text-foreground aria-expanded:bg-transparent [&_:is(svg,[data-symbol])]:size-(--icon-lg)!"
               aria-label="Página anterior"
               disabled={page <= 1}
               onClick={(e) => go(page - 1, e.currentTarget)}
@@ -981,7 +982,7 @@ export function Pagination({
               type="button"
               variant="ghost"
               size="icon-sm"
-              className="h-8 w-5 text-muted-foreground hover:bg-transparent hover:text-foreground aria-expanded:bg-transparent [&_:is(svg,[data-symbol])]:size-(--icon-lg)!"
+              className="no-fill h-8 w-5 text-muted-foreground hover:bg-transparent hover:text-foreground aria-expanded:bg-transparent [&_:is(svg,[data-symbol])]:size-(--icon-lg)!"
               aria-label="Próxima página"
               disabled={pages !== null ? page >= pages : !hasMore}
               onClick={(e) => go(page + 1, e.currentTarget)}

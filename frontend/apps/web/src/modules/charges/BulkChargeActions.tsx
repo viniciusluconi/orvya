@@ -4,7 +4,7 @@ import { Button, CopyButton, DateInput, Field, Modal, ModalActions, Textarea, Te
 import { chargeResendSchema, formatBRL } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { runBulkItems } from '@/lib/bulkSelection';
-import { isCivilDate, todayIso } from '@/lib/format';
+import { isCivilDate, todayIso, plural } from '@/lib/format';
 import type { ChargeRow } from './api';
 import { ChargeFormModal } from './ChargeFormModal';
 import { InvoiceModal } from './InvoiceModal';
@@ -64,7 +64,7 @@ export function BulkChargeActions({ accountId, rows, action, onDone, onClose }: 
     ? <Button variant="outline" disabled={mutation.isPending} onClick={onClose}>Fechar</Button>
     : <ModalActions onCancel={onClose} cancelDisabled={mutation.isPending} confirmLabel={action === 'EMAIL' ? 'Enviar e-mails' : 'Aplicar'} loading={mutation.isPending} disabled={invalid}
       onConfirm={() => { if (!mutation.isPending) mutation.mutate(toast.loading(`${running}…`)); }} />}>
-    <p>{rows.length} cobrança(s) selecionada(s).</p>
+    <p>{plural(rows.length, 'cobrança selecionada', 'cobranças selecionadas')}.</p>
     {action === 'DUE_DATE' && <Field label="Novo vencimento" hint="Posterior a hoje. Carnês são alterados por parcela."><DateInput aria-label="Novo vencimento" value={dueDate} onChange={setDueDate} /></Field>}
     {action === 'EMAIL' && <Field label="E-mail de destino" hint="Em branco, usa o e-mail do cliente de cada cobrança."><TextInput type="email" value={email} onChange={event => setEmail(event.target.value)} /></Field>}
     {action === 'NOTE' && <Field label="Anotação"><Textarea maxLength={255} value={description} onChange={event => setDescription(event.target.value)} /></Field>}

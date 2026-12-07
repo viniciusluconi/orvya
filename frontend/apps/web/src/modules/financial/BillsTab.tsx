@@ -9,7 +9,7 @@ import { Icon, Badge, BulkBar, Button, Card, DateInput, EmptyState, Field, Modal
 import { BILL_STATUS_LABEL, formatBRL } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
-import { date, todayIso } from '@/lib/format';
+import { date, todayIso, plural } from '@/lib/format';
 import { STATUS_TONE, type Expense, type Honorary } from '../billing/shared';
 import type { Bill, BillDetail, BillTaxes, ChargeResult, ToBillRow } from './api';
 import { ChargeInfo, ChargeResultModal, chargeFromRecord, chargeStatusLabel } from './ChargeResult';
@@ -261,7 +261,7 @@ function IssuedBills({ switcher, openId, onOpen, onCloseDetail }: { switcher: Re
       <FilterChips className="-mt-2 mb-4" groups={BILL_GROUPS} value={{ status }} onRemove={() => setStatus('')} />
       {list.data && list.data.count > 0 && (
         <TableCount>
-          {list.data.count} fatura(s) · {formatBRL(list.data.totals.net)} líquido · {formatBRL(list.data.totals.paid)} pago
+          {plural(list.data.count, 'fatura', 'faturas')} · {formatBRL(list.data.totals.net)} líquido · {formatBRL(list.data.totals.paid)} pago
         </TableCount>
       )}
       <Table

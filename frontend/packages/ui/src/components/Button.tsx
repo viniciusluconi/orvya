@@ -62,12 +62,6 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 /** Hover dos botões de ação: o mesmo cinza do hover dos botões secundários (`--action-hover`). */
 export const actionHover = 'hover:bg-action-hover aria-expanded:bg-action-hover';
 
-/**
- * "+" de adicionar ao lado de um campo (cadastrar título, envolver mais pessoas): botão do tamanho do ícone, sem fundo,
- * no azul primário, com um azul mais claro no hover (desde 29/11/2026). Use no `className` de um `IconButton`.
- */
-export const addIconButtonClass = 'size-(--icon-md)! shrink-0 p-0 text-primary! hover:bg-transparent! hover:text-[color-mix(in_oklch,var(--primary),white_35%)]!';
-
 export const IconButton = forwardRef<HTMLButtonElement, ButtonProps & { label: string }>(function IconButton(
   { label, variant = 'ghost', size = 'icon-sm', className, ...props }, ref,
 ) {
@@ -75,7 +69,22 @@ export const IconButton = forwardRef<HTMLButtonElement, ButtonProps & { label: s
 });
 
 /**
- * Fundo dos botões de ação das listagens: o cinza das ações (`--action-hover`), redondo, o mesmo do "Concluir tarefa",
+ * "+" de adicionar ao lado de um campo (cadastrar título, envolver mais pessoas): a mesma caixa do botão de filtro, na
+ * altura dos campos, com fundo cinza claro e o ícone no azul primário. No cabeçalho dos cartões, use o `SectionAction`, que
+ * só mostra a caixa no hover; nas linhas de listas, o `RowActionButton`.
+ */
+export const BoxIconButton = forwardRef<HTMLButtonElement, Omit<ButtonProps, 'children' | 'icon' | 'variant' | 'size'> & { label: string; icon?: 'plus' | 'edit'; /** Sem fundo em repouso; a caixa aparece no hover e com o menu aberto. */ quiet?: boolean }>(function BoxIconButton(
+  { icon = 'plus', quiet, className, ...props }, ref,
+) {
+  // O desenho do `edit` ocupa mais da caixa do ícone que o do `plus`: com 17 px, os dois parecem do mesmo tamanho.
+  return <IconButton ref={ref} {...props} variant={quiet ? 'ghost' : 'filter'} size="icon-sm"
+    className={cn('text-primary!', quiet && 'no-fill rounded-control-md! hover:bg-secondary aria-expanded:bg-secondary', className)}>
+    <Icon name={icon} aria-hidden className={icon === 'edit' ? 'size-[17px]!' : undefined} />
+  </IconButton>;
+});
+
+/**
+ * Fundo dos botões de ação das listagens: o cinza das ações (`--action-hover`), redondo,
  * no hover e com o menu ou o painel aberto (`aria-expanded`). O `!` vence o cinza claro que o `Button` dá aos botões
  * só de ícone que abrem menu.
  */

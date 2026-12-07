@@ -12,7 +12,7 @@ import { Icon, Badge, Button, Dropdown, EmptyState, IconButton, Kpi, KpiRow, Pag
 import { EXPENSE_STATUS_LABEL, formatBRL, HONORARY_STATUS_LABEL } from '@orvya/shared';
 import { useQuickAdd, type QuickAddKind } from '@/app/quickAdd';
 import { api, errorMessage } from '@/lib/api';
-import { date } from '@/lib/format';
+import { date, plural } from '@/lib/format';
 import { useMembers } from '@/lib/lookups';
 import { usePerms } from '@/lib/auth';
 import { caseClient, STATUS_TONE, type BillingSummary, type Expense, type Honorary, type Page } from './shared';
@@ -155,7 +155,7 @@ function HonorariesTab({ summary }: { summary?: BillingSummary }) {
         <Kpi label="Total a faturar (líquido)" value={formatBRL(summary?.honoraries.toBillNet)} />
       </KpiRow>
       <Filters title="Filtros dos honorários" q={q} setQ={setQ} status={status} setStatus={setStatus} options={HONORARY_STATUS_LABEL} />
-      <TableCount>{total} honorário(s)</TableCount>
+      <TableCount>{plural(total, 'honorário', 'honorários')}</TableCount>
       <Table
         selectionScope={{ dq, status }}
         selectionTotal={total}
@@ -210,7 +210,7 @@ function ExpensesTab({ summary }: { summary?: BillingSummary }) {
         </KpiRow>
       )}
       <Filters title={kind === 'ADVANCE' ? 'Filtros dos adiantamentos' : 'Filtros das despesas'} q={q} setQ={setQ} status={status} setStatus={setStatus} options={kind === 'ADVANCE' ? { ADVANCED: 'Adiantado' } : { TO_REIMBURSE: 'A reembolsar', BILLED: 'Faturada', REIMBURSED: 'Reembolsada' }} />
-      <TableCount>{total} {kind === 'ADVANCE' ? 'adiantamento(s)' : 'despesa(s)'}</TableCount>
+      <TableCount>{kind === 'ADVANCE' ? plural(total, 'adiantamento', 'adiantamentos') : plural(total, 'despesa', 'despesas')}</TableCount>
       <Table
         selectionScope={{ dq, status, kind }}
         selectionTotal={total}
@@ -225,7 +225,7 @@ function ExpensesTab({ summary }: { summary?: BillingSummary }) {
         columns={[
           { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (e) => <Badge tone={STATUS_TONE[e.status] ?? 'neutral'}>{EXPENSE_STATUS_LABEL[e.status] ?? e.status}</Badge> },
           { key: 'date', header: 'Data', width: COLUMN_WIDTH.date, render: (e) => date(e.date) },
-          { key: 'desc', header: 'Descrição', render: (e) => <span className="row" style={{ gap: 'var(--space-2)' }}>{e.description}{e.attachments.length > 0 && <Icon name="paperclip" size="xs" aria-label={`${e.attachments.length} anexo(s)`} />}</span> },
+          { key: 'desc', header: 'Descrição', render: (e) => <span className="row" style={{ gap: 'var(--space-2)' }}>{e.description}{e.attachments.length > 0 && <Icon name="paperclip" size="xs" aria-label={`${plural(e.attachments.length, 'anexo', 'anexos')}`} />}</span> },
           { key: 'case', header: 'Processo/cliente', render: (e) => { const c = caseClient(e); return <>{c.main}<Sub>{c.sub}</Sub></>; } },
           { key: 'resp', header: 'Responsável', width: COLUMN_WIDTH.person, render: (e) => members.name(e.responsibleId) },
           { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (e) => formatBRL(e.value) },

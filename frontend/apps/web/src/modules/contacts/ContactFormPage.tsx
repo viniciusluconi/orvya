@@ -2,6 +2,7 @@ import { useRequestIntent } from '@/lib/useRequestIntent';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { FormErrorSummary } from '@orvya/ui';
 import { useDraftGuard } from '@orvya/ui';
+import { contentSignature } from '@/lib/useEditorGuard';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -209,7 +210,13 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
     onError: (e, _v, id) => applyApiErrors(e, setError, toast, id),
   });
 
-  const draft = useDraftGuard(formState.isDirty, save.isPending);
+  // O `isDirty` também acusa os campos vazios que passam a `''` ao aparecer; só conta o que muda o conteúdo.
+  const [changed, setChanged] = useState(false);
+  useEffect(() => {
+    const subscription = watch((values) => setChanged(contentSignature(values) !== contentSignature(control._defaultValues)));
+    return () => subscription.unsubscribe();
+  }, [watch, control]);
+  const draft = useDraftGuard(formState.isDirty && changed, save.isPending);
   const invalid = () => toast.error('Revise os campos indicados');
 
   const title = editing ? 'Editar contato' : 'Adicionar contato';

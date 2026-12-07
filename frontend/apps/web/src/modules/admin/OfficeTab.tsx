@@ -174,7 +174,6 @@ export default function OfficeTab() {
             <Skeleton count={4} />
           ) : (
             <DescriptionList
-              upper
               items={[
                 ['Nome', o.name],
                 ['Email', o.email],

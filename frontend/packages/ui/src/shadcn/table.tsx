@@ -63,7 +63,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
 }
 
 function TableHead({ className, ...props }: React.ComponentProps<"th">) {
-  // Cabeçalho das listas: 46 px, texto de 11 px no Bold (700, regra em styles/global.css) e caixa alta, em Grafite.
+  // Cabeçalho das listas: 46 px, texto de 12 px no Semibold e faixa em cinza claro (regras em styles/global.css).
   return (
     <th
       data-slot="table-head"

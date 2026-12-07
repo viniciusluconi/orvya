@@ -8,7 +8,7 @@ import {
 import { ErrorCard } from '@/components/ErrorCard';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
 import { api } from '@/lib/api';
-import { bytes, date, dateTime, time } from '@/lib/format';
+import { bytes, date, dateTime, time, plural } from '@/lib/format';
 import { downloadEnvelopeFile, useOdsignConnection, type AuditEvent, type EnvelopeDetail, type EnvelopeRecipient, type Proof } from './api';
 import { AUTH_METHOD_ICON, authMethod, CHANNEL_ICON, channel, DOWNLOADS, formatPhone, SOURCE_LABEL, STATUS_LABEL, STATUS_TONE } from './labels';
 import { DateTimeCell, inProgress, OdsignAppLink, waitingText } from './parts';
@@ -191,10 +191,11 @@ function DetailsTab({ e }: { e: EnvelopeDetail }) {
   if (e.voidedAt) items.push(['Anulado em', dateTime(e.voidedAt)]);
   if (e.declinedAt) items.push(['Recusado em', dateTime(e.declinedAt)]);
   if (e.expiresAt) items.push(['Expira em', dateTime(e.expiresAt)]);
+  const days = (n?: number | null) => (n == null ? '— dias' : plural(n, 'dia', 'dias'));
   items.push(
     ['Ordem de assinatura', e.signingOrder ? `Sim (na vez: ordem ${e.currentRoutingOrder})` : 'Não'],
-    ['Lembretes', e.reminders.enabled ? `A partir de ${e.reminders.delayDays ?? '—'} dia(s), a cada ${e.reminders.frequencyDays ?? '—'} dia(s)` : 'Desligados'],
-    ['Validade', e.expiration.enabled ? `${e.expiration.afterDays ?? '—'} dias (aviso ${e.expiration.warnDays ?? '—'} dia(s) antes)` : 'Sem validade'],
+    ['Lembretes', e.reminders.enabled ? `A partir de ${days(e.reminders.delayDays)}, a cada ${days(e.reminders.frequencyDays)}` : 'Desligados'],
+    ['Validade', e.expiration.enabled ? `${days(e.expiration.afterDays)} (aviso ${days(e.expiration.warnDays)} antes)` : 'Sem validade'],
   );
   if (e.voidReason) items.push(['Motivo da anulação', e.voidReason]);
   if (e.message) items.push(['Mensagem', <span key="msg" className="whitespace-pre-line">{e.message}</span>]);

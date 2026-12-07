@@ -5,11 +5,10 @@ import { Button, Card, Dropdown, Icon, Kpi, KpiRow, Segmented } from '@orvya/ui'
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@orvya/ui/shadcn/chart';
 import { CHARGE_GROUP_LABEL, CHARGE_GROUPS, formatBRL, type ChargeGroup } from '@orvya/shared';
 import { api } from '@/lib/api';
+import { plural } from '@/lib/format';
 import { axis } from '../dashboards/charts';
 import { PERIOD_LABEL, type ChargePeriod, type ChargeSummary } from './api';
 import { GROUP_TONE } from './chargeGroups';
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export interface SummaryFilters {
   period: ChargePeriod;

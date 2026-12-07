@@ -36,6 +36,10 @@ const TABS: Record<string, string> = {
   deadlines: 'Prazos', hearings: 'Audiências', honoraries: 'Honorários', expenses: 'Despesas',
   'charge-provider': 'Provedor de cobranças', asaas: 'Provedor de cobranças', signatures: 'Assinaturas',
 };
+/** Seções com abas no topo: a aba marcada já diz onde a pessoa está. */
+const TABBED_SECTIONS = new Set(['financial', 'config', 'profile', 'dashboards']);
+/** Listas de segundo nível abertas direto pelo menu ou pelas abas de Configurações. */
+const TOP_PAGES = new Set(['documents/templates', 'lawsuit-search/results']);
 type Crumb = { path: string; title: string };
 const normalize = (title: string) => title.trim();
 
@@ -66,7 +70,10 @@ export function NavigationBreadcrumb() {
   const parts = pathname.replace(/^\/app\/?/, '').split('/').filter(Boolean);
   const section = parts[0];
   // O chat do Amicus ocupa a tela inteira, com o próprio cabeçalho (título da conversa).
-  if (!section || pathname === '/app/workspace' || section === 'captain') return null;
+  if (!section || section === 'captain') return null;
+  // Nas páginas abertas pelo menu ou por abas, a trilha só repetiria o título; ela aparece a partir do registro aberto.
+  const place = parts.join('/');
+  if (parts.length === 1 || TOP_PAGES.has(place) || (parts.length === 2 && TABBED_SECTIONS.has(section) && PAGES[place])) return null;
   const currentTitle = heading?.path === pathname ? heading.title : '';
   const sectionTitle = SECTIONS[section] ?? (section === 'lawsuit-search' ? 'Consultas judiciais' : currentTitle || 'Página');
   const items: Crumb[] = [{ path: '/app/workspace', title: 'Área de trabalho' }];

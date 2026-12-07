@@ -568,7 +568,7 @@ export function MatterEvents({
         {!perms.readOnly && (
           <div className="ml-auto flex">
             {/* `icon-xs`: fora da altura de 38 px dos controles da barra; a linha fica na altura do texto sem o seletor. */}
-            <SectionAction icon="plus" size="icon-xs" label="Adicionar andamento" onClick={onAdd} />
+            <SectionAction icon="plus" label="Adicionar andamento" onClick={onAdd} />
           </div>
         )}
       </div>

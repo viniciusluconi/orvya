@@ -1,3 +1,4 @@
+import { plural } from '@/lib/format';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -110,7 +111,7 @@ export function CnjSearchForm() {
       </Field>
       {list.length > 0 && (
         <p className="m-0 text-sm text-muted-foreground" aria-live="polite">
-          {list.length} de {MAX_CNJ_PER_SEARCH} número(s){invalid ? ` · ${invalid} inválido(s)` : ''}
+          {list.length} de {MAX_CNJ_PER_SEARCH} números{invalid ? ` · ${plural(invalid, 'inválido', 'inválidos')}` : ''}
         </p>
       )}
     </SearchForm>

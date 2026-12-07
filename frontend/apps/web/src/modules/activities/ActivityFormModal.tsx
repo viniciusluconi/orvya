@@ -15,7 +15,7 @@ import {
   type ActivityType,
   type ActivityTitleItem,
 } from '@orvya/shared';
-import { Icon, IconButton, addIconButtonClass, AddLink, Autocomplete, Button, Checkbox, DateInput, Field, FormRow, FormStack, Modal, MultiAutocomplete, Select, Spinner, TextInput, Textarea, useToast, type AcOption } from '@orvya/ui';
+import { Icon, IconButton, BoxIconButton, AddLink, Autocomplete, Button, Checkbox, DateInput, Field, FormRow, FormStack, Modal, MultiAutocomplete, Select, Spinner, TextInput, Textarea, useToast, type AcOption } from '@orvya/ui';
 import type { QuickAddProps } from '@/app/quickAdd';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/auth';
@@ -343,9 +343,7 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
           />
         </div>
         {!showParticipants && (
-          <IconButton label="Envolver mais pessoas" className={addIconButtonClass} onClick={() => setShowParticipants(true)}>
-            <Icon name="plus" />
-          </IconButton>
+          <BoxIconButton label="Envolver mais pessoas" onClick={() => setShowParticipants(true)} />
         )}
       </div>
     </Field>

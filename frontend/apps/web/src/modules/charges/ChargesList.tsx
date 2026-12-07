@@ -12,7 +12,7 @@ import { CHARGE_BILLING_TYPE_LABEL, CHARGE_BILLING_TYPES, CHARGE_GROUP_LABEL, CH
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { BulkChargeActions, BulkChargeReview, type BulkChargeAction, type BulkChargeReviewMode } from './BulkChargeActions';
-import { date, relative, todayIso } from '@/lib/format';
+import { date, relative, todayIso, plural } from '@/lib/format';
 import { PERIOD_LABEL, periodRange, useChargeProvider, useChargeSync, type ChargePeriod, type ChargeRow, type ChargesPage } from './api';
 import { ChargeFormModal } from './ChargeFormModal';
 import { carnetStatusBadge, chargeStatusBadge, EfiDetailModal, useChargeActions, type EfiView, type ReplicateTemplate } from './efi/EfiDetailModal';
@@ -34,7 +34,6 @@ type Sort = { key: SortKey; dir: 'asc' | 'desc' };
 
 const STATUS_ICON: Record<ChargeGroup, 'check-circle' | 'clock' | 'exclamation-circle'> = { RECEIVED: 'check-circle', CONFIRMED: 'check-circle', PENDING: 'clock', OVERDUE: 'exclamation-circle' };
 const STATUS_COLOR: Record<ChargeGroup, string> = { RECEIVED: 'text-success', CONFIRMED: 'text-primary-text', PENDING: 'text-warning', OVERDUE: 'text-destructive' };
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** Nome do cliente; vinculado a um contato, abre o cadastro (sem abrir o detalhe da linha). */
 /** Nome do cliente, título da linha da lista (peso 500), com o link para o contato quando há um vinculado. */
@@ -141,7 +140,7 @@ export function ChargesList({ accountId, filters, onFilters, creating, setCreati
         ? `${one.customerName} — ${formatBRL(one.value)}. As parcelas em aberto do carnê serão canceladas no provedor; parcelas pagas não mudam.`
         : one
         ? `${one.customerName} — ${formatBRL(one.value)} com vencimento em ${date(one.dueDate)}. A cobrança será cancelada no provedor${one.installmentNumber ? ' (somente esta parcela)' : ''}${one.origin ? ' e o lançamento de origem deixará de ter boleto' : ''}.`
-        : `As cobranças serão canceladas no provedor.${items.length > removable.length ? ` ${items.length - removable.length} selecionada(s) já paga(s) ou encerrada(s) não serão alteradas.` : ''}`,
+        : `As cobranças serão canceladas no provedor.${items.length > removable.length ? ` ${plural(items.length - removable.length, 'selecionada, já paga ou encerrada, não será alterada', 'selecionadas, já pagas ou encerradas, não serão alteradas')}.` : ''}`,
       danger: true,
       confirmLabel: 'Remover',
     });
@@ -262,7 +261,7 @@ export function ChargesList({ accountId, filters, onFilters, creating, setCreati
   const startReview = (mode: BulkChargeReviewMode, eligible: (row: ChargeRow) => boolean) => {
     const candidates = chosen.filter(eligible);
     if (!candidates.length || perms.readOnly) return;
-    if (candidates.length < selected.length) toast.info(`${selected.length - candidates.length} cobrança(s) não aceita(m) esta ação e continuará(ão) selecionada(s).`);
+    if (candidates.length < selected.length) toast.info(`${plural(selected.length - candidates.length, 'cobrança não aceita esta ação e continuará selecionada', 'cobranças não aceitam esta ação e continuarão selecionadas')}.`);
     setBulkReview({ mode, rows: [...candidates] });
   };
   return (

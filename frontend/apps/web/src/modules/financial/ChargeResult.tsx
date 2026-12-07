@@ -25,7 +25,7 @@ export function ChargeInfo({ c }: { c: Pick<ChargeResult, 'invoiceUrl' | 'bankSl
   if (c.invoiceUrl) items.push(['Link da fatura', <CopyLine key="u" value={c.invoiceUrl} label="link da fatura" message="Link copiado." />]);
   return (
     <div className="stack-sm">
-      <DescriptionList upper items={items} />
+      <DescriptionList items={items} />
       <div className="row">
         {c.bankSlipUrl && (
           <Button variant="outline" size="sm" icon={<Icon name="download" />} onClick={() => window.open(c.bankSlipUrl!, '_blank', 'noopener')}>

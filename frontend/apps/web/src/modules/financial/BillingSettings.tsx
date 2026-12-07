@@ -29,7 +29,6 @@ export function BillingSettings({ readOnly }: { readOnly: boolean }) {
           <Skeleton count={3} />
         ) : (
           <DescriptionList
-            upper
             items={[
               ['Próxima fatura', String(b.nextInvoiceNumber)],
               ...b.taxes.map((t) => [t.name, `${String(t.pct).replace('.', ',')}% do valor bruto, mínimo de ${formatBRL(t.minRetention)}`] as [string, string]),

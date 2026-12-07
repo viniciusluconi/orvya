@@ -47,7 +47,7 @@ import {
   type MatterFilters,
 } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
-import { date, todayIso } from '@/lib/format';
+import { date, todayIso, plural } from '@/lib/format';
 import { suggest, useMembers } from '@/lib/lookups';
 import { usePerms } from '@/lib/auth';
 import { MatterSides, MonitorIcon, useJobPolling } from './components';
@@ -549,12 +549,8 @@ export default function MattersListPage() {
   ];
 
   const filtering = chips.length > 0 || !!dq.trim() || filters.status !== 'ACTIVE';
-  // A situação padrão (Ativos) também é uma restrição em vigor: aparece como etiqueta e conta no "Filtrar (n)";
-  // removê-la mostra todos. Não entra em `filtering`, que decide o estado vazio do módulo.
+  // A situação aparece só no seletor ao lado da pesquisa, sem etiqueta nem contagem em "Filtrar (n)".
   const statusLabel = STATUS_OPTS.find((o) => o.value === filters.status)?.label;
-  const appliedChips = filters.status !== 'ALL' && statusLabel
-    ? [{ key: 'status', label: `Situação: ${statusLabel}`, clear: () => setFilters({ ...filters, status: 'ALL' }) }, ...chips]
-    : chips;
   const moduleEmpty = !query.isLoading && !query.isError && grandTotal === 0;
 
   return (
@@ -607,7 +603,7 @@ export default function MattersListPage() {
             filters={
               <>
                 {/* Os demais filtros num só botão (só ícone), antes da pesquisa, com o mesmo gatilho e contador das outras listagens. */}
-                <FilterButton title="Filtros dos processos" count={appliedChips.length} panelClassName="max-h-[min(760px,88dvh,var(--radix-popover-content-available-height))]">
+                <FilterButton title="Filtros dos processos" count={chips.length} panelClassName="max-h-[min(760px,88dvh,var(--radix-popover-content-available-height))]">
                   {(close) => (
                     <AdvancedFilters
                       value={filters}
@@ -642,9 +638,9 @@ export default function MattersListPage() {
               </>
             }
           />
-          {appliedChips.length > 0 && (
+          {chips.length > 0 && (
             <div className={filterChips}>
-              {appliedChips.map((c) => (
+              {chips.map((c) => (
                 <Chip key={c.key} filter onRemove={c.clear}>
                   {c.label}
                 </Chip>
@@ -705,7 +701,7 @@ export default function MattersListPage() {
                 onClick: async () =>
                   (await confirm({
                     title: 'Vincular ao tribunal?',
-                    message: `Cada número CNJ distinto ocupará uma vaga de monitoramento (${selected.length} selecionado(s)).`,
+                    message: `Cada número CNJ distinto ocupará uma vaga de monitoramento (${plural(selected.length, 'selecionado', 'selecionados')}).`,
                     confirmLabel: 'Confirmar',
                   })) && runBulk('CREATE_MONITORS'),
               },
@@ -716,7 +712,7 @@ export default function MattersListPage() {
                 danger: true,
                 onClick: async () =>
                   (await confirm({
-                    title: `Deseja excluir ${selected.length} processo(s)?`,
+                    title: `Deseja excluir ${plural(selected.length, 'processo', 'processos')}?`,
                     message:
                       'Esta operação irá excluir os processos, prazos e audiências vinculados e todas as informações relacionadas. Contatos e atendimentos serão mantidos; documentos e apensos serão desvinculados. Ela não poderá ser desfeita.',
                     warning: 'Processos com lançamentos financeiros vinculados não serão excluídos.',
@@ -779,7 +775,7 @@ export default function MattersListPage() {
                     : toast.error('Selecione o responsável');
               }} />}
       >
-        <p className="muted">{selected.length} processo(s) selecionado(s).</p>
+        <p className="muted">{plural(selected.length, 'processo selecionado', 'processos selecionados')}.</p>
         {bulkModal === 'CHANGE_CLIENT' && (
           <Autocomplete
             aria-label="Novo cliente"

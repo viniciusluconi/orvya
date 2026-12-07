@@ -55,13 +55,16 @@ export function addDaysIso(iso: string, days: number): string {
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
 
+/** Quantidade com o substantivo no número certo: `plural(1, 'processo', 'processos')` → "1 processo". */
+export const plural = (n: number, one: string, many: string) => `${n.toLocaleString('pt-BR')} ${n === 1 ? one : many}`;
+
 export function relative(v?: string | Date | null): string {
   if (!v) return '';
   const diff = (Date.now() - new Date(v).getTime()) / 1000;
   if (diff < 60) return 'agora';
   if (diff < 3600) return `há ${Math.floor(diff / 60)} min`;
   if (diff < 86400) return `há ${Math.floor(diff / 3600)} h`;
-  if (diff < 86400 * 30) return `há ${Math.floor(diff / 86400)} dia(s)`;
+  if (diff < 86400 * 30) return `há ${plural(Math.floor(diff / 86400), 'dia', 'dias')}`;
   return date(new Date(v).toISOString());
 }
 

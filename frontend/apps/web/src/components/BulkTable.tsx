@@ -1,3 +1,4 @@
+import { plural } from '@/lib/format';
 import { useEffect, useRef, useState } from 'react';
 import { BulkBar, Checkbox, Table, useConfirm, useToast, type TableProps } from '@orvya/ui';
 import { errorMessage } from '@/lib/api';
@@ -63,7 +64,7 @@ export function useRecordSelection<T>({ rows, rowKey, actions, scope, onComplete
       const current = new Map([...selectedRows, ...rows.map(row => [rowKey(row), row] as const)]);
       const chosen = selected.map(id => current.get(id)!).filter(row => !action.when || action.when(row));
       if (!chosen.length) return;
-      if ((action.danger || action.confirmation) && !action.confirmInPrepare && !await confirm({ title: `${action.label}: ${chosen.length} registro(s)?`, message: action.confirmation ?? 'A ação será aplicada somente aos registros selecionados. Esta operação não pode ser desfeita.', danger: action.danger, confirmLabel: action.label })) return;
+      if ((action.danger || action.confirmation) && !action.confirmInPrepare && !await confirm({ title: `${action.label}: ${plural(chosen.length, 'registro', 'registros')}?`, message: action.confirmation ?? 'A ação será aplicada somente aos registros selecionados. Esta operação não pode ser desfeita.', danger: action.danger, confirmLabel: action.label })) return;
       const execute = action.prepare ? await action.prepare(chosen) : action.run;
       if (!execute) return;
       const notice = toast.loading(`${action.label}… 0 de ${chosen.length}`);
@@ -77,8 +78,8 @@ export function useRecordSelection<T>({ rows, rowKey, actions, scope, onComplete
       const success = new Set(result.succeeded);
       if (mounted.current) setSelection(previous => ({ ...previous, rows: new Map([...previous.rows].filter(([id]) => !success.has(id))) }));
       const skipped = selected.length - chosen.length;
-      const description = [skipped ? `${skipped} registro(s) não se aplicam a esta ação e continuam selecionados.` : '', result.failed.length ? `${errorMessage(result.failed[0].error)} Os registros com falha continuam selecionados.` : ''].filter(Boolean).join(' ');
-      const message = `${result.succeeded.length} de ${chosen.length} registro(s) processado(s).`;
+      const description = [skipped ? `${plural(skipped, 'registro não se aplica a esta ação e continua selecionado', 'registros não se aplicam a esta ação e continuam selecionados')}.` : '', result.failed.length ? `${errorMessage(result.failed[0].error)} Os registros com falha continuam selecionados.` : ''].filter(Boolean).join(' ');
+      const message = `${result.succeeded.length} de ${plural(chosen.length, 'registro processado', 'registros processados')}.`;
       if (result.failed.length) (result.succeeded.length ? toast.warning : toast.error)(message, { id: notice, description });
       else toast.success(message, { id: notice, description });
       try { await onComplete?.(); } catch (error) { toast.error(errorMessage(error)); }
@@ -96,7 +97,7 @@ export function useRecordSelection<T>({ rows, rowKey, actions, scope, onComplete
       if (!controller.signal.aborted && mounted.current) {
         const records = new Map(all.filter(eligible).map(row => [rowKey(row), row]));
         setSelection({ scope: scopeKey, rows: records });
-        toast.success(`${records.size} registro(s) selecionado(s).`, { id: notice });
+        toast.success(`${plural(records.size, 'registro selecionado', 'registros selecionados')}.`, { id: notice });
       } else toast.dismiss(notice);
     } catch (error) {
       if (controller.signal.aborted) toast.dismiss(notice);

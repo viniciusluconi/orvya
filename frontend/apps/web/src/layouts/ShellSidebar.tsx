@@ -73,9 +73,9 @@ export function ShellMenuTrigger({ controls }: { controls: string }) {
 }
 
 /**
- * Contador vermelho de um item do menu lateral, o mesmo no escritório e no Super Admin: logo depois do rótulo no menu
+ * Contador em azul claro de um item do menu lateral, o mesmo no escritório e no Super Admin: logo depois do rótulo no menu
  * expandido e, no recuado, um selo sobre o ícone, como o do sino no cabeçalho, em vez de sumir. É o contador sólido
- * (`Counter solid`), no vermelho de status com o número em branco, o mesmo dos dias do calendário da área de trabalho.
+ * (`Counter solid`) em azul claro, o mesmo dos dias do calendário da área de trabalho; o vermelho fica para o sino.
  * `label` completa o nome do item para leitores de tela (ex.: "a tratar"); `className` vai para os dois contadores.
  */
 
@@ -84,11 +84,11 @@ export function ShellNavCount({ count, label, className }: { count?: number; lab
   return (
     <>
       <span className="shrink-0 group-data-[collapsible=icon]:hidden">
-        <Counter value={count} tone="danger" solid className={className} />
+        <Counter value={count} tone="info" solid className={cn('bg-blue-100 text-blue-700', className)} />
         <span className="sr-only"> {label}</span>
       </span>
       <span data-slot="nav-badge" className="pointer-events-none absolute top-0.5 right-0.5 hidden group-data-[collapsible=icon]:block">
-        <Counter value={count} tone="danger" solid className={className} />
+        <Counter value={count} tone="info" solid className={cn('bg-blue-100 text-blue-700', className)} />
         <span className="sr-only"> {label}</span>
       </span>
     </>
@@ -119,7 +119,7 @@ export function ShellSidebar({ id, label, home = '/app/workspace', homeLabel = '
   </MobileNavigation>;
   return (
     <>
-      {navigation.state.active && <div aria-hidden className="fixed inset-0 z-40 bg-modal-overlay/50" onMouseDown={close} />}
+      {navigation.state.active && <div aria-hidden className="fixed inset-0 z-40 bg-modal-overlay/40" onMouseDown={close} />}
       <Sidebar
         collapsible={wide ? "icon" : "offcanvas"}
         className={cn('top-(--shell-top-offset)! z-50 h-[calc(100svh-var(--shell-top-offset))]! group-data-[side=left]:border-r-0', drawer && open && 'shadow-none')}

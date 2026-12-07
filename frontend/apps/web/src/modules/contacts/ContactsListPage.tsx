@@ -130,6 +130,7 @@ function ContactCard({
           label={expanded ? `Recolher ${c.name}` : `Expandir ${c.name}`}
           variant="ghost"
           size="icon-sm"
+          className="no-fill text-secondary-foreground hover:bg-transparent aria-expanded:bg-transparent"
           aria-expanded={expanded}
           aria-controls={panel}
           onClick={onToggle}
@@ -162,17 +163,9 @@ function ContactCard({
                   Notificações{c.notificationsCount ? ` (${c.notificationsCount})` : ''}
                 </Link>
               </Button>
+              {!readOnly && c.canDelete !== false && <Button size="sm" variant="ghost" className="ml-auto text-muted-foreground hover:text-destructive" onClick={onDelete}>Excluir</Button>}
             </div>
           </div>
-          {!readOnly && c.canDelete !== false && (
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-4 sm:px-6">
-              <div className="flex min-w-0 flex-col gap-1">
-                <span className="text-sm font-medium text-foreground">Excluir contato</span>
-                <span className="text-[13px] text-muted-foreground">Contatos vinculados a processos ativos não podem ser excluídos.</span>
-              </div>
-              <Button size="sm" variant="destructive" onClick={onDelete}>Excluir</Button>
-            </div>
-          )}
         </div>
       )}
     </li>
@@ -262,7 +255,7 @@ export default function ContactsListPage() {
   });
 
   const remove = async (c: ContactListItem) => {
-    if (await confirm({ title: 'Excluir contato', message: `Confirma a exclusão do contato ${c.name}?`, confirmLabel: 'Excluir', danger: true })) del.mutate(c.id);
+    if (await confirm({ title: 'Excluir contato', message: `Confirma a exclusão do contato ${c.name}? Contatos vinculados a processos ativos não podem ser excluídos.`, confirmLabel: 'Excluir', danger: true })) del.mutate(c.id);
   };
 
   const selectable = !perms.readOnly && q === urlQuery && !query.isLoading;
@@ -285,11 +278,11 @@ export default function ContactsListPage() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-5xl">
-      {/* Cabeçalho no padrão do Chatwoot: título à esquerda; busca, filtros e a ação principal à direita. */}
+    <div className="w-full">
+      {/* Título à esquerda, no tamanho das demais páginas; busca, filtros e a ação principal à direita. */}
       <div data-slot="page-header" className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <PageTitle className="text-xl leading-7 font-medium">Contatos</PageTitle>
-        <div className="page-toolbar ml-auto justify-end gap-2 sm:gap-4">
+        <PageTitle>Contatos</PageTitle>
+        <div className="page-toolbar ml-auto justify-end gap-2">
           <SearchBox
             className="w-60 max-sm:flex-1"
             inputLabel="Buscar contatos"
@@ -300,7 +293,6 @@ export default function ContactsListPage() {
             }}
           />
           <FilterButton title="Filtros dos contatos" groups={FILTERS} value={filterValues} onApply={setParams} />
-          <span aria-hidden className="h-4 w-px bg-border max-sm:hidden" />
           {addMenu}
         </div>
       </div>

@@ -103,7 +103,7 @@ export function ActivityList({ items, onOpen, plain }: { items: Activity[]; onOp
               {isDone && !reopening && <Badge tone="success" solid className="self-center">Concluída</Badge>}
             </div>
             {isRecord && <div className="text-sm text-muted-foreground">Registrado por {name(a.createdById)} em {dateTime(a.createdAt).replace(', ', ' às ')}</div>}
-            {a.matter && <div className={cn('flex min-w-0 items-center gap-2 text-sm text-muted-foreground', late && 'text-destructive')}>
+            {a.matter && <div className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
               <span className="overflow-hidden text-ellipsis whitespace-nowrap">{a.matter.title}</span>
             </div>}
           </div>

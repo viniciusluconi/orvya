@@ -16,7 +16,7 @@ import { DOCUMENT_KIND_LABEL, type DocumentBatchInput } from '@orvya/shared';
 import { usePerms } from '@/lib/auth';
 import { useQuickAdd } from '@/app/quickAdd';
 import { api, errorMessage } from '@/lib/api';
-import { date } from '@/lib/format';
+import { date, plural } from '@/lib/format';
 import { suggest, useMembers } from '@/lib/lookups';
 import type { DocumentItem } from './types';
 
@@ -187,7 +187,7 @@ export default function DocumentsPage() {
         await openDocument(doc);
       }, (done, total) => { if (done < total) toast.loading(`Baixando arquivos… ${done} de ${total}`, { id }); });
       const ok = result.succeeded.length - links, failed = result.failed.length;
-      const linksNote = links ? `${links} link(s) ignorado(s). Abra os links em seus registros.` : undefined;
+      const linksNote = links ? `${plural(links, 'link ignorado', 'links ignorados')}. Abra os links em seus registros.` : undefined;
       if (!failed) {
         if (ok) toast.success(`${ok} ${ok === 1 ? 'arquivo baixado' : 'arquivos baixados'} com sucesso.`, { id, description: linksNote });
         else toast.info('Nenhum arquivo para baixar.', { id, description: linksNote });

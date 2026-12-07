@@ -9,7 +9,7 @@ import { Badge, Button, EmptyState, Icon, IconButton, PageHeader, Pagination, Se
 import { ErrorCard } from '@/components/ErrorCard';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
-import { dateTime } from '@/lib/format';
+import { dateTime, plural } from '@/lib/format';
 import { useDebounced } from '@/lib/useDebounced';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import {
@@ -94,7 +94,7 @@ export default function ResultsPage() {
       if (isLink(search))
         search.status === 'FAILED' ? toast.warning(`Não foi possível sincronizar ${title}: ${search.errorMessage ?? 'tente novamente.'}`, view) : toast.success(`Monitoramento de ${title} sincronizado.`, view);
       else if (search.status === 'FAILED') toast.warning(`Busca ${title} não concluída: ${search.errorMessage ?? 'tente novamente.'}`, view);
-      else toast.success(`Busca ${title} concluída: ${search.status === 'NOT_FOUND' ? 'nenhum processo encontrado' : `${search.resultCount} processo(s) encontrado(s)`}.`, view);
+      else toast.success(`Busca ${title} concluída: ${search.status === 'NOT_FOUND' ? 'nenhum processo encontrado' : `${plural(search.resultCount, 'processo encontrado', 'processos encontrados')}`}.`, view);
     }
     if (finished) void qc.invalidateQueries({ queryKey: ['alerts'] });
     // Reage só a cada nova lista recebida; `open` e `toast` são lidos no momento do aviso.
@@ -136,7 +136,7 @@ export default function ResultsPage() {
               </div>
             )}
           />
-          {links && <TableCount>{total} processo(s) em monitoramento</TableCount>}
+          {links && <TableCount>{plural(total, 'processo', 'processos')} em monitoramento</TableCount>}
           <Table<LawsuitSearch>
             selectionScope={{ tab, q, status }}
         selectionTotal={total}

@@ -99,8 +99,9 @@
 [data-field-frame]:hover:not(:disabled, [aria-disabled='true'], :has(:disabled), [aria-invalid='true'], :has([aria-invalid='true'])) {
   border-color: var(--cw-strong);
 }
-[data-field-frame]:is(:focus-within, :has([aria-expanded='true'])),
-[data-field-frame][aria-expanded='true'] {
+/* Campo ativo (em foco ou com a lista aberta): borda azul, com ou sem o mouse em cima. O atributo repetido iguala a
+   especificidade da regra do hover, que deixaria a borda cinza. */
+[data-field-frame][data-field-frame]:is(:focus-within, :has([aria-expanded='true']), [aria-expanded='true'], [data-open]) {
   border-color: var(--field-error-focus, var(--primary));
   box-shadow: none;
 }

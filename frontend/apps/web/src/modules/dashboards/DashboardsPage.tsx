@@ -1,3 +1,4 @@
+import { plural } from '@/lib/format';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent } from '@orvya/ui/shadcn/chart';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useState } from 'react';
@@ -165,7 +166,7 @@ function OverviewTab() {
                 ))}
               </ul>
               <p className="m-0 text-sm text-muted-foreground">
-                Hoje: {d.matters.lawsuits} processo(s) judicial(is) e {d.matters.cases} extrajudicial(is) ativos.
+                Hoje: {plural(d.matters.lawsuits, 'processo judicial ativo', 'processos judiciais ativos')} e {plural(d.matters.cases, 'extrajudicial', 'extrajudiciais')}.
               </p>
             </div>
           )}

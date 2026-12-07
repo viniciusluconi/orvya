@@ -1,3 +1,4 @@
+import { plural } from '@/lib/format';
 import { SearchBox } from '@orvya/ui';
 import { TabPanel } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -73,7 +74,7 @@ export default function SearchPage() {
           <>
             {!query.isLoading && !query.isError && (
               <TableCount>
-                {rows.length} resultado(s) para “{q}”
+                {plural(rows.length, 'resultado', 'resultados')} para “{q}”
               </TableCount>
             )}
             <Table<SearchResult>

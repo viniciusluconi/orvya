@@ -1,7 +1,7 @@
 import * as React from 'react';
-import { ChevronDownIcon, PlusIcon } from '@orvya/ui/icons';
+import { ChevronDownIcon } from '@orvya/ui/icons';
 import { cn } from 'cn';
-import { IconButton, addIconButtonClass } from '../components/Button';
+import { BoxIconButton } from '../components/Button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -137,6 +137,8 @@ function NativeSelect({ className, size = 'sm', ref, children, leadingIcon, onCr
         aria-busy={creating || props['aria-busy']}
         aria-describedby={[props['aria-describedby'], createError && `${id}-error`].filter(Boolean).join(' ') || undefined}
         data-field-frame=""
+        // Com a lista aberta, o foco fica no menu: a marca mantém a borda de campo ativo (styles/chatwoot.css).
+        data-open={open || undefined}
         data-slot="native-select"
         data-size={size}
         className={cn('h-(--control-h-md) w-full min-w-0 appearance-none rounded-control-md border border-input bg-background py-1 pr-8 pl-2.5 text-sm transition-colors outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:cursor-not-allowed aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:bg-muted dark:hover:bg-filter-hover dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40', leadingIcon && 'pl-9')}
@@ -186,17 +188,13 @@ function NativeSelect({ className, size = 'sm', ref, children, leadingIcon, onCr
   return (
     <div className={cn('group/native-select flex w-fit max-w-full flex-wrap items-center gap-x-2 gap-y-1', className)} data-slot="native-select-wrapper" data-size={size}>
       <div className="relative min-w-0 flex-1 has-[select:disabled]:opacity-50">{field}</div>
-      <IconButton
+      <BoxIconButton
         type="button"
         data-native-select-create=""
-        // O "+" do cadastro ao lado do campo: do tamanho do ícone, no azul primário, mais claro no hover (29/11/2026).
-        className={addIconButtonClass}
         label={creating ? 'Cadastrando…' : createLabel}
         disabled={props.disabled || creating}
         onClick={() => void create()}
-      >
-        <PlusIcon aria-hidden />
-      </IconButton>
+      />
       {createError && <p role="alert" id={`${id}-error`} className="m-0 basis-full text-sm text-destructive">{createError}</p>}
     </div>
   );

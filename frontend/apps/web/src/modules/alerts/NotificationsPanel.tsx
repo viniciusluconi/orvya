@@ -52,7 +52,7 @@ function ago(at: string, now: number = Date.now()) {
  * Item no padrão do Efí: à esquerda o título (14 px, semibold, numa linha), o vínculo e o texto (14 px; o texto em
  * Grafite, com as quebras preservadas e até duas linhas; o que não couber termina em reticências), a sugestão de
  * audiência e o link "Visualizar" com o ícone da categoria; à direita o botão de leitura e, embaixo, o tempo relativo.
- * Não lida em Bruma; todas com a divisória embaixo.
+ * Não lida em Bruma; cada uma num cartão com borda fina e o raio padrão das superfícies (`--radius`).
  */
 function PanelItem({ alert: a, onOpen, onToggleRead, onHearingSuggestion }: {
   alert: AlertRow;
@@ -63,7 +63,7 @@ function PanelItem({ alert: a, onOpen, onToggleRead, onHearingSuggestion }: {
   const unread = !a.readAt;
   const title = formatAlertText(a.title);
   return (
-    <li data-unread={unread || undefined} className="group/alert border-b border-border data-[unread]:bg-primary-soft">
+    <li data-unread={unread || undefined} className="group/alert rounded-lg border border-border data-[unread]:bg-primary-soft">
       <div className="flex gap-3 p-3">
         <div className="flex min-w-0 flex-1 flex-col">
           <button type="button" className="min-w-0 cursor-pointer bg-transparent p-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" onClick={onOpen}>
@@ -96,7 +96,7 @@ function PanelItem({ alert: a, onOpen, onToggleRead, onHearingSuggestion }: {
 /**
  * Painel do sino do cabeçalho no padrão do Efí, com a paleta do Orvya: fixo à direita, logo abaixo do cabeçalho, com
  * 448 px no desktop, colado ao cabeçalho e à direita, com 8 px de margem à esquerda e embaixo (no celular, nos dois
- * lados), cantos retos, borda fina e a sombra dos dropdowns (`--shadow-floating`). Dentro, 16 px de respiro (8 px
+ * lados), cantos no raio dos painéis suspensos (`--radius-floating`), borda fina e a sombra dos dropdowns (`--shadow-floating`). Dentro, 16 px de respiro (8 px
  * à direita, com a barra de rolagem estável), o título "Notificações" (20 px) com "Marcar todas como lidas | Ver todas"
  * à direita e a lista de todas as notificações, as não lidas em destaque; a página seguinte carrega quando a rolagem
  * chega ao fim da lista. Abre descendo 4 px em 150 ms e fecha deslizando 30 px para a direita, com esmaecimento. Fecha com
@@ -243,7 +243,7 @@ export function NotificationsPanel({ open, onClose, anchor, onHearingSuggestion 
         aria-modal="false"
         aria-labelledby={`${NOTIFICATIONS_PANEL_ID}-title`}
         tabIndex={-1}
-        className="pointer-events-auto flex h-full min-h-0 flex-col border border-border bg-popover py-4 pr-2 pl-4 text-popover-foreground shadow-(--shadow-floating)! outline-none"
+        className="pointer-events-auto flex h-full min-h-0 flex-col rounded-floating border border-border bg-popover py-4 pr-2 pl-4 text-popover-foreground shadow-(--shadow-floating)! outline-none"
       >
         <div className="mb-5 flex flex-none flex-wrap items-center gap-x-3 gap-y-1 pr-2">
           <h3 id={`${NOTIFICATIONS_PANEL_ID}-title`} className="m-0 min-w-0 flex-1 font-heading text-xl leading-7 text-foreground">Notificações</h3>
@@ -267,7 +267,7 @@ export function NotificationsPanel({ open, onClose, anchor, onHearingSuggestion 
           ) : !items.length ? (
             !list.isFetchNextPageError && !hasNextPage && <div className="py-10"><EmptyState compact illustration="notifications" title="Tudo em dia" /></div>
           ) : (
-            <ul className="m-0 flex list-none flex-col p-0">
+            <ul className="m-0 flex list-none flex-col gap-1 p-0">
               {items.map((a) => (
                 <PanelItem
                   key={a.id}

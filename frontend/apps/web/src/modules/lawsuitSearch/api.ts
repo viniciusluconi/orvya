@@ -1,3 +1,4 @@
+import { plural } from '@/lib/format';
 import { useRequestIntent } from '@/lib/useRequestIntent';
 import { useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -162,11 +163,11 @@ export function searchStatus(search: LawsuitSearch): { label: string; tone: Badg
 
 /** Resumo dos resultados para a coluna da lista. */
 export function searchResultSummary(search: LawsuitSearch) {
-  if (isLink(search)) return `${search.resultCount} vínculo(s)`;
-  if (search.autoImport) return `${search.importedCount ?? 0} adicionado(s) · ${search.resultCount} encontrado(s)`;
+  if (isLink(search)) return `${plural(search.resultCount, 'vínculo', 'vínculos')}`;
+  if (search.autoImport) return `${plural(search.importedCount ?? 0, 'adicionado', 'adicionados')} · ${plural(search.resultCount, 'encontrado', 'encontrados')}`;
   if (isSearchPending(search)) return '—';
   const imported = search.resultCount - (search.importableCount ?? search.resultCount);
-  return `${search.resultCount} processo(s)${imported > 0 ? ` · ${imported} importado(s)` : ''}`;
+  return `${plural(search.resultCount, 'processo', 'processos')}${imported > 0 ? ` · ${plural(imported, 'importado', 'importados')}` : ''}`;
 }
 
 export const useMonitorCredits = () =>
@@ -231,7 +232,7 @@ export function useCreateSearch(onError: (error: unknown, toastId?: ToastId) => 
     onSuccess: ({ result, origin }, body, id) => {
       intent.commit();
       onAccepted?.();
-      toast.success(`${result.items.length} busca(s) iniciada(s). Acompanhe no Monitor de buscas.`, { id });
+      toast.success(`${plural(result.items.length, 'busca iniciada', 'buscas iniciadas')}. Acompanhe no Monitor de buscas.`, { id });
       void qc.invalidateQueries({ queryKey: SEARCH_KEY });
       if (mounted.current && origin.key === here.current && origin.href === window.location.href) navigate(`/app/lawsuit-search/results?tab=${lawsuitSearchResultsTab(result.items[0]?.mode ?? body.mode)}`);
     },

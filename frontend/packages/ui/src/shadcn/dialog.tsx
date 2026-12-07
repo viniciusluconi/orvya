@@ -52,13 +52,16 @@ function DialogOverlay({
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
       className={cn(
-        "pointer-events-auto fixed inset-0 isolate z-50 bg-modal-overlay/60",
+        "pointer-events-auto fixed inset-0 isolate z-50 bg-modal-overlay/40",
         className
       )}
       {...props}
     />
   )
 }
+
+/** Entrada dos modais: só opacidade, curta; sem escala, para os menus abertos dentro deles medirem a posição certa. */
+const DIALOG_ENTER = "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150"
 
 const DIALOG_PANEL = "relative grid w-full gap-4 rounded-[8px] bg-popover p-4 text-sm text-popover-foreground ring-1 ring-border dark:ring-ink-neutral/10 outline-none"
 
@@ -106,6 +109,7 @@ function DialogContent({
           ? cn("pointer-events-auto fixed inset-0 z-50 flex flex-col items-center overflow-y-auto overscroll-contain p-4 outline-none sm:pt-6 sm:pb-14", className)
           : cn(
           "pointer-events-auto relative z-50 grid w-full max-w-[calc(100%-2rem)] gap-4 rounded-[8px] bg-popover p-4 text-sm text-popover-foreground ring-1 ring-border dark:ring-ink-neutral/10 outline-none sm:max-w-sm",
+          DIALOG_ENTER,
           className
         )}
         {...props}
@@ -123,7 +127,7 @@ function DialogContent({
         onInteractOutside={(event) => { if (!presentation.active) event.preventDefault(); else props.onInteractOutside?.(event) }}
       >
         {pageScroll
-          ? <div data-slot="dialog-panel" className={cn(DIALOG_PANEL, panelClassName)} style={props.style}>{panelChildren}</div>
+          ? <div data-slot="dialog-panel" className={cn(DIALOG_PANEL, DIALOG_ENTER, panelClassName)} style={props.style}>{panelChildren}</div>
           : panelChildren}
       </DialogPrimitive.Content>
     </DialogPortal>

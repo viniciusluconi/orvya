@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { formatMatterCourt, MATTER_STATUS_LABEL, MATTER_TYPE_LABEL } from '@orvya/shared';
 import { Icon, Badge, Card, EmptyState, PageHeader, Skeleton } from '@orvya/ui';
 import { api } from '@/lib/api';
-import { date } from '@/lib/format';
+import { date, plural } from '@/lib/format';
 import { useBackendSince } from '@/lib/lookups';
 
 interface PortalMatter {
@@ -75,7 +75,7 @@ export default function PortalMattersPage() {
                     {m.actionType ? ` · ${m.actionType}` : ''}
                     {formatMatterCourt(m) ? ` · ${formatMatterCourt(m)}` : ''}
                   </div>
-                  <div className="text-sm text-muted-foreground">{m.lastMovementAt ? `Último andamento em ${date(m.lastMovementAt)}` : 'Sem movimentações registradas'}{m.sharedMovements ? ` · ${m.sharedMovements} andamento(s) compartilhado(s)` : ''}</div>
+                  <div className="text-sm text-muted-foreground">{m.lastMovementAt ? `Último andamento em ${date(m.lastMovementAt)}` : 'Sem movimentações registradas'}{m.sharedMovements ? ` · ${plural(m.sharedMovements, 'andamento compartilhado', 'andamentos compartilhados')}` : ''}</div>
                 </div>
                 <div className="row">
                   <Badge tone={m.status === 'ACTIVE' ? 'success' : 'neutral'}>{MATTER_STATUS_LABEL[m.status]}</Badge>

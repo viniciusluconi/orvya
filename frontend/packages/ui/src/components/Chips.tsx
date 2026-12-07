@@ -307,8 +307,8 @@ export function Avatar({
 }
 
 /**
- * Pessoas de um registro nas listas (desde 25/11/2026): avatares de 24 px no cinza neutro 400 (token `neutral-400`)
- * com as iniciais brancas de 12 px em 600, sobrepostos 5 px, cada um com um anel branco de 1 px que o separa do
+ * Pessoas de um registro nas listas (desde 25/11/2026): avatares de 24 px no cinza claro (token `neutral-200`)
+ * com as iniciais de 12 px em 600 no cinza escuro (`neutral-700`), sobrepostos 5 px, cada um com um anel branco de 1 px que o separa do
  * anterior. Com uma pessoa só, a lista usa o mesmo grupo, para o avatar ter o mesmo visual.
  */
 export function AvatarStack({ children, className }: { children: ReactNode; className?: string }) {
@@ -318,7 +318,7 @@ export function AvatarStack({ children, className }: { children: ReactNode; clas
       className={cn(
         'flex shrink-0 items-center -space-x-[5px]',
         '**:data-[slot=avatar]:size-6 **:data-[slot=avatar]:ring-1 **:data-[slot=avatar]:ring-white',
-        '**:data-[slot=avatar-fallback]:bg-neutral-400 **:data-[slot=avatar-fallback]:text-xs **:data-[slot=avatar-fallback]:text-white',
+        '**:data-[slot=avatar-fallback]:bg-neutral-200 **:data-[slot=avatar-fallback]:text-xs **:data-[slot=avatar-fallback]:text-neutral-700',
         className,
       )}
     >

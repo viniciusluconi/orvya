@@ -77,8 +77,8 @@ function UpcomingActivities({
         (open > 0 || types.length > 0) && (
           <div className="flex flex-wrap items-center gap-1">
             {open > 0 && (
-              // Na altura do texto, como o + ao lado (16 px), sem os 38 px dos botões.
-              <Button variant="link" size="sm" className="h-auto" onClick={() => onNavigate('activities')}>
+              // Na altura do texto e com pouco respiro lateral, para caber com o "+" na linha do título.
+              <Button variant="link" size="sm" className="h-auto px-1" onClick={() => onNavigate('activities')}>
                 Ver todas ({open})
               </Button>
             )}
