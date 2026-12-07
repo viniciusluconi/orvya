@@ -25,8 +25,12 @@ it('o cabeçalho comum das Configurações não nomeia a página do workflow', a
   await expectTrail('/app/workflows/new', <><div data-breadcrumb-skip className="contents"><h1>Configurações</h1></div><h1>Novo workflow</h1></>, ['Área de trabalho', 'Configurações', 'Workflows', 'Novo workflow']);
 });
 
-it('Meu perfil › Agenda, sem repetir "Meu perfil"', async () => {
-  await expectTrail('/app/profile/calendar', <h1>Meu perfil</h1>, ['Área de trabalho', 'Meu perfil', 'Agenda']);
+it.each([
+  ['/app/contacts', 'Contatos'], ['/app/profile/calendar', 'Meu perfil'], ['/app/financial/bills', 'Financeiro'], ['/app/lawsuit-search/results', 'Monitor de buscas'],
+])('%s, aberta pelo menu ou por uma aba, fica sem trilha', (path, title) => {
+  render(<MemoryRouter initialEntries={[path]}><NavigationBreadcrumb /><div data-page-content><h1>{title}</h1></div></MemoryRouter>);
+  expect(screen.getByRole('heading', { name: title })).toBeTruthy();
+  expect(screen.queryByRole('navigation', { name: 'Navegação estrutural' })).toBeNull();
 });
 
 it('mesclar contatos usa o mesmo nome da página', async () => {

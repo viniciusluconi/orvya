@@ -154,5 +154,5 @@ it('avisa a conclusão da busca OAB com importação automática quando a import
   vi.mocked(api.get).mockImplementation(async (url) => url === '/lawsuit-monitors' ? { items: [states[Math.min(call++, 2)]], total: 1, nextCursor: null } as never : states[2] as never);
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } }); clients.push(qc);
   render(<QueryClientProvider client={qc}><MemoryRouter initialEntries={['/app/lawsuit-search/results?tab=batch']}><FeedbackProvider><ResultsPage /></FeedbackProvider></MemoryRouter></QueryClientProvider>);
-  expect(await screen.findByText(/concluída: 2 processo\(s\) encontrado\(s\)/, undefined, { timeout: 9000 })).toBeTruthy();
+  expect(await screen.findByText(/concluída: 2 processos encontrados/, undefined, { timeout: 9000 })).toBeTruthy();
 }, 12000);

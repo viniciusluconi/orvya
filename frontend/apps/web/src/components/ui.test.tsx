@@ -403,7 +403,7 @@ describe('tabelas e abas', () => {
     expect(selectAll).toHaveBeenCalledOnce();
     expect(change).not.toHaveBeenCalled();
     rerender(<Table selectable rows={[{ id: 'a' }]} rowKey={row => row.id} selected={['a', 'fora-da-pagina']} onSelectedChange={change} selectionTotal={150} onSelectAllResults={selectAll} columns={[]} />);
-    expect(screen.getByText('2 selecionado(s)')).toBeTruthy();
+    expect(screen.getByText('2 selecionados')).toBeTruthy();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar a' }));
     expect(change).toHaveBeenCalledWith(['fora-da-pagina']);
     fireEvent.click(screen.getByRole('button', { name: 'Limpar seleção' }));
@@ -490,12 +490,12 @@ describe('integridade da data digitada', () => {
   });
 });
 
-it('agrupa mais de um responsável em avatares de 24 px, cinza, com iniciais brancas, sobrepostos e com anel branco', () => {
+it('agrupa mais de um responsável em avatares de 24 px, cinza claro, com iniciais escuras, sobrepostos e com anel branco', () => {
   render(<AvatarStack><Avatar name="João Pereira" /><Avatar name="Paula Almeida" /></AvatarStack>);
   const stack = document.querySelector('[data-slot="avatar-stack"]')!;
   expect(stack.querySelectorAll('[data-slot="avatar"]')).toHaveLength(2);
   expect(stack.textContent).toBe('JPPA');
-  for (const name of ['-space-x-[5px]', '**:data-[slot=avatar]:size-6', '**:data-[slot=avatar]:ring-1', '**:data-[slot=avatar]:ring-white', '**:data-[slot=avatar-fallback]:bg-neutral-400', '**:data-[slot=avatar-fallback]:text-white']) {
+  for (const name of ['-space-x-[5px]', '**:data-[slot=avatar]:size-6', '**:data-[slot=avatar]:ring-1', '**:data-[slot=avatar]:ring-white', '**:data-[slot=avatar-fallback]:bg-neutral-200', '**:data-[slot=avatar-fallback]:text-neutral-700']) {
     expect(stack.className).toContain(name);
   }
 });

@@ -189,14 +189,14 @@ describe('listagens do painel: seleção para ações em lote', () => {
     expect(screen.getByText('Costa Advogados').closest('tr')!.className).toContain('opacity-60');
     fireEvent.click(all);
     expect(all.getAttribute('aria-checked')).toBe('true');
-    expect(within(screen.getByRole('region', { name: 'Ações em lote' })).getByText('2 selecionado(s)')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Ações em lote' })).getByText('2 selecionados')).toBeTruthy();
     expect(screen.getByRole('checkbox', { name: 'Selecionar Costa Advogados' }).getAttribute('aria-checked')).toBe('false');
     expect(screen.getByText('Alves Advocacia').closest('tr')!.getAttribute('data-state')).toBe('selected');
     fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar Barros & Lima' }));
     expect(all.getAttribute('aria-checked')).toBe('mixed');
-    expect(screen.getByText('1 selecionado(s)')).toBeTruthy();
+    expect(screen.getByText('1 selecionado')).toBeTruthy();
     fireEvent.click(all);
-    expect(screen.getByText('2 selecionado(s)')).toBeTruthy();
+    expect(screen.getByText('2 selecionados')).toBeTruthy();
     fireEvent.click(all);
     expect(all.getAttribute('aria-checked')).toBe('false');
     expect(screen.queryByRole('region', { name: 'Ações em lote' })).toBeNull();

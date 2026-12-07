@@ -125,7 +125,7 @@ describe('página de notificações', () => {
     renderPage();
     const item = (await screen.findByText('Nova publicação')).closest('li')!;
     fireEvent.click(within(item).getByRole('checkbox', { name: 'Selecionar Nova publicação' }));
-    expect(await screen.findByText('1 selecionado(s)')).toBeTruthy();
+    expect(await screen.findByText('1 selecionado')).toBeTruthy();
     expect(item.hasAttribute('data-selected')).toBe(true);
   });
 

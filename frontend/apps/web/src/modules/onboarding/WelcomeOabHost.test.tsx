@@ -69,7 +69,7 @@ it('valida OAB e UF, inicia a busca padrão e libera a interface com progresso',
   fireEvent.change(screen.getByLabelText(/Estado \(UF\)/), { target: { value: 'SP' } });
   fireEvent.click(screen.getByRole('button', { name: 'Buscar meus processos' }));
   await waitFor(() => expect(post).toHaveBeenCalledWith('/lawsuit-monitors/welcome-oab', { oabNumber: '123456A', oabUf: 'SP' }));
-  await screen.findByText('1 adicionado(s) · 2 encontrado(s)');
+  await screen.findByText('1 adicionado · 2 encontrados');
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(screen.queryByText(/vagas de monitoramento/)).toBeNull();
   expect(screen.getByRole('link', { name: 'Ver resultados' }).getAttribute('href')).toContain('search=search');
@@ -78,7 +78,7 @@ it('conta os processos monitorados e avisa quando as vagas do plano acabam', asy
   auth.pending = false;
   vi.mocked(api.get).mockResolvedValue({ search: { id: 'search', status: 'RUNNING', pending: true, found: 5, imported: 3, monitored: 2, monitoringFull: true, failed: 0 } });
   open();
-  await screen.findByText('3 adicionado(s) · 5 encontrado(s) · 2 monitorado(s)');
+  await screen.findByText('3 adicionados · 5 encontrados · 2 monitorados');
   expect(screen.getByText('Não há mais vagas de monitoramento no plano. Os demais processos ficam sem monitoramento.')).toBeTruthy();
 });
 it('não abre o modal depois que a etapa já foi concluída', async () => {

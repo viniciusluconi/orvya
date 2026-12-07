@@ -280,7 +280,7 @@ describe('ODSign › Envelopes', () => {
     fireEvent.click(within(table).getByRole('checkbox', { name: 'Selecionar Assine: Contrato A.pdf' }));
     fireEvent.click(within(table).getByRole('checkbox', { name: 'Selecionar Assine: Contrato B.pdf' }));
     const bar = await screen.findByRole('region', { name: 'Ações em lote' });
-    expect(within(bar).getByText('2 selecionado(s)')).toBeTruthy();
+    expect(within(bar).getByText('2 selecionados')).toBeTruthy();
     fireEvent.click(within(bar).getByRole('button', { name: 'Ações' }));
     const item = async (name: string) => screen.findByRole('menuitem', { name });
     expect((await item('Reenviar convites')).getAttribute('aria-disabled')).not.toBe('true');
