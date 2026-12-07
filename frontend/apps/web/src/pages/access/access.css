@@ -27,8 +27,9 @@
     linear-gradient(to bottom, var(--background) 1px, transparent 1px),
     linear-gradient(to left, color-mix(in oklab, var(--primary) 50%, transparent), color-mix(in oklab, var(--primary) 8%, transparent));
   background-size: 7px 7px, 7px 7px, 100% 100%;
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgb(0 0 0 / 55%) 45%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 0%, rgb(0 0 0 / 55%) 45%, transparent 100%);
+  /* Na máscara só a opacidade conta, não a cor. */
+  -webkit-mask-image: linear-gradient(to bottom, var(--foreground) 0%, color-mix(in oklab, var(--foreground) 55%, transparent) 45%, transparent 100%);
+  mask-image: linear-gradient(to bottom, var(--foreground) 0%, color-mix(in oklab, var(--foreground) 55%, transparent) 45%, transparent 100%);
 }
 
 .access-main {

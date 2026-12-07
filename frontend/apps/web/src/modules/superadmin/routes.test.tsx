@@ -33,6 +33,7 @@ vi.mock('./searchApi/Layout', async () => {
   const { Outlet: Children } = await import('react-router-dom');
   return { default: () => createElement(Fragment, null, 'Consultas judiciais › ', createElement(Children)) };
 });
+vi.mock('./searchApi/BoardPage', () => ({ default: () => 'Página: Visão geral das consultas' }));
 vi.mock('./searchApi/OverviewPage', () => ({ default: () => 'Página: Tribunais' }));
 vi.mock('./searchApi/CourtPage', () => ({ default: () => 'Página: Tribunal' }));
 vi.mock('./searchApi/SourcePage', () => ({ default: () => 'Página: Fonte' }));
@@ -94,7 +95,8 @@ describe('rotas do Super Admin', () => {
     ['/superadmin/feature-flags', '/superadmin/plans?tab=functions', 'Página: Planos'],
     ['/superadmin/features?q=chave', '/superadmin/plans?tab=functions&q=chave', 'Página: Planos'],
     ['/superadmin/notices', '/superadmin/settings?tab=communication', 'Página: Configurações'],
-    ['/superadmin/api-buscas', '/superadmin/integrations/courts', 'Página: Tribunais'],
+    ['/superadmin/api-buscas', '/superadmin/integrations/courts', 'Página: Visão geral das consultas'],
+    ['/superadmin/integrations/courts/tribunais', '/superadmin/integrations/courts/estaduais', 'Página: Tribunais'],
     ['/superadmin/api-buscas/djen', '/superadmin/integrations/courts/djen', 'Página: Fonte'],
     ['/superadmin/api-buscas/tribunais/tjsp', '/superadmin/integrations/courts/tribunais/tjsp', 'Página: Tribunal'],
     ['/superadmin/system', '/superadmin', 'Página: Painel'],

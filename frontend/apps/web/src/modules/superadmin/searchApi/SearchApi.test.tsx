@@ -111,9 +111,11 @@ it('filtra tribunais sem confundir conector desativado com conexão funcionando'
         court: 'TJSP',
         slug: 'tjsp',
         label: 'TJSP',
+        acronym: 'TJSP',
         systemLabel: 'e-SAJ',
         status: 'DISABLED',
         message: 'Desativado',
+        total: 0,
         success: 0,
         notFound: 0,
         errors: 0,
@@ -122,12 +124,14 @@ it('filtra tribunais sem confundir conector desativado com conexão funcionando'
         lastQueryAt: null,
       },
       {
-        court: 'TRT2',
-        slug: 'trt2',
-        label: 'TRT2',
+        court: 'TJRJ',
+        slug: 'tjrj',
+        label: 'TJRJ',
+        acronym: 'TJRJ',
         systemLabel: 'PJe',
         status: 'DISABLED',
         message: 'Desativado',
+        total: 0,
         success: 0,
         notFound: 0,
         errors: 0,
@@ -140,10 +144,10 @@ it('filtra tribunais sem confundir conector desativado com conexão funcionando'
   open(<OverviewPage />, '/superadmin/integrations/courts');
   await screen.findByRole('link', { name: 'TJSP' });
   expect(api.get).toHaveBeenCalledWith('/superadmin/api-buscas', { period: '7d' }, expect.anything());
-  expect(screen.getByRole('link', { name: 'TRT2' }).getAttribute('href')).toBe('/superadmin/integrations/courts/tribunais/trt2');
-  fireEvent.change(screen.getByLabelText('Buscar tribunal'), { target: { value: 'TRT' } });
+  expect(screen.getByRole('link', { name: 'TJRJ' }).getAttribute('href')).toBe('/superadmin/integrations/courts/tribunais/tjrj');
+  fireEvent.change(screen.getByLabelText('Buscar tribunal'), { target: { value: 'TJRJ' } });
   expect(screen.queryByRole('link', { name: 'TJSP' })).toBeNull();
-  expect(screen.getByRole('link', { name: 'TRT2' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'TJRJ' })).toBeTruthy();
 });
 it('exibe apenas a identidade mascarada da lista consolidada', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({

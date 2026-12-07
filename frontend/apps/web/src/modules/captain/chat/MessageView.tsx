@@ -79,6 +79,7 @@ function segments(parts: ChatPart[]): Segment[] {
       if (part.text.trim()) out.push({ kind: 'text', text: part.text });
       continue;
     }
+    if (part.type !== 'tool') continue;
     const last = out.at(-1);
     if (last?.kind === 'tools') last.tools.push(part);
     else out.push({ kind: 'tools', tools: [part] });

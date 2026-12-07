@@ -16,7 +16,7 @@ function List() {
 }
 
 function open(isPrimary = false) {
-  vi.spyOn(api, 'get').mockResolvedValue({ user: { id: 'target', name: 'Ana', email: 'ana@example.test', platformRole: 'NONE', isPrimary, isActive: true, createdAt: '2026-11-03T12:00:00Z' }, memberships: [], sessions: [] });
+  vi.spyOn(api, 'get').mockResolvedValue({ user: { id: 'target', name: 'Ana', email: 'ana@example.test', platformRole: 'NONE', isPrimary, isActive: true, lockedUntil: null, lastLoginAt: null, failedLoginCount: 0, createdAt: '2026-11-03T12:00:00Z' }, memberships: [], sessions: [] });
   const remove = vi.spyOn(api, 'del').mockResolvedValue(undefined);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } }); clients.push(client);
   render(<MemoryRouter initialEntries={['/superadmin/accounts/users/target']}><QueryClientProvider client={client}><FeedbackProvider><Routes>

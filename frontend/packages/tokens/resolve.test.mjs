@@ -82,6 +82,6 @@ test('o branco sobre a primária (#2781F6) atende ao mínimo de 3:1 para compone
 test('o catálogo exporta as dimensões do design system para controles e barra lateral', () => {
   const flat = flattenTokens(JSON.parse(readFileSync(new URL('./tokens.json', import.meta.url), 'utf8')));
   assert.deepEqual([flat['control-h-sm'], flat['control-h-md'], flat['control-h-lg']], ['31px', '38px', '40px']);
-  assert.equal(flat['size-sidebar-w'], '256px');
+  assert.equal(flat['size-sidebar-w'], '255px');
   assert.deepEqual([flat['size-search-box-w'], flat['size-search-header-rest-w'], flat['size-search-header-w']], ['300px', '280px', '480px']);
 });

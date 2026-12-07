@@ -17,7 +17,7 @@ vi.mock('./config', () => {
   const config = {
     enabled: true,
     sessionLanes: 1,
-    account: { method: 'PASSWORD', fingerprint: 'conta', cpf: '00000000000', password: 'x', totpSecret: null },
+    accounts: [{ method: 'PASSWORD', fingerprint: 'conta', cpf: '00000000000', password: 'x', totpSecret: null }],
   };
   return { getJusbrConfig: async () => config, requireJusbrAccount: async () => config };
 });
@@ -98,7 +98,7 @@ describe('login depois de recusa repetida', () => {
     await refusedTwice();
     expect(session().refreshToken).toBeNull();
     expect(session().forcedLoginAt).toBe(START);
-    expect(log).toHaveBeenCalledWith('jusbr/session:forced-login');
+    expect(log).toHaveBeenCalledWith('jusbr/session:forced-login', undefined, { connection: 1 });
 
     const renewedBefore = calls.refresh;
     vi.setSystemTime(START + JUSBR_TIMING.forbiddenRetryMs);

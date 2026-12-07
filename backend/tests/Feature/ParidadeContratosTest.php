@@ -32,6 +32,12 @@ class ParidadeContratosTest extends TestCase
     /** Campos retirados da API, que o zod original ainda devolvia: o vínculo entre atividades (a mesma migration). */
     private const REMOVED_FIELDS = ['parentActivityId'];
 
+    /**
+     * Campos retirados de schemas estritos, que recusam chave desconhecida: saem também da entrada do caso, para o
+     * restante continuar comparado. `apiKey` saiu das fontes da API de busca em 04/12/2026.
+     */
+    private const REMOVED_STRICT_FIELDS = ['searchApiSourceUpdateSchema' => ['apiKey']];
+
     public function test_schemas_php_respondem_como_o_zod_original(): void
     {
         // A fixture é decodificada como a API decodifica o corpo: `{}` e `[]` distintos (REV-016).
@@ -91,9 +97,14 @@ class ParidadeContratosTest extends TestCase
         if (! is_array($expected)) {
             return $case;
         }
-        $removed = static fn (mixed $path) => in_array(explode('.', (string) $path)[0], self::REMOVED_FIELDS, true);
+        $strict = self::REMOVED_STRICT_FIELDS[$case['ts']] ?? [];
+        $fields = [...self::REMOVED_FIELDS, ...$strict];
+        if (is_array($case['input'] ?? null)) {
+            $case['input'] = array_diff_key($case['input'], array_flip($strict));
+        }
+        $removed = static fn (mixed $path) => in_array(explode('.', (string) $path)[0], $fields, true);
         if (($expected['success'] ?? null) === true && is_array($expected['data'] ?? null)) {
-            foreach (self::REMOVED_FIELDS as $field) {
+            foreach ($fields as $field) {
                 unset($expected['data'][$field]);
             }
         } elseif (($expected['success'] ?? null) === false && is_array($expected['issues'] ?? null)) {

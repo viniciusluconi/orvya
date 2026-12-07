@@ -76,7 +76,7 @@ export function WidgetApp({ websiteToken, initialToken }: { websiteToken: string
   const reload = useCallback(async () => {
     if (!api.token) return;
     try {
-      applyConversation((await api.poll(0)).conversation);
+      applyConversation((await api.poll('0')).conversation);
     } catch { /* a próxima consulta tenta de novo */ }
   }, [api, applyConversation]);
 

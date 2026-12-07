@@ -12,9 +12,9 @@ export function NavigationCoordinator() {
     if (['/superadmin/settings', '/app/lawsuit-search/new'].includes(currentLocation.pathname) && nextLocation.pathname === currentLocation.pathname && nextLocation.hash === currentLocation.hash) {
       const current = new URLSearchParams(currentLocation.search);
       const next = new URLSearchParams(nextLocation.search);
-      const preserved = currentLocation.pathname === '/superadmin/settings' ? 'tab' : 'mode';
-      current.delete(preserved);
-      next.delete(preserved);
+      // Nas Configurações, o bloco aberto (`secao`) também só esconde os outros, e sai do endereço ao trocar de aba.
+      const preserved = currentLocation.pathname === '/superadmin/settings' ? ['tab', 'secao'] : ['mode'];
+      for (const key of preserved) { current.delete(key); next.delete(key); }
       if (current.toString() === next.toString()) return false;
     }
     return draftRegistry.snapshot();

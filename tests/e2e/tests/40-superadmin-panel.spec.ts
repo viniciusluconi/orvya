@@ -7,8 +7,8 @@ import { as, deleteTenant, pageTab, pickSection, PW, U, uid } from './30-helpers
 test.describe.configure({ mode: 'serial' });
 
 // O Atendimento entra com `features.support` do servidor (versão com o módulo de suporte pelo WhatsApp).
-// Desde 01/12/2026 a Equipe Superadmin é uma aba de Configurações e Atividades é um ícone no cabeçalho (`headerOnly`).
-const MENU = ['Painel', 'Contas e usuários', 'Aquisição', 'Atendimento', 'E-mail', 'Planos', 'Cobranças', 'Integrações', 'Repositório', 'Configurações'];
+// Desde 01/12/2026 a Equipe Superadmin é uma aba de Configurações; desde 03/12/2026 Atividades fica no menu lateral.
+const MENU = ['Painel', 'Contas e usuários', 'Aquisição', 'Atendimento', 'Amicus', 'E-mail', 'Planos', 'Cobranças', 'Integrações', 'Repositório', 'Atividades', 'Configurações'];
 
 let sa: Awaited<ReturnType<typeof as>>;
 let T: { id: string; name: string };
@@ -17,6 +17,9 @@ const errors: string[] = [];
 
 /** Abas das páginas: as `Tabs` do design system, numa lista de abas com o nome da página. */
 const tab = (page: Page, section: string, name: RegExp | string) => pageTab(page, section, name);
+
+/** Menu lateral (a partir de 1024 px): marca, busca, destinos e conta. Não há barra superior nessa largura. */
+const sideMenu = (page: Page) => page.getByRole('complementary', { name: 'Menu do Super Admin' });
 
 function watch(page: Page) {
   page.on('pageerror', (e) => errors.push(`${page.url()}: ${e.message}`));
@@ -42,20 +45,29 @@ test.afterAll(async () => {
   await sa?.ctx.close();
 });
 
-test('menu lateral com as áreas, cabeçalho e painel sem itens removidos', async () => {
+test('menu lateral com as áreas, busca, conta e painel sem itens removidos', async () => {
   const page = sa.page;
   await page.goto('/superadmin');
   await expect(page.getByRole('heading', { level: 1, name: 'Painel' })).toBeVisible();
-  const nav = page.getByRole('navigation', { name: 'Menu do Super Admin' });
+  const nav = sideMenu(page);
   for (const item of MENU) await expect(nav.getByRole('link', { name: item, exact: true })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Equipe Superadmin', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('banner').getByRole('link', { name: 'Atividades', exact: true })).toBeVisible();
-  // Botão da pessoa no cabeçalho (o mesmo do aplicativo): nome acessível vindo do conteúdo, sem aria-label (WCAG 2.5.3).
-  // Desde 26/11/2026 o botão mostra o nome, sem a foto: localizado pela marca do próprio componente (ShellProfileButton).
-  const profile = page.getByRole('banner').locator('button[data-profile-button][aria-haspopup="menu"]');
-  await expect(profile).toBeVisible();
-  await expect(profile).not.toHaveAttribute('aria-label', /./);
-  await expect(profile).toHaveAccessibleName(/\S/);
+  // Conta no rodapé do menu: o nome acessível é o nome visível da pessoa (WCAG 2.5.3).
+  const account = nav.locator('button[aria-haspopup="menu"]');
+  await expect(account).toBeVisible();
+  const { user } = await sa.api.json('/auth/me');
+  await expect(account).toHaveAccessibleName(user.name);
+  await expect(account).toContainText(user.name);
+  await account.click();
+  await expect(page.getByRole('menuitem', { name: 'Sair' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  // A busca do menu abre a barra de comandos, que leva às páginas.
+  await nav.getByRole('button', { name: /^Buscar…/ }).click();
+  const command = page.getByRole('dialog', { name: 'Barra de comandos' });
+  await command.getByRole('combobox', { name: 'Buscar ou ir para' }).fill('cupons');
+  await expect(command.getByRole('option', { name: /^Planos/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(command).toHaveCount(0);
   for (const removed of ['Servidores', 'Docker', 'Terminal', 'Banco de dados', 'Recursos em teste', 'WhatsApp', 'Assinatura digital', 'Revisões por IA']) {
     await expect(page.getByRole('link', { name: removed, exact: true })).toHaveCount(0);
   }
@@ -184,8 +196,10 @@ test('equipe, atividades e configurações', async () => {
   // A equipe é a aba Equipe Superadmin de Configurações; o endereço antigo leva até ela.
   await page.goto('/superadmin/team');
   await expect(page).toHaveURL(/\/superadmin\/settings\?tab=team/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Configurações' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Equipe Superadmin' })).toHaveAttribute('aria-selected', 'true');
+  // Na largura do computador, as abas das Configurações tomam o menu lateral e o título é o da aba aberta.
+  await expect(page.getByRole('heading', { level: 1, name: 'Equipe Superadmin' })).toBeVisible();
+  const settings = sideMenu(page).getByRole('navigation', { name: 'Configurações' });
+  await expect(settings.getByRole('link', { name: 'Equipe Superadmin' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByText(U.sa)).toBeVisible();
   await page.goto('/superadmin/activity?period=365d');
   await expect(page.getByRole('heading', { level: 1, name: 'Atividades' })).toBeVisible();
@@ -205,7 +219,10 @@ test('equipe, atividades e configurações', async () => {
     await expect(pager).toHaveCount(0);
   }
   await page.goto('/superadmin/settings?tab=communication');
-  await expect(page.getByRole('heading', { level: 1, name: 'Configurações' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Comunicação' })).toBeVisible();
+  await settings.getByRole('link', { name: 'Voltar' }).click();
+  await expect(page).toHaveURL(/\/superadmin$/);
+  await expect(sideMenu(page).getByRole('link', { name: 'Contas e usuários', exact: true })).toBeVisible();
 });
 
 test('telas antigas redirecionam e recursos removidos não existem', async () => {

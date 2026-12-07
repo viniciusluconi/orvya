@@ -2,7 +2,7 @@
  * Componentes no desenho do Chatwoot (components-next de /opt/chatwoot), em todo o app — escritórios, Super Admin, portal
  * e telas públicas (pedido do responsável em 04/12/2026). Só o estilo — cantos, bordas, fundos, cores e estados de
  * botões, campos, filtros, menus, listas e tabelas; o comportamento e as telas não mudam, e a paleta segue a do Orvya
- * (o azul da marca já é o mesmo #2781F6 do Chatwoot). Importado no main.tsx depois do global.css, para vencer as regras
+ * (o azul da marca já é o mesmo do Chatwoot). Importado no main.tsx depois do global.css, para vencer as regras
  * de mesma especificidade de lá; fora de camada, vence também as utilidades do Tailwind.
  *
  * Correspondência com o Chatwoot:
@@ -201,7 +201,7 @@
 :is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab:is([aria-selected='true'], [aria-current='page']) {
   background: var(--card);
   color: var(--primary);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 6%), inset 0 0 0 1px var(--cw-weak);
+  box-shadow: var(--identity-shadow-tab), inset 0 0 0 1px var(--cw-weak);
 }
 :is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab:focus-visible { outline-offset: -2px; }
 @media (prefers-reduced-motion: reduce) {

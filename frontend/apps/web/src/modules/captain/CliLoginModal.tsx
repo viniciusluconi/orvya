@@ -123,7 +123,7 @@ export function CliLoginModal<T>({ provider, base, onClose, onConnected }: {
   const ended = !!failure || (login && ['error', 'expired', 'cancelled'].includes(login.status));
   const waiting = login?.status === 'waiting' || login?.status === 'completing';
   return (
-    <Modal open onClose={onClose} size="sm" title={`Conectar com o ${name}`} description={`Entre na sua conta do ${name}. O login roda num ambiente isolado do Orvya, só para este escritório, e é apagado ao terminar.`}>
+    <Modal open onClose={onClose} size="narrow" title={`Conectar com o ${name}`} description={`Entre na sua conta do ${name}. O login roda num ambiente isolado do Orvya, só para este escritório, e é apagado ao terminar.`}>
       <FormStack>
         {ended ? (
           <>

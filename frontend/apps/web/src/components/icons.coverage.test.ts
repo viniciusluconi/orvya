@@ -54,6 +54,26 @@ const values = (node: ts.Expression, scope: Map<string, ts.Expression>, seen = n
   return [];
 };
 
+/**
+ * Nomes de ícone de uma constante tipada com IconName. Em objetos e tuplas mistos (ex.: `{ to: string; icon: IconName }`
+ * ou `[IconName, string]`), só entram as posições tipadas como ícone, não os endereços e as classes ao lado.
+ */
+const typedNames = (type: ts.TypeNode, node: ts.Expression, scope: Map<string, ts.Expression>): string[] => {
+  if (!/\bIconName\b/.test(type.getText())) return [];
+  if (ts.isParenthesizedTypeNode(type) || ts.isTypeOperatorNode(type)) return typedNames(type.type, node, scope);
+  if (ts.isArrayTypeNode(type) && ts.isArrayLiteralExpression(node)) return node.elements.flatMap((element) => typedNames(type.elementType, element, scope));
+  if (ts.isTupleTypeNode(type) && ts.isArrayLiteralExpression(node)) return node.elements.flatMap((element, index) => (type.elements[index] ? typedNames(type.elements[index], element, scope) : []));
+  if (ts.isObjectLiteralExpression(node)) {
+    const properties = node.properties.filter(ts.isPropertyAssignment);
+    if (ts.isTypeLiteralNode(type)) return properties.flatMap((property) => {
+      const member = type.members.filter(ts.isPropertySignature).find((item) => item.name.getText() === property.name.getText());
+      return member?.type ? typedNames(member.type, property.initializer, scope) : [];
+    });
+    if (ts.isTypeReferenceNode(type) && type.typeName.getText() === 'Record' && type.typeArguments?.[1]) return properties.flatMap((property) => typedNames(type.typeArguments![1], property.initializer, scope));
+  }
+  return values(node, scope);
+};
+
 // Atalhos de @orvya/ui/icons (ChevronDown, CircleCheckIcon…) e o ícone de cada um.
 const ADAPTERS = new Map(Object.entries(sources).filter(([file]) => file.endsWith('/packages/ui/src/icons.tsx'))
   .flatMap(([, text]) => [...text.matchAll(/^export const (\w+) = icon\('([a-z0-9-]+)'\);$/gm)].map((match) => [match[1], match[2]] as const)));
@@ -87,7 +107,7 @@ function collect() {
       if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
         declarations.set(node.name.text, node.initializer);
         // Listas e mapas tipados com IconName contam como nomes usados.
-        if (node.type && /\bIconName\b/.test(node.type.getText())) values(node.initializer, declarations).forEach((name) => add(name, where(node)));
+        if (node.type) typedNames(node.type, node.initializer, declarations).forEach((name) => add(name, where(node)));
       }
       if (ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) {
         const tag = node.tagName.getText();
