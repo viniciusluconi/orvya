@@ -5,7 +5,7 @@ import { Banner, Button, Dropdown, EmptyState, Icon, IconButton, SearchBox, Skel
 import { cn } from '@orvya/ui/lib/utils';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { useMe, usePerms } from '@/lib/auth';
-import { AmicusAnimated, CaptainMark } from '@/widget/icons';
+import { AmicusAnimated, CaptainMark } from '@/modules/captain/icons';
 import { useCaptainFeature, useCaptainStatus } from '../api';
 import type { CaptainChatPrefill } from '../CaptainChatButton';
 import { CHAT_KEYS, MENTION_META, streamChat, useChat, useChatConfig, useChats, type ChatMessage, type ChatSkill, type ChatSummary, type MentionType, type SendBody } from './api';

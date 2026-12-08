@@ -39,15 +39,6 @@ describe.each(CONFIGS)('logs do nginx em %s', (name) => {
     if (path.startsWith('/api/')) expect(location?.body).toContain('set $php app:9000;');
   });
 
-  // A verificação do webhook do WhatsApp leva o token na query (hub.verify_token): o access_log grava só o caminho,
-  // mas o error_log gravaria a linha da requisição inteira.
-  it('não grava a verificação do webhook do WhatsApp no error_log', () => {
-    const location = silent.find(({ re }) => re.test('/api/v1/webhooks/whatsapp'));
-    expect(location).toBeDefined();
-    expect(location?.body).toContain('set $php app:9000;');
-    expect(format(config)).not.toMatch(/\$(args|query_string|request_uri)\b/);
-  });
-
   // A volta do "Conectar com ODSign" leva o código de autorização e o state na query: fora do error_log, e o access_log
   // grava só o caminho.
   it('não grava a volta do ODSign (code e state) no error_log', () => {

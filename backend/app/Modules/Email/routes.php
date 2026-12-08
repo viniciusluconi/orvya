@@ -19,14 +19,6 @@ Route::prefix('superadmin/email')->group(function () {
     Route::post('api/webhook', [A::class, 'webhook']);
     Route::post('api/test', [A::class, 'test']);
     Route::post('inbox/sync', [A::class, 'syncInbox']);
-    Route::get('inbound', [A::class, 'inbound']);
-    Route::get('mailbox', [A::class, 'mailbox']);
-    Route::post('mailbox/actions', [A::class, 'mailboxAction']);
-    Route::post('mailbox/send', [A::class, 'send']);
-    Route::get('library', [A::class, 'library']);
-    Route::put('library', [A::class, 'saveLibrary']);
-    Route::get('mailbox/{uid}', [A::class, 'mailboxMessage']);
-    Route::get('mailbox/{uid}/attachments/{attachmentId}', [A::class, 'mailboxAttachment']);
     Route::get('suppressions', [A::class, 'suppressions']);
     Route::post('suppressions', [A::class, 'block']);
     Route::delete('suppressions/{id}', [A::class, 'release']);

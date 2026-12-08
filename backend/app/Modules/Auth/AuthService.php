@@ -37,9 +37,6 @@ use App\Modules\Marketing\AttributionService;
 use App\Modules\Marketing\MarketingEvents;
 use App\Modules\Plans\CommercialOffer;
 use App\Modules\Subscription\BillingUtil;
-use App\Modules\Support\Inbox\SupportInboxesService;
-use App\Modules\Support\Outreach\OutreachService;
-use App\Modules\Support\Outreach\OutreachSettings;
 use App\Modules\Tenants\PlanLimitsService;
 use App\Modules\Tenants\TenantProvisioningService;
 use App\Modules\Tenants\TenantsService;
@@ -407,16 +404,10 @@ class AuthService
         // Atendimento do suporte do Orvya (Super Admin › Atendimento): a SPA só mostra o menu quando a chave vem `true`,
         // então uma API anterior ao módulo não exibe o item.
         if ($user->platformRole !== 'NONE') {
-            $features['support'] = true;
             // Git pelo painel (Super Admin › Repositório): só onde as rotas existem (desenvolvimento).
             if (config('orvya.git_panel_enabled')) {
                 $features['gitPanel'] = true;
             }
-        }
-        // Mensagens automáticas pelo WhatsApp do Orvya: o app mostra o aceite (perfil e aviso do primeiro acesso) só com
-        // elas ligadas e o canal pronto; uma API anterior não envia a chave e nada aparece.
-        if ($user->platformRole === 'NONE' && ($session?->kind ?? 'APP') === 'APP' && app(OutreachSettings::class)->active()) {
-            $features['whatsappNotices'] = true;
         }
         $isPrimary = $install?->firstSuperAdminId === $user->id;
         $preferences = $user->preferences ? PreferenceView::forContext($user->preferences, ! $restricted) : null;
@@ -446,9 +437,9 @@ class AuthService
             'preferences' => $preferences,
             // A versão em execução, e não a gravada no banco: publicações feitas fora do Super Admin não atualizam o registro.
             'appVersion' => config('orvya.app_version'),
-            // Chat do suporte (caixa de website do Atendimento): no app dos escritórios e no Super Admin (desde 04/12/2026),
+            // Chat do suporte (Chatwoot): no app dos escritórios e no Super Admin (desde 04/12/2026),
             // na própria sessão — nunca no portal do cliente nem em impersonação.
-            'supportChat' => ($session?->kind ?? 'APP') === 'APP' && ! $c->impersonatedBy ? app(SupportInboxesService::class)->appChat($user->id) : null,
+            'supportChat' => ($session?->kind ?? 'APP') === 'APP' && ! $c->impersonatedBy ? SupportChat::for($user->id) : null,
         ];
     }
 
@@ -775,7 +766,7 @@ class AuthService
 
     /**
      * Celular da conta em Meu perfil, sem confirmação por SMS (removida em 11/2026). Trocar o número apaga a confirmação
-     * antiga, que não vale para o número novo; os avisos pelo WhatsApp e o atendimento passam a usar o número novo.
+     * antiga, que não vale para o número novo.
      *
      * @return array{phone: string}
      */
@@ -1084,8 +1075,6 @@ class AuthService
         $this->applyToCtx($result);
         if (empty($result['repeated'])) {
             $this->audit->log(['action' => 'tenant.signup', 'entity' => 'Tenant', 'entityId' => $result['tenantId'], 'after' => ['emailVerified' => true] + ($result['google'] ? ['provider' => 'GOOGLE'] : [])]);
-            // O texto legal do cadastro traz o aceite dos avisos da conta pelo WhatsApp (com as boas-vindas).
-            app(OutreachService::class)->signupConsent($result['userId']);
         }
 
         return ['redirectTo' => $result['redirectTo']];
@@ -1149,7 +1138,6 @@ class AuthService
         $writeCookie();
         $this->applyToCtx($result);
         $this->audit->log(['action' => 'tenant.signup', 'entity' => 'Tenant', 'entityId' => $result['tenantId'], 'after' => ['emailVerified' => true, 'provider' => $provider]]);
-        app(OutreachService::class)->signupConsent($result['userId']);
 
         return ['redirectTo' => $result['redirectTo']];
     }

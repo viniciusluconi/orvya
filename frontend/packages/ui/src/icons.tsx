@@ -128,7 +128,6 @@ export const SortIcon = icon('sort');
 export const SortAscIcon = icon('sort-asc');
 export const SortDescIcon = icon('sort-desc');
 /** Atendimento do suporte do Orvya (Super Admin › Atendimento). */
-export const SupportAgentIcon = icon('user-headset');
 export const Link = icon('link');
 export const List = icon('list-ul');
 export const ListChecks = icon('tasks');

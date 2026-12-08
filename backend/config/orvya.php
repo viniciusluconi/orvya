@@ -93,17 +93,17 @@ return [
         'web_client_id' => env('APPLE_SIGNIN_WEB_CLIENT_ID') ?: null,
     ],
 
-    // WhatsApp da plataforma (Cloud API da Meta), atendido em Super Admin › Atendimento. Em branco, valem as credenciais
-    // salvas em Super Admin › Atendimento › WhatsApp; cada variável definida aqui vale mais que o campo do painel.
-    'whatsapp' => [
-        'token' => env('WHATSAPP_TOKEN') ?: null,
-        'waba_id' => env('WHATSAPP_WABA_ID') ?: null,
-        'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID') ?: null,
-        'app_id' => env('WHATSAPP_APP_ID') ?: null,
-        'app_secret' => env('WHATSAPP_APP_SECRET') ?: null,
-        'verify_token' => env('WHATSAPP_VERIFY_TOKEN') ?: null,
-        'api_version' => env('WHATSAPP_API_VERSION') ?: null,
+    // Chat do suporte no app, pelo Chatwoot: endereço, token do site e token do HMAC da caixa (Chatwoot › Caixas de
+    // entrada › Configuração). Sem os três, o app fica sem chat.
+    'support_chatwoot' => [
+        'url' => rtrim((string) env('SUPPORT_CHATWOOT_URL'), '/') ?: null,
+        'website_token' => env('SUPPORT_CHATWOOT_WEBSITE_TOKEN') ?: null,
+        'hmac_token' => env('SUPPORT_CHATWOOT_HMAC_TOKEN') ?: null,
     ],
+
+    // Servidor MCP do atendimento (POST /api/v1/mcp/atendimento), usado pelo assistente do Chatwoot: SHA-256 do token de
+    // acesso, em hexadecimal. Em branco, o servidor não existe (404).
+    'support_mcp_token_hash' => env('SUPPORT_MCP_TOKEN_HASH') ?: null,
 
     // Notificações push do app do iPhone (APNs, autenticação por token). `key_p8`: conteúdo do .p8 (PEM) ou o mesmo em
     // base64. Sem `key_id` ou `key_p8`, o envio fica desligado (App\Modules\Alerts\ApnsClient::configured).

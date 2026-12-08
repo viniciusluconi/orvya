@@ -1,6 +1,6 @@
 import { lazy } from 'react';
 import { Navigate, useLocation, useParams, type RouteObject } from 'react-router-dom';
-import { accountsPath, billingPath, conversionsPath, integrationPath, invoicePath, officePath, plansPath, repositoryPath, settingsPath, type OfficeTab, type UserTab, userPath, whatsappPath } from './paths';
+import { accountsPath, billingPath, conversionsPath, integrationPath, invoicePath, officePath, plansPath, repositoryPath, settingsPath, type OfficeTab, type UserTab, userPath } from './paths';
 
 // Rotas do painel Super Admin, relativas a /superadmin.
 const P = {
@@ -11,13 +11,7 @@ const P = {
   Conversions: lazy(() => import('./pages/acquisition/ConversionsPage')),
   OfficeDetail: lazy(() => import('./pages/accounts/OfficeDetailPage')),
   UserDetail: lazy(() => import('./pages/UserDetailPage')),
-  Support: lazy(() => import('./pages/support/SupportPage')),
-  SupportReports: lazy(() => import('./pages/support/ReportsPage')),
-  SupportInboxes: lazy(() => import('./pages/support/inboxes/InboxesPage')),
-  SupportInboxEdit: lazy(() => import('./pages/support/inboxes/InboxEditPage')),
   Captain: lazy(() => import('./pages/captain/CaptainPage')),
-  CaptainAssistant: lazy(() => import('./pages/captain/AssistantEditPage')),
-  Mail: lazy(() => import('./pages/mail/MailPage')),
   Plans: lazy(() => import('./pages/plans/PlansPage')),
   Billing: lazy(() => import('./pages/billing/BillingPage')),
   InvoiceDetail: lazy(() => import('./pages/InvoiceDetailPage')),
@@ -69,14 +63,7 @@ export const routes: RouteObject[] = [
     { index: true, element: <P.Acquisition /> },
     { path: 'conversions', element: <P.Conversions /> },
   ] },
-  { path: 'support', element: <P.Support /> },
-  { path: 'mail', element: <P.Mail /> },
-  { path: 'support/whatsapp', element: <P.IntegrationDetail section="whatsapp" /> },
-  { path: 'support/reports', element: <P.SupportReports /> },
-  { path: 'support/inboxes', element: <P.SupportInboxes /> },
-  { path: 'support/inboxes/:id', element: <P.SupportInboxEdit /> },
-  { path: 'support/captain', element: <P.Captain /> },
-  { path: 'support/captain/assistants/:id', element: <P.CaptainAssistant /> },
+  { path: 'captain', element: <P.Captain /> },
   { path: 'plans', element: <P.Plans /> },
   { path: 'billing', element: <P.Billing /> },
   { path: 'billing/invoices/:id', element: <P.InvoiceDetail /> },
@@ -100,7 +87,6 @@ export const routes: RouteObject[] = [
     { path: 'saidas', element: <Search.Egress /> },
   ] },
   { path: 'integrations/indices', element: <Indices /> },
-  { path: 'integrations/whatsapp', element: <Redirect to={whatsappPath()} /> },
   { path: 'integrations/ads-conversions', element: <Redirect to={conversionsPath} /> },
   { path: 'integrations/github', element: <Navigate to={repositoryPath()} replace /> },
   { path: 'integrations/:key', element: <P.IntegrationDetail /> },

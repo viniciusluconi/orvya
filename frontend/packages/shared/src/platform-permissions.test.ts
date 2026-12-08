@@ -16,19 +16,12 @@ describe('permissões por área do Super Admin', () => {
     expect(hasPlatformPermission('SUPER_ADMIN', 'platform.impersonate', { platformAreas: ['OPERATIONS'] })).toBe(false);
   });
 
-  it('Atendimento: responder é do Super Admin e do Suporte, na área Clientes', () => {
-    const clients = { platformAreas: ['CLIENTS' as const] };
-    expect(hasPlatformPermission('SUPER_ADMIN', 'platform.support.reply', clients)).toBe(true);
-    expect(hasPlatformPermission('SUPPORT', 'platform.support.reply', clients)).toBe(true);
-    expect(hasPlatformPermission('SUPPORT', 'platform.support.reply', { platformAreas: ['BILLING'] })).toBe(false);
-    expect(hasPlatformPermission('NONE', 'platform.support.reply', clients)).toBe(false);
-    // Os ajustes e a exclusão a pedido do titular continuam pedindo escrita.
-    expect(hasPlatformPermission('SUPPORT', 'platform.write', clients)).toBe(false);
-    expect(platformAreasAnyForPage('/superadmin/support')).toEqual(['CLIENTS', 'PLATFORM']);
-    expect(platformAreasForPage('/superadmin/support/whatsapp')).toEqual(['PLATFORM']);
+  it('aquisição e Amicus: áreas da página e das subpáginas', () => {
     expect(platformAreasAnyForPage('/superadmin/acquisition')).toEqual(['CLIENTS', 'PLATFORM']);
     expect(platformAreasForPage('/superadmin/acquisition/conversions')).toEqual(['PLATFORM']);
-    expect(platformAreasForPage('/superadmin/integrations/whatsapp')).toEqual(['PLATFORM']);
+    expect(platformAreasForPage('/superadmin/captain')).toEqual(['CLIENTS']);
+    // O Atendimento saiu do painel: cai no padrão restritivo.
+    expect(platformAreasForPage('/superadmin/support')).toEqual([...PLATFORM_AREAS]);
   });
 
   it('define destino inicial permitido e protege dashboard e subrotas', () => {

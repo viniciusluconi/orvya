@@ -1,5 +1,5 @@
 /** Visão geral das integrações (GET /superadmin/integrations/overview). */
-export type IntegrationKey = 'asaas' | 'office-charges' | 'smtp' | 'storage' | 'google' | 'whatsapp' | 'odsign' | 'ads-conversions' | 'fabrica-calculos' | 'courts' | 'indices' | 'github';
+export type IntegrationKey = 'asaas' | 'office-charges' | 'smtp' | 'storage' | 'google' | 'odsign' | 'ads-conversions' | 'fabrica-calculos' | 'courts' | 'indices' | 'github';
 
 /** Integrações › Fábrica de Cálculos (GET /superadmin/integrations/fabrica-calculos). */
 export interface FabricaCalculosConfig {

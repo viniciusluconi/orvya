@@ -1,6 +1,6 @@
 import { Button } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
-import { CaptainMark } from '@/widget/icons';
+import { CaptainMark } from '@/modules/captain/icons';
 
 /**
  * Botões "Conectar com o ChatGPT/Claude" e "Desconectar do ChatGPT/Claude/Amicus": fundo preto, texto e logo brancos

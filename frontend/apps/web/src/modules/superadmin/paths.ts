@@ -23,20 +23,6 @@ export const billingPath = (tab?: BillingTab, query?: Record<string, string | un
   withQuery(`${SA}/billing`, { tab: tab && tab !== 'invoices' ? tab : undefined, ...query });
 export const invoicePath = (id: string) => `${SA}/billing/invoices/${id}`;
 export const integrationPath = (key?: string) => (key ? `${SA}/integrations/${key}` : `${SA}/integrations`);
-/** Caixa de e-mail da plataforma (Mail API da Hostinger). */
-export const mailPath = `${SA}/mail`;
-/** Atendimento; com `conversation`, abre a conversa (é o link do aviso por e-mail à equipe). */
-export const supportPath = (conversation?: string | null) => withQuery(`${SA}/support`, { conversation });
-/** Caixas de entrada do Atendimento (WhatsApp e widgets de site e app); `new` é a criação de uma caixa de website. */
-export const supportInboxesPath = (id?: string | 'new', tab?: string) => withQuery(id ? `${SA}/support/inboxes/${id}` : `${SA}/support/inboxes`, { tab });
-/** Amicus (IA do Atendimento): abas e o assistente escolhido nas abas por assistente. */
-export const captainPath = (tab?: string, assistant?: string) => withQuery(`${SA}/support/captain`, { tab: tab === 'overview' ? undefined : tab, assistant });
-/** Assistente do Amicus; `new` é a criação. */
-export const captainAssistantPath = (id: string | 'new', tab?: string) => withQuery(`${SA}/support/captain/assistants/${id}`, { tab });
-/** Relatórios do atendimento (período e canal na URL). */
-export const supportReportsPath = `${SA}/support/reports`;
-export const whatsappPath = (tab?: 'overview' | 'connection' | 'templates', conversation?: string | null) =>
-  withQuery(`${SA}/support/whatsapp`, { tab: tab === 'overview' ? undefined : tab, conversation });
 export const conversionsPath = `${SA}/acquisition/conversions`;
 export const settingsPath = (tab?: string) => withQuery(`${SA}/settings`, { tab });
 /** Repositório: alterações no código, commit e envio ao GitHub (só em desenvolvimento). */

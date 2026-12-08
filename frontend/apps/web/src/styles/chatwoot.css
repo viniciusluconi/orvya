@@ -169,42 +169,58 @@
 [data-slot='action-chip'] { border-radius: 8px; }
 [data-slot='action-chip'], [data-slot='action-chip'] * { text-transform: none; }
 
-/* ---- Abas: o TabBar do Chatwoot, nas medidas dele — pílula em cinza translúcido, sem a linha de baixo, abas de 32 px
-   com 16 px de respiro, texto de 14 px no peso normal; a atual em branco, com sombra leve, contorno fino e o texto azul;
-   as outras em cinza, que fica azul no hover. Numa linha só: as abas que não cabem vão para o menu "Mais" no fim da
-   pílula (Layout.tsx › Tabs; antes sumiam numa rolagem horizontal, no painel estreito do contato). Vale para as
-   abas comuns (tabs-list) e as de rota (navigation-menu), no app e no Super Admin: o `:is(:root, :root[data-shell])`
-   vence o tabs.css (carregado depois) e o superadmin.css. ---- */
+/* ---- Abas sublinhadas (desde 08/12/2026; antes, a pílula cinza do Chatwoot): linha de 1 px na largura toda e, na aba
+   atual, o texto e o ícone em azul primário com a barra de 3 px de cantos redondos sobre a linha, da largura do conteúdo.
+   Abas de 44 px com 16 px de respiro de cada lado, texto de 14 px no peso 500, ícone, contador e situação. Numa linha só:
+   as que não cabem vão para o menu "Mais" (Layout.tsx › Tabs). O espaço entre as abas é o respiro delas, sem `gap`: o
+   medidor soma só as larguras. Vale para as abas comuns (tabs-list) e as de rota (navigation-menu), no app e no Super
+   Admin: o `:is(:root, :root[data-shell])` vence o tabs.css, carregado depois. ---- */
 :is(:root, :root[data-shell]) .orvya-tab-bar:not([data-orientation='vertical']) {
-  width: fit-content;
-  max-width: 100%;
   flex-wrap: nowrap;
   gap: 0;
   overflow: visible;
-  border-bottom: 0;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--foreground) 5%, transparent);
 }
 :is(:root, :root[data-shell]) .orvya-tab-bar [data-slot='navigation-menu-list'] { flex-wrap: nowrap; gap: 0; }
-/* A lista dentro da pílula (abas comuns) e o medidor invisível não repetem o fundo nem os cantos da pílula. */
-:is(:root, :root[data-shell]) :is([data-tab-frame], .orvya-tab-ruler) > .orvya-tab-bar { background: none; border-radius: 0; }
-:is(:root, :root[data-shell]) .orvya-tab-ruler > .orvya-tab-bar { width: max-content; max-width: none; }
 :is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab {
-  height: 2rem;
+  position: relative;
+  height: 2.75rem;
+  margin-bottom: -1px;
   padding: 0 1rem;
+  gap: 0.5rem;
   border: 0;
-  border-radius: 8px;
+  border-radius: 0;
+  background: none;
   color: var(--muted-foreground);
-  font-weight: 400;
-  transition: color .2s ease-out, background-color .2s ease-out, box-shadow .2s ease-out;
+  font-weight: 500;
+  transition: color .2s ease-out;
 }
-:is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab:hover { color: var(--primary-text); }
-:is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab:is([aria-selected='true'], [aria-current='page']) {
-  background: var(--card);
-  color: var(--primary);
-  box-shadow: var(--identity-shadow-tab), inset 0 0 0 1px var(--cw-weak);
+:is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab :is(svg, [data-symbol]) { color: inherit; }
+:is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab:is(:hover, [aria-expanded='true']) { color: var(--foreground); }
+:is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab:is([aria-selected='true'], [aria-current='page']) { color: var(--primary); }
+:is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab:is([aria-selected='true'], [aria-current='page'])::after {
+  content: '';
+  position: absolute;
+  inset: auto 0.875rem 0;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--primary);
 }
 :is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab:focus-visible { outline-offset: -2px; }
+.orvya-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.125rem;
+  height: 1.125rem;
+  padding-inline: 0.3125rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 9%, transparent);
+  color: var(--foreground);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1;
+}
+.orvya-tab:is([aria-selected='true'], [aria-current='page']) .orvya-tab-count { background: var(--primary-soft-border); color: var(--primary-soft-foreground); }
 @media (prefers-reduced-motion: reduce) {
   :is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab { transition: none; }
 }

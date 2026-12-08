@@ -10,10 +10,7 @@ vi.mock('./pages/DashboardPage', () => ({ default: () => 'Página: Painel' }));
 vi.mock('./pages/accounts/AccountsPage', () => ({ default: () => 'Página: Contas e usuários' }));
 vi.mock('./pages/accounts/OfficeDetailPage', () => ({ default: () => 'Página: Escritório' }));
 vi.mock('./pages/UserDetailPage', () => ({ default: () => 'Página: Usuário' }));
-vi.mock('./pages/support/SupportPage', () => ({ default: () => 'Página: Atendimento' }));
 vi.mock('./pages/captain/CaptainPage', () => ({ default: () => 'Página: Amicus' }));
-vi.mock('./pages/captain/AssistantEditPage', () => ({ default: () => 'Página: Assistente do Amicus' }));
-vi.mock('./pages/mail/MailPage', () => ({ default: () => 'Página: E-mail' }));
 vi.mock('./pages/plans/PlansPage', () => ({ default: () => 'Página: Planos' }));
 vi.mock('./pages/billing/BillingPage', () => ({ default: () => 'Página: Cobranças' }));
 vi.mock('./pages/InvoiceDetailPage', () => ({ default: () => 'Página: Fatura' }));
@@ -54,7 +51,7 @@ const where = (router: ReturnType<typeof open>) => `${router.state.location.path
 describe('rotas do Super Admin', () => {
   it('cada destino do menu abre a própria página, sem redirecionar', async () => {
     const pages: Record<string, string> = {
-      Painel: 'Página: Painel', 'Contas e usuários': 'Página: Contas e usuários', Aquisição: 'Página: Aquisição', Atendimento: 'Página: Atendimento', Amicus: 'Página: Amicus', 'E-mail': 'Página: E-mail', Planos: 'Página: Planos', Cobranças: 'Página: Cobranças',
+      Painel: 'Página: Painel', 'Contas e usuários': 'Página: Contas e usuários', Aquisição: 'Página: Aquisição', Amicus: 'Página: Amicus', Planos: 'Página: Planos', Cobranças: 'Página: Cobranças',
       Integrações: 'Página: Integrações', 'Repositório': 'Página: Repositório', Atividades: 'Página: Atividades', Configurações: 'Página: Configurações',
     };
     for (const item of ADMIN_NAV) {
@@ -66,7 +63,6 @@ describe('rotas do Super Admin', () => {
   });
 
   it.each([
-    ['/superadmin/integrations/whatsapp?tab=templates#lista', '/superadmin/support/whatsapp?tab=templates#lista', 'Página: Integração'],
     ['/superadmin/integrations/ads-conversions', '/superadmin/acquisition/conversions', 'Página: Conversões'],
     ['/superadmin/integrations/github', '/superadmin/repository', 'Página: Repositório'],
     ['/superadmin/reviews?tab=history', '/superadmin/repository', 'Página: Repositório'],
@@ -107,6 +103,9 @@ describe('rotas do Super Admin', () => {
   });
 
   it.each([
+    '/superadmin/support',
+    '/superadmin/mail',
+    '/superadmin/support/whatsapp',
     '/superadmin/ops',
     '/superadmin/ops/servers/s1',
     '/superadmin/ops/servers/s1/docker',

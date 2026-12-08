@@ -12,7 +12,6 @@ import { useMe, usePerms } from '@/lib/auth';
 import { useFolderCounts, useOdsignEnabled } from '@/modules/odsign/api';
 import { ChargesOverview } from './ChargesOverview';
 import { useCompletedEnvelopes } from './useCompletedEnvelopes';
-import { WhatsAppOptInBanner } from './WhatsAppOptInBanner';
 
 interface Metric {
   label: string;
@@ -95,9 +94,7 @@ export function WorkspaceOverview({ children }: { children?: ReactNode }) {
     // A saudação e a lista de atividades ocupam linhas inteiras; os cards e o calendário ficam lado a lado.
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-6 gap-y-4 min-[901px]:grid-cols-[minmax(0,1fr)_280px] min-[901px]:grid-rows-[auto_auto_1fr]">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 min-[901px]:col-span-2">
-        <PageTitle>{greeting()}, <span className="text-primary-text">{firstName}</span></PageTitle>
-        {/* Aviso do primeiro acesso (WhatsApp do Orvya): na mesma célula da saudação, em linha própria. */}
-        <WhatsAppOptInBanner className="basis-full" />
+        <PageTitle>{greeting()}, <span className="text-primary">{firstName}</span></PageTitle>
       </div>
       <section className="@container flex min-w-0 flex-col gap-6 min-[901px]:col-start-1 min-[901px]:row-start-2" aria-label="Resumo da área de trabalho">
         {summary.isError ? <ErrorCard error={summary.error} onRetry={() => summary.refetch()} /> : (

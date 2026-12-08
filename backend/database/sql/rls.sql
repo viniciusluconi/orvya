@@ -19,8 +19,6 @@ REVOKE ALL ON "ReconciliationRun", "ReconciliationItem", "PlatformMetricSnapshot
 -- autorizados. Não são dados globais públicos e não devem ser acessíveis pelo pool de escritório.
 REVOKE ALL ON "Session", "PushDevice", "PasswordResetToken", "LoginChallenge", "PendingSignup", "PhoneVerification", "SmsMessage", "UserPreference", "Subscription", "PlatformInvoice", "OutboundMessage", "GlobalSetting", "FeatureFlag", "InstallationState", "_prisma_migrations" FROM orvya_app;
 REVOKE ALL ON "PlatformNews", "PlatformNotice", "PlatformNoticeDismissal" FROM orvya_app;
--- Atendimento da plataforma (Super Admin › Atendimento) e WhatsApp: conversas, contatos e modelos, sem dados de escritório.
-REVOKE ALL ON "SupportContact", "SupportConversation", "SupportMessage", "WhatsAppTemplate", "SupportConsent", "SupportOutreach", "SupportLabel", "SupportConversationLabel", "SupportNote", "SupportInbox", "SupportContactInbox", "CaptainAssistant", "CaptainDocument", "CaptainResponse", "CaptainScenario", "CaptainCustomTool", "CaptainMcpServer", "CaptainSession" FROM orvya_app;
 -- Cupons são geridos pela plataforma; o pool de runtime do escritório não tem acesso.
 REVOKE ALL ON "Coupon", "CouponRedemption" FROM orvya_app;
 -- Auditoria dentro de tx() deve ser atômica com a operação. Runtime pode apenas

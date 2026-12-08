@@ -29,6 +29,8 @@
         <server name="ASAAS_SIMULATION_ENABLED" value="true" force="true"/>
         <server name="ASAAS_WEBHOOK_TOKEN" value="orvya-synthetic-webhook-token-for-tests-only" force="true"/>
         <server name="APP_URL" value="http://localhost:5173" force="true"/>
+        <server name="SUPPORT_CHATWOOT_URL" value="" force="true"/>
+        <server name="SUPPORT_MCP_TOKEN_HASH" value="" force="true"/>
         <server name="LOG_CHANNEL" value="stderr" force="true"/>
         <server name="LOG_LEVEL" value="error" force="true"/>
     </php>

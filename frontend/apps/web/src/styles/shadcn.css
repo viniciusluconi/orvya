@@ -1,4 +1,4 @@
-/* Preset shadcn com a tipografia Inter (Inter Display nos títulos) e os ícones Lucide. */
+/* Preset shadcn com a tipografia Inter e os ícones Lucide. */
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/preflight.css' layer(base);
@@ -283,7 +283,8 @@
   --primary: var(--identity-primary);
   --primary-foreground: var(--identity-primary-foreground);
   --primary-hover: var(--identity-primary-hover);
-  --primary-text: var(--identity-primary-text);
+  /* Textos, links e ícones azuis no mesmo azul primário dos botões (desde 08/12/2026; antes, um tom mais escuro). */
+  --primary-text: var(--primary);
   --primary-text-hover: var(--identity-primary-text-hover);
   --primary-action: var(--primary);
   --primary-active: var(--identity-primary-active);
@@ -372,10 +373,6 @@
   --sidebar-ring: var(--ring);
   /* Símbolo do parceiro de assinatura eletrônica, na cor da marca dele: só no botão e no cartão de conexão. */
   --odsign: var(--identity-odsign);
-  /* Atendimento (Super Admin): conversa no estilo do WhatsApp para computador, fundo liso e balões claros. */
-  --chat-wallpaper: var(--identity-chat-wallpaper);
-  --chat-outgoing: var(--identity-chat-outgoing);
-  --chat-incoming: var(--card);
 }
 
 @theme inline {
@@ -493,9 +490,6 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-odsign: var(--odsign);
-  --color-chat-wallpaper: var(--chat-wallpaper);
-  --color-chat-outgoing: var(--chat-outgoing);
-  --color-chat-incoming: var(--chat-incoming);
   --color-sa-sidebar: var(--sa-sidebar);
   --color-sa-sidebar-foreground: var(--sa-sidebar-foreground);
   --color-sa-sidebar-muted: var(--sa-sidebar-muted);
@@ -522,8 +516,6 @@
   h1, h2, h3, h4, h5, h6, [role='heading'] {
     font-weight: 600;
   }
-  /* A Inter Display (corte de 32 pt) só entra pela classe font-heading, nos títulos e números de 20 px ou mais; abaixo
-     disso os títulos ficam na Inter de texto, que tem o espaçamento certo para 14 a 18 px. */
   :where(legend) {
     font-weight: 500;
   }
@@ -632,9 +624,6 @@
   --sidebar-ring: var(--ring);
   /* O símbolo em ultramar recebe branco para ganhar contraste sobre o Marinho. */
   --odsign: color-mix(in srgb, var(--identity-odsign) 55%, var(--identity-primary-foreground));
-  --chat-wallpaper: color-mix(in srgb, var(--identity-navy) 82%, var(--identity-overlay));
-  --chat-outgoing: color-mix(in srgb, var(--identity-success) 32%, var(--card));
-  --chat-incoming: var(--card);
 }
 
 /*

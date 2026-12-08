@@ -4,9 +4,8 @@ import { ADMIN_NAV, canOpen, isNavItemActive, visibleNav } from './superAdminNav
 
 const user = (areas: PlatformArea[], extra: { platformRole?: string; isPrimarySuperAdmin?: boolean } = {}) => ({ platformRole: 'SUPER_ADMIN', platformAreas: areas, isPrimarySuperAdmin: false, ...extra });
 const full = user([...PLATFORM_AREAS]);
-// O Atendimento e o Repositório só aparecem com `features.support` e `features.gitPanel` do /auth/me; as contas
-// abaixo já têm as chaves ligadas.
-const FEATURES = { support: true, gitPanel: true };
+// O Repositório só aparece com `features.gitPanel` do /auth/me; as contas abaixo já têm a chave ligada.
+const FEATURES = { gitPanel: true };
 const labels = (who: ReturnType<typeof user>, search = '', features: Record<string, boolean> = FEATURES) => visibleNav(who, search, features).map((item) => item.label);
 const item = (label: string) => ADMIN_NAV.find((entry) => entry.label === label)!;
 /** Todas as combinações de áreas (inclusive nenhuma). */
@@ -14,7 +13,7 @@ const combinations = PLATFORM_AREAS.reduce<PlatformArea[][]>((all, area) => [...
 
 describe('menu do Super Admin', () => {
   it('tem os destinos do painel, na ordem combinada', () => {
-    expect(ADMIN_NAV.map((entry) => entry.label)).toEqual(['Painel', 'Contas e usuários', 'Aquisição', 'Atendimento', 'Amicus', 'E-mail', 'Planos', 'Cobranças', 'Integrações', 'Repositório', 'Atividades', 'Configurações']);
+    expect(ADMIN_NAV.map((entry) => entry.label)).toEqual(['Painel', 'Contas e usuários', 'Aquisição', 'Amicus', 'Planos', 'Cobranças', 'Integrações', 'Repositório', 'Atividades', 'Configurações']);
     expect(new Set(ADMIN_NAV.map((entry) => entry.to)).size).toBe(ADMIN_NAV.length);
   });
 
@@ -23,9 +22,9 @@ describe('menu do Super Admin', () => {
   });
 
   it('mostra a cada área só as páginas dela', () => {
-    expect(labels(user(['CLIENTS']))).toEqual(['Painel', 'Contas e usuários', 'Aquisição', 'Atendimento', 'Amicus', 'Configurações']);
+    expect(labels(user(['CLIENTS']))).toEqual(['Painel', 'Contas e usuários', 'Aquisição', 'Amicus', 'Configurações']);
     expect(labels(user(['BILLING']))).toEqual(['Painel', 'Planos', 'Cobranças']);
-    expect(labels(user(['PLATFORM']))).toEqual(['Painel', 'Aquisição', 'Atendimento', 'E-mail', 'Integrações', 'Atividades', 'Configurações']);
+    expect(labels(user(['PLATFORM']))).toEqual(['Painel', 'Aquisição', 'Integrações', 'Atividades', 'Configurações']);
     expect(labels(user(['OPERATIONS']))).toEqual(['Painel', 'Integrações', 'Repositório', 'Configurações']);
     expect(labels(user([]))).toEqual(['Painel']);
     expect(labels(full)).toEqual(ADMIN_NAV.map((entry) => entry.label));
@@ -35,23 +34,15 @@ describe('menu do Super Admin', () => {
     expect(labels(user(['CLIENTS'], { isPrimarySuperAdmin: true }))).toEqual(ADMIN_NAV.map((entry) => entry.label));
   });
 
-  it('o suporte vê as mesmas páginas das áreas liberadas, inclusive o Atendimento', () => {
-    expect(labels(user(['CLIENTS'], { platformRole: 'SUPPORT' }))).toEqual(['Painel', 'Contas e usuários', 'Aquisição', 'Atendimento', 'Amicus', 'Configurações']);
-  });
-
-  it('o Atendimento só aparece com a chave do servidor (o painel é servido antes de a API nova entrar no ar)', () => {
-    expect(labels(full, '', {})).not.toContain('Atendimento');
-    expect(labels(full, '', { support: false })).not.toContain('Atendimento');
-    expect(labels(full, 'whatsapp', {})).toEqual([]);
-    expect(labels(full, 'whatsapp')).toEqual(['Atendimento']);
-    expect(labels(user(['PLATFORM']), 'whatsapp')).toEqual(['Atendimento']);
+  it('o suporte vê as mesmas páginas das áreas liberadas', () => {
+    expect(labels(user(['CLIENTS'], { platformRole: 'SUPPORT' }))).toEqual(['Painel', 'Contas e usuários', 'Aquisição', 'Amicus', 'Configurações']);
   });
 
   it('o Repositório só aparece com a chave do servidor (desligado fora do desenvolvimento)', () => {
-    expect(labels(full, '', { support: true })).not.toContain('Repositório');
-    expect(labels(full, '', { support: true, gitPanel: false })).not.toContain('Repositório');
-    expect(labels(full, '', { support: true, reviews: true })).not.toContain('Repositório');
-    expect(labels(full, 'commit', { support: true })).toEqual([]);
+    expect(labels(full, '', {})).not.toContain('Repositório');
+    expect(labels(full, '', { gitPanel: false })).not.toContain('Repositório');
+    expect(labels(full, '', { reviews: true })).not.toContain('Repositório');
+    expect(labels(full, 'commit', {})).toEqual([]);
     expect(labels(full)).toContain('Repositório');
   });
 
@@ -84,7 +75,7 @@ describe('menu do Super Admin', () => {
     expect(isNavItemActive(item('Integrações'), '/superadmin/integrations/courts/tribunais/tjsp')).toBe(true);
     expect(isNavItemActive(item('Cobranças'), '/superadmin/billing/invoices/i1')).toBe(true);
     expect(isNavItemActive(item('Repositório'), '/superadmin/repository')).toBe(true);
-    expect(isNavItemActive(item('Atendimento'), '/superadmin/support')).toBe(true);
+    expect(isNavItemActive(item('Amicus'), '/superadmin/captain')).toBe(true);
     expect(isNavItemActive(item('Planos'), '/superadmin/repository')).toBe(false);
     const home = item('Painel');
     expect(isNavItemActive(home, '/superadmin')).toBe(true);
@@ -94,7 +85,7 @@ describe('menu do Super Admin', () => {
 
   it('a busca encontra páginas por sinônimos, sem acento, e respeita a área', () => {
     expect(labels(full, 'usuários')).toEqual(['Contas e usuários']);
-    expect(labels(full, 'webhook')).toEqual(['Atendimento', 'Cobranças']);
+    expect(labels(full, 'webhook')).toEqual(['Cobranças']);
     expect(labels(full, 'auditoria')).toEqual(['Atividades']);
     expect(labels(full, 'anthropic')).toEqual(['Amicus']);
     expect(labels(full, 'commit')).toEqual(['Repositório']);
@@ -106,6 +97,6 @@ describe('menu do Super Admin', () => {
     expect(labels(user(['BILLING']), 'cupons')).toEqual(['Planos']);
     expect(labels(user(['CLIENTS']), 'cupons')).toEqual([]);
     // Páginas retiradas do painel não voltam pela busca.
-    for (const removed of ['banco de dados', 'terminal', 'servidores', 'docker']) expect(labels(full, removed), removed).toEqual([]);
+    for (const removed of ['banco de dados', 'terminal', 'servidores', 'docker', 'atendimento', 'whatsapp']) expect(labels(full, removed), removed).toEqual([]);
   });
 });

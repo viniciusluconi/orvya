@@ -7,7 +7,7 @@ import { useQuickAdd } from '@/app/quickAdd';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { date } from '@/lib/format';
-import { AmicusAnimated, CaptainMark } from '@/widget/icons';
+import { AmicusAnimated, CaptainMark } from '@/modules/captain/icons';
 import { PROVIDER_LABEL } from '../api';
 import { ACTIVITY_COPY, MENTION_META, mentionHref, type ActivityKind, type ActivityProposal, type ChatMessage, type ChatPart, type ChatProposal, type ChatSkill, type DocumentProposal } from './api';
 import { attachmentIcon, formatSize } from './attachments';

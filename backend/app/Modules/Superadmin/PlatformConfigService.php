@@ -34,7 +34,6 @@ use App\Modules\Odsign\OdsignPlatform;
 use App\Modules\Plans\CommercialOffer;
 use App\Modules\Subscription\BillingUtil;
 use App\Modules\Subscription\TenantLifecycleService;
-use App\Modules\Support\SupportSettings;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -98,7 +97,7 @@ class PlatformConfigService
             'billing.webhookIps' => ['schema' => Z::object(['asaas' => Z::array(self::cidr())->max(100)->default([]), 'efi' => Z::array(self::cidr())->max(100)->default([])]), 'defaults' => ['asaas' => [], 'efi' => []]],
             'billing.reconcile' => ['schema' => Z::object(['autoFix' => Z::boolean()]), 'defaults' => ['autoFix' => true]],
             'security' => ['schema' => Z::object(['impersonationMaxMinutes' => Z::coerceNumber()->int()->min(15)->max(240), 'superadminIpAllowlist' => Z::array(self::cidr())->default([]), 'loginIpMax' => Z::coerceNumber()->int()->min(5)->max(10000)->default(10), 'loginIpWindowMinutes' => Z::coerceNumber()->int()->min(1)->max(60)->default(5)])->passthrough(), 'defaults' => ['impersonationMaxMinutes' => 120, 'superadminIpAllowlist' => [], 'loginIpMax' => 10, 'loginIpWindowMinutes' => 5]],
-            'retention' => ['schema' => Z::object(['auditDays' => Z::coerceNumber()->int()->min(180)->max(3650), 'webhookDays' => Z::coerceNumber()->int()->min(14)->max(3650), 'exportDays' => Z::coerceNumber()->int()->min(1)->max(30), 'supportDays' => Z::coerceNumber()->int()->min(30)->max(3650)->default(SupportSettings::DEFAULT_RETENTION_DAYS)]), 'defaults' => ['auditDays' => 730, 'webhookDays' => 180, 'exportDays' => 7, 'supportDays' => SupportSettings::DEFAULT_RETENTION_DAYS]],
+            'retention' => ['schema' => Z::object(['auditDays' => Z::coerceNumber()->int()->min(180)->max(3650), 'webhookDays' => Z::coerceNumber()->int()->min(14)->max(3650), 'exportDays' => Z::coerceNumber()->int()->min(1)->max(30)]), 'defaults' => ['auditDays' => 730, 'webhookDays' => 180, 'exportDays' => 7]],
             // Ferramentas públicas do site (iscas): nascem desligadas e só ligam com a Política nova publicada.
             'public.tools' => ['schema' => Z::object(['oabPreviewEnabled' => Z::boolean(), 'oabPreviewDailyCap' => Z::coerceNumber()->int()->min(1)->max(5000)]), 'defaults' => ['oabPreviewEnabled' => false, 'oabPreviewDailyCap' => 300]],
             'maintenance' => ['schema' => Z::object(['enabled' => Z::boolean(), 'message' => Z::string()->max(500)->nullable()->optional(), 'blockNonAdminLogin' => Z::boolean()]), 'defaults' => ['enabled' => false, 'message' => null, 'blockNonAdminLogin' => false]],

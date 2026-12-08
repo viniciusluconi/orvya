@@ -6,9 +6,8 @@ import { as, deleteTenant, pageTab, pickSection, PW, U, uid } from './30-helpers
 // removidos. Não chama serviços pagos.
 test.describe.configure({ mode: 'serial' });
 
-// O Atendimento entra com `features.support` do servidor (versão com o módulo de suporte pelo WhatsApp).
 // Desde 01/12/2026 a Equipe Superadmin é uma aba de Configurações; desde 03/12/2026 Atividades fica no menu lateral.
-const MENU = ['Painel', 'Contas e usuários', 'Aquisição', 'Atendimento', 'Amicus', 'E-mail', 'Planos', 'Cobranças', 'Integrações', 'Repositório', 'Atividades', 'Configurações'];
+const MENU = ['Painel', 'Contas e usuários', 'Aquisição', 'Amicus', 'Planos', 'Cobranças', 'Integrações', 'Repositório', 'Atividades', 'Configurações'];
 
 let sa: Awaited<ReturnType<typeof as>>;
 let T: { id: string; name: string };
@@ -68,33 +67,11 @@ test('menu lateral com as áreas, busca, conta e painel sem itens removidos', as
   await expect(command.getByRole('option', { name: /^Planos/ })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(command).toHaveCount(0);
-  for (const removed of ['Servidores', 'Docker', 'Terminal', 'Banco de dados', 'Recursos em teste', 'WhatsApp', 'Assinatura digital', 'Revisões por IA']) {
+  for (const removed of ['Servidores', 'Docker', 'Terminal', 'Banco de dados', 'Recursos em teste', 'Atendimento', 'WhatsApp', 'Assinatura digital', 'Revisões por IA']) {
     await expect(page.getByRole('link', { name: removed, exact: true })).toHaveCount(0);
   }
   await expect(page.getByText(/em breve/i)).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Serviços' })).toBeVisible();
-});
-
-test('atendimento: lista, ajustes em gaveta e a integração WhatsApp com as três abas, sem chamar a Meta', async () => {
-  const page = sa.page;
-  await page.goto('/superadmin/support');
-  await expect(page.getByRole('heading', { level: 1, name: 'Atendimento' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Conversas' })).toBeVisible();
-  await page.getByRole('button', { name: 'Opções do atendimento' }).click();
-  await page.getByRole('menuitem', { name: 'Ajustes do atendimento' }).click();
-  const drawer = page.getByRole('dialog', { name: 'Ajustes do atendimento' });
-  await expect(drawer.getByRole('textbox', { name: 'Horário da equipe' })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(drawer).toHaveCount(0);
-  await page.getByRole('button', { name: 'Opções do atendimento' }).click();
-  await page.getByRole('menuitem', { name: 'Configurar WhatsApp' }).click();
-  await expect(page).toHaveURL(/support\/whatsapp$/);
-  await page.goto('/superadmin/integrations/whatsapp?tab=connection');
-  await expect(page).toHaveURL(/support\/whatsapp\?tab=connection$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'WhatsApp' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Credenciais da Meta' })).toBeVisible();
-  await pageTab(page, 'Seções do WhatsApp', 'Modelos').click();
-  await expect(page).toHaveURL(/tab=templates/);
 });
 
 test('contas: busca, filtro, ordenação e aba na URL e gaveta de criação com foco e Escape', async () => {
@@ -183,7 +160,6 @@ test('planos, cobranças, funcionalidades, repositório e integrações com dado
   await page.goto('/superadmin/integrations');
   await expect(page.getByRole('heading', { level: 1, name: 'Integrações' })).toBeVisible();
   for (const name of ['Asaas da plataforma', 'Cobranças dos escritórios', 'E-mail', 'Armazenamento', 'Login com Google', 'Buscas judiciais', 'Índices de cálculo']) {
-    // Só os cartões da página: o menu lateral também tem o link "E-mail" (caixa da plataforma).
     await expect(page.getByRole('main').getByRole('link', { name: new RegExp(`^${name}`) })).toBeVisible();
   }
   // A Anthropic e a OpenAI saíram com a remoção da IA.
@@ -264,7 +240,7 @@ test('administrador só de Cobrança vê só o que pode, também na API', async 
     await billing.page.goto('/superadmin');
     for (const visible of ['Painel', 'Planos', 'Cobranças']) await expect(billing.page.getByRole('link', { name: visible, exact: true }).first()).toBeVisible();
     for (const hidden of ['Contas e usuários', 'Atendimento', 'Funcionalidades', 'Repositório', 'Equipe Superadmin', 'Atividades']) await expect(billing.page.getByRole('link', { name: hidden, exact: true })).toHaveCount(0);
-    for (const forbidden of ['/superadmin/accounts/stats', '/superadmin/integrations/github', '/superadmin/audit-logs', '/superadmin/support/conversations', '/superadmin/integrations/whatsapp']) {
+    for (const forbidden of ['/superadmin/accounts/stats', '/superadmin/integrations/github', '/superadmin/audit-logs']) {
       expect((await billing.api.get(forbidden)).status(), forbidden).toBe(403);
     }
     expect((await billing.api.get('/superadmin/billing/summary')).status()).toBe(200);

@@ -26,7 +26,6 @@ import { AppleLinkCard } from './AppleLinkCard';
 import { PasswordModal } from './PasswordModal';
 import { PhoneModal } from './PhoneModal';
 import { describeUserAgent } from './ua';
-import { WhatsAppConsentCard } from './WhatsAppConsent';
 
 type TabKey = 'identification' | 'notifications' | 'calendar' | 'security' | 'privacy';
 const TABS: { key: TabKey; label: string }[] = [
@@ -395,7 +394,6 @@ function NotificationsTab() {
           ))}
         </div>
       </Card>
-      <WhatsAppConsentCard />
     </>
   );
 }

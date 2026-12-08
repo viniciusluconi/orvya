@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BackLink, Badge, Button, PageHeader, Skeleton, Switch, useToast } from '@orvya/ui';
 import NotFoundPage from '@/pages/NotFoundPage';
@@ -7,12 +7,11 @@ import { api, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 import { relative } from '@/lib/format';
 import { ErrorCard, useOperationToast, useSaPerms, type OperationTracking } from '../../ui';
-import { integrationPath, supportPath } from '../../paths';
+import { integrationPath } from '../../paths';
 import { copyActive, useConnectionTest, useIntegrationTest, useIntegrationToggle, type Integrations } from './shared';
 import { AccountsTab, AsaasTab, EmailTab, GoogleTab, OdsignTab, StorageTab } from './tabs';
 import { MailOutbox } from './MailOutbox';
 import { EmailIntegration } from './EmailPanels';
-import { WhatsAppPanel } from './whatsapp/WhatsAppPanel';
 import { STATE_TONE, type IntegrationKey, type IntegrationSummary } from './types';
 import { AdsConversionsPanel } from './AdsConversionsPanel';
 import { FabricaCalculosPanel } from './FabricaCalculosPanel';
@@ -72,25 +71,18 @@ function LegacyIntegration({ k }: { k: IntegrationKey }) {
  * Detalhe de uma integração: situação, fonte efetiva e último teste no cabeçalho; ligar/desligar e testar quando a
  * integração permite; a configuração e o que pede ação logo abaixo, na largura toda.
  */
-export default function IntegrationDetailPage({ section }: { section?: 'whatsapp' | 'ads-conversions' }) {
+export default function IntegrationDetailPage({ section }: { section?: 'ads-conversions' }) {
   const { key = '' } = useParams();
-  const [params] = useSearchParams();
-  const me = useMe();
   const perms = useSaPerms();
-  const available = section !== 'whatsapp' || me.features?.support === true;
   const q = useQuery({
     queryKey: ['sa', 'integrations', 'overview'],
     queryFn: ({ signal }) => api.get<{ items: IntegrationSummary[] }>('/superadmin/integrations/overview', undefined, { signal }),
-    enabled: available,
   });
   const test = useConnectionTest();
   const toggle = useIntegrationToggle();
-  if (!available) return <NotFoundPage />;
-  const back = section === 'whatsapp'
-    ? perms.canClients && <BackLink to={supportPath(params.get('conversation'))} label="Conversas" />
-    : section === 'ads-conversions'
-      ? perms.canClients && <BackLink to="/superadmin/acquisition" label="Aquisição" />
-      : <BackLink to={integrationPath()} label="Integrações" />;
+  const back = section === 'ads-conversions'
+    ? perms.canClients && <BackLink to="/superadmin/acquisition" label="Aquisição" />
+    : <BackLink to={integrationPath()} label="Integrações" />;
   if (q.isError) return <>{back}<ErrorCard error={q.error} onRetry={q.refetch} /></>;
   if (!q.data) return <>{back}<Skeleton height={120} /></>;
   const item = q.data.items.find((i) => i.key === (section ?? key));
@@ -111,7 +103,6 @@ export default function IntegrationDetailPage({ section }: { section?: 'whatsapp
         </>}
       />
       {['asaas', 'office-charges', 'smtp', 'storage', 'google', 'odsign'].includes(k) && <LegacyIntegration k={k} />}
-      {k === 'whatsapp' && <WhatsAppPanel />}
       {k === 'ads-conversions' && <AdsConversionsPanel />}
       {k === 'fabrica-calculos' && <FabricaCalculosPanel />}
     </>

@@ -6,9 +6,8 @@ test.describe.configure({ mode: 'serial' });
 const run = uid();
 let tenantId: string, subscriptionId: string, planId: string, planCode: string, commercialId: string;
 
-// O Atendimento entra com `features.support` do servidor (versão com o módulo de suporte pelo WhatsApp).
 // Desde 01/12/2026 a Equipe Superadmin é uma aba de Configurações e Atividades é um ícone no cabeçalho (`headerOnly`).
-const MENU = ['Painel', 'Contas e usuários', 'Aquisição', 'Atendimento', 'E-mail', 'Planos', 'Cobranças', 'Integrações', 'Repositório', 'Configurações'];
+const MENU = ['Painel', 'Contas e usuários', 'Aquisição', 'Amicus', 'Planos', 'Cobranças', 'Integrações', 'Repositório', 'Configurações'];
 
 test.beforeAll(async ({ browser }) => {
   const session = await as(browser, U.sa, PW, { fresh: true });

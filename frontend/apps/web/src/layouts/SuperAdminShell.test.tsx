@@ -44,8 +44,8 @@ function renderShell(path = '/superadmin') {
 
 // O menu lateral é a região "Menu do Super Admin" (marca, busca, destinos e conta); o cabeçalho do celular fica fora dela.
 const menu = () => within(screen.getByRole('complementary', { name: 'Menu do Super Admin' }));
-const DESTINATIONS = ['Painel', 'Contas e usuários', 'Aquisição', 'E-mail', 'Planos', 'Cobranças', 'Integrações', 'Repositório', 'Atividades', 'Configurações'];
-const REMOVED = ['Saúde do sistema', 'Servidores', 'Docker', 'Terminal de comandos', 'Banco de dados', 'Alertas', 'Suporte por IA', 'Revisões por IA'];
+const DESTINATIONS = ['Painel', 'Contas e usuários', 'Aquisição', 'Amicus', 'Planos', 'Cobranças', 'Integrações', 'Repositório', 'Atividades', 'Configurações'];
+const REMOVED = ['Atendimento', 'E-mail', 'Saúde do sistema', 'Servidores', 'Docker', 'Terminal de comandos', 'Banco de dados', 'Alertas', 'Suporte por IA', 'Revisões por IA'];
 
 describe('menu do Super Admin', () => {
   it('mostra apenas as páginas da área liberada', () => {
@@ -61,31 +61,12 @@ describe('menu do Super Admin', () => {
     auth.primary = true;
     renderShell();
     const nav = menu();
-    // Os dez destinos e o logotipo; as páginas retiradas (servidores, terminal, banco, assistente) não voltam.
+    // Os destinos e o logotipo; as páginas retiradas (servidores, terminal, banco, assistente) não voltam.
     expect(nav.getAllByRole('link')).toHaveLength(DESTINATIONS.length + 1);
     for (const name of DESTINATIONS) expect(nav.getByRole('link', { name }), name).toBeTruthy();
     for (const name of REMOVED) expect(nav.queryByRole('link', { name }), name).toBeNull();
     // O Painel fica sozinho no topo e os demais destinos, em três grupos com rótulo.
     for (const title of ['Clientes', 'Comercial', 'Plataforma']) expect(nav.getByText(title), title).toBeTruthy();
-  });
-
-  it('mostra o Atendimento só com a chave do servidor, com o contador das conversas que pedem a equipe', async () => {
-    auth.areas = ['CLIENTS'];
-    const get = vi.spyOn(api, 'get').mockImplementation(async (path: string) => {
-      if (path === '/superadmin/support/conversations/counts') return { waiting: 1, mine: 0, unread: 2, attention: 3 } as never;
-      throw new Error(`consulta inesperada: ${path}`);
-    });
-    renderShell();
-    expect(menu().queryByRole('link', { name: /Atendimento/ })).toBeNull();
-    expect(get).not.toHaveBeenCalled();
-    cleanup();
-
-    auth.features = { support: true };
-    renderShell();
-    const link = menu().getByRole('link', { name: /^Atendimento/ });
-    expect(link.getAttribute('href')).toBe('/superadmin/support');
-    await waitFor(() => expect(within(link).getAllByText('3').length).toBeGreaterThan(0));
-    expect(within(link).getAllByText('conversas pedem a equipe').length).toBeGreaterThan(0);
   });
 
   it('destaca o destino nas páginas de detalhe da área', () => {

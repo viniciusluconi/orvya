@@ -35,8 +35,8 @@ export interface Me {
   features: Record<string, boolean>;
   /** Versão do app exibida no rodapé (Super Admin › Visão geral). */
   appVersion?: string;
-  /** Chat do suporte (caixa de website do Atendimento ligada aos usuários): o widget com o HMAC do usuário. */
-  supportChat?: { websiteToken: string; identifier: string; identifierHash: string } | null;
+  /** Chat do suporte (Chatwoot), com o HMAC do usuário; null sem a configuração no servidor. */
+  supportChat?: { baseUrl: string; websiteToken: string; identifier: string; identifierHash: string } | null;
   preferences: { timezone: string; notificationPrefs: any; widgetsConfig: Record<string, boolean>; icalToken?: string } | null;
 }
 

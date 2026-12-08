@@ -82,7 +82,7 @@ describe('abas das páginas do painel', () => {
     expect(screen.getByText('Aba aberta: users')).toBeTruthy();
   });
 
-  it('mostra a situação de cada aba, sem contador, esconde as ocultas e usa link nas abas com rota própria', () => {
+  it('mostra o contador e a situação de cada aba, esconde as ocultas e usa link nas abas com rota própria', () => {
     render(<MemoryRouter><LinkProvider component={Link}><Tabs<string> ariaLabel="Integrações" value="courts" items={[
       { key: 'overview', label: 'Visão geral', to: '/superadmin/integrations' },
       { key: 'courts', label: 'Buscas judiciais', to: '/superadmin/integrations/courts', status: { tone: 'danger', label: 'Tribunal com falha' } },
@@ -97,8 +97,7 @@ describe('abas das páginas do painel', () => {
     expect(nav.queryByText('Referência')).toBeNull();
     cleanup();
     render(<MemoryRouter><Accounts /></MemoryRouter>);
-    // As abas não mostram contador, mesmo com `count`.
-    expect(within(tab(/^Escritórios/)).queryByText('1.234')).toBeNull();
+    expect(within(tab(/^Escritórios/)).getByText('1.234')).toBeTruthy();
     expect(within(tab(/^Usuários/)).getByRole('img', { name: '3 usuários bloqueados' })).toBeTruthy();
   });
 });

@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Badge, Banner, Button, Card } from '@orvya/ui';
-import { CaptainMark } from '@/widget/icons';
+import { CaptainMark } from '@/modules/captain/icons';
 import { api, errorMessage } from '@/lib/api';
 import { date, dateTime } from '@/lib/format';
 import { LEVEL_LABEL, PROVIDER_LABEL, useCaptainFeature, type CaptainFeature, type CaptainTaskResponse, type MatterCaptainResult, type PublicationCaptainResult } from './api';

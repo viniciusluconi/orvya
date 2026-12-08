@@ -28,12 +28,10 @@ it('oferece as ações em lote e preserva contatos que não puderam ser excluíd
   const batch = vi.spyOn(api, 'post').mockResolvedValue({ updated: [], failed: [{ id: 'contact', message: 'Contato vinculado a processo ativo.' }] });
   const { client } = setup();
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Selecionar Maria' }));
-  // Cartão no padrão do Chatwoot: sem telefone nem e-mail, a linha de dados mostra só o que existe.
-  const card = screen.getByRole('listitem', { name: 'Maria' });
-  expect(card.textContent).toContain('Pessoa física');
-  expect(card.textContent).not.toContain('—');
+  // Sem telefone nem e-mail, a célula mostra só o traço.
   expect(screen.queryByText('Nenhum telefone')).toBeNull();
   expect(screen.queryByText('Nenhum email')).toBeNull();
+  expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(2);
   fireEvent.click(screen.getByRole('button', { name: 'Ações' }));
   for (const name of ['Definir como clientes', 'Definir como contatos', 'Excluir selecionados'])
     expect(screen.getByRole('menuitem', { name })).toBeTruthy();
@@ -42,20 +40,6 @@ it('oferece as ações em lote e preserva contatos que não puderam ser excluíd
   fireEvent.click(await screen.findByRole('button', { name: 'Excluir' }));
   await waitFor(() => expect(batch).toHaveBeenCalledWith('/contacts/batch', { ids: ['contact'], action: 'DELETE' }));
   await screen.findByText(/Contato vinculado a processo ativo/);
-  expect(screen.getByRole('checkbox', { name: 'Selecionar Maria' }).getAttribute('aria-checked')).toBe('true');
-  client.clear();
-});
-
-it('expande o cartão com os dados e a exclusão, e seleciona todos os contatos da página', async () => {
-  const del = vi.spyOn(api, 'del').mockResolvedValue(undefined);
-  const { client } = setup();
-  fireEvent.click(await screen.findByRole('button', { name: 'Expandir Maria' }));
-  expect(screen.getByRole('button', { name: 'Recolher Maria' }).getAttribute('aria-expanded')).toBe('true');
-  expect(screen.getByRole('link', { name: 'Abrir cadastro' }).getAttribute('href')).toBe('/app/contacts/contact/data');
-  fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Excluir' }));
-  await waitFor(() => expect(del).toHaveBeenCalledWith('/contacts/contact'));
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar todos os contatos desta página' }));
   expect(screen.getByRole('checkbox', { name: 'Selecionar Maria' }).getAttribute('aria-checked')).toBe('true');
   client.clear();
 });

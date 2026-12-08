@@ -151,28 +151,27 @@ export function platformAreasForPage(pathname: string): readonly PlatformArea[] 
   if (!page || page === 'profile' || page === 'settings') return [];
   if (page === 'integrations') return sub ? INTEGRATION_AREA[sub] ?? ['PLATFORM'] : [];
   if (['repository', 'reviews', 'api-buscas'].includes(page)) return ['OPERATIONS'];
-  if (page === 'support' || page === 'acquisition') {
+  if (page === 'acquisition') {
     if (!sub) return [];
-    if ((page === 'support' && sub === 'whatsapp') || (page === 'acquisition' && sub === 'conversions')) return ['PLATFORM'];
-    return ['CLIENTS'];
+    return sub === 'conversions' ? ['PLATFORM'] : ['CLIENTS'];
   }
-  if (['accounts', 'tenants', 'users', 'team', 'admins', 'limits'].includes(page)) return ['CLIENTS'];
+  if (['accounts', 'tenants', 'users', 'team', 'admins', 'limits', 'captain'].includes(page)) return ['CLIENTS'];
   if (['plans', 'features', 'feature-flags', 'coupons', 'subscriptions', 'invoices', 'dunning', 'billing'].includes(page)) return ['BILLING'];
-  if (['activity', 'notices', 'audit', 'mail'].includes(page)) return ['PLATFORM'];
+  if (['activity', 'notices', 'audit'].includes(page)) return ['PLATFORM'];
   if (page === 'system') return ['OPERATIONS'];
   return PLATFORM_AREAS;
 }
 
 /** Área de cada integração (detalhe): operação técnica para consultas judiciais, índices e GitHub. */
 const INTEGRATION_AREA: Record<string, readonly PlatformArea[]> = {
-  asaas: ['PLATFORM'], 'office-charges': ['PLATFORM'], smtp: ['PLATFORM'], storage: ['PLATFORM'], google: ['PLATFORM'], sms: ['PLATFORM'], whatsapp: ['PLATFORM'],
+  asaas: ['PLATFORM'], 'office-charges': ['PLATFORM'], smtp: ['PLATFORM'], storage: ['PLATFORM'], google: ['PLATFORM'], sms: ['PLATFORM'],
   courts: ['OPERATIONS'], indices: ['OPERATIONS'], github: ['OPERATIONS'],
 };
 
 /** Páginas comuns que exigem ao menos uma destas áreas (a visão geral das integrações e as configurações). */
 export function platformAreasAnyForPage(pathname: string): readonly PlatformArea[] | null {
   const path = pathname.replace(/\/$/, '');
-  if (path === '/superadmin/support' || path === '/superadmin/acquisition') return ['CLIENTS', 'PLATFORM'];
+  if (path === '/superadmin/acquisition') return ['CLIENTS', 'PLATFORM'];
   if (path === '/superadmin/integrations') return ['PLATFORM', 'OPERATIONS'];
   if (path === '/superadmin/settings') return ['PLATFORM', 'OPERATIONS', 'BILLING', 'CLIENTS'];
   return null;
@@ -192,9 +191,7 @@ export type PlatformPermission =
   | 'platform.impersonate.readonly'
   | 'platform.ops.read'
   | 'platform.ops.write'
-  | 'platform.tenants.delete'
-  /** Responder no Atendimento (suporte do Orvya pelo WhatsApp): assumir, devolver, enviar e editar respostas rápidas. */
-  | 'platform.support.reply';
+  | 'platform.tenants.delete';
 
 export const PLATFORM_ROLE_PERMISSIONS: Record<'SUPER_ADMIN' | 'SUPPORT', PlatformPermission[]> = {
   SUPER_ADMIN: [
@@ -207,10 +204,9 @@ export const PLATFORM_ROLE_PERMISSIONS: Record<'SUPER_ADMIN' | 'SUPPORT', Platfo
     'platform.ops.read',
     'platform.ops.write',
     'platform.tenants.delete',
-    'platform.support.reply',
   ],
-  // Suporte só lê o painel, mas responde no Atendimento.
-  SUPPORT: ['platform.read', 'platform.impersonate.readonly', 'platform.ops.read', 'platform.support.reply'],
+  // Suporte só lê o painel.
+  SUPPORT: ['platform.read', 'platform.impersonate.readonly', 'platform.ops.read'],
 };
 
 export function hasPlatformPermission(role: string | null | undefined, p: PlatformPermission, access?: PlatformAccess): boolean {
@@ -220,13 +216,13 @@ export function hasPlatformPermission(role: string | null | undefined, p: Platfo
   if (p === 'platform.billing.write') return hasPlatformArea(access, 'BILLING');
   if (p === 'platform.superadmins.manage') return hasFullPlatformAccess(access);
   if (p === 'platform.ops.read' || p === 'platform.ops.write') return hasPlatformArea(access, 'OPERATIONS');
-  if (p === 'platform.impersonate' || p === 'platform.impersonate.readonly' || p === 'platform.tenants.delete' || p === 'platform.support.reply') return hasPlatformArea(access, 'CLIENTS');
+  if (p === 'platform.impersonate' || p === 'platform.impersonate.readonly' || p === 'platform.tenants.delete') return hasPlatformArea(access, 'CLIENTS');
   return true;
 }
 
 /** Presets reutilizam as capacidades existentes, sem transformar Suporte em escrita. */
 export const PLATFORM_ACCESS_PRESETS = {
-  SUPPORT: { label: 'Atendimento', description: 'Consulta de clientes, respostas no Atendimento do suporte e acesso aos escritórios somente para leitura.', role: 'SUPPORT', areas: ['CLIENTS'] },
+  SUPPORT: { label: 'Atendimento', description: 'Consulta de clientes e acesso aos escritórios somente para leitura.', role: 'SUPPORT', areas: ['CLIENTS'] },
   COMMERCIAL: { label: 'Comercial e cobrança', description: 'Clientes, condições comerciais, planos e cobranças.', role: 'SUPER_ADMIN', areas: ['CLIENTS', 'BILLING'] },
   MANAGEMENT: { label: 'Gestão', description: 'Operação comercial, integrações da plataforma, atividades e configurações.', role: 'SUPER_ADMIN', areas: ['CLIENTS', 'BILLING', 'PLATFORM'] },
   TECHNICAL: { label: 'Operação técnica', description: 'Buscas judiciais, índices, versões do sistema e GitHub.', role: 'SUPER_ADMIN', areas: ['OPERATIONS'] },

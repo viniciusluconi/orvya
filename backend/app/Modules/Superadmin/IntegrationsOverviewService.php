@@ -12,8 +12,6 @@ use App\Modules\Marketing\ConversionSettings;
 use App\Modules\Repository\GitHubSettingsService;
 use App\Modules\Rgps\FabricaSettings;
 use App\Modules\SearchApi\SearchApiService;
-use App\Modules\WhatsApp\WhatsAppIntegrationService;
-use App\Modules\WhatsApp\WhatsAppSettings;
 use Illuminate\Support\Carbon;
 use Throwable;
 
@@ -27,7 +25,7 @@ class IntegrationsOverviewService
 {
     /** Integração => área do painel. */
     public const AREA = [
-        'asaas' => 'PLATFORM', 'office-charges' => 'PLATFORM', 'smtp' => 'PLATFORM', 'storage' => 'PLATFORM', 'google' => 'PLATFORM', 'whatsapp' => 'PLATFORM', 'odsign' => 'PLATFORM', 'ads-conversions' => 'PLATFORM', 'fabrica-calculos' => 'PLATFORM',
+        'asaas' => 'PLATFORM', 'office-charges' => 'PLATFORM', 'smtp' => 'PLATFORM', 'storage' => 'PLATFORM', 'google' => 'PLATFORM', 'odsign' => 'PLATFORM', 'ads-conversions' => 'PLATFORM', 'fabrica-calculos' => 'PLATFORM',
         'courts' => 'OPERATIONS', 'indices' => 'OPERATIONS', 'github' => 'OPERATIONS',
     ];
 
@@ -52,7 +50,6 @@ class IntegrationsOverviewService
                 'smtp' => $this->smtp($platform),
                 'storage' => $this->storage($platform),
                 'google' => $this->google($platform),
-                'whatsapp' => $this->whatsapp(),
                 'odsign' => $this->odsign($platform),
                 'courts' => $this->courts(),
                 'indices' => $this->indices(),
@@ -72,7 +69,6 @@ class IntegrationsOverviewService
         'smtp' => ['E-mail', 'Envio dos e-mails da plataforma e dos escritórios.'],
         'storage' => ['Armazenamento', 'Bucket S3 compatível dos arquivos e documentos.'],
         'google' => ['Login com Google', 'Entrada e cadastro com a conta Google.'],
-        'whatsapp' => ['WhatsApp', 'Atendimento pelo WhatsApp da plataforma (Cloud API da Meta).'],
         'odsign' => ['ODSign', 'Aplicativo Orvya no ODSign: o botão Conectar com ODSign dos escritórios e os eventos em tempo real.'],
         'courts' => ['Buscas judiciais', 'JUS.BR, DJEN, lista diária, conectores dos tribunais e CAPTCHA.'],
         'indices' => ['Índices de cálculo', 'Banco Central, IBGE, IPEA e B3 para os cálculos jurídicos.'],
@@ -231,30 +227,6 @@ class IntegrationsOverviewService
         $detail = $o['connections']['active'].' '.($o['connections']['active'] === 1 ? 'escritório conectado' : 'escritórios conectados').($o['connections']['reconnect'] ? " · {$o['connections']['reconnect']} para reconectar" : '').$events;
 
         return self::item('odsign', ...self::NAMES['odsign'], state: $state, stateLabel: $label, detail: $detail, source: $o['source'], sourceLabel: $o['source'] === 'env' ? 'Servidor (ODSIGN_OAUTH_CLIENT_ID)' : ($o['source'] === 'db' ? 'Painel' : 'Não configurado'), lastTest: $o['lastTest'] ?? null, testable: (bool) $o['source'], toggle: null);
-    }
-
-    private function whatsapp(): array
-    {
-        $w = app(WhatsAppIntegrationService::class)->get();
-        $number = app(WhatsAppSettings::class)->number($w['fields']['phoneNumberId']['value'] ?? null);
-        if (! $w['configured']) {
-            [$state, $label] = ['off', 'Não configurado'];
-        } elseif (! $w['enabled']) {
-            [$state, $label] = ['off', 'Desligado'];
-        } else {
-            [$state, $label] = self::byTest($w['lastTest']);
-            // Conexão testada, mas o número não está na Cloud API: as mensagens não chegam ao Atendimento.
-            if ($state === 'active' && $number && WhatsAppIntegrationService::needsRegistration($number)) {
-                [$state, $label] = ['partial', 'Falta registrar o número'];
-            }
-        }
-        $sources = array_filter(array_column($w['fields'], 'source'));
-        $source = $sources === [] ? null : (in_array('db', $sources, true) ? 'db' : 'env');
-        $detail = $number ? trim(((string) ($number['verified_name'] ?? '')).' '.((string) ($number['display_phone_number'] ?? ''))) : null;
-
-        return self::item('whatsapp', ...self::NAMES['whatsapp'], state: $state, stateLabel: $label, detail: $detail ?: null, source: $source, sourceLabel: match ($source) {
-            'env' => 'Servidor (WHATSAPP_*)', 'db' => in_array('env', $sources, true) ? 'Painel e servidor' : 'Painel', default => 'Não configurado'
-        }, lastTest: $w['lastTest'], testable: $w['configured'], toggle: $w['configured'] ? ['enabled' => $w['enabled']] : null);
     }
 
     private function courts(): array

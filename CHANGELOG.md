@@ -1,5 +1,21 @@
 # Histórico de versões
 
+## [2.4.0] — 08/12/2026
+
+- Suporte: o chat do app e do Super Admin passa a ser o do Chatwoot, com o usuário já identificado
+- Suporte: servidor de ferramentas (MCP) para o assistente consultar e resolver a conta de quem está na conversa, desligado sem o token de acesso
+- Super Admin: saem o Atendimento, o WhatsApp da plataforma com os avisos automáticos, a caixa de e-mail e os assistentes do Amicus das caixas de entrada; o envio de e-mails, as devoluções e o Amicus dos escritórios continuam
+- Contatos: lista em tabela e ficha do contato em seções, com as abas e as ações no padrão das demais páginas
+- Visual: contadores à direita no menu lateral, ícones nas abas das Configurações e ajustes de fonte, cores e seções recolhíveis
+
+## [2.3.43] — 07/12/2026
+
+- Visual: interface mais leve, com ações das listas sem fundo em repouso, avatares suaves, contadores em azul claro e fundo dos modais menos escuro
+- Atividades: nas atrasadas, só a data fica em vermelho
+- Listas e páginas: cabeçalho das tabelas em cinza claro, trilha só nas páginas internas, Contatos em largura total e borda azul no campo ativo
+- Correções: a página não anda mais para o lado ao abrir um modal, e os formulários não acusam alteração sem que nada tenha mudado
+- Textos: contagens com singular e plural corretos nas telas do escritório
+
 ## [2.3.42] — 07/12/2026
 
 - Status dos tribunais: tribunal lento, mas que responde, aparece como funcionando; amarelo e vermelho só quando as consultas falham

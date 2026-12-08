@@ -36,7 +36,7 @@ const buttonVariants = cva(
         cancel: "bg-transparent text-secondary-foreground hover:text-foreground aria-expanded:text-foreground",
         destructive:
           "bg-[color:var(--identity-danger)] text-[color:var(--identity-primary-foreground)] transition-opacity [&:hover:not([aria-disabled=true])]:opacity-80 aria-expanded:opacity-80",
-        link: "text-primary-text hover:text-primary-text-hover",
+        link: "text-primary hover:text-primary-text-hover",
         "icon-link": "rounded-full text-primary hover:text-blue-500 dark:hover:text-blue-200",
       },
       size: {
@@ -59,7 +59,7 @@ const buttonVariants = cva(
       {
         variant: "ghost",
         size: ["xs", "sm", "lg", "inline"],
-        className: "text-primary-text underline-offset-4 hover:underline",
+        className: "text-primary underline-offset-4 hover:underline",
       },
       {
         variant: "ghost",

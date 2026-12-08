@@ -6,7 +6,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { date, todayIso } from '@/lib/format';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import { ACTIVITY_TYPES, ACTIVITY_TYPE_LABEL } from '@orvya/shared';
-import { AvatarStack, Icon, Button, Checkbox, Disclosure, Dropdown, EmptyState, rowActionsClass, Pagination, Skeleton, useToast } from '@orvya/ui';
+import { AvatarStack, Icon, Button, Checkbox, Dropdown, EmptyState, FormSection, rowActionsClass, Pagination, Skeleton, useToast } from '@orvya/ui';
 import { useQuickAdd } from '@/app/quickAdd';
 import { api, errorMessage } from '@/lib/api';
 import { useMembers } from '@/lib/lookups';
@@ -131,14 +131,14 @@ export default function WorkspacePage() {
             )}
             {open.length > 0 && <ActivityList plain items={open} onOpen={openActivity} />}
             {done.length > 0 && (
-              <Disclosure className="mt-4" title={`Concluídas (${done.length})`} open={showDone} onOpenChange={setShowDone}>
+              <FormSection collapsible className="mt-6" title={`Concluídas (${done.length})`} open={showDone} onOpenChange={setShowDone}>
                 <ActivityList plain items={done} onOpen={openActivity} />
-              </Disclosure>
+              </FormSection>
             )}
             {canceled.length > 0 && (
-              <Disclosure className="mt-4" title={`Canceladas (${canceled.length})`} open={showCanceled} onOpenChange={setShowCanceled}>
+              <FormSection collapsible className="mt-6" title={`Canceladas (${canceled.length})`} open={showCanceled} onOpenChange={setShowCanceled}>
                 <ActivityList plain items={canceled} onOpen={openActivity} />
-              </Disclosure>
+              </FormSection>
             )}
             <Pagination {...pagination} />
           </>

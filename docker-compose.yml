@@ -60,14 +60,12 @@ x-php-env: &php-env
   GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
   # GitHub (Super Admin › Repositório): em branco, vale o token salvo no painel.
   GITHUB_TOKEN: ${GITHUB_TOKEN:-}
-  # WhatsApp da plataforma (Super Admin › Atendimento): em branco, valem as credenciais salvas no painel.
-  WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
-  WHATSAPP_WABA_ID: ${WHATSAPP_WABA_ID:-}
-  WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
-  WHATSAPP_APP_ID: ${WHATSAPP_APP_ID:-}
-  WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
-  WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
-  WHATSAPP_API_VERSION: ${WHATSAPP_API_VERSION:-}
+  # Chat do suporte no app, pelo Chatwoot: em branco, o app fica sem chat.
+  SUPPORT_CHATWOOT_URL: ${SUPPORT_CHATWOOT_URL:-}
+  SUPPORT_CHATWOOT_WEBSITE_TOKEN: ${SUPPORT_CHATWOOT_WEBSITE_TOKEN:-}
+  SUPPORT_CHATWOOT_HMAC_TOKEN: ${SUPPORT_CHATWOOT_HMAC_TOKEN:-}
+  # Servidor MCP do atendimento, para o assistente do Chatwoot: SHA-256 do token. Em branco, fica desligado.
+  SUPPORT_MCP_TOKEN_HASH: ${SUPPORT_MCP_TOKEN_HASH:-}
   # Amicus: "Continuar com ChatGPT" só com CAPTAIN_CHATGPT_CLIENT_ID (aprovado pela OpenAI); login do Codex
   # (CAPTAIN_CHATGPT_CODEX, renovação com CAPTAIN_CODEX_CLIENT_ID) e token do Claude Code (CAPTAIN_CLAUDE_CODE_TOKEN).
   # Em branco, o config/orvya.php aplica o padrão.

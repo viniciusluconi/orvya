@@ -197,6 +197,20 @@
   to { grid-template-rows: 1fr; opacity: 1; }
 }
 
+/* Accordions (`Collapsible`: seções dos formulários, `Disclosure` e grupos do menu): abrem e fecham em 200 ms pela altura
+   da linha da grade. O corte do excesso vale só durante a animação, para não cortar o anel de foco nem os menus. */
+[data-slot='collapsible-content'] { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr; }
+[data-slot='collapsible-content'][data-state='open'] { animation: collapsible-open 200ms ease-out; }
+[data-slot='collapsible-content'][data-state='closed'] { animation: collapsible-close 200ms ease-out forwards; }
+@keyframes collapsible-open {
+  from { grid-template-rows: 0fr; opacity: 0; overflow: hidden; }
+  to { grid-template-rows: 1fr; opacity: 1; overflow: hidden; }
+}
+@keyframes collapsible-close {
+  from { grid-template-rows: 1fr; opacity: 1; overflow: hidden; }
+  to { grid-template-rows: 0fr; opacity: 0; overflow: hidden; }
+}
+
 @keyframes activity-check-in {
   from { transform: scale(0.65); opacity: 0.4; }
   65% { transform: scale(1.15); opacity: 1; }
@@ -533,8 +547,8 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
    antes, Regular). */
 :is(.sidebar-nav-item, [data-slot='sidebar-menu-button'], [data-slot='sidebar-menu-sub-button']) { font-weight: 500; }
 /* Item ativo: sem barra azul na borda esquerda (removida em 05/12/2026; antes, 5 × 20 px). */
-/* Item ativo: texto e ícone na cor azul primária do app (05/12/2026). */
-:is(.sidebar-nav-item, [data-slot='sidebar-menu-button'], [data-slot='sidebar-menu-sub-button']):is([aria-current='page'], [aria-current='true'], [data-active='true']) { color: var(--primary) !important; }
+/* Item ativo: igual ao hover, no fundo, no texto e no ícone (desde 08/12/2026; antes, texto e ícone em azul). */
+:is(.sidebar-nav-item, [data-slot='sidebar-menu-button'], [data-slot='sidebar-menu-sub-button']):is([aria-current='page'], [aria-current='true'], [data-active='true']) { background-color: var(--sidebar-accent); color: var(--sidebar-accent-foreground); }
 
 /* Ícones do menu lateral (escritório, Super Admin e menu secundário): todos com 17 px (15 px até 05/12/2026; 14 px até 29/11/2026), expandido ou
    recolhido, com o desenho ocupando a caixa inteira (desde 28/11/2026). O ícone do botão do menu tem o mesmo tamanho. */
@@ -549,7 +563,7 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
 }
 
 .activity-title {
-  color: var(--primary-text);
+  color: var(--primary);
   font-weight: 400;
 }
 :is([data-slot='dialog-content'], [data-slot='drawer-content']) .activity-title {
@@ -708,10 +722,10 @@ html:has(:is([data-slot='dialog-overlay'], [data-slot='alert-dialog-overlay'], [
   background-color: color-mix(in srgb, var(--modal-overlay) 40%, var(--background));
 }
 
-/* Chat do suporte (widget da caixa de website, lib/supportChat.ts): o botão flutuante some enquanto um modal, uma gaveta
+/* Chat do suporte (Chatwoot, lib/supportChat.ts): o botão flutuante some enquanto um modal, uma gaveta
    ou um painel lateral está aberto — no canto inferior direito ele cobriria o rodapé das gavetas com o botão principal, e
    com o modal aberto nem receberia o clique. A janela do chat, se aberta, continua. */
-body:has(:is([data-slot='dialog-content'], [data-slot='alert-dialog-content'], [data-slot='drawer-content'], [data-slot='sheet-content'])) .orvya-widget-holder:not(.orvya--open) ~ .orvya-bubble {
+body:has(:is([data-slot='dialog-content'], [data-slot='alert-dialog-content'], [data-slot='drawer-content'], [data-slot='sheet-content'])) .woot-widget-holder.woot--hide ~ .woot--bubble-holder .woot-widget-bubble {
   visibility: hidden;
 }
 

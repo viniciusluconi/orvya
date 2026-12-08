@@ -1,7 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import { Icon } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
-import { AmicusAnimated } from '@/widget/icons';
+import { AmicusAnimated } from '@/modules/captain/icons';
 import { useCaptainFeature } from './api';
 import type { ChatMention } from './chat/api';
 

@@ -215,11 +215,12 @@ describe('alça de arrastar e carregamento', () => {
 });
 
 describe('abas e tabela', () => {
-  it('as abas mostram a situação, sem contador e sem mudar o rótulo da aba', () => {
-    render(<Tabs ariaLabel="Seções" value="a" onChange={vi.fn()} items={[{ key: 'a', label: 'Membros', count: 3 }, { key: 'b', label: 'Cobranças', status: { tone: 'warning', label: '2 em atraso' } }]} />);
+  it('as abas mostram o contador e a situação, sem mudar o rótulo da aba', () => {
+    render(<Tabs ariaLabel="Seções" value="a" onChange={vi.fn()} items={[{ key: 'a', label: 'Membros', count: 3 }, { key: 'z', label: 'Convites', count: 0 }, { key: 'b', label: 'Cobranças', status: { tone: 'warning', label: '2 em atraso' } }]} />);
     const tablist = within(screen.getByRole('tablist', { name: 'Seções' }));
-    // O contador fica só no menu secundário: a aba não mostra o `count`.
-    expect(tablist.getByRole('tab', { name: 'Membros' }).querySelector('[data-slot="tab-count"]')).toBeNull();
+    expect(tablist.getByRole('tab', { name: 'Membros' }).querySelector('[data-slot="tab-count"]')!.textContent).toBe('3');
+    // Sem itens, a aba fica sem contador.
+    expect(tablist.getByRole('tab', { name: 'Convites' }).querySelector('[data-slot="tab-count"]')).toBeNull();
     expect(within(tablist.getByRole('tab', { name: /^Cobranças/ })).getByRole('img', { name: '2 em atraso' })).toBeTruthy();
   });
 

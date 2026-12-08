@@ -52,7 +52,7 @@ function ago(at: string, now: number = Date.now()) {
  * Item no padrão do Efí: à esquerda o título (14 px, semibold, numa linha), o vínculo e o texto (14 px; o texto em
  * Grafite, com as quebras preservadas e até duas linhas; o que não couber termina em reticências), a sugestão de
  * audiência e o link "Visualizar" com o ícone da categoria; à direita o botão de leitura e, embaixo, o tempo relativo.
- * Não lida em Bruma; cada uma num cartão com borda fina e o raio padrão das superfícies (`--radius`).
+ * Não lida em Bruma, com o raio padrão das superfícies (`--radius`); sem borda em volta de cada uma (desde 08/12/2026).
  */
 function PanelItem({ alert: a, onOpen, onToggleRead, onHearingSuggestion }: {
   alert: AlertRow;
@@ -63,7 +63,7 @@ function PanelItem({ alert: a, onOpen, onToggleRead, onHearingSuggestion }: {
   const unread = !a.readAt;
   const title = formatAlertText(a.title);
   return (
-    <li data-unread={unread || undefined} className="group/alert rounded-lg border border-border data-[unread]:bg-primary-soft">
+    <li data-unread={unread || undefined} className="group/alert rounded-lg data-[unread]:bg-primary-soft">
       <div className="flex gap-3 p-3">
         <div className="flex min-w-0 flex-1 flex-col">
           <button type="button" className="min-w-0 cursor-pointer bg-transparent p-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" onClick={onOpen}>
@@ -77,7 +77,7 @@ function PanelItem({ alert: a, onOpen, onToggleRead, onHearingSuggestion }: {
           </button>
           {!!a.matter && !!a.hearingSuggestions?.length && <div className="mt-2"><HearingSuggestions alert={a} onSelect={onHearingSuggestion} /></div>}
           {a.link && (
-            <button type="button" className="mt-2 inline-flex w-fit cursor-pointer items-center gap-2 bg-transparent p-0 text-sm text-primary-text hover:text-primary-text-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" onClick={onOpen}>
+            <button type="button" className="mt-2 inline-flex w-fit cursor-pointer items-center gap-2 bg-transparent p-0 text-sm text-primary hover:text-primary-text-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" onClick={onOpen}>
               Visualizar
               {/* 14 px, dois degraus abaixo do texto de 14 px: o ícone da categoria só acompanha o link (29/11/2026). */}
               <Icon name={ALERT_ICON[a.category] ?? ALERT_ICON.OTHER} className="size-3.5!" aria-hidden />

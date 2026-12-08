@@ -13,9 +13,6 @@ use App\Models\Publication;
 use App\Models\Subscription;
 use App\Modules\Captain\AnthropicClient;
 use App\Modules\Captain\CaptainSettings;
-use App\Modules\Captain\Engine\ChatGptEngine;
-use App\Modules\Captain\Engine\RoutedEngine;
-use App\Modules\Captain\Office\ChatGptOAuth;
 use App\Modules\Captain\Office\FakeOfficeLlm;
 use App\Modules\Captain\Office\OfficeAdminService;
 use App\Modules\Captain\Office\OfficeLlm;
@@ -562,7 +559,7 @@ class CaptainOfficeTest extends TestCase
         ]]);
     }
 
-    public function test_motor_conecta_claude_e_chatgpt_e_escolhe_a_conta_do_app_e_do_atendimento(): void
+    public function test_motor_conecta_claude_e_chatgpt_e_escolhe_a_conta_do_app(): void
     {
         $sa = $this->enable();
         $exp = time() + 3600;
@@ -577,60 +574,22 @@ class CaptainOfficeTest extends TestCase
         $this->assertSame(['ANTHROPIC' => true, 'CHATGPT' => true], $view->json('settings.ready'));
 
         // O Amicus do escritório passa a usar o ChatGPT do motor.
-        $sa['client']->put('/superadmin/captain/settings', ['officeProvider' => 'CHATGPT', 'supportProvider' => 'CHATGPT'])->assertOk()
-            ->assertJsonPath('settings.officeProvider', 'CHATGPT')->assertJsonPath('settings.supportProvider', 'CHATGPT');
+        $sa['client']->put('/superadmin/captain/settings', ['officeProvider' => 'CHATGPT'])->assertOk()->assertJsonPath('settings.officeProvider', 'CHATGPT');
         $t = $this->createTenantWithOwner();
         $this->llm->script = [['text' => 'ok']];
         $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'texto'])->assertOk();
         $this->assertSame(['provider' => 'CHATGPT', 'accessToken' => self::jwt(['exp' => $exp]), 'accountId' => 'acc_motor'], $this->llm->calls[0]['credential']);
         $this->assertSame((string) config('orvya.captain.chatgpt_model'), $this->llm->calls[0]['model']);
 
-        // Sem o ChatGPT, as duas contas voltam para a Anthropic (o token do Claude).
+        // Sem o ChatGPT, o Amicus volta para a Anthropic (o token do Claude).
         $view = $sa['client']->del('/superadmin/captain/settings/chatgpt')->assertOk();
-        $this->assertSame(['ANTHROPIC', 'ANTHROPIC', false], [$view->json('settings.officeProvider'), $view->json('settings.supportProvider'), $view->json('settings.chatgpt.connected')]);
+        $this->assertSame(['ANTHROPIC', false], [$view->json('settings.officeProvider'), $view->json('settings.chatgpt.connected')]);
         $this->llm->script = [['text' => 'ok']];
         $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'texto'])->assertOk();
         $this->assertSame(['provider' => 'CAPTAIN', 'apiKey' => $token], end($this->llm->calls)['credential']);
 
         config(['orvya.captain.claude_code_token' => false]);
         $sa['client']->put('/superadmin/captain/settings', ['apiKey' => $token])->assertStatus(422);
-    }
-
-    public function test_atendimento_pelo_chatgpt_guarda_o_agente_a_conversa_e_roda_as_ferramentas(): void
-    {
-        app(CaptainSettings::class)->saveChatgpt(app(ChatGptOAuth::class)->fromCodexAuth(self::codexAuth(time() + 3600)), null);
-        $engine = app(ChatGptEngine::class);
-        $spec = ['name' => 'Amicus · Suporte', 'description' => 'd', 'model' => 'claude-opus-5-5', 'system' => 'Você atende clientes.',
-            'tools' => [['name' => 'buscar_faq', 'description' => 'Busca na FAQ', 'input_schema' => ['type' => 'object', 'properties' => ['q' => ['type' => 'string']]]]],
-            'mcpServers' => [], 'metadata' => []];
-        $agent = $engine->syncAgent($spec, null, null);
-        $this->assertStringStartsWith(ChatGptEngine::AGENT_PREFIX, $agent['id']);
-        $this->assertSame(2, $engine->syncAgent($spec, $agent['id'], $agent['version'])['version']);
-        $sid = $engine->createSession($agent['id'], 2, $engine->environment(null), ['budgetCents' => 100, 'vaultIds' => [], 'title' => 't', 'metadata' => []]);
-
-        $this->llm->script = [['text' => 'Achei na FAQ.', 'tools' => [['buscar_faq', ['q' => 'prazo']]]], ['text' => 'Pode deixar.']];
-        $calls = [];
-        $tool = function (string $name, array $input) use (&$calls) {
-            $calls[] = [$name, $input];
-
-            return ['Resposta da FAQ', false];
-        };
-        $r = app(RoutedEngine::class)->run($sid, [
-            ['type' => 'system.message', 'content' => [['type' => 'text', 'text' => 'Contato: Ana']]],
-            ['type' => 'user.message', 'content' => [['type' => 'text', 'text' => 'Qual o prazo?']]],
-        ], $tool);
-        $this->assertSame(['Achei na FAQ.'], $r['messages']);
-        $this->assertSame(['buscar_faq'], $r['tools']);
-        $this->assertSame([['buscar_faq', ['q' => 'prazo']]], $calls);
-        $this->assertSame(['resultado' => 'Resposta da FAQ'], $this->llm->toolResults[0]['result']);
-        $this->assertSame('CHATGPT', $this->llm->calls[0]['credential']['provider']);
-        $this->assertStringContainsString('Você atende clientes.', $this->llm->calls[0]['system']);
-        $this->assertStringContainsString('Contato: Ana', $this->llm->calls[0]['system']);
-        $this->assertSame(['buscar_faq'], $this->llm->calls[0]['tools']);
-
-        // A conversa continua na mesma sessão: o ChatGPT recebe as mensagens anteriores.
-        $engine->run($sid, [['type' => 'user.message', 'content' => [['type' => 'text', 'text' => 'Obrigada']]]], $tool);
-        $this->assertSame([['role' => 'user', 'content' => 'Qual o prazo?'], ['role' => 'assistant', 'content' => 'Achei na FAQ.'], ['role' => 'user', 'content' => 'Obrigada']], $this->llm->calls[1]['messages']);
     }
 
     public function test_login_pelo_servidor_gera_o_link_conclui_e_guarda_a_credencial_do_dono(): void

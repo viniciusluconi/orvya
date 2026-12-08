@@ -13,7 +13,6 @@ use App\Models\Plan;
 use App\Models\PlanPrice;
 use App\Models\Session;
 use App\Models\Subscription;
-use App\Models\SupportConsent;
 use App\Models\Tenant;
 use App\Models\TenantAttribution;
 use App\Models\User;
@@ -127,19 +126,6 @@ class SignupTest extends TestCase
         $this->assertNull(User::admin()->where('email', $plain['email'])->value('signupProcessVolume'));
         AcessoAgent::guest($this)->post('/auth/signup', ['name' => 'Pessoa', 'email' => 'faixa-'.self::uid().'@teste.local', 'phone' => '(45) 99999-1234', 'password' => 'Senha-2026!', 'processVolume' => 'MUITOS'])
             ->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'processVolume');
-    }
-
-    public function test_cadastro_aceita_os_avisos_da_conta_pelo_whatsapp_pelo_texto_legal(): void
-    {
-        // Celular próprio do teste: o aceite é do número, e os testes não dependem do que outro deixou no banco.
-        $digits = '4598'.random_int(1000000, 9999999);
-        $phone = '('.substr($digits, 0, 2).') '.substr($digits, 2, 5).'-'.substr($digits, 7);
-        ['agent' => $agent, 'input' => $input, 'token' => $token] = $this->iniciar(['phone' => $phone]);
-        $agent->post('/auth/signup/verify', ['token' => $token, 'code' => $this->codigoEnviado($input['email'], 'signup-verification')])->assertOk();
-        $user = User::admin()->where('email', $input['email'])->firstOrFail();
-        $consent = SupportConsent::admin()->where('phone', '55'.$digits)->where('purpose', 'ACCOUNT')->firstOrFail();
-        $this->assertSame([true, 'SIGNUP', $user->id, 'cadastro-2026-11'], [$consent->granted, $consent->source, $consent->userId, $consent->textVersion]);
-        $this->assertNull(SupportConsent::admin()->where('phone', '55'.$digits)->where('purpose', 'MARKETING')->first(), 'o cadastro não aceita as novidades');
     }
 
     public function test_cadastro_grava_no_escritorio_a_origem_que_chegou_pela_url(): void

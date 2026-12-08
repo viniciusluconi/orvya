@@ -25,7 +25,7 @@ export interface TabItem<K extends string = string> {
   label: ReactNode;
   /** Ícone antes do rótulo (16 px). */
   icon?: ReactNode;
-  /** Quantidade de itens, ao lado do rótulo no menu secundário (`SecondarySidebar`); as abas não mostram contador. */
+  /** Quantidade de itens, ao lado do rótulo; nas abas, o zero não aparece. */
   count?: number;
   /** Bolinha de situação ao lado do rótulo; `label` é o texto para leitores de tela. */
   status?: { tone: StatusTone; label: string } | null;
@@ -40,8 +40,8 @@ export interface TabItem<K extends string = string> {
 }
 
 /**
- * Conteúdo padrão de uma aba (`Tabs`) e de um item do menu secundário (`SecondarySidebar`): ícone, rótulo, contador (só
- * no menu secundário; as abas não mostram contador) e situação. O contador é visual: o nome do item continua o rótulo
+ * Conteúdo padrão de uma aba (`Tabs`) e de um item do menu secundário (`SecondarySidebar`): ícone, rótulo, contador
+ * (nas abas desde 08/12/2026, quando há itens) e situação. O contador é visual: o nome do item continua o rótulo
  * (e a situação, que tem nome próprio), igual no aplicativo e no Super Admin.
  */
 export function TabContent<K extends string>({ item, sidebar = false }: { item: TabItem<K>; sidebar?: boolean }) {
@@ -50,6 +50,7 @@ export function TabContent<K extends string>({ item, sidebar = false }: { item: 
       {item.icon && <span aria-hidden className={cn('flex shrink-0', sidebar ? '[&_:is(svg,[data-symbol])]:size-5' : '[&_:is(svg,[data-symbol])]:size-4.5')}>{item.icon}</span>}
       {sidebar ? <span className="min-w-0 flex-1 truncate">{item.label}</span> : item.label}
       {sidebar && item.count !== undefined && <Badge data-slot="tab-count" aria-hidden className="tabular-nums">{item.count.toLocaleString('pt-BR')}</Badge>}
+      {!sidebar && !!item.count && <span data-slot="tab-count" aria-hidden className="orvya-tab-count tabular-nums">{item.count.toLocaleString('pt-BR')}</span>}
       {item.status && <StatusDot tone={item.status.tone} label={item.status.label} />}
       {item.badge}
     </>
@@ -163,7 +164,7 @@ function TabMore<K extends string>({ items, onPick, renderLink }: { items: TabIt
 /**
  * Abas do shadcn com ativação manual: setas, Home e End movem o foco; clique, Enter ou Espaço abrem o painel.
  * Com `renderLink` (ou itens com `to`), as abas viram links de rota dentro de uma navegação com a mesma aparência; o
- * link recebe o conteúdo padrão da aba (`content`), com a situação e sem contador. As abas que não cabem na linha vão
+ * link recebe o conteúdo padrão da aba (`content`), com o contador e a situação. As abas que não cabem na linha vão
  * para o menu "Mais", no fim da barra.
  */
 export function Tabs<K extends string>({
@@ -213,7 +214,7 @@ export function Tabs<K extends string>({
     );
   }
   return (
-    // O clique chama `onChange`; o Radix só cuida do foco itinerante e do estado selecionado. A pílula envolve a lista e
+    // O clique chama `onChange`; o Radix só cuida do foco itinerante e do estado selecionado. A barra envolve a lista e
     // o "Mais", que fica fora do tablist (lá só cabem abas).
     <TabsRoot ref={(node: HTMLDivElement | null) => { bar.current = node; frame.current = node; }} value={value} activationMode="manual" className={cn('relative max-w-full min-w-0 self-stretch', className)}>
       <div data-tab-frame="" className="orvya-tab-bar">
@@ -934,17 +935,17 @@ export function Pagination({
               options={sizes.map(n => ({ value: String(n), label: `${n} por página` }))} />
           </div>
         )}
-        {/* Desenho do dono (26/11/2026): setas finas de 24 px em caixas de 20 px, números de 13 px em caixas de 32 px, 2 px
-            entre os itens, sem fundo e só em cinza (desde 26/11/2026): números e setas em Grafite, o hover e a página atual
-            na cor do texto e as setas desativadas a 50%. */}
-        <PaginationContent className="m-0 list-none flex-wrap p-0">
+        {/* Paginação compacta (desde 08/12/2026): setas em caixas de 20 px e números em caixas de no mínimo 24 px, com 28 px de
+            altura, sem espaço entre os itens e sem fundo. Números e setas em Grafite, o hover na cor do texto, a página atual
+            em azul primário e negrito (600) e as setas desativadas a 50%. */}
+        <PaginationContent className="m-0 list-none flex-wrap gap-0 p-0">
           <PaginationItem>
             <Button
               type="button"
               variant="ghost"
               size="icon-sm"
               // Só a seta, sem o texto "Anterior" (desde 26/11/2026); o nome fica no rótulo acessível.
-              className="no-fill h-8 w-5 text-muted-foreground hover:bg-transparent hover:text-foreground aria-expanded:bg-transparent [&_:is(svg,[data-symbol])]:size-(--icon-lg)!"
+              className="no-fill h-7 w-5 text-muted-foreground hover:bg-transparent hover:text-foreground aria-expanded:bg-transparent [&_:is(svg,[data-symbol])]:size-(--icon-md)!"
               aria-label="Página anterior"
               disabled={page <= 1}
               onClick={(e) => go(page - 1, e.currentTarget)}
@@ -964,7 +965,7 @@ export function Pagination({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="h-8 w-8 min-w-8 px-0 text-sm! font-normal! text-muted-foreground tabular-nums hover:text-foreground aria-[current=page]:cursor-default aria-[current=page]:text-foreground aria-[current=page]:no-underline"
+                    className="h-7 w-auto min-w-6 px-1 text-sm! font-normal! text-muted-foreground tabular-nums hover:text-foreground aria-[current=page]:cursor-default aria-[current=page]:font-semibold! aria-[current=page]:text-primary! aria-[current=page]:no-underline"
                     aria-label={`Página ${n}`}
                     aria-current={n === page ? 'page' : undefined}
                     onClick={(e) => n !== page && go(n, e.currentTarget)}
@@ -982,7 +983,7 @@ export function Pagination({
               type="button"
               variant="ghost"
               size="icon-sm"
-              className="no-fill h-8 w-5 text-muted-foreground hover:bg-transparent hover:text-foreground aria-expanded:bg-transparent [&_:is(svg,[data-symbol])]:size-(--icon-lg)!"
+              className="no-fill h-7 w-5 text-muted-foreground hover:bg-transparent hover:text-foreground aria-expanded:bg-transparent [&_:is(svg,[data-symbol])]:size-(--icon-md)!"
               aria-label="Próxima página"
               disabled={pages !== null ? page >= pages : !hasMore}
               onClick={(e) => go(page + 1, e.currentTarget)}
@@ -997,7 +998,8 @@ export function Pagination({
 }
 
 /**
- * Seção dos formulários longos (cadastros de contato e de processo, envelope do ODSign, dados de cobrança do checkout):
+ * Seção dos formulários longos (cadastros de contato e de processo, envelope do ODSign, dados de cobrança do checkout)
+ * e das atividades concluídas e canceladas da área de trabalho:
  * título em font-heading sobre a divisória, com os campos abaixo. `collapsible` é o accordion
  * das seções opcionais, recolhido ao abrir o formulário (ou aberto, com `defaultOpen`), com o cabeçalho como gatilho
  * dentro do título (`h2 > button`). `keepMounted` mantém os campos montados, ocultos, para preservarem o valor e o
@@ -1073,7 +1075,7 @@ export function FormSection({
   }
   return (
     <Collapsible asChild open={open} onOpenChange={change}>
-      <section data-slot="form-section" aria-labelledby={titleId} className={cn('flex min-w-0 flex-col gap-4', className)}>
+      <section data-slot="form-section" aria-labelledby={titleId} className={cn('flex min-w-0 flex-col', className)}>
         <div className="border-b border-border pb-2">
           <h2 id={titleId} className="m-0">
             <CollapsibleTrigger
@@ -1088,9 +1090,9 @@ export function FormSection({
         </div>
         <CollapsibleContent
           ref={content}
-          forceMount={keepMounted ? true : undefined}
-          hidden={keepMounted ? !open : undefined}
-          className="flex min-w-0 flex-col gap-4"
+          keepMounted={keepMounted}
+          // O espaço abaixo do título fica dentro do painel, para abrir e fechar junto com ele.
+          className="flex min-w-0 flex-col gap-4 pt-4"
         >
           {children}
         </CollapsibleContent>
@@ -1128,7 +1130,7 @@ export function Disclosure({
           {title}
         </Button>
       </CollapsibleTrigger>
-      <CollapsibleContent forceMount={keepMounted ? true : undefined} className={cn('min-w-0 pt-2', keepMounted && 'data-[state=closed]:hidden')}>
+      <CollapsibleContent keepMounted={keepMounted} className="min-w-0 pt-2">
         {children}
       </CollapsibleContent>
     </Collapsible>

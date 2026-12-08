@@ -26,7 +26,6 @@ const summary = (key: IntegrationKey, name: string, extra: Partial<IntegrationSu
 const ITEMS = [
   summary('storage', 'Armazenamento', { sourceLabel: 'Painel (S3)', lastTest: { ok: true, at: '2026-11-09T10:00:00Z' } }),
   summary('smtp', 'E-mail', { source: 'env', sourceLabel: 'Servidor (SMTP_HOST)', testable: false }),
-  summary('whatsapp', 'WhatsApp'),
   summary('ads-conversions', 'Conversões de anúncios'),
   summary('github', 'GitHub'),
   summary('google', 'Login com Google', { state: 'error', stateLabel: 'Com erro', detail: 'Token recusado pelo Google.', toggle: { enabled: true }, lastTest: { ok: false, at: '2026-11-09T11:00:00Z', error: 'Token recusado pelo Google.' } }),
@@ -50,7 +49,7 @@ describe('visão geral das integrações', () => {
   it('resume a situação de cada integração e leva ao detalhe dela', async () => {
     renderPage();
     const google = await row('Login com Google');
-    for (const name of ['GitHub', 'WhatsApp', 'Conversões de anúncios']) expect(screen.queryByText(name)).toBeNull();
+    for (const name of ['GitHub', 'Conversões de anúncios']) expect(screen.queryByText(name)).toBeNull();
     expect(within(google).getByText('Com erro')).toBeTruthy();
     expect(within(google).getByText('Falhou')).toBeTruthy();
     expect(within(await row('E-mail')).getByText('Servidor (SMTP_HOST)')).toBeTruthy();

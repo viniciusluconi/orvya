@@ -6,7 +6,6 @@ use App\Core\Context\Ctx;
 use App\Core\Context\RequestCtx;
 use App\Core\Database\Db;
 use App\Models\Contact;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB as Database;
 use Tests\TestCase;
 
@@ -23,7 +22,7 @@ class RlsCoberturaTest extends TestCase
      */
     private const ADMIN_ONLY = [
         'CouponRedemption', 'OutboundMessage', 'PlatformInvoice', 'PublicCollectionUse', 'PublicLookupEvent',
-        'ReconciliationItem', 'Session', 'Subscription', 'SupportOutreach', 'WebhookEvent',
+        'ReconciliationItem', 'Session', 'Subscription', 'WebhookEvent',
     ];
 
     /** Catálogos com linhas globais ("tenantId" nulo) legíveis por todos os escritórios. */
@@ -115,26 +114,6 @@ class RlsCoberturaTest extends TestCase
             }
         }
         $this->assertEqualsCanonicalizing(self::GLOBAL_REFERENCE, array_keys($extra));
-    }
-
-    /**
-     * Tabelas de plataforma com dados de pessoas (atendimento do suporte do Orvya, WhatsApp e as mensagens automáticas:
-     * consentimentos e envios): nenhum privilégio para o runtime dos escritórios, inclusive na sequência do `seq`; só o
-     * papel administrativo acessa.
-     */
-    public function test_tabelas_do_atendimento_ficam_fechadas_para_o_runtime(): void
-    {
-        $role = self::runtimeRole();
-        $admin = (string) config('database.connections.admin.username');
-        foreach (['SupportContact', 'SupportConversation', 'SupportMessage', 'WhatsAppTemplate', 'SupportConsent', 'SupportOutreach'] as $table) {
-            foreach (['SELECT', 'INSERT', 'UPDATE', 'DELETE'] as $privilege) {
-                $this->assertFalse((bool) Database::connection('owner')->selectOne('SELECT has_table_privilege(?, ?, ?) AS ok', [$role, "public.\"$table\"", $privilege])->ok, "$role $privilege $table");
-                $this->assertTrue((bool) Database::connection('owner')->selectOne('SELECT has_table_privilege(?, ?, ?) AS ok', [$admin, "public.\"$table\"", $privilege])->ok, "$admin $privilege $table");
-            }
-        }
-        $this->assertFalse((bool) Database::connection('owner')->selectOne('SELECT has_sequence_privilege(?, ?, ?) AS ok', [$role, 'public."SupportMessage_seq_seq"', 'USAGE'])->ok);
-        $this->expectException(QueryException::class);
-        Db::app()->select('SELECT 1 FROM "SupportMessage" LIMIT 1');
     }
 
     public function test_papel_de_runtime_nao_ignora_o_rls(): void

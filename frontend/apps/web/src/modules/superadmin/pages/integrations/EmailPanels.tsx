@@ -5,8 +5,6 @@ import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { ErrorCard, useSaPerms } from '../../ui';
 import { useUrlTab } from '../../kit';
-import { useNavigate } from 'react-router-dom';
-import { mailPath } from '../../paths';
 
 interface LastRun { ok: boolean; at: string; error?: string }
 interface EmailOverview {
@@ -23,13 +21,12 @@ interface EmailOverview {
   };
   smtpConfigured: boolean;
   transport: 'api' | 'smtp' | null;
-  inbox: { lastUid?: number; lastRunAt?: string; lastWebhookAt?: string; lastResult?: { processed: number; bounces: number; support: number } };
+  inbox: { lastUid?: number; lastRunAt?: string; lastWebhookAt?: string; lastResult?: { processed: number; bounces: number } };
   stats: {
     byStatus: Record<string, number>;
     total: number;
     bounceRate: number;
     byTemplate: { template: string; label: string; count: number; bounced: number }[];
-    inbound: Record<string, number>;
     daily: { day: string; count: number; bounced: number; failed: number }[];
     suppressed: number;
   };
@@ -70,8 +67,7 @@ type Section = 'overview' | 'sent' | 'deliverability' | 'blocked' | 'api' | 'smt
 const SECTIONS: Section[] = ['overview', 'sent', 'deliverability', 'blocked', 'api', 'smtp', 'reach'];
 
 /**
- * Super Admin › Integrações › E-mail, em seções no menu lateral: visão geral, caixa de entrada (como um cliente de
- * e-mail), e-mails enviados pelo Orvya, entregabilidade, endereços bloqueados, API da Hostinger, SMTP de reserva e
+ * Super Admin › Integrações › E-mail, em seções no menu lateral: visão geral, e-mails enviados pelo Orvya, entregabilidade, endereços bloqueados, API da Hostinger, SMTP de reserva e
  * campanhas no Reach.
  */
 export function EmailIntegration({ defaultRecipient, smtp, sent }: { defaultRecipient: string; smtp: ReactNode; sent: ReactNode }) {
@@ -113,29 +109,22 @@ export function EmailIntegration({ defaultRecipient, smtp, sent }: { defaultReci
 }
 
 function Overview({ d, go }: { d: EmailOverview; go: (s: Section) => void }) {
-  const navigate = useNavigate();
   const s = d.stats;
   const sent = (s.byStatus.SENT ?? 0) + (s.byStatus.BOUNCED ?? 0);
   const inbox = d.inbox;
   const steps: { label: string; detail: string; ok: boolean; section: Section }[] = [
     { label: 'Envio pela API da Hostinger', detail: d.api.enabled ? `Saindo por ${d.api.address}` : d.api.connected ? 'Conectada, mas o envio pela API está desligado' : 'Não conectada', ok: d.api.enabled, section: 'api' },
-    { label: 'Leitura da caixa (devoluções e atendimento)', detail: d.api.webhook ? `Webhook ativo${inbox.lastRunAt ? ` · última leitura ${dateTime(inbox.lastRunAt)}` : ''}` : 'Sem webhook: só a leitura de 10 em 10 minutos', ok: !!d.api.webhook, section: 'api' },
+    { label: 'Leitura das devoluções', detail: d.api.webhook ? `Webhook ativo${inbox.lastRunAt ? ` · última leitura ${dateTime(inbox.lastRunAt)}` : ''}` : 'Sem webhook: só a leitura de 10 em 10 minutos', ok: !!d.api.webhook, section: 'api' },
     { label: 'SMTP de reserva', detail: d.smtpConfigured ? 'Configurado: assume se a API recusar antes de aceitar' : 'Não configurado', ok: d.smtpConfigured, section: 'smtp' },
     { label: 'Campanhas no Reach', detail: d.reach.connected ? `${d.reach.domain ?? ''}${d.reach.lastSync?.ok ? ` · ${num(d.reach.lastSync.contacts)} contatos` : ''}` : 'Não conectado', ok: d.reach.connected && d.reach.enabled, section: 'reach' },
   ];
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-3">
         <Kpi label="E-mails em 30 dias" value={num(s.total)} hint={`${num(sent)} enviados`} onClick={() => go('sent')} />
         <Kpi label="Taxa de devolução" value={pct(s.bounceRate)} tone={s.bounceRate >= 2 ? 'danger' : s.bounceRate > 0 ? 'warning' : 'success'} hint={`${num(s.byStatus.BOUNCED)} devolvidos`} onClick={() => go('deliverability')} />
         <Kpi label="Endereços bloqueados" value={num(s.suppressed)} tone={s.suppressed > 0 ? 'warning' : 'default'} onClick={() => go('blocked')} />
-        <Kpi label="Atendimento por e-mail" value={num(s.inbound.SUPPORT)} hint="Mensagens em 30 dias" onClick={() => navigate(mailPath)} />
       </div>
-      {d.api.connected && (
-        <Card title="Caixa de e-mail" action={<Button onClick={() => navigate(mailPath)}><Icon name="envelope" size="sm" aria-hidden />Abrir a caixa</Button>}>
-          <p className="m-0 text-sm text-muted-foreground">Leia, responda e escreva e-mails pela caixa {d.api.address}, com assinaturas, modelos e anexos, em Super Admin › E-mail.</p>
-        </Card>
-      )}
       <Card title="Como os e-mails estão funcionando" flush>
         <ul className="m-0 list-none divide-y divide-border p-0">
           {steps.map((st) => (
@@ -168,8 +157,8 @@ function ApiCard({ d, defaultRecipient }: { d: EmailOverview; defaultRecipient: 
   const test = useEmailAction<{ to: string }>('/superadmin/email/api/test', 'post', 'Enviando e-mail de teste…', (r) => ((r as { ok: boolean; error?: string }).ok ? 'E-mail de teste enviado pela API.' : `Falhou: ${(r as { error?: string }).error ?? ''}`), () => setModal(null));
   const webhook = useEmailAction('/superadmin/email/api/webhook', 'post', 'Criando o webhook…', 'Webhook criado na caixa.');
   const sync = useEmailAction('/superadmin/email/inbox/sync', 'post', 'Lendo a caixa…', (r) => {
-    const x = r as { processed?: number; bounces?: number; support?: number; skipped?: string };
-    return x.skipped ? 'Leitura já em andamento.' : `${x.processed ?? 0} mensagens lidas: ${x.bounces ?? 0} devoluções, ${x.support ?? 0} de atendimento.`;
+    const x = r as { processed?: number; bounces?: number; skipped?: string };
+    return x.skipped ? 'Leitura já em andamento.' : `${x.processed ?? 0} mensagens lidas: ${x.bounces ?? 0} devoluções.`;
   });
   const disconnect = useEmailAction('/superadmin/email/api', 'del', 'Desconectando…', 'API de e-mail desconectada.', () => setModal(null));
   const inbox = d.inbox;
@@ -185,7 +174,7 @@ function ApiCard({ d, defaultRecipient }: { d: EmailOverview; defaultRecipient: 
           ...(a.connected ? [
             ['Envio pela API', <Switch key="s" checked={a.enabled} disabled={!perms.canWrite || toggle.isPending} onChange={(enabled) => toggle.mutate({ enabled })} label={a.enabled ? 'Ligado' : 'Desligado'} />],
             ['Webhook de mensagens recebidas', a.webhook ? <span key="w">Ativo{a.webhook.createdAt ? ` · desde ${dateTime(a.webhook.createdAt)}` : ''}</span> : <span key="w" className="text-destructive">Não criado (a leitura de 10 em 10 min continua)</span>],
-            ['Última leitura da caixa', inbox.lastRunAt ? `${dateTime(inbox.lastRunAt)}${inbox.lastResult ? ` · ${inbox.lastResult.processed} lidas, ${inbox.lastResult.bounces} devoluções, ${inbox.lastResult.support} de atendimento` : ''}` : 'Ainda não leu'],
+            ['Última leitura da caixa', inbox.lastRunAt ? `${dateTime(inbox.lastRunAt)}${inbox.lastResult ? ` · ${inbox.lastResult.processed} lidas, ${inbox.lastResult.bounces} devoluções` : ''}` : 'Ainda não leu'],
             ['Último aviso do webhook', inbox.lastWebhookAt ? dateTime(inbox.lastWebhookAt) : '—'],
             ['Último teste', a.lastTest ? <span key="t" className={a.lastTest.ok ? undefined : 'text-destructive'}>{a.lastTest.ok ? 'Aprovado' : a.lastTest.error ?? 'Falhou'} · {dateTime(a.lastTest.at)}</span> : 'Nunca testado'],
           ] as [string, ReactNode][] : []),
@@ -200,7 +189,7 @@ function ApiCard({ d, defaultRecipient }: { d: EmailOverview; defaultRecipient: 
           </>
         )}
       >
-        {!a.connected && <Banner tone="info" title="Envio sem SMTP">Com a API conectada, os e-mails do Orvya saem pela caixa da Hostinger, as devoluções bloqueiam endereços inválidos e quem escreve para suporte@orvya.net cai no Atendimento.</Banner>}
+        {!a.connected && <Banner tone="info" title="Envio sem SMTP">Com a API conectada, os e-mails do Orvya saem pela caixa da Hostinger e as devoluções bloqueiam endereços inválidos.</Banner>}
       </Card>
       <FormModal open={modal === 'edit'} onClose={() => setModal(null)} title={a.connected ? 'Alterar API de e-mail' : 'Conectar API de e-mail'} confirmLabel="Salvar" loading={save.isPending}
         disabled={!a.tokenSet && !form.token.trim()}

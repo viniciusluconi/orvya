@@ -1,5 +1,6 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { PageHeader, Tabs } from '@orvya/ui';
+import { Icon, PageHeader, Tabs } from '@orvya/ui';
 import { usePerms } from '@/lib/auth';
 import { useCaptainStatus } from '@/modules/captain/api';
 
@@ -20,18 +21,18 @@ export const ADMIN_TAB_LINKS: Partial<Record<AdminTabKey, string>> = {
 export function useAdminTabItems() {
   const perms = usePerms();
   const captain = useCaptainStatus(perms.can('admin.access'));
-  const items: { key: AdminTabKey; label: string; hidden?: boolean }[] = [
-    { key: 'office', label: 'Escritório' },
-    { key: 'teams', label: 'Equipe' },
-    { key: 'access', label: 'Acesso' },
-    { key: 'plan', label: 'Plano de uso', hidden: !perms.can('plan.manage') },
-    { key: 'templates', label: 'Modelos de documento' },
-    { key: 'integrations', label: 'Integrações' },
-    { key: 'captain', label: 'Amicus', hidden: !captain.data?.available },
-    { key: 'workflows', label: 'Workflows', hidden: !perms.feature('workflows') },
+  const items: { key: AdminTabKey; label: string; icon: ReactNode; hidden?: boolean }[] = [
+    { key: 'office', label: 'Escritório', icon: <Icon name="building" /> },
+    { key: 'teams', label: 'Equipe', icon: <Icon name="users" /> },
+    { key: 'access', label: 'Acesso', icon: <Icon name="lock" /> },
+    { key: 'plan', label: 'Plano de uso', icon: <Icon name="credit-card" />, hidden: !perms.can('plan.manage') },
+    { key: 'templates', label: 'Modelos de documento', icon: <Icon name="file-alt" /> },
+    { key: 'integrations', label: 'Integrações', icon: <Icon name="plugs" /> },
+    { key: 'captain', label: 'Amicus', icon: <Icon name="captain" />, hidden: !captain.data?.available },
+    { key: 'workflows', label: 'Workflows', icon: <Icon name="sitemap" />, hidden: !perms.feature('workflows') },
 
-    { key: 'tables', label: 'Tabelas' },
-    { key: 'holidays', label: 'Feriados' },
+    { key: 'tables', label: 'Tabelas', icon: <Icon name="table" /> },
+    { key: 'holidays', label: 'Feriados', icon: <Icon name="calendar-alt" /> },
   ];
   return items;
 }

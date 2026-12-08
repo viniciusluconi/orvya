@@ -73,8 +73,8 @@ export function ShellMenuTrigger({ controls }: { controls: string }) {
 }
 
 /**
- * Contador em azul claro de um item do menu lateral, o mesmo no escritório e no Super Admin: logo depois do rótulo no menu
- * expandido e, no recuado, um selo sobre o ícone, como o do sino no cabeçalho, em vez de sumir. É o contador sólido
+ * Contador em azul claro de um item do menu lateral, o mesmo no escritório e no Super Admin: à direita do item no menu
+ * expandido (desde 08/12/2026; antes, logo depois do rótulo) e, no recuado, um selo sobre o ícone, como o do sino no cabeçalho, em vez de sumir. É o contador sólido
  * (`Counter solid`) em azul claro, o mesmo dos dias do calendário da área de trabalho; o vermelho fica para o sino.
  * `label` completa o nome do item para leitores de tela (ex.: "a tratar"); `className` vai para os dois contadores.
  */
@@ -83,7 +83,7 @@ export function ShellNavCount({ count, label, className }: { count?: number; lab
   if (!count) return null;
   return (
     <>
-      <span className="shrink-0 group-data-[collapsible=icon]:hidden">
+      <span className="ml-auto shrink-0 group-data-[collapsible=icon]:hidden">
         <Counter value={count} tone="info" solid className={cn('bg-blue-100 text-blue-700', className)} />
         <span className="sr-only"> {label}</span>
       </span>

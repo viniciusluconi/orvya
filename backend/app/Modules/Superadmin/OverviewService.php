@@ -492,7 +492,6 @@ class OverviewService
         $map = ['active' => 'ok', 'env' => 'ok', 'simulated' => 'warning', 'untested' => 'warning', 'partial' => 'warning', 'error' => 'error', 'off' => 'off'];
 
         $destinations = [
-            'whatsapp' => '/superadmin/support/whatsapp',
             'ads-conversions' => '/superadmin/acquisition/conversions',
             'github' => '/superadmin/repository',
         ];

@@ -67,7 +67,7 @@
   align-items: stretch;
 }
 
-/* A pílula das abas comuns envolve a lista (tablist) e o "Mais" (Layout.tsx › Tabs): a lista interna não repete a barra. */
+/* A barra das abas comuns envolve a lista (tablist) e o "Mais" (Layout.tsx › Tabs): a lista interna não repete a barra. */
 [data-tab-frame] > .orvya-tab-bar {
   width: auto;
   max-width: none;

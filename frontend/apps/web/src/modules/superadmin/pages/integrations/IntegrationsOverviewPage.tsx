@@ -33,7 +33,6 @@ const INTEGRATION_ICON: Record<IntegrationKey, ReactNode> = {
   smtp: <Logo src={`${BRAND}/hostinger.svg`} />,
   storage: <Logo src={`${BRAND}/amazon-s3.svg`} />,
   google: <Logo src="/google.svg" />,
-  whatsapp: <Logo src="/whatsapp.svg" />,
   odsign: <OdsignSymbol className="size-5" />,
   'ads-conversions': <ChartColumnIcon />,
   'fabrica-calculos': <LandmarkIcon />,
@@ -51,7 +50,7 @@ export default function IntegrationsOverviewPage() {
   const q = useQuery({ queryKey: ['sa', 'integrations', 'overview'], queryFn: ({ signal }) => api.get<{ items: IntegrationSummary[] }>('/superadmin/integrations/overview', undefined, { signal }) });
   const test = useConnectionTest();
   const toggle = useIntegrationToggle();
-  const items = (q.data?.items ?? []).filter((i) => !['whatsapp', 'ads-conversions', 'github'].includes(i.key));
+  const items = (q.data?.items ?? []).filter((i) => !['ads-conversions', 'github'].includes(i.key));
   const menu = (i: IntegrationSummary): MenuItem[] => [
     { label: 'Testar conexão', onClick: () => test.mutate(i.key), hidden: !i.testable || (!perms.canWrite && !['asaas', 'google', 'odsign'].includes(i.key)), disabled: test.isPending },
     { label: i.toggle?.enabled ? 'Desligar' : 'Ligar', onClick: () => toggle.mutate({ key: i.key, enabled: !i.toggle?.enabled }), hidden: !i.toggle || !perms.canWrite },

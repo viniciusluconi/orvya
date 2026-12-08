@@ -8,7 +8,7 @@ use Psr\Http\Message\RequestInterface;
 /**
  * Cliente do SDK da Anthropic para a credencial do Amicus: a chave de API do Console (sk-ant-api…, `x-api-key`) ou o
  * token do Claude Code (`claude setup-token`, sk-ant-oat…), que vai como `Authorization: Bearer` com o beta de OAuth
- * somado ao `anthropic-beta` de cada pedido (os Managed Agents mandam o deles; o SDK só junta o beta de OAuth
+ * somado ao `anthropic-beta` de cada pedido (o SDK só junta o beta de OAuth
  * sozinho no caminho de `credentials`, então este cliente faz o mesmo para o `authToken`).
  */
 class AnthropicClient extends Client

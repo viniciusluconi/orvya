@@ -116,16 +116,15 @@ function ChargesOverviewCard({ scope, className }: { scope: string; className?: 
     <section className={cn('flex min-w-0 flex-col gap-3', className)} aria-label={title} aria-busy={loading}>
       <h2 className="sr-only">{title}</h2>
       {/*
-        Alternância e privacidade à esquerda; o período à direita. O botão de ocultar valores,
+        Alternância e privacidade à esquerda; o período à direita. O botão de ocultar valores tem o layout do "Filtrar" e,
         como o período, ocupa sempre o seu lugar (só fica invisível quando não se aplica): trocar de aba não move nada.
       */}
       <div className="flex min-h-7 flex-wrap items-center gap-x-1 gap-y-1">
         <Segmented value={view} onChange={setView} options={VIEWS} ariaLabel="Visão do card" />
         <IconButton
           label={showValues ? 'Ocultar valores em reais' : 'Mostrar valores em reais'}
-          variant="ghost"
-          size="icon-xs"
-          className={cn('size-7 text-muted-foreground', noAccount && 'invisible')}
+          variant="filter"
+          className={cn(noAccount && 'invisible')}
           aria-pressed={showValues}
           aria-hidden={noAccount || undefined}
           tabIndex={noAccount ? -1 : undefined}

@@ -10,9 +10,6 @@ use App\Models\AuditLog;
 use App\Models\MarketingConversion;
 use App\Models\PlatformInvoice;
 use App\Models\Subscription;
-use App\Models\SupportContact;
-use App\Models\SupportConversation;
-use App\Models\SupportMessage;
 use App\Models\Tenant;
 use App\Models\TenantAttribution;
 use App\Models\User;
@@ -20,10 +17,8 @@ use App\Modules\Marketing\ConversionSettings;
 use App\Modules\Marketing\ConversionsService;
 use App\Modules\Marketing\GoogleAdsClient;
 use App\Modules\Marketing\GoogleAdsConversions;
-use App\Modules\Support\SupportRetentionService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 use Mockery;
 use RuntimeException;
 use Tests\TestCase;
@@ -61,24 +56,6 @@ class AccountDeletionPrivacyTest extends TestCase
             'status' => $status, 'nextAttemptAt' => Carbon::now(), 'requestId' => 'request-'.self::uid(),
             'sentAt' => $status === 'SENT' ? Carbon::now() : null,
         ]);
-    }
-
-    /** @return array{contact: SupportContact, conversation: SupportConversation, message: SupportMessage} */
-    private function support(User $user, string $link): array
-    {
-        $contact = SupportContact::admin()->create([
-            'name' => $user->name, 'nameSource' => 'USER', 'email' => $user->email,
-            'userId' => $user->id, 'userLink' => $link,
-        ]);
-        $conversation = SupportConversation::admin()->create([
-            'channel' => 'WHATSAPP', 'channelKey' => 'privacy-test:'.self::uid(), 'contactId' => $contact->id,
-        ]);
-        $message = SupportMessage::admin()->create([
-            'conversationId' => $conversation->id, 'direction' => 'IN', 'author' => 'CONTACT',
-            'type' => 'text', 'body' => 'Mensagem de teste',
-        ]);
-
-        return compact('contact', 'conversation', 'message');
     }
 
     public function test_exclusao_remove_origem_pessoal_e_repeticoes_sem_alterar_escritorio_fatura_ou_auditoria(): void
@@ -185,39 +162,10 @@ class AccountDeletionPrivacyTest extends TestCase
         }
     }
 
-    public function test_suporte_confirmado_sai_so_apos_commit_e_nao_apaga_coincidencias_de_telefone(): void
+    public function test_rollback_preserva_origem_e_conversoes(): void
     {
         $t = $this->transferredAccount();
-        $verified = $this->support($t['user'], 'VERIFIED');
-        $phoneMatch = $this->support($t['user'], 'PHONE_MATCH');
-        $other = $this->support($t['successor'], 'VERIFIED');
-
-        Db::adminTx(function () use ($t, $verified): void {
-            $user = User::admin()->where('id', $t['user']->id)->lockForUpdate()->firstOrFail();
-            UserDeletion::deleteWithinTransaction($user, app(AuditService::class), 'user.self_delete');
-            $this->assertNotNull(SupportContact::admin()->find($verified['contact']->id));
-            $this->assertNotNull(SupportMessage::admin()->find($verified['message']->id));
-        });
-
-        foreach ([$verified] as $removed) {
-            $this->assertNull(SupportContact::admin()->find($removed['contact']->id));
-            $this->assertNull(SupportConversation::admin()->find($removed['conversation']->id));
-            $this->assertNull(SupportMessage::admin()->find($removed['message']->id));
-        }
-        $this->assertNotNull($phoneMatch['contact']->fresh());
-        $this->assertNull($phoneMatch['contact']->fresh()->userId);
-        $this->assertNotNull($other['contact']->fresh());
-        $this->assertSame($t['successor']->id, $other['contact']->fresh()->userId);
-    }
-
-    public function test_rollback_preserva_origem_conversoes_e_nao_executa_limpeza_de_suporte(): void
-    {
-        $t = $this->transferredAccount();
-        $support = $this->support($t['user'], 'VERIFIED');
         $conversion = $this->conversion($t['tenant']->id, 'GOOGLE_ADS');
-        $retention = Mockery::mock(SupportRetentionService::class);
-        $retention->shouldNotReceive('deleteContact');
-        $this->app->instance(SupportRetentionService::class, $retention);
 
         try {
             Db::adminTx(function () use ($t): void {
@@ -236,24 +184,5 @@ class AccountDeletionPrivacyTest extends TestCase
         $this->assertSame($t['attribution']->gclid, $t['attribution']->fresh()->gclid);
         $this->assertSame('PENDING', $conversion->fresh()->status);
         $this->assertSame($conversion->clickId, $conversion->fresh()->clickId);
-        $this->assertNotNull($support['message']->fresh());
-        $this->assertSame($t['user']->id, $support['contact']->fresh()->userId);
-    }
-
-    public function test_falha_no_suporte_apos_commit_nao_finge_reverter_a_conta(): void
-    {
-        $t = $this->transferredAccount();
-        $support = $this->support($t['user'], 'VERIFIED');
-        $retention = Mockery::mock(SupportRetentionService::class);
-        $retention->shouldReceive('deleteContact')->once()->with($support['contact']->id, 'Exclusão da conta vinculada.')
-            ->andThrow(new RuntimeException('falha de teste'));
-        $this->app->instance(SupportRetentionService::class, $retention);
-        Log::shouldReceive('warning')->once()->with('Exclusão de conta: limpeza do contato de suporte não concluída.', Mockery::type('array'));
-
-        $t['client']->post('/me/account-deletion', ['password' => self::PASSWORD])->assertOk()->assertJson(['status' => 'DELETED']);
-
-        $this->assertNull(User::admin()->find($t['user']->id));
-        $this->assertNotNull($support['contact']->fresh());
-        $this->assertNull($support['contact']->fresh()->userId);
     }
 }

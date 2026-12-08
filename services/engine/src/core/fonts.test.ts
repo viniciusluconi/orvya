@@ -24,7 +24,7 @@ function embeddedFonts(pdf: Buffer): string[] {
  * que a Inter não desenha (como o ○). */
 const onlyInter = (fonts: string[], fallback = false) => {
   expect(fonts.length).toBeGreaterThan(0);
-  const allowed = fallback ? /^(Inter-(Regular|Italic|Medium|MediumItalic)|InterDisplay-Regular|Roboto-(Regular|Italic|Medium|MediumItalic))$/ : /^(Inter-(Regular|Italic|Medium|MediumItalic)|InterDisplay-Regular)$/;
+  const allowed = fallback ? /^(Inter-(Regular|Italic|Medium|MediumItalic)|Roboto-(Regular|Italic|Medium|MediumItalic))$/ : /^(Inter-(Regular|Italic|Medium|MediumItalic))$/;
   for (const font of fonts) expect(font).toMatch(allowed);
 };
 

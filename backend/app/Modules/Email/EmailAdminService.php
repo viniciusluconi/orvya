@@ -12,16 +12,14 @@ use App\Core\Services\MailTemplates;
 use App\Core\Services\SettingsService;
 use App\Core\Support\Js;
 use App\Core\Support\Pagination;
-use App\Models\EmailInbound;
 use App\Models\EmailSuppression;
 use App\Models\OutboundMessage;
-use App\Models\SupportMessage;
 use Illuminate\Support\Carbon;
 use Throwable;
 
 /**
  * Super Admin › Integrações › E-mail: conexão com a Mail API da Hostinger (token, caixa, webhook), entregabilidade dos
- * últimos 30 dias, endereços bloqueados e mensagens recebidas já classificadas.
+ * últimos 30 dias e endereços bloqueados.
  */
 final class EmailAdminService
 {
@@ -43,7 +41,6 @@ final class EmailAdminService
             ->selectRaw("to_char(date_trunc('day', \"createdAt\" AT TIME ZONE 'UTC' AT TIME ZONE 'America/Sao_Paulo'), 'YYYY-MM-DD') as d, count(*) as c, sum(case when status = 'BOUNCED' then 1 else 0 end) as b, sum(case when status = 'FAILED' then 1 else 0 end) as f")
             ->groupBy('d')->orderBy('d')->get()->map(static fn ($r) => ['day' => $r->d, 'count' => (int) $r->c, 'bounced' => (int) $r->b, 'failed' => (int) $r->f])->values()->all();
         $delivered = ($byStatus['SENT'] ?? 0) + ($byStatus['BOUNCED'] ?? 0);
-        $inbound = EmailInbound::admin()->where('createdAt', '>=', $since)->selectRaw('kind, count(*) as c')->groupBy('kind')->pluck('c', 'kind')->map(static fn ($v) => (int) $v)->all();
 
         return [
             'api' => [
@@ -66,7 +63,6 @@ final class EmailAdminService
                 'bounceRate' => $delivered > 0 ? round(($byStatus['BOUNCED'] ?? 0) / $delivered * 100, 2) : 0.0,
                 'byTemplate' => $byTemplate,
                 'daily' => $daily,
-                'inbound' => $inbound,
                 'suppressed' => EmailSuppression::admin()->where('active', true)->count(),
             ],
         ];
@@ -220,256 +216,19 @@ final class EmailAdminService
         return ['ok' => true];
     }
 
-    /** @param array<string, mixed> $q */
-    public function inbound(array $q): array
-    {
-        $paging = Pagination::adminPaging($q);
-        $where = EmailInbound::admin();
-        if (Js::truthy($q['kind'] ?? null)) {
-            $where->whereIn('kind', explode(',', (string) $q['kind']));
-        }
-        $total = (clone $where)->count();
-        $rows = $where->orderByDesc('createdAt')->offset($paging['skip'])->limit($paging['take'])
-            ->get(['id', 'uid', 'fromEmail', 'fromName', 'subject', 'kind', 'bounceEmail', 'bounceStatus', 'bounceDetail', 'receivedAt', 'createdAt']);
-
-        return ['data' => $rows->toArray(), 'page' => $paging['page'], 'pageSize' => $paging['pageSize'], 'total' => $total];
-    }
-
     /** Nome do modelo para o painel (o id técnico quando não há nome). */
     public static function templateLabel(string $template): string
     {
         return [
             'alert.movement' => 'Andamentos', 'alert.task' => 'Tarefas', 'alert.calendar' => 'Agenda', 'alert.other' => 'Outros avisos',
             'alert.publication' => 'Publicações', 'alerts.dailyDigest' => 'Compromissos do dia', 'alerts.dailyReport' => 'Relatório do dia',
-            'ops.alert' => 'Alertas de operação', 'support.message' => 'Atendimento (avisos à equipe)', 'signup-verification' => 'Código de cadastro',
+            'ops.alert' => 'Alertas de operação', 'signup-verification' => 'Código de cadastro',
             'login-code' => 'Código de acesso', 'password.reset' => 'Redefinição de senha', 'tenant.deleted' => 'Escritório excluído',
             'trial-expired' => 'Fim do período de teste', 'membership.invite' => 'Convite para o escritório', 'portal.invite' => 'Convite para o portal',
             'superadmin.invite' => 'Convite para o Super Admin', 'superadmin.change' => 'Alteração no Super Admin', 'invoice-resend' => 'Reenvio de fatura',
             'export.done' => 'Exportação concluída', 'smtp.test' => 'Teste de envio', 'user.email.changed' => 'Troca de e-mail', 'account.deleted' => 'Conta excluída',
-            'account.deletion.requested' => 'Pedido de exclusão de conta', 'asaas.key.changed' => 'Chave do Asaas alterada', 'support.reply' => 'Atendimento por e-mail',
-            'support.transcript' => 'Transcrição do chat', 'support.mention' => 'Menção no Atendimento',
+            'account.deletion.requested' => 'Pedido de exclusão de conta', 'asaas.key.changed' => 'Chave do Asaas alterada',
         ][$template] ?? $template;
-    }
-
-    /** Pastas conhecidas da caixa, na ordem de um cliente de e-mail. */
-    private const FOLDERS = ['INBOX' => 'Entrada', 'INBOX.Sent' => 'Enviados', 'INBOX.Junk' => 'Spam', 'INBOX.Trash' => 'Lixeira', 'INBOX.Drafts' => 'Rascunhos'];
-
-    private function mailbox(): array
-    {
-        $client = $this->api->client();
-        $mailbox = $this->api->mailboxId();
-        if (! $client || ! $mailbox) {
-            throw Errors::rule('MAIL_API_NOT_CONNECTED', 'Conecte a API de e-mail para ver a caixa.');
-        }
-
-        return [$client, $mailbox];
-    }
-
-    private static function folder(?string $folder): string
-    {
-        return is_string($folder) && array_key_exists($folder, self::FOLDERS) ? $folder : 'INBOX';
-    }
-
-    /**
-     * Caixa de verdade (Mail API): pastas com contagens e uma página de mensagens, cada uma com a classificação do
-     * Orvya (devolução, atendimento, automática) quando já foi lida pela sincronização.
-     *
-     * @param  array<string, mixed>  $q
-     */
-    public function mailboxPage(array $q): array
-    {
-        [$client, $mailbox] = $this->mailbox();
-        $folder = self::folder($q['folder'] ?? null);
-        $page = max(1, (int) ($q['page'] ?? 1));
-        $perPage = min(50, max(10, (int) ($q['pageSize'] ?? 25)));
-        $folders = [];
-        foreach ($client->folders($mailbox) as $f) {
-            $path = (string) ($f['path'] ?? '');
-            if (array_key_exists($path, self::FOLDERS)) {
-                $folders[$path] = ['path' => $path, 'label' => self::FOLDERS[$path], 'total' => (int) ($f['messageCount'] ?? 0), 'unread' => (int) ($f['unreadCount'] ?? 0)];
-            }
-        }
-        $folders = array_values(array_filter(array_map(static fn ($k) => $folders[$k] ?? null, array_keys(self::FOLDERS))));
-        $list = $client->page($mailbox, $folder, $page, $perPage);
-        $ids = array_values(array_filter(array_map(static fn ($m) => is_string($m['messageId'] ?? null) ? $m['messageId'] : null, $list['data'])));
-        $kinds = $ids ? EmailInbound::admin()->whereIn('messageId', $ids)->pluck('kind', 'messageId')->all() : [];
-        $rows = array_map(static fn ($m) => [
-            'uid' => (int) ($m['uid'] ?? 0),
-            'date' => $m['date'] ?? null,
-            'unseen' => (bool) ($m['unseen'] ?? false),
-            'flagged' => in_array('\\Flagged', (array) ($m['flags'] ?? []), true),
-            'subject' => $m['subject'] ?? null,
-            'from' => is_array($m['from'] ?? null) ? ['name' => (string) ($m['from']['name'] ?? ''), 'address' => (string) ($m['from']['address'] ?? '')] : null,
-            'to' => array_values(array_map(static fn ($a) => ['name' => (string) ($a['name'] ?? ''), 'address' => (string) ($a['address'] ?? '')], array_filter((array) ($m['to'] ?? []), 'is_array'))),
-            'hasAttachments' => count(array_filter((array) ($m['attachments'] ?? []), static fn ($a) => is_array($a) && empty($a['inline']))) > 0,
-            'kind' => is_string($m['messageId'] ?? null) ? ($kinds[$m['messageId']] ?? null) : null,
-        ], $list['data']);
-
-        return ['folder' => $folder, 'folders' => $folders, 'data' => $rows, 'page' => $page, 'pageSize' => $perPage, 'total' => $list['total']];
-    }
-
-    public const LIBRARY_KEY = 'email.library';
-
-    /** Assinaturas e modelos da caixa (compartilhados pela equipe do Super Admin). @return array{signatures: list<array<string, mixed>>, templates: list<array<string, mixed>>} */
-    public function library(): array
-    {
-        $v = app(SettingsService::class)->get(self::LIBRARY_KEY);
-        $v = is_array($v) ? $v : [];
-        $defaults = [
-            'signatures' => [['id' => 'sig-orvya', 'name' => 'Equipe Orvya', 'html' => '<p>Atenciosamente,</p><p><strong>Equipe Orvya</strong><br>Software jurídico para escritórios de advocacia<br><a href="https://orvya.net">orvya.net</a> · suporte@orvya.net</p>', 'default' => true]],
-            'templates' => [
-                ['id' => 'tpl-boas-vindas', 'name' => 'Boas-vindas', 'subject' => 'Boas-vindas ao Orvya', 'html' => '<p>Olá, {{nome}}.</p><p>Que bom ter você no Orvya! Se precisar de ajuda para importar os processos ou configurar a agenda, é só responder este e-mail.</p>'],
-                ['id' => 'tpl-retorno', 'name' => 'Retorno do atendimento', 'subject' => 'Sobre o seu atendimento', 'html' => '<p>Olá, {{nome}}.</p><p>Obrigado por entrar em contato. Verificamos a sua solicitação e </p>'],
-                ['id' => 'tpl-cobranca', 'name' => 'Lembrete de pagamento', 'subject' => 'Lembrete: fatura do Orvya', 'html' => '<p>Olá, {{nome}}.</p><p>Passando para lembrar que a fatura do seu plano está em aberto. Se já pagou, desconsidere esta mensagem.</p>'],
-            ],
-        ];
-
-        return ['signatures' => array_values((array) ($v['signatures'] ?? $defaults['signatures'])), 'templates' => array_values((array) ($v['templates'] ?? $defaults['templates']))];
-    }
-
-    /** @param array{signatures: list<array<string, mixed>>, templates: list<array<string, mixed>>} $input */
-    public function saveLibrary(array $input): array
-    {
-        $clean = static fn (?string $html) => mb_substr((string) $html, 0, 50000);
-        $signatures = [];
-        $hasDefault = false;
-        foreach ($input['signatures'] as $sig) {
-            $default = ! $hasDefault && ! empty($sig['default']);
-            $hasDefault = $hasDefault || $default;
-            $signatures[] = ['id' => (string) ($sig['id'] ?: 'sig-'.bin2hex(random_bytes(5))), 'name' => mb_substr(trim((string) $sig['name']), 0, 80), 'html' => $clean($sig['html'] ?? ''), 'default' => $default];
-        }
-        $templates = array_map(static fn ($t) => ['id' => (string) ($t['id'] ?: 'tpl-'.bin2hex(random_bytes(5))), 'name' => mb_substr(trim((string) $t['name']), 0, 80), 'subject' => mb_substr(trim((string) ($t['subject'] ?? '')), 0, 250), 'html' => $clean($t['html'] ?? '')], $input['templates']);
-        app(SettingsService::class)->set(self::LIBRARY_KEY, ['signatures' => $signatures, 'templates' => array_values($templates)], Ctx::get()->userId);
-        $this->audit->log(['action' => 'email.library.update', 'entity' => 'GlobalSetting', 'entityId' => self::LIBRARY_KEY, 'tenantId' => null, 'after' => ['signatures' => count($signatures), 'templates' => count($templates)]]);
-
-        return $this->library();
-    }
-
-    /**
-     * Envia pela caixa conectada (novo, resposta ou encaminhamento). A cópia vai para Enviados pela própria Hostinger.
-     * Endereços bloqueados por devolução permanente são recusados antes do envio.
-     *
-     * @param  array<string, mixed>  $input
-     */
-    public function sendMail(array $input): array
-    {
-        [$client, $mailbox] = $this->mailbox();
-        $all = array_merge($input['to'] ?? [], $input['cc'] ?? [], $input['bcc'] ?? []);
-        if ($all === []) {
-            throw Errors::field('to', 'Informe ao menos um destinatário.');
-        }
-        foreach ($all as $email) {
-            if (($row = Suppressions::activeFor($email)) && $row->reason === 'HARD_BOUNCE') {
-                throw Errors::field('to', "O endereço $email não existe (devolução permanente). Libere em Integrações › E-mail › Bloqueados se ele foi corrigido.");
-            }
-        }
-        $html = (string) ($input['html'] ?? '');
-        $wrapped = '<div style="font-family:Inter,-apple-system,Segoe UI,Roboto,Arial,sans-serif;font-size:14px;line-height:1.6;color:#2b2b2b">'.$html.'</div>';
-        $attachments = array_map(static fn ($a) => array_filter(['filename' => (string) $a['filename'], 'content' => (string) $a['content'], 'contentType' => $a['contentType'] ?? null]), $input['attachments'] ?? []);
-        $ref = ! empty($input['replyTo']) ? ['inReplyTo' => ['uid' => (int) $input['replyTo']['uid'], 'folder' => self::folder($input['replyTo']['folder'] ?? null)]] : (! empty($input['forwardOf']) ? ['forwardOf' => ['uid' => (int) $input['forwardOf']['uid'], 'folder' => self::folder($input['forwardOf']['folder'] ?? null)]] : []);
-        try {
-            $client->send($mailbox, array_filter([
-                'to' => array_values($input['to'] ?? []) ?: null,
-                'cc' => array_values($input['cc'] ?? []) ?: null,
-                'bcc' => array_values($input['bcc'] ?? []) ?: null,
-                'displayName' => (string) (($input['fromName'] ?? null) ?: $this->api->fromName()),
-                'subject' => (string) ($input['subject'] ?? ''),
-                'html' => $wrapped,
-                'text' => MailTemplates::mailText($wrapped),
-                'attachments' => $attachments ?: null,
-            ], static fn ($v) => $v !== null) + $ref);
-        } catch (MailApiTransportException $e) {
-            throw new AppError($e->status >= 400 && $e->status < 500 ? 422 : 502, 'MAIL_SEND_FAILED', $e->getMessage());
-        }
-        $this->audit->log(['action' => 'email.mailbox.send', 'entity' => 'Mailbox', 'entityId' => $mailbox, 'tenantId' => null, 'after' => ['to' => $input['to'] ?? [], 'cc' => count($input['cc'] ?? []), 'bcc' => count($input['bcc'] ?? []), 'subject' => mb_substr((string) ($input['subject'] ?? ''), 0, 120), 'attachments' => count($attachments)]]);
-
-        return ['ok' => true];
-    }
-
-    public const MAILBOX_ACTIONS = ['read', 'unread', 'flag', 'unflag', 'inbox', 'spam', 'trash', 'delete'];
-
-    /**
-     * Ação em várias mensagens da pasta. Mover para a Lixeira é o "excluir" comum; `delete` (excluir de vez) só vale
-     * dentro da Lixeira, como num cliente de e-mail.
-     *
-     * @param  list<int>  $uids
-     */
-    public function mailboxAction(?string $folder, array $uids, string $action): array
-    {
-        [$client, $mailbox] = $this->mailbox();
-        $folder = self::folder($folder);
-        $uids = array_values(array_unique(array_filter(array_map('intval', $uids), static fn ($u) => $u > 0)));
-        if ($uids === []) {
-            throw Errors::rule('MAILBOX_NO_SELECTION', 'Selecione ao menos uma mensagem.');
-        }
-        match ($action) {
-            'read' => $client->bulkFlags($mailbox, $folder, $uids, ['\\Seen']),
-            'unread' => $client->bulkFlags($mailbox, $folder, $uids, [], ['\\Seen']),
-            'flag' => $client->bulkFlags($mailbox, $folder, $uids, ['\\Flagged']),
-            'unflag' => $client->bulkFlags($mailbox, $folder, $uids, [], ['\\Flagged']),
-            'inbox' => $folder === 'INBOX' ? null : $client->bulkMove($mailbox, $folder, $uids, 'INBOX'),
-            'spam' => $folder === 'INBOX.Junk' ? null : $client->bulkMove($mailbox, $folder, $uids, 'INBOX.Junk'),
-            'trash' => $folder === 'INBOX.Trash' ? null : $client->bulkMove($mailbox, $folder, $uids, 'INBOX.Trash'),
-            'delete' => $folder === 'INBOX.Trash' ? $client->bulkDelete($mailbox, $folder, $uids) : throw Errors::rule('MAILBOX_DELETE_TRASH_ONLY', 'Excluir de vez só vale na Lixeira. Mova para a Lixeira primeiro.'),
-            default => throw Errors::rule('MAILBOX_ACTION', 'Ação inválida.'),
-        };
-        if (in_array($action, ['delete', 'trash', 'spam', 'inbox'], true)) {
-            $this->audit->log(['action' => 'email.mailbox.'.$action, 'entity' => 'Mailbox', 'entityId' => $mailbox, 'tenantId' => null, 'after' => ['folder' => $folder, 'count' => count($uids)]]);
-        }
-
-        return ['ok' => true, 'count' => count($uids)];
-    }
-
-    /** Mensagem completa (cabeçalhos, corpo, anexos), marcada como lida ao abrir, como num cliente de e-mail. */
-    public function mailboxMessage(int $uid, ?string $folder): array
-    {
-        [$client, $mailbox] = $this->mailbox();
-        $folder = self::folder($folder);
-        $m = $client->message($mailbox, $uid, $folder);
-        $body = $client->text($mailbox, $uid, $folder);
-        if (! empty($m['unseen'])) {
-            try {
-                $client->markSeen($mailbox, $uid, true, $folder);
-            } catch (Throwable) {
-                // Marcar como lida é só conveniência.
-            }
-        }
-        $messageId = is_string($m['messageId'] ?? null) ? $m['messageId'] : null;
-        $inbound = $messageId ? EmailInbound::admin()->where('messageId', $messageId)->first() : null;
-        $conversationId = $messageId ? SupportMessage::admin()->where('wamid', 'mail:'.mb_substr($messageId, 0, 190))->value('conversationId') : null;
-        $addr = static fn ($list) => array_values(array_map(static fn ($a) => ['name' => (string) ($a['name'] ?? ''), 'address' => (string) ($a['address'] ?? '')], array_filter((array) $list, 'is_array')));
-
-        return [
-            'uid' => $uid,
-            'folder' => $folder,
-            'date' => $m['date'] ?? null,
-            'subject' => $m['subject'] ?? null,
-            'from' => is_array($m['from'] ?? null) ? ['name' => (string) ($m['from']['name'] ?? ''), 'address' => (string) ($m['from']['address'] ?? '')] : null,
-            'to' => $addr($m['to'] ?? []),
-            'cc' => $addr($m['cc'] ?? []),
-            'replyTo' => $addr($m['replyTo'] ?? []),
-            'attachments' => array_values(array_map(static fn ($a) => ['id' => (string) $a['id'], 'filename' => $a['filename'] ?? null, 'contentType' => (string) ($a['contentType'] ?? ''), 'size' => (int) ($a['sizeBytes'] ?? 0)], array_filter((array) ($m['attachments'] ?? []), static fn ($a) => is_array($a) && isset($a['id']) && empty($a['inline'])))),
-            'text' => $body['text'],
-            'html' => $body['html'],
-            'kind' => $inbound?->kind,
-            'bounce' => $inbound && $inbound->kind === 'BOUNCE' ? ['email' => $inbound->bounceEmail, 'status' => $inbound->bounceStatus, 'detail' => $inbound->bounceDetail] : null,
-            'conversationId' => $conversationId,
-        ];
-    }
-
-    /** @return array{body: string, type: string, filename: string} */
-    public function mailboxAttachment(int $uid, string $attachmentId, ?string $folder): array
-    {
-        [$client, $mailbox] = $this->mailbox();
-        $folder = self::folder($folder);
-        $m = $client->message($mailbox, $uid, $folder);
-        $meta = collect((array) ($m['attachments'] ?? []))->first(static fn ($a) => is_array($a) && ($a['id'] ?? null) === $attachmentId);
-        if (! $meta) {
-            throw Errors::notFound('Anexo não encontrado.');
-        }
-        $file = $client->attachment($mailbox, $uid, $attachmentId, $folder);
-
-        return $file + ['filename' => (string) ($meta['filename'] ?? 'anexo')];
     }
 
     public static function webhookUrl(): string

@@ -75,15 +75,13 @@ function TrialNote({ offer }: { offer: Offer }) {
 }
 
 /**
- * Aviso legal da etapa que cria a conta: os Termos, a Política e os avisos da conta pelo WhatsApp no celular informado
- * (o backend grava esse aceite ao concluir o cadastro, OutreachService::signupConsent).
+ * Aviso legal da etapa que cria a conta: os Termos e a Política.
  */
 function SignupConsent({ action }: { action: string }) {
   return (
     <p className="access-legal">
       {action}, você aceita os <a href={siteUrl('/termos')} target="_blank" rel="noreferrer">Termos de Uso</a> e
-      a <a href={siteUrl('/privacidade')} target="_blank" rel="noreferrer">Política de Privacidade</a> do Orvya e concorda em
-      receber pelo WhatsApp, no celular informado, os avisos da sua conta e da assinatura. Para parar, é só responder PARAR.
+      a <a href={siteUrl('/privacidade')} target="_blank" rel="noreferrer">Política de Privacidade</a> do Orvya.
     </p>
   );
 }
@@ -292,7 +290,7 @@ function PhoneStep({ progress, draft, patch, problems, setProblems, onBack, onNe
   return (
     <AccessPage brand="login" size="wide" aside={signInAside}>
       <AccessCard progress={progress} labelledBy="signup-title">
-        <AccessHeading id="signup-title" title="Qual é o seu celular?">Sem propaganda: pelo WhatsApp, enviamos só os avisos da sua conta.</AccessHeading>
+        <AccessHeading id="signup-title" title="Qual é o seu celular?">Sem propaganda: usamos só para falar com você sobre a sua conta.</AccessHeading>
         <form noValidate className="flex flex-col gap-5" aria-labelledby="signup-title" onSubmit={(event) => {
           event.preventDefault();
           const found = checkPhone(draft);
@@ -462,7 +460,7 @@ function ProviderSignup({ provider, offer, notice }: { provider: keyof typeof PR
     return (
       <AccessPage brand="login" size="wide" aside={signInAside}>
         <AccessCard progress={progress} labelledBy="signup-title">
-          <AccessHeading id="signup-title" title="Qual é o seu celular?">Sem propaganda: pelo WhatsApp, enviamos só os avisos da sua conta.</AccessHeading>
+          <AccessHeading id="signup-title" title="Qual é o seu celular?">Sem propaganda: usamos só para falar com você sobre a sua conta.</AccessHeading>
           <form noValidate className="flex flex-col gap-5" aria-labelledby="signup-title" onSubmit={(event) => {
             event.preventDefault();
             const found = checkPhone(draft);

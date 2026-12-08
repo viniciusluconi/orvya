@@ -10,7 +10,6 @@ use App\Models\MarketingConversion;
 use App\Models\Tenant;
 use App\Models\TenantAttribution;
 use App\Models\User;
-use App\Modules\WhatsApp\MetaClient;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -44,6 +43,8 @@ class ConversionsService
     public const GOOGLE_EVENT_FILE_HEADER = 'Google Click ID,Conversion Time,Conversion Value,Conversion Currency,Order ID';
 
     public const BRAID_ONLY_NOTE = 'Só com wbraid ou gbraid (iPhone): o arquivo do Google aceita só o gclid. Sai pela Data Manager API, se ligada até 90 dias depois do clique.';
+
+    private const META_API_VERSION = 'v27.0';
 
     /** Evento do Orvya => evento da Conversions API da Meta. */
     private const META_EVENTS = [
@@ -300,7 +301,7 @@ class ConversionsService
         $attempts = $row->attempts + 1;
         try {
             $response = Http::timeout(15)->acceptJson()->asJson()
-                ->post('https://graph.facebook.com/'.MetaClient::DEFAULT_VERSION."/{$cfg['datasetId']}/events?access_token=".rawurlencode($cfg['token']), $payload);
+                ->post('https://graph.facebook.com/'.self::META_API_VERSION."/{$cfg['datasetId']}/events?access_token=".rawurlencode($cfg['token']), $payload);
             $ok = $response->successful();
             $summary = mb_substr((string) $response->body(), 0, 500);
         } catch (Throwable $e) {

@@ -10,13 +10,13 @@ export interface BrandFaces {
   heading: string;
 }
 
-/** Inter Regular (400) para texto, Inter Display Regular nos títulos, com Inter Medium para ênfase e cabeçalhos de tabela (licença OFL em Inter-OFL.txt). */
+/** Inter Regular (400) para texto e títulos, com Inter Medium para ênfase e cabeçalhos de tabela (licença OFL em Inter-OFL.txt). */
 const FILES = {
   regular: 'Inter-Regular.ttf',
   italic: 'Inter-Italic.ttf',
   medium: 'Inter-Medium.ttf',
   mediumItalic: 'Inter-MediumItalic.ttf',
-  heading: 'InterDisplay-Regular.ttf',
+  heading: 'Inter-Regular.ttf',
 } as const;
 
 /**
@@ -36,7 +36,7 @@ const FACES = {
   italic: 'Inter-Italic',
   medium: 'Inter-Medium',
   mediumItalic: 'Inter-MediumItalic',
-  heading: 'InterDisplay-Regular',
+  heading: 'Inter-Regular',
 } as const;
 
 const FALLBACK_FACES: Record<string, string> = {

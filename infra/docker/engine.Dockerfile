@@ -30,7 +30,7 @@ WORKDIR /app
 COPY --from=prod-deps /repo/services/engine/node_modules ./node_modules
 COPY --from=build /repo/services/engine/dist ./dist
 COPY services/engine/public ./public
-# O LibreOffice também usa a Inter (e a Inter Display) nos documentos gerados pelo Orvya.
+# O LibreOffice também usa a Inter nos documentos gerados pelo Orvya.
 RUN mkdir -p /usr/local/share/fonts/orvya && cp /app/public/fonts/Inter*.ttf /app/public/fonts/Roboto-*.ttf /usr/local/share/fonts/orvya/ \
  && fc-cache -f /usr/local/share/fonts/orvya && fc-list | grep -q 'Inter' && fc-list | grep -q 'Roboto'
 # O código roda como `node` e precisa ler o que veio do contexto do Windows com permissões restritas.

@@ -70,12 +70,6 @@
   --sa-tone-ruby-fg: var(--destructive-soft-foreground);
   --sa-tone-slate-bg: var(--sa-slate-3);
   --sa-tone-slate-fg: var(--sa-slate-11);
-
-  /* Balões de e-mail do Chatwoot: recebido em Slate 4, enviado no azul-claro (solid-blue). */
-  --sa-bubble-in: var(--sa-slate-4);
-  --sa-bubble-in-line: var(--sa-slate-6);
-  --sa-bubble-out: #daecff; /* lint-allow-hex: paleta do console do Chatwoot, só no Super Admin */
-  --sa-bubble-out-line: rgb(185 187 198 / 0.35); /* lint-allow-hex: paleta do console do Chatwoot, só no Super Admin */
 }
 
 /* Tema escuro do Chatwoot (neutro, sem o Marinho do aplicativo); vale quando o modo escuro for religado. */
@@ -103,8 +97,6 @@
   --sa-sidebar: #17171a; /* lint-allow-hex: paleta do console do Chatwoot, só no Super Admin */
   --sa-tone-blue-bg: color-mix(in srgb, var(--identity-primary-500) 22%, var(--card));
   --sa-tone-blue-fg: var(--identity-primary-200);
-  --sa-bubble-out: #10315b; /* lint-allow-hex: paleta do console do Chatwoot, só no Super Admin */
-  --sa-bubble-out-line: rgb(126 182 255 / 0.2); /* lint-allow-hex: paleta do console do Chatwoot, só no Super Admin */
 }
 
 /* Faixa quadriculada do chatwoot.com, desenhada com gradientes (sem imagem) nos tokens do tema. */
@@ -145,12 +137,6 @@
   .sa-fade-in-up { animation: sa-fade-in-up 0.15s ease-out; }
 }
 
-/* Abas sublinhadas do Chatwoot: 40 px, 24 px entre as abas, sem respiro lateral, a atual em 500 com a linha azul. */
-:root[data-shell='superadmin'] .orvya-tab-bar { --tab-indicator: var(--primary); }
-/* A barra das abas comuns já é a lista (tabs-list); nas abas em rota, a lista fica dentro da barra. */
-:root[data-shell='superadmin'] .orvya-tab-bar:is([data-slot='tabs-list']),
-:root[data-shell='superadmin'] .orvya-tab-bar [data-slot='navigation-menu-list'] { gap: 1.5rem; justify-content: flex-start; }
-
 /* Barra de comandos: o campo não leva o anel de foco (a caixa inteira já é o foco). */
 [data-command-input]:focus,
 [data-command-input]:focus-visible { outline: none; box-shadow: none; }
@@ -165,12 +151,6 @@
 
 /* Avisos: cartão de 12 px com borda fina e sombra larga, como os toasts do Chatwoot. */
 :root[data-shell='superadmin'] [data-sonner-toaster] [data-sonner-toast] { border-radius: 12px; --normal-border: var(--border); }
-:root[data-shell='superadmin'] .orvya-tab {
-  height: 40px;
-  padding: 0;
-  font-weight: 400;
-}
-:root[data-shell='superadmin'] .orvya-tab:is([aria-selected='true'], [aria-current='page']) { font-weight: 500; }
 
 /* Fora da camada utilities: precisa ganhar das regras de foco e hover da busca em global.css. */
 /* Busca das listas como o campo do Chatwoot: branco, borda Slate 6, hover Slate 8 e, no foco, borda azul com anel claro. */
@@ -293,7 +273,7 @@
     height: 1rem;
   }
 
-  /* Indicadores em faixa única: células brancas separadas por 1 px de borda, valor grande na Inter Display. */
+  /* Indicadores em faixa única: células brancas separadas por 1 px de borda, valor grande na Inter. */
   :root[data-shell='superadmin'] [data-slot='kpi-row'] {
     gap: 1px;
     overflow: hidden;

@@ -110,7 +110,7 @@ class SuperadminPanelTest extends TestCase
         $r = $platform['client']->get('/superadmin/integrations/overview');
         $this->assertSame(200, $r->status(), $r->getContent());
         $keys = array_column($r->json('items'), 'key');
-        $this->assertSame(['asaas', 'office-charges', 'smtp', 'storage', 'google', 'whatsapp', 'odsign', 'ads-conversions', 'fabrica-calculos'], $keys);
+        $this->assertSame(['asaas', 'office-charges', 'smtp', 'storage', 'google', 'odsign', 'ads-conversions', 'fabrica-calculos'], $keys);
         // Conversões de anúncios: desligadas por padrão, sem pixel.
         $this->assertSame('off', collect($r->json('items'))->firstWhere('key', 'ads-conversions')['state']);
         // Fábrica de Cálculos: nasce desligada e sem chave.
@@ -129,9 +129,9 @@ class SuperadminPanelTest extends TestCase
         $ops = $this->createSuperAdmin('SUPER_ADMIN', ['OPERATIONS']);
         $opsKeys = array_column($ops['client']->get('/superadmin/integrations/overview')->json('items'), 'key');
         $this->assertSame(['courts', 'indices', 'github'], $opsKeys);
-        // As 9 da área Plataforma (com a Fábrica de Cálculos) e as 3 da Operação (a Anthropic, a OpenAI e a IA dos
+        // As 8 da área Plataforma (com a Fábrica de Cálculos) e as 3 da Operação (a Anthropic, a OpenAI e a IA dos
         // escritórios saíram com a remoção da IA em 01/12/2026).
-        $this->assertSame(12, count($this->createSuperAdmin()['client']->get('/superadmin/integrations/overview')->json('items')));
+        $this->assertSame(11, count($this->createSuperAdmin()['client']->get('/superadmin/integrations/overview')->json('items')));
         $this->assertSame(422, $platform['client']->put('/superadmin/integrations/google/enabled', ['enabled' => true])->status());
     }
 }

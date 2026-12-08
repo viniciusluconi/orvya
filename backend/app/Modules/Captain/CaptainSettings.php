@@ -5,40 +5,22 @@ namespace App\Modules\Captain;
 use App\Core\Errors\Errors;
 use App\Core\Services\SettingsService;
 use App\Core\Support\Crypto;
-use App\Models\CaptainAssistant;
-use App\Models\CaptainSession;
 use App\Modules\Captain\Office\ChatGptOAuth;
 use App\Modules\Captain\Office\OfficeLlmException;
 use Illuminate\Support\Carbon;
 
 /**
- * Configurações do Amicus em GlobalSetting (`captain`): a chave da API da Anthropic da plataforma (cifrada, só os 4
- * últimos caracteres aparecem na tela), o ambiente dos Managed Agents (criado na primeira sessão), o teto de gasto
- * de cada conversa (o `budget` da sessão, em centavos de dólar) e o teto do mês (somado das sessões; ao chegar nele,
- * as conversas novas vão para a equipe).
- *
- * Sem a chave na tela, vale `ANTHROPIC_API_KEY` do ambiente (config `orvya.captain.anthropic_key`).
- *
- * Contas do motor: a da Anthropic (a chave de API do Console ou o token do Claude Code, `claude setup-token`, no mesmo
- * lugar) e a do ChatGPT (o login do Codex CLI, `codex login`, cifrado em `chatgpt`). `officeProvider` escolhe a conta
- * do Amicus no app do escritório; `supportProvider`, a do Atendimento (com a Anthropic, os Managed Agents; com o
- * ChatGPT, o motor próprio {@see Engine\ChatGptEngine}).
+ * Configurações do motor do Amicus em GlobalSetting (`captain`): as contas de IA da plataforma. A da Anthropic é a chave
+ * de API do Console ou o token do Claude Code (`claude setup-token`), cifrada, só com os 4 últimos caracteres na tela;
+ * sem ela, vale `ANTHROPIC_API_KEY` do ambiente (config `orvya.captain.anthropic_key`). A do ChatGPT é o login do Codex
+ * CLI (`codex login`), cifrado em `chatgpt`. `officeProvider` escolhe a conta do Amicus no app do escritório.
  */
 class CaptainSettings
 {
     public const KEY = 'captain';
 
-    public const DEFAULT_SESSION_BUDGET_CENTS = 100;
-
-    public const DEFAULT_MONTHLY_LIMIT_CENTS = 20000;
-
-    public const DEFAULT_MODEL = 'claude-opus-5-5';
-
     /** Contas do motor: ANTHROPIC (chave de API ou token do Claude Code) e CHATGPT (login do Codex). */
     public const PROVIDERS = ['ANTHROPIC', 'CHATGPT'];
-
-    /** Modelos aceitos no assistente (os que aceitam `system.message`, usado no contexto da conversa). */
-    public const MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-2'];
 
     public function __construct(private SettingsService $settings) {}
 
@@ -61,11 +43,6 @@ class CaptainSettings
         return is_string($env) && $env !== '' ? $env : null;
     }
 
-    public function configured(): bool
-    {
-        return $this->enabled() && $this->ready($this->supportProvider());
-    }
-
     /** A conta tem credencial: ANTHROPIC, a chave ou o token; CHATGPT, o login do Codex. */
     public function ready(string $provider): bool
     {
@@ -76,12 +53,6 @@ class CaptainSettings
     public function officeProvider(): string
     {
         return self::provider($this->raw()['officeProvider'] ?? null);
-    }
-
-    /** Conta do Atendimento (os assistentes das caixas de entrada). */
-    public function supportProvider(): string
-    {
-        return self::provider($this->raw()['supportProvider'] ?? null);
     }
 
     private static function provider(mixed $v): string
@@ -116,22 +87,15 @@ class CaptainSettings
         ]] + $this->raw(), $by);
     }
 
-    /** Remove o login do Codex; as contas que usavam o ChatGPT voltam para a Anthropic. */
+    /** Remove o login do Codex; o Amicus dos escritórios volta para a Anthropic. */
     public function removeChatgpt(?string $by): void
     {
         $raw = $this->raw();
-        $support = $this->supportProvider();
         unset($raw['chatgpt']);
         if (($raw['officeProvider'] ?? null) === 'CHATGPT') {
             $raw['officeProvider'] = 'ANTHROPIC';
         }
-        if ($support === 'CHATGPT') {
-            $raw['supportProvider'] = 'ANTHROPIC';
-        }
         $this->settings->set(self::KEY, $raw, $by);
-        if ($support === 'CHATGPT') {
-            self::resetAgents();
-        }
     }
 
     /**
@@ -166,47 +130,6 @@ class CaptainSettings
         return ['provider' => 'CHATGPT', 'accessToken' => $access, 'accountId' => is_string($c['accountId'] ?? null) ? $c['accountId'] : null];
     }
 
-    /**
-     * Troca da conta do Atendimento: os agentes e as sessões são de um motor só, então os assistentes voltam a ser
-     * publicados no motor novo e cada conversa abre uma sessão nova na próxima mensagem.
-     */
-    private static function resetAgents(): void
-    {
-        CaptainAssistant::admin()->update(['anthropicAgentId' => null, 'anthropicAgentVersion' => null, 'syncedAt' => null]);
-        CaptainSession::admin()->update(['agentVersion' => null]);
-    }
-
-    public function enabled(): bool
-    {
-        return (bool) ($this->raw()['enabled'] ?? true);
-    }
-
-    public function environmentId(): ?string
-    {
-        $v = $this->raw()['environmentId'] ?? null;
-
-        return is_string($v) && $v !== '' ? $v : null;
-    }
-
-    public function saveEnvironmentId(string $id): void
-    {
-        $this->settings->set(self::KEY, ['environmentId' => $id] + $this->raw());
-    }
-
-    public function sessionBudgetCents(): int
-    {
-        $v = $this->raw()['sessionBudgetCents'] ?? null;
-
-        return is_int($v) && $v >= 10 ? $v : self::DEFAULT_SESSION_BUDGET_CENTS;
-    }
-
-    public function monthlyLimitCents(): int
-    {
-        $v = $this->raw()['monthlyLimitCents'] ?? null;
-
-        return is_int($v) && $v >= 0 ? $v : self::DEFAULT_MONTHLY_LIMIT_CENTS;
-    }
-
     /** @return array<string, mixed> */
     public function view(): array
     {
@@ -218,8 +141,6 @@ class CaptainSettings
         $key = $this->apiKey();
 
         return [
-            'enabled' => $this->enabled(),
-            'configured' => $this->configured(),
             'keySource' => $own ? 'settings' : ($env ? 'env' : null),
             'keyLast4' => $own ? ($raw['apiKeyLast4'] ?? null) : null,
             // Credencial da Anthropic: chave de API do Console ou token do Claude Code.
@@ -235,29 +156,20 @@ class CaptainSettings
                 'codexAvailable' => ChatGptOAuth::codexEnabled(),
             ],
             'officeProvider' => $this->officeProvider(),
-            'supportProvider' => $this->supportProvider(),
             'ready' => ['ANTHROPIC' => $this->ready('ANTHROPIC'), 'CHATGPT' => $this->ready('CHATGPT')],
-            'environmentId' => $this->environmentId(),
-            'sessionBudgetCents' => $this->sessionBudgetCents(),
-            'monthlyLimitCents' => $this->monthlyLimitCents(),
-            'models' => self::MODELS,
         ];
     }
 
     /**
-     * @param  array{enabled?: bool, apiKey?: string|null, removeKey?: bool, sessionBudgetCents?: int, monthlyLimitCents?: int, officeProvider?: string, supportProvider?: string}  $input
+     * @param  array{apiKey?: string|null, removeKey?: bool, officeProvider?: string}  $input
      * @return list<string> campos alterados (para a auditoria, sem valores)
      */
     public function save(array $input, ?string $by): array
     {
         $raw = $this->raw();
         $changed = [];
-        if (array_key_exists('enabled', $input)) {
-            $raw['enabled'] = (bool) $input['enabled'];
-            $changed[] = 'enabled';
-        }
         if (! empty($input['removeKey'])) {
-            unset($raw['apiKeyEnc'], $raw['apiKeyLast4'], $raw['environmentId']);
+            unset($raw['apiKeyEnc'], $raw['apiKeyLast4']);
             $changed[] = 'apiKey';
         } elseif (is_string($input['apiKey'] ?? null) && trim($input['apiKey']) !== '') {
             $key = trim($input['apiKey']);
@@ -266,30 +178,16 @@ class CaptainSettings
             }
             $raw['apiKeyEnc'] = Crypto::encrypt($key);
             $raw['apiKeyLast4'] = substr($key, -4);
-            // Outra chave pode ser de outra organização: o ambiente é recriado na próxima sessão.
-            unset($raw['environmentId']);
             $changed[] = 'apiKey';
         }
-        foreach (['sessionBudgetCents', 'monthlyLimitCents'] as $f) {
-            if (isset($input[$f])) {
-                $raw[$f] = (int) $input[$f];
-                $changed[] = $f;
+        if (isset($input['officeProvider'])) {
+            if ($input['officeProvider'] === 'CHATGPT' && ! $this->chatgptConnected()) {
+                throw Errors::field('officeProvider', 'Conecte o ChatGPT antes de escolher essa conta.');
             }
-        }
-        $supportBefore = $this->supportProvider();
-        foreach (['officeProvider', 'supportProvider'] as $f) {
-            if (isset($input[$f])) {
-                if ($input[$f] === 'CHATGPT' && ! $this->chatgptConnected()) {
-                    throw Errors::field($f, 'Conecte o ChatGPT antes de escolher essa conta.');
-                }
-                $raw[$f] = $input[$f];
-                $changed[] = $f;
-            }
+            $raw['officeProvider'] = $input['officeProvider'];
+            $changed[] = 'officeProvider';
         }
         $this->settings->set(self::KEY, $raw, $by);
-        if ($this->supportProvider() !== $supportBefore) {
-            self::resetAgents();
-        }
 
         return $changed;
     }

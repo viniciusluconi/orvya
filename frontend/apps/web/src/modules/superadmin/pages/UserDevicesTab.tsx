@@ -133,7 +133,7 @@ export function UserDevicesTab({ userId, canManage }: { userId: string; canManag
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           <ProviderBadge label="APNs" on={d.providers.apns} />
           <ProviderBadge label="FCM" on={d.providers.fcm} />
-          <span>{d.devices.length === 1 ? '1 aparelho' : `${d.devices.length.toLocaleString('pt-BR')} aparelhos`} · recebem os avisos do escritório e do Atendimento</span>
+          <span>{d.devices.length === 1 ? '1 aparelho' : `${d.devices.length.toLocaleString('pt-BR')} aparelhos`} · recebem os avisos do escritório</span>
         </div>
         {canManage && d.devices.length > 1 && (
           <Button variant="outline" size="sm" icon={<Icon name="paper-plane" />} loading={test.isPending && test.variables === null} disabled={test.isPending} onClick={() => test.mutate(null)}>

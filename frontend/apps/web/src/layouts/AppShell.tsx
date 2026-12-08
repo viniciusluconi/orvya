@@ -2,7 +2,7 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 import { HEADER_ICON_BUTTON } from './headerIconButton';
 import { CAPTAIN_CHAT_PATH, CaptainCopilotButton } from '@/modules/captain/CaptainChatButton';
 import { useCaptainFeature } from '@/modules/captain/api';
-import { CaptainMark } from '@/widget/icons';
+import { CaptainMark } from '@/modules/captain/icons';
 import { AddActionButton } from '@/components/AddButton';
 import { sessionContext } from '@/lib/sessionContext';
 import { siteUrl } from '@/lib/siteLinks';
@@ -200,7 +200,7 @@ function MainNavigation() {
         <SidebarMenuButton tooltip={i.label} asChild className={cn(navItemClass, i.className)} isActive={isActive(i)}>
           <NavLink to={i.to} aria-current={isActive(i) ? 'page' : 'false'}>
             {i.icon}
-            {/* Sem flex-1: o contador fica logo depois do rótulo, e não no fim da linha. */}
+            {/* Sem flex-1: o sinal das buscas fica logo depois do rótulo; o contador vai para a direita do item (ml-auto). */}
             <span className="min-w-0 truncate text-sm">{i.label}</span>
             <ShellNavCount count={i.count} label={i.countLabel ?? 'a tratar'} />
             <NavActivity state={i.activity} />

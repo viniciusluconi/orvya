@@ -27,8 +27,6 @@ interface FieldDef {
   type: FieldType;
   hint?: string;
   placeholder?: string;
-  /** Campo novo: só aparece quando o servidor já devolve a chave (o painel é publicado antes da API nova). */
-  whenServerHas?: boolean;
   /** Só aparece com este interruptor do mesmo bloco ligado (ex.: a duração do teste só com o teste ligado). */
   showIf?: string;
 }
@@ -133,7 +131,6 @@ const SECTIONS: Section[] = [
     description: 'Depois do prazo, os registros são apagados automaticamente.',
     fields: [
       { name: 'auditDays', label: 'Histórico de alterações', type: 'number', hint: 'Em dias, de 180 a 3650.' },
-      { name: 'supportDays', label: 'Conversas do Atendimento, com os arquivos', type: 'number', hint: 'Em dias depois da última mensagem, de 30 a 3650.', whenServerHas: true },
       { name: 'webhookDays', label: 'Notificações de pagamento', type: 'number', hint: 'Em dias.' },
       { name: 'exportDays', label: 'Exportações', type: 'number', hint: 'Em dias.' },
     ],
@@ -231,8 +228,7 @@ function SettingCard({ section, item, plans }: { section: Section; item?: Settin
   const confirm = useConfirm();
   const qc = useQueryClient();
   const env = item?.source === 'env';
-  const served = item?.value ?? {};
-  const fields = section.fields.filter((f) => !f.whenServerHas || f.name in served);
+  const { fields } = section;
   const cardId = section.id ?? section.key;
   const init = () => Object.fromEntries(fields.map((f) => [f.name, toForm(f, item?.value?.[f.name])]));
   const [state, setState] = useState<Record<string, unknown>>(init);

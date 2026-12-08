@@ -10,7 +10,6 @@ import { errorMessage } from '@/lib/api';
 import { useMe, useSignOut } from '@/lib/auth';
 import { useSupportChat } from '@/lib/supportChat';
 import { DARK_MODE_ENABLED, getAppTheme, setAppTheme, subscribeAppTheme } from '@/lib/theme';
-import { useSupportCounts } from '@/modules/superadmin/pages/support/supportCounts';
 import { ADMIN_NAV_GROUPS, isNavItemActive, visibleNav, type AdminNavItem } from './superAdminNav';
 import { AdminSectionProvider, type AdminSectionNav } from './superAdminSection';
 import { COMMAND_SHORTCUT, Kbd, SuperAdminCommandBar, type CommandItem } from './SuperAdminCommandBar';
@@ -45,17 +44,7 @@ function useAdminSignOut() {
   }, [confirm, navigate, signOut, toast]);
 }
 
-/** Contador vermelho do Atendimento (conversas que pedem a equipe). */
-function NavCount({ count, label }: { count: number; label: string }) {
-  if (!count) return null;
-  return (
-    <span className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-destructive px-1.5 text-xs font-medium text-white tabular-nums">
-      {count > 99 ? '99+' : count}<span className="sr-only"> {label}</span>
-    </span>
-  );
-}
-
-function NavItemLink({ item, count = 0, onNavigate }: { item: AdminNavItem; count?: number; onNavigate?: () => void }) {
+function NavItemLink({ item, onNavigate }: { item: AdminNavItem; onNavigate?: () => void }) {
   const { pathname } = useLocation();
   const active = isNavItemActive(item, pathname);
   return (
@@ -63,17 +52,16 @@ function NavItemLink({ item, count = 0, onNavigate }: { item: AdminNavItem; coun
       <Link to={item.to} onClick={onNavigate} aria-current={active ? 'page' : undefined} className={NAV_ITEM}>
         <span aria-hidden className={NAV_ICON}>{item.icon}</span>
         <span className="min-w-0 truncate">{item.label}</span>
-        <NavCount count={count} label={count === 1 ? 'conversa pede a equipe' : 'conversas pedem a equipe'} />
       </Link>
     </li>
   );
 }
 
 /** Destinos agrupados: o Painel sozinho no topo e os demais sob o rótulo do grupo. */
-function NavGroups({ items, attention, onNavigate }: { items: AdminNavItem[]; attention: number; onNavigate?: () => void }) {
+function NavGroups({ items, onNavigate }: { items: AdminNavItem[]; onNavigate?: () => void }) {
   const ungrouped = items.filter((item) => !item.group);
   const groups = ADMIN_NAV_GROUPS.map((group) => ({ group, entries: items.filter((item) => item.group === group) })).filter((entry) => entry.entries.length);
-  const row = (item: AdminNavItem) => <NavItemLink key={item.to} item={item} count={item.to === '/superadmin/support' ? attention : 0} onNavigate={onNavigate} />;
+  const row = (item: AdminNavItem) => <NavItemLink key={item.to} item={item} onNavigate={onNavigate} />;
   return (
     <div className="flex flex-col gap-5">
       {ungrouped.length > 0 && <ul className="m-0 flex list-none flex-col gap-0.5 p-0">{ungrouped.map(row)}</ul>}
@@ -208,15 +196,12 @@ function SuperAdminLayout({ section }: { section: AdminSectionNav | null }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const signOut = useAdminSignOut();
-  // Chat do suporte (o widget da caixa de website), como no app dos escritórios.
+  // Chat do suporte, como no app dos escritórios.
   useSupportChat(me.supportChat, me.user);
   const [commandOpen, setCommandOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const items = visibleNav(me.user, '', me.features);
   const home = platformHome(me.user);
-  // Atendimento: o menu mostra as conversas que pedem a equipe.
-  const support = useSupportCounts(me.features?.support === true && hasPlatformArea(me.user, 'CLIENTS'));
-  const attention = support.data?.attention ?? 0;
   const moreItems = items.filter((item) => !item.pinned);
   const moreActive = moreItems.some((item) => isNavItemActive(item, pathname));
 
@@ -275,7 +260,7 @@ function SuperAdminLayout({ section }: { section: AdminSectionNav | null }) {
               <h2 className="m-0 mb-2 px-2.5 text-sm font-medium text-foreground">{section.label}</h2>
               <SectionLinks section={section} />
             </>
-          ) : <NavGroups items={items} attention={attention} />}
+          ) : <NavGroups items={items} />}
         </nav>
         <div className="shrink-0 border-0 border-t border-solid border-border p-1"><AccountMenu expanded onSignOut={() => void signOut()} /></div>
       </aside>
@@ -309,7 +294,7 @@ function SuperAdminLayout({ section }: { section: AdminSectionNav | null }) {
         <SheetContent side="top" className="rounded-b-2xl px-[clamp(1rem,3vw,3rem)] pt-2 pb-4">
           <SheetTitle className="flex h-11 items-center text-xs font-medium tracking-wider text-(--sa-faint) uppercase">Mais</SheetTitle>
           <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
-            {moreItems.map((item) => <NavItemLink key={item.to} item={item} count={item.to === '/superadmin/support' ? attention : 0} onNavigate={() => setMoreOpen(false)} />)}
+            {moreItems.map((item) => <NavItemLink key={item.to} item={item} onNavigate={() => setMoreOpen(false)} />)}
           </ul>
         </SheetContent>
       </Sheet>
