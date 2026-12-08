@@ -44,7 +44,6 @@ const FALLBACK_FACES: Record<string, string> = {
   [FACES.italic]: 'Roboto-Italic',
   [FACES.medium]: 'Roboto-Medium',
   [FACES.mediumItalic]: 'Roboto-MediumItalic',
-  [FACES.heading]: 'Roboto-Regular',
 };
 
 /**
