@@ -10,7 +10,6 @@ use App\Core\Http\Controller;
 use App\Core\Services\AuditService;
 use App\Core\Services\RateLimitService;
 use App\Core\Services\SettingsService;
-use App\Core\Shared\Money;
 use App\Core\Shared\Origin;
 use App\Core\Support\Js;
 use App\Models\AuditLog;
@@ -56,6 +55,7 @@ class SubscriptionService
         private SubscriptionLock $lock,
         private SubscriptionQuota $quota,
         private SubscriptionLookup $lookup,
+        private SubscriptionViews $views,
     ) {}
 
     private function asaas(): AsaasService
@@ -71,31 +71,7 @@ class SubscriptionService
     /** @return array<string, mixed> */
     public static function invoiceView(PlatformInvoice $i, ?string $mode = null, mixed $tenant = null): array
     {
-        return [
-            'id' => $i->id,
-            'tenant' => $tenant ? ['id' => B::g($tenant, 'id'), 'name' => B::g($tenant, 'name')] : null,
-            'tenantId' => $i->tenantId,
-            'subscriptionId' => $i->subscriptionId,
-            'kind' => $i->kind,
-            'description' => $i->description,
-            'value' => B::money2($i->value),
-            'netValue' => B::money2($i->netValue),
-            'refundedValue' => B::money2($i->refundedValue),
-            'dueDate' => $i->dueDate,
-            'status' => $i->status,
-            'billingType' => $i->billingType,
-            'paidAt' => $i->paidAt,
-            'asaasPaymentId' => $i->asaasPaymentId,
-            'invoiceUrl' => $i->invoiceUrl,
-            'bankSlipUrl' => $i->bankSlipUrl,
-            'identificationField' => $i->identificationField,
-            'failureReason' => $i->failureReason,
-            'viewedAt' => $i->viewedAt,
-            'canceledAt' => $i->canceledAt,
-            'createdAt' => $i->createdAt,
-            'simulated' => str_starts_with((string) ($i->asaasPaymentId ?? ''), 'sim_'),
-            'issuanceStatus' => Js::truthy($i->asaasPaymentId) ? 'ISSUED' : ($i->status === 'CANCELED' ? 'FAILED' : 'VERIFYING'),
-        ];
+        return SubscriptionViews::invoiceView($i, $mode, $tenant);
     }
 
     /** @return array{firstDueDays: int|float, minProrationValue: int|float, trialFallbackPlanCode: ?string, sendInvoiceEmails: bool, asaasNotifyPayer: bool, fine: int|float, interest: int|float} */
@@ -117,36 +93,7 @@ class SubscriptionService
     /** @return array<string, mixed> */
     public function subscriptionView(Subscription $s): array
     {
-        $pending = Js::truthy($s->pendingPlanId) ? Plan::admin()->where('id', $s->pendingPlanId)->first(['code', 'name']) : null;
-
-        return [
-            'id' => $s->id,
-            'tenantId' => $s->tenantId,
-            'status' => $s->status,
-            'cycle' => $s->cycle,
-            'billingType' => $s->billingType,
-            'isComplimentary' => $s->isComplimentary,
-            'customPrice' => B::money2($s->customPrice),
-            'contractedPrice' => B::money2($s->contractedPrice),
-            'value' => B::money2(B::subscriptionValue($s, $s->plan)),
-            'monthlyValue' => B::money2(B::monthlyValue($s, $s->plan)),
-            'currentPeriodStart' => $s->currentPeriodStart,
-            'currentPeriodEnd' => $s->currentPeriodEnd,
-            'cancelAt' => $s->cancelAt,
-            'canceledAt' => $s->canceledAt,
-            'cancelReason' => $s->cancelReason,
-            'pendingPlan' => $pending ? ['code' => $pending->code, 'name' => $pending->name] : null,
-            'pendingCycle' => $s->pendingCycle,
-            'pendingChangeAt' => $s->pendingChangeAt,
-            'pendingPrice' => B::money2($s->pendingPrice),
-            'asaasCustomerId' => $s->asaasCustomerId,
-            'asaasSubscriptionId' => $s->asaasSubscriptionId,
-            'asaasStatus' => $s->asaasStatus,
-            'dunningStage' => $s->dunningStage,
-            'pastDueSince' => $s->pastDueSince,
-            'billingCustomer' => $s->billingCustomer,
-            'plan' => ['id' => $s->plan->id, 'code' => $s->plan->code, 'name' => $s->plan->name],
-        ];
+        return $this->views->subscriptionView($s);
     }
 
     /** GET /subscription (admin do escritório). */
@@ -176,11 +123,11 @@ class SubscriptionService
                 'readOnly' => $t->status === 'SUSPENDED' || $t->status === 'CANCELED' || ($t->status === 'TRIAL' && $t->trialEndsAt && $t->trialEndsAt->lt(Carbon::now())),
                 'suspendedReason' => $t->suspendedReason,
             ],
-            'subscription' => $this->subscriptionView($s),
+            'subscription' => $this->views->subscriptionView($s),
             'limits' => $summary['limits'],
             'usage' => $summary['usage'],
-            'openInvoice' => $open->first() ? self::invoiceView($open->first(), $mode) : null,
-            'overdueInvoice' => $overdue ? self::invoiceView($overdue, $mode) : null,
+            'openInvoice' => $open->first() ? SubscriptionViews::invoiceView($open->first(), $mode) : null,
+            'overdueInvoice' => $overdue ? SubscriptionViews::invoiceView($overdue, $mode) : null,
         ];
     }
 
@@ -190,7 +137,7 @@ class SubscriptionService
         $mode = $this->asaas()->platformConfig()['mode'];
 
         return PlatformInvoice::admin()->where('tenantId', $tenantId)->orderBy('dueDate', 'desc')->orderBy('createdAt', 'desc')->limit(200)->get()
-            ->map(static fn (PlatformInvoice $i) => self::invoiceView($i, $mode))->all();
+            ->map(static fn (PlatformInvoice $i) => SubscriptionViews::invoiceView($i, $mode))->all();
     }
 
     public function invoicePix(string $invoiceId, ?string $tenantId = null): mixed
@@ -506,7 +453,7 @@ class SubscriptionService
                     }
                     $first = PlatformInvoice::admin()->where('subscriptionId', $s->id)->where('kind', 'SUBSCRIPTION')->whereIn('status', B::OPEN_STATUSES)->orderBy('dueDate')->first();
 
-                    return ['subscription' => $this->subscriptionView($this->lookup->load($tenantId)), 'invoice' => self::invoiceSummary($first), 'simulated' => $gw->mode === 'SIMULATED'];
+                    return ['subscription' => $this->views->subscriptionView($this->lookup->load($tenantId)), 'invoice' => self::invoiceSummary($first), 'simulated' => $gw->mode === 'SIMULATED'];
                 }
             }
             if (in_array($s->status, ['ACTIVE', 'PAST_DUE', 'SUSPENDED'], true) && ! $s->isComplimentary && Js::truthy($s->asaasSubscriptionId)) {
@@ -551,7 +498,7 @@ class SubscriptionService
                     $this->audit->log(['action' => 'subscription.checkout', 'entity' => 'Subscription', 'entityId' => $s->id, 'tenantId' => $tenantId, 'before' => $before, 'after' => ['planCode' => $plan->code, 'cycle' => $cycle, 'value' => 0]]);
                 });
 
-                return ['subscription' => $this->subscriptionView($this->lookup->load($tenantId)), 'invoice' => null, 'simulated' => $this->asaas()->platformConfig()['mode'] === 'SIMULATED'];
+                return ['subscription' => $this->views->subscriptionView($this->lookup->load($tenantId)), 'invoice' => null, 'simulated' => $this->asaas()->platformConfig()['mode'] === 'SIMULATED'];
             }
 
             $gw = $this->asaas()->platform();
@@ -604,7 +551,7 @@ class SubscriptionService
                 PlatformInvoice::admin()->where('id', $first->id)->where('tenantId', $tenantId)->update(['origin' => json_encode($origin, JSON_UNESCAPED_SLASHES)]);
             }
 
-            return ['subscription' => $this->subscriptionView($this->lookup->load($tenantId)), 'invoice' => self::invoiceSummary($first), 'simulated' => $gw->mode === 'SIMULATED'];
+            return ['subscription' => $this->views->subscriptionView($this->lookup->load($tenantId)), 'invoice' => self::invoiceSummary($first), 'simulated' => $gw->mode === 'SIMULATED'];
         });
     }
 
@@ -705,7 +652,7 @@ class SubscriptionService
                 ]);
             });
 
-            return $this->subscriptionView($this->lookup->load($tenantId));
+            return $this->views->subscriptionView($this->lookup->load($tenantId));
         });
     }
 
@@ -814,7 +761,7 @@ class SubscriptionService
                 Redis::connection()->set($verifyKey, '1', 'EX', self::CARD_VERIFY_TTL);
             }
 
-            return $settled ?? ['outcome' => 'PENDING', 'invoice' => self::invoiceView(PlatformInvoice::admin()->findOrFail($inv->id)), 'subscription' => $this->subscriptionView($this->lookup->load($tenantId))];
+            return $settled ?? ['outcome' => 'PENDING', 'invoice' => SubscriptionViews::invoiceView(PlatformInvoice::admin()->findOrFail($inv->id)), 'subscription' => $this->views->subscriptionView($this->lookup->load($tenantId))];
         });
     }
 
@@ -870,8 +817,8 @@ class SubscriptionService
 
         return [
             'outcome' => $outcome,
-            'invoice' => self::invoiceView(PlatformInvoice::admin()->findOrFail($inv->id)),
-            'subscription' => $this->subscriptionView($this->lookup->load($s->tenantId)),
+            'invoice' => SubscriptionViews::invoiceView(PlatformInvoice::admin()->findOrFail($inv->id)),
+            'subscription' => $this->views->subscriptionView($this->lookup->load($s->tenantId)),
         ];
     }
 
@@ -1046,7 +993,7 @@ class SubscriptionService
                     $this->audit->log(['action' => $auditAction, 'entity' => 'Subscription', 'entityId' => $s->id, 'tenantId' => $tenantId, 'before' => $before, 'after' => ['pendingPlan' => $plan->code, 'pendingCycle' => $cycle, 'at' => $at, 'when' => $when]]);
                 });
 
-                return ['subscription' => $this->subscriptionView($this->lookup->load($tenantId)), 'prorationInvoice' => null, 'scheduled' => true, 'effectiveAt' => $at];
+                return ['subscription' => $this->views->subscriptionView($this->lookup->load($tenantId)), 'prorationInvoice' => null, 'scheduled' => true, 'effectiveAt' => $at];
             }
 
             $prorationInvoice = null;
@@ -1091,8 +1038,8 @@ class SubscriptionService
             $this->quota->syncMonitoringQuota($tenantId);
 
             return [
-                'subscription' => $this->subscriptionView($this->lookup->load($tenantId)),
-                'prorationInvoice' => $prorationInvoice ? self::invoiceView($prorationInvoice) : null, 'scheduled' => false, 'effectiveAt' => $now,
+                'subscription' => $this->views->subscriptionView($this->lookup->load($tenantId)),
+                'prorationInvoice' => $prorationInvoice ? SubscriptionViews::invoiceView($prorationInvoice) : null, 'scheduled' => false, 'effectiveAt' => $now,
             ];
         });
     }
@@ -1170,7 +1117,7 @@ class SubscriptionService
                 $this->audit->log(['action' => 'subscription.scheduled.cancel', 'entity' => 'Subscription', 'entityId' => $s->id, 'tenantId' => $tenantId, 'before' => ['pendingPlanId' => $s->pendingPlanId, 'pendingCycle' => $s->pendingCycle]]);
             });
 
-            return $this->subscriptionView($this->lookup->load($tenantId));
+            return $this->views->subscriptionView($this->lookup->load($tenantId));
         });
     }
 
@@ -1217,11 +1164,11 @@ class SubscriptionService
                     $this->cancelNow($this->lookup->load($tenantId), $reason, $gw, false);
                 }
 
-                return $this->subscriptionView($this->lookup->load($tenantId));
+                return $this->views->subscriptionView($this->lookup->load($tenantId));
             }
             $this->cancelNow($s, $reason, $gw);
 
-            return $this->subscriptionView($this->lookup->load($tenantId));
+            return $this->views->subscriptionView($this->lookup->load($tenantId));
         });
     }
 
@@ -1330,7 +1277,7 @@ class SubscriptionService
                 $this->audit->log(['action' => 'subscription.cancel.undo', 'entity' => 'Subscription', 'entityId' => $s->id, 'tenantId' => $tenantId, 'before' => ['cancelAt' => $s->cancelAt]]);
             });
 
-            return $this->subscriptionView($this->lookup->load($tenantId));
+            return $this->views->subscriptionView($this->lookup->load($tenantId));
         });
     }
 
@@ -1388,7 +1335,7 @@ class SubscriptionService
                 ]);
             });
 
-            return $this->subscriptionView($this->lookup->load($tenantId));
+            return $this->views->subscriptionView($this->lookup->load($tenantId));
         });
     }
 
@@ -1419,7 +1366,7 @@ class SubscriptionService
                 $this->audit->log(['action' => 'subscription.billingType', 'entity' => 'Subscription', 'entityId' => $s->id, 'tenantId' => $tenantId, 'before' => ['billingType' => $s->billingType], 'after' => ['billingType' => $billingType]]);
             });
 
-            return $this->subscriptionView($this->lookup->load($tenantId));
+            return $this->views->subscriptionView($this->lookup->load($tenantId));
         });
     }
 
@@ -1446,7 +1393,7 @@ class SubscriptionService
             });
         }
         if (! Js::truthy($s->asaasSubscriptionId)) {
-            return $this->subscriptionView($s);
+            return $this->views->subscriptionView($s);
         }
         // Assinatura de outro ambiente: 409 BILLING_ENVIRONMENT_MISMATCH em vez do 404 do Asaas.
         $gw = $this->asaas()->platform($s->asaasSubscriptionId);
@@ -1467,7 +1414,7 @@ class SubscriptionService
         SubscriptionRows::saveSub($s->id, ['asaasStatus' => $remote ? (! empty($remote['deleted']) ? 'INACTIVE' : ($remote['status'] ?? null)) : 'INACTIVE', 'lastSyncedAt' => Carbon::now()]);
         $this->audit->log(['action' => 'subscription.sync', 'entity' => 'Subscription', 'entityId' => $s->id, 'tenantId' => $tenantId, 'after' => ['remoteStatus' => $remote['status'] ?? null, 'payments' => count($payments)]]);
 
-        return $this->subscriptionView($this->lookup->load($tenantId));
+        return $this->views->subscriptionView($this->lookup->load($tenantId));
     }
 
     /** @param array<string, mixed> $input */
@@ -1700,6 +1647,6 @@ class SubscriptionService
 
     public function brl(mixed $value): string
     {
-        return Money::formatBRL($value);
+        return $this->views->brl($value);
     }
 }
