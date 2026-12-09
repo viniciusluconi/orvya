@@ -13,17 +13,25 @@ export interface AcOption {
 }
 
 /** Destaca (600) o trecho pesquisado; usado pelas sugestões do Autocomplete e da pesquisa do cabeçalho. */
+/** Destaca no peso 600 todos os trechos do rótulo iguais ao termo digitado (sem diferenciar maiúsculas). */
 export function highlight(label: string, q: string): ReactNode {
   if (!q) return label;
-  const i = label.toLowerCase().indexOf(q.toLowerCase());
-  if (i < 0) return label;
-  return (
-    <>
-      {label.slice(0, i)}
-      <b className="font-semibold">{label.slice(i, i + q.length)}</b>
-      {label.slice(i + q.length)}
-    </>
-  );
+  const term = q.toLowerCase();
+  const lower = label.toLowerCase();
+  const parts: ReactNode[] = [];
+  let from = 0;
+  for (let i = lower.indexOf(term, from); i >= 0; i = lower.indexOf(term, from)) {
+    if (i > from) parts.push(label.slice(from, i));
+    parts.push(
+      <b key={i} className="font-semibold">
+        {label.slice(i, i + q.length)}
+      </b>,
+    );
+    from = i + q.length;
+  }
+  if (!parts.length) return label;
+  if (from < label.length) parts.push(label.slice(from));
+  return <>{parts}</>;
 }
 
 export interface AutocompleteProps {

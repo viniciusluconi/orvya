@@ -8,8 +8,6 @@ import { useQuery } from '@tanstack/react-query';
 import { parseMatterRecordNumber } from '@orvya/shared';
 import { Badge, EmptyState, PageHeader, Sub, Table, TableCount, Tabs, type BadgeTone } from '@orvya/ui';
 import { api } from '@/lib/api';
-import { useMe } from '@/lib/auth';
-import { recentItemsKey, rememberRecentItem } from '@/components/recentSearches';
 import type { SearchResult, SearchType } from './types';
 
 const TABS: { key: SearchType; label: string }[] = [
@@ -40,11 +38,7 @@ const TONE: Partial<Record<SearchResult['type'], BadgeTone>> = {
 export default function SearchPage() {
   const [sp, setSp] = useSearchParams();
   const navigate = useNavigate();
-  const me = useMe();
-  const openResult = (result: SearchResult) => {
-    rememberRecentItem(recentItemsKey(me.user.id, me.tenant?.id ?? null), result);
-    navigate(result.link);
-  };
+  const openResult = (result: SearchResult) => navigate(result.link);
   const q = (sp.get('q') ?? '').trim();
   const type = (TABS.some((t) => t.key === sp.get('type')) ? sp.get('type') : 'all') as SearchType;
   const [text, setText] = useState(q);

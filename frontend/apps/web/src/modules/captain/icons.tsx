@@ -1,6 +1,6 @@
 // A marca do Captain, como no Chatwoot: o glifo `woot:captain` (`theme/icons.js`, grade 556 × 556), a cabeça com os
-// dois olhos. Este arquivo entra em todas as páginas (o botão do Copilot no cabeçalho), por isso ele não puxa o pacote
-// do avatar em 3D: esse mora em `avatar.tsx`, que só é baixado quando o painel do Copilot abre.
+// dois olhos. Este arquivo entra em todas as páginas (o botão do Captain no cabeçalho), por isso ele não puxa o pacote
+// do avatar em 3D: esse mora em `avatar.tsx`, que só é baixado quando o painel do Captain abre.
 
 export type CaptainState =
   'idle' | 'thinking' | 'searching' | 'working' | 'typing' | 'happy' | 'error' | 'sleeping';

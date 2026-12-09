@@ -17,10 +17,12 @@ export type SearchBoxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value'
   inputLabel: string;
   placeholder?: string;
   /**
-   * `filled` (o padrão, nas páginas): o desenho do botão Filtrar. `outline`: sem fundo, só a borda em cinza claro, como a
-   * busca do cabeçalho.
+   * `filled` (o padrão, nas páginas): o desenho do botão Filtrar. `outline`: o desenho da barra do cabeçalho da Central
+   * de Ajuda (fundo branco, borda #f0f0f3, 38 px de altura e sombra de 0 1px 2px rgb(0 0 0 / 0.05)).
    */
   appearance?: 'filled' | 'outline';
+  /** Selo de atalho exibido à direita do campo vazio (ex.: "Ctrl K"), como na barra da Central de Ajuda. */
+  shortcutHint?: string;
   onClear?: () => void;
   /** Em uma combobox o Escape pertence à lista; o botão de limpar continua disponível. */
   clearOnEscape?: boolean;
@@ -54,6 +56,7 @@ export function SearchBox({
   inputLabel,
   placeholder = SEARCH_PLACEHOLDER,
   appearance = 'filled',
+  shortcutHint,
   className,
   onKeyDown,
   onBlur,
@@ -102,7 +105,11 @@ export function SearchBox({
     <div
       data-slot="search-box"
       data-appearance={appearance}
-      className={cn('h-(--control-h-md) w-(--size-search-box-w) max-w-full flex-none', className)}
+      className={cn(
+        appearance === 'outline' ? 'h-[38px]' : 'h-(--control-h-md)',
+        'w-(--size-search-box-w) max-w-full flex-none',
+        className,
+      )}
     >
       {/* Nas páginas, o mesmo desenho do botão Filtrar (desde 29/11/2026): cinza claro sem borda, ícone e texto no cinza 600
           e o hover um pouco mais escuro, que continua enquanto a barra tem o foco, sem anel. No cabeçalho, sem fundo em nenhum estado: só a borda, em cinza
@@ -110,13 +117,13 @@ export function SearchBox({
       <InputGroup
         className={
           appearance === 'outline'
-            ? 'border-search-border bg-transparent dark:bg-transparent'
+            ? 'h-[38px] border-[#f0f0f3] bg-white shadow-[0_1px_2px_0_rgb(0_0_0/0.05)] dark:bg-background [&_[data-slot=input-group-control]]:text-[#5a6169] [&_[data-slot=input-group-control]]:placeholder:text-[#777b84]'
             : 'border-transparent bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--ink-neutral)_6%)] focus-within:bg-[color-mix(in_oklch,var(--secondary),var(--ink-neutral)_6%)] dark:bg-secondary [&_[data-slot=input-group-control]]:placeholder:text-secondary-foreground'
         }
       >
         {/* Espaços iguais em todas as buscas (páginas, cabeçalho e Área de trabalho, desde 28/11/2026): 12 px da borda até
             a lupa e 10 px (o padding do campo) da lupa até o texto. */}
-        <InputGroupAddon className="pl-3">
+        <InputGroupAddon className={appearance === 'outline' ? 'pl-3 text-[#60646c]' : 'pl-3'}>
           <Search className="size-(--icon-md)!" aria-hidden />
         </InputGroupAddon>
         <InputGroupInput
@@ -146,6 +153,13 @@ export function SearchBox({
             clear();
           }}
         />
+        {shortcutHint && !current && !inputProps.readOnly && (
+          <InputGroupAddon align="inline-end" className="pr-3">
+            <span className="flex items-center rounded border border-[#eaeaea] bg-[#c4c5c638] px-1.5 py-0.5 text-xs font-medium text-[#60646c]">
+              {shortcutHint}
+            </span>
+          </InputGroupAddon>
+        )}
         {current && !inputProps.readOnly && (
           <InputGroupAddon align="inline-end">
             {/* O mousedown não tira o foco do campo: limpar não aplica antes o rascunho anterior. */}

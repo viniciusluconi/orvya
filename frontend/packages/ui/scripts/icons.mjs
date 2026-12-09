@@ -42,6 +42,7 @@ const SYMBOLS = {
   'calendar-check': 'calendar-check',
   'calendar-plus': 'calendar-plus',
   camera: 'camera',
+  cast: 'cast',
   'chart-area': 'chart-area',
   'chart-bar': 'chart-column',
   'chart-column': 'chart-column',

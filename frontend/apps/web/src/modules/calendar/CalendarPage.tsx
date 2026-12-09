@@ -1154,7 +1154,9 @@ function ListView({ items, onOpen }: { items: Activity[]; onOpen: (id: string) =
     <div className="flex flex-col [&_.transition-opacity_[class~='group/avatar']]:border-2 [&_.transition-opacity_[class~='group/avatar']]:border-background [&_.transition-opacity_[class~='group/avatar']]:font-normal [&_.size-8_[data-slot=avatar-fallback]]:text-xs!">
       {[...groups.entries()].map(([day, list]) => (
         <section key={day}>
-          <h3 className="m-0 py-4 text-sm font-semibold text-foreground first-letter:uppercase">
+          {/* Separador de dia no desenho do cabeçalho das listas (09/12/2026): caixa alta de 12 px no cinza do texto
+              secundário, com a linha abaixo que o accordion usa — sem ser um accordion, o grupo não recolhe. */}
+          <h3 className="m-0 border-b border-border pt-4 pb-2.5 text-xs font-semibold tracking-[0.04em] text-muted-foreground uppercase">
             {day === 'sem-data' ? 'Sem data' : `${DOW[dow(day)]}, ${longDate(day)}`}
           </h3>
           <ActivityList plain embedded items={list} onOpen={onOpen} />

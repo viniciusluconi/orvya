@@ -482,12 +482,12 @@ function PublicationListItem({
           </div>
           {/* À direita: abrir a página (secundário). */}
           <div className="ml-auto flex flex-none items-center gap-2">
-            {/* "Abrir" fica sempre visível, mesmo com a linha inteira clicável. */}
-            <Button asChild variant="outline" size="xs">
-              <Link to={href} state={{ fromList: true }} aria-label="Abrir publicação">
-                Abrir
+            {/* A seta fica sempre visível, mesmo com a linha inteira clicável (só o ícone desde 09/12/2026). */}
+            <IconButton asChild label="Abrir publicação" size="icon-xs" variant="outline">
+              <Link to={href} state={{ fromList: true }}>
+                <Icon name="arrow-right" size="sm" aria-hidden />
               </Link>
-            </Button>
+            </IconButton>
           </div>
         </div>
         <p className="m-0 line-clamp-2 text-sm leading-[1.5] [overflow-wrap:anywhere] text-muted-foreground">

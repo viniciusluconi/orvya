@@ -1,8 +1,10 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Icon, Tooltip } from '@orvya/ui';
+import { Button, Icon, Tooltip } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { useMe, usePerms, type Me } from '@/lib/auth';
+import { date, plural } from '@/lib/format';
+import { useMediaQuery } from '@/modules/matters/useMediaQuery';
 import { useWelcomeOabReminder, WelcomeOabReminder } from '@/modules/onboarding/WelcomeOabReminder';
 import { TrialArt } from './cardArt';
 import { CARD_ACTION, CARD_IMAGE, DeckCard } from './DeckCard';
@@ -169,12 +171,142 @@ export function PlanCard({
   );
 }
 
+/** A partir de 1280 px o teste grátis fica no cabeçalho; abaixo disso, segue no card do fim do menu. */
+const TRIAL_IN_HEADER = '(min-width: 1280px)';
+
+/**
+ * Arte do teste grátis: a folha de calendário do Orvya, desenhada nos tokens do tema (não é imagem nem ícone de
+ * terceiros). Os dois pinos presos à faixa azul, a folha branca com a borda do app e, no meio, os dias que faltam no
+ * tamanho de um número de destaque. Com o teste encerrado a faixa vai para o âmbar de atenção e o número some, no
+ * lugar do ponto de exclamação. Decorativa: a frase inteira fica no texto ao lado.
+ */
+function TrialCalendar({ daysLeft }: { daysLeft: number | null }) {
+  const page = useId().replace(/[^\w-]/g, '');
+  const over = daysLeft !== null && daysLeft <= 0;
+  const band = over ? 'fill-warning' : 'fill-primary';
+  return (
+    <svg viewBox="0 0 36 38" width="34" height="36" aria-hidden focusable="false" className="shrink-0">
+      <defs>
+        <clipPath id={page}>
+          <rect x="2" y="5" width="32" height="31" rx="6" />
+        </clipPath>
+      </defs>
+      {/* Os pinos saem por trás da folha, como numa agenda de mesa. */}
+      <path
+        d="M11 2v5M25 2v5"
+        fill="none"
+        className={over ? 'stroke-warning' : 'stroke-primary'}
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+      <g clipPath={`url(#${page})`}>
+        <rect x="2" y="5" width="32" height="31" className="fill-card" />
+        <rect x="2" y="5" width="32" height="9.5" className={band} />
+        {/* Os furos por onde os pinos passam. */}
+        <circle cx="11" cy="9.6" r="1.5" className="fill-card" opacity="0.9" />
+        <circle cx="25" cy="9.6" r="1.5" className="fill-card" opacity="0.9" />
+        {/* Sombra fina sob a faixa, para a folha ganhar profundidade. */}
+        <rect x="2" y="14.5" width="32" height="1" className="fill-foreground" opacity="0.06" />
+      </g>
+      <rect
+        x="2"
+        y="5"
+        width="32"
+        height="31"
+        rx="6"
+        fill="none"
+        className="stroke-border"
+        strokeWidth="1.2"
+      />
+      {over ? (
+        <path
+          d="M18 20.5v5.2M18 29.6v0.1"
+          fill="none"
+          className="stroke-warning"
+          strokeWidth="2.6"
+          strokeLinecap="round"
+        />
+      ) : (
+        <text
+          x="18"
+          y="30.2"
+          textAnchor="middle"
+          fontSize="15"
+          fontWeight="700"
+          letterSpacing="-0.4"
+          className="fill-foreground"
+        >
+          {daysLeft ?? '—'}
+        </text>
+      )}
+    </svg>
+  );
+}
+
+/** As duas linhas ao lado da folha: o que o número quer dizer e até quando vale. */
+function trialHeaderText(daysLeft: number | null, endsAt: string | null) {
+  const until = endsAt ? `até ${date(endsAt)}` : 'Escolha um plano quando quiser';
+  if (daysLeft === null) return { lead: 'Teste grátis', note: until };
+  if (daysLeft <= 0) return { lead: 'Teste grátis encerrado', note: 'Contrate para seguir editando' };
+  return { lead: `${daysLeft === 1 ? 'dia' : 'dias'} de teste grátis`, note: until };
+}
+
+/**
+ * Teste grátis ao lado da pesquisa do cabeçalho (desde 09/12/2026; antes, só o card do fim do menu): a folha de
+ * calendário com os dias que faltam, as duas linhas de texto e o "Ver planos", numa moldura azul-clara que separa o
+ * conjunto da barra de pesquisa. O botão é de quem gerencia o plano — a equipe vê só o prazo. O prazo acompanha a
+ * pessoa em toda página, as do plano inclusive (09/12/2026, pedido do dono), onde o botão só marca onde ela já está.
+ * Abaixo de 1280 px o card do menu volta a mostrá-lo (`useOfficePlanNotice`), porque aqui não há espaço.
+ */
+export function TrialHeaderNotice({ className }: { className?: string }) {
+  const me = useMe();
+  const perms = usePerms();
+  const { pathname } = useLocation();
+  const tenant = me.tenant;
+  if (!tenant || tenant.status !== 'TRIAL') return null;
+  const canManage = perms.can('plan.manage');
+  const inPlan = pathname.startsWith(PLAN_PATH);
+  const days = tenant.trialDaysLeft;
+  const { lead, note } = trialHeaderText(days, tenant.trialEndsAt);
+  const spoken =
+    days === null || days <= 0
+      ? `${lead}. ${note}`
+      : `${plural(days, 'dia restante', 'dias restantes')} do seu teste grátis, ${note}.`;
+  return (
+    <div
+      data-slot="trial-notice"
+      className={cn(
+        'flex h-11 shrink-0 items-center gap-2 rounded-[10px] border border-primary/15 bg-primary/5 py-1 pr-1 pl-1.5',
+        className,
+      )}
+    >
+      <span className="sr-only">{spoken}</span>
+      <TrialCalendar daysLeft={days} />
+      <span aria-hidden className="flex flex-col gap-0.5 leading-none">
+        <span className="text-[13px] font-semibold whitespace-nowrap text-foreground">{lead}</span>
+        <span className="text-[11px] whitespace-nowrap text-muted-foreground">{note}</span>
+      </span>
+      {/* Azul primário, a cor das ações do app (09/12/2026, escolha do dono). */}
+      {canManage && (
+        <Button asChild size="xs" className="ml-0.5 rounded-lg">
+          <Link to={PLAN_PATH} aria-current={inPlan ? 'page' : undefined}>
+            Ver planos
+          </Link>
+        </Button>
+      )}
+    </div>
+  );
+}
+
 /** Aviso do escritório atual (teste grátis ou assinatura que pede ação), ou nada. */
 export function useOfficePlanNotice(): PlanNotice | null {
   const me = useMe();
   const perms = usePerms();
   const { pathname } = useLocation();
-  return planNotice(me.tenant, perms.can('plan.manage'), pathname.startsWith(PLAN_PATH));
+  const inHeader = useMediaQuery(TRIAL_IN_HEADER);
+  const notice = planNotice(me.tenant, perms.can('plan.manage'), pathname.startsWith(PLAN_PATH));
+  // O teste grátis saiu para o cabeçalho (09/12/2026): o card só o mostra nas telas onde o cabeçalho não o cabe.
+  return notice?.tone === 'trial' && inHeader ? null : notice;
 }
 
 /** Card do escritório atual (teste grátis ou assinatura que pede ação). */

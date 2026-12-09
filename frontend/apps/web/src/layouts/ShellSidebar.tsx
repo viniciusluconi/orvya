@@ -200,7 +200,8 @@ export function ShellSidebar({
   useOverlayFocus({ open: navigation.state.active, content: nav, onClose: close, modal: true });
   const content = (
     <>
-      <SidebarContent className="gap-3 px-0 pt-1 pb-4 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:[&_[data-sidebar=menu-button]>span:not([data-slot=icon],[data-slot=nav-badge])]:sr-only group-data-[collapsible=icon]:[&_[data-sidebar=menu-button]]:mx-auto">
+      {/* Sem respiro acima do primeiro item (desde 09/12/2026; antes, 4 px): o menu começa mais perto da logo. */}
+      <SidebarContent className="gap-3 px-0 pt-0 pb-4 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:[&_[data-sidebar=menu-button]>span:not([data-slot=icon],[data-slot=nav-badge])]:sr-only group-data-[collapsible=icon]:[&_[data-sidebar=menu-button]]:mx-auto">
         {children}
       </SidebarContent>
       {isMobile && DARK_MODE_ENABLED && (

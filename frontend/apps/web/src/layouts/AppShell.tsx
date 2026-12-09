@@ -1,6 +1,6 @@
 import { ThemeToggle } from '@/components/ThemeToggle';
-import { HEADER_ICON_BUTTON } from './headerIconButton';
-import { CAPTAIN_CHAT_PATH, CaptainCopilotButton } from '@/modules/captain/CaptainChatButton';
+import { HEADER_ICON_BUTTON, HEADER_ICON_GLYPH, HEADER_ICON_LOOK } from './headerIconButton';
+import { CAPTAIN_CHAT_PATH, CaptainHeaderButton } from '@/modules/captain/CaptainChatButton';
 import { useCaptainFeature } from '@/modules/captain/api';
 import { CaptainMark } from '@/modules/captain/icons';
 import { AddActionButton } from '@/components/AddButton';
@@ -85,7 +85,7 @@ import { useQuickAdd } from '@/app/quickAdd';
 import { useAmbientQuickAdd } from '@/app/quickAddContext';
 import { ShellMenuTrigger, ShellNavCount, ShellProvider, ShellSidebar } from './ShellSidebar';
 import { ShellProfileButton } from './ShellUser';
-import { OfficeNotices } from './PlanCard';
+import { OfficeNotices, TrialHeaderNotice } from './PlanCard';
 import { APP_NAV_ICONS } from './navIcons';
 import { CompletionPromptProvider } from '../modules/activities/ActivityCompletion';
 
@@ -102,7 +102,6 @@ interface NavItem {
   count?: number;
   countLabel?: string;
   /** Ponto de situação das buscas de processos (só no Monitor de buscas). */
-  activity?: SearchActivity;
   children?: NavItem[];
   /** Subcaminho que tem item próprio no menu e não deve destacar este. */
   exclude?: string;
@@ -150,17 +149,44 @@ function ActivityDot({ state, className }: { state: NonNullable<SearchActivity>;
   );
 }
 
-function NavActivity({ state }: { state?: SearchActivity }) {
-  if (!state) return null;
+/**
+ * "Monitor de buscas" na barra superior (desde 09/12/2026; antes, um item do menu lateral): botão só de ícone no mesmo
+ * desenho do sino, com o ponto de atividade das buscas no canto, como o contador de não lidas. Some quando o
+ * escritório não tem o recurso.
+ */
+function SearchMonitorButton({ className }: { className?: string }) {
+  const perms = usePerms();
+  const enabled = perms.feature('lawsuitSearch');
+  const activity = useSearchActivity(enabled);
+  const { pathname } = useLocation();
+  if (!enabled) return null;
+  const here = pathname.startsWith('/app/lawsuit-search');
   return (
-    <>
-      <ActivityDot state={state} className="group-data-[collapsible=icon]:hidden" />
-      <ActivityDot
-        state={state}
-        className="absolute! top-1.5 right-1.5 hidden group-data-[collapsible=icon]:flex"
-      />
-      <span className="sr-only"> · {SEARCH_ACTIVITY[state].label}</span>
-    </>
+    <IconButton
+      asChild
+      label="Monitor de buscas"
+      aria-label={
+        activity ? `Monitor de buscas · ${SEARCH_ACTIVITY[activity].label}` : 'Monitor de buscas'
+      }
+      className={cn(
+        'relative',
+        HEADER_ICON_LOOK,
+        HEADER_ICON_GLYPH,
+        here && 'bg-action-hover',
+        className,
+      )}
+    >
+      <NavLink
+        to="/app/lawsuit-search/results"
+        aria-current={here ? 'page' : undefined}
+        className="no-underline"
+      >
+        <Icon name={APP_NAV_ICONS.searches} aria-hidden />
+        {activity && (
+          <ActivityDot state={activity} className="absolute! top-1.5 right-1.5 ring-background" />
+        )}
+      </NavLink>
+    </IconButton>
   );
 }
 
@@ -176,7 +202,6 @@ function MainNavigation() {
     enabled: perms.feature('publications') && perms.can('publications.access'),
     refetchInterval: 5 * 60_000,
   });
-  const searchActivity = useSearchActivity(perms.feature('lawsuitSearch'));
   const odsignEnabled = useOdsignEnabled();
   const odsignCounts = useFolderCounts(odsignEnabled);
   // Assinaturas eletrônicas (pela conta ODSign do escritório), logo abaixo da Área de trabalho, com o ícone e as cores dos
@@ -230,15 +255,6 @@ function MainNavigation() {
       hidden: !perms.feature('publications'),
       count: publicationCounts.data?.RECEIVED,
     },
-    // Monitor de buscas: as buscas de processos (CNJ e OAB) e os processos em monitoramento; ativo também na nova busca.
-    {
-      to: '/app/lawsuit-search/results',
-      label: 'Monitor de buscas',
-      icon: <Icon name={APP_NAV_ICONS.searches} />,
-      hidden: !perms.feature('lawsuitSearch'),
-      match: '/app/lawsuit-search',
-      activity: searchActivity,
-    },
   ];
   const secondary: NavItem[] = [
     // Relatórios com o gráfico, e não o documento: Documentos já usa a folha, e os dois ficam lado a lado no menu.
@@ -268,10 +284,10 @@ function MainNavigation() {
     const view = child ? new URLSearchParams(search).get('view') : null;
     return !view || view === (new URLSearchParams(loc.search).get('view') ?? 'week');
   };
-  // Itens do menu principal com 40 px de altura, abertos ou recuados (o menu secundário usa o mesmo item, sem ícone), e os
-  // rótulos em 15 px (desde 26/11/2026; os subitens seguem em 14 px), com 20 px de espaço lateral (16 px até 29/11/2026; no
-  // menu recuado o botão centraliza o ícone, sem espaço lateral).
-  const navItemClass = cn(sidebarNavigationItemClass, 'h-10 px-3');
+  // Itens do menu principal com 38 px de altura (desde 09/12/2026; antes, 40 px), abertos ou recuados (o menu secundário
+  // usa o mesmo item, sem ícone), e os rótulos em 15 px (desde 26/11/2026; os subitens seguem em 14 px), com 20 px de
+  // espaço lateral (16 px até 29/11/2026; no menu recuado o botão centraliza o ícone, sem espaço lateral).
+  const navItemClass = cn(sidebarNavigationItemClass, 'h-9.5 px-3');
   const renderGroup = (i: NavItem) => {
     const children = i.children!.filter((child) => !child.hidden);
     if (!children.length) return null;
@@ -293,12 +309,13 @@ function MainNavigation() {
             </SidebarMenuButton>
           </CollapsibleTrigger>
           <CollapsibleContent>
-            <SidebarMenuSub className="mx-0 translate-x-0 border-l-0 px-0">
+            {/* Os subitens seguem a altura (38 px) e o espaço (1 px) dos itens de cima. */}
+            <SidebarMenuSub className="mx-0 translate-x-0 gap-px border-l-0 px-0">
               {children.map((child) => (
                 <SidebarMenuSubItem key={child.to}>
                   <SidebarMenuSubButton
                     asChild
-                    className="h-auto translate-x-0 rounded-sm py-2 pl-10.5 text-sm hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-accent-foreground"
+                    className="h-9.5 translate-x-0 rounded-sm py-0 pl-10.5 text-sm hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-accent-foreground"
                     isActive={isActive(child, true)}
                   >
                     <NavLink
@@ -333,7 +350,6 @@ function MainNavigation() {
             {/* Sem flex-1: o sinal das buscas fica logo depois do rótulo; o contador vai para a direita do item (ml-auto). */}
             <span className="min-w-0 truncate text-sm">{i.label}</span>
             <ShellNavCount count={i.count} label={i.countLabel ?? 'a tratar'} />
-            <NavActivity state={i.activity} />
           </NavLink>
         </SidebarMenuButton>
       </SidebarMenuItem>
@@ -341,7 +357,8 @@ function MainNavigation() {
   return (
     <ShellSidebar id="main-navigation" label="Menu principal" className="px-1.5" notice={<OfficeNotices />}>
       <SidebarGroup className="px-2 py-0">
-        <SidebarMenu className="gap-0.5">{[...items, ...secondary].map(render)}</SidebarMenu>
+        {/* 1 px entre os itens (desde 09/12/2026; antes, 2 px). */}
+        <SidebarMenu className="gap-px">{[...items, ...secondary].map(render)}</SidebarMenu>
       </SidebarGroup>
     </ShellSidebar>
   );
@@ -450,8 +467,10 @@ function Header() {
           {isMobile ? <LogoSymbol size={28} /> : <Logo width={COMPACT_HEADER_LOGO_WIDTH} />}
         </NavLink>
       </div>
-      <div className="hidden min-w-0 flex-1 justify-start md:flex">
+      {/* A pesquisa e, ao lado dela, o teste grátis (a partir de 1280 px; abaixo disso ele volta ao card do menu). */}
+      <div className="hidden min-w-0 flex-1 items-center justify-start gap-4 md:flex">
         <HeaderSearch key={me.tenant?.id} className="relative" />
+        <TrialHeaderNotice className="max-xl:hidden" />
       </div>
       {/* Dias do teste grátis e o Contratar (ou a assinatura que pede ação) ficam no card do fim do menu (OfficeNotices), com o lembrete da OAB por cima. */}
       <div className="ml-auto flex shrink-0 items-center gap-x-0">
@@ -464,7 +483,8 @@ function Header() {
           <SearchIcon />
         </IconButton>
         <ThemeToggle className="max-md:hidden" />
-        <CaptainCopilotButton className="mx-1.5 max-md:hidden" />
+        <CaptainHeaderButton className="mx-1.5 max-md:hidden" />
+        <SearchMonitorButton />
         <IconButton
           ref={bell}
           size="icon-sm"
@@ -482,7 +502,7 @@ function Header() {
           className={cn(
             'relative',
             HEADER_ICON_BUTTON,
-            '[&_:is(svg,[data-symbol])]:size-[22.5px]!',
+            HEADER_ICON_GLYPH,
             notificationsOpen && 'bg-action-hover',
           )}
           onClick={() => setNotificationsOpen((v) => !v)}

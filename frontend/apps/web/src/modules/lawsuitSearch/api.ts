@@ -113,13 +113,13 @@ export const isSearchPending = (search: LawsuitSearch) =>
 
 export type SearchActivity = 'running' | 'found' | 'partial' | 'failed' | null;
 
-/** Janela das buscas concluídas que colorem o ponto do Monitor de buscas, no menu lateral. */
+/** Janela das buscas concluídas que colorem o ponto do Monitor de buscas, no cabeçalho. */
 const ACTIVITY_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Situação das buscas: em andamento (alguma busca na fila, em execução ou importando), ou, entre as concluídas nas
  * últimas 24 horas, encontradas, encontradas e com falhas ou só com falhas. Sincronizações de monitoramento (links) não
- * contam. Usa a mesma lista da tela de resultados. Colore o ponto do item Monitor de buscas, no menu lateral.
+ * contam. Usa a mesma lista da tela de resultados. Colore o ponto do botão Monitor de buscas, no cabeçalho.
  */
 export function searchActivity(items: LawsuitSearch[], now = Date.now()): SearchActivity {
   const searches = items.filter((s) => !isLink(s));

@@ -1,6 +1,7 @@
 @import '@orvya/tokens/layout.css';
 @import './superadmin.css';
 @import './captain.css';
+@import './planCards.css';
 
 /* Altura do aviso da plataforma no topo do app: uma linha no computador, duas no celular (GlobalNoticeBanner). */
 :root {
@@ -864,29 +865,10 @@ button[aria-current='date']:hover {
 .header-search-results [data-slot='command-list'] {
   max-height: min(420px, 50dvh);
 }
-.header-search-results [data-slot='command-item'] {
-  padding-inline: 8px;
-}
-.header-search-recent-row {
-  display: flex;
-  align-items: center;
-}
-.header-search-recent-row:is(:hover, :focus-within, :has([data-selected='true'])) {
-  background: var(--muted);
-}
-.header-search-recent-row [data-slot='command-item'] {
+/* Nenhuma sugestão vem pré-selecionada: sem opção ativa o Enter abre a página de resultados, mas o cmdk marca o
+   primeiro item sozinho quando o valor não casa com nenhum. Esse destaque de mentira some; o do ponteiro fica. */
+.header-search-no-active [data-slot='command-item'][data-selected='true']:not(:hover) {
   background: transparent;
-}
-/* Em touch a remoção precisa estar visível: não há hover para revelá-la. */
-@media (hover: hover) and (pointer: fine) {
-  .header-search-recent-remove {
-    opacity: 0;
-    pointer-events: none;
-  }
-  .header-search-recent-row:is(:hover, :focus-within) .header-search-recent-remove {
-    opacity: 1;
-    pointer-events: auto;
-  }
 }
 
 /* Ícone e texto mantêm o mesmo espaçamento em todos os botões do app, e todos ficam com texto de 14 px no peso 400, sem
@@ -1072,10 +1054,11 @@ button[aria-current='date']:hover {
   font-weight: 600;
   letter-spacing: 0.04em;
 }
-/* Faixa do cabeçalho em cinza claro. Abaixo de 1024 px as linhas da Table viram cartões e o cabeçalho, quando aparece, é só
-   a caixa "Selecionar todos": fica sem fundo. O Super Admin tem o próprio cinza (superadmin.css). */
+/* Cabeçalho das listas sem faixa: o branco da superfície (desde 09/12/2026; antes, o cinza `--muted`). Abaixo de
+   1024 px as linhas da Table viram cartões e o cabeçalho, quando aparece, é só a caixa "Selecionar todos". O Super
+   Admin tem o próprio cinza (superadmin.css). */
 [data-slot='table-head'] {
-  background-color: var(--muted);
+  background-color: var(--card);
 }
 @media (max-width: 1023px) {
   [data-slot='data-table'] [data-slot='table-head'] {

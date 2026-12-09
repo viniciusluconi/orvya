@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Icon } from '@orvya/ui';
+import { Icon, IconButton } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
+import { HEADER_ICON_GLYPH, HEADER_ICON_LOOK } from '@/layouts/headerIconButton';
 import { CaptainMark } from '@/modules/captain/icons';
 import { useCaptainFeature } from './api';
 import type { ChatMention } from './chat/api';
@@ -46,28 +47,26 @@ export function CaptainChatLink({
 }
 
 /**
- * "Copilot" na barra superior: botão em pílula com a marca do Captain e o nome, que leva ao painel do Copilot
- * (conversas guardadas, @ para citar itens do escritório, / para as habilidades). O rosto animado do Captain fica no
- * painel, não aqui: um canvas de WebGL por página inteira não se paga num botão de 16 px. Some quando o Captain não
- * está disponível ou o chat está desligado no escritório.
+ * "Captain" na barra superior (o nome era "Copilot" até 09/12/2026): botão só com a marca do Captain, no mesmo desenho
+ * do sino e do tema (`HEADER_ICON_LOOK`; antes, uma pílula azul-clara com o nome ao lado), que leva ao painel do
+ * Captain (conversas guardadas, @ para citar itens do escritório, / para as habilidades). O nome fica na dica e no
+ * rótulo acessível. O rosto animado do Captain fica no painel, não aqui: um canvas de WebGL por página inteira não se
+ * paga num botão de 22 px. Some quando o Captain não está disponível ou o chat está desligado no escritório.
  */
-export function CaptainCopilotButton({ className }: { className?: string }) {
+export function CaptainHeaderButton({ className }: { className?: string }) {
   const feature = useCaptainFeature('copilot');
   const { pathname } = useLocation();
   if (!feature.visible) return null;
   const here = pathname === CAPTAIN_CHAT_PATH || pathname.startsWith(`${CAPTAIN_CHAT_PATH}/`);
   return (
-    <Link
-      to={CAPTAIN_CHAT_PATH}
-      aria-current={here ? 'page' : undefined}
-      title="Copilot: perguntar ao Captain"
-      className={cn(
-        'captain-header-button inline-flex h-9.5 shrink-0 items-center gap-2 rounded-full pr-3.5 pl-2.5 text-sm font-semibold no-underline',
-        className,
-      )}
+    <IconButton
+      asChild
+      label="Captain"
+      className={cn(HEADER_ICON_LOOK, HEADER_ICON_GLYPH, here && 'bg-action-hover', className)}
     >
-      <CaptainMark size={16} />
-      Copilot
-    </Link>
+      <Link to={CAPTAIN_CHAT_PATH} aria-current={here ? 'page' : undefined} className="no-underline">
+        <CaptainMark size={22} />
+      </Link>
+    </IconButton>
   );
 }

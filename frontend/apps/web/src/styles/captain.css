@@ -8,7 +8,6 @@
  * - .captain-card: cartão com anel azul e a faixa no topo, que se dissolve para baixo;
  * - .captain-link: ação em texto (Refazer, Usar o Captain) em azul;
  * - .captain-chip: selo suave (Em uso, Captain incluído);
- * - .captain-header-button: o botão do Copilot no cabeçalho do app.
  */
 :root {
   --captain-ink: var(--identity-captain-700);
@@ -176,31 +175,3 @@
   }
 }
 
-/* Botão do Captain no cabeçalho (CaptainChatButton): pílula com a marca e o nome, no fundo suave do Captain. No hover,
-   no foco e na página do chat a borda e o texto ficam no tom forte. O rosto animado do Captain fica no painel do
-   Copilot, não aqui. */
-.captain-header-button {
-  color: var(--captain-ink);
-  background-color: var(--captain-soft);
-  border: 1.5px solid var(--captain-line);
-  transition:
-    border-color 0.3s ease,
-    box-shadow 0.3s ease,
-    background-color 0.3s ease;
-}
-.captain-header-button .captain-mark {
-  color: currentColor;
-}
-.captain-header-button:is(:hover, :focus-visible, [aria-current='page']) {
-  border-color: color-mix(in srgb, var(--identity-captain-500) 55%, var(--border));
-  box-shadow: 0 1px 6px var(--captain-glow);
-}
-.captain-header-button:focus-visible {
-  outline: 2px solid var(--identity-captain-500);
-  outline-offset: 2px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .captain-header-button {
-    transition: none;
-  }
-}

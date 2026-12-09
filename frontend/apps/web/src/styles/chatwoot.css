@@ -190,6 +190,14 @@
 [data-slot='search-box'][data-appearance='filled'] [data-slot='input-group-control']::placeholder {
   color: var(--muted-foreground);
 }
+/* Pesquisa do cabeçalho (`outline`): a barra fica branca em todos os estados, como a da Central de Ajuda — só a borda a
+   marca. O fundo de 4 % que os campos recebem acima deixava a barra cinza sobre o cabeçalho branco (09/12/2026). */
+[data-slot='search-box'][data-appearance='outline'] [data-field-frame] {
+  background-color: #fff;
+}
+:root.dark [data-slot='search-box'][data-appearance='outline'] [data-field-frame] {
+  background-color: var(--background);
+}
 
 /* ---- Menus, listas de opções e seletores ---- */
 :is(
@@ -218,12 +226,14 @@
 }
 
 /* ---- Tabelas e listas ---- */
+/* Cabeçalho das listas em caixa alta e no cinza do texto secundário (09/12/2026; de 04/12 a 09/12 ficou sem caixa alta
+   e na cor do texto, como o Chatwoot). O Super Admin tem a própria cor, de especificidade maior. */
 :is(
   [data-slot='table-head'],
   [data-slot='table-head'] :is(:is([data-slot='button'], .group\/button), button)
 ) {
-  text-transform: none;
-  color: var(--foreground);
+  text-transform: uppercase;
+  color: var(--muted-foreground);
 }
 [data-slot='table-row'] {
   border-color: var(--cw-weak);
