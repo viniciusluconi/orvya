@@ -45,6 +45,7 @@ class SubscriptionLookup
         return $this->load($tenantId);
     }
 
+    /** @param array{requirePublic?: bool, allowArchivedId?: ?string} $opts */
     public function plan(string $code, array $opts = []): Plan
     {
         $p = Plan::admin()->with('prices')->where('code', $code)->first();
