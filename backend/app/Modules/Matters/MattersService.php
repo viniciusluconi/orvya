@@ -66,6 +66,7 @@ class MattersService
         private MatterParties $parties,
         private MatterAttachments $attachments,
         private MatterInstances $instances,
+        private MatterMonitoring $monitoring,
     ) {}
 
     // ------------------------------------------------------------------ visibilidade e acesso
@@ -486,78 +487,30 @@ class MattersService
 
     public function monitorInstance(string $id, string $instanceId, bool $enabled): array
     {
-        $matter = $this->getEditable($id);
-        $instance = MatterInstance::query()->where('id', $instanceId)->where('matterId', $id)->first();
-        if (! $instance) {
-            throw Errors::notFound('Instância não encontrada.');
-        }
-        if ($enabled && $matter->status !== 'ACTIVE') {
-            throw Errors::rule('MONITORING_INELIGIBLE', 'Reabra o processo antes de ativar o monitoramento.');
-        }
-        if ($enabled && ! Js::truthy($instance->cnjNumber)) {
-            throw Errors::field('cnjNumber', 'Informe o número CNJ para monitorar.');
-        }
-        Db::tx(function () use ($id, $instanceId, $enabled, $instance) {
-            if ($enabled) {
-                $this->limits->activateMonitoring(['matterId' => $id, 'instanceId' => $instanceId, 'cnjNumber' => $instance->cnjNumber]);
-            } else {
-                $this->limits->deactivateMonitoring($id, $instanceId);
-            }
-            $this->limits->reconcileMonitoring(Ctx::tenantId());
-            $this->audit->log(['action' => $enabled ? 'matter.instance.monitor' : 'matter.instance.unmonitor', 'entity' => 'Matter', 'entityId' => $id, 'after' => ['instanceId' => $instanceId]], 'pgsql');
-        });
-
-        return MatterInstance::query()->where('id', $instanceId)->where('matterId', $id)->firstOrFail()->toArray() + ['quota' => $this->limits->monitoringQuota()];
+        return $this->monitoring->monitorInstance($id, $instanceId, $enabled);
     }
 
     /** Ativa o acompanhamento; a primeira coleta é feita pelo worker, sem alerta da carga inicial. */
     public function linkCourt(string $id): array
     {
-        $matter = $this->getEditable($id);
-        if ($matter->status !== 'ACTIVE') {
-            throw Errors::rule('MONITORING_INELIGIBLE', 'Reabra o processo antes de ativar o monitoramento.');
-        }
-        if ($matter->type !== 'LAWSUIT' || ! Js::truthy($matter->cnjNumber)) {
-            throw Errors::rule('MATTER_WITHOUT_CNJ', 'Informe o número CNJ para monitorar.');
-        }
-        Db::tx(function () use ($id, $matter) {
-            $this->limits->activateMonitoring(['matterId' => $id, 'cnjNumber' => $matter->cnjNumber]);
-            $this->limits->reconcileMonitoring(Ctx::tenantId());
-            $this->audit->log(['action' => 'matter.link_court', 'entity' => 'Matter', 'entityId' => $id], 'pgsql');
-        });
-
-        return $this->get($id) + ['quota' => $this->limits->monitoringQuota()];
+        return $this->monitoring->linkCourt($id);
     }
 
     public function unlinkCourt(string $id): array
     {
-        $this->getEditable($id);
-        Db::tx(function () use ($id) {
-            $tenantId = Ctx::tenantId();
-            $this->limits->deactivateMonitoring($id);
-            MatterInstance::query()->where('tenantId', $tenantId)->where('matterId', $id)->update(['isMonitored' => false]);
-            Matter::query()->where('id', $id)->where('tenantId', $tenantId)->update(['isMonitored' => false, 'monitorStatus' => null, 'version' => MatterRows::bumpVersion()]);
-            $this->audit->log(['action' => 'matter.unlink_court', 'entity' => 'Matter', 'entityId' => $id], 'pgsql');
-        });
-
-        return $this->get($id);
+        return $this->monitoring->unlinkCourt($id);
     }
 
     /** Importa andamentos do provedor (fonte AUTOMATIC), sem duplicar, e atualiza a última movimentação. */
     public function importMovements(string $matterId, string $cnj, ?string $courtCode, ?string $instanceId): int
     {
-        $moves = $this->court->fetchMovements($cnj, $courtCode);
-        $fresh = Db::tx(static fn () => AutomaticMovements::persistCourtMovements(Ctx::tenantId(), $matterId, $moves, $instanceId));
-
-        return count($fresh);
+        return $this->monitoring->importMovements($matterId, $cnj, $courtCode, $instanceId);
     }
 
     public function refreshLastMovement(string $matterId): void
     {
-        $last = Movement::query()->where('matterId', $matterId)->max('occurredAt');
-        MatterRows::updateMatter($matterId, ['lastMovementAt' => $last]);
+        $this->monitoring->refreshLastMovement($matterId);
     }
-
     // ------------------------------------------------------------------ ações em lote (assíncronas)
 
     /** @return list<string> */
