@@ -191,7 +191,7 @@ it('na conversa vazia saúda e sugere; a resposta chega em tempo real, com as co
     ]);
   });
 
-  expect(await screen.findByRole('heading', { name: 'Comece a usar o Copilot, Ana' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Comece a usar o Captain, Ana' })).toBeTruthy();
   const suggestions = screen.getByRole('list', { name: 'Sugestões' });
   expect(within(suggestions).getByText('Minha semana')).toBeTruthy();
   // As conversas guardadas não ficam à vista: abrem no lugar da conversa, pelo botão do cabeçalho.
@@ -220,7 +220,7 @@ it('na conversa vazia saúda e sugere; a resposta chega em tempo real, com as co
   expect(screen.getByLabelText('Mensagem para o Captain')).toBe(box);
   await waitFor(() => expect(screen.getByLabelText('Endereço').textContent).toBe('/app/captain/c9'));
   expect(
-    screen.getByRole('heading', { level: 1, name: /Copilot Beta Quais prazos vencem nesta semana\?/ }),
+    screen.getByRole('heading', { level: 1, name: /Captain Beta Quais prazos vencem nesta semana\?/ }),
   ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Conversas guardadas' }));
   expect(await screen.findByRole('link', { name: 'Quais prazos vencem nesta semana?' })).toBeTruthy();
@@ -282,7 +282,7 @@ it('abre a conversa guardada, salva a minuta nos documentos, refaz a última res
   const del = vi.spyOn(api, 'del').mockResolvedValue(undefined as never);
 
   expect(await screen.findByText('Segue a minuta.')).toBeTruthy();
-  expect(screen.getByRole('heading', { level: 1, name: /Copilot Beta Contrato de honorários/ })).toBeTruthy();
+  expect(screen.getByRole('heading', { level: 1, name: /Captain Beta Contrato de honorários/ })).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Silva x Banco' }).getAttribute('href')).toBe('/app/matters/m1');
   expect(screen.getByText('/Redigir minuta')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Conversas guardadas' }));
@@ -373,10 +373,10 @@ it('renomeia a conversa aberta pela lista ou pelo cabeçalho, com um campo só e
   await waitFor(() =>
     expect(patch).toHaveBeenCalledWith('/captain/chats/c1', { title: 'Honorários do contrato novo' }),
   );
-  // O nome novo aparece no cabeçalho ao voltar: com o histórico aberto, ele mostra só «Copilot».
+  // O nome novo aparece no cabeçalho ao voltar: com o histórico aberto, ele mostra só «Captain».
   fireEvent.click(screen.getByRole('button', { name: 'Voltar para a conversa' }));
   expect(
-    await screen.findByRole('heading', { level: 1, name: /Copilot Beta Honorários do contrato novo/ }),
+    await screen.findByRole('heading', { level: 1, name: /Captain Beta Honorários do contrato novo/ }),
   ).toBeTruthy();
 
   // Pelo cabeçalho: o campo fica no lugar do título e o Escape desiste sem gravar.
@@ -414,7 +414,7 @@ it('a pergunta recusada antes de começar volta para a caixa; parar guarda a res
       'Resuma o processo',
     ),
   );
-  expect(screen.getByRole('heading', { name: 'Comece a usar o Copilot, Ana' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Comece a usar o Captain, Ana' })).toBeTruthy();
 
   response.mockImplementationOnce(async (_m, _p, _b, options) => {
     const encoder = new TextEncoder();

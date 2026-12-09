@@ -41,7 +41,7 @@ const FEATURES: { key: CaptainFeature; label: string; hint: string }[] = [
   { key: 'matters', label: 'Processos', hint: 'Resumo, situação atual, linha do tempo e próximos passos.' },
   {
     key: 'copilot',
-    label: 'Copilot',
+    label: 'Captain',
     hint: 'Perguntar ao Captain sobre prazos, processos, publicações, clientes e financeiro.',
   },
   {

@@ -52,7 +52,7 @@ function open(account: Partial<CaptainAccountView> = {}) {
 it('mostra as funcionalidades, quem usa e o uso do mês, sem falar de chave nem de provedor', async () => {
   open();
   expect(await screen.findByText('Botão Captain nos textos')).toBeTruthy();
-  expect(screen.getByText('Copilot')).toBeTruthy();
+  expect(screen.getByText('Captain')).toBeTruthy();
   // «Base de conhecimento» é o nome da funcionalidade e também o do uso do mês: a dica distingue a linha.
   expect(screen.getByText(/O Captain aprende com os documentos do escritório/)).toBeTruthy();
   expect(screen.getByText('Toda a equipe')).toBeTruthy();
@@ -67,7 +67,7 @@ it('liga uma funcionalidade desligada', async () => {
   const put = vi
     .spyOn(api, 'put')
     .mockResolvedValue({ ...ACCOUNT, features: { ...ACCOUNT.features, copilot: true } } as never);
-  fireEvent.click(await screen.findByLabelText('Copilot'));
+  fireEvent.click(await screen.findByLabelText('Captain'));
   await waitFor(() => expect(put).toHaveBeenCalledWith('/captain/account', { features: { copilot: true } }));
 });
 

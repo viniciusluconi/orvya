@@ -92,7 +92,7 @@ function groupChats(chats: ChatSummary[]) {
 }
 
 /**
- * Copilot do Captain (o "Copilot" do cabeçalho): página inteira com as conversas da pessoa à esquerda, como
+ * Chat do Captain (o botão "Captain" do cabeçalho): página inteira com as conversas da pessoa à esquerda, como
  * nos chats de IA. O Captain consulta o escritório com as permissões de quem pergunta (processos, contatos, atividades,
  * documentos, publicações e financeiro), calcula prazos no servidor e propõe o que criar — prazo, tarefa, audiência,
  * evento ou minuta —, sempre para a pessoa conferir e salvar. "@" cita um item do Orvya e "/" escolhe uma habilidade.
@@ -619,7 +619,7 @@ export default function CaptainChatPage() {
   if (!feature.visible) {
     return (
       <div className="py-10">
-        <h1 className="sr-only">Copilot</h1>
+        <h1 className="sr-only">Captain</h1>
         <EmptyState
           title="O Captain não está ativo neste escritório"
           description="O Captain responde perguntas sobre processos, prazos, publicações e clientes, calcula prazos e redige minutas. Quem administra o escritório liga em Configurações › Captain."
@@ -678,14 +678,16 @@ export default function CaptainChatPage() {
       <p className="sr-only" role="status">
         {announce}
       </p>
-      <section className="relative flex min-w-0 flex-1 flex-col" aria-label="Conversa">
+      {/* `min-h-0`: sem ele o flex não deixa a coluna encolher abaixo do conteúdo, a lista de mensagens cresce em vez
+          de rolar e o composer sai da área visível (corrigido em 09/12/2026). */}
+      <section className="relative flex min-h-0 min-w-0 flex-1 flex-col" aria-label="Conversa">
         {/* O cabeçalho do painel do Copilot no Chatwoot: o nome com o selo «Beta» à esquerda e, à direita, o histórico
             e o novo chat (`SidebarActionsHeader` + `copilotButtons` em `Copilot.vue`). O menu da conversa aberta fica
             junto, porque é por ele que se renomeia e exclui. */}
         <header className="flex h-12 shrink-0 items-center gap-1 border-b border-border px-3">
           <h1 className="m-0 flex min-w-0 flex-1 items-center gap-2 px-1 text-base font-medium">
             <CaptainMark size={18} />
-            <span className="captain-text">Copilot</span>
+            <span className="captain-text">Captain</span>
             <Badge tone="info">Beta</Badge>
             {!showHistory && title && (
               <>
@@ -771,7 +773,7 @@ export default function CaptainChatPage() {
               />
               <div className="flex flex-col gap-1">
                 <h2 className="m-0 text-base leading-8 font-medium">
-                  Comece a usar o Copilot{first ? `, ${first}` : ''}
+                  Comece a usar o Captain{first ? `, ${first}` : ''}
                 </h2>
                 <p className="m-0 text-sm leading-6 text-muted-foreground">
                   Precisa de um resumo do processo, quer conferir os prazos da semana ou redigir uma minuta? O
@@ -845,17 +847,26 @@ export default function CaptainChatPage() {
         {!missing && !showHistory && (
           <div
             ref={dock}
-            className={cn('mx-auto w-full shrink-0 px-4 pb-2.5', empty ? 'max-w-2xl' : 'max-w-3xl')}
+            className={cn(
+              'relative mx-auto w-full shrink-0 px-4 pb-2.5',
+              empty ? 'max-w-2xl' : 'max-w-3xl',
+            )}
           >
             {!empty && (
-              <div className="mb-2 flex items-center gap-3 px-1">
+              // A partir de 1280 px o Captain sai da coluna do texto e fica na faixa livre à esquerda, na altura do
+              // composer: a conversa usa todo o espaço até ele (09/12/2026). Em telas estreitas, onde não há essa
+              // faixa, ele continua numa linha acima do composer, com a frase ao lado.
+              <div className="mb-2 flex items-center gap-3 px-1 xl:absolute xl:right-full xl:bottom-16 xl:mb-0 xl:w-28 xl:flex-col xl:items-center xl:gap-1 xl:px-0 2xl:w-40">
                 <CaptainFace
                   size={64}
                   state={avatar.state}
                   label={`Captain, ${avatar.state}`}
                   onPoke={avatar.poke}
                 />
-                <span role="status" className="min-w-0 truncate text-sm text-muted-foreground">
+                <span
+                  role="status"
+                  className="min-w-0 truncate text-sm text-muted-foreground xl:overflow-visible xl:text-center xl:whitespace-normal"
+                >
                   {avatarStatus}
                 </span>
               </div>

@@ -51,6 +51,9 @@ const MENTION_ICON: Record<MentionType, IconName> = {
   publication: APP_NAV_ICONS.publications,
 };
 export const skillIcon = (id: string | null | undefined): IconName => (id && SKILL_ICON[id]) || 'sparkles';
+
+/** Glifo das listas do @ e do /: 14 px no cinza claro, sem caixa nem cor de módulo (09/12/2026). */
+const PICKER_ICON = 'mt-0.5 size-3.5! shrink-0 text-muted-foreground/70';
 export const mentionIcon = (type: MentionType): IconName => MENTION_ICON[type] ?? 'file-alt';
 
 // Gatilhos pelo texto antes do cursor: "@" (até cinco palavras, para nomes com sobrenome) e "/" (uma palavra), sempre
@@ -575,9 +578,8 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                     {list.map((s) =>
                       option(
                         <>
-                          <span className="flex size-6 shrink-0 items-center justify-center rounded-md captain-chip border">
-                            <Icon name={skillIcon(s.id)} size="xs" aria-hidden />
-                          </span>
+                          {/* Só o glifo, pequeno e em cinza claro: a lista fica leve (09/12/2026; antes, uma caixa de 24 px com borda). */}
+                          <Icon name={skillIcon(s.id)} aria-hidden className={PICKER_ICON} />
                           <span className="min-w-0 flex-1">
                             <span className="block font-medium">{s.label}</span>
                             <span className="block truncate text-[11px] leading-tight text-muted-foreground">
@@ -614,9 +616,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                     {list.map((m) =>
                       option(
                         <>
-                          <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-                            <Icon name={mentionIcon(m.type)} size="xs" aria-hidden />
-                          </span>
+                          <Icon name={mentionIcon(m.type)} aria-hidden className={PICKER_ICON} />
                           <span className="min-w-0 flex-1">
                             <span className="block truncate font-medium">{m.label}</span>
                             {m.sublabel && (
