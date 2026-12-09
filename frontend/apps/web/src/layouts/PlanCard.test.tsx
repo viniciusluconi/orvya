@@ -50,6 +50,28 @@ vi.mock('@/modules/onboarding/WelcomeOabReminder', () => ({
     ) : null,
 }));
 
+// O lembrete do celular de mentira: só o título, que chama `onFront` como o de verdade.
+const phone = vi.hoisted(() => ({ visible: false, later: vi.fn() }));
+vi.mock('@/modules/onboarding/PhoneReminder', () => ({
+  usePhoneReminder: () => ({ visible: phone.visible, remindLater: phone.later }),
+  PhoneReminder: ({
+    spot,
+    leaving,
+    onFront,
+  }: {
+    spot?: { depth: number };
+    leaving?: boolean;
+    onFront?: (keyboard: boolean) => void;
+  }) =>
+    phone.visible ? (
+      <div data-slot="phone-reminder" data-depth={spot?.depth} data-leaving={leaving || undefined}>
+        <button type="button" onClick={(e) => onFront?.(e.detail === 0)}>
+          Informe seu celular
+        </button>
+      </div>
+    ) : null,
+}));
+
 // As Novidades de mentira: só o título, que chama `onFront` como o card de verdade.
 const news = vi.hoisted(() => ({
   items: [] as { id: string; title: string; dismissible: boolean }[],
@@ -77,14 +99,45 @@ vi.mock('./NewsCards', () => ({
   ),
 }));
 
+/** Desfaz a troca do `matchMedia` feita por `telaEstreita`. */
+let restoreMatchMedia: (() => void) | null = null;
+
 afterEach(() => {
   cleanup();
+  restoreMatchMedia?.();
+  restoreMatchMedia = null;
   oab.visible = false;
   oab.later.mockReset();
+  phone.visible = false;
+  phone.later.mockReset();
   news.items = [];
   news.dismiss.mockClear();
   Object.assign(auth, { status: 'TRIAL', subscriptionStatus: 'TRIAL', daysLeft: 12, canManage: true });
 });
+
+/**
+ * Tela estreita (abaixo de 1280 px), onde o card do fim do menu mostra o teste grátis: desde 09/12/2026 o aviso do
+ * teste mora na barra superior e `useOfficePlanNotice` esconde o card do teste onde o cabeçalho o cabe. O
+ * `src/test/setup.ts` simula desktop — toda consulta `min-width` casa —, então os casos do card do teste trocam o
+ * `matchMedia` por este. `semAnimacao` liga o "prefers-reduced-motion", para a saída do card dispensado não esperar os
+ * 500 ms da transição.
+ */
+function telaEstreita(semAnimacao = false) {
+  const previous = window.matchMedia;
+  restoreMatchMedia = () => {
+    window.matchMedia = previous;
+  };
+  window.matchMedia = ((query: string) => ({
+    matches: query.includes('prefers-reduced-motion') ? semAnimacao : false,
+    media: query,
+    onchange: null,
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+}
 
 const renderAt = (ui: ReactElement, path = '/app/workspace') =>
   render(
@@ -171,22 +224,27 @@ it('no card do Chatwoot: título na cor do tom, complemento em cinza e "Contrata
   expect(card()!.className).toContain('mx-2');
 });
 
-it('na pilha, as Novidades vêm na frente, depois o lembrete da OAB e o teste grátis por último; o clique na borda troca com o da frente', () => {
+it('na pilha, as Novidades vêm na frente, depois os lembretes da OAB e do celular, e o teste grátis por último; o clique na borda troca com o da frente', () => {
+  telaEstreita();
   oab.visible = true;
+  phone.visible = true;
   news.items = [{ id: 'n1', title: 'Nova agenda', dismissible: true }];
   renderAt(<OfficeNotices />);
   const reminder = () => document.querySelector<HTMLElement>('[data-slot="welcome-oab-reminder"]')!;
   const newsCard = () => document.querySelector<HTMLElement>('[data-slot="news-card"]')!;
   expect(document.querySelector('[data-slot="office-notices"]')!.className).toContain('pt-8');
+  const phoneCard = () => document.querySelector<HTMLElement>('[data-slot="phone-reminder"]')!;
   expect(newsCard().dataset.depth).toBe('0');
   expect(reminder().dataset.depth).toBe('1');
+  expect(phoneCard().dataset.depth).toBe('2');
   expect(card()!.dataset.deck).toBe('back');
-  expect(card()!.className).toContain('scale-[0.9]');
+  expect(card()!.className).toContain('scale-[0.85]');
   // Pelo teclado (clique sem `detail`), o teste vem para a frente e o foco vai com ele.
   fireEvent.click(within(card()!).getByRole('button', { name: 'Mostrar: 12 dias restantes' }));
   expect(card()!.dataset.deck).toBe('front');
-  expect(newsCard().dataset.depth).toBe('2');
+  expect(newsCard().dataset.depth).toBe('3');
   expect(reminder().dataset.depth).toBe('1');
+  expect(phoneCard().dataset.depth).toBe('2');
   expect(document.activeElement).toBe(card());
   // Pelo mouse, a novidade volta para a frente.
   fireEvent.click(screen.getByRole('button', { name: 'Nova agenda' }), { detail: 1 });
@@ -195,6 +253,7 @@ it('na pilha, as Novidades vêm na frente, depois o lembrete da OAB e o teste gr
 });
 
 it('a seta embaixo alterna os cards em sequência: o da frente vai para o fundo e os outros avançam', () => {
+  telaEstreita();
   oab.visible = true;
   news.items = [{ id: 'n1', title: 'Nova agenda', dismissible: true }];
   renderAt(<OfficeNotices />);
@@ -225,26 +284,23 @@ it('a assinatura que pede ação fica na frente das Novidades', () => {
   expect(document.querySelector<HTMLElement>('[data-slot="news-card"]')!.dataset.depth).toBe('1');
 });
 
-it('"Dispensar tudo" tira as Novidades e o lembrete da OAB, e o teste grátis fica', async () => {
-  const media = window.matchMedia;
-  // Sem animação (quem pede menos movimento), a saída não espera os 500 ms.
-  window.matchMedia = vi.fn().mockReturnValue({ matches: true }) as unknown as typeof window.matchMedia;
-  try {
-    oab.visible = true;
-    news.items = [{ id: 'n1', title: 'Nova agenda', dismissible: true }];
-    renderAt(<OfficeNotices />);
-    fireEvent.click(screen.getByRole('button', { name: 'Dispensar tudo' }));
-    expect(document.querySelector<HTMLElement>('[data-slot="news-card"]')!.dataset.leaving).toBe('true');
-    expect(document.querySelector<HTMLElement>('[data-slot="welcome-oab-reminder"]')!.dataset.leaving).toBe(
-      'true',
-    );
-    // O teste grátis vem para a frente enquanto os outros saem.
-    expect(card()!.dataset.deck).toBe('front');
-    await waitFor(() => expect(news.dismiss).toHaveBeenCalledWith('n1'));
-    expect(oab.later).toHaveBeenCalled();
-  } finally {
-    window.matchMedia = media;
-  }
+it('"Dispensar tudo" tira as Novidades e os lembretes da OAB e do celular, e o teste grátis fica', async () => {
+  telaEstreita(true);
+  oab.visible = true;
+  phone.visible = true;
+  news.items = [{ id: 'n1', title: 'Nova agenda', dismissible: true }];
+  renderAt(<OfficeNotices />);
+  fireEvent.click(screen.getByRole('button', { name: 'Dispensar tudo' }));
+  expect(document.querySelector<HTMLElement>('[data-slot="news-card"]')!.dataset.leaving).toBe('true');
+  expect(document.querySelector<HTMLElement>('[data-slot="welcome-oab-reminder"]')!.dataset.leaving).toBe(
+    'true',
+  );
+  expect(document.querySelector<HTMLElement>('[data-slot="phone-reminder"]')!.dataset.leaving).toBe('true');
+  // O teste grátis vem para a frente enquanto os outros saem.
+  expect(card()!.dataset.deck).toBe('front');
+  await waitFor(() => expect(news.dismiss).toHaveBeenCalledWith('n1'));
+  expect(oab.later).toHaveBeenCalled();
+  expect(phone.later).toHaveBeenCalled();
 });
 
 it('no teste, mostra os dias a toda a equipe e o Contratar só a quem gerencia o plano, fora da contratação', () => {
@@ -350,6 +406,11 @@ it('desenha o aviso com o ícone de atenção, a ação levando ao plano e o íc
 });
 
 it('usa o escritório atual e some quando a assinatura está ativa', () => {
+  // No desktop o teste grátis fica na barra superior, e não no card do fim do menu (09/12/2026).
+  renderAt(<OfficePlanCard />);
+  expect(card()).toBeNull();
+  cleanup();
+  telaEstreita();
   renderAt(<OfficePlanCard />);
   expect(screen.getByRole('link', { name: 'Contratar' }).getAttribute('href')).toBe('/app/plan');
   cleanup();

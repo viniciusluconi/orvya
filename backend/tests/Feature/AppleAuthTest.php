@@ -217,6 +217,20 @@ class AppleAuthTest extends TestCase
         return implode(':', $parts);
     }
 
+    /** Celular opcional (12/2026): o cadastro pela Apple cria o escritório sem o número, como os outros caminhos. */
+    public function test_cadastro_com_a_apple_sem_celular_cria_o_escritorio(): void
+    {
+        $sub = 'apple-'.self::uid();
+        $email = 'sem-celular-'.self::uid().'@privaterelay.appleid.com';
+        $app = AcessoAgent::guest($this);
+        $signupToken = (string) $app->post('/auth/apple/app/signup/start', ['identityToken' => $this->token($this->nonce($app), $sub, $email), 'name' => 'Pessoa Apple'])
+            ->assertOk()->json('signup.token');
+        $app->post('/auth/apple/app/signup', ['signupToken' => $signupToken, 'name' => 'Pessoa Apple'])
+            ->assertSuccessful()->assertJsonPath('redirectTo', '/app/workspace');
+        $app->get('/auth/me')->assertOk()->assertJsonPath('user.phone', null)->assertJsonPath('user.phoneVerifiedAt', null);
+        $this->assertNull(User::admin()->where('email', $email)->value('phone'));
+    }
+
     public function test_app_do_iphone_cadastra_escritorio_com_a_apple_e_a_conta_ligada_entra_direto(): void
     {
         ['user' => $user] = $this->escritorio();
@@ -238,9 +252,7 @@ class AppleAuthTest extends TestCase
         $signupToken = (string) $start->json('signup.token');
         $app->get('/auth/me')->assertStatus(401);
 
-        // Celular obrigatório; identidade adulterada ou ausente não cadastra.
-        $app->post('/auth/apple/app/signup', ['signupToken' => $signupToken, 'name' => 'Pessoa Apple'])
-            ->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'phone');
+        // Identidade adulterada ou ausente não cadastra.
         $app->post('/auth/apple/app/signup', ['signupToken' => self::adulterado($signupToken), 'name' => 'Pessoa Apple', 'phone' => '(45) 99999-1234'])
             ->assertStatus(422)->assertJsonPath('error.code', 'APPLE_SIGNUP_EXPIRED');
         $app->post('/auth/apple/app/signup', ['name' => 'Pessoa Apple', 'phone' => '(45) 99999-1234'])

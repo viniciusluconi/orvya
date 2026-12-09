@@ -377,10 +377,7 @@ class GoogleAuthTest extends TestCase
         $signupToken = (string) $start->json('signup.token');
         $app->get('/auth/me')->assertStatus(401);
 
-        // Celular obrigatório; identidade adulterada não cadastra.
-        $app->post('/auth/google/app/signup', ['signupToken' => $signupToken, 'name' => 'Pessoa Google'])
-            ->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'phone');
-        // A identidade cifrada com outra etiqueta do AES-GCM: o servidor não a abre.
+        // A identidade cifrada com outra etiqueta do AES-GCM: o servidor não a abre e não cadastra.
         $parts = explode(':', $signupToken);
         $parts[2] = base64_encode(random_bytes(16));
         $app->post('/auth/google/app/signup', ['signupToken' => implode(':', $parts), 'name' => 'Pessoa Google', 'phone' => '(45) 99999-1234'])
@@ -496,9 +493,6 @@ class GoogleAuthTest extends TestCase
         [$location] = $this->concluir($agent, $this->iniciar($agent));
         $this->assertSame('/signup?google=1&aviso=sem-conta', substr($location, strlen('http://localhost:5173')));
         $agent->get('/auth/google/signup')->assertOk()->assertExactJson(['email' => $email, 'name' => 'Pessoa Google']);
-        // Celular obrigatório também no cadastro com Google.
-        $agent->post('/auth/google/signup', ['officeName' => 'Escritório '.self::uid(), 'name' => 'Pessoa Google', 'attribution' => ['sources' => ['GOOGLE'], 'other' => '']])
-            ->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'phone');
         $r = $agent->post('/auth/google/signup', ['officeName' => 'Escritório '.self::uid(), 'name' => 'Pessoa Google', 'phone' => '(45) 99999-1234', 'attribution' => ['sources' => ['GOOGLE'], 'other' => '']]);
         $r->assertStatus(201)->assertJsonPath('redirectTo', '/app/workspace');
         $this->assertSame(['45999991234', null], [User::admin()->where('email', $email)->value('phone'), User::admin()->where('email', $email)->value('phoneVerifiedAt')]);
@@ -516,6 +510,19 @@ class GoogleAuthTest extends TestCase
         [$l2] = $this->concluir($a2, $this->iniciar($a2));
         $this->assertSame('/app/workspace', parse_url($l2, PHP_URL_PATH));
         $this->assertNull(User::admin()->where('email', $email)->value('passwordChangedAt'));
+    }
+
+    /** Celular opcional (12/2026): o cadastro pelo Google cria o escritório sem o número, como o cadastro por e-mail. */
+    public function test_cadastro_com_google_sem_celular_cria_o_escritorio(): void
+    {
+        $email = 'sem-celular-'.self::uid().'@gmail.com';
+        $this->simularGoogle($this->baseClaims('g-'.self::uid(), $email));
+        $agent = AcessoAgent::guest($this);
+        $this->concluir($agent, $this->iniciar($agent));
+        $agent->post('/auth/google/signup', ['officeName' => 'Escritório '.self::uid(), 'name' => 'Pessoa Google'])
+            ->assertStatus(201)->assertJsonPath('redirectTo', '/app/workspace');
+        $agent->get('/auth/me')->assertOk()->assertJsonPath('user.phone', null)->assertJsonPath('user.phoneVerifiedAt', null);
+        $this->assertNull(User::admin()->where('email', $email)->value('phone'));
     }
 
     public function test_cadastro_com_google_guarda_a_origem_no_servidor_antes_de_sair_para_o_google(): void

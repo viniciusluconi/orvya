@@ -37,7 +37,7 @@ import {
 } from '@orvya/shared';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
-import { usePerms, useRefreshMe } from '@/lib/auth';
+import { useMe, usePerms, useRefreshMe } from '@/lib/auth';
 import { date, money } from '@/lib/format';
 import { applyApiErrors } from '@/lib/forms';
 import { useEditorGuard } from '@/lib/useEditorGuard';
@@ -215,6 +215,8 @@ function Checkout({
   const subscription = view.subscription;
   const cardInApp = !!view.cardInApp;
   const bc = subscription?.billingCustomer ?? {};
+  // Celular opcional no cadastro (12/2026): quem informou o dele não digita de novo aqui.
+  const signupPhone = useMe().user.phone ?? '';
   const [created, setCreated] = useState<CheckoutResult | null>(null);
   // A assinatura já apareceu aguardando pagamento: a partir daí ela (e não a resposta da contratação) diz o estado.
   const sawPending = useRef(false);
@@ -310,7 +312,7 @@ function Checkout({
         name: bc.name ?? view.tenant.name,
         cpfCnpj: bc.cpfCnpj ?? view.tenant.document ?? '',
         email: bc.email ?? view.tenant.email ?? '',
-        phone: bc.phone ?? '',
+        phone: bc.phone ?? signupPhone,
         postalCode: bc.postalCode ?? '',
         address: bc.address ?? '',
         addressNumber: bc.addressNumber ?? '',
@@ -329,7 +331,7 @@ function Checkout({
 
   const card = useCardForm({
     document: bc.cpfCnpj ?? view.tenant.document ?? '',
-    phone: bc.phone ?? '',
+    phone: bc.phone ?? signupPhone,
     postalCode: bc.postalCode ?? '',
     addressNumber: bc.addressNumber ?? '',
   });

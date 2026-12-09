@@ -712,8 +712,8 @@ class GoogleAuthService
     }
 
     /**
-     * Conclui o cadastro com a identidade e o e-mail já verificados pelo Google. O celular é obrigatório, sem
-     * confirmação: o escritório é criado na hora. `$token`: a identidade que o app do iPhone devolve no corpo
+     * Conclui o cadastro com a identidade e o e-mail já verificados pelo Google. O celular é opcional (12/2026) e,
+     * quando informado, não é confirmado: o escritório é criado na hora. `$token`: a identidade que o app do iPhone devolve no corpo
      * (`POST /auth/google/app/signup`); sem ele, a do cookie do web.
      *
      * @return array<string, mixed>
@@ -724,9 +724,6 @@ class GoogleAuthService
         $p = $this->pendingSignup($req, $token);
         if (! $p) {
             throw Errors::rule('GOOGLE_SIGNUP_EXPIRED', 'A confirmação do Google expirou. Clique em "Continuar com Google" novamente.');
-        }
-        if (! Js::truthy($input['phone'] ?? null)) {
-            throw Errors::field('phone', 'Informe seu celular.');
         }
         $taken = User::admin()->where('email', $p['email'])->orWhere('googleSub', $p['sub'])->first();
         if ($taken && ! $this->auth->isUnclaimedInvitee($taken)) {
@@ -740,7 +737,7 @@ class GoogleAuthService
         $user = [
             'email' => $p['email'],
             'name' => $input['name'],
-            'phone' => $input['phone'],
+            'phone' => $input['phone'] ?? null,
             'passwordHash' => $passwordHash,
             'signupSources' => $sources,
             'signupSourceOther' => isset($input['attribution']) && in_array('OTHER', $sources, true) ? $input['attribution']['other'] : null,
