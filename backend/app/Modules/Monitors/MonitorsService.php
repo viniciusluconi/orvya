@@ -3,11 +3,6 @@
 namespace App\Modules\Monitors;
 
 use App\Core\Jobs\JobHandle;
-use App\Core\Jobs\JobsService;
-use App\Core\Services\AuditService;
-use App\Modules\Alerts\AlertsService;
-use App\Modules\Matters\CourtDataProvider;
-use App\Modules\Matters\MattersService;
 use App\Modules\Monitors\Monitoring\MonitoringCollector;
 use App\Modules\Monitors\Monitoring\MonitoringScheduler;
 use App\Modules\Monitors\Monitoring\MovementAlerts;
@@ -18,8 +13,6 @@ use App\Modules\Monitors\Search\SearchLifecycle;
 use App\Modules\Monitors\Search\SearchPlanner;
 use App\Modules\Monitors\Search\SearchQueries;
 use App\Modules\Monitors\Search\SearchRunner;
-use App\Modules\SearchApi\SearchApiService;
-use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Support\Carbon;
 
 /**
@@ -34,15 +27,6 @@ class MonitorsService
     public const OAB_RERUN_FAILED = OabRerun::OAB_RERUN_FAILED;
 
     public function __construct(
-        private AuditService $audit,
-        private PlanLimitsService $limits,
-        private AlertsService $alerts,
-        private JobsService $jobs,
-        private CourtDataProvider $court,
-        private SearchApiService $searchApi,
-        private MattersService $matters,
-        private MonitorLocks $locks,
-        private SearchAttempt $attempt,
         private MovementAlerts $movements,
         private SearchQueries $queries,
         private OabRerun $oabRerun,
