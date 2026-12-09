@@ -2,17 +2,11 @@
 
 namespace App\Modules\Subscription;
 
-use App\Core\Database\Db;
-use App\Core\Services\AuditService;
-use App\Core\Services\SettingsService;
 use App\Models\Plan;
 use App\Models\PlatformInvoice;
 use App\Models\Subscription;
-use App\Modules\Coupons\CouponsService;
-use App\Modules\Tenants\PlanLimitsService;
 use ArrayObject;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Log;
 
 /**
  * Assinatura da plataforma (doc 06 §A.4–A.5): contratação, troca de plano, cancelamento, reativação e crons.
@@ -25,17 +19,10 @@ class SubscriptionService
     public const BILLING_DEFAULTS = ['firstDueDays' => 1, 'minProrationValue' => 5, 'trialFallbackPlanCode' => null, 'sendInvoiceEmails' => true, 'asaasNotifyPayer' => false, 'fine' => 2, 'interest' => 1];
 
     public function __construct(
-        private AuditService $audit,
-        private SettingsService $settings,
-        private PlanLimitsService $limits,
-        private TenantLifecycleService $lifecycle,
-        private CouponsService $coupons,
         private SubscriptionLock $lock,
-        private SubscriptionQuota $quota,
         private SubscriptionLookup $lookup,
         private SubscriptionViews $views,
         private PlatformInvoiceWrites $invoices,
-        private SubscriptionGateway $gateway,
         private SubscriptionReads $reads,
         private CheckoutQuote $quote,
         private CardPayments $cards,
