@@ -21,7 +21,6 @@ use App\Modules\Contacts\Schemas as ContactSchemas;
 use Collator;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
@@ -44,6 +43,7 @@ class TenantChargesService
         private TenantChargeAccount $accounts,
         private TenantChargeViews $views,
         private TenantChargeRules $rules,
+        private TenantChargeProviderData $data,
     ) {}
 
     /** Versão do cache da aba por conta: incrementar invalida as consultas em cache (escritas e notificações). */
@@ -54,124 +54,6 @@ class TenantChargesService
 
     // ------------------------------------------------------------------ conta e cache
 
-    /**
-     * Efí: espelho local (ProviderCharge), sincronizado quando muda; Asaas: consulta ao provedor com cache de 60 s.
-     *
-     * @return list<array<string, mixed>>
-     */
-    private function payments(FinancialAccount $account, object $gw, array $q): array
-    {
-        $notDeleted = static fn (array $p) => ! Js::truthy($p['deleted'] ?? null);
-        if ($this->mirror->supports($account) && ChargeGatewayUtils::hasMirror($gw)) {
-            $all = [];
-            foreach ($this->mirror->list($account, $q) as $r) {
-                $row = array_merge((array) $r['payment'], ['contactId' => $r['contactId']]);
-                if ($notDeleted($row)) {
-                    $all[] = $row;
-                }
-            }
-        } else {
-            $from = $q['from'] ?? null;
-            $to = $q['to'] ?? null;
-            $all = $this->cache->cached($account->id, 'payments:'.($from ?? '').':'.($to ?? ''), Js::truthy($q['fresh'] ?? null), static fn () => array_values(array_filter($gw->listPayments(['dueFrom' => $from, 'dueTo' => $to]), $notDeleted)));
-        }
-        $source = $q['source'] ?? null;
-
-        return Js::truthy($source) ? array_values(array_filter($all, static fn ($p) => TenantChargeFormat::sourceOf($p) === $source)) : $all;
-    }
-
-    /**
-     * NFS-e por cobrança (a mais recente ativa). Contas sem nota fiscal habilitada no Asaas não quebram a listagem.
-     *
-     * @return array<string, array<string, mixed>>
-     */
-    private function invoices(FinancialAccount $account, object $gw, bool $fresh): array
-    {
-        return $this->cache->cached($account->id, 'invoices', $fresh, static function () use ($account, $gw) {
-            try {
-                $all = $gw->listInvoices([]);
-            } catch (Throwable $e) {
-                Log::debug("[TenantCharges] Notas fiscais indisponíveis na conta {$account->id}: {$e->getMessage()}");
-                $all = [];
-            }
-            $out = [];
-            foreach ($all as $i) {
-                if (! Js::truthy($i['payment'] ?? null)) {
-                    continue;
-                }
-                $cur = $out[$i['payment']] ?? null;
-                if (! $cur || (TenantChargeFormat::liveInvoice($i) && ! TenantChargeFormat::liveInvoice($cur))) {
-                    $out[$i['payment']] = $i;
-                }
-            }
-
-            return $out;
-        });
-    }
-
-    /**
-     * Nome/e-mail dos clientes: primeiro pelos contatos vinculados no Orvya, depois pelo cadastro no provedor (cache de 1 dia).
-     *
-     * @param  list<string>  $ids
-     * @return array<string, array{name: string, email: ?string, contactId: ?string}>
-     */
-    private function customers(FinancialAccount $account, object $gw, array $ids): array
-    {
-        $out = [];
-        // Sem cadastro de clientes no provedor (Efí), o pagador vem na própria cobrança (view).
-        if ($ids === [] || ! Js::truthy($gw->capabilities['customers'] ?? null)) {
-            return $out;
-        }
-        $links = ProviderCustomerLink::query()->where('accountId', $account->id)->where('provider', ChargeProviderRegistry::providerOf($account))->whereIn('externalCustomerId', $ids)->get();
-        $byId = $links->isNotEmpty() ? Contact::query()->whereIn('id', $links->pluck('contactId')->all())->get(['id', 'name', 'emails'])->keyBy('id') : collect();
-        foreach ($links as $l) {
-            $c = $byId[$l->contactId] ?? null;
-            if ($c) {
-                $out[$l->externalCustomerId] = ['name' => $c->name, 'email' => $c->emails[0]['address'] ?? null, 'contactId' => $c->id];
-            }
-        }
-        $missing = array_values(array_filter($ids, static fn ($id) => ! isset($out[$id])));
-        if ($missing === []) {
-            return $out;
-        }
-        $redis = Redis::connection();
-        $hashKey = "asaas:customers:{$account->id}";
-        $cached = $redis->hmget($hashKey, $missing);
-        $unknown = [];
-        foreach ($missing as $i => $id) {
-            if (Js::truthy($cached[$i] ?? null)) {
-                $out[$id] = json_decode((string) $cached[$i], true);
-            } else {
-                $unknown[] = $id;
-            }
-        }
-        if ($unknown === []) {
-            return $out;
-        }
-        try {
-            $found = count($unknown) <= 15
-                ? array_values(array_filter(array_map($gw->getCustomer(...), $unknown), static fn ($c) => Js::truthy($c)))
-                : $gw->listCustomers();
-        } catch (Throwable $e) {
-            Log::warning("[TenantCharges] Falha ao consultar clientes no provedor (conta {$account->id}): {$e->getMessage()}");
-            $found = [];
-        }
-        $toCache = [];
-        foreach ($found as $c) {
-            $info = ['name' => $c['name'] ?? null, 'email' => $c['email'] ?? null, 'contactId' => null];
-            if (in_array($c['id'], $unknown, true)) {
-                $out[$c['id']] = $info;
-            }
-            $toCache[$c['id']] = (string) json_encode($info, TenantChargeFormat::JSON);
-        }
-        if ($toCache !== []) {
-            $redis->hmset($hashKey, $toCache);
-            $redis->expire($hashKey, 86400);
-        }
-
-        return $out;
-    }
-
     // ------------------------------------------------------------------ situação (bloco 1)
 
     /** @return array<string, mixed> */
@@ -179,7 +61,7 @@ class TenantChargesService
     {
         [$account, $gw] = $this->accounts->credentialed($q['accountId']);
         $billingType = $q['billingType'] ?? null;
-        $all = array_filter($this->payments($account, $gw, $q), static fn ($p) => ! Js::truthy($billingType) || ($p['billingType'] ?? null) === $billingType);
+        $all = array_filter($this->data->payments($account, $gw, $q), static fn ($p) => ! Js::truthy($billingType) || ($p['billingType'] ?? null) === $billingType);
         $groups = [];
         $customers = [];
         foreach (Schemas::CHARGE_GROUPS as $g) {
@@ -218,9 +100,9 @@ class TenantChargesService
     private function rows(array $q): array
     {
         [$account, $gw] = $this->accounts->credentialed($q['accountId']);
-        $all = $this->payments($account, $gw, $q);
-        $cus = $this->customers($account, $gw, array_values(array_unique(array_map(static fn ($p) => $p['customer'] ?? '', $all))));
-        $inv = $this->invoices($account, $gw, Js::truthy($q['fresh'] ?? null));
+        $all = $this->data->payments($account, $gw, $q);
+        $cus = $this->data->customers($account, $gw, array_values(array_unique(array_map(static fn ($p) => $p['customer'] ?? '', $all))));
+        $inv = $this->data->invoices($account, $gw, Js::truthy($q['fresh'] ?? null));
         $term = Js::truthy($q['q'] ?? null) ? TenantChargeFormat::norm($q['q']) : null;
         $views = array_map(fn ($p) => $this->views->view($p, $cus, $inv), $all);
         $grouped = $gw->provider === 'EFI' ? $this->views->groupCarnets($views) : $views;
@@ -377,8 +259,8 @@ class TenantChargesService
             'before' => ['value' => $p['value'] ?? null, 'dueDate' => $p['dueDate'] ?? null, 'billingType' => $p['billingType'] ?? null, 'description' => $p['description'] ?? null],
             'after' => ['value' => Js::number($input['value']), 'dueDate' => $input['dueDate'], 'billingType' => $input['billingType'], 'description' => $input['description'] ?? null],
         ]);
-        $cus = $this->customers($account, $gw, [$updated['customer'] ?? '']);
-        $inv = $this->invoices($account, $gw, false);
+        $cus = $this->data->customers($account, $gw, [$updated['customer'] ?? '']);
+        $inv = $this->data->invoices($account, $gw, false);
 
         return $this->views->view($updated, $cus, $inv);
     }
@@ -468,7 +350,7 @@ class TenantChargesService
             }
         }
         $current ??= $list[0] ?? null;
-        $cus = $this->customers($account, $gw, [$p['customer'] ?? '']);
+        $cus = $this->data->customers($account, $gw, [$p['customer'] ?? '']);
 
         return [
             'invoice' => $current ? ['id' => $current['id'], 'status' => $current['status'], 'statusDescription' => $current['statusDescription'] ?? null, 'number' => $current['number'] ?? null, 'pdfUrl' => $current['pdfUrl'] ?? null, 'xmlUrl' => $current['xmlUrl'] ?? null, 'effectiveDate' => $current['effectiveDate'] ?? null, 'value' => $current['value'] ?? null] : null,
@@ -728,7 +610,7 @@ class TenantChargesService
                 throw Errors::conflict('CHARGE_CONTACT_HAS_CUSTOMER', "Este contato já corresponde a outro cliente desta conta no {$label}. Cada contato fica com um único cliente por conta: unifique os clientes no {$label} ou escolha outro contato.");
             }
             $this->rememberCustomer($account, $provider, (string) $t['customerId'], $contact->id);
-            $linked = count(array_filter($this->payments($account, $gw, []), static fn ($p) => ($p['customer'] ?? null) === $t['customerId']));
+            $linked = count(array_filter($this->data->payments($account, $gw, []), static fn ($p) => ($p['customer'] ?? null) === $t['customerId']));
         }
         $this->cache->invalidate($account->id);
         $this->audit->log(['action' => 'financial.charge.contact', 'entity' => 'FinancialAccount', 'entityId' => $account->id, 'before' => ['chargeId' => $id, 'contactId' => $t['contactId']], 'after' => ['contactId' => $contact->id, 'linked' => $linked]]);
@@ -794,7 +676,7 @@ class TenantChargesService
         if (! $d || (Js::truthy($d['payment']['deleted'] ?? null) && ($d['history'] ?? []) === [])) {
             throw Errors::notFound('Cobrança não encontrada no provedor da conta.');
         }
-        $cus = $this->customers($account, $gw, [$d['payment']['customer'] ?? '']);
+        $cus = $this->data->customers($account, $gw, [$d['payment']['customer'] ?? '']);
 
         return ['provider' => $gw->provider, 'charge' => $this->views->view($d['payment'], $cus, []), 'customer' => $d['customer'] ?? null, 'history' => $d['history'] ?? null, 'items' => $d['items'] ?? null, 'links' => $d['links'] ?? null, 'carnet' => $d['carnet'] ?? null, 'createdAt' => $d['createdAt'] ?? null];
     }
@@ -816,7 +698,7 @@ class TenantChargesService
         foreach ($source as $x) {
             $deleted[(string) $x['id']] ??= Js::truthy($x['deleted'] ?? null);
         }
-        $cus = $this->customers($account, $gw, array_values(array_unique(array_map(static fn ($p) => $p['customer'] ?? '', $source))));
+        $cus = $this->data->customers($account, $gw, array_values(array_unique(array_map(static fn ($p) => $p['customer'] ?? '', $source))));
         $parcels = array_map(fn ($p) => array_merge($this->views->view($p, $cus, []), ['links' => $p['links'] ?? null]), $source);
         $live = array_values(array_filter($parcels, static fn ($p) => ! ($deleted[(string) $p['id']] ?? false)));
         $open = array_values(array_filter($live, static fn ($p) => TenantChargeFormat::isEditable($p['status'])));
@@ -965,7 +847,7 @@ class TenantChargesService
             }
             if ($simulated) {
                 $idf = $gw->identificationField($id);
-                $cus = $this->customers($account, $gw, [$p['customer'] ?? '']);
+                $cus = $this->data->customers($account, $gw, [$p['customer'] ?? '']);
                 $payment = ['id' => $p['id'], 'value' => $p['value'], 'dueDate' => $p['dueDate']] + (Js::truthy($p['description'] ?? null) ? ['description' => $p['description']] : []);
                 $items[] = ['id' => $id, 'simulated' => ['payment' => $payment, 'customer' => $cus[$p['customer'] ?? '']['name'] ?? $p['payer']['name'] ?? 'Cliente', 'line' => $idf['identificationField'] ?? '']];
 
