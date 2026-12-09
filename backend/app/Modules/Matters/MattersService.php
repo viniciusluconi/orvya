@@ -44,7 +44,6 @@ use App\Models\StakeholderRole;
 use App\Models\Team;
 use App\Models\TeamMember;
 use App\Models\Tenant;
-use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Alerts\AlertsService;
 use App\Modules\Alerts\PushService;
@@ -68,6 +67,7 @@ class MattersService
         private PlanLimitsService $limits,
         private CourtDataProvider $court,
         private PushService $push,
+        private MatterAccess $access,
     ) {}
 
     /** Disponibilidade do módulo no plano do escritório. */
@@ -162,47 +162,24 @@ class MattersService
     /** Cláusula de visibilidade equivalente a `Permissions::canViewMatter` (PUBLIC / PRIVATE / TEAM). */
     public function visibilityWhere(?MemberCtx $m = null): Closure
     {
-        $m ??= Ctx::member();
-
-        return static function ($q) use ($m) {
-            if ($m->profile === 'COORDINATOR' && $m->isAdmin) {
-                return;
-            }
-            $q->where('visibility', 'PUBLIC')->orWhere('createdById', $m->userId)->orWhere('responsibleId', $m->userId);
-            if ($m->teamIds !== []) {
-                $q->orWhereIn('responsibleTeamId', $m->teamIds);
-                $q->orWhere(static fn ($t) => $t->where('visibility', 'TEAM')->whereIn('teamId', $m->teamIds));
-            }
-        };
+        return $this->access->visibilityWhere($m);
     }
 
     /** Processo visível ao usuário (outro escritório, excluído ou sem acesso → 404). */
     public function getVisible(string $id): Matter
     {
-        $m = Matter::query()->where('id', $id)->whereNull('deletedAt')->where($this->visibilityWhere())->first();
-        if (! $m) {
-            throw Errors::notFound('Processo não encontrado.');
-        }
-
-        return $m;
+        return $this->access->getVisible($id);
     }
 
     public function getEditable(string $id): Matter
     {
-        $m = $this->getVisible($id);
-        if (! Permissions::canEditRecord(Ctx::member(), $m)) {
-            throw Errors::forbidden();
-        }
-
-        return $m;
+        return $this->access->getEditable($id);
     }
 
     /** @return array{canEdit: bool, canDelete: bool} */
     public function permissions(mixed $m): array
     {
-        $member = Ctx::member();
-
-        return ['canEdit' => Permissions::canEditRecord($member, $m), 'canDelete' => Permissions::canDeleteRecord($member, $m)];
+        return $this->access->permissions($m);
     }
 
     /**
@@ -213,26 +190,13 @@ class MattersService
      */
     public function withLinkedHearings(string $matterId, array $movements): array
     {
-        $hearings = Activity::query()->where('matterId', $matterId)->where('type', 'HEARING')->whereNull('deletedAt')
-            ->whereIn('sourceMovementId', array_column($movements, 'id'))
-            ->where(ActivityUtils::visibleActivityWhere(Ctx::member()))
-            ->orderBy('startAt')->orderBy('id')
-            ->get(['id', 'title', 'status', 'startAt', 'sourceMovementId']);
-
-        return array_map(static fn (array $movement) => $movement + [
-            'linkedActivities' => $hearings->filter(static fn ($hearing) => $hearing->sourceMovementId === $movement['id'])->values()->toArray(),
-        ], $movements);
+        return $this->access->withLinkedHearings($matterId, $movements);
     }
 
     /** @param iterable<string|null> $ids @return array<string, string> */
     public function userNames(iterable $ids): array
     {
-        $uniq = array_values(array_unique(array_filter([...$ids], Js::truthy(...))));
-        if ($uniq === []) {
-            return [];
-        }
-
-        return User::admin()->whereIn('id', $uniq)->pluck('name', 'id')->all();
+        return $this->access->userNames($ids);
     }
 
     // ------------------------------------------------------------------ detalhe
