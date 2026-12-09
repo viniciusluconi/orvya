@@ -5,6 +5,7 @@ import { cn } from '@orvya/ui/lib/utils';
 import { useMe, usePerms, type Me } from '@/lib/auth';
 import { date, plural } from '@/lib/format';
 import { useMediaQuery } from '@/modules/matters/useMediaQuery';
+import { PhoneReminder, usePhoneReminder } from '@/modules/onboarding/PhoneReminder';
 import { useWelcomeOabReminder, WelcomeOabReminder } from '@/modules/onboarding/WelcomeOabReminder';
 import { TrialArt } from './cardArt';
 import { CARD_ACTION, CARD_IMAGE, DeckCard } from './DeckCard';
@@ -335,6 +336,7 @@ const reducedMotion = () =>
 export function OfficeNotices() {
   const notice = useOfficePlanNotice();
   const oab = useWelcomeOabReminder();
+  const phone = usePhoneReminder();
   const news = useNewsCards();
   const dismissNews = useDismissNews();
   const urgent = notice?.tone === 'attention';
@@ -342,6 +344,7 @@ export function OfficeNotices() {
     ...(notice && urgent ? ['plan'] : []),
     ...news.map((item) => `news:${item.id}`),
     ...(oab.visible ? ['oab'] : []),
+    ...(phone.visible ? ['phone'] : []),
     ...(notice && !urgent ? ['plan'] : []),
   ];
   const [order, setOrder] = useState<string[]>([]);
@@ -366,9 +369,14 @@ export function OfficeNotices() {
   const next = () => {
     if (staying.length > 1) setOrder([...staying.slice(1), staying[0]]);
   };
-  // O card sai animado e só então é dispensado (a novidade no servidor; o lembrete da OAB por uma semana).
+  // O card sai animado e só então é dispensado (a novidade no servidor; os lembretes neste navegador: a OAB por uma
+  // semana, o celular por 30 dias).
   const dismissOne = (id: string) =>
-    id === 'oab' ? Promise.resolve(oab.remindLater()) : dismissNews.mutateAsync(id.slice('news:'.length));
+    id === 'oab'
+      ? Promise.resolve(oab.remindLater())
+      : id === 'phone'
+        ? Promise.resolve(phone.remindLater())
+        : dismissNews.mutateAsync(id.slice('news:'.length));
   const leave = (targets: string[]) => {
     if (!targets.length) return;
     setLeaving((previous) => [...new Set([...previous, ...targets])]);
@@ -383,7 +391,9 @@ export function OfficeNotices() {
   };
   const dismissible = staying.filter(
     (id) =>
-      id === 'oab' || (id.startsWith('news:') && news.find((item) => `news:${item.id}` === id)?.dismissible),
+      id === 'oab' ||
+      id === 'phone' ||
+      (id.startsWith('news:') && news.find((item) => `news:${item.id}` === id)?.dismissible),
   );
   // O título clicado some ao ir para a frente: pelo teclado, o foco passa para o card que veio para a frente. Pelo
   // mouse, não (o foco num card tira a sombra dele, pela regra de foco do styles/global.css).
@@ -411,6 +421,12 @@ export function OfficeNotices() {
         leaving={leaving.includes('oab')}
         onFront={bring('oab')}
         onDismiss={() => leave(['oab'])}
+      />
+      <PhoneReminder
+        spot={spot('phone')}
+        leaving={leaving.includes('phone')}
+        onFront={bring('phone')}
+        onDismiss={() => leave(['phone'])}
       />
       <OfficePlanCard spot={spot('plan')} onFront={bring('plan')} />
       {news.map((item) => {

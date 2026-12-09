@@ -254,7 +254,7 @@ class AppleAuthService
     /**
      * `POST /auth/apple/signup` (web) e `POST /auth/apple/app/signup` (iPhone, com `$token`): conclui o cadastro com a
      * identidade e o e-mail verificados pela Apple (o e-mail pode ser o de retransmissão privada). O celular é
-     * obrigatório; o escritório é criado na hora, como no Google.
+     * opcional (12/2026); o escritório é criado na hora, como no Google.
      *
      * @return array{redirectTo: string}
      */
@@ -264,9 +264,6 @@ class AppleAuthService
         $p = $this->pendingSignup($req, $token);
         if (! $p) {
             throw Errors::rule('APPLE_SIGNUP_EXPIRED', self::SIGNUP_EXPIRED);
-        }
-        if (! Js::truthy($input['phone'] ?? null)) {
-            throw Errors::field('phone', 'Informe seu celular.');
         }
         $taken = User::admin()->where('email', $p['email'])->orWhere('appleSub', $p['sub'])->first();
         if ($taken && ! $this->auth->isUnclaimedInvitee($taken)) {
@@ -279,7 +276,7 @@ class AppleAuthService
             'user' => [
                 'email' => $p['email'],
                 'name' => $input['name'],
-                'phone' => $input['phone'],
+                'phone' => $input['phone'] ?? null,
                 // Senha aleatória e descartada: o acesso é pela Apple até a pessoa definir uma senha.
                 'passwordHash' => AuthService::hashPassword(Crypto::token(32)),
                 'signupSources' => $sources,

@@ -8,8 +8,10 @@ import { NavigationCoordinator } from '@/app/NavigationCoordinator';
 import { api, ApiError } from '@/lib/api';
 import CheckoutPage from './CheckoutPage';
 
+const auth = vi.hoisted(() => ({ phone: null as string | null }));
 vi.mock('@/lib/auth', async (original) => ({
   ...(await original<typeof import('@/lib/auth')>()),
+  useMe: () => ({ user: { id: 'u1', name: 'Maria', phone: auth.phone } }),
   usePerms: () => ({ can: () => true }),
   useRefreshMe: () => vi.fn(),
 }));
@@ -136,6 +138,7 @@ function renderPage(
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  auth.phone = null;
 });
 const summary = () => screen.findByRole('complementary', { name: 'Resumo do pedido' });
 const payButton = () => screen.findByRole('button', { name: /^Pagar|^Gerar|^Continuar|^Ativar/ });
@@ -270,6 +273,25 @@ describe('cupom no checkout', () => {
 
 describe('pagamento dentro do checkout', () => {
   const inApp = { ...subscription, cardInApp: true };
+
+  it('traz o celular do cadastro na cobrança e no titular do cartão, sem pedir de novo', async () => {
+    auth.phone = '45999991234';
+    renderPage(undefined, undefined, inApp);
+    await summary();
+    // O titular do cartão começa com o número da conta, sem ninguém digitar.
+    const holder = () => screen.getByLabelText(/^Celular/) as HTMLInputElement;
+    expect(holder().value).toBe('(45) 99999-1234');
+    // E a cobrança também, nos campos que o "Alterar" abre.
+    fireEvent.click(screen.getByRole('button', { name: 'Alterar' }));
+    expect((document.getElementById('co-phone') as HTMLInputElement).value).toBe('(45) 99999-1234');
+    cleanup();
+    auth.phone = null;
+    renderPage(undefined, undefined, inApp);
+    await summary();
+    expect(holder().value).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: 'Alterar' }));
+    expect((document.getElementById('co-phone') as HTMLInputElement).value).toBe('');
+  });
 
   it('mostra o resumo como na vitrine: selo, economia do anual e o total de hoje', async () => {
     renderPage(

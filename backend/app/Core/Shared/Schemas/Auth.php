@@ -13,9 +13,10 @@ use App\Core\Validation\Z;
  * O gênero do usuário foi removido (11/2026): o `gender` que um cliente antigo ainda envie é descartado como qualquer
  * chave desconhecida (objetos sem `strict()`), sem recusar o pedido.
  *
- * Celular (11/2026): obrigatório no cadastro (`phone` em signup e googleSignup), sem confirmação por SMS. Aqui o campo
- * é opcional para manter o contrato dos schemas originais (tests/Fixtures/zod-parity) e a exigência fica no
- * AuthService/GoogleAuthService; o schema da SPA já o exige.
+ * Celular: opcional no cadastro desde 12/2026 (`phone` em signup, googleSignup e no cadastro pela Apple), sem
+ * confirmação por SMS. O campo sempre foi opcional aqui, para manter o contrato dos schemas originais
+ * (tests/Fixtures/zod-parity); a exigência que existia no AuthService/GoogleAuthService/AppleAuthService saiu. Quem
+ * envia o campo continua tendo o formato de celular validado.
  */
 class Auth
 {

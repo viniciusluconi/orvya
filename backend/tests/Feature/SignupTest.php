@@ -56,7 +56,7 @@ class SignupTest extends TestCase
         $keys = array_keys($response->json());
         sort($keys);
         $this->assertSame(['email', 'expiresAt', 'phone', 'resendAt', 'token'], $keys);
-        // O código vai só por e-mail; o celular é obrigatório e não é confirmado.
+        // O código vai só por e-mail; o celular é opcional e, quando informado, não é confirmado.
         $this->assertSame('45999991234', $response->json('phone'));
         $this->assertSame('EMAIL', PendingSignup::admin()->where('tokenHash', Crypto::sha256($token))->value('channel'));
         $agent->get('/auth/me')->assertStatus(401);
@@ -239,13 +239,33 @@ class SignupTest extends TestCase
         $this->assertSame('A senha deve ter pelo menos 6 caracteres.', $fields['password']);
         $o = $guest->post('/auth/signup', ['name' => 'Pessoa', 'email' => 'a'.self::uid().'@teste.local', 'password' => 'Senha-2026!', 'attribution' => ['sources' => ['OTHER'], 'other' => 'x']]);
         $o->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'attribution.other');
-        // Celular obrigatório no cadastro (SMS+), com DDD e nono dígito.
-        $semCelular = $guest->post('/auth/signup', ['name' => 'Pessoa', 'email' => 'a'.self::uid().'@teste.local', 'password' => 'Senha-2026!']);
-        $semCelular->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'phone')->assertJsonPath('error.details.fieldErrors.0.message', 'Informe seu celular.');
+        // Celular opcional (12/2026); quem envia continua tendo o formato validado, com DDD e nono dígito.
         foreach (['4533334444', '(10) 99999-1234', '459999912345'] as $phone) {
             $guest->post('/auth/signup', ['name' => 'Pessoa', 'email' => 'a'.self::uid().'@teste.local', 'phone' => $phone, 'password' => 'Senha-2026!'])
                 ->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.message', 'Informe um celular válido com DDD, como (45) 99999-9999.');
         }
+    }
+
+    /**
+     * Celular opcional (12/2026): a etapa própria saiu do cadastro web e o escritório nasce sem o número, que a pessoa
+     * informa depois em Meu perfil. A chave ausente não é o mesmo que vazia: quem envia o campo segue validado.
+     */
+    public function test_cadastro_sem_celular_cria_a_conta_com_o_numero_nulo(): void
+    {
+        $email = 'sem-celular-'.self::uid().'@teste.local';
+        $agent = AcessoAgent::guest($this);
+        $challenge = $agent->post('/auth/signup', ['name' => 'Pessoa Sem Celular', 'officeName' => 'Escritório '.self::uid(), 'email' => $email, 'password' => 'Senha-Bem-Segura-2026!']);
+        $challenge->assertStatus(201)->assertJsonPath('phone', null);
+        $agent->post('/auth/signup/verify', ['token' => $challenge->json('token'), 'code' => $this->codigoEnviado($email, 'signup-verification')])
+            ->assertOk()->assertJsonPath('redirectTo', '/app/workspace');
+        $me = $agent->get('/auth/me')->assertOk();
+        $me->assertJsonPath('user.phone', null)->assertJsonPath('user.phoneVerifiedAt', null);
+        $user = User::admin()->where('email', $email)->firstOrFail();
+        $this->assertNull($user->phone);
+        $this->assertSame('TRIAL', $me->json('tenant.status'));
+        // O celular chega depois pela rota de Meu perfil, sem passar pelo cadastro.
+        $agent->put('/auth/phone', ['phone' => '(45) 99999-1234'])->assertOk()->assertJsonPath('phone', '45999991234');
+        $this->assertSame('45999991234', User::admin()->where('email', $email)->value('phone'));
     }
 
     public function test_email_existente_e_convidado_nao_aceito_assumindo_identidade(): void
