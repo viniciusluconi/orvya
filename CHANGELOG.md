@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## [2.5.4] — 09/12/2026
+
+- Super Admin: em Configurações › Cadastro, o botão "Ver as telas do cadastro", ao lado de "Cadastro público aberto", mostra todas as etapas do cadastro público e da configuração inicial do app, no computador e no celular
+- Super Admin: a prévia usa as próprias telas do app com dados de exemplo, sem gravar nada, e acompanha sozinha qualquer mudança nelas
+
 ## [2.5.3] — 09/12/2026
 
 - Cadastro: o celular passa a ser opcional, por e-mail, pelo Google e pela Apple; o cadastro por e-mail fica em quatro etapas e sai a pergunta "Como conheceu o Orvya?"
