@@ -33,6 +33,7 @@ const P = {
   IntegrationDetail: lazy(() => import('./pages/integrations/IntegrationDetailPage')),
   Activity: lazy(() => import('./pages/activity/ActivityPage')),
   Settings: lazy(() => import('./pages/settings/SettingsPage')),
+  SignupScreens: lazy(() => import('./pages/settings/SignupScreensPage')),
   Profile: lazy(() => import('./pages/ProfilePage')),
 };
 const NotFound = lazy(() => import('@/pages/NotFoundPage'));
@@ -146,6 +147,7 @@ export const routes: RouteObject[] = [
   { path: 'team', element: <Redirect to={settingsPath('team')} /> },
   { path: 'activity', element: <P.Activity /> },
   { path: 'settings', element: <P.Settings /> },
+  { path: 'settings/telas-do-cadastro', element: <P.SignupScreens /> },
   { path: 'profile', element: <P.Profile /> },
 
   // Endereços anteriores → destino consolidado.

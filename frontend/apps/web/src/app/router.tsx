@@ -44,6 +44,7 @@ const LoginPage = lazy(() => import('@/pages/access/LoginPage'));
 const SignOutPage = lazy(() => import('@/pages/SignOutPage'));
 const InstallPage = lazy(() => import('@/pages/access/InstallPage'));
 const WelcomePage = lazy(() => import('@/pages/access/WelcomePage'));
+const AccessPreviewPage = lazy(() => import('@/pages/access/AccessPreviewPage'));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
 const StyleguidePage = lazy(() => import('@/pages/StyleguidePage'));
 const Pw = {
@@ -298,6 +299,8 @@ export const router = createBrowserRouter([
           odsignReturn,
           // Configuração inicial logo depois de criar a conta (objetivo, OAB e equipe), fora do menu do app.
           { path: '/boas-vindas', element: <WelcomePage /> },
+          // Prévia das telas do cadastro e da configuração inicial, aberta no iframe do Super Admin.
+          { path: '/previa-do-cadastro', element: <AccessPreviewPage /> },
           { path: '/app', element: <RequireTenant />, children: appRoutes },
           { path: '/superadmin', element: <RequirePlatform />, children: superadmin },
           { path: '/portal', element: <PortalShell />, children: portal },

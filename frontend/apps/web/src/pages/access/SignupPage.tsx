@@ -17,16 +17,7 @@ import {
   SIGNUP_PROCESS_VOLUME_LABELS,
   type SignupProcessVolume,
 } from '@orvya/shared';
-import {
-  Banner,
-  Button,
-  CodeInput,
-  Field,
-  MaskedInput,
-  PasswordInput,
-  Spinner,
-  TextInput,
-} from '@orvya/ui';
+import { Banner, Button, CodeInput, Field, MaskedInput, PasswordInput, Spinner, TextInput } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
 import { captureOrigin, currentOrigin } from '@/lib/origin';
@@ -55,6 +46,7 @@ import {
   type AccessSettings,
   type PendingSignup,
 } from './accessData';
+import { useAccessPreview, type AccessPreviewScreen } from './accessPreview';
 
 type Offer = AccessSettings['offer'];
 /** O que a pessoa já respondeu: volta preenchido quando ela anda para trás ou recomeça com outro e-mail. */
@@ -288,6 +280,43 @@ function EmailSignup({
     );
   }
   return (
+    <PasswordStep
+      offer={offer}
+      progress={progress}
+      password={draft.password}
+      problems={problems}
+      setProblems={setProblems}
+      sending={sending}
+      onChange={(password) => patch({ password })}
+      onBack={() => go('volume')}
+      onSend={() => void send()}
+    />
+  );
+}
+
+/** 3: a senha, que cria a conta; ao enviar, um aguarde cobre a tela até o código sair por e-mail. */
+function PasswordStep({
+  offer,
+  progress,
+  password,
+  problems,
+  setProblems,
+  sending,
+  onChange,
+  onBack,
+  onSend,
+}: {
+  offer: Offer;
+  progress: StepProgress;
+  password: string;
+  problems: Problems;
+  setProblems: Dispatch<SetStateAction<Problems>>;
+  sending: boolean;
+  onChange: (password: string) => void;
+  onBack: () => void;
+  onSend: () => void;
+}) {
+  return (
     <AccessPage brand="login" size="wide" aside={signInAside}>
       <AccessCard progress={progress} labelledBy="signup-title">
         <AccessHeading id="signup-title" title="Última etapa: a sua senha">
@@ -299,11 +328,11 @@ function EmailSignup({
           aria-labelledby="signup-title"
           onSubmit={(event) => {
             event.preventDefault();
-            if ([...draft.password].length < 6) {
+            if ([...password].length < 6) {
               setProblems({ password: 'Use pelo menos 6 caracteres.' });
               return;
             }
-            void send();
+            onSend();
           }}
         >
           <Field
@@ -318,17 +347,17 @@ function EmailSignup({
               autoComplete="new-password"
               autoFocus
               placeholder="Sua senha"
-              value={draft.password}
+              value={password}
               disabled={sending}
               onChange={(event) => {
-                patch({ password: event.target.value });
+                onChange(event.target.value);
                 setProblems({});
               }}
             />
           </Field>
-          <PasswordTips value={draft.password} />
+          <PasswordTips value={password} />
           {problems.form && <Banner tone="danger">{problems.form}</Banner>}
-          <AccessActions onBack={() => go('volume')} backDisabled={sending}>
+          <AccessActions onBack={onBack} backDisabled={sending}>
             <Button type="submit" size="lg" loading={sending}>
               {offer?.trialEnabled ? 'Começar meu teste grátis' : 'Criar minha conta'}
             </Button>
@@ -601,6 +630,7 @@ function ConfirmEmailStep({
 }) {
   const navigate = useNavigate();
   const refresh = useRefreshMe();
+  const preview = useAccessPreview();
   const [code, setCode] = useState('');
   const [editing, setEditing] = useState(false);
   const [email, setEmail] = useState(pending.email);
@@ -614,6 +644,13 @@ function ConfirmEmailStep({
     if (lock.current) return;
     if (correctEmail && !emailSchema.safeParse(email).success) {
       setProblem('Confira o e-mail digitado.');
+      return;
+    }
+    if (preview) {
+      setEditing(false);
+      setCode('');
+      setProblem('');
+      setNotice('Enviamos um novo código. Se não chegar em alguns minutos, olhe o spam.');
       return;
     }
     lock.current = true;
@@ -647,6 +684,10 @@ function ConfirmEmailStep({
     }
     if (!/^\d{6}$/.test(code)) {
       setProblem('Digite os seis números do código.');
+      return;
+    }
+    if (preview) {
+      preview.go('welcome-goal');
       return;
     }
     lock.current = true;
@@ -788,15 +829,10 @@ function ProviderSignup({
   const navigate = useNavigate();
   const refresh = useRefreshMe();
   const [step, setStep] = useState<'identity' | 'volume'>('identity');
-  const [draft, setDraft] = useState<{
-    name: string;
-    volume: SignupProcessVolume | '';
-    phone: string;
-  }>({ name: '', volume: '', phone: '' });
+  const [draft, setDraft] = useState<ProviderDraft>({ name: '', volume: '', phone: '' });
   const [problems, setProblems] = useState<Problems>({});
   const [sending, setSending] = useState(false);
   const lock = useRef(false);
-  const phoneInput = useRef<HTMLInputElement>(null);
   const patch = (value: Partial<typeof draft>) => setDraft((current) => ({ ...current, ...value }));
   const go = (next: typeof step) => {
     setProblems({});
@@ -878,10 +914,51 @@ function ProviderSignup({
       />
     );
   return (
+    <ProviderIdentityStep
+      provider={provider}
+      email={info.data.email}
+      notice={notice}
+      progress={progress}
+      draft={draft}
+      patch={patch}
+      problems={problems}
+      setProblems={setProblems}
+      onNext={() => go('volume')}
+    />
+  );
+}
+
+type ProviderDraft = { name: string; volume: SignupProcessVolume | ''; phone: string };
+
+/** 1 pelo Google ou pela Apple: o nome (já trazido do provedor) e o celular opcional, com o e-mail do provedor. */
+function ProviderIdentityStep({
+  provider,
+  email,
+  notice,
+  progress,
+  draft,
+  patch,
+  problems,
+  setProblems,
+  onNext,
+}: {
+  provider: keyof typeof PROVIDERS;
+  email: string;
+  notice: boolean;
+  progress: StepProgress;
+  draft: ProviderDraft;
+  patch: (value: Partial<ProviderDraft>) => void;
+  problems: Problems;
+  setProblems: Dispatch<SetStateAction<Problems>>;
+  onNext: () => void;
+}) {
+  const texts = PROVIDERS[provider];
+  const phoneInput = useRef<HTMLInputElement>(null);
+  return (
     <AccessPage brand="login" size="wide" aside={signInAside}>
       <AccessCard progress={progress} labelledBy="signup-title">
         <AccessHeading id="signup-title" title="Comece a usar o Orvya">
-          Você está usando a {texts.account} <strong className="text-foreground">{info.data.email}</strong>.
+          Você está usando a {texts.account} <strong className="text-foreground">{email}</strong>.
         </AccessHeading>
         {notice && (
           <Banner tone="info">Ainda não há conta Orvya ligada a este Google. Crie a sua agora.</Banner>
@@ -904,7 +981,7 @@ function ProviderSignup({
               phoneInput.current?.focus();
               return;
             }
-            go('volume');
+            onNext();
           }}
         >
           <Field htmlFor="signup-name" label="Como você se chama?" error={problems.name}>
@@ -957,4 +1034,137 @@ function SignupClosed() {
       </AccessCard>
     </AccessPage>
   );
+}
+
+const PREVIEW_EMAIL = 'maria@escritorio.com.br';
+
+/**
+ * Telas do cadastro na prévia do Super Admin: as mesmas etapas acima, com as condições reais do cadastro (teste grátis,
+ * Google e Apple, de `/public/settings`), sem chamar a API. Os botões passam para a tela seguinte da prévia.
+ */
+export function SignupPreview() {
+  const preview = useAccessPreview()!;
+  const settings = useAccessSettings().data;
+  const offer = settings?.offer;
+  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
+  const [providerDraft, setProviderDraft] = useState<ProviderDraft>({
+    name: 'Maria Silva',
+    volume: '',
+    phone: '',
+  });
+  const [lastProvider, setLastProvider] = useState<keyof typeof PROVIDERS>('google');
+  const [problems, setProblems] = useState<Problems>({});
+  const [pending] = useState<PendingSignup>(() => ({
+    token: 'previa',
+    email: PREVIEW_EMAIL,
+    expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
+    resendAt: new Date(Date.now() + 45_000).toISOString(),
+  }));
+  const sendingTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const { screen } = preview;
+  const provider =
+    screen === 'apple-identity' ? 'apple' : screen === 'google-identity' ? 'google' : lastProvider;
+  // O aguarde segue para o código como no app; escolher outra tela no meio cancela a troca.
+  useEffect(() => {
+    if (screen !== 'signup-sending') clearTimeout(sendingTimer.current);
+  }, [screen]);
+  useEffect(() => () => clearTimeout(sendingTimer.current), []);
+  useEffect(() => setLastProvider(provider), [provider]);
+  const go = (next: AccessPreviewScreen) => {
+    setProblems({});
+    preview.go(next);
+  };
+  const patch = (value: Partial<Draft>) => setDraft((current) => ({ ...current, ...value }));
+  const patchProvider = (value: Partial<ProviderDraft>) =>
+    setProviderDraft((current) => ({ ...current, ...value }));
+  const emailProgress = (step: number) => ({ step, total: 4, label: 'Andamento do cadastro' });
+  const providerProgress = (step: number) => ({ step, total: 2, label: 'Andamento do cadastro' });
+  const restart = () => {
+    patch({ email: '', password: '' });
+    go('signup-identity');
+  };
+
+  switch (screen) {
+    case 'signup-identity':
+      return (
+        <IdentityStep
+          offer={offer}
+          google={!!settings?.googleLoginEnabled}
+          apple={!!settings?.appleLoginEnabled}
+          progress={emailProgress(1)}
+          draft={draft}
+          patch={patch}
+          problems={problems}
+          setProblems={setProblems}
+          onNext={() => go('signup-volume')}
+        />
+      );
+    case 'signup-volume':
+      return (
+        <VolumeStep
+          progress={emailProgress(2)}
+          value={draft.volume}
+          onBack={() => go('signup-identity')}
+          onPick={(volume) => {
+            patch({ volume });
+            go('signup-password');
+          }}
+        />
+      );
+    case 'signup-password':
+    case 'signup-sending':
+      return (
+        <PasswordStep
+          offer={offer}
+          progress={emailProgress(3)}
+          password={draft.password}
+          problems={problems}
+          setProblems={setProblems}
+          sending={screen === 'signup-sending'}
+          onChange={(password) => patch({ password })}
+          onBack={() => go('signup-volume')}
+          onSend={() => {
+            go('signup-sending');
+            sendingTimer.current = setTimeout(() => go('signup-code'), 2500);
+          }}
+        />
+      );
+    case 'signup-code':
+      return <ConfirmEmailStep pending={pending} onPending={() => undefined} onRestart={restart} />;
+    case 'signup-existing':
+      return <ExistingAccount email={draft.email || PREVIEW_EMAIL} onOtherEmail={restart} />;
+    case 'signup-closed':
+      return <SignupClosed />;
+    case 'google-identity':
+    case 'apple-identity':
+      return (
+        <ProviderIdentityStep
+          provider={provider}
+          email={PREVIEW_EMAIL}
+          notice={false}
+          progress={providerProgress(1)}
+          draft={providerDraft}
+          patch={patchProvider}
+          problems={problems}
+          setProblems={setProblems}
+          onNext={() => go('provider-volume')}
+        />
+      );
+    case 'provider-volume':
+      return (
+        <VolumeStep
+          progress={providerProgress(2)}
+          value={providerDraft.volume}
+          creates
+          offer={offer}
+          onBack={() => go(provider === 'google' ? 'google-identity' : 'apple-identity')}
+          onPick={(volume) => {
+            patchProvider({ volume });
+            go('welcome-goal');
+          }}
+        />
+      );
+    default:
+      return null;
+  }
 }

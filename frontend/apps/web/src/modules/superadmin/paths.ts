@@ -30,6 +30,8 @@ export const invoicePath = (id: string) => `${SA}/billing/invoices/${id}`;
 export const integrationPath = (key?: string) => (key ? `${SA}/integrations/${key}` : `${SA}/integrations`);
 export const conversionsPath = `${SA}/acquisition/conversions`;
 export const settingsPath = (tab?: string) => withQuery(`${SA}/settings`, { tab });
+/** Prévia das telas do cadastro público e da configuração inicial do app. */
+export const signupScreensPath = `${SA}/settings/telas-do-cadastro`;
 /** Repositório: alterações no código, commit e envio ao GitHub (só em desenvolvimento). */
 export const repositoryPath = (tab?: 'changes' | 'github') =>
   withQuery(`${SA}/repository`, { tab: tab === 'changes' ? undefined : tab });

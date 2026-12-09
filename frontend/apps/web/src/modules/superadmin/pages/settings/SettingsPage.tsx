@@ -22,11 +22,12 @@ import {
   Textarea,
   useConfirm,
   useToast,
+  type IconName,
 } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { ErrorCard, useSaPerms } from '../../ui';
-import { billingPath, settingsPath } from '../../paths';
+import { billingPath, settingsPath, signupScreensPath } from '../../paths';
 import { useAdminSectionNav } from '@/layouts/superAdminSection';
 import { SectionLayout, useUrlSection } from '../../kit';
 import { NoticesPanel } from './NoticesPanel';
@@ -48,6 +49,8 @@ interface FieldDef {
   placeholder?: string;
   /** Só aparece com este interruptor do mesmo bloco ligado (ex.: a duração do teste só com o teste ligado). */
   showIf?: string;
+  /** Link ao lado do interruptor (ex.: as telas do cadastro, ao lado do cadastro público). */
+  link?: { label: string; to: string; icon: IconName };
 }
 interface Section {
   /** Chave da configuração na API. Um mesmo registro pode ser dividido em mais de um bloco (`id` distingue os blocos). */
@@ -73,6 +76,7 @@ const SECTIONS: Section[] = [
         label: 'Cadastro público aberto',
         type: 'bool',
         hint: 'Com ele desligado, só o Super Admin cria escritórios.',
+        link: { label: 'Ver as telas do cadastro', to: signupScreensPath, icon: 'eye' },
       },
       { name: 'trialEnabled', label: 'Oferecer teste grátis', type: 'bool', showIf: 'enabled' },
       {
@@ -470,12 +474,22 @@ function SettingCard({
               .filter((f) => f.type === 'bool')
               .map((f) => (
                 <div key={f.name} className="p-3">
-                  <Switch
-                    checked={!!state[f.name]}
-                    onChange={(v) => set(f.name, v)}
-                    disabled={disabled}
-                    label={f.label}
-                  />
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                    <Switch
+                      checked={!!state[f.name]}
+                      onChange={(v) => set(f.name, v)}
+                      disabled={disabled}
+                      label={f.label}
+                    />
+                    {f.link && (
+                      <Button size="xs" variant="outline" asChild>
+                        <Link to={f.link.to}>
+                          <Icon name={f.link.icon} />
+                          {f.link.label}
+                        </Link>
+                      </Button>
+                    )}
+                  </div>
                   {f.hint && <p className="m-0 mt-1 pl-11 text-xs text-muted-foreground">{f.hint}</p>}
                 </div>
               ))}

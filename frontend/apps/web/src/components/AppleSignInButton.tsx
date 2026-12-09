@@ -5,6 +5,7 @@ import { api, ApiError } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
 import { appleSignIn, loadAppleId, type AppleWebStart } from '@/lib/appleId';
 import { cn } from '@orvya/ui/lib/utils';
+import { useAccessPreview } from '@/pages/access/accessPreview';
 
 /** Logotipo da Apple, exigido pelas diretrizes do botão "Continuar com a Apple". */
 export function AppleLogo({ size = 18, className }: { size?: number; className?: string }) {
@@ -152,12 +153,15 @@ export function AppleSignInButton({
  */
 export function AppleSignupButton({ onDone }: { onDone: (redirectTo: string) => void }) {
   const refresh = useRefreshMe();
+  const preview = useAccessPreview();
   const { sdk, start, ready, error: loadError } = useAppleWebStart();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const lock = useRef(false);
 
   const click = async () => {
+    // Prévia do cadastro no Super Admin: segue para a tela da Apple sem abrir o ID Apple.
+    if (preview) return preview.go('apple-identity');
     if (lock.current || !sdk.data || !start.data) return;
     lock.current = true;
     setBusy(true);

@@ -10,6 +10,7 @@ import { useMe, usePerms, useRefreshMe } from '@/lib/auth';
 import { useWelcomeOabAllowed } from '@/modules/onboarding/welcomeOabState';
 import { AccessBrand, AccessCard, AccessHeading, WelcomeSteps } from './AccessFrame';
 import { readSiteOab } from './accessData';
+import { useAccessPreview } from './accessPreview';
 import { WELCOME_GOAL_KEYS, WELCOME_GOALS } from './welcomeGoals';
 
 type Screen = 'goal' | 'goal-done' | 'oab' | 'confirm' | 'team' | 'done';
@@ -18,6 +19,8 @@ type SearchProgress = { id: string; status: string; pending: boolean; found: num
 
 /** Tempo mínimo da faixa "Preparando a sua conta…", para a confirmação não piscar. */
 const WORKING_MS = 900;
+/** Inscrição de exemplo da prévia do Super Admin, quando ninguém digitou uma. */
+const PREVIEW_OAB: Oab = { oabNumber: '123456', oabUf: 'SP' };
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
@@ -34,7 +37,12 @@ export default function WelcomePage() {
   return <WelcomeFlow key={`${me.user.id}:${me.tenant.id}`} />;
 }
 
-function WelcomeFlow() {
+/**
+ * O fluxo da configuração inicial. Na prévia do Super Admin (`useAccessPreview`), a tela vem da prévia, nada vai para a
+ * API e os botões que saem para o app ficam parados.
+ */
+export function WelcomeFlow() {
+  const preview = useAccessPreview();
   const me = useMe();
   const perms = usePerms();
   const refresh = useRefreshMe();
@@ -46,7 +54,9 @@ function WelcomeFlow() {
   // As etapas valem para a visita inteira: começar a busca muda `welcomeOabPending`, mas a etapa continua na lista.
   const [withOab] = useState(() => oabAllowed && !!me.user.welcomeOabPending);
   const [withTeam] = useState(() => perms.can('admin.access'));
-  const [screen, setScreen] = useState<Screen>('goal');
+  const [localScreen, setLocalScreen] = useState<Screen>('goal');
+  const screen: Screen = preview ? (preview.screen.replace(/^welcome-/, '') as Screen) : localScreen;
+  const setScreen = (next: Screen) => (preview ? preview.go(`welcome-${next}`) : setLocalScreen(next));
   const [goal, setGoal] = useState<SignupGoal | null>(null);
   const [oab, setOab] = useState<Oab>(() => {
     const fromSite = readSiteOab(params.get('oab'), params.get('uf'));
@@ -77,12 +87,15 @@ function WelcomeFlow() {
     done: steps.length,
   }[screen];
   const afterOab = (): Screen => (withTeam ? 'team' : 'done');
-  const chosen = goal ? WELCOME_GOALS[goal] : null;
+  // Na prévia, as telas abertas direto pela lista mostram o primeiro objetivo e a inscrição de exemplo.
+  const shownGoal = goal ?? (preview ? WELCOME_GOAL_KEYS[0]! : null);
+  const shownOab = preview && !oab.oabNumber ? PREVIEW_OAB : oab;
+  const chosen = shownGoal ? WELCOME_GOALS[shownGoal] : null;
 
   const chooseGoal = (value: SignupGoal) => {
     setGoal(value);
     // Endpoint novo: numa versão anterior do servidor ele ainda não existe, e a configuração segue sem gravar.
-    void api.put('/me/signup-goal', { goal: value }).catch(() => undefined);
+    if (!preview) void api.put('/me/signup-goal', { goal: value }).catch(() => undefined);
     setScreen('goal-done');
   };
 
@@ -118,7 +131,11 @@ function WelcomeFlow() {
   });
 
   const exit = (
-    <Button variant="link" className="px-0" onClick={() => navigate('/app/workspace', { replace: true })}>
+    <Button
+      variant="link"
+      className="px-0"
+      onClick={() => !preview && navigate('/app/workspace', { replace: true })}
+    >
       Pular e ir para o Orvya
     </Button>
   );
@@ -127,7 +144,7 @@ function WelcomeFlow() {
   else if (screen === 'goal-done' && chosen) {
     card = (
       <GoalConfirmed
-        goal={goal!}
+        goal={shownGoal!}
         onBack={() => setScreen('goal')}
         onNext={() => setScreen(withOab ? 'oab' : afterOab())}
       />
@@ -140,14 +157,14 @@ function WelcomeFlow() {
         busy={decline.isPending}
         onNext={() => setScreen('confirm')}
         onLater={() => setScreen(afterOab())}
-        onDecline={() => decline.mutate()}
+        onDecline={() => (preview ? setScreen(afterOab()) : decline.mutate())}
       />
     );
   } else if (screen === 'confirm') {
     card = (
       <ConfirmStep
         name={me.user.name}
-        oab={oab}
+        oab={shownOab}
         working={start.isPending}
         failure={
           start.isError && !(start.error instanceof ApiError && start.error.code === 'WELCOME_COMPLETED')
@@ -158,11 +175,15 @@ function WelcomeFlow() {
           start.reset();
           setScreen('oab');
         }}
-        onConfirm={() => start.mutate(oab)}
+        onConfirm={() => {
+          if (!preview) return start.mutate(oab);
+          setSearchStarted(true);
+          setScreen(afterOab());
+        }}
       />
     );
   } else if (screen === 'team') card = <TeamStep onDone={() => setScreen('done')} />;
-  else card = <DoneStep goal={goal} oab={searchStarted ? oab : null} />;
+  else card = <DoneStep goal={shownGoal} oab={searchStarted ? shownOab : null} />;
 
   return (
     <div className="access-page">
@@ -465,6 +486,7 @@ function ConfirmStep({
 
 /** Convite de uma pessoa da equipe; o perfil e as permissões ficam para Configurações › Acesso. */
 function TeamStep({ onDone }: { onDone: () => void }) {
+  const preview = useAccessPreview();
   const me = useMe();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -509,6 +531,7 @@ function TeamStep({ onDone }: { onDone: () => void }) {
       return;
     }
     setProblems({});
+    if (preview) return onDone();
     invite.mutate();
   };
   return (
@@ -579,6 +602,7 @@ function TeamStep({ onDone }: { onDone: () => void }) {
 
 /** Tela final: a dica do objetivo, a busca pela OAB (ou o limite de monitoramento do plano) e o atalho. */
 function DoneStep({ goal, oab }: { goal: SignupGoal | null; oab: Oab | null }) {
+  const preview = useAccessPreview();
   const me = useMe();
   const perms = usePerms();
   const navigate = useNavigate();
@@ -593,7 +617,7 @@ function DoneStep({ goal, oab }: { goal: SignupGoal | null; oab: Oab | null }) {
           signal,
         })
       ).search,
-    enabled: !!oab,
+    enabled: !!oab && !preview,
     refetchInterval: (query) => {
       const value = query.state.data;
       return value && (value.pending || ['QUEUED', 'RUNNING'].includes(value.status)) ? 4000 : false;
@@ -653,7 +677,7 @@ function DoneStep({ goal, oab }: { goal: SignupGoal | null; oab: Oab | null }) {
         size="lg"
         block
         autoFocus
-        onClick={() => navigate(target ? target.to : '/app/workspace', { replace: true })}
+        onClick={() => !preview && navigate(target ? target.to : '/app/workspace', { replace: true })}
       >
         {target ? target.cta : 'Abrir o Orvya'}
       </Button>

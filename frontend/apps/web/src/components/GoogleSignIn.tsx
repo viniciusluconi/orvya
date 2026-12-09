@@ -4,6 +4,7 @@ import { Banner } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import './GoogleSignIn.css';
 import { currentOrigin } from '@/lib/origin';
+import { useAccessPreview } from '@/pages/access/accessPreview';
 
 /** Mensagens dos códigos `?erroGoogle=` devolvidos por `/auth/google/callback`. */
 const GOOGLE_ERRORS: Record<string, string> = {
@@ -63,6 +64,7 @@ export function GoogleButton({
 }) {
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
+  const preview = useAccessPreview();
   const q = new URLSearchParams({ purpose });
   if (next) q.set('next', next);
   if (remember) q.set('remember', '1');
@@ -75,6 +77,12 @@ export function GoogleButton({
     href: disabled ? undefined : `/api/v1/auth/google/start?${q}`,
     'aria-disabled': busy || disabled || undefined,
     onClick: async (event: MouseEvent<HTMLAnchorElement>) => {
+      // Prévia do cadastro no Super Admin: segue para a tela do Google sem sair da página.
+      if (preview) {
+        event.preventDefault();
+        preview.go('google-identity');
+        return;
+      }
       if (lock.current || disabled) {
         event.preventDefault();
         return;
