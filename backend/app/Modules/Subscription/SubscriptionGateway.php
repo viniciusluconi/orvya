@@ -2,12 +2,19 @@
 
 namespace App\Modules\Subscription;
 
+use App\Core\Errors\AppError;
+use App\Core\Errors\Errors;
 use App\Core\Support\Js;
+use App\Models\Plan;
+use App\Models\PlatformInvoice;
+use App\Models\Subscription;
 use App\Modules\Asaas\AsaasGateway;
 use App\Modules\Asaas\AsaasService;
 use App\Modules\Asaas\TenantAsaasService;
 use App\Modules\Asaas\WebhooksService;
 use App\Modules\Subscription\BillingUtil as B;
+use Illuminate\Support\Carbon;
+use Throwable;
 
 /**
  * Conversa da assinatura com o provedor de cobrança, extraída de SubscriptionService sem alteração de comportamento:
@@ -16,6 +23,11 @@ use App\Modules\Subscription\BillingUtil as B;
  */
 class SubscriptionGateway
 {
+    public function __construct(
+        private SubscriptionLookup $lookup,
+        private PlatformInvoiceWrites $invoices,
+    ) {}
+
     public function asaas(): AsaasService
     {
         return app(AsaasService::class);
@@ -40,5 +52,173 @@ class SubscriptionGateway
     public static function inEnvironment(?AsaasGateway $gw, ?string $id): bool
     {
         return $gw !== null && Js::truthy($id) && AsaasService::sameEnvironment($gw, (string) $id);
+    }
+
+    /** @param array<string, mixed> $c @return array<string, mixed> */
+    private function customerPayload(array $c, string $tenantId, bool $notify): array
+    {
+        return [
+            'name' => $c['name'] ?? null,
+            'cpfCnpj' => $c['cpfCnpj'] ?? null,
+            'email' => $c['email'] ?? null,
+            'mobilePhone' => Js::truthy($c['phone'] ?? null) ? preg_replace('/\D/', '', $c['phone']) : null,
+            'postalCode' => Js::truthy($c['postalCode'] ?? null) ? preg_replace('/\D/', '', $c['postalCode']) : null,
+            'address' => $c['address'] ?? null,
+            'addressNumber' => $c['addressNumber'] ?? null,
+            'complement' => $c['complement'] ?? null,
+            'province' => $c['province'] ?? null,
+            'externalReference' => $tenantId,
+            'notificationDisabled' => ! $notify,
+        ];
+    }
+
+    /** @param array<string, mixed> $customer */
+    public function ensureCustomer(mixed $gw, Subscription $s, array $customer): string
+    {
+        $bg = $this->lookup->billingGeneral();
+        $payload = $this->customerPayload($customer, $s->tenantId, (bool) $bg['asaasNotifyPayer']);
+        // Cliente gravado em outro ambiente (ex.: `sim_cus_…` depois de conectar a chave real) ou removido no Asaas:
+        // cria outro na conta atual em vez de travar a contratação com "Registro não encontrado".
+        if (Js::truthy($s->asaasCustomerId) && AsaasService::sameEnvironment($gw, $s->asaasCustomerId)) {
+            try {
+                $gw->updateCustomer($s->asaasCustomerId, $payload);
+
+                return $s->asaasCustomerId;
+            } catch (AppError $e) {
+                if ($e->status !== 404) {
+                    throw $e;
+                }
+            }
+        }
+
+        return (string) B::arr($gw->createCustomer($payload))['id'];
+    }
+
+    /**
+     * Cria assinatura no Asaas e devolve a 1ª fatura (doc 06 §A.5.1).
+     *
+     * @return array{remote: array<string, mixed>, first: ?PlatformInvoice}
+     */
+    public function createRemoteSubscription(mixed $gw, Subscription $s, Plan $plan, string $cycle, string $billingType, string $customerId, float $value, ?string $nextDueDate = null): array
+    {
+        $bg = $this->lookup->billingGeneral();
+        $due = $nextDueDate ?? B::addDaysIso(B::todaySP(), $bg['firstDueDays']);
+        $remote = B::arr($gw->findSubscriptionByExternalReference("sub:{$s->id}"));
+        if (! $remote && in_array($s->asaasStatus ?? '', ['ISSUING', 'VERIFYING'], true)) {
+            throw Errors::conflict('ISSUANCE_VERIFYING', 'Emissão em verificação. Use Verificar emissão; não crie outra contratação.');
+        }
+        if (! $remote) {
+            Subscription::admin()->where('id', $s->id)->update(['asaasStatus' => 'ISSUING', 'updatedAt' => Carbon::now()]);
+            try {
+                $remote = B::arr($gw->createSubscription([
+                    'customer' => $customerId,
+                    'billingType' => B::hostedBillingType($billingType),
+                    'value' => $value,
+                    'nextDueDate' => $due,
+                    'cycle' => $cycle,
+                    'description' => SubscriptionRows::description($plan, $cycle),
+                    'externalReference' => "sub:{$s->id}",
+                    'fine' => ['value' => $bg['fine']],
+                    'interest' => ['value' => $bg['interest']],
+                ]));
+            } catch (Throwable $e) {
+                Subscription::admin()->where('id', $s->id)->update(['asaasStatus' => B::uncertain($e) ? 'VERIFYING' : 'ISSUANCE_FAILED', 'updatedAt' => Carbon::now()]);
+                throw $e;
+            }
+        }
+        $remoteValue = (float) Js::number($remote['value'] ?? null);
+        if (($remote['customer'] ?? null) !== $customerId || ($remote['cycle'] ?? null) !== $cycle || ! is_finite($remoteValue) || abs($remoteValue - $value) > 0.004) {
+            throw Errors::conflict('REMOTE_SUBSCRIPTION_MISMATCH', 'Já existe uma assinatura no Asaas com condições diferentes. Sincronize a cobrança antes de continuar.');
+        }
+        // Grava antes de listar as cobranças: uma consulta que falha nunca pode causar um segundo POST na retomada.
+        Subscription::admin()->where('id', $s->id)->update(['asaasSubscriptionId' => $remote['id'], 'asaasStatus' => $remote['status'] ?? null, 'lastAsaasOpAt' => Carbon::now(), 'updatedAt' => Carbon::now()]);
+        try {
+            $payments = B::arrList($gw->subscriptionPayments($remote['id']));
+        } catch (Throwable) {
+            $payments = [];
+        }
+        $first = null;
+        foreach ($payments as $p) {
+            $inv = $this->invoices->upsertInvoiceFromPayment(['id' => $s->id, 'tenantId' => $s->tenantId, 'cycle' => $cycle], $p, 'SUBSCRIPTION', SubscriptionRows::description($plan, $cycle));
+            if (($p['status'] ?? null) !== 'PENDING') {
+                $this->applyRemotePayment($p);
+            }
+            if (! $first && B::isOpen($inv->status)) {
+                $first = $inv;
+            }
+        }
+
+        return ['remote' => $remote, 'first' => $first];
+    }
+
+    public function recoverIssuingSubscription(Subscription $s, mixed $gw): Subscription
+    {
+        if (Js::truthy($s->asaasSubscriptionId) || ! in_array($s->asaasStatus ?? '', ['ISSUING', 'VERIFYING'], true)) {
+            return $s;
+        }
+        $remote = B::arr($gw->findSubscriptionByExternalReference("sub:{$s->id}"));
+        if (! $remote) {
+            throw Errors::conflict('ISSUANCE_VERIFYING', 'A emissão ainda está em verificação. Aguarde a confirmação antes de cancelar ou iniciar outra contratação.');
+        }
+        if (Js::truthy($remote['customer'] ?? null) && Js::truthy($s->asaasCustomerId) && $remote['customer'] !== $s->asaasCustomerId) {
+            throw Errors::conflict('SUBSCRIPTION_OWNER_MISMATCH', 'A assinatura encontrada pertence a outra conta de cobrança.');
+        }
+        SubscriptionRows::saveSub($s->id, ['asaasSubscriptionId' => $remote['id'], 'asaasStatus' => $remote['status'] ?? null]);
+
+        return $this->lookup->load($s->tenantId);
+    }
+
+    /** Altera a recorrência aberta e somente as cobranças da próxima renovação. */
+    public function updateRemoteValue(mixed $gw, Subscription $s, float $value, string $cycle, Plan $plan, ?string $boundary = null, bool $resetPeriod = false): void
+    {
+        $boundary ??= B::isoOf($s->currentPeriodEnd) ?? B::todaySP();
+        if (! Js::truthy($s->asaasSubscriptionId)) {
+            return;
+        }
+        $remote = B::arr($gw->getSubscription($s->asaasSubscriptionId));
+        if (! $remote || ! empty($remote['deleted'])) {
+            throw Errors::conflict('REMOTE_SUBSCRIPTION_MISSING', 'A assinatura não foi encontrada no Asaas. Sincronize a cobrança antes de alterar o plano.');
+        }
+        $payments = B::arrList($gw->subscriptionPayments($s->asaasSubscriptionId));
+        $from = $resetPeriod ? (B::isoOf($s->currentPeriodEnd) ?? B::todaySP()) : $boundary;
+        $future = array_values(array_filter($payments, static fn ($p) => empty($p['deleted']) && strcmp((string) $p['dueDate'], $from) >= 0 && in_array($p['status'] ?? null, ['PENDING', 'OVERDUE'], true)));
+        foreach ($payments as $p) {
+            if (strcmp((string) $p['dueDate'], $from) >= 0 && ($p['status'] ?? null) === 'AWAITING_RISK_ANALYSIS') {
+                throw Errors::conflict('PAYMENT_IN_ANALYSIS', 'Há um pagamento de renovação em análise. Aguarde a confirmação antes de alterar o plano.');
+            }
+        }
+        $keep = array_values(array_filter($future, static fn ($p) => $value > 0 && (! $resetPeriod || strcmp((string) $p['dueDate'], $boundary) >= 0)));
+        $keepIds = array_column($keep, 'id');
+        $billingType = B::hostedBillingType($s->billingType);
+        // Legado CREDIT_CARD: mude a forma separadamente antes de enviar valor/vencimento.
+        if (($remote['billingType'] ?? null) === 'CREDIT_CARD') {
+            $gw->updateSubscription($remote['id'], ['billingType' => 'UNDEFINED', 'updatePendingPayments' => false]);
+        }
+        $next = $keep !== [] ? B::isoOf(B::addCycle(B::dateOf(max(array_column($keep, 'dueDate'))), $cycle)) : $boundary;
+        $payload = ['billingType' => $billingType];
+        if ($value > 0) {
+            $payload += ['value' => $value, 'cycle' => $cycle, 'description' => SubscriptionRows::description($plan, $cycle), 'status' => 'ACTIVE'];
+            if ($cycle !== ($remote['cycle'] ?? null) || $resetPeriod || ($remote['status'] ?? null) !== 'ACTIVE') {
+                $payload['nextDueDate'] = $next;
+            }
+        } else {
+            $payload['status'] = 'INACTIVE';
+        }
+        $changed = B::arr($gw->updateSubscription($remote['id'], $payload + ['updatePendingPayments' => false])) ?? [];
+        $changedValue = (float) Js::number($changed['value'] ?? null);
+        if ($value > 0 && (! is_finite($changedValue) || abs($changedValue - $value) > 0.004 || ($changed['cycle'] ?? null) !== $cycle || ($changed['billingType'] ?? null) === 'CREDIT_CARD')) {
+            throw Errors::upstream('O Asaas não confirmou as novas condições da assinatura. Sincronize a cobrança antes de tentar novamente.');
+        }
+        foreach ($future as $p) {
+            $open = PlatformInvoice::admin()->where('asaasPaymentId', $p['id'])->whereIn('status', ['PENDING', 'OVERDUE']);
+            if (! in_array($p['id'], $keepIds, true)) {
+                $gw->deletePayment($p['id']);
+                $open->update(['status' => 'CANCELED', 'canceledAt' => Carbon::now(), 'updatedAt' => Carbon::now()]);
+            } else {
+                $updated = B::arr($gw->updatePayment($p['id'], ['value' => $value, 'billingType' => $billingType, 'description' => SubscriptionRows::description($plan, $cycle)]));
+                $this->invoices->upsertInvoiceFromPayment(['id' => $s->id, 'tenantId' => $s->tenantId, 'cycle' => $cycle], $updated);
+                $open->update(['cycle' => $cycle, 'updatedAt' => Carbon::now()]);
+            }
+        }
     }
 }
