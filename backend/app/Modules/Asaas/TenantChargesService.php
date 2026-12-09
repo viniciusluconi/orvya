@@ -2,12 +2,6 @@
 
 namespace App\Modules\Asaas;
 
-use App\Core\Services\AuditService;
-use App\Core\Services\EngineClient;
-use App\Models\Contact;
-use App\Modules\Charges\ChargeProviderRegistry;
-use App\Modules\Charges\ProviderChargeMirrorService;
-
 /**
  * Cobranças avulsas do escritório (Financeiro › Cobranças): espelho das cobranças no provedor credenciado na conta
  * (ChargeProviderRegistry), com situação agrupada no vocabulário canônico, emissão/edição/remoção, NFS-e (quando o
@@ -17,16 +11,6 @@ use App\Modules\Charges\ProviderChargeMirrorService;
 class TenantChargesService
 {
     public function __construct(
-        private ChargeProviderRegistry $charges,
-        private TenantAsaasService $tenantAsaas,
-        private AuditService $audit,
-        private ProviderChargeMirrorService $mirror,
-        private EngineClient $engine,
-        private TenantChargeCache $cache,
-        private TenantChargeAccount $accounts,
-        private TenantChargeViews $views,
-        private TenantChargeRules $rules,
-        private TenantChargeProviderData $data,
         private TenantChargeListing $listing,
         private TenantChargeBoletos $boletos,
         private TenantChargeContacts $contacts,
@@ -41,8 +25,6 @@ class TenantChargesService
     {
         return TenantChargeCache::chargesCacheVersionKey($accountId);
     }
-
-    // ------------------------------------------------------------------ conta e cache
 
     // ------------------------------------------------------------------ situação (bloco 1)
 
