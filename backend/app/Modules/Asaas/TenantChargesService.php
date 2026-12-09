@@ -23,7 +23,6 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Str;
-use Normalizer;
 use RuntimeException;
 use Throwable;
 
@@ -35,20 +34,7 @@ use Throwable;
  */
 class TenantChargesService
 {
-    private const GROUP_OF = [
-        'RECEIVED' => 'RECEIVED', 'RECEIVED_IN_CASH' => 'RECEIVED', 'DUNNING_RECEIVED' => 'RECEIVED',
-        'CONFIRMED' => 'CONFIRMED',
-        'PENDING' => 'PENDING', 'AWAITING_RISK_ANALYSIS' => 'PENDING',
-        'OVERDUE' => 'OVERDUE', 'DUNNING_REQUESTED' => 'OVERDUE',
-    ];
-
-    private const PAID = ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH', 'DUNNING_RECEIVED'];
-
-    private const EDITABLE = ['PENDING', 'OVERDUE'];
-
     private const CACHE_TTL = 60;
-
-    private const JSON = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
 
     public function __construct(
         private ChargeProviderRegistry $charges,
@@ -62,81 +48,6 @@ class TenantChargesService
     public static function chargesCacheVersionKey(string $accountId): string
     {
         return "asaas:charges:v:$accountId";
-    }
-
-    private static function todaySP(): string
-    {
-        return substr(Js::isoFromMs(Js::now() - 3 * 3600000), 0, 10);
-    }
-
-    private static function norm(string $v): string
-    {
-        return mb_strtolower((string) preg_replace('/[\x{0300}-\x{036f}]/u', '', (string) Normalizer::normalize($v, Normalizer::FORM_D)));
-    }
-
-    private static function cents(int|float $v): float
-    {
-        return floor((float) $v * 100 + 0.5) / 100;
-    }
-
-    /** `cents(v).toFixed(2)`. */
-    private static function fix2(mixed $v): string
-    {
-        return number_format(self::cents(Js::number($v)), 2, '.', '');
-    }
-
-    /** Número como no JSON do original: inteiro quando não há fração. */
-    private static function num(mixed $v): int|float
-    {
-        $n = Js::number($v);
-
-        return is_float($n) && is_finite($n) && floor($n) === $n && abs($n) <= 9007199254740991 ? (int) $n : $n;
-    }
-
-    private static function liveInvoice(array $i): bool
-    {
-        return ! in_array($i['status'] ?? null, ['CANCELED', 'ERROR'], true);
-    }
-
-    private static function isPaid(?string $status): bool
-    {
-        return in_array($status, self::PAID, true);
-    }
-
-    private static function isEditable(?string $status): bool
-    {
-        return in_array($status, self::EDITABLE, true);
-    }
-
-    private static function label(object $gw): string
-    {
-        return Schemas::CHARGE_PROVIDER_LABEL[$gw->provider] ?? $gw->provider;
-    }
-
-    /** O que a interface precisa saber do provedor (sem os hosts internos). */
-    private static function publicCapabilities(object $gw): array
-    {
-        return array_diff_key($gw->capabilities, ['slipHosts' => true]);
-    }
-
-    /** Origem da cobrança no Orvya: lançamentos/faturas são geridos pelo registro de origem. */
-    private static function originOf(array $p): ?array
-    {
-        $ref = (string) ($p['externalReference'] ?? '');
-        if (str_starts_with($ref, 'entry:')) {
-            return ['kind' => 'entry', 'id' => substr($ref, 6)];
-        }
-        if (str_starts_with($ref, 'bill:')) {
-            return ['kind' => 'bill', 'id' => substr($ref, 5)];
-        }
-
-        return null;
-    }
-
-    /** Origem da cobrança: emitida pelo Orvya (tem referência) ou fora dele, no painel/app do provedor. */
-    private static function sourceOf(array $p): string
-    {
-        return Js::truthy($p['externalReference'] ?? null) ? 'ORVYA' : 'PROVIDER';
     }
 
     // ------------------------------------------------------------------ conta e cache
@@ -173,7 +84,7 @@ class TenantChargesService
             }
         }
         $value = $load();
-        $redis->setex($key, self::CACHE_TTL, (string) json_encode($value, self::JSON));
+        $redis->setex($key, self::CACHE_TTL, (string) json_encode($value, TenantChargeFormat::JSON));
 
         return $value;
     }
@@ -201,7 +112,7 @@ class TenantChargesService
         }
         $source = $q['source'] ?? null;
 
-        return Js::truthy($source) ? array_values(array_filter($all, static fn ($p) => self::sourceOf($p) === $source)) : $all;
+        return Js::truthy($source) ? array_values(array_filter($all, static fn ($p) => TenantChargeFormat::sourceOf($p) === $source)) : $all;
     }
 
     /**
@@ -224,7 +135,7 @@ class TenantChargesService
                     continue;
                 }
                 $cur = $out[$i['payment']] ?? null;
-                if (! $cur || (self::liveInvoice($i) && ! self::liveInvoice($cur))) {
+                if (! $cur || (TenantChargeFormat::liveInvoice($i) && ! TenantChargeFormat::liveInvoice($cur))) {
                     $out[$i['payment']] = $i;
                 }
             }
@@ -286,7 +197,7 @@ class TenantChargesService
             if (in_array($c['id'], $unknown, true)) {
                 $out[$c['id']] = $info;
             }
-            $toCache[$c['id']] = (string) json_encode($info, self::JSON);
+            $toCache[$c['id']] = (string) json_encode($info, TenantChargeFormat::JSON);
         }
         if ($toCache !== []) {
             $redis->hmset($hashKey, $toCache);
@@ -301,7 +212,7 @@ class TenantChargesService
     {
         $payer = $p['payer'] ?? null;
         $c = $cus[$p['customer'] ?? ''] ?? (Js::truthy($payer) ? ['name' => $payer['name'] ?? null, 'email' => $payer['email'] ?? null, 'contactId' => $p['contactId'] ?? null] : null);
-        $origin = self::originOf($p);
+        $origin = TenantChargeFormat::originOf($p);
         $status = $p['status'] ?? null;
         $billingType = $p['billingType'] ?? null;
         $invoice = $inv[$p['id']] ?? null;
@@ -315,14 +226,14 @@ class TenantChargesService
             'customerName' => $c['name'] ?? 'Cliente não identificado',
             'customerEmail' => $c['email'] ?? null,
             'contactId' => $c['contactId'] ?? null,
-            'value' => self::fix2($p['value'] ?? 0),
-            'netValue' => ($p['netValue'] ?? null) === null ? null : self::fix2($p['netValue']),
+            'value' => TenantChargeFormat::fix2($p['value'] ?? 0),
+            'netValue' => ($p['netValue'] ?? null) === null ? null : TenantChargeFormat::fix2($p['netValue']),
             'description' => $p['description'] ?? null,
             'billingType' => $billingType,
             'billingTypeLabel' => Schemas::CHARGE_BILLING_TYPE_LABEL[$billingType] ?? $billingType,
             'status' => $status,
             'statusLabel' => Schemas::CHARGE_STATUS_LABEL[$status] ?? $status,
-            'group' => self::GROUP_OF[$status] ?? null,
+            'group' => TenantChargeFormat::GROUP_OF[$status] ?? null,
             'dueDate' => $p['dueDate'] ?? null,
             'paymentDate' => $p['clientPaymentDate'] ?? $p['paymentDate'] ?? null,
             'dateCreated' => $p['dateCreated'] ?? null,
@@ -331,14 +242,14 @@ class TenantChargesService
             'installment' => $p['installment'] ?? null,
             'installmentNumber' => $p['installmentNumber'] ?? null,
             'postalService' => Js::truthy($p['postalService'] ?? null),
-            'fine' => Js::truthy($fine) ? ['value' => self::num($fine['value'] ?? 0), 'type' => $fine['type'] ?? 'PERCENTAGE'] : null,
-            'interestPct' => Js::truthy($interest) ? self::num($interest['value'] ?? 0) : null,
-            'discount' => Js::truthy($discount) ? ['value' => self::num($discount['value'] ?? 0), 'type' => $discount['type'] ?? 'PERCENTAGE', 'dueDateLimitDays' => $discount['dueDateLimitDays'] ?? 0] : null,
+            'fine' => Js::truthy($fine) ? ['value' => TenantChargeFormat::num($fine['value'] ?? 0), 'type' => $fine['type'] ?? 'PERCENTAGE'] : null,
+            'interestPct' => Js::truthy($interest) ? TenantChargeFormat::num($interest['value'] ?? 0) : null,
+            'discount' => Js::truthy($discount) ? ['value' => TenantChargeFormat::num($discount['value'] ?? 0), 'type' => $discount['type'] ?? 'PERCENTAGE', 'dueDateLimitDays' => $discount['dueDateLimitDays'] ?? 0] : null,
             'origin' => $origin['kind'] ?? null,
-            'source' => self::sourceOf($p),
-            'editable' => self::isEditable($status) && ! $origin,
-            'removable' => self::isEditable($status),
-            'printable' => Js::truthy($p['bankSlipUrl'] ?? null) && ! self::isPaid($status),
+            'source' => TenantChargeFormat::sourceOf($p),
+            'editable' => TenantChargeFormat::isEditable($status) && ! $origin,
+            'removable' => TenantChargeFormat::isEditable($status),
+            'printable' => Js::truthy($p['bankSlipUrl'] ?? null) && ! TenantChargeFormat::isPaid($status),
             'invoice' => Js::truthy($invoice) ? ['id' => $invoice['id'], 'status' => $invoice['status'], 'number' => $invoice['number'] ?? null, 'pdfUrl' => $invoice['pdfUrl'] ?? null] : null,
             'kind' => 'CHARGE',
             'carnet' => null,
@@ -365,8 +276,8 @@ class TenantChargesService
         foreach ($carnets as $id => $parcels) {
             $id = (string) $id;
             usort($parcels, static fn ($a, $b) => strcmp((string) $a['dueDate'], (string) $b['dueDate']));
-            $paid = count(array_filter($parcels, static fn ($r) => self::isPaid($r['status'])));
-            $open = array_values(array_filter($parcels, static fn ($r) => self::isEditable($r['status'])));
+            $paid = count(array_filter($parcels, static fn ($r) => TenantChargeFormat::isPaid($r['status'])));
+            $open = array_values(array_filter($parcels, static fn ($r) => TenantChargeFormat::isEditable($r['status'])));
             $overdue = in_array('OVERDUE', array_column($parcels, 'status'), true);
             $status = $paid === count($parcels) ? 'PAID' : ($overdue ? 'OVERDUE' : 'UP_TO_DATE');
             $first = $parcels[0];
@@ -375,7 +286,7 @@ class TenantChargesService
                 'id' => "carnet:$id",
                 'kind' => 'CARNET',
                 'carnet' => ['id' => $id, 'parcels' => count($parcels), 'paid' => $paid, 'nextDueDate' => $open[0]['dueDate'] ?? null],
-                'value' => self::fix2(array_sum(array_map(static fn ($r) => Js::number($r['value']), $parcels))),
+                'value' => TenantChargeFormat::fix2(array_sum(array_map(static fn ($r) => Js::number($r['value']), $parcels))),
                 'netValue' => null,
                 'description' => $description !== '' ? $description : null,
                 'status' => $status,
@@ -410,7 +321,7 @@ class TenantChargesService
             }
             $c = $gw->carnetDetail(substr($id, 7));
             foreach ($c['parcels'] ?? [] as $p) {
-                if (! Js::truthy($p['deleted'] ?? null) && self::isEditable($p['status'] ?? null)) {
+                if (! Js::truthy($p['deleted'] ?? null) && TenantChargeFormat::isEditable($p['status'] ?? null)) {
                     $out[] = $p['id'];
                 }
             }
@@ -434,7 +345,7 @@ class TenantChargesService
             $customers[$g] = [];
         }
         foreach ($all as $p) {
-            $g = self::GROUP_OF[$p['status'] ?? ''] ?? null;
+            $g = TenantChargeFormat::GROUP_OF[$p['status'] ?? ''] ?? null;
             if ($g === null) {
                 continue;
             }
@@ -446,15 +357,15 @@ class TenantChargesService
         $total = array_sum(array_column($groups, 'value'));
         $out = [];
         foreach (Schemas::CHARGE_GROUPS as $g) {
-            $out[$g] = ['value' => self::fix2($groups[$g]['value']), 'netValue' => self::fix2($groups[$g]['netValue']), 'count' => $groups[$g]['count'], 'customers' => count($customers[$g]), 'share' => $total > 0 ? self::num($groups[$g]['value'] / $total) : 0];
+            $out[$g] = ['value' => TenantChargeFormat::fix2($groups[$g]['value']), 'netValue' => TenantChargeFormat::fix2($groups[$g]['netValue']), 'count' => $groups[$g]['count'], 'customers' => count($customers[$g]), 'share' => $total > 0 ? TenantChargeFormat::num($groups[$g]['value'] / $total) : 0];
         }
 
         return [
             'accountId' => $account->id,
             'provider' => ChargeProviderRegistry::providerOf($account),
             'environment' => $account->chargeEnvironment,
-            'capabilities' => self::publicCapabilities($gw),
-            'total' => self::fix2($total),
+            'capabilities' => TenantChargeFormat::publicCapabilities($gw),
+            'total' => TenantChargeFormat::fix2($total),
             'groups' => $out,
         ];
     }
@@ -468,7 +379,7 @@ class TenantChargesService
         $all = $this->payments($account, $gw, $q);
         $cus = $this->customers($account, $gw, array_values(array_unique(array_map(static fn ($p) => $p['customer'] ?? '', $all))));
         $inv = $this->invoices($account, $gw, Js::truthy($q['fresh'] ?? null));
-        $term = Js::truthy($q['q'] ?? null) ? self::norm($q['q']) : null;
+        $term = Js::truthy($q['q'] ?? null) ? TenantChargeFormat::norm($q['q']) : null;
         $views = array_map(fn ($p) => $this->view($p, $cus, $inv), $all);
         $grouped = $gw->provider === 'EFI' ? $this->groupCarnets($views) : $views;
         // Linhas existentes no período (na Efí, o carnê conta como uma).
@@ -486,7 +397,7 @@ class TenantChargesService
                 return true;
             }
             foreach ([$r['customerName'], $r['customerEmail'], $r['description']] as $v) {
-                if (Js::truthy($v) && str_contains(self::norm((string) $v), $term)) {
+                if (Js::truthy($v) && str_contains(TenantChargeFormat::norm((string) $v), $term)) {
                     return true;
                 }
             }
@@ -495,9 +406,9 @@ class TenantChargesService
         }));
         $dir = ($q['dir'] ?? 'desc') === 'asc' ? 1 : -1;
         $key = match ($q['sort'] ?? 'dueDate') {
-            'name' => static fn ($r) => self::norm((string) $r['customerName']),
+            'name' => static fn ($r) => TenantChargeFormat::norm((string) $r['customerName']),
             'value' => static fn ($r) => Js::number($r['value']),
-            'description' => static fn ($r) => self::norm((string) ($r['description'] ?? '')),
+            'description' => static fn ($r) => TenantChargeFormat::norm((string) ($r['description'] ?? '')),
             'billingType' => static fn ($r) => (string) $r['billingTypeLabel'],
             'created' => static fn ($r) => (string) ($r['dateCreated'] ?? ''),
             default => static fn ($r) => (string) $r['dueDate'],
@@ -523,7 +434,7 @@ class TenantChargesService
         return [
             'items' => array_slice($rows, $start, $q['pageSize']),
             'total' => count($rows),
-            'totalValue' => self::fix2(array_sum(array_map(static fn ($r) => Js::number($r['value']), $rows))),
+            'totalValue' => TenantChargeFormat::fix2(array_sum(array_map(static fn ($r) => Js::number($r['value']), $rows))),
             'existing' => $existing,
             'page' => $q['page'],
             'pageSize' => $q['pageSize'],
@@ -570,7 +481,7 @@ class TenantChargesService
     private function requireSupported(object $gw, array $input): void
     {
         $c = $gw->capabilities;
-        $label = self::label($gw);
+        $label = TenantChargeFormat::label($gw);
         if (! in_array($input['billingType'], $c['billingTypes'], true)) {
             throw Errors::field('billingType', "Forma de pagamento não disponível nas cobranças do $label.");
         }
@@ -597,7 +508,7 @@ class TenantChargesService
     {
         $allowed = $gw->capabilities['editableFields'];
         $changed = [
-            'value' => self::cents(Js::number($input['value'])) !== self::cents(Js::number($p['value'] ?? 0)),
+            'value' => TenantChargeFormat::cents(Js::number($input['value'])) !== TenantChargeFormat::cents(Js::number($p['value'] ?? 0)),
             'billingType' => $input['billingType'] !== ($p['billingType'] ?? null),
             'description' => ($input['description'] ?? '') !== ($p['description'] ?? ''),
             'postalService' => Js::truthy($input['postalService']) !== Js::truthy($p['postalService'] ?? null),
@@ -609,14 +520,14 @@ class TenantChargesService
             }
         }
         if ($blocked !== []) {
-            throw new AppError(422, 'CHARGE_UNSUPPORTED', 'No '.self::label($gw).', só é possível alterar o vencimento de uma cobrança emitida.', ['fields' => $blocked]);
+            throw new AppError(422, 'CHARGE_UNSUPPORTED', 'No '.TenantChargeFormat::label($gw).', só é possível alterar o vencimento de uma cobrança emitida.', ['fields' => $blocked]);
         }
     }
 
     private function requireInvoices(object $gw): void
     {
         if (! Js::truthy($gw->capabilities['invoices'] ?? null)) {
-            throw new AppError(422, 'CHARGE_UNSUPPORTED', 'A nota fiscal (NFS-e) não está disponível nas cobranças do '.self::label($gw).'.');
+            throw new AppError(422, 'CHARGE_UNSUPPORTED', 'A nota fiscal (NFS-e) não está disponível nas cobranças do '.TenantChargeFormat::label($gw).'.');
         }
     }
 
@@ -627,7 +538,7 @@ class TenantChargesService
         if (! $account->isActive) {
             throw Errors::field('accountId', 'Conta inativa');
         }
-        if (strcmp($input['dueDate'], self::todaySP()) < 0) {
+        if (strcmp($input['dueDate'], TenantChargeFormat::todaySP()) < 0) {
             throw Errors::field('dueDate', 'A data de vencimento deve ser hoje ou futura.');
         }
         $contact = Contact::query()->where('id', $input['contactId'])->whereNull('deletedAt')->first();
@@ -672,13 +583,13 @@ class TenantChargesService
     {
         [$account, $gw] = $this->credentialed($input['accountId']);
         $p = $this->payment($gw, $id);
-        if (self::originOf($p)) {
+        if (TenantChargeFormat::originOf($p)) {
             throw Errors::rule('CHARGE_LINKED', 'Esta cobrança foi gerada por um lançamento ou fatura do Orvya. Altere-a pelo registro de origem.');
         }
-        if (! self::isEditable($p['status'] ?? null)) {
+        if (! TenantChargeFormat::isEditable($p['status'] ?? null)) {
             throw Errors::conflict('CHARGE_NOT_EDITABLE', 'Somente cobranças aguardando pagamento ou vencidas podem ser alteradas.');
         }
-        if (strcmp($input['dueDate'], self::todaySP()) < 0 && $input['dueDate'] !== ($p['dueDate'] ?? null)) {
+        if (strcmp($input['dueDate'], TenantChargeFormat::todaySP()) < 0 && $input['dueDate'] !== ($p['dueDate'] ?? null)) {
             throw Errors::field('dueDate', 'A data de vencimento deve ser hoje ou futura.');
         }
         $this->requireEditable($gw, $p, $input);
@@ -707,13 +618,13 @@ class TenantChargesService
     private function removeOne(FinancialAccount $account, object $gw, string $id): void
     {
         $p = $this->payment($gw, $id);
-        if (self::isPaid($p['status'] ?? null)) {
+        if (TenantChargeFormat::isPaid($p['status'] ?? null)) {
             throw Errors::conflict('CHARGE_ALREADY_PAID', 'A cobrança já foi paga e não pode ser removida.');
         }
-        if (! self::isEditable($p['status'] ?? null)) {
+        if (! TenantChargeFormat::isEditable($p['status'] ?? null)) {
             throw Errors::conflict('CHARGE_NOT_REMOVABLE', 'Somente cobranças aguardando pagamento ou vencidas podem ser removidas.');
         }
-        $origin = self::originOf($p);
+        $origin = TenantChargeFormat::originOf($p);
         // Cobrança de lançamento/fatura: o cancelamento também atualiza o registro de origem.
         if ($origin) {
             try {
@@ -783,7 +694,7 @@ class TenantChargesService
         }
         $current = null;
         foreach ($list as $i) {
-            if (self::liveInvoice($i)) {
+            if (TenantChargeFormat::liveInvoice($i)) {
                 $current = $i;
                 break;
             }
@@ -793,8 +704,8 @@ class TenantChargesService
 
         return [
             'invoice' => $current ? ['id' => $current['id'], 'status' => $current['status'], 'statusDescription' => $current['statusDescription'] ?? null, 'number' => $current['number'] ?? null, 'pdfUrl' => $current['pdfUrl'] ?? null, 'xmlUrl' => $current['xmlUrl'] ?? null, 'effectiveDate' => $current['effectiveDate'] ?? null, 'value' => $current['value'] ?? null] : null,
-            'canIssue' => ! $current || ! self::liveInvoice($current),
-            'defaults' => ['serviceDescription' => $p['description'] ?? '', 'value' => self::fix2($p['value'] ?? 0), 'effectiveDate' => self::todaySP(), 'customerName' => $cus[$p['customer'] ?? '']['name'] ?? $p['payer']['name'] ?? null],
+            'canIssue' => ! $current || ! TenantChargeFormat::liveInvoice($current),
+            'defaults' => ['serviceDescription' => $p['description'] ?? '', 'value' => TenantChargeFormat::fix2($p['value'] ?? 0), 'effectiveDate' => TenantChargeFormat::todaySP(), 'customerName' => $cus[$p['customer'] ?? '']['name'] ?? $p['payer']['name'] ?? null],
         ];
     }
 
@@ -813,11 +724,11 @@ class TenantChargesService
             $existing = [];
         }
         foreach ($existing as $i) {
-            if (self::liveInvoice($i)) {
+            if (TenantChargeFormat::liveInvoice($i)) {
                 throw Errors::conflict('INVOICE_ALREADY_EXISTS', 'Já existe uma nota fiscal para esta cobrança.');
             }
         }
-        if (strcmp($input['effectiveDate'], self::todaySP()) < 0) {
+        if (strcmp($input['effectiveDate'], TenantChargeFormat::todaySP()) < 0) {
             throw Errors::field('effectiveDate', 'A data de emissão deve ser hoje ou futura.');
         }
         if (Js::number($input['deductions']) >= Js::number($input['value'])) {
@@ -880,7 +791,7 @@ class TenantChargesService
     {
         [$account, $gw] = $this->credentialed($accountId);
         if (! $this->mirror->supports($account) || ! ChargeGatewayUtils::hasMirror($gw)) {
-            throw new AppError(422, 'CHARGE_UNSUPPORTED', 'A sincronização não está disponível nas cobranças do '.self::label($gw).'.');
+            throw new AppError(422, 'CHARGE_UNSUPPORTED', 'A sincronização não está disponível nas cobranças do '.TenantChargeFormat::label($gw).'.');
         }
         $r = $this->mirror->sync($account, ProviderChargeMirrorService::FULL_SYNC_DAYS);
         $this->audit->log(['action' => 'financial.charge.sync', 'entity' => 'FinancialAccount', 'entityId' => $account->id, 'after' => ['listed' => $r['listed'] ?? null, 'written' => $r['written'] ?? null]]);
@@ -901,7 +812,7 @@ class TenantChargesService
         if (Js::truthy($p['externalReference'] ?? null)) {
             throw Errors::conflict('CHARGE_ALREADY_LINKED', 'Esta cobrança já pertence a um registro do Orvya.');
         }
-        if (! self::isEditable($p['status'] ?? null) && ! self::isPaid($p['status'] ?? null)) {
+        if (! TenantChargeFormat::isEditable($p['status'] ?? null) && ! TenantChargeFormat::isPaid($p['status'] ?? null)) {
             throw Errors::conflict('CHARGE_NOT_EDITABLE', 'Somente cobranças em aberto, vencidas ou pagas podem ser vinculadas.');
         }
         $charge = $this->tenantAsaas->adoptCharge($input['entryId'], $account, $gw, $p);
@@ -939,7 +850,7 @@ class TenantChargesService
         $p = $this->payment($gw, $id);
         $customerId = Js::truthy($p['customer'] ?? null) ? (string) $p['customer'] : null;
         if ($customerId === null) {
-            throw Errors::rule('CHARGE_WITHOUT_CUSTOMER', 'A cobrança não tem cliente no '.self::label($gw).'.');
+            throw Errors::rule('CHARGE_WITHOUT_CUSTOMER', 'A cobrança não tem cliente no '.TenantChargeFormat::label($gw).'.');
         }
         try {
             $customer = (array) ($gw->getCustomer($customerId) ?? []);
@@ -1045,7 +956,7 @@ class TenantChargesService
         } else {
             $own = ProviderCustomerLink::query()->where('accountId', $account->id)->where('provider', $provider)->where('contactId', $contact->id)->first();
             if ($own && $own->externalCustomerId !== $t['customerId']) {
-                $label = self::label($gw);
+                $label = TenantChargeFormat::label($gw);
                 throw Errors::conflict('CHARGE_CONTACT_HAS_CUSTOMER', "Este contato já corresponde a outro cliente desta conta no {$label}. Cada contato fica com um único cliente por conta: unifique os clientes no {$label} ou escolha outro contato.");
             }
             $this->rememberCustomer($account, $provider, (string) $t['customerId'], $contact->id);
@@ -1106,7 +1017,7 @@ class TenantChargesService
     private function withDetails(object $gw): object
     {
         if (! ChargeGatewayUtils::hasDetails($gw)) {
-            throw new AppError(422, 'CHARGE_UNSUPPORTED', 'O detalhamento não está disponível nas cobranças do '.self::label($gw).'.');
+            throw new AppError(422, 'CHARGE_UNSUPPORTED', 'O detalhamento não está disponível nas cobranças do '.TenantChargeFormat::label($gw).'.');
         }
 
         return $gw;
@@ -1149,13 +1060,13 @@ class TenantChargesService
         $cus = $this->customers($account, $gw, array_values(array_unique(array_map(static fn ($p) => $p['customer'] ?? '', $source))));
         $parcels = array_map(fn ($p) => array_merge($this->view($p, $cus, []), ['links' => $p['links'] ?? null]), $source);
         $live = array_values(array_filter($parcels, static fn ($p) => ! ($deleted[(string) $p['id']] ?? false)));
-        $open = array_values(array_filter($live, static fn ($p) => self::isEditable($p['status'])));
+        $open = array_values(array_filter($live, static fn ($p) => TenantChargeFormat::isEditable($p['status'])));
         usort($open, static fn ($a, $b) => strcmp((string) $a['dueDate'], (string) $b['dueDate']));
-        $paid = count(array_filter($live, static fn ($p) => self::isPaid($p['status'])));
+        $paid = count(array_filter($live, static fn ($p) => TenantChargeFormat::isPaid($p['status'])));
         $status = ($c['status'] ?? null) === 'canceled' || $live === [] ? 'CANCELED' : ($paid === count($live) ? 'PAID' : (in_array('OVERDUE', array_column($live, 'status'), true) ? 'OVERDUE' : 'UP_TO_DATE'));
 
         return [
-            'provider' => $gw->provider, 'id' => $c['id'], 'status' => $status, 'statusLabel' => Schemas::CARNET_STATUS_LABEL[$status], 'value' => self::fix2($c['value'] ?? 0), 'createdAt' => $c['createdAt'] ?? null,
+            'provider' => $gw->provider, 'id' => $c['id'], 'status' => $status, 'statusLabel' => Schemas::CARNET_STATUS_LABEL[$status], 'value' => TenantChargeFormat::fix2($c['value'] ?? 0), 'createdAt' => $c['createdAt'] ?? null,
             'parcelsCount' => count($parcels), 'paid' => $paid, 'nextDueDate' => $open[0]['dueDate'] ?? null, 'customer' => $c['customer'] ?? null, 'history' => $c['history'] ?? null, 'items' => $c['items'] ?? null, 'links' => $c['links'] ?? null,
             'parcels' => array_map(static fn ($p) => array_merge($p, ['canceled' => $deleted[(string) $p['id']] ?? false]), $parcels),
         ];
@@ -1170,7 +1081,7 @@ class TenantChargesService
     {
         [$account, $gw] = $this->credentialed($accountId);
         $p = $this->payment($gw, $id);
-        if (! self::isEditable($p['status'] ?? null)) {
+        if (! TenantChargeFormat::isEditable($p['status'] ?? null)) {
             throw Errors::conflict('CHARGE_NOT_EDITABLE', 'Somente cobranças aguardando pagamento ou vencidas podem ser marcadas como pagas.');
         }
         $this->withDetails($gw)->settle($id);
@@ -1193,10 +1104,10 @@ class TenantChargesService
     {
         [$account, $gw] = $this->credentialed($input['accountId']);
         $p = $this->payment($gw, $id);
-        if (! self::isEditable($p['status'] ?? null)) {
+        if (! TenantChargeFormat::isEditable($p['status'] ?? null)) {
             throw Errors::conflict('CHARGE_NOT_EDITABLE', 'Somente cobranças aguardando pagamento ou vencidas podem ter o vencimento alterado.');
         }
-        if (strcmp($input['dueDate'], self::todaySP()) <= 0) {
+        if (strcmp($input['dueDate'], TenantChargeFormat::todaySP()) <= 0) {
             throw Errors::field('dueDate', 'O novo vencimento deve ser posterior a hoje.');
         }
         $gw->updatePayment($id, ['dueDate' => $input['dueDate']]);
@@ -1214,7 +1125,7 @@ class TenantChargesService
         }
         $hasOpen = false;
         foreach ($c['parcels'] ?? [] as $p) {
-            if (! Js::truthy($p['deleted'] ?? null) && self::isEditable($p['status'] ?? null)) {
+            if (! Js::truthy($p['deleted'] ?? null) && TenantChargeFormat::isEditable($p['status'] ?? null)) {
                 $hasOpen = true;
                 break;
             }
