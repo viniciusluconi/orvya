@@ -1,11 +1,18 @@
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import { useSearchParams } from 'react-router-dom';
-import { Card, EmptyState, Icon, IconButton, Pagination, SecondarySidebar, Segmented, Table, COLUMN_WIDTH, type TabItem } from '@orvya/ui';
 import {
-  formatBRL,
-  HONORARY_STATUS_LABEL,
-  EXPENSE_STATUS_LABEL,
-} from '@orvya/shared';
+  Card,
+  EmptyState,
+  Icon,
+  IconButton,
+  Pagination,
+  SecondarySidebar,
+  Segmented,
+  Table,
+  COLUMN_WIDTH,
+  type TabItem,
+} from '@orvya/ui';
+import { formatBRL, HONORARY_STATUS_LABEL, EXPENSE_STATUS_LABEL } from '@orvya/shared';
 import { useQuickAdd, type QuickAddKind } from '@/app/quickAdd';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api } from '@/lib/api';
@@ -61,7 +68,11 @@ function FinancialRecords({
       title="Lançamentos do escritório"
       action={
         canAdd && (
-          <SectionAction icon="plus" label={kind === 'honoraries' ? 'Adicionar honorário' : 'Adicionar despesa'} onClick={() => onAdd(config.add)} />
+          <SectionAction
+            icon="plus"
+            label={kind === 'honoraries' ? 'Adicionar honorário' : 'Adicionar despesa'}
+            onClick={() => onAdd(config.add)}
+          />
         )
       }
     >
@@ -93,15 +104,21 @@ function FinancialRecords({
           ) : undefined
         }
         columns={[
-          { key: 'description', header: 'Descrição', render: (r) => <span className="font-medium">{r.description}</span> },
+          {
+            key: 'description',
+            header: 'Descrição',
+            render: (r) => <span className="font-medium">{r.description}</span>,
+          },
           {
             key: 'status',
-            header: 'Situação', width: COLUMN_WIDTH.status,
+            header: 'Situação',
+            width: COLUMN_WIDTH.status,
             render: (r) => (config.statuses as Record<string, string>)[r.status] ?? r.status,
           },
           {
             key: 'value',
-            header: 'Valor', width: COLUMN_WIDTH.money,
+            header: 'Valor',
+            width: COLUMN_WIDTH.money,
             align: 'right',
             render: (r) => ((r.value ?? r.amount) == null ? '—' : formatBRL(r.value ?? r.amount)),
           },
@@ -148,25 +165,45 @@ export function MatterFinancialTab({
   const canEdit = m.permissions.canEdit && !perms.readOnly;
   // Um bloco por vez, escolhido na coluna do sidebar secundário (27/11/2026); a seção fica na URL.
   const sections: TabItem<FinancialSection>[] = [
-    { key: 'registered', label: 'Valores cadastrais', icon: <Icon name="file-alt" />, hidden: m.type !== 'LAWSUIT' },
+    {
+      key: 'registered',
+      label: 'Valores cadastrais',
+      icon: <Icon name="file-alt" />,
+      hidden: m.type !== 'LAWSUIT',
+    },
     { key: 'values', label: 'Valores do processo', icon: <Icon name="chart-line" /> },
-    { key: 'records', label: 'Lançamentos do escritório', icon: <Icon name="receipt" />, hidden: !perms.can('honoraries.access') },
+    {
+      key: 'records',
+      label: 'Lançamentos do escritório',
+      icon: <Icon name="receipt" />,
+      hidden: !perms.can('honoraries.access'),
+    },
   ];
   const visible = sections.filter((s) => !s.hidden);
   const raw = params.get('financialSection');
   const section = visible.find((s) => s.key === raw)?.key ?? visible[0].key;
   const setSection = (value: FinancialSection) =>
-    setParams((previous) => {
-      const next = new URLSearchParams(previous);
-      next.set('financialSection', value);
-      return next;
-    }, { replace: true });
+    setParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        next.set('financialSection', value);
+        return next;
+      },
+      { replace: true },
+    );
   return (
-    <SecondarySidebar<FinancialSection> value={section} onChange={setSection} items={sections} ariaLabel="Seções do financeiro do processo">
+    <SecondarySidebar<FinancialSection>
+      value={section}
+      onChange={setSection}
+      items={sections}
+      ariaLabel="Seções do financeiro do processo"
+    >
       {section === 'registered' && (
         <Card
           title="Valores cadastrais"
-          action={canEdit && <SectionAction label="Editar valores cadastrais" onClick={() => onEdit('values')} />}
+          action={
+            canEdit && <SectionAction label="Editar valores cadastrais" onClick={() => onEdit('values')} />
+          }
         >
           <dl className={fieldGrid}>
             <MatterField label="Valor da causa">

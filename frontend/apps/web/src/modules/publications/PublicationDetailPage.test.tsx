@@ -13,7 +13,15 @@ vi.mock('@/lib/auth', async (original) => ({
 }));
 // O formulário de atividades tem os próprios testes; aqui importa o que a página entrega a ele e o que faz ao salvar.
 vi.mock('./AssignModal', () => ({
-  AssignModal: ({ title, publication, onDone }: { title: string; publication: PublicationDetail; onDone: () => void }) => (
+  AssignModal: ({
+    title,
+    publication,
+    onDone,
+  }: {
+    title: string;
+    publication: PublicationDetail;
+    onDone: () => void;
+  }) => (
     <div role="dialog" aria-label={title}>
       <p>Formulário de {publication.id}</p>
       <button onClick={onDone}>Salvar e concluir</button>
@@ -21,23 +29,74 @@ vi.mock('./AssignModal', () => ({
   ),
 }));
 
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
-
-const MATTER = { id: 'm1', recordNumber: '12', label: 'Maria Souza x Banco Fictício', sublabel: '1000123-45.2026.8.26.0100' };
-const publication = (extra: Partial<PublicationDetail> = {}): PublicationDetail => ({
-  id: 'p1', searchId: 's1', source: 'DJEN', publishedAt: '2026-11-20T03:00:00.000Z', journal: 'DJE-SP',
-  content: 'Intimação: manifeste-se a parte autora no prazo de 15 (quinze) dias úteis. Audiência designada para 10/12/2026 às 14h30.',
-  cnjNumber: '10001234520268260100', cnjFormatted: '1000123-45.2026.8.26.0100', status: 'RECEIVED', matterId: null, matter: null,
-  matterSuggestion: MATTER, treatedByName: null, treatedAt: null, activitiesCount: 0, createdAt: '2026-11-20T10:00:00.000Z',
-  search: { id: 's1', name: 'Ana Ribeiro Prado', oabNumber: '123456', oabUf: 'SP' }, activities: [], ...extra,
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
 });
-const DEADLINE = { type: 'DEADLINE' as const, title: 'Prazo para manifestação', dueDate: '2026-12-11', reason: 'Publicação menciona "prazo de 15 dias", contados em dias úteis.' };
 
-function setup({ detail = publication(), neighbors = { previousId: null, nextId: 'p2', position: 1, total: 3 }, suggestions = [DEADLINE], url = '/app/publications/p1?status=RECEIVED', state }: { detail?: PublicationDetail | Error; neighbors?: PublicationNeighbors; suggestions?: typeof DEADLINE[]; url?: string; state?: unknown } = {}) {
+const MATTER = {
+  id: 'm1',
+  recordNumber: '12',
+  label: 'Maria Souza x Banco Fictício',
+  sublabel: '1000123-45.2026.8.26.0100',
+};
+const publication = (extra: Partial<PublicationDetail> = {}): PublicationDetail => ({
+  id: 'p1',
+  searchId: 's1',
+  source: 'DJEN',
+  publishedAt: '2026-11-20T03:00:00.000Z',
+  journal: 'DJE-SP',
+  content:
+    'Intimação: manifeste-se a parte autora no prazo de 15 (quinze) dias úteis. Audiência designada para 10/12/2026 às 14h30.',
+  cnjNumber: '10001234520268260100',
+  cnjFormatted: '1000123-45.2026.8.26.0100',
+  status: 'RECEIVED',
+  matterId: null,
+  matter: null,
+  matterSuggestion: MATTER,
+  treatedByName: null,
+  treatedAt: null,
+  activitiesCount: 0,
+  createdAt: '2026-11-20T10:00:00.000Z',
+  search: { id: 's1', name: 'Ana Ribeiro Prado', oabNumber: '123456', oabUf: 'SP' },
+  activities: [],
+  ...extra,
+});
+const DEADLINE = {
+  type: 'DEADLINE' as const,
+  title: 'Prazo para manifestação',
+  dueDate: '2026-12-11',
+  reason: 'Publicação menciona "prazo de 15 dias", contados em dias úteis.',
+};
+
+function setup({
+  detail = publication(),
+  neighbors = { previousId: null, nextId: 'p2', position: 1, total: 3 },
+  suggestions = [DEADLINE],
+  url = '/app/publications/p1?status=RECEIVED',
+  state,
+}: {
+  detail?: PublicationDetail | Error;
+  neighbors?: PublicationNeighbors;
+  suggestions?: (typeof DEADLINE)[];
+  url?: string;
+  state?: unknown;
+} = {}) {
   const get = vi.spyOn(api, 'get').mockImplementation((async (path: string) => {
-    if (path === '/publications/p1') { if (detail instanceof Error) throw detail; return detail; }
-    if (path === '/publications/p2') return publication({ id: 'p2', content: 'Segunda publicação.', matterSuggestion: null, cnjNumber: null, cnjFormatted: null });
-    if (path.endsWith('/neighbors')) return path.includes('p2') ? { previousId: 'p1', nextId: null, position: 2, total: 3 } : neighbors;
+    if (path === '/publications/p1') {
+      if (detail instanceof Error) throw detail;
+      return detail;
+    }
+    if (path === '/publications/p2')
+      return publication({
+        id: 'p2',
+        content: 'Segunda publicação.',
+        matterSuggestion: null,
+        cnjNumber: null,
+        cnjFormatted: null,
+      });
+    if (path.endsWith('/neighbors'))
+      return path.includes('p2') ? { previousId: 'p1', nextId: null, position: 2, total: 3 } : neighbors;
     if (path.endsWith('/suggestions')) return { suggestions };
     throw new Error(`GET inesperado: ${path}`);
   }) as typeof api.get);
@@ -48,9 +107,19 @@ function setup({ detail = publication(), neighbors = { previousId: null, nextId:
       { path: '/app/publications/:id', element: <PublicationDetailPage /> },
       { path: '/app/publications', element: <h1>Lista de publicações</h1> },
     ],
-    { initialEntries: [{ pathname: url.split('?')[0], search: url.includes('?') ? `?${url.split('?')[1]}` : '', state }] },
+    {
+      initialEntries: [
+        { pathname: url.split('?')[0], search: url.includes('?') ? `?${url.split('?')[1]}` : '', state },
+      ],
+    },
   );
-  render(<QueryClientProvider client={client}><FeedbackProvider><RouterProvider router={router} /></FeedbackProvider></QueryClientProvider>);
+  render(
+    <QueryClientProvider client={client}>
+      <FeedbackProvider>
+        <RouterProvider router={router} />
+      </FeedbackProvider>
+    </QueryClientProvider>,
+  );
   return { get, post, router };
 }
 
@@ -59,11 +128,19 @@ it('mostra o texto completo com prazos e datas em destaque e a pesquisa, e vincu
   expect(await screen.findByRole('heading', { level: 1, name: 'Publicação de 20/11/2026' })).toBeTruthy();
   // Recebida é a situação de chegada: sem selo, como na lista.
   expect(screen.queryByText('Recebida')).toBeNull();
-  expect(document.querySelector('[data-mark="deadline"]')?.textContent).toBe('prazo de 15 (quinze) dias úteis');
+  expect(document.querySelector('[data-mark="deadline"]')?.textContent).toBe(
+    'prazo de 15 (quinze) dias úteis',
+  );
   expect(document.querySelector('[data-mark="date"]')?.textContent).toBe('10/12/2026 às 14h30');
   expect(screen.getByText('Ana Ribeiro Prado · OAB/SP 123456')).toBeTruthy();
   // A próxima da lista (para o aviso depois do tratamento) segue a aba de onde a página foi aberta.
-  await waitFor(() => expect(get).toHaveBeenCalledWith('/publications/p1/neighbors', { status: 'RECEIVED', q: '', period: 'all' }, expect.anything()));
+  await waitFor(() =>
+    expect(get).toHaveBeenCalledWith(
+      '/publications/p1/neighbors',
+      { status: 'RECEIVED', q: '', period: 'all' },
+      expect.anything(),
+    ),
+  );
   // Sugestão de prazo das regras, com a revisão no formulário de sempre.
   expect(await screen.findByText('Prazo para manifestação')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Revisar e criar a atividade' })).toBeTruthy();
@@ -71,16 +148,24 @@ it('mostra o texto completo com prazos e datas em destaque e a pesquisa, e vincu
   // Os destaques podem ser desligados sem mudar o texto.
   fireEvent.click(screen.getByRole('switch', { name: 'Destacar prazos e datas' }));
   expect(document.querySelector('[data-mark]')).toBeNull();
-  expect(document.querySelector('[data-slot="publication-text"]')?.textContent).toContain('no prazo de 15 (quinze) dias úteis.');
+  expect(document.querySelector('[data-slot="publication-text"]')?.textContent).toContain(
+    'no prazo de 15 (quinze) dias úteis.',
+  );
 
   post.mockResolvedValueOnce(publication({ matterId: 'm1', matter: MATTER, matterSuggestion: null }));
   fireEvent.click(screen.getByRole('button', { name: 'Vincular a este processo' }));
   await waitFor(() => expect(post).toHaveBeenCalledWith('/publications/p1/link', { matterId: 'm1' }));
-  expect(await screen.findByText('Ao concluir, a publicação entra nos andamentos deste processo.')).toBeTruthy();
+  expect(
+    await screen.findByText('Ao concluir, a publicação entra nos andamentos deste processo.'),
+  ).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Trocar' })).toBeTruthy();
   // Vincular não conclui: os botões de tratamento continuam, e o título mostra o processo vinculado.
   expect(screen.getByRole('button', { name: 'Concluir' })).toBeTruthy();
-  expect(screen.getAllByRole('link', { name: 'Ficha 12 - 1000123-45.2026.8.26.0100 - Maria Souza x Banco Fictício' }).length).toBeGreaterThan(0);
+  expect(
+    screen.getAllByRole('link', {
+      name: 'Ficha 12 - 1000123-45.2026.8.26.0100 - Maria Souza x Banco Fictício',
+    }).length,
+  ).toBeGreaterThan(0);
 });
 
 it('ao concluir com prazo indicado e nenhuma atividade, pede confirmação; depois oferece a próxima da lista', async () => {
@@ -96,14 +181,23 @@ it('ao concluir com prazo indicado e nenhuma atividade, pede confirmação; depo
 
   post.mockResolvedValue({});
   fireEvent.click(screen.getByRole('button', { name: 'Concluir' }));
-  fireEvent.click(within(await screen.findByRole('dialog', { name: 'Concluir sem criar atividades?' })).getByRole('button', { name: 'Concluir sem atividades' }));
+  fireEvent.click(
+    within(await screen.findByRole('dialog', { name: 'Concluir sem criar atividades?' })).getByRole(
+      'button',
+      { name: 'Concluir sem atividades' },
+    ),
+  );
   await waitFor(() => expect(post).toHaveBeenCalledWith('/publications/p1/complete'));
   expect(await screen.findByText('Publicação concluída.')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Ir para a próxima' }));
   await waitFor(() => expect(router.state.location.pathname).toBe('/app/publications/p2'));
   expect(router.state.location.search).toBe('?status=RECEIVED');
   expect(await screen.findByText('Segunda publicação.')).toBeTruthy();
-  expect(get).toHaveBeenCalledWith('/publications/p2/neighbors', { status: 'RECEIVED', q: '', period: 'all' }, expect.anything());
+  expect(get).toHaveBeenCalledWith(
+    '/publications/p2/neighbors',
+    { status: 'RECEIVED', q: '', period: 'all' },
+    expect.anything(),
+  );
 });
 
 it('revisar e criar atividades abre o formulário de sempre e, ao salvar, mostra a publicação como concluída', async () => {
@@ -120,10 +214,17 @@ it('revisar e criar atividades abre o formulário de sempre e, ao salvar, mostra
 
 it('excluir do aplicativo ("não é do escritório") abre a próxima da lista', async () => {
   const { post, get, router } = setup();
-  await waitFor(() => expect(get).toHaveBeenCalledWith('/publications/p1/neighbors', expect.anything(), expect.anything()));
+  await waitFor(() =>
+    expect(get).toHaveBeenCalledWith('/publications/p1/neighbors', expect.anything(), expect.anything()),
+  );
   post.mockResolvedValue({ id: 'p1', excluded: true });
   fireEvent.click(await screen.findByRole('button', { name: 'Não é do escritório' }));
-  fireEvent.click(within(await screen.findByRole('dialog', { name: 'Esta publicação não é do escritório?' })).getByRole('button', { name: 'Excluir do aplicativo' }));
+  fireEvent.click(
+    within(await screen.findByRole('dialog', { name: 'Esta publicação não é do escritório?' })).getByRole(
+      'button',
+      { name: 'Excluir do aplicativo' },
+    ),
+  );
   await waitFor(() => expect(post).toHaveBeenCalledWith('/publications/p1/exclude'));
   await waitFor(() => expect(router.state.location.pathname).toBe('/app/publications/p2'));
 });
@@ -131,8 +232,25 @@ it('excluir do aplicativo ("não é do escritório") abre a próxima da lista', 
 it('concluída: mostra quem tratou, as atividades criadas e o processo, sem ações de tratamento', async () => {
   setup({
     detail: publication({
-      status: 'ASSIGNED', matterId: 'm1', matter: MATTER, matterSuggestion: null, treatedByName: 'Ana Ribeiro', treatedAt: '2026-11-21T13:00:00.000Z', activitiesCount: 2,
-      activities: [{ id: 'a1', type: 'DEADLINE', title: 'Prazo para manifestação', status: 'OPEN', dueDate: '2026-12-11', startAt: null, allDay: false, responsibleName: 'Ana Ribeiro' }],
+      status: 'ASSIGNED',
+      matterId: 'm1',
+      matter: MATTER,
+      matterSuggestion: null,
+      treatedByName: 'Ana Ribeiro',
+      treatedAt: '2026-11-21T13:00:00.000Z',
+      activitiesCount: 2,
+      activities: [
+        {
+          id: 'a1',
+          type: 'DEADLINE',
+          title: 'Prazo para manifestação',
+          status: 'OPEN',
+          dueDate: '2026-12-11',
+          startAt: null,
+          allDay: false,
+          responsibleName: 'Ana Ribeiro',
+        },
+      ],
     }),
     url: '/app/publications/p1',
   });
@@ -143,14 +261,19 @@ it('concluída: mostra quem tratou, as atividades criadas e o processo, sem aç�
   expect(screen.getByText('A publicação está nos andamentos do processo.', { exact: false })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Concluir' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Trocar' })).toBeNull();
-  expect(screen.getByRole('link', { name: 'Ver no processo' }).getAttribute('href')).toBe('/app/matters/m1?tab=events');
+  expect(screen.getByRole('link', { name: 'Ver no processo' }).getAttribute('href')).toBe(
+    '/app/matters/m1?tab=events',
+  );
 });
 
 it('sem processo com o número: busca o processo ou leva ao cadastro já com o número, voltando para a publicação', async () => {
   setup({ detail: publication({ matterSuggestion: null }) });
   expect(await screen.findByText('Vincule a publicação ao processo dela', { exact: false })).toBeTruthy();
   expect((screen.getByRole('button', { name: 'Vincular' }) as HTMLButtonElement).disabled).toBe(true);
-  const register = new URL(screen.getByRole('link', { name: 'Cadastrar processo' }).getAttribute('href')!, 'http://x');
+  const register = new URL(
+    screen.getByRole('link', { name: 'Cadastrar processo' }).getAttribute('href')!,
+    'http://x',
+  );
   expect(register.pathname).toBe('/app/matters/new');
   expect(register.searchParams.get('cnj')).toBe('10001234520268260100');
   expect(register.searchParams.get('returnTo')).toBe('/app/publications/p1?status=RECEIVED');

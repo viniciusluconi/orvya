@@ -619,6 +619,45 @@ ALTER TABLE "CaptainChatMessage" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "CaptainChatMessage" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "CaptainChatMessage";
 CREATE POLICY tenant_isolation ON "CaptainChatMessage" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+-- Base de conhecimento do Captain: assistentes, documentos, FAQs (com o embedding) e cenários, por escritório.
+ALTER TABLE "CaptainAssistant" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "CaptainAssistant" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "CaptainAssistant";
+CREATE POLICY tenant_isolation ON "CaptainAssistant" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+ALTER TABLE "CaptainDocument" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "CaptainDocument" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "CaptainDocument";
+CREATE POLICY tenant_isolation ON "CaptainDocument" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+ALTER TABLE "CaptainResponse" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "CaptainResponse" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "CaptainResponse";
+CREATE POLICY tenant_isolation ON "CaptainResponse" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+ALTER TABLE "CaptainScenario" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "CaptainScenario" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "CaptainScenario";
+CREATE POLICY tenant_isolation ON "CaptainScenario" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+-- Ferramentas do Captain e execuções retomáveis: ferramentas próprias, servidores MCP e as chamadas que esperam
+-- confirmação, por escritório.
+ALTER TABLE "CaptainCustomTool" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "CaptainCustomTool" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "CaptainCustomTool";
+CREATE POLICY tenant_isolation ON "CaptainCustomTool" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+ALTER TABLE "CaptainMcpServer" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "CaptainMcpServer" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "CaptainMcpServer";
+CREATE POLICY tenant_isolation ON "CaptainMcpServer" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+ALTER TABLE "CaptainMcpTool" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "CaptainMcpTool" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "CaptainMcpTool";
+CREATE POLICY tenant_isolation ON "CaptainMcpTool" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+ALTER TABLE "CaptainRun" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "CaptainRun" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "CaptainRun";
+CREATE POLICY tenant_isolation ON "CaptainRun" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+ALTER TABLE "CaptainToolCall" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "CaptainToolCall" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "CaptainToolCall";
+CREATE POLICY tenant_isolation ON "CaptainToolCall" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
 
 -- Origem do escritório (medição sem cookie): UTM, cliques de anúncio, códigos e marcos do funil, por escritório.
 ALTER TABLE "TenantAttribution" ENABLE ROW LEVEL SECURITY;

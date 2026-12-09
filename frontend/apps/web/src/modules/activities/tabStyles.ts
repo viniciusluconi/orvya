@@ -4,4 +4,5 @@
  * divisória entre elas.
  */
 export const tabStack = 'flex min-w-0 flex-col gap-3';
-export const tabAction = 'h-5 self-start px-0 py-0 text-sm! text-primary hover:bg-transparent! hover:text-primary-text-hover hover:no-underline dark:hover:bg-transparent!';
+export const tabAction =
+  'h-5 self-start px-0 py-0 text-sm! text-primary hover:bg-transparent! hover:text-primary-text-hover hover:no-underline dark:hover:bg-transparent!';

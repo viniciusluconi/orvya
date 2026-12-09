@@ -1,6 +1,22 @@
 import type { JSX } from 'react';
-import { Building2Icon, HistoryIcon, LayoutDashboardIcon, LayersIcon, PlugIcon, ReceiptTextIcon, SettingsIcon, Merge } from '@orvya/ui/icons';
-import { hasPlatformArea, hasPlatformPermission, platformAreasForPage, type PlatformAccess, type PlatformArea, type PlatformPermission } from '@orvya/shared';
+import {
+  Building2Icon,
+  HistoryIcon,
+  LayoutDashboardIcon,
+  LayersIcon,
+  PlugIcon,
+  ReceiptTextIcon,
+  SettingsIcon,
+  Merge,
+} from '@orvya/ui/icons';
+import {
+  hasPlatformArea,
+  hasPlatformPermission,
+  platformAreasForPage,
+  type PlatformAccess,
+  type PlatformArea,
+  type PlatformPermission,
+} from '@orvya/shared';
 import { Icon } from '@orvya/ui';
 
 /**
@@ -40,16 +56,91 @@ const SA = '/superadmin';
  * Clientes, Comercial e Plataforma (onde ficam também Atividades e Configurações, como a "Instância" do Chatwoot).
  */
 export const ADMIN_NAV: AdminNavItem[] = [
-  { to: SA, label: 'Painel', icon: <LayoutDashboardIcon />, end: true, pinned: true, keywords: 'início visão geral serviços sistema versão erros servidor' },
-  { to: `${SA}/accounts`, label: 'Contas e usuários', tabLabel: 'Contas', group: 'Clientes', pinned: true, icon: <Building2Icon />, keywords: 'escritórios clientes contas usuários pessoas sessões membros exportações limites uso teste grátis estender renovar' },
-  { to: `${SA}/acquisition`, label: 'Aquisição', group: 'Clientes', areasAny: ['CLIENTS', 'PLATFORM'], icon: <Icon name="bullseye-pointer" />, keywords: 'origem campanha anúncio utm google ads meta microsoft funil conversão cadastro custo por cliente gasto marketing' },
-  { to: `${SA}/captain`, label: 'Amicus', group: 'Clientes', areasAny: ['CLIENTS'], icon: <Icon name="captain" className="captain-mark" />, keywords: 'ia inteligência artificial assistente motor claude anthropic chatgpt openai escritórios ações incluídas' },
-  { to: `${SA}/plans`, label: 'Planos', group: 'Comercial', icon: <LayersIcon />, keywords: 'preços ciclos cupons descontos adicionais limites promoções funções recursos incluídos' },
-  { to: `${SA}/billing`, label: 'Cobranças', group: 'Comercial', icon: <ReceiptTextIcon />, keywords: 'faturas boletos pix assinaturas inadimplência conciliação conferência webhooks notificações de pagamento regras multa juros resultados receita' },
-  { to: `${SA}/integrations`, label: 'Integrações', group: 'Plataforma', icon: <PlugIcon />, areasAny: ['PLATFORM', 'OPERATIONS'], keywords: 'asaas efí e-mail smtp armazenamento s3 google consultas judiciais jusbr djen captcha índices' },
-  { to: `${SA}/repository`, label: 'Repositório', group: 'Plataforma', icon: <Merge />, feature: 'gitPanel', keywords: 'código commit envio pull repositório github git branch' },
-  { to: `${SA}/activity`, label: 'Atividades', group: 'Plataforma', icon: <HistoryIcon />, keywords: 'auditoria histórico alterações quem alterou log' },
-  { to: `${SA}/settings`, label: 'Configurações', tabLabel: 'Ajustes', group: 'Plataforma', pinned: true, icon: <SettingsIcon />, areasAny: ['PLATFORM', 'OPERATIONS', 'CLIENTS'], keywords: 'equipe superadmin administradores acessos permissões áreas contato cadastro teste grátis avaliação segurança retenção comunicação avisos central de ajuda manutenção' },
+  {
+    to: SA,
+    label: 'Painel',
+    icon: <LayoutDashboardIcon />,
+    end: true,
+    pinned: true,
+    keywords: 'início visão geral serviços sistema versão erros servidor',
+  },
+  {
+    to: `${SA}/accounts`,
+    label: 'Contas e usuários',
+    tabLabel: 'Contas',
+    group: 'Clientes',
+    pinned: true,
+    icon: <Building2Icon />,
+    keywords:
+      'escritórios clientes contas usuários pessoas sessões membros exportações limites uso teste grátis estender renovar',
+  },
+  {
+    to: `${SA}/acquisition`,
+    label: 'Aquisição',
+    group: 'Clientes',
+    areasAny: ['CLIENTS', 'PLATFORM'],
+    icon: <Icon name="bullseye-pointer" />,
+    keywords:
+      'origem campanha anúncio utm google ads meta microsoft funil conversão cadastro custo por cliente gasto marketing',
+  },
+  {
+    to: `${SA}/captain`,
+    label: 'Captain',
+    group: 'Clientes',
+    areasAny: ['CLIENTS'],
+    icon: <Icon name="captain" className="captain-mark" />,
+    keywords:
+      'ia inteligência artificial assistente copilot chave de api modelo escritórios respostas incluídas',
+  },
+  {
+    to: `${SA}/plans`,
+    label: 'Planos',
+    group: 'Comercial',
+    icon: <LayersIcon />,
+    keywords: 'preços ciclos cupons descontos adicionais limites promoções funções recursos incluídos',
+  },
+  {
+    to: `${SA}/billing`,
+    label: 'Cobranças',
+    group: 'Comercial',
+    icon: <ReceiptTextIcon />,
+    keywords:
+      'faturas boletos pix assinaturas inadimplência conciliação conferência webhooks notificações de pagamento regras multa juros resultados receita',
+  },
+  {
+    to: `${SA}/integrations`,
+    label: 'Integrações',
+    group: 'Plataforma',
+    icon: <PlugIcon />,
+    areasAny: ['PLATFORM', 'OPERATIONS'],
+    keywords: 'asaas efí e-mail smtp armazenamento s3 google consultas judiciais jusbr djen captcha índices',
+  },
+  {
+    to: `${SA}/repository`,
+    label: 'Repositório',
+    group: 'Plataforma',
+    icon: <Merge />,
+    feature: 'gitPanel',
+    keywords: 'código commit envio pull repositório github git branch',
+  },
+  {
+    to: `${SA}/activity`,
+    label: 'Atividades',
+    group: 'Plataforma',
+    icon: <HistoryIcon />,
+    keywords: 'auditoria histórico alterações quem alterou log',
+  },
+  {
+    to: `${SA}/settings`,
+    label: 'Configurações',
+    tabLabel: 'Ajustes',
+    group: 'Plataforma',
+    pinned: true,
+    icon: <SettingsIcon />,
+    areasAny: ['PLATFORM', 'OPERATIONS', 'CLIENTS'],
+    keywords:
+      'equipe superadmin administradores acessos permissões áreas contato cadastro teste grátis avaliação segurança retenção comunicação avisos central de ajuda manutenção',
+  },
 ];
 
 type AdminUser = PlatformAccess & { platformRole: string };
@@ -59,18 +150,29 @@ const under = (to: string, pathname: string) => pathname === to || pathname.star
 
 /** O usuário pode abrir este destino? Mesma regra da guarda de rota, acrescida da permissão e das áreas do item. */
 export function canOpen(user: AdminUser, destination: Pick<AdminNavItem, 'to' | 'perm' | 'areasAny'>) {
-  return platformAreasForPage(destination.to).every((area) => hasPlatformArea(user, area))
-    && (!destination.areasAny || destination.areasAny.some((area) => hasPlatformArea(user, area)))
-    && (!destination.perm || hasPlatformPermission(user.platformRole, destination.perm, user));
+  return (
+    platformAreasForPage(destination.to).every((area) => hasPlatformArea(user, area)) &&
+    (!destination.areasAny || destination.areasAny.some((area) => hasPlatformArea(user, area))) &&
+    (!destination.perm || hasPlatformPermission(user.platformRole, destination.perm, user))
+  );
 }
 
 /**
  * Itens do menu visíveis para o usuário; com `search`, só os que correspondem ao termo. Item com `feature` só aparece
  * com a chave ligada (`true`) em `features`: sem ela, o servidor ainda não tem a tela.
  */
-export function visibleNav(user: AdminUser, search = '', features: Record<string, boolean> = {}): AdminNavItem[] {
+export function visibleNav(
+  user: AdminUser,
+  search = '',
+  features: Record<string, boolean> = {},
+): AdminNavItem[] {
   const term = normalize(search.trim());
-  return ADMIN_NAV.filter((item) => canOpen(user, item) && (!item.feature || features[item.feature] === true) && (!term || normalize(`${item.label} ${item.keywords ?? ''}`).includes(term)));
+  return ADMIN_NAV.filter(
+    (item) =>
+      canOpen(user, item) &&
+      (!item.feature || features[item.feature] === true) &&
+      (!term || normalize(`${item.label} ${item.keywords ?? ''}`).includes(term)),
+  );
 }
 
 /** O item do menu corresponde à página atual (inclusive detalhes e abas). */

@@ -33,7 +33,15 @@ const SUBTABS: Record<string, { value: string; label: string }[]> = {
 /** Aba do endereço atual; a página de um tribunal (`tribunais/<slug>`) fica na aba do segmento dele. */
 function activeTab(current: string, slug: string): string {
   if (current === 'tribunais')
-    return slug.startsWith('tj') ? 'estaduais' : slug.startsWith('trt') ? 'trts' : /^(jf|trf)/.test(slug) ? 'federais' : slug ? 'superiores' : 'estaduais';
+    return slug.startsWith('tj')
+      ? 'estaduais'
+      : slug.startsWith('trt')
+        ? 'trts'
+        : /^(jf|trf)/.test(slug)
+          ? 'federais'
+          : slug
+            ? 'superiores'
+            : 'estaduais';
   const group = Object.keys(SUBTABS).find((key) => SUBTABS[key].some((item) => item.value === current));
   return group ?? current;
 }
@@ -58,7 +66,11 @@ export default function SearchApiLayout() {
           value={active}
           renderLink={(item, props, content) => {
             const to = LINKS.find((link) => link.key === item.key)?.target ?? item.key;
-            return <NavLink end to={BASE + (to ? `/${to}` : '')} {...props}>{content}</NavLink>;
+            return (
+              <NavLink end to={BASE + (to ? `/${to}` : '')} {...props}>
+                {content}
+              </NavLink>
+            );
           }}
         />
         {subtabs && (

@@ -1,4 +1,8 @@
-import { invalidTitleVariables, invalidTitleVariablesMessage, isCustomVariableName } from '../documentVariables';
+import {
+  invalidTitleVariables,
+  invalidTitleVariablesMessage,
+  isCustomVariableName,
+} from '../documentVariables';
 // Schemas Zod do módulo "documents" (documentos, links, documentos padrão e modelos) — doc 01 §3.15.
 import { z } from 'zod';
 
@@ -24,11 +28,20 @@ const documentUrl = z
   .min(1, 'Obrigatório')
   .max(2000, 'Link muito longo')
   .transform((v) => (/^[a-z][a-z0-9+.-]*:/i.test(v) ? v : `https://${v}`))
-  .pipe(z.string().url('Link inválido').refine((v) => /^https?:\/\/[^/?#@]+(?:[/?#]|$)/i.test(v), 'Link inválido'));
+  .pipe(
+    z
+      .string()
+      .url('Link inválido')
+      .refine((v) => /^https?:\/\/[^/?#@]+(?:[/?#]|$)/i.test(v), 'Link inválido'),
+  );
 
 export const DOCUMENT_KINDS = ['FILE', 'LINK', 'STANDARD'] as const;
 export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
-export const DOCUMENT_KIND_LABEL: Record<DocumentKind, string> = { FILE: 'Arquivo', LINK: 'Link', STANDARD: 'Documento padrão' };
+export const DOCUMENT_KIND_LABEL: Record<DocumentKind, string> = {
+  FILE: 'Arquivo',
+  LINK: 'Link',
+  STANDARD: 'Documento padrão',
+};
 export const DOCUMENT_DESCRIPTION_MAX = 500;
 
 const description = z
@@ -84,14 +97,24 @@ export const documentTemplateSchema = z.object({
 /** Contratos do gerador DOCX portado de viniciusluconi/orvya. */
 export const docxTemplateSchema = z.object({
   title: z.string().trim().min(1, 'Obrigatório').max(200),
-  fileName: z.string().trim().min(1, 'Obrigatório').max(500).superRefine((v, ctx) => {
-    const invalid = invalidTitleVariables(v);
-    if (invalid.length) ctx.addIssue({ code: 'custom', message: invalidTitleVariablesMessage(invalid) });
-  }),
-  customVariables: z.array(z.object({
-    name: z.string().refine(isCustomVariableName, 'Variável inválida'),
-    label: z.string().trim().min(1, 'Dê um título à variável').max(80),
-  })).max(30).default([]),
+  fileName: z
+    .string()
+    .trim()
+    .min(1, 'Obrigatório')
+    .max(500)
+    .superRefine((v, ctx) => {
+      const invalid = invalidTitleVariables(v);
+      if (invalid.length) ctx.addIssue({ code: 'custom', message: invalidTitleVariablesMessage(invalid) });
+    }),
+  customVariables: z
+    .array(
+      z.object({
+        name: z.string().refine(isCustomVariableName, 'Variável inválida'),
+        label: z.string().trim().min(1, 'Dê um título à variável').max(80),
+      }),
+    )
+    .max(30)
+    .default([]),
 });
 export const generatedDocumentSchema = z.object({
   templateId: z.string().min(1, 'Escolha o modelo'),
@@ -103,9 +126,14 @@ export const generatedDocumentSchema = z.object({
   format: z.enum(['DOCX', 'PDF']).default('DOCX'),
   customValues: z.record(z.string().max(60), z.string().max(2000)).default({}),
 });
-export const documentBatchSchema = z.object({
-  ids: z.array(z.string().min(1)).min(1).max(100),
-  action: z.enum(['DELETE', 'RESPONSIBLE', 'SHARE', 'UNSHARE']),
-  responsibleId: z.string().min(1).optional(),
-}).refine(v => v.action !== 'RESPONSIBLE' || !!v.responsibleId, { path: ['responsibleId'], message: 'Escolha o responsável' });
+export const documentBatchSchema = z
+  .object({
+    ids: z.array(z.string().min(1)).min(1).max(100),
+    action: z.enum(['DELETE', 'RESPONSIBLE', 'SHARE', 'UNSHARE']),
+    responsibleId: z.string().min(1).optional(),
+  })
+  .refine((v) => v.action !== 'RESPONSIBLE' || !!v.responsibleId, {
+    path: ['responsibleId'],
+    message: 'Escolha o responsável',
+  });
 export type DocumentBatchInput = z.infer<typeof documentBatchSchema>;

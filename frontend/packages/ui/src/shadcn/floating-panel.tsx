@@ -1,6 +1,6 @@
-import type { ComponentProps } from "react"
-import { Slot } from "radix-ui"
-import { cn } from "cn"
+import type { ComponentProps } from 'react';
+import { Slot } from 'radix-ui';
+import { cn } from 'cn';
 
 /**
  * Aplica a moldura ao próprio painel, preservando o elemento que controla foco e posicionamento. Como os painéis do
@@ -9,5 +9,14 @@ import { cn } from "cn"
  * dentro do painel.
  */
 export function FloatingPanel({ className, ...props }: ComponentProps<typeof Slot.Root>) {
-  return <Slot.Root data-floating-panel="" {...props} className={cn("rounded-floating border border-divider bg-popover text-popover-foreground shadow-(--shadow-floating) motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:fade-in-0", className)} />
+  return (
+    <Slot.Root
+      data-floating-panel=""
+      {...props}
+      className={cn(
+        'rounded-floating border border-divider bg-popover text-popover-foreground shadow-(--shadow-floating) motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:fade-in-0',
+        className,
+      )}
+    />
+  );
 }

@@ -94,7 +94,8 @@ export function formatDuration(total: number, mode: 'compact' | 'full' = 'compac
   return `${sign}${d.days}d`;
 }
 
-export const formatDayCount = (total: number): string => `${total.toLocaleString('pt-BR')} ${Math.abs(total) === 1 ? 'dia' : 'dias'}`;
+export const formatDayCount = (total: number): string =>
+  `${total.toLocaleString('pt-BR')} ${Math.abs(total) === 1 ? 'dia' : 'dias'}`;
 
 // ------------------------------------------------------------------ soma de tempo
 
@@ -126,7 +127,11 @@ export const formatDateBR = (d: LocalDate): string => d.split('-').reverse().joi
  */
 export function parseTimeExpression(input: string): TimeExpression {
   const text = input.replace(/[−–]/g, '-').trim();
-  if (!text) return { ok: false, error: 'Digite um tempo, como 3a 5m 3d, ou um intervalo, como 01/03/1990 a 01/04/1990.' };
+  if (!text)
+    return {
+      ok: false,
+      error: 'Digite um tempo, como 3a 5m 3d, ou um intervalo, como 01/03/1990 a 01/04/1990.',
+    };
   const terms: TimeTerm[] = [];
   // As datas usam "/", então "+" e "-" são sempre operadores (com ou sem espaço em volta).
   const parts = text.split(/\s*([+-])\s*/);
@@ -145,13 +150,22 @@ export function parseTimeExpression(input: string): TimeExpression {
       const start = parseDateBR(interval[1]);
       const end = parseDateBR(interval[2]);
       if (!start || !end) return { ok: false, error: `Data inválida em "${part}".` };
-      terms.push({ sign, text: `${interval[1]} a ${interval[2]}`, days: days360(start, end, 'EXCEL'), interval: { start, end } });
+      terms.push({
+        sign,
+        text: `${interval[1]} a ${interval[2]}`,
+        days: days360(start, end, 'EXCEL'),
+        interval: { start, end },
+      });
     } else {
       const units = part.split(/\s+/);
       let total = 0;
       for (const unit of units) {
         const u = /^(\d{1,6})([amd])$/i.exec(unit);
-        if (!u) return { ok: false, error: `Não entendi "${unit}". Use a para anos, m para meses e d para dias, ou duas datas separadas por a.` };
+        if (!u)
+          return {
+            ok: false,
+            error: `Não entendi "${unit}". Use a para anos, m para meses e d para dias, ou duas datas separadas por a.`,
+          };
         const n = Number(u[1]);
         total += u[2].toLowerCase() === 'a' ? n * 360 : u[2].toLowerCase() === 'm' ? n * 30 : n;
       }
@@ -176,7 +190,8 @@ export const COUNT_KINDS: { value: CountKind; label: string }[] = [
   { value: 'ESPECIAL_25', label: 'Especial 25' },
 ];
 
-const yearsOf = (kind: CountKind, sex: Sex) => (kind === 'COMUM' ? (sex === 'M' ? 35 : 30) : Number(kind.slice(9)));
+const yearsOf = (kind: CountKind, sex: Sex) =>
+  kind === 'COMUM' ? (sex === 'M' ? 35 : 30) : Number(kind.slice(9));
 
 /** Fator de conversão com duas casas: tempo exigido no destino ÷ tempo exigido na origem (Comum: 35 anos H, 30 M). */
 export function specialFactor(from: CountKind, to: CountKind, sex: Sex): number {
@@ -243,12 +258,18 @@ export type PrescriptionResult =
  */
 export function prescription(input: PrescriptionInput): PrescriptionResult {
   const { months, firstDue, lastDue, filing } = input;
-  if (!Number.isInteger(months) || months < 1 || months > 600) return { ok: false, error: 'Informe o prazo em meses (de 1 a 600).' };
-  for (const [d, label] of [[firstDue, 'o vencimento da primeira parcela'], [lastDue, 'o vencimento da última parcela'], [filing, 'a data do ajuizamento']] as const) {
+  if (!Number.isInteger(months) || months < 1 || months > 600)
+    return { ok: false, error: 'Informe o prazo em meses (de 1 a 600).' };
+  for (const [d, label] of [
+    [firstDue, 'o vencimento da primeira parcela'],
+    [lastDue, 'o vencimento da última parcela'],
+    [filing, 'a data do ajuizamento'],
+  ] as const) {
     if (!d || !isValidLocalDate(d)) return { ok: false, error: `Informe ${label}.` };
   }
   if (lastDue < firstDue) return { ok: false, error: 'A última parcela não pode vencer antes da primeira.' };
-  if (lastDue > filing) return { ok: false, error: 'A última parcela não pode ser posterior ao ajuizamento.' };
+  if (lastDue > filing)
+    return { ok: false, error: 'A última parcela não pode ser posterior ao ajuizamento.' };
   const memory = [`Prazo prescricional: ${months} meses. Ajuizamento: ${formatDateBR(filing)}.`];
 
   // Suspensão: dias em que o prazo não corre, dentro da janela que chega ao ajuizamento.
@@ -257,7 +278,8 @@ export function prescription(input: PrescriptionInput): PrescriptionResult {
   const s = input.suspension;
   if (s?.start) {
     if (!isValidLocalDate(s.start)) return { ok: false, error: 'Data inicial da suspensão inválida.' };
-    if (s.end && (!isValidLocalDate(s.end) || s.end < s.start)) return { ok: false, error: 'O fim da suspensão não pode ser anterior ao início.' };
+    if (s.end && (!isValidLocalDate(s.end) || s.end < s.start))
+      return { ok: false, error: 'O fim da suspensão não pode ser anterior ao início.' };
     if (s.start >= filing) return { ok: false, error: 'A suspensão precisa começar antes do ajuizamento.' };
     const last = s.end && s.end < filing ? s.end : plusDays(filing, -1);
     // A janela recua com a própria suspensão: repete até estabilizar (no máximo duas voltas, um só intervalo).
@@ -277,7 +299,8 @@ export function prescription(input: PrescriptionInput): PrescriptionResult {
   const it = input.interruption;
   if (it?.date) {
     if (!isValidLocalDate(it.date)) return { ok: false, error: 'Data do marco interruptivo inválida.' };
-    if (it.date >= filing) return { ok: false, error: 'O marco interruptivo precisa ser anterior ao ajuizamento.' };
+    if (it.date >= filing)
+      return { ok: false, error: 'O marco interruptivo precisa ser anterior ao ajuizamento.' };
     const restart = it.effect === 'HALF' ? Math.floor(months / 2) : months;
     interruptionNote = `Marco interruptivo anterior: ${formatDateBR(it.date)} — reinício ${it.effect === 'HALF' ? 'pela metade' : 'integral'} por ${restart} meses.`;
     const preserved = plusMonthsClamped(it.date, -months);

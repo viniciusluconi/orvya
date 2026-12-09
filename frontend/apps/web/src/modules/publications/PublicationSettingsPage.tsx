@@ -3,7 +3,18 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { PUBLICATION_SCOPE_LABEL } from '@orvya/shared';
-import { Icon, Badge, Banner, Button, EmptyState, IconButton, PageHeader, useConfirm, useToast, COLUMN_WIDTH } from '@orvya/ui';
+import {
+  Icon,
+  Badge,
+  Banner,
+  Button,
+  EmptyState,
+  IconButton,
+  PageHeader,
+  useConfirm,
+  useToast,
+  COLUMN_WIDTH,
+} from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { dateTime } from '@/lib/format';
@@ -22,7 +33,13 @@ export default function PublicationSettingsPage() {
   const [form, setForm] = useState<{ initial: PublicationSearch | null } | null>(null);
   const q = useQuery({
     queryKey: ['publication-searches'],
-    queryFn: ({ signal }: { signal: AbortSignal }) => api.get<{ items: PublicationSearch[]; limit: number; used: number; provider: { name: string; automatic: boolean } }>('/publication-searches', undefined, { signal }),
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<{
+        items: PublicationSearch[];
+        limit: number;
+        used: number;
+        provider: { name: string; automatic: boolean };
+      }>('/publication-searches', undefined, { signal }),
     enabled: perms.can('publications.access'),
   });
   const del = useMutation({
@@ -54,15 +71,25 @@ export default function PublicationSettingsPage() {
           </p>
         )}
         {data && data.limit === 0 && (
-          <Banner action={<Button onClick={() => navigate('/app/plan')}>Conhecer planos</Button>}>Seu plano não inclui nomes para pesquisa de publicações.</Banner>
+          <Banner action={<Button onClick={() => navigate('/app/plan')}>Conhecer planos</Button>}>
+            Seu plano não inclui nomes para pesquisa de publicações.
+          </Banner>
         )}
         {data && !data.provider.automatic && (
           <Banner tone="gray">
-            A captura automática ainda não está disponível. Use <strong>Importar</strong> em Publicações (CSV ou JSON).
+            A captura automática ainda não está disponível. Use <strong>Importar</strong> em Publicações (CSV
+            ou JSON).
           </Banner>
         )}
         {captureFailures > 0 && (
-          <Banner tone="warning" title={captureFailures === 1 ? 'A última captura de publicações falhou para 1 nome' : `A última captura de publicações falhou para ${captureFailures} nomes`}>
+          <Banner
+            tone="warning"
+            title={
+              captureFailures === 1
+                ? 'A última captura de publicações falhou para 1 nome'
+                : `A última captura de publicações falhou para ${captureFailures} nomes`
+            }
+          >
             O diário oficial não respondeu. A próxima captura relê o período, sem perder publicações.
           </Banner>
         )}
@@ -78,24 +105,64 @@ export default function PublicationSettingsPage() {
             <Table<PublicationSearch>
               selectionScope="publication-searches"
               onBulkComplete={() => qc.invalidateQueries({ queryKey: ['publication-searches'] })}
-              bulkActions={perms.readOnly ? [] : [{ label: 'Excluir pesquisas', danger: true, run: row => api.del(`/publication-searches/${row.id}`) }]}
+              bulkActions={
+                perms.readOnly
+                  ? []
+                  : [
+                      {
+                        label: 'Excluir pesquisas',
+                        danger: true,
+                        run: (row) => api.del(`/publication-searches/${row.id}`),
+                      },
+                    ]
+              }
               rowKey={(r) => r.id}
               rows={data.items}
               columns={[
-                { key: 'name', header: 'Nome', render: (r) => <><strong>{r.name}</strong><div className="muted" >{r.personKind === 'PF' ? 'Pessoa física' : 'Pessoa jurídica'}{r.homonymRisk ? ' · possui homônimos' : ''}</div></> },
-                { key: 'oab', header: 'OAB', width: COLUMN_WIDTH.code, render: (r) => (r.oabNumber ? `${r.oabNumber}/${r.oabUf}` : '—') },
-                { key: 'scope', header: 'Abrangência', render: (r) => `${PUBLICATION_SCOPE_LABEL[r.scope]}${r.states.length ? `: ${r.states.join(', ')}` : ''}` },
-                { key: 'rec', header: 'Quem recebe', width: COLUMN_WIDTH.person, render: (r) => r.recipientIds.map((id) => name(id)).join(', ') },
+                {
+                  key: 'name',
+                  header: 'Nome',
+                  render: (r) => (
+                    <>
+                      <strong>{r.name}</strong>
+                      <div className="muted">
+                        {r.personKind === 'PF' ? 'Pessoa física' : 'Pessoa jurídica'}
+                        {r.homonymRisk ? ' · possui homônimos' : ''}
+                      </div>
+                    </>
+                  ),
+                },
+                {
+                  key: 'oab',
+                  header: 'OAB',
+                  width: COLUMN_WIDTH.code,
+                  render: (r) => (r.oabNumber ? `${r.oabNumber}/${r.oabUf}` : '—'),
+                },
+                {
+                  key: 'scope',
+                  header: 'Abrangência',
+                  render: (r) =>
+                    `${PUBLICATION_SCOPE_LABEL[r.scope]}${r.states.length ? `: ${r.states.join(', ')}` : ''}`,
+                },
+                {
+                  key: 'rec',
+                  header: 'Quem recebe',
+                  width: COLUMN_WIDTH.person,
+                  render: (r) => r.recipientIds.map((id) => name(id)).join(', '),
+                },
                 {
                   key: 'status',
-                  header: 'Situação', width: COLUMN_WIDTH.status,
+                  header: 'Situação',
+                  width: COLUMN_WIDTH.status,
                   render: (r) =>
                     !r.isActive ? (
                       <Badge>Inativa</Badge>
                     ) : new Date(r.activeFrom) > new Date() ? (
                       <Badge tone="warning">Ativa a partir de {dateTime(r.activeFrom)}</Badge>
                     ) : r.lastError ? (
-                      <span title={r.lastErrorAt ? `${r.lastError} (${dateTime(r.lastErrorAt)})` : r.lastError}>
+                      <span
+                        title={r.lastErrorAt ? `${r.lastError} (${dateTime(r.lastErrorAt)})` : r.lastError}
+                      >
                         <Badge tone="danger">Falha na captura</Badge>
                       </span>
                     ) : (
@@ -105,7 +172,13 @@ export default function PublicationSettingsPage() {
               ]}
               actions={(r) => (
                 <>
-                  <IconButton label="Editar" variant="ghost" onClick={() => setForm({ initial: r })} disabled={perms.readOnly} size="icon-sm">
+                  <IconButton
+                    label="Editar"
+                    variant="ghost"
+                    onClick={() => setForm({ initial: r })}
+                    disabled={perms.readOnly}
+                    size="icon-sm"
+                  >
                     <Icon name="edit" />
                   </IconButton>
                   <IconButton
@@ -113,8 +186,17 @@ export default function PublicationSettingsPage() {
                     variant="ghost"
                     disabled={perms.readOnly}
                     onClick={async () => {
-                      if (await confirm({ title: 'Excluir pesquisa?', message: 'Você deixará de receber publicações para este nome.', confirmLabel: 'Excluir mesmo assim', danger: true })) del.mutate(r.id);
-                    }} size="icon-sm"
+                      if (
+                        await confirm({
+                          title: 'Excluir pesquisa?',
+                          message: 'Você deixará de receber publicações para este nome.',
+                          confirmLabel: 'Excluir mesmo assim',
+                          danger: true,
+                        })
+                      )
+                        del.mutate(r.id);
+                    }}
+                    size="icon-sm"
                   >
                     <Icon name="trash-alt" />
                   </IconButton>

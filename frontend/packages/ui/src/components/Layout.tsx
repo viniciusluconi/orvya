@@ -1,23 +1,67 @@
-import { NavigationMenu, NavigationMenuItem, NavigationMenuLink, NavigationMenuList } from '@orvya/ui/shadcn/navigation-menu';
+import {
+  NavigationMenu,
+  NavigationMenuItem,
+  NavigationMenuLink,
+  NavigationMenuList,
+} from '@orvya/ui/shadcn/navigation-menu';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@orvya/ui/shadcn/collapsible';
 import { ChevronDownIcon } from '@orvya/ui/icons';
-import { Children, Fragment, isValidElement, useId, useLayoutEffect, useRef, useState, type HTMLAttributes, type ReactNode, type RefObject } from 'react';
+import {
+  Children,
+  Fragment,
+  isValidElement,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type HTMLAttributes,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { Badge, StatusDot, type StatusTone } from './Chips';
 import { IconButton } from './Button';
 import { RouteLink } from './RouteLink';
-import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, CircleCheckIcon, InfoIcon, RefreshCwIcon, TriangleAlertIcon } from '@orvya/ui/icons';
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  CircleAlertIcon,
+  CircleCheckIcon,
+  InfoIcon,
+  RefreshCwIcon,
+  TriangleAlertIcon,
+} from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
 import { Alert, AlertDescription, AlertTitle } from '@orvya/ui/shadcn/alert';
 import { Button } from '@orvya/ui/shadcn/button';
-import { Card as CardRoot, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@orvya/ui/shadcn/card';
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@orvya/ui/shadcn/empty';
+import {
+  Card as CardRoot,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@orvya/ui/shadcn/card';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@orvya/ui/shadcn/empty';
 import { Select } from './Form';
 import { Pagination as PaginationRoot, PaginationContent, PaginationItem } from '@orvya/ui/shadcn/pagination';
 import { Progress } from '@orvya/ui/shadcn/progress';
 import { Skeleton as SkeletonBlock } from '@orvya/ui/shadcn/skeleton';
 import { Spinner as SpinnerIcon } from '@orvya/ui/shadcn/spinner';
 import { Tabs as TabsRoot, TabsList, TabsTrigger } from '@orvya/ui/shadcn/tabs';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@orvya/ui/shadcn/dropdown-menu';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@orvya/ui/shadcn/dropdown-menu';
 import { Illustration, type IllustrationName } from './Illustration';
 
 export interface TabItem<K extends string = string> {
@@ -44,13 +88,37 @@ export interface TabItem<K extends string = string> {
  * (nas abas desde 08/12/2026, quando há itens) e situação. O contador é visual: o nome do item continua o rótulo
  * (e a situação, que tem nome próprio), igual no aplicativo e no Super Admin.
  */
-export function TabContent<K extends string>({ item, sidebar = false }: { item: TabItem<K>; sidebar?: boolean }) {
+export function TabContent<K extends string>({
+  item,
+  sidebar = false,
+}: {
+  item: TabItem<K>;
+  sidebar?: boolean;
+}) {
   return (
     <>
-      {item.icon && <span aria-hidden className={cn('flex shrink-0', sidebar ? '[&_:is(svg,[data-symbol])]:size-5' : '[&_:is(svg,[data-symbol])]:size-4.5')}>{item.icon}</span>}
+      {item.icon && (
+        <span
+          aria-hidden
+          className={cn(
+            'flex shrink-0',
+            sidebar ? '[&_:is(svg,[data-symbol])]:size-5' : '[&_:is(svg,[data-symbol])]:size-4.5',
+          )}
+        >
+          {item.icon}
+        </span>
+      )}
       {sidebar ? <span className="min-w-0 flex-1 truncate">{item.label}</span> : item.label}
-      {sidebar && item.count !== undefined && <Badge data-slot="tab-count" aria-hidden className="tabular-nums">{item.count.toLocaleString('pt-BR')}</Badge>}
-      {!sidebar && !!item.count && <span data-slot="tab-count" aria-hidden className="orvya-tab-count tabular-nums">{item.count.toLocaleString('pt-BR')}</span>}
+      {sidebar && item.count !== undefined && (
+        <Badge data-slot="tab-count" aria-hidden className="tabular-nums">
+          {item.count.toLocaleString('pt-BR')}
+        </Badge>
+      )}
+      {!sidebar && !!item.count && (
+        <span data-slot="tab-count" aria-hidden className="orvya-tab-count tabular-nums">
+          {item.count.toLocaleString('pt-BR')}
+        </span>
+      )}
       {item.status && <StatusDot tone={item.status.tone} label={item.status.label} />}
       {item.badge}
     </>
@@ -65,9 +133,13 @@ export function TabContent<K extends string>({ item, sidebar = false }: { item: 
 export function useActiveItemInView(root: RefObject<HTMLElement | null>, value: unknown) {
   useLayoutEffect(() => {
     const element = root.current;
-    const bar = element?.matches('.orvya-tab-bar') ? element : element?.querySelector<HTMLElement>('.orvya-tab-bar') ?? element;
+    const bar = element?.matches('.orvya-tab-bar')
+      ? element
+      : (element?.querySelector<HTMLElement>('.orvya-tab-bar') ?? element);
     if (!bar || bar.scrollWidth <= bar.clientWidth) return;
-    const active = bar.querySelector<HTMLElement>('[aria-selected="true"], [aria-current="page"], [aria-current="true"]');
+    const active = bar.querySelector<HTMLElement>(
+      '[aria-selected="true"], [aria-current="page"], [aria-current="true"]',
+    );
     if (!active) return;
     const frame = bar.getBoundingClientRect();
     const item = active.getBoundingClientRect();
@@ -78,7 +150,11 @@ export function useActiveItemInView(root: RefObject<HTMLElement | null>, value: 
 }
 
 /** Link de rota de uma aba ou item do menu secundário; `content` é o conteúdo padrão (`TabContent`) do item. */
-export type TabLinkRenderer<K extends string> = (item: TabItem<K>, props: { className: string; 'aria-current'?: 'page' }, content: ReactNode) => ReactNode;
+export type TabLinkRenderer<K extends string> = (
+  item: TabItem<K>,
+  props: { className: string; 'aria-current'?: 'page' },
+  content: ReactNode,
+) => ReactNode;
 
 /**
  * Abas que cabem na barra e as que vão para o menu "Mais" (desde 04/12/2026: a barra fica numa linha só, sem esconder
@@ -97,7 +173,8 @@ function useTabOverflow<K extends string>(keys: K[], active: K) {
     if (!host || !meter) return;
     const calc = () => {
       const style = getComputedStyle(host);
-      const room = host.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
+      const room =
+        host.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
       const cells = Array.from(meter.children) as HTMLElement[];
       const widths = keys.map((_, i) => cells[i]?.getBoundingClientRect().width ?? 0);
       const more = cells[keys.length]?.getBoundingClientRect().width ?? 0;
@@ -116,7 +193,11 @@ function useTabOverflow<K extends string>(keys: K[], active: K) {
         }
         next = keys.filter((_, i) => picked.has(i));
       }
-      setShown((prev) => (prev === next || (prev && next && prev.length === next.length && prev.every((k, i) => k === next![i])) ? prev : next));
+      setShown((prev) =>
+        prev === next || (prev && next && prev.length === next.length && prev.every((k, i) => k === next![i]))
+          ? prev
+          : next,
+      );
     };
     calc();
     if (typeof ResizeObserver === 'undefined') return;
@@ -130,32 +211,60 @@ function useTabOverflow<K extends string>(keys: K[], active: K) {
 }
 
 /** Medidor invisível das abas (largura de cada uma e do "Mais"), fora da leitura e do foco. */
-function TabRuler<K extends string>({ items, rulerRef }: { items: TabItem<K>[]; rulerRef: RefObject<HTMLDivElement | null> }) {
+function TabRuler<K extends string>({
+  items,
+  rulerRef,
+}: {
+  items: TabItem<K>[];
+  rulerRef: RefObject<HTMLDivElement | null>;
+}) {
   return (
     <div aria-hidden className="orvya-tab-ruler">
       <div ref={rulerRef} className="orvya-tab-bar">
-        {items.map((item) => <span key={item.key} className="orvya-tab inline-flex items-center gap-1.5"><TabContent item={item} /></span>)}
-        <span className="orvya-tab inline-flex items-center gap-1.5">Mais<ChevronDownIcon className="size-4" /></span>
+        {items.map((item) => (
+          <span key={item.key} className="orvya-tab inline-flex items-center gap-1.5">
+            <TabContent item={item} />
+          </span>
+        ))}
+        <span className="orvya-tab inline-flex items-center gap-1.5">
+          Mais
+          <ChevronDownIcon className="size-4" />
+        </span>
       </div>
     </div>
   );
 }
 
 /** "Mais": as abas que não couberam, num menu no fim da barra (links de rota com `renderLink`). */
-function TabMore<K extends string>({ items, onPick, renderLink }: { items: TabItem<K>[]; onPick?: (k: K) => void; renderLink?: TabLinkRenderer<K> }) {
+function TabMore<K extends string>({
+  items,
+  onPick,
+  renderLink,
+}: {
+  items: TabItem<K>[];
+  onPick?: (k: K) => void;
+  renderLink?: TabLinkRenderer<K>;
+}) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button type="button" className="orvya-tab inline-flex items-center gap-1.5" data-tab-more="">
-          Mais<ChevronDownIcon className="size-4" aria-hidden />
+          Mais
+          <ChevronDownIcon className="size-4" aria-hidden />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        {items.map((item) => renderLink ? (
-          <DropdownMenuItem key={item.key} asChild>{renderLink(item, { className: '' }, <TabContent item={item} />)}</DropdownMenuItem>
-        ) : (
-          <DropdownMenuItem key={item.key} onSelect={() => onPick?.(item.key)}><TabContent item={item} /></DropdownMenuItem>
-        ))}
+        {items.map((item) =>
+          renderLink ? (
+            <DropdownMenuItem key={item.key} asChild>
+              {renderLink(item, { className: '' }, <TabContent item={item} />)}
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem key={item.key} onSelect={() => onPick?.(item.key)}>
+              <TabContent item={item} />
+            </DropdownMenuItem>
+          ),
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -187,27 +296,49 @@ export function Tabs<K extends string>({
   const visible = items.filter((item) => !item.hidden);
   const bar = useRef<HTMLElement | null>(null);
   useActiveItemInView(bar, value);
-  const { frame, ruler, shown } = useTabOverflow(visible.map((item) => item.key), value);
+  const { frame, ruler, shown } = useTabOverflow(
+    visible.map((item) => item.key),
+    value,
+  );
   const inBar = shown ? visible.filter((item) => shown.includes(item.key)) : visible;
   const extra = shown ? visible.filter((item) => !shown.includes(item.key)) : [];
-  const renderLink: TabLinkRenderer<K> | undefined = customLink ?? (visible.some((item) => item.to)
-    ? (item, props, content) => (
-      <RouteLink to={item.to ?? '#'} {...props} className="inline-flex items-center gap-2 no-underline">{content}</RouteLink>
-    )
-    : undefined);
+  const renderLink: TabLinkRenderer<K> | undefined =
+    customLink ??
+    (visible.some((item) => item.to)
+      ? (item, props, content) => (
+          <RouteLink to={item.to ?? '#'} {...props} className="inline-flex items-center gap-2 no-underline">
+            {content}
+          </RouteLink>
+        )
+      : undefined);
   if (renderLink) {
     return (
       // A barra é a própria navegação (largura do conteúdo): o espaço disponível é o do elemento em volta.
-      <NavigationMenu ref={(node: HTMLElement | null) => { bar.current = node; frame.current = node?.parentElement ?? null; }} aria-label={ariaLabel} className={cn('orvya-tab-bar', className)}>
+      <NavigationMenu
+        ref={(node: HTMLElement | null) => {
+          bar.current = node;
+          frame.current = node?.parentElement ?? null;
+        }}
+        aria-label={ariaLabel}
+        className={cn('orvya-tab-bar', className)}
+      >
         <NavigationMenuList>
           {inBar.map((item) => (
             <NavigationMenuItem key={item.key} className="shrink-0">
               <NavigationMenuLink asChild active={value === item.key} className="orvya-tab">
-                {renderLink(item, { className: '', 'aria-current': value === item.key ? 'page' : undefined }, <TabContent item={item} />)}
+                {renderLink(
+                  item,
+                  { className: '', 'aria-current': value === item.key ? 'page' : undefined },
+                  <TabContent item={item} />,
+                )}
               </NavigationMenuLink>
             </NavigationMenuItem>
           ))}
-          {extra.length > 0 && <NavigationMenuItem className="shrink-0"><TabMore items={extra} renderLink={renderLink} /></NavigationMenuItem>}
+          {extra.length > 0 && (
+            <NavigationMenuItem className="shrink-0">
+              <TabMore items={extra} renderLink={renderLink} />
+            </NavigationMenuItem>
+          )}
         </NavigationMenuList>
         <TabRuler items={visible} rulerRef={ruler} />
       </NavigationMenu>
@@ -216,7 +347,15 @@ export function Tabs<K extends string>({
   return (
     // O clique chama `onChange`; o Radix só cuida do foco itinerante e do estado selecionado. A barra envolve a lista e
     // o "Mais", que fica fora do tablist (lá só cabem abas).
-    <TabsRoot ref={(node: HTMLDivElement | null) => { bar.current = node; frame.current = node; }} value={value} activationMode="manual" className={cn('relative max-w-full min-w-0 self-stretch', className)}>
+    <TabsRoot
+      ref={(node: HTMLDivElement | null) => {
+        bar.current = node;
+        frame.current = node;
+      }}
+      value={value}
+      activationMode="manual"
+      className={cn('relative max-w-full min-w-0 self-stretch', className)}
+    >
       <div data-tab-frame="" className="orvya-tab-bar">
         <TabsList aria-label={ariaLabel}>
           {inBar.map((item) => (
@@ -238,9 +377,24 @@ export function Tabs<K extends string>({
   );
 }
 
-export function TabPanel({ idPrefix, value, children, className }: { idPrefix: string; value: string; children: ReactNode; className?: string }) {
+export function TabPanel({
+  idPrefix,
+  value,
+  children,
+  className,
+}: {
+  idPrefix: string;
+  value: string;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
-    <div role="tabpanel" id={`${idPrefix}-panel-${value}`} aria-labelledby={`${idPrefix}-tab-${value}`} className={className}>
+    <div
+      role="tabpanel"
+      id={`${idPrefix}-panel-${value}`}
+      aria-labelledby={`${idPrefix}-tab-${value}`}
+      className={className}
+    >
       {children}
     </div>
   );
@@ -248,7 +402,11 @@ export function TabPanel({ idPrefix, value, children, className }: { idPrefix: s
 
 /** Filhos que aparecem de fato (sem vazios), abrindo fragmentos: um rodapé só com ações ocultas não ocupa espaço. */
 function visibleNodes(node: ReactNode): ReactNode[] {
-  return Children.toArray(node).flatMap((child) => (isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment ? visibleNodes(child.props.children) : [child]));
+  return Children.toArray(node).flatMap((child) =>
+    isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment
+      ? visibleNodes(child.props.children)
+      : [child],
+  );
 }
 
 /**
@@ -258,34 +416,80 @@ function visibleNodes(node: ReactNode): ReactNode[] {
  * integração, fonte ou serviço): as linhas de chave e valor com divisória, de borda a borda, e o conteúdo (`children`)
  * acima delas, para os avisos que pedem ação. O rodapé (`footer`, as ações) só aparece quando tem algo visível.
  */
-export function Card({ title, icon, action, meta, children, compact, flush, rows, className, wrapperClassName, id, footer }: {
-  title?: ReactNode; icon?: ReactNode; action?: ReactNode; meta?: ReactNode;
-  children?: ReactNode; compact?: boolean; flush?: boolean;
+export function Card({
+  title,
+  icon,
+  action,
+  meta,
+  children,
+  compact,
+  flush,
+  rows,
+  className,
+  wrapperClassName,
+  id,
+  footer,
+}: {
+  title?: ReactNode;
+  icon?: ReactNode;
+  action?: ReactNode;
+  meta?: ReactNode;
+  children?: ReactNode;
+  compact?: boolean;
+  flush?: boolean;
   /** Linhas de chave e valor do cartão de dados (`DescriptionList` em linha, com divisória). */
   rows?: [ReactNode, ReactNode][];
   /** Classes da superfície do cartão. */
   className?: string;
   /** Classes da `<section>` externa, para posicionar o cartão num grid (ex.: `xl:col-span-2`). */
   wrapperClassName?: string;
-  id?: string; footer?: ReactNode;
+  id?: string;
+  footer?: ReactNode;
 }) {
   const titleId = useId();
   const notices = rows ? visibleNodes(children) : [];
   const actions = visibleNodes(footer);
   return (
-    <section id={id} className={cn('min-w-0', wrapperClassName)} aria-labelledby={title ? titleId : undefined}>
+    <section
+      id={id}
+      className={cn('min-w-0', wrapperClassName)}
+      aria-labelledby={title ? titleId : undefined}
+    >
       <CardRoot size={compact ? 'sm' : 'default'} className={className}>
-        {(title || action || meta) && <CardHeader className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          {title && <CardTitle id={titleId} role="heading" aria-level={3} className="flex min-w-0 items-center gap-2 [&_:is(svg,[data-symbol])]:size-5 [&_:is(svg,[data-symbol])]:shrink-0">{icon}{title}</CardTitle>}
-          {meta && <CardDescription className="order-last basis-full">{meta}</CardDescription>}
-          {action && <CardAction className="ml-auto flex max-w-full flex-wrap items-center gap-2">{action}</CardAction>}
-        </CardHeader>}
+        {(title || action || meta) && (
+          <CardHeader className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            {title && (
+              <CardTitle
+                id={titleId}
+                role="heading"
+                aria-level={3}
+                className="flex min-w-0 items-center gap-2 [&_:is(svg,[data-symbol])]:size-5 [&_:is(svg,[data-symbol])]:shrink-0"
+              >
+                {icon}
+                {title}
+              </CardTitle>
+            )}
+            {meta && <CardDescription className="order-last basis-full">{meta}</CardDescription>}
+            {action && (
+              <CardAction className="ml-auto flex max-w-full flex-wrap items-center gap-2">
+                {action}
+              </CardAction>
+            )}
+          </CardHeader>
+        )}
         {rows ? (
           <CardContent className="px-0">
-            {notices.length > 0 && <div data-slot="card-notices" className="space-y-3 px-(--card-spacing) pb-4">{notices}</div>}
+            {notices.length > 0 && (
+              <div data-slot="card-notices" className="space-y-3 px-(--card-spacing) pb-4">
+                {notices}
+              </div>
+            )}
             <DescriptionList inline divided items={rows} />
           </CardContent>
-        ) : children !== undefined && children !== null && <CardContent className={cn(flush && 'px-0')}>{children}</CardContent>}
+        ) : (
+          children !== undefined &&
+          children !== null && <CardContent className={cn(flush && 'px-0')}>{children}</CardContent>
+        )}
         {actions.length > 0 && <CardFooter className="flex-wrap gap-2">{actions}</CardFooter>}
       </CardRoot>
     </section>
@@ -314,7 +518,8 @@ const KPI_TONE_BAR: Record<KpiTone, 'primary' | 'success' | 'warning' | 'danger'
 };
 
 /** Superfície clicável do indicador (link ou botão): o cartão inteiro reage ao hover e mostra o foco do teclado. */
-const KPI_ACTION = 'block h-full w-full min-w-0 rounded-lg text-left text-foreground no-underline outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-60 [&>[data-slot=card]]:transition-shadow ' +
+const KPI_ACTION =
+  'block h-full w-full min-w-0 rounded-lg text-left text-foreground no-underline outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-60 [&>[data-slot=card]]:transition-shadow ' +
   'hover:not-disabled:[&>[data-slot=card]]:ring-2 dark:hover:not-disabled:[&>[data-slot=card]]:ring-1 dark:hover:not-disabled:[&>[data-slot=card]]:ring-ink-neutral/20';
 
 /**
@@ -367,39 +572,91 @@ export function Kpi({
       {/* `min-w-0`: item da grade do cabeçalho; sem ele o rótulo longo estica a coluna e é cortado pela borda do cartão
           em vez de ganhar reticências (cartões estreitos no tablet e no desktop com quatro por linha). */}
       <CardDescription aria-hidden={hidden} className="flex min-w-0 items-center justify-between gap-2">
-        <span className="min-w-0 truncate" title={label}>{label}</span>
+        <span className="min-w-0 truncate" title={label}>
+          {label}
+        </span>
         {action && arrow && <ChevronRightIcon aria-hidden className="size-4.5 shrink-0" />}
       </CardDescription>
       {loading ? (
         <SkeletonBlock className="h-7 w-24" />
       ) : (
-        <div data-slot="kpi-value" aria-hidden={hidden} className={cn('flex min-w-0 items-center justify-between gap-3 font-heading text-xl font-semibold tabular-nums', KPI_TONE_TEXT[tone])}>
+        <div
+          data-slot="kpi-value"
+          aria-hidden={hidden}
+          className={cn(
+            'flex min-w-0 items-center justify-between gap-3 font-heading text-xl font-semibold tabular-nums',
+            KPI_TONE_TEXT[tone],
+          )}
+        >
           <span className="min-w-0 [overflow-wrap:anywhere]">{value}</span>
-          {icon && <span aria-hidden className="flex shrink-0 [&_:is(svg,[data-symbol])]:size-6">{icon}</span>}
+          {icon && (
+            <span aria-hidden className="flex shrink-0 [&_:is(svg,[data-symbol])]:size-6">
+              {icon}
+            </span>
+          )}
         </div>
       )}
-      {hint && !loading && <p data-slot="kpi-hint" aria-hidden={hidden} className="m-0 text-xs text-muted-foreground">{hint}</p>}
+      {hint && !loading && (
+        <p data-slot="kpi-hint" aria-hidden={hidden} className="m-0 text-xs text-muted-foreground">
+          {hint}
+        </p>
+      )}
       {share !== undefined && (
         <div data-slot="kpi-share" aria-hidden={hidden} className="mt-2">
-          <ProgressBar value={loading ? 0 : share * 100} label={label} tone={KPI_TONE_BAR[tone]} className="h-1 flex-none" />
+          <ProgressBar
+            value={loading ? 0 : share * 100}
+            label={label}
+            tone={KPI_TONE_BAR[tone]}
+            className="h-1 flex-none"
+          />
         </div>
       )}
     </CardHeader>
   );
-  const card = <CardRoot size="sm" data-kpi="" className="h-full">{body}</CardRoot>;
+  const card = (
+    <CardRoot size="sm" data-kpi="" className="h-full">
+      {body}
+    </CardRoot>
+  );
   const surface = to ? (
-    <RouteLink to={to} data-slot="kpi" className={KPI_ACTION}>{card}</RouteLink>
+    <RouteLink to={to} data-slot="kpi" className={KPI_ACTION}>
+      {card}
+    </RouteLink>
   ) : onClick ? (
-    <button type="button" data-slot="kpi" disabled={disabled} className={KPI_ACTION} onClick={onClick}>{card}</button>
-  ) : card;
+    <button type="button" data-slot="kpi" disabled={disabled} className={KPI_ACTION} onClick={onClick}>
+      {card}
+    </button>
+  ) : (
+    card
+  );
   return surface;
 }
 
 /** Linha de indicadores; com `label`, vira uma região nomeada (ex.: "Indicadores"). */
-export const KpiRow = ({ children, label, className }: { children: ReactNode; label?: string; className?: string }) => {
-  const grid = cn('grid grid-cols-[repeat(auto-fit,minmax(min(100%,var(--size-kpi-min-w)),1fr))] gap-4', className);
-  if (label) return <section data-slot="kpi-row" aria-label={label} className={grid}>{children}</section>;
-  return <div data-slot="kpi-row" className={grid}>{children}</div>;
+export const KpiRow = ({
+  children,
+  label,
+  className,
+}: {
+  children: ReactNode;
+  label?: string;
+  className?: string;
+}) => {
+  const grid = cn(
+    'grid grid-cols-[repeat(auto-fit,minmax(min(100%,var(--size-kpi-min-w)),1fr))] gap-4',
+    className,
+  );
+  if (label)
+    return (
+      <section data-slot="kpi-row" aria-label={label} className={grid}>
+        {children}
+      </section>
+    );
+  return (
+    <div data-slot="kpi-row" className={grid}>
+      {children}
+    </div>
+  );
 };
 
 /**
@@ -439,10 +696,26 @@ export function EmptyState({
       <div data-slot="empty" className="flex w-full min-w-0 items-center justify-between gap-3 px-4 py-2.5">
         <div className="min-w-0 flex-1 text-left">
           {/* Peso 500: o título da lista vazia não leva os 600 dos cabeçalhos. */}
-          <div data-slot="empty-title" role="heading" aria-level={2} className="text-sm font-medium text-muted-foreground">{title}</div>
-          {description && <p data-slot="empty-description" className="m-0 text-xs font-normal text-muted-foreground">{description}</p>}
+          <div
+            data-slot="empty-title"
+            role="heading"
+            aria-level={2}
+            className="text-sm font-medium text-muted-foreground"
+          >
+            {title}
+          </div>
+          {description && (
+            <p data-slot="empty-description" className="m-0 text-xs font-normal text-muted-foreground">
+              {description}
+            </p>
+          )}
         </div>
-        {(action || learnMore) && <div data-slot="empty-content" className="flex shrink-0 items-center gap-3">{action}{learnMore}</div>}
+        {(action || learnMore) && (
+          <div data-slot="empty-content" className="flex shrink-0 items-center gap-3">
+            {action}
+            {learnMore}
+          </div>
+        )}
         {!hideIllustration && (
           <span aria-hidden className="inline-flex shrink-0 [&_.app-icon]:text-muted-foreground/50!">
             <Illustration name={illustration ?? 'empty'} size={16} />
@@ -454,12 +727,16 @@ export function EmptyState({
     <Empty>
       <EmptyHeader className="max-w-[var(--size-empty-copy-w)]">
         {/* Grade de 3:2 da identidade: 240×160 nas páginas e 120×80 no modo compacto (abas, cartões e listas). */}
-        {!hideIllustration && <EmptyMedia>
-          <Illustration name={illustration ?? 'empty'} size={compact ? 80 : 160} />
-        </EmptyMedia>}
+        {!hideIllustration && (
+          <EmptyMedia>
+            <Illustration name={illustration ?? 'empty'} size={compact ? 80 : 160} />
+          </EmptyMedia>
+        )}
         {level === 1 ? (
           <EmptyTitle>
-            <PageTitle data-slot="empty-heading" className="text-lg outline-none">{title}</PageTitle>
+            <PageTitle data-slot="empty-heading" className="text-lg outline-none">
+              {title}
+            </PageTitle>
           </EmptyTitle>
         ) : (
           <EmptyTitle role="heading" aria-level={2}>
@@ -545,9 +822,22 @@ export function Banner({
  * Título do PageHeader, em 24 px como os títulos de página do Astrea; nas etapas de acesso, `display` usa o degrau maior
  * sem criar outra barra de ações.
  */
-export function PageTitle({ display, className, ...props }: HTMLAttributes<HTMLHeadingElement> & { display?: boolean }) {
-  return <h1 data-slot="page-header-title" {...props} className={cn('m-0 font-heading font-semibold text-foreground [overflow-wrap:anywhere]',
-    display ? 'text-2xl tracking-tight text-balance sm:text-3xl' : 'text-2xl leading-8', className)} />;
+export function PageTitle({
+  display,
+  className,
+  ...props
+}: HTMLAttributes<HTMLHeadingElement> & { display?: boolean }) {
+  return (
+    <h1
+      data-slot="page-header-title"
+      {...props}
+      className={cn(
+        'm-0 font-heading font-semibold text-foreground [overflow-wrap:anywhere]',
+        display ? 'text-2xl tracking-tight text-balance sm:text-3xl' : 'text-2xl leading-8',
+        className,
+      )}
+    />
+  );
 }
 
 /**
@@ -577,18 +867,37 @@ export function PageHeader({
   className?: string;
 }) {
   const heading = <PageTitle>{title}</PageTitle>;
-  const actionBar = (className?: string) => actions && <div className={cn('ml-auto flex max-w-full flex-wrap items-center justify-end gap-2 [&>.row]:contents icon-actions', className)}>{actions}</div>;
+  const actionBar = (className?: string) =>
+    actions && (
+      <div
+        className={cn(
+          'ml-auto flex max-w-full flex-wrap items-center justify-end gap-2 [&>.row]:contents icon-actions',
+          className,
+        )}
+      >
+        {actions}
+      </div>
+    );
   if (summary || media) {
     return (
       <div data-slot="page-header" className={cn('mb-6 min-w-0', className)}>
         {back}
         {/* No celular o avatar e as ações dividem a primeira linha e o nome e os dados ocupam a largura toda abaixo
             (sem o menu ⋮ sozinho numa linha); a partir de 768px o resumo volta a ser uma linha só. */}
-        <section aria-label="Resumo" data-slot="page-header-summary" className="flex flex-wrap items-start gap-4 rounded-lg bg-card p-4 text-card-foreground ring-1 ring-border dark:ring-ink-neutral/10 md:gap-5 md:p-6">
+        <section
+          aria-label="Resumo"
+          data-slot="page-header-summary"
+          className="flex flex-wrap items-start gap-4 rounded-lg bg-card p-4 text-card-foreground ring-1 ring-border dark:ring-ink-neutral/10 md:gap-5 md:p-6"
+        >
           {media}
           <div className={cn('min-w-0 flex-1 basis-64 max-md:basis-full', media && 'max-md:order-last')}>
-            <div className="flex flex-wrap items-center gap-2">{heading}{badges}</div>
-            {subtitle && <div className="mt-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">{subtitle}</div>}
+            <div className="flex flex-wrap items-center gap-2">
+              {heading}
+              {badges}
+            </div>
+            {subtitle && (
+              <div className="mt-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">{subtitle}</div>
+            )}
             {alert && <p className="mt-1 mb-0 text-sm text-destructive">{alert}</p>}
           </div>
           {/* Base flexível no celular: as ações ocupam o espaço ao lado do avatar e quebram dentro dele, à direita. */}
@@ -600,11 +909,21 @@ export function PageHeader({
   return (
     <div
       data-slot="page-header"
-      className={cn('mb-6 flex min-h-9.5 flex-wrap items-center justify-between gap-4 max-md:items-start', className)}
+      className={cn(
+        'mb-6 flex min-h-9.5 flex-wrap items-center justify-between gap-4 max-md:items-start',
+        className,
+      )}
     >
       <div className="min-w-0 [overflow-wrap:anywhere]">
         {back && <div>{back}</div>}
-        {badges ? <div className="flex flex-wrap items-center gap-2">{heading}{badges}</div> : heading}
+        {badges ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {heading}
+            {badges}
+          </div>
+        ) : (
+          heading
+        )}
         {subtitle && <div className="mt-1 text-sm text-muted-foreground">{subtitle}</div>}
         {alert && <p className="mt-1 mb-0 text-sm text-destructive">{alert}</p>}
       </div>
@@ -617,7 +936,19 @@ export function PageHeader({
  * Texto pré-formatado (logs, exemplos, JSON) com rolagem própria: `muted` (padrão) sobre o fundo suave e `terminal`
  * para saídas de comandos. A área rolável recebe foco pelo teclado; `label` dá o nome dela aos leitores de tela.
  */
-export function CodeBlock({ children, variant = 'muted', wrap, label, className }: { children: ReactNode; variant?: 'muted' | 'terminal'; wrap?: boolean; label?: string; className?: string }) {
+export function CodeBlock({
+  children,
+  variant = 'muted',
+  wrap,
+  label,
+  className,
+}: {
+  children: ReactNode;
+  variant?: 'muted' | 'terminal';
+  wrap?: boolean;
+  label?: string;
+  className?: string;
+}) {
   return (
     <pre
       data-slot="code-block"
@@ -627,7 +958,9 @@ export function CodeBlock({ children, variant = 'muted', wrap, label, className 
       className={cn(
         'm-0 max-h-64 overflow-auto rounded-md p-3 font-mono text-xs leading-relaxed outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
         // O terminal é Marinho nos dois temas; no escuro, o contorno o separa do fundo, que também é Marinho.
-        variant === 'terminal' ? 'bg-neutral-950 text-neutral-100 dark:ring-1 dark:ring-border dark:ring-inset' : 'bg-muted text-foreground',
+        variant === 'terminal'
+          ? 'bg-neutral-950 text-neutral-100 dark:ring-1 dark:ring-border dark:ring-inset'
+          : 'bg-muted text-foreground',
         wrap && 'whitespace-pre-wrap [overflow-wrap:anywhere]',
         className,
       )}
@@ -666,9 +999,15 @@ export function PeriodNav({
 }) {
   return (
     <div data-slot="period-nav" className={cn('inline-flex max-w-full items-center gap-1', className)}>
-      <IconButton label={previousLabel} disabled={disabled} onClick={onPrevious}><ChevronLeftIcon /></IconButton>
-      <span aria-live="polite" className="min-w-40 text-center text-sm text-foreground tabular-nums">{label}</span>
-      <IconButton label={nextLabel} disabled={disabled} onClick={onNext}><ChevronRightIcon /></IconButton>
+      <IconButton label={previousLabel} disabled={disabled} onClick={onPrevious}>
+        <ChevronLeftIcon />
+      </IconButton>
+      <span aria-live="polite" className="min-w-40 text-center text-sm text-foreground tabular-nums">
+        {label}
+      </span>
+      <IconButton label={nextLabel} disabled={disabled} onClick={onNext}>
+        <ChevronRightIcon />
+      </IconButton>
     </div>
   );
 }
@@ -744,20 +1083,42 @@ export function ProgressBar({
   valueText?: string;
 }) {
   const percent = Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 0;
-  const bar = <ProgressBarTrack percent={percent} label={label} tone={tone} className={className} valueText={valueText} />;
+  const bar = (
+    <ProgressBarTrack
+      percent={percent}
+      label={label}
+      tone={tone}
+      className={className}
+      valueText={valueText}
+    />
+  );
   if (!showLabel && !showValue) return bar;
   return (
     <div data-slot="progress-bar" className="min-w-0 flex-1">
       <div aria-hidden className="mb-1 flex items-baseline justify-between gap-3 text-sm">
         <span className="min-w-0 truncate">{showLabel ? label : null}</span>
-        {showValue && <span className="shrink-0 text-muted-foreground tabular-nums">{Math.round(percent)}%</span>}
+        {showValue && (
+          <span className="shrink-0 text-muted-foreground tabular-nums">{Math.round(percent)}%</span>
+        )}
       </div>
       {bar}
     </div>
   );
 }
 
-function ProgressBarTrack({ percent, label, tone, className, valueText }: { percent: number; label: string; tone: 'primary' | 'success' | 'warning' | 'danger'; className?: string; valueText?: string }) {
+function ProgressBarTrack({
+  percent,
+  label,
+  tone,
+  className,
+  valueText,
+}: {
+  percent: number;
+  label: string;
+  tone: 'primary' | 'success' | 'warning' | 'danger';
+  className?: string;
+  valueText?: string;
+}) {
   // O `Progress` do shadcn usa `value` só no indicador; o valor acessível é repassado ao Radix explicitamente. Os tons
   // são os de status do tema, os mesmos da bolinha de situação e do valor dos indicadores (`KPI_TONE_TEXT`).
   return (
@@ -767,11 +1128,15 @@ function ProgressBarTrack({ percent, label, tone, className, valueText }: { perc
       aria-label={label}
       aria-valuenow={percent}
       aria-valuetext={valueText}
-      className={cn('min-w-0 flex-1', {
-        '[&_[data-slot=progress-indicator]]:bg-success': tone === 'success',
-        '[&_[data-slot=progress-indicator]]:bg-warning': tone === 'warning',
-        '[&_[data-slot=progress-indicator]]:bg-destructive': tone === 'danger',
-      }, className)}
+      className={cn(
+        'min-w-0 flex-1',
+        {
+          '[&_[data-slot=progress-indicator]]:bg-success': tone === 'success',
+          '[&_[data-slot=progress-indicator]]:bg-warning': tone === 'warning',
+          '[&_[data-slot=progress-indicator]]:bg-destructive': tone === 'danger',
+        },
+        className,
+      )}
     />
   );
 }
@@ -782,11 +1147,29 @@ export function PageLoading({ label = 'Carregando página' }: { label?: string }
 }
 
 /** Carregamento de uma área ou, em `compact`, de uma linha (ex.: enquanto o botão de acesso carrega). */
-export function Spinner({ label = 'Carregando…', compact, className }: { label?: string; compact?: boolean; className?: string }) {
+export function Spinner({
+  label = 'Carregando…',
+  compact,
+  className,
+}: {
+  label?: string;
+  compact?: boolean;
+  className?: string;
+}) {
   return (
-    <div data-slot="loading" role="status" className={cn('flex w-full items-center justify-center text-sm text-muted-foreground', compact ? 'min-h-(--control-h-md) gap-2' : 'flex-col gap-3 p-9', className)}>
+    <div
+      data-slot="loading"
+      role="status"
+      className={cn(
+        'flex w-full items-center justify-center text-sm text-muted-foreground',
+        compact ? 'min-h-(--control-h-md) gap-2' : 'flex-col gap-3 p-9',
+        className,
+      )}
+    >
       {/* O rótulo visível anuncia o andamento; o ícone é só decorativo. */}
-      <SpinnerIcon className={cn('shrink-0 text-primary-text', compact ? 'size-(--icon-sm)' : 'size-(--icon-2xl)')} />
+      <SpinnerIcon
+        className={cn('shrink-0 text-primary-text', compact ? 'size-(--icon-sm)' : 'size-(--icon-2xl)')}
+      />
       {label}
     </div>
   );
@@ -814,16 +1197,35 @@ export function Skeleton({
  * Pares de chave e valor. O padrão é a grade de duas colunas dos detalhes; `inline` põe a chave à esquerda e o valor
  * à direita na mesma linha (resumos em cartões estreitos) e `divided` separa cada linha (cartões `flush`).
  */
-export function DescriptionList({ items, inline, divided }: { items: [ReactNode, ReactNode][]; inline?: boolean; divided?: boolean }) {
+export function DescriptionList({
+  items,
+  inline,
+  divided,
+}: {
+  items: [ReactNode, ReactNode][];
+  inline?: boolean;
+  divided?: boolean;
+}) {
   if (inline) {
     return (
-      <dl data-slot="description-list" className={cn('m-0 text-sm', divided ? 'divide-y divide-border' : 'flex flex-col gap-2.5')}>
+      <dl
+        data-slot="description-list"
+        className={cn('m-0 text-sm', divided ? 'divide-y divide-border' : 'flex flex-col gap-2.5')}
+      >
         {/* Chave e valor na mesma linha quando cabem; senão o valor desce inteiro, alinhado à direita (sem partir
             números como "R$ 10.890,50" ao lado de uma chave longa no celular). */}
         {items.map(([k, v], i) => (
-          <div key={i} className={cn('flex flex-wrap justify-between gap-x-4 gap-y-0.5', divided && 'items-center px-5 py-2.5')}>
+          <div
+            key={i}
+            className={cn(
+              'flex flex-wrap justify-between gap-x-4 gap-y-0.5',
+              divided && 'items-center px-5 py-2.5',
+            )}
+          >
             <dt className="min-w-0 text-muted-foreground">{k}</dt>
-            <dd className="m-0 ml-auto min-w-0 max-w-full text-right text-foreground [overflow-wrap:anywhere]">{v === null || v === undefined || v === '' ? '—' : v}</dd>
+            <dd className="m-0 ml-auto min-w-0 max-w-full text-right text-foreground [overflow-wrap:anywhere]">
+              {v === null || v === undefined || v === '' ? '—' : v}
+            </dd>
           </div>
         ))}
       </dl>
@@ -837,7 +1239,9 @@ export function DescriptionList({ items, inline, divided }: { items: [ReactNode,
       {items.map(([k, v], i) => (
         <div key={i} className="contents">
           <dt className="text-muted-foreground">{k}</dt>
-          <dd className="m-0 break-words text-foreground max-md:mb-3">{v === null || v === undefined || v === '' ? '—' : v}</dd>
+          <dd className="m-0 break-words text-foreground max-md:mb-3">
+            {v === null || v === undefined || v === '' ? '—' : v}
+          </dd>
         </div>
       ))}
     </dl>
@@ -858,7 +1262,10 @@ export function Section({
       {(title || action) && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
           {title && (
-            <h2 data-slot="section-title" className="m-0 font-heading text-xl leading-7 font-semibold text-foreground">
+            <h2
+              data-slot="section-title"
+              className="m-0 font-heading text-xl leading-7 font-semibold text-foreground"
+            >
               {title}
             </h2>
           )}
@@ -922,7 +1329,10 @@ export function Pagination({
   };
   return (
     <PaginationRoot
-      className={cn('mx-0 mt-2 flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 text-sm text-muted-foreground', className)}
+      className={cn(
+        'mx-0 mt-2 flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 text-sm text-muted-foreground',
+        className,
+      )}
       aria-label="Paginação"
     >
       <span role="status" className="tabular-nums">
@@ -931,8 +1341,12 @@ export function Pagination({
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {onPageSize && sizes.length > 1 && (
           <div className="w-fit">
-            <Select aria-label="Linhas por página" value={String(pageSize)} onChange={event => onPageSize(Number(event.target.value))}
-              options={sizes.map(n => ({ value: String(n), label: `${n} por página` }))} />
+            <Select
+              aria-label="Linhas por página"
+              value={String(pageSize)}
+              onChange={(event) => onPageSize(Number(event.target.value))}
+              options={sizes.map((n) => ({ value: String(n), label: `${n} por página` }))}
+            />
           </div>
         )}
         {/* Paginação compacta (desde 08/12/2026): setas em caixas de 20 px e números em caixas de no mínimo 24 px, com 28 px de
@@ -1057,16 +1471,30 @@ export function FormSection({
   const heading = (
     <span className="min-w-0 flex-1">
       {title}
-      {required && <span className="ml-0.5 text-destructive" aria-hidden>*</span>}
+      {required && (
+        <span className="ml-0.5 text-destructive" aria-hidden>
+          *
+        </span>
+      )}
     </span>
   );
   const titleClass = 'm-0 flex min-w-0 items-center gap-2.5 text-base font-semibold text-foreground';
-  const describe = description && <p id={descriptionId} className="m-0 mt-1 text-sm text-muted-foreground">{description}</p>;
+  const describe = description && (
+    <p id={descriptionId} className="m-0 mt-1 text-sm text-muted-foreground">
+      {description}
+    </p>
+  );
   if (!collapsible) {
     return (
-      <section data-slot="form-section" aria-labelledby={titleId} className={cn('flex min-w-0 flex-col gap-4', className)}>
+      <section
+        data-slot="form-section"
+        aria-labelledby={titleId}
+        className={cn('flex min-w-0 flex-col gap-4', className)}
+      >
         <div className="border-b border-border pb-2">
-          <h2 id={titleId} className={titleClass}>{heading}</h2>
+          <h2 id={titleId} className={titleClass}>
+            {heading}
+          </h2>
           {describe}
         </div>
         {children}
@@ -1075,7 +1503,11 @@ export function FormSection({
   }
   return (
     <Collapsible asChild open={open} onOpenChange={change}>
-      <section data-slot="form-section" aria-labelledby={titleId} className={cn('flex min-w-0 flex-col', className)}>
+      <section
+        data-slot="form-section"
+        aria-labelledby={titleId}
+        className={cn('flex min-w-0 flex-col', className)}
+      >
         <div className="border-b border-border pb-2">
           <h2 id={titleId} className="m-0">
             <CollapsibleTrigger
@@ -1083,7 +1515,11 @@ export function FormSection({
               className={cn(titleClass, 'group/section w-full rounded-md text-left outline-none')}
             >
               {heading}
-              <ChevronDownIcon size="sm" aria-hidden className="shrink-0 text-muted-foreground transition-transform group-hover/section:text-foreground group-data-[state=open]/section:rotate-180 motion-reduce:transition-none" />
+              <ChevronDownIcon
+                size="sm"
+                aria-hidden
+                className="shrink-0 text-muted-foreground transition-transform group-hover/section:text-foreground group-data-[state=open]/section:rotate-180 motion-reduce:transition-none"
+              />
             </CollapsibleTrigger>
           </h2>
           {describe}
@@ -1123,10 +1559,23 @@ export function Disclosure({
   className?: string;
 }) {
   return (
-    <Collapsible className={cn('min-w-0', className)} open={open} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
+    <Collapsible
+      className={cn('min-w-0', className)}
+      open={open}
+      defaultOpen={defaultOpen}
+      onOpenChange={onOpenChange}
+    >
       <CollapsibleTrigger asChild>
-        <Button type="button" variant="ghost" size="sm" className="group max-w-full justify-start whitespace-normal">
-          <ChevronDownIcon aria-hidden className="size-4.5 shrink-0 transition-transform group-data-[state=open]:rotate-180" />
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="group max-w-full justify-start whitespace-normal"
+        >
+          <ChevronDownIcon
+            aria-hidden
+            className="size-4.5 shrink-0 transition-transform group-data-[state=open]:rotate-180"
+          />
           {title}
         </Button>
       </CollapsibleTrigger>

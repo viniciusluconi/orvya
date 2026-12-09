@@ -65,7 +65,10 @@ export const searchApiQuerySchema = z.object({
 });
 
 const optionalInteger = (min: number, max: number) =>
-  z.preprocess((v) => (v === '' || v === null ? undefined : v), z.coerce.number().int().min(min).max(max).optional());
+  z.preprocess(
+    (v) => (v === '' || v === null ? undefined : v),
+    z.coerce.number().int().min(min).max(max).optional(),
+  );
 const optionalUsd = z.preprocess(
   (v) => (v === '' || v === null ? undefined : v),
   z.coerce.number().min(0).max(10000).optional(),

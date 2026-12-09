@@ -23,12 +23,7 @@ import {
   FieldLabel,
 } from '@orvya/ui/shadcn/field';
 import { Input } from '@orvya/ui/shadcn/input';
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from '@orvya/ui/shadcn/input-group';
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@orvya/ui/shadcn/input-group';
 import { Label } from '@orvya/ui/shadcn/label';
 import { NativeSelect, NativeSelectOption } from '@orvya/ui/shadcn/native-select';
 import { RadioGroup as RadioGroupRoot, RadioGroupItem } from '@orvya/ui/shadcn/radio-group';
@@ -93,7 +88,11 @@ export function Field({
             )}
           </FieldLabel>
           {/* Ação ao lado do rótulo sem aumentar a linha: os campos lado a lado ficam alinhados. */}
-          {labelExtra && <span data-slot="field-label-extra" className="-my-2 flex items-center">{labelExtra}</span>}
+          {labelExtra && (
+            <span data-slot="field-label-extra" className="-my-2 flex items-center">
+              {labelExtra}
+            </span>
+          )}
         </div>
       )}
       <FieldContext.Provider value={{ labelId, descriptionId, invalid: !!error, required }}>
@@ -122,7 +121,6 @@ export function Field({
 }
 
 type Common = { invalid?: boolean };
-
 
 export const TextInput = forwardRef<
   HTMLInputElement,
@@ -153,20 +151,16 @@ export const TextInput = forwardRef<
   const aria = useFieldControl({ invalid, ...rest });
   if (!icon && !leadingIcon && !trailingActions)
     return (
-      <Tooltip content={title}><Input
-        ref={ref}
-        className={className}
-        {...rest}
-        {...aria}
-      /></Tooltip>
+      <Tooltip content={title}>
+        <Input ref={ref} className={className} {...rest} {...aria} />
+      </Tooltip>
     );
   const align = iconPosition === 'left' ? 'inline-start' : 'inline-end';
   return (
-    <InputGroup
-      data-disabled={rest.disabled || undefined}
-      className={undefined}
-    >
-      <Tooltip content={title}><InputGroupInput ref={ref} className={className} {...rest} {...aria} /></Tooltip>
+    <InputGroup data-disabled={rest.disabled || undefined} className={undefined}>
+      <Tooltip content={title}>
+        <InputGroupInput ref={ref} className={className} {...rest} {...aria} />
+      </Tooltip>
       {leadingIcon && (
         <InputGroupAddon align="inline-start" aria-hidden>
           {leadingIcon}
@@ -201,7 +195,7 @@ export const TextInput = forwardRef<
 
 export const ColorInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
   function ColorInput({ className, ...props }, ref) {
-    return <TextInput {...props} type="color" ref={ref} className={cn("cursor-pointer", className)} />;
+    return <TextInput {...props} type="color" ref={ref} className={cn('cursor-pointer', className)} />;
   },
 );
 
@@ -209,13 +203,15 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
   function Textarea({ invalid, className, title, ...rest }, ref) {
     const aria = useFieldControl({ invalid, ...rest });
     return (
-      <Tooltip content={title}><TextareaRoot
-        ref={ref}
-        // Com `rows` explícito a altura pedida pela tela prevalece sobre o ajuste ao conteúdo.
-        className={cn(rest.rows && '[field-sizing:fixed]', className)}
-        {...rest}
-        {...aria}
-      /></Tooltip>
+      <Tooltip content={title}>
+        <TextareaRoot
+          ref={ref}
+          // Com `rows` explícito a altura pedida pela tela prevalece sobre o ajuste ao conteúdo.
+          className={cn(rest.rows && '[field-sizing:fixed]', className)}
+          {...rest}
+          {...aria}
+        />
+      </Tooltip>
     );
   },
 );
@@ -241,12 +237,7 @@ export function SearchField({
   onClear?: () => void;
 }) {
   return (
-    <div
-      role="search"
-      aria-label={inputLabel}
-      className={cn('page-toolbar', className)}
-      style={style}
-    >
+    <div role="search" aria-label={inputLabel} className={cn('page-toolbar', className)} style={style}>
       {filters}
       {actions}
       <SearchBox {...props} inputLabel={inputLabel} onClear={onClear} />
@@ -261,31 +252,48 @@ export interface Option<V extends string = string> {
   disabled?: boolean;
 }
 
-export type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & Common & Pick<ComponentProps<typeof NativeSelect>, 'onCreate' | 'createLabel' | 'leadingIcon'> & {
-  options: Option[];
-  placeholder?: string;
-  /** Instrução quando não há valor, não uma opção que permite limpar a seleção. */
-  placeholderOnly?: boolean;
-};
+export type SelectProps = SelectHTMLAttributes<HTMLSelectElement> &
+  Common &
+  Pick<ComponentProps<typeof NativeSelect>, 'onCreate' | 'createLabel' | 'leadingIcon'> & {
+    options: Option[];
+    placeholder?: string;
+    /** Instrução quando não há valor, não uma opção que permite limpar a seleção. */
+    placeholderOnly?: boolean;
+  };
 
 /**
  * Seletor único: o `<select>` nativo é o campo (register, reset, foco de erro e FormData) e a lista aberta é o menu
  * compartilhado do design system (no toque, a lista do aparelho), com cadastro opcional por um botão "+" ao lado.
  */
-export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select({ invalid, className, style, options, placeholder, placeholderOnly, title, size: _size, ...rest }, ref) {
+export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select(
+  { invalid, className, style, options, placeholder, placeholderOnly, title, size: _size, ...rest },
+  ref,
+) {
   const aria = useFieldControl({ invalid, ...rest });
-  const choices = placeholder === undefined
-    ? options
-    : [{ value: '', label: placeholder }, ...options.filter((option) => option.value !== '')];
+  const choices =
+    placeholder === undefined
+      ? options
+      : [{ value: '', label: placeholder }, ...options.filter((option) => option.value !== '')];
   return (
-    <div data-slot="select" className="w-full min-w-0 *:data-[slot=native-select-wrapper]:w-full" style={style}>
-      <Tooltip content={title}><NativeSelect {...rest} {...aria} ref={ref} className={className}>
-        {choices.map((option) => (
-          <NativeSelectOption key={option.value} value={option.value} disabled={option.disabled} hidden={placeholderOnly && placeholder !== undefined && option.value === ''}>
-            {option.label}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect></Tooltip>
+    <div
+      data-slot="select"
+      className="w-full min-w-0 *:data-[slot=native-select-wrapper]:w-full"
+      style={style}
+    >
+      <Tooltip content={title}>
+        <NativeSelect {...rest} {...aria} ref={ref} className={className}>
+          {choices.map((option) => (
+            <NativeSelectOption
+              key={option.value}
+              value={option.value}
+              disabled={option.disabled}
+              hidden={placeholderOnly && placeholder !== undefined && option.value === ''}
+            >
+              {option.label}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </Tooltip>
     </div>
   );
 });
@@ -303,15 +311,37 @@ export const Checkbox = forwardRef<
   const aria = useFieldControl(rest);
   return (
     <div data-slot="checkbox-field" className={cn('flex items-center gap-2', className)}>
-      <CheckboxRoot {...aria} {...rest} aria-labelledby={rest['aria-labelledby'] ?? (label ? undefined : aria['aria-labelledby'])} id={id} ref={ref} disabled={disabled} checked={indeterminate ? 'indeterminate' : checked} />
-      {label && <Label htmlFor={id} className="cursor-pointer font-normal leading-snug peer-disabled:cursor-not-allowed peer-disabled:opacity-50">{label}</Label>}
+      <CheckboxRoot
+        {...aria}
+        {...rest}
+        aria-labelledby={rest['aria-labelledby'] ?? (label ? undefined : aria['aria-labelledby'])}
+        id={id}
+        ref={ref}
+        disabled={disabled}
+        checked={indeterminate ? 'indeterminate' : checked}
+      />
+      {label && (
+        <Label
+          htmlFor={id}
+          className="cursor-pointer font-normal leading-snug peer-disabled:cursor-not-allowed peer-disabled:opacity-50"
+        >
+          {label}
+        </Label>
+      )}
     </div>
   );
 });
 
 /** Em células distintas de uma matriz não há raiz visual comum. O `name` nativo forma um só grupo,
  * com uma parada de Tab e navegação pelas setas, sem inventar um radiogroup de uma opção por célula. */
-export function Radio({ label, onCheckedChange, name, value = 'selected', className, ...props }: Omit<ComponentProps<'input'>, 'type' | 'onChange' | 'name' | 'value'> & {
+export function Radio({
+  label,
+  onCheckedChange,
+  name,
+  value = 'selected',
+  className,
+  ...props
+}: Omit<ComponentProps<'input'>, 'type' | 'onChange' | 'name' | 'value'> & {
   label?: ReactNode;
   onCheckedChange?: () => void;
   name: string;
@@ -319,9 +349,25 @@ export function Radio({ label, onCheckedChange, name, value = 'selected', classN
 }) {
   const autoId = useId();
   const id = props.id ?? autoId;
-  const input = <input {...props} id={id} type="radio" name={name} value={value}
-    onChange={() => onCheckedChange?.()} className={cn('size-4 shrink-0 accent-primary-action', className)} />;
-  return label ? <Label htmlFor={id} className="flex items-center gap-2 font-normal">{input}{label}</Label> : input;
+  const input = (
+    <input
+      {...props}
+      id={id}
+      type="radio"
+      name={name}
+      value={value}
+      onChange={() => onCheckedChange?.()}
+      className={cn('size-4 shrink-0 accent-primary-action', className)}
+    />
+  );
+  return label ? (
+    <Label htmlFor={id} className="flex items-center gap-2 font-normal">
+      {input}
+      {label}
+    </Label>
+  ) : (
+    input
+  );
 }
 
 export function RadioGroup<V extends string>({
@@ -353,9 +399,14 @@ export function RadioGroup<V extends string>({
       value={value ?? ''}
       onValueChange={(next) => onChange(next as V)}
       disabled={disabled}
-      className={variant === 'cards'
-        ? cn('grid min-w-0 gap-3', !vertical && (options.length === 2 ? 'sm:grid-cols-2' : options.length > 2 && 'sm:grid-cols-3'))
-        : cn('flex flex-wrap', vertical ? 'flex-col gap-3' : 'gap-x-6 gap-y-3')}
+      className={
+        variant === 'cards'
+          ? cn(
+              'grid min-w-0 gap-3',
+              !vertical && (options.length === 2 ? 'sm:grid-cols-2' : options.length > 2 && 'sm:grid-cols-3'),
+            )
+          : cn('flex flex-wrap', vertical ? 'flex-col gap-3' : 'gap-x-6 gap-y-3')
+      }
       data-layout={variant === 'cards' ? 'cards' : vertical ? 'vertical' : 'inline'}
       aria-label={ariaLabel}
       {...aria}
@@ -364,22 +415,41 @@ export function RadioGroup<V extends string>({
         const id = `${auto}-${index}`;
         const off = disabled || o.disabled;
         return (
-          <Label key={o.value} htmlFor={id} className={cn(
-            'flex min-w-0 gap-2 font-normal', off ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
-            variant === 'cards' && [
-              'items-start gap-3 rounded-lg border bg-card p-3.5 has-focus-visible:ring-2 has-focus-visible:ring-ring',
-              o.value === value ? 'border-primary-action bg-primary-soft' : !off && 'hover:bg-muted',
-            ],
-          )}>
-            <RadioGroupItem id={id} value={o.value} disabled={o.disabled} className={variant === 'cards' ? 'mt-0.5' : undefined}
-              aria-labelledby={`${id}-label`} aria-describedby={o.description ? `${id}-hint` : undefined} />
+          <Label
+            key={o.value}
+            htmlFor={id}
+            className={cn(
+              'flex min-w-0 gap-2 font-normal',
+              off ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
+              variant === 'cards' && [
+                'items-start gap-3 rounded-lg border bg-card p-3.5 has-focus-visible:ring-2 has-focus-visible:ring-ring',
+                o.value === value ? 'border-primary-action bg-primary-soft' : !off && 'hover:bg-muted',
+              ],
+            )}
+          >
+            <RadioGroupItem
+              id={id}
+              value={o.value}
+              disabled={o.disabled}
+              className={variant === 'cards' ? 'mt-0.5' : undefined}
+              aria-labelledby={`${id}-label`}
+              aria-describedby={o.description ? `${id}-hint` : undefined}
+            />
             <span className="min-w-0">
               {/* Nome da opção em 400 também nos cartões, como os nomes com descrição das listas. */}
               <span id={`${id}-label`} className="flex items-start gap-2">
-                {o.icon && <span aria-hidden className="inline-flex shrink-0 items-center">{o.icon}</span>}
+                {o.icon && (
+                  <span aria-hidden className="inline-flex shrink-0 items-center">
+                    {o.icon}
+                  </span>
+                )}
                 {o.label}
               </span>
-              {o.description && <span id={`${id}-hint`} className="mt-1 block text-xs leading-snug text-muted-foreground">{o.description}</span>}
+              {o.description && (
+                <span id={`${id}-hint`} className="mt-1 block text-xs leading-snug text-muted-foreground">
+                  {o.description}
+                </span>
+              )}
             </span>
           </Label>
         );
@@ -401,7 +471,9 @@ export function Switch({
 }) {
   const labelId = useId();
   return (
-    <Label className={cn('cursor-pointer font-normal leading-snug', disabled && 'cursor-not-allowed opacity-50')}>
+    <Label
+      className={cn('cursor-pointer font-normal leading-snug', disabled && 'cursor-not-allowed opacity-50')}
+    >
       <SwitchRoot
         checked={checked}
         disabled={disabled}
@@ -455,9 +527,13 @@ export function Segmented<V extends string>({
       ))}
     </List>
   );
-  return idPrefix
-    ? <TabsPrimitive.Root value={value} activationMode="manual" className="flex min-w-0 max-w-full">{list}</TabsPrimitive.Root>
-    : list;
+  return idPrefix ? (
+    <TabsPrimitive.Root value={value} activationMode="manual" className="flex min-w-0 max-w-full">
+      {list}
+    </TabsPrimitive.Root>
+  ) : (
+    list
+  );
 }
 
 /** Grade de campos em linha (2/3 colunas) que colapsa no mobile. */
@@ -492,18 +568,19 @@ export function FormStack({ children, className }: { children: ReactNode; classN
 }
 
 /** Campo compatível com gerenciadores de senha e alternância nomeada. */
-export const PasswordInput = forwardRef<HTMLInputElement, Omit<React.ComponentProps<typeof TextInput>, 'type'>>(
-  function PasswordInput(props, ref) {
-    const [visible, setVisible] = useState(false);
-    return (
-      <TextInput
-        {...props}
-        ref={ref}
-        type={visible ? 'text' : 'password'}
-        icon={visible ? <EyeOffIcon /> : <EyeIcon />}
-        iconLabel={visible ? 'Ocultar senha' : 'Mostrar senha'}
-        onIconClick={() => setVisible((value) => !value)}
-      />
-    );
-  },
-);
+export const PasswordInput = forwardRef<
+  HTMLInputElement,
+  Omit<React.ComponentProps<typeof TextInput>, 'type'>
+>(function PasswordInput(props, ref) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <TextInput
+      {...props}
+      ref={ref}
+      type={visible ? 'text' : 'password'}
+      icon={visible ? <EyeOffIcon /> : <EyeIcon />}
+      iconLabel={visible ? 'Ocultar senha' : 'Mostrar senha'}
+      onIconClick={() => setVisible((value) => !value)}
+    />
+  );
+});

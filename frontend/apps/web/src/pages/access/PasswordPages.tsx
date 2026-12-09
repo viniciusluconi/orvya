@@ -10,7 +10,11 @@ import { carriedEmail } from './accessData';
 type ResetRequest = PasswordResetChallenge & { email: string };
 type NewPassword = { password: string; confirm: string };
 
-const loginAside = <>Lembrou a senha? <Link to="/login">Entrar</Link></>;
+const loginAside = (
+  <>
+    Lembrou a senha? <Link to="/login">Entrar</Link>
+  </>
+);
 
 async function requestReset(email: string): Promise<ResetRequest> {
   return { ...(await api.post<PasswordResetChallenge>('/auth/forgot-password', { email })), email };
@@ -24,16 +28,47 @@ function checkNewPassword({ password, confirm }: NewPassword): Partial<NewPasswo
 }
 
 /** Nova senha e confirmação, com as dicas de senha forte. */
-function NewPasswordFields({ value, onChange, problems, disabled }: { value: NewPassword; onChange: (value: NewPassword) => void; problems: Partial<NewPassword>; disabled?: boolean }) {
-  return <>
-    <Field htmlFor="password" label="Nova senha" required hint="Use pelo menos 6 caracteres." error={problems.password}>
-      <PasswordInput id="password" autoComplete="new-password" autoFocus value={value.password} disabled={disabled} onChange={(event) => onChange({ ...value, password: event.target.value })} />
-    </Field>
-    <PasswordTips value={value.password} />
-    <Field htmlFor="confirm" label="Confirmar senha" required error={problems.confirm}>
-      <PasswordInput id="confirm" autoComplete="new-password" value={value.confirm} disabled={disabled} onChange={(event) => onChange({ ...value, confirm: event.target.value })} />
-    </Field>
-  </>;
+function NewPasswordFields({
+  value,
+  onChange,
+  problems,
+  disabled,
+}: {
+  value: NewPassword;
+  onChange: (value: NewPassword) => void;
+  problems: Partial<NewPassword>;
+  disabled?: boolean;
+}) {
+  return (
+    <>
+      <Field
+        htmlFor="password"
+        label="Nova senha"
+        required
+        hint="Use pelo menos 6 caracteres."
+        error={problems.password}
+      >
+        <PasswordInput
+          id="password"
+          autoComplete="new-password"
+          autoFocus
+          value={value.password}
+          disabled={disabled}
+          onChange={(event) => onChange({ ...value, password: event.target.value })}
+        />
+      </Field>
+      <PasswordTips value={value.password} />
+      <Field htmlFor="confirm" label="Confirmar senha" required error={problems.confirm}>
+        <PasswordInput
+          id="confirm"
+          autoComplete="new-password"
+          value={value.confirm}
+          disabled={disabled}
+          onChange={(event) => onChange({ ...value, confirm: event.target.value })}
+        />
+      </Field>
+    </>
+  );
 }
 
 /**
@@ -49,14 +84,43 @@ export function ForgotPasswordPage() {
   const [code, setCode] = useState('');
   const [codeProblem, setCodeProblem] = useState('');
   const [draft, setDraft] = useState<NewPassword>({ password: '', confirm: '' });
-  const received = (value: ResetRequest) => { setRequest(value); setEmail(value.email); setCode(''); setCodeProblem(''); setStep('code'); };
+  const received = (value: ResetRequest) => {
+    setRequest(value);
+    setEmail(value.email);
+    setCode('');
+    setCodeProblem('');
+    setStep('code');
+  };
   if (request && step === 'password') {
-    return <NewPasswordStep request={request} code={code} draft={draft} setDraft={setDraft} onBack={() => setStep('code')}
-      onCodeRejected={(message) => { setCodeProblem(message); setStep('code'); }} />;
+    return (
+      <NewPasswordStep
+        request={request}
+        code={code}
+        draft={draft}
+        setDraft={setDraft}
+        onBack={() => setStep('code')}
+        onCodeRejected={(message) => {
+          setCodeProblem(message);
+          setStep('code');
+        }}
+      />
+    );
   }
   if (request && step === 'code') {
-    return <CodeStep request={request} code={code} problem={codeProblem} onReceived={received}
-      onCode={(value) => { setCode(value); setCodeProblem(''); }} onNext={() => setStep('password')} onBack={() => setStep('email')} />;
+    return (
+      <CodeStep
+        request={request}
+        code={code}
+        problem={codeProblem}
+        onReceived={received}
+        onCode={(value) => {
+          setCode(value);
+          setCodeProblem('');
+        }}
+        onNext={() => setStep('password')}
+        onBack={() => setStep('email')}
+      />
+    );
   }
   return <EmailStep initial={email} onReceived={received} />;
 }
@@ -72,31 +136,69 @@ function EmailStep({ initial, onReceived }: { initial: string; onReceived: (valu
     event.preventDefault();
     if (busy) return;
     const parsed = emailSchema.safeParse(value);
-    if (!parsed.success) { setProblem(value.trim() ? 'Confira o e-mail digitado.' : 'Informe o e-mail da sua conta.'); input.current?.focus(); return; }
-    setBusy(true); setProblem('');
-    try { onReceived(await requestReset(parsed.data)); }
-    catch (error) { toast.error(errorMessage(error)); }
-    finally { setBusy(false); }
+    if (!parsed.success) {
+      setProblem(value.trim() ? 'Confira o e-mail digitado.' : 'Informe o e-mail da sua conta.');
+      input.current?.focus();
+      return;
+    }
+    setBusy(true);
+    setProblem('');
+    try {
+      onReceived(await requestReset(parsed.data));
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
   };
   return (
     <AccessPage brand="login" aside={loginAside}>
-      <AccessCard progress={{ step: 1, total: 3, label: 'Andamento da recuperação' }} labelledBy="reset-title">
-        <AccessHeading id="reset-title" title="Vamos recuperar o seu acesso">Informe o e-mail da conta. Enviamos para ele um código e um link para criar uma nova senha.</AccessHeading>
+      <AccessCard
+        progress={{ step: 1, total: 3, label: 'Andamento da recuperação' }}
+        labelledBy="reset-title"
+      >
+        <AccessHeading id="reset-title" title="Vamos recuperar o seu acesso">
+          Informe o e-mail da conta. Enviamos para ele um código e um link para criar uma nova senha.
+        </AccessHeading>
         <form noValidate className="flex flex-col gap-5" aria-labelledby="reset-title" onSubmit={submit}>
           <Field htmlFor="email" label="E-mail" error={problem}>
-            <TextInput ref={input} id="email" type="email" autoComplete="email" autoFocus placeholder="voce@escritorio.com.br" value={value} disabled={busy}
-              onChange={(event) => { setValue(event.target.value); setProblem(''); }} />
+            <TextInput
+              ref={input}
+              id="email"
+              type="email"
+              autoComplete="email"
+              autoFocus
+              placeholder="voce@escritorio.com.br"
+              value={value}
+              disabled={busy}
+              onChange={(event) => {
+                setValue(event.target.value);
+                setProblem('');
+              }}
+            />
           </Field>
-          <Button type="submit" size="lg" block loading={busy}>Enviar código por e-mail</Button>
+          <Button type="submit" size="lg" block loading={busy}>
+            Enviar código por e-mail
+          </Button>
         </form>
-        <Button variant="link" asChild className="self-center"><Link to="/login">Voltar ao login</Link></Button>
+        <Button variant="link" asChild className="self-center">
+          <Link to="/login">Voltar ao login</Link>
+        </Button>
       </AccessCard>
     </AccessPage>
   );
 }
 
 /** 2: o código de seis dígitos; reenviar ou corrigir o endereço. */
-function CodeStep({ request, code, problem, onCode, onReceived, onNext, onBack }: {
+function CodeStep({
+  request,
+  code,
+  problem,
+  onCode,
+  onReceived,
+  onNext,
+  onBack,
+}: {
   request: ResetRequest;
   code: string;
   problem: string;
@@ -112,29 +214,74 @@ function CodeStep({ request, code, problem, onCode, onReceived, onNext, onBack }
   const [missing, setMissing] = useState('');
   const resend = async () => {
     if (resending) return;
-    setResending(true); setNotice(''); setMissing('');
-    try { onReceived(await requestReset(request.email)); setNotice('Pedimos um novo código. Ele chega em instantes.'); }
-    catch (error) { toast.error(errorMessage(error)); }
-    finally { setResending(false); }
+    setResending(true);
+    setNotice('');
+    setMissing('');
+    try {
+      onReceived(await requestReset(request.email));
+      setNotice('Pedimos um novo código. Ele chega em instantes.');
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setResending(false);
+    }
   };
   return (
     <AccessPage brand="login" aside={loginAside}>
-      <AccessCard progress={{ step: 2, total: 3, label: 'Andamento da recuperação' }} labelledBy="reset-title">
+      <AccessCard
+        progress={{ step: 2, total: 3, label: 'Andamento da recuperação' }}
+        labelledBy="reset-title"
+      >
         <AccessHeading id="reset-title" title="Digite o código">
-          Se <strong className="text-foreground">{request.email}</strong> tiver conta no Orvya, o código de seis dígitos e o link já estão a caminho. Confira também o spam.
+          Se <strong className="text-foreground">{request.email}</strong> tiver conta no Orvya, o código de
+          seis dígitos e o link já estão a caminho. Confira também o spam.
         </AccessHeading>
-        <form noValidate className="flex flex-col gap-5" aria-labelledby="reset-title" onSubmit={(event) => {
-          event.preventDefault();
-          if (!/^\d{6}$/.test(code)) { setMissing('Digite os seis números do código.'); return; }
-          onNext();
-        }}>
-          <CodeInput id="reset-code" label="Código recebido" autoFocus value={code} disabled={resending} error={problem || missing || undefined}
-            hint={expired ? 'O código venceu. Peça outro abaixo.' : 'O código vale por 1 hora.'} onChange={(value) => { onCode(value); setMissing(''); }} />
-          {notice && <p role="status" className="m-0 text-sm text-muted-foreground">{notice}</p>}
-          <Button type="submit" size="lg" block disabled={expired}>Continuar</Button>
+        <form
+          noValidate
+          className="flex flex-col gap-5"
+          aria-labelledby="reset-title"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!/^\d{6}$/.test(code)) {
+              setMissing('Digite os seis números do código.');
+              return;
+            }
+            onNext();
+          }}
+        >
+          <CodeInput
+            id="reset-code"
+            label="Código recebido"
+            autoFocus
+            value={code}
+            disabled={resending}
+            error={problem || missing || undefined}
+            hint={expired ? 'O código venceu. Peça outro abaixo.' : 'O código vale por 1 hora.'}
+            onChange={(value) => {
+              onCode(value);
+              setMissing('');
+            }}
+          />
+          {notice && (
+            <p role="status" className="m-0 text-sm text-muted-foreground">
+              {notice}
+            </p>
+          )}
+          <Button type="submit" size="lg" block disabled={expired}>
+            Continuar
+          </Button>
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <Button variant="link" className="px-0" disabled={resending || wait > 0} onClick={() => void resend()}>{wait > 0 ? `Reenviar em ${wait} s` : 'Reenviar código'}</Button>
-            <Button variant="link" className="px-0" disabled={resending} onClick={onBack}>Corrigir e-mail</Button>
+            <Button
+              variant="link"
+              className="px-0"
+              disabled={resending || wait > 0}
+              onClick={() => void resend()}
+            >
+              {wait > 0 ? `Reenviar em ${wait} s` : 'Reenviar código'}
+            </Button>
+            <Button variant="link" className="px-0" disabled={resending} onClick={onBack}>
+              Corrigir e-mail
+            </Button>
           </div>
         </form>
       </AccessCard>
@@ -143,7 +290,14 @@ function CodeStep({ request, code, problem, onCode, onReceived, onNext, onBack }
 }
 
 /** 3: a nova senha; a API confere o código junto. */
-function NewPasswordStep({ request, code, draft, setDraft, onBack, onCodeRejected }: {
+function NewPasswordStep({
+  request,
+  code,
+  draft,
+  setDraft,
+  onBack,
+  onCodeRejected,
+}: {
   request: ResetRequest;
   code: string;
   draft: NewPassword;
@@ -160,27 +314,50 @@ function NewPasswordStep({ request, code, draft, setDraft, onBack, onCodeRejecte
     event.preventDefault();
     if (busy) return;
     const found = checkNewPassword(draft);
-    if (found) { setProblems(found); return; }
-    setBusy(true); setProblems({}); setFailure('');
+    if (found) {
+      setProblems(found);
+      return;
+    }
+    setBusy(true);
+    setProblems({});
+    setFailure('');
     try {
       await api.post('/auth/reset-password/code', { token: request.token, code, password: draft.password });
       toast.success('Senha redefinida. Entre com a nova senha.');
       navigate('/login', { state: { email: request.email } });
     } catch (error) {
       if (error instanceof ApiError && error.code.startsWith('RESET_CODE_')) onCodeRejected(error.message);
-      else if (error instanceof ApiError && error.fieldErrors.password) setProblems({ password: error.fieldErrors.password });
+      else if (error instanceof ApiError && error.fieldErrors.password)
+        setProblems({ password: error.fieldErrors.password });
       else setFailure(errorMessage(error));
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+    }
   };
   return (
     <AccessPage brand="login" aside={loginAside}>
-      <AccessCard progress={{ step: 3, total: 3, label: 'Andamento da recuperação' }} labelledBy="reset-title">
-        <AccessHeading id="reset-title" title="Criar nova senha">Escolha a nova senha de <strong className="text-foreground">{request.email}</strong>.</AccessHeading>
+      <AccessCard
+        progress={{ step: 3, total: 3, label: 'Andamento da recuperação' }}
+        labelledBy="reset-title"
+      >
+        <AccessHeading id="reset-title" title="Criar nova senha">
+          Escolha a nova senha de <strong className="text-foreground">{request.email}</strong>.
+        </AccessHeading>
         <form noValidate className="flex flex-col gap-5" aria-labelledby="reset-title" onSubmit={submit}>
-          <NewPasswordFields value={draft} disabled={busy} problems={problems} onChange={(value) => { setDraft(value); setProblems({}); }} />
+          <NewPasswordFields
+            value={draft}
+            disabled={busy}
+            problems={problems}
+            onChange={(value) => {
+              setDraft(value);
+              setProblems({});
+            }}
+          />
           {failure && <Banner tone="danger">{failure}</Banner>}
           <AccessActions onBack={onBack} backLabel="Voltar ao código" backDisabled={busy}>
-            <Button type="submit" size="lg" loading={busy}>Salvar nova senha</Button>
+            <Button type="submit" size="lg" loading={busy}>
+              Salvar nova senha
+            </Button>
           </AccessActions>
         </form>
       </AccessCard>
@@ -201,27 +378,49 @@ export function ResetPasswordPage() {
     event.preventDefault();
     if (busy) return;
     const found = checkNewPassword(draft);
-    if (found) { setProblems(found); return; }
-    setBusy(true); setProblems({}); setFailure('');
+    if (found) {
+      setProblems(found);
+      return;
+    }
+    setBusy(true);
+    setProblems({});
+    setFailure('');
     try {
       await api.post('/auth/reset-password', { token, password: draft.password });
       toast.success('Senha redefinida. Entre com a nova senha.');
       navigate('/login');
     } catch (error) {
-      if (error instanceof ApiError && error.fieldErrors.password) setProblems({ password: error.fieldErrors.password });
+      if (error instanceof ApiError && error.fieldErrors.password)
+        setProblems({ password: error.fieldErrors.password });
       else setFailure(errorMessage(error));
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+    }
   };
   return (
     <AccessPage brand="login" aside={loginAside}>
       <AccessCard labelledBy="reset-title">
-        <AccessHeading id="reset-title" title="Criar nova senha">Depois de salvar, você entra com a senha nova em qualquer aparelho.</AccessHeading>
+        <AccessHeading id="reset-title" title="Criar nova senha">
+          Depois de salvar, você entra com a senha nova em qualquer aparelho.
+        </AccessHeading>
         <form noValidate className="flex flex-col gap-5" aria-labelledby="reset-title" onSubmit={submit}>
-          <NewPasswordFields value={draft} disabled={busy} problems={problems} onChange={(value) => { setDraft(value); setProblems({}); }} />
+          <NewPasswordFields
+            value={draft}
+            disabled={busy}
+            problems={problems}
+            onChange={(value) => {
+              setDraft(value);
+              setProblems({});
+            }}
+          />
           {failure && <Banner tone="danger">{failure}</Banner>}
-          <Button type="submit" size="lg" block loading={busy}>Salvar senha</Button>
+          <Button type="submit" size="lg" block loading={busy}>
+            Salvar senha
+          </Button>
         </form>
-        <Button variant="link" asChild className="self-center"><Link to="/forgot-password">Pedir um novo código</Link></Button>
+        <Button variant="link" asChild className="self-center">
+          <Link to="/forgot-password">Pedir um novo código</Link>
+        </Button>
       </AccessCard>
     </AccessPage>
   );

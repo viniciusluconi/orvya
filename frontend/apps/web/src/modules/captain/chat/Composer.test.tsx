@@ -6,12 +6,36 @@ import { api } from '@/lib/api';
 import type { ChatSkill, MentionType } from './api';
 import { Composer, type ComposerHandle } from './Composer';
 
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 const SKILLS: ChatSkill[] = [
-  { id: 'resumo', label: 'Resumir processo', group: 'Processos e agenda', description: 'Situação atual e próximos passos.', mention: 'matter', placeholder: 'Algo específico sobre o processo?' },
-  { id: 'agenda', label: 'Minha semana', group: 'Processos e agenda', description: 'Prazos e audiências dos próximos 7 dias.', mention: null, placeholder: 'Quer filtrar?' },
-  { id: 'minuta', label: 'Redigir minuta', group: 'Redação', description: 'Petição simples ou notificação.', mention: null, placeholder: 'Que minuta?' },
+  {
+    id: 'resumo',
+    label: 'Resumir processo',
+    group: 'Processos e agenda',
+    description: 'Situação atual e próximos passos.',
+    mention: 'matter',
+    placeholder: 'Algo específico sobre o processo?',
+  },
+  {
+    id: 'agenda',
+    label: 'Minha semana',
+    group: 'Processos e agenda',
+    description: 'Prazos e audiências dos próximos 7 dias.',
+    mention: null,
+    placeholder: 'Quer filtrar?',
+  },
+  {
+    id: 'minuta',
+    label: 'Redigir minuta',
+    group: 'Redação',
+    description: 'Petição simples ou notificação.',
+    mention: null,
+    placeholder: 'Que minuta?',
+  },
 ];
 const TYPES: MentionType[] = ['matter', 'contact', 'activity', 'document', 'publication'];
 
@@ -21,10 +45,19 @@ function setup(props: Partial<Parameters<typeof Composer>[0]> = {}) {
   const ref = createRef<ComposerHandle>();
   const view = render(
     <FeedbackProvider>
-      <Composer ref={ref} skills={SKILLS} mentionTypes={TYPES} usable busy={false} provider="CAPTAIN" onSubmit={onSubmit} onStop={onStop} {...props} />
+      <Composer
+        ref={ref}
+        skills={SKILLS}
+        mentionTypes={TYPES}
+        usable
+        busy={false}
+        onSubmit={onSubmit}
+        onStop={onStop}
+        {...props}
+      />
     </FeedbackProvider>,
   );
-  const box = screen.getByLabelText('Mensagem para o Amicus') as HTMLTextAreaElement;
+  const box = screen.getByLabelText('Mensagem para o Captain') as HTMLTextAreaElement;
   const type = (value: string) => {
     fireEvent.change(box, { target: { value } });
     box.setSelectionRange(value.length, value.length);
@@ -45,7 +78,10 @@ it('com @ busca no escritório, as setas escolhem, o item vira selo e segue como
   expect(screen.getByRole('group', { name: 'Contatos' })).toBeTruthy();
 
   fireEvent.keyDown(box, { key: 'ArrowDown' });
-  expect(screen.getAllByRole('option').map((o) => o.getAttribute('aria-selected'))).toEqual(['false', 'true']);
+  expect(screen.getAllByRole('option').map((o) => o.getAttribute('aria-selected'))).toEqual([
+    'false',
+    'true',
+  ]);
   fireEvent.keyDown(box, { key: 'Enter' });
   expect(screen.queryByRole('listbox')).toBeNull();
   expect(box.value).toBe('Resuma ');
@@ -53,20 +89,33 @@ it('com @ busca no escritório, as setas escolhem, o item vira selo e segue como
 
   type('Resuma a situação do cliente');
   fireEvent.keyDown(box, { key: 'Enter' });
-  expect(onSubmit).toHaveBeenCalledWith({ content: 'Resuma a situação do cliente', mentions: [{ type: 'contact', id: 'c1', label: 'João Silva', sublabel: 'Cliente' }], skill: null, attachments: [] });
+  expect(onSubmit).toHaveBeenCalledWith({
+    content: 'Resuma a situação do cliente',
+    mentions: [{ type: 'contact', id: 'c1', label: 'João Silva', sublabel: 'Cliente' }],
+    skill: null,
+    attachments: [],
+  });
   expect(box.value).toBe('');
 });
 
 it('com / lista as habilidades; a que pede um processo abre a busca de processos e o Escape tira o @ posto por ela', async () => {
-  const get = vi.spyOn(api, 'get').mockResolvedValue([{ type: 'matter', id: 'm1', label: 'Silva x Banco', sublabel: null }] as never);
+  const get = vi
+    .spyOn(api, 'get')
+    .mockResolvedValue([{ type: 'matter', id: 'm1', label: 'Silva x Banco', sublabel: null }] as never);
   const { box, type } = setup();
   type('/res');
-  const list = await screen.findByRole('listbox', { name: 'Habilidades do Amicus' });
-  expect(within(list).getAllByRole('option').map((o) => o.textContent)).toEqual([expect.stringContaining('Resumir processo')]);
+  const list = await screen.findByRole('listbox', { name: 'Habilidades do Captain' });
+  expect(
+    within(list)
+      .getAllByRole('option')
+      .map((o) => o.textContent),
+  ).toEqual([expect.stringContaining('Resumir processo')]);
   fireEvent.keyDown(box, { key: 'Enter' });
 
   expect(await screen.findByRole('listbox', { name: 'Itens do Orvya' })).toBeTruthy();
-  await waitFor(() => expect(get).toHaveBeenCalledWith('/captain/chat/mentions', { type: 'matter' }, expect.anything()));
+  await waitFor(() =>
+    expect(get).toHaveBeenCalledWith('/captain/chat/mentions', { type: 'matter' }, expect.anything()),
+  );
   expect(screen.getByRole('button', { name: /Processos/ }).getAttribute('aria-pressed')).toBe('true');
   expect(box.value).toBe('@');
   expect(screen.getByText('/Resumir processo')).toBeTruthy();
@@ -96,12 +145,15 @@ it('a habilidade sem item envia sozinha; e-mails e datas não abrem as listas', 
 });
 
 it('sem poder usar, a caixa mostra o motivo; durante a resposta o botão vira Parar', () => {
-  const { box, view, onStop } = setup({ usable: false, unusableReason: 'O escritório chegou ao teto de ações do mês.' });
+  const { box, view, onStop } = setup({
+    usable: false,
+    unusableReason: 'O escritório chegou ao teto de ações do mês.',
+  });
   expect(box.disabled).toBe(true);
   expect(box.placeholder).toBe('O escritório chegou ao teto de ações do mês.');
   view.rerender(
     <FeedbackProvider>
-      <Composer skills={SKILLS} mentionTypes={TYPES} usable busy provider="CAPTAIN" onSubmit={vi.fn()} onStop={onStop} />
+      <Composer skills={SKILLS} mentionTypes={TYPES} usable busy onSubmit={vi.fn()} onStop={onStop} />
     </FeedbackProvider>,
   );
   expect(screen.queryByRole('button', { name: 'Enviar' })).toBeNull();
@@ -112,7 +164,13 @@ it('sem poder usar, a caixa mostra o motivo; durante a resposta o botão vira Pa
 it('vindo de outra tela, preenche o item e a habilidade sem abrir a busca', () => {
   const get = vi.spyOn(api, 'get').mockResolvedValue([] as never);
   const { ref, box } = setup();
-  act(() => ref.current!.prefill({ text: 'O que falta?', skill: SKILLS[0], mention: { type: 'matter', id: 'm7', label: 'Souza x Estado' } }));
+  act(() =>
+    ref.current!.prefill({
+      text: 'O que falta?',
+      skill: SKILLS[0],
+      mention: { type: 'matter', id: 'm7', label: 'Souza x Estado' },
+    }),
+  );
   return waitFor(() => {
     expect(box.value).toBe('O que falta?');
     expect(screen.getByText('Souza x Estado')).toBeTruthy();
@@ -137,14 +195,22 @@ it('colar um print ou arquivo vira anexo, texto colado continua texto e tipos n�
   fireEvent.paste(box, { clipboardData: { files: [pdf], getData: () => 'R$ 1.200,00' } });
   expect(within(list).getAllByRole('listitem')).toHaveLength(2);
 
-  fireEvent.paste(box, { clipboardData: { files: [new File(['MZ'], 'app.exe', { type: 'application/x-msdownload' })], getData: () => '' } });
-  expect(await screen.findByText(/o Amicus lê imagens/)).toBeTruthy();
+  fireEvent.paste(box, {
+    clipboardData: {
+      files: [new File(['MZ'], 'app.exe', { type: 'application/x-msdownload' })],
+      getData: () => '',
+    },
+  });
+  expect(await screen.findByText(/o Captain lê imagens/)).toBeTruthy();
 
   // Só com anexo já dá para enviar.
   fireEvent.keyDown(box, { key: 'Enter' });
   expect(onSubmit).toHaveBeenCalledTimes(1);
   const sent = onSubmit.mock.calls[0][0];
   expect(sent.content).toBe('');
-  expect(sent.attachments.map((a: { name: string; type: string }) => a.type)).toEqual(['image/png', 'application/pdf']);
+  expect(sent.attachments.map((a: { name: string; type: string }) => a.type)).toEqual([
+    'image/png',
+    'application/pdf',
+  ]);
   expect(screen.queryByRole('list', { name: 'Arquivos anexados' })).toBeNull();
 });

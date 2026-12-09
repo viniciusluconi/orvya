@@ -5,7 +5,8 @@ import { api, errorMessage } from '@/lib/api';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { invalidateActivities, type ActivityDetail } from './api';
 
-const blockClass = 'min-w-0 rounded-md bg-muted px-4 py-3 text-sm font-normal [overflow-wrap:anywhere] whitespace-pre-wrap';
+const blockClass =
+  'min-w-0 rounded-md bg-muted px-4 py-3 text-sm font-normal [overflow-wrap:anywhere] whitespace-pre-wrap';
 
 export interface ActivityNotes {
   value: string;
@@ -20,7 +21,9 @@ export interface ActivityNotes {
  * Observações da página flutuante em edição (desde 27/11/2026): o campo fica sempre aberto, como no formulário, e o
  * texto alterado é salvo pelo "Salvar" do rodapé (ou Ctrl+Enter). Fechar com alteração pede confirmação.
  */
-export function useActivityNotes(a: Pick<ActivityDetail, 'id' | 'version' | 'description'> | undefined): ActivityNotes {
+export function useActivityNotes(
+  a: Pick<ActivityDetail, 'id' | 'version' | 'description'> | undefined,
+): ActivityNotes {
   const qc = useQueryClient();
   const toast = useToast();
   const flight = useSingleFlight();
@@ -37,7 +40,11 @@ export function useActivityNotes(a: Pick<ActivityDetail, 'id' | 'version' | 'des
       setSaving(true);
       const toastId = toast.loading('Salvando observações…');
       try {
-        const updated = await api.put<ActivityDetail>(`/activities/${a.id}?scope=this`, { description: next || null }, { 'If-Match': String(a.version) });
+        const updated = await api.put<ActivityDetail>(
+          `/activities/${a.id}?scope=this`,
+          { description: next || null },
+          { 'If-Match': String(a.version) },
+        );
         qc.setQueryData(['activity', a.id], updated);
         invalidateActivities(qc);
         guard.commit();
@@ -57,7 +64,12 @@ export function useActivityNotes(a: Pick<ActivityDetail, 'id' | 'version' | 'des
 /** Campo "Observações" igual ao do formulário de edição; sem permissão, só o texto (quando houver). */
 export function ActivityDescriptionEditor({ notes, canEdit }: { notes: ActivityNotes; canEdit: boolean }) {
   if (!canEdit)
-    return notes.value ? <div className={blockClass}><span className="mb-1 block font-medium text-foreground">Observações</span>{notes.value}</div> : null;
+    return notes.value ? (
+      <div className={blockClass}>
+        <span className="mb-1 block font-medium text-foreground">Observações</span>
+        {notes.value}
+      </div>
+    ) : null;
   return (
     <Field label="Observações" htmlFor="activity-notes">
       <Textarea
@@ -68,7 +80,10 @@ export function ActivityDescriptionEditor({ notes, canEdit }: { notes: ActivityN
         readOnly={notes.saving}
         onChange={(e) => notes.setValue(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void notes.save(); }
+          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+            e.preventDefault();
+            void notes.save();
+          }
         }}
       />
     </Field>

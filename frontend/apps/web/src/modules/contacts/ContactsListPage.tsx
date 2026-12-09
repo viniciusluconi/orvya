@@ -9,8 +9,30 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { usePagedQuery } from '@/lib/usePagedQuery';
-import { Icon, BulkBar, Button, Dropdown, EmptyState, EntityIcon, FilterButton, FilterChips, IconButton, PageHeader, Pagination, Sub, Table, TableCount, useConfirm, useToast, type FilterGroup } from '@orvya/ui';
-import { CONTACT_NOTIFICATION_TYPE_LABEL, CONTACT_PHONE_TYPE_LABEL, type ContactBatchInput } from '@orvya/shared';
+import {
+  Icon,
+  BulkBar,
+  Button,
+  Dropdown,
+  EmptyState,
+  EntityIcon,
+  FilterButton,
+  FilterChips,
+  IconButton,
+  PageHeader,
+  Pagination,
+  Sub,
+  Table,
+  TableCount,
+  useConfirm,
+  useToast,
+  type FilterGroup,
+} from '@orvya/ui';
+import {
+  CONTACT_NOTIFICATION_TYPE_LABEL,
+  CONTACT_PHONE_TYPE_LABEL,
+  type ContactBatchInput,
+} from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { ImportModal } from './ImportModal';
 import type { ContactListItem, ContactsPage, Phone } from './types';
@@ -26,7 +48,10 @@ const NOTIF_OPTS = [
   { value: 'WITH', label: 'Com notificação' },
   { value: 'WITHOUT', label: 'Sem notificação' },
 ];
-const NOTIF_TYPE_OPTS = [{ value: '', label: 'Todas' }, ...Object.entries(CONTACT_NOTIFICATION_TYPE_LABEL).map(([value, label]) => ({ value, label }))];
+const NOTIF_TYPE_OPTS = [
+  { value: '', label: 'Todas' },
+  ...Object.entries(CONTACT_NOTIFICATION_TYPE_LABEL).map(([value, label]) => ({ value, label })),
+];
 /** Aviso único da ação em lote: do envio ao resultado agregado. */
 const BATCH_TOAST = 'contacts-batch';
 const contactsCount = (n: number) => `${n} ${n === 1 ? 'contato' : 'contatos'}`;
@@ -46,7 +71,18 @@ const FILTERS: FilterGroup[] = [
 type FilterValues = Record<'isClient' | 'notifications' | 'notificationType', string>;
 /** Número na linha de cima e o tipo embaixo, para caber na coluna sem partir o número. */
 const PhoneCell = ({ phone }: { phone?: Phone }) =>
-  phone ? <>{phone.number}{phone.type && <Sub>{CONTACT_PHONE_TYPE_LABEL[phone.type as keyof typeof CONTACT_PHONE_TYPE_LABEL] ?? phone.type}</Sub>}</> : <>—</>;
+  phone ? (
+    <>
+      {phone.number}
+      {phone.type && (
+        <Sub>
+          {CONTACT_PHONE_TYPE_LABEL[phone.type as keyof typeof CONTACT_PHONE_TYPE_LABEL] ?? phone.type}
+        </Sub>
+      )}
+    </>
+  ) : (
+    <>—</>
+  );
 
 /** Lista de contatos (doc 01 §3.7). */
 export default function ContactsListPage() {
@@ -60,7 +96,19 @@ export default function ContactsListPage() {
   const dq = useDebounced(q);
   const urlQuery = sp.get('q') ?? '';
   useEffect(() => setQ(urlQuery), [urlQuery]);
-  useEffect(() => { if (dq !== (sp.get('q') ?? '')) setSp((previous) => { const next = new URLSearchParams(previous); next.delete('contacts.page'); if (dq) next.set('q', dq); else next.delete('q'); return next; }, { replace: true }); }, [dq]);
+  useEffect(() => {
+    if (dq !== (sp.get('q') ?? ''))
+      setSp(
+        (previous) => {
+          const next = new URLSearchParams(previous);
+          next.delete('contacts.page');
+          if (dq) next.set('q', dq);
+          else next.delete('q');
+          return next;
+        },
+        { replace: true },
+      );
+  }, [dq]);
   const [selected, setSelected] = useState<string[]>([]);
   const [importOpen, setImportOpen] = useState(false);
 
@@ -83,14 +131,25 @@ export default function ContactsListPage() {
     setSelected([]);
   };
   useEffect(() => setSelected([]), [dq, isClient, notifications, notificationType]);
-  const filters = { q: urlQuery || undefined, isClient: isClient || undefined, notifications: notifications || undefined, notificationType: notificationType || undefined };
+  const filters = {
+    q: urlQuery || undefined,
+    isClient: isClient || undefined,
+    notifications: notifications || undefined,
+    notificationType: notificationType || undefined,
+  };
   const { query, rows, total, data, pagination } = usePagedQuery({
     queryKey: ['contacts', filters],
     queryFn: (page, signal) => api.get<ContactsPage>('/contacts', { ...filters, ...page }, { signal }),
   });
   const allResults = useAllResultsSelection({
-    scope: filters, selected, onChange: setSelected,
-    loadAll: (signal) => collectCursorResults((cursor) => api.get<ContactsPage>('/contacts', { ...filters, limit: 50, cursor }, { signal }), signal),
+    scope: filters,
+    selected,
+    onChange: setSelected,
+    loadAll: (signal) =>
+      collectCursorResults(
+        (cursor) => api.get<ContactsPage>('/contacts', { ...filters, limit: 50, cursor }, { signal }),
+        signal,
+      ),
   });
   const totalAll = data?.totalAll ?? 0;
   const hasFilters = !!(dq || isClient || notifications || notificationType);
@@ -110,27 +169,67 @@ export default function ContactsListPage() {
       if (perms.readOnly) throw new Error('Escritório em modo somente leitura.');
       const scope = JSON.stringify(filters);
       const ids = [...selected];
-      const result = await runIdBatches(ids, 100, batchIds => api.post<{ updated: string[]; failed: { id: string; message: string }[] }>('/contacts/batch', { ids: batchIds, action }),
-        (done, total) => { if (done < total) toast.loading(`${BATCH_RUNNING[action](total)}… ${done} de ${total}`, { id: BATCH_TOAST }); });
-      return { scope, total: ids.length, updated: result.results.flatMap(item => item.updated), failed: [...result.failed.map(id => ({ id, message: 'Não foi possível processar este contato.' })), ...result.results.flatMap(item => item.failed)] };
+      const result = await runIdBatches(
+        ids,
+        100,
+        (batchIds) =>
+          api.post<{ updated: string[]; failed: { id: string; message: string }[] }>('/contacts/batch', {
+            ids: batchIds,
+            action,
+          }),
+        (done, total) => {
+          if (done < total)
+            toast.loading(`${BATCH_RUNNING[action](total)}… ${done} de ${total}`, { id: BATCH_TOAST });
+        },
+      );
+      return {
+        scope,
+        total: ids.length,
+        updated: result.results.flatMap((item) => item.updated),
+        failed: [
+          ...result.failed.map((id) => ({ id, message: 'Não foi possível processar este contato.' })),
+          ...result.results.flatMap((item) => item.failed),
+        ],
+      };
     },
-    onMutate: action => toast.loading(`${BATCH_RUNNING[action](selected.length)}…`, { id: BATCH_TOAST }),
+    onMutate: (action) => toast.loading(`${BATCH_RUNNING[action](selected.length)}…`, { id: BATCH_TOAST }),
     onSuccess: (result, action, id) => {
-      if (result.scope === JSON.stringify(filters)) setSelected(result.failed.map(item => item.id));
+      if (result.scope === JSON.stringify(filters)) setSelected(result.failed.map((item) => item.id));
 
       qc.invalidateQueries({ queryKey: ['contacts'] });
-      const ok = result.updated.length, failed = result.failed.length;
-      const [one, many, verb] = action === 'DELETE' ? ['excluído', 'excluídos', 'excluído'] : ['atualizado', 'atualizados', 'alterado'];
+      const ok = result.updated.length,
+        failed = result.failed.length;
+      const [one, many, verb] =
+        action === 'DELETE'
+          ? ['excluído', 'excluídos', 'excluído']
+          : ['atualizado', 'atualizados', 'alterado'];
       const description = result.failed[0]?.message;
-      if (!failed) toast.success(`${ok} ${ok === 1 ? `contato ${one}` : `contatos ${many}`} com sucesso.`, { id });
-      else if (ok) toast.warning(`${ok} de ${result.total} contatos ${many}. ${failed} não ${failed === 1 ? `pôde ser ${verb}` : `puderam ser ${verb}s`}.`, { id, description });
-      else toast.error(failed === 1 ? `O contato não foi ${verb}.` : `Nenhum dos ${failed} contatos foi ${verb}.`, { id, description });
+      if (!failed)
+        toast.success(`${ok} ${ok === 1 ? `contato ${one}` : `contatos ${many}`} com sucesso.`, { id });
+      else if (ok)
+        toast.warning(
+          `${ok} de ${result.total} contatos ${many}. ${failed} não ${failed === 1 ? `pôde ser ${verb}` : `puderam ser ${verb}s`}.`,
+          { id, description },
+        );
+      else
+        toast.error(
+          failed === 1 ? `O contato não foi ${verb}.` : `Nenhum dos ${failed} contatos foi ${verb}.`,
+          { id, description },
+        );
     },
     onError: (error, _a, id) => toast.error(errorMessage(error), { id }),
   });
 
   const remove = async (c: ContactListItem) => {
-    if (await confirm({ title: 'Excluir contato', message: `Confirma a exclusão do contato ${c.name}? Contatos vinculados a processos ativos não podem ser excluídos.`, confirmLabel: 'Excluir', danger: true })) del.mutate(c.id);
+    if (
+      await confirm({
+        title: 'Excluir contato',
+        message: `Confirma a exclusão do contato ${c.name}? Contatos vinculados a processos ativos não podem ser excluídos.`,
+        confirmLabel: 'Excluir',
+        danger: true,
+      })
+    )
+      del.mutate(c.id);
   };
 
   return (
@@ -141,21 +240,44 @@ export default function ContactsListPage() {
           <Dropdown
             align="end"
             trigger={(p) => (
-              <AddActionButton text="Adicionar" label="Adicionar contato" disabled={perms.readOnly} title={perms.readOnly ? 'Escritório em modo somente leitura' : undefined} {...p} />
+              <AddActionButton
+                text="Adicionar"
+                label="Adicionar contato"
+                disabled={perms.readOnly}
+                title={perms.readOnly ? 'Escritório em modo somente leitura' : undefined}
+                {...p}
+              />
             )}
             items={[
-              { label: 'Adicionar contato', icon: <Icon name="user-plus" />, onClick: () => navigate('/app/contacts/new') },
-              { label: 'Importar planilha', icon: <Icon name="file-upload" />, onClick: () => setImportOpen(true) },
+              {
+                label: 'Adicionar contato',
+                icon: <Icon name="user-plus" />,
+                onClick: () => navigate('/app/contacts/new'),
+              },
+              {
+                label: 'Importar planilha',
+                icon: <Icon name="file-upload" />,
+                onClick: () => setImportOpen(true),
+              },
             ]}
           />
         }
       />
       <div className="page-toolbar mb-4">
-        <FilterButton title="Filtros dos contatos" groups={FILTERS} value={filterValues} onApply={setParams} />
-        <SearchBox inputLabel="Buscar contatos" value={q} onChange={(value) => {
-              setQ(value);
-              setSelected([]);
-            }} />
+        <FilterButton
+          title="Filtros dos contatos"
+          groups={FILTERS}
+          value={filterValues}
+          onApply={setParams}
+        />
+        <SearchBox
+          inputLabel="Buscar contatos"
+          value={q}
+          onChange={(value) => {
+            setQ(value);
+            setSelected([]);
+          }}
+        />
         {hasFilters && (
           <Button
             variant="link"
@@ -169,7 +291,12 @@ export default function ContactsListPage() {
           </Button>
         )}
       </div>
-      <FilterChips className="-mt-2 mb-4" groups={FILTERS} value={filterValues} onRemove={(key) => setParams({ [key]: '' })} />
+      <FilterChips
+        className="-mt-2 mb-4"
+        groups={FILTERS}
+        value={filterValues}
+        onRemove={(key) => setParams({ [key]: '' })}
+      />
       {!query.isLoading && !query.isError && hasFilters && <TableCount>{contactsCount(total)}</TableCount>}
       <BulkBar
         count={selected.length}
@@ -179,20 +306,46 @@ export default function ContactsListPage() {
         selectingAll={allResults.loading}
         disabled={batch.isPending || perms.readOnly || query.isLoading || q !== urlQuery}
         actions={[
-
-          { label: 'Definir como clientes', icon: <Icon name="user" />, onClick: () => batch.mutate('SET_CLIENT') },
-          { label: 'Definir como contatos', icon: <Icon name="user" />, onClick: () => batch.mutate('SET_CONTACT') },
+          {
+            label: 'Definir como clientes',
+            icon: <Icon name="user" />,
+            onClick: () => batch.mutate('SET_CLIENT'),
+          },
+          {
+            label: 'Definir como contatos',
+            icon: <Icon name="user" />,
+            onClick: () => batch.mutate('SET_CONTACT'),
+          },
           { separator: true },
           {
-            label: selected.length > 10 ? 'Mesclar contatos (no máximo 10)' : selected.length < 2 ? 'Mesclar contatos (ao menos 2)' : 'Mesclar contatos',
+            label:
+              selected.length > 10
+                ? 'Mesclar contatos (no máximo 10)'
+                : selected.length < 2
+                  ? 'Mesclar contatos (ao menos 2)'
+                  : 'Mesclar contatos',
             icon: <Icon name="code-merge" />,
             disabled: selected.length < 2 || selected.length > 10 || perms.readOnly,
             onClick: () => navigate(`/app/contacts/merge?ids=${selected.join(',')}`),
           },
           { separator: true },
-          { label: 'Excluir selecionados', icon: <Icon name="trash-alt" />, danger: true, onClick: async () => {
-            if (await confirm({ title: `Excluir ${contactsCount(selected.length)}?`, message: 'Contatos vinculados a processos ativos não serão excluídos e continuarão selecionados.', confirmLabel: 'Excluir', danger: true })) batch.mutate('DELETE');
-          } },
+          {
+            label: 'Excluir selecionados',
+            icon: <Icon name="trash-alt" />,
+            danger: true,
+            onClick: async () => {
+              if (
+                await confirm({
+                  title: `Excluir ${contactsCount(selected.length)}?`,
+                  message:
+                    'Contatos vinculados a processos ativos não serão excluídos e continuarão selecionados.',
+                  confirmLabel: 'Excluir',
+                  danger: true,
+                })
+              )
+                batch.mutate('DELETE');
+            },
+          },
         ]}
       />
       {!query.isLoading && !query.isError && totalAll === 0 && !hasFilters ? (
@@ -205,7 +358,11 @@ export default function ContactsListPage() {
               <Button icon={<Icon name="plus" />} onClick={() => navigate('/app/contacts/new')}>
                 Adicionar contato
               </Button>
-              <Button variant="outline" icon={<Icon name="file-upload" />} onClick={() => setImportOpen(true)}>
+              <Button
+                variant="outline"
+                icon={<Icon name="file-upload" />}
+                onClick={() => setImportOpen(true)}
+              >
                 Importar planilha
               </Button>
             </div>
@@ -218,8 +375,12 @@ export default function ContactsListPage() {
           getRowLabel={(r) => r.name}
           caption="Contatos do escritório"
           renderRowLink={(row, children) => <Link to={`/app/contacts/${row.id}/data`}>{children}</Link>}
-          linkColumnKey="name" rowHref={(r) => `/app/contacts/${r.id}/data`}
-          loading={query.isLoading || q !== urlQuery} error={query.isError ? <ErrorCard error={query.error} onRetry={() => query.refetch()} /> : undefined}
+          linkColumnKey="name"
+          rowHref={(r) => `/app/contacts/${r.id}/data`}
+          loading={query.isLoading || q !== urlQuery}
+          error={
+            query.isError ? <ErrorCard error={query.error} onRetry={() => query.refetch()} /> : undefined
+          }
           selectable={!perms.readOnly && q === urlQuery && !query.isLoading}
           selected={selected}
           onSelectedChange={setSelected}
@@ -231,10 +392,23 @@ export default function ContactsListPage() {
               header: 'Tipo',
               width: 64,
               render: (r) => (
-                <Tooltip content={`${r.kind === 'PERSON' ? 'Pessoa física' : 'Pessoa jurídica'} · ${r.isClient ? 'Cliente' : 'Contato'}`}><span className="inline-flex">
-                  <EntityIcon size="sm" active={r.isClient}>{r.kind === 'PERSON' ? <Icon name="user" className="size-3!" /> : <Icon name="building" className="size-3!" />}</EntityIcon>
-                  <span className="sr-only">{r.kind === 'PERSON' ? 'Pessoa física' : 'Pessoa jurídica'}, {r.isClient ? 'cliente' : 'contato'}</span>
-                </span></Tooltip>
+                <Tooltip
+                  content={`${r.kind === 'PERSON' ? 'Pessoa física' : 'Pessoa jurídica'} · ${r.isClient ? 'Cliente' : 'Contato'}`}
+                >
+                  <span className="inline-flex">
+                    <EntityIcon size="sm" active={r.isClient}>
+                      {r.kind === 'PERSON' ? (
+                        <Icon name="user" className="size-3!" />
+                      ) : (
+                        <Icon name="building" className="size-3!" />
+                      )}
+                    </EntityIcon>
+                    <span className="sr-only">
+                      {r.kind === 'PERSON' ? 'Pessoa física' : 'Pessoa jurídica'},{' '}
+                      {r.isClient ? 'cliente' : 'contato'}
+                    </span>
+                  </span>
+                </Tooltip>
               ),
             },
             {
@@ -247,19 +421,55 @@ export default function ContactsListPage() {
                 </div>
               ),
             },
-            { key: 'phone', header: 'Telefone', width: COLUMN_WIDTH.code, render: (r) => <PhoneCell phone={r.phones[0]} /> },
-            { key: 'email', header: 'Email', render: (r) => r.emails[0]?.address ?? '—' },
-
+            {
+              key: 'phone',
+              header: 'Telefone',
+              width: COLUMN_WIDTH.code,
+              render: (r) => <PhoneCell phone={r.phones[0]} />,
+            },
+            {
+              key: 'email',
+              header: 'Email',
+              // Sem quebra no meio do endereço (a célula da tabela quebra em qualquer ponto): trunca com
+              // reticências e o endereço completo fica na dica, para ler e conferir sem abrir o contato.
+              render: (r) => {
+                const address = r.emails[0]?.address;
+                return address ? (
+                  <span className="block truncate" title={address}>
+                    {address}
+                  </span>
+                ) : (
+                  '—'
+                );
+              },
+            },
           ]}
           actions={(r) => (
             <>
-              <IconButton label={r.notificationsCount ? `Notificações (${r.notificationsCount})` : 'Notificações'} variant="ghost" onClick={() => navigate(`/app/contacts/${r.id}/notifications`)} size="icon-sm">
+              <IconButton
+                label={r.notificationsCount ? `Notificações (${r.notificationsCount})` : 'Notificações'}
+                variant="ghost"
+                onClick={() => navigate(`/app/contacts/${r.id}/notifications`)}
+                size="icon-sm"
+              >
                 <Icon name="bell" className={r.notificationsCount ? 'text-primary-text' : undefined} />
               </IconButton>
-              <IconButton disabled={perms.readOnly || !r.canEdit} label="Editar" variant="ghost" onClick={() => navigate(`/app/contacts/${r.id}/edit`)} size="icon-sm">
+              <IconButton
+                disabled={perms.readOnly || !r.canEdit}
+                label="Editar"
+                variant="ghost"
+                onClick={() => navigate(`/app/contacts/${r.id}/edit`)}
+                size="icon-sm"
+              >
                 <Icon name="edit" />
               </IconButton>
-              <IconButton disabled={perms.readOnly || !r.canDelete} label="Excluir" variant="ghost" onClick={() => remove(r)} size="icon-sm">
+              <IconButton
+                disabled={perms.readOnly || !r.canDelete}
+                label="Excluir"
+                variant="ghost"
+                onClick={() => remove(r)}
+                size="icon-sm"
+              >
                 <Icon name="trash-alt" />
               </IconButton>
             </>
@@ -269,7 +479,6 @@ export default function ContactsListPage() {
       )}
       <Pagination {...pagination} />
       {importOpen && <ImportModal onClose={() => setImportOpen(false)} />}
-
     </>
   );
 }

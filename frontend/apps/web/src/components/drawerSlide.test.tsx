@@ -29,9 +29,16 @@ function fakeAnimate(this: Element, keyframes: Keyframe[], options: KeyframeAnim
     keyframes,
     options,
     playState: 'running',
-    finished: new Promise<void>((resolve) => { done = resolve; }),
-    finish: () => { animation.playState = 'finished'; done(); },
-    cancel: () => { animation.playState = 'idle'; },
+    finished: new Promise<void>((resolve) => {
+      done = resolve;
+    }),
+    finish: () => {
+      animation.playState = 'finished';
+      done();
+    },
+    cancel: () => {
+      animation.playState = 'idle';
+    },
   };
   animations.push(animation);
   return animation as unknown as Animation;
@@ -39,7 +46,11 @@ function fakeAnimate(this: Element, keyframes: Keyframe[], options: KeyframeAnim
 
 beforeEach(() => {
   animations = [];
-  Object.defineProperty(Element.prototype, 'animate', { configurable: true, writable: true, value: fakeAnimate });
+  Object.defineProperty(Element.prototype, 'animate', {
+    configurable: true,
+    writable: true,
+    value: fakeAnimate,
+  });
 });
 
 afterEach(() => {
@@ -52,7 +63,13 @@ afterEach(() => {
 });
 
 /** Tela que deixa de renderizar a gaveta ao fechar (a maioria) ou que a mantém montada com `open={false}`. */
-function Screen({ placement = 'drawer', keepMounted = false }: { placement?: 'drawer' | 'center'; keepMounted?: boolean }) {
+function Screen({
+  placement = 'drawer',
+  keepMounted = false,
+}: {
+  placement?: 'drawer' | 'center';
+  keepMounted?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const modal = (
     <Modal open={open} placement={placement} title="Detalhes" onClose={() => setOpen(false)}>
@@ -62,7 +79,9 @@ function Screen({ placement = 'drawer', keepMounted = false }: { placement?: 'dr
   );
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)}>Abrir</button>
+      <button type="button" onClick={() => setOpen(true)}>
+        Abrir
+      </button>
       {keepMounted || open ? modal : null}
     </>
   );
@@ -74,13 +93,25 @@ function Stacked() {
   const [child, setChild] = useState(false);
   return (
     <>
-      <button type="button" onClick={() => setDrawer(true)}>Abrir</button>
+      <button type="button" onClick={() => setDrawer(true)}>
+        Abrir
+      </button>
       {drawer && (
         <Modal open placement="drawer" title="Detalhes" onClose={() => setDrawer(false)}>
-          <button type="button" onClick={() => setChild(true)}>Excluir</button>
+          <button type="button" onClick={() => setChild(true)}>
+            Excluir
+          </button>
           {child && (
             <Modal open title="Excluir?" onClose={() => setChild(false)}>
-              <button type="button" onClick={() => { setChild(false); setDrawer(false); }}>Excluir de vez</button>
+              <button
+                type="button"
+                onClick={() => {
+                  setChild(false);
+                  setDrawer(false);
+                }}
+              >
+                Excluir de vez
+              </button>
             </Modal>
           )}
         </Modal>
@@ -90,14 +121,21 @@ function Stacked() {
 }
 
 const openDrawer = () => fireEvent.click(screen.getByRole('button', { name: 'Abrir' }));
-const closeDrawer = () => act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Fechar' })); });
+const closeDrawer = () =>
+  act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+  });
 function ghosts() {
   return document.querySelectorAll<HTMLElement>('[data-slot="drawer-content"][data-state="closed"]');
 }
 
 describe('gaveta da direita', () => {
   it('entra deslizando da direita sobre a página, sem escurecer o fundo', () => {
-    render(<FeedbackProvider><Screen /></FeedbackProvider>);
+    render(
+      <FeedbackProvider>
+        <Screen />
+      </FeedbackProvider>,
+    );
     openDrawer();
     expect(animations).toHaveLength(1);
     expect(animations[0].target).toBe(screen.getByRole('dialog', { name: 'Detalhes' }));
@@ -111,60 +149,98 @@ describe('gaveta da direita', () => {
   it.each([
     ['que deixa de ser renderizada', false],
     ['que fica montada fechada', true],
-  ])('ao fechar a gaveta %s, uma cópia inerte sai deslizando para a direita e some no fim', async (_, keepMounted) => {
-    render(<FeedbackProvider><Screen keepMounted={keepMounted} /></FeedbackProvider>);
-    openDrawer();
-    animations[0].finish();
-    fireEvent.change(screen.getByLabelText('Observação'), { target: { value: 'Ligar amanhã' } });
-    await closeDrawer();
+  ])(
+    'ao fechar a gaveta %s, uma cópia inerte sai deslizando para a direita e some no fim',
+    async (_, keepMounted) => {
+      render(
+        <FeedbackProvider>
+          <Screen keepMounted={keepMounted} />
+        </FeedbackProvider>,
+      );
+      openDrawer();
+      animations[0].finish();
+      fireEvent.change(screen.getByLabelText('Observação'), { target: { value: 'Ligar amanhã' } });
+      await closeDrawer();
 
-    expect(screen.queryByRole('dialog')).toBeNull();
-    await waitFor(() => expect(ghosts()).toHaveLength(1));
-    const [ghost] = ghosts();
-    expect(ghost.getAttribute('aria-hidden')).toBe('true');
-    expect(ghost.inert).toBe(true);
-    expect(ghost.style.pointerEvents).toBe('none');
-    expect(ghost.hasAttribute('role')).toBe(false);
-    expect(ghost.hasAttribute('data-overlay-layer')).toBe(false);
-    expect(ghost.querySelector('[id]')).toBeNull();
-    // O que estava digitado continua na cópia enquanto ela sai.
-    expect(ghost.querySelector('input')?.value).toBe('Ligar amanhã');
+      expect(screen.queryByRole('dialog')).toBeNull();
+      await waitFor(() => expect(ghosts()).toHaveLength(1));
+      const [ghost] = ghosts();
+      expect(ghost.getAttribute('aria-hidden')).toBe('true');
+      expect(ghost.inert).toBe(true);
+      expect(ghost.style.pointerEvents).toBe('none');
+      expect(ghost.hasAttribute('role')).toBe(false);
+      expect(ghost.hasAttribute('data-overlay-layer')).toBe(false);
+      expect(ghost.querySelector('[id]')).toBeNull();
+      // O que estava digitado continua na cópia enquanto ela sai.
+      expect(ghost.querySelector('input')?.value).toBe('Ligar amanhã');
 
-    const exit = animations.at(-1)!;
-    expect(exit.target).toBe(ghost);
-    expect(exit.keyframes).toEqual([{ transform: 'none' }, { transform: 'translateX(100%)' }]);
-    expect(exit.options).toEqual({ duration: 200, easing: 'ease-in', fill: 'forwards' });
-    await act(async () => { exit.finish(); await exit.finished; });
-    expect(ghosts()).toHaveLength(0);
-  });
+      const exit = animations.at(-1)!;
+      expect(exit.target).toBe(ghost);
+      expect(exit.keyframes).toEqual([{ transform: 'none' }, { transform: 'translateX(100%)' }]);
+      expect(exit.options).toEqual({ duration: 200, easing: 'ease-in', fill: 'forwards' });
+      await act(async () => {
+        exit.finish();
+        await exit.finished;
+      });
+      expect(ghosts()).toHaveLength(0);
+    },
+  );
 
   it('escondida por outra camada, fecha junto com ela sem deixar cópia', async () => {
-    render(<FeedbackProvider><Stacked /></FeedbackProvider>);
+    render(
+      <FeedbackProvider>
+        <Stacked />
+      </FeedbackProvider>,
+    );
     openDrawer();
     animations[0].finish();
     fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
     expect(document.querySelector<HTMLElement>('[data-slot="drawer-content"]')?.hidden).toBe(true);
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Excluir de vez' })); });
-    await act(async () => { await Promise.resolve(); });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Excluir de vez' }));
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(ghosts()).toHaveLength(0);
     expect(animations).toHaveLength(1);
   });
 
   it('no StrictMode, que solta e religa a ref ao montar, entra uma vez e não deixa cópia', async () => {
-    render(<StrictMode><FeedbackProvider><Screen /></FeedbackProvider></StrictMode>);
+    render(
+      <StrictMode>
+        <FeedbackProvider>
+          <Screen />
+        </FeedbackProvider>
+      </StrictMode>,
+    );
     openDrawer();
-    await act(async () => { await Promise.resolve(); });
+    await act(async () => {
+      await Promise.resolve();
+    });
     expect(screen.getByRole('dialog', { name: 'Detalhes' })).toBeTruthy();
     expect(animations).toHaveLength(1);
     expect(ghosts()).toHaveLength(0);
   });
 
   it('com "reduzir movimento" no sistema, abre e fecha sem animar', async () => {
-    vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({
-      matches: query.includes('prefers-reduced-motion'), media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {},
-    }) as unknown as MediaQueryList);
-    render(<FeedbackProvider><Screen /></FeedbackProvider>);
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query: string) =>
+        ({
+          matches: query.includes('prefers-reduced-motion'),
+          media: query,
+          addEventListener() {},
+          removeEventListener() {},
+          addListener() {},
+          removeListener() {},
+        }) as unknown as MediaQueryList,
+    );
+    render(
+      <FeedbackProvider>
+        <Screen />
+      </FeedbackProvider>,
+    );
     openDrawer();
     await closeDrawer();
     expect(animations).toHaveLength(0);
@@ -172,7 +248,11 @@ describe('gaveta da direita', () => {
   });
 
   it('o modal central não desliza e mantém o fundo escurecido', () => {
-    render(<FeedbackProvider><Screen placement="center" /></FeedbackProvider>);
+    render(
+      <FeedbackProvider>
+        <Screen placement="center" />
+      </FeedbackProvider>,
+    );
     openDrawer();
     expect(screen.getByRole('dialog', { name: 'Detalhes' })).toBeTruthy();
     expect(animations).toHaveLength(0);

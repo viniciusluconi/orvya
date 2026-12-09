@@ -6,7 +6,12 @@ import { MaskedInput, masks, MoneyInput, pastedMoneyToDecimal, PercentInput } fr
 afterEach(cleanup);
 function Harness({ initial, allowNegative }: { initial: string | null; allowNegative?: boolean }) {
   const [value, setValue] = useState<string | null>(initial);
-  return <><MoneyInput aria-label="Valor" allowNegative={allowNegative} value={value} onChange={setValue} /><output>{String(value)}</output></>;
+  return (
+    <>
+      <MoneyInput aria-label="Valor" allowNegative={allowNegative} value={value} onChange={setValue} />
+      <output>{String(value)}</output>
+    </>
+  );
 }
 
 it('mostra e mantém o sinal de um saldo negativo ao editar', () => {
@@ -29,7 +34,12 @@ it('continua sem sinal nos campos que só aceitam valores positivos', () => {
 });
 
 it('mostra "R$" à frente dos valores e "%" nos percentuais', () => {
-  render(<><MoneyInput aria-label="Valor da causa" value="1500" onChange={() => undefined} /><PercentInput aria-label="Multa" value="2" onChange={() => undefined} /></>);
+  render(
+    <>
+      <MoneyInput aria-label="Valor da causa" value="1500" onChange={() => undefined} />
+      <PercentInput aria-label="Multa" value="2" onChange={() => undefined} />
+    </>,
+  );
   const money = screen.getByRole('textbox', { name: 'Valor da causa' }) as HTMLInputElement;
   expect(money.value).toBe('1.500,00');
   expect(money.closest('[data-slot="input-group"]')?.textContent).toBe('R$');

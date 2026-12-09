@@ -1,12 +1,21 @@
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { LAWSUIT_SEARCH_KIND, LAWSUIT_SEARCH_KINDS, lawsuitSearchKindOf, type LawsuitSearchKind } from '@orvya/shared';
+import {
+  LAWSUIT_SEARCH_KIND,
+  LAWSUIT_SEARCH_KINDS,
+  lawsuitSearchKindOf,
+  type LawsuitSearchKind,
+} from '@orvya/shared';
 import { Button, Card, EmptyState, Icon, PageHeader, TabPanel, Tabs } from '@orvya/ui';
 import { usePerms } from '@/lib/auth';
 import { CreditsPanel } from './CreditsPanel';
 import { CnjSearchForm, OabSearchForm, SourceSearchForm } from './SearchForms';
 
 const TABS = 'lawsuit-search-kind';
-const FORMS: Record<LawsuitSearchKind, () => React.JSX.Element> = { CNJ: CnjSearchForm, OAB: OabSearchForm, SOURCE: SourceSearchForm };
+const FORMS: Record<LawsuitSearchKind, () => React.JSX.Element> = {
+  CNJ: CnjSearchForm,
+  OAB: OabSearchForm,
+  SOURCE: SourceSearchForm,
+};
 
 /**
  * Busca de processos automática: um formulário por tipo de busca (`LAWSUIT_SEARCH_KIND`). Os formulários
@@ -19,7 +28,11 @@ export default function NewSearchPage() {
   // Aceita os nomes antigos das abas (`COURT_SELECTION`, `OAB_BATCH`) em links salvos.
   const kind = lawsuitSearchKindOf(sp.get('mode')) ?? 'CNJ';
   const results = (
-    <Button variant="outline" icon={<Icon name="globe" />} onClick={() => navigate('/app/lawsuit-search/results')}>
+    <Button
+      variant="outline"
+      icon={<Icon name="globe" />}
+      onClick={() => navigate('/app/lawsuit-search/results')}
+    >
       Ver resultados
     </Button>
   );
@@ -34,7 +47,11 @@ export default function NewSearchPage() {
     return (
       <>
         {header}
-        <EmptyState illustration="lock" title="Busca automática indisponível" description="A busca automática de processos está desativada para o seu escritório." />
+        <EmptyState
+          illustration="lock"
+          title="Busca automática indisponível"
+          description="A busca automática de processos está desativada para o seu escritório."
+        />
       </>
     );
   if (perms.readOnly || !perms.can('records.create'))
@@ -44,7 +61,11 @@ export default function NewSearchPage() {
         <EmptyState
           illustration="lock"
           title="Sem permissão para iniciar buscas"
-          description={perms.readOnly ? 'O escritório está em modo somente leitura.' : 'Você ainda pode acompanhar os resultados.'}
+          description={
+            perms.readOnly
+              ? 'O escritório está em modo somente leitura.'
+              : 'Você ainda pode acompanhar os resultados.'
+          }
         />
       </>
     );
@@ -59,14 +80,27 @@ export default function NewSearchPage() {
               idPrefix={TABS}
               ariaLabel="Tipo de busca"
               value={kind}
-              onChange={(next) => setSp((current) => { const params = new URLSearchParams(current); params.set('mode', next); return params; }, { replace: true })}
+              onChange={(next) =>
+                setSp(
+                  (current) => {
+                    const params = new URLSearchParams(current);
+                    params.set('mode', next);
+                    return params;
+                  },
+                  { replace: true },
+                )
+              }
               items={LAWSUIT_SEARCH_KINDS.map((key) => ({ key, label: LAWSUIT_SEARCH_KIND[key].label }))}
             />
             <TabPanel idPrefix={TABS} value={kind}>
               <div className="flex flex-col gap-5">
                 {LAWSUIT_SEARCH_KINDS.map((key) => {
                   const Form = FORMS[key];
-                  return <div key={key} hidden={key !== kind}><Form /></div>;
+                  return (
+                    <div key={key} hidden={key !== kind}>
+                      <Form />
+                    </div>
+                  );
                 })}
               </div>
             </TabPanel>

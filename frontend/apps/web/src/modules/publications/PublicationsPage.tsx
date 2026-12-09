@@ -6,7 +6,26 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import { Link, useNavigate } from 'react-router-dom';
 import { PUBLICATION_STATUS_LABEL } from '@orvya/shared';
-import { Icon, Badge, BulkBar, Checkbox, Banner, Button, EmptyState, FilterButton, FilterChips, IconButton, PageHeader, Pagination, Skeleton, Tabs, Toolbar, useConfirm, useToast, type FilterGroup } from '@orvya/ui';
+import {
+  Icon,
+  Badge,
+  BulkBar,
+  Checkbox,
+  Banner,
+  Button,
+  EmptyState,
+  FilterButton,
+  FilterChips,
+  IconButton,
+  PageHeader,
+  Pagination,
+  Skeleton,
+  Tabs,
+  Toolbar,
+  useConfirm,
+  useToast,
+  type FilterGroup,
+} from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import { collectCursorResults } from '@/lib/bulkSelection';
@@ -37,9 +56,16 @@ const PERIODS = [
   { value: '365d', label: 'Últimos 12 meses' },
 ];
 /** Período no botão único de filtros; "Todo o período" é a opção que limpa o grupo. */
-const PERIOD_GROUPS: FilterGroup[] = [{ key: 'period', title: 'Período', options: PERIODS.map((p) => (p.value === 'all' ? { ...p, value: '' } : p)) }];
+const PERIOD_GROUPS: FilterGroup[] = [
+  {
+    key: 'period',
+    title: 'Período',
+    options: PERIODS.map((p) => (p.value === 'all' ? { ...p, value: '' } : p)),
+  },
+];
 /** Na linha da lista, o que tem ação própria e não abre a página da publicação. */
-const ROW_CONTROLS = 'a, button, input, select, textarea, label, [role="button"], [role="checkbox"], [role="menuitem"]';
+const ROW_CONTROLS =
+  'a, button, input, select, textarea, label, [role="button"], [role="checkbox"], [role="menuitem"]';
 
 /** Publicações — tratamento (doc 01 §3.11): Recebidas → Concluídas | Dispensadas; as que não são do escritório saem do app. */
 export default function PublicationsPage() {
@@ -49,9 +75,13 @@ export default function PublicationsPage() {
   const qc = useQueryClient();
   const toast = useToast();
   const confirm = useConfirm();
-  const [status, setStatus] = useUrlState<Status>('status', 'RECEIVED', (value): value is Status => ['RECEIVED', 'ASSIGNED', 'REJECTED'].includes(value));
+  const [status, setStatus] = useUrlState<Status>('status', 'RECEIVED', (value): value is Status =>
+    ['RECEIVED', 'ASSIGNED', 'REJECTED'].includes(value),
+  );
   const [term, setTerm] = useUrlState('q', '');
-  const [period, setPeriod] = useUrlState('period', 'all', (value): value is string => PERIODS.some(period => period.value === value));
+  const [period, setPeriod] = useUrlState('period', 'all', (value): value is string =>
+    PERIODS.some((period) => period.value === value),
+  );
   const [importing, setImporting] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
@@ -59,10 +89,16 @@ export default function PublicationsPage() {
   const canAccess = perms.can('publications.access');
   const noPlan = (me.plan?.limits.publicationNames ?? 0) === 0;
 
-  const counts = useQuery({ queryKey: ['publications', 'counts'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<PublicationCounts>('/publications/counts', undefined, { signal }), enabled: canAccess });
+  const counts = useQuery({
+    queryKey: ['publications', 'counts'],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<PublicationCounts>('/publications/counts', undefined, { signal }),
+    enabled: canAccess,
+  });
   const { query: list, pagination } = usePagedQuery({
     queryKey: ['publications', 'list', status, term, period],
-    queryFn: (page, signal) => api.get<PublicationsPage>('/publications', { status, q: term, period, ...page }, { signal }),
+    queryFn: (page, signal) =>
+      api.get<PublicationsPage>('/publications', { status, q: term, period, ...page }, { signal }),
     enabled: canAccess,
   });
   const refresh = () => qc.invalidateQueries({ queryKey: ['publications'] });
@@ -82,7 +118,16 @@ export default function PublicationsPage() {
     scope: [status, term, period],
     selected,
     onChange: setSelected,
-    loadAll: (signal) => collectCursorResults((cursor) => api.get<PublicationsPage>('/publications', { status, q: term, period, cursor, limit: 100 }, { signal }), signal),
+    loadAll: (signal) =>
+      collectCursorResults(
+        (cursor) =>
+          api.get<PublicationsPage>(
+            '/publications',
+            { status, q: term, period, cursor, limit: 100 },
+            { signal },
+          ),
+        signal,
+      ),
   });
   // Sem endpoint em lote: chama a ação de cada publicação, poucas por vez; as que falham continuam selecionadas.
   const runBulk = async (action: Action) => {
@@ -104,23 +149,44 @@ export default function PublicationsPage() {
           ),
         );
         const done = Math.min(ids.length, offset + 5);
-        if (done < ids.length) toast.loading(`${running(ids.length)}… ${done} de ${ids.length}`, { id: toastId });
+        if (done < ids.length)
+          toast.loading(`${running(ids.length)}… ${done} de ${ids.length}`, { id: toastId });
       }
     } finally {
       setBulkBusy(false);
     }
     const ok = ids.length - failed.length;
     if (!failed.length) toast.success(`${pubs(ok)} ${ok === 1 ? one : many} com sucesso.`, { id: toastId });
-    else if (ok) toast.warning(`${ok} de ${ids.length} publicações ${many}. ${failed.length} não ${failed.length === 1 ? 'pôde ser alterada' : 'puderam ser alteradas'}.`, { id: toastId, description: `${errorText} As que falharam permanecem selecionadas.` });
-    else toast.error(failed.length === 1 ? 'A publicação não foi alterada.' : `Nenhuma das ${failed.length} publicações foi alterada.`, { id: toastId, description: errorText });
+    else if (ok)
+      toast.warning(
+        `${ok} de ${ids.length} publicações ${many}. ${failed.length} não ${failed.length === 1 ? 'pôde ser alterada' : 'puderam ser alteradas'}.`,
+        { id: toastId, description: `${errorText} As que falharam permanecem selecionadas.` },
+      );
+    else
+      toast.error(
+        failed.length === 1
+          ? 'A publicação não foi alterada.'
+          : `Nenhuma das ${failed.length} publicações foi alterada.`,
+        { id: toastId, description: errorText },
+      );
     setSelected(failed);
     refresh();
   };
   const confirmDiscard = (count: number) =>
-    confirm({ title: count > 1 ? `Dispensar ${count} publicações?` : 'Dispensar publicação?', message: count > 1 ? 'Elas ficarão na aba Dispensadas e poderão ser restauradas.' : 'Ela ficará na aba Dispensadas e poderá ser restaurada.', confirmLabel: 'Dispensar' });
+    confirm({
+      title: count > 1 ? `Dispensar ${count} publicações?` : 'Dispensar publicação?',
+      message:
+        count > 1
+          ? 'Elas ficarão na aba Dispensadas e poderão ser restauradas.'
+          : 'Ela ficará na aba Dispensadas e poderá ser restaurada.',
+      confirmLabel: 'Dispensar',
+    });
   const confirmNotOurs = (count: number) =>
     confirm({
-      title: count > 1 ? `Estas ${count} publicações não são do escritório?` : 'Esta publicação não é do escritório?',
+      title:
+        count > 1
+          ? `Estas ${count} publicações não são do escritório?`
+          : 'Esta publicação não é do escritório?',
       message: `Use quando ${count > 1 ? 'elas chegaram' : 'ela chegou'} por engano (homônimo ou outro advogado). ${count > 1 ? 'As publicações serão excluídas' : 'A publicação será excluída'} do aplicativo e não voltará nas próximas capturas. Esta ação não pode ser desfeita.`,
       confirmLabel: 'Excluir do aplicativo',
       danger: true,
@@ -128,19 +194,34 @@ export default function PublicationsPage() {
   const bulkActions = [
     ...(status === 'RECEIVED'
       ? [
-          { label: 'Adicionar atividades', icon: <Icon name="list-plus" />, onClick: () => setActivitiesQueue([...selected]) },
+          {
+            label: 'Adicionar atividades',
+            icon: <Icon name="list-plus" />,
+            onClick: () => setActivitiesQueue([...selected]),
+          },
           { label: 'Concluir', onClick: () => runBulk('complete') },
-          { label: 'Dispensar', onClick: async () => (await confirmDiscard(selected.length)) && runBulk('discard') },
+          {
+            label: 'Dispensar',
+            onClick: async () => (await confirmDiscard(selected.length)) && runBulk('discard'),
+          },
         ]
       : [{ label: 'Restaurar', onClick: () => runBulk('restore') }]),
-    { label: 'Não é do escritório (excluir)', danger: true, onClick: async () => (await confirmNotOurs(selected.length)) && runBulk('exclude') },
+    {
+      label: 'Não é do escritório (excluir)',
+      danger: true,
+      onClick: async () => (await confirmNotOurs(selected.length)) && runBulk('exclude'),
+    },
   ];
 
   if (!canAccess)
     return (
       <>
         <PageHeader title="Publicações" />
-        <EmptyState illustration="lock" title="Você não tem acesso às publicações" description="Seu perfil não permite ver publicações. Fale com o administrador do escritório." />
+        <EmptyState
+          illustration="lock"
+          title="Você não tem acesso às publicações"
+          description="Seu perfil não permite ver publicações. Fale com o administrador do escritório."
+        />
       </>
     );
 
@@ -156,7 +237,12 @@ export default function PublicationsPage() {
         title="Publicações"
         actions={
           <>
-            <Button variant="outline" icon={<Icon name="file-upload" />} onClick={() => setImporting(true)} disabled={perms.readOnly}>
+            <Button
+              variant="outline"
+              icon={<Icon name="file-upload" />}
+              onClick={() => setImporting(true)}
+              disabled={perms.readOnly}
+            >
               Importar
             </Button>
             <IconButton label="Configurar publicações" onClick={() => navigate('/app/publications/settings')}>
@@ -188,7 +274,8 @@ export default function PublicationsPage() {
         />
       ) : (
         <div className="stack-sm">
-          <Tabs<Status> idPrefix="tabs-publicationspage-1"
+          <Tabs<Status>
+            idPrefix="tabs-publicationspage-1"
             value={status}
             onChange={setStatus}
             ariaLabel="Situação das publicações"
@@ -196,76 +283,117 @@ export default function PublicationsPage() {
               key: k,
               label: k === 'RECEIVED' ? 'Recebidas' : k === 'ASSIGNED' ? 'Concluídas' : 'Dispensadas',
             }))}
-          /><TabPanel idPrefix="tabs-publicationspage-1" value={status}>
-          <Toolbar>
-            <FilterButton title="Filtros das publicações" groups={PERIOD_GROUPS} value={{ period: period === 'all' ? '' : period }} onApply={(next) => setPeriod(next.period || 'all')} />
-            {/* A busca vale ao parar de digitar, no Enter, ao sair do campo e ao limpar, como nas demais listagens. */}
-            <SearchBox inputLabel="Pesquisar publicações" value={term} onCommit={setTerm} />
-          </Toolbar>
-          <FilterChips className="-mt-2 mb-2" groups={PERIOD_GROUPS} value={{ period: period === 'all' ? '' : period }} onRemove={() => setPeriod('all')} />
-          {list.isLoading ? (
-            <Skeleton count={3} height={120} />
-          ) : list.isError ? (
-            <ErrorCard title="Não foi possível carregar as publicações." error={list.error} onRetry={() => list.refetch()} />
-          ) : items.length === 0 ? (
-            term || period !== 'all' ? (
-              <EmptyState compact filtered title="Nenhuma publicação encontrada" />
-            ) : status === 'RECEIVED' ? (
-              <EmptyState compact illustration="alerts-ok" title="Tudo tratado por aqui!" description="Não há publicações aguardando tratamento." />
-            ) : (
-              <EmptyState compact illustration="publications" title={`Nenhuma publicação ${status === 'ASSIGNED' ? 'concluída' : 'dispensada'}`} />
-            )
-          ) : (
-            <>
-              {selectable && (
-                <>
-                  <BulkBar
-                    count={selected.length}
-                    onClear={() => setSelected([])}
-                    total={list.data?.total}
-                    onSelectAll={allResults.selectAll}
-                    selectingAll={allResults.loading}
-                    disabled={bulkBusy || activitiesQueue.length > 0}
-                    actions={bulkActions}
-                  />
-                  <div className="flex items-center gap-3 px-2 py-2 text-sm text-muted-foreground">
-                    <Checkbox
-                      label="Selecionar todos desta página"
-                      checked={pageChecked}
-                      indeterminate={!pageChecked && pageIds.some((id) => selected.includes(id))}
-                      disabled={bulkBusy || allResults.loading}
-                      onCheckedChange={(checked) =>
-                        setSelected(checked === true ? [...new Set([...selected, ...pageIds])] : selected.filter((id) => !pageIds.includes(id)))
-                      }
-                    />
-                  </div>
-                </>
-              )}
-              <ul aria-label="Publicações" className="list-frame m-0 min-w-0 list-none p-0">
-              {items.map((p) => (
-                <PublicationListItem
-                  key={p.id}
-                  p={p}
-                  selection={
-                    selectable
-                      ? {
-                          checked: selected.includes(p.id),
-                          disabled: bulkBusy || allResults.loading,
-                          onChange: (checked) => setSelected(checked ? [...selected, p.id] : selected.filter((id) => id !== p.id)),
-                        }
-                      : undefined
-                  }
-                  href={publicationHref(p.id)}
-                  onOpen={() => navigate(publicationHref(p.id), { state: { fromList: true } })}
+          />
+          <TabPanel idPrefix="tabs-publicationspage-1" value={status}>
+            <Toolbar>
+              <FilterButton
+                title="Filtros das publicações"
+                groups={PERIOD_GROUPS}
+                value={{ period: period === 'all' ? '' : period }}
+                onApply={(next) => setPeriod(next.period || 'all')}
+              />
+              {/* A busca vale ao parar de digitar, no Enter, ao sair do campo e ao limpar, como nas demais listagens. */}
+              <SearchBox inputLabel="Pesquisar publicações" value={term} onCommit={setTerm} />
+            </Toolbar>
+            <FilterChips
+              className="-mt-2 mb-2"
+              groups={PERIOD_GROUPS}
+              value={{ period: period === 'all' ? '' : period }}
+              onRemove={() => setPeriod('all')}
+            />
+            {list.isLoading ? (
+              <Skeleton count={3} height={120} />
+            ) : list.isError ? (
+              <ErrorCard
+                title="Não foi possível carregar as publicações."
+                error={list.error}
+                onRetry={() => list.refetch()}
+              />
+            ) : items.length === 0 ? (
+              term || period !== 'all' ? (
+                <EmptyState compact filtered title="Nenhuma publicação encontrada" />
+              ) : status === 'RECEIVED' ? (
+                <EmptyState
+                  compact
+                  illustration="alerts-ok"
+                  title="Tudo tratado por aqui!"
+                  description="Não há publicações aguardando tratamento."
                 />
-              ))}
-              </ul>
-              <Pagination {...pagination} />
-            </>
-          )}
-        </TabPanel></div>
+              ) : (
+                <EmptyState
+                  compact
+                  illustration="publications"
+                  title={`Nenhuma publicação ${status === 'ASSIGNED' ? 'concluída' : 'dispensada'}`}
+                />
+              )
+            ) : (
+              <>
+                {selectable && (
+                  <>
+                    <BulkBar
+                      count={selected.length}
+                      onClear={() => setSelected([])}
+                      total={list.data?.total}
+                      onSelectAll={allResults.selectAll}
+                      selectingAll={allResults.loading}
+                      disabled={bulkBusy || activitiesQueue.length > 0}
+                      actions={bulkActions}
+                    />
+                    <div className="flex items-center gap-3 px-2 py-2 text-sm text-muted-foreground">
+                      <Checkbox
+                        label="Selecionar todos desta página"
+                        checked={pageChecked}
+                        indeterminate={!pageChecked && pageIds.some((id) => selected.includes(id))}
+                        disabled={bulkBusy || allResults.loading}
+                        onCheckedChange={(checked) =>
+                          setSelected(
+                            checked === true
+                              ? [...new Set([...selected, ...pageIds])]
+                              : selected.filter((id) => !pageIds.includes(id)),
+                          )
+                        }
+                      />
+                    </div>
+                  </>
+                )}
+                <ul aria-label="Publicações" className="list-frame m-0 min-w-0 list-none p-0">
+                  {items.map((p) => (
+                    <PublicationListItem
+                      key={p.id}
+                      p={p}
+                      selection={
+                        selectable
+                          ? {
+                              checked: selected.includes(p.id),
+                              disabled: bulkBusy || allResults.loading,
+                              onChange: (checked) =>
+                                setSelected(
+                                  checked ? [...selected, p.id] : selected.filter((id) => id !== p.id),
+                                ),
+                            }
+                          : undefined
+                      }
+                      href={publicationHref(p.id)}
+                      onOpen={() => navigate(publicationHref(p.id), { state: { fromList: true } })}
+                    />
+                  ))}
+                </ul>
+                <Pagination {...pagination} />
+              </>
+            )}
+          </TabPanel>
+        </div>
       )}
-      {activitiesQueue.length > 0 && <BulkPublicationActivities ids={activitiesQueue} onClose={() => setActivitiesQueue([])} onProcessed={id => { setSelected(current => current.filter(item => item !== id)); refresh(); }} />}
+      {activitiesQueue.length > 0 && (
+        <BulkPublicationActivities
+          ids={activitiesQueue}
+          onClose={() => setActivitiesQueue([])}
+          onProcessed={(id) => {
+            setSelected((current) => current.filter((item) => item !== id));
+            refresh();
+          }}
+        />
+      )}
       {importing && (
         <ImportModal
           onClose={() => setImporting(false)}
@@ -306,7 +434,10 @@ function PublicationListItem({
     onOpen();
   };
   return (
-    <li className="group/row flex min-w-0 cursor-pointer items-start gap-3 border-b border-border px-[var(--size-list-inset)] py-2.5 hover:bg-list-hover" onClick={openFromRow}>
+    <li
+      className="group/row flex min-w-0 cursor-pointer items-start gap-3 border-b border-border px-[var(--size-list-inset)] py-2.5 hover:bg-list-hover"
+      onClick={openFromRow}
+    >
       {selection && (
         <Checkbox
           className="h-(--control-h-sm) shrink-0"
@@ -319,38 +450,70 @@ function PublicationListItem({
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex min-h-(--control-h-sm) flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
-            <time dateTime={p.publishedAt} className="font-normal tabular-nums">{date(p.publishedAt)}</time>
+            <time dateTime={p.publishedAt} className="font-normal tabular-nums">
+              {date(p.publishedAt)}
+            </time>
             {p.journal && <span className="muted">{p.journal}</span>}
             {processNumber && (
               <span className="font-normal tabular-nums">
                 {matter ? (
-                  <Link className="text-primary-text hover:underline focus-visible:underline" to={`/app/matters/${matter.id}`}>
+                  <Link
+                    className="text-primary-text hover:underline focus-visible:underline"
+                    to={`/app/matters/${matter.id}`}
+                  >
                     {/* Vinculada: o título completo do processo; só sugerida (mesmo número), o número. */}
-                    {p.matter ? [`Ficha ${p.matter.recordNumber}`, processNumber, p.matter.label].filter(Boolean).join(' - ') : processNumber}
+                    {p.matter
+                      ? [`Ficha ${p.matter.recordNumber}`, processNumber, p.matter.label]
+                          .filter(Boolean)
+                          .join(' - ')
+                      : processNumber}
                   </Link>
-                ) : processNumber}
+                ) : (
+                  processNumber
+                )}
               </span>
             )}
             {/* As recebidas não levam selo de situação; concluídas e dispensadas, sim. */}
-            {p.status !== 'RECEIVED' && <Badge tone={p.status === 'ASSIGNED' ? 'success' : 'neutral'}>{PUBLICATION_STATUS_LABEL[p.status]}</Badge>}
+            {p.status !== 'RECEIVED' && (
+              <Badge tone={p.status === 'ASSIGNED' ? 'success' : 'neutral'}>
+                {PUBLICATION_STATUS_LABEL[p.status]}
+              </Badge>
+            )}
           </div>
           {/* À direita: abrir a página (secundário). */}
           <div className="ml-auto flex flex-none items-center gap-2">
             {/* "Abrir" fica sempre visível, mesmo com a linha inteira clicável. */}
             <Button asChild variant="outline" size="xs">
-              <Link to={href} state={{ fromList: true }} aria-label="Abrir publicação">Abrir</Link>
+              <Link to={href} state={{ fromList: true }} aria-label="Abrir publicação">
+                Abrir
+              </Link>
             </Button>
           </div>
         </div>
-        <p className="m-0 line-clamp-2 text-sm leading-[1.5] [overflow-wrap:anywhere] text-muted-foreground">{content ? !long ? content : `${content.slice(0, 420)}…` : 'Conteúdo da publicação não informado.'}</p>
+        <p className="m-0 line-clamp-2 text-sm leading-[1.5] [overflow-wrap:anywhere] text-muted-foreground">
+          {content
+            ? !long
+              ? content
+              : `${content.slice(0, 420)}…`
+            : 'Conteúdo da publicação não informado.'}
+        </p>
         <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs empty:hidden">
           {/* O processo vinculado já aparece no título; aqui ficam só as atividades criadas. */}
           {p.matter
-            ? !!p.activitiesCount && <span className="muted">{p.activitiesCount} {p.activitiesCount === 1 ? 'atividade criada' : 'atividades criadas'}</span>
-            : p.status === 'RECEIVED' && p.cnjNumber && !p.matterSuggestion && <span className="muted">Nenhum processo cadastrado com este número.</span>}
+            ? !!p.activitiesCount && (
+                <span className="muted">
+                  {p.activitiesCount} {p.activitiesCount === 1 ? 'atividade criada' : 'atividades criadas'}
+                </span>
+              )
+            : p.status === 'RECEIVED' &&
+              p.cnjNumber &&
+              !p.matterSuggestion && (
+                <span className="muted">Nenhum processo cadastrado com este número.</span>
+              )}
           {p.treatedByName && p.treatedAt && (
             <span className="muted">
-              {p.status === 'ASSIGNED' ? 'Concluída' : 'Dispensada'} por {p.treatedByName} em {dateTime(p.treatedAt)}
+              {p.status === 'ASSIGNED' ? 'Concluída' : 'Dispensada'} por {p.treatedByName} em{' '}
+              {dateTime(p.treatedAt)}
             </span>
           )}
         </div>
@@ -358,4 +521,3 @@ function PublicationListItem({
     </li>
   );
 }
-

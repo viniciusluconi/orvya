@@ -8,26 +8,61 @@ import './MobileNavigation.css';
 export function useMobileMenu() {
   const mobile = useIsMobile();
   const [open, setOpen] = useState(false);
-  useEffect(() => { if (!mobile) setOpen(false); }, [mobile]);
+  useEffect(() => {
+    if (!mobile) setOpen(false);
+  }, [mobile]);
   return { mobile, open: mobile && open, setOpen };
 }
 
-export function MobileMenuButton({ controls, open, onClick, label = 'Abrir menu', ...props }: {
-  controls: string; open: boolean; onClick: () => void; label?: string;
+export function MobileMenuButton({
+  controls,
+  open,
+  onClick,
+  label = 'Abrir menu',
+  ...props
+}: {
+  controls: string;
+  open: boolean;
+  onClick: () => void;
+  label?: string;
 } & Pick<ComponentProps<typeof IconButton>, 'variant'>) {
-  return <IconButton {...props} id={`${controls}-trigger`} aria-controls={controls} aria-expanded={open}
-    label={open ? 'Fechar menu' : label} onClick={onClick}><Menu className="size-[16px]!" /></IconButton>;
+  return (
+    <IconButton
+      {...props}
+      id={`${controls}-trigger`}
+      aria-controls={controls}
+      aria-expanded={open}
+      label={open ? 'Fechar menu' : label}
+      onClick={onClick}
+    >
+      <Menu className="size-[16px]!" />
+    </IconButton>
+  );
 }
 
-export function MobileNavigation({ id, label, open, onClose, children, sidebar }: {
-  id: string; label: string; open: boolean; onClose: () => void; children: ReactNode; sidebar?: boolean;
+export function MobileNavigation({
+  id,
+  label,
+  open,
+  onClose,
+  children,
+  sidebar,
+}: {
+  id: string;
+  label: string;
+  open: boolean;
+  onClose: () => void;
+  children: ReactNode;
+  sidebar?: boolean;
 }) {
   const frame = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
   const location = useLocation();
-  useEffect(() => { close.current(); }, [location.key]);
+  useEffect(() => {
+    close.current();
+  }, [location.key]);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -36,7 +71,8 @@ export function MobileNavigation({ id, label, open, onClose, children, sidebar }
     const menu = panel.current;
     if (!header || !menu) return;
     // No escritório e no painel, o CSS já soma a altura do cabeçalho e a do aviso global.
-    const position = () => frame.current?.style.setProperty('--menu-top', `${header.getBoundingClientRect().bottom}px`);
+    const position = () =>
+      frame.current?.style.setProperty('--menu-top', `${header.getBoundingClientRect().bottom}px`);
     const observer = sidebar ? null : new ResizeObserver(position);
     if (observer) {
       position();
@@ -69,12 +105,21 @@ export function MobileNavigation({ id, label, open, onClose, children, sidebar }
     };
   }, [id, open, sidebar]);
 
-  return <div ref={frame} className="mobile-menu-frame" data-open={open} inert={!open} aria-hidden={!open}>
-    <nav ref={panel} id={id} aria-label={label} tabIndex={-1} data-sidebar={sidebar ? 'sidebar' : undefined}
-      className="mobile-menu-panel" onClick={event => {
-        if (event.target instanceof Element && event.target.closest('a[href]')) onClose();
-      }}>
-      {children}
-    </nav>
-  </div>;
+  return (
+    <div ref={frame} className="mobile-menu-frame" data-open={open} inert={!open} aria-hidden={!open}>
+      <nav
+        ref={panel}
+        id={id}
+        aria-label={label}
+        tabIndex={-1}
+        data-sidebar={sidebar ? 'sidebar' : undefined}
+        className="mobile-menu-panel"
+        onClick={(event) => {
+          if (event.target instanceof Element && event.target.closest('a[href]')) onClose();
+        }}
+      >
+        {children}
+      </nav>
+    </div>
+  );
 }

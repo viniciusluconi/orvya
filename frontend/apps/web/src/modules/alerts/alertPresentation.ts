@@ -5,7 +5,11 @@ import type { AlertRow } from './types';
 export type AlertDay = 'TODAY' | 'YESTERDAY' | 'OLDER';
 
 /** Grupos de data do painel do sino. */
-export const ALERT_DAY_LABEL: Record<AlertDay, string> = { TODAY: 'Hoje', YESTERDAY: 'Ontem', OLDER: 'Anteriores' };
+export const ALERT_DAY_LABEL: Record<AlertDay, string> = {
+  TODAY: 'Hoje',
+  YESTERDAY: 'Ontem',
+  OLDER: 'Anteriores',
+};
 
 /** Dia da notificação no fuso do usuário: hoje, ontem ou antes. */
 export function alertDay(at: string, now: number = Date.now()): AlertDay {
@@ -35,7 +39,11 @@ export function formatAlertText(text: string): string {
 
 export function alertContextLabel(alert: Pick<AlertRow, 'matter' | 'contextLabel'>): string | null {
   const matter = alert.matter;
-  const parts = [alert.contextLabel === matter?.title ? null : alert.contextLabel, matter?.cnjNumber, matter?.title]
+  const parts = [
+    alert.contextLabel === matter?.title ? null : alert.contextLabel,
+    matter?.cnjNumber,
+    matter?.title,
+  ]
     .filter((part): part is string => !!part?.trim())
     .map((part) => formatAlertText(part.trim()));
   return [...new Set(parts)].join(' · ') || null;

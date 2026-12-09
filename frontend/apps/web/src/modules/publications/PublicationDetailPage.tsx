@@ -2,7 +2,18 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode }
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PUBLICATION_STATUS_LABEL, type ActivityType } from '@orvya/shared';
-import { Badge, Banner, Button, CopyButton, EmptyState, PageHeader, Skeleton, useConfirm, useToast, type BadgeTone } from '@orvya/ui';
+import {
+  Badge,
+  Banner,
+  Button,
+  CopyButton,
+  EmptyState,
+  PageHeader,
+  Skeleton,
+  useConfirm,
+  useToast,
+  type BadgeTone,
+} from '@orvya/ui';
 import { useQuickAdd } from '@/app/quickAdd';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
@@ -15,20 +26,33 @@ import { PublicationActivitiesCard, type SuggestionItem } from './PublicationAct
 import { matterTitle, PublicationMatterCard } from './PublicationMatterCard';
 import { PublicationTextCard } from './PublicationTextCard';
 import { publicationText } from './publicationText';
-import type { PublicationDetail, PublicationNeighbors, PublicationStatus, SuggestionsResponse } from './types';
+import type {
+  PublicationDetail,
+  PublicationNeighbors,
+  PublicationStatus,
+  SuggestionsResponse,
+} from './types';
 
 type Treatment = 'complete' | 'discard' | 'restore' | 'exclude';
 
 const STATUSES: PublicationStatus[] = ['RECEIVED', 'ASSIGNED', 'REJECTED'];
-const isStatus = (value: string | null): value is PublicationStatus => STATUSES.includes(value as PublicationStatus);
-const STATUS_TONE: Record<PublicationStatus, BadgeTone> = { RECEIVED: 'info', ASSIGNED: 'success', REJECTED: 'neutral' };
+const isStatus = (value: string | null): value is PublicationStatus =>
+  STATUSES.includes(value as PublicationStatus);
+const STATUS_TONE: Record<PublicationStatus, BadgeTone> = {
+  RECEIVED: 'info',
+  ASSIGNED: 'success',
+  REJECTED: 'neutral',
+};
 /** Nome da lista de origem, no link de volta e no contador da navegação. */
 const TREATED: Record<Exclude<Treatment, 'exclude'>, string> = {
   complete: 'Publicação concluída.',
   discard: 'Publicação dispensada. Ela fica na aba Dispensadas e pode ser restaurada.',
   restore: 'A publicação voltou para Recebidas.',
 };
-const SOURCE_LABEL: Record<string, string> = { DJEN: 'Captura automática do DJEN', IMPORT: 'Importação manual' };
+const SOURCE_LABEL: Record<string, string> = {
+  DJEN: 'Captura automática do DJEN',
+  IMPORT: 'Importação manual',
+};
 
 /**
  * Página da publicação (aberta pela lista): o texto completo, com os prazos e as datas em destaque; o processo, para
@@ -63,7 +87,15 @@ export default function PublicationDetailPage() {
   const term = sp.get('q') ?? '';
   const period = sp.get('period') ?? 'all';
   useEffect(() => {
-    if (!status && p) setSp((previous) => { const next = new URLSearchParams(previous); next.set('status', p.status); return next; }, { replace: true, state: location.state });
+    if (!status && p)
+      setSp(
+        (previous) => {
+          const next = new URLSearchParams(previous);
+          next.set('status', p.status);
+          return next;
+        },
+        { replace: true, state: location.state },
+      );
   }, [status, p, setSp, location.state]);
   const listStatus = status ?? p?.status ?? 'RECEIVED';
   const listContext = useMemo(() => {
@@ -75,19 +107,28 @@ export default function PublicationDetailPage() {
   const listUrl = `/app/publications?${listContext}`;
   const neighbors = useQuery({
     queryKey: ['publications', 'neighbors', id, listStatus, term, period],
-    queryFn: ({ signal }) => api.get<PublicationNeighbors>(`/publications/${id}/neighbors`, { status: listStatus, q: term, period }, { signal }),
+    queryFn: ({ signal }) =>
+      api.get<PublicationNeighbors>(
+        `/publications/${id}/neighbors`,
+        { status: listStatus, q: term, period },
+        { signal },
+      ),
     enabled: canAccess && !!p && !!status,
     retry: false,
   });
 
   const suggestionsQuery = useQuery({
     queryKey: ['publications', 'suggestions', id],
-    queryFn: ({ signal }) => api.get<SuggestionsResponse>(`/publications/${id}/suggestions`, undefined, { signal }),
+    queryFn: ({ signal }) =>
+      api.get<SuggestionsResponse>(`/publications/${id}/suggestions`, undefined, { signal }),
     enabled: canAccess && p?.status === 'RECEIVED',
     retry: false,
     staleTime: Infinity,
   });
-  const suggestions = useMemo<SuggestionItem[]>(() => suggestionsQuery.data?.suggestions ?? [], [suggestionsQuery.data]);
+  const suggestions = useMemo<SuggestionItem[]>(
+    () => suggestionsQuery.data?.suggestions ?? [],
+    [suggestionsQuery.data],
+  );
 
   const [treated, setTreated] = useState<Exclude<Treatment, 'exclude'> | null>(null);
   const [assign, setAssign] = useState(false);
@@ -101,13 +142,18 @@ export default function PublicationDetailPage() {
   const openActivity = sp.get('activity');
   const lastActivity = useRef(openActivity);
   useEffect(() => {
-    if (lastActivity.current && !openActivity) void qc.invalidateQueries({ queryKey: ['publications', 'detail', id] });
+    if (lastActivity.current && !openActivity)
+      void qc.invalidateQueries({ queryKey: ['publications', 'detail', id] });
     lastActivity.current = openActivity;
   }, [openActivity, id, qc]);
 
   const refresh = () => qc.invalidateQueries({ queryKey: ['publications'] });
   const go = (target: string | null | undefined) => {
-    if (target) navigate({ pathname: `/app/publications/${target}`, search: `?${listContext}` }, { replace: true, state: location.state });
+    if (target)
+      navigate(
+        { pathname: `/app/publications/${target}`, search: `?${listContext}` },
+        { replace: true, state: location.state },
+      );
   };
   const backToList = (event?: MouseEvent) => {
     // Vinda da lista: volta para ela como estava (página, rolagem); senão, abre a lista com os mesmos filtros.
@@ -119,7 +165,15 @@ export default function PublicationDetailPage() {
 
   const act = useMutation({
     mutationFn: (action: Treatment) => api.post<unknown>(`/publications/${id}/${action}`),
-    onMutate: (action) => toast.loading({ complete: 'Concluindo publicação…', discard: 'Dispensando publicação…', restore: 'Restaurando publicação…', exclude: 'Excluindo publicação do aplicativo…' }[action]),
+    onMutate: (action) =>
+      toast.loading(
+        {
+          complete: 'Concluindo publicação…',
+          discard: 'Dispensando publicação…',
+          restore: 'Restaurando publicação…',
+          exclude: 'Excluindo publicação do aplicativo…',
+        }[action],
+      ),
     onSuccess: (_data, action, toastId) => {
       if (action === 'exclude') {
         toast.success('A publicação foi excluída do aplicativo.', { id: toastId });
@@ -130,7 +184,14 @@ export default function PublicationDetailPage() {
         else navigate(listUrl, { replace: true });
         return;
       }
-      toast.success({ complete: 'A publicação foi concluída.', discard: 'A publicação foi dispensada.', restore: 'A publicação voltou para Recebidas.' }[action], { id: toastId });
+      toast.success(
+        {
+          complete: 'A publicação foi concluída.',
+          discard: 'A publicação foi dispensada.',
+          restore: 'A publicação voltou para Recebidas.',
+        }[action],
+        { id: toastId },
+      );
       setTreated(action);
       void refresh();
     },
@@ -141,7 +202,11 @@ export default function PublicationDetailPage() {
     return (
       <>
         <PageHeader title="Publicação" />
-        <EmptyState illustration="lock" title="Você não tem acesso às publicações" description="Seu perfil não permite ver publicações. Fale com o administrador do escritório." />
+        <EmptyState
+          illustration="lock"
+          title="Você não tem acesso às publicações"
+          description="Seu perfil não permite ver publicações. Fale com o administrador do escritório."
+        />
       </>
     );
   if (detail.isLoading)
@@ -165,7 +230,13 @@ export default function PublicationDetailPage() {
           action={<Button onClick={() => navigate(listUrl)}>Voltar para publicações</Button>}
         />
       );
-    return <ErrorCard title="Não foi possível carregar a publicação." error={detail.error} onRetry={() => detail.refetch()} />;
+    return (
+      <ErrorCard
+        title="Não foi possível carregar a publicação."
+        error={detail.error}
+        onRetry={() => detail.refetch()}
+      />
+    );
   }
 
   const content = publicationText(p.content);
@@ -190,13 +261,21 @@ export default function PublicationDetailPage() {
     act.mutate('complete');
   };
   const discard = async () => {
-    if (await confirm({ title: 'Dispensar publicação?', message: 'Ela ficará na aba Dispensadas e poderá ser restaurada.', confirmLabel: 'Dispensar' })) act.mutate('discard');
+    if (
+      await confirm({
+        title: 'Dispensar publicação?',
+        message: 'Ela ficará na aba Dispensadas e poderá ser restaurada.',
+        confirmLabel: 'Dispensar',
+      })
+    )
+      act.mutate('discard');
   };
   const exclude = async () => {
     if (
       await confirm({
         title: 'Esta publicação não é do escritório?',
-        message: 'Use quando ela chegou por engano (homônimo ou outro advogado). A publicação será excluída do aplicativo e não voltará nas próximas capturas. Esta ação não pode ser desfeita.',
+        message:
+          'Use quando ela chegou por engano (homônimo ou outro advogado). A publicação será excluída do aplicativo e não voltará nas próximas capturas. Esta ação não pode ser desfeita.',
         confirmLabel: 'Excluir do aplicativo',
         danger: true,
       })
@@ -213,11 +292,17 @@ export default function PublicationDetailPage() {
     });
 
   // Secundário, ao lado de Dispensar/Restaurar; a confirmação (`exclude`) avisa que exclui do aplicativo.
-  const notOurs = <Button variant="outline" onClick={exclude} loading={busy && act.variables === 'exclude'} disabled={busy}>Não é do escritório</Button>;
+  const notOurs = (
+    <Button variant="outline" onClick={exclude} loading={busy && act.variables === 'exclude'} disabled={busy}>
+      Não é do escritório
+    </Button>
+  );
   const treatmentActions = readOnly ? null : p.status === 'RECEIVED' ? (
     <>
       {notOurs}
-      <Button variant="outline" onClick={discard} disabled={busy}>Dispensar</Button>
+      <Button variant="outline" onClick={discard} disabled={busy}>
+        Dispensar
+      </Button>
       <Button onClick={complete} loading={busy && act.variables === 'complete'} disabled={busy}>
         Concluir
       </Button>
@@ -225,7 +310,14 @@ export default function PublicationDetailPage() {
   ) : p.status === 'REJECTED' ? (
     <>
       {notOurs}
-      <Button variant="outline" onClick={() => act.mutate('restore')} loading={busy && act.variables === 'restore'} disabled={busy}>Restaurar</Button>
+      <Button
+        variant="outline"
+        onClick={() => act.mutate('restore')}
+        loading={busy && act.variables === 'restore'}
+        disabled={busy}
+      >
+        Restaurar
+      </Button>
     </>
   ) : p.matter ? (
     <Button asChild variant="outline">
@@ -236,18 +328,52 @@ export default function PublicationDetailPage() {
   const detailsRows: [string, ReactNode][] = [
     [p.source === 'DJEN' ? 'Disponibilizada em' : 'Data da publicação', date(p.publishedAt)],
     ['Diário', p.journal],
-    ['Número do processo', processNumber && <span className="inline-flex items-center gap-1.5 tabular-nums">{processNumber}<CopyButton iconOnly icon="clone" text={processNumber} label="Copiar número do processo" message="Número do processo copiado." /></span>],
+    [
+      'Número do processo',
+      processNumber && (
+        <span className="inline-flex items-center gap-1.5 tabular-nums">
+          {processNumber}
+          <CopyButton
+            iconOnly
+            icon="clone"
+            text={processNumber}
+            label="Copiar número do processo"
+            message="Número do processo copiado."
+          />
+        </span>
+      ),
+    ],
     ['Origem', SOURCE_LABEL[p.source] ?? p.source],
-    ...(p.search ? [['Pesquisa', [p.search.name, p.search.oabNumber && `OAB/${p.search.oabUf ?? ''} ${p.search.oabNumber}`].filter(Boolean).join(' · ')] as [string, ReactNode]] : []),
+    ...(p.search
+      ? [
+          [
+            'Pesquisa',
+            [p.search.name, p.search.oabNumber && `OAB/${p.search.oabUf ?? ''} ${p.search.oabNumber}`]
+              .filter(Boolean)
+              .join(' · '),
+          ] as [string, ReactNode],
+        ]
+      : []),
     ['Recebida em', dateTime(p.createdAt)],
-    ...(p.treatedByName && p.treatedAt && p.status !== 'RECEIVED' ? [[p.status === 'ASSIGNED' ? 'Concluída por' : 'Dispensada por', `${p.treatedByName} em ${dateTime(p.treatedAt)}`] as [string, ReactNode]] : []),
+    ...(p.treatedByName && p.treatedAt && p.status !== 'RECEIVED'
+      ? [
+          [
+            p.status === 'ASSIGNED' ? 'Concluída por' : 'Dispensada por',
+            `${p.treatedByName} em ${dateTime(p.treatedAt)}`,
+          ] as [string, ReactNode],
+        ]
+      : []),
   ];
 
   return (
     <>
       <PageHeader
         title={`Publicação de ${date(p.publishedAt)}`}
-        badges={p.status !== 'RECEIVED' && <Badge tone={STATUS_TONE[p.status]}>{PUBLICATION_STATUS_LABEL[p.status]}</Badge>}
+        badges={
+          p.status !== 'RECEIVED' && (
+            <Badge tone={STATUS_TONE[p.status]}>{PUBLICATION_STATUS_LABEL[p.status]}</Badge>
+          )
+        }
         subtitle={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {p.journal && <span>{p.journal}</span>}
@@ -255,12 +381,29 @@ export default function PublicationDetailPage() {
               <span className="inline-flex items-center gap-1 pointer-coarse:gap-3">
                 {/* Vinculada: o título completo do processo, em um só link; sem vínculo, o número. */}
                 {p.matter ? (
-                  <Link className="text-primary-text tabular-nums hover:underline" to={`/app/matters/${p.matter.id}`}>{matterTitle(p.matter, processNumber)}</Link>
-                ) : <span className="tabular-nums">{processNumber}</span>}
-                <CopyButton iconOnly icon="clone" text={processNumber} label="Copiar número do processo" message="Número do processo copiado." />
+                  <Link
+                    className="text-primary-text tabular-nums hover:underline"
+                    to={`/app/matters/${p.matter.id}`}
+                  >
+                    {matterTitle(p.matter, processNumber)}
+                  </Link>
+                ) : (
+                  <span className="tabular-nums">{processNumber}</span>
+                )}
+                <CopyButton
+                  iconOnly
+                  icon="clone"
+                  text={processNumber}
+                  label="Copiar número do processo"
+                  message="Número do processo copiado."
+                />
               </span>
             )}
-            {p.matter && !processNumber && <Link className="text-primary-text hover:underline" to={`/app/matters/${p.matter.id}`}>{matterTitle(p.matter)}</Link>}
+            {p.matter && !processNumber && (
+              <Link className="text-primary-text hover:underline" to={`/app/matters/${p.matter.id}`}>
+                {matterTitle(p.matter)}
+              </Link>
+            )}
           </span>
         }
         actions={treatmentActions}
@@ -272,9 +415,13 @@ export default function PublicationDetailPage() {
           title={TREATED[treated]}
           action={
             nav?.nextId ? (
-              <Button size="sm" onClick={() => go(nav.nextId)}>Ir para a próxima</Button>
+              <Button size="sm" onClick={() => go(nav.nextId)}>
+                Ir para a próxima
+              </Button>
             ) : (
-              <Button size="sm" variant="outline" onClick={() => backToList()}>Voltar para a lista</Button>
+              <Button size="sm" variant="outline" onClick={() => backToList()}>
+                Voltar para a lista
+              </Button>
             )
           }
         />

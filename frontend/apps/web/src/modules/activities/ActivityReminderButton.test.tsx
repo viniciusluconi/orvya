@@ -3,7 +3,10 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { ActivityDetail } from './api';
 import { ActivityReminderButton } from './ActivityReminderButton';
 
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 it('abre direto a página do WhatsApp com o lembrete, sem menu de Web ou App', () => {
   const open = vi.spyOn(window, 'open').mockReturnValue(null);

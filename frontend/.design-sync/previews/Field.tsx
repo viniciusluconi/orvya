@@ -2,7 +2,11 @@ import { Field, TextInput, Textarea, Select } from '@orvya/ui';
 
 export const Default = () => (
   <div className="w-full max-w-md">
-    <Field label="Título do processo" htmlFor="f-title" hint="Use o nome pelo qual a equipe reconhece o caso.">
+    <Field
+      label="Título do processo"
+      htmlFor="f-title"
+      hint="Use o nome pelo qual a equipe reconhece o caso."
+    >
       <TextInput id="f-title" placeholder="Ex.: Ação de cobrança – Mercado Bom Preço" />
     </Field>
   </div>
@@ -27,7 +31,15 @@ export const WithError = () => (
 export const WrappingControls = () => (
   <div className="flex w-full max-w-md flex-col gap-4">
     <Field label="Prioridade" htmlFor="f-priority">
-      <Select id="f-priority" options={[{ value: 'low', label: 'Baixa' }, { value: 'mid', label: 'Média' }, { value: 'high', label: 'Alta' }]} defaultValue="mid" />
+      <Select
+        id="f-priority"
+        options={[
+          { value: 'low', label: 'Baixa' },
+          { value: 'mid', label: 'Média' },
+          { value: 'high', label: 'Alta' },
+        ]}
+        defaultValue="mid"
+      />
     </Field>
     <Field label="Observações" htmlFor="f-notes">
       <Textarea id="f-notes" placeholder="Anotações internas sobre o atendimento" />

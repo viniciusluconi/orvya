@@ -80,6 +80,12 @@ const PRESETS: { key: string; label: string; days: number }[] = [
 const minusDays = (iso: string, n: number) =>
   new Date(new Date(`${iso}T12:00:00Z`).getTime() - n * 86400000).toISOString().slice(0, 10);
 
+/** Dias desde o último andamento, pela data civil (o mesmo cálculo do `daysBetween` da visão geral do processo). */
+const idleDays = (iso: string) =>
+  Math.round(
+    (Date.parse(`${todayIso()}T00:00:00Z`) - Date.parse(`${iso.slice(0, 10)}T00:00:00Z`)) / 86400000,
+  );
+
 type PersonKind = 'RESPONSIBLE' | 'CLIENT' | 'TEAM';
 
 /** Painel de filtros avançados (doc 01 §3.8 / crawl parte 9). Trabalha sobre uma cópia e aplica ao clicar em APLICAR. */
@@ -135,7 +141,8 @@ function AdvancedFilters({
                   label={MATTER_TYPE_LABEL[type]}
                   checked={types.includes(type)}
                   onCheckedChange={(checked) => {
-                    const next = (checked === true) ? [...types, type] : types.filter((value) => value !== type);
+                    const next =
+                      checked === true ? [...types, type] : types.filter((value) => value !== type);
                     setTypes(next);
                     setF({ ...f, type: next.length === 1 ? next[0] : 'ALL' });
                   }}
@@ -144,7 +151,7 @@ function AdvancedFilters({
               <Checkbox
                 label="Importantes"
                 checked={!!f.important}
-                onCheckedChange={(checked) => setF({ ...f, important: (checked === true) || null })}
+                onCheckedChange={(checked) => setF({ ...f, important: checked === true || null })}
               />
             </div>
           </FilterSection>
@@ -152,10 +159,16 @@ function AdvancedFilters({
             <Select
               aria-label="Grau do processo"
               value={f.instances[0] ?? 'ALL'}
-              onChange={(e) => { const v = e.target.value; setF({ ...f, instances: v === 'ALL' ? [] : [v as (typeof INSTANCES)[number]] }); }}
+              onChange={(e) => {
+                const v = e.target.value;
+                setF({ ...f, instances: v === 'ALL' ? [] : [v as (typeof INSTANCES)[number]] });
+              }}
               options={[
                 { value: 'ALL', label: 'Todos' },
-                ...INSTANCES.filter((i) => i !== 'OTHER').map((i) => ({ value: i, label: INSTANCE_LABEL[i] })),
+                ...INSTANCES.filter((i) => i !== 'OTHER').map((i) => ({
+                  value: i,
+                  label: INSTANCE_LABEL[i],
+                })),
               ]}
             />
           </FilterSection>
@@ -293,10 +306,10 @@ function AdvancedFilters({
                 onCheckedChange={(checked) =>
                   setF({
                     ...f,
-                    monitorStatus: (checked === true)
-                      ? [...f.monitorStatus, m]
-                      : f.monitorStatus.filter((x) => x !== m),
-                  })}
+                    monitorStatus:
+                      checked === true ? [...f.monitorStatus, m] : f.monitorStatus.filter((x) => x !== m),
+                  })
+                }
               />
             ))}
           </div>
@@ -319,12 +332,21 @@ const BULK_RUNNING: Record<MatterBulkAction, [running: (n: string) => string, si
   DELETE: [(n) => `Excluindo ${n}`, 'excluído'],
   CREATE_MONITORS: [(n) => `Vinculando ${n} ao tribunal`, 'vinculado ao tribunal'],
   UNLINK: [(n) => `Desvinculando ${n} do tribunal`, 'desvinculado do tribunal'],
-  MARK_IMPORTANT: [(n) => `Marcando ${n} como ${n.startsWith('1 ') ? 'importante' : 'importantes'}`, 'marcado como importante'],
-  UNMARK_IMPORTANT: [(n) => `Desmarcando ${n} como ${n.startsWith('1 ') ? 'importante' : 'importantes'}`, 'desmarcado como importante'],
+  MARK_IMPORTANT: [
+    (n) => `Marcando ${n} como ${n.startsWith('1 ') ? 'importante' : 'importantes'}`,
+    'marcado como importante',
+  ],
+  UNMARK_IMPORTANT: [
+    (n) => `Desmarcando ${n} como ${n.startsWith('1 ') ? 'importante' : 'importantes'}`,
+    'desmarcado como importante',
+  ],
 };
 const bulkJobMessages = (action: MatterBulkAction, count: number): JobMessages => {
   const [running, singular] = BULK_RUNNING[action];
-  return { running: running(`${count} ${count === 1 ? 'processo' : 'processos'}`), done: [`processo ${singular}`, `processos ${MATTER_BULK_PROGRESS[action]}`] };
+  return {
+    running: running(`${count} ${count === 1 ? 'processo' : 'processos'}`),
+    done: [`processo ${singular}`, `processos ${MATTER_BULK_PROGRESS[action]}`],
+  };
 };
 
 /** Lista de processos (doc 01 §3.8). */
@@ -336,21 +358,71 @@ export default function MattersListPage() {
   const [sp, setSp] = useSearchParams();
   const { members, name: memberName } = useMembers();
   const filters = useMemo<MatterFilters>(() => {
-    try { const parsed = matterFiltersSchema.safeParse({ ...DEFAULT_FILTERS, ...JSON.parse(sp.get('filters') ?? '{}') }); if (parsed.success) return { ...parsed.data, clientIds: sp.get('clientId') ? [sp.get('clientId')!] : parsed.data.clientIds }; } catch { /* URL inválida usa os padrões */ }
+    try {
+      const parsed = matterFiltersSchema.safeParse({
+        ...DEFAULT_FILTERS,
+        ...JSON.parse(sp.get('filters') ?? '{}'),
+      });
+      if (parsed.success)
+        return {
+          ...parsed.data,
+          clientIds: sp.get('clientId') ? [sp.get('clientId')!] : parsed.data.clientIds,
+        };
+    } catch {
+      /* URL inválida usa os padrões */
+    }
     return DEFAULT_FILTERS;
   }, [sp]);
-  const setFilters = (next: MatterFilters) => setSp(previous => { const copy = new URLSearchParams(previous); copy.delete('matters.page'); copy.set('filters', JSON.stringify(next)); copy.delete('clientId'); return copy; });
+  const setFilters = (next: MatterFilters) =>
+    setSp((previous) => {
+      const copy = new URLSearchParams(previous);
+      copy.delete('matters.page');
+      copy.set('filters', JSON.stringify(next));
+      copy.delete('clientId');
+      return copy;
+    });
   const [labels, setLabels] = useState<Record<string, string>>({});
   const [q, setQ] = useState(sp.get('q') ?? '');
   const queryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const appliedQ = sp.get('q') ?? '';
-  useEffect(() => { clearTimeout(queryTimer.current); setQ(appliedQ); }, [appliedQ]);
+  useEffect(() => {
+    clearTimeout(queryTimer.current);
+    setQ(appliedQ);
+  }, [appliedQ]);
   useEffect(() => () => clearTimeout(queryTimer.current), []);
-  const updateQ = (text: string) => { setQ(text); clearTimeout(queryTimer.current); queryTimer.current = setTimeout(() => setSp(previous => { const copy = new URLSearchParams(previous); copy.delete('matters.page'); if (text.trim()) copy.set('q', text.trim()); else copy.delete('q'); return copy; }, { replace: true }), 350); };
+  const updateQ = (text: string) => {
+    setQ(text);
+    clearTimeout(queryTimer.current);
+    queryTimer.current = setTimeout(
+      () =>
+        setSp(
+          (previous) => {
+            const copy = new URLSearchParams(previous);
+            copy.delete('matters.page');
+            if (text.trim()) copy.set('q', text.trim());
+            else copy.delete('q');
+            return copy;
+          },
+          { replace: true },
+        ),
+      350,
+    );
+  };
   const dq = appliedQ;
   const [sortKey, sortDir] = (sp.get('sort') ?? 'lastMovementAt:desc').split(':');
-  const sort = { key: ['title', 'createdAt', 'distributedAt', 'lastMovementAt', 'updatedAt'].includes(sortKey) ? sortKey : 'lastMovementAt', dir: sortDir === 'asc' ? 'asc' as const : 'desc' as const };
-  const setSort = (next: { key: string; dir: 'asc' | 'desc' }) => setSp(previous => { const copy = new URLSearchParams(previous); copy.delete('matters.page'); copy.set('sort', `${next.key}:${next.dir}`); return copy; });
+  const sort = {
+    key: ['title', 'createdAt', 'distributedAt', 'lastMovementAt', 'updatedAt'].includes(sortKey)
+      ? sortKey
+      : 'lastMovementAt',
+    dir: sortDir === 'asc' ? ('asc' as const) : ('desc' as const),
+  };
+  const setSort = (next: { key: string; dir: 'asc' | 'desc' }) =>
+    setSp((previous) => {
+      const copy = new URLSearchParams(previous);
+      copy.delete('matters.page');
+      copy.set('sort', `${next.key}:${next.dir}`);
+      return copy;
+    });
   const [selected, setSelected] = useState<string[]>([]);
   useEffect(() => setSelected([]), [JSON.stringify(filters), dq, sort.key, sort.dir]);
   const [bulkModal, setBulkModal] = useState<BulkModal>(null);
@@ -359,59 +431,118 @@ export default function MattersListPage() {
   const [bulkResp, setBulkResp] = useState('');
 
   const effective = useMemo(() => ({ ...filters, q: dq.trim() || null }), [filters, dq]);
-  const { query, rows: items, total, data, pagination } = usePagedQuery({
+  const {
+    query,
+    rows: items,
+    total,
+    data,
+    pagination,
+  } = usePagedQuery({
     queryKey: ['matters', 'search', effective, sort],
     queryFn: (page, signal) =>
-      api.post<MattersPage>('/matters/search', {
-        ...effective,
-        sort: `${sort.key}:${sort.dir}`,
-        ...page,
-      }, undefined, { signal }),
+      api.post<MattersPage>(
+        '/matters/search',
+        {
+          ...effective,
+          sort: `${sort.key}:${sort.dir}`,
+          ...page,
+        },
+        undefined,
+        { signal },
+      ),
   });
   const allResults = useAllResultsSelection({
-    scope: [effective, sort], selected, onChange: setSelected,
-    loadAll: (signal) => collectCursorResults((cursor) => api.post<MattersPage>('/matters/search', { ...effective, sort: `${sort.key}:${sort.dir}`, cursor, limit: 25 }, undefined, { signal }), signal),
+    scope: [effective, sort],
+    selected,
+    onChange: setSelected,
+    loadAll: (signal) =>
+      collectCursorResults(
+        (cursor) =>
+          api.post<MattersPage>(
+            '/matters/search',
+            { ...effective, sort: `${sort.key}:${sort.dir}`, cursor, limit: 25 },
+            undefined,
+            { signal },
+          ),
+        signal,
+      ),
   });
   const grandTotal = data?.grandTotal ?? 0;
 
   // Lotes que nem chegaram ao servidor: entram no desfecho da ação e continuam selecionados.
   const pendingBulkFailures = useRef<string[]>([]);
   const bulkMessages = useRef<JobMessages | null>(null);
-  const jobs = useJobPolling((st) => {
-    const unsent = pendingBulkFailures.current;
-    pendingBulkFailures.current = [];
-    const failedIds = [...unsent, ...(st.result?.errors.map(e => e.id) ?? [])];
-    if (st.state !== 'failed') setSelected(failedIds);
-    const messages = bulkMessages.current;
-    if (!messages || !failedIds.length || st.state === 'failed') return;
-    const result = st.result && { ...st.result, total: st.result.total + unsent.length, failed: st.result.failed + unsent.length };
-    const summary = jobSummary(messages, { ...st, result });
-    return { ...summary, description: [summary.description, 'Os que falharam permanecem selecionados para tentar novamente.'].filter(Boolean).join(' ') };
-  }, { key: BULK_JOB_KEY, invalidate: [['matters']] });
+  const jobs = useJobPolling(
+    (st) => {
+      const unsent = pendingBulkFailures.current;
+      pendingBulkFailures.current = [];
+      const failedIds = [...unsent, ...(st.result?.errors.map((e) => e.id) ?? [])];
+      if (st.state !== 'failed') setSelected(failedIds);
+      const messages = bulkMessages.current;
+      if (!messages || !failedIds.length || st.state === 'failed') return;
+      const result = st.result && {
+        ...st.result,
+        total: st.result.total + unsent.length,
+        failed: st.result.failed + unsent.length,
+      };
+      const summary = jobSummary(messages, { ...st, result });
+      return {
+        ...summary,
+        description: [summary.description, 'Os que falharam permanecem selecionados para tentar novamente.']
+          .filter(Boolean)
+          .join(' '),
+      };
+    },
+    { key: BULK_JOB_KEY, invalidate: [['matters']] },
+  );
 
   const bulkFlight = useSingleFlight();
-  const runBulk = (action: MatterBulkAction, params: Record<string, unknown> = {}) => bulkFlight(async () => {
-    if (perms.readOnly || jobs.running) return;
-    const ids = [...selected];
-    if (action === 'CLOSE' && !(await confirm({ title: `Encerrar ${ids.length} processos selecionados?`, message: 'Somente os processos selecionados serão encerrados. Prazos, audiências e demais atividades abertas continuarão pendentes.', confirmLabel: 'Encerrar processos' }))) return;
-    const messages = bulkJobMessages(action, ids.length);
-    const toastId = jobToastId(BULK_JOB_KEY);
-    toast.loading(`${messages.running}…`, { id: toastId });
-    try {
-      const result = await runIdBatches(ids, 500, (batch) => api.post<{ jobId: string }>('/matters/bulk', { action, ids: batch, params }),
-        (sent, total) => { if (sent < total) toast.loading(`${messages.running}… enviando ${sent} de ${total}`, { id: toastId }); });
-      if (!result.results.length) {
-        toast.error(`Não foi possível enviar ${ids.length === 1 ? 'o processo' : `os ${ids.length} processos`}. Tente novamente.`, { id: toastId, retry: () => runBulk(action, params) });
+  const runBulk = (action: MatterBulkAction, params: Record<string, unknown> = {}) =>
+    bulkFlight(async () => {
+      if (perms.readOnly || jobs.running) return;
+      const ids = [...selected];
+      if (
+        action === 'CLOSE' &&
+        !(await confirm({
+          title: `Encerrar ${ids.length} processos selecionados?`,
+          message:
+            'Somente os processos selecionados serão encerrados. Prazos, audiências e demais atividades abertas continuarão pendentes.',
+          confirmLabel: 'Encerrar processos',
+        }))
+      )
         return;
+      const messages = bulkJobMessages(action, ids.length);
+      const toastId = jobToastId(BULK_JOB_KEY);
+      toast.loading(`${messages.running}…`, { id: toastId });
+      try {
+        const result = await runIdBatches(
+          ids,
+          500,
+          (batch) => api.post<{ jobId: string }>('/matters/bulk', { action, ids: batch, params }),
+          (sent, total) => {
+            if (sent < total)
+              toast.loading(`${messages.running}… enviando ${sent} de ${total}`, { id: toastId });
+          },
+        );
+        if (!result.results.length) {
+          toast.error(
+            `Não foi possível enviar ${ids.length === 1 ? 'o processo' : `os ${ids.length} processos`}. Tente novamente.`,
+            { id: toastId, retry: () => runBulk(action, params) },
+          );
+          return;
+        }
+        pendingBulkFailures.current = result.failed;
+        bulkMessages.current = messages;
+        jobs.start(
+          result.results.map((r) => r.jobId),
+          messages,
+          result.sizes,
+        );
+        setBulkModal(null);
+      } catch (e) {
+        toast.error(errorMessage(e), { id: toastId });
       }
-      pendingBulkFailures.current = result.failed;
-      bulkMessages.current = messages;
-      jobs.start(result.results.map(r => r.jobId), messages, result.sizes);
-      setBulkModal(null);
-    } catch (e) {
-      toast.error(errorMessage(e), { id: toastId });
-    }
-  });
+    });
 
   const chips: { key: string; label: string; clear: () => void }[] = [];
   if (filters.lastMovement) {
@@ -506,7 +637,9 @@ export default function MattersListPage() {
               </span>
               {m.status === 'CLOSED' && <Badge>Encerrado</Badge>}
             </span>
-            <span className="text-sm text-muted-foreground"><MatterSides title={m.title} /></span>
+            <span className="text-sm text-muted-foreground">
+              <MatterSides title={m.title} />
+            </span>
           </span>
         );
       },
@@ -517,9 +650,7 @@ export default function MattersListPage() {
       render: (m) => (
         <span className={`${titleCell} leading-snug`}>
           <span>{m.actionType ?? (m.type === 'CASE' ? MATTER_TYPE_LABEL.CASE : '—')}</span>
-          {m.subject && (
-            <span className="line-clamp-2 text-sm text-muted-foreground">{m.subject}</span>
-          )}
+          {m.subject && <span className="line-clamp-2 text-sm text-muted-foreground">{m.subject}</span>}
         </span>
       ),
     },
@@ -528,14 +659,24 @@ export default function MattersListPage() {
       header: 'Juízo',
       width: COLUMN_WIDTH.secondary,
       // Registros antigos podem trazer a vara repetida no juízo (formulário + captura).
-      render: (m) => m.forum ? dedupeCourtParts(m.forum.split(' / ')).join(' / ') || '—' : '—',
+      render: (m) => (m.forum ? dedupeCourtParts(m.forum.split(' / ')).join(' / ') || '—' : '—'),
     },
     {
       key: 'lastMovementAt',
       header: 'Últ. andamento',
       sortable: true,
       width: COLUMN_WIDTH.date,
-      render: (m) => <span className="tabular-nums">{m.lastMovementAt ? date(m.lastMovementAt) : '—'}</span>,
+      render: (m) => {
+        // A área de trabalho já conta os processos parados (30d/60d), mas a lista só mostrava a data: com 30 dias
+        // ou mais sem andamento, o selo diz o tempo parado sem precisar abrir cada processo.
+        const idle = m.status === 'ACTIVE' && m.lastMovementAt ? idleDays(m.lastMovementAt) : 0;
+        return (
+          <span className="flex flex-col items-start gap-1">
+            <span className="tabular-nums">{m.lastMovementAt ? date(m.lastMovementAt) : '—'}</span>
+            {idle >= 30 && <Badge tone="warning">Parado há {idle} dias</Badge>}
+          </span>
+        );
+      },
     },
   ];
 
@@ -560,9 +701,7 @@ export default function MattersListPage() {
         actions={
           <Dropdown
             align="end"
-            trigger={(p) => (
-              <AddActionButton text="Adicionar" label="Adicionar processo" {...p} />
-            )}
+            trigger={(p) => <AddActionButton text="Adicionar" label="Adicionar processo" {...p} />}
             items={addMenu}
           />
         }
@@ -576,22 +715,14 @@ export default function MattersListPage() {
           action={
             <Dropdown
               trigger={(p) => (
-                <Button
-                  icon={<Icon name="plus" />}
-                  iconRight={<Icon name="angle-down" />}
-                  {...p}
-                >
+                <Button icon={<Icon name="plus" />} iconRight={<Icon name="angle-down" />} {...p}>
                   Adicionar processo
                 </Button>
               )}
               items={addMenu}
             />
           }
-          learnMore={
-            <a href="/app/support">
-              Saiba mais sobre o módulo de processos
-            </a>
-          }
+          learnMore={<a href="/app/support">Saiba mais sobre o módulo de processos</a>}
         />
       ) : (
         <>
@@ -603,7 +734,11 @@ export default function MattersListPage() {
             filters={
               <>
                 {/* Os demais filtros num só botão (só ícone), antes da pesquisa, com o mesmo gatilho e contador das outras listagens. */}
-                <FilterButton title="Filtros dos processos" count={chips.length} panelClassName="max-h-[min(760px,88dvh,var(--radix-popover-content-available-height))]">
+                <FilterButton
+                  title="Filtros dos processos"
+                  count={chips.length}
+                  panelClassName="max-h-[min(760px,88dvh,var(--radix-popover-content-available-height))]"
+                >
                   {(close) => (
                     <AdvancedFilters
                       value={filters}
@@ -625,14 +760,24 @@ export default function MattersListPage() {
                 {/* A situação tem botão próprio, à direita da pesquisa: troca na hora, sem abrir o painel. */}
                 <Dropdown
                   trigger={(p) => (
-                    <Button variant="outline" iconRight={<Icon name="angle-down" />} aria-label="Situação dos processos" {...p}>
+                    <Button
+                      variant="outline"
+                      iconRight={<Icon name="angle-down" />}
+                      aria-label="Situação dos processos"
+                      {...p}
+                    >
                       {statusLabel ?? 'Situação'}
                     </Button>
                   )}
                   items={STATUS_OPTS.map((o) => ({
                     label: o.label,
-                    icon: <Icon name="check" className={o.value === filters.status ? undefined : 'invisible'} />,
-                    onClick: () => { setFilters({ ...filters, status: o.value }); setSelected([]); },
+                    icon: (
+                      <Icon name="check" className={o.value === filters.status ? undefined : 'invisible'} />
+                    ),
+                    onClick: () => {
+                      setFilters({ ...filters, status: o.value });
+                      setSelected([]);
+                    },
                   }))}
                 />
               </>
@@ -649,7 +794,11 @@ export default function MattersListPage() {
           )}
 
           {/* Contador só com busca/filtro ativo; o espaçamento acima da tabela se mantém. */}
-          <div className={filtering ? 'mt-5 mb-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground' : 'mt-5'}>
+          <div
+            className={
+              filtering ? 'mt-5 mb-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground' : 'mt-5'
+            }
+          >
             {filtering && (
               <>
                 <Icon name="list-ul" size="sm" aria-hidden />
@@ -684,14 +833,27 @@ export default function MattersListPage() {
                 },
               },
               { separator: true },
-              { label: 'Marcar como importante', icon: <Icon name="exclamation" />, onClick: () => runBulk('MARK_IMPORTANT') },
+              {
+                label: 'Marcar como importante',
+                icon: <Icon name="exclamation" />,
+                onClick: () => runBulk('MARK_IMPORTANT'),
+              },
               {
                 label: 'Remover marca de importante',
                 // O pacote não tem o "!" cortado nem a barra sozinha: o mesmo "!" com o traço do "−" (minus) girado por cima.
-                icon: <span className="relative inline-flex size-4.5 shrink-0 items-center justify-center" aria-hidden="true">
-                  <Icon name="exclamation" size="100%" />
-                  <Icon name="minus" size="100%" className="pointer-events-none absolute inset-0 -rotate-45" />
-                </span>,
+                icon: (
+                  <span
+                    className="relative inline-flex size-4.5 shrink-0 items-center justify-center"
+                    aria-hidden="true"
+                  >
+                    <Icon name="exclamation" size="100%" />
+                    <Icon
+                      name="minus"
+                      size="100%"
+                      className="pointer-events-none absolute inset-0 -rotate-45"
+                    />
+                  </span>
+                ),
                 onClick: () => runBulk('UNMARK_IMPORTANT'),
               },
               { label: 'Encerrar', onClick: () => runBulk('CLOSE') },
@@ -725,31 +887,25 @@ export default function MattersListPage() {
 
           {/* Checkbox com o mesmo recuo da borda das demais listas (como Contatos), pelo padrão da tabela compartilhada. */}
           <div>
-          <Table
-            caption="Processos"
-            columns={columns}
-            rows={items}
-            rowKey={(m) => m.id}
-            loading={query.isLoading || q.trim() !== appliedQ}
-            error={
-              query.isError ? <ErrorCard error={query.error} onRetry={() => query.refetch()} /> : undefined
-            }
-            selectable={!perms.readOnly && q.trim() === appliedQ && !query.isLoading}
-            selected={selected}
-            onSelectedChange={setSelected}
-            selectingAllResults={allResults.loading}
-            onRowClick={(m) => navigate(`/app/matters/${m.id}`)}
-            sort={sort}
-            onSort={setSort}
-            getRowLabel={(m) => m.title}
-            empty={
-              <EmptyState
-                compact
-                filtered
-                title="Nenhum processo encontrado"
-              />
-            }
-          />
+            <Table
+              caption="Processos"
+              columns={columns}
+              rows={items}
+              rowKey={(m) => m.id}
+              loading={query.isLoading || q.trim() !== appliedQ}
+              error={
+                query.isError ? <ErrorCard error={query.error} onRetry={() => query.refetch()} /> : undefined
+              }
+              selectable={!perms.readOnly && q.trim() === appliedQ && !query.isLoading}
+              selected={selected}
+              onSelectedChange={setSelected}
+              selectingAllResults={allResults.loading}
+              onRowClick={(m) => navigate(`/app/matters/${m.id}`)}
+              sort={sort}
+              onSort={setSort}
+              getRowLabel={(m) => m.title}
+              empty={<EmptyState compact filtered title="Nenhum processo encontrado" />}
+            />
           </div>
           <Pagination {...pagination} />
         </>
@@ -758,22 +914,25 @@ export default function MattersListPage() {
       <Modal
         open={!!bulkModal}
         onClose={() => setBulkModal(null)}
-        title={
-          bulkModal === 'CHANGE_CLIENT'
-            ? 'Alterar clientes'
-            : 'Alterar responsáveis'
+        title={bulkModal === 'CHANGE_CLIENT' ? 'Alterar clientes' : 'Alterar responsáveis'}
+        smallTitle
+        size="medium"
+        footer={
+          <ModalActions
+            onCancel={() => setBulkModal(null)}
+            confirmLabel="Aplicar"
+            onConfirm={() => {
+              if (bulkModal === 'CHANGE_CLIENT')
+                return bulkClient
+                  ? runBulk('CHANGE_CLIENT', { clientId: bulkClient.id })
+                  : toast.error('Selecione o cliente');
+              if (bulkModal === 'CHANGE_RESPONSIBLE')
+                return bulkResp
+                  ? runBulk('CHANGE_RESPONSIBLE', { responsibleId: bulkResp })
+                  : toast.error('Selecione o responsável');
+            }}
+          />
         }
-        smallTitle size="medium"
-        footer={<ModalActions onCancel={() => setBulkModal(null)} confirmLabel="Aplicar" onConfirm={() => {
-                if (bulkModal === 'CHANGE_CLIENT')
-                  return bulkClient
-                    ? runBulk('CHANGE_CLIENT', { clientId: bulkClient.id })
-                    : toast.error('Selecione o cliente');
-                if (bulkModal === 'CHANGE_RESPONSIBLE')
-                  return bulkResp
-                    ? runBulk('CHANGE_RESPONSIBLE', { responsibleId: bulkResp })
-                    : toast.error('Selecione o responsável');
-              }} />}
       >
         <p className="muted">{plural(selected.length, 'processo selecionado', 'processos selecionados')}.</p>
         {bulkModal === 'CHANGE_CLIENT' && (

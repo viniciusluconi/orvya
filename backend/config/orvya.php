@@ -139,30 +139,23 @@ return [
     // Área Operação do Super Admin (versões, servidor, funcionalidades, buscas judiciais, índices): exige a
     // lista de IPs do painel (Configurações › Segurança) preenchida. Ligada por padrão em produção.
     'operations_require_ip_allowlist' => $flag('OPERATIONS_REQUIRE_IP_ALLOWLIST', $production),
-    // Captain (IA do Orvya): chave da API da Anthropic da plataforma quando não foi salva em Super Admin › Captain ›
-    // Configurações. "Entrar com o ChatGPT" dos escritórios (Configurações › Captain): o OAuth com PKCE da conta do
-    // ChatGPT, com o client ID aprovado pela OpenAI (CAPTAIN_CHATGPT_CLIENT_ID); sem ele, só o login do Codex.
+    // Captain (IA do Orvya): uma só chave de API do Claude para toda a plataforma, usada quando ela não foi salva em
+    // Super Admin › Captain › Configurações, mais o serviço local de embeddings da base de conhecimento.
     'captain' => [
+        // Chave de API do Claude usada quando ela não foi salva em Super Admin › Captain › Configurações.
         'anthropic_key' => env('ANTHROPIC_API_KEY') ?: null,
-        // Token do Claude Code (`claude setup-token`, sk-ant-oat…) no lugar da chave de API do Claude, com uso aprovado
-        // pela Anthropic para o Orvya. CAPTAIN_CLAUDE_CODE_TOKEN=false esconde a opção e recusa tokens novos.
-        'claude_code_token' => $flag('CAPTAIN_CLAUDE_CODE_TOKEN', true),
-        // ChatGPT pelo login do Codex CLI (`codex login`, o arquivo ~/.codex/auth.json colado na tela), com uso aprovado
-        // pela OpenAI para o Orvya. CAPTAIN_CHATGPT_CODEX=false esconde a opção. A renovação do token usa o client ID
-        // do Codex em CAPTAIN_CODEX_CLIENT_ID; sem ele, quando o token vence, é preciso colar o auth.json de novo.
-        'chatgpt_codex' => $flag('CAPTAIN_CHATGPT_CODEX', true),
-        'codex_client_id' => env('CAPTAIN_CODEX_CLIENT_ID') ?: null,
-        // Serviço ai-login: roda `claude setup-token` e `codex login --device-auth` isolados, para o login ser feito
-        // pelo popup do Orvya. Sem o segredo, os botões voltam ao passo a passo de colar o token/auth.json.
-        'ai_login_url' => env('CAPTAIN_AI_LOGIN_URL') ?: 'http://ai-login:3400',
-        'ai_login_secret' => env('CAPTAIN_AI_LOGIN_SECRET') ?: null,
-        'chatgpt_client_id' => env('CAPTAIN_CHATGPT_CLIENT_ID') ?: null,
-        'chatgpt_authorize_url' => env('CAPTAIN_CHATGPT_AUTHORIZE_URL') ?: 'https://auth.openai.com/oauth/authorize',
-        'chatgpt_token_url' => env('CAPTAIN_CHATGPT_TOKEN_URL') ?: 'https://auth.openai.com/oauth/token',
-        'chatgpt_api_url' => env('CAPTAIN_CHATGPT_API_URL') ?: 'https://chatgpt.com/backend-api/codex/responses',
-        'chatgpt_model' => env('CAPTAIN_CHATGPT_MODEL') ?: 'gpt-5.1',
-        // Modelos do ChatGPT que o escritório pode escolher (o primeiro é o padrão quando não há CAPTAIN_CHATGPT_MODEL).
-        'chatgpt_models' => array_values(array_filter(array_map('trim', explode(',', (string) (env('CAPTAIN_CHATGPT_MODELS') ?: 'gpt-5.1,gpt-5.1-codex,gpt-5.1-codex-mini'))))),
-        'chatgpt_scopes' => env('CAPTAIN_CHATGPT_SCOPES') ?: 'openid profile email offline_access',
+
+        // Embeddings da base de conhecimento, no serviço `embeddings` do compose (docker-compose.yml).
+        'embeddings' => [
+            'url' => (string) env('EMBEDDINGS_URL', 'http://embeddings:3500'),
+            // Dimensão do modelo: muda junto com a coluna `vector` das tabelas, então não é configurável por .env.
+            'dimensions' => 384,
+            // O e5 espera os prefixos "passage: " no que é indexado e "query: " no que é perguntado.
+            'passage_prefix' => 'passage: ',
+            'query_prefix' => 'query: ',
+            // O modelo corta em 512 tokens; o lote é o que o TEI aceita por requisição.
+            'batch' => 32,
+            'timeout' => (int) env('EMBEDDINGS_TIMEOUT', 60),
+        ],
     ],
 ];

@@ -25,27 +25,88 @@ export default function PlansPage() {
   const [params, setParams] = useSearchParams();
   const [preview, setPreview] = useState(false);
   const editing = params.get('edit');
-  const setEditing = (id: string | null) => setParams((previous) => {
-    const next = new URLSearchParams(previous);
-    if (id) next.set('edit', id); else { next.delete('edit'); next.delete('reprice'); }
-    return next;
-  }, { replace: true });
-  const plans = useQuery({ queryKey: ['sa', 'plans', 'list', {}], queryFn: ({ signal }) => api.get<PlanAdmin[]>('/superadmin/plans', {}, { signal }) });
-  const coupons = useQuery({ queryKey: ['sa', 'coupons', 'list', { pageSize: '100' }], queryFn: ({ signal }) => api.get<AdminPage<{ id: string; available: boolean }>>('/superadmin/coupons', { pageSize: '100' }, { signal }) });
+  const setEditing = (id: string | null) =>
+    setParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        if (id) next.set('edit', id);
+        else {
+          next.delete('edit');
+          next.delete('reprice');
+        }
+        return next;
+      },
+      { replace: true },
+    );
+  const plans = useQuery({
+    queryKey: ['sa', 'plans', 'list', {}],
+    queryFn: ({ signal }) => api.get<PlanAdmin[]>('/superadmin/plans', {}, { signal }),
+  });
+  const coupons = useQuery({
+    queryKey: ['sa', 'coupons', 'list', { pageSize: '100' }],
+    queryFn: ({ signal }) =>
+      api.get<AdminPage<{ id: string; available: boolean }>>(
+        '/superadmin/coupons',
+        { pageSize: '100' },
+        { signal },
+      ),
+  });
   const list = plans.data ?? [];
   return (
     <>
       <PageHeader
         title="Planos"
-        actions={<>
-          {/* Botões com texto não levam ícone; a ação principal é o `AddButton`, como nas páginas do aplicativo. */}
-          {tab === 'plans' && <Button variant="outline" onClick={() => setPreview(true)}>Ver página de planos</Button>}
-          {/* A página Planos e preços do site lê o mesmo catálogo (planos ativos e públicos, na ordem desta lista). */}
-          {tab === 'plans' && <Button variant="outline" asChild><a href={siteUrl('/planos')} target="_blank" rel="noopener noreferrer">Abrir no site</a></Button>}
-          {perms.canBilling && tab !== 'coupons' && tab !== 'functions' && tab !== 'partners' && <AddButton label="Adicionar plano" onClick={() => setEditing('new')} />}
-          {perms.canWrite && tab === 'partners' && <AddButton label="Adicionar convênio" onClick={() => setParams((previous) => { const next = new URLSearchParams(previous); next.set('new', 'partner'); return next; }, { replace: true })} />}
-          {perms.canBilling && tab === 'coupons' && <AddButton label="Adicionar cupom" onClick={() => setParams((previous) => { const next = new URLSearchParams(previous); next.set('new', 'coupon'); return next; }, { replace: true })} />}
-        </>}
+        actions={
+          <>
+            {/* Botões com texto não levam ícone; a ação principal é o `AddButton`, como nas páginas do aplicativo. */}
+            {tab === 'plans' && (
+              <Button variant="outline" onClick={() => setPreview(true)}>
+                Ver página de planos
+              </Button>
+            )}
+            {/* A página Planos e preços do site lê o mesmo catálogo (planos ativos e públicos, na ordem desta lista). */}
+            {tab === 'plans' && (
+              <Button variant="outline" asChild>
+                <a href={siteUrl('/planos')} target="_blank" rel="noopener noreferrer">
+                  Abrir no site
+                </a>
+              </Button>
+            )}
+            {perms.canBilling && tab !== 'coupons' && tab !== 'functions' && tab !== 'partners' && (
+              <AddButton label="Adicionar plano" onClick={() => setEditing('new')} />
+            )}
+            {perms.canWrite && tab === 'partners' && (
+              <AddButton
+                label="Adicionar convênio"
+                onClick={() =>
+                  setParams(
+                    (previous) => {
+                      const next = new URLSearchParams(previous);
+                      next.set('new', 'partner');
+                      return next;
+                    },
+                    { replace: true },
+                  )
+                }
+              />
+            )}
+            {perms.canBilling && tab === 'coupons' && (
+              <AddButton
+                label="Adicionar cupom"
+                onClick={() =>
+                  setParams(
+                    (previous) => {
+                      const next = new URLSearchParams(previous);
+                      next.set('new', 'coupon');
+                      return next;
+                    },
+                    { replace: true },
+                  )
+                }
+              />
+            )}
+          </>
+        }
       />
       <Tabs<Tab>
         ariaLabel="Planos"
@@ -60,12 +121,21 @@ export default function PlansPage() {
           { key: 'partners', label: 'Convênios' },
         ]}
       />
-      {tab === 'plans' && <PlansTab onOpen={setEditing} preview={preview} onPreviewClose={() => setPreview(false)} />}
+      {tab === 'plans' && (
+        <PlansTab onOpen={setEditing} preview={preview} onPreviewClose={() => setPreview(false)} />
+      )}
       {tab === 'functions' && <FunctionsTab />}
       {tab === 'coupons' && <CouponsTab />}
       {tab === 'addons' && <AddonsTab onOpen={setEditing} />}
       {tab === 'partners' && <PartnersTab />}
-      {editing && <PlanFormDrawer key={editing} planId={editing} onClose={() => setEditing(null)} onCreated={(id) => setEditing(id)} />}
+      {editing && (
+        <PlanFormDrawer
+          key={editing}
+          planId={editing}
+          onClose={() => setEditing(null)}
+          onCreated={(id) => setEditing(id)}
+        />
+      )}
     </>
   );
 }

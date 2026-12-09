@@ -6,9 +6,16 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
 import UserDetailPage from './UserDetailPage';
 
-vi.mock('../ui', async importOriginal => ({ ...await importOriginal<object>(), useSaPerms: () => ({ canWrite: true, canManageAdmins: true }) }));
+vi.mock('../ui', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useSaPerms: () => ({ canWrite: true, canManageAdmins: true }),
+}));
 const clients: QueryClient[] = [];
-afterEach(() => { cleanup(); clients.splice(0).forEach(client => client.clear()); vi.restoreAllMocks(); });
+afterEach(() => {
+  cleanup();
+  clients.splice(0).forEach((client) => client.clear());
+  vi.restoreAllMocks();
+});
 
 function List() {
   const location = useLocation();
@@ -16,13 +23,37 @@ function List() {
 }
 
 function open(isPrimary = false) {
-  vi.spyOn(api, 'get').mockResolvedValue({ user: { id: 'target', name: 'Ana', email: 'ana@example.test', platformRole: 'NONE', isPrimary, isActive: true, lockedUntil: null, lastLoginAt: null, failedLoginCount: 0, createdAt: '2026-11-03T12:00:00Z' }, memberships: [], sessions: [] });
+  vi.spyOn(api, 'get').mockResolvedValue({
+    user: {
+      id: 'target',
+      name: 'Ana',
+      email: 'ana@example.test',
+      platformRole: 'NONE',
+      isPrimary,
+      isActive: true,
+      lockedUntil: null,
+      lastLoginAt: null,
+      failedLoginCount: 0,
+      createdAt: '2026-11-03T12:00:00Z',
+    },
+    memberships: [],
+    sessions: [],
+  });
   const remove = vi.spyOn(api, 'del').mockResolvedValue(undefined);
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } }); clients.push(client);
-  render(<MemoryRouter initialEntries={['/superadmin/accounts/users/target']}><QueryClientProvider client={client}><FeedbackProvider><Routes>
-    <Route path="/superadmin/accounts/users/:id" element={<UserDetailPage />} />
-    <Route path="/superadmin/accounts" element={<List />} />
-  </Routes></FeedbackProvider></QueryClientProvider></MemoryRouter>);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  clients.push(client);
+  render(
+    <MemoryRouter initialEntries={['/superadmin/accounts/users/target']}>
+      <QueryClientProvider client={client}>
+        <FeedbackProvider>
+          <Routes>
+            <Route path="/superadmin/accounts/users/:id" element={<UserDetailPage />} />
+            <Route path="/superadmin/accounts" element={<List />} />
+          </Routes>
+        </FeedbackProvider>
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
   return remove;
 }
 

@@ -26,6 +26,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@chatwoot/captain-avatar':
+        specifier: 0.2.0
+        version: 0.2.0
       '@dnd-kit/core':
         specifier: ^6.3.1
         version: 6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -353,6 +356,14 @@ packages:
   '@bcoe/v8-coverage@1.0.2':
     resolution: {integrity: sha512-6zABk/ECA/QYSCQ1NGiVwwbQerUCZ+TQbp64Q3AgmfNvurHH0j8TtXa1qbShXA6qqkpAj4V5W8pP6mLe1mcMqA==}
     engines: {node: '>=18'}
+
+  '@chatwoot/captain-avatar@0.2.0':
+    resolution: {integrity: sha512-ZFvsZFkQ9aO0zPidtvnx0G67vp9HPv8RkkvjZyMmibXe9tTUdxtXHbPvmY4GBkl2+m37kBtehk+oqfqILc7p2g==}
+    peerDependencies:
+      vue: '>=3.3.0'
+    peerDependenciesMeta:
+      vue:
+        optional: true
 
   '@csstools/color-helpers@5.1.0':
     resolution: {integrity: sha512-S11EXWJyy0Mz5SYvRmY8nJYTFFd1LCNV+7cXyAgQtOOuzb4EsgfqDufL+9esx72/eLhsRdGZwaldu/h+E4t4BA==}
@@ -3781,6 +3792,8 @@ snapshots:
       '@babel/helper-validator-identifier': 7.29.7
 
   '@bcoe/v8-coverage@1.0.2': {}
+
+  '@chatwoot/captain-avatar@0.2.0': {}
 
   '@csstools/color-helpers@5.1.0': {}
 

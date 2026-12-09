@@ -13,7 +13,9 @@
     background: color-mix(in srgb, currentColor 15%, transparent);
     opacity: 0;
     visibility: hidden;
-    transition: opacity 120ms ease-out 320ms, visibility 0s 440ms;
+    transition:
+      opacity 120ms ease-out 320ms,
+      visibility 0s 440ms;
   }
   #page-loading-bar::before {
     content: '';
@@ -28,7 +30,9 @@
     visibility: visible;
     transition: none;
   }
-  body:has([data-slot='page-loading']) [data-route-loading] { display: none; }
+  body:has([data-slot='page-loading']) [data-route-loading] {
+    display: none;
+  }
   body:has([data-slot='page-loading']) > #page-loading-bar::before {
     transform: scaleX(0);
   }

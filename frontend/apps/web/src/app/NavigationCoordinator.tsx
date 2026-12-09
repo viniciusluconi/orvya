@@ -9,12 +9,19 @@ export function NavigationCoordinator() {
   const confirm = useConfirm();
   const blocker = useBlocker(({ currentLocation, nextLocation }) => {
     // Estas abas mantêm os formulários montados e preservam os rascunhos.
-    if (['/superadmin/settings', '/app/lawsuit-search/new'].includes(currentLocation.pathname) && nextLocation.pathname === currentLocation.pathname && nextLocation.hash === currentLocation.hash) {
+    if (
+      ['/superadmin/settings', '/app/lawsuit-search/new'].includes(currentLocation.pathname) &&
+      nextLocation.pathname === currentLocation.pathname &&
+      nextLocation.hash === currentLocation.hash
+    ) {
       const current = new URLSearchParams(currentLocation.search);
       const next = new URLSearchParams(nextLocation.search);
       // Nas Configurações, o bloco aberto (`secao`) também só esconde os outros, e sai do endereço ao trocar de aba.
       const preserved = currentLocation.pathname === '/superadmin/settings' ? ['tab', 'secao'] : ['mode'];
-      for (const key of preserved) { current.delete(key); next.delete(key); }
+      for (const key of preserved) {
+        current.delete(key);
+        next.delete(key);
+      }
       if (current.toString() === next.toString()) return false;
     }
     return draftRegistry.snapshot();
@@ -24,13 +31,22 @@ export function NavigationCoordinator() {
   useEffect(() => {
     if (blocker.state !== 'blocked' || asking.current) return;
     asking.current = true;
-    void draftRegistry.requestExit(confirm).then((allow) => {
-      if (allow) blocker.proceed(); else blocker.reset();
-    }).finally(() => { asking.current = false; });
+    void draftRegistry
+      .requestExit(confirm)
+      .then((allow) => {
+        if (allow) blocker.proceed();
+        else blocker.reset();
+      })
+      .finally(() => {
+        asking.current = false;
+      });
   }, [blocker, confirm]);
   useEffect(() => {
     if (!active) return;
-    const beforeUnload = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
     window.addEventListener('beforeunload', beforeUnload);
     return () => window.removeEventListener('beforeunload', beforeUnload);
   }, [active]);
@@ -38,13 +54,18 @@ export function NavigationCoordinator() {
     let done = false;
     const startedOn = document.activeElement;
     // Depois de um gesto do usuário, o título que carrega atrasado não pode tirar o foco de um campo nem fechar um menu.
-    const interacted = () => { done = true; };
+    const interacted = () => {
+      done = true;
+    };
     document.addEventListener('pointerdown', interacted, true);
     document.addEventListener('keydown', interacted, true);
     const moveFocus = () => {
       if (done || document.querySelector('[data-overlay-layer]')) return;
       const active = document.activeElement;
-      if (active !== startedOn && active?.matches('input, textarea, select, [contenteditable="true"]')) { done = true; return; }
+      if (active !== startedOn && active?.matches('input, textarea, select, [contenteditable="true"]')) {
+        done = true;
+        return;
+      }
       const title = document.querySelector<HTMLElement>('main h1, main h2, [data-page-title]');
       if (!title || !title.getClientRects().length || title.closest('[hidden], [inert]')) return;
       title.tabIndex = -1;
@@ -61,5 +82,11 @@ export function NavigationCoordinator() {
       document.removeEventListener('keydown', interacted, true);
     };
   }, [location.pathname]);
-  return <><RouteLoading key={location.key} /><Outlet /><ScrollRestoration /></>;
+  return (
+    <>
+      <RouteLoading key={location.key} />
+      <Outlet />
+      <ScrollRestoration />
+    </>
+  );
 }

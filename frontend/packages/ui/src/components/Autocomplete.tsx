@@ -46,7 +46,20 @@ export interface AutocompleteProps {
 }
 
 /** Autocomplete assíncrono (Select pesquisável) com termo em negrito e opção "Adicionar <texto>" (doc 02 §4.2). */
-export function Autocomplete({ value, onChange, load, placeholder, creatable, onCreate, createLabel, invalid, disabled, id, minChars = 0, ...aria }: AutocompleteProps) {
+export function Autocomplete({
+  value,
+  onChange,
+  load,
+  placeholder,
+  creatable,
+  onCreate,
+  createLabel,
+  invalid,
+  disabled,
+  id,
+  minChars = 0,
+  ...aria
+}: AutocompleteProps) {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<AcOption[]>([]);
@@ -72,23 +85,39 @@ export function Autocomplete({ value, onChange, load, placeholder, creatable, on
     }
     setLoading(true);
     const fetchOptions = () => {
-      loadRef.current(q)
+      loadRef
+        .current(q)
         .then((r) => !cancelled && setItems(r))
-        .catch(() => { if (!cancelled) { setItems([]); setFailed(true); } })
+        .catch(() => {
+          if (!cancelled) {
+            setItems([]);
+            setFailed(true);
+          }
+        })
         .finally(() => !cancelled && setLoading(false));
     };
     // A abertura carrega imediatamente; só a digitação mantém o debounce.
     const t = q ? setTimeout(fetchOptions, 200) : undefined;
     if (!q) fetchOptions();
-    return () => { cancelled = true; clearTimeout(t); };
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
   }, [q, open, minChars, disabled, value, attempt]);
 
-  const showCreate = creatable && !loading && !failed && q.trim().length > 0 && (createLabel ? items.length === 0 : !items.some((i) => i.label.toLowerCase() === q.trim().toLowerCase()));
+  const showCreate =
+    creatable &&
+    !loading &&
+    !failed &&
+    q.trim().length > 0 &&
+    (createLabel ? items.length === 0 : !items.some((i) => i.label.toLowerCase() === q.trim().toLowerCase()));
   const showClear = !!value && !q;
   const resultCount = items.length + (showCreate ? 1 : 0);
   const total = resultCount + (showClear ? 1 : 0);
   const activeId = open && active < total ? `${listId}-${active}` : undefined;
-  useEffect(() => { if (activeId) document.getElementById(activeId)?.scrollIntoView?.({ block: 'nearest' }); }, [activeId]);
+  useEffect(() => {
+    if (activeId) document.getElementById(activeId)?.scrollIntoView?.({ block: 'nearest' });
+  }, [activeId]);
 
   const choose = async (idx: number) => {
     if (idx < 0 || idx >= total || creationLock.current) return;
@@ -97,14 +126,26 @@ export function Autocomplete({ value, onChange, load, placeholder, creatable, on
     else if (showCreate) {
       creationLock.current = true;
       flushSync(() => setOpen(false));
-      setCreating(true); setCreateError(false);
+      setCreating(true);
+      setCreateError(false);
       try {
         const created = onCreate ? await onCreate(q.trim()) : { id: `new:${q.trim()}`, label: q.trim() };
-        if (created) onChange(created); else { setOpen(true); return; }
-      } catch { setCreateError(true); setOpen(true); return; }
-      finally { creationLock.current = false; setCreating(false); }
+        if (created) onChange(created);
+        else {
+          setOpen(true);
+          return;
+        }
+      } catch {
+        setCreateError(true);
+        setOpen(true);
+        return;
+      } finally {
+        creationLock.current = false;
+        setCreating(false);
+      }
     }
-    setOpen(false); setQ('');
+    setOpen(false);
+    setQ('');
   };
 
   const handleListKeyDown: import('react').KeyboardEventHandler<HTMLInputElement> = (e) => {
@@ -133,36 +174,118 @@ export function Autocomplete({ value, onChange, load, placeholder, creatable, on
   }
 
   const item = (index: number, label: ReactNode, key: string, selected = false) => (
-    <SelectSearchItem key={key} id={`${listId}-${index}`} value={key} active={index === active}
-      aria-selected={selected} className="whitespace-nowrap max-md:whitespace-normal max-md:[overflow-wrap:anywhere]" disabled={creating} onHighlight={() => setActive(index)} onChoose={() => void choose(index)}>
+    <SelectSearchItem
+      key={key}
+      id={`${listId}-${index}`}
+      value={key}
+      active={index === active}
+      aria-selected={selected}
+      className="whitespace-nowrap max-md:whitespace-normal max-md:[overflow-wrap:anywhere]"
+      disabled={creating}
+      onHighlight={() => setActive(index)}
+      onChoose={() => void choose(index)}
+    >
       <span>{label}</span>
     </SelectSearchItem>
   );
   return (
-    <SelectSearchControl open={open && !disabled} onOpenChange={next => next ? setOpen(true) : close()}
-      value={value ? `item:${value.id}` : ''} displayValue={value?.label ?? ''} className="relative min-w-0 max-w-full"
-      listProps={{ id: listId, 'aria-label': aria['aria-label'] ?? 'Opções', 'aria-labelledby': controlAria['aria-labelledby'], 'aria-busy': loading || creating || undefined }}
+    <SelectSearchControl
+      open={open && !disabled}
+      onOpenChange={(next) => (next ? setOpen(true) : close())}
+      value={value ? `item:${value.id}` : ''}
+      displayValue={value?.label ?? ''}
+      className="relative min-w-0 max-w-full"
+      listProps={{
+        id: listId,
+        'aria-label': aria['aria-label'] ?? 'Opções',
+        'aria-labelledby': controlAria['aria-labelledby'],
+        'aria-busy': loading || creating || undefined,
+      }}
       inputProps={{
-        ...aria, ...controlAria, id, listId, activeId, invalid, disabled: disabled || creating, 'aria-busy': creating || undefined,
-        value: q, placeholder: open ? value?.label || placeholder : placeholder,
-        onFocus: event => event.currentTarget.select(), onClick: () => setOpen(true),
-        onChange: event => { setQ(event.currentTarget.value); setActive(0); setCreateError(false); setOpen(true); },
+        ...aria,
+        ...controlAria,
+        id,
+        listId,
+        activeId,
+        invalid,
+        disabled: disabled || creating,
+        'aria-busy': creating || undefined,
+        value: q,
+        placeholder: open ? value?.label || placeholder : placeholder,
+        onFocus: (event) => event.currentTarget.select(),
+        onClick: () => setOpen(true),
+        onChange: (event) => {
+          setQ(event.currentTarget.value);
+          setActive(0);
+          setCreateError(false);
+          setOpen(true);
+        },
         onKeyDown: handleListKeyDown,
-      }}>
-      {items.map((option, index) => item(index, highlight(option.label, q), `item:${option.id}`, option.id === value?.id))}
-      {showCreate && item(items.length, createLabel ? `+ ${createLabel}` : <>Adicionar <b className="font-semibold">{q.trim()}</b></>, 'create')}
-      {!resultCount && <div role="status" className="px-3 py-2 text-sm text-muted-foreground">
-        {loading ? 'Carregando…' : failed ? 'Não foi possível carregar as opções.' : q.length < minChars ? 'Digite para pesquisar' : 'Nenhum resultado encontrado'}
-      </div>}
+      }}
+    >
+      {items.map((option, index) =>
+        item(index, highlight(option.label, q), `item:${option.id}`, option.id === value?.id),
+      )}
+      {showCreate &&
+        item(
+          items.length,
+          createLabel ? (
+            `+ ${createLabel}`
+          ) : (
+            <>
+              Adicionar <b className="font-semibold">{q.trim()}</b>
+            </>
+          ),
+          'create',
+        )}
+      {!resultCount && (
+        <div role="status" className="px-3 py-2 text-sm text-muted-foreground">
+          {loading
+            ? 'Carregando…'
+            : failed
+              ? 'Não foi possível carregar as opções.'
+              : q.length < minChars
+                ? 'Digite para pesquisar'
+                : 'Nenhum resultado encontrado'}
+        </div>
+      )}
       {showClear && item(resultCount, 'Limpar seleção', 'clear')}
-      {createError && <p role="alert" className="px-3 pb-2 text-sm text-destructive">Não foi possível cadastrar a opção. Sua entrada foi preservada; tente novamente.</p>}
-      {failed && <Button type="button" variant="link" size="sm" onMouseDown={event => event.preventDefault()} onClick={() => setAttempt(value => value + 1)}>Tentar novamente</Button>}
+      {createError && (
+        <p role="alert" className="px-3 pb-2 text-sm text-destructive">
+          Não foi possível cadastrar a opção. Sua entrada foi preservada; tente novamente.
+        </p>
+      )}
+      {failed && (
+        <Button
+          type="button"
+          variant="link"
+          size="sm"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => setAttempt((value) => value + 1)}
+        >
+          Tentar novamente
+        </Button>
+      )}
     </SelectSearchControl>
   );
 }
 
 /** Seleção múltipla com chips (Badge do shadcn), ex.: "Envolver mais pessoas". */
-export function MultiAutocomplete({ values, onChange, load, placeholder, invalid, 'aria-label': ariaLabel }: { values: AcOption[]; onChange: (v: AcOption[]) => void; load: (q: string) => Promise<AcOption[]>; placeholder?: string; invalid?: boolean; 'aria-label'?: string }) {
+export function MultiAutocomplete({
+  values,
+  onChange,
+  load,
+  placeholder,
+  invalid,
+  'aria-label': ariaLabel,
+}: {
+  values: AcOption[];
+  onChange: (v: AcOption[]) => void;
+  load: (q: string) => Promise<AcOption[]>;
+  placeholder?: string;
+  invalid?: boolean;
+  'aria-label'?: string;
+}) {
   const aria = useFieldControl({ 'aria-label': ariaLabel });
   return (
     <div>

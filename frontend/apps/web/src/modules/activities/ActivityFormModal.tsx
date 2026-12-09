@@ -15,7 +15,27 @@ import {
   type ActivityType,
   type ActivityTitleItem,
 } from '@orvya/shared';
-import { Icon, IconButton, BoxIconButton, AddLink, Autocomplete, Button, Checkbox, DateInput, Field, FormRow, FormStack, Modal, MultiAutocomplete, Select, Spinner, TextInput, Textarea, useToast, type AcOption } from '@orvya/ui';
+import {
+  Icon,
+  IconButton,
+  BoxIconButton,
+  AddLink,
+  Autocomplete,
+  Button,
+  Checkbox,
+  DateInput,
+  Field,
+  FormRow,
+  FormStack,
+  Modal,
+  MultiAutocomplete,
+  Select,
+  Spinner,
+  TextInput,
+  Textarea,
+  useToast,
+  type AcOption,
+} from '@orvya/ui';
 import type { QuickAddProps } from '@/app/quickAdd';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/auth';
@@ -60,7 +80,8 @@ function nextHalfHour() {
   d.setMinutes(d.getMinutes() < 30 ? 30 : 60);
   return splitDateTime(d.toISOString());
 }
-const plus30 = (date: string, time: string) => splitDateTime(new Date(new Date(combineDateTime(date, time)).getTime() + 30 * 60000).toISOString());
+const plus30 = (date: string, time: string) =>
+  splitDateTime(new Date(new Date(combineDateTime(date, time)).getTime() + 30 * 60000).toISOString());
 
 const FIELD_MAP: Record<string, keyof FormValues> = {
   startAt: 'startDate',
@@ -76,18 +97,45 @@ const FIELD_MAP: Record<string, keyof FormValues> = {
 export default function ActivityFormModal({ kind, context, onClose }: QuickAddProps) {
   const type = (['TASK', 'EVENT', 'DEADLINE', 'HEARING'].includes(kind) ? kind : 'TASK') as ActivityType;
   const editId = context.editId;
-  const detail = useQuery({ queryKey: ['activity', editId], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<ActivityDetail>(`/activities/${editId}`, undefined, { signal }), enabled: !!editId });
-  if (editId && detail.isError) return <Modal dividers={false} align="top" open onClose={onClose} title={TYPE_NOUN[type].editTitle}><ErrorCard error={detail.error} onRetry={() => detail.refetch()} /></Modal>;
+  const detail = useQuery({
+    queryKey: ['activity', editId],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<ActivityDetail>(`/activities/${editId}`, undefined, { signal }),
+    enabled: !!editId,
+  });
+  if (editId && detail.isError)
+    return (
+      <Modal dividers={false} align="top" open onClose={onClose} title={TYPE_NOUN[type].editTitle}>
+        <ErrorCard error={detail.error} onRetry={() => detail.refetch()} />
+      </Modal>
+    );
   if (editId && detail.isLoading)
     return (
       <Modal dividers={false} align="top" open onClose={onClose} title={TYPE_NOUN[type].editTitle}>
         <Spinner />
       </Modal>
     );
-  return <ActivityForm type={detail.data?.type ?? type} context={context} onClose={onClose} existing={detail.data ?? null} />;
+  return (
+    <ActivityForm
+      type={detail.data?.type ?? type}
+      context={context}
+      onClose={onClose}
+      existing={detail.data ?? null}
+    />
+  );
 }
 
-function ActivityForm({ type, context, onClose, existing }: { type: ActivityType; context: QuickAddProps['context']; onClose: () => void; existing: ActivityDetail | null }) {
+function ActivityForm({
+  type,
+  context,
+  onClose,
+  existing,
+}: {
+  type: ActivityType;
+  context: QuickAddProps['context'];
+  onClose: () => void;
+  existing: ActivityDetail | null;
+}) {
   const me = useMe();
   const toast = useToast();
   const invalidate = useInvalidateActivities();
@@ -108,10 +156,16 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
     const nh = nextHalfHour();
     const ctxDate = context.date ?? null;
     const detected = context.hearingSuggestion;
-    const start = detected ? { date: detected.date ?? '', time: detected.time ?? '' }
-      : existing?.startAt ? splitDateTime(existing.startAt) : { date: ctxDate ?? nh.date, time: context.time ?? nh.time };
-    const end = detected ? { date: start.date, time: '' }
-      : existing?.endAt ? splitDateTime(existing.endAt) : plus30(start.date, start.time);
+    const start = detected
+      ? { date: detected.date ?? '', time: detected.time ?? '' }
+      : existing?.startAt
+        ? splitDateTime(existing.startAt)
+        : { date: ctxDate ?? nh.date, time: context.time ?? nh.time };
+    const end = detected
+      ? { date: start.date, time: '' }
+      : existing?.endAt
+        ? splitDateTime(existing.endAt)
+        : plus30(start.date, start.time);
     const matter: AcOption | null = existing?.matter
       ? { id: existing.matter.id, label: existing.matter.title, kind: 'MATTER' }
       : existing?.consultation
@@ -119,13 +173,19 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
         : context.matterId
           ? { id: context.matterId, label: context.matterLabel ?? 'Processo', kind: 'MATTER' }
           : context.consultationId
-            ? { id: context.consultationId, label: context.consultationLabel ?? 'Atendimento', kind: 'CONSULTATION' }
+            ? {
+                id: context.consultationId,
+                label: context.consultationLabel ?? 'Atendimento',
+                kind: 'CONSULTATION',
+              }
             : null;
     return {
       title: existing?.title ?? context.title ?? '',
       titleItemId: existing?.titleItemId ?? '',
       // Nova audiência sugerida: o texto do andamento vai para as observações.
-      description: existing?.description ?? (detected?.excerpt ? `Andamento do tribunal:\n${detected.excerpt}` : context.description ?? ''),
+      description:
+        existing?.description ??
+        (detected?.excerpt ? `Andamento do tribunal:\n${detected.excerpt}` : (context.description ?? '')),
       dueDate: existing ? existing.dueDate : type === 'TASK' || type === 'DEADLINE' ? ctxDate : null,
       startDate: start.date || null,
       startTime: existing?.allDay ? '' : start.time,
@@ -135,8 +195,15 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
       taskListId: existing?.taskListId ?? '',
       matter,
       responsible: existing?.responsibleTeam
-        ? { id: existing.responsibleTeam.id, label: existing.responsibleTeam.name, sublabel: 'Equipe', kind: 'TEAM' }
-        : existing ? { id: existing.responsibleId ?? '', label: memberName(existing.responsibleId) } : { id: me.user.id, label: me.user.name },
+        ? {
+            id: existing.responsibleTeam.id,
+            label: existing.responsibleTeam.name,
+            sublabel: 'Equipe',
+            kind: 'TEAM',
+          }
+        : existing
+          ? { id: existing.responsibleId ?? '', label: memberName(existing.responsibleId) }
+          : { id: me.user.id, label: me.user.name },
       participants: (existing?.participantIds ?? []).map((id) => ({ id, label: memberName(id) })),
       priority: String(existing?.priority ?? 0),
       location: detected?.location ?? existing?.location ?? '',
@@ -151,12 +218,16 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [existing]);
 
-  const { register, control, handleSubmit, setValue, getValues, resetField, watch, setError, formState } = useForm<FormValues>({ defaultValues: defaults });
+  const { register, control, handleSubmit, setValue, getValues, resetField, watch, setError, formState } =
+    useForm<FormValues>({ defaultValues: defaults });
   // Os campos ficam com a versão que os preencheu: um refetch posterior não pode trocar só o If-Match e sobrescrever alterações alheias.
   const seededVersion = useRef(existing?.version);
   const lastGeneratedDescription = useRef(defaults.description);
   const selectTitle = (item: ActivityTitleItem | null) => {
-    setValue('title', item?.name ?? (existing && !existing.titleItemId ? existing.title : ''), { shouldDirty: true, shouldValidate: true });
+    setValue('title', item?.name ?? (existing && !existing.titleItemId ? existing.title : ''), {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
     if (!existing) {
       const current = getValues('description');
       if (current === lastGeneratedDescription.current) {
@@ -169,7 +240,9 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
   const errors = formState.errors;
   const allDay = watch('allDay');
   const startClock = {
-    label: 'Hora de início', value: watch('startTime'), required: type === 'HEARING',
+    label: 'Hora de início',
+    value: watch('startTime'),
+    required: type === 'HEARING',
     onChange: (time: string) => setValue('startTime', time, { shouldDirty: true, shouldValidate: true }),
   };
   const recurrenceRule = watch('recurrenceRule');
@@ -179,7 +252,8 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
 
   // Lista padrão quando as listas chegam.
   useEffect(() => {
-    if (type === 'TASK' && !watch('taskListId') && lists.data?.length) resetField('taskListId', { defaultValue: lists.data.find((l) => l.isDefault)?.id ?? lists.data[0].id });
+    if (type === 'TASK' && !watch('taskListId') && lists.data?.length)
+      resetField('taskListId', { defaultValue: lists.data.find((l) => l.isDefault)?.id ?? lists.data[0].id });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lists.data]);
 
@@ -191,11 +265,15 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
   const toPayload = (v: FormValues) => {
     const m = v.matter;
     const timed = type === 'EVENT' || type === 'HEARING';
-    const startAt = timed && v.startDate ? combineDateTime(v.startDate, v.allDay ? '00:00' : v.startTime || '00:00') : null;
+    const startAt =
+      timed && v.startDate ? combineDateTime(v.startDate, v.allDay ? '00:00' : v.startTime || '00:00') : null;
     // Sem o campo "Até" (pedido do responsável em 04/12/2026), o término acompanha o início: na edição, mantém a duração
     // que a atividade já tinha; o evento novo dura 30 minutos (ou o próprio dia, se for o dia inteiro) e a audiência nova
     // fica sem término, que nela é opcional.
-    const span = existing?.startAt && existing.endAt ? new Date(existing.endAt).getTime() - new Date(existing.startAt).getTime() : 0;
+    const span =
+      existing?.startAt && existing.endAt
+        ? new Date(existing.endAt).getTime() - new Date(existing.startAt).getTime()
+        : 0;
     const shift = (from: string, ms: number) => {
       const end = splitDateTime(new Date(new Date(from).getTime() + ms).toISOString());
       return combineDateTime(end.date, end.time);
@@ -203,7 +281,10 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
     let endAt: string | null = null;
     if (type === 'EVENT' && startAt) {
       const DAY = 24 * 60 * 60 * 1000;
-      endAt = shift(startAt, v.allDay ? Math.max(0, Math.round(span / DAY)) * DAY : span > 0 ? span : 30 * 60 * 1000);
+      endAt = shift(
+        startAt,
+        v.allDay ? Math.max(0, Math.round(span / DAY)) * DAY : span > 0 ? span : 30 * 60 * 1000,
+      );
     }
     if (type === 'HEARING' && startAt && span > 0) endAt = shift(startAt, span);
     return {
@@ -216,7 +297,7 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
       startAt,
       endAt,
       allDay: type === 'EVENT' ? v.allDay : false,
-      taskListId: type === 'TASK' ? v.taskListId || null : existing?.taskListId ?? null,
+      taskListId: type === 'TASK' ? v.taskListId || null : (existing?.taskListId ?? null),
       matterId: m && m.kind !== 'CONSULTATION' ? m.id : null,
       consultationId: m && m.kind === 'CONSULTATION' ? m.id : null,
       // Responsável: usuário OU equipe (as sugestões de equipe vêm com `kind: 'TEAM'`).
@@ -228,8 +309,14 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
       meetingUrl: timed && online ? v.meetingUrl || null : null,
       alertAmount: type !== 'TASK' && v.alertAmount ? Number(v.alertAmount) : null,
       alertUnit: type !== 'TASK' && v.alertAmount ? (type === 'DEADLINE' ? 'DAYS' : v.alertUnit) : null,
-      externalEmails: type === 'EVENT' ? v.externalEmails.split(/[,;\s]+/).map((e) => e.trim()).filter(Boolean) : existing?.externalEmails ?? [],
-      recurrenceRule: type === 'EVENT' ? v.recurrenceRule || null : existing?.recurrenceRule ?? null,
+      externalEmails:
+        type === 'EVENT'
+          ? v.externalEmails
+              .split(/[,;\s]+/)
+              .map((e) => e.trim())
+              .filter(Boolean)
+          : (existing?.externalEmails ?? []),
+      recurrenceRule: type === 'EVENT' ? v.recurrenceRule || null : (existing?.recurrenceRule ?? null),
       recurrenceUntil: type === 'EVENT' && v.recurrenceRule ? v.recurrenceUntil : null,
       sourcePublicationId: context.publicationId ?? undefined,
       sourceMovementId: context.movementId ?? undefined,
@@ -242,58 +329,78 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
   };
 
   const runSubmit = useSingleFlight();
-  const onSubmit = handleSubmit((v) => runSubmit(async () => {
-    if (attachmentsPending) return;
-    const missingTitleItem = !v.titleItemId && !(existing && !existing.titleItemId && v.title === existing.title);
-    const missingStartTime = type === 'HEARING' && !v.startTime;
-    let payload: ReturnType<typeof toPayload>;
-    try { payload = toPayload(v); } catch { toast.error('Revise as datas e os horários indicados.'); return; }
-    const parsed = activityCreateSchema.safeParse(payload);
-    if (!parsed.success || missingTitleItem || missingStartTime) {
-      if (!parsed.success) for (const i of parsed.error.issues) fail(String(i.path[0] ?? 'title'), i.message);
-      if (missingTitleItem) setError('titleItemId', { message: 'Selecione um título cadastrado.' });
-      if (missingStartTime) setError('startTime', { message: 'Informe o horário da audiência.' });
-      toast.error('Revise os campos indicados');
-      return;
-    }
-    let scope: 'this' | 'following' = 'this';
-    if (existing && (existing.recurrenceParentId || existing.recurrenceRule)) {
-      const chosen = await new Promise<'this' | 'following' | null>((resolve) => setScopeAsk(() => resolve));
-      setScopeAsk(null);
-      if (!chosen) return;
-      scope = chosen;
-    }
-    setSaving(true);
-    const Noun = `${noun.noun[0].toUpperCase()}${noun.noun.slice(1)}`;
-    const toastId = toast.loading(existing ? `Salvando ${noun.noun}…` : `Adicionando ${noun.noun}…`);
-    try {
-      const res = existing
-        ? await api.put<ActivityDetail>(`/activities/${existing.id}?scope=${scope}`, payload, { 'If-Match': String(seededVersion.current ?? existing.version) })
-        : await api.post<ActivityDetail>('/activities', payload);
-      toast.success(`${Noun} ${existing ? 'atualizad' : 'adicionad'}${noun.art}.`, { id: toastId });
-      if (!existing && pendingFiles.length) {
-        const filesToastId = toast.loading(pendingFiles.length > 1 ? 'Enviando anexos…' : 'Enviando anexo…');
-        try {
-          await uploadPendingAttachments(res.id, pendingFiles);
-          toast.success(pendingFiles.length > 1 ? 'Anexos enviados.' : 'Anexo enviado.', { id: filesToastId });
-        } catch (error) {
-          // A atividade já existe: avisa e segue; os anexos podem ser reenviados na aba Documentos.
-          toast.error(`${Noun} adicionad${noun.art}, mas os anexos não foram enviados: ${errorMessage(error)}`, { id: filesToastId });
-        }
+  const onSubmit = handleSubmit((v) =>
+    runSubmit(async () => {
+      if (attachmentsPending) return;
+      const missingTitleItem =
+        !v.titleItemId && !(existing && !existing.titleItemId && v.title === existing.title);
+      const missingStartTime = type === 'HEARING' && !v.startTime;
+      let payload: ReturnType<typeof toPayload>;
+      try {
+        payload = toPayload(v);
+      } catch {
+        toast.error('Revise as datas e os horários indicados.');
+        return;
       }
-      invalidate();
-      context.onSaved?.(res);
-      draft.commit();
-      onClose();
-    } catch (e) {
-      if (e instanceof ApiError && e.code === 'VALIDATION_ERROR') {
-        for (const [p, m] of Object.entries(e.fieldErrors)) fail(p, m);
-        toast.error(e.message, { id: toastId });
-      } else applyApiErrors(e, null, toast, toastId);
-    } finally {
-      setSaving(false);
-    }
-  }));
+      const parsed = activityCreateSchema.safeParse(payload);
+      if (!parsed.success || missingTitleItem || missingStartTime) {
+        if (!parsed.success)
+          for (const i of parsed.error.issues) fail(String(i.path[0] ?? 'title'), i.message);
+        if (missingTitleItem) setError('titleItemId', { message: 'Selecione um título cadastrado.' });
+        if (missingStartTime) setError('startTime', { message: 'Informe o horário da audiência.' });
+        toast.error('Revise os campos indicados');
+        return;
+      }
+      let scope: 'this' | 'following' = 'this';
+      if (existing && (existing.recurrenceParentId || existing.recurrenceRule)) {
+        const chosen = await new Promise<'this' | 'following' | null>((resolve) =>
+          setScopeAsk(() => resolve),
+        );
+        setScopeAsk(null);
+        if (!chosen) return;
+        scope = chosen;
+      }
+      setSaving(true);
+      const Noun = `${noun.noun[0].toUpperCase()}${noun.noun.slice(1)}`;
+      const toastId = toast.loading(existing ? `Salvando ${noun.noun}…` : `Adicionando ${noun.noun}…`);
+      try {
+        const res = existing
+          ? await api.put<ActivityDetail>(`/activities/${existing.id}?scope=${scope}`, payload, {
+              'If-Match': String(seededVersion.current ?? existing.version),
+            })
+          : await api.post<ActivityDetail>('/activities', payload);
+        toast.success(`${Noun} ${existing ? 'atualizad' : 'adicionad'}${noun.art}.`, { id: toastId });
+        if (!existing && pendingFiles.length) {
+          const filesToastId = toast.loading(
+            pendingFiles.length > 1 ? 'Enviando anexos…' : 'Enviando anexo…',
+          );
+          try {
+            await uploadPendingAttachments(res.id, pendingFiles);
+            toast.success(pendingFiles.length > 1 ? 'Anexos enviados.' : 'Anexo enviado.', {
+              id: filesToastId,
+            });
+          } catch (error) {
+            // A atividade já existe: avisa e segue; os anexos podem ser reenviados na aba Documentos.
+            toast.error(
+              `${Noun} adicionad${noun.art}, mas os anexos não foram enviados: ${errorMessage(error)}`,
+              { id: filesToastId },
+            );
+          }
+        }
+        invalidate();
+        context.onSaved?.(res);
+        draft.commit();
+        onClose();
+      } catch (e) {
+        if (e instanceof ApiError && e.code === 'VALIDATION_ERROR') {
+          for (const [p, m] of Object.entries(e.fieldErrors)) fail(p, m);
+          toast.error(e.message, { id: toastId });
+        } else applyApiErrors(e, null, toast, toastId);
+      } finally {
+        setSaving(false);
+      }
+    }),
+  );
 
   const createList = async () => {
     if (!newList?.trim()) return setNewList(null);
@@ -307,7 +414,8 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
     }
   };
 
-  const matterLoader = type === 'TASK' || type === 'EVENT' ? suggest('matter-or-consultation') : suggest('matter');
+  const matterLoader =
+    type === 'TASK' || type === 'EVENT' ? suggest('matter-or-consultation') : suggest('matter');
   const err = (k: keyof FormValues) => (errors[k]?.message as string | undefined) ?? undefined;
   /** Larguras sob medida: datas, prioridade e modalidade no tamanho do conteúdo; nomes e endereços no espaço que sobra. */
   const cols = (gridTemplateColumns: string) => ({ gridTemplateColumns });
@@ -316,14 +424,27 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
   /** Antes do local: a modalidade decide entre o endereço e o link da sala virtual. */
   const modalityField = (
     <Field label="Modalidade" htmlFor="af-mod">
-      <Select placeholderOnly id="af-mod" {...register('modality')} placeholder="Selecione" options={MODALITIES.map((m) => ({ value: m, label: MODALITY_LABEL[m] }))} />
+      <Select
+        placeholderOnly
+        id="af-mod"
+        {...register('modality')}
+        placeholder="Selecione"
+        options={MODALITIES.map((m) => ({ value: m, label: MODALITY_LABEL[m] }))}
+      />
     </Field>
   );
 
   /** Ao lado de Modalidade: endereço presencial ou, em Virtual/Semipresencial, o link da sala virtual. */
   const placeField = online ? (
     <Field label="Link" htmlFor="af-link" error={err('meetingUrl')}>
-      <TextInput id="af-link" type="url" inputMode="url" placeholder="https://" invalid={!!err('meetingUrl')} {...register('meetingUrl')} />
+      <TextInput
+        id="af-link"
+        type="url"
+        inputMode="url"
+        placeholder="https://"
+        invalid={!!err('meetingUrl')}
+        {...register('meetingUrl')}
+      />
     </Field>
   ) : (
     <Field label="Endereço ou local" htmlFor="af-loc">
@@ -339,7 +460,16 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
           <Controller
             control={control}
             name="responsible"
-            render={({ field }) => <Autocomplete value={field.value} onChange={field.onChange} load={suggest('responsible')} placeholder="Pessoa ou equipe" invalid={!!err('responsible')} aria-label="Responsável" />}
+            render={({ field }) => (
+              <Autocomplete
+                value={field.value}
+                onChange={field.onChange}
+                load={suggest('responsible')}
+                placeholder="Pessoa ou equipe"
+                invalid={!!err('responsible')}
+                aria-label="Responsável"
+              />
+            )}
           />
         </div>
         {!showParticipants && (
@@ -351,7 +481,18 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
 
   const participantsField = showParticipants && (
     <Field label="Envolver mais pessoas" hint="Elas veem a atividade e recebem notificações.">
-      <Controller control={control} name="participants" render={({ field }) => <MultiAutocomplete values={field.value} onChange={field.onChange} load={suggest('user')} placeholder="Digite o nome da pessoa" />} />
+      <Controller
+        control={control}
+        name="participants"
+        render={({ field }) => (
+          <MultiAutocomplete
+            values={field.value}
+            onChange={field.onChange}
+            load={suggest('user')}
+            placeholder="Digite o nome da pessoa"
+          />
+        )}
+      />
     </Field>
   );
 
@@ -365,7 +506,11 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
             value={field.value}
             onChange={field.onChange}
             load={matterLoader}
-            placeholder={type === 'TASK' || type === 'EVENT' ? 'Encontre um processo ou atendimento' : 'Encontre um processo'}
+            placeholder={
+              type === 'TASK' || type === 'EVENT'
+                ? 'Encontre um processo ou atendimento'
+                : 'Encontre um processo'
+            }
             invalid={!!err('matter')}
             aria-label={label}
           />
@@ -379,9 +524,24 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
   const alertField = (units: ('HOURS' | 'DAYS')[]) => (
     <Field label="Avisar com antecedência" error={err('alertAmount')}>
       <div className="flex items-center gap-2 [&>*]:min-w-0">
-        <TextInput type="number" min={1} max={365} {...register('alertAmount')} style={{ width: 64 }} aria-label="Antecedência do aviso" />
+        <TextInput
+          type="number"
+          min={1}
+          max={365}
+          {...register('alertAmount')}
+          style={{ width: 64 }}
+          aria-label="Antecedência do aviso"
+        />
         {units.length > 1 ? (
-          <Select {...register('alertUnit')} aria-label="Unidade da antecedência" style={{ width: 136 }} options={[{ value: 'HOURS', label: alertOne ? 'hora antes' : 'horas antes' }, { value: 'DAYS', label: alertOne ? 'dia antes' : 'dias antes' }]} />
+          <Select
+            {...register('alertUnit')}
+            aria-label="Unidade da antecedência"
+            style={{ width: 136 }}
+            options={[
+              { value: 'HOURS', label: alertOne ? 'hora antes' : 'horas antes' },
+              { value: 'DAYS', label: alertOne ? 'dia antes' : 'dias antes' },
+            ]}
+          />
         ) : (
           <span className="muted">{alertOne ? 'dia antes' : 'dias antes'}</span>
         )}
@@ -391,28 +551,76 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
 
   return (
     <>
-      <Modal dividers={false}
+      <Modal
+        dividers={false}
         align="top"
         open
         onClose={requestClose}
         title={existing ? noun.editTitle : noun.addTitle}
 
-        footer={<ModalActions onCancel={requestClose} confirmLabel="Salvar" form={formId} loading={saving} disabled={attachmentsPending} />}
+        footer={
+          <ModalActions
+            onCancel={requestClose}
+            confirmLabel="Salvar"
+            form={formId}
+            loading={saving}
+            disabled={attachmentsPending}
+          />
+        }
       >
         <form id={formId} onSubmit={onSubmit} noValidate>
           <FormStack>
-            {context.hearingSuggestion && <p className="text-sm text-muted-foreground">Sugestão do tribunal: {context.hearingSuggestion.title}</p>}
+            {context.hearingSuggestion && (
+              <p className="text-sm text-muted-foreground">
+                Sugestão do tribunal: {context.hearingSuggestion.title}
+              </p>
+            )}
             {type === 'TASK' && (
               <>
-                <Field label="Título da tarefa" required error={err('titleItemId') ?? err('title')} htmlFor="af-title">
-                  <Controller control={control} name="titleItemId" render={({ field }) => <ActivityTitleSelect type="TASK" suggestedId={context.titleItemId} suggestedTitle={context.title} value={field.value} invalid={!!err('titleItemId') || !!err('title')} legacyTitle={existing && !existing.titleItemId ? existing.title : undefined} onChange={(item) => { field.onChange(item?.id ?? ''); selectTitle(item); }} />} />
+                <Field
+                  label="Título da tarefa"
+                  required
+                  error={err('titleItemId') ?? err('title')}
+                  htmlFor="af-title"
+                >
+                  <Controller
+                    control={control}
+                    name="titleItemId"
+                    render={({ field }) => (
+                      <ActivityTitleSelect
+                        type="TASK"
+                        suggestedId={context.titleItemId}
+                        suggestedTitle={context.title}
+                        value={field.value}
+                        invalid={!!err('titleItemId') || !!err('title')}
+                        legacyTitle={existing && !existing.titleItemId ? existing.title : undefined}
+                        onChange={(item) => {
+                          field.onChange(item?.id ?? '');
+                          selectTitle(item);
+                        }}
+                      />
+                    )}
+                  />
                 </Field>
                 <FormRow cols={3} style={cols('10rem 11rem minmax(0,1fr)')}>
                   <Field label="Data" error={err('dueDate')}>
-                    <Controller control={control} name="dueDate" render={({ field }) => <DateInput value={field.value} onChange={field.onChange} aria-label="Data" />} />
+                    <Controller
+                      control={control}
+                      name="dueDate"
+                      render={({ field }) => (
+                        <DateInput value={field.value} onChange={field.onChange} aria-label="Data" />
+                      )}
+                    />
                   </Field>
                   <Field label="Prioridade" required htmlFor="af-prio">
-                    <Select id="af-prio" {...register('priority')} options={PRIORITY_LEVELS.map((level) => ({ value: String(level), label: PRIORITY_LABEL[level] }))} />
+                    <Select
+                      id="af-prio"
+                      {...register('priority')}
+                      options={PRIORITY_LEVELS.map((level) => ({
+                        value: String(level),
+                        label: PRIORITY_LABEL[level],
+                      }))}
+                    />
                   </Field>
                   {responsibleField}
                 </FormRow>
@@ -420,8 +628,18 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                   <Field label="Lista de tarefas" required error={err('taskListId')} htmlFor="af-list">
                     {newList === null ? (
                       <>
-                        <Select id="af-list" {...register('taskListId')} invalid={!!err('taskListId')} options={(lists.data ?? []).map((l) => ({ value: l.id, label: l.name }))} />
-                        <Button variant="link" size="inline" className={linkSmClass} onClick={() => setNewList('')}>
+                        <Select
+                          id="af-list"
+                          {...register('taskListId')}
+                          invalid={!!err('taskListId')}
+                          options={(lists.data ?? []).map((l) => ({ value: l.id, label: l.name }))}
+                        />
+                        <Button
+                          variant="link"
+                          size="inline"
+                          className={linkSmClass}
+                          onClick={() => setNewList('')}
+                        >
                           Criar nova lista
                         </Button>
                       </>
@@ -460,29 +678,86 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
 
             {type === 'EVENT' && (
               <>
-                <Field label="Título do evento" required error={err('titleItemId') ?? err('title')} htmlFor="af-title">
-                  <Controller control={control} name="titleItemId" render={({ field }) => <ActivityTitleSelect type="EVENT" suggestedId={context.titleItemId} suggestedTitle={context.title} value={field.value} invalid={!!err('titleItemId') || !!err('title')} legacyTitle={existing && !existing.titleItemId ? existing.title : undefined} onChange={(item) => { field.onChange(item?.id ?? ''); selectTitle(item); }} />} />
+                <Field
+                  label="Título do evento"
+                  required
+                  error={err('titleItemId') ?? err('title')}
+                  htmlFor="af-title"
+                >
+                  <Controller
+                    control={control}
+                    name="titleItemId"
+                    render={({ field }) => (
+                      <ActivityTitleSelect
+                        type="EVENT"
+                        suggestedId={context.titleItemId}
+                        suggestedTitle={context.title}
+                        value={field.value}
+                        invalid={!!err('titleItemId') || !!err('title')}
+                        legacyTitle={existing && !existing.titleItemId ? existing.title : undefined}
+                        onChange={(item) => {
+                          field.onChange(item?.id ?? '');
+                          selectTitle(item);
+                        }}
+                      />
+                    )}
+                  />
                 </Field>
                 <FormRow cols={2} style={cols('11.5rem max-content')}>
                   <Field label={allDay ? 'Data' : 'Data e hora'} required error={err('startDate')}>
-                    <Controller control={control} name="startDate" render={({ field }) => (
-                      <DateInput value={field.value} onChange={field.onChange} aria-label={allDay ? 'Data' : 'Data e hora'} invalid={!!err('startDate')}
-                        timeFields={allDay ? undefined : [startClock]} />
-                    )} />
+                    <Controller
+                      control={control}
+                      name="startDate"
+                      render={({ field }) => (
+                        <DateInput
+                          value={field.value}
+                          onChange={field.onChange}
+                          aria-label={allDay ? 'Data' : 'Data e hora'}
+                          invalid={!!err('startDate')}
+                          timeFields={allDay ? undefined : [startClock]}
+                        />
+                      )}
+                    />
                   </Field>
                   {alertField(['HOURS', 'DAYS'])}
                 </FormRow>
                 <div className={inlineClass}>
-                  <Controller control={control} name={'allDay'} render={({ field }) => <Checkbox label="Dia inteiro" name={field.name} ref={field.ref} checked={!!field.value} onCheckedChange={(checked) => field.onChange(checked === true)} onBlur={field.onBlur} />} />
+                  <Controller
+                    control={control}
+                    name={'allDay'}
+                    render={({ field }) => (
+                      <Checkbox
+                        label="Dia inteiro"
+                        name={field.name}
+                        ref={field.ref}
+                        checked={!!field.value}
+                        onCheckedChange={(checked) => field.onChange(checked === true)}
+                        onBlur={field.onBlur}
+                      />
+                    )}
+                  />
                   <span className="spacer" />
                   {recurrenceRule ? (
                     <span className="inline-flex flex-wrap items-center gap-1 text-sm text-foreground">
-                      <Icon name="repeat" size="xs" /> {RECURRENCE_LABEL[recurrenceRule as keyof typeof RECURRENCE_LABEL]}
+                      <Icon name="repeat" size="xs" />{' '}
+                      {RECURRENCE_LABEL[recurrenceRule as keyof typeof RECURRENCE_LABEL]}
                       {recurrenceUntil ? ` até ${recurrenceUntil.split('-').reverse().join('/')}` : ''}
-                      <Button variant="link" size="inline" className="ml-1" onClick={() => setRecurrenceOpen(true)}>
+                      <Button
+                        variant="link"
+                        size="inline"
+                        className="ml-1"
+                        onClick={() => setRecurrenceOpen(true)}
+                      >
                         Alterar
                       </Button>
-                      <IconButton label="Remover recorrência" size="icon-xs" onClick={() => { setValue('recurrenceRule', '', { shouldDirty: true }); setValue('recurrenceUntil', null); }}>
+                      <IconButton
+                        label="Remover recorrência"
+                        size="icon-xs"
+                        onClick={() => {
+                          setValue('recurrenceRule', '', { shouldDirty: true });
+                          setValue('recurrenceUntil', null);
+                        }}
+                      >
                         <Icon name="times" />
                       </IconButton>
                     </span>
@@ -502,7 +777,11 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                 </FormRow>
                 {participantsField}
                 <Field label="Enviar resumo a pessoas externas" error={err('externalEmails')}>
-                  <TextInput placeholder="E-mails separados por vírgula" {...register('externalEmails')} aria-label="E-mails externos" />
+                  <TextInput
+                    placeholder="E-mails separados por vírgula"
+                    {...register('externalEmails')}
+                    aria-label="E-mails externos"
+                  />
                 </Field>
                 <Field label="Observações" htmlFor="af-desc">
                   <Textarea id="af-desc" placeholder="Digite as observações" {...register('description')} />
@@ -512,12 +791,46 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
 
             {type === 'DEADLINE' && (
               <>
-                <Field label="Título do prazo" required error={err('titleItemId') ?? err('title')} htmlFor="af-title">
-                  <Controller control={control} name="titleItemId" render={({ field }) => <ActivityTitleSelect type="DEADLINE" suggestedId={context.titleItemId} suggestedTitle={context.title} value={field.value} invalid={!!err('titleItemId') || !!err('title')} legacyTitle={existing && !existing.titleItemId ? existing.title : undefined} onChange={(item) => { field.onChange(item?.id ?? ''); selectTitle(item); }} />} />
+                <Field
+                  label="Título do prazo"
+                  required
+                  error={err('titleItemId') ?? err('title')}
+                  htmlFor="af-title"
+                >
+                  <Controller
+                    control={control}
+                    name="titleItemId"
+                    render={({ field }) => (
+                      <ActivityTitleSelect
+                        type="DEADLINE"
+                        suggestedId={context.titleItemId}
+                        suggestedTitle={context.title}
+                        value={field.value}
+                        invalid={!!err('titleItemId') || !!err('title')}
+                        legacyTitle={existing && !existing.titleItemId ? existing.title : undefined}
+                        onChange={(item) => {
+                          field.onChange(item?.id ?? '');
+                          selectTitle(item);
+                        }}
+                      />
+                    )}
+                  />
                 </Field>
                 <FormRow cols={3} style={cols('10rem max-content minmax(0,1fr)')}>
                   <Field label="Data limite" required error={err('dueDate')}>
-                    <Controller control={control} name="dueDate" render={({ field }) => <DateInput value={field.value} onChange={field.onChange} placeholder="__/__/____" invalid={!!err('dueDate')} aria-label="Data limite" />} />
+                    <Controller
+                      control={control}
+                      name="dueDate"
+                      render={({ field }) => (
+                        <DateInput
+                          value={field.value}
+                          onChange={field.onChange}
+                          placeholder="__/__/____"
+                          invalid={!!err('dueDate')}
+                          aria-label="Data limite"
+                        />
+                      )}
+                    />
                   </Field>
                   {alertField(['DAYS'])}
                   {responsibleField}
@@ -532,15 +845,46 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
 
             {type === 'HEARING' && (
               <>
-                <Field label="Título da audiência" required error={err('titleItemId') ?? err('title')} htmlFor="af-title">
-                  <Controller control={control} name="titleItemId" render={({ field }) => <ActivityTitleSelect type="HEARING" suggestedId={context.titleItemId} suggestedTitle={context.hearingSuggestion?.title ?? context.title} value={field.value} invalid={!!err('titleItemId') || !!err('title')} legacyTitle={existing && !existing.titleItemId ? existing.title : undefined} onChange={(item) => { field.onChange(item?.id ?? ''); selectTitle(item); }} />} />
+                <Field
+                  label="Título da audiência"
+                  required
+                  error={err('titleItemId') ?? err('title')}
+                  htmlFor="af-title"
+                >
+                  <Controller
+                    control={control}
+                    name="titleItemId"
+                    render={({ field }) => (
+                      <ActivityTitleSelect
+                        type="HEARING"
+                        suggestedId={context.titleItemId}
+                        suggestedTitle={context.hearingSuggestion?.title ?? context.title}
+                        value={field.value}
+                        invalid={!!err('titleItemId') || !!err('title')}
+                        legacyTitle={existing && !existing.titleItemId ? existing.title : undefined}
+                        onChange={(item) => {
+                          field.onChange(item?.id ?? '');
+                          selectTitle(item);
+                        }}
+                      />
+                    )}
+                  />
                 </Field>
                 <FormRow cols={2} style={cols('minmax(0,1fr) max-content')}>
                   <Field label="Data e hora" required error={err('startDate') ?? err('startTime')}>
-                    <Controller control={control} name="startDate" render={({ field }) => (
-                      <DateInput value={field.value} onChange={field.onChange} aria-label="Data e hora da audiência"
-                        timeFields={[startClock]} invalid={!!err('startDate') || !!err('startTime')} />
-                    )} />
+                    <Controller
+                      control={control}
+                      name="startDate"
+                      render={({ field }) => (
+                        <DateInput
+                          value={field.value}
+                          onChange={field.onChange}
+                          aria-label="Data e hora da audiência"
+                          timeFields={[startClock]}
+                          invalid={!!err('startDate') || !!err('startTime')}
+                        />
+                      )}
+                    />
                   </Field>
                   {alertField(['HOURS', 'DAYS'])}
                 </FormRow>
@@ -559,12 +903,22 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                 </Field>
               </>
             )}
-            {!existing && <PendingAttachmentsField files={pendingFiles} onChange={setPendingFiles} disabled={saving} />}
+            {!existing && (
+              <PendingAttachmentsField files={pendingFiles} onChange={setPendingFiles} disabled={saving} />
+            )}
             {/* O mesmo rótulo do formulário de inclusão; na edição, cada arquivo é salvo na hora, sem esperar o Salvar. */}
-            {existing && <Field label="Anexos">
-              <ActivityAttachments activityId={existing.id} attachments={existing.attachments ?? []} canEdit={existing.permissions?.canEdit ?? false}
-                onUpdated={invalidate} disabled={saving} onPendingChange={setAttachmentsPending} />
-            </Field>}
+            {existing && (
+              <Field label="Anexos">
+                <ActivityAttachments
+                  activityId={existing.id}
+                  attachments={existing.attachments ?? []}
+                  canEdit={existing.permissions?.canEdit ?? false}
+                  onUpdated={invalidate}
+                  disabled={saving}
+                  onPendingChange={setAttachmentsPending}
+                />
+              </Field>
+            )}
           </FormStack>
         </form>
       </Modal>
@@ -583,10 +937,12 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
       )}
 
       {scopeAsk && (
-        <Modal dividers={false}
+        <Modal
+          dividers={false}
           open
           onClose={() => scopeAsk(null)}
-          smallTitle size="narrow"
+          smallTitle
+          size="narrow"
           title="Editar evento recorrente"
           footer={
             <>
@@ -607,24 +963,50 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
   );
 }
 
-function RecurrenceModal({ rule, until, onClose, onSave }: { rule: string; until: string | null; onClose: () => void; onSave: (rule: string, until: string | null) => void }) {
+function RecurrenceModal({
+  rule,
+  until,
+  onClose,
+  onSave,
+}: {
+  rule: string;
+  until: string | null;
+  onClose: () => void;
+  onSave: (rule: string, until: string | null) => void;
+}) {
   const [r, setR] = useState(rule || 'WEEKLY');
   const [u, setU] = useState<string | null>(until);
   const [error, setErrorMsg] = useState<string | null>(null);
   return (
-    <Modal dividers={false}
+    <Modal
+      dividers={false}
       open
-      onClose={onClose} size="narrow"
+      onClose={onClose}
+      size="narrow"
       smallTitle
       title="Recorrência do evento"
-      footer={<ModalActions onCancel={onClose} confirmLabel="Salvar" onConfirm={() => {
-              if (u && u < todayIso()) return setErrorMsg('A data final deve ser futura');
-              onSave(r, u);
-            }} />}
+      footer={
+        <ModalActions
+          onCancel={onClose}
+          confirmLabel="Salvar"
+          onConfirm={() => {
+            if (u && u < todayIso()) return setErrorMsg('A data final deve ser futura');
+            onSave(r, u);
+          }}
+        />
+      }
     >
       <FormStack>
         <Field label="Repete" htmlFor="rec-rule">
-          <Select id="rec-rule" value={r} onChange={(e) => setR(e.target.value)} options={RECURRENCE_RULES.map((x) => ({ value: x, label: `Repetir ${RECURRENCE_LABEL[x].toLowerCase()}` }))} />
+          <Select
+            id="rec-rule"
+            value={r}
+            onChange={(e) => setR(e.target.value)}
+            options={RECURRENCE_RULES.map((x) => ({
+              value: x,
+              label: `Repetir ${RECURRENCE_LABEL[x].toLowerCase()}`,
+            }))}
+          />
         </Field>
         <Field label="Termina" error={error} hint="Sem data, a repetição não tem fim.">
           <DateInput value={u} onChange={setU} aria-label="Data final da recorrência" />

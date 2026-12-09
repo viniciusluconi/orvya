@@ -2732,44 +2732,25 @@ model Partner {
   updatedAt    DateTime @default(now()) @updatedAt
 }
 
-/// Conta de IA do escritório no Captain (04/12/2026): provedor (CAPTAIN, a IA do Orvya; CHATGPT, o plano do usuário
-/// pelo Sign in with ChatGPT; CLAUDE, a chave de API do escritório), segredos cifrados com Crypto, funcionalidades,
-/// modelo, quem pode usar (ALL ou ADMINS) e o teto mensal de ações. RLS por escritório.
+/// Preferências do Captain no escritório (04/12/2026): funcionalidades ligadas, quem pode usar (ALL ou ADMINS) e o
+/// teto mensal de respostas. A credencial é uma só, da plataforma (GlobalSetting `captain`). RLS por escritório.
 model CaptainAccount {
-  id                 String    @id @default(cuid())
-  tenantId           String    @unique
-  provider           String    @default("CAPTAIN")
-  model              String?
-  /// Inteligência (effort) do Claude do escritório: low, medium, high, xhigh ou max; nula = o padrão do modelo.
-  effort             String?
+  id                 String   @id @default(cuid())
+  tenantId           String   @unique
   /// { editor, publications, matters, copilot }: ausente vale ligado.
-  features           Json      @default("{}")
-  members            String    @default("ALL")
+  features           Json     @default("{}")
+  members            String   @default("ALL")
   monthlyActionLimit Int?
-  claudeKeyEnc       String?
-  claudeKeyLast4     String?
-  claudeKeyCheckedAt DateTime?
-  chatgptAccessEnc   String?
-  chatgptRefreshEnc  String?
-  chatgptExpiresAt   DateTime?
-  chatgptAccountId   String?
-  chatgptEmail       String?
-  chatgptPlan        String?
-  chatgptUserId      String?
-  chatgptConnectedAt DateTime?
-  lastError          String?
-  lastErrorAt        DateTime?
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 }
 
-/// Uma ação do Captain no escritório (editor, publicação, processo ou pergunta ao Copilot), com provedor, modelo,
-/// tokens e resultado (OK ou FAILED). Só recebe INSERT do orvya_app. RLS por escritório.
+/// Uma ação do Captain no escritório (editor, publicação, processo ou pergunta ao Copilot), com o modelo, os tokens e
+/// o resultado (OK ou FAILED). Só recebe INSERT do orvya_app. RLS por escritório.
 model CaptainUsage {
   id           String   @id @default(cuid())
   tenantId     String
   userId       String?
-  provider     String
   feature      String
   task         String
   model        String
@@ -2800,7 +2781,7 @@ model CaptainChat {
 }
 
 /// Mensagem do chat do Captain: USER (texto, menções e habilidade) ou ASSISTANT (texto, partes na ordem em que chegaram,
-/// propostas e resultado OK, FAILED ou STOPPED, com o provedor e o modelo). RLS por escritório.
+/// propostas e resultado OK, FAILED ou STOPPED, com o modelo). RLS por escritório.
 model CaptainChatMessage {
   id        String   @id @default(cuid())
   tenantId  String
@@ -2815,10 +2796,229 @@ model CaptainChatMessage {
   proposals Json     @default("[]")
   status    String   @default("OK")
   error     String?
-  provider  String?
   model     String?
   createdAt DateTime @default(now())
 
   @@index([chatId, createdAt])
   @@index([tenantId])
+}
+
+/// Assistente do Captain no escritório (base de conhecimento): o nome e a descrição que a equipe vê, as instruções que
+/// entram no prompt, as diretrizes de resposta e os limites (guardrails). Um deles é o padrão do escritório.
+/// RLS por escritório.
+model CaptainAssistant {
+  id          String  @id @default(cuid())
+  tenantId    String
+  name        String
+  description String  @default("")
+  /// Instruções próprias deste assistente, somadas às do Captain.
+  instructions String @default("")
+  /// ["Responda em até 3 parágrafos", ...]: como responder.
+  responseGuidelines Json @default("[]")
+  /// ["Não dê parecer sobre honorários", ...]: o que não fazer.
+  guardrails  Json    @default("[]")
+  enabled     Boolean @default(true)
+  isDefault   Boolean @default(false)
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([tenantId, name])
+  @@index([tenantId, enabled])
+}
+
+/// Documento da base de conhecimento de um assistente: arquivo enviado (UPLOAD, no S3), página da web (URL, relida de
+/// tempo em tempo quando syncEnabled) ou texto colado (TEXT). `content` é o texto extraído, de onde saem as FAQs.
+/// `contentHash` evita regerar as FAQs quando a releitura trouxe o mesmo texto. RLS por escritório.
+model CaptainDocument {
+  id          String  @id @default(cuid())
+  tenantId    String
+  assistantId String
+  title       String
+  kind        String
+  sourceUrl   String?
+  storageKey  String?
+  mimeType    String?
+  sizeBytes   Int?
+  content     String  @default("")
+  contentHash String?
+  status      String  @default("PENDING")
+  error       String?
+  /// Quantas FAQs este documento gerou.
+  responseCount Int   @default(0)
+  syncEnabled Boolean @default(false)
+  lastSyncedAt DateTime?
+  lastSyncAttemptedAt DateTime?
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([tenantId, assistantId, status])
+  @@index([assistantId, syncEnabled, lastSyncedAt])
+}
+
+/// FAQ da base de conhecimento: a pergunta e a resposta que o Captain procura por semelhança. Vem de um documento
+/// (SOURCE DOCUMENT, gerada pelo modelo e esperando aprovação) ou foi escrita à mão (MANUAL, já aprovada).
+/// `embedding` é a coluna vector(384) criada pela migration; o Prisma não tem esse tipo. RLS por escritório.
+model CaptainResponse {
+  id          String  @id @default(cuid())
+  tenantId    String
+  assistantId String
+  question    String
+  answer      String
+  status      String  @default("PENDING")
+  source      String  @default("MANUAL")
+  documentId  String?
+  /// Alguém mudou a pergunta ou a resposta depois de gerada: a releitura do documento não a apaga.
+  edited      Boolean @default(false)
+  approvedById String?
+  approvedAt  DateTime?
+  embedding   Unsupported("vector(384)")?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([tenantId, assistantId, status])
+  @@index([documentId])
+}
+
+/// Cenário do assistente: uma situação reconhecível ("cliente pede andamento do processo") com a instrução de como
+/// conduzi-la. Entra no prompt do Captain quando está ligado. RLS por escritório.
+model CaptainScenario {
+  id          String  @id @default(cuid())
+  tenantId    String
+  assistantId String
+  title       String
+  description String  @default("")
+  instruction String
+  enabled     Boolean @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([tenantId, assistantId, enabled])
+}
+
+/// Ferramenta própria do escritório: um endereço HTTP que o Captain pode chamar, com os parâmetros que o modelo
+/// preenche. `authSecretEnc` guarda o segredo cifrado. Ferramenta que não é GET altera dados em outro sistema, então
+/// só roda depois da pessoa confirmar na tela. RLS por escritório.
+model CaptainCustomTool {
+  id          String  @id @default(cuid())
+  tenantId    String
+  assistantId String
+  /// Nome com que o modelo chama a ferramenta (`custom_...`), minúsculo e sem espaço.
+  slug        String
+  title       String
+  description String  @default("")
+  endpointUrl String
+  httpMethod  String  @default("GET")
+  /// {"X-Cliente": "orvya"}: cabeçalhos fixos da chamada.
+  headers     Json    @default("{}")
+  authType    String  @default("none")
+  /// Nome do cabeçalho quando authType = header.
+  authHeader  String?
+  authSecretEnc String?
+  /// [{"name":"numeroCnj","type":"string","description":"...","required":true}]
+  params      Json    @default("[]")
+  /// Corpo da chamada, com {{ parametro }} no lugar dos valores (vazio: o corpo é o JSON dos parâmetros).
+  requestTemplate String?
+  /// O que devolver ao modelo, com {{ resposta.campo }} (vazio: a resposta crua, cortada).
+  responseTemplate String?
+  enabled     Boolean @default(true)
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([assistantId, slug])
+  @@index([tenantId, assistantId, enabled])
+}
+
+/// Servidor MCP ligado a um assistente. `tokenEnc` guarda o token cifrado. As ferramentas que ele oferece ficam em
+/// `CaptainMcpTool` e só valem depois de aprovadas. RLS por escritório.
+model CaptainMcpServer {
+  id          String  @id @default(cuid())
+  tenantId    String
+  assistantId String
+  name        String
+  url         String
+  authType    String  @default("none")
+  /// Nome do cabeçalho do token; vazio usa Authorization: Bearer.
+  authHeader  String?
+  tokenEnc    String?
+  status      String  @default("ACTIVE")
+  lastError   String?
+  lastCheckedAt DateTime?
+  enabled     Boolean @default(true)
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([assistantId, name])
+  @@index([tenantId, assistantId, enabled])
+}
+
+/// Ferramenta que um servidor MCP oferece, como o Orvya a leu em `tools/list`. `approved` é o aval do administrador:
+/// sem ele a ferramenta não vai ao modelo. `readOnly` vem do próprio servidor. RLS por escritório.
+model CaptainMcpTool {
+  id          String  @id @default(cuid())
+  tenantId    String
+  mcpServerId String
+  name        String
+  description String  @default("")
+  inputSchema Json    @default("{}")
+  readOnly    Boolean @default(false)
+  approved    Boolean @default(false)
+  enabled     Boolean @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([mcpServerId, name])
+  @@index([tenantId, mcpServerId])
+}
+
+/// Uma execução do Captain que pode parar no meio esperando a pessoa confirmar uma ferramenta que altera dados.
+/// `transcript` guarda as mensagens da conversa com o modelo para a execução continuar de onde parou.
+/// RLS por escritório.
+model CaptainRun {
+  id          String  @id @default(cuid())
+  tenantId    String
+  userId      String?
+  assistantId String?
+  chatId      String?
+  kind        String  @default("CHAT")
+  status      String  @default("RUNNING")
+  /// A pergunta, as instruções e o que a tela precisa para remontar a execução.
+  context     Json    @default("{}")
+  /// As mensagens trocadas com o modelo até aqui.
+  transcript  Json    @default("[]")
+  inputTokens Int     @default(0)
+  outputTokens Int    @default(0)
+  modelCalls  Int     @default(0)
+  error       String?
+  finishedAt  DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([tenantId, userId, createdAt])
+  @@index([tenantId, status])
+}
+
+/// Uma chamada de ferramenta dentro de uma execução. `callId` é o id que o modelo deu à chamada.
+/// Ferramenta que altera dados nasce `PENDING_APPROVAL` e só roda depois de `APPROVED`. RLS por escritório.
+model CaptainToolCall {
+  id          String  @id @default(cuid())
+  tenantId    String
+  runId       String
+  callId      String
+  name        String
+  kind        String  @default("BUILTIN")
+  status      String  @default("DONE")
+  arguments   Json    @default("{}")
+  result      Json?
+  error       String?
+  approvedById String?
+  approvedAt  DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([runId, callId])
+  @@index([tenantId, status])
 }

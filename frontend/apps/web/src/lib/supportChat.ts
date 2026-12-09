@@ -16,7 +16,12 @@ function onMessage(event: Event) {
   emit();
 }
 
-async function start(chat: ChatwootIdentity, user: { name: string; email: string }, key: string, isCancelled: () => boolean) {
+async function start(
+  chat: ChatwootIdentity,
+  user: { name: string; email: string },
+  key: string,
+  isCancelled: () => boolean,
+) {
   if (active && active !== key) resetActive();
   await chatwootChat.load(chat);
   if (isCancelled()) return;
@@ -31,7 +36,10 @@ function resetActive() {
 }
 
 /** Liga o chat para o usuário da sessão (ou desliga, sem `chat`). */
-export function useSupportChat(chat: ChatwootIdentity | null | undefined, user: { name: string; email: string } | undefined) {
+export function useSupportChat(
+  chat: ChatwootIdentity | null | undefined,
+  user: { name: string; email: string } | undefined,
+) {
   const key = chat ? `${chat.websiteToken}:${chat.identifier}` : null;
   useEffect(() => {
     if (!chat || !user) {
@@ -51,12 +59,15 @@ export function useSupportChat(chat: ChatwootIdentity | null | undefined, user: 
     // A chave resume o websiteToken, o usuário e o HMAC.
   }, [key, user?.name, user?.email]);
   // Saiu do app (logout ou troca de conta): o próximo usuário do navegador não vê a conversa deste.
-  useEffect(() => () => {
-    if (!active) return;
-    resetActive();
-    unread = 0;
-    emit();
-  }, []);
+  useEffect(
+    () => () => {
+      if (!active) return;
+      resetActive();
+      unread = 0;
+      emit();
+    },
+    [],
+  );
 }
 
 export const supportChat = {

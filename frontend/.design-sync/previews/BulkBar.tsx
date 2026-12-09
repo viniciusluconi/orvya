@@ -8,15 +8,43 @@ const ROWS = [
 ];
 
 export const Default = () => (
-  <BulkBar count={2} total={134} onSelectAll={() => undefined} onClear={() => undefined} actions={[{ label: 'Exportar selecionados' }, { label: 'Alterar responsável' }, { separator: true }, { label: 'Excluir', danger: true }]} />
+  <BulkBar
+    count={2}
+    total={134}
+    onSelectAll={() => undefined}
+    onClear={() => undefined}
+    actions={[
+      { label: 'Exportar selecionados' },
+      { label: 'Alterar responsável' },
+      { separator: true },
+      { label: 'Excluir', danger: true },
+    ]}
+  />
 );
 
 export const WithTable = () => {
   const [sel, setSel] = useState<string[]>(['1', '3']);
   return (
     <div>
-      <BulkBar count={sel.length} total={ROWS.length} onSelectAll={() => setSel(ROWS.map((r) => r.id))} onClear={() => setSel([])} actions={[{ label: 'Exportar selecionados' }]} />
-      <Table caption="Contatos" selectable selected={sel} onSelectedChange={setSel} rowKey={(r) => r.id} rows={ROWS} columns={[{ key: 'name', header: 'Nome', render: (r: { name: string }) => r.name }, { key: 'phone', header: 'Telefone', render: (r: { phone: string }) => r.phone }]} />
+      <BulkBar
+        count={sel.length}
+        total={ROWS.length}
+        onSelectAll={() => setSel(ROWS.map((r) => r.id))}
+        onClear={() => setSel([])}
+        actions={[{ label: 'Exportar selecionados' }]}
+      />
+      <Table
+        caption="Contatos"
+        selectable
+        selected={sel}
+        onSelectedChange={setSel}
+        rowKey={(r) => r.id}
+        rows={ROWS}
+        columns={[
+          { key: 'name', header: 'Nome', render: (r: { name: string }) => r.name },
+          { key: 'phone', header: 'Telefone', render: (r: { phone: string }) => r.phone },
+        ]}
+      />
     </div>
   );
 };

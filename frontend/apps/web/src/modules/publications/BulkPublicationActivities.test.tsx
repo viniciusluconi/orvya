@@ -5,17 +5,36 @@ import { FeedbackProvider } from '@orvya/ui';
 import { api, ApiError } from '@/lib/api';
 import { BulkPublicationActivities } from './BulkPublicationActivities';
 
-vi.mock('./AssignModal', () => ({ AssignModal: ({ publication, title, onDone }: any) => <div><h2>{title}</h2><p>{publication.matter.id}</p><button onClick={onDone}>Concluir revisão</button></div> }));
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+vi.mock('./AssignModal', () => ({
+  AssignModal: ({ publication, title, onDone }: any) => (
+    <div>
+      <h2>{title}</h2>
+      <p>{publication.matter.id}</p>
+      <button onClick={onDone}>Concluir revisão</button>
+    </div>
+  ),
+}));
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 it('carrega publicações de todas as páginas, mantém o processo próprio e permite pular as que falham', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   vi.spyOn(api, 'get').mockImplementation((async (path: string) => {
     if (path === '/publications/b') throw new ApiError(404, 'NOT_FOUND', 'Publicação indisponível.');
-    const id = path.split('/').pop(); return { id, matter: { id: `matter-${id}` } };
+    const id = path.split('/').pop();
+    return { id, matter: { id: `matter-${id}` } };
   }) as typeof api.get);
-  const processed = vi.fn(), close = vi.fn();
-  render(<QueryClientProvider client={client}><FeedbackProvider><BulkPublicationActivities ids={['a', 'b', 'c']} onProcessed={processed} onClose={close} /></FeedbackProvider></QueryClientProvider>);
+  const processed = vi.fn(),
+    close = vi.fn();
+  render(
+    <QueryClientProvider client={client}>
+      <FeedbackProvider>
+        <BulkPublicationActivities ids={['a', 'b', 'c']} onProcessed={processed} onClose={close} />
+      </FeedbackProvider>
+    </QueryClientProvider>,
+  );
   await screen.findByText('matter-a');
   fireEvent.click(screen.getByRole('button', { name: 'Concluir revisão' }));
   await screen.findByRole('button', { name: 'Pular publicação' });

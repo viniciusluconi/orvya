@@ -23,23 +23,35 @@ export const Sizes = () => (
 export const WithIcons = () => (
   <div className="flex flex-wrap items-center gap-3">
     <Button icon={<Icon name="plus" size={16} />}>Novo cliente</Button>
-    <Button variant="outline" icon={<Icon name="download" size={16} />}>Exportar</Button>
-    <Button variant="filter" iconRight={<Icon name="angle-down" size={20} />}>Responsável</Button>
-    <Button variant="link" size="sm" icon={<Icon name="plus" size={16} />}>Adicionar tarefa</Button>
+    <Button variant="outline" icon={<Icon name="download" size={16} />}>
+      Exportar
+    </Button>
+    <Button variant="filter" iconRight={<Icon name="angle-down" size={20} />}>
+      Responsável
+    </Button>
+    <Button variant="link" size="sm" icon={<Icon name="plus" size={16} />}>
+      Adicionar tarefa
+    </Button>
   </div>
 );
 
 export const States = () => (
   <div className="flex flex-wrap items-center gap-3">
     <Button loading>Salvando</Button>
-    <Button variant="outline" loading>Atualizando</Button>
+    <Button variant="outline" loading>
+      Atualizando
+    </Button>
     <Button disabled>Indisponível</Button>
-    <Button variant="outline" disabled>Desabilitado</Button>
+    <Button variant="outline" disabled>
+      Desabilitado
+    </Button>
   </div>
 );
 
 export const Block = () => (
   <div className="w-80">
-    <Button size="lg" block>Entrar</Button>
+    <Button size="lg" block>
+      Entrar
+    </Button>
   </div>
 );

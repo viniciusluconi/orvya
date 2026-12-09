@@ -13,14 +13,30 @@ afterEach(cleanup);
 /** A linha de base do formulário é confirmada no quadro seguinte à abertura (depois que os campos montam). */
 const nextFrame = () => act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
 /** As mudanças do formulário são comparadas numa microtarefa. */
-const flush = () => act(async () => { await Promise.resolve(); });
+const flush = () =>
+  act(async () => {
+    await Promise.resolve();
+  });
 
 function Details({ onClose }: { onClose: () => void }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)}>Ver detalhes</button>
-      <Modal open={open} placement="drawer" size="narrow" onClose={() => { onClose(); setOpen(false); }} title="Detalhes do escritório" description="Dados cadastrais e situação." footer={<button type="button">Abrir escritório</button>}>
+      <button type="button" onClick={() => setOpen(true)}>
+        Ver detalhes
+      </button>
+      <Modal
+        open={open}
+        placement="drawer"
+        size="narrow"
+        onClose={() => {
+          onClose();
+          setOpen(false);
+        }}
+        title="Detalhes do escritório"
+        description="Dados cadastrais e situação."
+        footer={<button type="button">Abrir escritório</button>}
+      >
         <input aria-label="Observação" />
       </Modal>
     </>
@@ -28,7 +44,11 @@ function Details({ onClose }: { onClose: () => void }) {
 }
 
 function openDetails(onClose = vi.fn()) {
-  render(<FeedbackProvider><Details onClose={onClose} /></FeedbackProvider>);
+  render(
+    <FeedbackProvider>
+      <Details onClose={onClose} />
+    </FeedbackProvider>,
+  );
   const trigger = screen.getByRole('button', { name: 'Ver detalhes' });
   act(() => trigger.focus());
   fireEvent.click(trigger);
@@ -66,10 +86,39 @@ describe('gaveta', () => {
   });
 });
 
-function Form({ saving = false, disabled = false, danger, placement = 'drawer', baselineKey, onSubmit, onClose }: { saving?: boolean; disabled?: boolean; danger?: boolean; placement?: 'center' | 'drawer'; baselineKey?: string; onSubmit: () => void; onClose: () => void }) {
+function Form({
+  saving = false,
+  disabled = false,
+  danger,
+  placement = 'drawer',
+  baselineKey,
+  onSubmit,
+  onClose,
+}: {
+  saving?: boolean;
+  disabled?: boolean;
+  danger?: boolean;
+  placement?: 'center' | 'drawer';
+  baselineKey?: string;
+  onSubmit: () => void;
+  onClose: () => void;
+}) {
   return (
-    <FormModal open placement={placement} onClose={onClose} title="Novo escritório" confirmLabel="Criar escritório" onConfirm={onSubmit} loading={saving} disabled={disabled} danger={danger} baselineKey={baselineKey}>
-      <label>Nome <input name="name" /></label>
+    <FormModal
+      open
+      placement={placement}
+      onClose={onClose}
+      title="Novo escritório"
+      confirmLabel="Criar escritório"
+      onConfirm={onSubmit}
+      loading={saving}
+      disabled={disabled}
+      danger={danger}
+      baselineKey={baselineKey}
+    >
+      <label>
+        Nome <input name="name" />
+      </label>
     </FormModal>
   );
 }
@@ -77,7 +126,11 @@ function Form({ saving = false, disabled = false, danger, placement = 'drawer', 
 describe('formulário em modal ou gaveta', () => {
   it('fecha sem perguntar quando nada foi digitado', async () => {
     const onClose = vi.fn();
-    render(<FeedbackProvider><Form onSubmit={vi.fn()} onClose={onClose} /></FeedbackProvider>);
+    render(
+      <FeedbackProvider>
+        <Form onSubmit={vi.fn()} onClose={onClose} />
+      </FeedbackProvider>,
+    );
     await nextFrame();
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
@@ -86,27 +139,47 @@ describe('formulário em modal ou gaveta', () => {
 
   it('pede confirmação antes de descartar o que foi digitado', async () => {
     const onClose = vi.fn();
-    render(<FeedbackProvider><Form onSubmit={vi.fn()} onClose={onClose} /></FeedbackProvider>);
+    render(
+      <FeedbackProvider>
+        <Form onSubmit={vi.fn()} onClose={onClose} />
+      </FeedbackProvider>,
+    );
     await nextFrame();
     fireEvent.change(screen.getByRole('textbox', { name: 'Nome' }), { target: { value: 'Silva Advocacia' } });
     await flush();
     fireEvent.keyDown(document, { key: 'Escape' });
-    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Descartar alterações?' })).getByRole('button', { name: 'Continuar editando' }));
+    fireEvent.click(
+      within(await screen.findByRole('dialog', { name: 'Descartar alterações?' })).getByRole('button', {
+        name: 'Continuar editando',
+      }),
+    );
     await screen.findByRole('dialog', { name: 'Novo escritório' });
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByRole('textbox', { name: 'Nome' })).toHaveProperty('value', 'Silva Advocacia');
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
-    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Descartar alterações?' })).getByRole('button', { name: 'Descartar alterações' }));
+    fireEvent.click(
+      within(await screen.findByRole('dialog', { name: 'Descartar alterações?' })).getByRole('button', {
+        name: 'Descartar alterações',
+      }),
+    );
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   });
 
   it('o que uma etapa salvou sem fechar (baselineKey) deixa de contar como alteração a descartar', async () => {
     const onClose = vi.fn();
-    const view = render(<FeedbackProvider><Form onSubmit={vi.fn()} onClose={onClose} /></FeedbackProvider>);
+    const view = render(
+      <FeedbackProvider>
+        <Form onSubmit={vi.fn()} onClose={onClose} />
+      </FeedbackProvider>,
+    );
     await nextFrame();
     fireEvent.change(screen.getByRole('textbox', { name: 'Nome' }), { target: { value: 'Silva Advocacia' } });
     await flush();
-    view.rerender(<FeedbackProvider><Form baselineKey="salvo" onSubmit={vi.fn()} onClose={onClose} /></FeedbackProvider>);
+    view.rerender(
+      <FeedbackProvider>
+        <Form baselineKey="salvo" onSubmit={vi.fn()} onClose={onClose} />
+      </FeedbackProvider>,
+    );
     await nextFrame();
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
@@ -116,7 +189,11 @@ describe('formulário em modal ou gaveta', () => {
   it('envia pelo botão principal do rodapé, mas não enquanto salva ou quando desligado', async () => {
     const onSubmit = vi.fn();
     const onClose = vi.fn();
-    const view = render(<FeedbackProvider><Form saving onSubmit={onSubmit} onClose={onClose} /></FeedbackProvider>);
+    const view = render(
+      <FeedbackProvider>
+        <Form saving onSubmit={onSubmit} onClose={onClose} />
+      </FeedbackProvider>,
+    );
     const submit = screen.getByRole('button', { name: 'Criar escritório' });
     expect(submit.getAttribute('aria-busy')).toBe('true');
     expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveProperty('disabled', true);
@@ -125,19 +202,33 @@ describe('formulário em modal ou gaveta', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onSubmit).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
-    view.rerender(<FeedbackProvider><Form disabled onSubmit={onSubmit} onClose={onClose} /></FeedbackProvider>);
+    view.rerender(
+      <FeedbackProvider>
+        <Form disabled onSubmit={onSubmit} onClose={onClose} />
+      </FeedbackProvider>,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Criar escritório' }));
     expect(onSubmit).not.toHaveBeenCalled();
-    view.rerender(<FeedbackProvider><Form onSubmit={onSubmit} onClose={onClose} /></FeedbackProvider>);
+    view.rerender(
+      <FeedbackProvider>
+        <Form onSubmit={onSubmit} onClose={onClose} />
+      </FeedbackProvider>,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Criar escritório' }));
     expect(onSubmit).toHaveBeenCalledOnce();
   });
 
   it('no modal central, o Enter num campo envia e a ação destrutiva fica em vermelho', async () => {
     const onSubmit = vi.fn();
-    render(<FeedbackProvider><Form placement="center" danger onSubmit={onSubmit} onClose={vi.fn()} /></FeedbackProvider>);
+    render(
+      <FeedbackProvider>
+        <Form placement="center" danger onSubmit={onSubmit} onClose={vi.fn()} />
+      </FeedbackProvider>,
+    );
     const dialog = screen.getByRole('dialog', { name: 'Novo escritório' });
-    expect(within(dialog).getByRole('button', { name: 'Criar escritório' }).getAttribute('data-variant')).toBe('destructive');
+    expect(
+      within(dialog).getByRole('button', { name: 'Criar escritório' }).getAttribute('data-variant'),
+    ).toBe('destructive');
     fireEvent.submit(within(dialog).getByRole('textbox', { name: 'Nome' }).closest('form')!);
     expect(onSubmit).toHaveBeenCalledOnce();
     // Enviado o formulário, fechar não pergunta mais sobre o que foi digitado.
@@ -148,29 +239,56 @@ describe('formulário em modal ou gaveta', () => {
 describe('padrões dos modais', () => {
   it('a largura vem da escala do design system: estreita, padrão e larga', () => {
     // Sem rolagem interna (desde 29/11/2026): o diálogo ocupa a tela e rola como página; a largura é a do painel dentro dele.
-    const panel = () => screen.getByRole('dialog', { name: 'Escala' }).querySelector<HTMLElement>(':scope > [data-slot="dialog-panel"]')!;
-    const { rerender } = render(<Modal open onClose={vi.fn()} title="Escala" size="narrow">Conteúdo</Modal>);
+    const panel = () =>
+      screen
+        .getByRole('dialog', { name: 'Escala' })
+        .querySelector<HTMLElement>(':scope > [data-slot="dialog-panel"]')!;
+    const { rerender } = render(
+      <Modal open onClose={vi.fn()} title="Escala" size="narrow">
+        Conteúdo
+      </Modal>,
+    );
     expect(screen.getByRole('dialog', { name: 'Escala' }).getAttribute('data-page-scroll')).toBe('true');
     expect(panel().style.width).toBe('var(--size-modal-w-sm)');
     expect(panel().style.maxWidth).toBe('100%');
-    rerender(<Modal open onClose={vi.fn()} title="Escala">Conteúdo</Modal>);
+    rerender(
+      <Modal open onClose={vi.fn()} title="Escala">
+        Conteúdo
+      </Modal>,
+    );
     expect(panel().style.width).toBe('var(--size-modal-w)');
-    rerender(<Modal open onClose={vi.fn()} title="Escala" size="xwide">Conteúdo</Modal>);
+    rerender(
+      <Modal open onClose={vi.fn()} title="Escala" size="xwide">
+        Conteúdo
+      </Modal>,
+    );
     expect(panel().style.width).toBe('var(--size-modal-w-xl)');
   });
 
   it('o rodapé padrão tem Cancelar só em texto antes da ação, que envia o formulário indicado', () => {
     const cancel = vi.fn();
-    render(<Modal open onClose={vi.fn()} title="Rodapé" footer={<ModalActions onCancel={cancel} confirmLabel="Excluir" form="excluir" danger />}>
-      <form id="excluir" />
-    </Modal>);
+    render(
+      <Modal
+        open
+        onClose={vi.fn()}
+        title="Rodapé"
+        footer={<ModalActions onCancel={cancel} confirmLabel="Excluir" form="excluir" danger />}
+      >
+        <form id="excluir" />
+      </Modal>,
+    );
     const dialog = within(screen.getByRole('dialog', { name: 'Rodapé' }));
-    const [cancelButton, confirmButton] = [dialog.getByRole('button', { name: 'Cancelar' }), dialog.getByRole('button', { name: 'Excluir' })];
+    const [cancelButton, confirmButton] = [
+      dialog.getByRole('button', { name: 'Cancelar' }),
+      dialog.getByRole('button', { name: 'Excluir' }),
+    ];
     expect(cancelButton.getAttribute('data-variant')).toBe('cancel');
     expect(confirmButton.getAttribute('data-variant')).toBe('destructive');
     expect(confirmButton.getAttribute('type')).toBe('submit');
     expect(confirmButton.getAttribute('form')).toBe('excluir');
-    expect(cancelButton.compareDocumentPosition(confirmButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      cancelButton.compareDocumentPosition(confirmButton) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     fireEvent.click(cancelButton);
     expect(cancel).toHaveBeenCalledOnce();
   });
@@ -178,15 +296,38 @@ describe('padrões dos modais', () => {
   it('a confirmação única fica aberta enquanto a ação roda e não fecha pelo Escape nesse tempo', () => {
     const confirm = vi.fn();
     const cancel = vi.fn();
-    const { rerender } = render(<ConfirmDialog open title="Desistir da contratação?" message="A fatura será cancelada." warning="Se já pagou, aguarde." confirmLabel="Desistir" danger onConfirm={confirm} onCancel={cancel} />);
+    const { rerender } = render(
+      <ConfirmDialog
+        open
+        title="Desistir da contratação?"
+        message="A fatura será cancelada."
+        warning="Se já pagou, aguarde."
+        confirmLabel="Desistir"
+        danger
+        onConfirm={confirm}
+        onCancel={cancel}
+      />,
+    );
     const dialog = screen.getByRole('dialog', { name: 'Desistir da contratação?' });
-    expect(within(dialog).getByText('Se já pagou, aguarde.').closest('[data-slot="confirm-warning"]')).toBeTruthy();
+    expect(
+      within(dialog).getByText('Se já pagou, aguarde.').closest('[data-slot="confirm-warning"]'),
+    ).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Desistir' }));
     expect(confirm).toHaveBeenCalledOnce();
     // A tela decide quando fechar: o clique não fecha sozinho nem conta como cancelamento.
     expect(cancel).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog', { name: 'Desistir da contratação?' })).toBeTruthy();
-    rerender(<ConfirmDialog open loading title="Desistir da contratação?" confirmLabel="Desistir" danger onConfirm={confirm} onCancel={cancel} />);
+    rerender(
+      <ConfirmDialog
+        open
+        loading
+        title="Desistir da contratação?"
+        confirmLabel="Desistir"
+        danger
+        onConfirm={confirm}
+        onCancel={cancel}
+      />,
+    );
     const busy = within(screen.getByRole('dialog', { name: 'Desistir da contratação?' }));
     expect((busy.getByRole('button', { name: 'Desistir' }) as HTMLButtonElement).disabled).toBe(true);
     expect((busy.getByRole('button', { name: 'Cancelar' }) as HTMLButtonElement).disabled).toBe(true);

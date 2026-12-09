@@ -25,12 +25,12 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 /**
- * Chat do Amicus (página "Perguntar ao Amicus"): conversas guardadas por pessoa, itens do escritório citados com @
+ * Chat do Captain (página "Perguntar ao Captain"): conversas guardadas por pessoa, itens do escritório citados com @
  * (processo, contato, atividade, documento, publicação), habilidades escolhidas com / e a resposta em tempo real.
  *
- * O Amicus responde com as ferramentas do {@see OfficeCopilot} (as permissões de quem pergunta, sem os processos em
+ * O Captain responde com as ferramentas do {@see OfficeCopilot} (as permissões de quem pergunta, sem os processos em
  * segredo de justiça) e só propõe: atividades e minutas viram cartões que a pessoa confere e salva. Cada resposta é uma
- * ação do Amicus (funcionalidade Copilot), contada e cobrada como as demais.
+ * ação do Captain (funcionalidade Copilot), contada e cobrada como as demais.
  *
  * A resposta vai por eventos (SSE) no corpo do POST: `start` (mensagem da pessoa e a conversa), `text` (trecho),
  * `tool` e `tool_done` (consulta às ferramentas, com o resumo), `proposal`, e `done` ou `error` no fim. Se a pessoa
@@ -46,12 +46,12 @@ class OfficeChat
     private const MAX_MENTIONS = 6;
 
     private const SYSTEM = <<<'TXT'
-        Você está no chat do Amicus, numa página inteira do Orvya. Escreva em Markdown: títulos curtos quando a resposta for longa, listas, tabelas quando compararem itens e negrito com moderação. Não mostre ids internos.
+        Você está no chat do Captain, numa página inteira do Orvya. Escreva em Markdown: títulos curtos quando a resposta for longa, listas, tabelas quando compararem itens e negrito com moderação. Não mostre ids internos.
         Quando a pessoa citar itens com @, os dados deles vêm junto da mensagem; use as ferramentas para buscar o que faltar.
         Seja prático: termine respostas sobre processos, prazos e publicações com o próximo passo útil em uma linha (por exemplo, criar o prazo ou avisar o cliente).
         TXT;
 
-    /** Rótulo da consulta mostrada enquanto o Amicus usa cada ferramenta. */
+    /** Rótulo da consulta mostrada enquanto o Captain usa cada ferramenta. */
     public const TOOL_LABELS = [
         'buscar_processos' => 'Buscando processos', 'panorama_processos' => 'Contando os processos', 'ver_processo' => 'Lendo o processo', 'listar_prazos' => 'Consultando prazos e audiências',
         'buscar_contatos' => 'Buscando contatos', 'ver_contato' => 'Lendo a ficha do contato', 'buscar_atividades' => 'Buscando atividades',
@@ -145,7 +145,7 @@ class OfficeChat
         };
     }
 
-    /** Habilidades e tipos de @ que a pessoa pode usar, com a situação do Amicus. */
+    /** Habilidades e tipos de @ que a pessoa pode usar, com a situação do Captain. */
     public function config(): array
     {
         $skills = [];
@@ -180,7 +180,7 @@ class OfficeChat
     {
         return [
             'id' => $m->id, 'role' => $m->role, 'content' => $m->content, 'parts' => OfficeChatAttachments::view($m->parts), 'mentions' => is_array($m->mentions) ? $m->mentions : [],
-            'skill' => $m->skill, 'proposals' => is_array($m->proposals) ? $m->proposals : [], 'status' => $m->status, 'error' => $m->error, 'provider' => $m->provider,
+            'skill' => $m->skill, 'proposals' => is_array($m->proposals) ? $m->proposals : [], 'status' => $m->status, 'error' => $m->error,
             'createdAt' => $m->createdAt?->toIso8601String(),
         ];
     }
@@ -466,7 +466,7 @@ class OfficeChat
 
     /**
      * Envia a mensagem (ou refaz a última resposta) e devolve a resposta em eventos. O que pode falhar antes de responder
-     * (conversa de outra pessoa, Amicus indisponível, sem permissão, teto do mês) vira o erro de sempre, sem stream.
+     * (conversa de outra pessoa, Captain indisponível, sem permissão, teto do mês) vira o erro de sempre, sem stream.
      *
      * @param  array{chatId?: string|null, content?: string, mentions?: list<array{type: string, id: string}>, skill?: string|null, regenerate?: bool}  $in
      */
@@ -611,11 +611,9 @@ class OfficeChat
         $status = 'OK';
         $error = null;
         $code = null;
-        $provider = null;
         $model = null;
         try {
             $r = $this->account->run('copilot', 'chat'.($skill !== null ? ':'.$skill : ''), $system, $messages, $this->copilot->tools(), $execute, 8000, $onEvent);
-            $provider = $r['provider'];
             $model = $r['model'];
             if ($r['stopped'] || $stopped) {
                 $status = 'STOPPED';
@@ -632,11 +630,11 @@ class OfficeChat
         } catch (Throwable $e) {
             report($e);
             $status = 'FAILED';
-            $error = 'O Amicus não conseguiu responder agora. Tente de novo.';
+            $error = 'O Captain não conseguiu responder agora. Tente de novo.';
         }
         $message = CaptainChatMessage::query()->create([
             'tenantId' => Ctx::tenantId(), 'chatId' => $chatId, 'role' => 'ASSISTANT', 'content' => trim($text), 'parts' => array_values(array_filter($parts, static fn ($p) => $p['type'] !== 'text' || trim($p['text']) !== '')),
-            'proposals' => $proposals, 'status' => $status, 'error' => $error !== null ? mb_substr($error, 0, 500) : null, 'provider' => $provider, 'model' => $model !== null ? mb_substr($model, 0, 80) : null,
+            'proposals' => $proposals, 'status' => $status, 'error' => $error !== null ? mb_substr($error, 0, 500) : null, 'model' => $model !== null ? mb_substr($model, 0, 80) : null,
         ]);
         $chat?->update(['lastMessageAt' => Carbon::now()]);
         if ($status === 'FAILED') {

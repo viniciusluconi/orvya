@@ -7,7 +7,7 @@ import { as, deleteTenant, pageTab, pickSection, PW, U, uid } from './30-helpers
 test.describe.configure({ mode: 'serial' });
 
 // Desde 01/12/2026 a Equipe Superadmin é uma aba de Configurações; desde 03/12/2026 Atividades fica no menu lateral.
-const MENU = ['Painel', 'Contas e usuários', 'Aquisição', 'Amicus', 'Planos', 'Cobranças', 'Integrações', 'Repositório', 'Atividades', 'Configurações'];
+const MENU = ['Painel', 'Contas e usuários', 'Aquisição', 'Captain', 'Planos', 'Cobranças', 'Integrações', 'Repositório', 'Atividades', 'Configurações'];
 
 let sa: Awaited<ReturnType<typeof as>>;
 let T: { id: string; name: string };

@@ -20,13 +20,55 @@ export const routes: RouteObject[] = [
   { path: 'calculos', element: <Home /> },
   { path: 'calculos/atualizacao', element: <List /> },
   { path: 'calculos/novo', element: <Form key="new" /> },
-  { path: 'calculos/meus', element: <RgpsGate><Saved /></RgpsGate> },
+  {
+    path: 'calculos/meus',
+    element: (
+      <RgpsGate>
+        <Saved />
+      </RgpsGate>
+    ),
+  },
   { path: 'calculos/rgps', element: <Navigate to="/app/calculos" replace /> },
-  { path: 'calculos/rgps/beneficios', element: <RgpsGate><Benefits key="new" /></RgpsGate> },
-  { path: 'calculos/rgps/beneficios/:id', element: <RgpsGate><Benefits /></RgpsGate> },
-  { path: 'calculos/rgps/atrasados', element: <RgpsGate><Arrears key="new" /></RgpsGate> },
-  { path: 'calculos/rgps/atrasados/:id', element: <RgpsGate><Arrears /></RgpsGate> },
-  { path: 'calculos/rgps/utilidades', element: <RgpsGate><Utilities /></RgpsGate> },
+  {
+    path: 'calculos/rgps/beneficios',
+    element: (
+      <RgpsGate>
+        <Benefits key="new" />
+      </RgpsGate>
+    ),
+  },
+  {
+    path: 'calculos/rgps/beneficios/:id',
+    element: (
+      <RgpsGate>
+        <Benefits />
+      </RgpsGate>
+    ),
+  },
+  {
+    path: 'calculos/rgps/atrasados',
+    element: (
+      <RgpsGate>
+        <Arrears key="new" />
+      </RgpsGate>
+    ),
+  },
+  {
+    path: 'calculos/rgps/atrasados/:id',
+    element: (
+      <RgpsGate>
+        <Arrears />
+      </RgpsGate>
+    ),
+  },
+  {
+    path: 'calculos/rgps/utilidades',
+    element: (
+      <RgpsGate>
+        <Utilities />
+      </RgpsGate>
+    ),
+  },
   { path: 'calculos/:id', element: <Form /> },
   { path: 'calculos/:id/memoria', element: <Memory /> },
 ];

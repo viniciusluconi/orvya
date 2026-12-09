@@ -79,7 +79,8 @@ export function useRgpsIntegration(enabled = true) {
   });
 }
 
-export type ReadingType = 'cnis' | 'carta' | 'rdctc' | 'pap' | 'prevjud' | 'calc-tempo' | 'calc-rmi' | 'calc-atrasados';
+export type ReadingType =
+  'cnis' | 'carta' | 'rdctc' | 'pap' | 'prevjud' | 'calc-tempo' | 'calc-rmi' | 'calc-atrasados';
 
 type ReadingState<T> =
   | { state: 'idle' }
@@ -98,24 +99,37 @@ export function useReading<T = unknown>(onDone?: (result: T, messages: string[])
   done.current = onDone;
   useEffect(() => () => clearTimeout(timer.current), []);
   const poll = (id: string, fileName: string, attempt = 0) => {
-    timer.current = setTimeout(async () => {
-      try {
-        const r = await api.get<{ state: 'running' | 'done' | 'failed'; result?: T; messages?: string[]; error?: string }>(`/rgps/readings/${id}`);
-        if (r.state === 'running') {
-          if (attempt > 150) setReading({ state: 'failed', fileName, error: 'A leitura demorou mais que o esperado. Envie o arquivo de novo.' });
-          else poll(id, fileName, attempt + 1);
-          return;
+    timer.current = setTimeout(
+      async () => {
+        try {
+          const r = await api.get<{
+            state: 'running' | 'done' | 'failed';
+            result?: T;
+            messages?: string[];
+            error?: string;
+          }>(`/rgps/readings/${id}`);
+          if (r.state === 'running') {
+            if (attempt > 150)
+              setReading({
+                state: 'failed',
+                fileName,
+                error: 'A leitura demorou mais que o esperado. Envie o arquivo de novo.',
+              });
+            else poll(id, fileName, attempt + 1);
+            return;
+          }
+          if (r.state === 'failed') {
+            setReading({ state: 'failed', fileName, error: r.error ?? 'A leitura não foi concluída.' });
+            return;
+          }
+          setReading({ state: 'done', fileName, result: r.result as T, messages: r.messages ?? [] });
+          done.current?.(r.result as T, r.messages ?? []);
+        } catch (e) {
+          setReading({ state: 'failed', fileName, error: errorMessage(e) });
         }
-        if (r.state === 'failed') {
-          setReading({ state: 'failed', fileName, error: r.error ?? 'A leitura não foi concluída.' });
-          return;
-        }
-        setReading({ state: 'done', fileName, result: r.result as T, messages: r.messages ?? [] });
-        done.current?.(r.result as T, r.messages ?? []);
-      } catch (e) {
-        setReading({ state: 'failed', fileName, error: errorMessage(e) });
-      }
-    }, attempt < 5 ? 1500 : 3000);
+      },
+      attempt < 5 ? 1500 : 3000,
+    );
   };
   const start = async (type: ReadingType, file: File) => {
     clearTimeout(timer.current);
@@ -135,7 +149,9 @@ export function useReading<T = unknown>(onDone?: (result: T, messages: string[])
 // ------------------------------------------------------------------ formatos
 
 export const brl = (value: string | number | null | undefined) =>
-  value === null || value === undefined || value === '' ? '—' : Number(value).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  value === null || value === undefined || value === ''
+    ? '—'
+    : Number(value).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 export const dateBR = (iso?: string | null) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '—');
 
@@ -143,7 +159,15 @@ export const ymBR = (ym?: string | null) => (ym ? ym.slice(0, 7).split('-').reve
 
 /** Número em pt-BR com casas fixas (fatores, percentuais). */
 export const num = (value: number | null | undefined, digits = 2) =>
-  value === null || value === undefined || !Number.isFinite(value) ? '—' : value.toLocaleString('pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  value === null || value === undefined || !Number.isFinite(value)
+    ? '—'
+    : value.toLocaleString('pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
 /** Data local de hoje (America/Sao_Paulo) em ISO. */
-export const todayIso = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+export const todayIso = () =>
+  new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Sao_Paulo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());

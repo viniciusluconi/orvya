@@ -1,7 +1,30 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Avatar, Badge, Button, Checkbox, Disclosure, EmptyState, Field, FormModal, RadioGroup, Select, Table, TextInput, useConfirm, useToast, type Column, type ToastId } from '@orvya/ui';
-import { PLATFORM_ACCESS_PRESETS, PLATFORM_AREAS, PLATFORM_AREA_LABEL, PLATFORM_ROLE_LABEL, type PlatformArea } from '@orvya/shared';
+import {
+  Avatar,
+  Badge,
+  Button,
+  Checkbox,
+  Disclosure,
+  EmptyState,
+  Field,
+  FormModal,
+  RadioGroup,
+  Select,
+  Table,
+  TextInput,
+  useConfirm,
+  useToast,
+  type Column,
+  type ToastId,
+} from '@orvya/ui';
+import {
+  PLATFORM_ACCESS_PRESETS,
+  PLATFORM_AREAS,
+  PLATFORM_AREA_LABEL,
+  PLATFORM_ROLE_LABEL,
+  type PlatformArea,
+} from '@orvya/shared';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { useMe, useRefreshMe } from '@/lib/auth';
@@ -21,7 +44,10 @@ interface AdminRow {
   grantedBy: { id: string; name: string } | null;
 }
 
-const lastAdminMsg = (e: unknown) => (e instanceof ApiError && e.code === 'LAST_SUPER_ADMIN' ? 'Não é possível remover o último Super Admin.' : errorMessage(e));
+const lastAdminMsg = (e: unknown) =>
+  e instanceof ApiError && e.code === 'LAST_SUPER_ADMIN'
+    ? 'Não é possível remover o último Super Admin.'
+    : errorMessage(e);
 
 /** Equipe Superadmin, aba de Configurações: quem entra no painel, com qual papel e em quais áreas. */
 export default function TeamPanel() {
@@ -32,7 +58,11 @@ export default function TeamPanel() {
   const qc = useQueryClient();
   const [add, setAdd] = useState(false);
   const [edit, setEdit] = useState<AdminRow | null>(null);
-  const q = useQuery({ queryKey: ['sa', 'admins'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<AdminRow[]>('/superadmin/admins', undefined, { signal }) });
+  const q = useQuery({
+    queryKey: ['sa', 'admins'],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<AdminRow[]>('/superadmin/admins', undefined, { signal }),
+  });
   const after = async (msg: string, toastId: ToastId, userId?: string) => {
     toast.success(msg, { id: toastId });
     qc.invalidateQueries({ queryKey: ['sa', 'admins'] });
@@ -50,7 +80,8 @@ export default function TeamPanel() {
   const rows = q.data ?? [];
   const columns: Column<AdminRow>[] = [
     {
-      key: 'member', header: 'Membro',
+      key: 'member',
+      header: 'Membro',
       render: (a) => (
         <span className="flex items-center gap-3 lg:min-w-60">
           <Avatar name={a.name} decorative />
@@ -67,24 +98,64 @@ export default function TeamPanel() {
       ),
     },
     {
-      key: 'access', header: 'Acesso',
+      key: 'access',
+      header: 'Acesso',
       render: (a) => {
         const full = a.isPrimary || PLATFORM_AREAS.every((area) => a.platformAreas.includes(area));
         return (
           <span className="block">
-            <span className="block text-sm">{PLATFORM_ROLE_LABEL[a.platformRole]}{full ? ' · acesso total' : ''}</span>
+            <span className="block text-sm">
+              {PLATFORM_ROLE_LABEL[a.platformRole]}
+              {full ? ' · acesso total' : ''}
+            </span>
             <span className="mt-1 flex flex-wrap gap-1">
               {PLATFORM_AREAS.map((area) => {
                 const on = a.isPrimary || a.platformAreas.includes(area);
-                return <Badge key={area} tone={on ? 'info' : 'neutral'} className={on ? undefined : 'line-through'}>{on ? PLATFORM_AREA_LABEL[area] : <><span className="sr-only">Sem acesso: </span>{PLATFORM_AREA_LABEL[area]}</>}</Badge>;
+                return (
+                  <Badge
+                    key={area}
+                    tone={on ? 'info' : 'neutral'}
+                    className={on ? undefined : 'line-through'}
+                  >
+                    {on ? (
+                      PLATFORM_AREA_LABEL[area]
+                    ) : (
+                      <>
+                        <span className="sr-only">Sem acesso: </span>
+                        {PLATFORM_AREA_LABEL[area]}
+                      </>
+                    )}
+                  </Badge>
+                );
               })}
             </span>
           </span>
         );
       },
     },
-    { key: 'last', header: 'Último acesso', render: (a) => <span className="whitespace-nowrap">{a.lastLoginAt ? dateTime(a.lastLoginAt) : 'Nunca'}</span> },
-    { key: 'granted', header: 'Concedido', hideBelow: 'lg', render: (a) => a.grantedAt ? <span className="whitespace-nowrap">{dateTime(a.grantedAt)}<span className="block text-xs text-muted-foreground">{a.grantedBy?.name ? `por ${a.grantedBy.name}` : ''}</span></span> : '—' },
+    {
+      key: 'last',
+      header: 'Último acesso',
+      render: (a) => (
+        <span className="whitespace-nowrap">{a.lastLoginAt ? dateTime(a.lastLoginAt) : 'Nunca'}</span>
+      ),
+    },
+    {
+      key: 'granted',
+      header: 'Concedido',
+      hideBelow: 'lg',
+      render: (a) =>
+        a.grantedAt ? (
+          <span className="whitespace-nowrap">
+            {dateTime(a.grantedAt)}
+            <span className="block text-xs text-muted-foreground">
+              {a.grantedBy?.name ? `por ${a.grantedBy.name}` : ''}
+            </span>
+          </span>
+        ) : (
+          '—'
+        ),
+    },
   ];
   return (
     <>
@@ -100,11 +171,38 @@ export default function TeamPanel() {
         loading={q.isLoading}
         error={q.isError && !q.data ? <ErrorCard error={q.error} onRetry={q.refetch} /> : undefined}
         actionsVisibility="always"
-        actions={(a) => perms.canManageAdmins && !a.isPrimary ? <Button size="sm" variant="outline" onClick={() => setEdit(a)}>Permissões</Button> : null}
+        actions={(a) =>
+          perms.canManageAdmins && !a.isPrimary ? (
+            <Button size="sm" variant="outline" onClick={() => setEdit(a)}>
+              Permissões
+            </Button>
+          ) : null
+        }
         empty={<EmptyState compact illustration="team" title="Nenhum membro além do administrador padrão" />}
       />
-      {add && <AddAdminModal onClose={() => setAdd(false)} onDone={(toastId) => { setAdd(false); after('Acesso de plataforma concedido.', toastId); }} />}
-      {edit && <EditRoleModal a={edit} self={edit.id === me.user.id} removing={del.isPending} onRemove={() => del.mutate(edit)} onClose={() => setEdit(null)} onDone={(toastId) => { const id = edit.id; setEdit(null); after('Acesso atualizado.', toastId, id); }} />}
+      {add && (
+        <AddAdminModal
+          onClose={() => setAdd(false)}
+          onDone={(toastId) => {
+            setAdd(false);
+            after('Acesso de plataforma concedido.', toastId);
+          }}
+        />
+      )}
+      {edit && (
+        <EditRoleModal
+          a={edit}
+          self={edit.id === me.user.id}
+          removing={del.isPending}
+          onRemove={() => del.mutate(edit)}
+          onClose={() => setEdit(null)}
+          onDone={(toastId) => {
+            const id = edit.id;
+            setEdit(null);
+            after('Acesso atualizado.', toastId, id);
+          }}
+        />
+      )}
     </>
   );
 }
@@ -115,31 +213,62 @@ function AddAdminModal({ onClose, onDone }: { onClose: () => void; onDone: (toas
   const [name, setName] = useState('');
   const [role, setRole] = useState<'SUPER_ADMIN' | 'SUPPORT'>('SUPPORT');
   const [platformAreas, setPlatformAreas] = useState<PlatformArea[]>(['CLIENTS']);
-  const [found, setFound] = useState<{ id: string; name: string; platformRole: string } | null | 'none'>(null);
+  const [found, setFound] = useState<{ id: string; name: string; platformRole: string } | null | 'none'>(
+    null,
+  );
   const currentEmail = useRef(email);
   currentEmail.current = email;
   const lookup = async () => {
     const requested = email.trim().toLowerCase();
     if (!requested) return;
     try {
-      const r = await api.get<{ user: { id: string; name: string; platformRole: string } | null }>('/superadmin/admins/lookup', { email: email.trim().toLowerCase() });
+      const r = await api.get<{ user: { id: string; name: string; platformRole: string } | null }>(
+        '/superadmin/admins/lookup',
+        { email: email.trim().toLowerCase() },
+      );
       if (currentEmail.current.trim().toLowerCase() === requested) setFound(r.user ?? 'none');
     } catch (e) {
       toast.error(errorMessage(e));
     }
   };
   const m = useMutation({
-    mutationFn: () => api.post('/superadmin/admins', { email: email.trim().toLowerCase(), name: found === 'none' ? name : null, role, platformAreas }),
+    mutationFn: () =>
+      api.post('/superadmin/admins', {
+        email: email.trim().toLowerCase(),
+        name: found === 'none' ? name : null,
+        role,
+        platformAreas,
+      }),
     onMutate: () => toast.loading('Concedendo acesso de plataforma…'),
     onSuccess: (_r, _v, id) => onDone(id),
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
   const needName = found === 'none';
   return (
-    <FormModal open size="narrow" onClose={onClose} title="Adicionar à equipe" confirmLabel="Adicionar acesso" loading={m.isPending} onConfirm={() => m.mutate()} disabled={!email || found === null || (needName && name.trim().length < 2) || platformAreas.length === 0}>
+    <FormModal
+      open
+      size="narrow"
+      onClose={onClose}
+      title="Adicionar à equipe"
+      confirmLabel="Adicionar acesso"
+      loading={m.isPending}
+      onConfirm={() => m.mutate()}
+      disabled={
+        !email || found === null || (needName && name.trim().length < 2) || platformAreas.length === 0
+      }
+    >
       <Field label="E-mail" required htmlFor="ad-email">
         <div className="row flex-nowrap">
-          <TextInput id="ad-email" type="email" value={email} onChange={(e) => { setEmail(e.target.value); setFound(null); }} onBlur={lookup} />
+          <TextInput
+            id="ad-email"
+            type="email"
+            value={email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setFound(null);
+            }}
+            onBlur={lookup}
+          />
           <Button variant="outline" onClick={lookup}>
             Verificar
           </Button>
@@ -152,26 +281,63 @@ function AddAdminModal({ onClose, onDone }: { onClose: () => void; onDone: (toas
         </p>
       )}
       {needName && (
-        <Field label="Nome" required htmlFor="ad-name" hint="Usuário novo: receberá convite para definir a senha (link válido por 7 dias).">
+        <Field
+          label="Nome"
+          required
+          htmlFor="ad-name"
+          hint="Usuário novo: receberá convite para definir a senha (link válido por 7 dias)."
+        >
           <TextInput id="ad-name" value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
       )}
-      <AccessPresets role={role} areas={platformAreas} onChange={(role, areas) => { setRole(role); setPlatformAreas(areas); }} />
+      <AccessPresets
+        role={role}
+        areas={platformAreas}
+        onChange={(role, areas) => {
+          setRole(role);
+          setPlatformAreas(areas);
+        }}
+      />
       <Disclosure keepMounted title="Personalizar capacidades">
-      <Field label="Tipo de acesso" required>
-        <RadioGroup value={role} onChange={setRole} options={[{ value: 'SUPER_ADMIN', label: 'Super Admin' }, { value: 'SUPPORT', label: 'Suporte (somente leitura)' }]} />
-      </Field>
-      <AreaFields value={platformAreas} onChange={setPlatformAreas} /></Disclosure>
+        <Field label="Tipo de acesso" required>
+          <RadioGroup
+            value={role}
+            onChange={setRole}
+            options={[
+              { value: 'SUPER_ADMIN', label: 'Super Admin' },
+              { value: 'SUPPORT', label: 'Suporte (somente leitura)' },
+            ]}
+          />
+        </Field>
+        <AreaFields value={platformAreas} onChange={setPlatformAreas} />
+      </Disclosure>
     </FormModal>
   );
 }
 
-function EditRoleModal({ a, self, removing, onRemove, onClose, onDone }: { a: AdminRow; self: boolean; removing: boolean; onRemove: () => void; onClose: () => void; onDone: (toastId: ToastId) => void }) {
+function EditRoleModal({
+  a,
+  self,
+  removing,
+  onRemove,
+  onClose,
+  onDone,
+}: {
+  a: AdminRow;
+  self: boolean;
+  removing: boolean;
+  onRemove: () => void;
+  onClose: () => void;
+  onDone: (toastId: ToastId) => void;
+}) {
   const confirm = useConfirm();
   const toast = useToast();
   const [role, setRole] = useState(a.platformRole);
   const [platformAreas, setPlatformAreas] = useState(a.platformAreas);
-  const unchanged = role === a.platformRole && platformAreas.length === a.platformAreas.length && platformAreas.every((area) => a.platformAreas.includes(area));
+  const unchanged =
+    role === a.platformRole &&
+    platformAreas.length === a.platformAreas.length &&
+    platformAreas.every((area) => a.platformAreas.includes(area));
   const m = useMutation({
     mutationFn: () => api.patch(`/superadmin/admins/${a.id}`, { role, platformAreas }),
     onMutate: () => toast.loading('Salvando acesso…'),
@@ -189,34 +355,138 @@ function EditRoleModal({ a, self, removing, onRemove, onClose, onDone }: { a: Ad
       disabled={unchanged || platformAreas.length === 0}
       onConfirm={async () => {
         const losesFull = self && !PLATFORM_AREAS.every((area) => platformAreas.includes(area));
-        if (self && (role !== 'SUPER_ADMIN' || losesFull) && !(await confirm({ title: 'Reduzir o seu próprio acesso?', message: 'Você deixará de gerenciar a equipe e algumas áreas do painel. Só outra pessoa com acesso total poderá devolver o acesso.', confirmLabel: 'Reduzir meu acesso', danger: true }))) return;
+        if (
+          self &&
+          (role !== 'SUPER_ADMIN' || losesFull) &&
+          !(await confirm({
+            title: 'Reduzir o seu próprio acesso?',
+            message:
+              'Você deixará de gerenciar a equipe e algumas áreas do painel. Só outra pessoa com acesso total poderá devolver o acesso.',
+            confirmLabel: 'Reduzir meu acesso',
+            danger: true,
+          }))
+        )
+          return;
         m.mutate();
       }}
     >
-      <AccessPresets role={role} areas={platformAreas} onChange={(role, areas) => { setRole(role); setPlatformAreas(areas); }} />
+      <AccessPresets
+        role={role}
+        areas={platformAreas}
+        onChange={(role, areas) => {
+          setRole(role);
+          setPlatformAreas(areas);
+        }}
+      />
       <Disclosure keepMounted title="Personalizar capacidades">
-      <RadioGroup vertical value={role} onChange={setRole} options={[{ value: 'SUPER_ADMIN', label: 'Super Admin' }, { value: 'SUPPORT', label: 'Suporte (somente leitura)' }]} />
-      <AreaFields value={platformAreas} onChange={setPlatformAreas} /></Disclosure>
-    <section aria-label="Zona de perigo" className="mt-6 rounded-md border border-destructive/30 bg-destructive/5 p-4">
+        <RadioGroup
+          vertical
+          value={role}
+          onChange={setRole}
+          options={[
+            { value: 'SUPER_ADMIN', label: 'Super Admin' },
+            { value: 'SUPPORT', label: 'Suporte (somente leitura)' },
+          ]}
+        />
+        <AreaFields value={platformAreas} onChange={setPlatformAreas} />
+      </Disclosure>
+      <section
+        aria-label="Zona de perigo"
+        className="mt-6 rounded-md border border-destructive/30 bg-destructive/5 p-4"
+      >
         <h3 className="m-0 text-sm text-destructive">Revogar acesso ao painel</h3>
-        <p className="mt-1 mb-3 text-sm text-muted-foreground">{self ? 'Você não pode remover o próprio acesso; peça a outra pessoa com acesso total.' : `${a.name} continua com acesso aos escritórios dos quais participa. As sessões abertas no painel são encerradas.`}</p>
-        <Button size="sm" variant="destructive" disabled={self || removing} loading={removing} onClick={async () => { if (await confirm({ title: `Revogar o acesso de ${a.name}?`, message: 'A pessoa deixa de entrar no painel imediatamente.', confirmLabel: 'Revogar acesso', danger: true })) onRemove(); }}>Revogar acesso</Button>
+        <p className="mt-1 mb-3 text-sm text-muted-foreground">
+          {self
+            ? 'Você não pode remover o próprio acesso; peça a outra pessoa com acesso total.'
+            : `${a.name} continua com acesso aos escritórios dos quais participa. As sessões abertas no painel são encerradas.`}
+        </p>
+        <Button
+          size="sm"
+          variant="destructive"
+          disabled={self || removing}
+          loading={removing}
+          onClick={async () => {
+            if (
+              await confirm({
+                title: `Revogar o acesso de ${a.name}?`,
+                message: 'A pessoa deixa de entrar no painel imediatamente.',
+                confirmLabel: 'Revogar acesso',
+                danger: true,
+              })
+            )
+              onRemove();
+          }}
+        >
+          Revogar acesso
+        </Button>
       </section>
     </FormModal>
   );
 }
 
-function AreaFields({ value, onChange }: { value: PlatformArea[]; onChange: (areas: PlatformArea[]) => void }) {
+function AreaFields({
+  value,
+  onChange,
+}: {
+  value: PlatformArea[];
+  onChange: (areas: PlatformArea[]) => void;
+}) {
   return (
     <fieldset className="stack-sm m-0 border-0 p-0">
       <legend>Áreas de acesso</legend>
       <p className="muted m-0">Selecione ao menos uma; as quatro dão acesso total ao painel.</p>
-      {PLATFORM_AREAS.map((area) => <Checkbox key={area} label={PLATFORM_AREA_LABEL[area]} checked={value.includes(area)} onCheckedChange={(checked) => onChange(PLATFORM_AREAS.filter((item) => item === area ? (checked === true) : value.includes(item)))} />)}
+      {PLATFORM_AREAS.map((area) => (
+        <Checkbox
+          key={area}
+          label={PLATFORM_AREA_LABEL[area]}
+          checked={value.includes(area)}
+          onCheckedChange={(checked) =>
+            onChange(
+              PLATFORM_AREAS.filter((item) => (item === area ? checked === true : value.includes(item))),
+            )
+          }
+        />
+      ))}
     </fieldset>
   );
 }
 
-function AccessPresets({ role, areas, onChange }: { role: string; areas: PlatformArea[]; onChange: (role: 'SUPER_ADMIN' | 'SUPPORT', areas: PlatformArea[]) => void }) {
-  const selected = Object.entries(PLATFORM_ACCESS_PRESETS).find(([, p]) => p.role === role && p.areas.length === areas.length && p.areas.every(area => areas.includes(area)))?.[0] ?? '';
-  return <Field label="Perfil de acesso" hint={selected ? PLATFORM_ACCESS_PRESETS[selected as keyof typeof PLATFORM_ACCESS_PRESETS].description : 'Acesso personalizado; revise as capacidades em detalhes.'}><Select aria-label="Perfil de acesso" value={selected} placeholder="Personalizado" options={Object.entries(PLATFORM_ACCESS_PRESETS).map(([value, preset]) => ({ value, label: preset.label }))} onChange={e => { const p = PLATFORM_ACCESS_PRESETS[e.target.value as keyof typeof PLATFORM_ACCESS_PRESETS]; if (p) onChange(p.role, [...p.areas]); }} /></Field>;
+function AccessPresets({
+  role,
+  areas,
+  onChange,
+}: {
+  role: string;
+  areas: PlatformArea[];
+  onChange: (role: 'SUPER_ADMIN' | 'SUPPORT', areas: PlatformArea[]) => void;
+}) {
+  const selected =
+    Object.entries(PLATFORM_ACCESS_PRESETS).find(
+      ([, p]) =>
+        p.role === role && p.areas.length === areas.length && p.areas.every((area) => areas.includes(area)),
+    )?.[0] ?? '';
+  return (
+    <Field
+      label="Perfil de acesso"
+      hint={
+        selected
+          ? PLATFORM_ACCESS_PRESETS[selected as keyof typeof PLATFORM_ACCESS_PRESETS].description
+          : 'Acesso personalizado; revise as capacidades em detalhes.'
+      }
+    >
+      <Select
+        aria-label="Perfil de acesso"
+        value={selected}
+        placeholder="Personalizado"
+        options={Object.entries(PLATFORM_ACCESS_PRESETS).map(([value, preset]) => ({
+          value,
+          label: preset.label,
+        }))}
+        onChange={(e) => {
+          const p = PLATFORM_ACCESS_PRESETS[e.target.value as keyof typeof PLATFORM_ACCESS_PRESETS];
+          if (p) onChange(p.role, [...p.areas]);
+        }}
+      />
+    </Field>
+  );
 }

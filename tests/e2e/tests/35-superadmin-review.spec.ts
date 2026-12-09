@@ -7,7 +7,7 @@ const run = uid();
 let tenantId: string, subscriptionId: string, planId: string, planCode: string, commercialId: string;
 
 // Desde 01/12/2026 a Equipe Superadmin é uma aba de Configurações e Atividades é um ícone no cabeçalho (`headerOnly`).
-const MENU = ['Painel', 'Contas e usuários', 'Aquisição', 'Amicus', 'Planos', 'Cobranças', 'Integrações', 'Repositório', 'Configurações'];
+const MENU = ['Painel', 'Contas e usuários', 'Aquisição', 'Captain', 'Planos', 'Cobranças', 'Integrações', 'Repositório', 'Configurações'];
 
 test.beforeAll(async ({ browser }) => {
   const session = await as(browser, U.sa, PW, { fresh: true });

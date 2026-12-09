@@ -2,19 +2,43 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { Link, MemoryRouter } from 'react-router-dom';
 import { useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@orvya/ui/shadcn/dropdown-menu';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@orvya/ui/shadcn/dropdown-menu';
 import { ShellMenuTrigger, ShellProvider, ShellSidebar } from './ShellSidebar';
 import { ShellProfileButton, ShellVersion } from './ShellUser';
 
-afterEach(() => { cleanup(); vi.restoreAllMocks(); localStorage.clear(); });
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  localStorage.clear();
+});
 it('contém teclado e rolagem na gaveta de tablet e devolve o foco ao fechar', () => {
   vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(900);
-  vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({ matches: false, media: query, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => true }));
-  render(<MemoryRouter><ShellProvider headerHeight="56px">
-    <ShellMenuTrigger controls="test-navigation" />
-    <ShellSidebar id="test-navigation" label="Menu de teste"><a href="#last">Último destino</a></ShellSidebar>
-    <button>Conteúdo atrás do menu</button>
-  </ShellProvider></MemoryRouter>);
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+    dispatchEvent: () => true,
+  }));
+  render(
+    <MemoryRouter>
+      <ShellProvider headerHeight="56px">
+        <ShellMenuTrigger controls="test-navigation" />
+        <ShellSidebar id="test-navigation" label="Menu de teste">
+          <a href="#last">Último destino</a>
+        </ShellSidebar>
+        <button>Conteúdo atrás do menu</button>
+      </ShellProvider>
+    </MemoryRouter>,
+  );
   const trigger = screen.getByRole('button', { name: 'Abrir menu' });
   act(() => trigger.focus());
   fireEvent.click(trigger);
@@ -32,11 +56,26 @@ it('contém teclado e rolagem na gaveta de tablet e devolve o foco ao fechar', (
 
 it('recolhe e expande no desktop e mantém o modo escolhido ao navegar', () => {
   vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
-  vi.spyOn(window, 'matchMedia').mockImplementation(query => ({ matches: query === '(min-width: 1024px)', media: query, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => true }));
-  render(<MemoryRouter><ShellProvider headerHeight="56px">
-    <ShellMenuTrigger controls="test-navigation" />
-    <ShellSidebar id="test-navigation" label="Menu de teste"><Link to="/destino">Destino</Link></ShellSidebar>
-  </ShellProvider></MemoryRouter>);
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+    matches: query === '(min-width: 1024px)',
+    media: query,
+    onchange: null,
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+    dispatchEvent: () => true,
+  }));
+  render(
+    <MemoryRouter>
+      <ShellProvider headerHeight="56px">
+        <ShellMenuTrigger controls="test-navigation" />
+        <ShellSidebar id="test-navigation" label="Menu de teste">
+          <Link to="/destino">Destino</Link>
+        </ShellSidebar>
+      </ShellProvider>
+    </MemoryRouter>,
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Recolher menu' }));
   expect(screen.getByRole('button', { name: 'Expandir menu' }).getAttribute('aria-expanded')).toBe('false');
   expect(document.querySelector('[data-slot="sidebar"]')?.getAttribute('data-collapsible')).toBe('icon');
@@ -48,15 +87,32 @@ it('recolhe e expande no desktop e mantém o modo escolhido ao navegar', () => {
 });
 
 it('compacta a sidebar temporariamente e restaura a preferência anterior ao sair', () => {
-  vi.spyOn(window, 'matchMedia').mockImplementation(query => ({ matches: query === '(min-width: 1024px)', media: query, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => true }));
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+    matches: query === '(min-width: 1024px)',
+    media: query,
+    onchange: null,
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+    dispatchEvent: () => true,
+  }));
   function Layout() {
     const [compact, setCompact] = useState(false);
-    return <ShellProvider headerHeight="56px" compact={compact}>
-      <ShellSidebar id="test-navigation" label="Menu de teste"><Link to="/destino">Destino</Link></ShellSidebar>
-      <button onClick={() => setCompact(value => !value)}>Alternar CLI</button>
-    </ShellProvider>;
+    return (
+      <ShellProvider headerHeight="56px" compact={compact}>
+        <ShellSidebar id="test-navigation" label="Menu de teste">
+          <Link to="/destino">Destino</Link>
+        </ShellSidebar>
+        <button onClick={() => setCompact((value) => !value)}>Alternar CLI</button>
+      </ShellProvider>
+    );
   }
-  render(<MemoryRouter><Layout /></MemoryRouter>);
+  render(
+    <MemoryRouter>
+      <Layout />
+    </MemoryRouter>,
+  );
   expect(screen.getByRole('button', { name: 'Recolher menu' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Alternar CLI' }));
   expect(document.querySelector('[data-slot="sidebar"]')?.getAttribute('data-collapsible')).toBe('icon');
@@ -67,8 +123,12 @@ it('compacta a sidebar temporariamente e restaura a preferência anterior ao sai
 it('o botão da pessoa é o mesmo nos shells: nome acessível do conteúdo, ícone user-circle da v4 e menu', () => {
   const view = (showName?: boolean) => (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild><ShellProfileButton name="Maria da Silva" label="Mari" showName={showName} /></DropdownMenuTrigger>
-      <DropdownMenuContent><DropdownMenuItem>Meu perfil</DropdownMenuItem></DropdownMenuContent>
+      <DropdownMenuTrigger asChild>
+        <ShellProfileButton name="Maria da Silva" label="Mari" showName={showName} />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent>
+        <DropdownMenuItem>Meu perfil</DropdownMenuItem>
+      </DropdownMenuContent>
     </DropdownMenu>
   );
   const { rerender } = render(view());
@@ -86,7 +146,12 @@ it('o botão da pessoa é o mesmo nos shells: nome acessível do conteúdo, íco
   expect(label.classList.contains('sr-only')).toBe(false);
   expect(label.classList.contains('max-md:sr-only')).toBe(true);
   // Com o nome visível (computador), sem o ícone de pessoa; ele só aparece no celular, onde o nome fica oculto.
-  expect(screen.getByRole('button', { name: 'Mari' }).querySelector('[data-symbol="circle-user"]')?.classList.contains('md:hidden')).toBe(true);
+  expect(
+    screen
+      .getByRole('button', { name: 'Mari' })
+      .querySelector('[data-symbol="circle-user"]')
+      ?.classList.contains('md:hidden'),
+  ).toBe(true);
   expect(label.className).toContain('group-hover/button:text-primary-text');
   expect(screen.getByRole('button', { name: 'Mari' }).className).toContain('hover:bg-transparent!');
   fireEvent.keyDown(screen.getByRole('button', { name: 'Mari' }), { key: 'Enter' });
@@ -94,7 +159,9 @@ it('o botão da pessoa é o mesmo nos shells: nome acessível do conteúdo, íco
 });
 
 it('a versão em uso tem o mesmo texto no escritório e no Super Admin e some sem versão', () => {
-  const { container, rerender } = render(<ShellVersion version="2026.11.3" className="text-sa-sidebar-muted" />);
+  const { container, rerender } = render(
+    <ShellVersion version="2026.11.3" className="text-sa-sidebar-muted" />,
+  );
   const version = screen.getByText('Versão 2026.11.3');
   expect(version.className).toContain('text-xs');
   expect(version.className).toContain('text-sa-sidebar-muted');
@@ -103,11 +170,26 @@ it('a versão em uso tem o mesmo texto no escritório e no Super Admin e some se
 });
 
 it('no desktop, recolhe e expande pelo topo do próprio menu e lembra o menu recuado ao recarregar', () => {
-  vi.spyOn(window, 'matchMedia').mockImplementation(query => ({ matches: query === '(min-width: 1024px)', media: query, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => true }));
-  const shell = () => <MemoryRouter><ShellProvider headerHeight="56px">
-    <ShellMenuTrigger controls="test-navigation" />
-    <ShellSidebar id="test-navigation" label="Menu de teste"><Link to="/destino">Destino</Link></ShellSidebar>
-  </ShellProvider></MemoryRouter>;
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+    matches: query === '(min-width: 1024px)',
+    media: query,
+    onchange: null,
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+    dispatchEvent: () => true,
+  }));
+  const shell = () => (
+    <MemoryRouter>
+      <ShellProvider headerHeight="56px">
+        <ShellMenuTrigger controls="test-navigation" />
+        <ShellSidebar id="test-navigation" label="Menu de teste">
+          <Link to="/destino">Destino</Link>
+        </ShellSidebar>
+      </ShellProvider>
+    </MemoryRouter>
+  );
   const { unmount } = render(shell());
   // O botão do cabeçalho é só da gaveta (tablet e celular): no desktop há um único controle, no topo do menu.
   expect(screen.queryByRole('button', { name: 'Abrir menu' })).toBeNull();

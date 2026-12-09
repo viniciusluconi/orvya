@@ -2,9 +2,23 @@ import { expect, it } from 'vitest';
 import { customFilterCount, filtersEqual, presetRange } from './filterUtils';
 
 it('considera seleções removidas e reordenação como o mesmo filtro', () => {
-  expect(filtersEqual({ status: 'OPEN', types: [], q: undefined, includeOverdue: false }, { status: 'OPEN' })).toBe(true);
-  expect(filtersEqual({ types: ['TASK', 'EVENT'], lastMovement: { kind: 'CREATED', from: '2026-11-01' } }, { lastMovement: { from: '2026-11-01', kind: 'CREATED' }, types: ['EVENT', 'TASK'] })).toBe(true);
-  expect(customFilterCount('activities', { status: 'OPEN', sort: 'dueDate:asc', types: [], includeOverdue: false })).toBe(0);
+  expect(
+    filtersEqual({ status: 'OPEN', types: [], q: undefined, includeOverdue: false }, { status: 'OPEN' }),
+  ).toBe(true);
+  expect(
+    filtersEqual(
+      { types: ['TASK', 'EVENT'], lastMovement: { kind: 'CREATED', from: '2026-11-01' } },
+      { lastMovement: { from: '2026-11-01', kind: 'CREATED' }, types: ['EVENT', 'TASK'] },
+    ),
+  ).toBe(true);
+  expect(
+    customFilterCount('activities', {
+      status: 'OPEN',
+      sort: 'dueDate:asc',
+      types: [],
+      includeOverdue: false,
+    }),
+  ).toBe(0);
   expect(customFilterCount('matters', { important: false }, ['important'])).toBe(1);
 });
 

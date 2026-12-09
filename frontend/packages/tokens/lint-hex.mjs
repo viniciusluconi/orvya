@@ -9,7 +9,10 @@ import { isLayoutToken } from './resolve.mjs';
 function tailwindThemeTokens(roots) {
   for (const root of roots) {
     try {
-      const theme = readFileSync(createRequire(join(resolve(root), 'index.js')).resolve('tailwindcss/theme.css'), 'utf8');
+      const theme = readFileSync(
+        createRequire(join(resolve(root), 'index.js')).resolve('tailwindcss/theme.css'),
+        'utf8',
+      );
       return [...theme.matchAll(/--([\w-]+)\s*:/g)].map((match) => match[1]);
     } catch {
       // Tailwind ausente a partir desta pasta; tenta a próxima.
@@ -29,12 +32,22 @@ const visit = (path) => {
 process.argv.slice(2).forEach(visit);
 const tokens = JSON.parse(readFileSync(new URL('./tokens.json', import.meta.url), 'utf8'));
 // O frontend importa @orvya/tokens/layout.css e identity.css; os demais grupos não existem no navegador.
-const problems = inspectTokenUsage(files, tokens, tailwindThemeTokens(process.argv.slice(2)), { exported: name => isLayoutToken(name) || name.startsWith('identity-') });
+const problems = inspectTokenUsage(files, tokens, tailwindThemeTokens(process.argv.slice(2)), {
+  exported: (name) => isLayoutToken(name) || name.startsWith('identity-'),
+});
 // A identidade usada pelo app precisa ser a saída atual do mesmo gerador.
-const identityCss = `/* Identidade gerada de packages/tokens/tokens.json. */\n:root {\n${Object.entries(tokens.identity).map(([name, value]) => `  --identity-${name}: ${value};`).join('\n')}\n}\n`;
+const identityCss = `/* Identidade gerada de packages/tokens/tokens.json. */\n:root {\n${Object.entries(
+  tokens.identity,
+)
+  .map(([name, value]) => `  --identity-${name}: ${value};`)
+  .join('\n')}\n}\n`;
 for (const target of ['./dist/identity.css']) {
-  try { if (readFileSync(new URL(target, import.meta.url), 'utf8') !== identityCss) problems.push(`${target}: identidade desatualizada; gere packages/tokens/build.mjs`); }
-  catch { problems.push(`${target}: identidade ausente; gere packages/tokens/build.mjs`); }
+  try {
+    if (readFileSync(new URL(target, import.meta.url), 'utf8') !== identityCss)
+      problems.push(`${target}: identidade desatualizada; gere packages/tokens/build.mjs`);
+  } catch {
+    problems.push(`${target}: identidade ausente; gere packages/tokens/build.mjs`);
+  }
 }
 if (problems.length) {
   console.error(`Use tokens de packages/tokens:\n${problems.join('\n')}`);

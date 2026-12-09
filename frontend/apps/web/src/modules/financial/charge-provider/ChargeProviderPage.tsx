@@ -6,9 +6,33 @@ import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { z } from 'zod';
 import {
-  Icon, Banner, Button, Card, CopyButton, DescriptionList, Field, FormRow, Modal, MoneyInput, PageHeader, PercentInput, RadioGroup, Select, Skeleton, Switch, Textarea, TextInput, useConfirm, useToast,
+  Icon,
+  Banner,
+  Button,
+  Card,
+  CopyButton,
+  DescriptionList,
+  Field,
+  FormRow,
+  Modal,
+  MoneyInput,
+  PageHeader,
+  PercentInput,
+  RadioGroup,
+  Select,
+  Skeleton,
+  Switch,
+  Textarea,
+  TextInput,
+  useConfirm,
+  useToast,
 } from '@orvya/ui';
-import { CHARGE_PROVIDER_LABEL, chargeAccountSettingsSchema, chargeEnvironmentLabel, formatBRL } from '@orvya/shared';
+import {
+  CHARGE_PROVIDER_LABEL,
+  chargeAccountSettingsSchema,
+  chargeEnvironmentLabel,
+  formatBRL,
+} from '@orvya/shared';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { dateTime } from '@/lib/format';
@@ -47,7 +71,11 @@ interface TestResult {
 }
 type SettingsForm = z.input<typeof chargeAccountSettingsSchema>;
 
-const STATUS_LABEL: Record<string, string> = { ACTIVE: 'Webhook ativo', WEBHOOK_PENDING: 'Webhook pendente de cadastro manual', ERROR: 'Erro na integração' };
+const STATUS_LABEL: Record<string, string> = {
+  ACTIVE: 'Webhook ativo',
+  WEBHOOK_PENDING: 'Webhook pendente de cadastro manual',
+  ERROR: 'Erro na integração',
+};
 const EFI_STATUS_LABEL: Record<string, string> = { ACTIVE: 'Ativa', ERROR: 'Erro na integração' };
 const noSpaces = (v: string) => (/\s/.test(v) ? 'Não pode conter espaços.' : null);
 
@@ -60,7 +88,13 @@ export default function ChargeProviderPage() {
  * Credenciamento de uma conta financeira. `embedded` tira o cabeçalho da página: em Configurações › Integrações o
  * painel já mostra o título e a escolha da conta.
  */
-export function ChargeProviderSettings({ accountId: id, embedded = false }: { accountId: string; embedded?: boolean }) {
+export function ChargeProviderSettings({
+  accountId: id,
+  embedded = false,
+}: {
+  accountId: string;
+  embedded?: boolean;
+}) {
   const toast = useToast();
   const confirm = useConfirm();
   const qc = useQueryClient();
@@ -68,7 +102,10 @@ export function ChargeProviderSettings({ accountId: id, embedded = false }: { ac
   const canEdit = perms.can('financial.access') && perms.can('admin.access') && !perms.readOnly;
   const base = `/financial/accounts/${id}/charge-provider`;
   const key = ['financial', 'accounts', id, 'asaas'];
-  const q = useQuery({ queryKey: key, queryFn: ({ signal }: { signal: AbortSignal }) => api.get<ProviderView>(base, undefined, { signal }) });
+  const q = useQuery({
+    queryKey: key,
+    queryFn: ({ signal }: { signal: AbortSignal }) => api.get<ProviderView>(base, undefined, { signal }),
+  });
 
   const [provider, setProvider] = useState<Provider>('ASAAS');
   const [env, setEnv] = useState<Env>('SANDBOX');
@@ -81,7 +118,15 @@ export function ChargeProviderSettings({ accountId: id, embedded = false }: { ac
 
   const form = useForm<SettingsForm>({
     resolver: zodResolver(chargeAccountSettingsSchema),
-    defaultValues: { finePct: 2, interestPct: 1, discount: null, instructions: '', notifyPayer: false, registerFees: true, daysToWriteOff: null },
+    defaultValues: {
+      finePct: 2,
+      interestPct: 1,
+      discount: null,
+      instructions: '',
+      notifyPayer: false,
+      registerFees: true,
+      daysToWriteOff: null,
+    },
   });
   const data = q.data;
   useEffect(() => {
@@ -90,7 +135,16 @@ export function ChargeProviderSettings({ accountId: id, embedded = false }: { ac
     if (data.provider) setProvider(data.provider);
     if (data.environment) setEnv(data.environment);
     else if (data.simulatedAvailable) setEnv('SIMULATED');
-    if (data.settings) form.reset({ finePct: 2, interestPct: 1, notifyPayer: false, registerFees: true, daysToWriteOff: null, ...data.settings, instructions: data.settings.instructions ?? '' });
+    if (data.settings)
+      form.reset({
+        finePct: 2,
+        interestPct: 1,
+        notifyPayer: false,
+        registerFees: true,
+        daysToWriteOff: null,
+        ...data.settings,
+        instructions: data.settings.instructions ?? '',
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
 
@@ -99,13 +153,17 @@ export function ChargeProviderSettings({ accountId: id, embedded = false }: { ac
   const keyValid = (() => {
     if (env === 'SIMULATED' || efi || !apiKey) return null;
     if (/\s/.test(apiKey)) return 'A chave não pode conter espaços.';
-    if (env === 'SANDBOX' && apiKey.startsWith('$aact_prod_')) return 'Chave de produção usada no ambiente Sandbox.';
-    if (env === 'PRODUCTION' && apiKey.startsWith('$aact_hmlg_')) return 'Chave de Sandbox usada no ambiente de Produção.';
+    if (env === 'SANDBOX' && apiKey.startsWith('$aact_prod_'))
+      return 'Chave de produção usada no ambiente Sandbox.';
+    if (env === 'PRODUCTION' && apiKey.startsWith('$aact_hmlg_'))
+      return 'Chave de Sandbox usada no ambiente de Produção.';
     return null;
   })();
   const idValid = efi && clientId ? noSpaces(clientId) : null;
   const secretValid = efi && clientSecret ? noSpaces(clientSecret) : null;
-  const credentialsFilled = env === 'SIMULATED' || (efi ? !!clientId && !!clientSecret && !idValid && !secretValid : !!apiKey && !keyValid);
+  const credentialsFilled =
+    env === 'SIMULATED' ||
+    (efi ? !!clientId && !!clientSecret && !idValid && !secretValid : !!apiKey && !keyValid);
   const credentials = () =>
     env === 'SIMULATED'
       ? { provider, environment: env }
@@ -136,7 +194,10 @@ export function ChargeProviderSettings({ accountId: id, embedded = false }: { ac
 
   const connect = useMutation({
     mutationFn: (settings: unknown) =>
-      api.post<ProviderView & { webhook?: { status: string; manualSetup?: { url: string; token: string } } }>(`${base}/connect`, { ...credentials(), settings }),
+      api.post<ProviderView & { webhook?: { status: string; manualSetup?: { url: string; token: string } } }>(
+        `${base}/connect`,
+        { ...credentials(), settings },
+      ),
     onMutate: () => toast.loading('Salvando credenciamento…'),
     onSuccess: (r, _v, toastId) => {
       editor.hydrate();
@@ -144,7 +205,8 @@ export function ChargeProviderSettings({ accountId: id, embedded = false }: { ac
       clearSecrets();
       setReplacing(false);
       if (r.webhook?.manualSetup) setManual(r.webhook.manualSetup);
-      if (r.provider === 'EFI') toast.success('Credencial salva. As cobranças da Efí já podem ser emitidas.', { id: toastId });
+      if (r.provider === 'EFI')
+        toast.success('Credencial salva. As cobranças da Efí já podem ser emitidas.', { id: toastId });
       else if (r.status === 'ACTIVE') toast.success('Credencial salva e webhook ativo.', { id: toastId });
       else toast.warning('Credencial salva. O webhook ainda precisa ser ativado.', { id: toastId });
     },
@@ -163,7 +225,10 @@ export function ChargeProviderSettings({ accountId: id, embedded = false }: { ac
     onError: (e, _v, toastId) => applyApiErrors(e, form.setError, toast, toastId),
   });
 
-  const editor = useEditorGuard({ provider, env, apiKey, clientId, clientSecret, settings: form.watch() }, connect.isPending || saveSettings.isPending);
+  const editor = useEditorGuard(
+    { provider, env, apiKey, clientId, clientSecret, settings: form.watch() },
+    connect.isPending || saveSettings.isPending,
+  );
 
   const verify = useMutation({
     mutationFn: () => api.post<{ status: string }>(`${base}/webhook/verify`),
@@ -186,7 +251,6 @@ export function ChargeProviderSettings({ accountId: id, embedded = false }: { ac
     onError: (e, _v, toastId) => toast.error(errorMessage(e), { id: toastId }),
   });
 
-
   if (q.isLoading)
     return (
       <>
@@ -200,7 +264,11 @@ export function ChargeProviderSettings({ accountId: id, embedded = false }: { ac
     return (
       <>
         {!embedded && <PageHeader title="Credenciamento de cobranças" />}
-        <ErrorCard title="Não foi possível carregar a conta." error={q.error} onRetry={() => void q.refetch()} />
+        <ErrorCard
+          title="Não foi possível carregar a conta."
+          error={q.error}
+          onRetry={() => void q.refetch()}
+        />
       </>
     );
 
@@ -216,20 +284,50 @@ export function ChargeProviderSettings({ accountId: id, embedded = false }: { ac
     <>
       <FormRow cols={3}>
         <Field label="Multa por atraso (%)" error={form.formState.errors.finePct?.message} htmlFor="as-fine">
-          <TextInput id="as-fine" type="number" step="0.01" min={0} max={10} disabled={!canEdit} {...form.register('finePct')} />
+          <TextInput
+            id="as-fine"
+            type="number"
+            step="0.01"
+            min={0}
+            max={10}
+            disabled={!canEdit}
+            {...form.register('finePct')}
+          />
         </Field>
-        <Field label="Juros ao mês (%)" error={form.formState.errors.interestPct?.message} htmlFor="as-int" hint={efi ? 'A Efí aplica juros diários: o valor é convertido (1% ao mês ≈ 0,033% ao dia).' : undefined}>
-          <TextInput id="as-int" type="number" step="0.01" min={0} max={10} disabled={!canEdit} {...form.register('interestPct')} />
+        <Field
+          label="Juros ao mês (%)"
+          error={form.formState.errors.interestPct?.message}
+          htmlFor="as-int"
+          hint={
+            efi ? 'A Efí aplica juros diários: o valor é convertido (1% ao mês ≈ 0,033% ao dia).' : undefined
+          }
+        >
+          <TextInput
+            id="as-int"
+            type="number"
+            step="0.01"
+            min={0}
+            max={10}
+            disabled={!canEdit}
+            {...form.register('interestPct')}
+          />
         </Field>
         {efi && (
-          <Field label="Dias para pagar após o vencimento" error={form.formState.errors.daysToWriteOff?.message} htmlFor="as-wo" hint="De 0 a 120. Vazio usa o padrão da Efí.">
+          <Field
+            label="Dias para pagar após o vencimento"
+            error={form.formState.errors.daysToWriteOff?.message}
+            htmlFor="as-wo"
+            hint="De 0 a 120. Vazio usa o padrão da Efí."
+          >
             <TextInput
               id="as-wo"
               type="number"
               min={0}
               max={120}
               disabled={!canEdit}
-              {...form.register('daysToWriteOff', { setValueAs: (v) => (v === '' || v === null || v === undefined ? null : Number(v)) })}
+              {...form.register('daysToWriteOff', {
+                setValueAs: (v) => (v === '' || v === null || v === undefined ? null : Number(v)),
+              })}
             />
           </Field>
         )}
@@ -242,16 +340,28 @@ export function ChargeProviderSettings({ accountId: id, embedded = false }: { ac
             <Switch
               checked={!!field.value}
               disabled={!canEdit}
-              onChange={(v) => field.onChange(v ? { value: 5, type: 'PERCENTAGE', dueDateLimitDays: 0 } : null)}
+              onChange={(v) =>
+                field.onChange(v ? { value: 5, type: 'PERCENTAGE', dueDateLimitDays: 0 } : null)
+              }
               label="Desconto para pagamento antecipado"
             />
             {field.value && (
               <FormRow cols={3}>
                 <Field label="Desconto">
                   {field.value.type === 'FIXED' ? (
-                    <MoneyInput aria-label="Valor do desconto" disabled={!canEdit} value={field.value.value === '' ? null : String(field.value.value ?? '')} onChange={(v) => field.onChange({ ...field.value, value: v ?? '' })} />
+                    <MoneyInput
+                      aria-label="Valor do desconto"
+                      disabled={!canEdit}
+                      value={field.value.value === '' ? null : String(field.value.value ?? '')}
+                      onChange={(v) => field.onChange({ ...field.value, value: v ?? '' })}
+                    />
                   ) : (
-                    <PercentInput aria-label="Valor do desconto" disabled={!canEdit} value={field.value.value === '' ? null : String(field.value.value ?? '')} onChange={(v) => field.onChange({ ...field.value, value: v ?? '' })} />
+                    <PercentInput
+                      aria-label="Valor do desconto"
+                      disabled={!canEdit}
+                      value={field.value.value === '' ? null : String(field.value.value ?? '')}
+                      onChange={(v) => field.onChange({ ...field.value, value: v ?? '' })}
+                    />
                   )}
                 </Field>
                 <Field label="Tipo">
@@ -267,20 +377,58 @@ export function ChargeProviderSettings({ accountId: id, embedded = false }: { ac
                   />
                 </Field>
                 <Field label="Dias antes do vencimento">
-                  <TextInput aria-label="Dias antes do vencimento" type="number" min={0} max={60} disabled={!canEdit} value={String(field.value.dueDateLimitDays ?? 0)} onChange={(e) => field.onChange({ ...field.value, dueDateLimitDays: e.target.value })} />
+                  <TextInput
+                    aria-label="Dias antes do vencimento"
+                    type="number"
+                    min={0}
+                    max={60}
+                    disabled={!canEdit}
+                    value={String(field.value.dueDateLimitDays ?? 0)}
+                    onChange={(e) => field.onChange({ ...field.value, dueDateLimitDays: e.target.value })}
+                  />
                 </Field>
               </FormRow>
             )}
           </div>
         )}
       />
-      <Field label={efi ? 'Instruções (vão na descrição e nas linhas do boleto)' : 'Instruções (vão na descrição da cobrança)'} counter={{ value: (form.watch('instructions') ?? '').length, max: 500 }} htmlFor="as-ins">
+      <Field
+        label={
+          efi
+            ? 'Instruções (vão na descrição e nas linhas do boleto)'
+            : 'Instruções (vão na descrição da cobrança)'
+        }
+        counter={{ value: (form.watch('instructions') ?? '').length, max: 500 }}
+        htmlFor="as-ins"
+      >
         <Textarea id="as-ins" maxLength={500} disabled={!canEdit} {...form.register('instructions')} />
       </Field>
       {!efi && (
         <>
-          <Controller control={form.control} name="notifyPayer" render={({ field }) => <Switch checked={!!field.value} disabled={!canEdit} onChange={field.onChange} label="Asaas envia notificações ao cliente" />} />
-          <Controller control={form.control} name="registerFees" render={({ field }) => <Switch checked={field.value !== false} disabled={!canEdit} onChange={field.onChange} label='Registrar tarifa do Asaas como saída ("Tarifas Bancárias")' />} />
+          <Controller
+            control={form.control}
+            name="notifyPayer"
+            render={({ field }) => (
+              <Switch
+                checked={!!field.value}
+                disabled={!canEdit}
+                onChange={field.onChange}
+                label="Asaas envia notificações ao cliente"
+              />
+            )}
+          />
+          <Controller
+            control={form.control}
+            name="registerFees"
+            render={({ field }) => (
+              <Switch
+                checked={field.value !== false}
+                disabled={!canEdit}
+                onChange={field.onChange}
+                label='Registrar tarifa do Asaas como saída ("Tarifas Bancárias")'
+              />
+            )}
+          />
         </>
       )}
     </>
@@ -288,14 +436,18 @@ export function ChargeProviderSettings({ accountId: id, embedded = false }: { ac
 
   const efiNotice = (
     <p style={{ marginTop: 0 }}>
-      A Efí não usa webhook cadastrado na conta: cada cobrança emitida pelo Orvya informa a URL de notificação, e o Orvya consulta a Efí a cada aviso para dar baixa nos boletos pagos. Não há nada a cadastrar no painel da Efí.
+      A Efí não usa webhook cadastrado na conta: cada cobrança emitida pelo Orvya informa a URL de
+      notificação, e o Orvya consulta a Efí a cada aviso para dar baixa nos boletos pagos. Não há nada a
+      cadastrar no painel da Efí.
     </p>
   );
 
   return (
     // Embutido, alinha à esquerda com o título do painel (a página centraliza o formulário).
     <div className={embedded ? 'stack w-full max-w-[var(--size-form-w)]' : 'stack page-form'}>
-      {!embedded && <PageHeader title={`Credenciamento ${label}`} subtitle={`Conta financeira: ${data.accountName}`} />}
+      {!embedded && (
+        <PageHeader title={`Credenciamento ${label}`} subtitle={`Conta financeira: ${data.accountName}`} />
+      )}
 
       {data.enabled && !replacing && (
         <Card
@@ -330,20 +482,34 @@ export function ChargeProviderSettings({ accountId: id, embedded = false }: { ac
             items={[
               ['Provedor', label],
               ['Ambiente', data.environment ? chargeEnvironmentLabel(provider, data.environment) : '—'],
-              [efi ? 'Client_Id' : 'Chave de API', data.environment === 'SIMULATED' ? 'Não se aplica (modo simulado)' : data.keyMasked],
+              [
+                efi ? 'Client_Id' : 'Chave de API',
+                data.environment === 'SIMULATED' ? 'Não se aplica (modo simulado)' : data.keyMasked,
+              ],
               ...(!efi ? ([['Wallet', data.walletId]] as [string, string | null][]) : []),
-              ['Situação', data.status ? (efi ? EFI_STATUS_LABEL : STATUS_LABEL)[data.status] ?? data.status : '—'],
+              [
+                'Situação',
+                data.status ? ((efi ? EFI_STATUS_LABEL : STATUS_LABEL)[data.status] ?? data.status) : '—',
+              ],
               ['Credenciada em', dateTime(data.credentialedAt)],
-              ['Último evento recebido', data.lastEventAt ? dateTime(data.lastEventAt) : 'Nenhum evento recebido ainda'],
+              [
+                'Último evento recebido',
+                data.lastEventAt ? dateTime(data.lastEventAt) : 'Nenhum evento recebido ainda',
+              ],
             ]}
           />
           {data.environment === 'SIMULATED' && (
-            <Banner tone="info">Modo simulado: os boletos e PIX emitidos são fictícios e o pagamento pode ser simulado na própria cobrança.</Banner>
+            <Banner tone="info">
+              Modo simulado: os boletos e PIX emitidos são fictícios e o pagamento pode ser simulado na
+              própria cobrança.
+            </Banner>
           )}
         </Card>
       )}
 
-      {efi && data.enabled && !replacing && data.environment !== 'SIMULATED' && <EfiCertificateCard accountId={data.accountId} canEdit={canEdit} />}
+      {efi && data.enabled && !replacing && data.environment !== 'SIMULATED' && (
+        <EfiCertificateCard accountId={data.accountId} canEdit={canEdit} />
+      )}
 
       {showWizard && (
         <Card title={`1. Conta ${label}`}>
@@ -376,10 +542,18 @@ export function ChargeProviderSettings({ accountId: id, embedded = false }: { ac
               />
             </Field>
             {env === 'SIMULATED' ? (
-              <Banner tone="info">A plataforma está em modo de demonstração: cobranças fictícias, sem credencial do {label}.</Banner>
+              <Banner tone="info">
+                A plataforma está em modo de demonstração: cobranças fictícias, sem credencial do {label}.
+              </Banner>
             ) : efi ? (
               <>
-                <Field label="Client_Id" required htmlFor="efi-id" error={idValid} hint={`Na conta Efí: API › Aplicações › sua aplicação (credenciais de ${env === 'PRODUCTION' ? 'produção' : 'homologação'}), com os escopos da API Cobranças.`}>
+                <Field
+                  label="Client_Id"
+                  required
+                  htmlFor="efi-id"
+                  error={idValid}
+                  hint={`Na conta Efí: API › Aplicações › sua aplicação (credenciais de ${env === 'PRODUCTION' ? 'produção' : 'homologação'}), com os escopos da API Cobranças.`}
+                >
                   <TextInput
                     id="efi-id"
                     autoComplete="off"
@@ -408,7 +582,10 @@ export function ChargeProviderSettings({ accountId: id, embedded = false }: { ac
                     }}
                   />
                 </Field>
-                <Banner tone="info">Para o boleto sair com QR Code Pix (Bolix), ative o Bolix nas configurações de boletos da conta Efí.</Banner>
+                <Banner tone="info">
+                  Para o boleto sair com QR Code Pix (Bolix), ative o Bolix nas configurações de boletos da
+                  conta Efí.
+                </Banner>
               </>
             ) : (
               <Field
@@ -440,14 +617,22 @@ export function ChargeProviderSettings({ accountId: id, embedded = false }: { ac
       {showWizard && env !== 'SIMULATED' && (
         <Card title="2. Testar conexão">
           <div className="row">
-            <Button variant="outline" disabled={!canEdit || !credentialsFilled} loading={testM.isPending} onClick={() => testM.mutate()}>
+            <Button
+              variant="outline"
+              disabled={!canEdit || !credentialsFilled}
+              loading={testM.isPending}
+              onClick={() => testM.mutate()}
+            >
               Testar conexão
             </Button>
             {test &&
               (test.ok ? (
                 <span className="row">
-                  <Icon name="check-circle" size="sm" /> {efi ? 'Conectado — credenciais válidas' : `Conectado — Wallet ${test.walletId ?? '—'}`}
-                  {test.balance !== undefined && test.balance !== null && <span className="muted">· saldo disponível {formatBRL(test.balance)}</span>}
+                  <Icon name="check-circle" size="sm" />{' '}
+                  {efi ? 'Conectado — credenciais válidas' : `Conectado — Wallet ${test.walletId ?? '—'}`}
+                  {test.balance !== undefined && test.balance !== null && (
+                    <span className="muted">· saldo disponível {formatBRL(test.balance)}</span>
+                  )}
                 </span>
               ) : (
                 <span className="row">
@@ -463,8 +648,22 @@ export function ChargeProviderSettings({ accountId: id, embedded = false }: { ac
           {settingsFields}
           {!showWizard && canEdit && (
             <div className="form-actions" style={{ marginTop: 'var(--space-4)' }}>
-              <Button variant="cancel" disabled={saveSettings.isPending} onClick={() => editor.close(() => { editor.hydrate(); form.reset(); })}>Cancelar</Button>
-              <Button loading={saveSettings.isPending} onClick={form.handleSubmit((v) => saveSettings.mutate(v), onInvalid(toast))}>
+              <Button
+                variant="cancel"
+                disabled={saveSettings.isPending}
+                onClick={() =>
+                  editor.close(() => {
+                    editor.hydrate();
+                    form.reset();
+                  })
+                }
+              >
+                Cancelar
+              </Button>
+              <Button
+                loading={saveSettings.isPending}
+                onClick={form.handleSubmit((v) => saveSettings.mutate(v), onInvalid(toast))}
+              >
                 Salvar padrões
               </Button>
             </div>
@@ -477,16 +676,26 @@ export function ChargeProviderSettings({ accountId: id, embedded = false }: { ac
           efiNotice
         ) : (
           <>
-            <p style={{ marginTop: 0 }}>O Orvya cadastra automaticamente o webhook na sua conta Asaas para receber as baixas de boletos e PIX.</p>
+            <p style={{ marginTop: 0 }}>
+              O Orvya cadastra automaticamente o webhook na sua conta Asaas para receber as baixas de boletos
+              e PIX.
+            </p>
             <div className="row" style={{ flexWrap: 'nowrap' }}>
-              <code style={{ wordBreak: 'break-all', padding: 'var(--space-3)', flex: 1 }}>{data.webhookUrl}</code>
+              <code style={{ wordBreak: 'break-all', padding: 'var(--space-3)', flex: 1 }}>
+                {data.webhookUrl}
+              </code>
               <CopyButton text={data.webhookUrl} message="Endereço copiado." />
             </div>
             {data.enabled && (
               <div className="row" style={{ marginTop: 'var(--space-4)' }}>
-                <span>Status: {data.status ? STATUS_LABEL[data.status] ?? data.status : '—'}</span>
+                <span>Status: {data.status ? (STATUS_LABEL[data.status] ?? data.status) : '—'}</span>
                 {data.status === 'WEBHOOK_PENDING' && canEdit && (
-                  <Button variant="outline" size="sm" loading={verify.isPending} onClick={() => verify.mutate()}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    loading={verify.isPending}
+                    onClick={() => verify.mutate()}
+                  >
                     Já cadastrei — verificar
                   </Button>
                 )}
@@ -512,7 +721,11 @@ export function ChargeProviderSettings({ accountId: id, embedded = false }: { ac
           </div>
         )}
       </Card>
-      {!canEdit && <Banner tone="gray">Somente administradores com acesso ao financeiro podem alterar o credenciamento.</Banner>}
+      {!canEdit && (
+        <Banner tone="gray">
+          Somente administradores com acesso ao financeiro podem alterar o credenciamento.
+        </Banner>
+      )}
 
       <Modal
         open={!!manual}
@@ -536,7 +749,9 @@ export function ChargeProviderSettings({ accountId: id, embedded = false }: { ac
         {manual && (
           <div className="stack-sm">
             <p style={{ margin: 0 }}>
-              Não foi possível cadastrar o webhook automaticamente (por exemplo, limite de 10 webhooks na conta). No painel do Asaas, em Integrações › Webhooks, crie um webhook com os dados abaixo. <strong>O token é exibido somente agora.</strong>
+              Não foi possível cadastrar o webhook automaticamente (por exemplo, limite de 10 webhooks na
+              conta). No painel do Asaas, em Integrações › Webhooks, crie um webhook com os dados abaixo.{' '}
+              <strong>O token é exibido somente agora.</strong>
             </p>
             <Field label="URL">
               <div className="flex min-w-0 items-center gap-2">

@@ -6,14 +6,22 @@ import { DOCUMENT_KIND_LABEL } from '@orvya/shared';
 import { bytes, date, dateTime } from '@/lib/format';
 import type { DocumentItem } from './types';
 
-const KIND_ICON = { FILE: <Icon name="file-alt" size="md" />, LINK: <Icon name="link" size="md" />, STANDARD: <Icon name="file-edit" size="md" /> };
+const KIND_ICON = {
+  FILE: <Icon name="file-alt" size="md" />,
+  LINK: <Icon name="link" size="md" />,
+  STANDARD: <Icon name="file-edit" size="md" />,
+};
 /** Ícone pela extensão do arquivo, para arquivos e documentos padrão; o padrão em HTML usa o PDF que o download gera. */
 function DocumentIcon({ d }: { d: DocumentItem }) {
-  const fileName = d.kind === 'LINK' ? null : d.fileName ?? (d.kind === 'STANDARD' ? 'documento.pdf' : null);
+  const fileName =
+    d.kind === 'LINK' ? null : (d.fileName ?? (d.kind === 'STANDARD' ? 'documento.pdf' : null));
   return fileName ? <FileTypeIcon fileName={fileName} /> : KIND_ICON[d.kind];
 }
 
-type DocumentListProps = Omit<Parameters<typeof BulkTable<DocumentItem>>[0], 'columns' | 'rowKey' | 'actions' | 'onRowClick'> & {
+type DocumentListProps = Omit<
+  Parameters<typeof BulkTable<DocumentItem>>[0],
+  'columns' | 'rowKey' | 'actions' | 'onRowClick'
+> & {
   memberName: (id: string) => string;
   onOpen: (document: DocumentItem) => unknown;
   onDownload?: (document: DocumentItem) => unknown;
@@ -23,40 +31,127 @@ type DocumentListProps = Omit<Parameters<typeof BulkTable<DocumentItem>>[0], 'co
 };
 
 /** Lista comum à página de documentos e aos documentos vinculados a um processo. */
-export function DocumentList({ memberName, onOpen, onDownload = onOpen, onEdit, onDelete, canManage = d => d.canEdit, ...props }: DocumentListProps) {
+export function DocumentList({
+  memberName,
+  onOpen,
+  onDownload = onOpen,
+  onEdit,
+  onDelete,
+  canManage = (d) => d.canEdit,
+  ...props
+}: DocumentListProps) {
   return (
     <BulkTable<DocumentItem>
       {...props}
-      rowKey={d => d.id}
-      onRowClick={d => { void onOpen(d); }}
+      rowKey={(d) => d.id}
+      onRowClick={(d) => {
+        void onOpen(d);
+      }}
       // Descrição e Processo/cliente sem largura fixa: as duas dividem o espaço que sobra conforme o texto de cada uma, e o
       // título do processo não quebra em várias linhas enquanto a descrição sobra (também na aba Documentos do processo,
       // onde a coluna repete o mesmo processo).
       columns={[
-        { key: 'kind', header: 'Tipo', width: 60, render: (d) => <Tooltip content={DOCUMENT_KIND_LABEL[d.kind]}><span role="img" aria-label={DOCUMENT_KIND_LABEL[d.kind]} style={{ display: 'inline-flex' }}><DocumentIcon d={d} /></span></Tooltip> },
+        {
+          key: 'kind',
+          header: 'Tipo',
+          width: 60,
+          render: (d) => (
+            <Tooltip content={DOCUMENT_KIND_LABEL[d.kind]}>
+              <span role="img" aria-label={DOCUMENT_KIND_LABEL[d.kind]} style={{ display: 'inline-flex' }}>
+                <DocumentIcon d={d} />
+              </span>
+            </Tooltip>
+          ),
+        },
         {
           key: 'desc',
           header: 'Descrição',
           render: (d) => (
             <>
               <span className="font-medium">{d.description}</span>
-              <Sub>{d.kind === 'FILE' ? `${d.fileName ?? ''}${d.sizeBytes ? ` · ${bytes(d.sizeBytes)}` : ''}` : d.kind === 'LINK' ? d.url : d.template ? `Modelo: ${d.template.title}` : 'Documento padrão'}</Sub>
+              <Sub>
+                {d.kind === 'FILE'
+                  ? `${d.fileName ?? ''}${d.sizeBytes ? ` · ${bytes(d.sizeBytes)}` : ''}`
+                  : d.kind === 'LINK'
+                    ? d.url
+                    : d.template
+                      ? `Modelo: ${d.template.title}`
+                      : 'Documento padrão'}
+              </Sub>
             </>
           ),
         },
-        { key: 'link', header: 'Processo/cliente', render: (d) => <>{d.matter ? <Link to={`/app/matters/${d.matter.id}`} className="text-primary-text hover:underline">{d.matter.title}</Link> : d.consultation?.subject ?? '—'}<Sub>{d.contact?.name ?? ''}</Sub></> },
-        { key: 'resp', header: 'Responsável', width: COLUMN_WIDTH.person, render: (d) => memberName(d.responsibleId) },
-        { key: 'updated', header: 'Última edição', width: COLUMN_WIDTH.date, render: (d) => <Tooltip content={dateTime(d.updatedAt)}><span>{date(d.updatedAt)}</span></Tooltip> },
+        {
+          key: 'link',
+          header: 'Processo/cliente',
+          render: (d) => (
+            <>
+              {d.matter ? (
+                <Link to={`/app/matters/${d.matter.id}`} className="text-primary-text hover:underline">
+                  {d.matter.title}
+                </Link>
+              ) : (
+                (d.consultation?.subject ?? '—')
+              )}
+              <Sub>{d.contact?.name ?? ''}</Sub>
+            </>
+          ),
+        },
+        {
+          key: 'resp',
+          header: 'Responsável',
+          width: COLUMN_WIDTH.person,
+          render: (d) => memberName(d.responsibleId),
+        },
+        {
+          key: 'updated',
+          header: 'Última edição',
+          width: COLUMN_WIDTH.date,
+          render: (d) => (
+            <Tooltip content={dateTime(d.updatedAt)}>
+              <span>{date(d.updatedAt)}</span>
+            </Tooltip>
+          ),
+        },
       ]}
-      actions={d => (
+      actions={(d) => (
         <>
-          <IconButton label={d.kind === 'LINK' ? 'Abrir link' : 'Baixar'} variant="ghost" onClick={() => { void onDownload(d); }} size="icon-sm">
+          <IconButton
+            label={d.kind === 'LINK' ? 'Abrir link' : 'Baixar'}
+            variant="ghost"
+            onClick={() => {
+              void onDownload(d);
+            }}
+            size="icon-sm"
+          >
             <Icon name={d.kind === 'LINK' ? 'external-link' : 'download'} />
           </IconButton>
           {canManage(d) && (
             <>
-              {onEdit && <IconButton label="Editar" variant="ghost" onClick={() => { void onEdit(d); }} size="icon-sm"><Icon name="edit" /></IconButton>}
-              {onDelete && <IconButton label="Excluir" variant="ghost" onClick={() => { void onDelete(d); }} size="icon-sm"><Icon name="trash-alt" /></IconButton>}
+              {onEdit && (
+                <IconButton
+                  label="Editar"
+                  variant="ghost"
+                  onClick={() => {
+                    void onEdit(d);
+                  }}
+                  size="icon-sm"
+                >
+                  <Icon name="edit" />
+                </IconButton>
+              )}
+              {onDelete && (
+                <IconButton
+                  label="Excluir"
+                  variant="ghost"
+                  onClick={() => {
+                    void onDelete(d);
+                  }}
+                  size="icon-sm"
+                >
+                  <Icon name="trash-alt" />
+                </IconButton>
+              )}
             </>
           )}
         </>

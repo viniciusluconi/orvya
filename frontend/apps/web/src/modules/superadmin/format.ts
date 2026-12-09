@@ -29,4 +29,5 @@ export function monthLabel(ym: string) {
   return `${names[Number(month) - 1] ?? month}/${year?.slice(2)}`;
 }
 
-export const pct = (value: number | null | undefined) => `${Number(value ?? 0).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
+export const pct = (value: number | null | undefined) =>
+  `${Number(value ?? 0).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;

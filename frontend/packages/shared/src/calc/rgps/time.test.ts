@@ -80,7 +80,13 @@ describe('prescrição de parcelas sucessivas', () => {
 
   it('corta cinco anos antes do ajuizamento', () => {
     const r = prescription(base);
-    expect(r).toMatchObject({ ok: true, status: 'PARTIAL', cutoff: '2018-06-15', prescribed: { start: '2015-01-10', end: '2018-06-14' }, notPrescribed: { start: '2018-06-15', end: '2023-05-10' } });
+    expect(r).toMatchObject({
+      ok: true,
+      status: 'PARTIAL',
+      cutoff: '2018-06-15',
+      prescribed: { start: '2015-01-10', end: '2018-06-14' },
+      notPrescribed: { start: '2018-06-15', end: '2023-05-10' },
+    });
     expect(r.ok && r.memory).toEqual([
       'Prazo prescricional: 60 meses. Ajuizamento: 15/06/2023.',
       'Período prescrito: 10/01/2015 a 14/06/2018.',
@@ -90,19 +96,35 @@ describe('prescrição de parcelas sucessivas', () => {
   });
 
   it('preserva as parcelas no marco interruptivo enquanto o prazo reiniciado não termina', () => {
-    expect(prescription({ ...base, interruption: { date: '2020-01-10', effect: 'FULL' } })).toMatchObject({ ok: true, status: 'NONE', cutoff: '2015-01-10' });
+    expect(prescription({ ...base, interruption: { date: '2020-01-10', effect: 'FULL' } })).toMatchObject({
+      ok: true,
+      status: 'NONE',
+      cutoff: '2015-01-10',
+    });
     // Pela metade (30 meses): terminou em 10/07/2022, antes do ajuizamento; vale o corte normal.
-    expect(prescription({ ...base, interruption: { date: '2020-01-10', effect: 'HALF' } })).toMatchObject({ ok: true, status: 'PARTIAL', cutoff: '2018-06-15' });
+    expect(prescription({ ...base, interruption: { date: '2020-01-10', effect: 'HALF' } })).toMatchObject({
+      ok: true,
+      status: 'PARTIAL',
+      cutoff: '2018-06-15',
+    });
   });
 
   it('desconta a suspensão antes de aplicar o prazo', () => {
     const r = prescription({ ...base, suspension: { start: '2021-01-01' } });
     expect(r).toMatchObject({ ok: true, cutoff: '2016-01-01' });
-    expect(r.ok && r.memory.at(-1)).toBe('Suspensão: 01/01/2021 até o ajuizamento (15/06/2023), 895 dias, com efeito sobre a dívida.');
+    expect(r.ok && r.memory.at(-1)).toBe(
+      'Suspensão: 01/01/2021 até o ajuizamento (15/06/2023), 895 dias, com efeito sobre a dívida.',
+    );
   });
 
   it('valida as datas', () => {
-    expect(prescription({ ...base, lastDue: '2024-12-10' })).toEqual({ ok: false, error: 'A última parcela não pode ser posterior ao ajuizamento.' });
-    expect(prescription({ ...base, filing: '2030-06-15', lastDue: '2016-01-10' })).toMatchObject({ ok: true, status: 'TOTAL' });
+    expect(prescription({ ...base, lastDue: '2024-12-10' })).toEqual({
+      ok: false,
+      error: 'A última parcela não pode ser posterior ao ajuizamento.',
+    });
+    expect(prescription({ ...base, filing: '2030-06-15', lastDue: '2016-01-10' })).toMatchObject({
+      ok: true,
+      status: 'TOTAL',
+    });
   });
 });

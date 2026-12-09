@@ -8,5 +8,19 @@ export default function DocumentRoute({ kind }: { kind: QuickAddKind }) {
   const navigate = useNavigate();
   const { id } = useParams();
   const [query] = useSearchParams();
-  return <><DocumentsPage /><DocumentFormModal kind={kind} context={{ editId: id, matterId: query.get('matterId') || query.get('processo') || undefined, consultationId: query.get('consultationId') || undefined, contactId: query.get('contactId') || query.get('pessoa') || undefined }} onClose={() => navigate('/app/documents')} /></>;
+  return (
+    <>
+      <DocumentsPage />
+      <DocumentFormModal
+        kind={kind}
+        context={{
+          editId: id,
+          matterId: query.get('matterId') || query.get('processo') || undefined,
+          consultationId: query.get('consultationId') || undefined,
+          contactId: query.get('contactId') || query.get('pessoa') || undefined,
+        }}
+        onClose={() => navigate('/app/documents')}
+      />
+    </>
+  );
 }

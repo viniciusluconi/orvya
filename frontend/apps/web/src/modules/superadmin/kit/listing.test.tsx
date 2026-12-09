@@ -2,7 +2,17 @@ import { useState } from 'react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BulkBar, Button, EmptyState, FeedbackProvider, Pagination, SearchBox, Table, type Column, type TableProps } from '@orvya/ui';
+import {
+  BulkBar,
+  Button,
+  EmptyState,
+  FeedbackProvider,
+  Pagination,
+  SearchBox,
+  Table,
+  type Column,
+  type TableProps,
+} from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useListParams } from './useListParams';
 
@@ -13,7 +23,12 @@ import { useListParams } from './useListParams';
 
 afterEach(cleanup);
 
-interface Office { id: string; name: string; plan: string; deleted?: boolean }
+interface Office {
+  id: string;
+  name: string;
+  plan: string;
+  deleted?: boolean;
+}
 const OFFICES: Office[] = [
   { id: 'a', name: 'Alves Advocacia', plan: 'Smart' },
   { id: 'b', name: 'Barros & Lima', plan: 'Essencial' },
@@ -31,7 +46,10 @@ function Location() {
   return <output aria-label="Endereço">{location.search}</output>;
 }
 
-type ListingProps = { total?: number; rows?: Office[] | null; error?: unknown; onRetry?: () => void } & Omit<Partial<TableProps<Office>>, 'rows' | 'error'>;
+type ListingProps = { total?: number; rows?: Office[] | null; error?: unknown; onRetry?: () => void } & Omit<
+  Partial<TableProps<Office>>,
+  'rows' | 'error'
+>;
 
 /** Listagem como nas telas do painel: filtros, ordenação e página na URL; seleção da página para ações em lote. */
 function Listing({ total = 75, rows = OFFICES, error, onRetry, loading, ...props }: ListingProps) {
@@ -39,10 +57,24 @@ function Listing({ total = 75, rows = OFFICES, error, onRetry, loading, ...props
   const [selected, setSelected] = useState<string[]>([]);
   return (
     <>
-      <SearchBox type="search" inputLabel="Nome do escritório" value={list.filters.q} minLength={2} onCommit={(q) => list.setFilter({ q })} />
-      <button type="button" onClick={() => list.setFilter({ status: 'TRIAL' })}>Só em avaliação</button>
-      {list.hasFilters && <Button variant="link" size="sm" onClick={list.clear}>Limpar filtros</Button>}
-      <BulkBar count={selected.length} onClear={() => setSelected([])}><button type="button">Suspender</button></BulkBar>
+      <SearchBox
+        type="search"
+        inputLabel="Nome do escritório"
+        value={list.filters.q}
+        minLength={2}
+        onCommit={(q) => list.setFilter({ q })}
+      />
+      <button type="button" onClick={() => list.setFilter({ status: 'TRIAL' })}>
+        Só em avaliação
+      </button>
+      {list.hasFilters && (
+        <Button variant="link" size="sm" onClick={list.clear}>
+          Limpar filtros
+        </Button>
+      )}
+      <BulkBar count={selected.length} onClear={() => setSelected([])}>
+        <button type="button">Suspender</button>
+      </BulkBar>
       <Table<Office>
         caption="Escritórios"
         columns={COLUMNS}
@@ -61,7 +93,13 @@ function Listing({ total = 75, rows = OFFICES, error, onRetry, loading, ...props
         empty={<EmptyState compact filtered title="Nenhum escritório encontrado" />}
         {...props}
       />
-      <Pagination page={list.page} pageSize={list.pageSize} total={total} onPage={list.setPage} onPageSize={list.setPageSize} />
+      <Pagination
+        page={list.page}
+        pageSize={list.pageSize}
+        total={total}
+        onPage={list.setPage}
+        onPageSize={list.setPageSize}
+      />
       <output aria-label="Consulta">{JSON.stringify(list.apiQuery)}</output>
       <Location />
     </>
@@ -69,11 +107,18 @@ function Listing({ total = 75, rows = OFFICES, error, onRetry, loading, ...props
 }
 
 function renderListing(entry = '/superadmin/accounts', props: ListingProps = {}) {
-  return render(<MemoryRouter initialEntries={[entry]}><FeedbackProvider><Listing {...props} /></FeedbackProvider></MemoryRouter>);
+  return render(
+    <MemoryRouter initialEntries={[entry]}>
+      <FeedbackProvider>
+        <Listing {...props} />
+      </FeedbackProvider>
+    </MemoryRouter>,
+  );
 }
 
 const address = () => new URLSearchParams(screen.getByLabelText('Endereço').textContent ?? '');
-const query = () => JSON.parse(screen.getByLabelText('Consulta').textContent ?? '{}') as Record<string, string>;
+const query = () =>
+  JSON.parse(screen.getByLabelText('Consulta').textContent ?? '{}') as Record<string, string>;
 const header = (name: string) => screen.getByRole('columnheader', { name: new RegExp(`^${name}`) });
 
 describe('listagens do painel: ordenação', () => {
@@ -105,7 +150,13 @@ describe('listagens do painel: ordenação', () => {
     renderListing();
     const select = screen.getByRole('combobox', { name: 'Ordenar por' }) as HTMLSelectElement;
     expect(select.options[0].disabled).toBe(true);
-    expect([...select.options].map((option) => option.value)).toEqual(['', 'name: asc', 'name: desc', 'createdAt: asc', 'createdAt: desc']);
+    expect([...select.options].map((option) => option.value)).toEqual([
+      '',
+      'name: asc',
+      'name: desc',
+      'createdAt: asc',
+      'createdAt: desc',
+    ]);
     fireEvent.change(select, { target: { value: 'name: desc' } });
     expect(address().get('sort')).toBe('name:desc');
   });
@@ -126,7 +177,9 @@ describe('listagens do painel: paginação e filtros', () => {
     expect(pagination.getByRole('button', { name: 'Página anterior' })).toHaveProperty('disabled', true);
     fireEvent.click(pagination.getByRole('button', { name: 'Próxima página' }));
     fireEvent.click(pagination.getByRole('combobox', { name: 'Linhas por página' }));
-    fireEvent.change(screen.getByRole('combobox', { name: 'Linhas por página' }), { target: { value: '60' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Linhas por página' }), {
+      target: { value: '60' },
+    });
     fireEvent.click(screen.getByRole('option', { name: '60 por página' }));
     expect(address().get('pageSize')).toBe('60');
     expect(address().get('page')).toBeNull();
@@ -169,11 +222,17 @@ describe('listagens do painel: paginação e filtros', () => {
     vi.useFakeTimers();
     try {
       renderListing();
-      fireEvent.change(screen.getByRole('searchbox', { name: 'Nome do escritório' }), { target: { value: 'costa' } });
+      fireEvent.change(screen.getByRole('searchbox', { name: 'Nome do escritório' }), {
+        target: { value: 'costa' },
+      });
       expect(address().get('q')).toBeNull();
-      act(() => { vi.advanceTimersByTime(349); });
+      act(() => {
+        vi.advanceTimersByTime(349);
+      });
       expect(address().get('q')).toBeNull();
-      act(() => { vi.advanceTimersByTime(1); });
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
       expect(address().get('q')).toBe('costa');
     } finally {
       vi.useRealTimers();
@@ -185,12 +244,19 @@ describe('listagens do painel: seleção para ações em lote', () => {
   it('seleciona as linhas da página, exceto as que não aceitam a ação', () => {
     renderListing();
     const all = screen.getByRole('checkbox', { name: 'Selecionar todos desta página' });
-    expect(screen.getByRole('checkbox', { name: 'Selecionar Costa Advogados' })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('checkbox', { name: 'Selecionar Costa Advogados' })).toHaveProperty(
+      'disabled',
+      true,
+    );
     expect(screen.getByText('Costa Advogados').closest('tr')!.className).toContain('opacity-60');
     fireEvent.click(all);
     expect(all.getAttribute('aria-checked')).toBe('true');
-    expect(within(screen.getByRole('region', { name: 'Ações em lote' })).getByText('2 selecionados')).toBeTruthy();
-    expect(screen.getByRole('checkbox', { name: 'Selecionar Costa Advogados' }).getAttribute('aria-checked')).toBe('false');
+    expect(
+      within(screen.getByRole('region', { name: 'Ações em lote' })).getByText('2 selecionados'),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('checkbox', { name: 'Selecionar Costa Advogados' }).getAttribute('aria-checked'),
+    ).toBe('false');
     expect(screen.getByText('Alves Advocacia').closest('tr')!.getAttribute('data-state')).toBe('selected');
     fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar Barros & Lima' }));
     expect(all.getAttribute('aria-checked')).toBe('mixed');
@@ -240,18 +306,31 @@ describe('listagens do painel: estados', () => {
     const region = screen.getByRole('region', { name: 'Escritórios' });
     expect(region.getAttribute('aria-busy')).toBe('true');
     expect(screen.queryByText('Alves Advocacia')).toBeNull();
-    expect(screen.getByRole('checkbox', { name: 'Selecionar todos desta página' })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('checkbox', { name: 'Selecionar todos desta página' })).toHaveProperty(
+      'disabled',
+      true,
+    );
     expect(screen.queryByRole('heading', { name: 'Nenhum escritório encontrado' })).toBeNull();
   });
 
   it('troca a tabela pelo erro com nova tentativa e mantém as linhas já carregadas ao falhar uma atualização', () => {
     const onRetry = vi.fn();
-    const view = renderListing('/superadmin/accounts', { rows: null, error: new Error('Falha de rede'), onRetry });
+    const view = renderListing('/superadmin/accounts', {
+      rows: null,
+      error: new Error('Falha de rede'),
+      onRetry,
+    });
     expect(screen.getByText('Não foi possível carregar os dados.')).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
     expect(onRetry).toHaveBeenCalledOnce();
-    view.rerender(<MemoryRouter initialEntries={['/superadmin/accounts']}><FeedbackProvider><Listing error={new Error('Falha de rede')} refreshing /></FeedbackProvider></MemoryRouter>);
+    view.rerender(
+      <MemoryRouter initialEntries={['/superadmin/accounts']}>
+        <FeedbackProvider>
+          <Listing error={new Error('Falha de rede')} refreshing />
+        </FeedbackProvider>
+      </MemoryRouter>,
+    );
     expect(screen.getByText('Alves Advocacia')).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Escritórios' }).getAttribute('aria-busy')).toBe('true');
   });

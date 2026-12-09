@@ -24,10 +24,15 @@
 }
 
 /* Nas abas em rota a barra é o NavigationMenu e a lista fica dentro dela: o espaço entre as abas vai na lista. */
-.orvya-tab-bar [data-slot='navigation-menu-list'] { gap: 24px; justify-content: flex-start; }
+.orvya-tab-bar [data-slot='navigation-menu-list'] {
+  gap: 24px;
+  justify-content: flex-start;
+}
 
 /* No escuro, a borda inferior da aba atual fica em Céu. */
-.dark .orvya-tab-bar { --tab-indicator: var(--identity-sky); }
+.dark .orvya-tab-bar {
+  --tab-indicator: var(--identity-sky);
+}
 
 .orvya-tab {
   flex: none;
@@ -49,7 +54,9 @@
   white-space: nowrap;
 }
 
-.orvya-tab:hover { color: var(--tab-hover); }
+.orvya-tab:hover {
+  color: var(--tab-hover);
+}
 
 /* Depois do hover, para a aba atual manter a borda azul sob o ponteiro. */
 .orvya-tab:is([aria-selected='true'], [aria-current='page']) {
@@ -88,4 +95,8 @@
   visibility: hidden;
   pointer-events: none;
 }
-.orvya-tab-ruler > .orvya-tab-bar { width: max-content; max-width: none; flex-wrap: nowrap; }
+.orvya-tab-ruler > .orvya-tab-bar {
+  width: max-content;
+  max-width: none;
+  flex-wrap: nowrap;
+}

@@ -11,6 +11,9 @@ const TYPE_ICON: Record<ActivityType, IconName> = {
   RECORD: 'file-alt',
 };
 
-export function ActivityTypeIcon({ type, ...props }: { type: ActivityType } & Omit<ComponentProps<typeof Icon>, 'name'>) {
+export function ActivityTypeIcon({
+  type,
+  ...props
+}: { type: ActivityType } & Omit<ComponentProps<typeof Icon>, 'name'>) {
   return <Icon name={TYPE_ICON[type]} {...props} />;
 }

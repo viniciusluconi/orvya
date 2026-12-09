@@ -1,13 +1,26 @@
 // Schemas Zod do módulo "activities" (atividades, listas de tarefas, feriados, alertas).
 import { z } from 'zod';
-import { ACTIVITY_STATUSES, ACTIVITY_TYPES, ALL_ACTIVITY_TYPES, MODALITIES, RECURRENCE_RULES } from '../enums';
+import {
+  ACTIVITY_STATUSES,
+  ACTIVITY_TYPES,
+  ALL_ACTIVITY_TYPES,
+  MODALITIES,
+  RECURRENCE_RULES,
+} from '../enums';
 import { partialObject, isoDate, isoDateTime } from './common';
 
 /** Aceita `a,b` ou `?x=a&x=b` (query) e devolve string[]. */
 export const csvList = z
   .union([z.string(), z.array(z.string())])
   .optional()
-  .transform((v) => (v === undefined ? undefined : (Array.isArray(v) ? v : [v]).flatMap((s) => s.split(',')).map((s) => s.trim()).filter(Boolean)));
+  .transform((v) =>
+    v === undefined
+      ? undefined
+      : (Array.isArray(v) ? v : [v])
+          .flatMap((s) => s.split(','))
+          .map((s) => s.trim())
+          .filter(Boolean),
+  );
 
 const nullableStr = (max: number) =>
   z
@@ -22,7 +35,10 @@ const nullableUrl = z
   .string()
   .trim()
   .max(500, 'Máximo de 500 caracteres')
-  .refine((v) => !v || /^https?:\/\/[^\s]+$/i.test(v), 'Informe um link válido, começando com http:// ou https://')
+  .refine(
+    (v) => !v || /^https?:\/\/[^\s]+$/i.test(v),
+    'Informe um link válido, começando com http:// ou https://',
+  )
   .optional()
   .nullable()
   .transform((v) => (v ? v : null));
@@ -88,10 +104,14 @@ export type ActivityFields = z.infer<typeof activityFields>;
 type Issue = { path: string; message: string };
 
 /** Regras por tipo (doc 01 §3.3). Retorna a lista de erros por campo. */
-export function validateActivityByType(type: (typeof ACTIVITY_TYPES)[number], a: Partial<ActivityFields>): Issue[] {
+export function validateActivityByType(
+  type: (typeof ACTIVITY_TYPES)[number],
+  a: Partial<ActivityFields>,
+): Issue[] {
   const e: Issue[] = [];
   if (!a.responsibleId && !a.responsibleTeamId) e.push({ path: 'responsibleId', message: 'Obrigatório' });
-  if (a.responsibleId && a.responsibleTeamId) e.push({ path: 'responsibleId', message: 'Escolha um usuário ou uma equipe, não os dois' });
+  if (a.responsibleId && a.responsibleTeamId)
+    e.push({ path: 'responsibleId', message: 'Escolha um usuário ou uma equipe, não os dois' });
   if (type === 'TASK' && !a.taskListId) e.push({ path: 'taskListId', message: 'Obrigatório' });
   if (type === 'DEADLINE' && !a.dueDate) e.push({ path: 'dueDate', message: 'Obrigatório' });
   if (type === 'HEARING') {
@@ -102,7 +122,8 @@ export function validateActivityByType(type: (typeof ACTIVITY_TYPES)[number], a:
     if (!a.startAt) e.push({ path: 'startAt', message: 'Obrigatório' });
     if (!a.endAt) e.push({ path: 'endAt', message: 'Obrigatório' });
   }
-  if (a.startAt && a.endAt && new Date(a.endAt) < new Date(a.startAt)) e.push({ path: 'endAt', message: 'O término deve ser após o início' });
+  if (a.startAt && a.endAt && new Date(a.endAt) < new Date(a.startAt))
+    e.push({ path: 'endAt', message: 'O término deve ser após o início' });
   if (a.alertAmount && !a.alertUnit) e.push({ path: 'alertUnit', message: 'Obrigatório' });
   if (a.recurrenceUntil && !a.recurrenceRule) e.push({ path: 'recurrenceRule', message: 'Obrigatório' });
   return e;
@@ -111,11 +132,14 @@ export function validateActivityByType(type: (typeof ACTIVITY_TYPES)[number], a:
 export const activityCreateSchema = activityFields
   .extend({ type: z.enum(ACTIVITY_TYPES, { error: 'Obrigatório' }) })
   .superRefine((a, ctx) => {
-    for (const i of validateActivityByType(a.type, a)) ctx.addIssue({ code: 'custom', path: [i.path], message: i.message });
+    for (const i of validateActivityByType(a.type, a))
+      ctx.addIssue({ code: 'custom', path: [i.path], message: i.message });
   });
 
 /** PUT: todos os campos opcionais; o serviço mescla com o registro e revalida por tipo. */
-export const activityUpdateSchema = partialObject(activityFields).extend({ version: z.coerce.number().int().optional() });
+export const activityUpdateSchema = partialObject(activityFields).extend({
+  version: z.coerce.number().int().optional(),
+});
 
 export const activityListQuery = z.object({
   types: csvList.pipe(z.array(z.enum(ALL_ACTIVITY_TYPES)).optional()),

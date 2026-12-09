@@ -16,7 +16,12 @@ export const WithIcon = () => (
 
 export const ClickableIcon = () => (
   <div className="w-80">
-    <TextInput icon={<Icon name="calendar-alt" />} onIconClick={() => undefined} iconLabel="Abrir calendário" placeholder="dd/mm/aaaa" />
+    <TextInput
+      icon={<Icon name="calendar-alt" />}
+      onIconClick={() => undefined}
+      iconLabel="Abrir calendário"
+      placeholder="dd/mm/aaaa"
+    />
   </div>
 );
 

@@ -10,13 +10,16 @@ vi.mock('./pages/DashboardPage', () => ({ default: () => 'Página: Painel' }));
 vi.mock('./pages/accounts/AccountsPage', () => ({ default: () => 'Página: Contas e usuários' }));
 vi.mock('./pages/accounts/OfficeDetailPage', () => ({ default: () => 'Página: Escritório' }));
 vi.mock('./pages/UserDetailPage', () => ({ default: () => 'Página: Usuário' }));
-vi.mock('./pages/captain/CaptainPage', () => ({ default: () => 'Página: Amicus' }));
+vi.mock('./pages/captain/CaptainPage', () => ({ default: () => 'Página: Captain' }));
 vi.mock('./pages/plans/PlansPage', () => ({ default: () => 'Página: Planos' }));
 vi.mock('./pages/billing/BillingPage', () => ({ default: () => 'Página: Cobranças' }));
 vi.mock('./pages/InvoiceDetailPage', () => ({ default: () => 'Página: Fatura' }));
 vi.mock('./pages/repository/RepositoryPage', () => ({ default: () => 'Página: Repositório' }));
 vi.mock('./pages/acquisition/AcquisitionPage', () => ({ default: () => 'Página: Aquisição' }));
-vi.mock('./pages/acquisition/AcquisitionLayout', async () => { const { Outlet } = await import('react-router-dom'); return { default: () => <Outlet /> }; });
+vi.mock('./pages/acquisition/AcquisitionLayout', async () => {
+  const { Outlet } = await import('react-router-dom');
+  return { default: () => <Outlet /> };
+});
 vi.mock('./pages/acquisition/ConversionsPage', () => ({ default: () => 'Página: Conversões' }));
 vi.mock('./pages/integrations/IntegrationsOverviewPage', () => ({ default: () => 'Página: Integrações' }));
 vi.mock('./pages/integrations/IntegrationDetailPage', () => ({ default: () => 'Página: Integração' }));
@@ -41,18 +44,40 @@ vi.mock('./searchApi/CoveragePage', () => ({ default: () => 'Página: Cobertura'
 afterEach(cleanup);
 
 function open(entry: string) {
-  const router = createMemoryRouter([{ path: '/superadmin', element: <Suspense fallback={<p>Carregando…</p>}><Outlet /></Suspense>, children: routes }], { initialEntries: [entry] });
+  const router = createMemoryRouter(
+    [
+      {
+        path: '/superadmin',
+        element: (
+          <Suspense fallback={<p>Carregando…</p>}>
+            <Outlet />
+          </Suspense>
+        ),
+        children: routes,
+      },
+    ],
+    { initialEntries: [entry] },
+  );
   render(<RouterProvider router={router} />);
   return router;
 }
 
-const where = (router: ReturnType<typeof open>) => `${router.state.location.pathname}${router.state.location.search}${router.state.location.hash}`;
+const where = (router: ReturnType<typeof open>) =>
+  `${router.state.location.pathname}${router.state.location.search}${router.state.location.hash}`;
 
 describe('rotas do Super Admin', () => {
   it('cada destino do menu abre a própria página, sem redirecionar', async () => {
     const pages: Record<string, string> = {
-      Painel: 'Página: Painel', 'Contas e usuários': 'Página: Contas e usuários', Aquisição: 'Página: Aquisição', Amicus: 'Página: Amicus', Planos: 'Página: Planos', Cobranças: 'Página: Cobranças',
-      Integrações: 'Página: Integrações', 'Repositório': 'Página: Repositório', Atividades: 'Página: Atividades', Configurações: 'Página: Configurações',
+      Painel: 'Página: Painel',
+      'Contas e usuários': 'Página: Contas e usuários',
+      Aquisição: 'Página: Aquisição',
+      Captain: 'Página: Captain',
+      Planos: 'Página: Planos',
+      Cobranças: 'Página: Cobranças',
+      Integrações: 'Página: Integrações',
+      Repositório: 'Página: Repositório',
+      Atividades: 'Página: Atividades',
+      Configurações: 'Página: Configurações',
     };
     for (const item of ADMIN_NAV) {
       const router = open(item.to);
@@ -85,16 +110,28 @@ describe('rotas do Super Admin', () => {
     ['/superadmin/invoices', '/superadmin/billing', 'Página: Cobranças'],
     ['/superadmin/invoices/i1', '/superadmin/billing/invoices/i1', 'Página: Fatura'],
     ['/superadmin/dunning', '/superadmin/billing?tab=dunning', 'Página: Cobranças'],
-    ['/superadmin/billing/webhooks', '/superadmin/billing?tab=reconciliation&section=webhooks', 'Página: Cobranças'],
+    [
+      '/superadmin/billing/webhooks',
+      '/superadmin/billing?tab=reconciliation&section=webhooks',
+      'Página: Cobranças',
+    ],
     ['/superadmin/billing/metrics', '/superadmin/billing?tab=results', 'Página: Cobranças'],
     ['/superadmin/audit', '/superadmin/activity', 'Página: Atividades'],
     ['/superadmin/feature-flags', '/superadmin/plans?tab=functions', 'Página: Planos'],
     ['/superadmin/features?q=chave', '/superadmin/plans?tab=functions&q=chave', 'Página: Planos'],
     ['/superadmin/notices', '/superadmin/settings?tab=communication', 'Página: Configurações'],
     ['/superadmin/api-buscas', '/superadmin/integrations/courts', 'Página: Visão geral das consultas'],
-    ['/superadmin/integrations/courts/tribunais', '/superadmin/integrations/courts/estaduais', 'Página: Tribunais'],
+    [
+      '/superadmin/integrations/courts/tribunais',
+      '/superadmin/integrations/courts/estaduais',
+      'Página: Tribunais',
+    ],
     ['/superadmin/api-buscas/djen', '/superadmin/integrations/courts/djen', 'Página: Fonte'],
-    ['/superadmin/api-buscas/tribunais/tjsp', '/superadmin/integrations/courts/tribunais/tjsp', 'Página: Tribunal'],
+    [
+      '/superadmin/api-buscas/tribunais/tjsp',
+      '/superadmin/integrations/courts/tribunais/tjsp',
+      'Página: Tribunal',
+    ],
     ['/superadmin/system', '/superadmin', 'Página: Painel'],
   ])('redireciona o endereço antigo %s para %s', async (from, to, page) => {
     const router = open(from);

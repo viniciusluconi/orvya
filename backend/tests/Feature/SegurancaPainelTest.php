@@ -113,6 +113,9 @@ class SegurancaPainelTest extends TestCase
     {
         $setup = (string) file_get_contents(app_path('Core/Console/SetupCommand.php'));
         $this->assertMatchesRegularExpression("/config\\('orvya\\.demo_seed'\\) && config\\('app\\.env'\\) !== 'production'/", $setup);
-        $this->assertFalse((bool) config('orvya.demo_seed'), 'o padrão (sem DEMO_SEED) é desligado');
+        // O padrão declarado, e não o valor em uso: a instalação de desenvolvimento liga DEMO_SEED no `.env`, e é o
+        // padrão de quem não liga nada que precisa estar desligado.
+        $config = (string) file_get_contents(config_path('orvya.php'));
+        $this->assertMatchesRegularExpression("/'demo_seed' => \\\$flag\\('DEMO_SEED', false\\)/", $config);
     }
 }

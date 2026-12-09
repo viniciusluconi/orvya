@@ -26,18 +26,35 @@ export function useDismissNews() {
   const toast = useToast();
   return useMutation({
     mutationFn: (id: string) => api.post(`/notices/${id}/dismiss`, {}),
-    onSuccess: (_r, id) => qc.setQueryData<PlatformNotice[]>(NEWS_KEY, (list) => list?.filter((item) => item.id !== id)),
+    onSuccess: (_r, id) =>
+      qc.setQueryData<PlatformNotice[]>(NEWS_KEY, (list) => list?.filter((item) => item.id !== id)),
     onError: (error) => toast.error(errorMessage(error)),
   });
 }
 
 /** Link da novidade: uma tela do app abre na mesma aba ("/app/…"); um site, em outra aba. */
-function NewsLink({ href, className, children, hidden = false }: { href: string; className: string; children: ReactNode; hidden?: boolean }) {
+function NewsLink({
+  href,
+  className,
+  children,
+  hidden = false,
+}: {
+  href: string;
+  className: string;
+  children: ReactNode;
+  hidden?: boolean;
+}) {
   // A imagem leva ao mesmo lugar do "Ler mais": fica fora do teclado e dos leitores de tela, como atalho do mouse.
   const extra = hidden ? { tabIndex: -1, 'aria-hidden': true } : {};
-  return isAppPath(href)
-    ? <Link to={href} className={className} {...extra}>{children}</Link>
-    : <a href={href} target="_blank" rel="noopener noreferrer" className={className} {...extra}>{children}</a>;
+  return isAppPath(href) ? (
+    <Link to={href} className={className} {...extra}>
+      {children}
+    </Link>
+  ) : (
+    <a href={href} target="_blank" rel="noopener noreferrer" className={className} {...extra}>
+      {children}
+    </a>
+  );
 }
 
 /**
@@ -46,7 +63,13 @@ function NewsLink({ href, className, children, hidden = false }: { href: string;
  * `onDismiss` vem da pilha, que faz a saída animada antes de dispensar; sem ele (a prévia do Super Admin), o "Dispensar"
  * fica desativado.
  */
-export function NewsCard({ notice, spot, leaving, onFront, onDismiss }: {
+export function NewsCard({
+  notice,
+  spot,
+  leaving,
+  onFront,
+  onDismiss,
+}: {
   notice: PlatformNotice;
   spot?: DeckSpot;
   leaving?: boolean;
@@ -55,9 +78,17 @@ export function NewsCard({ notice, spot, leaving, onFront, onDismiss }: {
 }) {
   const [broken, setBroken] = useState<string | null>(null);
   const href = notice.hasButton && notice.buttonUrl ? notice.buttonUrl : '';
-  const image = notice.imageUrl && broken !== notice.imageUrl ? (
-    <img src={notice.imageUrl} alt="" loading="lazy" decoding="async" className="block size-full rounded-[6px] object-cover" onError={() => setBroken(notice.imageUrl)} />
-  ) : null;
+  const image =
+    notice.imageUrl && broken !== notice.imageUrl ? (
+      <img
+        src={notice.imageUrl}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        className="block size-full rounded-[6px] object-cover"
+        onError={() => setBroken(notice.imageUrl)}
+      />
+    ) : null;
   return (
     <DeckCard
       slot="news-card"
@@ -66,8 +97,23 @@ export function NewsCard({ notice, spot, leaving, onFront, onDismiss }: {
       onFront={onFront}
       title={notice.title}
       description={notice.text || undefined}
-      media={image && (href ? <NewsLink href={href} className={CARD_IMAGE} hidden>{image}</NewsLink> : <div className={CARD_IMAGE}>{image}</div>)}
-      action={href && notice.buttonText ? <NewsLink href={href} className={CARD_ACTION}>{notice.buttonText}</NewsLink> : undefined}
+      media={
+        image &&
+        (href ? (
+          <NewsLink href={href} className={CARD_IMAGE} hidden>
+            {image}
+          </NewsLink>
+        ) : (
+          <div className={CARD_IMAGE}>{image}</div>
+        ))
+      }
+      action={
+        href && notice.buttonText ? (
+          <NewsLink href={href} className={CARD_ACTION}>
+            {notice.buttonText}
+          </NewsLink>
+        ) : undefined
+      }
       dismiss={notice.dismissible ? { onClick: () => onDismiss?.(), disabled: !onDismiss } : undefined}
     />
   );

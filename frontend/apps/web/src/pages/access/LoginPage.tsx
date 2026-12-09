@@ -30,7 +30,8 @@ export default function LoginPage() {
   const settings = useAccessSettings();
   // Links de acesso antigos, enviados por e-mail: o segredo sai do endereço (não fica no histórico nem no Referer).
   useEffect(() => {
-    if (new URLSearchParams(location.hash.slice(1)).has('access')) navigate(`${location.pathname}${location.search}`, { replace: true });
+    if (new URLSearchParams(location.hash.slice(1)).has('access'))
+      navigate(`${location.pathname}${location.search}`, { replace: true });
   }, [location.hash, location.pathname, location.search, navigate]);
   // Quem volta do cadastro ou da recuperação de senha já traz o e-mail: o foco vai direto para a senha.
   const [arrivedEmail] = useState(() => carriedEmail(location.state));
@@ -50,7 +51,11 @@ export default function LoginPage() {
     if (!parsed.success) {
       const fields = new Set(parsed.error.issues.map((issue) => issue.path[0]));
       setProblems({
-        email: fields.has('email') ? (email.trim() ? 'Confira o e-mail digitado.' : 'Informe seu e-mail.') : undefined,
+        email: fields.has('email')
+          ? email.trim()
+            ? 'Confira o e-mail digitado.'
+            : 'Informe seu e-mail.'
+          : undefined,
         password: fields.has('password') ? 'Informe sua senha.' : undefined,
       });
       (fields.has('email') ? emailInput : passwordInput).current?.focus();
@@ -63,55 +68,118 @@ export default function LoginPage() {
       await refresh();
       navigate(safeNext(params.get('next'), result.redirectTo), { replace: true });
     } catch (error) {
-      setProblems({ form: error instanceof ApiError ? error.message : 'Não conseguimos entrar agora. Tente de novo.' });
+      setProblems({
+        form: error instanceof ApiError ? error.message : 'Não conseguimos entrar agora. Tente de novo.',
+      });
       passwordInput.current?.focus();
     } finally {
       setBusy(false);
     }
   };
 
-  const signupLink = settings.data?.signupEnabled
-    ? <>Ainda não usa o Orvya? <Link to="/signup">{freeTrial(offer) ? 'Teste grátis' : 'Crie sua conta'}</Link></>
-    : undefined;
+  const signupLink = settings.data?.signupEnabled ? (
+    <>
+      Ainda não usa o Orvya? <Link to="/signup">{freeTrial(offer) ? 'Teste grátis' : 'Crie sua conta'}</Link>
+    </>
+  ) : undefined;
 
   return (
     <AccessPage aside={signupLink}>
       <AccessCard>
         <AccessLogo />
-        {params.get('expired') && <Banner tone="warning">Sua sessão terminou. Entre de novo para continuar de onde parou.</Banner>}
-        {params.get('signup') === 'confirmed' && <Banner tone="success">Cadastro confirmado. Agora é só entrar.</Banner>}
+        {params.get('expired') && (
+          <Banner tone="warning">Sua sessão terminou. Entre de novo para continuar de onde parou.</Banner>
+        )}
+        {params.get('signup') === 'confirmed' && (
+          <Banner tone="success">Cadastro confirmado. Agora é só entrar.</Banner>
+        )}
         <GoogleErrorBanner />
         <div className="flex flex-col gap-2">
-        <form noValidate onSubmit={submit} aria-label="Entrar no Orvya" className="flex flex-col gap-4">
-          <Field htmlFor="email" error={problems.email}>
-            <TextInput ref={emailInput} id="email" type="email" aria-label="E-mail" autoComplete="username" placeholder="E-mail" value={email} disabled={busy}
-              onChange={(event) => { setEmail(event.target.value); setProblems((current) => ({ ...current, email: undefined, form: undefined })); }} />
-          </Field>
-          <Field htmlFor="password" error={problems.password}>
-            <PasswordInput ref={passwordInput} id="password" aria-label="Senha" autoComplete="current-password" placeholder="Senha" autoFocus={!!arrivedEmail}
-              value={password} disabled={busy} invalid={!!problems.form || undefined} aria-describedby={problems.form ? 'login-problem' : undefined}
-              onChange={(event) => { setPassword(event.target.value); setProblems((current) => ({ ...current, password: undefined, form: undefined })); }} />
-          </Field>
-          {problems.form && <FieldError id="login-problem" role="alert">{problems.form}</FieldError>}
-          <Checkbox id="remember" label="Manter conectado neste aparelho" checked={remember} disabled={busy} onCheckedChange={(checked) => setRemember(checked === true)} />
-          <Button type="submit" size="lg" block loading={busy}>Entrar</Button>
-        </form>
-        <Button variant="link" asChild className="self-center">
-          <Link to="/forgot-password" state={{ email }}>Esqueceu sua senha?</Link>
-        </Button>
-        </div>
-        {(settings.data?.googleLoginEnabled || settings.data?.appleLoginEnabled) && <>
-          <AccessOr />
-          <div className="flex flex-col gap-3">
-            {settings.data?.googleLoginEnabled && <GoogleIdentityButton next={params.get('next') || '/app'} remember={remember} />}
-            {settings.data?.appleLoginEnabled && (
-              <AppleSignInButton remember={remember} onSignedIn={(redirectTo) => navigate(safeNext(params.get('next'), redirectTo), { replace: true })} />
+          <form noValidate onSubmit={submit} aria-label="Entrar no Orvya" className="flex flex-col gap-4">
+            <Field htmlFor="email" error={problems.email}>
+              <TextInput
+                ref={emailInput}
+                id="email"
+                type="email"
+                aria-label="E-mail"
+                autoComplete="username"
+                placeholder="E-mail"
+                value={email}
+                disabled={busy}
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  setProblems((current) => ({ ...current, email: undefined, form: undefined }));
+                }}
+              />
+            </Field>
+            <Field htmlFor="password" error={problems.password}>
+              <PasswordInput
+                ref={passwordInput}
+                id="password"
+                aria-label="Senha"
+                autoComplete="current-password"
+                placeholder="Senha"
+                autoFocus={!!arrivedEmail}
+                value={password}
+                disabled={busy}
+                invalid={!!problems.form || undefined}
+                aria-describedby={problems.form ? 'login-problem' : undefined}
+                onChange={(event) => {
+                  setPassword(event.target.value);
+                  setProblems((current) => ({ ...current, password: undefined, form: undefined }));
+                }}
+              />
+            </Field>
+            {problems.form && (
+              <FieldError id="login-problem" role="alert">
+                {problems.form}
+              </FieldError>
             )}
-          </div>
-        </>}
+            <Checkbox
+              id="remember"
+              label="Manter conectado neste aparelho"
+              checked={remember}
+              disabled={busy}
+              onCheckedChange={(checked) => setRemember(checked === true)}
+            />
+            <Button type="submit" size="lg" block loading={busy}>
+              Entrar
+            </Button>
+          </form>
+          <Button variant="link" asChild className="self-center">
+            <Link to="/forgot-password" state={{ email }}>
+              Esqueceu sua senha?
+            </Link>
+          </Button>
+        </div>
+        {(settings.data?.googleLoginEnabled || settings.data?.appleLoginEnabled) && (
+          <>
+            <AccessOr />
+            <div className="flex flex-col gap-3">
+              {settings.data?.googleLoginEnabled && (
+                <GoogleIdentityButton next={params.get('next') || '/app'} remember={remember} />
+              )}
+              {settings.data?.appleLoginEnabled && (
+                <AppleSignInButton
+                  remember={remember}
+                  onSignedIn={(redirectTo) =>
+                    navigate(safeNext(params.get('next'), redirectTo), { replace: true })
+                  }
+                />
+              )}
+            </div>
+          </>
+        )}
         <p className="access-legal text-center">
-          Ao acessar, você aceita os <a href={siteUrl('/termos')} target="_blank" rel="noreferrer">Termos de Uso</a> e
-          a <a href={siteUrl('/privacidade')} target="_blank" rel="noreferrer">Política de Privacidade</a> do Orvya.
+          Ao acessar, você aceita os{' '}
+          <a href={siteUrl('/termos')} target="_blank" rel="noreferrer">
+            Termos de Uso
+          </a>{' '}
+          e a{' '}
+          <a href={siteUrl('/privacidade')} target="_blank" rel="noreferrer">
+            Política de Privacidade
+          </a>{' '}
+          do Orvya.
         </p>
       </AccessCard>
     </AccessPage>

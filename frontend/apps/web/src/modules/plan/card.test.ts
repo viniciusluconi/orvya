@@ -53,7 +53,14 @@ describe('cartão do checkout', () => {
   });
 
   it('pede 4 dígitos de código no Amex e 3 nas demais bandeiras', () => {
-    const base = { expiry: '12/30', holderName: 'Maria Titular', document: '529.982.247-25', phone: '(45) 99809-4531', postalCode: '85851-000', addressNumber: '100' };
+    const base = {
+      expiry: '12/30',
+      holderName: 'Maria Titular',
+      document: '529.982.247-25',
+      phone: '(45) 99809-4531',
+      postalCode: '85851-000',
+      addressNumber: '100',
+    };
     expect(cardFormSchema.safeParse({ ...base, number: '4539656048392220', ccv: '737' }).success).toBe(true);
     const amex = cardFormSchema.safeParse({ ...base, number: '347175696623141', ccv: '737' });
     expect(amex.success).toBe(false);
@@ -63,12 +70,33 @@ describe('cartão do checkout', () => {
   it('monta o corpo do pagamento só com dígitos e o ano com 4 dígitos', () => {
     expect(
       cardPayload(
-        { number: '4539 6560 4839 2220', expiry: '12/30', ccv: '737', holderName: ' Maria Titular ', document: '529.982.247-25', phone: '(45) 99809-4531', postalCode: '85851-000', addressNumber: ' 100 ' },
+        {
+          number: '4539 6560 4839 2220',
+          expiry: '12/30',
+          ccv: '737',
+          holderName: ' Maria Titular ',
+          document: '529.982.247-25',
+          phone: '(45) 99809-4531',
+          postalCode: '85851-000',
+          addressNumber: ' 100 ',
+        },
         'financeiro@alfa.test',
       ),
     ).toEqual({
-      card: { holderName: 'Maria Titular', number: '4539656048392220', expiryMonth: '12', expiryYear: '2030', ccv: '737' },
-      holder: { cpfCnpj: '52998224725', email: 'financeiro@alfa.test', phone: '45998094531', postalCode: '85851000', addressNumber: '100' },
+      card: {
+        holderName: 'Maria Titular',
+        number: '4539656048392220',
+        expiryMonth: '12',
+        expiryYear: '2030',
+        ccv: '737',
+      },
+      holder: {
+        cpfCnpj: '52998224725',
+        email: 'financeiro@alfa.test',
+        phone: '45998094531',
+        postalCode: '85851000',
+        addressNumber: '100',
+      },
     });
   });
 });

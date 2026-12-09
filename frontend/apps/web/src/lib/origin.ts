@@ -8,13 +8,18 @@ import { arrivalOrigin, originFromSearch, withOrigin, type Origin } from '@orvya
 let arrival: Origin | null = null;
 
 /** Lê a chegada uma vez por carregamento da página (chamado na inicialização do app). */
-export function captureOrigin(location: { pathname: string; search: string } = window.location, referrer = document.referrer): Origin {
+export function captureOrigin(
+  location: { pathname: string; search: string } = window.location,
+  referrer = document.referrer,
+): Origin {
   arrival ??= arrivalOrigin(location, referrer);
   return arrival;
 }
 
 /** A origem da chegada mais a da URL atual (a da URL vale mais: é o link mais recente que a pessoa seguiu). */
-export function currentOrigin(search: string = typeof window === 'undefined' ? '' : window.location.search): Origin {
+export function currentOrigin(
+  search: string = typeof window === 'undefined' ? '' : window.location.search,
+): Origin {
   return { ...(arrival ?? {}), ...originFromSearch(search) };
 }
 

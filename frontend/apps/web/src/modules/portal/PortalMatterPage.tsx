@@ -2,7 +2,17 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { MATTER_STATUS_LABEL, MATTER_TYPE_LABEL, MODALITY_LABEL } from '@orvya/shared';
-import { Icon, BackLink, Badge, Card, DescriptionList, EmptyState, PageHeader, RichTextView, Skeleton } from '@orvya/ui';
+import {
+  Icon,
+  BackLink,
+  Badge,
+  Card,
+  DescriptionList,
+  EmptyState,
+  PageHeader,
+  RichTextView,
+  Skeleton,
+} from '@orvya/ui';
 import { api, ApiError } from '@/lib/api';
 import { date, dateTime } from '@/lib/format';
 
@@ -26,14 +36,33 @@ interface Detail {
   lastMovementAt: string | null;
   responsibleName: string | null;
   movements: { id: string; occurredAt: string; contentHtml: string }[];
-  hearings: { id: string; title: string; startAt: string; location: string | null; modality: keyof typeof MODALITY_LABEL | null; meetingUrl: string | null }[];
-  documents: { id: string; kind: string; description: string; fileName: string | null; url: string | null; createdAt: string }[];
+  hearings: {
+    id: string;
+    title: string;
+    startAt: string;
+    location: string | null;
+    modality: keyof typeof MODALITY_LABEL | null;
+    meetingUrl: string | null;
+  }[];
+  documents: {
+    id: string;
+    kind: string;
+    description: string;
+    fileName: string | null;
+    url: string | null;
+    createdAt: string;
+  }[];
 }
 
 /** Portal: detalhe do processo — andamentos compartilhados, próximas audiências e documentos. */
 export default function PortalMatterPage() {
   const { id } = useParams();
-  const q = useQuery({ queryKey: ['portal', 'matter', id], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Detail>(`/portal/matters/${id}`, undefined, { signal }), retry: false });
+  const q = useQuery({
+    queryKey: ['portal', 'matter', id],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<Detail>(`/portal/matters/${id}`, undefined, { signal }),
+    retry: false,
+  });
   // O link de volta do design system, o mesmo do aplicativo e do Super Admin (link de rota, e não botão).
   const back = <BackLink to="/portal" label="Meus processos" />;
   if (q.isLoading) return <Skeleton count={5} height={48} />;
@@ -41,18 +70,37 @@ export default function PortalMatterPage() {
     return (
       <>
         <PageHeader title="Processo" back={back} />
-        <ErrorCard onRetry={() => q.refetch()} error={q.error} title={q.error instanceof ApiError && q.error.status === 404 ? 'Processo não encontrado.' : 'Não foi possível carregar o processo.'} />
+        <ErrorCard
+          onRetry={() => q.refetch()}
+          error={q.error}
+          title={
+            q.error instanceof ApiError && q.error.status === 404
+              ? 'Processo não encontrado.'
+              : 'Não foi possível carregar o processo.'
+          }
+        />
       </>
     );
   const d = q.data!;
   return (
     <>
-      <PageHeader title={d.title} back={back} subtitle={<Badge tone={d.status === 'ACTIVE' ? 'success' : 'neutral'}>{MATTER_STATUS_LABEL[d.status]}</Badge>} />
+      <PageHeader
+        title={d.title}
+        back={back}
+        subtitle={
+          <Badge tone={d.status === 'ACTIVE' ? 'success' : 'neutral'}>{MATTER_STATUS_LABEL[d.status]}</Badge>
+        }
+      />
       <div className="grid-main-side">
         <div className="stack">
           <Card title="Andamentos">
             {d.movements.length === 0 ? (
-              <EmptyState compact illustration="history" title="Nenhum andamento compartilhado" description="O escritório compartilha aqui os andamentos relevantes." />
+              <EmptyState
+                compact
+                illustration="history"
+                title="Nenhum andamento compartilhado"
+                description="O escritório compartilha aqui os andamentos relevantes."
+              />
             ) : (
               <ul className={timeline}>
                 {d.movements.map((m) => (
@@ -74,8 +122,12 @@ export default function PortalMatterPage() {
                 ...(d.cnjFormatted ? ([['Número', d.cnjFormatted]] as [string, string][]) : []),
                 ...(d.actionType ? ([['Classe', d.actionType]] as [string, string][]) : []),
                 ...(d.court ? ([['Juízo', d.court]] as [string, string][]) : []),
-                ...(d.distributedAt ? ([['Distribuído em', date(d.distributedAt)]] as [string, string][]) : []),
-                ...(d.responsibleName ? ([['Advogado responsável', d.responsibleName]] as [string, string][]) : []),
+                ...(d.distributedAt
+                  ? ([['Distribuído em', date(d.distributedAt)]] as [string, string][])
+                  : []),
+                ...(d.responsibleName
+                  ? ([['Advogado responsável', d.responsibleName]] as [string, string][])
+                  : []),
               ]}
             />
           </Card>
@@ -88,8 +140,21 @@ export default function PortalMatterPage() {
                   <li key={h.id} className={timelineItem}>
                     <strong>{h.title}</strong>
                     <div className={muted}>{dateTime(h.startAt)}</div>
-                    <div className={muted}>{[h.modality ? MODALITY_LABEL[h.modality] : null, h.location].filter(Boolean).join(' · ')}</div>
-                    {h.meetingUrl && <a href={h.meetingUrl} target="_blank" rel="noopener noreferrer" className="inline-link">Acessar sala virtual</a>}
+                    <div className={muted}>
+                      {[h.modality ? MODALITY_LABEL[h.modality] : null, h.location]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </div>
+                    {h.meetingUrl && (
+                      <a
+                        href={h.meetingUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-link"
+                      >
+                        Acessar sala virtual
+                      </a>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -102,8 +167,17 @@ export default function PortalMatterPage() {
               <ul className={timeline}>
                 {d.documents.map((doc) => (
                   <li key={doc.id} className={timelineItem}>
-                    <a href={`/api/v1/portal/documents/${doc.id}/download`} target="_blank" rel="noopener noreferrer" className="row">
-                      {doc.kind === 'LINK' ? <Icon name="external-link" size="xs" aria-hidden /> : <Icon name="download" size="xs" aria-hidden />}
+                    <a
+                      href={`/api/v1/portal/documents/${doc.id}/download`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="row"
+                    >
+                      {doc.kind === 'LINK' ? (
+                        <Icon name="external-link" size="xs" aria-hidden />
+                      ) : (
+                        <Icon name="download" size="xs" aria-hidden />
+                      )}
                       {doc.description}
                     </a>
                     <div className={muted}>{date(doc.createdAt)}</div>

@@ -51,13 +51,24 @@ export interface CarnetDetail {
   parcels: CarnetParcel[];
 }
 
-export const chargeDetailKey = (accountId: string, id: string) => ['financial', 'charges', 'detail', accountId, id];
+export const chargeDetailKey = (accountId: string, id: string) => [
+  'financial',
+  'charges',
+  'detail',
+  accountId,
+  id,
+];
 export const carnetKey = (accountId: string, id: string) => ['financial', 'charges', 'carnet', accountId, id];
 
 export function useChargeDetail(accountId: string, id: string | null) {
   return useQuery({
     queryKey: chargeDetailKey(accountId, id ?? ''),
-    queryFn: ({ signal }: { signal: AbortSignal }) => api.get<ChargeDetail>(`/financial/charges/${encodeURIComponent(id!)}/detail`, { accountId }, { signal }),
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<ChargeDetail>(
+        `/financial/charges/${encodeURIComponent(id!)}/detail`,
+        { accountId },
+        { signal },
+      ),
     enabled: !!id,
   });
 }
@@ -65,7 +76,12 @@ export function useChargeDetail(accountId: string, id: string | null) {
 export function useCarnet(accountId: string, id: string | null) {
   return useQuery({
     queryKey: carnetKey(accountId, id ?? ''),
-    queryFn: ({ signal }: { signal: AbortSignal }) => api.get<CarnetDetail>(`/financial/charges/carnets/${encodeURIComponent(id!)}`, { accountId }, { signal }),
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<CarnetDetail>(
+        `/financial/charges/carnets/${encodeURIComponent(id!)}`,
+        { accountId },
+        { signal },
+      ),
     enabled: !!id,
   });
 }

@@ -14,11 +14,17 @@ export function inspectTokenUsage(files, tokens, externalTokens = [], { exported
   const problems = [];
   for (const { path, source } of files) {
     source.split('\n').forEach((line, index) => {
-      if (/<table(?=[\s>])/.test(line) && !/\/components\/(Table|ui\/table)\.tsx$/.test(path.replaceAll('\\', '/')))
+      // `shadcn/table.tsx` é a primitiva que o componente central embrulha: é onde o `<table>` cru mora.
+      if (
+        /<table(?=[\s>])/.test(line) &&
+        !/\/(components\/(Table|ui\/table)|shadcn\/table)\.tsx$/.test(path.replaceAll('\\', '/'))
+      )
         problems.push(`${path}:${index + 1}: use o componente Table central (components/ui/table)`);
       // D-22: as telas não usam CSS Modules; o GovBR-DS foi revertido (componentes br-*, ::part e variáveis --br-*).
       if (/\bfrom\s+['"][^'"]+\.module\.css['"]|\bimport\s+['"][^'"]+\.module\.css['"]/.test(line))
-        problems.push(`${path}:${index + 1}: CSS Module fora do padrão (use Tailwind e as primitivas de packages/ui)`);
+        problems.push(
+          `${path}:${index + 1}: CSS Module fora do padrão (use Tailwind e as primitivas de packages/ui)`,
+        );
       if (/<\/?br-[a-z]|::part\(|--br-[\w-]+/.test(line))
         problems.push(`${path}:${index + 1}: resíduo do GovBR-DS revertido`);
       if (line.includes('lint-allow-hex')) return;
@@ -27,7 +33,8 @@ export function inspectTokenUsage(files, tokens, externalTokens = [], { exported
         problems.push(`${path}:${index + 1}: cor fora dos tokens`);
       for (const match of line.matchAll(/var\(--([\w-]+)\)/g)) {
         // Variáveis `--radix-*` são definidas pelo Radix em tempo de execução nos próprios elementos.
-        if (!defined.has(match[1]) && !match[1].startsWith('radix-')) problems.push(`${path}:${index + 1}: token inexistente --${match[1]}`);
+        if (!defined.has(match[1]) && !match[1].startsWith('radix-'))
+          problems.push(`${path}:${index + 1}: token inexistente --${match[1]}`);
       }
     });
   }

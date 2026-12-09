@@ -10,10 +10,14 @@ export const Toasts = () => {
   useEffect(() => {
     // Fire after the provider's <Toaster> has subscribed (effects run child-first).
     const t = setTimeout(() => {
-    toast.success('O contato foi excluído.', { id: 't1', action: { label: 'Desfazer', onClick: () => undefined }, duration: STAY });
-    toast.info('Os processos selecionados estão sendo encerrados.', { id: 't2', duration: STAY });
-    toast.warning('Revise os dados antes de continuar.', { id: 't3', duration: STAY });
-    toast.error('Revise os campos indicados.', { id: 't4', duration: STAY });
+      toast.success('O contato foi excluído.', {
+        id: 't1',
+        action: { label: 'Desfazer', onClick: () => undefined },
+        duration: STAY,
+      });
+      toast.info('Os processos selecionados estão sendo encerrados.', { id: 't2', duration: STAY });
+      toast.warning('Revise os dados antes de continuar.', { id: 't3', duration: STAY });
+      toast.error('Revise os campos indicados.', { id: 't4', duration: STAY });
     }, 100);
     return () => clearTimeout(t);
   }, [toast]);
@@ -23,7 +27,12 @@ export const Toasts = () => {
 export const Confirm = () => {
   const confirm = useConfirm();
   useEffect(() => {
-    void confirm({ title: 'Deseja excluir este processo?', message: 'Esta ação não pode ser desfeita.', confirmLabel: 'Excluir mesmo assim', danger: true });
+    void confirm({
+      title: 'Deseja excluir este processo?',
+      message: 'Esta ação não pode ser desfeita.',
+      confirmLabel: 'Excluir mesmo assim',
+      danger: true,
+    });
   }, [confirm]);
   return <Button variant="outline">Confirmação</Button>;
 };
@@ -31,7 +40,12 @@ export const Confirm = () => {
 export const TypeToConfirm = () => {
   const confirm = useConfirm();
   useEffect(() => {
-    void confirm({ title: 'Excluir escritório?', typeToConfirm: 'Silva & Associados', danger: true, confirmLabel: 'Excluir' });
+    void confirm({
+      title: 'Excluir escritório?',
+      typeToConfirm: 'Silva & Associados',
+      danger: true,
+      confirmLabel: 'Excluir',
+    });
   }, [confirm]);
   return <Button variant="outline">Digite para confirmar</Button>;
 };

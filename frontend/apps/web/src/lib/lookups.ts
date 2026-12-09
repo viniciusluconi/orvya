@@ -18,9 +18,18 @@ export interface TeamLite {
 }
 
 export function useMembers() {
-  const q = useQuery({ queryKey: ['lookups', 'members'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<MemberLite[]>('/lookups/members', undefined, { signal }), staleTime: 300_000 });
+  const q = useQuery({
+    queryKey: ['lookups', 'members'],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<MemberLite[]>('/lookups/members', undefined, { signal }),
+    staleTime: 300_000,
+  });
   const byId = new Map((q.data ?? []).map((m) => [m.userId, m]));
-  return { ...q, members: q.data ?? [], name: (id?: string | null) => (id ? byId.get(id)?.name ?? '—' : '—') };
+  return {
+    ...q,
+    members: q.data ?? [],
+    name: (id?: string | null) => (id ? (byId.get(id)?.name ?? '—') : '—'),
+  };
 }
 
 /** "1.1.10" × "1.1.4" por partes numéricas: negativo, zero ou positivo. */
@@ -40,16 +49,40 @@ export function compareVersions(a: string, b: string): number {
  * em vez de enviar dados que a API anterior descartaria. Sem resposta, vale como versão anterior.
  */
 export function useBackendSince(version: string): boolean {
-  const q = useQuery({ queryKey: ['public', 'version'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<{ version: string }>('/version', undefined, { signal }), retry: false, staleTime: 300_000 });
+  const q = useQuery({
+    queryKey: ['public', 'version'],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<{ version: string }>('/version', undefined, { signal }),
+    retry: false,
+    staleTime: 300_000,
+  });
   return typeof q.data?.version === 'string' && compareVersions(q.data.version, version) >= 0;
 }
 
 export function useTeams() {
-  const q = useQuery({ queryKey: ['lookups', 'teams'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<TeamLite[]>('/lookups/teams', undefined, { signal }), staleTime: 300_000 });
+  const q = useQuery({
+    queryKey: ['lookups', 'teams'],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<TeamLite[]>('/lookups/teams', undefined, { signal }),
+    staleTime: 300_000,
+  });
   return { ...q, teams: q.data ?? [] };
 }
 
-export type SuggestType = 'contact' | 'client' | 'matter' | 'lawsuit' | 'consultation' | 'matter-or-consultation' | 'user' | 'team' | 'responsible' | 'stakeholder-role' | 'court' | 'folder' | 'action-type';
+export type SuggestType =
+  | 'contact'
+  | 'client'
+  | 'matter'
+  | 'lawsuit'
+  | 'consultation'
+  | 'matter-or-consultation'
+  | 'user'
+  | 'team'
+  | 'responsible'
+  | 'stakeholder-role'
+  | 'court'
+  | 'folder'
+  | 'action-type';
 
 /** Loader para <Autocomplete load={suggest('contact')} />. */
 export const suggest =

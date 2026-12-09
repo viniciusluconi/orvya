@@ -1,8 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addBusinessDays, cnjCheckDigits, cnpjFromBase, computeRetentions, cpfFromBase, DEFAULT_TAX_RULES, easterSunday,
-  formatBRL, formatCnj, formatCpfCnpj, isValidCnj, isValidCnpj, isValidCpf, isValidCpfCnpj, nationalHolidays, parseBRL,
-  parseISODate, passwordProblem, Permissions, hasPlatformPermission, toISODate, countBusinessDays, isValidEmail, activityQuickSchema,
+  addBusinessDays,
+  cnjCheckDigits,
+  cnpjFromBase,
+  computeRetentions,
+  cpfFromBase,
+  DEFAULT_TAX_RULES,
+  easterSunday,
+  formatBRL,
+  formatCnj,
+  formatCpfCnpj,
+  isValidCnj,
+  isValidCnpj,
+  isValidCpf,
+  isValidCpfCnpj,
+  nationalHolidays,
+  parseBRL,
+  parseISODate,
+  passwordProblem,
+  Permissions,
+  hasPlatformPermission,
+  toISODate,
+  countBusinessDays,
+  isValidEmail,
+  activityQuickSchema,
   deadline,
 } from './index';
 import type { MemberCtx } from './index';
@@ -31,7 +52,9 @@ describe('documentos', () => {
     const num = `1000123${dv}20268260100`;
     expect(isValidCnj(num)).toBe(true);
     expect(formatCnj(num)).toBe(`1000123-${dv}.2026.8.26.0100`);
-    expect(isValidCnj('10001230020268260100'.replace(/^(.{7})../, `$1${dv === '99' ? '98' : '99'}`))).toBe(false);
+    expect(isValidCnj('10001230020268260100'.replace(/^(.{7})../, `$1${dv === '99' ? '98' : '99'}`))).toBe(
+      false,
+    );
   });
 });
 
@@ -68,11 +91,17 @@ describe('dias úteis e feriados', () => {
 
 describe('prazo pela disponibilização no Diário (CPC, arts. 220 e 224)', () => {
   const hol = new Set([2025, 2026, 2027].flatMap((y) => nationalHolidays(y).map((x) => x.date)));
-  const due = (date: string, days: number, options?: Parameters<typeof deadline>[3]) => toISODate(deadline(parseISODate(date), days, hol, options).due);
+  const due = (date: string, days: number, options?: Parameters<typeof deadline>[3]) =>
+    toISODate(deadline(parseISODate(date), days, hol, options).due);
 
   it('publica no 1º dia útil seguinte e conta a partir do 1º dia útil depois da publicação', () => {
     const r = deadline(parseISODate('2026-10-20'), 15, hol);
-    expect([toISODate(r.published), toISODate(r.start), toISODate(r.due), r.suspended]).toEqual(['2026-10-21', '2026-10-22', '2026-11-12', false]);
+    expect([toISODate(r.published), toISODate(r.start), toISODate(r.due), r.suspended]).toEqual([
+      '2026-10-21',
+      '2026-10-22',
+      '2026-11-12',
+      false,
+    ]);
   });
   it('suspende de 20/12 a 20/01, inclusive', () => {
     const r = deadline(parseISODate('2026-12-01'), 15, hol);
@@ -88,7 +117,9 @@ describe('prazo pela disponibilização no Diário (CPC, arts. 220 e 224)', () =
   it('com a data da publicação já informada, começa no dia útil seguinte a ela', () => {
     expect(due('2026-10-21', 15, { fromPublication: true })).toBe('2026-11-12');
     // sexta-feira: a contagem começa na segunda (Súmula 310 do STF)
-    expect(toISODate(deadline(parseISODate('2026-10-23'), 1, hol, { fromPublication: true }).start)).toBe('2026-10-26');
+    expect(toISODate(deadline(parseISODate('2026-10-23'), 1, hol, { fromPublication: true }).start)).toBe(
+      '2026-10-26',
+    );
   });
 });
 
@@ -111,7 +142,13 @@ describe('dinheiro e retenções', () => {
 });
 
 describe('permissões', () => {
-  const m = (profile: MemberCtx['profile'], userId = 'u1'): MemberCtx => ({ userId, profile, isAdmin: false, canAccessFinancial: false, canAccessHonoraries: false });
+  const m = (profile: MemberCtx['profile'], userId = 'u1'): MemberCtx => ({
+    userId,
+    profile,
+    isAdmin: false,
+    canAccessFinancial: false,
+    canAccessHonoraries: false,
+  });
   const task = { type: 'TASK' as const, createdById: 'u2', responsibleId: 'u1' };
   const deadline = { type: 'DEADLINE' as const, createdById: 'u1', responsibleId: 'u3' };
   it('colaborador não cria prazos', () => {
@@ -134,8 +171,15 @@ describe('permissões', () => {
   it('visibilidade de processos', () => {
     const x = { createdById: 'u2', responsibleId: 'u2', visibility: 'PRIVATE' as const };
     expect(Permissions.canViewMatter(m('AUTONOMOUS_LAWYER'), x)).toBe(false);
-    expect(Permissions.canViewMatter(m('AUTONOMOUS_LAWYER'), { ...x, visibility: 'TEAM', teamId: 't1' })).toBe(false);
-    expect(Permissions.canViewMatter({ ...m('AUTONOMOUS_LAWYER'), teamIds: ['t1'] }, { ...x, visibility: 'TEAM', teamId: 't1' })).toBe(true);
+    expect(
+      Permissions.canViewMatter(m('AUTONOMOUS_LAWYER'), { ...x, visibility: 'TEAM', teamId: 't1' }),
+    ).toBe(false);
+    expect(
+      Permissions.canViewMatter(
+        { ...m('AUTONOMOUS_LAWYER'), teamIds: ['t1'] },
+        { ...x, visibility: 'TEAM', teamId: 't1' },
+      ),
+    ).toBe(true);
     expect(Permissions.can(m('COLLABORATOR'), 'publications.access')).toBe(false);
   });
   it('edição de registro alheio segue a matriz: só o Coordenador', () => {
@@ -146,13 +190,22 @@ describe('permissões', () => {
     expect(Permissions.canEditRecord(m('COORDINATOR'), others)).toBe(true);
     // Contatos não têm responsável: vale só a autoria.
     expect(Permissions.canEditRecord(m('AUTONOMOUS_LAWYER'), { createdById: 'u2' })).toBe(false);
-    expect(Permissions.canEditRecord(m('AUTONOMOUS_LAWYER'), { createdById: 'u2', responsibleId: null })).toBe(false);
+    expect(
+      Permissions.canEditRecord(m('AUTONOMOUS_LAWYER'), { createdById: 'u2', responsibleId: null }),
+    ).toBe(false);
   });
   it('registro próprio: criador edita; responsável edita, salvo o colaborador', () => {
-    for (const profile of ['COLLABORATOR', 'SUPERVISED_LAWYER', 'AUTONOMOUS_LAWYER'] as const) expect(Permissions.canEditRecord(m(profile), { createdById: 'u1', responsibleId: 'u3' })).toBe(true);
-    expect(Permissions.canEditRecord(m('SUPERVISED_LAWYER'), { createdById: 'u2', responsibleId: 'u1' })).toBe(true);
-    expect(Permissions.canEditRecord(m('AUTONOMOUS_LAWYER'), { createdById: 'u2', responsibleId: 'u1' })).toBe(true);
-    expect(Permissions.canEditRecord(m('COLLABORATOR'), { createdById: 'u2', responsibleId: 'u1' })).toBe(false);
+    for (const profile of ['COLLABORATOR', 'SUPERVISED_LAWYER', 'AUTONOMOUS_LAWYER'] as const)
+      expect(Permissions.canEditRecord(m(profile), { createdById: 'u1', responsibleId: 'u3' })).toBe(true);
+    expect(
+      Permissions.canEditRecord(m('SUPERVISED_LAWYER'), { createdById: 'u2', responsibleId: 'u1' }),
+    ).toBe(true);
+    expect(
+      Permissions.canEditRecord(m('AUTONOMOUS_LAWYER'), { createdById: 'u2', responsibleId: 'u1' }),
+    ).toBe(true);
+    expect(Permissions.canEditRecord(m('COLLABORATOR'), { createdById: 'u2', responsibleId: 'u1' })).toBe(
+      false,
+    );
   });
   it('plataforma', () => {
     expect(hasPlatformPermission('SUPPORT', 'platform.write')).toBe(false);

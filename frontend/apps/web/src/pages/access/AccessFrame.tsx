@@ -11,7 +11,12 @@ import './access.css';
  * apoio (`aside`). Sem rodapé, como na tela de referência. `brand` mostra a marca acima do cartão (nas telas de etapas); no login
  * ela fica dentro do cartão.
  */
-export function AccessPage({ children, aside, size = 'base', brand }: {
+export function AccessPage({
+  children,
+  aside,
+  size = 'base',
+  brand,
+}: {
   children: ReactNode;
   aside?: ReactNode;
   size?: 'base' | 'wide' | 'xwide';
@@ -19,7 +24,9 @@ export function AccessPage({ children, aside, size = 'base', brand }: {
 }) {
   return (
     <div className="access-page">
-      <a className="skip-link" href="#conteudo">Pular para o conteúdo</a>
+      <a className="skip-link" href="#conteudo">
+        Pular para o conteúdo
+      </a>
       <main id="conteudo" tabIndex={-1} className="access-main">
         <div className="access-column" data-size={size}>
           {brand && <AccessBrand to={brand} />}
@@ -36,7 +43,16 @@ export function AccessBrand({ to }: { to: 'login' | 'app' | 'static' }) {
   const logo = <Logo width={168} />;
   return (
     <div className="access-brand">
-      {to === 'static' ? <span>{logo}</span> : <Link to={to === 'login' ? '/login' : '/app/workspace'} aria-label={to === 'login' ? 'Orvya, ir para o login' : 'Orvya, ir para a Área de trabalho'}>{logo}</Link>}
+      {to === 'static' ? (
+        <span>{logo}</span>
+      ) : (
+        <Link
+          to={to === 'login' ? '/login' : '/app/workspace'}
+          aria-label={to === 'login' ? 'Orvya, ir para o login' : 'Orvya, ir para a Área de trabalho'}
+        >
+          {logo}
+        </Link>
+      )}
     </div>
   );
 }
@@ -45,7 +61,12 @@ export function AccessBrand({ to }: { to: 'login' | 'app' | 'static' }) {
  * Cartão branco das telas de acesso. `progress` põe a barra de andamento no topo (as etapas do cadastro e da senha), com o
  * texto lido pelos leitores de tela ("Etapa 2 de 5").
  */
-export function AccessCard({ children, progress, className, labelledBy }: {
+export function AccessCard({
+  children,
+  progress,
+  className,
+  labelledBy,
+}: {
   children: ReactNode;
   progress?: { step: number; total: number; label?: string };
   className?: string;
@@ -60,25 +81,59 @@ export function AccessCard({ children, progress, className, labelledBy }: {
 }
 
 /** Barra de andamento grossa, com o percentual dentro da parte preenchida; o leitor de tela ouve "Etapa 2 de 5 (40%)". */
-function AccessProgress({ step, total, label = 'Andamento' }: { step: number; total: number; label?: string }) {
+function AccessProgress({
+  step,
+  total,
+  label = 'Andamento',
+}: {
+  step: number;
+  total: number;
+  label?: string;
+}) {
   const percent = Math.round(Math.min(1, Math.max(0, step / total)) * 100);
   return (
-    <div className="access-progress" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-valuetext={`Etapa ${step} de ${total} (${percent}%)`}>
-      <div className="access-progress-fill" style={{ width: `${percent}%` }}><span aria-hidden>{percent}%</span></div>
+    <div
+      className="access-progress"
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={percent}
+      aria-valuetext={`Etapa ${step} de ${total} (${percent}%)`}
+    >
+      <div className="access-progress-fill" style={{ width: `${percent}%` }}>
+        <span aria-hidden>{percent}%</span>
+      </div>
     </div>
   );
 }
 
 /** Logotipo no topo do cartão de login. */
 export function AccessLogo() {
-  return <div className="access-logo"><Logo width={168} /></div>;
+  return (
+    <div className="access-logo">
+      <Logo width={168} />
+    </div>
+  );
 }
 
 /** Título da etapa (h1) e a frase de apoio logo abaixo. */
-export function AccessHeading({ id, title, children, center }: { id?: string; title: ReactNode; children?: ReactNode; center?: boolean }) {
+export function AccessHeading({
+  id,
+  title,
+  children,
+  center,
+}: {
+  id?: string;
+  title: ReactNode;
+  children?: ReactNode;
+  center?: boolean;
+}) {
   return (
     <header className={cn('flex flex-col gap-2', center && 'items-center text-center')}>
-      <h1 id={id} className="access-title">{title}</h1>
+      <h1 id={id} className="access-title">
+        {title}
+      </h1>
       {children && <p className="access-lead">{children}</p>}
     </header>
   );
@@ -88,7 +143,12 @@ export function AccessHeading({ id, title, children, center }: { id?: string; ti
  * "Voltar" em texto à esquerda e a ação principal à direita. O "Voltar" fica num invólucro próprio: um botão `cancel`
  * como filho direto transformaria os vizinhos em ações de texto (regra dos rodapés de modal em global.css).
  */
-export function AccessActions({ onBack, backLabel = 'Voltar', backDisabled, children }: {
+export function AccessActions({
+  onBack,
+  backLabel = 'Voltar',
+  backDisabled,
+  children,
+}: {
   onBack?: () => void;
   backLabel?: string;
   backDisabled?: boolean;
@@ -96,7 +156,15 @@ export function AccessActions({ onBack, backLabel = 'Voltar', backDisabled, chil
 }) {
   return (
     <div className="access-actions">
-      {onBack ? <span className="flex"><Button variant="cancel" className="px-0" disabled={backDisabled} onClick={onBack}>{backLabel}</Button></span> : <span aria-hidden />}
+      {onBack ? (
+        <span className="flex">
+          <Button variant="cancel" className="px-0" disabled={backDisabled} onClick={onBack}>
+            {backLabel}
+          </Button>
+        </span>
+      ) : (
+        <span aria-hidden />
+      )}
       {children}
     </div>
   );
@@ -108,7 +176,13 @@ export function AccessOr() {
 }
 
 /** Respostas de um clique: escolher uma já leva à etapa seguinte. */
-export function ChoiceList<V extends string>({ label, options, value, onPick, disabled }: {
+export function ChoiceList<V extends string>({
+  label,
+  options,
+  value,
+  onPick,
+  disabled,
+}: {
   label: string;
   options: readonly { value: V; label: string }[];
   value?: V | '';
@@ -119,7 +193,13 @@ export function ChoiceList<V extends string>({ label, options, value, onPick, di
     <ul className="access-choices" aria-label={label}>
       {options.map((option) => (
         <li key={option.value}>
-          <button type="button" className="access-choice" aria-pressed={value === option.value} disabled={disabled} onClick={() => onPick(option.value)}>
+          <button
+            type="button"
+            className="access-choice"
+            aria-pressed={value === option.value}
+            disabled={disabled}
+            onClick={() => onPick(option.value)}
+          >
             <span>{option.label}</span>
             <ChevronRight size="sm" aria-hidden />
           </button>
@@ -135,13 +215,18 @@ function hasSequence(value: string) {
   for (let i = 0; i + 3 < chars.length; i++) {
     const codes = chars.slice(i, i + 4).map((char) => char.codePointAt(0)!);
     const step = codes[1] - codes[0];
-    if (Math.abs(step) === 1 && codes.every((code, index) => index === 0 || code - codes[index - 1] === step)) return true;
+    if (Math.abs(step) === 1 && codes.every((code, index) => index === 0 || code - codes[index - 1] === step))
+      return true;
   }
   return false;
 }
 
 const PASSWORD_TIPS = [
-  { key: 'case', label: 'Maiúsculas e minúsculas', met: (v: string) => /\p{Ll}/u.test(v) && /\p{Lu}/u.test(v) },
+  {
+    key: 'case',
+    label: 'Maiúsculas e minúsculas',
+    met: (v: string) => /\p{Ll}/u.test(v) && /\p{Lu}/u.test(v),
+  },
   { key: 'digit', label: 'Números', met: (v: string) => /\d/.test(v) },
   { key: 'symbol', label: 'Símbolos, como !@#$', met: (v: string) => /[^\p{L}\p{N}\s]/u.test(v) },
   { key: 'sequence', label: 'Nada de 123456', met: (v: string) => v.length >= 4 && !hasSequence(v) },
@@ -176,11 +261,15 @@ export function ProcessingOverlay({ label }: { label: string }) {
   useEffect(() => {
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = previous; };
+    return () => {
+      document.body.style.overflow = previous;
+    };
   }, []);
   return createPortal(
     <div className="access-overlay">
-      <div className="access-overlay-box"><Spinner label={label} /></div>
+      <div className="access-overlay-box">
+        <Spinner label={label} />
+      </div>
     </div>,
     document.body,
   );
@@ -195,8 +284,15 @@ export function WelcomeSteps({ steps, current }: { steps: readonly string[]; cur
           const state = index < current ? 'done' : index === current ? 'current' : 'todo';
           return (
             <li key={label} data-state={state} aria-current={state === 'current' ? 'step' : undefined}>
-              <span className="welcome-steps-dot" aria-hidden>{state === 'done' && <Check />}</span>
-              <span className="welcome-steps-label">{label}<span className="sr-only">{state === 'done' ? ', concluída' : state === 'current' ? ', etapa atual' : ''}</span></span>
+              <span className="welcome-steps-dot" aria-hidden>
+                {state === 'done' && <Check />}
+              </span>
+              <span className="welcome-steps-label">
+                {label}
+                <span className="sr-only">
+                  {state === 'done' ? ', concluída' : state === 'current' ? ', etapa atual' : ''}
+                </span>
+              </span>
             </li>
           );
         })}

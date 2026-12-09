@@ -11,21 +11,28 @@ use App\Core\Shared\Validators;
 use App\Core\Support\Js;
 use App\Models\Activity;
 use App\Models\ActivityTitleItem;
+use App\Models\CaptainAssistant;
+use App\Models\CaptainResponse;
 use App\Models\Contact;
+use App\Models\DebtCalculation;
+use App\Models\DebtCalculationResult;
 use App\Models\Document;
 use App\Models\FinancialEntry;
 use App\Models\Matter;
+use App\Models\Movement;
 use App\Models\Publication;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
+use App\Modules\Captain\Knowledge\AssistantService;
+use App\Modules\Captain\Knowledge\KnowledgeSearch;
 use App\Modules\Matters\MattersService;
 use App\Modules\Publications\PublicationRules;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 /**
- * "Perguntar ao Amicus" no app do escritório: um Copilot sobre processos, prazos, publicações, contatos e
+ * "Perguntar ao Captain" no app do escritório: um Copilot sobre processos, prazos, publicações, contatos e
  * financeiro, com as permissões de quem pergunta (RLS do escritório, visibilidade dos processos, acesso a
  * publicações e ao financeiro). Processos em segredo de justiça ficam de fora.
  *
@@ -37,8 +44,13 @@ class OfficeCopilot
 {
     private const LIMIT = 10;
 
+    /** Andamentos por busca, e o corte de cada texto: andamento de tribunal costuma ser longo. */
+    private const MOVEMENT_LIMIT = 30;
+
+    private const MOVEMENT_CHARS = 600;
+
     private const SYSTEM = <<<'TXT'
-        Você é o Amicus, a IA do Orvya, o copiloto da equipe de um escritório de advocacia brasileiro dentro do sistema de gestão Orvya.
+        Você é o Captain, a IA do Orvya, o copiloto da equipe de um escritório de advocacia brasileiro dentro do sistema de gestão Orvya.
         Responda em português do Brasil, com frases curtas e diretas. Use listas quando ajudarem.
         Para responder sobre processos, prazos, audiências, publicações, contatos ou financeiro, consulte as ferramentas: não responda de memória. Diga quando não encontrar algo ou quando a pessoa não tiver acesso.
         Nunca invente número de processo, data, valor, nome, artigo de lei ou jurisprudência. Você não dá parecer jurídico definitivo: organiza a informação para o advogado decidir.
@@ -58,7 +70,15 @@ class OfficeCopilot
     /** @var array<string, list<array{id: string, name: string}>>|null Tabela de títulos do escritório por tipo, lida uma vez por pedido. */
     private ?array $titleCatalog = null;
 
-    public function __construct(private OfficeAccountService $account, private MattersService $matters) {}
+    /** O assistente da base com FAQ aprovada, lido uma vez por pedido; `false` enquanto não foi lido. */
+    private CaptainAssistant|false|null $knowledgeAssistant = false;
+
+    public function __construct(
+        private OfficeAccountService $account,
+        private MattersService $matters,
+        private AssistantService $assistants,
+        private KnowledgeSearch $knowledge,
+    ) {}
 
     /** @return list<array{name: string, description: string, schema: array<string, mixed>}> */
     public function tools(): array
@@ -82,6 +102,9 @@ class OfficeCopilot
             ['name' => 'ver_atividade', 'description' => 'Detalhes de uma atividade (prazo, tarefa, audiência ou evento) pelo id: data, situação, descrição, local ou link, processo e responsável.', 'schema' => $obj(['id' => ['type' => 'string']], ['id'])],
             ['name' => 'buscar_documentos', 'description' => 'Busca documentos do escritório pelo título, opcionalmente de um processo. Devolve até 15, com o id.', 'schema' => $obj(['termo' => ['type' => 'string'], 'processoId' => ['type' => 'string']])],
             ['name' => 'ver_documento', 'description' => 'Texto de um documento redigido no Orvya (documento padrão), pelo id. De arquivos enviados (PDF, Word), só os dados do arquivo.', 'schema' => $obj(['id' => ['type' => 'string']], ['id'])],
+            ['name' => 'buscar_andamentos', 'description' => 'Busca os andamentos (movimentações) dos processos que a pessoa vê, pelo texto do andamento, por processo e por período (AAAA-MM-DD). Use para "o que andou no processo X", "teve despacho esta semana" ou para achar o andamento que originou um prazo. Devolve até 30, do mais recente para o mais antigo.', 'schema' => $obj([
+                'termo' => ['type' => 'string', 'description' => 'Texto a procurar no andamento'], 'processoId' => ['type' => 'string'], 'de' => ['type' => 'string'], 'ate' => ['type' => 'string'],
+            ])],
             ['name' => 'calcular_prazo', 'description' => 'Calcula o vencimento de um prazo processual com os feriados nacionais e do escritório (CPC, arts. 219, 220 e 224). marco: "disponibilizacao" (data em que saiu no Diário, a publicação é o dia útil seguinte) ou "publicacao" (data da publicação, intimação ou ciência; padrão).', 'schema' => $obj([
                 'data' => ['type' => 'string', 'description' => 'AAAA-MM-DD'], 'dias' => ['type' => 'integer'], 'diasUteis' => ['type' => 'boolean', 'description' => 'Padrão: true'], 'marco' => ['type' => 'string', 'enum' => ['disponibilizacao', 'publicacao']],
             ], ['data', 'dias'])],
@@ -100,13 +123,22 @@ class OfficeCopilot
         if ($member->canAccessFinancial && FeatureAccess::enabled('financial', $tenantId)) {
             $tools[] = ['name' => 'resumo_financeiro', 'description' => 'Totais a receber e a pagar de um mês (AAAA-MM; padrão: mês atual), recebidos/pagos e em aberto, e os 10 maiores lançamentos em aberto.', 'schema' => $obj(['mes' => ['type' => 'string']])];
         }
+        if (FeatureAccess::enabled('calculations', $tenantId)) {
+            $tools[] = ['name' => 'listar_calculos', 'description' => 'Cálculos de dívida e atualização de valores do escritório, com o total já calculado de cada um. Filtra por texto da descrição e por processo. Devolve até 15, com o id.', 'schema' => $obj(['termo' => ['type' => 'string'], 'processoId' => ['type' => 'string']])];
+            $tools[] = ['name' => 'ver_calculo', 'description' => 'Um cálculo pelo id: descrição, data de atualização, situação, processo, cliente e o total do último resultado calculado. Não refaz o cálculo nem altera nada.', 'schema' => $obj(['id' => ['type' => 'string']], ['id'])];
+        }
+        // A base de conhecimento é do escritório todo e só tem o que o escritório cadastrou: não depende de permissão
+        // por processo. A ferramenta só aparece quando há FAQ aprovada para encontrar.
+        if ($this->knowledgeAssistant() !== null) {
+            $tools[] = ['name' => 'buscar_na_base', 'description' => 'Procura na base de conhecimento do escritório (os documentos e as orientações que o escritório cadastrou) o que responde a uma pergunta. Use para dúvida sobre como o escritório faz as coisas, procedimento interno, orientação ao cliente ou assunto que não esteja nos processos, nas atividades nem no financeiro.', 'schema' => $obj(['pergunta' => ['type' => 'string', 'description' => 'A pergunta, com as palavras de quem perguntou']], ['pergunta'])];
+        }
 
         return $tools;
     }
 
     /**
      * @param  list<array{role: string, content: string}>  $history
-     * @return array{text: string, tools: list<string>, proposals: list<array<string, mixed>>, provider: string}
+     * @return array{text: string, tools: list<string>, proposals: list<array<string, mixed>>}
      */
     /** Instruções do Copilot com a data de hoje (em português) e quem pergunta. */
     public function system(): string
@@ -114,7 +146,10 @@ class OfficeCopilot
         $now = Carbon::now(OfficeContext::TZ);
         $weekday = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'][(int) $now->format('w')];
 
-        return self::SYSTEM."\n\nHoje é ".$now->format('d/m/Y')." ($weekday). Quem pergunta: ".(Ctx::get()->userName ?? 'um membro da equipe').'.';
+        $text = self::SYSTEM."\n\nHoje é ".$now->format('d/m/Y')." ($weekday). Quem pergunta: ".(Ctx::get()->userName ?? 'um membro da equipe').'.';
+        $assistant = $this->knowledgeAssistant();
+
+        return $assistant !== null ? $text."\n\n".$this->assistants->promptText($assistant) : $text;
     }
 
     public function ask(string $message, array $history = []): array
@@ -126,7 +161,7 @@ class OfficeCopilot
             return $this->execute($name, $input, $proposals);
         }, 4000);
 
-        return ['text' => $r['text'], 'tools' => $r['tools'], 'proposals' => $proposals, 'provider' => $r['provider']];
+        return ['text' => $r['text'], 'tools' => $r['tools'], 'proposals' => $proposals];
     }
 
     private static function secretMatterIds(): \Closure
@@ -164,11 +199,146 @@ class OfficeCopilot
             'listar_publicacoes' => $this->publications(is_numeric($in['dias'] ?? null) ? (int) $in['dias'] : 7, ($in['somenteNaoTratadas'] ?? false) === true),
             'ver_publicacao' => $this->publication($str('id')),
             'resumo_financeiro' => $this->finance($str('mes')),
+            'buscar_na_base' => $this->searchKnowledge($str('pergunta')),
+            'buscar_andamentos' => $this->movements($str('termo'), $str('processoId'), $str('de'), $str('ate')),
+            'listar_calculos' => $this->calculations($str('termo'), $str('processoId')),
+            'ver_calculo' => $this->calculation($str('id')),
             'calcular_prazo' => $this->deadline($str('data'), is_numeric($in['dias'] ?? null) ? (int) $in['dias'] : 0, ($in['diasUteis'] ?? true) !== false, $str('marco')),
             'propor_atividade' => $this->propose($str('tipo'), $str('titulo'), $str('data'), $str('hora'), $str('processoId'), $str('descricao'), $proposals),
             'propor_documento' => $this->proposeDocument($str('titulo'), is_string($in['conteudo'] ?? null) ? $in['conteudo'] : '', $str('processoId'), $str('contatoId'), $proposals),
             default => ['erro' => 'Ferramenta desconhecida.'],
         };
+    }
+
+    /**
+     * Andamentos dos processos que a pessoa vê. Processo em segredo de justiça fica fora, como no resto do Copilot.
+     *
+     * @return list<array<string, mixed>>|array<string, string>
+     */
+    private function movements(string $term, string $matterId, string $from, string $to): array
+    {
+        $q = Movement::query()
+            ->whereHas('matter', static fn ($m) => $m->whereNull('deletedAt')->where('judicialSecrecy', false)->where(ActivityUtils::visibleMatterWhere(Ctx::member())));
+        if ($term !== '') {
+            $q->where('contentHtml', 'ilike', '%'.self::like($term).'%');
+        }
+        if ($matterId !== '') {
+            $q->where('matterId', $matterId);
+        }
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $from)) {
+            $q->where('occurredAt', '>=', Carbon::parse($from, OfficeContext::TZ)->startOfDay()->utc());
+        }
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $to)) {
+            $q->where('occurredAt', '<=', Carbon::parse($to, OfficeContext::TZ)->endOfDay()->utc());
+        }
+        $rows = $q->with('matter:id,title,cnjNumber')
+            ->orderByDesc('occurredAt')->orderByDesc('createdAt')->orderByDesc('id')
+            ->limit(self::MOVEMENT_LIMIT)->get(['id', 'matterId', 'occurredAt', 'contentHtml', 'source']);
+
+        return $rows->map(static function (Movement $mv) {
+            $text = PublicationRules::stripHtml((string) $mv->contentHtml);
+
+            return [
+                'id' => $mv->id,
+                'data' => OfficeContext::date($mv->occurredAt),
+                'processo' => $mv->matter?->title,
+                'cnj' => Js::truthy($mv->matter?->cnjNumber) ? Validators::formatCnj((string) $mv->matter->cnjNumber) : null,
+                'origem' => $mv->source,
+                'texto' => mb_strlen($text) > self::MOVEMENT_CHARS ? mb_substr($text, 0, self::MOVEMENT_CHARS).' [cortado]' : $text,
+            ];
+        })->all();
+    }
+
+    /**
+     * Cálculos de dívida do escritório, só leitura: o Copilot não recalcula nem altera um cálculo.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function calculations(string $term, string $matterId): array
+    {
+        $q = DebtCalculation::query()->where($this->matters->visibilityWhere());
+        if ($term !== '') {
+            $q->where('description', 'ilike', '%'.self::like($term).'%');
+        }
+        if ($matterId !== '') {
+            $q->where('matterId', $matterId);
+        }
+        $rows = $q->with(['matter:id,title', 'contact:id,name'])->orderByDesc('updatedAt')->orderBy('id')
+            ->limit(15)->get(['id', 'description', 'updateDate', 'status', 'matterId', 'contactId']);
+        $totals = self::calculationTotals($rows->pluck('id')->all());
+
+        return $rows->map(static fn (DebtCalculation $c) => [
+            'id' => $c->id,
+            'descricao' => $c->description,
+            'dataAtualizacao' => OfficeContext::date($c->updateDate),
+            'situacao' => $c->status,
+            'processo' => $c->matter?->title,
+            'cliente' => $c->contact?->name,
+            'total' => $totals[$c->id] ?? null,
+        ])->all();
+    }
+
+    /** @return array<string, mixed> */
+    private function calculation(string $id): array
+    {
+        $c = DebtCalculation::query()->where('id', $id)->where($this->matters->visibilityWhere())
+            ->with(['matter:id,title,cnjNumber', 'contact:id,name'])->first();
+        if ($c === null) {
+            return ['erro' => 'Cálculo não encontrado ou sem acesso.'];
+        }
+
+        return [
+            'id' => $c->id,
+            'descricao' => $c->description,
+            'dataAtualizacao' => OfficeContext::date($c->updateDate),
+            'situacao' => $c->status,
+            'processo' => $c->matter?->title,
+            'cnj' => Js::truthy($c->matter?->cnjNumber) ? Validators::formatCnj((string) $c->matter->cnjNumber) : null,
+            'cliente' => $c->contact?->name,
+            'total' => self::calculationTotals([$c->id])[$c->id] ?? null,
+        ];
+    }
+
+    /**
+     * O total do último resultado calculado de cada cálculo.
+     *
+     * @param  list<string>  $ids
+     * @return array<string, string>
+     */
+    private static function calculationTotals(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        return DebtCalculationResult::query()->whereIn('calculationId', $ids)
+            ->selectRaw('distinct on ("calculationId") "calculationId", "grandTotalDisplay"')
+            ->orderBy('calculationId')->orderByDesc('computedAt')->orderByDesc('id')
+            ->pluck('grandTotalDisplay', 'calculationId')->all();
+    }
+
+    /** O assistente padrão do escritório, se a base de conhecimento tem alguma FAQ aprovada para encontrar. */
+    private function knowledgeAssistant(): ?CaptainAssistant
+    {
+        if ($this->knowledgeAssistant !== false) {
+            return $this->knowledgeAssistant;
+        }
+        $assistant = CaptainAssistant::query()->where('isDefault', true)->where('enabled', true)->first();
+        $hasResponses = $assistant !== null && CaptainResponse::query()
+            ->where('assistantId', $assistant->id)->where('status', 'APPROVED')->whereNotNull('embedding')->exists();
+
+        return $this->knowledgeAssistant = $hasResponses ? $assistant : null;
+    }
+
+    /** @return array<string, mixed> */
+    private function searchKnowledge(string $question): array
+    {
+        $assistant = $this->knowledgeAssistant();
+        if ($assistant === null) {
+            return ['encontrado' => false, 'aviso' => 'O escritório ainda não tem base de conhecimento.'];
+        }
+
+        return $this->knowledge->formatted($assistant->id, $question);
     }
 
     private static function like(string $s): string
@@ -478,7 +648,7 @@ class OfficeCopilot
             return $base + ['texto' => mb_substr($text, 0, 15000), 'cortado' => mb_strlen($text) > 15000];
         }
 
-        return $base + ['arquivo' => $d->fileName, 'aviso' => $d->kind === 'LINK' ? 'É um link externo: o Amicus não abre o endereço.' : 'É um arquivo enviado: o Amicus não lê o conteúdo de arquivos.'];
+        return $base + ['arquivo' => $d->fileName, 'aviso' => $d->kind === 'LINK' ? 'É um link externo: o Captain não abre o endereço.' : 'É um arquivo enviado: o Captain não lê o conteúdo de arquivos.'];
     }
 
     /** @return array<string, mixed> */

@@ -34,11 +34,17 @@ export interface CardNotice {
   message: string;
 }
 
-export type CardHolderDefaults = Partial<Pick<CardForm, 'document' | 'phone' | 'postalCode' | 'addressNumber'>>;
+export type CardHolderDefaults = Partial<
+  Pick<CardForm, 'document' | 'phone' | 'postalCode' | 'addressNumber'>
+>;
 
 /** Formulário do cartão, só em memória: nada vai para rascunhos, armazenamento do navegador ou cache de consultas. */
 export function useCardForm(holder: CardHolderDefaults = {}) {
-  return useForm<CardForm>({ resolver: zodResolver(cardFormSchema), defaultValues: emptyCard(holder), mode: 'onTouched' });
+  return useForm<CardForm>({
+    resolver: zodResolver(cardFormSchema),
+    defaultValues: emptyCard(holder),
+    mode: 'onTouched',
+  });
 }
 
 /** Valida o cartão e leva o foco ao primeiro campo com erro. */
@@ -57,14 +63,22 @@ function noticeFor(error: unknown, form: UseFormReturn<CardForm>): CardNotice {
         if (field) form.setError(field, { message }, { shouldFocus: index === 0 });
         else unmapped.push(message);
       });
-      return { tone: 'danger', title: 'Revise os dados do cartão', message: unmapped.join(' ') || VALIDATION_MESSAGE };
+      return {
+        tone: 'danger',
+        title: 'Revise os dados do cartão',
+        message: unmapped.join(' ') || VALIDATION_MESSAGE,
+      };
     }
-    if (error.code === 'CARD_DECLINED') return { tone: 'danger', title: 'Pagamento não aprovado', message: error.message };
+    if (error.code === 'CARD_DECLINED')
+      return { tone: 'danger', title: 'Pagamento não aprovado', message: error.message };
     if (error.code === 'CARD_PAYMENT_UNCERTAIN' || error.code === 'CARD_PAYMENT_VERIFYING')
       return { tone: 'warning', title: 'Confirmando o pagamento', message: error.message };
-    if (error.code === 'RATE_LIMITED') return { tone: 'warning', title: 'Muitas tentativas', message: error.message };
-    if (error.code === 'PAYMENT_IN_ANALYSIS') return { tone: 'info', title: 'Pagamento em análise', message: error.message };
-    if (error.code === 'INVOICE_NOT_PAYABLE') return { tone: 'info', title: 'Fatura atualizada', message: error.message };
+    if (error.code === 'RATE_LIMITED')
+      return { tone: 'warning', title: 'Muitas tentativas', message: error.message };
+    if (error.code === 'PAYMENT_IN_ANALYSIS')
+      return { tone: 'info', title: 'Pagamento em análise', message: error.message };
+    if (error.code === 'INVOICE_NOT_PAYABLE')
+      return { tone: 'info', title: 'Fatura atualizada', message: error.message };
   }
   return { tone: 'danger', title: 'Não foi possível concluir o pagamento', message: errorMessage(error) };
 }
@@ -118,8 +132,8 @@ export function SecureCardNote() {
     <p className="m-0 flex items-start gap-2 rounded-lg bg-muted/50 p-3 text-xs leading-5 text-muted-foreground">
       <Icon name="lock" size="xs" className="mt-0.5 shrink-0" />
       <span>
-        Os dados do cartão seguem por conexão segura direto para o Asaas, que processa o pagamento. O Orvya não guarda o
-        número do cartão nem o código de segurança.
+        Os dados do cartão seguem por conexão segura direto para o Asaas, que processa o pagamento. O Orvya
+        não guarda o número do cartão nem o código de segurança.
       </span>
     </p>
   );
@@ -201,7 +215,12 @@ export function CardPaymentFields({ form, disabled }: { form: UseFormReturn<Card
           />
         </Field>
       </FormRow>
-      <Field label="Nome impresso no cartão" required htmlFor={`${id}-name`} error={errors.holderName?.message}>
+      <Field
+        label="Nome impresso no cartão"
+        required
+        htmlFor={`${id}-name`}
+        error={errors.holderName?.message}
+      >
         <Controller
           control={control}
           name="holderName"
@@ -222,10 +241,17 @@ export function CardPaymentFields({ form, disabled }: { form: UseFormReturn<Card
       <div className="space-y-4 border-t pt-4">
         <div>
           <p className="m-0 text-sm font-normal">Titular do cartão</p>
-          <p className="m-0 mt-0.5 text-xs text-muted-foreground">A operadora pede esses dados para aprovar a compra.</p>
+          <p className="m-0 mt-0.5 text-xs text-muted-foreground">
+            A operadora pede esses dados para aprovar a compra.
+          </p>
         </div>
         <FormRow>
-          <Field label="CPF ou CNPJ do titular" required htmlFor={`${id}-doc`} error={errors.document?.message}>
+          <Field
+            label="CPF ou CNPJ do titular"
+            required
+            htmlFor={`${id}-doc`}
+            error={errors.document?.message}
+          >
             <Controller
               control={control}
               name="document"
@@ -282,8 +308,18 @@ export function CardPaymentFields({ form, disabled }: { form: UseFormReturn<Card
               )}
             />
           </Field>
-          <Field label="Número do endereço" required htmlFor={`${id}-num`} error={errors.addressNumber?.message}>
-            <TextInput id={`${id}-num`} maxLength={20} {...register('addressNumber')} invalid={!!errors.addressNumber} />
+          <Field
+            label="Número do endereço"
+            required
+            htmlFor={`${id}-num`}
+            error={errors.addressNumber?.message}
+          >
+            <TextInput
+              id={`${id}-num`}
+              maxLength={20}
+              {...register('addressNumber')}
+              invalid={!!errors.addressNumber}
+            />
           </Field>
         </FormRow>
       </div>
@@ -313,7 +349,8 @@ export function CardPaymentPanel({
   if (result?.outcome === 'PAID')
     return (
       <Banner tone="success" title="Pagamento aprovado">
-        A fatura de {money(result.invoice.value)} foi paga. O recibo chega por e-mail e fica no histórico de faturas.
+        A fatura de {money(result.invoice.value)} foi paga. O recibo chega por e-mail e fica no histórico de
+        faturas.
       </Banner>
     );
   if (result)

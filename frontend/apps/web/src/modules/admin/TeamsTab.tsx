@@ -3,7 +3,21 @@ import { useEditorGuard } from '@/lib/useEditorGuard';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Icon, Button, EmptyState, Field, IconButton, Modal, MultiAutocomplete, TextInput, useConfirm, useToast, type AcOption, COLUMN_WIDTH, ModalActions } from '@orvya/ui';
+import {
+  Icon,
+  Button,
+  EmptyState,
+  Field,
+  IconButton,
+  Modal,
+  MultiAutocomplete,
+  TextInput,
+  useConfirm,
+  useToast,
+  type AcOption,
+  COLUMN_WIDTH,
+  ModalActions,
+} from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { suggest } from '@/lib/lookups';
 
@@ -20,7 +34,10 @@ export default function TeamsTab() {
   const confirm = useConfirm();
   const qc = useQueryClient();
   const [modal, setModal] = useState<Team | 'new' | null>(null);
-  const q = useQuery({ queryKey: ['office', 'teams'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Team[]>('/office/teams', undefined, { signal }) });
+  const q = useQuery({
+    queryKey: ['office', 'teams'],
+    queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Team[]>('/office/teams', undefined, { signal }),
+  });
   const del = useMutation({
     mutationFn: (id: string) => api.del(`/office/teams/${id}`),
     onMutate: () => toast.loading('Excluindo equipe…'),
@@ -54,17 +71,40 @@ export default function TeamsTab() {
         <AddButton label="Adicionar equipe" onClick={() => setModal('new')} />
       </div>
       <Table<Team>
-        onBulkComplete={() => { void qc.invalidateQueries({ queryKey: ['office', 'teams'] }); void qc.invalidateQueries({ queryKey: ['lookups', 'teams'] }); }}
-        bulkActions={[{ label: 'Excluir equipes', danger: true, confirmation: 'Processos com acesso por equipe deixarão de estar vinculados às equipes excluídas.', run: row => api.del(`/office/teams/${row.id}`) }]}
+        onBulkComplete={() => {
+          void qc.invalidateQueries({ queryKey: ['office', 'teams'] });
+          void qc.invalidateQueries({ queryKey: ['lookups', 'teams'] });
+        }}
+        bulkActions={[
+          {
+            label: 'Excluir equipes',
+            danger: true,
+            confirmation:
+              'Processos com acesso por equipe deixarão de estar vinculados às equipes excluídas.',
+            run: (row) => api.del(`/office/teams/${row.id}`),
+          },
+        ]}
         caption="Equipes"
         rows={rows}
-        loading={q.isLoading || q.isPlaceholderData} error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
+        loading={q.isLoading || q.isPlaceholderData}
+        error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
         rowKey={(r) => r.id}
         onRowClick={(r) => setModal(r)}
         columns={[
-          { key: 'name', header: 'Nome', width: COLUMN_WIDTH.primary, render: (r) => <strong>{r.name}</strong> },
+          {
+            key: 'name',
+            header: 'Nome',
+            width: COLUMN_WIDTH.primary,
+            render: (r) => <strong>{r.name}</strong>,
+          },
           { key: 'members', header: 'Envolvidos', render: (r) => r.members.map((m) => m.name).join(', ') },
-          { key: 'count', header: 'Pessoas', align: 'right', width: COLUMN_WIDTH.number, render: (r) => r.members.length },
+          {
+            key: 'count',
+            header: 'Pessoas',
+            align: 'right',
+            width: COLUMN_WIDTH.number,
+            render: (r) => r.members.length,
+          },
         ]}
         actions={(r) => (
           <>
@@ -75,8 +115,17 @@ export default function TeamsTab() {
               label="Excluir equipe"
               variant="ghost"
               onClick={async () => {
-                if (await confirm({ title: 'Excluir equipe', message: `Os processos com acesso "Equipe" deixarão de estar vinculados a ${r.name}.`, confirmLabel: 'Excluir', danger: true })) del.mutate(r.id);
-              }} size="icon-sm"
+                if (
+                  await confirm({
+                    title: 'Excluir equipe',
+                    message: `Os processos com acesso "Equipe" deixarão de estar vinculados a ${r.name}.`,
+                    confirmLabel: 'Excluir',
+                    danger: true,
+                  })
+                )
+                  del.mutate(r.id);
+              }}
+              size="icon-sm"
             >
               <Icon name="trash-alt" />
             </IconButton>
@@ -92,7 +141,9 @@ function TeamModal({ team, onClose }: { team: Team | null; onClose: () => void }
   const toast = useToast();
   const qc = useQueryClient();
   const [name, setName] = useState(team?.name ?? '');
-  const [members, setMembers] = useState<AcOption[]>(team?.members.map((m) => ({ id: m.userId, label: m.name })) ?? []);
+  const [members, setMembers] = useState<AcOption[]>(
+    team?.members.map((m) => ({ id: m.userId, label: m.name })) ?? [],
+  );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const save = useMutation({
     mutationFn: () => {
@@ -119,14 +170,40 @@ function TeamModal({ team, onClose }: { team: Team | null; onClose: () => void }
       open
       onClose={requestClose}
       title={team ? 'Editar equipe' : 'Adicionar equipe'}
-      footer={<ModalActions onCancel={requestClose} confirmLabel="Salvar" form="team-form" loading={save.isPending} />}
+      footer={
+        <ModalActions
+          onCancel={requestClose}
+          confirmLabel="Salvar"
+          form="team-form"
+          loading={save.isPending}
+        />
+      }
     >
-      <form id="team-form" className="stack-sm" onSubmit={(event) => { event.preventDefault(); if (!save.isPending) save.mutate(); }}>
+      <form
+        id="team-form"
+        className="stack-sm"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!save.isPending) save.mutate();
+        }}
+      >
         <Field label="Nome" required htmlFor="t-name" error={errors.name}>
-          <TextInput id="t-name" value={name} onChange={(e) => setName(e.target.value)} invalid={!!errors.name} placeholder="Ex.: Equipe Trabalhista" />
+          <TextInput
+            id="t-name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            invalid={!!errors.name}
+            placeholder="Ex.: Equipe Trabalhista"
+          />
         </Field>
         <Field label="Envolvidos" required error={errors.memberIds}>
-          <MultiAutocomplete values={members} onChange={setMembers} load={suggest('user')} placeholder="Adicionar pessoa" invalid={!!errors.memberIds} />
+          <MultiAutocomplete
+            values={members}
+            onChange={setMembers}
+            load={suggest('user')}
+            placeholder="Adicionar pessoa"
+            invalid={!!errors.memberIds}
+          />
         </Field>
       </form>
     </Modal>

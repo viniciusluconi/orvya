@@ -1,63 +1,58 @@
-"use client"
+'use client';
 
-import * as React from "react"
-import { Collapsible as CollapsiblePrimitive } from "radix-ui"
+import * as React from 'react';
+import { Collapsible as CollapsiblePrimitive } from 'radix-ui';
 
-function Collapsible({
-  ...props
-}: React.ComponentProps<typeof CollapsiblePrimitive.Root>) {
-  return <CollapsiblePrimitive.Root data-slot="collapsible" {...props} />
+function Collapsible({ ...props }: React.ComponentProps<typeof CollapsiblePrimitive.Root>) {
+  return <CollapsiblePrimitive.Root data-slot="collapsible" {...props} />;
 }
 
 function CollapsibleTrigger({
   ...props
 }: React.ComponentProps<typeof CollapsiblePrimitive.CollapsibleTrigger>) {
-  return (
-    <CollapsiblePrimitive.CollapsibleTrigger
-      data-slot="collapsible-trigger"
-      {...props}
-    />
-  )
+  return <CollapsiblePrimitive.CollapsibleTrigger data-slot="collapsible-trigger" {...props} />;
 }
 
 /**
  * Painel que continua montado depois de fechado: só recebe `hidden` quando a transição de fechamento termina (ou na
  * hora, sem animação). Enquanto fecha, fica `inert`, fora do foco e da leitura. O `data-state` vem do Radix (`asChild`).
  */
-function KeptPanel({ ref, ...props }: React.ComponentProps<"div"> & { "data-state"?: string }) {
-  const panel = React.useRef<HTMLDivElement | null>(null)
-  const closed = props["data-state"] === "closed"
-  const [hidden, setHidden] = React.useState(closed)
-  if (!closed && hidden) setHidden(false)
+function KeptPanel({ ref, ...props }: React.ComponentProps<'div'> & { 'data-state'?: string }) {
+  const panel = React.useRef<HTMLDivElement | null>(null);
+  const closed = props['data-state'] === 'closed';
+  const [hidden, setHidden] = React.useState(closed);
+  if (!closed && hidden) setHidden(false);
   // Depois dos efeitos de layout do Radix, que suspendem e devolvem a animação do painel.
   React.useEffect(() => {
-    const element = panel.current
-    if (!closed || !element) return
-    const { animationName } = getComputedStyle(element)
-    if (!animationName || animationName === "none" || !element.getClientRects().length) {
-      setHidden(true)
-      return
+    const element = panel.current;
+    if (!closed || !element) return;
+    const { animationName } = getComputedStyle(element);
+    if (!animationName || animationName === 'none' || !element.getClientRects().length) {
+      setHidden(true);
+      return;
     }
-    const finish = (event: AnimationEvent) => { if (event.target === element) setHidden(true) }
-    element.addEventListener("animationend", finish)
-    element.addEventListener("animationcancel", finish)
+    const finish = (event: AnimationEvent) => {
+      if (event.target === element) setHidden(true);
+    };
+    element.addEventListener('animationend', finish);
+    element.addEventListener('animationcancel', finish);
     return () => {
-      element.removeEventListener("animationend", finish)
-      element.removeEventListener("animationcancel", finish)
-    }
-  }, [closed])
+      element.removeEventListener('animationend', finish);
+      element.removeEventListener('animationcancel', finish);
+    };
+  }, [closed]);
   return (
     <div
       {...props}
       ref={(element) => {
-        panel.current = element
-        if (typeof ref === "function") return ref(element)
-        if (ref) ref.current = element
+        panel.current = element;
+        if (typeof ref === 'function') return ref(element);
+        if (ref) ref.current = element;
       }}
       hidden={closed && hidden}
       inert={closed}
     />
-  )
+  );
 }
 
 /**
@@ -69,12 +64,14 @@ function CollapsibleContent({
   children,
   keepMounted,
   ...props
-}: Omit<React.ComponentProps<typeof CollapsiblePrimitive.CollapsibleContent>, "asChild" | "forceMount"> & { keepMounted?: boolean }) {
+}: Omit<React.ComponentProps<typeof CollapsiblePrimitive.CollapsibleContent>, 'asChild' | 'forceMount'> & {
+  keepMounted?: boolean;
+}) {
   const content = (
     <div className="min-h-0 min-w-0">
       <div className={className}>{children}</div>
     </div>
-  )
+  );
   return (
     <CollapsiblePrimitive.CollapsibleContent
       data-slot="collapsible-content"
@@ -84,7 +81,7 @@ function CollapsibleContent({
     >
       {keepMounted ? <KeptPanel>{content}</KeptPanel> : content}
     </CollapsiblePrimitive.CollapsibleContent>
-  )
+  );
 }
 
-export { Collapsible, CollapsibleTrigger, CollapsibleContent }
+export { Collapsible, CollapsibleTrigger, CollapsibleContent };

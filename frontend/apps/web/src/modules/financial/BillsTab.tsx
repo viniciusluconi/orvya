@@ -1,11 +1,38 @@
-import { Dropdown, FilterButton, FilterChips, SearchBox, Toolbar, type FilterGroup, ModalActions } from '@orvya/ui';
+import {
+  Dropdown,
+  FilterButton,
+  FilterChips,
+  SearchBox,
+  Toolbar,
+  type FilterGroup,
+  ModalActions,
+} from '@orvya/ui';
 import { BulkTable as Table } from '@/components/BulkTable';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Icon, Badge, BulkBar, Button, Card, DateInput, EmptyState, Field, Modal, Segmented, PageLoading, Spinner, Sub, TableCount, Textarea, useConfirm, useToast, COLUMN_WIDTH } from '@orvya/ui';
+import {
+  Icon,
+  Badge,
+  BulkBar,
+  Button,
+  Card,
+  DateInput,
+  EmptyState,
+  Field,
+  Modal,
+  Segmented,
+  PageLoading,
+  Spinner,
+  Sub,
+  TableCount,
+  Textarea,
+  useConfirm,
+  useToast,
+  COLUMN_WIDTH,
+} from '@orvya/ui';
 import { BILL_STATUS_LABEL, formatBRL } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
@@ -16,7 +43,14 @@ import { ChargeInfo, ChargeResultModal, chargeFromRecord, chargeStatusLabel } fr
 import { MonthNav, SettleDialog } from './common';
 
 /** Situação das faturas emitidas, no botão único de filtros. */
-const BILL_GROUPS: FilterGroup[] = [{ key: 'status', title: 'Situação', allLabel: 'Todas as situações', options: Object.entries(BILL_STATUS_LABEL).map(([value, label]) => ({ value, label })) }];
+const BILL_GROUPS: FilterGroup[] = [
+  {
+    key: 'status',
+    title: 'Situação',
+    allLabel: 'Todas as situações',
+    options: Object.entries(BILL_STATUS_LABEL).map(([value, label]) => ({ value, label })),
+  },
+];
 
 interface ToBillClient {
   client: { id: string; name: string; kind: string; simplesNacional: boolean };
@@ -40,7 +74,7 @@ export default function BillsTab() {
   const billId = sp.get('bill');
   const set = (patch: Record<string, string | null>) => {
     const n = new URLSearchParams(sp);
-    for (const [k, v] of Object.entries(patch)) (v ? n.set(k, v) : n.delete(k));
+    for (const [k, v] of Object.entries(patch)) v ? n.set(k, v) : n.delete(k);
     setSp(n, { replace: true });
   };
   // A troca entre "A faturar" e "Faturas emitidas" fica no início da barra de ferramentas de cada lista.
@@ -49,17 +83,29 @@ export default function BillsTab() {
       value={view}
       onChange={(v) => set({ view: v === 'issued' ? 'issued' : null, client: null, bill: null })}
       ariaLabel="Central de cobrança"
-      options={[{ value: 'to-bill', label: 'A faturar' }, { value: 'issued', label: 'Faturas emitidas' }]}
+      options={[
+        { value: 'to-bill', label: 'A faturar' },
+        { value: 'issued', label: 'Faturas emitidas' },
+      ]}
     />
   );
   return (
     <div className="stack-sm">
       {clientId ? (
-        <ToBillClientView clientId={clientId} onBack={() => set({ client: null })} onIssued={(id) => set({ client: null, view: 'issued', bill: id })} />
+        <ToBillClientView
+          clientId={clientId}
+          onBack={() => set({ client: null })}
+          onIssued={(id) => set({ client: null, view: 'issued', bill: id })}
+        />
       ) : view === 'to-bill' ? (
         <ToBillList switcher={switcher} onOpen={(id) => set({ client: id })} />
       ) : (
-        <IssuedBills switcher={switcher} openId={billId} onOpen={(id) => set({ bill: id })} onCloseDetail={() => set({ bill: null })} />
+        <IssuedBills
+          switcher={switcher}
+          openId={billId}
+          onOpen={(id) => set({ bill: id })}
+          onCloseDetail={() => set({ bill: null })}
+        />
       )}
     </div>
   );
@@ -67,8 +113,18 @@ export default function BillsTab() {
 
 function ToBillList({ switcher, onOpen }: { switcher: ReactNode; onOpen: (clientId: string) => void }) {
   const [q, setQ] = useState('');
-  const list = useQuery({ queryKey: ['financial', 'to-bill'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<{ items: ToBillRow[]; totals: { expenses: string; honoraries: string; total: string } }>('/financial/to-bill', undefined, { signal }) });
-  const rows = (list.data?.items ?? []).filter((r) => !q || r.clientName.toLowerCase().includes(q.toLowerCase()));
+  const list = useQuery({
+    queryKey: ['financial', 'to-bill'],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<{ items: ToBillRow[]; totals: { expenses: string; honoraries: string; total: string } }>(
+        '/financial/to-bill',
+        undefined,
+        { signal },
+      ),
+  });
+  const rows = (list.data?.items ?? []).filter(
+    (r) => !q || r.clientName.toLowerCase().includes(q.toLowerCase()),
+  );
   return (
     <>
       <div className="page-toolbar">
@@ -79,25 +135,76 @@ function ToBillList({ switcher, onOpen }: { switcher: ReactNode; onOpen: (client
         caption="A faturar"
         rowKey={(r) => r.clientId}
         rows={rows}
-        loading={list.isLoading || list.isPlaceholderData} error={list.isError ? <ErrorCard error={list.error} onRetry={() => list.refetch()} /> : undefined}
+        loading={list.isLoading || list.isPlaceholderData}
+        error={list.isError ? <ErrorCard error={list.error} onRetry={() => list.refetch()} /> : undefined}
         onRowClick={(r) => onOpen(r.clientId)}
         columns={[
-          { key: 'client', header: 'Cliente', render: (r) => <><span className="font-medium">{r.clientName}</span><Sub>{r.itemsCount} item(ns)</Sub></> },
-          { key: 'exp', header: 'Despesas', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <span className="whitespace-nowrap">{formatBRL(r.expenses)}</span> },
-          { key: 'hon', header: 'Honorários', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <span className="whitespace-nowrap">{formatBRL(r.honoraries)}</span> },
-          { key: 'total', header: 'Total', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <strong className="whitespace-nowrap">{formatBRL(r.total)}</strong> },
+          {
+            key: 'client',
+            header: 'Cliente',
+            render: (r) => (
+              <>
+                <span className="font-medium">{r.clientName}</span>
+                <Sub>{r.itemsCount} item(ns)</Sub>
+              </>
+            ),
+          },
+          {
+            key: 'exp',
+            header: 'Despesas',
+            width: COLUMN_WIDTH.money,
+            align: 'right',
+            render: (r) => <span className="whitespace-nowrap">{formatBRL(r.expenses)}</span>,
+          },
+          {
+            key: 'hon',
+            header: 'Honorários',
+            width: COLUMN_WIDTH.money,
+            align: 'right',
+            render: (r) => <span className="whitespace-nowrap">{formatBRL(r.honoraries)}</span>,
+          },
+          {
+            key: 'total',
+            header: 'Total',
+            width: COLUMN_WIDTH.money,
+            align: 'right',
+            render: (r) => <strong className="whitespace-nowrap">{formatBRL(r.total)}</strong>,
+          },
         ]}
         actionsVisibility="always"
-        actions={(r) => <Button variant="link" size="sm" onClick={() => onOpen(r.clientId)}>Faturar</Button>}
-        empty={<EmptyState compact illustration="invoice" title="Nenhum item a faturar" description="Honorários e despesas ficam aqui até entrarem numa fatura." />}
+        actions={(r) => (
+          <Button variant="link" size="sm" onClick={() => onOpen(r.clientId)}>
+            Faturar
+          </Button>
+        )}
+        empty={
+          <EmptyState
+            compact
+            illustration="invoice"
+            title="Nenhum item a faturar"
+            description="Honorários e despesas ficam aqui até entrarem numa fatura."
+          />
+        }
       />
     </>
   );
 }
 
-function ToBillClientView({ clientId, onBack, onIssued }: { clientId: string; onBack: () => void; onIssued: (billId: string) => void }) {
+function ToBillClientView({
+  clientId,
+  onBack,
+  onIssued,
+}: {
+  clientId: string;
+  onBack: () => void;
+  onIssued: (billId: string) => void;
+}) {
   const perms = usePerms();
-  const data = useQuery({ queryKey: ['financial', 'to-bill', clientId], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<ToBillClient>(`/financial/to-bill/${clientId}`, undefined, { signal }) });
+  const data = useQuery({
+    queryKey: ['financial', 'to-bill', clientId],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<ToBillClient>(`/financial/to-bill/${clientId}`, undefined, { signal }),
+  });
   const [hon, setHon] = useState<string[]>([]);
   const [exp, setExp] = useState<string[]>([]);
   const [generating, setGenerating] = useState(false);
@@ -121,13 +228,21 @@ function ToBillClientView({ clientId, onBack, onIssued }: { clientId: string; on
   return (
     <div className="stack-sm">
       <div className="row">
-        <Button variant="link" size="sm" icon={<Icon name="arrow-left" />} onClick={onBack}>A faturar</Button>
+        <Button variant="link" size="sm" icon={<Icon name="arrow-left" />} onClick={onBack}>
+          A faturar
+        </Button>
       </div>
       <h2 style={{ margin: 0 }}>{d.client.name}</h2>
       {d.honoraries.length > 0 && (
         <Card title="Honorários">
           {/* "Gerar fatura" fica só no rodapé fixo, com o total da seleção das duas listas. */}
-          <BulkBar count={hon.length} onClear={() => setHon([])} total={d.honoraries.length} onSelectAll={() => setHon(d.honoraries.map((row) => row.id))} disabled={perms.readOnly} />
+          <BulkBar
+            count={hon.length}
+            onClear={() => setHon([])}
+            total={d.honoraries.length}
+            onSelectAll={() => setHon(d.honoraries.map((row) => row.id))}
+            disabled={perms.readOnly}
+          />
           <Table
             caption="Honorários a faturar"
             selectable
@@ -137,15 +252,36 @@ function ToBillClientView({ clientId, onBack, onIssued }: { clientId: string; on
             rows={d.honoraries}
             columns={[
               { key: 'due', header: 'Vencimento', width: COLUMN_WIDTH.date, render: (h) => date(h.dueDate) },
-              { key: 'desc', header: 'Descrição', render: (h) => <><span className="font-medium">{h.description}</span><Sub>{h.matter?.title ?? ''}</Sub></> },
-              { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (h) => <span className="whitespace-nowrap">{formatBRL(h.value)}</span> },
+              {
+                key: 'desc',
+                header: 'Descrição',
+                render: (h) => (
+                  <>
+                    <span className="font-medium">{h.description}</span>
+                    <Sub>{h.matter?.title ?? ''}</Sub>
+                  </>
+                ),
+              },
+              {
+                key: 'value',
+                header: 'Valor',
+                width: COLUMN_WIDTH.money,
+                align: 'right',
+                render: (h) => <span className="whitespace-nowrap">{formatBRL(h.value)}</span>,
+              },
             ]}
           />
         </Card>
       )}
       {d.expenses.length > 0 && (
         <Card title="Despesas (reembolso)">
-          <BulkBar count={exp.length} onClear={() => setExp([])} total={d.expenses.length} onSelectAll={() => setExp(d.expenses.map((row) => row.id))} disabled={perms.readOnly} />
+          <BulkBar
+            count={exp.length}
+            onClear={() => setExp([])}
+            total={d.expenses.length}
+            onSelectAll={() => setExp(d.expenses.map((row) => row.id))}
+            disabled={perms.readOnly}
+          />
           <Table
             caption="Despesas a faturar"
             selectable
@@ -155,25 +291,71 @@ function ToBillClientView({ clientId, onBack, onIssued }: { clientId: string; on
             rows={d.expenses}
             columns={[
               { key: 'date', header: 'Data', width: COLUMN_WIDTH.date, render: (e) => date(e.date) },
-              { key: 'desc', header: 'Descrição', render: (e) => <><span className="font-medium">{e.description}</span><Sub>{e.matter?.title ?? ''}</Sub></> },
-              { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (e) => <span className="whitespace-nowrap">{formatBRL(e.value)}</span> },
+              {
+                key: 'desc',
+                header: 'Descrição',
+                render: (e) => (
+                  <>
+                    <span className="font-medium">{e.description}</span>
+                    <Sub>{e.matter?.title ?? ''}</Sub>
+                  </>
+                ),
+              },
+              {
+                key: 'value',
+                header: 'Valor',
+                width: COLUMN_WIDTH.money,
+                align: 'right',
+                render: (e) => <span className="whitespace-nowrap">{formatBRL(e.value)}</span>,
+              },
             ]}
           />
         </Card>
       )}
-      {!d.honoraries.length && !d.expenses.length && <EmptyState compact illustration="invoice" title="Nenhum item a faturar para este cliente" />}
+      {!d.honoraries.length && !d.expenses.length && (
+        <EmptyState compact illustration="invoice" title="Nenhum item a faturar para este cliente" />
+      )}
       <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-background px-4 py-3">
         <span>
           {count} item(ns) · <strong>{formatBRL(sum)}</strong> bruto
         </span>
-        <Button icon={<Icon name="file-alt" />} disabled={!count || perms.readOnly} onClick={() => setGenerating(true)}>Gerar fatura</Button>
+        <Button
+          icon={<Icon name="file-alt" />}
+          disabled={!count || perms.readOnly}
+          onClick={() => setGenerating(true)}
+        >
+          Gerar fatura
+        </Button>
       </div>
-      {generating && <GenerateBillModal clientId={clientId} clientName={d.client.name} honoraryIds={hon} expenseIds={exp} onClose={() => setGenerating(false)} onIssued={onIssued} />}
+      {generating && (
+        <GenerateBillModal
+          clientId={clientId}
+          clientName={d.client.name}
+          honoraryIds={hon}
+          expenseIds={exp}
+          onClose={() => setGenerating(false)}
+          onIssued={onIssued}
+        />
+      )}
     </div>
   );
 }
 
-function GenerateBillModal({ clientId, clientName, honoraryIds, expenseIds, onClose, onIssued }: { clientId: string; clientName: string; honoraryIds: string[]; expenseIds: string[]; onClose: () => void; onIssued: (id: string) => void }) {
+function GenerateBillModal({
+  clientId,
+  clientName,
+  honoraryIds,
+  expenseIds,
+  onClose,
+  onIssued,
+}: {
+  clientId: string;
+  clientName: string;
+  honoraryIds: string[];
+  expenseIds: string[];
+  onClose: () => void;
+  onIssued: (id: string) => void;
+}) {
   const toast = useToast();
   const qc = useQueryClient();
   const [dueDate, setDueDate] = useState<string | null>(() => {
@@ -183,7 +365,10 @@ function GenerateBillModal({ clientId, clientName, honoraryIds, expenseIds, onCl
   });
   const [notes, setNotes] = useState('');
   const sel = { clientId, honoraryIds, expenseIds };
-  const preview = useQuery({ queryKey: ['financial', 'bill-preview', sel], queryFn: () => api.post<Preview>('/financial/bills/preview', sel) });
+  const preview = useQuery({
+    queryKey: ['financial', 'bill-preview', sel],
+    queryFn: () => api.post<Preview>('/financial/bills/preview', sel),
+  });
   const create = useMutation({
     mutationFn: () => api.post<BillDetail>('/financial/bills', { ...sel, dueDate, notes: notes || null }),
     onMutate: () => toast.loading('Gerando fatura…'),
@@ -203,9 +388,20 @@ function GenerateBillModal({ clientId, clientName, honoraryIds, expenseIds, onCl
     <Modal
       open
       onClose={requestClose}
-      title="Gerar fatura" size="medium"
+      title="Gerar fatura"
+      size="medium"
       description={`Cliente: ${clientName}`}
-      footer={<ModalActions onCancel={requestClose} confirmLabel="Gerar fatura" onConfirm={() => create.mutate()} loading={create.isPending} disabled={!dueDate || !/^\d{4}-\d{2}-\d{2}$/.test(dueDate) || !p || preview.isError || preview.isFetching} />}
+      footer={
+        <ModalActions
+          onCancel={requestClose}
+          confirmLabel="Gerar fatura"
+          onConfirm={() => create.mutate()}
+          loading={create.isPending}
+          disabled={
+            !dueDate || !/^\d{4}-\d{2}-\d{2}$/.test(dueDate) || !p || preview.isError || preview.isFetching
+          }
+        />
+      }
     >
       <div className="stack-sm">
         <Field label="Vencimento" required error={dueDate ? undefined : 'Obrigatório'}>
@@ -214,90 +410,231 @@ function GenerateBillModal({ clientId, clientName, honoraryIds, expenseIds, onCl
         <Field label="Observações" htmlFor="bill-notes" hint="Aparecem na fatura impressa">
           <Textarea id="bill-notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </Field>
-        {preview.isError ? <ErrorCard error={preview.error} onRetry={() => preview.refetch()} /> : !p ? (
+        {preview.isError ? (
+          <ErrorCard error={preview.error} onRetry={() => preview.refetch()} />
+        ) : !p ? (
           <Spinner />
         ) : (
           // O corpo do modal quebra palavras em qualquer ponto: o valor não encolhe, para não partir "R$ 10.890,50".
-          <div className="ml-auto flex max-w-[420px] flex-col gap-1 *:flex *:justify-between *:gap-3 *:tabular-nums [&>div>:first-child]:min-w-0 [&>div>:last-child]:shrink-0 [&>div>:last-child]:whitespace-nowrap" aria-label="Resumo da fatura">
-            <div><span>Honorários</span><span>{formatBRL(p.honoraries)}</span></div>
-            <div><span>Despesas (sem retenção)</span><span>{formatBRL(p.expenses)}</span></div>
-            <div><strong>Valor bruto</strong><strong>{formatBRL(p.gross)}</strong></div>
+          <div
+            className="ml-auto flex max-w-[420px] flex-col gap-1 *:flex *:justify-between *:gap-3 *:tabular-nums [&>div>:first-child]:min-w-0 [&>div>:last-child]:shrink-0 [&>div>:last-child]:whitespace-nowrap"
+            aria-label="Resumo da fatura"
+          >
+            <div>
+              <span>Honorários</span>
+              <span>{formatBRL(p.honoraries)}</span>
+            </div>
+            <div>
+              <span>Despesas (sem retenção)</span>
+              <span>{formatBRL(p.expenses)}</span>
+            </div>
+            <div>
+              <strong>Valor bruto</strong>
+              <strong>{formatBRL(p.gross)}</strong>
+            </div>
             {p.taxes.items.map((t) => (
               <div key={t.name} className={t.applied ? undefined : 'muted'}>
-                <span>Retenção {t.name} ({String(t.pct).replace('.', ',')}%){t.applied ? '' : ' — não aplicada'}</span>
+                <span>
+                  Retenção {t.name} ({String(t.pct).replace('.', ',')}%){t.applied ? '' : ' — não aplicada'}
+                </span>
                 <span>{t.applied ? `− ${formatBRL(t.value)}` : formatBRL(0)}</span>
               </div>
             ))}
-            {p.taxes.simplesNacional && <div className="muted"><span>Isento de retenções (Simples Nacional)</span><span /></div>}
-            <div className="border-t border-border pt-1 text-base font-semibold"><span>Valor líquido</span><span>{formatBRL(p.net)}</span></div>
+            {p.taxes.simplesNacional && (
+              <div className="muted">
+                <span>Isento de retenções (Simples Nacional)</span>
+                <span />
+              </div>
+            )}
+            <div className="border-t border-border pt-1 text-base font-semibold">
+              <span>Valor líquido</span>
+              <span>{formatBRL(p.net)}</span>
+            </div>
           </div>
         )}
-        <p className="muted" style={{ margin: 0 }}>Gera um lançamento "A receber" na conta padrão.</p>
+        <p className="muted" style={{ margin: 0 }}>
+          Gera um lançamento "A receber" na conta padrão.
+        </p>
       </div>
     </Modal>
   );
 }
 
-function IssuedBills({ switcher, openId, onOpen, onCloseDetail }: { switcher: ReactNode; openId: string | null; onOpen: (id: string) => void; onCloseDetail: () => void }) {
+function IssuedBills({
+  switcher,
+  openId,
+  onOpen,
+  onCloseDetail,
+}: {
+  switcher: ReactNode;
+  openId: string | null;
+  onOpen: (id: string) => void;
+  onCloseDetail: () => void;
+}) {
   const qc = useQueryClient();
   const perms = usePerms();
-  const [bulkSettle, setBulkSettle] = useState<{ finish: (value: { date: string; accountId: string | null } | null) => void } | null>(null);
+  const [bulkSettle, setBulkSettle] = useState<{
+    finish: (value: { date: string; accountId: string | null } | null) => void;
+  } | null>(null);
   const [month, setMonth] = useState(todayIso().slice(0, 7));
   const [status, setStatus] = useState('');
   const [q, setQ] = useState('');
   const list = useQuery({
     queryKey: ['financial', 'bills', month, status],
-    queryFn: ({ signal }: { signal: AbortSignal }) => api.get<{ items: Bill[]; count: number; totals: { gross: string; net: string; paid: string } }>('/financial/bills', { month, status: status || undefined }, { signal }),
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<{ items: Bill[]; count: number; totals: { gross: string; net: string; paid: string } }>(
+        '/financial/bills',
+        { month, status: status || undefined },
+        { signal },
+      ),
   });
-  const rows = (list.data?.items ?? []).filter((b) => !q || b.client.name.toLowerCase().includes(q.toLowerCase()) || String(b.number) === q.trim());
+  const rows = (list.data?.items ?? []).filter(
+    (b) => !q || b.client.name.toLowerCase().includes(q.toLowerCase()) || String(b.number) === q.trim(),
+  );
   return (
     <>
       <Toolbar>
         {switcher}
         <MonthNav value={month} onChange={setMonth} />
-        <FilterButton title="Filtros das faturas" groups={BILL_GROUPS} value={{ status }} onApply={(next) => setStatus(next.status ?? '')} />
+        <FilterButton
+          title="Filtros das faturas"
+          groups={BILL_GROUPS}
+          value={{ status }}
+          onApply={(next) => setStatus(next.status ?? '')}
+        />
         <SearchBox inputLabel="Buscar faturas" value={q} onChange={(value) => setQ(value)} />
       </Toolbar>
-      <FilterChips className="-mt-2 mb-4" groups={BILL_GROUPS} value={{ status }} onRemove={() => setStatus('')} />
+      <FilterChips
+        className="-mt-2 mb-4"
+        groups={BILL_GROUPS}
+        value={{ status }}
+        onRemove={() => setStatus('')}
+      />
       {list.data && list.data.count > 0 && (
         <TableCount>
-          {plural(list.data.count, 'fatura', 'faturas')} · {formatBRL(list.data.totals.net)} líquido · {formatBRL(list.data.totals.paid)} pago
+          {plural(list.data.count, 'fatura', 'faturas')} · {formatBRL(list.data.totals.net)} líquido ·{' '}
+          {formatBRL(list.data.totals.paid)} pago
         </TableCount>
       )}
       <Table
         selectionScope={{ month, status, q }}
-        onBulkComplete={() => { void qc.invalidateQueries({ queryKey: ['financial'] }); void qc.invalidateQueries({ queryKey: ['billing'] }); }}
+        onBulkComplete={() => {
+          void qc.invalidateQueries({ queryKey: ['financial'] });
+          void qc.invalidateQueries({ queryKey: ['billing'] });
+        }}
         bulkActions={[
-          { label: 'Baixar faturas agrupadas', run: row => api.download(`/financial/bills/${row.id}/pdf`, { layout: 'grouped' }) },
-          { label: 'Baixar faturas separadas', run: row => api.download(`/financial/bills/${row.id}/pdf`, { layout: 'separated' }) },
-          ...(!perms.readOnly ? [
-            { label: 'Marcar como pagas', when: (row: Bill) => ['OPEN', 'OVERDUE'].includes(row.status) && !row.chargeExternalId,
-              run: (row: Bill) => api.post(`/financial/bills/${row.id}/mark-paid`),
-              prepare: async () => {
-                const value = await new Promise<{ date: string; accountId: string | null } | null>(finish => setBulkSettle({ finish }));
-                return value ? (row: Bill) => api.post(`/financial/bills/${row.id}/mark-paid`, value) : null;
-              },
-            },
-            { label: 'Desfazer pagamentos', when: (row: Bill) => row.status === 'PAID', confirmation: 'As faturas voltarão a ficar em aberto. Pagamentos no provedor precisam ser tratados no fluxo de estorno.', run: (row: Bill) => api.post(`/financial/bills/${row.id}/reopen`) },
-            { label: 'Cancelar faturas', danger: true, when: (row: Bill) => ['OPEN', 'OVERDUE'].includes(row.status), confirmation: 'Os itens voltarão para A faturar e os lançamentos a receber serão excluídos. Os números das faturas não serão reutilizados.', run: (row: Bill) => api.post(`/financial/bills/${row.id}/cancel`) },
-          ] : []),
+          {
+            label: 'Baixar faturas agrupadas',
+            run: (row) => api.download(`/financial/bills/${row.id}/pdf`, { layout: 'grouped' }),
+          },
+          {
+            label: 'Baixar faturas separadas',
+            run: (row) => api.download(`/financial/bills/${row.id}/pdf`, { layout: 'separated' }),
+          },
+          ...(!perms.readOnly
+            ? [
+                {
+                  label: 'Marcar como pagas',
+                  when: (row: Bill) => ['OPEN', 'OVERDUE'].includes(row.status) && !row.chargeExternalId,
+                  run: (row: Bill) => api.post(`/financial/bills/${row.id}/mark-paid`),
+                  prepare: async () => {
+                    const value = await new Promise<{ date: string; accountId: string | null } | null>(
+                      (finish) => setBulkSettle({ finish }),
+                    );
+                    return value
+                      ? (row: Bill) => api.post(`/financial/bills/${row.id}/mark-paid`, value)
+                      : null;
+                  },
+                },
+                {
+                  label: 'Desfazer pagamentos',
+                  when: (row: Bill) => row.status === 'PAID',
+                  confirmation:
+                    'As faturas voltarão a ficar em aberto. Pagamentos no provedor precisam ser tratados no fluxo de estorno.',
+                  run: (row: Bill) => api.post(`/financial/bills/${row.id}/reopen`),
+                },
+                {
+                  label: 'Cancelar faturas',
+                  danger: true,
+                  when: (row: Bill) => ['OPEN', 'OVERDUE'].includes(row.status),
+                  confirmation:
+                    'Os itens voltarão para A faturar e os lançamentos a receber serão excluídos. Os números das faturas não serão reutilizados.',
+                  run: (row: Bill) => api.post(`/financial/bills/${row.id}/cancel`),
+                },
+              ]
+            : []),
         ]}
         caption="Faturas emitidas"
         rowKey={(b) => b.id}
         rows={rows}
-        loading={list.isLoading || list.isPlaceholderData} error={list.isError ? <ErrorCard error={list.error} onRetry={() => list.refetch()} /> : undefined}
+        loading={list.isLoading || list.isPlaceholderData}
+        error={list.isError ? <ErrorCard error={list.error} onRetry={() => list.refetch()} /> : undefined}
         onRowClick={(b) => onOpen(b.id)}
         columns={[
-          { key: 'number', header: 'Número', width: COLUMN_WIDTH.number, render: (b) => <strong>{b.number}</strong> },
+          {
+            key: 'number',
+            header: 'Número',
+            width: COLUMN_WIDTH.number,
+            render: (b) => <strong>{b.number}</strong>,
+          },
           { key: 'due', header: 'Vencimento', width: COLUMN_WIDTH.date, render: (b) => date(b.dueDate) },
-          { key: 'paid', header: 'Pagamento', width: COLUMN_WIDTH.date, render: (b) => (b.paidAt ? date(b.paidAt) : '—') },
+          {
+            key: 'paid',
+            header: 'Pagamento',
+            width: COLUMN_WIDTH.date,
+            render: (b) => (b.paidAt ? date(b.paidAt) : '—'),
+          },
           { key: 'client', header: 'Cliente', render: (b) => b.client.name },
-          { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (b) => <><span className="whitespace-nowrap">{formatBRL(b.netValue)}</span>{b.netValue !== b.grossValue && <Sub>bruto {formatBRL(b.grossValue)}</Sub>}</> },
-          { key: 'status', header: 'Situação', width: COLUMN_WIDTH.status, render: (b) => <span className="row" style={{ gap: 'var(--space-2)' }}><Badge tone={STATUS_TONE[b.status] ?? 'neutral'}>{BILL_STATUS_LABEL[b.status]}</Badge>{b.chargeStatus && <Badge tone="info" className="max-lg:max-w-full max-lg:whitespace-normal">Cobrança: {chargeStatusLabel(b.chargeStatus)}</Badge>}</span> },
+          {
+            key: 'value',
+            header: 'Valor',
+            width: COLUMN_WIDTH.money,
+            align: 'right',
+            render: (b) => (
+              <>
+                <span className="whitespace-nowrap">{formatBRL(b.netValue)}</span>
+                {b.netValue !== b.grossValue && <Sub>bruto {formatBRL(b.grossValue)}</Sub>}
+              </>
+            ),
+          },
+          {
+            key: 'status',
+            header: 'Situação',
+            width: COLUMN_WIDTH.status,
+            render: (b) => (
+              <span className="row" style={{ gap: 'var(--space-2)' }}>
+                <Badge tone={STATUS_TONE[b.status] ?? 'neutral'}>{BILL_STATUS_LABEL[b.status]}</Badge>
+                {b.chargeStatus && (
+                  <Badge tone="info" className="max-lg:max-w-full max-lg:whitespace-normal">
+                    Cobrança: {chargeStatusLabel(b.chargeStatus)}
+                  </Badge>
+                )}
+              </span>
+            ),
+          },
         ]}
-        empty={<EmptyState compact illustration="invoice" title="Nenhuma fatura emitida neste mês" description="Gere faturas a partir da aba A faturar." />}
+        empty={
+          <EmptyState
+            compact
+            illustration="invoice"
+            title="Nenhuma fatura emitida neste mês"
+            description="Gere faturas a partir da aba A faturar."
+          />
+        }
       />
-      {bulkSettle && <SettleDialog title="Marcar faturas selecionadas como pagas" onClose={() => { bulkSettle.finish(null); setBulkSettle(null); }} onConfirm={value => { bulkSettle.finish(value); setBulkSettle(null); }} />}
+      {bulkSettle && (
+        <SettleDialog
+          title="Marcar faturas selecionadas como pagas"
+          onClose={() => {
+            bulkSettle.finish(null);
+            setBulkSettle(null);
+          }}
+          onConfirm={(value) => {
+            bulkSettle.finish(value);
+            setBulkSettle(null);
+          }}
+        />
+      )}
       {openId && <BillDetailModal id={openId} onClose={onCloseDetail} />}
     </>
   );
@@ -309,16 +646,35 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
   const qc = useQueryClient();
   const [paying, setPaying] = useState(false);
   const [charge, setCharge] = useState<ChargeResult | null>(null);
-  const bill = useQuery({ queryKey: ['financial', 'bill', id], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<BillDetail>(`/financial/bills/${id}`, undefined, { signal }) });
+  const bill = useQuery({
+    queryKey: ['financial', 'bill', id],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<BillDetail>(`/financial/bills/${id}`, undefined, { signal }),
+  });
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['financial'] });
     qc.invalidateQueries({ queryKey: ['billing'] });
   };
   const action = useMutation({
-    mutationFn: (v: { path: string; body?: unknown }) => api.post<BillDetail>(`/financial/bills/${id}/${v.path}`, v.body ?? {}),
-    onMutate: (v) => toast.loading(v.path === 'mark-paid' ? 'Marcando fatura como paga…' : v.path === 'cancel' ? 'Cancelando fatura…' : 'Desfazendo pagamento…'),
+    mutationFn: (v: { path: string; body?: unknown }) =>
+      api.post<BillDetail>(`/financial/bills/${id}/${v.path}`, v.body ?? {}),
+    onMutate: (v) =>
+      toast.loading(
+        v.path === 'mark-paid'
+          ? 'Marcando fatura como paga…'
+          : v.path === 'cancel'
+            ? 'Cancelando fatura…'
+            : 'Desfazendo pagamento…',
+      ),
     onSuccess: (_r, v, toastId) => {
-      toast.success(v.path === 'mark-paid' ? 'Fatura marcada como paga.' : v.path === 'cancel' ? 'Fatura cancelada. Os itens voltaram para "A faturar".' : 'Pagamento desfeito.', { id: toastId });
+      toast.success(
+        v.path === 'mark-paid'
+          ? 'Fatura marcada como paga.'
+          : v.path === 'cancel'
+            ? 'Fatura cancelada. Os itens voltaram para "A faturar".'
+            : 'Pagamento desfeito.',
+        { id: toastId },
+      );
       setPaying(false);
       refresh();
     },
@@ -335,10 +691,12 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
     onError: (e, _v, toastId) => toast.error(errorMessage(e), { id: toastId }),
   });
   const print = (layout: 'grouped' | 'separated') =>
-    toast.promise(api.openPdf(`/financial/bills/${id}/pdf`, { layout }), {
-      loading: 'Gerando PDF da fatura…',
-      success: (r) => (r.status === 'opened' ? 'Fatura aberta em uma nova aba.' : 'Fatura baixada.'),
-    }).catch(() => undefined);
+    toast
+      .promise(api.openPdf(`/financial/bills/${id}/pdf`, { layout }), {
+        loading: 'Gerando PDF da fatura…',
+        success: (r) => (r.status === 'opened' ? 'Fatura aberta em uma nova aba.' : 'Fatura baixada.'),
+      })
+      .catch(() => undefined);
   const b = bill.data;
   const open = b && (b.status === 'OPEN' || b.status === 'OVERDUE');
   const existingCharge = b ? chargeFromRecord(b) : null;
@@ -346,8 +704,11 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
     <Modal
       open
       onClose={onClose}
-      title={b ? `Fatura nº ${b.number}` : 'Fatura'} size="xwide"
-      headerExtra={b && <Badge tone={STATUS_TONE[b.status] ?? 'neutral'}>{BILL_STATUS_LABEL[b.status]}</Badge>}
+      title={b ? `Fatura nº ${b.number}` : 'Fatura'}
+      size="xwide"
+      headerExtra={
+        b && <Badge tone={STATUS_TONE[b.status] ?? 'neutral'}>{BILL_STATUS_LABEL[b.status]}</Badge>
+      }
       footer={
         b && (
           <>
@@ -356,22 +717,66 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
                 variant="outline"
                 className="sm:mr-auto"
                 icon={<Icon name="ban" />}
-                onClick={async () => (await confirm({ title: `Cancelar a fatura nº ${b.number}?`, message: 'Os itens voltam para "A faturar" e o lançamento a receber é excluído. O número não será reutilizado.', danger: true, confirmLabel: 'Cancelar fatura', cancelLabel: 'Voltar' })) && action.mutate({ path: 'cancel' })}
+                onClick={async () =>
+                  (await confirm({
+                    title: `Cancelar a fatura nº ${b.number}?`,
+                    message:
+                      'Os itens voltam para "A faturar" e o lançamento a receber é excluído. O número não será reutilizado.',
+                    danger: true,
+                    confirmLabel: 'Cancelar fatura',
+                    cancelLabel: 'Voltar',
+                  })) && action.mutate({ path: 'cancel' })
+                }
               >
                 Cancelar fatura
               </Button>
             )}
             <Dropdown
               align="end"
-              trigger={(p) => <Button variant="outline" iconRight={<Icon name="angle-down" />} {...p}>Imprimir</Button>}
+              trigger={(p) => (
+                <Button variant="outline" iconRight={<Icon name="angle-down" />} {...p}>
+                  Imprimir
+                </Button>
+              )}
               items={[
                 { label: 'Agrupada', icon: <Icon name="print" />, onClick: () => print('grouped') },
                 { label: 'Separada', icon: <Icon name="print" />, onClick: () => print('separated') },
               ]}
             />
-            {b.status === 'PAID' && <Button variant="outline" icon={<Icon name="undo-alt" />} onClick={async () => { if (await confirm({ title: `Desfazer pagamento da fatura nº ${b.number}?`, message: 'A fatura voltará a ficar em aberto. Pagamentos no provedor precisam ser tratados no fluxo de estorno.', confirmLabel: 'Desfazer pagamento' })) action.mutate({ path: 'reopen' }); }}>Desfazer pagamento</Button>}
-            {open && !existingCharge && <Button variant="outline" icon={<Icon name="qrcode" />} loading={emit.isPending} onClick={() => emit.mutate()}>Emitir boleto/PIX</Button>}
-            {open && <Button icon={<Icon name="check" />} onClick={() => setPaying(true)}>Marcar paga</Button>}
+            {b.status === 'PAID' && (
+              <Button
+                variant="outline"
+                icon={<Icon name="undo-alt" />}
+                onClick={async () => {
+                  if (
+                    await confirm({
+                      title: `Desfazer pagamento da fatura nº ${b.number}?`,
+                      message:
+                        'A fatura voltará a ficar em aberto. Pagamentos no provedor precisam ser tratados no fluxo de estorno.',
+                      confirmLabel: 'Desfazer pagamento',
+                    })
+                  )
+                    action.mutate({ path: 'reopen' });
+                }}
+              >
+                Desfazer pagamento
+              </Button>
+            )}
+            {open && !existingCharge && (
+              <Button
+                variant="outline"
+                icon={<Icon name="qrcode" />}
+                loading={emit.isPending}
+                onClick={() => emit.mutate()}
+              >
+                Emitir boleto/PIX
+              </Button>
+            )}
+            {open && (
+              <Button icon={<Icon name="check" />} onClick={() => setPaying(true)}>
+                Marcar paga
+              </Button>
+            )}
           </>
         )
       }
@@ -381,48 +786,131 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
       ) : (
         <div className="stack-sm">
           <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-3">
-            <div><Sub>Cliente</Sub><div>{b.client.name}</div></div>
-            <div><Sub>Emissão</Sub><div>{date(b.issueDate)}</div></div>
-            <div><Sub>Vencimento</Sub><div>{date(b.dueDate)}</div></div>
-            <div><Sub>Pagamento</Sub><div>{b.paidAt ? date(b.paidAt) : '—'}</div></div>
-            <div><Sub>Conta</Sub><div>{b.entry?.account?.name ?? '—'}</div></div>
+            <div>
+              <Sub>Cliente</Sub>
+              <div>{b.client.name}</div>
+            </div>
+            <div>
+              <Sub>Emissão</Sub>
+              <div>{date(b.issueDate)}</div>
+            </div>
+            <div>
+              <Sub>Vencimento</Sub>
+              <div>{date(b.dueDate)}</div>
+            </div>
+            <div>
+              <Sub>Pagamento</Sub>
+              <div>{b.paidAt ? date(b.paidAt) : '—'}</div>
+            </div>
+            <div>
+              <Sub>Conta</Sub>
+              <div>{b.entry?.account?.name ?? '—'}</div>
+            </div>
           </div>
           <Table
             caption="Itens da fatura"
             rowKey={(r) => r.id}
             rows={[
-              ...b.honoraries.map((h) => ({ id: h.id, type: 'Honorário', date: h.dueDate, desc: h.description, matter: h.matter?.title, value: h.value })),
-              ...b.expenses.map((e) => ({ id: e.id, type: 'Despesa', date: e.date, desc: e.description, matter: e.matter?.title, value: e.value })),
+              ...b.honoraries.map((h) => ({
+                id: h.id,
+                type: 'Honorário',
+                date: h.dueDate,
+                desc: h.description,
+                matter: h.matter?.title,
+                value: h.value,
+              })),
+              ...b.expenses.map((e) => ({
+                id: e.id,
+                type: 'Despesa',
+                date: e.date,
+                desc: e.description,
+                matter: e.matter?.title,
+                value: e.value,
+              })),
             ]}
             columns={[
               { key: 'type', header: 'Tipo', width: COLUMN_WIDTH.short, render: (r) => r.type },
               { key: 'date', header: 'Data', width: COLUMN_WIDTH.date, render: (r) => date(r.date) },
-              { key: 'desc', header: 'Descrição', render: (r) => <>{r.desc}<Sub>{r.matter ?? ''}</Sub></> },
-              { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <span className="whitespace-nowrap">{formatBRL(r.value)}</span> },
+              {
+                key: 'desc',
+                header: 'Descrição',
+                render: (r) => (
+                  <>
+                    {r.desc}
+                    <Sub>{r.matter ?? ''}</Sub>
+                  </>
+                ),
+              },
+              {
+                key: 'value',
+                header: 'Valor',
+                width: COLUMN_WIDTH.money,
+                align: 'right',
+                render: (r) => <span className="whitespace-nowrap">{formatBRL(r.value)}</span>,
+              },
             ]}
-            empty={<EmptyState compact illustration="invoice" title="Os itens desta fatura foram devolvidos para A faturar" />}
+            empty={
+              <EmptyState
+                compact
+                illustration="invoice"
+                title="Os itens desta fatura foram devolvidos para A faturar"
+              />
+            }
           />
           <div className="ml-auto flex max-w-[420px] flex-col gap-1 *:flex *:justify-between *:gap-3 *:tabular-nums [&>div>:first-child]:min-w-0 [&>div>:last-child]:shrink-0 [&>div>:last-child]:whitespace-nowrap">
-            <div><strong>Valor bruto</strong><strong>{formatBRL(b.grossValue)}</strong></div>
-            {(b.taxes?.items ?? []).filter((t) => t.applied).map((t) => (
-              <div key={t.name}><span>Retenção {t.name} ({String(t.pct).replace('.', ',')}%)</span><span>− {formatBRL(t.value)}</span></div>
-            ))}
-            {b.taxes?.simplesNacional && <div className="muted"><span>Sem retenções (Simples Nacional)</span><span /></div>}
-            <div className="border-t border-border pt-1 text-base font-semibold"><span>Valor líquido</span><span>{formatBRL(b.netValue)}</span></div>
+            <div>
+              <strong>Valor bruto</strong>
+              <strong>{formatBRL(b.grossValue)}</strong>
+            </div>
+            {(b.taxes?.items ?? [])
+              .filter((t) => t.applied)
+              .map((t) => (
+                <div key={t.name}>
+                  <span>
+                    Retenção {t.name} ({String(t.pct).replace('.', ',')}%)
+                  </span>
+                  <span>− {formatBRL(t.value)}</span>
+                </div>
+              ))}
+            {b.taxes?.simplesNacional && (
+              <div className="muted">
+                <span>Sem retenções (Simples Nacional)</span>
+                <span />
+              </div>
+            )}
+            <div className="border-t border-border pt-1 text-base font-semibold">
+              <span>Valor líquido</span>
+              <span>{formatBRL(b.netValue)}</span>
+            </div>
           </div>
-          {b.notes && <p style={{ margin: 0 }}><Sub>Observações</Sub><br />{b.notes}</p>}
+          {b.notes && (
+            <p style={{ margin: 0 }}>
+              <Sub>Observações</Sub>
+              <br />
+              {b.notes}
+            </p>
+          )}
           {existingCharge && (
             <Card title="Cobrança (boleto/PIX)">
               <ChargeInfo c={existingCharge} />
             </Card>
           )}
           {open && !existingCharge && b.entry?.account && !b.entry.account.chargeEnabled && (
-            <p className="muted" style={{ margin: 0 }}>Credencie a conta "{b.entry.account.name}" em Configurações › Contas para emitir boleto/PIX.</p>
+            <p className="muted" style={{ margin: 0 }}>
+              Credencie a conta "{b.entry.account.name}" em Configurações › Contas para emitir boleto/PIX.
+            </p>
           )}
         </div>
       )}
       {paying && b && (
-        <SettleDialog title={`Marcar a fatura nº ${b.number} como paga`} defaultAccountId={b.entry?.accountId} loading={action.isPending} confirmLabel="Marcar paga" onClose={() => setPaying(false)} onConfirm={(v) => action.mutate({ path: 'mark-paid', body: v })} />
+        <SettleDialog
+          title={`Marcar a fatura nº ${b.number} como paga`}
+          defaultAccountId={b.entry?.accountId}
+          loading={action.isPending}
+          confirmLabel="Marcar paga"
+          onClose={() => setPaying(false)}
+          onConfirm={(v) => action.mutate({ path: 'mark-paid', body: v })}
+        />
       )}
       {charge && <ChargeResultModal result={charge} onClose={() => setCharge(null)} />}
     </Modal>

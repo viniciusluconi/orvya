@@ -1,4 +1,8 @@
-import { cycleDiscount, planOffer, promotionDeadline } from '../../../../../packages/ui/promotions/plan-offer.mjs';
+import {
+  cycleDiscount,
+  planOffer,
+  promotionDeadline,
+} from '../../../../../packages/ui/promotions/plan-offer.mjs';
 import { usePlanPriceVersion } from './usePlanPriceVersion';
 import { Card as PlanCard, CardContent, CardFooter, CardHeader } from '@orvya/ui/shadcn/card';
 import type { ReactNode } from 'react';
@@ -52,10 +56,16 @@ export function limitLines(p: PlanCardData): string[] {
   const lines = [
     `${p.maxUsers} ${p.maxUsers === 1 ? 'usuário' : 'usuários'}`,
     'Armazenamento ilimitado',
-    ...(p.features?.lawsuitSearch === false ? [] : [`${p.monitoredLawsuits.toLocaleString('pt-BR')} processos monitorados`]),
-    ...(p.features?.publications === false ? [] : [p.publicationNames
-      ? `${p.publicationNames} ${p.publicationNames === 1 ? 'nome' : 'nomes'} para publicações`
-      : 'Sem busca de publicações']),
+    ...(p.features?.lawsuitSearch === false
+      ? []
+      : [`${p.monitoredLawsuits.toLocaleString('pt-BR')} processos monitorados`]),
+    ...(p.features?.publications === false
+      ? []
+      : [
+          p.publicationNames
+            ? `${p.publicationNames} ${p.publicationNames === 1 ? 'nome' : 'nomes'} para publicações`
+            : 'Sem busca de publicações',
+        ]),
   ];
   return lines;
 }
@@ -63,7 +73,9 @@ export function limitLines(p: PlanCardData): string[] {
 const functionLabels = new Set(PLAN_FUNCTIONS.map((fn) => fn.label.toLocaleLowerCase('pt-BR')));
 
 export function planSummaryLines(plan: PlanCardData): string[] {
-  const description = (plan.description ?? '').split('\n').map((line) => line.trim())
+  const description = (plan.description ?? '')
+    .split('\n')
+    .map((line) => line.trim())
     .filter((line) => line && !functionLabels.has(line.toLocaleLowerCase('pt-BR')));
   return [...limitLines(plan), ...description];
 }
@@ -76,7 +88,12 @@ export function IncludedFunctions({ plan }: { plan: PlanCardData }) {
   const included = PLAN_FUNCTIONS.filter((fn) => planIncludes(plan.features, fn));
   if (!included.length) return null;
   return (
-    <a href={siteUrl('/planos#comparar')} target="_blank" rel="noopener noreferrer" className="mt-4 inline-block text-sm text-primary-text no-underline hover:underline">
+    <a
+      href={siteUrl('/planos#comparar')}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="mt-4 inline-block text-sm text-primary-text no-underline hover:underline"
+    >
       Ver funções no site
     </a>
   );
@@ -97,9 +114,7 @@ export function PlanCards({
 }) {
   usePlanPriceVersion(plans);
   // A linha de selo só existe se algum card tiver selo (plano atual ou destaque), para manter os cards alinhados.
-  const anyBadge = plans.some(
-    (p) => (currentCode === p.code && (!currentCycle || currentCycle === cycle)),
-  );
+  const anyBadge = plans.some((p) => currentCode === p.code && (!currentCycle || currentCycle === cycle));
   return (
     <div className={planCardsGrid}>
       {plans.map((p) => {
@@ -156,18 +171,24 @@ export function PlanCards({
                   )}
                   {pv.savings > 0 && (
                     <div className="mt-4 flex flex-col gap-1 border-t pt-4" data-plan-savings>
-                      <strong className="text-xl font-semibold leading-tight text-primary-text">Economize {pv.percent.toLocaleString('pt-BR')}%</strong>
-                      <span className="text-xs">{formatBRL(pv.savings)} de economia por {cycle === 'YEARLY' ? 'ano' : 'mês'}</span>
+                      <strong className="text-xl font-semibold leading-tight text-primary-text">
+                        Economize {pv.percent.toLocaleString('pt-BR')}%
+                      </strong>
+                      <span className="text-xs">
+                        {formatBRL(pv.savings)} de economia por {cycle === 'YEARLY' ? 'ano' : 'mês'}
+                      </span>
                     </div>
                   )}
-                  {pv.promotion && <p className="mt-3 text-xs text-muted-foreground">{promotionDeadline(p.prices[cycle], p.offer?.timezone)}</p>}
+                  {pv.promotion && (
+                    <p className="mt-3 text-xs text-muted-foreground">
+                      {promotionDeadline(p.prices[cycle], p.offer?.timezone)}
+                    </p>
+                  )}
                 </div>
               </CardHeader>
               <CardContent className="flex flex-1 flex-col gap-5">
                 <div className="border-t pt-5">
-                  <p className="mb-3 text-xs font-normal text-muted-foreground">
-                    Incluído no plano
-                  </p>
+                  <p className="mb-3 text-xs font-normal text-muted-foreground">Incluído no plano</p>
                   <ul className="m-0 flex list-none flex-col gap-3 p-0 text-sm">
                     {planSummaryLines(p).map((line, i) => (
                       <li key={`${i}-${line}`} className="flex items-start gap-2.5 leading-5">
@@ -200,7 +221,9 @@ export function PlanCards({
 
 /** Converte o formato do Super Admin (prices[] em lista) para o dos cards. */
 export function toCardData(
-  p: { prices: { cycle: string; value: string; promoValue: string | null; promoEndsAt?: string | null }[] } & Omit<PlanCardData, 'prices'>,
+  p: {
+    prices: { cycle: string; value: string; promoValue: string | null; promoEndsAt?: string | null }[];
+  } & Omit<PlanCardData, 'prices'>,
 ): PlanCardData {
   const m = p.prices.find((x) => x.cycle === 'MONTHLY');
   const y = p.prices.find((x) => x.cycle === 'YEARLY');

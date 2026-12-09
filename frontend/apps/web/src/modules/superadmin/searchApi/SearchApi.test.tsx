@@ -62,12 +62,18 @@ it('mostra a rotina ligada conforme gravado e envia a marcação alterada', asyn
   expect(checkbox.getAttribute('aria-checked')).toBe('false');
   fireEvent.click(screen.getByRole('button', { name: 'Salvar configurações' }));
   await waitFor(() =>
-    expect(put).toHaveBeenCalledWith('/superadmin/api-buscas/sources/CNJ_DAILY_LIST', expect.objectContaining({ enabled: false })),
+    expect(put).toHaveBeenCalledWith(
+      '/superadmin/api-buscas/sources/CNJ_DAILY_LIST',
+      expect.objectContaining({ enabled: false }),
+    ),
   );
   fireEvent.click(checkbox);
   fireEvent.click(screen.getByRole('button', { name: 'Salvar configurações' }));
   await waitFor(() =>
-    expect(put).toHaveBeenLastCalledWith('/superadmin/api-buscas/sources/CNJ_DAILY_LIST', expect.objectContaining({ enabled: true })),
+    expect(put).toHaveBeenLastCalledWith(
+      '/superadmin/api-buscas/sources/CNJ_DAILY_LIST',
+      expect.objectContaining({ enabled: true }),
+    ),
   );
 });
 it('confirma a remoção e chama o endpoint da credencial correta', async () => {
@@ -82,16 +88,31 @@ it('confirma a remoção e chama o endpoint da credencial correta', async () => 
 it('o teste de conexão informa o andamento e o desfecho no mesmo aviso, sem banner de resultado', async () => {
   vi.spyOn(api, 'get').mockResolvedValue(source);
   let finish: (value: unknown) => void = () => {};
-  const post = vi.spyOn(api, 'post').mockImplementation(() => new Promise((resolve) => { finish = resolve; }) as never);
+  const post = vi.spyOn(api, 'post').mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }) as never,
+  );
   open(<SourcePage />, '/superadmin/integrations/courts/jusbr');
   fireEvent.click(await screen.findByRole('button', { name: 'Testar conexão' }));
   await screen.findByText('Testando conexão…');
   expect(post).toHaveBeenCalledWith('/superadmin/api-buscas/sources/JUSBR/test', {});
-  finish({ ok: false, message: 'Login recusado pelo JUS.BR.', steps: [{ label: 'Autenticação', ok: false, message: 'recusada' }] });
-  await waitFor(() => expect(document.querySelector('[data-sonner-toast][data-type="error"]')?.textContent).toContain('Login recusado pelo JUS.BR.'));
+  finish({
+    ok: false,
+    message: 'Login recusado pelo JUS.BR.',
+    steps: [{ label: 'Autenticação', ok: false, message: 'recusada' }],
+  });
+  await waitFor(() =>
+    expect(document.querySelector('[data-sonner-toast][data-type="error"]')?.textContent).toContain(
+      'Login recusado pelo JUS.BR.',
+    ),
+  );
   expect(document.querySelector('[data-sonner-toast][data-type="loading"]')).toBeNull();
   expect(screen.queryByText('Teste com falha')).toBeNull();
-  expect(within(screen.getByRole('list', { name: 'Etapas do teste' })).getByText(/Autenticação: recusada/)).toBeTruthy();
+  expect(
+    within(screen.getByRole('list', { name: 'Etapas do teste' })).getByText(/Autenticação: recusada/),
+  ).toBeTruthy();
 });
 it('suporte consulta a configuração sem botões de alteração ou teste', async () => {
   role.value = 'SUPPORT';
@@ -144,7 +165,9 @@ it('filtra tribunais sem confundir conector desativado com conexão funcionando'
   open(<OverviewPage />, '/superadmin/integrations/courts');
   await screen.findByRole('link', { name: 'TJSP' });
   expect(api.get).toHaveBeenCalledWith('/superadmin/api-buscas', { period: '7d' }, expect.anything());
-  expect(screen.getByRole('link', { name: 'TJRJ' }).getAttribute('href')).toBe('/superadmin/integrations/courts/tribunais/tjrj');
+  expect(screen.getByRole('link', { name: 'TJRJ' }).getAttribute('href')).toBe(
+    '/superadmin/integrations/courts/tribunais/tjrj',
+  );
   fireEvent.change(screen.getByLabelText('Buscar tribunal'), { target: { value: 'TJRJ' } });
   expect(screen.queryByRole('link', { name: 'TJSP' })).toBeNull();
   expect(screen.getByRole('link', { name: 'TJRJ' })).toBeTruthy();

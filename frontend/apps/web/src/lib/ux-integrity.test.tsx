@@ -6,17 +6,26 @@ import { FeedbackProvider, FileDrop, FormErrorSummary, Modal, useDraftGuard, use
 afterEach(cleanup);
 
 it('resume campos inválidos visíveis e leva o foco ao campo escolhido', () => {
-  const view = render(<form>
-    <FormErrorSummary errors={{ name: true, deadline: true }} />
-    <label htmlFor="summary-name">Nome *</label><input id="summary-name" aria-invalid="true" />
-    <input aria-label="Prazo" aria-invalid="true" />
-    <div hidden><input aria-label="Campo oculto" aria-invalid="true" /></div>
-  </form>);
+  const view = render(
+    <form>
+      <FormErrorSummary errors={{ name: true, deadline: true }} />
+      <label htmlFor="summary-name">Nome *</label>
+      <input id="summary-name" aria-invalid="true" />
+      <input aria-label="Prazo" aria-invalid="true" />
+      <div hidden>
+        <input aria-label="Campo oculto" aria-invalid="true" />
+      </div>
+    </form>,
+  );
   expect(screen.getAllByRole('link')).toHaveLength(2);
   fireEvent.click(screen.getByRole('link', { name: 'Prazo' }));
   expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Prazo' }));
   expect(screen.getByRole('link', { name: 'Nome' }).getAttribute('href')).toBe('#summary-name');
-  view.rerender(<form><FormErrorSummary errors={{}} /></form>);
+  view.rerender(
+    <form>
+      <FormErrorSummary errors={{}} />
+    </form>,
+  );
   expect(screen.queryByRole('alert')).toBeNull();
 });
 
@@ -26,19 +35,41 @@ describe('saída e confirmação de operações', () => {
     function Editor() {
       const [value, setValue] = useState('');
       const guard = useDraftGuard(!!value);
-      return <Modal open title="Editar registro" onClose={() => { void guard.close(closed); }}><input aria-label="Rascunho" value={value} onChange={(e) => setValue(e.target.value)} /></Modal>;
+      return (
+        <Modal
+          open
+          title="Editar registro"
+          onClose={() => {
+            void guard.close(closed);
+          }}
+        >
+          <input aria-label="Rascunho" value={value} onChange={(e) => setValue(e.target.value)} />
+        </Modal>
+      );
     }
-    render(<FeedbackProvider><Editor /></FeedbackProvider>);
-    fireEvent.change(screen.getByRole('textbox', { name: 'Rascunho' }), { target: { value: 'Texto importante' } });
+    render(
+      <FeedbackProvider>
+        <Editor />
+      </FeedbackProvider>,
+    );
+    fireEvent.change(screen.getByRole('textbox', { name: 'Rascunho' }), {
+      target: { value: 'Texto importante' },
+    });
     fireEvent.keyDown(document, { key: 'Escape' });
     await screen.findByRole('dialog', { name: 'Descartar alterações?' });
     expect(screen.getAllByRole('dialog', { name: 'Descartar alterações?' })).toHaveLength(1);
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Continuar editando' })); });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Continuar editando' }));
+    });
     expect(closed).not.toHaveBeenCalled();
-    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Rascunho' }).value).toBe('Texto importante');
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Rascunho' }).value).toBe(
+      'Texto importante',
+    );
     fireEvent.keyDown(document, { key: 'Escape' });
     await screen.findByRole('button', { name: 'Descartar alterações' });
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Descartar alterações' })); });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Descartar alterações' }));
+    });
     expect(closed).toHaveBeenCalledOnce();
   });
 });
@@ -48,7 +79,11 @@ it('fecha o toast com o ícone do pacote do app', async () => {
     const toast = useToast();
     return <button onClick={() => toast.success('Salvo.')}>Mostrar</button>;
   }
-  render(<FeedbackProvider><Show /></FeedbackProvider>);
+  render(
+    <FeedbackProvider>
+      <Show />
+    </FeedbackProvider>,
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Mostrar' }));
   const close = await screen.findByRole('button', { name: 'Fechar aviso' });
   expect(close.querySelector('[data-symbol="times"].app-icon')).toBeTruthy();
@@ -76,7 +111,9 @@ describe('política comum de arquivo', () => {
     render(<FileDrop files={[chosen]} onChange={change} maxTotalSize={1000} />);
     const fits = new File(['x'.repeat(400)], 'cabe.pdf');
     const over = new File(['x'.repeat(1)], 'sobra.pdf');
-    fireEvent.drop(screen.getByRole('button', { name: /Arraste/ }), { dataTransfer: { files: [fits, over] } });
+    fireEvent.drop(screen.getByRole('button', { name: /Arraste/ }), {
+      dataTransfer: { files: [fits, over] },
+    });
     expect(change).toHaveBeenCalledWith([chosen, fits]);
     expect(screen.getByRole('alert').textContent).toContain('sobra.pdf: ultrapassa o limite');
   });

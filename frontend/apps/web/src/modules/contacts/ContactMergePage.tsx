@@ -1,4 +1,10 @@
-import { TableHeader as MatrixHeader, TableRow as MatrixRow, TableHead as MatrixHead, TableBody as MatrixBody, TableCell as MatrixCell } from '@orvya/ui/shadcn/table';
+import {
+  TableHeader as MatrixHeader,
+  TableRow as MatrixRow,
+  TableHead as MatrixHead,
+  TableBody as MatrixBody,
+  TableCell as MatrixCell,
+} from '@orvya/ui/shadcn/table';
 import { ErrorCard } from '@/components/ErrorCard';
 import { Radio } from '@orvya/ui';
 import { TableSurface } from '@orvya/ui';
@@ -21,11 +27,17 @@ const show = (c: Contact, key: string): string => {
     case 'birthDate':
       return date(c.birthDate);
     case 'maritalStatus':
-      return c.maritalStatus ? MARITAL_STATUS_LABEL[c.maritalStatus as keyof typeof MARITAL_STATUS_LABEL] ?? c.maritalStatus : '';
+      return c.maritalStatus
+        ? (MARITAL_STATUS_LABEL[c.maritalStatus as keyof typeof MARITAL_STATUS_LABEL] ?? c.maritalStatus)
+        : '';
     case 'documents':
       return docLabel(c.documents);
     case 'bankAccount':
-      return c.bankAccount ? [c.bankAccount.bank, c.bankAccount.agency, c.bankAccount.account, c.bankAccount.pix].filter(Boolean).join(' · ') : '';
+      return c.bankAccount
+        ? [c.bankAccount.bank, c.bankAccount.agency, c.bankAccount.account, c.bankAccount.pix]
+            .filter(Boolean)
+            .join(' · ')
+        : '';
     default:
       return v === null || v === undefined ? '' : String(v);
   }
@@ -39,7 +51,14 @@ export default function ContactMergePage() {
   const toast = useToast();
   const confirm = useConfirm();
   const qc = useQueryClient();
-  const results = useQueries({ queries: ids.map((id) => ({ queryKey: ['contacts', 'detail', id], enabled: ids.length <= 10, queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Contact>(`/contacts/${id}`, undefined, { signal }) })) });
+  const results = useQueries({
+    queries: ids.map((id) => ({
+      queryKey: ['contacts', 'detail', id],
+      enabled: ids.length <= 10,
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        api.get<Contact>(`/contacts/${id}`, undefined, { signal }),
+    })),
+  });
   const contacts = results.map((r) => r.data).filter(Boolean) as Contact[];
   const loading = results.some((r) => r.isLoading);
   const [keepId, setKeepId] = useState<string>('');
@@ -52,7 +71,11 @@ export default function ContactMergePage() {
     mutationFn: () => {
       const fieldChoices: Record<string, string> = {};
       for (const f of CONTACT_MERGE_FIELDS) fieldChoices[f.key] = choices[f.key] ?? keepId;
-      return api.post<{ contact: Contact }>('/contacts/merge', { keepId, mergeIds: contacts.map((c) => c.id).filter((x) => x !== keepId), fieldChoices });
+      return api.post<{ contact: Contact }>('/contacts/merge', {
+        keepId,
+        mergeIds: contacts.map((c) => c.id).filter((x) => x !== keepId),
+        fieldChoices,
+      });
     },
     onMutate: () => toast.loading('Mesclando contatos…'),
     onSuccess: (r, _v, id) => {
@@ -63,41 +86,85 @@ export default function ContactMergePage() {
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
 
-  if (ids.length < 2) return <EmptyState illustration="contacts" title="Selecione ao menos 2 contatos" description="Marque os duplicados na lista e use Mesclar contatos." action={<Button onClick={() => navigate('/app/contacts')}>Ir para contatos</Button>} />;
-  if (ids.length > 10) return <EmptyState illustration="contacts" title="Selecione no máximo 10 contatos" description="Volte à lista e revise a seleção." action={<Button onClick={() => navigate('/app/contacts')}>Voltar para contatos</Button>} />;
+  if (ids.length < 2)
+    return (
+      <EmptyState
+        illustration="contacts"
+        title="Selecione ao menos 2 contatos"
+        description="Marque os duplicados na lista e use Mesclar contatos."
+        action={<Button onClick={() => navigate('/app/contacts')}>Ir para contatos</Button>}
+      />
+    );
+  if (ids.length > 10)
+    return (
+      <EmptyState
+        illustration="contacts"
+        title="Selecione no máximo 10 contatos"
+        description="Volte à lista e revise a seleção."
+        action={<Button onClick={() => navigate('/app/contacts')}>Voltar para contatos</Button>}
+      />
+    );
   if (loading) return <PageLoading />;
   const failed = results.find((r) => r.isError);
-  if (failed) return <ErrorCard error={failed.error} onRetry={() => { results.filter((r) => r.isError).forEach((r) => void r.refetch()); }} />;
-  if (contacts.length < 2) return <EmptyState illustration="not-found" title="Contatos não encontrados" description="Algum dos contatos selecionados foi excluído." />;
+  if (failed)
+    return (
+      <ErrorCard
+        error={failed.error}
+        onRetry={() => {
+          results.filter((r) => r.isError).forEach((r) => void r.refetch());
+        }}
+      />
+    );
+  if (contacts.length < 2)
+    return (
+      <EmptyState
+        illustration="not-found"
+        title="Contatos não encontrados"
+        description="Algum dos contatos selecionados foi excluído."
+      />
+    );
 
   const fields = CONTACT_MERGE_FIELDS.filter((f) => contacts.some((c) => show(c, f.key)));
   return (
     <>
-      <PageHeader
-        title="Mesclar contatos"
-      />
+      <PageHeader title="Mesclar contatos" />
       <div className="stack">
         <Banner tone="gray">
-          Escolha o contato mantido e o valor de cada campo. Telefones, e-mails, sites e endereços de todos se somam; processos, atendimentos,
-          documentos, honorários, despesas e lançamentos passam para o contato mantido, e os demais são excluídos.
+          Escolha o contato mantido e o valor de cada campo. Telefones, e-mails, sites e endereços de todos se
+          somam; processos, atendimentos, documentos, honorários, despesas e lançamentos passam para o contato
+          mantido, e os demais são excluídos.
         </Banner>
         <div className="min-w-0 overflow-x-auto">
-          <TableSurface compact caption="Comparação dos contatos" className="[&_td]:border-b [&_td]:border-border [&_td]:p-2 [&_td]:text-left [&_td]:align-top [&_td]:text-sm [&_th]:border-b [&_th]:border-border [&_th]:p-2 [&_th]:text-left [&_th]:align-top">
+          <TableSurface
+            compact
+            caption="Comparação dos contatos"
+            className="[&_td]:border-b [&_td]:border-border [&_td]:p-2 [&_td]:text-left [&_td]:align-top [&_td]:text-sm [&_th]:border-b [&_th]:border-border [&_th]:p-2 [&_th]:text-left [&_th]:align-top"
+          >
             <MatrixHeader>
               <MatrixRow>
                 <MatrixHead scope="col">Campo</MatrixHead>
                 {contacts.map((c) => (
-                  <MatrixHead scope="col" key={c.id}>{c.name}</MatrixHead>
+                  <MatrixHead scope="col" key={c.id}>
+                    {c.name}
+                  </MatrixHead>
                 ))}
               </MatrixRow>
             </MatrixHeader>
             <MatrixBody>
               <MatrixRow>
-                <MatrixCell><strong>Contato mantido</strong></MatrixCell>
+                <MatrixCell>
+                  <strong>Contato mantido</strong>
+                </MatrixCell>
                 {contacts.map((c) => (
                   <MatrixCell key={c.id}>
                     <label className="row">
-                      <Radio name="keep" value={c.id} checked={keepId === c.id} onCheckedChange={() => setKeepId(c.id)} aria-label={`Manter este contato: ${c.name}`} />
+                      <Radio
+                        name="keep"
+                        value={c.id}
+                        checked={keepId === c.id}
+                        onCheckedChange={() => setKeepId(c.id)}
+                        aria-label={`Manter este contato: ${c.name}`}
+                      />
                       Manter este
                     </label>
                   </MatrixCell>
@@ -112,7 +179,13 @@ export default function ContactMergePage() {
                     return (
                       <MatrixCell key={c.id}>
                         <label className="row" style={{ alignItems: 'flex-start' }}>
-                          <Radio name={`f-${f.key}`} value={c.id} checked={chosen} onCheckedChange={() => setChoices((x) => ({ ...x, [f.key]: c.id }))} aria-label={`${f.label}: ${v || 'Vazio'} (${c.name})`} />
+                          <Radio
+                            name={`f-${f.key}`}
+                            value={c.id}
+                            checked={chosen}
+                            onCheckedChange={() => setChoices((x) => ({ ...x, [f.key]: c.id }))}
+                            aria-label={`${f.label}: ${v || 'Vazio'} (${c.name})`}
+                          />
                           <span>{v || <span className="muted">—</span>}</span>
                         </label>
                       </MatrixCell>
@@ -141,7 +214,15 @@ export default function ContactMergePage() {
             loading={merge.isPending}
             onClick={async () => {
               const keep = contacts.find((c) => c.id === keepId);
-              if (await confirm({ title: 'Mesclar contatos', message: `Os ${contacts.length} contatos serão mesclados em "${keep?.name}". Esta ação não pode ser desfeita.`, confirmLabel: 'Mesclar', danger: true })) merge.mutate();
+              if (
+                await confirm({
+                  title: 'Mesclar contatos',
+                  message: `Os ${contacts.length} contatos serão mesclados em "${keep?.name}". Esta ação não pode ser desfeita.`,
+                  confirmLabel: 'Mesclar',
+                  danger: true,
+                })
+              )
+                merge.mutate();
             }}
           >
             Mesclar contatos

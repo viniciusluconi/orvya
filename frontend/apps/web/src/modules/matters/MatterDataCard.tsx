@@ -102,7 +102,9 @@ export function MatterDataCard({ matter: m, onEdit }: { matter: MatterDetail; on
       title="Dados processuais"
       action={
         m.permissions.canEdit &&
-        !perms.readOnly && <SectionAction label="Editar dados processuais" onClick={() => onEdit('process')} />
+        !perms.readOnly && (
+          <SectionAction label="Editar dados processuais" onClick={() => onEdit('process')} />
+        )
       }
     >
       <dl className={fieldGrid}>

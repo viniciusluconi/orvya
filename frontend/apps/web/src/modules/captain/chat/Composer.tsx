@@ -1,13 +1,31 @@
-import { forwardRef, useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  forwardRef,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type DragEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { Dropdown, Icon, IconButton, Tooltip, useToast } from '@orvya/ui';
 import type { IconName } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
 import { APP_NAV_ICONS } from '@/layouts/navIcons';
 import { errorMessage } from '@/lib/api';
-import { PROVIDER_LABEL, type CaptainProvider } from '../api';
-import { ProviderLogo } from '../ProviderLogo';
 import { MENTION_META, searchMentions, type ChatMention, type ChatSkill, type MentionType } from './api';
-import { ATTACHMENT_ACCEPT, MAX_ATTACHMENTS, addAttachments, attachmentIcon, formatSize, releaseAttachment, type ComposerAttachment } from './attachments';
+import {
+  ATTACHMENT_ACCEPT,
+  MAX_ATTACHMENTS,
+  addAttachments,
+  attachmentIcon,
+  formatSize,
+  releaseAttachment,
+  type ComposerAttachment,
+} from './attachments';
 
 /** Ícone de cada habilidade do / (o servidor manda o id; o desenho é do app). */
 export const SKILL_ICON: Record<string, IconName> = {
@@ -25,7 +43,13 @@ export const SKILL_ICON: Record<string, IconName> = {
   financeiro: APP_NAV_ICONS.financial,
 };
 /** Os mesmos ícones dos módulos no menu do app (layouts/navIcons.ts). */
-const MENTION_ICON: Record<MentionType, IconName> = { matter: APP_NAV_ICONS.matters, contact: APP_NAV_ICONS.contacts, activity: APP_NAV_ICONS.calendar, document: APP_NAV_ICONS.documents, publication: APP_NAV_ICONS.publications };
+const MENTION_ICON: Record<MentionType, IconName> = {
+  matter: APP_NAV_ICONS.matters,
+  contact: APP_NAV_ICONS.contacts,
+  activity: APP_NAV_ICONS.calendar,
+  document: APP_NAV_ICONS.documents,
+  publication: APP_NAV_ICONS.publications,
+};
 export const skillIcon = (id: string | null | undefined): IconName => (id && SKILL_ICON[id]) || 'sparkles';
 export const mentionIcon = (type: MentionType): IconName => MENTION_ICON[type] ?? 'file-alt';
 
@@ -66,28 +90,41 @@ export interface ComposerHandle {
 interface ComposerProps {
   skills: ChatSkill[];
   mentionTypes: MentionType[];
-  /** O Amicus pode responder agora (conta pronta, permissão e teto do mês). */
+  /** O Captain pode responder agora (configurado, permissão e teto do mês). */
   usable: boolean;
   unusableReason?: string | null;
   busy: boolean;
-  provider?: CaptainProvider | null;
   autoFocus?: boolean;
   /** Maior e no meio da tela, na conversa vazia. */
   hero?: boolean;
   onSubmit: (value: ComposerSubmit) => void;
   onStop: () => void;
   onNewChat?: () => void;
+  /** Avisa quando o campo passa a ter (ou deixa de ter) texto: é o que faz o Captain digitar junto. */
+  onTypingChange?: (typing: boolean) => void;
 }
 
 /**
- * Caixa de mensagem do chat do Amicus: o texto cresce com o conteúdo; "@" cita um item do escritório (processo,
+ * Caixa de mensagem do chat do Captain: o texto cresce com o conteúdo; "@" cita um item do escritório (processo,
  * contato, atividade, documento ou publicação, buscados no servidor com as permissões de quem pergunta) e "/" escolhe uma
  * habilidade (instruções prontas para uma tarefa do dia a dia). Os itens e a habilidade viram selos acima do texto e
  * seguem para o servidor como ids, conferidos lá. Enter envia, Shift+Enter quebra a linha; com a lista aberta, as setas
  * escolhem, Enter ou Tab confirmam e Escape fecha.
  */
 export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Composer(
-  { skills, mentionTypes, usable, unusableReason, busy, provider, autoFocus, hero, onSubmit, onStop, onNewChat },
+  {
+    skills,
+    mentionTypes,
+    usable,
+    unusableReason,
+    busy,
+    autoFocus,
+    hero,
+    onSubmit,
+    onStop,
+    onNewChat,
+    onTypingChange,
+  },
   ref,
 ) {
   const [text, setText] = useState('');
@@ -100,7 +137,12 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   const [picker, setPicker] = useState<Picker | null>(null);
   const [mentionType, setMentionType] = useState<MentionType | null>(null);
   const [active, setActive] = useState(0);
-  const [results, setResults] = useState<{ query: string; type: MentionType | null; items: ChatMention[]; error?: string } | null>(null);
+  const [results, setResults] = useState<{
+    query: string;
+    type: MentionType | null;
+    items: ChatMention[];
+    error?: string;
+  } | null>(null);
   const [loading, setLoading] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -122,6 +164,11 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   useEffect(() => {
     if (autoFocus) input.current?.focus({ preventScroll: true });
   }, [autoFocus]);
+
+  const typing = text.trim() !== '';
+  useEffect(() => {
+    onTypingChange?.(typing);
+  }, [typing, onTypingChange]);
 
   /** Lê o gatilho no texto antes do cursor. */
   const detect = (value: string, caret: number) => {
@@ -152,13 +199,30 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     if (mentionQuery === null) return;
     const controller = new AbortController();
     setLoading(true);
-    const timer = setTimeout(() => {
-      searchMentions(mentionQuery, mentionType, controller.signal)
-        .then((items) => setResults({ query: mentionQuery, type: mentionType, items: items.filter((m) => !mentions.some((x) => x.type === m.type && x.id === m.id)) }))
-        .catch((e) => { if (!controller.signal.aborted) setResults({ query: mentionQuery, type: mentionType, items: [], error: errorMessage(e) }); })
-        .finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    }, mentionQuery ? 160 : 0);
-    return () => { controller.abort(); clearTimeout(timer); };
+    const timer = setTimeout(
+      () => {
+        searchMentions(mentionQuery, mentionType, controller.signal)
+          .then((items) =>
+            setResults({
+              query: mentionQuery,
+              type: mentionType,
+              items: items.filter((m) => !mentions.some((x) => x.type === m.type && x.id === m.id)),
+            }),
+          )
+          .catch((e) => {
+            if (!controller.signal.aborted)
+              setResults({ query: mentionQuery, type: mentionType, items: [], error: errorMessage(e) });
+          })
+          .finally(() => {
+            if (!controller.signal.aborted) setLoading(false);
+          });
+      },
+      mentionQuery ? 160 : 0,
+    );
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
     // `mentions` entra só para tirar da lista o que já foi citado.
   }, [mentionQuery, mentionType, mentions]);
 
@@ -173,7 +237,10 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     return [...map];
   }, [skillOptions]);
 
-  const mentionOptions = useMemo(() => (picker?.kind === 'mention' && results && results.type === mentionType ? results.items : []), [picker?.kind, results, mentionType]);
+  const mentionOptions = useMemo(
+    () => (picker?.kind === 'mention' && results && results.type === mentionType ? results.items : []),
+    [picker?.kind, results, mentionType],
+  );
   const mentionGroups = useMemo(() => {
     if (mentionType) return [[mentionType, mentionOptions] as const];
     const map = new Map<MentionType, ChatMention[]>();
@@ -182,9 +249,12 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   }, [mentionOptions, mentionType]);
 
   // Na ordem em que aparecem na lista (agrupadas), para as setas seguirem o desenho.
-  const options: (ChatMention | ChatSkill)[] = picker?.kind === 'skill' ? groups.flatMap(([, list]) => list) : mentionGroups.flatMap(([, list]) => list);
+  const options: (ChatMention | ChatSkill)[] =
+    picker?.kind === 'skill' ? groups.flatMap(([, list]) => list) : mentionGroups.flatMap(([, list]) => list);
   const activeIndex = Math.min(active, Math.max(options.length - 1, 0));
-  const searching = picker?.kind === 'mention' && (loading || !results || results.type !== mentionType || results.query !== mentionQuery);
+  const searching =
+    picker?.kind === 'mention' &&
+    (loading || !results || results.type !== mentionType || results.query !== mentionQuery);
 
   const replaceRange = (start: number, end: number, insert: string) => {
     const next = text.slice(0, start) + insert + text.slice(end);
@@ -204,13 +274,19 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     // Tira o "@busca" do texto (o item vira um selo acima), sem deixar dois espaços seguidos.
     const joins = picker.start > 0 && /\s/.test(text[picker.start - 1]) && /^\s/.test(text.slice(picker.end));
     replaceRange(joins ? picker.start - 1 : picker.start, picker.end, '');
-    setMentions((list) => (list.some((x) => x.type === m.type && x.id === m.id) ? list : [...list, m].slice(0, MAX_MENTIONS)));
+    setMentions((list) =>
+      list.some((x) => x.type === m.type && x.id === m.id) ? list : [...list, m].slice(0, MAX_MENTIONS),
+    );
     setPicker(null);
     autoAt.current = null;
   };
 
   /** Põe o gatilho ("@" ou "/") no cursor e abre a lista, como se a pessoa tivesse digitado. */
-  const insertTrigger = (kind: 'mention' | 'skill', base = text, caret = input.current?.selectionStart ?? base.length) => {
+  const insertTrigger = (
+    kind: 'mention' | 'skill',
+    base = text,
+    caret = input.current?.selectionStart ?? base.length,
+  ) => {
     const needsSpace = caret > 0 && !/\s/.test(base[caret - 1]);
     const insert = `${needsSpace ? ' ' : ''}${kind === 'mention' ? '@' : '/'}`;
     setText(base.slice(0, caret) + insert + base.slice(caret));
@@ -315,7 +391,10 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   useImperativeHandle(ref, () => ({
     focus: () => input.current?.focus({ preventScroll: true }),
     applySkill: (s) => applySkill(s),
-    addMention: (m) => setMentions((list) => (list.some((x) => x.type === m.type && x.id === m.id) ? list : [...list, m].slice(0, MAX_MENTIONS))),
+    addMention: (m) =>
+      setMentions((list) =>
+        list.some((x) => x.type === m.type && x.id === m.id) ? list : [...list, m].slice(0, MAX_MENTIONS),
+      ),
     setText: (value) => {
       setText(value);
       requestAnimationFrame(() => {
@@ -334,10 +413,20 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     },
     prefill: ({ text: value, skill: s, mention }) => {
       const base = value ?? text;
-      if (mention) setMentions((list) => (list.some((x) => x.type === mention.type && x.id === mention.id) ? list : [...list, mention].slice(0, MAX_MENTIONS)));
+      if (mention)
+        setMentions((list) =>
+          list.some((x) => x.type === mention.type && x.id === mention.id)
+            ? list
+            : [...list, mention].slice(0, MAX_MENTIONS),
+        );
       if (s) setSkill(s);
       setText(base);
-      if (s?.mention && mention?.type !== s.mention && !mentions.some((m) => m.type === s.mention) && mentionTypes.includes(s.mention)) {
+      if (
+        s?.mention &&
+        mention?.type !== s.mention &&
+        !mentions.some((m) => m.type === s.mention) &&
+        mentionTypes.includes(s.mention)
+      ) {
         openMentionFor(s.mention, base, base.length);
         return;
       }
@@ -351,7 +440,8 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     if (picker) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
-        if (options.length) setActive((activeIndex + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length);
+        if (options.length)
+          setActive((activeIndex + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length);
         return;
       }
       if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') {
@@ -386,11 +476,11 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   };
 
   const placeholder = !usable
-    ? (unusableReason ?? 'O Amicus não está disponível agora.')
+    ? (unusableReason ?? 'O Captain não está disponível agora.')
     : skill
       ? skill.placeholder
       : hero
-        ? 'Pergunte ao Amicus… use @ para citar um processo, contato ou documento e / para as habilidades'
+        ? 'Pergunte ao Captain… use @ para citar um processo, contato ou documento e / para as habilidades'
         : 'Responda ou peça outra coisa… (@ cita, / habilidades)';
 
   let optionIndex = -1;
@@ -405,10 +495,15 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
         role="option"
         aria-selected={selected}
         tabIndex={-1}
-        className={cn('flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-xs', selected ? 'bg-accent text-accent-foreground' : 'hover:bg-action-hover')}
+        className={cn(
+          'flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-xs',
+          selected ? 'bg-accent text-accent-foreground' : 'hover:bg-action-hover',
+        )}
         // O foco fica no campo de texto: o clique escolhe sem tirá-lo de lá.
         onMouseDown={(e) => e.preventDefault()}
-        onMouseMove={() => { if (!selected) setActive(n); }}
+        onMouseMove={() => {
+          if (!selected) setActive(n);
+        }}
         onClick={() => choose(value)}
       >
         {content}
@@ -427,20 +522,36 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
         hidden
         accept={ATTACHMENT_ACCEPT}
         aria-label="Anexar imagem ou arquivo"
-        onChange={(e) => { addFiles(Array.from(e.target.files ?? [])); e.target.value = ''; }}
+        onChange={(e) => {
+          addFiles(Array.from(e.target.files ?? []));
+          e.target.value = '';
+        }}
       />
       {picker && (
         <div className="absolute inset-x-0 bottom-full z-30 mb-2 overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-lg">
           {picker.kind === 'mention' && (
-            <div className="flex items-center gap-1 overflow-x-auto border-b border-border px-1.5 py-1" role="group" aria-label="Tipo de item">
+            <div
+              className="flex items-center gap-1 overflow-x-auto border-b border-border px-1.5 py-1"
+              role="group"
+              aria-label="Tipo de item"
+            >
               {typeTabs.map((type) => (
                 <button
                   key={type ?? 'all'}
                   type="button"
                   aria-pressed={mentionType === type}
                   onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => { setMentionType(type); setActive(0); input.current?.focus({ preventScroll: true }); }}
-                  className={cn('flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px]', mentionType === type ? 'captain-chip border font-medium' : 'border border-transparent text-muted-foreground hover:bg-action-hover')}
+                  onClick={() => {
+                    setMentionType(type);
+                    setActive(0);
+                    input.current?.focus({ preventScroll: true });
+                  }}
+                  className={cn(
+                    'flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px]',
+                    mentionType === type
+                      ? 'captain-chip border font-medium'
+                      : 'border border-transparent text-muted-foreground hover:bg-action-hover',
+                  )}
                 >
                   {type && <Icon name={mentionIcon(type)} size="xs" aria-hidden />}
                   {type ? MENTION_META[type].plural : 'Tudo'}
@@ -448,78 +559,135 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
               ))}
             </div>
           )}
-          <ul id={listId} role="listbox" aria-label={picker.kind === 'mention' ? 'Itens do Orvya' : 'Habilidades do Amicus'} className="m-0 max-h-72 list-none overflow-y-auto p-1">
-            {picker.kind === 'skill' && groups.map(([group, list]) => (
-              <li key={group} role="presentation">
-                <p className="m-0 px-2 pt-1.5 pb-0.5 text-[10px] font-medium tracking-wide text-muted-foreground uppercase">{group}</p>
-                <ul role="group" aria-label={group} className="m-0 list-none p-0">
-                  {list.map((s) => option(
-                    <>
-                      <span className="flex size-6 shrink-0 items-center justify-center rounded-md captain-chip border"><Icon name={skillIcon(s.id)} size="xs" aria-hidden /></span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block font-medium">{s.label}</span>
-                        <span className="block truncate text-[11px] leading-tight text-muted-foreground">{s.description}</span>
-                      </span>
-                      {s.mention && <span className="shrink-0 text-[11px] text-muted-foreground">@{MENTION_META[s.mention].label.toLowerCase()}</span>}
-                    </>,
-                    s,
-                    s.id,
-                  ))}
-                </ul>
-              </li>
-            ))}
-            {picker.kind === 'skill' && !skillOptions.length && <li role="presentation" className="px-2 py-2 text-xs text-muted-foreground">Nenhuma habilidade com “{picker.query}”.</li>}
-            {picker.kind === 'mention' && mentionGroups.map(([type, list]) => (
-              <li key={type} role="presentation">
-                {!mentionType && <p className="m-0 px-2 pt-1.5 pb-0.5 text-[10px] font-medium tracking-wide text-muted-foreground uppercase">{MENTION_META[type].plural}</p>}
-                <ul role="group" aria-label={MENTION_META[type].plural} className="m-0 list-none p-0">
-                  {list.map((m) => option(
-                    <>
-                      <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground"><Icon name={mentionIcon(m.type)} size="xs" aria-hidden /></span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium">{m.label}</span>
-                        {m.sublabel && <span className="block truncate text-[11px] leading-tight text-muted-foreground">{m.sublabel}</span>}
-                      </span>
-                    </>,
-                    m,
-                    `${m.type}:${m.id}`,
-                  ))}
-                </ul>
-              </li>
-            ))}
-            {picker.kind === 'mention' && !searching && !mentionOptions.length && (
+          <ul
+            id={listId}
+            role="listbox"
+            aria-label={picker.kind === 'mention' ? 'Itens do Orvya' : 'Habilidades do Captain'}
+            className="m-0 max-h-72 list-none overflow-y-auto p-1"
+          >
+            {picker.kind === 'skill' &&
+              groups.map(([group, list]) => (
+                <li key={group} role="presentation">
+                  <p className="m-0 px-2 pt-1.5 pb-0.5 text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
+                    {group}
+                  </p>
+                  <ul role="group" aria-label={group} className="m-0 list-none p-0">
+                    {list.map((s) =>
+                      option(
+                        <>
+                          <span className="flex size-6 shrink-0 items-center justify-center rounded-md captain-chip border">
+                            <Icon name={skillIcon(s.id)} size="xs" aria-hidden />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block font-medium">{s.label}</span>
+                            <span className="block truncate text-[11px] leading-tight text-muted-foreground">
+                              {s.description}
+                            </span>
+                          </span>
+                          {s.mention && (
+                            <span className="shrink-0 text-[11px] text-muted-foreground">
+                              @{MENTION_META[s.mention].label.toLowerCase()}
+                            </span>
+                          )}
+                        </>,
+                        s,
+                        s.id,
+                      ),
+                    )}
+                  </ul>
+                </li>
+              ))}
+            {picker.kind === 'skill' && !skillOptions.length && (
               <li role="presentation" className="px-2 py-2 text-xs text-muted-foreground">
-                {results?.error ?? (mentionQuery ? `Nada encontrado com “${mentionQuery}”${mentionType ? ` em ${MENTION_META[mentionType].plural.toLowerCase()}` : ''}.` : 'Digite para buscar no escritório.')}
+                Nenhuma habilidade com “{picker.query}”.
               </li>
             )}
-            {searching && !mentionOptions.length && <li role="presentation" className="px-2 py-2 text-xs text-muted-foreground">Buscando…</li>}
+            {picker.kind === 'mention' &&
+              mentionGroups.map(([type, list]) => (
+                <li key={type} role="presentation">
+                  {!mentionType && (
+                    <p className="m-0 px-2 pt-1.5 pb-0.5 text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
+                      {MENTION_META[type].plural}
+                    </p>
+                  )}
+                  <ul role="group" aria-label={MENTION_META[type].plural} className="m-0 list-none p-0">
+                    {list.map((m) =>
+                      option(
+                        <>
+                          <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+                            <Icon name={mentionIcon(m.type)} size="xs" aria-hidden />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-medium">{m.label}</span>
+                            {m.sublabel && (
+                              <span className="block truncate text-[11px] leading-tight text-muted-foreground">
+                                {m.sublabel}
+                              </span>
+                            )}
+                          </span>
+                        </>,
+                        m,
+                        `${m.type}:${m.id}`,
+                      ),
+                    )}
+                  </ul>
+                </li>
+              ))}
+            {picker.kind === 'mention' && !searching && !mentionOptions.length && (
+              <li role="presentation" className="px-2 py-2 text-xs text-muted-foreground">
+                {results?.error ??
+                  (mentionQuery
+                    ? `Nada encontrado com “${mentionQuery}”${mentionType ? ` em ${MENTION_META[mentionType].plural.toLowerCase()}` : ''}.`
+                    : 'Digite para buscar no escritório.')}
+              </li>
+            )}
+            {searching && !mentionOptions.length && (
+              <li role="presentation" className="px-2 py-2 text-xs text-muted-foreground">
+                Buscando…
+              </li>
+            )}
           </ul>
           <p className="m-0 hidden border-t border-border px-2.5 py-1 text-[10px] text-muted-foreground sm:block">
-            <kbd className="font-sans">↑</kbd> <kbd className="font-sans">↓</kbd> navegar · <kbd className="font-sans">Enter</kbd> escolher · <kbd className="font-sans">Esc</kbd> fechar
+            <kbd className="font-sans">↑</kbd> <kbd className="font-sans">↓</kbd> navegar ·{' '}
+            <kbd className="font-sans">Enter</kbd> escolher · <kbd className="font-sans">Esc</kbd> fechar
           </p>
         </div>
       )}
 
       <div
         className={cn(
-          // O foco é da moldura inteira, nos cantos e na cor do Amicus (captain.css), e não do campo de texto.
-          'captain-composer flex flex-col rounded-2xl border border-border bg-card shadow-sm',
-          hero && 'shadow-md',
+          // O foco é da moldura inteira, nos cantos e na cor do Captain (captain.css), e não do campo de texto.
+          // A caixa do `CopilotInput.vue` do Chatwoot: fundo suave, borda fina e canto médio, sem sombra.
+          'captain-composer flex flex-col rounded-lg border border-border bg-muted/50',
           dragging && 'border-dashed border-primary',
         )}
         onDragOver={onDragOver}
-        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false); }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+        }}
         onDrop={onDrop}
       >
         {attachments.length > 0 && (
-          <ul className="m-0 flex list-none flex-wrap gap-1.5 px-3 pt-2.5 pb-0" aria-label="Arquivos anexados">
+          <ul
+            className="m-0 flex list-none flex-wrap gap-1.5 px-3 pt-2.5 pb-0"
+            aria-label="Arquivos anexados"
+          >
             {attachments.map((a) => (
               <li key={a.id} className="group relative" title={`${a.name} · ${formatSize(a.size)}`}>
                 {a.preview ? (
-                  <img src={a.preview} alt={a.name} className="block size-12 rounded-lg border border-border object-cover" />
+                  <img
+                    src={a.preview}
+                    alt={a.name}
+                    className="block size-12 rounded-lg border border-border object-cover"
+                  />
                 ) : (
                   <span className="flex h-12 max-w-52 items-center gap-2 rounded-lg border border-border bg-muted py-1 pr-6 pl-2 text-xs">
-                    <Icon name={attachmentIcon(a.type)} size="sm" aria-hidden className="shrink-0 text-muted-foreground" />
+                    <Icon
+                      name={attachmentIcon(a.type)}
+                      size="sm"
+                      aria-hidden
+                      className="shrink-0 text-muted-foreground"
+                    />
                     <span className="min-w-0">
                       <span className="block truncate font-medium">{a.name}</span>
                       <span className="block text-[11px] text-muted-foreground">{formatSize(a.size)}</span>
@@ -541,10 +709,23 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
         {(skill || mentions.length > 0) && (
           <div className="flex flex-wrap gap-1.5 px-3 pt-2.5" aria-label="Itens da mensagem">
             {skill && (
-              <Chip icon={skillIcon(skill.id)} label={`/${skill.label}`} tone="captain" onRemove={() => setSkill(null)} removeLabel={`Tirar a habilidade ${skill.label}`} />
+              <Chip
+                icon={skillIcon(skill.id)}
+                label={`/${skill.label}`}
+                tone="captain"
+                onRemove={() => setSkill(null)}
+                removeLabel={`Tirar a habilidade ${skill.label}`}
+              />
             )}
             {mentions.map((m) => (
-              <Chip key={`${m.type}:${m.id}`} icon={mentionIcon(m.type)} label={m.label} title={`${MENTION_META[m.type].label}${m.sublabel ? ` · ${m.sublabel}` : ''}`} onRemove={() => setMentions((list) => list.filter((x) => x !== m))} removeLabel={`Tirar ${m.label}`} />
+              <Chip
+                key={`${m.type}:${m.id}`}
+                icon={mentionIcon(m.type)}
+                label={m.label}
+                title={`${MENTION_META[m.type].label}${m.sublabel ? ` · ${m.sublabel}` : ''}`}
+                onRemove={() => setMentions((list) => list.filter((x) => x !== m))}
+                removeLabel={`Tirar ${m.label}`}
+              />
             ))}
           </div>
         )}
@@ -552,7 +733,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
           ref={input}
           rows={1}
           value={text}
-          aria-label="Mensagem para o Amicus"
+          aria-label="Mensagem para o Captain"
           aria-autocomplete="list"
           aria-controls={picker ? listId : undefined}
           aria-activedescendant={picker && options.length ? optionId(activeIndex) : undefined}
@@ -567,7 +748,9 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
             const el = e.currentTarget;
             if (el.selectionStart === el.selectionEnd) detect(el.value, el.selectionStart);
           }}
-          onBlur={(e) => { if (!root.current?.contains(e.relatedTarget as Node | null)) setPicker(null); }}
+          onBlur={(e) => {
+            if (!root.current?.contains(e.relatedTarget as Node | null)) setPicker(null);
+          }}
           onKeyDown={onKeyDown}
           onPaste={onPaste}
           className={cn(
@@ -579,20 +762,55 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
           {/* Sem fundo em repouso; o cinza claro aparece no hover e com o menu aberto (05/12/2026). */}
           <Dropdown
             trigger={(p) => (
-              <IconButton {...p} size="icon-xs" label="Mais opções" disabled={!usable}
-                className="no-fill rounded-control-md transition-colors duration-150 enabled:hover:bg-secondary aria-expanded:bg-secondary">
+              <IconButton
+                {...p}
+                size="icon-xs"
+                label="Mais opções"
+                disabled={!usable}
+                className="no-fill rounded-control-md transition-colors duration-150 enabled:hover:bg-secondary aria-expanded:bg-secondary"
+              >
                 <Icon name="plus" size="sm" aria-hidden />
               </IconButton>
             )}
             items={[
-              { label: 'Anexar imagem ou arquivo', icon: <Icon name="paperclip" size="sm" aria-hidden />, onClick: () => fileInput.current?.click(), disabled: attachments.length >= MAX_ATTACHMENTS },
-              { label: 'Usar uma habilidade', icon: <Icon name="sparkles" size="sm" aria-hidden />, onClick: () => insertTrigger('skill'), disabled: !!skill },
-              { label: 'Citar um item do Orvya', icon: <Icon name={APP_NAV_ICONS.matters} size="sm" aria-hidden />, onClick: () => openMentionFor(null), disabled: mentions.length >= MAX_MENTIONS },
-              ...(onNewChat ? [{ separator: true }, { label: 'Nova conversa', icon: <Icon name="pen-to-square" size="sm" aria-hidden />, onClick: onNewChat }] : []),
+              {
+                label: 'Anexar imagem ou arquivo',
+                icon: <Icon name="paperclip" size="sm" aria-hidden />,
+                onClick: () => fileInput.current?.click(),
+                disabled: attachments.length >= MAX_ATTACHMENTS,
+              },
+              {
+                label: 'Usar uma habilidade',
+                icon: <Icon name="sparkles" size="sm" aria-hidden />,
+                onClick: () => insertTrigger('skill'),
+                disabled: !!skill,
+              },
+              {
+                label: 'Citar um item do Orvya',
+                icon: <Icon name={APP_NAV_ICONS.matters} size="sm" aria-hidden />,
+                onClick: () => openMentionFor(null),
+                disabled: mentions.length >= MAX_MENTIONS,
+              },
+              ...(onNewChat
+                ? [
+                    { separator: true },
+                    {
+                      label: 'Nova conversa',
+                      icon: <Icon name="pen-to-square" size="sm" aria-hidden />,
+                      onClick: onNewChat,
+                    },
+                  ]
+                : []),
             ]}
           />
           <Tooltip content="Citar processo, contato, atividade, documento ou publicação">
-            <button type="button" disabled={!usable} onMouseDown={(e) => e.preventDefault()} onClick={() => openMentionFor(null)} className="hidden h-7 items-center gap-1 rounded-full px-2 text-xs text-muted-foreground transition-colors duration-150 enabled:hover:text-foreground disabled:opacity-50 sm:flex">
+            <button
+              type="button"
+              disabled={!usable}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => openMentionFor(null)}
+              className="hidden h-7 items-center gap-1 rounded-full px-2 text-xs text-muted-foreground transition-colors duration-150 enabled:hover:text-foreground disabled:opacity-50 sm:flex"
+            >
               <span className="font-semibold">@</span> Citar
             </button>
           </Tooltip>
@@ -608,18 +826,23 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
             </button>
           </Tooltip>
           <span className="ml-auto flex items-center gap-2">
-            {provider && (
-              <span className="hidden items-center gap-1.5 text-xs text-muted-foreground sm:flex" title={`Respostas pela conta ${PROVIDER_LABEL[provider]} do escritório`}>
-                <ProviderLogo provider={provider} size={14} />
-                {PROVIDER_LABEL[provider]}
-              </span>
-            )}
             {busy ? (
-              <IconButton size="icon-xs" label="Parar a resposta" className="rounded-full bg-foreground text-background hover:bg-foreground/85" onClick={onStop}>
+              <IconButton
+                size="icon-xs"
+                label="Parar a resposta"
+                className="no-fill text-muted-foreground hover:text-primary"
+                onClick={onStop}
+              >
                 <Icon name="square" size="sm" aria-hidden className="[&_svg]:fill-current" />
               </IconButton>
             ) : (
-              <IconButton size="icon-xs" variant="default" label="Enviar" className="rounded-full" disabled={!canSend} onClick={submit}>
+              <IconButton
+                size="icon-xs"
+                label="Enviar"
+                className="no-fill text-muted-foreground enabled:hover:text-primary"
+                disabled={!canSend}
+                onClick={submit}
+              >
                 <Icon name="arrow-up" size="sm" aria-hidden />
               </IconButton>
             )}
@@ -630,12 +853,37 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   );
 });
 
-function Chip({ icon, label, title, tone, onRemove, removeLabel }: { icon: IconName; label: string; title?: string; tone?: 'captain'; onRemove: () => void; removeLabel: string }) {
+function Chip({
+  icon,
+  label,
+  title,
+  tone,
+  onRemove,
+  removeLabel,
+}: {
+  icon: IconName;
+  label: string;
+  title?: string;
+  tone?: 'captain';
+  onRemove: () => void;
+  removeLabel: string;
+}) {
   return (
-    <span title={title} className={cn('inline-flex max-w-full items-center gap-1.5 rounded-full border py-0.5 pr-1 pl-2 text-xs', tone === 'captain' ? 'captain-chip font-medium' : 'border-border bg-muted')}>
+    <span
+      title={title}
+      className={cn(
+        'inline-flex max-w-full items-center gap-1.5 rounded-full border py-0.5 pr-1 pl-2 text-xs',
+        tone === 'captain' ? 'captain-chip font-medium' : 'border-border bg-muted',
+      )}
+    >
       <Icon name={icon} size="xs" aria-hidden />
       <span className="max-w-56 truncate">{label}</span>
-      <button type="button" aria-label={removeLabel} onClick={onRemove} className="flex size-4 items-center justify-center rounded-full text-muted-foreground hover:bg-action-hover hover:text-foreground">
+      <button
+        type="button"
+        aria-label={removeLabel}
+        onClick={onRemove}
+        className="flex size-4 items-center justify-center rounded-full text-muted-foreground hover:bg-action-hover hover:text-foreground"
+      >
         <Icon name="times" size="xs" aria-hidden />
       </button>
     </span>

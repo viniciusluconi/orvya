@@ -6,11 +6,11 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Remoção do Atendimento do Super Admin (08/12/2026): conversas, contatos, caixas de entrada, widget de site, WhatsApp da
- * plataforma, mensagens automáticas e os assistentes do Amicus que respondiam nas caixas. O suporte passa a ser pelo
- * Chatwoot (SUPPORT_CHATWOOT_*). O Amicus do app dos escritórios continua.
+ * plataforma, mensagens automáticas e os assistentes do Captain que respondiam nas caixas. O suporte passa a ser pelo
+ * Chatwoot (SUPPORT_CHATWOOT_*). O Captain do app dos escritórios continua.
  *
  * Apaga em definitivo os arquivos das conversas no armazenamento (`platform/support/`), as tabelas "Support*",
- * "WhatsAppTemplate" e as do Amicus ligadas às caixas, e os ajustes em "GlobalSetting". A auditoria fica.
+ * "WhatsAppTemplate" e as do Captain ligadas às caixas, e os ajustes em "GlobalSetting". A auditoria fica.
  */
 return new class extends Migration
 {

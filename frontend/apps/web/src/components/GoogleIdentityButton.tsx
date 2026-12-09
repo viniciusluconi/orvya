@@ -4,7 +4,13 @@ import { useNavigate } from 'react-router-dom';
 import { Banner, ErrorState, Spinner } from '@orvya/ui';
 import { api } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
-import { GOOGLE_IDENTITY_LOGIN_URI, clearGoogleSignedOut, googleAutoSelectEnabled, loadGoogleIdentityServices, type GoogleCredentialResponse } from '@/lib/googleIdentity';
+import {
+  GOOGLE_IDENTITY_LOGIN_URI,
+  clearGoogleSignedOut,
+  googleAutoSelectEnabled,
+  loadGoogleIdentityServices,
+  type GoogleCredentialResponse,
+} from '@/lib/googleIdentity';
 import { googleErrorMessage } from './GoogleSignIn';
 
 /**
@@ -14,7 +20,11 @@ import { googleErrorMessage } from './GoogleSignIn';
  * atualizada do One Tap nos navegadores com ITP (Safari, Firefox e Chrome no iOS). O callback entrega o JWT à API antes de
  * abrir a sessão; o `login_uri` só valeria no modo de redirecionamento.
  */
-export function GoogleIdentityButton({ next, remember = false, signup = false }: {
+export function GoogleIdentityButton({
+  next,
+  remember = false,
+  signup = false,
+}: {
   next?: string | null;
   remember?: boolean;
   /**
@@ -31,18 +41,36 @@ export function GoogleIdentityButton({ next, remember = false, signup = false }:
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const sdk = useQuery({ queryKey: ['google', 'identity', 'sdk'], queryFn: loadGoogleIdentityServices, staleTime: Infinity, retry: false });
+  const sdk = useQuery({
+    queryKey: ['google', 'identity', 'sdk'],
+    queryFn: loadGoogleIdentityServices,
+    staleTime: Infinity,
+    retry: false,
+  });
   const challenge = useQuery({
     queryKey: ['google', 'identity', 'challenge', next, remember],
-    queryFn: () => api.post<{ clientId: string; nonce: string }>('/auth/google/identity/start', { next: next || undefined, remember }),
-    staleTime: 8 * 60_000, gcTime: 0, retry: false,
-    refetchOnWindowFocus: false, refetchOnReconnect: false, refetchInterval: busy ? false : 8 * 60_000,
+    queryFn: () =>
+      api.post<{ clientId: string; nonce: string }>('/auth/google/identity/start', {
+        next: next || undefined,
+        remember,
+      }),
+    staleTime: 8 * 60_000,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    refetchInterval: busy ? false : 8 * 60_000,
   });
   const signupRef = useRef(signup);
   signupRef.current = signup;
   const actions = useRef({ navigate, refresh, refetch: challenge.refetch });
   actions.current = { navigate, refresh, refetch: challenge.refetch };
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     const id = sdk.data;
@@ -56,13 +84,23 @@ export function GoogleIdentityButton({ next, remember = false, signup = false }:
       setBusy(true);
       setError('');
       try {
-        const { redirectTo } = await api.post<{ redirectTo: string }>('/auth/google/callback', { credential });
+        const { redirectTo } = await api.post<{ redirectTo: string }>('/auth/google/callback', {
+          credential,
+        });
         if (!active) return;
         const code = new URL(redirectTo, window.location.origin).searchParams.get('erroGoogle');
         if (code) throw new Error(googleErrorMessage(code));
         clearGoogleSignedOut();
         await actions.current.refresh();
-        if (active) actions.current.navigate(signupRef.current ? redirectTo.replace(/([?&])aviso=sem-conta(&|$)/, (_, lead: string, tail: string) => (tail ? lead : '')) : redirectTo, { replace: true });
+        if (active)
+          actions.current.navigate(
+            signupRef.current
+              ? redirectTo.replace(/([?&])aviso=sem-conta(&|$)/, (_, lead: string, tail: string) =>
+                  tail ? lead : '',
+                )
+              : redirectTo,
+            { replace: true },
+          );
       } catch (cause) {
         if (!active) return;
         setError(cause instanceof Error ? cause.message : googleErrorMessage('falhou'));
@@ -75,9 +113,17 @@ export function GoogleIdentityButton({ next, remember = false, signup = false }:
       }
     };
     id.initialize({
-      client_id: state.clientId, nonce: state.nonce, context: 'signin', ux_mode: 'popup',
-      login_uri: GOOGLE_IDENTITY_LOGIN_URI, auto_select: !failed && googleAutoSelectEnabled(), cancel_on_tap_outside: true, itp_support: true,
-      callback: response => { void receive(response); },
+      client_id: state.clientId,
+      nonce: state.nonce,
+      context: 'signin',
+      ux_mode: 'popup',
+      login_uri: GOOGLE_IDENTITY_LOGIN_URI,
+      auto_select: !failed && googleAutoSelectEnabled(),
+      cancel_on_tap_outside: true,
+      itp_support: true,
+      callback: (response) => {
+        void receive(response);
+      },
     });
     let width = 0;
     const render = () => {
@@ -85,28 +131,75 @@ export function GoogleIdentityButton({ next, remember = false, signup = false }:
       if (!measured || measured === width) return;
       width = measured;
       element.replaceChildren();
-      id.renderButton(element, { type: 'standard', shape: 'rectangular', theme: 'outline', text: 'continue_with', size: 'large', locale: 'pt-BR', logo_alignment: 'left', width });
+      id.renderButton(element, {
+        type: 'standard',
+        shape: 'rectangular',
+        theme: 'outline',
+        text: 'continue_with',
+        size: 'large',
+        locale: 'pt-BR',
+        logo_alignment: 'left',
+        width,
+      });
     };
     render();
     const observer = new ResizeObserver(render);
     observer.observe(element);
     // One Tap ligado no login: aparece ao abrir a tela; depois de uma recusa, só pelo botão, sem repetir sozinho.
     if (!failed && !signupRef.current) id.prompt();
-    return () => { active = false; observer.disconnect(); id.cancel(); element.replaceChildren(); };
+    return () => {
+      active = false;
+      observer.disconnect();
+      id.cancel();
+      element.replaceChildren();
+    };
   }, [sdk.data, challenge.data, failed]);
 
   const loadError = sdk.error || challenge.error;
   const ready = !!sdk.data && !!challenge.data;
   return (
     <div className="flex w-full flex-col gap-2" aria-busy={busy || (!ready && !loadError)}>
-      {ready && <>
-        {/* O SDK já carregou antes de montar estes elementos; a inicialização explícita também cobre navegação SPA. */}
-        <div id="g_id_onload" data-client_id={challenge.data!.clientId} data-context="signin" data-ux_mode="popup" data-login_uri={GOOGLE_IDENTITY_LOGIN_URI} data-auto_select={!failed && googleAutoSelectEnabled() ? 'true' : 'false'} data-cancel_on_tap_outside="true" data-itp_support="true" data-auto_prompt="false" data-nonce={challenge.data!.nonce} />
-        <div ref={target} className={`g_id_signin w-full ${busy ? 'pointer-events-none opacity-50' : ''}`} data-type="standard" data-shape="rectangular" data-theme="outline" data-text="continue_with" data-size="large" data-locale="pt-BR" data-logo_alignment="left" />
-      </>}
+      {ready && (
+        <>
+          {/* O SDK já carregou antes de montar estes elementos; a inicialização explícita também cobre navegação SPA. */}
+          <div
+            id="g_id_onload"
+            data-client_id={challenge.data!.clientId}
+            data-context="signin"
+            data-ux_mode="popup"
+            data-login_uri={GOOGLE_IDENTITY_LOGIN_URI}
+            data-auto_select={!failed && googleAutoSelectEnabled() ? 'true' : 'false'}
+            data-cancel_on_tap_outside="true"
+            data-itp_support="true"
+            data-auto_prompt="false"
+            data-nonce={challenge.data!.nonce}
+          />
+          <div
+            ref={target}
+            className={`g_id_signin w-full ${busy ? 'pointer-events-none opacity-50' : ''}`}
+            data-type="standard"
+            data-shape="rectangular"
+            data-theme="outline"
+            data-text="continue_with"
+            data-size="large"
+            data-locale="pt-BR"
+            data-logo_alignment="left"
+          />
+        </>
+      )}
       {!ready && !loadError && <Spinner compact label="Carregando Google…" />}
-      {loadError ? <ErrorState title="Não foi possível carregar o login com Google." description={error || loadError.message}
-        onRetry={() => { void sdk.refetch(); void challenge.refetch(); }} /> : error && <Banner tone="danger">{error}</Banner>}
+      {loadError ? (
+        <ErrorState
+          title="Não foi possível carregar o login com Google."
+          description={error || loadError.message}
+          onRetry={() => {
+            void sdk.refetch();
+            void challenge.refetch();
+          }}
+        />
+      ) : (
+        error && <Banner tone="danger">{error}</Banner>
+      )}
     </div>
   );
 }

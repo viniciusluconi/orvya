@@ -57,12 +57,25 @@ function WelcomeFlow() {
   useEffect(() => {
     if (!params.has('oab') && !params.has('uf')) return;
     const next = new URLSearchParams(params);
-    next.delete('oab'); next.delete('uf');
+    next.delete('oab');
+    next.delete('uf');
     setParams(next, { replace: true });
   }, [params, setParams]);
 
-  const steps = ['Cadastro', 'Objetivo', ...(withOab ? ['Processos', 'Confirmação'] : []), ...(withTeam ? ['Equipe'] : [])];
-  const stepIndex = { goal: 1, 'goal-done': 1, oab: 2, confirm: 3, team: withOab ? 4 : 2, done: steps.length }[screen];
+  const steps = [
+    'Cadastro',
+    'Objetivo',
+    ...(withOab ? ['Processos', 'Confirmação'] : []),
+    ...(withTeam ? ['Equipe'] : []),
+  ];
+  const stepIndex = {
+    goal: 1,
+    'goal-done': 1,
+    oab: 2,
+    confirm: 3,
+    team: withOab ? 4 : 2,
+    done: steps.length,
+  }[screen];
   const afterOab = (): Screen => (withTeam ? 'team' : 'done');
   const chosen = goal ? WELCOME_GOALS[goal] : null;
 
@@ -75,12 +88,18 @@ function WelcomeFlow() {
 
   const decline = useMutation({
     mutationFn: () => api.del('/lawsuit-monitors/welcome-oab'),
-    onSuccess: async () => { await refresh(); setScreen(afterOab()); },
+    onSuccess: async () => {
+      await refresh();
+      setScreen(afterOab());
+    },
     onError: (error) => toast.error(errorMessage(error)),
   });
   const start = useMutation({
     mutationFn: async (input: Oab) => {
-      const [result] = await Promise.all([api.post<{ id: string }>('/lawsuit-monitors/welcome-oab', input), wait(WORKING_MS)]);
+      const [result] = await Promise.all([
+        api.post<{ id: string }>('/lawsuit-monitors/welcome-oab', input),
+        wait(WORKING_MS),
+      ]);
       return result;
     },
     onSuccess: async () => {
@@ -91,27 +110,65 @@ function WelcomeFlow() {
     },
     onError: (error) => {
       // A busca já tinha começado (outra aba ou um clique repetido): segue adiante.
-      if (error instanceof ApiError && error.code === 'WELCOME_COMPLETED') { setScreen(afterOab()); return; }
+      if (error instanceof ApiError && error.code === 'WELCOME_COMPLETED') {
+        setScreen(afterOab());
+        return;
+      }
     },
   });
 
-  const exit = <Button variant="link" className="px-0" onClick={() => navigate('/app/workspace', { replace: true })}>Pular e ir para o Orvya</Button>;
+  const exit = (
+    <Button variant="link" className="px-0" onClick={() => navigate('/app/workspace', { replace: true })}>
+      Pular e ir para o Orvya
+    </Button>
+  );
   let card: ReactNode;
   if (screen === 'goal') card = <GoalStep initial={goal} onNext={chooseGoal} />;
   else if (screen === 'goal-done' && chosen) {
-    card = <GoalConfirmed goal={goal!} onBack={() => setScreen('goal')} onNext={() => setScreen(withOab ? 'oab' : afterOab())} />;
+    card = (
+      <GoalConfirmed
+        goal={goal!}
+        onBack={() => setScreen('goal')}
+        onNext={() => setScreen(withOab ? 'oab' : afterOab())}
+      />
+    );
   } else if (screen === 'oab') {
-    card = <OabStep value={oab} onChange={setOab} busy={decline.isPending} onNext={() => setScreen('confirm')}
-      onLater={() => setScreen(afterOab())} onDecline={() => decline.mutate()} />;
+    card = (
+      <OabStep
+        value={oab}
+        onChange={setOab}
+        busy={decline.isPending}
+        onNext={() => setScreen('confirm')}
+        onLater={() => setScreen(afterOab())}
+        onDecline={() => decline.mutate()}
+      />
+    );
   } else if (screen === 'confirm') {
-    card = <ConfirmStep name={me.user.name} oab={oab} working={start.isPending} failure={start.isError && !(start.error instanceof ApiError && start.error.code === 'WELCOME_COMPLETED') ? errorMessage(start.error) : ''}
-      onBack={() => { start.reset(); setScreen('oab'); }} onConfirm={() => start.mutate(oab)} />;
+    card = (
+      <ConfirmStep
+        name={me.user.name}
+        oab={oab}
+        working={start.isPending}
+        failure={
+          start.isError && !(start.error instanceof ApiError && start.error.code === 'WELCOME_COMPLETED')
+            ? errorMessage(start.error)
+            : ''
+        }
+        onBack={() => {
+          start.reset();
+          setScreen('oab');
+        }}
+        onConfirm={() => start.mutate(oab)}
+      />
+    );
   } else if (screen === 'team') card = <TeamStep onDone={() => setScreen('done')} />;
   else card = <DoneStep goal={goal} oab={searchStarted ? oab : null} />;
 
   return (
     <div className="access-page">
-      <a className="skip-link" href="#conteudo">Pular para o conteúdo</a>
+      <a className="skip-link" href="#conteudo">
+        Pular para o conteúdo
+      </a>
       <main id="conteudo" tabIndex={-1} className="access-main">
         <div className="welcome-shell">
           <div className="welcome-top">
@@ -122,7 +179,11 @@ function WelcomeFlow() {
           <WelcomeSteps steps={steps} current={stepIndex} />
           <div className="welcome-stage" data-layout={screen === 'oab' ? 'aside' : undefined}>
             {card}
-            {screen === 'oab' && <aside className="welcome-aside" aria-labelledby="why-oab"><WhyOab headingId="why-oab" /></aside>}
+            {screen === 'oab' && (
+              <aside className="welcome-aside" aria-labelledby="why-oab">
+                <WhyOab headingId="why-oab" />
+              </aside>
+            )}
           </div>
         </div>
       </main>
@@ -135,43 +196,87 @@ function GoalStep({ initial, onNext }: { initial: SignupGoal | null; onNext: (go
   const [value, setValue] = useState<SignupGoal | null>(initial);
   return (
     <AccessCard labelledBy="welcome-title">
-      <AccessHeading id="welcome-title" center title="O que você quer resolver primeiro no Orvya?">Escolha uma opção e começamos por ela.</AccessHeading>
-      <form noValidate className="flex flex-col gap-5" onSubmit={(event) => { event.preventDefault(); if (value) onNext(value); }}>
+      <AccessHeading id="welcome-title" center title="O que você quer resolver primeiro no Orvya?">
+        Escolha uma opção e começamos por ela.
+      </AccessHeading>
+      <form
+        noValidate
+        className="flex flex-col gap-5"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (value) onNext(value);
+        }}
+      >
         <fieldset className="welcome-goals">
           <legend className="sr-only">Objetivo</legend>
           {WELCOME_GOAL_KEYS.map((key) => {
             const goal = WELCOME_GOALS[key];
             return (
               <label key={key} className="welcome-goal">
-                <input type="radio" name="welcome-goal" value={key} checked={value === key} onChange={() => setValue(key)} />
-                <span className="welcome-goal-icon" aria-hidden><Icon name={goal.icon} size="md" /></span>
-                <span className="min-w-0"><strong>{goal.title}</strong><small>{goal.text}</small></span>
+                <input
+                  type="radio"
+                  name="welcome-goal"
+                  value={key}
+                  checked={value === key}
+                  onChange={() => setValue(key)}
+                />
+                <span className="welcome-goal-icon" aria-hidden>
+                  <Icon name={goal.icon} size="md" />
+                </span>
+                <span className="min-w-0">
+                  <strong>{goal.title}</strong>
+                  <small>{goal.text}</small>
+                </span>
               </label>
             );
           })}
         </fieldset>
-        <Button type="submit" size="lg" block disabled={!value}>Continuar</Button>
+        <Button type="submit" size="lg" block disabled={!value}>
+          Continuar
+        </Button>
       </form>
     </AccessCard>
   );
 }
 
 /** Objetivo escolhido: os recursos do Orvya para ele. */
-function GoalConfirmed({ goal, onBack, onNext }: { goal: SignupGoal; onBack: () => void; onNext: () => void }) {
+function GoalConfirmed({
+  goal,
+  onBack,
+  onNext,
+}: {
+  goal: SignupGoal;
+  onBack: () => void;
+  onNext: () => void;
+}) {
   const content = WELCOME_GOALS[goal];
   return (
     <AccessCard labelledBy="welcome-title">
-      <div className="flex justify-center" aria-hidden><Illustration name={content.illustration} size={88} /></div>
+      <div className="flex justify-center" aria-hidden>
+        <Illustration name={content.illustration} size={88} />
+      </div>
       <AccessHeading id="welcome-title" center title="Ótima escolha!">
-        O Orvya tem o que você precisa para <strong className="font-medium text-primary-text">{content.purpose}</strong>.
+        O Orvya tem o que você precisa para{' '}
+        <strong className="font-medium text-primary-text">{content.purpose}</strong>.
       </AccessHeading>
       <ul className="welcome-list">
-        <li className="welcome-list-title" aria-hidden>Com o Orvya, você conta com:</li>
-        {content.features.map((feature) => <li key={feature}><Check size="xs" aria-hidden />{feature}</li>)}
+        <li className="welcome-list-title" aria-hidden>
+          Com o Orvya, você conta com:
+        </li>
+        {content.features.map((feature) => (
+          <li key={feature}>
+            <Check size="xs" aria-hidden />
+            {feature}
+          </li>
+        ))}
       </ul>
       <div className="flex flex-col gap-2">
-        <Button size="lg" block autoFocus onClick={onNext}>Continuar</Button>
-        <Button variant="link" className="self-center" onClick={onBack}>Escolher outro objetivo</Button>
+        <Button size="lg" block autoFocus onClick={onNext}>
+          Continuar
+        </Button>
+        <Button variant="link" className="self-center" onClick={onBack}>
+          Escolher outro objetivo
+        </Button>
       </div>
     </AccessCard>
   );
@@ -185,18 +290,36 @@ function WhyOab({ headingId }: { headingId?: string }) {
         {/* Dentro do cartão (celular), o próprio link já é o título. */}
         {headingId && <h2 id={headingId}>Por que informar a OAB?</h2>}
         <ul>
-          <li><Check size="xs" aria-hidden />Os processos em que você atua chegam sozinhos, sem cadastrar um por um.</li>
-          <li><Check size="xs" aria-hidden />O monitoramento começa junto, dentro do limite do seu plano.</li>
-          <li><Check size="xs" aria-hidden />A busca roda em segundo plano: você segue usando o Orvya enquanto ela acontece.</li>
+          <li>
+            <Check size="xs" aria-hidden />
+            Os processos em que você atua chegam sozinhos, sem cadastrar um por um.
+          </li>
+          <li>
+            <Check size="xs" aria-hidden />O monitoramento começa junto, dentro do limite do seu plano.
+          </li>
+          <li>
+            <Check size="xs" aria-hidden />A busca roda em segundo plano: você segue usando o Orvya enquanto
+            ela acontece.
+          </li>
         </ul>
       </div>
-      <p className="welcome-tip"><strong>Dica:</strong> processos já cadastrados não se repetem, então dá para buscar de novo quando quiser em Monitor de buscas.</p>
+      <p className="welcome-tip">
+        <strong>Dica:</strong> processos já cadastrados não se repetem, então dá para buscar de novo quando
+        quiser em Monitor de buscas.
+      </p>
     </div>
   );
 }
 
 /** OAB e UF; a busca só começa depois da conferência. "Fazer depois" mantém o lembrete no fim do menu. */
-function OabStep({ value, onChange, busy, onNext, onLater, onDecline }: {
+function OabStep({
+  value,
+  onChange,
+  busy,
+  onNext,
+  onLater,
+  onDecline,
+}: {
   value: Oab;
   onChange: (value: Oab) => void;
   busy: boolean;
@@ -210,7 +333,9 @@ function OabStep({ value, onChange, busy, onNext, onLater, onDecline }: {
     event.preventDefault();
     const parsed = welcomeOabSchema.safeParse(value);
     if (!parsed.success) {
-      setProblems(Object.fromEntries(parsed.error.issues.map((issue) => [String(issue.path[0]), issue.message])));
+      setProblems(
+        Object.fromEntries(parsed.error.issues.map((issue) => [String(issue.path[0]), issue.message])),
+      );
       return;
     }
     onChange(parsed.data);
@@ -218,35 +343,92 @@ function OabStep({ value, onChange, busy, onNext, onLater, onDecline }: {
   };
   return (
     <AccessCard labelledBy="welcome-title">
-      <AccessHeading id="welcome-title" title="Traga todos os seus processos de uma vez">Informe a sua OAB e o Orvya procura os processos em que você atua.</AccessHeading>
+      <AccessHeading id="welcome-title" title="Traga todos os seus processos de uma vez">
+        Informe a sua OAB e o Orvya procura os processos em que você atua.
+      </AccessHeading>
       <form noValidate className="flex flex-col gap-4" onSubmit={submit}>
         <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-3">
           <Field htmlFor="welcome-oab" label="Número da OAB" required error={problems.oabNumber}>
-            <TextInput id="welcome-oab" inputMode="numeric" autoComplete="off" autoFocus placeholder="Ex.: 123456" maxLength={12} value={value.oabNumber} disabled={busy}
-              onChange={(event) => { onChange({ ...value, oabNumber: event.target.value }); setProblems((current) => ({ ...current, oabNumber: undefined })); }} />
+            <TextInput
+              id="welcome-oab"
+              inputMode="numeric"
+              autoComplete="off"
+              autoFocus
+              placeholder="Ex.: 123456"
+              maxLength={12}
+              value={value.oabNumber}
+              disabled={busy}
+              onChange={(event) => {
+                onChange({ ...value, oabNumber: event.target.value });
+                setProblems((current) => ({ ...current, oabNumber: undefined }));
+              }}
+            />
           </Field>
           <Field htmlFor="welcome-uf" label="UF" required error={problems.oabUf}>
-            <Select id="welcome-uf" value={value.oabUf} disabled={busy} placeholder="UF" options={UFS.map((uf) => ({ value: uf, label: uf }))}
-              onChange={(event) => { onChange({ ...value, oabUf: event.target.value }); setProblems((current) => ({ ...current, oabUf: undefined })); }} />
+            <Select
+              id="welcome-uf"
+              value={value.oabUf}
+              disabled={busy}
+              placeholder="UF"
+              options={UFS.map((uf) => ({ value: uf, label: uf }))}
+              onChange={(event) => {
+                onChange({ ...value, oabUf: event.target.value });
+                setProblems((current) => ({ ...current, oabUf: undefined }));
+              }}
+            />
           </Field>
         </div>
-        <Button variant="link" size="inline" className="welcome-why-toggle self-start" aria-expanded={why} aria-controls="welcome-why-inline" onClick={() => setWhy(!why)}>
+        <Button
+          variant="link"
+          size="inline"
+          className="welcome-why-toggle self-start"
+          aria-expanded={why}
+          aria-controls="welcome-why-inline"
+          onClick={() => setWhy(!why)}
+        >
           Por que informar a OAB?
         </Button>
-        {why && <div id="welcome-why-inline" className="welcome-why-toggle"><WhyOab /></div>}
-        <Button type="submit" size="lg" block disabled={busy}>Buscar meus processos</Button>
+        {why && (
+          <div id="welcome-why-inline" className="welcome-why-toggle">
+            <WhyOab />
+          </div>
+        )}
+        <Button type="submit" size="lg" block disabled={busy}>
+          Buscar meus processos
+        </Button>
       </form>
-      <Banner tone="gray">Prefere deixar para depois? O lembrete fica no fim do menu, e a busca pela OAB também está em Monitor de buscas.</Banner>
+      <Banner tone="gray">
+        Prefere deixar para depois? O lembrete fica no fim do menu, e a busca pela OAB também está em Monitor
+        de buscas.
+      </Banner>
       <div className="access-actions">
-        <Button variant="link" className="px-0" disabled={busy} onClick={onLater}>Fazer depois</Button>
-        <Button variant="link" className="px-0" loading={busy} onClick={onDecline}>Não tenho OAB</Button>
+        <Button variant="link" className="px-0" disabled={busy} onClick={onLater}>
+          Fazer depois
+        </Button>
+        <Button variant="link" className="px-0" loading={busy} onClick={onDecline}>
+          Não tenho OAB
+        </Button>
       </div>
     </AccessCard>
   );
 }
 
 /** Conferência antes da busca: o nome da conta e a inscrição informada. */
-function ConfirmStep({ name, oab, working, failure, onBack, onConfirm }: { name: string; oab: Oab; working: boolean; failure: string; onBack: () => void; onConfirm: () => void }) {
+function ConfirmStep({
+  name,
+  oab,
+  working,
+  failure,
+  onBack,
+  onConfirm,
+}: {
+  name: string;
+  oab: Oab;
+  working: boolean;
+  failure: string;
+  onBack: () => void;
+  onConfirm: () => void;
+}) {
   return (
     <AccessCard labelledBy="welcome-title">
       <AccessHeading id="welcome-title" center title="Está tudo certo com estes dados?">
@@ -256,16 +438,27 @@ function ConfirmStep({ name, oab, working, failure, onBack, onConfirm }: { name:
         <CircleCheck size="md" aria-hidden />
         <div className="min-w-0">
           <strong>{name}</strong>
-          <span>OAB {oab.oabNumber}/{oab.oabUf}</span>
+          <span>
+            OAB {oab.oabNumber}/{oab.oabUf}
+          </span>
         </div>
       </div>
       {failure && <Banner tone="danger">{failure}</Banner>}
-      {working
-        ? <div className="welcome-working" role="status"><InlineSpinner />Preparando a sua conta…</div>
-        : <div className="flex flex-col gap-2">
-          <Button size="lg" block autoFocus onClick={onConfirm}>Confirmar e buscar</Button>
-          <Button variant="link" className="self-center" onClick={onBack}>Corrigir a OAB</Button>
-        </div>}
+      {working ? (
+        <div className="welcome-working" role="status">
+          <InlineSpinner />
+          Preparando a sua conta…
+        </div>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <Button size="lg" block autoFocus onClick={onConfirm}>
+            Confirmar e buscar
+          </Button>
+          <Button variant="link" className="self-center" onClick={onBack}>
+            Corrigir a OAB
+          </Button>
+        </div>
+      )}
     </AccessCard>
   );
 }
@@ -281,7 +474,15 @@ function TeamStep({ onDone }: { onDone: () => void }) {
   const limits = me.plan?.limits;
   const full = !!limits && !!me.plan && limits.maxUsers > 0 && me.plan.usage.users >= limits.maxUsers;
   const invite = useMutation({
-    mutationFn: () => api.post('/office/members', { name: name.trim(), email: email.trim(), profile: 'COLLABORATOR', isAdmin: false, canAccessFinancial: false, canAccessHonoraries: false }),
+    mutationFn: () =>
+      api.post('/office/members', {
+        name: name.trim(),
+        email: email.trim(),
+        profile: 'COLLABORATOR',
+        isAdmin: false,
+        canAccessFinancial: false,
+        canAccessHonoraries: false,
+      }),
     onSuccess: () => {
       toast.success(`Convite enviado para ${email.trim()}.`);
       void queryClient.invalidateQueries({ queryKey: ['office'] });
@@ -289,7 +490,11 @@ function TeamStep({ onDone }: { onDone: () => void }) {
     },
     onError: (error) => {
       const fields = error instanceof ApiError && error.code === 'VALIDATION_ERROR' ? error.fieldErrors : {};
-      setProblems(fields.name || fields.email ? { name: fields.name, email: fields.email } : { form: errorMessage(error) });
+      setProblems(
+        fields.name || fields.email
+          ? { name: fields.name, email: fields.email }
+          : { form: errorMessage(error) },
+      );
     },
   });
   const submit = (event: FormEvent) => {
@@ -299,7 +504,10 @@ function TeamStep({ onDone }: { onDone: () => void }) {
       name: name.trim().length < 2 ? 'Informe o nome da pessoa.' : undefined,
       email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ? undefined : 'Confira o e-mail.',
     };
-    if (found.name || found.email) { setProblems(found); return; }
+    if (found.name || found.email) {
+      setProblems(found);
+      return;
+    }
     setProblems({});
     invite.mutate();
   };
@@ -310,23 +518,59 @@ function TeamStep({ onDone }: { onDone: () => void }) {
       </AccessHeading>
       {full ? (
         <>
-          <Banner tone="info">O seu plano permite {limits!.maxUsers} {limits!.maxUsers === 1 ? 'usuário' : 'usuários'}. Para chamar mais gente, veja os planos em <Link className="access-inline-link" to="/app/plan">Plano de uso</Link>.</Banner>
-          <Button size="lg" block onClick={onDone}>Continuar</Button>
+          <Banner tone="info">
+            O seu plano permite {limits!.maxUsers} {limits!.maxUsers === 1 ? 'usuário' : 'usuários'}. Para
+            chamar mais gente, veja os planos em{' '}
+            <Link className="access-inline-link" to="/app/plan">
+              Plano de uso
+            </Link>
+            .
+          </Banner>
+          <Button size="lg" block onClick={onDone}>
+            Continuar
+          </Button>
         </>
       ) : (
         <form noValidate className="flex flex-col gap-4" onSubmit={submit}>
           <Field htmlFor="team-name" label="Nome" error={problems.name}>
-            <TextInput id="team-name" autoComplete="off" autoFocus placeholder="Nome da pessoa" maxLength={120} value={name} disabled={invite.isPending}
-              onChange={(event) => { setName(event.target.value); setProblems({}); }} />
+            <TextInput
+              id="team-name"
+              autoComplete="off"
+              autoFocus
+              placeholder="Nome da pessoa"
+              maxLength={120}
+              value={name}
+              disabled={invite.isPending}
+              onChange={(event) => {
+                setName(event.target.value);
+                setProblems({});
+              }}
+            />
           </Field>
           <Field htmlFor="team-email" label="E-mail" error={problems.email}>
-            <TextInput id="team-email" type="email" autoComplete="off" placeholder="pessoa@escritorio.com.br" value={email} disabled={invite.isPending}
-              onChange={(event) => { setEmail(event.target.value); setProblems({}); }} />
+            <TextInput
+              id="team-email"
+              type="email"
+              autoComplete="off"
+              placeholder="pessoa@escritorio.com.br"
+              value={email}
+              disabled={invite.isPending}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                setProblems({});
+              }}
+            />
           </Field>
-          <p className="access-legal">Depois, você convida mais pessoas e ajusta o que cada uma acessa em Configurações › Acesso.</p>
+          <p className="access-legal">
+            Depois, você convida mais pessoas e ajusta o que cada uma acessa em Configurações › Acesso.
+          </p>
           {problems.form && <Banner tone="danger">{problems.form}</Banner>}
-          <Button type="submit" size="lg" block loading={invite.isPending}>Enviar convite</Button>
-          <Button variant="link" className="self-center" disabled={invite.isPending} onClick={onDone}>Continuar sem convidar</Button>
+          <Button type="submit" size="lg" block loading={invite.isPending}>
+            Enviar convite
+          </Button>
+          <Button variant="link" className="self-center" disabled={invite.isPending} onClick={onDone}>
+            Continuar sem convidar
+          </Button>
         </form>
       )}
     </AccessCard>
@@ -343,7 +587,12 @@ function DoneStep({ goal, oab }: { goal: SignupGoal | null; oab: Oab | null }) {
   const target = content && (!content.feature || perms.feature(content.feature)) ? content : null;
   const search = useQuery({
     queryKey: ['onboarding', 'welcome-oab', me.tenant!.id, me.user.id],
-    queryFn: async ({ signal }) => (await api.get<{ search: SearchProgress | null }>('/lawsuit-monitors/welcome-oab', undefined, { signal })).search,
+    queryFn: async ({ signal }) =>
+      (
+        await api.get<{ search: SearchProgress | null }>('/lawsuit-monitors/welcome-oab', undefined, {
+          signal,
+        })
+      ).search,
     enabled: !!oab,
     refetchInterval: (query) => {
       const value = query.state.data;
@@ -356,23 +605,56 @@ function DoneStep({ goal, oab }: { goal: SignupGoal | null; oab: Oab | null }) {
   const trial = me.tenant?.trialDaysLeft != null;
   return (
     <AccessCard labelledBy="welcome-title">
-      <span className="welcome-badge" data-tone="success" aria-hidden><Check size="lg" /></span>
+      <span className="welcome-badge" data-tone="success" aria-hidden>
+        <Check size="lg" />
+      </span>
       <AccessHeading id="welcome-title" center title="Seu Orvya está pronto para usar" />
       {content && <p className="welcome-box">{content.tip}</p>}
       {oab ? (
         <p className="welcome-box" role="status" aria-live="polite">
-          {running
-            ? <>Estamos buscando os processos da <strong>OAB {oab.oabNumber}/{oab.oabUf}</strong>{progress?.found ? `: ${progress.found} encontrados até agora` : ''}. Eles aparecem em Processos assim que chegarem.</>
-            : progress?.status === 'FAILED'
-              ? <>A busca pela <strong>OAB {oab.oabNumber}/{oab.oabUf}</strong> precisa de atenção. Veja os detalhes em Monitor de buscas.</>
-              : <>Busca concluída: <strong>{progress.imported} {progress.imported === 1 ? 'processo adicionado' : 'processos adicionados'}</strong> a partir da OAB {oab.oabNumber}/{oab.oabUf}.</>}
+          {running ? (
+            <>
+              Estamos buscando os processos da{' '}
+              <strong>
+                OAB {oab.oabNumber}/{oab.oabUf}
+              </strong>
+              {progress?.found ? `: ${progress.found} encontrados até agora` : ''}. Eles aparecem em Processos
+              assim que chegarem.
+            </>
+          ) : progress?.status === 'FAILED' ? (
+            <>
+              A busca pela{' '}
+              <strong>
+                OAB {oab.oabNumber}/{oab.oabUf}
+              </strong>{' '}
+              precisa de atenção. Veja os detalhes em Monitor de buscas.
+            </>
+          ) : (
+            <>
+              Busca concluída:{' '}
+              <strong>
+                {progress.imported}{' '}
+                {progress.imported === 1 ? 'processo adicionado' : 'processos adicionados'}
+              </strong>{' '}
+              a partir da OAB {oab.oabNumber}/{oab.oabUf}.
+            </>
+          )}
         </p>
-      ) : monitored > 0 && (
-        <p className="welcome-box">
-          {trial ? 'No teste grátis' : 'No seu plano'}, você monitora até <strong>{monitored.toLocaleString('pt-BR')} processos</strong> nos tribunais e recebe os andamentos novos automaticamente.
-        </p>
+      ) : (
+        monitored > 0 && (
+          <p className="welcome-box">
+            {trial ? 'No teste grátis' : 'No seu plano'}, você monitora até{' '}
+            <strong>{monitored.toLocaleString('pt-BR')} processos</strong> nos tribunais e recebe os
+            andamentos novos automaticamente.
+          </p>
+        )
       )}
-      <Button size="lg" block autoFocus onClick={() => navigate(target ? target.to : '/app/workspace', { replace: true })}>
+      <Button
+        size="lg"
+        block
+        autoFocus
+        onClick={() => navigate(target ? target.to : '/app/workspace', { replace: true })}
+      >
         {target ? target.cta : 'Abrir o Orvya'}
       </Button>
     </AccessCard>

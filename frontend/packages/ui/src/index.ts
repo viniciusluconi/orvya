@@ -31,7 +31,6 @@ export { useModalNavigation } from './components/modal-navigation';
 export * from './components/MentionInput';
 export { useDraftGuard, draftRegistry } from './components/drafts';
 
-
 export { FormErrorSummary } from './components/FormErrorSummary';
 
 export { ICON_PATHS } from './icon-paths';

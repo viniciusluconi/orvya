@@ -6,7 +6,12 @@ import { StatusBadge } from '../ui';
 export function usePlanOptions() {
   const q = useQuery({
     queryKey: ['sa', 'plans', 'options'],
-    queryFn: ({ signal }: { signal: AbortSignal }) => api.get<{ id: string; code: string; name: string; isActive: boolean }[]>('/superadmin/options/plans', undefined, { signal }),
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<{ id: string; code: string; name: string; isActive: boolean }[]>(
+        '/superadmin/options/plans',
+        undefined,
+        { signal },
+      ),
     staleTime: 60_000,
   });
   return {
@@ -29,13 +34,24 @@ export function trialState(t: TrialInfo): 'running' | 'finished' | null {
 }
 
 /** Rótulo da ação de teste grátis: estender o que está em andamento ou renovar o que já terminou. */
-export const trialActionLabel = (t: TrialInfo) => (trialState(t) === 'finished' ? 'Renovar teste grátis' : 'Estender teste grátis');
+export const trialActionLabel = (t: TrialInfo) =>
+  trialState(t) === 'finished' ? 'Renovar teste grátis' : 'Estender teste grátis';
 
-export function TenantStatusBadge({ t }: { t: { status: string; deletedAt?: string | null; purgedAt?: string | null; trialEndsAt?: string | null } }) {
-  if (t.deletedAt) return <StatusBadge status="DELETED" strike label={t.purgedAt ? 'Excluído' : 'Exclusão pendente'} />;
+export function TenantStatusBadge({
+  t,
+}: {
+  t: { status: string; deletedAt?: string | null; purgedAt?: string | null; trialEndsAt?: string | null };
+}) {
+  if (t.deletedAt)
+    return <StatusBadge status="DELETED" strike label={t.purgedAt ? 'Excluído' : 'Exclusão pendente'} />;
   if (t.status === 'TRIAL') {
     const expired = trialState(t) === 'finished';
-    return <StatusBadge status={expired ? 'OVERDUE' : 'TRIAL'} label={expired ? 'Teste grátis encerrado — somente consulta' : 'Em teste grátis'} />;
+    return (
+      <StatusBadge
+        status={expired ? 'OVERDUE' : 'TRIAL'}
+        label={expired ? 'Teste grátis encerrado — somente consulta' : 'Em teste grátis'}
+      />
+    );
   }
   return <StatusBadge status={t.status} />;
 }

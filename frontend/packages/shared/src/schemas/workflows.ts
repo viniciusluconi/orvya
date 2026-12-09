@@ -14,7 +14,11 @@ export const workflowStepSchema = z
   .object({
     id: z.string().optional(),
     type: z.enum(ACTIVITY_TYPES).default('TASK'),
-    title: z.string({ error: 'Obrigatório' }).trim().min(1, 'Obrigatório').max(500, 'Máximo de 500 caracteres'),
+    title: z
+      .string({ error: 'Obrigatório' })
+      .trim()
+      .min(1, 'Obrigatório')
+      .max(500, 'Máximo de 500 caracteres'),
     sign: z.union([z.literal(1), z.literal(-1)]).default(1),
     days: z.coerce.number().int().min(0, 'Mínimo 0').max(3650),
     businessDays: z.boolean().default(true),

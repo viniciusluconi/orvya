@@ -53,10 +53,22 @@ const Pw = {
   Signup: lazy(() => import('@/pages/access/SignupPage').then((m) => ({ default: m.SignupPage }))),
 };
 
-const S = ({ children }: { children: ReactNode }) => <Suspense fallback={<PageLoading />}>{children}</Suspense>;
+const S = ({ children }: { children: ReactNode }) => (
+  <Suspense fallback={<PageLoading />}>{children}</Suspense>
+);
 
 function RouteError() {
-  return <ErrorState title="Não foi possível abrir esta página." description="Recarregue para tentar novamente; o endereço será mantido." actions={<Button size="sm" onClick={() => window.location.reload()}>Recarregar aplicativo</Button>} />;
+  return (
+    <ErrorState
+      title="Não foi possível abrir esta página."
+      description="Recarregue para tentar novamente; o endereço será mantido."
+      actions={
+        <Button size="sm" onClick={() => window.location.reload()}>
+          Recarregar aplicativo
+        </Button>
+      }
+    />
+  );
 }
 
 /**
@@ -68,14 +80,33 @@ function OutsideApp() {
   const loc = useLocation();
   const [leave] = useState(() => !siteOnThisHost());
   const target = siteUrl(loc.pathname + loc.search + loc.hash);
-  useEffect(() => { if (leave) window.location.replace(target); }, [leave, target]);
-  return <AccessPage brand="login"><AccessCard>{leave ? <Spinner label="Abrindo o site do Orvya…" /> : <Suspense fallback={<Spinner />}><NotFoundPage /></Suspense>}</AccessCard></AccessPage>;
+  useEffect(() => {
+    if (leave) window.location.replace(target);
+  }, [leave, target]);
+  return (
+    <AccessPage brand="login">
+      <AccessCard>
+        {leave ? (
+          <Spinner label="Abrindo o site do Orvya…" />
+        ) : (
+          <Suspense fallback={<Spinner />}>
+            <NotFoundPage />
+          </Suspense>
+        )}
+      </AccessCard>
+    </AccessPage>
+  );
 }
 
 function RedirectToLogin() {
   const loc = useLocation();
   const [expired] = useState(() => sessionExpired.read());
-  return <Navigate to={`/login?${expired ? 'expired=1&' : ''}next=${encodeURIComponent(loc.pathname + loc.search + loc.hash)}`} replace />;
+  return (
+    <Navigate
+      to={`/login?${expired ? 'expired=1&' : ''}next=${encodeURIComponent(loc.pathname + loc.search + loc.hash)}`}
+      replace
+    />
+  );
 }
 
 /** Área autenticada: exige sessão. */
@@ -89,7 +120,13 @@ function Authed() {
 
 function SessionContent() {
   const me = useMe();
-  return <QuickAddProvider key={`${me.user.id}:${me.tenant?.id ?? me.sessionKind}`}><S><Outlet /></S></QuickAddProvider>;
+  return (
+    <QuickAddProvider key={`${me.user.id}:${me.tenant?.id ?? me.sessionKind}`}>
+      <S>
+        <Outlet />
+      </S>
+    </QuickAddProvider>
+  );
 }
 
 function RequireTenant() {
@@ -107,22 +144,24 @@ function TenantBlocked() {
   return (
     <AccessPage brand="static">
       <AccessCard labelledBy="blocked-title">
-      <AccessHeading id="blocked-title" title="Acesso bloqueado" />
-      <Banner tone="danger">
-        O acesso a este escritório está temporariamente suspenso. Procure o administrador do escritório.
-      </Banner>
-      <Button
-        size="lg"
-        block
-        onClick={async () => {
-          try {
-            await signOut();
-            window.location.href = '/login';
-          } catch (error) { toast.error(errorMessage(error)); }
-        }}
-      >
-        Sair
-      </Button>
+        <AccessHeading id="blocked-title" title="Acesso bloqueado" />
+        <Banner tone="danger">
+          O acesso a este escritório está temporariamente suspenso. Procure o administrador do escritório.
+        </Banner>
+        <Button
+          size="lg"
+          block
+          onClick={async () => {
+            try {
+              await signOut();
+              window.location.href = '/login';
+            } catch (error) {
+              toast.error(errorMessage(error));
+            }
+          }}
+        >
+          Sair
+        </Button>
       </AccessCard>
     </AccessPage>
   );
@@ -134,8 +173,12 @@ function RequirePlatform() {
   if (me.user.platformRole === 'NONE' || me.impersonation) return <NotFoundPage />;
   const page = loc.pathname;
   const anyOf = platformAreasAnyForPage(page);
-  if (!platformAreasForPage(page).every((area) => hasPlatformArea(me.user, area)) || (anyOf && !anyOf.some((area) => hasPlatformArea(me.user, area)))) {
-    if (loc.pathname.replace(/\/$/, '') === '/superadmin') return <Navigate to={platformHome(me.user)} replace />;
+  if (
+    !platformAreasForPage(page).every((area) => hasPlatformArea(me.user, area)) ||
+    (anyOf && !anyOf.some((area) => hasPlatformArea(me.user, area)))
+  ) {
+    if (loc.pathname.replace(/\/$/, '') === '/superadmin')
+      return <Navigate to={platformHome(me.user)} replace />;
     return <NotFoundPage />;
   }
   return <SuperAdminShell />;
@@ -143,9 +186,15 @@ function RequirePlatform() {
 
 function PlanModule({ name }: { name: string }) {
   const me = useMe();
-  return me.features[name] === false
-    ? <EmptyState illustration="lock" title="Função fora do plano" description="Esta função não está incluída no plano do escritório." />
-    : <Outlet />;
+  return me.features[name] === false ? (
+    <EmptyState
+      illustration="lock"
+      title="Função fora do plano"
+      description="Esta função não está incluída no plano do escritório."
+    />
+  ) : (
+    <Outlet />
+  );
 }
 
 /** Endereço que saiu do app: leva ao novo, fora dele. */
@@ -163,38 +212,97 @@ const appRoutes: RouteObject[] = [
   { element: <PlanModule name="calculations" />, children: calculations },
   { element: <PlanModule name="reports" />, children: reports },
   { element: <PlanModule name="lawsuitSearch" />, children: lawsuitSearch },
-  ...workspace, ...calendar, ...contacts, ...consultations, ...matters, ...financial, ...charges, ...billing, ...documents, ...dashboards, ...alerts, ...support, ...admin, ...profile, ...plan, ...search, ...integrations, ...odsign, ...captain,
+  ...workspace,
+  ...calendar,
+  ...contacts,
+  ...consultations,
+  ...matters,
+  ...financial,
+  ...charges,
+  ...billing,
+  ...documents,
+  ...dashboards,
+  ...alerts,
+  ...support,
+  ...admin,
+  ...profile,
+  ...plan,
+  ...search,
+  ...integrations,
+  ...odsign,
+  ...captain,
   { path: '*', element: <NotFoundPage /> },
 ];
 
-export const router = createBrowserRouter([{ element: <NavigationCoordinator />, errorElement: <RecoveryBoundary><RouteError /></RecoveryBoundary>, children: [
+export const router = createBrowserRouter([
   {
-    element: <Suspense fallback={<AccessPage><PageLoading /></AccessPage>}><Outlet /></Suspense>,
-    errorElement: <AccessPage brand="login"><AccessCard><RouteError /></AccessCard></AccessPage>,
+    element: <NavigationCoordinator />,
+    errorElement: (
+      <RecoveryBoundary>
+        <RouteError />
+      </RecoveryBoundary>
+    ),
     children: [
-      { path: '/login', element: <LoginPage /> },
-      { path: '/sair', element: <SignOutPage /> },
-      { path: '/forgot-password', element: <Pw.Forgot /> },
-      { path: '/reset-password/:token', element: <Pw.Reset /> },
-      { path: '/invite/:token', element: <Pw.Invite /> },
-      { path: '/signup', element: <Pw.Signup /> },
-      { path: '/install', element: <InstallPage /> },
-      // A página pública de status mudou para a hospedagem do site (status.orvya.net, 03/12/2026).
-      { path: '/status', element: <ExternalRedirect to="https://status.orvya.net/" /> },
-      { path: '*', element: <OutsideApp /> },
+      {
+        element: (
+          <Suspense
+            fallback={
+              <AccessPage>
+                <PageLoading />
+              </AccessPage>
+            }
+          >
+            <Outlet />
+          </Suspense>
+        ),
+        errorElement: (
+          <AccessPage brand="login">
+            <AccessCard>
+              <RouteError />
+            </AccessCard>
+          </AccessPage>
+        ),
+        children: [
+          { path: '/login', element: <LoginPage /> },
+          { path: '/sair', element: <SignOutPage /> },
+          { path: '/forgot-password', element: <Pw.Forgot /> },
+          { path: '/reset-password/:token', element: <Pw.Reset /> },
+          { path: '/invite/:token', element: <Pw.Invite /> },
+          { path: '/signup', element: <Pw.Signup /> },
+          { path: '/install', element: <InstallPage /> },
+          // A página pública de status mudou para a hospedagem do site (status.orvya.net, 03/12/2026).
+          { path: '/status', element: <ExternalRedirect to="https://status.orvya.net/" /> },
+          { path: '*', element: <OutsideApp /> },
+        ],
+      },
+      {
+        path: '/dev/styleguide',
+        element: (
+          <S>
+            {import.meta.env.DEV ? (
+              <StyleguidePage />
+            ) : (
+              <AccessPage brand="login">
+                <AccessCard>
+                  <NotFoundPage />
+                </AccessCard>
+              </AccessPage>
+            )}
+          </S>
+        ),
+      },
+      { path: '/', element: <Navigate to="/app" replace /> },
+      {
+        element: <Authed />,
+        children: [
+          odsignReturn,
+          // Configuração inicial logo depois de criar a conta (objetivo, OAB e equipe), fora do menu do app.
+          { path: '/boas-vindas', element: <WelcomePage /> },
+          { path: '/app', element: <RequireTenant />, children: appRoutes },
+          { path: '/superadmin', element: <RequirePlatform />, children: superadmin },
+          { path: '/portal', element: <PortalShell />, children: portal },
+        ],
+      },
     ],
   },
-  { path: '/dev/styleguide', element: <S>{import.meta.env.DEV ? <StyleguidePage /> : <AccessPage brand="login"><AccessCard><NotFoundPage /></AccessCard></AccessPage>}</S> },
-  { path: '/', element: <Navigate to="/app" replace /> },
-  {
-    element: <Authed />,
-    children: [
-      odsignReturn,
-      // Configuração inicial logo depois de criar a conta (objetivo, OAB e equipe), fora do menu do app.
-      { path: '/boas-vindas', element: <WelcomePage /> },
-      { path: '/app', element: <RequireTenant />, children: appRoutes },
-      { path: '/superadmin', element: <RequirePlatform />, children: superadmin },
-      { path: '/portal', element: <PortalShell />, children: portal },
-    ],
-  },
-]}]);
+]);

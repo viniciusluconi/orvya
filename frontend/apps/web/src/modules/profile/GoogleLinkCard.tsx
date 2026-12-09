@@ -17,7 +17,12 @@ export function GoogleLinkCard({ embedded = false }: { embedded?: boolean }) {
   const refresh = useRefreshMe();
   const [params, setParams] = useSearchParams();
   const [modal, setModal] = useState<'link' | 'unlink' | null>(null);
-  const pub = useQuery({ queryKey: ['public', 'settings'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<{ googleLoginEnabled?: boolean }>('/public/settings', undefined, { signal }), retry: false });
+  const pub = useQuery({
+    queryKey: ['public', 'settings'],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<{ googleLoginEnabled?: boolean }>('/public/settings', undefined, { signal }),
+    retry: false,
+  });
   const linked = me.user.google;
 
   // Desfecho da conexão feita no Google (retorno por redirecionamento): aviso único e limpeza da URL.
@@ -25,18 +30,32 @@ export function GoogleLinkCard({ embedded = false }: { embedded?: boolean }) {
     const connected = params.get('google') === 'conectada';
     const error = params.get('erroGoogle');
     if (!connected && !error) return;
-    if (connected) toast.success('Conta Google conectada. As outras sessões foram encerradas.', { id: 'google-link-result' });
+    if (connected)
+      toast.success('Conta Google conectada. As outras sessões foram encerradas.', {
+        id: 'google-link-result',
+      });
     else if (error) toast.error(googleErrorMessage(error), { id: 'google-link-result' });
-    setParams((p) => {
-      p.delete('google');
-      p.delete('erroGoogle');
-      return p;
-    }, { replace: true });
+    setParams(
+      (p) => {
+        p.delete('google');
+        p.delete('erroGoogle');
+        return p;
+      },
+      { replace: true },
+    );
   }, [params, setParams, toast]);
 
   if (!linked && !pub.data?.googleLoginEnabled) return null;
   return (
-    <Card {...(embedded ? {} : { title: 'Conta Google', meta: 'Entre no Orvya com um clique.', action: linked ? <Badge tone="success">Conectada</Badge> : undefined })}>
+    <Card
+      {...(embedded
+        ? {}
+        : {
+            title: 'Conta Google',
+            meta: 'Entre no Orvya com um clique.',
+            action: linked ? <Badge tone="success">Conectada</Badge> : undefined,
+          })}
+    >
       <div className="stack-sm">
         {linked ? (
           <>
@@ -45,7 +64,9 @@ export function GoogleLinkCard({ embedded = false }: { embedded?: boolean }) {
               {/* E-mail longo quebra ao lado do logo no celular, sem descer para a linha de baixo nem estourar o card. */}
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                 {linked.email ?? 'Conta Google'}
-                {linked.linkedAt && <span className="muted"> · conectada em {dateTime(linked.linkedAt)}</span>}
+                {linked.linkedAt && (
+                  <span className="muted"> · conectada em {dateTime(linked.linkedAt)}</span>
+                )}
               </span>
             </div>
             <div>
@@ -62,17 +83,30 @@ export function GoogleLinkCard({ embedded = false }: { embedded?: boolean }) {
           </div>
         )}
       </div>
-      {modal && <ConfirmPasswordModal mode={modal} onClose={() => setModal(null)} onUnlinked={() => void refresh()} />}
+      {modal && (
+        <ConfirmPasswordModal mode={modal} onClose={() => setModal(null)} onUnlinked={() => void refresh()} />
+      )}
     </Card>
   );
 }
 
-function ConfirmPasswordModal({ mode, onClose, onUnlinked }: { mode: 'link' | 'unlink'; onClose: () => void; onUnlinked: () => void }) {
+function ConfirmPasswordModal({
+  mode,
+  onClose,
+  onUnlinked,
+}: {
+  mode: 'link' | 'unlink';
+  onClose: () => void;
+  onUnlinked: () => void;
+}) {
   const toast = useToast();
   const [password, setPassword] = useState('');
   const [fieldError, setFieldError] = useState<string | null>(null);
   const m = useMutation({
-    mutationFn: () => (mode === 'link' ? api.post<{ url: string }>('/auth/google/link', { password }) : api.del('/auth/google/link', { password }).then(() => null)),
+    mutationFn: () =>
+      mode === 'link'
+        ? api.post<{ url: string }>('/auth/google/link', { password })
+        : api.del('/auth/google/link', { password }).then(() => null),
     onMutate: () => toast.loading(mode === 'link' ? 'Confirmando senha…' : 'Desconectando conta Google…'),
     onSuccess: (r, _v, id) => {
       if (r && 'url' in r) {
@@ -86,7 +120,8 @@ function ConfirmPasswordModal({ mode, onClose, onUnlinked }: { mode: 'link' | 'u
       }
     },
     onError: (e, _v, id) => {
-      const fe = e instanceof ApiError ? e.details?.fieldErrors?.find((f) => f.path === 'password') : undefined;
+      const fe =
+        e instanceof ApiError ? e.details?.fieldErrors?.find((f) => f.path === 'password') : undefined;
       if (fe) setFieldError(fe.message);
       toast.error(fe ? fe.message : errorMessage(e), { id });
     },
@@ -102,7 +137,15 @@ function ConfirmPasswordModal({ mode, onClose, onUnlinked }: { mode: 'link' | 'u
       open
       onClose={onClose}
       title={mode === 'link' ? 'Conectar conta Google' : 'Desconectar conta Google'}
-      footer={<ModalActions onCancel={onClose} confirmLabel={mode === 'link' ? 'Continuar no Google' : 'Desconectar'} form={formId} loading={m.isPending || (m.isSuccess && mode === 'link')} danger={(mode === 'link' ? 'default' : 'destructive') === 'destructive'} />}
+      footer={
+        <ModalActions
+          onCancel={onClose}
+          confirmLabel={mode === 'link' ? 'Continuar no Google' : 'Desconectar'}
+          form={formId}
+          loading={m.isPending || (m.isSuccess && mode === 'link')}
+          danger={(mode === 'link' ? 'default' : 'destructive') === 'destructive'}
+        />
+      }
     >
       <form
         id={formId}
@@ -118,7 +161,13 @@ function ConfirmPasswordModal({ mode, onClose, onUnlinked }: { mode: 'link' | 'u
             : 'Confirme sua senha. Depois, o login será só por e-mail e senha.'}
         </p>
         <Field label="Senha atual" required htmlFor="g-pw" error={fieldError}>
-          <PasswordInput id="g-pw" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} invalid={!!fieldError} />
+          <PasswordInput
+            id="g-pw"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            invalid={!!fieldError}
+          />
         </Field>
       </form>
     </Modal>

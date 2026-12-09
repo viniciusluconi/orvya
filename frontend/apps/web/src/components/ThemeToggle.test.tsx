@@ -3,9 +3,16 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ThemeToggle } from './ThemeToggle';
 import { DARK_MODE_ENABLED, initializeAppTheme, setAppTheme, syncAppThemeRoute } from '@/lib/theme';
 
-beforeEach(() => { window.history.replaceState(null, '', '/app/workspace'); });
+beforeEach(() => {
+  window.history.replaceState(null, '', '/app/workspace');
+});
 
-afterEach(() => { cleanup(); vi.restoreAllMocks(); localStorage.removeItem('orvya.theme'); initializeAppTheme(); });
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  localStorage.removeItem('orvya.theme');
+  initializeAppTheme();
+});
 
 const isDark = () => document.documentElement.classList.contains('dark');
 

@@ -25,10 +25,12 @@ export function MatterRelationships({
   const toast = useToast();
   const refreshMe = useRefreshMe();
   const monitoring = useMutation({
-    mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) => enabled
-      ? api.post(`/matters/${m.id}/instances/${id}/monitor`)
-      : api.del(`/matters/${m.id}/instances/${id}/monitor`),
-    onMutate: ({ enabled }) => toast.loading(enabled ? 'Ativando monitoramento…' : 'Desativando monitoramento…'),
+    mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) =>
+      enabled
+        ? api.post(`/matters/${m.id}/instances/${id}/monitor`)
+        : api.del(`/matters/${m.id}/instances/${id}/monitor`),
+    onMutate: ({ enabled }) =>
+      toast.loading(enabled ? 'Ativando monitoramento…' : 'Desativando monitoramento…'),
     onSuccess: (_, variables, id) => {
       qc.invalidateQueries({ queryKey: ['matters'] });
       refreshMe();
@@ -55,9 +57,7 @@ export function MatterRelationships({
         !perms.readOnly && (
           <Dropdown
             align="end"
-            trigger={(p) => (
-              <SectionAction icon="plus" label="Adicionar processo relacionado" {...p} />
-            )}
+            trigger={(p) => <SectionAction icon="plus" label="Adicionar processo relacionado" {...p} />}
             items={[
               { label: 'Recurso', onClick: () => onAdd('APPEAL') },
               { label: 'Desdobramento', onClick: () => onAdd('INCIDENT') },
@@ -77,7 +77,10 @@ export function MatterRelationships({
             </li>
           )}
           {data.attachments.children.map((c) => (
-            <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0">
+            <li
+              key={c.id}
+              className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0"
+            >
               <div className="min-w-0">
                 <span className="block text-xs text-muted-foreground">Apenso</span>
                 <Link to={`/app/matters/${c.id}`}>{c.title}</Link>
@@ -88,7 +91,10 @@ export function MatterRelationships({
             </li>
           ))}
           {instances.map((i) => (
-            <li key={i.id} className="flex flex-wrap items-start justify-between gap-2 py-3 first:pt-0 last:pb-0">
+            <li
+              key={i.id}
+              className="flex flex-wrap items-start justify-between gap-2 py-3 first:pt-0 last:pb-0"
+            >
               <div className="min-w-0">
                 <strong className="text-sm font-normal">
                   {i.kind === 'APPEAL' ? 'Recurso' : 'Desdobramento'} · {instanceLabel(i.instance)}
@@ -100,14 +106,28 @@ export function MatterRelationships({
               </div>
               {/* Coluna lateral estreita: selo e ação curtos; o nome acessível da ação diz o que ela liga ou desliga. */}
               <div className="flex flex-wrap items-center gap-2">
-                <Badge>{i.status === 'SUSPENDED' ? 'Suspenso pela cota' : i.isMonitored ? 'Monitorado' : 'Sem monitoramento'}</Badge>
-                {m.permissions.canEdit && !perms.readOnly && (i.isMonitored || m.status === 'ACTIVE') && i.cnjNumber && (
-                  <Button variant="link" size="sm" loading={monitoring.isPending && monitoring.variables?.id === i.id}
-                    aria-label={i.isMonitored ? 'Desativar monitoramento' : 'Ativar monitoramento'}
-                    disabled={monitoring.isPending} onClick={() => monitoring.mutate({ id: i.id, enabled: !i.isMonitored })}>
-                    {i.isMonitored ? 'Desativar' : 'Ativar'}
-                  </Button>
-                )}
+                <Badge>
+                  {i.status === 'SUSPENDED'
+                    ? 'Suspenso pela cota'
+                    : i.isMonitored
+                      ? 'Monitorado'
+                      : 'Sem monitoramento'}
+                </Badge>
+                {m.permissions.canEdit &&
+                  !perms.readOnly &&
+                  (i.isMonitored || m.status === 'ACTIVE') &&
+                  i.cnjNumber && (
+                    <Button
+                      variant="link"
+                      size="sm"
+                      loading={monitoring.isPending && monitoring.variables?.id === i.id}
+                      aria-label={i.isMonitored ? 'Desativar monitoramento' : 'Ativar monitoramento'}
+                      disabled={monitoring.isPending}
+                      onClick={() => monitoring.mutate({ id: i.id, enabled: !i.isMonitored })}
+                    >
+                      {i.isMonitored ? 'Desativar' : 'Ativar'}
+                    </Button>
+                  )}
               </div>
             </li>
           ))}
@@ -147,7 +167,8 @@ export function MatterPartiesCard({ matter: m, onEdit }: { matter: MatterDetail;
     .map((pole) => {
       const roles = new Map<string, MatterParty[]>();
       // Polo gravado no cadastro; registros antigos seguem a qualificação. Terceiros ficam com os sem polo.
-      const poleOf = (p: MatterParty) => (p.pole === 'THIRD' ? null : (p.pole ?? matterPartyPole(p.roleName)));
+      const poleOf = (p: MatterParty) =>
+        p.pole === 'THIRD' ? null : (p.pole ?? matterPartyPole(p.roleName));
       for (const party of m.parties.filter((p) => poleOf(p) === pole)) {
         const role = party.roleName?.trim() || 'Sem qualificação';
         roles.set(role, [...(roles.get(role) ?? []), party]);
@@ -187,7 +208,12 @@ export function MatterPartiesCard({ matter: m, onEdit }: { matter: MatterDetail;
                           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                             {/* Nome da parte no azul dos links, sublinhado só no hover (desde 26/11/2026), também nos
                                 terceiros interessados e demais sem polo (até 02/12/2026 eram selos com moldura). */}
-                            <Link to={`/app/contacts/${p.contactId}`} className="inline-link max-w-full text-primary-text no-underline [overflow-wrap:anywhere] hover:underline">{p.contactName}</Link>
+                            <Link
+                              to={`/app/contacts/${p.contactId}`}
+                              className="inline-link max-w-full text-primary-text no-underline [overflow-wrap:anywhere] hover:underline"
+                            >
+                              {p.contactName}
+                            </Link>
                             {p.isMainClient ? (
                               <Badge tone="primary">Cliente principal</Badge>
                             ) : (
@@ -196,7 +222,9 @@ export function MatterPartiesCard({ matter: m, onEdit }: { matter: MatterDetail;
                           </span>
                           {/* Documento logo abaixo do nome, sem espaçamento entre os dois. */}
                           {document && (
-                            <span className="block text-sm text-muted-foreground tabular-nums">{document}</span>
+                            <span className="block text-sm text-muted-foreground tabular-nums">
+                              {document}
+                            </span>
                           )}
                         </li>
                       );
@@ -209,7 +237,13 @@ export function MatterPartiesCard({ matter: m, onEdit }: { matter: MatterDetail;
         </div>
       )}
       {truncated && (
-        <Button variant="link" size="sm" className="mt-4 h-auto p-0" aria-expanded={showAll} onClick={() => setShowAll((v) => !v)}>
+        <Button
+          variant="link"
+          size="sm"
+          className="mt-4 h-auto p-0"
+          aria-expanded={showAll}
+          onClick={() => setShowAll((v) => !v)}
+        >
           {showAll ? 'Mostrar menos partes' : `Ver todas as partes (${m.parties.length})`}
         </Button>
       )}
@@ -231,7 +265,11 @@ export function MatterAccessCard({ matter: m, onEdit }: { matter: MatterDetail; 
       <dl className={fieldGrid}>
         <MatterField label="Responsável">
           <span className="flex items-center gap-2">
-            <Avatar name={m.responsibleTeam?.name ?? m.responsibleName ?? 'Responsável'} size="sm" decorative />
+            <Avatar
+              name={m.responsibleTeam?.name ?? m.responsibleName ?? 'Responsável'}
+              size="sm"
+              decorative
+            />
             {m.responsibleTeam?.name ?? m.responsibleName ?? 'Não informado'}
           </span>
         </MatterField>

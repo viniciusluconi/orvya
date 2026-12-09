@@ -31,7 +31,10 @@ const matterContext = async (id: string, signal: AbortSignal) =>
   (await api.get<Overview>(`/matters/${encodeURIComponent(id)}/overview`, undefined, { signal })).matter;
 
 /** Compatibilidade com a API publicada: as rotas dos registros já conferem escritório e visibilidade. */
-export async function loadAlertContext(target: AlertContextTarget, signal: AbortSignal): Promise<string | null> {
+export async function loadAlertContext(
+  target: AlertContextTarget,
+  signal: AbortSignal,
+): Promise<string | null> {
   const id = encodeURIComponent(target.id);
   switch (target.kind) {
     case 'matter':
@@ -39,19 +42,31 @@ export async function loadAlertContext(target: AlertContextTarget, signal: Abort
     case 'activity': {
       const activity = await api.get<Activity>(`/activities/${id}`, undefined, { signal });
       return alertContextLabel({
-        contextLabel: [activity.title, !activity.matter && activity.consultation?.subject].filter(Boolean).join(' · '),
+        contextLabel: [activity.title, !activity.matter && activity.consultation?.subject]
+          .filter(Boolean)
+          .join(' · '),
         matter: activity.matter,
       });
     }
     case 'search': {
       const search = await api.get<LawsuitSearch>(`/lawsuit-monitors/${id}`, undefined, { signal });
       const result = search.cnjNumber
-        ? search.result.find((item) => item.cnjNumber.replace(/\D/g, '') === search.cnjNumber!.replace(/\D/g, ''))
-        : search.result.length === 1 ? search.result[0] : undefined;
+        ? search.result.find(
+            (item) => item.cnjNumber.replace(/\D/g, '') === search.cnjNumber!.replace(/\D/g, ''),
+          )
+        : search.result.length === 1
+          ? search.result[0]
+          : undefined;
       const title = search.matterTitle || result?.importedMatterTitle || result?.title;
       const cnjNumber = search.cnjNumber || result?.cnjNumber;
-      if (title) return alertContextLabel({ matter: { id: search.matterId ?? '', title, cnjNumber: cnjNumber ?? null } });
-      return alertContextLabel({ contextLabel: cnjNumber || (search.oabNumber ? `OAB ${search.oabNumber}/${search.oabUf ?? ''}` : null) });
+      if (title)
+        return alertContextLabel({
+          matter: { id: search.matterId ?? '', title, cnjNumber: cnjNumber ?? null },
+        });
+      return alertContextLabel({
+        contextLabel:
+          cnjNumber || (search.oabNumber ? `OAB ${search.oabNumber}/${search.oabUf ?? ''}` : null),
+      });
     }
     case 'contact': {
       const contact = await api.get<{ name: string }>(`/contacts/${id}`, undefined, { signal });
@@ -59,9 +74,15 @@ export async function loadAlertContext(target: AlertContextTarget, signal: Abort
     }
     case 'bill': {
       type Item = { matter: Matter | null };
-      const bill = await api.get<{ number: number; client: { name: string }; honoraries: Item[]; expenses: Item[] }>(`/financial/bills/${id}`, undefined, { signal });
-      const matters = [...bill.honoraries, ...bill.expenses]
-        .flatMap((item) => item.matter ? [alertContextLabel({ matter: item.matter })] : []);
+      const bill = await api.get<{
+        number: number;
+        client: { name: string };
+        honoraries: Item[];
+        expenses: Item[];
+      }>(`/financial/bills/${id}`, undefined, { signal });
+      const matters = [...bill.honoraries, ...bill.expenses].flatMap((item) =>
+        item.matter ? [alertContextLabel({ matter: item.matter })] : [],
+      );
       return [`Fatura nº ${bill.number}`, bill.client.name, ...new Set(matters)].filter(Boolean).join(' · ');
     }
   }

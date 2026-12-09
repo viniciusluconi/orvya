@@ -19,7 +19,16 @@ export interface RecordBulkAction<T> {
   confirmation?: string;
 }
 
-export function useRecordSelection<T>({ rows, rowKey, actions, scope, onComplete, loadAll, total, disabled }: {
+export function useRecordSelection<T>({
+  rows,
+  rowKey,
+  actions,
+  scope,
+  onComplete,
+  loadAll,
+  total,
+  disabled,
+}: {
   rows: T[];
   rowKey: (row: T) => string;
   actions: RecordBulkAction<T>[];
@@ -30,29 +39,55 @@ export function useRecordSelection<T>({ rows, rowKey, actions, scope, onComplete
   disabled?: boolean;
 }) {
   const scopeKey = JSON.stringify(scope ?? null);
-  const [selection, setSelection] = useState<{ scope: string; rows: Map<string, T> }>(() => ({ scope: scopeKey, rows: new Map() }));
-  useEffect(() => { setSelection(previous => previous.scope === scopeKey ? previous : { scope: scopeKey, rows: new Map() }); }, [scopeKey]);
+  const [selection, setSelection] = useState<{ scope: string; rows: Map<string, T> }>(() => ({
+    scope: scopeKey,
+    rows: new Map(),
+  }));
+  useEffect(() => {
+    setSelection((previous) =>
+      previous.scope === scopeKey ? previous : { scope: scopeKey, rows: new Map() },
+    );
+  }, [scopeKey]);
   const selectedRows = selection.scope === scopeKey ? selection.rows : new Map<string, T>();
   const selected = [...selectedRows.keys()];
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const mounted = useRef(true);
   const allRequest = useRef<AbortController | null>(null);
-  useEffect(() => () => { allRequest.current?.abort(); }, [scopeKey]);
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  useEffect(
+    () => () => {
+      allRequest.current?.abort();
+    },
+    [scopeKey],
+  );
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const toast = useToast();
   const confirm = useConfirm();
-  const eligible = (row: T) => !disabled && actions.some(action => !action.when || action.when(row));
+  const eligible = (row: T) => !disabled && actions.some((action) => !action.when || action.when(row));
   const page = rows.filter(eligible);
   const change = (ids: string[]) => {
     if (lock.current || disabled) return;
-    const available = new Map([...selectedRows, ...rows.map(row => [rowKey(row), row] as const)]);
-    setSelection({ scope: scopeKey, rows: new Map(ids.flatMap(id => { const row = available.get(id); return row && eligible(row) ? [[id, row] as const] : []; })) });
+    const available = new Map([...selectedRows, ...rows.map((row) => [rowKey(row), row] as const)]);
+    setSelection({
+      scope: scopeKey,
+      rows: new Map(
+        ids.flatMap((id) => {
+          const row = available.get(id);
+          return row && eligible(row) ? [[id, row] as const] : [];
+        }),
+      ),
+    });
   };
-  const toggle = (row: T, checked: boolean) => change(checked ? [...new Set([...selected, rowKey(row)])] : selected.filter(id => id !== rowKey(row)));
+  const toggle = (row: T, checked: boolean) =>
+    change(checked ? [...new Set([...selected, rowKey(row)])] : selected.filter((id) => id !== rowKey(row)));
   const togglePage = (checked: boolean) => {
     const ids = new Set(selected);
-    page.forEach(row => checked ? ids.add(rowKey(row)) : ids.delete(rowKey(row)));
+    page.forEach((row) => (checked ? ids.add(rowKey(row)) : ids.delete(rowKey(row))));
     change([...ids]);
   };
   const run = async (action: RecordBulkAction<T>) => {
@@ -61,29 +96,71 @@ export function useRecordSelection<T>({ rows, rowKey, actions, scope, onComplete
     if (mounted.current) setBusy(true);
     try {
       // Linhas da página atual prevalecem sobre snapshots de páginas anteriores.
-      const current = new Map([...selectedRows, ...rows.map(row => [rowKey(row), row] as const)]);
-      const chosen = selected.map(id => current.get(id)!).filter(row => !action.when || action.when(row));
+      const current = new Map([...selectedRows, ...rows.map((row) => [rowKey(row), row] as const)]);
+      const chosen = selected.map((id) => current.get(id)!).filter((row) => !action.when || action.when(row));
       if (!chosen.length) return;
-      if ((action.danger || action.confirmation) && !action.confirmInPrepare && !await confirm({ title: `${action.label}: ${plural(chosen.length, 'registro', 'registros')}?`, message: action.confirmation ?? 'A ação será aplicada somente aos registros selecionados. Esta operação não pode ser desfeita.', danger: action.danger, confirmLabel: action.label })) return;
+      if (
+        (action.danger || action.confirmation) &&
+        !action.confirmInPrepare &&
+        !(await confirm({
+          title: `${action.label}: ${plural(chosen.length, 'registro', 'registros')}?`,
+          message:
+            action.confirmation ??
+            'A ação será aplicada somente aos registros selecionados. Esta operação não pode ser desfeita.',
+          danger: action.danger,
+          confirmLabel: action.label,
+        }))
+      )
+        return;
       const execute = action.prepare ? await action.prepare(chosen) : action.run;
       if (!execute) return;
       const notice = toast.loading(`${action.label}… 0 de ${chosen.length}`);
       const keyOf = action.operationKey ?? rowKey;
-      const byId = new Map(chosen.map(row => [keyOf(row), row]));
-      const operations = await runBulkItems([...byId.keys()], id => execute(byId.get(id)!), (done, total) => toast.loading(`${action.label}… ${done} de ${total}`, { id: notice }), action.concurrency);
+      const byId = new Map(chosen.map((row) => [keyOf(row), row]));
+      const operations = await runBulkItems(
+        [...byId.keys()],
+        (id) => execute(byId.get(id)!),
+        (done, total) => toast.loading(`${action.label}… ${done} de ${total}`, { id: notice }),
+        action.concurrency,
+      );
       const result = {
-        succeeded: chosen.filter(row => operations.succeeded.includes(keyOf(row))).map(rowKey),
-        failed: operations.failed.flatMap(failure => chosen.filter(row => keyOf(row) === failure.id).map(row => ({ id: rowKey(row), error: failure.error }))),
+        succeeded: chosen.filter((row) => operations.succeeded.includes(keyOf(row))).map(rowKey),
+        failed: operations.failed.flatMap((failure) =>
+          chosen
+            .filter((row) => keyOf(row) === failure.id)
+            .map((row) => ({ id: rowKey(row), error: failure.error })),
+        ),
       };
       const success = new Set(result.succeeded);
-      if (mounted.current) setSelection(previous => ({ ...previous, rows: new Map([...previous.rows].filter(([id]) => !success.has(id))) }));
+      if (mounted.current)
+        setSelection((previous) => ({
+          ...previous,
+          rows: new Map([...previous.rows].filter(([id]) => !success.has(id))),
+        }));
       const skipped = selected.length - chosen.length;
-      const description = [skipped ? `${plural(skipped, 'registro não se aplica a esta ação e continua selecionado', 'registros não se aplicam a esta ação e continuam selecionados')}.` : '', result.failed.length ? `${errorMessage(result.failed[0].error)} Os registros com falha continuam selecionados.` : ''].filter(Boolean).join(' ');
+      const description = [
+        skipped
+          ? `${plural(skipped, 'registro não se aplica a esta ação e continua selecionado', 'registros não se aplicam a esta ação e continuam selecionados')}.`
+          : '',
+        result.failed.length
+          ? `${errorMessage(result.failed[0].error)} Os registros com falha continuam selecionados.`
+          : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
       const message = `${result.succeeded.length} de ${plural(chosen.length, 'registro processado', 'registros processados')}.`;
-      if (result.failed.length) (result.succeeded.length ? toast.warning : toast.error)(message, { id: notice, description });
+      if (result.failed.length)
+        (result.succeeded.length ? toast.warning : toast.error)(message, { id: notice, description });
       else toast.success(message, { id: notice, description });
-      try { await onComplete?.(); } catch (error) { toast.error(errorMessage(error)); }
-    } finally { lock.current = false; if (mounted.current) setBusy(false); }
+      try {
+        await onComplete?.();
+      } catch (error) {
+        toast.error(errorMessage(error));
+      }
+    } finally {
+      lock.current = false;
+      if (mounted.current) setBusy(false);
+    }
   };
   const selectAll = async () => {
     if (!loadAll || lock.current || disabled) return;
@@ -95,9 +172,11 @@ export function useRecordSelection<T>({ rows, rowKey, actions, scope, onComplete
     try {
       const all = await loadAll(controller.signal);
       if (!controller.signal.aborted && mounted.current) {
-        const records = new Map(all.filter(eligible).map(row => [rowKey(row), row]));
+        const records = new Map(all.filter(eligible).map((row) => [rowKey(row), row]));
         setSelection({ scope: scopeKey, rows: records });
-        toast.success(`${plural(records.size, 'registro selecionado', 'registros selecionados')}.`, { id: notice });
+        toast.success(`${plural(records.size, 'registro selecionado', 'registros selecionados')}.`, {
+          id: notice,
+        });
       } else toast.dismiss(notice);
     } catch (error) {
       if (controller.signal.aborted) toast.dismiss(notice);
@@ -108,23 +187,80 @@ export function useRecordSelection<T>({ rows, rowKey, actions, scope, onComplete
       if (mounted.current) setBusy(false);
     }
   };
-  const bar = <BulkBar count={selected.length} total={total} onSelectAll={loadAll ? () => { void selectAll(); } : undefined} disabled={busy} onClear={() => change([])} actions={actions.map(action => ({ label: action.label, danger: action.danger, disabled: busy || ![...selectedRows.values()].some(row => !action.when || action.when(row)), onClick: () => { void run(action); } }))} />;
-  const pageCheckbox = <Checkbox label="Selecionar todos desta página" checked={page.length > 0 && page.every(row => selectedRows.has(rowKey(row)))} indeterminate={page.some(row => selectedRows.has(rowKey(row))) && !page.every(row => selectedRows.has(rowKey(row)))} disabled={busy || !page.length} onCheckedChange={checked => togglePage(checked === true)} />;
+  const bar = (
+    <BulkBar
+      count={selected.length}
+      total={total}
+      onSelectAll={
+        loadAll
+          ? () => {
+              void selectAll();
+            }
+          : undefined
+      }
+      disabled={busy}
+      onClear={() => change([])}
+      actions={actions.map((action) => ({
+        label: action.label,
+        danger: action.danger,
+        disabled: busy || ![...selectedRows.values()].some((row) => !action.when || action.when(row)),
+        onClick: () => {
+          void run(action);
+        },
+      }))}
+    />
+  );
+  const pageCheckbox = (
+    <Checkbox
+      label="Selecionar todos desta página"
+      checked={page.length > 0 && page.every((row) => selectedRows.has(rowKey(row)))}
+      indeterminate={
+        page.some((row) => selectedRows.has(rowKey(row))) &&
+        !page.every((row) => selectedRows.has(rowKey(row)))
+      }
+      disabled={busy || !page.length}
+      onCheckedChange={(checked) => togglePage(checked === true)}
+    />
+  );
   return { selected, change, toggle, togglePage, busy, eligible, bar, pageCheckbox };
 }
 
 /** Uma única barra e seleção preservada entre páginas; mudança de filtros descarta a seleção. */
-export function BulkTable<T>({ bulkActions, selectionScope, onBulkComplete, loadAll, ...props }: TableProps<T> & {
+export function BulkTable<T>({
+  bulkActions,
+  selectionScope,
+  onBulkComplete,
+  loadAll,
+  ...props
+}: TableProps<T> & {
   bulkActions?: RecordBulkAction<T>[];
   selectionScope?: unknown;
   onBulkComplete?: () => unknown;
   loadAll?: (signal: AbortSignal) => Promise<T[]>;
 }) {
-  const selection = useRecordSelection({ rows: props.rows, rowKey: props.rowKey, actions: bulkActions ?? [], scope: selectionScope, onComplete: onBulkComplete, loadAll, total: props.selectionTotal, disabled: props.loading });
+  const selection = useRecordSelection({
+    rows: props.rows,
+    rowKey: props.rowKey,
+    actions: bulkActions ?? [],
+    scope: selectionScope,
+    onComplete: onBulkComplete,
+    loadAll,
+    total: props.selectionTotal,
+    disabled: props.loading,
+  });
   if (!bulkActions?.length) return <Table {...props} />;
-  return <>
-    {selection.bar}
-    <div className="mb-3 hidden max-lg:block">{selection.pageCheckbox}</div>
-    <Table {...props} selectable selected={selection.selected} onSelectedChange={selection.change} selectingAllResults={selection.busy} isRowSelectable={selection.eligible} />
-  </>;
+  return (
+    <>
+      {selection.bar}
+      <div className="mb-3 hidden max-lg:block">{selection.pageCheckbox}</div>
+      <Table
+        {...props}
+        selectable
+        selected={selection.selected}
+        onSelectedChange={selection.change}
+        selectingAllResults={selection.busy}
+        isRowSelectable={selection.eligible}
+      />
+    </>
+  );
 }

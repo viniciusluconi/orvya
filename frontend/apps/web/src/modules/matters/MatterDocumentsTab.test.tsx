@@ -9,22 +9,51 @@ import { MatterDocumentsTab } from './MatterDocumentsTab';
 const { quickAdd } = vi.hoisted(() => ({ quickAdd: vi.fn() }));
 vi.mock('@/app/quickAdd', () => ({ useQuickAdd: () => quickAdd }));
 const clients: QueryClient[] = [];
-afterEach(() => { cleanup(); clients.splice(0).forEach(client => client.clear()); vi.restoreAllMocks(); quickAdd.mockReset(); });
+afterEach(() => {
+  cleanup();
+  clients.splice(0).forEach((client) => client.clear());
+  vi.restoreAllMocks();
+  quickAdd.mockReset();
+});
 
 function open(canAdd = true, canEdit = true, kind = 'FILE') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
   vi.spyOn(api, 'get').mockImplementation((async (path: string) => {
-    if (path === '/documents') return { items: [{
-      id: 'doc', kind, description: 'Petição de teste', fileName: kind === 'FILE' ? 'peticao.pdf' : null,
-      mimeType: kind === 'FILE' ? 'application/pdf' : null, sizeBytes: 2048, url: 'https://example.test/documento',
-      matterId: 'matter', matter: { id: 'matter', title: 'Processo de teste' }, responsibleId: 'owner',
-      createdAt: '2026-10-01T12:00:00Z', updatedAt: '2026-11-02T12:00:00Z', canEdit,
-    }], total: 1, nextCursor: null };
+    if (path === '/documents')
+      return {
+        items: [
+          {
+            id: 'doc',
+            kind,
+            description: 'Petição de teste',
+            fileName: kind === 'FILE' ? 'peticao.pdf' : null,
+            mimeType: kind === 'FILE' ? 'application/pdf' : null,
+            sizeBytes: 2048,
+            url: 'https://example.test/documento',
+            matterId: 'matter',
+            matter: { id: 'matter', title: 'Processo de teste' },
+            responsibleId: 'owner',
+            createdAt: '2026-10-01T12:00:00Z',
+            updatedAt: '2026-11-02T12:00:00Z',
+            canEdit,
+          },
+        ],
+        total: 1,
+        nextCursor: null,
+      };
     if (path === '/lookups/members') return [{ userId: 'owner', name: 'Responsável de teste' }];
     return [];
   }) as typeof api.get);
-  render(<QueryClientProvider client={client}><MemoryRouter><FeedbackProvider><MatterDocumentsTab matterId="matter" canAdd={canAdd} onAdd={vi.fn()} /></FeedbackProvider></MemoryRouter></QueryClientProvider>);
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <FeedbackProvider>
+          <MatterDocumentsTab matterId="matter" canAdd={canAdd} onAdd={vi.fn()} />
+        </FeedbackProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
 }
 
 it('usa as colunas, metadados e ações por ícone da lista de documentos, mantendo a prévia e a edição vinculada', async () => {
@@ -41,13 +70,18 @@ it('usa as colunas, metadados e ações por ícone da lista de documentos, mante
   fireEvent.click(title);
   await waitFor(() => expect(preview).toHaveBeenCalledWith('/documents/doc/download'));
   fireEvent.click(screen.getByRole('button', { name: 'Baixar' }));
-  await waitFor(() => expect(download).toHaveBeenCalledWith('/documents/doc/download', undefined, 'peticao.pdf'));
+  await waitFor(() =>
+    expect(download).toHaveBeenCalledWith('/documents/doc/download', undefined, 'peticao.pdf'),
+  );
   expect(preview).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
   expect(quickAdd).toHaveBeenCalledWith('DOCUMENT_FILE', { editId: 'doc', matterId: 'matter' });
 });
 
-it.each([[false, true], [true, false]])('mantém as permissões de edição (%s, %s)', async (canAdd, canEdit) => {
+it.each([
+  [false, true],
+  [true, false],
+])('mantém as permissões de edição (%s, %s)', async (canAdd, canEdit) => {
   open(canAdd, canEdit);
   await screen.findByText('Petição de teste');
   expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull();
@@ -65,20 +99,27 @@ it('abre links sem tentar baixar ou pré-visualizar um arquivo', async () => {
   expect(quickAdd).toHaveBeenCalledWith('DOCUMENT_LINK', { editId: 'doc', matterId: 'matter' });
 });
 
-it.each(['FILE', 'LINK'])('exclui documentos selecionados após confirmação e atualiza a lista (%s)', async kind => {
-  const remove = vi.spyOn(api, 'del').mockResolvedValue(undefined);
-  open(true, true, kind);
-  fireEvent.click(await screen.findByRole('checkbox', { name: 'Selecionar doc' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Ações' }));
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Excluir' }));
-  await screen.findByText('Os documentos selecionados serão excluídos. Esta ação não pode ser desfeita.');
-  expect(remove).not.toHaveBeenCalled();
-  const invalidate = vi.spyOn(clients[0], 'invalidateQueries');
-  fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
-  await waitFor(() => expect(remove).toHaveBeenCalledWith('/documents/doc'));
-  await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['documents'] }));
-  expect((screen.getByRole('checkbox', { name: 'Selecionar doc' }) as HTMLInputElement).getAttribute('aria-checked')).not.toBe('true');
-});
+it.each(['FILE', 'LINK'])(
+  'exclui documentos selecionados após confirmação e atualiza a lista (%s)',
+  async (kind) => {
+    const remove = vi.spyOn(api, 'del').mockResolvedValue(undefined);
+    open(true, true, kind);
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Selecionar doc' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ações' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Excluir' }));
+    await screen.findByText('Os documentos selecionados serão excluídos. Esta ação não pode ser desfeita.');
+    expect(remove).not.toHaveBeenCalled();
+    const invalidate = vi.spyOn(clients[0], 'invalidateQueries');
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
+    await waitFor(() => expect(remove).toHaveBeenCalledWith('/documents/doc'));
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['documents'] }));
+    expect(
+      (screen.getByRole('checkbox', { name: 'Selecionar doc' }) as HTMLInputElement).getAttribute(
+        'aria-checked',
+      ),
+    ).not.toBe('true');
+  },
+);
 
 it('não disponibiliza exclusão em lote no modo somente leitura', async () => {
   open(false);

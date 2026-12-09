@@ -8,15 +8,26 @@ afterEach(cleanup);
 
 /** Símbolo de cada destino do menu do Super Admin, como ele aparece na tela. */
 function adminSymbols() {
-  const { container, unmount } = render(<>{ADMIN_NAV.map(({ to, icon }) => <span key={to}>{icon}</span>)}</>);
-  const symbols = [...container.querySelectorAll<HTMLElement>('[data-symbol]')].map((element) => element.dataset.symbol ?? '');
+  const { container, unmount } = render(
+    <>
+      {ADMIN_NAV.map(({ to, icon }) => (
+        <span key={to}>{icon}</span>
+      ))}
+    </>,
+  );
+  const symbols = [...container.querySelectorAll<HTMLElement>('[data-symbol]')].map(
+    (element) => element.dataset.symbol ?? '',
+  );
   unmount();
   return symbols;
 }
 
 describe('ícones do menu lateral', () => {
   it('são regulares (contorno) também no item ativo, no menu do escritório e no do Super Admin', () => {
-    const icons = [...Object.values(APP_NAV_ICONS).map((name) => <Icon key={name} name={name} />), ...ADMIN_NAV.map(({ icon }) => icon)];
+    const icons = [
+      ...Object.values(APP_NAV_ICONS).map((name) => <Icon key={name} name={name} />),
+      ...ADMIN_NAV.map(({ icon }) => icon),
+    ];
     for (const icon of icons) {
       const { container, unmount } = render(<>{icon}</>);
       const symbol = container.querySelector<HTMLElement>('[data-symbol]');

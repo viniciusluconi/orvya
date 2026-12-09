@@ -29,12 +29,20 @@ export function syncAppThemeRoute(path: string) {
 export function setAppTheme(theme: AppTheme) {
   preference = theme;
   applyAppTheme(theme);
-  try { localStorage.setItem(THEME_KEY, theme); } catch { /* A alternância funciona mesmo sem armazenamento. */ }
+  try {
+    localStorage.setItem(THEME_KEY, theme);
+  } catch {
+    /* A alternância funciona mesmo sem armazenamento. */
+  }
   window.dispatchEvent(new Event(THEME_EVENT));
 }
 
 function applyAppTheme(theme: AppTheme) {
-  if (!DARK_MODE_ENABLED || (!/^\/(app|superadmin|portal)(\/|$)/.test(pathname) && pathname !== '/dev/styleguide')) theme = 'light';
+  if (
+    !DARK_MODE_ENABLED ||
+    (!/^\/(app|superadmin|portal)(\/|$)/.test(pathname) && pathname !== '/dev/styleguide')
+  )
+    theme = 'light';
   document.documentElement.classList.toggle('dark', theme === 'dark');
   document.documentElement.style.colorScheme = theme;
   // Barra do navegador no celular: o azul do botão primário, o mesmo nos dois temas (o `--primary` do escuro é o Céu,
@@ -53,7 +61,11 @@ export function initializeAppTheme() {
     storageListening = true;
   }
   let theme: AppTheme = 'light';
-  try { if (localStorage.getItem(THEME_KEY) === 'dark') theme = 'dark'; } catch { /* Usa o tema claro. */ }
+  try {
+    if (localStorage.getItem(THEME_KEY) === 'dark') theme = 'dark';
+  } catch {
+    /* Usa o tema claro. */
+  }
   preference = theme;
   pathname = window.location.pathname;
   applyAppTheme(theme);

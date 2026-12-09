@@ -1,13 +1,57 @@
 import {
-  BadgeDollarSign, Banknote, Bell, Calculator, ChartColumn, CircleAlert, CircleCheck, CirclePlay, Contact, Download, FileText, Folder,
-  Funnel, History, Inbox, Landmark, ListChecks, Lock, MessageSquareText, MessagesSquare, Monitor, Newspaper, Paperclip, ReceiptText,
-  Search, Server, Settings, ShieldCheck, Sparkles, Tag, Users, Wallet, Workflow, CalendarDays, CircleHelp, ICON_SIZES,
-  type AppIcon, type IconSize,
+  BadgeDollarSign,
+  Banknote,
+  Bell,
+  Calculator,
+  ChartColumn,
+  CircleAlert,
+  CircleCheck,
+  CirclePlay,
+  Contact,
+  Download,
+  FileText,
+  Folder,
+  Funnel,
+  History,
+  Inbox,
+  Landmark,
+  ListChecks,
+  Lock,
+  MessageSquareText,
+  MessagesSquare,
+  Monitor,
+  Newspaper,
+  Paperclip,
+  ReceiptText,
+  Search,
+  Server,
+  Settings,
+  ShieldCheck,
+  Sparkles,
+  Tag,
+  Users,
+  Wallet,
+  Workflow,
+  CalendarDays,
+  CircleHelp,
+  ICON_SIZES,
+  type AppIcon,
+  type IconSize,
 } from '@orvya/ui/icons';
 import { IllustrationArt, type IllustrationName } from './illustrations';
 import {
-  LOGO_PATHS, LOGO_RATIO, LOGO_VIEWBOX, SUPERADMIN_RATIO, SUPERADMIN_SEAL_PATH, SUPERADMIN_STACKED_LOGO_X, SUPERADMIN_STACKED_RATIO,
-  SUPERADMIN_STACKED_SEAL_PATH, SUPERADMIN_STACKED_VIEWBOX, SUPERADMIN_VIEWBOX, SYMBOL_PATHS, SYMBOL_VIEWBOX,
+  LOGO_PATHS,
+  LOGO_RATIO,
+  LOGO_VIEWBOX,
+  SUPERADMIN_RATIO,
+  SUPERADMIN_SEAL_PATH,
+  SUPERADMIN_STACKED_LOGO_X,
+  SUPERADMIN_STACKED_RATIO,
+  SUPERADMIN_STACKED_SEAL_PATH,
+  SUPERADMIN_STACKED_VIEWBOX,
+  SUPERADMIN_VIEWBOX,
+  SYMBOL_PATHS,
+  SYMBOL_VIEWBOX,
 } from './logoPaths';
 
 export { IllustrationArt, ILLUSTRATIONS, type IllustrationName } from './illustrations';
@@ -107,26 +151,72 @@ const LOGO_FILL: Record<LogoTone, string> = {
 };
 
 /** Medidas a partir da largura (que manda) ou da altura, mantendo a proporção do arquivo oficial. */
-function logoSize(ratio: number, width: number | undefined, height: number | undefined, fallbackHeight: number) {
-  const h = width ? Math.round(width / ratio * 10) / 10 : height ?? fallbackHeight;
+function logoSize(
+  ratio: number,
+  width: number | undefined,
+  height: number | undefined,
+  fallbackHeight: number,
+) {
+  const h = width ? Math.round((width / ratio) * 10) / 10 : (height ?? fallbackHeight);
   return { width: width ?? Math.round(h * ratio), height: h };
 }
 
 /** Logotipo oficial Orvya; `inverted` é o atalho da versão branca para fundos escuros. */
-export function Logo({ height, width, inverted, tone }: { height?: number; width?: number; inverted?: boolean; tone?: LogoTone }) {
+export function Logo({
+  height,
+  width,
+  inverted,
+  tone,
+}: {
+  height?: number;
+  width?: number;
+  inverted?: boolean;
+  tone?: LogoTone;
+}) {
   const size = logoSize(LOGO_RATIO, width, height, 28);
   return (
-    <svg viewBox={LOGO_VIEWBOX} role="img" aria-label="Orvya" {...size} style={{ display: 'block', maxWidth: '100%', height: 'auto', fill: LOGO_FILL[tone ?? (inverted ? 'white' : 'theme')] }}>
-      {LOGO_PATHS.map((d) => <path key={d} d={d} />)}
+    <svg
+      viewBox={LOGO_VIEWBOX}
+      role="img"
+      aria-label="Orvya"
+      {...size}
+      style={{
+        display: 'block',
+        maxWidth: '100%',
+        height: 'auto',
+        fill: LOGO_FILL[tone ?? (inverted ? 'white' : 'theme')],
+      }}
+    >
+      {LOGO_PATHS.map((d) => (
+        <path key={d} d={d} />
+      ))}
     </svg>
   );
 }
 
 /** Símbolo Orvya (avatar, favicon e ícone do aplicativo), nas mesmas versões do logotipo. */
-export function LogoSymbol({ size = 24, tone = 'theme', label }: { size?: number; tone?: LogoTone; label?: string }) {
+export function LogoSymbol({
+  size = 24,
+  tone = 'theme',
+  label,
+}: {
+  size?: number;
+  tone?: LogoTone;
+  label?: string;
+}) {
   return (
-    <svg viewBox={SYMBOL_VIEWBOX} width={size} height={size} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true} style={{ display: 'block', flexShrink: 0, fill: LOGO_FILL[tone] }}>
-      {SYMBOL_PATHS.map((d) => <path key={d} d={d} />)}
+    <svg
+      viewBox={SYMBOL_VIEWBOX}
+      width={size}
+      height={size}
+      role={label ? 'img' : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
+      style={{ display: 'block', flexShrink: 0, fill: LOGO_FILL[tone] }}
+    >
+      {SYMBOL_PATHS.map((d) => (
+        <path key={d} d={d} />
+      ))}
     </svg>
   );
 }
@@ -137,8 +227,23 @@ export function LogoSymbol({ size = 24, tone = 'theme', label }: { size?: number
  * empilhada em azul primário com selo em Céu. Mínimos: horizontal com 32 px de altura e
  * empilhada com 120 px de largura.
  */
-export function SuperAdminLogo({ height, width, stacked, tone = 'theme' }: { height?: number; width?: number; stacked?: boolean; tone?: 'theme' | 'negative' | 'white' | 'navy' }) {
-  const size = logoSize(stacked ? SUPERADMIN_STACKED_RATIO : SUPERADMIN_RATIO, width, height, stacked ? 63 : 32);
+export function SuperAdminLogo({
+  height,
+  width,
+  stacked,
+  tone = 'theme',
+}: {
+  height?: number;
+  width?: number;
+  stacked?: boolean;
+  tone?: 'theme' | 'negative' | 'white' | 'navy';
+}) {
+  const size = logoSize(
+    stacked ? SUPERADMIN_STACKED_RATIO : SUPERADMIN_RATIO,
+    width,
+    height,
+    stacked ? 63 : 32,
+  );
   const [logo, seal] = {
     theme: [LOGO_FILL.theme, 'var(--logo-seal, var(--identity-brand))'],
     negative: [LOGO_FILL.white, LOGO_FILL.sky],
@@ -146,11 +251,23 @@ export function SuperAdminLogo({ height, width, stacked, tone = 'theme' }: { hei
     navy: [LOGO_FILL.navy, LOGO_FILL.navy],
   }[tone];
   return (
-    <svg viewBox={stacked ? SUPERADMIN_STACKED_VIEWBOX : SUPERADMIN_VIEWBOX} role="img" aria-label="Orvya SuperAdmin" {...size} style={{ display: 'block', maxWidth: '100%', height: 'auto' }}>
+    <svg
+      viewBox={stacked ? SUPERADMIN_STACKED_VIEWBOX : SUPERADMIN_VIEWBOX}
+      role="img"
+      aria-label="Orvya SuperAdmin"
+      {...size}
+      style={{ display: 'block', maxWidth: '100%', height: 'auto' }}
+    >
       <g style={{ fill: logo }} transform={stacked ? `translate(${SUPERADMIN_STACKED_LOGO_X} 0)` : undefined}>
-        {LOGO_PATHS.map((d) => <path key={d} d={d} />)}
+        {LOGO_PATHS.map((d) => (
+          <path key={d} d={d} />
+        ))}
       </g>
-      <path style={{ fill: seal }} fillRule="evenodd" d={stacked ? SUPERADMIN_STACKED_SEAL_PATH : SUPERADMIN_SEAL_PATH} />
+      <path
+        style={{ fill: seal }}
+        fillRule="evenodd"
+        d={stacked ? SUPERADMIN_STACKED_SEAL_PATH : SUPERADMIN_SEAL_PATH}
+      />
     </svg>
   );
 }

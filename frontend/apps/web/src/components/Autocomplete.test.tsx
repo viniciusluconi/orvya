@@ -5,14 +5,27 @@ import { Autocomplete, type AcOption } from '@orvya/ui';
 
 afterEach(cleanup);
 
-const options: AcOption[] = [{ id: 'a', label: 'Ana' }, { id: 'b', label: 'Bruno' }];
+const options: AcOption[] = [
+  { id: 'a', label: 'Ana' },
+  { id: 'b', label: 'Bruno' },
+];
 
 it('permite trocar e limpar a seleção pela lista de opções', async () => {
   const change = vi.fn();
   const load = vi.fn().mockResolvedValue(options);
   function Picker() {
     const [value, setValue] = useState<AcOption | null>(options[0]);
-    return <Autocomplete aria-label="Cliente" value={value} load={load} onChange={(option) => { change(option); setValue(option); }} />;
+    return (
+      <Autocomplete
+        aria-label="Cliente"
+        value={value}
+        load={load}
+        onChange={(option) => {
+          change(option);
+          setValue(option);
+        }}
+      />
+    );
   }
   render(<Picker />);
   const input = screen.getByRole<HTMLInputElement>('combobox', { name: 'Cliente' });
@@ -65,7 +78,6 @@ it('não abre a lista de um campo desabilitado', () => {
   expect(screen.queryByRole('listbox')).toBeNull();
   expect(load).not.toHaveBeenCalled();
 });
-
 
 it.each(['Enter', ' '])('abre o seletor pelo teclado com %s sem submeter o formulário', async (key) => {
   const load = vi.fn().mockResolvedValue(options);

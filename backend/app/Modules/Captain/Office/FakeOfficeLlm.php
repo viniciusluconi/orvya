@@ -2,10 +2,15 @@
 
 namespace App\Modules\Captain\Office;
 
+use App\Modules\Captain\Tools\ToolApprovalRequired;
+
 /**
  * Motor falso dos testes: nenhum teste chama a API paga. `$script` é a lista de respostas, uma por chamada; cada uma
  * pode pedir ferramentas (`tools` = [[nome, entrada]], executadas antes do texto) ou falhar (`throw` = [kind, mensagem]).
  * Com `$onEvent`, avisa cada ferramenta e manda o texto em trechos (palavra a palavra), como o streaming de verdade.
+ *
+ * Uma ferramenta que pede confirmação ({@see ToolApprovalRequired}) pausa aqui como no motor de verdade: a resposta
+ * volta com `paused`, o `transcript`, os `results` e os `pending`.
  */
 class FakeOfficeLlm implements OfficeLlm
 {
@@ -20,20 +25,41 @@ class FakeOfficeLlm implements OfficeLlm
 
     public bool $validKey = true;
 
-    public function run(array $credential, string $model, string $system, array $messages, array $tools = [], ?callable $execute = null, int $maxTokens = 4000, ?callable $onEvent = null, ?string $effort = null): array
+    public function run(string $apiKey, string $model, string $system, array $messages, array $tools = [], ?callable $execute = null, int $maxTokens = 4000, ?callable $onEvent = null, ?string $effort = null): array
     {
-        $this->calls[] = ['credential' => $credential, 'model' => $model, 'effort' => $effort, 'system' => $system, 'messages' => $messages, 'tools' => array_column($tools, 'name'), 'descriptions' => array_column($tools, 'description', 'name'), 'maxTokens' => $maxTokens];
+        $this->calls[] = ['apiKey' => $apiKey, 'model' => $model, 'effort' => $effort, 'system' => $system, 'messages' => $messages, 'tools' => array_column($tools, 'name'), 'descriptions' => array_column($tools, 'description', 'name'), 'maxTokens' => $maxTokens];
         $step = array_shift($this->script) ?? ['text' => 'ok'];
         if (isset($step['throw'])) {
             throw new OfficeLlmException($step['throw'][0], $step['throw'][1]);
         }
         $used = [];
-        foreach ($step['tools'] ?? [] as [$name, $input]) {
+        $results = [];
+        $pending = [];
+        $assistantContent = [];
+        foreach ($step['tools'] ?? [] as $index => [$name, $input]) {
             $used[] = $name;
             if ($onEvent !== null && $onEvent('tool', ['name' => $name]) === false) {
                 return ['text' => '', 'tools' => $used, 'inputTokens' => 100, 'outputTokens' => 0, 'stopped' => true];
             }
-            $this->toolResults[] = ['name' => $name, 'input' => $input, 'result' => $execute ? $execute($name, $input) : null];
+            $callId = 'fake_call_'.count($this->calls).'_'.$index;
+            $assistantContent[] = ['type' => 'tool_use', 'id' => $callId, 'name' => $name, 'input' => $input];
+            try {
+                $result = $execute ? $execute($name, $input) : null;
+            } catch (ToolApprovalRequired $needsApproval) {
+                $pending[] = ['id' => $callId, 'name' => $name, 'input' => $input, 'summary' => $needsApproval->summary, 'detail' => $needsApproval->detail];
+
+                continue;
+            }
+            $this->toolResults[] = ['name' => $name, 'input' => $input, 'result' => $result];
+            $results[] = ['type' => 'tool_result', 'tool_use_id' => $callId, 'content' => is_string($result) ? $result : (string) json_encode($result, JSON_UNESCAPED_UNICODE)];
+        }
+        if ($pending !== []) {
+            return [
+                'text' => '', 'tools' => $used, 'inputTokens' => 100, 'outputTokens' => 20,
+                'paused' => true,
+                'transcript' => [...$messages, ['role' => 'assistant', 'content' => $assistantContent]],
+                'results' => $results, 'pending' => $pending,
+            ];
         }
         $text = $step['text'] ?? '';
         if ($onEvent !== null) {
@@ -52,7 +78,7 @@ class FakeOfficeLlm implements OfficeLlm
         return ['text' => $text, 'tools' => $used, 'inputTokens' => 100, 'outputTokens' => 50];
     }
 
-    public function validateClaudeKey(string $key): bool
+    public function validateKey(string $key): bool
     {
         return $this->validKey;
     }

@@ -7,34 +7,78 @@ import { api } from '@/lib/api';
 import { createAppQueryClient } from '@/lib/queryClient';
 import ContactFormPage from './ContactFormPage';
 
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
-
-it.each([false, true])('não reutiliza dados do contato anterior ao abrir outro registro (rascunho: %s)', async (dirty) => {
-  const client = createAppQueryClient();
-  const person = (id: string, name: string) => ({ id, name, kind: 'PERSON', isClient: false, phones: [], emails: [], websites: [], addresses: [], documents: {}, bankAccount: {} });
-  let finish!: (value: unknown) => void;
-  const pending = new Promise(resolve => { finish = resolve; });
-  vi.spyOn(api, 'get').mockImplementation(path => (path === '/contacts/a' ? Promise.resolve(person('a', 'Maria anterior')) : pending) as never);
-  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/contacts/a']}><FeedbackProvider>
-    <Link to="/contacts/b">Outro contato</Link>
-    <Routes><Route path="/contacts/:id" element={<ContactFormPage />} /></Routes>
-  </FeedbackProvider></MemoryRouter></QueryClientProvider>);
-  await waitFor(() => expect(screen.getByDisplayValue('Maria anterior')).toBeTruthy());
-  if (dirty) fireEvent.change(screen.getByDisplayValue('Maria anterior'), { target: { value: 'Rascunho de Maria' } });
-  fireEvent.click(screen.getByRole('link', { name: 'Outro contato' }));
-  await waitFor(() => expect(api.get).toHaveBeenCalledWith('/contacts/b', undefined, { signal: expect.any(AbortSignal) }));
-  expect(screen.queryByDisplayValue('Maria anterior')).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Salvar' })).toBeNull();
-  await act(async () => { finish(person('b', 'Beatriz atual')); });
-  await waitFor(() => expect(screen.getByDisplayValue('Beatriz atual')).toBeTruthy());
-  client.clear();
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
 });
+
+it.each([false, true])(
+  'não reutiliza dados do contato anterior ao abrir outro registro (rascunho: %s)',
+  async (dirty) => {
+    const client = createAppQueryClient();
+    const person = (id: string, name: string) => ({
+      id,
+      name,
+      kind: 'PERSON',
+      isClient: false,
+      phones: [],
+      emails: [],
+      websites: [],
+      addresses: [],
+      documents: {},
+      bankAccount: {},
+    });
+    let finish!: (value: unknown) => void;
+    const pending = new Promise((resolve) => {
+      finish = resolve;
+    });
+    vi.spyOn(api, 'get').mockImplementation(
+      (path) => (path === '/contacts/a' ? Promise.resolve(person('a', 'Maria anterior')) : pending) as never,
+    );
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/contacts/a']}>
+          <FeedbackProvider>
+            <Link to="/contacts/b">Outro contato</Link>
+            <Routes>
+              <Route path="/contacts/:id" element={<ContactFormPage />} />
+            </Routes>
+          </FeedbackProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(screen.getByDisplayValue('Maria anterior')).toBeTruthy());
+    if (dirty)
+      fireEvent.change(screen.getByDisplayValue('Maria anterior'), {
+        target: { value: 'Rascunho de Maria' },
+      });
+    fireEvent.click(screen.getByRole('link', { name: 'Outro contato' }));
+    await waitFor(() =>
+      expect(api.get).toHaveBeenCalledWith('/contacts/b', undefined, { signal: expect.any(AbortSignal) }),
+    );
+    expect(screen.queryByDisplayValue('Maria anterior')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Salvar' })).toBeNull();
+    await act(async () => {
+      finish(person('b', 'Beatriz atual'));
+    });
+    await waitFor(() => expect(screen.getByDisplayValue('Beatriz atual')).toBeTruthy());
+    client.clear();
+  },
+);
 
 function renderNewContact() {
   const client = createAppQueryClient();
-  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/contacts/new']}><FeedbackProvider>
-    <Routes><Route path="/contacts/new" element={<ContactFormPage />} /></Routes>
-  </FeedbackProvider></MemoryRouter></QueryClientProvider>);
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/contacts/new']}>
+        <FeedbackProvider>
+          <Routes>
+            <Route path="/contacts/new" element={<ContactFormPage />} />
+          </Routes>
+        </FeedbackProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
   return client;
 }
 const ACCORDION = ['Dados complementares', 'Outros documentos', 'Conta bancária', 'Comentários'];
@@ -45,7 +89,9 @@ it('abre o cadastro com dados complementares, outros documentos, conta bancária
   for (const name of ACCORDION) expect(expanded(name)).toBe('false');
   // As seções principais continuam sempre abertas.
   expect(screen.queryByRole('button', { name: 'Identificação' })).toBeNull();
-  expect(screen.getByRole('heading', { name: 'Identificação' }).querySelector('[data-slot="icon"]')).toBeNull();
+  expect(
+    screen.getByRole('heading', { name: 'Identificação' }).querySelector('[data-slot="icon"]'),
+  ).toBeNull();
   // Os campos recolhidos continuam montados: preservam o valor e o controle de rascunho.
   expect(document.getElementById('c-bank')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Conta bancária' }));
@@ -69,23 +115,47 @@ it('expande ao salvar a seção recolhida que tiver campo inválido', async () =
   client.clear();
 });
 
-it.each([['1.1.3', false], ['1.1.4', true], ['1.2.0', true]] as const)('inscrição estadual da pessoa jurídica com a API %s: campo visível = %s', async (version, visible) => {
-  vi.spyOn(api, 'get').mockImplementation(async (path) => (path === '/version' ? { version } : {}) as never);
-  const post = vi.spyOn(api, 'post').mockResolvedValue({ id: 'novo', name: 'Beta Ltda', kind: 'COMPANY' } as never);
-  const client = renderNewContact();
-  fireEvent.click(screen.getByRole('button', { name: 'Pessoa jurídica' }));
-  await waitFor(() => expect(api.get).toHaveBeenCalledWith('/version', undefined, { signal: expect.any(AbortSignal) }));
-  if (!visible) {
-    // A API anterior descartaria o valor: o campo só aparece quando ela já o grava.
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(screen.queryByLabelText('Inscrição estadual')).toBeNull();
+it.each([
+  ['1.1.3', false],
+  ['1.1.4', true],
+  ['1.2.0', true],
+] as const)(
+  'inscrição estadual da pessoa jurídica com a API %s: campo visível = %s',
+  async (version, visible) => {
+    vi.spyOn(api, 'get').mockImplementation(
+      async (path) => (path === '/version' ? { version } : {}) as never,
+    );
+    const post = vi
+      .spyOn(api, 'post')
+      .mockResolvedValue({ id: 'novo', name: 'Beta Ltda', kind: 'COMPANY' } as never);
+    const client = renderNewContact();
+    fireEvent.click(screen.getByRole('button', { name: 'Pessoa jurídica' }));
+    await waitFor(() =>
+      expect(api.get).toHaveBeenCalledWith('/version', undefined, { signal: expect.any(AbortSignal) }),
+    );
+    if (!visible) {
+      // A API anterior descartaria o valor: o campo só aparece quando ela já o grava.
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(screen.queryByLabelText('Inscrição estadual')).toBeNull();
+      client.clear();
+      return;
+    }
+    fireEvent.change(await screen.findByLabelText('Inscrição estadual'), {
+      target: { value: '110.042.490.114' },
+    });
+    // O rótulo do campo obrigatório termina com o "*" (oculto do leitor de tela, mas presente no texto do rótulo).
+    fireEvent.change(screen.getByLabelText(/^Empresa\*?$/), { target: { value: 'Beta Ltda' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith(
+        '/contacts',
+        expect.objectContaining({
+          documents: expect.objectContaining({ stateRegistration: '110.042.490.114' }),
+        }),
+        undefined,
+        expect.anything(),
+      ),
+    );
     client.clear();
-    return;
-  }
-  fireEvent.change(await screen.findByLabelText('Inscrição estadual'), { target: { value: '110.042.490.114' } });
-  // O rótulo do campo obrigatório termina com o "*" (oculto do leitor de tela, mas presente no texto do rótulo).
-  fireEvent.change(screen.getByLabelText(/^Empresa\*?$/), { target: { value: 'Beta Ltda' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
-  await waitFor(() => expect(post).toHaveBeenCalledWith('/contacts', expect.objectContaining({ documents: expect.objectContaining({ stateRegistration: '110.042.490.114' }) }), undefined, expect.anything()));
-  client.clear();
-});
+  },
+);

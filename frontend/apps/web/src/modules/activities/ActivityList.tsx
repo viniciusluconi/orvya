@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { Avatar, AvatarStack, Badge, Icon, rowActionsClass, RowActionButton, useConfirm, useToast } from '@orvya/ui';
+import {
+  Avatar,
+  AvatarStack,
+  Badge,
+  Icon,
+  rowActionsClass,
+  RowActionButton,
+  useConfirm,
+  useToast,
+} from '@orvya/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'react-router-dom';
 import { useQuickAdd } from '@/app/quickAdd';
@@ -10,20 +19,44 @@ import { useMembers } from '@/lib/lookups';
 import { ResponsibleEditor, ScheduleButton } from './ActivityOverlay';
 import { activityPermissions } from './ActivityBulk';
 import { completeActivity, useCompletionPrompt } from './ActivityCompletion';
-import { TYPE_NOUN, invalidateActivities, reopenConfirm, rescheduleActivity, responsibleName, whenLabel, type Activity } from './api';
+import {
+  TYPE_NOUN,
+  invalidateActivities,
+  reopenConfirm,
+  rescheduleActivity,
+  responsibleName,
+  whenLabel,
+  type Activity,
+} from './api';
 import { ResponsibleAvatar } from './ResponsibleAvatar';
 import { ActivityResult } from './ActivityResult';
 import { ActivityCompletionButton } from './ActivityCompletionButton';
 import { cn } from '@orvya/ui/lib/utils';
 
 const textSmBold = 'text-sm font-normal text-muted-foreground max-md:col-start-2';
-type Completion = { phase: 'checking' | 'leaving' | 'hidden'; height: number; version: number; direction: 'complete' | 'reopen' };
+type Completion = {
+  phase: 'checking' | 'leaving' | 'hidden';
+  height: number;
+  version: number;
+  direction: 'complete' | 'reopen';
+};
 const returningActivities = new Set<string>();
 const pause = (milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
 
 /** Linhas compartilhadas pela Área de trabalho, pela Agenda em lista e pelas atividades dos processos. */
 /** `plain` (Área de trabalho): data em peso regular, sem caixa alta. */
-export function ActivityList({ items, onOpen, plain }: { items: Activity[]; onOpen: (id: string) => void; plain?: boolean }) {
+export function ActivityList({
+  items,
+  onOpen,
+  plain,
+  embedded,
+}: {
+  items: Activity[];
+  onOpen: (id: string) => void;
+  plain?: boolean;
+  /** `embedded`: sem o quadro externo da lista, só divisórias, quando a seção da página já delimita a lista. */
+  embedded?: boolean;
+}) {
   const meta = plain ? 'text-sm font-normal text-muted-foreground max-md:col-start-2' : textSmBold;
   const me = useMe();
   const location = useLocation();
@@ -37,29 +70,61 @@ export function ActivityList({ items, onOpen, plain }: { items: Activity[]; onOp
   const [completions, setCompletions] = useState<Record<string, Completion>>({});
   const mounted = useRef(true);
   const inFlight = useRef(new Set<string>());
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const refresh = () => invalidateActivities(qc);
-  const act = useMutation({ mutationFn: (fn: () => Promise<unknown>) => fn(), onMutate: () => toast.loading('Atualizando atividade…'), onSuccess: (message, _v, id) => { toast.success(typeof message === 'string' ? message : 'Atividade atualizada.', { id }); refresh(); }, onError: (e, _v, id) => toast.error(errorMessage(e), { id }) });
+  const act = useMutation({
+    mutationFn: (fn: () => Promise<unknown>) => fn(),
+    onMutate: () => toast.loading('Atualizando atividade…'),
+    onSuccess: (message, _v, id) => {
+      toast.success(typeof message === 'string' ? message : 'Atividade atualizada.', { id });
+      refresh();
+    },
+    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+  });
   const transitionActivity = async (activity: Activity, height: number) => {
     if (inFlight.current.has(activity.id)) return;
     inFlight.current.add(activity.id);
     const direction = activity.status === 'OPEN' ? 'complete' : 'reopen';
-    const input = direction === 'complete' ? await askCompletion(activity, input => completeActivity(activity.id, input)) : null;
-    if (direction === 'complete' ? !input : !(await confirm(reopenConfirm(activity)))) { inFlight.current.delete(activity.id); return; }
+    const input =
+      direction === 'complete'
+        ? await askCompletion(activity, (input) => completeActivity(activity.id, input))
+        : null;
+    if (direction === 'complete' ? !input : !(await confirm(reopenConfirm(activity)))) {
+      inFlight.current.delete(activity.id);
+      return;
+    }
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const snapshot: Completion = { phase: 'checking', height, version: activity.version, direction };
     setCompletions((current) => ({ ...current, [activity.id]: snapshot }));
     const toastId = toast.loading(direction === 'reopen' ? 'Reabrindo atividade…' : 'Concluindo atividade…');
     try {
-      await Promise.all([input ? Promise.resolve() : api.post(`/activities/${activity.id}/reopen`), pause(reducedMotion ? 0 : 1200)]);
-      if (mounted.current) setCompletions((current) => ({ ...current, [activity.id]: { ...snapshot, phase: 'leaving' } }));
+      await Promise.all([
+        input ? Promise.resolve() : api.post(`/activities/${activity.id}/reopen`),
+        pause(reducedMotion ? 0 : 1200),
+      ]);
+      if (mounted.current)
+        setCompletions((current) => ({ ...current, [activity.id]: { ...snapshot, phase: 'leaving' } }));
       await pause(reducedMotion ? 0 : 450);
-      if (mounted.current) setCompletions((current) => ({ ...current, [activity.id]: { ...snapshot, phase: 'hidden' } }));
-      if (direction === 'reopen') { returningActivities.add(activity.id); setTimeout(() => returningActivities.delete(activity.id), 3000); }
+      if (mounted.current)
+        setCompletions((current) => ({ ...current, [activity.id]: { ...snapshot, phase: 'hidden' } }));
+      if (direction === 'reopen') {
+        returningActivities.add(activity.id);
+        setTimeout(() => returningActivities.delete(activity.id), 3000);
+      }
       refresh();
       toast.success(direction === 'reopen' ? 'Atividade reaberta.' : 'Atividade concluída.', { id: toastId });
     } catch (error) {
-      if (mounted.current) setCompletions((current) => { const next = { ...current }; delete next[activity.id]; return next; });
+      if (mounted.current)
+        setCompletions((current) => {
+          const next = { ...current };
+          delete next[activity.id];
+          return next;
+        });
       toast.error(errorMessage(error), { id: toastId });
     } finally {
       inFlight.current.delete(activity.id);
@@ -67,7 +132,11 @@ export function ActivityList({ items, onOpen, plain }: { items: Activity[]; onOp
   };
   const row = (a: Activity) => {
     const savedCompletion = completions[a.id];
-    const completion = savedCompletion && !(savedCompletion.phase === 'hidden' && a.status === 'OPEN' && a.version > savedCompletion.version) ? savedCompletion : undefined;
+    const completion =
+      savedCompletion &&
+      !(savedCompletion.phase === 'hidden' && a.status === 'OPEN' && a.version > savedCompletion.version)
+        ? savedCompletion
+        : undefined;
     if (completion?.phase === 'hidden') return null;
     const reopening = completion?.direction === 'reopen';
     const displayStatus = completion ? (reopening ? 'OPEN' : 'DONE') : a.status;
@@ -77,35 +146,89 @@ export function ActivityList({ items, onOpen, plain }: { items: Activity[]; onOp
     const isCanceled = a.status === 'CANCELED';
     const isClosed = a.status !== 'OPEN';
     const late = a.overdue && !isClosed;
-    const completionLabel = isClosed ? (a.type === 'TASK' && isDone ? 'Marcar como não concluída' : `Reabrir ${TYPE_NOUN[a.type].noun}`) : `Concluir ${TYPE_NOUN[a.type].noun}`;
+    const completionLabel = isClosed
+      ? a.type === 'TASK' && isDone
+        ? 'Marcar como não concluída'
+        : `Reabrir ${TYPE_NOUN[a.type].noun}`
+      : `Concluir ${TYPE_NOUN[a.type].noun}`;
     const participants = [...new Set(a.participantIds)].filter((id) => id !== a.responsibleId);
     const params = new URLSearchParams(location.search);
     params.set('activity', a.id);
     // Registro: sem concluir; mostra quem inseriu e quando.
     const isRecord = a.type === 'RECORD';
     return (
-      <li key={a.id} data-completion={completion?.phase} aria-busy={!!completion || undefined} style={completion ? { '--completion-row-height': `${completion.height}px` } as CSSProperties : undefined} className={cn('group/row grid min-h-[var(--size-table-row-h)] grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 border-b border-border px-[var(--size-list-inset)] py-3 focus-within:bg-list-hover hover:bg-list-hover md:grid-cols-[auto_minmax(0,1fr)_100px_11rem] md:gap-2 md:py-2 min-[1101px]:grid-cols-[auto_minmax(0,1fr)_130px_11rem]', completion && 'activity-completing', reopening && 'activity-reopening', completion?.phase === 'leaving' && 'activity-leaving', !completion && returningActivities.has(a.id) && 'activity-returning')}>
+      <li
+        key={a.id}
+        data-completion={completion?.phase}
+        aria-busy={!!completion || undefined}
+        style={
+          completion ? ({ '--completion-row-height': `${completion.height}px` } as CSSProperties) : undefined
+        }
+        className={cn(
+          'group/row grid min-h-[var(--size-table-row-h)] grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 border-b border-border px-[var(--size-list-inset)] py-3 focus-within:bg-list-hover hover:bg-list-hover md:grid-cols-[auto_minmax(0,1fr)_100px_11rem] md:gap-2 md:py-2 min-[1101px]:grid-cols-[auto_minmax(0,1fr)_130px_11rem]',
+          completion && 'activity-completing',
+          reopening && 'activity-reopening',
+          completion?.phase === 'leaving' && 'activity-leaving',
+          !completion && returningActivities.has(a.id) && 'activity-returning',
+        )}
+      >
         <div className="flex items-center gap-1 max-md:self-start">
           {isRecord ? (
-            <span className="inline-flex size-7 items-center justify-center text-muted-foreground"><Icon name="file-alt" size="md" aria-hidden /></span>
+            <span className="inline-flex size-7 items-center justify-center text-muted-foreground">
+              <Icon name="file-alt" size="md" aria-hidden />
+            </span>
           ) : (
-          <ActivityCompletionButton label={completionLabel} status={displayStatus} transitioning={!!completion} disabled={!perm.canComplete || act.isPending}
-            onClick={(event) => { void transitionActivity(a, event.currentTarget.closest('li')?.getBoundingClientRect().height ?? 56); }} />
+            <ActivityCompletionButton
+              label={completionLabel}
+              status={displayStatus}
+              transitioning={!!completion}
+              disabled={!perm.canComplete || act.isPending}
+              onClick={(event) => {
+                void transitionActivity(
+                  a,
+                  event.currentTarget.closest('li')?.getBoundingClientRect().height ?? 56,
+                );
+              }}
+            />
           )}
         </div>
         <div className="flex min-w-0 items-center gap-2">
           <div className="min-w-0">
             <div className="flex min-w-0 items-baseline gap-1">
-              <a href={`?${params}`} data-slot="link" className="activity-title block min-w-0 text-sm [overflow-wrap:anywhere] no-underline md:overflow-hidden md:text-ellipsis md:whitespace-nowrap" onClick={(e) => { e.preventDefault(); onOpen(a.id); }}>
-                <span className={cn('activity-title-text', isClosed && !reopening && 'line-through')}>{a.title}</span>
+              <a
+                href={`?${params}`}
+                data-slot="link"
+                className="activity-title block min-w-0 text-sm [overflow-wrap:anywhere] no-underline md:overflow-hidden md:text-ellipsis md:whitespace-nowrap"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onOpen(a.id);
+                }}
+              >
+                <span className={cn('activity-title-text', isClosed && !reopening && 'line-through')}>
+                  {a.title}
+                </span>
               </a>
-              {isCanceled && !reopening && <Badge tone="danger" solid className="self-center">Cancelada</Badge>}
-              {isDone && !reopening && <Badge tone="success" solid className="self-center">Concluída</Badge>}
+              {isCanceled && !reopening && (
+                <Badge tone="danger" solid className="self-center">
+                  Cancelada
+                </Badge>
+              )}
+              {isDone && !reopening && (
+                <Badge tone="success" solid className="self-center">
+                  Concluída
+                </Badge>
+              )}
             </div>
-            {isRecord && <div className="text-sm text-muted-foreground">Registrado por {name(a.createdById)} em {dateTime(a.createdAt).replace(', ', ' às ')}</div>}
-            {a.matter && <div className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
-              <span className="overflow-hidden text-ellipsis whitespace-nowrap">{a.matter.title}</span>
-            </div>}
+            {isRecord && (
+              <div className="text-sm text-muted-foreground">
+                Registrado por {name(a.createdById)} em {dateTime(a.createdAt).replace(', ', ' às ')}
+              </div>
+            )}
+            {a.matter && (
+              <div className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+                <span className="overflow-hidden text-ellipsis whitespace-nowrap">{a.matter.title}</span>
+              </div>
+            )}
           </div>
         </div>
         <span className={cn(meta, late && 'font-normal text-destructive')}>{whenLabel(a) || 'Sem data'}</span>
@@ -114,18 +237,38 @@ export function ActivityList({ items, onOpen, plain }: { items: Activity[]; onOp
             <div className={rowActionsClass}>
               {!isRecord && (
                 <>
-                  <ResponsibleEditor compact icon id={a.responsibleId} teamId={a.responsibleTeamId} meId={me.user.id} label={responsibleName(a, name)} onChange={(patch) => act.mutate(() => api.patch(`/activities/${a.id}/quick`, patch))} />
-                  <ScheduleButton compact activity={a} onPick={(day, startTime) => act.mutate(() => rescheduleActivity(a.id, day, startTime))} />
+                  <ResponsibleEditor
+                    compact
+                    icon
+                    id={a.responsibleId}
+                    teamId={a.responsibleTeamId}
+                    meId={me.user.id}
+                    label={responsibleName(a, name)}
+                    onChange={(patch) => act.mutate(() => api.patch(`/activities/${a.id}/quick`, patch))}
+                  />
+                  <ScheduleButton
+                    compact
+                    activity={a}
+                    onPick={(day, startTime) => act.mutate(() => rescheduleActivity(a.id, day, startTime))}
+                  />
                 </>
               )}
-              <RowActionButton label="Editar" aria-label={`Editar ${a.title}`} variant="ghost" onClick={() => quickAdd(a.type, { editId: a.id })} size="icon-sm">
+              <RowActionButton
+                label="Editar"
+                aria-label={`Editar ${a.title}`}
+                variant="ghost"
+                onClick={() => quickAdd(a.type, { editId: a.id })}
+                size="icon-sm"
+              >
                 <Icon name="edit" />
               </RowActionButton>
             </div>
           )}
           {/* Envolvido e responsável no grupo sobreposto do design system; com uma pessoa só, o mesmo grupo (mesmo visual). */}
           <AvatarStack>
-            {participants.slice(0, 1).map(id => <Avatar key={id} name={name(id)} me={id === me.user.id} />)}
+            {participants.slice(0, 1).map((id) => (
+              <Avatar key={id} name={name(id)} me={id === me.user.id} />
+            ))}
             <ResponsibleAvatar activity={a} name={name} meId={me.user.id} />
           </AvatarStack>
         </div>
@@ -135,5 +278,9 @@ export function ActivityList({ items, onOpen, plain }: { items: Activity[]; onOp
   };
 
   // Quadro das listas (`.list-frame`), com as linhas no recuo da tabela.
-  return <ul className="list-frame m-0 list-none p-0">{items.map(row)}</ul>;
+  return (
+    <ul className={cn('list-frame m-0 list-none p-0', embedded && 'list-frame--embedded')}>
+      {items.map(row)}
+    </ul>
+  );
 }

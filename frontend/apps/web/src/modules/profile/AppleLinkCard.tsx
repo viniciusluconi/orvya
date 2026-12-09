@@ -16,13 +16,22 @@ export function AppleLinkCard() {
   const me = useMe();
   const refresh = useRefreshMe();
   const [modal, setModal] = useState<'link' | 'unlink' | null>(null);
-  const pub = useQuery({ queryKey: ['public', 'settings'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<{ appleLoginEnabled?: boolean }>('/public/settings', undefined, { signal }), retry: false });
+  const pub = useQuery({
+    queryKey: ['public', 'settings'],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<{ appleLoginEnabled?: boolean }>('/public/settings', undefined, { signal }),
+    retry: false,
+  });
   const linked = me.user.apple;
   const enabled = !!pub.data?.appleLoginEnabled;
 
   if (!linked && !enabled) return null;
   return (
-    <Card title="ID Apple" meta="Entre no Orvya com a Apple, no navegador e no iPhone." action={linked ? <Badge tone="success">Conectado</Badge> : undefined}>
+    <Card
+      title="ID Apple"
+      meta="Entre no Orvya com a Apple, no navegador e no iPhone."
+      action={linked ? <Badge tone="success">Conectado</Badge> : undefined}
+    >
       <div className="stack-sm">
         {linked ? (
           <>
@@ -30,16 +39,22 @@ export function AppleLinkCard() {
               <AppleLogo />
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                 {linked.email ?? 'ID Apple'}
-                {linked.linkedAt && <span className="muted"> · conectado em {dateTime(linked.linkedAt)}</span>}
+                {linked.linkedAt && (
+                  <span className="muted"> · conectado em {dateTime(linked.linkedAt)}</span>
+                )}
               </span>
             </div>
             <div>
-              <Button variant="outline" onClick={() => setModal('unlink')}>Desconectar</Button>
+              <Button variant="outline" onClick={() => setModal('unlink')}>
+                Desconectar
+              </Button>
             </div>
           </>
         ) : (
           <div>
-            <Button variant="outline" icon={<AppleLogo size={16} />} onClick={() => setModal('link')}>Conectar ID Apple</Button>
+            <Button variant="outline" icon={<AppleLogo size={16} />} onClick={() => setModal('link')}>
+              Conectar ID Apple
+            </Button>
           </div>
         )}
       </div>
@@ -49,7 +64,8 @@ export function AppleLinkCard() {
   );
 }
 
-const passwordError = (e: unknown) => (e instanceof ApiError ? e.details?.fieldErrors?.find((f) => f.path === 'password')?.message : undefined);
+const passwordError = (e: unknown) =>
+  e instanceof ApiError ? e.details?.fieldErrors?.find((f) => f.path === 'password')?.message : undefined;
 
 /** Senha atual e, no mesmo clique, o popup da Apple (o Safari só abre a janela dentro do clique). */
 function LinkModal({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
@@ -72,7 +88,11 @@ function LinkModal({ onClose, onDone }: { onClose: () => void; onDone: () => voi
       consumed = true;
       const id = toast.loading('Conectando ID Apple…');
       try {
-        await api.post('/auth/apple/link', { identityToken: response.authorization.id_token, authorizationCode: response.authorization.code, password });
+        await api.post('/auth/apple/link', {
+          identityToken: response.authorization.id_token,
+          authorizationCode: response.authorization.code,
+          password,
+        });
         toast.success('ID Apple conectado. As outras sessões foram encerradas.', { id });
         onDone();
         onClose();
@@ -90,13 +110,43 @@ function LinkModal({ onClose, onDone }: { onClose: () => void; onDone: () => voi
   };
 
   return (
-    <Modal open onClose={onClose} title="Conectar ID Apple"
-      footer={<ModalActions onCancel={onClose} confirmLabel="Continuar com a Apple" form={formId} loading={busy || (!ready && !loadError)} />}>
-      <form id={formId} className="stack-sm" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-        <p style={{ margin: 0 }}>Confirme sua senha e entre com seu ID Apple. As outras sessões serão encerradas.</p>
-        {loadError && <p className="text-sm text-destructive" style={{ margin: 0 }}>Não foi possível carregar a Apple. Feche e tente de novo.</p>}
+    <Modal
+      open
+      onClose={onClose}
+      title="Conectar ID Apple"
+      footer={
+        <ModalActions
+          onCancel={onClose}
+          confirmLabel="Continuar com a Apple"
+          form={formId}
+          loading={busy || (!ready && !loadError)}
+        />
+      }
+    >
+      <form
+        id={formId}
+        className="stack-sm"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit();
+        }}
+      >
+        <p style={{ margin: 0 }}>
+          Confirme sua senha e entre com seu ID Apple. As outras sessões serão encerradas.
+        </p>
+        {loadError && (
+          <p className="text-sm text-destructive" style={{ margin: 0 }}>
+            Não foi possível carregar a Apple. Feche e tente de novo.
+          </p>
+        )}
         <Field label="Senha atual" required htmlFor="apple-pw" error={fieldError}>
-          <PasswordInput id="apple-pw" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} invalid={!!fieldError} />
+          <PasswordInput
+            id="apple-pw"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            invalid={!!fieldError}
+          />
         </Field>
       </form>
     </Modal>
@@ -130,12 +180,33 @@ function UnlinkModal({ onClose, onDone }: { onClose: () => void; onDone: () => v
   };
 
   return (
-    <Modal open onClose={onClose} title="Desconectar ID Apple"
-      footer={<ModalActions onCancel={onClose} confirmLabel="Desconectar" form={formId} loading={busy} danger />}>
-      <form id={formId} className="stack-sm" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-        <p style={{ margin: 0 }}>Confirme sua senha. Depois, não será mais possível entrar com a Apple, nem no iPhone.</p>
+    <Modal
+      open
+      onClose={onClose}
+      title="Desconectar ID Apple"
+      footer={
+        <ModalActions onCancel={onClose} confirmLabel="Desconectar" form={formId} loading={busy} danger />
+      }
+    >
+      <form
+        id={formId}
+        className="stack-sm"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit();
+        }}
+      >
+        <p style={{ margin: 0 }}>
+          Confirme sua senha. Depois, não será mais possível entrar com a Apple, nem no iPhone.
+        </p>
         <Field label="Senha atual" required htmlFor="apple-pw-off" error={fieldError}>
-          <PasswordInput id="apple-pw-off" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} invalid={!!fieldError} />
+          <PasswordInput
+            id="apple-pw-off"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            invalid={!!fieldError}
+          />
         </Field>
       </form>
     </Modal>

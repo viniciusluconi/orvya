@@ -1,7 +1,14 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, expect, it, vi } from 'vitest';
-import { createMemoryRouter, MemoryRouter, Outlet, RouterProvider, ScrollRestoration, useLocation } from 'react-router-dom';
+import {
+  createMemoryRouter,
+  MemoryRouter,
+  Outlet,
+  RouterProvider,
+  ScrollRestoration,
+  useLocation,
+} from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
 import { api, ApiError } from '@/lib/api';
 import { MatterEvents } from './MatterHistoryTab';
@@ -20,8 +27,15 @@ afterEach(() => {
 });
 
 const row = (id: string) => ({
-  id, matterId: 'matter', instanceId: null, source: 'AUTOMATIC', contentHtml: `<p>Andamento ${id}</p>`,
-  occurredAt: '2026-11-06T18:40:00.000Z', responsibleName: null, createdByName: null, permissions: { canEdit: false, canDelete: false },
+  id,
+  matterId: 'matter',
+  instanceId: null,
+  source: 'AUTOMATIC',
+  contentHtml: `<p>Andamento ${id}</p>`,
+  occurredAt: '2026-11-06T18:40:00.000Z',
+  responsibleName: null,
+  createdByName: null,
+  permissions: { canEdit: false, canDelete: false },
 });
 const page = (ids: string[], total = ids.length) => ({ items: ids.map(row), nextCursor: null, total });
 
@@ -35,7 +49,11 @@ function open(search: string) {
     <QueryClientProvider client={client}>
       <FeedbackProvider>
         <MemoryRouter initialEntries={[`/app/matters/matter${search}`]}>
-          <MatterEvents matter={{ id: 'matter', instances: [] } as unknown as MatterDetail} onAdd={() => {}} onChanged={() => {}} />
+          <MatterEvents
+            matter={{ id: 'matter', instances: [] } as unknown as MatterDetail}
+            onAdd={() => {}}
+            onChanged={() => {}}
+          />
           <Url />
         </MemoryRouter>
       </FeedbackProvider>
@@ -59,8 +77,13 @@ it('abre a lista completa na página do andamento da notificação, rola até el
   expect(scroll.mock.calls[0][0]).toMatchObject({ block: 'nearest' });
   expect(screen.queryByText('Andamento indicado pela notificação.')).toBeNull();
   screen.getByText('32 andamentos');
-  expect(get).toHaveBeenCalledWith('/matters/matter/movements/alvo/position', expect.anything(), expect.anything());
-  for (const [url, params] of get.mock.calls) if (url.endsWith('/movements')) expect(params).not.toHaveProperty('movementId');
+  expect(get).toHaveBeenCalledWith(
+    '/matters/matter/movements/alvo/position',
+    expect.anything(),
+    expect.anything(),
+  );
+  for (const [url, params] of get.mock.calls)
+    if (url.endsWith('/movements')) expect(params).not.toHaveProperty('movementId');
   await waitFor(() => expect(screen.getByTestId('url').textContent).toBe('?tab=events&matters.page=2'));
 
   await waitFor(() => expect(focused('Andamento alvo')).toBe(false), { timeout: 2500 });
@@ -68,7 +91,11 @@ it('abre a lista completa na página do andamento da notificação, rola até el
 });
 
 it('fica na primeira página quando o andamento já está nela', async () => {
-  const get = vi.spyOn(api, 'get').mockImplementation(async (url) => (url.endsWith('/position') ? { position: 1 } : page(['outro', 'alvo'])) as never);
+  const get = vi
+    .spyOn(api, 'get')
+    .mockImplementation(
+      async (url) => (url.endsWith('/position') ? { position: 1 } : page(['outro', 'alvo'])) as never,
+    );
   open('?tab=events&movementId=alvo');
   await waitFor(() => expect(focused('Andamento alvo')).toBe(true));
   screen.getByText('Andamento outro');
@@ -87,7 +114,9 @@ it('avisa e mostra a lista quando o andamento da notificação não existe mais'
 });
 
 it('não realça nada quando o andamento saiu da página entre a localização e a lista', async () => {
-  vi.spyOn(api, 'get').mockImplementation(async (url) => (url.endsWith('/position') ? { position: 0 } : page(['novo'])) as never);
+  vi.spyOn(api, 'get').mockImplementation(
+    async (url) => (url.endsWith('/position') ? { position: 0 } : page(['novo'])) as never,
+  );
   open('?tab=events&movementId=alvo');
   await waitFor(() => expect(screen.getByTestId('url').textContent).toBe('?tab=events'));
   expect(focused('Andamento novo')).toBe(false);
@@ -95,18 +124,44 @@ it('não realça nada quando o andamento saiu da página entre a localização e
 
 it('limpar o parâmetro da notificação não devolve a tela ao topo, o que interromperia a rolagem até o andamento', async () => {
   const toTop = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
-  vi.spyOn(api, 'get').mockImplementation(async (url) => (url.endsWith('/position') ? { position: 0 } : page(['alvo'])) as never);
+  vi.spyOn(api, 'get').mockImplementation(
+    async (url) => (url.endsWith('/position') ? { position: 0 } : page(['alvo'])) as never,
+  );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
   const router = createMemoryRouter(
-    [{
-      path: '/app/matters/matter',
-      element: <><Outlet /><ScrollRestoration /></>,
-      children: [{ index: true, element: <MatterEvents matter={{ id: 'matter', instances: [] } as unknown as MatterDetail} onAdd={() => {}} onChanged={() => {}} /> }],
-    }],
+    [
+      {
+        path: '/app/matters/matter',
+        element: (
+          <>
+            <Outlet />
+            <ScrollRestoration />
+          </>
+        ),
+        children: [
+          {
+            index: true,
+            element: (
+              <MatterEvents
+                matter={{ id: 'matter', instances: [] } as unknown as MatterDetail}
+                onAdd={() => {}}
+                onChanged={() => {}}
+              />
+            ),
+          },
+        ],
+      },
+    ],
     { initialEntries: ['/app/matters/matter?tab=events&movementId=alvo'] },
   );
-  render(<QueryClientProvider client={client}><FeedbackProvider><RouterProvider router={router} /></FeedbackProvider></QueryClientProvider>);
+  render(
+    <QueryClientProvider client={client}>
+      <FeedbackProvider>
+        <RouterProvider router={router} />
+      </FeedbackProvider>
+    </QueryClientProvider>,
+  );
   await waitFor(() => expect(focused('Andamento alvo')).toBe(true));
   await waitFor(() => expect(router.state.location.search).toBe('?tab=events'));
   toTop.mockClear();
@@ -116,29 +171,77 @@ it('limpar o parâmetro da notificação não devolve a tela ao topo, o que inte
 });
 
 it('mostra a sugestão de audiência só no andamento dela e a oculta depois do voto negativo', async () => {
-  let items = [{
-    event: 'SCHEDULED', action: 'CREATE', title: 'Audiência de conciliação', movementId: 'com-sugestao', date: '2026-12-18', time: '14:30',
-    previousDate: null, modality: 'VIRTUAL', activities: [], canApply: true, rule: 'SCHEDULED/AGENDADA_PARA', confidence: 0.9, feedback: null,
-  }];
-  vi.spyOn(api, 'get').mockImplementation(async (url) => (url.endsWith('/hearing-suggestions') ? { items } : page(['com-sugestao', 'sem-sugestao'])) as never);
-  vi.spyOn(api, 'post').mockImplementation(async () => { items = []; return {} as never; });
+  let items = [
+    {
+      event: 'SCHEDULED',
+      action: 'CREATE',
+      title: 'Audiência de conciliação',
+      movementId: 'com-sugestao',
+      date: '2026-12-18',
+      time: '14:30',
+      previousDate: null,
+      modality: 'VIRTUAL',
+      activities: [],
+      canApply: true,
+      rule: 'SCHEDULED/AGENDADA_PARA',
+      confidence: 0.9,
+      feedback: null,
+    },
+  ];
+  vi.spyOn(api, 'get').mockImplementation(
+    async (url) =>
+      (url.endsWith('/hearing-suggestions') ? { items } : page(['com-sugestao', 'sem-sugestao'])) as never,
+  );
+  vi.spyOn(api, 'post').mockImplementation(async () => {
+    items = [];
+    return {} as never;
+  });
   open('?tab=events');
 
-  const badge = await screen.findByRole('group', { name: 'Sugestão de audiência: Criar audiência · 18/12/2026 · 14:30 · Virtual' });
+  const badge = await screen.findByRole('group', {
+    name: 'Sugestão de audiência: Criar audiência · 18/12/2026 · 14:30 · Virtual',
+  });
   expect(badge.closest('tr')).toBe(rowOf('Andamento com-sugestao'));
   expect(rowOf('Andamento sem-sugestao').querySelector('[role=group]')).toBeNull();
 
   fireEvent.click(within(badge).getByRole('button', { name: 'Sugestão incorreta' }));
-  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/matters/matter/hearing-suggestions/com-sugestao/feedback', { vote: 'DOWN' }));
+  await waitFor(() =>
+    expect(api.post).toHaveBeenCalledWith('/matters/matter/hearing-suggestions/com-sugestao/feedback', {
+      vote: 'DOWN',
+    }),
+  );
   await waitFor(() => expect(screen.queryByRole('group', { name: /Sugestão de audiência/ })).toBeNull());
   screen.getByText('Andamento com-sugestao');
 });
 
 it('liga o andamento à audiência criada com link que abre a atividade na própria aba', async () => {
-  vi.spyOn(api, 'get').mockImplementation(async (url) => (url.endsWith('/hearing-suggestions') ? { items: [] } : {
-    items: [{ ...row('com-audiencia'), linkedActivities: [{ id: 'hearing', title: 'Conciliação', status: 'OPEN', startAt: '2026-12-18T17:30:00.000Z' }] }, { ...row('cancelada'), linkedActivities: [{ id: 'canceled', title: 'Instrução', status: 'CANCELED', startAt: null }] }, row('sem-vinculo')],
-    nextCursor: null, total: 3,
-  }) as never);
+  vi.spyOn(api, 'get').mockImplementation(
+    async (url) =>
+      (url.endsWith('/hearing-suggestions')
+        ? { items: [] }
+        : {
+            items: [
+              {
+                ...row('com-audiencia'),
+                linkedActivities: [
+                  {
+                    id: 'hearing',
+                    title: 'Conciliação',
+                    status: 'OPEN',
+                    startAt: '2026-12-18T17:30:00.000Z',
+                  },
+                ],
+              },
+              {
+                ...row('cancelada'),
+                linkedActivities: [{ id: 'canceled', title: 'Instrução', status: 'CANCELED', startAt: null }],
+              },
+              row('sem-vinculo'),
+            ],
+            nextCursor: null,
+            total: 3,
+          }) as never,
+  );
   open('?tab=events');
 
   const link = await screen.findByRole('link', { name: /^Conciliação · / });

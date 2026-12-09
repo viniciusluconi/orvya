@@ -19,9 +19,20 @@ it('mantém focável o botão desabilitado com motivo, sem executar a ação', (
 });
 
 it('o motivo permanece alcançável sem que as setas abram um menu desabilitado', () => {
-  const renderMenu = (disabled: boolean) => <Dropdown items={[{ label: 'Processo' }]} trigger={(props) => (
-    <Button {...props} disabled={disabled} title={disabled ? 'Escritório em modo somente leitura' : undefined}>Adicionar</Button>
-  )} />;
+  const renderMenu = (disabled: boolean) => (
+    <Dropdown
+      items={[{ label: 'Processo' }]}
+      trigger={(props) => (
+        <Button
+          {...props}
+          disabled={disabled}
+          title={disabled ? 'Escritório em modo somente leitura' : undefined}
+        >
+          Adicionar
+        </Button>
+      )}
+    />
+  );
   const { rerender } = render(renderMenu(true));
   const trigger = screen.getByRole('button', { name: 'Adicionar' });
   trigger.focus();
@@ -35,20 +46,37 @@ it('o motivo permanece alcançável sem que as setas abram um menu desabilitado'
 
 it('não envia o formulário pelo botão desabilitado com motivo', () => {
   const submit = vi.fn((event: { preventDefault: () => void }) => event.preventDefault());
-  render(<form onSubmit={submit}><Button type="submit" disabled title="Preencha os dados obrigatórios">Salvar</Button></form>);
+  render(
+    <form onSubmit={submit}>
+      <Button type="submit" disabled title="Preencha os dados obrigatórios">
+        Salvar
+      </Button>
+    </form>,
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
   expect(submit).not.toHaveBeenCalled();
 });
 
 it('segue com disabled nativo quando não há motivo próprio', () => {
-  render(<><Button disabled>Salvar</Button><IconButton label="Excluir" disabled>x</IconButton></>);
+  render(
+    <>
+      <Button disabled>Salvar</Button>
+      <IconButton label="Excluir" disabled>
+        x
+      </IconButton>
+    </>,
+  );
   expect((screen.getByRole('button', { name: 'Salvar' }) as HTMLButtonElement).disabled).toBe(true);
   expect((screen.getByRole('button', { name: 'Excluir' }) as HTMLButtonElement).disabled).toBe(true);
 });
 
-
 it('preserva a identificação do componente e seus estilos ao adicionar tooltip', () => {
-  render(<><Button title="Ajuda de salvar">Salvar</Button><TextInput aria-label="Nome" title="Ajuda do nome" /></>);
+  render(
+    <>
+      <Button title="Ajuda de salvar">Salvar</Button>
+      <TextInput aria-label="Nome" title="Ajuda do nome" />
+    </>,
+  );
   expect(screen.getByRole('button', { name: 'Salvar' }).getAttribute('data-slot')).toBe('button');
   expect(screen.getByRole('textbox', { name: 'Nome' }).getAttribute('data-slot')).toBe('input');
 });

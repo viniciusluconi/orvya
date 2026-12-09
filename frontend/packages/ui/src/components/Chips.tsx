@@ -41,7 +41,9 @@ export function Chip({
           variant={null}
           size="icon-xs"
           className={REMOVE_BUTTON}
-          aria-label={removeLabel ?? (typeof children === 'string' ? `Remover ${children}` : 'Remover seleção')}
+          aria-label={
+            removeLabel ?? (typeof children === 'string' ? `Remover ${children}` : 'Remover seleção')
+          }
           onClick={onRemove}
         >
           <XIcon className="size-2.5!" />
@@ -54,7 +56,10 @@ export function Chip({
 export type BadgeTone = 'success' | 'danger' | 'warning' | 'caution' | 'info' | 'neutral' | 'primary';
 
 /** O tom define a cor do texto e do contorno do Badge. */
-const tones: Record<BadgeTone, { variant: 'default' | 'secondary' | 'destructive' | 'outline'; className?: string }> = {
+const tones: Record<
+  BadgeTone,
+  { variant: 'default' | 'secondary' | 'destructive' | 'outline'; className?: string }
+> = {
   // Verde (05/12/2026): fundo verde suave com o texto verde, como o "Ativo" dos processos.
   success: { variant: 'secondary', className: 'bg-success-soft text-success-soft-foreground' },
   danger: { variant: 'destructive' },
@@ -101,8 +106,14 @@ export function Badge({
       asChild={asChild}
       variant={config.variant}
       data-tone={tone}
-      className={cn(config.className, solid && [SOLID_COUNTER[tone], 'text-white outline-0'], pill && 'tabular-nums', wrap && 'max-w-full whitespace-normal [overflow-wrap:anywhere]',
-        asChild && '[&:is(button,a)]:min-h-6 disabled:pointer-events-none disabled:opacity-50', className)}
+      className={cn(
+        config.className,
+        solid && [SOLID_COUNTER[tone], 'text-white outline-0'],
+        pill && 'tabular-nums',
+        wrap && 'max-w-full whitespace-normal [overflow-wrap:anywhere]',
+        asChild && '[&:is(button,a)]:min-h-6 disabled:pointer-events-none disabled:opacity-50',
+        className,
+      )}
     >
       {children}
     </ShadBadge>
@@ -127,7 +138,15 @@ const DOT: Record<StatusTone, string> = {
  * Bolinha de situação (serviços, integrações, abas). Nunca sozinha: o texto equivalente fica ao lado ou em `label`,
  * lido pelos leitores de tela.
  */
-export function StatusDot({ tone, label, className }: { tone: StatusTone; label?: string; className?: string }) {
+export function StatusDot({
+  tone,
+  label,
+  className,
+}: {
+  tone: StatusTone;
+  label?: string;
+  className?: string;
+}) {
   return (
     <span
       data-slot="status-dot"
@@ -145,7 +164,17 @@ export function StatusDot({ tone, label, className }: { tone: StatusTone; label?
  * centro de uma área quadrada que mantém o alinhamento das linhas. Decorativo: o nome da entidade fica no texto ao lado.
  * `active={false}` usa o cinza (registro inativo ou excluído).
  */
-export function EntityIcon({ children, size = 'md', active = true, className }: { children: ReactNode; size?: 'sm' | 'md' | 'lg'; active?: boolean; className?: string }) {
+export function EntityIcon({
+  children,
+  size = 'md',
+  active = true,
+  className,
+}: {
+  children: ReactNode;
+  size?: 'sm' | 'md' | 'lg';
+  active?: boolean;
+  className?: string;
+}) {
   return (
     <span
       aria-hidden
@@ -165,8 +194,13 @@ export function EntityIcon({ children, size = 'md', active = true, className }: 
 }
 
 /**
- * Quantidade num selo. Contornado por padrão; `solid` é o selo cheio do menu lateral (ex.: Publicações) e dos dias do
- * calendário da área de trabalho: fundo na cor do tom e número branco de 11 px em 600, sem contorno.
+ * Quantidade num selo. O padrão é o neutro da identidade: fundo branco (o fundo da página) com contorno fino e o
+ * número em grafite escuro, centralizado, porque quantidade informa, não é ação nem status, e o azul fica para o que
+ * é clicável. O fundo branco com contorno também resolve o contraste sobre os dias do calendário, que têm fundo
+ * próprio (seleção, hoje, hover): um selo cinza se perderia neles. Formato de selo: raio dos badges (4 px), 20 px de
+ * altura, número de 11 px em 600 tabular. Cor só onde há alerta ou estado, com o tom explícito (ex.: o `solid`
+ * vermelho de não lidas no canto do sino); `solid` nos demais tons é o selo cheio, na cor forte do tom com o número
+ * branco, sem contorno.
  */
 /**
  * Contador sólido no canto de um botão (dias do minicalendário da área de trabalho, sino do cabeçalho): 15 px de altura e
@@ -175,7 +209,19 @@ export function EntityIcon({ children, size = 'md', active = true, className }: 
  */
 export const CORNER_COUNTER = 'h-[15px]! min-w-[14px]! min-h-px px-0.5! pt-0! pb-px! text-[11px]!';
 
-export function Counter({ value, tone = 'info', label, solid, className }: { value: number; tone?: BadgeTone; label?: string; solid?: boolean; className?: string }) {
+export function Counter({
+  value,
+  tone = 'neutral',
+  label,
+  solid,
+  className,
+}: {
+  value: number;
+  tone?: BadgeTone;
+  label?: string;
+  solid?: boolean;
+  className?: string;
+}) {
   return (
     <Badge
       tone={tone}
@@ -183,7 +229,16 @@ export function Counter({ value, tone = 'info', label, solid, className }: { val
       role="img"
       aria-label={label ?? String(value)}
       title={value > 99 ? (label ?? String(value)) : undefined}
-      className={cn('tabular-nums', solid && [SOLID_COUNTER[tone], 'px-1 py-0 text-[11px] leading-4 font-semibold normal-case text-white outline-0'], className)}
+      className={cn(
+        'h-5 min-w-5 items-center justify-center rounded-sm px-1.5 text-center text-[11px] leading-none font-semibold tabular-nums',
+        !solid &&
+          'bg-background text-secondary-foreground outline-1 outline-solid -outline-offset-1 outline-border',
+        solid && [
+          SOLID_COUNTER[tone],
+          'px-1 py-0 text-[11px] leading-4 font-semibold normal-case text-white outline-0',
+        ],
+        className,
+      )}
     >
       {value > 99 ? '99+' : value}
     </Badge>
@@ -194,7 +249,8 @@ export type ActionChipTone = 'primary';
 
 const ACTION_CHIP_TONE: Record<ActionChipTone, string> = {
   // O contorno do Badge: a cor do texto a 60%.
-  primary: 'text-primary-text outline-1 outline-solid -outline-offset-1 outline-[color:color-mix(in_srgb,currentColor_60%,transparent)]',
+  primary:
+    'text-primary-text outline-1 outline-solid -outline-offset-1 outline-[color:color-mix(in_srgb,currentColor_60%,transparent)]',
 };
 
 /**
@@ -244,21 +300,38 @@ export function ActionChip({
       <button
         type={type}
         {...props}
-        className={cn(CHIP_SEGMENT, 'gap-[7px] px-[7px] py-1 text-left uppercase whitespace-normal [overflow-wrap:anywhere] [&>[data-symbol]]:size-3.5')}
+        className={cn(
+          CHIP_SEGMENT,
+          'gap-[7px] px-[7px] py-1 text-left uppercase whitespace-normal [overflow-wrap:anywhere] [&>[data-symbol]]:size-3.5',
+        )}
       >
         {icon}
         <span>{children}</span>
       </button>
-      {actions && <span className="flex items-stretch border-l border-[color:color-mix(in_srgb,currentColor_30%,transparent)]">{actions}</span>}
+      {actions && (
+        <span className="flex items-stretch border-l border-[color:color-mix(in_srgb,currentColor_30%,transparent)]">
+          {actions}
+        </span>
+      )}
     </span>
   );
 }
 
 /** Ação só de ícone dentro do `ActionChip`: 24 px de largura, ícone de 14 px na cor do chip e a dica com o `label`. */
-export function ActionChipButton({ label, className, type = 'button', ...props }: ComponentProps<'button'> & { label: string }) {
+export function ActionChipButton({
+  label,
+  className,
+  type = 'button',
+  ...props
+}: ComponentProps<'button'> & { label: string }) {
   return (
     <Tooltip content={label}>
-      <button type={type} aria-label={label} {...props} className={cn(CHIP_SEGMENT, 'w-6 justify-center [&>[data-symbol]]:size-3.5', className)} />
+      <button
+        type={type}
+        aria-label={label}
+        {...props}
+        className={cn(CHIP_SEGMENT, 'w-6 justify-center [&>[data-symbol]]:size-3.5', className)}
+      />
     </Tooltip>
   );
 }
@@ -293,16 +366,21 @@ export function Avatar({
   fallbackClassName?: string;
 }) {
   return (
-    <Tooltip content={tooltip ? name ?? undefined : undefined}><ShadAvatar
-      size={size === 'xl' ? 'lg' : size}
-      className={cn(size === 'xl' && 'size-14 data-[size=lg]:size-14 [&_[data-slot=avatar-fallback]]:text-lg', className)}
-      role={decorative ? undefined : 'img'}
-      aria-label={decorative ? undefined : (name ?? (me ? 'Eu' : 'Usuário'))}
-      aria-hidden={decorative || undefined}
-    >
-      {src && <AvatarImage src={src} alt="" className="object-cover" />}
-      <AvatarFallback className={fallbackClassName}>{icon ?? avatarInitials(name, me)}</AvatarFallback>
-    </ShadAvatar></Tooltip>
+    <Tooltip content={tooltip ? (name ?? undefined) : undefined}>
+      <ShadAvatar
+        size={size === 'xl' ? 'lg' : size}
+        className={cn(
+          size === 'xl' && 'size-14 data-[size=lg]:size-14 [&_[data-slot=avatar-fallback]]:text-lg',
+          className,
+        )}
+        role={decorative ? undefined : 'img'}
+        aria-label={decorative ? undefined : (name ?? (me ? 'Eu' : 'Usuário'))}
+        aria-hidden={decorative || undefined}
+      >
+        {src && <AvatarImage src={src} alt="" className="object-cover" />}
+        <AvatarFallback className={fallbackClassName}>{icon ?? avatarInitials(name, me)}</AvatarFallback>
+      </ShadAvatar>
+    </Tooltip>
   );
 }
 

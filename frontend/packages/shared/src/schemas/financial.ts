@@ -45,16 +45,35 @@ const fStr = (max: number) =>
 const fCsv = z
   .union([z.string(), z.array(z.string())])
   .optional()
-  .transform((v) => (v === undefined ? undefined : (Array.isArray(v) ? v : [v]).flatMap((s) => s.split(',')).map((s) => s.trim()).filter(Boolean)));
+  .transform((v) =>
+    v === undefined
+      ? undefined
+      : (Array.isArray(v) ? v : [v])
+          .flatMap((s) => s.split(','))
+          .map((s) => s.trim())
+          .filter(Boolean),
+  );
 
 export const ENTRY_DIRECTIONS = ['IN', 'OUT'] as const;
 export const ENTRY_IN_KINDS = ['STANDALONE', 'ADVANCE', 'HONORARY'] as const;
 export const ENTRY_OUT_KINDS = ['STANDALONE', 'CLIENT_EXPENSE'] as const;
-export const ENTRY_IN_KIND_LABEL: Record<string, string> = { STANDALONE: 'Entrada avulsa', ADVANCE: 'Adiantamento de despesa', HONORARY: 'Honorário' };
-export const ENTRY_OUT_KIND_LABEL: Record<string, string> = { STANDALONE: 'Saída avulsa', CLIENT_EXPENSE: 'Despesa de cliente' };
+export const ENTRY_IN_KIND_LABEL: Record<string, string> = {
+  STANDALONE: 'Entrada avulsa',
+  ADVANCE: 'Adiantamento de despesa',
+  HONORARY: 'Honorário',
+};
+export const ENTRY_OUT_KIND_LABEL: Record<string, string> = {
+  STANDALONE: 'Saída avulsa',
+  CLIENT_EXPENSE: 'Despesa de cliente',
+};
 export const ACCOUNT_KINDS = ['CHECKING', 'OTHER'] as const;
 export const ACCOUNT_KIND_LABEL: Record<string, string> = { CHECKING: 'Conta corrente', OTHER: 'Outros' };
-export const BILL_STATUS_LABEL: Record<string, string> = { OPEN: 'Em aberto', OVERDUE: 'Vencida', PAID: 'Paga', CANCELED: 'Cancelada' };
+export const BILL_STATUS_LABEL: Record<string, string> = {
+  OPEN: 'Em aberto',
+  OVERDUE: 'Vencida',
+  PAID: 'Paga',
+  CANCELED: 'Cancelada',
+};
 
 export const accountSchema = z.object({
   name: z.string({ error: 'Obrigatório' }).trim().min(1, 'Obrigatório').max(120, 'Máximo de 120 caracteres'),
@@ -71,7 +90,11 @@ export const accountSchema = z.object({
 
 export const categorySchema = z.object({
   name: z.string({ error: 'Obrigatório' }).trim().min(1, 'Obrigatório').max(120, 'Máximo de 120 caracteres'),
-  color: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, 'Cor inválida').default('#626E85'), // lint-allow-hex
+  color: z
+    .string()
+    .trim()
+    .regex(/^#[0-9a-fA-F]{6}$/, 'Cor inválida')
+    .default('#626E85'), // lint-allow-hex
   parentId: fId,
   allowsEntries: z.boolean().optional().default(true),
   status: z.enum(['ACTIVE', 'INACTIVE']).optional().default('ACTIVE'),
@@ -87,7 +110,11 @@ const entryBase = {
   dueDate: fDate,
   settledAt: fOptDate,
   counterpartId: fReq,
-  description: z.string({ error: 'Obrigatório' }).trim().min(1, 'Obrigatório').max(500, 'Máximo de 500 caracteres'),
+  description: z
+    .string({ error: 'Obrigatório' })
+    .trim()
+    .min(1, 'Obrigatório')
+    .max(500, 'Máximo de 500 caracteres'),
   value: fPositive,
   documentNumber: fStr(60),
   categoryId: fReq,
@@ -142,12 +169,20 @@ export const transferSchema = z
     date: fDate,
     value: fPositive,
     documentNumber: fStr(60),
-    description: z.string({ error: 'Obrigatório' }).trim().min(1, 'Obrigatório').max(500, 'Máximo de 500 caracteres'),
+    description: z
+      .string({ error: 'Obrigatório' })
+      .trim()
+      .min(1, 'Obrigatório')
+      .max(500, 'Máximo de 500 caracteres'),
     responsibleId: fReq,
   })
   .superRefine((v, ctx) => {
     if (v.fromAccountId && v.fromAccountId === v.toAccountId)
-      ctx.addIssue({ code: 'custom', path: ['toAccountId'], message: 'A conta de destino deve ser diferente da conta de origem' });
+      ctx.addIssue({
+        code: 'custom',
+        path: ['toAccountId'],
+        message: 'A conta de destino deve ser diferente da conta de origem',
+      });
   });
 
 export const billListQuery = z.object({

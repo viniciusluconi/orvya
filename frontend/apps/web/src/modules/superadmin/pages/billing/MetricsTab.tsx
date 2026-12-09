@@ -1,4 +1,10 @@
-import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent } from '@orvya/ui/shadcn/chart';
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  ChartLegend,
+  ChartLegendContent,
+} from '@orvya/ui/shadcn/chart';
 import { useMemo } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis } from 'recharts';
@@ -53,19 +59,43 @@ function cssVar(name: string) {
   if (typeof window === 'undefined') return '';
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || 'currentColor';
 }
-const PALETTE = ['--chart-4', '--chart-2', '--chart-1', '--chart-5', '--chart-3', '--destructive', '--chart-1', '--muted-foreground'];
+const PALETTE = [
+  '--chart-4',
+  '--chart-2',
+  '--chart-1',
+  '--chart-5',
+  '--chart-3',
+  '--destructive',
+  '--chart-1',
+  '--muted-foreground',
+];
 const brl = (v: number) => formatBRL(v);
-const short = (v: number) => (Math.abs(v) >= 1000 ? `${(v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil` : String(Math.round(v)));
+const short = (v: number) =>
+  Math.abs(v) >= 1000
+    ? `${(v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil`
+    : String(Math.round(v));
 
 /** Resultados da plataforma: receita recorrente, cancelamentos e inadimplência por período, com exportação. */
 export function MetricsTab() {
   const f = useQueryFilters({ period: '12', from: '', to: '' });
   const r = range(f.values.period, f.values.from, f.values.to);
-  const q = useQuery({ queryKey: ['sa', 'metrics', r], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Metrics>('/superadmin/billing/metrics', r!, { signal }), placeholderData: keepPreviousData, enabled: !!r });
-  const colors = useMemo(() => Object.fromEntries([...PALETTE, '--border', '--muted-foreground'].map((v) => [v, cssVar(v)])), []);
+  const q = useQuery({
+    queryKey: ['sa', 'metrics', r],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<Metrics>('/superadmin/billing/metrics', r!, { signal }),
+    placeholderData: keepPreviousData,
+    enabled: !!r,
+  });
+  const colors = useMemo(
+    () => Object.fromEntries([...PALETTE, '--border', '--muted-foreground'].map((v) => [v, cssVar(v)])),
+    [],
+  );
 
   const data = q.data;
-  const plans = useMemo(() => [...new Set((data?.series ?? []).flatMap((s) => Object.keys(s.byPlan ?? {})))], [data]);
+  const plans = useMemo(
+    () => [...new Set((data?.series ?? []).flatMap((s) => Object.keys(s.byPlan ?? {})))],
+    [data],
+  );
   const series = useMemo(
     () =>
       (data?.series ?? []).map((s) => ({
@@ -101,13 +131,33 @@ export function MetricsTab() {
         />
         {f.values.period === 'custom' && (
           <>
-            <span aria-hidden className="text-sm text-muted-foreground">de</span>
-            <CalendarInput aria-label="Mês inicial" type="month" className="w-40" value={f.values.from} onChange={next => f.set({ from: next })} />
-            <span aria-hidden className="text-sm text-muted-foreground">até</span>
-            <CalendarInput aria-label="Mês final" type="month" className="w-40" value={f.values.to} onChange={next => f.set({ to: next })} />
+            <span aria-hidden className="text-sm text-muted-foreground">
+              de
+            </span>
+            <CalendarInput
+              aria-label="Mês inicial"
+              type="month"
+              className="w-40"
+              value={f.values.from}
+              onChange={(next) => f.set({ from: next })}
+            />
+            <span aria-hidden className="text-sm text-muted-foreground">
+              até
+            </span>
+            <CalendarInput
+              aria-label="Mês final"
+              type="month"
+              className="w-40"
+              value={f.values.to}
+              onChange={(next) => f.set({ to: next })}
+            />
           </>
         )}
-        {r && <div className="ml-auto"><CsvButton path="/superadmin/billing/metrics/export.csv" query={r} name="resultados" /></div>}
+        {r && (
+          <div className="ml-auto">
+            <CsvButton path="/superadmin/billing/metrics/export.csv" query={r} name="resultados" />
+          </div>
+        )}
       </Toolbar>
       {!r ? (
         <Banner title="Escolha o período">Informe o mês inicial e o mês final para ver os resultados.</Banner>
@@ -125,13 +175,30 @@ export function MetricsTab() {
             <Kpi label="Receita recebida" value={brl(Number(c.receivedValue))} tone="success" />
           </KpiRow>
           <KpiRow>
-            <Kpi label="Escritórios cancelados" value={pct(c.churnLogosPct)} tone={c.churnLogosPct > 0 ? 'danger' : undefined} />
-            <Kpi label="Receita cancelada" value={pct(c.churnRevenuePct)} tone={c.churnRevenuePct > 0 ? 'danger' : undefined} />
-            <Kpi label="Inadimplência" value={`${pct(c.delinquencyPct)} · ${brl(Number(c.overdueValue))}`} tone={Number(c.overdueValue) > 0 ? 'danger' : undefined} />
-            <Kpi label="Cortesias" value={`${c.complimentaryCount} · ${brl(Number(c.complimentaryValue))}/mês`} />
+            <Kpi
+              label="Escritórios cancelados"
+              value={pct(c.churnLogosPct)}
+              tone={c.churnLogosPct > 0 ? 'danger' : undefined}
+            />
+            <Kpi
+              label="Receita cancelada"
+              value={pct(c.churnRevenuePct)}
+              tone={c.churnRevenuePct > 0 ? 'danger' : undefined}
+            />
+            <Kpi
+              label="Inadimplência"
+              value={`${pct(c.delinquencyPct)} · ${brl(Number(c.overdueValue))}`}
+              tone={Number(c.overdueValue) > 0 ? 'danger' : undefined}
+            />
+            <Kpi
+              label="Cortesias"
+              value={`${c.complimentaryCount} · ${brl(Number(c.complimentaryValue))}/mês`}
+            />
           </KpiRow>
           {series.length === 0 ? (
-            <Card><p className="muted">Os dados aparecerão após o primeiro dia de operação.</p></Card>
+            <Card>
+              <p className="muted">Os dados aparecerão após o primeiro dia de operação.</p>
+            </Card>
           ) : (
             <>
               <Card title="Receita recorrente mensal">
@@ -142,7 +209,14 @@ export function MetricsTab() {
                       <XAxis dataKey="label" {...axis} />
                       <YAxis tickFormatter={short} {...axis} width={70} />
                       <ChartTooltip content={<ChartTooltipContent />} formatter={(v) => brl(Number(v))} />
-                      <Line type="monotone" dataKey="mrr" name="Receita recorrente" stroke={colors['--chart-4']} strokeWidth={2} dot={false} />
+                      <Line
+                        type="monotone"
+                        dataKey="mrr"
+                        name="Receita recorrente"
+                        stroke={colors['--chart-4']}
+                        strokeWidth={2}
+                        dot={false}
+                      />
                     </LineChart>
                   </ChartContainer>
                 </div>
@@ -158,7 +232,13 @@ export function MetricsTab() {
                         <ChartTooltip content={<ChartTooltipContent />} formatter={(v) => brl(Number(v))} />
                         <ChartLegend content={<ChartLegendContent />} />
                         {plans.map((p, i) => (
-                          <Bar key={p} dataKey={p} stackId="plan" name={p} fill={colors[PALETTE[i % PALETTE.length]]} />
+                          <Bar
+                            key={p}
+                            dataKey={p}
+                            stackId="plan"
+                            name={p}
+                            fill={colors[PALETTE[i % PALETTE.length]]}
+                          />
                         ))}
                       </BarChart>
                     </ChartContainer>
@@ -174,10 +254,25 @@ export function MetricsTab() {
                         <ChartTooltip content={<ChartTooltipContent />} formatter={(v) => brl(Number(v))} />
                         <ChartLegend content={<ChartLegendContent />} />
                         <ReferenceLine y={0} stroke={colors['--muted-foreground']} />
-                        <Bar dataKey="newMrr" name="Novas assinaturas" stackId="m" fill={colors['--chart-2']} />
+                        <Bar
+                          dataKey="newMrr"
+                          name="Novas assinaturas"
+                          stackId="m"
+                          fill={colors['--chart-2']}
+                        />
                         <Bar dataKey="expansionMrr" name="Aumentos" stackId="m" fill={colors['--chart-4']} />
-                        <Bar dataKey="contractionMrr" name="Reduções" stackId="m" fill={colors['--chart-1']} />
-                        <Bar dataKey="churnedMrr" name="Cancelamentos" stackId="m" fill={colors['--destructive']} />
+                        <Bar
+                          dataKey="contractionMrr"
+                          name="Reduções"
+                          stackId="m"
+                          fill={colors['--chart-1']}
+                        />
+                        <Bar
+                          dataKey="churnedMrr"
+                          name="Cancelamentos"
+                          stackId="m"
+                          fill={colors['--destructive']}
+                        />
                       </BarChart>
                     </ChartContainer>
                   </div>

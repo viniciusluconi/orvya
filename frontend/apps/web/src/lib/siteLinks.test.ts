@@ -5,7 +5,9 @@ it('os links do app para o site são absolutos, no domínio do build', () => {
   expect(SITE_ORIGIN).toBe('https://orvya.net');
   expect(siteUrl('/ajuda')).toBe('https://orvya.net/ajuda');
   expect(siteUrl('termos')).toBe('https://orvya.net/termos');
-  expect(siteUrl('/ajuda/assinatura-eletronica/conectar-o-odsign?x=1#y')).toBe('https://orvya.net/ajuda/assinatura-eletronica/conectar-o-odsign?x=1#y');
+  expect(siteUrl('/ajuda/assinatura-eletronica/conectar-o-odsign?x=1#y')).toBe(
+    'https://orvya.net/ajuda/assinatura-eletronica/conectar-o-odsign?x=1#y',
+  );
   // Nos testes, a página fica em localhost: o site não está no mesmo host.
   expect(siteOnThisHost()).toBe(false);
 });

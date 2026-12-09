@@ -39,12 +39,16 @@ describe('copyText', () => {
     async (missing) => {
       vi.stubGlobal(
         'navigator',
-        missing ? {} : { clipboard: { writeText: vi.fn().mockRejectedValue(new Error('Permission denied')) } },
+        missing
+          ? {}
+          : { clipboard: { writeText: vi.fn().mockRejectedValue(new Error('Permission denied')) } },
       );
       const toast = { success: vi.fn(), error: vi.fn() };
       expect(await copyText('conteúdo', toast)).toBe(false);
       expect(toast.success).not.toHaveBeenCalled();
-      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('copie manualmente'), { id: undefined });
+      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('copie manualmente'), {
+        id: undefined,
+      });
     },
   );
 });
@@ -52,7 +56,16 @@ describe('copyText', () => {
 describe('CopyButton', () => {
   it('só ícone: o rótulo é o nome acessível; copia, mostra ✓ e o aviso, e volta ao ícone de copiar', async () => {
     const writeText = stubClipboard();
-    render(<FeedbackProvider><CopyButton iconOnly text="0000.1111" label="Copiar linha digitável" message="Linha digitável copiada." /></FeedbackProvider>);
+    render(
+      <FeedbackProvider>
+        <CopyButton
+          iconOnly
+          text="0000.1111"
+          label="Copiar linha digitável"
+          message="Linha digitável copiada."
+        />
+      </FeedbackProvider>,
+    );
     const button = screen.getByRole('button', { name: 'Copiar linha digitável' });
     expect(button.getAttribute('aria-label')).toBe('Copiar linha digitável');
     expect(button.querySelector('[data-symbol="copy"]')).toBeTruthy();
@@ -62,14 +75,20 @@ describe('CopyButton', () => {
     await waitFor(() => expect(button.querySelector('[data-symbol="check"]')).toBeTruthy());
     expect(button.hasAttribute('data-copied')).toBe(true);
     expect(await screen.findByText('Linha digitável copiada.')).toBeTruthy();
-    await act(async () => { vi.advanceTimersByTime(COPY_DONE_MS + 10); });
+    await act(async () => {
+      vi.advanceTimersByTime(COPY_DONE_MS + 10);
+    });
     expect(button.querySelector('[data-symbol="copy"]')).toBeTruthy();
     expect(button.hasAttribute('data-copied')).toBe(false);
   });
 
   it('com texto: botão "Copiar" com contorno por padrão e aviso "Copiado." sem mensagem própria', async () => {
     stubClipboard();
-    render(<FeedbackProvider><CopyButton text="https://orvya.net/webhook" /></FeedbackProvider>);
+    render(
+      <FeedbackProvider>
+        <CopyButton text="https://orvya.net/webhook" />
+      </FeedbackProvider>,
+    );
     const button = screen.getByRole('button', { name: 'Copiar' });
     expect(button.getAttribute('data-variant')).toBe('outline');
     fireEvent.click(button);
@@ -78,17 +97,31 @@ describe('CopyButton', () => {
 
   it('falha do navegador: aviso com a alternativa manual e sem ✓', async () => {
     stubClipboard(vi.fn().mockRejectedValue(new Error('Permission denied')));
-    render(<FeedbackProvider><CopyButton text="segredo" label="Copiar token" /></FeedbackProvider>);
+    render(
+      <FeedbackProvider>
+        <CopyButton text="segredo" label="Copiar token" />
+      </FeedbackProvider>,
+    );
     const button = screen.getByRole('button', { name: 'Copiar token' });
     fireEvent.click(button);
-    expect(await screen.findByText('Não foi possível copiar. Selecione o texto e copie manualmente.')).toBeTruthy();
+    expect(
+      await screen.findByText('Não foi possível copiar. Selecione o texto e copie manualmente.'),
+    ).toBeTruthy();
     expect(button.querySelector('[data-symbol="check"]')).toBeNull();
   });
 
   it('sem texto não aparece; com `disabled` explícito fica visível e desabilitado (o valor ainda vai carregar)', () => {
-    const { rerender } = render(<FeedbackProvider><CopyButton text={null} label="Copiar link" /></FeedbackProvider>);
+    const { rerender } = render(
+      <FeedbackProvider>
+        <CopyButton text={null} label="Copiar link" />
+      </FeedbackProvider>,
+    );
     expect(screen.queryByRole('button', { name: 'Copiar link' })).toBeNull();
-    rerender(<FeedbackProvider><CopyButton text="" disabled={false} label="Copiar link" variant="default" block /></FeedbackProvider>);
+    rerender(
+      <FeedbackProvider>
+        <CopyButton text="" disabled={false} label="Copiar link" variant="default" block />
+      </FeedbackProvider>,
+    );
     const button = screen.getByRole('button', { name: 'Copiar link' }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     expect(button.getAttribute('data-variant')).toBe('default');

@@ -1,7 +1,19 @@
 import { PixModal as InvoicePixModal } from '@/modules/plan/components/InvoicePayment';
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { DescriptionList, Checkbox, DateInput, Field, FormModal, MoneyInput, Skeleton, TextInput, Textarea, useToast, type MenuItem } from '@orvya/ui';
+import {
+  DescriptionList,
+  Checkbox,
+  DateInput,
+  Field,
+  FormModal,
+  MoneyInput,
+  Skeleton,
+  TextInput,
+  Textarea,
+  useToast,
+  type MenuItem,
+} from '@orvya/ui';
 import { INVOICE_STATUS_LABEL } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { date, money, todayIso } from '@/lib/format';
@@ -10,7 +22,18 @@ import { OPEN_STATUSES, PAID_STATUSES, type Invoice } from './shared';
 
 // Ações sobre fatura do Super Admin (doc 06 §A.9.3) — todas com confirmação simples e auditoria na API.
 
-export type InvoiceAction = 'resend' | 'cancel' | 'receive' | 'undo' | 'refund' | 'dueDate' | 'sync' | 'simulatePaid' | 'simulateOverdue' | 'simulateRefund' | 'pix';
+export type InvoiceAction =
+  | 'resend'
+  | 'cancel'
+  | 'receive'
+  | 'undo'
+  | 'refund'
+  | 'dueDate'
+  | 'sync'
+  | 'simulatePaid'
+  | 'simulateOverdue'
+  | 'simulateRefund'
+  | 'pix';
 
 /** Título, se a ação é destrutiva (botão vermelho) e o verbo do botão principal. */
 const TITLES: Record<InvoiceAction, [string, boolean, string]> = {
@@ -37,38 +60,76 @@ export function canSimulateRefund(inv: Invoice, mode?: string) {
 }
 
 /** Itens do menu ⋮ conforme o status da fatura e as permissões. */
-export function invoiceMenu(inv: Invoice, open: (a: InvoiceAction) => void, opts: { canBilling: boolean; mode?: string }): MenuItem[] {
+export function invoiceMenu(
+  inv: Invoice,
+  open: (a: InvoiceAction) => void,
+  opts: { canBilling: boolean; mode?: string },
+): MenuItem[] {
   const isOpen = OPEN_STATUSES.includes(inv.status) && !!inv.asaasPaymentId;
   const isPaid = PAID_STATUSES.includes(inv.status);
   const b = opts.canBilling;
   const sim = canSimulate(inv, opts.mode);
   const refundable = ['RECEIVED', 'CONFIRMED'].includes(inv.status);
   return [
-    { label: 'Abrir link da fatura', onClick: () => inv.invoiceUrl && window.open(inv.invoiceUrl, '_blank', 'noopener'), hidden: !inv.invoiceUrl },
-    { label: 'PIX copia e cola', onClick: () => open('pix'), hidden: !isOpen || (inv.billingType !== null && !['PIX', 'UNDEFINED'].includes(inv.billingType)) },
+    {
+      label: 'Abrir link da fatura',
+      onClick: () => inv.invoiceUrl && window.open(inv.invoiceUrl, '_blank', 'noopener'),
+      hidden: !inv.invoiceUrl,
+    },
+    {
+      label: 'PIX copia e cola',
+      onClick: () => open('pix'),
+      hidden: !isOpen || (inv.billingType !== null && !['PIX', 'UNDEFINED'].includes(inv.billingType)),
+    },
     { label: 'Reenviar link', onClick: () => open('resend'), hidden: !b || !isOpen },
     { label: 'Alterar vencimento', onClick: () => open('dueDate'), hidden: !b || !isOpen },
     { label: 'Receber em dinheiro', onClick: () => open('receive'), hidden: !b || !isOpen },
-    { label: 'Desfazer recebimento em dinheiro', onClick: () => open('undo'), hidden: !b || inv.status !== 'RECEIVED_IN_CASH' },
+    {
+      label: 'Desfazer recebimento em dinheiro',
+      onClick: () => open('undo'),
+      hidden: !b || inv.status !== 'RECEIVED_IN_CASH',
+    },
     {
       label: inv.billingType === 'BOLETO' ? 'Estornar (indisponível para boleto)' : 'Estornar',
       onClick: () => open('refund'),
       hidden: !b || !refundable,
       disabled: inv.billingType === 'BOLETO',
     },
-    { label: inv.asaasPaymentId ? 'Atualizar situação' : 'Verificar emissão', onClick: () => open('sync'), hidden: !b },
+    {
+      label: inv.asaasPaymentId ? 'Atualizar situação' : 'Verificar emissão',
+      onClick: () => open('sync'),
+      hidden: !b,
+    },
     { separator: true, hidden: !b || !sim },
     { group: 'Modo de testes', hidden: !b || !sim },
     { label: 'Simular pagamento', onClick: () => open('simulatePaid'), hidden: !b || !sim || !isOpen },
-    { label: 'Simular vencimento', onClick: () => open('simulateOverdue'), hidden: !b || !sim || inv.status !== 'PENDING' },
-    { label: 'Simular estorno', onClick: () => open('simulateRefund'), hidden: !b || !canSimulateRefund(inv, opts.mode) || !isPaid },
+    {
+      label: 'Simular vencimento',
+      onClick: () => open('simulateOverdue'),
+      hidden: !b || !sim || inv.status !== 'PENDING',
+    },
+    {
+      label: 'Simular estorno',
+      onClick: () => open('simulateRefund'),
+      hidden: !b || !canSimulateRefund(inv, opts.mode) || !isPaid,
+    },
     { separator: true, hidden: !b || !isOpen },
     { label: 'Cancelar cobrança', onClick: () => open('cancel'), hidden: !b || !isOpen, danger: true },
   ];
 }
 
 /** Modal das ações; `action` nulo = fechado. */
-export function InvoiceActionModal({ invoice, action, onClose, onDone }: { invoice: Invoice | null; action: InvoiceAction | null; onClose: () => void; onDone?: () => void }) {
+export function InvoiceActionModal({
+  invoice,
+  action,
+  onClose,
+  onDone,
+}: {
+  invoice: Invoice | null;
+  action: InvoiceAction | null;
+  onClose: () => void;
+  onDone?: () => void;
+}) {
   const toast = useToast();
   const qc = useQueryClient();
   const [reason, setReason] = useState('');
@@ -97,11 +158,17 @@ export function InvoiceActionModal({ invoice, action, onClose, onDone }: { invoi
       const id = invoice!.id;
       switch (action) {
         case 'resend':
-          return api.post(`/superadmin/invoices/${id}/resend`, { to: to.trim() ? to.split(/[,;\s]+/).filter(Boolean) : undefined });
+          return api.post(`/superadmin/invoices/${id}/resend`, {
+            to: to.trim() ? to.split(/[,;\s]+/).filter(Boolean) : undefined,
+          });
         case 'cancel':
           return api.post(`/superadmin/invoices/${id}/cancel`, { reason });
         case 'receive':
-          return api.post(`/superadmin/invoices/${id}/receive-in-cash`, { paymentDate: payDate, value, notifyCustomer: notify });
+          return api.post(`/superadmin/invoices/${id}/receive-in-cash`, {
+            paymentDate: payDate,
+            value,
+            notifyCustomer: notify,
+          });
         case 'undo':
           return api.post(`/superadmin/invoices/${id}/undo-receive-in-cash`);
         case 'refund':
@@ -143,7 +210,10 @@ export function InvoiceActionModal({ invoice, action, onClose, onDone }: { invoi
         undo: 'Recebimento desfeito.',
         refund: 'Estorno solicitado.',
         dueDate: 'Vencimento alterado.',
-        sync: r?.issuanceStatus === 'VERIFYING' ? 'Emissão ainda em verificação. Aguarde e consulte novamente.' : 'Situação da cobrança atualizada.',
+        sync:
+          r?.issuanceStatus === 'VERIFYING'
+            ? 'Emissão ainda em verificação. Aguarde e consulte novamente.'
+            : 'Situação da cobrança atualizada.',
         simulatePaid: 'Pagamento simulado. O evento foi enviado para processamento.',
         simulateOverdue: 'Vencimento simulado.',
         simulateRefund: 'Estorno simulado.',
@@ -157,7 +227,17 @@ export function InvoiceActionModal({ invoice, action, onClose, onDone }: { invoi
     onError: (e, _v, toastId) => toast.error(errorMessage(e), { id: toastId }),
   });
 
-  const recipients = useQuery({ queryKey: ['sa', 'invoice', invoice?.id, 'resend-preview'], queryFn: ({ signal }) => api.get<{ recipients: string[]; environment: string }>(`/superadmin/invoices/${invoice!.id}/resend-preview`, undefined, { signal }), enabled: !!invoice && action === 'resend', retry: false });
+  const recipients = useQuery({
+    queryKey: ['sa', 'invoice', invoice?.id, 'resend-preview'],
+    queryFn: ({ signal }) =>
+      api.get<{ recipients: string[]; environment: string }>(
+        `/superadmin/invoices/${invoice!.id}/resend-preview`,
+        undefined,
+        { signal },
+      ),
+    enabled: !!invoice && action === 'resend',
+    retry: false,
+  });
   if (!invoice || !action) return null;
   if (action === 'pix') return <PixModal invoiceId={invoice.id} onClose={onClose} />;
   const [title, danger, label] = TITLES[action];
@@ -166,33 +246,67 @@ export function InvoiceActionModal({ invoice, action, onClose, onDone }: { invoi
   const max = Number(invoice.value) - Number(invoice.refundedValue ?? 0);
   switch (action) {
     case 'resend':
-      disabled = !recipients.data || recipients.isFetching || recipients.isError || (!to.trim() && !recipients.data.recipients.length);
+      disabled =
+        !recipients.data ||
+        recipients.isFetching ||
+        recipients.isError ||
+        (!to.trim() && !recipients.data.recipients.length);
       body = (
         <>
-          <p className="m-0">Enviaremos um e-mail com o link da fatura e a linha digitável.</p>{recipients.isError ? <ErrorCard error={recipients.error} onRetry={recipients.refetch} /> : recipients.data ? <p className="[overflow-wrap:anywhere]">Destinatários padrão: {recipients.data.recipients.join(', ') || 'nenhum; informe o destinatário abaixo'}.</p> : <Skeleton height={30} />}
-          <Field label="Destinatários" hint="Padrão: titular e e-mail de cobrança. Separe vários e-mails por vírgula." htmlFor="inv-to">
-            <TextInput id="inv-to" value={to} onChange={(e) => setTo(e.target.value)} placeholder="opcional" />
+          <p className="m-0">Enviaremos um e-mail com o link da fatura e a linha digitável.</p>
+          {recipients.isError ? (
+            <ErrorCard error={recipients.error} onRetry={recipients.refetch} />
+          ) : recipients.data ? (
+            <p className="[overflow-wrap:anywhere]">
+              Destinatários padrão:{' '}
+              {recipients.data.recipients.join(', ') || 'nenhum; informe o destinatário abaixo'}.
+            </p>
+          ) : (
+            <Skeleton height={30} />
+          )}
+          <Field
+            label="Destinatários"
+            hint="Padrão: titular e e-mail de cobrança. Separe vários e-mails por vírgula."
+            htmlFor="inv-to"
+          >
+            <TextInput
+              id="inv-to"
+              value={to}
+              onChange={(e) => setTo(e.target.value)}
+              placeholder="opcional"
+            />
           </Field>
         </>
       );
       break;
     case 'cancel':
     case 'refund':
-      disabled = !reason.trim() || (action === 'refund' && (!value || Number(value) <= 0 || Number(value) > max + 0.001));
+      disabled =
+        !reason.trim() ||
+        (action === 'refund' && (!value || Number(value) <= 0 || Number(value) > max + 0.001));
       body = (
         <>
           {action === 'cancel' ? (
-            <p className="m-0">A cobrança será removida no provedor de pagamentos. Valores já pagos não são estornados.</p>
+            <p className="m-0">
+              A cobrança será removida no provedor de pagamentos. Valores já pagos não são estornados.
+            </p>
           ) : (
             <>
-              <p className="m-0">O estorno é processado pelo provedor de pagamentos; as taxas não são devolvidas.</p>
+              <p className="m-0">
+                O estorno é processado pelo provedor de pagamentos; as taxas não são devolvidas.
+              </p>
               <Field label="Valor" hint={`Máximo ${money(max)}`}>
                 <MoneyInput aria-label="Valor do estorno" value={value} onChange={setValue} />
               </Field>
             </>
           )}
           <Field label="Motivo" required counter={{ value: reason.length, max: 500 }}>
-            <Textarea aria-label="Motivo" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+            <Textarea
+              aria-label="Motivo"
+              maxLength={500}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
           </Field>
         </>
       );
@@ -201,20 +315,32 @@ export function InvoiceActionModal({ invoice, action, onClose, onDone }: { invoi
       disabled = !payDate || payDate > todayIso() || !value;
       body = (
         <>
-          <Field label="Data do pagamento" required error={payDate && payDate > todayIso() ? 'A data não pode ser futura.' : undefined}>
+          <Field
+            label="Data do pagamento"
+            required
+            error={payDate && payDate > todayIso() ? 'A data não pode ser futura.' : undefined}
+          >
             <DateInput value={payDate} onChange={setPayDate} />
           </Field>
           <Field label="Valor" required>
             <MoneyInput aria-label="Valor recebido" value={value} onChange={setValue} />
           </Field>
-          <Checkbox label="Notificar o cliente" checked={notify} onCheckedChange={(checked) => setNotify((checked === true))} />
+          <Checkbox
+            label="Notificar o cliente"
+            checked={notify}
+            onCheckedChange={(checked) => setNotify(checked === true)}
+          />
         </>
       );
       break;
     case 'dueDate':
       disabled = !due || due < todayIso();
       body = (
-        <Field label="Novo vencimento" required error={due && due < todayIso() ? 'A data deve ser hoje ou futura.' : undefined}>
+        <Field
+          label="Novo vencimento"
+          required
+          error={due && due < todayIso() ? 'A data deve ser hoje ou futura.' : undefined}
+        >
           <DateInput value={due} onChange={setDue} />
         </Field>
       );
@@ -227,12 +353,34 @@ export function InvoiceActionModal({ invoice, action, onClose, onDone }: { invoi
       break;
     default:
       body = (
-        <p className="m-0">Modo de testes: nenhuma cobrança real é feita. A assinatura e o escritório são atualizados como em um pagamento de verdade.</p>
+        <p className="m-0">
+          Modo de testes: nenhuma cobrança real é feita. A assinatura e o escritório são atualizados como em
+          um pagamento de verdade.
+        </p>
       );
   }
   return (
-    <FormModal open onClose={onClose} title={title} danger={danger} confirmLabel={label} onConfirm={() => m.mutate()} loading={m.isPending} disabled={disabled || !perms.canBilling}>
-      <DescriptionList items={[['Escritório', invoice.tenant?.name ?? 'Plataforma'], ['Fatura', invoice.description ?? invoice.id], ...(invoice.simulated ? [['Ambiente', 'Modo de testes']] as [string, string][] : []), ['Valor', money(invoice.value)], ...(action === 'refund' ? [['Saldo estornável', money(String(max))]] as [string, string][] : []), ['Vencimento', date(invoice.dueDate)], ['Situação', INVOICE_STATUS_LABEL[invoice.status] ?? invoice.status]]} />
+    <FormModal
+      open
+      onClose={onClose}
+      title={title}
+      danger={danger}
+      confirmLabel={label}
+      onConfirm={() => m.mutate()}
+      loading={m.isPending}
+      disabled={disabled || !perms.canBilling}
+    >
+      <DescriptionList
+        items={[
+          ['Escritório', invoice.tenant?.name ?? 'Plataforma'],
+          ['Fatura', invoice.description ?? invoice.id],
+          ...(invoice.simulated ? ([['Ambiente', 'Modo de testes']] as [string, string][]) : []),
+          ['Valor', money(invoice.value)],
+          ...(action === 'refund' ? ([['Saldo estornável', money(String(max))]] as [string, string][]) : []),
+          ['Vencimento', date(invoice.dueDate)],
+          ['Situação', INVOICE_STATUS_LABEL[invoice.status] ?? invoice.status],
+        ]}
+      />
       {body}
     </FormModal>
   );

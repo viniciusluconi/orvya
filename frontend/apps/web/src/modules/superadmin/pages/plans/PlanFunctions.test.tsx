@@ -9,28 +9,74 @@ import { FunctionsTab, PlanFunctionsField } from './PlanFunctions';
 
 vi.mock('@/lib/auth', () => ({
   ME_KEY: ['auth', 'me'],
-  useMe: () => ({ user: { id: 'actor', platformRole: 'SUPER_ADMIN', platformAreas: [], isPrimarySuperAdmin: true }, memberships: [] }),
+  useMe: () => ({
+    user: { id: 'actor', platformRole: 'SUPER_ADMIN', platformAreas: [], isPrimarySuperAdmin: true },
+    memberships: [],
+  }),
 }));
 
 const clients: QueryClient[] = [];
-afterEach(() => { cleanup(); clients.splice(0).forEach((client) => client.clear()); vi.restoreAllMocks(); });
+afterEach(() => {
+  cleanup();
+  clients.splice(0).forEach((client) => client.clear());
+  vi.restoreAllMocks();
+});
 
-const plan = (id: string, name: string, features: Record<string, boolean>, isPublic = true, sortOrder = 0) => ({
-  id, code: id.toUpperCase(), name, description: null, isPublic, isActive: true, sortOrder, features, prices: [], addons: [], subscribers: 0,
+const plan = (
+  id: string,
+  name: string,
+  features: Record<string, boolean>,
+  isPublic = true,
+  sortOrder = 0,
+) => ({
+  id,
+  code: id.toUpperCase(),
+  name,
+  description: null,
+  isPublic,
+  isActive: true,
+  sortOrder,
+  features,
+  prices: [],
+  addons: [],
+  subscribers: 0,
 });
 
 function wrap(ui: ReactNode) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
   clients.push(client);
-  render(<QueryClientProvider client={client}><MemoryRouter><FeedbackProvider>{ui}</FeedbackProvider></MemoryRouter></QueryClientProvider>);
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <FeedbackProvider>{ui}</FeedbackProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
 }
 
-function Drawer({ initial, onChange }: { initial: Record<string, boolean>; onChange: (next: Record<string, boolean>) => void }) {
+function Drawer({
+  initial,
+  onChange,
+}: {
+  initial: Record<string, boolean>;
+  onChange: (next: Record<string, boolean>) => void;
+}) {
   const [value, setValue] = useState(initial);
-  return <PlanFunctionsField value={value} onChange={(next) => { setValue(next); onChange(next); }} />;
+  return (
+    <PlanFunctionsField
+      value={value}
+      onChange={(next) => {
+        setValue(next);
+        onChange(next);
+      }}
+    />
+  );
 }
 
-const switchOf = (name: string, scope: HTMLElement = document.body) => within(scope).getByRole('switch', { name });
+const switchOf = (name: string, scope: HTMLElement = document.body) =>
+  within(scope).getByRole('switch', { name });
 const isOn = (element: HTMLElement) => element.getAttribute('aria-checked') === 'true';
 
 describe('funções do plano', () => {
@@ -58,7 +104,11 @@ describe('funções do plano', () => {
   });
 
   it('na aba Funções, mostra um cartão por função com os planos e inclui ou tira a função na hora', async () => {
-    const plans = [plan('cortesia', 'Cortesia', {}, false, 0), plan('pro', 'Profissional', { financial: true, workflows: false, billing: true }, true, 2), plan('start', 'Essencial', {}, true, 1)];
+    const plans = [
+      plan('cortesia', 'Cortesia', {}, false, 0),
+      plan('pro', 'Profissional', { financial: true, workflows: false, billing: true }, true, 2),
+      plan('start', 'Essencial', {}, true, 1),
+    ];
     vi.spyOn(api, 'get').mockResolvedValue(plans as never);
     const patch = vi.spyOn(api, 'patch').mockResolvedValue({} as never);
     wrap(<FunctionsTab />);
@@ -67,7 +117,9 @@ describe('funções do plano', () => {
     // Um cartão por função; dentro, à venda primeiro (na ordem do catálogo), internos por último.
     const workflows = within(routine).getByRole('article', { name: 'Workflows' });
     // Só o nome do plano: o botão de cada linha tem o próprio rótulo escondido ("Workflows no plano …").
-    const names = within(workflows).getAllByRole('listitem').map((item) => item.querySelector('span')?.textContent);
+    const names = within(workflows)
+      .getAllByRole('listitem')
+      .map((item) => item.querySelector('span')?.textContent);
     expect(names).toEqual(['Essencial', 'Profissional', 'Cortesia· Interno']);
     expect(isOn(switchOf('Workflows no plano Profissional', routine))).toBe(false);
     expect(isOn(switchOf('Workflows no plano Essencial', routine))).toBe(true);
@@ -77,10 +129,14 @@ describe('funções do plano', () => {
 
     fireEvent.click(switchOf('Workflows no plano Profissional', routine));
     // Grava só o plano tocado, preservando as outras marcações dele.
-    await waitFor(() => expect(patch).toHaveBeenCalledWith('/superadmin/plans/pro', { features: { workflows: true } }));
+    await waitFor(() =>
+      expect(patch).toHaveBeenCalledWith('/superadmin/plans/pro', { features: { workflows: true } }),
+    );
     expect(await screen.findByText('Workflows incluída no plano Profissional.')).toBeTruthy();
 
     fireEvent.click(switchOf('Financeiro completo no plano Essencial', finance));
-    await waitFor(() => expect(patch).toHaveBeenLastCalledWith('/superadmin/plans/start', { features: { financial: false } }));
+    await waitFor(() =>
+      expect(patch).toHaveBeenLastCalledWith('/superadmin/plans/start', { features: { financial: false } }),
+    );
   });
 });

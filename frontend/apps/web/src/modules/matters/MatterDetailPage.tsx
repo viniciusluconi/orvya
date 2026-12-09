@@ -30,6 +30,7 @@ import { ACTIVITY_TYPE_LABEL, INSTANCE_LABEL, INSTANCES } from '@orvya/shared';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { usePerms, useRefreshMe } from '@/lib/auth';
 import { useQuickAdd, type QuickAddContext, type QuickAddKind } from '@/app/quickAdd';
+import { useAmbientQuickAdd } from '@/app/quickAddContext';
 import type { MatterDetail, Overview } from './types';
 
 import { AddActionButton } from '@/components/AddButton';
@@ -70,6 +71,16 @@ export const DELETE_MATTER_MESSAGE =
   'Esta operação irá excluir o processo, prazos e audiências vinculados e as demais informações dele. Os participantes das atividades serão avisados. Contatos e atendimentos serão mantidos; documentos e processos apensados serão desvinculados. Não é possível desfazer.';
 
 /** Detalhe do processo (doc 01 §3.8, screenshots 21–23). */
+/** Publica o contexto deste processo enquanto a página está aberta, para o "Adicionar" do cabeçalho herdar o vínculo. */
+function PublishQuickAddContext({ ctx }: { ctx: QuickAddContext }) {
+  const { publish } = useAmbientQuickAdd();
+  useEffect(() => {
+    publish(ctx);
+    return () => publish(null);
+  }, [publish, ctx.matterId, ctx.matterLabel, ctx.contactId, ctx.contactLabel]);
+  return null;
+}
+
 export default function MatterDetailPage() {
   const { id = '' } = useParams();
   const [sp, setSp] = useSearchParams();
@@ -97,7 +108,6 @@ export default function MatterDetailPage() {
   const editTrigger = useRef<HTMLElement | null>(null);
   const moreActions = useRef<HTMLButtonElement | null>(null);
 
-
   const ov = useQuery({
     queryKey: ['matters', id, 'overview'],
     queryFn: ({ signal }: { signal: AbortSignal }) =>
@@ -106,7 +116,6 @@ export default function MatterDetailPage() {
   });
   const refresh = () => qc.invalidateQueries({ queryKey: ['matters'] });
   useMatterSectionScroll(id, tab, !!ov.data);
-
 
   useEffect(() => {
     setEditSession(null);
@@ -187,7 +196,7 @@ export default function MatterDetailPage() {
     refresh();
   };
   // Itens do menu + já vêm vinculados ao processo e ao cliente principal (doc 07 F-09).
-  const ctx = {
+  const ctx: QuickAddContext = {
     matterId: m.id,
     matterLabel: m.title,
     contactId: mainClient?.contactId,
@@ -235,17 +244,27 @@ export default function MatterDetailPage() {
   const linkCourt = async () => {
     const ok = await confirm({
       title: 'Vincular ao tribunal',
-      message: 'Os andamentos deste processo passam a ser buscados automaticamente. O monitoramento usa uma vaga por CNJ distinto.',
+      message:
+        'Os andamentos deste processo passam a ser buscados automaticamente. O monitoramento usa uma vaga por CNJ distinto.',
       confirmLabel: 'Vincular',
     });
     if (ok) {
       const toastId = toast.loading('Vinculando processo ao tribunal…');
       try {
         const result = await api.post<MatterDetail>(`/matters/${m.id}/monitor`);
-        if (result.monitorStatus === 'SUSPENDED') toast.warning('O monitoramento está suspenso pela cota e será retomado quando houver vaga.', { id: toastId });
+        if (result.monitorStatus === 'SUSPENDED')
+          toast.warning('O monitoramento está suspenso pela cota e será retomado quando houver vaga.', {
+            id: toastId,
+          });
         else if (result.monitorStatus === 'FAILED') {
-          toast.warning('Processo não localizado no tribunal. O vínculo foi registrado com falha de conexão.', { id: toastId });
-        } else toast.success('Monitoramento ativado. A primeira coleta ocorrerá em segundo plano.', { id: toastId });
+          toast.warning(
+            'Processo não localizado no tribunal. O vínculo foi registrado com falha de conexão.',
+            { id: toastId },
+          );
+        } else
+          toast.success('Monitoramento ativado. A primeira coleta ocorrerá em segundo plano.', {
+            id: toastId,
+          });
         refresh();
       } catch (e) {
         toast.error(errorMessage(e), { id: toastId });
@@ -263,7 +282,11 @@ export default function MatterDetailPage() {
         confirmLabel: 'Desvincular do tribunal',
       })
     ) {
-      await act(() => api.del(`/matters/${m.id}/monitor`), 'Acompanhamento automático interrompido.', 'Desvinculando processo do tribunal…');
+      await act(
+        () => api.del(`/matters/${m.id}/monitor`),
+        'Acompanhamento automático interrompido.',
+        'Desvinculando processo do tribunal…',
+      );
       await refreshMe();
     }
   };
@@ -288,7 +311,6 @@ export default function MatterDetailPage() {
 
   // Mais ações agrupadas por assunto: organização, o próprio processo, tribunal e apensos.
   const menu: MenuItem[] = tidyMenu([
-
     {
       label: m.isImportant ? 'Desmarcar como importante' : 'Marcar como importante',
       onClick: () => act(() => api.patch(`/matters/${m.id}/important`, { important: !m.isImportant })),
@@ -309,12 +331,17 @@ export default function MatterDetailPage() {
     {
       label: m.isMonitored ? 'Tentar vincular novamente' : 'Vincular ao tribunal',
       onClick: linkCourt,
-      hidden: isCase || !m.permissions.canEdit || perms.readOnly || (m.isMonitored && m.monitorStatus !== 'FAILED'),
+      hidden:
+        isCase || !m.permissions.canEdit || perms.readOnly || (m.isMonitored && m.monitorStatus !== 'FAILED'),
     },
     {
       label: 'Desvincular do tribunal',
       onClick: unlinkCourt,
-      hidden: isCase || !m.permissions.canEdit || perms.readOnly || (!m.isMonitored && !m.instances.some(instance => instance.isMonitored)),
+      hidden:
+        isCase ||
+        !m.permissions.canEdit ||
+        perms.readOnly ||
+        (!m.isMonitored && !m.instances.some((instance) => instance.isMonitored)),
     },
     {
       label: 'Alterar instância atual',
@@ -343,7 +370,8 @@ export default function MatterDetailPage() {
     },
     {
       label: 'Desapensar este processo',
-      onClick: () => act(() => api.del(`/matters/${m.id}/attach`), 'Processo desapensado.', 'Desapensando processo…'),
+      onClick: () =>
+        act(() => api.del(`/matters/${m.id}/attach`), 'Processo desapensado.', 'Desapensando processo…'),
       hidden: !m.permissions.canEdit || perms.readOnly || !m.parentMatter,
     },
     { separator: true, hidden: !m.permissions.canDelete || perms.readOnly },
@@ -351,7 +379,9 @@ export default function MatterDetailPage() {
   ]);
 
   // Prazos e audiências primeiro: são o que mais se lança a partir de um processo.
-  const agenda = (['DEADLINE', 'HEARING', 'TASK', 'EVENT'] as const).filter((t) => perms.canCreateActivity(t));
+  const agenda = (['DEADLINE', 'HEARING', 'TASK', 'EVENT'] as const).filter((t) =>
+    perms.canCreateActivity(t),
+  );
   const canChange = m.permissions.canEdit && !perms.readOnly;
   const plus: MenuItem[] = tidyMenu([
     ...agenda.map((t) => ({ label: ACTIVITY_TYPE_LABEL[t], onClick: () => add(t) })),
@@ -365,13 +395,14 @@ export default function MatterDetailPage() {
   ]);
   const counts: Record<string, number> = {
     events: data.movements.total,
-    activities: data.nextActivities.open,
+    activities: data.nextActivities.open + data.nextActivities.done + data.nextActivities.canceled,
     documents: data.documents.total,
   };
   const count = (key: string) => (counts[key] ? counts[key].toLocaleString('pt-BR') : null);
 
   return (
     <>
+      <PublishQuickAddContext ctx={ctx} />
       {/* O cabeçalho único das páginas; a referência mede quando ele sai da tela (ações na barra das seções). */}
       <div>
         <PageHeader
@@ -387,58 +418,60 @@ export default function MatterDetailPage() {
           }
           subtitle={
             <>
-            {/* Identificação na ordem da capa dos tribunais: número, tribunal, classe (ação) e ficha. */}
-            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              {m.cnjFormatted && (
-                // No toque, os ícones (cópia com 12 px, link com 16 px) ganham área de clique invisível e se afastam para não se sobrepor.
-                <span className="inline-flex items-center gap-1 pointer-coarse:gap-3">
-                  <span className="tabular-nums">{m.cnjFormatted}</span>
-                  <CopyButton
-                    iconOnly
-                    icon="clone"
-                    text={m.cnjFormatted}
-                    label="Copiar número CNJ"
-                    message="Número CNJ copiado."
-                  />
-                  {m.tribunalUrl && (
-                    <a
-                      href={m.tribunalUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label="Abrir no tribunal (nova aba)"
-                      title="Abrir no tribunal"
-                      className="relative inline-flex size-4 items-center justify-center text-muted-foreground hover:text-foreground pointer-coarse:before:absolute pointer-coarse:before:-inset-1.5"
-                    >
-                      <Icon name="external-link" size="xs" />
-                    </a>
-                  )}
-                </span>
-              )}
-              {m.court && <span>{m.court.code}</span>}
-              {!isCase && <MonitorIcon monitored={m.isMonitored} status={m.monitorStatus} />}
-              {m.actionType && <span>{m.actionType}</span>}
-              <span>Ficha {m.recordNumber}</span>
-            </span>
+              {/* Identificação na ordem da capa dos tribunais: número, tribunal, classe (ação) e ficha. */}
+              <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                {m.cnjFormatted && (
+                  // No toque, os ícones (cópia com 12 px, link com 16 px) ganham área de clique invisível e se afastam para não se sobrepor.
+                  <span className="inline-flex items-center gap-1 pointer-coarse:gap-3">
+                    <span className="tabular-nums">{m.cnjFormatted}</span>
+                    <CopyButton
+                      iconOnly
+                      icon="clone"
+                      text={m.cnjFormatted}
+                      label="Copiar número CNJ"
+                      message="Número CNJ copiado."
+                    />
+                    {m.tribunalUrl && (
+                      <a
+                        href={m.tribunalUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="Abrir no tribunal (nova aba)"
+                        title="Abrir no tribunal"
+                        className="relative inline-flex size-4 items-center justify-center text-muted-foreground hover:text-foreground pointer-coarse:before:absolute pointer-coarse:before:-inset-1.5"
+                      >
+                        <Icon name="external-link" size="xs" />
+                      </a>
+                    )}
+                  </span>
+                )}
+                {m.court && <span>{m.court.code}</span>}
+                {!isCase && <MonitorIcon monitored={m.isMonitored} status={m.monitorStatus} />}
+                {m.actionType && <span>{m.actionType}</span>}
+                <span>Ficha {m.recordNumber}</span>
+              </span>
             </>
           }
           actions={
-          <>
-            {!perms.readOnly && (
-              <Button variant="outline" icon={<Icon name="file-edit" />} onClick={() => add('DOCUMENT_STANDARD')}>
-                Gerar documento
-              </Button>
-            )}
-            {!perms.readOnly && (
-              <Dropdown
-                align="end"
-                trigger={(p) => (
-                  <AddActionButton text="Adicionar" label="Adicionar ao processo" {...p} />
-                )}
-                items={plus}
-              />
-            )}
-            <RowMenu label="Mais ações" items={menu} triggerRef={moreActions} />
-          </>
+            <>
+              {!perms.readOnly && (
+                <Button
+                  variant="outline"
+                  icon={<Icon name="file-edit" />}
+                  onClick={() => add('DOCUMENT_STANDARD')}
+                >
+                  Gerar documento
+                </Button>
+              )}
+              {!perms.readOnly && (
+                <Dropdown
+                  align="end"
+                  trigger={(p) => <AddActionButton text="Adicionar" label="Adicionar ao processo" {...p} />}
+                  items={plus}
+                />
+              )}
+              <RowMenu label="Mais ações" items={menu} triggerRef={moreActions} />
+            </>
           }
         />
       </div>
@@ -464,7 +497,11 @@ export default function MatterDetailPage() {
               renderLink={(item, props, content) => {
                 const next = new URLSearchParams(sp);
                 next.set('tab', item.key);
-                return <Link to={`?${next}`} {...props}>{content}</Link>;
+                return (
+                  <Link to={`?${next}`} {...props}>
+                    {content}
+                  </Link>
+                );
               }}
             />
           </div>
@@ -486,7 +523,7 @@ export default function MatterDetailPage() {
               onChanged={refresh}
             />
           )}
-          {tab === 'activities' && <MatterActivitiesTab matterId={m.id} onAdd={add} />}
+          {tab === 'activities' && <MatterActivitiesTab matterId={m.id} />}
           {tab === 'documents' && <MatterDocumentsTab matterId={m.id} onAdd={add} canAdd={!perms.readOnly} />}
           {tab === 'financial' && <MatterFinancialTab data={data} onEdit={beginEdit} onAdd={add} />}
           {tab === 'data' && (
@@ -505,18 +542,25 @@ export default function MatterDetailPage() {
         onClose={() => setAttachMode(null)}
         title={attachMode === 'child' ? 'Apensar outro processo a este' : 'Apensar este processo a outro'}
         smallTitle
-        footer={<ModalActions onCancel={() => setAttachMode(null)} confirmLabel="Apensar" onConfirm={async () => {
-                if (!attachTarget) return;
-                const ok = await act(
-                  () =>
-                    attachMode === 'child'
-                      ? api.post(`/matters/${m.id}/attach`, { childId: attachTarget.id })
-                      : api.post(`/matters/${m.id}/attach-to`, { parentId: attachTarget.id }),
-                  'Apenso registrado.',
-                  'Registrando apenso…',
-                );
-                if (ok) setAttachMode(null);
-              }} disabled={!attachTarget} />}
+        footer={
+          <ModalActions
+            onCancel={() => setAttachMode(null)}
+            confirmLabel="Apensar"
+            onConfirm={async () => {
+              if (!attachTarget) return;
+              const ok = await act(
+                () =>
+                  attachMode === 'child'
+                    ? api.post(`/matters/${m.id}/attach`, { childId: attachTarget.id })
+                    : api.post(`/matters/${m.id}/attach-to`, { parentId: attachTarget.id }),
+                'Apenso registrado.',
+                'Registrando apenso…',
+              );
+              if (ok) setAttachMode(null);
+            }}
+            disabled={!attachTarget}
+          />
+        }
       >
         <Field label={attachMode === 'child' ? 'Processo a ser apensado' : 'Processo principal'} required>
           <Autocomplete
@@ -537,17 +581,24 @@ export default function MatterDetailPage() {
         open={instOpen}
         onClose={() => setInstOpen(false)}
         title="Alterar instância atual"
-        smallTitle size="medium"
-        footer={<ModalActions onCancel={() => setInstOpen(false)} confirmLabel="Salvar" onConfirm={async () => {
-                if (
-                  await act(
-                    () => api.patch(`/matters/${m.id}/current-instance`, { instance: newInst }),
-                    'Instância atual alterada.',
-                    'Alterando instância atual…',
-                  )
+        smallTitle
+        size="medium"
+        footer={
+          <ModalActions
+            onCancel={() => setInstOpen(false)}
+            confirmLabel="Salvar"
+            onConfirm={async () => {
+              if (
+                await act(
+                  () => api.patch(`/matters/${m.id}/current-instance`, { instance: newInst }),
+                  'Instância atual alterada.',
+                  'Alterando instância atual…',
                 )
-                  setInstOpen(false);
-              }} />}
+              )
+                setInstOpen(false);
+            }}
+          />
+        }
       >
         <Field label="Instância" required htmlFor="cur-inst">
           <Select

@@ -5,7 +5,23 @@ import { searchApiTrtUpdateSchema } from '@orvya/shared';
 import { Card, EmptyState, Switch, Table, useToast, type Column, COLUMN_WIDTH } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { useQueryFilters, useSaPerms } from '../ui';
-import { API_BASE, BASE, CourtSwitch, CourtTestButton, KEY, PeriodSelect, QueryState, SettingsForm, StateDot, courtState, useData, when, type FormField, type Period, type Test } from './common';
+import {
+  API_BASE,
+  BASE,
+  CourtSwitch,
+  CourtTestButton,
+  KEY,
+  PeriodSelect,
+  QueryState,
+  SettingsForm,
+  StateDot,
+  courtState,
+  useData,
+  when,
+  type FormField,
+  type Period,
+  type Test,
+} from './common';
 
 type Row = {
   court: string;
@@ -29,7 +45,13 @@ type Overview = {
   settings: Record<string, unknown> & { enabled: boolean; useAccount: boolean; captchaAuto: boolean };
   captchaApproved: boolean;
   captchaReady: boolean;
-  account: { configured: boolean; enabled: boolean; loggedIn: boolean; refused: string | null; ssoSince: string | null };
+  account: {
+    configured: boolean;
+    enabled: boolean;
+    loggedIn: boolean;
+    refused: string | null;
+    ssoSince: string | null;
+  };
   summary: { working: number; problem: number; disabled: number; unverified: number };
   courts: Row[];
 };
@@ -80,17 +102,34 @@ export default function TrtPage() {
       label: 'Entrar no PJe-JT com a conta do JUS.BR (PDPJ: certificado + TOTP, sem CAPTCHA)',
       type: 'checkbox',
     },
-    { name: 'captchaAuto', label: 'Se o login falhar, tentar a consulta pública com CAPTCHA (2Captcha)', type: 'checkbox' },
+    {
+      name: 'captchaAuto',
+      label: 'Se o login falhar, tentar a consulta pública com CAPTCHA (2Captcha)',
+      type: 'checkbox',
+    },
     ...(!d?.captchaApproved
-      ? [{
-          name: 'captchaTermsAccepted',
-          label: 'Aprovo os termos do portal e as condições da Res. CNJ 185/2013 para resolver CAPTCHA automaticamente no PJe-JT.',
-          type: 'checkbox' as const,
-          show: (v: Record<string, unknown>) => v.captchaAuto === true,
-        }]
+      ? [
+          {
+            name: 'captchaTermsAccepted',
+            label:
+              'Aprovo os termos do portal e as condições da Res. CNJ 185/2013 para resolver CAPTCHA automaticamente no PJe-JT.',
+            type: 'checkbox' as const,
+            show: (v: Record<string, unknown>) => v.captchaAuto === true,
+          },
+        ]
       : []),
-    { name: 'captchaTokenReuse', label: 'Reaproveitar o token de CAPTCHA aceito', type: 'checkbox', show: (v) => v.captchaAuto === true },
-    { name: 'captchaTokenMaxUses', label: 'Máximo de usos do token', type: 'number', show: (v) => v.captchaAuto === true && v.captchaTokenReuse === true },
+    {
+      name: 'captchaTokenReuse',
+      label: 'Reaproveitar o token de CAPTCHA aceito',
+      type: 'checkbox',
+      show: (v) => v.captchaAuto === true,
+    },
+    {
+      name: 'captchaTokenMaxUses',
+      label: 'Máximo de usos do token',
+      type: 'number',
+      show: (v) => v.captchaAuto === true && v.captchaTokenReuse === true,
+    },
     { name: 'appellate', label: 'Consultar também o 2º grau', type: 'checkbox' },
     { name: 'dailyLimit', label: 'Limite diário por TRT', type: 'number', hint: '0 = sem teto adicional.' },
     { name: 'intervalSeconds', label: 'Intervalo mínimo por TRT (segundos)', type: 'number' },
@@ -102,36 +141,92 @@ export default function TrtPage() {
       header: 'TRT',
       render: (r) => (
         <Link to={`${BASE}/tribunais/${r.slug}`} className="text-foreground no-underline hover:underline">
-          <span className="font-medium">{r.acronym}</span> <span className="text-muted-foreground">{region(r.name)}</span>
+          <span className="font-medium">{r.acronym}</span>{' '}
+          <span className="text-muted-foreground">{region(r.name)}</span>
         </Link>
       ),
     },
     // Sem permissão de escrita, a fonte em texto (quem escreve vê o interruptor "Só JUS.BR").
     ...(!perms.canWrite
-      ? [{
-          key: 'source',
-          header: 'Fonte',
-          hideBelow: 'md' as const,
-          render: (r: Row) => <span className="whitespace-nowrap text-muted-foreground">{r.jusbrOnly ? 'Só JUS.BR' : 'PJe do TRT'}</span>,
-        }]
+      ? [
+          {
+            key: 'source',
+            header: 'Fonte',
+            hideBelow: 'md' as const,
+            render: (r: Row) => (
+              <span className="whitespace-nowrap text-muted-foreground">
+                {r.jusbrOnly ? 'Só JUS.BR' : 'PJe do TRT'}
+              </span>
+            ),
+          },
+        ]
       : []),
-    { key: 'status', header: 'Situação', width: COLUMN_WIDTH.status, render: (r) => <StateDot state={courtState(r.status)} title={r.message} /> },
-    { key: 'success', header: 'Sucesso', width: COLUMN_WIDTH.number, align: 'right', render: (r) => number(r.success) },
-    { key: 'errors', header: 'Erros', width: COLUMN_WIDTH.number, align: 'right', render: (r) => <span className={r.errors ? 'text-destructive' : undefined}>{number(r.errors)}</span> },
+    {
+      key: 'status',
+      header: 'Situação',
+      width: COLUMN_WIDTH.status,
+      render: (r) => <StateDot state={courtState(r.status)} title={r.message} />,
+    },
+    {
+      key: 'success',
+      header: 'Sucesso',
+      width: COLUMN_WIDTH.number,
+      align: 'right',
+      render: (r) => number(r.success),
+    },
+    {
+      key: 'errors',
+      header: 'Erros',
+      width: COLUMN_WIDTH.number,
+      align: 'right',
+      render: (r) => <span className={r.errors ? 'text-destructive' : undefined}>{number(r.errors)}</span>,
+    },
     {
       key: 'test',
       header: 'Último teste',
       hideBelow: 'lg',
-      render: (r) => (r.lastTest
-        ? <span className={r.lastTest.ok ? 'text-muted-foreground' : 'text-destructive'} title={r.lastTest.message}>{when(r.lastTest.at)}</span>
-        : <span className="text-muted-foreground">Nunca testado</span>),
+      render: (r) =>
+        r.lastTest ? (
+          <span
+            className={r.lastTest.ok ? 'text-muted-foreground' : 'text-destructive'}
+            title={r.lastTest.message}
+          >
+            {when(r.lastTest.at)}
+          </span>
+        ) : (
+          <span className="text-muted-foreground">Nunca testado</span>
+        ),
     },
-    { key: 'last', header: 'Última consulta', width: COLUMN_WIDTH.dateTime, hideBelow: 'xl', render: (r) => <span className="whitespace-nowrap">{when(r.lastQueryAt)}</span> },
+    {
+      key: 'last',
+      header: 'Última consulta',
+      width: COLUMN_WIDTH.dateTime,
+      hideBelow: 'xl',
+      render: (r) => <span className="whitespace-nowrap">{when(r.lastQueryAt)}</span>,
+    },
     ...(perms.canWrite
       ? [
-          { key: 'run', header: <span className="sr-only">Testar</span>, label: 'Testar', width: 96, render: (r: Row) => <CourtTestButton slug={r.slug} acronym={r.acronym} /> },
+          {
+            key: 'run',
+            header: <span className="sr-only">Testar</span>,
+            label: 'Testar',
+            width: 96,
+            render: (r: Row) => <CourtTestButton slug={r.slug} acronym={r.acronym} />,
+          },
           { key: 'jusbrOnly', header: 'Só JUS.BR', width: 96, render: (r: Row) => <RowSource row={r} /> },
-          { key: 'enabled', header: 'Ligado', width: 80, render: (r: Row) => <CourtSwitch slug={r.slug} acronym={r.acronym} enabled={r.enabled} disabled={!d?.settings.enabled} /> },
+          {
+            key: 'enabled',
+            header: 'Ligado',
+            width: 80,
+            render: (r: Row) => (
+              <CourtSwitch
+                slug={r.slug}
+                acronym={r.acronym}
+                enabled={r.enabled}
+                disabled={!d?.settings.enabled}
+              />
+            ),
+          },
         ]
       : []),
   ];
@@ -153,13 +248,34 @@ export default function TrtPage() {
             meta="Login único pelo PDPJ para os 24 regionais"
             action={<PeriodSelect value={period} onChange={(value) => f.set({ period: value })} />}
             rows={[
-              ['Ordem da consulta', d.settings.useAccount
-                ? `Logada (sem CAPTCHA) → ${d.settings.captchaAuto ? 'pública com CAPTCHA → ' : ''}JUS.BR/DJEN`
-                : `${d.settings.captchaAuto ? 'Pública com CAPTCHA' : 'Pública (sem CAPTCHA, só dados básicos)'} → JUS.BR/DJEN`],
-              ['Acesso', <span key="a" className={account?.refused || !account?.configured ? 'text-destructive' : undefined}>{login}</span>],
-              ['Situação dos regionais', `${number(d.summary.working)} funcionando · ${number(d.summary.problem)} com problema · ${number(d.summary.disabled)} desativados · ${number(d.summary.unverified)} não verificados`],
+              [
+                'Ordem da consulta',
+                d.settings.useAccount
+                  ? `Logada (sem CAPTCHA) → ${d.settings.captchaAuto ? 'pública com CAPTCHA → ' : ''}JUS.BR/DJEN`
+                  : `${d.settings.captchaAuto ? 'Pública com CAPTCHA' : 'Pública (sem CAPTCHA, só dados básicos)'} → JUS.BR/DJEN`,
+              ],
+              [
+                'Acesso',
+                <span
+                  key="a"
+                  className={account?.refused || !account?.configured ? 'text-destructive' : undefined}
+                >
+                  {login}
+                </span>,
+              ],
+              [
+                'Situação dos regionais',
+                `${number(d.summary.working)} funcionando · ${number(d.summary.problem)} com problema · ${number(d.summary.disabled)} desativados · ${number(d.summary.unverified)} não verificados`,
+              ],
               ...(d.settings.captchaAuto && !d.captchaReady
-                ? [['CAPTCHA', <span key="c" className="text-destructive">2Captcha desligado ou sem chave</span>] as [ReactNode, ReactNode]]
+                ? [
+                    [
+                      'CAPTCHA',
+                      <span key="c" className="text-destructive">
+                        2Captcha desligado ou sem chave
+                      </span>,
+                    ] as [ReactNode, ReactNode],
+                  ]
                 : []),
             ]}
           />

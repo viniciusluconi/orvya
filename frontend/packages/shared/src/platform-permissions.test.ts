@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { hasPlatformArea, hasPlatformPermission, PLATFORM_AREAS, platformAreasAnyForPage, platformAreasForPage, platformHome } from './permissions';
+import {
+  hasPlatformArea,
+  hasPlatformPermission,
+  PLATFORM_AREAS,
+  platformAreasAnyForPage,
+  platformAreasForPage,
+  platformHome,
+} from './permissions';
 
 describe('permissões por área do Super Admin', () => {
   it('administrador padrão sempre tem todas as áreas sem conceder capacidades de escrita ao suporte', () => {
@@ -10,13 +17,23 @@ describe('permissões por área do Super Admin', () => {
   });
 
   it('restringe gestão de administradores a acesso total e operações à área correspondente', () => {
-    expect(hasPlatformPermission('SUPER_ADMIN', 'platform.superadmins.manage', { platformAreas: ['CLIENTS'] })).toBe(false);
-    expect(hasPlatformPermission('SUPER_ADMIN', 'platform.superadmins.manage', { platformAreas: [...PLATFORM_AREAS] })).toBe(true);
-    expect(hasPlatformPermission('SUPER_ADMIN', 'platform.ops.write', { platformAreas: ['CLIENTS'] })).toBe(false);
-    expect(hasPlatformPermission('SUPER_ADMIN', 'platform.impersonate', { platformAreas: ['OPERATIONS'] })).toBe(false);
+    expect(
+      hasPlatformPermission('SUPER_ADMIN', 'platform.superadmins.manage', { platformAreas: ['CLIENTS'] }),
+    ).toBe(false);
+    expect(
+      hasPlatformPermission('SUPER_ADMIN', 'platform.superadmins.manage', {
+        platformAreas: [...PLATFORM_AREAS],
+      }),
+    ).toBe(true);
+    expect(hasPlatformPermission('SUPER_ADMIN', 'platform.ops.write', { platformAreas: ['CLIENTS'] })).toBe(
+      false,
+    );
+    expect(
+      hasPlatformPermission('SUPER_ADMIN', 'platform.impersonate', { platformAreas: ['OPERATIONS'] }),
+    ).toBe(false);
   });
 
-  it('aquisição e Amicus: áreas da página e das subpáginas', () => {
+  it('aquisição e Captain: áreas da página e das subpáginas', () => {
     expect(platformAreasAnyForPage('/superadmin/acquisition')).toEqual(['CLIENTS', 'PLATFORM']);
     expect(platformAreasForPage('/superadmin/acquisition/conversions')).toEqual(['PLATFORM']);
     expect(platformAreasForPage('/superadmin/captain')).toEqual(['CLIENTS']);

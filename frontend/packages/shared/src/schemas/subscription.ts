@@ -17,17 +17,23 @@ export const BILLING_TYPE_LABEL: Record<BillingType, string> = {
   BOLETO: 'Boleto',
   CREDIT_CARD: 'Cartão de crédito',
 };
-export const isBillingType = (v: unknown): v is BillingType => (BILLING_TYPES as readonly unknown[]).includes(v);
+export const isBillingType = (v: unknown): v is BillingType =>
+  (BILLING_TYPES as readonly unknown[]).includes(v);
 /** Preferência gravada da assinatura; valores legados (`UNDEFINED`) caem no padrão. */
-export const planBillingType = (v: string | null | undefined): BillingType => (isBillingType(v) ? v : DEFAULT_BILLING_TYPE);
+export const planBillingType = (v: string | null | undefined): BillingType =>
+  isBillingType(v) ? v : DEFAULT_BILLING_TYPE;
 /**
  * Rótulo da forma de uma fatura do plano. `UNDEFINED` é a forma remota da fatura paga na página segura do provedor
  * (cartão) ou de faturas legadas; exibe a preferência da assinatura quando conhecida.
  */
-export const invoiceBillingTypeLabel = (invoiceType: string | null | undefined, preferred?: string | null) => {
+export const invoiceBillingTypeLabel = (
+  invoiceType: string | null | undefined,
+  preferred?: string | null,
+) => {
   if (!invoiceType) return '—';
   if (isBillingType(invoiceType)) return BILLING_TYPE_LABEL[invoiceType];
-  if (invoiceType === 'UNDEFINED') return isBillingType(preferred) ? BILLING_TYPE_LABEL[preferred] : 'Página de pagamento';
+  if (invoiceType === 'UNDEFINED')
+    return isBillingType(preferred) ? BILLING_TYPE_LABEL[preferred] : 'Página de pagamento';
   return invoiceType;
 };
 
@@ -57,14 +63,25 @@ export const INVOICE_STATUS_LABEL: Record<string, string> = {
 };
 export const INVOICE_PAID = ['CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH'] as const;
 export const INVOICE_OPEN = ['PENDING', 'AWAITING_RISK_ANALYSIS', 'OVERDUE'] as const;
-export const INVOICE_KIND_LABEL: Record<string, string> = { SUBSCRIPTION: 'Assinatura', PRORATION: 'Pro-rata', MANUAL: 'Avulsa' };
+export const INVOICE_KIND_LABEL: Record<string, string> = {
+  SUBSCRIPTION: 'Assinatura',
+  PRORATION: 'Pro-rata',
+  MANUAL: 'Avulsa',
+};
 
 export const ADDON_TYPES = ['EXTRA_USER'] as const;
 export const ADDON_LABEL: Record<string, string> = {
   EXTRA_USER: 'Usuário adicional',
 };
 
-const optText = (max: number) => z.string().trim().max(max).optional().nullable().transform((v) => (v ? v : null));
+const optText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .optional()
+    .nullable()
+    .transform((v) => (v ? v : null));
 
 export const billingCustomerSchema = z.object({
   name: z.string().trim().min(2, 'Informe o nome ou razão social.').max(120),
@@ -87,9 +104,15 @@ export const checkoutSchema = z.object({
   quoteToken: z.string().length(64).optional(),
   planCode: z.string().min(1, 'Selecione um plano.'),
   cycle: z.enum(['MONTHLY', 'YEARLY']).default('MONTHLY'),
-  billingType: z.enum(BILLING_TYPES, { error: 'Selecione PIX, boleto ou cartão de crédito.' }).default(DEFAULT_BILLING_TYPE),
+  billingType: z
+    .enum(BILLING_TYPES, { error: 'Selecione PIX, boleto ou cartão de crédito.' })
+    .default(DEFAULT_BILLING_TYPE),
   customer: billingCustomerSchema,
-  couponCode: couponCode.optional().nullable().or(z.literal('').transform(() => null)).transform((v) => v ?? null),
+  couponCode: couponCode
+    .optional()
+    .nullable()
+    .or(z.literal('').transform(() => null))
+    .transform((v) => v ?? null),
 });
 
 export interface CheckoutPreview {
@@ -108,13 +131,20 @@ export interface CheckoutPreview {
 
 export const CHARGE_PROVIDER_LABEL: Record<string, string> = { ASAAS: 'Asaas', EFI: 'Efí Bank' };
 /** Contas credenciadas antes da coluna `chargeProvider` são do Asaas. */
-export const chargeProviderLabel = (provider: string | null | undefined) => CHARGE_PROVIDER_LABEL[provider ?? 'ASAAS'] ?? provider ?? 'Asaas';
+export const chargeProviderLabel = (provider: string | null | undefined) =>
+  CHARGE_PROVIDER_LABEL[provider ?? 'ASAAS'] ?? provider ?? 'Asaas';
 
-export const ASAAS_ENVIRONMENT_LABEL: Record<string, string> = { SANDBOX: 'Sandbox', PRODUCTION: 'Produção', SIMULATED: 'Simulado (demonstração)' };
-
+export const ASAAS_ENVIRONMENT_LABEL: Record<string, string> = {
+  SANDBOX: 'Sandbox',
+  PRODUCTION: 'Produção',
+  SIMULATED: 'Simulado (demonstração)',
+};
 
 /** Ambiente do provedor para exibição (na Efí, o sandbox se chama homologação). */
-export const chargeEnvironmentLabel = (provider: string | null | undefined, env: string | null | undefined) =>
+export const chargeEnvironmentLabel = (
+  provider: string | null | undefined,
+  env: string | null | undefined,
+) =>
   !env ? '' : provider === 'EFI' && env === 'SANDBOX' ? 'Homologação' : (ASAAS_ENVIRONMENT_LABEL[env] ?? env);
 
 /** Preferências de emissão da conta (multa, juros, desconto, instruções), comuns aos provedores. */
@@ -122,14 +152,24 @@ export const chargeAccountSettingsSchema = z.object({
   finePct: z.coerce.number().min(0, 'Mínimo 0').max(10, 'Máximo 10').default(2),
   interestPct: z.coerce.number().min(0, 'Mínimo 0').max(10, 'Máximo 10').default(1),
   discount: z
-    .object({ value: z.coerce.number().min(0), type: z.enum(['FIXED', 'PERCENTAGE']).default('PERCENTAGE'), dueDateLimitDays: z.coerce.number().int().min(0).max(60).default(0) })
+    .object({
+      value: z.coerce.number().min(0),
+      type: z.enum(['FIXED', 'PERCENTAGE']).default('PERCENTAGE'),
+      dueDateLimitDays: z.coerce.number().int().min(0).max(60).default(0),
+    })
     .nullable()
     .optional(),
   instructions: optText(500),
   notifyPayer: z.boolean().default(false),
   registerFees: z.boolean().default(true),
   /** Efí: dias após o vencimento em que o boleto ainda pode ser pago (vazio = padrão da Efí). */
-  daysToWriteOff: z.coerce.number().int('Informe um número inteiro.').min(0, 'Mínimo 0').max(120, 'Máximo 120').nullable().optional(),
+  daysToWriteOff: z.coerce
+    .number()
+    .int('Informe um número inteiro.')
+    .min(0, 'Mínimo 0')
+    .max(120, 'Máximo 120')
+    .nullable()
+    .optional(),
 });
 export type ChargeAccountSettings = z.infer<typeof chargeAccountSettingsSchema>;
 
@@ -149,7 +189,12 @@ export const CHARGE_BILLING_TYPE_LABEL: Record<string, string> = {
 /** Situações agrupadas como no painel do Asaas; demais (estornos, chargeback…) ficam fora dos quatro blocos. */
 export const CHARGE_GROUPS = ['RECEIVED', 'CONFIRMED', 'PENDING', 'OVERDUE'] as const;
 export type ChargeGroup = (typeof CHARGE_GROUPS)[number];
-export const CHARGE_GROUP_LABEL: Record<ChargeGroup, string> = { RECEIVED: 'Recebidas', CONFIRMED: 'Confirmadas', PENDING: 'Aguardando pagamento', OVERDUE: 'Vencidas' };
+export const CHARGE_GROUP_LABEL: Record<ChargeGroup, string> = {
+  RECEIVED: 'Recebidas',
+  CONFIRMED: 'Confirmadas',
+  PENDING: 'Aguardando pagamento',
+  OVERDUE: 'Vencidas',
+};
 export const CHARGE_STATUS_LABEL: Record<string, string> = {
   PENDING: 'Aguardando pagamento',
   AWAITING_RISK_ANALYSIS: 'Pagamento em análise',
@@ -176,7 +221,10 @@ export const CHARGE_INVOICE_STATUS_LABEL: Record<string, string> = {
 };
 
 const chargePct = z.coerce.number({ error: 'Valor inválido' }).min(0, 'Mínimo 0').max(100, 'Máximo 100');
-const chargeAdjust = z.object({ type: z.enum(['PERCENTAGE', 'FIXED']).default('PERCENTAGE'), value: z.coerce.number({ error: 'Valor inválido' }).min(0, 'Mínimo 0') });
+const chargeAdjust = z.object({
+  type: z.enum(['PERCENTAGE', 'FIXED']).default('PERCENTAGE'),
+  value: z.coerce.number({ error: 'Valor inválido' }).min(0, 'Mínimo 0'),
+});
 
 const chargeFields = {
   accountId: z.string({ error: 'Selecione a conta.' }).min(1, 'Selecione a conta.'),
@@ -185,17 +233,40 @@ const chargeFields = {
   dueDate: isoDate,
   interestPct: chargePct.default(0),
   fine: chargeAdjust.default({ type: 'PERCENTAGE', value: 0 }),
-  discount: chargeAdjust.extend({ dueDateLimitDays: z.coerce.number().int().min(0).max(60).default(0) }).default({ type: 'PERCENTAGE', value: 0, dueDateLimitDays: 0 }),
+  discount: chargeAdjust
+    .extend({ dueDateLimitDays: z.coerce.number().int().min(0).max(60).default(0) })
+    .default({ type: 'PERCENTAGE', value: 0, dueDateLimitDays: 0 }),
   description: optText(500),
   postalService: z.boolean().default(false),
 };
-type ChargeAdjustable = { value: string; fine: { type: string; value: number }; discount: { type: string; value: number }; installmentCount?: number };
+type ChargeAdjustable = {
+  value: string;
+  fine: { type: string; value: number };
+  discount: { type: string; value: number };
+  installmentCount?: number;
+};
 const checkAdjustments = (v: ChargeAdjustable, ctx: z.RefinementCtx) => {
   const parcel = Number(v.value) / (v.installmentCount ?? 1);
-  if (v.fine.type === 'PERCENTAGE' && v.fine.value > 100) ctx.addIssue({ code: 'custom', path: ['fine', 'value'], message: 'Máximo 100%' });
-  if (v.fine.type === 'FIXED' && v.fine.value >= parcel) ctx.addIssue({ code: 'custom', path: ['fine', 'value'], message: 'A multa deve ser menor que o valor da parcela.' });
-  if (v.discount.type === 'PERCENTAGE' && v.discount.value >= 100) ctx.addIssue({ code: 'custom', path: ['discount', 'value'], message: 'O desconto deve ser menor que 100%.' });
-  if (v.discount.type === 'FIXED' && v.discount.value >= parcel) ctx.addIssue({ code: 'custom', path: ['discount', 'value'], message: 'O desconto deve ser menor que o valor da parcela.' });
+  if (v.fine.type === 'PERCENTAGE' && v.fine.value > 100)
+    ctx.addIssue({ code: 'custom', path: ['fine', 'value'], message: 'Máximo 100%' });
+  if (v.fine.type === 'FIXED' && v.fine.value >= parcel)
+    ctx.addIssue({
+      code: 'custom',
+      path: ['fine', 'value'],
+      message: 'A multa deve ser menor que o valor da parcela.',
+    });
+  if (v.discount.type === 'PERCENTAGE' && v.discount.value >= 100)
+    ctx.addIssue({
+      code: 'custom',
+      path: ['discount', 'value'],
+      message: 'O desconto deve ser menor que 100%.',
+    });
+  if (v.discount.type === 'FIXED' && v.discount.value >= parcel)
+    ctx.addIssue({
+      code: 'custom',
+      path: ['discount', 'value'],
+      message: 'O desconto deve ser menor que o valor da parcela.',
+    });
 };
 
 export const tenantChargeSchema = z
@@ -206,15 +277,22 @@ export const tenantChargeSchema = z
   })
   .superRefine((v, ctx) => {
     checkAdjustments(v, ctx);
-    if (v.installmentCount > 1 && Number(v.value) / v.installmentCount < 5) ctx.addIssue({ code: 'custom', path: ['installmentCount'], message: 'Cada parcela deve ser de no mínimo R$ 5,00.' });
+    if (v.installmentCount > 1 && Number(v.value) / v.installmentCount < 5)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['installmentCount'],
+        message: 'Cada parcela deve ser de no mínimo R$ 5,00.',
+      });
   });
 
 export const tenantChargeUpdateSchema = z.object(chargeFields).superRefine(checkAdjustments);
 
 export const CHARGE_SOURCES = ['ORVYA', 'PROVIDER'] as const;
 export type ChargeSource = (typeof CHARGE_SOURCES)[number];
-export const CHARGE_SOURCE_LABEL: Record<ChargeSource, string> = { ORVYA: 'Emitida pelo Orvya', PROVIDER: 'Emitida fora do Orvya' };
-
+export const CHARGE_SOURCE_LABEL: Record<ChargeSource, string> = {
+  ORVYA: 'Emitida pelo Orvya',
+  PROVIDER: 'Emitida fora do Orvya',
+};
 
 export const chargeResendSchema = z.object({
   accountId: z.string().min(1),
@@ -223,14 +301,28 @@ export const chargeResendSchema = z.object({
 
 export const chargeInvoiceSchema = z.object({
   accountId: z.string().min(1),
-  serviceDescription: z.string({ error: 'Obrigatório' }).trim().min(1, 'Obrigatório').max(2000, 'Máximo 2000 caracteres'),
-  observations: z.string().trim().max(1000, 'Máximo 1000 caracteres').optional().nullable().transform((v) => v ?? ''),
+  serviceDescription: z
+    .string({ error: 'Obrigatório' })
+    .trim()
+    .min(1, 'Obrigatório')
+    .max(2000, 'Máximo 2000 caracteres'),
+  observations: z
+    .string()
+    .trim()
+    .max(1000, 'Máximo 1000 caracteres')
+    .optional()
+    .nullable()
+    .transform((v) => v ?? ''),
   value: money.refine((v) => Number(v) > 0, 'Informe um valor maior que zero'),
   deductions: money.default('0.00'),
   effectiveDate: isoDate,
   municipalServiceId: optText(60),
   municipalServiceCode: optText(60),
-  municipalServiceName: z.string({ error: 'Selecione o serviço municipal.' }).trim().min(1, 'Selecione o serviço municipal.').max(500),
+  municipalServiceName: z
+    .string({ error: 'Selecione o serviço municipal.' })
+    .trim()
+    .min(1, 'Selecione o serviço municipal.')
+    .max(500),
   taxes: z.object({
     retainIss: z.boolean().default(false),
     iss: chargePct.default(0),
@@ -249,7 +341,9 @@ export const invoiceCreateSchema = z.object({
   value: money.refine((v) => Number(v) >= 5, 'Valor mínimo de R$ 5,00.'),
   dueDate: isoDate,
   description: z.string().trim().min(1, 'Informe a descrição.').max(500),
-  billingType: z.enum(BILLING_TYPES, { error: 'Selecione PIX, boleto ou cartão de crédito.' }).default(DEFAULT_BILLING_TYPE),
+  billingType: z
+    .enum(BILLING_TYPES, { error: 'Selecione PIX, boleto ou cartão de crédito.' })
+    .default(DEFAULT_BILLING_TYPE),
 });
 export const dunningPolicySchema = z
   .object({
@@ -262,9 +356,15 @@ export const dunningPolicySchema = z
     skipComplimentary: z.boolean().default(true),
   })
   .superRefine((v, ctx) => {
-    for (const key of ['reminderBeforeDueDays', 'overdueNoticeDays'] as const) if (new Set(v[key]).size !== v[key].length) ctx.addIssue({ code: 'custom', path: [key], message: 'Não repita os dias.' });
+    for (const key of ['reminderBeforeDueDays', 'overdueNoticeDays'] as const)
+      if (new Set(v[key]).size !== v[key].length)
+        ctx.addIssue({ code: 'custom', path: [key], message: 'Não repita os dias.' });
     if (v.cancelAfterDays !== 0 && v.cancelAfterDays <= v.suspendAfterDays)
-      ctx.addIssue({ code: 'custom', path: ['cancelAfterDays'], message: 'Deve ser maior que os dias para suspensão (ou 0 = nunca).' });
+      ctx.addIssue({
+        code: 'custom',
+        path: ['cancelAfterDays'],
+        message: 'Deve ser maior que os dias para suspensão (ou 0 = nunca).',
+      });
   });
 export type DunningPolicy = z.infer<typeof dunningPolicySchema>;
 

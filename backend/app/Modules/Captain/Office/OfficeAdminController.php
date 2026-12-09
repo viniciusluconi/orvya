@@ -10,8 +10,8 @@ use App\Core\Http\Controller;
 use App\Core\Services\AuditService;
 
 /**
- * Super Admin › Amicus › App dos escritórios: a política (liga, provedores, franquia por plano, preço da ação extra,
- * modelo) e os escritórios por conta de IA. A cobrança das ações extras exige também a área Cobrança.
+ * Super Admin › Captain › App dos escritórios: a política (liga, franquia por plano, preço da resposta extra, modelo e
+ * inteligência) e o consumo por escritório. A cobrança das respostas extras exige também a área Cobrança.
  */
 #[RequirePlatformAreas('CLIENTS')]
 class OfficeAdminController extends Controller

@@ -6,18 +6,44 @@ import { api } from '@/lib/api';
 import HolidaysTab, { type HolidayRow } from './HolidaysTab';
 
 const clients: QueryClient[] = [];
-afterEach(() => { cleanup(); clients.splice(0).forEach((client) => client.clear()); vi.restoreAllMocks(); });
+afterEach(() => {
+  cleanup();
+  clients.splice(0).forEach((client) => client.clear());
+  vi.restoreAllMocks();
+});
 
 const ROWS: HolidayRow[] = [
-  { id: 'nat-2026-11-02', date: '2026-11-02', name: 'Finados', scope: 'NACIONAL', uf: null, city: null, isNational: true },
-  { id: 'h1', date: '2026-12-08', name: 'Imaculada Conceição', scope: 'MUNICIPAL', uf: 'SP', city: 'Campinas', isNational: false },
+  {
+    id: 'nat-2026-11-02',
+    date: '2026-11-02',
+    name: 'Finados',
+    scope: 'NACIONAL',
+    uf: null,
+    city: null,
+    isNational: true,
+  },
+  {
+    id: 'h1',
+    date: '2026-12-08',
+    name: 'Imaculada Conceição',
+    scope: 'MUNICIPAL',
+    uf: 'SP',
+    city: 'Campinas',
+    isNational: false,
+  },
 ];
 
 function open() {
   const get = vi.spyOn(api, 'get').mockResolvedValue(ROWS as never);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
-  render(<QueryClientProvider client={client}><FeedbackProvider><HolidaysTab /></FeedbackProvider></QueryClientProvider>);
+  render(
+    <QueryClientProvider client={client}>
+      <FeedbackProvider>
+        <HolidaysTab />
+      </FeedbackProvider>
+    </QueryClientProvider>,
+  );
   return get;
 }
 
@@ -51,7 +77,15 @@ it('cadastra um feriado do escritório pelo modal, com a abrangência e o local'
   fireEvent.change(within(dialog).getByLabelText('Abrangência'), { target: { value: 'MUNICIPAL' } });
   fireEvent.change(within(dialog).getByLabelText('Cidade'), { target: { value: 'Cascavel' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }));
-  await waitFor(() => expect(post).toHaveBeenCalledWith('/holidays', { date: '2026-07-14', name: 'Aniversário da cidade', scope: 'MUNICIPAL', uf: null, city: 'Cascavel' }));
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith('/holidays', {
+      date: '2026-07-14',
+      name: 'Aniversário da cidade',
+      scope: 'MUNICIPAL',
+      uf: null,
+      city: 'Cascavel',
+    }),
+  );
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Adicionar feriado' })).toBeNull());
   // O próximo cadastro abre com a mesma abrangência e o mesmo local.
   fireEvent.click(screen.getByRole('button', { name: 'Adicionar feriado' }));

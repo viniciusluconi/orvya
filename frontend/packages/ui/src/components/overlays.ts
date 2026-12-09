@@ -102,9 +102,15 @@ export function useOverlayFocus({
     const trigger = previousFocus.current;
     const focusable = () =>
       Array.from(element?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []).filter(visible);
-    const background = modal ? Array.from(document.body.children).filter((node): node is HTMLElement => node instanceof HTMLElement && !node.contains(layer.current)) : [];
-    const previousInert = background.map(node => [node, node.inert] as const);
-    background.forEach(node => { node.inert = true; });
+    const background = modal
+      ? Array.from(document.body.children).filter(
+          (node): node is HTMLElement => node instanceof HTMLElement && !node.contains(layer.current),
+        )
+      : [];
+    const previousInert = background.map((node) => [node, node.inert] as const);
+    background.forEach((node) => {
+      node.inert = true;
+    });
     focusInitial(element);
     const keydown = (event: KeyboardEvent) => {
       const layers = document.querySelectorAll(OVERLAY_LAYERS);
@@ -123,7 +129,10 @@ export function useOverlayFocus({
         if (!nodes.length) {
           event.preventDefault();
           element.focus();
-        } else if (event.shiftKey && (document.activeElement === nodes[0] || document.activeElement === element || outside)) {
+        } else if (
+          event.shiftKey &&
+          (document.activeElement === nodes[0] || document.activeElement === element || outside)
+        ) {
           event.preventDefault();
           nodes[nodes.length - 1].focus();
         } else if (!event.shiftKey && (document.activeElement === nodes[nodes.length - 1] || outside)) {
@@ -132,14 +141,19 @@ export function useOverlayFocus({
         }
       }
     };
-    const containFocus = (event: FocusEvent) => { if (isTopOverlay(layer.current) && element && !element.contains(event.target as Node)) focusInitial(element); };
+    const containFocus = (event: FocusEvent) => {
+      if (isTopOverlay(layer.current) && element && !element.contains(event.target as Node))
+        focusInitial(element);
+    };
     document.addEventListener('focusin', containFocus);
     document.addEventListener('keydown', keydown);
     const unlock = lockScroll ? lockBodyScroll() : () => {};
     return () => {
       document.removeEventListener('focusin', containFocus);
       document.removeEventListener('keydown', keydown);
-      previousInert.forEach(([node, inert]) => { node.inert = inert; });
+      previousInert.forEach(([node, inert]) => {
+        node.inert = inert;
+      });
       unlock();
       restoreFocus(trigger);
     };

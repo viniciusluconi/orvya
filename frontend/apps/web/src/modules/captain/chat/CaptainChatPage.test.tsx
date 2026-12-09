@@ -10,43 +10,107 @@ import CaptainChatPage from './CaptainChatPage';
 const quick = vi.hoisted(() => ({ add: vi.fn() }));
 vi.mock('@/app/quickAdd', () => ({ useQuickAdd: () => quick.add }));
 vi.mock('@/lib/auth', () => ({
-  useMe: () => ({ user: { id: 'u1', name: 'Ana Souza' }, tenant: { id: 't1', name: 'Escritório Teste', readOnly: false }, memberships: [], features: {} }),
+  useMe: () => ({
+    user: { id: 'u1', name: 'Ana Souza' },
+    tenant: { id: 't1', name: 'Escritório Teste', readOnly: false },
+    memberships: [],
+    features: {},
+  }),
   usePerms: () => ({ can: () => true, canCreateActivity: () => true, readOnly: false }),
 }));
 
 const clients: QueryClient[] = [];
-afterEach(() => { cleanup(); clients.splice(0).forEach((c) => c.clear()); vi.restoreAllMocks(); quick.add.mockReset(); });
+afterEach(() => {
+  cleanup();
+  clients.splice(0).forEach((c) => c.clear());
+  vi.restoreAllMocks();
+  quick.add.mockReset();
+});
 
 const NOW = new Date().toISOString();
-const STATUS = { available: true, provider: 'CAPTAIN', ready: true, canUse: true, features: { editor: true, publications: true, matters: true, copilot: true }, reason: null };
+const STATUS = {
+  available: true,
+  ready: true,
+  canUse: true,
+  features: { editor: true, publications: true, matters: true, copilot: true, knowledge: true },
+  reason: null,
+};
 const CONFIG = {
   status: STATUS,
   mentionTypes: ['matter', 'contact', 'activity', 'document', 'publication'],
   skills: [
-    { id: 'resumo', label: 'Resumir processo', group: 'Processos e agenda', description: 'Situação atual e próximos passos.', mention: 'matter', placeholder: 'Algo específico?' },
-    { id: 'agenda', label: 'Minha semana', group: 'Processos e agenda', description: 'Prazos dos próximos 7 dias.', mention: null, placeholder: 'Filtrar?' },
-    { id: 'minuta', label: 'Redigir minuta', group: 'Redação', description: 'Petição simples ou notificação.', mention: null, placeholder: 'Que minuta?' },
+    {
+      id: 'resumo',
+      label: 'Resumir processo',
+      group: 'Processos e agenda',
+      description: 'Situação atual e próximos passos.',
+      mention: 'matter',
+      placeholder: 'Algo específico?',
+    },
+    {
+      id: 'agenda',
+      label: 'Minha semana',
+      group: 'Processos e agenda',
+      description: 'Prazos dos próximos 7 dias.',
+      mention: null,
+      placeholder: 'Filtrar?',
+    },
+    {
+      id: 'minuta',
+      label: 'Redigir minuta',
+      group: 'Redação',
+      description: 'Petição simples ou notificação.',
+      mention: null,
+      placeholder: 'Que minuta?',
+    },
   ],
 };
-const chat = (over: Partial<ChatSummary> = {}): ChatSummary => ({ id: 'c1', title: 'Contrato de honorários', pinned: false, lastMessageAt: NOW, createdAt: NOW, ...over });
+const chat = (over: Partial<ChatSummary> = {}): ChatSummary => ({
+  id: 'c1',
+  title: 'Contrato de honorários',
+  pinned: false,
+  lastMessageAt: NOW,
+  createdAt: NOW,
+  ...over,
+});
 const msg = (over: Partial<ChatMessage>): ChatMessage => ({
-  id: 'x', role: 'ASSISTANT', content: '', parts: [], mentions: [], skill: null, proposals: [], status: 'OK', error: null, provider: 'CAPTAIN', createdAt: NOW, ...over,
+  id: 'x',
+  role: 'ASSISTANT',
+  content: '',
+  parts: [],
+  mentions: [],
+  skill: null,
+  proposals: [],
+  status: 'OK',
+  error: null,
+  createdAt: NOW,
+  ...over,
 });
 
 /** Resposta em eventos, partida em pedaços que cortam os quadros no meio (como chegam pela rede). */
 function sse(events: [string, unknown][]) {
-  const bytes = new TextEncoder().encode(events.map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join(''));
-  return new Response(new ReadableStream({
-    start(controller) {
-      for (let i = 0; i < bytes.length; i += 53) controller.enqueue(bytes.slice(i, i + 53));
-      controller.close();
-    },
-  }), { headers: { 'Content-Type': 'text/event-stream' } });
+  const bytes = new TextEncoder().encode(
+    events.map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join(''),
+  );
+  return new Response(
+    new ReadableStream({
+      start(controller) {
+        for (let i = 0; i < bytes.length; i += 53) controller.enqueue(bytes.slice(i, i + 53));
+        controller.close();
+      },
+    }),
+    { headers: { 'Content-Type': 'text/event-stream' } },
+  );
 }
 
 function Where() {
   const l = useLocation();
-  return <output aria-label="Endereço">{l.pathname}{l.search}</output>;
+  return (
+    <output aria-label="Endereço">
+      {l.pathname}
+      {l.search}
+    </output>
+  );
 }
 
 function open(path: string, get: (path: string, query?: unknown) => unknown) {
@@ -63,7 +127,17 @@ function open(path: string, get: (path: string, query?: unknown) => unknown) {
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
         <FeedbackProvider>
-          <Routes><Route path="/app/captain/:chatId?" element={<><CaptainChatPage /><Where /></>} /></Routes>
+          <Routes>
+            <Route
+              path="/app/captain/:chatId?"
+              element={
+                <>
+                  <CaptainChatPage />
+                  <Where />
+                </>
+              }
+            />
+          </Routes>
         </FeedbackProvider>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -73,16 +147,35 @@ function open(path: string, get: (path: string, query?: unknown) => unknown) {
 
 it('na conversa vazia saúda e sugere; a resposta chega em tempo real, com as consultas, a proposta e a conversa na URL', async () => {
   let created = false;
-  const proposal = { type: 'DEADLINE', title: 'Contestação', titleItemId: 't-contestacao', date: '2026-03-23', time: null, matterId: 'm1', matterTitle: 'Silva x Banco', description: 'Prazo de 15 dias úteis.' };
+  const proposal = {
+    type: 'DEADLINE',
+    title: 'Contestação',
+    titleItemId: 't-contestacao',
+    date: '2026-03-23',
+    time: null,
+    matterId: 'm1',
+    matterTitle: 'Silva x Banco',
+    description: 'Prazo de 15 dias úteis.',
+  };
   const answer = 'Você tem **2 prazos** nesta semana.';
   const saved = [
-    msg({ id: 'mu1', role: 'USER', content: 'Quais prazos vencem nesta semana?', provider: null }),
-    msg({ id: 'ma1', content: answer, parts: [{ type: 'tool', name: 'listar_prazos', label: 'Consultando os prazos', summary: '2 resultados' }, { type: 'text', text: answer }], proposals: [proposal as never] }),
+    msg({ id: 'mu1', role: 'USER', content: 'Quais prazos vencem nesta semana?' }),
+    msg({
+      id: 'ma1',
+      content: answer,
+      parts: [
+        { type: 'tool', name: 'listar_prazos', label: 'Consultando os prazos', summary: '2 resultados' },
+        { type: 'text', text: answer },
+      ],
+      proposals: [proposal as never],
+    }),
   ];
   // Depois da resposta, a conversa relida do servidor é a mesma que chegou pelo stream.
   open('/app/captain', (p) => {
-    if (p === '/captain/chats') return created ? [chat({ id: 'c9', title: 'Quais prazos vencem nesta semana?' })] : [];
-    if (p === '/captain/chats/c9') return { chat: chat({ id: 'c9', title: 'Quais prazos vencem nesta semana?' }), messages: saved };
+    if (p === '/captain/chats')
+      return created ? [chat({ id: 'c9', title: 'Quais prazos vencem nesta semana?' })] : [];
+    if (p === '/captain/chats/c9')
+      return { chat: chat({ id: 'c9', title: 'Quais prazos vencem nesta semana?' }), messages: saved };
     return undefined;
   });
   const response = vi.spyOn(api, 'response').mockImplementation(async () => {
@@ -98,69 +191,147 @@ it('na conversa vazia saúda e sugere; a resposta chega em tempo real, com as co
     ]);
   });
 
-  expect(await screen.findByRole('heading', { name: 'Olá, Ana 👋' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Comece a usar o Copilot, Ana' })).toBeTruthy();
   const suggestions = screen.getByRole('list', { name: 'Sugestões' });
   expect(within(suggestions).getByText('Minha semana')).toBeTruthy();
-  expect(screen.getByText('Suas conversas com o Amicus aparecem aqui. Só você as vê.')).toBeTruthy();
+  // As conversas guardadas não ficam à vista: abrem no lugar da conversa, pelo botão do cabeçalho.
+  expect(screen.queryByText('Suas conversas com o Captain aparecem aqui. Só você as vê.')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Conversas guardadas' }));
+  expect(screen.getByText('Suas conversas com o Captain aparecem aqui. Só você as vê.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Voltar para a conversa' }));
 
-  const box = screen.getByLabelText('Mensagem para o Amicus');
+  const box = screen.getByLabelText('Mensagem para o Captain');
   fireEvent.change(box, { target: { value: 'Quais prazos vencem nesta semana?' } });
   fireEvent.keyDown(box, { key: 'Enter' });
 
-  expect(await screen.findByText((_, el) => el?.tagName === 'P' && el.textContent === 'Você tem 2 prazos nesta semana.')).toBeTruthy();
-  expect(response).toHaveBeenCalledWith('POST', '/captain/chat/messages', { chatId: null, content: 'Quais prazos vencem nesta semana?', mentions: [], skill: null }, expect.objectContaining({ headers: { Accept: 'text/event-stream' } }));
+  expect(
+    await screen.findByText(
+      (_, el) => el?.tagName === 'P' && el.textContent === 'Você tem 2 prazos nesta semana.',
+    ),
+  ).toBeTruthy();
+  expect(response).toHaveBeenCalledWith(
+    'POST',
+    '/captain/chat/messages',
+    { chatId: null, content: 'Quais prazos vencem nesta semana?', mentions: [], skill: null },
+    expect.objectContaining({ headers: { Accept: 'text/event-stream' } }),
+  );
   // As sugestões se recolhem (saem da leitura de tela) e o composer é o mesmo: não perde o foco nem o que estiver nele.
   expect(screen.queryByRole('list', { name: 'Sugestões' })).toBeNull();
-  expect(screen.getByLabelText('Mensagem para o Amicus')).toBe(box);
+  expect(screen.getByLabelText('Mensagem para o Captain')).toBe(box);
   await waitFor(() => expect(screen.getByLabelText('Endereço').textContent).toBe('/app/captain/c9'));
-  expect(screen.getByRole('heading', { level: 1, name: 'Quais prazos vencem nesta semana?' })).toBeTruthy();
+  expect(
+    screen.getByRole('heading', { level: 1, name: /Copilot Beta Quais prazos vencem nesta semana\?/ }),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Conversas guardadas' }));
   expect(await screen.findByRole('link', { name: 'Quais prazos vencem nesta semana?' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Voltar para a conversa' }));
 
   fireEvent.click(screen.getByRole('button', { name: 'Consultando os prazos' }));
   expect(screen.getByText(/2 resultados/)).toBeTruthy();
 
   expect(screen.getByText('Contestação')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Revisar e criar' }));
-  expect(quick.add).toHaveBeenCalledWith('DEADLINE', expect.objectContaining({ title: 'Contestação', titleItemId: 't-contestacao', date: '2026-03-23', matterId: 'm1', matterLabel: 'Silva x Banco', description: 'Prazo de 15 dias úteis.' }));
+  expect(quick.add).toHaveBeenCalledWith(
+    'DEADLINE',
+    expect.objectContaining({
+      title: 'Contestação',
+      titleItemId: 't-contestacao',
+      date: '2026-03-23',
+      matterId: 'm1',
+      matterLabel: 'Silva x Banco',
+      description: 'Prazo de 15 dias úteis.',
+    }),
+  );
 });
 
 it('abre a conversa guardada, salva a minuta nos documentos, refaz a última resposta e exclui a conversa', async () => {
-  const minuta = { type: 'DOCUMENT', title: 'Notificação extrajudicial', content: '## Notificação\n\nPrezado senhor, **notificamos**…', matterId: 'm1', matterTitle: 'Silva x Banco', contactId: null, contactName: null };
+  const minuta = {
+    type: 'DOCUMENT',
+    title: 'Notificação extrajudicial',
+    content: '## Notificação\n\nPrezado senhor, **notificamos**…',
+    matterId: 'm1',
+    matterTitle: 'Silva x Banco',
+    contactId: null,
+    contactName: null,
+  };
   open('/app/captain/c1', (p) => {
-    if (p === '/captain/chats') return [chat(), chat({ id: 'c2', title: 'Audiência de amanhã', pinned: true })];
-    if (p === '/captain/chats/c1') return {
-      chat: chat(),
-      messages: [
-        msg({ id: 'm-u', role: 'USER', content: 'Redija a notificação', skill: 'minuta', mentions: [{ type: 'matter', id: 'm1', label: 'Silva x Banco' }], provider: null }),
-        msg({ id: 'm-a', content: 'Segue a minuta.', parts: [{ type: 'text', text: 'Segue a minuta.' }], proposals: [minuta as never] }),
-      ],
-    };
+    if (p === '/captain/chats')
+      return [chat(), chat({ id: 'c2', title: 'Audiência de amanhã', pinned: true })];
+    if (p === '/captain/chats/c1')
+      return {
+        chat: chat(),
+        messages: [
+          msg({
+            id: 'm-u',
+            role: 'USER',
+            content: 'Redija a notificação',
+            skill: 'minuta',
+            mentions: [{ type: 'matter', id: 'm1', label: 'Silva x Banco' }],
+          }),
+          msg({
+            id: 'm-a',
+            content: 'Segue a minuta.',
+            parts: [{ type: 'text', text: 'Segue a minuta.' }],
+            proposals: [minuta as never],
+          }),
+        ],
+      };
     return undefined;
   });
   const post = vi.spyOn(api, 'post').mockResolvedValue({ id: 'd1' } as never);
   const del = vi.spyOn(api, 'del').mockResolvedValue(undefined as never);
 
   expect(await screen.findByText('Segue a minuta.')).toBeTruthy();
-  expect(screen.getByRole('heading', { level: 1, name: 'Contrato de honorários' })).toBeTruthy();
+  expect(screen.getByRole('heading', { level: 1, name: /Copilot Beta Contrato de honorários/ })).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Silva x Banco' }).getAttribute('href')).toBe('/app/matters/m1');
   expect(screen.getByText('/Redigir minuta')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Conversas guardadas' }));
   const history = screen.getByRole('navigation', { name: 'Histórico de conversas' });
   expect(within(history).getByRole('region', { name: 'Fixadas' })).toBeTruthy();
-  expect(within(within(history).getByRole('region', { name: 'Hoje' })).getByRole('link', { name: 'Contrato de honorários' }).getAttribute('aria-current')).toBe('page');
+  expect(
+    within(within(history).getByRole('region', { name: 'Hoje' }))
+      .getByRole('link', { name: 'Contrato de honorários' })
+      .getAttribute('aria-current'),
+  ).toBe('page');
+  fireEvent.click(screen.getByRole('button', { name: 'Voltar para a conversa' }));
 
   fireEvent.click(screen.getByRole('button', { name: 'Salvar nos documentos' }));
-  await waitFor(() => expect(post).toHaveBeenCalledWith('/documents/draft', { description: 'Notificação extrajudicial', contentHtml: '<h2>Notificação</h2><p>Prezado senhor, <strong>notificamos</strong>…</p>', matterId: 'm1', contactId: undefined }));
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith('/documents/draft', {
+      description: 'Notificação extrajudicial',
+      contentHtml: '<h2>Notificação</h2><p>Prezado senhor, <strong>notificamos</strong>…</p>',
+      matterId: 'm1',
+      contactId: undefined,
+    }),
+  );
   expect(await screen.findByRole('button', { name: /Abrir documento/ })).toBeTruthy();
 
-  const response = vi.spyOn(api, 'response').mockImplementation(async () => sse([
-    ['start', { chat: chat(), message: msg({ id: 'm-u', role: 'USER', content: 'Redija a notificação', provider: null }) }],
-    ['text', { text: 'Nova versão da minuta.' }],
-    ['done', { message: msg({ id: 'm-a2', content: 'Nova versão da minuta.', parts: [{ type: 'text', text: 'Nova versão da minuta.' }] }), chat: chat() }],
-  ]));
+  const response = vi.spyOn(api, 'response').mockImplementation(async () =>
+    sse([
+      ['start', { chat: chat(), message: msg({ id: 'm-u', role: 'USER', content: 'Redija a notificação' }) }],
+      ['text', { text: 'Nova versão da minuta.' }],
+      [
+        'done',
+        {
+          message: msg({
+            id: 'm-a2',
+            content: 'Nova versão da minuta.',
+            parts: [{ type: 'text', text: 'Nova versão da minuta.' }],
+          }),
+          chat: chat(),
+        },
+      ],
+    ]),
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Refazer a resposta' }));
   expect(await screen.findByText('Nova versão da minuta.')).toBeTruthy();
   expect(screen.queryByText('Segue a minuta.')).toBeNull();
-  expect(response).toHaveBeenCalledWith('POST', '/captain/chat/messages', { chatId: 'c1', regenerate: true }, expect.anything());
+  expect(response).toHaveBeenCalledWith(
+    'POST',
+    '/captain/chat/messages',
+    { chatId: 'c1', regenerate: true },
+    expect.anything(),
+  );
 
   fireEvent.click(screen.getByRole('button', { name: 'Opções da conversa' }));
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Excluir' }));
@@ -174,7 +345,11 @@ it('renomeia a conversa aberta pela lista ou pelo cabeçalho, com um campo só e
   let title = 'Contrato de honorários';
   open('/app/captain/c1', (p) => {
     if (p === '/captain/chats') return [chat({ title })];
-    if (p === '/captain/chats/c1') return { chat: chat({ title }), messages: [msg({ id: 'm-a', content: 'Oi.', parts: [{ type: 'text', text: 'Oi.' }] })] };
+    if (p === '/captain/chats/c1')
+      return {
+        chat: chat({ title }),
+        messages: [msg({ id: 'm-a', content: 'Oi.', parts: [{ type: 'text', text: 'Oi.' }] })],
+      };
     return undefined;
   });
   const patch = vi.spyOn(api, 'patch').mockImplementation(async (_p: string, body?: unknown) => {
@@ -184,16 +359,25 @@ it('renomeia a conversa aberta pela lista ou pelo cabeçalho, com um campo só e
   expect(await screen.findByText('Oi.')).toBeTruthy();
 
   // Pela lista: a conversa aberta também está no cabeçalho, mas só a lista vira campo (dois campos disputavam o foco).
+  fireEvent.click(screen.getByRole('button', { name: 'Conversas guardadas' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Opções da conversa Contrato de honorários' }));
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Renomear' }));
   const field = await screen.findByRole('textbox', { name: 'Nome da conversa' });
   expect(screen.getAllByRole('textbox', { name: 'Nome da conversa' })).toHaveLength(1);
-  expect(within(screen.getByRole('navigation', { name: 'Histórico de conversas' })).getByRole('textbox')).toBe(field);
+  expect(
+    within(screen.getByRole('navigation', { name: 'Histórico de conversas' })).getByRole('textbox'),
+  ).toBe(field);
   await waitFor(() => expect(document.activeElement).toBe(field));
   fireEvent.change(field, { target: { value: 'Honorários do contrato novo' } });
   fireEvent.keyDown(field, { key: 'Enter' });
-  await waitFor(() => expect(patch).toHaveBeenCalledWith('/captain/chats/c1', { title: 'Honorários do contrato novo' }));
-  expect(await screen.findByRole('heading', { level: 1, name: 'Honorários do contrato novo' })).toBeTruthy();
+  await waitFor(() =>
+    expect(patch).toHaveBeenCalledWith('/captain/chats/c1', { title: 'Honorários do contrato novo' }),
+  );
+  // O nome novo aparece no cabeçalho ao voltar: com o histórico aberto, ele mostra só «Copilot».
+  fireEvent.click(screen.getByRole('button', { name: 'Voltar para a conversa' }));
+  expect(
+    await screen.findByRole('heading', { level: 1, name: /Copilot Beta Honorários do contrato novo/ }),
+  ).toBeTruthy();
 
   // Pelo cabeçalho: o campo fica no lugar do título e o Escape desiste sem gravar.
   fireEvent.click(screen.getByRole('button', { name: 'Opções da conversa' }));
@@ -209,28 +393,50 @@ it('renomeia a conversa aberta pela lista ou pelo cabeçalho, com um campo só e
 it('a pergunta recusada antes de começar volta para a caixa; parar guarda a resposta como interrompida', async () => {
   open('/app/captain', (p) => {
     if (p === '/captain/chats') return [];
-    if (p === '/captain/chats/c5') return { chat: chat({ id: 'c5', title: 'Resuma o processo' }), messages: [msg({ id: 'u5', role: 'USER', content: 'Resuma o processo', provider: null })] };
+    if (p === '/captain/chats/c5')
+      return {
+        chat: chat({ id: 'c5', title: 'Resuma o processo' }),
+        messages: [msg({ id: 'u5', role: 'USER', content: 'Resuma o processo' })],
+      };
     return undefined;
   });
-  const response = vi.spyOn(api, 'response').mockRejectedValueOnce(new ApiError(422, 'CAPTAIN_LIMIT', 'O escritório chegou ao teto de ações do mês.'));
-  const box = await screen.findByLabelText('Mensagem para o Amicus') as HTMLTextAreaElement;
+  const response = vi
+    .spyOn(api, 'response')
+    .mockRejectedValueOnce(
+      new ApiError(422, 'CAPTAIN_LIMIT', 'O escritório chegou ao teto de ações do mês.'),
+    );
+  const box = (await screen.findByLabelText('Mensagem para o Captain')) as HTMLTextAreaElement;
   fireEvent.change(box, { target: { value: 'Resuma o processo' } });
   fireEvent.keyDown(box, { key: 'Enter' });
   expect(await screen.findByText('O escritório chegou ao teto de ações do mês.')).toBeTruthy();
-  await waitFor(() => expect((screen.getByLabelText('Mensagem para o Amicus') as HTMLTextAreaElement).value).toBe('Resuma o processo'));
-  expect(screen.getByRole('heading', { name: 'Olá, Ana 👋' })).toBeTruthy();
+  await waitFor(() =>
+    expect((screen.getByLabelText('Mensagem para o Captain') as HTMLTextAreaElement).value).toBe(
+      'Resuma o processo',
+    ),
+  );
+  expect(screen.getByRole('heading', { name: 'Comece a usar o Copilot, Ana' })).toBeTruthy();
 
   response.mockImplementationOnce(async (_m, _p, _b, options) => {
     const encoder = new TextEncoder();
-    return new Response(new ReadableStream({
-      start(controller) {
-        controller.enqueue(encoder.encode(`event: start\ndata: ${JSON.stringify({ chat: chat({ id: 'c5', title: 'Resuma o processo' }), message: msg({ id: 'u5', role: 'USER', content: 'Resuma o processo', provider: null }) })}\n\n`));
-        controller.enqueue(encoder.encode(`event: text\ndata: ${JSON.stringify({ text: 'Começando o resumo' })}\n\n`));
-        options?.signal?.addEventListener('abort', () => controller.error(new DOMException('Interrompida', 'AbortError')));
-      },
-    }));
+    return new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(
+            encoder.encode(
+              `event: start\ndata: ${JSON.stringify({ chat: chat({ id: 'c5', title: 'Resuma o processo' }), message: msg({ id: 'u5', role: 'USER', content: 'Resuma o processo' }) })}\n\n`,
+            ),
+          );
+          controller.enqueue(
+            encoder.encode(`event: text\ndata: ${JSON.stringify({ text: 'Começando o resumo' })}\n\n`),
+          );
+          options?.signal?.addEventListener('abort', () =>
+            controller.error(new DOMException('Interrompida', 'AbortError')),
+          );
+        },
+      }),
+    );
   });
-  const again = screen.getByLabelText('Mensagem para o Amicus');
+  const again = screen.getByLabelText('Mensagem para o Captain');
   fireEvent.keyDown(again, { key: 'Enter' });
   expect(await screen.findByText('Começando o resumo')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Parar a resposta' }));
@@ -239,29 +445,60 @@ it('a pergunta recusada antes de começar volta para a caixa; parar guarda a res
   expect(screen.getByRole('button', { name: 'Enviar' })).toBeTruthy();
 });
 
-it('sem o Amicus ligado no escritório, explica e leva às configurações', async () => {
-  vi.spyOn(api, 'get').mockImplementation(async (p: string) => (p === '/captain/status' ? { available: true, features: { copilot: false } } : []) as never);
+it('sem o Captain ligado no escritório, explica e leva às configurações', async () => {
+  vi.spyOn(api, 'get').mockImplementation(
+    async (p: string) =>
+      (p === '/captain/status' ? { available: true, features: { copilot: false } } : []) as never,
+  );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/app/captain']}>
-        <FeedbackProvider><Routes><Route path="/app/captain/:chatId?" element={<CaptainChatPage />} /></Routes></FeedbackProvider>
+        <FeedbackProvider>
+          <Routes>
+            <Route path="/app/captain/:chatId?" element={<CaptainChatPage />} />
+          </Routes>
+        </FeedbackProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  expect(await screen.findByText('O Amicus não está ativo neste escritório')).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Abrir as configurações do Amicus' }).getAttribute('href')).toBe('/app/config/captain');
+  expect(await screen.findByText('O Captain não está ativo neste escritório')).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Abrir as configurações do Captain' }).getAttribute('href')).toBe(
+    '/app/config/captain',
+  );
 });
 
 it('vindo de um processo, a caixa já chega com o processo citado (pelo estado da navegação, fora da URL)', async () => {
-  vi.spyOn(api, 'get').mockImplementation(async (p: string) => (p === '/captain/status' ? STATUS : p === '/captain/chat/config' ? CONFIG : []) as never);
+  vi.spyOn(api, 'get').mockImplementation(
+    async (p: string) =>
+      (p === '/captain/status' ? STATUS : p === '/captain/chat/config' ? CONFIG : []) as never,
+  );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[{ pathname: '/app/captain', state: { captain: { mention: { type: 'matter', id: 'm1', label: 'Silva x Banco' } } } }]}>
-        <FeedbackProvider><Routes><Route path="/app/captain/:chatId?" element={<><CaptainChatPage /><Where /></>} /></Routes></FeedbackProvider>
+      <MemoryRouter
+        initialEntries={[
+          {
+            pathname: '/app/captain',
+            state: { captain: { mention: { type: 'matter', id: 'm1', label: 'Silva x Banco' } } },
+          },
+        ]}
+      >
+        <FeedbackProvider>
+          <Routes>
+            <Route
+              path="/app/captain/:chatId?"
+              element={
+                <>
+                  <CaptainChatPage />
+                  <Where />
+                </>
+              }
+            />
+          </Routes>
+        </FeedbackProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   );

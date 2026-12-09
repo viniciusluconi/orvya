@@ -8,7 +8,26 @@ import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Icon, Autocomplete, Badge, Banner, Button, Checkbox, EmptyState, Field, FormRow, IconButton, Modal, RadioGroup, SecondarySidebar, Sub, TextInput, useConfirm, useToast, type AcOption, COLUMN_WIDTH } from '@orvya/ui';
+  Icon,
+  Autocomplete,
+  Badge,
+  Banner,
+  Button,
+  Checkbox,
+  EmptyState,
+  Field,
+  FormRow,
+  IconButton,
+  Modal,
+  RadioGroup,
+  SecondarySidebar,
+  Sub,
+  TextInput,
+  useConfirm,
+  useToast,
+  type AcOption,
+  COLUMN_WIDTH,
+} from '@orvya/ui';
 import { ACCESS_PROFILE_LABEL, ACCESS_PROFILES, type AccessProfile } from '@orvya/shared';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe, useRefreshMe } from '@/lib/auth';
@@ -49,17 +68,39 @@ const panelLabel = 'text-sm font-normal text-muted-foreground';
 const panelList = 'm-0 flex flex-col gap-0.5 pl-5';
 /** Acessos além do perfil, na linha de baixo do perfil (o financeiro inclui os honorários). */
 const extraAccess = (m: Member) =>
-  [m.isAdmin && 'Admin', m.canAccessFinancial && 'Financeiro', (m.canAccessHonoraries || m.canAccessFinancial) && 'Honorários'].filter(Boolean).join(' · ');
-
+  [
+    m.isAdmin && 'Admin',
+    m.canAccessFinancial && 'Financeiro',
+    (m.canAccessHonoraries || m.canAccessFinancial) && 'Honorários',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
 /** Admin › Acesso: sub-abas Usuários | Clientes (portal). */
 export default function AccessTab() {
   const [params, setParams] = useSearchParams();
   const portal = useMe().features?.customerPortal !== false;
   const sub = portal && params.get('section') === 'clients' ? 'clients' : 'users';
-  const setSub = (value: 'users' | 'clients') => setParams((previous) => { const next = new URLSearchParams(previous); if (value === 'clients') next.set('section', value); else next.delete('section'); return next; }, { replace: true });
+  const setSub = (value: 'users' | 'clients') =>
+    setParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        if (value === 'clients') next.set('section', value);
+        else next.delete('section');
+        return next;
+      },
+      { replace: true },
+    );
   return (
-    <SecondarySidebar value={sub} onChange={setSub} items={[{ key: 'users', label: 'Usuários', icon: <Icon name="users" /> }, { key: 'clients', label: 'Clientes', hidden: !portal, icon: <Icon name="address-book" /> }]} ariaLabel="Tipo de acesso">
+    <SecondarySidebar
+      value={sub}
+      onChange={setSub}
+      items={[
+        { key: 'users', label: 'Usuários', icon: <Icon name="users" /> },
+        { key: 'clients', label: 'Clientes', hidden: !portal, icon: <Icon name="address-book" /> },
+      ]}
+      ariaLabel="Tipo de acesso"
+    >
       {sub === 'users' ? <UsersPane /> : <ClientsPane />}
     </SecondarySidebar>
   );
@@ -70,10 +111,16 @@ function useStatusMutation(kind: 'members' | 'portal-clients') {
   const qc = useQueryClient();
   const refreshMe = useRefreshMe();
   return useMutation({
-    mutationFn: ({ id, status }: { id: string; status: 'ACTIVE' | 'INACTIVE' }) => api.patch(`/office/${kind}/${id}`, { status }),
+    mutationFn: ({ id, status }: { id: string; status: 'ACTIVE' | 'INACTIVE' }) =>
+      api.patch(`/office/${kind}/${id}`, { status }),
     onMutate: (v) => toast.loading(v.status === 'ACTIVE' ? 'Reativando acesso…' : 'Desativando acesso…'),
     onSuccess: (_r, v, toastId) => {
-      toast.success(v.status === 'ACTIVE' ? 'Acesso reativado.' : 'Acesso desativado. As sessões do usuário foram encerradas.', { id: toastId });
+      toast.success(
+        v.status === 'ACTIVE'
+          ? 'Acesso reativado.'
+          : 'Acesso desativado. As sessões do usuário foram encerradas.',
+        { id: toastId },
+      );
       qc.invalidateQueries({ queryKey: ['office'] });
       qc.invalidateQueries({ queryKey: ['lookups', 'members'] });
       refreshMe();
@@ -103,8 +150,19 @@ function UsersPane() {
   const dq = useDebounced(q);
   const [activeOnly, setActiveOnly] = useState(false);
   const [modal, setModal] = useState<Member | 'new' | null>(null);
-  const list = useQuery({ queryKey: ['office', 'members', dq, activeOnly], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Member[]>('/office/members', { q: dq || undefined, activeOnly: activeOnly || undefined }, { signal }) });
-  const usage = useQuery({ queryKey: ['office', 'usage'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Usage>('/office/usage', undefined, { signal }) });
+  const list = useQuery({
+    queryKey: ['office', 'members', dq, activeOnly],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<Member[]>(
+        '/office/members',
+        { q: dq || undefined, activeOnly: activeOnly || undefined },
+        { signal },
+      ),
+  });
+  const usage = useQuery({
+    queryKey: ['office', 'usage'],
+    queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Usage>('/office/usage', undefined, { signal }),
+  });
   const status = useStatusMutation('members');
   const resend = useResend('members');
   const qc = useQueryClient();
@@ -118,7 +176,7 @@ function UsersPane() {
       qc.invalidateQueries({ queryKey: ['activities'] });
       qc.invalidateQueries({ queryKey: ['matters'] });
     },
-    onError: error => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error)),
   });
 
   const seats = usage.data?.seats;
@@ -127,7 +185,11 @@ function UsersPane() {
     <>
       <div className="page-toolbar">
         <SearchBox inputLabel="Buscar usuário" value={q} onChange={(value) => setQ(value)} />
-        <Checkbox label="Apenas ativos" checked={activeOnly} onCheckedChange={(checked) => setActiveOnly((checked === true))} />
+        <Checkbox
+          label="Apenas ativos"
+          checked={activeOnly}
+          onCheckedChange={(checked) => setActiveOnly(checked === true)}
+        />
         <span className="spacer" />
         {/* As vagas ao lado do "Adicionar usuário", que depende delas. */}
         {seats && (
@@ -135,24 +197,60 @@ function UsersPane() {
             {seats.used} de {seats.max} {seats.max === 1 ? 'usuário' : 'usuários'}
           </span>
         )}
-        <AddButton label="Adicionar usuário" disabled={!seats || seats.available === 0} onClick={() => setModal('new')} />
+        <AddButton
+          label="Adicionar usuário"
+          disabled={!seats || seats.available === 0}
+          onClick={() => setModal('new')}
+        />
       </div>
-      {usage.isError && <ErrorCard title="Não foi possível consultar as vagas" error={usage.error} onRetry={() => usage.refetch()} />}
+      {usage.isError && (
+        <ErrorCard
+          title="Não foi possível consultar as vagas"
+          error={usage.error}
+          onRetry={() => usage.refetch()}
+        />
+      )}
       {seats && seats.available === 0 && (
-        <Banner action={<Button onClick={() => navigate('/app/plan')}>Conhecer planos</Button>}>Para adicionar mais usuários, faça o upgrade do seu plano.</Banner>
+        <Banner action={<Button onClick={() => navigate('/app/plan')}>Conhecer planos</Button>}>
+          Para adicionar mais usuários, faça o upgrade do seu plano.
+        </Banner>
       )}
       <Table<Member>
         selectionScope={{ dq, activeOnly }}
-        onBulkComplete={() => { void qc.invalidateQueries({ queryKey: ['office'] }); }}
+        onBulkComplete={() => {
+          void qc.invalidateQueries({ queryKey: ['office'] });
+        }}
         bulkActions={[
-          { label: 'Reenviar convites', when: row => row.status === 'INVITED' || !!row.inviteCancelled, run: row => api.post(`/office/members/${row.id}/resend-invite`) },
-          { label: 'Desativar usuários', danger: true, when: row => !row.isMe && row.status !== 'INACTIVE', confirmation: 'O acesso ao escritório e as sessões dos usuários selecionados serão encerrados.', run: row => api.patch(`/office/members/${row.id}`, { status: 'INACTIVE' }) },
-          { label: 'Reativar usuários', when: row => row.status === 'INACTIVE' && !row.inviteCancelled, run: row => api.patch(`/office/members/${row.id}`, { status: 'ACTIVE' }) },
-          { label: 'Excluir usuários', danger: true, when: row => !row.isMe, confirmation: 'Os vínculos com o escritório serão removidos. Registros serão mantidos e responsabilidades transferidas para um administrador.', run: row => api.del(`/office/members/${row.id}`) },
+          {
+            label: 'Reenviar convites',
+            when: (row) => row.status === 'INVITED' || !!row.inviteCancelled,
+            run: (row) => api.post(`/office/members/${row.id}/resend-invite`),
+          },
+          {
+            label: 'Desativar usuários',
+            danger: true,
+            when: (row) => !row.isMe && row.status !== 'INACTIVE',
+            confirmation: 'O acesso ao escritório e as sessões dos usuários selecionados serão encerrados.',
+            run: (row) => api.patch(`/office/members/${row.id}`, { status: 'INACTIVE' }),
+          },
+          {
+            label: 'Reativar usuários',
+            when: (row) => row.status === 'INACTIVE' && !row.inviteCancelled,
+            run: (row) => api.patch(`/office/members/${row.id}`, { status: 'ACTIVE' }),
+          },
+          {
+            label: 'Excluir usuários',
+            danger: true,
+            when: (row) => !row.isMe,
+            confirmation:
+              'Os vínculos com o escritório serão removidos. Registros serão mantidos e responsabilidades transferidas para um administrador.',
+            run: (row) => api.del(`/office/members/${row.id}`),
+          },
         ]}
         caption="Usuários do escritório"
         rows={rows}
-        loading={list.isLoading || list.isPlaceholderData} error={list.isError ? <ErrorCard error={list.error} onRetry={() => list.refetch()} /> : undefined}
+        loading={list.isLoading || list.isPlaceholderData}
+        error={list.isError ? <ErrorCard error={list.error} onRetry={() => list.refetch()} /> : undefined}
         rowKey={(r) => r.id}
         // Nome e e-mail ficam com o espaço que sobra: Admin, Financeiro e Honorários entram embaixo do perfil, em vez de
         // três colunas de "Sim/Não" que espremiam o e-mail.
@@ -163,7 +261,8 @@ function UsersPane() {
             render: (r) => (
               <div>
                 <div>
-                  <span className="font-medium">{r.name}</span> {r.isMe && <span className="muted">(você)</span>}
+                  <span className="font-medium">{r.name}</span>{' '}
+                  {r.isMe && <span className="muted">(você)</span>}
                 </div>
                 <Sub>{r.email}</Sub>
               </div>
@@ -182,11 +281,18 @@ function UsersPane() {
           },
           {
             key: 'status',
-            header: 'Status', width: COLUMN_WIDTH.status,
+            header: 'Status',
+            width: COLUMN_WIDTH.status,
             render: (r) => (
               <div>
                 <Badge tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Badge>
-                {r.status === 'INVITED' && r.inviteExpiresAt && <Sub>{new Date(r.inviteExpiresAt) < new Date() ? 'Convite expirado' : `Válido até ${date(r.inviteExpiresAt)}`}</Sub>}
+                {r.status === 'INVITED' && r.inviteExpiresAt && (
+                  <Sub>
+                    {new Date(r.inviteExpiresAt) < new Date()
+                      ? 'Convite expirado'
+                      : `Válido até ${date(r.inviteExpiresAt)}`}
+                  </Sub>
+                )}
               </div>
             ),
           },
@@ -196,11 +302,34 @@ function UsersPane() {
             <IconButton label="Editar" variant="ghost" onClick={() => setModal(r)} size="icon-sm">
               <Icon name="edit" />
             </IconButton>
-            {!r.isMe && <IconButton label="Excluir usuário" size="icon-sm" disabled={remove.isPending} onClick={async () => {
-              if (await confirm({ title: 'Excluir usuário do escritório', message: `Excluir o vínculo de ${r.name} agora? O acesso será encerrado imediatamente. Os registros serão mantidos e as responsabilidades serão transferidas para um administrador. O acesso a outros escritórios será preservado.`, confirmLabel: 'Excluir usuário', danger: true })) remove.mutate(r.id);
-            }}><Icon name="trash-alt" /></IconButton>}
+            {!r.isMe && (
+              <IconButton
+                label="Excluir usuário"
+                size="icon-sm"
+                disabled={remove.isPending}
+                onClick={async () => {
+                  if (
+                    await confirm({
+                      title: 'Excluir usuário do escritório',
+                      message: `Excluir o vínculo de ${r.name} agora? O acesso será encerrado imediatamente. Os registros serão mantidos e as responsabilidades serão transferidas para um administrador. O acesso a outros escritórios será preservado.`,
+                      confirmLabel: 'Excluir usuário',
+                      danger: true,
+                    })
+                  )
+                    remove.mutate(r.id);
+                }}
+              >
+                <Icon name="trash-alt" />
+              </IconButton>
+            )}
             {(r.status === 'INVITED' || r.inviteCancelled) && (
-              <IconButton loading={resend.isPending && resend.variables === r.id} label="Reenviar convite" variant="ghost" onClick={() => resend.mutate(r.id)} size="icon-sm">
+              <IconButton
+                loading={resend.isPending && resend.variables === r.id}
+                label="Reenviar convite"
+                variant="ghost"
+                onClick={() => resend.mutate(r.id)}
+                size="icon-sm"
+              >
                 <Icon name="paper-plane" />
               </IconButton>
             )}
@@ -209,15 +338,28 @@ function UsersPane() {
                 label="Desativar"
                 variant="ghost"
                 onClick={async () => {
-                  if (await confirm({ title: 'Desativar usuário', message: `${r.name} perderá o acesso ao escritório imediatamente e suas sessões serão encerradas. Os registros dele serão mantidos.`, confirmLabel: 'Desativar', danger: true }))
+                  if (
+                    await confirm({
+                      title: 'Desativar usuário',
+                      message: `${r.name} perderá o acesso ao escritório imediatamente e suas sessões serão encerradas. Os registros dele serão mantidos.`,
+                      confirmLabel: 'Desativar',
+                      danger: true,
+                    })
+                  )
                     status.mutate({ id: r.id, status: 'INACTIVE' });
-                }} size="icon-sm"
+                }}
+                size="icon-sm"
               >
                 <Icon name="user-times" />
               </IconButton>
             )}
             {r.status === 'INACTIVE' && !r.inviteCancelled && (
-              <IconButton label="Reativar" variant="ghost" onClick={() => status.mutate({ id: r.id, status: 'ACTIVE' })} size="icon-sm">
+              <IconButton
+                label="Reativar"
+                variant="ghost"
+                onClick={() => status.mutate({ id: r.id, status: 'ACTIVE' })}
+                size="icon-sm"
+              >
                 <Icon name="user-check" />
               </IconButton>
             )}
@@ -245,8 +387,15 @@ function MemberModal({ member, onClose }: { member: Member | null; onClose: () =
   const info = PROFILE_INFO[profile];
   const save = useMutation({
     mutationFn: () => {
-      const flags = { profile, isAdmin: profile === 'COLLABORATOR' ? false : isAdmin, canAccessFinancial: fin, canAccessHonoraries: hon };
-      return member ? api.patch(`/office/members/${member.id}`, flags) : api.post('/office/members', { name, email, ...flags });
+      const flags = {
+        profile,
+        isAdmin: profile === 'COLLABORATOR' ? false : isAdmin,
+        canAccessFinancial: fin,
+        canAccessHonoraries: hon,
+      };
+      return member
+        ? api.patch(`/office/members/${member.id}`, flags)
+        : api.post('/office/members', { name, email, ...flags });
     },
     onMutate: () => toast.loading(member ? 'Salvando usuário…' : 'Enviando convite…'),
     onSuccess: (_r, _v, id) => {
@@ -267,23 +416,56 @@ function MemberModal({ member, onClose }: { member: Member | null; onClose: () =
   return (
     <Modal
       open
-      onClose={requestClose} size="xwide"
+      onClose={requestClose}
+      size="xwide"
       title={member ? 'Editar usuário' : 'Adicionar usuário'}
-      footer={<ModalActions onCancel={requestClose} confirmLabel={member ? 'Salvar' : 'Enviar convite'} form="member-form" loading={save.isPending} />}
+      footer={
+        <ModalActions
+          onCancel={requestClose}
+          confirmLabel={member ? 'Salvar' : 'Enviar convite'}
+          form="member-form"
+          loading={save.isPending}
+        />
+      }
     >
-      <form id="member-form" className="stack-sm" onSubmit={(event) => { event.preventDefault(); if (!save.isPending) save.mutate(); }}>
+      <form
+        id="member-form"
+        className="stack-sm"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!save.isPending) save.mutate();
+        }}
+      >
         {member && <p className="muted">O próprio usuário altera o nome no perfil.</p>}
         <FormRow>
           <Field label="Nome" required={!member} htmlFor="m-name" error={errors.name}>
-            <TextInput id="m-name" value={name} onChange={(e) => setName(e.target.value)} disabled={!!member} invalid={!!errors.name} />
+            <TextInput
+              id="m-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              disabled={!!member}
+              invalid={!!errors.name}
+            />
           </Field>
           <Field label="Email" required={!member} htmlFor="m-email" error={errors.email}>
-            <TextInput id="m-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} disabled={!!member} invalid={!!errors.email} />
+            <TextInput
+              id="m-email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              disabled={!!member}
+              invalid={!!errors.email}
+            />
           </Field>
         </FormRow>
         <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-6 max-[900px]:grid-cols-1">
           <Field label="Perfil de acesso" required error={errors.profile}>
-            <RadioGroup vertical value={profile} onChange={setProfile} options={ACCESS_PROFILES.map((p) => ({ value: p, label: ACCESS_PROFILE_LABEL[p] }))} />
+            <RadioGroup
+              vertical
+              value={profile}
+              onChange={setProfile}
+              options={ACCESS_PROFILES.map((p) => ({ value: p, label: ACCESS_PROFILE_LABEL[p] }))}
+            />
           </Field>
           <div className="flex flex-col gap-2 rounded-md bg-muted p-4 text-sm" aria-live="polite">
             <div>
@@ -317,11 +499,13 @@ function MemberModal({ member, onClose }: { member: Member | null; onClose: () =
           {profile !== 'COLLABORATOR' && (
             <Checkbox
               checked={isAdmin}
-              onCheckedChange={(checked) => setIsAdmin((checked === true))}
+              onCheckedChange={(checked) => setIsAdmin(checked === true)}
               label={
                 <>
                   Administrador do escritório
-                  <span className="block text-sm font-normal text-muted-foreground">Pode configurar o Orvya, criar usuários e editar perfis de acesso.</span>
+                  <span className="block text-sm font-normal text-muted-foreground">
+                    Pode configurar o Orvya, criar usuários e editar perfis de acesso.
+                  </span>
                 </>
               }
             />
@@ -329,21 +513,25 @@ function MemberModal({ member, onClose }: { member: Member | null; onClose: () =
           {errors.isAdmin && <span className="money-out">{errors.isAdmin}</span>}
           <Checkbox
             checked={fin}
-            onCheckedChange={(checked) => setFin((checked === true))}
+            onCheckedChange={(checked) => setFin(checked === true)}
             label={
               <>
                 Acesso ao módulo financeiro
-                <span className="block text-sm font-normal text-muted-foreground">Lançamentos, faturas, fluxo de caixa, contas e centros de custo.</span>
+                <span className="block text-sm font-normal text-muted-foreground">
+                  Lançamentos, faturas, fluxo de caixa, contas e centros de custo.
+                </span>
               </>
             }
           />
           <Checkbox
             checked={hon}
-            onCheckedChange={(checked) => setHon((checked === true))}
+            onCheckedChange={(checked) => setHon(checked === true)}
             label={
               <>
                 Acesso aos honorários fora do módulo financeiro
-                <span className="block text-sm font-normal text-muted-foreground">Honorários nos contatos e na aba Honorários do Financeiro.</span>
+                <span className="block text-sm font-normal text-muted-foreground">
+                  Honorários nos contatos e na aba Honorários do Financeiro.
+                </span>
               </>
             }
           />
@@ -359,7 +547,11 @@ function ClientsPane() {
   const [q, setQ] = useState('');
   const dq = useDebounced(q);
   const [open, setOpen] = useState(false);
-  const list = useQuery({ queryKey: ['office', 'portal-clients', dq], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Member[]>('/office/portal-clients', { q: dq || undefined }, { signal }) });
+  const list = useQuery({
+    queryKey: ['office', 'portal-clients', dq],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<Member[]>('/office/portal-clients', { q: dq || undefined }, { signal }),
+  });
   const status = useStatusMutation('portal-clients');
   const resend = useResend('portal-clients');
   const rows = list.data ?? [];
@@ -375,24 +567,69 @@ function ClientsPane() {
         selectionScope={dq}
         onBulkComplete={() => list.refetch()}
         bulkActions={[
-          { label: 'Reenviar convites', when: row => row.status === 'INVITED' || !!row.inviteCancelled, run: row => api.post(`/office/portal-clients/${row.id}/resend-invite`) },
-          { label: 'Desativar acessos', danger: true, when: row => row.status !== 'INACTIVE', confirmation: 'Os clientes selecionados perderão o acesso ao Portal do Cliente.', run: row => api.patch(`/office/portal-clients/${row.id}`, { status: 'INACTIVE' }) },
-          { label: 'Reativar acessos', when: row => row.status === 'INACTIVE' && !row.inviteCancelled, run: row => api.patch(`/office/portal-clients/${row.id}`, { status: 'ACTIVE' }) },
+          {
+            label: 'Reenviar convites',
+            when: (row) => row.status === 'INVITED' || !!row.inviteCancelled,
+            run: (row) => api.post(`/office/portal-clients/${row.id}/resend-invite`),
+          },
+          {
+            label: 'Desativar acessos',
+            danger: true,
+            when: (row) => row.status !== 'INACTIVE',
+            confirmation: 'Os clientes selecionados perderão o acesso ao Portal do Cliente.',
+            run: (row) => api.patch(`/office/portal-clients/${row.id}`, { status: 'INACTIVE' }),
+          },
+          {
+            label: 'Reativar acessos',
+            when: (row) => row.status === 'INACTIVE' && !row.inviteCancelled,
+            run: (row) => api.patch(`/office/portal-clients/${row.id}`, { status: 'ACTIVE' }),
+          },
         ]}
         caption="Clientes com acesso ao portal"
         rows={rows}
-        loading={list.isLoading || list.isPlaceholderData} error={list.isError ? <ErrorCard error={list.error} onRetry={() => list.refetch()} /> : undefined}
+        loading={list.isLoading || list.isPlaceholderData}
+        error={list.isError ? <ErrorCard error={list.error} onRetry={() => list.refetch()} /> : undefined}
         rowKey={(r) => r.id}
         columns={[
-          { key: 'name', header: 'Cliente/e-mail', render: (r) => <div><div className="font-medium">{r.contactName ?? r.name}</div><Sub>{r.email}</Sub></div> },
-          { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (r) => <Badge tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Badge> },
-          { key: 'last', header: 'Último acesso', width: COLUMN_WIDTH.dateTime, render: (r) => (r.lastLoginAt ? date(r.lastLoginAt) : '—') },
-          { key: 'created', header: 'Convidado em', width: COLUMN_WIDTH.date, render: (r) => date(r.createdAt) },
+          {
+            key: 'name',
+            header: 'Cliente/e-mail',
+            render: (r) => (
+              <div>
+                <div className="font-medium">{r.contactName ?? r.name}</div>
+                <Sub>{r.email}</Sub>
+              </div>
+            ),
+          },
+          {
+            key: 'status',
+            header: 'Status',
+            width: COLUMN_WIDTH.status,
+            render: (r) => <Badge tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Badge>,
+          },
+          {
+            key: 'last',
+            header: 'Último acesso',
+            width: COLUMN_WIDTH.dateTime,
+            render: (r) => (r.lastLoginAt ? date(r.lastLoginAt) : '—'),
+          },
+          {
+            key: 'created',
+            header: 'Convidado em',
+            width: COLUMN_WIDTH.date,
+            render: (r) => date(r.createdAt),
+          },
         ]}
         actions={(r) => (
           <>
             {(r.status === 'INVITED' || r.inviteCancelled) && (
-              <IconButton loading={resend.isPending && resend.variables === r.id} label="Reenviar convite" variant="ghost" onClick={() => resend.mutate(r.id)} size="icon-sm">
+              <IconButton
+                loading={resend.isPending && resend.variables === r.id}
+                label="Reenviar convite"
+                variant="ghost"
+                onClick={() => resend.mutate(r.id)}
+                size="icon-sm"
+              >
                 <Icon name="paper-plane" />
               </IconButton>
             )}
@@ -401,21 +638,44 @@ function ClientsPane() {
                 label="Desativar acesso"
                 variant="ghost"
                 onClick={async () => {
-                  if (await confirm({ title: 'Desativar acesso ao portal', message: `${r.contactName ?? r.name} perderá o acesso ao Portal do Cliente.`, confirmLabel: 'Desativar', danger: true }))
+                  if (
+                    await confirm({
+                      title: 'Desativar acesso ao portal',
+                      message: `${r.contactName ?? r.name} perderá o acesso ao Portal do Cliente.`,
+                      confirmLabel: 'Desativar',
+                      danger: true,
+                    })
+                  )
                     status.mutate({ id: r.id, status: 'INACTIVE' });
-                }} size="icon-sm"
+                }}
+                size="icon-sm"
               >
                 <Icon name="user-times" />
               </IconButton>
-            ) : !r.inviteCancelled && (
-              // Convite cancelado só volta pelo "Reenviar convite": a API recusa a reativação sem aceite.
-              <IconButton loading={status.isPending && status.variables?.id === r.id} label="Reativar acesso" variant="ghost" onClick={() => status.mutate({ id: r.id, status: 'ACTIVE' })} size="icon-sm">
-                <Icon name="user-check" />
-              </IconButton>
+            ) : (
+              !r.inviteCancelled && (
+                // Convite cancelado só volta pelo "Reenviar convite": a API recusa a reativação sem aceite.
+                <IconButton
+                  loading={status.isPending && status.variables?.id === r.id}
+                  label="Reativar acesso"
+                  variant="ghost"
+                  onClick={() => status.mutate({ id: r.id, status: 'ACTIVE' })}
+                  size="icon-sm"
+                >
+                  <Icon name="user-check" />
+                </IconButton>
+              )
             )}
           </>
         )}
-        empty={<EmptyState compact illustration="portal" title="Nenhum cliente com acesso ao portal" description="Convide clientes para acompanharem processos, documentos e faturas pelo portal." />}
+        empty={
+          <EmptyState
+            compact
+            illustration="portal"
+            title="Nenhum cliente com acesso ao portal"
+            description="Convide clientes para acompanharem processos, documentos e faturas pelo portal."
+          />
+        }
       />
       {open && <PortalClientModal onClose={() => setOpen(false)} />}
     </>
@@ -435,15 +695,21 @@ function PortalClientModal({ onClose }: { onClose: () => void }) {
   const pick = async (c: AcOption | null, preserveManual = false) => {
     const request = ++selection.current;
     setContact(c);
-    if (!preserveManual) { setEmail(''); manual.current = false; }
+    if (!preserveManual) {
+      setEmail('');
+      manual.current = false;
+    }
     setLookupError(null);
     setLooking(!!c);
     if (!c) return;
     try {
       const full = await api.get<{ emails: { address: string }[] }>(`/contacts/${c.id}`);
       if (request === selection.current && !manual.current) setEmail(full.emails[0]?.address ?? '');
-    } catch (error) { if (request === selection.current) setLookupError(error); }
-    finally { if (request === selection.current) setLooking(false); }
+    } catch (error) {
+      if (request === selection.current) setLookupError(error);
+    } finally {
+      if (request === selection.current) setLooking(false);
+    }
   };
   const save = useMutation({
     mutationFn: () => api.post('/office/portal-clients', { contactId: contact?.id ?? '', email }),
@@ -466,15 +732,53 @@ function PortalClientModal({ onClose }: { onClose: () => void }) {
       open
       onClose={requestClose}
       title="Adicionar cliente ao portal"
-      footer={<ModalActions onCancel={requestClose} confirmLabel="Enviar convite" form="portal-client-form" loading={save.isPending} disabled={looking || !contact || !email.trim()} />}
+      footer={
+        <ModalActions
+          onCancel={requestClose}
+          confirmLabel="Enviar convite"
+          form="portal-client-form"
+          loading={save.isPending}
+          disabled={looking || !contact || !email.trim()}
+        />
+      }
     >
-      <form id="portal-client-form" className="stack-sm" onSubmit={(event) => { event.preventDefault(); if (!save.isPending) save.mutate(); }}>
-        {lookupError != null && <ErrorCard error={lookupError} onRetry={() => { void pick(contact, true); }} />}
+      <form
+        id="portal-client-form"
+        className="stack-sm"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!save.isPending) save.mutate();
+        }}
+      >
+        {lookupError != null && (
+          <ErrorCard
+            error={lookupError}
+            onRetry={() => {
+              void pick(contact, true);
+            }}
+          />
+        )}
         <Field label="Cliente" required error={errors.contactId}>
-          <Autocomplete value={contact} onChange={pick} load={suggest('client')} placeholder="Encontre um cliente" invalid={!!errors.contactId} aria-label="Cliente" />
+          <Autocomplete
+            value={contact}
+            onChange={pick}
+            load={suggest('client')}
+            placeholder="Encontre um cliente"
+            invalid={!!errors.contactId}
+            aria-label="Cliente"
+          />
         </Field>
         <Field label="Email" required htmlFor="pc-email" error={errors.email}>
-          <TextInput id="pc-email" type="email" value={email} onChange={(e) => { manual.current = true; setEmail(e.target.value); }} invalid={!!errors.email} />
+          <TextInput
+            id="pc-email"
+            type="email"
+            value={email}
+            onChange={(e) => {
+              manual.current = true;
+              setEmail(e.target.value);
+            }}
+            invalid={!!errors.email}
+          />
         </Field>
         <p className="muted">O cliente recebe por e-mail o link para criar a senha.</p>
       </form>

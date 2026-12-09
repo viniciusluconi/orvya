@@ -11,9 +11,17 @@ const vars = Object.entries(flat).map(([name, value]) => `  --${name}: ${value};
 const values = resolveTokenValues(flat);
 
 mkdirSync(join(here, 'dist'), { recursive: true });
-writeFileSync(join(here, 'dist/tokens.css'), `/* Gerado por packages/tokens/build.mjs — não editar. */\n:root {\n${vars.join('\n')}\n}\n`);
-const layoutVars = Object.entries(flat).filter(([name]) => isLayoutToken(name)).map(([name, value]) => `  --${name}: ${value};`);
-writeFileSync(join(here, 'dist/layout.css'), `/* Medidas de layout da aplicação, sem cores, fontes ou raios. */\n:root {\n${layoutVars.join('\n')}\n}\n`);
+writeFileSync(
+  join(here, 'dist/tokens.css'),
+  `/* Gerado por packages/tokens/build.mjs — não editar. */\n:root {\n${vars.join('\n')}\n}\n`,
+);
+const layoutVars = Object.entries(flat)
+  .filter(([name]) => isLayoutToken(name))
+  .map(([name, value]) => `  --${name}: ${value};`);
+writeFileSync(
+  join(here, 'dist/layout.css'),
+  `/* Medidas de layout da aplicação, sem cores, fontes ou raios. */\n:root {\n${layoutVars.join('\n')}\n}\n`,
+);
 const ts = [
   '// Gerado por packages/tokens/build.mjs — não editar.',
   `export const tokenValues = ${JSON.stringify(values, null, 2)} as const;`,
@@ -23,6 +31,9 @@ const ts = [
 ].join('\n');
 writeFileSync(join(here, 'dist/tokens.ts'), ts);
 writeFileSync(join(here, 'dist/flat.json'), JSON.stringify(values, null, 2));
-const identity = `/* Identidade gerada de packages/tokens/tokens.json. */\n:root {\n${Object.entries(flat).filter(([name]) => name.startsWith('identity-')).map(([name, value]) => `  --${name}: ${value};`).join('\n')}\n}\n`;
+const identity = `/* Identidade gerada de packages/tokens/tokens.json. */\n:root {\n${Object.entries(flat)
+  .filter(([name]) => name.startsWith('identity-'))
+  .map(([name, value]) => `  --${name}: ${value};`)
+  .join('\n')}\n}\n`;
 writeFileSync(join(here, 'dist/identity.css'), identity);
 console.log(`tokens: ${vars.length} variáveis geradas`);

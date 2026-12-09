@@ -1,11 +1,6 @@
 // presentation/messages.ts (adaptado ao Orvya: textos de diálogo, botões e LIST_TEXT)
 import { plusDays } from '../engine/local-date';
-import type {
-  IndexCode,
-  InterestRule,
-  RateRef,
-  SeriesCode,
-} from '../engine/types';
+import type { IndexCode, InterestRule, RateRef, SeriesCode } from '../engine/types';
 import { DEFAULT_CUTOVER_12, DEFAULT_LEGAL_RATE_START } from '../engine/interest';
 import { formatDate, formatPct } from './format';
 
@@ -87,7 +82,6 @@ export function interestColumn(rule: InterestRule): string | null {
       return 'Juros (SELIC)';
   }
 }
-
 
 /** Mensagens de estado da interface. */
 export const UI_TEXT = {

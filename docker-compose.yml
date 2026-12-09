@@ -66,21 +66,10 @@ x-php-env: &php-env
   SUPPORT_CHATWOOT_HMAC_TOKEN: ${SUPPORT_CHATWOOT_HMAC_TOKEN:-}
   # Servidor MCP do atendimento, para o assistente do Chatwoot: SHA-256 do token. Em branco, fica desligado.
   SUPPORT_MCP_TOKEN_HASH: ${SUPPORT_MCP_TOKEN_HASH:-}
-  # Amicus: "Continuar com ChatGPT" só com CAPTAIN_CHATGPT_CLIENT_ID (aprovado pela OpenAI); login do Codex
-  # (CAPTAIN_CHATGPT_CODEX, renovação com CAPTAIN_CODEX_CLIENT_ID) e token do Claude Code (CAPTAIN_CLAUDE_CODE_TOKEN).
-  # Em branco, o config/orvya.php aplica o padrão.
-  CAPTAIN_CHATGPT_CLIENT_ID: ${CAPTAIN_CHATGPT_CLIENT_ID:-}
-  CAPTAIN_CHATGPT_CODEX: ${CAPTAIN_CHATGPT_CODEX:-}
-  CAPTAIN_CODEX_CLIENT_ID: ${CAPTAIN_CODEX_CLIENT_ID:-}
-  CAPTAIN_CLAUDE_CODE_TOKEN: ${CAPTAIN_CLAUDE_CODE_TOKEN:-}
-  # Serviço ai-login (login das contas de IA pelas CLIs oficiais, isolado): endereço interno e segredo compartilhado.
-  CAPTAIN_AI_LOGIN_URL: ${CAPTAIN_AI_LOGIN_URL:-http://ai-login:3400}
-  CAPTAIN_AI_LOGIN_SECRET: ${CAPTAIN_AI_LOGIN_SECRET:-}
-  CAPTAIN_CHATGPT_AUTHORIZE_URL: ${CAPTAIN_CHATGPT_AUTHORIZE_URL:-}
-  CAPTAIN_CHATGPT_TOKEN_URL: ${CAPTAIN_CHATGPT_TOKEN_URL:-}
-  CAPTAIN_CHATGPT_API_URL: ${CAPTAIN_CHATGPT_API_URL:-}
-  CAPTAIN_CHATGPT_MODEL: ${CAPTAIN_CHATGPT_MODEL:-}
-  CAPTAIN_CHATGPT_SCOPES: ${CAPTAIN_CHATGPT_SCOPES:-}
+  # Captain: a chave de API do Claude. Em branco, vale a que estiver salva em Super Admin › Captain › Configurações.
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  # Embeddings da base de conhecimento do Captain: o serviço `embeddings` deste compose.
+  EMBEDDINGS_URL: ${EMBEDDINGS_URL:-http://embeddings:3500}
   # Notificações push do app do iPhone (APNs): sem APNS_KEY_ID e APNS_KEY_P8, o envio fica desligado.
   APNS_KEY_ID: ${APNS_KEY_ID:-}
   APNS_TEAM_ID: ${APNS_TEAM_ID:-}
@@ -143,8 +132,13 @@ x-backend-run: &backend-run
   pull_policy: never
 
 services:
+  # Postgres com a extensão pgvector (infra/docker/postgres.Dockerfile), que a base de conhecimento do
+  # Captain usa para comparar os embeddings dos trechos de documento.
   postgres:
-    image: postgres:16-alpine
+    image: orvya-php/postgres:${APP_VERSION:-2.0.0}
+    build:
+      context: .
+      dockerfile: infra/docker/postgres.Dockerfile
     restart: unless-stopped
     environment:
       POSTGRES_USER: orvya
@@ -278,6 +272,34 @@ services:
       retries: 10
     networks: [internal]
 
+  # Embeddings da base de conhecimento do Captain, rodando no próprio servidor: o Text Embeddings Inference
+  # da Hugging Face com o modelo multilingual-e5-small (384 dimensões, treinado em português). Fica aqui, e
+  # não numa API de fora, porque a Anthropic não oferece embeddings e nenhuma outra chave pode ser exigida.
+  # O modelo é baixado na primeira subida e guardado em `embeddingsdata`.
+  embeddings:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.9@sha256:2538ea1c9640d3763b15af668039d24172d063b42337b0c27796fc2be180c78d
+    restart: unless-stopped
+    command:
+      - --model-id=${EMBEDDINGS_MODEL:-intfloat/multilingual-e5-small}
+      - --port=3500
+      # Um VPS de 2 vCPUs: lotes pequenos respondem rápido e não tomam a CPU dos outros serviços.
+      - --max-concurrent-requests=8
+      - --max-client-batch-size=32
+      - --tokenization-workers=1
+    mem_limit: ${EMBEDDINGS_MEM_LIMIT:-1500m}
+    environment:
+      # Sem telemetria e sem baixar nada depois do modelo.
+      HF_HUB_DISABLE_TELEMETRY: '1'
+    volumes:
+      - embeddingsdata:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:3500/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 300s
+    networks: [internal]
+
   # Tempo real (SSE de alertas): relay em Node que assina o Redis e repassa os eventos às abas abertas,
   # sem ocupar um processo PHP por conexão. A autorização continua no PHP (rotas internas com REALTIME_TOKEN).
   # Se o relay cair, o nginx volta ao stream PHP (pool app:9001).
@@ -358,24 +380,6 @@ services:
     tmpfs: ['/tmp:mode=1777,size=512m']
     shm_size: 512mb
     mem_limit: ${COURT_BROWSER_MEM_LIMIT:-1280m}
-    networks: [internal]
-
-  # Login das contas de IA dos escritórios e do Motor pelas CLIs oficiais (claude setup-token e codex login
-  # --device-auth). Cada login roda num diretório próprio no tmpfs /sessions e é apagado ao terminar; o contêiner não
-  # grava em disco e só a API fala com ele (rede interna + CAPTAIN_AI_LOGIN_SECRET).
-  ai-login:
-    build:
-      context: .
-      dockerfile: infra/docker/ai-login.Dockerfile
-    image: orvya-php/ai-login:${APP_VERSION:-2.0.0}
-    restart: unless-stopped
-    init: true
-    environment:
-      AI_LOGIN_SECRET: ${CAPTAIN_AI_LOGIN_SECRET:-}
-      AI_LOGIN_MAX_SESSIONS: ${CAPTAIN_AI_LOGIN_MAX_SESSIONS:-8}
-    read_only: true
-    tmpfs: ['/tmp:mode=1777,size=64m', '/sessions:mode=1777,size=64m', '/home/node:mode=1777,size=16m']
-    mem_limit: ${CAPTAIN_AI_LOGIN_MEM_LIMIT:-512m}
     networks: [internal]
 
   # ---------------------------------------------------------------- Git pelo painel (perfil "review")
@@ -554,5 +558,6 @@ networks:
 volumes:
   pgdata:
   redisdata:
+  embeddingsdata:
   miniodata:
   database-control:

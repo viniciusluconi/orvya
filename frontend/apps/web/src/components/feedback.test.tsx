@@ -29,8 +29,13 @@ function Notifications({ action = () => {} }: { action?: () => void }) {
 describe('notificações com Sonner do preset', () => {
   it('mantém os quatro estados do aplicativo e a ação de desfazer', async () => {
     const action = vi.fn();
-    render(<FeedbackProvider><Notifications action={action} /></FeedbackProvider>);
-    for (const tone of ['success', 'error', 'warning', 'info']) fireEvent.click(screen.getByRole('button', { name: tone }));
+    render(
+      <FeedbackProvider>
+        <Notifications action={action} />
+      </FeedbackProvider>,
+    );
+    for (const tone of ['success', 'error', 'warning', 'info'])
+      fireEvent.click(screen.getByRole('button', { name: tone }));
     await waitFor(() => expect(document.querySelectorAll('[data-sonner-toast]')).toHaveLength(4));
     const warning = document.querySelector<HTMLElement>('[data-sonner-toast][data-type="warning"]')!;
     fireEvent.click(within(warning).getByRole('button', { name: 'Desfazer' }));
@@ -50,7 +55,23 @@ describe('ciclo de vida das operações', () => {
 
   it('o aviso de processando é substituído pelo resultado no mesmo lugar, sem acumular', async () => {
     let finish!: (value: number) => void;
-    render(<FeedbackProvider><Operation run={(toast) => void toast.promise(new Promise<number>((r) => { finish = r; }), { loading: 'Atualizando 50 processos…', success: (n) => `${n} processos atualizados com sucesso` })} /></FeedbackProvider>);
+    render(
+      <FeedbackProvider>
+        <Operation
+          run={(toast) =>
+            void toast.promise(
+              new Promise<number>((r) => {
+                finish = r;
+              }),
+              {
+                loading: 'Atualizando 50 processos…',
+                success: (n) => `${n} processos atualizados com sucesso`,
+              },
+            )
+          }
+        />
+      </FeedbackProvider>,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Executar' }));
     await waitFor(() => expect(toasts()).toHaveLength(1));
     expect(toasts()[0].dataset.type).toBe('loading');
@@ -65,50 +86,114 @@ describe('ciclo de vida das operações', () => {
 
   it('falha vira erro com "Tentar novamente"; resultado parcial vira atenção', async () => {
     const retry = vi.fn();
-    render(<FeedbackProvider errorMessage={() => 'Sem conexão com o servidor.'}><Operation run={(toast) => {
-      void toast.promise(Promise.reject(new TypeError('Failed to fetch')), { loading: 'Salvando…', success: 'Salvo', retry }).catch(() => undefined);
-      void toast.promise(Promise.resolve({ done: 35, failed: 15 }), { loading: 'Excluindo…', success: (r) => ({ tone: 'warning', message: `${r.done} de 50 excluídos. ${r.failed} falharam.` }) });
-    }} /></FeedbackProvider>);
+    render(
+      <FeedbackProvider errorMessage={() => 'Sem conexão com o servidor.'}>
+        <Operation
+          run={(toast) => {
+            void toast
+              .promise(Promise.reject(new TypeError('Failed to fetch')), {
+                loading: 'Salvando…',
+                success: 'Salvo',
+                retry,
+              })
+              .catch(() => undefined);
+            void toast.promise(Promise.resolve({ done: 35, failed: 15 }), {
+              loading: 'Excluindo…',
+              success: (r) => ({
+                tone: 'warning',
+                message: `${r.done} de 50 excluídos. ${r.failed} falharam.`,
+              }),
+            });
+          }}
+        />
+      </FeedbackProvider>,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Executar' }));
-    await waitFor(() => expect(document.querySelector('[data-sonner-toast][data-type="error"]')).not.toBeNull());
+    await waitFor(() =>
+      expect(document.querySelector('[data-sonner-toast][data-type="error"]')).not.toBeNull(),
+    );
     const error = document.querySelector<HTMLElement>('[data-sonner-toast][data-type="error"]')!;
     expect(error.textContent).toContain('Sem conexão com o servidor.');
     fireEvent.click(within(error).getByRole('button', { name: 'Tentar novamente' }));
     expect(retry).toHaveBeenCalledOnce();
-    await waitFor(() => expect(document.querySelector('[data-sonner-toast][data-type="warning"]')?.textContent).toContain('35 de 50 excluídos'));
+    await waitFor(() =>
+      expect(document.querySelector('[data-sonner-toast][data-type="warning"]')?.textContent).toContain(
+        '35 de 50 excluídos',
+      ),
+    );
     expect(toasts()).toHaveLength(2);
   });
 
   it('operação cancelada apenas fecha o aviso de processando', async () => {
-    render(<FeedbackProvider><Operation run={(toast) => void toast.promise(Promise.reject(new DOMException('cancelada', 'AbortError')), { loading: 'Realizando busca…', success: 'ok' }).catch(() => undefined)} /></FeedbackProvider>);
+    render(
+      <FeedbackProvider>
+        <Operation
+          run={(toast) =>
+            void toast
+              .promise(Promise.reject(new DOMException('cancelada', 'AbortError')), {
+                loading: 'Realizando busca…',
+                success: 'ok',
+              })
+              .catch(() => undefined)
+          }
+        />
+      </FeedbackProvider>,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Executar' }));
-    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
     expect(document.querySelector('[data-sonner-toast][data-type="error"]')).toBeNull();
     expect(document.querySelector('[data-sonner-toast][data-type="success"]')).toBeNull();
   });
 
   it('operações simultâneas têm avisos independentes', async () => {
-    render(<FeedbackProvider><Operation run={(toast) => {
-      const a = toast.loading('Enviando documento…');
-      const b = toast.loading('Sincronizando agenda…');
-      toast.success('Documento enviado', { id: a });
-      expect(b).not.toBe(a);
-    }} /></FeedbackProvider>);
+    render(
+      <FeedbackProvider>
+        <Operation
+          run={(toast) => {
+            const a = toast.loading('Enviando documento…');
+            const b = toast.loading('Sincronizando agenda…');
+            toast.success('Documento enviado', { id: a });
+            expect(b).not.toBe(a);
+          }}
+        />
+      </FeedbackProvider>,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Executar' }));
     await waitFor(() => expect(toasts()).toHaveLength(2));
-    expect(toasts().map((t) => t.dataset.type).sort()).toEqual(['loading', 'success']);
+    expect(
+      toasts()
+        .map((t) => t.dataset.type)
+        .sort(),
+    ).toEqual(['loading', 'success']);
   });
 });
 
 describe('tema das notificações', () => {
   it('segue a classe do documento, e não a preferência de cor do sistema operacional', async () => {
     const original = window.matchMedia;
-    window.matchMedia = ((query: string) => ({ matches: query.includes('dark'), media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as typeof window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes('dark'),
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+      addListener() {},
+      removeListener() {},
+      onchange: null,
+      dispatchEvent: () => false,
+    })) as typeof window.matchMedia;
     try {
-      render(<FeedbackProvider><Notifications /></FeedbackProvider>);
+      render(
+        <FeedbackProvider>
+          <Notifications />
+        </FeedbackProvider>,
+      );
       fireEvent.click(screen.getByRole('button', { name: 'success' }));
       await waitFor(() => expect(document.querySelector('[data-sonner-toaster]')).not.toBeNull());
-      expect(document.querySelector('[data-sonner-toaster]')!.getAttribute('data-sonner-theme')).toBe('light');
+      expect(document.querySelector('[data-sonner-toaster]')!.getAttribute('data-sonner-theme')).toBe(
+        'light',
+      );
       // As opções passadas pelo FeedbackProvider não descartam as classes do preset.
       expect(document.querySelector('[data-sonner-toast]')!.classList.contains('cn-toast')).toBe(true);
     } finally {
@@ -167,9 +252,13 @@ describe('tooltip shadcn', () => {
     const button = screen.getByRole('button', { name: 'Cadastre sua OAB' });
     act(() => button.focus());
     act(() => vi.advanceTimersByTime(0));
-    expect(screen.getByRole('tooltip').textContent).toBe('Cadastre sua OAB para trazermos os processos em que você atua');
+    expect(screen.getByRole('tooltip').textContent).toBe(
+      'Cadastre sua OAB para trazermos os processos em que você atua',
+    );
     expect(document.querySelector('[data-slot="tooltip-content"]')?.getAttribute('data-side')).toBe('right');
-    expect(document.getElementById(button.getAttribute('aria-describedby')!)?.textContent).toContain('Cadastre sua OAB para trazermos');
+    expect(document.getElementById(button.getAttribute('aria-describedby')!)?.textContent).toContain(
+      'Cadastre sua OAB para trazermos',
+    );
     fireEvent.keyDown(button, { key: 'Escape' });
     expect(screen.queryByRole('tooltip')).toBeNull();
   });

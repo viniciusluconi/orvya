@@ -1,6 +1,25 @@
 import { useMemo, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Autocomplete, Avatar, Badge, Button, Chip, Disclosure, EmptyState, Field, FilterButton, FilterChips, FilterSection, PageHeader, Pagination, Table, TextInput, Toolbar, type Column, type FilterGroup } from '@orvya/ui';
+import {
+  Autocomplete,
+  Avatar,
+  Badge,
+  Button,
+  Chip,
+  Disclosure,
+  EmptyState,
+  Field,
+  FilterButton,
+  FilterChips,
+  FilterSection,
+  PageHeader,
+  Pagination,
+  Table,
+  TextInput,
+  Toolbar,
+  type Column,
+  type FilterGroup,
+} from '@orvya/ui';
 import { api } from '@/lib/api';
 import { dateTime, relative } from '@/lib/format';
 import { CsvButton, ErrorCard, type AdminPage } from '../../ui';
@@ -40,15 +59,37 @@ function periodRange(period: string) {
   return { from: iso(new Date(Date.now() - days * 86400000)), to: iso(new Date()) };
 }
 
-const FILTERS = ['period', 'action', 'actorId', 'actorLabel', 'tenantId', 'tenantLabel', 'origin', 'entity', 'entityId'] as const;
+const FILTERS = [
+  'period',
+  'action',
+  'actorId',
+  'actorLabel',
+  'tenantId',
+  'tenantLabel',
+  'origin',
+  'entity',
+  'entityId',
+] as const;
 /** A área fica no menu lateral, não nos filtros (o mesmo `action` na URL e na API): "Limpar filtros" a mantém. */
 const KEEP = ['action'] as const;
 const AREA_GROUP: FilterGroup = { key: 'action', title: 'Área', allLabel: 'Todas as áreas', options: AREAS };
 
 /** Grupos de escolha única do painel de filtros (o período padrão, 7 dias, não vai para a URL). */
 const GROUPS: FilterGroup[] = [
-  { key: 'period', title: 'Período', options: PERIODS.map((p) => ({ value: p.value === '7d' ? '' : p.value, label: p.label })) },
-  { key: 'origin', title: 'Origem', allLabel: 'Todas as origens', options: [{ value: 'platform', label: 'Só do painel' }, { value: 'impersonation', label: 'Só acessos de atendimento' }] },
+  {
+    key: 'period',
+    title: 'Período',
+    options: PERIODS.map((p) => ({ value: p.value === '7d' ? '' : p.value, label: p.label })),
+  },
+  {
+    key: 'origin',
+    title: 'Origem',
+    allLabel: 'Todas as origens',
+    options: [
+      { value: 'platform', label: 'Só do painel' },
+      { value: 'impersonation', label: 'Só acessos de atendimento' },
+    ],
+  },
 ];
 
 /** Campos do painel além dos grupos: pessoa e escritório (com o nome guardado para a etiqueta do filtro). */
@@ -59,10 +100,24 @@ function activityFields(draft: Record<string, string>, set: (patch: Record<strin
   return (
     <>
       <FilterSection title="Pessoa">
-        <Autocomplete aria-label="Pessoa" placeholder="Digite ao menos 2 letras" minChars={2} value={draft.actorId ? { id: draft.actorId, label: draft.actorLabel || draft.actorId } : null} onChange={(o) => set({ actorId: o?.id ?? '', actorLabel: o?.label ?? '' })} load={loadUsers} />
+        <Autocomplete
+          aria-label="Pessoa"
+          placeholder="Digite ao menos 2 letras"
+          minChars={2}
+          value={draft.actorId ? { id: draft.actorId, label: draft.actorLabel || draft.actorId } : null}
+          onChange={(o) => set({ actorId: o?.id ?? '', actorLabel: o?.label ?? '' })}
+          load={loadUsers}
+        />
       </FilterSection>
       <FilterSection title="Escritório">
-        <Autocomplete aria-label="Escritório" placeholder="Digite ao menos 2 letras" minChars={2} value={draft.tenantId ? { id: draft.tenantId, label: draft.tenantLabel || draft.tenantId } : null} onChange={(o) => set({ tenantId: o?.id ?? '', tenantLabel: o?.label ?? '' })} load={loadTenants} />
+        <Autocomplete
+          aria-label="Escritório"
+          placeholder="Digite ao menos 2 letras"
+          minChars={2}
+          value={draft.tenantId ? { id: draft.tenantId, label: draft.tenantLabel || draft.tenantId } : null}
+          onChange={(o) => set({ tenantId: o?.id ?? '', tenantLabel: o?.label ?? '' })}
+          load={loadTenants}
+        />
       </FilterSection>
     </>
   );
@@ -79,7 +134,11 @@ export default function ActivityPage() {
   const [entityId, setEntityId] = useState(list.filters.entityId);
   const f = list.filters;
   const query = useMemo(() => {
-    const out: Record<string, string> = { ...periodRange(f.period || '7d'), page: String(list.page), pageSize: String(list.pageSize) };
+    const out: Record<string, string> = {
+      ...periodRange(f.period || '7d'),
+      page: String(list.page),
+      pageSize: String(list.pageSize),
+    };
     if (f.action) out.action = f.action;
     if (f.actorId) out.actorId = f.actorId;
     if (f.tenantId) out.tenantId = f.tenantId;
@@ -89,20 +148,43 @@ export default function ActivityPage() {
     if (f.entityId) out.entityId = f.entityId;
     return out;
   }, [f, list.page, list.pageSize]);
-  const q = useQuery({ queryKey: ['sa', 'audit-logs', query], queryFn: ({ signal }) => api.get<AdminPage<AuditItem>>('/superadmin/audit-logs', query, { signal }), placeholderData: keepPreviousData });
+  const q = useQuery({
+    queryKey: ['sa', 'audit-logs', query],
+    queryFn: ({ signal }) => api.get<AdminPage<AuditItem>>('/superadmin/audit-logs', query, { signal }),
+    placeholderData: keepPreviousData,
+  });
   const columns: Column<AuditItem>[] = [
-    { key: 'when', header: 'Quando', render: (r) => <span className="whitespace-nowrap">{relative(r.createdAt)}<span className="block text-xs text-muted-foreground">{dateTime(r.createdAt)}</span></span> },
     {
-      key: 'actor', header: 'Quem',
-      render: (r) => r.actor ? (
-        <span className="flex items-center gap-3 lg:min-w-48">
-          <Avatar name={r.actor.name} decorative />
-          <span className="min-w-0"><span className="block">{r.actor.name}</span>{r.actor.email && <span className="block truncate text-xs text-muted-foreground">{r.actor.email}</span>}</span>
+      key: 'when',
+      header: 'Quando',
+      render: (r) => (
+        <span className="whitespace-nowrap">
+          {relative(r.createdAt)}
+          <span className="block text-xs text-muted-foreground">{dateTime(r.createdAt)}</span>
         </span>
-      ) : <span className="text-muted-foreground">Sistema</span>,
+      ),
     },
     {
-      key: 'action', header: 'Ação',
+      key: 'actor',
+      header: 'Quem',
+      render: (r) =>
+        r.actor ? (
+          <span className="flex items-center gap-3 lg:min-w-48">
+            <Avatar name={r.actor.name} decorative />
+            <span className="min-w-0">
+              <span className="block">{r.actor.name}</span>
+              {r.actor.email && (
+                <span className="block truncate text-xs text-muted-foreground">{r.actor.email}</span>
+              )}
+            </span>
+          </span>
+        ) : (
+          <span className="text-muted-foreground">Sistema</span>
+        ),
+    },
+    {
+      key: 'action',
+      header: 'Ação',
       render: (r) => (
         <span className="flex flex-wrap items-center gap-1">
           <span>{r.summary ?? r.actionLabel ?? r.action}</span>
@@ -110,8 +192,22 @@ export default function ActivityPage() {
         </span>
       ),
     },
-    { key: 'target', header: 'Alvo', render: (r) => <span><span className="text-muted-foreground">{r.entity ?? '—'}</span>{r.tenant && <span className="block text-xs">{r.tenant.name}</span>}</span> },
-    { key: 'ip', header: 'IP', hideBelow: 'lg', render: (r) => <span className="font-mono text-xs">{r.ip ?? '—'}</span> },
+    {
+      key: 'target',
+      header: 'Alvo',
+      render: (r) => (
+        <span>
+          <span className="text-muted-foreground">{r.entity ?? '—'}</span>
+          {r.tenant && <span className="block text-xs">{r.tenant.name}</span>}
+        </span>
+      ),
+    },
+    {
+      key: 'ip',
+      header: 'IP',
+      hideBelow: 'lg',
+      render: (r) => <span className="font-mono text-xs">{r.ip ?? '—'}</span>,
+    },
   ];
   return (
     <>
@@ -120,7 +216,11 @@ export default function ActivityPage() {
         subtitle="Quem fez o quê no painel e nos escritórios."
         actions={<CsvButton path="/superadmin/audit-logs/export.csv" query={query} name="atividades" />}
       />
-      <FilterSectionLayout group={AREA_GROUP} value={f.action} onChange={(action) => list.setFilter({ action })}>
+      <FilterSectionLayout
+        group={AREA_GROUP}
+        value={f.action}
+        onChange={(action) => list.setFilter({ action })}
+      >
         <Toolbar>
           <FilterButton
             title="Filtros das atividades"
@@ -131,18 +231,80 @@ export default function ActivityPage() {
             count={[f.period, f.origin, f.actorId, f.tenantId].filter(Boolean).length}
             onApply={(next) => list.setFilter(next)}
           />
-          {list.hasFilters && <Button variant="link" size="sm" onClick={() => { setEntity(''); setEntityId(''); list.clear(); }}>Limpar filtros</Button>}
+          {list.hasFilters && (
+            <Button
+              variant="link"
+              size="sm"
+              onClick={() => {
+                setEntity('');
+                setEntityId('');
+                list.clear();
+              }}
+            >
+              Limpar filtros
+            </Button>
+          )}
         </Toolbar>
-        <FilterChips className="-mt-2 mb-4" groups={GROUPS} value={f} onRemove={(key) => list.setFilter({ [key]: null })}>
-          {f.actorId && <Chip filter onRemove={() => list.setFilter({ actorId: null, actorLabel: null })}>{`Pessoa: ${f.actorLabel || f.actorId}`}</Chip>}
-          {f.tenantId && <Chip filter onRemove={() => list.setFilter({ tenantId: null, tenantLabel: null })}>{`Escritório: ${f.tenantLabel || f.tenantId}`}</Chip>}
-          {(f.entity || f.entityId) && <Chip filter onRemove={() => { setEntity(''); setEntityId(''); list.setFilter({ entity: null, entityId: null }); }}>{`Item: ${`${f.entity || '—'} ${f.entityId}`.trim()}`}</Chip>}
+        <FilterChips
+          className="-mt-2 mb-4"
+          groups={GROUPS}
+          value={f}
+          onRemove={(key) => list.setFilter({ [key]: null })}
+        >
+          {f.actorId && (
+            <Chip
+              filter
+              onRemove={() => list.setFilter({ actorId: null, actorLabel: null })}
+            >{`Pessoa: ${f.actorLabel || f.actorId}`}</Chip>
+          )}
+          {f.tenantId && (
+            <Chip
+              filter
+              onRemove={() => list.setFilter({ tenantId: null, tenantLabel: null })}
+            >{`Escritório: ${f.tenantLabel || f.tenantId}`}</Chip>
+          )}
+          {(f.entity || f.entityId) && (
+            <Chip
+              filter
+              onRemove={() => {
+                setEntity('');
+                setEntityId('');
+                list.setFilter({ entity: null, entityId: null });
+              }}
+            >{`Item: ${`${f.entity || '—'} ${f.entityId}`.trim()}`}</Chip>
+          )}
         </FilterChips>
-        <Disclosure title="Localizar um item específico" defaultOpen={!!(f.entity || f.entityId)} className="mb-2">
-          <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); list.setFilter({ entity: entity.trim() || null, entityId: entityId.trim() || null }); }}>
-            <Field label="Tipo do item" hint="Ex.: Tenant, User, Plan"><TextInput aria-label="Tipo do item" value={entity} onChange={(e) => setEntity(e.target.value)} className="w-48" /></Field>
-            <Field label="Código do item"><TextInput aria-label="Código do item" value={entityId} onChange={(e) => setEntityId(e.target.value)} className="w-56" /></Field>
-            <Button type="submit" variant="outline">Aplicar</Button>
+        <Disclosure
+          title="Localizar um item específico"
+          defaultOpen={!!(f.entity || f.entityId)}
+          className="mb-2"
+        >
+          <form
+            className="mt-2 flex flex-wrap items-end gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              list.setFilter({ entity: entity.trim() || null, entityId: entityId.trim() || null });
+            }}
+          >
+            <Field label="Tipo do item" hint="Ex.: Tenant, User, Plan">
+              <TextInput
+                aria-label="Tipo do item"
+                value={entity}
+                onChange={(e) => setEntity(e.target.value)}
+                className="w-48"
+              />
+            </Field>
+            <Field label="Código do item">
+              <TextInput
+                aria-label="Código do item"
+                value={entityId}
+                onChange={(e) => setEntityId(e.target.value)}
+                className="w-56"
+              />
+            </Field>
+            <Button type="submit" variant="outline">
+              Aplicar
+            </Button>
           </form>
         </Disclosure>
         <Table
@@ -155,11 +317,23 @@ export default function ActivityPage() {
           error={q.isError && !q.data ? <ErrorCard error={q.error} onRetry={q.refetch} /> : undefined}
           onRowClick={(r) => setOpen(r.id)}
           rowLabel={(r) => `Ver detalhes: ${r.summary ?? r.actionLabel ?? r.action}`}
-          empty={list.hasFilters
-            ? <EmptyState compact filtered title="Nenhuma atividade encontrada" />
-            : <EmptyState compact illustration="history" title="Nenhuma atividade no período" />}
+          empty={
+            list.hasFilters ? (
+              <EmptyState compact filtered title="Nenhuma atividade encontrada" />
+            ) : (
+              <EmptyState compact illustration="history" title="Nenhuma atividade no período" />
+            )
+          }
         />
-        {q.data && <Pagination page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={list.setPage} onPageSize={list.setPageSize} />}
+        {q.data && (
+          <Pagination
+            page={q.data.page}
+            pageSize={q.data.pageSize}
+            total={q.data.total}
+            onPage={list.setPage}
+            onPageSize={list.setPageSize}
+          />
+        )}
       </FilterSectionLayout>
       <AuditDetailModal id={open} onClose={() => setOpen(null)} />
     </>

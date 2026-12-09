@@ -23,17 +23,36 @@ const PLAN_PATH = '/app/plan';
 export function trialText(daysLeft: number | null): { title: string; detail?: string } {
   if (daysLeft === null) return { title: 'Teste grátis' };
   if (daysLeft <= 0) return { title: 'Teste grátis encerrado', detail: 'Contrate um plano para continuar' };
-  return { title: `${daysLeft} ${daysLeft === 1 ? 'dia restante' : 'dias restantes'}`, detail: 'do seu teste grátis' };
+  return {
+    title: `${daysLeft} ${daysLeft === 1 ? 'dia restante' : 'dias restantes'}`,
+    detail: 'do seu teste grátis',
+  };
 }
 
 /** Assinatura fora do teste que não está ativa, com a ação da página do plano (sem assinatura: contratar). */
 const SUBSCRIPTION_NOTICE: Record<string, { title: string; detail: string; label: string }> = {
-  PENDING_PAYMENT: { title: 'Pagamento pendente', detail: 'Conclua a contratação do plano', label: 'Concluir pagamento' },
+  PENDING_PAYMENT: {
+    title: 'Pagamento pendente',
+    detail: 'Conclua a contratação do plano',
+    label: 'Concluir pagamento',
+  },
   PAST_DUE: { title: 'Fatura vencida', detail: 'Regularize para manter o acesso', label: 'Regularizar' },
-  SUSPENDED: { title: 'Assinatura suspensa', detail: 'Regularize para voltar a editar', label: 'Regularizar' },
-  CANCELED: { title: 'Assinatura cancelada', detail: 'Contrate um plano para voltar a editar', label: 'Contratar' },
+  SUSPENDED: {
+    title: 'Assinatura suspensa',
+    detail: 'Regularize para voltar a editar',
+    label: 'Regularizar',
+  },
+  CANCELED: {
+    title: 'Assinatura cancelada',
+    detail: 'Contrate um plano para voltar a editar',
+    label: 'Contratar',
+  },
 };
-const NO_PLAN = { title: 'Nenhum plano ativo', detail: 'Contrate um plano para continuar', label: 'Contratar' };
+const NO_PLAN = {
+  title: 'Nenhum plano ativo',
+  detail: 'Contrate um plano para continuar',
+  label: 'Contratar',
+};
 
 /**
  * O que o fim do menu mostra. No teste grátis, os dias restantes para toda a equipe e o Contratar só para quem gerencia
@@ -43,7 +62,11 @@ const NO_PLAN = { title: 'Nenhum plano ativo', detail: 'Contrate um plano para c
 export function planNotice(tenant: Me['tenant'], canManage: boolean, inPlanFlow: boolean): PlanNotice | null {
   if (!tenant) return null;
   if (tenant.status === 'TRIAL') {
-    return { tone: 'trial', ...trialText(tenant.trialDaysLeft), action: canManage && !inPlanFlow ? { label: 'Contratar', to: PLAN_PATH } : undefined };
+    return {
+      tone: 'trial',
+      ...trialText(tenant.trialDaysLeft),
+      action: canManage && !inPlanFlow ? { label: 'Contratar', to: PLAN_PATH } : undefined,
+    };
   }
   if (tenant.subscriptionStatus === 'ACTIVE' || !canManage || inPlanFlow) return null;
   const { label, ...text } = SUBSCRIPTION_NOTICE[tenant.subscriptionStatus ?? ''] ?? NO_PLAN;
@@ -81,11 +104,22 @@ export function noticeSummary(title: string, detail?: string) {
  * Não tem "Dispensar". No menu recuado vira um ícone de 48 × 36 px, como os itens, com o texto na dica e o mesmo
  * destino da ação.
  */
-export function PlanCard({ tone, title, detail, action, spot, onFront }: PlanNotice & { spot?: DeckSpot; onFront?: (keyboard: boolean) => void }) {
+export function PlanCard({
+  tone,
+  title,
+  detail,
+  action,
+  spot,
+  onFront,
+}: PlanNotice & { spot?: DeckSpot; onFront?: (keyboard: boolean) => void }) {
   const style = TONES[tone];
   const summary = noticeSummary(title, detail);
   const named = action ? `${summary}. ${action.label}` : summary;
-  const compactClass = cn('mx-auto mt-2 mb-3 hidden h-9 w-12 shrink-0 items-center justify-center rounded-sm border group-data-[collapsible=icon]:flex', style.surface, style.icon);
+  const compactClass = cn(
+    'mx-auto mt-2 mb-3 hidden h-9 w-12 shrink-0 items-center justify-center rounded-sm border group-data-[collapsible=icon]:flex',
+    style.surface,
+    style.icon,
+  );
   return (
     <>
       <DeckCard
@@ -97,16 +131,29 @@ export function PlanCard({ tone, title, detail, action, spot, onFront }: PlanNot
         titleClass={style.text}
         description={detail}
         // No teste, a imagem leva aos planos, como o "Contratar" (atalho do mouse, fora do teclado e dos leitores de tela).
-        media={tone === 'trial' && action && (
-          <Link to={action.to} className={CARD_IMAGE} tabIndex={-1} aria-hidden>
-            <TrialArt />
-          </Link>
-        )}
-        action={action && <Link to={action.to} className={CARD_ACTION}>{action.label}</Link>}
+        media={
+          tone === 'trial' &&
+          action && (
+            <Link to={action.to} className={CARD_IMAGE} tabIndex={-1} aria-hidden>
+              <TrialArt />
+            </Link>
+          )
+        }
+        action={
+          action && (
+            <Link to={action.to} className={CARD_ACTION}>
+              {action.label}
+            </Link>
+          )
+        }
       />
       <Tooltip side="right" content={named}>
         {action ? (
-          <Link to={action.to} data-slot="plan-compact" className={cn(compactClass, tone === 'trial' ? 'hover:bg-success/15' : 'hover:bg-warning/15')}>
+          <Link
+            to={action.to}
+            data-slot="plan-compact"
+            className={cn(compactClass, tone === 'trial' ? 'hover:bg-success/15' : 'hover:bg-warning/15')}
+          >
             <Icon name="exclamation-triangle" size="lg" />
             <span className="sr-only">{named}</span>
           </Link>
@@ -131,12 +178,19 @@ export function useOfficePlanNotice(): PlanNotice | null {
 }
 
 /** Card do escritório atual (teste grátis ou assinatura que pede ação). */
-export function OfficePlanCard({ spot, onFront }: { spot?: DeckSpot; onFront?: (keyboard: boolean) => void }) {
+export function OfficePlanCard({
+  spot,
+  onFront,
+}: {
+  spot?: DeckSpot;
+  onFront?: (keyboard: boolean) => void;
+}) {
   const notice = useOfficePlanNotice();
   return notice && <PlanCard {...notice} spot={spot} onFront={onFront} />;
 }
 
-const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const reducedMotion = () =>
+  typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * Fim do menu: o card do plano, o lembrete da OAB e as Novidades do Super Admin numa pilha (`noticeDeck`), no desenho do
@@ -164,7 +218,10 @@ export function OfficeNotices() {
   const staying = deck.filter((id) => !leaving.includes(id));
   const stack = useRef<HTMLDivElement>(null);
   const focusFront = useRef(false);
-  const spot = (id: string): DeckSpot => ({ depth: Math.max(0, staying.indexOf(id)), behind: Math.max(0, staying.length - 1) });
+  const spot = (id: string): DeckSpot => ({
+    depth: Math.max(0, staying.indexOf(id)),
+    behind: Math.max(0, staying.length - 1),
+  });
   const bring = (id: string) => (keyboard: boolean) => {
     const index = staying.indexOf(id);
     if (index <= 0) return;
@@ -178,15 +235,24 @@ export function OfficeNotices() {
     if (staying.length > 1) setOrder([...staying.slice(1), staying[0]]);
   };
   // O card sai animado e só então é dispensado (a novidade no servidor; o lembrete da OAB por uma semana).
-  const dismissOne = (id: string) => (id === 'oab' ? Promise.resolve(oab.remindLater()) : dismissNews.mutateAsync(id.slice('news:'.length)));
+  const dismissOne = (id: string) =>
+    id === 'oab' ? Promise.resolve(oab.remindLater()) : dismissNews.mutateAsync(id.slice('news:'.length));
   const leave = (targets: string[]) => {
     if (!targets.length) return;
     setLeaving((previous) => [...new Set([...previous, ...targets])]);
-    window.setTimeout(() => {
-      void Promise.allSettled(targets.map(dismissOne)).then(() => setLeaving((previous) => previous.filter((id) => !targets.includes(id))));
-    }, reducedMotion() ? 0 : DECK_LEAVE_MS);
+    window.setTimeout(
+      () => {
+        void Promise.allSettled(targets.map(dismissOne)).then(() =>
+          setLeaving((previous) => previous.filter((id) => !targets.includes(id))),
+        );
+      },
+      reducedMotion() ? 0 : DECK_LEAVE_MS,
+    );
   };
-  const dismissible = staying.filter((id) => id === 'oab' || (id.startsWith('news:') && news.find((item) => `news:${item.id}` === id)?.dismissible));
+  const dismissible = staying.filter(
+    (id) =>
+      id === 'oab' || (id.startsWith('news:') && news.find((item) => `news:${item.id}` === id)?.dismissible),
+  );
   // O título clicado some ao ir para a frente: pelo teclado, o foco passa para o card que veio para a frente. Pelo
   // mouse, não (o foco num card tira a sombra dele, pela regra de foco do styles/global.css).
   useLayoutEffect(() => {
@@ -198,19 +264,44 @@ export function OfficeNotices() {
   return (
     <div ref={stack} data-slot="office-notices" className={deckClass(deck.length > 1)}>
       {staying.length > 1 && dismissible.length > 0 && (
-        <button type="button" data-slot="office-notices-dismiss-all" className={DECK_DISMISS_ALL} onClick={() => leave(dismissible)}>
+        <button
+          type="button"
+          data-slot="office-notices-dismiss-all"
+          className={DECK_DISMISS_ALL}
+          onClick={() => leave(dismissible)}
+        >
           <Icon name="times" size="xs" />
           Dispensar tudo
         </button>
       )}
-      <WelcomeOabReminder spot={spot('oab')} leaving={leaving.includes('oab')} onFront={bring('oab')} onDismiss={() => leave(['oab'])} />
+      <WelcomeOabReminder
+        spot={spot('oab')}
+        leaving={leaving.includes('oab')}
+        onFront={bring('oab')}
+        onDismiss={() => leave(['oab'])}
+      />
       <OfficePlanCard spot={spot('plan')} onFront={bring('plan')} />
       {news.map((item) => {
         const id = `news:${item.id}`;
-        return <NewsCard key={item.id} notice={item} spot={spot(id)} leaving={leaving.includes(id)} onFront={bring(id)} onDismiss={() => leave([id])} />;
+        return (
+          <NewsCard
+            key={item.id}
+            notice={item}
+            spot={spot(id)}
+            leaving={leaving.includes(id)}
+            onFront={bring(id)}
+            onDismiss={() => leave([id])}
+          />
+        );
       })}
       {staying.length > 1 && (
-        <button type="button" data-slot="office-notices-next" aria-label="Mostrar o próximo card" className={DECK_NEXT} onClick={next}>
+        <button
+          type="button"
+          data-slot="office-notices-next"
+          aria-label="Mostrar o próximo card"
+          className={DECK_NEXT}
+          onClick={next}
+        >
           <Icon name="angle-down" size="xs" />
         </button>
       )}

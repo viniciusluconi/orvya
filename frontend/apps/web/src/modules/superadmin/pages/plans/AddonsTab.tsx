@@ -14,10 +14,27 @@ import { EntityCard, ENTITY_CARD_GRID } from '../../kit';
  * gaveta dele.
  */
 export function AddonsTab({ onOpen }: { onOpen: (id: string) => void }) {
-  const q = useQuery({ queryKey: ['sa', 'plans', 'list', {}], queryFn: ({ signal }) => api.get<PlanAdmin[]>('/superadmin/plans', {}, { signal }) });
+  const q = useQuery({
+    queryKey: ['sa', 'plans', 'list', {}],
+    queryFn: ({ signal }) => api.get<PlanAdmin[]>('/superadmin/plans', {}, { signal }),
+  });
   if (q.isError && !q.data) return <ErrorCard error={q.error} onRetry={q.refetch} />;
-  if (!q.data) return <div className={ENTITY_CARD_GRID}>{Array.from({ length: 3 }, (_, i) => <Skeleton key={i} height={190} />)}</div>;
-  if (!q.data.length) return <EmptyState illustration="plans" title="Nenhum plano cadastrado" description="Os adicionais são definidos em cada plano." />;
+  if (!q.data)
+    return (
+      <div className={ENTITY_CARD_GRID}>
+        {Array.from({ length: 3 }, (_, i) => (
+          <Skeleton key={i} height={190} />
+        ))}
+      </div>
+    );
+  if (!q.data.length)
+    return (
+      <EmptyState
+        illustration="plans"
+        title="Nenhum plano cadastrado"
+        description="Os adicionais são definidos em cada plano."
+      />
+    );
   return (
     <ul aria-label="Adicionais por plano" className={cn(ENTITY_CARD_GRID, 'm-0 list-none p-0')}>
       {q.data.map((p) => {
@@ -29,10 +46,14 @@ export function AddonsTab({ onOpen }: { onOpen: (id: string) => void }) {
               icon={<Icon name="user-plus" />}
               iconActive={offered.length > 0}
               onOpen={() => onOpen(p.id)}
-              status={<>
-                <Badge tone={p.isActive ? 'success' : 'neutral'}>{!p.isActive ? 'Arquivado' : p.isPublic ? 'Vendendo' : 'Interno'}</Badge>
-                {!offered.length && <span className="text-xs text-muted-foreground">Sem adicionais</span>}
-              </>}
+              status={
+                <>
+                  <Badge tone={p.isActive ? 'success' : 'neutral'}>
+                    {!p.isActive ? 'Arquivado' : p.isPublic ? 'Vendendo' : 'Interno'}
+                  </Badge>
+                  {!offered.length && <span className="text-xs text-muted-foreground">Sem adicionais</span>}
+                </>
+              }
               facts={[{ label: 'Assinantes', value: p.subscribers }]}
             >
               {offered.length > 0 && (
@@ -43,8 +64,15 @@ export function AddonsTab({ onOpen }: { onOpen: (id: string) => void }) {
                     return (
                       <li key={type}>
                         <span className="block text-xs text-muted-foreground">{ADDON_LABEL[type]}</span>
-                        <span className="block font-heading text-xl font-semibold tabular-nums">{money(addon.unitPrice)}<span className="ml-1 font-sans text-sm font-normal text-muted-foreground">/mês por unidade</span></span>
-                        <span className="block text-sm text-muted-foreground">{addon.included} incluído(s) · até {addon.maxQuantity}</span>
+                        <span className="block font-heading text-xl font-semibold tabular-nums">
+                          {money(addon.unitPrice)}
+                          <span className="ml-1 font-sans text-sm font-normal text-muted-foreground">
+                            /mês por unidade
+                          </span>
+                        </span>
+                        <span className="block text-sm text-muted-foreground">
+                          {addon.included} incluído(s) · até {addon.maxQuantity}
+                        </span>
                       </li>
                     );
                   })}

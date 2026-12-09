@@ -1,9 +1,25 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Badge, Banner, Button, Card, DescriptionList, Icon, Skeleton, useConfirm, useToast } from '@orvya/ui';
+import {
+  Badge,
+  Banner,
+  Button,
+  Card,
+  DescriptionList,
+  Icon,
+  Skeleton,
+  useConfirm,
+  useToast,
+} from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { date, dateTime } from '@/lib/format';
-import { efiBase, efiKey, useEfiCertificate, type CertificateProbe, type EfiCertificate } from './efiCertificate';
+import {
+  efiBase,
+  efiKey,
+  useEfiCertificate,
+  type CertificateProbe,
+  type EfiCertificate,
+} from './efiCertificate';
 
 /**
  * Certificado .p12 da API Pix da Efí: necessário para o extrato da conta (a API Cobranças dispensa). O arquivo
@@ -30,7 +46,10 @@ export function EfiCertificateCard({ accountId, canEdit }: { accountId: string; 
     onMutate: () => toast.loading('Enviando certificado…'),
     onSuccess: (r, _v, id) => {
       done(r);
-      if (r.probes?.some((p) => !p.ok)) toast.warning('Certificado salvo, mas a Efí recusou alguns escopos. Confira os escopos testados.', { id });
+      if (r.probes?.some((p) => !p.ok))
+        toast.warning('Certificado salvo, mas a Efí recusou alguns escopos. Confira os escopos testados.', {
+          id,
+        });
       else toast.success('Certificado salvo. O extrato será sincronizado em instantes.', { id });
     },
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
@@ -48,7 +67,11 @@ export function EfiCertificateCard({ accountId, canEdit }: { accountId: string; 
   const remove = useMutation({
     mutationFn: () => api.del(`${efiBase(accountId)}/certificate`),
     onMutate: () => toast.loading('Removendo certificado…'),
-    onSuccess: (_r, _v, id) => (qc.invalidateQueries({ queryKey: efiKey(accountId) }), setProbes(null), toast.success('Certificado removido.', { id })),
+    onSuccess: (_r, _v, id) => (
+      qc.invalidateQueries({ queryKey: efiKey(accountId) }),
+      setProbes(null),
+      toast.success('Certificado removido.', { id })
+    ),
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
   const c = cert.data;
@@ -59,14 +82,27 @@ export function EfiCertificateCard({ accountId, canEdit }: { accountId: string; 
       action={
         canEdit && c?.present ? (
           <div className="row">
-            <Button variant="outline" size="sm" loading={test.isPending} onClick={() => test.mutate()}>Testar</Button>
-            <Button variant="outline" size="sm" loading={upload.isPending} onClick={pick}>Trocar certificado</Button>
+            <Button variant="outline" size="sm" loading={test.isPending} onClick={() => test.mutate()}>
+              Testar
+            </Button>
+            <Button variant="outline" size="sm" loading={upload.isPending} onClick={pick}>
+              Trocar certificado
+            </Button>
             <Button
               variant="destructive"
               size="sm"
               loading={remove.isPending}
               onClick={async () => {
-                if (await confirm({ title: 'Remover certificado?', message: 'O saldo e o extrato da conta deixam de ser atualizados. As cobranças não são afetadas.', confirmLabel: 'Remover', danger: true })) remove.mutate();
+                if (
+                  await confirm({
+                    title: 'Remover certificado?',
+                    message:
+                      'O saldo e o extrato da conta deixam de ser atualizados. As cobranças não são afetadas.',
+                    confirmLabel: 'Remover',
+                    danger: true,
+                  })
+                )
+                  remove.mutate();
               }}
             >
               Remover
@@ -91,11 +127,16 @@ export function EfiCertificateCard({ accountId, canEdit }: { accountId: string; 
       ) : !c.present ? (
         <div className="stack-sm">
           <p style={{ margin: 0 }}>
-            Para gerar o extrato da conta Efí em Relatórios, envie o certificado da sua aplicação. Na Efí: <strong>API › Meus certificados</strong>, gere o certificado do mesmo ambiente desta conta ({c.environment === 'PRODUCTION' ? 'produção' : 'homologação'}) e baixe o arquivo .p12. Na aplicação, ative os escopos de consulta de saldo, Pix recebidos e Pix enviados.
+            Para gerar o extrato da conta Efí em Relatórios, envie o certificado da sua aplicação. Na Efí:{' '}
+            <strong>API › Meus certificados</strong>, gere o certificado do mesmo ambiente desta conta (
+            {c.environment === 'PRODUCTION' ? 'produção' : 'homologação'}) e baixe o arquivo .p12. Na
+            aplicação, ative os escopos de consulta de saldo, Pix recebidos e Pix enviados.
           </p>
           {canEdit ? (
             <div>
-              <Button icon={<Icon name="file-upload" />} loading={upload.isPending} onClick={pick}>Enviar certificado (.p12)</Button>
+              <Button icon={<Icon name="file-upload" />} loading={upload.isPending} onClick={pick}>
+                Enviar certificado (.p12)
+              </Button>
             </div>
           ) : (
             <Banner tone="gray">Somente administradores podem enviar o certificado.</Banner>
@@ -107,13 +148,21 @@ export function EfiCertificateCard({ accountId, canEdit }: { accountId: string; 
             items={[
               ['Impressão digital', c.fingerprint],
               ['Válido até', c.expiresAt ? date(c.expiresAt) : 'Não informado no arquivo'],
-              ['Extrato sincronizado', c.statementSyncedAt ? dateTime(c.statementSyncedAt) : 'Aguardando a primeira sincronização'],
+              [
+                'Extrato sincronizado',
+                c.statementSyncedAt ? dateTime(c.statementSyncedAt) : 'Aguardando a primeira sincronização',
+              ],
             ]}
           />
           {c.expired ? (
-            <Banner tone="danger">O certificado venceu. Gere um novo na Efí e envie aqui para voltar a atualizar saldo e extrato.</Banner>
+            <Banner tone="danger">
+              O certificado venceu. Gere um novo na Efí e envie aqui para voltar a atualizar saldo e extrato.
+            </Banner>
           ) : c.expiringSoon ? (
-            <Banner tone="warning">O certificado vence em {c.expiresAt ? date(c.expiresAt) : 'breve'}. Gere um novo na Efí antes do vencimento.</Banner>
+            <Banner tone="warning">
+              O certificado vence em {c.expiresAt ? date(c.expiresAt) : 'breve'}. Gere um novo na Efí antes do
+              vencimento.
+            </Banner>
           ) : null}
         </div>
       )}
@@ -122,13 +171,19 @@ export function EfiCertificateCard({ accountId, canEdit }: { accountId: string; 
           {probes.map((p) => (
             <span key={p.scope} title={p.message ?? undefined}>
               <Badge tone={p.ok ? 'success' : 'danger'} pill>
-                <Icon name={p.ok ? 'check' : 'times'} aria-label={p.ok ? 'Autorizado' : 'Recusado'} /> {p.label}
+                <Icon name={p.ok ? 'check' : 'times'} aria-label={p.ok ? 'Autorizado' : 'Recusado'} />{' '}
+                {p.label}
               </Badge>
             </span>
           ))}
         </div>
       )}
-      {probes?.some((p) => !p.ok) && <p className="muted" style={{ marginBottom: 0 }}>Escopos recusados: ative-os na aplicação da Efí (API › Aplicações › editar escopos) e clique em Testar.</p>}
+      {probes?.some((p) => !p.ok) && (
+        <p className="muted" style={{ marginBottom: 0 }}>
+          Escopos recusados: ative-os na aplicação da Efí (API › Aplicações › editar escopos) e clique em
+          Testar.
+        </p>
+      )}
     </Card>
   );
 }

@@ -31,7 +31,8 @@ export const masks = {
   cep: (v: string) => apply('00000-000', v),
   cpf: (v: string) => apply('000.000.000-00', v),
   cnpj: (v: string) => apply('00.000.000/0000-00', v),
-  cpfCnpj: (v: string) => (digits(v).length <= 11 ? apply('000.000.000-00', v) : apply('00.000.000/0000-00', v)),
+  cpfCnpj: (v: string) =>
+    digits(v).length <= 11 ? apply('000.000.000-00', v) : apply('00.000.000/0000-00', v),
   phone: (v: string) => formatNationalPhone(phoneDigits(v)),
   /** Quando a tela aceita outros países, o + já vale como primeira tecla. Não trunca DDI nem converte
    * um número longo em um telefone brasileiro diferente e válido: a validação continua no formulário. */

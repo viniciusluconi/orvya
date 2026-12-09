@@ -13,11 +13,7 @@ import {
 import { ChevronDownIcon, Funnel } from '@orvya/ui/icons';
 import { Checkbox, RadioGroup } from './Form';
 import { Chip } from './Chips';
-import {
-  Popover as PopoverRoot,
-  PopoverAnchor,
-  PopoverContent,
-} from '@orvya/ui/shadcn/popover';
+import { Popover as PopoverRoot, PopoverAnchor, PopoverContent } from '@orvya/ui/shadcn/popover';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -74,7 +70,9 @@ function isLaterLayer(element: HTMLElement, target: Node) {
 /** Devolve o foco ao controle da âncora (campo ou botão) depois de fechar por Escape. */
 function focusAnchor(anchor: HTMLElement | null) {
   if (!anchor) return;
-  const control = anchor.matches('button, input') ? anchor : anchor.querySelector<HTMLElement>('input, button');
+  const control = anchor.matches('button, input')
+    ? anchor
+    : anchor.querySelector<HTMLElement>('input, button');
   control?.focus({ preventScroll: true });
 }
 
@@ -166,13 +164,18 @@ export function Popover({
           'w-auto min-w-[var(--size-popover-min-w)] max-w-[calc(100vw-var(--space-5))] overflow-auto overscroll-contain p-0',
           // Calendários (com atalhos e horários) cabem inteiros, sem rolagem: só o espaço livre da tela limita a altura, e o
           // painel abre para cima quando não cabe embaixo.
-          variant === 'calendar' ? 'max-h-(--radix-popover-content-available-height)' : 'max-h-[min(var(--size-popover-max-h),70dvh,var(--radix-popover-content-available-height))]',
+          variant === 'calendar'
+            ? 'max-h-(--radix-popover-content-available-height)'
+            : 'max-h-[min(var(--size-popover-max-h),70dvh,var(--radix-popover-content-available-height))]',
           matchWidth && 'w-(--radix-popover-trigger-width) min-w-(--radix-popover-trigger-width)',
           className,
           variant === 'search' && '[&>[data-slot=command]]:rounded-[inherit]',
         )}
         // Combobox e listas mantêm o foco no campo; diálogos (`trapFocus`) usam o ciclo de foco compartilhado.
-        onOpenAutoFocus={(event) => { event.preventDefault(); initialFocus?.current?.focus({ preventScroll: true }); }}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          initialFocus?.current?.focus({ preventScroll: true });
+        }}
         onCloseAutoFocus={(event) => event.preventDefault()}
         onFocusOutside={(event) => event.preventDefault()}
         onEscapeKeyDown={() => focusAnchor(anchor.current)}
@@ -286,7 +289,11 @@ export function Dropdown({
           .filter((i) => !i.hidden)
           // Grupos sem título: o início de cada grupo vira uma divisória simples, só entre grupos (nunca no topo, no fim
           // nem duas seguidas). O nome do grupo fica no rótulo acessível da divisória.
-          .filter((i, idx, list) => !(i.separator || i.group) || (idx > 0 && idx < list.length - 1 && !list[idx - 1].separator && !list[idx - 1].group))
+          .filter(
+            (i, idx, list) =>
+              !(i.separator || i.group) ||
+              (idx > 0 && idx < list.length - 1 && !list[idx - 1].separator && !list[idx - 1].group),
+          )
           .map((i, idx) =>
             i.separator || i.group ? (
               <DropdownMenuSeparator key={idx} aria-label={i.group} />
@@ -334,7 +341,13 @@ export function FilterPanel({
 }) {
   return (
     // Como um Popover do shadcn com formulário: 16 px de respiro, seções com título em destaque e o rodapé separado.
-    <div data-filter-panel="" className={cn('flex max-w-[calc(100vw-var(--space-5))] min-w-[min(var(--size-filter-w),calc(100vw-var(--space-5)))] flex-col gap-4 p-4', className)}>
+    <div
+      data-filter-panel=""
+      className={cn(
+        'flex max-w-[calc(100vw-var(--space-5))] min-w-[min(var(--size-filter-w),calc(100vw-var(--space-5)))] flex-col gap-4 p-4',
+        className,
+      )}
+    >
       {children}
       <div className="-mx-4 flex flex-wrap justify-end gap-2 border-t border-border px-4 pt-3">
         <Button type="button" variant="cancel" size="sm" onClick={onCancel}>
@@ -354,25 +367,36 @@ export function FilterPanel({
  * com n filtros aplicados. Outro `label` (ex.: "Exibir" da agenda) segue com texto e seta. O mesmo gatilho do
  * `FilterButton`, para as telas que montam o próprio `FilterPanel`.
  */
-export const FilterTrigger = forwardRef<HTMLButtonElement, Omit<ComponentProps<typeof Button>, 'children'> & { count?: number; label?: string }>(
-  function FilterTrigger({ count = 0, label = 'Filtrar', className, ...props }, ref) {
-    if (label === 'Filtrar') {
-      const name = count > 0 ? `${label} (${count})` : label;
-      return (
-        <Button ref={ref} type="button" variant="filter" size="icon-sm" aria-haspopup="dialog" aria-label={name} title={name} className={className} {...props}>
-          <Funnel aria-hidden />
-        </Button>
-      );
-    }
+export const FilterTrigger = forwardRef<
+  HTMLButtonElement,
+  Omit<ComponentProps<typeof Button>, 'children'> & { count?: number; label?: string }
+>(function FilterTrigger({ count = 0, label = 'Filtrar', className, ...props }, ref) {
+  if (label === 'Filtrar') {
+    const name = count > 0 ? `${label} (${count})` : label;
     return (
-      <Button ref={ref} type="button" variant="filter" aria-haspopup="dialog" className={className} {...props}>
-        {label}
-        {count > 0 ? <span className="sr-only"> ({count})</span> : null}
-        <ChevronDownIcon aria-hidden />
+      <Button
+        ref={ref}
+        type="button"
+        variant="filter"
+        size="icon-sm"
+        aria-haspopup="dialog"
+        aria-label={name}
+        title={name}
+        className={className}
+        {...props}
+      >
+        <Funnel aria-hidden />
       </Button>
     );
-  },
-);
+  }
+  return (
+    <Button ref={ref} type="button" variant="filter" aria-haspopup="dialog" className={className} {...props}>
+      {label}
+      {count > 0 ? <span className="sr-only"> ({count})</span> : null}
+      <ChevronDownIcon aria-hidden />
+    </Button>
+  );
+});
 
 /** Um grupo de opções do `FilterButton`: escolha única (rádios) ou várias (caixas, valor separado por vírgulas). */
 export interface FilterGroup {
@@ -384,7 +408,8 @@ export interface FilterGroup {
   allLabel?: string;
 }
 
-const describeOption = (option: FilterGroup['options'][number]) => `${option.label}${option.count !== undefined ? ` (${option.count.toLocaleString('pt-BR')})` : ''}`;
+const describeOption = (option: FilterGroup['options'][number]) =>
+  `${option.label}${option.count !== undefined ? ` (${option.count.toLocaleString('pt-BR')})` : ''}`;
 
 /** Filtros aplicados de `groups` (para o contador do botão e as etiquetas removíveis). */
 export function activeFilters(groups: FilterGroup[], value: Record<string, string | undefined>) {
@@ -393,7 +418,9 @@ export function activeFilters(groups: FilterGroup[], value: Record<string, strin
     if (!raw) return [];
     if (group.multiple) {
       const chosen = raw.split(',').filter(Boolean);
-      const labels = chosen.map((item) => group.options.find((option) => option.value === item)?.label ?? item);
+      const labels = chosen.map(
+        (item) => group.options.find((option) => option.value === item)?.label ?? item,
+      );
       return chosen.length ? [{ key: group.key, label: `${group.title}: ${labels.join(', ')}` }] : [];
     }
     const option = group.options.find((item) => item.value === raw);
@@ -406,14 +433,30 @@ export function activeFilters(groups: FilterGroup[], value: Record<string, strin
  * `className="-mt-2 mb-4"`). `children` acrescenta etiquetas de filtros que não são grupos do painel (pessoa,
  * escritório, período), no mesmo formato (`Chip filter`); sem `groups`, só as de `children` aparecem.
  */
-export function FilterChips({ groups = [], value = {}, onRemove, className, children }: { groups?: FilterGroup[]; value?: Record<string, string | undefined>; onRemove?: (key: string) => void; className?: string; children?: ReactNode }) {
+export function FilterChips({
+  groups = [],
+  value = {},
+  onRemove,
+  className,
+  children,
+}: {
+  groups?: FilterGroup[];
+  value?: Record<string, string | undefined>;
+  onRemove?: (key: string) => void;
+  className?: string;
+  children?: ReactNode;
+}) {
   const active = activeFilters(groups, value);
   const extra = Array.isArray(children) ? children.some(Boolean) : !!children;
   if (!active.length && !extra) return null;
   return (
     <div data-slot="filter-chips" className={cn('flex flex-wrap gap-2', className)}>
       {children}
-      {active.map((filter) => <Chip key={filter.key} filter onRemove={onRemove ? () => onRemove(filter.key) : undefined}>{filter.label}</Chip>)}
+      {active.map((filter) => (
+        <Chip key={filter.key} filter onRemove={onRemove ? () => onRemove(filter.key) : undefined}>
+          {filter.label}
+        </Chip>
+      ))}
     </div>
   );
 }
@@ -447,13 +490,29 @@ export interface FilterButtonProps {
  * Filtros de uma página reunidos num só botão: abre o painel (`FilterPanel`) com os grupos e os campos próprios e aplica
  * tudo junto em "Aplicar"; "Cancelar" descarta o rascunho. O foco fica preso no painel e volta ao botão ao fechar.
  */
-export function FilterButton({ label = 'Filtrar', title, className, panelClassName, groups, value = {}, onApply, fields, fieldKeys = [], children, count }: FilterButtonProps) {
+export function FilterButton({
+  label = 'Filtrar',
+  title,
+  className,
+  panelClassName,
+  groups,
+  value = {},
+  onApply,
+  fields,
+  fieldKeys = [],
+  children,
+  count,
+}: FilterButtonProps) {
   const anchor = useRef<HTMLButtonElement>(null);
   const id = useId();
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   const standard = !!groups || !!fields;
-  const applied = count ?? (standard ? activeFilters(groups ?? [], value).length + fieldKeys.filter((key) => !!value[key]).length : 0);
+  const applied =
+    count ??
+    (standard
+      ? activeFilters(groups ?? [], value).length + fieldKeys.filter((key) => !!value[key]).length
+      : 0);
   return (
     <>
       <FilterTrigger
@@ -465,16 +524,45 @@ export function FilterButton({ label = 'Filtrar', title, className, panelClassNa
         aria-controls={open ? id : undefined}
         onClick={() => setOpen((current) => !current)}
       />
-      <Popover variant="filter" anchor={anchor} id={id} open={open} onClose={close} trapFocus role="dialog" label={title ?? label} className={panelClassName}>
-        {standard
-          ? <FilterGroupsPanel groups={groups ?? []} value={value} fields={fields} fieldKeys={fieldKeys} onCancel={close} onApply={(next) => { onApply?.(next); close(); }} />
-          : children?.(close)}
+      <Popover
+        variant="filter"
+        anchor={anchor}
+        id={id}
+        open={open}
+        onClose={close}
+        trapFocus
+        role="dialog"
+        label={title ?? label}
+        className={panelClassName}
+      >
+        {standard ? (
+          <FilterGroupsPanel
+            groups={groups ?? []}
+            value={value}
+            fields={fields}
+            fieldKeys={fieldKeys}
+            onCancel={close}
+            onApply={(next) => {
+              onApply?.(next);
+              close();
+            }}
+          />
+        ) : (
+          children?.(close)
+        )}
       </Popover>
     </>
   );
 }
 
-function FilterGroupsPanel({ groups, value, fields, fieldKeys, onCancel, onApply }: {
+function FilterGroupsPanel({
+  groups,
+  value,
+  fields,
+  fieldKeys,
+  onCancel,
+  onApply,
+}: {
   groups: FilterGroup[];
   value: Record<string, string | undefined>;
   fields?: FilterButtonProps['fields'];
@@ -482,11 +570,22 @@ function FilterGroupsPanel({ groups, value, fields, fieldKeys, onCancel, onApply
   onCancel: () => void;
   onApply: (next: Record<string, string>) => void;
 }) {
-  const [draft, setDraft] = useState<Record<string, string>>(() => Object.fromEntries([...groups.map((group) => group.key), ...fieldKeys].map((key) => [key, value[key] ?? ''])));
+  const [draft, setDraft] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      [...groups.map((group) => group.key), ...fieldKeys].map((key) => [key, value[key] ?? '']),
+    ),
+  );
   const set = (patch: Record<string, string>) => setDraft((current) => ({ ...current, ...patch }));
   return (
     <FilterPanel onCancel={onCancel} onApply={() => onApply(draft)}>
-      {groups.map((group) => <FilterGroupSection key={group.key} group={group} value={draft[group.key] ?? ''} onChange={(next) => set({ [group.key]: next })} />)}
+      {groups.map((group) => (
+        <FilterGroupSection
+          key={group.key}
+          group={group}
+          value={draft[group.key] ?? ''}
+          onChange={(next) => set({ [group.key]: next })}
+        />
+      ))}
       {fields?.(draft, set)}
     </FilterPanel>
   );
@@ -498,7 +597,14 @@ function FilterGroupsPanel({ groups, value, fields, fieldKeys, onCancel, onApply
  * de filtros, quem rola é o painel). `listClassName` só para quem precisa limitar a lista, como o `MultiSelectFilter`, em
  * que a lista é o próprio filtro. `empty` é o texto quando não há opções a mostrar.
  */
-export function FilterCheckboxGroup({ title, options, selected, onChange, empty, listClassName }: {
+export function FilterCheckboxGroup({
+  title,
+  options,
+  selected,
+  onChange,
+  empty,
+  listClassName,
+}: {
   title: string;
   options: { value: string; label: string; disabled?: boolean }[];
   selected: string[];
@@ -509,7 +615,13 @@ export function FilterCheckboxGroup({ title, options, selected, onChange, empty,
   return (
     <FilterSection
       title={title}
-      action={selected.length ? <Button type="button" variant="link" size="sm" onClick={() => onChange([])}>Limpar</Button> : undefined}
+      action={
+        selected.length ? (
+          <Button type="button" variant="link" size="sm" onClick={() => onChange([])}>
+            Limpar
+          </Button>
+        ) : undefined
+      }
     >
       <div role="group" aria-label={title} className={cn('flex flex-col gap-2', listClassName)}>
         {options.map((option) => (
@@ -518,7 +630,13 @@ export function FilterCheckboxGroup({ title, options, selected, onChange, empty,
             label={option.label}
             disabled={option.disabled}
             checked={selected.includes(option.value)}
-            onCheckedChange={(checked) => onChange(checked === true ? [...selected, option.value] : selected.filter((item) => item !== option.value))}
+            onCheckedChange={(checked) =>
+              onChange(
+                checked === true
+                  ? [...selected, option.value]
+                  : selected.filter((item) => item !== option.value),
+              )
+            }
           />
         ))}
         {!options.length && empty && <span className="text-sm text-muted-foreground">{empty}</span>}
@@ -528,7 +646,15 @@ export function FilterCheckboxGroup({ title, options, selected, onChange, empty,
 }
 
 /** Um grupo do painel de filtros: rádios (escolha única, com a opção que limpa o grupo) ou caixas (várias, separadas por vírgula). */
-export function FilterGroupSection({ group, value, onChange }: { group: FilterGroup; value: string; onChange: (next: string) => void }) {
+export function FilterGroupSection({
+  group,
+  value,
+  onChange,
+}: {
+  group: FilterGroup;
+  value: string;
+  onChange: (next: string) => void;
+}) {
   if (group.multiple) {
     return (
       <FilterCheckboxGroup
@@ -539,10 +665,18 @@ export function FilterGroupSection({ group, value, onChange }: { group: FilterGr
       />
     );
   }
-  const options = group.options.some((option) => option.value === '') ? group.options : [{ value: '', label: group.allLabel ?? 'Todos' }, ...group.options];
+  const options = group.options.some((option) => option.value === '')
+    ? group.options
+    : [{ value: '', label: group.allLabel ?? 'Todos' }, ...group.options];
   return (
     <FilterSection title={group.title}>
-      <RadioGroup ariaLabel={group.title} vertical value={value} options={options.map((option) => ({ value: option.value, label: describeOption(option) }))} onChange={onChange} />
+      <RadioGroup
+        ariaLabel={group.title}
+        vertical
+        value={value}
+        options={options.map((option) => ({ value: option.value, label: describeOption(option) }))}
+        onChange={onChange}
+      />
     </FilterSection>
   );
 }

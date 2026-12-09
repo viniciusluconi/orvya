@@ -1,4 +1,10 @@
-import { TableCell as MatrixCell, TableHeader as MatrixHeader, TableRow as MatrixRow, TableHead as MatrixHead, TableBody as MatrixBody } from '@orvya/ui/shadcn/table';
+import {
+  TableCell as MatrixCell,
+  TableHeader as MatrixHeader,
+  TableRow as MatrixRow,
+  TableHead as MatrixHead,
+  TableBody as MatrixBody,
+} from '@orvya/ui/shadcn/table';
 import { Card, TableSurface } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { Fragment, useEffect, useState } from 'react';
@@ -63,22 +69,60 @@ export default function CashFlowTab() {
   const [accountId, setAccountId] = useState('');
   const [costCenterId, setCostCenterId] = useState('');
   const [start, setStart] = useState(Math.max(0, Math.min(12 - WINDOW, thisMonth - 2)));
-  useEffect(() => setStart(year === thisYear ? Math.max(0, Math.min(12 - WINDOW, thisMonth - 2)) : year < thisYear ? 12 - WINDOW : 0), [year, thisYear, thisMonth]);
+  useEffect(
+    () =>
+      setStart(
+        year === thisYear
+          ? Math.max(0, Math.min(12 - WINDOW, thisMonth - 2))
+          : year < thisYear
+            ? 12 - WINDOW
+            : 0,
+      ),
+    [year, thisYear, thisMonth],
+  );
   const params = { year, accountIds: accountId || undefined, costCenterIds: costCenterId || undefined };
-  const cf = useQuery({ queryKey: ['financial', 'cash-flow', params], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<CashFlow>('/financial/cash-flow', params, { signal }) });
+  const cf = useQuery({
+    queryKey: ['financial', 'cash-flow', params],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<CashFlow>('/financial/cash-flow', params, { signal }),
+  });
   const d = cf.data;
   const groups: FilterGroup[] = [
-    { key: 'accountId', title: 'Conta', allLabel: 'Todas as contas', options: (accounts.data ?? []).map((a) => ({ value: a.id, label: a.name })) },
-    { key: 'costCenterId', title: 'Centro de custo', allLabel: 'Todos os centros de custo', options: (centers.data ?? []).map((c) => ({ value: c.id, label: c.name })) },
+    {
+      key: 'accountId',
+      title: 'Conta',
+      allLabel: 'Todas as contas',
+      options: (accounts.data ?? []).map((a) => ({ value: a.id, label: a.name })),
+    },
+    {
+      key: 'costCenterId',
+      title: 'Centro de custo',
+      allLabel: 'Todos os centros de custo',
+      options: (centers.data ?? []).map((c) => ({ value: c.id, label: c.name })),
+    },
   ];
   const months = d ? d.months.slice(start, start + WINDOW) : [];
   // Colunas: passado → realizado; atual → realizado e previsto; futuro → previsto.
-  const cols = months.flatMap((m) => (m.kind === 'current' ? [{ m, f: 'realized' as const }, { m, f: 'forecast' as const }] : [{ m, f: m.kind === 'past' ? ('realized' as const) : ('forecast' as const) }]));
+  const cols = months.flatMap((m) =>
+    m.kind === 'current'
+      ? [
+          { m, f: 'realized' as const },
+          { m, f: 'forecast' as const },
+        ]
+      : [{ m, f: m.kind === 'past' ? ('realized' as const) : ('forecast' as const) }],
+  );
   const cells = (vals: Cell[], cls?: string, negativeRed = false) =>
     cols.map(({ m, f }) => {
       const v = vals[m.index][f];
       return (
-        <MatrixCell key={`${m.index}-${f}`} className={clsx(m.kind === 'current' && cfCurrent, cls, negativeRed && Number(v) < 0 && 'money-out')}>
+        <MatrixCell
+          key={`${m.index}-${f}`}
+          className={clsx(
+            m.kind === 'current' && cfCurrent,
+            cls,
+            negativeRed && Number(v) < 0 && 'money-out',
+          )}
+        >
           {Number(v) === 0 && !negativeRed ? <span className="text-muted-foreground">—</span> : formatBRL(v)}
         </MatrixCell>
       );
@@ -87,18 +131,55 @@ export default function CashFlowTab() {
     <div className="stack-sm">
       <div>
         <div className="page-toolbar">
-          <PeriodNav label={`Fluxo de caixa de ${year}`} previousLabel="Ano anterior" nextLabel="Próximo ano" onPrevious={() => setYear(year - 1)} onNext={() => setYear(year + 1)} />
-          <FilterButton title="Filtros do fluxo de caixa" groups={groups} value={{ accountId, costCenterId }} onApply={(next) => { setAccountId(next.accountId ?? ''); setCostCenterId(next.costCenterId ?? ''); }} />
+          <PeriodNav
+            label={`Fluxo de caixa de ${year}`}
+            previousLabel="Ano anterior"
+            nextLabel="Próximo ano"
+            onPrevious={() => setYear(year - 1)}
+            onNext={() => setYear(year + 1)}
+          />
+          <FilterButton
+            title="Filtros do fluxo de caixa"
+            groups={groups}
+            value={{ accountId, costCenterId }}
+            onApply={(next) => {
+              setAccountId(next.accountId ?? '');
+              setCostCenterId(next.costCenterId ?? '');
+            }}
+          />
         </div>
-        <FilterChips className="mt-2" groups={groups} value={{ accountId, costCenterId }} onRemove={(key) => (key === 'accountId' ? setAccountId('') : setCostCenterId(''))} />
+        <FilterChips
+          className="mt-2"
+          groups={groups}
+          value={{ accountId, costCenterId }}
+          onRemove={(key) => (key === 'accountId' ? setAccountId('') : setCostCenterId(''))}
+        />
       </div>
-      {cf.isError ? <ErrorCard error={cf.error} onRetry={() => cf.refetch()} /> : !d ? (
+      {cf.isError ? (
+        <ErrorCard error={cf.error} onRetry={() => cf.refetch()} />
+      ) : !d ? (
         <PageLoading />
       ) : (
         <>
           <div className="row" style={{ justifyContent: 'space-between' }}>
-            <Button variant="link" size="sm" icon={<Icon name="angle-left" />} disabled={start === 0} onClick={() => setStart(Math.max(0, start - 1))}>Meses anteriores</Button>
-            <Button variant="link" size="sm" iconRight={<Icon name="angle-right" />} disabled={start >= 12 - WINDOW} onClick={() => setStart(Math.min(12 - WINDOW, start + 1))}>Próximos meses</Button>
+            <Button
+              variant="link"
+              size="sm"
+              icon={<Icon name="angle-left" />}
+              disabled={start === 0}
+              onClick={() => setStart(Math.max(0, start - 1))}
+            >
+              Meses anteriores
+            </Button>
+            <Button
+              variant="link"
+              size="sm"
+              iconRight={<Icon name="angle-right" />}
+              disabled={start >= 12 - WINDOW}
+              onClick={() => setStart(Math.min(12 - WINDOW, start + 1))}
+            >
+              Próximos meses
+            </Button>
           </div>
           <Card flush>
             <TableSurface compact caption={`Fluxo de caixa de ${year}`} className={cfTable}>
@@ -106,10 +187,16 @@ export default function CashFlowTab() {
                 <MatrixRow>
                   <MatrixHead scope="col">Descrição</MatrixHead>
                   {cols.map(({ m, f }) => (
-                    <MatrixHead key={`${m.index}-${f}`} scope="col" className={clsx(m.kind === 'current' && cfCurrent)}>
+                    <MatrixHead
+                      key={`${m.index}-${f}`}
+                      scope="col"
+                      className={clsx(m.kind === 'current' && cfCurrent)}
+                    >
                       {m.label}
                       <br />
-                      <span className="text-muted-foreground">{f === 'realized' ? 'Realizado' : 'Previsto'}</span>
+                      <span className="text-muted-foreground">
+                        {f === 'realized' ? 'Realizado' : 'Previsto'}
+                      </span>
                     </MatrixHead>
                   ))}
                 </MatrixRow>
@@ -119,40 +206,64 @@ export default function CashFlowTab() {
                   <MatrixCell>Saldo anterior</MatrixCell>
                   {cells(d.openingBalance, undefined, true)}
                 </MatrixRow>
-                <MatrixRow className={cfSection}><MatrixCell colSpan={cols.length + 1}>Entradas</MatrixCell></MatrixRow>
+                <MatrixRow className={cfSection}>
+                  <MatrixCell colSpan={cols.length + 1}>Entradas</MatrixCell>
+                </MatrixRow>
                 {d.inflows.map((r) => (
                   <MatrixRow key={`in-${r.categoryId}`}>
-                    <MatrixCell><span className={cfDot} style={{ background: r.color }} aria-hidden />{r.parentName ? `${r.parentName} › ${r.name}` : r.name}</MatrixCell>
+                    <MatrixCell>
+                      <span className={cfDot} style={{ background: r.color }} aria-hidden />
+                      {r.parentName ? `${r.parentName} › ${r.name}` : r.name}
+                    </MatrixCell>
                     {cells(r.values)}
                   </MatrixRow>
                 ))}
-                {!d.inflows.length && <MatrixRow><MatrixCell className="">Nenhuma entrada no período</MatrixCell>{cells(d.inflowTotal)}</MatrixRow>}
+                {!d.inflows.length && (
+                  <MatrixRow>
+                    <MatrixCell className="">Nenhuma entrada no período</MatrixCell>
+                    {cells(d.inflowTotal)}
+                  </MatrixRow>
+                )}
                 <MatrixRow className={cfTotal}>
                   <MatrixCell>Total</MatrixCell>
                   {cells(d.inflowTotal, 'money-in')}
                 </MatrixRow>
-                <MatrixRow className={cfSection}><MatrixCell colSpan={cols.length + 1}>Saídas</MatrixCell></MatrixRow>
+                <MatrixRow className={cfSection}>
+                  <MatrixCell colSpan={cols.length + 1}>Saídas</MatrixCell>
+                </MatrixRow>
                 {d.outflows.map((r) => (
                   <MatrixRow key={`out-${r.categoryId}`}>
-                    <MatrixCell><span className={cfDot} style={{ background: r.color }} aria-hidden />{r.parentName ? `${r.parentName} › ${r.name}` : r.name}</MatrixCell>
+                    <MatrixCell>
+                      <span className={cfDot} style={{ background: r.color }} aria-hidden />
+                      {r.parentName ? `${r.parentName} › ${r.name}` : r.name}
+                    </MatrixCell>
                     {cells(r.values)}
                   </MatrixRow>
                 ))}
-                {!d.outflows.length && <MatrixRow><MatrixCell className="">Nenhuma saída no período</MatrixCell>{cells(d.outflowTotal)}</MatrixRow>}
+                {!d.outflows.length && (
+                  <MatrixRow>
+                    <MatrixCell className="">Nenhuma saída no período</MatrixCell>
+                    {cells(d.outflowTotal)}
+                  </MatrixRow>
+                )}
                 <MatrixRow className={cfTotal}>
                   <MatrixCell>Total</MatrixCell>
                   {cells(d.outflowTotal, 'money-out')}
                 </MatrixRow>
                 {d.transfers && (
                   <Fragment>
-                    <MatrixRow className={cfSection}><MatrixCell colSpan={cols.length + 1}>Transferências</MatrixCell></MatrixRow>
+                    <MatrixRow className={cfSection}>
+                      <MatrixCell colSpan={cols.length + 1}>Transferências</MatrixCell>
+                    </MatrixRow>
                     <MatrixRow>
                       <MatrixCell>Transferências (líquido)</MatrixCell>
                       {cells(d.transfers, undefined, true)}
                     </MatrixRow>
                   </Fragment>
                 )}
-                <MatrixRow className={cfSection}><MatrixCell colSpan={cols.length + 1}>Saldo</MatrixCell></MatrixRow>
+                <MatrixRow className={cfSection}>
+                  <MatrixCell colSpan={cols.length + 1}>Saldo</MatrixCell>
+                </MatrixRow>
                 <MatrixRow className={cfTotal}>
                   <MatrixCell>Saldo do período</MatrixCell>
                   {cells(d.periodBalance, undefined, true)}
@@ -165,7 +276,8 @@ export default function CashFlowTab() {
             </TableSurface>
           </Card>
           <p className="muted" style={{ margin: 0 }}>
-            Realizado: pela data da baixa. Previsto: o realizado mais os lançamentos em aberto, pelo vencimento.
+            Realizado: pela data da baixa. Previsto: o realizado mais os lançamentos em aberto, pelo
+            vencimento.
           </p>
         </>
       )}

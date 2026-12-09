@@ -41,7 +41,16 @@ export interface TcPeriodRow {
 }
 
 export type TcResult =
-  | { ok: true; simple: number; converted: number; grace: number; age: { years: number; months: number; days: number }; rows: TcPeriodRow[]; notes: string[]; until: LocalDate }
+  | {
+      ok: true;
+      simple: number;
+      converted: number;
+      grace: number;
+      age: { years: number; months: number; days: number };
+      rows: TcPeriodRow[];
+      notes: string[];
+      until: LocalDate;
+    }
   | { ok: false; error: string };
 
 const factorAt = (kind: CountKind, target: CountKind, sex: Sex, segmentEnd: LocalDate): number => {
@@ -79,10 +88,16 @@ export function simulateTc(input: TcInput, today: LocalDate): TcResult {
   const until = input.until && isValidLocalDate(input.until) ? input.until : today;
   if (!input.periods.length) return { ok: false, error: 'Informe ao menos um período.' };
   for (const [i, p] of input.periods.entries()) {
-    if (!isValidLocalDate(p.start) || !isValidLocalDate(p.end)) return { ok: false, error: `Período ${i + 1}: informe o início e o término.` };
+    if (!isValidLocalDate(p.start) || !isValidLocalDate(p.end))
+      return { ok: false, error: `Período ${i + 1}: informe o início e o término.` };
     if (p.end < p.start) return { ok: false, error: `Período ${i + 1}: o término é anterior ao início.` };
   }
-  const clipped = input.periods.map((p, index) => ({ ...p, index, end: p.end > until ? until : p.end, outside: p.start > until }));
+  const clipped = input.periods.map((p, index) => ({
+    ...p,
+    index,
+    end: p.end > until ? until : p.end,
+    outside: p.start > until,
+  }));
   const live = clipped.filter((p) => !p.outside);
   // Fronteiras: início, dia seguinte ao término e as datas das vedações de conversão.
   const marks = new Set<string>([plusDays(SPECIAL_TO_COMMON_UNTIL, 1), plusDays(COMMON_TO_SPECIAL_UNTIL, 1)]);
@@ -102,7 +117,13 @@ export function simulateTc(input: TcInput, today: LocalDate): TcResult {
     if (!covering.length) continue;
     if (covering.length > 1) covering.forEach((p) => concurrent.add(p.index));
     const segmentEnd = plusDays(b, -1);
-    const winner = [...covering].sort((x, y) => Number(!!y.priority) - Number(!!x.priority) || factorAt(y.kind, input.target, input.sex, segmentEnd) - factorAt(x.kind, input.target, input.sex, segmentEnd) || x.index - y.index)[0];
+    const winner = [...covering].sort(
+      (x, y) =>
+        Number(!!y.priority) - Number(!!x.priority) ||
+        factorAt(y.kind, input.target, input.sex, segmentEnd) -
+          factorAt(x.kind, input.target, input.sex, segmentEnd) ||
+        x.index - y.index,
+    )[0];
     const length = days360(a, b, 'EXCEL');
     const value = convertDays(length, factorAt(winner.kind, input.target, input.sex, segmentEnd));
     simple += length;
@@ -123,11 +144,25 @@ export function simulateTc(input: TcInput, today: LocalDate): TcResult {
     concurrent: concurrent.has(p.index),
     outside: p.outside,
   }));
-  const notes = ['Simulação aproximada: não analisa salários, recolhimentos abaixo do mínimo, prazos de recolhimento nem o direito ao benefício.'];
-  if (input.target === 'COMUM' && live.some((p) => p.kind !== 'COMUM' && p.end > SPECIAL_TO_COMMON_UNTIL)) notes.push('Tempo especial depois de 13/11/2019 entra como comum (EC 103/2019, art. 25, § 2º).');
-  if (input.target !== 'COMUM' && live.some((p) => p.kind === 'COMUM' && p.end > COMMON_TO_SPECIAL_UNTIL)) notes.push('Tempo comum depois de 28/04/1995 não entra na contagem especial (Lei 9.032/1995).');
-  if (concurrent.size) notes.push('Períodos concomitantes contados uma vez só, com o prioritário ou o de maior fator.');
-  return { ok: true, simple, converted, grace: months.size, age: ageAt(input.birth, until), rows, notes, until };
+  const notes = [
+    'Simulação aproximada: não analisa salários, recolhimentos abaixo do mínimo, prazos de recolhimento nem o direito ao benefício.',
+  ];
+  if (input.target === 'COMUM' && live.some((p) => p.kind !== 'COMUM' && p.end > SPECIAL_TO_COMMON_UNTIL))
+    notes.push('Tempo especial depois de 13/11/2019 entra como comum (EC 103/2019, art. 25, § 2º).');
+  if (input.target !== 'COMUM' && live.some((p) => p.kind === 'COMUM' && p.end > COMMON_TO_SPECIAL_UNTIL))
+    notes.push('Tempo comum depois de 28/04/1995 não entra na contagem especial (Lei 9.032/1995).');
+  if (concurrent.size)
+    notes.push('Períodos concomitantes contados uma vez só, com o prioritário ou o de maior fator.');
+  return {
+    ok: true,
+    simple,
+    converted,
+    grace: months.size,
+    age: ageAt(input.birth, until),
+    rows,
+    notes,
+    until,
+  };
 }
 
 // ------------------------------------------------------------------ Simulador RMA
@@ -169,7 +204,8 @@ export interface RmaRow {
   source: string | null;
 }
 
-export type RmaResult = { ok: true; rows: RmaRow[]; rma: string; until: string } | { ok: false; error: string };
+export type RmaResult =
+  { ok: true; rows: RmaRow[]; rma: string; until: string } | { ok: false; error: string };
 
 const money = (v: Decimal) => v.toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
 
@@ -180,7 +216,12 @@ const money = (v: Decimal) => v.toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
  */
 export function projectRma(input: RmaInput, readjustments: ReadjustmentRow[], limits: LimitRow[]): RmaResult {
   if (!isValidLocalDate(input.dib)) return { ok: false, error: 'Informe a DIB.' };
-  if (input.dib < '1994-07-01') return { ok: false, error: 'O simulador vale para DIB a partir de 01/07/1994 (Plano Real). Use RGPS Atrasados para benefícios anteriores.' };
+  if (input.dib < '1994-07-01')
+    return {
+      ok: false,
+      error:
+        'O simulador vale para DIB a partir de 01/07/1994 (Plano Real). Use RGPS Atrasados para benefícios anteriores.',
+    };
   let value: Decimal;
   try {
     value = new Decimal(input.rmi);
@@ -196,12 +237,15 @@ export function projectRma(input: RmaInput, readjustments: ReadjustmentRow[], li
   const limitAt = (ym: string) => [...limitByYm].reverse().find((l) => l.competencia <= ym) ?? null;
   const rows: RmaRow[] = [];
   let first = true;
-  for (const r of [...readjustments].filter((x) => x.integral !== null && x.competencia > dibYm && x.competencia <= until).sort((a, b) => a.competencia.localeCompare(b.competencia))) {
+  for (const r of [...readjustments]
+    .filter((x) => x.integral !== null && x.competencia > dibYm && x.competencia <= until)
+    .sort((a, b) => a.competencia.localeCompare(b.competencia))) {
     const proportional = first ? (byYm.get(dibYm)?.proporcional ?? null) : null;
     const rate = new Decimal(proportional ?? r.integral ?? 0);
     const before = value;
     let after = money(before.times(rate.plus(1)));
-    let note: string | null = first && proportional !== null ? `Proporcional à DIB em ${dibYm.split('-').reverse().join('/')}` : null;
+    let note: string | null =
+      first && proportional !== null ? `Proporcional à DIB em ${dibYm.split('-').reverse().join('/')}` : null;
     const limit = limitAt(r.competencia);
     if (limit && input.floor && after.lt(limit.salarioMinimo)) {
       after = money(new Decimal(limit.salarioMinimo));
@@ -211,7 +255,15 @@ export function projectRma(input: RmaInput, readjustments: ReadjustmentRow[], li
       after = money(new Decimal(limit.maiorTetoBeneficio));
       note = [note, 'limitada ao teto'].filter(Boolean).join('; ');
     }
-    rows.push({ competencia: r.competencia, rate: rate.times(100).toDecimalPlaces(4).toString(), proportional: proportional !== null, before: before.toFixed(2), after: after.toFixed(2), note, source: r.fonte ?? null });
+    rows.push({
+      competencia: r.competencia,
+      rate: rate.times(100).toDecimalPlaces(4).toString(),
+      proportional: proportional !== null,
+      before: before.toFixed(2),
+      after: after.toFixed(2),
+      note,
+      source: r.fonte ?? null,
+    });
     value = after;
     first = false;
   }

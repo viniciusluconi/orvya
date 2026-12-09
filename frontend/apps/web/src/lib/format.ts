@@ -1,17 +1,32 @@
 // Formatação pt-BR (doc 01 §5.1): datas dd/mm/aaaa, HH:mm, moeda R$, fuso do usuário (America/Sao_Paulo).
 export let TZ = 'America/Sao_Paulo';
 export function setTimeZone(zone?: string | null) {
-  try { new Intl.DateTimeFormat('pt-BR', { timeZone: zone || 'America/Sao_Paulo' }).format(); TZ = zone || 'America/Sao_Paulo'; }
-  catch { TZ = 'America/Sao_Paulo'; }
+  try {
+    new Intl.DateTimeFormat('pt-BR', { timeZone: zone || 'America/Sao_Paulo' }).format();
+    TZ = zone || 'America/Sao_Paulo';
+  } catch {
+    TZ = 'America/Sao_Paulo';
+  }
 }
 export function isCivilDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const d = new Date(`${value}T12:00:00Z`);
   return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === value;
 }
-const partsAt = (value: Date) => Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
-  timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-}).formatToParts(value).map(({ type, value }) => [type, value]));
+const partsAt = (value: Date) =>
+  Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: TZ,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(value)
+      .map(({ type, value }) => [type, value]),
+  );
 export { formatBRL as money } from '@orvya/shared';
 
 /**
@@ -35,7 +50,14 @@ export function date(v?: string | Date | null): string {
 /** Instantes (ISO UTC) → dd/mm/aaaa HH:mm no fuso do usuário. */
 export function dateTime(v?: string | Date | null): string {
   if (!v) return '';
-  return new Date(v).toLocaleString('pt-BR', { timeZone: TZ, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return new Date(v).toLocaleString('pt-BR', {
+    timeZone: TZ,
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 }
 
 export function time(v?: string | Date | null): string {
@@ -56,7 +78,8 @@ export function addDaysIso(iso: string, days: number): string {
 }
 
 /** Quantidade com o substantivo no número certo: `plural(1, 'processo', 'processos')` → "1 processo". */
-export const plural = (n: number, one: string, many: string) => `${n.toLocaleString('pt-BR')} ${n === 1 ? one : many}`;
+export const plural = (n: number, one: string, many: string) =>
+  `${n.toLocaleString('pt-BR')} ${n === 1 ? one : many}`;
 
 export function relative(v?: string | Date | null): string {
   if (!v) return '';
@@ -70,13 +93,19 @@ export function relative(v?: string | Date | null): string {
 
 /** ISO date (YYYY-MM-DD) de hoje no fuso do usuário. */
 export function todayIso(): string {
-  const p = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const p = new Intl.DateTimeFormat('en-CA', {
+    timeZone: TZ,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
   return p;
 }
 
 /** Combina data (YYYY-MM-DD) + hora (HH:mm) no fuso do usuário → ISO UTC. */
 export function combineDateTime(dateIso: string, hhmm: string): string {
-  if (!isCivilDate(dateIso) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(hhmm || '00:00')) throw new Error('Data ou horário inválido.');
+  if (!isCivilDate(dateIso) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(hhmm || '00:00'))
+    throw new Error('Data ou horário inválido.');
   const desired = Date.parse(`${dateIso}T${hhmm || '00:00'}:00Z`);
   let candidate = desired;
   for (let i = 0; i < 4; i++) {
@@ -103,4 +132,9 @@ export const hhmmToMinutes = (v: string) => {
 };
 const sizeNumber = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 /** Tamanho de arquivo em KB, MB ou GB com vírgula decimal e sem ",0" (25 MB, 2,5 MB). */
-export const bytes = (n: number) => (n >= 1024 ** 3 ? `${sizeNumber.format(n / 1024 ** 3)} GB` : n >= 1024 ** 2 ? `${sizeNumber.format(n / 1024 ** 2)} MB` : `${Math.ceil(n / 1024)} KB`);
+export const bytes = (n: number) =>
+  n >= 1024 ** 3
+    ? `${sizeNumber.format(n / 1024 ** 3)} GB`
+    : n >= 1024 ** 2
+      ? `${sizeNumber.format(n / 1024 ** 2)} MB`
+      : `${Math.ceil(n / 1024)} KB`;

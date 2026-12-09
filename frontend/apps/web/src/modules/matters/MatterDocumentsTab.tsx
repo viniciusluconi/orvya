@@ -4,15 +4,7 @@ import { DocumentList } from '../documents/DocumentList';
 import { useMembers } from '@/lib/lookups';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import { useSearchParams } from 'react-router-dom';
-import {
-  Dropdown,
-  EmptyState,
-  Pagination,
-  SearchField,
-  Select,
-  TableCount,
-  useToast,
-} from '@orvya/ui';
+import { Dropdown, EmptyState, Pagination, SearchField, Select, TableCount, useToast } from '@orvya/ui';
 import { DOCUMENT_KIND_LABEL } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { useDebounced } from '@/lib/useDebounced';
@@ -65,14 +57,21 @@ export function MatterDocumentsTab({
   const open = (d: DocumentItem) =>
     d.kind === 'LINK' && d.url
       ? openDocument(d).catch((e) => toast.error(errorMessage(e)))
-      : toast.promise(previewDocument(d), {
-          loading: 'Abrindo documento…',
-          success: (r) => ((r as { status?: string } | undefined)?.status === 'opened' ? 'Documento aberto em uma nova aba.' : 'Documento baixado.'),
-        }).catch(() => undefined);
+      : toast
+          .promise(previewDocument(d), {
+            loading: 'Abrindo documento…',
+            success: (r) =>
+              (r as { status?: string } | undefined)?.status === 'opened'
+                ? 'Documento aberto em uma nova aba.'
+                : 'Documento baixado.',
+          })
+          .catch(() => undefined);
   const download = (d: DocumentItem) =>
     d.kind === 'LINK' && d.url
       ? openDocument(d).catch((e) => toast.error(errorMessage(e)))
-      : toast.promise(openDocument(d), { loading: 'Baixando documento…', success: 'Documento baixado.' }).catch(() => undefined);
+      : toast
+          .promise(openDocument(d), { loading: 'Baixando documento…', success: 'Documento baixado.' })
+          .catch(() => undefined);
   return (
     <div className="min-w-0">
       <div className="page-toolbar mb-4">
@@ -95,9 +94,7 @@ export function MatterDocumentsTab({
           <div className="ml-auto">
             <Dropdown
               align="end"
-              trigger={(p) => (
-                <SectionAction icon="plus" label="Adicionar documento" {...p} />
-              )}
+              trigger={(p) => <SectionAction icon="plus" label="Adicionar documento" {...p} />}
               items={[
                 { label: 'Arquivo', onClick: () => onAdd('DOCUMENT_FILE') },
                 { label: 'Gerar documento', onClick: () => onAdd('DOCUMENT_STANDARD') },
@@ -107,20 +104,37 @@ export function MatterDocumentsTab({
           </div>
         )}
       </div>
-      {!list.isLoading && !!list.data?.total && <TableCount>{plural(list.data.total, 'documento', 'documentos')}</TableCount>}
+      {!list.isLoading && !!list.data?.total && (
+        <TableCount>{plural(list.data.total, 'documento', 'documentos')}</TableCount>
+      )}
       <DocumentList
         selectionScope={{ matterId, q, kind }}
         selectionTotal={list.data?.total}
-        loadAll={signal => collectCursorResults(cursor => api.get<{ items: DocumentItem[]; nextCursor: string | null }>('/documents', { matterId, q, kind, cursor, limit: 100 }, { signal }), signal)}
+        loadAll={(signal) =>
+          collectCursorResults(
+            (cursor) =>
+              api.get<{ items: DocumentItem[]; nextCursor: string | null }>(
+                '/documents',
+                { matterId, q, kind, cursor, limit: 100 },
+                { signal },
+              ),
+            signal,
+          )
+        }
         bulkActions={[
-          { label: 'Baixar documentos', when: row => row.kind !== 'LINK', run: row => openDocument(row) },
-          ...(canAdd ? [{
-            label: 'Excluir',
-            danger: true,
-            confirmation: 'Os documentos selecionados serão excluídos. Esta ação não pode ser desfeita.',
-            when: (row: DocumentItem) => row.canEdit,
-            run: (row: DocumentItem) => api.del(`/documents/${row.id}`),
-          }] : []),
+          { label: 'Baixar documentos', when: (row) => row.kind !== 'LINK', run: (row) => openDocument(row) },
+          ...(canAdd
+            ? [
+                {
+                  label: 'Excluir',
+                  danger: true,
+                  confirmation:
+                    'Os documentos selecionados serão excluídos. Esta ação não pode ser desfeita.',
+                  when: (row: DocumentItem) => row.canEdit,
+                  run: (row: DocumentItem) => api.del(`/documents/${row.id}`),
+                },
+              ]
+            : []),
         ]}
         onBulkComplete={() => qc.invalidateQueries({ queryKey: ['documents'] })}
         caption="Documentos do processo"
@@ -134,11 +148,13 @@ export function MatterDocumentsTab({
         memberName={members.name}
         onOpen={open}
         onDownload={download}
-        canManage={d => canAdd && d.canEdit}
-        onEdit={d => quickAdd(
-          d.kind === 'FILE' ? 'DOCUMENT_FILE' : d.kind === 'LINK' ? 'DOCUMENT_LINK' : 'DOCUMENT_STANDARD',
-          { editId: d.id, matterId },
-        )}
+        canManage={(d) => canAdd && d.canEdit}
+        onEdit={(d) =>
+          quickAdd(
+            d.kind === 'FILE' ? 'DOCUMENT_FILE' : d.kind === 'LINK' ? 'DOCUMENT_LINK' : 'DOCUMENT_STANDARD',
+            { editId: d.id, matterId },
+          )
+        }
         empty={
           <EmptyState
             compact

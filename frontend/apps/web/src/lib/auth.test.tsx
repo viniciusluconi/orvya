@@ -7,10 +7,25 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import { AuthProvider, clearSessionData, ME_KEY, type Me, useMeQuery, useSignOut } from './auth';
 
-afterEach(() => { cleanup(); sessionContext.accept(null); vi.restoreAllMocks(); });
+afterEach(() => {
+  cleanup();
+  sessionContext.accept(null);
+  vi.restoreAllMocks();
+});
 
-const me = (userId: string, tenantId: string) => ({ user: { id: userId }, tenant: { id: tenantId }, sessionKind: 'APP', membership: null, impersonation: null } as Me);
-const wrapper = (client: QueryClient) => ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+const me = (userId: string, tenantId: string) =>
+  ({
+    user: { id: userId },
+    tenant: { id: tenantId },
+    sessionKind: 'APP',
+    membership: null,
+    impersonation: null,
+  }) as Me;
+const wrapper =
+  (client: QueryClient) =>
+  ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
 
 describe('cache de sessão', () => {
   it('troca de escritório descarta dados do escritório anterior', async () => {
@@ -19,7 +34,9 @@ describe('cache de sessão', () => {
     client.setQueryData(['contacts'], { items: [{ name: 'Contato sigiloso de A' }] });
     vi.spyOn(api, 'get').mockResolvedValue(me('user', 'b'));
     const hook = renderHook(() => useMeQuery(), { wrapper: wrapper(client) });
-    await act(async () => { await client.invalidateQueries({ queryKey: ME_KEY }); });
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ME_KEY });
+    });
     await waitFor(() => expect(hook.result.current.data?.tenant?.id).toBe('b'));
     expect(client.getQueryData(['contacts'])).toBeUndefined();
     client.clear();
@@ -32,7 +49,9 @@ describe('cache de sessão', () => {
     client.setQueryData(['auth', 'sessions'], [{ ip: '192.0.2.1' }]);
     vi.spyOn(api, 'post').mockResolvedValue(undefined);
     const hook = renderHook(() => useSignOut(), { wrapper: wrapper(client) });
-    await act(async () => { await hook.result.current(); });
+    await act(async () => {
+      await hook.result.current();
+    });
     expect(client.getQueryData(ME_KEY)).toBeNull();
     expect(client.getQueryData(['financial', 'entries'])).toBeUndefined();
     expect(client.getQueryData(['auth', 'sessions'])).toBeUndefined();
@@ -48,7 +67,9 @@ describe('cache de sessão', () => {
     client.setQueryData(['sa', 'invoices'], { value: '1000.00' });
     vi.spyOn(api, 'get').mockResolvedValue(reduced);
     const hook = renderHook(() => useMeQuery(), { wrapper: wrapper(client) });
-    await act(async () => { await client.invalidateQueries({ queryKey: ME_KEY }); });
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ME_KEY });
+    });
     await waitFor(() => expect(hook.result.current.data?.user.platformAreas).toEqual(['CLIENTS']));
     expect(client.getQueryData(['sa', 'invoices'])).toBeUndefined();
     client.clear();
@@ -57,7 +78,15 @@ describe('cache de sessão', () => {
   it('cancela consultas pendentes para impedir a reposição do cache anterior', async () => {
     const client = new QueryClient();
     let signal: AbortSignal | undefined;
-    const request = client.fetchQuery({ queryKey: ['contacts'], queryFn: (ctx) => { signal = ctx.signal; return new Promise(() => undefined); } }).catch(() => undefined);
+    const request = client
+      .fetchQuery({
+        queryKey: ['contacts'],
+        queryFn: (ctx) => {
+          signal = ctx.signal;
+          return new Promise(() => undefined);
+        },
+      })
+      .catch(() => undefined);
     await clearSessionData(client);
     expect(signal?.aborted).toBe(true);
     expect(client.getQueryCache().getAll()).toHaveLength(0);
@@ -69,11 +98,18 @@ describe('cache de sessão', () => {
 it('não confirma logout quando o servidor falha e permite tentar novamente', async () => {
   const client = new QueryClient();
   client.setQueryData(ME_KEY, me('user', 'a'));
-  const post = vi.spyOn(api, 'post').mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(undefined);
+  const post = vi
+    .spyOn(api, 'post')
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(undefined);
   const hook = renderHook(() => useSignOut(), { wrapper: wrapper(client) });
-  await act(async () => { await expect(hook.result.current()).rejects.toThrow('offline'); });
+  await act(async () => {
+    await expect(hook.result.current()).rejects.toThrow('offline');
+  });
   expect(client.getQueryData(ME_KEY)).toEqual(me('user', 'a'));
-  await act(async () => { await hook.result.current(); });
+  await act(async () => {
+    await hook.result.current();
+  });
   expect(post).toHaveBeenCalledTimes(2);
   expect(client.getQueryData(ME_KEY)).toBeNull();
   client.clear();
@@ -87,32 +123,63 @@ it('mantém a edição bloqueada em outro escritório e recupera a mesma identid
     useDraftGuard(true);
     return <input aria-label="Edição sintética" defaultValue="Rascunho sintético" />;
   }
-  render(<QueryClientProvider client={client}><FeedbackProvider><AuthProvider fallback={<p>Login</p>}><Editor /></AuthProvider></FeedbackProvider></QueryClientProvider>);
+  render(
+    <QueryClientProvider client={client}>
+      <FeedbackProvider>
+        <AuthProvider fallback={<p>Login</p>}>
+          <Editor />
+        </AuthProvider>
+      </FeedbackProvider>
+    </QueryClientProvider>,
+  );
   await screen.findByRole('textbox', { name: 'Edição sintética' });
   await waitFor(() => expect(sessionContext.identity()).toContain('office-a'));
   get.mockResolvedValue(me('synthetic-user', 'office-b'));
-  await act(async () => { await client.invalidateQueries({ queryKey: ME_KEY }); });
+  await act(async () => {
+    await client.invalidateQueries({ queryKey: ME_KEY });
+  });
   await screen.findByRole('dialog', { name: 'O contexto da sessão mudou' });
   expect(client.getQueryData<Me>(ME_KEY)?.tenant?.id).toBe('office-a');
   expect(sessionContext.identity()).toContain('office-a');
   get.mockResolvedValue(original);
-  await act(async () => { await client.invalidateQueries({ queryKey: ME_KEY }); });
+  await act(async () => {
+    await client.invalidateQueries({ queryKey: ME_KEY });
+  });
   await waitFor(() => expect(sessionContext.snapshot()).toBeNull());
-  expect((screen.getByRole('textbox', { name: 'Edição sintética' }) as HTMLInputElement).value).toBe('Rascunho sintético');
-  cleanup(); client.clear();
+  expect((screen.getByRole('textbox', { name: 'Edição sintética' }) as HTMLInputElement).value).toBe(
+    'Rascunho sintético',
+  );
+  cleanup();
+  client.clear();
 });
-
 
 it('preserva a proteção do rascunho se sair falhar e só a libera após sucesso', async () => {
   const client = new QueryClient();
-  const post = vi.spyOn(api, 'post').mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(undefined);
-  const hook = renderHook(() => { useDraftGuard(true); return useSignOut(); }, {
-    wrapper: ({ children }) => <QueryClientProvider client={client}><FeedbackProvider>{children}</FeedbackProvider></QueryClientProvider>,
+  const post = vi
+    .spyOn(api, 'post')
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(undefined);
+  const hook = renderHook(
+    () => {
+      useDraftGuard(true);
+      return useSignOut();
+    },
+    {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>
+          <FeedbackProvider>{children}</FeedbackProvider>
+        </QueryClientProvider>
+      ),
+    },
+  );
+  expect(draftRegistry.snapshot()).toBe(true);
+  await act(async () => {
+    await expect(hook.result.current()).rejects.toThrow('offline');
   });
   expect(draftRegistry.snapshot()).toBe(true);
-  await act(async () => { await expect(hook.result.current()).rejects.toThrow('offline'); });
-  expect(draftRegistry.snapshot()).toBe(true);
-  await act(async () => { await hook.result.current(); });
+  await act(async () => {
+    await hook.result.current();
+  });
   expect(post).toHaveBeenCalledTimes(2);
   expect(draftRegistry.snapshot()).toBe(false);
   client.clear();

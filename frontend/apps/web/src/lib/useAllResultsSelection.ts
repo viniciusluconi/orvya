@@ -3,7 +3,12 @@ import { useToast } from '@orvya/ui';
 import { errorMessage } from './api';
 
 /** Seleção explícita de todos os resultados dos filtros atuais, com cancelamento ao mudar a seleção. */
-export function useAllResultsSelection<T extends { id: string }>({ scope, selected, onChange, loadAll }: {
+export function useAllResultsSelection<T extends { id: string }>({
+  scope,
+  selected,
+  onChange,
+  loadAll,
+}: {
   scope: unknown;
   selected: string[];
   onChange: (ids: string[]) => void;
@@ -19,7 +24,9 @@ export function useAllResultsSelection<T extends { id: string }>({ scope, select
   useEffect(() => {
     request.current?.abort();
     setLoading(false);
-    return () => { request.current?.abort(); };
+    return () => {
+      request.current?.abort();
+    };
   }, [key, selected]);
 
   const selectAll = async () => {
@@ -31,11 +38,17 @@ export function useAllResultsSelection<T extends { id: string }>({ scope, select
     try {
       const rows = await loadAll(controller.signal);
       // Filtros ou seleção mudaram no meio: a seleção antiga é descartada sem aviso de conclusão.
-      if (controller.signal.aborted || latest.current.key !== key || latest.current.selected !== selected) { toast.dismiss(id); return; }
+      if (controller.signal.aborted || latest.current.key !== key || latest.current.selected !== selected) {
+        toast.dismiss(id);
+        return;
+      }
       const unique = [...new Map(rows.map((row) => [row.id, row])).values()];
       setSnapshot({ key, rows: unique });
       onChange(unique.map((row) => row.id));
-      toast.success(`${unique.length} ${unique.length === 1 ? 'resultado selecionado' : 'resultados selecionados'}.`, { id });
+      toast.success(
+        `${unique.length} ${unique.length === 1 ? 'resultado selecionado' : 'resultados selecionados'}.`,
+        { id },
+      );
     } catch (error) {
       if (controller.signal.aborted) toast.dismiss(id);
       else toast.error(errorMessage(error), { id });

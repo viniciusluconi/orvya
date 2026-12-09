@@ -1,15 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
-import {
-  Modal,
-  MultiSelectFilter,
-  Pagination,
-  ProgressBar,
-  SearchField,
-  Table,
-  TextInput,
-} from '@orvya/ui';
+import { Modal, MultiSelectFilter, Pagination, ProgressBar, SearchField, Table, TextInput } from '@orvya/ui';
 import { useDebounced } from '@/lib/useDebounced';
 
 afterEach(() => {
@@ -133,19 +125,25 @@ describe('contratos compartilhados da interface', () => {
   });
 
   it('a paginação só aparece com mais de 30 itens e oferece 60 e 100 linhas quando há itens para elas', () => {
-    const { container, rerender } = render(<Pagination page={1} pageSize={30} total={30} onPage={vi.fn()} onPageSize={vi.fn()} />);
+    const { container, rerender } = render(
+      <Pagination page={1} pageSize={30} total={30} onPage={vi.fn()} onPageSize={vi.fn()} />,
+    );
     expect(container.innerHTML).toBe('');
     rerender(<Pagination page={1} pageSize={30} total={45} onPage={vi.fn()} onPageSize={vi.fn()} />);
     const options = () => {
       fireEvent.click(screen.getByRole('combobox', { name: 'Linhas por página' }));
-      const labels = screen.getAllByRole('option').map(option => option.textContent);
+      const labels = screen.getAllByRole('option').map((option) => option.textContent);
       fireEvent.keyDown(screen.getByRole('combobox', { name: 'Linhas por página' }), { key: 'Escape' });
       return labels;
     };
     expect(options()).toEqual(['30 por página', '60 por página']);
     expect(screen.getByRole('status').textContent).toBe('Mostrando 1–30 de 45');
-    expect((screen.getByRole('button', { name: 'Página anterior' }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole('button', { name: 'Próxima página' }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole('button', { name: 'Página anterior' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    expect((screen.getByRole('button', { name: 'Próxima página' }) as HTMLButtonElement).disabled).toBe(
+      false,
+    );
     rerender(<Pagination page={2} pageSize={30} total={250} onPage={vi.fn()} onPageSize={vi.fn()} />);
     expect(options()).toEqual(['30 por página', '60 por página', '100 por página']);
     expect(screen.getByRole('button', { name: 'Página 2' }).getAttribute('aria-current')).toBe('page');

@@ -20,10 +20,23 @@ const priorityColors = {
 } satisfies Record<PriorityLevel, string>;
 
 /** Ícone da prioridade: o ponto de exclamação (`exclamation`), na cor do nível. */
-export function PriorityFlag({ value, size = 'md', className }: { value: number | null | undefined; size?: IconSize; className?: string }) {
+export function PriorityFlag({
+  value,
+  size = 'md',
+  className,
+}: {
+  value: number | null | undefined;
+  size?: IconSize;
+  className?: string;
+}) {
   const level = priorityOf(value);
   return (
-    <span aria-hidden data-priority={level} className={cn('inline-flex shrink-0 **:text-inherit!', priorityColors[level], className)} style={{ width: `var(--icon-${size})`, height: `var(--icon-${size})` }}>
+    <span
+      aria-hidden
+      data-priority={level}
+      className={cn('inline-flex shrink-0 **:text-inherit!', priorityColors[level], className)}
+      style={{ width: `var(--icon-${size})`, height: `var(--icon-${size})` }}
+    >
       <Icon name="exclamation" size="100%" />
     </span>
   );

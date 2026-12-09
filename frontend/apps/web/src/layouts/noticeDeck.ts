@@ -9,7 +9,8 @@ export interface DeckSpot {
   behind: number;
 }
 
-export const deckPlace = (spot: DeckSpot | undefined): DeckPlace | undefined => (spot ? (spot.depth === 0 ? 'front' : 'back') : undefined);
+export const deckPlace = (spot: DeckSpot | undefined): DeckPlace | undefined =>
+  spot ? (spot.depth === 0 ? 'front' : 'back') : undefined;
 
 /*
  * Pilha do fim do menu, no desenho dos cards de novidades do Chatwoot: os cards dividem a mesma célula da grade (todos
@@ -33,7 +34,10 @@ export const DECK_LEAVE_MS = 500;
 /** Classes do card: fora da pilha (`undefined`), no nível dele ou saindo (`leaving`). */
 export function deckCardClass(spot: DeckSpot | undefined, leaving = false) {
   if (!spot) return 'mx-2 mt-2 mb-1';
-  return cn('relative col-start-1 row-start-1 motion-safe:transition-all motion-safe:duration-500 motion-safe:ease-out', leaving ? GONE : (LEVELS[spot.depth] ?? GONE));
+  return cn(
+    'relative col-start-1 row-start-1 motion-safe:transition-all motion-safe:duration-500 motion-safe:ease-out',
+    leaving ? GONE : (LEVELS[spot.depth] ?? GONE),
+  );
 }
 
 /**
@@ -42,11 +46,16 @@ export function deckCardClass(spot: DeckSpot | undefined, leaving = false) {
  * frente); com um só, 8 px em cima e 4 px embaixo. O espaço muda com a mesma transição.
  */
 export function deckClass(stacked: boolean) {
-  return cn('group/notices relative grid shrink-0 grid-cols-1 px-2 motion-safe:transition-[padding] motion-safe:duration-500 motion-safe:ease-out', stacked ? 'pt-8 pb-4' : 'pt-2 pb-1', 'group-data-[collapsible=icon]:p-0');
+  return cn(
+    'group/notices relative grid shrink-0 grid-cols-1 px-2 motion-safe:transition-[padding] motion-safe:duration-500 motion-safe:ease-out',
+    stacked ? 'pt-8 pb-4' : 'pt-2 pb-1',
+    'group-data-[collapsible=icon]:p-0',
+  );
 }
 
 /** Pílula branca da pilha (20 px de altura, contorno claro), que aparece ao passar o mouse ou com o foco na pilha. */
-const DECK_PILL = 'absolute inset-x-0 z-[60] mx-auto flex h-5 w-fit cursor-pointer items-center gap-1 rounded-full border-0 bg-card px-2 text-xs text-muted-foreground outline outline-1 outline-border opacity-0 pointer-events-none transition-all duration-200 hover:text-foreground group-hover/notices:opacity-100 group-hover/notices:pointer-events-auto group-focus-within/notices:opacity-100 group-focus-within/notices:pointer-events-auto group-data-[collapsible=icon]:hidden';
+const DECK_PILL =
+  'absolute inset-x-0 z-[60] mx-auto flex h-5 w-fit cursor-pointer items-center gap-1 rounded-full border-0 bg-card px-2 text-xs text-muted-foreground outline outline-1 outline-border opacity-0 pointer-events-none transition-all duration-200 hover:text-foreground group-hover/notices:opacity-100 group-hover/notices:pointer-events-auto group-focus-within/notices:opacity-100 group-focus-within/notices:pointer-events-auto group-data-[collapsible=icon]:hidden';
 
 /** "Dispensar tudo", no topo da pilha, a 4 px da borda de cima: a pílula com o ×. */
 export const DECK_DISMISS_ALL = cn(DECK_PILL, 'top-1');
@@ -55,4 +64,5 @@ export const DECK_DISMISS_ALL = cn(DECK_PILL, 'top-1');
  * A seta que alterna os cards em sequência: só o ícone, sem fundo nem contorno, centrada na borda de baixo do card da
  * frente (por cima dele) e um pouco transparente (60%), firme no hover e com o foco do teclado. Sempre à mostra.
  */
-export const DECK_NEXT = 'absolute inset-x-0 bottom-1.5 z-[60] mx-auto flex size-5 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-muted-foreground opacity-60 transition-all duration-200 hover:text-foreground hover:opacity-100 focus-visible:opacity-100 group-data-[collapsible=icon]:hidden';
+export const DECK_NEXT =
+  'absolute inset-x-0 bottom-1.5 z-[60] mx-auto flex size-5 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-muted-foreground opacity-60 transition-all duration-200 hover:text-foreground hover:opacity-100 focus-visible:opacity-100 group-data-[collapsible=icon]:hidden';

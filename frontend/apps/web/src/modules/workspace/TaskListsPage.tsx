@@ -4,7 +4,22 @@ import { useParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AddButton } from '@/components/AddButton';
 import { ErrorCard } from '@/components/ErrorCard';
-import { Checkbox, Icon, Badge, Card, Field, rowActionsClass, RowActionButton, Modal, ModalActions, PageHeader, Skeleton, TextInput, useConfirm, useToast } from '@orvya/ui';
+import {
+  Checkbox,
+  Icon,
+  Badge,
+  Card,
+  Field,
+  rowActionsClass,
+  RowActionButton,
+  Modal,
+  ModalActions,
+  PageHeader,
+  Skeleton,
+  TextInput,
+  useConfirm,
+  useToast,
+} from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useTaskLists, type TaskList } from '@/modules/activities/api';
@@ -26,23 +41,40 @@ export default function TaskListsPage() {
   const action = useMutation({
     mutationFn: ({ fn }: { fn: () => Promise<unknown>; message: string; loading?: string }) => fn(),
     onMutate: ({ loading }) => (loading ? toast.loading(loading) : undefined),
-    onSuccess: (_result, { message }, id) => { toast.success(message, { id }); refresh(); },
+    onSuccess: (_result, { message }, id) => {
+      toast.success(message, { id });
+      refresh();
+    },
     onError: (error, _v, id) => toast.error(errorMessage(error), { id }),
   });
   const run = (fn: () => Promise<unknown>, message = 'Lista atualizada.', loading?: string) => {
     if (!action.isPending) action.mutate({ fn, message, loading });
   };
   const data = lists.data ?? [];
-  const selection = useRecordSelection({ rows: data, rowKey: row => row.id, onComplete: refresh, actions: [
-    { label: 'Excluir listas', danger: true, when: row => !row.isDefault, confirmation: 'As tarefas das listas selecionadas serão movidas para a lista padrão.', run: row => api.del(`/task-lists/${row.id}`) },
-  ] });
+  const selection = useRecordSelection({
+    rows: data,
+    rowKey: (row) => row.id,
+    onComplete: refresh,
+    actions: [
+      {
+        label: 'Excluir listas',
+        danger: true,
+        when: (row) => !row.isDefault,
+        confirmation: 'As tarefas das listas selecionadas serão movidas para a lista padrão.',
+        run: (row) => api.del(`/task-lists/${row.id}`),
+      },
+    ],
+  });
   const custom = data.filter((l) => !l.isDefault);
   const move = (l: TaskList, dir: -1 | 1) => {
     const idx = custom.findIndex((x) => x.id === l.id);
     const next = [...custom];
     const [it] = next.splice(idx, 1);
     next.splice(Math.max(0, Math.min(next.length, idx + dir)), 0, it);
-    run(() => api.patch('/task-lists/reorder', { ids: next.map((x) => x.id) }), 'Ordem das listas atualizada.');
+    run(
+      () => api.patch('/task-lists/reorder', { ids: next.map((x) => x.id) }),
+      'Ordem das listas atualizada.',
+    );
   };
   return (
     <div className="page-form">
@@ -51,69 +83,153 @@ export default function TaskListsPage() {
         actions={<AddButton label="Adicionar lista" onClick={() => setAdding(true)} />}
       />
       <Card>
-        {lists.isError ? <ErrorCard error={lists.error} onRetry={() => lists.refetch()} /> : lists.isLoading ? (
+        {lists.isError ? (
+          <ErrorCard error={lists.error} onRetry={() => lists.refetch()} />
+        ) : lists.isLoading ? (
           <Skeleton height={44} count={3} />
         ) : (
           <>
-          {selection.bar}
-          <div className="mb-3">{selection.pageCheckbox}</div>
-          <ul className={listClass}>
-            {data.map((l) => (
-              <li key={l.id} className={cn(rowClass, focusId === l.id && rowFocusClass)}>
-                <Checkbox aria-label={`Selecionar ${l.name}`} checked={selection.selected.includes(l.id)} disabled={selection.busy || l.isDefault} onCheckedChange={checked => selection.toggle(l, checked === true)} />
-                <div className={rowMainClass}>
-                  {editing?.id === l.id ? (
-                    <div className="row">
-                      <Field label="Nome da lista" error={editError}><TextInput aria-label="Nome da lista" maxLength={60} value={editing.name} invalid={!!editError} onChange={(e) => { setEditError(null); setEditing({ ...editing, name: e.target.value }); }} onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); setEditing(null); } if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.closest('li')?.querySelector<HTMLButtonElement>('[aria-label="Salvar"]')?.click(); } }} /></Field>
-                      <div className="list-actions">
-                        <RowActionButton label="Salvar" disabled={action.isPending} variant="ghost" onClick={() => editing.name.trim() && run(async () => { await api.put(`/task-lists/${l.id}`, { name: editing.name.trim() }); setEditing(null); }, 'Lista renomeada.', 'Renomeando lista…')} size="icon-sm">
-                          <Icon name="check" />
-                        </RowActionButton>
-                        <RowActionButton label="Cancelar" variant="ghost" onClick={() => setEditing(null)} size="icon-sm">
-                          <Icon name="times" />
-                        </RowActionButton>
+            {selection.bar}
+            <div className="mb-3">{selection.pageCheckbox}</div>
+            <ul className={listClass}>
+              {data.map((l) => (
+                <li key={l.id} className={cn(rowClass, focusId === l.id && rowFocusClass)}>
+                  <Checkbox
+                    aria-label={`Selecionar ${l.name}`}
+                    checked={selection.selected.includes(l.id)}
+                    disabled={selection.busy || l.isDefault}
+                    onCheckedChange={(checked) => selection.toggle(l, checked === true)}
+                  />
+                  <div className={rowMainClass}>
+                    {editing?.id === l.id ? (
+                      <div className="row">
+                        <Field label="Nome da lista" error={editError}>
+                          <TextInput
+                            aria-label="Nome da lista"
+                            maxLength={60}
+                            value={editing.name}
+                            invalid={!!editError}
+                            onChange={(e) => {
+                              setEditError(null);
+                              setEditing({ ...editing, name: e.target.value });
+                            }}
+                            onKeyDown={(event) => {
+                              if (event.key === 'Escape') {
+                                event.preventDefault();
+                                setEditing(null);
+                              }
+                              if (event.key === 'Enter') {
+                                event.preventDefault();
+                                event.currentTarget
+                                  .closest('li')
+                                  ?.querySelector<HTMLButtonElement>('[aria-label="Salvar"]')
+                                  ?.click();
+                              }
+                            }}
+                          />
+                        </Field>
+                        <div className="list-actions">
+                          <RowActionButton
+                            label="Salvar"
+                            disabled={action.isPending}
+                            variant="ghost"
+                            onClick={() =>
+                              editing.name.trim() &&
+                              run(
+                                async () => {
+                                  await api.put(`/task-lists/${l.id}`, { name: editing.name.trim() });
+                                  setEditing(null);
+                                },
+                                'Lista renomeada.',
+                                'Renomeando lista…',
+                              )
+                            }
+                            size="icon-sm"
+                          >
+                            <Icon name="check" />
+                          </RowActionButton>
+                          <RowActionButton
+                            label="Cancelar"
+                            variant="ghost"
+                            onClick={() => setEditing(null)}
+                            size="icon-sm"
+                          >
+                            <Icon name="times" />
+                          </RowActionButton>
+                        </div>
                       </div>
+                    ) : (
+                      <span className={titlePlainClass}>
+                        {l.name} {l.isDefault && <Badge>Padrão</Badge>}
+                      </span>
+                    )}
+                    <div className={rowMetaClass}>
+                      <span>
+                        {l.openCount === 1 ? '1 tarefa a concluir' : `${l.openCount} tarefas a concluir`}
+                      </span>
                     </div>
-                  ) : (
-                    <span className={titlePlainClass}>
-                      {l.name} {l.isDefault && <Badge>Padrão</Badge>}
-                    </span>
-                  )}
-                  <div className={rowMetaClass}>
-                    <span>{l.openCount === 1 ? '1 tarefa a concluir' : `${l.openCount} tarefas a concluir`}</span>
                   </div>
-                </div>
-                <div className={cn(rowActionsClass, 'ml-auto flex shrink-0 flex-wrap items-center justify-end gap-0 [--list-action-compact:var(--space-2)]')}>
-                  {!l.isDefault && (
-                    <>
-                      <RowActionButton label="Mover para cima" variant="ghost" disabled={action.isPending || custom[0]?.id === l.id} onClick={() => move(l, -1)} size="icon-sm">
-                        <Icon name="arrow-up" />
-                      </RowActionButton>
-                      <RowActionButton label="Mover para baixo" variant="ghost" disabled={action.isPending || custom[custom.length - 1]?.id === l.id} onClick={() => move(l, 1)} size="icon-sm">
-                        <Icon name="arrow-down" />
-                      </RowActionButton>
-                    </>
-                  )}
-                  <RowActionButton disabled={action.isPending} label="Renomear" variant="ghost" onClick={() => setEditing({ id: l.id, name: l.name })} size="icon-sm">
-                    <Icon name="edit" />
-                  </RowActionButton>
-                  {!l.isDefault && (
+                  <div
+                    className={cn(
+                      rowActionsClass,
+                      'ml-auto flex shrink-0 flex-wrap items-center justify-end gap-0 [--list-action-compact:var(--space-2)]',
+                    )}
+                  >
+                    {!l.isDefault && (
+                      <>
+                        <RowActionButton
+                          label="Mover para cima"
+                          variant="ghost"
+                          disabled={action.isPending || custom[0]?.id === l.id}
+                          onClick={() => move(l, -1)}
+                          size="icon-sm"
+                        >
+                          <Icon name="arrow-up" />
+                        </RowActionButton>
+                        <RowActionButton
+                          label="Mover para baixo"
+                          variant="ghost"
+                          disabled={action.isPending || custom[custom.length - 1]?.id === l.id}
+                          onClick={() => move(l, 1)}
+                          size="icon-sm"
+                        >
+                          <Icon name="arrow-down" />
+                        </RowActionButton>
+                      </>
+                    )}
                     <RowActionButton
-                      label="Excluir lista"
                       disabled={action.isPending}
+                      label="Renomear"
                       variant="ghost"
-                      onClick={async () => {
-                        const ok = await confirm({ title: `Excluir a lista "${l.name}"?`, message: 'As tarefas desta lista serão movidas para a lista padrão.', confirmLabel: 'Excluir mesmo assim', danger: true });
-                        if (ok) run(() => api.del(`/task-lists/${l.id}`), 'Lista excluída.', 'Excluindo lista…');
-                      }} size="icon-sm"
+                      onClick={() => setEditing({ id: l.id, name: l.name })}
+                      size="icon-sm"
                     >
-                      <Icon name="trash-alt" />
+                      <Icon name="edit" />
                     </RowActionButton>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
+                    {!l.isDefault && (
+                      <RowActionButton
+                        label="Excluir lista"
+                        disabled={action.isPending}
+                        variant="ghost"
+                        onClick={async () => {
+                          const ok = await confirm({
+                            title: `Excluir a lista "${l.name}"?`,
+                            message: 'As tarefas desta lista serão movidas para a lista padrão.',
+                            confirmLabel: 'Excluir mesmo assim',
+                            danger: true,
+                          });
+                          if (ok)
+                            run(() => api.del(`/task-lists/${l.id}`), 'Lista excluída.', 'Excluindo lista…');
+                        }}
+                        size="icon-sm"
+                      >
+                        <Icon name="trash-alt" />
+                      </RowActionButton>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
           </>
         )}
       </Card>
@@ -147,11 +263,37 @@ function NewTaskListModal({ onClose, onSaved }: { onClose: () => void; onSaved: 
     save.mutate(name.trim());
   };
   return (
-    <Modal dividers={false} open size="narrow" onClose={requestClose} title="Adicionar lista"
-      footer={<ModalActions onCancel={requestClose} cancelDisabled={save.isPending} confirmLabel="Salvar" onConfirm={submit} loading={save.isPending} />}>
+    <Modal
+      dividers={false}
+      open
+      size="narrow"
+      onClose={requestClose}
+      title="Adicionar lista"
+      footer={
+        <ModalActions
+          onCancel={requestClose}
+          cancelDisabled={save.isPending}
+          confirmLabel="Salvar"
+          onConfirm={submit}
+          loading={save.isPending}
+        />
+      }
+    >
       <Field label="Nome" required error={error} htmlFor="tl-name">
-        <TextInput id="tl-name" maxLength={60} value={name} invalid={!!error} disabled={save.isPending}
-          onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } }} />
+        <TextInput
+          id="tl-name"
+          maxLength={60}
+          value={name}
+          invalid={!!error}
+          disabled={save.isPending}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              submit();
+            }
+          }}
+        />
       </Field>
     </Modal>
   );

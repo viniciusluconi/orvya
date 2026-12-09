@@ -16,7 +16,10 @@ export default function ProfilePage() {
     mutationFn: () => api.put('/auth/password', { currentPassword: cur, newPassword: next }),
     onMutate: () => toast.loading('Alterando senha…'),
     onSuccess: (_r, _v, id) => {
-      toast.success('Senha alterada. As outras sessões foram encerradas e o link da agenda mudou: atualize a assinatura nos seus calendários.', { id });
+      toast.success(
+        'Senha alterada. As outras sessões foram encerradas e o link da agenda mudou: atualize a assinatura nos seus calendários.',
+        { id },
+      );
       setCur('');
       setNext('');
       setConfirm('');
@@ -37,7 +40,13 @@ export default function ProfilePage() {
       <PageHeader title="Meu perfil" />
       <div className="stack">
         <Card title="Dados">
-          <DescriptionList items={[['Nome', me.user.name], ['E-mail', me.user.email], ['Acesso ao painel', PLATFORM_ROLE_LABEL[me.user.platformRole]]]} />
+          <DescriptionList
+            items={[
+              ['Nome', me.user.name],
+              ['E-mail', me.user.email],
+              ['Acesso ao painel', PLATFORM_ROLE_LABEL[me.user.platformRole]],
+            ]}
+          />
         </Card>
         <Card title="Alterar senha">
           <form
@@ -48,16 +57,51 @@ export default function ProfilePage() {
             }}
           >
             <Field label="Senha atual" required error={errs.currentPassword} htmlFor="pf-cur">
-              <PasswordInput id="pf-cur" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} invalid={!!errs.currentPassword} />
+              <PasswordInput
+                id="pf-cur"
+                autoComplete="current-password"
+                value={cur}
+                onChange={(e) => setCur(e.target.value)}
+                invalid={!!errs.currentPassword}
+              />
             </Field>
-            <Field label="Nova senha" required error={errs.newPassword} hint="Mínimo de 6 caracteres." htmlFor="pf-new">
-              <PasswordInput id="pf-new" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} invalid={!!errs.newPassword} />
+            <Field
+              label="Nova senha"
+              required
+              error={errs.newPassword}
+              hint="Mínimo de 6 caracteres."
+              htmlFor="pf-new"
+            >
+              <PasswordInput
+                id="pf-new"
+                autoComplete="new-password"
+                value={next}
+                onChange={(e) => setNext(e.target.value)}
+                invalid={!!errs.newPassword}
+              />
             </Field>
             <Field label="Confirmar nova senha" required error={errs.confirm} htmlFor="pf-conf">
-              <PasswordInput id="pf-conf" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} invalid={!!errs.confirm} />
+              <PasswordInput
+                id="pf-conf"
+                autoComplete="new-password"
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+                invalid={!!errs.confirm}
+              />
             </Field>
             <div className="form-actions">
-              <Button variant="outline" disabled={m.isPending} onClick={() => { setCur(''); setNext(''); setConfirm(''); setErrs({}); }}>Cancelar</Button>
+              <Button
+                variant="outline"
+                disabled={m.isPending}
+                onClick={() => {
+                  setCur('');
+                  setNext('');
+                  setConfirm('');
+                  setErrs({});
+                }}
+              >
+                Cancelar
+              </Button>
               <Button type="submit" loading={m.isPending} disabled={!cur || !next}>
                 Alterar senha
               </Button>

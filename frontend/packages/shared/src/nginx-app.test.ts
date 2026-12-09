@@ -20,8 +20,12 @@ describe('nginx do app', () => {
 
   it('a raiz abre o app e as áreas do app servem a SPA', () => {
     expect(nginx).toMatch(/location = \/ \{ return 302 \/app; \}/);
-    expect(nginx).toMatch(/location ~ \^\/\(\?:app\|portal\|superadmin\|login\|[^\n]*\{\n(?: {4}.*\n)*? {4}try_files \/index\.html =404;/);
-    expect(nginx).toMatch(/location ~ \^\/\(reset-password\|invite\)\/ \{\n {4}error_log \/dev\/null;\n(?: {4}.*\n)*? {4}try_files \/index\.html =404;/);
+    expect(nginx).toMatch(
+      /location ~ \^\/\(\?:app\|portal\|superadmin\|login\|[^\n]*\{\n(?: {4}.*\n)*? {4}try_files \/index\.html =404;/,
+    );
+    expect(nginx).toMatch(
+      /location ~ \^\/\(reset-password\|invite\)\/ \{\n {4}error_log \/dev\/null;\n(?: {4}.*\n)*? {4}try_files \/index\.html =404;/,
+    );
   });
 
   it('o endereço fora do app cai na SPA, que o leva ao site', () => {
@@ -33,7 +37,8 @@ describe('nginx do app', () => {
     expect(nginx).toMatch(/location = \/robots\.txt \{[^}]*Disallow: \/\\n/);
     // Os blocos com add_header próprio repetem o security-headers.conf, que leva o X-Robots-Tag.
     for (const block of nginx.split(/\n {2}location /).slice(1)) {
-      if (/add_header/.test(block.split(/\n {2}\}/)[0])) expect(block, block.split('\n')[0]).toContain('include /etc/nginx/orvya/security-headers.conf;');
+      if (/add_header/.test(block.split(/\n {2}\}/)[0]))
+        expect(block, block.split('\n')[0]).toContain('include /etc/nginx/orvya/security-headers.conf;');
     }
   });
 

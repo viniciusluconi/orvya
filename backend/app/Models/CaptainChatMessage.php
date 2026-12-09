@@ -19,7 +19,6 @@ use App\Core\Database\Model;
  * @property mixed $proposals
  * @property string $status
  * @property string|null $error
- * @property string|null $provider
  * @property string|null $model
  * @property \Illuminate\Support\Carbon $createdAt
  */

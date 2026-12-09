@@ -7,11 +7,17 @@ import { date } from '@/lib/format';
 
 /** Portal: Novidades (GlobalSetting `portal.news` + comunicados do escritório `portal.news.<tenantId>`). */
 export default function PortalNewsPage() {
-  const q = useQuery({ queryKey: ['portal', 'news'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<PortalNewsItem[]>('/portal/news', undefined, { signal }) });
+  const q = useQuery({
+    queryKey: ['portal', 'news'],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<PortalNewsItem[]>('/portal/news', undefined, { signal }),
+  });
   return (
     <>
       <PageHeader title="Novidades" />
-      {q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : q.isLoading ? (
+      {q.isError ? (
+        <ErrorCard error={q.error} onRetry={() => q.refetch()} />
+      ) : q.isLoading ? (
         <Skeleton count={3} height={64} />
       ) : !q.data?.length ? (
         <EmptyState illustration="notifications" title="Nenhuma novidade no momento" />

@@ -15,8 +15,15 @@ import { financialTotals } from '../financial/financialTotals';
 
 type Period = 'DAY' | 'WEEK' | 'MONTH';
 type View = 'FINANCIAL' | 'CHARGES';
-const VIEWS: { value: View; label: string }[] = [{ value: 'FINANCIAL', label: 'Financeiro' }, { value: 'CHARGES', label: 'Cobranças' }];
-const PERIODS: { value: Period; label: string }[] = [{ value: 'DAY', label: 'Dia' }, { value: 'WEEK', label: 'Semana' }, { value: 'MONTH', label: 'Mês' }];
+const VIEWS: { value: View; label: string }[] = [
+  { value: 'FINANCIAL', label: 'Financeiro' },
+  { value: 'CHARGES', label: 'Cobranças' },
+];
+const PERIODS: { value: Period; label: string }[] = [
+  { value: 'DAY', label: 'Dia' },
+  { value: 'WEEK', label: 'Semana' },
+  { value: 'MONTH', label: 'Mês' },
+];
 
 const HIDDEN_VALUE = 'R$ ••••••';
 const lancamentos = (n: number) => `${n} ${n === 1 ? 'lançamento' : 'lançamentos'}`;
@@ -29,12 +36,18 @@ function useCardPreference<T extends string>(key: string, choices: readonly T[],
   const [value, setValue] = useState<T>(() => {
     try {
       const saved = localStorage.getItem(key);
-      return choices.find(choice => choice === saved) ?? fallback;
-    } catch { return fallback; }
+      return choices.find((choice) => choice === saved) ?? fallback;
+    } catch {
+      return fallback;
+    }
   });
   function select(next: T) {
     setValue(next);
-    try { localStorage.setItem(key, next); } catch { /* A escolha continua válida nesta tela. */ }
+    try {
+      localStorage.setItem(key, next);
+    } catch {
+      /* A escolha continua válida nesta tela. */
+    }
   }
   return [value, select] as const;
 }
@@ -62,9 +75,21 @@ export function ChargesOverview({ className }: { className?: string }) {
 }
 
 function ChargesOverviewCard({ scope, className }: { scope: string; className?: string }) {
-  const [view, setView] = useCardPreference(`${scope}:view`, VIEWS.map(v => v.value), 'FINANCIAL');
-  const [period, setPeriod] = useCardPreference(`${scope}:period`, PERIODS.map(p => p.value), 'WEEK');
-  const [visibility, setVisibility] = useCardPreference(`${scope}:visibility`, ['hidden', 'visible'] as const, 'hidden');
+  const [view, setView] = useCardPreference(
+    `${scope}:view`,
+    VIEWS.map((v) => v.value),
+    'FINANCIAL',
+  );
+  const [period, setPeriod] = useCardPreference(
+    `${scope}:period`,
+    PERIODS.map((p) => p.value),
+    'WEEK',
+  );
+  const [visibility, setVisibility] = useCardPreference(
+    `${scope}:visibility`,
+    ['hidden', 'visible'] as const,
+    'hidden',
+  );
   const showValues = visibility === 'visible';
   const perms = usePerms();
   const accounts = useAccounts();
@@ -75,9 +100,14 @@ function ChargesOverviewCard({ scope, className }: { scope: string; className?: 
   const summaries = useQueries({
     queries: charges
       ? credentialed.map((account) => ({
-        queryKey: ['financial', 'charges', 'summary', { accountId: account.id, ...query }],
-        queryFn: ({ signal }: { signal: AbortSignal }) => api.get<ChargeSummary>('/financial/charges/summary', { accountId: account.id, ...query }, { signal }),
-      }))
+          queryKey: ['financial', 'charges', 'summary', { accountId: account.id, ...query }],
+          queryFn: ({ signal }: { signal: AbortSignal }) =>
+            api.get<ChargeSummary>(
+              '/financial/charges/summary',
+              { accountId: account.id, ...query },
+              { signal },
+            ),
+        }))
       : [],
   });
   // Financeiro: os totais da lista de lançamentos (uma linha basta), para os valores coincidirem com Financeiro > Lançamentos.
@@ -110,7 +140,9 @@ function ChargesOverviewCard({ scope, className }: { scope: string; className?: 
   const totalValue = groups.reduce((sum, g) => sum + g.value, 0);
   const title = VIEWS.find((v) => v.value === view)!.label;
   // Credencia a conta padrão (ou a primeira ativa) direto; sem conta ativa, abre o cadastro de contas.
-  const target = (accounts.data ?? []).filter((a) => a.isActive).sort((a, b) => Number(b.isDefault) - Number(a.isDefault))[0];
+  const target = (accounts.data ?? [])
+    .filter((a) => a.isActive)
+    .sort((a, b) => Number(b.isDefault) - Number(a.isDefault))[0];
   const canCredential = perms.can('admin.access') && !perms.readOnly;
   return (
     <section className={cn('flex min-w-0 flex-col gap-3', className)} aria-label={title} aria-busy={loading}>
@@ -137,7 +169,10 @@ function ChargesOverviewCard({ scope, className }: { scope: string; className?: 
           aria-label="Período"
           aria-hidden={!charges || noAccount || undefined}
           inert={!charges || noAccount}
-          className={cn('ml-auto flex text-sm [&_[role=radiogroup]]:gap-x-3 [&_[role=radiogroup]]:gap-y-1 [&_label]:text-sm', (!charges || noAccount) && 'invisible')}
+          className={cn(
+            'ml-auto flex text-sm [&_[role=radiogroup]]:gap-x-3 [&_[role=radiogroup]]:gap-y-1 [&_label]:text-sm',
+            (!charges || noAccount) && 'invisible',
+          )}
         >
           <RadioGroup value={period} onChange={setPeriod} options={PERIODS} />
         </div>
@@ -147,11 +182,20 @@ function ChargesOverviewCard({ scope, className }: { scope: string; className?: 
           tone="info"
           className="w-auto"
           title="Credencie uma conta para emitir cobranças"
-          action={canCredential && (
-            <Link to={target ? `/app/financial/accounts/${target.id}/charge-provider` : '/app/financial/settings?section=accounts'} className="inline-link text-sm">
-              Credenciar conta
-            </Link>
-          )}
+          action={
+            canCredential && (
+              <Link
+                to={
+                  target
+                    ? `/app/financial/accounts/${target.id}/charge-provider`
+                    : '/app/financial/settings?section=accounts'
+                }
+                className="inline-link text-sm"
+              >
+                Credenciar conta
+              </Link>
+            )
+          }
         >
           Conecte uma conta financeira ao Asaas ou à Efí Bank.
           {!canCredential && ' Peça a um administrador do escritório.'}
@@ -159,10 +203,17 @@ function ChargesOverviewCard({ scope, className }: { scope: string; className?: 
       ) : failed ? (
         <ErrorCard
           title={`Não foi possível carregar ${charges ? 'as cobranças' : 'o financeiro'}.`}
-          error={accounts.error ?? (charges ? summaries.find(summary => summary.isError)?.error : entries.error)}
+          error={
+            accounts.error ?? (charges ? summaries.find((summary) => summary.isError)?.error : entries.error)
+          }
           onRetry={() => {
             if (accounts.isError) void accounts.refetch();
-            if (charges) summaries.filter(summary => summary.isError).forEach(summary => { void summary.refetch(); });
+            if (charges)
+              summaries
+                .filter((summary) => summary.isError)
+                .forEach((summary) => {
+                  void summary.refetch();
+                });
             else if (entries.isError) void entries.refetch();
           }}
         />
@@ -173,7 +224,11 @@ function ChargesOverviewCard({ scope, className }: { scope: string; className?: 
             arrow={false}
             label="Saldo"
             value={showValues ? formatBRL(balance) : HIDDEN_VALUE}
-            hint={showValues && differs(forecast, balance) ? `${formatBRL(forecast)} previsto` : contas(activeAccounts.length)}
+            hint={
+              showValues && differs(forecast, balance)
+                ? `${formatBRL(forecast)} previsto`
+                : contas(activeAccounts.length)
+            }
             srLabel={`Saldo: ${contas(activeAccounts.length)}, ${showValues ? formatBRL(balance) : 'valor oculto'}`}
             tone={balance < 0 ? 'danger' : GROUP_TONE.CONFIRMED.tone}
             to="/app/financial/settings?section=accounts"

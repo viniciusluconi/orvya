@@ -5,7 +5,13 @@ import { UPLOAD_MAX_FILE_BYTES, UPLOAD_MAX_TOTAL_BYTES, UPLOAD_PROXY_MAX_BYTES }
 
 const nginxDir = join(__dirname, '../../../../infra/nginx');
 /** Configurações que encaminham /api/ para a API; o site institucional (1m) não recebe uploads. */
-const apiConfigs = readdirSync(nginxDir).filter((name) => name.endsWith('.conf') && name !== 'orvya.net.conf' && statSync(join(nginxDir, name)).isFile() && readFileSync(join(nginxDir, name), 'utf8').includes('location /api/'));
+const apiConfigs = readdirSync(nginxDir).filter(
+  (name) =>
+    name.endsWith('.conf') &&
+    name !== 'orvya.net.conf' &&
+    statSync(join(nginxDir, name)).isFile() &&
+    readFileSync(join(nginxDir, name), 'utf8').includes('location /api/'),
+);
 
 describe('limites de envio', () => {
   it('cabe ao menos um arquivo no maior tamanho e sobra folga para o multipart', () => {

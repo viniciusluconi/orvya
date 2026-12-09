@@ -12,20 +12,64 @@ import { useGlobalNotice } from '@/components/GlobalNoticeBanner';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  BellIcon, BookOpen, BriefcaseIcon, CheckIcon, ChevronDownIcon,
-  CreditCardIcon, SearchIcon, SupportIcon, LockIcon, LogOutIcon,
-  MessagesSquare, ShieldIcon, UserIcon,
+  BellIcon,
+  BookOpen,
+  BriefcaseIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  CreditCardIcon,
+  SearchIcon,
+  SupportIcon,
+  LockIcon,
+  LogOutIcon,
+  MessagesSquare,
+  ShieldIcon,
+  UserIcon,
 } from '@orvya/ui/icons';
-import { Banner, Button, COMPACT_HEADER_LOGO_WIDTH, CORNER_COUNTER, Counter, Icon, IconButton, HEADER_LOGO_OFFSET, Logo, LogoSymbol, PageLoading, draftRegistry, useConfirm, useToast } from '@orvya/ui';
+import {
+  Banner,
+  Button,
+  COMPACT_HEADER_LOGO_WIDTH,
+  CORNER_COUNTER,
+  Counter,
+  Icon,
+  IconButton,
+  HEADER_LOGO_OFFSET,
+  Logo,
+  LogoSymbol,
+  PageLoading,
+  draftRegistry,
+  useConfirm,
+  useToast,
+} from '@orvya/ui';
 import { useQuery } from '@tanstack/react-query';
 import { BackgroundJobsHost } from '@/components/BackgroundJobsHost';
 import { cn } from '@orvya/ui/lib/utils';
 import { ACTIVITY_TYPES } from '@orvya/shared';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@orvya/ui/shadcn/collapsible';
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
 } from '@orvya/ui/shadcn/dropdown-menu';
-import { sidebarNavigationItemClass, useSidebar, SidebarGroup, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem } from '@orvya/ui/shadcn/sidebar';
+import {
+  sidebarNavigationItemClass,
+  useSidebar,
+  SidebarGroup,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
+} from '@orvya/ui/shadcn/sidebar';
 import { HeaderSearch, useMobileHeaderSearch } from '@/components/HeaderSearch';
 import { useAlertCounts } from '@/modules/alerts/useAlertCounts';
 import { NOTIFICATIONS_PANEL_ID, NotificationsPanel } from '@/modules/alerts/NotificationsPanel';
@@ -38,8 +82,9 @@ import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { useMe, usePerms, useRefreshMe, useSignOut } from '@/lib/auth';
 import { useQuickAdd } from '@/app/quickAdd';
+import { useAmbientQuickAdd } from '@/app/quickAddContext';
 import { ShellMenuTrigger, ShellNavCount, ShellProvider, ShellSidebar } from './ShellSidebar';
-import { ShellProfileButton, ShellVersion } from './ShellUser';
+import { ShellProfileButton } from './ShellUser';
 import { OfficeNotices } from './PlanCard';
 import { APP_NAV_ICONS } from './navIcons';
 import { CompletionPromptProvider } from '../modules/activities/ActivityCompletion';
@@ -81,7 +126,12 @@ const SEARCH_ACTIVITY: Record<NonNullable<SearchActivity>, { dot: string; label:
 
 function ActivityDot({ state, className }: { state: NonNullable<SearchActivity>; className?: string }) {
   return (
-    <span aria-hidden data-slot="search-activity" data-state={state} className={cn('pointer-events-none relative flex size-2.5 shrink-0', className)}>
+    <span
+      aria-hidden
+      data-slot="search-activity"
+      data-state={state}
+      className={cn('pointer-events-none relative flex size-2.5 shrink-0', className)}
+    >
       {/* Em andamento: dois halos defasados e o ponto pulsando, para chamar a atenção. */}
       {state === 'running' && (
         <>
@@ -89,7 +139,13 @@ function ActivityDot({ state, className }: { state: NonNullable<SearchActivity>;
           <span className="absolute -inset-0.5 inline-flex animate-ping rounded-full bg-primary-action opacity-60 [animation-delay:500ms] motion-reduce:animate-none" />
         </>
       )}
-      <span className={cn('relative inline-flex size-2.5 rounded-full ring-2 ring-sidebar', SEARCH_ACTIVITY[state].dot, state === 'running' && 'animate-pulse motion-reduce:animate-none')} />
+      <span
+        className={cn(
+          'relative inline-flex size-2.5 rounded-full ring-2 ring-sidebar',
+          SEARCH_ACTIVITY[state].dot,
+          state === 'running' && 'animate-pulse motion-reduce:animate-none',
+        )}
+      />
     </span>
   );
 }
@@ -99,7 +155,10 @@ function NavActivity({ state }: { state?: SearchActivity }) {
   return (
     <>
       <ActivityDot state={state} className="group-data-[collapsible=icon]:hidden" />
-      <ActivityDot state={state} className="absolute! top-1.5 right-1.5 hidden group-data-[collapsible=icon]:flex" />
+      <ActivityDot
+        state={state}
+        className="absolute! top-1.5 right-1.5 hidden group-data-[collapsible=icon]:flex"
+      />
       <span className="sr-only"> · {SEARCH_ACTIVITY[state].label}</span>
     </>
   );
@@ -126,10 +185,16 @@ function MainNavigation() {
   // token).
   const odsignUnseen = odsignCounts.data?.unseen;
   const odsign: NavItem = {
-    to: '/app/odsign', label: 'Assinaturas eletrônicas', icon: <Icon name={APP_NAV_ICONS.signatures} />, hidden: !odsignEnabled,
+    to: '/app/odsign',
+    label: 'Assinaturas eletrônicas',
+    icon: <Icon name={APP_NAV_ICONS.signatures} />,
+    hidden: !odsignEnabled,
     ...(odsignUnseen === undefined
       ? { count: odsignCounts.data?.action, countLabel: 'aguardando assinatura' }
-      : { count: odsignUnseen, countLabel: odsignUnseen === 1 ? 'envelope com novidade' : 'envelopes com novidade' }),
+      : {
+          count: odsignUnseen,
+          countLabel: odsignUnseen === 1 ? 'envelope com novidade' : 'envelopes com novidade',
+        }),
   };
   const items: NavItem[] = [
     { to: '/app/workspace', label: 'Área de trabalho', icon: <Icon name={APP_NAV_ICONS.workspace} /> },
@@ -138,23 +203,67 @@ function MainNavigation() {
     { to: '/app/calendar?view=list', label: 'Agenda', icon: <Icon name={APP_NAV_ICONS.calendar} /> },
     { to: '/app/contacts', label: 'Contatos', icon: <Icon name={APP_NAV_ICONS.contacts} /> },
     { to: '/app/matters', label: 'Processos', icon: <Icon name={APP_NAV_ICONS.matters} /> },
-    { to: perms.can('financial.access') ? '/app/financial/entries' : '/app/financial/honoraries', label: 'Financeiro', icon: <Icon name={APP_NAV_ICONS.financial} />, hidden: !perms.can('financial.access') && !(perms.can('honoraries.access') && perms.feature('billing')), match: '/app/financial' },
-    { to: '/app/charges', label: 'Cobranças', icon: <Icon name={APP_NAV_ICONS.charges} />, hidden: !perms.can('financial.access') },
-    { to: '/app/calculos', label: 'Cálculos', hidden: !perms.feature('calculations'), icon: <Icon name={APP_NAV_ICONS.calculations} /> },
+    {
+      to: perms.can('financial.access') ? '/app/financial/entries' : '/app/financial/honoraries',
+      label: 'Financeiro',
+      icon: <Icon name={APP_NAV_ICONS.financial} />,
+      hidden: !perms.can('financial.access') && !(perms.can('honoraries.access') && perms.feature('billing')),
+      match: '/app/financial',
+    },
+    {
+      to: '/app/charges',
+      label: 'Cobranças',
+      icon: <Icon name={APP_NAV_ICONS.charges} />,
+      hidden: !perms.can('financial.access'),
+    },
+    {
+      to: '/app/calculos',
+      label: 'Cálculos',
+      hidden: !perms.feature('calculations'),
+      icon: <Icon name={APP_NAV_ICONS.calculations} />,
+    },
     { to: '/app/documents', label: 'Documentos', icon: <Icon name={APP_NAV_ICONS.documents} /> },
-    { to: '/app/publications', label: 'Publicações', icon: <Icon name={APP_NAV_ICONS.publications} />, hidden: !perms.feature('publications'), count: publicationCounts.data?.RECEIVED },
+    {
+      to: '/app/publications',
+      label: 'Publicações',
+      icon: <Icon name={APP_NAV_ICONS.publications} />,
+      hidden: !perms.feature('publications'),
+      count: publicationCounts.data?.RECEIVED,
+    },
     // Monitor de buscas: as buscas de processos (CNJ e OAB) e os processos em monitoramento; ativo também na nova busca.
-    { to: '/app/lawsuit-search/results', label: 'Monitor de buscas', icon: <Icon name={APP_NAV_ICONS.searches} />, hidden: !perms.feature('lawsuitSearch'), match: '/app/lawsuit-search', activity: searchActivity },
+    {
+      to: '/app/lawsuit-search/results',
+      label: 'Monitor de buscas',
+      icon: <Icon name={APP_NAV_ICONS.searches} />,
+      hidden: !perms.feature('lawsuitSearch'),
+      match: '/app/lawsuit-search',
+      activity: searchActivity,
+    },
   ];
   const secondary: NavItem[] = [
     // Relatórios com o gráfico, e não o documento: Documentos já usa a folha, e os dois ficam lado a lado no menu.
-    { to: '/app/reports', label: 'Relatórios', hidden: !perms.feature('reports'), icon: <Icon name={APP_NAV_ICONS.reports} />, match: ['/app/reports', '/app/dashboards'] },
-    { to: '/app/config', label: 'Configurações', icon: <Icon name={APP_NAV_ICONS.settings} />, hidden: !perms.can('admin.access') },
+    {
+      to: '/app/reports',
+      label: 'Relatórios',
+      hidden: !perms.feature('reports'),
+      icon: <Icon name={APP_NAV_ICONS.reports} />,
+      match: ['/app/reports', '/app/dashboards'],
+    },
+    {
+      to: '/app/config',
+      label: 'Configurações',
+      icon: <Icon name={APP_NAV_ICONS.settings} />,
+      hidden: !perms.can('admin.access'),
+    },
   ];
   const isActive = (i: NavItem, child = false) => {
     const [to, search] = i.to.split('?');
     const paths = Array.isArray(i.match) ? i.match : [i.match ?? to];
-    if (!paths.some((path) => loc.pathname === path || loc.pathname.startsWith(`${path}/`)) || (i.exclude && loc.pathname.startsWith(i.exclude))) return false;
+    if (
+      !paths.some((path) => loc.pathname === path || loc.pathname.startsWith(`${path}/`)) ||
+      (i.exclude && loc.pathname.startsWith(i.exclude))
+    )
+      return false;
     // A visão na consulta (`?view=`) só distingue subitens; o item simples vale para todas.
     const view = child ? new URLSearchParams(search).get('view') : null;
     return !view || view === (new URLSearchParams(loc.search).get('view') ?? 'week');
@@ -168,7 +277,13 @@ function MainNavigation() {
     if (!children.length) return null;
     const active = isActive(i) || children.some((child) => isActive(child, true));
     return (
-      <Collapsible key={i.to} asChild open={expandedGroup === i.to} onOpenChange={(open) => setExpandedGroup(open ? i.to : null)} className="group/nav-section">
+      <Collapsible
+        key={i.to}
+        asChild
+        open={expandedGroup === i.to}
+        onOpenChange={(open) => setExpandedGroup(open ? i.to : null)}
+        className="group/nav-section"
+      >
         <SidebarMenuItem>
           <CollapsibleTrigger asChild>
             <SidebarMenuButton tooltip={i.label} className={navItemClass} isActive={active}>
@@ -181,8 +296,16 @@ function MainNavigation() {
             <SidebarMenuSub className="mx-0 translate-x-0 border-l-0 px-0">
               {children.map((child) => (
                 <SidebarMenuSubItem key={child.to}>
-                  <SidebarMenuSubButton asChild className="h-auto translate-x-0 rounded-sm py-2 pl-10.5 text-sm hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-accent-foreground" isActive={isActive(child, true)}>
-                    <NavLink to={child.to} className={() => undefined} aria-current={isActive(child, true) ? 'page' : 'false'}>
+                  <SidebarMenuSubButton
+                    asChild
+                    className="h-auto translate-x-0 rounded-sm py-2 pl-10.5 text-sm hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-accent-foreground"
+                    isActive={isActive(child, true)}
+                  >
+                    <NavLink
+                      to={child.to}
+                      className={() => undefined}
+                      aria-current={isActive(child, true) ? 'page' : 'false'}
+                    >
                       <span>{child.label}</span>
                     </NavLink>
                   </SidebarMenuSubButton>
@@ -195,9 +318,16 @@ function MainNavigation() {
     );
   };
   const render = (i: NavItem) =>
-    i.hidden ? null : i.children ? renderGroup(i) : (
+    i.hidden ? null : i.children ? (
+      renderGroup(i)
+    ) : (
       <SidebarMenuItem key={i.to}>
-        <SidebarMenuButton tooltip={i.label} asChild className={cn(navItemClass, i.className)} isActive={isActive(i)}>
+        <SidebarMenuButton
+          tooltip={i.label}
+          asChild
+          className={cn(navItemClass, i.className)}
+          isActive={isActive(i)}
+        >
           <NavLink to={i.to} aria-current={isActive(i) ? 'page' : 'false'}>
             {i.icon}
             {/* Sem flex-1: o sinal das buscas fica logo depois do rótulo; o contador vai para a direita do item (ml-auto). */}
@@ -224,6 +354,8 @@ function Header() {
   const location = useLocation();
   const navigate = useNavigate();
   const quickAdd = useQuickAdd();
+  const ambient = useAmbientQuickAdd().context;
+  const pageContext = ambient?.matterId ? ambient : undefined;
   const toast = useToast();
   const refresh = useRefreshMe();
   const unread = useAlertCounts().data?.unread ?? 0;
@@ -262,27 +394,59 @@ function Header() {
     <>
       <DropdownMenuGroup aria-label="Processos e atendimentos">
         <DropdownMenuItem onSelect={() => quickAdd('MATTER')}>Processo manual</DropdownMenuItem>
-        {perms.feature('lawsuitSearch') && <DropdownMenuItem onSelect={() => quickAdd('LAWSUIT_SEARCH')}>Processo busca automática</DropdownMenuItem>}
-        <DropdownMenuItem onSelect={() => quickAdd('CONSULTATION')}>Atendimento</DropdownMenuItem>
+        {perms.feature('lawsuitSearch') && (
+          <DropdownMenuItem onSelect={() => quickAdd('LAWSUIT_SEARCH')}>
+            Processo busca automática
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem onSelect={() => quickAdd('CONSULTATION', pageContext)}>
+          Atendimento
+        </DropdownMenuItem>
       </DropdownMenuGroup>
-      {ACTIVITY_TYPES.some((type) => perms.canCreateActivity(type)) && <>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup aria-label="Atividades">
-          {perms.canCreateActivity('TASK') && <DropdownMenuItem onSelect={() => quickAdd('TASK')}>Tarefa</DropdownMenuItem>}
-          {perms.canCreateActivity('EVENT') && <DropdownMenuItem onSelect={() => quickAdd('EVENT')}>Evento</DropdownMenuItem>}
-          {perms.canCreateActivity('DEADLINE') && <DropdownMenuItem onSelect={() => quickAdd('DEADLINE')}>Prazo</DropdownMenuItem>}
-          {perms.canCreateActivity('HEARING') && <DropdownMenuItem onSelect={() => quickAdd('HEARING')}>Audiência</DropdownMenuItem>}
-        </DropdownMenuGroup>
-      </>}
+      {ACTIVITY_TYPES.some((type) => perms.canCreateActivity(type)) && (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuGroup aria-label="Atividades">
+            {perms.canCreateActivity('TASK') && (
+              <DropdownMenuItem onSelect={() => quickAdd('TASK', pageContext)}>Tarefa</DropdownMenuItem>
+            )}
+            {perms.canCreateActivity('EVENT') && (
+              <DropdownMenuItem onSelect={() => quickAdd('EVENT', pageContext)}>Evento</DropdownMenuItem>
+            )}
+            {perms.canCreateActivity('DEADLINE') && (
+              <DropdownMenuItem onSelect={() => quickAdd('DEADLINE', pageContext)}>Prazo</DropdownMenuItem>
+            )}
+            {perms.canCreateActivity('HEARING') && (
+              <DropdownMenuItem onSelect={() => quickAdd('HEARING', pageContext)}>Audiência</DropdownMenuItem>
+            )}
+            {pageContext && perms.canCreateActivity('RECORD') && (
+              <DropdownMenuItem onSelect={() => quickAdd('RECORD', pageContext)}>Registro</DropdownMenuItem>
+            )}
+          </DropdownMenuGroup>
+        </>
+      )}
       <DropdownMenuSeparator />
       <DropdownMenuItem onSelect={() => quickAdd('CONTACT')}>Contato</DropdownMenuItem>
     </>
   );
   return (
-    <header data-app-header="" className={cn("fixed inset-x-0 top-(--shell-top-offset) z-40 flex h-(--shell-header-h) items-center gap-3 max-[400px]:gap-2 border-b border-border bg-background px-4 md:px-6 lg:left-(--shell-sidebar-width) lg:gap-6")}>
-      <div className={cn("flex shrink-0 items-center gap-2", sidebarOpen && "lg:hidden")}>
+    <header
+      data-app-header=""
+      className={cn(
+        'fixed inset-x-0 top-(--shell-top-offset) z-40 flex h-(--shell-header-h) items-center gap-3 max-[400px]:gap-2 border-b border-border bg-background px-4 md:px-6 lg:left-(--shell-sidebar-width) lg:gap-6',
+      )}
+    >
+      <div className={cn('flex shrink-0 items-center gap-2', sidebarOpen && 'lg:hidden')}>
         <ShellMenuTrigger controls="main-navigation" />
-        <NavLink to="/app/workspace" data-slot="logo-link" className={cn("flex h-9 w-9 shrink-0 items-center justify-center md:w-24", !isMobile && HEADER_LOGO_OFFSET)} aria-label="Orvya — Área de trabalho">
+        <NavLink
+          to="/app/workspace"
+          data-slot="logo-link"
+          className={cn(
+            'flex h-9 w-9 shrink-0 items-center justify-center md:w-24',
+            !isMobile && HEADER_LOGO_OFFSET,
+          )}
+          aria-label="Orvya — Área de trabalho"
+        >
           {isMobile ? <LogoSymbol size={28} /> : <Logo width={COMPACT_HEADER_LOGO_WIDTH} />}
         </NavLink>
       </div>
@@ -291,14 +455,23 @@ function Header() {
       </div>
       {/* Dias do teste grátis e o Contratar (ou a assinatura que pede ação) ficam no card do fim do menu (OfficeNotices), com o lembrete da OAB por cima. */}
       <div className="ml-auto flex shrink-0 items-center gap-x-0">
-        <IconButton label="Pesquisar no escritório" className="md:hidden" aria-haspopup="dialog" onClick={mobileSearch.show}><SearchIcon /></IconButton>
+        <IconButton
+          label="Pesquisar no escritório"
+          className="md:hidden"
+          aria-haspopup="dialog"
+          onClick={mobileSearch.show}
+        >
+          <SearchIcon />
+        </IconButton>
         <ThemeToggle className="max-md:hidden" />
         <CaptainCopilotButton className="mx-1.5 max-md:hidden" />
         <IconButton
           ref={bell}
           size="icon-sm"
           label="Notificações"
-          aria-label={unread ? `Notificações ${unread} ${unread === 1 ? 'não lida' : 'não lidas'}` : 'Notificações'}
+          aria-label={
+            unread ? `Notificações ${unread} ${unread === 1 ? 'não lida' : 'não lidas'}` : 'Notificações'
+          }
           aria-current={location.pathname.startsWith('/app/alerts') ? 'page' : undefined}
           aria-haspopup="dialog"
           aria-expanded={notificationsOpen}
@@ -306,12 +479,21 @@ function Header() {
           // Havendo não lidas, o mesmo contador dos dias do calendário da área de trabalho (CORNER_COUNTER: cheio, em
           // vermelho, 14 × 15 px, até 99+) no canto do botão; o total também fica no nome acessível.
           // Sino com 18 px de desenho (caixa de 22,5 px), como no desenho do dono de 25/11/2026.
-          className={cn('relative', HEADER_ICON_BUTTON, '[&_:is(svg,[data-symbol])]:size-[22.5px]!', notificationsOpen && 'bg-action-hover')}
+          className={cn(
+            'relative',
+            HEADER_ICON_BUTTON,
+            '[&_:is(svg,[data-symbol])]:size-[22.5px]!',
+            notificationsOpen && 'bg-action-hover',
+          )}
           onClick={() => setNotificationsOpen((v) => !v)}
         >
           <BellIcon />
           {unread > 0 && (
-            <span aria-hidden data-slot="notifications-dot" className="pointer-events-none absolute -top-0.5 -right-0.5 z-10 flex">
+            <span
+              aria-hidden
+              data-slot="notifications-dot"
+              className="pointer-events-none absolute -top-0.5 -right-0.5 z-10 flex"
+            >
               <Counter value={unread} tone="danger" solid className={CORNER_COUNTER} />
             </span>
           )}
@@ -321,11 +503,14 @@ function Header() {
             {/* Ação principal do cabeçalho: o botão primário "Adicionar" com a seta do menu, o mesmo das páginas (AddActionButton,
                 38 px, azul, texto de 12 px em caixa alta), a 8 px do sino e a 12 px da pessoa (desde 25/11/2026). Some no celular,
                 onde as ações ficam no menu. */}
-            <AddActionButton text="Adicionar" className="mr-3 ml-2 max-md:hidden" title={perms.readOnly ? 'Escritório em modo somente leitura' : undefined} disabled={perms.readOnly} />
+            <AddActionButton
+              text="Adicionar"
+              className="mr-3 ml-2 max-md:hidden"
+              title={perms.readOnly ? 'Escritório em modo somente leitura' : undefined}
+              disabled={perms.readOnly}
+            />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {addItems}
-          </DropdownMenuContent>
+          <DropdownMenuContent align="end">{addItems}</DropdownMenuContent>
         </DropdownMenu>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -333,28 +518,71 @@ function Header() {
             <ShellProfileButton name={me.user.name} showName />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-56">
-            {isMobile && <>
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger disabled={perms.readOnly}>Adicionar</DropdownMenuSubTrigger>
-                <DropdownMenuSubContent>{addItems}</DropdownMenuSubContent>
-              </DropdownMenuSub>
-              <DropdownMenuItem onSelect={() => navigate('/app/alerts')}><BellIcon />Notificações {unread > 0 && <Counter value={unread} />}</DropdownMenuItem>
-              {captainChat.visible && <DropdownMenuItem onSelect={() => navigate(CAPTAIN_CHAT_PATH)}><CaptainMark size={16} />Perguntar ao Amicus</DropdownMenuItem>}
-              <DropdownMenuSeparator />
-            </>}
-            <DropdownMenuItem onSelect={() => navigate('/app/profile')}><UserIcon />Meu perfil</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => navigate('/app/profile/security')}><LockIcon />Segurança</DropdownMenuItem>
-            {perms.can('plan.manage') && <DropdownMenuItem onSelect={() => navigate('/app/plan')}><CreditCardIcon />Plano de uso</DropdownMenuItem>}
-            <DropdownMenuItem onSelect={() => navigate('/app/support')}><SupportIcon />Suporte</DropdownMenuItem>
-            {chat.available && <DropdownMenuItem onSelect={() => supportChat.open()}><MessagesSquare />Conversar com o suporte {chat.unread > 0 && <Counter value={chat.unread} />}</DropdownMenuItem>}
-            <DropdownMenuItem onSelect={() => window.open(siteUrl('/ajuda'), '_blank', 'noopener,noreferrer')}><BookOpen />Central de ajuda</DropdownMenuItem>
-            {me.user.platformRole !== 'NONE' && !me.impersonation && <DropdownMenuItem onSelect={() => navigate('/superadmin')}><ShieldIcon />Painel Super Admin</DropdownMenuItem>}
+            {isMobile && (
+              <>
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger disabled={perms.readOnly}>Adicionar</DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>{addItems}</DropdownMenuSubContent>
+                </DropdownMenuSub>
+                <DropdownMenuItem onSelect={() => navigate('/app/alerts')}>
+                  <BellIcon />
+                  Notificações {unread > 0 && <Counter value={unread} />}
+                </DropdownMenuItem>
+                {captainChat.visible && (
+                  <DropdownMenuItem onSelect={() => navigate(CAPTAIN_CHAT_PATH)}>
+                    <CaptainMark size={16} />
+                    Perguntar ao Captain
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuSeparator />
+              </>
+            )}
+            <DropdownMenuItem onSelect={() => navigate('/app/profile')}>
+              <UserIcon />
+              Meu perfil
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => navigate('/app/profile/security')}>
+              <LockIcon />
+              Segurança
+            </DropdownMenuItem>
+            {perms.can('plan.manage') && (
+              <DropdownMenuItem onSelect={() => navigate('/app/plan')}>
+                <CreditCardIcon />
+                Plano de uso
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem onSelect={() => navigate('/app/support')}>
+              <SupportIcon />
+              Suporte
+            </DropdownMenuItem>
+            {chat.available && (
+              <DropdownMenuItem onSelect={() => supportChat.open()}>
+                <MessagesSquare />
+                Conversar com o suporte {chat.unread > 0 && <Counter value={chat.unread} />}
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem
+              onSelect={() => window.open(siteUrl('/ajuda'), '_blank', 'noopener,noreferrer')}
+            >
+              <BookOpen />
+              Central de ajuda
+            </DropdownMenuItem>
+            {me.user.platformRole !== 'NONE' && !me.impersonation && (
+              <DropdownMenuItem onSelect={() => navigate('/superadmin')}>
+                <ShieldIcon />
+                Painel Super Admin
+              </DropdownMenuItem>
+            )}
             {me.memberships.length > 1 && (
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup>
                   {me.memberships.map((m) => (
-                    <DropdownMenuItem key={m.tenantId} disabled={m.tenantId === me.tenant?.id} onSelect={() => void switchTenant(m.tenantId)}>
+                    <DropdownMenuItem
+                      key={m.tenantId}
+                      disabled={m.tenantId === me.tenant?.id}
+                      onSelect={() => void switchTenant(m.tenantId)}
+                    >
                       {m.tenantId === me.tenant?.id ? <CheckIcon /> : <BriefcaseIcon />}
                       {m.tenantName}
                     </DropdownMenuItem>
@@ -369,18 +597,19 @@ function Header() {
                 try {
                   await signOut();
                   navigate('/login');
-                } catch (error) { toast.error(errorMessage(error)); }
+                } catch (error) {
+                  toast.error(errorMessage(error));
+                }
               }}
             >
-              <LogOutIcon />Sair
+              <LogOutIcon />
+              Sair
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-
       </div>
       {mobileSearch.dialog}
-      <Suspense fallback={null}>
-      </Suspense>
+      <Suspense fallback={null}></Suspense>
       <NotificationsPanel
         open={notificationsOpen}
         onClose={closeNotifications}
@@ -408,25 +637,29 @@ function TopBanners() {
           tone="warning"
           className="mb-4"
           title={`Você está acessando "${me.tenant?.name}" como Super Admin${me.impersonation.mode === 'READ_ONLY' ? ' (somente leitura)' : ''}`}
-          action={<Button
-            size="sm"
-            onClick={async () => {
-              if (!(await draftRegistry.requestExit(confirm))) return;
-              const id = toast.loading('Encerrando o acesso ao escritório…');
-              try {
-                const r = await api.post<{ redirectTo?: string } | undefined>('/superadmin/impersonation/end');
-                sessionContext.approveTransition();
-                draftRegistry.discardAll();
-                await refresh();
-                navigate(r?.redirectTo ?? '/superadmin/accounts');
-                toast.success('Acesso encerrado. Você voltou ao painel.', { id });
-              } catch (e) {
-                toast.error(errorMessage(e), { id });
-              }
-            }}
-          >
-            Voltar ao painel
-          </Button>}
+          action={
+            <Button
+              size="sm"
+              onClick={async () => {
+                if (!(await draftRegistry.requestExit(confirm))) return;
+                const id = toast.loading('Encerrando o acesso ao escritório…');
+                try {
+                  const r = await api.post<{ redirectTo?: string } | undefined>(
+                    '/superadmin/impersonation/end',
+                  );
+                  sessionContext.approveTransition();
+                  draftRegistry.discardAll();
+                  await refresh();
+                  navigate(r?.redirectTo ?? '/superadmin/accounts');
+                  toast.success('Acesso encerrado. Você voltou ao painel.', { id });
+                } catch (e) {
+                  toast.error(errorMessage(e), { id });
+                }
+              }}
+            >
+              Voltar ao painel
+            </Button>
+          }
         >
           Todas as ações são registradas na auditoria. Sessão expira em {dateTime(me.impersonation.endsAt)}.
         </Banner>
@@ -436,51 +669,58 @@ function TopBanners() {
           tone="warning"
           className="mb-4"
           title="Escritório em modo somente leitura"
-          action={<Button size="sm" onClick={() => navigate('/app/plan')}>Regularizar assinatura</Button>}
+          action={
+            <Button size="sm" onClick={() => navigate('/app/plan')}>
+              Regularizar assinatura
+            </Button>
+          }
         >
-          {me.tenant.status === 'TRIAL' ? 'O período de teste terminou. Contrate um plano para continuar usando o Orvya.' : 'A assinatura está suspensa ou cancelada. Regularize o pagamento para voltar a editar.'}
+          {me.tenant.status === 'TRIAL'
+            ? 'O período de teste terminou. Contrate um plano para continuar usando o Orvya.'
+            : 'A assinatura está suspensa ou cancelada. Regularize o pagamento para voltar a editar.'}
         </Banner>
       )}
     </>
   );
 }
 
-
 export function AppShell() {
   const notice = useGlobalNotice();
   return (
-    <ShellProvider headerHeight="var(--size-header-h)" topOffset={notice.height}><CompletionPromptProvider>
-      <a className="skip-link" href="#conteudo">Pular para o conteúdo</a>
-      {notice.banner}
-      <Header />
-      <div className="flex flex-1 pt-[calc(var(--shell-header-h)+var(--shell-top-offset))]">
-        <MainNavigation />
-        {/* Página de altura total (`data-full-bleed`, ex.: o chat do Amicus): sem o espaçamento e sem a versão no rodapé. */}
-        <SidebarInset id="conteudo" className="min-w-0 p-4 md:p-6 has-[[data-full-bleed]]:p-0 has-[[data-full-bleed]]:[&>[data-app-footer]]:hidden">
-          <div className="flex min-w-0 flex-1 flex-col">
-            <TopBanners />
-            <NavigationBreadcrumb />
-            <div data-page-content className="has-[>[data-slot=loading]]:flex has-[>[data-slot=loading]]:flex-1 has-[>[data-slot=loading]]:items-center has-[>[data-slot=loading]]:justify-center">
-              <RecoveryBoundary><Suspense fallback={<PageLoading />}><Outlet /></Suspense></RecoveryBoundary>
+    <ShellProvider headerHeight="var(--size-header-h)" topOffset={notice.height}>
+      <CompletionPromptProvider>
+        <a className="skip-link" href="#conteudo">
+          Pular para o conteúdo
+        </a>
+        {notice.banner}
+        <Header />
+        <div className="flex flex-1 pt-[calc(var(--shell-header-h)+var(--shell-top-offset))]">
+          <MainNavigation />
+          {/* Página de altura total (`data-full-bleed`, ex.: o chat do Captain): sem o espaçamento das demais. */}
+          <SidebarInset id="conteudo" className="min-w-0 p-4 md:p-6 has-[[data-full-bleed]]:p-0">
+            <div className="flex min-w-0 flex-1 flex-col">
+              <TopBanners />
+              <NavigationBreadcrumb />
+              <div
+                data-page-content
+                className="has-[>[data-slot=loading]]:flex has-[>[data-slot=loading]]:flex-1 has-[>[data-slot=loading]]:items-center has-[>[data-slot=loading]]:justify-center"
+              >
+                <RecoveryBoundary>
+                  <Suspense fallback={<PageLoading />}>
+                    <Outlet />
+                  </Suspense>
+                </RecoveryBoundary>
+              </div>
             </div>
-          </div>
-          <AppPageVersion />
-        </SidebarInset>
-      </div>
-      <BackgroundJobsHost />
-      <Suspense fallback={null}>
-        <ActivityOverlayHost />
-        <EntryOverlayHost />
-        <WelcomeOabHost />
-      </Suspense>
-    </CompletionPromptProvider></ShellProvider>
+          </SidebarInset>
+        </div>
+        <BackgroundJobsHost />
+        <Suspense fallback={null}>
+          <ActivityOverlayHost />
+          <EntryOverlayHost />
+          <WelcomeOabHost />
+        </Suspense>
+      </CompletionPromptProvider>
+    </ShellProvider>
   );
-}
-
-/**
- * Versão definida no Super Admin (a mesma do painel), centralizada no fim de todas as páginas: depois do conteúdo e, em
- * página curta, no fundo da tela (a coluna do conteúdo ocupa a altura que sobra).
- */
-function AppPageVersion() {
-  return <ShellVersion version={useMe().appVersion} className="mt-6 pb-0" />;
 }

@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
-import { Icon, Button, EmptyState, useToast, type IllustrationName, type ToastId, type ToastResult } from '@orvya/ui';
+import {
+  Icon,
+  Button,
+  EmptyState,
+  useToast,
+  type IllustrationName,
+  type ToastId,
+  type ToastResult,
+} from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { officePath, type OfficeTab } from './paths';
 import { hasPlatformArea, hasPlatformPermission } from '@orvya/shared';
@@ -31,7 +39,8 @@ export function useSaPerms() {
     canClients: hasPlatformArea(me.user, 'CLIENTS'),
     canPlatform: hasPlatformArea(me.user, 'PLATFORM'),
     canWrite: hasPlatformPermission(r, 'platform.write', me.user),
-    canBilling: hasPlatformArea(me.user, 'BILLING') && hasPlatformPermission(r, 'platform.billing.write', me.user),
+    canBilling:
+      hasPlatformArea(me.user, 'BILLING') && hasPlatformPermission(r, 'platform.billing.write', me.user),
     canManageAdmins: hasPlatformPermission(r, 'platform.superadmins.manage', me.user),
     canImpersonateRW: hasPlatformPermission(r, 'platform.impersonate', me.user),
     canDeleteTenants: hasPlatformPermission(r, 'platform.tenants.delete', me.user),
@@ -67,17 +76,31 @@ export function useQueryFilters<T extends Record<string, string>>(defaults: T, k
     [setSp],
   );
   const keepKey = keep.join();
-  const clear = useCallback(() => setSp((previous) => {
-    const next = new URLSearchParams(previous);
-    const kept = [...NAVIGATION_PARAMS, ...keepKey.split(',')];
-    for (const key of [...next.keys()]) if (!kept.includes(key)) next.delete(key);
-    return next;
-  }, { replace: true }), [setSp, keepKey]);
+  const clear = useCallback(
+    () =>
+      setSp(
+        (previous) => {
+          const next = new URLSearchParams(previous);
+          const kept = [...NAVIGATION_PARAMS, ...keepKey.split(',')];
+          for (const key of [...next.keys()]) if (!kept.includes(key)) next.delete(key);
+          return next;
+        },
+        { replace: true },
+      ),
+    [setSp, keepKey],
+  );
   const hasFilters = useMemo(() => {
     const ignored = ['page', 'pageSize', 'sort', ...NAVIGATION_PARAMS, ...keepKey.split(',')];
     return [...sp.keys()].some((k) => !ignored.includes(k));
   }, [sp, keepKey]);
-  return { values, set, clear, hasFilters, page: Number(values.page) || 1, pageSize: Number(values.pageSize) || 30 };
+  return {
+    values,
+    set,
+    clear,
+    hasFilters,
+    page: Number(values.page) || 1,
+    pageSize: Number(values.pageSize) || 30,
+  };
 }
 
 export { StatusBadge } from '@/components/StatusBadge';
@@ -109,26 +132,56 @@ export function adminListing<T>(
       loading: !page && !query.isError,
       refreshing: !!query.isPlaceholderData,
       error: query.isError && !page ? <ErrorCard error={query.error} onRetry={query.refetch} /> : undefined,
-      empty: filters?.hasFilters
-        ? <EmptyState compact filtered title="Nenhum resultado encontrado" action={<Button variant="outline" onClick={filters.clear}>Limpar filtros</Button>} />
-        : <EmptyState compact illustration={empty.illustration ?? 'empty'} title={empty.title} description={empty.description} action={empty.action} />,
+      empty: filters?.hasFilters ? (
+        <EmptyState
+          compact
+          filtered
+          title="Nenhum resultado encontrado"
+          action={
+            <Button variant="outline" onClick={filters.clear}>
+              Limpar filtros
+            </Button>
+          }
+        />
+      ) : (
+        <EmptyState
+          compact
+          illustration={empty.illustration ?? 'empty'}
+          title={empty.title}
+          description={empty.description}
+          action={empty.action}
+        />
+      ),
     },
-    pagination: page && filters ? {
-      page: page.page,
-      pageSize: page.pageSize,
-      total: page.total,
-      onPage: (next: number) => filters.set({ page: String(next) }, false),
-      onPageSize: (size: number) => filters.set({ pageSize: String(size), page: null }, false),
-    } : null,
+    pagination:
+      page && filters
+        ? {
+            page: page.page,
+            pageSize: page.pageSize,
+            total: page.total,
+            onPage: (next: number) => filters.set({ page: String(next) }, false),
+            onPageSize: (size: number) => filters.set({ pageSize: String(size), page: null }, false),
+          }
+        : null,
   };
 }
 
 /** Nome do escritório com link, só para quem acessa a área Clientes (os demais receberiam página não encontrada). */
-export function TenantLink({ tenant, tab }: { tenant: { id: string; name: string } | null | undefined; tab?: OfficeTab }) {
+export function TenantLink({
+  tenant,
+  tab,
+}: {
+  tenant: { id: string; name: string } | null | undefined;
+  tab?: OfficeTab;
+}) {
   const { canClients } = useSaPerms();
   if (!tenant) return <>—</>;
   if (!canClients) return <>{tenant.name}</>;
-  return <Link to={officePath(tenant.id, tab)} onClick={(e) => e.stopPropagation()}>{tenant.name}</Link>;
+  return (
+    <Link to={officePath(tenant.id, tab)} onClick={(e) => e.stopPropagation()}>
+      {tenant.name}
+    </Link>
+  );
 }
 
 export interface OperationTracking {
@@ -145,7 +198,11 @@ export interface OperationTracking {
 export function useOperationToast<T>(
   tracking: OperationTracking | null,
   item: T | null | undefined,
-  options: { describe: (item: T) => { running: string } | ToastResult; whenLeaving: string; onSettled: (item: T) => void },
+  options: {
+    describe: (item: T) => { running: string } | ToastResult;
+    whenLeaving: string;
+    onSettled: (item: T) => void;
+  },
 ) {
   const toast = useToast();
   const latest = useRef({ tracking, options });
@@ -176,12 +233,21 @@ export function useOperationToast<T>(
  * Teste de conexão: um aviso do início ao resultado. Cada tela decide o que o resultado significa em `outcome`
  * e usa `result` para mostrar o detalhe.
  */
-export function useTestAction<R, B = void>(url: string | ((body: B) => string), options: { loading?: string; body?: (body: B) => unknown; outcome: (result: R) => ToastResult; onDone?: (result: R, body: B) => void }) {
+export function useTestAction<R, B = void>(
+  url: string | ((body: B) => string),
+  options: {
+    loading?: string;
+    body?: (body: B) => unknown;
+    outcome: (result: R) => ToastResult;
+    onDone?: (result: R, body: B) => void;
+  },
+) {
   const toast = useToast();
   const [result, setResult] = useState<R | null>(null);
   const [error, setError] = useState<string | null>(null);
   const mutation = useMutation({
-    mutationFn: (body: B) => api.post<R>(typeof url === 'function' ? url(body) : url, options.body ? options.body(body) : body),
+    mutationFn: (body: B) =>
+      api.post<R>(typeof url === 'function' ? url(body) : url, options.body ? options.body(body) : body),
     onMutate: () => toast.loading(options.loading ?? 'Testando conexão…'),
     onSuccess: (r, body, id) => {
       setResult(r);
@@ -198,13 +264,28 @@ export function useTestAction<R, B = void>(url: string | ((body: B) => string), 
 }
 
 /** Botão EXPORTAR CSV (respeita os filtros atuais). */
-export function CsvButton({ path, query, name }: { path: string; query?: Record<string, string | undefined>; name: string }) {
+export function CsvButton({
+  path,
+  query,
+  name,
+}: {
+  path: string;
+  query?: Record<string, string | undefined>;
+  name: string;
+}) {
   const toast = useToast();
   return (
     <Button
       variant="outline"
       icon={<Icon name="download" />}
-      onClick={() => toast.promise(api.download(path, query, `orvya-${name}.csv`), { loading: 'Gerando CSV…', success: 'CSV exportado.' }).catch(() => undefined)}
+      onClick={() =>
+        toast
+          .promise(api.download(path, query, `orvya-${name}.csv`), {
+            loading: 'Gerando CSV…',
+            success: 'CSV exportado.',
+          })
+          .catch(() => undefined)
+      }
     >
       Exportar CSV
     </Button>
@@ -213,5 +294,8 @@ export function CsvButton({ path, query, name }: { path: string; query?: Record<
 
 /** Converte filtros do querystring em query da API (remove vazios). */
 export function apiQuery(values: Record<string, string | undefined>) {
-  return Object.fromEntries(Object.entries(values).filter(([, v]) => v !== undefined && v !== '')) as Record<string, string>;
+  return Object.fromEntries(Object.entries(values).filter(([, v]) => v !== undefined && v !== '')) as Record<
+    string,
+    string
+  >;
 }

@@ -2,8 +2,31 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  Autocomplete, BackLink, Banner, Button, Checkbox, EmptyState, Field, FileDrop, FormErrorSummary, FormSection, Icon, IconButton, RowActionButton, Modal, PageHeader, SearchBox, Select, PageLoading, Spinner,
-  Switch, TextInput, Textarea, useDraftGuard, useToast, type AcOption,
+  Autocomplete,
+  BackLink,
+  Banner,
+  Button,
+  Checkbox,
+  EmptyState,
+  Field,
+  FileDrop,
+  FormErrorSummary,
+  FormSection,
+  Icon,
+  IconButton,
+  RowActionButton,
+  Modal,
+  PageHeader,
+  SearchBox,
+  Select,
+  PageLoading,
+  Spinner,
+  Switch,
+  TextInput,
+  Textarea,
+  useDraftGuard,
+  useToast,
+  type AcOption,
 } from '@orvya/ui';
 import { UPLOAD_MAX_TOTAL_BYTES } from '@orvya/shared';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
@@ -12,7 +35,16 @@ import { ApiError, api, errorMessage } from '@/lib/api';
 import { useMe, usePerms } from '@/lib/auth';
 import { suggest } from '@/lib/lookups';
 import { bytes } from '@/lib/format';
-import { envelopePath, ODSIGN_KEY, useOdsignConnection, type EnvelopeDetail, type FieldDraft, type FieldType, type OdsignPlan, type RecipientDraft } from './api';
+import {
+  envelopePath,
+  ODSIGN_KEY,
+  useOdsignConnection,
+  type EnvelopeDetail,
+  type FieldDraft,
+  type FieldType,
+  type OdsignPlan,
+  type RecipientDraft,
+} from './api';
 import { FIELD_TYPES, phoneNeeded, phoneValid, signs } from './labels';
 import { RecipientCard } from './RecipientCard';
 import { ConnectionBanner } from './ConnectionBanner';
@@ -42,14 +74,42 @@ function fileRules(plan: OdsignPlan | null | undefined) {
   const has = (e: string) => extensions.includes(e);
   const images = [has('jpg') || has('jpeg') ? 'JPG' : null, has('png') ? 'PNG' : null].filter(Boolean);
   const words = [has('doc') ? 'DOC' : null, has('docx') ? 'DOCX' : null].filter(Boolean);
-  const label = [has('pdf') ? 'PDF' : null, images.length ? `imagens (${images.join(' ou ')})` : null, words.length ? words.join(' ou ') : null].filter(Boolean).join(', ');
+  const label = [
+    has('pdf') ? 'PDF' : null,
+    images.length ? `imagens (${images.join(' ou ')})` : null,
+    words.length ? words.join(' ou ') : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
   const maxMb = caps?.max_file_mb ?? 25;
-  return { extensions, label, maxFiles: caps?.max_files ?? 10, maxMb, maxBytes: maxMb * 1024 * 1024, planName: plan?.plan.name ?? null };
+  return {
+    extensions,
+    label,
+    maxFiles: caps?.max_files ?? 10,
+    maxMb,
+    maxBytes: maxMb * 1024 * 1024,
+    planName: plan?.plan.name ?? null,
+  };
 }
 
 export const newRecipient = (patch: Partial<RecipientDraft> = {}): RecipientDraft => ({
-  key: key(), name: '', email: '', type: 'signer', routingOrder: null, channel: 'email', phone: '', authMethod: 'signature',
-  requireTaxId: true, whatsappAuth: false, smsAuth: false, signAs: [], signAsLabel: '', initials: false, attachmentRequests: [], contactId: null, ...patch,
+  key: key(),
+  name: '',
+  email: '',
+  type: 'signer',
+  routingOrder: null,
+  channel: 'email',
+  phone: '',
+  authMethod: 'signature',
+  requireTaxId: true,
+  whatsappAuth: false,
+  smsAuth: false,
+  signAs: [],
+  signAsLabel: '',
+  initials: false,
+  attachmentRequests: [],
+  contactId: null,
+  ...patch,
 });
 
 type PickedDoc = { id: string; name: string; size: number | null };
@@ -58,28 +118,56 @@ type PickedDoc = { id: string; name: string; size: number | null };
  * Documentos do Orvya para incluir no envelope (arquivos e documentos padrão, que vão em PDF): Adicionar inclui um; as
  * caixas de seleção juntam vários, mesmo de buscas diferentes, para incluí-los de uma vez.
  */
-function OrvyaDocumentsModal({ open, onClose, onPick, extensions }: { open: boolean; onClose: () => void; onPick: (docs: PickedDoc[]) => void; extensions: string[] }) {
-  const [rows, setRows] = useState<{ id: string; description: string; fileName: string | null; sizeBytes: number | null; kind: string }[]>([]);
+function OrvyaDocumentsModal({
+  open,
+  onClose,
+  onPick,
+  extensions,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onPick: (docs: PickedDoc[]) => void;
+  extensions: string[];
+}) {
+  const [rows, setRows] = useState<
+    { id: string; description: string; fileName: string | null; sizeBytes: number | null; kind: string }[]
+  >([]);
   const [q, setQ] = useState('');
   const [loading, setLoading] = useState(false);
   const [picked, setPicked] = useState<Map<string, PickedDoc>>(() => new Map());
-  useEffect(() => { if (open) setPicked(new Map()); }, [open]);
-  const toggle = (doc: PickedDoc, checked: boolean) => setPicked((current) => {
-    const next = new Map(current);
-    if (checked) next.set(doc.id, doc); else next.delete(doc.id);
-    return next;
-  });
+  useEffect(() => {
+    if (open) setPicked(new Map());
+  }, [open]);
+  const toggle = (doc: PickedDoc, checked: boolean) =>
+    setPicked((current) => {
+      const next = new Map(current);
+      if (checked) next.set(doc.id, doc);
+      else next.delete(doc.id);
+      return next;
+    });
   useEffect(() => {
     if (!open) return;
     const controller = new AbortController();
     setLoading(true);
     const timer = setTimeout(() => {
-      api.get<{ items: { id: string; description: string; fileName: string | null; sizeBytes: number | null; kind: string }[] }>('/documents', { q: q || undefined, limit: 30 }, { signal: controller.signal })
+      api
+        .get<{
+          items: {
+            id: string;
+            description: string;
+            fileName: string | null;
+            sizeBytes: number | null;
+            kind: string;
+          }[];
+        }>('/documents', { q: q || undefined, limit: 30 }, { signal: controller.signal })
         .then((r) => setRows(r.items.filter((d) => d.kind !== 'LINK')))
         .catch(() => setRows([]))
         .finally(() => setLoading(false));
     }, 250);
-    return () => { clearTimeout(timer); controller.abort(); };
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [open, q]);
   return (
     <Modal
@@ -89,17 +177,37 @@ function OrvyaDocumentsModal({ open, onClose, onPick, extensions }: { open: bool
       smallTitle
       footer={
         <>
-          <Button variant="outline" onClick={onClose}>Fechar</Button>
-          <Button disabled={!picked.size} onClick={() => { onPick([...picked.values()]); onClose(); }}>
+          <Button variant="outline" onClick={onClose}>
+            Fechar
+          </Button>
+          <Button
+            disabled={!picked.size}
+            onClick={() => {
+              onPick([...picked.values()]);
+              onClose();
+            }}
+          >
             {picked.size ? `Adicionar selecionados (${picked.size})` : 'Adicionar selecionados'}
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-3">
-        <SearchBox inputLabel="Buscar documentos" placeholder="Descrição ou nome do arquivo" value={q} onChange={setQ} />
-        {loading ? <Spinner label="Buscando documentos…" /> : rows.length === 0 ? (
-          <EmptyState compact illustration={q ? 'search' : 'documents'} title="Nenhum documento com arquivo encontrado" description={q ? 'Tente outra descrição ou outro nome de arquivo.' : undefined} />
+        <SearchBox
+          inputLabel="Buscar documentos"
+          placeholder="Descrição ou nome do arquivo"
+          value={q}
+          onChange={setQ}
+        />
+        {loading ? (
+          <Spinner label="Buscando documentos…" />
+        ) : rows.length === 0 ? (
+          <EmptyState
+            compact
+            illustration={q ? 'search' : 'documents'}
+            title="Nenhum documento com arquivo encontrado"
+            description={q ? 'Tente outra descrição ou outro nome de arquivo.' : undefined}
+          />
         ) : (
           <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
             {rows.map((d) => {
@@ -108,13 +216,28 @@ function OrvyaDocumentsModal({ open, onClose, onPick, extensions }: { open: bool
               const doc = { id: d.id, name, size: d.sizeBytes };
               return (
                 <li key={d.id} className="flex items-center gap-3 py-2">
-                  <Checkbox aria-label={`Selecionar ${d.description}`} checked={picked.has(d.id)} disabled={!allowed} onCheckedChange={(c) => toggle(doc, c === true)} />
+                  <Checkbox
+                    aria-label={`Selecionar ${d.description}`}
+                    checked={picked.has(d.id)}
+                    disabled={!allowed}
+                    onCheckedChange={(c) => toggle(doc, c === true)}
+                  />
                   <FileTypeIcon fileName={name} />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate">{d.description}</span>
-                    <span className="truncate text-xs text-muted-foreground">{name}{d.sizeBytes ? ` · ${bytes(d.sizeBytes)}` : ''}{allowed ? '' : EXTENSIONS.includes(ext(name)) ? ' · formato fora do plano do ODSign' : ' · formato não aceito pelo ODSign'}</span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {name}
+                      {d.sizeBytes ? ` · ${bytes(d.sizeBytes)}` : ''}
+                      {allowed
+                        ? ''
+                        : EXTENSIONS.includes(ext(name))
+                          ? ' · formato fora do plano do ODSign'
+                          : ' · formato não aceito pelo ODSign'}
+                    </span>
                   </span>
-                  <Button variant="outline" size="xs" disabled={!allowed} onClick={() => onPick([doc])}>Adicionar</Button>
+                  <Button variant="outline" size="xs" disabled={!allowed} onClick={() => onPick([doc])}>
+                    Adicionar
+                  </Button>
                 </li>
               );
             })}
@@ -125,38 +248,142 @@ function OrvyaDocumentsModal({ open, onClose, onPick, extensions }: { open: bool
   );
 }
 
-function FieldsEditor({ fields, setFields, recipients, docs, errors }: { fields: FieldDraft[]; setFields: (f: FieldDraft[]) => void; recipients: RecipientDraft[]; docs: DocItem[]; errors: Record<string, string> }) {
-  const update = (i: number, patch: Partial<FieldDraft>) => setFields(fields.map((f, j) => (j === i ? { ...f, ...patch } : f)));
+function FieldsEditor({
+  fields,
+  setFields,
+  recipients,
+  docs,
+  errors,
+}: {
+  fields: FieldDraft[];
+  setFields: (f: FieldDraft[]) => void;
+  recipients: RecipientDraft[];
+  docs: DocItem[];
+  errors: Record<string, string>;
+}) {
+  const update = (i: number, patch: Partial<FieldDraft>) =>
+    setFields(fields.map((f, j) => (j === i ? { ...f, ...patch } : f)));
   const num = (v: string) => (v === '' ? 0 : Number(v));
   return (
     <div className="flex flex-col gap-3">
       <p className="m-0 text-sm text-muted-foreground">
-        Opcional. Sem campos, as assinaturas vão para o fim do documento. Posição em pontos PDF, a partir do canto superior esquerdo (A4: 595 × 842).
+        Opcional. Sem campos, as assinaturas vão para o fim do documento. Posição em pontos PDF, a partir do
+        canto superior esquerdo (A4: 595 × 842).
       </p>
       {fields.map((f, i) => (
-        <div key={f.key} className="grid grid-cols-2 items-end gap-2 rounded-lg border border-border p-3 md:grid-cols-4 xl:grid-cols-[repeat(4,minmax(0,1fr))_repeat(4,80px)_auto_auto]">
+        <div
+          key={f.key}
+          className="grid grid-cols-2 items-end gap-2 rounded-lg border border-border p-3 md:grid-cols-4 xl:grid-cols-[repeat(4,minmax(0,1fr))_repeat(4,80px)_auto_auto]"
+        >
           <Field label="Destinatário" error={errors[`fields.${i}.recipientIndex`]}>
-            <Select value={String(f.recipientIndex)} onChange={(e) => update(i, { recipientIndex: Number(e.target.value) })} options={recipients.map((r, j) => ({ value: String(j), label: r.name || `Destinatário ${j + 1}` }))} />
+            <Select
+              value={String(f.recipientIndex)}
+              onChange={(e) => update(i, { recipientIndex: Number(e.target.value) })}
+              options={recipients.map((r, j) => ({
+                value: String(j),
+                label: r.name || `Destinatário ${j + 1}`,
+              }))}
+            />
           </Field>
           <Field label="Documento" error={errors[`fields.${i}.documentIndex`]}>
-            <Select value={String(f.documentIndex)} onChange={(e) => update(i, { documentIndex: Number(e.target.value) })} options={(docs.length ? docs : [{ name: 'Documento 1' }]).map((d, j) => ({ value: String(j), label: d.name }))} />
+            <Select
+              value={String(f.documentIndex)}
+              onChange={(e) => update(i, { documentIndex: Number(e.target.value) })}
+              options={(docs.length ? docs : [{ name: 'Documento 1' }]).map((d, j) => ({
+                value: String(j),
+                label: d.name,
+              }))}
+            />
           </Field>
           <Field label="Tipo">
-            <Select value={f.type} onChange={(e) => { const t = FIELD_TYPES.find((x) => x.value === e.target.value)!; update(i, { type: t.value as FieldType, width: null, height: null }); }} options={FIELD_TYPES.map((t) => ({ value: t.value, label: t.label }))} />
+            <Select
+              value={f.type}
+              onChange={(e) => {
+                const t = FIELD_TYPES.find((x) => x.value === e.target.value)!;
+                update(i, { type: t.value as FieldType, width: null, height: null });
+              }}
+              options={FIELD_TYPES.map((t) => ({ value: t.value, label: t.label }))}
+            />
           </Field>
           <Field label="Página" error={errors[`fields.${i}.page`]}>
-            <TextInput type="number" min={1} value={f.page} onChange={(e) => update(i, { page: Math.max(1, num(e.target.value)) })} />
+            <TextInput
+              type="number"
+              min={1}
+              value={f.page}
+              onChange={(e) => update(i, { page: Math.max(1, num(e.target.value)) })}
+            />
           </Field>
-          <Field label="X" error={errors[`fields.${i}.x`]}><TextInput type="number" min={0} value={f.x} onChange={(e) => update(i, { x: num(e.target.value) })} /></Field>
-          <Field label="Y" error={errors[`fields.${i}.y`]}><TextInput type="number" min={0} value={f.y} onChange={(e) => update(i, { y: num(e.target.value) })} /></Field>
-          <Field label="Largura"><TextInput type="number" min={8} placeholder={String(FIELD_TYPES.find((t) => t.value === f.type)?.width)} value={f.width ?? ''} onChange={(e) => update(i, { width: e.target.value ? Number(e.target.value) : null })} /></Field>
-          <Field label="Altura"><TextInput type="number" min={8} placeholder={String(FIELD_TYPES.find((t) => t.value === f.type)?.height)} value={f.height ?? ''} onChange={(e) => update(i, { height: e.target.value ? Number(e.target.value) : null })} /></Field>
-          <Checkbox className="pb-2" checked={f.required} onCheckedChange={(c) => update(i, { required: c === true })} label="Obrigatório" />
-          <IconButton label={`Remover campo ${i + 1}`} variant="ghost" onClick={() => setFields(fields.filter((_, j) => j !== i))}><Icon name="trash-alt" /></IconButton>
+          <Field label="X" error={errors[`fields.${i}.x`]}>
+            <TextInput
+              type="number"
+              min={0}
+              value={f.x}
+              onChange={(e) => update(i, { x: num(e.target.value) })}
+            />
+          </Field>
+          <Field label="Y" error={errors[`fields.${i}.y`]}>
+            <TextInput
+              type="number"
+              min={0}
+              value={f.y}
+              onChange={(e) => update(i, { y: num(e.target.value) })}
+            />
+          </Field>
+          <Field label="Largura">
+            <TextInput
+              type="number"
+              min={8}
+              placeholder={String(FIELD_TYPES.find((t) => t.value === f.type)?.width)}
+              value={f.width ?? ''}
+              onChange={(e) => update(i, { width: e.target.value ? Number(e.target.value) : null })}
+            />
+          </Field>
+          <Field label="Altura">
+            <TextInput
+              type="number"
+              min={8}
+              placeholder={String(FIELD_TYPES.find((t) => t.value === f.type)?.height)}
+              value={f.height ?? ''}
+              onChange={(e) => update(i, { height: e.target.value ? Number(e.target.value) : null })}
+            />
+          </Field>
+          <Checkbox
+            className="pb-2"
+            checked={f.required}
+            onCheckedChange={(c) => update(i, { required: c === true })}
+            label="Obrigatório"
+          />
+          <IconButton
+            label={`Remover campo ${i + 1}`}
+            variant="ghost"
+            onClick={() => setFields(fields.filter((_, j) => j !== i))}
+          >
+            <Icon name="trash-alt" />
+          </IconButton>
         </div>
       ))}
       <div>
-        <Button variant="outline" icon={<Icon name="plus" />} onClick={() => setFields([...fields, { key: key(), recipientIndex: 0, documentIndex: 0, type: 'signature', page: 1, x: 72, y: 740, width: null, height: null, required: true }])}>
+        <Button
+          variant="outline"
+          icon={<Icon name="plus" />}
+          onClick={() =>
+            setFields([
+              ...fields,
+              {
+                key: key(),
+                recipientIndex: 0,
+                documentIndex: 0,
+                type: 'signature',
+                page: 1,
+                x: 72,
+                y: 740,
+                width: null,
+                height: null,
+                required: true,
+              },
+            ])
+          }
+        >
           Adicionar campo
         </Button>
       </div>
@@ -192,7 +419,12 @@ export default function EnvelopeComposePage() {
   const [fields, setFields] = useState<FieldDraft[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState<'send' | 'draft' | null>(null);
-  const [prefill, setPrefill] = useState<{ loading: boolean; error?: unknown; copiedFrom?: string; docsNote?: string }>({ loading: false });
+  const [prefill, setPrefill] = useState<{
+    loading: boolean;
+    error?: unknown;
+    copiedFrom?: string;
+    docsNote?: string;
+  }>({ loading: false });
   const [dirty, setDirty] = useState(false);
   const draft = useDraftGuard(dirty, !!submitting);
   const touch = () => setDirty(true);
@@ -215,42 +447,99 @@ export default function EnvelopeComposePage() {
         setMessage(e.message ?? '');
         setSigningOrder(e.signingOrder);
         const names: Record<string, string> = {};
-        setRecipients(e.recipients.map((r) => {
-          if (r.contact) names[r.contact.id] = r.contact.name;
-          const phone = r.phone ? `+${r.phone.replace(/\D+/g, '')}` : '';
-          return newRecipient({
-            name: r.name, email: r.email ?? '', type: r.type, routingOrder: e.signingOrder ? r.routingOrder : null, channel: r.channel ?? 'email', phone,
-            authMethod: signs(r.type) ? (r.authMethod ?? 'signature') : '', requireTaxId: r.requireTaxId ?? true, whatsappAuth: r.whatsappAuth, smsAuth: r.smsAuth,
-            signAs: r.signAs ?? [], signAsLabel: r.signAsLabel ?? '', initials: !!r.initials,
-            attachmentRequests: (r.attachmentRequests ?? []).map((a) => ({ key: key(), name: a.name, help: a.help ?? '', required: a.required })),
-            contactId: r.contact?.id ?? null,
-          });
-        }));
+        setRecipients(
+          e.recipients.map((r) => {
+            if (r.contact) names[r.contact.id] = r.contact.name;
+            const phone = r.phone ? `+${r.phone.replace(/\D+/g, '')}` : '';
+            return newRecipient({
+              name: r.name,
+              email: r.email ?? '',
+              type: r.type,
+              routingOrder: e.signingOrder ? r.routingOrder : null,
+              channel: r.channel ?? 'email',
+              phone,
+              authMethod: signs(r.type) ? (r.authMethod ?? 'signature') : '',
+              requireTaxId: r.requireTaxId ?? true,
+              whatsappAuth: r.whatsappAuth,
+              smsAuth: r.smsAuth,
+              signAs: r.signAs ?? [],
+              signAsLabel: r.signAsLabel ?? '',
+              initials: !!r.initials,
+              attachmentRequests: (r.attachmentRequests ?? []).map((a) => ({
+                key: key(),
+                name: a.name,
+                help: a.help ?? '',
+                required: a.required,
+              })),
+              contactId: r.contact?.id ?? null,
+            });
+          }),
+        );
         setContactNames(names);
         if (e.contact) setContact({ id: e.contact.id, label: e.contact.name });
         if (e.matter) setMatter({ id: e.matter.id, label: e.matter.title });
-        if (e.status === 'completed') setDocs([{ key: key(), source: 'odsign', id: e.id, name: `${e.subject}-original.pdf`, size: null }]);
-        setPrefill({ loading: false, copiedFrom: e.subject, docsNote: e.status === 'completed' ? undefined : 'O ODSign só libera os arquivos de envelopes concluídos: carregue os documentos de novo.' });
+        if (e.status === 'completed')
+          setDocs([
+            { key: key(), source: 'odsign', id: e.id, name: `${e.subject}-original.pdf`, size: null },
+          ]);
+        setPrefill({
+          loading: false,
+          copiedFrom: e.subject,
+          docsNote:
+            e.status === 'completed'
+              ? undefined
+              : 'O ODSign só libera os arquivos de envelopes concluídos: carregue os documentos de novo.',
+        });
         return;
       }
       if (contactId) {
-        const c = await api.get<{ id: string; name: string; emails?: { address: string }[]; phones?: { number: string; type?: string }[] }>(`/contacts/${contactId}`);
+        const c = await api.get<{
+          id: string;
+          name: string;
+          emails?: { address: string }[];
+          phones?: { number: string; type?: string }[];
+        }>(`/contacts/${contactId}`);
         if (!alive) return;
         setContact({ id: c.id, label: c.name });
         setContactNames((n) => ({ ...n, [c.id]: c.name }));
-        setRecipients([newRecipient({ name: c.name, email: c.emails?.[0]?.address ?? '', phone: c.phones?.[0]?.number ?? '', contactId: c.id })]);
+        setRecipients([
+          newRecipient({
+            name: c.name,
+            email: c.emails?.[0]?.address ?? '',
+            phone: c.phones?.[0]?.number ?? '',
+            contactId: c.id,
+          }),
+        ]);
       }
       if (matterId) {
         const m = await api.get<{ id: string; title: string }>(`/matters/${matterId}`);
         if (alive) setMatter({ id: m.id, label: m.title });
       }
       if (documentId) {
-        const d = await api.get<{ id: string; description: string; fileName: string | null; sizeBytes: number | null }>(`/documents/${documentId}`);
-        if (alive) setDocs([{ key: key(), source: 'document', id: d.id, name: d.fileName ?? `${d.description}.pdf`, size: d.sizeBytes }]);
+        const d = await api.get<{
+          id: string;
+          description: string;
+          fileName: string | null;
+          sizeBytes: number | null;
+        }>(`/documents/${documentId}`);
+        if (alive)
+          setDocs([
+            {
+              key: key(),
+              source: 'document',
+              id: d.id,
+              name: d.fileName ?? `${d.description}.pdf`,
+              size: d.sizeBytes,
+            },
+          ]);
       }
       if (alive) setPrefill({ loading: false });
-    })().catch((error) => { if (alive) setPrefill({ loading: false, error }); });
-    return () => { alive = false; };
+    })().catch((error) => {
+      if (alive) setPrefill({ loading: false, error });
+    });
+    return () => {
+      alive = false;
+    };
   }, [params]);
 
   // Assunto padrão do ODSign: "Assine: <nome do primeiro documento>", enquanto a pessoa não escreve outro.
@@ -265,9 +554,17 @@ export default function EnvelopeComposePage() {
   if (connection.isLoading || prefill.loading) return <PageLoading />;
   if (connection.isError) return <ErrorCard error={connection.error} onRetry={() => connection.refetch()} />;
   if (!connection.data?.connected) {
-    return connection.data?.status
-      ? <><BackLink to="/app/odsign" label="Assinaturas eletrônicas" /><ConnectionBanner connection={connection.data} /></>
-      : <NotConnected canManage={!!connection.data?.canManage} available={connection.data?.oauthAvailable !== false} />;
+    return connection.data?.status ? (
+      <>
+        <BackLink to="/app/odsign" label="Assinaturas eletrônicas" />
+        <ConnectionBanner connection={connection.data} />
+      </>
+    ) : (
+      <NotConnected
+        canManage={!!connection.data?.canManage}
+        available={connection.data?.oauthAvailable !== false}
+      />
+    );
   }
 
   const uploads = docs.filter((d): d is Extract<DocItem, { source: 'upload' }> => d.source === 'upload');
@@ -275,7 +572,10 @@ export default function EnvelopeComposePage() {
 
   const rules = fileRules(connection.data.plan);
   // O link para o plano no app do ODSign fica só para quem administra a integração: os demais nem sempre entram lá.
-  const plan = connection.data.plan && !connection.data.canManage ? { ...connection.data.plan, links: {} } : connection.data.plan;
+  const plan =
+    connection.data.plan && !connection.data.canManage
+      ? { ...connection.data.plan, links: {} }
+      : connection.data.plan;
   const addFiles = (list: FileList | File[]) => {
     const files = Array.from(list);
     const rejected: string[] = [];
@@ -283,10 +583,13 @@ export default function EnvelopeComposePage() {
     for (const file of files) {
       const type = ext(file.name);
       if (!rules.extensions.includes(type)) {
-        rejected.push(EXTENSIONS.includes(type) && rules.planName
-          ? `${file.name}: o plano ${rules.planName} do ODSign não aceita ${type.toUpperCase()}. Envie ${rules.label}.`
-          : `${file.name}: envie ${rules.label}.`);
-      } else if (file.size > rules.maxBytes) rejected.push(`${file.name}: passa de ${rules.maxMb} MB, o limite do ODSign por arquivo.`);
+        rejected.push(
+          EXTENSIONS.includes(type) && rules.planName
+            ? `${file.name}: o plano ${rules.planName} do ODSign não aceita ${type.toUpperCase()}. Envie ${rules.label}.`
+            : `${file.name}: envie ${rules.label}.`,
+        );
+      } else if (file.size > rules.maxBytes)
+        rejected.push(`${file.name}: passa de ${rules.maxMb} MB, o limite do ODSign por arquivo.`);
       else accepted.push({ key: key(), source: 'upload', file, name: file.name, size: file.size });
     }
     setDocs((current) => {
@@ -295,15 +598,19 @@ export default function EnvelopeComposePage() {
       return next.slice(0, rules.maxFiles);
     });
     if (rejected.length) toast.error(rejected[0], { description: rejected.slice(1).join(' ') || undefined });
-    if (accepted.length) { touch(); setErrors(({ documents: _d, ...rest }) => rest); }
+    if (accepted.length) {
+      touch();
+      setErrors(({ documents: _d, ...rest }) => rest);
+    }
   };
 
-  const moveDoc = (i: number, delta: number) => setDocs((d) => {
-    const next = [...d];
-    const [item] = next.splice(i, 1);
-    next.splice(i + delta, 0, item);
-    return next;
-  });
+  const moveDoc = (i: number, delta: number) =>
+    setDocs((d) => {
+      const next = [...d];
+      const [item] = next.splice(i, 1);
+      next.splice(i + delta, 0, item);
+      return next;
+    });
 
   const updateRecipient = (i: number, patch: Partial<RecipientDraft>, contactName?: string | null) => {
     touch();
@@ -313,7 +620,9 @@ export default function EnvelopeComposePage() {
       // O primeiro contato escolhido também vincula o envelope (aba Assinaturas do contato).
       if (!contact) setContact({ id: patch.contactId, label: contactName });
     }
-    setErrors((current) => Object.fromEntries(Object.entries(current).filter(([k]) => !k.startsWith(`recipients.${i}.`))));
+    setErrors((current) =>
+      Object.fromEntries(Object.entries(current).filter(([k]) => !k.startsWith(`recipients.${i}.`))),
+    );
   };
 
   const toggleSoleSigner = (checked: boolean) => {
@@ -328,7 +637,8 @@ export default function EnvelopeComposePage() {
   const validate = () => {
     const out: Record<string, string> = {};
     if (!docs.length) out.documents = 'Adicione pelo menos um documento.';
-    if (uploadBytes > UPLOAD_MAX_TOTAL_BYTES) out.documents = `Os arquivos carregados somam ${bytes(uploadBytes)}; o limite por envio é de ${bytes(UPLOAD_MAX_TOTAL_BYTES)}. Para arquivos maiores, guarde-os antes em Documentos e escolha-os nos documentos do Orvya.`;
+    if (uploadBytes > UPLOAD_MAX_TOTAL_BYTES)
+      out.documents = `Os arquivos carregados somam ${bytes(uploadBytes)}; o limite por envio é de ${bytes(UPLOAD_MAX_TOTAL_BYTES)}. Para arquivos maiores, guarde-os antes em Documentos e escolha-os nos documentos do Orvya.`;
     if (!subject.trim()) out.subject = 'Informe o assunto.';
     recipients.forEach((r, i) => {
       const p = `recipients.${i}`;
@@ -343,19 +653,29 @@ export default function EnvelopeComposePage() {
       if (signs(r.type)) {
         const hasSignatureField = fields.some((f) => f.recipientIndex === i && f.type === 'signature');
         if (!r.authMethod && !hasSignatureField) out[`${p}.authMethod`] = 'Escolha a forma de autenticação.';
-        if (r.authMethod === 'email' && r.channel !== 'email') out[`${p}.authMethod`] = 'O token por e-mail exige o e-mail como forma de envio.';
-        if (!phone && (tokenByPhone || r.whatsappAuth || r.smsAuth) && !out[`${p}.phone`]) out[`${p}.phone`] = tokenByPhone ? 'Informe o celular que recebe o token.' : 'Informe o celular que recebe o código.';
+        if (r.authMethod === 'email' && r.channel !== 'email')
+          out[`${p}.authMethod`] = 'O token por e-mail exige o e-mail como forma de envio.';
+        if (!phone && (tokenByPhone || r.whatsappAuth || r.smsAuth) && !out[`${p}.phone`])
+          out[`${p}.phone`] = tokenByPhone
+            ? 'Informe o celular que recebe o token.'
+            : 'Informe o celular que recebe o código.';
         // Papel, rubrica e documentos pedidos: as regras da tela Preparar do ODSign.
         if (r.signAs.includes('other') && !r.signAsLabel.trim()) out[`${p}.signAsLabel`] = 'Informe o papel.';
         const names = r.attachmentRequests.map((a) => a.name.trim().toLowerCase());
-        r.attachmentRequests.forEach((a, j) => { if (!a.name.trim()) out[`${p}.attachmentRequests.${j}.name`] = 'Informe o nome do documento.'; });
-        if (new Set(names).size !== names.length) out[`${p}.attachmentRequests`] = 'Cada documento pedido precisa de um nome diferente.';
+        r.attachmentRequests.forEach((a, j) => {
+          if (!a.name.trim()) out[`${p}.attachmentRequests.${j}.name`] = 'Informe o nome do documento.';
+        });
+        if (new Set(names).size !== names.length)
+          out[`${p}.attachmentRequests`] = 'Cada documento pedido precisa de um nome diferente.';
       }
-      if (signingOrder && r.routingOrder !== null && (r.routingOrder < 1 || r.routingOrder > 50)) out[`${p}.routingOrder`] = 'Use de 1 a 50.';
+      if (signingOrder && r.routingOrder !== null && (r.routingOrder < 1 || r.routingOrder > 50))
+        out[`${p}.routingOrder`] = 'Use de 1 a 50.';
     });
     fields.forEach((f, i) => {
-      if (f.documentIndex >= Math.max(1, docs.length)) out[`fields.${i}.documentIndex`] = 'Documento inexistente.';
-      if (f.recipientIndex >= recipients.length) out[`fields.${i}.recipientIndex`] = 'Destinatário inexistente.';
+      if (f.documentIndex >= Math.max(1, docs.length))
+        out[`fields.${i}.documentIndex`] = 'Documento inexistente.';
+      if (f.recipientIndex >= recipients.length)
+        out[`fields.${i}.recipientIndex`] = 'Destinatário inexistente.';
     });
     return out;
   };
@@ -370,15 +690,30 @@ export default function EnvelopeComposePage() {
       message: message.trim() || null,
       signingOrder,
       send,
-      documents: docs.map((d) => (d.source === 'upload' ? `upload:${uploads.indexOf(d)}` : `${d.source}:${d.id}`)),
+      documents: docs.map((d) =>
+        d.source === 'upload' ? `upload:${uploads.indexOf(d)}` : `${d.source}:${d.id}`,
+      ),
       recipients: recipients.map((r, i) => ({
-        name: r.name.trim(), email: r.email.trim() || null, type: r.type, channel: r.channel, phone: phoneNeeded(r) ? r.phone.trim() || null : null,
-        routingOrder: signingOrder ? r.routingOrder ?? i + 1 : null,
+        name: r.name.trim(),
+        email: r.email.trim() || null,
+        type: r.type,
+        channel: r.channel,
+        phone: phoneNeeded(r) ? r.phone.trim() || null : null,
+        routingOrder: signingOrder ? (r.routingOrder ?? i + 1) : null,
         authMethod: signs(r.type) && r.authMethod ? r.authMethod : null,
-        requireTaxId: signs(r.type) && (r.requireTaxId || r.signAs.includes('witness')), whatsappAuth: signs(r.type) && r.whatsappAuth, smsAuth: signs(r.type) && r.smsAuth,
-        signAs: signs(r.type) ? r.signAs.filter(Boolean) : [], signAsLabel: signs(r.type) && r.signAs.includes('other') ? r.signAsLabel.trim() || null : null,
+        requireTaxId: signs(r.type) && (r.requireTaxId || r.signAs.includes('witness')),
+        whatsappAuth: signs(r.type) && r.whatsappAuth,
+        smsAuth: signs(r.type) && r.smsAuth,
+        signAs: signs(r.type) ? r.signAs.filter(Boolean) : [],
+        signAsLabel: signs(r.type) && r.signAs.includes('other') ? r.signAsLabel.trim() || null : null,
         initials: signs(r.type) && r.initials,
-        attachmentRequests: signs(r.type) ? r.attachmentRequests.map((a) => ({ name: a.name.trim(), help: a.help.trim() || null, required: a.required })) : [],
+        attachmentRequests: signs(r.type)
+          ? r.attachmentRequests.map((a) => ({
+              name: a.name.trim(),
+              help: a.help.trim() || null,
+              required: a.required,
+            }))
+          : [],
         contactId: r.contactId,
       })),
       fields: fields.map(({ key: _key, ...f }) => f),
@@ -405,7 +740,12 @@ export default function EnvelopeComposePage() {
         draft.commit();
         setDirty(false);
         qc.invalidateQueries({ queryKey: ODSIGN_KEY });
-        toast.warning('O ODSign salvou o envelope como rascunho, com pendências.', { id, description: errorMessage(error), label: 'Abrir rascunho', onClick: () => navigate(envelopePath(draftId)) });
+        toast.warning('O ODSign salvou o envelope como rascunho, com pendências.', {
+          id,
+          description: errorMessage(error),
+          label: 'Abrir rascunho',
+          onClick: () => navigate(envelopePath(draftId)),
+        });
       } else {
         toast.error(errorMessage(error), { id });
       }
@@ -415,12 +755,16 @@ export default function EnvelopeComposePage() {
   };
 
   /** Algum erro nos campos da seção (`documents`, `recipients.0.email`…): a seção recolhida abre para mostrá-lo. */
-  const errorIn = (...fields: string[]) => Object.keys(errors).some((k) => fields.some((f) => k === f || k.startsWith(`${f}.`)));
+  const errorIn = (...fields: string[]) =>
+    Object.keys(errors).some((k) => fields.some((f) => k === f || k.startsWith(`${f}.`)));
 
   return (
     <form
       noValidate
-      onSubmit={(event: FormEvent) => { event.preventDefault(); void submit(true); }}
+      onSubmit={(event: FormEvent) => {
+        event.preventDefault();
+        void submit(true);
+      }}
       onChange={touch}
     >
       <PageHeader
@@ -428,9 +772,26 @@ export default function EnvelopeComposePage() {
         back={<BackLink to="/app/odsign" label="Assinaturas eletrônicas" />}
         actions={
           <>
-            <Button variant="cancel" onClick={() => void draft.close(() => navigate('/app/odsign'))}>Cancelar</Button>
-            <Button variant="outline" icon={<Icon name="envelope-open" />} loading={submitting === 'draft'} disabled={!!submitting || perms.readOnly} onClick={() => void submit(false)}>Salvar rascunho</Button>
-            <Button type="submit" icon={<Icon name="paper-plane" />} loading={submitting === 'send'} disabled={!!submitting || perms.readOnly}>Enviar para assinatura</Button>
+            <Button variant="cancel" onClick={() => void draft.close(() => navigate('/app/odsign'))}>
+              Cancelar
+            </Button>
+            <Button
+              variant="outline"
+              icon={<Icon name="envelope-open" />}
+              loading={submitting === 'draft'}
+              disabled={!!submitting || perms.readOnly}
+              onClick={() => void submit(false)}
+            >
+              Salvar rascunho
+            </Button>
+            <Button
+              type="submit"
+              icon={<Icon name="paper-plane" />}
+              loading={submitting === 'send'}
+              disabled={!!submitting || perms.readOnly}
+            >
+              Enviar para assinatura
+            </Button>
           </>
         }
       />
@@ -438,55 +799,137 @@ export default function EnvelopeComposePage() {
         <FormErrorSummary errors={errors} />
         <ConnectionBanner connection={connection.data} />
         <PlanUsageHint plan={plan} />
-        {prefill.error ? <ErrorCard title="Não foi possível carregar os dados para preencher o envelope." error={prefill.error} /> : null}
-        {prefill.copiedFrom && <Banner tone="info" title={`Cópia de “${prefill.copiedFrom}”`}>{prefill.docsNote}</Banner>}
-        {errors.envelope && <Banner tone="danger" title="Não foi possível enviar">{errors.envelope}</Banner>}
+        {prefill.error ? (
+          <ErrorCard
+            title="Não foi possível carregar os dados para preencher o envelope."
+            error={prefill.error}
+          />
+        ) : null}
+        {prefill.copiedFrom && (
+          <Banner tone="info" title={`Cópia de “${prefill.copiedFrom}”`}>
+            {prefill.docsNote}
+          </Banner>
+        )}
+        {errors.envelope && (
+          <Banner tone="danger" title="Não foi possível enviar">
+            {errors.envelope}
+          </Banner>
+        )}
 
         <FormSection collapsible defaultOpen title="Adicionar documentos" invalid={errorIn('documents')}>
           {/* A caixa de envio compartilhada (27/11/2026); formatos, tamanho e quantidade seguem as regras do plano do ODSign
               (`addFiles`, com as mensagens próprias), e o seletor do sistema só mostra os formatos aceitos. */}
           <div className="flex flex-col gap-2">
-            <FileDrop files={[]} onChange={addFiles} pickerAccept={rules.extensions.map((e) => `.${e}`).join(',')}
-              label="Arraste os arquivos aqui ou clique para carregar" buttonLabel="Carregar" />
+            <FileDrop
+              files={[]}
+              onChange={addFiles}
+              pickerAccept={rules.extensions.map((e) => `.${e}`).join(',')}
+              label="Arraste os arquivos aqui ou clique para carregar"
+              buttonLabel="Carregar"
+            />
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="m-0 text-xs text-muted-foreground">{rules.label} · até {rules.maxMb} MB por arquivo e {rules.maxFiles} documentos por envelope</p>
-              <Button variant="link" size="sm" className="h-auto" icon={<Icon name="file-alt" />} onClick={() => setPickingDocs(true)}>Escolher dos documentos do Orvya</Button>
+              <p className="m-0 text-xs text-muted-foreground">
+                {rules.label} · até {rules.maxMb} MB por arquivo e {rules.maxFiles} documentos por envelope
+              </p>
+              <Button
+                variant="link"
+                size="sm"
+                className="h-auto"
+                icon={<Icon name="file-alt" />}
+                onClick={() => setPickingDocs(true)}
+              >
+                Escolher dos documentos do Orvya
+              </Button>
             </div>
           </div>
-          {errors.documents && <p role="alert" className="mt-2 mb-0 text-sm text-destructive">{errors.documents}</p>}
+          {errors.documents && (
+            <p role="alert" className="mt-2 mb-0 text-sm text-destructive">
+              {errors.documents}
+            </p>
+          )}
           {docs.length > 0 && (
-            <ul aria-label="Documentos do envelope" className="mt-4 mb-0 flex list-none flex-col divide-y divide-border rounded-lg border border-border p-0">
+            <ul
+              aria-label="Documentos do envelope"
+              className="mt-4 mb-0 flex list-none flex-col divide-y divide-border rounded-lg border border-border p-0"
+            >
               {docs.map((d, i) => (
                 <li key={d.key} className="flex items-center gap-3 px-4 py-3">
                   <FileTypeIcon fileName={d.name} />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate">{d.name}</span>
                     <span className="text-xs text-muted-foreground">
-                      {d.source === 'upload' ? 'Carregado agora' : d.source === 'document' ? 'Documento do Orvya' : 'Documento original do envelope copiado'}
+                      {d.source === 'upload'
+                        ? 'Carregado agora'
+                        : d.source === 'document'
+                          ? 'Documento do Orvya'
+                          : 'Documento original do envelope copiado'}
                       {d.size ? ` · ${bytes(d.size)}` : ''}
                     </span>
-                    {errors[`documents.${i}`] && <span role="alert" className="text-xs text-destructive">{errors[`documents.${i}`]}</span>}
+                    {errors[`documents.${i}`] && (
+                      <span role="alert" className="text-xs text-destructive">
+                        {errors[`documents.${i}`]}
+                      </span>
+                    )}
                   </span>
-                  <RowActionButton label={`Mover ${d.name} para cima`} disabled={i === 0} onClick={() => moveDoc(i, -1)}><Icon name="arrow-up" /></RowActionButton>
-                  <RowActionButton label={`Mover ${d.name} para baixo`} disabled={i === docs.length - 1} onClick={() => moveDoc(i, 1)}><Icon name="arrow-down" /></RowActionButton>
-                  <RowActionButton label={`Remover ${d.name}`} onClick={() => { touch(); setDocs(docs.filter((x) => x.key !== d.key)); }}><Icon name="times" /></RowActionButton>
+                  <RowActionButton
+                    label={`Mover ${d.name} para cima`}
+                    disabled={i === 0}
+                    onClick={() => moveDoc(i, -1)}
+                  >
+                    <Icon name="arrow-up" />
+                  </RowActionButton>
+                  <RowActionButton
+                    label={`Mover ${d.name} para baixo`}
+                    disabled={i === docs.length - 1}
+                    onClick={() => moveDoc(i, 1)}
+                  >
+                    <Icon name="arrow-down" />
+                  </RowActionButton>
+                  <RowActionButton
+                    label={`Remover ${d.name}`}
+                    onClick={() => {
+                      touch();
+                      setDocs(docs.filter((x) => x.key !== d.key));
+                    }}
+                  >
+                    <Icon name="times" />
+                  </RowActionButton>
                 </li>
               ))}
             </ul>
           )}
           {uploadBytes > UPLOAD_MAX_TOTAL_BYTES && !errors.documents && (
             <Banner tone="warning" className="mt-3" title="Arquivos carregados acima do limite por envio">
-              Os arquivos carregados somam {bytes(uploadBytes)}; o limite por envio é de {bytes(UPLOAD_MAX_TOTAL_BYTES)}. Guarde os maiores em Documentos e escolha-os nos documentos do Orvya.
+              Os arquivos carregados somam {bytes(uploadBytes)}; o limite por envio é de{' '}
+              {bytes(UPLOAD_MAX_TOTAL_BYTES)}. Guarde os maiores em Documentos e escolha-os nos documentos do
+              Orvya.
             </Banner>
           )}
         </FormSection>
 
         <FormSection collapsible defaultOpen title="Adicionar destinatários" invalid={errorIn('recipients')}>
           <div className="mb-4 flex flex-wrap gap-x-6 gap-y-2">
-            <Checkbox checked={soleSigner} onCheckedChange={(c) => toggleSoleSigner(c === true)} label="Sou o único signatário" />
-            <Checkbox checked={signingOrder} disabled={soleSigner} onCheckedChange={(c) => { touch(); setSigningOrder(c === true); }} label="Definir a ordem de assinatura" />
+            <Checkbox
+              checked={soleSigner}
+              onCheckedChange={(c) => toggleSoleSigner(c === true)}
+              label="Sou o único signatário"
+            />
+            <Checkbox
+              checked={signingOrder}
+              disabled={soleSigner}
+              onCheckedChange={(c) => {
+                touch();
+                setSigningOrder(c === true);
+              }}
+              label="Definir a ordem de assinatura"
+            />
           </div>
-          {signingOrder && <p className="mt-0 mb-4 text-sm text-muted-foreground">Cada ordem recebe o convite quando todos da anterior concluírem; destinatários com o mesmo número recebem juntos.</p>}
+          {signingOrder && (
+            <p className="mt-0 mb-4 text-sm text-muted-foreground">
+              Cada ordem recebe o convite quando todos da anterior concluírem; destinatários com o mesmo
+              número recebem juntos.
+            </p>
+          )}
           <div className="flex flex-col gap-4">
             {recipients.map((r, i) => (
               <RecipientCard
@@ -500,12 +943,37 @@ export default function EnvelopeComposePage() {
                 onUnlinkContact={() => updateRecipient(i, { contactId: null })}
                 onChange={(patch, name) => updateRecipient(i, patch, name)}
                 plan={plan ?? null}
-                onRemove={recipients.length > 1 ? () => { touch(); setRecipients(recipients.filter((x) => x.key !== r.key)); setFields(fields.filter((f) => f.recipientIndex !== i).map((f) => (f.recipientIndex > i ? { ...f, recipientIndex: f.recipientIndex - 1 } : f))); } : undefined}
+                onRemove={
+                  recipients.length > 1
+                    ? () => {
+                        touch();
+                        setRecipients(recipients.filter((x) => x.key !== r.key));
+                        setFields(
+                          fields
+                            .filter((f) => f.recipientIndex !== i)
+                            .map((f) =>
+                              f.recipientIndex > i ? { ...f, recipientIndex: f.recipientIndex - 1 } : f,
+                            ),
+                        );
+                      }
+                    : undefined
+                }
               />
             ))}
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <Button variant="outline" icon={<Icon name="user-plus" />} disabled={soleSigner || recipients.length >= 50} onClick={() => { touch(); setRecipients([...recipients, newRecipient({ routingOrder: signingOrder ? recipients.length + 1 : null })]); }}>
+            <Button
+              variant="outline"
+              icon={<Icon name="user-plus" />}
+              disabled={soleSigner || recipients.length >= 50}
+              onClick={() => {
+                touch();
+                setRecipients([
+                  ...recipients,
+                  newRecipient({ routingOrder: signingOrder ? recipients.length + 1 : null }),
+                ]);
+              }}
+            >
               Adicionar destinatário
             </Button>
             <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
@@ -517,38 +985,116 @@ export default function EnvelopeComposePage() {
 
         {/* Ordem e estado inicial: documentos, destinatários e vínculos abertos; mensagem e campos recolhidos (o assunto já
             vem do primeiro documento). */}
-        <FormSection collapsible defaultOpen title="Vincular no Orvya" invalid={errorIn('contactId', 'matterId')}>
+        <FormSection
+          collapsible
+          defaultOpen
+          title="Vincular no Orvya"
+          invalid={errorIn('contactId', 'matterId')}
+        >
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <Field label="Contato" error={errors.contactId}>
-              <Autocomplete aria-label="Contato" value={contact} onChange={(v) => { touch(); setContact(v); }} load={suggest('contact')} placeholder="Buscar contato" />
+              <Autocomplete
+                aria-label="Contato"
+                value={contact}
+                onChange={(v) => {
+                  touch();
+                  setContact(v);
+                }}
+                load={suggest('contact')}
+                placeholder="Buscar contato"
+              />
             </Field>
             <Field label="Processo ou caso" error={errors.matterId}>
-              <Autocomplete aria-label="Processo ou caso" value={matter} onChange={(v) => { touch(); setMatter(v); }} load={suggest('matter')} placeholder="Buscar processo" />
+              <Autocomplete
+                aria-label="Processo ou caso"
+                value={matter}
+                onChange={(v) => {
+                  touch();
+                  setMatter(v);
+                }}
+                load={suggest('matter')}
+                placeholder="Buscar processo"
+              />
             </Field>
           </div>
           <div className="mt-4">
-            <Switch checked={autoArchive ?? true} onChange={(v) => { touch(); setAutoArchive(v); }} label="Ao concluir, guardar o documento assinado no contato ou no processo" />
+            <Switch
+              checked={autoArchive ?? true}
+              onChange={(v) => {
+                touch();
+                setAutoArchive(v);
+              }}
+              label="Ao concluir, guardar o documento assinado no contato ou no processo"
+            />
           </div>
         </FormSection>
 
         <FormSection collapsible title="Adicionar mensagem" invalid={errorIn('subject', 'message')}>
           <div className="flex flex-col gap-4">
-            <Field label="Assunto" required error={errors.subject} counter={{ value: subject.length, max: 100 }} hint="Vai no convite. Inclua o número do contrato ou do processo.">
-              <TextInput value={subject} maxLength={100} onChange={(e) => { setSubject(e.target.value); setSubjectTouched(true); }} />
+            <Field
+              label="Assunto"
+              required
+              error={errors.subject}
+              counter={{ value: subject.length, max: 100 }}
+              hint="Vai no convite. Inclua o número do contrato ou do processo."
+            >
+              <TextInput
+                value={subject}
+                maxLength={100}
+                onChange={(e) => {
+                  setSubject(e.target.value);
+                  setSubjectTouched(true);
+                }}
+              />
             </Field>
-            <Field label="Mensagem" error={errors.message} counter={{ value: message.length, max: 10000 }} hint="Aparece no convite e na tela de assinatura.">
-              <Textarea value={message} maxLength={10000} rows={4} placeholder="Olá! Segue o documento para assinatura." onChange={(e) => setMessage(e.target.value)} />
+            <Field
+              label="Mensagem"
+              error={errors.message}
+              counter={{ value: message.length, max: 10000 }}
+              hint="Aparece no convite e na tela de assinatura."
+            >
+              <Textarea
+                value={message}
+                maxLength={10000}
+                rows={4}
+                placeholder="Olá! Segue o documento para assinatura."
+                onChange={(e) => setMessage(e.target.value)}
+              />
             </Field>
           </div>
         </FormSection>
 
         <FormSection collapsible title="Campos no documento" invalid={errorIn('fields')}>
-          <FieldsEditor fields={fields} setFields={(f) => { touch(); setFields(f); }} recipients={recipients} docs={docs} errors={errors} />
+          <FieldsEditor
+            fields={fields}
+            setFields={(f) => {
+              touch();
+              setFields(f);
+            }}
+            recipients={recipients}
+            docs={docs}
+            errors={errors}
+          />
         </FormSection>
 
         <div className="flex flex-wrap justify-end gap-2 pb-6">
-          <Button variant="outline" icon={<Icon name="envelope-open" />} loading={submitting === 'draft'} disabled={!!submitting || perms.readOnly} onClick={() => void submit(false)}>Salvar rascunho</Button>
-          <Button type="submit" icon={<Icon name="paper-plane" />} loading={submitting === 'send'} disabled={!!submitting || perms.readOnly}>Enviar para assinatura</Button>
+          <Button
+            variant="outline"
+            icon={<Icon name="envelope-open" />}
+            loading={submitting === 'draft'}
+            disabled={!!submitting || perms.readOnly}
+            onClick={() => void submit(false)}
+          >
+            Salvar rascunho
+          </Button>
+          <Button
+            type="submit"
+            icon={<Icon name="paper-plane" />}
+            loading={submitting === 'send'}
+            disabled={!!submitting || perms.readOnly}
+          >
+            Enviar para assinatura
+          </Button>
         </div>
       </div>
       <OrvyaDocumentsModal
@@ -557,7 +1103,12 @@ export default function EnvelopeComposePage() {
         extensions={rules.extensions}
         onPick={(picked) => {
           const fresh = picked.filter((d) => !docs.some((x) => x.source === 'document' && x.id === d.id));
-          if (!fresh.length) return toast.info(picked.length === 1 ? 'Esse documento já está no envelope.' : 'Esses documentos já estão no envelope.');
+          if (!fresh.length)
+            return toast.info(
+              picked.length === 1
+                ? 'Esse documento já está no envelope.'
+                : 'Esses documentos já estão no envelope.',
+            );
           const room = rules.maxFiles - docs.length;
           if (room <= 0) return toast.error(`Um envelope aceita até ${rules.maxFiles} documentos.`);
           const added = fresh.slice(0, room);
@@ -566,8 +1117,14 @@ export default function EnvelopeComposePage() {
           setDocs([...docs, ...added.map((d) => ({ key: key(), source: 'document' as const, ...d }))]);
           const left = fresh.length - added.length;
           toast.success(
-            added.length === 1 ? 'Documento adicionado ao envelope.' : `${added.length} documentos adicionados ao envelope.`,
-            left ? { description: `Um envelope aceita até ${rules.maxFiles} documentos: ${left === 1 ? '1 ficou' : `${left} ficaram`} de fora.` } : undefined,
+            added.length === 1
+              ? 'Documento adicionado ao envelope.'
+              : `${added.length} documentos adicionados ao envelope.`,
+            left
+              ? {
+                  description: `Um envelope aceita até ${rules.maxFiles} documentos: ${left === 1 ? '1 ficou' : `${left} ficaram`} de fora.`,
+                }
+              : undefined,
           );
         }}
       />

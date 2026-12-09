@@ -24,7 +24,8 @@ export function MatterEditDrawer({
   const mobile = useMediaQuery('(max-width: 767px)');
   const group = MATTER_EDIT_GROUPS[session.group];
   // O título acompanha o card editado: no extrajudicial, o assunto se chama descrição.
-  const groupTitle = session.group === 'notes' && session.matter.type === 'CASE' ? 'Descrição e observações' : group.title;
+  const groupTitle =
+    session.group === 'notes' && session.matter.type === 'CASE' ? 'Descrição e observações' : group.title;
   const formId = `matter-edit-${session.matter.id}`;
   useEffect(() => {
     setBusy(false);
@@ -44,9 +45,17 @@ export function MatterEditDrawer({
       onClose={() => {
         void close();
       }}
-      footer={<ModalActions onCancel={() => {
-              void close();
-            }} cancelDisabled={busy} confirmLabel="Salvar alterações" form={formId} loading={busy} />}
+      footer={
+        <ModalActions
+          onCancel={() => {
+            void close();
+          }}
+          cancelDisabled={busy}
+          confirmLabel="Salvar alterações"
+          form={formId}
+          loading={busy}
+        />
+      }
     >
       <MatterFormPage
         inline

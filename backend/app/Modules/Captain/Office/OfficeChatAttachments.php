@@ -8,7 +8,7 @@ use App\Core\Support\Crypto;
 use Throwable;
 
 /**
- * Arquivos anexados a uma mensagem do chat do Amicus (colados da área de transferência ou escolhidos no "+").
+ * Arquivos anexados a uma mensagem do chat do Captain (colados da área de transferência ou escolhidos no "+").
  *
  * - Imagens (PNG, JPEG, WebP, GIF) e PDFs vão ao modelo como conteúdo próprio (o Claude e a API Responses leem os dois);
  * - arquivos de texto (TXT, Markdown, CSV, JSON, XML) entram no texto da pergunta, cortados num tamanho seguro;

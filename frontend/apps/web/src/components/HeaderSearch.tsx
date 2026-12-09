@@ -47,9 +47,15 @@ export function useMobileHeaderSearch(source?: HeaderSearchSource) {
   useEffect(() => setOpen(false), [key]);
   return {
     show: () => setOpen(true),
-    dialog: <Modal open={open} title={source ? 'Pesquisar no painel' : 'Pesquisar no escritório'} onClose={() => setOpen(false)}>
-      <HeaderSearch source={source} inlineResults />
-    </Modal>,
+    dialog: (
+      <Modal
+        open={open}
+        title={source ? 'Pesquisar no painel' : 'Pesquisar no escritório'}
+        onClose={() => setOpen(false)}
+      >
+        <HeaderSearch source={source} inlineResults />
+      </Modal>
+    ),
   };
 }
 
@@ -58,7 +64,15 @@ export function useMobileHeaderSearch(source?: HeaderSearchSource) {
  * com `Command`. O teclado é tratado aqui para manter o comportamento original: nenhuma sugestão vem
  * pré-selecionada, Enter sem sugestão ativa abre a página de resultados e Esc fecha só a lista.
  */
-export function HeaderSearch({ className, source, inlineResults }: { className?: string; source?: HeaderSearchSource; inlineResults?: boolean }) {
+export function HeaderSearch({
+  className,
+  source,
+  inlineResults,
+}: {
+  className?: string;
+  source?: HeaderSearchSource;
+  inlineResults?: boolean;
+}) {
   const me = useMe();
   const navigate = useNavigate();
   const location = useLocation();
@@ -70,8 +84,11 @@ export function HeaderSearch({ className, source, inlineResults }: { className?:
   const historyKey = recentItemsKey(me.user.id, me.tenant?.id ?? null);
   const [history, setHistory] = useState(() => ({ key: historyKey, items: readRecentSearches(historyKey) }));
   const recent = !source && history.key === historyKey ? history.items : [];
-  useEffect(() => { setHistory({ key: historyKey, items: readRecentSearches(historyKey) }); }, [historyKey]);
-  const saveRecent = (items: RecentItem[]) => setHistory({ key: historyKey, items: writeRecentSearches(historyKey, items) });
+  useEffect(() => {
+    setHistory({ key: historyKey, items: readRecentSearches(historyKey) });
+  }, [historyKey]);
+  const saveRecent = (items: RecentItem[]) =>
+    setHistory({ key: historyKey, items: writeRecentSearches(historyKey, items) });
   const remember = (value: RecentItem) => saveRecent([value, ...readRecentSearches(historyKey)]);
   const term = text.trim();
   const debounced = useDebounced(term, 250);
@@ -80,7 +97,10 @@ export function HeaderSearch({ className, source, inlineResults }: { className?:
   const show = open;
   const query = useQuery({
     queryKey: ['search', 'header', source?.key, me.user.id, me.tenant?.id, debounced],
-    queryFn: ({ signal }: { signal: AbortSignal }): Promise<HeaderSearchResult[]> => source ? source.search(debounced, signal) : api.get<SearchResult[]>('/search', { q: debounced, type: 'all', limit: 3 }, { signal }),
+    queryFn: ({ signal }: { signal: AbortSignal }): Promise<HeaderSearchResult[]> =>
+      source
+        ? source.search(debounced, signal)
+        : api.get<SearchResult[]>('/search', { q: debounced, type: 'all', limit: 3 }, { signal }),
     enabled: show && canSearch && debounced === term,
     staleTime: 30_000,
     retry: false,
@@ -89,13 +109,18 @@ export function HeaderSearch({ className, source, inlineResults }: { className?:
   const results = !pending && debounced === term ? (query.data ?? []).slice(0, source ? 12 : 8) : [];
   const optionCount = term ? results.length + (showAll ? 1 : 0) : recent.length;
   // Opções navegáveis na ordem do DOM: resultados e, por último, "Ver todos os resultados".
-  const option = (index: number) => list?.querySelectorAll<HTMLElement>('[cmdk-item]:not([aria-disabled="true"])')[index];
+  const option = (index: number) =>
+    list?.querySelectorAll<HTMLElement>('[cmdk-item]:not([aria-disabled="true"])')[index];
 
-  useEffect(() => { setOpen(false); setActive(-1); }, [location.pathname, location.search]);
+  useEffect(() => {
+    setOpen(false);
+    setActive(-1);
+  }, [location.pathname, location.search]);
   useEffect(() => {
     const outside = (event: PointerEvent) => {
       const target = event.target as Node;
-      if (form.current?.contains(target) || list?.closest('[data-slot="popover-content"]')?.contains(target)) return;
+      if (form.current?.contains(target) || list?.closest('[data-slot="popover-content"]')?.contains(target))
+        return;
       setOpen(false);
       setActive(-1);
     };
@@ -107,7 +132,10 @@ export function HeaderSearch({ className, source, inlineResults }: { className?:
   });
 
   const allResults = (searchTerm = term) => {
-    if (source) { if (results.length) choose(0); return; }
+    if (source) {
+      if (results.length) choose(0);
+      return;
+    }
     if (searchTerm === term && !canSearch) return;
     if (!searchTerm) return;
     setOpen(false);
@@ -115,7 +143,10 @@ export function HeaderSearch({ className, source, inlineResults }: { className?:
     navigate(`/app/search?q=${encodeURIComponent(searchTerm)}`);
   };
   const choose = (index: number) => {
-    if (term && index >= results.length) { allResults(); return; }
+    if (term && index >= results.length) {
+      allResults();
+      return;
+    }
     const result = term ? results[index] : recent[index];
     if (!result) return;
     if (!source) remember(result as RecentItem);
@@ -124,10 +155,23 @@ export function HeaderSearch({ className, source, inlineResults }: { className?:
     setActive(-1);
     navigate(result.link);
   };
-  const message = !term ? (source ? source.hint : recent.length ? null : 'Nenhum item recente.') : !canSearch ? (source ? 'Digite ao menos 2 caracteres.' : 'Digite ao menos 2 caracteres ou o número da ficha.')
-    : pending ? 'Pesquisando…'
-      : query.isError ? 'Não foi possível carregar a pesquisa.'
-        : results.length === 0 ? 'Nenhum resultado encontrado.' : null;
+  const message = !term
+    ? source
+      ? source.hint
+      : recent.length
+        ? null
+        : 'Nenhum item recente.'
+    : !canSearch
+      ? source
+        ? 'Digite ao menos 2 caracteres.'
+        : 'Digite ao menos 2 caracteres ou o número da ficha.'
+      : pending
+        ? 'Pesquisando…'
+        : query.isError
+          ? 'Não foi possível carregar a pesquisa.'
+          : results.length === 0
+            ? 'Nenhum resultado encontrado.'
+            : null;
   const keepFocus = (event: { preventDefault: () => void }) => event.preventDefault();
 
   const field = (
@@ -145,12 +189,22 @@ export function HeaderSearch({ className, source, inlineResults }: { className?:
       clearOnEscape={false}
       onClick={() => setOpen(true)}
       onFocus={() => setOpen(true)}
-      onChange={(next) => { setText(next); setActive(-1); setOpen(true); }}
+      onChange={(next) => {
+        setText(next);
+        setActive(-1);
+        setOpen(true);
+      }}
       onKeyDown={(event) => {
         if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && (optionCount > 0 || canSearch)) {
           event.preventDefault();
           setOpen(true);
-          setActive((value) => event.key === 'ArrowDown' ? Math.min(value + 1, optionCount - 1) : value < 0 ? optionCount - 1 : Math.max(0, value - 1));
+          setActive((value) =>
+            event.key === 'ArrowDown'
+              ? Math.min(value + 1, optionCount - 1)
+              : value < 0
+                ? optionCount - 1
+                : Math.max(0, value - 1),
+          );
         } else if (event.key === 'Enter' && show && active >= 0 && !pending) {
           event.preventDefault();
           choose(active);
@@ -164,55 +218,145 @@ export function HeaderSearch({ className, source, inlineResults }: { className?:
     />
   );
   const suggestions = (
-      <>
-        <Command
-          className="rounded-none py-1"
-          shouldFilter={false}
-          value={active >= 0 ? `opcao-${active}` : NONE}
-          onValueChange={(value) => { const index = Number(value.replace('opcao-', '')); if (value.startsWith('opcao-') && Number.isFinite(index)) setActive(index); }}
+    <>
+      <Command
+        className="rounded-none py-1"
+        shouldFilter={false}
+        value={active >= 0 ? `opcao-${active}` : NONE}
+        onValueChange={(value) => {
+          const index = Number(value.replace('opcao-', ''));
+          if (value.startsWith('opcao-') && Number.isFinite(index)) setActive(index);
+        }}
+      >
+        {!term && (
+          <div className="px-2 py-2 text-xs font-normal text-muted-foreground">Pesquisas recentes</div>
+        )}
+        <CommandList
+          ref={setList}
+          label="Sugestões de pesquisa"
+          aria-busy={pending || undefined}
+          className="py-0"
         >
-          {!term && <div className="px-2 py-2 text-xs font-normal text-muted-foreground">Pesquisas recentes</div>}
-          <CommandList ref={setList} label="Sugestões de pesquisa" aria-busy={pending || undefined} className="py-0">
-            {message && <CommandItem disabled value="mensagem">{message}</CommandItem>}
-            {!term && recent.map((value, index) => (
+          {message && (
+            <CommandItem disabled value="mensagem">
+              {message}
+            </CommandItem>
+          )}
+          {!term &&
+            recent.map((value, index) => (
               <div key={`${value.type}:${value.id}`} className="header-search-recent-row group/recent">
-                <CommandItem value={`opcao-${index}`} className="min-w-0 flex-1 gap-3 px-2 py-3" onMouseDown={keepFocus} onSelect={() => choose(index)}>
+                <CommandItem
+                  value={`opcao-${index}`}
+                  className="min-w-0 flex-1 gap-3 px-2 py-3"
+                  onMouseDown={keepFocus}
+                  onSelect={() => choose(index)}
+                >
                   <HistoryIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
                   <span className="min-w-0 truncate">{value.title}</span>
                 </CommandItem>
-                <IconButton label={`Excluir item recente: ${value.title}`} className="header-search-recent-remove mr-2 shrink-0"
-                  onMouseDown={keepFocus} onClick={(event) => { event.stopPropagation(); saveRecent(recent.filter((item) => item.type !== value.type || item.id !== value.id)); setActive(-1); }}>
+                <IconButton
+                  label={`Excluir item recente: ${value.title}`}
+                  className="header-search-recent-remove mr-2 shrink-0"
+                  onMouseDown={keepFocus}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    saveRecent(recent.filter((item) => item.type !== value.type || item.id !== value.id));
+                    setActive(-1);
+                  }}
+                >
                   <Trash2 aria-hidden />
                 </IconButton>
               </div>
             ))}
-            {term && results.map((result, index) => (
-              <CommandItem key={`${result.type}:${result.id}`} value={`opcao-${index}`} className="cursor-pointer flex-col items-start gap-0.5 [overflow-wrap:anywhere]" onMouseDown={keepFocus} onSelect={() => choose(index)}>
+          {term &&
+            results.map((result, index) => (
+              <CommandItem
+                key={`${result.type}:${result.id}`}
+                value={`opcao-${index}`}
+                className="cursor-pointer flex-col items-start gap-0.5 [overflow-wrap:anywhere]"
+                onMouseDown={keepFocus}
+                onSelect={() => choose(index)}
+              >
                 <span className="text-sm text-foreground">{highlight(result.title, term)}</span>
-                <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><Icon name={((source?.icons ?? RESULT_ICONS) as Record<string, string>)[result.type] as ComponentProps<typeof Icon>['name']} size="xs" aria-label={result.typeLabel} title={result.typeLabel} className="shrink-0" />{result.subtitle && <span>{result.subtitle}</span>}</span>
+                <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  <Icon
+                    name={
+                      ((source?.icons ?? RESULT_ICONS) as Record<string, string>)[
+                        result.type
+                      ] as ComponentProps<typeof Icon>['name']
+                    }
+                    size="xs"
+                    aria-label={result.typeLabel}
+                    title={result.typeLabel}
+                    className="shrink-0"
+                  />
+                  {result.subtitle && <span>{result.subtitle}</span>}
+                </span>
               </CommandItem>
             ))}
-            {term && showAll && (
-              <CommandItem value={`opcao-${results.length}`} className="cursor-pointer justify-between text-primary-text data-[selected=true]:text-primary-text-hover" onMouseDown={keepFocus} onSelect={() => allResults()}>
-                <span className="min-w-0 [overflow-wrap:anywhere]">Ver todos os resultados para “<b className="font-semibold">{term}</b>”</span> <ArrowRightIcon />
-              </CommandItem>
-            )}
-          </CommandList>
-        </Command>
-        {canSearch && query.isError && <Button type="button" variant="link" size="sm" onMouseDown={keepFocus} onClick={() => void query.refetch()}>Tentar novamente</Button>}
-      </>
+          {term && showAll && (
+            <CommandItem
+              value={`opcao-${results.length}`}
+              className="cursor-pointer justify-between text-primary-text data-[selected=true]:text-primary-text-hover"
+              onMouseDown={keepFocus}
+              onSelect={() => allResults()}
+            >
+              <span className="min-w-0 [overflow-wrap:anywhere]">
+                Ver todos os resultados para “<b className="font-semibold">{term}</b>”
+              </span>{' '}
+              <ArrowRightIcon />
+            </CommandItem>
+          )}
+        </CommandList>
+      </Command>
+      {canSearch && query.isError && (
+        <Button
+          type="button"
+          variant="link"
+          size="sm"
+          onMouseDown={keepFocus}
+          onClick={() => void query.refetch()}
+        >
+          Tentar novamente
+        </Button>
+      )}
+    </>
   );
   return (
-    <form ref={form}
-      className={cn('header-search relative w-full min-w-0 max-w-full shrink',
+    <form
+      ref={form}
+      className={cn(
+        'header-search relative w-full min-w-0 max-w-full shrink',
         // Sempre no tamanho expandido (480 px), sem crescer no hover nem no foco (desde 26/11/2026).
-        !inlineResults && 'md:w-(--size-search-header-w)', className)}
-      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setOpen(false); }}
-      role="search" aria-label="Pesquisa global" onSubmit={(event) => { event.preventDefault(); allResults(); }}>
+        !inlineResults && 'md:w-(--size-search-header-w)',
+        className,
+      )}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node)) setOpen(false);
+      }}
+      role="search"
+      aria-label="Pesquisa global"
+      onSubmit={(event) => {
+        event.preventDefault();
+        allResults();
+      }}
+    >
       {field}
       {/* No celular os resultados rolam no corpo do próprio diálogo: não ficam cortados por um popover dentro dele. */}
-      {inlineResults ? show && <div className="header-search-results">{suggestions}</div> : (
-        <Popover variant="filter" anchor={form} open={show} onClose={() => setOpen(false)} label="Sugestões de pesquisa" matchWidth portalContainer={form.current} sideOffset={0} className="header-search-results">
+      {inlineResults ? (
+        show && <div className="header-search-results">{suggestions}</div>
+      ) : (
+        <Popover
+          variant="filter"
+          anchor={form}
+          open={show}
+          onClose={() => setOpen(false)}
+          label="Sugestões de pesquisa"
+          matchWidth
+          portalContainer={form.current}
+          sideOffset={0}
+          className="header-search-results"
+        >
           {suggestions}
         </Popover>
       )}

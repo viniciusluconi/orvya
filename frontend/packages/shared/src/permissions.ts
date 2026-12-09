@@ -95,7 +95,10 @@ export const Permissions = {
   canViewMatter(m: MemberCtx, x: MatterRef): boolean {
     if (x.visibility === 'PUBLIC') return true;
     if (isCoordinator(m) && m.isAdmin) return true;
-    const own = x.createdById === m.userId || x.responsibleId === m.userId || (x.participantIds ?? []).includes(m.userId);
+    const own =
+      x.createdById === m.userId ||
+      x.responsibleId === m.userId ||
+      (x.participantIds ?? []).includes(m.userId);
     if (x.visibility === 'PRIVATE') return own;
     return own || (!!x.teamId && (m.teamIds ?? []).includes(x.teamId));
   },
@@ -140,7 +143,8 @@ export interface PlatformAccess {
 export const hasPlatformArea = (access: PlatformAccess, area: PlatformArea) =>
   !!access.isPrimarySuperAdmin || access.platformAreas.includes(area);
 
-export const hasFullPlatformAccess = (access: PlatformAccess) => PLATFORM_AREAS.every((area) => hasPlatformArea(access, area));
+export const hasFullPlatformAccess = (access: PlatformAccess) =>
+  PLATFORM_AREAS.every((area) => hasPlatformArea(access, area));
 
 /**
  * Áreas exigidas (todas) para abrir uma página do painel. Painel, perfil e configurações são comuns: cada um mostra
@@ -149,14 +153,27 @@ export const hasFullPlatformAccess = (access: PlatformAccess) => PLATFORM_AREAS.
 export function platformAreasForPage(pathname: string): readonly PlatformArea[] {
   const [page = '', sub = ''] = pathname.replace(/^\/superadmin\/?/, '').split('/');
   if (!page || page === 'profile' || page === 'settings') return [];
-  if (page === 'integrations') return sub ? INTEGRATION_AREA[sub] ?? ['PLATFORM'] : [];
+  if (page === 'integrations') return sub ? (INTEGRATION_AREA[sub] ?? ['PLATFORM']) : [];
   if (['repository', 'reviews', 'api-buscas'].includes(page)) return ['OPERATIONS'];
   if (page === 'acquisition') {
     if (!sub) return [];
     return sub === 'conversions' ? ['PLATFORM'] : ['CLIENTS'];
   }
-  if (['accounts', 'tenants', 'users', 'team', 'admins', 'limits', 'captain'].includes(page)) return ['CLIENTS'];
-  if (['plans', 'features', 'feature-flags', 'coupons', 'subscriptions', 'invoices', 'dunning', 'billing'].includes(page)) return ['BILLING'];
+  if (['accounts', 'tenants', 'users', 'team', 'admins', 'limits', 'captain'].includes(page))
+    return ['CLIENTS'];
+  if (
+    [
+      'plans',
+      'features',
+      'feature-flags',
+      'coupons',
+      'subscriptions',
+      'invoices',
+      'dunning',
+      'billing',
+    ].includes(page)
+  )
+    return ['BILLING'];
   if (['activity', 'notices', 'audit'].includes(page)) return ['PLATFORM'];
   if (page === 'system') return ['OPERATIONS'];
   return PLATFORM_AREAS;
@@ -164,8 +181,15 @@ export function platformAreasForPage(pathname: string): readonly PlatformArea[] 
 
 /** Área de cada integração (detalhe): operação técnica para consultas judiciais, índices e GitHub. */
 const INTEGRATION_AREA: Record<string, readonly PlatformArea[]> = {
-  asaas: ['PLATFORM'], 'office-charges': ['PLATFORM'], smtp: ['PLATFORM'], storage: ['PLATFORM'], google: ['PLATFORM'], sms: ['PLATFORM'],
-  courts: ['OPERATIONS'], indices: ['OPERATIONS'], github: ['OPERATIONS'],
+  asaas: ['PLATFORM'],
+  'office-charges': ['PLATFORM'],
+  smtp: ['PLATFORM'],
+  storage: ['PLATFORM'],
+  google: ['PLATFORM'],
+  sms: ['PLATFORM'],
+  courts: ['OPERATIONS'],
+  indices: ['OPERATIONS'],
+  github: ['OPERATIONS'],
 };
 
 /** Páginas comuns que exigem ao menos uma destas áreas (a visão geral das integrações e as configurações). */
@@ -209,21 +233,50 @@ export const PLATFORM_ROLE_PERMISSIONS: Record<'SUPER_ADMIN' | 'SUPPORT', Platfo
   SUPPORT: ['platform.read', 'platform.impersonate.readonly', 'platform.ops.read'],
 };
 
-export function hasPlatformPermission(role: string | null | undefined, p: PlatformPermission, access?: PlatformAccess): boolean {
+export function hasPlatformPermission(
+  role: string | null | undefined,
+  p: PlatformPermission,
+  access?: PlatformAccess,
+): boolean {
   if (role !== 'SUPER_ADMIN' && role !== 'SUPPORT') return false;
   if (!PLATFORM_ROLE_PERMISSIONS[role].includes(p)) return false;
   if (!access) return true;
   if (p === 'platform.billing.write') return hasPlatformArea(access, 'BILLING');
   if (p === 'platform.superadmins.manage') return hasFullPlatformAccess(access);
   if (p === 'platform.ops.read' || p === 'platform.ops.write') return hasPlatformArea(access, 'OPERATIONS');
-  if (p === 'platform.impersonate' || p === 'platform.impersonate.readonly' || p === 'platform.tenants.delete') return hasPlatformArea(access, 'CLIENTS');
+  if (
+    p === 'platform.impersonate' ||
+    p === 'platform.impersonate.readonly' ||
+    p === 'platform.tenants.delete'
+  )
+    return hasPlatformArea(access, 'CLIENTS');
   return true;
 }
 
 /** Presets reutilizam as capacidades existentes, sem transformar Suporte em escrita. */
 export const PLATFORM_ACCESS_PRESETS = {
-  SUPPORT: { label: 'Atendimento', description: 'Consulta de clientes e acesso aos escritórios somente para leitura.', role: 'SUPPORT', areas: ['CLIENTS'] },
-  COMMERCIAL: { label: 'Comercial e cobrança', description: 'Clientes, condições comerciais, planos e cobranças.', role: 'SUPER_ADMIN', areas: ['CLIENTS', 'BILLING'] },
-  MANAGEMENT: { label: 'Gestão', description: 'Operação comercial, integrações da plataforma, atividades e configurações.', role: 'SUPER_ADMIN', areas: ['CLIENTS', 'BILLING', 'PLATFORM'] },
-  TECHNICAL: { label: 'Operação técnica', description: 'Buscas judiciais, índices, versões do sistema e GitHub.', role: 'SUPER_ADMIN', areas: ['OPERATIONS'] },
+  SUPPORT: {
+    label: 'Atendimento',
+    description: 'Consulta de clientes e acesso aos escritórios somente para leitura.',
+    role: 'SUPPORT',
+    areas: ['CLIENTS'],
+  },
+  COMMERCIAL: {
+    label: 'Comercial e cobrança',
+    description: 'Clientes, condições comerciais, planos e cobranças.',
+    role: 'SUPER_ADMIN',
+    areas: ['CLIENTS', 'BILLING'],
+  },
+  MANAGEMENT: {
+    label: 'Gestão',
+    description: 'Operação comercial, integrações da plataforma, atividades e configurações.',
+    role: 'SUPER_ADMIN',
+    areas: ['CLIENTS', 'BILLING', 'PLATFORM'],
+  },
+  TECHNICAL: {
+    label: 'Operação técnica',
+    description: 'Buscas judiciais, índices, versões do sistema e GitHub.',
+    role: 'SUPER_ADMIN',
+    areas: ['OPERATIONS'],
+  },
 } as const;

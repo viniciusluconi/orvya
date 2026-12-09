@@ -4,7 +4,18 @@ import { Icon, PageHeader, Tabs } from '@orvya/ui';
 import { usePerms } from '@/lib/auth';
 import { useCaptainStatus } from '@/modules/captain/api';
 
-export type AdminTabKey = 'office' | 'teams' | 'access' | 'publications' | 'templates' | 'integrations' | 'workflows' | 'tables' | 'holidays' | 'plan' | 'captain';
+export type AdminTabKey =
+  | 'office'
+  | 'teams'
+  | 'access'
+  | 'publications'
+  | 'templates'
+  | 'integrations'
+  | 'workflows'
+  | 'tables'
+  | 'holidays'
+  | 'plan'
+  | 'captain';
 
 /**
  * Abas que ficam em outros módulos: a página do módulo repete o cabeçalho e as abas das configurações.
@@ -25,11 +36,21 @@ export function useAdminTabItems() {
     { key: 'office', label: 'Escritório', icon: <Icon name="building" /> },
     { key: 'teams', label: 'Equipe', icon: <Icon name="users" /> },
     { key: 'access', label: 'Acesso', icon: <Icon name="lock" /> },
-    { key: 'plan', label: 'Plano de uso', icon: <Icon name="credit-card" />, hidden: !perms.can('plan.manage') },
+    {
+      key: 'plan',
+      label: 'Plano de uso',
+      icon: <Icon name="credit-card" />,
+      hidden: !perms.can('plan.manage'),
+    },
     { key: 'templates', label: 'Modelos de documento', icon: <Icon name="file-alt" /> },
     { key: 'integrations', label: 'Integrações', icon: <Icon name="plugs" /> },
-    { key: 'captain', label: 'Amicus', icon: <Icon name="captain" />, hidden: !captain.data?.available },
-    { key: 'workflows', label: 'Workflows', icon: <Icon name="sitemap" />, hidden: !perms.feature('workflows') },
+    { key: 'captain', label: 'Captain', icon: <Icon name="captain" />, hidden: !captain.data?.available },
+    {
+      key: 'workflows',
+      label: 'Workflows',
+      icon: <Icon name="sitemap" />,
+      hidden: !perms.feature('workflows'),
+    },
 
     { key: 'tables', label: 'Tabelas', icon: <Icon name="table" /> },
     { key: 'holidays', label: 'Feriados', icon: <Icon name="calendar-alt" /> },
@@ -48,7 +69,9 @@ export function AdminTabs({ active }: { active: AdminTabKey }) {
   return (
     <>
       {/* A trilha nomeia a página pelo h1 dela (ex.: "Novo workflow"), e não por este cabeçalho comum. */}
-      <div data-breadcrumb-skip className="contents"><PageHeader title="Configurações" /></div>
+      <div data-breadcrumb-skip className="contents">
+        <PageHeader title="Configurações" />
+      </div>
       <div className="mb-5 overflow-x-auto">
         <Tabs<AdminTabKey>
           value={active}

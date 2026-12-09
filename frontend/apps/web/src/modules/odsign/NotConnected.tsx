@@ -20,8 +20,24 @@ export function NotConnected({ canManage, available = true }: { canManage: boole
             ? 'Envie documentos para assinatura pelo Orvya, acompanhe cada destinatário e guarde o documento assinado no contato e no processo.'
             : 'Peça a um administrador do escritório para conectar a conta ODSign.'
         }
-        action={canManage ? <OdsignConnectCta start={(mode) => void connect.start(mode)} busy={connect.busy} available={available} /> : undefined}
-        learnMore={<a href={siteUrl('/ajuda/assinatura-eletronica/conectar-o-odsign')} target="_blank" rel="noreferrer">Como conectar o ODSign (central de ajuda)</a>}
+        action={
+          canManage ? (
+            <OdsignConnectCta
+              start={(mode) => void connect.start(mode)}
+              busy={connect.busy}
+              available={available}
+            />
+          ) : undefined
+        }
+        learnMore={
+          <a
+            href={siteUrl('/ajuda/assinatura-eletronica/conectar-o-odsign')}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Como conectar o ODSign (central de ajuda)
+          </a>
+        }
       />
       {connect.dialogs}
     </>

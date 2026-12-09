@@ -42,7 +42,12 @@ export interface PlanAdmin {
   monitoredLawsuits: number;
   publicationNames: number;
   features: Record<string, boolean>;
-  prices: { cycle: 'MONTHLY' | 'YEARLY'; value: string; promoValue: string | null; promoEndsAt?: string | null }[];
+  prices: {
+    cycle: 'MONTHLY' | 'YEARLY';
+    value: string;
+    promoValue: string | null;
+    promoEndsAt?: string | null;
+  }[];
   addons: { id?: string; type: string; included: number; maxQuantity: number; unitPrice: string }[];
   subscribers: number;
   everSubscribed: boolean;
@@ -52,11 +57,18 @@ export const OPEN_STATUSES = ['PENDING', 'AWAITING_RISK_ANALYSIS', 'OVERDUE'];
 export const PAID_STATUSES = ['CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH'];
 
 /** Rótulo da forma de pagamento; `UNDEFINED` (fatura paga na página do provedor) usa a forma do plano quando conhecida. */
-export const billingTypeLabel = (t?: string | null, preferred?: string | null) => invoiceBillingTypeLabel(t, preferred);
+export const billingTypeLabel = (t?: string | null, preferred?: string | null) =>
+  invoiceBillingTypeLabel(t, preferred);
 /** Formas de pagamento do plano: PIX, boleto ou cartão de crédito. */
-export const BILLING_TYPE_OPTIONS = Object.entries(BILLING_TYPE_LABEL).map(([value, label]) => ({ value, label }));
+export const BILLING_TYPE_OPTIONS = Object.entries(BILLING_TYPE_LABEL).map(([value, label]) => ({
+  value,
+  label,
+}));
 /** Filtro de faturas: inclui as pagas na página do provedor (cartão e legadas), gravadas como `UNDEFINED`. */
-export const INVOICE_BILLING_TYPE_OPTIONS = [...BILLING_TYPE_OPTIONS, { value: 'UNDEFINED', label: invoiceBillingTypeLabel('UNDEFINED') }];
+export const INVOICE_BILLING_TYPE_OPTIONS = [
+  ...BILLING_TYPE_OPTIONS,
+  { value: 'UNDEFINED', label: invoiceBillingTypeLabel('UNDEFINED') },
+];
 
 /** Nomes amigáveis dos eventos enviados pelo provedor de pagamentos. */
 const WEBHOOK_EVENT_LABEL: Record<string, string> = {
@@ -88,7 +100,10 @@ const WEBHOOK_EVENT_LABEL: Record<string, string> = {
   SUBSCRIPTION_DELETED: 'Assinatura removida',
 };
 export const webhookEventLabel = (event: string) => WEBHOOK_EVENT_LABEL[event] ?? event;
-export const WEBHOOK_EVENT_OPTIONS = Object.entries(WEBHOOK_EVENT_LABEL).map(([value, label]) => ({ value, label }));
+export const WEBHOOK_EVENT_OPTIONS = Object.entries(WEBHOOK_EVENT_LABEL).map(([value, label]) => ({
+  value,
+  label,
+}));
 
 /** Valor mensal equivalente e economia do anual (doc 05 §4.5 — replica o cálculo observado). */
 export function annualInfo(monthly?: string | null, yearly?: string | null) {

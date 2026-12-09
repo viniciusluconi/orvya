@@ -21,7 +21,7 @@
   --sa-slate-11: #60646c; /* lint-allow-hex: paleta do console do Chatwoot, só no Super Admin */
   --sa-slate-12: #1c2024; /* lint-allow-hex: paleta do console do Chatwoot, só no Super Admin */
   /* Transparências do Chatwoot (alpha-2): hover e item atual dos menus e das linhas. */
-  --sa-alpha-2: rgb(201 202 207 / 0.22); /* lint-allow-hex: paleta do console do Chatwoot, só no Super Admin */
+  --sa-alpha-2: rgb(201 202 207 / 0.22); /* lint-allow-hex: paleta do Chatwoot */
   --sa-weak: #eaeaea; /* lint-allow-hex: paleta do console do Chatwoot, só no Super Admin */
   /* Texto mais apagado: rótulos de seção, ícones em repouso e cabeçalhos de tabela. */
   --sa-faint: var(--sa-slate-10);
@@ -86,7 +86,7 @@
   --sa-slate-10: #777b84; /* lint-allow-hex: paleta do console do Chatwoot, só no Super Admin */
   --sa-slate-11: #b0b4ba; /* lint-allow-hex: paleta do console do Chatwoot, só no Super Admin */
   --sa-slate-12: #edeef0; /* lint-allow-hex: paleta do console do Chatwoot, só no Super Admin */
-  --sa-alpha-2: rgb(139 147 182 / 0.15); /* lint-allow-hex: paleta do console do Chatwoot, só no Super Admin */
+  --sa-alpha-2: rgb(139 147 182 / 0.15); /* lint-allow-hex: paleta do Chatwoot */
   --sa-weak: #26262a; /* lint-allow-hex: paleta do console do Chatwoot, só no Super Admin */
   --sa-th: #2c2d36; /* lint-allow-hex: paleta do console do Chatwoot, só no Super Admin */
 
@@ -104,53 +104,127 @@
   background-image:
     linear-gradient(to right, var(--card) 1px, transparent 1px),
     linear-gradient(to bottom, var(--card) 1px, transparent 1px),
-    radial-gradient(circle at 88% 10%, color-mix(in srgb, var(--identity-primary-500) 60%, transparent), transparent 38%),
-    radial-gradient(circle at 62% 110%, color-mix(in srgb, var(--identity-primary-400) 55%, transparent), transparent 42%),
-    radial-gradient(circle at 30% -20%, color-mix(in srgb, var(--identity-primary-300) 40%, transparent), transparent 45%),
+    radial-gradient(
+      circle at 88% 10%,
+      color-mix(in srgb, var(--identity-primary-500) 60%, transparent),
+      transparent 38%
+    ),
+    radial-gradient(
+      circle at 62% 110%,
+      color-mix(in srgb, var(--identity-primary-400) 55%, transparent),
+      transparent 42%
+    ),
+    radial-gradient(
+      circle at 30% -20%,
+      color-mix(in srgb, var(--identity-primary-300) 40%, transparent),
+      transparent 45%
+    ),
     linear-gradient(to right, var(--identity-primary-50), var(--identity-primary-100));
-  background-size: 0.5rem 0.5rem, 0.5rem 0.5rem, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+  background-size:
+    0.5rem 0.5rem,
+    0.5rem 0.5rem,
+    100% 100%,
+    100% 100%,
+    100% 100%,
+    100% 100%;
 }
 :root.dark .sa-pixel-band {
   background-image:
     linear-gradient(to right, var(--card) 1px, transparent 1px),
     linear-gradient(to bottom, var(--card) 1px, transparent 1px),
-    radial-gradient(circle at 88% 10%, color-mix(in srgb, var(--identity-primary-500) 55%, transparent), transparent 38%),
-    radial-gradient(circle at 62% 110%, color-mix(in srgb, var(--identity-primary-600) 50%, transparent), transparent 42%),
-    radial-gradient(circle at 30% -20%, color-mix(in srgb, var(--identity-primary-700) 40%, transparent), transparent 45%),
+    radial-gradient(
+      circle at 88% 10%,
+      color-mix(in srgb, var(--identity-primary-500) 55%, transparent),
+      transparent 38%
+    ),
+    radial-gradient(
+      circle at 62% 110%,
+      color-mix(in srgb, var(--identity-primary-600) 50%, transparent),
+      transparent 42%
+    ),
+    radial-gradient(
+      circle at 30% -20%,
+      color-mix(in srgb, var(--identity-primary-700) 40%, transparent),
+      transparent 45%
+    ),
     linear-gradient(to right, var(--identity-primary-950), var(--identity-primary-900));
 }
 
 /* Barra de progresso no topo enquanto a próxima página carrega. */
 @keyframes sa-page-progress {
-  0% { transform: scaleX(0); }
-  20% { transform: scaleX(0.4); }
-  60% { transform: scaleX(0.75); }
-  100% { transform: scaleX(0.92); }
+  0% {
+    transform: scaleX(0);
+  }
+  20% {
+    transform: scaleX(0.4);
+  }
+  60% {
+    transform: scaleX(0.75);
+  }
+  100% {
+    transform: scaleX(0.92);
+  }
 }
-.sa-page-progress { animation: sa-page-progress 8s cubic-bezier(0.1, 0.7, 0.2, 1) forwards; }
+.sa-page-progress {
+  animation: sa-page-progress 8s cubic-bezier(0.1, 0.7, 0.2, 1) forwards;
+}
 
 @keyframes sa-fade-in-up {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .sa-fade-in-up { animation: sa-fade-in-up 0.15s ease-out; }
+  .sa-fade-in-up {
+    animation: sa-fade-in-up 0.15s ease-out;
+  }
 }
 
 /* Barra de comandos: o campo não leva o anel de foco (a caixa inteira já é o foco). */
 [data-command-input]:focus,
-[data-command-input]:focus-visible { outline: none; box-shadow: none; }
+[data-command-input]:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
 
 /* Menus, listas e popovers suspensos: cantos de 12 px, 4 px de respiro e opções com cantos de 8 px, como no Chatwoot. */
-:root[data-shell='superadmin'] [data-floating-panel] { border-radius: 12px; border-color: var(--border); }
-:root[data-shell='superadmin'] [data-floating-panel] > [data-slot='dropdown-menu-content'] > div { padding: 4px; }
-:root[data-shell='superadmin'] [data-slot='dropdown-menu-item'] { border-radius: 8px; min-height: 32px; padding-inline: 10px; }
-:root[data-shell='superadmin'] [data-slot='dropdown-menu-item']:focus { background: var(--sa-alpha-2); color: var(--foreground); }
-:root[data-shell='superadmin'] [data-slot='dropdown-menu-item']:not([data-variant='destructive']):focus * { color: inherit; }
-:root[data-shell='superadmin'] [data-slot='dropdown-menu-label'] { text-transform: none; font-weight: 500; font-size: 0.75rem; color: var(--sa-faint); letter-spacing: 0.02em; }
+:root[data-shell='superadmin'] [data-floating-panel] {
+  border-radius: 12px;
+  border-color: var(--border);
+}
+:root[data-shell='superadmin'] [data-floating-panel] > [data-slot='dropdown-menu-content'] > div {
+  padding: 4px;
+}
+:root[data-shell='superadmin'] [data-slot='dropdown-menu-item'] {
+  border-radius: 8px;
+  min-height: 32px;
+  padding-inline: 10px;
+}
+:root[data-shell='superadmin'] [data-slot='dropdown-menu-item']:focus {
+  background: var(--sa-alpha-2);
+  color: var(--foreground);
+}
+:root[data-shell='superadmin'] [data-slot='dropdown-menu-item']:not([data-variant='destructive']):focus * {
+  color: inherit;
+}
+:root[data-shell='superadmin'] [data-slot='dropdown-menu-label'] {
+  text-transform: none;
+  font-weight: 500;
+  font-size: 0.75rem;
+  color: var(--sa-faint);
+  letter-spacing: 0.02em;
+}
 
 /* Avisos: cartão de 12 px com borda fina e sombra larga, como os toasts do Chatwoot. */
-:root[data-shell='superadmin'] [data-sonner-toaster] [data-sonner-toast] { border-radius: 12px; --normal-border: var(--border); }
+:root[data-shell='superadmin'] [data-sonner-toaster] [data-sonner-toast] {
+  border-radius: 12px;
+  --normal-border: var(--border);
+}
 
 /* Fora da camada utilities: precisa ganhar das regras de foco e hover da busca em global.css. */
 /* Busca das listas como o campo do Chatwoot: branco, borda Slate 6, hover Slate 8 e, no foco, borda azul com anel claro. */
@@ -158,8 +232,12 @@
   background-color: var(--card);
   border-color: var(--sa-slate-6);
 }
-:root[data-shell='superadmin'] [data-slot='search-box'][data-appearance='filled'] [data-field-frame]:hover { border-color: var(--sa-slate-8); }
-:root[data-shell='superadmin'] [data-slot='search-box'][data-appearance='filled'] [data-field-frame]:focus-within {
+:root[data-shell='superadmin'] [data-slot='search-box'][data-appearance='filled'] [data-field-frame]:hover {
+  border-color: var(--sa-slate-8);
+}
+:root[data-shell='superadmin']
+  [data-slot='search-box'][data-appearance='filled']
+  [data-field-frame]:focus-within {
   border-color: var(--primary);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 25%, transparent);
 }
@@ -176,20 +254,46 @@
   letter-spacing: 0.05em;
   color: var(--sa-faint);
 }
-:root[data-shell='superadmin'] [data-slot='table-head'] [data-table-sort] { font-size: 0.75rem; font-weight: 500; letter-spacing: 0.05em; color: var(--sa-faint); }
+:root[data-shell='superadmin'] [data-slot='table-head'] [data-table-sort] {
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  color: var(--sa-faint);
+}
 /* O botão de ordenar não estica a linha: o cabeçalho fica com ~36 px, como o do Chatwoot. */
-:root[data-shell='superadmin'] [data-slot='table-head'] [data-table-sort] { height: auto; min-height: 0; padding-top: 0; padding-bottom: 0; }
+:root[data-shell='superadmin'] [data-slot='table-head'] [data-table-sort] {
+  height: auto;
+  min-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+}
 
 /* Campos brancos com a borda Slate 6. */
-:root[data-shell='superadmin'] :is([data-slot='input'], [data-slot='textarea'], [data-slot='native-select']) { background-color: var(--card); }
+:root[data-shell='superadmin'] :is([data-slot='input'], [data-slot='textarea'], [data-slot='native-select']) {
+  background-color: var(--card);
+}
 
 /*
  * Formulários em cartão no formato das configurações do Chatwoot: uma linha por campo, rótulo (e dica) à esquerda, o
  * campo à direita e uma divisória entre as linhas; os pares lado a lado viram uma linha cada. No celular, uma coluna.
  * Só no conteúdo da página (as gavetas e os modais, estreitos, seguem com o rótulo acima).
  */
-:root[data-shell='superadmin'] main [data-slot='card'] :is([data-slot='field-row'], .grid):has(> [data-slot='field']) { grid-template-columns: minmax(0, 1fr) !important; gap: 0 !important; }
-:root[data-shell='superadmin'] main [data-slot='card'] [data-slot='card-content'] *:has(> [data-slot='field'] ~ [data-slot='field']) { display: flex !important; flex-direction: column !important; gap: 0 !important; }
+:root[data-shell='superadmin']
+  main
+  [data-slot='card']
+  :is([data-slot='field-row'], .grid):has(> [data-slot='field']) {
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 0 !important;
+}
+:root[data-shell='superadmin']
+  main
+  [data-slot='card']
+  [data-slot='card-content']
+  *:has(> [data-slot='field'] ~ [data-slot='field']) {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0 !important;
+}
 :root[data-shell='superadmin'] main [data-slot='card'] [data-slot='field'] {
   display: grid;
   grid-auto-flow: row dense;
@@ -200,33 +304,97 @@
   padding: 14px 0;
   border-bottom: 1px solid var(--border);
 }
-:root[data-shell='superadmin'] main [data-slot='card'] [data-slot='field'] > :first-child { grid-column: 1; grid-row: 1; padding-top: 8px; }
-:root[data-shell='superadmin'] main [data-slot='card'] [data-slot='field'] > [data-slot='field-description'] { grid-column: 1; grid-row: 2; font-size: 12px; color: var(--sa-slate-11); }
-:root[data-shell='superadmin'] main [data-slot='card'] [data-slot='field'] > :not(:first-child):not([data-slot='field-description']) { grid-column: 2; max-width: 42rem; }
-:root[data-shell='superadmin'] main [data-slot='card'] form label[data-slot='label']:has(> [data-slot='switch']) { margin: 0; padding: 12px 0; border-bottom: 1px solid var(--border); }
+:root[data-shell='superadmin'] main [data-slot='card'] [data-slot='field'] > :first-child {
+  grid-column: 1;
+  grid-row: 1;
+  padding-top: 8px;
+}
+:root[data-shell='superadmin'] main [data-slot='card'] [data-slot='field'] > [data-slot='field-description'] {
+  grid-column: 1;
+  grid-row: 2;
+  font-size: 12px;
+  color: var(--sa-slate-11);
+}
+:root[data-shell='superadmin']
+  main
+  [data-slot='card']
+  [data-slot='field']
+  > :not(:first-child):not([data-slot='field-description']) {
+  grid-column: 2;
+  max-width: 42rem;
+}
+:root[data-shell='superadmin']
+  main
+  [data-slot='card']
+  form
+  label[data-slot='label']:has(> [data-slot='switch']) {
+  margin: 0;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
 @media (max-width: 767px) {
-  :root[data-shell='superadmin'] main [data-slot='card'] [data-slot='field'] { grid-template-columns: minmax(0, 1fr); }
-  :root[data-shell='superadmin'] main [data-slot='card'] [data-slot='field'] > * { grid-column: 1 !important; grid-row: auto !important; }
+  :root[data-shell='superadmin'] main [data-slot='card'] [data-slot='field'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :root[data-shell='superadmin'] main [data-slot='card'] [data-slot='field'] > * {
+    grid-column: 1 !important;
+    grid-row: auto !important;
+  }
 }
 
 /* Dados em cartões largos em duas colunas, como os Detalhes do Monitor do Chatwoot; nos estreitos, uma coluna. */
-:root[data-shell='superadmin'] main [data-slot='card-content']:has(> dl[data-slot='description-list'].divide-y) { container-type: inline-size; }
+:root[data-shell='superadmin']
+  main
+  [data-slot='card-content']:has(> dl[data-slot='description-list'].divide-y) {
+  container-type: inline-size;
+}
 @container (min-width: 760px) {
-  :root[data-shell='superadmin'] main dl[data-slot='description-list'].divide-y { display: grid; grid-template-columns: 1fr 1fr; }
-  :root[data-shell='superadmin'] main dl[data-slot='description-list'].divide-y > div { border-top: 0 !important; border-bottom: 1px solid var(--border) !important; }
-  :root[data-shell='superadmin'] main dl[data-slot='description-list'].divide-y > div:nth-child(odd) { border-right: 1px solid var(--border) !important; }
-  :root[data-shell='superadmin'] main dl[data-slot='description-list'].divide-y > div:nth-last-child(-n+2):nth-child(odd),
-  :root[data-shell='superadmin'] main dl[data-slot='description-list'].divide-y > div:last-child { border-bottom: 0 !important; }
+  :root[data-shell='superadmin'] main dl[data-slot='description-list'].divide-y {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  :root[data-shell='superadmin'] main dl[data-slot='description-list'].divide-y > div {
+    border-top: 0 !important;
+    border-bottom: 1px solid var(--border) !important;
+  }
+  :root[data-shell='superadmin'] main dl[data-slot='description-list'].divide-y > div:nth-child(odd) {
+    border-right: 1px solid var(--border) !important;
+  }
+  :root[data-shell='superadmin']
+    main
+    dl[data-slot='description-list'].divide-y
+    > div:nth-last-child(-n + 2):nth-child(odd),
+  :root[data-shell='superadmin'] main dl[data-slot='description-list'].divide-y > div:last-child {
+    border-bottom: 0 !important;
+  }
 }
 
 /* Dados de cadastro (chave e valor em colunas) com uma linha fina entre os itens, como os atributos do Chatwoot. */
-:root[data-shell='superadmin'] main dl[data-slot='description-list']:not(.divide-y) { row-gap: 0 !important; }
-:root[data-shell='superadmin'] main dl[data-slot='description-list']:not(.divide-y) > div > :is(dt, dd) { margin: 0 !important; padding: 8px 0; border-bottom: 1px solid var(--border); }
-:root[data-shell='superadmin'] main dl[data-slot='description-list']:not(.divide-y) > div:last-child > :is(dt, dd) { border-bottom: 0; }
+:root[data-shell='superadmin'] main dl[data-slot='description-list']:not(.divide-y) {
+  row-gap: 0 !important;
+}
+:root[data-shell='superadmin'] main dl[data-slot='description-list']:not(.divide-y) > div > :is(dt, dd) {
+  margin: 0 !important;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+:root[data-shell='superadmin']
+  main
+  dl[data-slot='description-list']:not(.divide-y)
+  > div:last-child
+  > :is(dt, dd) {
+  border-bottom: 0;
+}
 
 /* Cabeçalho de resumo das páginas de integração sem a faixa, como o cabeçalho de seção do Chatwoot (a faixa fica no
    cabeçalho dos registros, HeroHeader). */
-:root[data-shell='superadmin'] main [data-slot='page-header-summary'] { padding: 0 !important; border: 0 !important; background: transparent !important; overflow: visible !important; box-shadow: none !important; }
+:root[data-shell='superadmin'] main [data-slot='page-header-summary'] {
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  overflow: visible !important;
+  box-shadow: none !important;
+}
 
 /*
  * Componentes compartilhados com a cara do console. Na camada utilities e com seletores mais específicos que uma classe
@@ -240,19 +408,39 @@
     line-height: 1.5rem;
     letter-spacing: -0.017em;
   }
-  :root[data-shell='superadmin'] [data-slot='page-header'] { margin-bottom: 1.25rem; }
+  :root[data-shell='superadmin'] [data-slot='page-header'] {
+    margin-bottom: 1.25rem;
+  }
 
   /* Cartões: cabeçalho de 44 px com o título em caixa alta pequena e cinza e uma linha embaixo. */
   :root[data-shell='superadmin'] [data-slot='card'] {
     --tw-ring-color: var(--border);
   }
-  :root[data-shell='superadmin'] [data-slot='card']:not([data-kpi]):has(> [data-slot='card-header']) { padding-top: 0; gap: 0; }
+  :root[data-shell='superadmin'] [data-slot='card']:not([data-kpi]):has(> [data-slot='card-header']) {
+    padding-top: 0;
+    gap: 0;
+  }
   /* Sem o vão do cartão, o conteúdo e o rodapé ganham o próprio respiro abaixo da linha do cabeçalho. */
-  :root[data-shell='superadmin'] [data-slot='card']:not([data-kpi]):has(> [data-slot='card-header']) > [data-slot='card-content'] { padding-top: 1rem; }
-  :root[data-shell='superadmin'] [data-slot='card']:not([data-kpi]):has(> [data-slot='card-header']) > [data-slot='card-content'].px-0 { padding-top: 0.25rem; }
-  :root[data-shell='superadmin'] [data-slot='card']:not([data-kpi]):has(> [data-slot='card-header']) > [data-slot='card-footer'] { margin-top: 1rem; }
+  :root[data-shell='superadmin']
+    [data-slot='card']:not([data-kpi]):has(> [data-slot='card-header'])
+    > [data-slot='card-content'] {
+    padding-top: 1rem;
+  }
+  :root[data-shell='superadmin']
+    [data-slot='card']:not([data-kpi]):has(> [data-slot='card-header'])
+    > [data-slot='card-content'].px-0 {
+    padding-top: 0.25rem;
+  }
+  :root[data-shell='superadmin']
+    [data-slot='card']:not([data-kpi]):has(> [data-slot='card-header'])
+    > [data-slot='card-footer'] {
+    margin-top: 1rem;
+  }
   /* Diálogos: cantos de 16 px, como o rounded-2xl dos diálogos do Chatwoot. */
-  :root[data-shell='superadmin'] :is([data-slot='dialog-content']:not([data-page-scroll]), [data-slot='dialog-panel']) { border-radius: 16px; }
+  :root[data-shell='superadmin']
+    :is([data-slot='dialog-content']:not([data-page-scroll]), [data-slot='dialog-panel']) {
+    border-radius: 16px;
+  }
   :root[data-shell='superadmin'] [data-slot='card']:not([data-kpi]) > [data-slot='card-header'] {
     min-height: 2.75rem;
     align-content: center;
@@ -260,7 +448,10 @@
     padding-bottom: 0.5rem;
     border-bottom: 1px solid var(--border);
   }
-  :root[data-shell='superadmin'] [data-slot='card']:not([data-kpi]) > [data-slot='card-header'] [data-slot='card-title'] {
+  :root[data-shell='superadmin']
+    [data-slot='card']:not([data-kpi])
+    > [data-slot='card-header']
+    [data-slot='card-title'] {
     font-size: 0.75rem;
     line-height: 1rem;
     font-weight: 500;
@@ -268,7 +459,11 @@
     text-transform: uppercase;
     color: var(--sa-faint);
   }
-  :root[data-shell='superadmin'] [data-slot='card']:not([data-kpi]) > [data-slot='card-header'] [data-slot='card-title'] :is(svg, [data-symbol]) {
+  :root[data-shell='superadmin']
+    [data-slot='card']:not([data-kpi])
+    > [data-slot='card-header']
+    [data-slot='card-title']
+    :is(svg, [data-symbol]) {
     width: 1rem;
     height: 1rem;
   }
@@ -286,11 +481,21 @@
     --tw-ring-shadow: 0 0 #0000;
     box-shadow: none;
   }
-  :root[data-shell='superadmin'] [data-slot='kpi-row'] [data-slot='kpi'] { border-radius: 0; }
-  :root[data-shell='superadmin'] [data-slot='kpi-row'] [data-slot='kpi']:hover [data-slot='card'] { background: var(--sa-slate-2); }
-  :root[data-shell='superadmin'] [data-slot='kpi-row'] [data-slot='kpi-value'] { font-size: 1.75rem; line-height: 2.25rem; }
+  :root[data-shell='superadmin'] [data-slot='kpi-row'] [data-slot='kpi'] {
+    border-radius: 0;
+  }
+  :root[data-shell='superadmin'] [data-slot='kpi-row'] [data-slot='kpi']:hover [data-slot='card'] {
+    background: var(--sa-slate-2);
+  }
+  :root[data-shell='superadmin'] [data-slot='kpi-row'] [data-slot='kpi-value'] {
+    font-size: 1.75rem;
+    line-height: 2.25rem;
+  }
 
-  :root[data-shell='superadmin'] [data-slot='table-cell'] { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+  :root[data-shell='superadmin'] [data-slot='table-cell'] {
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+  }
   @media (min-width: 1024px) {
     :root[data-shell='superadmin'] [data-slot='data-table'] > [data-slot='table-container'] {
       overflow-x: auto;
@@ -299,19 +504,27 @@
       border-radius: var(--radius);
       background: var(--card);
     }
-    :root[data-shell='superadmin'] [data-slot='card'] [data-slot='data-table'] > [data-slot='table-container'] {
+    :root[data-shell='superadmin']
+      [data-slot='card']
+      [data-slot='data-table']
+      > [data-slot='table-container'] {
       border: 0;
       border-radius: 0;
     }
   }
 
   /* Botões secundários do Chatwoot: brancos com borda Slate 6 e o hover em Slate 3 (no lugar do cinza cheio). */
-  :root[data-shell='superadmin'] [data-slot='button']:is([data-variant='outline'], [data-variant='secondary'], [data-variant='filter']) {
+  :root[data-shell='superadmin']
+    [data-slot='button']:is([data-variant='outline'], [data-variant='secondary'], [data-variant='filter']) {
     background-color: var(--card);
     border-color: var(--sa-slate-6);
     color: var(--foreground);
   }
-  :root[data-shell='superadmin'] [data-slot='button']:is([data-variant='outline'], [data-variant='secondary'], [data-variant='filter']):is(:hover, [aria-expanded='true']):not(:disabled, [aria-disabled='true']) {
+  :root[data-shell='superadmin']
+    [data-slot='button']:is([data-variant='outline'], [data-variant='secondary'], [data-variant='filter']):is(
+      :hover,
+      [aria-expanded='true']
+    ):not(:disabled, [aria-disabled='true']) {
     background-color: var(--sa-slate-3);
   }
 
@@ -328,5 +541,4 @@
     background-color: color-mix(in srgb, currentColor 9%, transparent);
     outline-color: color-mix(in srgb, currentColor 28%, transparent);
   }
-
 }

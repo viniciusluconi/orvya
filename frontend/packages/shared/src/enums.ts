@@ -23,7 +23,12 @@ export const ACTIVITY_STATUS_LABEL: Record<ActivityStatus, string> = {
 };
 
 /** Prioridade da atividade: 0 = sem prioridade (padrão), 1 = baixa, 2 = média, 3 = alta. */
-export const PRIORITY_LABEL: Record<number, string> = { 0: 'Sem prioridade', 1: 'Baixa', 2: 'Média', 3: 'Alta' };
+export const PRIORITY_LABEL: Record<number, string> = {
+  0: 'Sem prioridade',
+  1: 'Baixa',
+  2: 'Média',
+  3: 'Alta',
+};
 /** Níveis na ordem das listas de escolha: da mais alta para "sem prioridade". */
 export const PRIORITY_LEVELS = [3, 2, 1, 0] as const;
 export type PriorityLevel = (typeof PRIORITY_LEVELS)[number];
@@ -36,7 +41,16 @@ export const MODALITY_LABEL: Record<(typeof MODALITIES)[number], string> = {
   NAO_SE_APLICA: 'Não se aplica',
 };
 
-export const RECURRENCE_RULES = ['DAILY', 'WEEKDAYS', 'WEEKLY', 'MONTHLY', 'YEARLY', 'BIWEEKLY', 'QUARTERLY', 'SEMIANNUAL'] as const;
+export const RECURRENCE_RULES = [
+  'DAILY',
+  'WEEKDAYS',
+  'WEEKLY',
+  'MONTHLY',
+  'YEARLY',
+  'BIWEEKLY',
+  'QUARTERLY',
+  'SEMIANNUAL',
+] as const;
 export type RecurrenceRule = (typeof RECURRENCE_RULES)[number];
 export const RECURRENCE_LABEL: Record<RecurrenceRule, string> = {
   DAILY: 'Todos os dias',
@@ -49,7 +63,12 @@ export const RECURRENCE_LABEL: Record<RecurrenceRule, string> = {
   SEMIANNUAL: 'A cada 6 meses',
 };
 
-export const ACCESS_PROFILES = ['COLLABORATOR', 'SUPERVISED_LAWYER', 'AUTONOMOUS_LAWYER', 'COORDINATOR'] as const;
+export const ACCESS_PROFILES = [
+  'COLLABORATOR',
+  'SUPERVISED_LAWYER',
+  'AUTONOMOUS_LAWYER',
+  'COORDINATOR',
+] as const;
 export type AccessProfile = (typeof ACCESS_PROFILES)[number];
 export const ACCESS_PROFILE_LABEL: Record<AccessProfile, string> = {
   COLLABORATOR: 'Colaborador',
@@ -105,6 +124,31 @@ export const ALERT_CATEGORY_LABEL: Record<AlertCategory, string> = {
 export const DEMAND_CHARGE_TYPE_LABEL: Record<number, string> = { 1: 'Original', 2: 'Corrigido' };
 
 export const UFS = [
-  'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN',
-  'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO',
+  'AC',
+  'AL',
+  'AP',
+  'AM',
+  'BA',
+  'CE',
+  'DF',
+  'ES',
+  'GO',
+  'MA',
+  'MT',
+  'MS',
+  'MG',
+  'PA',
+  'PB',
+  'PR',
+  'PE',
+  'PI',
+  'RJ',
+  'RN',
+  'RS',
+  'RO',
+  'RR',
+  'SC',
+  'SP',
+  'SE',
+  'TO',
 ] as const;

@@ -4,7 +4,8 @@ import { CaptainMark } from '@/modules/captain/icons';
 import { api, errorMessage } from '@/lib/api';
 import { useCaptainFeature } from './api';
 
-export type RewriteOperation = 'fix' | 'improve' | 'formal' | 'simple' | 'shorter' | 'friendly' | 'translate_en' | 'translate_es';
+export type RewriteOperation =
+  'fix' | 'improve' | 'formal' | 'simple' | 'shorter' | 'friendly' | 'translate_en' | 'translate_es';
 
 const OPERATIONS: { key: RewriteOperation; label: string }[] = [
   { key: 'simple', label: 'Linguagem simples (para o cliente)' },
@@ -19,7 +20,10 @@ const OPERATIONS: { key: RewriteOperation; label: string }[] = [
 
 /** Texto do editor rico, com um parágrafo por linha. */
 export function htmlToText(html: string): string {
-  const doc = new DOMParser().parseFromString(html.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li|h\d)>/gi, '\n'), 'text/html');
+  const doc = new DOMParser().parseFromString(
+    html.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li|h\d)>/gi, '\n'),
+    'text/html',
+  );
   return (doc.body.textContent ?? '').replace(/\n{3,}/g, '\n\n').trim();
 }
 
@@ -40,7 +44,17 @@ export function textToHtml(text: string): string {
  * cordial, melhorar, corrigir e traduzir. A resposta aparece para conferir; só substitui o texto ao confirmar.
  * `format="html"` lê e devolve o HTML do editor rico (a formatação vira parágrafos).
  */
-export function CaptainRewriteButton({ value, onApply, format = 'text', disabled }: { value: string; onApply: (next: string) => void; format?: 'text' | 'html'; disabled?: boolean }) {
+export function CaptainRewriteButton({
+  value,
+  onApply,
+  format = 'text',
+  disabled,
+}: {
+  value: string;
+  onApply: (next: string) => void;
+  format?: 'text' | 'html';
+  disabled?: boolean;
+}) {
   const feature = useCaptainFeature('editor');
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -48,7 +62,7 @@ export function CaptainRewriteButton({ value, onApply, format = 'text', disabled
   if (!feature.visible) return null;
   const plain = format === 'html' ? htmlToText(value) : value.trim();
   const run = async (op: RewriteOperation) => {
-    if (!plain) return toast.error('Escreva o texto antes de usar o Amicus.');
+    if (!plain) return toast.error('Escreva o texto antes de usar o Captain.');
     setBusy(true);
     try {
       const r = await api.post<{ text: string }>('/captain/tasks/rewrite', { operation: op, text: plain });
@@ -59,27 +73,45 @@ export function CaptainRewriteButton({ value, onApply, format = 'text', disabled
       setBusy(false);
     }
   };
-  const label = OPERATIONS.find((o) => o.key === preview?.op)?.label ?? 'Amicus';
+  const label = OPERATIONS.find((o) => o.key === preview?.op)?.label ?? 'Captain';
   return (
     <>
       <Dropdown
         align="end"
-        items={OPERATIONS.map((o) => ({ label: o.label, onClick: () => void run(o.key), disabled: !feature.usable }))}
+        items={OPERATIONS.map((o) => ({
+          label: o.label,
+          onClick: () => void run(o.key),
+          disabled: !feature.usable,
+        }))}
         trigger={(props) => (
-          <Button {...props} type="button" variant="ghost" size="sm" className="captain-link" loading={busy} disabled={disabled || busy} title={feature.usable ? 'Reescrever com o Amicus' : (feature.reason ?? undefined)}>
-            <CaptainMark size={14} /> <span className="captain-text">Amicus</span>
+          <Button
+            {...props}
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="captain-link"
+            loading={busy}
+            disabled={disabled || busy}
+            title={feature.usable ? 'Reescrever com o Captain' : (feature.reason ?? undefined)}
+          >
+            <CaptainMark size={14} /> <span className="captain-text">Captain</span>
           </Button>
         )}
       />
       <Modal
         open={!!preview}
         onClose={() => setPreview(null)}
-        title={<span className="flex items-center gap-2"><CaptainMark size={16} /> {label}</span>}
+        title={
+          <span className="flex items-center gap-2">
+            <CaptainMark size={16} /> {label}
+          </span>
+        }
         footer={
           <>
-            <Button variant="cancel" onClick={() => setPreview(null)}>Cancelar</Button>
+            <Button variant="cancel" onClick={() => setPreview(null)}>
+              Cancelar
+            </Button>
             <Button
-             
               onClick={() => {
                 if (preview) onApply(format === 'html' ? textToHtml(preview.text) : preview.text);
                 setPreview(null);
@@ -90,8 +122,15 @@ export function CaptainRewriteButton({ value, onApply, format = 'text', disabled
           </>
         }
       >
-        <Textarea aria-label="Texto sugerido pelo Amicus" rows={10} value={preview?.text ?? ''} onChange={(e) => setPreview((p) => (p ? { ...p, text: e.target.value } : p))} />
-        <p className="mt-2 text-xs text-muted-foreground">Gerado pelo Amicus. Confira e ajuste antes de usar.</p>
+        <Textarea
+          aria-label="Texto sugerido pelo Captain"
+          rows={10}
+          value={preview?.text ?? ''}
+          onChange={(e) => setPreview((p) => (p ? { ...p, text: e.target.value } : p))}
+        />
+        <p className="mt-2 text-xs text-muted-foreground">
+          Gerado pelo Captain. Confira e ajuste antes de usar.
+        </p>
       </Modal>
     </>
   );

@@ -23,16 +23,54 @@ export function ExportsTab({ t, onRequest }: { t: TenantDetail; onRequest: () =>
   const toast = useToast();
   const q = useQuery({
     queryKey: ['sa', 'tenant', t.id, 'exports'],
-    queryFn: ({ signal }: { signal: AbortSignal }) => api.get<ExportRow[]>(`/superadmin/tenants/${t.id}/exports`, undefined, { signal }),
-    refetchInterval: (qq) => ((qq.state.data ?? []).some((e) => e.status === 'QUEUED' || e.status === 'RUNNING') ? 3000 : false),
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<ExportRow[]>(`/superadmin/tenants/${t.id}/exports`, undefined, { signal }),
+    refetchInterval: (qq) =>
+      (qq.state.data ?? []).some((e) => e.status === 'QUEUED' || e.status === 'RUNNING') ? 3000 : false,
   });
   const cols: Column<ExportRow>[] = [
-    { key: 'created', header: 'Solicitado em', width: COLUMN_WIDTH.date, render: (e) => dateTime(e.createdAt) },
-    { key: 'by', header: 'Solicitado por', width: COLUMN_WIDTH.person, render: (e) => e.requestedBy?.name ?? '—' },
-    { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (e) => <span>{<StatusBadge status={e.status} kind="generic" />} {e.status === 'RUNNING' ? `${e.progressPct}%` : ''}{e.error ? <span className="muted"> {e.error}</span> : null}</span> },
-    { key: 'size', header: 'Tamanho', width: COLUMN_WIDTH.number, render: (e) => (e.sizeBytes ? bytes(Number(e.sizeBytes)) : '—') },
-    { key: 'files', header: 'Arquivos', width: COLUMN_WIDTH.number, render: (e) => (e.includeFiles ? 'Sim' : 'Não') },
-    { key: 'exp', header: 'Expira em', width: COLUMN_WIDTH.date, render: (e) => (e.expiresAt ? dateTime(e.expiresAt) : '—') },
+    {
+      key: 'created',
+      header: 'Solicitado em',
+      width: COLUMN_WIDTH.date,
+      render: (e) => dateTime(e.createdAt),
+    },
+    {
+      key: 'by',
+      header: 'Solicitado por',
+      width: COLUMN_WIDTH.person,
+      render: (e) => e.requestedBy?.name ?? '—',
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      width: COLUMN_WIDTH.status,
+      render: (e) => (
+        <span>
+          {<StatusBadge status={e.status} kind="generic" />}{' '}
+          {e.status === 'RUNNING' ? `${e.progressPct}%` : ''}
+          {e.error ? <span className="muted"> {e.error}</span> : null}
+        </span>
+      ),
+    },
+    {
+      key: 'size',
+      header: 'Tamanho',
+      width: COLUMN_WIDTH.number,
+      render: (e) => (e.sizeBytes ? bytes(Number(e.sizeBytes)) : '—'),
+    },
+    {
+      key: 'files',
+      header: 'Arquivos',
+      width: COLUMN_WIDTH.number,
+      render: (e) => (e.includeFiles ? 'Sim' : 'Não'),
+    },
+    {
+      key: 'exp',
+      header: 'Expira em',
+      width: COLUMN_WIDTH.date,
+      render: (e) => (e.expiresAt ? dateTime(e.expiresAt) : '—'),
+    },
   ];
   return (
     <>
@@ -55,7 +93,23 @@ export function ExportsTab({ t, onRequest }: { t: TenantDetail; onRequest: () =>
           rowKey={(e) => e.id}
           actions={(e) =>
             perms.canWrite && e.status === 'DONE' && (!e.expiresAt || new Date(e.expiresAt) > new Date()) ? (
-              <Button variant="link" size="sm" icon={<Icon name="download" />} onClick={() => toast.promise(api.download(`/superadmin/exports/${e.id}/download`, undefined, `orvya-export-${t.slug}.zip`), { loading: 'Preparando o download da exportação…', success: 'Exportação baixada.' }).catch(() => undefined)}>
+              <Button
+                variant="link"
+                size="sm"
+                icon={<Icon name="download" />}
+                onClick={() =>
+                  toast
+                    .promise(
+                      api.download(
+                        `/superadmin/exports/${e.id}/download`,
+                        undefined,
+                        `orvya-export-${t.slug}.zip`,
+                      ),
+                      { loading: 'Preparando o download da exportação…', success: 'Exportação baixada.' },
+                    )
+                    .catch(() => undefined)
+                }
+              >
                 Baixar
               </Button>
             ) : null

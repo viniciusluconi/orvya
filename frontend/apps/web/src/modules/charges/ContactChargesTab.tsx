@@ -17,7 +17,10 @@ type Row = ContactCharges['items'][number];
 export function ContactChargesTab({ contactId }: { contactId: string }) {
   const q = useQuery({
     queryKey: ['financial', 'charges', 'by-contact', contactId],
-    queryFn: ({ signal }) => api.get<ContactCharges>(`/financial/charges/contacts/${encodeURIComponent(contactId)}`, undefined, { signal }),
+    queryFn: ({ signal }) =>
+      api.get<ContactCharges>(`/financial/charges/contacts/${encodeURIComponent(contactId)}`, undefined, {
+        signal,
+      }),
   });
   const failed = q.data?.accounts.filter((a) => a.error) ?? [];
   const manyAccounts = (q.data?.accounts.length ?? 0) > 1;
@@ -25,11 +28,20 @@ export function ContactChargesTab({ contactId }: { contactId: string }) {
     <div className="flex flex-col gap-4">
       {/* Sem título: a aba do contato já se chama Cobranças (mesma barra das outras abas, com a ação à direita). */}
       <div className="flex justify-end">
-        <Button variant="outline" asChild><Link to="/app/charges">Abrir Cobranças</Link></Button>
+        <Button variant="outline" asChild>
+          <Link to="/app/charges">Abrir Cobranças</Link>
+        </Button>
       </div>
       {failed.length > 0 && (
-        <Banner tone="warning" title={failed.length === 1 ? `A conta ${failed[0].name} não respondeu` : 'Algumas contas não responderam'}>
-          {failed.length === 1 ? failed[0].error : `${failed.map((a) => a.name).join(', ')}: ${failed[0].error}`}
+        <Banner
+          tone="warning"
+          title={
+            failed.length === 1 ? `A conta ${failed[0].name} não respondeu` : 'Algumas contas não responderam'
+          }
+        >
+          {failed.length === 1
+            ? failed[0].error
+            : `${failed.map((a) => a.name).join(', ')}: ${failed[0].error}`}
         </Banner>
       )}
       <Table<Row>
@@ -40,18 +52,54 @@ export function ContactChargesTab({ contactId }: { contactId: string }) {
         error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
         columns={[
           {
-            key: 'description', header: 'Descrição', width: COLUMN_WIDTH.primary,
+            key: 'description',
+            header: 'Descrição',
+            width: COLUMN_WIDTH.primary,
             render: (r) => (
               <>
                 <span className="font-medium">{r.description || r.billingTypeLabel}</span>
-                <Sub>{[r.kind === 'CARNET' && r.carnet ? `Carnê · ${r.carnet.paid} de ${r.carnet.parcels} pagas` : r.billingTypeLabel, manyAccounts ? r.accountName : null].filter(Boolean).join(' · ')}</Sub>
+                <Sub>
+                  {[
+                    r.kind === 'CARNET' && r.carnet
+                      ? `Carnê · ${r.carnet.paid} de ${r.carnet.parcels} pagas`
+                      : r.billingTypeLabel,
+                    manyAccounts ? r.accountName : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </Sub>
               </>
             ),
           },
-          { key: 'status', header: 'Situação', width: COLUMN_WIDTH.status, render: (r) => (r.kind === 'CARNET' ? carnetStatusBadge(String(r.status ?? ''), r.statusLabel ?? '') : chargeStatusBadge(r)) },
-          { key: 'due', header: 'Vencimento', width: COLUMN_WIDTH.date, render: (r) => <span className="whitespace-nowrap">{date(r.dueDate)}</span> },
-          { key: 'created', header: 'Emissão', width: COLUMN_WIDTH.date, hideBelow: 'md', render: (r) => <span className="whitespace-nowrap">{date(r.dateCreated)}</span> },
-          { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <span className="whitespace-nowrap tabular-nums">{formatBRL(r.value)}</span> },
+          {
+            key: 'status',
+            header: 'Situação',
+            width: COLUMN_WIDTH.status,
+            render: (r) =>
+              r.kind === 'CARNET'
+                ? carnetStatusBadge(String(r.status ?? ''), r.statusLabel ?? '')
+                : chargeStatusBadge(r),
+          },
+          {
+            key: 'due',
+            header: 'Vencimento',
+            width: COLUMN_WIDTH.date,
+            render: (r) => <span className="whitespace-nowrap">{date(r.dueDate)}</span>,
+          },
+          {
+            key: 'created',
+            header: 'Emissão',
+            width: COLUMN_WIDTH.date,
+            hideBelow: 'md',
+            render: (r) => <span className="whitespace-nowrap">{date(r.dateCreated)}</span>,
+          },
+          {
+            key: 'value',
+            header: 'Valor',
+            width: COLUMN_WIDTH.money,
+            align: 'right',
+            render: (r) => <span className="whitespace-nowrap tabular-nums">{formatBRL(r.value)}</span>,
+          },
         ]}
         empty={<EmptyState compact illustration="charges" title="Nenhuma cobrança vinculada" />}
       />

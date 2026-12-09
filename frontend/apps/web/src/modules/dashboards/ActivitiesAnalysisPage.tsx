@@ -3,7 +3,17 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Navigate } from 'react-router-dom';
 import { api } from '@/lib/api';
-import { ByResponsibleChart, ByResponsibleTable, ChartCard, DashboardFilters, DashboardToolbar, TypeKpis, type ByResp, type DashboardFilterValue, type Totals } from './charts';
+import {
+  ByResponsibleChart,
+  ByResponsibleTable,
+  ChartCard,
+  DashboardFilters,
+  DashboardToolbar,
+  TypeKpis,
+  type ByResp,
+  type DashboardFilterValue,
+  type Totals,
+} from './charts';
 import { PERIOD_OPTIONS } from './DashboardsPage';
 
 interface Analysis {
@@ -23,13 +33,29 @@ export function ActivitiesAnalysisPanel() {
   const [filters, setFilters] = useState<DashboardFilterValue>({ period: 'week', people: [], client: null });
   const { period } = filters;
   const ids = filters.people.map((r) => r.id);
-  const q = useQuery({ queryKey: ['dashboards', 'activities', period, ids], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Analysis>('/dashboards/activities', { period, responsibleIds: ids.join(',') }, { signal }) });
+  const q = useQuery({
+    queryKey: ['dashboards', 'activities', period, ids],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<Analysis>('/dashboards/activities', { period, responsibleIds: ids.join(',') }, { signal }),
+  });
   const d = q.data;
-  if (q.isError) return <><ErrorCard error={q.error} onRetry={() => q.refetch()} /></>;
+  if (q.isError)
+    return (
+      <>
+        <ErrorCard error={q.error} onRetry={() => q.refetch()} />
+      </>
+    );
   return (
     <>
       <DashboardToolbar updated={d?.updatedAt}>
-        <DashboardFilters title="Filtros da análise de atividades" periods={PERIOD_OPTIONS} defaultPeriod="week" people value={filters} onChange={setFilters} />
+        <DashboardFilters
+          title="Filtros da análise de atividades"
+          periods={PERIOD_OPTIONS}
+          defaultPeriod="week"
+          people
+          value={filters}
+          onChange={setFilters}
+        />
       </DashboardToolbar>
       <div className="stack-sm">
         <ChartCard

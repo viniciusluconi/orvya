@@ -5,58 +5,23 @@ namespace App\Modules\Captain\Office;
 use App\Core\Shared\Schemas\Common;
 use App\Core\Validation\Schema;
 use App\Core\Validation\Z;
-use App\Modules\Captain\CliLogin;
 use App\Modules\Subscription\Schemas as SubscriptionSchemas;
 
-/** Validação do Amicus no app dos escritórios e da política no Super Admin. */
+/** Validação do Captain no app dos escritórios e da política no Super Admin. */
 final class Schemas
 {
     public static function account(): Schema
     {
         return Z::object([
-            'provider' => Z::enum(OfficePolicy::PROVIDERS, 'Conta de IA inválida.')->optional(),
-            'model' => Z::string()->max(80)->optional()->nullable(),
-            'effort' => Z::enum(OfficePolicy::EFFORTS, 'Inteligência inválida.')->optional()->nullable(),
             'features' => Z::object([
                 'editor' => Z::boolean()->optional(),
                 'publications' => Z::boolean()->optional(),
                 'matters' => Z::boolean()->optional(),
                 'copilot' => Z::boolean()->optional(),
+                'knowledge' => Z::boolean()->optional(),
             ])->optional(),
             'members' => Z::enum(['ALL', 'ADMINS'], 'Opção inválida.')->optional(),
             'monthlyActionLimit' => Z::coerceNumber()->int()->min(1, 'Use pelo menos 1 ação.')->max(1_000_000)->optional()->nullable(),
-        ]);
-    }
-
-    public static function claudeKey(): Schema
-    {
-        return Z::object([
-            'apiKey' => Z::string('Cole a chave.')->trim()->regex('/^sk-ant-[A-Za-z0-9_\-]{10,300}$/D', 'Token do Claude Code inválido: começa com sk-ant-oat.'),
-        ]);
-    }
-
-    public static function cliLogin(): Schema
-    {
-        return Z::object(['provider' => Z::enum(CliLogin::PROVIDERS, 'Conta inválida.')]);
-    }
-
-    public static function cliLoginCode(): Schema
-    {
-        return Z::object(['code' => Z::string('Cole o código.')->trim()->min(4, 'Cole o código.')->max(2000)]);
-    }
-
-    public static function chatgptCodex(): Schema
-    {
-        return Z::object([
-            'auth' => Z::string('Cole o conteúdo do auth.json do Codex.')->trim()->min(20, 'Cole o conteúdo do auth.json do Codex.')->max(20000, 'O conteúdo colado é grande demais para um auth.json do Codex.'),
-        ]);
-    }
-
-    public static function chatgptFinish(): Schema
-    {
-        return Z::object([
-            'code' => Z::string('Cole o código.')->trim()->min(4, 'Cole o código.')->max(4000),
-            'state' => Z::string()->trim()->min(10)->max(200),
         ]);
     }
 
@@ -126,19 +91,18 @@ final class Schemas
     {
         return Z::object([
             'enabled' => Z::boolean()->optional(),
-            'providers' => Z::object([
-                'CAPTAIN' => Z::boolean()->optional(),
-                'CHATGPT' => Z::boolean()->optional(),
-                'CLAUDE' => Z::boolean()->optional(),
-            ])->optional(),
-            'model' => Z::enum(OfficePolicy::CLAUDE_MODELS, 'Modelo inválido.')->optional(),
+            'model' => Z::enum(OfficePolicy::MODELS, 'Modelo inválido.')->optional(),
             'effort' => Z::enum(OfficePolicy::EFFORTS, 'Inteligência inválida.')->optional(),
             'extraActionCents' => Z::coerceNumber()->int()->min(0)->max(100_000)->optional(),
             'defaultIncludedActions' => Z::coerceNumber()->int()->min(0)->max(1_000_000)->optional(),
+            'defaultDocuments' => Z::coerceNumber()->int()->min(1)->max(100_000)->optional(),
+            'defaultAssistants' => Z::coerceNumber()->int()->min(1)->max(1_000)->optional(),
             'plans' => Z::array(Z::object([
                 'id' => Z::string()->min(1),
                 'enabled' => Z::boolean(),
                 'includedActions' => Z::coerceNumber()->int()->min(0)->max(1_000_000),
+                'documents' => Z::coerceNumber()->int()->min(1)->max(100_000)->optional(),
+                'assistants' => Z::coerceNumber()->int()->min(1)->max(1_000)->optional(),
             ]))->max(200)->optional(),
         ]);
     }

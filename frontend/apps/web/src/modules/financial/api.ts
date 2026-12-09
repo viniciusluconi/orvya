@@ -85,7 +85,19 @@ export interface EntriesPage {
   items: Entry[];
   nextCursor: string | null;
   total: number;
-  totals: { in: string; out: string; balance: string; inSettled: string; outSettled: string; settledBalance: string; inPending: string; outPending: string; settledCount: number; inPendingCount: number; outPendingCount: number };
+  totals: {
+    in: string;
+    out: string;
+    balance: string;
+    inSettled: string;
+    outSettled: string;
+    settledBalance: string;
+    inPending: string;
+    outPending: string;
+    settledCount: number;
+    inPendingCount: number;
+    outPendingCount: number;
+  };
 }
 export interface ToBillRow {
   clientId: string;
@@ -130,11 +142,32 @@ export interface Bill {
   boletoUrl: string | null;
   identificationField: string | null;
   pixPayload: string | null;
-  entry: { id: string; settled: boolean; settledAt: string | null; accountId: string; account?: { id: string; name: string; chargeEnabled: boolean } } | null;
+  entry: {
+    id: string;
+    settled: boolean;
+    settledAt: string | null;
+    accountId: string;
+    account?: { id: string; name: string; chargeEnabled: boolean };
+  } | null;
 }
 export interface BillDetail extends Bill {
-  honoraries: { id: string; description: string; dueDate: string | null; value: string; status: string; receivedValue: string | null; matter: { title: string } | null }[];
-  expenses: { id: string; description: string; date: string; value: string; status: string; matter: { title: string } | null }[];
+  honoraries: {
+    id: string;
+    description: string;
+    dueDate: string | null;
+    value: string;
+    status: string;
+    receivedValue: string | null;
+    matter: { title: string } | null;
+  }[];
+  expenses: {
+    id: string;
+    description: string;
+    date: string;
+    value: string;
+    status: string;
+    matter: { title: string } | null;
+  }[];
 }
 export interface ChargeResult {
   invoiceUrl: string | null;
@@ -146,9 +179,25 @@ export interface ChargeResult {
   dueDate?: string;
 }
 
-export const useAccounts = (enabled = true) => useQuery({ enabled, queryKey: ['financial', 'accounts'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Account[]>('/financial/accounts', undefined, { signal }) });
-export const useCategories = () => useQuery({ queryKey: ['financial', 'categories'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<{ count: number; items: Category[] }>('/financial/categories', undefined, { signal }) });
-export const useCostCenters = () => useQuery({ queryKey: ['financial', 'cost-centers'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<CostCenter[]>('/financial/cost-centers', undefined, { signal }) });
+export const useAccounts = (enabled = true) =>
+  useQuery({
+    enabled,
+    queryKey: ['financial', 'accounts'],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<Account[]>('/financial/accounts', undefined, { signal }),
+  });
+export const useCategories = () =>
+  useQuery({
+    queryKey: ['financial', 'categories'],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<{ count: number; items: Category[] }>('/financial/categories', undefined, { signal }),
+  });
+export const useCostCenters = () =>
+  useQuery({
+    queryKey: ['financial', 'cost-centers'],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<CostCenter[]>('/financial/cost-centers', undefined, { signal }),
+  });
 
 /** Opções de categoria para selects: só ativas que permitem lançamento, filhas indentadas sob o pai. */
 export function categoryOptions(items: Category[] | undefined, current?: string | null) {
@@ -164,4 +213,8 @@ export function categoryOptions(items: Category[] | undefined, current?: string 
   return out;
 }
 
-export const ENTRY_STATUS_LABEL = { settled: { IN: 'Recebida', OUT: 'Paga' }, pending: { IN: 'A receber', OUT: 'A pagar' }, overdue: { IN: 'Vencida', OUT: 'Vencida' } } as const;
+export const ENTRY_STATUS_LABEL = {
+  settled: { IN: 'Recebida', OUT: 'Paga' },
+  pending: { IN: 'A receber', OUT: 'A pagar' },
+  overdue: { IN: 'Vencida', OUT: 'Vencida' },
+} as const;

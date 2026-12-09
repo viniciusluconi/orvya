@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import type { CaptainProvider, CaptainStatus } from '../api';
+import type { CaptainStatus } from '../api';
 
-/** Itens do escritório que a pessoa cita com @ no chat do Amicus. */
+/** Itens do escritório que a pessoa cita com @ no chat do Captain. */
 export type MentionType = 'matter' | 'contact' | 'activity' | 'document' | 'publication';
 
 export interface ChatMention {
@@ -12,7 +12,7 @@ export interface ChatMention {
   sublabel?: string | null;
 }
 
-/** Habilidade do / : instruções prontas do Amicus para uma tarefa do dia a dia do escritório. */
+/** Habilidade do / : instruções prontas do Captain para uma tarefa do dia a dia do escritório. */
 export interface ChatSkill {
   id: string;
   label: string;
@@ -81,7 +81,6 @@ export interface ChatMessage {
   /** STREAMING só existe na tela, enquanto a resposta chega. */
   status: 'OK' | 'FAILED' | 'STOPPED' | 'STREAMING';
   error: string | null;
-  provider: CaptainProvider | null;
   createdAt: string | null;
 }
 
@@ -113,14 +112,19 @@ export function useChats(q: string) {
 export function useChat(id: string | undefined) {
   return useQuery({
     queryKey: CHAT_KEYS.detail(id ?? ''),
-    queryFn: ({ signal }) => api.get<{ chat: ChatSummary; messages: ChatMessage[] }>(`/captain/chats/${id}`, undefined, { signal }),
+    queryFn: ({ signal }) =>
+      api.get<{ chat: ChatSummary; messages: ChatMessage[] }>(`/captain/chats/${id}`, undefined, { signal }),
     enabled: !!id,
     retry: false,
   });
 }
 
 export function searchMentions(q: string, type: MentionType | null, signal?: AbortSignal) {
-  return api.get<ChatMention[]>('/captain/chat/mentions', { ...(q ? { q } : {}), ...(type ? { type } : {}) }, { signal });
+  return api.get<ChatMention[]>(
+    '/captain/chat/mentions',
+    { ...(q ? { q } : {}), ...(type ? { type } : {}) },
+    { signal },
+  );
 }
 
 export interface SendBody {
@@ -159,22 +163,43 @@ export function dispatchFrame(frame: string, h: StreamHandlers) {
   }
   const p = payload as never;
   switch (event) {
-    case 'start': h.onStart?.(p); break;
-    case 'text': h.onText?.(String((payload as { text?: unknown }).text ?? '')); break;
-    case 'tool': h.onTool?.(p); break;
-    case 'tool_done': h.onToolDone?.(p); break;
-    case 'proposal': h.onProposal?.((payload as { proposal: ChatProposal }).proposal); break;
-    case 'done': h.onDone?.(p); break;
-    case 'error': h.onError?.(p); break;
+    case 'start':
+      h.onStart?.(p);
+      break;
+    case 'text':
+      h.onText?.(String((payload as { text?: unknown }).text ?? ''));
+      break;
+    case 'tool':
+      h.onTool?.(p);
+      break;
+    case 'tool_done':
+      h.onToolDone?.(p);
+      break;
+    case 'proposal':
+      h.onProposal?.((payload as { proposal: ChatProposal }).proposal);
+      break;
+    case 'done':
+      h.onDone?.(p);
+      break;
+    case 'error':
+      h.onError?.(p);
+      break;
   }
 }
 
 /**
- * Envia a mensagem e lê a resposta em eventos (SSE no corpo do POST). Erros antes do stream (Amicus indisponível, teto
+ * Envia a mensagem e lê a resposta em eventos (SSE no corpo do POST). Erros antes do stream (Captain indisponível, teto
  * do mês, conversa de outra pessoa) chegam como ApiError; `signal` interrompe a resposta (o servidor guarda até ali).
  */
-export async function streamChat(body: SendBody, handlers: StreamHandlers, signal?: AbortSignal): Promise<void> {
-  const res = await api.response('POST', '/captain/chat/messages', body, { signal, headers: { Accept: 'text/event-stream' } });
+export async function streamChat(
+  body: SendBody,
+  handlers: StreamHandlers,
+  signal?: AbortSignal,
+): Promise<void> {
+  const res = await api.response('POST', '/captain/chat/messages', body, {
+    signal,
+    headers: { Accept: 'text/event-stream' },
+  });
   if (!res.body) {
     // Sem corpo legível (navegador antigo): o texto inteiro de uma vez.
     for (const frame of (await res.text()).split('\n\n')) dispatchFrame(frame, handlers);
@@ -207,19 +232,24 @@ export const MENTION_META: Record<MentionType, { label: string; plural: string }
 
 /** Textos de cada tipo de atividade proposta, com a concordância de cada um ("tarefa proposta", "prazo proposto"). */
 export const ACTIVITY_COPY: Record<ActivityKind, { proposed: string; plural: string }> = {
-  DEADLINE: { proposed: 'Prazo proposto pelo Amicus', plural: 'prazos' },
-  TASK: { proposed: 'Tarefa proposta pelo Amicus', plural: 'tarefas' },
-  HEARING: { proposed: 'Audiência proposta pelo Amicus', plural: 'audiências' },
-  EVENT: { proposed: 'Evento proposto pelo Amicus', plural: 'eventos' },
+  DEADLINE: { proposed: 'Prazo proposto pelo Captain', plural: 'prazos' },
+  TASK: { proposed: 'Tarefa proposta pelo Captain', plural: 'tarefas' },
+  HEARING: { proposed: 'Audiência proposta pelo Captain', plural: 'audiências' },
+  EVENT: { proposed: 'Evento proposto pelo Captain', plural: 'eventos' },
 };
 
 /** Página do item citado (a atividade abre por cima da página atual, como no resto do app). */
 export function mentionHref(m: { type: MentionType; id: string }): string {
   switch (m.type) {
-    case 'matter': return `/app/matters/${m.id}`;
-    case 'contact': return `/app/contacts/${m.id}`;
-    case 'document': return `/app/documents/${m.id}/edit`;
-    case 'publication': return `/app/publications/${m.id}`;
-    case 'activity': return `?activity=${m.id}`;
+    case 'matter':
+      return `/app/matters/${m.id}`;
+    case 'contact':
+      return `/app/contacts/${m.id}`;
+    case 'document':
+      return `/app/documents/${m.id}/edit`;
+    case 'publication':
+      return `/app/publications/${m.id}`;
+    case 'activity':
+      return `?activity=${m.id}`;
   }
 }

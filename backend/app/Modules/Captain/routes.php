@@ -1,23 +1,20 @@
 <?php
 
 use App\Modules\Captain\CaptainController as C;
+use App\Modules\Captain\Knowledge\KnowledgeController as K;
 use App\Modules\Captain\Office\OfficeAdminController as OA;
 use App\Modules\Captain\Office\OfficeController as O;
+use App\Modules\Captain\Tools\ToolsController as T;
 use Illuminate\Support\Facades\Route;
 
-// Super Admin › Amicus › Motor: as contas de IA da plataforma.
+// Super Admin › Captain › Configurações: a chave de API do Claude que todo o Captain usa.
 Route::prefix('superadmin/captain')->group(function () {
     Route::get('settings', [C::class, 'settingsView']);
     Route::put('settings', [C::class, 'saveSettings']);
-    Route::put('settings/chatgpt', [C::class, 'saveChatgpt']);
-    Route::delete('settings/chatgpt', [C::class, 'removeChatgpt']);
-    Route::post('settings/cli-login', [C::class, 'cliLoginStart']);
-    Route::get('settings/cli-login/{id}', [C::class, 'cliLoginStatus']);
-    Route::post('settings/cli-login/{id}/code', [C::class, 'cliLoginCode']);
-    Route::delete('settings/cli-login/{id}', [C::class, 'cliLoginCancel']);
+    Route::post('settings/test', [C::class, 'testSettings']);
 });
 
-// Super Admin › Amicus › App dos escritórios: política por plano, escritórios por conta de IA e cobrança das extras.
+// Super Admin › Captain › App dos escritórios: política por plano, consumo por escritório e cobrança das extras.
 Route::prefix('superadmin/captain/offices')->group(function () {
     Route::get('policy', [OA::class, 'policy']);
     Route::put('policy', [OA::class, 'savePolicy']);
@@ -25,27 +22,17 @@ Route::prefix('superadmin/captain/offices')->group(function () {
     Route::post('{tenantId}/invoice', [OA::class, 'invoice']);
 });
 
-// Amicus no app do escritório: situação, conta de IA (administradores), tarefas, Copilot e o chat.
+// Captain no app do escritório: situação, preferências (administradores), tarefas, Copilot e o chat.
 Route::prefix('captain')->group(function () {
     Route::get('status', [O::class, 'status']);
     Route::get('account', [O::class, 'view']);
     Route::put('account', [O::class, 'save']);
-    Route::put('account/claude-key', [O::class, 'saveClaudeKey']);
-    Route::delete('account/claude-key', [O::class, 'removeClaudeKey']);
-    Route::post('account/chatgpt/start', [O::class, 'chatgptStart']);
-    Route::post('account/chatgpt/finish', [O::class, 'chatgptFinish']);
-    Route::put('account/chatgpt/codex', [O::class, 'chatgptCodex']);
-    Route::post('account/cli-login', [O::class, 'cliLoginStart']);
-    Route::get('account/cli-login/{id}', [O::class, 'cliLoginStatus']);
-    Route::post('account/cli-login/{id}/code', [O::class, 'cliLoginCode']);
-    Route::delete('account/cli-login/{id}', [O::class, 'cliLoginCancel']);
-    Route::delete('account/chatgpt', [O::class, 'chatgptDisconnect']);
     Route::get('usage', [O::class, 'usage']);
     Route::post('tasks/rewrite', [O::class, 'rewrite']);
     Route::post('tasks/publications/{id}', [O::class, 'publication']);
     Route::post('tasks/matters/{id}', [O::class, 'matter']);
     Route::post('copilot', [O::class, 'ask']);
-    // Chat do Amicus (página "Perguntar ao Amicus"): conversas da pessoa, @ e a resposta em tempo real.
+    // Chat do Captain (página "Perguntar ao Captain"): conversas da pessoa, @ e a resposta em tempo real.
     Route::get('chat/config', [O::class, 'chatConfig']);
     Route::get('chat/mentions', [O::class, 'mentions']);
     Route::post('chat/messages', [O::class, 'sendChat']);
@@ -53,4 +40,58 @@ Route::prefix('captain')->group(function () {
     Route::get('chats/{id}', [O::class, 'chat']);
     Route::patch('chats/{id}', [O::class, 'updateChat']);
     Route::delete('chats/{id}', [O::class, 'removeChat']);
+});
+
+// Base de conhecimento do Captain (administradores do escritório): assistentes, cenários, documentos e as perguntas e
+// respostas que o Captain procura por semelhança.
+Route::prefix('captain/knowledge')->group(function () {
+    Route::get('assistants', [K::class, 'assistants']);
+    Route::post('assistants', [K::class, 'createAssistant']);
+    Route::patch('assistants/{id}', [K::class, 'updateAssistant']);
+    Route::post('assistants/{id}/default', [K::class, 'setDefaultAssistant']);
+    Route::delete('assistants/{id}', [K::class, 'removeAssistant']);
+
+    Route::get('assistants/{assistantId}/scenarios', [K::class, 'scenarios']);
+    Route::post('assistants/{assistantId}/scenarios', [K::class, 'createScenario']);
+    Route::patch('scenarios/{id}', [K::class, 'updateScenario']);
+    Route::delete('scenarios/{id}', [K::class, 'removeScenario']);
+
+    Route::get('assistants/{assistantId}/documents', [K::class, 'documents']);
+    Route::post('assistants/{assistantId}/documents', [K::class, 'createDocument']);
+    Route::patch('documents/{id}', [K::class, 'updateDocument']);
+    Route::post('documents/{id}/reindex', [K::class, 'reindexDocument']);
+    Route::delete('documents/{id}', [K::class, 'removeDocument']);
+
+    Route::get('assistants/{assistantId}/responses', [K::class, 'responses']);
+    Route::post('assistants/{assistantId}/responses', [K::class, 'createResponse']);
+    Route::patch('responses/{id}', [K::class, 'updateResponse']);
+    Route::post('responses/{id}/approve', [K::class, 'approveResponse']);
+    Route::post('responses/{id}/reject', [K::class, 'rejectResponse']);
+    Route::delete('responses/{id}', [K::class, 'removeResponse']);
+});
+
+// Ferramentas do Captain (administradores do escritório): ferramentas próprias, servidores MCP com as ferramentas
+// aprovadas, o Playground e as execuções que esperam confirmação.
+Route::prefix('captain/tools')->group(function () {
+    Route::get('assistants/{assistantId}/custom', [T::class, 'tools']);
+    Route::post('assistants/{assistantId}/custom', [T::class, 'createTool']);
+    Route::patch('custom/{id}', [T::class, 'updateTool']);
+    Route::post('custom/{id}/test', [T::class, 'testTool']);
+    Route::delete('custom/{id}', [T::class, 'removeTool']);
+
+    Route::get('assistants/{assistantId}/mcp', [T::class, 'servers']);
+    Route::post('assistants/{assistantId}/mcp', [T::class, 'createServer']);
+    Route::patch('mcp/{id}', [T::class, 'updateServer']);
+    Route::post('mcp/{id}/refresh', [T::class, 'refreshServer']);
+    Route::get('mcp/{id}/tools', [T::class, 'serverTools']);
+    Route::delete('mcp/{id}', [T::class, 'removeServer']);
+    Route::patch('mcp/tools/{id}', [T::class, 'approveServerTool']);
+});
+
+// Playground e execuções do Captain.
+Route::prefix('captain')->group(function () {
+    Route::post('playground', [T::class, 'play']);
+    Route::get('runs/{id}', [T::class, 'run']);
+    Route::post('runs/{id}/resume', [T::class, 'resumeRun']);
+    Route::post('runs/{id}/cancel', [T::class, 'cancelRun']);
 });

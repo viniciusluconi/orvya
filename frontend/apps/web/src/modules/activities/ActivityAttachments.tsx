@@ -12,7 +12,14 @@ import { tabAction, tabStack } from './tabStyles';
  * fica no botão de texto "Adicionar anexo", acima da lista, à esquerda, com ou sem anexos (desde 29/11/2026, sem
  * a caixa de arrastar e sem texto de vazio).
  */
-export function ActivityAttachments({ activityId, attachments, canEdit, onUpdated, disabled = false, onPendingChange }: {
+export function ActivityAttachments({
+  activityId,
+  attachments,
+  canEdit,
+  onUpdated,
+  disabled = false,
+  onPendingChange,
+}: {
   activityId: string;
   attachments: ActivityAttachment[];
   canEdit: boolean;
@@ -23,12 +30,19 @@ export function ActivityAttachments({ activityId, attachments, canEdit, onUpdate
   const busy = useRef(false);
   const toast = useToast();
   const queryClient = useQueryClient();
-  const finish = () => { busy.current = false; onPendingChange?.(false); };
+  const finish = () => {
+    busy.current = false;
+    onPendingChange?.(false);
+  };
   const upload = useMutation({
-    mutationFn: (form: FormData) => api.upload<ActivityAttachment[]>(`/activities/${activityId}/attachments`, form),
-    onMutate: (form) => toast.loading(form.getAll('files').length > 1 ? 'Enviando arquivos…' : 'Enviando arquivo…'),
+    mutationFn: (form: FormData) =>
+      api.upload<ActivityAttachment[]>(`/activities/${activityId}/attachments`, form),
+    onMutate: (form) =>
+      toast.loading(form.getAll('files').length > 1 ? 'Enviando arquivos…' : 'Enviando arquivo…'),
     onSuccess: (files, _v, id) => {
-      queryClient.setQueryData<ActivityDetail>(['activity', activityId], (current) => current ? { ...current, attachments: files } : current);
+      queryClient.setQueryData<ActivityDetail>(['activity', activityId], (current) =>
+        current ? { ...current, attachments: files } : current,
+      );
       onUpdated();
       toast.success('Arquivo(s) anexado(s).', { id });
     },
@@ -37,10 +51,13 @@ export function ActivityAttachments({ activityId, attachments, canEdit, onUpdate
   });
   const confirm = useConfirm();
   const remove = useMutation({
-    mutationFn: (file: ActivityAttachment) => api.del<ActivityAttachment[]>(`/activities/${activityId}/attachments/${file.id}`),
+    mutationFn: (file: ActivityAttachment) =>
+      api.del<ActivityAttachment[]>(`/activities/${activityId}/attachments/${file.id}`),
     onMutate: () => toast.loading('Excluindo anexo…'),
     onSuccess: (files, _v, id) => {
-      queryClient.setQueryData<ActivityDetail>(['activity', activityId], (current) => current ? { ...current, attachments: files } : current);
+      queryClient.setQueryData<ActivityDetail>(['activity', activityId], (current) =>
+        current ? { ...current, attachments: files } : current,
+      );
       onUpdated();
       toast.success('Anexo excluído.', { id });
     },
@@ -48,10 +65,23 @@ export function ActivityAttachments({ activityId, attachments, canEdit, onUpdate
     onSettled: finish,
   });
   const download = (file: ActivityAttachment) =>
-    toast.promise(api.download(`/activities/${activityId}/attachments/${file.id}`, undefined, file.fileName), { loading: 'Baixando arquivo…', success: 'Arquivo baixado.' }).catch(() => undefined);
+    toast
+      .promise(api.download(`/activities/${activityId}/attachments/${file.id}`, undefined, file.fileName), {
+        loading: 'Baixando arquivo…',
+        success: 'Arquivo baixado.',
+      })
+      .catch(() => undefined);
   const askRemove = async (file: ActivityAttachment) => {
     if (disabled || busy.current) return;
-    if (!await confirm({ title: 'Excluir anexo?', message: `O arquivo "${file.fileName}" será excluído da atividade.`, confirmLabel: 'Excluir mesmo assim', danger: true })) return;
+    if (
+      !(await confirm({
+        title: 'Excluir anexo?',
+        message: `O arquivo "${file.fileName}" será excluído da atividade.`,
+        confirmLabel: 'Excluir mesmo assim',
+        danger: true,
+      }))
+    )
+      return;
     if (disabled || busy.current) return;
     busy.current = true;
     onPendingChange?.(true);
@@ -68,18 +98,35 @@ export function ActivityAttachments({ activityId, attachments, canEdit, onUpdate
   const locked = disabled || remove.isPending;
   // A escolha de arquivos é o `FileDrop` em texto (o mesmo das demais telas): mesmos limites (quantidade, tamanho de cada
   // arquivo e do envio), as mesmas mensagens de recusa e o soltar arquivos sobre o texto.
-  const addButton = canEdit && (upload.isPending ? <Spinner label="Enviando anexos" /> : (
-    // Só texto, no azul primário, sem fundo: o hover escurece o texto (desde 29/11/2026).
-    <FileDrop variant="link" files={[]} hideList onChange={choose} {...UPLOAD_LIMITS} buttonLabel="Adicionar anexo" disabled={locked} className={tabAction} />
-  ));
+  const addButton =
+    canEdit &&
+    (upload.isPending ? (
+      <Spinner label="Enviando anexos" />
+    ) : (
+      // Só texto, no azul primário, sem fundo: o hover escurece o texto (desde 29/11/2026).
+      <FileDrop
+        variant="link"
+        files={[]}
+        hideList
+        onChange={choose}
+        {...UPLOAD_LIMITS}
+        buttonLabel="Adicionar anexo"
+        disabled={locked}
+        className={tabAction}
+      />
+    ));
   return (
     <section aria-label="Anexos da atividade" className={tabStack}>
       {/* "Adicionar anexo" fica entre as abas e a lista, à esquerda, em 14 px (desde 29/11/2026). */}
       {addButton}
       {/* Sem seleção em lote nos documentos da atividade (desde 29/11/2026): cada arquivo é baixado ou excluído na linha. */}
-      <AttachmentList plain
-        files={attachments.map((file) => ({ ...file, name: file.fileName }))} disabled={disabled || upload.isPending || remove.isPending}
-        onDownload={(file) => void download(file)} onRemove={canEdit ? (file) => void askRemove(file) : undefined} />
+      <AttachmentList
+        plain
+        files={attachments.map((file) => ({ ...file, name: file.fileName }))}
+        disabled={disabled || upload.isPending || remove.isPending}
+        onDownload={(file) => void download(file)}
+        onRemove={canEdit ? (file) => void askRemove(file) : undefined}
+      />
     </section>
   );
 }

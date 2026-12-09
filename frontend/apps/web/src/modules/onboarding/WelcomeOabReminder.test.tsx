@@ -7,9 +7,18 @@ import type { DeckSpot } from '@/layouts/noticeDeck';
 import { WelcomeOabReminder } from './WelcomeOabReminder';
 import { closeWelcomeOab, useWelcomeOabModalOpen } from './welcomeOabState';
 
-const auth = vi.hoisted(() => ({ pending: true, readOnly: false, impersonation: null as object | null, refresh: vi.fn() }));
+const auth = vi.hoisted(() => ({
+  pending: true,
+  readOnly: false,
+  impersonation: null as object | null,
+  refresh: vi.fn(),
+}));
 vi.mock('@/lib/auth', () => ({
-  useMe: () => ({ user: { id: 'user', welcomeOabPending: auth.pending }, tenant: { id: 'office', readOnly: auth.readOnly }, impersonation: auth.impersonation }),
+  useMe: () => ({
+    user: { id: 'user', welcomeOabPending: auth.pending },
+    tenant: { id: 'office', readOnly: auth.readOnly },
+    impersonation: auth.impersonation,
+  }),
   usePerms: () => ({ can: () => true, feature: () => true }),
   useRefreshMe: () => auth.refresh,
 }));
@@ -20,18 +29,35 @@ function ModalState() {
 
 const clients: QueryClient[] = [];
 function show(spot?: DeckSpot, onFront?: (keyboard: boolean) => void) {
-  const client = new QueryClient(); clients.push(client);
+  const client = new QueryClient();
+  clients.push(client);
   return render(
-    <QueryClientProvider client={client}><FeedbackProvider><TooltipProvider><SidebarProvider>
-      <WelcomeOabReminder spot={spot} onFront={onFront} /><ModalState />
-    </SidebarProvider></TooltipProvider></FeedbackProvider></QueryClientProvider>,
+    <QueryClientProvider client={client}>
+      <FeedbackProvider>
+        <TooltipProvider>
+          <SidebarProvider>
+            <WelcomeOabReminder spot={spot} onFront={onFront} />
+            <ModalState />
+          </SidebarProvider>
+        </TooltipProvider>
+      </FeedbackProvider>
+    </QueryClientProvider>,
   );
 }
 const reminder = () => document.querySelector<HTMLElement>('[data-slot="welcome-oab-reminder"]');
 const inner = () => reminder()!.firstElementChild as HTMLElement;
 
-beforeEach(() => { Object.assign(auth, { pending: true, readOnly: false, impersonation: null }); auth.refresh.mockReset(); localStorage.clear(); closeWelcomeOab(); });
-afterEach(() => { cleanup(); clients.splice(0).forEach((client) => client.clear()); vi.restoreAllMocks(); });
+beforeEach(() => {
+  Object.assign(auth, { pending: true, readOnly: false, impersonation: null });
+  auth.refresh.mockReset();
+  localStorage.clear();
+  closeWelcomeOab();
+});
+afterEach(() => {
+  cleanup();
+  clients.splice(0).forEach((client) => client.clear());
+  vi.restoreAllMocks();
+});
 
 it('lembra de cadastrar a OAB no card do Chatwoot e abre o modal só no clique', () => {
   show();
@@ -39,7 +65,9 @@ it('lembra de cadastrar a OAB no card do Chatwoot e abre o modal só no clique',
   expect(inner().className).toContain('rounded-lg');
   // Título, texto em cinza e o rodapé com a ação à esquerda e o "Dispensar" à direita.
   expect(within(reminder()!).getByText('Cadastre sua OAB')).toBeTruthy();
-  expect(within(reminder()!).getByText('Trazemos os processos em que você atua.').className).toContain('text-muted-foreground');
+  expect(within(reminder()!).getByText('Trazemos os processos em que você atua.').className).toContain(
+    'text-muted-foreground',
+  );
   expect(within(reminder()!).getByRole('button', { name: 'Dispensar' })).toBeTruthy();
   // O "Não tenho OAB" fica no modal.
   expect(within(reminder()!).queryByRole('button', { name: 'Não tenho OAB' })).toBeNull();
@@ -61,7 +89,8 @@ it('na pilha, atrás fica menor, mais alto e mais claro, e o clique na borda o t
   const onFront = vi.fn();
   show({ depth: 1, behind: 1 }, onFront);
   expect(reminder()?.dataset.deck).toBe('back');
-  for (const name of ['z-40', 'scale-[0.95]', '-translate-y-3', 'opacity-90']) expect(reminder()?.className).toContain(name);
+  for (const name of ['z-40', 'scale-[0.95]', '-translate-y-3', 'opacity-90'])
+    expect(reminder()?.className).toContain(name);
   expect(inner().hasAttribute('inert')).toBe(true);
   const peek = within(reminder()!).getByRole('button', { name: 'Mostrar: Cadastre sua OAB' });
   fireEvent.click(peek, { detail: 1 });

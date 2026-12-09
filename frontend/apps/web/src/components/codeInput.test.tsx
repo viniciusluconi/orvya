@@ -17,7 +17,15 @@ it('aceita seis dígitos sem perder zeros e permite o preenchimento automático 
 });
 
 it('associa a falha ao campo nomeado e respeita o bloqueio durante o envio', () => {
-  render(<CodeInput label="Código de acesso" error="Código expirado." disabled value="012345" onChange={vi.fn()} />);
+  render(
+    <CodeInput
+      label="Código de acesso"
+      error="Código expirado."
+      disabled
+      value="012345"
+      onChange={vi.fn()}
+    />,
+  );
   const input = screen.getByRole('textbox', { name: 'Código de acesso' }) as HTMLInputElement;
   expect(input.disabled).toBe(true);
   expect(input.getAttribute('aria-invalid')).toBe('true');

@@ -16,11 +16,39 @@ function Enabled({ children }: { children: ReactNode }) {
 
 // ODSign (assinatura eletrônica) — relativo a /app.
 export const routes: RouteObject[] = [
-  { path: 'odsign', element: <Enabled><EnvelopesPage /></Enabled> },
+  {
+    path: 'odsign',
+    element: (
+      <Enabled>
+        <EnvelopesPage />
+      </Enabled>
+    ),
+  },
   { path: 'odsign/envelopes', element: <Navigate to="/app/odsign" replace /> },
-  { path: 'odsign/new', element: <Enabled><EnvelopeComposePage /></Enabled> },
-  { path: 'odsign/envelopes/:id', element: <Enabled><EnvelopeDetailPage /></Enabled> },
-  { path: 'odsign/settings', element: <Enabled><OdsignSettingsPage /></Enabled> },
+  {
+    path: 'odsign/new',
+    element: (
+      <Enabled>
+        <EnvelopeComposePage />
+      </Enabled>
+    ),
+  },
+  {
+    path: 'odsign/envelopes/:id',
+    element: (
+      <Enabled>
+        <EnvelopeDetailPage />
+      </Enabled>
+    ),
+  },
+  {
+    path: 'odsign/settings',
+    element: (
+      <Enabled>
+        <OdsignSettingsPage />
+      </Enabled>
+    ),
+  },
 ];
 
 /**

@@ -2,7 +2,24 @@ import { SearchBox, ModalActions } from '@orvya/ui';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Banner, Button, Card, EmptyState, Field, Icon, Modal, PageHeader, Section, Segmented, Select, Skeleton, Table, Textarea, useToast, COLUMN_WIDTH } from '@orvya/ui';
+import {
+  Banner,
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  Icon,
+  Modal,
+  PageHeader,
+  Section,
+  Segmented,
+  Select,
+  Skeleton,
+  Table,
+  Textarea,
+  useToast,
+  COLUMN_WIDTH,
+} from '@orvya/ui';
 import {
   ADDON_LABEL,
   BILLING_TYPE_LABEL,
@@ -22,14 +39,7 @@ import { useMe, usePerms, useRefreshMe } from '@/lib/auth';
 import { date, money } from '@/lib/format';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
-import {
-  PlanCards,
-  planCardsGrid,
-  planPrice,
-  priceView,
-  type Cycle,
-  type PlanCardData,
-} from './PlanCards';
+import { PlanCards, planCardsGrid, planPrice, priceView, type Cycle, type PlanCardData } from './PlanCards';
 import { usePlans, useSubscription, type PlanInvoice, type SubscriptionView } from './shared';
 import { PlanChangeSummary } from './components/PlanChangeSummary';
 import { PaymentMethods } from './components/PaymentMethods';
@@ -129,18 +139,22 @@ export default function PlanPage() {
   const cycleParam = params.get('cycle');
   // Sem escolha explícita, a vitrine abre no ciclo da assinatura atual (valores coerentes com "Sua assinatura").
   const cycle: Cycle =
-    cycleParam === 'YEARLY' || cycleParam === 'MONTHLY' ? cycleParam : current?.cycle === 'YEARLY' ? 'YEARLY' : 'MONTHLY';
+    cycleParam === 'YEARLY' || cycleParam === 'MONTHLY'
+      ? cycleParam
+      : current?.cycle === 'YEARLY'
+        ? 'YEARLY'
+        : 'MONTHLY';
   const subscribed = !!current && ['ACTIVE', 'PAST_DUE', 'SUSPENDED'].includes(current.status);
   const pending = current?.status === 'PENDING_PAYMENT';
   const list = plans.data ?? [];
   const cycleLabel = (value: Cycle, label: string) => {
-    const offers = list.map(p => priceView(p, value)).filter(p => p.available && p.originalTotal > 0);
-    return offers.length && offers.every(p => p.promotion && p.percent === offers[0].percent)
-      ? `${label} · Economize ${offers[0].percent.toLocaleString('pt-BR')}%` : label;
+    const offers = list.map((p) => priceView(p, value)).filter((p) => p.available && p.originalTotal > 0);
+    return offers.length && offers.every((p) => p.promotion && p.percent === offers[0].percent)
+      ? `${label} · Economize ${offers[0].percent.toLocaleString('pt-BR')}%`
+      : label;
   };
   const currentPlan = list.find((p) => p.code === current?.plan.code);
-  const addonSource =
-    currentPlan ?? list.find((p) => p.addons.length) ?? list[0];
+  const addonSource = currentPlan ?? list.find((p) => p.addons.length) ?? list[0];
   const currentCode = subscribed || pending ? current?.plan.code : undefined;
   const busy = changePlan.isPending || reactivate.isPending || cancelScheduled.isPending;
   const action = (plan: PlanCardData) => {
@@ -166,7 +180,9 @@ export default function PlanPage() {
     if (currentCode === plan.code && current?.cycle === cycle)
       return pending ? (
         <Button block asChild>
-          <Link to={`/app/plan/checkout?plan=${encodeURIComponent(plan.code)}&cycle=${cycle}`}>Concluir pagamento</Link>
+          <Link to={`/app/plan/checkout?plan=${encodeURIComponent(plan.code)}&cycle=${cycle}`}>
+            Concluir pagamento
+          </Link>
         </Button>
       ) : (
         <Button block variant="outline" disabled>
@@ -179,7 +195,10 @@ export default function PlanPage() {
           Trocar para este plano
         </Button>
       );
-    if (subscribed && (current?.isComplimentary || current?.asaasSubscriptionId || priceView(plan, cycle).total === 0)) {
+    if (
+      subscribed &&
+      (current?.isComplimentary || current?.asaasSubscriptionId || priceView(plan, cycle).total === 0)
+    ) {
       const next = priceView(plan, cycle);
       const limits = me.plan?.limits;
       // Upgrade só quando o plano custa mais e não reduz nenhum limite; caso contrário é apenas uma mudança.
@@ -351,7 +370,8 @@ export default function PlanPage() {
               </div>
               {showUsage && (
                 <p className="mt-4 text-sm text-muted-foreground tabular-nums">
-                  {monitored.toLocaleString('pt-BR')} de {monitoredLimit.toLocaleString('pt-BR')} processos monitorados
+                  {monitored.toLocaleString('pt-BR')} de {monitoredLimit.toLocaleString('pt-BR')} processos
+                  monitorados
                   {suspended > 0 ? ` · ${suspended.toLocaleString('pt-BR')} suspensos` : ''} ·{' '}
                   {Math.max(0, monitoredLimit - monitored).toLocaleString('pt-BR')} vagas disponíveis
                 </p>
@@ -547,13 +567,16 @@ export default function PlanPage() {
                         ? 'Nenhuma fatura corresponde aos filtros.'
                         : 'Você ainda não tem faturas.'
                     }
-                    description={invoices.data?.length ? 'Ajuste a busca ou escolha outro status.' : undefined}
+                    description={
+                      invoices.data?.length ? 'Ajuste a busca ou escolha outro status.' : undefined
+                    }
                   />
                 }
                 columns={[
                   {
                     key: 'due',
-                    header: 'Vencimento', width: COLUMN_WIDTH.date,
+                    header: 'Vencimento',
+                    width: COLUMN_WIDTH.date,
                     render: (r) => (
                       <span className={r.status === 'OVERDUE' ? 'font-normal text-destructive' : ''}>
                         {date(r.dueDate)}
@@ -579,28 +602,28 @@ export default function PlanPage() {
                   },
                   {
                     key: 'value',
-                    header: 'Valor', width: COLUMN_WIDTH.money,
+                    header: 'Valor',
+                    width: COLUMN_WIDTH.money,
                     align: 'right',
                     // Valor da fatura em 400, como a coluna Valor das outras tabelas (o 600 fica com os totais).
-                    render: (r) => (
-                      <span className="tabular-nums whitespace-nowrap">
-                        {money(r.value)}
-                      </span>
-                    ),
+                    render: (r) => <span className="tabular-nums whitespace-nowrap">{money(r.value)}</span>,
                   },
                   {
                     key: 'status',
-                    header: 'Status', width: COLUMN_WIDTH.status,
+                    header: 'Status',
+                    width: COLUMN_WIDTH.status,
                     render: (r) => <StatusBadge kind="invoice" status={r.status} />,
                   },
                   {
                     key: 'type',
-                    header: 'Forma', width: COLUMN_WIDTH.short,
+                    header: 'Forma',
+                    width: COLUMN_WIDTH.short,
                     render: (r) => invoiceBillingTypeLabel(r.billingType, current?.billingType),
                   },
                   {
                     key: 'paid',
-                    header: 'Pago em', width: COLUMN_WIDTH.date,
+                    header: 'Pago em',
+                    width: COLUMN_WIDTH.date,
                     render: (r) => <span className="whitespace-nowrap">{date(r.paidAt) || '—'}</span>,
                   },
                 ]}
@@ -739,9 +762,19 @@ function PaymentMethodModal({
       open
       title="Alterar forma de pagamento"
       onClose={() => editor.close(onClose)}
-      footer={<ModalActions onCancel={() => editor.close(onClose)} cancelLabel="Voltar" cancelDisabled={mutation.isPending} confirmLabel="Salvar forma de pagamento" onConfirm={() => {
-              void singleFlight(() => mutation.mutateAsync().catch(() => undefined));
-            }} loading={mutation.isPending} disabled={value === current.billingType} />}
+      footer={
+        <ModalActions
+          onCancel={() => editor.close(onClose)}
+          cancelLabel="Voltar"
+          cancelDisabled={mutation.isPending}
+          confirmLabel="Salvar forma de pagamento"
+          onConfirm={() => {
+            void singleFlight(() => mutation.mutateAsync().catch(() => undefined));
+          }}
+          loading={mutation.isPending}
+          disabled={value === current.billingType}
+        />
+      }
     >
       <div className="space-y-5">
         <PaymentMethods value={value} onChange={setValue} disabled={mutation.isPending} />
@@ -795,9 +828,20 @@ function CancelModal({
       onClose={requestClose}
       title="Cancelar assinatura?"
       accent="var(--destructive)"
-      footer={<ModalActions onCancel={requestClose} cancelLabel="Voltar" cancelDisabled={m.isPending} confirmLabel="Cancelar assinatura" onConfirm={() => {
-              void singleFlight(() => m.mutateAsync().catch(() => undefined));
-            }} loading={m.isPending} disabled={!reason.trim()} danger />}
+      footer={
+        <ModalActions
+          onCancel={requestClose}
+          cancelLabel="Voltar"
+          cancelDisabled={m.isPending}
+          confirmLabel="Cancelar assinatura"
+          onConfirm={() => {
+            void singleFlight(() => m.mutateAsync().catch(() => undefined));
+          }}
+          loading={m.isPending}
+          disabled={!reason.trim()}
+          danger
+        />
+      }
     >
       <div className="stack-sm">
         <p style={{ margin: 0 }}>
@@ -854,7 +898,15 @@ function ChangeReview({
       open
       title={`Mudar para o plano ${plan.name}`}
       onClose={() => editor.close(onClose)}
-      footer={<ModalActions onCancel={() => editor.close(onClose)} confirmLabel="Confirmar mudança" onConfirm={() => preview.data && onConfirm(preview.data.quoteToken)} loading={pending} disabled={!preview.data || preview.isFetching || preview.isError} />}
+      footer={
+        <ModalActions
+          onCancel={() => editor.close(onClose)}
+          confirmLabel="Confirmar mudança"
+          onConfirm={() => preview.data && onConfirm(preview.data.quoteToken)}
+          loading={pending}
+          disabled={!preview.data || preview.isFetching || preview.isError}
+        />
+      }
     >
       {preview.isError ? (
         <ErrorCard error={preview.error} onRetry={preview.refetch} />

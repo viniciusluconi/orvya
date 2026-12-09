@@ -4,7 +4,8 @@ import { useMe } from '@/lib/auth';
 
 /** Integração com o ODSign (assinatura eletrônica): tipos do espelho de envelopes e da conexão (backend `Modules/Odsign`). */
 
-export type EnvelopeStatus = 'created' | 'sent' | 'delivered' | 'correct' | 'completed' | 'declined' | 'voided' | 'expired';
+export type EnvelopeStatus =
+  'created' | 'sent' | 'delivered' | 'correct' | 'completed' | 'declined' | 'voided' | 'expired';
 export type RecipientType = 'signer' | 'in_person_signer' | 'viewer' | 'cc';
 export type Channel = 'email' | 'whatsapp' | 'sms';
 export type AuthMethod = 'link' | 'signature' | 'email' | 'sms' | 'whatsapp' | 'document' | 'selfie';
@@ -13,22 +14,59 @@ export type DocumentKind = 'signed' | 'original' | 'package' | 'final' | 'certif
  * Recorte da lista (`folder` da API), como as pastas do app do ODSign; na tela, é a situação do filtro (`SITUATIONS`).
  * `deleted` (Excluídos) guarda os envelopes que saíram do Orvya; `action` (à espera do remetente) segue só na API.
  */
-export type Folder = 'all' | 'action' | 'drafts' | 'progress' | 'completed' | 'expiring' | 'closed' | 'deleted';
-export type FieldType = 'signature' | 'initials' | 'date_signed' | 'name' | 'email' | 'company' | 'title' | 'text' | 'number' | 'checkbox' | 'note';
+export type Folder =
+  'all' | 'action' | 'drafts' | 'progress' | 'completed' | 'expiring' | 'closed' | 'deleted';
+export type FieldType =
+  | 'signature'
+  | 'initials'
+  | 'date_signed'
+  | 'name'
+  | 'email'
+  | 'company'
+  | 'title'
+  | 'text'
+  | 'number'
+  | 'checkbox'
+  | 'note';
 
 /** Situação da conexão: conectada, para reconectar, conta parada no ODSign ou desfeita lá. */
 export type ConnectionStatus = 'ACTIVE' | 'RECONNECT_REQUIRED' | 'ACCOUNT_INACTIVE' | 'REVOKED';
 
 /** Forma de envio ou de autenticação com a disponibilidade no plano do ODSign e o motivo. */
-export interface Availability { key: string; label: string; available: boolean; reason: string | null }
-export interface PlanUsage { used: number; limit: number | null; remaining: number | null }
+export interface Availability {
+  key: string;
+  label: string;
+  available: boolean;
+  reason: string | null;
+}
+export interface PlanUsage {
+  used: number;
+  limit: number | null;
+  remaining: number | null;
+}
 
 /** Leitura de `GET /api/v1/account` do ODSign guardada na conexão: o plano, o uso do mês e as formas disponíveis. */
 export interface OdsignPlan {
-  plan: { id: number | null; name: string | null; cycle: string | null; free: boolean; status: string; status_label: string; until: string | null };
+  plan: {
+    id: number | null;
+    name: string | null;
+    cycle: string | null;
+    free: boolean;
+    status: string;
+    status_label: string;
+    until: string | null;
+  };
   usage: Partial<Record<'envelopes' | 'whatsapp' | 'sms' | 'users', PlanUsage>>;
-  capabilities: { channels?: Availability[]; auth_methods?: Availability[]; file_types?: string[]; max_files?: number; max_file_mb?: number };
-  features: Partial<Record<'signer_attachments' | 'docx_conversion' | 'reminders' | 'templates' | 'access_code', boolean>>;
+  capabilities: {
+    channels?: Availability[];
+    auth_methods?: Availability[];
+    file_types?: string[];
+    max_files?: number;
+    max_file_mb?: number;
+  };
+  features: Partial<
+    Record<'signer_attachments' | 'docx_conversion' | 'reminders' | 'templates' | 'access_code', boolean>
+  >;
   links: { plan?: string; connected_apps?: string };
   fetchedAt: string | null;
 }
@@ -67,11 +105,23 @@ export interface OdsignAttempt {
   mode: 'CONNECT' | 'SIGNUP' | 'SWITCH';
   code: string | null;
   message: string | null;
-  result: { accountName: string | null; planName: string | null; userName: string | null; previousAccountName?: string | null } | null;
+  result: {
+    accountName: string | null;
+    planName: string | null;
+    userName: string | null;
+    previousAccountName?: string | null;
+  } | null;
 }
 
-export interface LinkRef { id: string; name: string }
-export interface MatterRef { id: string; title: string; cnjNumber?: string | null }
+export interface LinkRef {
+  id: string;
+  name: string;
+}
+export interface MatterRef {
+  id: string;
+  title: string;
+  cnjNumber?: string | null;
+}
 
 export interface EnvelopeItem {
   id: string;
@@ -172,13 +222,28 @@ export interface EnvelopeDetail extends EnvelopeItem {
   sentAt: string | null;
   voidedAt: string | null;
   declinedAt: string | null;
-  documents: { id: number | null; name: string; order: number | null; pages: number | null; size: number | null }[];
+  documents: {
+    id: number | null;
+    name: string;
+    order: number | null;
+    pages: number | null;
+    size: number | null;
+  }[];
   recipients: EnvelopeRecipient[];
   fields: unknown[];
   signedDocument: { id: string; description: string; fileName: string | null } | null;
   autoArchive: boolean;
   autoArchiveOverride: boolean | null;
-  actions: { send: boolean; resend: boolean; void: boolean; download: boolean; archive: boolean; sign: boolean; delete?: boolean; restore?: boolean };
+  actions: {
+    send: boolean;
+    resend: boolean;
+    void: boolean;
+    download: boolean;
+    archive: boolean;
+    sign: boolean;
+    delete?: boolean;
+    restore?: boolean;
+  };
   appUrl: string;
   stale: boolean;
   staleReason: string | null;
@@ -229,7 +294,12 @@ export interface RecipientDraft {
   contactId: string | null;
 }
 
-export interface AttachmentRequestDraft { key: string; name: string; help: string; required: boolean }
+export interface AttachmentRequestDraft {
+  key: string;
+  name: string;
+  help: string;
+  required: boolean;
+}
 
 export interface FieldDraft {
   key: string;
@@ -259,14 +329,19 @@ export function useOdsignEnabled() {
 export function useOdsignConnection(enabled = true, refresh = false) {
   return useQuery({
     queryKey: CONNECTION_KEY,
-    queryFn: ({ signal }) => api.get<OdsignConnection>('/odsign/connection', refresh ? { atualizar: '1' } : undefined, { signal }),
+    queryFn: ({ signal }) =>
+      api.get<OdsignConnection>('/odsign/connection', refresh ? { atualizar: '1' } : undefined, { signal }),
     enabled,
     staleTime: 60_000,
   });
 }
 
 /** Forma (canal ou autenticação) no plano do ODSign: `undefined` sem a leitura do plano (quem decide é o ODSign). */
-export function planAvailability(plan: OdsignPlan | null | undefined, kind: 'channels' | 'auth_methods', key: string): Availability | undefined {
+export function planAvailability(
+  plan: OdsignPlan | null | undefined,
+  kind: 'channels' | 'auth_methods',
+  key: string,
+): Availability | undefined {
   return plan?.capabilities?.[kind]?.find((a) => a.key === key);
 }
 

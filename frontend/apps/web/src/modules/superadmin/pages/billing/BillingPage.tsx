@@ -29,7 +29,14 @@ export interface BillingSummary {
   webhookFailed: number;
 }
 
-const TABS: readonly BillingTab[] = ['invoices', 'subscriptions', 'dunning', 'reconciliation', 'rules', 'results'];
+const TABS: readonly BillingTab[] = [
+  'invoices',
+  'subscriptions',
+  'dunning',
+  'reconciliation',
+  'rules',
+  'results',
+];
 
 /**
  * Cobranças da plataforma: faturas, assinaturas comerciais, inadimplência, a conferência com o provedor, as regras de
@@ -39,31 +46,85 @@ const TABS: readonly BillingTab[] = ['invoices', 'subscriptions', 'dunning', 're
 export default function BillingPage() {
   const perms = useSaPerms();
   const [params] = useSearchParams();
-  const [tab, setTab] = useUrlTab<BillingTab>(TABS, 'invoices', ['status', 'tenantId', 'billingType', 'kind', 'dueFrom', 'dueTo', 'paidFrom', 'paidTo', 'q', 'plan', 'cycle', 'scheduled', 'complimentary', 'stage', 'overdueRange', 'section', 'runId', 'type', 'eventId', 'new', 'sort', 'pageSize', 'period', 'from', 'to']);
-  const summary = useQuery({ queryKey: ['sa', 'billing', 'summary'], queryFn: ({ signal }) => api.get<BillingSummary>('/superadmin/billing/summary', undefined, { signal }), refetchInterval: 60_000 });
+  const [tab, setTab] = useUrlTab<BillingTab>(TABS, 'invoices', [
+    'status',
+    'tenantId',
+    'billingType',
+    'kind',
+    'dueFrom',
+    'dueTo',
+    'paidFrom',
+    'paidTo',
+    'q',
+    'plan',
+    'cycle',
+    'scheduled',
+    'complimentary',
+    'stage',
+    'overdueRange',
+    'section',
+    'runId',
+    'type',
+    'eventId',
+    'new',
+    'sort',
+    'pageSize',
+    'period',
+    'from',
+    'to',
+  ]);
+  const summary = useQuery({
+    queryKey: ['sa', 'billing', 'summary'],
+    queryFn: ({ signal }) => api.get<BillingSummary>('/superadmin/billing/summary', undefined, { signal }),
+    refetchInterval: 60_000,
+  });
   const s = summary.data;
   const action = (s?.reconciliationOpen ?? 0) + (s?.webhookFailed ?? 0);
   // As regras de cobrança saíram de Inadimplência (`?tab=dunning&section=policy`) para uma aba própria.
-  if (params.get('tab') === 'dunning' && params.get('section') === 'policy') return <Navigate to={billingPath('rules')} replace />;
+  if (params.get('tab') === 'dunning' && params.get('section') === 'policy')
+    return <Navigate to={billingPath('rules')} replace />;
   return (
     <>
       <PageHeader
         title="Cobranças"
         subtitle="Assinaturas cobradas dos escritórios. A cobrança aos clientes deles fica em cada escritório."
-        actions={perms.canBilling && s?.mode !== 'DISCONNECTED' ? (
-          <Button asChild>
-            <Link to={billingPath('invoices', { new: 'invoice' })} className="no-underline"><PlusIcon size="sm" />Cobrança avulsa</Link>
-          </Button>
-        ) : undefined}
+        actions={
+          perms.canBilling && s?.mode !== 'DISCONNECTED' ? (
+            <Button asChild>
+              <Link to={billingPath('invoices', { new: 'invoice' })} className="no-underline">
+                <PlusIcon size="sm" />
+                Cobrança avulsa
+              </Link>
+            </Button>
+          ) : undefined
+        }
       />
       {s?.mode === 'DISCONNECTED' && (
-        <div className="mb-4"><Banner tone="warning" title="Cobrança desconectada">Nenhuma nova cobrança pode ser emitida. <Link to={integrationPath('asaas')}>Configure o Asaas da plataforma</Link>.</Banner></div>
+        <div className="mb-4">
+          <Banner tone="warning" title="Cobrança desconectada">
+            Nenhuma nova cobrança pode ser emitida.{' '}
+            <Link to={integrationPath('asaas')}>Configure o Asaas da plataforma</Link>.
+          </Banner>
+        </div>
       )}
       {s && s.reconciliationOpen > 0 && (
-        <div className="mb-3"><Banner tone="warning" title={`${s.reconciliationOpen} divergência(s) aberta(s) com o provedor`}>Confira e resolva em <Link to={billingPath('reconciliation', { section: 'items' })}>Conferência › Divergências</Link>.</Banner></div>
+        <div className="mb-3">
+          <Banner tone="warning" title={`${s.reconciliationOpen} divergência(s) aberta(s) com o provedor`}>
+            Confira e resolva em{' '}
+            <Link to={billingPath('reconciliation', { section: 'items' })}>Conferência › Divergências</Link>.
+          </Banner>
+        </div>
       )}
       {s && s.webhookFailed > 0 && (
-        <div className="mb-3"><Banner tone="danger" title={`${s.webhookFailed} notificação(ões) de pagamento com falha`}>Pagamentos podem não ter sido registrados. <Link to={billingPath('reconciliation', { section: 'webhooks', status: 'FAILED' })}>Ver e processar novamente</Link>.</Banner></div>
+        <div className="mb-3">
+          <Banner tone="danger" title={`${s.webhookFailed} notificação(ões) de pagamento com falha`}>
+            Pagamentos podem não ter sido registrados.{' '}
+            <Link to={billingPath('reconciliation', { section: 'webhooks', status: 'FAILED' })}>
+              Ver e processar novamente
+            </Link>
+            .
+          </Banner>
+        </div>
       )}
       <Tabs<BillingTab>
         ariaLabel="Cobranças"
@@ -73,8 +134,28 @@ export default function BillingPage() {
         items={[
           { key: 'invoices', label: 'Faturas', count: s ? s.openCount + s.overdueCount : undefined },
           { key: 'subscriptions', label: 'Assinaturas' },
-          { key: 'dunning', label: 'Inadimplência', status: s ? { tone: s.delinquentTenants ? 'warning' : 'success', label: s.delinquentTenants ? `${s.delinquentTenants} escritório(s) em atraso` : 'Nenhum escritório em atraso' } : null },
-          { key: 'reconciliation', label: 'Conferência', status: s ? { tone: action ? 'danger' : 'success', label: action ? 'Há itens que pedem ação' : 'Sem pendências' } : null },
+          {
+            key: 'dunning',
+            label: 'Inadimplência',
+            status: s
+              ? {
+                  tone: s.delinquentTenants ? 'warning' : 'success',
+                  label: s.delinquentTenants
+                    ? `${s.delinquentTenants} escritório(s) em atraso`
+                    : 'Nenhum escritório em atraso',
+                }
+              : null,
+          },
+          {
+            key: 'reconciliation',
+            label: 'Conferência',
+            status: s
+              ? {
+                  tone: action ? 'danger' : 'success',
+                  label: action ? 'Há itens que pedem ação' : 'Sem pendências',
+                }
+              : null,
+          },
           { key: 'rules', label: 'Regras' },
           { key: 'results', label: 'Resultados' },
         ]}

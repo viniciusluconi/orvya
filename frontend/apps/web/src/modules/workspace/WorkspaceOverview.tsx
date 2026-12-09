@@ -25,20 +25,55 @@ interface Metric {
 }
 
 /** Linha de uma métrica: rótulo à esquerda e o número de 14 px à direita, sem seta; a descrição fica na dica. */
-function MetricCard({ label, description, value, to, alert, dangerHover, loading }: Metric & { loading?: boolean }) {
+function MetricCard({
+  label,
+  description,
+  value,
+  to,
+  alert,
+  dangerHover,
+  loading,
+}: Metric & { loading?: boolean }) {
   // Cores só pelos tokens do tema: o texto em destaque é o `foreground` (Marinho no claro, branco no escuro).
-  const hoverColor = dangerHover ? 'group-hover/metric:text-destructive' : 'group-hover/metric:text-foreground';
+  const hoverColor = dangerHover
+    ? 'group-hover/metric:text-destructive'
+    : 'group-hover/metric:text-foreground';
   const body = (
     <>
       <span className="flex min-w-0 flex-1 items-baseline gap-2">
         <span className={cn('min-w-0 flex-1 truncate text-sm text-foreground', hoverColor)}>{label}</span>
-        {loading ? <Skeleton height={16} width={24} /> : <strong className={cn('shrink-0 text-sm font-normal tabular-nums', alert && value ? 'text-destructive' : 'text-foreground', hoverColor)}>{value?.toLocaleString('pt-BR') ?? '—'}</strong>}
+        {loading ? (
+          <Skeleton height={16} width={24} />
+        ) : (
+          <strong
+            className={cn(
+              'shrink-0 text-sm font-normal tabular-nums',
+              alert && value ? 'text-destructive' : 'text-foreground',
+              hoverColor,
+            )}
+          >
+            {value?.toLocaleString('pt-BR') ?? '—'}
+          </strong>
+        )}
       </span>
     </>
   );
   // Linhas de 24 px, sem divisórias, para o card ficar com a altura dos cards do Financeiro; o hover destaca o número e o texto.
-  const className = 'group/metric flex h-6 min-w-0 items-center gap-3 rounded-control-md pr-1 text-left no-underline pointer-coarse:h-8';
-  return to && !loading ? <Link to={to} title={description} className={cn(className, rowLink, dangerHover ? 'hover:text-destructive' : 'hover:text-foreground')}>{body}</Link> : <div className={className} title={description}>{body}</div>;
+  const className =
+    'group/metric flex h-6 min-w-0 items-center gap-3 rounded-control-md pr-1 text-left no-underline pointer-coarse:h-8';
+  return to && !loading ? (
+    <Link
+      to={to}
+      title={description}
+      className={cn(className, rowLink, dangerHover ? 'hover:text-destructive' : 'hover:text-foreground')}
+    >
+      {body}
+    </Link>
+  ) : (
+    <div className={className} title={description}>
+      {body}
+    </div>
+  );
 }
 
 const rowLink = 'outline-none focus-visible:ring-2 focus-visible:ring-ring';
@@ -52,7 +87,9 @@ function SummaryBlock({ title, icon, children }: { title: string; icon: IconName
     <Panel as="section" className="flex min-w-0 flex-col gap-2 p-4" aria-label={title}>
       <div className="flex h-5 min-w-0 items-center gap-1">
         <Icon name={icon} size="xs" className="text-muted-foreground" />
-        <h2 className="m-0 min-w-0 truncate font-heading text-sm font-normal text-muted-foreground">{title}</h2>
+        <h2 className="m-0 min-w-0 truncate font-heading text-sm font-normal text-muted-foreground">
+          {title}
+        </h2>
       </div>
       <div className="flex flex-col gap-0.5">{children}</div>
     </Panel>
@@ -74,12 +111,14 @@ export function WorkspaceOverview({ children }: { children?: ReactNode }) {
   const today = todayIso();
   const summary = useQuery({
     queryKey: ['workspace', 'summary'],
-    queryFn: ({ signal }: { signal: AbortSignal }) => api.get<WorkspaceSummary>('/workspace/summary', undefined, { signal }),
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<WorkspaceSummary>('/workspace/summary', undefined, { signal }),
   });
   const [month, setMonth] = useState(today.slice(0, 7));
   const calendar = useQuery({
     queryKey: ['workspace', 'calendar', month],
-    queryFn: ({ signal }: { signal: AbortSignal }) => api.get<WorkspaceCalendar>('/workspace/calendar', { month }, { signal }),
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<WorkspaceCalendar>('/workspace/calendar', { month }, { signal }),
   });
   // Assinaturas eletrônicas (ODSign), quando o módulo está ligado para o escritório.
   const odsign = useOdsignEnabled();
@@ -88,50 +127,97 @@ export function WorkspaceOverview({ children }: { children?: ReactNode }) {
   const s = summary.data;
   const loading = summary.isLoading;
   // Links para as listas de processos já filtradas.
-  const matters = (status: 'ALL' | 'ACTIVE' | 'CLOSED', lastMovement: { kind: 'LAST_MOVEMENT' | 'NO_MOVEMENT'; from: string; to: string }) =>
-    `/app/matters?${new URLSearchParams({ filters: JSON.stringify({ status, lastMovement }) })}`;
+  const matters = (
+    status: 'ALL' | 'ACTIVE' | 'CLOSED',
+    lastMovement: { kind: 'LAST_MOVEMENT' | 'NO_MOVEMENT'; from: string; to: string },
+  ) => `/app/matters?${new URLSearchParams({ filters: JSON.stringify({ status, lastMovement }) })}`;
   return (
     // A saudação e a lista de atividades ocupam linhas inteiras; os cards e o calendário ficam lado a lado.
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-6 gap-y-4 min-[901px]:grid-cols-[minmax(0,1fr)_280px] min-[901px]:grid-rows-[auto_auto_1fr]">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 min-[901px]:col-span-2">
-        <PageTitle>{greeting()}, <span className="text-primary">{firstName}</span></PageTitle>
+        <PageTitle>
+          {greeting()}, <span className="text-primary">{firstName}</span>
+        </PageTitle>
       </div>
-      <section className="@container flex min-w-0 flex-col gap-6 min-[901px]:col-start-1 min-[901px]:row-start-2" aria-label="Resumo da área de trabalho">
-        {summary.isError ? <ErrorCard error={summary.error} onRetry={() => summary.refetch()} /> : (
+      <section
+        className="@container flex min-w-0 flex-col gap-6 min-[901px]:col-start-1 min-[901px]:row-start-2"
+        aria-label="Resumo da área de trabalho"
+      >
+        {summary.isError ? (
+          <ErrorCard error={summary.error} onRetry={() => summary.refetch()} />
+        ) : (
           <div className="grid grid-cols-1 items-stretch gap-4 @2xl:grid-cols-3" aria-busy={loading}>
             <SummaryBlock title="Compromissos" icon={APP_NAV_ICONS.calendar}>
-              <MetricCard loading={loading} label="Hoje" description="Compromissos marcados para hoje" value={s?.commitments.today} to={`/app/calendar?view=list&date=${today}&from=${today}&to=${today}`} />
-              <MetricCard loading={loading} alert dangerHover label="Atrasados" description="Prazos e atividades que já venceram" value={s?.commitments.overdue} to="/app/calendar?view=list&status=OVERDUE" />
-              <MetricCard loading={loading} label="Próximos 7 dias" description="Agenda da próxima semana" value={s?.commitments.next7Days} to={`/app/calendar?view=list&date=${addDaysIso(today, 1)}&from=${addDaysIso(today, 1)}&to=${addDaysIso(today, 7)}`} />
+              <MetricCard
+                loading={loading}
+                label="Hoje"
+                description="Compromissos marcados para hoje"
+                value={s?.commitments.today}
+                to={`/app/calendar?view=list&date=${today}&from=${today}&to=${today}`}
+              />
+              <MetricCard
+                loading={loading}
+                alert
+                dangerHover
+                label="Atrasados"
+                description="Prazos e atividades que já venceram"
+                value={s?.commitments.overdue}
+                to="/app/calendar?view=list&status=OVERDUE"
+              />
+              <MetricCard
+                loading={loading}
+                label="Próximos 7 dias"
+                description="Agenda da próxima semana"
+                value={s?.commitments.next7Days}
+                to={`/app/calendar?view=list&date=${addDaysIso(today, 1)}&from=${addDaysIso(today, 1)}&to=${addDaysIso(today, 7)}`}
+              />
             </SummaryBlock>
             <SummaryBlock title="Processos" icon={APP_NAV_ICONS.matters}>
               <MetricCard
-                loading={loading} label="Andamentos hoje" description="Processos com novos andamentos hoje"
-                value={s?.matters.newMovementsToday} to={matters('ALL', { kind: 'LAST_MOVEMENT', from: today, to: today })}
+                loading={loading}
+                label="Andamentos hoje"
+                description="Processos com novos andamentos hoje"
+                value={s?.matters.newMovementsToday}
+                to={matters('ALL', { kind: 'LAST_MOVEMENT', from: today, to: today })}
               />
               <MetricCard
-                loading={loading} label="Parados há 30 dias" description="Ativos sem novos andamentos em 30 dias"
-                value={s?.matters.withoutMovements30dActive} to={matters('ACTIVE', { kind: 'NO_MOVEMENT', from: addDaysIso(today, -30), to: today })}
+                loading={loading}
+                label="Parados há 30 dias"
+                description="Ativos sem novos andamentos em 30 dias"
+                value={s?.matters.withoutMovements30dActive}
+                to={matters('ACTIVE', { kind: 'NO_MOVEMENT', from: addDaysIso(today, -30), to: today })}
               />
               <MetricCard
-                loading={loading} label="Parados há 60 dias" description="Ativos sem novos andamentos em 60 dias"
-                value={s?.matters.withoutMovements60dActive} to={matters('ACTIVE', { kind: 'NO_MOVEMENT', from: addDaysIso(today, -60), to: today })}
+                loading={loading}
+                label="Parados há 60 dias"
+                description="Ativos sem novos andamentos em 60 dias"
+                value={s?.matters.withoutMovements60dActive}
+                to={matters('ACTIVE', { kind: 'NO_MOVEMENT', from: addDaysIso(today, -60), to: today })}
               />
             </SummaryBlock>
             {odsign && (
               // Rótulos curtos como os dos cards ao lado: com "Envelopes" em cada linha, quebravam em telas de 1366 a 1536 px.
               <SummaryBlock title="Assinaturas eletrônicas" icon={APP_NAV_ICONS.signatures}>
                 <MetricCard
-                  loading={envelopeCounts.isLoading} label="Em curso" description="Enviados e aguardando a assinatura dos destinatários"
-                  value={envelopeCounts.data?.progress} to="/app/odsign?situacao=progress"
+                  loading={envelopeCounts.isLoading}
+                  label="Em curso"
+                  description="Enviados e aguardando a assinatura dos destinatários"
+                  value={envelopeCounts.data?.progress}
+                  to="/app/odsign?situacao=progress"
                 />
                 <MetricCard
-                  loading={completed.isLoading} label="Concluídos hoje" description="Envelopes concluídos hoje, com todas as assinaturas"
-                  value={completed.data?.today} to="/app/odsign?situacao=completed"
+                  loading={completed.isLoading}
+                  label="Concluídos hoje"
+                  description="Envelopes concluídos hoje, com todas as assinaturas"
+                  value={completed.data?.today}
+                  to="/app/odsign?situacao=completed"
                 />
                 <MetricCard
-                  loading={completed.isLoading} label="Concluídos na semana" description="Concluídos desde domingo"
-                  value={completed.data?.week} to="/app/odsign?situacao=completed"
+                  loading={completed.isLoading}
+                  label="Concluídos na semana"
+                  description="Concluídos desde domingo"
+                  value={completed.data?.week}
+                  to="/app/odsign?situacao=completed"
                 />
               </SummaryBlock>
             )}
@@ -140,15 +226,30 @@ export function WorkspaceOverview({ children }: { children?: ReactNode }) {
         {charges && <ChargesOverview />}
       </section>
       {/* No celular o calendário vai para depois da lista de atividades: o conteúdo principal vem primeiro. */}
-      <aside className="flex min-w-0 flex-col items-center gap-1 justify-self-center max-[900px]:order-last min-[901px]:col-start-2 min-[901px]:row-start-2 min-[901px]:justify-self-auto" aria-label="Mini calendário">
+      <aside
+        className="flex min-w-0 flex-col items-center gap-1 justify-self-center max-[900px]:order-last min-[901px]:col-start-2 min-[901px]:row-start-2 min-[901px]:justify-self-auto"
+        aria-label="Mini calendário"
+      >
         <Panel className="flex h-87 w-full max-w-[280px] flex-col items-center justify-start border-none bg-transparent pt-0 pb-2 [&_.rdp-root]:pt-0 [&_[role=status]]:text-base [&_[role=status]]:font-normal [&_.rdp-button_previous:hover]:bg-transparent! [&_.rdp-button_next:hover]:bg-transparent! [&_.rdp-chevron]:size-4.5">
-          <MiniCalendar size="lg" value={today} counts={calendar.data?.days} showMonthCount={false} onMonthChange={setMonth} onSelect={(date) => navigate(`/app/calendar?view=week&date=${date}`)} />
-          <Link to="/app/calendar" className="flex items-center gap-1 self-end px-3 py-1 text-xs text-muted-foreground hover:text-foreground">
+          <MiniCalendar
+            size="lg"
+            value={today}
+            counts={calendar.data?.days}
+            showMonthCount={false}
+            onMonthChange={setMonth}
+            onSelect={(date) => navigate(`/app/calendar?view=week&date=${date}`)}
+          />
+          <Link
+            to="/app/calendar"
+            className="flex items-center gap-1 self-end px-3 py-1 text-xs text-muted-foreground hover:text-foreground"
+          >
             Mostrar agenda completa
           </Link>
         </Panel>
       </aside>
-      <div className="min-w-0 min-[901px]:col-span-2 min-[901px]:col-start-1 min-[901px]:row-start-3">{children}</div>
+      <div className="min-w-0 min-[901px]:col-span-2 min-[901px]:col-start-1 min-[901px]:row-start-3">
+        {children}
+      </div>
     </div>
   );
 }

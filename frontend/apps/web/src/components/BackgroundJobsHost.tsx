@@ -1,7 +1,13 @@
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@orvya/ui';
-import { jobRunningText, jobSummary, jobToastId, restoreBackgroundJobs, setBackgroundJobNotifier } from '@/lib/backgroundJobs';
+import {
+  jobRunningText,
+  jobSummary,
+  jobToastId,
+  restoreBackgroundJobs,
+  setBackgroundJobNotifier,
+} from '@/lib/backgroundJobs';
 
 /**
  * Ações em segundo plano do app: retoma as da sessão e mantém um único aviso por ação, do
@@ -18,7 +24,10 @@ export function BackgroundJobsHost() {
         const text = jobRunningText(job);
         if (shown.get(job.key) === text) return;
         shown.set(job.key, text);
-        toast.loading(text, { id: jobToastId(job.key), description: 'Continua em segundo plano: você pode usar o app normalmente.' });
+        toast.loading(text, {
+          id: jobToastId(job.key),
+          description: 'Continua em segundo plano: você pode usar o app normalmente.',
+        });
       },
       done: (job, status, override) => {
         shown.delete(job.key);

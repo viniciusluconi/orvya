@@ -9,7 +9,10 @@ const n = (v) => Number(v);
 const fmt = (v) => String(Math.round(v * 1000) / 1000);
 
 function points(list) {
-  const nums = String(list).trim().split(/[\s,]+/).map(Number);
+  const nums = String(list)
+    .trim()
+    .split(/[\s,]+/)
+    .map(Number);
   const out = [];
   for (let i = 0; i < nums.length; i += 2) out.push(`${fmt(nums[i])} ${fmt(nums[i + 1])}`);
   return out;
@@ -27,34 +30,57 @@ function absoluteStart(d) {
 
 function toPath(tag, a) {
   switch (tag) {
-    case 'path': return absoluteStart(a.d);
-    case 'line': return `M${fmt(n(a.x1))} ${fmt(n(a.y1))}L${fmt(n(a.x2))} ${fmt(n(a.y2))}`;
-    case 'polyline': { const p = points(a.points); return `M${p[0]}L${p.slice(1).join(' ')}`; }
-    case 'polygon': { const p = points(a.points); return `M${p[0]}L${p.slice(1).join(' ')}Z`; }
+    case 'path':
+      return absoluteStart(a.d);
+    case 'line':
+      return `M${fmt(n(a.x1))} ${fmt(n(a.y1))}L${fmt(n(a.x2))} ${fmt(n(a.y2))}`;
+    case 'polyline': {
+      const p = points(a.points);
+      return `M${p[0]}L${p.slice(1).join(' ')}`;
+    }
+    case 'polygon': {
+      const p = points(a.points);
+      return `M${p[0]}L${p.slice(1).join(' ')}Z`;
+    }
     case 'circle': {
-      const cx = n(a.cx); const cy = n(a.cy); const r = n(a.r);
+      const cx = n(a.cx);
+      const cy = n(a.cy);
+      const r = n(a.r);
       return `M${fmt(cx - r)} ${fmt(cy)}a${fmt(r)} ${fmt(r)} 0 1 0 ${fmt(2 * r)} 0a${fmt(r)} ${fmt(r)} 0 1 0 ${fmt(-2 * r)} 0`;
     }
     case 'ellipse': {
-      const cx = n(a.cx); const cy = n(a.cy); const rx = n(a.rx); const ry = n(a.ry);
+      const cx = n(a.cx);
+      const cy = n(a.cy);
+      const rx = n(a.rx);
+      const ry = n(a.ry);
       return `M${fmt(cx - rx)} ${fmt(cy)}a${fmt(rx)} ${fmt(ry)} 0 1 0 ${fmt(2 * rx)} 0a${fmt(rx)} ${fmt(ry)} 0 1 0 ${fmt(-2 * rx)} 0`;
     }
     case 'rect': {
-      const x = n(a.x ?? 0); const y = n(a.y ?? 0); const w = n(a.width); const h = n(a.height);
-      let rx = n(a.rx ?? a.ry ?? 0); let ry = n(a.ry ?? a.rx ?? 0);
-      rx = Math.min(rx, w / 2); ry = Math.min(ry, h / 2);
+      const x = n(a.x ?? 0);
+      const y = n(a.y ?? 0);
+      const w = n(a.width);
+      const h = n(a.height);
+      let rx = n(a.rx ?? a.ry ?? 0);
+      let ry = n(a.ry ?? a.rx ?? 0);
+      rx = Math.min(rx, w / 2);
+      ry = Math.min(ry, h / 2);
       if (!rx || !ry) return `M${fmt(x)} ${fmt(y)}h${fmt(w)}v${fmt(h)}h${fmt(-w)}Z`;
-      return `M${fmt(x + rx)} ${fmt(y)}h${fmt(w - 2 * rx)}a${fmt(rx)} ${fmt(ry)} 0 0 1 ${fmt(rx)} ${fmt(ry)}v${fmt(h - 2 * ry)}`
-        + `a${fmt(rx)} ${fmt(ry)} 0 0 1 ${fmt(-rx)} ${fmt(ry)}h${fmt(-(w - 2 * rx))}a${fmt(rx)} ${fmt(ry)} 0 0 1 ${fmt(-rx)} ${fmt(-ry)}`
-        + `v${fmt(-(h - 2 * ry))}a${fmt(rx)} ${fmt(ry)} 0 0 1 ${fmt(rx)} ${fmt(-ry)}Z`;
+      return (
+        `M${fmt(x + rx)} ${fmt(y)}h${fmt(w - 2 * rx)}a${fmt(rx)} ${fmt(ry)} 0 0 1 ${fmt(rx)} ${fmt(ry)}v${fmt(h - 2 * ry)}` +
+        `a${fmt(rx)} ${fmt(ry)} 0 0 1 ${fmt(-rx)} ${fmt(ry)}h${fmt(-(w - 2 * rx))}a${fmt(rx)} ${fmt(ry)} 0 0 1 ${fmt(-rx)} ${fmt(-ry)}` +
+        `v${fmt(-(h - 2 * ry))}a${fmt(rx)} ${fmt(ry)} 0 0 1 ${fmt(rx)} ${fmt(-ry)}Z`
+      );
     }
-    default: throw new Error(`Elemento não suportado: ${tag}`);
+    default:
+      throw new Error(`Elemento não suportado: ${tag}`);
   }
 }
 
 function elements(svg) {
   const out = [];
-  for (const [, tag, body] of svg.matchAll(/<(path|line|polyline|polygon|circle|ellipse|rect)\b([^>]*?)\/?>/g)) {
+  for (const [, tag, body] of svg.matchAll(
+    /<(path|line|polyline|polygon|circle|ellipse|rect)\b([^>]*?)\/?>/g,
+  )) {
     const attrs = {};
     for (const [, k, v] of body.matchAll(/([\w-]+)="([^"]*)"/g)) attrs[k] = v;
     out.push([tag, attrs]);
@@ -73,7 +99,11 @@ export function lucide(folder) {
       if (!existsSync(file)) throw new Error(`Ícone do Lucide não encontrado: ${name}`);
       const list = elements(readFileSync(file, 'utf8'));
       if (!list.length) throw new Error(`${name}: SVG sem desenho`);
-      return { viewBox: '1 1 22 22', d: list.map(([tag, attrs]) => toPath(tag, attrs)).join(''), stroke: true };
+      return {
+        viewBox: '1 1 22 22',
+        d: list.map(([tag, attrs]) => toPath(tag, attrs)).join(''),
+        stroke: true,
+      };
     },
   };
 }

@@ -13,7 +13,9 @@ export interface ChargeCapabilities {
   billingTypes: string[];
   installmentBillingTypes: string[] | null;
   webhookAutoSetup: boolean;
-  editableFields: ('value' | 'dueDate' | 'billingType' | 'description' | 'fine' | 'interest' | 'discount' | 'postalService')[];
+  editableFields: (
+    'value' | 'dueDate' | 'billingType' | 'description' | 'fine' | 'interest' | 'discount' | 'postalService'
+  )[];
   fixedFine: boolean;
   postalService: boolean;
   feeReporting: boolean;
@@ -21,10 +23,27 @@ export interface ChargeCapabilities {
   pixOnBoleto: boolean;
 }
 export const FULL_CAPABILITIES: ChargeCapabilities = {
-  customers: true, invoices: true, installments: true, webhookAutoSetup: true,
-  billingTypes: ['UNDEFINED', 'BOLETO', 'CREDIT_CARD', 'PIX'], installmentBillingTypes: null,
-  editableFields: ['value', 'dueDate', 'billingType', 'description', 'fine', 'interest', 'discount', 'postalService'],
-  fixedFine: true, postalService: true, feeReporting: true, sandboxOverdue: true, pixOnBoleto: false,
+  customers: true,
+  invoices: true,
+  installments: true,
+  webhookAutoSetup: true,
+  billingTypes: ['UNDEFINED', 'BOLETO', 'CREDIT_CARD', 'PIX'],
+  installmentBillingTypes: null,
+  editableFields: [
+    'value',
+    'dueDate',
+    'billingType',
+    'description',
+    'fine',
+    'interest',
+    'discount',
+    'postalService',
+  ],
+  fixedFine: true,
+  postalService: true,
+  feeReporting: true,
+  sandboxOverdue: true,
+  pixOnBoleto: false,
 };
 export interface ChargeProviderInfo {
   provider: 'ASAAS' | 'EFI' | null;
@@ -40,7 +59,8 @@ export interface ChargeProviderInfo {
 export function useChargeProvider(accountId: string) {
   return useQuery({
     queryKey: ['financial', 'accounts', accountId, 'asaas'],
-    queryFn: ({ signal }: { signal: AbortSignal }) => api.get<ChargeProviderInfo>(`/financial/accounts/${accountId}/charge-provider`, undefined, { signal }),
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<ChargeProviderInfo>(`/financial/accounts/${accountId}/charge-provider`, undefined, { signal }),
     enabled: !!accountId,
   });
 }
@@ -58,12 +78,16 @@ export function useChargeSync(accountId: string, enabled: boolean) {
   const qc = useQueryClient();
   const status = useQuery({
     queryKey: ['financial', 'charges', 'sync', accountId],
-    queryFn: ({ signal }: { signal: AbortSignal }) => api.get<ChargeSyncStatus>('/financial/charges/sync', { accountId }, { signal }),
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<ChargeSyncStatus>('/financial/charges/sync', { accountId }, { signal }),
     enabled: enabled && !!accountId,
     refetchInterval: 60_000,
   });
   const run = useMutation({
-    mutationFn: () => api.post<ChargeSyncStatus & { listed: number; written: number }>('/financial/charges/sync', { accountId }),
+    mutationFn: () =>
+      api.post<ChargeSyncStatus & { listed: number; written: number }>('/financial/charges/sync', {
+        accountId,
+      }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['financial', 'charges'] }),
   });
   return { status, run };
@@ -148,7 +172,16 @@ export interface ContactCharges {
   accounts: { id: string; name: string; provider: string; error?: string }[];
 }
 export interface ChargeInvoiceView {
-  invoice: { id: string; status: string; statusDescription: string | null; number: string | null; pdfUrl: string | null; xmlUrl: string | null; effectiveDate: string | null; value: number | null } | null;
+  invoice: {
+    id: string;
+    status: string;
+    statusDescription: string | null;
+    number: string | null;
+    pdfUrl: string | null;
+    xmlUrl: string | null;
+    effectiveDate: string | null;
+    value: number | null;
+  } | null;
   canIssue: boolean;
   defaults: { serviceDescription: string; value: string; effectiveDate: string; customerName: string | null };
 }
@@ -172,17 +205,22 @@ export const PERIOD_LABEL: Record<ChargePeriod, string> = {
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 export function periodRange(p: ChargePeriod, today: string): { from?: string; to?: string } {
   const [y, m] = today.split('-').map(Number);
-  const month = (offset: number) => ({ from: iso(new Date(Date.UTC(y, m - 1 + offset, 1))), to: iso(new Date(Date.UTC(y, m + offset, 0))) });
+  const month = (offset: number) => ({
+    from: iso(new Date(Date.UTC(y, m - 1 + offset, 1))),
+    to: iso(new Date(Date.UTC(y, m + offset, 0))),
+  });
   if (p === 'this-month') return month(0);
   if (p === 'last-month') return month(-1);
   if (p === 'next-month') return month(1);
-  if (p === 'last-30') return { from: iso(new Date(Date.parse(`${today}T12:00:00Z`) - 29 * 86400_000)), to: today };
+  if (p === 'last-30')
+    return { from: iso(new Date(Date.parse(`${today}T12:00:00Z`) - 29 * 86400_000)), to: today };
   if (p === 'this-year') return { from: `${y}-01-01`, to: `${y}-12-31` };
   return {};
 }
 
 /** Contas financeiras credenciadas num provedor de cobrança — a aba Cobranças só existe quando há ao menos uma. */
-export const chargeAccounts = (accounts: Account[] | undefined) => (accounts ?? []).filter((a) => a.chargeEnabled && a.isActive);
+export const chargeAccounts = (accounts: Account[] | undefined) =>
+  (accounts ?? []).filter((a) => a.chargeEnabled && a.isActive);
 
 /**
  * Aba Cobranças do contato: só com conta credenciada e quando a API publicada já tem o vínculo com contatos

@@ -3,7 +3,10 @@ import { useSearchParams } from 'react-router-dom';
 
 export type SortDir = 'asc' | 'desc';
 /** Ordenação no formato da `Table` de `@orvya/ui` e da API (`sort=chave:dir`). */
-export interface SortState { key: string; dir: SortDir }
+export interface SortState {
+  key: string;
+  dir: SortDir;
+}
 
 /** Parâmetros de navegação que não são filtros: sobrevivem a "Limpar filtros". */
 const NAVIGATION = ['tab', 'page', 'pageSize', 'sort', 'new', 'edit', 'view'];
@@ -32,7 +35,10 @@ export interface ListParams<F extends string> {
  * demais, mas não são filtros (ex.: a situação escolhida no menu lateral, `FilterSectionLayout`): não contam em
  * `hasFilters` e sobrevivem a "Limpar filtros".
  */
-export function useListParams<F extends string>(keys: readonly F[], options: { defaultSort?: SortState; pageSize?: number; keep?: readonly F[] } = {}): ListParams<F> {
+export function useListParams<F extends string>(
+  keys: readonly F[],
+  options: { defaultSort?: SortState; pageSize?: number; keep?: readonly F[] } = {},
+): ListParams<F> {
   const [params, setParams] = useSearchParams();
   const keyList = keys.join();
   const keepKey = (options.keep ?? []).join();
@@ -49,28 +55,66 @@ export function useListParams<F extends string>(keys: readonly F[], options: { d
     const [key, dir] = sortParam.split(':');
     return { key, dir: dir === 'desc' ? 'desc' : 'asc' };
   }, [sortParam, options.defaultSort]);
-  const update = useCallback((mutate: (query: URLSearchParams) => void) => {
-    setParams((previous) => {
-      const query = new URLSearchParams(previous);
-      mutate(query);
-      return query;
-    }, { replace: true });
-  }, [setParams]);
-  const setFilter = useCallback((patch: Partial<Record<F, string | null>>) => update((query) => {
-    for (const [key, value] of Object.entries(patch) as [string, string | null | undefined][]) {
-      if (value === undefined || value === null || value === '') query.delete(key); else query.set(key, value);
-    }
-    query.delete('page');
-  }), [update]);
-  const setPage = useCallback((next: number) => update((query) => { if (next <= 1) query.delete('page'); else query.set('page', String(next)); }), [update]);
-  const setPageSize = useCallback((size: number) => update((query) => { query.set('pageSize', String(size)); query.delete('page'); }), [update]);
-  const setSort = useCallback((next: SortState) => update((query) => { query.set('sort', `${next.key}:${next.dir}`); query.delete('page'); }), [update]);
-  const clear = useCallback(() => update((query) => {
-    const kept = keepKey ? [...NAVIGATION, ...keepKey.split(',')] : NAVIGATION;
-    for (const key of [...query.keys()]) if (!kept.includes(key)) query.delete(key);
-    query.delete('page');
-  }), [update, keepKey]);
-  const hasFilters = (keyList.split(',') as F[]).some((key) => !!filters[key] && !keepKey.split(',').includes(key));
+  const update = useCallback(
+    (mutate: (query: URLSearchParams) => void) => {
+      setParams(
+        (previous) => {
+          const query = new URLSearchParams(previous);
+          mutate(query);
+          return query;
+        },
+        { replace: true },
+      );
+    },
+    [setParams],
+  );
+  const setFilter = useCallback(
+    (patch: Partial<Record<F, string | null>>) =>
+      update((query) => {
+        for (const [key, value] of Object.entries(patch) as [string, string | null | undefined][]) {
+          if (value === undefined || value === null || value === '') query.delete(key);
+          else query.set(key, value);
+        }
+        query.delete('page');
+      }),
+    [update],
+  );
+  const setPage = useCallback(
+    (next: number) =>
+      update((query) => {
+        if (next <= 1) query.delete('page');
+        else query.set('page', String(next));
+      }),
+    [update],
+  );
+  const setPageSize = useCallback(
+    (size: number) =>
+      update((query) => {
+        query.set('pageSize', String(size));
+        query.delete('page');
+      }),
+    [update],
+  );
+  const setSort = useCallback(
+    (next: SortState) =>
+      update((query) => {
+        query.set('sort', `${next.key}:${next.dir}`);
+        query.delete('page');
+      }),
+    [update],
+  );
+  const clear = useCallback(
+    () =>
+      update((query) => {
+        const kept = keepKey ? [...NAVIGATION, ...keepKey.split(',')] : NAVIGATION;
+        for (const key of [...query.keys()]) if (!kept.includes(key)) query.delete(key);
+        query.delete('page');
+      }),
+    [update, keepKey],
+  );
+  const hasFilters = (keyList.split(',') as F[]).some(
+    (key) => !!filters[key] && !keepKey.split(',').includes(key),
+  );
   const apiQuery = useMemo(() => {
     const out: Record<string, string> = {};
     for (const [key, value] of Object.entries(filters) as [string, string][]) if (value) out[key] = value;
@@ -79,5 +123,17 @@ export function useListParams<F extends string>(keys: readonly F[], options: { d
     if (sort) out.sort = `${sort.key}:${sort.dir}`;
     return out;
   }, [filters, page, pageSize, sort]);
-  return { filters, page, pageSize, sort, hasFilters, apiQuery, setFilter, setPage, setPageSize, setSort, clear };
+  return {
+    filters,
+    page,
+    pageSize,
+    sort,
+    hasFilters,
+    apiQuery,
+    setFilter,
+    setPage,
+    setPageSize,
+    setSort,
+    clear,
+  };
 }

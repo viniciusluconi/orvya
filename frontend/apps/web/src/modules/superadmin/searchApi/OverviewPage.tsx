@@ -1,7 +1,33 @@
 import { Link } from 'react-router-dom';
-import { Button, Card, EmptyState, FilterButton, FilterChips, SearchBox, Table, Toolbar, type Column, type FilterGroup, COLUMN_WIDTH } from '@orvya/ui';
+import {
+  Button,
+  Card,
+  EmptyState,
+  FilterButton,
+  FilterChips,
+  SearchBox,
+  Table,
+  Toolbar,
+  type Column,
+  type FilterGroup,
+  COLUMN_WIDTH,
+} from '@orvya/ui';
 import { useQueryFilters, useSaPerms } from '../ui';
-import { BASE, CourtSwitch, CourtTestButton, JusbrOnlySwitch, PeriodSelect, QueryState, StateDot, courtState, useData, when, type BoardState, type Period, BOARD_LABELS } from './common';
+import {
+  BASE,
+  CourtSwitch,
+  CourtTestButton,
+  JusbrOnlySwitch,
+  PeriodSelect,
+  QueryState,
+  StateDot,
+  courtState,
+  useData,
+  when,
+  type BoardState,
+  type Period,
+  BOARD_LABELS,
+} from './common';
 
 type Row = {
   court: string;
@@ -27,7 +53,13 @@ const TITLES: Record<CourtSegment, string> = {
   SUPERIOR: 'Tribunais Superiores e Conselhos',
 };
 const segmentOf = (court: string): CourtSegment | 'LABOR' =>
-  court.startsWith('TJ') ? 'STATE' : court.startsWith('TRT') ? 'LABOR' : /^(JF|TRF)/.test(court) ? 'FEDERAL' : 'SUPERIOR';
+  court.startsWith('TJ')
+    ? 'STATE'
+    : court.startsWith('TRT')
+      ? 'LABOR'
+      : /^(JF|TRF)/.test(court)
+        ? 'FEDERAL'
+        : 'SUPERIOR';
 const STATES: BoardState[] = ['OPERATIONAL', 'SLOW', 'DOWN', 'OFF', 'UNKNOWN'];
 const number = (value: number) => value.toLocaleString('pt-BR');
 
@@ -46,42 +78,133 @@ export default function OverviewPage({ segment = 'STATE' }: { segment?: CourtSeg
   const courts = (q.data?.courts ?? []).filter((r) => segmentOf(r.court) === segment);
   const rows = courts.filter(
     (r) =>
-      (!search || `${r.label} ${r.acronym} ${r.systemLabel}`.toLowerCase().includes(search.toLowerCase()))
-      && (!status || courtState(r.status) === status),
+      (!search || `${r.label} ${r.acronym} ${r.systemLabel}`.toLowerCase().includes(search.toLowerCase())) &&
+      (!status || courtState(r.status) === status),
   );
   const groups: FilterGroup[] = [
-    { key: 'status', title: 'Situação', allLabel: 'Todas as situações', options: STATES.map((value) => ({ value, label: BOARD_LABELS[value], count: courts.filter((r) => courtState(r.status) === value).length })) },
+    {
+      key: 'status',
+      title: 'Situação',
+      allLabel: 'Todas as situações',
+      options: STATES.map((value) => ({
+        value,
+        label: BOARD_LABELS[value],
+        count: courts.filter((r) => courtState(r.status) === value).length,
+      })),
+    },
   ];
   const columns: Column<Row>[] = [
     {
       key: 'court',
       header: 'Tribunal',
-      render: (r) => <Link to={`${BASE}/tribunais/${r.slug}`} className="font-medium text-foreground no-underline hover:underline">{r.label}</Link>,
+      render: (r) => (
+        <Link
+          to={`${BASE}/tribunais/${r.slug}`}
+          className="font-medium text-foreground no-underline hover:underline"
+        >
+          {r.label}
+        </Link>
+      ),
     },
-    { key: 'system', header: 'Sistema', width: COLUMN_WIDTH.short, hideBelow: 'lg', render: (r) => <span className="text-muted-foreground">{r.jusbrOnly ? 'Só JUS.BR' : r.systemLabel}</span> },
-    { key: 'status', header: 'Situação', width: COLUMN_WIDTH.status, render: (r) => <StateDot state={courtState(r.status)} title={r.message} /> },
-    { key: 'total', header: 'Consultas', width: COLUMN_WIDTH.number, align: 'right', render: (r) => number(r.total) },
-    { key: 'errors', header: 'Erros', width: COLUMN_WIDTH.number, align: 'right', render: (r) => <span className={r.errors ? 'text-destructive' : undefined}>{number(r.errors)}</span> },
-    { key: 'last', header: 'Última consulta', width: COLUMN_WIDTH.dateTime, hideBelow: 'xl', render: (r) => <span className="whitespace-nowrap">{when(r.lastQueryAt)}</span> },
+    {
+      key: 'system',
+      header: 'Sistema',
+      width: COLUMN_WIDTH.short,
+      hideBelow: 'lg',
+      render: (r) => (
+        <span className="text-muted-foreground">{r.jusbrOnly ? 'Só JUS.BR' : r.systemLabel}</span>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Situação',
+      width: COLUMN_WIDTH.status,
+      render: (r) => <StateDot state={courtState(r.status)} title={r.message} />,
+    },
+    {
+      key: 'total',
+      header: 'Consultas',
+      width: COLUMN_WIDTH.number,
+      align: 'right',
+      render: (r) => number(r.total),
+    },
+    {
+      key: 'errors',
+      header: 'Erros',
+      width: COLUMN_WIDTH.number,
+      align: 'right',
+      render: (r) => <span className={r.errors ? 'text-destructive' : undefined}>{number(r.errors)}</span>,
+    },
+    {
+      key: 'last',
+      header: 'Última consulta',
+      width: COLUMN_WIDTH.dateTime,
+      hideBelow: 'xl',
+      render: (r) => <span className="whitespace-nowrap">{when(r.lastQueryAt)}</span>,
+    },
     ...(perms.canWrite
       ? [
-          { key: 'run', header: <span className="sr-only">Testar</span>, label: 'Testar', width: 96, render: (r: Row) => <CourtTestButton slug={r.slug} acronym={r.acronym} /> },
-          { key: 'jusbrOnly', header: 'Só JUS.BR', width: 96, render: (r: Row) => <JusbrOnlySwitch slug={r.slug} acronym={r.acronym} jusbrOnly={!!r.jusbrOnly} /> },
-          { key: 'enabled', header: 'Ligado', width: 80, render: (r: Row) => <CourtSwitch slug={r.slug} acronym={r.acronym} enabled={r.status !== 'DISABLED'} /> },
+          {
+            key: 'run',
+            header: <span className="sr-only">Testar</span>,
+            label: 'Testar',
+            width: 96,
+            render: (r: Row) => <CourtTestButton slug={r.slug} acronym={r.acronym} />,
+          },
+          {
+            key: 'jusbrOnly',
+            header: 'Só JUS.BR',
+            width: 96,
+            render: (r: Row) => (
+              <JusbrOnlySwitch slug={r.slug} acronym={r.acronym} jusbrOnly={!!r.jusbrOnly} />
+            ),
+          },
+          {
+            key: 'enabled',
+            header: 'Ligado',
+            width: 80,
+            render: (r: Row) => (
+              <CourtSwitch slug={r.slug} acronym={r.acronym} enabled={r.status !== 'DISABLED'} />
+            ),
+          },
         ]
       : []),
   ];
   const filtered = !!(search || status);
   return (
-    <Card title={TITLES[segment]} meta={`${number(courts.length)} conectores`} flush action={<PeriodSelect value={period} onChange={(value) => f.set({ period: value })} />}>
+    <Card
+      title={TITLES[segment]}
+      meta={`${number(courts.length)} conectores`}
+      flush
+      action={<PeriodSelect value={period} onChange={(value) => f.set({ period: value })} />}
+    >
       <QueryState query={q}>
         <div className="px-5">
           <Toolbar>
-            <FilterButton title="Filtros dos tribunais" groups={groups} value={{ status }} onApply={(next) => f.set({ status: next.status || null })} />
-            <SearchBox inputLabel="Buscar tribunal" placeholder="Tribunal ou sistema" value={search} onChange={(value) => f.set({ q: value })} />
-            {filtered && <Button variant="link" size="sm" onClick={() => f.set({ q: null, status: null })}>Limpar filtros</Button>}
+            <FilterButton
+              title="Filtros dos tribunais"
+              groups={groups}
+              value={{ status }}
+              onApply={(next) => f.set({ status: next.status || null })}
+            />
+            <SearchBox
+              inputLabel="Buscar tribunal"
+              placeholder="Tribunal ou sistema"
+              value={search}
+              onChange={(value) => f.set({ q: value })}
+            />
+            {filtered && (
+              <Button variant="link" size="sm" onClick={() => f.set({ q: null, status: null })}>
+                Limpar filtros
+              </Button>
+            )}
           </Toolbar>
-          <FilterChips className="-mt-2 mb-4" groups={groups} value={{ status }} onRemove={(key) => f.set({ [key]: null })} />
+          <FilterChips
+            className="-mt-2 mb-4"
+            groups={groups}
+            value={{ status }}
+            onRemove={(key) => f.set({ [key]: null })}
+          />
         </div>
         <Table
           caption={TITLES[segment]}

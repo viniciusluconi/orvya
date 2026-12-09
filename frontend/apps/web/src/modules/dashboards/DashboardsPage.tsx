@@ -1,5 +1,11 @@
 import { plural } from '@/lib/format';
-import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent } from '@orvya/ui/shadcn/chart';
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  ChartLegend,
+  ChartLegendContent,
+} from '@orvya/ui/shadcn/chart';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -8,7 +14,26 @@ import { Bar, BarChart, Cell, Pie, PieChart, XAxis, YAxis } from 'recharts';
 import { ACTIVITY_TYPE_LABEL } from '@orvya/shared';
 import { Segmented, Select, Tabs } from '@orvya/ui';
 import { api } from '@/lib/api';
-import { axis, ByResponsibleChart, ByResponsibleTable, ChartCard, ChartData, dash, DashboardFilters, DashboardToolbar, grid, type DashboardFilterValue, RankingChart, SERIES, ShareList, TYPE_COLOR, TYPE_ORDER, TypeKpis, type ByResp, type Totals } from './charts';
+import {
+  axis,
+  ByResponsibleChart,
+  ByResponsibleTable,
+  ChartCard,
+  ChartData,
+  dash,
+  DashboardFilters,
+  DashboardToolbar,
+  grid,
+  type DashboardFilterValue,
+  RankingChart,
+  SERIES,
+  ShareList,
+  TYPE_COLOR,
+  TYPE_ORDER,
+  TypeKpis,
+  type ByResp,
+  type Totals,
+} from './charts';
 
 export type Tab = 'overview' | 'strategic' | 'personal';
 export const PERIOD_OPTIONS = [
@@ -23,15 +48,35 @@ export const PERIOD_OPTIONS = [
 interface Overview {
   updatedAt: string;
   overdue: { totals: Totals; byResponsible: ByResp[] };
-  movement: { periodDays: number; active: number; withMovement: number; withoutMovement: number; weekly: { key: string; label: string; count: number }[]; monthly: { key: string; label: string; count: number }[] };
-  matters: { months: { key: string; label: string; count: number; variation: number }[]; current: number; variation: number; lawsuits: number; cases: number };
+  movement: {
+    periodDays: number;
+    active: number;
+    withMovement: number;
+    withoutMovement: number;
+    weekly: { key: string; label: string; count: number }[];
+    monthly: { key: string; label: string; count: number }[];
+  };
+  matters: {
+    months: { key: string; label: string; count: number; variation: number }[];
+    current: number;
+    variation: number;
+    lawsuits: number;
+    cases: number;
+  };
 }
 interface Strategic {
   updatedAt: string;
   period: { label: string };
-  movementByResponsible: { insufficient: boolean; minimum: number; items: { userId: string; name: string; count: number }[] };
+  movementByResponsible: {
+    insufficient: boolean;
+    minimum: number;
+    items: { userId: string; name: string; count: number }[];
+  };
   toDoByResponsible: { totals: Totals; items: ByResp[] };
-  activeMattersByResponsible: { total: number; items: { userId: string; name: string; count: number; pct: number }[] };
+  activeMattersByResponsible: {
+    total: number;
+    items: { userId: string; name: string; count: number; pct: number }[];
+  };
   doneByResponsible: { totals: Totals; items: ByResp[] };
   mattersCreatedClosed: { key: string; label: string; created: number; closed: number }[];
 }
@@ -58,14 +103,19 @@ export function DashboardsPanel({ tab }: { tab: Tab }) {
     <>
       <div className="stack-sm">
         <Tabs<Tab>
-          value={tab} renderLink={(item, props, content) => <Link to={biPath(item.key)} {...props}>{content}</Link>}
+          value={tab}
+          renderLink={(item, props, content) => (
+            <Link to={biPath(item.key)} {...props}>
+              {content}
+            </Link>
+          )}
           items={[
             { key: 'overview', label: 'Visão geral' },
             { key: 'strategic', label: 'Gestão estratégica' },
             { key: 'personal', label: 'Estatísticas pessoais' },
           ]}
         />
-        <div style={{ marginTop: "var(--space-4)" }}>
+        <div style={{ marginTop: 'var(--space-4)' }}>
           {tab === 'overview' && <OverviewTab />}
           {tab === 'strategic' && <StrategicTab />}
           {tab === 'personal' && <PersonalTab />}
@@ -77,8 +127,12 @@ export function DashboardsPanel({ tab }: { tab: Tab }) {
 
 function Variation({ v }: { v: number }) {
   return (
-    <span className={v > 0 ? dash.variationUp : v < 0 ? dash.variationDown : 'text-muted-foreground'} title="Comparado ao mês anterior">
-      {`${v > 0 ? '+' : ''}${v.toLocaleString('pt-BR')}%`}<span className="sr-only"> comparado ao mês anterior</span>
+    <span
+      className={v > 0 ? dash.variationUp : v < 0 ? dash.variationDown : 'text-muted-foreground'}
+      title="Comparado ao mês anterior"
+    >
+      {`${v > 0 ? '+' : ''}${v.toLocaleString('pt-BR')}%`}
+      <span className="sr-only"> comparado ao mês anterior</span>
     </span>
   );
 }
@@ -88,7 +142,11 @@ function OverviewTab() {
   const { client } = filters;
   const [period, setPeriod] = useState('30');
   const [gran, setGran] = useState<'weekly' | 'monthly'>('weekly');
-  const q = useQuery({ queryKey: ['dashboards', 'overview', client?.id, period], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Overview>('/dashboards/overview', { clientId: client?.id, period }, { signal }) });
+  const q = useQuery({
+    queryKey: ['dashboards', 'overview', client?.id, period],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<Overview>('/dashboards/overview', { clientId: client?.id, period }, { signal }),
+  });
   const d = q.data;
   if (q.isError) return <ErrorCard error={q.error} onRetry={() => q.refetch()} />;
   return (
@@ -109,40 +167,79 @@ function OverviewTab() {
         </ChartCard>
         <ChartCard
           title="Movimentação de processos do escritório"
-          data={d && <ChartData caption="Movimentação de processos do escritório" rows={gran === 'weekly' ? d.movement.weekly : d.movement.monthly} columns={[['label', 'Período'], ['count', 'Andamentos']]} />}
+          data={
+            d && (
+              <ChartData
+                caption="Movimentação de processos do escritório"
+                rows={gran === 'weekly' ? d.movement.weekly : d.movement.monthly}
+                columns={[
+                  ['label', 'Período'],
+                  ['count', 'Andamentos'],
+                ]}
+              />
+            )
+          }
           loading={q.isLoading}
           empty={!!d && d.movement.active === 0}
           emptyText="Nenhum processo ativo"
           filters={
             <>
               <div style={{ width: 170 }}>
-                <Select aria-label="Período" value={period} onChange={(e) => setPeriod(e.target.value)} options={[{ value: '30', label: 'Últimos 30 dias' }, { value: '60', label: 'Últimos 60 dias' }, { value: '90', label: 'Últimos 90 dias' }]} />
+                <Select
+                  aria-label="Período"
+                  value={period}
+                  onChange={(e) => setPeriod(e.target.value)}
+                  options={[
+                    { value: '30', label: 'Últimos 30 dias' },
+                    { value: '60', label: 'Últimos 60 dias' },
+                    { value: '90', label: 'Últimos 90 dias' },
+                  ]}
+                />
               </div>
-              <Segmented value={gran} onChange={setGran} ariaLabel="Agrupamento" options={[{ value: 'weekly', label: 'Por semana' }, { value: 'monthly', label: 'Por mês' }]} />
+              <Segmented
+                value={gran}
+                onChange={setGran}
+                ariaLabel="Agrupamento"
+                options={[
+                  { value: 'weekly', label: 'Por semana' },
+                  { value: 'monthly', label: 'Por mês' },
+                ]}
+              />
             </>
           }
-          kpis={d && (
-            <div className={dash.kpis}>
-              <div className={dash.kpi}>
-                <span className={dash.kpiLabel}>Com movimentação</span>
-                <span className={dash.kpiValue}>{d.movement.withMovement.toLocaleString('pt-BR')}</span>
+          kpis={
+            d && (
+              <div className={dash.kpis}>
+                <div className={dash.kpi}>
+                  <span className={dash.kpiLabel}>Com movimentação</span>
+                  <span className={dash.kpiValue}>{d.movement.withMovement.toLocaleString('pt-BR')}</span>
+                </div>
+                <div className={dash.kpi}>
+                  <span className={dash.kpiLabel}>Sem movimentação</span>
+                  <span className={dash.kpiValue}>{d.movement.withoutMovement.toLocaleString('pt-BR')}</span>
+                </div>
               </div>
-              <div className={dash.kpi}>
-                <span className={dash.kpiLabel}>Sem movimentação</span>
-                <span className={dash.kpiValue}>{d.movement.withoutMovement.toLocaleString('pt-BR')}</span>
-              </div>
-            </div>
-          )}
+            )
+          }
         >
           {d && (
             <div className={dash.chart}>
               <ChartContainer config={{}} className="h-full w-full aspect-auto">
-                <BarChart data={gran === 'weekly' ? d.movement.weekly : d.movement.monthly} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
+                <BarChart
+                  data={gran === 'weekly' ? d.movement.weekly : d.movement.monthly}
+                  margin={{ top: 8, right: 8, bottom: 0, left: -16 }}
+                >
                   {grid}
                   <XAxis dataKey="label" {...axis} />
                   <YAxis allowDecimals={false} {...axis} />
                   <ChartTooltip content={<ChartTooltipContent />} />
-                  <Bar dataKey="count" name="Andamentos" fill="var(--chart-3)" maxBarSize={32} radius={[4, 4, 0, 0]} />
+                  <Bar
+                    dataKey="count"
+                    name="Andamentos"
+                    fill="var(--chart-3)"
+                    maxBarSize={32}
+                    radius={[4, 4, 0, 0]}
+                  />
                 </BarChart>
               </ChartContainer>
             </div>
@@ -161,12 +258,15 @@ function OverviewTab() {
                   <li key={m.key} className="flex items-baseline gap-2">
                     <span className="text-sm text-muted-foreground">{m.label}</span>
                     <span className={dash.kpiValue}>{m.count.toLocaleString('pt-BR')}</span>
-                    <span className="text-sm"><Variation v={m.variation} /></span>
+                    <span className="text-sm">
+                      <Variation v={m.variation} />
+                    </span>
                   </li>
                 ))}
               </ul>
               <p className="m-0 text-sm text-muted-foreground">
-                Hoje: {plural(d.matters.lawsuits, 'processo judicial ativo', 'processos judiciais ativos')} e {plural(d.matters.cases, 'extrajudicial', 'extrajudiciais')}.
+                Hoje: {plural(d.matters.lawsuits, 'processo judicial ativo', 'processos judiciais ativos')} e{' '}
+                {plural(d.matters.cases, 'extrajudicial', 'extrajudiciais')}.
               </p>
             </div>
           )}
@@ -180,7 +280,11 @@ function StrategicTab() {
   const [filters, setFilters] = useState<DashboardFilterValue>({ period: 'month', people: [], client: null });
   const { period } = filters;
   const ids = filters.people.map((r) => r.id);
-  const q = useQuery({ queryKey: ['dashboards', 'strategic', period, ids], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Strategic>('/dashboards/strategic', { period, responsibleIds: ids.join(',') }, { signal }) });
+  const q = useQuery({
+    queryKey: ['dashboards', 'strategic', period, ids],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<Strategic>('/dashboards/strategic', { period, responsibleIds: ids.join(',') }, { signal }),
+  });
   const d = q.data;
   if (q.isError) return <ErrorCard error={q.error} onRetry={() => q.refetch()} />;
   // O período escolhido na barra, repetido sob o título de cada gráfico que depende dele ("Este mês.").
@@ -188,18 +292,47 @@ function StrategicTab() {
   return (
     <>
       <DashboardToolbar updated={d?.updatedAt}>
-        <DashboardFilters title="Filtros da gestão estratégica" periods={PERIOD_OPTIONS} defaultPeriod="month" people value={filters} onChange={setFilters} />
+        <DashboardFilters
+          title="Filtros da gestão estratégica"
+          periods={PERIOD_OPTIONS}
+          defaultPeriod="month"
+          people
+          value={filters}
+          onChange={setFilters}
+        />
       </DashboardToolbar>
       <div className={dash.grid}>
         <ChartCard
           title="Movimentação por responsável"
           description={periodText}
-          data={d && <ChartData caption="Movimentação por responsável" rows={d.movementByResponsible.items} columns={[['name', 'Responsável'], ['count', 'Andamentos']]} />}
+          data={
+            d && (
+              <ChartData
+                caption="Movimentação por responsável"
+                rows={d.movementByResponsible.items}
+                columns={[
+                  ['name', 'Responsável'],
+                  ['count', 'Andamentos'],
+                ]}
+              />
+            )
+          }
           loading={q.isLoading}
           empty={!!d && (d.movementByResponsible.insufficient || d.movementByResponsible.items.length === 0)}
-          emptyText={d?.movementByResponsible.insufficient ? 'São necessários ao menos 3 responsáveis com processos ativos.' : 'Nenhuma movimentação no período'}
+          emptyText={
+            d?.movementByResponsible.insufficient
+              ? 'São necessários ao menos 3 responsáveis com processos ativos.'
+              : 'Nenhuma movimentação no período'
+          }
         >
-          {d && <RankingChart rows={d.movementByResponsible.items} dataKey="count" nameKey="name" name="Andamentos" />}
+          {d && (
+            <RankingChart
+              rows={d.movementByResponsible.items}
+              dataKey="count"
+              nameKey="name"
+              name="Andamentos"
+            />
+          )}
         </ChartCard>
         <ChartCard
           title="Atividades a concluir por responsável"
@@ -214,30 +347,70 @@ function StrategicTab() {
         </ChartCard>
         <ChartCard
           title="Distribuição de processos ativos por responsável"
-          description={d ? `${d.activeMattersByResponsible.total.toLocaleString('pt-BR')} processos ativos, independentemente do período.` : undefined}
-          data={d && <ChartData caption="Distribuição de processos ativos" rows={d.activeMattersByResponsible.items} columns={[['name', 'Responsável'], ['count', 'Processos'], ['pct', 'Percentual']]} />}
+          description={
+            d
+              ? `${d.activeMattersByResponsible.total.toLocaleString('pt-BR')} processos ativos, independentemente do período.`
+              : undefined
+          }
+          data={
+            d && (
+              <ChartData
+                caption="Distribuição de processos ativos"
+                rows={d.activeMattersByResponsible.items}
+                columns={[
+                  ['name', 'Responsável'],
+                  ['count', 'Processos'],
+                  ['pct', 'Percentual'],
+                ]}
+              />
+            )
+          }
           loading={q.isLoading}
           empty={!!d && d.activeMattersByResponsible.total === 0}
           emptyText="Nenhum processo ativo"
         >
-          {d && (d.activeMattersByResponsible.items.length > SERIES.length ? (
-            <ShareList items={d.activeMattersByResponsible.items} unit="processos" />
-          ) : (
-            <div className="h-[220px] w-full min-w-0">
-              {/* A legenda lê o nome de cada fatia na config do gráfico. */}
-              <ChartContainer config={Object.fromEntries(d.activeMattersByResponsible.items.map((item) => [item.name, { label: item.name }]))} className="h-full w-full aspect-auto">
-                <PieChart>
-                  <Pie data={d.activeMattersByResponsible.items} dataKey="count" nameKey="name" innerRadius={50} outerRadius={85} paddingAngle={d.activeMattersByResponsible.items.length > 1 ? 2 : 0}>
-                    {d.activeMattersByResponsible.items.map((item, i) => (
-                      <Cell key={i} fill={SERIES[i]} role="img" aria-label={`${item.name}: ${item.count} processos (${item.pct}%)`} />
-                    ))}
-                  </Pie>
-                  <ChartTooltip content={<ChartTooltipContent />} formatter={(v, _n, p) => [`${Number(v)} (${(p?.payload as { pct: number })?.pct ?? 0}%)`, 'Processos']} />
-                  <ChartLegend content={<ChartLegendContent nameKey="name" />} />
-                </PieChart>
-              </ChartContainer>
-            </div>
-          ))}
+          {d &&
+            (d.activeMattersByResponsible.items.length > SERIES.length ? (
+              <ShareList items={d.activeMattersByResponsible.items} unit="processos" />
+            ) : (
+              <div className="h-[220px] w-full min-w-0">
+                {/* A legenda lê o nome de cada fatia na config do gráfico. */}
+                <ChartContainer
+                  config={Object.fromEntries(
+                    d.activeMattersByResponsible.items.map((item) => [item.name, { label: item.name }]),
+                  )}
+                  className="h-full w-full aspect-auto"
+                >
+                  <PieChart>
+                    <Pie
+                      data={d.activeMattersByResponsible.items}
+                      dataKey="count"
+                      nameKey="name"
+                      innerRadius={50}
+                      outerRadius={85}
+                      paddingAngle={d.activeMattersByResponsible.items.length > 1 ? 2 : 0}
+                    >
+                      {d.activeMattersByResponsible.items.map((item, i) => (
+                        <Cell
+                          key={i}
+                          fill={SERIES[i]}
+                          role="img"
+                          aria-label={`${item.name}: ${item.count} processos (${item.pct}%)`}
+                        />
+                      ))}
+                    </Pie>
+                    <ChartTooltip
+                      content={<ChartTooltipContent />}
+                      formatter={(v, _n, p) => [
+                        `${Number(v)} (${(p?.payload as { pct: number })?.pct ?? 0}%)`,
+                        'Processos',
+                      ]}
+                    />
+                    <ChartLegend content={<ChartLegendContent nameKey="name" />} />
+                  </PieChart>
+                </ChartContainer>
+              </div>
+            ))}
         </ChartCard>
         <ChartCard
           title="Atividades concluídas por responsável"
@@ -254,21 +427,52 @@ function StrategicTab() {
           className="col-span-full"
           title="Processos cadastrados e encerrados"
           description="Últimos 6 meses."
-          data={d && <ChartData caption="Processos cadastrados e encerrados" rows={d.mattersCreatedClosed} columns={[['label', 'Período'], ['created', 'Cadastrados'], ['closed', 'Encerrados']]} />}
+          data={
+            d && (
+              <ChartData
+                caption="Processos cadastrados e encerrados"
+                rows={d.mattersCreatedClosed}
+                columns={[
+                  ['label', 'Período'],
+                  ['created', 'Cadastrados'],
+                  ['closed', 'Encerrados'],
+                ]}
+              />
+            )
+          }
           loading={q.isLoading}
           empty={!!d && d.mattersCreatedClosed.every((m) => !m.created && !m.closed)}
         >
           {d && (
             <div className={dash.chart}>
-              <ChartContainer config={{ created: { label: 'Cadastrados' }, closed: { label: 'Encerrados' } }} className="h-full w-full aspect-auto">
-                <BarChart data={d.mattersCreatedClosed} margin={{ top: 8, right: 8, bottom: 0, left: -16 }} barGap={2}>
+              <ChartContainer
+                config={{ created: { label: 'Cadastrados' }, closed: { label: 'Encerrados' } }}
+                className="h-full w-full aspect-auto"
+              >
+                <BarChart
+                  data={d.mattersCreatedClosed}
+                  margin={{ top: 8, right: 8, bottom: 0, left: -16 }}
+                  barGap={2}
+                >
                   {grid}
                   <XAxis dataKey="label" {...axis} />
                   <YAxis allowDecimals={false} {...axis} />
                   <ChartTooltip content={<ChartTooltipContent />} />
                   <ChartLegend content={<ChartLegendContent />} />
-                  <Bar dataKey="created" name="Cadastrados" fill="var(--chart-2)" maxBarSize={24} radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="closed" name="Encerrados" fill="var(--chart-5)" maxBarSize={24} radius={[4, 4, 0, 0]} />
+                  <Bar
+                    dataKey="created"
+                    name="Cadastrados"
+                    fill="var(--chart-2)"
+                    maxBarSize={24}
+                    radius={[4, 4, 0, 0]}
+                  />
+                  <Bar
+                    dataKey="closed"
+                    name="Encerrados"
+                    fill="var(--chart-5)"
+                    maxBarSize={24}
+                    radius={[4, 4, 0, 0]}
+                  />
                 </BarChart>
               </ChartContainer>
             </div>
@@ -280,7 +484,11 @@ function StrategicTab() {
 }
 
 function PersonalTab() {
-  const q = useQuery({ queryKey: ['dashboards', 'personal'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Personal>('/dashboards/personal', undefined, { signal }) });
+  const q = useQuery({
+    queryKey: ['dashboards', 'personal'],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<Personal>('/dashboards/personal', undefined, { signal }),
+  });
   const d = q.data;
   if (q.isError) return <ErrorCard error={q.error} onRetry={() => q.refetch()} />;
   return (
@@ -289,7 +497,22 @@ function PersonalTab() {
       <ChartCard
         title="Atividades concluídas de sua responsabilidade"
         description="Últimos 12 meses."
-        data={d && <ChartData caption="Atividades concluídas de sua responsabilidade" rows={d.months} columns={[['label', 'Mês'], ['DEADLINE', 'Prazos'], ['HEARING', 'Audiências'], ['EVENT', 'Eventos'], ['TASK', 'Tarefas'], ['total', 'Total']]} />}
+        data={
+          d && (
+            <ChartData
+              caption="Atividades concluídas de sua responsabilidade"
+              rows={d.months}
+              columns={[
+                ['label', 'Mês'],
+                ['DEADLINE', 'Prazos'],
+                ['HEARING', 'Audiências'],
+                ['EVENT', 'Eventos'],
+                ['TASK', 'Tarefas'],
+                ['total', 'Total'],
+              ]}
+            />
+          )
+        }
         loading={q.isLoading}
         empty={!!d && d.totals.total === 0}
         emptyText="Você ainda não concluiu atividades nos últimos 12 meses"
@@ -304,7 +527,14 @@ function PersonalTab() {
                 <YAxis allowDecimals={false} {...axis} />
                 <ChartTooltip content={<ChartTooltipContent />} />
                 {TYPE_ORDER.map((t) => (
-                  <Bar key={t} dataKey={t} name={ACTIVITY_TYPE_LABEL[t]} stackId="a" fill={TYPE_COLOR[t]} maxBarSize={32} />
+                  <Bar
+                    key={t}
+                    dataKey={t}
+                    name={ACTIVITY_TYPE_LABEL[t]}
+                    stackId="a"
+                    fill={TYPE_COLOR[t]}
+                    maxBarSize={32}
+                  />
                 ))}
               </BarChart>
             </ChartContainer>

@@ -12,10 +12,20 @@ export const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 864000
 
 /** Domingo de Páscoa (algoritmo de Meeus/Jones/Butcher). */
 export function easterSunday(year: number): Date {
-  const a = year % 19, b = Math.floor(year / 100), c = year % 100, d = Math.floor(b / 4), e = b % 4;
-  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
-  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
-  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  const a = year % 19,
+    b = Math.floor(year / 100),
+    c = year % 100,
+    d = Math.floor(b / 4),
+    e = b % 4;
+  const f = Math.floor((b + 8) / 25),
+    g = Math.floor((b - f + 1) / 3),
+    h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4),
+    k = c % 4,
+    l = (32 + 2 * e + 2 * i - h - k) % 7,
+    m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31),
+    day = ((h + l - 7 * m + 114) % 31) + 1;
   return new Date(Date.UTC(year, month - 1, day));
 }
 
@@ -70,7 +80,8 @@ export function addBusinessDays(start: Date, n: number, holidays: Set<string>, b
 
 export function countBusinessDays(from: Date, to: Date, holidays: Set<string>): number {
   let count = 0;
-  for (let cur = addDays(from, 1); cur <= to; cur = addDays(cur, 1)) if (isBusinessDay(cur, holidays)) count++;
+  for (let cur = addDays(from, 1); cur <= to; cur = addDays(cur, 1))
+    if (isBusinessDay(cur, holidays)) count++;
   return count;
 }
 
@@ -104,7 +115,11 @@ export function deadline(
   date: Date,
   days: number,
   holidays: Set<string>,
-  { businessDays = true, suspension = true, fromPublication = false }: { businessDays?: boolean; suspension?: boolean; fromPublication?: boolean } = {},
+  {
+    businessDays = true,
+    suspension = true,
+    fromPublication = false,
+  }: { businessDays?: boolean; suspension?: boolean; fromPublication?: boolean } = {},
 ): DeadlineCount {
   const total = Math.max(1, Math.trunc(days));
   const suspended = (d: Date) => suspension && isRecessSuspension(d);
@@ -117,7 +132,7 @@ export function deadline(
     crossed ||= suspended(start);
   } while (!workable(start));
   let due = start;
-  for (let remaining = total - 1; remaining > 0; ) {
+  for (let remaining = total - 1; remaining > 0;) {
     due = addDays(due, 1);
     if (suspended(due)) {
       crossed = true;

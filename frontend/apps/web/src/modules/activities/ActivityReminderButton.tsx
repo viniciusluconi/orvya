@@ -8,9 +8,12 @@ import { activityReminderUrl } from './reminder';
 export function ActivityReminderButton({ activity }: { activity: ActivityDetail }) {
   return (
     <Tooltip content="Lembrar pelo WhatsApp">
-      <button type="button" aria-label="Lembrar"
+      <button
+        type="button"
+        aria-label="Lembrar"
         className={cn(buttonVariants({ variant: 'ghost', size: 'icon-sm' }), closeButtonClass)}
-        onClick={() => window.open(activityReminderUrl(activity), '_blank', 'noopener,noreferrer')}>
+        onClick={() => window.open(activityReminderUrl(activity), '_blank', 'noopener,noreferrer')}
+      >
         <Icon name="whatsapp" size="md" />
       </button>
     </Tooltip>

@@ -12,4 +12,5 @@ export const EXECUTOR_TASK_LABEL: Record<string, string> = {
 };
 
 /** "commit em andamento desde 11/11/2026 21:25". */
-export const executorTaskText = (task: ExecutorTask) => `${EXECUTOR_TASK_LABEL[task.kind] ?? task.kind} em andamento desde ${dateTime(task.startedAt)}`;
+export const executorTaskText = (task: ExecutorTask) =>
+  `${EXECUTOR_TASK_LABEL[task.kind] ?? task.kind} em andamento desde ${dateTime(task.startedAt)}`;

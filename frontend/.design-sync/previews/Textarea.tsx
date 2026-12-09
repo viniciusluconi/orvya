@@ -11,7 +11,11 @@ export const Default = () => (
 export const Filled = () => (
   <div className="w-full max-w-md">
     <Field label="Resumo do atendimento" htmlFor="ta-2" counter={{ value: 142, max: 500 }}>
-      <Textarea id="ta-2" rows={4} defaultValue="Cliente relatou atraso no pagamento das parcelas do contrato de prestação de serviços. Solicitou análise das cláusulas de rescisão e multa." />
+      <Textarea
+        id="ta-2"
+        rows={4}
+        defaultValue="Cliente relatou atraso no pagamento das parcelas do contrato de prestação de serviços. Solicitou análise das cláusulas de rescisão e multa."
+      />
     </Field>
   </div>
 );

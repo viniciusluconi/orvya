@@ -9,33 +9,87 @@ import { ChargesList, EMPTY_LIST_FILTERS } from './ChargesList';
 
 vi.mock('@/lib/auth', async (original) => ({
   ...(await original<typeof import('@/lib/auth')>()),
-  usePerms: () => ({ can: () => true, canCreateActivity: () => true, feature: () => true, planFeature: () => true, readOnly: false }),
+  usePerms: () => ({
+    can: () => true,
+    canCreateActivity: () => true,
+    feature: () => true,
+    planFeature: () => true,
+    readOnly: false,
+  }),
 }));
 
 const clients: QueryClient[] = [];
-afterEach(() => { cleanup(); clients.splice(0).forEach((client) => client.clear()); vi.restoreAllMocks(); });
+afterEach(() => {
+  cleanup();
+  clients.splice(0).forEach((client) => client.clear());
+  vi.restoreAllMocks();
+});
 
-const row = { id: 'pay_1', kind: 'CHARGE', customerName: 'Maria Souza', customerEmail: null, value: '150.00', description: 'Acordo', billingType: 'PIX', billingTypeLabel: 'Pix', status: 'PENDING', statusLabel: 'Aguardando pagamento', group: 'PENDING', dueDate: '2026-12-01', paymentDate: null, dateCreated: '2026-11-10', origin: null } as unknown as ChargeRow;
+const row = {
+  id: 'pay_1',
+  kind: 'CHARGE',
+  customerName: 'Maria Souza',
+  customerEmail: null,
+  value: '150.00',
+  description: 'Acordo',
+  billingType: 'PIX',
+  billingTypeLabel: 'Pix',
+  status: 'PENDING',
+  statusLabel: 'Aguardando pagamento',
+  group: 'PENDING',
+  dueDate: '2026-12-01',
+  paymentDate: null,
+  dateCreated: '2026-11-10',
+  origin: null,
+} as unknown as ChargeRow;
 
 /** API da conta Asaas; `listSorts` ausente é a API publicada antes da ordenação por emissão. */
 function mockApi(listSorts?: string[], contactLinks?: boolean) {
   return vi.spyOn(api, 'get').mockImplementation(async (path) => {
     if (path === '/financial/accounts/acc/charge-provider') {
-      return { provider: 'ASAAS', settings: {}, capabilities: { customers: true, invoices: false, installments: true, webhookAutoSetup: true, billingTypes: ['BOLETO', 'PIX'], installmentBillingTypes: null, editableFields: [] }, listSorts, contactLinks } as never;
+      return {
+        provider: 'ASAAS',
+        settings: {},
+        capabilities: {
+          customers: true,
+          invoices: false,
+          installments: true,
+          webhookAutoSetup: true,
+          billingTypes: ['BOLETO', 'PIX'],
+          installmentBillingTypes: null,
+          editableFields: [],
+        },
+        listSorts,
+        contactLinks,
+      } as never;
     }
-    if (path === '/financial/charges') return { items: [row], total: 1, totalValue: '150.00', existing: 1, page: 1, pageSize: 30 } as never;
+    if (path === '/financial/charges')
+      return { items: [row], total: 1, totalValue: '150.00', existing: 1, page: 1, pageSize: 30 } as never;
     return {} as never;
   });
 }
-const listQueries = (get: ReturnType<typeof mockApi>) => get.mock.calls.filter(([path]) => path === '/financial/charges').map(([, query]) => query as Record<string, unknown>);
+const listQueries = (get: ReturnType<typeof mockApi>) =>
+  get.mock.calls
+    .filter(([path]) => path === '/financial/charges')
+    .map(([, query]) => query as Record<string, unknown>);
 
 function open() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
   render(
-    <QueryClientProvider client={client}><FeedbackProvider><MemoryRouter>
-      <ChargesList accountId="acc" filters={EMPTY_LIST_FILTERS} onFilters={vi.fn()} creating={false} setCreating={vi.fn()} />
-    </MemoryRouter></FeedbackProvider></QueryClientProvider>,
+    <QueryClientProvider client={client}>
+      <FeedbackProvider>
+        <MemoryRouter>
+          <ChargesList
+            accountId="acc"
+            filters={EMPTY_LIST_FILTERS}
+            onFilters={vi.fn()}
+            creating={false}
+            setCreating={vi.fn()}
+          />
+        </MemoryRouter>
+      </FeedbackProvider>
+    </QueryClientProvider>,
   );
 }
 

@@ -10,7 +10,6 @@ use App\Core\Database\Model;
  * @property string $id
  * @property string $tenantId
  * @property string|null $userId
- * @property string $provider
  * @property string $feature
  * @property string $task
  * @property string $model

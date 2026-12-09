@@ -4,10 +4,33 @@ import { PageLoading } from '@orvya/ui';
 
 const WorkflowsListPage = lazy(() => import('./WorkflowsListPage'));
 const WorkflowEditorPage = lazy(() => import('./WorkflowEditorPage'));
-const S = ({ children }: { children: ReactNode }) => <Suspense fallback={<PageLoading />}>{children}</Suspense>;
+const S = ({ children }: { children: ReactNode }) => (
+  <Suspense fallback={<PageLoading />}>{children}</Suspense>
+);
 
 export const routes: RouteObject[] = [
-  { path: 'workflows', element: <S><WorkflowsListPage /></S> },
-  { path: 'workflows/new', element: <S><WorkflowEditorPage /></S> },
-  { path: 'workflows/:id', element: <S><WorkflowEditorPage /></S> },
+  {
+    path: 'workflows',
+    element: (
+      <S>
+        <WorkflowsListPage />
+      </S>
+    ),
+  },
+  {
+    path: 'workflows/new',
+    element: (
+      <S>
+        <WorkflowEditorPage />
+      </S>
+    ),
+  },
+  {
+    path: 'workflows/:id',
+    element: (
+      <S>
+        <WorkflowEditorPage />
+      </S>
+    ),
+  },
 ];

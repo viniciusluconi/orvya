@@ -41,15 +41,27 @@
    `.group/button` alcança também os botões que o Radix renomeia ao virarem gatilho (dropdown-menu-trigger etc.). */
 :is([data-slot='button'], .group\/button) {
   transition-property: background-color, border-color, color, filter, opacity, transform;
-  transition-duration: .1s;
+  transition-duration: 0.1s;
   transition-timing-function: ease-out;
 }
-:is([data-slot='button'], .group\/button):active:not(:disabled, [aria-disabled='true']) { transform: scale(.98); }
-:is([data-slot='button'], .group\/button):is([data-size='xs'], [data-size='icon-xs']):active:not(:disabled, [aria-disabled='true']) { transform: scale(.97); }
-:is([data-slot='button'], .group\/button)[data-size='inline']:active { transform: none; }
+:is([data-slot='button'], .group\/button):active:not(:disabled, [aria-disabled='true']) {
+  transform: scale(0.98);
+}
+:is([data-slot='button'], .group\/button):is([data-size='xs'], [data-size='icon-xs']):active:not(
+    :disabled,
+    [aria-disabled='true']
+  ) {
+  transform: scale(0.97);
+}
+:is([data-slot='button'], .group\/button)[data-size='inline']:active {
+  transform: none;
+}
 
 /* Primário e destrutivo: sólidos, clareando no hover (brightness-110) em vez de ficarem translúcidos. */
-:is([data-slot='button'], .group\/button):is([data-variant='default'], [data-variant='destructive']):is(:hover, [aria-expanded='true']):not(:disabled, [aria-disabled='true']) {
+:is([data-slot='button'], .group\/button):is([data-variant='default'], [data-variant='destructive']):is(
+    :hover,
+    [aria-expanded='true']
+  ):not(:disabled, [aria-disabled='true']) {
   opacity: 1;
   filter: brightness(1.1);
 }
@@ -61,7 +73,10 @@
   color: var(--foreground);
   border-radius: var(--radius-control-md);
 }
-:is([data-slot='button'], .group\/button)[data-variant='filter']:is(:hover, [aria-expanded='true']):not(:disabled, [aria-disabled='true']) {
+:is([data-slot='button'], .group\/button)[data-variant='filter']:is(:hover, [aria-expanded='true']):not(
+    :disabled,
+    [aria-disabled='true']
+  ) {
   background-color: color-mix(in oklch, var(--secondary), var(--ink-neutral) 6%);
 }
 
@@ -73,18 +88,44 @@
   color: var(--foreground);
   border-radius: var(--radius-control-md);
 }
-:is([data-slot='button'], .group\/button):is([data-variant='outline'], [data-variant='secondary']):is(:hover, [aria-expanded='true']):not(:disabled, [aria-disabled='true']) {
+:is([data-slot='button'], .group\/button):is([data-variant='outline'], [data-variant='secondary']):is(
+    :hover,
+    [aria-expanded='true']
+  ):not(:disabled, [aria-disabled='true']) {
   background-color: color-mix(in oklch, var(--secondary), var(--ink-neutral) 6%);
 }
 
 /* Ações secundárias desses grupos ("Cancelar", "Fechar"): o "faded slate" do Chatwoot, cinza translúcido sem borda. */
-:is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button)):is([data-variant='outline'], [data-variant='secondary'], [data-variant='filter'], [data-variant='cancel']):not([data-size^='icon'], [data-size='inline']) {
+:is(
+    :is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer'])
+      :is([data-slot='button'], .group\/button),
+    :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions])
+      > :is([data-slot='button'], .group\/button)
+  ):is(
+    [data-variant='outline'],
+    [data-variant='secondary'],
+    [data-variant='filter'],
+    [data-variant='cancel']
+  ):not([data-size^='icon'], [data-size='inline']) {
   border-color: transparent;
   background: color-mix(in srgb, var(--muted-foreground) 12%, transparent);
   color: var(--foreground);
   box-shadow: none;
 }
-:is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button)):is([data-variant='outline'], [data-variant='secondary'], [data-variant='filter'], [data-variant='cancel']):not([data-delete], [data-size^='icon'], [data-size='inline']):is(:hover, [aria-expanded='true']):not(:disabled, [aria-disabled='true']) {
+:is(
+    :is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer'])
+      :is([data-slot='button'], .group\/button),
+    :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions])
+      > :is([data-slot='button'], .group\/button)
+  ):is(
+    [data-variant='outline'],
+    [data-variant='secondary'],
+    [data-variant='filter'],
+    [data-variant='cancel']
+  ):not([data-delete], [data-size^='icon'], [data-size='inline']):is(:hover, [aria-expanded='true']):not(
+    :disabled,
+    [aria-disabled='true']
+  ) {
   background: color-mix(in srgb, var(--muted-foreground) 22%, transparent);
   color: var(--foreground);
 }
@@ -93,23 +134,42 @@
 [data-field-frame] {
   border-color: var(--cw-weak);
   background-color: var(--cw-field-bg);
-  transition: border-color .2s ease, background-color .2s ease;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease;
 }
-:root.dark [data-field-frame] { background-color: var(--cw-field-bg); }
-[data-field-frame]:hover:not(:disabled, [aria-disabled='true'], :has(:disabled), [aria-invalid='true'], :has([aria-invalid='true'])) {
+:root.dark [data-field-frame] {
+  background-color: var(--cw-field-bg);
+}
+[data-field-frame]:hover:not(
+    :disabled,
+    [aria-disabled='true'],
+    :has(:disabled),
+    [aria-invalid='true'],
+    :has([aria-invalid='true'])
+  ) {
   border-color: var(--cw-strong);
 }
 /* Campo ativo (em foco ou com a lista aberta): borda azul, com ou sem o mouse em cima. O atributo repetido iguala a
    especificidade da regra do hover, que deixaria a borda cinza. */
-[data-field-frame][data-field-frame]:is(:focus-within, :has([aria-expanded='true']), [aria-expanded='true'], [data-open]) {
+[data-field-frame][data-field-frame]:is(
+    :focus-within,
+    :has([aria-expanded='true']),
+    [aria-expanded='true'],
+    [data-open]
+  ) {
   border-color: var(--field-error-focus, var(--primary));
   box-shadow: none;
 }
 /* O controle dentro do grupo não tem fundo próprio: o fundo é da moldura. */
-[data-field-frame] :is([data-slot='input-group-control'], input, textarea) { background-color: transparent; }
+[data-field-frame] :is([data-slot='input-group-control'], input, textarea) {
+  background-color: transparent;
+}
 /* Com a busca aberta, o editor cobre o gatilho e o fundo do campo é translúcido: o gatilho some para o texto selecionado não
    aparecer por baixo do que se digita (05/12/2026). */
-[data-field-picker][aria-hidden='true'] { visibility: hidden; }
+[data-field-picker][aria-hidden='true'] {
+  visibility: hidden;
+}
 
 /* Pesquisa das páginas: a busca do cabeçalho das listas do Chatwoot — sem borda em repouso (só no foco), fundo alpha-2. */
 [data-slot='search-box'][data-appearance='filled'] [data-field-frame] {
@@ -121,53 +181,85 @@
   border-color: transparent;
   background-color: var(--cw-alpha-2);
 }
-[data-slot='search-box'][data-appearance='filled'] [data-field-frame]:is(:focus-within, :has([aria-expanded='true'])) {
+[data-slot='search-box'][data-appearance='filled']
+  [data-field-frame]:is(:focus-within, :has([aria-expanded='true'])) {
   border-color: var(--primary);
   background-color: var(--cw-alpha-2);
   box-shadow: none;
 }
-[data-slot='search-box'][data-appearance='filled'] [data-slot='input-group-control']::placeholder { color: var(--muted-foreground); }
+[data-slot='search-box'][data-appearance='filled'] [data-slot='input-group-control']::placeholder {
+  color: var(--muted-foreground);
+}
 
 /* ---- Menus, listas de opções e seletores ---- */
-:is([data-slot='dropdown-menu-item'], [data-slot='dropdown-menu-checkbox-item'], [data-slot='dropdown-menu-radio-item'],
-    [data-slot='dropdown-menu-sub-trigger'], [data-slot='select-item'], [data-slot='command-item']) {
+:is(
+  [data-slot='dropdown-menu-item'],
+  [data-slot='dropdown-menu-checkbox-item'],
+  [data-slot='dropdown-menu-radio-item'],
+  [data-slot='dropdown-menu-sub-trigger'],
+  [data-slot='select-item'],
+  [data-slot='command-item']
+) {
   border-radius: 8px;
 }
-:is([data-slot='dropdown-menu-item'], [data-slot='dropdown-menu-checkbox-item'], [data-slot='dropdown-menu-radio-item'],
-    [data-slot='dropdown-menu-sub-trigger'], [data-slot='select-item']):is(:focus, [data-highlighted]):not([data-variant='destructive']),
+:is(
+    [data-slot='dropdown-menu-item'],
+    [data-slot='dropdown-menu-checkbox-item'],
+    [data-slot='dropdown-menu-radio-item'],
+    [data-slot='dropdown-menu-sub-trigger'],
+    [data-slot='select-item']
+  ):is(:focus, [data-highlighted]):not([data-variant='destructive']),
 [data-slot='command-item'][data-selected='true']:not([data-disabled='true']),
 .field-option[data-active='true']:not([data-field-create]),
-[data-field-options] [data-slot='command-item'][data-selected='true']:not([data-disabled='true'], [data-field-create]) {
+[data-field-options]
+  [data-slot='command-item'][data-selected='true']:not([data-disabled='true'], [data-field-create]) {
   background: var(--cw-alpha-2);
   color: var(--foreground);
 }
 
 /* ---- Tabelas e listas ---- */
-:is([data-slot='table-head'], [data-slot='table-head'] :is(:is([data-slot='button'], .group\/button), button)) {
+:is(
+  [data-slot='table-head'],
+  [data-slot='table-head'] :is(:is([data-slot='button'], .group\/button), button)
+) {
   text-transform: none;
   color: var(--foreground);
 }
-[data-slot='table-row'] { border-color: var(--cw-weak); }
+[data-slot='table-row'] {
+  border-color: var(--cw-weak);
+}
 
 /* ---- Selos (etiquetas): a etiqueta do Chatwoot (Label) — texto sem caixa alta, cantos de 6 px, fundo levemente tingido e contorno fino no tom do selo. A cor vem do próprio selo
    (currentColor): o azul de CLIENTE, o vermelho dos avisos e o cinza dos neutros continuam. Os selos de fundo sólido
    (o `cn` troca o bg-transparent da base, como o "99+" do menu) mantêm o fundo e só perdem a caixa alta. ---- */
-[data-slot='badge'] { text-transform: none; letter-spacing: 0; }
+[data-slot='badge'] {
+  text-transform: none;
+  letter-spacing: 0;
+}
 [data-slot='badge'][class*='bg-transparent'] {
   border-radius: 6px;
   background-color: color-mix(in srgb, currentColor 8%, transparent);
   outline-color: color-mix(in srgb, currentColor 18%, transparent);
 }
 /* Neutros (secundário, contorno e fantasma): o cinza do Chatwoot, com o texto na cor do texto. */
-[data-slot='badge'][class*='bg-transparent']:is([data-variant='secondary'], [data-variant='outline'], [data-variant='ghost']) {
+[data-slot='badge'][class*='bg-transparent']:is(
+    [data-variant='secondary'],
+    [data-variant='outline'],
+    [data-variant='ghost']
+  ) {
   color: var(--foreground);
   background-color: color-mix(in srgb, var(--foreground) 4%, transparent);
   outline-color: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
 
 /* ---- Chips de filtro e de ação: texto normal (sem caixa alta) e cantos de 8 px, como os filtros ativos do Chatwoot ---- */
-[data-slot='action-chip'] { border-radius: 8px; }
-[data-slot='action-chip'], [data-slot='action-chip'] * { text-transform: none; }
+[data-slot='action-chip'] {
+  border-radius: 8px;
+}
+[data-slot='action-chip'],
+[data-slot='action-chip'] * {
+  text-transform: none;
+}
 
 /* ---- Abas sublinhadas (desde 08/12/2026; antes, a pílula cinza do Chatwoot): linha de 1 px na largura toda e, na aba
    atual, o texto e o ícone em azul primário com a barra de 3 px de cantos redondos sobre a linha, da largura do conteúdo.
@@ -180,7 +272,10 @@
   gap: 0;
   overflow: visible;
 }
-:is(:root, :root[data-shell]) .orvya-tab-bar [data-slot='navigation-menu-list'] { flex-wrap: nowrap; gap: 0; }
+:is(:root, :root[data-shell]) .orvya-tab-bar [data-slot='navigation-menu-list'] {
+  flex-wrap: nowrap;
+  gap: 0;
+}
 :is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab {
   position: relative;
   height: 2.75rem;
@@ -192,12 +287,20 @@
   background: none;
   color: var(--muted-foreground);
   font-weight: 500;
-  transition: color .2s ease-out;
+  transition: color 0.2s ease-out;
 }
-:is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab :is(svg, [data-symbol]) { color: inherit; }
-:is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab:is(:hover, [aria-expanded='true']) { color: var(--foreground); }
-:is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab:is([aria-selected='true'], [aria-current='page']) { color: var(--primary); }
-:is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab:is([aria-selected='true'], [aria-current='page'])::after {
+:is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab :is(svg, [data-symbol]) {
+  color: inherit;
+}
+:is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab:is(:hover, [aria-expanded='true']) {
+  color: var(--foreground);
+}
+:is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab:is([aria-selected='true'], [aria-current='page']) {
+  color: var(--primary);
+}
+:is(:root, :root[data-shell])
+  .orvya-tab-bar
+  .orvya-tab:is([aria-selected='true'], [aria-current='page'])::after {
   content: '';
   position: absolute;
   inset: auto 0.875rem 0;
@@ -205,7 +308,9 @@
   border-radius: 3px 3px 0 0;
   background: var(--primary);
 }
-:is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab:focus-visible { outline-offset: -2px; }
+:is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab:focus-visible {
+  outline-offset: -2px;
+}
 .orvya-tab-count {
   display: inline-flex;
   align-items: center;
@@ -220,15 +325,26 @@
   font-weight: 500;
   line-height: 1;
 }
-.orvya-tab:is([aria-selected='true'], [aria-current='page']) .orvya-tab-count { background: var(--primary-soft-border); color: var(--primary-soft-foreground); }
+.orvya-tab:is([aria-selected='true'], [aria-current='page']) .orvya-tab-count {
+  background: var(--primary-soft-border);
+  color: var(--primary-soft-foreground);
+}
 @media (prefers-reduced-motion: reduce) {
-  :is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab { transition: none; }
+  :is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab {
+    transition: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :is([data-slot='button'], .group\/button) { transition: none; }
-  :is([data-slot='button'], .group\/button):active { transform: none; }
+  :is([data-slot='button'], .group\/button) {
+    transition: none;
+  }
+  :is([data-slot='button'], .group\/button):active {
+    transform: none;
+  }
 }
 
 /* Busca do cabeçalho: o hover fica igual ao foco, com a borda azul primária (05/12/2026). */
-.header-search [data-field-frame]:hover:not(:disabled, [aria-disabled='true'], :has(:disabled)) { border-color: var(--primary); }
+.header-search [data-field-frame]:hover:not(:disabled, [aria-disabled='true'], :has(:disabled)) {
+  border-color: var(--primary);
+}

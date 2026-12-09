@@ -30,7 +30,8 @@ export const efiKey = (accountId: string, ...rest: unknown[]) => ['efi', account
 export function useEfiCertificate(accountId: string, enabled = true) {
   return useQuery({
     queryKey: efiKey(accountId, 'certificate'),
-    queryFn: ({ signal }: { signal: AbortSignal }) => api.get<EfiCertificate>(`${efiBase(accountId)}/certificate`, undefined, { signal }),
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<EfiCertificate>(`${efiBase(accountId)}/certificate`, undefined, { signal }),
     enabled: enabled && !!accountId,
   });
 }

@@ -13,7 +13,10 @@ import { PaymentMethods } from './PaymentMethods';
  * Forma de pagamento da fatura: a própria forma da fatura ou, quando ela é paga na página do provedor (`UNDEFINED`,
  * cartão e faturas legadas), a forma escolhida para o plano. A fatura não oferece escolha de forma.
  */
-export function invoicePayMethod(invoice: Pick<PlanInvoice, 'billingType'>, preferred?: string | null): BillingType {
+export function invoicePayMethod(
+  invoice: Pick<PlanInvoice, 'billingType'>,
+  preferred?: string | null,
+): BillingType {
   return isBillingType(invoice.billingType) ? invoice.billingType : planBillingType(preferred);
 }
 
@@ -107,12 +110,7 @@ export function InvoicePayment({
         </Button>
       )}
       {!compact && canPix && (
-        <Button
-          size="sm"
-          variant="outline"
-          icon={<Icon name="qrcode" />}
-          onClick={() => onPix(invoice.id)}
-        >
+        <Button size="sm" variant="outline" icon={<Icon name="qrcode" />} onClick={() => onPix(invoice.id)}>
           PIX copia e cola
         </Button>
       )}
@@ -150,7 +148,13 @@ export function PixModal({
 }
 
 /** QR Code e código copia e cola do PIX, usados no modal e no pagamento dentro do checkout. */
-export function PixPanel({ invoiceId, scope = 'tenant' }: { invoiceId: string; scope?: 'tenant' | 'platform' }) {
+export function PixPanel({
+  invoiceId,
+  scope = 'tenant',
+}: {
+  invoiceId: string;
+  scope?: 'tenant' | 'platform';
+}) {
   const prefix = scope === 'platform' ? '/superadmin/invoices' : '/subscription/invoices';
   const q = useQuery({
     queryKey: [scope === 'platform' ? 'sa' : 'subscription', 'pix', invoiceId],
@@ -277,8 +281,8 @@ export function BoletoPanel({ invoice }: { invoice: PlanInvoice }) {
         </Button>
       )}
       <p className="text-center text-xs leading-5 text-muted-foreground">
-        Vencimento em {date(q.data?.dueDate ?? invoice.dueDate)}. A compensação do boleto pode levar até 3 dias
-        úteis; o plano é ativado automaticamente em seguida.
+        Vencimento em {date(q.data?.dueDate ?? invoice.dueDate)}. A compensação do boleto pode levar até 3
+        dias úteis; o plano é ativado automaticamente em seguida.
       </p>
     </div>
   );
@@ -312,7 +316,11 @@ export function InvoicePaymentPanel({
     );
   if (!method)
     return invoice.invoiceUrl ? (
-      <Button block icon={<Icon name="external-link" />} onClick={() => window.open(invoice.invoiceUrl!, '_blank', 'noopener,noreferrer')}>
+      <Button
+        block
+        icon={<Icon name="external-link" />}
+        onClick={() => window.open(invoice.invoiceUrl!, '_blank', 'noopener,noreferrer')}
+      >
         Pagar fatura
       </Button>
     ) : null;
@@ -320,13 +328,15 @@ export function InvoicePaymentPanel({
     <div className="space-y-5">
       {method === 'PIX' && <PixPanel invoiceId={invoice.id} />}
       {method === 'BOLETO' && <BoletoPanel invoice={invoice} />}
-      {method === 'CREDIT_CARD' && cardInApp && <CardPaymentPanel invoice={invoice} holder={holder} email={email} />}
+      {method === 'CREDIT_CARD' && cardInApp && (
+        <CardPaymentPanel invoice={invoice} holder={holder} email={email} />
+      )}
       {method === 'CREDIT_CARD' && !cardInApp && (
         <div className="space-y-4 text-center">
           <p className="flex items-start gap-2 rounded-lg border bg-muted/30 p-4 text-left text-sm leading-6 text-muted-foreground">
             <Icon name="lock" size="sm" className="mt-0.5 shrink-0" />
-            Você informará os dados do cartão diretamente no ambiente seguro do Asaas. O Orvya não recebe nem armazena o
-            número do cartão.
+            Você informará os dados do cartão diretamente no ambiente seguro do Asaas. O Orvya não recebe nem
+            armazena o número do cartão.
           </p>
           <Button
             block
@@ -376,13 +386,16 @@ export function InvoicePayModal({
 }) {
   const methods = invoiceMethods(invoice, cardInApp);
   const preferredMethod = invoicePayMethod(invoice, preferred);
-  const [method, setMethod] = useState<BillingType | undefined>(methods.includes(preferredMethod) ? preferredMethod : methods[0]);
+  const [method, setMethod] = useState<BillingType | undefined>(
+    methods.includes(preferredMethod) ? preferredMethod : methods[0],
+  );
   return (
     <Modal
       open
       onClose={onClose}
       title="Pagar fatura"
-      description={`${money(invoice.value)} · vencimento em ${date(invoice.dueDate)}`} size="medium"
+      description={`${money(invoice.value)} · vencimento em ${date(invoice.dueDate)}`}
+      size="medium"
       footer={
         <Button variant="outline" onClick={onClose}>
           Fechar
@@ -390,12 +403,18 @@ export function InvoicePayModal({
       }
     >
       <div className="space-y-5">
-        {methods.length > 1 && method && <PaymentMethods value={method} onChange={setMethod} options={methods} />}
+        {methods.length > 1 && method && (
+          <PaymentMethods value={method} onChange={setMethod} options={methods} />
+        )}
         {method === 'CREDIT_CARD' && <CardPaymentPanel invoice={invoice} holder={holder} email={email} />}
         {method === 'PIX' && <PixPanel invoiceId={invoice.id} />}
         {method === 'BOLETO' && <BoletoPanel invoice={invoice} />}
         {!method && invoice.invoiceUrl && (
-          <Button block icon={<Icon name="external-link" />} onClick={() => window.open(invoice.invoiceUrl!, '_blank', 'noopener,noreferrer')}>
+          <Button
+            block
+            icon={<Icon name="external-link" />}
+            onClick={() => window.open(invoice.invoiceUrl!, '_blank', 'noopener,noreferrer')}
+          >
             Abrir fatura
           </Button>
         )}

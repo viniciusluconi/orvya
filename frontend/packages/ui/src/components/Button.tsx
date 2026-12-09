@@ -14,7 +14,19 @@ export type ButtonProps = ComponentProps<typeof ShadButton> & {
 
 /** Ações do aplicativo usam as variantes shadcn e a escala compartilhada de tamanhos. */
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { loading, icon, iconRight, block, className, children, disabled, title, type = 'button', asChild, ...props },
+  {
+    loading,
+    icon,
+    iconRight,
+    block,
+    className,
+    children,
+    disabled,
+    title,
+    type = 'button',
+    asChild,
+    ...props
+  },
   ref,
 ) {
   // Com `asChild` o Slot exige um único elemento (ex.: <Link>): ícones e carregamento ficam a cargo do filho.
@@ -30,13 +42,20 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   // aparecer; o `disabled` nativo tira o botão do teclado e o `pointer-events: none` impede o tooltip.
   const explained = !!disabled && !loading && !!title && title !== props['aria-label'];
   const hasText = children !== undefined && children !== null && children !== false && children !== '';
-  const block_ = (event: { preventDefault: () => void; stopPropagation: () => void }) => { event.preventDefault(); event.stopPropagation(); };
-  const guarded = explained ? {
-    onClick: block_,
-    onPointerDown: block_,
-    // Gatilhos de menu também abrem pelas setas. Não repassa atalhos à ação desabilitada; Tab e Escape continuam nativos.
-    onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => { if (['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(event.key)) block_(event); },
-  } : {};
+  const block_ = (event: { preventDefault: () => void; stopPropagation: () => void }) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  const guarded = explained
+    ? {
+        onClick: block_,
+        onPointerDown: block_,
+        // Gatilhos de menu também abrem pelas setas. Não repassa atalhos à ação desabilitada; Tab e Escape continuam nativos.
+        onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => {
+          if (['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(event.key)) block_(event);
+        },
+      }
+    : {};
   return (
     <Tooltip content={title}>
       <ShadButton
@@ -53,7 +72,11 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         {loading ? <Spinner /> : hasText ? null : icon}
         {children}
         {/* Gatilho de menu com texto: a seta tem 16 px, a mesma do "Adicionar" do cabeçalho e do botão do perfil. */}
-        {iconRight && hasText && props['aria-haspopup'] ? <span className="inline-flex [&_svg]:size-4!">{iconRight}</span> : iconRight}
+        {iconRight && hasText && props['aria-haspopup'] ? (
+          <span className="inline-flex [&_svg]:size-4!">{iconRight}</span>
+        ) : (
+          iconRight
+        )}
       </ShadButton>
     </Tooltip>
   );
@@ -63,9 +86,20 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 export const actionHover = 'hover:bg-action-hover aria-expanded:bg-action-hover';
 
 export const IconButton = forwardRef<HTMLButtonElement, ButtonProps & { label: string }>(function IconButton(
-  { label, variant = 'ghost', size = 'icon-sm', className, ...props }, ref,
+  { label, variant = 'ghost', size = 'icon-sm', className, ...props },
+  ref,
 ) {
-  return <Button ref={ref} variant={variant} size={size} aria-label={label} title={label} className={cn(variant === 'ghost' && ['rounded-full', actionHover], className)} {...props} />;
+  return (
+    <Button
+      ref={ref}
+      variant={variant}
+      size={size}
+      aria-label={label}
+      title={label}
+      className={cn(variant === 'ghost' && ['rounded-full', actionHover], className)}
+      {...props}
+    />
+  );
 });
 
 /**
@@ -73,14 +107,30 @@ export const IconButton = forwardRef<HTMLButtonElement, ButtonProps & { label: s
  * altura dos campos, com fundo cinza claro e o ícone no azul primário. No cabeçalho dos cartões, use o `SectionAction`, que
  * só mostra a caixa no hover; nas linhas de listas, o `RowActionButton`.
  */
-export const BoxIconButton = forwardRef<HTMLButtonElement, Omit<ButtonProps, 'children' | 'icon' | 'variant' | 'size'> & { label: string; icon?: 'plus' | 'edit'; /** Sem fundo em repouso; a caixa aparece no hover e com o menu aberto. */ quiet?: boolean }>(function BoxIconButton(
-  { icon = 'plus', quiet, className, ...props }, ref,
-) {
+export const BoxIconButton = forwardRef<
+  HTMLButtonElement,
+  Omit<ButtonProps, 'children' | 'icon' | 'variant' | 'size'> & {
+    label: string;
+    icon?: 'plus' | 'edit';
+    /** Sem fundo em repouso; a caixa aparece no hover e com o menu aberto. */ quiet?: boolean;
+  }
+>(function BoxIconButton({ icon = 'plus', quiet, className, ...props }, ref) {
   // O desenho do `edit` ocupa mais da caixa do ícone que o do `plus`: com 17 px, os dois parecem do mesmo tamanho.
-  return <IconButton ref={ref} {...props} variant={quiet ? 'ghost' : 'filter'} size="icon-sm"
-    className={cn('text-primary!', quiet && 'no-fill rounded-control-md! hover:bg-secondary aria-expanded:bg-secondary', className)}>
-    <Icon name={icon} aria-hidden className={icon === 'edit' ? 'size-[17px]!' : undefined} />
-  </IconButton>;
+  return (
+    <IconButton
+      ref={ref}
+      {...props}
+      variant={quiet ? 'ghost' : 'filter'}
+      size="icon-sm"
+      className={cn(
+        'text-primary!',
+        quiet && 'no-fill rounded-control-md! hover:bg-secondary aria-expanded:bg-secondary',
+        className,
+      )}
+    >
+      <Icon name={icon} aria-hidden className={icon === 'edit' ? 'size-[17px]!' : undefined} />
+    </IconButton>
+  );
 });
 
 /**
@@ -94,24 +144,42 @@ export const rowActionHover = 'rounded-full hover:bg-action-hover! aria-expanded
  * Botão de ação das listagens (concluir, prioridade, responsável, reagendar, editar, excluir, "Mais ações"…): o
  * `IconButton` com o fundo de `rowActionHover` em todos os estados, também quando é o gatilho de um menu.
  */
-export const RowActionButton = forwardRef<HTMLButtonElement, ButtonProps & { label: string }>(function RowActionButton(
-  { className, children, ...props }, ref,
-) {
-  return <IconButton ref={ref} data-row-action="" variant="ghost" size="icon-sm" {...props} className={cn(rowActionHover, className)}>
-    {children}
-  </IconButton>;
-});
+export const RowActionButton = forwardRef<HTMLButtonElement, ButtonProps & { label: string }>(
+  function RowActionButton({ className, children, ...props }, ref) {
+    return (
+      <IconButton
+        ref={ref}
+        data-row-action=""
+        variant="ghost"
+        size="icon-sm"
+        {...props}
+        className={cn(rowActionHover, className)}
+      >
+        {children}
+      </IconButton>
+    );
+  },
+);
 
 /**
  * Alça de arrastar das listas e tabelas reordenáveis (planos do Super Admin, atividades de um workflow): botão só de
  * ícone com a mesma caixa e o mesmo hover das ações de linha. Recebe os `attributes` e `listeners` do dnd-kit; o
  * `label` diz o que se reordena ("Reordenar <item>"). Sem dica flutuante, que acompanharia o ponteiro durante o arraste.
  */
-export const DragHandle = forwardRef<HTMLButtonElement, Omit<ButtonProps, 'children' | 'variant' | 'size' | 'icon' | 'title'> & { label: string }>(function DragHandle(
-  { label, className, ...props }, ref,
-) {
+export const DragHandle = forwardRef<
+  HTMLButtonElement,
+  Omit<ButtonProps, 'children' | 'variant' | 'size' | 'icon' | 'title'> & { label: string }
+>(function DragHandle({ label, className, ...props }, ref) {
   return (
-    <Button ref={ref} variant="ghost" size="icon-sm" aria-label={label} data-drag-handle="" {...props} className={cn('cursor-grab rounded-full active:cursor-grabbing', actionHover, className)}>
+    <Button
+      ref={ref}
+      variant="ghost"
+      size="icon-sm"
+      aria-label={label}
+      data-drag-handle=""
+      {...props}
+      className={cn('cursor-grab rounded-full active:cursor-grabbing', actionHover, className)}
+    >
       <Icon name="grip-vertical" />
     </Button>
   );

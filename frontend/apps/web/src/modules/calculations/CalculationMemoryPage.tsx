@@ -1,8 +1,25 @@
-import { TableHeader as MatrixHeader, TableRow as MatrixRow, TableHead as MatrixHead, TableBody as MatrixBody, TableCell as MatrixCell, TableFooter as MatrixFooter } from '@orvya/ui/shadcn/table';
+import {
+  TableHeader as MatrixHeader,
+  TableRow as MatrixRow,
+  TableHead as MatrixHead,
+  TableBody as MatrixBody,
+  TableCell as MatrixCell,
+  TableFooter as MatrixFooter,
+} from '@orvya/ui/shadcn/table';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Banner, Button, Card, EmptyState, Icon, PageHeader, PageLoading, TableSurface, useToast } from '@orvya/ui';
+import {
+  Banner,
+  Button,
+  Card,
+  EmptyState,
+  Icon,
+  PageHeader,
+  PageLoading,
+  TableSurface,
+  useToast,
+} from '@orvya/ui';
 import type { CalculationInput } from '@orvya/shared/calc/engine/types';
 import type { ComputeResponse } from '@orvya/shared/calc/contracts';
 import { buildSheet } from '@orvya/shared/calc/presentation/sheet';
@@ -36,7 +53,14 @@ export default function CalculationMemoryPage() {
   };
 
   if (detail.isPending) return <PageLoading />;
-  if (detail.error) return <ErrorCard title="Não foi possível carregar o cálculo." error={detail.error} onRetry={() => void detail.refetch()} />;
+  if (detail.error)
+    return (
+      <ErrorCard
+        title="Não foi possível carregar o cálculo."
+        error={detail.error}
+        onRetry={() => void detail.refetch()}
+      />
+    );
   const result = detail.data.lastResult;
   const sheet = result ? buildSheet(result.input, result.result, result.computedAt) : null;
   const edit = () => navigate(`/app/calculos/${id}`);
@@ -67,7 +91,16 @@ export default function CalculationMemoryPage() {
                 >
                   Salvar em Documentos
                 </Button>
-                <Button icon={<Icon name="download" />} loading={busy} onClick={() => run('Gerando PDF do cálculo…', async () => { await api.download(`/calculations/${id}/pdf`); return 'PDF baixado.'; })}>
+                <Button
+                  icon={<Icon name="download" />}
+                  loading={busy}
+                  onClick={() =>
+                    run('Gerando PDF do cálculo…', async () => {
+                      await api.download(`/calculations/${id}/pdf`);
+                      return 'PDF baixado.';
+                    })
+                  }
+                >
                   Baixar PDF
                 </Button>
               </>
@@ -90,7 +123,9 @@ export default function CalculationMemoryPage() {
       ) : (
         <Card>
           {sheet.headerLines.map((l, i) => (
-            <p key={i} className="m-0 text-sm">{l}</p>
+            <p key={i} className="m-0 text-sm">
+              {l}
+            </p>
           ))}
           <div className="max-w-full overflow-auto">
             <TableSurface compact className="[&_th]:bg-muted" caption="Resultado detalhado">

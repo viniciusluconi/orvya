@@ -4,59 +4,26 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
-    "lib": [
-      "ES2022",
-      "DOM",
-      "DOM.Iterable"
-    ],
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "noEmit": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "types": [
-      "vite/client"
-    ],
+    "types": ["vite/client"],
     "baseUrl": ".",
     "paths": {
-      "@/*": [
-        "src/*"
-      ],
-      "@orvya/shared/calc/*": [
-        "../../packages/shared/src/calc/*"
-      ],
-      "@orvya/shared": [
-        "../../packages/shared/src/index.ts"
-      ],
-      "@orvya/ui/shadcn/*": [
-        "../../packages/ui/src/shadcn/*"
-      ],
-      "@orvya/ui/lib/*": [
-        "../../packages/ui/src/lib/*"
-      ],
-      "@orvya/ui/hooks/*": [
-        "../../packages/ui/src/hooks/*"
-      ],
-      "@orvya/ui": [
-        "../../packages/ui/src/index.ts"
-      ],
-      "@orvya/tokens": [
-        "../../packages/tokens/dist/tokens.ts"
-      ],
-      "@orvya/ui/shadcn": [
-        "../../packages/ui/src/shadcn"
-      ],
-      "@orvya/ui/lib": [
-        "../../packages/ui/src/lib"
-      ],
-      "@orvya/ui/hooks": [
-        "../../packages/ui/src/hooks"
-      ],
-      "@orvya/ui/icons": [
-        "../../packages/ui/src/icons.tsx"
-      ]
+      "@/*": ["src/*"],
+      "@orvya/shared/calc/*": ["../../packages/shared/src/calc/*"],
+      "@orvya/shared": ["../../packages/shared/src/index.ts"],
+      "@orvya/ui/shadcn/*": ["../../packages/ui/src/shadcn/*"],
+      "@orvya/ui/lib/*": ["../../packages/ui/src/lib/*"],
+      "@orvya/ui/hooks/*": ["../../packages/ui/src/hooks/*"],
+      "@orvya/ui": ["../../packages/ui/src/index.ts"],
+      "@orvya/tokens": ["../../packages/tokens/dist/tokens.ts"],
+      "@orvya/ui/shadcn": ["../../packages/ui/src/shadcn"],
+      "@orvya/ui/lib": ["../../packages/ui/src/lib"],
+      "@orvya/ui/hooks": ["../../packages/ui/src/hooks"],
+      "@orvya/ui/icons": ["../../packages/ui/src/icons.tsx"]
     }
   },
-  "include": [
-    "src",
-    "../../packages/ui/src"
-  ]
+  "include": ["src", "../../packages/ui/src"]
 }

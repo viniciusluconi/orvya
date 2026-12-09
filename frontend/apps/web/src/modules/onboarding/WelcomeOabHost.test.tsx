@@ -9,26 +9,46 @@ import { closeWelcomeOab, openWelcomeOab } from './welcomeOabState';
 
 const auth = vi.hoisted(() => ({ pending: true, refresh: vi.fn() }));
 vi.mock('@/lib/auth', () => ({
-  useMe: () => ({ user: { id: 'user', welcomeOabPending: auth.pending }, tenant: { id: 'office', readOnly: false }, impersonation: null }),
+  useMe: () => ({
+    user: { id: 'user', welcomeOabPending: auth.pending },
+    tenant: { id: 'office', readOnly: false },
+    impersonation: null,
+  }),
   usePerms: () => ({ can: () => true, feature: () => true }),
   useRefreshMe: () => auth.refresh,
 }));
 const clients: QueryClient[] = [];
 beforeEach(() => {
-  auth.pending = true; auth.refresh.mockReset();
+  auth.pending = true;
+  auth.refresh.mockReset();
   localStorage.clear();
   closeWelcomeOab();
   vi.spyOn(api, 'get').mockResolvedValue({ search: null });
 });
-afterEach(() => { cleanup(); clients.splice(0).forEach((client) => client.clear()); vi.restoreAllMocks(); });
+afterEach(() => {
+  cleanup();
+  clients.splice(0).forEach((client) => client.clear());
+  vi.restoreAllMocks();
+});
 function open(entry = '/app/workspace') {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } }); clients.push(client);
-  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[entry]}><FeedbackProvider><WelcomeOabHost /></FeedbackProvider></MemoryRouter></QueryClientProvider>);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  clients.push(client);
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[entry]}>
+        <FeedbackProvider>
+          <WelcomeOabHost />
+        </FeedbackProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
 }
 it('com a OAB vinda da busca pública do site, importa logo depois do cadastro sem pedir de novo', async () => {
   const post = vi.spyOn(api, 'post').mockResolvedValue({ id: 'search' } as never);
   open('/app/workspace?oab=123456&uf=pr');
-  await waitFor(() => expect(post).toHaveBeenCalledWith('/lawsuit-monitors/welcome-oab', { oabNumber: '123456', oabUf: 'PR' }));
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith('/lawsuit-monitors/welcome-oab', { oabNumber: '123456', oabUf: 'PR' }),
+  );
   expect(post).toHaveBeenCalledTimes(1);
 });
 it('não abre sozinho: o modal só aparece pelo lembrete, e "Agora não" fecha sem buscar', async () => {
@@ -57,7 +77,9 @@ it('"Não tenho OAB" encerra as boas-vindas no servidor sem iniciar busca', asyn
 it('valida OAB e UF, inicia a busca padrão e libera a interface com progresso', async () => {
   const post = vi.spyOn(api, 'post').mockImplementation(async () => {
     auth.pending = false;
-    vi.mocked(api.get).mockResolvedValue({ search: { id: 'search', status: 'RUNNING', pending: true, found: 2, imported: 1, failed: 0 } });
+    vi.mocked(api.get).mockResolvedValue({
+      search: { id: 'search', status: 'RUNNING', pending: true, found: 2, imported: 1, failed: 0 },
+    });
     return { id: 'search' };
   });
   open();
@@ -68,18 +90,37 @@ it('valida OAB e UF, inicia a busca padrão e libera a interface com progresso',
   fireEvent.change(screen.getByLabelText(/Número da OAB/), { target: { value: '123.456a' } });
   fireEvent.change(screen.getByLabelText(/Estado \(UF\)/), { target: { value: 'SP' } });
   fireEvent.click(screen.getByRole('button', { name: 'Buscar meus processos' }));
-  await waitFor(() => expect(post).toHaveBeenCalledWith('/lawsuit-monitors/welcome-oab', { oabNumber: '123456A', oabUf: 'SP' }));
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith('/lawsuit-monitors/welcome-oab', { oabNumber: '123456A', oabUf: 'SP' }),
+  );
   await screen.findByText('1 adicionado · 2 encontrados');
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(screen.queryByText(/vagas de monitoramento/)).toBeNull();
-  expect(screen.getByRole('link', { name: 'Ver resultados' }).getAttribute('href')).toContain('search=search');
+  expect(screen.getByRole('link', { name: 'Ver resultados' }).getAttribute('href')).toContain(
+    'search=search',
+  );
 });
 it('conta os processos monitorados e avisa quando as vagas do plano acabam', async () => {
   auth.pending = false;
-  vi.mocked(api.get).mockResolvedValue({ search: { id: 'search', status: 'RUNNING', pending: true, found: 5, imported: 3, monitored: 2, monitoringFull: true, failed: 0 } });
+  vi.mocked(api.get).mockResolvedValue({
+    search: {
+      id: 'search',
+      status: 'RUNNING',
+      pending: true,
+      found: 5,
+      imported: 3,
+      monitored: 2,
+      monitoringFull: true,
+      failed: 0,
+    },
+  });
   open();
   await screen.findByText('3 adicionados · 5 encontrados · 2 monitorados');
-  expect(screen.getByText('Não há mais vagas de monitoramento no plano. Os demais processos ficam sem monitoramento.')).toBeTruthy();
+  expect(
+    screen.getByText(
+      'Não há mais vagas de monitoramento no plano. Os demais processos ficam sem monitoramento.',
+    ),
+  ).toBeTruthy();
 });
 it('não abre o modal depois que a etapa já foi concluída', async () => {
   auth.pending = false;

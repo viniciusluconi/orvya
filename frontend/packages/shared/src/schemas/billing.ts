@@ -23,9 +23,19 @@ const bDesc = (max = 1000) =>
   z.string({ error: 'Obrigatório' }).trim().min(1, 'Obrigatório').max(max, `Máximo de ${max} caracteres`);
 
 export const HONORARY_KINDS = ['FIXED', 'SUCCESS_PERCENTAGE'] as const;
-export const HONORARY_STATUS_LABEL: Record<string, string> = { TO_BILL: 'A faturar', BILLED: 'Faturado', RECEIVED: 'Recebido', PENDING_SUCCESS: 'Aguardando êxito' };
+export const HONORARY_STATUS_LABEL: Record<string, string> = {
+  TO_BILL: 'A faturar',
+  BILLED: 'Faturado',
+  RECEIVED: 'Recebido',
+  PENDING_SUCCESS: 'Aguardando êxito',
+};
 export const EXPENSE_KINDS = ['CLIENT_EXPENSE', 'ADVANCE'] as const;
-export const EXPENSE_STATUS_LABEL: Record<string, string> = { TO_REIMBURSE: 'A reembolsar', BILLED: 'Faturada', REIMBURSED: 'Reembolsada', ADVANCED: 'Adiantado' };
+export const EXPENSE_STATUS_LABEL: Record<string, string> = {
+  TO_REIMBURSE: 'A reembolsar',
+  BILLED: 'Faturada',
+  REIMBURSED: 'Reembolsada',
+  ADVANCED: 'Adiantado',
+};
 
 /** Vínculos comuns dos itens de faturamento. */
 const billingLinks = {
@@ -46,14 +56,21 @@ export const honoraryCreateSchema = z
   .object({
     kind: z.enum(HONORARY_KINDS).default('FIXED'),
     items: z.array(honoraryRowSchema).max(60, 'Máximo de 60 linhas').optional().default([]),
-    successPct: z.coerce.number({ error: 'Obrigatório' }).gt(0, 'Informe o percentual').max(100, 'Percentual inválido').optional().nullable(),
+    successPct: z.coerce
+      .number({ error: 'Obrigatório' })
+      .gt(0, 'Informe o percentual')
+      .max(100, 'Percentual inválido')
+      .optional()
+      .nullable(),
     alertOnClose: z.boolean().optional().default(false),
     description: z.string().trim().max(1000).optional().nullable(),
     ...billingLinks,
   })
   .superRefine((v, ctx) => {
-    if (!v.matterId && !v.consultationId) ctx.addIssue({ code: 'custom', path: ['matterId'], message: 'Obrigatório' });
-    if (v.kind === 'FIXED' && v.items.length === 0) ctx.addIssue({ code: 'custom', path: ['items'], message: 'Adicione ao menos uma linha' });
+    if (!v.matterId && !v.consultationId)
+      ctx.addIssue({ code: 'custom', path: ['matterId'], message: 'Obrigatório' });
+    if (v.kind === 'FIXED' && v.items.length === 0)
+      ctx.addIssue({ code: 'custom', path: ['items'], message: 'Adicione ao menos uma linha' });
     if (v.kind === 'SUCCESS_PERCENTAGE') {
       if (!v.successPct) ctx.addIssue({ code: 'custom', path: ['successPct'], message: 'Obrigatório' });
       if (!v.description) ctx.addIssue({ code: 'custom', path: ['description'], message: 'Obrigatório' });

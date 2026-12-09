@@ -6,7 +6,15 @@ import { isValidCnj, onlyDigits } from '../validators';
 /** Modos persistidos em `LawsuitMonitor.mode`. `COURT_SELECTION` é legado: só o CNJ em um tribunal escolhido. */
 export const LAWSUIT_MONITOR_MODES = ['CNJ', 'COURT_SELECTION', 'OAB_BATCH', 'MODALITY'] as const;
 export type LawsuitMonitorMode = (typeof LAWSUIT_MONITOR_MODES)[number];
-export const LAWSUIT_MONITOR_STATUSES = ['QUEUED', 'RUNNING', 'PAUSED', 'FOUND', 'NOT_FOUND', 'FAILED', 'LINKED'] as const;
+export const LAWSUIT_MONITOR_STATUSES = [
+  'QUEUED',
+  'RUNNING',
+  'PAUSED',
+  'FOUND',
+  'NOT_FOUND',
+  'FAILED',
+  'LINKED',
+] as const;
 export type LawsuitMonitorStatus = (typeof LAWSUIT_MONITOR_STATUSES)[number];
 export const LAWSUIT_MONITOR_STATUS_LABEL: Record<LawsuitMonitorStatus, string> = {
   QUEUED: 'Na fila',
@@ -84,7 +92,11 @@ export const LAWSUIT_SEARCH_KIND: Record<LawsuitSearchKind, LawsuitSearchKindInf
 export function lawsuitSearchKindOf(mode: string | null | undefined): LawsuitSearchKind | null {
   if (!mode) return null;
   if ((LAWSUIT_SEARCH_KINDS as readonly string[]).includes(mode)) return mode as LawsuitSearchKind;
-  return LAWSUIT_SEARCH_KINDS.find((kind) => (LAWSUIT_SEARCH_KIND[kind].modes as readonly string[]).includes(mode)) ?? null;
+  return (
+    LAWSUIT_SEARCH_KINDS.find((kind) =>
+      (LAWSUIT_SEARCH_KIND[kind].modes as readonly string[]).includes(mode),
+    ) ?? null
+  );
 }
 
 /** A importação de um resultado desta busca solicita monitoramento automaticamente. */
@@ -101,7 +113,10 @@ export const lawsuitSearchResultsPath = (search: { id: string; mode: string }) =
 
 /** "a, b; c" ou array → lista de números CNJ (só dígitos). */
 export function splitCnjList(v: string | string[]): string[] {
-  const parts = (Array.isArray(v) ? v : [v]).flatMap((s) => s.split(/[,;\n]/)).map((s) => s.trim()).filter(Boolean);
+  const parts = (Array.isArray(v) ? v : [v])
+    .flatMap((s) => s.split(/[,;\n]/))
+    .map((s) => s.trim())
+    .filter(Boolean);
   return parts.map(onlyDigits);
 }
 
@@ -117,10 +132,15 @@ export const oabNumberSchema = z
 const cnjNumbersSchema = z.union([z.string(), z.array(z.string())]).superRefine((v, ctx) => {
   const list = [...new Set(splitCnjList(v))];
   if (list.length === 0) ctx.addIssue({ code: 'custom', message: 'Informe ao menos um número CNJ' });
-  else if (list.length > MAX_CNJ_PER_SEARCH) ctx.addIssue({ code: 'custom', message: `Máximo de ${MAX_CNJ_PER_SEARCH} números por busca` });
+  else if (list.length > MAX_CNJ_PER_SEARCH)
+    ctx.addIssue({ code: 'custom', message: `Máximo de ${MAX_CNJ_PER_SEARCH} números por busca` });
   else {
     const bad = list.filter((n) => !isValidCnj(n));
-    if (bad.length) ctx.addIssue({ code: 'custom', message: `Número CNJ inválido: ${bad.slice(0, 3).join(', ')}${bad.length > 3 ? '…' : ''}` });
+    if (bad.length)
+      ctx.addIssue({
+        code: 'custom',
+        message: `Número CNJ inválido: ${bad.slice(0, 3).join(', ')}${bad.length > 3 ? '…' : ''}`,
+      });
   }
 });
 
@@ -132,7 +152,10 @@ export const lawsuitMonitorCreateSchema = z
       oabNumber: oabNumberSchema,
       oabUf: ufEnum,
       /** Vazio: todos os tribunais. */
-      courtIds: z.array(z.string().min(1)).max(MAX_COURTS_PER_OAB_SEARCH, `Máximo de ${MAX_COURTS_PER_OAB_SEARCH} tribunais`).default([]),
+      courtIds: z
+        .array(z.string().min(1))
+        .max(MAX_COURTS_PER_OAB_SEARCH, `Máximo de ${MAX_COURTS_PER_OAB_SEARCH} tribunais`)
+        .default([]),
     }),
     z.object({
       mode: z.literal('MODALITY'),
@@ -151,13 +174,26 @@ export const lawsuitMonitorCreateSchema = z
   ])
   .superRefine((v, ctx) => {
     if (v.mode !== 'COURT_SELECTION') return;
-    if (v.searchType === 'CNJ' && (!v.cnjNumber || !isValidCnj(v.cnjNumber))) ctx.addIssue({ code: 'custom', path: ['cnjNumber'], message: 'Número CNJ inválido' });
+    if (v.searchType === 'CNJ' && (!v.cnjNumber || !isValidCnj(v.cnjNumber)))
+      ctx.addIssue({ code: 'custom', path: ['cnjNumber'], message: 'Número CNJ inválido' });
     if (v.searchType === 'OAB') {
-      if (!oabNumberSchema.safeParse(v.oabNumber ?? '').success) ctx.addIssue({ code: 'custom', path: ['oabNumber'], message: 'Informe o número da OAB (ex.: 123456 ou 123456A).' });
+      if (!oabNumberSchema.safeParse(v.oabNumber ?? '').success)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['oabNumber'],
+          message: 'Informe o número da OAB (ex.: 123456 ou 123456A).',
+        });
       if (!v.oabUf) ctx.addIssue({ code: 'custom', path: ['oabUf'], message: 'Selecione a UF' });
     }
   });
 export type LawsuitMonitorCreateInput = z.infer<typeof lawsuitMonitorCreateSchema>;
 
-export const LAWSUIT_SEARCH_STATUS_FILTERS = ['PENDING', 'PAUSED', 'FOUND', 'LINKED', 'NOT_FOUND', 'FAILED'] as const;
+export const LAWSUIT_SEARCH_STATUS_FILTERS = [
+  'PENDING',
+  'PAUSED',
+  'FOUND',
+  'LINKED',
+  'NOT_FOUND',
+  'FAILED',
+] as const;
 export type LawsuitSearchStatusFilter = (typeof LAWSUIT_SEARCH_STATUS_FILTERS)[number];

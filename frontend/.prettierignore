@@ -1,0 +1,7 @@
+# Dependências e saída de build: nada aqui é fonte, e reescrever a saída só gera ruído.
+node_modules/
+dist/
+.ds-dist/
+
+# O pnpm é quem escreve e lê o lockfile; reformatá-lo não traz nada e atrapalha a leitura do diff.
+pnpm-lock.yaml

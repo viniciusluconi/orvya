@@ -10,7 +10,8 @@ export const loginSchema = z.object({
 });
 
 /** DDDs em uso no Brasil seguidos do nono dígito (o mesmo padrão de App\Core\Support\Phone no backend). */
-export const MOBILE_PHONE_PATTERN = /^(1[1-9]|2[12478]|3[1-578]|4[1-9]|5[1345]|6[1-9]|7[134579]|8[1-9]|9[1-9])9\d{8}$/;
+export const MOBILE_PHONE_PATTERN =
+  /^(1[1-9]|2[12478]|3[1-578]|4[1-9]|5[1345]|6[1-9]|7[134579]|8[1-9]|9[1-9])9\d{8}$/;
 /** Dígitos digitados ou colados, sem o DDI +55 nem o zero de operadora (como a máscara de telefone). */
 export const mobilePhoneDigits = (value: string) => {
   const d = (value ?? '').replace(/\D/g, '').replace(/^0+/, '');

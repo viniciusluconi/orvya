@@ -3,89 +3,174 @@
 @import './captain.css';
 
 /* Altura do aviso da plataforma no topo do app: uma linha no computador, duas no celular (GlobalNoticeBanner). */
-:root { --notice-banner-h: 36px; }
-@media (max-width: 767px) { :root { --notice-banner-h: 52px; } }
+:root {
+  --notice-banner-h: 36px;
+}
+@media (max-width: 767px) {
+  :root {
+    --notice-banner-h: 52px;
+  }
+}
 
 /* Layout, escala de leitura e acessibilidade; cores e raios pertencem ao preset shadcn. */
 @layer base {
-  html, body, #root { height: 100%; }
-  body { font-size: var(--text-sm); line-height: var(--text-sm--line-height); }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+  }
 
   /* Metade dos 14px anteriores, em ambos os eixos e sem botões de seta. */
-  *::-webkit-scrollbar { width: 7px; height: 7px; }
-  *::-webkit-scrollbar-track { background: var(--scrollbar-track); }
-  *::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 999px; }
-  *::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
-  *::-webkit-scrollbar-corner { background: var(--scrollbar-track); }
+  *::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+  *::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+  *::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 999px;
+  }
+  *::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+  *::-webkit-scrollbar-corner {
+    background: var(--scrollbar-track);
+  }
   @supports not selector(::-webkit-scrollbar) {
-    * { scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track); }
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+    }
   }
   @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
 /* Barras de filtros e ações compactas de listagem; checkboxes mantêm suas dimensões. */
 @layer utilities {
+  /* Dentro de um accordion (FormSection recolhível), a lista embutida de atividades sobe o respiro superior do
+     painel (`pt-4`), para a primeira linha nascer na linha do cabeçalho da seção. Sem isso, o hover da primeira
+     linha flutuava abaixo de uma faixa branca, enquanto o hover das demais linhas nasce colado na divisória de
+     cima. Fica nesta camada e com esta especificidade para vencer o `m-0` da lista. */
+  [data-slot='collapsible-content'] .list-frame--embedded {
+    margin-top: -1rem;
+  }
   /*
    * Botões com texto (tamanhos xs, sm e lg) não levam ícone: só os botões só de ícone (icon-*) mostram o glifo. Ficam as
    * setas de menu e de direção (angle-*), indicadores de ordenação e de carregamento (spinner-third). Exceção: os nomes
    * de arquivo das listas de anexos (`data-file-link`), com o ícone do tipo do arquivo (desde 29/11/2026).
    */
-  [data-slot='button']:is([data-size='xs'], [data-size='sm'], [data-size='lg']):not([data-table-sort], [data-file-link]) > .app-icon:not([data-symbol^='angle-'], [data-symbol='spinner-third']) {
+  [data-slot='button']:is([data-size='xs'], [data-size='sm'], [data-size='lg']):not(
+      [data-table-sort],
+      [data-file-link]
+    )
+    > .app-icon:not([data-symbol^='angle-'], [data-symbol='spinner-third']) {
     display: none;
   }
   /* Setas de listas: 18 px nos controles de 38 px e 16 px nos controles xs; para baixo fechadas e para cima abertas. O
      chevron do Lucide ocupa cerca de 64% da caixa, como o do Material (60%): as caixas voltaram às de antes do SF
      Symbols (29/11/2026). */
-  :is(button, [role='button'], [role='combobox'], summary, [data-slot='dropdown-menu-sub-trigger']) .app-icon:is([data-symbol='angle-down'], [data-symbol='angle-up']),
+  :is(button, [role='button'], [role='combobox'], summary, [data-slot='dropdown-menu-sub-trigger'])
+    .app-icon:is([data-symbol='angle-down'], [data-symbol='angle-up']),
   .app-icon[data-slot='native-select-icon'] {
     width: 18px !important;
     height: 18px !important;
     flex-shrink: 0;
   }
-  :is([data-size='xs'], [data-size='icon-xs']) .app-icon:is([data-symbol='angle-down'], [data-symbol='angle-up']) {
+  :is([data-size='xs'], [data-size='icon-xs'])
+    .app-icon:is([data-symbol='angle-down'], [data-symbol='angle-up']) {
     width: 16px !important;
     height: 16px !important;
   }
 
   /* Filtros antes da pesquisa, com quebra somente quando faltar espaço. */
-  .page-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); min-width: 0; max-width: 100%; }
-  .page-toolbar.items-end { align-items: flex-end; }
-  .page-toolbar > * { min-width: 0; max-width: 100%; }
-  .page-toolbar-group { display: contents; }
-  .page-toolbar-group .size-9\.5 { cursor: pointer; }
-  .page-toolbar > [data-slot="select"] { width: auto; flex: none; }
-  .page-toolbar :is(button[data-size]:not([data-size="icon-xs"], [data-size="xs"]), [data-slot="native-select"], [data-slot="input-group"]) { height: var(--control-h-md); }
+  .page-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+    max-width: 100%;
+  }
+  .page-toolbar.items-end {
+    align-items: flex-end;
+  }
+  .page-toolbar > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .page-toolbar-group {
+    display: contents;
+  }
+  .page-toolbar-group .size-9\.5 {
+    cursor: pointer;
+  }
+  .page-toolbar > [data-slot='select'] {
+    width: auto;
+    flex: none;
+  }
+  .page-toolbar
+    :is(
+      button[data-size]:not([data-size='icon-xs'], [data-size='xs']),
+      [data-slot='native-select'],
+      [data-slot='input-group']
+    ) {
+    height: var(--control-h-md);
+  }
   /* Listas de seleção da barra são campos: fundo transparente e a borda dos filtros, que no hover passa para o azul do
      foco. Os botões de filtro seguem o cinza dos botões outline, como os filtros do Astrea. */
-  .page-toolbar [data-slot="native-select"] {
+  .page-toolbar [data-slot='native-select'] {
     border-color: var(--filter-border);
     background-color: var(--filter-background);
     color: var(--foreground);
   }
-  .page-toolbar button[data-size="icon-sm"] { width: var(--control-h-md); }
+  .page-toolbar button[data-size='icon-sm'] {
+    width: var(--control-h-md);
+  }
   /* Celular: a busca mantém sua largura, limitada a 100% do contêiner; os demais campos podem dividir a linha. */
   @media (max-width: 639px) {
-    .page-toolbar > [style*="width"] { flex: 1 1 9rem; }
+    .page-toolbar > [style*='width'] {
+      flex: 1 1 9rem;
+    }
   }
 
   /* Ações de linha surgem com o mesmo fade e leve deslize em todas as listas (hover ou foco na linha). */
   .list-actions {
-    display: flex; align-items: center; gap: var(--space-0);
+    display: flex;
+    align-items: center;
+    gap: var(--space-0);
     transition-property: opacity, translate;
     transition-duration: 200ms;
     transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
   }
   /* O painel abre em um portal e recebe o foco; o botão na linha continua expandido. */
-  .group\/row:has(button[aria-haspopup][aria-expanded="true"]) .list-actions {
+  .group\/row:has(button[aria-haspopup][aria-expanded='true']) .list-actions {
     opacity: 1;
     translate: none;
     pointer-events: auto;
   }
   /* Ações de linha têm a mesma área, inclusive as que ficam fora do grupo de ações ao passar o mouse. */
-  .list-actions, [data-row-action] { --row-action-size: var(--space-8); }
-  .list-actions :is(button,a):is([data-size='xs'], [data-size='sm'], [data-size='lg']) {
+  .list-actions,
+  [data-row-action] {
+    --row-action-size: var(--space-8);
+  }
+  .list-actions :is(button, a):is([data-size='xs'], [data-size='sm'], [data-size='lg']) {
     height: var(--row-action-size);
   }
   /* O "Mais ações" (`data-more-actions`) fica de fora: tem o tamanho do botão de filtro (38 px, ícone de 20 px) em todo o app. */
@@ -105,7 +190,10 @@
   }
   /* Os botões de ação ficam encostados também no toque (27/11/2026): a área de 38 px já separa os toques. */
   @media (pointer: coarse) {
-    .list-actions, [data-row-action] { --row-action-size: var(--control-h-md); }
+    .list-actions,
+    [data-row-action] {
+      --row-action-size: var(--control-h-md);
+    }
   }
 }
 
@@ -116,7 +204,12 @@
    * linha) ocupam a altura dos controles (38 px), com as opções no centro, alinhadas com os campos ao lado. Listas
    * verticais e caixas dentro de outros contêineres (tabelas, filtros) não mudam.
    */
-  [data-slot='field'] > :is([data-slot='radio-group'][data-layout='inline'], [data-slot='checkbox-field'], :has(> [data-slot='radio-group'][data-layout='inline'])) {
+  [data-slot='field']
+    > :is(
+      [data-slot='radio-group'][data-layout='inline'],
+      [data-slot='checkbox-field'],
+      :has(> [data-slot='radio-group'][data-layout='inline'])
+    ) {
     min-height: var(--control-h-md);
     align-items: center;
     align-content: center;
@@ -130,15 +223,34 @@
   /* Ações de linha de todas as listas (concluir, responsável, reagendar, editar, "Mais ações"): redondas, sem fundo em
      repouso e com o hover num cinza mais escuro que o da linha, para se destacarem nela. O `!important` em camada vence o
      dos botões só de ícone, no fim do arquivo, que está fora das camadas. */
-  .list-actions, [data-row-action] { --action-hover: color-mix(in oklch, var(--secondary), var(--ink-neutral) 16%); }
-  :is([data-row-action], .list-actions [data-size^='icon']):not([data-variant='default'], [data-variant='destructive'], [data-variant='icon-link']) {
+  .list-actions,
+  [data-row-action] {
+    --action-hover: color-mix(in oklch, var(--secondary), var(--ink-neutral) 16%);
+  }
+  :is([data-row-action], .list-actions [data-size^='icon']):not(
+    [data-variant='default'],
+    [data-variant='destructive'],
+    [data-variant='icon-link']
+  ) {
     border-radius: calc(infinity * 1px) !important;
   }
-  :is([data-row-action], .list-actions [data-size^='icon']):not([data-variant='default'], [data-variant='destructive'], [data-variant='icon-link']):not(:hover, [aria-expanded='true']),
-  :is([data-row-action], .list-actions [data-size^='icon']):not([data-variant='default'], [data-variant='destructive'], [data-variant='icon-link']):is(:disabled, [aria-disabled='true']) {
+  :is([data-row-action], .list-actions [data-size^='icon']):not(
+      [data-variant='default'],
+      [data-variant='destructive'],
+      [data-variant='icon-link']
+    ):not(:hover, [aria-expanded='true']),
+  :is([data-row-action], .list-actions [data-size^='icon']):not(
+      [data-variant='default'],
+      [data-variant='destructive'],
+      [data-variant='icon-link']
+    ):is(:disabled, [aria-disabled='true']) {
     background-color: transparent !important;
   }
-  :is([data-row-action], .list-actions [data-size^='icon']):not([data-variant='default'], [data-variant='destructive'], [data-variant='icon-link']):is(:hover, [aria-expanded='true']):not(:disabled, [aria-disabled='true']) {
+  :is([data-row-action], .list-actions [data-size^='icon']):not(
+      [data-variant='default'],
+      [data-variant='destructive'],
+      [data-variant='icon-link']
+    ):is(:hover, [aria-expanded='true']):not(:disabled, [aria-disabled='true']) {
     background-color: var(--action-hover) !important;
   }
   /* Botões dentro dos campos (a seta das opções, limpar, abrir o calendário, mostrar a senha): o campo já tem a borda, sem
@@ -166,121 +278,323 @@
   .activity-reopening [data-activity-completion] {
     animation: activity-check-out 400ms ease-in-out both;
   }
-  .activity-reopening .activity-title-text { animation: activity-title-reopen 700ms 250ms ease-out both; }
-  .activity-returning { animation: activity-row-enter 450ms ease-out both; }
-  .muted { color: var(--muted-foreground); }
-  .small { font-size: var(--text-sm); }
-  .tabular { font-variant-numeric: tabular-nums; }
-  .money-in { color: var(--primary-text); }
-  .money-out { color: var(--destructive); }
-  .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-6); }
-  .grid-main-side { display: grid; grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr); gap: var(--space-6); align-items: start; }
-  .stack { display: flex; flex-direction: column; gap: var(--space-6); }
-  .stack-sm { display: flex; flex-direction: column; gap: var(--space-4); }
-  .row { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+  .activity-reopening .activity-title-text {
+    animation: activity-title-reopen 700ms 250ms ease-out both;
+  }
+  .activity-returning {
+    animation: activity-row-enter 450ms ease-out both;
+  }
+  .muted {
+    color: var(--muted-foreground);
+  }
+  .small {
+    font-size: var(--text-sm);
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .money-in {
+    color: var(--primary-text);
+  }
+  .money-out {
+    color: var(--destructive);
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+  .grid-main-side {
+    display: grid;
+    grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+    gap: var(--space-6);
+    align-items: start;
+  }
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+  }
+  .stack-sm {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+  }
   /* Ações de página: botões ghost só de ícone lado a lado (ou num invólucro de um filho só) ficam a 2px, como no cabeçalho do app; os demais mantêm o gap de 8px. */
-  .icon-actions :is([data-variant='ghost'][data-size^='icon'], :has(> [data-variant='ghost'][data-size^='icon']:only-child))
-    + :is([data-variant='ghost'][data-size^='icon'], :has(> [data-variant='ghost'][data-size^='icon']:only-child)) { margin-left: -0.375rem; }
-  .spacer { flex: 1; }
-  .page-form { max-width: var(--size-form-w); margin: 0 auto; }
-  .form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-4); margin-top: var(--space-7); }
-  .grid-2 > *, .grid-main-side > *, .row > *, .form-actions > * { min-width: 0; max-width: 100%; }
-  .inline-link { text-decoration: underline; text-underline-offset: var(--space-1); }
-  .skip-link { position: fixed; top: var(--space-3); left: var(--space-3); z-index: 50; padding: var(--space-4) var(--space-5); border-radius: var(--radius-sm); background: var(--background); color: var(--primary-text); transform: translateY(-200%); }
-  .skip-link:focus { transform: none; }
-  @media (max-width: 1279px) { .grid-main-side { grid-template-columns: 1fr; } }
-  @media (max-width: 767px) { .grid-2 { grid-template-columns: 1fr; } }
+  .icon-actions
+    :is(
+      [data-variant='ghost'][data-size^='icon'],
+      :has(> [data-variant='ghost'][data-size^='icon']:only-child)
+    )
+    + :is(
+      [data-variant='ghost'][data-size^='icon'],
+      :has(> [data-variant='ghost'][data-size^='icon']:only-child)
+    ) {
+    margin-left: -0.375rem;
+  }
+  .spacer {
+    flex: 1;
+  }
+  .page-form {
+    max-width: var(--size-form-w);
+    margin: 0 auto;
+  }
+  .form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: var(--space-4);
+    margin-top: var(--space-7);
+  }
+  .grid-2 > *,
+  .grid-main-side > *,
+  .row > *,
+  .form-actions > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .inline-link {
+    text-decoration: underline;
+    text-underline-offset: var(--space-1);
+  }
+  .skip-link {
+    position: fixed;
+    top: var(--space-3);
+    left: var(--space-3);
+    z-index: 50;
+    padding: var(--space-4) var(--space-5);
+    border-radius: var(--radius-sm);
+    background: var(--background);
+    color: var(--primary-text);
+    transform: translateY(-200%);
+  }
+  .skip-link:focus {
+    transform: none;
+  }
+  @media (max-width: 1279px) {
+    .grid-main-side {
+      grid-template-columns: 1fr;
+    }
+  }
+  @media (max-width: 767px) {
+    .grid-2 {
+      grid-template-columns: 1fr;
+    }
+  }
 }
 
 @keyframes bulk-bar-reveal {
-  from { grid-template-rows: 0fr; opacity: 0; }
-  to { grid-template-rows: 1fr; opacity: 1; }
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+  to {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
 }
 
 /* Accordions (`Collapsible`: seções dos formulários, `Disclosure` e grupos do menu): abrem e fecham em 200 ms pela altura
    da linha da grade. O corte do excesso vale só durante a animação, para não cortar o anel de foco nem os menus. */
-[data-slot='collapsible-content'] { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr; }
-[data-slot='collapsible-content'][data-state='open'] { animation: collapsible-open 200ms ease-out; }
-[data-slot='collapsible-content'][data-state='closed'] { animation: collapsible-close 200ms ease-out forwards; }
+[data-slot='collapsible-content'] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
+}
+[data-slot='collapsible-content'][data-state='open'] {
+  animation: collapsible-open 200ms ease-out;
+}
+[data-slot='collapsible-content'][data-state='closed'] {
+  animation: collapsible-close 200ms ease-out forwards;
+}
 @keyframes collapsible-open {
-  from { grid-template-rows: 0fr; opacity: 0; overflow: hidden; }
-  to { grid-template-rows: 1fr; opacity: 1; overflow: hidden; }
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    overflow: hidden;
+  }
+  to {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    overflow: hidden;
+  }
 }
 @keyframes collapsible-close {
-  from { grid-template-rows: 1fr; opacity: 1; overflow: hidden; }
-  to { grid-template-rows: 0fr; opacity: 0; overflow: hidden; }
+  from {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    overflow: hidden;
+  }
+  to {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    overflow: hidden;
+  }
 }
 
 @keyframes activity-check-in {
-  from { transform: scale(0.65); opacity: 0.4; }
-  65% { transform: scale(1.15); opacity: 1; }
-  to { transform: scale(1); opacity: 1; }
+  from {
+    transform: scale(0.65);
+    opacity: 0.4;
+  }
+  65% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
 }
 @keyframes activity-check-out {
-  from { transform: scale(1); color: var(--success); }
-  50% { transform: scale(0.7); }
-  to { transform: scale(1); color: var(--foreground); }
+  from {
+    transform: scale(1);
+    color: var(--success);
+  }
+  50% {
+    transform: scale(0.7);
+  }
+  to {
+    transform: scale(1);
+    color: var(--foreground);
+  }
 }
 @keyframes activity-title-reopen {
-  from { background-size: 100% 1px; }
-  to { background-size: 0 1px; }
+  from {
+    background-size: 100% 1px;
+  }
+  to {
+    background-size: 0 1px;
+  }
 }
 @keyframes activity-row-enter {
-  from { opacity: 0; transform: translateY(-8px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 @keyframes activity-title-complete {
-  from { background-size: 0 1px; }
-  to { background-size: 100% 1px; }
+  from {
+    background-size: 0 1px;
+  }
+  to {
+    background-size: 100% 1px;
+  }
 }
 @keyframes activity-row-exit {
-  from { max-height: var(--completion-row-height); opacity: 1; }
-  to { max-height: 0; min-height: 0; padding-block: 0; border-bottom-width: 0; opacity: 0; transform: translateX(8px); }
+  from {
+    max-height: var(--completion-row-height);
+    opacity: 1;
+  }
+  to {
+    max-height: 0;
+    min-height: 0;
+    padding-block: 0;
+    border-bottom-width: 0;
+    opacity: 0;
+    transform: translateX(8px);
+  }
 }
 
 /* Andamento aberto pela notificação: `outline` contorna a linha da tabela, onde `border` não funciona. */
 .movement-row {
   outline: 3px solid transparent;
   scroll-margin-block: calc(var(--shell-header-h, 0px) + var(--shell-top-offset, 0px) + 5rem) 1.5rem;
-  transition: background-color 150ms, outline-color 300ms;
+  transition:
+    background-color 150ms,
+    outline-color 300ms;
 }
-.movement-row[data-focused] { outline-color: var(--primary); }
+.movement-row[data-focused] {
+  outline-color: var(--primary);
+}
 
 /* Modais, diálogos de confirmação, gavetas e sheets com a sombra padrão do app, a mesma dos dropdowns e dos toasts
    (`--shadow-floating`, desde 29/11/2026). No modal central, a sombra vai no painel, não na camada que rola a tela. */
-:is([data-slot='dialog-panel'], [data-slot='dialog-content']:not(:has([data-slot='dialog-panel'])), [data-slot='alert-dialog-content'], [data-slot='drawer-content'], [data-slot='sheet-content']) {
+:is(
+  [data-slot='dialog-panel'],
+  [data-slot='dialog-content']:not(:has([data-slot='dialog-panel'])),
+  [data-slot='alert-dialog-content'],
+  [data-slot='drawer-content'],
+  [data-slot='sheet-content']
+) {
   box-shadow: var(--shadow-floating);
 }
 
 /* Toasts (desde 29/11/2026): fundo do popover (branco no tema claro), texto escuro, só o ícone na cor do status, o X em
    cinza escuro e a sombra dos dropdowns (`--shadow-floating`). */
-[data-sonner-toast][data-type='success'] { --toast-type-bg: var(--identity-success); }
-[data-sonner-toast][data-type='error'] { --toast-type-bg: var(--identity-danger); }
-[data-sonner-toast][data-type='warning'] { --toast-type-bg: var(--identity-warning); }
-[data-sonner-toast][data-type='info'] { --toast-type-bg: var(--identity-deep); }
+[data-sonner-toast][data-type='success'] {
+  --toast-type-bg: var(--identity-success);
+}
+[data-sonner-toast][data-type='error'] {
+  --toast-type-bg: var(--identity-danger);
+}
+[data-sonner-toast][data-type='warning'] {
+  --toast-type-bg: var(--identity-warning);
+}
+[data-sonner-toast][data-type='info'] {
+  --toast-type-bg: var(--identity-deep);
+}
 /* Processando: Grafite com o ícone animado; o mesmo aviso muda de cor ao receber o resultado. */
-[data-sonner-toast][data-type='loading'] { --toast-type-bg: var(--identity-graphite); }
-[data-sonner-toaster] [data-sonner-toast]:is([data-type='success'], [data-type='error'], [data-type='warning'], [data-type='info'], [data-type='loading']) {
+[data-sonner-toast][data-type='loading'] {
+  --toast-type-bg: var(--identity-graphite);
+}
+[data-sonner-toaster]
+  [data-sonner-toast]:is(
+    [data-type='success'],
+    [data-type='error'],
+    [data-type='warning'],
+    [data-type='info'],
+    [data-type='loading']
+  ) {
   --normal-bg: var(--popover);
   --normal-bg-hover: var(--popover);
   --normal-border: var(--divider);
   --normal-border-hover: var(--divider);
   --normal-text: var(--popover-foreground);
-  & [data-icon] { color: var(--toast-type-bg); }
-  & [data-description] { color: var(--muted-foreground); }
+  & [data-icon] {
+    color: var(--toast-type-bg);
+  }
+  & [data-description] {
+    color: var(--muted-foreground);
+  }
 }
 /* Sobre modais e drawers (o Radix desliga os cliques fora da camada aberta), os avisos continuam clicáveis. */
-[data-sonner-toaster] [data-sonner-toast] { pointer-events: auto; box-shadow: var(--shadow-floating) !important; }
-[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-title] { font-weight: 500; }
-[data-sonner-toaster] [data-sonner-toast] [data-close-button] { box-shadow: none !important; }
-[data-sonner-toaster] [data-sonner-toast] [data-close-button]:focus-visible { outline: 2px solid currentColor; outline-offset: 0; }
+[data-sonner-toaster] [data-sonner-toast] {
+  pointer-events: auto;
+  box-shadow: var(--shadow-floating) !important;
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-title] {
+  font-weight: 500;
+}
+[data-sonner-toaster] [data-sonner-toast] [data-close-button] {
+  box-shadow: none !important;
+}
+[data-sonner-toaster] [data-sonner-toast] [data-close-button]:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 0;
+}
 
 /* As superfícies promocionais seguem o mesmo visual sem sombras do restante do app. */
 #root .bn-button:hover,
 #root .bn-pricing-intro::after,
-#root .bn-plan-card { box-shadow: none; }
+#root .bn-plan-card {
+  box-shadow: none;
+}
 /* Botão de fechar à direita, centralizado na altura do toast; o texto reserva espaço para ele. */
-[data-sonner-toaster] [data-sonner-toast][data-styled='true']:has([data-close-button]) { padding-inline-end: 3rem; }
+[data-sonner-toaster] [data-sonner-toast][data-styled='true']:has([data-close-button]) {
+  padding-inline-end: 3rem;
+}
 [data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-close-button][data-close-button] {
   inset: 50% 0.75rem auto auto;
   transform: translateY(-50%);
@@ -291,7 +605,9 @@
   background: transparent;
   color: color-mix(in oklab, var(--foreground) 75%, transparent);
 }
-[data-sonner-toaster] [data-sonner-toast][data-styled='true']:hover [data-close-button][data-close-button]:hover {
+[data-sonner-toaster]
+  [data-sonner-toast][data-styled='true']:hover
+  [data-close-button][data-close-button]:hover {
   background: var(--action-hover);
   color: var(--foreground);
 }
@@ -312,25 +628,50 @@
 /* Listas e dropdowns dos campos, como as listas do shadcn nas cores do Orvya: painel com borda fina, 8 px de raio e
    sombra suave, 4 px de respiro, opções arredondadas (6 px) com texto de 14 px a 8 px da borda, e a opção ativa ou
    selecionada no fundo de destaque (--accent), na cor do texto. */
-[data-field-options] { border-radius: 0; padding: 0; }
+[data-field-options] {
+  border-radius: 0;
+  padding: 0;
+}
 .field-options-list,
 [data-field-options] [data-slot='command-list'] {
   max-height: min(200px, var(--radix-popover-content-available-height, 200px));
-  overflow-y: auto; padding: 4px; scrollbar-width: thin;
+  overflow-y: auto;
+  padding: 4px;
+  scrollbar-width: thin;
 }
 [data-field-options] [data-slot='command-list']::-webkit-scrollbar,
-.field-options-list::-webkit-scrollbar { display: block; width: 6px; height: 6px; }
+.field-options-list::-webkit-scrollbar {
+  display: block;
+  width: 6px;
+  height: 6px;
+}
 .field-option,
 [data-field-options] [data-slot='command-item'] {
-  display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; padding: 6px 8px;
-  border: 0; border-radius: 6px; font-size: var(--text-sm); line-height: 20px; text-align: left;
-  font-weight: 400; cursor: default;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  font-size: var(--text-sm);
+  line-height: 20px;
+  text-align: left;
+  font-weight: 400;
+  cursor: default;
 }
 /* Cadastro permanece a última ação da lista; ativo, ganha o mesmo destaque das demais opções. */
-.field-option[data-field-create][data-active='true'] { outline: none; box-shadow: none; background: var(--accent); }
+.field-option[data-field-create][data-active='true'] {
+  outline: none;
+  box-shadow: none;
+  background: var(--accent);
+}
 .field-option[data-active='true']:not([data-field-create]),
-[data-field-options] [data-slot='command-item'][data-selected='true']:not([data-disabled='true'], [data-field-create]) {
-  background: var(--accent); color: var(--accent-foreground);
+[data-field-options]
+  [data-slot='command-item'][data-selected='true']:not([data-disabled='true'], [data-field-create]) {
+  background: var(--accent);
+  color: var(--accent-foreground);
 }
 
 /* O foco segue o desenho do Astrea: uma linha de 1 px na cor do foco e um anel liso de 2 px em azul claro por fora
@@ -351,7 +692,13 @@
 /* A moldura pertence ao campo simples ou ao grupo que contém o valor e seus complementos, como nos campos do Astrea: no
    hover a borda de 1 px passa para o azul do foco; no foco, ganha também o anel de 2 px em azul claro por fora. No
    campo inválido, borda e anel ficam no vermelho. */
-[data-field-frame]:hover:not(:disabled, [aria-disabled='true'], :has(:disabled), [aria-invalid='true'], :has([aria-invalid='true'])) {
+[data-field-frame]:hover:not(
+    :disabled,
+    [aria-disabled='true'],
+    :has(:disabled),
+    [aria-invalid='true'],
+    :has([aria-invalid='true'])
+  ) {
   border-color: var(--input-focus);
 }
 [data-field-frame]:is(:focus-within, :has([aria-expanded='true'])),
@@ -362,7 +709,8 @@
 }
 /* Pesquisa das páginas, no desenho do botão Filtrar (desde 29/11/2026): sem borda azul no hover e sem anel no foco. A
    busca do cabeçalho (`appearance="outline"`) segue a moldura dos campos. */
-[data-slot='search-box'][data-appearance='filled'] [data-field-frame]:is(:hover, :focus-within, :has([aria-expanded='true'])) {
+[data-slot='search-box'][data-appearance='filled']
+  [data-field-frame]:is(:hover, :focus-within, :has([aria-expanded='true'])) {
   border-color: transparent;
   box-shadow: none;
   outline: none;
@@ -383,21 +731,36 @@
 }
 /* Botões, abas, opções e itens de menu: o foco do teclado aparece como a linha com o anel claro (o clique do mouse não
    o mostra). */
-:is([data-slot='button'], [data-slot='input-group-button'], [data-slot='toggle'],
-    [data-slot='tabs-trigger'], [data-slot='checkbox'], [data-slot='radio-group-item'],
-    [data-slot='switch'], [data-slot='badge']):focus-visible:not([aria-invalid='true']) {
+:is(
+    [data-slot='button'],
+    [data-slot='input-group-button'],
+    [data-slot='toggle'],
+    [data-slot='tabs-trigger'],
+    [data-slot='checkbox'],
+    [data-slot='radio-group-item'],
+    [data-slot='switch'],
+    [data-slot='badge']
+  ):focus-visible:not([aria-invalid='true']) {
   box-shadow: 0 0 0 3px var(--focus-ring);
   outline: 1px solid var(--focus-outline);
   outline-offset: 0;
 }
 /* Itens de menu, como no shadcn: sem contorno nem anel; o foco do teclado é o mesmo fundo de destaque do hover
    (--accent), na cor do texto. */
-:is([data-slot='dropdown-menu-item'], [data-slot='dropdown-menu-checkbox-item'], [data-slot='dropdown-menu-radio-item'],
-    [data-slot='dropdown-menu-sub-trigger']):focus-visible:not([data-variant='destructive']) {
+:is(
+    [data-slot='dropdown-menu-item'],
+    [data-slot='dropdown-menu-checkbox-item'],
+    [data-slot='dropdown-menu-radio-item'],
+    [data-slot='dropdown-menu-sub-trigger']
+  ):focus-visible:not([data-variant='destructive']) {
   color: var(--accent-foreground);
 }
-:is([data-slot='dropdown-menu-item'], [data-slot='dropdown-menu-checkbox-item'], [data-slot='dropdown-menu-radio-item'],
-    [data-slot='dropdown-menu-sub-trigger']):focus-visible {
+:is(
+  [data-slot='dropdown-menu-item'],
+  [data-slot='dropdown-menu-checkbox-item'],
+  [data-slot='dropdown-menu-radio-item'],
+  [data-slot='dropdown-menu-sub-trigger']
+):focus-visible {
   outline: none;
   box-shadow: none;
   background: var(--accent);
@@ -412,14 +775,19 @@
   box-shadow: var(--shadow-floating);
 }
 /* Raio dos painéis flutuantes de opções e navegação. */
-:is([data-floating-panel]:not([data-searchable-select]), [data-slot='navigation-menu-content'],
-    [data-slot='navigation-menu-viewport']) {
+:is(
+  [data-floating-panel]:not([data-searchable-select]),
+  [data-slot='navigation-menu-content'],
+  [data-slot='navigation-menu-viewport']
+) {
   border-radius: var(--identity-radius-floating);
 }
 /* Opções segmentadas ficam junto à borda do grupo: a linha e o anel claro por dentro, sem corte. */
 .segmented-option:focus-visible {
   outline: none;
-  box-shadow: inset 0 0 0 1px var(--focus-outline), inset 0 0 0 3px var(--focus-ring);
+  box-shadow:
+    inset 0 0 0 1px var(--focus-outline),
+    inset 0 0 0 3px var(--focus-ring);
 }
 
 /* Listas de seleção: com o mouse e o teclado, a lista aberta é o menu do design system (NativeSelect); no toque, é a
@@ -437,7 +805,9 @@ select :is(option, optgroup) {
   background-color: var(--identity-navy);
   color: var(--identity-primary-foreground);
 }
-button[aria-current='date']:hover { background-color: var(--identity-navy-subtle); }
+button[aria-current='date']:hover {
+  background-color: var(--identity-navy-subtle);
+}
 .dark [aria-current='date']:not(:focus-visible) {
   box-shadow: inset 0 0 0 1px var(--identity-on-navy-muted);
 }
@@ -455,37 +825,69 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
   border-radius: var(--identity-radius-floating);
   box-shadow: var(--shadow-floating);
 }
-[data-searchable-select] [data-slot='select-editor'] > [data-field-frame] { height: 100%; }
+[data-searchable-select] [data-slot='select-editor'] > [data-field-frame] {
+  height: 100%;
+}
 [data-searchable-select] .field-options-list {
-  max-height: min(192px, max(0px, calc(var(--radix-select-content-available-height) - var(--radix-select-trigger-height))));
+  max-height: min(
+    192px,
+    max(0px, calc(var(--radix-select-content-available-height) - var(--radix-select-trigger-height)))
+  );
   scrollbar-width: thin;
 }
-[data-searchable-select] .field-options-list::-webkit-scrollbar { display: block; }
+[data-searchable-select] .field-options-list::-webkit-scrollbar {
+  display: block;
+}
 [data-searchable-select] .field-options-list[role='dialog'] {
-  max-height: max(0px, calc(var(--radix-select-content-available-height) - var(--radix-select-trigger-height)));
+  max-height: max(
+    0px,
+    calc(var(--radix-select-content-available-height) - var(--radix-select-trigger-height))
+  );
 }
 /* Campo e lista separados por 4 px, cada um com o raio nos quatro cantos (o inferior igual ao superior). */
-[data-searchable-select][data-side='bottom'] [data-field-panel] { margin-top: 4px; }
-[data-searchable-select][data-side='top'] [data-field-panel] { margin-bottom: 4px; }
+[data-searchable-select][data-side='bottom'] [data-field-panel] {
+  margin-top: 4px;
+}
+[data-searchable-select][data-side='top'] [data-field-panel] {
+  margin-bottom: 4px;
+}
 [data-searchable-select] [data-slot='select-item'] > span:first-child {
-  display: inline-flex; align-items: center; gap: var(--space-2); padding-inline-end: var(--space-4);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline-end: var(--space-4);
 }
 
-[data-calendar-field] input::-webkit-calendar-picker-indicator { display: none; }
-.header-search-results [data-slot='command-list'] { max-height: min(420px, 50dvh); }
-.header-search-results [data-slot='command-item'] { padding-inline: 8px; }
-.header-search-recent-row { display: flex; align-items: center; }
-.header-search-recent-row:is(:hover, :focus-within, :has([data-selected='true'])) { background: var(--muted); }
-.header-search-recent-row [data-slot='command-item'] { background: transparent; }
+[data-calendar-field] input::-webkit-calendar-picker-indicator {
+  display: none;
+}
+.header-search-results [data-slot='command-list'] {
+  max-height: min(420px, 50dvh);
+}
+.header-search-results [data-slot='command-item'] {
+  padding-inline: 8px;
+}
+.header-search-recent-row {
+  display: flex;
+  align-items: center;
+}
+.header-search-recent-row:is(:hover, :focus-within, :has([data-selected='true'])) {
+  background: var(--muted);
+}
+.header-search-recent-row [data-slot='command-item'] {
+  background: transparent;
+}
 /* Em touch a remoção precisa estar visível: não há hover para revelá-la. */
 @media (hover: hover) and (pointer: fine) {
-  .header-search-recent-remove { opacity: 0; pointer-events: none; }
+  .header-search-recent-remove {
+    opacity: 0;
+    pointer-events: none;
+  }
   .header-search-recent-row:is(:hover, :focus-within) .header-search-recent-remove {
     opacity: 1;
     pointer-events: auto;
   }
 }
-
 
 /* Ícone e texto mantêm o mesmo espaçamento em todos os botões do app, e todos ficam com texto de 14 px no peso 400, sem
    caixa alta e sem espaçamento extra entre as letras (desde 29/11/2026; antes, 12 px no peso 600, em caixa alta e com
@@ -494,11 +896,25 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
    mês). Os links dentro de frases e listas (`size="inline"`) seguem o tamanho, o peso e a caixa do texto em volta.
    Os gatilhos de menu, popover e dica do Radix trocam o `data-slot` do botão pelo deles: a classe `group/button` da base
    do Button os mantém nestas regras. */
-:is([data-slot='button'], .group\/button, [data-slot='toggle'], [data-slot='toggle-group-item']) { column-gap: 4px; font-size: 0.875rem; font-weight: 500; }
-:is([data-slot='button'], .group\/button)[data-size='inline'] { font-size: inherit; font-weight: inherit; }
+:is([data-slot='button'], .group\/button, [data-slot='toggle'], [data-slot='toggle-group-item']) {
+  column-gap: 4px;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+:is([data-slot='button'], .group\/button)[data-size='inline'] {
+  font-size: inherit;
+  font-weight: inherit;
+}
 /* Botões com fundo (primário, outline, secundário, filtro e destrutivo) e o "Cancelar" dos modais: a tipografia da regra
    acima com a linha na altura do texto, em todos os tamanhos com texto. */
-:is([data-slot='button'], .group\/button):is([data-variant='default'], [data-variant='outline'], [data-variant='secondary'], [data-variant='filter'], [data-variant='destructive'], [data-variant='cancel']):not([data-size^='icon'], [data-size='inline'], [aria-pressed], [aria-current]) {
+:is([data-slot='button'], .group\/button):is(
+    [data-variant='default'],
+    [data-variant='outline'],
+    [data-variant='secondary'],
+    [data-variant='filter'],
+    [data-variant='destructive'],
+    [data-variant='cancel']
+  ):not([data-size^='icon'], [data-size='inline'], [aria-pressed], [aria-current]) {
   line-height: 1;
 }
 /* Rodapé dos modais, das gavetas e das confirmações, como o DialogFooter do shadcn nas cores do Orvya (desde 04/12/2026;
@@ -514,41 +930,106 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
 :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) {
   column-gap: 0.5rem;
 }
-:is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button)):not([data-size^='icon'], [data-size='inline']) {
+:is(
+  :is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer'])
+    :is([data-slot='button'], .group\/button),
+  :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions])
+    > :is([data-slot='button'], .group\/button)
+):not([data-size^='icon'], [data-size='inline']) {
   height: var(--control-h-sm);
   padding-inline: 0.75rem;
   border-radius: var(--radius-control-sm);
   font-weight: 500;
 }
-:is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button)):is([data-variant='outline'], [data-variant='secondary'], [data-variant='filter'], [data-variant='cancel']):not([data-size^='icon'], [data-size='inline']) {
+:is(
+    :is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer'])
+      :is([data-slot='button'], .group\/button),
+    :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions])
+      > :is([data-slot='button'], .group\/button)
+  ):is(
+    [data-variant='outline'],
+    [data-variant='secondary'],
+    [data-variant='filter'],
+    [data-variant='cancel']
+  ):not([data-size^='icon'], [data-size='inline']) {
   border: 1px solid var(--border);
   background: var(--background);
   color: var(--foreground);
   box-shadow: 0 1px 2px color-mix(in srgb, var(--identity-overlay) 5%, transparent);
   opacity: 1;
 }
-:is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button)):is([data-variant='outline'], [data-variant='secondary'], [data-variant='filter'], [data-variant='cancel']):not([data-delete], [data-size^='icon'], [data-size='inline']):is(:hover, [aria-expanded='true']):not(:disabled, [aria-disabled='true']) {
+:is(
+    :is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer'])
+      :is([data-slot='button'], .group\/button),
+    :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions])
+      > :is([data-slot='button'], .group\/button)
+  ):is(
+    [data-variant='outline'],
+    [data-variant='secondary'],
+    [data-variant='filter'],
+    [data-variant='cancel']
+  ):not([data-delete], [data-size^='icon'], [data-size='inline']):is(:hover, [aria-expanded='true']):not(
+    :disabled,
+    [aria-disabled='true']
+  ) {
   background: var(--accent);
   color: var(--accent-foreground);
 }
-:is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button)):is([data-variant='outline'], [data-variant='secondary'], [data-variant='filter'], [data-variant='cancel'])[data-delete]:not([data-size^='icon'], [data-size='inline']) {
+:is(
+    :is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer'])
+      :is([data-slot='button'], .group\/button),
+    :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions])
+      > :is([data-slot='button'], .group\/button)
+  ):is(
+    [data-variant='outline'],
+    [data-variant='secondary'],
+    [data-variant='filter'],
+    [data-variant='cancel']
+  )[data-delete]:not([data-size^='icon'], [data-size='inline']) {
   color: var(--identity-danger);
 }
-:is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button)):is([data-variant='outline'], [data-variant='secondary'], [data-variant='filter'], [data-variant='cancel'])[data-delete]:not([data-size^='icon'], [data-size='inline']):is(:hover, [aria-expanded='true']):not(:disabled, [aria-disabled='true']) {
+:is(
+    :is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer'])
+      :is([data-slot='button'], .group\/button),
+    :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions])
+      > :is([data-slot='button'], .group\/button)
+  ):is(
+    [data-variant='outline'],
+    [data-variant='secondary'],
+    [data-variant='filter'],
+    [data-variant='cancel']
+  )[data-delete]:not([data-size^='icon'], [data-size='inline']):is(:hover, [aria-expanded='true']):not(
+    :disabled,
+    [aria-disabled='true']
+  ) {
   background: color-mix(in srgb, var(--identity-danger) 8%, var(--background));
   color: var(--identity-danger);
 }
 /* "Excluir" como ação principal (confirmações): o botão destrutivo sólido do shadcn, em vermelho com texto branco. */
-:is(:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) :is([data-slot='button'], .group\/button), :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) > :is([data-slot='button'], .group\/button))[data-variant='default'][data-delete]:not([data-size^='icon'], [data-size='inline']) {
+:is(
+    :is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer'])
+      :is([data-slot='button'], .group\/button),
+    :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions])
+      > :is([data-slot='button'], .group\/button)
+  )[data-variant='default'][data-delete]:not([data-size^='icon'], [data-size='inline']) {
   background: var(--identity-danger);
   color: var(--identity-primary-foreground);
 }
 /* A navegação lateral usa o peso 500 (Medium) em todos os itens, inclusive no ativo e durante o hover (desde 29/11/2026;
    antes, Regular). */
-:is(.sidebar-nav-item, [data-slot='sidebar-menu-button'], [data-slot='sidebar-menu-sub-button']) { font-weight: 500; }
+:is(.sidebar-nav-item, [data-slot='sidebar-menu-button'], [data-slot='sidebar-menu-sub-button']) {
+  font-weight: 500;
+}
 /* Item ativo: sem barra azul na borda esquerda (removida em 05/12/2026; antes, 5 × 20 px). */
 /* Item ativo: igual ao hover, no fundo, no texto e no ícone (desde 08/12/2026; antes, texto e ícone em azul). */
-:is(.sidebar-nav-item, [data-slot='sidebar-menu-button'], [data-slot='sidebar-menu-sub-button']):is([aria-current='page'], [aria-current='true'], [data-active='true']) { background-color: var(--sidebar-accent); color: var(--sidebar-accent-foreground); }
+:is(.sidebar-nav-item, [data-slot='sidebar-menu-button'], [data-slot='sidebar-menu-sub-button']):is(
+  [aria-current='page'],
+  [aria-current='true'],
+  [data-active='true']
+) {
+  background-color: var(--sidebar-accent);
+  color: var(--sidebar-accent-foreground);
+}
 
 /* Ícones do menu lateral (escritório, Super Admin e menu secundário): todos com 17 px (15 px até 05/12/2026; 14 px até 29/11/2026), expandido ou
    recolhido, com o desenho ocupando a caixa inteira (desde 28/11/2026). O ícone do botão do menu tem o mesmo tamanho. */
@@ -571,8 +1052,13 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
 }
 /* Atividades da agenda (semana e mês): título na cor do texto (preto) e no peso 500, desde 29/11/2026. As concluídas e
    canceladas seguem o cinza riscado da pílula. */
-.activity-title.calendar-activity-title { color: var(--foreground); font-weight: 500; }
-.line-through > .activity-title.calendar-activity-title { color: inherit; }
+.activity-title.calendar-activity-title {
+  color: var(--foreground);
+  font-weight: 500;
+}
+.line-through > .activity-title.calendar-activity-title {
+  color: inherit;
+}
 :is(a, button).activity-title:is(:hover, :focus-visible),
 :is(a, button):is(:hover, :focus-visible) .activity-title {
   text-decoration-line: underline;
@@ -580,12 +1066,21 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
 /* Cabeçalhos de listas e tabelas, no app e no Super Admin: 12 px (desde 07/12/2026; antes 11) no Semibold (600), com
    0,04em de espaçamento em todas as colunas, inclusive nas ordenáveis (botões fantasma, que sem esta regra herdariam os
    14 px dos botões). */
-:is([data-slot='table-head'], [data-slot='table-head'] :is([data-slot='button'], button)) { font-family: var(--font-sans); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; }
+:is([data-slot='table-head'], [data-slot='table-head'] :is([data-slot='button'], button)) {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
 /* Faixa do cabeçalho em cinza claro. Abaixo de 1024 px as linhas da Table viram cartões e o cabeçalho, quando aparece, é só
    a caixa "Selecionar todos": fica sem fundo. O Super Admin tem o próprio cinza (superadmin.css). */
-[data-slot='table-head'] { background-color: var(--muted); }
+[data-slot='table-head'] {
+  background-color: var(--muted);
+}
 @media (max-width: 1023px) {
-  [data-slot='data-table'] [data-slot='table-head'] { background-color: transparent; }
+  [data-slot='data-table'] [data-slot='table-head'] {
+    background-color: transparent;
+  }
 }
 /* Listas do Astrea, em todo o app: no computador, a tabela (Table e TableSurface) fica num quadro com a borda e o raio das
    superfícies, também dentro de cartões, painéis, modais e gavetas (a rolagem horizontal do contêiner
@@ -604,29 +1099,48 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
   border-radius: var(--radius);
   overflow: hidden;
 }
-.list-frame > li:last-child { border-bottom-width: 0; }
+/* Variante embutida do quadro: sem borda externa nem cantos, só as divisórias entre linhas, para listas que já
+   estão delimitadas pela seção da página (ex.: atividades da Área de trabalho). O padrão continua sendo o quadro. */
+.list-frame--embedded {
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+}
+.list-frame > li:last-child {
+  border-bottom-width: 0;
+}
 /* Ícones, botões só de ícone, avatares e selos dentro das células ficam no centro da altura da linha, e não na linha de
    base do texto (que os deixava um pouco acima do meio). */
-:is([data-slot='table-cell'], [data-slot='table-head']) :is(.app-icon, [data-slot='button'], [data-slot='checkbox-field'], .inline-flex, img, svg) {
+:is([data-slot='table-cell'], [data-slot='table-head'])
+  :is(.app-icon, [data-slot='button'], [data-slot='checkbox-field'], .inline-flex, img, svg) {
   vertical-align: middle;
 }
 /* Andamentos do processo (aba Andamentos, página de andamentos e Últimos andamentos da capa): o mesmo quadro das
    listas, em todas as larguras, com o texto no recuo das listas (`--movement-inset`). */
-.movement-list { --movement-inset: var(--size-list-inset); }
+.movement-list {
+  --movement-inset: var(--size-list-inset);
+}
 .movement-list > [data-slot='table-container'] {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   overflow: hidden;
 }
 /* Chevrons usam apenas o gap do botão, sem margem extra ou automática, também nos gatilhos de menu e popover. */
-:is([data-slot='button'], .group\/button) > :is([data-symbol='angle-down'], [data-symbol='angle-up'], [data-symbol='angle-left'], [data-symbol='angle-right']) {
+:is([data-slot='button'], .group\/button)
+  > :is(
+    [data-symbol='angle-down'],
+    [data-symbol='angle-up'],
+    [data-symbol='angle-left'],
+    [data-symbol='angle-right']
+  ) {
   margin-inline: 0;
 }
 /* Setas de menu (para baixo e para cima) dos botões com texto (Filtrar, Adicionar, gatilhos de menu e popover), em todos
    os tamanhos: 25 px, a caixa da época do Material (o chevron do Lucide ocupa cerca de 64% dela; o do SF Symbols, 85%,
    pedia 16 px). A margem de −1 px desconta o respiro do desenho só depois da seta (29/11/2026). Os botões só de ícone e
    os `size="inline"` ficam como estão. */
-:is([data-slot='button'], .group\/button):not([data-size^='icon'], [data-size='inline']) > :is([data-symbol='angle-down'], [data-symbol='angle-up']) {
+:is([data-slot='button'], .group\/button):not([data-size^='icon'], [data-size='inline'])
+  > :is([data-symbol='angle-down'], [data-symbol='angle-up']) {
   width: 25px !important;
   height: 25px !important;
   margin-inline: 0 -1px;
@@ -634,15 +1148,17 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
 /* No botão Filtrar, a seta fica com 16 px (12 px com o SF Symbols; 29/11/2026), sem a margem negativa, e pelo menos 2 px a mais antes dela: os mesmos cerca de
    8 px até o texto (desde 26/11/2026). Quando o botão é mais largo que o conteúdo, o texto fica à esquerda e a seta
    encosta na direita (desde 29/11/2026). */
-:is([data-slot='button'], .group\/button)[data-variant='filter']:not([data-size^='icon']) { justify-content: flex-start; }
-:is([data-slot='button'], .group\/button)[data-variant='filter'] > :is([data-symbol='angle-down'], [data-symbol='angle-up']) {
+:is([data-slot='button'], .group\/button)[data-variant='filter']:not([data-size^='icon']) {
+  justify-content: flex-start;
+}
+:is([data-slot='button'], .group\/button)[data-variant='filter']
+  > :is([data-symbol='angle-down'], [data-symbol='angle-up']) {
   width: 16px !important;
   height: 16px !important;
   margin-inline: auto 0;
   padding-inline-start: 2px;
   box-sizing: content-box;
 }
-
 
 /*
  * Sem o zoom automático do iPhone ao tocar num campo: o Safari do iOS aproxima a tela quando o campo focado tem fonte
@@ -652,7 +1168,23 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
  * livre: o viewport não usa maximum-scale.
  */
 @media (max-width: 767px), (pointer: coarse) {
-  :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='button'], [type='submit'], [type='reset'], [type='image'], [type='hidden']), textarea, select, [contenteditable]:not([contenteditable='false'])):not(.text-lg, .text-xl, .text-2xl, .text-3xl, .text-4xl) {
+  :is(
+    input:not(
+      [type='checkbox'],
+      [type='radio'],
+      [type='range'],
+      [type='color'],
+      [type='file'],
+      [type='button'],
+      [type='submit'],
+      [type='reset'],
+      [type='image'],
+      [type='hidden']
+    ),
+    textarea,
+    select,
+    [contenteditable]:not([contenteditable='false'])
+  ):not(.text-lg, .text-xl, .text-2xl, .text-3xl, .text-4xl) {
     font-size: 16px;
   }
 }
@@ -666,15 +1198,35 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
 /* Barra de rolagem que só aparece durante a rolagem (`data-scrolling`, ligado pelo componente e desligado 1 s depois da
    última rolagem): 4 px, sem as setas das pontas, quase transparente (desde 29/11/2026). No Firefox, que não tem os
    seletores ::-webkit-scrollbar, a barra fina padrão com as mesmas cores. */
-.auto-hide-scrollbar::-webkit-scrollbar { width: 4px; height: 4px; background: transparent; }
-.auto-hide-scrollbar::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+.auto-hide-scrollbar::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+  background: transparent;
+}
+.auto-hide-scrollbar::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
 .auto-hide-scrollbar::-webkit-scrollbar-track,
-.auto-hide-scrollbar::-webkit-scrollbar-corner { background: transparent; }
-.auto-hide-scrollbar::-webkit-scrollbar-thumb { border-radius: 9999px; background: transparent; }
-.auto-hide-scrollbar[data-scrolling]::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--muted-foreground) 35%, transparent); }
+.auto-hide-scrollbar::-webkit-scrollbar-corner {
+  background: transparent;
+}
+.auto-hide-scrollbar::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background: transparent;
+}
+.auto-hide-scrollbar[data-scrolling]::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--muted-foreground) 35%, transparent);
+}
 @supports not selector(::-webkit-scrollbar) {
-  .auto-hide-scrollbar { scrollbar-width: thin; scrollbar-color: transparent transparent; }
-  .auto-hide-scrollbar[data-scrolling] { scrollbar-color: color-mix(in srgb, var(--muted-foreground) 35%, transparent) transparent; }
+  .auto-hide-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+  .auto-hide-scrollbar[data-scrolling] {
+    scrollbar-color: color-mix(in srgb, var(--muted-foreground) 35%, transparent) transparent;
+  }
 }
 
 /* Barras de rolagem internas do app (painéis, listas, tabelas, modais, menus…): finas, sem setas, invisíveis em repouso;
@@ -698,10 +1250,19 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
     transition-duration: 200ms;
   }
 }
-:where(body *)::-webkit-scrollbar { width: 6px; height: 6px; }
-:where(body *)::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+:where(body *)::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+:where(body *)::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
 :where(body *)::-webkit-scrollbar-track,
-:where(body *)::-webkit-scrollbar-corner { background: transparent; }
+:where(body *)::-webkit-scrollbar-corner {
+  background: transparent;
+}
 :where(body *)::-webkit-scrollbar-thumb {
   border-radius: 3px;
   background: color-mix(in oklch, var(--foreground) var(--scrollbar-alpha), transparent);
@@ -715,17 +1276,38 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
 
 /* O espaço da barra de rolagem fica sempre reservado: a página não anda para o lado ao abrir um modal nem ao passar de uma
    tela curta para uma longa. Com ele, a margem que o Radix põe no `body` ao travar a rolagem sobraria. */
-html { scrollbar-gutter: stable; }
-html body[data-scroll-locked] { margin-right: 0 !important; }
+html {
+  scrollbar-gutter: stable;
+}
+html body[data-scroll-locked] {
+  margin-right: 0 !important;
+}
 /* O fundo escurecido dos modais não alcança esse espaço: ele recebe a mesma cor pelo fundo do `html`. */
-html:has(:is([data-slot='dialog-overlay'], [data-slot='alert-dialog-overlay'], [data-slot='sheet-overlay'], [data-slot='drawer-overlay'])) {
+html:has(
+  :is(
+    [data-slot='dialog-overlay'],
+    [data-slot='alert-dialog-overlay'],
+    [data-slot='sheet-overlay'],
+    [data-slot='drawer-overlay']
+  )
+) {
   background-color: color-mix(in srgb, var(--modal-overlay) 40%, var(--background));
 }
 
 /* Chat do suporte (Chatwoot, lib/supportChat.ts): o botão flutuante some enquanto um modal, uma gaveta
    ou um painel lateral está aberto — no canto inferior direito ele cobriria o rodapé das gavetas com o botão principal, e
    com o modal aberto nem receberia o clique. A janela do chat, se aberta, continua. */
-body:has(:is([data-slot='dialog-content'], [data-slot='alert-dialog-content'], [data-slot='drawer-content'], [data-slot='sheet-content'])) .woot-widget-holder.woot--hide ~ .woot--bubble-holder .woot-widget-bubble {
+body:has(
+    :is(
+      [data-slot='dialog-content'],
+      [data-slot='alert-dialog-content'],
+      [data-slot='drawer-content'],
+      [data-slot='sheet-content']
+    )
+  )
+  .woot-widget-holder.woot--hide
+  ~ .woot--bubble-holder
+  .woot-widget-bubble {
   visibility: hidden;
 }
 
@@ -735,16 +1317,40 @@ body:has(:is([data-slot='dialog-content'], [data-slot='alert-dialog-content'], [
    os botões de fechar (`.close-button`, o X dos modais, igual ao botão do WhatsApp do lembrete) e os marcados com
    `.no-fill` (o número do dia no calendário mensal da Agenda, o círculo de concluir das listagens de atividades, a seta
    dos cartões de contato e as setas da paginação). Os que abrem menu chegam com `data-slot` do gatilho do Radix (`dropdown-menu-trigger`), que substitui o do botão. */
-:is([data-slot='button'], [data-slot='dropdown-menu-trigger']):is([data-size='icon-xs'], [data-size='icon-sm'], [data-size='icon-lg']):not([data-variant='default'], [data-variant='destructive'], [data-variant='icon-link']):not([data-slot='calendar'] *, .close-button, .no-fill) {
+:is([data-slot='button'], [data-slot='dropdown-menu-trigger']):is(
+    [data-size='icon-xs'],
+    [data-size='icon-sm'],
+    [data-size='icon-lg']
+  ):not([data-variant='default'], [data-variant='destructive'], [data-variant='icon-link']):not(
+    [data-slot='calendar'] *,
+    .close-button,
+    .no-fill
+  ) {
   background-color: var(--secondary) !important;
   color: var(--secondary-foreground);
   border-radius: var(--radius-control-md) !important;
 }
-:is([data-slot='button'], [data-slot='dropdown-menu-trigger']):is([data-size='icon-xs'], [data-size='icon-sm'], [data-size='icon-lg']):not([data-variant='default'], [data-variant='destructive'], [data-variant='icon-link']):not([data-slot='calendar'] *, .close-button, .no-fill):is(:hover:not(:disabled, [aria-disabled='true']), [aria-expanded='true']) {
+:is([data-slot='button'], [data-slot='dropdown-menu-trigger']):is(
+    [data-size='icon-xs'],
+    [data-size='icon-sm'],
+    [data-size='icon-lg']
+  ):not([data-variant='default'], [data-variant='destructive'], [data-variant='icon-link']):not(
+    [data-slot='calendar'] *,
+    .close-button,
+    .no-fill
+  ):is(:hover:not(:disabled, [aria-disabled='true']), [aria-expanded='true']) {
   background-color: color-mix(in oklch, var(--secondary), var(--ink-neutral) 6%) !important;
   color: var(--foreground);
 }
 /* No cabeçalho do app e nas setas de período e de calendário, os botões só de ícone ficam sem fundo em repouso; o cinza aparece só no hover e com o menu aberto. */
-:is([data-app-header], [data-slot='period-nav'], .rdp-nav) :is([data-slot='button'], [data-slot='dropdown-menu-trigger']):is([data-size='icon-xs'], [data-size='icon-sm'], [data-size='icon-lg']):not([data-variant='default'], [data-variant='destructive'], [data-variant='icon-link']):not(:hover, [aria-expanded='true']) {
+:is([data-app-header], [data-slot='period-nav'], .rdp-nav)
+  :is([data-slot='button'], [data-slot='dropdown-menu-trigger']):is(
+    [data-size='icon-xs'],
+    [data-size='icon-sm'],
+    [data-size='icon-lg']
+  ):not([data-variant='default'], [data-variant='destructive'], [data-variant='icon-link']):not(
+    :hover,
+    [aria-expanded='true']
+  ) {
   background-color: transparent !important;
 }

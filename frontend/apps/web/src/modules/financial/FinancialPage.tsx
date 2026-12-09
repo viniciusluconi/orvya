@@ -28,9 +28,7 @@ export function AddEntryMenu({ label = 'Adicionar lançamento' }: { label?: stri
   return (
     <Dropdown
       align="end"
-      trigger={(p) => (
-        <AddActionButton text="Adicionar" label={label} {...p} />
-      )}
+      trigger={(p) => <AddActionButton text="Adicionar" label={label} {...p} />}
       items={[
         { label: 'Honorário', hidden: !billing, onClick: () => quickAdd('HONORARY') },
         { label: 'Outras Entradas', onClick: () => quickAdd('FINANCIAL_IN') },
@@ -47,7 +45,13 @@ function AddBillingMenu({ expenses }: { expenses: boolean }) {
   return (
     <Dropdown
       align="end"
-      trigger={(p) => <AddActionButton text="Adicionar" label={expenses ? 'Adicionar despesa' : 'Adicionar honorário'} {...p} />}
+      trigger={(p) => (
+        <AddActionButton
+          text="Adicionar"
+          label={expenses ? 'Adicionar despesa' : 'Adicionar honorário'}
+          {...p}
+        />
+      )}
       items={[
         { label: 'Honorário', onClick: () => quickAdd('HONORARY') },
         { label: 'Honorário com % no êxito', onClick: () => quickAdd('HONORARY_SUCCESS') },
@@ -62,23 +66,53 @@ export default function FinancialPage() {
   const { tab: raw, billingTab } = useParams();
   const tab: Tab = TABS.some((t) => t.key === raw) ? (raw as Tab) : 'entries';
   const perms = usePerms();
-  const included = (key: Tab) => key === 'entries' || perms.feature(key === 'honoraries' ? 'billing' : 'financial');
-  const tabs = TABS.filter((item) => included(item.key) && perms.can(item.key === 'honoraries' ? 'honoraries.access' : 'financial.access'));
-  if (!included(tab)) return <EmptyState illustration="lock" title="Função fora do plano" description="Esta função não está incluída no plano do escritório." />;
+  const included = (key: Tab) =>
+    key === 'entries' || perms.feature(key === 'honoraries' ? 'billing' : 'financial');
+  const tabs = TABS.filter(
+    (item) =>
+      included(item.key) && perms.can(item.key === 'honoraries' ? 'honoraries.access' : 'financial.access'),
+  );
+  if (!included(tab))
+    return (
+      <EmptyState
+        illustration="lock"
+        title="Função fora do plano"
+        description="Esta função não está incluída no plano do escritório."
+      />
+    );
   if (tab !== 'honoraries' && !perms.can('financial.access'))
     return (
       <>
         <PageHeader title="Financeiro" />
-        <EmptyState illustration="lock" title="Acesso restrito" description="Você não tem permissão para acessar o módulo financeiro. Solicite ao administrador do escritório." />
+        <EmptyState
+          illustration="lock"
+          title="Acesso restrito"
+          description="Você não tem permissão para acessar o módulo financeiro. Solicite ao administrador do escritório."
+        />
       </>
     );
   return (
     <>
       <PageHeader
         title="Financeiro"
-        actions={tab === 'entries' ? <AddEntryMenu /> : tab === 'honoraries' && perms.can('honoraries.access') ? <AddBillingMenu expenses={billingTab === 'expenses'} /> : undefined}
+        actions={
+          tab === 'entries' ? (
+            <AddEntryMenu />
+          ) : tab === 'honoraries' && perms.can('honoraries.access') ? (
+            <AddBillingMenu expenses={billingTab === 'expenses'} />
+          ) : undefined
+        }
       />
-      <Tabs items={tabs} value={tab} renderLink={(item, props, content) => <Link to={`/app/financial/${item.key}`} {...props}>{content}</Link>} ariaLabel="Financeiro" />
+      <Tabs
+        items={tabs}
+        value={tab}
+        renderLink={(item, props, content) => (
+          <Link to={`/app/financial/${item.key}`} {...props}>
+            {content}
+          </Link>
+        )}
+        ariaLabel="Financeiro"
+      />
       <div style={{ marginTop: 'var(--space-6)' }}>
         <Suspense fallback={<PageLoading />}>
           {tab === 'entries' && <EntriesTab />}

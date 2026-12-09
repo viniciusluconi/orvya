@@ -8,14 +8,32 @@ import SettingsTab from './SettingsTab';
 
 const access = vi.hoisted(() => ({ admin: true }));
 vi.mock('@/lib/auth', () => ({ usePerms: () => ({ can: () => access.admin, readOnly: false }) }));
-afterEach(() => { cleanup(); vi.restoreAllMocks(); access.admin = true; });
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  access.admin = true;
+});
 
 function openSettings() {
-  const billing = { nextInvoiceNumber: 8, taxes: [], simplesNacional: true, serviceType: 'Serviço antigo', notes: 'Observações antigas' };
-  vi.spyOn(api, 'get').mockImplementation(async path => (path === '/office/billing-settings' ? billing : []) as never);
-  render(<MemoryRouter initialEntries={['/app/financial/settings?section=billing']}><QueryClientProvider client={new QueryClient()}>
-    <FeedbackProvider><SettingsTab /></FeedbackProvider>
-  </QueryClientProvider></MemoryRouter>);
+  const billing = {
+    nextInvoiceNumber: 8,
+    taxes: [],
+    simplesNacional: true,
+    serviceType: 'Serviço antigo',
+    notes: 'Observações antigas',
+  };
+  vi.spyOn(api, 'get').mockImplementation(
+    async (path) => (path === '/office/billing-settings' ? billing : []) as never,
+  );
+  render(
+    <MemoryRouter initialEntries={['/app/financial/settings?section=billing']}>
+      <QueryClientProvider client={new QueryClient()}>
+        <FeedbackProvider>
+          <SettingsTab />
+        </FeedbackProvider>
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
 }
 
 it('edita somente os campos de faturamento exibidos no Financeiro', async () => {
@@ -30,7 +48,13 @@ it('edita somente os campos de faturamento exibidos no Financeiro', async () => 
   expect(dialog.queryByLabelText('Observações')).toBeNull();
   fireEvent.change(dialog.getByLabelText(/Próxima fatura/), { target: { value: '9' } });
   fireEvent.click(dialog.getByRole('button', { name: 'Salvar' }));
-  await waitFor(() => expect(save).toHaveBeenCalledWith('/office/billing-settings', { nextInvoiceNumber: 9, taxes: [], simplesNacional: true }));
+  await waitFor(() =>
+    expect(save).toHaveBeenCalledWith('/office/billing-settings', {
+      nextInvoiceNumber: 9,
+      taxes: [],
+      simplesNacional: true,
+    }),
+  );
 });
 
 it('o acesso direto sem permissão administrativa não consulta o faturamento', async () => {

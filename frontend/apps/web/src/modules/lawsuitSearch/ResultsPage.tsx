@@ -5,7 +5,23 @@ import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { LAWSUIT_SEARCH_STATUS_FILTERS, type LawsuitSearchStatusFilter } from '@orvya/shared';
-import { Badge, Button, EmptyState, Icon, IconButton, PageHeader, Pagination, SearchField, Select, Sub, TableCount, TabPanel, Tabs, useToast, COLUMN_WIDTH } from '@orvya/ui';
+import {
+  Badge,
+  Button,
+  EmptyState,
+  Icon,
+  IconButton,
+  PageHeader,
+  Pagination,
+  SearchField,
+  Select,
+  Sub,
+  TableCount,
+  TabPanel,
+  Tabs,
+  useToast,
+  COLUMN_WIDTH,
+} from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
@@ -47,7 +63,8 @@ const STATUS_FILTERS: { value: LawsuitSearchStatusFilter; label: string }[] = [
   { value: 'NOT_FOUND', label: 'Sem resultados' },
   { value: 'FAILED', label: 'Com falha' },
 ];
-const parseTab = (value: string | null): ResultsTab => (TAB_ITEMS.some((item) => item.key === value) ? (value as ResultsTab) : 'individual');
+const parseTab = (value: string | null): ResultsTab =>
+  TAB_ITEMS.some((item) => item.key === value) ? (value as ResultsTab) : 'individual';
 
 /** Histórico persistente das buscas e vínculos; abrir ou fechar o detalhe nunca interrompe a consulta. */
 export default function ResultsPage() {
@@ -58,7 +75,12 @@ export default function ResultsPage() {
   const [sp, setSp] = useSearchParams();
   const tab = parseTab(sp.get('tab'));
   const selectedId = sp.get('search');
-  const [status, setStatus] = useUrlState<LawsuitSearchStatusFilter | ''>('status', '', (value): value is LawsuitSearchStatusFilter | '' => ['', ...LAWSUIT_SEARCH_STATUS_FILTERS].includes(value));
+  const [status, setStatus] = useUrlState<LawsuitSearchStatusFilter | ''>(
+    'status',
+    '',
+    (value): value is LawsuitSearchStatusFilter | '' =>
+      ['', ...LAWSUIT_SEARCH_STATUS_FILTERS].includes(value),
+  );
   const [text, setText] = useUrlState('q', '');
   const q = useDebounced(text.trim(), 350);
   const canCreate = perms.feature('lawsuitSearch') && !perms.readOnly && perms.can('records.create');
@@ -69,10 +91,19 @@ export default function ResultsPage() {
     else next.delete('search');
     setSp(next, { replace: true });
   };
-  const { query: list, rows, total, pagination } = usePagedQuery({
+  const {
+    query: list,
+    rows,
+    total,
+    pagination,
+  } = usePagedQuery({
     queryKey: [...SEARCH_KEY, 'list', tab, links ? '' : status, q],
     queryFn: (page, signal) =>
-      api.get<{ items: LawsuitSearch[]; nextCursor: string | null; total: number }>('/lawsuit-monitors', { mode: RESULTS_TAB_GROUP[tab], status: links ? undefined : status, q, ...page }, { signal }),
+      api.get<{ items: LawsuitSearch[]; nextCursor: string | null; total: number }>(
+        '/lawsuit-monitors',
+        { mode: RESULTS_TAB_GROUP[tab], status: links ? undefined : status, q, ...page },
+        { signal },
+      ),
     refetchInterval: (data) => (data?.items.some(isSearchPending) ? 2500 : false),
   });
   const retry = useRetrySearch();
@@ -90,11 +121,22 @@ export default function ResultsPage() {
       if (!before || pending || isPaused(search) || isSuspended(search)) continue;
       finished = true;
       const title = searchTitle(search);
-      const view = selectedId === search.id ? undefined : { label: 'Ver resultado', onClick: () => open(search.id) };
+      const view =
+        selectedId === search.id ? undefined : { label: 'Ver resultado', onClick: () => open(search.id) };
       if (isLink(search))
-        search.status === 'FAILED' ? toast.warning(`Não foi possível sincronizar ${title}: ${search.errorMessage ?? 'tente novamente.'}`, view) : toast.success(`Monitoramento de ${title} sincronizado.`, view);
-      else if (search.status === 'FAILED') toast.warning(`Busca ${title} não concluída: ${search.errorMessage ?? 'tente novamente.'}`, view);
-      else toast.success(`Busca ${title} concluída: ${search.status === 'NOT_FOUND' ? 'nenhum processo encontrado' : `${plural(search.resultCount, 'processo encontrado', 'processos encontrados')}`}.`, view);
+        search.status === 'FAILED'
+          ? toast.warning(
+              `Não foi possível sincronizar ${title}: ${search.errorMessage ?? 'tente novamente.'}`,
+              view,
+            )
+          : toast.success(`Monitoramento de ${title} sincronizado.`, view);
+      else if (search.status === 'FAILED')
+        toast.warning(`Busca ${title} não concluída: ${search.errorMessage ?? 'tente novamente.'}`, view);
+      else
+        toast.success(
+          `Busca ${title} concluída: ${search.status === 'NOT_FOUND' ? 'nenhum processo encontrado' : `${plural(search.resultCount, 'processo encontrado', 'processos encontrados')}`}.`,
+          view,
+        );
     }
     if (finished) void qc.invalidateQueries({ queryKey: ['alerts'] });
     // Reage só a cada nova lista recebida; `open` e `toast` são lidos no momento do aviso.
@@ -107,11 +149,13 @@ export default function ResultsPage() {
       {/* O mesmo nome do item do menu lateral. */}
       <PageHeader
         title="Monitor de buscas"
-        actions={perms.feature('lawsuitSearch') && (
-          <Button onClick={newSearch} disabled={!canCreate} icon={<Icon name="search" />}>
-            Buscar processos
-          </Button>
-        )}
+        actions={
+          perms.feature('lawsuitSearch') && (
+            <Button onClick={newSearch} disabled={!canCreate} icon={<Icon name="search" />}>
+              Buscar processos
+            </Button>
+          )
+        }
       />
       <div>
         {/* Mesmos espaços das outras páginas: 20 px entre as abas e o conteúdo e 16 px entre filtros, contagem e lista. */}
@@ -120,90 +164,217 @@ export default function ResultsPage() {
           className="mb-5"
           ariaLabel="Seções do Monitor de buscas"
           value={tab}
-          onChange={value => setSp(previous => { const copy = new URLSearchParams(previous); copy.set('tab', value); copy.delete('search'); copy.delete(`${SEARCH_KEY[0]}.page`); return copy; }, { replace: true })}
+          onChange={(value) =>
+            setSp(
+              (previous) => {
+                const copy = new URLSearchParams(previous);
+                copy.set('tab', value);
+                copy.delete('search');
+                copy.delete(`${SEARCH_KEY[0]}.page`);
+                return copy;
+              },
+              { replace: true },
+            )
+          }
           items={TAB_ITEMS}
         />
         <TabPanel idPrefix={TABS} value={tab}>
           <div className="stack-sm">
-          <SearchField
-            inputLabel={links ? 'Pesquisar processos em monitoramento pelo número CNJ' : 'Pesquisar buscas pelo número CNJ ou pela OAB'}
-            value={text}
-            onChange={(value) => setText(value)}
-            onClear={() => setText('')}
-            filters={!links && (
-              <div className="w-full sm:w-56">
-                <Select aria-label="Situação" value={status} placeholder="Todas as situações" options={STATUS_FILTERS} onChange={(event) => setStatus(event.target.value as LawsuitSearchStatusFilter | '')} />
-              </div>
-            )}
-          />
-          {links && <TableCount>{plural(total, 'processo', 'processos')} em monitoramento</TableCount>}
-          <Table<LawsuitSearch>
-            selectionScope={{ tab, q, status }}
-        selectionTotal={total}
-            loadAll={signal => collectCursorResults(cursor => api.get<{ items: LawsuitSearch[]; nextCursor: string | null }>('/lawsuit-monitors', { mode: RESULTS_TAB_GROUP[tab], status: links ? undefined : status, q, cursor, limit: 100 }, { signal }), signal)}
-            onBulkComplete={() => {
-              void qc.invalidateQueries({ queryKey: ['onboarding', 'welcome-oab'] });
-              return qc.invalidateQueries({ queryKey: SEARCH_KEY });
-            }}
-            bulkActions={[
-              { label: 'Tentar novamente', when: row => canCreate && row.status === 'FAILED' && row.canRetry !== false, run: row => api.post(`/lawsuit-monitors/${row.id}/retry`) },
-              { label: 'Pausar buscas', when: row => canCreate && canPauseSearch(row), run: row => api.post(`/lawsuit-monitors/${row.id}/pause`) },
-              { label: 'Retomar buscas', when: row => canCreate && canResumeSearch(row), run: row => api.post(`/lawsuit-monitors/${row.id}/resume`) },
-              { label: 'Remover buscas', danger: true, when: row => !perms.readOnly && canManageSearch(row), confirmation: REMOVE_SEARCH_MESSAGE, run: row => api.del(`/lawsuit-monitors/${row.id}`) },
-            ]}
-            caption="Buscas de processos"
-            rowKey={(search) => search.id}
-            rows={rows}
-            loading={list.isLoading || list.isPlaceholderData || text.trim() !== q}
-            onRowClick={(search) => open(search.id)}
-            error={list.isError && !list.data ? <ErrorCard error={list.error} onRetry={list.refetch} /> : undefined}
-            empty={filtered
-              ? <EmptyState filtered title="Nenhum registro encontrado" />
-              : <EmptyState
-                  illustration="search"
-                  title={links ? 'Nenhum processo em monitoramento' : 'Nenhuma consulta feita'}
-                  description={links ? 'Vincule um processo ao tribunal para acompanhá-lo aqui.' : undefined}
-                  action={!links ? <Button onClick={newSearch} disabled={!canCreate}>Buscar processos</Button> : undefined}
-                />}
-            columns={[
-              { key: 'date', header: links ? 'Monitorado desde' : 'Data', render: (search) => <span className="whitespace-nowrap">{dateTime(search.createdAt)}</span> },
-              {
-                key: 'query',
-                header: links ? 'Processo' : 'Busca',
-                render: (search) => (
-                  <>
-                    <Button variant="link" size="inline" className="h-auto justify-start text-left whitespace-normal" onClick={() => open(search.id)}>{searchTitle(search)}</Button>
-                    <Sub>{links ? search.matterTitle : searchKindLabel(search)}</Sub>
-                  </>
-                ),
-              },
-              { key: 'source', header: 'Fonte', width: COLUMN_WIDTH.short, render: (search) => search.sourceLabel ?? '—' },
-              { key: 'status', header: 'Situação', width: COLUMN_WIDTH.status, render: (search) => { const value = searchStatus(search); return <Badge tone={value.tone}>{value.label}</Badge>; } },
-              { key: 'results', header: links ? 'Cadastros vinculados' : 'Resultados', render: searchResultSummary },
-            ]}
-            actions={(search) => (
-              <>
-                <IconButton label="Abrir resultado" aria-label={`Abrir resultado de ${searchTitle(search)}`} variant="ghost" size="icon-sm" onClick={() => open(search.id)}><Icon name="eye" /></IconButton>
-                {search.status === 'FAILED' && (
+            <SearchField
+              inputLabel={
+                links
+                  ? 'Pesquisar processos em monitoramento pelo número CNJ'
+                  : 'Pesquisar buscas pelo número CNJ ou pela OAB'
+              }
+              value={text}
+              onChange={(value) => setText(value)}
+              onClear={() => setText('')}
+              filters={
+                !links && (
+                  <div className="w-full sm:w-56">
+                    <Select
+                      aria-label="Situação"
+                      value={status}
+                      placeholder="Todas as situações"
+                      options={STATUS_FILTERS}
+                      onChange={(event) => setStatus(event.target.value as LawsuitSearchStatusFilter | '')}
+                    />
+                  </div>
+                )
+              }
+            />
+            {links && <TableCount>{plural(total, 'processo', 'processos')} em monitoramento</TableCount>}
+            <Table<LawsuitSearch>
+              selectionScope={{ tab, q, status }}
+              selectionTotal={total}
+              loadAll={(signal) =>
+                collectCursorResults(
+                  (cursor) =>
+                    api.get<{ items: LawsuitSearch[]; nextCursor: string | null }>(
+                      '/lawsuit-monitors',
+                      {
+                        mode: RESULTS_TAB_GROUP[tab],
+                        status: links ? undefined : status,
+                        q,
+                        cursor,
+                        limit: 100,
+                      },
+                      { signal },
+                    ),
+                  signal,
+                )
+              }
+              onBulkComplete={() => {
+                void qc.invalidateQueries({ queryKey: ['onboarding', 'welcome-oab'] });
+                return qc.invalidateQueries({ queryKey: SEARCH_KEY });
+              }}
+              bulkActions={[
+                {
+                  label: 'Tentar novamente',
+                  when: (row) => canCreate && row.status === 'FAILED' && row.canRetry !== false,
+                  run: (row) => api.post(`/lawsuit-monitors/${row.id}/retry`),
+                },
+                {
+                  label: 'Pausar buscas',
+                  when: (row) => canCreate && canPauseSearch(row),
+                  run: (row) => api.post(`/lawsuit-monitors/${row.id}/pause`),
+                },
+                {
+                  label: 'Retomar buscas',
+                  when: (row) => canCreate && canResumeSearch(row),
+                  run: (row) => api.post(`/lawsuit-monitors/${row.id}/resume`),
+                },
+                {
+                  label: 'Remover buscas',
+                  danger: true,
+                  when: (row) => !perms.readOnly && canManageSearch(row),
+                  confirmation: REMOVE_SEARCH_MESSAGE,
+                  run: (row) => api.del(`/lawsuit-monitors/${row.id}`),
+                },
+              ]}
+              caption="Buscas de processos"
+              rowKey={(search) => search.id}
+              rows={rows}
+              loading={list.isLoading || list.isPlaceholderData || text.trim() !== q}
+              onRowClick={(search) => open(search.id)}
+              error={
+                list.isError && !list.data ? (
+                  <ErrorCard error={list.error} onRetry={list.refetch} />
+                ) : undefined
+              }
+              empty={
+                filtered ? (
+                  <EmptyState filtered title="Nenhum registro encontrado" />
+                ) : (
+                  <EmptyState
+                    illustration="search"
+                    title={links ? 'Nenhum processo em monitoramento' : 'Nenhuma consulta feita'}
+                    description={
+                      links ? 'Vincule um processo ao tribunal para acompanhá-lo aqui.' : undefined
+                    }
+                    action={
+                      !links ? (
+                        <Button onClick={newSearch} disabled={!canCreate}>
+                          Buscar processos
+                        </Button>
+                      ) : undefined
+                    }
+                  />
+                )
+              }
+              columns={[
+                {
+                  key: 'date',
+                  header: links ? 'Monitorado desde' : 'Data',
+                  render: (search) => <span className="whitespace-nowrap">{dateTime(search.createdAt)}</span>,
+                },
+                {
+                  key: 'query',
+                  header: links ? 'Processo' : 'Busca',
+                  render: (search) => (
+                    <>
+                      <Button
+                        variant="link"
+                        size="inline"
+                        // O número do processo não quebra no meio (a célula da tabela quebra em qualquer
+                        // ponto): conferir e copiar um CNJ partido em duas linhas é o erro que esta coluna
+                        // mais provocava. O número inteiro também vai na dica do botão.
+                        className="h-auto justify-start text-left whitespace-nowrap [overflow-wrap:normal]"
+                        title={searchTitle(search)}
+                        onClick={() => open(search.id)}
+                      >
+                        {searchTitle(search)}
+                      </Button>
+                      <Sub>{links ? search.matterTitle : searchKindLabel(search)}</Sub>
+                    </>
+                  ),
+                },
+                {
+                  key: 'source',
+                  header: 'Fonte',
+                  width: COLUMN_WIDTH.short,
+                  render: (search) => search.sourceLabel ?? '—',
+                },
+                {
+                  key: 'status',
+                  header: 'Situação',
+                  width: COLUMN_WIDTH.status,
+                  render: (search) => {
+                    const value = searchStatus(search);
+                    return <Badge tone={value.tone}>{value.label}</Badge>;
+                  },
+                },
+                {
+                  key: 'results',
+                  header: links ? 'Cadastros vinculados' : 'Resultados',
+                  render: searchResultSummary,
+                },
+              ]}
+              actions={(search) => (
+                <>
                   <IconButton
-                    label={isLink(search) ? 'Tentar sincronizar novamente' : 'Tentar novamente'}
+                    label="Abrir resultado"
+                    aria-label={`Abrir resultado de ${searchTitle(search)}`}
                     variant="ghost"
                     size="icon-sm"
-                    disabled={!canCreate || search.canRetry === false || retry.isPending}
-                    onClick={() => retry.mutate(search.id)}
+                    onClick={() => open(search.id)}
                   >
-                    <Icon name="sync-alt" />
+                    <Icon name="eye" />
                   </IconButton>
-                )}
-                <SearchControls search={search} canCreate={canCreate} compact onRemoved={() => { if (selectedId === search.id) open(null); }} />
-              </>
-            )}
-          />
-          <Pagination {...pagination} />
+                  {search.status === 'FAILED' && (
+                    <IconButton
+                      label={isLink(search) ? 'Tentar sincronizar novamente' : 'Tentar novamente'}
+                      variant="ghost"
+                      size="icon-sm"
+                      disabled={!canCreate || search.canRetry === false || retry.isPending}
+                      onClick={() => retry.mutate(search.id)}
+                    >
+                      <Icon name="sync-alt" />
+                    </IconButton>
+                  )}
+                  <SearchControls
+                    search={search}
+                    canCreate={canCreate}
+                    compact
+                    onRemoved={() => {
+                      if (selectedId === search.id) open(null);
+                    }}
+                  />
+                </>
+              )}
+            />
+            <Pagination {...pagination} />
           </div>
         </TabPanel>
       </div>
-      {selectedId && <SearchResultModal key={selectedId} id={selectedId} canCreate={canCreate} onClose={() => open(null)} />}
+      {selectedId && (
+        <SearchResultModal
+          key={selectedId}
+          id={selectedId}
+          canCreate={canCreate}
+          onClose={() => open(null)}
+        />
+      )}
     </>
   );
 }

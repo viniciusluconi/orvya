@@ -36,7 +36,11 @@ export const publicationSearchSchema = z
   .object({
     kind: z.enum(PUBLICATION_SEARCH_KINDS).default('DIARIO'),
     personKind: z.enum(['PF', 'PJ']).default('PF'),
-    name: z.string({ error: 'Obrigatório' }).trim().min(3, 'Informe o nome completo').max(200, 'Máximo de 200 caracteres'),
+    name: z
+      .string({ error: 'Obrigatório' })
+      .trim()
+      .min(3, 'Informe o nome completo')
+      .max(200, 'Máximo de 200 caracteres'),
     homonymRisk: z.boolean({ error: 'Obrigatório' }),
     oabNumber: z
       .string()
@@ -63,14 +67,22 @@ export const publicationSearchSchema = z
       if (!v.oabNumber) ctx.addIssue({ code: 'custom', path: ['oabNumber'], message: 'Obrigatório' });
       if (!v.oabUf) ctx.addIssue({ code: 'custom', path: ['oabUf'], message: 'Obrigatório' });
     }
-    if (v.scope === 'ONE_STATE' && v.states.length !== 1) ctx.addIssue({ code: 'custom', path: ['states'], message: 'Selecione um estado' });
-    if (v.scope === 'MANY_STATES' && v.states.length < 2) ctx.addIssue({ code: 'custom', path: ['states'], message: 'Selecione ao menos dois estados' });
+    if (v.scope === 'ONE_STATE' && v.states.length !== 1)
+      ctx.addIssue({ code: 'custom', path: ['states'], message: 'Selecione um estado' });
+    if (v.scope === 'MANY_STATES' && v.states.length < 2)
+      ctx.addIssue({ code: 'custom', path: ['states'], message: 'Selecione ao menos dois estados' });
   });
 
 const pubDate = z
   .string({ error: 'Obrigatório' })
   .trim()
-  .refine((v) => isValidISODate(v) || isoDateTime.safeParse(v).success || (/^\d{2}\/\d{2}\/\d{4}$/.test(v) && isValidISODate(v.split('/').reverse().join('-'))), 'Data inválida (use AAAA-MM-DD ou DD/MM/AAAA)');
+  .refine(
+    (v) =>
+      isValidISODate(v) ||
+      isoDateTime.safeParse(v).success ||
+      (/^\d{2}\/\d{2}\/\d{4}$/.test(v) && isValidISODate(v.split('/').reverse().join('-'))),
+    'Data inválida (use AAAA-MM-DD ou DD/MM/AAAA)',
+  );
 
 export const publicationImportItem = z.object({
   publishedAt: pubDate,
@@ -83,7 +95,6 @@ export const publicationImportItem = z.object({
     .refine((v) => !v || isValidCnj(v), 'Número CNJ inválido')
     .transform((v) => (v ? onlyDigits(v) : null)),
 });
-
 
 /** Atividade sugerida a partir do texto de uma publicação (revisada pelo usuário antes da atribuição). */
 export interface PublicationSuggestion {

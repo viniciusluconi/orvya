@@ -5,7 +5,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Inteligência (effort) do Claude do escritório (04/12/2026): quanto o modelo raciocina antes de responder, escolhida
- * no cartão do Claude em Configurações › Amicus. Nula: o padrão do modelo.
+ * no cartão do Claude em Configurações › Captain. Nula: o padrão do modelo.
  */
 return new class extends Migration
 {

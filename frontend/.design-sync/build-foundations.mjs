@@ -26,7 +26,11 @@ const selRx = (cls) => new RegExp('\\.' + esc(cls).replace(/\\/g, '\\\\') + '(?=
 const has = (cls) => selRx(cls).test(css);
 const defined = new Set([...css.matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1]));
 const dropped = [];
-const util = (cls) => { if (has(cls)) return cls; dropped.push(cls); return null; };
+const util = (cls) => {
+  if (has(cls)) return cls;
+  dropped.push(cls);
+  return null;
+};
 
 rmSync(tokensOut, { recursive: true, force: true });
 rmSync(cardsOut, { recursive: true, force: true });
@@ -45,10 +49,16 @@ copyFileSync(join(root, 'packages/tokens/dist/layout.css'), join(tokensOut, 'lay
     }
     return '';
   };
-  writeFileSync(join(tokensOut, 'theme.css'),
+  writeFileSync(
+    join(tokensOut, 'theme.css'),
     '/* Semantic theme layer of apps/web (shadcn preset). Reference copy for reading - the live values ship in\n' +
-    '   styles.css -> _ds_bundle.css. `@theme inline` maps each --color-<name> to the Tailwind utilities\n' +
-    '   bg-<name> / text-<name> / border-<name>. */\n' + block('\n:root {').trim() + '\n\n' + block('@theme inline {') + '\n');
+      '   styles.css -> _ds_bundle.css. `@theme inline` maps each --color-<name> to the Tailwind utilities\n' +
+      '   bg-<name> / text-<name> / border-<name>. */\n' +
+      block('\n:root {').trim() +
+      '\n\n' +
+      block('@theme inline {') +
+      '\n',
+  );
 }
 
 const page = (group, title, body, height) => `<!-- @dsCard group="${group}" viewport="1000x${height}" -->
@@ -76,7 +86,10 @@ ${body}
 `;
 
 const swatch = (v, label, utilName) => {
-  if (!defined.has(v)) { dropped.push(v); return ''; }
+  if (!defined.has(v)) {
+    dropped.push(v);
+    return '';
+  }
   const u = utilName ? util(utilName) : null;
   return `<div class="sw"><div class="c" style="background:var(${v})"></div><div class="m"><strong>${label}</strong><br><code>var(${v})</code>${u ? `<br><code>${u}</code>` : ''}</div></div>`;
 };
@@ -84,27 +97,53 @@ const swatch = (v, label, utilName) => {
 // ---- Colors
 {
   const ramp = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]
-    .map((n) => `<div style="background:var(--identity-primary-${n});color:${n >= 600 ? 'var(--identity-primary-foreground)' : 'var(--identity-overlay)'}">${n}</div>`).join('');
+    .map(
+      (n) =>
+        `<div style="background:var(--identity-primary-${n});color:${n >= 600 ? 'var(--identity-primary-foreground)' : 'var(--identity-overlay)'}">${n}</div>`,
+    )
+    .join('');
   const semantic = [
-    ['--background', 'Fundo', 'bg-background'], ['--foreground', 'Texto', 'text-foreground'],
-    ['--primary', 'Primária', 'bg-primary'], ['--primary-action', 'Ação primária', 'bg-primary-action'],
-    ['--primary-text', 'Texto/link primário', 'text-primary-text'], ['--primary-soft', 'Primária suave', 'bg-primary-soft'],
-    ['--secondary', 'Secundária', 'bg-secondary'], ['--muted', 'Muted (superfície)', 'bg-muted'],
-    ['--muted-foreground', 'Texto secundário', 'text-muted-foreground'], ['--accent', 'Accent', 'bg-accent'],
-    ['--card', 'Card', 'bg-card'], ['--border', 'Borda', 'border-border'], ['--divider', 'Divisória de linhas', 'border-divider'],
-    ['--field', 'Fundo de campo de pesquisa', 'bg-field'], ['--input', 'Borda de campo', 'border-input'], ['--ring', 'Ring', 'ring-ring'],
-  ].map(([v, l, u]) => swatch(v, l, u)).join('');
+    ['--background', 'Fundo', 'bg-background'],
+    ['--foreground', 'Texto', 'text-foreground'],
+    ['--primary', 'Primária', 'bg-primary'],
+    ['--primary-action', 'Ação primária', 'bg-primary-action'],
+    ['--primary-text', 'Texto/link primário', 'text-primary-text'],
+    ['--primary-soft', 'Primária suave', 'bg-primary-soft'],
+    ['--secondary', 'Secundária', 'bg-secondary'],
+    ['--muted', 'Muted (superfície)', 'bg-muted'],
+    ['--muted-foreground', 'Texto secundário', 'text-muted-foreground'],
+    ['--accent', 'Accent', 'bg-accent'],
+    ['--card', 'Card', 'bg-card'],
+    ['--border', 'Borda', 'border-border'],
+    ['--divider', 'Divisória de linhas', 'border-divider'],
+    ['--field', 'Fundo de campo de pesquisa', 'bg-field'],
+    ['--input', 'Borda de campo', 'border-input'],
+    ['--ring', 'Ring', 'ring-ring'],
+  ]
+    .map(([v, l, u]) => swatch(v, l, u))
+    .join('');
   const brand = [
-    ['--identity-brand', 'Azul Orvya · logotipo'], ['--identity-primary', 'Azul primário · ícones e gráficos'],
-    ['--identity-deep', 'Azul Profundo · botões, links e textos em azul'], ['--identity-support', 'Turquesa · gráficos'],
-    ['--identity-navy', 'Marinho · textos, títulos e fundos escuros'], ['--identity-sky', 'Céu · logo e destaques sobre Marinho'],
-    ['--identity-mist', 'Bruma · superfícies, cartões e seleção'], ['--identity-graphite', 'Grafite · texto secundário e legendas'],
-  ].map(([v, l]) => swatch(v, l)).join('');
+    ['--identity-brand', 'Azul Orvya · logotipo'],
+    ['--identity-primary', 'Azul primário · ícones e gráficos'],
+    ['--identity-deep', 'Azul Profundo · botões, links e textos em azul'],
+    ['--identity-support', 'Turquesa · gráficos'],
+    ['--identity-navy', 'Marinho · textos, títulos e fundos escuros'],
+    ['--identity-sky', 'Céu · logo e destaques sobre Marinho'],
+    ['--identity-mist', 'Bruma · superfícies, cartões e seleção'],
+    ['--identity-graphite', 'Grafite · texto secundário e legendas'],
+  ]
+    .map(([v, l]) => swatch(v, l))
+    .join('');
   const status = [
-    ['--success', 'Verde · em dia', 'text-success'], ['--success-soft', 'Verde suave', 'bg-success-soft'],
-    ['--warning', 'Âmbar · atenção', 'text-warning'], ['--warning-soft', 'Âmbar suave', 'bg-warning-soft'],
-    ['--destructive', 'Vermelho · atrasado', 'text-destructive'], ['--destructive-soft', 'Vermelho suave', 'bg-destructive-soft'],
-  ].map(([v, l, u]) => swatch(v, l, u)).join('');
+    ['--success', 'Verde · em dia', 'text-success'],
+    ['--success-soft', 'Verde suave', 'bg-success-soft'],
+    ['--warning', 'Âmbar · atenção', 'text-warning'],
+    ['--warning-soft', 'Âmbar suave', 'bg-warning-soft'],
+    ['--destructive', 'Vermelho · atrasado', 'text-destructive'],
+    ['--destructive-soft', 'Vermelho suave', 'bg-destructive-soft'],
+  ]
+    .map(([v, l, u]) => swatch(v, l, u))
+    .join('');
   const charts = [1, 2, 3, 4, 5].map((n) => swatch(`--chart-${n}`, `Gráfico ${n}`, `bg-chart-${n}`)).join('');
   const body = `<h2>Cores</h2><p class="lead">As cores do SEEU seguem os papéis semânticos do Orvya. A escala <code>--identity-primary-*</code> também é usada em <code>blue-*</code> no Tailwind. Use o token semântico correspondente ao papel da cor.</p>
 <h3>Cores da interface e da marca</h3><div class="grid">${brand}</div>
@@ -119,21 +158,60 @@ const swatch = (v, label, utilName) => {
 // ---- Typography
 {
   const sizes = ['xs', 'sm', 'base', 'lg', 'xl', '2xl', '3xl'].filter((s) => defined.has(`--text-${s}`));
-  const rows = sizes.map((s) => {
-    const u = util(`text-${s}`);
-    return `<div class="row"><div class="k"><code>${u ?? `var(--text-${s})`}</code></div><div style="font-size:var(--text-${s});line-height:var(--text-${s}--line-height)">Ação de cobrança — Mercado Bom Preço</div></div>`;
-  }).join('');
-  const weights = [['font-normal', 400], ['font-medium', 500], ['font-semibold', 600], ['font-bold', 700]]
-    .map(([c, w]) => { const u = util(c); return u ? `<div class="row"><div class="k"><code>${u}</code></div><div style="font-weight:${w}">Honorários contratuais · R$ 32.400,00</div></div>` : ''; }).join('');
+  const rows = sizes
+    .map((s) => {
+      const u = util(`text-${s}`);
+      return `<div class="row"><div class="k"><code>${u ?? `var(--text-${s})`}</code></div><div style="font-size:var(--text-${s});line-height:var(--text-${s}--line-height)">Ação de cobrança — Mercado Bom Preço</div></div>`;
+    })
+    .join('');
+  const weights = [
+    ['font-normal', 400],
+    ['font-medium', 500],
+    ['font-semibold', 600],
+    ['font-bold', 700],
+  ]
+    .map(([c, w]) => {
+      const u = util(c);
+      return u
+        ? `<div class="row"><div class="k"><code>${u}</code></div><div style="font-weight:${w}">Honorários contratuais · R$ 32.400,00</div></div>`
+        : '';
+    })
+    .join('');
   const roles = [
-    ['Título de página (PageHeader, font-heading)', 'font-family:var(--font-heading);font-size:var(--text-2xl);font-weight:400;letter-spacing:-0.01em', 'Processos'],
-    ['Título de modal (font-heading)', 'font-family:var(--font-heading);font-size:var(--text-2xl);font-weight:400;letter-spacing:-0.01em', 'Adicionar tarefa'],
-    ['Título de card e aba', 'font-family:var(--font-heading);font-size:var(--text-base);font-weight:400;letter-spacing:-0.01em', 'Dados do processo'],
-    ['Corpo (padrão do app)', 'font-size:var(--text-sm)', 'Cliente relatou atraso no pagamento das parcelas do contrato.'],
-    ['Cabeçalho de tabela', 'font-size:var(--text-xs);font-weight:600;text-transform:uppercase;color:var(--muted-foreground)', 'Distribuído em'],
-    ['Botão com fundo', 'font-size:var(--text-xs);font-weight:600;text-transform:uppercase;letter-spacing:0.04375rem', 'Adicionar tarefa'],
+    [
+      'Título de página (PageHeader, font-heading)',
+      'font-family:var(--font-heading);font-size:var(--text-2xl);font-weight:400;letter-spacing:-0.01em',
+      'Processos',
+    ],
+    [
+      'Título de modal (font-heading)',
+      'font-family:var(--font-heading);font-size:var(--text-2xl);font-weight:400;letter-spacing:-0.01em',
+      'Adicionar tarefa',
+    ],
+    [
+      'Título de card e aba',
+      'font-family:var(--font-heading);font-size:var(--text-base);font-weight:400;letter-spacing:-0.01em',
+      'Dados do processo',
+    ],
+    [
+      'Corpo (padrão do app)',
+      'font-size:var(--text-sm)',
+      'Cliente relatou atraso no pagamento das parcelas do contrato.',
+    ],
+    [
+      'Cabeçalho de tabela',
+      'font-size:var(--text-xs);font-weight:600;text-transform:uppercase;color:var(--muted-foreground)',
+      'Distribuído em',
+    ],
+    [
+      'Botão com fundo',
+      'font-size:var(--text-xs);font-weight:600;text-transform:uppercase;letter-spacing:0.04375rem',
+      'Adicionar tarefa',
+    ],
     ['Texto auxiliar', 'font-size:var(--text-xs);color:var(--muted-foreground)', 'Atualizado às 18:38'],
-  ].map(([k, s, t]) => `<div class="row"><div class="k">${k}</div><div style="${s}">${t}</div></div>`).join('');
+  ]
+    .map(([k, s, t]) => `<div class="row"><div class="k">${k}</div><div style="${s}">${t}</div></div>`)
+    .join('');
   const body = `<h2>Tipografia</h2><p class="lead"><strong>Roboto</strong>, a fonte única, em textos, interface, dados e códigos, com algarismos tabulares (<code>font-sans</code> / <code>var(--font-sans)</code>, já aplicada ao corpo), e também em títulos, destaques e números grandes (<code>font-heading</code>, com o espaçamento de −1%). Arquivos Regular 400 (também os 500) e SemiBold 600 (também os 700), com as itálicas; ícones do Font Awesome Pro Regular em SVG, na escala de 16, 18, 20, 24, 32 e 40 px. Corpo padrão: <code>text-sm</code> (14px).</p>
 <h3>Escala</h3>${rows}<h3>Pesos</h3>${weights}<h3>Papéis no app</h3>${roles}`;
   mkdirSync(join(cardsOut, 'Typography'), { recursive: true });
@@ -143,13 +221,34 @@ const swatch = (v, label, utilName) => {
 // ---- Spacing
 {
   const spaces = Array.from({ length: 13 }, (_, i) => `--space-${i}`).filter((v) => defined.has(v));
-  const rows = spaces.map((v) => `<div class="row"><div class="k"><code>var(${v})</code></div><div style="height:12px;width:var(${v});background:var(--primary);border-radius:2px"></div><code data-v="${v}"></code></div>`).join('');
-  const gaps = ['gap-1', 'gap-2', 'gap-3', 'gap-4', 'gap-6', 'gap-8', 'p-4', 'px-4', 'py-2'].map(util).filter(Boolean);
-  const radii = [['--radius-sm', 'rounded-sm'], ['--radius-md', 'rounded-md'], ['--radius-lg', 'rounded-lg'], ['--radius-xl', 'rounded-xl']]
+  const rows = spaces
+    .map(
+      (v) =>
+        `<div class="row"><div class="k"><code>var(${v})</code></div><div style="height:12px;width:var(${v});background:var(--primary);border-radius:2px"></div><code data-v="${v}"></code></div>`,
+    )
+    .join('');
+  const gaps = ['gap-1', 'gap-2', 'gap-3', 'gap-4', 'gap-6', 'gap-8', 'p-4', 'px-4', 'py-2']
+    .map(util)
+    .filter(Boolean);
+  const radii = [
+    ['--radius-sm', 'rounded-sm'],
+    ['--radius-md', 'rounded-md'],
+    ['--radius-lg', 'rounded-lg'],
+    ['--radius-xl', 'rounded-xl'],
+  ]
     .filter(([v]) => defined.has(v))
-    .map(([v, c]) => { const u = util(c); return `<div class="sw" style="width:120px"><div class="c" style="background:var(--muted);border-radius:var(${v});margin:8px"></div><div class="m"><code>var(${v})</code>${u ? `<br><code>${u}</code>` : ''}</div></div>`; }).join('');
-  const controls = ['--control-h-sm', '--control-h-md', '--control-h-lg'].filter((v) => defined.has(v))
-    .map((v) => `<div class="row"><div class="k"><code>var(${v})</code></div><div style="height:var(${v});width:160px;border:1px solid var(--input);border-radius:var(--radius-control-md)"></div><code data-v="${v}"></code></div>`).join('');
+    .map(([v, c]) => {
+      const u = util(c);
+      return `<div class="sw" style="width:120px"><div class="c" style="background:var(--muted);border-radius:var(${v});margin:8px"></div><div class="m"><code>var(${v})</code>${u ? `<br><code>${u}</code>` : ''}</div></div>`;
+    })
+    .join('');
+  const controls = ['--control-h-sm', '--control-h-md', '--control-h-lg']
+    .filter((v) => defined.has(v))
+    .map(
+      (v) =>
+        `<div class="row"><div class="k"><code>var(${v})</code></div><div style="height:var(${v});width:160px;border:1px solid var(--input);border-radius:var(--radius-control-md)"></div><code data-v="${v}"></code></div>`,
+    )
+    .join('');
   const body = `<h2>Espaçamento e raios</h2><p class="lead">Escala <code>--space-*</code> de <code>@orvya/tokens</code> (layout) e a escala Tailwind (<code>--spacing</code> = 4px: <code>${gaps.join('</code>, <code>')}</code>…). Componentes já trazem o próprio espaçamento; use isto no layout entre eles.</p>
 <h3>--space-*</h3>${rows}<h3>Raios</h3><div style="display:flex;gap:12px;flex-wrap:wrap">${radii}</div><h3>Altura de controles</h3>${controls}
 <script>for (const el of document.querySelectorAll('code[data-v]')) el.textContent = getComputedStyle(document.documentElement).getPropertyValue(el.dataset.v).trim();</script>`;
@@ -157,5 +256,8 @@ const swatch = (v, label, utilName) => {
   writeFileSync(join(cardsOut, 'Spacing/Spacing.html'), page('Spacing', 'Espaçamento', body, 1100));
 }
 
-if (dropped.length) console.error(`build-foundations: dropped (not in compiled CSS): ${[...new Set(dropped)].join(', ')}`);
-console.error(`build-foundations: tokens/ -> identity.css, layout.css, theme.css; components/foundations/ -> 3 cards`);
+if (dropped.length)
+  console.error(`build-foundations: dropped (not in compiled CSS): ${[...new Set(dropped)].join(', ')}`);
+console.error(
+  `build-foundations: tokens/ -> identity.css, layout.css, theme.css; components/foundations/ -> 3 cards`,
+);

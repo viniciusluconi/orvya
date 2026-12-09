@@ -19,7 +19,10 @@ export function CreditsPanel() {
             {/* Só o saldo é anunciado ao mudar; o restante do cartão é lido na navegação normal. O título já diz que
                 são vagas de monitoramento. */}
             <Badge asChild wrap tone="info" className="text-center">
-              <strong role="status">{credits.remaining.toLocaleString('pt-BR')} {credits.remaining === 1 ? 'vaga livre' : 'vagas livres'}</strong>
+              <strong role="status">
+                {credits.remaining.toLocaleString('pt-BR')}{' '}
+                {credits.remaining === 1 ? 'vaga livre' : 'vagas livres'}
+              </strong>
             </Badge>
             <ProgressBar
               label="Vagas de monitoramento em uso"
@@ -27,12 +30,18 @@ export function CreditsPanel() {
               tone={credits.remaining === 0 ? 'warning' : 'primary'}
             />
             <span className="text-muted-foreground">
-              {credits.active.toLocaleString('pt-BR')} de {credits.limit.toLocaleString('pt-BR')} processos monitorados
-              {credits.suspended ? `; ${credits.suspended.toLocaleString('pt-BR')} suspensos` : ''}. Pesquisar não consome vagas.
+              {credits.active.toLocaleString('pt-BR')} de {credits.limit.toLocaleString('pt-BR')} processos
+              monitorados
+              {credits.suspended ? `; ${credits.suspended.toLocaleString('pt-BR')} suspensos` : ''}. Pesquisar
+              não consome vagas.
             </span>
-            <Link to="/app/plan" className="inline-link w-fit">Ampliar vagas no plano</Link>
+            <Link to="/app/plan" className="inline-link w-fit">
+              Ampliar vagas no plano
+            </Link>
             {(credits.provider === 'mock' || credits.sandbox) && (
-              <span className="text-muted-foreground">Ambiente de demonstração: os resultados são fictícios.</span>
+              <span className="text-muted-foreground">
+                Ambiente de demonstração: os resultados são fictícios.
+              </span>
             )}
           </div>
         )}

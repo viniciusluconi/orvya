@@ -28,29 +28,82 @@
   --ill-accent: var(--primary-hover);
 }
 
-.ill-art .i-bg { fill: var(--ill-bg); }
-.ill-art .i-floor { fill: var(--ill-floor); }
-.ill-art .i-paper { fill: var(--ill-paper); }
-.ill-art .i-line { fill: var(--ill-line); }
-.ill-art .i-text { fill: var(--ill-text); }
-.ill-art .i-primary { fill: var(--ill-primary); }
-.ill-art .i-deep { fill: var(--ill-deep); }
-.ill-art .i-accent { fill: var(--ill-accent); }
-.ill-art .i-navy { fill: var(--ill-navy); }
-.ill-art .i-ok { fill: var(--success); }
-.ill-art .i-ok-soft { fill: var(--success-soft); }
-.ill-art .i-warn { fill: var(--warning); }
-.ill-art .i-warn-soft { fill: var(--warning-soft); }
-.ill-art .i-white { fill: var(--primary-foreground); }
-.ill-art .i-ink { fill: var(--ill-ink); }
-.ill-art .i-none { fill: none; }
-.ill-art .s-line { stroke: var(--ill-line); }
-.ill-art .s-text { stroke: var(--ill-text); }
-.ill-art .s-primary { stroke: var(--ill-primary); }
-.ill-art .s-deep { stroke: var(--ill-deep); }
-.ill-art .s-accent { stroke: var(--ill-accent); }
-.ill-art .s-navy { stroke: var(--ill-navy); }
-.ill-art .s-ok { stroke: var(--success); }
-.ill-art .s-white { stroke: var(--primary-foreground); }
-.ill-art .s-ink { stroke: var(--ill-ink); }
-.ill-art :is(.s-line, .s-text, .s-primary, .s-deep, .s-accent, .s-navy, .s-ok, .s-white, .s-ink) { stroke-linecap: round; stroke-linejoin: round; }
+.ill-art .i-bg {
+  fill: var(--ill-bg);
+}
+.ill-art .i-floor {
+  fill: var(--ill-floor);
+}
+.ill-art .i-paper {
+  fill: var(--ill-paper);
+}
+.ill-art .i-line {
+  fill: var(--ill-line);
+}
+.ill-art .i-text {
+  fill: var(--ill-text);
+}
+.ill-art .i-primary {
+  fill: var(--ill-primary);
+}
+.ill-art .i-deep {
+  fill: var(--ill-deep);
+}
+.ill-art .i-accent {
+  fill: var(--ill-accent);
+}
+.ill-art .i-navy {
+  fill: var(--ill-navy);
+}
+.ill-art .i-ok {
+  fill: var(--success);
+}
+.ill-art .i-ok-soft {
+  fill: var(--success-soft);
+}
+.ill-art .i-warn {
+  fill: var(--warning);
+}
+.ill-art .i-warn-soft {
+  fill: var(--warning-soft);
+}
+.ill-art .i-white {
+  fill: var(--primary-foreground);
+}
+.ill-art .i-ink {
+  fill: var(--ill-ink);
+}
+.ill-art .i-none {
+  fill: none;
+}
+.ill-art .s-line {
+  stroke: var(--ill-line);
+}
+.ill-art .s-text {
+  stroke: var(--ill-text);
+}
+.ill-art .s-primary {
+  stroke: var(--ill-primary);
+}
+.ill-art .s-deep {
+  stroke: var(--ill-deep);
+}
+.ill-art .s-accent {
+  stroke: var(--ill-accent);
+}
+.ill-art .s-navy {
+  stroke: var(--ill-navy);
+}
+.ill-art .s-ok {
+  stroke: var(--success);
+}
+.ill-art .s-white {
+  stroke: var(--primary-foreground);
+}
+.ill-art .s-ink {
+  stroke: var(--ill-ink);
+}
+.ill-art :is(.s-line, .s-text, .s-primary, .s-deep, .s-accent, .s-navy, .s-ok, .s-white, .s-ink) {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

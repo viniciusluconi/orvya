@@ -13,20 +13,40 @@ const features: Record<string, boolean> = {};
 vi.mock('@/lib/auth', async (original) => ({
   ...(await original<typeof import('@/lib/auth')>()),
   usePerms: () => ({ can: () => true, feature: () => true, planFeature: () => true, readOnly: false }),
-  useMe: () => ({ user: { id: 'u1', name: 'Pessoa', google: null, platformRole: 'NONE' }, tenant: { id: 't1', name: 'Escritório' }, membership: { profile: 'COORDINATOR' }, features }),
+  useMe: () => ({
+    user: { id: 'u1', name: 'Pessoa', google: null, platformRole: 'NONE' },
+    tenant: { id: 't1', name: 'Escritório' },
+    membership: { profile: 'COORDINATOR' },
+    features,
+  }),
 }));
 
-function renderHome(path = '/app/calculos', status = { active: true, tables: true, message: null as string | null }) {
+function renderHome(
+  path = '/app/calculos',
+  status = { active: true, tables: true, message: null as string | null },
+) {
   vi.spyOn(api, 'get').mockImplementation(async (url) => {
     if (url === '/rgps/status') return status as never;
     return { items: [], total: 0, offset: 0, limit: 30 } as never;
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const router = createMemoryRouter([{ path: '/app/calculos', element: <CalculationsHome /> }], { initialEntries: [path] });
-  render(<QueryClientProvider client={client}><FeedbackProvider><RouterProvider router={router} /></FeedbackProvider></QueryClientProvider>);
+  const router = createMemoryRouter([{ path: '/app/calculos', element: <CalculationsHome /> }], {
+    initialEntries: [path],
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <FeedbackProvider>
+        <RouterProvider router={router} />
+      </FeedbackProvider>
+    </QueryClientProvider>,
+  );
 }
 
-afterEach(() => { cleanup(); vi.restoreAllMocks(); delete features.rgpsCalculations; });
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  delete features.rgpsCalculations;
+});
 
 describe('tela inicial de Cálculos', () => {
   it('mostra as calculadoras em cards com a chave liberada', async () => {
@@ -34,16 +54,51 @@ describe('tela inicial de Cálculos', () => {
     renderHome();
     const nav = await screen.findByRole('navigation', { name: 'Calculadoras' });
     const hrefs = Array.from(nav.querySelectorAll('a')).map((a) => a.getAttribute('href'));
-    expect(hrefs).toEqual(['/app/calculos/novo', '/app/calculos/rgps/utilidades', '/app/calculos/rgps/beneficios', '/app/calculos/rgps/atrasados', '/app/calculos/meus']);
-    for (const title of ['Atualização judicial', 'Utilidades', 'RGPS Benefícios', 'RGPS Atrasados', 'Meus cálculos']) {
+    expect(hrefs).toEqual([
+      '/app/calculos/novo',
+      '/app/calculos/rgps/utilidades',
+      '/app/calculos/rgps/beneficios',
+      '/app/calculos/rgps/atrasados',
+      '/app/calculos/meus',
+    ]);
+    for (const title of [
+      'Atualização judicial',
+      'Utilidades',
+      'RGPS Benefícios',
+      'RGPS Atrasados',
+      'Meus cálculos',
+    ]) {
       expect(screen.getByRole('link', { name: new RegExp(title) })).toBeTruthy();
     }
   });
 
   it('avisa quando a integração com a Fábrica não está ativa', async () => {
     features.rgpsCalculations = true;
-    renderHome('/app/calculos', { active: false, tables: false, message: 'A integração com a Fábrica de Cálculos ainda não foi ligada pela plataforma.' });
-    expect(await screen.findByText('A integração com a Fábrica de Cálculos ainda não foi ligada pela plataforma.')).toBeTruthy();
+    renderHome('/app/calculos', {
+      active: false,
+      tables: false,
+      message: 'A integração com a Fábrica de Cálculos ainda não foi ligada pela plataforma.',
+    });
+    expect(
+      await screen.findByText('A integração com a Fábrica de Cálculos ainda não foi ligada pela plataforma.'),
+    ).toBeTruthy();
+  });
+
+  it('sem a integração ativa, os cards do RGPS ficam indisponíveis e os demais seguem clicáveis', async () => {
+    features.rgpsCalculations = true;
+    renderHome('/app/calculos', {
+      active: false,
+      tables: false,
+      message: 'A integração com a Fábrica de Cálculos ainda não foi ligada pela plataforma.',
+    });
+    await screen.findByText('A integração com a Fábrica de Cálculos ainda não foi ligada pela plataforma.');
+    // Os três cards da Fábrica perdem o link e ganham o selo; atualização judicial e salvos seguem como links.
+    expect(screen.queryByRole('link', { name: /RGPS Benefícios/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /RGPS Atrasados/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Utilidades/ })).toBeNull();
+    expect(screen.getAllByText('Indisponível')).toHaveLength(3);
+    expect(screen.getByRole('link', { name: /Atualização judicial/ })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Meus cálculos/ })).toBeTruthy();
   });
 
   it('sem a chave, ou com filtros da lista na URL, segue a lista de atualização judicial', async () => {

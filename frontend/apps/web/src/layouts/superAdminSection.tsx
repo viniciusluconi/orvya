@@ -27,7 +27,11 @@ export function useAdminSectionNav(nav: AdminSectionNav | null) {
   const publish = useContext(SectionContext);
   const latest = useRef(nav);
   latest.current = nav;
-  const signature = nav ? JSON.stringify([nav.label, nav.items.map((item) => [item.key, item.label, item.to, item.active])]) : '';
-  useEffect(() => { publish(latest.current); }, [publish, signature]);
+  const signature = nav
+    ? JSON.stringify([nav.label, nav.items.map((item) => [item.key, item.label, item.to, item.active])])
+    : '';
+  useEffect(() => {
+    publish(latest.current);
+  }, [publish, signature]);
   useEffect(() => () => publish(null), [publish]);
 }

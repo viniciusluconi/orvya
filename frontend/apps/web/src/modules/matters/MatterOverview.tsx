@@ -1,5 +1,5 @@
 import { useSearchParams } from 'react-router-dom';
-import { Avatar, Banner, Button, Card, Dropdown, EmptyState } from '@orvya/ui';
+import { Avatar, Banner, Button, Card, EmptyState } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { ACTIVITY_TYPE_LABEL } from '@orvya/shared';
 import { usePerms } from '@/lib/auth';
@@ -7,11 +7,7 @@ import { date, dateTime, splitDateTime, todayIso } from '@/lib/format';
 import type { QuickAddContext, QuickAddKind } from '@/app/quickAdd';
 import { SectionAction } from '@/components/SectionAction';
 import { MatterDataCard, type EditMatterGroup } from './MatterDataCard';
-import {
-  MatterAccessCard,
-  MatterPartiesCard,
-  MatterRelationships,
-} from './MatterDataSections';
+import { MatterAccessCard, MatterPartiesCard, MatterRelationships } from './MatterDataSections';
 import { MatterConsultations } from './MatterConsultations';
 import { MovementList, useMovementHearings } from './MatterHistoryTab';
 import { MatterCaptainCard } from '@/modules/captain/CaptainCards';
@@ -48,22 +44,10 @@ function activityHint(a: NextActivity, today: string) {
   return diff <= 7 ? { label: `Em ${diff} dias` } : null;
 }
 
-function UpcomingActivities({
-  data,
-  onAdd,
-  onNavigate,
-}: {
-  data: Overview;
-  onAdd: Add;
-  onNavigate: Navigate;
-}) {
-  const perms = usePerms();
+function UpcomingActivities({ data, onNavigate }: { data: Overview; onNavigate: Navigate }) {
   const [, setParams] = useSearchParams();
   const { open, items } = data.nextActivities;
   const today = todayIso();
-  const types = perms.readOnly
-    ? []
-    : (['DEADLINE', 'HEARING', 'TASK', 'EVENT'] as const).filter((t) => perms.canCreateActivity(t));
   const openActivity = (id: string) =>
     setParams((previous) => {
       const next = new URLSearchParams(previous);
@@ -74,22 +58,12 @@ function UpcomingActivities({
     <Card
       title="Próximas atividades"
       action={
-        (open > 0 || types.length > 0) && (
-          <div className="flex flex-wrap items-center gap-1">
-            {open > 0 && (
-              // Na altura do texto e com pouco respiro lateral, para caber com o "+" na linha do título.
-              <Button variant="link" size="sm" className="h-auto px-1" onClick={() => onNavigate('activities')}>
-                Ver todas ({open})
-              </Button>
-            )}
-            {types.length > 0 && (
-              <Dropdown
-                align="end"
-                trigger={(p) => <SectionAction icon="plus" label="Adicionar atividade" {...p} />}
-                items={types.map((t) => ({ label: ACTIVITY_TYPE_LABEL[t], onClick: () => onAdd(t) }))}
-              />
-            )}
-          </div>
+        open > 0 && (
+          // Sem o "+" de adicionar aqui: ele duplicava o "Adicionar" do cabeçalho (decisão de 08/12/2026,
+          // a mesma da aba Atividades). Fica só o atalho para a aba.
+          <Button variant="link" size="sm" className="h-auto px-1" onClick={() => onNavigate('activities')}>
+            Ver todas ({open})
+          </Button>
         )
       }
     >
@@ -130,7 +104,15 @@ function UpcomingActivities({
 }
 
 /** Últimas movimentações na própria capa, no mesmo formato da aba Andamentos (como a prévia do e-SAJ). */
-export function RecentMovements({ data, onAdd, onNavigate }: { data: Overview; onAdd: Add; onNavigate: Navigate }) {
+export function RecentMovements({
+  data,
+  onAdd,
+  onNavigate,
+}: {
+  data: Overview;
+  onAdd: Add;
+  onNavigate: Navigate;
+}) {
   const perms = usePerms();
   const { total, items } = data.movements;
   const movementHearings = useMovementHearings(data.matter);
@@ -162,7 +144,7 @@ export function RecentMovements({ data, onAdd, onNavigate }: { data: Overview; o
         <MovementList
           items={items}
           caption="Últimos andamentos"
-          instanceOf={(mv) => (mv.instanceId ? instances.get(mv.instanceId) ?? null : null)}
+          instanceOf={(mv) => (mv.instanceId ? (instances.get(mv.instanceId) ?? null) : null)}
           // O resumo não traz as permissões de cada andamento: editar e excluir ficam na aba Andamentos.
           onCreateActivity={(mv, kind) => onAdd(kind, { movementId: mv.id })}
           rowExtra={movementHearings}
@@ -185,7 +167,7 @@ export function RecentMovements({ data, onAdd, onNavigate }: { data: Overview; o
 
 /**
  * Visão geral: capa (dados, partes, últimos andamentos e assunto) na coluna principal e,
- * ao lado, o que o escritório acompanha — Amicus, agenda, responsável, vínculos e atendimentos.
+ * ao lado, o que o escritório acompanha — Captain, agenda, responsável, vínculos e atendimentos.
  */
 export function MatterOverview({
   data,
@@ -202,13 +184,17 @@ export function MatterOverview({
   const wide = useMediaQuery('(min-width: 1280px)');
   const overdue = data.nextActivities.overdue;
   // Em telas estreitas a agenda vem antes da capa, para os prazos não ficarem no fim da página.
-  const upcoming = <UpcomingActivities data={data} onAdd={onAdd} onNavigate={onNavigate} />;
+  const upcoming = <UpcomingActivities data={data} onNavigate={onNavigate} />;
   return (
     <div className="space-y-5">
       {overdue > 0 && (
         <Banner
           tone="danger"
-          title={overdue === 1 ? '1 atividade atrasada neste processo' : `${overdue} atividades atrasadas neste processo`}
+          title={
+            overdue === 1
+              ? '1 atividade atrasada neste processo'
+              : `${overdue} atividades atrasadas neste processo`
+          }
           action={
             <Button
               variant="destructive"
@@ -229,12 +215,12 @@ export function MatterOverview({
               na aba própria e o assunto e as observações, na edição do processo. */}
         </div>
         <div className="min-w-0 space-y-5">
-          {/* O Amicus abre a lateral, acima da agenda e do responsável. */}
+          {/* O Captain abre a lateral, acima da agenda e do responsável. */}
           <MatterCaptainCard matterId={m.id} title={m.title} secret={!!m.judicialSecrecy} />
           {wide && upcoming}
           <MatterAccessCard matter={m} onEdit={onEdit} />
           <MatterRelationships data={data} onAdd={onAdd} />
-          <MatterConsultations matterId={m.id} onAdd={() => onAdd('CONSULTATION')} />
+          <MatterConsultations matterId={m.id} />
         </div>
       </div>
     </div>

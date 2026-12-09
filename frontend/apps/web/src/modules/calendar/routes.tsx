@@ -5,5 +5,12 @@ import { PageLoading } from '@orvya/ui';
 const CalendarPage = lazy(() => import('./CalendarPage'));
 
 export const routes: RouteObject[] = [
-  { path: 'calendar', element: <Suspense fallback={<PageLoading />}><CalendarPage /></Suspense> },
+  {
+    path: 'calendar',
+    element: (
+      <Suspense fallback={<PageLoading />}>
+        <CalendarPage />
+      </Suspense>
+    ),
+  },
 ];

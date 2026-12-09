@@ -1,11 +1,37 @@
 import { draftRegistry, useConfirm } from '@orvya/ui';
 import { useSingleFlight } from '@/lib/useSingleFlight';
-import { DescriptionList, Disclosure, EmptyState, FormModal, Modal, Pagination, Table, COLUMN_WIDTH } from '@orvya/ui';
-import { TableHeader as MatrixHeader, TableRow as MatrixRow, TableHead as MatrixHead, TableBody as MatrixBody, TableCell as MatrixCell } from '@orvya/ui/shadcn/table';
+import {
+  DescriptionList,
+  Disclosure,
+  EmptyState,
+  FormModal,
+  Modal,
+  Pagination,
+  Table,
+  COLUMN_WIDTH,
+} from '@orvya/ui';
+import {
+  TableHeader as MatrixHeader,
+  TableRow as MatrixRow,
+  TableHead as MatrixHead,
+  TableBody as MatrixBody,
+  TableCell as MatrixCell,
+} from '@orvya/ui/shadcn/table';
 import { TableSurface } from '@orvya/ui';
 import { useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Checkbox, DateInput, Field, RadioGroup, Select, Skeleton, TextInput, Textarea, useToast, type Column } from '@orvya/ui';
+import {
+  Checkbox,
+  DateInput,
+  Field,
+  RadioGroup,
+  Select,
+  Skeleton,
+  TextInput,
+  Textarea,
+  useToast,
+  type Column,
+} from '@orvya/ui';
 import { LIMIT_LABEL } from '@orvya/shared';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
@@ -47,56 +73,101 @@ function ActorCell({ a }: { a: AuditItem }) {
   return (
     <span>
       {a.actor.name}
-      {a.impersonator && (
-        <span className="ml-2 text-sm text-muted-foreground">
-          em acesso de atendimento
-        </span>
-      )}
+      {a.impersonator && <span className="ml-2 text-sm text-muted-foreground">em acesso de atendimento</span>}
     </span>
   );
 }
 
 const flat = (v: unknown): Record<string, string> => {
   if (!v || typeof v !== 'object') return v === undefined || v === null ? {} : { valor: JSON.stringify(v) };
-  return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, typeof x === 'string' ? x : JSON.stringify(x)]));
+  return Object.fromEntries(
+    Object.entries(v as Record<string, unknown>).map(([k, x]) => [
+      k,
+      typeof x === 'string' ? x : JSON.stringify(x),
+    ]),
+  );
 };
 
 /** Detalhe do log de auditoria com diff before/after lado a lado (doc 05 §4.13). */
-export function AuditDetailModal({ id, path = '/superadmin/audit-logs', onClose }: { id: string | null; path?: string; onClose: () => void }) {
-  const q = useQuery({ queryKey: ['sa', 'audit', path, id], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<AuditFull>(`${path}/${id}`, undefined, { signal }), enabled: !!id });
+export function AuditDetailModal({
+  id,
+  path = '/superadmin/audit-logs',
+  onClose,
+}: {
+  id: string | null;
+  path?: string;
+  onClose: () => void;
+}) {
+  const q = useQuery({
+    queryKey: ['sa', 'audit', path, id],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<AuditFull>(`${path}/${id}`, undefined, { signal }),
+    enabled: !!id,
+  });
   const d = q.data;
   const b = flat(d?.before);
   const a = flat(d?.after);
   const [showUnchanged, setShowUnchanged] = useState(false);
-  const keys = [...new Set([...Object.keys(b), ...Object.keys(a)])].filter(key => showUnchanged || b[key] !== a[key]);
-  const fieldLabel = (key: string) => ({ name: 'Nome', status: 'Situação', planCode: 'Plano', cycle: 'Ciclo', customPrice: 'Preço customizado', value: 'Valor', dueDate: 'Vencimento', reason: 'Motivo', email: 'E-mail', when: 'Vigência', enabled: 'Habilitado' } as Record<string, string>)[key] ?? key;
+  const keys = [...new Set([...Object.keys(b), ...Object.keys(a)])].filter(
+    (key) => showUnchanged || b[key] !== a[key],
+  );
+  const fieldLabel = (key: string) =>
+    (
+      ({
+        name: 'Nome',
+        status: 'Situação',
+        planCode: 'Plano',
+        cycle: 'Ciclo',
+        customPrice: 'Preço customizado',
+        value: 'Valor',
+        dueDate: 'Vencimento',
+        reason: 'Motivo',
+        email: 'E-mail',
+        when: 'Vigência',
+        enabled: 'Habilitado',
+      }) as Record<string, string>
+    )[key] ?? key;
   return (
     <Modal open={!!id} onClose={onClose} title="Detalhes do evento">
       {q.isError && <ErrorCard error={q.error} onRetry={q.refetch} />}
       {!d && !q.isError && <Skeleton count={6} />}
       {d && (
         <div className="stack-sm">
-          <DescriptionList items={[
-            ['Data e hora', dateTime(d.createdAt)],
-            ['Quem fez', <><ActorCell a={d} /> {d.actor?.email ? <span className="muted">({d.actor.email})</span> : null}</>],
-            ['Ação', d.actionLabel ?? d.action],
-            ['Item alterado', d.entity ?? '—'],
-            ['Escritório', d.tenant?.name ?? '—'],
-            ['Motivo', d.reason ?? '—'],
-          ]} />
+          <DescriptionList
+            items={[
+              ['Data e hora', dateTime(d.createdAt)],
+              [
+                'Quem fez',
+                <>
+                  <ActorCell a={d} />{' '}
+                  {d.actor?.email ? <span className="muted">({d.actor.email})</span> : null}
+                </>,
+              ],
+              ['Ação', d.actionLabel ?? d.action],
+              ['Item alterado', d.entity ?? '—'],
+              ['Escritório', d.tenant?.name ?? '—'],
+              ['Motivo', d.reason ?? '—'],
+            ]}
+          />
           <Disclosure title="Dados técnicos da solicitação">
-            <DescriptionList items={[
-              ['Código da ação', <code>{d.action}</code>],
-              ['Código do item', d.entityId ?? '—'],
-              ['Perfil de quem fez', d.actorRole ?? '—'],
-              ['IP', d.ip ?? '—'],
-              ['Código da solicitação', d.requestId ?? '—'],
-              ['Navegador', <span className="break-all">{d.userAgent ?? '—'}</span>],
-            ]} />
+            <DescriptionList
+              items={[
+                ['Código da ação', <code>{d.action}</code>],
+                ['Código do item', d.entityId ?? '—'],
+                ['Perfil de quem fez', d.actorRole ?? '—'],
+                ['IP', d.ip ?? '—'],
+                ['Código da solicitação', d.requestId ?? '—'],
+                ['Navegador', <span className="break-all">{d.userAgent ?? '—'}</span>],
+              ]}
+            />
           </Disclosure>
-          <Checkbox label="Mostrar também os campos sem alteração" checked={showUnchanged} onCheckedChange={(checked) => setShowUnchanged((checked === true))} />
+          <Checkbox
+            label="Mostrar também os campos sem alteração"
+            checked={showUnchanged}
+            onCheckedChange={(checked) => setShowUnchanged(checked === true)}
+          />
           {keys.length > 0 ? (
-            <TableSurface compact caption="Alterações do registro" >
+            <TableSurface compact caption="Alterações do registro">
               <MatrixHeader>
                 <MatrixRow>
                   {['Campo', 'Antes', 'Depois'].map((h) => (
@@ -111,9 +182,13 @@ export function AuditDetailModal({ id, path = '/superadmin/audit-logs', onClose 
                   const changed = b[k] !== a[k];
                   return (
                     <MatrixRow key={k}>
-                      <MatrixCell >{fieldLabel(k)}</MatrixCell>
-                      <MatrixCell className={changed ? 'bg-muted break-all' : 'break-all'}>{b[k] ?? '—'}</MatrixCell>
-                      <MatrixCell className={changed ? 'bg-muted break-all' : 'break-all'}>{a[k] ?? '—'}</MatrixCell>
+                      <MatrixCell>{fieldLabel(k)}</MatrixCell>
+                      <MatrixCell className={changed ? 'bg-muted break-all' : 'break-all'}>
+                        {b[k] ?? '—'}
+                      </MatrixCell>
+                      <MatrixCell className={changed ? 'bg-muted break-all' : 'break-all'}>
+                        {a[k] ?? '—'}
+                      </MatrixCell>
                     </MatrixRow>
                   );
                 })}
@@ -129,25 +204,46 @@ export function AuditDetailModal({ id, path = '/superadmin/audit-logs', onClose 
 }
 
 export const auditColumns = (withTenant = true): Column<AuditItem>[] => [
-  { key: 'createdAt', header: 'Data/hora', width: COLUMN_WIDTH.dateTime, render: (r) => dateTime(r.createdAt) },
+  {
+    key: 'createdAt',
+    header: 'Data/hora',
+    width: COLUMN_WIDTH.dateTime,
+    render: (r) => dateTime(r.createdAt),
+  },
   { key: 'actor', header: 'Quem fez', width: COLUMN_WIDTH.person, render: (r) => <ActorCell a={r} /> },
   { key: 'action', header: 'Ação', render: (r) => r.summary ?? r.actionLabel ?? 'Ação administrativa' },
   { key: 'entity', header: 'Item alterado', render: (r) => r.entity ?? '—' },
-  ...(withTenant ? [{ key: 'tenant', header: 'Escritório', render: (r: AuditItem) => r.tenant?.name ?? '—' }] : []),
+  ...(withTenant
+    ? [{ key: 'tenant', header: 'Escritório', render: (r: AuditItem) => r.tenant?.name ?? '—' }]
+    : []),
 ];
 
 /** Lista paginada local de auditoria (abas de escritório e usuário). */
-export function AuditList({ path, query, withTenant }: { path: string; query?: Record<string, string>; withTenant?: boolean }) {
+export function AuditList({
+  path,
+  query,
+  withTenant,
+}: {
+  path: string;
+  query?: Record<string, string>;
+  withTenant?: boolean;
+}) {
   const perms = useSaPerms();
   const tenantAudit = /^\/superadmin\/tenants\/[^/]+\/audit$/.test(path);
   const detailAllowed = tenantAudit || perms.canPlatform;
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(30);
   const [open, setOpen] = useState<string | null>(null);
-  const q = useQuery({ queryKey: ['sa', path, query, page, pageSize], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<AdminPage<AuditItem>>(path, { ...query, page, pageSize }, { signal }), placeholderData: keepPreviousData });
+  const q = useQuery({
+    queryKey: ['sa', path, query, page, pageSize],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<AdminPage<AuditItem>>(path, { ...query, page, pageSize }, { signal }),
+    placeholderData: keepPreviousData,
+  });
   if (q.isError) return <ErrorCard error={q.error} onRetry={q.refetch} />;
   if (!q.data) return <Skeleton count={6} height={20} />;
-  if (q.data.total === 0) return <EmptyState compact illustration="history" title="Nenhum registro no histórico" />;
+  if (q.data.total === 0)
+    return <EmptyState compact illustration="history" title="Nenhum registro no histórico" />;
   return (
     <>
       <Table
@@ -160,14 +256,29 @@ export function AuditList({ path, query, withTenant }: { path: string; query?: R
         rowLabel={(r) => `Ver detalhes: ${r.summary ?? r.actionLabel ?? r.action}`}
         empty={<EmptyState compact illustration="history" title="Nenhum registro no histórico" />}
       />
-      <Pagination page={page} pageSize={pageSize} total={q.data.total} onPage={setPage} onPageSize={(size) => { setPageSize(size); setPage(1); }} />
+      <Pagination
+        page={page}
+        pageSize={pageSize}
+        total={q.data.total}
+        onPage={setPage}
+        onPageSize={(size) => {
+          setPageSize(size);
+          setPage(1);
+        }}
+      />
       <AuditDetailModal id={open} path={tenantAudit ? path : undefined} onClose={() => setOpen(null)} />
     </>
   );
 }
 
 /** Modal "Entrar como escritório" (doc 05 §4.2.5/§4.2.6). */
-export function ImpersonateModal({ tenant, onClose }: { tenant: { id: string; name: string } | null; onClose: () => void }) {
+export function ImpersonateModal({
+  tenant,
+  onClose,
+}: {
+  tenant: { id: string; name: string } | null;
+  onClose: () => void;
+}) {
   const perms = useSaPerms();
   const toast = useToast();
   const confirm = useConfirm();
@@ -177,7 +288,12 @@ export function ImpersonateModal({ tenant, onClose }: { tenant: { id: string; na
   const [minutes, setMinutes] = useState('60');
   const [err, setErr] = useState<string | null>(null);
   const m = useMutation({
-    mutationFn: () => api.post<{ redirectTo: string }>(`/superadmin/tenants/${tenant!.id}/impersonate`, { reason: reason.trim(), mode, minutes: Number(minutes) }),
+    mutationFn: () =>
+      api.post<{ redirectTo: string }>(`/superadmin/tenants/${tenant!.id}/impersonate`, {
+        reason: reason.trim(),
+        mode,
+        minutes: Number(minutes),
+      }),
     onMutate: () => toast.loading('Entrando como escritório…'),
     onSuccess: (r, _v, id) => {
       toast.success('Acesso liberado. Abrindo o escritório…', { id });
@@ -185,35 +301,75 @@ export function ImpersonateModal({ tenant, onClose }: { tenant: { id: string; na
     },
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
-  const submit = () => void flight(async () => {
-    if (reason.trim().length < 10) return setErr('Informe o motivo (mín. 10 caracteres).');
-    if (!(await draftRegistry.requestExit(confirm))) return;
-    draftRegistry.discardAll();
-    setErr(null);
-    await m.mutateAsync().catch(() => undefined);
-  });
+  const submit = () =>
+    void flight(async () => {
+      if (reason.trim().length < 10) return setErr('Informe o motivo (mín. 10 caracteres).');
+      if (!(await draftRegistry.requestExit(confirm))) return;
+      draftRegistry.discardAll();
+      setErr(null);
+      await m.mutateAsync().catch(() => undefined);
+    });
   return (
-    <FormModal open={!!tenant} onClose={onClose} title={`Entrar como "${tenant?.name ?? ''}"?`} confirmLabel="Entrar como escritório" onConfirm={submit} loading={m.isPending}>
-      <p className="m-0">Você acessará o app do escritório com um aviso de acesso de atendimento. Todas as ações ficam registradas no histórico.</p>
+    <FormModal
+      open={!!tenant}
+      onClose={onClose}
+      title={`Entrar como "${tenant?.name ?? ''}"?`}
+      confirmLabel="Entrar como escritório"
+      onConfirm={submit}
+      loading={m.isPending}
+    >
+      <p className="m-0">
+        Você acessará o app do escritório com um aviso de acesso de atendimento. Todas as ações ficam
+        registradas no histórico.
+      </p>
       <Field label="Motivo do atendimento">
-        <Select aria-label="Motivo do atendimento" value={reason} onChange={e => setReason(e.target.value)} options={['Conferir cadastro e orientar cliente', 'Investigar dificuldade relatada pelo cliente', 'Conferir assinatura e acesso do cliente', 'Apoiar configuração solicitada pelo cliente'].map(value => ({ value, label: value }))} />
+        <Select
+          aria-label="Motivo do atendimento"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          options={[
+            'Conferir cadastro e orientar cliente',
+            'Investigar dificuldade relatada pelo cliente',
+            'Conferir assinatura e acesso do cliente',
+            'Apoiar configuração solicitada pelo cliente',
+          ].map((value) => ({ value, label: value }))}
+        />
       </Field>
-      <Disclosure keepMounted title="Detalhar motivo (opcional)"><Field label="Detalhes" error={err} htmlFor="imp-reason">
-        <Textarea id="imp-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ex.: chamado 4821 — conferir configuração de impostos" maxLength={500} invalid={!!err} />
-      </Field></Disclosure>
+      <Disclosure keepMounted title="Detalhar motivo (opcional)">
+        <Field label="Detalhes" error={err} htmlFor="imp-reason">
+          <Textarea
+            id="imp-reason"
+            rows={3}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="Ex.: chamado 4821 — conferir configuração de impostos"
+            maxLength={500}
+            invalid={!!err}
+          />
+        </Field>
+      </Disclosure>
       <Field label="Modo">
         <RadioGroup
           vertical
           value={mode}
           onChange={setMode}
           options={[
-            { value: 'READ_WRITE', label: 'Administrador (leitura e escrita)', disabled: !perms.canImpersonateRW },
+            {
+              value: 'READ_WRITE',
+              label: 'Administrador (leitura e escrita)',
+              disabled: !perms.canImpersonateRW,
+            },
             { value: 'READ_ONLY', label: 'Somente leitura' },
           ]}
         />
       </Field>
       <Field label="Duração" htmlFor="imp-min">
-        <Select id="imp-min" value={minutes} onChange={(e) => setMinutes(e.target.value)} options={['15', '30', '60', '90', '120'].map((v) => ({ value: v, label: `${v} minutos` }))} />
+        <Select
+          id="imp-min"
+          value={minutes}
+          onChange={(e) => setMinutes(e.target.value)}
+          options={['15', '30', '60', '90', '120'].map((v) => ({ value: v, label: `${v} minutos` }))}
+        />
       </Field>
     </FormModal>
   );
@@ -238,7 +394,14 @@ export function LimitsModal({
       LIMIT_KEYS.map((k) => {
         const c = custom?.[k];
         const v = c ? String(c.value) : '';
-        return [k, { usePlan: !c, value: v, expiresAt: c?.expiresAt ? String(c.expiresAt).slice(0, 10) : null as string | null }];
+        return [
+          k,
+          {
+            usePlan: !c,
+            value: v,
+            expiresAt: c?.expiresAt ? String(c.expiresAt).slice(0, 10) : (null as string | null),
+          },
+        ];
       }),
     ) as Record<LimitKey, { usePlan: boolean; value: string; expiresAt: string | null }>;
   const [state, setState] = useState(init);
@@ -251,7 +414,8 @@ export function LimitsModal({
             const s = state[k];
             if (s.usePlan || s.value === '') return [k, null];
             const n = Number(s.value.replace(',', '.'));
-            if (!Number.isFinite(n) || n < 0) throw new ApiError(422, 'INVALID_LIMIT', `Informe um valor válido para ${LIMIT_LABEL[k]}.`);
+            if (!Number.isFinite(n) || n < 0)
+              throw new ApiError(422, 'INVALID_LIMIT', `Informe um valor válido para ${LIMIT_LABEL[k]}.`);
             return [k, { value: Math.round(n), expiresAt: s.expiresAt || null }];
           }),
         ),
@@ -266,8 +430,15 @@ export function LimitsModal({
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
   return (
-    <FormModal open={!!tenant} onClose={onClose} title={`Limites de "${tenant?.name ?? ''}"`} confirmLabel="Salvar limites" onConfirm={() => m.mutate()} loading={m.isPending}>
-      <TableSurface compact caption="Limites personalizados" >
+    <FormModal
+      open={!!tenant}
+      onClose={onClose}
+      title={`Limites de "${tenant?.name ?? ''}"`}
+      confirmLabel="Salvar limites"
+      onConfirm={() => m.mutate()}
+      loading={m.isPending}
+    >
+      <TableSurface compact caption="Limites personalizados">
         <MatrixHeader>
           <MatrixRow>
             {['Limite', 'Usar do plano', 'Valor', 'Válido até'].map((h) => (
@@ -286,19 +457,33 @@ export function LimitsModal({
                 <MatrixCell>
                   {LIMIT_LABEL[k]}
                   {planLimits?.[k] !== undefined && (
-                    <div className="muted">
-                      Plano: {fmtLimit(planLimits[k])}
-                    </div>
+                    <div className="muted">Plano: {fmtLimit(planLimits[k])}</div>
                   )}
                 </MatrixCell>
                 <MatrixCell>
-                  <Checkbox aria-label={`Usar do plano — ${LIMIT_LABEL[k]}`} checked={s.usePlan} onCheckedChange={(checked) => set({ usePlan: (checked === true) })} />
+                  <Checkbox
+                    aria-label={`Usar do plano — ${LIMIT_LABEL[k]}`}
+                    checked={s.usePlan}
+                    onCheckedChange={(checked) => set({ usePlan: checked === true })}
+                  />
                 </MatrixCell>
                 <MatrixCell>
-                  <TextInput aria-label={`Valor — ${LIMIT_LABEL[k]}`} inputMode="decimal" disabled={s.usePlan} value={s.value} onChange={(e) => set({ value: e.target.value.replace(/[^\d.,]/g, '') })} className="w-28" />
+                  <TextInput
+                    aria-label={`Valor — ${LIMIT_LABEL[k]}`}
+                    inputMode="decimal"
+                    disabled={s.usePlan}
+                    value={s.value}
+                    onChange={(e) => set({ value: e.target.value.replace(/[^\d.,]/g, '') })}
+                    className="w-28"
+                  />
                 </MatrixCell>
                 <MatrixCell>
-                  <DateInput aria-label={`Validade — ${LIMIT_LABEL[k]}`} value={s.expiresAt} onChange={(v) => set({ expiresAt: v })} disabled={s.usePlan} />
+                  <DateInput
+                    aria-label={`Validade — ${LIMIT_LABEL[k]}`}
+                    value={s.expiresAt}
+                    onChange={(v) => set({ expiresAt: v })}
+                    disabled={s.usePlan}
+                  />
                 </MatrixCell>
               </MatrixRow>
             );
@@ -306,7 +491,12 @@ export function LimitsModal({
         </MatrixBody>
       </TableSurface>
       <Field label="Motivo" htmlFor="lim-reason">
-        <TextInput id="lim-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
+        <TextInput
+          id="lim-reason"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          maxLength={500}
+        />
       </Field>
     </FormModal>
   );

@@ -10,7 +10,11 @@ export function publicationText(value: string): string {
     fragment.querySelectorAll('p, div, tr, li, h1, h2, h3, h4, h5, h6').forEach((node) => node.append('\n'));
     text = fragment.textContent ?? '';
   }
-  return text.replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').replace(/\n(?:[ \t]*\n)+/g, '\n\n').trim();
+  return text
+    .replace(/\r\n?/g, '\n')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n(?:[ \t]*\n)+/g, '\n\n')
+    .trim();
 }
 
 export type HighlightKind = 'match' | 'deadline' | 'date';
@@ -21,9 +25,11 @@ export interface TextSegment {
 
 // As mesmas expressões que as regras do servidor leem para sugerir atividades (PublicationRules::suggestFromText):
 // "prazo de 15 (quinze) dias úteis" e datas dd/mm/aaaa, com o horário quando vem logo depois. Também a data por extenso.
-const DEADLINE = /prazo\s+(?:legal\s+|comum\s+|sucessivo\s+)?de\s+(?:\d{1,3}|[a-zà-ü]+)\s*(?:\([a-zà-ü\s]+\)\s*)?dias?(?:\s+(?:úteis|uteis|corridos))?/giu;
+const DEADLINE =
+  /prazo\s+(?:legal\s+|comum\s+|sucessivo\s+)?de\s+(?:\d{1,3}|[a-zà-ü]+)\s*(?:\([a-zà-ü\s]+\)\s*)?dias?(?:\s+(?:úteis|uteis|corridos))?/giu;
 const DATE = /\b\d{2}\/\d{2}\/\d{4}(?:,?\s+(?:às|as)\s+\d{1,2}\s*(?:h|:)\s*\d{0,2}(?:min)?)?/giu;
-const LONG_DATE = /\b\d{1,2}\s+de\s+(?:janeiro|fevereiro|março|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s+de\s+\d{4}/giu;
+const LONG_DATE =
+  /\b\d{1,2}\s+de\s+(?:janeiro|fevereiro|março|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s+de\s+\d{4}/giu;
 
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -31,10 +37,14 @@ const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\
  * Trechos do texto com os destaques da leitura: o termo pesquisado na lista (`query`) e, com `rules`, os prazos e as
  * datas. Quando dois destaques se sobrepõem, fica o que começa antes (no empate, o termo pesquisado).
  */
-export function highlightSegments(text: string, { query, rules }: { query?: string | null; rules: boolean }): TextSegment[] {
+export function highlightSegments(
+  text: string,
+  { query, rules }: { query?: string | null; rules: boolean },
+): TextSegment[] {
   const ranges: { start: number; end: number; kind: HighlightKind; rank: number }[] = [];
   const collect = (pattern: RegExp, kind: HighlightKind, rank: number) => {
-    for (const match of text.matchAll(pattern)) if (match[0]) ranges.push({ start: match.index, end: match.index + match[0].length, kind, rank });
+    for (const match of text.matchAll(pattern))
+      if (match[0]) ranges.push({ start: match.index, end: match.index + match[0].length, kind, rank });
   };
   const term = query?.trim() ?? '';
   if (term.length >= 2) collect(new RegExp(escapeRegExp(term), 'giu'), 'match', 0);

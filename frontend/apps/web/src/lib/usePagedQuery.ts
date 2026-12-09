@@ -16,7 +16,10 @@ export interface CursorPage<T> {
  */
 export function offsetCursor(offset: number): string | undefined {
   if (offset <= 0) return undefined;
-  return btoa(JSON.stringify({ o: offset })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return btoa(JSON.stringify({ o: offset }))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
 }
 
 /**
@@ -34,7 +37,11 @@ export function usePagedQuery<P extends CursorPage<unknown>>({
   queryKey: QueryKey;
   paginationKey?: string;
   /** `page` vai direto nos parâmetros (`limit`, `cursor`); `offset` serve às APIs por deslocamento. */
-  queryFn: (page: { limit: number; cursor: string | undefined }, signal: AbortSignal, offset: number) => Promise<P>;
+  queryFn: (
+    page: { limit: number; cursor: string | undefined },
+    signal: AbortSignal,
+    offset: number,
+  ) => Promise<P>;
   enabled?: boolean;
   refetchInterval?: number | false | ((data: P | undefined) => number | false);
 }) {
@@ -44,21 +51,30 @@ export function usePagedQuery<P extends CursorPage<unknown>>({
   const parsedSize = Number(params.get(`${prefix}.size`));
   const pageSize = [30, 60, 100].includes(parsedSize) ? parsedSize : DEFAULT_PAGE_SIZE;
   const parsedPage = Number(params.get(`${prefix}.page`));
-  const storedPage = Number.isSafeInteger(parsedPage) && parsedPage > 0 && parsedPage <= 1_000_000 ? parsedPage : 1;
+  const storedPage =
+    Number.isSafeInteger(parsedPage) && parsedPage > 0 && parsedPage <= 1_000_000 ? parsedPage : 1;
   const scope = JSON.stringify(queryKey);
   const routeFilters = new URLSearchParams(params);
-  for (const name of [...routeFilters.keys()]) if (name.endsWith('.page') || name.endsWith('.size') || ['activity', 'entry', 'search'].includes(name)) routeFilters.delete(name);
+  for (const name of [...routeFilters.keys()])
+    if (name.endsWith('.page') || name.endsWith('.size') || ['activity', 'entry', 'search'].includes(name))
+      routeFilters.delete(name);
   const routeScope = routeFilters.toString();
   const lastScope = useRef({ query: scope, route: routeScope });
   const changed = lastScope.current.query !== scope;
   const restoring = navigationType === 'POP' && lastScope.current.route !== routeScope;
   const page = changed && !restoring ? 1 : storedPage;
-  const update = (nextPage: number, size = pageSize) => setParams(previous => {
-    const copy = new URLSearchParams(previous);
-    if (nextPage <= 1) copy.delete(`${prefix}.page`); else copy.set(`${prefix}.page`, String(nextPage));
-    if (size === DEFAULT_PAGE_SIZE) copy.delete(`${prefix}.size`); else copy.set(`${prefix}.size`, String(size));
-    return copy;
-  }, { replace: true });
+  const update = (nextPage: number, size = pageSize) =>
+    setParams(
+      (previous) => {
+        const copy = new URLSearchParams(previous);
+        if (nextPage <= 1) copy.delete(`${prefix}.page`);
+        else copy.set(`${prefix}.page`, String(nextPage));
+        if (size === DEFAULT_PAGE_SIZE) copy.delete(`${prefix}.size`);
+        else copy.set(`${prefix}.size`, String(size));
+        return copy;
+      },
+      { replace: true },
+    );
   const setPage = (next: number) => update(next);
   useEffect(() => {
     if (!changed) return;
@@ -68,10 +84,16 @@ export function usePagedQuery<P extends CursorPage<unknown>>({
   const query = useQuery({
     queryKey: [...queryKey, { page, pageSize }],
     queryFn: ({ signal }) =>
-      queryFn({ limit: pageSize, cursor: offsetCursor((page - 1) * pageSize) }, signal, (page - 1) * pageSize),
+      queryFn(
+        { limit: pageSize, cursor: offsetCursor((page - 1) * pageSize) },
+        signal,
+        (page - 1) * pageSize,
+      ),
     enabled,
     refetchInterval:
-      typeof refetchInterval === 'function' ? (q) => refetchInterval(q.state.data as P | undefined) : refetchInterval,
+      typeof refetchInterval === 'function'
+        ? (q) => refetchInterval(q.state.data as P | undefined)
+        : refetchInterval,
   });
   const data = query.data;
   // Página que ficou vazia (exclusões, filtro mais estreito em outra aba): volta para a última com itens.

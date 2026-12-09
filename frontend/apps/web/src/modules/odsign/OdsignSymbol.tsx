@@ -8,9 +8,19 @@ import { cn } from '@orvya/ui/lib/utils';
  * ocupa 5/6 da caixa, perto dos 80% de altura dos ícones do app (512 de 640).
  * A marca é sempre cheia: o item ativo do menu se distingue pelo fundo e pelo semibold; o `filled` (falso no menu) é ignorado.
  */
-export function OdsignSymbol({ className, filled: _filled, ...props }: Omit<HTMLAttributes<HTMLSpanElement>, 'children'> & { filled?: boolean }) {
+export function OdsignSymbol({
+  className,
+  filled: _filled,
+  ...props
+}: Omit<HTMLAttributes<HTMLSpanElement>, 'children'> & { filled?: boolean }) {
   return (
-    <span data-slot="icon" aria-hidden {...props} data-symbol="odsign" className={cn('app-icon text-odsign', className)}>
+    <span
+      data-slot="icon"
+      aria-hidden
+      {...props}
+      data-symbol="odsign"
+      className={cn('app-icon text-odsign', className)}
+    >
       <svg viewBox="-10 -10 120 120" fill="currentColor" aria-hidden="true" focusable="false">
         <path d="M0 0H50A50 50 0 0 1 100 50A50 50 0 0 1 50 100A50 50 0 0 1 0 50ZM25 50A25 25 0 1 0 75 50A25 25 0 1 0 25 50Z" />
       </svg>

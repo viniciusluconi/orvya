@@ -3,10 +3,12 @@ import { cn } from '@orvya/ui/lib/utils';
 import { deckCardClass, deckPlace, type DeckSpot } from './noticeDeck';
 
 /** Ação do rodapé do card ("Ler mais", "Contratar", "Dispensar"): o texto pequeno e cinza do Chatwoot, que escurece no hover. */
-export const CARD_ACTION = 'inline-flex min-w-0 cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent p-0 text-xs font-normal text-muted-foreground no-underline transition-all duration-100 ease-out hover:text-foreground hover:no-underline disabled:cursor-default disabled:opacity-50';
+export const CARD_ACTION =
+  'inline-flex min-w-0 cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent p-0 text-xs font-normal text-muted-foreground no-underline transition-all duration-100 ease-out hover:text-foreground hover:no-underline disabled:cursor-default disabled:opacity-50';
 
 /** Moldura da imagem do card, em 5:2 (mais baixa que o 16:9 do Chatwoot), com a borda clara e o fundo cinza enquanto a imagem carrega. */
-export const CARD_IMAGE = 'mt-2 block aspect-[5/2] w-full overflow-hidden rounded-[6px] border border-border/40 bg-muted p-0';
+export const CARD_IMAGE =
+  'mt-2 block aspect-[5/2] w-full overflow-hidden rounded-[6px] border border-border/40 bg-muted p-0';
 
 /**
  * Card do fim do menu (teste grátis, lembrete da OAB e Novidades), no desenho dos cards de novidades do Chatwoot: o
@@ -15,7 +17,19 @@ export const CARD_IMAGE = 'mt-2 block aspect-[5/2] w-full overflow-hidden rounde
  * leve que aumenta no hover; compacto, com 10 px de respiro e 8 px entre o texto, a imagem e o rodapé. Na pilha (`spot`), um card de trás mostra só a borda de cima; o clique nela (ou o botão
  * "Mostrar…", pelo teclado) o traz para a frente (`onFront`, com `true` pelo teclado).
  */
-export function DeckCard({ slot, tone, spot, leaving = false, onFront, title, titleClass, description, media, action, dismiss }: {
+export function DeckCard({
+  slot,
+  tone,
+  spot,
+  leaving = false,
+  onFront,
+  title,
+  titleClass,
+  description,
+  media,
+  action,
+  dismiss,
+}: {
   slot: string;
   tone?: string;
   spot?: DeckSpot;
@@ -47,14 +61,21 @@ export function DeckCard({ slot, tone, spot, leaving = false, onFront, title, ti
       >
         <div>
           <p className={cn('m-0 mb-0.5 line-clamp-1 text-sm font-semibold', titleClass)}>{title}</p>
-          {description && <p className="m-0 line-clamp-2 text-xs leading-snug text-muted-foreground">{description}</p>}
+          {description && (
+            <p className="m-0 line-clamp-2 text-xs leading-snug text-muted-foreground">{description}</p>
+          )}
         </div>
         {media}
         {(action || dismiss) && (
           <div className="mt-2 flex items-center justify-between gap-2">
             {action ?? <span />}
             {dismiss && (
-              <button type="button" className={CARD_ACTION} disabled={dismiss.disabled} onClick={dismiss.onClick}>
+              <button
+                type="button"
+                className={CARD_ACTION}
+                disabled={dismiss.disabled}
+                onClick={dismiss.onClick}
+              >
                 {dismiss.label ?? 'Dispensar'}
               </button>
             )}

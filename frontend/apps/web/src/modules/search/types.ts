@@ -1,4 +1,15 @@
-export type SearchType = 'all' | 'task' | 'deadline' | 'hearing' | 'event' | 'lawsuit' | 'case' | 'appeal' | 'incident' | 'consultation' | 'contact';
+export type SearchType =
+  | 'all'
+  | 'task'
+  | 'deadline'
+  | 'hearing'
+  | 'event'
+  | 'lawsuit'
+  | 'case'
+  | 'appeal'
+  | 'incident'
+  | 'consultation'
+  | 'contact';
 
 export interface SearchResult {
   id: string;

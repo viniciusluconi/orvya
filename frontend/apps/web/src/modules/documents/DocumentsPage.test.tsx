@@ -8,23 +8,52 @@ import DocumentsPage from './DocumentsPage';
 
 vi.mock('@/lib/auth', () => ({ usePerms: () => ({ readOnly: false, can: () => false }) }));
 vi.mock('@/app/quickAdd', () => ({ useQuickAdd: () => vi.fn() }));
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 it('baixa também os documentos selecionados manualmente em uma página anterior', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const doc = (id: string) => ({ id, kind: 'FILE', description: `Documento ${id.toUpperCase()}`, fileName: `${id}.pdf`, updatedAt: '2026-11-02T12:00:00Z', canEdit: true });
+  const doc = (id: string) => ({
+    id,
+    kind: 'FILE',
+    description: `Documento ${id.toUpperCase()}`,
+    fileName: `${id}.pdf`,
+    updatedAt: '2026-11-02T12:00:00Z',
+    canEdit: true,
+  });
   const get = vi.spyOn(api, 'get').mockImplementation((async (path: string, query: any) => {
-    if (path === '/documents') return { items: [doc(query?.cursor ? 'b' : 'a')], total: 31, nextCursor: query?.cursor ? null : 'next' };
+    if (path === '/documents')
+      return {
+        items: [doc(query?.cursor ? 'b' : 'a')],
+        total: 31,
+        nextCursor: query?.cursor ? null : 'next',
+      };
     if (path === '/documents/a') return doc('a');
     return [];
   }) as typeof api.get);
   const download = vi.spyOn(api, 'download').mockResolvedValue(undefined);
-  render(<QueryClientProvider client={client}><MemoryRouter><FeedbackProvider><DocumentsPage /></FeedbackProvider></MemoryRouter></QueryClientProvider>);
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <FeedbackProvider>
+          <DocumentsPage />
+        </FeedbackProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Selecionar a' }));
   fireEvent.click(screen.getByRole('button', { name: 'Próxima página' }));
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Selecionar b' }));
   fireEvent.click(screen.getByRole('button', { name: 'Ações' }));
-  for (const name of ['Baixar arquivos', 'Alterar responsável', 'Compartilhar com clientes', 'Ocultar dos clientes', 'Excluir'])
+  for (const name of [
+    'Baixar arquivos',
+    'Alterar responsável',
+    'Compartilhar com clientes',
+    'Ocultar dos clientes',
+    'Excluir',
+  ])
     expect(screen.getByRole('menuitem', { name })).toBeTruthy();
   fireEvent.click(screen.getByRole('menuitem', { name: 'Baixar arquivos' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Baixar arquivos' }));
@@ -37,15 +66,39 @@ it('baixa também os documentos selecionados manualmente em uma página anterior
 
 it('abre o processo vinculado pela coluna sem baixar o documento', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  vi.spyOn(api, 'get').mockImplementation((async (path: string) => path === '/documents' ? {
-    items: [{ id: 'doc', kind: 'FILE', description: 'Petição de teste', fileName: 'peticao.pdf',
-      updatedAt: '2026-11-02T12:00:00Z', canEdit: false,
-      matter: { id: 'matter-1', title: 'Processo de teste' }, contact: { name: 'Cliente de teste' },
-    }], total: 1, nextCursor: null,
-  } : []) as typeof api.get);
+  vi.spyOn(api, 'get').mockImplementation((async (path: string) =>
+    path === '/documents'
+      ? {
+          items: [
+            {
+              id: 'doc',
+              kind: 'FILE',
+              description: 'Petição de teste',
+              fileName: 'peticao.pdf',
+              updatedAt: '2026-11-02T12:00:00Z',
+              canEdit: false,
+              matter: { id: 'matter-1', title: 'Processo de teste' },
+              contact: { name: 'Cliente de teste' },
+            },
+          ],
+          total: 1,
+          nextCursor: null,
+        }
+      : []) as typeof api.get);
   const download = vi.spyOn(api, 'download').mockResolvedValue(undefined);
-  function Location() { return <output aria-label="Rota atual">{useLocation().pathname}</output>; }
-  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/app/documents']}><FeedbackProvider><DocumentsPage /><Location /></FeedbackProvider></MemoryRouter></QueryClientProvider>);
+  function Location() {
+    return <output aria-label="Rota atual">{useLocation().pathname}</output>;
+  }
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/app/documents']}>
+        <FeedbackProvider>
+          <DocumentsPage />
+          <Location />
+        </FeedbackProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
   const link = await screen.findByRole('link', { name: 'Processo de teste' });
   expect(link.getAttribute('href')).toBe('/app/matters/matter-1');
   expect(screen.getByText('Cliente de teste')).toBeTruthy();
@@ -55,25 +108,60 @@ it('abre o processo vinculado pela coluna sem baixar o documento', async () => {
   client.clear();
 });
 
-it.each([false, true])('confirma exclusão em lote e mantém selecionados apenas os documentos com falha (%s)', async partial => {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const invalidate = vi.spyOn(client, 'invalidateQueries');
-  vi.spyOn(api, 'get').mockImplementation((async (path: string) => path === '/documents' ? {
-    items: ['a', 'b'].map(id => ({ id, kind: 'FILE', description: `Documento ${id}`, fileName: `${id}.pdf`, updatedAt: '2026-11-02T12:00:00Z', canEdit: true })),
-    total: 2, nextCursor: null,
-  } : []) as typeof api.get);
-  const post = vi.spyOn(api, 'post').mockResolvedValue({ updated: partial ? ['a'] : ['a', 'b'], failed: partial ? ['b'] : [] });
-  render(<QueryClientProvider client={client}><MemoryRouter><FeedbackProvider><DocumentsPage /></FeedbackProvider></MemoryRouter></QueryClientProvider>);
-  fireEvent.click(await screen.findByRole('checkbox', { name: 'Selecionar a' }));
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar b' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Ações' }));
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Excluir' }));
-  await screen.findByText('Os documentos selecionados serão excluídos. Esta ação não pode ser desfeita.');
-  expect(post).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
-  await waitFor(() => expect(post).toHaveBeenCalledWith('/documents/batch', expect.objectContaining({ ids: ['a', 'b'], action: 'DELETE' })));
-  await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['documents'] }));
-  await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Selecionar a' }).getAttribute('aria-checked')).toBe('false'));
-  expect(screen.getByRole('checkbox', { name: 'Selecionar b' }).getAttribute('aria-checked')).toBe(String(partial));
-  client.clear();
-});
+it.each([false, true])(
+  'confirma exclusão em lote e mantém selecionados apenas os documentos com falha (%s)',
+  async (partial) => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    vi.spyOn(api, 'get').mockImplementation((async (path: string) =>
+      path === '/documents'
+        ? {
+            items: ['a', 'b'].map((id) => ({
+              id,
+              kind: 'FILE',
+              description: `Documento ${id}`,
+              fileName: `${id}.pdf`,
+              updatedAt: '2026-11-02T12:00:00Z',
+              canEdit: true,
+            })),
+            total: 2,
+            nextCursor: null,
+          }
+        : []) as typeof api.get);
+    const post = vi
+      .spyOn(api, 'post')
+      .mockResolvedValue({ updated: partial ? ['a'] : ['a', 'b'], failed: partial ? ['b'] : [] });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <FeedbackProvider>
+            <DocumentsPage />
+          </FeedbackProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Selecionar a' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar b' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ações' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Excluir' }));
+    await screen.findByText('Os documentos selecionados serão excluídos. Esta ação não pode ser desfeita.');
+    expect(post).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith(
+        '/documents/batch',
+        expect.objectContaining({ ids: ['a', 'b'], action: 'DELETE' }),
+      ),
+    );
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['documents'] }));
+    await waitFor(() =>
+      expect(screen.getByRole('checkbox', { name: 'Selecionar a' }).getAttribute('aria-checked')).toBe(
+        'false',
+      ),
+    );
+    expect(screen.getByRole('checkbox', { name: 'Selecionar b' }).getAttribute('aria-checked')).toBe(
+      String(partial),
+    );
+    client.clear();
+  },
+);

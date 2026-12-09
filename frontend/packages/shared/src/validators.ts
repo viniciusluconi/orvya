@@ -18,7 +18,8 @@ export function isValidCnpj(value: string): boolean {
   const cnpj = onlyDigits(value);
   if (cnpj.length !== 14 || /^(\d)\1{13}$/.test(cnpj)) return false;
   const calc = (len: number) => {
-    const weights = len === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    const weights =
+      len === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
     const sum = weights.reduce((acc, w, i) => acc + Number(cnpj[i]) * w, 0);
     const r = sum % 11;
     return r < 2 ? 0 : 11 - r;
@@ -55,7 +56,8 @@ export function cpfFromBase(base9: string): string {
 export function cnpjFromBase(base12: string): string {
   const d = onlyDigits(base12).padStart(12, '0').slice(0, 12);
   const dv = (s: string) => {
-    const weights = s.length === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    const weights =
+      s.length === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
     const r = weights.reduce((acc, w, i) => acc + Number(s[i]) * w, 0) % 11;
     return r < 2 ? 0 : 11 - r;
   };
@@ -78,7 +80,12 @@ export function cnjCheckDigits(n7: string, year: string, j: string, tr: string, 
 export function isValidCnj(value: string): boolean {
   const d = onlyDigits(value);
   if (d.length !== 20) return false;
-  const n = d.slice(0, 7), dd = d.slice(7, 9), year = d.slice(9, 13), j = d.slice(13, 14), tr = d.slice(14, 16), o = d.slice(16, 20);
+  const n = d.slice(0, 7),
+    dd = d.slice(7, 9),
+    year = d.slice(9, 13),
+    j = d.slice(13, 14),
+    tr = d.slice(14, 16),
+    o = d.slice(16, 20);
   return cnjCheckDigits(n, year, j, tr, o) === dd;
 }
 

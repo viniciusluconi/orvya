@@ -11,7 +11,12 @@ type ErrorToast = { error: (m: string, options?: { id?: ToastId }) => unknown };
  * Aplica erros 422 da API nos campos do formulário e mostra o toast padrão (doc 01 §6). Com `toastId`,
  * o erro substitui o aviso "processando" da mesma operação.
  */
-export function applyApiErrors<T extends FieldValues>(e: unknown, setError: UseFormSetError<T> | null, toast: ErrorToast, toastId?: ToastId) {
+export function applyApiErrors<T extends FieldValues>(
+  e: unknown,
+  setError: UseFormSetError<T> | null,
+  toast: ErrorToast,
+  toastId?: ToastId,
+) {
   if (e instanceof ApiError && e.code === 'VALIDATION_ERROR' && setError) {
     Object.entries(e.fieldErrors).forEach(([path, message], index) =>
       setError(path as Path<T>, { message }, { shouldFocus: index === 0 }),
@@ -33,10 +38,16 @@ export const onInvalid = (toast: ErrorToast) => () => toast.error(VALIDATION_MES
 
 /** Erros de formulário (validação Zod no cliente + 422 da API) com o toast padrão. */
 export function useFormErrors() {
-  const [state, setState] = useState<{ errors: Record<string, string>; focus: boolean }>({ errors: {}, focus: false });
+  const [state, setState] = useState<{ errors: Record<string, string>; focus: boolean }>({
+    errors: {},
+    focus: false,
+  });
   const { errors } = state;
   const setErrors = useCallback((action: SetStateAction<Record<string, string>>) => {
-    setState((previous) => ({ errors: typeof action === 'function' ? action(previous.errors) : action, focus: true }));
+    setState((previous) => ({
+      errors: typeof action === 'function' ? action(previous.errors) : action,
+      focus: true,
+    }));
   }, []);
   const toast = useToast();
   useEffect(() => {
@@ -46,7 +57,11 @@ export function useFormErrors() {
       const layers = document.querySelectorAll<HTMLElement>('[data-overlay-layer]');
       const scope = layers[layers.length - 1] ?? document.querySelector('main') ?? document;
       const invalid = [...scope.querySelectorAll<HTMLElement>('[aria-invalid="true"]')].find((field) => {
-        if (field.matches(':disabled, [type="hidden"]') || field.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
+        if (
+          field.matches(':disabled, [type="hidden"]') ||
+          field.closest('[hidden], [inert], [aria-hidden="true"]')
+        )
+          return false;
         for (let node: HTMLElement | null = field; node; node = node.parentElement) {
           const style = getComputedStyle(node);
           if (style.display === 'none' || style.visibility === 'hidden') return false;
@@ -57,7 +72,7 @@ export function useFormErrors() {
     });
     return () => cancelAnimationFrame(frame);
   }, [state]);
-  const validate = <T,>(schema: ZodType<T, unknown>, data: unknown): T | null => {
+  const validate = <T>(schema: ZodType<T, unknown>, data: unknown): T | null => {
     const r = schema.safeParse(data);
     if (r.success) {
       setErrors({});

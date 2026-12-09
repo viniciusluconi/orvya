@@ -3,13 +3,13 @@
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/preflight.css' layer(base);
 @import 'tailwindcss/utilities.css' layer(utilities);
-@import "tw-animate-css";
-@import "shadcn/tailwind.css";
-@import "@orvya/tokens/identity.css";
-@import "./fonts/inter.css";
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+@import '@orvya/tokens/identity.css';
+@import './fonts/inter.css';
 
-@import "../../../../packages/ui/icons.css" layer(components);
-@import "../../../../packages/ui/illustrations.css" layer(components);
+@import '../../../../packages/ui/icons.css' layer(components);
+@import '../../../../packages/ui/illustrations.css' layer(components);
 
 /* Componentes shadcn e composições do design system ficam em packages/ui. */
 @source '../../../../packages/ui/src';
@@ -513,7 +513,13 @@
     font-variant-numeric: tabular-nums;
   }
   /* Escala de pesos desde 29/11/2026: títulos em 600, rótulos e controles em 500, texto em 400. */
-  h1, h2, h3, h4, h5, h6, [role='heading'] {
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  [role='heading'] {
     font-weight: 600;
   }
   :where(legend) {
@@ -533,14 +539,30 @@
     appearance: none;
   }
   /* Destaques no texto em 600 (o 500 quase não se distingue do 400 na Inter); cabeçalhos de tabela seguem a regra das listas. */
-  b, strong {
+  b,
+  strong {
     font-weight: 600;
   }
   th {
     font-weight: 600;
   }
   /* Tailwind v4 deixa botões com o cursor padrão; elementos clicáveis voltam a mostrar a mãozinha. Utilitários (cursor-grab, disabled:cursor-not-allowed) continuam prevalecendo. */
-  :is(button, select, summary, label[for], [role='button'], [role='tab'], [role='option'], [role='menuitem'], [role='menuitemcheckbox'], [role='menuitemradio'], [role='switch'], [role='checkbox'], [role='radio'], input:is([type='checkbox'], [type='radio'], [type='file'], [type='color'], [type='range'])):not(:disabled, [aria-disabled='true'], [data-disabled]) {
+  :is(
+    button,
+    select,
+    summary,
+    label[for],
+    [role='button'],
+    [role='tab'],
+    [role='option'],
+    [role='menuitem'],
+    [role='menuitemcheckbox'],
+    [role='menuitemradio'],
+    [role='switch'],
+    [role='checkbox'],
+    [role='radio'],
+    input:is([type='checkbox'], [type='radio'], [type='file'], [type='color'], [type='range'])
+  ):not(:disabled, [aria-disabled='true'], [data-disabled]) {
     cursor: pointer;
   }
 }
@@ -657,7 +679,9 @@
 :root[data-shell='superadmin'] [data-sidebar='sidebar'] :is([data-sidebar='trigger'], [data-slot='button']) {
   color: var(--sa-sidebar-foreground);
 }
-:root[data-shell='superadmin'] [data-sidebar='sidebar'] :is([data-sidebar='trigger'], [data-slot='button']):hover {
+:root[data-shell='superadmin']
+  [data-sidebar='sidebar']
+  :is([data-sidebar='trigger'], [data-slot='button']):hover {
   background-color: var(--sa-sidebar-hover);
   color: var(--identity-primary-foreground);
 }

@@ -6,9 +6,24 @@ import { TooltipProvider } from '@orvya/ui';
 import type { Me } from '@/lib/auth';
 import { OfficeNotices, OfficePlanCard, PlanCard, planNotice, trialText } from './PlanCard';
 
-const auth = vi.hoisted(() => ({ status: 'TRIAL', subscriptionStatus: 'TRIAL' as string | null, daysLeft: 12 as number | null, canManage: true }));
+const auth = vi.hoisted(() => ({
+  status: 'TRIAL',
+  subscriptionStatus: 'TRIAL' as string | null,
+  daysLeft: 12 as number | null,
+  canManage: true,
+}));
 vi.mock('@/lib/auth', () => ({
-  useMe: () => ({ tenant: { id: 't1', name: 'Escritório', status: auth.status, trialEndsAt: null, trialDaysLeft: auth.daysLeft, readOnly: false, subscriptionStatus: auth.subscriptionStatus } }),
+  useMe: () => ({
+    tenant: {
+      id: 't1',
+      name: 'Escritório',
+      status: auth.status,
+      trialEndsAt: null,
+      trialDaysLeft: auth.daysLeft,
+      readOnly: false,
+      subscriptionStatus: auth.subscriptionStatus,
+    },
+  }),
   usePerms: () => ({ can: (action: string) => action === 'plan.manage' && auth.canManage }),
   useRefreshMe: () => vi.fn(),
 }));
@@ -17,46 +32,108 @@ vi.mock('@/lib/auth', () => ({
 const oab = vi.hoisted(() => ({ visible: false, later: vi.fn() }));
 vi.mock('@/modules/onboarding/WelcomeOabReminder', () => ({
   useWelcomeOabReminder: () => ({ visible: oab.visible, remindLater: oab.later }),
-  WelcomeOabReminder: ({ spot, leaving, onFront }: { spot?: { depth: number }; leaving?: boolean; onFront?: (keyboard: boolean) => void }) => (oab.visible ? (
-    <div data-slot="welcome-oab-reminder" data-depth={spot?.depth} data-leaving={leaving || undefined}>
-      <button type="button" onClick={(e) => onFront?.(e.detail === 0)}>Cadastre sua OAB</button>
-    </div>
-  ) : null),
+  WelcomeOabReminder: ({
+    spot,
+    leaving,
+    onFront,
+  }: {
+    spot?: { depth: number };
+    leaving?: boolean;
+    onFront?: (keyboard: boolean) => void;
+  }) =>
+    oab.visible ? (
+      <div data-slot="welcome-oab-reminder" data-depth={spot?.depth} data-leaving={leaving || undefined}>
+        <button type="button" onClick={(e) => onFront?.(e.detail === 0)}>
+          Cadastre sua OAB
+        </button>
+      </div>
+    ) : null,
 }));
 
 // As Novidades de mentira: só o título, que chama `onFront` como o card de verdade.
-const news = vi.hoisted(() => ({ items: [] as { id: string; title: string; dismissible: boolean }[], dismiss: vi.fn(async () => undefined) }));
+const news = vi.hoisted(() => ({
+  items: [] as { id: string; title: string; dismissible: boolean }[],
+  dismiss: vi.fn(async () => undefined),
+}));
 vi.mock('./NewsCards', () => ({
   useNewsCards: () => news.items,
   useDismissNews: () => ({ mutateAsync: news.dismiss }),
-  NewsCard: ({ notice, spot, leaving, onFront }: { notice: { id: string; title: string }; spot?: { depth: number }; leaving?: boolean; onFront?: (keyboard: boolean) => void }) => (
+  NewsCard: ({
+    notice,
+    spot,
+    leaving,
+    onFront,
+  }: {
+    notice: { id: string; title: string };
+    spot?: { depth: number };
+    leaving?: boolean;
+    onFront?: (keyboard: boolean) => void;
+  }) => (
     <div data-slot="news-card" data-depth={spot?.depth} data-leaving={leaving || undefined}>
-      <button type="button" onClick={(e) => onFront?.(e.detail === 0)}>{notice.title}</button>
+      <button type="button" onClick={(e) => onFront?.(e.detail === 0)}>
+        {notice.title}
+      </button>
     </div>
   ),
 }));
 
-afterEach(() => { cleanup(); oab.visible = false; oab.later.mockReset(); news.items = []; news.dismiss.mockClear(); Object.assign(auth, { status: 'TRIAL', subscriptionStatus: 'TRIAL', daysLeft: 12, canManage: true }); });
+afterEach(() => {
+  cleanup();
+  oab.visible = false;
+  oab.later.mockReset();
+  news.items = [];
+  news.dismiss.mockClear();
+  Object.assign(auth, { status: 'TRIAL', subscriptionStatus: 'TRIAL', daysLeft: 12, canManage: true });
+});
 
-const renderAt = (ui: ReactElement, path = '/app/workspace') => render(<MemoryRouter initialEntries={[path]}><TooltipProvider>{ui}</TooltipProvider></MemoryRouter>);
+const renderAt = (ui: ReactElement, path = '/app/workspace') =>
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <TooltipProvider>{ui}</TooltipProvider>
+    </MemoryRouter>,
+  );
 const card = () => document.querySelector<HTMLElement>('[data-slot="plan-card"]');
-const tenant = (status: string, subscriptionStatus: string | null, trialDaysLeft: number | null = null): Me['tenant'] =>
-  ({ id: 't1', name: 'Escritório', status, trialEndsAt: null, trialDaysLeft, readOnly: false, subscriptionStatus });
+const tenant = (
+  status: string,
+  subscriptionStatus: string | null,
+  trialDaysLeft: number | null = null,
+): Me['tenant'] => ({
+  id: 't1',
+  name: 'Escritório',
+  status,
+  trialEndsAt: null,
+  trialDaysLeft,
+  readOnly: false,
+  subscriptionStatus,
+});
 
 it('escreve os dias restantes no plural, no singular e ao fim do teste', () => {
   expect(trialText(12)).toEqual({ title: '12 dias restantes', detail: 'do seu teste grátis' });
   expect(trialText(1)).toEqual({ title: '1 dia restante', detail: 'do seu teste grátis' });
-  expect(trialText(0)).toEqual({ title: 'Teste grátis encerrado', detail: 'Contrate um plano para continuar' });
+  expect(trialText(0)).toEqual({
+    title: 'Teste grátis encerrado',
+    detail: 'Contrate um plano para continuar',
+  });
   expect(trialText(null)).toEqual({ title: 'Teste grátis' });
 });
 
 it('no card do Chatwoot: título na cor do tom, complemento em cinza e "Contratar" no rodapé; atrás, menor, mais alto e mais claro', () => {
   const onFront = vi.fn();
   const contract = { label: 'Contratar', to: '/app/plan' };
-  renderAt(<PlanCard tone="trial" title="7 dias restantes" detail="do seu teste grátis" action={contract} spot={{ depth: 0, behind: 1 }} onFront={onFront} />);
+  renderAt(
+    <PlanCard
+      tone="trial"
+      title="7 dias restantes"
+      detail="do seu teste grátis"
+      action={contract}
+      spot={{ depth: 0, behind: 1 }}
+      onFront={onFront}
+    />,
+  );
   const front = card()!;
   expect(front.dataset.deck).toBe('front');
-  for (const name of ['z-50', 'scale-100', 'translate-y-0', 'opacity-100']) expect(front.className).toContain(name);
+  for (const name of ['z-50', 'scale-100', 'translate-y-0', 'opacity-100'])
+    expect(front.className).toContain(name);
   expect((front.firstElementChild as HTMLElement).className).toContain('bg-card');
   expect(within(front).getByText('7 dias restantes').className).toContain('text-success-soft-foreground');
   expect(within(front).getByText('do seu teste grátis').className).toContain('text-muted-foreground');
@@ -70,10 +147,20 @@ it('no card do Chatwoot: título na cor do tom, complemento em cinza e "Contrata
   expect(within(front).queryByRole('button')).toBeNull();
   cleanup();
 
-  renderAt(<PlanCard tone="trial" title="7 dias restantes" detail="do seu teste grátis" action={contract} spot={{ depth: 2, behind: 2 }} onFront={onFront} />);
+  renderAt(
+    <PlanCard
+      tone="trial"
+      title="7 dias restantes"
+      detail="do seu teste grátis"
+      action={contract}
+      spot={{ depth: 2, behind: 2 }}
+      onFront={onFront}
+    />,
+  );
   const back = card()!;
   expect(back.dataset.deck).toBe('back');
-  for (const name of ['z-30', 'scale-[0.9]', '-translate-y-6', 'opacity-70']) expect(back.className).toContain(name);
+  for (const name of ['z-30', 'scale-[0.9]', '-translate-y-6', 'opacity-70'])
+    expect(back.className).toContain(name);
   expect((back.firstElementChild as HTMLElement).hasAttribute('inert')).toBe(true);
   fireEvent.click(within(back).getByRole('button', { name: 'Mostrar: 7 dias restantes' }), { detail: 1 });
   expect(onFront).toHaveBeenCalledWith(false);
@@ -148,7 +235,9 @@ it('"Dispensar tudo" tira as Novidades e o lembrete da OAB, e o teste grátis fi
     renderAt(<OfficeNotices />);
     fireEvent.click(screen.getByRole('button', { name: 'Dispensar tudo' }));
     expect(document.querySelector<HTMLElement>('[data-slot="news-card"]')!.dataset.leaving).toBe('true');
-    expect(document.querySelector<HTMLElement>('[data-slot="welcome-oab-reminder"]')!.dataset.leaving).toBe('true');
+    expect(document.querySelector<HTMLElement>('[data-slot="welcome-oab-reminder"]')!.dataset.leaving).toBe(
+      'true',
+    );
     // O teste grátis vem para a frente enquanto os outros saem.
     expect(card()!.dataset.deck).toBe('front');
     await waitFor(() => expect(news.dismiss).toHaveBeenCalledWith('n1'));
@@ -160,46 +249,104 @@ it('"Dispensar tudo" tira as Novidades e o lembrete da OAB, e o teste grátis fi
 
 it('no teste, mostra os dias a toda a equipe e o Contratar só a quem gerencia o plano, fora da contratação', () => {
   const contract = { label: 'Contratar', to: '/app/plan' };
-  expect(planNotice(tenant('TRIAL', 'TRIAL', 12), true, false)).toEqual({ tone: 'trial', title: '12 dias restantes', detail: 'do seu teste grátis', action: contract });
+  expect(planNotice(tenant('TRIAL', 'TRIAL', 12), true, false)).toEqual({
+    tone: 'trial',
+    title: '12 dias restantes',
+    detail: 'do seu teste grátis',
+    action: contract,
+  });
   // Contratado no teste e aguardando o pagamento: segue o card do teste, como antes no cabeçalho.
-  expect(planNotice(tenant('TRIAL', 'PENDING_PAYMENT', 3), true, false)).toMatchObject({ tone: 'trial', title: '3 dias restantes', action: contract });
-  expect(planNotice(tenant('TRIAL', 'TRIAL', 12), false, false)).toMatchObject({ tone: 'trial', action: undefined });
-  expect(planNotice(tenant('TRIAL', 'TRIAL', 12), true, true)).toMatchObject({ tone: 'trial', action: undefined });
+  expect(planNotice(tenant('TRIAL', 'PENDING_PAYMENT', 3), true, false)).toMatchObject({
+    tone: 'trial',
+    title: '3 dias restantes',
+    action: contract,
+  });
+  expect(planNotice(tenant('TRIAL', 'TRIAL', 12), false, false)).toMatchObject({
+    tone: 'trial',
+    action: undefined,
+  });
+  expect(planNotice(tenant('TRIAL', 'TRIAL', 12), true, true)).toMatchObject({
+    tone: 'trial',
+    action: undefined,
+  });
 });
 
 it('fora do teste, leva ao menu a assinatura que pede ação, só para quem gerencia o plano', () => {
   const notice = (subscription: string | null) => planNotice(tenant('ACTIVE', subscription), true, false);
   expect(notice('ACTIVE')).toBeNull();
-  expect(notice('PENDING_PAYMENT')).toEqual({ tone: 'attention', title: 'Pagamento pendente', detail: 'Conclua a contratação do plano', action: { label: 'Concluir pagamento', to: '/app/plan' } });
-  expect(planNotice(tenant('PAST_DUE', 'PAST_DUE'), true, false)).toMatchObject({ tone: 'attention', title: 'Fatura vencida', action: { label: 'Regularizar' } });
-  expect(planNotice(tenant('SUSPENDED', 'SUSPENDED'), true, false)).toMatchObject({ title: 'Assinatura suspensa', action: { label: 'Regularizar' } });
-  expect(planNotice(tenant('CANCELED', 'CANCELED'), true, false)).toMatchObject({ title: 'Assinatura cancelada', action: { label: 'Contratar' } });
-  expect(notice(null)).toMatchObject({ tone: 'attention', title: 'Nenhum plano ativo', action: { label: 'Contratar' } });
+  expect(notice('PENDING_PAYMENT')).toEqual({
+    tone: 'attention',
+    title: 'Pagamento pendente',
+    detail: 'Conclua a contratação do plano',
+    action: { label: 'Concluir pagamento', to: '/app/plan' },
+  });
+  expect(planNotice(tenant('PAST_DUE', 'PAST_DUE'), true, false)).toMatchObject({
+    tone: 'attention',
+    title: 'Fatura vencida',
+    action: { label: 'Regularizar' },
+  });
+  expect(planNotice(tenant('SUSPENDED', 'SUSPENDED'), true, false)).toMatchObject({
+    title: 'Assinatura suspensa',
+    action: { label: 'Regularizar' },
+  });
+  expect(planNotice(tenant('CANCELED', 'CANCELED'), true, false)).toMatchObject({
+    title: 'Assinatura cancelada',
+    action: { label: 'Contratar' },
+  });
+  expect(notice(null)).toMatchObject({
+    tone: 'attention',
+    title: 'Nenhum plano ativo',
+    action: { label: 'Contratar' },
+  });
   expect(planNotice(tenant('PAST_DUE', 'PAST_DUE'), false, false)).toBeNull();
   expect(planNotice(tenant('PAST_DUE', 'PAST_DUE'), true, true)).toBeNull();
   expect(planNotice(null, true, false)).toBeNull();
 });
 
 it('desenha o aviso com o ícone de atenção, a ação levando ao plano e o ícone do menu recuado', () => {
-  renderAt(<PlanCard tone="trial" title="12 dias restantes" detail="do seu teste grátis" action={{ label: 'Contratar', to: '/app/plan' }} />);
+  renderAt(
+    <PlanCard
+      tone="trial"
+      title="12 dias restantes"
+      detail="do seu teste grátis"
+      action={{ label: 'Contratar', to: '/app/plan' }}
+    />,
+  );
   expect(card()!.dataset.tone).toBe('trial');
   // O título e o complemento, como nos cards de novidades do Chatwoot.
   expect(within(card()!).getByText('12 dias restantes')).toBeTruthy();
   expect(within(card()!).getByText('do seu teste grátis')).toBeTruthy();
   // No menu lateral, só ícones regulares (contorno), também no aviso do plano.
-  expect(document.querySelector('[data-slot="plan-compact"] [data-icon="exclamation-triangle"] svg path')).toBeTruthy();
+  expect(
+    document.querySelector('[data-slot="plan-compact"] [data-icon="exclamation-triangle"] svg path'),
+  ).toBeTruthy();
   expect(within(card()!).getByRole('link', { name: 'Contratar' }).getAttribute('href')).toBe('/app/plan');
-  expect(screen.getByRole('link', { name: '12 dias restantes do seu teste grátis. Contratar' }).getAttribute('href')).toBe('/app/plan');
+  expect(
+    screen
+      .getByRole('link', { name: '12 dias restantes do seu teste grátis. Contratar' })
+      .getAttribute('href'),
+  ).toBe('/app/plan');
   cleanup();
-  renderAt(<PlanCard tone="attention" title="Fatura vencida" detail="Regularize para manter o acesso" action={{ label: 'Regularizar', to: '/app/plan' }} />);
+  renderAt(
+    <PlanCard
+      tone="attention"
+      title="Fatura vencida"
+      detail="Regularize para manter o acesso"
+      action={{ label: 'Regularizar', to: '/app/plan' }}
+    />,
+  );
   expect(card()!.dataset.tone).toBe('attention');
   expect(within(card()!).getByRole('link', { name: 'Regularizar' }).getAttribute('href')).toBe('/app/plan');
   // Complemento com maiúscula é outra frase no nome do ícone recuado.
-  expect(screen.getByRole('link', { name: 'Fatura vencida. Regularize para manter o acesso. Regularizar' })).toBeTruthy();
+  expect(
+    screen.getByRole('link', { name: 'Fatura vencida. Regularize para manter o acesso. Regularizar' }),
+  ).toBeTruthy();
   cleanup();
   renderAt(<PlanCard tone="trial" title="1 dia restante" detail="do seu teste grátis" />);
   expect(screen.queryAllByRole('link')).toHaveLength(0);
-  expect(document.querySelector('[data-slot="plan-compact"]')?.textContent).toBe('1 dia restante do seu teste grátis');
+  expect(document.querySelector('[data-slot="plan-compact"]')?.textContent).toBe(
+    '1 dia restante do seu teste grátis',
+  );
 });
 
 it('usa o escritório atual e some quando a assinatura está ativa', () => {

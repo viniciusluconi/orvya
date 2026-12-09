@@ -7,46 +7,86 @@ import type { ActivityTitleItem, ActivityTitleType } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { ActivityTitleSelect } from './ActivityTitleSelect';
 
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
-function renderSelect(type: ActivityTitleType = 'EVENT', initial: ActivityTitleItem | null = null, legacyTitle?: string) {
+function renderSelect(
+  type: ActivityTitleType = 'EVENT',
+  initial: ActivityTitleItem | null = null,
+  legacyTitle?: string,
+) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const changed = vi.fn();
   function Form() {
     const [item, setItem] = useState(initial);
-    return <Field label="Título" htmlFor="af-title"><ActivityTitleSelect type={type} value={item?.id ?? ''} legacyTitle={legacyTitle} onChange={(next) => { setItem(next); changed(next); }} /></Field>;
+    return (
+      <Field label="Título" htmlFor="af-title">
+        <ActivityTitleSelect
+          type={type}
+          value={item?.id ?? ''}
+          legacyTitle={legacyTitle}
+          onChange={(next) => {
+            setItem(next);
+            changed(next);
+          }}
+        />
+      </Field>
+    );
   }
-  render(<QueryClientProvider client={qc}><FeedbackProvider><Form /></FeedbackProvider></QueryClientProvider>);
+  render(
+    <QueryClientProvider client={qc}>
+      <FeedbackProvider>
+        <Form />
+      </FeedbackProvider>
+    </QueryClientProvider>,
+  );
   return { qc, changed };
 }
 
-it.each(['TASK', 'EVENT', 'DEADLINE', 'HEARING'] as const)('carrega somente o catálogo de %s e oferece o cadastro num botão ao lado da lista nativa', async (type) => {
-  const get = vi.spyOn(api, 'get').mockResolvedValue([{ id: 'first', type, name: 'Primeiro título' }]);
-  const { qc, changed } = renderSelect(type);
-  const select = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Título' });
-  await waitFor(() => expect(select.disabled).toBe(false));
-  expect(get).toHaveBeenCalledWith(`/activity-title-items/${type}`, undefined, { signal: expect.any(AbortSignal) });
-  expect(screen.queryByRole('option', { name: 'Cadastrar novo' })).toBeNull();
-  expect(screen.getByRole('button', { name: 'Cadastrar novo' })).toBeTruthy();
-  expect(select.value).toBe('');
-  fireEvent.change(select, { target: { value: 'first' } });
-  expect(changed).toHaveBeenCalledWith({ id: 'first', type, name: 'Primeiro título' });
-  qc.clear();
-});
+it.each(['TASK', 'EVENT', 'DEADLINE', 'HEARING'] as const)(
+  'carrega somente o catálogo de %s e oferece o cadastro num botão ao lado da lista nativa',
+  async (type) => {
+    const get = vi.spyOn(api, 'get').mockResolvedValue([{ id: 'first', type, name: 'Primeiro título' }]);
+    const { qc, changed } = renderSelect(type);
+    const select = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Título' });
+    await waitFor(() => expect(select.disabled).toBe(false));
+    expect(get).toHaveBeenCalledWith(`/activity-title-items/${type}`, undefined, {
+      signal: expect.any(AbortSignal),
+    });
+    expect(screen.queryByRole('option', { name: 'Cadastrar novo' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Cadastrar novo' })).toBeTruthy();
+    expect(select.value).toBe('');
+    fireEvent.change(select, { target: { value: 'first' } });
+    expect(changed).toHaveBeenCalledWith({ id: 'first', type, name: 'Primeiro título' });
+    qc.clear();
+  },
+);
 
 it('cadastra pelo botão ao lado e seleciona o novo título', async () => {
   const entries: ActivityTitleItem[] = [];
   vi.spyOn(api, 'get').mockImplementation(async () => [...entries] as never);
   const saved: ActivityTitleItem = { id: 'created', type: 'DEADLINE', name: 'Contestação' };
-  const post = vi.spyOn(api, 'post').mockImplementation(async () => { entries.push(saved); return saved as never; });
+  const post = vi.spyOn(api, 'post').mockImplementation(async () => {
+    entries.push(saved);
+    return saved as never;
+  });
   const { qc, changed } = renderSelect('DEADLINE');
-  await waitFor(() => expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Título' }).disabled).toBe(false));
+  await waitFor(() =>
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Título' }).disabled).toBe(false),
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Cadastrar novo' }));
   const dialog = screen.getByRole('dialog', { name: 'Cadastrar item — Prazo' });
-  fireEvent.change(within(dialog).getByRole('textbox', { name: 'Título' }), { target: { value: '  Contestação  ' } });
+  fireEvent.change(within(dialog).getByRole('textbox', { name: 'Título' }), {
+    target: { value: '  Contestação  ' },
+  });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }));
   await waitFor(() => expect(changed).toHaveBeenCalledWith(saved));
-  expect(post).toHaveBeenCalledWith('/activity-title-items/DEADLINE', { name: 'Contestação', defaultDescription: null });
+  expect(post).toHaveBeenCalledWith('/activity-title-items/DEADLINE', {
+    name: 'Contestação',
+    defaultDescription: null,
+  });
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   const select = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Título' });
   expect(select.value).toBe(saved.id);
@@ -60,7 +100,9 @@ it('cancelar cadastro mantém a seleção e um título antigo não preenche o ca
   const { qc, changed } = renderSelect('HEARING', null, 'Título antigo');
   const select = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Título' });
   await waitFor(() => expect(select.disabled).toBe(false));
-  expect(screen.getByRole<HTMLOptionElement>('option', { name: 'Título antigo (título atual)' }).disabled).toBe(true);
+  expect(
+    screen.getByRole<HTMLOptionElement>('option', { name: 'Título antigo (título atual)' }).disabled,
+  ).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'Cadastrar novo' }));
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -88,15 +130,36 @@ function renderSuggested(suggested: { suggestedId?: string; suggestedTitle?: str
   const changed = vi.fn();
   function Form() {
     const [item, setItem] = useState<ActivityTitleItem | null>(null);
-    return <Field label="Título" htmlFor="af-title"><ActivityTitleSelect type="DEADLINE" value={item?.id ?? ''} {...suggested} onChange={(next) => { setItem(next); changed(next); }} /></Field>;
+    return (
+      <Field label="Título" htmlFor="af-title">
+        <ActivityTitleSelect
+          type="DEADLINE"
+          value={item?.id ?? ''}
+          {...suggested}
+          onChange={(next) => {
+            setItem(next);
+            changed(next);
+          }}
+        />
+      </Field>
+    );
   }
-  render(<QueryClientProvider client={qc}><FeedbackProvider><Form /></FeedbackProvider></QueryClientProvider>);
+  render(
+    <QueryClientProvider client={qc}>
+      <FeedbackProvider>
+        <Form />
+      </FeedbackProvider>
+    </QueryClientProvider>,
+  );
   return { qc, changed, select: screen.getByRole<HTMLSelectElement>('combobox', { name: 'Título' }) };
 }
 
-const deadlineTitles: ActivityTitleItem[] = [{ id: 'contestacao', type: 'DEADLINE', name: 'Contestação' }, { id: 'replica', type: 'DEADLINE', name: 'Réplica' }];
+const deadlineTitles: ActivityTitleItem[] = [
+  { id: 'contestacao', type: 'DEADLINE', name: 'Contestação' },
+  { id: 'replica', type: 'DEADLINE', name: 'Réplica' },
+];
 
-it('a sugestão pelo id (o título proposto pelo Amicus) vem selecionada, como quem escolhe na lista', async () => {
+it('a sugestão pelo id (o título proposto pelo Captain) vem selecionada, como quem escolhe na lista', async () => {
   vi.spyOn(api, 'get').mockResolvedValue(deadlineTitles);
   const { qc, changed, select } = renderSuggested({ suggestedId: 'replica', suggestedTitle: 'Contestação' });
   await waitFor(() => expect(select.value).toBe('replica'));

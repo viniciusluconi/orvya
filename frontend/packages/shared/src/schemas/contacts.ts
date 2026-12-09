@@ -4,7 +4,15 @@ import { optIsoDate, optStr } from './common';
 
 // Schemas Zod do módulo "contacts" (especificação, doc 01 §3.7).
 
-export const CONTACT_PHONE_TYPES = ['MOBILE_BUSINESS', 'PHONE_BUSINESS', 'FAX', 'MOBILE_PERSONAL', 'PHONE_PERSONAL', 'WHATSAPP', 'OTHER'] as const;
+export const CONTACT_PHONE_TYPES = [
+  'MOBILE_BUSINESS',
+  'PHONE_BUSINESS',
+  'FAX',
+  'MOBILE_PERSONAL',
+  'PHONE_PERSONAL',
+  'WHATSAPP',
+  'OTHER',
+] as const;
 export const CONTACT_PHONE_TYPE_LABEL: Record<(typeof CONTACT_PHONE_TYPES)[number], string> = {
   MOBILE_BUSINESS: 'Celular comercial',
   PHONE_BUSINESS: 'Telefone comercial',
@@ -15,7 +23,10 @@ export const CONTACT_PHONE_TYPE_LABEL: Record<(typeof CONTACT_PHONE_TYPES)[numbe
   OTHER: 'Outro',
 };
 export const CONTACT_EMAIL_TYPES = ['BUSINESS', 'PERSONAL'] as const;
-export const CONTACT_EMAIL_TYPE_LABEL: Record<(typeof CONTACT_EMAIL_TYPES)[number], string> = { BUSINESS: 'Comercial', PERSONAL: 'Pessoal' };
+export const CONTACT_EMAIL_TYPE_LABEL: Record<(typeof CONTACT_EMAIL_TYPES)[number], string> = {
+  BUSINESS: 'Comercial',
+  PERSONAL: 'Pessoal',
+};
 
 export const CONTACT_TREATMENTS = ['SR', 'SRA', 'DR', 'DRA', 'EXMO', 'EXMA', 'MM'] as const;
 export const CONTACT_TREATMENT_LABEL: Record<(typeof CONTACT_TREATMENTS)[number], string> = {
@@ -27,7 +38,14 @@ export const CONTACT_TREATMENT_LABEL: Record<(typeof CONTACT_TREATMENTS)[number]
   EXMA: 'Exma.',
   MM: 'MM.',
 };
-export const MARITAL_STATUSES = ['SINGLE', 'MARRIED', 'STABLE_UNION', 'DIVORCED', 'SEPARATED', 'WIDOWED'] as const;
+export const MARITAL_STATUSES = [
+  'SINGLE',
+  'MARRIED',
+  'STABLE_UNION',
+  'DIVORCED',
+  'SEPARATED',
+  'WIDOWED',
+] as const;
 export const MARITAL_STATUS_LABEL: Record<(typeof MARITAL_STATUSES)[number], string> = {
   SINGLE: 'Solteiro(a)',
   MARRIED: 'Casado(a)',
@@ -65,7 +83,11 @@ export const contactAddressSchema = z.object({
   country: z.string().trim().min(1, 'Obrigatório'),
 });
 
-const optDigits = z.string().optional().nullable().transform((v) => (v ? onlyDigits(v) || null : null));
+const optDigits = z
+  .string()
+  .optional()
+  .nullable()
+  .transform((v) => (v ? onlyDigits(v) || null : null));
 const sub = <T extends z.ZodRawShape>(shape: T) => z.object(shape).partial().optional().nullable();
 
 /** Documentação do contato (PF/PJ). `cpf`/`cnpj` são usados também pela integração Asaas (doc 06 A2). */
@@ -100,7 +122,11 @@ export const contactSchema = z
   .object({
     kind: z.enum(['PERSON', 'COMPANY']).default('PERSON'),
     isClient: z.boolean().default(false),
-    name: z.string({ error: 'Obrigatório' }).trim().min(1, 'Obrigatório').max(200, 'Máximo de 200 caracteres'),
+    name: z
+      .string({ error: 'Obrigatório' })
+      .trim()
+      .min(1, 'Obrigatório')
+      .max(200, 'Máximo de 200 caracteres'),
     nickname: optStr,
     code: optStr,
     origin: optStr,
@@ -121,7 +147,12 @@ export const contactSchema = z
     contactPerson: optStr,
     contactRole: optStr,
     simplesNacional: z.boolean().default(false),
-    comments: z.string().max(5000, 'Máximo de 5000 caracteres').optional().nullable().transform((v) => (v ? v : null)),
+    comments: z
+      .string()
+      .max(5000, 'Máximo de 5000 caracteres')
+      .optional()
+      .nullable()
+      .transform((v) => (v ? v : null)),
     phones: z.array(contactPhoneSchema).max(20).default([]),
     emails: z.array(contactEmailSchema).max(20).default([]),
     websites: z.array(contactWebsiteSchema).max(10).default([]),
@@ -137,7 +168,6 @@ export const contactBatchSchema = z.object({
   action: z.enum(['DELETE', 'SET_CLIENT', 'SET_CONTACT']),
 });
 export type ContactBatchInput = z.infer<typeof contactBatchSchema>;
-
 
 /** Campos escalares escolhíveis na mesclagem (os repetíveis são unidos). */
 export const CONTACT_MERGE_FIELDS: { key: string; label: string }[] = [

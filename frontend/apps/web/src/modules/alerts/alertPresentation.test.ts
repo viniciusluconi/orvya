@@ -39,8 +39,9 @@ describe('apresentação dos vínculos das notificações', () => {
   });
 
   it('inclui a atividade e o vínculo completo com o processo', () => {
-    expect(alertContextLabel({ contextLabel: 'Audiência de conciliação', matter }))
-      .toBe(`Audiência de conciliação · ${formatted} · Ana Silva x Banco Exemplo`);
+    expect(alertContextLabel({ contextLabel: 'Audiência de conciliação', matter })).toBe(
+      `Audiência de conciliação · ${formatted} · Ana Silva x Banco Exemplo`,
+    );
   });
 
   it('mostra registros sem processo, sem duplicar o título ou inventar vínculos', () => {
@@ -51,7 +52,9 @@ describe('apresentação dos vínculos das notificações', () => {
   });
 
   it('formata CNJs antigos no título e corpo, preservando números já formatados e outros textos', () => {
-    expect(formatAlertText(`Processo ${cnj}: recurso do processo ${formatted}.`)).toBe(`Processo ${formatted}: recurso do processo ${formatted}.`);
+    expect(formatAlertText(`Processo ${cnj}: recurso do processo ${formatted}.`)).toBe(
+      `Processo ${formatted}: recurso do processo ${formatted}.`,
+    );
     expect(formatAlertText('OAB 123456/SP · 10 processos.')).toBe('OAB 123456/SP · 10 processos.');
     expect(formatAlertText(`1${cnj}`)).toBe(`1${cnj}`);
   });

@@ -16,7 +16,9 @@ export function InviteColleaguesModal({ onClose }: { onClose: () => void }) {
   const requestClose = () => editor.close(onClose);
   const send = async () => {
     if (lock.current) return;
-    const filled = rows.map((r, i) => ({ ...r, i })).filter((r) => !sent.current.has(r.i) && (r.name.trim() || r.email.trim()));
+    const filled = rows
+      .map((r, i) => ({ ...r, i }))
+      .filter((r) => !sent.current.has(r.i) && (r.name.trim() || r.email.trim()));
     const errs: Record<string, string> = {};
     for (const r of filled) {
       if (r.name.trim().length < 2) errs[`${r.i}.name`] = 'Informe o nome.';
@@ -28,17 +30,28 @@ export function InviteColleaguesModal({ onClose }: { onClose: () => void }) {
     lock.current = true;
     setSending(true);
     const n = filled.length;
-    const label = (done: number) => (n === 1 ? 'Enviando convite…' : `Enviando ${n} convites… ${done} de ${n}`);
+    const label = (done: number) =>
+      n === 1 ? 'Enviando convite…' : `Enviando ${n} convites… ${done} de ${n}`;
     const toastId = toast.loading(label(0));
     let ok = 0;
     try {
       for (const [index, r] of filled.entries()) {
         try {
-          await api.post('/office/members', { name: r.name.trim(), email: r.email.trim(), profile: 'AUTONOMOUS_LAWYER', isAdmin: false, canAccessFinancial: false, canAccessHonoraries: false });
+          await api.post('/office/members', {
+            name: r.name.trim(),
+            email: r.email.trim(),
+            profile: 'AUTONOMOUS_LAWYER',
+            isAdmin: false,
+            canAccessFinancial: false,
+            canAccessHonoraries: false,
+          });
           sent.current.add(r.i);
           ok++;
         } catch (e) {
-          setErrors((x) => ({ ...x, [`${r.i}.email`]: e instanceof ApiError ? e.message : 'Não foi possível convidar.' }));
+          setErrors((x) => ({
+            ...x,
+            [`${r.i}.email`]: e instanceof ApiError ? e.message : 'Não foi possível convidar.',
+          }));
         }
         if (index + 1 < n) toast.loading(label(index + 1), { id: toastId });
       }
@@ -47,15 +60,28 @@ export function InviteColleaguesModal({ onClose }: { onClose: () => void }) {
       setSending(false);
     }
     // Os motivos de cada falha ficam no campo correspondente.
-    if (ok === n) toast.success(ok === 1 ? 'Convite enviado.' : `${ok} convites enviados com sucesso.`, { id: toastId });
-    else if (ok) toast.warning(`${ok} de ${n} convites enviados. ${n - ok} não ${n - ok === 1 ? 'pôde ser enviado' : 'puderam ser enviados'}.`, { id: toastId, description: 'Confira os campos indicados.' });
-    else toast.error(n === 1 ? 'Não foi possível enviar o convite.' : `Não foi possível enviar os ${n} convites.`, { id: toastId, description: 'Confira os campos indicados.' });
-    if (ok === n) { editor.commit(); onClose(); }
+    if (ok === n)
+      toast.success(ok === 1 ? 'Convite enviado.' : `${ok} convites enviados com sucesso.`, { id: toastId });
+    else if (ok)
+      toast.warning(
+        `${ok} de ${n} convites enviados. ${n - ok} não ${n - ok === 1 ? 'pôde ser enviado' : 'puderam ser enviados'}.`,
+        { id: toastId, description: 'Confira os campos indicados.' },
+      );
+    else
+      toast.error(
+        n === 1 ? 'Não foi possível enviar o convite.' : `Não foi possível enviar os ${n} convites.`,
+        { id: toastId, description: 'Confira os campos indicados.' },
+      );
+    if (ok === n) {
+      editor.commit();
+      onClose();
+    }
   };
   return (
     <Modal
       open
-      onClose={requestClose} size="wide"
+      onClose={requestClose}
+      size="wide"
       title="Convidar meus colegas"
       footer={
         <>
@@ -69,22 +95,46 @@ export function InviteColleaguesModal({ onClose }: { onClose: () => void }) {
       }
     >
       <p>
-        <b>Trabalhe de forma colaborativa.</b> Convide as pessoas do seu escritório para delegar tarefas, compartilhar a agenda e acompanhar os processos juntos.
+        <b>Trabalhe de forma colaborativa.</b> Convide as pessoas do seu escritório para delegar tarefas,
+        compartilhar a agenda e acompanhar os processos juntos.
       </p>
       <FormStack>
         {rows.map((r, i) => (
           <FormRow key={i}>
             <Field label={i === 0 ? 'Nome' : undefined} error={errors[`${i}.name`]}>
-              <TextInput aria-label={`Nome do colega ${i + 1}`} placeholder="Nome" disabled={sent.current.has(i)} value={r.name} invalid={!!errors[`${i}.name`]} onChange={(e) => setRows((x) => x.map((y, j) => (j === i ? { ...y, name: e.target.value } : y)))} />
+              <TextInput
+                aria-label={`Nome do colega ${i + 1}`}
+                placeholder="Nome"
+                disabled={sent.current.has(i)}
+                value={r.name}
+                invalid={!!errors[`${i}.name`]}
+                onChange={(e) =>
+                  setRows((x) => x.map((y, j) => (j === i ? { ...y, name: e.target.value } : y)))
+                }
+              />
             </Field>
             <Field label={i === 0 ? 'E-mail' : undefined} error={errors[`${i}.email`]}>
-              <TextInput aria-label={`E-mail do colega ${i + 1}`} type="email" placeholder="E-mail" disabled={sent.current.has(i)} value={r.email} invalid={!!errors[`${i}.email`]} onChange={(e) => setRows((x) => x.map((y, j) => (j === i ? { ...y, email: e.target.value } : y)))} />
+              <TextInput
+                aria-label={`E-mail do colega ${i + 1}`}
+                type="email"
+                placeholder="E-mail"
+                disabled={sent.current.has(i)}
+                value={r.email}
+                invalid={!!errors[`${i}.email`]}
+                onChange={(e) =>
+                  setRows((x) => x.map((y, j) => (j === i ? { ...y, email: e.target.value } : y)))
+                }
+              />
             </Field>
           </FormRow>
         ))}
       </FormStack>
       <p className="muted mt-4 text-sm">
-        Ajuste as permissões de cada usuário em <Link to="/app/config/access" onClick={requestClose}>Configurações</Link>.
+        Ajuste as permissões de cada usuário em{' '}
+        <Link to="/app/config/access" onClick={requestClose}>
+          Configurações
+        </Link>
+        .
       </p>
     </Modal>
   );

@@ -19,9 +19,17 @@ vi.mock('@/lib/auth', () => ({
 const NOW = '2026-11-17T15:00:00Z';
 const recent = '2026-11-17T14:55:00Z';
 const alert = (over: Partial<AlertRow> = {}): AlertRow => ({
-  id: 'a1', category: 'MOVEMENT', title: 'Novo andamento no processo', body: 'Audiência designada para 18/12/2026.', important: false,
-  link: '/app/matters/m1', readAt: null, createdAt: '2026-11-13T12:00:00Z', matter: { id: 'm1', title: 'Silva x Banco', cnjNumber: null },
-  contextLabel: 'Silva x Banco', ...over,
+  id: 'a1',
+  category: 'MOVEMENT',
+  title: 'Novo andamento no processo',
+  body: 'Audiência designada para 18/12/2026.',
+  important: false,
+  link: '/app/matters/m1',
+  readAt: null,
+  createdAt: '2026-11-13T12:00:00Z',
+  matter: { id: 'm1', title: 'Silva x Banco', cnjNumber: null },
+  contextLabel: 'Silva x Banco',
+  ...over,
 });
 
 const clients: QueryClient[] = [];
@@ -31,19 +39,34 @@ beforeEach(() => {
   vi.setSystemTime(new Date(NOW));
   alerts = [
     alert({ createdAt: recent }),
-    alert({ id: 'a2', category: 'PUBLICATION', title: 'Nova publicação', body: null, link: null, matter: null, contextLabel: null }),
+    alert({
+      id: 'a2',
+      category: 'PUBLICATION',
+      title: 'Nova publicação',
+      body: null,
+      link: null,
+      matter: null,
+      contextLabel: null,
+    }),
     alert({ id: 'a3', title: 'Andamento já visto', important: true, readAt: '2026-11-13T13:00:00Z' }),
   ];
   // Servidor simulado: filtra como a API e guarda as marcações de lida.
   vi.spyOn(api, 'get').mockImplementation(async (path: string, query?: Record<string, unknown>) => {
-    if (path === '/alerts/counts') return { unread: 2, important: 0, byCategory: { MOVEMENT: 1, PUBLICATION: 1 } } as never;
-    const items = alerts.filter((a) => (!query?.unread || !a.readAt) && (!query?.read || !!a.readAt)
-      && (!query?.important || a.important) && (!query?.category || a.category === query.category));
+    if (path === '/alerts/counts')
+      return { unread: 2, important: 0, byCategory: { MOVEMENT: 1, PUBLICATION: 1 } } as never;
+    const items = alerts.filter(
+      (a) =>
+        (!query?.unread || !a.readAt) &&
+        (!query?.read || !!a.readAt) &&
+        (!query?.important || a.important) &&
+        (!query?.category || a.category === query.category),
+    );
     return { items, nextCursor: null, total: items.length } as never;
   });
   vi.spyOn(api, 'post').mockImplementation(async (path: string) => {
     const [, , id, action] = path.split('/');
-    if (action === 'read' || action === 'unread') alerts = alerts.map((a) => (a.id === id ? { ...a, readAt: action === 'read' ? NOW : null } : a));
+    if (action === 'read' || action === 'unread')
+      alerts = alerts.map((a) => (a.id === id ? { ...a, readAt: action === 'read' ? NOW : null } : a));
     return {} as never;
   });
   vi.spyOn(api, 'patch').mockResolvedValue({} as never);
@@ -63,15 +86,32 @@ function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
   render(
-    <QueryClientProvider client={client}><FeedbackProvider><MemoryRouter initialEntries={['/app/alerts']}>
-      <Routes><Route path="*" element={<><AlertsPage /><Where /></>} /></Routes>
-    </MemoryRouter></FeedbackProvider></QueryClientProvider>,
+    <QueryClientProvider client={client}>
+      <FeedbackProvider>
+        <MemoryRouter initialEntries={['/app/alerts']}>
+          <Routes>
+            <Route
+              path="*"
+              element={
+                <>
+                  <AlertsPage />
+                  <Where />
+                </>
+              }
+            />
+          </Routes>
+        </MemoryRouter>
+      </FeedbackProvider>
+    </QueryClientProvider>,
   );
   return client;
 }
 
 /** Ids da lista que o servidor devolveu por último (a aba e o filtro abertos). */
-const listed = (client: QueryClient) => client.getQueriesData<{ items: AlertRow[] }>({ queryKey: ['alerts', 'list'] }).flatMap(([, data]) => data?.items.map((a) => a.id) ?? []);
+const listed = (client: QueryClient) =>
+  client
+    .getQueriesData<{ items: AlertRow[] }>({ queryKey: ['alerts', 'list'] })
+    .flatMap(([, data]) => data?.items.map((a) => a.id) ?? []);
 
 describe('página de notificações', () => {
   it('mostra a lista do painel do sino: grupos por data e hora curta ao lado do título, com a data completa', async () => {
@@ -92,7 +132,9 @@ describe('página de notificações', () => {
     const client = renderPage();
     const item = (await screen.findByText('Nova publicação')).closest('li')!;
     fireEvent.click(within(item).getByRole('button', { name: 'Marcar como lida' }));
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/alerts/a2/read', { createdAt: '2026-11-13T12:00:00Z' }));
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith('/alerts/a2/read', { createdAt: '2026-11-13T12:00:00Z' }),
+    );
     // A lista do servidor já veio sem ela, mas a notificação continua na página, agora como lida.
     await waitFor(() => expect(listed(client)).toEqual(['a1']));
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
@@ -135,8 +177,14 @@ describe('página de notificações', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Publicações/ }));
     await screen.findByText('Nova publicação');
     await waitFor(() => expect(screen.queryByText('Novo andamento no processo')).toBeNull());
-    await waitFor(() => expect((screen.getByRole('button', { name: 'Marcar todas como lidas' }) as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() =>
+      expect(
+        (screen.getByRole('button', { name: 'Marcar todas como lidas' }) as HTMLButtonElement).disabled,
+      ).toBe(false),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Marcar todas como lidas' }));
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/alerts/read-all', { category: 'PUBLICATION' }));
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith('/alerts/read-all', { category: 'PUBLICATION' }),
+    );
   });
 });

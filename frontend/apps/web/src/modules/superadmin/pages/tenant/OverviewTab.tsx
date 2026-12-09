@@ -30,7 +30,16 @@ export function OverviewTab({ t, onEdit }: { t: TenantDetail; onEdit: () => void
   });
   const editor = useEditorGuard(notes, saveNotes.isPending);
   const a = t.address ?? {};
-  const addr = [a.street, a.number, a.complement, a.district, a.city && `${a.city}${a.state ? `/${a.state}` : ''}`, a.postalCode].filter(Boolean).join(', ');
+  const addr = [
+    a.street,
+    a.number,
+    a.complement,
+    a.district,
+    a.city && `${a.city}${a.state ? `/${a.state}` : ''}`,
+    a.postalCode,
+  ]
+    .filter(Boolean)
+    .join(', ');
   return (
     <div className="grid-main-side">
       <div className="stack">
@@ -42,29 +51,43 @@ export function OverviewTab({ t, onEdit }: { t: TenantDetail; onEdit: () => void
             ) : undefined
           }
         >
-          <DescriptionList items={[
-            ['Nome', t.name],
-            ['Titular', t.owner?.name ?? 'Responsável pendente'],
-            ['Contato do titular', t.owner?.email ?? '—'],
-            ['CPF/CNPJ', t.document ? formatCpfCnpj(t.document) : '—'],
-            ['E-mail', t.email],
-            ['Telefone', t.phone],
-            ['Endereço', addr || '—'],
-            ['Site', t.website],
-            ['OAB', t.oabNumber],
-            ['CCM', t.ccm],
-            ['Identificador dos links', t.slug],
-            ['Fuso horário', t.timezone],
-          ]} />
+          <DescriptionList
+            items={[
+              ['Nome', t.name],
+              ['Titular', t.owner?.name ?? 'Responsável pendente'],
+              ['Contato do titular', t.owner?.email ?? '—'],
+              ['CPF/CNPJ', t.document ? formatCpfCnpj(t.document) : '—'],
+              ['E-mail', t.email],
+              ['Telefone', t.phone],
+              ['Endereço', addr || '—'],
+              ['Site', t.website],
+              ['OAB', t.oabNumber],
+              ['CCM', t.ccm],
+              ['Identificador dos links', t.slug],
+              ['Fuso horário', t.timezone],
+            ]}
+          />
         </Card>
       </div>
       <div className="stack">
         {perms.canClients && <OriginCard tenantId={t.id} />}
         <Card title="Observações internas">
-          <Textarea aria-label="Observações internas" rows={5} value={notes} onChange={(e) => setNotes(e.target.value)} disabled={!perms.canWrite} maxLength={2000} />
+          <Textarea
+            aria-label="Observações internas"
+            rows={5}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            disabled={!perms.canWrite}
+            maxLength={2000}
+          />
           {perms.canWrite && (
             <div className="mt-3 text-right">
-              <Button size="sm" loading={saveNotes.isPending} onClick={() => saveNotes.mutate()} disabled={notes === (t.internalNotes ?? '')}>
+              <Button
+                size="sm"
+                loading={saveNotes.isPending}
+                onClick={() => saveNotes.mutate()}
+                disabled={notes === (t.internalNotes ?? '')}
+              >
                 Salvar
               </Button>
             </div>

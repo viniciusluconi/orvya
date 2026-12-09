@@ -9,17 +9,42 @@ const account = vi.hoisted(() => ({ user: { id: 'u1' }, tenant: { id: 't1' } }))
 vi.mock('@/lib/auth', () => ({ useMe: () => account }));
 vi.mock('@/lib/api', () => ({ api: { get: vi.fn().mockResolvedValue([]) } }));
 const key = 'orvya:recent-items:["u1","t1"]';
-const item = (title: string) => ({ id: title.trim().toLowerCase(), type: 'lawsuit' as const, title, link: `/app/matters/${encodeURIComponent(title.trim())}` });
-beforeEach(() => { localStorage.clear(); account.tenant.id = 't1'; });
+const item = (title: string) => ({
+  id: title.trim().toLowerCase(),
+  type: 'lawsuit' as const,
+  title,
+  link: `/app/matters/${encodeURIComponent(title.trim())}`,
+});
+beforeEach(() => {
+  localStorage.clear();
+  account.tenant.id = 't1';
+});
 afterEach(cleanup);
-function Location() { const location = useLocation(); return <output data-testid="location">{location.pathname}{location.search}</output>; }
+function Location() {
+  const location = useLocation();
+  return (
+    <output data-testid="location">
+      {location.pathname}
+      {location.search}
+    </output>
+  );
+}
 function setup() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<MemoryRouter><QueryClientProvider client={client}><HeaderSearch /><Location /></QueryClientProvider></MemoryRouter>);
+  return render(
+    <MemoryRouter>
+      <QueryClientProvider client={client}>
+        <HeaderSearch />
+        <Location />
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
 }
 
 it('limita a cinco recentes, remove duplicados e ignora armazenamento inválido', () => {
-  expect(writeRecentSearches(key, [' Ana ', 'ana', 'B', 'C', 'D', 'E', 'F'].map(item))).toEqual(['Ana', 'B', 'C', 'D', 'E'].map(item));
+  expect(writeRecentSearches(key, [' Ana ', 'ana', 'B', 'C', 'D', 'E', 'F'].map(item))).toEqual(
+    ['Ana', 'B', 'C', 'D', 'E'].map(item),
+  );
   localStorage.setItem(key, '{inválido');
   expect(readRecentSearches(key)).toEqual([]);
 });
@@ -80,11 +105,23 @@ it('Escape fecha as sugestões sem apagar a pesquisa; limpar devolve o foco ao c
 it('a pesquisa no celular fecha o diálogo ao navegar pelo teclado para um resultado', async () => {
   function Mobile() {
     const { show, dialog } = useMobileHeaderSearch();
-    return <><button onClick={show}>Abrir pesquisa</button>{dialog}</>;
+    return (
+      <>
+        <button onClick={show}>Abrir pesquisa</button>
+        {dialog}
+      </>
+    );
   }
   writeRecentSearches(key, [item('Contrato')]);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<MemoryRouter><QueryClientProvider client={client}><Mobile /><Location /></QueryClientProvider></MemoryRouter>);
+  render(
+    <MemoryRouter>
+      <QueryClientProvider client={client}>
+        <Mobile />
+        <Location />
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Abrir pesquisa' }));
   const dialog = screen.getByRole('dialog', { name: 'Pesquisar no escritório' });
   const input = screen.getByRole('combobox', { name: 'Pesquisar' });
@@ -97,12 +134,16 @@ it('a pesquisa no celular fecha o diálogo ao navegar pelo teclado para um resul
 });
 
 it('ignora termos antigos e destinos inválidos no histórico', () => {
-  expect(normalizeRecentSearches(['termo', { ...item('Inválido'), link: 'https://example.com' }])).toEqual([]);
+  expect(normalizeRecentSearches(['termo', { ...item('Inválido'), link: 'https://example.com' }])).toEqual(
+    [],
+  );
 });
 
 it('salva o título do resultado aberto em vez do termo digitado', async () => {
   const { api } = await import('@/lib/api');
-  vi.mocked(api.get).mockResolvedValueOnce([{ ...item('Contrato de Ana'), typeLabel: 'Processo judicial', subtitle: null }]);
+  vi.mocked(api.get).mockResolvedValueOnce([
+    { ...item('Contrato de Ana'), typeLabel: 'Processo judicial', subtitle: null },
+  ]);
   setup();
   fireEvent.change(screen.getByRole('combobox', { name: 'Pesquisar' }), { target: { value: '0036' } });
   fireEvent.click(await screen.findByRole('option', { name: /Contrato de Ana/ }));

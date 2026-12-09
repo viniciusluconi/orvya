@@ -13,17 +13,33 @@ vi.mock('@/lib/auth', async (original) => ({
   usePerms: () => ({ can: () => true, canCreateActivity: () => true, feature: () => true, readOnly: false }),
 }));
 
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 const item: Publication = {
-  id: 'p1', searchId: null, source: 'IMPORT', publishedAt: '2026-11-20T03:00:00.000Z', journal: 'DJE-SP',
-  content: 'Intimação: manifeste-se a parte autora no prazo de 15 dias.', cnjNumber: null, cnjFormatted: null, status: 'RECEIVED',
-  matterId: null, matter: null, matterSuggestion: null, treatedByName: null, treatedAt: null, activitiesCount: 0,
+  id: 'p1',
+  searchId: null,
+  source: 'IMPORT',
+  publishedAt: '2026-11-20T03:00:00.000Z',
+  journal: 'DJE-SP',
+  content: 'Intimação: manifeste-se a parte autora no prazo de 15 dias.',
+  cnjNumber: null,
+  cnjFormatted: null,
+  status: 'RECEIVED',
+  matterId: null,
+  matter: null,
+  matterSuggestion: null,
+  treatedByName: null,
+  treatedAt: null,
+  activitiesCount: 0,
 };
 
 function renderList(items: Publication[]) {
   vi.spyOn(api, 'get').mockImplementation((async (path: string) => {
-    if (path === '/publications/counts') return { RECEIVED: items.length, ASSIGNED: 0, REJECTED: 0, searches: 1 };
+    if (path === '/publications/counts')
+      return { RECEIVED: items.length, ASSIGNED: 0, REJECTED: 0, searches: 1 };
     if (path === '/publications') return { items, nextCursor: null, total: items.length };
     throw new Error(`GET inesperado: ${path}`);
   }) as typeof api.get);
@@ -35,7 +51,13 @@ function renderList(items: Publication[]) {
     ],
     { initialEntries: ['/app/publications?q=intima%C3%A7%C3%A3o'] },
   );
-  render(<QueryClientProvider client={client}><FeedbackProvider><RouterProvider router={router} /></FeedbackProvider></QueryClientProvider>);
+  render(
+    <QueryClientProvider client={client}>
+      <FeedbackProvider>
+        <RouterProvider router={router} />
+      </FeedbackProvider>
+    </QueryClientProvider>,
+  );
   return router;
 }
 const rowOf = async (text: string) => (await screen.findByText(text)).closest('li')!;
@@ -43,12 +65,16 @@ const rowOf = async (text: string) => (await screen.findByText(text)).closest('l
 it('clicar na publicação abre a página dela com a aba e a busca da lista; a seleção e o texto selecionado não abrem', async () => {
   const router = renderList([item]);
   const row = await rowOf(item.content);
-  expect(within(row).getByRole('link', { name: 'Abrir publicação' }).getAttribute('href')).toBe('/app/publications/p1?status=RECEIVED&q=intima%C3%A7%C3%A3o');
+  expect(within(row).getByRole('link', { name: 'Abrir publicação' }).getAttribute('href')).toBe(
+    '/app/publications/p1?status=RECEIVED&q=intima%C3%A7%C3%A3o',
+  );
 
   fireEvent.click(within(row).getByRole('checkbox', { name: /Selecionar publicação de 20\/11\/2026/ }));
   expect(await screen.findByText(/1 selecionad/)).toBeTruthy();
   // Quem só selecionou um trecho para copiar continua na lista.
-  const selection = vi.spyOn(window, 'getSelection').mockReturnValue({ toString: () => 'prazo de 15 dias' } as Selection);
+  const selection = vi
+    .spyOn(window, 'getSelection')
+    .mockReturnValue({ toString: () => 'prazo de 15 dias' } as Selection);
   fireEvent.click(screen.getByText(item.content));
   selection.mockRestore();
   expect(router.state.location.pathname).toBe('/app/publications');

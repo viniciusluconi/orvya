@@ -4,7 +4,12 @@ export interface FieldError {
   message: string;
 }
 export interface ApiErrorBody {
-  error: { code: string; message: string; details?: { fieldErrors?: FieldError[]; [k: string]: unknown }; requestId?: string };
+  error: {
+    code: string;
+    message: string;
+    details?: { fieldErrors?: FieldError[]; [k: string]: unknown };
+    requestId?: string;
+  };
 }
 export const VALIDATION_MESSAGE = 'Revise os campos indicados';
 export const GENERIC_ERROR_MESSAGE = 'Não foi possível concluir a operação. Tente novamente.';

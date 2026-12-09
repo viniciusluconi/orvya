@@ -6,14 +6,34 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
 import WorkflowsListPage from './WorkflowsListPage';
 
-const permissions = vi.hoisted(() => ({ readOnly: false, admin: false, feature: () => true, planFeature: () => true, can(action: string) { return action === 'admin.access' && this.admin; } }));
+const permissions = vi.hoisted(() => ({
+  readOnly: false,
+  admin: false,
+  feature: () => true,
+  planFeature: () => true,
+  can(action: string) {
+    return action === 'admin.access' && this.admin;
+  },
+}));
 vi.mock('@/lib/auth', () => ({ usePerms: () => permissions }));
-afterEach(() => { cleanup(); vi.restoreAllMocks(); permissions.admin = false; });
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  permissions.admin = false;
+});
 
 function setup(rows: object[]) {
   vi.spyOn(api, 'get').mockResolvedValue(rows as never);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><MemoryRouter><FeedbackProvider><WorkflowsListPage /></FeedbackProvider></MemoryRouter></QueryClientProvider>);
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <FeedbackProvider>
+          <WorkflowsListPage />
+        </FeedbackProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
 }
 
 const row = { id: 'w', title: 'Contestação', description: null, stepCount: 2 };
@@ -30,5 +50,6 @@ it('administrador cria, edita e exclui', async () => {
   permissions.admin = true;
   setup([row]);
   await screen.findByText('Contestação');
-  for (const name of ['Criar workflow', 'Editar', 'Excluir']) expect(screen.getByRole('button', { name })).toBeTruthy();
+  for (const name of ['Criar workflow', 'Editar', 'Excluir'])
+    expect(screen.getByRole('button', { name })).toBeTruthy();
 });

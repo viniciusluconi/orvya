@@ -155,7 +155,17 @@ export interface DemandRow {
   correctedAt: string | null;
   provisionValue: string;
   correctedProvisionValue: string;
-  calc?: { factor: number; indexMissing: boolean; months: number; corrected: number; interest: number; penalty: number; total: number; indexStartMonth: string | null; indexEndMonth: string | null };
+  calc?: {
+    factor: number;
+    indexMissing: boolean;
+    months: number;
+    corrected: number;
+    interest: number;
+    penalty: number;
+    total: number;
+    indexStartMonth: string | null;
+    indexEndMonth: string | null;
+  };
 }
 
 export interface DemandTotals {
@@ -169,7 +179,15 @@ export interface Overview {
   matter: MatterDetail;
   honoraryBanner: boolean;
   movements: { total: number; items: Movement[] };
-  instances: { root: { instance: Instance | null; status: MatterStatus; isMonitored: boolean; monitorStatus: string | null }; items: MatterInstanceRow[] };
+  instances: {
+    root: {
+      instance: Instance | null;
+      status: MatterStatus;
+      isMonitored: boolean;
+      monitorStatus: string | null;
+    };
+    items: MatterInstanceRow[];
+  };
   demands: { count: number; totals: DemandTotals; items: DemandRow[]; lastCorrectedAt: string | null };
   attachments: { parent: MatterDetail['parentMatter']; children: MatterDetail['attached'] };
   nextActivities: {
@@ -177,15 +195,49 @@ export interface Overview {
     done: number;
     overdue: number;
     canceled: number;
-    items: { id: string; type: 'TASK' | 'EVENT' | 'DEADLINE' | 'HEARING'; title: string; dueDate: string | null; startAt: string | null; allDay: boolean; priority?: number; responsibleName: string | null }[];
+    items: {
+      id: string;
+      type: 'TASK' | 'EVENT' | 'DEADLINE' | 'HEARING';
+      title: string;
+      dueDate: string | null;
+      startAt: string | null;
+      allDay: boolean;
+      priority?: number;
+      responsibleName: string | null;
+    }[];
   };
-  documents: { total: number; items: { id: string; kind: string; description: string; fileName: string | null; url: string | null; createdAt: string }[] };
-  consultations: { total: number; items: { id: string; subject: string; status: string; lastNoteAt: string | null }[] };
-  honoraries: { billed: string; toBill: string; total: string; count: number; items?: { id: string; description: string; value: string | null; status: string }[] } | null;
-  expenses: { reimbursed: string; toReimburse: string; total: string; count: number; items?: { id: string; description: string; value: string; date: string; status: string }[] } | null;
+  documents: {
+    total: number;
+    items: {
+      id: string;
+      kind: string;
+      description: string;
+      fileName: string | null;
+      url: string | null;
+      createdAt: string;
+    }[];
+  };
+  consultations: {
+    total: number;
+    items: { id: string; subject: string; status: string; lastNoteAt: string | null }[];
+  };
+  honoraries: {
+    billed: string;
+    toBill: string;
+    total: string;
+    count: number;
+    items?: { id: string; description: string; value: string | null; status: string }[];
+  } | null;
+  expenses: {
+    reimbursed: string;
+    toReimburse: string;
+    total: string;
+    count: number;
+    items?: { id: string; description: string; value: string; date: string; status: string }[];
+  } | null;
 }
 
-export const instanceLabel = (i?: string | null) => (i ? INSTANCE_LABEL[i as Instance] ?? i : '');
+export const instanceLabel = (i?: string | null) => (i ? (INSTANCE_LABEL[i as Instance] ?? i) : '');
 
 /** Contagem das listas das abas do processo, no singular ou no plural ("1 andamento", "32 andamentos"). */
 export { plural } from '@/lib/format';

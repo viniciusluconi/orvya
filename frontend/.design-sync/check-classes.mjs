@@ -7,7 +7,8 @@ const esc = (c) => c.replace(/[^a-zA-Z0-9_-]/g, (m) => '\\' + m);
 const classes = new Set();
 for (const f of readdirSync(dir).filter((f) => f.endsWith('.tsx'))) {
   const s = readFileSync(`${dir}/${f}`, 'utf8');
-  for (const m of s.matchAll(/(?:className=|const (?:th|td|tr) = )["'`]([^"'`]+)["'`]/g)) for (const c of m[1].split(/\s+/)) if (c && !c.includes('${')) classes.add(c);
+  for (const m of s.matchAll(/(?:className=|const (?:th|td|tr) = )["'`]([^"'`]+)["'`]/g))
+    for (const c of m[1].split(/\s+/)) if (c && !c.includes('${')) classes.add(c);
 }
 const missing = [...classes].filter((c) => !css.includes('.' + esc(c)));
 console.log(missing.join('\n') || 'all present');

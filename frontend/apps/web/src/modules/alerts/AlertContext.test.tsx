@@ -8,32 +8,60 @@ import { alertContextTarget, loadAlertContext } from './alertContextLoader';
 import type { AlertRow } from './types';
 
 const session = vi.hoisted(() => ({ tenantId: 'tenant', userId: 'user', financial: true }));
-vi.mock('@/lib/auth', () => ({ useMe: () => ({ tenant: { id: session.tenantId }, user: { id: session.userId }, membership: { canAccessFinancial: session.financial } }) }));
+vi.mock('@/lib/auth', () => ({
+  useMe: () => ({
+    tenant: { id: session.tenantId },
+    user: { id: session.userId },
+    membership: { canAccessFinancial: session.financial },
+  }),
+}));
 const matter = { id: 'matter', title: 'Ana Silva x Banco Exemplo', cnjNumber: '00012345620258260001' };
 const label = '0001234-56.2025.8.26.0001 · Ana Silva x Banco Exemplo';
 const clients: QueryClient[] = [];
 const alert = (overrides: Partial<AlertRow> = {}): AlertRow => ({
-  id: 'notice', category: 'LAWSUIT', title: 'Novo aviso', body: null, link: '/app/matters/matter',
-  important: false, readAt: null, createdAt: '2026-11-05T12:00:00Z', ...overrides,
+  id: 'notice',
+  category: 'LAWSUIT',
+  title: 'Novo aviso',
+  body: null,
+  link: '/app/matters/matter',
+  important: false,
+  readAt: null,
+  createdAt: '2026-11-05T12:00:00Z',
+  ...overrides,
 });
 function view(value: AlertRow) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
-  const wrap = (item: AlertRow) => <QueryClientProvider client={client}><AlertContext alert={item} /></QueryClientProvider>;
+  const wrap = (item: AlertRow) => (
+    <QueryClientProvider client={client}>
+      <AlertContext alert={item} />
+    </QueryClientProvider>
+  );
   return { ...render(wrap(value)), wrap, client };
 }
 beforeEach(() => {
-  session.tenantId = 'tenant'; session.userId = 'user'; session.financial = true;
+  session.tenantId = 'tenant';
+  session.userId = 'user';
+  session.financial = true;
   vi.spyOn(api, 'get').mockResolvedValue({ matter });
 });
-afterEach(() => { cleanup(); clients.splice(0).forEach((client) => client.clear()); vi.restoreAllMocks(); });
+afterEach(() => {
+  cleanup();
+  clients.splice(0).forEach((client) => client.clear());
+  vi.restoreAllMocks();
+});
 
 describe('vínculo completo das notificações', () => {
-  it.each(ALERT_CATEGORIES)('exibe CNJ pontuado e partes na categoria %s, mesmo com a API anterior', async (category) => {
-    view(alert({ category }));
-    expect(await screen.findByText(label)).toBeTruthy();
-    expect(api.get).toHaveBeenCalledWith('/matters/matter/overview', undefined, { signal: expect.any(AbortSignal) });
-  });
+  it.each(ALERT_CATEGORIES)(
+    'exibe CNJ pontuado e partes na categoria %s, mesmo com a API anterior',
+    async (category) => {
+      view(alert({ category }));
+      expect(await screen.findByText(label)).toBeTruthy();
+      expect(api.get).toHaveBeenCalledWith('/matters/matter/overview', undefined, {
+        signal: expect.any(AbortSignal),
+      });
+    },
+  );
 
   it('reutiliza o contexto entregue pela API sem consultas adicionais', () => {
     view(alert({ matter, contextLabel: 'Audiência de conciliação' }));
@@ -49,7 +77,12 @@ describe('vínculo completo das notificações', () => {
   });
 
   it('mostra as partes encontradas pela busca mesmo antes de importar o resultado', async () => {
-    vi.mocked(api.get).mockResolvedValue({ cnjNumber: matter.cnjNumber, matterId: null, matterTitle: null, result: [{ cnjNumber: matter.cnjNumber, title: matter.title }] });
+    vi.mocked(api.get).mockResolvedValue({
+      cnjNumber: matter.cnjNumber,
+      matterId: null,
+      matterTitle: null,
+      result: [{ cnjNumber: matter.cnjNumber, title: matter.title }],
+    });
     view(alert({ link: '/app/lawsuit-search/results?tab=individual&search=search' }));
     expect(await screen.findByText(label)).toBeTruthy();
   });
@@ -57,14 +90,29 @@ describe('vínculo completo das notificações', () => {
   it('deduplica consultas de vários avisos sobre a mesma atividade', async () => {
     vi.mocked(api.get).mockResolvedValue({ title: 'Recurso', matter });
     const { client } = view(alert({ id: 'one', link: '/app/workspace?activity=task' }));
-    render(<QueryClientProvider client={client}><AlertContext alert={alert({ id: 'two', link: '/app/workspace?activity=task' })} /></QueryClientProvider>);
+    render(
+      <QueryClientProvider client={client}>
+        <AlertContext alert={alert({ id: 'two', link: '/app/workspace?activity=task' })} />
+      </QueryClientProvider>,
+    );
     await waitFor(() => expect(screen.getAllByText(`Recurso · ${label}`)).toHaveLength(2));
     expect(api.get).toHaveBeenCalledOnce();
   });
 
   it('completa as partes da busca mesmo quando a API só informa o número', async () => {
-    vi.mocked(api.get).mockResolvedValue({ cnjNumber: matter.cnjNumber, matterId: null, matterTitle: null, result: [{ cnjNumber: matter.cnjNumber, title: matter.title }] });
-    view(alert({ link: '/app/lawsuit-search/results?search=search', contextLabel: '0001234-56.2025.8.26.0001', matter: null }));
+    vi.mocked(api.get).mockResolvedValue({
+      cnjNumber: matter.cnjNumber,
+      matterId: null,
+      matterTitle: null,
+      result: [{ cnjNumber: matter.cnjNumber, title: matter.title }],
+    });
+    view(
+      alert({
+        link: '/app/lawsuit-search/results?search=search',
+        contextLabel: '0001234-56.2025.8.26.0001',
+        matter: null,
+      }),
+    );
     expect(await screen.findByText(label)).toBeTruthy();
   });
 
@@ -102,12 +150,21 @@ describe('vínculo completo das notificações', () => {
   });
 
   it('inclui cliente e todos os processos distintos de uma fatura', async () => {
-    vi.mocked(api.get).mockResolvedValue({ number: 12, client: { name: 'Ana Silva' }, honoraries: [{ matter }], expenses: [{ matter }] });
-    expect(await loadAlertContext({ kind: 'bill', id: 'bill' }, new AbortController().signal)).toBe(`Fatura nº 12 · Ana Silva · ${label}`);
+    vi.mocked(api.get).mockResolvedValue({
+      number: 12,
+      client: { name: 'Ana Silva' },
+      honoraries: [{ matter }],
+      expenses: [{ matter }],
+    });
+    expect(await loadAlertContext({ kind: 'bill', id: 'bill' }, new AbortController().signal)).toBe(
+      `Fatura nº 12 · Ana Silva · ${label}`,
+    );
   });
 
   it('inclui o nome do contato do portal', async () => {
     vi.mocked(api.get).mockResolvedValueOnce({ name: 'Ana Silva' });
-    expect(await loadAlertContext({ kind: 'contact', id: 'contact' }, new AbortController().signal)).toBe('Ana Silva');
+    expect(await loadAlertContext({ kind: 'contact', id: 'contact' }, new AbortController().signal)).toBe(
+      'Ana Silva',
+    );
   });
 });

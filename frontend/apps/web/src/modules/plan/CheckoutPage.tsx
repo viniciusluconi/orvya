@@ -42,7 +42,14 @@ import { date, money } from '@/lib/format';
 import { applyApiErrors } from '@/lib/forms';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
-import { discountView, IncludedFunctions, planSummaryLines, priceView, type Cycle, type PlanCardData } from './PlanCards';
+import {
+  discountView,
+  IncludedFunctions,
+  planSummaryLines,
+  priceView,
+  type Cycle,
+  type PlanCardData,
+} from './PlanCards';
 import { usePlans, useSubscription, type PlanInvoice, type SubscriptionView } from './shared';
 import { usePlanPriceVersion } from './usePlanPriceVersion';
 import { AbandonCheckoutModal } from './components/AbandonCheckout';
@@ -67,10 +74,19 @@ interface CheckoutResult {
   simulated: boolean;
 }
 
-const ADDRESS_KEYS = ['postalCode', 'address', 'addressNumber', 'complement', 'province', 'city', 'state'] as const;
+const ADDRESS_KEYS = [
+  'postalCode',
+  'address',
+  'addressNumber',
+  'complement',
+  'province',
+  'city',
+  'state',
+] as const;
 
 /** Mensagem da recusa do cupom; outras falhas seguem o tratamento geral da contratação. */
-const couponFailure = (error: unknown) => (error instanceof ApiError ? error.fieldErrors.couponCode ?? null : null);
+const couponFailure = (error: unknown) =>
+  error instanceof ApiError ? (error.fieldErrors.couponCode ?? null) : null;
 
 /** Forma já gravada (contratação retomada) ou, sem ela, o cartão quando a API o aceita aqui; senão PIX. */
 const defaultMethod = (saved: string | null | undefined, cardInApp: boolean): BillingType =>
@@ -98,7 +114,9 @@ const fromCheckout = (invoice: NonNullable<CheckoutResult['invoice']>): PlanInvo
 
 /** A volta aos planos é o `BackLink` acima do título, como nas demais páginas que saem de uma listagem ou área. */
 function CheckoutHeader({ cycle }: { cycle: Cycle }) {
-  return <PageHeader title="Contratar plano" back={<BackLink to={`/app/plan?cycle=${cycle}`} label="Planos" />} />;
+  return (
+    <PageHeader title="Contratar plano" back={<BackLink to={`/app/plan?cycle=${cycle}`} label="Planos" />} />
+  );
 }
 
 export default function CheckoutPage() {
@@ -117,7 +135,8 @@ export default function CheckoutPage() {
   const plan = plans.data?.find((p) => p.code === code);
   const unavailable = !plan || (!priceView(plan, requested).available && !priceView(plan, other).available);
   let body: ReactNode;
-  if (!canManage) body = <Banner tone="gray">Somente administradores podem contratar um plano para o escritório.</Banner>;
+  if (!canManage)
+    body = <Banner tone="gray">Somente administradores podem contratar um plano para o escritório.</Banner>;
   else if (sub.isError || plans.isError)
     body = (
       <ErrorCard
@@ -157,7 +176,9 @@ export default function CheckoutPage() {
           plan={plan}
           planCode={code}
           planName={plan?.name ?? pendingSub?.plan.name ?? code}
-          initialCycle={pendingSub?.cycle ?? (plan && !priceView(plan, requested).available ? other : requested)}
+          initialCycle={
+            pendingSub?.cycle ?? (plan && !priceView(plan, requested).available ? other : requested)
+          }
           view={sub.data}
         />
       </div>
@@ -211,7 +232,9 @@ function Checkout({
     ['ACTIVE', 'PAST_DUE', 'SUSPENDED'].includes(subscription.status) &&
     (subscription.isComplimentary || !!subscription.asaasSubscriptionId);
   const [cycle, setCycle] = useState<Cycle>(registeredSub?.cycle ?? initialCycle);
-  const [method, setMethod] = useState<BillingType>(() => defaultMethod(subscription?.billingType, cardInApp));
+  const [method, setMethod] = useState<BillingType>(() =>
+    defaultMethod(subscription?.billingType, cardInApp),
+  );
   const [shown, setShown] = useState<BillingType | null>(null);
   const [paid, setPaid] = useState<'CARD' | 'FREE' | 'OTHER' | null>(null);
   const [analysis, setAnalysis] = useState(false);
@@ -220,7 +243,9 @@ function Checkout({
   const [stepError, setStepError] = useState<string | null>(null);
   const [abandon, setAbandon] = useState<'abandon' | 'switch' | null>(null);
   const [priceChanged, setPriceChanged] = useState(false);
-  const [coupon, setCoupon] = useState<string | null>(() => couponCode.safeParse(params.get('cupom')).data ?? null);
+  const [coupon, setCoupon] = useState<string | null>(
+    () => couponCode.safeParse(params.get('cupom')).data ?? null,
+  );
   const [couponError, setCouponError] = useState<string | null>(null);
   const [couponOpen, setCouponOpen] = useState(() => !!params.get('cupom'));
   // Último cupom pedido pelo usuário: recusado em um ciclo, volta a ser cotado ao trocar de ciclo.
@@ -228,7 +253,8 @@ function Checkout({
   // Sem cupom no link: o do cadastro (`cupom` no link de chegada) ou o do convênio pelo qual o escritório chegou.
   const suggested = useQuery({
     queryKey: ['subscription', 'suggested-coupon'],
-    queryFn: ({ signal }) => api.get<{ couponCode: string | null }>('/subscription/suggested-coupon', undefined, { signal }),
+    queryFn: ({ signal }) =>
+      api.get<{ couponCode: string | null }>('/subscription/suggested-coupon', undefined, { signal }),
     enabled: !params.get('cupom') && !registered,
     staleTime: Infinity,
     retry: false,
@@ -296,7 +322,9 @@ function Checkout({
     },
   });
   // Dados completos aparecem resumidos, com "Alterar"; faltando algum, o formulário já vem aberto.
-  const [editingBilling, setEditingBilling] = useState(() => !checkoutSchema.safeParse(billing.getValues()).success);
+  const [editingBilling, setEditingBilling] = useState(
+    () => !checkoutSchema.safeParse(billing.getValues()).success,
+  );
   const customer = billing.watch('customer');
 
   const card = useCardForm({
@@ -314,7 +342,8 @@ function Checkout({
       ['postalCode', 'postalCode'],
       ['addressNumber', 'addressNumber'],
     ] as const;
-    for (const [from, to] of pairs) if (!card.getFieldState(to).isDirty) card.setValue(to, customer?.[from] ?? '');
+    for (const [from, to] of pairs)
+      if (!card.getFieldState(to).isDirty) card.setValue(to, customer?.[from] ?? '');
   }, [customer?.cpfCnpj, customer?.phone, customer?.postalCode, customer?.addressNumber, card]);
 
   const invoices = useQuery({
@@ -324,9 +353,13 @@ function Checkout({
     refetchInterval: registered && !paid && (shown !== null || analysis) ? 10_000 : false,
   });
   const openInvoice = useMemo<PlanInvoice | null>(() => {
-    if (created?.invoice) return invoices.data?.find((i) => i.id === created.invoice!.id) ?? fromCheckout(created.invoice);
-    const isOpen = (i: PlanInvoice) => i.kind === 'SUBSCRIPTION' && (INVOICE_OPEN as readonly string[]).includes(i.status);
-    return invoices.data?.find(isOpen) ?? (view.openInvoice && isOpen(view.openInvoice) ? view.openInvoice : null);
+    if (created?.invoice)
+      return invoices.data?.find((i) => i.id === created.invoice!.id) ?? fromCheckout(created.invoice);
+    const isOpen = (i: PlanInvoice) =>
+      i.kind === 'SUBSCRIPTION' && (INVOICE_OPEN as readonly string[]).includes(i.status);
+    return (
+      invoices.data?.find(isOpen) ?? (view.openInvoice && isOpen(view.openInvoice) ? view.openInvoice : null)
+    );
   }, [created, invoices.data, view.openInvoice]);
 
   // Pagamento confirmado com a página aberta (PIX, boleto ou cartão em análise): o polling da assinatura avisa.
@@ -335,13 +368,24 @@ function Checkout({
   }, [subscription?.status, paid]);
   const inAnalysis = !paid && (analysis || openInvoice?.status === 'AWAITING_RISK_ANALYSIS');
   const stuck =
-    registered && !created && !openInvoice && !registeredSub?.asaasSubscriptionId && !invoices.isLoading && !invoices.isError;
+    registered &&
+    !created &&
+    !openInvoice &&
+    !registeredSub?.asaasSubscriptionId &&
+    !invoices.isLoading &&
+    !invoices.isError;
 
   const free = !registered && quote.data?.value === '0.00';
   const payByCard = method === 'CREDIT_CARD' && cardInApp && !free;
-  const total = registered ? (openInvoice?.value ?? registeredSub?.value ?? null) : (quote.data?.value ?? null);
+  const total = registered
+    ? (openInvoice?.value ?? registeredSub?.value ?? null)
+    : (quote.data?.value ?? null);
   const quoteReady = !!quote.data && !quote.isFetching && !quote.isError && quote.data.cycle === cycle;
-  const editor = useEditorGuard({ customer, card: card.formState.isDirty }, busy || paying, !paid && !existing && !inAnalysis);
+  const editor = useEditorGuard(
+    { customer, card: card.formState.isDirty },
+    busy || paying,
+    !paid && !existing && !inAnalysis,
+  );
 
   const changeCycle = (next: Cycle) => {
     if (next === cycle || registered) return;
@@ -374,7 +418,10 @@ function Checkout({
     try {
       // Origem do link que trouxe ao checkout (e-mail, WhatsApp, anúncio): atribui a compra à campanha.
       const origin = currentOrigin();
-      const result = await api.post<CheckoutResult>('/subscription/checkout', { ...parsed.data, ...(hasOrigin(origin) ? { origin } : {}) });
+      const result = await api.post<CheckoutResult>('/subscription/checkout', {
+        ...parsed.data,
+        ...(hasOrigin(origin) ? { origin } : {}),
+      });
       setCreated(result);
       void qc.invalidateQueries({ queryKey: ['subscription'], exact: true });
       void qc.invalidateQueries({ queryKey: ['subscription', 'invoices'] });
@@ -435,7 +482,9 @@ function Checkout({
           void qc.invalidateQueries({ queryKey: ['subscription'], exact: true });
         }
         if (!invoice) {
-          setStepError('A primeira fatura ainda está sendo preparada. Aguarde alguns segundos e tente novamente.');
+          setStepError(
+            'A primeira fatura ainda está sendo preparada. Aguarde alguns segundos e tente novamente.',
+          );
           void qc.invalidateQueries({ queryKey: ['subscription', 'invoices'] });
           return;
         }
@@ -501,69 +550,87 @@ function Checkout({
   const unit = cycle === 'YEARLY' ? 'ano' : 'mês';
   const totalNumber = total !== null ? Number(total) : null;
   const vsMonthly =
-    cycle === 'YEARLY' && monthly?.available && totalNumber !== null ? Math.round((monthly.total * 12 - totalNumber) * 100) / 100 : 0;
+    cycle === 'YEARLY' && monthly?.available && totalNumber !== null
+      ? Math.round((monthly.total * 12 - totalNumber) * 100) / 100
+      : 0;
   const dueDate = registered ? (openInvoice?.dueDate ?? null) : (quote.data?.dueDate ?? null);
   const renewalAt = dueDate ? addCycleIso(dueDate, cycle) : null;
-  const planDiscount = Math.max(0, Number(quote.data?.discount ?? 0) - Number(quote.data?.coupon?.discount ?? 0));
+  const planDiscount = Math.max(
+    0,
+    Number(quote.data?.discount ?? 0) - Number(quote.data?.coupon?.discount ?? 0),
+  );
   const mode = quote.data?.mode ?? view.mode;
   const lines: [string, string, 'success'?][] = [];
   if (registered || quote.data) {
-    lines.push([`Plano ${planName} ${cycle === 'YEARLY' ? 'anual' : 'mensal'}`, money(registered ? total : quote.data!.subtotal)]);
-    if (!registered && planDiscount > 0) lines.push(['Desconto promocional', `− ${money(planDiscount.toFixed(2))}`]);
-    if (!registered && quote.data?.coupon) lines.push([`Cupom ${quote.data.coupon.code}`, `− ${money(quote.data.coupon.discount)}`]);
+    lines.push([
+      `Plano ${planName} ${cycle === 'YEARLY' ? 'anual' : 'mensal'}`,
+      money(registered ? total : quote.data!.subtotal),
+    ]);
+    if (!registered && planDiscount > 0)
+      lines.push(['Desconto promocional', `− ${money(planDiscount.toFixed(2))}`]);
+    if (!registered && quote.data?.coupon)
+      lines.push([`Cupom ${quote.data.coupon.code}`, `− ${money(quote.data.coupon.discount)}`]);
     if (cycle === 'YEARLY' && totalNumber) lines.push(['Equivale a', `${formatBRL(totalNumber / 12)}/mês`]);
     if (vsMonthly > 0) lines.push(['Economia em relação ao mensal', `− ${formatBRL(vsMonthly)}`, 'success']);
   }
   const featureLines = plan ? planSummaryLines(plan) : [];
   // Depois do pagamento o resumo vira comprovante: fica com os valores da contratação, sem nova cotação.
-  const quoted = registered || (!!quote.data && quote.data.cycle === cycle && !quote.isError && !refusedCoupon);
+  const quoted =
+    registered || (!!quote.data && quote.data.cycle === cycle && !quote.isError && !refusedCoupon);
   if (quoted && !paid) snapshot.current = { lines, total };
   const receipt = paid ? snapshot.current : null;
-  const summaryBody =
-    receipt ? (
-      <>
-        <dl className="m-0 space-y-2.5 text-sm">
-          {receipt.lines.map(([label, value, tone]) => (
-            <div key={label} className="flex items-baseline justify-between gap-3">
-              <dt className={cn('min-w-0', tone ? 'text-success' : 'text-muted-foreground')}>{label}</dt>
-              <dd className={cn('m-0 shrink-0 tabular-nums', tone ? 'text-success' : 'text-foreground')}>{value}</dd>
-            </div>
-          ))}
-        </dl>
-        <div className="mt-4 flex items-baseline justify-between gap-3 border-t pt-4">
-          <span className="text-base font-semibold">Total pago</span>
-          <strong className="shrink-0 text-2xl font-semibold whitespace-nowrap tabular-nums">{money(receipt.total)}</strong>
-        </div>
-      </>
-    ) : paid ? null : !registered && refusedCoupon ? (
-      <Skeleton count={4} />
-    ) : !registered && quote.isError ? (
-      <ErrorCard error={quote.error} onRetry={quote.refetch} title="Não foi possível confirmar os valores." />
-    ) : !registered && (!quote.data || quote.data.cycle !== cycle) ? (
-      <Skeleton count={4} />
-    ) : (
-      <>
-        <dl className="m-0 space-y-2.5 text-sm">
-          {lines.map(([label, value, tone]) => (
-            <div key={label} className="flex items-baseline justify-between gap-3">
-              <dt className={cn('min-w-0', tone ? 'text-success' : 'text-muted-foreground')}>{label}</dt>
-              <dd className={cn('m-0 shrink-0 tabular-nums', tone ? 'text-success' : 'text-foreground')}>{value}</dd>
-            </div>
-          ))}
-        </dl>
-        <div className="mt-4 flex items-baseline justify-between gap-3 border-t pt-4">
-          <span className="text-base font-semibold">Total hoje</span>
-          <strong className="shrink-0 text-2xl font-semibold whitespace-nowrap tabular-nums">{money(total)}</strong>
-        </div>
-        <p className="m-0 mt-2 text-xs leading-5 text-muted-foreground">
-          {free
-            ? 'O plano é ativado na hora, sem cobrança.'
-            : renewalAt
-              ? `Depois, ${money(total)} por ${unit} a partir de ${date(renewalAt)}. A fatura da renovação fica disponível aqui no Orvya para pagamento. Cancele quando quiser.`
-              : `Renovação a cada ${unit}. Cancele quando quiser.`}
-        </p>
-      </>
-    );
+  const summaryBody = receipt ? (
+    <>
+      <dl className="m-0 space-y-2.5 text-sm">
+        {receipt.lines.map(([label, value, tone]) => (
+          <div key={label} className="flex items-baseline justify-between gap-3">
+            <dt className={cn('min-w-0', tone ? 'text-success' : 'text-muted-foreground')}>{label}</dt>
+            <dd className={cn('m-0 shrink-0 tabular-nums', tone ? 'text-success' : 'text-foreground')}>
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mt-4 flex items-baseline justify-between gap-3 border-t pt-4">
+        <span className="text-base font-semibold">Total pago</span>
+        <strong className="shrink-0 text-2xl font-semibold whitespace-nowrap tabular-nums">
+          {money(receipt.total)}
+        </strong>
+      </div>
+    </>
+  ) : paid ? null : !registered && refusedCoupon ? (
+    <Skeleton count={4} />
+  ) : !registered && quote.isError ? (
+    <ErrorCard error={quote.error} onRetry={quote.refetch} title="Não foi possível confirmar os valores." />
+  ) : !registered && (!quote.data || quote.data.cycle !== cycle) ? (
+    <Skeleton count={4} />
+  ) : (
+    <>
+      <dl className="m-0 space-y-2.5 text-sm">
+        {lines.map(([label, value, tone]) => (
+          <div key={label} className="flex items-baseline justify-between gap-3">
+            <dt className={cn('min-w-0', tone ? 'text-success' : 'text-muted-foreground')}>{label}</dt>
+            <dd className={cn('m-0 shrink-0 tabular-nums', tone ? 'text-success' : 'text-foreground')}>
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mt-4 flex items-baseline justify-between gap-3 border-t pt-4">
+        <span className="text-base font-semibold">Total hoje</span>
+        <strong className="shrink-0 text-2xl font-semibold whitespace-nowrap tabular-nums">
+          {money(total)}
+        </strong>
+      </div>
+      <p className="m-0 mt-2 text-xs leading-5 text-muted-foreground">
+        {free
+          ? 'O plano é ativado na hora, sem cobrança.'
+          : renewalAt
+            ? `Depois, ${money(total)} por ${unit} a partir de ${date(renewalAt)}. A fatura da renovação fica disponível aqui no Orvya para pagamento. Cancele quando quiser.`
+            : `Renovação a cada ${unit}. Cancele quando quiser.`}
+      </p>
+    </>
+  );
   const summary = (
     <aside
       aria-label="Resumo do pedido"
@@ -576,7 +643,9 @@ function Checkout({
             <div className="mt-3 flex items-start justify-between gap-3">
               <h2 className="m-0 text-lg leading-6">Plano {planName}</h2>
             </div>
-            {plan?.audience && <p className="m-0 mt-1 text-sm leading-5 text-muted-foreground">{plan.audience}</p>}
+            {plan?.audience && (
+              <p className="m-0 mt-1 text-sm leading-5 text-muted-foreground">{plan.audience}</p>
+            )}
           </div>
           {bothCycles && !registered && !paid && (
             <Segmented<Cycle>
@@ -584,13 +653,24 @@ function Checkout({
               value={cycle}
               onChange={changeCycle}
               options={[
-                { value: 'YEARLY', label: yearlyPercent > 0 ? `Anual −${yearlyPercent}%` : 'Anual', disabled: busy },
-                { value: 'MONTHLY', label: monthlyPercent > 0 ? `Mensal −${monthlyPercent}%` : 'Mensal', disabled: busy },
+                {
+                  value: 'YEARLY',
+                  label: yearlyPercent > 0 ? `Anual −${yearlyPercent}%` : 'Anual',
+                  disabled: busy,
+                },
+                {
+                  value: 'MONTHLY',
+                  label: monthlyPercent > 0 ? `Mensal −${monthlyPercent}%` : 'Mensal',
+                  disabled: busy,
+                },
               ]}
             />
           )}
           {mode !== 'PRODUCTION' && !paid && (
-            <Banner tone="info" title={mode === 'SIMULATED' ? 'Ambiente de demonstração' : 'Ambiente sandbox'}>
+            <Banner
+              tone="info"
+              title={mode === 'SIMULATED' ? 'Ambiente de demonstração' : 'Ambiente sandbox'}
+            >
               Esta contratação não realiza cobranças reais.
             </Banner>
           )}
@@ -660,14 +740,14 @@ function Checkout({
   );
   const waiting = (
     <Banner tone="progress" title="Aguardando o pagamento">
-      O plano é ativado automaticamente assim que o Asaas confirmar. Você pode sair desta página: o status também aparece
-      em Plano.
+      O plano é ativado automaticamente assim que o Asaas confirmar. Você pode sair desta página: o status
+      também aparece em Plano.
     </Banner>
   );
   const paymentBody = inAnalysis ? (
     <Banner tone="info" title="Pagamento em análise">
-      O Asaas está analisando o pagamento. Assim que for aprovado, o plano é ativado automaticamente; você pode sair desta
-      página.
+      O Asaas está analisando o pagamento. Assim que for aprovado, o plano é ativado automaticamente; você
+      pode sair desta página.
     </Banner>
   ) : method === 'CREDIT_CARD' ? (
     cardInApp ? (
@@ -697,8 +777,8 @@ function Checkout({
     methodInfo(
       <BoletoGlyph className="size-6" />,
       <>
-        {dueDate ? <>O boleto vence em {date(dueDate)}. </> : null}A linha digitável e o PDF aparecem aqui mesmo. Depois do
-        pagamento, a compensação leva até 3 dias úteis e o plano é ativado em seguida.
+        {dueDate ? <>O boleto vence em {date(dueDate)}. </> : null}A linha digitável e o PDF aparecem aqui
+        mesmo. Depois do pagamento, a compensação leva até 3 dias úteis e o plano é ativado em seguida.
       </>,
     )
   );
@@ -719,8 +799,13 @@ function Checkout({
     : payByCard
       ? `Ao continuar, você contrata o plano ${planName} com renovação ${cycle === 'YEARLY' ? 'anual' : 'mensal'} e autoriza a cobrança${amount ? ` de${amount}` : ''} no cartão agora. O plano é ativado assim que o pagamento for aprovado.`
       : 'O plano é ativado assim que o pagamento for confirmado. Você pode trocar a forma de pagamento antes de pagar.';
-  const leavingActivePlan = !registered && subscription?.status === 'ACTIVE' && view.tenant.status === 'ACTIVE' && !free;
-  const showCta = !paid && !inAnalysis && !(shown && shown === method && openInvoice) && !(method === 'CREDIT_CARD' && !cardInApp && shown === 'CREDIT_CARD');
+  const leavingActivePlan =
+    !registered && subscription?.status === 'ACTIVE' && view.tenant.status === 'ACTIVE' && !free;
+  const showCta =
+    !paid &&
+    !inAnalysis &&
+    !(shown && shown === method && openInvoice) &&
+    !(method === 'CREDIT_CARD' && !cardInApp && shown === 'CREDIT_CARD');
 
   return (
     <>
@@ -744,8 +829,9 @@ function Checkout({
             <FormErrorSummary errors={{ ...billing.formState.errors, ...card.formState.errors }} />
             {leavingActivePlan && (
               <Banner tone="warning" title="Ativação após a confirmação do pagamento">
-                Até o pagamento ser confirmado, o escritório fica em modo somente leitura. Com cartão ou Pix a confirmação
-                costuma levar poucos segundos. Se desistir, você volta ao plano atual sem perder dados.
+                Até o pagamento ser confirmado, o escritório fica em modo somente leitura. Com cartão ou Pix a
+                confirmação costuma levar poucos segundos. Se desistir, você volta ao plano atual sem perder
+                dados.
               </Banner>
             )}
             {stuck && (
@@ -753,12 +839,18 @@ function Checkout({
                 tone="warning"
                 title="Fatura não gerada"
                 action={
-                  <Button size="sm" icon={<Icon name="sync-alt" />} loading={retrying} onClick={() => void retry()}>
+                  <Button
+                    size="sm"
+                    icon={<Icon name="sync-alt" />}
+                    loading={retrying}
+                    onClick={() => void retry()}
+                  >
                     Gerar fatura novamente
                   </Button>
                 }
               >
-                Não foi possível gerar a primeira fatura desta contratação. Gere novamente para concluir o pagamento.
+                Não foi possível gerar a primeira fatura desta contratação. Gere novamente para concluir o
+                pagamento.
               </Banner>
             )}
             <BillingDetails
@@ -865,7 +957,8 @@ function BillingDetails({
       }
       setCepState('Endereço preenchido. Confira os dados e informe o número.');
     } catch {
-      if (!controller.signal.aborted) setCepState('Não foi possível consultar o CEP. Preencha o endereço manualmente.');
+      if (!controller.signal.aborted)
+        setCepState('Não foi possível consultar o CEP. Preencha o endereço manualmente.');
     }
   };
   if (!editing)
@@ -901,7 +994,13 @@ function BillingDetails({
       <fieldset disabled={locked} className="m-0 min-w-0 space-y-4 border-0 p-0">
         <legend className="sr-only">Dados de cobrança</legend>
         <Field label="Nome ou razão social" required htmlFor="co-name" error={errs?.name?.message}>
-          <TextInput id="co-name" autoComplete="organization" maxLength={120} {...register('customer.name')} invalid={!!errs?.name} />
+          <TextInput
+            id="co-name"
+            autoComplete="organization"
+            maxLength={120}
+            {...register('customer.name')}
+            invalid={!!errs?.name}
+          />
         </Field>
         <FormRow>
           <Field label="CPF ou CNPJ" required htmlFor="co-doc" error={errs?.cpfCnpj?.message}>
@@ -941,13 +1040,31 @@ function BillingDetails({
           </Field>
         </FormRow>
         <Field label="E-mail para as faturas" required htmlFor="co-email" error={errs?.email?.message}>
-          <TextInput id="co-email" type="email" autoComplete="email" {...register('customer.email')} invalid={!!errs?.email} />
+          <TextInput
+            id="co-email"
+            type="email"
+            autoComplete="email"
+            {...register('customer.email')}
+            invalid={!!errs?.email}
+          />
         </Field>
         {/* Seção opcional dos formulários longos: o accordion do design system, recolhido até haver erro no endereço. */}
-        <FormSection collapsible keepMounted open={addressOpen} onOpenChange={setAddressOpen} title="Endereço de cobrança (opcional)" className="pt-2">
+        <FormSection
+          collapsible
+          keepMounted
+          open={addressOpen}
+          onOpenChange={setAddressOpen}
+          title="Endereço de cobrança (opcional)"
+          className="pt-2"
+        >
           <div className="space-y-4">
             <FormRow>
-              <Field label="CEP" htmlFor="co-cep" hint={cepState || 'Preencha para buscar o endereço.'} error={errs?.postalCode?.message}>
+              <Field
+                label="CEP"
+                htmlFor="co-cep"
+                hint={cepState || 'Preencha para buscar o endereço.'}
+                error={errs?.postalCode?.message}
+              >
                 <Controller
                   control={control}
                   name="customer.postalCode"
@@ -969,23 +1086,51 @@ function BillingDetails({
                 />
               </Field>
               <Field label="Número" htmlFor="co-num" error={errs?.addressNumber?.message}>
-                <TextInput id="co-num" maxLength={20} {...register('customer.addressNumber')} invalid={!!errs?.addressNumber} />
+                <TextInput
+                  id="co-num"
+                  maxLength={20}
+                  {...register('customer.addressNumber')}
+                  invalid={!!errs?.addressNumber}
+                />
               </Field>
             </FormRow>
             <Field label="Endereço" htmlFor="co-addr" error={errs?.address?.message}>
-              <TextInput id="co-addr" autoComplete="address-line1" maxLength={200} {...register('customer.address')} invalid={!!errs?.address} />
+              <TextInput
+                id="co-addr"
+                autoComplete="address-line1"
+                maxLength={200}
+                {...register('customer.address')}
+                invalid={!!errs?.address}
+              />
             </Field>
             <FormRow>
               <Field label="Bairro" htmlFor="co-prov" error={errs?.province?.message}>
-                <TextInput id="co-prov" maxLength={100} {...register('customer.province')} invalid={!!errs?.province} />
+                <TextInput
+                  id="co-prov"
+                  maxLength={100}
+                  {...register('customer.province')}
+                  invalid={!!errs?.province}
+                />
               </Field>
               <Field label="Complemento" htmlFor="co-comp" error={errs?.complement?.message}>
-                <TextInput id="co-comp" autoComplete="address-line2" maxLength={100} {...register('customer.complement')} invalid={!!errs?.complement} />
+                <TextInput
+                  id="co-comp"
+                  autoComplete="address-line2"
+                  maxLength={100}
+                  {...register('customer.complement')}
+                  invalid={!!errs?.complement}
+                />
               </Field>
             </FormRow>
             <FormRow>
               <Field label="Cidade" htmlFor="co-city" error={errs?.city?.message}>
-                <TextInput id="co-city" autoComplete="address-level2" maxLength={100} {...register('customer.city')} invalid={!!errs?.city} />
+                <TextInput
+                  id="co-city"
+                  autoComplete="address-level2"
+                  maxLength={100}
+                  {...register('customer.city')}
+                  invalid={!!errs?.city}
+                />
               </Field>
               <Field label="UF" htmlFor="co-state" error={errs?.state?.message}>
                 <TextInput
@@ -1012,7 +1157,11 @@ function PaymentSuccess({ planName, kind }: { planName: string; kind: 'CARD' | '
           <Icon name="check-circle" size="xl" />
         </span>
         <h2 className="m-0 font-heading text-2xl">
-          {kind === 'FREE' ? 'Plano ativado' : kind === 'CARD' ? 'Pagamento aprovado' : 'Pagamento confirmado'}
+          {kind === 'FREE'
+            ? 'Plano ativado'
+            : kind === 'CARD'
+              ? 'Pagamento aprovado'
+              : 'Pagamento confirmado'}
         </h2>
         <p className="m-0 max-w-md text-sm leading-6 text-muted-foreground">
           {kind === 'FREE'

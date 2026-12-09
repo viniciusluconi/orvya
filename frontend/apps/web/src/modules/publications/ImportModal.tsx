@@ -20,10 +20,15 @@ export function importLineErrors(error: ApiError): LineError[] | null {
     const line = Number(match[1]) + 1;
     byLine.set(line, [...(byLine.get(line) ?? []), `${match[2] ?? 'linha'}: ${message}`]);
   }
-  return byLine.size ? [...byLine].sort(([a], [b]) => a - b).map(([line, messages]) => ({ line, message: messages.join('; ') })) : null;
+  return byLine.size
+    ? [...byLine]
+        .sort(([a], [b]) => a - b)
+        .map(([line, messages]) => ({ line, message: messages.join('; ') }))
+    : null;
 }
 
-const EXAMPLE = 'data;diario;conteudo;cnj\n20/10/2026;DJE-SP;"Intimação: manifeste-se a parte no prazo de 15 dias.";1000123-45.2026.8.26.0100';
+const EXAMPLE =
+  'data;diario;conteudo;cnj\n20/10/2026;DJE-SP;"Intimação: manifeste-se a parte no prazo de 15 dias.";1000123-45.2026.8.26.0100';
 
 /** Importação manual de publicações (CSV ou JSON) — provedor "manual" do MVP. */
 export function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
@@ -51,25 +56,55 @@ export function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: 
         } catch {
           throw new Error('JSON inválido');
         }
-        const items = Array.isArray(parsed) ? parsed : (parsed as { items?: unknown[] }).items ?? [];
-        return api.post<{ imported: number; rejected: number; errors: { line: number; message: string }[]; rejectedItems: unknown[] }>('/publications/import', { items });
+        const items = Array.isArray(parsed) ? parsed : ((parsed as { items?: unknown[] }).items ?? []);
+        return api.post<{
+          imported: number;
+          rejected: number;
+          errors: { line: number; message: string }[];
+          rejectedItems: unknown[];
+        }>('/publications/import', { items });
       }
-      return api.post<{ imported: number; rejected: number; errors: { line: number; message: string }[]; rejectedItems: unknown[] }>('/publications/import', { csv: trimmed });
+      return api.post<{
+        imported: number;
+        rejected: number;
+        errors: { line: number; message: string }[];
+        rejectedItems: unknown[];
+      }>('/publications/import', { csv: trimmed });
     },
     onMutate: () => toast.loading('Importando publicações…'),
     onSuccess: (r, _v, id) => {
       if (!r.rejected) toast.success(`${r.imported} publicação(ões) importada(s).`, { id });
-      else if (r.imported) toast.warning(`${r.imported} publicação(ões) importada(s); ${r.rejected} linha(s) ignorada(s).`, { id, description: 'Corrija as linhas rejeitadas e reimporte.' });
-      else toast.error(`Nenhuma publicação foi importada; ${r.rejected} linha(s) ignorada(s).`, { id, description: 'Corrija as linhas rejeitadas e reimporte.' });
-      if (r.rejected) { setErrors(r.errors); setSaved(true); setMode('PASTE'); setFiles([]); setText(JSON.stringify(r.rejectedItems, null, 2)); }
-      else { editor.commit(); onDone(); }
+      else if (r.imported)
+        toast.warning(`${r.imported} publicação(ões) importada(s); ${r.rejected} linha(s) ignorada(s).`, {
+          id,
+          description: 'Corrija as linhas rejeitadas e reimporte.',
+        });
+      else
+        toast.error(`Nenhuma publicação foi importada; ${r.rejected} linha(s) ignorada(s).`, {
+          id,
+          description: 'Corrija as linhas rejeitadas e reimporte.',
+        });
+      if (r.rejected) {
+        setErrors(r.errors);
+        setSaved(true);
+        setMode('PASTE');
+        setFiles([]);
+        setText(JSON.stringify(r.rejectedItems, null, 2));
+      } else {
+        editor.commit();
+        onDone();
+      }
     },
     onError: (e, _v, id) => {
       const lines = e instanceof ApiError ? importLineErrors(e) : null;
       // Nada foi importado: a lista mostra as linhas desta tentativa, não as de uma anterior.
       if (lines) setErrors(lines);
       toast.error(
-        lines ? `Nenhuma publicação foi importada; ${lines.length} linha(s) com erro.` : e instanceof ApiError ? errorMessage(e) : (e as Error).message,
+        lines
+          ? `Nenhuma publicação foi importada; ${lines.length} linha(s) com erro.`
+          : e instanceof ApiError
+            ? errorMessage(e)
+            : (e as Error).message,
         { id, ...(lines ? { description: 'Corrija as linhas indicadas e importe de novo.' } : {}) },
       );
     },
@@ -95,26 +130,54 @@ export function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: 
     >
       <div className="stack-sm">
         <p className="muted" style={{ margin: 0 }}>
-          CSV com as colunas <strong>data; diário; conteúdo; número CNJ</strong> ou JSON com a lista de publicações.
+          CSV com as colunas <strong>data; diário; conteúdo; número CNJ</strong> ou JSON com a lista de
+          publicações.
         </p>
-        <Segmented value={mode} onChange={setMode} ariaLabel="Forma de importação" options={[{ value: 'FILE', label: 'Arquivo' }, { value: 'PASTE', label: 'Colar conteúdo' }]} />
+        <Segmented
+          value={mode}
+          onChange={setMode}
+          ariaLabel="Forma de importação"
+          options={[
+            { value: 'FILE', label: 'Arquivo' },
+            { value: 'PASTE', label: 'Colar conteúdo' },
+          ]}
+        />
         {mode === 'FILE' ? (
-          <FileDrop files={files} onChange={setFiles} multiple={false} accept=".csv,.json,text/csv,application/json" buttonLabel="Enviar arquivo" label="Arraste o arquivo .csv ou .json aqui ou clique para carregar" />
+          <FileDrop
+            files={files}
+            onChange={setFiles}
+            multiple={false}
+            accept=".csv,.json,text/csv,application/json"
+            buttonLabel="Enviar arquivo"
+            label="Arraste o arquivo .csv ou .json aqui ou clique para carregar"
+          />
         ) : (
           <Field label="Conteúdo (CSV ou JSON)" htmlFor="imp-text">
-            <Textarea id="imp-text" rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder={EXAMPLE} />
+            <Textarea
+              id="imp-text"
+              rows={8}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder={EXAMPLE}
+            />
           </Field>
         )}
         <Disclosure title="Ver exemplo de CSV">
-          <CodeBlock wrap label="Exemplo de CSV" className="max-h-45">{EXAMPLE}</CodeBlock>
+          <CodeBlock wrap label="Exemplo de CSV" className="max-h-45">
+            {EXAMPLE}
+          </CodeBlock>
         </Disclosure>
         {errors.length > 0 && (
           <div>
             <strong>Linhas não importadas</strong>
-            <p>{saved ? 'As demais já foram salvas. Corrija o conteúdo acima e reimporte.' : 'Nenhuma publicação foi importada. Corrija as linhas indicadas e importe de novo.'}</p>
+            <p>
+              {saved
+                ? 'As demais já foram salvas. Corrija o conteúdo acima e reimporte.'
+                : 'Nenhuma publicação foi importada. Corrija as linhas indicadas e importe de novo.'}
+            </p>
             <ul className="list-disc pl-5">
               {errors.map((er) => (
-                <li key={er.line} >
+                <li key={er.line}>
                   Linha {er.line}: {er.message}
                 </li>
               ))}

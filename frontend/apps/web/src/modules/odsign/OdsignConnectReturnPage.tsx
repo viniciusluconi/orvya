@@ -36,8 +36,14 @@ export default function OdsignConnectReturnPage() {
       const channel = new BroadcastChannel(CONNECT_CHANNEL);
       channel.postMessage(message);
       channel.close();
-    } catch { /* navegador sem BroadcastChannel: a tela consulta a tentativa */ }
-    try { window.opener?.postMessage(message, window.location.origin); } catch { /* vínculo cortado por COOP */ }
+    } catch {
+      /* navegador sem BroadcastChannel: a tela consulta a tentativa */
+    }
+    try {
+      window.opener?.postMessage(message, window.location.origin);
+    } catch {
+      /* vínculo cortado por COOP */
+    }
     window.close();
     const t = window.setTimeout(() => setStayed(true), 600);
     return () => window.clearTimeout(t);
@@ -47,15 +53,19 @@ export default function OdsignConnectReturnPage() {
   return (
     <AccessPage brand="static">
       <AccessCard>
-      {stayed ? (
-        <div className="flex flex-col items-center gap-4 text-center">
-          <PageTitle>{result === 'conectado' ? 'ODSign conectado' : 'Conexão com o ODSign'}</PageTitle>
-          <p className="m-0 text-sm text-muted-foreground" role="status">{MESSAGES[result] ?? MESSAGES.falhou}</p>
-          <Button onClick={() => navigate(settings, { replace: true })}>Ir para as configurações do ODSign</Button>
-        </div>
-      ) : (
-        <Spinner label="Voltando ao Orvya…" />
-      )}
+        {stayed ? (
+          <div className="flex flex-col items-center gap-4 text-center">
+            <PageTitle>{result === 'conectado' ? 'ODSign conectado' : 'Conexão com o ODSign'}</PageTitle>
+            <p className="m-0 text-sm text-muted-foreground" role="status">
+              {MESSAGES[result] ?? MESSAGES.falhou}
+            </p>
+            <Button onClick={() => navigate(settings, { replace: true })}>
+              Ir para as configurações do ODSign
+            </Button>
+          </div>
+        ) : (
+          <Spinner label="Voltando ao Orvya…" />
+        )}
       </AccessCard>
     </AccessPage>
   );

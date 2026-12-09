@@ -4,47 +4,23 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
-    "lib": [
-      "ES2022",
-      "DOM",
-      "DOM.Iterable"
-    ],
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "noEmit": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "types": [],
     "baseUrl": ".",
     "paths": {
-      "@orvya/ui/shadcn/*": [
-        "src/shadcn/*"
-      ],
-      "@orvya/ui/lib/*": [
-        "src/lib/*"
-      ],
-      "@orvya/ui/hooks/*": [
-        "src/hooks/*"
-      ],
-      "@orvya/ui/components": [
-        "src/components"
-      ],
-      "@orvya/ui/components/*": [
-        "src/components/*"
-      ],
-      "@orvya/ui/shadcn": [
-        "src/shadcn"
-      ],
-      "@orvya/ui/lib": [
-        "src/lib"
-      ],
-      "@orvya/ui/hooks": [
-        "src/hooks"
-      ],
-      "@orvya/ui/icons": [
-        "src/icons.tsx"
-      ]
+      "@orvya/ui/shadcn/*": ["src/shadcn/*"],
+      "@orvya/ui/lib/*": ["src/lib/*"],
+      "@orvya/ui/hooks/*": ["src/hooks/*"],
+      "@orvya/ui/components": ["src/components"],
+      "@orvya/ui/components/*": ["src/components/*"],
+      "@orvya/ui/shadcn": ["src/shadcn"],
+      "@orvya/ui/lib": ["src/lib"],
+      "@orvya/ui/hooks": ["src/hooks"],
+      "@orvya/ui/icons": ["src/icons.tsx"]
     }
   },
-  "include": [
-    "src"
-  ]
+  "include": ["src"]
 }

@@ -62,7 +62,13 @@ export function PlanChangeSummary({ quote }: { quote: PlanChangePreview }) {
               <li key={item.key}>
                 {item.label}: usa {item.used.toLocaleString('pt-BR')}; permite{' '}
                 {item.max.toLocaleString('pt-BR')}.
-                {item.key === 'monitoredLawsuits' && <> {item.used - item.max} monitoramentos ficarão suspensos. Os mais antigos permanecem ativos; os mais recentes excedentes serão suspensos.</>}
+                {item.key === 'monitoredLawsuits' && (
+                  <>
+                    {' '}
+                    {item.used - item.max} monitoramentos ficarão suspensos. Os mais antigos permanecem
+                    ativos; os mais recentes excedentes serão suspensos.
+                  </>
+                )}
               </li>
             ))}
           </ul>

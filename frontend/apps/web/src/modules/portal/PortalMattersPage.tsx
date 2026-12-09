@@ -22,7 +22,12 @@ interface PortalMatter {
   sharedMovements: number;
 }
 
-interface PortalDocument { id: string; kind: string; description: string; createdAt: string }
+interface PortalDocument {
+  id: string;
+  kind: string;
+  description: string;
+  createdAt: string;
+}
 
 /**
  * Documentos compartilhados fora de um processo (ligados só ao cadastro do cliente ou a um atendimento). Os dos processos
@@ -30,15 +35,33 @@ interface PortalDocument { id: string; kind: string; description: string; create
  */
 function OtherDocuments() {
   const available = useBackendSince('1.1.4');
-  const q = useQuery({ queryKey: ['portal', 'documents'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<PortalDocument[]>('/portal/documents', undefined, { signal }), enabled: available, retry: false });
+  const q = useQuery({
+    queryKey: ['portal', 'documents'],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<PortalDocument[]>('/portal/documents', undefined, { signal }),
+    enabled: available,
+    retry: false,
+  });
   if (!q.data?.length) return null;
   return (
     <Card title="Outros documentos" meta="Sem ligação com um processo." wrapperClassName="mt-6">
       <ul className="m-0 flex list-none flex-col gap-4 p-0">
         {q.data.map((doc) => (
-          <li key={doc.id} className="min-w-0 border-l-3 border-border dark:border-accent pl-3 [overflow-wrap:anywhere]">
-            <a href={`/api/v1/portal/documents/${doc.id}/download`} target="_blank" rel="noopener noreferrer" className="row">
-              {doc.kind === 'LINK' ? <Icon name="external-link" size="xs" aria-hidden /> : <Icon name="download" size="xs" aria-hidden />}
+          <li
+            key={doc.id}
+            className="min-w-0 border-l-3 border-border dark:border-accent pl-3 [overflow-wrap:anywhere]"
+          >
+            <a
+              href={`/api/v1/portal/documents/${doc.id}/download`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="row"
+            >
+              {doc.kind === 'LINK' ? (
+                <Icon name="external-link" size="xs" aria-hidden />
+              ) : (
+                <Icon name="download" size="xs" aria-hidden />
+              )}
               {doc.description}
             </a>
             <div className="text-sm text-muted-foreground">{date(doc.createdAt)}</div>
@@ -51,34 +74,58 @@ function OtherDocuments() {
 
 /** Portal: Meus processos, com os documentos compartilhados fora dos processos. */
 export default function PortalMattersPage() {
-  const q = useQuery({ queryKey: ['portal', 'matters'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<PortalMatter[]>('/portal/matters', undefined, { signal }) });
+  const q = useQuery({
+    queryKey: ['portal', 'matters'],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<PortalMatter[]>('/portal/matters', undefined, { signal }),
+  });
   return (
     <>
       <PageHeader title="Meus processos" />
       {q.isLoading ? (
         <Skeleton count={3} height={72} />
       ) : q.isError ? (
-        <ErrorCard title="Não foi possível carregar seus processos." error={q.error} onRetry={() => q.refetch()} />
+        <ErrorCard
+          title="Não foi possível carregar seus processos."
+          error={q.error}
+          onRetry={() => q.refetch()}
+        />
       ) : !q.data?.length ? (
-        <EmptyState illustration="matters" title="Nenhum processo disponível" description="Aparecem aqui quando o escritório vinculá-los ao seu cadastro." />
+        <EmptyState
+          illustration="matters"
+          title="Nenhum processo disponível"
+          description="Aparecem aqui quando o escritório vinculá-los ao seu cadastro."
+        />
       ) : (
         <div className="flex flex-col gap-3">
           {q.data.map((m) => (
             <Card key={m.id} compact>
-              <Link to={`/portal/matters/${m.id}`} data-slot="link" className="flex flex-wrap items-center justify-between gap-3">
+              <Link
+                to={`/portal/matters/${m.id}`}
+                data-slot="link"
+                className="flex flex-wrap items-center justify-between gap-3"
+              >
                 <div className="min-w-0 [overflow-wrap:anywhere]">
                   <div className="text-sm font-medium text-primary-text">{m.title}</div>
                   <div className="text-sm text-muted-foreground">
-                    Ficha {m.recordNumber} ·{' '}
-                    {MATTER_TYPE_LABEL[m.type]}
+                    Ficha {m.recordNumber} · {MATTER_TYPE_LABEL[m.type]}
                     {m.cnjFormatted ? ` · ${m.cnjFormatted}` : ''}
                     {m.actionType ? ` · ${m.actionType}` : ''}
                     {formatMatterCourt(m) ? ` · ${formatMatterCourt(m)}` : ''}
                   </div>
-                  <div className="text-sm text-muted-foreground">{m.lastMovementAt ? `Último andamento em ${date(m.lastMovementAt)}` : 'Sem movimentações registradas'}{m.sharedMovements ? ` · ${plural(m.sharedMovements, 'andamento compartilhado', 'andamentos compartilhados')}` : ''}</div>
+                  <div className="text-sm text-muted-foreground">
+                    {m.lastMovementAt
+                      ? `Último andamento em ${date(m.lastMovementAt)}`
+                      : 'Sem movimentações registradas'}
+                    {m.sharedMovements
+                      ? ` · ${plural(m.sharedMovements, 'andamento compartilhado', 'andamentos compartilhados')}`
+                      : ''}
+                  </div>
                 </div>
                 <div className="row">
-                  <Badge tone={m.status === 'ACTIVE' ? 'success' : 'neutral'}>{MATTER_STATUS_LABEL[m.status]}</Badge>
+                  <Badge tone={m.status === 'ACTIVE' ? 'success' : 'neutral'}>
+                    {MATTER_STATUS_LABEL[m.status]}
+                  </Badge>
                   <Icon name="angle-right" size="sm" className="text-muted-foreground" aria-hidden />
                 </div>
               </Link>

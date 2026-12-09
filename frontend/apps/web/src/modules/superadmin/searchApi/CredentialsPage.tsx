@@ -31,7 +31,8 @@ export default function CredentialsPage() {
     },
     {
       key: 'status',
-      header: 'Situação', width: COLUMN_WIDTH.status,
+      header: 'Situação',
+      width: COLUMN_WIDTH.status,
       render: (r) => (
         <span className="block">
           <Status value={r.status} />
@@ -47,7 +48,12 @@ export default function CredentialsPage() {
           <span className="block">{r.identity ?? '—'}</span>
           {(r.secondFactor !== null || r.expiresAt) && (
             <span className="block text-xs text-muted-foreground">
-              {[r.secondFactor === null ? null : r.secondFactor ? 'Com TOTP' : 'Sem TOTP', r.expiresAt ? `Válida até ${r.expiresAt}` : null].filter(Boolean).join(' · ')}
+              {[
+                r.secondFactor === null ? null : r.secondFactor ? 'Com TOTP' : 'Sem TOTP',
+                r.expiresAt ? `Válida até ${r.expiresAt}` : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </span>
           )}
         </span>
@@ -56,19 +62,36 @@ export default function CredentialsPage() {
     { key: 'used', header: 'Usada por', hideBelow: 'lg', render: (r) => r.usedBy.join(', ') },
     {
       key: 'test',
-      header: 'Último teste', width: 180,
+      header: 'Último teste',
+      width: 180,
       render: (r) =>
         r.lastTest ? (
           <span className="block" title={r.lastTest.message}>
-            <span className={r.lastTest.ok ? 'block' : 'block text-destructive'}>{r.lastTest.ok ? 'Funcionou' : 'Falhou'}</span>
-            <span className="block whitespace-nowrap text-xs text-muted-foreground">{when(r.lastTest.at)}</span>
+            <span className={r.lastTest.ok ? 'block' : 'block text-destructive'}>
+              {r.lastTest.ok ? 'Funcionou' : 'Falhou'}
+            </span>
+            <span className="block whitespace-nowrap text-xs text-muted-foreground">
+              {when(r.lastTest.at)}
+            </span>
           </span>
         ) : (
           <span className="text-muted-foreground">Nunca testada</span>
         ),
     },
-    { key: 'last', header: 'Último uso', width: COLUMN_WIDTH.dateTime, hideBelow: 'xl', render: (r) => <span className="whitespace-nowrap">{when(r.lastUsedAt)}</span> },
-    { key: 'changed', header: 'Trocada em', width: COLUMN_WIDTH.dateTime, hideBelow: 'xl', render: (r) => <span className="whitespace-nowrap">{when(r.changedAt)}</span> },
+    {
+      key: 'last',
+      header: 'Último uso',
+      width: COLUMN_WIDTH.dateTime,
+      hideBelow: 'xl',
+      render: (r) => <span className="whitespace-nowrap">{when(r.lastUsedAt)}</span>,
+    },
+    {
+      key: 'changed',
+      header: 'Trocada em',
+      width: COLUMN_WIDTH.dateTime,
+      hideBelow: 'xl',
+      render: (r) => <span className="whitespace-nowrap">{when(r.changedAt)}</span>,
+    },
   ];
   return (
     <Card title="Credenciais da plataforma" flush>
@@ -79,7 +102,13 @@ export default function CredentialsPage() {
           rows={q.data?.items ?? []}
           rowKey={(r) => r.key}
           actionsVisibility="always"
-          actions={(r) => <Button variant="outline" size="sm" asChild><Link to={r.editHref} className="no-underline">Configurar</Link></Button>}
+          actions={(r) => (
+            <Button variant="outline" size="sm" asChild>
+              <Link to={r.editHref} className="no-underline">
+                Configurar
+              </Link>
+            </Button>
+          )}
           empty={<EmptyState compact illustration="integrations" title="Nenhuma credencial cadastrada" />}
         />
       </QueryState>

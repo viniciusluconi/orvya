@@ -23,7 +23,10 @@ const stage = join(root, 'packages/ui/.ds-dist/css-src');
 mkdirSync(stage, { recursive: true });
 const entry = join(stage, 'ds.css');
 // Same order as apps/web/src/main.tsx.
-writeFileSync(entry, `@import "${join(web, 'src/styles/shadcn.css')}";\n@import "${join(web, 'src/styles/global.css')}";\n`);
+writeFileSync(
+  entry,
+  `@import "${join(web, 'src/styles/shadcn.css')}";\n@import "${join(web, 'src/styles/global.css')}";\n`,
+);
 
 const r = (p) => join(root, p);
 await build({

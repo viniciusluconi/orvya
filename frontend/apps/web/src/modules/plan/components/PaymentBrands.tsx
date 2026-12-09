@@ -33,7 +33,9 @@ type GlyphProps = Omit<SVGProps<SVGSVGElement>, 'children'>;
 function PaymentGlyph({ className, children, ...props }: SVGProps<SVGSVGElement>) {
   return (
     <span className={cn('app-icon size-5', className)}>
-      <svg viewBox="0 0 24 24" aria-hidden focusable="false" {...props}>{children}</svg>
+      <svg viewBox="0 0 24 24" aria-hidden focusable="false" {...props}>
+        {children}
+      </svg>
     </span>
   );
 }
@@ -52,7 +54,16 @@ export function PixLogo({ className, ...rest }: GlyphProps) {
 
 /** Código de barras do boleto, na cor do texto ao lado. */
 export function BoletoGlyph({ className, ...rest }: GlyphProps) {
-  const bars: [number, number][] = [[2, 2], [5, 1], [7, 2.5], [10.5, 1], [12.5, 1.5], [15, 1], [17, 2.5], [20.5, 1.5]];
+  const bars: [number, number][] = [
+    [2, 2],
+    [5, 1],
+    [7, 2.5],
+    [10.5, 1],
+    [12.5, 1.5],
+    [15, 1],
+    [17, 2.5],
+    [20.5, 1.5],
+  ];
   return (
     <PaymentGlyph className={className} {...rest}>
       {bars.map(([x, width]) => (
@@ -67,7 +78,17 @@ const brandText = { fontFamily: 'var(--font-sans)', fontWeight: 500 } as const;
 /** Bandeiras em 40×26, sobre fundo branco (como no plástico), legíveis nos dois temas. */
 const BRAND_ART: Record<CardBrand, ReactNode> = {
   VISA: (
-    <text x="20" y="17.4" textAnchor="middle" fontSize="11.5" fontStyle="italic" fill={BRAND_COLOR.visa} textLength="27" lengthAdjust="spacingAndGlyphs" style={brandText}>
+    <text
+      x="20"
+      y="17.4"
+      textAnchor="middle"
+      fontSize="11.5"
+      fontStyle="italic"
+      fill={BRAND_COLOR.visa}
+      textLength="27"
+      lengthAdjust="spacingAndGlyphs"
+      style={brandText}
+    >
       VISA
     </text>
   ),
@@ -80,9 +101,24 @@ const BRAND_ART: Record<CardBrand, ReactNode> = {
   ),
   ELO: (
     <>
-      <path d="M7.23 10.36A4.6 4.6 0 0 1 14.77 10.36" fill="none" stroke={BRAND_COLOR.eloYellow} strokeWidth="2.4" />
-      <path d="M14.77 15.64A4.6 4.6 0 0 1 7.23 15.64" fill="none" stroke={BRAND_COLOR.eloRed} strokeWidth="2.4" />
-      <path d="M6.56 14.19A4.6 4.6 0 0 1 6.56 11.81" fill="none" stroke={BRAND_COLOR.eloBlue} strokeWidth="2.4" />
+      <path
+        d="M7.23 10.36A4.6 4.6 0 0 1 14.77 10.36"
+        fill="none"
+        stroke={BRAND_COLOR.eloYellow}
+        strokeWidth="2.4"
+      />
+      <path
+        d="M14.77 15.64A4.6 4.6 0 0 1 7.23 15.64"
+        fill="none"
+        stroke={BRAND_COLOR.eloRed}
+        strokeWidth="2.4"
+      />
+      <path
+        d="M6.56 14.19A4.6 4.6 0 0 1 6.56 11.81"
+        fill="none"
+        stroke={BRAND_COLOR.eloBlue}
+        strokeWidth="2.4"
+      />
       <text x="26" y="17" textAnchor="middle" fontSize="11" fill={BRAND_COLOR.eloText} style={brandText}>
         elo
       </text>
@@ -91,7 +127,16 @@ const BRAND_ART: Record<CardBrand, ReactNode> = {
   AMEX: (
     <>
       <rect x="7" y="4" width="26" height="18" rx="2" fill={BRAND_COLOR.amex} />
-      <text x="20" y="15.6" textAnchor="middle" fontSize="7.4" fill={BRAND_COLOR.inverse} textLength="20" lengthAdjust="spacingAndGlyphs" style={brandText}>
+      <text
+        x="20"
+        y="15.6"
+        textAnchor="middle"
+        fontSize="7.4"
+        fill={BRAND_COLOR.inverse}
+        textLength="20"
+        lengthAdjust="spacingAndGlyphs"
+        style={brandText}
+      >
         AMEX
       </text>
     </>
@@ -99,7 +144,17 @@ const BRAND_ART: Record<CardBrand, ReactNode> = {
   HIPERCARD: (
     <>
       <rect x="3" y="5" width="34" height="16" rx="2" fill={BRAND_COLOR.hipercard} />
-      <text x="20" y="15.4" textAnchor="middle" fontSize="6.6" fontStyle="italic" fill={BRAND_COLOR.inverse} textLength="27" lengthAdjust="spacingAndGlyphs" style={brandText}>
+      <text
+        x="20"
+        y="15.4"
+        textAnchor="middle"
+        fontSize="6.6"
+        fontStyle="italic"
+        fill={BRAND_COLOR.inverse}
+        textLength="27"
+        lengthAdjust="spacingAndGlyphs"
+        style={brandText}
+      >
         Hipercard
       </text>
     </>
@@ -115,7 +170,12 @@ const BRAND_ART: Record<CardBrand, ReactNode> = {
 
 export function CardBrandLogo({ brand, className }: { brand: CardBrand; className?: string }) {
   return (
-    <svg viewBox="0 0 40 26" aria-hidden focusable="false" className={cn('h-[26px] w-10 shrink-0', className)}>
+    <svg
+      viewBox="0 0 40 26"
+      aria-hidden
+      focusable="false"
+      className={cn('h-[26px] w-10 shrink-0', className)}
+    >
       {BRAND_ART[brand]}
     </svg>
   );

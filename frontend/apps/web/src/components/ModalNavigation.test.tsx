@@ -2,7 +2,12 @@ import { StrictMode, useState } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Modal } from '@orvya/ui';
-import { AlertDialog, AlertDialogContent, AlertDialogTitle, AlertDialogCancel } from '@orvya/ui/shadcn/alert-dialog';
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogTitle,
+  AlertDialogCancel,
+} from '@orvya/ui/shadcn/alert-dialog';
 import { Dialog, DialogTrigger, DialogContent, DialogTitle, DialogClose } from '@orvya/ui/shadcn/dialog';
 
 afterEach(cleanup);
@@ -11,20 +16,22 @@ function Flow() {
   const [parent, setParent] = useState(true);
   const [child, setChild] = useState(false);
   const [confirm, setConfirm] = useState(false);
-  return <Modal open={parent} onClose={() => setParent(false)} title="Primeiro">
-    <input aria-label="Rascunho" defaultValue="" />
-    <button onClick={() => setChild(true)}>Próximo</button>
-    <Modal open={child} onClose={() => setChild(false)} title="Segundo" placement="drawer">
-      <button onClick={() => setConfirm(true)}>Confirmar</button>
-      <button onClick={() => setChild(false)}>Voltar</button>
-      <AlertDialog open={confirm} onOpenChange={setConfirm}>
-        <AlertDialogContent aria-describedby={undefined}>
-          <AlertDialogTitle>Confirmação</AlertDialogTitle>
-          <AlertDialogCancel>Cancelar</AlertDialogCancel>
-        </AlertDialogContent>
-      </AlertDialog>
+  return (
+    <Modal open={parent} onClose={() => setParent(false)} title="Primeiro">
+      <input aria-label="Rascunho" defaultValue="" />
+      <button onClick={() => setChild(true)}>Próximo</button>
+      <Modal open={child} onClose={() => setChild(false)} title="Segundo" placement="drawer">
+        <button onClick={() => setConfirm(true)}>Confirmar</button>
+        <button onClick={() => setChild(false)}>Voltar</button>
+        <AlertDialog open={confirm} onOpenChange={setConfirm}>
+          <AlertDialogContent aria-describedby={undefined}>
+            <AlertDialogTitle>Confirmação</AlertDialogTitle>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+          </AlertDialogContent>
+        </AlertDialog>
+      </Modal>
     </Modal>
-  </Modal>;
+  );
 }
 
 function expectOnly(name: string, role = 'dialog') {
@@ -39,7 +46,11 @@ function expectOnly(name: string, role = 'dialog') {
 
 describe('navegação entre modais', () => {
   it('mostra uma camada por vez e restaura rascunho e foco ao voltar por três níveis', async () => {
-    render(<StrictMode><Flow /></StrictMode>);
+    render(
+      <StrictMode>
+        <Flow />
+      </StrictMode>,
+    );
     expectOnly('Primeiro');
     fireEvent.change(screen.getByLabelText('Rascunho'), { target: { value: 'Não perder' } });
     screen.getByText('Próximo').focus();
@@ -68,7 +79,22 @@ describe('navegação entre modais', () => {
   });
 
   it('suporta diálogos não controlados e limpa a pilha ao desmontar', () => {
-    const view = render(<><Dialog defaultOpen><DialogContent aria-describedby={undefined}><DialogTitle>Base</DialogTitle></DialogContent></Dialog><Dialog><DialogTrigger>Abrir outro</DialogTrigger><DialogContent aria-describedby={undefined}><DialogTitle>Outro</DialogTitle><DialogClose>Retornar</DialogClose></DialogContent></Dialog></>);
+    const view = render(
+      <>
+        <Dialog defaultOpen>
+          <DialogContent aria-describedby={undefined}>
+            <DialogTitle>Base</DialogTitle>
+          </DialogContent>
+        </Dialog>
+        <Dialog>
+          <DialogTrigger>Abrir outro</DialogTrigger>
+          <DialogContent aria-describedby={undefined}>
+            <DialogTitle>Outro</DialogTitle>
+            <DialogClose>Retornar</DialogClose>
+          </DialogContent>
+        </Dialog>
+      </>,
+    );
     fireEvent.click(screen.getByText('Abrir outro'));
     expectOnly('Outro');
     fireEvent.click(screen.getByText('Retornar'));
@@ -84,19 +110,39 @@ it('a confirmação global permite continuar editando ou descartar sem reabrir u
     const [open, setOpen] = useState(true);
     const [confirmation, setConfirmation] = useState(false);
     const [resolve, setResolve] = useState<((value: 'allow' | 'keep-editing') => void) | null>(null);
-    const answer = (value: 'allow' | 'keep-editing') => { setConfirmation(false); resolve?.(value); };
-    return <>
-      <Modal open={open} title="Edição" onClose={() => setOpen(false)} requestClose={() => new Promise(resolve => { setResolve(() => resolve); setConfirmation(true); })}>
-        <input aria-label="Descrição" defaultValue="Rascunho" />
-      </Modal>
-      <AlertDialog open={confirmation} onOpenChange={next => { if (!next) answer('keep-editing'); }}>
-        <AlertDialogContent aria-describedby={undefined}>
-          <AlertDialogTitle>Descartar alterações?</AlertDialogTitle>
-          <button onClick={() => answer('keep-editing')}>Continuar editando</button>
-          <button onClick={() => answer('allow')}>Descartar</button>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>;
+    const answer = (value: 'allow' | 'keep-editing') => {
+      setConfirmation(false);
+      resolve?.(value);
+    };
+    return (
+      <>
+        <Modal
+          open={open}
+          title="Edição"
+          onClose={() => setOpen(false)}
+          requestClose={() =>
+            new Promise((resolve) => {
+              setResolve(() => resolve);
+              setConfirmation(true);
+            })
+          }
+        >
+          <input aria-label="Descrição" defaultValue="Rascunho" />
+        </Modal>
+        <AlertDialog
+          open={confirmation}
+          onOpenChange={(next) => {
+            if (!next) answer('keep-editing');
+          }}
+        >
+          <AlertDialogContent aria-describedby={undefined}>
+            <AlertDialogTitle>Descartar alterações?</AlertDialogTitle>
+            <button onClick={() => answer('keep-editing')}>Continuar editando</button>
+            <button onClick={() => answer('allow')}>Descartar</button>
+          </AlertDialogContent>
+        </AlertDialog>
+      </>
+    );
   }
   render(<Guarded />);
   fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));

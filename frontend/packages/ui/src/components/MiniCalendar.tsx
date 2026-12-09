@@ -29,14 +29,19 @@ const LG_CLASS_NAMES = {
 };
 
 /** Tamanho e contagens chegam por contexto: os componentes do DayPicker precisam manter a identidade entre renders. */
-const CalendarLook = createContext<{ large: boolean; counts?: Record<string, number>; total: number; showMonthCount: boolean }>({ large: false, total: 0, showMonthCount: true });
+const CalendarLook = createContext<{
+  large: boolean;
+  counts?: Record<string, number>;
+  total: number;
+  showMonthCount: boolean;
+}>({ large: false, total: 0, showMonthCount: true });
 
 /** Dia com os mesmos atributos do legado: `data-date` (ISO), `aria-pressed` e `aria-current`. */
 function DayButton({ children, className, ...props }: ComponentProps<typeof CalendarDayButton>) {
   const { day, modifiers } = props;
   const { large, counts } = useContext(CalendarLook);
   const iso = isoOf(day.date);
-  const count = modifiers.outside ? 0 : counts?.[iso] ?? 0;
+  const count = modifiers.outside ? 0 : (counts?.[iso] ?? 0);
   return (
     <CalendarDayButton
       {...props}
@@ -50,8 +55,14 @@ function DayButton({ children, className, ...props }: ComponentProps<typeof Cale
       aria-pressed={!!modifiers.selected}
     >
       {children}
-      {/* Contador do canto do dia, em azul claro: a quantidade informa, sem o alarme do vermelho em todo o mês. */}
-      {count > 0 && <Counter value={count} tone="info" solid className={cn('pointer-events-none absolute -top-1.5 -right-1.5 z-10 bg-blue-100 text-blue-700', CORNER_COUNTER)} />}
+      {/* Contador do canto do dia, no neutro do Counter: a quantidade informa, sem o alarme do vermelho em todo o mês. */}
+      {count > 0 && (
+        <Counter
+          value={count}
+          tone="neutral"
+          className={cn('pointer-events-none absolute -top-1.5 -right-1.5 z-10', CORNER_COUNTER)}
+        />
+      )}
     </CalendarDayButton>
   );
 }
@@ -64,7 +75,7 @@ function CaptionLabel({ children, ...props }: ComponentProps<'span'>) {
       {children}
       {showMonthCount && total > 0 && (
         <>
-          <Counter value={total} tone="info" solid className="bg-blue-100 text-blue-700" />
+          <Counter value={total} tone="neutral" />
           <span className="sr-only">{total === 1 ? 'compromisso' : 'compromissos'} no mês</span>
         </>
       )}
@@ -74,7 +85,16 @@ function CaptionLabel({ children, ...props }: ComponentProps<'span'>) {
 
 /** Calendário mensal (Calendar do shadcn, pt-BR, semana começando no domingo), com atalhos opcionais. */
 export function MiniCalendar({
-  value, onSelect, shortcuts, min, max, size = 'default', counts, showMonthCount = true, onMonthChange, fill,
+  value,
+  onSelect,
+  shortcuts,
+  min,
+  max,
+  size = 'default',
+  counts,
+  showMonthCount = true,
+  onMonthChange,
+  fill,
 }: {
   /** Ocupa a largura do contêiner, com a grade centralizada (no calendário com horário, mais largo que a grade). */
   fill?: boolean;
@@ -93,7 +113,12 @@ export function MiniCalendar({
 }) {
   const zone = useContext(CalendarTimeZone);
   // "Hoje" segue o fuso do escritório/usuário, não o do navegador.
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const today = new Intl.DateTimeFormat('en-CA', {
+    timeZone: zone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
   const selected = value && Number.isFinite(dateOf(value).getTime()) ? dateOf(value) : undefined;
   const [month, setMonth] = useState(() => monthOf(selected ?? dateOf(today)));
   useEffect(() => {
@@ -101,57 +126,77 @@ export function MiniCalendar({
     const date = dateOf(value);
     if (Number.isFinite(date.getTime())) setMonth(monthOf(date));
   }, [value]);
-  useEffect(() => { onMonthChange?.(isoOf(month).slice(0, 7)); }, [month, onMonthChange]);
+  useEffect(() => {
+    onMonthChange?.(isoOf(month).slice(0, 7));
+  }, [month, onMonthChange]);
   const outsideLimits = (iso: string) => (min !== undefined && iso < min) || (!!max && iso > max);
   const large = size === 'lg';
   const prefix = `${isoOf(month).slice(0, 7)}-`;
-  const total = Object.entries(counts ?? {}).reduce((sum, [iso, count]) => (iso.startsWith(prefix) ? sum + count : sum), 0);
+  const total = Object.entries(counts ?? {}).reduce(
+    (sum, [iso, count]) => (iso.startsWith(prefix) ? sum + count : sum),
+    0,
+  );
   return (
     <div className={cn('max-w-full select-none', fill ? 'w-full' : 'w-fit')}>
       <CalendarLook.Provider value={{ large, counts, total, showMonthCount }}>
-      <Calendar
-        className={cn(large && '[--cell-size:--spacing(8)] min-[360px]:[--cell-size:--spacing(9)] p-3', fill && 'mx-auto w-fit')}
-        classNames={large ? LG_CLASS_NAMES : undefined}
-        mode="single"
-        locale={ptBR}
-        weekStartsOn={0}
-        fixedWeeks
-        today={dateOf(today)}
-        month={month}
-        onMonthChange={setMonth}
-        selected={selected}
-        disabled={min || max ? day => outsideLimits(isoOf(day)) : undefined}
-        // A seleção é publicada em todo clique (inclusive no dia já escolhido), como no legado.
-        onSelect={() => undefined}
-        onDayClick={(day, modifiers) => {
-          if (!modifiers.disabled) onSelect(isoOf(day));
-        }}
-        labels={{
-          labelPrevious: () => 'Mês anterior',
-          labelNext: () => 'Próximo mês',
-          labelDayButton: (date, modifiers) => {
-            const label = date.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
-            const count = modifiers.outside ? 0 : counts?.[isoOf(date)];
-            return count ? `${label}, ${plural(count)}` : label;
-          },
-        }}
-        formatters={{
-          formatCaption: (date) => capitalize(large
-            ? `${date.toLocaleDateString('pt-BR', { month: 'long' })} ${date.getFullYear()}`
-            : date.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })),
-          formatWeekdayName: (date) => DOW[date.getDay()],
-        }}
-        components={{ DayButton, CaptionLabel }}
-      />
+        <Calendar
+          className={cn(
+            large && '[--cell-size:--spacing(8)] min-[360px]:[--cell-size:--spacing(9)] p-3',
+            fill && 'mx-auto w-fit',
+          )}
+          classNames={large ? LG_CLASS_NAMES : undefined}
+          mode="single"
+          locale={ptBR}
+          weekStartsOn={0}
+          fixedWeeks
+          today={dateOf(today)}
+          month={month}
+          onMonthChange={setMonth}
+          selected={selected}
+          disabled={min || max ? (day) => outsideLimits(isoOf(day)) : undefined}
+          // A seleção é publicada em todo clique (inclusive no dia já escolhido), como no legado.
+          onSelect={() => undefined}
+          onDayClick={(day, modifiers) => {
+            if (!modifiers.disabled) onSelect(isoOf(day));
+          }}
+          labels={{
+            labelPrevious: () => 'Mês anterior',
+            labelNext: () => 'Próximo mês',
+            labelDayButton: (date, modifiers) => {
+              const label = date.toLocaleDateString('pt-BR', {
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric',
+              });
+              const count = modifiers.outside ? 0 : counts?.[isoOf(date)];
+              return count ? `${label}, ${plural(count)}` : label;
+            },
+          }}
+          formatters={{
+            formatCaption: (date) =>
+              capitalize(
+                large
+                  ? `${date.toLocaleDateString('pt-BR', { month: 'long' })} ${date.getFullYear()}`
+                  : date.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }),
+              ),
+            formatWeekdayName: (date) => DOW[date.getDay()],
+          }}
+          components={{ DayButton, CaptionLabel }}
+        />
       </CalendarLook.Provider>
       {shortcuts && (
         // Atalhos no tamanho dos badges (27/11/2026), clicáveis.
         <div className="flex flex-wrap gap-1.5 border-t border-border px-3 py-2">
-          {shortcuts.map(({ label, iso }) => iso && (
-            <Badge key={label} asChild>
-              <button type="button" disabled={outsideLimits(iso)} onClick={() => onSelect(iso)}>{label}</button>
-            </Badge>
-          ))}
+          {shortcuts.map(
+            ({ label, iso }) =>
+              iso && (
+                <Badge key={label} asChild>
+                  <button type="button" disabled={outsideLimits(iso)} onClick={() => onSelect(iso)}>
+                    {label}
+                  </button>
+                </Badge>
+              ),
+          )}
         </div>
       )}
     </div>
@@ -165,7 +210,15 @@ export interface CalendarTimeField {
 }
 
 /** Mantém a data e os horários em edição até a confirmação no próprio calendário. */
-export function DateTimeCalendar({ value, shortcuts, timeFields, onApply, editableDate, min, max }: {
+export function DateTimeCalendar({
+  value,
+  shortcuts,
+  timeFields,
+  onApply,
+  editableDate,
+  min,
+  max,
+}: {
   value: string | null;
   shortcuts?: ComponentProps<typeof MiniCalendar>['shortcuts'];
   timeFields: CalendarTimeField[];
@@ -175,11 +228,15 @@ export function DateTimeCalendar({ value, shortcuts, timeFields, onApply, editab
   onApply: (day: string, times: string[]) => void;
 }) {
   const [day, setDay] = useState(value);
-  const [times, setTimes] = useState(() => timeFields.map(({ value }) => isClockTime(value) ? value : ''));
+  const [times, setTimes] = useState(() => timeFields.map(({ value }) => (isClockTime(value) ? value : '')));
   const validDay = brToIso(isoToBr(day));
-  const canApply = !!validDay && !(min && validDay < min) && !(max && validDay > max)
-    && timeFields.every((field, index) => times[index] ? isClockTime(times[index]) : !field.required);
-  const setClock = (index: number, value: string) => setTimes(current => current.map((time, i) => i === index ? value : time));
+  const canApply =
+    !!validDay &&
+    !(min && validDay < min) &&
+    !(max && validDay > max) &&
+    timeFields.every((field, index) => (times[index] ? isClockTime(times[index]) : !field.required));
+  const setClock = (index: number, value: string) =>
+    setTimes((current) => current.map((time, i) => (i === index ? value : time)));
   return (
     <div className="w-fit max-w-full">
       <MiniCalendar fill value={validDay} onSelect={setDay} shortcuts={shortcuts} min={min} max={max} />
@@ -189,18 +246,32 @@ export function DateTimeCalendar({ value, shortcuts, timeFields, onApply, editab
             <label key={field.label} className="grid min-w-0 flex-1 gap-1 text-sm">
               {editableDate && index === 0 ? 'Data e hora' : field.label}
               {editableDate && index === 0 ? (
-                <DateTimeTextInput day={day} clock={times[index]} required={field.required}
-                  onChange={(date, time) => { setDay(date); setClock(index, time); }} />
+                <DateTimeTextInput
+                  day={day}
+                  clock={times[index]}
+                  required={field.required}
+                  onChange={(date, time) => {
+                    setDay(date);
+                    setClock(index, time);
+                  }}
+                />
               ) : (
-                <Input inputMode="numeric" placeholder="hh:mm" required={field.required} value={times[index]}
-                  onChange={event => setClock(index, masks.time(event.currentTarget.value))} />
+                <Input
+                  inputMode="numeric"
+                  placeholder="hh:mm"
+                  required={field.required}
+                  value={times[index]}
+                  onChange={(event) => setClock(index, masks.time(event.currentTarget.value))}
+                />
               )}
             </label>
           ))}
         </div>
         {/* "Aplicar" só em texto, como nos modais (styles/global.css, `data-text-actions`). */}
         <div data-text-actions="" className="flex justify-end">
-          <Button type="button" size="xs" disabled={!canApply} onClick={() => day && onApply(day, times)}>Aplicar</Button>
+          <Button type="button" size="xs" disabled={!canApply} onClick={() => day && onApply(day, times)}>
+            Aplicar
+          </Button>
         </div>
       </div>
     </div>

@@ -8,7 +8,9 @@ Envolva a árvore inteira em `FeedbackProvider`. Ele monta o `Toaster` e o `Tool
 
 ```jsx
 const { FeedbackProvider, useToast, useConfirm } = window.OrvyaUI;
-<FeedbackProvider><App /></FeedbackProvider>
+<FeedbackProvider>
+  <App />
+</FeedbackProvider>;
 // dentro: const toast = useToast(); toast.success('Contato excluído.', { label: 'Desfazer', onClick });
 // const ok = await useConfirm()({ title: 'Excluir processo?', message: 'Não pode ser desfeito.', danger: true, confirmLabel: 'Excluir' });
 ```
@@ -24,12 +26,12 @@ const { FeedbackProvider, useToast, useConfirm } = window.OrvyaUI;
 
 O CSS (`styles.css` → `_ds_bundle.css`) foi compilado a partir do app: **só existem as classes que o app já usa**. Não há JIT, então uma classe inventada simplesmente não aplica nada. Use apenas o vocabulário abaixo (verificado) e, para o resto, `style={{ … 'var(--token)' }}`.
 
-| Família | Classes que existem |
-|---|---|
-| Cor (papéis) | `bg-background` `bg-card` `bg-muted` `bg-secondary` `bg-accent` `bg-button-primary` `bg-primary-action` `bg-primary-soft` `bg-destructive` `text-foreground` `text-muted-foreground` `text-primary-text` `text-primary-foreground` `text-success` `text-warning` `text-destructive` `border` `border-border` `border-input` |
-| Tipografia | `text-xs` `text-sm` (corpo padrão, 14px) `text-base` `text-lg` `text-xl` `text-2xl` `text-3xl`; `font-medium` `font-semibold`; `tabular-nums` `truncate` |
-| Layout | `flex` `flex-col` `grid` `grid-cols-2` `items-center` `justify-between` `flex-1` `min-w-0` `w-full` `max-w-md` `max-w-2xl` `gap-1/2/3/4/6/8` `p-2/3/4/6` `px-3/4/6` `py-2/3` `mt-4` `mb-4` `space-y-4` `rounded-md/lg/xl/full` `divide-y` `border-b` |
-| Classes do app | `stack` (coluna, gap 20px) `stack-sm` (coluna, 12px) `row` (linha com wrap, 8px) `grid-2` (2 colunas que viram 1 no mobile) `muted` `page-toolbar` (barra de filtros + busca) |
+| Família        | Classes que existem                                                                                                                                                                                                                                                                                                         |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cor (papéis)   | `bg-background` `bg-card` `bg-muted` `bg-secondary` `bg-accent` `bg-button-primary` `bg-primary-action` `bg-primary-soft` `bg-destructive` `text-foreground` `text-muted-foreground` `text-primary-text` `text-primary-foreground` `text-success` `text-warning` `text-destructive` `border` `border-border` `border-input` |
+| Tipografia     | `text-xs` `text-sm` (corpo padrão, 14px) `text-base` `text-lg` `text-xl` `text-2xl` `text-3xl`; `font-medium` `font-semibold`; `tabular-nums` `truncate`                                                                                                                                                                    |
+| Layout         | `flex` `flex-col` `grid` `grid-cols-2` `items-center` `justify-between` `flex-1` `min-w-0` `w-full` `max-w-md` `max-w-2xl` `gap-1/2/3/4/6/8` `p-2/3/4/6` `px-3/4/6` `py-2/3` `mt-4` `mb-4` `space-y-4` `rounded-md/lg/xl/full` `divide-y` `border-b`                                                                        |
+| Classes do app | `stack` (coluna, gap 20px) `stack-sm` (coluna, 12px) `row` (linha com wrap, 8px) `grid-2` (2 colunas que viram 1 no mobile) `muted` `page-toolbar` (barra de filtros + busca)                                                                                                                                               |
 
 **Não existem:** `bg-primary` (use `bg-primary-action`), `font-bold` (use `font-semibold`), `shadow-*` (o tema não tem sombras), `bg-chart-*`, `grid-cols-3`. Cor primária fora das classes: `var(--primary)`. Espaçamento: `var(--space-1…12)` (2–44px). Nunca use hex.
 
@@ -54,14 +56,28 @@ O CSS (`styles.css` → `_ds_bundle.css`) foi compilado a partir do app: **só e
 ```jsx
 const { PageHeader, Card, Table, Badge, Button, Icon, COLUMN_WIDTH } = window.OrvyaUI;
 <div className="stack" style={{ padding: 'var(--space-9)' }}>
-  <PageHeader title="Processos" subtitle="134 processos ativos"
-    actions={<Button icon={<Icon name="plus" size={16} />}>Novo processo</Button>} />
+  <PageHeader
+    title="Processos"
+    subtitle="134 processos ativos"
+    actions={<Button icon={<Icon name="plus" size={16} />}>Novo processo</Button>}
+  />
   <Card title="Em andamento">
-    <Table caption="Processos" rowKey={(r) => r.id} rows={rows} columns={[
-      { key: 'title', header: 'Processo', width: COLUMN_WIDTH.primary, render: (r) => r.title },
-      { key: 'status', header: 'Situação', render: (r) => <Badge tone="success">Ativo</Badge> },
-      { key: 'value', header: 'Valor da causa', align: 'right', width: COLUMN_WIDTH.money, render: (r) => r.value },
-    ]} />
+    <Table
+      caption="Processos"
+      rowKey={(r) => r.id}
+      rows={rows}
+      columns={[
+        { key: 'title', header: 'Processo', width: COLUMN_WIDTH.primary, render: (r) => r.title },
+        { key: 'status', header: 'Situação', render: (r) => <Badge tone="success">Ativo</Badge> },
+        {
+          key: 'value',
+          header: 'Valor da causa',
+          align: 'right',
+          width: COLUMN_WIDTH.money,
+          render: (r) => r.value,
+        },
+      ]}
+    />
   </Card>
-</div>
+</div>;
 ```

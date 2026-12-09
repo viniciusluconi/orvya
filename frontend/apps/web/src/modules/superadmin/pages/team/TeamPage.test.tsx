@@ -7,9 +7,21 @@ import { PLATFORM_AREAS, type PlatformArea } from '@orvya/shared';
 import { api } from '@/lib/api';
 import TeamPage from './TeamPage';
 
-const auth = vi.hoisted(() => ({ id: 'actor', areas: ['CLIENTS', 'BILLING', 'PLATFORM', 'OPERATIONS'] as string[] }));
+const auth = vi.hoisted(() => ({
+  id: 'actor',
+  areas: ['CLIENTS', 'BILLING', 'PLATFORM', 'OPERATIONS'] as string[],
+}));
 vi.mock('@/lib/auth', () => ({
-  useMe: () => ({ user: { id: auth.id, name: 'Administrador', platformRole: 'SUPER_ADMIN', platformAreas: auth.areas, isPrimarySuperAdmin: false }, memberships: [] }),
+  useMe: () => ({
+    user: {
+      id: auth.id,
+      name: 'Administrador',
+      platformRole: 'SUPER_ADMIN',
+      platformAreas: auth.areas,
+      isPrimarySuperAdmin: false,
+    },
+    memberships: [],
+  }),
   useRefreshMe: () => vi.fn(),
 }));
 
@@ -23,8 +35,30 @@ afterEach(() => {
 });
 
 const admins = (areas: PlatformArea[] = [...PLATFORM_AREAS]) => [
-  { id: 'root', name: 'Criado na instalação', email: 'root@example.test', platformRole: 'SUPER_ADMIN', isPrimary: true, platformAreas: [...PLATFORM_AREAS], isActive: true, lastLoginAt: null, grantedAt: null, grantedBy: null },
-  { id: 'other', name: 'Outro administrador', email: 'other@example.test', platformRole: 'SUPER_ADMIN', isPrimary: false, platformAreas: areas, isActive: true, lastLoginAt: null, grantedAt: '2026-11-01T12:00:00Z', grantedBy: { id: 'root', name: 'Criado na instalação' } },
+  {
+    id: 'root',
+    name: 'Criado na instalação',
+    email: 'root@example.test',
+    platformRole: 'SUPER_ADMIN',
+    isPrimary: true,
+    platformAreas: [...PLATFORM_AREAS],
+    isActive: true,
+    lastLoginAt: null,
+    grantedAt: null,
+    grantedBy: null,
+  },
+  {
+    id: 'other',
+    name: 'Outro administrador',
+    email: 'other@example.test',
+    platformRole: 'SUPER_ADMIN',
+    isPrimary: false,
+    platformAreas: areas,
+    isActive: true,
+    lastLoginAt: null,
+    grantedAt: '2026-11-01T12:00:00Z',
+    grantedBy: { id: 'root', name: 'Criado na instalação' },
+  },
 ];
 
 function renderPage(rows = admins()) {
@@ -33,9 +67,19 @@ function renderPage(rows = admins()) {
     if (path === '/superadmin/audit-logs') return { data: [], page: 1, pageSize: 20, total: 4 } as never;
     throw new Error(`GET inesperado: ${path}`);
   });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
   clients.push(client);
-  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/superadmin/team']}><FeedbackProvider><TeamPage /></FeedbackProvider></MemoryRouter></QueryClientProvider>);
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/superadmin/team']}>
+        <FeedbackProvider>
+          <TeamPage />
+        </FeedbackProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
 }
 
 async function openPermissions(name = 'Outro administrador') {
@@ -61,13 +105,23 @@ describe('Equipe Superadmin', () => {
     renderPage();
     const dialog = await openPermissions();
     fireEvent.click(within(dialog).getByText('Personalizar capacidades'));
-    for (const area of ['Cobrança', 'Plataforma', 'Operação']) fireEvent.click(within(dialog).getByRole('checkbox', { name: area }));
+    for (const area of ['Cobrança', 'Plataforma', 'Operação'])
+      fireEvent.click(within(dialog).getByRole('checkbox', { name: area }));
     fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Clientes' }));
-    expect((within(dialog).getByRole('button', { name: 'Salvar permissões' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      (within(dialog).getByRole('button', { name: 'Salvar permissões' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
     fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Clientes' }));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar permissões' }));
-    await waitFor(() => expect(patch).toHaveBeenCalledWith('/superadmin/admins/other', { role: 'SUPER_ADMIN', platformAreas: ['CLIENTS'] }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Permissões · Outro administrador' })).toBeNull());
+    await waitFor(() =>
+      expect(patch).toHaveBeenCalledWith('/superadmin/admins/other', {
+        role: 'SUPER_ADMIN',
+        platformAreas: ['CLIENTS'],
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Permissões · Outro administrador' })).toBeNull(),
+    );
   });
 
   it('revoga o acesso pela zona de perigo da gaveta só depois de confirmar', async () => {
@@ -79,7 +133,9 @@ describe('Equipe Superadmin', () => {
     expect(del).not.toHaveBeenCalled();
     fireEvent.click(within(confirm).getByRole('button', { name: 'Revogar acesso' }));
     await waitFor(() => expect(del).toHaveBeenCalledExactlyOnceWith('/superadmin/admins/other'));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Permissões · Outro administrador' })).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Permissões · Outro administrador' })).toBeNull(),
+    );
   });
 
   it('não deixa remover o próprio acesso e pede confirmação para reduzi-lo', async () => {
@@ -89,18 +145,41 @@ describe('Equipe Superadmin', () => {
     const row = (await screen.findByText('other@example.test')).closest('tr')!;
     expect(within(row).getByText('Você')).toBeTruthy();
     const dialog = await openPermissions();
-    expect((within(dialog).getByRole('button', { name: 'Revogar acesso' }) as HTMLButtonElement).disabled).toBe(true);
-    expect(within(dialog).getByText('Você não pode remover o próprio acesso; peça a outra pessoa com acesso total.')).toBeTruthy();
+    expect(
+      (within(dialog).getByRole('button', { name: 'Revogar acesso' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    expect(
+      within(dialog).getByText(
+        'Você não pode remover o próprio acesso; peça a outra pessoa com acesso total.',
+      ),
+    ).toBeTruthy();
     fireEvent.click(within(dialog).getByText('Personalizar capacidades'));
     fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Operação' }));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar permissões' }));
     const confirm = await screen.findByRole('dialog', { name: 'Reduzir o seu próprio acesso?' });
     fireEvent.click(within(confirm).getByRole('button', { name: 'Cancelar' }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Reduzir o seu próprio acesso?' })).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Reduzir o seu próprio acesso?' })).toBeNull(),
+    );
     expect(patch).not.toHaveBeenCalled();
-    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Permissões · Outro administrador' })).getByRole('button', { name: 'Salvar permissões' }));
-    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Reduzir o seu próprio acesso?' })).getByRole('button', { name: 'Reduzir meu acesso' }));
-    await waitFor(() => expect(patch).toHaveBeenCalledWith('/superadmin/admins/other', { role: 'SUPER_ADMIN', platformAreas: ['CLIENTS', 'BILLING', 'PLATFORM'] }));
+    fireEvent.click(
+      within(await screen.findByRole('dialog', { name: 'Permissões · Outro administrador' })).getByRole(
+        'button',
+        { name: 'Salvar permissões' },
+      ),
+    );
+    fireEvent.click(
+      within(await screen.findByRole('dialog', { name: 'Reduzir o seu próprio acesso?' })).getByRole(
+        'button',
+        { name: 'Reduzir meu acesso' },
+      ),
+    );
+    await waitFor(() =>
+      expect(patch).toHaveBeenCalledWith('/superadmin/admins/other', {
+        role: 'SUPER_ADMIN',
+        platformAreas: ['CLIENTS', 'BILLING', 'PLATFORM'],
+      }),
+    );
   });
 
   it('administrador limitado pode consultar a lista, mas não gerenciar acessos', async () => {

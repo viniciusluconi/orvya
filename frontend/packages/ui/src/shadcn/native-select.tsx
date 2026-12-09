@@ -30,10 +30,18 @@ type MenuGroup = { label?: string; options: MenuOption[] };
 function readGroups(select: HTMLSelectElement): MenuGroup[] {
   const groups: MenuGroup[] = [];
   const toOption = (option: HTMLOptionElement): MenuOption | null =>
-    option.hidden ? null : { value: option.value, label: option.label || option.text, disabled: option.disabled };
+    option.hidden
+      ? null
+      : { value: option.value, label: option.label || option.text, disabled: option.disabled };
   for (const child of Array.from(select.children)) {
     if (child instanceof HTMLOptGroupElement) {
-      groups.push({ label: child.label, options: Array.from(child.children).filter((node): node is HTMLOptionElement => node instanceof HTMLOptionElement).map(toOption).filter((option): option is MenuOption => !!option) });
+      groups.push({
+        label: child.label,
+        options: Array.from(child.children)
+          .filter((node): node is HTMLOptionElement => node instanceof HTMLOptionElement)
+          .map(toOption)
+          .filter((option): option is MenuOption => !!option),
+      });
     } else if (child instanceof HTMLOptionElement) {
       const option = toOption(child);
       if (!option) continue;
@@ -55,7 +63,10 @@ function commitValue(select: HTMLSelectElement, value: string) {
 
 /** Teclas que abrem a lista: espaço, Enter, F4 e Alt com as setas, como no `<select>` do navegador. */
 const opensList = (event: React.KeyboardEvent) =>
-  event.key === ' ' || event.key === 'Enter' || event.key === 'F4' || (event.altKey && (event.key === 'ArrowDown' || event.key === 'ArrowUp'));
+  event.key === ' ' ||
+  event.key === 'Enter' ||
+  event.key === 'F4' ||
+  (event.altKey && (event.key === 'ArrowDown' || event.key === 'ArrowUp'));
 
 /**
  * Seletor com o controle nativo e a lista do design system: o `<select>` continua sendo o campo (valor, nome, register,
@@ -64,7 +75,16 @@ const opensList = (event: React.KeyboardEvent) =>
  * menus de ação), com a opção atual marcada, as desabilitadas apagadas e os grupos com título. A escolha grava no
  * `<select>` e dispara `input` e `change`, como o navegador. No toque (celular e tablet), fica a lista do aparelho.
  */
-function NativeSelect({ className, size = 'sm', ref, children, leadingIcon, onCreate, createLabel = 'Cadastrar novo', ...props }: NativeSelectProps) {
+function NativeSelect({
+  className,
+  size = 'sm',
+  ref,
+  children,
+  leadingIcon,
+  onCreate,
+  createLabel = 'Cadastrar novo',
+  ...props
+}: NativeSelectProps) {
   const control = React.useRef<HTMLSelectElement>(null);
   React.useImperativeHandle(ref, () => control.current!, []);
   const id = React.useId();
@@ -88,8 +108,13 @@ function NativeSelect({ className, size = 'sm', ref, children, leadingIcon, onCr
   React.useEffect(() => {
     if (!open) return;
     const frame = requestAnimationFrame(() => {
-      const items = menu.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]:not([data-disabled])');
-      const target = menu.current?.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]:not([data-disabled])') ?? items?.[0];
+      const items = menu.current?.querySelectorAll<HTMLElement>(
+        '[role="menuitemradio"]:not([data-disabled])',
+      );
+      const target =
+        menu.current?.querySelector<HTMLElement>(
+          '[role="menuitemradio"][aria-checked="true"]:not([data-disabled])',
+        ) ?? items?.[0];
       target?.focus({ preventScroll: true });
       target?.scrollIntoView?.({ block: 'nearest' });
     });
@@ -116,11 +141,20 @@ function NativeSelect({ className, size = 'sm', ref, children, leadingIcon, onCr
     <>
       <select
         {...props}
-        onPointerDown={(event) => { pointerType.current = event.pointerType; props.onPointerDown?.(event); }}
+        onPointerDown={(event) => {
+          pointerType.current = event.pointerType;
+          props.onPointerDown?.(event);
+        }}
         onMouseDown={(event) => {
           props.onMouseDown?.(event);
           // Clique do mouse: o menu do design system no lugar da lista do navegador. No toque, a lista do aparelho.
-          if (event.defaultPrevented || event.button !== 0 || pointerType.current === 'touch' || pointerType.current === 'pen') return;
+          if (
+            event.defaultPrevented ||
+            event.button !== 0 ||
+            pointerType.current === 'touch' ||
+            pointerType.current === 'pen'
+          )
+            return;
           event.preventDefault();
           if (open) setGroups(null);
           else openList();
@@ -131,25 +165,57 @@ function NativeSelect({ className, size = 'sm', ref, children, leadingIcon, onCr
           event.preventDefault();
           openList();
         }}
-        onChange={(event) => { setGroups(null); props.onChange?.(event); }}
+        onChange={(event) => {
+          setGroups(null);
+          props.onChange?.(event);
+        }}
         ref={control}
         disabled={props.disabled || creating}
         aria-busy={creating || props['aria-busy']}
-        aria-describedby={[props['aria-describedby'], createError && `${id}-error`].filter(Boolean).join(' ') || undefined}
+        aria-describedby={
+          [props['aria-describedby'], createError && `${id}-error`].filter(Boolean).join(' ') || undefined
+        }
         data-field-frame=""
         // Com a lista aberta, o foco fica no menu: a marca mantém a borda de campo ativo (styles/chatwoot.css).
         data-open={open || undefined}
         data-slot="native-select"
         data-size={size}
-        className={cn('h-(--control-h-md) w-full min-w-0 appearance-none rounded-control-md border border-input bg-background py-1 pr-8 pl-2.5 text-sm transition-colors outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:cursor-not-allowed aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:bg-muted dark:hover:bg-filter-hover dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40', leadingIcon && 'pl-9')}
+        className={cn(
+          'h-(--control-h-md) w-full min-w-0 appearance-none rounded-control-md border border-input bg-background py-1 pr-8 pl-2.5 text-sm transition-colors outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:cursor-not-allowed aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:bg-muted dark:hover:bg-filter-hover dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40',
+          leadingIcon && 'pl-9',
+        )}
       >
         {children}
       </select>
-      {leadingIcon && <span aria-hidden data-slot="select-leading-icon" className="pointer-events-none absolute top-1/2 left-2.5 flex -translate-y-1/2 text-muted-foreground [&_svg]:size-(--icon-sm)">{leadingIcon}</span>}
-      <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-2.5 size-(--icon-sm) -translate-y-1/2 text-muted-foreground" aria-hidden data-slot="native-select-icon" />
-      <DropdownMenu open={open} onOpenChange={(next) => { if (!next) setGroups(null); }}>
+      {leadingIcon && (
+        <span
+          aria-hidden
+          data-slot="select-leading-icon"
+          className="pointer-events-none absolute top-1/2 left-2.5 flex -translate-y-1/2 text-muted-foreground [&_svg]:size-(--icon-sm)"
+        >
+          {leadingIcon}
+        </span>
+      )}
+      <ChevronDownIcon
+        className="pointer-events-none absolute top-1/2 right-2.5 size-(--icon-sm) -translate-y-1/2 text-muted-foreground"
+        aria-hidden
+        data-slot="native-select-icon"
+      />
+      <DropdownMenu
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) setGroups(null);
+        }}
+      >
         {/* Âncora do menu, do tamanho do campo; o clique e o teclado continuam no `<select>`. */}
-        <DropdownMenuTrigger asChild><span aria-hidden tabIndex={-1} data-slot="native-select-anchor" className="pointer-events-none absolute inset-0" /></DropdownMenuTrigger>
+        <DropdownMenuTrigger asChild>
+          <span
+            aria-hidden
+            tabIndex={-1}
+            data-slot="native-select-anchor"
+            className="pointer-events-none absolute inset-0"
+          />
+        </DropdownMenuTrigger>
         <DropdownMenuContent
           ref={menu}
           data-native-select-menu=""
@@ -157,16 +223,30 @@ function NativeSelect({ className, size = 'sm', ref, children, leadingIcon, onCr
           // O menu tem o nome do campo: o rótulo do `Field` (`aria-labelledby`) ou o `aria-label`. Sem isso, o Radix o
           // ligaria à âncora, que é oculta e sem texto, e o menu ficaria sem nome.
           aria-labelledby={props['aria-labelledby']}
-          aria-label={props['aria-labelledby'] ? undefined : props['aria-label'] ?? 'Opções'}
-          onCloseAutoFocus={(event) => { event.preventDefault(); control.current?.focus({ preventScroll: true }); }}
+          aria-label={props['aria-labelledby'] ? undefined : (props['aria-label'] ?? 'Opções')}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            control.current?.focus({ preventScroll: true });
+          }}
         >
-          <DropdownMenuRadioGroup value={current} onValueChange={(value) => { setGroups(null); if (control.current) commitValue(control.current, value); }}>
+          <DropdownMenuRadioGroup
+            value={current}
+            onValueChange={(value) => {
+              setGroups(null);
+              if (control.current) commitValue(control.current, value);
+            }}
+          >
             {groups?.map((group, index) => (
               <React.Fragment key={group.label ?? `grupo-${index}`}>
                 {index > 0 && <DropdownMenuSeparator />}
                 {group.label && <DropdownMenuLabel>{group.label}</DropdownMenuLabel>}
                 {group.options.map((option) => (
-                  <DropdownMenuRadioItem key={option.value} value={option.value} disabled={option.disabled} textValue={option.label}>
+                  <DropdownMenuRadioItem
+                    key={option.value}
+                    value={option.value}
+                    disabled={option.disabled}
+                    textValue={option.label}
+                  >
                     {option.label}
                   </DropdownMenuRadioItem>
                 ))}
@@ -180,13 +260,27 @@ function NativeSelect({ className, size = 'sm', ref, children, leadingIcon, onCr
 
   if (!onCreate) {
     return (
-      <div className={cn('group/native-select relative w-fit max-w-full has-[select:disabled]:opacity-50', className)} data-slot="native-select-wrapper" data-size={size}>
+      <div
+        className={cn(
+          'group/native-select relative w-fit max-w-full has-[select:disabled]:opacity-50',
+          className,
+        )}
+        data-slot="native-select-wrapper"
+        data-size={size}
+      >
         {field}
       </div>
     );
   }
   return (
-    <div className={cn('group/native-select flex w-fit max-w-full flex-wrap items-center gap-x-2 gap-y-1', className)} data-slot="native-select-wrapper" data-size={size}>
+    <div
+      className={cn(
+        'group/native-select flex w-fit max-w-full flex-wrap items-center gap-x-2 gap-y-1',
+        className,
+      )}
+      data-slot="native-select-wrapper"
+      data-size={size}
+    >
       <div className="relative min-w-0 flex-1 has-[select:disabled]:opacity-50">{field}</div>
       <BoxIconButton
         type="button"
@@ -195,7 +289,11 @@ function NativeSelect({ className, size = 'sm', ref, children, leadingIcon, onCr
         disabled={props.disabled || creating}
         onClick={() => void create()}
       />
-      {createError && <p role="alert" id={`${id}-error`} className="m-0 basis-full text-sm text-destructive">{createError}</p>}
+      {createError && (
+        <p role="alert" id={`${id}-error`} className="m-0 basis-full text-sm text-destructive">
+          {createError}
+        </p>
+      )}
     </div>
   );
 }

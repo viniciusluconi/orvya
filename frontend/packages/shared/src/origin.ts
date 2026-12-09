@@ -6,7 +6,14 @@
  * Não registra IP, navegador, a URL completa de referência nem histórico de navegação.
  */
 
-export const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'utm_id'] as const;
+export const UTM_KEYS = [
+  'utm_source',
+  'utm_medium',
+  'utm_campaign',
+  'utm_term',
+  'utm_content',
+  'utm_id',
+] as const;
 /** Identificadores de clique: Google Ads (gclid; gbraid e wbraid no iPhone), Meta (fbclid) e Microsoft Ads (msclkid). */
 export const CLICK_KEYS = ['gclid', 'gbraid', 'wbraid', 'fbclid', 'msclkid'] as const;
 /** Convênio, indicação e cupom: a regra dos códigos de cupom. */
@@ -23,7 +30,8 @@ const UTM_RE = /^[A-Za-z0-9_.+-]{1,100}$/;
 const CLICK_RE = /^[A-Za-z0-9_-]{1,512}$/;
 const CODE_RE = /^[A-Z0-9][A-Z0-9_-]{2,29}$/;
 const PATH_RE = /^\/[A-Za-z0-9/_.~%-]{0,299}$/;
-const DOMAIN_RE = /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
+const DOMAIN_RE =
+  /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
 const TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 
 /** Domínios do próprio Orvya (não contam como referência). */
@@ -98,12 +106,22 @@ const isoSeconds = (d: Date) => `${d.toISOString().slice(0, 19)}Z`;
  * Origem da chegada: os parâmetros da URL e, uma vez, a página de entrada, o domínio de referência e o momento. Sem
  * nenhum parâmetro e sem referência externa, a visita é direta e não há origem a levar.
  */
-export function arrivalOrigin(location: { pathname: string; search: string }, referrer: string, now = new Date()): Origin {
+export function arrivalOrigin(
+  location: { pathname: string; search: string },
+  referrer: string,
+  now = new Date(),
+): Origin {
   const origin = originFromSearch(location.search);
   const src = origin.src ?? referrerDomain(referrer);
-  const hasSignal = Object.keys(origin).some((key) => !(ARRIVAL_KEYS as readonly string[]).includes(key)) || !!src;
+  const hasSignal =
+    Object.keys(origin).some((key) => !(ARRIVAL_KEYS as readonly string[]).includes(key)) || !!src;
   if (!hasSignal) return {};
-  return sanitizeOrigin({ ...origin, lp: origin.lp ?? location.pathname, src: src ?? undefined, ts: origin.ts ?? isoSeconds(now) });
+  return sanitizeOrigin({
+    ...origin,
+    lp: origin.lp ?? location.pathname,
+    src: src ?? undefined,
+    ts: origin.ts ?? isoSeconds(now),
+  });
 }
 
 /** Acrescenta a origem a um link (sem repetir chaves que o link já traz). */

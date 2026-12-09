@@ -38,25 +38,47 @@ export function SecondarySidebar<K extends string>({
         aria-label={ariaLabel}
         className="flex min-w-0 shrink-0 gap-0.5 overflow-x-auto bg-sidebar px-2 pt-1 pb-1 text-sidebar-foreground [scrollbar-width:none] lg:w-(--size-sidebar-w) lg:flex-col lg:self-stretch lg:overflow-visible lg:border-r lg:border-sidebar-border lg:pb-4 [&::-webkit-scrollbar]:hidden"
       >
-        {items.filter((item) => !item.hidden).map((item, index, visible) => {
-          const active = item.key === value;
-          const itemClass = cn(sidebarNavigationItemClass, 'h-10 shrink-0 no-underline max-lg:w-auto');
-          const content = <TabContent item={{ ...item, icon: undefined }} sidebar />;
-          const group = item.group && item.group !== visible[index - 1]?.group
-            ? <SidebarGroupLabel className="hidden px-3 text-muted-foreground lg:flex">{item.group}</SidebarGroupLabel>
-            : null;
-          return (
-            <Fragment key={item.key}>
-              {item.divider && index > 0 && <hr data-slot="secondary-sidebar-divider" aria-hidden className="mx-3 my-2 hidden border-0 border-t border-sidebar-border lg:block" />}
-              {group}
-              {renderLink ? renderLink(item, { className: itemClass, 'aria-current': active ? 'page' : undefined }, content) : (
-                <button type="button" className={itemClass} aria-current={active || undefined} onClick={() => onChange?.(item.key)}>
-                  {content}
-                </button>
-              )}
-            </Fragment>
-          );
-        })}
+        {items
+          .filter((item) => !item.hidden)
+          .map((item, index, visible) => {
+            const active = item.key === value;
+            const itemClass = cn(sidebarNavigationItemClass, 'h-10 shrink-0 no-underline max-lg:w-auto');
+            const content = <TabContent item={{ ...item, icon: undefined }} sidebar />;
+            const group =
+              item.group && item.group !== visible[index - 1]?.group ? (
+                <SidebarGroupLabel className="hidden px-3 text-muted-foreground lg:flex">
+                  {item.group}
+                </SidebarGroupLabel>
+              ) : null;
+            return (
+              <Fragment key={item.key}>
+                {item.divider && index > 0 && (
+                  <hr
+                    data-slot="secondary-sidebar-divider"
+                    aria-hidden
+                    className="mx-3 my-2 hidden border-0 border-t border-sidebar-border lg:block"
+                  />
+                )}
+                {group}
+                {renderLink ? (
+                  renderLink(
+                    item,
+                    { className: itemClass, 'aria-current': active ? 'page' : undefined },
+                    content,
+                  )
+                ) : (
+                  <button
+                    type="button"
+                    className={itemClass}
+                    aria-current={active || undefined}
+                    onClick={() => onChange?.(item.key)}
+                  >
+                    {content}
+                  </button>
+                )}
+              </Fragment>
+            );
+          })}
       </nav>
       <div className="flex min-w-0 flex-1 flex-col gap-4 lg:pl-6">{children}</div>
     </div>

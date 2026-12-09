@@ -1,7 +1,23 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Avatar, Badge, BulkBar, Button, Chip, EmptyState, FilterButton, FilterChips, Pagination, SearchBox, Table, Toolbar, type Column, type FilterGroup, type MenuItem } from '@orvya/ui';
+import {
+  Avatar,
+  Badge,
+  BulkBar,
+  Button,
+  Chip,
+  EmptyState,
+  FilterButton,
+  FilterChips,
+  Pagination,
+  SearchBox,
+  Table,
+  Toolbar,
+  type Column,
+  type FilterGroup,
+  type MenuItem,
+} from '@orvya/ui';
 import { PLATFORM_ROLE_LABEL } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { date, relative, time } from '@/lib/format';
@@ -26,7 +42,8 @@ export interface UserRow {
 /** Situação da pessoa: inativa, bloqueada por tentativas de login ou ativa. */
 export function UserStatusBadge({ u }: { u: Pick<UserRow, 'isActive' | 'lockedUntil'> }) {
   if (!u.isActive) return <Badge tone="danger">Inativo</Badge>;
-  if (u.lockedUntil && new Date(u.lockedUntil) > new Date()) return <Badge tone="warning">Bloqueado até {time(u.lockedUntil)}</Badge>;
+  if (u.lockedUntil && new Date(u.lockedUntil) > new Date())
+    return <Badge tone="warning">Bloqueado até {time(u.lockedUntil)}</Badge>;
   return <Badge tone="success">Ativo</Badge>;
 }
 
@@ -58,7 +75,9 @@ export function UsersTab({ stats }: { stats?: AccountsStats }) {
   });
   const u = stats?.users;
   const statusGroup: FilterGroup = {
-    key: 'status', title: 'Situação', allLabel: 'Todas as situações',
+    key: 'status',
+    title: 'Situação',
+    allLabel: 'Todas as situações',
     options: [
       { value: 'ACTIVE', label: 'Ativos', count: u?.active },
       { value: 'LOCKED', label: 'Bloqueados', count: u?.locked },
@@ -67,36 +86,86 @@ export function UsersTab({ stats }: { stats?: AccountsStats }) {
     ],
   };
   const filterGroups: FilterGroup[] = [
-    { key: 'role', title: 'Acesso ao painel', multiple: true, options: Object.entries(PLATFORM_ROLE_LABEL).map(([value, label]) => ({ value, label })) },
+    {
+      key: 'role',
+      title: 'Acesso ao painel',
+      multiple: true,
+      options: Object.entries(PLATFORM_ROLE_LABEL).map(([value, label]) => ({ value, label })),
+    },
   ];
   const columns: Column<UserRow>[] = [
     {
-      key: 'name', header: 'Usuário', sortKey: 'name',
+      key: 'name',
+      header: 'Usuário',
+      sortKey: 'name',
       render: (row) => (
         <div className="flex items-center gap-3 lg:min-w-56">
           <Avatar name={row.name} decorative />
           <div className="min-w-0">
-            <Link to={userPath(row.id)} className="font-medium text-foreground no-underline hover:underline">{row.name}</Link>
+            <Link to={userPath(row.id)} className="font-medium text-foreground no-underline hover:underline">
+              {row.name}
+            </Link>
             <p className="m-0 truncate text-xs text-muted-foreground">{row.email}</p>
           </div>
         </div>
       ),
     },
     {
-      key: 'tenants', header: 'Escritórios',
-      render: (row) => row.tenants.length === 0 ? <span className="text-muted-foreground">—</span> : (
-        <span className="flex max-w-xs flex-wrap items-center gap-1">
-          {row.tenants.slice(0, 2).map((t) => perms.canClients
-            ? <Link key={t.id} to={officePath(t.id)} className="text-sm text-primary-text no-underline hover:underline">{t.name}</Link>
-            : <span key={t.id}>{t.name}</span>)}
-          {row.tenants.length > 2 && <span className="text-xs text-muted-foreground">+{row.tenants.length - 2}</span>}
+      key: 'tenants',
+      header: 'Escritórios',
+      render: (row) =>
+        row.tenants.length === 0 ? (
+          <span className="text-muted-foreground">—</span>
+        ) : (
+          <span className="flex max-w-xs flex-wrap items-center gap-1">
+            {row.tenants.slice(0, 2).map((t) =>
+              perms.canClients ? (
+                <Link
+                  key={t.id}
+                  to={officePath(t.id)}
+                  className="text-sm text-primary-text no-underline hover:underline"
+                >
+                  {t.name}
+                </Link>
+              ) : (
+                <span key={t.id}>{t.name}</span>
+              ),
+            )}
+            {row.tenants.length > 2 && (
+              <span className="text-xs text-muted-foreground">+{row.tenants.length - 2}</span>
+            )}
+          </span>
+        ),
+    },
+    {
+      key: 'role',
+      header: 'Acesso ao painel',
+      hideBelow: 'lg',
+      render: (row) =>
+        row.platformRole === 'NONE' ? (
+          <span className="text-muted-foreground">—</span>
+        ) : (
+          <Badge tone="info">{PLATFORM_ROLE_LABEL[row.platformRole] ?? row.platformRole}</Badge>
+        ),
+    },
+    { key: 'status', header: 'Situação', render: (row) => <UserStatusBadge u={row} /> },
+    {
+      key: 'lastLoginAt',
+      header: 'Último acesso',
+      sortKey: 'lastLoginAt',
+      render: (row) => (
+        <span className="whitespace-nowrap text-muted-foreground">
+          {row.lastLoginAt ? relative(row.lastLoginAt) : 'Nunca'}
         </span>
       ),
     },
-    { key: 'role', header: 'Acesso ao painel', hideBelow: 'lg', render: (row) => row.platformRole === 'NONE' ? <span className="text-muted-foreground">—</span> : <Badge tone="info">{PLATFORM_ROLE_LABEL[row.platformRole] ?? row.platformRole}</Badge> },
-    { key: 'status', header: 'Situação', render: (row) => <UserStatusBadge u={row} /> },
-    { key: 'lastLoginAt', header: 'Último acesso', sortKey: 'lastLoginAt', render: (row) => <span className="whitespace-nowrap text-muted-foreground">{row.lastLoginAt ? relative(row.lastLoginAt) : 'Nunca'}</span> },
-    { key: 'createdAt', header: 'Criado em', sortKey: 'createdAt', hideBelow: 'xl', render: (row) => <span className="whitespace-nowrap">{date(row.createdAt)}</span> },
+    {
+      key: 'createdAt',
+      header: 'Criado em',
+      sortKey: 'createdAt',
+      hideBelow: 'xl',
+      render: (row) => <span className="whitespace-nowrap">{date(row.createdAt)}</span>,
+    },
   ];
   const menu = (row: UserRow): MenuItem[] => [
     { label: 'Abrir perfil', onClick: () => navigate(userPath(row.id)) },
@@ -105,20 +174,77 @@ export function UsersTab({ stats }: { stats?: AccountsStats }) {
   ];
   return (
     <>
-      <FilterSectionLayout group={statusGroup} value={status} onChange={(next) => { setSelected([]); list.setFilter({ status: next }); }}>
+      <FilterSectionLayout
+        group={statusGroup}
+        value={status}
+        onChange={(next) => {
+          setSelected([]);
+          list.setFilter({ status: next });
+        }}
+      >
         <Toolbar>
-          <FilterButton title="Filtros dos usuários" groups={filterGroups} value={list.filters} onApply={(next) => { setSelected([]); list.setFilter(next); }} />
-          <SearchBox autoComplete="off" inputLabel="Nome ou e-mail" placeholder="Nome ou e-mail" value={list.filters.q} minLength={2} onCommit={(value) => { setSelected([]); list.setFilter({ q: value }); }} />
-          {list.hasFilters && <Button variant="link" size="sm" onClick={() => { setSelected([]); list.clear(); }}>Limpar filtros</Button>}
-          <div className="ml-auto"><CsvButton path="/superadmin/users/export.csv" query={query} name="usuarios" /></div>
+          <FilterButton
+            title="Filtros dos usuários"
+            groups={filterGroups}
+            value={list.filters}
+            onApply={(next) => {
+              setSelected([]);
+              list.setFilter(next);
+            }}
+          />
+          <SearchBox
+            autoComplete="off"
+            inputLabel="Nome ou e-mail"
+            placeholder="Nome ou e-mail"
+            value={list.filters.q}
+            minLength={2}
+            onCommit={(value) => {
+              setSelected([]);
+              list.setFilter({ q: value });
+            }}
+          />
+          {list.hasFilters && (
+            <Button
+              variant="link"
+              size="sm"
+              onClick={() => {
+                setSelected([]);
+                list.clear();
+              }}
+            >
+              Limpar filtros
+            </Button>
+          )}
+          <div className="ml-auto">
+            <CsvButton path="/superadmin/users/export.csv" query={query} name="usuarios" />
+          </div>
         </Toolbar>
-        <FilterChips className="-mt-2 mb-4" groups={filterGroups} value={list.filters} onRemove={(key) => { setSelected([]); list.setFilter({ [key]: null }); }}>
-          {list.filters.tenantId && <Chip filter onRemove={() => list.setFilter({ tenantId: null, tenantName: null })}>{`Escritório: ${tenantName || 'selecionado'}`}</Chip>}
+        <FilterChips
+          className="-mt-2 mb-4"
+          groups={filterGroups}
+          value={list.filters}
+          onRemove={(key) => {
+            setSelected([]);
+            list.setFilter({ [key]: null });
+          }}
+        >
+          {list.filters.tenantId && (
+            <Chip
+              filter
+              onRemove={() => list.setFilter({ tenantId: null, tenantName: null })}
+            >{`Escritório: ${tenantName || 'selecionado'}`}</Chip>
+          )}
         </FilterChips>
         <BulkBar count={selected.length} onClear={() => setSelected([])}>
-          <Button size="sm" variant="outline" onClick={() => setBulk('revoke-sessions')}>Encerrar sessões</Button>
-          <Button size="sm" variant="outline" onClick={() => setBulk('unlock')}>Desbloquear</Button>
-          <Button size="sm" variant="outline" onClick={() => setBulk('password-reset')}>Enviar redefinição de senha</Button>
+          <Button size="sm" variant="outline" onClick={() => setBulk('revoke-sessions')}>
+            Encerrar sessões
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setBulk('unlock')}>
+            Desbloquear
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setBulk('password-reset')}>
+            Enviar redefinição de senha
+          </Button>
         </BulkBar>
         <Table
           caption="Usuários"
@@ -137,15 +263,39 @@ export function UsersTab({ stats }: { stats?: AccountsStats }) {
           rowMenu={menu}
           rowMenuLabel={(row) => `Ações para ${row.name}`}
           // A situação do menu lateral não é filtro: sem busca nem filtros, o vazio diz só que não há usuário nela.
-          empty={list.hasFilters
-            ? <EmptyState compact filtered title="Nenhum usuário encontrado" />
-            : status
-              ? <EmptyState compact illustration="team" title="Nenhum usuário nesta situação" />
-              : <EmptyState compact illustration="team" title="Nenhum usuário cadastrado" action={<Link to={accountsPath('offices')}>Ver escritórios</Link>} />}
+          empty={
+            list.hasFilters ? (
+              <EmptyState compact filtered title="Nenhum usuário encontrado" />
+            ) : status ? (
+              <EmptyState compact illustration="team" title="Nenhum usuário nesta situação" />
+            ) : (
+              <EmptyState
+                compact
+                illustration="team"
+                title="Nenhum usuário cadastrado"
+                action={<Link to={accountsPath('offices')}>Ver escritórios</Link>}
+              />
+            )
+          }
         />
-        {q.data && <Pagination page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={list.setPage} onPageSize={list.setPageSize} />}
+        {q.data && (
+          <Pagination
+            page={q.data.page}
+            pageSize={q.data.pageSize}
+            total={q.data.total}
+            onPage={list.setPage}
+            onPageSize={list.setPageSize}
+          />
+        )}
       </FilterSectionLayout>
-      {bulk && <UserBulkModal action={bulk} ids={selected} onClose={() => setBulk(null)} onDone={() => setSelected([])} />}
+      {bulk && (
+        <UserBulkModal
+          action={bulk}
+          ids={selected}
+          onClose={() => setBulk(null)}
+          onDone={() => setSelected([])}
+        />
+      )}
     </>
   );
 }

@@ -22,7 +22,8 @@ import {
   MoneyInput,
   PageHeader,
   Select,
-  PageLoading, Spinner,
+  PageLoading,
+  Spinner,
   TextInput,
   useConfirm,
   useToast,
@@ -299,7 +300,10 @@ export default function MatterValuesPage({
     try {
       const r = await api.post<{ indexMissing: boolean }>(`/matters/${id}/demands/recalculate`);
       setMissing(r.indexMissing);
-      if (r.indexMissing) toast.warning('Valores atualizados, exceto os que dependem de índices sem série histórica.', { id: toastId });
+      if (r.indexMissing)
+        toast.warning('Valores atualizados, exceto os que dependem de índices sem série histórica.', {
+          id: toastId,
+        });
       else toast.success('Valores atualizados.', { id: toastId });
       refresh();
     } catch (e) {
@@ -335,9 +339,11 @@ export default function MatterValuesPage({
           <Button variant="outline" loading={busy} disabled={!items.length} onClick={recalc}>
             Atualizar valores
           </Button>
-          {embedded
-            ? <SectionAction icon="plus" label="Adicionar valor" onClick={() => setModal({ demand: null })} />
-            : <AddButton label="Adicionar valor" onClick={() => setModal({ demand: null })} />}
+          {embedded ? (
+            <SectionAction icon="plus" label="Adicionar valor" onClick={() => setModal({ demand: null })} />
+          ) : (
+            <AddButton label="Adicionar valor" onClick={() => setModal({ demand: null })} />
+          )}
         </>
       )}
     </>
@@ -376,7 +382,17 @@ export default function MatterValuesPage({
         <Table
           selectionScope={id}
           onBulkComplete={refresh}
-          bulkActions={editable ? [{ label: 'Excluir valores', danger: true, run: row => api.del(`/matters/${id}/demands/${row.id}`) }] : []}
+          bulkActions={
+            editable
+              ? [
+                  {
+                    label: 'Excluir valores',
+                    danger: true,
+                    run: (row) => api.del(`/matters/${id}/demands/${row.id}`),
+                  },
+                ]
+              : []
+          }
           caption="Matérias e valores do processo"
           rows={items}
           rowKey={(d) => d.id}
@@ -394,35 +410,50 @@ export default function MatterValuesPage({
               ),
             },
             { key: 'date', header: 'Data base', width: COLUMN_WIDTH.date, render: (d) => date(d.baseDate) },
-            { key: 'index', header: 'Índice', width: COLUMN_WIDTH.short, render: (d) => d.indexCode ?? 'Sem correção' },
+            {
+              key: 'index',
+              header: 'Índice',
+              width: COLUMN_WIDTH.short,
+              render: (d) => d.indexCode ?? 'Sem correção',
+            },
             {
               key: 'interest',
-              header: 'Juros', width: COLUMN_WIDTH.short,
+              header: 'Juros',
+              width: COLUMN_WIDTH.short,
               render: (d) => (d.interestPct ? `${pct(d.interestPct)} a.m.` : '—'),
             },
-            { key: 'penalty', header: 'Multa', width: COLUMN_WIDTH.short, render: (d) => pct(d.penaltyPct) || '—' },
+            {
+              key: 'penalty',
+              header: 'Multa',
+              width: COLUMN_WIDTH.short,
+              render: (d) => pct(d.penaltyPct) || '—',
+            },
             { key: 'risk', header: 'Risco', width: COLUMN_WIDTH.short, render: (d) => d.riskLabel ?? '—' },
             {
               key: 'original',
-              header: 'Valor original', width: COLUMN_WIDTH.money,
+              header: 'Valor original',
+              width: COLUMN_WIDTH.money,
               align: 'right',
               render: (d) => formatBRL(d.originalValue),
             },
             {
               key: 'corrected',
-              header: 'Valor corrigido', width: COLUMN_WIDTH.money,
+              header: 'Valor corrigido',
+              width: COLUMN_WIDTH.money,
               align: 'right',
               render: (d) => (d.correctedValue === null ? 'Pendente' : formatBRL(d.correctedValue)),
             },
             {
               key: 'provision',
-              header: 'Provisão', width: COLUMN_WIDTH.money,
+              header: 'Provisão',
+              width: COLUMN_WIDTH.money,
               align: 'right',
               render: (d) => formatBRL(d.provisionValue),
             },
             {
               key: 'correctedProvision',
-              header: 'Provisão corrigida', width: COLUMN_WIDTH.money,
+              header: 'Provisão corrigida',
+              width: COLUMN_WIDTH.money,
               align: 'right',
               render: (d) => (d.correctedValue === null ? 'Pendente' : formatBRL(d.correctedProvisionValue)),
             },

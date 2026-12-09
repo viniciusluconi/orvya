@@ -2,8 +2,15 @@ import { describe, expect, it } from 'vitest';
 
 /** Pesos da Inter na interface (desde 29/11/2026): 400 para o texto regular e a navegação lateral e 500 para destaque. */
 const sources: Record<string, string> = {
-  ...import.meta.glob<string>(['/src/**/*.{ts,tsx,css}', '!/src/**/*.test.{ts,tsx}'], { query: '?raw', import: 'default', eager: true }),
-  ...import.meta.glob<string>(['../../../../packages/ui/src/**/*.{ts,tsx,css}', '!../../../../packages/ui/src/**/*.test.{ts,tsx}'], { query: '?raw', import: 'default', eager: true }),
+  ...import.meta.glob<string>(['/src/**/*.{ts,tsx,css}', '!/src/**/*.test.{ts,tsx}'], {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  }),
+  ...import.meta.glob<string>(
+    ['../../../../packages/ui/src/**/*.{ts,tsx,css}', '!../../../../packages/ui/src/**/*.test.{ts,tsx}'],
+    { query: '?raw', import: 'default', eager: true },
+  ),
 };
 
 const FORBIDDEN = [
@@ -13,13 +20,13 @@ const FORBIDDEN = [
   /fontWeight:[^,}]*?(?:\b(?!400\b|500\b)\d{3}\b|['"](?:bold|bolder|lighter)['"])/g,
 ];
 
-
 /**
  * Componentes que viram `[data-slot='button']`, a quem as regras de styles/global.css (fora das camadas do Tailwind) dão
  * o peso de todos os botões (o Medium com contorno): `font-medium` ou `font-semibold` na própria tag não chegam à tela
  * sem o `!`. As colunas ordenáveis (`data-table-sort`) recebem o 500 do cabeçalho de outra regra global.
  */
-const BUTTON_TAG = /<(?:Button|ShadButton|ShadcnButton|AppButton|ActionButton|IconButton|CalendarDayButton)\b/g;
+const BUTTON_TAG =
+  /<(?:Button|ShadButton|ShadcnButton|AppButton|ActionButton|IconButton|CalendarDayButton)\b/g;
 const BUTTON_WEIGHT = /(?<![\w-])font-(?:medium|semibold)(?![\w!-])/;
 
 /** Tag de abertura a partir do `<`, até o `>` que fica fora de chaves e de aspas (as props podem ocupar várias linhas). */
@@ -43,10 +50,18 @@ describe('pesos de fonte', () => {
     // As declarações @font-face dizem a faixa de pesos que cada arquivo da fonte atende (ex.: a Light, de 100 a 300), não
     // um peso usado na tela.
     const offenders = Object.entries(sources).flatMap(([file, text]) =>
-      text.split('\n').flatMap((line, index) => line.includes('@font-face') || (line.startsWith(":is(.sidebar-nav-item,") && line.endsWith('{ font-weight: 400; }')) || (line.startsWith(":is([data-slot='table-head'],") && line.endsWith('font-size: 11px; font-weight: 700; }')) ? [] :
-        FORBIDDEN.flatMap((pattern) => [...line.matchAll(pattern)]
-          .map((m) => `${file}:${index + 1} ${m[0]}`)),
-      ),
+      text
+        .split('\n')
+        .flatMap((line, index) =>
+          line.includes('@font-face') ||
+          (line.startsWith(':is(.sidebar-nav-item,') && line.endsWith('{ font-weight: 400; }')) ||
+          (line.startsWith(":is([data-slot='table-head'],") &&
+            line.endsWith('font-size: 11px; font-weight: 700; }'))
+            ? []
+            : FORBIDDEN.flatMap((pattern) =>
+                [...line.matchAll(pattern)].map((m) => `${file}:${index + 1} ${m[0]}`),
+              ),
+        ),
     );
     expect(Object.keys(sources).length).toBeGreaterThan(100);
     expect(offenders).toEqual([]);
@@ -57,7 +72,11 @@ describe('pesos de fonte', () => {
     for (const [file, text] of Object.entries(sources)) {
       if (!file.endsWith('.tsx')) continue;
       for (let match = BUTTON_TAG.exec(text); match; match = BUTTON_TAG.exec(text))
-        tags.push({ file, line: text.slice(0, match.index).split('\n').length, tag: openingTag(text, match.index) });
+        tags.push({
+          file,
+          line: text.slice(0, match.index).split('\n').length,
+          tag: openingTag(text, match.index),
+        });
     }
     const offenders = tags
       .filter(({ tag }) => BUTTON_WEIGHT.test(tag) && !tag.includes('data-table-sort'))

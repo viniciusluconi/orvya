@@ -21,7 +21,7 @@ use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
- * Chat do Amicus (página "Perguntar ao Amicus") com o motor falso: a conversa guardada só para a pessoa, a resposta em
+ * Chat do Captain (página "Perguntar ao Captain") com o motor falso: a conversa guardada só para a pessoa, a resposta em
  * eventos (texto, consultas às ferramentas, propostas), os itens citados com @ lidos com as permissões de quem pergunta
  * e sem os processos em segredo de justiça, as habilidades, a falha, o refazer e a interrupção.
  */
@@ -92,7 +92,7 @@ class CaptainChatTest extends TestCase
         $this->assertSame('Encontrei **1 processo**: Revisional Silva.', $done['message']['content']);
         $this->assertSame(['tool', 'text'], array_column($done['message']['parts'], 'type'));
         $this->assertSame('OK', $done['message']['status']);
-        $this->assertSame('CAPTAIN', $done['message']['provider']);
+        $this->assertSame(OfficePolicy::DEFAULT_MODEL, CaptainChatMessage::admin()->where('role', 'ASSISTANT')->orderByDesc('createdAt')->value('model'));
         $chatId = $done['chat']['id'];
         $this->assertSame('Quais processos do Silva estão ativos?', $done['chat']['title']);
 

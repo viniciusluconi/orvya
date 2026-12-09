@@ -30,7 +30,11 @@ export function useNotificationMarks(rows: AlertRow[]) {
   const refresh = useCallback(() => qc.invalidateQueries({ queryKey: ['alerts'] }), [qc]);
   const reset = useCallback(() => setChanged((map) => (map.size ? new Map() : map)), []);
 
-  const change = async (a: AlertRow, patch: Partial<Pick<AlertRow, 'readAt' | 'important'>>, request: () => Promise<unknown>) => {
+  const change = async (
+    a: AlertRow,
+    patch: Partial<Pick<AlertRow, 'readAt' | 'important'>>,
+    request: () => Promise<unknown>,
+  ) => {
     if (pending.current.has(a.id)) return;
     pending.current.add(a.id);
     setChanged((map) => new Map(map).set(a.id, { ...a, ...patch }));
@@ -44,23 +48,34 @@ export function useNotificationMarks(rows: AlertRow[]) {
       pending.current.delete(a.id);
     }
   };
-  const markRead = (a: AlertRow) => change(a, { readAt: new Date().toISOString() }, () => api.post(`/alerts/${a.id}/read`, { createdAt: a.createdAt }));
+  const markRead = (a: AlertRow) =>
+    change(a, { readAt: new Date().toISOString() }, () =>
+      api.post(`/alerts/${a.id}/read`, { createdAt: a.createdAt }),
+    );
 
   return {
     items,
     refresh,
     reset,
-    toggleRead: (a: AlertRow) => void (a.readAt
-      ? change(a, { readAt: null }, () => api.post(`/alerts/${a.id}/unread`, { createdAt: a.createdAt }))
-      : markRead(a)),
-    toggleImportant: (a: AlertRow) => void change(a, { important: !a.important }, () => api.patch(`/alerts/${a.id}/important`, { important: !a.important })),
+    toggleRead: (a: AlertRow) =>
+      void (a.readAt
+        ? change(a, { readAt: null }, () => api.post(`/alerts/${a.id}/unread`, { createdAt: a.createdAt }))
+        : markRead(a)),
+    toggleImportant: (a: AlertRow) =>
+      void change(a, { important: !a.important }, () =>
+        api.patch(`/alerts/${a.id}/important`, { important: !a.important }),
+      ),
     /** Com vínculo, marca como lida e leva a ele (`go`); sem vínculo, só fica lida, no lugar, como pela bolinha. */
     open: (a: AlertRow, go: (link: string) => void) => {
       if (!a.link) {
         if (!a.readAt) void markRead(a);
         return;
       }
-      if (!a.readAt) void api.post(`/alerts/${a.id}/read`, { createdAt: a.createdAt }).then(refresh).catch((error) => toast.error(errorMessage(error)));
+      if (!a.readAt)
+        void api
+          .post(`/alerts/${a.id}/read`, { createdAt: a.createdAt })
+          .then(refresh)
+          .catch((error) => toast.error(errorMessage(error)));
       go(a.link);
     },
   };

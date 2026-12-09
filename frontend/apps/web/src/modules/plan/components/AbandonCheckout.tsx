@@ -46,10 +46,13 @@ export function AbandonCheckoutModal({
     <ConfirmDialog
       open
       title={switching ? 'Trocar a contratação em aberto?' : 'Desistir da contratação?'}
-      message={<p className="m-0">
-        A contratação do plano <strong>{planName}</strong> e a fatura em aberto serão canceladas. O escritório volta à
-        situação anterior ao checkout (período de teste ou plano atual), sem perder dados.
-      </p>}
+      message={
+        <p className="m-0">
+          A contratação do plano <strong>{planName}</strong> e a fatura em aberto serão canceladas. O
+          escritório volta à situação anterior ao checkout (período de teste ou plano atual), sem perder
+          dados.
+        </p>
+      }
       warning="Se você já pagou, não desista: aguarde alguns instantes para a confirmação do provedor."
       cancelLabel="Manter contratação"
       confirmLabel={switching ? 'Cancelar e escolher outro' : 'Desistir da contratação'}

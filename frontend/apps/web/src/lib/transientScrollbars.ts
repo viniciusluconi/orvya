@@ -13,10 +13,14 @@ const timers = new WeakMap<Element, number>();
 function flash(el: Element) {
   el.setAttribute('data-scrolling', '');
   window.clearTimeout(timers.get(el));
-  timers.set(el, window.setTimeout(() => el.removeAttribute('data-scrolling'), HIDE_AFTER_MS));
+  timers.set(
+    el,
+    window.setTimeout(() => el.removeAttribute('data-scrolling'), HIDE_AFTER_MS),
+  );
 }
 
-const scrollable = (el: Element) => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1;
+const scrollable = (el: Element) =>
+  el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1;
 
 /** Painel recém-aberto: mostra a barra de cada parte que rola (o próprio painel ou uma lista dentro dele). */
 function flashOpened(root: Element) {
@@ -29,12 +33,16 @@ function flashOpened(root: Element) {
 }
 
 export function installTransientScrollbars() {
-  document.addEventListener('scroll', (event) => {
-    const el = event.target;
-    // Qualquer área interna que role; a rolagem da página (alvo = document) fica de fora.
-    if (!(el instanceof Element)) return;
-    flash(el);
-  }, { capture: true, passive: true });
+  document.addEventListener(
+    'scroll',
+    (event) => {
+      const el = event.target;
+      // Qualquer área interna que role; a rolagem da página (alvo = document) fica de fora.
+      if (!(el instanceof Element)) return;
+      flash(el);
+    },
+    { capture: true, passive: true },
+  );
 
   new MutationObserver((mutations) => {
     for (const m of mutations) {
@@ -42,7 +50,8 @@ export function installTransientScrollbars() {
         if (!(node instanceof Element)) continue;
         const panels = node.matches(PANELS) ? [node] : [...node.querySelectorAll(PANELS)];
         // Espera o painel ser posicionado e medido antes de verificar se ele rola.
-        if (panels.length) requestAnimationFrame(() => requestAnimationFrame(() => panels.forEach(flashOpened)));
+        if (panels.length)
+          requestAnimationFrame(() => requestAnimationFrame(() => panels.forEach(flashOpened)));
       }
     }
   }).observe(document.body, { childList: true, subtree: true });

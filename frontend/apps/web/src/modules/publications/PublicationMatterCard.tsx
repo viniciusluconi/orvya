@@ -9,13 +9,18 @@ import type { MatterRef, PublicationDetail } from './types';
 
 /** O título completo do processo, em uma linha: "Ficha 4525 - 5003147-12.2026.8.24.0060 - M de Cristo x Fabiano Camargo". */
 export function matterTitle(matter: MatterRef, processNumber?: string | null): string {
-  return [`Ficha ${matter.recordNumber}`, processNumber || matter.sublabel, matter.label].filter(Boolean).join(' - ');
+  return [`Ficha ${matter.recordNumber}`, processNumber || matter.sublabel, matter.label]
+    .filter(Boolean)
+    .join(' - ');
 }
 
 /** O processo como link de texto, no azul primário, com o título completo. */
 function MatterLink({ matter }: { matter: MatterRef }) {
   return (
-    <Link to={`/app/matters/${matter.id}`} className="text-sm text-primary-text tabular-nums [overflow-wrap:anywhere] hover:underline focus-visible:underline">
+    <Link
+      to={`/app/matters/${matter.id}`}
+      className="text-sm text-primary-text tabular-nums [overflow-wrap:anywhere] hover:underline focus-visible:underline"
+    >
       {matterTitle(matter)}
     </Link>
   );
@@ -26,7 +31,17 @@ function MatterLink({ matter }: { matter: MatterRef }) {
  * Sem vínculo: o processo com o mesmo número, em um clique, ou a busca por título e número; sem processo com o número,
  * o cadastro dele já com o número preenchido, voltando para cá. Vincular não conclui: a publicação segue na mesma aba.
  */
-export function PublicationMatterCard({ publication: p, readOnly, returnTo, onLinked }: { publication: PublicationDetail; readOnly: boolean; returnTo: string; onLinked: (p: PublicationDetail) => void }) {
+export function PublicationMatterCard({
+  publication: p,
+  readOnly,
+  returnTo,
+  onLinked,
+}: {
+  publication: PublicationDetail;
+  readOnly: boolean;
+  returnTo: string;
+  onLinked: (p: PublicationDetail) => void;
+}) {
   const toast = useToast();
   const qc = useQueryClient();
   const [changing, setChanging] = useState(false);
@@ -38,7 +53,12 @@ export function PublicationMatterCard({ publication: p, readOnly, returnTo, onLi
     mutationFn: (matterId: string) => api.post<PublicationDetail>(`/publications/${p.id}/link`, { matterId }),
     onMutate: () => toast.loading('Vinculando a publicação ao processo…'),
     onSuccess: (updated, _matterId, id) => {
-      toast.success(updated.matter ? `Publicação vinculada ao processo ${updated.matter.label}.` : 'Publicação vinculada ao processo.', { id });
+      toast.success(
+        updated.matter
+          ? `Publicação vinculada ao processo ${updated.matter.label}.`
+          : 'Publicação vinculada ao processo.',
+        { id },
+      );
       setChanging(false);
       setChoice(null);
       setError(null);
@@ -58,19 +78,34 @@ export function PublicationMatterCard({ publication: p, readOnly, returnTo, onLi
   return (
     <Card
       title="Processo"
-      action={canLink && p.matter && !changing && (
-        <Button variant="link" size="inline" onClick={() => setChanging(true)} disabled={link.isPending}>Trocar</Button>
-      )}
+      action={
+        canLink &&
+        p.matter &&
+        !changing && (
+          <Button variant="link" size="inline" onClick={() => setChanging(true)} disabled={link.isPending}>
+            Trocar
+          </Button>
+        )
+      }
     >
       <div className="stack-sm">
         {p.matter && !changing && (
           <>
             <MatterLink matter={p.matter} />
-            {p.status === 'RECEIVED' && <p className="m-0 text-sm text-muted-foreground">Ao concluir, a publicação entra nos andamentos deste processo.</p>}
+            {p.status === 'RECEIVED' && (
+              <p className="m-0 text-sm text-muted-foreground">
+                Ao concluir, a publicação entra nos andamentos deste processo.
+              </p>
+            )}
             {p.status === 'ASSIGNED' && (
               <p className="m-0 text-sm text-muted-foreground">
                 A publicação está nos andamentos do processo.{' '}
-                <Link className="text-primary-text hover:underline" to={`/app/matters/${p.matter.id}?tab=events`}>Ver andamentos</Link>
+                <Link
+                  className="text-primary-text hover:underline"
+                  to={`/app/matters/${p.matter.id}?tab=events`}
+                >
+                  Ver andamentos
+                </Link>
               </p>
             )}
           </>
@@ -80,19 +115,35 @@ export function PublicationMatterCard({ publication: p, readOnly, returnTo, onLi
             <MatterLink matter={suggestion} />
             {canLink && (
               <div className="flex flex-wrap items-center gap-2">
-                <Button size="sm" loading={link.isPending} onClick={() => link.mutate(suggestion.id)}>Vincular a este processo</Button>
-                <Button size="sm" variant="ghost" disabled={link.isPending} onClick={() => setChanging(true)}>Escolher outro</Button>
+                <Button size="sm" loading={link.isPending} onClick={() => link.mutate(suggestion.id)}>
+                  Vincular a este processo
+                </Button>
+                <Button size="sm" variant="ghost" disabled={link.isPending} onClick={() => setChanging(true)}>
+                  Escolher outro
+                </Button>
               </div>
             )}
           </>
         )}
         {!p.matter && !suggestion && !choosing && (
-          <p className="m-0 text-sm text-muted-foreground">{p.status === 'ASSIGNED' ? 'Concluída sem processo vinculado.' : 'Esta publicação não está vinculada a um processo.'}</p>
+          <p className="m-0 text-sm text-muted-foreground">
+            {p.status === 'ASSIGNED'
+              ? 'Concluída sem processo vinculado.'
+              : 'Esta publicação não está vinculada a um processo.'}
+          </p>
         )}
         {choosing && (
           <>
-            {!p.matter && !suggestion && <p className="m-0 text-sm text-muted-foreground">Vincule a publicação ao processo dela: ao concluir, ela entra nos andamentos do processo.</p>}
-            <Field label={p.matter ? 'Novo processo' : 'Processo'} htmlFor="publication-matter" error={error ?? undefined}>
+            {!p.matter && !suggestion && (
+              <p className="m-0 text-sm text-muted-foreground">
+                Vincule a publicação ao processo dela: ao concluir, ela entra nos andamentos do processo.
+              </p>
+            )}
+            <Field
+              label={p.matter ? 'Novo processo' : 'Processo'}
+              htmlFor="publication-matter"
+              error={error ?? undefined}
+            >
               <Autocomplete
                 id="publication-matter"
                 value={choice}
@@ -107,15 +158,35 @@ export function PublicationMatterCard({ publication: p, readOnly, returnTo, onLi
               />
             </Field>
             <div className="flex flex-wrap items-center gap-2">
-              <Button size="sm" loading={link.isPending} disabled={!choice} onClick={() => choice && link.mutate(choice.id)}>Vincular</Button>
+              <Button
+                size="sm"
+                loading={link.isPending}
+                disabled={!choice}
+                onClick={() => choice && link.mutate(choice.id)}
+              >
+                Vincular
+              </Button>
               {(p.matter || suggestion) && (
-                <Button size="sm" variant="cancel" disabled={link.isPending} onClick={() => { setChanging(false); setChoice(null); setError(null); }}>Cancelar</Button>
+                <Button
+                  size="sm"
+                  variant="cancel"
+                  disabled={link.isPending}
+                  onClick={() => {
+                    setChanging(false);
+                    setChoice(null);
+                    setError(null);
+                  }}
+                >
+                  Cancelar
+                </Button>
               )}
             </div>
             {processNumber && !p.matter && !suggestion && (
               <p className="m-0 text-sm text-muted-foreground">
                 Nenhum processo cadastrado com o número <span className="tabular-nums">{processNumber}</span>.{' '}
-                <Link className="text-primary-text hover:underline" to={register}>Cadastrar processo</Link>
+                <Link className="text-primary-text hover:underline" to={register}>
+                  Cadastrar processo
+                </Link>
               </p>
             )}
           </>

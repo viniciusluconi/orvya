@@ -1,21 +1,41 @@
-export interface GoogleCredentialResponse { credential: string }
+export interface GoogleCredentialResponse {
+  credential: string;
+}
 export const GOOGLE_IDENTITY_LOGIN_URI = 'https://app.orvya.net/api/v1/auth/google/callback';
 export interface GoogleIdentityServices {
   initialize(options: {
-    client_id: string; nonce: string; context: 'signin'; ux_mode: 'popup'; login_uri: string;
-    auto_select: boolean; cancel_on_tap_outside: boolean; itp_support: boolean; callback: (response: GoogleCredentialResponse) => void;
+    client_id: string;
+    nonce: string;
+    context: 'signin';
+    ux_mode: 'popup';
+    login_uri: string;
+    auto_select: boolean;
+    cancel_on_tap_outside: boolean;
+    itp_support: boolean;
+    callback: (response: GoogleCredentialResponse) => void;
   }): void;
-  renderButton(element: HTMLElement, options: {
-    type: 'standard'; shape: 'rectangular'; theme: 'outline'; text: 'continue_with';
-    size: 'large'; locale: 'pt-BR'; logo_alignment: 'left'; width: number;
-  }): void;
+  renderButton(
+    element: HTMLElement,
+    options: {
+      type: 'standard';
+      shape: 'rectangular';
+      theme: 'outline';
+      text: 'continue_with';
+      size: 'large';
+      locale: 'pt-BR';
+      logo_alignment: 'left';
+      width: number;
+    },
+  ): void;
   prompt(): void;
   cancel(): void;
   disableAutoSelect(): void;
 }
 
 declare global {
-  interface Window { google?: { accounts: { id: GoogleIdentityServices } } }
+  interface Window {
+    google?: { accounts: { id: GoogleIdentityServices } };
+  }
 }
 
 const SIGNED_OUT = 'orvya:google-signed-out-at';
@@ -49,8 +69,11 @@ export function loadGoogleIdentityServices(): Promise<GoogleIdentityServices> {
 }
 
 export function googleAutoSelectEnabled() {
-  try { return Date.now() - Number(localStorage.getItem(SIGNED_OUT) || 0) > 86_400_000; }
-  catch { return false; }
+  try {
+    return Date.now() - Number(localStorage.getItem(SIGNED_OUT) || 0) > 86_400_000;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -58,10 +81,22 @@ export function googleAutoSelectEnabled() {
  * `disableAutoSelect` grava o estado nos cookies do Google, como ele recomenda para evitar o ciclo de sair e entrar.
  */
 export function disableGoogleAutoSelect() {
-  try { window.google?.accounts?.id?.disableAutoSelect(); } catch { /* O logout da API já foi concluído. */ }
-  try { localStorage.setItem(SIGNED_OUT, String(Date.now())); } catch { /* Armazenamento indisponível. */ }
+  try {
+    window.google?.accounts?.id?.disableAutoSelect();
+  } catch {
+    /* O logout da API já foi concluído. */
+  }
+  try {
+    localStorage.setItem(SIGNED_OUT, String(Date.now()));
+  } catch {
+    /* Armazenamento indisponível. */
+  }
 }
 
 export function clearGoogleSignedOut() {
-  try { localStorage.removeItem(SIGNED_OUT); } catch { /* Armazenamento indisponível. */ }
+  try {
+    localStorage.removeItem(SIGNED_OUT);
+  } catch {
+    /* Armazenamento indisponível. */
+  }
 }

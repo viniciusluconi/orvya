@@ -33,7 +33,8 @@ function warnOnce(message: string) {
  * utilitários size-*, e o SVG preserva as proporções do arquivo original.
  */
 export const SymbolIcon = forwardRef<HTMLSpanElement, AppIconProps & { name: IconName }>(function SymbolIcon(
-  { name, size, className, style, ...props }, ref,
+  { name, size, className, style, ...props },
+  ref,
 ) {
   const known = Object.hasOwn(ICON_PATHS, name);
   if (!known) warnOnce(`Ícone não cadastrado: ${name}`);
@@ -42,24 +43,36 @@ export const SymbolIcon = forwardRef<HTMLSpanElement, AppIconProps & { name: Ico
   const { viewBox, d } = entry;
   // Lucide: traço de 2 na grade de 24, pontas e junções redondas; marcas (WhatsApp) seguem preenchidas.
   const drawing = entry.stroke
-    ? { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
+    ? {
+        fill: 'none',
+        stroke: 'currentColor',
+        strokeWidth: 2,
+        strokeLinecap: 'round' as const,
+        strokeLinejoin: 'round' as const,
+      }
     : { fill: 'currentColor' };
   const labelled = !!(props['aria-label'] || props['aria-labelledby']);
-  return <span
-    data-slot="icon"
-    {...props}
-    ref={ref}
-    data-symbol={name}
-    data-icon-missing={!known || undefined}
-    role={props.role ?? (labelled ? 'img' : undefined)}
-    aria-hidden={props['aria-hidden'] ?? ((!labelled && !props.role) || undefined)}
-    className={cn('app-icon', className)}
-    style={size ? { '--icon-size': size === '100%' ? size : `var(--icon-${size})`, ...style } as CSSProperties : style}
-  >
-    <svg viewBox={viewBox} {...drawing} aria-hidden="true" focusable="false">
-      <path d={d} />
-    </svg>
-  </span>;
+  return (
+    <span
+      data-slot="icon"
+      {...props}
+      ref={ref}
+      data-symbol={name}
+      data-icon-missing={!known || undefined}
+      role={props.role ?? (labelled ? 'img' : undefined)}
+      aria-hidden={props['aria-hidden'] ?? ((!labelled && !props.role) || undefined)}
+      className={cn('app-icon', className)}
+      style={
+        size
+          ? ({ '--icon-size': size === '100%' ? size : `var(--icon-${size})`, ...style } as CSSProperties)
+          : style
+      }
+    >
+      <svg viewBox={viewBox} {...drawing} aria-hidden="true" focusable="false">
+        <path d={d} />
+      </svg>
+    </span>
+  );
 });
 function icon(name: IconName) {
   return forwardRef<HTMLSpanElement, AppIconProps>(function Icon(props, ref) {

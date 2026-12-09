@@ -26,9 +26,14 @@ export default function MattersHistoryPage() {
   const [term, setTerm] = useState('');
   const [q, setQ] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  const { query, rows: items, pagination } = usePagedQuery({
+  const {
+    query,
+    rows: items,
+    pagination,
+  } = usePagedQuery({
     queryKey: ['movements', { source, q }],
-    queryFn: (page, signal) => api.get<Page>('/movements', { source, q: q ?? undefined, ...page }, { signal }),
+    queryFn: (page, signal) =>
+      api.get<Page>('/movements', { source, q: q ?? undefined, ...page }, { signal }),
   });
   const refresh = () => qc.invalidateQueries({ queryKey: ['movements'] });
   const actions = useMovementActions(refresh);
@@ -41,32 +46,57 @@ export default function MattersHistoryPage() {
         actions={<AddButton label="Adicionar andamento" onClick={() => setAdding(true)} />}
       />
       <div className="row" style={{ marginBottom: 'var(--space-5)', gap: 'var(--space-5)' }}>
-        <SearchField inputLabel="Pesquisar andamentos" value={term}
-              onChange={(value) => setTerm(value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && term.trim()) {
-                  setQ(term.trim());
-                  setTerm('');
-                }
-              }} style={{ flex: 1 }} className="min-w-[min(100%,16rem)]" actions={<>
-</>} />
-        <Segmented ariaLabel="Fonte" value={source} onChange={setSource} options={[{ value: 'ALL', label: 'Todos' }, { value: 'MANUAL', label: 'Manuais' }, { value: 'AUTOMATIC', label: 'Automáticos' }]} />
+        <SearchField
+          inputLabel="Pesquisar andamentos"
+          value={term}
+          onChange={(value) => setTerm(value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && term.trim()) {
+              setQ(term.trim());
+              setTerm('');
+            }
+          }}
+          style={{ flex: 1 }}
+          className="min-w-[min(100%,16rem)]"
+          actions={<></>}
+        />
+        <Segmented
+          ariaLabel="Fonte"
+          value={source}
+          onChange={setSource}
+          options={[
+            { value: 'ALL', label: 'Todos' },
+            { value: 'MANUAL', label: 'Manuais' },
+            { value: 'AUTOMATIC', label: 'Automáticos' },
+          ]}
+        />
       </div>
-      {(q) && (
+      {q && (
         <div className={filterChips} style={{ marginBottom: 'var(--space-5)' }}>
-          {q && <Chip filter onRemove={() => setQ(null)}>{q}</Chip>}
-
+          {q && (
+            <Chip filter onRemove={() => setQ(null)}>
+              {q}
+            </Chip>
+          )}
         </div>
       )}
       <Card>
-        {query.isError ? <ErrorCard error={query.error} onRetry={() => query.refetch()} /> : query.isLoading ? (
+        {query.isError ? (
+          <ErrorCard error={query.error} onRetry={() => query.refetch()} />
+        ) : query.isLoading ? (
           <Skeleton count={5} height={20} />
         ) : items.length === 0 ? (
           <EmptyState
             illustration="history"
-            title={q || source !== 'ALL' ? 'Nenhum andamento encontrado' : 'Acompanhe as movimentações dos seus processos'}
+            title={
+              q || source !== 'ALL'
+                ? 'Nenhum andamento encontrado'
+                : 'Acompanhe as movimentações dos seus processos'
+            }
             filtered={!!q || source !== 'ALL'}
-            description={q || source !== 'ALL' ? undefined : 'Os andamentos manuais e os dos tribunais aparecem aqui.'}
+            description={
+              q || source !== 'ALL' ? undefined : 'Os andamentos manuais e os dos tribunais aparecem aqui.'
+            }
           />
         ) : (
           <MovementList
@@ -79,7 +109,12 @@ export default function MattersHistoryPage() {
             onEdit={actions.edit}
             onDelete={actions.remove}
             onCreateActivity={(mv, kind) =>
-              quickAdd(kind, { matterId: mv.matterId, matterLabel: mv.matter?.title, movementId: mv.id, onSaved: refresh })
+              quickAdd(kind, {
+                matterId: mv.matterId,
+                matterLabel: mv.matter?.title,
+                movementId: mv.id,
+                onSaved: refresh,
+              })
             }
           />
         )}

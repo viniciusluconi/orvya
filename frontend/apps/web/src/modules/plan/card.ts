@@ -20,10 +20,29 @@ export const CARD_BRAND_LABEL: Record<CardBrand, string> = {
 
 // Faixas de BIN (6 dígitos) da Elo, que divide prefixos com Visa e Mastercard e por isso é conferida antes delas.
 const ELO_BINS: [number, number][] = [
-  [401178, 401179], [431274, 431274], [438935, 438935], [451416, 451416], [457393, 457393], [457631, 457632],
-  [504175, 504175], [506699, 506778], [509000, 509999], [627780, 627780], [636297, 636297], [636368, 636368],
-  [650031, 650033], [650035, 650051], [650405, 650439], [650485, 650538], [650541, 650598], [650700, 650718],
-  [650720, 650727], [650901, 650978], [651652, 651679], [655000, 655019], [655021, 655058],
+  [401178, 401179],
+  [431274, 431274],
+  [438935, 438935],
+  [451416, 451416],
+  [457393, 457393],
+  [457631, 457632],
+  [504175, 504175],
+  [506699, 506778],
+  [509000, 509999],
+  [627780, 627780],
+  [636297, 636297],
+  [636368, 636368],
+  [650031, 650033],
+  [650035, 650051],
+  [650405, 650439],
+  [650485, 650538],
+  [650541, 650598],
+  [650700, 650718],
+  [650720, 650727],
+  [650901, 650978],
+  [651652, 651679],
+  [655000, 655019],
+  [655021, 655058],
 ];
 const HIPERCARD_BINS = [606282, 384100, 384140, 384160];
 
@@ -63,7 +82,8 @@ export function isValidCardNumber(value: string) {
 export function formatCardNumber(value: string) {
   const brand = detectCardBrand(value);
   const digits = onlyDigits(value).slice(0, brand === 'AMEX' ? 15 : 19);
-  const groups = brand === 'AMEX' ? [4, 6, 5] : brand === 'DINERS' && digits.length <= 14 ? [4, 6, 4] : [4, 4, 4, 4, 3];
+  const groups =
+    brand === 'AMEX' ? [4, 6, 5] : brand === 'DINERS' && digits.length <= 14 ? [4, 6, 4] : [4, 4, 4, 4, 3];
   const parts: string[] = [];
   let start = 0;
   for (const size of groups) {
@@ -111,20 +131,36 @@ export const cardFormSchema = z
       if (message) ctx.addIssue({ code: 'custom', message });
     }),
     ccv: z.string().regex(/^\d{3,4}$/, 'Código de segurança inválido.'),
-    holderName: z.string().trim().min(2, 'Informe o nome impresso no cartão.').max(100, 'Use até 100 caracteres.'),
+    holderName: z
+      .string()
+      .trim()
+      .min(2, 'Informe o nome impresso no cartão.')
+      .max(100, 'Use até 100 caracteres.'),
     document: z.string().refine(isValidCpfCnpj, 'CPF/CNPJ inválido.'),
-    phone: z.string().refine((v) => [10, 11].includes(onlyDigits(v).length), 'Celular inválido. Informe DDD e número.'),
+    phone: z
+      .string()
+      .refine((v) => [10, 11].includes(onlyDigits(v).length), 'Celular inválido. Informe DDD e número.'),
     postalCode: z.string().refine((v) => onlyDigits(v).length === 8, 'CEP inválido.'),
-    addressNumber: z.string().trim().min(1, 'Informe o número do endereço.').max(20, 'Use até 20 caracteres.'),
+    addressNumber: z
+      .string()
+      .trim()
+      .min(1, 'Informe o número do endereço.')
+      .max(20, 'Use até 20 caracteres.'),
   })
   .superRefine((value, ctx) => {
     const size = cvvLength(detectCardBrand(value.number));
     if (/^\d{3,4}$/.test(value.ccv) && value.ccv.length !== size)
-      ctx.addIssue({ code: 'custom', path: ['ccv'], message: `Informe os ${size} dígitos do código de segurança.` });
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ccv'],
+        message: `Informe os ${size} dígitos do código de segurança.`,
+      });
   });
 export type CardForm = z.input<typeof cardFormSchema>;
 
-export const emptyCard = (holder: Partial<Pick<CardForm, 'document' | 'phone' | 'postalCode' | 'addressNumber'>> = {}): CardForm => ({
+export const emptyCard = (
+  holder: Partial<Pick<CardForm, 'document' | 'phone' | 'postalCode' | 'addressNumber'>> = {},
+): CardForm => ({
   number: '',
   expiry: '',
   ccv: '',

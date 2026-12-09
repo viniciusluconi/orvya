@@ -20,7 +20,14 @@ export const officeSchema = z.object({
   document: cpfCnpj,
   oabNumber: optStr,
   ccm: optStr,
-  email: z.string().trim().toLowerCase().email('E-mail inválido.').optional().nullable().or(z.literal('').transform(() => null)),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .email('E-mail inválido.')
+    .optional()
+    .nullable()
+    .or(z.literal('').transform(() => null)),
   phone: optStr,
   website: optStr,
   address: addressSchema.nullable().optional(),
@@ -34,9 +41,19 @@ export const taxRuleSchema = z.object({
 });
 
 export const billingSettingsSchema = z.object({
-  nextInvoiceNumber: z.coerce.number({ error: 'Obrigatório' }).int('Número inválido').min(1, 'Número inválido'),
+  nextInvoiceNumber: z.coerce
+    .number({ error: 'Obrigatório' })
+    .int('Número inválido')
+    .min(1, 'Número inválido'),
   serviceType: optStr.optional(),
-  notes: z.string().trim().max(2000, 'Máximo de 2000 caracteres').optional().nullable().transform((v) => (v ? v : null)).optional(),
+  notes: z
+    .string()
+    .trim()
+    .max(2000, 'Máximo de 2000 caracteres')
+    .optional()
+    .nullable()
+    .transform((v) => (v ? v : null))
+    .optional(),
   taxes: z.array(taxRuleSchema).max(10).default([]),
   simplesNacional: z.boolean().default(false),
 });
@@ -44,7 +61,13 @@ export const billingSettingsSchema = z.object({
 // ---------------- Meu perfil ----------------
 export const profileSchema = z.object({
   name: z.string({ error: 'Obrigatório' }).trim().min(2, 'Informe seu nome.').max(120),
-  nickname: z.string().trim().max(60, 'Máximo de 60 caracteres').optional().nullable().transform((v) => (v ? v : null)),
+  nickname: z
+    .string()
+    .trim()
+    .max(60, 'Máximo de 60 caracteres')
+    .optional()
+    .nullable()
+    .transform((v) => (v ? v : null)),
 });
 export type ProfileInput = z.infer<typeof profileSchema>;
 

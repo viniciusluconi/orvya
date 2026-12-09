@@ -21,7 +21,11 @@ import { api, errorMessage } from '@/lib/api';
 export const SEARCH_KEY = ['lawsuit-monitors'] as const;
 
 export type ResultsTab = 'individual' | 'batch' | 'links';
-export const RESULTS_TAB_GROUP: Record<ResultsTab, 'INDIVIDUAL' | 'BATCH' | 'LINKS'> = { individual: 'INDIVIDUAL', batch: 'BATCH', links: 'LINKS' };
+export const RESULTS_TAB_GROUP: Record<ResultsTab, 'INDIVIDUAL' | 'BATCH' | 'LINKS'> = {
+  individual: 'INDIVIDUAL',
+  batch: 'BATCH',
+  links: 'LINKS',
+};
 
 export interface SearchResultItem {
   resultIndex: number;
@@ -95,13 +99,17 @@ export const isLink = (search: LawsuitSearch) => search.mode === 'LINK';
 export const isSuspended = (search: LawsuitSearch) => search.monitoringStatus === 'SUSPENDED';
 export const isPaused = (search: LawsuitSearch) => search.status === 'PAUSED' || !!search.pausedAt;
 export const canManageSearch = (search: LawsuitSearch) => !isLink(search) && search.canManage !== false;
-export const canPauseSearch = (search: LawsuitSearch) => canManageSearch(search) && !isPaused(search) && (search.canPause ?? isSearchPending(search));
+export const canPauseSearch = (search: LawsuitSearch) =>
+  canManageSearch(search) && !isPaused(search) && (search.canPause ?? isSearchPending(search));
 export const canResumeSearch = (search: LawsuitSearch) => canManageSearch(search) && isPaused(search);
 
 /** A busca (ou a coleta do vínculo, ou a importação automática) ainda está em execução no servidor. */
 export const isSearchPending = (search: LawsuitSearch) =>
-  !isSuspended(search) && !isPaused(search) &&
-  (!!search.autoImportPending || LAWSUIT_MONITOR_PENDING_STATUSES.includes(search.status) || search.monitoringStatus === 'PENDING');
+  !isSuspended(search) &&
+  !isPaused(search) &&
+  (!!search.autoImportPending ||
+    LAWSUIT_MONITOR_PENDING_STATUSES.includes(search.status) ||
+    search.monitoringStatus === 'PENDING');
 
 export type SearchActivity = 'running' | 'found' | 'partial' | 'failed' | null;
 
@@ -116,7 +124,9 @@ const ACTIVITY_WINDOW_MS = 24 * 60 * 60 * 1000;
 export function searchActivity(items: LawsuitSearch[], now = Date.now()): SearchActivity {
   const searches = items.filter((s) => !isLink(s));
   if (searches.some(isSearchPending)) return 'running';
-  const recent = searches.filter((s) => now - new Date(s.finishedAt ?? s.createdAt).getTime() <= ACTIVITY_WINDOW_MS);
+  const recent = searches.filter(
+    (s) => now - new Date(s.finishedAt ?? s.createdAt).getTime() <= ACTIVITY_WINDOW_MS,
+  );
   const found = recent.some((s) => s.status === 'FOUND' || s.status === 'LINKED');
   const failed = recent.some((s) => s.status === 'FAILED');
   return found && failed ? 'partial' : found ? 'found' : failed ? 'failed' : null;
@@ -125,7 +135,8 @@ export function searchActivity(items: LawsuitSearch[], now = Date.now()): Search
 export function useSearchActivity(enabled: boolean) {
   const q = useQuery({
     queryKey: [...SEARCH_KEY, 'activity'],
-    queryFn: ({ signal }) => api.get<{ items: LawsuitSearch[] }>('/lawsuit-monitors', { limit: 30 }, { signal }),
+    queryFn: ({ signal }) =>
+      api.get<{ items: LawsuitSearch[] }>('/lawsuit-monitors', { limit: 30 }, { signal }),
     enabled,
     refetchInterval: (query) => (query.state.data?.items.some(isSearchPending) ? 5000 : 60_000),
   });
@@ -134,14 +145,20 @@ export function useSearchActivity(enabled: boolean) {
 
 /** Nome da busca: o número, a inscrição ou o processo vinculado. */
 export const searchTitle = (search: LawsuitSearch) =>
-  search.cnjFormatted ?? (search.oabNumber ? `OAB ${search.oabNumber}/${search.oabUf}` : search.matterTitle ?? 'Busca de processos');
+  search.cnjFormatted ??
+  (search.oabNumber
+    ? `OAB ${search.oabNumber}/${search.oabUf}`
+    : (search.matterTitle ?? 'Busca de processos'));
 
 export const searchKindLabel = (search: LawsuitSearch) => {
   const kind = lawsuitSearchKindOf(search.mode);
   return kind ? LAWSUIT_SEARCH_KIND[kind].label : 'Monitoramento';
 };
 
-const LINK_STATUS: Record<NonNullable<LawsuitSearch['monitoringStatus']>, { label: string; tone: BadgeTone }> = {
+const LINK_STATUS: Record<
+  NonNullable<LawsuitSearch['monitoringStatus']>,
+  { label: string; tone: BadgeTone }
+> = {
   SUSPENDED: { label: 'Suspenso pela cota', tone: 'warning' },
   PENDING: { label: 'Aguardando primeira coleta', tone: 'warning' },
   QUEUED: { label: 'Sincronização agendada', tone: 'warning' },
@@ -154,17 +171,22 @@ const LINK_STATUS: Record<NonNullable<LawsuitSearch['monitoringStatus']>, { labe
 export function searchStatus(search: LawsuitSearch): { label: string; tone: BadgeTone } {
   if (isLink(search)) return LINK_STATUS[search.monitoringStatus ?? 'PENDING'];
   if (isPaused(search)) return { label: 'Pausada', tone: 'warning' };
-  if (search.autoImport && search.status === 'LINKED') return { label: 'Adicionados ao escritório', tone: 'success' };
+  if (search.autoImport && search.status === 'LINKED')
+    return { label: 'Adicionados ao escritório', tone: 'success' };
   const label = LAWSUIT_MONITOR_STATUS_LABEL[search.status] ?? search.status;
   if (search.status === 'FAILED') return { label, tone: 'danger' };
   if (isSearchPending(search)) return { label, tone: 'warning' };
-  return { label, tone: search.status === 'LINKED' ? 'success' : search.status === 'FOUND' ? 'info' : 'neutral' };
+  return {
+    label,
+    tone: search.status === 'LINKED' ? 'success' : search.status === 'FOUND' ? 'info' : 'neutral',
+  };
 }
 
 /** Resumo dos resultados para a coluna da lista. */
 export function searchResultSummary(search: LawsuitSearch) {
   if (isLink(search)) return `${plural(search.resultCount, 'vínculo', 'vínculos')}`;
-  if (search.autoImport) return `${plural(search.importedCount ?? 0, 'adicionado', 'adicionados')} · ${plural(search.resultCount, 'encontrado', 'encontrados')}`;
+  if (search.autoImport)
+    return `${plural(search.importedCount ?? 0, 'adicionado', 'adicionados')} · ${plural(search.resultCount, 'encontrado', 'encontrados')}`;
   if (isSearchPending(search)) return '—';
   const imported = search.resultCount - (search.importableCount ?? search.resultCount);
   return `${plural(search.resultCount, 'processo', 'processos')}${imported > 0 ? ` · ${plural(imported, 'importado', 'importados')}` : ''}`;
@@ -191,10 +213,13 @@ export function useRetrySearch() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api.post(`/lawsuit-monitors/${id}/retry`),
-    onMutate: (id) => toast.loading(id.startsWith('monitoring:') ? 'Reagendando sincronização…' : 'Reiniciando a busca…'),
+    onMutate: (id) =>
+      toast.loading(id.startsWith('monitoring:') ? 'Reagendando sincronização…' : 'Reiniciando a busca…'),
     onSuccess: (_result, id, toastId) => {
       toast.info(
-        id.startsWith('monitoring:') ? 'Sincronização agendada. O monitoramento continua em segundo plano.' : 'Busca reiniciada. Avisaremos quando o resultado estiver pronto.',
+        id.startsWith('monitoring:')
+          ? 'Sincronização agendada. O monitoramento continua em segundo plano.'
+          : 'Busca reiniciada. Avisaremos quando o resultado estiver pronto.',
         { id: toastId },
       );
       void qc.invalidateQueries({ queryKey: SEARCH_KEY });
@@ -207,7 +232,10 @@ export function useRetrySearch() {
  * Inicia a busca. A busca segue no servidor: a pessoa só é levada aos resultados se ainda estiver no
  * formulário quando a resposta chegar. `onError` recebe o aviso da operação (erros nos campos ou geral).
  */
-export function useCreateSearch(onError: (error: unknown, toastId?: ToastId) => void, onAccepted?: () => void) {
+export function useCreateSearch(
+  onError: (error: unknown, toastId?: ToastId) => void,
+  onAccepted?: () => void,
+) {
   const navigate = useNavigate();
   const location = useLocation();
   const toast = useToast();
@@ -226,15 +254,25 @@ export function useCreateSearch(onError: (error: unknown, toastId?: ToastId) => 
     mutationFn: (body: LawsuitMonitorCreateInput) => {
       // A URL muda antes de a nova rota montar: só a chave do React Router chegaria tarde demais.
       const origin = { key: here.current, href: window.location.href };
-      return api.post<{ items: { id: string; mode: string }[] }>('/lawsuit-monitors', body, undefined, { headers: intent.headers(body) }).then((result) => ({ result, origin }));
+      return api
+        .post<{ items: { id: string; mode: string }[] }>('/lawsuit-monitors', body, undefined, {
+          headers: intent.headers(body),
+        })
+        .then((result) => ({ result, origin }));
     },
     onMutate: () => toast.loading('Iniciando a busca de processos…'),
     onSuccess: ({ result, origin }, body, id) => {
       intent.commit();
       onAccepted?.();
-      toast.success(`${plural(result.items.length, 'busca iniciada', 'buscas iniciadas')}. Acompanhe no Monitor de buscas.`, { id });
+      toast.success(
+        `${plural(result.items.length, 'busca iniciada', 'buscas iniciadas')}. Acompanhe no Monitor de buscas.`,
+        { id },
+      );
       void qc.invalidateQueries({ queryKey: SEARCH_KEY });
-      if (mounted.current && origin.key === here.current && origin.href === window.location.href) navigate(`/app/lawsuit-search/results?tab=${lawsuitSearchResultsTab(result.items[0]?.mode ?? body.mode)}`);
+      if (mounted.current && origin.key === here.current && origin.href === window.location.href)
+        navigate(
+          `/app/lawsuit-search/results?tab=${lawsuitSearchResultsTab(result.items[0]?.mode ?? body.mode)}`,
+        );
     },
     onError: (error, _body, id) => onError(error, id),
   });

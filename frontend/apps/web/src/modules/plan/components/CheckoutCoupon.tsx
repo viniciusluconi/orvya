@@ -3,7 +3,15 @@ import { Button, Field, Icon, TextInput } from '@orvya/ui';
 import { couponCode } from '@orvya/shared';
 
 /** Cupom da contratação: quem calcula e recusa é a prévia da API, refeita a cada código aplicado. */
-export function CheckoutCoupon({ applied, checking, initial, error, disabled, onApply, onInvalid }: {
+export function CheckoutCoupon({
+  applied,
+  checking,
+  initial,
+  error,
+  disabled,
+  onApply,
+  onInvalid,
+}: {
   applied: string | null;
   checking: boolean;
   initial: string;
@@ -27,9 +35,21 @@ export function CheckoutCoupon({ applied, checking, initial, error, disabled, on
             <Icon name="check-circle" size="sm" className="text-primary-text" />
             <span className="min-w-0 break-words">Cupom {applied} aplicado</span>
           </p>
-          <Button size="sm" variant="ghost" disabled={disabled} onClick={() => { setDraft(''); onApply(null); }}>Remover</Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={disabled}
+            onClick={() => {
+              setDraft('');
+              onApply(null);
+            }}
+          >
+            Remover
+          </Button>
         </div>
-        <p className="m-0 mt-1 text-muted-foreground">O desconto vale enquanto o plano e o ciclo forem mantidos.</p>
+        <p className="m-0 mt-1 text-muted-foreground">
+          O desconto vale enquanto o plano e o ciclo forem mantidos.
+        </p>
       </div>
     );
   return (
@@ -50,7 +70,9 @@ export function CheckoutCoupon({ applied, checking, initial, error, disabled, on
             if (draft.trim()) apply();
           }}
         />
-        <Button variant="outline" loading={checking} disabled={disabled || !draft.trim()} onClick={apply}>Aplicar</Button>
+        <Button variant="outline" loading={checking} disabled={disabled || !draft.trim()} onClick={apply}>
+          Aplicar
+        </Button>
       </div>
     </Field>
   );

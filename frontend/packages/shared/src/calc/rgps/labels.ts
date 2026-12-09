@@ -4,7 +4,8 @@
 
 export type Option<V extends string | number = string> = { value: V; label: string };
 
-const options = (map: Record<string, string>): Option<string>[] => Object.entries(map).map(([value, label]) => ({ value, label }));
+const options = (map: Record<string, string>): Option<string>[] =>
+  Object.entries(map).map(([value, label]) => ({ value, label }));
 
 export const ESPECIES: Record<number, string> = {
   21: 'Pensão por morte previdenciária',
@@ -25,13 +26,29 @@ export const ESPECIES: Record<number, string> = {
   94: 'Auxílio-acidente (acidente do trabalho)',
   95: 'Auxílio-suplementar (acidente do trabalho)',
 };
-export const ESPECIE_OPTIONS: Option<number>[] = Object.entries(ESPECIES).map(([k, label]) => ({ value: Number(k), label: `${k} — ${label}` }));
-export const especieLabel = (code: number | null | undefined) => (code == null ? '—' : ESPECIES[code] ? `${code} — ${ESPECIES[code]}` : String(code));
+export const ESPECIE_OPTIONS: Option<number>[] = Object.entries(ESPECIES).map(([k, label]) => ({
+  value: Number(k),
+  label: `${k} — ${label}`,
+}));
+export const especieLabel = (code: number | null | undefined) =>
+  code == null ? '—' : ESPECIES[code] ? `${code} — ${ESPECIES[code]}` : String(code);
 
-export const TIPO_SEGURADO = { COMUM: 'Comum', PCD: 'Pessoa com deficiência', RURICOLA: 'Rurícola (trabalhador rural)' };
+export const TIPO_SEGURADO = {
+  COMUM: 'Comum',
+  PCD: 'Pessoa com deficiência',
+  RURICOLA: 'Rurícola (trabalhador rural)',
+};
 export const TIPO_SEGURADO_OPTIONS = options(TIPO_SEGURADO);
 
-export const FORMA_CONTAGEM = { COMUM: 'Comum', ESPECIAL_25: 'Especial 25 anos', ESPECIAL_20: 'Especial 20 anos', ESPECIAL_15: 'Especial 15 anos', RURAL: 'Rural', MAGISTERIO: 'Magistério', NAO_COMPUTAR: 'Não computar' };
+export const FORMA_CONTAGEM = {
+  COMUM: 'Comum',
+  ESPECIAL_25: 'Especial 25 anos',
+  ESPECIAL_20: 'Especial 20 anos',
+  ESPECIAL_15: 'Especial 15 anos',
+  RURAL: 'Rural',
+  MAGISTERIO: 'Magistério',
+  NAO_COMPUTAR: 'Não computar',
+};
 export const FORMA_CONTAGEM_OPTIONS = options(FORMA_CONTAGEM);
 
 export const MOTIVO_CONTAGEM = {
@@ -63,15 +80,32 @@ export const NATUREZA_VINCULO = {
 };
 export const NATUREZA_VINCULO_OPTIONS = options(NATUREZA_VINCULO);
 
-export const GRAU_DEFICIENCIA = { SEM_DEFICIENCIA: 'Sem deficiência', LEVE: 'Leve', MODERADO: 'Moderada', GRAVE: 'Grave' };
+export const GRAU_DEFICIENCIA = {
+  SEM_DEFICIENCIA: 'Sem deficiência',
+  LEVE: 'Leve',
+  MODERADO: 'Moderada',
+  GRAVE: 'Grave',
+};
 export const GRAU_DEFICIENCIA_OPTIONS = options(GRAU_DEFICIENCIA);
 
 export const MARCO_CARENCIA_OPTIONS = options({ IMPLEMENTO_IDADE: 'No implemento da idade', DER: 'Na DER' });
 
-export const EFEITOS_EXCLUSAO_OPTIONS = options({ APENAS_TEMPO: 'Apenas tempo', APENAS_CARENCIA: 'Apenas carência', TEMPO_CARENCIA: 'Tempo e carência', TEMPO_CARENCIA_QUALIDADE_SEGURADO: 'Tempo, carência e qualidade de segurado' });
-export const EFEITOS_EXCLUSAO_EC103_OPTIONS = options({ APENAS_TEMPO: 'Apenas tempo', TEMPO_CARENCIA: 'Tempo e carência', TEMPO_CARENCIA_QUALIDADE_SEGURADO: 'Tempo, carência e qualidade de segurado' });
+export const EFEITOS_EXCLUSAO_OPTIONS = options({
+  APENAS_TEMPO: 'Apenas tempo',
+  APENAS_CARENCIA: 'Apenas carência',
+  TEMPO_CARENCIA: 'Tempo e carência',
+  TEMPO_CARENCIA_QUALIDADE_SEGURADO: 'Tempo, carência e qualidade de segurado',
+});
+export const EFEITOS_EXCLUSAO_EC103_OPTIONS = options({
+  APENAS_TEMPO: 'Apenas tempo',
+  TEMPO_CARENCIA: 'Tempo e carência',
+  TEMPO_CARENCIA_QUALIDADE_SEGURADO: 'Tempo, carência e qualidade de segurado',
+});
 
-export const REQUISITO_B41_PCD_OPTIONS = options({ INICIO_CONTRIBUICAO_COM_DEFICIENCIA: 'Início da contribuição com deficiência', INICIO_DEFICIENCIA: 'Início da deficiência' });
+export const REQUISITO_B41_PCD_OPTIONS = options({
+  INICIO_CONTRIBUICAO_COM_DEFICIENCIA: 'Início da contribuição com deficiência',
+  INICIO_DEFICIENCIA: 'Início da deficiência',
+});
 
 export const MARCOS_TEMPORAIS: Record<string, string> = {
   NA_DIB: 'DIB na DER',
@@ -81,11 +115,15 @@ export const MARCOS_TEMPORAIS: Record<string, string> = {
   NA_LEI_9876: 'Mudança no cálculo do salário de benefício (Lei 9.876/99)',
   NA_REGRA_DE_PONTOS_PARA_FATOR: 'Mudança na regra dos pontos (Lei 8.213/91, art. 29-C, § 2º, I)',
   NO_RESTABELECIMENTO_DO_DIVISOR_MINIMO: 'Restabelecimento do divisor mínimo (Lei 14.331/2022)',
-  NA_MUDANCA_DAS_REGRAS_PROGRESSIVAS_SEM_DIVISOR_MINIMO: 'Regras progressivas da EC 103/2019 (sem divisor mínimo)',
+  NA_MUDANCA_DAS_REGRAS_PROGRESSIVAS_SEM_DIVISOR_MINIMO:
+    'Regras progressivas da EC 103/2019 (sem divisor mínimo)',
 };
 export const MARCO_TEMPORAL_OPTIONS = options(MARCOS_TEMPORAIS);
 
-export const CRITERIO_SALARIO_MATERNIDADE_OPTIONS = options({ UM_DOZE_AVOS: '1/12 da soma dos 12 últimos salários', MEDIA_SIMPLES_DOZE_ULTIMOS: 'Média simples dos 12 últimos salários' });
+export const CRITERIO_SALARIO_MATERNIDADE_OPTIONS = options({
+  UM_DOZE_AVOS: '1/12 da soma dos 12 últimos salários',
+  MEDIA_SIMPLES_DOZE_ULTIMOS: 'Média simples dos 12 últimos salários',
+});
 
 // ------------------------------------------------------------------ RGPS Atrasados
 
@@ -106,8 +144,17 @@ export const ENCADEAMENTO_JUROS_OPTIONS = options({
   CONFIGURADO_MANUALMENTE: 'Configurado manualmente',
 });
 
-export const INICIO_SELIC_OPTIONS = options({ DEZEMBRO_2021: 'Dezembro de 2021 (EC 113/2021)', CITACAO: 'Na citação', NAO_APLICAR: 'Não aplicar' });
-export const TERMINO_SELIC_OPTIONS = options({ DATA_ATUALIZACAO: 'Até a data de atualização', SETEMBRO_2025: 'Até setembro de 2025', OUTUBRO_2025: 'Até outubro de 2025', NAO_APLICAR: 'Não aplicar' });
+export const INICIO_SELIC_OPTIONS = options({
+  DEZEMBRO_2021: 'Dezembro de 2021 (EC 113/2021)',
+  CITACAO: 'Na citação',
+  NAO_APLICAR: 'Não aplicar',
+});
+export const TERMINO_SELIC_OPTIONS = options({
+  DATA_ATUALIZACAO: 'Até a data de atualização',
+  SETEMBRO_2025: 'Até setembro de 2025',
+  OUTUBRO_2025: 'Até outubro de 2025',
+  NAO_APLICAR: 'Não aplicar',
+});
 
 export const CRITERIO_ALCADA_OPTIONS = options({
   VENCIDAS_MAIS_12_VINCENDAS: 'Vencidas mais 12 vincendas',
@@ -115,7 +162,11 @@ export const CRITERIO_ALCADA_OPTIONS = options({
   VENCIDAS_MAIS_VINCENDAS_APURADAS_ATE_12: 'Vencidas mais as vincendas apuradas (até 12)',
 });
 
-export const BASE_REAJUSTE_OPTIONS = options({ BENEFICIO_INDEPENDENTE: 'Benefício independente', RMI_ORIGINARIO: 'RMI do benefício originário', SB_ORIGINARIO: 'Salário de benefício do originário' });
+export const BASE_REAJUSTE_OPTIONS = options({
+  BENEFICIO_INDEPENDENTE: 'Benefício independente',
+  RMI_ORIGINARIO: 'RMI do benefício originário',
+  SB_ORIGINARIO: 'Salário de benefício do originário',
+});
 
 export const CRITERIO_ABONO_OPTIONS = options({
   MANTER_CALCULO_DO_SISTEMA: 'Manter o cálculo do sistema',
@@ -124,7 +175,12 @@ export const CRITERIO_ABONO_OPTIONS = options({
   EXCLUIR_PRIMEIRO_E_ULTIMO: 'Excluir o primeiro e o último',
 });
 
-export const BASE_HONORARIOS_OPTIONS = options({ NAO_APURAR: 'Não apurar', VALOR_DA_CONDENACAO: 'Valor da condenação', VALOR_DA_CAUSA: 'Valor da causa', VALOR_ARBITRADO: 'Valor arbitrado' });
+export const BASE_HONORARIOS_OPTIONS = options({
+  NAO_APURAR: 'Não apurar',
+  VALOR_DA_CONDENACAO: 'Valor da condenação',
+  VALOR_DA_CAUSA: 'Valor da causa',
+  VALOR_ARBITRADO: 'Valor arbitrado',
+});
 
 export const VALOR_CAUSA_SITUACAO: Record<string, string> = {
   abaixo: 'Dentro do limite dos Juizados Especiais Federais',

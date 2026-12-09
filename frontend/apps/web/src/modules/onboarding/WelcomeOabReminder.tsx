@@ -21,13 +21,33 @@ export function useWelcomeOabReminder() {
  * (`spot`), a pilha faz a saída animada (`onDismiss`) e o clique na borda o traz para a frente (`onFront`). Não abre nada
  * sozinho. No menu recuado vira um ícone.
  */
-export function WelcomeOabReminder({ spot, leaving, onFront, onDismiss }: { spot?: DeckSpot; leaving?: boolean; onFront?: (keyboard: boolean) => void; onDismiss?: () => void }) {
+export function WelcomeOabReminder({
+  spot,
+  leaving,
+  onFront,
+  onDismiss,
+}: {
+  spot?: DeckSpot;
+  leaving?: boolean;
+  onFront?: (keyboard: boolean) => void;
+  onDismiss?: () => void;
+}) {
   const { visible, remindLater } = useWelcomeOabReminder();
   if (!visible) return null;
   return <Reminder spot={spot} leaving={leaving} onFront={onFront} onDismiss={onDismiss ?? remindLater} />;
 }
 
-function Reminder({ spot, leaving, onFront, onDismiss }: { spot?: DeckSpot; leaving?: boolean; onFront?: (keyboard: boolean) => void; onDismiss: () => void }) {
+function Reminder({
+  spot,
+  leaving,
+  onFront,
+  onDismiss,
+}: {
+  spot?: DeckSpot;
+  leaving?: boolean;
+  onFront?: (keyboard: boolean) => void;
+  onDismiss: () => void;
+}) {
   const { isMobile, setOpenMobile } = useSidebar();
   const open = () => {
     // No celular o menu é uma gaveta: fecha antes, para o modal aparecer sozinho na tela.
@@ -44,12 +64,22 @@ function Reminder({ spot, leaving, onFront, onDismiss }: { spot?: DeckSpot; leav
         title="Cadastre sua OAB"
         description="Trazemos os processos em que você atua."
         // A imagem abre o modal, como o "Cadastrar OAB" (atalho do mouse, fora do teclado e dos leitores de tela).
-        media={(
-          <button type="button" className={cn(CARD_IMAGE, 'cursor-pointer')} tabIndex={-1} aria-hidden onClick={open}>
+        media={
+          <button
+            type="button"
+            className={cn(CARD_IMAGE, 'cursor-pointer')}
+            tabIndex={-1}
+            aria-hidden
+            onClick={open}
+          >
             <OabArt />
           </button>
-        )}
-        action={<button type="button" className={CARD_ACTION} onClick={open}>Cadastrar OAB</button>}
+        }
+        action={
+          <button type="button" className={CARD_ACTION} onClick={open}>
+            Cadastrar OAB
+          </button>
+        }
         dismiss={{ onClick: onDismiss }}
       />
       <Tooltip side="right" content="Cadastre sua OAB para trazermos os processos em que você atua">

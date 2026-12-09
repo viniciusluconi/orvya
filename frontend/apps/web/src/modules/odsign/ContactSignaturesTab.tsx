@@ -21,24 +21,39 @@ export function ContactSignaturesTab({ contactId }: { contactId: string }) {
   const connection = useOdsignConnection();
   const list = useQuery({
     queryKey: ['odsign', 'envelopes', 'contact', contactId],
-    queryFn: ({ signal }) => api.get<{ items: EnvelopeItem[]; total: number }>('/odsign/envelopes', { contactId, period: 'all', limit: 100 }, { signal }),
+    queryFn: ({ signal }) =>
+      api.get<{ items: EnvelopeItem[]; total: number }>(
+        '/odsign/envelopes',
+        { contactId, period: 'all', limit: 100 },
+        { signal },
+      ),
   });
   const connected = !!connection.data?.connected;
   const actions = useEnvelopeActions({ connected });
   const send = (
-    <Button icon={<Icon name="paper-plane" />} disabled={!connected || perms.readOnly} title={!connected ? 'Conecte a conta ODSign do escritório' : undefined} onClick={() => navigate(`/app/odsign/new?contato=${encodeURIComponent(contactId)}`)}>
+    <Button
+      icon={<Icon name="paper-plane" />}
+      disabled={!connected || perms.readOnly}
+      title={!connected ? 'Conecte a conta ODSign do escritório' : undefined}
+      onClick={() => navigate(`/app/odsign/new?contato=${encodeURIComponent(contactId)}`)}
+    >
       Enviar para assinatura
     </Button>
   );
   return (
     <div className="flex flex-col gap-4">
       {/* A aba já se chama Assinaturas: só o botão, à direita, como nas demais abas do contato. */}
-      <div className="flex flex-wrap items-center justify-end gap-3">
-        {send}
-      </div>
+      <div className="flex flex-wrap items-center justify-end gap-3">{send}</div>
       {connection.isSuccess && !connected && (
         <Banner tone="info" title="A conta ODSign do escritório não está conectada">
-          {connection.data?.canManage ? <>Conecte em <Link to="/app/odsign/settings">Configurações do ODSign</Link> para enviar documentos para assinatura.</> : 'Peça a um administrador do escritório para conectar a conta ODSign.'}
+          {connection.data?.canManage ? (
+            <>
+              Conecte em <Link to="/app/odsign/settings">Configurações do ODSign</Link> para enviar documentos
+              para assinatura.
+            </>
+          ) : (
+            'Peça a um administrador do escritório para conectar a conta ODSign.'
+          )}
         </Banner>
       )}
       <BulkTable<EnvelopeItem>
@@ -57,10 +72,39 @@ export function ContactSignaturesTab({ contactId }: { contactId: string }) {
         actionsVisibility="always"
         actions={(e) => <RowMenu items={actions.menu(e)} label={`Mais ações de ${e.subject}`} />}
         columns={[
-          { key: 'subject', header: 'Nome', width: COLUMN_WIDTH.primary, render: (e) => <><span className="font-medium">{e.subject}</span><Sub>{e.recipientsText ? `Para: ${e.recipientsText}` : ''}</Sub></> },
+          {
+            key: 'subject',
+            header: 'Nome',
+            width: COLUMN_WIDTH.primary,
+            render: (e) => (
+              <>
+                <span className="font-medium">{e.subject}</span>
+                <Sub>{e.recipientsText ? `Para: ${e.recipientsText}` : ''}</Sub>
+              </>
+            ),
+          },
           { key: 'status', header: 'Estado', render: (e) => <StatusCell e={e} /> },
-          { key: 'updated', header: 'Última alteração', width: COLUMN_WIDTH.dateTime, render: (e) => <DateTimeCell value={e.updatedAt} /> },
-          { key: 'doc', header: 'No Orvya', width: 140, hideBelow: 'lg', render: (e) => (e.signedDocumentId ? <span className="inline-flex items-center gap-1 text-success"><Icon name="check-circle" size="xs" aria-hidden />Documento guardado</span> : '—') },
+          {
+            key: 'updated',
+            header: 'Última alteração',
+            width: COLUMN_WIDTH.dateTime,
+            render: (e) => <DateTimeCell value={e.updatedAt} />,
+          },
+          {
+            key: 'doc',
+            header: 'No Orvya',
+            width: 140,
+            hideBelow: 'lg',
+            render: (e) =>
+              e.signedDocumentId ? (
+                <span className="inline-flex items-center gap-1 text-success">
+                  <Icon name="check-circle" size="xs" aria-hidden />
+                  Documento guardado
+                </span>
+              ) : (
+                '—'
+              ),
+          },
         ]}
         empty={<EmptyState compact illustration="documents" title="Nenhum envelope vinculado" />}
       />

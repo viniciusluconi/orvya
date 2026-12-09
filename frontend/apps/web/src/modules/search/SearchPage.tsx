@@ -25,7 +25,16 @@ const TABS: { key: SearchType; label: string }[] = [
   { key: 'consultation', label: 'Atendimentos' },
   { key: 'contact', label: 'Contatos' },
 ];
-const TONE: Partial<Record<SearchResult['type'], BadgeTone>> = { task: 'primary', deadline: 'danger', hearing: 'warning', event: 'success', contact: 'neutral', consultation: 'info', lawsuit: 'primary', case: 'primary' };
+const TONE: Partial<Record<SearchResult['type'], BadgeTone>> = {
+  task: 'primary',
+  deadline: 'danger',
+  hearing: 'warning',
+  event: 'success',
+  contact: 'neutral',
+  consultation: 'info',
+  lawsuit: 'primary',
+  case: 'primary',
+};
 
 /** Resultados da busca global (doc 01 §1.2 / F-21). */
 export default function SearchPage() {
@@ -43,7 +52,8 @@ export default function SearchPage() {
   useEffect(() => setText(q), [q]);
   const query = useQuery({
     queryKey: ['search', q, type],
-    queryFn: ({ signal }: { signal: AbortSignal }) => api.get<SearchResult[]>('/search', { q, type }, { signal }),
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<SearchResult[]>('/search', { q, type }, { signal }),
     enabled: canSearch,
   });
   const rows = query.data ?? [];
@@ -64,54 +74,96 @@ export default function SearchPage() {
         }}
         className="mb-5 max-w-full"
       >
-        <SearchBox inputLabel="Pesquisar" value={text} onChange={(value) => setText(value)} onClear={() => { setText(''); set('q', ''); }} />
+        <SearchBox
+          inputLabel="Pesquisar"
+          value={text}
+          onChange={(value) => setText(value)}
+          onClear={() => {
+            setText('');
+            set('q', '');
+          }}
+        />
       </form>
-      <Tabs<SearchType> idPrefix="tabs-searchpage-1" value={type} onChange={(k) => set('type', k === 'all' ? '' : k)} items={TABS} ariaLabel="Tipos de resultado" /><TabPanel idPrefix="tabs-searchpage-1" value={type}>
-      <div className="mt-5">
-        {!canSearch ? (
-          <EmptyState compact illustration="search" title="Digite ao menos 2 caracteres" description="Ou o número da ficha do processo." />
-        ) : (
-          <>
-            {!query.isLoading && !query.isError && (
-              <TableCount>
-                {plural(rows.length, 'resultado', 'resultados')} para “{q}”
-              </TableCount>
-            )}
-            <Table<SearchResult>
-              caption="Resultados da pesquisa"
-              rows={rows}
-              loading={query.isLoading} error={query.isError ? <ErrorCard error={query.error} onRetry={() => query.refetch()} /> : undefined}
-              rowKey={(r) => `${r.type}:${r.id}`}
-              onRowClick={openResult}
-              columns={[
-                {
-                  key: 'name',
-                  header: 'Nome',
-                  render: (r) => (
-                    <div>
-                      <a
-                        data-slot="link"
-                        className={['task', 'event', 'deadline', 'hearing'].includes(r.type) ? 'text-[length:var(--text-xs)] font-medium text-foreground' : 'font-medium text-primary-text transition-colors hover:text-primary-text-hover'}
-                        href={r.link}
-                        onClick={(e) => {
-                          if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-                          e.preventDefault();
-                          openResult(r);
-                        }}
-                      >
-                        {r.title}
-                      </a>
-                      {r.subtitle && <Sub>{r.subtitle}</Sub>}
-                    </div>
-                  ),
-                },
-                { key: 'type', header: 'Tipo', width: 180, render: (r) => <Badge tone={TONE[r.type] ?? 'neutral'}>{r.typeLabel}</Badge> },
-              ]}
-              empty={<EmptyState compact illustration="search" title="Nenhum resultado encontrado" description="Tente outro termo ou outra aba." />}
+      <Tabs<SearchType>
+        idPrefix="tabs-searchpage-1"
+        value={type}
+        onChange={(k) => set('type', k === 'all' ? '' : k)}
+        items={TABS}
+        ariaLabel="Tipos de resultado"
+      />
+      <TabPanel idPrefix="tabs-searchpage-1" value={type}>
+        <div className="mt-5">
+          {!canSearch ? (
+            <EmptyState
+              compact
+              illustration="search"
+              title="Digite ao menos 2 caracteres"
+              description="Ou o número da ficha do processo."
             />
-          </>
-        )}
-      </div>
-    </TabPanel></>
+          ) : (
+            <>
+              {!query.isLoading && !query.isError && (
+                <TableCount>
+                  {plural(rows.length, 'resultado', 'resultados')} para “{q}”
+                </TableCount>
+              )}
+              <Table<SearchResult>
+                caption="Resultados da pesquisa"
+                rows={rows}
+                loading={query.isLoading}
+                error={
+                  query.isError ? (
+                    <ErrorCard error={query.error} onRetry={() => query.refetch()} />
+                  ) : undefined
+                }
+                rowKey={(r) => `${r.type}:${r.id}`}
+                onRowClick={openResult}
+                columns={[
+                  {
+                    key: 'name',
+                    header: 'Nome',
+                    render: (r) => (
+                      <div>
+                        <a
+                          data-slot="link"
+                          className={
+                            ['task', 'event', 'deadline', 'hearing'].includes(r.type)
+                              ? 'text-[length:var(--text-xs)] font-medium text-foreground'
+                              : 'font-medium text-primary-text transition-colors hover:text-primary-text-hover'
+                          }
+                          href={r.link}
+                          onClick={(e) => {
+                            if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                            e.preventDefault();
+                            openResult(r);
+                          }}
+                        >
+                          {r.title}
+                        </a>
+                        {r.subtitle && <Sub>{r.subtitle}</Sub>}
+                      </div>
+                    ),
+                  },
+                  {
+                    key: 'type',
+                    header: 'Tipo',
+                    width: 180,
+                    render: (r) => <Badge tone={TONE[r.type] ?? 'neutral'}>{r.typeLabel}</Badge>,
+                  },
+                ]}
+                empty={
+                  <EmptyState
+                    compact
+                    illustration="search"
+                    title="Nenhum resultado encontrado"
+                    description="Tente outro termo ou outra aba."
+                  />
+                }
+              />
+            </>
+          )}
+        </div>
+      </TabPanel>
+    </>
   );
 }

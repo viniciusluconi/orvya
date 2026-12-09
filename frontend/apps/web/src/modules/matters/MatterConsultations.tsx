@@ -4,16 +4,14 @@ import { Card, EmptyState, Pagination, Skeleton } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api } from '@/lib/api';
 import { dateTime } from '@/lib/format';
-import { usePerms } from '@/lib/auth';
-import { SectionAction } from '@/components/SectionAction';
 interface Row {
   id: string;
   subject: string;
   lastNoteAt: string | null;
 }
-/** Atendimentos do processo em lista compacta (coluna lateral da visão geral). */
-export function MatterConsultations({ matterId, onAdd }: { matterId: string; onAdd: () => void }) {
-  const perms = usePerms();
+/** Atendimentos do processo em lista compacta (coluna lateral da visão geral). Sem o "+" de adicionar no
+ * cartão: ele duplicava o "Adicionar" do cabeçalho, que já cria atendimento (decisão de 08/12/2026). */
+export function MatterConsultations({ matterId }: { matterId: string }) {
   const { query, pagination } = usePagedQuery({
     queryKey: ['consultations', 'matter', matterId],
     queryFn: (page, signal) =>
@@ -25,14 +23,7 @@ export function MatterConsultations({ matterId, onAdd }: { matterId: string; onA
   });
   const rows = query.data?.items ?? [];
   return (
-    <Card
-      title="Atendimentos"
-      action={
-        !perms.readOnly && (
-          <SectionAction icon="plus" label="Adicionar atendimento" onClick={onAdd} />
-        )
-      }
-    >
+    <Card title="Atendimentos">
       {query.isLoading ? (
         <Skeleton count={2} height={36} />
       ) : query.isError && !query.data ? (

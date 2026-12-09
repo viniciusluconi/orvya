@@ -26,20 +26,31 @@ export const matterPartySchema = z.object({
 export type MatterPartyInput = z.infer<typeof matterPartySchema>;
 
 /** Linhas de partes: cliente exige contato + qualificação; envolvido exige contato quando a linha foi iniciada. */
-export function validateParties(parties: MatterPartyInput[], ctx: z.RefinementCtx, base: (string | number)[] = ['parties']) {
+export function validateParties(
+  parties: MatterPartyInput[],
+  ctx: z.RefinementCtx,
+  base: (string | number)[] = ['parties'],
+) {
   let clients = 0;
   parties.forEach((p, i) => {
     const hasContact = !!(p.contactId || p.contactName);
     const hasRole = !!(p.roleId || p.roleName);
     if (p.isClient) {
       clients++;
-      if (!hasContact) ctx.addIssue({ code: 'custom', path: [...base, i, 'contactId'], message: 'Informe o cliente' });
-      if (!hasRole) ctx.addIssue({ code: 'custom', path: [...base, i, 'roleId'], message: 'Informe a qualificação' });
+      if (!hasContact)
+        ctx.addIssue({ code: 'custom', path: [...base, i, 'contactId'], message: 'Informe o cliente' });
+      if (!hasRole)
+        ctx.addIssue({ code: 'custom', path: [...base, i, 'roleId'], message: 'Informe a qualificação' });
     } else if (!hasContact && hasRole) {
-      ctx.addIssue({ code: 'custom', path: [...base, i, 'contactId'], message: 'Informe o nome do envolvido' });
+      ctx.addIssue({
+        code: 'custom',
+        path: [...base, i, 'contactId'],
+        message: 'Informe o nome do envolvido',
+      });
     }
   });
-  if (clients === 0) ctx.addIssue({ code: 'custom', path: [...base], message: 'Informe ao menos um cliente' });
+  if (clients === 0)
+    ctx.addIssue({ code: 'custom', path: [...base], message: 'Informe ao menos um cliente' });
 }
 
 const matterBase = z.object({
@@ -78,8 +89,10 @@ const matterBase = z.object({
 
 const refineMatter = (v: z.infer<typeof matterBase>, ctx: z.RefinementCtx) => {
   validateParties(v.parties, ctx);
-  if (!v.responsibleId && !v.responsibleTeamId) ctx.addIssue({ code: 'custom', path: ['responsibleId'], message: 'Selecione o responsável' });
-  if (v.visibility === 'TEAM' && !v.teamId) ctx.addIssue({ code: 'custom', path: ['teamId'], message: 'Selecione a equipe' });
+  if (!v.responsibleId && !v.responsibleTeamId)
+    ctx.addIssue({ code: 'custom', path: ['responsibleId'], message: 'Selecione o responsável' });
+  if (v.visibility === 'TEAM' && !v.teamId)
+    ctx.addIssue({ code: 'custom', path: ['teamId'], message: 'Selecione a equipe' });
 };
 
 export const matterSchema = matterBase.superRefine(refineMatter);
@@ -103,7 +116,13 @@ export interface MatterLookupResult {
   }[];
 }
 
-export const LAST_MOVEMENT_KINDS = ['LAST_MOVEMENT', 'NO_MOVEMENT', 'CREATED', 'DISTRIBUTED', 'CLOSED'] as const;
+export const LAST_MOVEMENT_KINDS = [
+  'LAST_MOVEMENT',
+  'NO_MOVEMENT',
+  'CREATED',
+  'DISTRIBUTED',
+  'CLOSED',
+] as const;
 export const LAST_MOVEMENT_KIND_LABEL: Record<(typeof LAST_MOVEMENT_KINDS)[number], string> = {
   LAST_MOVEMENT: 'Último andamento',
   NO_MOVEMENT: 'Sem movimento',
@@ -135,7 +154,17 @@ export const matterFiltersSchema = z.object({
 });
 export type MatterFilters = z.infer<typeof matterFiltersSchema>;
 
-export const MATTER_BULK_ACTIONS = ['CHANGE_CLIENT', 'CHANGE_RESPONSIBLE', 'CLOSE', 'ACTIVATE', 'DELETE', 'CREATE_MONITORS', 'UNLINK', 'MARK_IMPORTANT', 'UNMARK_IMPORTANT'] as const;
+export const MATTER_BULK_ACTIONS = [
+  'CHANGE_CLIENT',
+  'CHANGE_RESPONSIBLE',
+  'CLOSE',
+  'ACTIVATE',
+  'DELETE',
+  'CREATE_MONITORS',
+  'UNLINK',
+  'MARK_IMPORTANT',
+  'UNMARK_IMPORTANT',
+] as const;
 export type MatterBulkAction = (typeof MATTER_BULK_ACTIONS)[number];
 /** Particípio usado na mensagem "Os processos selecionados estão sendo <ação>…". */
 export const MATTER_BULK_PROGRESS: Record<MatterBulkAction, string> = {
@@ -152,5 +181,7 @@ export const MATTER_BULK_PROGRESS: Record<MatterBulkAction, string> = {
 };
 
 export const COURT_SEARCH_TYPES = ['CNJ', 'ORIGIN'] as const;
-export const COURT_SEARCH_TYPE_LABEL = { CNJ: 'Pelo número do processo (CNJ)', ORIGIN: 'Pelo número de origem' } as const;
-
+export const COURT_SEARCH_TYPE_LABEL = {
+  CNJ: 'Pelo número do processo (CNJ)',
+  ORIGIN: 'Pelo número de origem',
+} as const;

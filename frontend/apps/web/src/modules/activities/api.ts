@@ -47,8 +47,10 @@ export interface Activity {
 }
 
 /** Nome do responsável: o nome da equipe (sem o prefixo "Equipe") ou o do usuário. */
-export const responsibleName = (a: Pick<Activity, 'responsibleId' | 'responsibleTeam'>, memberName: (id?: string | null) => string) =>
-  a.responsibleTeam ? a.responsibleTeam.name : memberName(a.responsibleId);
+export const responsibleName = (
+  a: Pick<Activity, 'responsibleId' | 'responsibleTeam'>,
+  memberName: (id?: string | null) => string,
+) => (a.responsibleTeam ? a.responsibleTeam.name : memberName(a.responsibleId));
 
 export interface Perms {
   canEdit: boolean;
@@ -65,7 +67,9 @@ export interface ActivityAttachment {
 }
 
 export interface ActivityDetail extends Activity {
-  matter: (NonNullable<Activity['matter']> & { parties: { contactName: string; roleName: string | null }[] }) | null;
+  matter:
+    | (NonNullable<Activity['matter']> & { parties: { contactName: string; roleName: string | null }[] })
+    | null;
   attachments: ActivityAttachment[];
   breadcrumbs: { id: string; title: string; type: string }[];
   permissions: Perms;
@@ -89,7 +93,10 @@ export interface Page<T> {
 export { TYPE_COLOR } from '@/lib/activityAppearance';
 
 /** Artigo + nome em minúsculas: "a tarefa", "o evento"... (diálogos). */
-export const TYPE_NOUN: Record<ActivityType, { art: string; noun: string; addTitle: string; editTitle: string }> = {
+export const TYPE_NOUN: Record<
+  ActivityType,
+  { art: string; noun: string; addTitle: string; editTitle: string }
+> = {
   TASK: { art: 'a', noun: 'tarefa', addTitle: 'Adicionar tarefa', editTitle: 'Editar tarefa' },
   EVENT: { art: 'o', noun: 'evento', addTitle: 'Adicionar evento', editTitle: 'Editar evento' },
   DEADLINE: { art: 'o', noun: 'prazo', addTitle: 'Adicionar prazo', editTitle: 'Editar prazo' },
@@ -109,7 +116,16 @@ export function reopenConfirm(a: Pick<Activity, 'type' | 'title'>) {
 
 /** Invalida tudo que depende de atividades (listas, agenda, widgets, detalhe). */
 export function invalidateActivities(qc: QueryClient) {
-  for (const k of [['activities'], ['activity'], ['alerts'], ['workspace'], ['matters'], ['dashboards', 'my-activities'], ['task-lists'], ['comments-recent']])
+  for (const k of [
+    ['activities'],
+    ['activity'],
+    ['alerts'],
+    ['workspace'],
+    ['matters'],
+    ['dashboards', 'my-activities'],
+    ['task-lists'],
+    ['comments-recent'],
+  ])
     qc.invalidateQueries({ queryKey: k });
 }
 
@@ -119,14 +135,22 @@ export function useInvalidateActivities() {
 }
 
 export function useTaskLists() {
-  return useQuery({ queryKey: ['task-lists'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<TaskList[]>('/task-lists', undefined, { signal }), staleTime: 60_000 });
+  return useQuery({
+    queryKey: ['task-lists'],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<TaskList[]>('/task-lists', undefined, { signal }),
+    staleTime: 60_000,
+  });
 }
 
 export function hasScheduledTime(a: Pick<Activity, 'type' | 'allDay'>) {
   return (a.type === 'EVENT' || a.type === 'HEARING') && !a.allDay;
 }
 
-export function activitySchedule(a: Pick<Activity, 'type' | 'allDay' | 'dueDate' | 'startAt'>): { day: string | null; startTime?: string } {
+export function activitySchedule(a: Pick<Activity, 'type' | 'allDay' | 'dueDate' | 'startAt'>): {
+  day: string | null;
+  startTime?: string;
+} {
   const start = splitDateTime(a.startAt);
   if (hasScheduledTime(a)) return { day: start.date || a.dueDate, startTime: start.time };
   return { day: a.dueDate ?? (start.date || null) };

@@ -14,31 +14,69 @@ vi.mock('@/lib/auth', async (original) => ({
   usePerms: () => ({ can: () => true, feature: () => true, planFeature: () => true, readOnly: false }),
 }));
 
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 const search = (id: string, extra: Partial<PublicationSearch> = {}): PublicationSearch => ({
-  id, kind: 'DIARIO', personKind: 'PF', name: `Nome ${id}`, homonymRisk: false, oabNumber: '123456', oabUf: 'SP', cpf: null, scope: 'ALL', states: [],
-  recipientIds: ['u1'], isActive: true, activeFrom: '2026-10-01T00:00:00.000Z', createdAt: '2026-10-01T00:00:00.000Z', lastSyncAt: null, lastError: null, lastErrorAt: null, ...extra,
+  id,
+  kind: 'DIARIO',
+  personKind: 'PF',
+  name: `Nome ${id}`,
+  homonymRisk: false,
+  oabNumber: '123456',
+  oabUf: 'SP',
+  cpf: null,
+  scope: 'ALL',
+  states: [],
+  recipientIds: ['u1'],
+  isActive: true,
+  activeFrom: '2026-10-01T00:00:00.000Z',
+  createdAt: '2026-10-01T00:00:00.000Z',
+  lastSyncAt: null,
+  lastError: null,
+  lastErrorAt: null,
+  ...extra,
 });
 const members = [
   { userId: 'u1', name: 'Ana Ativa', email: 'ana@x.com', profile: 'OWNER', isAdmin: true, status: 'ACTIVE' },
-  { userId: 'u2', name: 'Beto Inativo', email: 'beto@x.com', profile: 'COLLABORATOR', isAdmin: false, status: 'INACTIVE' },
+  {
+    userId: 'u2',
+    name: 'Beto Inativo',
+    email: 'beto@x.com',
+    profile: 'COLLABORATOR',
+    isAdmin: false,
+    status: 'INACTIVE',
+  },
 ];
 
 function renderWith(element: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createMemoryRouter([{ path: '/', element }], { initialEntries: ['/'] });
-  render(<QueryClientProvider client={client}><FeedbackProvider><RouterProvider router={router} /></FeedbackProvider></QueryClientProvider>);
+  render(
+    <QueryClientProvider client={client}>
+      <FeedbackProvider>
+        <RouterProvider router={router} />
+      </FeedbackProvider>
+    </QueryClientProvider>,
+  );
 }
 
 it('mostra a falha da última captura do DJEN no aviso e na situação da pesquisa', async () => {
   const items = [
     search('ok'),
-    search('falha', { lastError: 'Não foi possível consultar o DJEN na última captura.', lastErrorAt: '2026-11-11T12:00:00.000Z' }),
+    search('falha', {
+      lastError: 'Não foi possível consultar o DJEN na última captura.',
+      lastErrorAt: '2026-11-11T12:00:00.000Z',
+    }),
     // Pesquisa inativa não entra no aviso, mesmo com a falha antiga guardada.
     search('inativa', { isActive: false, lastError: 'Falha antiga.' }),
   ];
-  vi.spyOn(api, 'get').mockImplementation((async (path: string) => (path === '/publication-searches' ? { items, limit: 5, used: 2, provider: { name: 'DJEN', automatic: true } } : members)) as typeof api.get);
+  vi.spyOn(api, 'get').mockImplementation((async (path: string) =>
+    path === '/publication-searches'
+      ? { items, limit: 5, used: 2, provider: { name: 'DJEN', automatic: true } }
+      : members) as typeof api.get);
   renderWith(<PublicationSettingsPage />);
   expect(await screen.findByText('A última captura de publicações falhou para 1 nome')).toBeTruthy();
   expect(screen.getAllByText('Falha na captura')).toHaveLength(1);
@@ -50,7 +88,13 @@ it('ao salvar, tira dos destinatários quem não está mais ativo no escritório
   vi.spyOn(api, 'get').mockImplementation((async () => members) as typeof api.get);
   const put = vi.spyOn(api, 'put').mockImplementation((async () => ({})) as typeof api.put);
   const saved = vi.fn();
-  renderWith(<SearchFormModal initial={search('s1', { recipientIds: ['u1', 'u2', 'removido'] })} onClose={() => {}} onSaved={saved} />);
+  renderWith(
+    <SearchFormModal
+      initial={search('s1', { recipientIds: ['u1', 'u2', 'removido'] })}
+      onClose={() => {}}
+      onSaved={saved}
+    />,
+  );
   await screen.findByText('Ana Ativa');
   fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
   await waitFor(() => expect(put).toHaveBeenCalledTimes(1));

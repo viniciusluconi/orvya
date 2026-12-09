@@ -6,12 +6,33 @@ import { api, errorMessage } from '@/lib/api';
 import { bytes, dateTime } from '@/lib/format';
 import { StatusBadge, useSaPerms } from '../../ui';
 import { billingPath } from '../../paths';
-import { AsaasModal, GoogleModal, OdsignModal, SmtpModal, StorageModal, TenantsAccountsModal } from './modals';
-import { COPY_STATUS_LABEL, copyActive, type IntegrationTest, type Integrations, type StorageView } from './shared';
+import {
+  AsaasModal,
+  GoogleModal,
+  OdsignModal,
+  SmtpModal,
+  StorageModal,
+  TenantsAccountsModal,
+} from './modals';
+import {
+  COPY_STATUS_LABEL,
+  copyActive,
+  type IntegrationTest,
+  type Integrations,
+  type StorageView,
+} from './shared';
 
 type Row = [ReactNode, ReactNode];
-const code = (value: string | null | undefined) => (value ? <code className="text-xs break-all">{value}</code> : '—');
-const lastTestLabel = (last: { ok: boolean; at: string; error?: string } | null) => (last ? <span className={last.ok ? undefined : 'text-destructive'}>{last.ok ? 'Aprovado' : last.error ?? 'Falhou'} · {dateTime(last.at)}</span> : 'Nunca testado');
+const code = (value: string | null | undefined) =>
+  value ? <code className="text-xs break-all">{value}</code> : '—';
+const lastTestLabel = (last: { ok: boolean; at: string; error?: string } | null) =>
+  last ? (
+    <span className={last.ok ? undefined : 'text-destructive'}>
+      {last.ok ? 'Aprovado' : (last.error ?? 'Falhou')} · {dateTime(last.at)}
+    </span>
+  ) : (
+    'Nunca testado'
+  );
 
 /** Remoção de uma integração: um aviso do início ao fim e atualização do cartão. */
 function useRemoval(path: string, loading: string, success: string, onDone: () => void) {
@@ -43,43 +64,102 @@ export function AsaasTab({ a, test }: { a: Integrations['asaas']; test: Integrat
     },
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
-  const remove = useRemoval('/superadmin/integrations/asaas', 'Removendo chave Asaas…', 'Chave removida. Novas emissões dependem da reconexão.', () => setModal(null));
+  const remove = useRemoval(
+    '/superadmin/integrations/asaas',
+    'Removendo chave Asaas…',
+    'Chave removida. Novas emissões dependem da reconexão.',
+    () => setModal(null),
+  );
   const sim = a.mode === 'SIMULATED';
   return (
     <>
       <Card
         title="Configuração"
         rows={[
-          ['Ambiente', sim ? 'Testes com pagamentos fictícios' : a.mode === 'DISCONNECTED' ? 'Desconectado' : a.mode === 'SANDBOX' ? 'Testes do Asaas' : 'Produção'],
-          ['Chave', a.source === 'env' ? 'Definida no servidor (ASAAS_API_KEY)' : a.keyMasked ?? '—'],
+          [
+            'Ambiente',
+            sim
+              ? 'Testes com pagamentos fictícios'
+              : a.mode === 'DISCONNECTED'
+                ? 'Desconectado'
+                : a.mode === 'SANDBOX'
+                  ? 'Testes do Asaas'
+                  : 'Produção',
+          ],
+          ['Chave', a.source === 'env' ? 'Definida no servidor (ASAAS_API_KEY)' : (a.keyMasked ?? '—')],
           ['Endereço do provedor', a.baseUrl ?? '—'],
           ['Endereço das notificações', code(a.webhookUrl)],
           ['Código das notificações', a.webhookId ?? '—'],
           ['Token das notificações', a.tokenConfigured ? 'Configurado' : 'Não configurado'],
           ['Última notificação', a.lastEventAt ? dateTime(a.lastEventAt) : '—'],
-          ['Notificações com falha (24h)', <span key="f" className={a.failed24h ? 'text-destructive' : undefined}>{a.failed24h}</span>],
+          [
+            'Notificações com falha (24h)',
+            <span key="f" className={a.failed24h ? 'text-destructive' : undefined}>
+              {a.failed24h}
+            </span>,
+          ],
         ]}
         footer={
           <>
-            {perms.canBilling && a.source !== 'env' && <Button onClick={() => setModal('edit')}>Configurar</Button>}
-            {!sim && a.mode !== 'DISCONNECTED' && <Button variant="outline" loading={test.pending} onClick={() => test.run(undefined)}>Testar conexão</Button>}
+            {perms.canBilling && a.source !== 'env' && (
+              <Button onClick={() => setModal('edit')}>Configurar</Button>
+            )}
+            {!sim && a.mode !== 'DISCONNECTED' && (
+              <Button variant="outline" loading={test.pending} onClick={() => test.run(undefined)}>
+                Testar conexão
+              </Button>
+            )}
             {!sim && a.mode !== 'DISCONNECTED' && perms.canBilling && (
               <Button variant="outline" loading={webhook.isPending} onClick={() => webhook.mutate()}>
                 {a.status === 'INCOMPLETE' ? 'Concluir configuração' : 'Atualizar notificações'}
               </Button>
             )}
-            {perms.canBillingRead && <Button variant="outline" asChild><Link to={billingPath('reconciliation', { section: 'webhooks' })} className="no-underline">Ver notificações recebidas</Link></Button>}
-            {!sim && perms.canBilling && a.source === 'db' && <Button variant="destructive" onClick={() => setModal('remove')}>Remover chave</Button>}
+            {perms.canBillingRead && (
+              <Button variant="outline" asChild>
+                <Link to={billingPath('reconciliation', { section: 'webhooks' })} className="no-underline">
+                  Ver notificações recebidas
+                </Link>
+              </Button>
+            )}
+            {!sim && perms.canBilling && a.source === 'db' && (
+              <Button variant="destructive" onClick={() => setModal('remove')}>
+                Remover chave
+              </Button>
+            )}
           </>
         }
       >
-        {a.mode === 'DISCONNECTED' && <Banner tone="warning" title="Cobrança não configurada">Novas emissões estão indisponíveis até a reconexão. O histórico financeiro e os vínculos anteriores estão preservados.</Banner>}
-        {a.status === 'INCOMPLETE' && <Banner tone="warning" title="Notificações de pagamento pendentes">{a.webhookError ?? 'A chave está válida, mas falta concluir as notificações automáticas.'}</Banner>}
-        {sim && <Banner tone="warning" title="Cobranças em modo de testes">Configure uma chave para emitir cobranças reais. Neste modo, os pagamentos são fictícios.</Banner>}
+        {a.mode === 'DISCONNECTED' && (
+          <Banner tone="warning" title="Cobrança não configurada">
+            Novas emissões estão indisponíveis até a reconexão. O histórico financeiro e os vínculos
+            anteriores estão preservados.
+          </Banner>
+        )}
+        {a.status === 'INCOMPLETE' && (
+          <Banner tone="warning" title="Notificações de pagamento pendentes">
+            {a.webhookError ?? 'A chave está válida, mas falta concluir as notificações automáticas.'}
+          </Banner>
+        )}
+        {sim && (
+          <Banner tone="warning" title="Cobranças em modo de testes">
+            Configure uma chave para emitir cobranças reais. Neste modo, os pagamentos são fictícios.
+          </Banner>
+        )}
       </Card>
       {modal === 'edit' && <AsaasModal current={a} onClose={() => setModal(null)} />}
-      <FormModal open={modal === 'remove'} onClose={() => setModal(null)} title="Remover chave Asaas da plataforma?" danger confirmLabel="Remover" loading={remove.isPending} onConfirm={() => remove.mutate()}>
-        <p className="m-0">Novas emissões ficam indisponíveis até a reconexão. Assinaturas, cobranças anteriores e notificações já configuradas são preservadas.</p>
+      <FormModal
+        open={modal === 'remove'}
+        onClose={() => setModal(null)}
+        title="Remover chave Asaas da plataforma?"
+        danger
+        confirmLabel="Remover"
+        loading={remove.isPending}
+        onConfirm={() => remove.mutate()}
+      >
+        <p className="m-0">
+          Novas emissões ficam indisponíveis até a reconexão. Assinaturas, cobranças anteriores e notificações
+          já configuradas são preservadas.
+        </p>
       </FormModal>
     </>
   );
@@ -96,22 +176,49 @@ export function AccountsTab({ d }: { d: Integrations }) {
           title="Asaas (escritórios)"
           rows={[
             ['Contas credenciadas', asaas.accounts],
-            ['Com erro nas notificações', <span key="e" className={asaas.withError ? 'text-destructive' : undefined}>{asaas.withError}</span>],
+            [
+              'Com erro nas notificações',
+              <span key="e" className={asaas.withError ? 'text-destructive' : undefined}>
+                {asaas.withError}
+              </span>,
+            ],
             ['Última notificação', asaas.lastEventAt ? dateTime(asaas.lastEventAt) : '—'],
           ]}
-          footer={<Button variant="outline" onClick={() => setProvider('ASAAS')}>Ver contas</Button>}
+          footer={
+            <Button variant="outline" onClick={() => setProvider('ASAAS')}>
+              Ver contas
+            </Button>
+          }
         />
         {efi && (
           <Card
             title="Efí Bank (escritórios)"
             rows={[
               ['Contas credenciadas', efi.accounts],
-              ['Com erro na integração', <span key="e" className={efi.withError ? 'text-destructive' : undefined}>{efi.withError}</span>],
+              [
+                'Com erro na integração',
+                <span key="e" className={efi.withError ? 'text-destructive' : undefined}>
+                  {efi.withError}
+                </span>,
+              ],
               ['Última notificação', efi.lastEventAt ? dateTime(efi.lastEventAt) : '—'],
               ['Com certificado (saldo e extrato)', efi.certificates ?? 0],
-              ['Certificado vencendo em 30 dias', efi.certificatesExpiring ? <Badge key="c" tone="warning">{efi.certificatesExpiring} precisam de renovação</Badge> : 'Nenhum'],
+              [
+                'Certificado vencendo em 30 dias',
+                efi.certificatesExpiring ? (
+                  <Badge key="c" tone="warning">
+                    {efi.certificatesExpiring} precisam de renovação
+                  </Badge>
+                ) : (
+                  'Nenhum'
+                ),
+              ],
             ]}
-            footer={<Button variant="outline" onClick={() => setProvider('EFI')}>Ver contas</Button>}
+            footer={
+              <Button variant="outline" onClick={() => setProvider('EFI')}>
+                Ver contas
+              </Button>
+            }
           />
         )}
       </div>
@@ -120,7 +227,15 @@ export function AccountsTab({ d }: { d: Integrations }) {
   );
 }
 
-export function EmailTab({ smtp, test, defaultRecipient }: { smtp: Integrations['smtp']; test: IntegrationTest; defaultRecipient: string }) {
+export function EmailTab({
+  smtp,
+  test,
+  defaultRecipient,
+}: {
+  smtp: Integrations['smtp'];
+  test: IntegrationTest;
+  defaultRecipient: string;
+}) {
   const perms = useSaPerms();
   const [modal, setModal] = useState<'edit' | 'test' | null>(null);
   const [to, setTo] = useState(defaultRecipient);
@@ -138,15 +253,42 @@ export function EmailTab({ smtp, test, defaultRecipient }: { smtp: Integrations[
         ]}
         footer={
           <>
-            {perms.canWrite && smtp.source !== 'env' && <Button onClick={() => setModal('edit')}>Configurar</Button>}
-            {perms.canWrite && smtp.configured && <Button variant="outline" onClick={() => setModal('test')}>Enviar teste</Button>}
+            {perms.canWrite && smtp.source !== 'env' && (
+              <Button onClick={() => setModal('edit')}>Configurar</Button>
+            )}
+            {perms.canWrite && smtp.configured && (
+              <Button variant="outline" onClick={() => setModal('test')}>
+                Enviar teste
+              </Button>
+            )}
           </>
         }
       >
-        {!smtp.configured && <Banner tone="warning" title="E-mail não configurado">Convites e redefinições de senha não podem ser enviados até a configuração.</Banner>}
+        {!smtp.configured && (
+          <Banner tone="warning" title="E-mail não configurado">
+            Convites e redefinições de senha não podem ser enviados até a configuração.
+          </Banner>
+        )}
       </Card>
       {modal === 'edit' && <SmtpModal current={smtp} onClose={() => setModal(null)} />}
-      <FormModal open={modal === 'test'} onClose={() => setModal(null)} title="Enviar e-mail de teste" confirmLabel="Enviar" loading={test.pending} onConfirm={() => test.run({ to }, { onSuccess: (r) => { if (r.ok) setModal(null); } })} disabled={!to}>
+      <FormModal
+        open={modal === 'test'}
+        onClose={() => setModal(null)}
+        title="Enviar e-mail de teste"
+        confirmLabel="Enviar"
+        loading={test.pending}
+        onConfirm={() =>
+          test.run(
+            { to },
+            {
+              onSuccess: (r) => {
+                if (r.ok) setModal(null);
+              },
+            },
+          )
+        }
+        disabled={!to}
+      >
         <Field label="Destinatário" required htmlFor="smtp-to">
           <TextInput id="smtp-to" type="email" value={to} onChange={(e) => setTo(e.target.value)} />
         </Field>
@@ -155,10 +297,25 @@ export function EmailTab({ smtp, test, defaultRecipient }: { smtp: Integrations[
   );
 }
 
-export function StorageTab({ storage, test, onCopy, copying }: { storage: StorageView; test: IntegrationTest; onCopy: () => void; copying: boolean }) {
+export function StorageTab({
+  storage,
+  test,
+  onCopy,
+  copying,
+}: {
+  storage: StorageView;
+  test: IntegrationTest;
+  onCopy: () => void;
+  copying: boolean;
+}) {
   const perms = useSaPerms();
   const [modal, setModal] = useState<'edit' | 'remove' | null>(null);
-  const remove = useRemoval('/superadmin/integrations/storage', 'Voltando ao MinIO da instalação…', 'Armazenamento de volta ao MinIO da instalação.', () => setModal(null));
+  const remove = useRemoval(
+    '/superadmin/integrations/storage',
+    'Voltando ao MinIO da instalação…',
+    'Armazenamento de volta ao MinIO da instalação.',
+    () => setModal(null),
+  );
   const canEdit = perms.canWrite && perms.canOperations;
   const external = storage.source === 'db';
   const copy = storage.copy;
@@ -167,28 +324,83 @@ export function StorageTab({ storage, test, onCopy, copying }: { storage: Storag
       <Card
         title="Configuração"
         rows={[
-          ['Onde os arquivos ficam', storage.provider === 'S3' ? 'Amazon S3' : 'Servidor da instalação (MinIO)'],
+          [
+            'Onde os arquivos ficam',
+            storage.provider === 'S3' ? 'Amazon S3' : 'Servidor da instalação (MinIO)',
+          ],
           ['Uso total', bytes(Number(storage.usedBytes))],
           ['Endereço do serviço', storage.endpoint ?? `Amazon S3 (${storage.region})`],
           ['Região', storage.region],
           ['Bucket', storage.bucket],
-          ...(external ? [['Access Key ID', code(storage.accessKeyId)], ['Secret Access Key', storage.secretMasked ?? '—']] as Row[] : []),
-          ...(copy ? [['Cópia do MinIO', <span key="c" className="inline-flex flex-wrap items-center justify-end gap-2"><StatusBadge status={copy.status} kind="generic" label={COPY_STATUS_LABEL[copy.status]} /><span>{copy.copied} copiados, {copy.skipped} já existentes{copy.failed ? <span className="text-destructive">, {copy.failed} com falha</span> : null}{copy.finishedAt ? ` · ${dateTime(copy.finishedAt)}` : null}</span></span>] as Row] : []),
+          ...(external
+            ? ([
+                ['Access Key ID', code(storage.accessKeyId)],
+                ['Secret Access Key', storage.secretMasked ?? '—'],
+              ] as Row[])
+            : []),
+          ...(copy
+            ? [
+                [
+                  'Cópia do MinIO',
+                  <span key="c" className="inline-flex flex-wrap items-center justify-end gap-2">
+                    <StatusBadge status={copy.status} kind="generic" label={COPY_STATUS_LABEL[copy.status]} />
+                    <span>
+                      {copy.copied} copiados, {copy.skipped} já existentes
+                      {copy.failed ? (
+                        <span className="text-destructive">, {copy.failed} com falha</span>
+                      ) : null}
+                      {copy.finishedAt ? ` · ${dateTime(copy.finishedAt)}` : null}
+                    </span>
+                  </span>,
+                ] as Row,
+              ]
+            : []),
         ]}
         footer={
           <>
-            {canEdit && <Button onClick={() => setModal('edit')}>{external ? 'Alterar Amazon S3' : 'Conectar Amazon S3'}</Button>}
-            {perms.canWrite && <Button variant="outline" loading={test.pending} onClick={() => test.run(undefined)}>Testar</Button>}
-            {canEdit && external && <Button variant="outline" loading={copying} disabled={copyActive(copy)} onClick={onCopy}>Copiar arquivos do MinIO</Button>}
-            {canEdit && external && <Button variant="destructive" onClick={() => setModal('remove')}>Voltar ao MinIO</Button>}
+            {canEdit && (
+              <Button onClick={() => setModal('edit')}>
+                {external ? 'Alterar Amazon S3' : 'Conectar Amazon S3'}
+              </Button>
+            )}
+            {perms.canWrite && (
+              <Button variant="outline" loading={test.pending} onClick={() => test.run(undefined)}>
+                Testar
+              </Button>
+            )}
+            {canEdit && external && (
+              <Button variant="outline" loading={copying} disabled={copyActive(copy)} onClick={onCopy}>
+                Copiar arquivos do MinIO
+              </Button>
+            )}
+            {canEdit && external && (
+              <Button variant="destructive" onClick={() => setModal('remove')}>
+                Voltar ao MinIO
+              </Button>
+            )}
           </>
         }
       >
-        {!!copy?.errors?.length && <Banner tone="danger" title="Arquivos que não foram copiados"><pre className="m-0 whitespace-pre-wrap text-xs">{copy.errors.slice(0, 5).join('\n')}</pre></Banner>}
+        {!!copy?.errors?.length && (
+          <Banner tone="danger" title="Arquivos que não foram copiados">
+            <pre className="m-0 whitespace-pre-wrap text-xs">{copy.errors.slice(0, 5).join('\n')}</pre>
+          </Banner>
+        )}
       </Card>
       {modal === 'edit' && <StorageModal current={storage} onClose={() => setModal(null)} />}
-      <FormModal open={modal === 'remove'} onClose={() => setModal(null)} title="Voltar ao MinIO da instalação?" danger confirmLabel="Voltar ao MinIO" loading={remove.isPending} onConfirm={() => remove.mutate()}>
-        <p className="m-0">Novos arquivos voltam a ser gravados no MinIO. Os arquivos enviados enquanto o Amazon S3 estava conectado continuam só no bucket {storage.bucket} e deixam de abrir até serem copiados de volta.</p>
+      <FormModal
+        open={modal === 'remove'}
+        onClose={() => setModal(null)}
+        title="Voltar ao MinIO da instalação?"
+        danger
+        confirmLabel="Voltar ao MinIO"
+        loading={remove.isPending}
+        onConfirm={() => remove.mutate()}
+      >
+        <p className="m-0">
+          Novos arquivos voltam a ser gravados no MinIO. Os arquivos enviados enquanto o Amazon S3 estava
+          conectado continuam só no bucket {storage.bucket} e deixam de abrir até serem copiados de volta.
+        </p>
       </FormModal>
     </>
   );
@@ -197,15 +409,26 @@ export function StorageTab({ storage, test, onCopy, copying }: { storage: Storag
 export function GoogleTab({ google, test }: { google: Integrations['google']; test: IntegrationTest }) {
   const perms = useSaPerms();
   const [modal, setModal] = useState<'edit' | 'remove' | null>(null);
-  const remove = useRemoval('/superadmin/integrations/google', 'Removendo Login com Google…', 'Login com Google desativado e credenciais removidas.', () => setModal(null));
+  const remove = useRemoval(
+    '/superadmin/integrations/google',
+    'Removendo Login com Google…',
+    'Login com Google desativado e credenciais removidas.',
+    () => setModal(null),
+  );
   return (
     <>
       <Card
         title="Configuração"
         rows={[
-          ['Situação', google.active ? 'Ativo na tela de login' : google.clientId ? 'Desativado' : 'Não configurado'],
+          [
+            'Situação',
+            google.active ? 'Ativo na tela de login' : google.clientId ? 'Desativado' : 'Não configurado',
+          ],
           ['Último teste', lastTestLabel(google.lastTest)],
-          ['Origem', google.source === 'env' ? 'Servidor (GOOGLE_CLIENT_ID)' : google.clientId ? 'Painel' : '—'],
+          [
+            'Origem',
+            google.source === 'env' ? 'Servidor (GOOGLE_CLIENT_ID)' : google.clientId ? 'Painel' : '—',
+          ],
           ['Client ID', code(google.clientId)],
           ['Client Secret', google.secretMasked ?? '—'],
           ['URI de redirecionamento', code(google.redirectUri)],
@@ -214,15 +437,36 @@ export function GoogleTab({ google, test }: { google: Integrations['google']; te
         ]}
         footer={
           <>
-            {perms.canWrite && google.source !== 'env' && <Button onClick={() => setModal('edit')}>Configurar</Button>}
-            {google.clientId && <Button variant="outline" loading={test.pending} onClick={() => test.run(undefined)}>Testar credenciais</Button>}
-            {perms.canWrite && google.source === 'db' && <Button variant="destructive" onClick={() => setModal('remove')}>Remover</Button>}
+            {perms.canWrite && google.source !== 'env' && (
+              <Button onClick={() => setModal('edit')}>Configurar</Button>
+            )}
+            {google.clientId && (
+              <Button variant="outline" loading={test.pending} onClick={() => test.run(undefined)}>
+                Testar credenciais
+              </Button>
+            )}
+            {perms.canWrite && google.source === 'db' && (
+              <Button variant="destructive" onClick={() => setModal('remove')}>
+                Remover
+              </Button>
+            )}
           </>
         }
       />
       {modal === 'edit' && <GoogleModal current={google} onClose={() => setModal(null)} />}
-      <FormModal open={modal === 'remove'} onClose={() => setModal(null)} title="Remover Login com Google?" danger confirmLabel="Remover" loading={remove.isPending} onConfirm={() => remove.mutate()}>
-        <p className="m-0">O botão "Entrar com Google" deixa de aparecer. As contas Google já conectadas continuam registradas e voltam a funcionar se as credenciais forem configuradas de novo.</p>
+      <FormModal
+        open={modal === 'remove'}
+        onClose={() => setModal(null)}
+        title="Remover Login com Google?"
+        danger
+        confirmLabel="Remover"
+        loading={remove.isPending}
+        onConfirm={() => remove.mutate()}
+      >
+        <p className="m-0">
+          O botão "Entrar com Google" deixa de aparecer. As contas Google já conectadas continuam registradas
+          e voltam a funcionar se as credenciais forem configuradas de novo.
+        </p>
       </FormModal>
     </>
   );
@@ -232,27 +476,55 @@ export function GoogleTab({ google, test }: { google: Integrations['google']; te
 export function OdsignTab({ odsign, test }: { odsign: Integrations['odsign']; test: IntegrationTest }) {
   const perms = useSaPerms();
   const [modal, setModal] = useState<'edit' | 'remove' | null>(null);
-  const remove = useRemoval('/superadmin/integrations/odsign', 'Removendo o aplicativo do ODSign…', 'Credenciais do ODSign removidas: o botão Conectar com ODSign fica indisponível.', () => setModal(null));
+  const remove = useRemoval(
+    '/superadmin/integrations/odsign',
+    'Removendo o aplicativo do ODSign…',
+    'Credenciais do ODSign removidas: o botão Conectar com ODSign fica indisponível.',
+    () => setModal(null),
+  );
   return (
     <>
       <Card
         title="Configuração"
         rows={[
-          ['Situação', odsign.active ? 'Ativo: os escritórios conectam pelo botão Conectar com ODSign' : odsign.clientId ? 'Confira as credenciais' : 'Não configurado'],
+          [
+            'Situação',
+            odsign.active
+              ? 'Ativo: os escritórios conectam pelo botão Conectar com ODSign'
+              : odsign.clientId
+                ? 'Confira as credenciais'
+                : 'Não configurado',
+          ],
           ['Último teste', lastTestLabel(odsign.lastTest)],
-          ['Origem', odsign.source === 'env' ? 'Servidor (ODSIGN_OAUTH_CLIENT_ID)' : odsign.clientId ? 'Painel' : '—'],
+          [
+            'Origem',
+            odsign.source === 'env' ? 'Servidor (ODSIGN_OAUTH_CLIENT_ID)' : odsign.clientId ? 'Painel' : '—',
+          ],
           ['Client ID', code(odsign.clientId)],
           ['Client Secret', odsign.secretMasked ?? '—'],
-          ['Segredo dos eventos', odsign.eventsSecretMasked ?? 'Não configurado: os eventos em tempo real são recusados'],
+          [
+            'Segredo dos eventos',
+            odsign.eventsSecretMasked ?? 'Não configurado: os eventos em tempo real são recusados',
+          ],
           ['Endereço de retorno', code(odsign.redirectUri)],
           ['URL dos eventos', code(odsign.eventsUrl)],
           ['Escopos', odsign.scopes.join(', ')],
         ]}
         footer={
           <>
-            {perms.canWrite && odsign.source !== 'env' && <Button onClick={() => setModal('edit')}>Configurar</Button>}
-            {odsign.clientId && <Button variant="outline" loading={test.pending} onClick={() => test.run(undefined)}>Testar credenciais</Button>}
-            {perms.canWrite && odsign.source === 'db' && <Button variant="destructive" onClick={() => setModal('remove')}>Remover</Button>}
+            {perms.canWrite && odsign.source !== 'env' && (
+              <Button onClick={() => setModal('edit')}>Configurar</Button>
+            )}
+            {odsign.clientId && (
+              <Button variant="outline" loading={test.pending} onClick={() => test.run(undefined)}>
+                Testar credenciais
+              </Button>
+            )}
+            {perms.canWrite && odsign.source === 'db' && (
+              <Button variant="destructive" onClick={() => setModal('remove')}>
+                Remover
+              </Button>
+            )}
           </>
         }
       />
@@ -261,15 +533,28 @@ export function OdsignTab({ odsign, test }: { odsign: Integrations['odsign']; te
         rows={[
           ['Escritórios conectados', String(odsign.connections.active)],
           ['Para reconectar', String(odsign.connections.reconnect)],
-          ['Último evento recebido', odsign.events.lastReceivedAt ? dateTime(odsign.events.lastReceivedAt) : 'Nenhum ainda'],
+          [
+            'Último evento recebido',
+            odsign.events.lastReceivedAt ? dateTime(odsign.events.lastReceivedAt) : 'Nenhum ainda',
+          ],
           ['Eventos com falha (24 h)', String(odsign.events.failed24h)],
         ]}
       />
       {modal === 'edit' && <OdsignModal current={odsign} onClose={() => setModal(null)} />}
-      <FormModal open={modal === 'remove'} onClose={() => setModal(null)} title="Remover o aplicativo do ODSign?" danger confirmLabel="Remover" loading={remove.isPending} onConfirm={() => remove.mutate()}>
-        <p className="m-0">O botão Conectar com ODSign fica indisponível e as conexões dos escritórios param de renovar até as credenciais voltarem. Os envelopes espelhados continuam no Orvya.</p>
+      <FormModal
+        open={modal === 'remove'}
+        onClose={() => setModal(null)}
+        title="Remover o aplicativo do ODSign?"
+        danger
+        confirmLabel="Remover"
+        loading={remove.isPending}
+        onConfirm={() => remove.mutate()}
+      >
+        <p className="m-0">
+          O botão Conectar com ODSign fica indisponível e as conexões dos escritórios param de renovar até as
+          credenciais voltarem. Os envelopes espelhados continuam no Orvya.
+        </p>
       </FormModal>
     </>
   );
 }
-

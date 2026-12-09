@@ -15,7 +15,10 @@ export default function AcquisitionLayout() {
   const tab = pathname.startsWith(conversionsPath) ? 'conversions' : 'overview';
   return (
     <>
-      <PageHeader title="Aquisição" subtitle="De onde vêm os escritórios e o que volta para as plataformas de anúncios." />
+      <PageHeader
+        title="Aquisição"
+        subtitle="De onde vêm os escritórios e o que volta para as plataformas de anúncios."
+      />
       <Tabs<'overview' | 'conversions'>
         ariaLabel="Seções de aquisição"
         className="mb-5"

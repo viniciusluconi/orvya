@@ -6,7 +6,12 @@ export interface JobStatus {
   id: string;
   state: string;
   progress: number | object;
-  result: { total: number; done: number; failed: number; errors: { id: string; title?: string; message: string }[] } | null;
+  result: {
+    total: number;
+    done: number;
+    failed: number;
+    errors: { id: string; title?: string; message: string }[];
+  } | null;
   failedReason: string | null;
 }
 
@@ -63,7 +68,10 @@ let notifier: BackgroundJobNotifier | null = null;
 function emit() {
   snapshot = [...jobs.values()];
   try {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot.map(({ status: _status, misses: _misses, ...job }) => job)));
+    sessionStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify(snapshot.map(({ status: _status, misses: _misses, ...job }) => job)),
+    );
   } catch {
     /* sem armazenamento: o acompanhamento segue enquanto a aba estiver aberta */
   }
@@ -112,10 +120,23 @@ async function tick() {
         // Job removido da fila, de outro escritório ou de outro usuário (registro restaurado da
         // sessão): não volta mais, então sai do registro em vez de ser consultado para sempre.
         if (error instanceof ApiError && (error.status === 403 || error.status === 404))
-          finish(key, job, { id: job.ids[job.index], state: 'failed', progress: 0, result: null, failedReason: UNAVAILABLE_REASON });
+          finish(key, job, {
+            id: job.ids[job.index],
+            state: 'failed',
+            progress: 0,
+            result: null,
+            failedReason: UNAVAILABLE_REASON,
+          });
         // Falha passageira: tenta de novo na próxima volta, até o limite.
         else if (job.misses + 1 >= MAX_MISSES)
-          finish(key, job, { id: job.ids[job.index], state: JOB_LOST, progress: 0, result: null, failedReason: 'Não foi possível acompanhar a conclusão da ação. Ela pode ter terminado; confira os dados em instantes.' });
+          finish(key, job, {
+            id: job.ids[job.index],
+            state: JOB_LOST,
+            progress: 0,
+            result: null,
+            failedReason:
+              'Não foi possível acompanhar a conclusão da ação. Ela pode ter terminado; confira os dados em instantes.',
+          });
         else jobs.set(key, { ...job, misses: job.misses + 1 });
         break;
       }
@@ -142,11 +163,26 @@ function schedule() {
   if (!timer && jobs.size) timer = setTimeout(() => void tick(), POLL_MS);
 }
 
-export function startBackgroundJob(key: string, ids: string | string[], messages: JobMessages, invalidate: string[][] = [], sizes: number[] = []) {
+export function startBackgroundJob(
+  key: string,
+  ids: string | string[],
+  messages: JobMessages,
+  invalidate: string[][] = [],
+  sizes: number[] = [],
+) {
   const list = (typeof ids === 'string' ? [ids] : ids).filter(Boolean);
   if (!list.length) return;
   finished.delete(key);
-  jobs.set(key, { key, ...messages, ids: list, sizes: sizes.length === list.length ? sizes : [], index: 0, status: null, invalidate, misses: 0 });
+  jobs.set(key, {
+    key,
+    ...messages,
+    ids: list,
+    sizes: sizes.length === list.length ? sizes : [],
+    index: 0,
+    status: null,
+    invalidate,
+    misses: 0,
+  });
   emit();
   if (timer) clearTimeout(timer);
   timer = null;
@@ -163,10 +199,25 @@ export function setBackgroundJobNotifier(next: BackgroundJobNotifier | null) {
 export function restoreBackgroundJobs() {
   if (jobs.size) return;
   try {
-    const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? '[]') as Omit<BackgroundJob, 'status' | 'misses'>[];
+    const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? '[]') as Omit<
+      BackgroundJob,
+      'status' | 'misses'
+    >[];
     for (const job of saved)
-      if (job?.key && Array.isArray(job.ids) && job.ids.length && typeof job.running === 'string' && Array.isArray(job.done))
-        jobs.set(job.key, { ...job, sizes: job.sizes ?? [], status: null, misses: 0, invalidate: job.invalidate ?? [] });
+      if (
+        job?.key &&
+        Array.isArray(job.ids) &&
+        job.ids.length &&
+        typeof job.running === 'string' &&
+        Array.isArray(job.done)
+      )
+        jobs.set(job.key, {
+          ...job,
+          sizes: job.sizes ?? [],
+          status: null,
+          misses: 0,
+          invalidate: job.invalidate ?? [],
+        });
   } catch {
     return;
   }
@@ -182,7 +233,11 @@ function subscribe(listener: () => void) {
 }
 
 export function useBackgroundJobs(): BackgroundJob[] {
-  return useSyncExternalStore(subscribe, () => snapshot, () => snapshot);
+  return useSyncExternalStore(
+    subscribe,
+    () => snapshot,
+    () => snapshot,
+  );
 }
 
 /** Percentual informado pelo job (0–100) ou `null`. */
@@ -193,7 +248,9 @@ export function jobProgress(job: Pick<BackgroundJob, 'ids' | 'index' | 'status'>
 }
 
 /** Itens já processados ("35 de 50"), quando o tamanho de cada lote é conhecido; senão `null`. */
-export function jobCount(job: Pick<BackgroundJob, 'sizes' | 'index' | 'status'>): { done: number; total: number } | null {
+export function jobCount(
+  job: Pick<BackgroundJob, 'sizes' | 'index' | 'status'>,
+): { done: number; total: number } | null {
   if (!job.sizes.length) return null;
   const total = job.sizes.reduce((n, size) => n + size, 0);
   const own = typeof job.status?.progress === 'number' ? job.status.progress : 0;
@@ -225,16 +282,38 @@ export function jobRunningText(job: BackgroundJob): string {
 export function jobSummary(job: Pick<JobMessages, 'done'>, status: JobStatus): ToastResult {
   const [one, many] = job.done;
   const r = status.result;
-  if (status.state === JOB_LOST) return { tone: 'warning', message: status.failedReason ?? 'Não foi possível acompanhar a conclusão da ação.' };
+  if (status.state === JOB_LOST)
+    return {
+      tone: 'warning',
+      message: status.failedReason ?? 'Não foi possível acompanhar a conclusão da ação.',
+    };
   // O motivo de falha do servidor pode ser técnico: o aviso informa o problema sem detalhes internos.
   if (status.state === 'failed')
     return r && r.done > 0
-      ? { tone: 'warning', message: `Ação interrompida: ${r.done} de ${r.total} ${many}.`, description: 'Os demais não foram processados. Tente novamente.' }
-      : { tone: 'error', message: status.failedReason === UNAVAILABLE_REASON ? UNAVAILABLE_REASON : 'Não foi possível concluir a ação em lote. Tente novamente.' };
+      ? {
+          tone: 'warning',
+          message: `Ação interrompida: ${r.done} de ${r.total} ${many}.`,
+          description: 'Os demais não foram processados. Tente novamente.',
+        }
+      : {
+          tone: 'error',
+          message:
+            status.failedReason === UNAVAILABLE_REASON
+              ? UNAVAILABLE_REASON
+              : 'Não foi possível concluir a ação em lote. Tente novamente.',
+        };
   if (r && r.failed > 0 && r.done === 0)
-    return { tone: 'error', message: `Nenhum item foi processado: ${r.failed} de ${r.total} falharam.`, description: failedTitles(status) };
+    return {
+      tone: 'error',
+      message: `Nenhum item foi processado: ${r.failed} de ${r.total} falharam.`,
+      description: failedTitles(status),
+    };
   if (r && r.failed > 0)
-    return { tone: 'warning', message: `${r.done} de ${r.total} ${many}. ${r.failed} não ${r.failed === 1 ? 'pôde ser processado' : 'puderam ser processados'}.`, description: failedTitles(status) };
+    return {
+      tone: 'warning',
+      message: `${r.done} de ${r.total} ${many}. ${r.failed} não ${r.failed === 1 ? 'pôde ser processado' : 'puderam ser processados'}.`,
+      description: failedTitles(status),
+    };
   if (r) return { tone: 'success', message: `${r.done} ${r.done === 1 ? one : many} com sucesso.` };
   return { tone: 'success', message: `${capitalize(many)} com sucesso.` };
 }
@@ -244,7 +323,10 @@ export function jobSummary(job: Pick<JobMessages, 'done'>, status: JobStatus): T
  * conclusão (pode devolver o desfecho do aviso, ex.: o que fazer com os itens que falharam); o aviso
  * é sempre o mesmo, do início à conclusão. `invalidate` atualiza as listas ao concluir.
  */
-export function useJobPolling(onDone: (s: JobStatus) => ToastResult | void, options: { key?: string; invalidate?: string[][] } = {}) {
+export function useJobPolling(
+  onDone: (s: JobStatus) => ToastResult | void,
+  options: { key?: string; invalidate?: string[][] } = {},
+) {
   const generated = useId();
   const key = options.key ?? `job:${generated}`;
   const doneRef = useRef(onDone);
@@ -260,11 +342,14 @@ export function useJobPolling(onDone: (s: JobStatus) => ToastResult | void, opti
   }, [key]);
   const job = useBackgroundJobs().find((item) => item.key === key) ?? null;
   const start = useCallback(
-    (ids: string | string[], messages: JobMessages, sizes?: number[]) => startBackgroundJob(key, ids, messages, invalidate.current, sizes),
+    (ids: string | string[], messages: JobMessages, sizes?: number[]) =>
+      startBackgroundJob(key, ids, messages, invalidate.current, sizes),
     [key],
   );
   return {
-    running: job ? { id: job.ids[job.index], label: job.running, remaining: job.ids.slice(job.index + 1) } : null,
+    running: job
+      ? { id: job.ids[job.index], label: job.running, remaining: job.ids.slice(job.index + 1) }
+      : null,
     status: job?.status ?? null,
     progress: job ? jobProgress(job) : null,
     start,

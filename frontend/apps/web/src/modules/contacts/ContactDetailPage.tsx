@@ -6,17 +6,50 @@ import { useState, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Icon, Badge, Button, DescriptionList, Dropdown, EmptyState, Field, FormSection, IconButton, Kpi, KpiRow, Modal, PageHeader, Select, PageLoading, Sub, Table, Tabs, TextInput,
-  useConfirm, useToast,
+  Icon,
+  Badge,
+  Button,
+  DescriptionList,
+  Dropdown,
+  EmptyState,
+  Field,
+  FormSection,
+  IconButton,
+  Kpi,
+  KpiRow,
+  Modal,
+  PageHeader,
+  Select,
+  PageLoading,
+  Sub,
+  Table,
+  Tabs,
+  TextInput,
+  useConfirm,
+  useToast,
 } from '@orvya/ui';
 import {
-  CONTACT_NOTIFICATION_TYPE_LABEL, CONTACT_TREATMENT_LABEL, MARITAL_STATUS_LABEL, MATTER_STATUS_LABEL, MATTER_TYPE_LABEL, formatCnj,
+  CONTACT_NOTIFICATION_TYPE_LABEL,
+  CONTACT_TREATMENT_LABEL,
+  MARITAL_STATUS_LABEL,
+  MATTER_STATUS_LABEL,
+  MATTER_TYPE_LABEL,
+  formatCnj,
 } from '@orvya/shared';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { date, dateTime, money } from '@/lib/format';
 import { useQuickAdd } from '@/app/quickAdd';
-import { addressLabel, CONTACT_TABS, docLabel, emailTypeLabel, phoneLabel, type Contact, type ContactSummary, type ContactTab } from './types';
+import {
+  addressLabel,
+  CONTACT_TABS,
+  docLabel,
+  emailTypeLabel,
+  phoneLabel,
+  type Contact,
+  type ContactSummary,
+  type ContactTab,
+} from './types';
 import { ContactSignaturesTab } from '@/modules/odsign/ContactSignaturesTab';
 import { useOdsignEnabled } from '@/modules/odsign/api';
 import { ContactChargesTab } from '@/modules/charges/ContactChargesTab';
@@ -24,7 +57,7 @@ import { useContactChargesEnabled } from '@/modules/charges/api';
 import { previewDocument } from '@/modules/documents/openDocument';
 import type { DocumentItem } from '@/modules/documents/types';
 
-const label = (rec: Record<string, string>, v?: string | null) => (v ? rec[v] ?? v : null);
+const label = (rec: Record<string, string>, v?: string | null) => (v ? (rec[v] ?? v) : null);
 const join = (...v: (string | null | undefined)[]) => v.filter(Boolean).join(' · ') || null;
 const HON_STATUS: Record<string, { label: string; tone: 'warning' | 'success' | 'info' | 'neutral' }> = {
   TO_BILL: { label: 'A faturar', tone: 'warning' },
@@ -40,7 +73,12 @@ const statusBadge = (st: string) => {
 };
 
 function useRelated<T>(id: string, kind: string, enabled = true) {
-  return useQuery({ queryKey: ['contacts', 'related', id, kind], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<T[]>(`/contacts/${id}/related/${kind}`, undefined, { signal }), enabled });
+  return useQuery({
+    queryKey: ['contacts', 'related', id, kind],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<T[]>(`/contacts/${id}/related/${kind}`, undefined, { signal }),
+    enabled,
+  });
 }
 
 /** Detalhe do contato com 8 abas (doc 01 §3.7, crawl_notas_parte8). */
@@ -55,8 +93,18 @@ export default function ContactDetailPage() {
   const odsignEnabled = useOdsignEnabled();
   // Cobranças (Asaas e Efí) ficam com quem acessa o financeiro, como o módulo Cobranças, e só com conta credenciada.
   const canCharges = useContactChargesEnabled(perms.can('financial.access')) && perms.can('financial.access');
-  const contact = useQuery({ queryKey: ['contacts', 'detail', id], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Contact>(`/contacts/${id}`, undefined, { signal }), retry: false });
-  const summary = useQuery({ queryKey: ['contacts', 'summary', id], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<ContactSummary>(`/contacts/${id}/summary`, undefined, { signal }), enabled: !!contact.data });
+  const contact = useQuery({
+    queryKey: ['contacts', 'detail', id],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<Contact>(`/contacts/${id}`, undefined, { signal }),
+    retry: false,
+  });
+  const summary = useQuery({
+    queryKey: ['contacts', 'summary', id],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<ContactSummary>(`/contacts/${id}/summary`, undefined, { signal }),
+    enabled: !!contact.data,
+  });
 
   const del = useMutation({
     mutationFn: () => api.del(`/contacts/${id}`),
@@ -72,7 +120,15 @@ export default function ContactDetailPage() {
   if (!CONTACT_TABS.includes(tab as ContactTab)) return <Navigate to={`/app/contacts/${id}/data`} replace />;
   if (contact.isLoading) return <PageLoading />;
   if (contact.isError) return <ErrorCard error={contact.error} onRetry={() => contact.refetch()} />;
-  if (!contact.data) return <EmptyState illustration="not-found" title="Contato não encontrado" description="O contato pode ter sido excluído." action={<Button onClick={() => navigate('/app/contacts')}>Voltar para contatos</Button>} />;
+  if (!contact.data)
+    return (
+      <EmptyState
+        illustration="not-found"
+        title="Contato não encontrado"
+        description="O contato pode ter sido excluído."
+        action={<Button onClick={() => navigate('/app/contacts')}>Voltar para contatos</Button>}
+      />
+    );
   const c = contact.data;
   const sm = summary.data;
   const refresh = () => {
@@ -87,53 +143,74 @@ export default function ContactDetailPage() {
   return (
     <>
       <PageHeader
-          title={c.name}
-          // O perfil é um selo ao lado do nome (Badge), como a situação nas demais páginas de detalhe.
-          badges={<Badge tone={c.isClient ? 'info' : 'neutral'}>{c.isClient ? 'Cliente' : 'Contato'}</Badge>}
-          subtitle={
-            <div className="mt-1 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-              <span>Criado em {date(c.createdAt)}{c.createdByName ? ` por ${c.createdByName}` : ''}</span>
-              <span>{c.kind === 'PERSON' ? 'Pessoa física' : 'Pessoa jurídica'}</span>
-            </div>
-          }
-          actions={
-            <>
-              <Dropdown
-                align="end"
-                trigger={(p) => (
-                  <Button variant="outline" icon={<Icon name="plus" />} iconRight={<Icon name="angle-down" />} {...p}>
-                    Adicionar ao contato
-                  </Button>
-                )}
-                items={[
-                  { label: 'Processo', onClick: () => quickAdd('MATTER', ctx) },
-                  { label: 'Atendimento', onClick: () => quickAdd('CONSULTATION', ctx) },
-                  { label: 'Documento', onClick: () => quickAdd('DOCUMENT_FILE', ctx) },
-                  { separator: true, hidden: !canMoney },
-                  { label: 'Honorário', onClick: () => quickAdd('HONORARY', ctx), hidden: !canMoney },
-                  { label: 'Despesa', onClick: () => quickAdd('EXPENSE', ctx), hidden: !canMoney },
-                ]}
-              />
-              {c.canEdit && (
-                <IconButton label="Editar contato" onClick={() => navigate(`/app/contacts/${id}/edit`)}>
-                  <Icon name="edit" />
-                </IconButton>
-              )}
-              {c.canDelete && (
-                <IconButton
-                  label="Excluir contato"
-                  onClick={async () => {
-                    if (await confirm({ title: 'Excluir contato', message: `Confirma a exclusão do contato ${c.name}? Contatos vinculados a processos ativos não podem ser excluídos.`, confirmLabel: 'Excluir', danger: true })) del.mutate();
-                  }}
+        title={c.name}
+        // O perfil é um selo ao lado do nome (Badge), como a situação nas demais páginas de detalhe.
+        badges={<Badge tone={c.isClient ? 'info' : 'neutral'}>{c.isClient ? 'Cliente' : 'Contato'}</Badge>}
+        subtitle={
+          <div className="mt-1 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+            <span>
+              Criado em {date(c.createdAt)}
+              {c.createdByName ? ` por ${c.createdByName}` : ''}
+            </span>
+            <span>{c.kind === 'PERSON' ? 'Pessoa física' : 'Pessoa jurídica'}</span>
+          </div>
+        }
+        actions={
+          <>
+            <Dropdown
+              align="end"
+              trigger={(p) => (
+                <Button
+                  variant="outline"
+                  icon={<Icon name="plus" />}
+                  iconRight={<Icon name="angle-down" />}
+                  {...p}
                 >
-                  <Icon name="trash-alt" />
-                </IconButton>
+                  Adicionar ao contato
+                </Button>
               )}
-            </>
-          }
-        />
+              items={[
+                { label: 'Processo', onClick: () => quickAdd('MATTER', ctx) },
+                { label: 'Atendimento', onClick: () => quickAdd('CONSULTATION', ctx) },
+                { label: 'Documento', onClick: () => quickAdd('DOCUMENT_FILE', ctx) },
+                { separator: true, hidden: !canMoney },
+                { label: 'Honorário', onClick: () => quickAdd('HONORARY', ctx), hidden: !canMoney },
+                { label: 'Despesa', onClick: () => quickAdd('EXPENSE', ctx), hidden: !canMoney },
+              ]}
+            />
+            {c.canEdit && (
+              <IconButton label="Editar contato" onClick={() => navigate(`/app/contacts/${id}/edit`)}>
+                <Icon name="edit" />
+              </IconButton>
+            )}
+            {c.canDelete && (
+              <IconButton
+                label="Excluir contato"
+                onClick={async () => {
+                  if (
+                    await confirm({
+                      title: 'Excluir contato',
+                      message: `Confirma a exclusão do contato ${c.name}? Contatos vinculados a processos ativos não podem ser excluídos.`,
+                      confirmLabel: 'Excluir',
+                      danger: true,
+                    })
+                  )
+                    del.mutate();
+                }}
+              >
+                <Icon name="trash-alt" />
+              </IconButton>
+            )}
+          </>
+        }
+      />
       <Tabs<ContactTab>
-        value={tab as ContactTab} renderLink={(item, props, content) => <Link to={`/app/contacts/${id}/${item.key}`} {...props}>{content}</Link>}
+        value={tab as ContactTab}
+        renderLink={(item, props, content) => (
+          <Link to={`/app/contacts/${id}/${item.key}`} {...props}>
+            {content}
+          </Link>
+        )}
         ariaLabel="Abas do contato"
         items={[
           { key: 'data', label: 'Cadastro' },
@@ -152,8 +229,12 @@ export default function ContactDetailPage() {
         {tab === 'documents' && <DocumentsTab id={id} onAdd={() => quickAdd('DOCUMENT_FILE', ctx)} />}
         {tab === 'consultations' && <ConsultationsTab id={id} onAdd={() => quickAdd('CONSULTATION', ctx)} />}
         {tab === 'matters' && <MattersTab id={id} onAdd={() => quickAdd('MATTER', ctx)} />}
-        {tab === 'expenses' && canMoney && <ExpensesTab id={id} sm={sm} onAdd={() => quickAdd('EXPENSE', ctx)} />}
-        {tab === 'honoraries' && canMoney && <HonorariesTab id={id} sm={sm} onAdd={() => quickAdd('HONORARY', ctx)} />}
+        {tab === 'expenses' && canMoney && (
+          <ExpensesTab id={id} sm={sm} onAdd={() => quickAdd('EXPENSE', ctx)} />
+        )}
+        {tab === 'honoraries' && canMoney && (
+          <HonorariesTab id={id} sm={sm} onAdd={() => quickAdd('HONORARY', ctx)} />
+        )}
         {tab === 'charges' && canCharges && <ContactChargesTab contactId={id} />}
         {tab === 'notifications' && <NotificationsTab c={c} onChange={refresh} />}
         {tab === 'signatures' && odsignEnabled && <ContactSignaturesTab contactId={id} />}
@@ -163,7 +244,8 @@ export default function ContactDetailPage() {
 }
 
 /** Só as linhas preenchidas, nas seções opcionais (as que o formulário recolhe). */
-const filled = (items: [ReactNode, ReactNode][]) => items.filter(([, v]) => v !== null && v !== undefined && v !== '');
+const filled = (items: [ReactNode, ReactNode][]) =>
+  items.filter(([, v]) => v !== null && v !== undefined && v !== '');
 
 function DataTab({ c }: { c: Contact }) {
   const d = c.documents ?? {};
@@ -189,11 +271,65 @@ function DataTab({ c }: { c: Contact }) {
         ['Simples Nacional', c.simplesNacional ? 'Sim' : 'Não'],
       ];
   const contactItems: [ReactNode, ReactNode][] = [
-    ...(pf ? [] : ([['Pessoa de contato', c.contactPerson], ['Cargo', c.contactRole]] as [ReactNode, ReactNode][])),
-    ['Telefone', c.phones.length ? <div className="stack-sm">{c.phones.map((p, i) => <span key={i}>{phoneLabel(p)}{p.operator ? ` (${p.operator})` : ''}</span>)}</div> : null],
-    ['Email', c.emails.length ? <div className="stack-sm">{c.emails.map((e, i) => <span key={i}><a href={`mailto:${e.address}`}>{e.address}</a> <span className="muted">{emailTypeLabel(e.type)}</span></span>)}</div> : null],
-    ['Site', c.websites.length ? <div className="stack-sm">{c.websites.map((w, i) => <a key={i} href={/^https?:/.test(w.url) ? w.url : `https://${w.url}`} target="_blank" rel="noopener noreferrer">{w.url}</a>)}</div> : null],
-    ['Endereço', c.addresses.length ? <div className="stack-sm">{c.addresses.map((a, i) => <span key={i}>{addressLabel(a)}</span>)}</div> : null],
+    ...(pf
+      ? []
+      : ([
+          ['Pessoa de contato', c.contactPerson],
+          ['Cargo', c.contactRole],
+        ] as [ReactNode, ReactNode][])),
+    [
+      'Telefone',
+      c.phones.length ? (
+        <div className="stack-sm">
+          {c.phones.map((p, i) => (
+            <span key={i}>
+              {phoneLabel(p)}
+              {p.operator ? ` (${p.operator})` : ''}
+            </span>
+          ))}
+        </div>
+      ) : null,
+    ],
+    [
+      'Email',
+      c.emails.length ? (
+        <div className="stack-sm">
+          {c.emails.map((e, i) => (
+            <span key={i}>
+              <a href={`mailto:${e.address}`}>{e.address}</a>{' '}
+              <span className="muted">{emailTypeLabel(e.type)}</span>
+            </span>
+          ))}
+        </div>
+      ) : null,
+    ],
+    [
+      'Site',
+      c.websites.length ? (
+        <div className="stack-sm">
+          {c.websites.map((w, i) => (
+            <a
+              key={i}
+              href={/^https?:/.test(w.url) ? w.url : `https://${w.url}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {w.url}
+            </a>
+          ))}
+        </div>
+      ) : null,
+    ],
+    [
+      'Endereço',
+      c.addresses.length ? (
+        <div className="stack-sm">
+          {c.addresses.map((a, i) => (
+            <span key={i}>{addressLabel(a)}</span>
+          ))}
+        </div>
+      ) : null,
+    ],
   ];
   const additional: [ReactNode, ReactNode][] = [
     ['Nome do pai', c.fatherName],
@@ -205,15 +341,49 @@ function DataTab({ c }: { c: Contact }) {
     ['Profissão', c.profession],
     ['Atividade econômica', c.economicActivity],
     ['Código', c.code],
-    ['Contato falecido?', c.isDeceased ? `Sim${c.deathDate ? ` — óbito em ${date(c.deathDate)}` : ''}` : null],
+    [
+      'Contato falecido?',
+      c.isDeceased ? `Sim${c.deathDate ? ` — óbito em ${date(c.deathDate)}` : ''}` : null,
+    ],
   ];
   const otherDocs: [ReactNode, ReactNode][] = [
-    ['CTPS', join(d.ctps?.number, d.ctps?.series ? `série ${d.ctps.series}` : null, d.ctps?.uf, d.ctps?.issuedAt ? `emissão ${date(d.ctps.issuedAt)}` : null)],
-    ['Título de eleitor', join(d.voter?.number, d.voter?.zone ? `zona ${d.voter.zone}` : null, d.voter?.section ? `seção ${d.voter.section}` : null)],
+    [
+      'CTPS',
+      join(
+        d.ctps?.number,
+        d.ctps?.series ? `série ${d.ctps.series}` : null,
+        d.ctps?.uf,
+        d.ctps?.issuedAt ? `emissão ${date(d.ctps.issuedAt)}` : null,
+      ),
+    ],
+    [
+      'Título de eleitor',
+      join(
+        d.voter?.number,
+        d.voter?.zone ? `zona ${d.voter.zone}` : null,
+        d.voter?.section ? `seção ${d.voter.section}` : null,
+      ),
+    ],
     ['PIS', d.pis],
-    ['CNH', join(d.cnh?.number, d.cnh?.category ? `categoria ${d.cnh.category}` : null, d.cnh?.expiresAt ? `vence em ${date(d.cnh.expiresAt)}` : null)],
+    [
+      'CNH',
+      join(
+        d.cnh?.number,
+        d.cnh?.category ? `categoria ${d.cnh.category}` : null,
+        d.cnh?.expiresAt ? `vence em ${date(d.cnh.expiresAt)}` : null,
+      ),
+    ],
     ['Certidão reservista', join(d.reservist?.number, d.reservist?.kind, d.reservist?.category)],
-    ['Passaporte', join(d.passport?.number, d.passport?.type, d.passport?.issuer, d.passport?.authority, d.passport?.expiresAt ? `vence em ${date(d.passport.expiresAt)}` : null)],
+    [
+      'Passaporte',
+      join(
+        d.passport?.number,
+        d.passport?.type,
+        d.passport?.issuer,
+        d.passport?.authority,
+        d.passport?.expiresAt ? `vence em ${date(d.passport.expiresAt)}` : null,
+      ),
+    ],
   ];
   const bank: [ReactNode, ReactNode][] = [
     ['Tipo', ba.type === 'SAVINGS' ? 'Conta poupança' : ba.type === 'CHECKING' ? 'Conta corrente' : null],
@@ -259,32 +429,70 @@ const AddBar = ({ onAdd, label }: { onAdd: () => void; label: string }) => (
   </div>
 );
 
-interface DocRow { id: string; kind: DocumentItem['kind']; description: string; fileName: string | null; url: string | null; createdAt: string; responsibleName: string | null }
+interface DocRow {
+  id: string;
+  kind: DocumentItem['kind'];
+  description: string;
+  fileName: string | null;
+  url: string | null;
+  createdAt: string;
+  responsibleName: string | null;
+}
 function DocumentsTab({ id, onAdd }: { id: string; onAdd: () => void }) {
   const q = useRelated<DocRow>(id, 'documents');
   const toast = useToast();
   // Mesmo comportamento da aba Documentos do processo: PDF abre em nova aba; os demais arquivos são baixados.
   const open = (r: DocRow) =>
-    void toast.promise(previewDocument(r), {
-      loading: 'Abrindo documento…',
-      success: (result) => ((result as { status?: string } | undefined)?.status === 'opened' ? 'Documento aberto em uma nova aba.' : 'Documento baixado.'),
-    }).catch(() => undefined);
+    void toast
+      .promise(previewDocument(r), {
+        loading: 'Abrindo documento…',
+        success: (result) =>
+          (result as { status?: string } | undefined)?.status === 'opened'
+            ? 'Documento aberto em uma nova aba.'
+            : 'Documento baixado.',
+      })
+      .catch(() => undefined);
   return (
     <>
       <AddBar onAdd={onAdd} label="Adicionar documento" />
       <Table<DocRow>
         rows={q.data ?? []}
-        loading={q.isLoading} error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
+        loading={q.isLoading}
+        error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
         rowKey={(r) => r.id}
         columns={[
-          { key: 'desc', header: 'Descrição', render: (r) => <div><div className="font-medium text-foreground">{r.description}</div>{r.fileName && <Sub>{r.fileName}</Sub>}</div> },
-          { key: 'kind', header: 'Tipo', width: COLUMN_WIDTH.short, render: (r) => (r.url ? 'Link' : r.fileName ? 'Arquivo' : 'Documento') },
-          { key: 'resp', header: 'Responsável', width: COLUMN_WIDTH.person, render: (r) => r.responsibleName ?? '—' },
+          {
+            key: 'desc',
+            header: 'Descrição',
+            render: (r) => (
+              <div>
+                <div className="font-medium text-foreground">{r.description}</div>
+                {r.fileName && <Sub>{r.fileName}</Sub>}
+              </div>
+            ),
+          },
+          {
+            key: 'kind',
+            header: 'Tipo',
+            width: COLUMN_WIDTH.short,
+            render: (r) => (r.url ? 'Link' : r.fileName ? 'Arquivo' : 'Documento'),
+          },
+          {
+            key: 'resp',
+            header: 'Responsável',
+            width: COLUMN_WIDTH.person,
+            render: (r) => r.responsibleName ?? '—',
+          },
           { key: 'date', header: 'Data', width: COLUMN_WIDTH.date, render: (r) => date(r.createdAt) },
         ]}
         actions={(r) =>
           r.url ? (
-            <IconButton label="Abrir link" variant="ghost" onClick={() => window.open(r.url!, '_blank', 'noopener')} size="icon-sm">
+            <IconButton
+              label="Abrir link"
+              variant="ghost"
+              onClick={() => window.open(r.url!, '_blank', 'noopener')}
+              size="icon-sm"
+            >
               <Icon name="external-link" />
             </IconButton>
           ) : (
@@ -299,7 +507,14 @@ function DocumentsTab({ id, onAdd }: { id: string; onAdd: () => void }) {
   );
 }
 
-interface ConsRow { id: string; subject: string; status: string; responsibleName: string | null; lastNoteAt: string | null; createdAt: string }
+interface ConsRow {
+  id: string;
+  subject: string;
+  status: string;
+  responsibleName: string | null;
+  lastNoteAt: string | null;
+  createdAt: string;
+}
 function ConsultationsTab({ id, onAdd }: { id: string; onAdd: () => void }) {
   const q = useRelated<ConsRow>(id, 'consultations');
   const navigate = useNavigate();
@@ -308,14 +523,38 @@ function ConsultationsTab({ id, onAdd }: { id: string; onAdd: () => void }) {
       <AddBar onAdd={onAdd} label="Adicionar atendimento" />
       <Table<ConsRow>
         rows={q.data ?? []}
-        loading={q.isLoading} error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
+        loading={q.isLoading}
+        error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
         rowKey={(r) => r.id}
         onRowClick={(r) => navigate(`/app/consultations/${r.id}`)}
         columns={[
-          { key: 'subject', header: 'Assunto', render: (r) => <span className="font-medium text-foreground">{r.subject}</span> },
-          { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (r) => <Badge tone={r.status === 'ACTIVE' ? 'success' : 'neutral'}>{r.status === 'ACTIVE' ? 'Ativo' : 'Encerrado'}</Badge> },
-          { key: 'resp', header: 'Responsável', width: COLUMN_WIDTH.person, render: (r) => r.responsibleName ?? '—' },
-          { key: 'last', header: 'Último registro', width: COLUMN_WIDTH.dateTime, render: (r) => date(r.lastNoteAt ?? r.createdAt) },
+          {
+            key: 'subject',
+            header: 'Assunto',
+            render: (r) => <span className="font-medium text-foreground">{r.subject}</span>,
+          },
+          {
+            key: 'status',
+            header: 'Status',
+            width: COLUMN_WIDTH.status,
+            render: (r) => (
+              <Badge tone={r.status === 'ACTIVE' ? 'success' : 'neutral'}>
+                {r.status === 'ACTIVE' ? 'Ativo' : 'Encerrado'}
+              </Badge>
+            ),
+          },
+          {
+            key: 'resp',
+            header: 'Responsável',
+            width: COLUMN_WIDTH.person,
+            render: (r) => r.responsibleName ?? '—',
+          },
+          {
+            key: 'last',
+            header: 'Último registro',
+            width: COLUMN_WIDTH.dateTime,
+            render: (r) => date(r.lastNoteAt ?? r.createdAt),
+          },
         ]}
         empty={<EmptyState compact illustration="consultations" title="Nenhum atendimento encontrado" />}
       />
@@ -323,7 +562,16 @@ function ConsultationsTab({ id, onAdd }: { id: string; onAdd: () => void }) {
   );
 }
 
-interface MatterRow { id: string; title: string; type: 'LAWSUIT' | 'CASE'; status: 'ACTIVE' | 'CLOSED'; cnjNumber: string | null; isClient: boolean; responsibleName: string | null; lastMovementAt: string | null }
+interface MatterRow {
+  id: string;
+  title: string;
+  type: 'LAWSUIT' | 'CASE';
+  status: 'ACTIVE' | 'CLOSED';
+  cnjNumber: string | null;
+  isClient: boolean;
+  responsibleName: string | null;
+  lastMovementAt: string | null;
+}
 function MattersTab({ id, onAdd }: { id: string; onAdd: () => void }) {
   const q = useRelated<MatterRow>(id, 'matters');
   const navigate = useNavigate();
@@ -332,15 +580,45 @@ function MattersTab({ id, onAdd }: { id: string; onAdd: () => void }) {
       <AddBar onAdd={onAdd} label="Adicionar processo" />
       <Table<MatterRow>
         rows={q.data ?? []}
-        loading={q.isLoading} error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
+        loading={q.isLoading}
+        error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
         rowKey={(r) => r.id}
         onRowClick={(r) => navigate(`/app/matters/${r.id}`)}
         columns={[
-          { key: 'title', header: 'Título', width: COLUMN_WIDTH.primary, render: (r) => <div><div className="font-medium text-foreground">{r.title}</div>{r.cnjNumber && <Sub>{formatCnj(r.cnjNumber)}</Sub>}</div> },
-          { key: 'type', header: 'Tipo', width: COLUMN_WIDTH.short, render: (r) => MATTER_TYPE_LABEL[r.type] },
+          {
+            key: 'title',
+            header: 'Título',
+            width: COLUMN_WIDTH.primary,
+            render: (r) => (
+              <div>
+                <div className="font-medium text-foreground">{r.title}</div>
+                {r.cnjNumber && <Sub>{formatCnj(r.cnjNumber)}</Sub>}
+              </div>
+            ),
+          },
+          {
+            key: 'type',
+            header: 'Tipo',
+            width: COLUMN_WIDTH.short,
+            render: (r) => MATTER_TYPE_LABEL[r.type],
+          },
           { key: 'part', header: 'Participação', render: (r) => (r.isClient ? 'Cliente' : 'Envolvido') },
-          { key: 'resp', header: 'Responsável', width: COLUMN_WIDTH.person, render: (r) => r.responsibleName ?? '—' },
-          { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (r) => <Badge tone={r.status === 'ACTIVE' ? 'success' : 'neutral'}>{MATTER_STATUS_LABEL[r.status]}</Badge> },
+          {
+            key: 'resp',
+            header: 'Responsável',
+            width: COLUMN_WIDTH.person,
+            render: (r) => r.responsibleName ?? '—',
+          },
+          {
+            key: 'status',
+            header: 'Status',
+            width: COLUMN_WIDTH.status,
+            render: (r) => (
+              <Badge tone={r.status === 'ACTIVE' ? 'success' : 'neutral'}>
+                {MATTER_STATUS_LABEL[r.status]}
+              </Badge>
+            ),
+          },
         ]}
         empty={<EmptyState compact illustration="matters" title="Nenhum processo encontrado" />}
       />
@@ -348,66 +626,180 @@ function MattersTab({ id, onAdd }: { id: string; onAdd: () => void }) {
   );
 }
 
-interface ExpRow { id: string; kind: string; date: string; description: string; status: string; value: string; billNumber: number | null; matterTitle: string | null; clientBalance: string }
+interface ExpRow {
+  id: string;
+  kind: string;
+  date: string;
+  description: string;
+  status: string;
+  value: string;
+  billNumber: number | null;
+  matterTitle: string | null;
+  clientBalance: string;
+}
 function ExpensesTab({ id, sm, onAdd }: { id: string; sm?: ContactSummary; onAdd: () => void }) {
   const [sub, setSub] = useState<'ADVANCE' | 'CLIENT_EXPENSE'>('ADVANCE');
   const q = useRelated<ExpRow>(id, 'expenses');
-  const rows = (q.data ?? []).filter((r) => (sub === 'ADVANCE' ? r.kind === 'ADVANCE' : r.kind !== 'ADVANCE'));
+  const rows = (q.data ?? []).filter((r) =>
+    sub === 'ADVANCE' ? r.kind === 'ADVANCE' : r.kind !== 'ADVANCE',
+  );
   return (
     <>
       <KpiRow>
         <Kpi label="Total adiantado" value={money(sm?.expenses?.advanced ?? 0)} />
         <Kpi label="Total utilizado" value={money(sm?.expenses?.used ?? 0)} />
-        <Kpi label="Saldo" value={money(sm?.expenses?.balance ?? 0)} tone={Number(sm?.expenses?.balance ?? 0) < 0 ? 'danger' : 'success'} />
+        <Kpi
+          label="Saldo"
+          value={money(sm?.expenses?.balance ?? 0)}
+          tone={Number(sm?.expenses?.balance ?? 0) < 0 ? 'danger' : 'success'}
+        />
       </KpiRow>
       <div className="row">
-        <Tabs idPrefix="tabs-contactdetailpage-2" value={sub} onChange={setSub} ariaLabel="Adiantamentos ou despesas" items={[{ key: 'ADVANCE', label: 'Adiantamentos' }, { key: 'CLIENT_EXPENSE', label: 'Despesas' }]} />
+        <Tabs
+          idPrefix="tabs-contactdetailpage-2"
+          value={sub}
+          onChange={setSub}
+          ariaLabel="Adiantamentos ou despesas"
+          items={[
+            { key: 'ADVANCE', label: 'Adiantamentos' },
+            { key: 'CLIENT_EXPENSE', label: 'Despesas' },
+          ]}
+        />
         <span className="spacer" />
         <Button variant="outline" icon={<Icon name="plus" />} onClick={onAdd}>
           Adicionar despesa
         </Button>
-      </div><TabPanel idPrefix="tabs-contactdetailpage-2" value={sub}>
-      <Table<ExpRow>
-        rows={rows}
-        loading={q.isLoading} error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
-        rowKey={(r) => r.id}
-        columns={[
-          { key: 'kind', header: 'Tipo', width: COLUMN_WIDTH.short, render: (r) => (r.kind === 'ADVANCE' ? 'Adiantamento' : 'Despesa') },
-          { key: 'date', header: 'Data', width: COLUMN_WIDTH.date, render: (r) => date(r.date) },
-          { key: 'desc', header: 'Descrição', render: (r) => <div><div className="font-medium">{r.description}</div>{r.matterTitle && <Sub>{r.matterTitle}</Sub>}</div> },
-          { key: 'bill', header: 'Número da fatura', width: COLUMN_WIDTH.code, render: (r) => r.billNumber ?? '—' },
-          { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <span className="tabular">{money(r.value)}</span> },
-          { key: 'bal', header: 'Saldo do cliente', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <span className={`tabular ${Number(r.clientBalance) < 0 ? 'money-out' : ''}`}>{money(r.clientBalance)}</span> },
-        ]}
-        empty={<EmptyState compact illustration="money" title={sub === 'ADVANCE' ? 'Nenhum adiantamento encontrado' : 'Nenhuma despesa encontrada'} />}
-      />
-    </TabPanel></>
+      </div>
+      <TabPanel idPrefix="tabs-contactdetailpage-2" value={sub}>
+        <Table<ExpRow>
+          rows={rows}
+          loading={q.isLoading}
+          error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
+          rowKey={(r) => r.id}
+          columns={[
+            {
+              key: 'kind',
+              header: 'Tipo',
+              width: COLUMN_WIDTH.short,
+              render: (r) => (r.kind === 'ADVANCE' ? 'Adiantamento' : 'Despesa'),
+            },
+            { key: 'date', header: 'Data', width: COLUMN_WIDTH.date, render: (r) => date(r.date) },
+            {
+              key: 'desc',
+              header: 'Descrição',
+              render: (r) => (
+                <div>
+                  <div className="font-medium">{r.description}</div>
+                  {r.matterTitle && <Sub>{r.matterTitle}</Sub>}
+                </div>
+              ),
+            },
+            {
+              key: 'bill',
+              header: 'Número da fatura',
+              width: COLUMN_WIDTH.code,
+              render: (r) => r.billNumber ?? '—',
+            },
+            {
+              key: 'value',
+              header: 'Valor',
+              width: COLUMN_WIDTH.money,
+              align: 'right',
+              render: (r) => <span className="tabular">{money(r.value)}</span>,
+            },
+            {
+              key: 'bal',
+              header: 'Saldo do cliente',
+              width: COLUMN_WIDTH.money,
+              align: 'right',
+              render: (r) => (
+                <span className={`tabular ${Number(r.clientBalance) < 0 ? 'money-out' : ''}`}>
+                  {money(r.clientBalance)}
+                </span>
+              ),
+            },
+          ]}
+          empty={
+            <EmptyState
+              compact
+              illustration="money"
+              title={sub === 'ADVANCE' ? 'Nenhum adiantamento encontrado' : 'Nenhuma despesa encontrada'}
+            />
+          }
+        />
+      </TabPanel>
+    </>
   );
 }
 
-interface HonRow { id: string; status: string; dueDate: string | null; description: string; matterTitle: string | null; responsibleName: string | null; value: string | null; receivedValue: string | null }
+interface HonRow {
+  id: string;
+  status: string;
+  dueDate: string | null;
+  description: string;
+  matterTitle: string | null;
+  responsibleName: string | null;
+  value: string | null;
+  receivedValue: string | null;
+}
 function HonorariesTab({ id, sm, onAdd }: { id: string; sm?: ContactSummary; onAdd: () => void }) {
   const q = useRelated<HonRow>(id, 'honoraries');
   return (
     <>
       <KpiRow>
         <Kpi label="Total lançado (bruto)" value={money(sm?.honoraries?.gross ?? 0)} />
-        <Kpi label="Total faturado-recebido (líquido)" value={money(sm?.honoraries?.billedReceived ?? 0)} tone="success" />
+        <Kpi
+          label="Total faturado-recebido (líquido)"
+          value={money(sm?.honoraries?.billedReceived ?? 0)}
+          tone="success"
+        />
         <Kpi label="Total a faturar (líquido)" value={money(sm?.honoraries?.toBill ?? 0)} />
       </KpiRow>
       <AddBar onAdd={onAdd} label="Adicionar honorário" />
       <Table<HonRow>
         rows={q.data ?? []}
-        loading={q.isLoading} error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
+        loading={q.isLoading}
+        error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
         rowKey={(r) => r.id}
         columns={[
-          { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (r) => statusBadge(r.status) },
-          { key: 'due', header: 'Vencimento', width: COLUMN_WIDTH.date, render: (r) => date(r.dueDate) || '—' },
-          { key: 'desc', header: 'Descrição', render: (r) => <span className="font-medium">{r.description}</span> },
+          {
+            key: 'status',
+            header: 'Status',
+            width: COLUMN_WIDTH.status,
+            render: (r) => statusBadge(r.status),
+          },
+          {
+            key: 'due',
+            header: 'Vencimento',
+            width: COLUMN_WIDTH.date,
+            render: (r) => date(r.dueDate) || '—',
+          },
+          {
+            key: 'desc',
+            header: 'Descrição',
+            render: (r) => <span className="font-medium">{r.description}</span>,
+          },
           { key: 'case', header: 'Processo/cliente', render: (r) => r.matterTitle ?? '—' },
-          { key: 'resp', header: 'Responsável', width: COLUMN_WIDTH.person, render: (r) => r.responsibleName ?? '—' },
-          { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <span className="tabular">{r.value ? money(r.value) : '—'}</span> },
-          { key: 'recv', header: 'Valor recebido', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <span className="tabular">{r.receivedValue ? money(r.receivedValue) : '—'}</span> },
+          {
+            key: 'resp',
+            header: 'Responsável',
+            width: COLUMN_WIDTH.person,
+            render: (r) => r.responsibleName ?? '—',
+          },
+          {
+            key: 'value',
+            header: 'Valor',
+            width: COLUMN_WIDTH.money,
+            align: 'right',
+            render: (r) => <span className="tabular">{r.value ? money(r.value) : '—'}</span>,
+          },
+          {
+            key: 'recv',
+            header: 'Valor recebido',
+            width: COLUMN_WIDTH.money,
+            align: 'right',
+            render: (r) => <span className="tabular">{r.receivedValue ? money(r.receivedValue) : '—'}</span>,
+          },
         ]}
         empty={<EmptyState compact illustration="finance" title="Nenhum honorário encontrado" />}
       />
@@ -415,7 +807,13 @@ function HonorariesTab({ id, sm, onAdd }: { id: string; sm?: ContactSummary; onA
   );
 }
 
-interface NotifRow { id: string; type: string; email: string; lastSentAt: string | null; isActive: boolean }
+interface NotifRow {
+  id: string;
+  type: string;
+  email: string;
+  lastSentAt: string | null;
+  isActive: boolean;
+}
 function NotificationsTab({ c, onChange }: { c: Contact; onChange: () => void }) {
   const qc = useQueryClient();
   const toast = useToast();
@@ -426,7 +824,11 @@ function NotificationsTab({ c, onChange }: { c: Contact; onChange: () => void })
   const [errors, setErrors] = useState<Record<string, string>>({});
   const flight = useSingleFlight();
   const perms = usePerms();
-  const q = useQuery({ queryKey: ['contacts', 'notifications', c.id], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<NotifRow[]>(`/contacts/${c.id}/notifications`, undefined, { signal }) });
+  const q = useQuery({
+    queryKey: ['contacts', 'notifications', c.id],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<NotifRow[]>(`/contacts/${c.id}/notifications`, undefined, { signal }),
+  });
   const done = () => {
     qc.invalidateQueries({ queryKey: ['contacts', 'notifications', c.id] });
     qc.invalidateQueries({ queryKey: ['contacts'] });
@@ -460,24 +862,39 @@ function NotificationsTab({ c, onChange }: { c: Contact; onChange: () => void })
   const submit = () => void flight(() => add.mutateAsync().catch(() => undefined));
   return (
     <>
-      {!perms.readOnly && <AddBar
-        label="Adicionar notificação"
-        onAdd={() => {
-          setErrors({});
-          editor.hydrate();
-          setType('MOVEMENTS');
-          setEmail(c.emails[0]?.address ?? '');
-          setOpen(true);
-        }}
-      />}
+      {!perms.readOnly && (
+        <AddBar
+          label="Adicionar notificação"
+          onAdd={() => {
+            setErrors({});
+            editor.hydrate();
+            setType('MOVEMENTS');
+            setEmail(c.emails[0]?.address ?? '');
+            setOpen(true);
+          }}
+        />
+      )}
       <Table<NotifRow>
         rows={q.data ?? []}
-        loading={q.isLoading} error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
+        loading={q.isLoading}
+        error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
         rowKey={(r) => r.id}
         columns={[
-          { key: 'type', header: 'Tipo', width: COLUMN_WIDTH.short, render: (r) => CONTACT_NOTIFICATION_TYPE_LABEL[r.type as keyof typeof CONTACT_NOTIFICATION_TYPE_LABEL] ?? r.type },
+          {
+            key: 'type',
+            header: 'Tipo',
+            width: COLUMN_WIDTH.short,
+            render: (r) =>
+              CONTACT_NOTIFICATION_TYPE_LABEL[r.type as keyof typeof CONTACT_NOTIFICATION_TYPE_LABEL] ??
+              r.type,
+          },
           { key: 'email', header: 'Email', render: (r) => r.email },
-          { key: 'last', header: 'Último envio', width: COLUMN_WIDTH.dateTime, render: (r) => (r.lastSentAt ? dateTime(r.lastSentAt) : '—') },
+          {
+            key: 'last',
+            header: 'Último envio',
+            width: COLUMN_WIDTH.dateTime,
+            render: (r) => (r.lastSentAt ? dateTime(r.lastSentAt) : '—'),
+          },
         ]}
         actions={(r) => (
           <IconButton
@@ -485,29 +902,79 @@ function NotificationsTab({ c, onChange }: { c: Contact; onChange: () => void })
             disabled={perms.readOnly || del.isPending}
             variant="ghost"
             onClick={async () => {
-              if (await confirm({ title: 'Remover notificação', message: `Deixar de enviar "${CONTACT_NOTIFICATION_TYPE_LABEL[r.type as keyof typeof CONTACT_NOTIFICATION_TYPE_LABEL] ?? r.type}" para ${r.email}?`, confirmLabel: 'Remover', danger: true })) del.mutate(r.id);
-            }} size="icon-sm"
+              if (
+                await confirm({
+                  title: 'Remover notificação',
+                  message: `Deixar de enviar "${CONTACT_NOTIFICATION_TYPE_LABEL[r.type as keyof typeof CONTACT_NOTIFICATION_TYPE_LABEL] ?? r.type}" para ${r.email}?`,
+                  confirmLabel: 'Remover',
+                  danger: true,
+                })
+              )
+                del.mutate(r.id);
+            }}
+            size="icon-sm"
           >
             <Icon name="trash-alt" />
           </IconButton>
         )}
-        empty={<EmptyState compact illustration="notifications" title="Nenhuma notificação cadastrada" description="Envie ao cliente, por e-mail, as novidades dos processos." />}
+        empty={
+          <EmptyState
+            compact
+            illustration="notifications"
+            title="Nenhuma notificação cadastrada"
+            description="Envie ao cliente, por e-mail, as novidades dos processos."
+          />
+        }
       />
       <Modal
         open={open}
         onClose={close}
         title="Adicionar notificação"
-        footer={<ModalActions onCancel={close} confirmLabel="Salvar" form="contact-notification-form" loading={add.isPending} />}
+        footer={
+          <ModalActions
+            onCancel={close}
+            confirmLabel="Salvar"
+            form="contact-notification-form"
+            loading={add.isPending}
+          />
+        }
       >
-        <form id="contact-notification-form" className="stack-sm" onSubmit={event => { event.preventDefault(); submit(); }}>
+        <form
+          id="contact-notification-form"
+          className="stack-sm"
+          onSubmit={(event) => {
+            event.preventDefault();
+            submit();
+          }}
+        >
           <Field label="Tipo" required htmlFor="n-type" error={errors.type}>
-            <Select id="n-type" value={type} onChange={(e) => setType(e.target.value)} options={Object.entries(CONTACT_NOTIFICATION_TYPE_LABEL).map(([value, l]) => ({ value, label: l }))} />
+            <Select
+              id="n-type"
+              value={type}
+              onChange={(e) => setType(e.target.value)}
+              options={Object.entries(CONTACT_NOTIFICATION_TYPE_LABEL).map(([value, l]) => ({
+                value,
+                label: l,
+              }))}
+            />
           </Field>
           <Field label="Email" required htmlFor="n-email" error={errors.email}>
             {c.emails.length > 1 ? (
-              <Select id="n-email" value={email} onChange={(e) => setEmail(e.target.value)} options={c.emails.map((e) => ({ value: e.address, label: e.address }))} />
+              <Select
+                id="n-email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                options={c.emails.map((e) => ({ value: e.address, label: e.address }))}
+              />
             ) : (
-              <TextInput id="n-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} invalid={!!errors.email} placeholder="email@exemplo.com.br" />
+              <TextInput
+                id="n-email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                invalid={!!errors.email}
+                placeholder="email@exemplo.com.br"
+              />
             )}
           </Field>
         </form>

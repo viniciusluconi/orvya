@@ -77,7 +77,8 @@ const TOAST_DURATION: Record<ToastTone, number> = { success: 4000, info: 5000, w
 const isToastAction = (o: ToastOptions | ToastAction | undefined): o is ToastAction => !!o && 'onClick' in o;
 const isToastResult = (o: unknown): o is ToastResult =>
   !!o && typeof o === 'object' && !isValidElement(o) && 'tone' in o && 'message' in o;
-export const isAbortError = (e: unknown) => !!e && typeof e === 'object' && (e as { name?: unknown }).name === 'AbortError';
+export const isAbortError = (e: unknown) =>
+  !!e && typeof e === 'object' && (e as { name?: unknown }).name === 'AbortError';
 
 // ---------------- Confirmação (doc 02 §4.5) ----------------
 export interface ConfirmOptions {
@@ -143,19 +144,26 @@ export function FeedbackProvider({
           duration: Infinity,
         }),
       result: ({ tone, message, ...rest }, options = {}) => show(tone, message, { ...rest, id: options.id }),
-      dismiss: (id) => { sonner.dismiss(id); },
+      dismiss: (id) => {
+        sonner.dismiss(id);
+      },
       promise: async (task, m) => {
         const id = api.loading(m.loading, { id: m.id, description: m.description });
         try {
           const data = await (typeof task === 'function' ? task() : task);
           const out = typeof m.success === 'function' ? m.success(data) : m.success;
           if (isToastResult(out)) api.result(out, { id });
-          else if (out === null || out === undefined || out === false) api.dismiss(id); // o chamador mostra outro desfecho
+          else if (out === null || out === undefined || out === false)
+            api.dismiss(id); // o chamador mostra outro desfecho
           else api.success(out, { id });
           return data;
         } catch (error) {
           if (isAbortError(error)) api.dismiss(id);
-          else api.error(typeof m.error === 'function' ? m.error(error) : (m.error ?? describeError.current(error)), { id, retry: m.retry });
+          else
+            api.error(
+              typeof m.error === 'function' ? m.error(error) : (m.error ?? describeError.current(error)),
+              { id, retry: m.retry },
+            );
           throw error;
         }
       },
@@ -188,8 +196,24 @@ export function FeedbackProvider({
         {children}
         {/* No celular os avisos ocupam a largura toda: sobem 80 px para não cobrir o rodapé dos modais e das gavetas, onde
             fica o botão principal (Salvar, Tentar novamente). */}
-        <Toaster id={toasterId} position={toastPosition} mobileOffset={{ bottom: '5rem' }} closeButton visibleToasts={4} toastOptions={{ closeButtonAriaLabel: "Fechar aviso" }} containerAriaLabel="Notificações" />
-        {dialog && <ConfirmDialog key={dialog.id} {...dialog} open={open} onConfirm={() => close(true)} onCancel={() => close(false)} />}
+        <Toaster
+          id={toasterId}
+          position={toastPosition}
+          mobileOffset={{ bottom: '5rem' }}
+          closeButton
+          visibleToasts={4}
+          toastOptions={{ closeButtonAriaLabel: 'Fechar aviso' }}
+          containerAriaLabel="Notificações"
+        />
+        {dialog && (
+          <ConfirmDialog
+            key={dialog.id}
+            {...dialog}
+            open={open}
+            onConfirm={() => close(true)}
+            onCancel={() => close(false)}
+          />
+        )}
       </TooltipProvider>
     </FeedbackCtx.Provider>
   );
@@ -211,9 +235,23 @@ export interface ConfirmDialogProps extends Omit<ConfirmOptions, 'accent'> {
  * o diálogo aberto (`loading`, que também impede fechar). Confirmações com campos (motivo, senha, escolha) usam o
  * `FormModal`.
  */
-export function ConfirmDialog({ open, title, message, warning, confirmLabel = 'Confirmar', cancelLabel = 'Cancelar', danger, typeToConfirm, loading, onConfirm, onCancel }: ConfirmDialogProps) {
+export function ConfirmDialog({
+  open,
+  title,
+  message,
+  warning,
+  confirmLabel = 'Confirmar',
+  cancelLabel = 'Cancelar',
+  danger,
+  typeToConfirm,
+  loading,
+  onConfirm,
+  onCancel,
+}: ConfirmDialogProps) {
   const [typed, setTyped] = useState('');
-  useEffect(() => { if (open) setTyped(''); }, [open]);
+  useEffect(() => {
+    if (open) setTyped('');
+  }, [open]);
   const richMessage = message && typeof message !== 'string' ? message : null;
   const hasBody = !!(richMessage || warning || typeToConfirm);
   return (
@@ -242,7 +280,10 @@ export function ConfirmDialog({ open, title, message, warning, confirmLabel = 'C
         <div className="grid gap-3 text-sm" aria-busy={loading || undefined}>
           {richMessage && <div className="text-muted-foreground">{richMessage}</div>}
           {warning && (
-            <div data-slot="confirm-warning" className="rounded-md bg-muted px-4 py-3 text-sm text-foreground">
+            <div
+              data-slot="confirm-warning"
+              className="rounded-md bg-muted px-4 py-3 text-sm text-foreground"
+            >
               {warning}
             </div>
           )}

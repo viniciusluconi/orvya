@@ -11,18 +11,64 @@ import type { SystemPanelData } from './types';
 
 const auth = vi.hoisted(() => ({ role: 'SUPER_ADMIN' }));
 vi.mock('@/lib/auth', () => ({
-  useMe: () => ({ user: { id: 'admin', platformRole: auth.role, email: 'admin@example.test', platformAreas: ['OPERATIONS'], isPrimarySuperAdmin: false }, memberships: [] }),
+  useMe: () => ({
+    user: {
+      id: 'admin',
+      platformRole: auth.role,
+      email: 'admin@example.test',
+      platformAreas: ['OPERATIONS'],
+      isPrimarySuperAdmin: false,
+    },
+    memberships: [],
+  }),
 }));
 const clients: QueryClient[] = [];
-afterEach(() => { cleanup(); clients.splice(0).forEach((client) => client.clear()); vi.restoreAllMocks(); auth.role = 'SUPER_ADMIN'; });
+afterEach(() => {
+  cleanup();
+  clients.splice(0).forEach((client) => client.clear());
+  vi.restoreAllMocks();
+  auth.role = 'SUPER_ADMIN';
+});
 
 const PANEL: SystemPanelData = {
-  version: { current: '1.0.2', gitSha: 'abc1234', laravel: '12.0.0', php: '8.4.0', environment: 'production', debug: false },
+  version: {
+    current: '1.0.2',
+    gitSha: 'abc1234',
+    laravel: '12.0.0',
+    php: '8.4.0',
+    environment: 'production',
+    debug: false,
+  },
   deployAgent: false,
   hostAgent: true,
-  actions: [{ key: 'clear-cache', label: 'Limpar cache' }, { key: 'restart-workers', label: 'Reiniciar workers' }, { key: 'retry-failed', label: 'Reprocessar tarefas com falha' }],
-  errors: [{ at: '2026-11-11T10:00:00.000Z', level: 'ERROR', message: 'Falha ao gerar relatório', exception: 'RuntimeException' }],
-  releases: [{ id: 'r1', version: '1.0.2', previousVersion: '1.0.1', notes: 'Ajuste no login', status: 'SUCCESS', statusLabel: 'Concluída', log: '==> ok', requestedBy: 'Ana', createdAt: '2026-11-10T10:00:00.000Z', startedAt: null, finishedAt: null }],
+  actions: [
+    { key: 'clear-cache', label: 'Limpar cache' },
+    { key: 'restart-workers', label: 'Reiniciar workers' },
+    { key: 'retry-failed', label: 'Reprocessar tarefas com falha' },
+  ],
+  errors: [
+    {
+      at: '2026-11-11T10:00:00.000Z',
+      level: 'ERROR',
+      message: 'Falha ao gerar relatório',
+      exception: 'RuntimeException',
+    },
+  ],
+  releases: [
+    {
+      id: 'r1',
+      version: '1.0.2',
+      previousVersion: '1.0.1',
+      notes: 'Ajuste no login',
+      status: 'SUCCESS',
+      statusLabel: 'Concluída',
+      log: '==> ok',
+      requestedBy: 'Ana',
+      createdAt: '2026-11-10T10:00:00.000Z',
+      startedAt: null,
+      finishedAt: null,
+    },
+  ],
   active: null,
   releaseNotes: null,
   executor: { available: false },
@@ -30,9 +76,17 @@ const PANEL: SystemPanelData = {
 };
 
 function wrap(node: React.ReactNode) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
   clients.push(client);
-  render(<QueryClientProvider client={client}><MemoryRouter><FeedbackProvider>{node}</FeedbackProvider></MemoryRouter></QueryClientProvider>);
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <FeedbackProvider>{node}</FeedbackProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
 }
 
 describe('sistema no Painel', () => {
@@ -41,7 +95,13 @@ describe('sistema no Painel', () => {
       if (url === '/superadmin/system') return PANEL as never;
       throw new Error(`GET inesperado: ${url}`);
     });
-    wrap(<><SystemCard /><ReleaseHistory /><SystemPanel /></>);
+    wrap(
+      <>
+        <SystemCard />
+        <ReleaseHistory />
+        <SystemPanel />
+      </>,
+    );
     await screen.findByText('Agente de troca de versão não instalado');
     expect(screen.getByRole('region', { name: 'Sistema' })).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Histórico de versões' })).toBeTruthy();
@@ -56,7 +116,13 @@ describe('sistema no Painel', () => {
   it('leitura sem escrita não mostra ações nem a troca de versão', async () => {
     auth.role = 'SUPPORT';
     vi.spyOn(api, 'get').mockResolvedValue(PANEL as never);
-    wrap(<><SystemCard /><ReleaseHistory /><SystemPanel /></>);
+    wrap(
+      <>
+        <SystemCard />
+        <ReleaseHistory />
+        <SystemPanel />
+      </>,
+    );
     await screen.findByText('Falha ao gerar relatório');
     expect(screen.queryByRole('button', { name: 'Alterar versão' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Limpar' })).toBeNull();
@@ -65,8 +131,24 @@ describe('sistema no Painel', () => {
 
 describe('commit, envio e pull do GitHub', () => {
   const config = (extra: Partial<GitHubConfig> = {}): GitHubConfig => ({
-    enabled: true, configured: true, tokenMasked: '••••abcd', tokenSource: 'db', lastTest: null,
-    repository: { checkedAt: new Date().toISOString(), isRepo: true, branch: 'main', remoteUrl: 'https://github.com/x/y', head: 'abc1234 msg', pending: 2, files: ['a.php', 'b.php'], ahead: 0, behind: 0, problem: null, error: null },
+    enabled: true,
+    configured: true,
+    tokenMasked: '••••abcd',
+    tokenSource: 'db',
+    lastTest: null,
+    repository: {
+      checkedAt: new Date().toISOString(),
+      isRepo: true,
+      branch: 'main',
+      remoteUrl: 'https://github.com/x/y',
+      head: 'abc1234 msg',
+      pending: 2,
+      files: ['a.php', 'b.php'],
+      ahead: 0,
+      behind: 0,
+      problem: null,
+      error: null,
+    },
     executor: { available: true },
     ...extra,
   });
@@ -74,22 +156,49 @@ describe('commit, envio e pull do GitHub', () => {
   it('ficam visíveis mesmo sem o executor, desligados e com o motivo', () => {
     wrap(<GitOperations config={config({ executor: { available: false }, repository: null })} />);
     expect((screen.getByRole('button', { name: 'Criar commit' }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole('button', { name: 'Enviar ao GitHub' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Enviar ao GitHub' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
     expect(screen.getByText(/executor do repositório não está em execução/)).toBeTruthy();
   });
 
   it('com alterações pendentes, o commit pede a mensagem e o envio espera o commit', async () => {
-    const post = vi.spyOn(api, 'post').mockResolvedValue({ id: 't1', kind: 'git.commit', status: 'QUEUED', result: null, error: null, createdAt: '', finishedAt: null } as never);
-    vi.spyOn(api, 'get').mockResolvedValue({ id: 't1', kind: 'git.commit', status: 'QUEUED', result: null, error: null, createdAt: '', finishedAt: null } as never);
+    const post = vi.spyOn(api, 'post').mockResolvedValue({
+      id: 't1',
+      kind: 'git.commit',
+      status: 'QUEUED',
+      result: null,
+      error: null,
+      createdAt: '',
+      finishedAt: null,
+    } as never);
+    vi.spyOn(api, 'get').mockResolvedValue({
+      id: 't1',
+      kind: 'git.commit',
+      status: 'QUEUED',
+      result: null,
+      error: null,
+      createdAt: '',
+      finishedAt: null,
+    } as never);
     wrap(<GitOperations config={config()} summary />);
     expect(screen.getByText('2 alteração(ões) sem commit')).toBeTruthy();
-    expect((screen.getByRole('button', { name: 'Enviar ao GitHub' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Enviar ao GitHub' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
     expect((screen.getByRole('button', { name: 'Criar commit' }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText('Mensagem do commit'), { target: { value: '  Ajusta o total  ' } });
+    fireEvent.change(screen.getByLabelText('Mensagem do commit'), {
+      target: { value: '  Ajusta o total  ' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Criar commit' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Criar commit' }));
-    await waitFor(() => expect(post).toHaveBeenCalledWith('/superadmin/integrations/github/tasks', { kind: 'git.commit', message: 'Ajusta o total' }));
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith('/superadmin/integrations/github/tasks', {
+        kind: 'git.commit',
+        message: 'Ajusta o total',
+      }),
+    );
   });
 
   it('"Trazer do GitHub" só aparece com a opção de pull e espera o commit das alterações pendentes', () => {
@@ -97,19 +206,45 @@ describe('commit, envio e pull do GitHub', () => {
     expect(screen.queryByRole('button', { name: 'Trazer do GitHub' })).toBeNull();
     cleanup();
     wrap(<GitOperations config={config()} summary pull />);
-    expect((screen.getByRole('button', { name: 'Trazer do GitHub' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Trazer do GitHub' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
   });
 
   it('com o GitHub à frente, traz os commits sem enviar nada', async () => {
-    const post = vi.spyOn(api, 'post').mockResolvedValue({ id: 't2', kind: 'git.pull', status: 'QUEUED', result: null, error: null, createdAt: '', finishedAt: null } as never);
-    vi.spyOn(api, 'get').mockResolvedValue({ id: 't2', kind: 'git.pull', status: 'QUEUED', result: null, error: null, createdAt: '', finishedAt: null } as never);
+    const post = vi.spyOn(api, 'post').mockResolvedValue({
+      id: 't2',
+      kind: 'git.pull',
+      status: 'QUEUED',
+      result: null,
+      error: null,
+      createdAt: '',
+      finishedAt: null,
+    } as never);
+    vi.spyOn(api, 'get').mockResolvedValue({
+      id: 't2',
+      kind: 'git.pull',
+      status: 'QUEUED',
+      result: null,
+      error: null,
+      createdAt: '',
+      finishedAt: null,
+    } as never);
     const base = config().repository!;
-    wrap(<GitOperations config={config({ repository: { ...base, pending: 0, files: [], behind: 3 } })} summary pull />);
+    wrap(
+      <GitOperations
+        config={config({ repository: { ...base, pending: 0, files: [], behind: 3 } })}
+        summary
+        pull
+      />,
+    );
     expect(screen.getByText('3 commit(s) do GitHub a integrar')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Trazer do GitHub' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText(/3 commit\(s\) novo\(s\) no GitHub/)).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Trazer do GitHub' }));
-    await waitFor(() => expect(post).toHaveBeenCalledWith('/superadmin/integrations/github/tasks', { kind: 'git.pull' }));
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith('/superadmin/integrations/github/tasks', { kind: 'git.pull' }),
+    );
   });
 });

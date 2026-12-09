@@ -29,14 +29,21 @@ const ANSWER = [
   '[site](https://orvya.net) e [ruim](javascript:alert(1)) <b>x</b>',
 ].join('\n');
 
-describe('Markdown das respostas do Amicus', () => {
+describe('Markdown das respostas do Captain', () => {
   it('vira HTML escapado para a minuta, sem links perigosos', () => {
     const html = markdownToHtml(ANSWER);
     expect(html).toContain('<h2>Prazos da semana</h2>');
-    expect(html).toContain('<p><strong>Atenção:</strong> o prazo de <em>contestação</em> vence em <code>23/03/2026</code>.</p>');
-    expect(html).toContain('<ol><li><p>Protocolar a peça</p><ul><li><p>conferir a procuração</p></li></ul></li><li><p>Avisar o cliente</p></li></ol>');
+    expect(html).toContain(
+      '<p><strong>Atenção:</strong> o prazo de <em>contestação</em> vence em <code>23/03/2026</code>.</p>',
+    );
+    expect(html).toContain(
+      '<ol><li><p>Protocolar a peça</p><ul><li><p>conferir a procuração</p></li></ul></li><li><p>Avisar o cliente</p></li></ol>',
+    );
     const doc = new DOMParser().parseFromString(html, 'text/html');
-    expect([...doc.querySelectorAll('thead th')].map((cell) => cell.textContent)).toEqual(['Processo', 'Vencimento']);
+    expect([...doc.querySelectorAll('thead th')].map((cell) => cell.textContent)).toEqual([
+      'Processo',
+      'Vencimento',
+    ]);
     expect([...doc.querySelectorAll('tbody td')].map((cell) => cell.textContent)).toEqual(['0001', '23/03']);
     expect(html).toContain('<blockquote><p>Fundamento: CPC, art. 219</p></blockquote>');
     expect(html).toContain('<pre><code>&lt;script&gt;alert(1)&lt;/script&gt;</code></pre>');
@@ -56,7 +63,10 @@ describe('Markdown das respostas do Amicus', () => {
   });
 
   it('não confunde sublinhados de nomes com itálico e deixa marcação sem fecho como texto (resposta pela metade)', () => {
-    expect(parseInline('arquivo_final_v2 e _itálico_')).toEqual([{ t: 'text', v: 'arquivo_final_v2 e ' }, { t: 'em', c: [{ t: 'text', v: 'itálico' }] }]);
+    expect(parseInline('arquivo_final_v2 e _itálico_')).toEqual([
+      { t: 'text', v: 'arquivo_final_v2 e ' },
+      { t: 'em', c: [{ t: 'text', v: 'itálico' }] },
+    ]);
     expect(parseInline('**negrito sem fim')).toEqual([{ t: 'text', v: '**negrito sem fim' }]);
     expect(parseInline('5 * 3 * 2')).toEqual([{ t: 'text', v: '5 * 3 * 2' }]);
   });
@@ -65,7 +75,11 @@ describe('Markdown das respostas do Amicus', () => {
     render(
       <MemoryRouter>
         <FeedbackProvider>
-          <Markdown text={'Veja [o processo](/app/matters/m1) e https://orvya.net/ajuda.\n\n| Prazo | Dia |\n|---|---|\n| Contestação | 23/03 |'} />
+          <Markdown
+            text={
+              'Veja [o processo](/app/matters/m1) e https://orvya.net/ajuda.\n\n| Prazo | Dia |\n|---|---|\n| Contestação | 23/03 |'
+            }
+          />
         </FeedbackProvider>
       </MemoryRouter>,
     );
@@ -78,6 +92,8 @@ describe('Markdown das respostas do Amicus', () => {
   });
 
   it('copia como texto corrido, sem a marcação', () => {
-    expect(markdownToText('# Notificação\n\nPrezado **cliente**,\n\n- item um\n- item dois')).toBe('Notificação\n\nPrezado cliente,\n\n• item um\n• item dois');
+    expect(markdownToText('# Notificação\n\nPrezado **cliente**,\n\n- item um\n- item dois')).toBe(
+      'Notificação\n\nPrezado cliente,\n\n• item um\n• item dois',
+    );
   });
 });

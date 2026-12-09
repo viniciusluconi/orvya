@@ -42,13 +42,20 @@ function RepositoryContent() {
           { key: 'github', label: 'Conexão com o GitHub' },
         ]}
       />
-      {q.isError ? <ErrorCard error={q.error} onRetry={q.refetch} />
-        : !q.data ? <Skeleton count={6} height={22} />
-          : (
-            tab === 'changes'
-              ? <GitOperations config={q.data} title="Alterações no código" summary canOperate={perms.canWrite && perms.canOperations} />
-              : <GitHubPanel config={q.data} />
-          )}
+      {q.isError ? (
+        <ErrorCard error={q.error} onRetry={q.refetch} />
+      ) : !q.data ? (
+        <Skeleton count={6} height={22} />
+      ) : tab === 'changes' ? (
+        <GitOperations
+          config={q.data}
+          title="Alterações no código"
+          summary
+          canOperate={perms.canWrite && perms.canOperations}
+        />
+      ) : (
+        <GitHubPanel config={q.data} />
+      )}
     </>
   );
 }

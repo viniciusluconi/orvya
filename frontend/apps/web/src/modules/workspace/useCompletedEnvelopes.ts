@@ -7,7 +7,13 @@ const PAGE = 100;
 const MAX_PAGES = 10;
 
 /** Dia (AAAA-MM-DD) de um instante, no fuso do usuário. */
-const dayOf = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
+const dayOf = (iso: string) =>
+  new Intl.DateTimeFormat('en-CA', {
+    timeZone: TZ,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(iso));
 /** Domingo da semana do dia: a semana vai de domingo a sábado, como na agenda. */
 export const weekStartIso = (day: string) => addDaysIso(day, -new Date(`${day}T12:00:00Z`).getUTCDay());
 
@@ -27,7 +33,11 @@ export function useCompletedEnvelopes(enabled: boolean) {
       const counts = { today: 0, week: 0 };
       let cursor: string | undefined;
       for (let page = 0; page < MAX_PAGES; page++) {
-        const r = await api.get<{ items: EnvelopeItem[]; nextCursor: string | null }>('/odsign/envelopes', { folder: 'completed', period: '7d', limit: PAGE, cursor }, { signal });
+        const r = await api.get<{ items: EnvelopeItem[]; nextCursor: string | null }>(
+          '/odsign/envelopes',
+          { folder: 'completed', period: '7d', limit: PAGE, cursor },
+          { signal },
+        );
         for (const e of r.items) {
           if (!e.completedAt) continue;
           const day = dayOf(e.completedAt);

@@ -1,6 +1,22 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Card, EmptyState, Field, FormModal, FormRow, Icon, IconButton, Select, Table, CalendarInput, TextInput, useConfirm, useToast, COLUMN_WIDTH } from '@orvya/ui';
+import {
+  Badge,
+  Card,
+  EmptyState,
+  Field,
+  FormModal,
+  FormRow,
+  Icon,
+  IconButton,
+  Select,
+  Table,
+  CalendarInput,
+  TextInput,
+  useConfirm,
+  useToast,
+  COLUMN_WIDTH,
+} from '@orvya/ui';
 import { UFS } from '@orvya/shared';
 import { AddButton } from '@/components/AddButton';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -21,7 +37,12 @@ const SCOPES = [
   { value: 'MUNICIPAL', label: 'Municipal' },
   { value: 'ESTADUAL', label: 'Estadual' },
 ];
-const SCOPE_LABEL: Record<string, string> = { NACIONAL: 'Nacional', FORENSE: 'Forense', MUNICIPAL: 'Municipal', ESTADUAL: 'Estadual' };
+const SCOPE_LABEL: Record<string, string> = {
+  NACIONAL: 'Nacional',
+  FORENSE: 'Forense',
+  MUNICIPAL: 'Municipal',
+  ESTADUAL: 'Estadual',
+};
 const brDate = (iso: string) => iso.split('-').reverse().join('/');
 
 /** Abrangência e local do último cadastro: o próximo feriado da mesma comarca abre já preenchido. */
@@ -40,7 +61,10 @@ export default function HolidaysTab() {
   const toast = useToast();
   const confirm = useConfirm();
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ['holidays', selected], queryFn: ({ signal }) => api.get<HolidayRow[]>('/holidays', { year: selected }, { signal }) });
+  const q = useQuery({
+    queryKey: ['holidays', selected],
+    queryFn: ({ signal }) => api.get<HolidayRow[]>('/holidays', { year: selected }, { signal }),
+  });
   const remove = useMutation({
     mutationFn: (h: HolidayRow) => api.del(`/holidays/${h.id}`),
     onMutate: () => toast.loading('Removendo feriado…'),
@@ -59,7 +83,10 @@ export default function HolidaysTab() {
             aria-label="Ano"
             value={String(selected)}
             onChange={(e) => setSelected(Number(e.target.value))}
-            options={[year - 1, year, year + 1, year + 2].map((y) => ({ value: String(y), label: String(y) }))}
+            options={[year - 1, year, year + 1, year + 2].map((y) => ({
+              value: String(y),
+              label: String(y),
+            }))}
           />
           <span className="spacer" />
           <AddButton label="Adicionar feriado" onClick={() => setAdding(true)} />
@@ -72,8 +99,20 @@ export default function HolidaysTab() {
           rowKey={(r) => r.id}
           columns={[
             { key: 'date', header: 'Data', width: COLUMN_WIDTH.date, render: (r) => brDate(r.date) },
-            { key: 'name', header: 'Feriado', width: COLUMN_WIDTH.primary, render: (r) => <span className="font-medium">{r.name}</span> },
-            { key: 'scope', header: 'Abrangência', width: COLUMN_WIDTH.short, render: (r) => <Badge tone={r.isNational ? 'neutral' : 'info'}>{SCOPE_LABEL[r.scope] ?? r.scope}</Badge> },
+            {
+              key: 'name',
+              header: 'Feriado',
+              width: COLUMN_WIDTH.primary,
+              render: (r) => <span className="font-medium">{r.name}</span>,
+            },
+            {
+              key: 'scope',
+              header: 'Abrangência',
+              width: COLUMN_WIDTH.short,
+              render: (r) => (
+                <Badge tone={r.isNational ? 'neutral' : 'info'}>{SCOPE_LABEL[r.scope] ?? r.scope}</Badge>
+              ),
+            },
             { key: 'place', header: 'Local', render: (r) => [r.city, r.uf].filter(Boolean).join('/') || '—' },
           ]}
           actions={(r) =>
@@ -83,7 +122,15 @@ export default function HolidaysTab() {
                 variant="ghost"
                 size="icon-sm"
                 onClick={async () => {
-                  if (await confirm({ title: 'Remover feriado', message: `${r.name} (${brDate(r.date)}) deixa de ser pulado nas novas contagens de prazo.`, confirmLabel: 'Remover', danger: true })) remove.mutate(r);
+                  if (
+                    await confirm({
+                      title: 'Remover feriado',
+                      message: `${r.name} (${brDate(r.date)}) deixa de ser pulado nas novas contagens de prazo.`,
+                      confirmLabel: 'Remover',
+                      danger: true,
+                    })
+                  )
+                    remove.mutate(r);
                 }}
               >
                 <Icon name="trash-alt" />
@@ -97,7 +144,10 @@ export default function HolidaysTab() {
         <HolidayModal
           place={place}
           onClose={() => setAdding(false)}
-          onSaved={(next) => { setPlace(next); setAdding(false); }}
+          onSaved={(next) => {
+            setPlace(next);
+            setAdding(false);
+          }}
         />
       )}
     </>
@@ -105,13 +155,28 @@ export default function HolidaysTab() {
 }
 
 /** Cadastro de um feriado do escritório (os nacionais entram sozinhos). */
-function HolidayModal({ place, onClose, onSaved }: { place: HolidayPlace; onClose: () => void; onSaved: (place: HolidayPlace) => void }) {
+function HolidayModal({
+  place,
+  onClose,
+  onSaved,
+}: {
+  place: HolidayPlace;
+  onClose: () => void;
+  onSaved: (place: HolidayPlace) => void;
+}) {
   const toast = useToast();
   const qc = useQueryClient();
   const [form, setForm] = useState({ date: '', name: '', ...place });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const save = useMutation({
-    mutationFn: () => api.post('/holidays', { date: form.date, name: form.name, scope: form.scope, uf: form.uf || null, city: form.city || null }),
+    mutationFn: () =>
+      api.post('/holidays', {
+        date: form.date,
+        name: form.name,
+        scope: form.scope,
+        uf: form.uf || null,
+        city: form.city || null,
+      }),
     onMutate: () => toast.loading('Cadastrando feriado…'),
     onSuccess: (_r, _v, id) => {
       toast.success('Feriado cadastrado.', { id });
@@ -128,22 +193,59 @@ function HolidayModal({ place, onClose, onSaved }: { place: HolidayPlace; onClos
     if (Object.keys(next).length === 0) save.mutate();
   };
   return (
-    <FormModal open onClose={onClose} title="Adicionar feriado" confirmLabel="Salvar" onConfirm={submit} loading={save.isPending} size="medium">
+    <FormModal
+      open
+      onClose={onClose}
+      title="Adicionar feriado"
+      confirmLabel="Salvar"
+      onConfirm={submit}
+      loading={save.isPending}
+      size="medium"
+    >
       <Field label="Nome" required htmlFor="h-name" error={errors.name}>
-        <TextInput id="h-name" value={form.name} maxLength={120} placeholder="Ex.: Aniversário da cidade" onChange={(e) => setForm({ ...form, name: e.target.value })} invalid={!!errors.name} />
+        <TextInput
+          id="h-name"
+          value={form.name}
+          maxLength={120}
+          placeholder="Ex.: Aniversário da cidade"
+          onChange={(e) => setForm({ ...form, name: e.target.value })}
+          invalid={!!errors.name}
+        />
       </Field>
       <FormRow>
         <Field label="Data" required htmlFor="h-date" error={errors.date}>
-          <CalendarInput id="h-date" type="date" value={form.date} onChange={next => setForm({ ...form, date: next })} invalid={!!errors.date} />
+          <CalendarInput
+            id="h-date"
+            type="date"
+            value={form.date}
+            onChange={(next) => setForm({ ...form, date: next })}
+            invalid={!!errors.date}
+          />
         </Field>
         <Field label="Abrangência" htmlFor="h-scope">
-          <Select id="h-scope" value={form.scope} onChange={(e) => setForm({ ...form, scope: e.target.value })} options={SCOPES} />
+          <Select
+            id="h-scope"
+            value={form.scope}
+            onChange={(e) => setForm({ ...form, scope: e.target.value })}
+            options={SCOPES}
+          />
         </Field>
         <Field label="Estado" htmlFor="h-uf">
-          <Select id="h-uf" value={form.uf} onChange={(e) => setForm({ ...form, uf: e.target.value })} options={UFS.map((u) => ({ value: u, label: u }))} placeholder="UF" />
+          <Select
+            id="h-uf"
+            value={form.uf}
+            onChange={(e) => setForm({ ...form, uf: e.target.value })}
+            options={UFS.map((u) => ({ value: u, label: u }))}
+            placeholder="UF"
+          />
         </Field>
         <Field label="Cidade" htmlFor="h-city">
-          <TextInput id="h-city" value={form.city} maxLength={120} onChange={(e) => setForm({ ...form, city: e.target.value })} />
+          <TextInput
+            id="h-city"
+            value={form.city}
+            maxLength={120}
+            onChange={(e) => setForm({ ...form, city: e.target.value })}
+          />
         </Field>
       </FormRow>
     </FormModal>

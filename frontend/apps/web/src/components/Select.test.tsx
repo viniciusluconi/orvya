@@ -22,7 +22,11 @@ function pointerDown(target: Element, pointerType: 'mouse' | 'touch' | 'pen') {
 describe('Select com o controle nativo, a lista do design system e o contrato de formulário', () => {
   it('o clique do mouse abre o menu compartilhado no lugar da lista do navegador, e a escolha grava no select', async () => {
     const change = vi.fn();
-    render(<form><Select name="type" aria-label="Tipo" defaultValue="c" options={options} onChange={change} /></form>);
+    render(
+      <form>
+        <Select name="type" aria-label="Tipo" defaultValue="c" options={options} onChange={change} />
+      </form>,
+    );
     const control = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Tipo' });
     expect(control.tagName).toBe('SELECT');
     pointerDown(control, 'mouse');
@@ -33,8 +37,12 @@ describe('Select com o controle nativo, a lista do design system e o contrato de
     expect(menu.getAttribute('data-slot')).toBe('dropdown-menu-content');
     const items = within(menu).getAllByRole('menuitemradio');
     expect(items.map((item) => item.textContent)).toEqual(['Água', 'Bloqueada', 'Café', 'Contrato']);
-    expect(within(menu).getByRole('menuitemradio', { name: 'Café' }).getAttribute('aria-checked')).toBe('true');
-    expect(within(menu).getByRole('menuitemradio', { name: 'Bloqueada' }).hasAttribute('data-disabled')).toBe(true);
+    expect(within(menu).getByRole('menuitemradio', { name: 'Café' }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    expect(within(menu).getByRole('menuitemradio', { name: 'Bloqueada' }).hasAttribute('data-disabled')).toBe(
+      true,
+    );
     fireEvent.click(within(menu).getByRole('menuitemradio', { name: 'Água' }));
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
     expect(change).toHaveBeenCalledTimes(1);
@@ -61,7 +69,11 @@ describe('Select com o controle nativo, a lista do design system e o contrato de
   });
 
   it('o menu leva o nome do rótulo do Field, e não o da âncora oculta', async () => {
-    render(<Field label="Situação"><Select defaultValue="a" options={options} /></Field>);
+    render(
+      <Field label="Situação">
+        <Select defaultValue="a" options={options} />
+      </Field>,
+    );
     const control = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Situação' });
     pointerDown(control, 'mouse');
     fireEvent.mouseDown(control, { button: 0 });
@@ -76,7 +88,22 @@ describe('Select com o controle nativo, a lista do design system e o contrato de
     const change = vi.fn();
     function Form() {
       const [value, setValue] = useState('c');
-      return <form><Field label="Tipo" required error="Obrigatório"><Select name="type" value={value} onChange={(event) => { change(event.target.value); setValue(event.target.value); }} placeholder="Selecione" options={[{ value: '', label: 'Selecione' }, ...options]} /></Field></form>;
+      return (
+        <form>
+          <Field label="Tipo" required error="Obrigatório">
+            <Select
+              name="type"
+              value={value}
+              onChange={(event) => {
+                change(event.target.value);
+                setValue(event.target.value);
+              }}
+              placeholder="Selecione"
+              options={[{ value: '', label: 'Selecione' }, ...options]}
+            />
+          </Field>
+        </form>
+      );
     }
     render(<Form />);
     const control = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Tipo' });
@@ -94,7 +121,16 @@ describe('Select com o controle nativo, a lista do design system e o contrato de
     const saved = vi.fn();
     function Form() {
       const { register, handleSubmit, reset, setValue } = useForm({ defaultValues: { type: 'c' } });
-      return <form onSubmit={handleSubmit(saved)}><Field label="Tipo"><Select {...register('type', { required: true })} placeholder="Selecione" options={options} /></Field><Button onClick={() => reset()}>Restaurar</Button><Button onClick={() => setValue('type', 'd')}>Atualizar</Button><Button type="submit">Salvar</Button></form>;
+      return (
+        <form onSubmit={handleSubmit(saved)}>
+          <Field label="Tipo">
+            <Select {...register('type', { required: true })} placeholder="Selecione" options={options} />
+          </Field>
+          <Button onClick={() => reset()}>Restaurar</Button>
+          <Button onClick={() => setValue('type', 'd')}>Atualizar</Button>
+          <Button type="submit">Salvar</Button>
+        </form>
+      );
     }
     render(<Form />);
     const control = screen.getByRole<HTMLSelectElement>('combobox');
@@ -114,7 +150,17 @@ describe('Select com o controle nativo, a lista do design system e o contrato de
 
   it('preserva ref, disabled, opções assíncronas e reset nativo', () => {
     const ref = createRef<HTMLSelectElement>();
-    const view = (disabled: boolean, empty = false) => <form><Select ref={ref} aria-label="Tipo" disabled={disabled} defaultValue="a" options={empty ? [] : options} /></form>;
+    const view = (disabled: boolean, empty = false) => (
+      <form>
+        <Select
+          ref={ref}
+          aria-label="Tipo"
+          disabled={disabled}
+          defaultValue="a"
+          options={empty ? [] : options}
+        />
+      </form>
+    );
     const { rerender } = render(view(true));
     expect(ref.current?.disabled).toBe(true);
     rerender(view(false, true));
@@ -127,16 +173,36 @@ describe('Select com o controle nativo, a lista do design system e o contrato de
   });
 
   it('a instrução fica escondida na lista e o ícone decorativo não altera o nome do campo', () => {
-    render(<Field label="Tipo"><Select leadingIcon={<Icon name="user" />} placeholderOnly placeholder="Selecione um tipo" defaultValue="c" options={options} /></Field>);
+    render(
+      <Field label="Tipo">
+        <Select
+          leadingIcon={<Icon name="user" />}
+          placeholderOnly
+          placeholder="Selecione um tipo"
+          defaultValue="c"
+          options={options}
+        />
+      </Field>,
+    );
     const control = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Tipo' });
-    expect(Array.from(control.options).find((option) => option.label === 'Selecione um tipo')?.hidden).toBe(true);
+    expect(Array.from(control.options).find((option) => option.label === 'Selecione um tipo')?.hidden).toBe(
+      true,
+    );
     expect(control.selectedOptions[0].label).toBe('Café');
     fireEvent.change(control, { target: { value: 'a' } });
     expect(control.selectedOptions[0].label).toBe('Água');
   });
 
   it('dentro dos filtros, o seletor é o próprio <select> do painel', async () => {
-    render(<FilterButton title="Filtros da página">{() => <Field label="Tipo"><Select options={options} /></Field>}</FilterButton>);
+    render(
+      <FilterButton title="Filtros da página">
+        {() => (
+          <Field label="Tipo">
+            <Select options={options} />
+          </Field>
+        )}
+      </FilterButton>,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Filtrar' }));
     const select = await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Tipo' });
     expect(screen.getByRole('dialog', { name: 'Filtros da página' }).contains(select)).toBe(true);
@@ -147,7 +213,11 @@ describe('Select com o controle nativo, a lista do design system e o contrato de
 
   it('o cadastro fica num botão ao lado, sem virar opção nem valor do formulário', async () => {
     const create = vi.fn(() => true);
-    render(<form><Select name="type" aria-label="Tipo" defaultValue="a" options={options} onCreate={create} /></form>);
+    render(
+      <form>
+        <Select name="type" aria-label="Tipo" defaultValue="a" options={options} onCreate={create} />
+      </form>,
+    );
     const control = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Tipo' });
     expect(screen.queryByRole('option', { name: 'Cadastrar novo' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Cadastrar novo' }));
@@ -157,11 +227,15 @@ describe('Select com o controle nativo, a lista do design system e o contrato de
   });
 
   it('o erro do cadastro aparece abaixo do campo e descreve o seletor', async () => {
-    const create = vi.fn(() => { throw new Error('Esse nome já existe.'); });
+    const create = vi.fn(() => {
+      throw new Error('Esse nome já existe.');
+    });
     render(<Select aria-label="Tipo" defaultValue="a" options={options} onCreate={create} />);
     fireEvent.click(screen.getByRole('button', { name: 'Cadastrar novo' }));
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe('Esse nome já existe.');
-    expect(screen.getByRole('combobox', { name: 'Tipo' }).getAttribute('aria-describedby')).toContain(alert.id);
+    expect(screen.getByRole('combobox', { name: 'Tipo' }).getAttribute('aria-describedby')).toContain(
+      alert.id,
+    );
   });
 });

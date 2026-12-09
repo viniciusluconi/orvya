@@ -32,7 +32,10 @@
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
-  transition: background-color 218ms, border-color 218ms, box-shadow 218ms;
+  transition:
+    background-color 218ms,
+    border-color 218ms,
+    box-shadow 218ms;
 }
 
 .gsi-material-button-content-wrapper {
@@ -51,7 +54,9 @@
   margin-right: 10px;
 }
 
-.gsi-material-button-icon img { display: block; }
+.gsi-material-button-icon img {
+  display: block;
+}
 
 .gsi-material-button-contents {
   flex: 1;
@@ -71,20 +76,34 @@
 }
 
 .gsi-material-button:not([aria-disabled='true']):hover {
-  box-shadow: 0 1px 2px 0 var(--gsi-shadow), 0 1px 3px 1px var(--gsi-shadow-soft);
+  box-shadow:
+    0 1px 2px 0 var(--gsi-shadow),
+    0 1px 3px 1px var(--gsi-shadow-soft);
 }
 
-.gsi-material-button:not([aria-disabled='true']):hover .gsi-material-button-state { opacity: 0.08; }
-.gsi-material-button:not([aria-disabled='true']):is(:focus, :active) .gsi-material-button-state { opacity: 0.12; }
-.gsi-material-button:focus-visible { outline: 2px solid var(--identity-line); outline-offset: 2px; }
+.gsi-material-button:not([aria-disabled='true']):hover .gsi-material-button-state {
+  opacity: 0.08;
+}
+.gsi-material-button:not([aria-disabled='true']):is(:focus, :active) .gsi-material-button-state {
+  opacity: 0.12;
+}
+.gsi-material-button:focus-visible {
+  outline: 2px solid var(--identity-line);
+  outline-offset: 2px;
+}
 
 .gsi-material-button[aria-disabled='true'] {
   background: var(--gsi-disabled-background);
   cursor: default;
 }
 
-.gsi-material-button[aria-disabled='true'] :is(.gsi-material-button-contents, .gsi-material-button-icon) { opacity: 0.38; }
+.gsi-material-button[aria-disabled='true'] :is(.gsi-material-button-contents, .gsi-material-button-icon) {
+  opacity: 0.38;
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .gsi-material-button, .gsi-material-button-state { transition: none; }
+  .gsi-material-button,
+  .gsi-material-button-state {
+    transition: none;
+  }
 }

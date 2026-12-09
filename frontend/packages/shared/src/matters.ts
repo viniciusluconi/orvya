@@ -1,4 +1,3 @@
-
 /** Aceita ficha com ou sem zeros à esquerda e o prefixo opcional "Ficha". */
 export function parseMatterRecordNumber(value: string): number | null {
   const match = /^(?:ficha\s*(?:n[º°o.]?\s*)?)?#?\s*(\d{1,4})$/i.exec(value.trim());
@@ -9,17 +8,56 @@ export function parseMatterRecordNumber(value: string): number | null {
 
 /** O primeiro nome de cada par identifica o polo ativo; o segundo, o passivo. */
 export const MATTER_ROLE_PAIRS: [string, string][] = [
-  ['Autor', 'Réu'], ['Acusante', 'Acusado'], ['Adotante', 'Adotado'], ['Agravante', 'Agravado'], ['Apelante', 'Apelado'],
-  ['Comunicante', 'Comunicado'], ['Corrigente', 'Corrigido'], ['Embargante', 'Embargado'], ['Excipiente', 'Excepto'],
-  ['Exequente', 'Executado'], ['Expropriante', 'Expropriado'], ['Impetrante', 'Impetrado'], ['Impugnante', 'Impugnado'],
-  ['Interpelante', 'Interpelado'], ['Inventariante', 'Inventariado'], ['Noticiante', 'Noticiado'], ['Notificante', 'Notificado'],
-  ['Nunciante', 'Nunciado'], ['Ofendido', 'Ofensor'], ['Opoente', 'Oposto'], ['Reclamante', 'Reclamado'], ['Recorrente', 'Recorrido'],
-  ['Representante', 'Representado'], ['Requerente', 'Requerido'], ['Suscitante', 'Suscitado'],
+  ['Autor', 'Réu'],
+  ['Acusante', 'Acusado'],
+  ['Adotante', 'Adotado'],
+  ['Agravante', 'Agravado'],
+  ['Apelante', 'Apelado'],
+  ['Comunicante', 'Comunicado'],
+  ['Corrigente', 'Corrigido'],
+  ['Embargante', 'Embargado'],
+  ['Excipiente', 'Excepto'],
+  ['Exequente', 'Executado'],
+  ['Expropriante', 'Expropriado'],
+  ['Impetrante', 'Impetrado'],
+  ['Impugnante', 'Impugnado'],
+  ['Interpelante', 'Interpelado'],
+  ['Inventariante', 'Inventariado'],
+  ['Noticiante', 'Noticiado'],
+  ['Notificante', 'Notificado'],
+  ['Nunciante', 'Nunciado'],
+  ['Ofendido', 'Ofensor'],
+  ['Opoente', 'Oposto'],
+  ['Reclamante', 'Reclamado'],
+  ['Recorrente', 'Recorrido'],
+  ['Representante', 'Representado'],
+  ['Requerente', 'Requerido'],
+  ['Suscitante', 'Suscitado'],
 ];
 
-const normalizeRole = (name: string) => name.trim().normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
-const activeRoles = new Set([...MATTER_ROLE_PAIRS.map(([active]) => active), 'Autora', 'Polo Ativo'].map(normalizeRole));
-const passiveRoles = new Set([...MATTER_ROLE_PAIRS.map(([, passive]) => passive), 'Ré', 'Requerida', 'Reclamada', 'Executada', 'Impetrada', 'Recorrida', 'Apelada', 'Agravada', 'Polo Passivo'].map(normalizeRole));
+const normalizeRole = (name: string) =>
+  name
+    .trim()
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase();
+const activeRoles = new Set(
+  [...MATTER_ROLE_PAIRS.map(([active]) => active), 'Autora', 'Polo Ativo'].map(normalizeRole),
+);
+const passiveRoles = new Set(
+  [
+    ...MATTER_ROLE_PAIRS.map(([, passive]) => passive),
+    'Ré',
+    'Requerida',
+    'Reclamada',
+    'Executada',
+    'Impetrada',
+    'Recorrida',
+    'Apelada',
+    'Agravada',
+    'Polo Passivo',
+  ].map(normalizeRole),
+);
 
 export type MatterPole = 'ACTIVE' | 'PASSIVE';
 
@@ -30,18 +68,28 @@ export function matterPartyPole(roleName?: string | null): MatterPole | null {
 
 /** Partes na ordem de cadastro. Um polo vazio não gera rótulo nem separador. */
 /** Terceiros (`THIRD`) não entram no título "Ativo x Passivo". */
-export function formatMatterTitle(parties: readonly { name?: string | null; roleName?: string | null; pole?: MatterPole | 'THIRD' | null }[], fallback = 'Processo sem partes'): string {
+export function formatMatterTitle(
+  parties: readonly { name?: string | null; roleName?: string | null; pole?: MatterPole | 'THIRD' | null }[],
+  fallback = 'Processo sem partes',
+): string {
   const named = parties.filter((party) => party.name?.trim());
   const pole = (party: (typeof parties)[number]) => party.pole ?? matterPartyPole(party.roleName);
-  const label = (rows: typeof named) => rows.length ? `${rows[0].name!.trim()}${rows.length > 1 ? ' e Outro' : ''}` : '';
+  const label = (rows: typeof named) =>
+    rows.length ? `${rows[0].name!.trim()}${rows.length > 1 ? ' e Outro' : ''}` : '';
   const active = label(named.filter((party) => pole(party) === 'ACTIVE'));
   const passive = label(named.filter((party) => pole(party) === 'PASSIVE'));
-  return [active, passive].filter(Boolean).join(' x ') || label(named) || fallback.trim() || 'Processo sem partes';
+  return (
+    [active, passive].filter(Boolean).join(' x ') || label(named) || fallback.trim() || 'Processo sem partes'
+  );
 }
 
 /** Palavras de um trecho do juízo, sem caixa, acentos, pontuação ou o sinal do ordinal (3º, 3°, 3ª). */
 function courtWords(value: string): Set<string> {
-  const plain = value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[º°ª]/g, '');
+  const plain = value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[º°ª]/g, '');
   return new Set(plain.split(/[^a-z0-9]+/).filter(Boolean));
 }
 

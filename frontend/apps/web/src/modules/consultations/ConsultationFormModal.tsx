@@ -3,7 +3,19 @@ import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Autocomplete, Field, FormStack, Modal, MultiAutocomplete, RichTextEditor, Spinner, TextInput, useToast, type AcOption, ModalActions } from '@orvya/ui';
+import {
+  Autocomplete,
+  Field,
+  FormStack,
+  Modal,
+  MultiAutocomplete,
+  RichTextEditor,
+  Spinner,
+  TextInput,
+  useToast,
+  type AcOption,
+  ModalActions,
+} from '@orvya/ui';
 import type { QuickAddProps } from '@/app/quickAdd';
 import { api, ApiError } from '@/lib/api';
 import { applyApiErrors } from '@/lib/forms';
@@ -17,10 +29,14 @@ export default function ConsultationFormModal({ context, onClose }: QuickAddProp
   const qc = useQueryClient();
   const editing = !!context.editId;
   const [loading, setLoading] = useState(editing);
-  const [clients, setClients] = useState<AcOption[]>(context.contactId ? [{ id: context.contactId, label: context.contactLabel ?? 'Cliente' }] : []);
+  const [clients, setClients] = useState<AcOption[]>(
+    context.contactId ? [{ id: context.contactId, label: context.contactLabel ?? 'Cliente' }] : [],
+  );
   const [subject, setSubject] = useState('');
 
-  const [matter, setMatter] = useState<AcOption | null>(context.matterId ? { id: context.matterId, label: context.matterLabel ?? 'Processo' } : null);
+  const [matter, setMatter] = useState<AcOption | null>(
+    context.matterId ? { id: context.matterId, label: context.matterLabel ?? 'Processo' } : null,
+  );
   const [noteHtml, setNoteHtml] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -44,9 +60,15 @@ export default function ConsultationFormModal({ context, onClose }: QuickAddProp
 
         setMatter(c.matter ? { id: c.matter.id, label: c.matter.title } : null);
       })
-      .catch((e) => { if (active) setLoadError(e); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+      .catch((e) => {
+        if (active) setLoadError(e);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [editing, context.editId, attempt]);
 
   const save = async () => {
@@ -65,7 +87,9 @@ export default function ConsultationFormModal({ context, onClose }: QuickAddProp
         : await api.post<ConsultationDetail>('/consultations', { ...body, noteHtml });
       qc.invalidateQueries({ queryKey: ['consultations'] });
       qc.invalidateQueries({ queryKey: ['matters'] });
-      toast.success(editing ? 'O atendimento foi atualizado.' : 'O atendimento foi adicionado.', { id: toastId });
+      toast.success(editing ? 'O atendimento foi atualizado.' : 'O atendimento foi adicionado.', {
+        id: toastId,
+      });
       context.onSaved?.(saved);
       editor.commit();
       onClose();
@@ -83,25 +107,60 @@ export default function ConsultationFormModal({ context, onClose }: QuickAddProp
       open
       onClose={requestClose}
       title={editing ? 'Editar atendimento' : 'Adicionar atendimento'}
-      footer={<ModalActions onCancel={requestClose} confirmLabel="Salvar" onConfirm={save} loading={busy} disabled={loading || !!loadError} />}
+      footer={
+        <ModalActions
+          onCancel={requestClose}
+          confirmLabel="Salvar"
+          onConfirm={save}
+          loading={busy}
+          disabled={loading || !!loadError}
+        />
+      }
     >
-      {loadError ? <ErrorCard error={loadError} onRetry={() => setAttempt((n) => n + 1)} /> : loading ? (
+      {loadError ? (
+        <ErrorCard error={loadError} onRetry={() => setAttempt((n) => n + 1)} />
+      ) : loading ? (
         <Spinner />
       ) : (
         <FormStack>
           <Field label="Clientes" required error={errors.clientIds}>
-            <MultiAutocomplete aria-label="Clientes" values={clients} onChange={setClients} load={suggest('contact')} placeholder="Digite o nome do cliente" invalid={!!errors.clientIds} />
+            <MultiAutocomplete
+              aria-label="Clientes"
+              values={clients}
+              onChange={setClients}
+              load={suggest('contact')}
+              placeholder="Digite o nome do cliente"
+              invalid={!!errors.clientIds}
+            />
           </Field>
           <Field label="Assunto" required error={errors.subject} htmlFor="c-subject">
-            <TextInput id="c-subject" value={subject} invalid={!!errors.subject} onChange={(e) => setSubject(e.target.value)} placeholder="Digite o assunto do atendimento" maxLength={300} />
+            <TextInput
+              id="c-subject"
+              value={subject}
+              invalid={!!errors.subject}
+              onChange={(e) => setSubject(e.target.value)}
+              placeholder="Digite o assunto do atendimento"
+              maxLength={300}
+            />
           </Field>
 
           <Field label="Processo" error={errors.matterId}>
-            <Autocomplete aria-label="Processo" placeholder="Digite o título ou número do processo" value={matter} onChange={setMatter} load={suggest('matter')} />
+            <Autocomplete
+              aria-label="Processo"
+              placeholder="Digite o título ou número do processo"
+              value={matter}
+              onChange={setMatter}
+              load={suggest('matter')}
+            />
           </Field>
           {!editing && (
             <Field label="Primeiro registro" required error={errors.noteHtml}>
-              <RichTextEditor value={noteHtml} onChange={setNoteHtml} invalid={!!errors.noteHtml} ariaLabel="Primeiro registro" />
+              <RichTextEditor
+                value={noteHtml}
+                onChange={setNoteHtml}
+                invalid={!!errors.noteHtml}
+                ariaLabel="Primeiro registro"
+              />
             </Field>
           )}
         </FormStack>

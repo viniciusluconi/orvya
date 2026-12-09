@@ -8,7 +8,13 @@ import { useMe } from '@/lib/auth';
 import { relative } from '@/lib/format';
 import { ErrorCard, useOperationToast, useSaPerms, type OperationTracking } from '../../ui';
 import { integrationPath } from '../../paths';
-import { copyActive, useConnectionTest, useIntegrationTest, useIntegrationToggle, type Integrations } from './shared';
+import {
+  copyActive,
+  useConnectionTest,
+  useIntegrationTest,
+  useIntegrationToggle,
+  type Integrations,
+} from './shared';
 import { AccountsTab, AsaasTab, EmailTab, GoogleTab, OdsignTab, StorageTab } from './tabs';
 import { MailOutbox } from './MailOutbox';
 import { EmailIntegration } from './EmailPanels';
@@ -44,10 +50,27 @@ function LegacyIntegration({ k }: { k: IntegrationKey }) {
   const copy = q.data?.storage.copy ?? null;
   useOperationToast(copyTracking, copy && copy.queuedAt !== copyTracking?.key ? copy : undefined, {
     describe: (current) => {
-      if (copyActive(current)) return { running: current.status === 'RUNNING' ? `Copiando arquivos do MinIO… ${current.copied + current.skipped} processados` : 'Copiando arquivos do MinIO…' };
-      if (current.status === 'DONE') return { tone: 'success', message: `Cópia concluída: ${current.copied} copiados, ${current.skipped} já existentes.` };
-      if (current.status === 'DONE_WITH_ERRORS') return { tone: 'warning', message: `Cópia concluída com falhas: ${current.copied} copiados, ${current.failed} com falha.` };
-      return { tone: 'error', message: 'Não foi possível copiar os arquivos. Confira os detalhes no cartão de armazenamento.' };
+      if (copyActive(current))
+        return {
+          running:
+            current.status === 'RUNNING'
+              ? `Copiando arquivos do MinIO… ${current.copied + current.skipped} processados`
+              : 'Copiando arquivos do MinIO…',
+        };
+      if (current.status === 'DONE')
+        return {
+          tone: 'success',
+          message: `Cópia concluída: ${current.copied} copiados, ${current.skipped} já existentes.`,
+        };
+      if (current.status === 'DONE_WITH_ERRORS')
+        return {
+          tone: 'warning',
+          message: `Cópia concluída com falhas: ${current.copied} copiados, ${current.failed} com falha.`,
+        };
+      return {
+        tone: 'error',
+        message: 'Não foi possível copiar os arquivos. Confira os detalhes no cartão de armazenamento.',
+      };
     },
     whenLeaving: 'Cópia dos arquivos em andamento. Acompanhe na integração de armazenamento.',
     onSettled: () => setCopyTracking(null),
@@ -59,8 +82,21 @@ function LegacyIntegration({ k }: { k: IntegrationKey }) {
     <div className="space-y-6">
       {k === 'asaas' && <AsaasTab a={d.asaas} test={asaasTest} />}
       {k === 'office-charges' && <AccountsTab d={d} />}
-      {k === 'smtp' && <EmailIntegration defaultRecipient={me.user.email} smtp={<EmailTab smtp={d.smtp} test={smtpTest} defaultRecipient={me.user.email} />} sent={<MailOutbox />} />}
-      {k === 'storage' && <StorageTab storage={d.storage} test={storageTest} copying={storageCopy.isPending} onCopy={() => storageCopy.mutate()} />}
+      {k === 'smtp' && (
+        <EmailIntegration
+          defaultRecipient={me.user.email}
+          smtp={<EmailTab smtp={d.smtp} test={smtpTest} defaultRecipient={me.user.email} />}
+          sent={<MailOutbox />}
+        />
+      )}
+      {k === 'storage' && (
+        <StorageTab
+          storage={d.storage}
+          test={storageTest}
+          copying={storageCopy.isPending}
+          onCopy={() => storageCopy.mutate()}
+        />
+      )}
       {k === 'google' && <GoogleTab google={d.google} test={googleTest} />}
       {k === 'odsign' && <OdsignTab odsign={d.odsign} test={odsignTest} />}
     </div>
@@ -76,15 +112,31 @@ export default function IntegrationDetailPage({ section }: { section?: 'ads-conv
   const perms = useSaPerms();
   const q = useQuery({
     queryKey: ['sa', 'integrations', 'overview'],
-    queryFn: ({ signal }) => api.get<{ items: IntegrationSummary[] }>('/superadmin/integrations/overview', undefined, { signal }),
+    queryFn: ({ signal }) =>
+      api.get<{ items: IntegrationSummary[] }>('/superadmin/integrations/overview', undefined, { signal }),
   });
   const test = useConnectionTest();
   const toggle = useIntegrationToggle();
-  const back = section === 'ads-conversions'
-    ? perms.canClients && <BackLink to="/superadmin/acquisition" label="Aquisição" />
-    : <BackLink to={integrationPath()} label="Integrações" />;
-  if (q.isError) return <>{back}<ErrorCard error={q.error} onRetry={q.refetch} /></>;
-  if (!q.data) return <>{back}<Skeleton height={120} /></>;
+  const back =
+    section === 'ads-conversions' ? (
+      perms.canClients && <BackLink to="/superadmin/acquisition" label="Aquisição" />
+    ) : (
+      <BackLink to={integrationPath()} label="Integrações" />
+    );
+  if (q.isError)
+    return (
+      <>
+        {back}
+        <ErrorCard error={q.error} onRetry={q.refetch} />
+      </>
+    );
+  if (!q.data)
+    return (
+      <>
+        {back}
+        <Skeleton height={120} />
+      </>
+    );
   const item = q.data.items.find((i) => i.key === (section ?? key));
   if (!item) return <NotFoundPage />;
   const k = item.key;
@@ -96,13 +148,36 @@ export default function IntegrationDetailPage({ section }: { section?: 'ads-conv
         title={item.name}
         badges={<Badge tone={STATE_TONE[item.state]}>{item.stateLabel}</Badge>}
         subtitle={`${item.description} Fonte: ${item.sourceLabel}${item.lastTest ? ` · último teste ${relative(item.lastTest.at)} (${item.lastTest.ok ? 'aprovado' : 'falhou'})` : ''}.`}
-        alert={item.lastTest && !item.lastTest.ok ? item.lastTest.error ?? 'O último teste não passou.' : item.state === 'error' ? item.detail ?? undefined : undefined}
-        actions={<>
-          {item.toggle && perms.canWrite && <Switch checked={item.toggle.enabled} disabled={toggle.isPending} label="Ativa no painel" onChange={(enabled) => toggle.mutate({ key: k, enabled })} />}
-          {item.testable && perms.canWrite && !['asaas', 'smtp', 'storage', 'google', 'odsign'].includes(k) && <Button variant="outline" loading={test.isPending} onClick={() => test.mutate(k)}>Testar conexão</Button>}
-        </>}
+        alert={
+          item.lastTest && !item.lastTest.ok
+            ? (item.lastTest.error ?? 'O último teste não passou.')
+            : item.state === 'error'
+              ? (item.detail ?? undefined)
+              : undefined
+        }
+        actions={
+          <>
+            {item.toggle && perms.canWrite && (
+              <Switch
+                checked={item.toggle.enabled}
+                disabled={toggle.isPending}
+                label="Ativa no painel"
+                onChange={(enabled) => toggle.mutate({ key: k, enabled })}
+              />
+            )}
+            {item.testable &&
+              perms.canWrite &&
+              !['asaas', 'smtp', 'storage', 'google', 'odsign'].includes(k) && (
+                <Button variant="outline" loading={test.isPending} onClick={() => test.mutate(k)}>
+                  Testar conexão
+                </Button>
+              )}
+          </>
+        }
       />
-      {['asaas', 'office-charges', 'smtp', 'storage', 'google', 'odsign'].includes(k) && <LegacyIntegration k={k} />}
+      {['asaas', 'office-charges', 'smtp', 'storage', 'google', 'odsign'].includes(k) && (
+        <LegacyIntegration k={k} />
+      )}
       {k === 'ads-conversions' && <AdsConversionsPanel />}
       {k === 'fabrica-calculos' && <FabricaCalculosPanel />}
     </>

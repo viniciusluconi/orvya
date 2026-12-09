@@ -2,7 +2,19 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatCpfCnpj } from '@orvya/shared';
-import { Autocomplete, Banner, Button, Field, FormStack, Modal, RadioGroup, Spinner, useToast, type AcOption, ModalActions } from '@orvya/ui';
+import {
+  Autocomplete,
+  Banner,
+  Button,
+  Field,
+  FormStack,
+  Modal,
+  RadioGroup,
+  Spinner,
+  useToast,
+  type AcOption,
+  ModalActions,
+} from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import { suggest } from '@/lib/lookups';
@@ -16,7 +28,15 @@ const OTHER = 'other';
  * demais cobranças do mesmo pagador entram junto e as próximas chegam vinculadas; no Asaas, o vínculo é do cliente do
  * provedor (todas as cobranças dele).
  */
-export function LinkContactModal({ accountId, charge, onClose }: { accountId: string; charge: Pick<ChargeRow, 'id' | 'customerName'> | null; onClose: () => void }) {
+export function LinkContactModal({
+  accountId,
+  charge,
+  onClose,
+}: {
+  accountId: string;
+  charge: Pick<ChargeRow, 'id' | 'customerName'> | null;
+  onClose: () => void;
+}) {
   const toast = useToast();
   const qc = useQueryClient();
   const open = !!charge;
@@ -31,31 +51,69 @@ export function LinkContactModal({ accountId, charge, onClose }: { accountId: st
   useEffect(() => {
     if (!q.data) return;
     const { candidates, linked } = q.data;
-    setChoice(linked?.id && candidates.some((c) => c.id === linked.id) ? linked.id : candidates.length === 1 ? candidates[0].id : candidates.length ? '' : OTHER);
+    setChoice(
+      linked?.id && candidates.some((c) => c.id === linked.id)
+        ? linked.id
+        : candidates.length === 1
+          ? candidates[0].id
+          : candidates.length
+            ? ''
+            : OTHER,
+    );
     setOther(null);
   }, [q.data]);
   const done = (r: ChargeContactLinked) => {
     qc.invalidateQueries({ queryKey: ['financial', 'charges'] });
-    toast.success(r.created ? `${r.contact.name} cadastrado nos contatos e vinculado à cobrança.` : `Cobrança vinculada a ${r.contact.name}.`, r.linked > 1 ? { description: `${r.linked} cobranças do mesmo pagador ficaram com o contato.` } : undefined);
+    toast.success(
+      r.created
+        ? `${r.contact.name} cadastrado nos contatos e vinculado à cobrança.`
+        : `Cobrança vinculada a ${r.contact.name}.`,
+      r.linked > 1
+        ? { description: `${r.linked} cobranças do mesmo pagador ficaram com o contato.` }
+        : undefined,
+    );
     onClose();
   };
-  const link = useMutation({ mutationFn: (contactId: string) => api.post<ChargeContactLinked>(path, { accountId, contactId }), onSuccess: done, onError: (e) => toast.error(errorMessage(e)) });
-  const create = useMutation({ mutationFn: () => api.post<ChargeContactLinked>(`${path}/new`, { accountId }), onSuccess: done, onError: (e) => toast.error(errorMessage(e)) });
+  const link = useMutation({
+    mutationFn: (contactId: string) => api.post<ChargeContactLinked>(path, { accountId, contactId }),
+    onSuccess: done,
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const create = useMutation({
+    mutationFn: () => api.post<ChargeContactLinked>(`${path}/new`, { accountId }),
+    onSuccess: done,
+    onError: (e) => toast.error(errorMessage(e)),
+  });
 
   const data = q.data;
   const document = data?.payer.document ?? null;
   const docLabel = document ? (document.length === 14 ? 'CNPJ' : 'CPF') : 'CPF/CNPJ';
-  const contactId = choice === OTHER ? other?.id ?? '' : choice;
+  const contactId = choice === OTHER ? (other?.id ?? '') : choice;
   const busy = link.isPending || create.isPending;
-  const payer = [data?.payer.name ?? charge?.customerName, document ? `${docLabel} ${formatCpfCnpj(document)}` : null, data?.payer.email].filter(Boolean).join(' · ');
+  const payer = [
+    data?.payer.name ?? charge?.customerName,
+    document ? `${docLabel} ${formatCpfCnpj(document)}` : null,
+    data?.payer.email,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <Modal
       open={open}
       onClose={onClose}
       title="Vincular ao cadastro de contatos"
-      smallTitle size="medium"
-      footer={<ModalActions onCancel={onClose} confirmLabel="Vincular" onConfirm={() => link.mutate(contactId)} loading={link.isPending} disabled={!contactId || busy || contactId === data?.linked?.id} />}
+      smallTitle
+      size="medium"
+      footer={
+        <ModalActions
+          onCancel={onClose}
+          confirmLabel="Vincular"
+          onConfirm={() => link.mutate(contactId)}
+          loading={link.isPending}
+          disabled={!contactId || busy || contactId === data?.linked?.id}
+        />
+      }
     >
       {q.isLoading ? (
         <Spinner label="Procurando contatos com o mesmo CPF/CNPJ…" />
@@ -69,25 +127,53 @@ export function LinkContactModal({ accountId, charge, onClose }: { accountId: st
           </div>
           {data.linked && (
             <p className="m-0 text-sm">
-              Vinculada a <Link to={`/app/contacts/${data.linked.id}/data`} className="text-primary-text hover:underline">{data.linked.name}</Link>. Escolha outro contato para trocar o vínculo.
+              Vinculada a{' '}
+              <Link to={`/app/contacts/${data.linked.id}/data`} className="text-primary-text hover:underline">
+                {data.linked.name}
+              </Link>
+              . Escolha outro contato para trocar o vínculo.
             </p>
           )}
           {data.duplicate && (
             <Banner
               tone="warning"
               title={`${data.candidates.length} contatos com este ${docLabel}`}
-              action={<Button size="sm" variant="outline" asChild><Link to={`/app/contacts/merge?ids=${data.candidates.map((c) => c.id).join(',')}`}>Mesclar contatos</Link></Button>}
+              action={
+                <Button size="sm" variant="outline" asChild>
+                  <Link to={`/app/contacts/merge?ids=${data.candidates.map((c) => c.id).join(',')}`}>
+                    Mesclar contatos
+                  </Link>
+                </Button>
+              }
             >
-              Com cadastros duplicados, as cobranças não são vinculadas sozinhas. Mescle os contatos ou escolha abaixo o desta cobrança: a escolha também vale para as próximas cobranças deste pagador.
+              Com cadastros duplicados, as cobranças não são vinculadas sozinhas. Mescle os contatos ou
+              escolha abaixo o desta cobrança: a escolha também vale para as próximas cobranças deste pagador.
             </Banner>
           )}
           {data.candidates.length === 0 && (
             <Banner
               tone="info"
-              title={document ? `Nenhum contato com o ${docLabel} ${formatCpfCnpj(document)}` : 'A cobrança não traz o CPF/CNPJ do pagador'}
-              action={document && data.payer.name ? <Button size="sm" loading={create.isPending} disabled={busy} onClick={() => create.mutate()}>Cadastrar contato</Button> : undefined}
+              title={
+                document
+                  ? `Nenhum contato com o ${docLabel} ${formatCpfCnpj(document)}`
+                  : 'A cobrança não traz o CPF/CNPJ do pagador'
+              }
+              action={
+                document && data.payer.name ? (
+                  <Button
+                    size="sm"
+                    loading={create.isPending}
+                    disabled={busy}
+                    onClick={() => create.mutate()}
+                  >
+                    Cadastrar contato
+                  </Button>
+                ) : undefined
+              }
             >
-              {document && data.payer.name ? `Cadastre ${data.payer.name} com os dados da cobrança ou procure outro contato.` : 'Procure o contato desta cobrança.'}
+              {document && data.payer.name
+                ? `Cadastre ${data.payer.name} com os dados da cobrança ou procure outro contato.`
+                : 'Procure o contato desta cobrança.'}
             </Banner>
           )}
           <Field label="Contato">
@@ -97,14 +183,23 @@ export function LinkContactModal({ accountId, charge, onClose }: { accountId: st
               value={choice}
               onChange={setChoice}
               options={[
-                ...data.candidates.map((c) => ({ value: c.id, label: `${c.name}${c.email ? ` · ${c.email}` : ''}` })),
+                ...data.candidates.map((c) => ({
+                  value: c.id,
+                  label: `${c.name}${c.email ? ` · ${c.email}` : ''}`,
+                })),
                 { value: OTHER, label: data.candidates.length ? 'Outro contato' : 'Procurar um contato' },
               ]}
             />
           </Field>
           {choice === OTHER && (
             <Field label="Procurar contato">
-              <Autocomplete aria-label="Procurar contato" value={other} onChange={setOther} load={suggest('contact')} placeholder="Nome, CPF ou CNPJ" />
+              <Autocomplete
+                aria-label="Procurar contato"
+                value={other}
+                onChange={setOther}
+                load={suggest('contact')}
+                placeholder="Nome, CPF ou CNPJ"
+              />
             </Field>
           )}
         </FormStack>

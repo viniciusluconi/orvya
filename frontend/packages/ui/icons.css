@@ -30,7 +30,8 @@
   }
 }
 
-:is(button, summary, [data-slot='button'], [role='button'], [role='combobox'], [role='menuitem']) .app-icon[data-symbol^='angle-'],
+:is(button, summary, [data-slot='button'], [role='button'], [role='combobox'], [role='menuitem'])
+  .app-icon[data-symbol^='angle-'],
 .app-icon[data-slot='native-select-icon'] {
   --chevron-reduction: 2px;
 }

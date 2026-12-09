@@ -26,7 +26,8 @@ import {
   PageHeader,
   RadioGroup,
   Select,
-  PageLoading, Spinner,
+  PageLoading,
+  Spinner,
   Textarea,
   TextInput,
   useToast,
@@ -92,10 +93,21 @@ function FormFrame({ framed, children }: { framed: boolean; children: ReactNode 
 
 /** Polos editáveis no cadastro; terceiros só aparecem quando a busca no tribunal os traz. */
 const POLES = ['ACTIVE', 'PASSIVE'] as const;
-const POLE_LABEL: Record<MatterPartyPole, string> = { ACTIVE: 'Polo ativo', PASSIVE: 'Polo passivo', THIRD: 'Terceiros interessados' };
-const POLE_NAME: Record<MatterPartyPole, string> = { ACTIVE: 'polo ativo', PASSIVE: 'polo passivo', THIRD: 'terceiros' };
+const POLE_LABEL: Record<MatterPartyPole, string> = {
+  ACTIVE: 'Polo ativo',
+  PASSIVE: 'Polo passivo',
+  THIRD: 'Terceiros interessados',
+};
+const POLE_NAME: Record<MatterPartyPole, string> = {
+  ACTIVE: 'polo ativo',
+  PASSIVE: 'polo passivo',
+  THIRD: 'terceiros',
+};
 
-const emptyParty = (pole: MatterPartyPole, role?: Pick<PartyUI, 'roleId' | 'roleName' | 'roleLabel'>): PartyUI => ({
+const emptyParty = (
+  pole: MatterPartyPole,
+  role?: Pick<PartyUI, 'roleId' | 'roleName' | 'roleLabel'>,
+): PartyUI => ({
   contactId: null,
   contactName: null,
   roleId: role?.roleId ?? null,
@@ -120,8 +132,11 @@ const roleOpt = (p: PartyUI): AcOption | null =>
       : null;
 
 /** Registros antigos sem polo: a qualificação decide; sem ela, o cliente fica no ativo e os demais no passivo. */
-const partyPole = (p: { pole?: MatterPartyPole | null; roleName?: string | null; isClient: boolean }): MatterPartyPole =>
-  p.pole ?? matterPartyPole(p.roleName) ?? (p.isClient ? 'ACTIVE' : 'PASSIVE');
+const partyPole = (p: {
+  pole?: MatterPartyPole | null;
+  roleName?: string | null;
+  isClient: boolean;
+}): MatterPartyPole => p.pole ?? matterPartyPole(p.roleName) ?? (p.isClient ? 'ACTIVE' : 'PASSIVE');
 
 /** Garante uma linha (vazia) em cada polo editável. */
 const withEmptyPoles = (parties: PartyUI[]): PartyUI[] => [
@@ -130,15 +145,25 @@ const withEmptyPoles = (parties: PartyUI[]): PartyUI[] => [
 ];
 
 function mergeLookupParties(current: PartyUI[], found: MatterLookupResult['parties']): PartyUI[] {
-  const result = current.filter((party) => party.contactId || party.contactName || party.contactLabel || hasRole(party));
+  const result = current.filter(
+    (party) => party.contactId || party.contactName || party.contactLabel || hasRole(party),
+  );
   for (const party of found) {
     const name = party.contactName.trim().toLocaleLowerCase('pt-BR');
     const existing = result.find(
-      (item) => (party.contactId && item.contactId === party.contactId) || (item.contactName || item.contactLabel || '').trim().toLocaleLowerCase('pt-BR') === name,
+      (item) =>
+        (party.contactId && item.contactId === party.contactId) ||
+        (item.contactName || item.contactLabel || '').trim().toLocaleLowerCase('pt-BR') === name,
     );
     const pole = partyPole({ pole: party.pole, roleName: party.roleName, isClient: party.isClient });
     if (existing) {
-      if (!hasRole(existing)) Object.assign(existing, { roleId: party.roleId, roleName: party.roleId ? null : party.roleName, roleLabel: party.roleName ?? '', pole });
+      if (!hasRole(existing))
+        Object.assign(existing, {
+          roleId: party.roleId,
+          roleName: party.roleId ? null : party.roleName,
+          roleLabel: party.roleName ?? '',
+          pole,
+        });
     } else
       result.push({
         contactId: party.contactId,
@@ -218,7 +243,11 @@ export default function MatterFormPage({
   const [version, setVersion] = useState<number | null>(null);
   const [court, setCourt] = useState<AcOption | null>(null);
   const [team, setTeam] = useState<AcOption | null>(null);
-  const [responsible, setResponsible] = useState<AcOption | null>({ id: me.user.id, label: me.user.name, kind: 'USER' });
+  const [responsible, setResponsible] = useState<AcOption | null>({
+    id: me.user.id,
+    label: me.user.name,
+    kind: 'USER',
+  });
   const [ready, setReady] = useState(!editing && !fromConsultation && !sp.get('clientId'));
 
   const form = useForm<FormValues>({
@@ -253,10 +282,22 @@ export default function MatterFormPage({
   const errors = formState.errors as Record<string, any>;
   const visibility = watch('visibility');
   const values = watch();
-  const lookup = useMutation({ mutationFn: (body: { cnjNumber: string; courtId?: string | null }) => api.post<MatterLookupResult>('/matters/lookup', body) });
+  const lookup = useMutation({
+    mutationFn: (body: { cnjNumber: string; courtId?: string | null }) =>
+      api.post<MatterLookupResult>('/matters/lookup', body),
+  });
   const lookupRequest = useRef(0);
-  useEffect(() => { lookupRequest.current++; return () => { lookupRequest.current++; }; }, [id, type, values.cnjNumber]);
-  const editor = useEditorGuard({ values, type, court, team, responsible }, formState.isSubmitting || lookup.isPending, ready);
+  useEffect(() => {
+    lookupRequest.current++;
+    return () => {
+      lookupRequest.current++;
+    };
+  }, [id, type, values.cnjNumber]);
+  const editor = useEditorGuard(
+    { values, type, court, team, responsible },
+    formState.isSubmitting || lookup.isPending,
+    ready,
+  );
 
   const existing = useQuery({
     queryKey: ['matters', id],
@@ -338,13 +379,24 @@ export default function MatterFormPage({
           setValue('title', pre.title);
           setValue('responsibleId', pre.responsibleId);
           setValue('responsibleTeamId', null);
-          setResponsible({ id: pre.responsibleId, label: pre.responsibleId === me.user.id ? me.user.name : '', kind: 'USER' });
+          setResponsible({
+            id: pre.responsibleId,
+            label: pre.responsibleId === me.user.id ? me.user.name : '',
+            kind: 'USER',
+          });
           setValue('notes', pre.notes ?? '');
           setValue('fromConsultationId', fromConsultation);
           setValue(
             'parties',
             withEmptyPoles(
-              pre.clients.map((c, i) => ({ contactId: c.id, contactLabel: c.name, roleId: null, pole: 'ACTIVE', isClient: true, isMainClient: i === 0 })),
+              pre.clients.map((c, i) => ({
+                contactId: c.id,
+                contactLabel: c.name,
+                roleId: null,
+                pole: 'ACTIVE',
+                isClient: true,
+                isMainClient: i === 0,
+              })),
             ) as FormValues['parties'],
           );
         } else if (sp.get('clientId')) {
@@ -354,7 +406,16 @@ export default function MatterFormPage({
           if (alive && c)
             setValue(
               'parties',
-              withEmptyPoles([{ contactId: c.id, contactLabel: c.name, roleId: null, pole: 'ACTIVE', isClient: true, isMainClient: true }]) as FormValues['parties'],
+              withEmptyPoles([
+                {
+                  contactId: c.id,
+                  contactLabel: c.name,
+                  roleId: null,
+                  pole: 'ACTIVE',
+                  isClient: true,
+                  isMainClient: true,
+                },
+              ]) as FormValues['parties'],
             );
         }
       } finally {
@@ -371,7 +432,11 @@ export default function MatterFormPage({
 
   const partyList = (values.parties ?? []) as PartyUI[];
   const generatedTitle = formatMatterTitle(
-    partyList.map((p) => ({ name: p.contactName ?? p.contactLabel, roleName: p.roleName ?? p.roleLabel, pole: p.pole })),
+    partyList.map((p) => ({
+      name: p.contactName ?? p.contactLabel,
+      roleName: p.roleName ?? p.roleLabel,
+      pole: p.pole,
+    })),
   );
   const indexed = parties.fields.map((f, i) => ({ i, p: partyList[i] ?? (f as unknown as PartyUI) }));
   const byPole = (pole: MatterPartyPole) => indexed.filter((x) => x.p.pole === pole);
@@ -379,7 +444,10 @@ export default function MatterFormPage({
 
   const updateParty = (i: number, patch: Partial<PartyUI>) => {
     const cur = (form.getValues(`parties.${i}`) as PartyUI) ?? emptyParty('PASSIVE');
-    setValue(`parties.${i}`, { ...cur, ...patch } as PartyValue, { shouldDirty: true, shouldValidate: formState.isSubmitted });
+    setValue(`parties.${i}`, { ...cur, ...patch } as PartyValue, {
+      shouldDirty: true,
+      shouldValidate: formState.isSubmitted,
+    });
   };
 
   /** Qualificação escolhida: as linhas do polo oposto ainda sem qualificação recebem a oposta (Autor → Réu). */
@@ -397,7 +465,8 @@ export default function MatterFormPage({
     const opposite = await findOpposite(role).catch(() => null);
     if (!opposite) return;
     (form.getValues('parties') as PartyUI[]).forEach((p, idx) => {
-      if (p.pole !== pole && p.pole !== 'THIRD' && !hasRole(p)) updateParty(idx, { roleId: opposite.id, roleLabel: opposite.label });
+      if (p.pole !== pole && p.pole !== 'THIRD' && !hasRole(p))
+        updateParty(idx, { roleId: opposite.id, roleLabel: opposite.label });
     });
   };
 
@@ -418,11 +487,22 @@ export default function MatterFormPage({
   };
 
   const lookupByNumber = async () => {
-    if (lookup.isPending || perms.readOnly || !perms.feature('lawsuitSearch') || type !== 'LAWSUIT' || editable) return;
+    if (
+      lookup.isPending ||
+      perms.readOnly ||
+      !perms.feature('lawsuitSearch') ||
+      type !== 'LAWSUIT' ||
+      editable
+    )
+      return;
     const before = structuredClone(form.getValues());
     const cnjNumber = onlyDigits(before.cnjNumber ?? '');
     if (!isValidCnj(cnjNumber)) {
-      setError('cnjNumber', { message: 'Informe um número CNJ válido para buscar os dados.' }, { shouldFocus: true });
+      setError(
+        'cnjNumber',
+        { message: 'Informe um número CNJ válido para buscar os dados.' },
+        { shouldFocus: true },
+      );
       return;
     }
     form.clearErrors('cnjNumber');
@@ -431,7 +511,14 @@ export default function MatterFormPage({
     try {
       const result = await lookup.mutateAsync({ cnjNumber, courtId: before.courtId });
       if (request !== lookupRequest.current) return toast.dismiss(toastId);
-      const fields = ['instance', 'courtDivision', 'actionType', 'subject', 'claimValue', 'distributedAt'] as const;
+      const fields = [
+        'instance',
+        'courtDivision',
+        'actionType',
+        'subject',
+        'claimValue',
+        'distributedAt',
+      ] as const;
       for (const key of fields) {
         const value = result[key];
         if (value !== null && value !== '' && form.getValues(key) === before[key])
@@ -445,9 +532,14 @@ export default function MatterFormPage({
         setValue('courtBranch', null, { shouldDirty: true });
         setValue('courtForum', null, { shouldDirty: true });
       }
-      if (result.parties.length && JSON.stringify(form.getValues('parties')) === JSON.stringify(before.parties))
+      if (
+        result.parties.length &&
+        JSON.stringify(form.getValues('parties')) === JSON.stringify(before.parties)
+      )
         parties.replace(mergeLookupParties(before.parties as PartyUI[], result.parties) as PartyValue[]);
-      toast.success('Os dados encontrados foram preenchidos. Revise os campos antes de salvar.', { id: toastId });
+      toast.success('Os dados encontrados foram preenchidos. Revise os campos antes de salvar.', {
+        id: toastId,
+      });
     } catch (error) {
       if (request === lookupRequest.current) applyApiErrors(error, setError, toast, toastId);
       else toast.dismiss(toastId);
@@ -488,15 +580,24 @@ export default function MatterFormPage({
     }
   }, onInvalid(toast));
 
-  if (!initialMatter && existing.isError) return <ErrorCard title="Não foi possível carregar o processo." error={existing.error} onRetry={existing.refetch} />;
-  if ((editing && !initialMatter && existing.isLoading) || !ready) return inline ? <Spinner /> : <PageLoading />;
+  if (!initialMatter && existing.isError)
+    return (
+      <ErrorCard
+        title="Não foi possível carregar o processo."
+        error={existing.error}
+        onRetry={existing.refetch}
+      />
+    );
+  if ((editing && !initialMatter && existing.isLoading) || !ready)
+    return inline ? <Spinner /> : <PageLoading />;
   const isCase = type === 'CASE';
   const title = editing ? 'Editar processo' : 'Adicionar processo';
   const partyErr = (i: number, k: string) => fieldError(errors, `parties.${i}.${k}`);
   // Responsável vindo só com o id (atendimento convertido): o nome sai da lista de membros.
-  const responsibleValue = responsible && !responsible.label
-    ? { ...responsible, label: members.find((m) => m.userId === responsible.id)?.name ?? 'Responsável' }
-    : responsible;
+  const responsibleValue =
+    responsible && !responsible.label
+      ? { ...responsible, label: members.find((m) => m.userId === responsible.id)?.name ?? 'Responsável' }
+      : responsible;
 
   const renderParty = ({ i, p }: { i: number; p: PartyUI }, n: number, removable: boolean) => {
     const where = `${n} do ${POLE_NAME[p.pole]}`;
@@ -543,10 +644,18 @@ export default function MatterFormPage({
             label="Cliente"
             aria-label={`Parte ${where} é cliente`}
             checked={p.isClient}
-            onCheckedChange={(checked) => updateParty(i, { isClient: checked === true, isMainClient: checked === true ? p.isMainClient : false })}
+            onCheckedChange={(checked) =>
+              updateParty(i, {
+                isClient: checked === true,
+                isMainClient: checked === true ? p.isMainClient : false,
+              })
+            }
           />
         </div>
-        <IconButton label={`Mover para o ${POLE_NAME[target]}`} onClick={() => updateParty(i, { pole: target })}>
+        <IconButton
+          label={`Mover para o ${POLE_NAME[target]}`}
+          onClick={() => updateParty(i, { pole: target })}
+        >
           <Icon name="exchange" />
         </IconButton>
         {removable ? (
@@ -630,7 +739,11 @@ export default function MatterFormPage({
             onClick={lookupByNumber}
           >
             {/* Dentro de um span: o CSS global esconde os ícones soltos dos botões com texto, e este fica visível. */}
-            {!lookup.isPending && <span className="inline-flex -translate-y-0.5 self-center"><Icon name="sparkles" size="md" /></span>}
+            {!lookup.isPending && (
+              <span className="inline-flex -translate-y-0.5 self-center">
+                <Icon name="sparkles" size="md" />
+              </span>
+            )}
             {lookup.isPending ? 'Buscando…' : 'Buscar dados'}
           </Button>
         )}
@@ -652,7 +765,11 @@ export default function MatterFormPage({
         control={control}
         name="distributedAt"
         render={({ field }) => (
-          <DateInput aria-label="Distribuído em" value={field.value as string | null} onChange={field.onChange} />
+          <DateInput
+            aria-label="Distribuído em"
+            value={field.value as string | null}
+            onChange={field.onChange}
+          />
         )}
       />
     </Field>
@@ -673,7 +790,11 @@ export default function MatterFormPage({
   );
   const divisionField = lawsuit && show('courtDivision') && (
     <Field label="Juízo" htmlFor="m-court">
-      <TextInput id="m-court" placeholder="Ex.: 5ª Vara Cível de Cascavel/PR" {...register('courtDivision')} />
+      <TextInput
+        id="m-court"
+        placeholder="Ex.: 5ª Vara Cível de Cascavel/PR"
+        {...register('courtDivision')}
+      />
     </Field>
   );
   const actionField = lawsuit && show('actionType') && (
@@ -700,7 +821,11 @@ export default function MatterFormPage({
         control={control}
         name="claimValue"
         render={({ field }) => (
-          <MoneyInput aria-label="Valor da causa" value={field.value as string | null} onChange={field.onChange} />
+          <MoneyInput
+            aria-label="Valor da causa"
+            value={field.value as string | null}
+            onChange={field.onChange}
+          />
         )}
       />
     </Field>
@@ -711,19 +836,30 @@ export default function MatterFormPage({
         control={control}
         name="convictionValue"
         render={({ field }) => (
-          <MoneyInput aria-label="Valor da condenação" value={field.value as string | null} onChange={field.onChange} />
+          <MoneyInput
+            aria-label="Valor da condenação"
+            value={field.value as string | null}
+            onChange={field.onChange}
+          />
         )}
       />
     </Field>
   );
   const urlField = lawsuit && show('tribunalUrl') && (
     <Field label="Link no tribunal" error={fieldError(errors, 'tribunalUrl')} htmlFor="m-url">
-      <TextInput id="m-url" placeholder="https://" invalid={!!errors.tribunalUrl} {...register('tribunalUrl')} />
+      <TextInput
+        id="m-url"
+        placeholder="https://"
+        invalid={!!errors.tribunalUrl}
+        {...register('tribunalUrl')}
+      />
     </Field>
   );
   // Polos lado a lado só com ~500 px para cada um (nome, qualificação, cliente e ações sem cortar); abaixo, empilhados.
   const poles = (stacked: boolean) => (
-    <div className={stacked ? 'flex flex-col gap-5' : 'grid grid-cols-1 gap-x-6 gap-y-5 @5xl/matter:grid-cols-2'}>
+    <div
+      className={stacked ? 'flex flex-col gap-5' : 'grid grid-cols-1 gap-x-6 gap-y-5 @5xl/matter:grid-cols-2'}
+    >
       {POLES.map(poleGroup)}
       {thirdParties.length > 0 && poleGroup('THIRD')}
     </div>
@@ -806,7 +942,14 @@ export default function MatterFormPage({
         control={control}
         name="judicialSecrecy"
         render={({ field }) => (
-          <Checkbox label="Processo em segredo de justiça" name={field.name} ref={field.ref} checked={!!field.value} onCheckedChange={(checked) => field.onChange(checked === true)} onBlur={field.onBlur} />
+          <Checkbox
+            label="Processo em segredo de justiça"
+            name={field.name}
+            ref={field.ref}
+            checked={!!field.value}
+            onCheckedChange={(checked) => field.onChange(checked === true)}
+            onBlur={field.onBlur}
+          />
         )}
       />
     </Field>

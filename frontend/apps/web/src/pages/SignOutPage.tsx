@@ -20,9 +20,19 @@ export default function SignOutPage() {
     if (leaving) return;
     leaving = true;
     void (async () => {
-      try { await signOut(); } catch { /* Sem sessão (ou já encerrada): segue para o destino. */ }
+      try {
+        await signOut();
+      } catch {
+        /* Sem sessão (ou já encerrada): segue para o destino. */
+      }
       window.location.replace(target);
     })();
   }, [signOut, target]);
-  return <AccessPage brand="static"><AccessCard><Spinner label="Saindo do Orvya…" /></AccessCard></AccessPage>;
+  return (
+    <AccessPage brand="static">
+      <AccessCard>
+        <Spinner label="Saindo do Orvya…" />
+      </AccessCard>
+    </AccessPage>
+  );
 }

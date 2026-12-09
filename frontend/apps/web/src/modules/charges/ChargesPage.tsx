@@ -23,7 +23,11 @@ export default function ChargesPage() {
     return (
       <>
         <PageHeader title="Cobranças" />
-        <EmptyState illustration="lock" title="Acesso restrito" description="Você não tem permissão para acessar as cobranças. Solicite ao administrador do escritório." />
+        <EmptyState
+          illustration="lock"
+          title="Acesso restrito"
+          description="Você não tem permissão para acessar as cobranças. Solicite ao administrador do escritório."
+        />
       </>
     );
   return (
@@ -31,7 +35,11 @@ export default function ChargesPage() {
       <PageHeader title="Cobranças" />
       <Suspense fallback={<PageLoading />}>
         {accounts.isError ? (
-          <ErrorCard title="Não foi possível consultar as contas de cobrança." error={accounts.error} onRetry={() => accounts.refetch()} />
+          <ErrorCard
+            title="Não foi possível consultar as contas de cobrança."
+            error={accounts.error}
+            onRetry={() => accounts.refetch()}
+          />
         ) : accounts.isLoading ? (
           <PageLoading />
         ) : credentialed.length ? (
@@ -39,14 +47,27 @@ export default function ChargesPage() {
             accounts={credentialed}
             creating={creating}
             onCreatingChange={setCreating}
-            action={<AddActionButton text="Adicionar cobrança" disabled={perms.readOnly || accounts.isFetching} onClick={() => setCreating(true)} />}
+            action={
+              <AddActionButton
+                text="Adicionar cobrança"
+                disabled={perms.readOnly || accounts.isFetching}
+                onClick={() => setCreating(true)}
+              />
+            }
           />
         ) : (
           <EmptyState
             illustration="charges"
             title="Credencie uma conta para emitir cobranças"
             description="Conecte uma conta financeira ao Asaas ou à Efí Bank."
-            action={<Button disabled={perms.readOnly} onClick={() => navigate('/app/financial/settings?section=accounts')}>Credenciar conta</Button>}
+            action={
+              <Button
+                disabled={perms.readOnly}
+                onClick={() => navigate('/app/financial/settings?section=accounts')}
+              >
+                Credenciar conta
+              </Button>
+            }
           />
         )}
       </Suspense>

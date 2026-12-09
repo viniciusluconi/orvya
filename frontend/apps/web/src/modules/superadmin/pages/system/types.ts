@@ -4,8 +4,22 @@ export interface Resources {
   cpu: { percent: number | null; cores: number | null; load: number[] | null };
   memory: { percent: number | null; usedMb: number | null; totalMb: number | null };
   disk: { percent: number | null; usedGb: number | null; totalGb: number | null };
-  network: { rxBps: number | null; txBps: number | null; rxTotal: number | null; txTotal: number | null; interface: string | null; host: boolean };
-  history: { t: number; cpu: number | null; mem: number | null; disk: number | null; rx: number | null; tx: number | null }[];
+  network: {
+    rxBps: number | null;
+    txBps: number | null;
+    rxTotal: number | null;
+    txTotal: number | null;
+    interface: string | null;
+    host: boolean;
+  };
+  history: {
+    t: number;
+    cpu: number | null;
+    mem: number | null;
+    disk: number | null;
+    rx: number | null;
+    tx: number | null;
+  }[];
 }
 
 export type ReleaseStatus = 'PENDING' | 'RUNNING' | 'SUCCESS' | 'FAILED' | 'CANCELED';
@@ -40,7 +54,14 @@ export interface ReleaseNotesDraft {
 }
 
 export interface SystemPanelData {
-  version: { current: string; gitSha: string | null; laravel: string; php: string; environment: string; debug: boolean };
+  version: {
+    current: string;
+    gitSha: string | null;
+    laravel: string;
+    php: string;
+    environment: string;
+    debug: boolean;
+  };
   deployAgent: boolean;
   hostAgent: boolean;
   actions: { key: string; label: string }[];

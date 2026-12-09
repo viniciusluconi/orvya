@@ -8,10 +8,23 @@ import { api } from '@/lib/api';
 import { SuperAdminShell } from './SuperAdminShell';
 
 // O Repositório só aparece com `features.gitPanel` (o servidor publica a chave só em desenvolvimento).
-const auth = vi.hoisted(() => ({ areas: [] as string[], primary: false, memberships: [] as { tenantId: string }[], features: { gitPanel: true } as Record<string, boolean> }));
+const auth = vi.hoisted(() => ({
+  areas: [] as string[],
+  primary: false,
+  memberships: [] as { tenantId: string }[],
+  features: { gitPanel: true } as Record<string, boolean>,
+}));
 vi.mock('@/lib/auth', () => ({
   useMe: () => ({
-    user: { id: 'actor', name: 'Administrador', email: 'admin@example.test', hasPhoto: false, platformRole: 'SUPER_ADMIN', platformAreas: auth.areas, isPrimarySuperAdmin: auth.primary },
+    user: {
+      id: 'actor',
+      name: 'Administrador',
+      email: 'admin@example.test',
+      hasPhoto: false,
+      platformRole: 'SUPER_ADMIN',
+      platformAreas: auth.areas,
+      isPrimarySuperAdmin: auth.primary,
+    },
     tenant: null,
     memberships: auth.memberships,
     features: auth.features,
@@ -33,27 +46,75 @@ afterEach(() => {
 
 function Location() {
   const location = useLocation();
-  return <output aria-label="Endereço">{location.pathname}{location.search}</output>;
+  return (
+    <output aria-label="Endereço">
+      {location.pathname}
+      {location.search}
+    </output>
+  );
 }
 
 function renderShell(path = '/superadmin') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
-  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}><FeedbackProvider><SuperAdminShell /><Location /></FeedbackProvider></MemoryRouter></QueryClientProvider>);
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}>
+        <FeedbackProvider>
+          <SuperAdminShell />
+          <Location />
+        </FeedbackProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
 }
 
 // O menu lateral é a região "Menu do Super Admin" (marca, busca, destinos e conta); o cabeçalho do celular fica fora dela.
 const menu = () => within(screen.getByRole('complementary', { name: 'Menu do Super Admin' }));
-const DESTINATIONS = ['Painel', 'Contas e usuários', 'Aquisição', 'Amicus', 'Planos', 'Cobranças', 'Integrações', 'Repositório', 'Atividades', 'Configurações'];
-const REMOVED = ['Atendimento', 'E-mail', 'Saúde do sistema', 'Servidores', 'Docker', 'Terminal de comandos', 'Banco de dados', 'Alertas', 'Suporte por IA', 'Revisões por IA'];
+const DESTINATIONS = [
+  'Painel',
+  'Contas e usuários',
+  'Aquisição',
+  'Captain',
+  'Planos',
+  'Cobranças',
+  'Integrações',
+  'Repositório',
+  'Atividades',
+  'Configurações',
+];
+const REMOVED = [
+  'Atendimento',
+  'E-mail',
+  'Saúde do sistema',
+  'Servidores',
+  'Docker',
+  'Terminal de comandos',
+  'Banco de dados',
+  'Alertas',
+  'Suporte por IA',
+  'Revisões por IA',
+];
 
 describe('menu do Super Admin', () => {
   it('mostra apenas as páginas da área liberada', () => {
     auth.areas = ['BILLING'];
     renderShell();
     const nav = menu();
-    for (const name of ['Painel', 'Planos', 'Cobranças']) expect(nav.getByRole('link', { name }), name).toBeTruthy();
-    for (const name of ['Contas e usuários', 'Aquisição', 'Funcionalidades', 'Integrações', 'Repositório', 'Equipe Superadmin', 'Atividades', 'Configurações', ...REMOVED]) expect(nav.queryByRole('link', { name }), name).toBeNull();
+    for (const name of ['Painel', 'Planos', 'Cobranças'])
+      expect(nav.getByRole('link', { name }), name).toBeTruthy();
+    for (const name of [
+      'Contas e usuários',
+      'Aquisição',
+      'Funcionalidades',
+      'Integrações',
+      'Repositório',
+      'Equipe Superadmin',
+      'Atividades',
+      'Configurações',
+      ...REMOVED,
+    ])
+      expect(nav.queryByRole('link', { name }), name).toBeNull();
   });
 
   it('padrão mantém o menu completo mesmo com uma lista de áreas inconsistente', () => {
@@ -66,7 +127,8 @@ describe('menu do Super Admin', () => {
     for (const name of DESTINATIONS) expect(nav.getByRole('link', { name }), name).toBeTruthy();
     for (const name of REMOVED) expect(nav.queryByRole('link', { name }), name).toBeNull();
     // O Painel fica sozinho no topo e os demais destinos, em três grupos com rótulo.
-    for (const title of ['Clientes', 'Comercial', 'Plataforma']) expect(nav.getByText(title), title).toBeTruthy();
+    for (const title of ['Clientes', 'Comercial', 'Plataforma'])
+      expect(nav.getByText(title), title).toBeTruthy();
   });
 
   it('destaca o destino nas páginas de detalhe da área', () => {
@@ -101,7 +163,11 @@ describe('menu do Super Admin', () => {
 
 function Notify() {
   const toast = useToast();
-  return <button type="button" onClick={() => toast.error('Identificador em uso')}>Avisar</button>;
+  return (
+    <button type="button" onClick={() => toast.error('Identificador em uso')}>
+      Avisar
+    </button>
+  );
 }
 
 describe('avisos', () => {
@@ -109,7 +175,16 @@ describe('avisos', () => {
     auth.areas = [...PLATFORM_AREAS];
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     clients.push(client);
-    const tree = (shell: boolean) => <QueryClientProvider client={client}><MemoryRouter initialEntries={['/superadmin']}><FeedbackProvider>{shell && <SuperAdminShell />}<Notify /></FeedbackProvider></MemoryRouter></QueryClientProvider>;
+    const tree = (shell: boolean) => (
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/superadmin']}>
+          <FeedbackProvider>
+            {shell && <SuperAdminShell />}
+            <Notify />
+          </FeedbackProvider>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
     const corner = () => {
       const toaster = document.querySelector('[data-sonner-toaster]');
       return `${toaster?.getAttribute('data-y-position')}-${toaster?.getAttribute('data-x-position')}`;
@@ -158,7 +233,9 @@ describe('barra de comandos', () => {
     const get = vi.spyOn(api, 'get').mockResolvedValue({
       tenants: [{ id: 't1', name: 'Silva Advocacia', slug: 'silva', status: 'ACTIVE' }],
       users: [{ id: 'u1', name: 'Ana Souza', email: 'ana@example.test' }],
-      invoices: [{ id: 'i1', asaasPaymentId: null, tenantName: 'Costa Advogados', value: '99.90', status: 'PENDING' }],
+      invoices: [
+        { id: 'i1', asaasPaymentId: null, tenantName: 'Costa Advogados', value: '99.90', status: 'PENDING' },
+      ],
     });
     renderShell();
     await search('silva');

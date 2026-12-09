@@ -14,15 +14,32 @@ import { useToast } from './Feedback';
 import { cn } from '@orvya/ui/lib/utils';
 
 /** Menção atômica: mesmo visual no editor e no texto publicado. */
-const tokenClass = 'rounded-sm bg-muted px-1 font-normal text-foreground [box-decoration-break:clone] [-webkit-box-decoration-break:clone]';
+const tokenClass =
+  'rounded-sm bg-muted px-1 font-normal text-foreground [box-decoration-break:clone] [-webkit-box-decoration-break:clone]';
 
-export interface MentionOption { id: string; label: string; sublabel?: string; }
-const normalized = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+export interface MentionOption {
+  id: string;
+  label: string;
+  sublabel?: string;
+}
+const normalized = (value: string) =>
+  value
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase();
 const mention = Node.create({
-  name: 'personMention', group: 'inline', inline: true, atom: true, selectable: false,
+  name: 'personMention',
+  group: 'inline',
+  inline: true,
+  atom: true,
+  selectable: false,
   addAttributes: () => ({ id: { default: null }, label: { default: '' } }),
   parseHTML: () => [{ tag: 'span[data-person-mention]' }],
-  renderHTML: ({ node }) => ['span', { 'data-person-mention': node.attrs.id, class: tokenClass, contenteditable: 'false' }, `@${node.attrs.label}`],
+  renderHTML: ({ node }) => [
+    'span',
+    { 'data-person-mention': node.attrs.id, class: tokenClass, contenteditable: 'false' },
+    `@${node.attrs.label}`,
+  ],
   renderText: ({ node }) => `@${node.attrs.label}`,
 });
 
@@ -30,11 +47,35 @@ const mention = Node.create({
  * Barra de comentário com menções e seleção pelo teclado. Enter envia quando há uma ação de envio.
  * Shift+Enter quebra a linha. O botão pode usar um ícone embutido ou um rótulo abaixo do campo.
  */
-export function MentionInput({ value, onChange, options, disabled, loading, failed, maxLength = 5000, ariaLabel = 'Comentário', placeholder = 'Digite @ para mencionar', onSubmit, submitLabel = 'Comentar', textSubmit = false, submitting }: {
-  value: string; onChange: (text: string, mentions: string[]) => void; options: MentionOption[];
-  disabled?: boolean; loading?: boolean; failed?: boolean; maxLength?: number; ariaLabel?: string; placeholder?: string;
+export function MentionInput({
+  value,
+  onChange,
+  options,
+  disabled,
+  loading,
+  failed,
+  maxLength = 5000,
+  ariaLabel = 'Comentário',
+  placeholder = 'Digite @ para mencionar',
+  onSubmit,
+  submitLabel = 'Comentar',
+  textSubmit = false,
+  submitting,
+}: {
+  value: string;
+  onChange: (text: string, mentions: string[]) => void;
+  options: MentionOption[];
+  disabled?: boolean;
+  loading?: boolean;
+  failed?: boolean;
+  maxLength?: number;
+  ariaLabel?: string;
+  placeholder?: string;
   /** Envio pelo Enter e pelo botão. Sem ele a barra não tem botão e o Enter quebra a linha. */
-  onSubmit?: () => void; submitLabel?: string; textSubmit?: boolean; submitting?: boolean;
+  onSubmit?: () => void;
+  submitLabel?: string;
+  textSubmit?: boolean;
+  submitting?: boolean;
 }) {
   const toast = useToast();
   const anchor = useRef<HTMLDivElement>(null);
@@ -44,14 +85,38 @@ export function MentionInput({ value, onChange, options, disabled, loading, fail
   const keydown = useRef<(event: KeyboardEvent) => boolean>(() => false);
   const refocus = useRef(false);
   const editor = useEditor({
-    immediatelyRender: false, shouldRerenderOnTransaction: true,
-    extensions: [StarterKit.configure({ heading: false, blockquote: false, code: false, codeBlock: false, bold: false, italic: false, strike: false, bulletList: false, orderedList: false, listItem: false, horizontalRule: false, link: false, underline: false }), mention, Placeholder.configure({ placeholder })],
+    immediatelyRender: false,
+    shouldRerenderOnTransaction: true,
+    extensions: [
+      StarterKit.configure({
+        heading: false,
+        blockquote: false,
+        code: false,
+        codeBlock: false,
+        bold: false,
+        italic: false,
+        strike: false,
+        bulletList: false,
+        orderedList: false,
+        listItem: false,
+        horizontalRule: false,
+        link: false,
+        underline: false,
+      }),
+      mention,
+      Placeholder.configure({ placeholder }),
+    ],
     editorProps: {
       // O placeholder visível é um pseudo-elemento; o leitor de tela recebe o mesmo texto enquanto a barra está vazia.
       attributes: (state) => ({
-        role: 'textbox', 'aria-label': ariaLabel, 'aria-multiline': 'true', 'data-slot': 'input-group-control',
+        role: 'textbox',
+        'aria-label': ariaLabel,
+        'aria-multiline': 'true',
+        'data-slot': 'input-group-control',
         ...(onSubmit ? { enterkeyhint: 'send' } : {}),
-        ...(state.doc.childCount === 1 && !state.doc.firstChild?.content.size ? { 'aria-placeholder': placeholder } : {}),
+        ...(state.doc.childCount === 1 && !state.doc.firstChild?.content.size
+          ? { 'aria-placeholder': placeholder }
+          : {}),
       }),
       handleKeyDown: (_view, event) => keydown.current(event),
       handlePaste: (view, event) => {
@@ -62,18 +127,33 @@ export function MentionInput({ value, onChange, options, disabled, loading, fail
         return true;
       },
     },
-    onFocus: () => setFocused(true), onBlur: () => setFocused(false),
+    onFocus: () => setFocused(true),
+    onBlur: () => setFocused(false),
     onUpdate: ({ editor: current }) => {
       const text = current.getText({ blockSeparator: '\n' });
-      if (text.length > maxLength) { current.commands.undo(); toast.error(`O comentário deve ter no máximo ${maxLength} caracteres.`); return; }
+      if (text.length > maxLength) {
+        current.commands.undo();
+        toast.error(`O comentário deve ter no máximo ${maxLength} caracteres.`);
+        return;
+      }
       const ids = new Set<string>();
-      current.state.doc.descendants((node) => { if (node.type.name === 'personMention' && node.attrs.id) ids.add(String(node.attrs.id)); });
+      current.state.doc.descendants((node) => {
+        if (node.type.name === 'personMention' && node.attrs.id) ids.add(String(node.attrs.id));
+      });
       onChange(text, [...ids]);
     },
   });
   useEffect(() => {
     if (!editor || editor.isDestroyed || value === editor.getText({ blockSeparator: '\n' })) return;
-    editor.commands.setContent({ type: 'doc', content: value.split('\n').map((line) => ({ type: 'paragraph', content: line ? [{ type: 'text', text: line }] : [] })) }, { emitUpdate: false });
+    editor.commands.setContent(
+      {
+        type: 'doc',
+        content: value
+          .split('\n')
+          .map((line) => ({ type: 'paragraph', content: line ? [{ type: 'text', text: line }] : [] })),
+      },
+      { emitUpdate: false },
+    );
   }, [editor, value]);
   const busy = !!disabled || !!submitting;
   useEffect(() => {
@@ -89,14 +169,33 @@ export function MentionInput({ value, onChange, options, disabled, loading, fail
   }, [editor, busy]);
   const selection = editor?.state.selection;
   // A quebra de linha (Shift+Enter) conta como espaço: um @ no começo da linha também abre as sugestões.
-  const before = selection?.empty ? selection.$from.parent.textBetween(0, selection.$from.parentOffset, '', (leaf) => leaf.type.name === 'hardBreak' ? '\n' : '\ufffc') : '';
+  const before = selection?.empty
+    ? selection.$from.parent.textBetween(0, selection.$from.parentOffset, '', (leaf) =>
+        leaf.type.name === 'hardBreak' ? '\n' : '\ufffc',
+      )
+    : '';
   const start = before.lastIndexOf('@');
   const query = start >= 0 ? before.slice(start + 1) : '';
   const signature = `${selection?.from}:${query}`;
-  const open = focused && !busy && start >= 0 && (start === 0 || /\s|[([{]/.test(before[start - 1])) && query.length <= 60 && !/[^\p{L}\p{M}\p{N} ._-]/u.test(query) && dismissed !== signature;
-  const matches = open ? options.filter((option) => normalized(option.label).includes(normalized(query))).slice(0, 8) : [];
-  useEffect(() => { setActive(0); }, [signature]);
-  const { listId, activeId, ref: commandListRef } = useCommandList(active, signature + ':' + matches.map((option) => option.id).join(','));
+  const open =
+    focused &&
+    !busy &&
+    start >= 0 &&
+    (start === 0 || /\s|[([{]/.test(before[start - 1])) &&
+    query.length <= 60 &&
+    !/[^\p{L}\p{M}\p{N} ._-]/u.test(query) &&
+    dismissed !== signature;
+  const matches = open
+    ? options.filter((option) => normalized(option.label).includes(normalized(query))).slice(0, 8)
+    : [];
+  useEffect(() => {
+    setActive(0);
+  }, [signature]);
+  const {
+    listId,
+    activeId,
+    ref: commandListRef,
+  } = useCommandList(active, signature + ':' + matches.map((option) => option.id).join(','));
   useEffect(() => {
     if (!editor) return;
     editor.view.dom.setAttribute('aria-autocomplete', 'list');
@@ -108,10 +207,18 @@ export function MentionInput({ value, onChange, options, disabled, loading, fail
   const choose = (index: number) => {
     const option = matches[index];
     if (!editor || !selection || !option) return;
-    if (value.length - query.length - 1 + option.label.length + 2 > maxLength) { toast.error('A menção ultrapassa o limite do comentário.'); return; }
-    editor.chain().focus().insertContentAt({ from: selection.from - query.length - 1, to: selection.to }, [
-      { type: 'personMention', attrs: { id: option.id, label: option.label } }, { type: 'text', text: ' ' },
-    ]).run();
+    if (value.length - query.length - 1 + option.label.length + 2 > maxLength) {
+      toast.error('A menção ultrapassa o limite do comentário.');
+      return;
+    }
+    editor
+      .chain()
+      .focus()
+      .insertContentAt({ from: selection.from - query.length - 1, to: selection.to }, [
+        { type: 'personMention', attrs: { id: option.id, label: option.label } },
+        { type: 'text', text: ' ' },
+      ])
+      .run();
   };
   const canSubmit = !!onSubmit && !busy && !!value.trim();
   const submit = () => {
@@ -124,14 +231,31 @@ export function MentionInput({ value, onChange, options, disabled, loading, fail
     if (open) {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
-        setActive((index) => event.key === 'ArrowDown' ? Math.max(0, Math.min(index + 1, matches.length - 1)) : Math.max(index - 1, 0));
+        setActive((index) =>
+          event.key === 'ArrowDown'
+            ? Math.max(0, Math.min(index + 1, matches.length - 1))
+            : Math.max(index - 1, 0),
+        );
         return true;
       }
-      if ((event.key === 'Enter' || event.key === 'Tab') && matches.length) { event.preventDefault(); choose(active); return true; }
-      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setDismissed(signature); return true; }
+      if ((event.key === 'Enter' || event.key === 'Tab') && matches.length) {
+        event.preventDefault();
+        choose(active);
+        return true;
+      }
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        setDismissed(signature);
+        return true;
+      }
     }
     // Enter envia (e, com a barra vazia, não cria linha); Shift+Enter segue para a quebra de linha do StarterKit.
-    if (onSubmit && event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); submit(); return true; }
+    if (onSubmit && event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      submit();
+      return true;
+    }
     return false;
   };
   return (
@@ -142,13 +266,13 @@ export function MentionInput({ value, onChange, options, disabled, loading, fail
         data-disabled={disabled || undefined}
         className={cn(
           // Uma linha de 38 px, como os demais campos; quando o texto cresce, o botão acompanha a última linha.
-          "h-auto min-h-9.5 min-w-0 items-end data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50",
+          'h-auto min-h-9.5 min-w-0 items-end data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50',
           // O foco aparece no contorno do grupo, como nos demais campos, e não como borda na linha de digitação.
-          "[&_.tiptap]:outline-none has-[.tiptap:focus-visible]:ring-2 has-[.tiptap:focus-visible]:ring-ring/30",
+          '[&_.tiptap]:outline-none has-[.tiptap:focus-visible]:ring-2 has-[.tiptap:focus-visible]:ring-ring/30',
           // Linhas de 20 px com 7 px acima e abaixo; com mais de seis linhas (134 px) o texto rola.
-          "[&_.tiptap]:max-h-33.5 [&_.tiptap]:overflow-y-auto [&_.tiptap]:py-1.75 [&_.tiptap]:pl-3 [&_.tiptap]:text-sm [&_.tiptap]:whitespace-pre-wrap [&_.tiptap]:[overflow-wrap:anywhere] [&_p]:m-0",
-          onSubmit && !textSubmit ? "[&_.tiptap]:pr-1.5" : "[&_.tiptap]:pr-3",
-          "[&_p.is-editor-empty:first-child]:before:pointer-events-none [&_p.is-editor-empty:first-child]:before:float-left [&_p.is-editor-empty:first-child]:before:h-0 [&_p.is-editor-empty:first-child]:before:text-muted-foreground [&_p.is-editor-empty:first-child]:before:content-[attr(data-placeholder)]",
+          '[&_.tiptap]:max-h-33.5 [&_.tiptap]:overflow-y-auto [&_.tiptap]:py-1.75 [&_.tiptap]:pl-3 [&_.tiptap]:text-sm [&_.tiptap]:whitespace-pre-wrap [&_.tiptap]:[overflow-wrap:anywhere] [&_p]:m-0',
+          onSubmit && !textSubmit ? '[&_.tiptap]:pr-1.5' : '[&_.tiptap]:pr-3',
+          '[&_p.is-editor-empty:first-child]:before:pointer-events-none [&_p.is-editor-empty:first-child]:before:float-left [&_p.is-editor-empty:first-child]:before:h-0 [&_p.is-editor-empty:first-child]:before:text-muted-foreground [&_p.is-editor-empty:first-child]:before:content-[attr(data-placeholder)]',
         )}
       >
         <EditorContent editor={editor} data-tiptap-content className="min-w-0 flex-1 self-stretch" />
@@ -175,26 +299,59 @@ export function MentionInput({ value, onChange, options, disabled, loading, fail
       </InputGroup>
       {onSubmit && textSubmit && (
         <div className="mt-2 flex justify-end">
-          <Button variant="link" size="sm" disabled={!canSubmit} aria-busy={submitting || undefined}
-            onMouseDown={event => event.preventDefault()} onClick={submit}>{submitLabel}</Button>
+          <Button
+            variant="link"
+            size="sm"
+            disabled={!canSubmit}
+            aria-busy={submitting || undefined}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={submit}
+          >
+            {submitLabel}
+          </Button>
         </div>
       )}
-      <Popover variant="search" anchor={anchor} open={open} onClose={() => setDismissed(signature)} matchWidth>
-        <Command shouldFilter={false} value={String(active)} onValueChange={(value) => setActive(Number(value))}><CommandList ref={commandListRef} id={listId} aria-label="Pessoas para mencionar" className="max-h-[min(300px,var(--size-popover-max-h))] overflow-x-auto py-1">
-          {matches.map((option, index) => (
-            <CommandItem
-              value={String(index)}
-              key={option.id}
-              id={`${listId}-${index}`}
-              className="h-8 whitespace-nowrap"
-              onMouseDown={(event) => event.preventDefault()}
-              onSelect={() => choose(index)}
-            >
-              <span className="whitespace-nowrap">{option.label}</span>
-            </CommandItem>
-          ))}
-          {!matches.length && <CommandItem value="status" disabled className="justify-center">{loading ? 'Carregando pessoas…' : failed ? 'Não foi possível carregar as pessoas.' : 'Nenhuma pessoa encontrada.'}</CommandItem>}
-        </CommandList></Command>
+      <Popover
+        variant="search"
+        anchor={anchor}
+        open={open}
+        onClose={() => setDismissed(signature)}
+        matchWidth
+      >
+        <Command
+          shouldFilter={false}
+          value={String(active)}
+          onValueChange={(value) => setActive(Number(value))}
+        >
+          <CommandList
+            ref={commandListRef}
+            id={listId}
+            aria-label="Pessoas para mencionar"
+            className="max-h-[min(300px,var(--size-popover-max-h))] overflow-x-auto py-1"
+          >
+            {matches.map((option, index) => (
+              <CommandItem
+                value={String(index)}
+                key={option.id}
+                id={`${listId}-${index}`}
+                className="h-8 whitespace-nowrap"
+                onMouseDown={(event) => event.preventDefault()}
+                onSelect={() => choose(index)}
+              >
+                <span className="whitespace-nowrap">{option.label}</span>
+              </CommandItem>
+            ))}
+            {!matches.length && (
+              <CommandItem value="status" disabled className="justify-center">
+                {loading
+                  ? 'Carregando pessoas…'
+                  : failed
+                    ? 'Não foi possível carregar as pessoas.'
+                    : 'Nenhuma pessoa encontrada.'}
+              </CommandItem>
+            )}
+          </CommandList>
+        </Command>
       </Popover>
     </div>
   );

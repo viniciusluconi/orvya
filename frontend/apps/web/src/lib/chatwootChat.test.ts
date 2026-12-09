@@ -4,19 +4,33 @@ const BASE_URL = 'https://chat.exemplo.com';
 const identity = { baseUrl: BASE_URL, websiteToken: 'token', identifier: 'u1', identifierHash: 'hash' };
 const user = { name: 'Ana', email: 'ana@exemplo.com' };
 
-const sdk = () => ({ isOpen: false, user: { name: 'Ana' } as unknown, toggle: vi.fn(), toggleBubbleVisibility: vi.fn(), setUser: vi.fn(), reset: vi.fn() });
-const frameLoaded = (origin = BASE_URL) => window.dispatchEvent(new MessageEvent('message', { origin, data: 'chatwoot-widget:{"event":"loaded"}' }));
+const sdk = () => ({
+  isOpen: false,
+  user: { name: 'Ana' } as unknown,
+  toggle: vi.fn(),
+  toggleBubbleVisibility: vi.fn(),
+  setUser: vi.fn(),
+  reset: vi.fn(),
+});
+const frameLoaded = (origin = BASE_URL) =>
+  window.dispatchEvent(new MessageEvent('message', { origin, data: 'chatwoot-widget:{"event":"loaded"}' }));
 const settled = async (promise: Promise<void>) => {
   let done = false;
-  void promise.then(() => { done = true; });
-  await new Promise((resolve) => { setTimeout(resolve, 5); });
+  void promise.then(() => {
+    done = true;
+  });
+  await new Promise((resolve) => {
+    setTimeout(resolve, 5);
+  });
   return done;
 };
 
 async function loadedChat() {
   const { chatwootChat } = await import('./chatwootChat');
   const loading = chatwootChat.load(identity);
-  document.head.querySelector<HTMLScriptElement>(`script[src="${BASE_URL}/packs/js/sdk.js"]`)!.onload!(new Event('load'));
+  document.head.querySelector<HTMLScriptElement>(`script[src="${BASE_URL}/packs/js/sdk.js"]`)!.onload!(
+    new Event('load'),
+  );
   await Promise.resolve();
   await Promise.resolve();
   return { chatwootChat, loading };
@@ -27,7 +41,11 @@ describe('chatwootChat', () => {
     vi.resetModules();
     document.head.innerHTML = '';
     delete window.$chatwoot;
-    window.chatwootSDK = { run: vi.fn(() => { window.$chatwoot = sdk(); }) };
+    window.chatwootSDK = {
+      run: vi.fn(() => {
+        window.$chatwoot = sdk();
+      }),
+    };
   });
 
   it('só fica pronto quando a janela do Chatwoot carrega', async () => {
@@ -61,7 +79,8 @@ describe('chatwootChat', () => {
 
   it('conta como não lida só a resposta recebida com a janela fechada', async () => {
     const { chatwootChat } = await loadedChat();
-    const message = (message_type: number) => new CustomEvent('chatwoot:on-message', { detail: { message_type } });
+    const message = (message_type: number) =>
+      new CustomEvent('chatwoot:on-message', { detail: { message_type } });
     expect(chatwootChat.isUnread(message(1))).toBe(true);
     expect(chatwootChat.isUnread(message(0))).toBe(false);
     window.$chatwoot!.isOpen = true;

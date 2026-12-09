@@ -9,10 +9,21 @@ import type { GitHubConfig, GitStatus } from '../integrations/types';
 import type { SystemPanelData } from './types';
 
 const clients: QueryClient[] = [];
-afterEach(() => { cleanup(); clients.splice(0).forEach((client) => client.clear()); vi.restoreAllMocks(); });
+afterEach(() => {
+  cleanup();
+  clients.splice(0).forEach((client) => client.clear());
+  vi.restoreAllMocks();
+});
 
 const PANEL: SystemPanelData = {
-  version: { current: '1.0.2', gitSha: 'abc1234', laravel: '13.0.0', php: '8.4.0', environment: 'production', debug: false },
+  version: {
+    current: '1.0.2',
+    gitSha: 'abc1234',
+    laravel: '13.0.0',
+    php: '8.4.0',
+    environment: 'production',
+    debug: false,
+  },
   deployAgent: true,
   hostAgent: true,
   actions: [],
@@ -25,29 +36,85 @@ const PANEL: SystemPanelData = {
 };
 
 const repository = (extra: Partial<GitStatus> = {}): GitStatus => ({
-  checkedAt: new Date().toISOString(), isRepo: true, branch: 'main', remoteUrl: 'https://github.com/x/y', head: 'abc1234 msg',
-  pending: 0, files: [], ahead: 0, behind: 0, problem: null, error: null, ...extra,
+  checkedAt: new Date().toISOString(),
+  isRepo: true,
+  branch: 'main',
+  remoteUrl: 'https://github.com/x/y',
+  head: 'abc1234 msg',
+  pending: 0,
+  files: [],
+  ahead: 0,
+  behind: 0,
+  problem: null,
+  error: null,
+  ...extra,
 });
-const githubConfig = (repo: GitStatus | null, executor = true): GitHubConfig => ({ enabled: true, configured: true, tokenMasked: '••••abcd', tokenSource: 'db', lastTest: null, repository: repo, executor: { available: executor } });
-const task = (id: string, kind: string, status: string, result: unknown = null) => ({ id, kind, status, result, error: null, createdAt: '', finishedAt: null });
-const RELEASE = { id: 'r9', version: '1.0.3', previousVersion: '1.0.2', notes: '- Ajuste no login', status: 'PENDING', statusLabel: 'Aguardando o agente', log: null, requestedBy: null, createdAt: '', startedAt: null, finishedAt: null };
+const githubConfig = (repo: GitStatus | null, executor = true): GitHubConfig => ({
+  enabled: true,
+  configured: true,
+  tokenMasked: '••••abcd',
+  tokenSource: 'db',
+  lastTest: null,
+  repository: repo,
+  executor: { available: executor },
+});
+const task = (id: string, kind: string, status: string, result: unknown = null) => ({
+  id,
+  kind,
+  status,
+  result,
+  error: null,
+  createdAt: '',
+  finishedAt: null,
+});
+const RELEASE = {
+  id: 'r9',
+  version: '1.0.3',
+  previousVersion: '1.0.2',
+  notes: '- Ajuste no login',
+  status: 'PENDING',
+  statusLabel: 'Aguardando o agente',
+  log: null,
+  requestedBy: null,
+  createdAt: '',
+  startedAt: null,
+  finishedAt: null,
+};
 
 function renderDrawer(data: SystemPanelData, repo: () => GitStatus | null) {
   vi.spyOn(api, 'get').mockImplementation(async (url) => {
-    if (url === '/superadmin/integrations/github') return githubConfig(repo(), data.executor.available) as never;
-    if (url === '/superadmin/system/releases/notes/t2') return task('t2', 'release.changelog', 'DONE', { version: '1.0.3', message: 'Notas da versão 1.0.3 salvas no CHANGELOG.md.' }) as never;
+    if (url === '/superadmin/integrations/github')
+      return githubConfig(repo(), data.executor.available) as never;
+    if (url === '/superadmin/system/releases/notes/t2')
+      return task('t2', 'release.changelog', 'DONE', {
+        version: '1.0.3',
+        message: 'Notas da versão 1.0.3 salvas no CHANGELOG.md.',
+      }) as never;
     throw new Error(`GET inesperado: ${url}`);
   });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
   clients.push(client);
   const onRequested = vi.fn();
-  render(<QueryClientProvider client={client}><MemoryRouter><FeedbackProvider><ReleaseDrawer data={data} onClose={vi.fn()} onRequested={onRequested} /></FeedbackProvider></MemoryRouter></QueryClientProvider>);
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <FeedbackProvider>
+          <ReleaseDrawer data={data} onClose={vi.fn()} onRequested={onRequested} />
+        </FeedbackProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
   return { onRequested };
 }
 
-const drawer = async () => within(await screen.findByRole('dialog', { name: 'Alterar versão do aplicativo' }));
-const button = (dialog: ReturnType<typeof within>, name: string) => dialog.getByRole('button', { name }) as HTMLButtonElement;
-const notesField = (dialog: ReturnType<typeof within>) => dialog.getByRole('textbox', { name: /Notas da versão/ }) as HTMLTextAreaElement;
+const drawer = async () =>
+  within(await screen.findByRole('dialog', { name: 'Alterar versão do aplicativo' }));
+const button = (dialog: ReturnType<typeof within>, name: string) =>
+  dialog.getByRole('button', { name }) as HTMLButtonElement;
+const notesField = (dialog: ReturnType<typeof within>) =>
+  dialog.getByRole('textbox', { name: /Notas da versão/ }) as HTMLTextAreaElement;
 
 describe('Alterar versão do aplicativo', () => {
   it('salva as notas digitadas sem bloquear o commit ou a publicação', async () => {
@@ -67,17 +134,38 @@ describe('Alterar versão do aplicativo', () => {
 
     fireEvent.change(notesField(dialog), { target: { value: '- Ajuste no login' } });
     fireEvent.click(button(dialog, 'Salvar notas'));
-    await waitFor(() => expect(put).toHaveBeenCalledWith('/superadmin/system/releases/notes', { version: '1.0.3', notes: '- Ajuste no login' }));
+    await waitFor(() =>
+      expect(put).toHaveBeenCalledWith('/superadmin/system/releases/notes', {
+        version: '1.0.3',
+        notes: '- Ajuste no login',
+      }),
+    );
     expect(await dialog.findByText(/Salvas no CHANGELOG\.md/)).toBeTruthy();
 
     expect(button(dialog, 'Alterar versão e publicar').disabled).toBe(false);
     fireEvent.click(button(dialog, 'Alterar versão e publicar'));
-    await waitFor(() => expect(post).toHaveBeenCalledWith('/superadmin/system/releases', { version: '1.0.3', notes: '- Ajuste no login' }));
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith('/superadmin/system/releases', {
+        version: '1.0.3',
+        notes: '- Ajuste no login',
+      }),
+    );
     await waitFor(() => expect(onRequested).toHaveBeenCalled());
   });
 
   it('reabre com as notas salvas e permite editar sem bloquear a publicação', async () => {
-    renderDrawer({ ...PANEL, releaseNotes: { version: '1.0.4', notes: '- Ajuste salvo', savedAt: '2026-11-25T10:00:00.000Z', savedBy: 'Ana' } }, () => repository());
+    renderDrawer(
+      {
+        ...PANEL,
+        releaseNotes: {
+          version: '1.0.4',
+          notes: '- Ajuste salvo',
+          savedAt: '2026-11-25T10:00:00.000Z',
+          savedBy: 'Ana',
+        },
+      },
+      () => repository(),
+    );
     const dialog = await drawer();
     await dialog.findByText('Nenhuma alteração sem commit');
     expect((dialog.getByRole('textbox', { name: /Nova versão/ }) as HTMLInputElement).value).toBe('1.0.4');
@@ -100,6 +188,8 @@ describe('Alterar versão do aplicativo', () => {
     expect(button(dialog, 'Alterar versão e publicar').disabled).toBe(false);
 
     fireEvent.click(button(dialog, 'Alterar versão e publicar'));
-    await waitFor(() => expect(post).toHaveBeenCalledWith('/superadmin/system/releases', { version: '1.0.3', notes: '' }));
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith('/superadmin/system/releases', { version: '1.0.3', notes: '' }),
+    );
   });
 });

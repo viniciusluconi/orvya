@@ -38,19 +38,29 @@ describe('simulações da fatura no Super Admin', () => {
     expect(canSimulateRefund(paid, 'SANDBOX')).toBe(false);
     expect(labels(paid, 'SANDBOX')).not.toContain('Simular estorno');
     expect(labels(paid, 'SANDBOX')).toContain('Estornar');
-    expect(labels(invoice({ status: 'PENDING', paidAt: null }), 'SANDBOX')).toEqual(expect.arrayContaining(['Simular pagamento', 'Simular vencimento']));
+    expect(labels(invoice({ status: 'PENDING', paidAt: null }), 'SANDBOX')).toEqual(
+      expect.arrayContaining(['Simular pagamento', 'Simular vencimento']),
+    );
   });
 
   it('no modo simulado do Orvya oferece o estorno da fatura simulada paga', () => {
     const paid = invoice({ status: 'CONFIRMED', simulated: true, asaasPaymentId: 'sim_pay_1' });
     expect(canSimulateRefund(paid, 'SIMULATED')).toBe(true);
     expect(labels(paid, 'SIMULATED')).toContain('Simular estorno');
-    expect(labels(invoice({ status: 'PENDING', simulated: true, asaasPaymentId: 'sim_pay_1' }), 'SIMULATED')).not.toContain('Simular estorno');
+    expect(
+      labels(invoice({ status: 'PENDING', simulated: true, asaasPaymentId: 'sim_pay_1' }), 'SIMULATED'),
+    ).not.toContain('Simular estorno');
   });
 
   it('não simula em fatura de outro ambiente nem em produção', () => {
-    expect(labels(invoice({ simulated: true, asaasPaymentId: 'sim_pay_1' }), 'SANDBOX')).not.toContain('Simular estorno');
-    expect(labels(invoice({ status: 'PENDING', paidAt: null }), 'PRODUCTION')).not.toContain('Simular pagamento');
-    expect(labels(invoice({ status: 'PENDING', paidAt: null }), 'SIMULATED')).not.toContain('Simular pagamento');
+    expect(labels(invoice({ simulated: true, asaasPaymentId: 'sim_pay_1' }), 'SANDBOX')).not.toContain(
+      'Simular estorno',
+    );
+    expect(labels(invoice({ status: 'PENDING', paidAt: null }), 'PRODUCTION')).not.toContain(
+      'Simular pagamento',
+    );
+    expect(labels(invoice({ status: 'PENDING', paidAt: null }), 'SIMULATED')).not.toContain(
+      'Simular pagamento',
+    );
   });
 });

@@ -6,8 +6,14 @@ function imageIsPending(image: HTMLImageElement) {
   if (image.complete) return false;
   if (image.loading !== 'lazy') return true;
   const rect = image.getBoundingClientRect();
-  return rect.width > 0 && rect.height > 0 && rect.top < innerHeight && rect.bottom > 0
-    && rect.left < innerWidth && rect.right > 0;
+  return (
+    rect.width > 0 &&
+    rect.height > 0 &&
+    rect.top < innerHeight &&
+    rect.bottom > 0 &&
+    rect.left < innerWidth &&
+    rect.right > 0
+  );
 }
 
 const fallbackSelector = '[data-slot="page-loading"]';
@@ -20,15 +26,22 @@ export function RouteLoading() {
   useLayoutEffect(() => {
     const bar = document.getElementById('page-loading-bar');
     bar?.style.setProperty('--page-loading-progress', String(percent / 100));
-    return () => { bar?.style.removeProperty('--page-loading-progress'); };
+    return () => {
+      bar?.style.removeProperty('--page-loading-progress');
+    };
   }, [percent]);
 
   useEffect(() => {
     if (ready) {
       // Uma aba da mesma rota também pode montar um novo Suspense após a conclusão.
-      const observer = new MutationObserver(records => {
-        const addedFallback = records.some(record => Array.from(record.addedNodes).some(node =>
-          node instanceof Element && (node.matches(fallbackSelector) || node.querySelector(fallbackSelector))));
+      const observer = new MutationObserver((records) => {
+        const addedFallback = records.some((record) =>
+          Array.from(record.addedNodes).some(
+            (node) =>
+              node instanceof Element &&
+              (node.matches(fallbackSelector) || node.querySelector(fallbackSelector)),
+          ),
+        );
         if (addedFallback && document.querySelector(fallbackSelector)) setPercent(0);
       });
       observer.observe(document.body, { childList: true, subtree: true });
@@ -56,8 +69,8 @@ export function RouteLoading() {
 
       if (pending.size) {
         confirming = false;
-        const measured = Math.floor(100 * (observed.size - pending.size) / observed.size);
-        setPercent(previous => Math.max(previous, measured));
+        const measured = Math.floor((100 * (observed.size - pending.size)) / observed.size);
+        setPercent((previous) => Math.max(previous, measured));
       } else if (confirming) {
         setPercent(100);
       } else {
@@ -70,8 +83,13 @@ export function RouteLoading() {
       if (!frame) frame = requestAnimationFrame(measure);
     }
     const observer = new MutationObserver(schedule);
-    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'srcset', 'sizes', 'loading'] });
-    const unsubscribe = cache.subscribe(event => {
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['src', 'srcset', 'sizes', 'loading'],
+    });
+    const unsubscribe = cache.subscribe((event) => {
       if (event.query.isActive() && event.query.state.fetchStatus !== 'idle') observed.add(event.query);
       schedule();
     });
@@ -101,5 +119,13 @@ export function RouteLoading() {
     };
   }, [client, ready]);
 
-  return ready ? null : <span data-route-loading role="progressbar" aria-label="Carregando conteúdo da página" aria-valuenow={percent} className="sr-only" />;
+  return ready ? null : (
+    <span
+      data-route-loading
+      role="progressbar"
+      aria-label="Carregando conteúdo da página"
+      aria-valuenow={percent}
+      className="sr-only"
+    />
+  );
 }

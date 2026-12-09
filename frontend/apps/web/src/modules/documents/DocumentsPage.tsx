@@ -9,7 +9,27 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import {
-  Icon, Autocomplete, BulkBar, Button, Chip, DateInput, Dropdown, EmptyState, FilterButton, FilterChips, FilterPanel, FilterSection, Modal, PageHeader, Pagination, SearchField, Select, TableCount, useConfirm, useToast, type AcOption,
+  Icon,
+  Autocomplete,
+  BulkBar,
+  Button,
+  Chip,
+  DateInput,
+  Dropdown,
+  EmptyState,
+  FilterButton,
+  FilterChips,
+  FilterPanel,
+  FilterSection,
+  Modal,
+  PageHeader,
+  Pagination,
+  SearchField,
+  Select,
+  TableCount,
+  useConfirm,
+  useToast,
+  type AcOption,
   ModalActions,
 } from '@orvya/ui';
 import { DOCUMENT_KIND_LABEL, type DocumentBatchInput } from '@orvya/shared';
@@ -37,7 +57,8 @@ export { openDocument } from './openDocument';
 
 const KIND_OPTIONS = Object.entries(DOCUMENT_KIND_LABEL).map(([value, label]) => ({ value, label }));
 /** "de 01/11/2026 a 30/11/2026", "a partir de …" ou "até …". */
-const periodText = (from: string | null, to: string | null) => (from && to ? `de ${date(from)} a ${date(to)}` : from ? `a partir de ${date(from)}` : `até ${date(to)}`);
+const periodText = (from: string | null, to: string | null) =>
+  from && to ? `de ${date(from)} a ${date(to)}` : from ? `a partir de ${date(from)}` : `até ${date(to)}`;
 
 interface DocumentFilters {
   period: 'created' | 'updated';
@@ -50,30 +71,80 @@ interface DocumentFilters {
 }
 
 /** Painel único dos filtros dos documentos: período, responsável, cliente, processo ou atendimento e origem, aplicados juntos. */
-function DocumentFiltersPanel({ value, members, onApply, onCancel }: { value: DocumentFilters; members: { value: string; label: string }[]; onApply: (next: DocumentFilters) => void; onCancel: () => void }) {
+function DocumentFiltersPanel({
+  value,
+  members,
+  onApply,
+  onCancel,
+}: {
+  value: DocumentFilters;
+  members: { value: string; label: string }[];
+  onApply: (next: DocumentFilters) => void;
+  onCancel: () => void;
+}) {
   const [draft, setDraft] = useState(value);
   const set = (patch: Partial<DocumentFilters>) => setDraft((current) => ({ ...current, ...patch }));
   return (
     <FilterPanel className="w-[600px]" onCancel={onCancel} onApply={() => onApply(draft)}>
       <FilterSection title="Período">
         <div className="grid grid-cols-3 gap-2 max-sm:grid-cols-1">
-          <Select aria-label="Tipo de período" value={draft.period} onChange={(e) => set({ period: e.target.value as DocumentFilters['period'] })} options={[{ value: 'created', label: 'Criados entre' }, { value: 'updated', label: 'Atualizados entre' }]} />
-          <DateInput aria-label="Data inicial" placeholder="De" value={draft.from} onChange={(from) => set({ from })} />
-          <DateInput aria-label="Data final" placeholder="Até" value={draft.to} onChange={(to) => set({ to })} />
+          <Select
+            aria-label="Tipo de período"
+            value={draft.period}
+            onChange={(e) => set({ period: e.target.value as DocumentFilters['period'] })}
+            options={[
+              { value: 'created', label: 'Criados entre' },
+              { value: 'updated', label: 'Atualizados entre' },
+            ]}
+          />
+          <DateInput
+            aria-label="Data inicial"
+            placeholder="De"
+            value={draft.from}
+            onChange={(from) => set({ from })}
+          />
+          <DateInput
+            aria-label="Data final"
+            placeholder="Até"
+            value={draft.to}
+            onChange={(to) => set({ to })}
+          />
         </div>
       </FilterSection>
       <div className="grid grid-cols-2 items-start gap-3 max-sm:grid-cols-1">
         <FilterSection title="Responsável">
-          <Select aria-label="Responsável" value={draft.responsibleId} onChange={(e) => set({ responsibleId: e.target.value })} options={[{ value: '', label: 'Todos os responsáveis' }, ...members]} />
+          <Select
+            aria-label="Responsável"
+            value={draft.responsibleId}
+            onChange={(e) => set({ responsibleId: e.target.value })}
+            options={[{ value: '', label: 'Todos os responsáveis' }, ...members]}
+          />
         </FilterSection>
         <FilterSection title="Cliente">
-          <Autocomplete aria-label="Filtrar por cliente" placeholder="Todos os clientes" value={draft.client} onChange={(client) => set({ client })} load={suggest('contact')} />
+          <Autocomplete
+            aria-label="Filtrar por cliente"
+            placeholder="Todos os clientes"
+            value={draft.client}
+            onChange={(client) => set({ client })}
+            load={suggest('contact')}
+          />
         </FilterSection>
         <FilterSection title="Processo ou atendimento">
-          <Autocomplete aria-label="Filtrar por processo ou atendimento" placeholder="Todos" value={draft.matter} onChange={(matter) => set({ matter })} load={suggest('matter-or-consultation')} />
+          <Autocomplete
+            aria-label="Filtrar por processo ou atendimento"
+            placeholder="Todos"
+            value={draft.matter}
+            onChange={(matter) => set({ matter })}
+            load={suggest('matter-or-consultation')}
+          />
         </FilterSection>
         <FilterSection title="Origem">
-          <Select aria-label="Origem" value={draft.kind} onChange={(e) => set({ kind: e.target.value })} options={[{ value: '', label: 'Todas as origens' }, ...KIND_OPTIONS]} />
+          <Select
+            aria-label="Origem"
+            value={draft.kind}
+            onChange={(e) => set({ kind: e.target.value })}
+            options={[{ value: '', label: 'Todas as origens' }, ...KIND_OPTIONS]}
+          />
         </FilterSection>
       </div>
     </FilterPanel>
@@ -102,13 +173,22 @@ export default function DocumentsPage() {
   const [client, setClient] = useState<AcOption | null>(null);
   const [searchParams] = useSearchParams();
   const urlMatterId = searchParams.get('matterId');
-  const [matter, setMatter] = useState<AcOption | null>(() => urlMatterId ? { id: urlMatterId, label: 'Processo selecionado', kind: 'MATTER' } : null);
+  const [matter, setMatter] = useState<AcOption | null>(() =>
+    urlMatterId ? { id: urlMatterId, label: 'Processo selecionado', kind: 'MATTER' } : null,
+  );
   useEffect(() => {
     if (!urlMatterId) return;
     let alive = true;
     setMatter({ id: urlMatterId, label: 'Processo selecionado', kind: 'MATTER' });
-    api.get<{ title: string }>(`/matters/${urlMatterId}`).then(m => { if (alive) setMatter({ id: urlMatterId, label: m.title, kind: 'MATTER' }); }).catch(() => {});
-    return () => { alive = false; };
+    api
+      .get<{ title: string }>(`/matters/${urlMatterId}`)
+      .then((m) => {
+        if (alive) setMatter({ id: urlMatterId, label: m.title, kind: 'MATTER' });
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
   }, [urlMatterId]);
   const [period, setPeriod] = useState<'created' | 'updated'>('updated');
   const [from, setFrom] = useState<string | null>(null);
@@ -127,35 +207,85 @@ export default function DocumentsPage() {
     [`${period}To`]: to ?? undefined,
   };
   const hasFilters = Object.entries(filters).some(([key, value]) => key !== 'sort' && Boolean(value));
-  const { query: list, rows, total, pagination } = usePagedQuery({
+  const {
+    query: list,
+    rows,
+    total,
+    pagination,
+  } = usePagedQuery({
     queryKey: ['documents', 'list', filters],
-    queryFn: (page, signal) => api.get<{ items: DocumentItem[]; nextCursor: string | null; total: number }>('/documents', { ...filters, ...page }, { signal }),
+    queryFn: (page, signal) =>
+      api.get<{ items: DocumentItem[]; nextCursor: string | null; total: number }>(
+        '/documents',
+        { ...filters, ...page },
+        { signal },
+      ),
   });
 
   const allResults = useAllResultsSelection({
-    scope: filters, selected, onChange: setSelected,
-    loadAll: (signal) => collectCursorResults((cursor) => api.get<{ items: DocumentItem[]; nextCursor: string | null }>('/documents', { ...filters, limit: 30, cursor }, { signal }), signal),
+    scope: filters,
+    selected,
+    onChange: setSelected,
+    loadAll: (signal) =>
+      collectCursorResults(
+        (cursor) =>
+          api.get<{ items: DocumentItem[]; nextCursor: string | null }>(
+            '/documents',
+            { ...filters, limit: 30, cursor },
+            { signal },
+          ),
+        signal,
+      ),
   });
   const batch = useMutation({
     mutationFn: async (action: DocumentBatchInput['action']) => {
       if (perms.readOnly) throw new Error('Escritório em modo somente leitura.');
       const scope = JSON.stringify(filters);
       const ids = [...selected];
-      const result = await runIdBatches(ids, 100, (batchIds) => api.post<{ updated: string[]; failed: string[] }>('/documents/batch', { ids: batchIds, action, responsibleId: batchResponsible || undefined }),
-        (done, total) => { if (done < total) toast.loading(`${BATCH_TEXT[action][0](total)}… ${done} de ${total}`, { id: BATCH_TOAST }); });
-      return { scope, total: ids.length, updated: result.results.flatMap(r => r.updated), failed: [...result.failed, ...result.results.flatMap(r => r.failed)] };
+      const result = await runIdBatches(
+        ids,
+        100,
+        (batchIds) =>
+          api.post<{ updated: string[]; failed: string[] }>('/documents/batch', {
+            ids: batchIds,
+            action,
+            responsibleId: batchResponsible || undefined,
+          }),
+        (done, total) => {
+          if (done < total)
+            toast.loading(`${BATCH_TEXT[action][0](total)}… ${done} de ${total}`, { id: BATCH_TOAST });
+        },
+      );
+      return {
+        scope,
+        total: ids.length,
+        updated: result.results.flatMap((r) => r.updated),
+        failed: [...result.failed, ...result.results.flatMap((r) => r.failed)],
+      };
     },
-    onMutate: action => toast.loading(`${BATCH_TEXT[action][0](selected.length)}…`, { id: BATCH_TOAST }),
+    onMutate: (action) => toast.loading(`${BATCH_TEXT[action][0](selected.length)}…`, { id: BATCH_TOAST }),
     onSuccess: (result, action, id) => {
       if (result.scope === JSON.stringify(filters)) setSelected(result.failed);
 
       qc.invalidateQueries({ queryKey: ['documents'] });
-      const ok = result.updated.length, failed = result.failed.length;
+      const ok = result.updated.length,
+        failed = result.failed.length;
       const [, one, many] = BATCH_TEXT[action];
       const description = 'Verifique suas permissões. Os que falharam permanecem selecionados.';
-      if (!failed) toast.success(`${ok} ${ok === 1 ? `documento ${one}` : `documentos ${many}`} com sucesso.`, { id });
-      else if (ok) toast.warning(`${ok} de ${result.total} documentos ${many}. ${failed} não ${failed === 1 ? 'pôde ser alterado' : 'puderam ser alterados'}.`, { id, description });
-      else toast.error(failed === 1 ? 'O documento não pôde ser alterado.' : `Nenhum dos ${failed} documentos pôde ser alterado.`, { id, description });
+      if (!failed)
+        toast.success(`${ok} ${ok === 1 ? `documento ${one}` : `documentos ${many}`} com sucesso.`, { id });
+      else if (ok)
+        toast.warning(
+          `${ok} de ${result.total} documentos ${many}. ${failed} não ${failed === 1 ? 'pôde ser alterado' : 'puderam ser alterados'}.`,
+          { id, description },
+        );
+      else
+        toast.error(
+          failed === 1
+            ? 'O documento não pôde ser alterado.'
+            : `Nenhum dos ${failed} documentos pôde ser alterado.`,
+          { id, description },
+        );
     },
     onError: (e, _a, id) => toast.error(errorMessage(e), { id }),
   });
@@ -171,46 +301,105 @@ export default function DocumentsPage() {
   // Links abrem na hora; arquivos aguardam a API no mesmo aviso.
   const open = (d: DocumentItem) =>
     d.kind === 'LINK' && d.url
-      ? openDocument(d).then(() => true, (e) => { toast.error(errorMessage(e)); return false; })
-      : toast.promise(openDocument(d), { loading: 'Baixando documento…', success: 'Documento baixado.' }).then(() => true, () => false);
+      ? openDocument(d).then(
+          () => true,
+          (e) => {
+            toast.error(errorMessage(e));
+            return false;
+          },
+        )
+      : toast
+          .promise(openDocument(d), { loading: 'Baixando documento…', success: 'Documento baixado.' })
+          .then(
+            () => true,
+            () => false,
+          );
   const downloadSelected = async () => {
-    if (downloading || !(await confirm({ title: `Baixar arquivos de ${docs(selected.length)}?`, message: 'Links serão ignorados. Os arquivos serão baixados individualmente.', confirmLabel: 'Baixar arquivos' }))) return;
+    if (
+      downloading ||
+      !(await confirm({
+        title: `Baixar arquivos de ${docs(selected.length)}?`,
+        message: 'Links serão ignorados. Os arquivos serão baixados individualmente.',
+        confirmLabel: 'Baixar arquivos',
+      }))
+    )
+      return;
     setDownloading(true);
     const ids = [...selected];
-    const id = toast.loading(`Baixando arquivos de ${ids.length} ${ids.length === 1 ? 'documento' : 'documentos'}…`);
+    const id = toast.loading(
+      `Baixando arquivos de ${ids.length} ${ids.length === 1 ? 'documento' : 'documentos'}…`,
+    );
     let links = 0;
     try {
-      const cached = new Map([...allResults.rows, ...rows].map(doc => [doc.id, doc]));
-      const result = await runBulkItems(ids, async docId => {
-        const doc = cached.get(docId) ?? await api.get<DocumentItem>(`/documents/${docId}`);
-        if (doc.kind === 'LINK') { links++; return; }
-        await openDocument(doc);
-      }, (done, total) => { if (done < total) toast.loading(`Baixando arquivos… ${done} de ${total}`, { id }); });
-      const ok = result.succeeded.length - links, failed = result.failed.length;
-      const linksNote = links ? `${plural(links, 'link ignorado', 'links ignorados')}. Abra os links em seus registros.` : undefined;
+      const cached = new Map([...allResults.rows, ...rows].map((doc) => [doc.id, doc]));
+      const result = await runBulkItems(
+        ids,
+        async (docId) => {
+          const doc = cached.get(docId) ?? (await api.get<DocumentItem>(`/documents/${docId}`));
+          if (doc.kind === 'LINK') {
+            links++;
+            return;
+          }
+          await openDocument(doc);
+        },
+        (done, total) => {
+          if (done < total) toast.loading(`Baixando arquivos… ${done} de ${total}`, { id });
+        },
+      );
+      const ok = result.succeeded.length - links,
+        failed = result.failed.length;
+      const linksNote = links
+        ? `${plural(links, 'link ignorado', 'links ignorados')}. Abra os links em seus registros.`
+        : undefined;
       if (!failed) {
-        if (ok) toast.success(`${ok} ${ok === 1 ? 'arquivo baixado' : 'arquivos baixados'} com sucesso.`, { id, description: linksNote });
+        if (ok)
+          toast.success(`${ok} ${ok === 1 ? 'arquivo baixado' : 'arquivos baixados'} com sucesso.`, {
+            id,
+            description: linksNote,
+          });
         else toast.info('Nenhum arquivo para baixar.', { id, description: linksNote });
       } else {
         const description = [errorMessage(result.failed[0].error), linksNote].filter(Boolean).join(' ');
-        if (ok) toast.warning(`${ok} de ${ok + failed} arquivos baixados. ${failed} não ${failed === 1 ? 'pôde ser baixado' : 'puderam ser baixados'}.`, { id, description });
-        else toast.error(failed === 1 ? 'Não foi possível baixar o arquivo.' : `Não foi possível baixar os ${failed} arquivos.`, { id, description });
+        if (ok)
+          toast.warning(
+            `${ok} de ${ok + failed} arquivos baixados. ${failed} não ${failed === 1 ? 'pôde ser baixado' : 'puderam ser baixados'}.`,
+            { id, description },
+          );
+        else
+          toast.error(
+            failed === 1
+              ? 'Não foi possível baixar o arquivo.'
+              : `Não foi possível baixar os ${failed} arquivos.`,
+            { id, description },
+          );
       }
     } catch (e) {
       toast.error(errorMessage(e), { id });
-    } finally { setDownloading(false); }
+    } finally {
+      setDownloading(false);
+    }
   };
-  const edit = (d: DocumentItem) => quickAdd(d.kind === 'FILE' ? 'DOCUMENT_FILE' : d.kind === 'LINK' ? 'DOCUMENT_LINK' : 'DOCUMENT_STANDARD', { editId: d.id });
+  const edit = (d: DocumentItem) =>
+    quickAdd(
+      d.kind === 'FILE' ? 'DOCUMENT_FILE' : d.kind === 'LINK' ? 'DOCUMENT_LINK' : 'DOCUMENT_STANDARD',
+      { editId: d.id },
+    );
 
   const addMenu = (
     <Dropdown
       align="end"
-      trigger={(p) => (
-        <AddActionButton text="Novo documento" {...p} />
-      )}
+      trigger={(p) => <AddActionButton text="Novo documento" {...p} />}
       items={[
-        { label: 'Enviar documento', icon: <Icon name="file-alt" />, onClick: () => quickAdd('DOCUMENT_FILE') },
-        { label: 'Gerar documento', icon: <Icon name="file-edit" />, onClick: () => quickAdd('DOCUMENT_STANDARD') },
+        {
+          label: 'Enviar documento',
+          icon: <Icon name="file-alt" />,
+          onClick: () => quickAdd('DOCUMENT_FILE'),
+        },
+        {
+          label: 'Gerar documento',
+          icon: <Icon name="file-edit" />,
+          onClick: () => quickAdd('DOCUMENT_STANDARD'),
+        },
       ]}
     />
   );
@@ -223,7 +412,11 @@ export default function DocumentsPage() {
         title="Documentos"
         actions={
           <>
-            <Button variant="outline" icon={<Icon name="th" />} onClick={() => navigate('/app/documents/templates')}>
+            <Button
+              variant="outline"
+              icon={<Icon name="th" />}
+              onClick={() => navigate('/app/documents/templates')}
+            >
               Modelos
             </Button>
             {addMenu}
@@ -240,25 +433,85 @@ export default function DocumentsPage() {
         />
       ) : (
         <div className="stack-sm">
-          <SearchField inputLabel="Buscar documentos" value={q} onChange={(value) => setQ(value)} onClear={() => setQ('')} filters={
+          <SearchField
+            inputLabel="Buscar documentos"
+            value={q}
+            onChange={(value) => setQ(value)}
+            onClear={() => setQ('')}
+            filters={
               <>
-                <FilterButton title="Filtros dos documentos" count={[kind, responsibleId, client, matter, from || to].filter(Boolean).length}>
-                  {(close) => <DocumentFiltersPanel value={{ period, from, to, responsibleId, client, matter, kind }} members={memberOptions} onCancel={close} onApply={(next) => {
-                    setPeriod(next.period); setFrom(next.from); setTo(next.to); setResponsibleId(next.responsibleId); setClient(next.client); setMatter(next.matter); setKind(next.kind); close();
-                  }} />}
+                <FilterButton
+                  title="Filtros dos documentos"
+                  count={[kind, responsibleId, client, matter, from || to].filter(Boolean).length}
+                >
+                  {(close) => (
+                    <DocumentFiltersPanel
+                      value={{ period, from, to, responsibleId, client, matter, kind }}
+                      members={memberOptions}
+                      onCancel={close}
+                      onApply={(next) => {
+                        setPeriod(next.period);
+                        setFrom(next.from);
+                        setTo(next.to);
+                        setResponsibleId(next.responsibleId);
+                        setClient(next.client);
+                        setMatter(next.matter);
+                        setKind(next.kind);
+                        close();
+                      }}
+                    />
+                  )}
                 </FilterButton>
-                <Select aria-label="Ordenação por edição" value={sort} onChange={e => setSort(e.target.value)} options={[{ value: 'UPDATED_DESC', label: 'Última edição: mais recentes' }, { value: 'UPDATED_ASC', label: 'Última edição: mais antigos' }]} />
+                <Select
+                  aria-label="Ordenação por edição"
+                  value={sort}
+                  onChange={(e) => setSort(e.target.value)}
+                  options={[
+                    { value: 'UPDATED_DESC', label: 'Última edição: mais recentes' },
+                    { value: 'UPDATED_ASC', label: 'Última edição: mais antigos' },
+                  ]}
+                />
                 {hasFilters && (
-                  <Button variant="link" size="sm" onClick={() => (setQ(''), setKind(''), setResponsibleId(''), setClient(null), setMatter(null), setFrom(null), setTo(null))}>
+                  <Button
+                    variant="link"
+                    size="sm"
+                    onClick={() => (
+                      setQ(''),
+                      setKind(''),
+                      setResponsibleId(''),
+                      setClient(null),
+                      setMatter(null),
+                      setFrom(null),
+                      setTo(null)
+                    )}
+                  >
                     Limpar filtros
                   </Button>
                 )}
               </>
-            } />
-          <FilterChips groups={[{ key: 'responsibleId', title: 'Responsável', options: memberOptions }, { key: 'kind', title: 'Origem', options: KIND_OPTIONS }]} value={{ responsibleId, kind }} onRemove={(key) => (key === 'kind' ? setKind('') : setResponsibleId(''))}>
-            {(from || to) && <Chip filter onRemove={() => (setFrom(null), setTo(null))}>{`${period === 'created' ? 'Criados' : 'Atualizados'} ${periodText(from, to)}`}</Chip>}
+            }
+          />
+          <FilterChips
+            groups={[
+              { key: 'responsibleId', title: 'Responsável', options: memberOptions },
+              { key: 'kind', title: 'Origem', options: KIND_OPTIONS },
+            ]}
+            value={{ responsibleId, kind }}
+            onRemove={(key) => (key === 'kind' ? setKind('') : setResponsibleId(''))}
+          >
+            {(from || to) && (
+              <Chip
+                filter
+                onRemove={() => (setFrom(null), setTo(null))}
+              >{`${period === 'created' ? 'Criados' : 'Atualizados'} ${periodText(from, to)}`}</Chip>
+            )}
             {client && <Chip filter onRemove={() => setClient(null)}>{`Cliente: ${client.label}`}</Chip>}
-            {matter && <Chip filter onRemove={() => setMatter(null)}>{`${matter.kind === 'CONSULTATION' ? 'Atendimento' : 'Processo'}: ${matter.label}`}</Chip>}
+            {matter && (
+              <Chip
+                filter
+                onRemove={() => setMatter(null)}
+              >{`${matter.kind === 'CONSULTATION' ? 'Atendimento' : 'Processo'}: ${matter.label}`}</Chip>
+            )}
           </FilterChips>
           {/* O total só com busca ou filtro; sem eles, a paginação já mostra o total. */}
           {hasFilters && !list.isLoading && !list.isError && <TableCount>{docs(total)}</TableCount>}
@@ -270,25 +523,72 @@ export default function DocumentsPage() {
             selectingAll={allResults.loading}
             disabled={batch.isPending || downloading || perms.readOnly}
             actions={[
-              { label: 'Baixar arquivos', icon: <Icon name="download" />, onClick: () => void downloadSelected() },
-              { label: 'Alterar responsável', icon: <Icon name="user" />, onClick: () => { setBatchResponsible(''); setResponsibleModal(true); } },
+              {
+                label: 'Baixar arquivos',
+                icon: <Icon name="download" />,
+                onClick: () => void downloadSelected(),
+              },
+              {
+                label: 'Alterar responsável',
+                icon: <Icon name="user" />,
+                onClick: () => {
+                  setBatchResponsible('');
+                  setResponsibleModal(true);
+                },
+              },
 
-              { label: 'Compartilhar com clientes', icon: <Icon name="share-alt" />, onClick: () => batch.mutate('SHARE') },
-              { label: 'Ocultar dos clientes', icon: <Icon name="eye-slash" />, onClick: () => batch.mutate('UNSHARE') },
+              {
+                label: 'Compartilhar com clientes',
+                icon: <Icon name="share-alt" />,
+                onClick: () => batch.mutate('SHARE'),
+              },
+              {
+                label: 'Ocultar dos clientes',
+                icon: <Icon name="eye-slash" />,
+                onClick: () => batch.mutate('UNSHARE'),
+              },
               { separator: true },
-              { label: 'Excluir', icon: <Icon name="trash-alt" />, danger: true, onClick: async () => { if (await confirm({ title: `Excluir ${docs(selected.length)}?`, message: 'Os documentos selecionados serão excluídos. Esta ação não pode ser desfeita.', danger: true, confirmLabel: 'Excluir' })) batch.mutate('DELETE'); } },
+              {
+                label: 'Excluir',
+                icon: <Icon name="trash-alt" />,
+                danger: true,
+                onClick: async () => {
+                  if (
+                    await confirm({
+                      title: `Excluir ${docs(selected.length)}?`,
+                      message: 'Os documentos selecionados serão excluídos. Esta ação não pode ser desfeita.',
+                      danger: true,
+                      confirmLabel: 'Excluir',
+                    })
+                  )
+                    batch.mutate('DELETE');
+                },
+              },
             ]}
           />
           <DocumentList
             caption="Documentos"
-            selectable={!perms.readOnly} selected={selected} onSelectedChange={setSelected}
+            selectable={!perms.readOnly}
+            selected={selected}
+            onSelectedChange={setSelected}
             selectingAllResults={allResults.loading}
             rows={rows}
-            loading={list.isLoading} error={list.isError ? <ErrorCard error={list.error} onRetry={() => list.refetch()} /> : undefined}
+            loading={list.isLoading}
+            error={list.isError ? <ErrorCard error={list.error} onRetry={() => list.refetch()} /> : undefined}
             memberName={members.name}
             onOpen={open}
             onEdit={edit}
-            onDelete={async d => { if (await confirm({ title: 'Deseja excluir este documento?', message: d.description, danger: true, confirmLabel: 'Excluir' })) remove.mutate(d.id); }}
+            onDelete={async (d) => {
+              if (
+                await confirm({
+                  title: 'Deseja excluir este documento?',
+                  message: d.description,
+                  danger: true,
+                  confirmLabel: 'Excluir',
+                })
+              )
+                remove.mutate(d.id);
+            }}
             empty={<EmptyState compact filtered title="Nenhum documento encontrado" />}
           />
           <Pagination {...pagination} />
@@ -298,13 +598,29 @@ export default function DocumentsPage() {
         open={responsibleModal}
         onClose={() => setResponsibleModal(false)}
         title="Alterar responsável"
-        smallTitle size="medium"
-        footer={<ModalActions onCancel={() => setResponsibleModal(false)} confirmLabel="Aplicar" onConfirm={() => batch.mutate('RESPONSIBLE', { onSettled: () => setResponsibleModal(false) })} loading={batch.isPending} disabled={!batchResponsible} />}
+        smallTitle
+        size="medium"
+        footer={
+          <ModalActions
+            onCancel={() => setResponsibleModal(false)}
+            confirmLabel="Aplicar"
+            onConfirm={() => batch.mutate('RESPONSIBLE', { onSettled: () => setResponsibleModal(false) })}
+            loading={batch.isPending}
+            disabled={!batchResponsible}
+          />
+        }
       >
-        <p className="muted">{docs(selected.length)} {selected.length === 1 ? 'selecionado' : 'selecionados'}.</p>
-        <Select aria-label="Novo responsável" value={batchResponsible} onChange={(e) => setBatchResponsible(e.target.value)} placeholder="Escolha o responsável" options={members.members.map((m) => ({ value: m.userId, label: m.name }))} />
+        <p className="muted">
+          {docs(selected.length)} {selected.length === 1 ? 'selecionado' : 'selecionados'}.
+        </p>
+        <Select
+          aria-label="Novo responsável"
+          value={batchResponsible}
+          onChange={(e) => setBatchResponsible(e.target.value)}
+          placeholder="Escolha o responsável"
+          options={members.members.map((m) => ({ value: m.userId, label: m.name }))}
+        />
       </Modal>
-
     </>
   );
 }

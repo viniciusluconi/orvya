@@ -57,11 +57,27 @@ export default function CaptchaPage() {
   const solves = useData<Page<Solve>>('/captcha/solves', { page, pageSize: 30 });
   const d = q.data;
   const columns: Column<Solve>[] = [
-    { key: 'at', header: 'Quando', width: COLUMN_WIDTH.dateTime, render: (r) => <span className="whitespace-nowrap">{when(r.createdAt)}</span> },
+    {
+      key: 'at',
+      header: 'Quando',
+      width: COLUMN_WIDTH.dateTime,
+      render: (r) => <span className="whitespace-nowrap">{when(r.createdAt)}</span>,
+    },
     { key: 'court', header: 'Tribunal', render: (r) => r.court ?? '—' },
     { key: 'kind', header: 'Desafio', width: COLUMN_WIDTH.short, render: (r) => r.kind },
-    { key: 'status', header: 'Situação', width: COLUMN_WIDTH.status, render: (r) => <Status value={r.status} /> },
-    { key: 'cost', header: 'Custo (US$)', width: COLUMN_WIDTH.money, align: 'right', render: (r) => (r.costUsd == null ? 'A conferir' : usd(r.costUsd, 5)) },
+    {
+      key: 'status',
+      header: 'Situação',
+      width: COLUMN_WIDTH.status,
+      render: (r) => <Status value={r.status} />,
+    },
+    {
+      key: 'cost',
+      header: 'Custo (US$)',
+      width: COLUMN_WIDTH.money,
+      align: 'right',
+      render: (r) => (r.costUsd == null ? 'A conferir' : usd(r.costUsd, 5)),
+    },
     { key: 'message', header: 'Detalhe', render: (r) => r.message ?? '—' },
   ];
   return (
@@ -71,11 +87,19 @@ export default function CaptchaPage() {
           <Card
             title="2Captcha"
             meta={d.message}
-            action={<><PeriodSelect value={period} onChange={setPeriod} /><OfficialLink href="https://2captcha.com/" label="Abrir 2Captcha" /></>}
+            action={
+              <>
+                <PeriodSelect value={period} onChange={setPeriod} />
+                <OfficialLink href="https://2captcha.com/" label="Abrir 2Captcha" />
+              </>
+            }
             rows={[
               ['Situação', <Status key="s" value={d.status} />],
               ['Chave', d.maskedKey],
-              ['Saldo (US$)', d.balance != null ? usd(d.balance) : d.balanceError ?? 'Sem leitura de saldo'],
+              [
+                'Saldo (US$)',
+                d.balance != null ? usd(d.balance) : (d.balanceError ?? 'Sem leitura de saldo'),
+              ],
               ['Gasto hoje (US$)', usd(d.budget.spentTodayUsd)],
               ['Gasto no mês (US$)', usd(d.budget.spentMonthUsd)],
               ['Resolvidos no período', d.stats.solved.toLocaleString('pt-BR')],
@@ -85,10 +109,12 @@ export default function CaptchaPage() {
               ['Último uso', when(d.lastUsedAt)],
               testRow(d.lastTest),
             ]}
-            footer={<>
-              <TestButton path="/captcha/test" label="Conferir chave e saldo" />
-              <RemoveButton path="/captcha" />
-            </>}
+            footer={
+              <>
+                <TestButton path="/captcha/test" label="Conferir chave e saldo" />
+                <RemoveButton path="/captcha" />
+              </>
+            }
           />
           <Card title="Configurações e orçamento">
             <SettingsForm
@@ -104,8 +130,18 @@ export default function CaptchaPage() {
               }}
               fields={[
                 { name: 'enabled', label: 'Integração ligada', type: 'checkbox' },
-                { name: 'apiKey', label: 'Chave da API', type: 'password', hint: 'Em branco, mantém a chave atual.' },
-                { name: 'dailyBudgetUsd', label: 'Orçamento diário (US$)', type: 'number', hint: 'Acima dele, novas resoluções esperam.' },
+                {
+                  name: 'apiKey',
+                  label: 'Chave da API',
+                  type: 'password',
+                  hint: 'Em branco, mantém a chave atual.',
+                },
+                {
+                  name: 'dailyBudgetUsd',
+                  label: 'Orçamento diário (US$)',
+                  type: 'number',
+                  hint: 'Acima dele, novas resoluções esperam.',
+                },
                 { name: 'monthlyBudgetUsd', label: 'Orçamento mensal (US$)', type: 'number' },
                 {
                   name: 'enrichmentShare',
@@ -117,17 +153,27 @@ export default function CaptchaPage() {
               ]}
             />
           </Card>
-          <Card title="Histórico de resoluções" meta="Todas as datas; o período escolhido vale só para os números da situação." flush>
+          <Card
+            title="Histórico de resoluções"
+            meta="Todas as datas; o período escolhido vale só para os números da situação."
+            flush
+          >
             <Table
               caption="Histórico de resoluções"
               columns={columns}
               rows={solves.data?.items ?? []}
               rowKey={(r) => r.id}
               loading={!solves.data && !solves.isError}
-              error={solves.isError && !solves.data ? <ErrorCard error={solves.error} onRetry={() => solves.refetch()} /> : undefined}
+              error={
+                solves.isError && !solves.data ? (
+                  <ErrorCard error={solves.error} onRetry={() => solves.refetch()} />
+                ) : undefined
+              }
               empty={<EmptyState compact illustration="history" title="Nenhuma resolução registrada" />}
             />
-            <div className="px-5"><Pagination page={page} pageSize={30} total={solves.data?.total ?? 0} onPage={setPage} /></div>
+            <div className="px-5">
+              <Pagination page={page} pageSize={30} total={solves.data?.total ?? 0} onPage={setPage} />
+            </div>
           </Card>
         </>
       )}

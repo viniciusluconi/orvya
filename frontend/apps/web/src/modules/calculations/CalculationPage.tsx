@@ -1,4 +1,10 @@
-import { TableHeader as MatrixHeader, TableRow as MatrixRow, TableHead as MatrixHead, TableBody as MatrixBody, TableCell as MatrixCell } from '@orvya/ui/shadcn/table';
+import {
+  TableHeader as MatrixHeader,
+  TableRow as MatrixRow,
+  TableHead as MatrixHead,
+  TableBody as MatrixBody,
+  TableCell as MatrixCell,
+} from '@orvya/ui/shadcn/table';
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@orvya/ui/lib/utils';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -88,9 +94,11 @@ const MAX_ITEMS = 480;
 /** Opções de cada grupo de campos, abaixo deles. */
 const checks = 'flex flex-wrap items-center gap-x-6 gap-y-3';
 /** Parcela em cartão no celular: duas colunas, com o tipo subindo para o lado dos juros (`dense`). */
-const itemCard = 'max-md:grid max-md:grid-flow-row-dense max-md:grid-cols-2 max-md:gap-x-3 max-md:gap-y-2 max-md:rounded-md max-md:border! max-md:border-border max-md:p-3';
+const itemCard =
+  'max-md:grid max-md:grid-flow-row-dense max-md:grid-cols-2 max-md:gap-x-3 max-md:gap-y-2 max-md:rounded-md max-md:border! max-md:border-border max-md:p-3';
 /** Campo da parcela no cartão, com o nome da coluna como rótulo visível acima. */
-const itemCell = 'max-md:block max-md:min-w-0 max-md:p-0! max-md:whitespace-normal max-md:before:mb-1 max-md:before:block max-md:before:text-xs max-md:before:font-semibold max-md:before:text-muted-foreground max-md:before:content-[attr(data-label)]';
+const itemCell =
+  'max-md:block max-md:min-w-0 max-md:p-0! max-md:whitespace-normal max-md:before:mb-1 max-md:before:block max-md:before:text-xs max-md:before:font-semibold max-md:before:text-muted-foreground max-md:before:content-[attr(data-label)]';
 
 type Detail = {
   id: string;
@@ -102,7 +110,12 @@ type Detail = {
   updatedAt: string;
   lastResult: ComputeResponse | null;
 };
-type IndexInfo = { code: string; coveredThrough: string | null; available?: boolean; unavailableReason?: string | null };
+type IndexInfo = {
+  code: string;
+  coveredThrough: string | null;
+  available?: boolean;
+  unavailableReason?: string | null;
+};
 type SectionProps = { input: CalculationInput; change: (patch: Partial<CalculationInput>) => void };
 
 const row = (): CalculationItemInput => ({
@@ -197,7 +210,16 @@ export default function CalculationPage() {
           : undefined;
       // Os erros de cada parcela ficam junto ao formulário; o aviso informa a falha da ação. A mensagem do servidor já
       // começa por "Parcela N" quando o erro é de uma parcela: o número só entra quando ela não o traz.
-      if (errors?.length) setError(errors.map((e) => (e.seq && /^Parcela (\d+)/.exec(e.message)?.[1] !== String(e.seq) ? `Parcela ${e.seq}: ${e.message}` : e.message)).join('\n'));
+      if (errors?.length)
+        setError(
+          errors
+            .map((e) =>
+              e.seq && /^Parcela (\d+)/.exec(e.message)?.[1] !== String(e.seq)
+                ? `Parcela ${e.seq}: ${e.message}`
+                : e.message,
+            )
+            .join('\n'),
+        );
       toast.error(errorMessage(e), { id: toastId });
     } finally {
       setBusy(false);
@@ -205,7 +227,12 @@ export default function CalculationPage() {
   };
   /** Grava o cálculo; `stay` mantém a navegação com quem chamou (o "Salvar e calcular" segue para a memória). */
   const save = async (stay = false) => {
-    const body = { input, matterId: matter?.id ?? null, contactId: contact?.id ?? null, expectedUpdatedAt: id ? detail.data?.updatedAt : undefined };
+    const body = {
+      input,
+      matterId: matter?.id ?? null,
+      contactId: contact?.id ?? null,
+      expectedUpdatedAt: id ? detail.data?.updatedAt : undefined,
+    };
     const r = id
       ? await api.put<{ id: string }>(`/calculations/${id}`, body)
       : await api.post<{ id: string }>('/calculations', body);
@@ -278,7 +305,11 @@ export default function CalculationPage() {
                 </IconButton>
               )}
               {detail.data?.lastResult && (
-                <Button variant="outline" icon={<Icon name="receipt" />} onClick={() => navigate(`/app/calculos/${id}/memoria`)}>
+                <Button
+                  variant="outline"
+                  icon={<Icon name="receipt" />}
+                  onClick={() => navigate(`/app/calculos/${id}/memoria`)}
+                >
                   Ver memória de cálculo
                 </Button>
               )}
@@ -287,16 +318,18 @@ export default function CalculationPage() {
         }
       />
       <div className="stack">
-        {editor.remoteChanged && <Banner tone="warning">O cálculo mudou em outra sessão. Suas alterações foram mantidas; confira antes de salvar.</Banner>}
+        {editor.remoteChanged && (
+          <Banner tone="warning">
+            O cálculo mudou em outra sessão. Suas alterações foram mantidas; confira antes de salvar.
+          </Banner>
+        )}
         {error && (
           <Banner tone="danger">
             <span className="whitespace-pre-line">{error}</span>
           </Banner>
         )}
         {detail.data?.status === 'STALE' && (
-          <Banner tone="warning">
-            Os índices foram revisados. Recalcule para usar as séries atuais.
-          </Banner>
+          <Banner tone="warning">Os índices foram revisados. Recalcule para usar as séries atuais.</Banner>
         )}
         <fieldset disabled={!editable || busy} className="stack m-0 min-w-0 border-0 p-0">
           <CalculationDataCard
@@ -326,7 +359,15 @@ export default function CalculationPage() {
 }
 
 /** Descrição, vínculos e regra de correção monetária. */
-function CalculationDataCard({ input, change, matter, onMatterChange, contact, onContactChange, indices }: SectionProps & {
+function CalculationDataCard({
+  input,
+  change,
+  matter,
+  onMatterChange,
+  contact,
+  onContactChange,
+  indices,
+}: SectionProps & {
   matter: AcOption | null;
   onMatterChange: (value: AcOption | null) => void;
   contact: AcOption | null;
@@ -356,18 +397,39 @@ function CalculationDataCard({ input, change, matter, onMatterChange, contact, o
       <FormStack>
         <FormRow cols={3}>
           <Field label="Descrição" htmlFor="calc-description">
-            <TextInput id="calc-description" maxLength={400} value={input.description} onChange={(e) => change({ description: e.target.value })} />
+            <TextInput
+              id="calc-description"
+              maxLength={400}
+              value={input.description}
+              onChange={(e) => change({ description: e.target.value })}
+            />
           </Field>
           <Field label="Processo">
-            <Autocomplete aria-label="Processo" value={matter} onChange={onMatterChange} load={suggest('matter')} placeholder="Vincular processo" />
+            <Autocomplete
+              aria-label="Processo"
+              value={matter}
+              onChange={onMatterChange}
+              load={suggest('matter')}
+              placeholder="Vincular processo"
+            />
           </Field>
           <Field label="Pessoa">
-            <Autocomplete aria-label="Pessoa" value={contact} onChange={onContactChange} load={suggest('contact')} placeholder="Vincular pessoa" />
+            <Autocomplete
+              aria-label="Pessoa"
+              value={contact}
+              onChange={onContactChange}
+              load={suggest('contact')}
+              placeholder="Vincular pessoa"
+            />
           </Field>
         </FormRow>
         <FormRow cols={3}>
           <Field label="Atualizar até" htmlFor="calc-date">
-            <DateInput id="calc-date" value={input.updateDate} onChange={(value) => change({ updateDate: value ?? '' })} />
+            <DateInput
+              id="calc-date"
+              value={input.updateDate}
+              onChange={(value) => change({ updateDate: value ?? '' })}
+            />
           </Field>
           <Field label="Índice de correção" htmlFor="calc-index" hint={coverage}>
             <Select
@@ -379,7 +441,11 @@ function CalculationDataCard({ input, change, matter, onMatterChange, contact, o
           </Field>
         </FormRow>
         <div className={checks}>
-          <Checkbox label="Aplicar deflação" checked={input.deflate} onCheckedChange={(checked) => change({ deflate: checked === true })} />
+          <Checkbox
+            label="Aplicar deflação"
+            checked={input.deflate}
+            onCheckedChange={(checked) => change({ deflate: checked === true })}
+          />
         </div>
       </FormStack>
     </Card>
@@ -403,7 +469,12 @@ function InterestCard({ input, change }: SectionProps) {
       <FormStack>
         <FormRow cols={3}>
           <Field label="Modalidade" htmlFor="calc-interest">
-            <Select id="calc-interest" value={interest.kind} onChange={(e) => switchInterest(e.target.value as InterestKind)} options={INTEREST_OPTIONS} />
+            <Select
+              id="calc-interest"
+              value={interest.kind}
+              onChange={(e) => switchInterest(e.target.value as InterestKind)}
+              options={INTEREST_OPTIONS}
+            />
           </Field>
           {interest.kind === 'COUNTING' && (
             <>
@@ -418,7 +489,9 @@ function InterestCard({ input, change }: SectionProps) {
                 <Select
                   id="calc-period"
                   value={interest.period}
-                  onChange={(e) => change({ interest: { ...interest, period: e.target.value as 'DAY' | 'MONTH' | 'YEAR' } })}
+                  onChange={(e) =>
+                    change({ interest: { ...interest, period: e.target.value as 'DAY' | 'MONTH' | 'YEAR' } })
+                  }
                   options={PERIODS}
                 />
               </Field>
@@ -494,7 +567,9 @@ function AdjustmentsCard({ input, change }: SectionProps) {
           <Checkbox
             label="Multa nas parcelas futuras"
             checked={penalty.onFutureInstallments}
-            onCheckedChange={(checked) => change({ penalty: { ...penalty, onFutureInstallments: checked === true } })}
+            onCheckedChange={(checked) =>
+              change({ penalty: { ...penalty, onFutureInstallments: checked === true } })
+            }
           />
         </div>
         <FormRow cols={3}>
@@ -502,15 +577,25 @@ function AdjustmentsCard({ input, change }: SectionProps) {
             <Select
               id="calc-fee-type"
               value={attorneyFee.type}
-              onChange={(e) => change({ attorneyFee: { ...attorneyFee, type: e.target.value as 'PERCENT' | 'FIXED' } })}
+              onChange={(e) =>
+                change({ attorneyFee: { ...attorneyFee, type: e.target.value as 'PERCENT' | 'FIXED' } })
+              }
               options={FEE_TYPES}
             />
           </Field>
           <Field label="Valor dos honorários" htmlFor="calc-fee">
             {attorneyFee.type === 'PERCENT' ? (
-              <PercentInput id="calc-fee" value={attorneyFee.value} onChange={(value) => change({ attorneyFee: { ...attorneyFee, value: value ?? '' } })} />
+              <PercentInput
+                id="calc-fee"
+                value={attorneyFee.value}
+                onChange={(value) => change({ attorneyFee: { ...attorneyFee, value: value ?? '' } })}
+              />
             ) : (
-              <MoneyInput id="calc-fee" value={attorneyFee.value} onChange={(value) => change({ attorneyFee: { ...attorneyFee, value: value ?? '' } })} />
+              <MoneyInput
+                id="calc-fee"
+                value={attorneyFee.value}
+                onChange={(value) => change({ attorneyFee: { ...attorneyFee, value: value ?? '' } })}
+              />
             )}
           </Field>
         </FormRow>
@@ -518,7 +603,9 @@ function AdjustmentsCard({ input, change }: SectionProps) {
           <Checkbox
             label="Honorários sobre multa"
             checked={attorneyFee.onPenalty}
-            onCheckedChange={(checked) => change({ attorneyFee: { ...attorneyFee, onPenalty: checked === true } })}
+            onCheckedChange={(checked) =>
+              change({ attorneyFee: { ...attorneyFee, onPenalty: checked === true } })
+            }
           />
         </div>
         <FormRow cols={3}>
@@ -527,7 +614,9 @@ function AdjustmentsCard({ input, change }: SectionProps) {
               id="calc-free-label"
               maxLength={100}
               value={freeField?.description ?? ''}
-              onChange={(e) => change({ freeField: { description: e.target.value, value: freeField?.value ?? '0' } })}
+              onChange={(e) =>
+                change({ freeField: { description: e.target.value, value: freeField?.value ?? '0' } })
+              }
             />
           </Field>
           <Field label="Valor do ajuste livre" htmlFor="calc-free-value">
@@ -535,7 +624,9 @@ function AdjustmentsCard({ input, change }: SectionProps) {
               id="calc-free-value"
               allowNegative
               value={freeField?.value ?? ''}
-              onChange={(value) => change({ freeField: value ? { description: freeField?.description ?? '', value } : null })}
+              onChange={(value) =>
+                change({ freeField: value ? { description: freeField?.description ?? '', value } : null })
+              }
             />
           </Field>
         </FormRow>
@@ -554,13 +645,24 @@ function InstallmentsCard({ input, change }: SectionProps) {
     change({ items: items.map((it, i) => (i === n ? { ...it, ...patch } : it)) });
   const generate = () =>
     change({
-      items: Array.from({ length: count }, (_, i) => ({ ...first, seq: i + 1, date: plusMonthsClamped(first.date!, i) })),
+      items: Array.from({ length: count }, (_, i) => ({
+        ...first,
+        seq: i + 1,
+        date: plusMonthsClamped(first.date!, i),
+      })),
     });
   return (
-    <Card title="Parcelas, pagamentos e custas" meta="Pagamentos e abatimentos em valor negativo. Custas só têm correção monetária.">
+    <Card
+      title="Parcelas, pagamentos e custas"
+      meta="Pagamentos e abatimentos em valor negativo. Custas só têm correção monetária."
+    >
       <div className="max-w-full overflow-auto">
         {/* No celular cada parcela vira um cartão com os campos em duas colunas (a grade de ~990 px rolava na horizontal). */}
-        <TableSurface compact className="md:[&_input]:min-w-[140px] md:[&_select]:min-w-[140px] max-md:block max-md:[&_tbody]:grid max-md:[&_tbody]:gap-3 max-md:[&_thead]:sr-only" caption="Parcelas do cálculo">
+        <TableSurface
+          compact
+          className="md:[&_input]:min-w-[140px] md:[&_select]:min-w-[140px] max-md:block max-md:[&_tbody]:grid max-md:[&_tbody]:gap-3 max-md:[&_thead]:sr-only"
+          caption="Parcelas do cálculo"
+        >
           <MatrixHeader>
             <MatrixRow>
               <MatrixHead>Data</MatrixHead>
@@ -577,13 +679,26 @@ function InstallmentsCard({ input, change }: SectionProps) {
             {items.map((it, n) => (
               <MatrixRow key={n} className={itemCard}>
                 <MatrixCell data-label="Data" className={itemCell}>
-                  <DateInput aria-label={`Data da parcela ${n + 1}`} value={it.date} onChange={(value) => changeItem(n, { date: value })} />
+                  <DateInput
+                    aria-label={`Data da parcela ${n + 1}`}
+                    value={it.date}
+                    onChange={(value) => changeItem(n, { date: value })}
+                  />
                 </MatrixCell>
                 <MatrixCell data-label="Valor" className={itemCell}>
-                  <MoneyInput aria-label={`Valor da parcela ${n + 1}`} allowNegative value={it.value} onChange={(value) => changeItem(n, { value })} />
+                  <MoneyInput
+                    aria-label={`Valor da parcela ${n + 1}`}
+                    allowNegative
+                    value={it.value}
+                    onChange={(value) => changeItem(n, { value })}
+                  />
                 </MatrixCell>
                 <MatrixCell data-label="Juros a partir de" className={itemCell}>
-                  <DateInput aria-label={`Juros da parcela ${n + 1}`} value={it.interestFrom} onChange={(value) => changeItem(n, { interestFrom: value })} />
+                  <DateInput
+                    aria-label={`Juros da parcela ${n + 1}`}
+                    value={it.interestFrom}
+                    onChange={(value) => changeItem(n, { interestFrom: value })}
+                  />
                 </MatrixCell>
                 <MatrixCell data-label="Descrição" className={cn(itemCell, 'max-md:col-span-2')}>
                   <TextInput
@@ -621,7 +736,14 @@ function InstallmentsCard({ input, change }: SectionProps) {
         </AddLink>
         <div className="flex flex-wrap items-end gap-3">
           <Field label="Quantidade de parcelas" htmlFor="calc-count" className="w-44">
-            <TextInput id="calc-count" type="number" min={1} max={MAX_ITEMS} value={count} onChange={(e) => setCount(Number(e.target.value))} />
+            <TextInput
+              id="calc-count"
+              type="number"
+              min={1}
+              max={MAX_ITEMS}
+              value={count}
+              onChange={(e) => setCount(Number(e.target.value))}
+            />
           </Field>
           <Button variant="outline" disabled={!canGenerate} onClick={generate}>
             Gerar parcelas mensais

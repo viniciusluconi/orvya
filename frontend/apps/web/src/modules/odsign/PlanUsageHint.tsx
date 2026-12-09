@@ -10,18 +10,27 @@ export function PlanUsageHint({ plan }: { plan: OdsignPlan | null | undefined })
   const envelopes = plan?.usage?.envelopes;
   if (!plan || !envelopes) return null;
   const name = plan.plan.name ?? '';
-  const link = plan.links.plan ? <OdsignAppLink url={plan.links.plan}>Ver o plano no ODSign</OdsignAppLink> : null;
+  const link = plan.links.plan ? (
+    <OdsignAppLink url={plan.links.plan}>Ver o plano no ODSign</OdsignAppLink>
+  ) : null;
   if (envelopes.limit !== null && (envelopes.remaining ?? 0) <= 0) {
     return (
       <Banner tone="warning" title={`O limite de envelopes do mês do plano ${name} do ODSign foi atingido`}>
-        O ODSign recusa novos envios até o próximo mês ou até a conta mudar de plano. O rascunho continua disponível. {link}
+        O ODSign recusa novos envios até o próximo mês ou até a conta mudar de plano. O rascunho continua
+        disponível. {link}
       </Banner>
     );
   }
   return (
     <p className="m-0 flex items-start gap-2 text-sm text-muted-foreground">
       <Icon name="receipt" size="xs" aria-hidden className="mt-0.5 shrink-0" />
-      <span>Plano {name} do ODSign: {envelopes.limit === null ? `${envelopes.used} envelopes no mês, sem limite` : `${envelopes.used} de ${envelopes.limit} envelopes no mês`}. {link}</span>
+      <span>
+        Plano {name} do ODSign:{' '}
+        {envelopes.limit === null
+          ? `${envelopes.used} envelopes no mês, sem limite`
+          : `${envelopes.used} de ${envelopes.limit} envelopes no mês`}
+        . {link}
+      </span>
     </p>
   );
 }

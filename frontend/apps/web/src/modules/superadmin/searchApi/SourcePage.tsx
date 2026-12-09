@@ -2,7 +2,17 @@ import { useEffect, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { searchApiSourceUpdateSchema, type SearchApiSource } from '@orvya/shared';
-import { Badge, Button, Card, EmptyState, Table, useConfirm, useToast, type Column, COLUMN_WIDTH } from '@orvya/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Table,
+  useConfirm,
+  useToast,
+  type Column,
+  COLUMN_WIDTH,
+} from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { useOperationToast, useSaPerms, type OperationTracking } from '../ui';
 import {
@@ -38,12 +48,17 @@ const sources: Record<string, { kind: SearchApiSource; title: string; descriptio
   'lista-diaria': {
     kind: 'CNJ_DAILY_LIST',
     title: 'Lista diária do CNJ',
-    description:
-      'Identifica alterações nos processos monitorados pelos arquivos oficiais.',
+    description: 'Identifica alterações nos processos monitorados pelos arquivos oficiais.',
     docs: 'https://api-processo-integracao.data-lake.pdpj.jus.br/processo-api/v2/api-docs',
   },
 };
-const JOB_STATE: Record<string, string> = { waiting: 'na fila', delayed: 'na fila', active: 'em andamento', completed: 'concluída', failed: 'falhou' };
+const JOB_STATE: Record<string, string> = {
+  waiting: 'na fila',
+  delayed: 'na fila',
+  active: 'em andamento',
+  completed: 'concluída',
+  failed: 'falhou',
+};
 type Run = {
   day: string;
   status: string;
@@ -103,9 +118,29 @@ function connectionFields(suffix: '' | '2'): FormField[] {
         { value: 'CERTIFICATE', label: 'Certificado digital A1' },
       ],
     },
-    { name: `cpf${suffix}`, label: 'CPF da conta', type: 'cpf', group, hint: keep('o CPF'), show: (v) => v[method] === 'PASSWORD' },
-    { name: `password${suffix}`, label: 'Senha da conta', type: 'password', group, hint: keep('a senha'), show: (v) => v[method] === 'PASSWORD' },
-    { name: `certificate${suffix}`, label: 'Certificado A1 (.pfx ou .p12)', type: 'file', group, show: (v) => v[method] === 'CERTIFICATE' },
+    {
+      name: `cpf${suffix}`,
+      label: 'CPF da conta',
+      type: 'cpf',
+      group,
+      hint: keep('o CPF'),
+      show: (v) => v[method] === 'PASSWORD',
+    },
+    {
+      name: `password${suffix}`,
+      label: 'Senha da conta',
+      type: 'password',
+      group,
+      hint: keep('a senha'),
+      show: (v) => v[method] === 'PASSWORD',
+    },
+    {
+      name: `certificate${suffix}`,
+      label: 'Certificado A1 (.pfx ou .p12)',
+      type: 'file',
+      group,
+      show: (v) => v[method] === 'CERTIFICATE',
+    },
     {
       name: `certificatePassword${suffix}`,
       label: 'Senha do certificado',
@@ -134,7 +169,13 @@ const jusbrFields: FormField[] = [
     group: 'limits',
     hint: '0 = sem teto adicional.',
   },
-  { name: 'dailyQuotaGlobal', label: 'Consultas da plataforma por dia', type: 'number', group: 'limits', hint: 'Somando as duas conexões.' },
+  {
+    name: 'dailyQuotaGlobal',
+    label: 'Consultas da plataforma por dia',
+    type: 'number',
+    group: 'limits',
+    hint: 'Somando as duas conexões.',
+  },
   {
     name: 'pace',
     label: 'Ritmo das consultas',
@@ -172,7 +213,8 @@ const REFUSAL: Record<string, string> = {
   ACTION_REQUIRED: 'ação pendente na conta',
   FORBIDDEN: 'acesso recusado pela API',
 };
-const maskDocument = (value?: string | null) => (value ? value.replace(/^(\d{3})\d+(\d{2})$/, '$1.•••.•••-$2') : null);
+const maskDocument = (value?: string | null) =>
+  value ? value.replace(/^(\d{3})\d+(\d{2})$/, '$1.•••.•••-$2') : null;
 function certificateOf(value: unknown): CertificateInfo | null {
   return typeof value === 'object' && value !== null ? (value as CertificateInfo) : null;
 }
@@ -192,7 +234,9 @@ function ConnectionCard({
 }) {
   const configured = !!status?.configured;
   const badge = !configured ? (
-    <Badge tone={number === 1 ? 'warning' : 'neutral'}>{number === 1 ? 'Não configurada' : 'Não usada'}</Badge>
+    <Badge tone={number === 1 ? 'warning' : 'neutral'}>
+      {number === 1 ? 'Não configurada' : 'Não usada'}
+    </Badge>
   ) : status.refused ? (
     <Badge tone="danger">Suspensa · {REFUSAL[status.refused] ?? status.refused}</Badge>
   ) : status.loggedIn ? (
@@ -204,13 +248,30 @@ function ConnectionCard({
   return (
     <Card
       title={`Conexão ${number}`}
-      meta={number === 1 ? 'Principal: também abre a sessão do SSO usada pelos TRTs.' : 'Opcional: conta de outro titular, em revezamento com a 1.'}
+      meta={
+        number === 1
+          ? 'Principal: também abre a sessão do SSO usada pelos TRTs.'
+          : 'Opcional: conta de outro titular, em revezamento com a 1.'
+      }
       rows={[
         ['Situação', badge],
-        ['Forma de entrada', !configured ? '—' : method === 'CERTIFICATE' ? 'Certificado digital A1' : 'CPF, senha e TOTP'],
-        ['Titular', !configured ? '—' : cert ? [cert.holder, maskDocument(cert.document)].filter(Boolean).join(' · ') || '—' : (identity ?? '—')],
+        [
+          'Forma de entrada',
+          !configured ? '—' : method === 'CERTIFICATE' ? 'Certificado digital A1' : 'CPF, senha e TOTP',
+        ],
+        [
+          'Titular',
+          !configured
+            ? '—'
+            : cert
+              ? [cert.holder, maskDocument(cert.document)].filter(Boolean).join(' · ') || '—'
+              : (identity ?? '—'),
+        ],
         ...(cert ? [['Certificado válido até', when(cert.validTo)] as [string, string]] : []),
-        ['Sessões com login', configured ? `${status.sessions} de ${status.singleLaneSince ? 1 : status.sessionLanes}` : '—'],
+        [
+          'Sessões com login',
+          configured ? `${status.sessions} de ${status.singleLaneSince ? 1 : status.sessionLanes}` : '—',
+        ],
         ['Último login', when(status?.loggedAt)],
       ]}
     />
@@ -265,12 +326,17 @@ function SourceContent({ slug }: { slug: string }) {
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
   const jobId = params.get('job');
-  const setJobId = (id: string) => setParams(previous => { const next = new URLSearchParams(previous); next.set('job', id); return next; });
+  const setJobId = (id: string) =>
+    setParams((previous) => {
+      const next = new URLSearchParams(previous);
+      next.set('job', id);
+      return next;
+    });
   const job = useData<{ state: string; failedReason: string | null; result: unknown }>(
     jobId ? `/jobs/${jobId}` : '/jobs/none',
     {},
     !!jobId,
-    data => !data || !['completed', 'failed'].includes(data.state),
+    (data) => !data || !['completed', 'failed'].includes(data.state),
   );
   const restart = useMutation({
     mutationFn: () => api.post(API_BASE + `/sources/${source.kind}/restart`),
@@ -292,7 +358,12 @@ function SourceContent({ slug }: { slug: string }) {
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
   useOperationToast(tracking, tracking?.key === jobId ? job.data : undefined, {
-    describe: (current) => (current.state === 'completed' ? { tone: 'success', message: 'Leitura da lista diária concluída.' } : current.state === 'failed' ? { tone: 'error', message: 'A leitura da lista diária falhou. Confira o histórico de leituras.' } : { running: 'Lendo a lista diária…' }),
+    describe: (current) =>
+      current.state === 'completed'
+        ? { tone: 'success', message: 'Leitura da lista diária concluída.' }
+        : current.state === 'failed'
+          ? { tone: 'error', message: 'A leitura da lista diária falhou. Confira o histórico de leituras.' }
+          : { running: 'Lendo a lista diária…' },
     whenLeaving: 'Leitura da lista diária em andamento. Acompanhe o histórico de leituras nesta página.',
     onSettled: () => {
       setTracking(null);
@@ -306,18 +377,47 @@ function SourceContent({ slug }: { slug: string }) {
     if (tracking?.key === jobId) toast.error(message, { id: tracking.toastId });
     else toast.error(message);
     setTracking(null);
-    setParams(previous => { const next = new URLSearchParams(previous); next.delete('job'); return next; }, { replace: true });
+    setParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        next.delete('job');
+        return next;
+      },
+      { replace: true },
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jobId, job.isError]);
   const columns: Column<Run>[] = [
-    { key: 'day', header: 'Dia', width: COLUMN_WIDTH.date, render: (r) => r.day.slice(0, 10).split('-').reverse().join('/') },
+    {
+      key: 'day',
+      header: 'Dia',
+      width: COLUMN_WIDTH.date,
+      render: (r) => r.day.slice(0, 10).split('-').reverse().join('/'),
+    },
     {
       key: 'status',
-      header: 'Situação', width: COLUMN_WIDTH.status,
-      render: (r) => <Badge tone={r.status === 'DONE' ? 'success' : r.status === 'FAILED' ? 'danger' : 'info'}>{r.status === 'DONE' ? 'Concluída' : r.status === 'FAILED' ? 'Falhou' : 'Em execução'}</Badge>,
+      header: 'Situação',
+      width: COLUMN_WIDTH.status,
+      render: (r) => (
+        <Badge tone={r.status === 'DONE' ? 'success' : r.status === 'FAILED' ? 'danger' : 'info'}>
+          {r.status === 'DONE' ? 'Concluída' : r.status === 'FAILED' ? 'Falhou' : 'Em execução'}
+        </Badge>
+      ),
     },
-    { key: 'records', header: 'Registros', width: COLUMN_WIDTH.number, align: 'right', render: (r) => r.records.toLocaleString('pt-BR') },
-    { key: 'matched', header: 'Monitorados encontrados', width: 180, align: 'right', render: (r) => r.matched.toLocaleString('pt-BR') },
+    {
+      key: 'records',
+      header: 'Registros',
+      width: COLUMN_WIDTH.number,
+      align: 'right',
+      render: (r) => r.records.toLocaleString('pt-BR'),
+    },
+    {
+      key: 'matched',
+      header: 'Monitorados encontrados',
+      width: 180,
+      align: 'right',
+      render: (r) => r.matched.toLocaleString('pt-BR'),
+    },
     { key: 'error', header: 'Detalhe', render: (r) => r.error ?? '—' },
   ];
   const account2 =
@@ -336,9 +436,10 @@ function SourceContent({ slug }: { slug: string }) {
     },
     { id: 'limits', title: 'Limites e ritmo', description: 'Valem para a plataforma inteira.', wide: true },
   ];
-  const fields: FormField[] = source.kind === 'JUSBR'
-    ? jusbrFields
-    : [
+  const fields: FormField[] =
+    source.kind === 'JUSBR'
+      ? jusbrFields
+      : [
           { name: 'enabled', label: 'Rotina ligada', type: 'checkbox' },
           {
             name: 'extraHosts',
@@ -352,39 +453,68 @@ function SourceContent({ slug }: { slug: string }) {
       {q.data && (
         <>
           <div className={source.kind === 'JUSBR' ? 'grid gap-4 md:grid-cols-2' : 'contents'}>
-          <Card
-            title={source.title}
-            meta={source.description}
-            action={<OfficialLink href={source.docs} label="Documentação oficial" />}
-            rows={[
-              ['Situação', <Badge key="s" tone={!q.data.configured ? 'warning' : q.data.enabled ? 'success' : 'neutral'}>{q.data.configured ? (q.data.enabled ? 'Ligada' : 'Desligada') : 'Não configurada'}</Badge>],
-
-              ['Último uso', when(q.data.lastUsedAt)],
-              testRow(q.data.lastTest),
-            ]}
-            footer={<>
-              <TestButton path={`/sources/${source.kind}/test`} />
-              {p.canWrite && ['DJEN', 'JUSBR'].includes(source.kind) && (
-                <Button variant="outline" loading={restart.isPending} onClick={async () => { if (await confirm({ title: `Reiniciar ${source.title}?`, message: 'O cliente será reiniciado; leituras em andamento podem ser interrompidas.', confirmLabel: 'Reiniciar' })) restart.mutate(); }}>
-                  Reiniciar serviço
-                </Button>
-              )}
-              {source.kind === 'JUSBR' && <RemoveButton path={`/sources/${source.kind}`} />}
-            </>}
-          />
-          {source.kind === 'JUSBR' && (
             <Card
-              title="Uso agora"
+              title={source.title}
+              meta={source.description}
+              action={<OfficialLink href={source.docs} label="Documentação oficial" />}
               rows={[
-                ['Consultas hoje', (q.data.info?.usage.today ?? 0).toLocaleString('pt-BR')],
-                ['Escritórios atendidos', (q.data.info?.usage.offices ?? 0).toLocaleString('pt-BR')],
-                ['Intervalo global', q.data.usage ? `${(q.data.usage.intervalMs / 1000).toLocaleString('pt-BR')} s` : 'Sem consultas'],
-                ['Consultas em andamento', q.data.usage?.inFlight ?? 0],
-                ['Pausa até', when(q.data.usage?.pausedUntil)],
-                ['Bloqueio por falhas até', when(q.data.usage?.circuitOpenUntil)],
+                [
+                  'Situação',
+                  <Badge
+                    key="s"
+                    tone={!q.data.configured ? 'warning' : q.data.enabled ? 'success' : 'neutral'}
+                  >
+                    {q.data.configured ? (q.data.enabled ? 'Ligada' : 'Desligada') : 'Não configurada'}
+                  </Badge>,
+                ],
+
+                ['Último uso', when(q.data.lastUsedAt)],
+                testRow(q.data.lastTest),
               ]}
+              footer={
+                <>
+                  <TestButton path={`/sources/${source.kind}/test`} />
+                  {p.canWrite && ['DJEN', 'JUSBR'].includes(source.kind) && (
+                    <Button
+                      variant="outline"
+                      loading={restart.isPending}
+                      onClick={async () => {
+                        if (
+                          await confirm({
+                            title: `Reiniciar ${source.title}?`,
+                            message:
+                              'O cliente será reiniciado; leituras em andamento podem ser interrompidas.',
+                            confirmLabel: 'Reiniciar',
+                          })
+                        )
+                          restart.mutate();
+                      }}
+                    >
+                      Reiniciar serviço
+                    </Button>
+                  )}
+                  {source.kind === 'JUSBR' && <RemoveButton path={`/sources/${source.kind}`} />}
+                </>
+              }
             />
-          )}
+            {source.kind === 'JUSBR' && (
+              <Card
+                title="Uso agora"
+                rows={[
+                  ['Consultas hoje', (q.data.info?.usage.today ?? 0).toLocaleString('pt-BR')],
+                  ['Escritórios atendidos', (q.data.info?.usage.offices ?? 0).toLocaleString('pt-BR')],
+                  [
+                    'Intervalo global',
+                    q.data.usage
+                      ? `${(q.data.usage.intervalMs / 1000).toLocaleString('pt-BR')} s`
+                      : 'Sem consultas',
+                  ],
+                  ['Consultas em andamento', q.data.usage?.inFlight ?? 0],
+                  ['Pausa até', when(q.data.usage?.pausedUntil)],
+                  ['Bloqueio por falhas até', when(q.data.usage?.circuitOpenUntil)],
+                ]}
+              />
+            )}
           </div>
           {source.kind === 'JUSBR' && (
             <div className="grid gap-4 md:grid-cols-2">
@@ -442,14 +572,35 @@ function SourceContent({ slug }: { slug: string }) {
             <Card
               title="Histórico de leituras"
               flush
-              meta={jobId ? <span role="status">Execução: {JOB_STATE[job.data?.state ?? 'waiting'] ?? job.data?.state}{job.data?.failedReason ? ` · ${job.data.failedReason}` : ''}</span> : undefined}
-              action={p.canWrite && (
-                <Button variant="outline" size="sm" loading={run.isPending} disabled={!q.data.enabled} onClick={() => run.mutate()}>
-                  Executar leitura agora
-                </Button>
-              )}
+              meta={
+                jobId ? (
+                  <span role="status">
+                    Execução: {JOB_STATE[job.data?.state ?? 'waiting'] ?? job.data?.state}
+                    {job.data?.failedReason ? ` · ${job.data.failedReason}` : ''}
+                  </span>
+                ) : undefined
+              }
+              action={
+                p.canWrite && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    loading={run.isPending}
+                    disabled={!q.data.enabled}
+                    onClick={() => run.mutate()}
+                  >
+                    Executar leitura agora
+                  </Button>
+                )
+              }
             >
-              <Table caption="Histórico de leituras" columns={columns} rows={q.data.runs} rowKey={(r) => r.day} empty={<EmptyState compact illustration="history" title="Nenhuma leitura registrada" />} />
+              <Table
+                caption="Histórico de leituras"
+                columns={columns}
+                rows={q.data.runs}
+                rowKey={(r) => r.day}
+                empty={<EmptyState compact illustration="history" title="Nenhuma leitura registrada" />}
+              />
             </Card>
           )}
         </>

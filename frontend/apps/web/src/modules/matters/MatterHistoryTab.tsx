@@ -22,7 +22,15 @@ import {
   type BadgeTone,
   type MenuItem,
 } from '@orvya/ui';
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@orvya/ui/shadcn/table';
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@orvya/ui/shadcn/table';
 import { cn } from '@orvya/ui/lib/utils';
 import { ACTIVITY_STATUS_LABEL, ACTIVITY_TYPE_LABEL, type MovementHearingSuggestion } from '@orvya/shared';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -83,7 +91,10 @@ const MOVEMENT_KINDS: { label: string; test: RegExp; skip?: RegExp; tone: BadgeT
   },
 ];
 export function movementKind(title: string) {
-  const name = title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  const name = title
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase();
   if (!name) return null;
   return MOVEMENT_KINDS.find((kind) => kind.test.test(name) && !kind.skip?.test(name)) ?? null;
 }
@@ -183,7 +194,11 @@ function MovementText({
         // título quebra (desde 28/11/2026; antes ficava antes do título).
         <p className="m-0 text-sm font-normal [overflow-wrap:anywhere]">
           <Highlight text={parsed.title} term={term} />
-          {kind && <Badge tone={kind.tone} className="ml-2 align-middle">{kind.label}</Badge>}
+          {kind && (
+            <Badge tone={kind.tone} className="ml-2 align-middle">
+              {kind.label}
+            </Badge>
+          )}
         </p>
       )}
       {parsed.body && (
@@ -296,9 +311,22 @@ export function MovementList({
   const hasActions = !!(onEdit || onDelete || onCreateActivity);
   const perms = usePerms();
   const canBulkDelete = selectable && !!onDelete && !perms.readOnly;
-  const selection = useRecordSelection({ rows: items, rowKey: row => row.id, scope: selectionScope, onComplete: onBulkComplete, actions: canBulkDelete ? [
-    { label: 'Excluir andamentos', danger: true, when: row => !!row.permissions?.canDelete, run: row => api.del(`/matters/${row.matterId}/movements/${row.id}`) },
-  ] : [] });
+  const selection = useRecordSelection({
+    rows: items,
+    rowKey: (row) => row.id,
+    scope: selectionScope,
+    onComplete: onBulkComplete,
+    actions: canBulkDelete
+      ? [
+          {
+            label: 'Excluir andamentos',
+            danger: true,
+            when: (row) => !!row.permissions?.canDelete,
+            run: (row) => api.del(`/matters/${row.matterId}/movements/${row.id}`),
+          },
+        ]
+      : [],
+  });
   const focusedRow = useRef<HTMLTableRowElement>(null);
   useEffect(() => {
     if (!focusedId) return;
@@ -309,13 +337,26 @@ export function MovementList({
     // Sem rolagem horizontal: as colunas se reorganizam pelo container. Fora de cartões, a tabela fica num quadro com
     // borda e raio, como as listas (`.movement-list` em styles/global.css), e o texto ganha o recuo da lista.
     <div className="movement-list @container min-w-0 [&>[data-slot=table-container]]:overflow-visible">
-      {canBulkDelete && <>{selection.bar}<div className="mb-3">{selection.pageCheckbox}</div></>}
+      {canBulkDelete && (
+        <>
+          {selection.bar}
+          <div className="mb-3">{selection.pageCheckbox}</div>
+        </>
+      )}
       <Table>
         <TableCaption className="sr-only">{caption}</TableCaption>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
-            {canBulkDelete && <TableHead className="w-10"><span className="sr-only">Seleção</span></TableHead>}
-            <TableHead className={cn('hidden w-28 @md:table-cell', canBulkDelete ? 'pl-0' : 'pl-(--movement-inset)')}>Data</TableHead>
+            {canBulkDelete && (
+              <TableHead className="w-10">
+                <span className="sr-only">Seleção</span>
+              </TableHead>
+            )}
+            <TableHead
+              className={cn('hidden w-28 @md:table-cell', canBulkDelete ? 'pl-0' : 'pl-(--movement-inset)')}
+            >
+              Data
+            </TableHead>
             <TableHead className={cn(!canBulkDelete && '@max-md:pl-(--movement-inset)')}>Movimento</TableHead>
             <TableHead className="hidden w-48 @2xl:table-cell">Movimentado por</TableHead>
             {hasActions && (
@@ -329,7 +370,9 @@ export function MovementList({
           {items.map((mv) => {
             const parsed = parseMovement(mv.contentHtml);
             const by = mv.source === 'AUTOMATIC' ? parsed.by : (mv.responsibleName ?? mv.createdByName);
-            const [day, time = ''] = dateTime(mv.occurredAt).split(',').map((part) => part.trim());
+            const [day, time = ''] = dateTime(mv.occurredAt)
+              .split(',')
+              .map((part) => part.trim());
             // Data sem horário informado pelo tribunal chega à meia-noite: mostra só o dia.
             const hour = time === '00:00' ? '' : time;
             const instance = instanceOf?.(mv);
@@ -341,18 +384,40 @@ export function MovementList({
                 data-state={selection.selected.includes(mv.id) ? 'selected' : undefined}
                 className="movement-row group/row hover:bg-list-hover focus-within:bg-list-hover"
               >
-                {canBulkDelete && <TableCell className="w-10 align-top"><Checkbox aria-label={`Selecionar andamento de ${dateTime(mv.occurredAt)}`} checked={selection.selected.includes(mv.id)} disabled={selection.busy || !mv.permissions?.canDelete} onCheckedChange={checked => selection.toggle(mv, checked === true)} /></TableCell>}
-                <TableCell className={cn('hidden py-3 align-top tabular-nums @md:table-cell', canBulkDelete ? 'pl-0' : 'pl-(--movement-inset)')}>
+                {canBulkDelete && (
+                  <TableCell className="w-10 align-top">
+                    <Checkbox
+                      aria-label={`Selecionar andamento de ${dateTime(mv.occurredAt)}`}
+                      checked={selection.selected.includes(mv.id)}
+                      disabled={selection.busy || !mv.permissions?.canDelete}
+                      onCheckedChange={(checked) => selection.toggle(mv, checked === true)}
+                    />
+                  </TableCell>
+                )}
+                <TableCell
+                  className={cn(
+                    'hidden py-3 align-top tabular-nums @md:table-cell',
+                    canBulkDelete ? 'pl-0' : 'pl-(--movement-inset)',
+                  )}
+                >
                   <span className="block font-normal">{day}</span>
                   {hour && <span className="block text-muted-foreground">{hour}</span>}
                 </TableCell>
-                <TableCell className={cn('py-3 align-top whitespace-normal [overflow-wrap:anywhere]', !canBulkDelete && '@max-md:pl-(--movement-inset)')}>
+                <TableCell
+                  className={cn(
+                    'py-3 align-top whitespace-normal [overflow-wrap:anywhere]',
+                    !canBulkDelete && '@max-md:pl-(--movement-inset)',
+                  )}
+                >
                   <span className="mb-1 block text-xs font-normal text-muted-foreground tabular-nums @md:hidden">
                     {day}
                     {hour && ` · ${hour}`}
                   </span>
                   {showMatter && mv.matter && (
-                    <Link className="mb-1 block text-sm font-normal" to={`/app/matters/${mv.matter.id}?tab=events`}>
+                    <Link
+                      className="mb-1 block text-sm font-normal"
+                      to={`/app/matters/${mv.matter.id}?tab=events`}
+                    >
                       {mv.matter.title}
                     </Link>
                   )}
@@ -360,7 +425,11 @@ export function MovementList({
                   {(mv.source === 'MANUAL' || mv.shareWithClient || instance || by) && (
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                       {mv.source === 'MANUAL' && <Badge wrap>Registro manual</Badge>}
-                      {mv.shareWithClient && <Badge tone="info" wrap>Compartilhado com o cliente</Badge>}
+                      {mv.shareWithClient && (
+                        <Badge tone="info" wrap>
+                          Compartilhado com o cliente
+                        </Badge>
+                      )}
                       {instance && <span>{instance}</span>}
                       {by && <span className="@2xl:hidden">Movimentado por: {by}</span>}
                     </div>
@@ -433,9 +502,20 @@ function MovementActivityLinks({ movement }: { movement: Movement }) {
   return movement.linkedActivities?.map((activity) => {
     const next = new URLSearchParams(params);
     next.set('activity', activity.id);
-    const label = [activity.title, activity.startAt && dateTime(activity.startAt), activity.status !== 'OPEN' && ACTIVITY_STATUS_LABEL[activity.status]].filter(Boolean).join(' · ');
+    const label = [
+      activity.title,
+      activity.startAt && dateTime(activity.startAt),
+      activity.status !== 'OPEN' && ACTIVITY_STATUS_LABEL[activity.status],
+    ]
+      .filter(Boolean)
+      .join(' · ');
     return (
-      <Link key={activity.id} to={{ search: next.toString() }} preventScrollReset className="mt-1.5 flex w-fit max-w-full items-center gap-1.5 text-xs font-normal">
+      <Link
+        key={activity.id}
+        to={{ search: next.toString() }}
+        preventScrollReset
+        className="mt-1.5 flex w-fit max-w-full items-center gap-1.5 text-xs font-normal"
+      >
         <Icon name="calendar-check" size="xs" className="shrink-0" aria-hidden />
         <span>{label}</span>
       </Link>
@@ -451,7 +531,11 @@ export function useMovementHearings(matter: { id: string; title: string; cnjNumb
   const suggestions = useQuery({
     queryKey: ['matters', matter.id, 'hearing-suggestions'],
     queryFn: ({ signal }) =>
-      api.get<{ items: MovementHearingSuggestion[] }>(`/matters/${matter.id}/hearing-suggestions`, undefined, { signal }),
+      api.get<{ items: MovementHearingSuggestion[] }>(
+        `/matters/${matter.id}/hearing-suggestions`,
+        undefined,
+        { signal },
+      ),
   });
   return (movement: Movement) => (
     <>
@@ -497,18 +581,16 @@ export function MatterEvents({
   const located = useQuery({
     queryKey: ['matters', matter.id, 'movements', 'position', movementId, filters],
     queryFn: ({ signal }) =>
-      api.get<{ position: number }>(`/matters/${matter.id}/movements/${movementId}/position`, filters, { signal }),
+      api.get<{ position: number }>(`/matters/${matter.id}/movements/${movementId}/position`, filters, {
+        signal,
+      }),
     enabled: !!movementId,
     gcTime: 0,
   });
   const { query, pagination } = usePagedQuery({
     queryKey: ['matters', matter.id, 'movements', filters],
     queryFn: (page, signal) =>
-      api.get<Page>(
-        `/matters/${matter.id}/movements`,
-        { ...filters, ...page },
-        { signal },
-      ),
+      api.get<Page>(`/matters/${matter.id}/movements`, { ...filters, ...page }, { signal }),
     enabled: !movementId || !located.isPending,
   });
   const movementHearings = useMovementHearings(matter);
@@ -563,7 +645,9 @@ export function MatterEvents({
           />
         )}
         {!query.isLoading && !locating && items.length > 0 && (
-          <span className="text-sm text-muted-foreground">{plural(query.data?.total ?? items.length, 'andamento', 'andamentos')}</span>
+          <span className="text-sm text-muted-foreground">
+            {plural(query.data?.total ?? items.length, 'andamento', 'andamentos')}
+          </span>
         )}
         {!perms.readOnly && (
           <div className="ml-auto flex">
@@ -585,7 +669,7 @@ export function MatterEvents({
               items={items}
               caption="Andamentos do processo"
               selectable={false}
-              instanceOf={(mv) => (mv.instanceId ? instances.get(mv.instanceId) ?? null : null)}
+              instanceOf={(mv) => (mv.instanceId ? (instances.get(mv.instanceId) ?? null) : null)}
               onEdit={actions.edit}
               onDelete={actions.remove}
               onCreateActivity={onCreateActivity}

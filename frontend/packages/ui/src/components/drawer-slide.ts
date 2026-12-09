@@ -33,7 +33,8 @@ const shown = (node: HTMLElement) => node.isConnected && !node.hidden && node.st
 export function slideIn(node: HTMLElement) {
   if (entered.has(node) || !canAnimate(node)) return;
   entered.add(node);
-  if (shown(node)) entering.set(node, node.animate([{ transform: OFFSCREEN }, { transform: 'none' }], DRAWER_SLIDE.enter));
+  if (shown(node))
+    entering.set(node, node.animate([{ transform: OFFSCREEN }, { transform: 'none' }], DRAWER_SLIDE.enter));
 }
 
 /**
@@ -45,8 +46,11 @@ export function slideOut(node: HTMLElement) {
   if (!canAnimate(node) || !shown(node)) return;
   // Fechada no meio da entrada, sai de onde está.
   const from = entering.get(node)?.playState === 'running' ? getComputedStyle(node).transform : 'none';
-  const scrolled = [node, ...node.querySelectorAll<HTMLElement>('*')]
-    .flatMap((element, index) => (element.scrollTop || element.scrollLeft ? [{ index, top: element.scrollTop, left: element.scrollLeft }] : []));
+  const scrolled = [node, ...node.querySelectorAll<HTMLElement>('*')].flatMap((element, index) =>
+    element.scrollTop || element.scrollLeft
+      ? [{ index, top: element.scrollTop, left: element.scrollLeft }]
+      : [],
+  );
   queueMicrotask(() => {
     if (node.isConnected) return;
     entering.delete(node);
@@ -55,12 +59,20 @@ export function slideOut(node: HTMLElement) {
     const elements = [ghost, ...ghost.querySelectorAll<HTMLElement>('*')];
     for (const { index, top, left } of scrolled) {
       const element = elements[index];
-      if (element) { element.scrollTop = top; element.scrollLeft = left; }
+      if (element) {
+        element.scrollTop = top;
+        element.scrollLeft = left;
+      }
     }
-    const remove = () => { clearTimeout(fallback); ghost.remove(); };
+    const remove = () => {
+      clearTimeout(fallback);
+      ghost.remove();
+    };
     // Numa aba em segundo plano a animação não anda: a cópia sai mesmo assim.
     const fallback = setTimeout(remove, DRAWER_SLIDE.exit.duration + 500);
-    ghost.animate([{ transform: from }, { transform: OFFSCREEN }], { ...DRAWER_SLIDE.exit, fill: 'forwards' }).finished.then(remove, remove);
+    ghost
+      .animate([{ transform: from }, { transform: OFFSCREEN }], { ...DRAWER_SLIDE.exit, fill: 'forwards' })
+      .finished.then(remove, remove);
   });
 }
 
@@ -78,7 +90,8 @@ function copy(node: HTMLElement) {
     else target.value = field.value;
     if (field instanceof HTMLInputElement) (target as HTMLInputElement).checked = field.checked;
   });
-  for (const name of ['role', 'aria-modal', 'aria-labelledby', 'aria-describedby']) ghost.removeAttribute(name);
+  for (const name of ['role', 'aria-modal', 'aria-labelledby', 'aria-describedby'])
+    ghost.removeAttribute(name);
   for (const element of [ghost, ...ghost.querySelectorAll('[id], [data-overlay-layer]')]) {
     element.removeAttribute('id');
     element.removeAttribute('data-overlay-layer');

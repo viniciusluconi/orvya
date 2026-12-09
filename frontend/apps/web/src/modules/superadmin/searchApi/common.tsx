@@ -40,13 +40,22 @@ type TestResult = {
 export type Test = { at: string; ok: boolean; message: string } | null;
 export type Page<T> = { items: T[]; total: number };
 export const when = (value?: string | null) => (value ? dateTime(value) : '—');
-export const usd = (value: number | null | undefined, digits = 2) => (value == null ? '—' : value.toLocaleString('pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits }));
-export function useData<T>(path: string, params: Record<string, string | number> = {}, enabled = true, pollUntil?: (data: T | undefined) => boolean) {
+export const usd = (value: number | null | undefined, digits = 2) =>
+  value == null
+    ? '—'
+    : value.toLocaleString('pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+export function useData<T>(
+  path: string,
+  params: Record<string, string | number> = {},
+  enabled = true,
+  pollUntil?: (data: T | undefined) => boolean,
+) {
   return useQuery({
     queryKey: [...KEY, path, params],
     queryFn: ({ signal }: { signal: AbortSignal }) => api.get<T>(API_BASE + path, params, { signal }),
     // Acompanhamento de job para no erro (404 de job expirado ou de outro usuário); listas seguem no ciclo de 30 s.
-    refetchInterval: query => pollUntil ? (query.state.status !== 'error' && pollUntil(query.state.data) ? 3000 : false) : 30000,
+    refetchInterval: (query) =>
+      pollUntil ? (query.state.status !== 'error' && pollUntil(query.state.data) ? 3000 : false) : 30000,
     enabled,
   });
 }
@@ -87,11 +96,23 @@ const LABELS: Record<string, string> = {
 };
 /** Em execução no azul de informação, como nos demais selos de situação do app (`StatusBadge`). */
 const STATUS_TONE: Record<string, 'success' | 'warning' | 'danger' | 'info'> = {
-  WORKING: 'success', SUCCESS: 'success', SOLVED: 'success', DONE: 'success', RUNNING: 'info',
-  UNSTABLE: 'warning', PENDING: 'warning', NOT_CONFIGURED: 'warning',
-  ERROR: 'danger', PROBLEM: 'danger', FAILED: 'danger', REFUSED: 'danger', REJECTED: 'danger',
+  WORKING: 'success',
+  SUCCESS: 'success',
+  SOLVED: 'success',
+  DONE: 'success',
+  RUNNING: 'info',
+  UNSTABLE: 'warning',
+  PENDING: 'warning',
+  NOT_CONFIGURED: 'warning',
+  ERROR: 'danger',
+  PROBLEM: 'danger',
+  FAILED: 'danger',
+  REFUSED: 'danger',
+  REJECTED: 'danger',
 };
-export const Status = ({ value }: { value: string }) => <Badge tone={STATUS_TONE[value] ?? 'neutral'}>{LABELS[value] ?? value}</Badge>;
+export const Status = ({ value }: { value: string }) => (
+  <Badge tone={STATUS_TONE[value] ?? 'neutral'}>{LABELS[value] ?? value}</Badge>
+);
 export function PeriodSelect({ value, onChange }: { value: Period; onChange: (p: Period) => void }) {
   return (
     <Select
@@ -110,14 +131,26 @@ export function PeriodSelect({ value, onChange }: { value: Period; onChange: (p:
 }
 /** Linha "Último teste" dos cartões de situação: data e mensagem gravadas (vermelho quando falhou). */
 export function testRow(value?: Test): [ReactNode, ReactNode] {
-  return ['Último teste', value ? <span className={value.ok ? undefined : 'text-destructive'}>{when(value.at)} · {value.message}</span> : 'Nunca testado'];
+  return [
+    'Último teste',
+    value ? (
+      <span className={value.ok ? undefined : 'text-destructive'}>
+        {when(value.at)} · {value.message}
+      </span>
+    ) : (
+      'Nunca testado'
+    ),
+  ];
 }
 
 /** Link do portal ou da documentação oficial, no cabeçalho dos cartões de situação (`Card` com `rows`); abre em nova aba. */
 export function OfficialLink({ href, label }: { href: string; label: string }) {
   return (
     <Button variant="link" size="sm" asChild>
-      <a href={href} target="_blank" rel="noreferrer">{label}<ExternalLink aria-hidden /></a>
+      <a href={href} target="_blank" rel="noreferrer">
+        {label}
+        <ExternalLink aria-hidden />
+      </a>
     </Button>
   );
 }
@@ -126,10 +159,14 @@ export function OfficialLink({ href, label }: { href: string; label: string }) {
 function TestSteps({ steps }: { steps?: TestResult['steps'] }) {
   if (!steps?.length) return null;
   return (
-    <ul className="m-0 basis-full list-none space-y-0.5 p-0 pt-1 text-sm text-muted-foreground [overflow-wrap:anywhere]" aria-label="Etapas do teste">
+    <ul
+      className="m-0 basis-full list-none space-y-0.5 p-0 pt-1 text-sm text-muted-foreground [overflow-wrap:anywhere]"
+      aria-label="Etapas do teste"
+    >
       {steps.map((s) => (
         <li key={s.label}>
-          <Icon name={s.ok ? 'check' : 'times'} size="xs" aria-label={s.ok ? 'Sucesso' : 'Falha'} /> {s.label}: {s.message}
+          <Icon name={s.ok ? 'check' : 'times'} size="xs" aria-label={s.ok ? 'Sucesso' : 'Falha'} /> {s.label}
+          : {s.message}
         </li>
       ))}
     </ul>
@@ -153,7 +190,12 @@ export function TestButton({
   return (
     <>
       {p.canWrite && (
-        <Button variant="outline" className="max-w-full max-sm:h-auto max-sm:min-h-(--control-h-md) max-sm:py-2 max-sm:whitespace-normal" loading={test.pending} onClick={() => test.run(body)}>
+        <Button
+          variant="outline"
+          className="max-w-full max-sm:h-auto max-sm:min-h-(--control-h-md) max-sm:py-2 max-sm:whitespace-normal"
+          loading={test.pending}
+          onClick={() => test.run(body)}
+        >
           {label}
         </Button>
       )}
@@ -208,7 +250,13 @@ export type FormField = {
   group?: string;
 };
 /** Bloco do formulário: metade da largura (ao lado de outro) ou a linha toda (`wide`), com os campos em colunas. */
-export type FormGroup = { id: string; title: string; description?: ReactNode; aside?: ReactNode; wide?: boolean };
+export type FormGroup = {
+  id: string;
+  title: string;
+  description?: ReactNode;
+  aside?: ReactNode;
+  wide?: boolean;
+};
 export function SettingsForm({
   schema,
   values,
@@ -294,9 +342,37 @@ export function SettingsForm({
           )}
         />
       ) : f.type === 'percent' ? (
-        <Controller control={form.control} name={f.name} render={({ field }) => <TextInput aria-label={f.label} type="number" min={0} max={100} step={1} value={field.value == null ? '' : String(Number(field.value) * 100)} onChange={event => field.onChange(event.target.value === '' ? '' : Number(event.target.value) / 100)} />} />
+        <Controller
+          control={form.control}
+          name={f.name}
+          render={({ field }) => (
+            <TextInput
+              aria-label={f.label}
+              type="number"
+              min={0}
+              max={100}
+              step={1}
+              value={field.value == null ? '' : String(Number(field.value) * 100)}
+              onChange={(event) =>
+                field.onChange(event.target.value === '' ? '' : Number(event.target.value) / 100)
+              }
+            />
+          )}
+        />
       ) : f.type === 'cpf' ? (
-        <Controller control={form.control} name={f.name} render={({ field }) => <MaskedInput aria-label={f.label} mask="cpf" autoComplete="off" value={field.value == null ? '' : String(field.value)} onChange={field.onChange} />} />
+        <Controller
+          control={form.control}
+          name={f.name}
+          render={({ field }) => (
+            <MaskedInput
+              aria-label={f.label}
+              mask="cpf"
+              autoComplete="off"
+              value={field.value == null ? '' : String(field.value)}
+              onChange={field.onChange}
+            />
+          )}
+        />
       ) : (
         <TextInput
           {...form.register(f.name)}
@@ -312,7 +388,9 @@ export function SettingsForm({
       <fieldset disabled={!perms.canWrite || mutation.isPending} className="m-0 min-w-0 border-0 p-0">
         {groups ? (
           <div className="flex flex-col gap-4">
-            {visible.some((f) => !f.group) && <FormRow cols={2}>{visible.filter((f) => !f.group).map(renderField)}</FormRow>}
+            {visible.some((f) => !f.group) && (
+              <FormRow cols={2}>{visible.filter((f) => !f.group).map(renderField)}</FormRow>
+            )}
             <div className="grid gap-4 md:grid-cols-2">
               {groups.map((g) => (
                 <section
@@ -322,12 +400,18 @@ export function SettingsForm({
                 >
                   <div className="mb-3 flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <h3 id={`form-group-${g.id}`} className="m-0 text-sm font-semibold">{g.title}</h3>
-                      {g.description && <p className="m-0 mt-1 text-xs text-muted-foreground">{g.description}</p>}
+                      <h3 id={`form-group-${g.id}`} className="m-0 text-sm font-semibold">
+                        {g.title}
+                      </h3>
+                      {g.description && (
+                        <p className="m-0 mt-1 text-xs text-muted-foreground">{g.description}</p>
+                      )}
                     </div>
                     {g.aside}
                   </div>
-                  <FormRow cols={g.wide ? 2 : 1}>{visible.filter((f) => f.group === g.id).map(renderField)}</FormRow>
+                  <FormRow cols={g.wide ? 2 : 1}>
+                    {visible.filter((f) => f.group === g.id).map(renderField)}
+                  </FormRow>
                 </section>
               ))}
             </div>
@@ -338,7 +422,11 @@ export function SettingsForm({
       </fieldset>
       {perms.canWrite && (
         <div className="form-actions">
-          {form.formState.isDirty && <Button variant="outline" disabled={mutation.isPending} onClick={() => form.reset(values)}>Descartar</Button>}
+          {form.formState.isDirty && (
+            <Button variant="outline" disabled={mutation.isPending} onClick={() => form.reset(values)}>
+              Descartar
+            </Button>
+          )}
           <Button type="submit" loading={mutation.isPending}>
             {saveLabel}
           </Button>
@@ -383,7 +471,20 @@ function CertificateDrop({ value, onChange }: { value: string; onChange: (base64
 function HostsInput({ values, onChange }: { values: string[]; onChange: (values: string[]) => void }) {
   const [text, setText] = useState(values.join(', '));
   useEffect(() => setText(values.join(', ')), [JSON.stringify(values)]);
-  return <TextInput value={text} onChange={(event) => setText(event.target.value)} onBlur={() => onChange(text.split(',').map((host) => host.trim()).filter(Boolean))} />;
+  return (
+    <TextInput
+      value={text}
+      onChange={(event) => setText(event.target.value)}
+      onBlur={() =>
+        onChange(
+          text
+            .split(',')
+            .map((host) => host.trim())
+            .filter(Boolean),
+        )
+      }
+    />
+  );
 }
 
 /** Teste de um tribunal na linha da lista: o desfecho vem no toast (as etapas ficam na página do tribunal). */
@@ -394,11 +495,25 @@ export function CourtTestButton({ slug, acronym }: { slug: string; acronym: stri
     outcome: (r) => ({ tone: r.ok ? 'success' : 'error', message: `${acronym}: ${r.message}` }),
     onDone: () => void qc.invalidateQueries({ queryKey: KEY }),
   });
-  return <Button variant="outline" size="sm" loading={test.pending} onClick={() => test.run({})}>Testar</Button>;
+  return (
+    <Button variant="outline" size="sm" loading={test.pending} onClick={() => test.run({})}>
+      Testar
+    </Button>
+  );
 }
 
 /** Interruptor de um tribunal na linha da lista (só o dele; o resto da configuração fica na página do tribunal). */
-export function CourtSwitch({ slug, acronym, enabled, disabled = false }: { slug: string; acronym: string; enabled: boolean; disabled?: boolean }) {
+export function CourtSwitch({
+  slug,
+  acronym,
+  enabled,
+  disabled = false,
+}: {
+  slug: string;
+  acronym: string;
+  enabled: boolean;
+  disabled?: boolean;
+}) {
   const qc = useQueryClient();
   const toast = useToast();
   const m = useMutation({
@@ -420,7 +535,15 @@ export function CourtSwitch({ slug, acronym, enabled, disabled = false }: { slug
 }
 
 /** "Só JUS.BR" de um tribunal: sem consulta ao sistema dele (sem login e sem CAPTCHA), direto ao JUS.BR/DJEN. */
-export function JusbrOnlySwitch({ slug, acronym, jusbrOnly }: { slug: string; acronym: string; jusbrOnly: boolean }) {
+export function JusbrOnlySwitch({
+  slug,
+  acronym,
+  jusbrOnly,
+}: {
+  slug: string;
+  acronym: string;
+  jusbrOnly: boolean;
+}) {
   const qc = useQueryClient();
   const toast = useToast();
   const m = useMutation({
@@ -468,4 +591,12 @@ export function StateDot({ state, title }: { state: BoardState; title?: string }
 
 /** Situação dos conectores (WORKING…) no mesmo ponto colorido do quadro. */
 export const courtState = (status: string): BoardState =>
-  status === 'WORKING' ? 'OPERATIONAL' : status === 'UNSTABLE' ? 'SLOW' : status === 'ERROR' ? 'DOWN' : status === 'DISABLED' ? 'OFF' : 'UNKNOWN';
+  status === 'WORKING'
+    ? 'OPERATIONAL'
+    : status === 'UNSTABLE'
+      ? 'SLOW'
+      : status === 'ERROR'
+        ? 'DOWN'
+        : status === 'DISABLED'
+          ? 'OFF'
+          : 'UNKNOWN';

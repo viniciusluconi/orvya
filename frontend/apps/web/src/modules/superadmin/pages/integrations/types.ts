@@ -1,5 +1,16 @@
 /** Visão geral das integrações (GET /superadmin/integrations/overview). */
-export type IntegrationKey = 'asaas' | 'office-charges' | 'smtp' | 'storage' | 'google' | 'odsign' | 'ads-conversions' | 'fabrica-calculos' | 'courts' | 'indices' | 'github';
+export type IntegrationKey =
+  | 'asaas'
+  | 'office-charges'
+  | 'smtp'
+  | 'storage'
+  | 'google'
+  | 'odsign'
+  | 'ads-conversions'
+  | 'fabrica-calculos'
+  | 'courts'
+  | 'indices'
+  | 'github';
 
 /** Integrações › Fábrica de Cálculos (GET /superadmin/integrations/fabrica-calculos). */
 export interface FabricaCalculosConfig {
@@ -42,7 +53,11 @@ export const STATE_TONE: Record<IntegrationState, 'success' | 'danger' | 'warnin
 };
 
 /** Tarefa que o executor está rodando, em processo próprio: o executor segue ativo enquanto ela roda. */
-export interface ExecutorTask { id: string; kind: string; startedAt: string }
+export interface ExecutorTask {
+  id: string;
+  kind: string;
+  startedAt: string;
+}
 
 export interface GitHubConfig {
   enabled: boolean;

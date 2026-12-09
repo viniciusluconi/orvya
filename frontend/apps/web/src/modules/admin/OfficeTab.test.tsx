@@ -8,14 +8,38 @@ import OfficeTab from './OfficeTab';
 
 vi.mock('@/lib/auth', () => ({ useRefreshMe: () => vi.fn() }));
 const clients: QueryClient[] = [];
-afterEach(() => { cleanup(); clients.splice(0).forEach((client) => client.clear()); vi.restoreAllMocks(); });
+afterEach(() => {
+  cleanup();
+  clients.splice(0).forEach((client) => client.clear());
+  vi.restoreAllMocks();
+});
 
 function open(logo?: boolean) {
-  const office = { id: 't1', name: 'Silva Advogados', document: null, oabNumber: null, ccm: null, email: null, phone: null, website: null, address: null, practiceAreas: [], ...(logo === undefined ? {} : { hasLogo: logo }) };
+  const office = {
+    id: 't1',
+    name: 'Silva Advogados',
+    document: null,
+    oabNumber: null,
+    ccm: null,
+    email: null,
+    phone: null,
+    website: null,
+    address: null,
+    practiceAreas: [],
+    ...(logo === undefined ? {} : { hasLogo: logo }),
+  };
   vi.spyOn(api, 'get').mockResolvedValue(office);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
-  render(<QueryClientProvider client={client}><MemoryRouter><FeedbackProvider><OfficeTab /></FeedbackProvider></MemoryRouter></QueryClientProvider>);
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <FeedbackProvider>
+          <OfficeTab />
+        </FeedbackProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
 }
 
 it('com a API anterior (sem hasLogo), o cartão do logotipo não aparece', async () => {
@@ -31,12 +55,18 @@ it('envia o logotipo e mostra o motivo quando o servidor recusa a imagem', async
   expect(await screen.findByRole('img', { name: 'Sem logotipo' })).toBeTruthy();
   // A caixa vazia é um botão (alcançável pelo teclado) que abre a escolha do arquivo oculto.
   const send = screen.getByRole('button', { name: 'Enviar logotipo' });
-  const picker = vi.spyOn(screen.getByLabelText<HTMLInputElement>('Arquivo do logotipo'), 'click').mockImplementation(() => undefined);
+  const picker = vi
+    .spyOn(screen.getByLabelText<HTMLInputElement>('Arquivo do logotipo'), 'click')
+    .mockImplementation(() => undefined);
   send.focus();
   expect(document.activeElement).toBe(send);
   fireEvent.click(send);
   expect(picker).toHaveBeenCalledTimes(1);
-  const upload = vi.spyOn(api, 'upload').mockRejectedValueOnce(new ApiError(422, 'VALIDATION_ERROR', 'Revise os campos indicados', { fieldErrors: [{ path: 'file', message: 'Formato inválido. Envie uma imagem PNG, JPG ou GIF.' }] }));
+  const upload = vi.spyOn(api, 'upload').mockRejectedValueOnce(
+    new ApiError(422, 'VALIDATION_ERROR', 'Revise os campos indicados', {
+      fieldErrors: [{ path: 'file', message: 'Formato inválido. Envie uma imagem PNG, JPG ou GIF.' }],
+    }),
+  );
   const file = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'logo.png', { type: 'image/png' });
   fireEvent.change(screen.getByLabelText('Arquivo do logotipo'), { target: { files: [file] } });
   await waitFor(() => expect(upload).toHaveBeenCalledWith('/office/logo', expect.any(FormData)));
@@ -46,7 +76,9 @@ it('envia o logotipo e mostra o motivo quando o servidor recusa a imagem', async
 
 it('com logotipo, mostra a imagem e remove depois de confirmar', async () => {
   open(true);
-  expect((await screen.findByRole('img', { name: 'Logotipo do escritório' })).getAttribute('src')).toMatch(/^\/api\/v1\/office\/logo\?v=\d+$/);
+  expect((await screen.findByRole('img', { name: 'Logotipo do escritório' })).getAttribute('src')).toMatch(
+    /^\/api\/v1\/office\/logo\?v=\d+$/,
+  );
   const remove = vi.spyOn(api, 'del').mockResolvedValue(undefined as never);
   expect(screen.queryByRole('button', { name: 'Enviar logotipo' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Trocar logotipo' })).toBeTruthy();

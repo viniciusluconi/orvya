@@ -54,7 +54,8 @@ function nextFrameLoad(baseUrl: string): Promise<void> {
   const origin = new URL(baseUrl).origin;
   return new Promise((resolve) => {
     const onMessage = (event: MessageEvent) => {
-      if (event.origin !== origin || typeof event.data !== 'string' || !event.data.startsWith(MESSAGE_PREFIX)) return;
+      if (event.origin !== origin || typeof event.data !== 'string' || !event.data.startsWith(MESSAGE_PREFIX))
+        return;
       if (JSON.parse(event.data.slice(MESSAGE_PREFIX.length)).event !== 'loaded') return;
       window.removeEventListener('message', onMessage);
       // Depois do tratamento do próprio SDK para a mesma mensagem.
@@ -78,7 +79,11 @@ export const chatwootChat = {
     await frameReady;
   },
   identify({ identifier, identifierHash }: ChatwootIdentity, user: { name: string; email: string }) {
-    window.$chatwoot?.setUser(identifier, { name: user.name, email: user.email, identifier_hash: identifierHash });
+    window.$chatwoot?.setUser(identifier, {
+      name: user.name,
+      email: user.email,
+      identifier_hash: identifierHash,
+    });
     window.$chatwoot?.toggleBubbleVisibility('show');
   },
   /** Esquece o usuário e esconde o botão: a tela de login não mostra o chat de quem saiu. */

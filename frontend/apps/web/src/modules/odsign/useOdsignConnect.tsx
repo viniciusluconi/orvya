@@ -43,57 +43,72 @@ export function useOdsignConnect() {
   const [deciding, setDeciding] = useState(false);
   const settled = useRef<string | null>(null);
 
-  const finish = useCallback((attempt: OdsignAttempt) => {
-    if (settled.current === `${attempt.id}:${attempt.status}`) return;
-    settled.current = `${attempt.id}:${attempt.status}`;
-    setWaiting(null);
-    if (attempt.status === 'CONFIRM') {
-      setConfirming(attempt);
-      return;
-    }
-    setConfirming(null);
-    if (attempt.status === 'CONNECTED') {
-      void qc.invalidateQueries({ queryKey: ODSIGN_KEY });
-      void refreshMe();
-      const r = attempt.result;
-      toast.success(r?.accountName ? `ODSign conectado: ${r.accountName}${r.planName ? ` (plano ${r.planName})` : ''}` : 'ODSign conectado.');
-    } else if (attempt.status === 'CANCELED') {
-      toast.info(attempt.message ?? 'A conexão foi cancelada.');
-    } else if (attempt.status === 'FAILED') {
-      toast.error(attempt.message ?? 'Não foi possível conectar o ODSign.');
-    }
-  }, [qc, refreshMe, toast]);
-
-  const check = useCallback(async (attemptId: string) => {
-    try {
-      const attempt = await api.get<OdsignAttempt>(`/odsign/oauth/attempts/${attemptId}`);
-      if (attempt.status !== 'PENDING') finish(attempt);
-    } catch {
-      // A próxima consulta tenta de novo; a espera vence em 10 min.
-    }
-  }, [finish]);
-
-  const start = useCallback(async (mode: ConnectMode) => {
-    // No próprio clique, antes de qualquer espera: senão o navegador bloqueia a janela.
-    const popup = window.open('', WINDOW_NAME, popupFeatures());
-    setBusy(true);
-    try {
-      const r = await api.post<{ attemptId: string; authorizeUrl: string }>('/odsign/oauth/start', { mode });
-      settled.current = null;
-      if (popup) {
-        popup.location.href = r.authorizeUrl;
-        setWaiting({ attemptId: r.attemptId, url: r.authorizeUrl });
-      } else {
-        // Janela bloqueada: o fluxo segue nesta aba e a volta traz às configurações.
-        window.location.assign(r.authorizeUrl);
+  const finish = useCallback(
+    (attempt: OdsignAttempt) => {
+      if (settled.current === `${attempt.id}:${attempt.status}`) return;
+      settled.current = `${attempt.id}:${attempt.status}`;
+      setWaiting(null);
+      if (attempt.status === 'CONFIRM') {
+        setConfirming(attempt);
+        return;
       }
-    } catch (e) {
-      popup?.close();
-      toast.error(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  }, [toast]);
+      setConfirming(null);
+      if (attempt.status === 'CONNECTED') {
+        void qc.invalidateQueries({ queryKey: ODSIGN_KEY });
+        void refreshMe();
+        const r = attempt.result;
+        toast.success(
+          r?.accountName
+            ? `ODSign conectado: ${r.accountName}${r.planName ? ` (plano ${r.planName})` : ''}`
+            : 'ODSign conectado.',
+        );
+      } else if (attempt.status === 'CANCELED') {
+        toast.info(attempt.message ?? 'A conexão foi cancelada.');
+      } else if (attempt.status === 'FAILED') {
+        toast.error(attempt.message ?? 'Não foi possível conectar o ODSign.');
+      }
+    },
+    [qc, refreshMe, toast],
+  );
+
+  const check = useCallback(
+    async (attemptId: string) => {
+      try {
+        const attempt = await api.get<OdsignAttempt>(`/odsign/oauth/attempts/${attemptId}`);
+        if (attempt.status !== 'PENDING') finish(attempt);
+      } catch {
+        // A próxima consulta tenta de novo; a espera vence em 10 min.
+      }
+    },
+    [finish],
+  );
+
+  const start = useCallback(
+    async (mode: ConnectMode) => {
+      // No próprio clique, antes de qualquer espera: senão o navegador bloqueia a janela.
+      const popup = window.open('', WINDOW_NAME, popupFeatures());
+      setBusy(true);
+      try {
+        const r = await api.post<{ attemptId: string; authorizeUrl: string }>('/odsign/oauth/start', {
+          mode,
+        });
+        settled.current = null;
+        if (popup) {
+          popup.location.href = r.authorizeUrl;
+          setWaiting({ attemptId: r.attemptId, url: r.authorizeUrl });
+        } else {
+          // Janela bloqueada: o fluxo segue nesta aba e a volta traz às configurações.
+          window.location.assign(r.authorizeUrl);
+        }
+      } catch (e) {
+        popup?.close();
+        toast.error(errorMessage(e));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [toast],
+  );
 
   // Espera pela volta: canal, mensagem da janela e a consulta periódica.
   useEffect(() => {
@@ -105,7 +120,9 @@ export function useOdsignConnect() {
     };
     const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(CONNECT_CHANNEL) : null;
     if (channel) channel.onmessage = (e) => onResult(e.data);
-    const onMessage = (e: MessageEvent) => { if (e.origin === window.location.origin) onResult(e.data); };
+    const onMessage = (e: MessageEvent) => {
+      if (e.origin === window.location.origin) onResult(e.data);
+    };
     window.addEventListener('message', onMessage);
     const poll = window.setInterval(() => void check(attemptId), POLL_MS);
     const deadline = window.setTimeout(() => {
@@ -121,10 +138,13 @@ export function useOdsignConnect() {
   }, [waiting, check, toast]);
 
   /** Volta pela mesma aba (janela bloqueada) ou de uma página recarregada: `?tentativa=` nas configurações. */
-  const resume = useCallback((attemptId: string) => {
-    settled.current = null;
-    void check(attemptId);
-  }, [check]);
+  const resume = useCallback(
+    (attemptId: string) => {
+      settled.current = null;
+      void check(attemptId);
+    },
+    [check],
+  );
 
   const cancel = async () => {
     const current = waiting?.attemptId ?? confirming?.id;
@@ -160,21 +180,51 @@ export function useOdsignConnect() {
         open={!!waiting}
         onClose={() => void cancel()}
         title="Conclua a conexão na janela do ODSign"
-        description="Entre no ODSign (ou crie a conta) e clique em Permitir. Esta tela segue sozinha quando você terminar." size="narrow"
-        footer={<ModalActions onCancel={() => void cancel()} cancelLoading={deciding} confirmLabel="Abrir de novo" onConfirm={() => { if (waiting) window.open(waiting.url, WINDOW_NAME, popupFeatures()); }} />}
+        description="Entre no ODSign (ou crie a conta) e clique em Permitir. Esta tela segue sozinha quando você terminar."
+        size="narrow"
+        footer={
+          <ModalActions
+            onCancel={() => void cancel()}
+            cancelLoading={deciding}
+            confirmLabel="Abrir de novo"
+            onConfirm={() => {
+              if (waiting) window.open(waiting.url, WINDOW_NAME, popupFeatures());
+            }}
+          />
+        }
       >
-        <p className="m-0 text-sm text-muted-foreground">Não encontrou a janela? Ela pode ter ficado atrás desta.</p>
+        <p className="m-0 text-sm text-muted-foreground">
+          Não encontrou a janela? Ela pode ter ficado atrás desta.
+        </p>
       </Modal>
       <Modal
         open={!!confirming}
         onClose={() => void cancel()}
-        title="A conta ODSign é outra" size="narrow"
-        footer={<ModalActions onCancel={() => void cancel()} cancelDisabled={deciding} confirmLabel="Conectar mesmo assim" onConfirm={() => void confirm()} loading={deciding} />}
+        title="A conta ODSign é outra"
+        size="narrow"
+        footer={
+          <ModalActions
+            onCancel={() => void cancel()}
+            cancelDisabled={deciding}
+            confirmLabel="Conectar mesmo assim"
+            onConfirm={() => void confirm()}
+            loading={deciding}
+          />
+        }
       >
         <p className="m-0 text-sm">
-          Você autorizou a conta <strong>{confirming?.result?.accountName ?? 'nova'}</strong>, mas os envelopes do Orvya são
-          {confirming?.result?.previousAccountName ? <> da conta <strong>{confirming.result.previousAccountName}</strong></> : ' de outra conta ODSign'}.
-          Os envelopes antigos podem não abrir mais pela conta nova. Eles continuam na lista do Orvya, com os vínculos.
+          Você autorizou a conta <strong>{confirming?.result?.accountName ?? 'nova'}</strong>, mas os
+          envelopes do Orvya são
+          {confirming?.result?.previousAccountName ? (
+            <>
+              {' '}
+              da conta <strong>{confirming.result.previousAccountName}</strong>
+            </>
+          ) : (
+            ' de outra conta ODSign'
+          )}
+          . Os envelopes antigos podem não abrir mais pela conta nova. Eles continuam na lista do Orvya, com
+          os vínculos.
         </p>
       </Modal>
     </>

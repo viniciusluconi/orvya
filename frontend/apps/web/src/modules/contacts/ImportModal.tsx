@@ -4,7 +4,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, FileDrop, Modal, Textarea, Field, useToast } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 
-const TEMPLATE = 'nome,tipo,cliente,cpf_cnpj,email,telefone\nMaria Souza,PF,sim,123.456.789-09,maria@exemplo.com.br,(11) 98888-7777\nEmpresa Exemplo Ltda.,PJ,não,,contato@exemplo.com.br,(11) 3333-4444\n';
+const TEMPLATE =
+  'nome,tipo,cliente,cpf_cnpj,email,telefone\nMaria Souza,PF,sim,123.456.789-09,maria@exemplo.com.br,(11) 98888-7777\nEmpresa Exemplo Ltda.,PJ,não,,contato@exemplo.com.br,(11) 3333-4444\n';
 const contacts = (n: number) => `${n} ${n === 1 ? 'contato importado' : 'contatos importados'}`;
 const lines = (n: number) => `${n} ${n === 1 ? 'linha não importada' : 'linhas não importadas'}`;
 
@@ -24,25 +25,48 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
   const m = useMutation({
     mutationFn: () => {
       const f = new FormData();
-      f.append('file', result ? new File([rejected], 'contatos-rejeitados.csv', { type: 'text/csv' }) : files[0]);
+      f.append(
+        'file',
+        result ? new File([rejected], 'contatos-rejeitados.csv', { type: 'text/csv' }) : files[0],
+      );
       return api.upload<ImportResult>('/contacts/import', f);
     },
     onMutate: () => toast.loading(result ? 'Reimportando linhas rejeitadas…' : 'Importando contatos…'),
     onSuccess: (r, _v, id) => {
-      setResult(previous => ({ ...r, created: (previous?.created ?? 0) + r.created }));
+      setResult((previous) => ({ ...r, created: (previous?.created ?? 0) + r.created }));
       setRejected(r.rejectedCsv);
       qc.invalidateQueries({ queryKey: ['contacts'] });
       const rejectedLines = r.errors.length;
-      if (!rejectedLines) toast[r.created ? 'success' : 'warning'](r.created ? `${contacts(r.created)}.` : 'Nenhum contato foi encontrado na planilha.', { id });
-      else if (r.created) toast.warning(`${contacts(r.created)}. ${lines(rejectedLines)}.`, { id, description: 'Corrija as linhas rejeitadas e reimporte.' });
-      else toast.error(`Nenhum contato foi importado. ${lines(rejectedLines)}.`, { id, description: 'Corrija as linhas rejeitadas e reimporte.' });
+      if (!rejectedLines)
+        toast[r.created ? 'success' : 'warning'](
+          r.created ? `${contacts(r.created)}.` : 'Nenhum contato foi encontrado na planilha.',
+          { id },
+        );
+      else if (r.created)
+        toast.warning(`${contacts(r.created)}. ${lines(rejectedLines)}.`, {
+          id,
+          description: 'Corrija as linhas rejeitadas e reimporte.',
+        });
+      else
+        toast.error(`Nenhum contato foi importado. ${lines(rejectedLines)}.`, {
+          id,
+          description: 'Corrija as linhas rejeitadas e reimporte.',
+        });
     },
     // A planilha recusada inteira (cabeçalho, linhas demais, aspas abertas) traz o motivo no campo `file`.
-    onError: (e, _v, id) => toast.error(e instanceof ApiError ? e.fieldErrors.file ?? errorMessage(e) : errorMessage(e), { id }),
+    onError: (e, _v, id) =>
+      toast.error(e instanceof ApiError ? (e.fieldErrors.file ?? errorMessage(e)) : errorMessage(e), { id }),
   });
-  const editor = useEditorGuard({ files: files.map(file => file.name), rejected }, m.isPending);
+  const editor = useEditorGuard({ files: files.map((file) => file.name), rejected }, m.isPending);
   const requestClose = () => editor.close(onClose);
-  const downloadRejected = () => { const url = URL.createObjectURL(new Blob([rejected], { type: 'text/csv;charset=utf-8' })); const link = document.createElement('a'); link.href = url; link.download = 'contatos-rejeitados.csv'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
+  const downloadRejected = () => {
+    const url = URL.createObjectURL(new Blob([rejected], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'contatos-rejeitados.csv';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
   const downloadTemplate = () => {
     const url = URL.createObjectURL(new Blob(['﻿' + TEMPLATE], { type: 'text/csv;charset=utf-8' }));
     const a = document.createElement('a');
@@ -58,13 +82,27 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
       title="Importar planilha de contatos"
       footer={
         result ? (
-          <><Button variant="outline" onClick={requestClose}>Concluir</Button>{result.errors.length > 0 && <Button disabled={!rejected.trim()} loading={m.isPending} onClick={() => m.mutate()}>Reimportar</Button>}</>
+          <>
+            <Button variant="outline" onClick={requestClose}>
+              Concluir
+            </Button>
+            {result.errors.length > 0 && (
+              <Button disabled={!rejected.trim()} loading={m.isPending} onClick={() => m.mutate()}>
+                Reimportar
+              </Button>
+            )}
+          </>
         ) : (
           <>
             <Button variant="cancel" onClick={requestClose}>
               Cancelar
             </Button>
-            <Button variant="default" disabled={!files.length} loading={m.isPending} onClick={() => m.mutate()}>
+            <Button
+              variant="default"
+              disabled={!files.length}
+              loading={m.isPending}
+              onClick={() => m.mutate()}
+            >
               Importar
             </Button>
           </>
@@ -85,9 +123,13 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
                   </li>
                 ))}
               </ul>
-              <Field label="Corrigir linhas rejeitadas (CSV)" hint="Só estas linhas são reenviadas."><Textarea rows={6} value={rejected} onChange={event => setRejected(event.target.value)} /></Field>
+              <Field label="Corrigir linhas rejeitadas (CSV)" hint="Só estas linhas são reenviadas.">
+                <Textarea rows={6} value={rejected} onChange={(event) => setRejected(event.target.value)} />
+              </Field>
               <div>
-                <Button variant="link" size="sm" onClick={downloadRejected}>Baixar linhas rejeitadas</Button>
+                <Button variant="link" size="sm" onClick={downloadRejected}>
+                  Baixar linhas rejeitadas
+                </Button>
               </div>
             </>
           )}
@@ -96,9 +138,18 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
         <div className="stack-sm">
           <p className="m-0">
             Arquivo <strong>.csv</strong> no formato da planilha modelo, com até 5.000 contatos.{' '}
-            <Button variant="link" size="inline" className="align-baseline" onClick={downloadTemplate}>Baixar planilha modelo</Button>
+            <Button variant="link" size="inline" className="align-baseline" onClick={downloadTemplate}>
+              Baixar planilha modelo
+            </Button>
           </p>
-          <FileDrop files={files} onChange={(f) => setFiles(f.slice(-1))} multiple={false} accept=".csv,text/csv" label="Arraste a planilha aqui ou clique para carregar" buttonLabel="Enviar planilha" />
+          <FileDrop
+            files={files}
+            onChange={(f) => setFiles(f.slice(-1))}
+            multiple={false}
+            accept=".csv,text/csv"
+            label="Arraste a planilha aqui ou clique para carregar"
+            buttonLabel="Enviar planilha"
+          />
         </div>
       )}
     </Modal>

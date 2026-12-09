@@ -2,8 +2,27 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  activeFilters, Autocomplete, Banner, Button, Chip, COLUMN_WIDTH, EmptyState, FilterButton, FilterChips, FilterSection, Icon, IconButton, PageHeader, Pagination, RowMenu,
-  SearchField, PageLoading, Sub, useToast, type AcOption, type FilterGroup,
+  activeFilters,
+  Autocomplete,
+  Banner,
+  Button,
+  Chip,
+  COLUMN_WIDTH,
+  EmptyState,
+  FilterButton,
+  FilterChips,
+  FilterSection,
+  Icon,
+  IconButton,
+  PageHeader,
+  Pagination,
+  RowMenu,
+  SearchField,
+  PageLoading,
+  Sub,
+  useToast,
+  type AcOption,
+  type FilterGroup,
 } from '@orvya/ui';
 import { BulkTable } from '@/components/BulkTable';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -26,12 +45,23 @@ const SITUATION_KEYS: string[] = SITUATIONS.map((s) => s.value);
 /** Processo vinculado: o código e o nome (para a etiqueta) no mesmo rascunho do painel. */
 const MATTER_FIELDS = ['matterId', 'matterLabel'] as const;
 /** Remetente numa caixa só: marcada, a lista mostra os enviados pelo Orvya pela pessoa. */
-const SENDER_GROUP: FilterGroup = { key: 'sender', title: 'Remetente', multiple: true, options: [{ value: 'mine', label: 'Enviados por mim' }] };
+const SENDER_GROUP: FilterGroup = {
+  key: 'sender',
+  title: 'Remetente',
+  multiple: true,
+  options: [{ value: 'mine', label: 'Enviados por mim' }],
+};
 
 function matterField(draft: Record<string, string>, set: (patch: Record<string, string>) => void) {
   return (
     <FilterSection title="Processo">
-      <Autocomplete aria-label="Filtrar por processo" placeholder="Todos os processos" value={draft.matterId ? { id: draft.matterId, label: draft.matterLabel } : null} onChange={(o) => set({ matterId: o?.id ?? '', matterLabel: o?.label ?? '' })} load={suggest('matter')} />
+      <Autocomplete
+        aria-label="Filtrar por processo"
+        placeholder="Todos os processos"
+        value={draft.matterId ? { id: draft.matterId, label: draft.matterLabel } : null}
+        onChange={(o) => set({ matterId: o?.id ?? '', matterLabel: o?.label ?? '' })}
+        load={suggest('matter')}
+      />
     </FilterSection>
   );
 }
@@ -46,21 +76,43 @@ const LINK_ICON = 'mt-0.5 shrink-0';
  */
 function EnvelopeName({ e }: { e: EnvelopeItem }) {
   const recipients = e.recipientsText.toLocaleLowerCase('pt-BR');
-  const contact = e.contact && !recipients.includes(e.contact.name.toLocaleLowerCase('pt-BR')) ? e.contact : null;
+  const contact =
+    e.contact && !recipients.includes(e.contact.name.toLocaleLowerCase('pt-BR')) ? e.contact : null;
   return (
     <>
-      <Link to={envelopePath(e.id)} className="font-medium text-foreground no-underline underline-offset-2 hover:text-foreground hover:underline" onClick={(ev) => ev.stopPropagation()}>{e.subject}</Link>
+      <Link
+        to={envelopePath(e.id)}
+        className="font-medium text-foreground no-underline underline-offset-2 hover:text-foreground hover:underline"
+        onClick={(ev) => ev.stopPropagation()}
+      >
+        {e.subject}
+      </Link>
       <Sub>{e.recipientsText ? `Para: ${e.recipientsText}` : 'Sem destinatários'}</Sub>
       {(contact || e.matter || e.deletedBy?.name) && (
         <span className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
           {contact && (
-            <span className={LINK_ITEM}><Icon name="user" size="xs" aria-hidden className={LINK_ICON} /><span><span className="sr-only">Contato: </span>{contact.name}</span></span>
+            <span className={LINK_ITEM}>
+              <Icon name="user" size="xs" aria-hidden className={LINK_ICON} />
+              <span>
+                <span className="sr-only">Contato: </span>
+                {contact.name}
+              </span>
+            </span>
           )}
           {e.matter && (
-            <span className={LINK_ITEM}><Icon name="folder" size="xs" aria-hidden className={LINK_ICON} /><span><span className="sr-only">Processo: </span>{e.matter.title}</span></span>
+            <span className={LINK_ITEM}>
+              <Icon name="folder" size="xs" aria-hidden className={LINK_ICON} />
+              <span>
+                <span className="sr-only">Processo: </span>
+                {e.matter.title}
+              </span>
+            </span>
           )}
           {e.deletedBy?.name && (
-            <span className={LINK_ITEM}><Icon name="trash-alt" size="xs" aria-hidden className={LINK_ICON} /><span>{`Excluído por ${e.deletedBy.name}`}</span></span>
+            <span className={LINK_ITEM}>
+              <Icon name="trash-alt" size="xs" aria-hidden className={LINK_ICON} />
+              <span>{`Excluído por ${e.deletedBy.name}`}</span>
+            </span>
           )}
         </span>
       )}
@@ -87,7 +139,8 @@ export default function EnvelopesPage() {
   // Com a conexão parada (reconectar, conta parada, desfeita no ODSign), o espelho continua: a lista abre com o aviso.
   const hasMirror = connected || !!connection.data?.status;
   const situationParam = params.get('situacao') ?? params.get('pasta');
-  const situation = (situationParam && SITUATION_KEYS.includes(situationParam) ? situationParam : '') as Situation | '';
+  const situation = (situationParam && SITUATION_KEYS.includes(situationParam) ? situationParam : '') as
+    Situation | '';
   const deleted = situation === 'deleted';
   const counts = useFolderCounts(hasMirror);
   const [q, setQ] = useState('');
@@ -100,13 +153,29 @@ export default function EnvelopesPage() {
 
   // Sem recorte de data: a lista vem da alteração mais recente para a mais antiga, e a paginação cuida do resto.
   const filters = {
-    folder: situation || 'all', q: dq || undefined, period: 'all', sender, matterId: matter?.id, sort: sort.key, dir: sort.dir,
+    folder: situation || 'all',
+    q: dq || undefined,
+    period: 'all',
+    sender,
+    matterId: matter?.id,
+    sort: sort.key,
+    dir: sort.dir,
   };
   const narrowed = !!(dq || sender !== 'all' || matter);
   const hasFilters = narrowed || !!situation;
-  const { query: list, rows, total, pagination } = usePagedQuery({
+  const {
+    query: list,
+    rows,
+    total,
+    pagination,
+  } = usePagedQuery({
     queryKey: ['odsign', 'envelopes', filters],
-    queryFn: (page, signal) => api.get<{ items: EnvelopeItem[]; nextCursor: string | null; total: number }>('/odsign/envelopes', { ...filters, ...page }, { signal }),
+    queryFn: (page, signal) =>
+      api.get<{ items: EnvelopeItem[]; nextCursor: string | null; total: number }>(
+        '/odsign/envelopes',
+        { ...filters, ...page },
+        { signal },
+      ),
     enabled: connection.isSuccess,
   });
 
@@ -116,7 +185,12 @@ export default function EnvelopesPage() {
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ODSIGN_KEY });
       const changed = r.imported + r.updated;
-      toast.success(changed ? `Lista atualizada: ${r.imported} novo(s) e ${r.updated} alterado(s).` : 'A lista já estava em dia com o ODSign.', { id: 'odsign-sync' });
+      toast.success(
+        changed
+          ? `Lista atualizada: ${r.imported} novo(s) e ${r.updated} alterado(s).`
+          : 'A lista já estava em dia com o ODSign.',
+        { id: 'odsign-sync' },
+      );
     },
     onError: (e) => toast.error(errorMessage(e), { id: 'odsign-sync' }),
   });
@@ -130,36 +204,69 @@ export default function EnvelopesPage() {
   }, [importing, qc]);
 
   /** A situação fica no endereço, sem criar um passo no histórico a cada troca de filtro. */
-  const setSituation = (next: string) => setParams((p) => {
-    const n = new URLSearchParams(p);
-    n.delete('pasta');
-    if (next) n.set('situacao', next);
-    else n.delete('situacao');
-    return n;
-  }, { replace: true });
-  const clearFilters = () => { setQ(''); setSituation(''); setSender('all'); setMatter(null); };
+  const setSituation = (next: string) =>
+    setParams(
+      (p) => {
+        const n = new URLSearchParams(p);
+        n.delete('pasta');
+        if (next) n.set('situacao', next);
+        else n.delete('situacao');
+        return n;
+      },
+      { replace: true },
+    );
+  const clearFilters = () => {
+    setQ('');
+    setSituation('');
+    setSender('all');
+    setMatter(null);
+  };
 
   // Situações com o total de cada uma (sem os demais filtros), como os números das pastas do app do ODSign.
   const groups: FilterGroup[] = [
     {
-      key: 'situation', title: 'Situação',
-      options: [{ value: '', label: 'Todas', count: counts.data?.all }, ...SITUATIONS.map((s) => ({ value: s.value, label: s.label, count: counts.data?.[s.value] }))],
+      key: 'situation',
+      title: 'Situação',
+      options: [
+        { value: '', label: 'Todas', count: counts.data?.all },
+        ...SITUATIONS.map((s) => ({ value: s.value, label: s.label, count: counts.data?.[s.value] })),
+      ],
     },
     SENDER_GROUP,
   ];
-  const filterValue = { situation, sender: sender === 'all' ? '' : sender, matterId: matter?.id ?? '', matterLabel: matter?.label ?? '' };
+  const filterValue = {
+    situation,
+    sender: sender === 'all' ? '' : sender,
+    matterId: matter?.id ?? '',
+    matterLabel: matter?.label ?? '',
+  };
 
   if (connection.isLoading) return <PageLoading />;
   if (connection.isError) return <ErrorCard error={connection.error} onRetry={() => connection.refetch()} />;
-  if (!hasMirror) return <NotConnected canManage={!!connection.data?.canManage} available={connection.data?.oauthAvailable !== false} />;
+  if (!hasMirror)
+    return (
+      <NotConnected
+        canManage={!!connection.data?.canManage}
+        available={connection.data?.oauthAvailable !== false}
+      />
+    );
 
   const lastSyncAt = connection.data?.lastSyncAt;
   const newEnvelope = (
-    <Button icon={<Icon name="paper-plane" />} disabled={perms.readOnly} title={perms.readOnly ? 'Escritório em modo somente leitura' : undefined} onClick={() => navigate('/app/odsign/new')}>
+    <Button
+      icon={<Icon name="paper-plane" />}
+      disabled={perms.readOnly}
+      title={perms.readOnly ? 'Escritório em modo somente leitura' : undefined}
+      onClick={() => navigate('/app/odsign/new')}
+    >
       Enviar para assinatura
     </Button>
   );
-  const clear = (label: string) => <Button variant="outline" onClick={clearFilters}>{label}</Button>;
+  const clear = (label: string) => (
+    <Button variant="outline" onClick={clearFilters}>
+      {label}
+    </Button>
+  );
 
   return (
     <>
@@ -172,17 +279,28 @@ export default function EnvelopesPage() {
             <IconButton
               label="Exportar CSV"
               icon={<Icon name="download" />}
-              onClick={() => toast.promise(api.download('/odsign/envelopes/export', filters, 'envelopes.csv'), { loading: 'Gerando o CSV…', success: 'CSV baixado.' }).catch(() => undefined)}
+              onClick={() =>
+                toast
+                  .promise(api.download('/odsign/envelopes/export', filters, 'envelopes.csv'), {
+                    loading: 'Gerando o CSV…',
+                    success: 'CSV baixado.',
+                  })
+                  .catch(() => undefined)
+              }
             />
             {connection.data?.canManage && (
-              <IconButton label="Configurações do ODSign" onClick={() => navigate('/app/odsign/settings')}><Icon name="cog" /></IconButton>
+              <IconButton label="Configurações do ODSign" onClick={() => navigate('/app/odsign/settings')}>
+                <Icon name="cog" />
+              </IconButton>
             )}
             {newEnvelope}
           </>
         }
       />
       <ConnectionBanner connection={connection.data} />
-      {importing && <Banner tone="progress" title="Importando os envelopes da conta ODSign" className="mb-4" />}
+      {importing && (
+        <Banner tone="progress" title="Importando os envelopes da conta ODSign" className="mb-4" />
+      )}
       <div className="stack-sm">
         <SearchField
           inputLabel="Pesquisar envelopes"
@@ -205,20 +323,41 @@ export default function EnvelopesPage() {
                   setMatter(next.matterId ? { id: next.matterId, label: next.matterLabel } : null);
                 }}
               />
-              {hasFilters && <Button variant="link" size="sm" onClick={clearFilters}>Limpar filtros</Button>}
+              {hasFilters && (
+                <Button variant="link" size="sm" onClick={clearFilters}>
+                  Limpar filtros
+                </Button>
+              )}
             </>
           }
         />
-        <FilterChips groups={groups} value={filterValue} onRemove={(key) => (key === 'situation' ? setSituation('') : setSender('all'))}>
+        <FilterChips
+          groups={groups}
+          value={filterValue}
+          onRemove={(key) => (key === 'situation' ? setSituation('') : setSender('all'))}
+        >
           {matter && <Chip filter onRemove={() => setMatter(null)}>{`Processo: ${matter.label}`}</Chip>}
         </FilterChips>
         {/* O total e, ao lado, quando a lista foi atualizada, com o Atualizar para conferir na hora. */}
         <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-muted-foreground">
-          <span>{total} {total === 1 ? 'envelope' : 'envelopes'}</span>
+          <span>
+            {total} {total === 1 ? 'envelope' : 'envelopes'}
+          </span>
           {(lastSyncAt || connected) && (
             <span className="inline-flex items-center gap-1">
-              <span aria-live="polite">{sync.isPending ? 'Atualizando…' : lastSyncAt ? `Atualizado ${relative(lastSyncAt)}` : ''}</span>
-              {connected && <IconButton label="Atualizar" size="icon-xs" loading={sync.isPending} onClick={() => sync.mutate()}><Icon name="sync-alt" /></IconButton>}
+              <span aria-live="polite">
+                {sync.isPending ? 'Atualizando…' : lastSyncAt ? `Atualizado ${relative(lastSyncAt)}` : ''}
+              </span>
+              {connected && (
+                <IconButton
+                  label="Atualizar"
+                  size="icon-xs"
+                  loading={sync.isPending}
+                  onClick={() => sync.mutate()}
+                >
+                  <Icon name="sync-alt" />
+                </IconButton>
+              )}
             </span>
           )}
         </div>
@@ -231,7 +370,17 @@ export default function EnvelopesPage() {
           bulkActions={actions.bulk}
           selectionScope={{ situation, q: dq, sender, matterId: matter?.id }}
           selectionTotal={total}
-          loadAll={(signal) => collectCursorResults((cursor) => api.get<{ items: EnvelopeItem[]; nextCursor: string | null }>('/odsign/envelopes', { ...filters, cursor, limit: 100 }, { signal }), signal)}
+          loadAll={(signal) =>
+            collectCursorResults(
+              (cursor) =>
+                api.get<{ items: EnvelopeItem[]; nextCursor: string | null }>(
+                  '/odsign/envelopes',
+                  { ...filters, cursor, limit: 100 },
+                  { signal },
+                ),
+              signal,
+            )
+          }
           onBulkComplete={() => qc.invalidateQueries({ queryKey: ODSIGN_KEY })}
           loading={list.isLoading}
           refreshing={list.isFetching && !list.isLoading}
@@ -242,29 +391,71 @@ export default function EnvelopesPage() {
           onSort={setSort}
           actionsVisibility="always"
           columns={[
-            { key: 'subject', header: 'Nome', sortable: true, width: COLUMN_WIDTH.primary, render: (e) => <EnvelopeName e={e} /> },
+            {
+              key: 'subject',
+              header: 'Nome',
+              sortable: true,
+              width: COLUMN_WIDTH.primary,
+              render: (e) => <EnvelopeName e={e} />,
+            },
             { key: 'status', header: 'Estado', sortable: true, render: (e) => <StatusCell e={e} /> },
             // Nos excluídos, a data (e a ordem) é a da exclusão.
             deleted
-              ? { key: 'updated', header: 'Excluído em', sortable: true, width: COLUMN_WIDTH.dateTime, render: (e) => <DateTimeCell value={e.deletedAt ?? null} /> }
-              : { key: 'updated', header: 'Última alteração', sortable: true, width: COLUMN_WIDTH.dateTime, render: (e) => <DateTimeCell value={e.updatedAt} /> },
+              ? {
+                  key: 'updated',
+                  header: 'Excluído em',
+                  sortable: true,
+                  width: COLUMN_WIDTH.dateTime,
+                  render: (e) => <DateTimeCell value={e.deletedAt ?? null} />,
+                }
+              : {
+                  key: 'updated',
+                  header: 'Última alteração',
+                  sortable: true,
+                  width: COLUMN_WIDTH.dateTime,
+                  render: (e) => <DateTimeCell value={e.updatedAt} />,
+                },
           ]}
           actions={(e) => {
             const main = actions.primary(e);
             return (
               <div className="flex items-center gap-1">
-                {main && <IconButton label={main.label} onClick={main.run}><Icon name={main.icon} /></IconButton>}
+                {main && (
+                  <IconButton label={main.label} onClick={main.run}>
+                    <Icon name={main.icon} />
+                  </IconButton>
+                )}
                 {/* O menu não repete o botão principal da linha. */}
-                <RowMenu items={actions.menu(e, { withPrimary: true })} label={`Mais ações de ${e.subject}`} />
+                <RowMenu
+                  items={actions.menu(e, { withPrimary: true })}
+                  label={`Mais ações de ${e.subject}`}
+                />
               </div>
             );
           }}
           empty={
-            !hasFilters
-              ? <EmptyState compact illustration="documents" title="Nenhum envelope ainda" action={newEnvelope} />
-              : deleted && !narrowed
-              ? <EmptyState compact illustration="documents" title="Nenhum envelope excluído" action={clear('Ver todos os envelopes')} />
-              : <EmptyState compact filtered title="Nenhum envelope encontrado" action={clear('Limpar filtros')} />
+            !hasFilters ? (
+              <EmptyState
+                compact
+                illustration="documents"
+                title="Nenhum envelope ainda"
+                action={newEnvelope}
+              />
+            ) : deleted && !narrowed ? (
+              <EmptyState
+                compact
+                illustration="documents"
+                title="Nenhum envelope excluído"
+                action={clear('Ver todos os envelopes')}
+              />
+            ) : (
+              <EmptyState
+                compact
+                filtered
+                title="Nenhum envelope encontrado"
+                action={clear('Limpar filtros')}
+              />
+            )
           }
         />
         <Pagination {...pagination} />

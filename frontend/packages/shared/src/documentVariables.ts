@@ -15,135 +15,133 @@ export type DocumentVariableGroup = {
 
 export const DOCUMENT_VARIABLE_GROUPS: DocumentVariableGroup[] = [
   {
-    title: "Escritório e outros",
+    title: 'Escritório e outros',
     variables: [
-      { label: "Nome", name: "Nome_escritório" },
-      { label: "CPF/CNPJ", name: "CPF/CNPJ_escritório" },
-      { label: "OAB", name: "OAB_escritório" },
-      { label: "CCM", name: "CCM_escritório" },
-      { label: "Email", name: "Email_escritório" },
-      { label: "Telefone", name: "Telefone_escritório" },
-      { label: "Site", name: "Site_escritório" },
-      { label: "Endereço", name: "Endereço_escritório" },
+      { label: 'Nome', name: 'Nome_escritório' },
+      { label: 'CPF/CNPJ', name: 'CPF/CNPJ_escritório' },
+      { label: 'OAB', name: 'OAB_escritório' },
+      { label: 'CCM', name: 'CCM_escritório' },
+      { label: 'Email', name: 'Email_escritório' },
+      { label: 'Telefone', name: 'Telefone_escritório' },
+      { label: 'Site', name: 'Site_escritório' },
+      { label: 'Endereço', name: 'Endereço_escritório' },
       {
-        label: "Logo",
-        name: "Logo_escritório",
-        hint: "Imagem do logotipo do escritório",
+        label: 'Logo',
+        name: 'Logo_escritório',
+        hint: 'Imagem do logotipo do escritório',
       },
-      { label: "Local (cidade/UF do escritório)", name: "Local" },
-      { label: "Data atual", name: "Data_atual" },
+      { label: 'Local (cidade/UF do escritório)', name: 'Local' },
+      { label: 'Data atual', name: 'Data_atual' },
       {
-        label: "Data atual por extenso",
-        name: "Data_atual_extenso",
-        hint: "Ex.: 26 de setembro de 2026",
+        label: 'Data atual por extenso',
+        name: 'Data_atual_extenso',
+        hint: 'Ex.: 26 de setembro de 2026',
       },
     ],
   },
   {
-    title: "Pessoa — informações pessoais",
+    title: 'Pessoa — informações pessoais',
     variables: [
-      { label: "Nome", name: "Nome_pessoa" },
-      { label: "Nome fantasia", name: "Nome_fantasia_pessoa" },
-      { label: "Tratamento", name: "Tratamento_pessoa" },
-      { label: "Data de nascimento", name: "Data_nasc_pessoa" },
-      { label: "Estado civil", name: "Estado_civil_pessoa" },
-      { label: "Nacionalidade", name: "Nacionalidade_pessoa" },
-      { label: "Naturalidade", name: "Naturalidade_pessoa" },
-      { label: "Profissão/Cargo", name: "Profissao_pessoa" },
-      { label: "Empresa", name: "Empresa_pessoa" },
-      { label: "Atividade econômica", name: "Atv_economica_pessoa" },
-      { label: "Nome do pai", name: "Nome_pai_pessoa" },
-      { label: "Nome da mãe", name: "Nome_mae_pessoa" },
-      { label: "Email", name: "Email_pessoa" },
-      { label: "Telefone", name: "Telefone_pessoa" },
-      { label: "Site", name: "Site_pessoa" },
-      { label: "Comentários", name: "Comentarios_pessoa" },
+      { label: 'Nome', name: 'Nome_pessoa' },
+      { label: 'Nome fantasia', name: 'Nome_fantasia_pessoa' },
+      { label: 'Tratamento', name: 'Tratamento_pessoa' },
+      { label: 'Data de nascimento', name: 'Data_nasc_pessoa' },
+      { label: 'Estado civil', name: 'Estado_civil_pessoa' },
+      { label: 'Nacionalidade', name: 'Nacionalidade_pessoa' },
+      { label: 'Naturalidade', name: 'Naturalidade_pessoa' },
+      { label: 'Profissão/Cargo', name: 'Profissao_pessoa' },
+      { label: 'Empresa', name: 'Empresa_pessoa' },
+      { label: 'Atividade econômica', name: 'Atv_economica_pessoa' },
+      { label: 'Nome do pai', name: 'Nome_pai_pessoa' },
+      { label: 'Nome da mãe', name: 'Nome_mae_pessoa' },
+      { label: 'Email', name: 'Email_pessoa' },
+      { label: 'Telefone', name: 'Telefone_pessoa' },
+      { label: 'Site', name: 'Site_pessoa' },
+      { label: 'Comentários', name: 'Comentarios_pessoa' },
     ],
   },
   {
-    title: "Pessoa — endereço",
+    title: 'Pessoa — endereço',
     variables: [
-      { label: "Rua", name: "Rua_pessoa" },
-      { label: "Número", name: "Numero_pessoa" },
-      { label: "Complemento", name: "Complemento_pessoa" },
-      { label: "Bairro", name: "Bairro_pessoa" },
-      { label: "Cidade", name: "Cidade_pessoa" },
-      { label: "Estado", name: "Estado_pessoa" },
-      { label: "CEP", name: "CEP_pessoa" },
-      { label: "País", name: "Pais_pessoa" },
+      { label: 'Rua', name: 'Rua_pessoa' },
+      { label: 'Número', name: 'Numero_pessoa' },
+      { label: 'Complemento', name: 'Complemento_pessoa' },
+      { label: 'Bairro', name: 'Bairro_pessoa' },
+      { label: 'Cidade', name: 'Cidade_pessoa' },
+      { label: 'Estado', name: 'Estado_pessoa' },
+      { label: 'CEP', name: 'CEP_pessoa' },
+      { label: 'País', name: 'Pais_pessoa' },
     ],
   },
   {
-    title: "Pessoa — documentação",
+    title: 'Pessoa — documentação',
     variables: [
-      { label: "CPF/CNPJ", name: "CPF/CNPJ_pessoa" },
-      { label: "RG", name: "RG_pessoa", hint: "Só o número" },
-      { label: "CTPS", name: "CTPS_pessoa", hint: "Só o número" },
-      { label: "PIS", name: "PIS_pessoa" },
+      { label: 'CPF/CNPJ', name: 'CPF/CNPJ_pessoa' },
+      { label: 'RG', name: 'RG_pessoa', hint: 'Só o número' },
+      { label: 'CTPS', name: 'CTPS_pessoa', hint: 'Só o número' },
+      { label: 'PIS', name: 'PIS_pessoa' },
       {
-        label: "Título de eleitor",
-        name: "Titulo_eleitor_pessoa",
-        hint: "Só o número",
+        label: 'Título de eleitor',
+        name: 'Titulo_eleitor_pessoa',
+        hint: 'Só o número',
       },
-      { label: "CNH", name: "CNH_pessoa", hint: "Só o número" },
-      { label: "Inscrição estadual", name: "IE_pessoa" },
+      { label: 'CNH', name: 'CNH_pessoa', hint: 'Só o número' },
+      { label: 'Inscrição estadual', name: 'IE_pessoa' },
     ],
   },
   {
-    title: "Processo",
+    title: 'Processo',
     variables: [
-      { label: "Ficha", name: "Ficha_processo" },
-      { label: "Título", name: "Titulo_processo" },
-      { label: "Tipo", name: "Tipo_processo" },
-      { label: "Número", name: "Numero_processo" },
-      { label: "Tribunal/Órgão", name: "Tribunal_processo" },
-      { label: "Juízo", name: "Juizo_processo" },
-      { label: "Classe", name: "Classe_processo" },
-      { label: "Assunto", name: "Assunto_processo" },
-      { label: "Grau", name: "Grau_processo" },
-      { label: "Valor da causa", name: "Valor_causa_processo" },
-      { label: "Data da distribuição", name: "Data_distribuicao_processo" },
-      { label: "Responsável", name: "Responsavel_processo" },
+      { label: 'Ficha', name: 'Ficha_processo' },
+      { label: 'Título', name: 'Titulo_processo' },
+      { label: 'Tipo', name: 'Tipo_processo' },
+      { label: 'Número', name: 'Numero_processo' },
+      { label: 'Tribunal/Órgão', name: 'Tribunal_processo' },
+      { label: 'Juízo', name: 'Juizo_processo' },
+      { label: 'Classe', name: 'Classe_processo' },
+      { label: 'Assunto', name: 'Assunto_processo' },
+      { label: 'Grau', name: 'Grau_processo' },
+      { label: 'Valor da causa', name: 'Valor_causa_processo' },
+      { label: 'Data da distribuição', name: 'Data_distribuicao_processo' },
+      { label: 'Responsável', name: 'Responsavel_processo' },
       {
-        label: "Polo ativo",
-        name: "Polo_ativo",
+        label: 'Polo ativo',
+        name: 'Polo_ativo',
         hint: 'Nomes separados por vírgula e "e"',
       },
-      { label: "Qualificação do polo ativo", name: "Qualificacao_polo_ativo" },
+      { label: 'Qualificação do polo ativo', name: 'Qualificacao_polo_ativo' },
       {
-        label: "Polo passivo",
-        name: "Polo_passivo",
+        label: 'Polo passivo',
+        name: 'Polo_passivo',
         hint: 'Nomes separados por vírgula e "e"',
       },
       {
-        label: "Qualificação do polo passivo",
-        name: "Qualificacao_polo_passivo",
+        label: 'Qualificação do polo passivo',
+        name: 'Qualificacao_polo_passivo',
       },
-      { label: "Terceiros interessados", name: "Terceiros_interessados" },
+      { label: 'Terceiros interessados', name: 'Terceiros_interessados' },
     ],
   },
   {
-    title: "Atendimento",
+    title: 'Atendimento',
     variables: [
-      { label: "Assunto", name: "Assunto_atendimento" },
-      { label: "Pessoas do atendimento", name: "Pessoas_atendidas" },
-      { label: "Primeira anotação", name: "Primeiro_registro_atendimento" },
+      { label: 'Assunto', name: 'Assunto_atendimento' },
+      { label: 'Pessoas do atendimento', name: 'Pessoas_atendidas' },
+      { label: 'Primeira anotação', name: 'Primeiro_registro_atendimento' },
     ],
   },
   {
-    title: "Responsável pelo documento",
+    title: 'Responsável pelo documento',
     variables: [
-      { label: "Nome", name: "Nome_responsavel" },
-      { label: "Email", name: "Email_responsavel" },
+      { label: 'Nome', name: 'Nome_responsavel' },
+      { label: 'Email', name: 'Email_responsavel' },
     ],
   },
 ];
 
 /** Nomes aceitos nos modelos (qualquer outro `${…}` é recusado no envio e na geração). */
 export const DOCUMENT_VARIABLE_NAMES: ReadonlySet<string> = new Set(
-  DOCUMENT_VARIABLE_GROUPS.flatMap((group) =>
-    group.variables.map((variable) => variable.name),
-  ),
+  DOCUMENT_VARIABLE_GROUPS.flatMap((group) => group.variables.map((variable) => variable.name)),
 );
 
 /** `${Nome}`: o texto que o botão "Copiar" põe na área de transferência. */
@@ -152,7 +150,7 @@ export function variableToken(name: string): string {
 }
 
 /** Logotipo do escritório: imagem, só vale no arquivo (no nome do arquivo gerado, não). */
-export const LOGO_VARIABLE = "Logo_escritório";
+export const LOGO_VARIABLE = 'Logo_escritório';
 
 /** `${…}` num texto (nome do arquivo gerado do modelo ou título do documento gerado). */
 const TITLE_TOKEN = /\$\{([^{}]*)\}/g;
@@ -178,14 +176,12 @@ export function invalidTitleVariables(title: string): string[] {
 /** Mensagem do campo "Nome do arquivo gerado" do modelo com variáveis que não valem. */
 export function invalidTitleVariablesMessage(invalid: string[]): string {
   const logo = variableToken(LOGO_VARIABLE);
-  const unknown = invalid.filter((token) => token.replace(/\s+/g, "") !== logo);
+  const unknown = invalid.filter((token) => token.replace(/\s+/g, '') !== logo);
   const parts: string[] = [];
   if (unknown.length === 1) parts.push(`A variável ${unknown[0]} não existe.`);
-  else if (unknown.length > 1)
-    parts.push(`As variáveis ${unknown.join(", ")} não existem.`);
-  if (unknown.length < invalid.length)
-    parts.push("O logotipo não pode ir no nome do arquivo.");
-  return parts.join(" ");
+  else if (unknown.length > 1) parts.push(`As variáveis ${unknown.join(', ')} não existem.`);
+  if (unknown.length < invalid.length) parts.push('O logotipo não pode ir no nome do arquivo.');
+  return parts.join(' ');
 }
 
 /**

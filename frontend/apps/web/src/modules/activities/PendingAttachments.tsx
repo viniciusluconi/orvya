@@ -7,10 +7,21 @@ import type { ActivityAttachment } from './api';
  * Anexos escolhidos ao adicionar uma atividade: ficam na lista até salvar e são enviados logo depois
  * que a atividade é criada (a API só aceita anexos de uma atividade existente).
  */
-export function PendingAttachmentsField({ files, onChange, disabled }: { files: File[]; onChange: (files: File[]) => void; disabled?: boolean }) {
+export function PendingAttachmentsField({
+  files,
+  onChange,
+  disabled,
+}: {
+  files: File[];
+  onChange: (files: File[]) => void;
+  disabled?: boolean;
+}) {
   return (
     <Field label="Anexos">
-      <div className={disabled ? 'pointer-events-none opacity-60' : undefined} aria-disabled={disabled || undefined}>
+      <div
+        className={disabled ? 'pointer-events-none opacity-60' : undefined}
+        aria-disabled={disabled || undefined}
+      >
         <FileDrop
           files={files}
           onChange={onChange}

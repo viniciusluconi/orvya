@@ -18,7 +18,11 @@ export class ApiError extends Error {
   }
 }
 
-const readCookie = (name: string) => document.cookie.split('; ').find((c) => c.startsWith(`${name}=`))?.split('=')[1];
+const readCookie = (name: string) =>
+  document.cookie
+    .split('; ')
+    .find((c) => c.startsWith(`${name}=`))
+    ?.split('=')[1];
 
 let onUnauthenticated: (() => void) | null = null;
 let onInstallRequired: (() => void) | null = null;
@@ -32,14 +36,18 @@ async function ensureCsrf() {
   if (!readCookie('orvya_csrf')) {
     // Mutações concorrentes compartilham a inicialização: respostas concorrentes
     // poderiam trocar o cookie depois de outro pedido já ter montado o header.
-    if (!csrfRequest) csrfRequest = (async () => {
-      const res = await fetch('/api/v1/auth/csrf', { credentials: 'include' });
-      if (!res.ok) throw await toError(res);
-    })().finally(() => { csrfRequest = null; });
+    if (!csrfRequest)
+      csrfRequest = (async () => {
+        const res = await fetch('/api/v1/auth/csrf', { credentials: 'include' });
+        if (!res.ok) throw await toError(res);
+      })().finally(() => {
+        csrfRequest = null;
+      });
     await csrfRequest;
   }
   const token = readCookie('orvya_csrf');
-  if (!token) throw new ApiError(403, 'CSRF_INVALID', 'Não foi possível iniciar sua sessão. Recarregue a página.');
+  if (!token)
+    throw new ApiError(403, 'CSRF_INVALID', 'Não foi possível iniciar sua sessão. Recarregue a página.');
   return token;
 }
 
@@ -59,13 +67,31 @@ export function qs(q?: Query) {
   return s ? `?${s}` : '';
 }
 
-async function request<T>(method: string, path: string, body?: unknown, opts: { query?: Query; headers?: Record<string, string>; raw?: boolean; signal?: AbortSignal } = {}): Promise<T> {
+async function request<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  opts: { query?: Query; headers?: Record<string, string>; raw?: boolean; signal?: AbortSignal } = {},
+): Promise<T> {
   // Só o bootstrap da sessão e os fluxos públicos de autenticação dispensam a identidade da aba.
-  const publicAuth = /^\/auth\/(?:me|csrf|login|signup|forgot-password|reset-password|invite|accept-invite|google\/(?:identity|callback|start|signup))(?:\/|$)/.test(path);
-  const contextual = !publicAuth && !path.startsWith('/public/') && !path.startsWith('/install') && path !== '/plans' && path !== '/version';
+  const publicAuth =
+    /^\/auth\/(?:me|csrf|login|signup|forgot-password|reset-password|invite|accept-invite|google\/(?:identity|callback|start|signup))(?:\/|$)/.test(
+      path,
+    );
+  const contextual =
+    !publicAuth &&
+    !path.startsWith('/public/') &&
+    !path.startsWith('/install') &&
+    path !== '/plans' &&
+    path !== '/version';
   const identity = sessionContext.identity();
   const generation = sessionContext.generation();
-  if (contextual && sessionContext.snapshot()) throw new ApiError(409, 'SESSION_CONTEXT_CHANGED', 'Atualize sua sessão antes de continuar. Seu rascunho permanece nesta aba.');
+  if (contextual && sessionContext.snapshot())
+    throw new ApiError(
+      409,
+      'SESSION_CONTEXT_CHANGED',
+      'Atualize sua sessão antes de continuar. Seu rascunho permanece nesta aba.',
+    );
   // Headers trata os nomes sem diferenciar maiúsculas: quem chama também pode enviar content-type.
   const headers = new Headers({ Accept: 'application/json' });
   new Headers(opts.headers).forEach((value, name) => headers.set(name, value));
@@ -73,7 +99,8 @@ async function request<T>(method: string, path: string, body?: unknown, opts: { 
   const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
   if (body !== undefined && !isForm) headers.set('Content-Type', 'application/json');
   if (method !== 'GET') headers.set('X-CSRF-Token', await ensureCsrf());
-  if (contextual && generation !== sessionContext.generation()) throw new DOMException('Contexto alterado', 'AbortError');
+  if (contextual && generation !== sessionContext.generation())
+    throw new DOMException('Contexto alterado', 'AbortError');
   const res = await fetch(`/api/v1${path}${qs(opts.query)}`, {
     method,
     credentials: 'include',
@@ -108,7 +135,13 @@ async function toError(res: Response, assertCurrent?: () => void): Promise<ApiEr
   assertCurrent?.();
   // O 413 do nginx chega em HTML, sem o envelope de erro da API.
   const tooLarge = res.status === 413;
-  const e = new ApiError(res.status, body?.error?.code ?? (tooLarge ? 'PAYLOAD_TOO_LARGE' : 'HTTP_ERROR'), body?.error?.message ?? (tooLarge ? UPLOAD_TOO_LARGE_MESSAGE : GENERIC_ERROR_MESSAGE), body?.error?.details, body?.error?.requestId ?? res.headers.get('X-Request-Id') ?? undefined);
+  const e = new ApiError(
+    res.status,
+    body?.error?.code ?? (tooLarge ? 'PAYLOAD_TOO_LARGE' : 'HTTP_ERROR'),
+    body?.error?.message ?? (tooLarge ? UPLOAD_TOO_LARGE_MESSAGE : GENERIC_ERROR_MESSAGE),
+    body?.error?.details,
+    body?.error?.requestId ?? res.headers.get('X-Request-Id') ?? undefined,
+  );
   if (e.code === 'SESSION_CONTEXT_CHANGED') sessionContext.block('changed');
   if (res.status === 401 || e.code === 'UNAUTHENTICATED') onUnauthenticated?.();
   if (e.code === 'INSTALL_REQUIRED') onInstallRequired?.();
@@ -118,7 +151,9 @@ async function toError(res: Response, assertCurrent?: () => void): Promise<ApiEr
 /** Tamanho aproximado do multipart, sem os delimitadores cobertos pela folga de `UPLOAD_MAX_TOTAL_BYTES`. */
 const formBytes = (form: FormData) => {
   let bytes = 0;
-  form.forEach((value) => { bytes += typeof value === 'string' ? new Blob([value]).size : value.size; });
+  form.forEach((value) => {
+    bytes += typeof value === 'string' ? new Blob([value]).size : value.size;
+  });
   return bytes;
 };
 
@@ -143,18 +178,35 @@ const pdfIntents = new Map<string, Promise<{ readonly status: 'opened' | 'downlo
 
 export const api = {
   /** Resposta crua da API (corpo sem ler): mantém sessão, CSRF e proteção na troca de escritório. */
-  response: async (method: string, path: string, body?: unknown, options: { headers?: Record<string, string>; signal?: AbortSignal } = {}) =>
-    (await request<DownloadResponse>(method, path, body, { ...options, raw: true })).response,
-  get: <T>(path: string, query?: Query, options: { signal?: AbortSignal } = {}) => request<T>('GET', path, undefined, { query, ...options }),
-  post: <T>(path: string, body?: unknown, query?: Query, options: { signal?: AbortSignal; headers?: Record<string, string> } = {}) => request<T>('POST', path, body ?? {}, { query, ...options }),
-  put: <T>(path: string, body?: unknown, headers?: Record<string, string>) => request<T>('PUT', path, body ?? {}, { headers }),
-  patch: <T>(path: string, body?: unknown, headers?: Record<string, string>) => request<T>('PATCH', path, body ?? {}, { headers }),
+  response: async (
+    method: string,
+    path: string,
+    body?: unknown,
+    options: { headers?: Record<string, string>; signal?: AbortSignal } = {},
+  ) => (await request<DownloadResponse>(method, path, body, { ...options, raw: true })).response,
+  get: <T>(path: string, query?: Query, options: { signal?: AbortSignal } = {}) =>
+    request<T>('GET', path, undefined, { query, ...options }),
+  post: <T>(
+    path: string,
+    body?: unknown,
+    query?: Query,
+    options: { signal?: AbortSignal; headers?: Record<string, string> } = {},
+  ) => request<T>('POST', path, body ?? {}, { query, ...options }),
+  put: <T>(path: string, body?: unknown, headers?: Record<string, string>) =>
+    request<T>('PUT', path, body ?? {}, { headers }),
+  patch: <T>(path: string, body?: unknown, headers?: Record<string, string>) =>
+    request<T>('PATCH', path, body ?? {}, { headers }),
   del: <T = void>(path: string, body?: unknown) => request<T>('DELETE', path, body),
   upload: <T>(path: string, form: FormData, options: { headers?: Record<string, string> } = {}) =>
-    formBytes(form) > UPLOAD_MAX_TOTAL_BYTES ? Promise.reject<T>(new ApiError(413, 'PAYLOAD_TOO_LARGE', UPLOAD_TOO_LARGE_MESSAGE)) : request<T>('POST', path, multipartForm(form), options),
+    formBytes(form) > UPLOAD_MAX_TOTAL_BYTES
+      ? Promise.reject<T>(new ApiError(413, 'PAYLOAD_TOO_LARGE', UPLOAD_TOO_LARGE_MESSAGE))
+      : request<T>('POST', path, multipartForm(form), options),
   /** Baixa um arquivo gerado pela API (PDF/XLSX/DOCX) e dispara o download no navegador. */
   async download(path: string, query?: Query, fallbackName = 'arquivo') {
-    const { response: res, assertCurrent } = await request<DownloadResponse>('GET', path, undefined, { query, raw: true });
+    const { response: res, assertCurrent } = await request<DownloadResponse>('GET', path, undefined, {
+      query,
+      raw: true,
+    });
     const cd = res.headers.get('Content-Disposition') ?? '';
     const m = /filename\*=UTF-8''([^;]+)/.exec(cd);
     const name = m ? decodeURIComponent(m[1]) : fallbackName;
@@ -174,8 +226,12 @@ export const api = {
     const blob = await response.blob();
     assertCurrent();
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a'); a.href = url; a.download = fileName;
-    document.body.appendChild(a); a.click(); a.remove();
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   },
   /** Abre um PDF em nova aba (relatórios/impressão). */
@@ -184,31 +240,38 @@ export const api = {
     const current = pdfIntents.get(key);
     if (current) return current;
     const result = (async () => {
-    const tab = window.open('about:blank', '_blank');
-    if (tab) tab.opener = null;
-    try {
-      const { response: res, assertCurrent } = await request<DownloadResponse>('GET', path, undefined, { query, raw: true });
-      const bytes = await res.arrayBuffer();
-      assertCurrent();
-      // O blob abre na origem do app: só PDF de verdade, e com o tipo fixado aqui, nunca o da resposta.
-      if (!new TextDecoder('latin1').decode(bytes.slice(0, 1024)).includes('%PDF-'))
-        throw new ApiError(422, 'NOT_A_PDF', 'Este arquivo não é um PDF válido. Baixe o arquivo para conferir.');
-      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
-      if (tab && !tab.closed) tab.location.replace(url);
-      else {
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = 'relatorio.pdf';
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
+      const tab = window.open('about:blank', '_blank');
+      if (tab) tab.opener = null;
+      try {
+        const { response: res, assertCurrent } = await request<DownloadResponse>('GET', path, undefined, {
+          query,
+          raw: true,
+        });
+        const bytes = await res.arrayBuffer();
+        assertCurrent();
+        // O blob abre na origem do app: só PDF de verdade, e com o tipo fixado aqui, nunca o da resposta.
+        if (!new TextDecoder('latin1').decode(bytes.slice(0, 1024)).includes('%PDF-'))
+          throw new ApiError(
+            422,
+            'NOT_A_PDF',
+            'Este arquivo não é um PDF válido. Baixe o arquivo para conferir.',
+          );
+        const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+        if (tab && !tab.closed) tab.location.replace(url);
+        else {
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = 'relatorio.pdf';
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+        }
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+        return { status: tab && !tab.closed ? 'opened' : 'downloaded' } as const;
+      } catch (error) {
+        tab?.close();
+        throw error;
       }
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      return { status: tab && !tab.closed ? 'opened' : 'downloaded' } as const;
-    } catch (error) {
-      tab?.close();
-      throw error;
-    }
     })();
     pdfIntents.set(key, result);
     void result.finally(() => pdfIntents.delete(key)).catch(() => undefined);
@@ -221,7 +284,8 @@ const UNAVAILABLE_MESSAGE = 'O servidor está indisponível no momento. Tente no
 
 /** Mensagem amigável a partir de qualquer erro (falha de rede e indisponibilidade da API sem detalhes técnicos). */
 export const errorMessage = (e: unknown) => {
-  if (e instanceof ApiError) return e.code === 'HTTP_ERROR' && e.status >= 502 && e.status <= 504 ? UNAVAILABLE_MESSAGE : e.message;
+  if (e instanceof ApiError)
+    return e.code === 'HTTP_ERROR' && e.status >= 502 && e.status <= 504 ? UNAVAILABLE_MESSAGE : e.message;
   if (e instanceof TypeError && /fetch|network|load failed/i.test(e.message)) return NETWORK_ERROR_MESSAGE;
   return GENERIC_ERROR_MESSAGE;
 };
