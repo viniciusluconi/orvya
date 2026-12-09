@@ -36,10 +36,10 @@ afterEach(() => {
 it('exibe o percentual correto ao alternar entre os ciclos', () => {
   const view = render(<PlanCards plans={[plan]} cycle="YEARLY" />, { wrapper });
   expect(screen.getByText('50% de desconto')).toBeTruthy();
-  expect(screen.getByText(/Economia de R\$ 714,00 sobre/)).toBeTruthy();
+  expect(screen.getByText('Economize R$ 714,00/ano')).toBeTruthy();
   view.rerender(<PlanCards plans={[plan]} cycle="MONTHLY" />);
   expect(screen.getByText('20% de desconto')).toBeTruthy();
-  expect(screen.getByText(/Economia de R\$ 23,80 sobre/)).toBeTruthy();
+  expect(screen.getByText('Economize R$ 23,80/mês')).toBeTruthy();
   expect(screen.queryByText('50% de desconto')).toBeNull();
 });
 it('mostra o armazenamento ilimitado, sem cota em GB', () => {
@@ -58,7 +58,7 @@ it('encerra a oferta em uma vitrine já aberta e preserva o selo do plano atual'
     vi.advanceTimersByTime(1000);
   });
   expect(screen.queryByText(/de desconto$/)).toBeNull();
-  expect(screen.queryByText(/Economia de/)).toBeNull();
+  expect(screen.queryByText(/Economize/)).toBeNull();
   expect(screen.queryByText(/^De/)).toBeNull();
   expect(screen.getByText('Plano atual')).toBeTruthy();
 });

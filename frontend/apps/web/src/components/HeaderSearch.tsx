@@ -236,9 +236,9 @@ export function HeaderSearch({
                 onMouseDown={keepFocus}
                 onSelect={() => choose(index)}
               >
-                {/* Texto dos resultados no peso 300; o `highlight` deixa em 600 o que a pessoa digitou. */}
-                <span className="text-sm font-light text-foreground">{highlight(result.title, term)}</span>
-                <span className="flex flex-wrap items-center gap-2 text-xs font-light text-muted-foreground">
+                {/* Texto dos resultados no peso do corpo; o `highlight` deixa em 600 o que a pessoa digitou. */}
+                <span className="text-sm text-foreground">{highlight(result.title, term)}</span>
+                <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                   <span className="sr-only">{result.typeLabel}</span>
                   {result.subtitle && <span>{highlight(result.subtitle, term)}</span>}
                 </span>

@@ -18,7 +18,8 @@ export type SearchBoxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value'
   placeholder?: string;
   /**
    * `filled` (o padrão, nas páginas): o desenho do botão Filtrar. `outline`: o desenho da barra do cabeçalho da Central
-   * de Ajuda (fundo branco, borda #f0f0f3, 38 px de altura e sombra de 0 1px 2px rgb(0 0 0 / 0.05)).
+   * de Ajuda — fundo branco, 38 px de altura, sombra discreta e os tokens `identity-search-*` da barra de pesquisa
+   * (borda, texto, placeholder, ícone e selo).
    */
   appearance?: 'filled' | 'outline';
   /** Selo de atalho exibido à direita do campo vazio (ex.: "Ctrl K"), como na barra da Central de Ajuda. */
@@ -117,13 +118,13 @@ export function SearchBox({
       <InputGroup
         className={
           appearance === 'outline'
-            ? 'h-[38px] border-[#f0f0f3] bg-white shadow-[0_1px_2px_0_rgb(0_0_0/0.05)] dark:bg-background [&_[data-slot=input-group-control]]:text-[#5a6169] [&_[data-slot=input-group-control]]:placeholder:text-[#777b84]'
+            ? 'h-[38px] border-(--identity-search-border) bg-white shadow-[0_1px_2px_0_rgb(0_0_0/0.05)] dark:bg-background [&_[data-slot=input-group-control]]:text-(--identity-search-text) [&_[data-slot=input-group-control]]:placeholder:text-(--identity-search-placeholder)'
             : 'border-transparent bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--ink-neutral)_6%)] focus-within:bg-[color-mix(in_oklch,var(--secondary),var(--ink-neutral)_6%)] dark:bg-secondary [&_[data-slot=input-group-control]]:placeholder:text-secondary-foreground'
         }
       >
         {/* Espaços iguais em todas as buscas (páginas, cabeçalho e Área de trabalho, desde 28/11/2026): 12 px da borda até
             a lupa e 10 px (o padding do campo) da lupa até o texto. */}
-        <InputGroupAddon className={appearance === 'outline' ? 'pl-3 text-[#60646c]' : 'pl-3'}>
+        <InputGroupAddon className={appearance === 'outline' ? 'pl-3 text-(--identity-search-icon)' : 'pl-3'}>
           <Search className="size-(--icon-md)!" aria-hidden />
         </InputGroupAddon>
         <InputGroupInput
@@ -155,7 +156,7 @@ export function SearchBox({
         />
         {shortcutHint && !current && !inputProps.readOnly && (
           <InputGroupAddon align="inline-end" className="pr-3">
-            <span className="flex items-center rounded border border-[#eaeaea] bg-[#c4c5c638] px-1.5 py-0.5 text-xs font-medium text-[#60646c]">
+            <span className="flex items-center rounded border border-(--identity-search-badge-border) bg-(--identity-search-badge-bg) px-1.5 py-0.5 text-xs font-medium text-(--identity-search-badge-text)">
               {shortcutHint}
             </span>
           </InputGroupAddon>
