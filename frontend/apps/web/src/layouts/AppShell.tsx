@@ -92,6 +92,7 @@ import { CompletionPromptProvider } from '../modules/activities/ActivityCompleti
 const ActivityOverlayHost = lazy(() => import('../modules/activities/ActivityOverlay'));
 const EntryOverlayHost = lazy(() => import('../modules/financial/EntryOverlay'));
 const WelcomeOabHost = lazy(() => import('../modules/onboarding/WelcomeOabHost'));
+const PhoneHost = lazy(() => import('../modules/onboarding/PhoneHost'));
 
 interface NavItem {
   to: string;
@@ -739,6 +740,7 @@ export function AppShell() {
           <ActivityOverlayHost />
           <EntryOverlayHost />
           <WelcomeOabHost />
+          <PhoneHost />
         </Suspense>
       </CompletionPromptProvider>
     </ShellProvider>

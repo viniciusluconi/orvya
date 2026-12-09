@@ -204,3 +204,39 @@ export function OabArt() {
     </CardArt>
   );
 }
+
+/** Imagem do card do celular: "Deixe seu celular", com o campo preenchido e o "Salvar celular". */
+export function PhoneArt() {
+  return (
+    <CardArt
+      tag="SUA CONTA"
+      tagWidth={56}
+      lines={['Deixe seu', 'celular']}
+      subtitle="Para falar com você sobre a conta."
+    >
+      <rect x="198" y="12" width="106" height="104" rx="8" className="fill-card stroke-border" />
+      <text x="208" y="33" fontSize="6.8" fontWeight="500" className="fill-muted-foreground">
+        Celular com DDD
+      </text>
+      <rect
+        x="207"
+        y="38"
+        width="88"
+        height="17"
+        rx="5"
+        className="fill-card stroke-primary"
+        strokeWidth="1"
+      />
+      <text x="214" y="49.3" fontSize="7.4" fontWeight="500" className="fill-foreground">
+        (00) 00000-0000
+      </text>
+      <rect x="291" y="43" width="1" height="7" rx="0.5" className="fill-primary" />
+      <Check cx={212} cy={67} className="fill-success" />
+      <rect x="220" y="65" width="60" height="4" rx="2" className="fill-border" />
+      <rect x="208" y="86" width="86" height="18" rx="5" className="fill-primary" />
+      <text x="251" y="97.6" textAnchor="middle" fontSize="7.4" fontWeight="600" className="fill-card">
+        Salvar celular
+      </text>
+    </CardArt>
+  );
+}
