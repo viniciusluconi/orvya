@@ -1,0 +1,79 @@
+<?php
+
+namespace App\Modules\Asaas;
+
+use App\Core\Errors\Errors;
+use App\Core\Services\EngineClient;
+use App\Core\Support\Js;
+use App\Modules\Charges\ChargeGatewayUtils;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use RuntimeException;
+use Throwable;
+
+/**
+ * Boletos em lote (doc 06 §A.11): baixa do provedor o PDF de cada cobrança selecionada, expandindo carnês em parcelas,
+ * e manda o serviço engine juntar tudo num arquivo só. Cobrança sem boleto disponível volta em `failed`.
+ */
+class TenantChargeBoletos
+{
+    public function __construct(
+        private EngineClient $engine,
+        private TenantChargeAccount $accounts,
+        private TenantChargeViews $views,
+        private TenantChargeProviderData $data,
+    ) {}
+
+    /**
+     * Junta os PDFs dos boletos num único arquivo (serviço engine). Só busca PDFs servidos pelo próprio provedor da conta.
+     *
+     * @return array{pdf: string, failed: list<string>}
+     */
+    public function boletos(string $accountId, array $ids): array
+    {
+        [$account, $gw] = $this->accounts->credentialed($accountId);
+        $items = [];
+        $failed = [];
+        $simulated = $account->chargeEnvironment === 'SIMULATED';
+        foreach ($this->views->expandCarnets($gw, $ids) as $id) {
+            try {
+                $p = $gw->getPayment($id);
+            } catch (Throwable) {
+                $p = null;
+            }
+            if (! $p || Js::truthy($p['deleted'] ?? null) || ! Js::truthy($p['bankSlipUrl'] ?? null)) {
+                $failed[] = $id;
+
+                continue;
+            }
+            if ($simulated) {
+                $idf = $gw->identificationField($id);
+                $cus = $this->data->customers($account, $gw, [$p['customer'] ?? '']);
+                $payment = ['id' => $p['id'], 'value' => $p['value'], 'dueDate' => $p['dueDate']] + (Js::truthy($p['description'] ?? null) ? ['description' => $p['description']] : []);
+                $items[] = ['id' => $id, 'simulated' => ['payment' => $payment, 'customer' => $cus[$p['customer'] ?? '']['name'] ?? $p['payer']['name'] ?? 'Cliente', 'line' => $idf['identificationField'] ?? '']];
+
+                continue;
+            }
+            try {
+                if (! ChargeGatewayUtils::isProviderHost($p['bankSlipUrl'], $gw->capabilities['slipHosts'])) {
+                    throw new RuntimeException('host');
+                }
+                $res = Http::timeout(15)->connectTimeout(15)->withoutRedirecting()->get($p['bankSlipUrl']);
+                $bytes = $res->body();
+                if (! $res->successful() || strlen($bytes) > 10 * 1024 * 1024 || substr($bytes, 0, 4) !== '%PDF') {
+                    throw new RuntimeException("status {$res->status()}");
+                }
+                $items[] = ['id' => $id, 'pdfBase64' => base64_encode($bytes)];
+            } catch (Throwable $e) {
+                Log::warning("[TenantCharges] Boleto $id indisponível: {$e->getMessage()}");
+                $failed[] = $id;
+            }
+        }
+        if ($items === []) {
+            throw Errors::rule('BOLETO_UNAVAILABLE', 'Nenhum boleto disponível para as cobranças selecionadas.');
+        }
+        $merged = $this->engine->json('/v1/pdf/boletos', ['items' => $items]);
+
+        return ['pdf' => (string) base64_decode((string) ($merged['pdfBase64'] ?? '')), 'failed' => array_values(array_merge($failed, $merged['failed'] ?? []))];
+    }
+}
