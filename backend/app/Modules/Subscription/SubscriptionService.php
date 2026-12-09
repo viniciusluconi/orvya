@@ -55,6 +55,7 @@ class SubscriptionService
         private PlanLimitsService $limits,
         private TenantLifecycleService $lifecycle,
         private CouponsService $coupons,
+        private SubscriptionLock $lock,
     ) {}
 
     private function asaas(): AsaasService
@@ -258,21 +259,7 @@ class SubscriptionService
      */
     public function withLock(string $tenantId, callable $fn): mixed
     {
-        $key = "lock:subscription:$tenantId";
-        $token = bin2hex(random_bytes(24));
-        $ok = Redis::connection()->set($key, $token, 'EX', 300, 'NX');
-        if (! $ok) {
-            throw Errors::conflict('SUBSCRIPTION_BUSY', 'Já existe uma operação de assinatura em andamento. Aguarde alguns segundos.');
-        }
-        try {
-            return $fn();
-        } finally {
-            // Redis fora: o lock expira no TTL; a falha ao soltar não pode mascarar o resultado.
-            try {
-                Redis::connection()->eval("if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end", 1, $key, $token);
-            } catch (Throwable) {
-            }
-        }
+        return $this->lock->withLock($tenantId, $fn);
     }
 
     /** @param array<string, mixed> $p */
@@ -512,7 +499,7 @@ class SubscriptionService
     {
         $tenantId ??= Ctx::tenantId();
 
-        return $this->withLock($tenantId, function () use ($input, $tenantId, $actor) {
+        return $this->lock->withLock($tenantId, function () use ($input, $tenantId, $actor) {
             $s = $this->load($tenantId);
             $cycle = $input['cycle'];
             $customer = $input['customer'];
@@ -667,7 +654,7 @@ class SubscriptionService
      */
     public function abandonCheckout(string $tenantId, string $actor): array
     {
-        return $this->withLock($tenantId, function () use ($tenantId, $actor) {
+        return $this->lock->withLock($tenantId, function () use ($tenantId, $actor) {
             $s = $this->load($tenantId);
             if ($s->status !== 'PENDING_PAYMENT') {
                 throw Errors::conflict('NO_PENDING_CHECKOUT', 'Não há contratação aguardando pagamento.');
@@ -786,7 +773,7 @@ class SubscriptionService
     {
         $tenantId ??= Ctx::tenantId();
 
-        return $this->withLock($tenantId, function () use ($invoiceId, $input, $tenantId) {
+        return $this->lock->withLock($tenantId, function () use ($invoiceId, $input, $tenantId) {
             $inv = PlatformInvoice::admin()->find($invoiceId);
             if (! $inv || $inv->tenantId !== $tenantId) {
                 throw Errors::notFound('Fatura não encontrada.');
@@ -1060,7 +1047,7 @@ class SubscriptionService
      */
     public function changePlan(string $tenantId, array $input, string $actor): array
     {
-        return $this->withLock($tenantId, function () use ($tenantId, $input, $actor) {
+        return $this->lock->withLock($tenantId, function () use ($tenantId, $input, $actor) {
             ['s' => $s, 'plan' => $plan, 'cycle' => $cycle, 'customPrice' => $customPrice, 'newPrice' => $newPrice, 'newMonthly' => $newMonthly, 'curMonthly' => $curMonthly,
                 'paid' => $paid, 'when' => $when, 'now' => $now, 'operationId' => $operationId, 'quote' => $quote] = $this->preparePlanChange($tenantId, $input, $actor);
             if (Js::truthy($input['quoteToken'] ?? null) && $input['quoteToken'] !== $quote['quoteToken']) {
@@ -1199,7 +1186,7 @@ class SubscriptionService
 
     public function cancelScheduledChange(string $tenantId): array
     {
-        return $this->withLock($tenantId, function () use ($tenantId) {
+        return $this->lock->withLock($tenantId, function () use ($tenantId) {
             $s = $this->load($tenantId);
             if (! Js::truthy($s->pendingPlanId) && ! Js::truthy($s->pendingCycle)) {
                 throw Errors::notFound('Não há mudança agendada.');
@@ -1227,7 +1214,7 @@ class SubscriptionService
      */
     public function cancel(string $tenantId, array $input, ?string $expectedVersion = null): array
     {
-        return $this->withLock($tenantId, function () use ($tenantId, $input, $expectedVersion) {
+        return $this->lock->withLock($tenantId, function () use ($tenantId, $input, $expectedVersion) {
             $s = $this->load($tenantId);
             if (Js::truthy($expectedVersion) && SubscriptionRows::iso($s->updatedAt) !== $expectedVersion) {
                 throw Errors::conflict('PREVIEW_CHANGED', 'A assinatura mudou. Confira uma nova prévia antes de confirmar.');
@@ -1335,7 +1322,7 @@ class SubscriptionService
     public function applyCancellation(string $subscriptionId, string $reason): void
     {
         $s = $this->loadById($subscriptionId);
-        $this->withLock($s->tenantId, function () use ($s, $reason) {
+        $this->lock->withLock($s->tenantId, function () use ($s, $reason) {
             $current = $this->load($s->tenantId);
             if ($current->status === 'CANCELED') {
                 return;
@@ -1347,7 +1334,7 @@ class SubscriptionService
     /** Desfaz o cancelamento agendado (REATIVAR antes de cancelAt). */
     public function undoCancel(string $tenantId, ?string $expectedVersion = null): array
     {
-        return $this->withLock($tenantId, function () use ($tenantId, $expectedVersion) {
+        return $this->lock->withLock($tenantId, function () use ($tenantId, $expectedVersion) {
             $s = $this->load($tenantId);
             if (Js::truthy($expectedVersion) && SubscriptionRows::iso($s->updatedAt) !== $expectedVersion) {
                 throw Errors::conflict('PREVIEW_CHANGED', 'A assinatura mudou. Confira uma nova prévia antes de confirmar.');
@@ -1387,7 +1374,7 @@ class SubscriptionService
      */
     public function reactivate(string $tenantId, array $input): array
     {
-        return $this->withLock($tenantId, function () use ($tenantId, $input) {
+        return $this->lock->withLock($tenantId, function () use ($tenantId, $input) {
             $s = $this->load($tenantId);
             $plan = Js::truthy($input['planCode'] ?? null) ? $this->plan($input['planCode']) : $s->plan;
             $cycle = $input['cycle'] ?? $s->cycle;
@@ -1440,7 +1427,7 @@ class SubscriptionService
 
     public function setBillingType(string $tenantId, string $preferred, ?string $expectedVersion = null): array
     {
-        return $this->withLock($tenantId, function () use ($tenantId, $preferred, $expectedVersion) {
+        return $this->lock->withLock($tenantId, function () use ($tenantId, $preferred, $expectedVersion) {
             $billingType = Schemas::planBillingType($preferred);
             $remoteType = B::hostedBillingType($billingType);
             $s = $this->load($tenantId);
@@ -1479,7 +1466,7 @@ class SubscriptionService
             }
             // Uma resposta perdida pode ter deixado a assinatura já criada no provedor.
             // A conciliação só procura a referência existente; nunca repete a emissão.
-            $s = $this->withLock($tenantId, function () use ($tenantId) {
+            $s = $this->lock->withLock($tenantId, function () use ($tenantId) {
                 $fresh = $this->load($tenantId);
                 if (Js::truthy($fresh->asaasSubscriptionId) || $fresh->status !== 'PENDING_PAYMENT') {
                     return $fresh;
@@ -1558,7 +1545,7 @@ class SubscriptionService
     /** @param list<array<string, mixed>>|null $prices */
     public function scheduleReprice(string $tenantId, string $planId, ?array $prices = null, ?string $runId = null, ?int $expectedVersion = null): bool
     {
-        return $this->withLock($tenantId, function () use ($tenantId, $planId, $prices, $runId, $expectedVersion) {
+        return $this->lock->withLock($tenantId, function () use ($tenantId, $planId, $prices, $runId, $expectedVersion) {
             $s = $this->load($tenantId);
             if ($runId && AuditLog::admin()->where('action', 'subscription.reprice.schedule')->where('entityId', $s->id)->whereRaw('"after"->>\'runId\' = ?', [$runId])->exists()) {
                 return true;
@@ -1599,7 +1586,7 @@ class SubscriptionService
         $due = Subscription::admin()->where('pendingChangeAt', '<=', $now)->where(static fn ($w) => $w->whereNotNull('pendingPlanId')->orWhereNotNull('pendingCycle'))->where('status', '!=', 'CANCELED')->get(['id', 'tenantId']);
         foreach ($due as $row) {
             try {
-                $this->withLock($row->tenantId, function () use ($row, $now, &$changed) {
+                $this->lock->withLock($row->tenantId, function () use ($row, $now, &$changed) {
                     $full = $this->load($row->tenantId);
                     if (! $full->pendingChangeAt || $full->pendingChangeAt->gt($now) || $full->status === 'CANCELED' || $full->cancelAt) {
                         return;
