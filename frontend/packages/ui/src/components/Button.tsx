@@ -96,7 +96,14 @@ export const IconButton = forwardRef<HTMLButtonElement, ButtonProps & { label: s
       size={size}
       aria-label={label}
       title={label}
-      className={cn(variant === 'ghost' && ['rounded-full', actionHover], className)}
+      className={cn(
+        variant === 'ghost' && ['rounded-full', actionHover],
+        // A caixa pintada de todas as variantes tem o mesmo tamanho: a borda transparente de 1px do botão, que o
+        // `bg-clip-padding` recorta, some na variante primária (`border-0`) e deixaria o fundo 2px maior que o dos
+        // vizinhos na fileira de ações do cabeçalho.
+        variant === 'default' && 'border',
+        className,
+      )}
       {...props}
     />
   );

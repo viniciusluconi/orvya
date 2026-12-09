@@ -159,15 +159,12 @@ export default function ContactDetailPage() {
           <>
             <Dropdown
               align="end"
+              // As ações do cabeçalho são botões só de ícone, no mesmo desenho do "Mais ações"; o Adicionar vem
+              // primeiro e mantém o azul, por ser a ação principal da página.
               trigger={(p) => (
-                <Button
-                  variant="outline"
-                  icon={<Icon name="plus" />}
-                  iconRight={<Icon name="angle-down" />}
-                  {...p}
-                >
-                  Adicionar ao contato
-                </Button>
+                <IconButton variant="default" label="Adicionar ao contato" {...p}>
+                  <Icon name="plus" />
+                </IconButton>
               )}
               items={[
                 { label: 'Processo', onClick: () => quickAdd('MATTER', ctx) },

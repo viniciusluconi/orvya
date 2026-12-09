@@ -10,6 +10,9 @@
 - Assinaturas eletrônicas: o envelope já começa com WhatsApp como forma de envio e documento pessoal como autenticação
 - Assinaturas eletrônicas: as formas de autenticação que a conta não tem saem da lista, em vez de aparecerem desativadas
 - Assinaturas eletrônicas: tela mais limpa — Cancelar, Salvar rascunho e Enviar ficam só no fim do formulário, sem a faixa colorida dos destinatários nem a linha de formatos aceitos
+- Processos: o andamento aberto por uma notificação fica marcado com uma faixa azul clara, recuada das bordas, no lugar do contorno que atravessava a tabela
+- Processos, contatos e atendimentos: as ações do cabeçalho viram botões só de ícone, com o Adicionar em azul à frente
+- Contatos: os ícones da coluna Tipo ficam um pouco maiores
 
 ## [2.5.1] — 09/12/2026
 

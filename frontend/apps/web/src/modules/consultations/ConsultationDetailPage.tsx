@@ -39,7 +39,6 @@ import {
   timelineMeta,
 } from '@/modules/matters/styles';
 
-import { AddButton } from '@/components/AddButton';
 /** Detalhe do atendimento: linha do tempo de registros, encerrar, transformar em processo, imprimir. */
 export default function ConsultationDetailPage() {
   const { id = '' } = useParams();
@@ -258,12 +257,18 @@ export default function ConsultationDetailPage() {
         }
         actions={
           <>
-            <RowMenu label="Mais ações" items={menu} />
             <Dropdown
               align="end"
-              trigger={(p) => <AddButton label="Adicionar ao atendimento" {...p} />}
+              // As ações do cabeçalho são botões só de ícone, no mesmo desenho do "Mais ações"; o Adicionar vem
+              // primeiro e mantém o azul, por ser a ação principal da página.
+              trigger={(p) => (
+                <IconButton variant="default" label="Adicionar ao atendimento" {...p}>
+                  <Icon name="plus" />
+                </IconButton>
+              )}
               items={plus}
             />
+            <RowMenu label="Mais ações" items={menu} />
           </>
         }
       />

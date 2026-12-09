@@ -508,16 +508,26 @@
   }
 }
 
-/* Andamento aberto pela notificação: `outline` contorna a linha da tabela, onde `border` não funciona. */
+/* Andamento aberto pela notificação: faixa azul clara atrás da linha, recuada das bordas e com os cantos
+   arredondados. A faixa é um pseudo-elemento da linha (a célula não arredonda sozinha numa tabela) e o conteúdo
+   sobe para cima dela; assim o destaque não mexe na altura nem na largura das colunas. */
 .movement-row {
-  outline: 3px solid transparent;
+  position: relative;
   scroll-margin-block: calc(var(--shell-header-h, 0px) + var(--shell-top-offset, 0px) + 5rem) 1.5rem;
-  transition:
-    background-color 150ms,
-    outline-color 300ms;
+  transition: background-color 150ms;
 }
-.movement-row[data-focused] {
-  outline-color: var(--primary);
+.movement-row[data-focused]::after {
+  content: '';
+  position: absolute;
+  inset: 3px 10px;
+  border-radius: var(--radius-lg);
+  /* Azul claro da identidade: `--primary-soft` virou cinza na paleta de cinzas puros. */
+  background-color: var(--identity-primary-50);
+  pointer-events: none;
+}
+.movement-row[data-focused] > * {
+  position: relative;
+  z-index: 1;
 }
 
 /* Modais, diálogos de confirmação, gavetas e sheets com a sombra padrão do app, a mesma dos dropdowns e dos toasts

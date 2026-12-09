@@ -126,8 +126,13 @@ function Button({
     asChild?: boolean;
   }) {
   const Comp = asChild ? Slot.Root : 'button';
-  // Menus só com ícone seguem os demais botões só de ícone (desde 05/12/2026; antes, redondos), mesmo quando a tela pede outline.
-  const iconMenu = variant !== 'icon-link' && size?.startsWith('icon') && props['aria-haspopup'] === 'menu';
+  // Menus só com ícone seguem os demais botões só de ícone (desde 05/12/2026; antes, redondos), mesmo quando a tela
+  // pede outline. Ficam de fora os mesmos que o CSS dos botões só de ícone já poupa: o primário e o destrutivo, que
+  // marcam a ação principal da página (o "Adicionar" dos cabeçalhos de detalhe) e precisam manter a cor.
+  const iconMenu =
+    !['icon-link', 'default', 'destructive'].includes(variant ?? '') &&
+    size?.startsWith('icon') &&
+    props['aria-haspopup'] === 'menu';
   const resolvedVariant = iconMenu ? 'ghost' : variant;
   // Links em frases (`size="inline"`) seguem o texto em volta. Com `asChild`, o texto é o do filho (ex.: <Link>).
   let content = children;

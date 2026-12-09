@@ -18,6 +18,7 @@ import {
   Dropdown,
   EmptyState,
   Field,
+  IconButton,
   Modal,
   PageHeader,
   Select,
@@ -33,7 +34,6 @@ import { useQuickAdd, type QuickAddContext, type QuickAddKind } from '@/app/quic
 import { useAmbientQuickAdd } from '@/app/quickAddContext';
 import type { MatterDetail, Overview } from './types';
 
-import { AddActionButton } from '@/components/AddButton';
 const MatterEditDrawer = lazy(() =>
   import('./MatterEditDrawer').then((m) => ({ default: m.MatterEditDrawer })),
 );
@@ -454,21 +454,23 @@ export default function MatterDetailPage() {
           }
           actions={
             <>
-              {!perms.readOnly && (
-                <Button
-                  variant="outline"
-                  icon={<Icon name="file-edit" />}
-                  onClick={() => add('DOCUMENT_STANDARD')}
-                >
-                  Gerar documento
-                </Button>
-              )}
+              {/* As ações do cabeçalho são botões só de ícone, no mesmo desenho do "Mais ações"; o Adicionar vem
+                  primeiro e mantém o azul, por ser a ação principal da página. */}
               {!perms.readOnly && (
                 <Dropdown
                   align="end"
-                  trigger={(p) => <AddActionButton text="Adicionar" label="Adicionar ao processo" {...p} />}
+                  trigger={(p) => (
+                    <IconButton variant="default" label="Adicionar ao processo" {...p}>
+                      <Icon name="plus" />
+                    </IconButton>
+                  )}
                   items={plus}
                 />
+              )}
+              {!perms.readOnly && (
+                <IconButton label="Gerar documento" onClick={() => add('DOCUMENT_STANDARD')}>
+                  <Icon name="file-edit" />
+                </IconButton>
               )}
               <RowMenu label="Mais ações" items={menu} triggerRef={moreActions} />
             </>
