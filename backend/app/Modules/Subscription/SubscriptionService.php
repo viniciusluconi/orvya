@@ -56,6 +56,7 @@ class SubscriptionService
         private PlatformInvoiceWrites $invoices,
         private SubscriptionGateway $gateway,
         private SubscriptionReads $reads,
+        private CheckoutQuote $quote,
     ) {}
 
     /** @return array<string, mixed> */
@@ -125,34 +126,6 @@ class SubscriptionService
         return $this->invoices->upsertInvoiceFromPayment($sub, $p, $kind, $description);
     }
 
-    /** O preço negociado vale para o plano e o ciclo em que foi acordado, não para outra contratação. */
-    private function keepsNegotiatedPrice(Subscription $s, Plan $plan, string $cycle): bool
-    {
-        return $s->customPrice !== null && $s->planId === $plan->id && $s->cycle === $cycle;
-    }
-
-    private function checkoutPrice(Subscription $s, Plan $plan, string $cycle): ?float
-    {
-        return $this->keepsNegotiatedPrice($s, $plan, $cycle) ? (float) Js::number($s->customPrice) : B::planPrice($plan, $cycle);
-    }
-
-    /**
-     * Cupom da contratação nova: quem já tem preço negociado ou uma contratação em aberto mantém essas condições.
-     *
-     * @return array<string, mixed>|null
-     */
-    private function couponQuote(?string $code, Subscription $s, Plan $plan, string $cycle, float $price): ?array
-    {
-        if (! Js::truthy($code) || $s->status === 'PENDING_PAYMENT') {
-            return null;
-        }
-        if ($this->keepsNegotiatedPrice($s, $plan, $cycle)) {
-            throw Errors::field('couponCode', 'Esta assinatura já tem um valor negociado e não aceita cupom.');
-        }
-
-        return $this->coupons->quote($code, ['tenantId' => $s->tenantId, 'planCode' => $plan->code, 'cycle' => $cycle, 'price' => $price]);
-    }
-
     /**
      * Prévia sem efeitos financeiros; o token vincula valores, vencimento e ambiente à conta.
      *
@@ -160,35 +133,7 @@ class SubscriptionService
      */
     public function previewCheckout(array $input, ?string $tenantId = null, string $actor = 'TENANT'): array
     {
-        $tenantId ??= Ctx::tenantId();
-        $s = $this->lookup->load($tenantId);
-        if ($s->tenant->deletedAt) {
-            throw Errors::notFound('Escritório não encontrado.');
-        }
-        $cycle = $input['cycle'];
-        $plan = $this->lookup->plan($input['planCode'], ['requirePublic' => $actor === 'TENANT', 'allowArchivedId' => $actor === 'ADMIN' && $s->status === 'PENDING_PAYMENT' ? $s->planId : null]);
-        $basePrice = $s->status === 'PENDING_PAYMENT' && $s->planId === $plan->id && $s->cycle === $cycle ? B::subscriptionValue($s, $s->plan) : $this->checkoutPrice($s, $plan, $cycle);
-        if ($basePrice === null) {
-            throw Errors::field('cycle', 'Este plano não está disponível neste ciclo.');
-        }
-        $applied = $this->couponQuote($input['couponCode'] ?? null, $s, $plan, $cycle, $basePrice);
-        $price = $applied['finalValue'] ?? $basePrice;
-        $config = $this->lookup->billingGeneral();
-        $mode = $this->gateway->asaas()->platformConfig()['mode'];
-        $row = $plan->prices->firstWhere('cycle', $cycle);
-        if (! $row) {
-            // Preço negociado num ciclo sem linha no catálogo: o subtotal de tabela não existe. No original, 500
-            // (`prices.find(...)!.value`); aqui, recusa no campo do ciclo.
-            throw Errors::field('cycle', 'Este plano não tem preço de tabela neste ciclo. Escolha outro ciclo ou fale com o suporte.');
-        }
-        $subtotal = max($price, (float) Js::number($row->value));
-        $quote = [
-            'planCode' => $plan->code, 'planName' => $plan->name, 'cycle' => $cycle, 'subtotal' => B::fixed2($subtotal), 'discount' => B::fixed2(max(0, $subtotal - $price)),
-            'value' => B::fixed2($price), 'dueDate' => $price > 0 ? B::addDaysIso(B::todaySP(), $config['firstDueDays']) : null, 'mode' => $mode,
-            'coupon' => $applied ? ['code' => $applied['code'], 'discount' => B::fixed2($applied['discount'])] : null,
-        ];
-
-        return $quote + ['quoteToken' => SubscriptionRows::token($quote + ['tenantId' => $tenantId, 'version' => SubscriptionRows::iso($s->updatedAt)])];
+        return $this->quote->previewCheckout($input, $tenantId, $actor);
     }
 
     /** @return array<string, mixed>|null */
@@ -242,14 +187,14 @@ class SubscriptionService
             if (in_array($s->status, ['ACTIVE', 'PAST_DUE', 'SUSPENDED'], true) && ! $s->isComplimentary && Js::truthy($s->asaasSubscriptionId)) {
                 throw Errors::conflict('ALREADY_SUBSCRIBED', $s->planId === $plan->id ? 'Você já assina este plano.' : 'Você já possui uma assinatura ativa. Use "Alterar plano".');
             }
-            $basePrice = $s->status === 'PENDING_PAYMENT' ? B::subscriptionValue($s, $s->plan) : $this->checkoutPrice($s, $plan, $cycle);
+            $basePrice = $s->status === 'PENDING_PAYMENT' ? B::subscriptionValue($s, $s->plan) : $this->quote->checkoutPrice($s, $plan, $cycle);
             if ($basePrice === null) {
                 throw Errors::field('cycle', 'Este plano não está disponível neste ciclo.');
             }
-            $applied = $this->couponQuote($input['couponCode'] ?? null, $s, $plan, $cycle, $basePrice);
+            $applied = $this->quote->couponQuote($input['couponCode'] ?? null, $s, $plan, $cycle, $basePrice);
             $price = (float) ($applied['finalValue'] ?? $basePrice);
             // O acordo só acompanha a contratação do mesmo plano e ciclo. O cupom usa o mesmo campo: vale enquanto ambos forem mantidos.
-            $customPrice = $applied ? B::fixed2($applied['finalValue']) : ($this->keepsNegotiatedPrice($s, $plan, $cycle) ? $s->customPrice : null);
+            $customPrice = $applied ? B::fixed2($applied['finalValue']) : ($this->quote->keepsNegotiatedPrice($s, $plan, $cycle) ? $s->customPrice : null);
             if ($s->status !== 'PENDING_PAYMENT' && Js::truthy($input['quoteToken'] ?? null) && $input['quoteToken'] !== $this->previewCheckout($input, $tenantId, $actor)['quoteToken']) {
                 throw Errors::conflict('PREVIEW_CHANGED', 'Os valores ou as condições mudaram. Revise o resumo atualizado antes de confirmar.');
             }
