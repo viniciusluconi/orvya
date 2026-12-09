@@ -11,13 +11,11 @@ use App\Core\Jobs\JobHandle;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\AuditService;
 use App\Core\Services\FeatureAccess;
-use App\Core\Shared\CourtCodes;
 use App\Core\Shared\CourtNames;
 use App\Core\Shared\Matters;
 use App\Core\Shared\Permissions;
 use App\Core\Shared\Validators;
 use App\Core\Support\Js;
-use App\Core\Support\Pagination;
 use App\Core\Support\RequestIntent;
 use App\Models\Contact;
 use App\Models\Court;
@@ -41,6 +39,7 @@ use App\Modules\Matters\CourtDataUtils;
 use App\Modules\Matters\CourtLink;
 use App\Modules\Matters\MattersService;
 use App\Modules\Monitors\Monitoring\MovementAlerts;
+use App\Modules\Monitors\Search\SearchQueries;
 use App\Modules\Publications\PublicationLink;
 use App\Modules\SearchApi\ModalityParameters;
 use App\Modules\SearchApi\SearchApiService;
@@ -64,10 +63,6 @@ class MonitorsService
 
     private const OAB_RERUN_FAILURE = 'A última releitura semanal da OAB não foi concluída. A próxima releitura procura de novo o mesmo período, sem perder processos.';
 
-    private const RESULT_PAGE = 30;
-
-    private const RESULT_PAGE_SIZES = [30, 60, 100];
-
     private const MOVEMENTS_RETRY_LATER = ['SEARCH_SOURCE_UNAVAILABLE', 'RATE_LIMITED', 'UPSTREAM_ERROR', 'SEARCH_NOT_CONFIGURED', 'JUSBR_QUOTA', 'COURT_CAPACITY', 'SEARCH_SEALED', 'PROCESS_DAILY_LIMIT'];
 
     public function __construct(
@@ -81,236 +76,33 @@ class MonitorsService
         private MonitorLocks $locks,
         private SearchAttempt $attempt,
         private MovementAlerts $movements,
+        private SearchQueries $queries,
     ) {}
+
+    public function credits(): array
+    {
+        return $this->queries->credits();
+    }
+
+    public function list(array $q): array
+    {
+        return $this->queries->list($q);
+    }
+
+    public function detail(string $id, ?string $resultCursor = null, int|float|null $resultLimit = null): array
+    {
+        return $this->queries->detail($id, $resultCursor, $resultLimit);
+    }
+
+    public function welcomeOabStatus(): ?array
+    {
+        return $this->queries->welcomeOabStatus();
+    }
 
     /** @param list<array<string, mixed>> $fresh @return list<array<string, mixed>> */
     public static function freshSinceKnown(array $fresh, Carbon $known): array
     {
         return MovementAlerts::freshSinceKnown($fresh, $known);
-    }
-
-    public function credits(): array
-    {
-        $quota = $this->limits->monitoringQuotaView();
-
-        return [...$quota, 'used' => $quota['active'], 'remaining' => $quota['available'], 'provider' => $this->court->name, 'sandbox' => $this->court->name === 'mock'];
-    }
-
-    /** Vínculos de monitoramento visíveis à pessoa. */
-    private function monitoringList(array $q): array
-    {
-        $digits = Js::truthy($q['q'] ?? null) ? Validators::onlyDigits($q['q']) : '';
-        $id = $q['id'] ?? null;
-        $scope = static function ($w) use ($id, $digits) {
-            $w->where('requested', true);
-            if (Js::truthy($id)) {
-                $w->where('id', $id);
-            }
-            if ($digits !== '') {
-                $w->where('cnjNumber', 'like', "%$digits%");
-            }
-        };
-        $linked = MonitoringTarget::query()->whereHas('monitoring', $scope)->distinct()->pluck('matterId')->all();
-        $matters = $linked !== []
-            ? Matter::query()->whereIn('id', $linked)->where(ActivityUtils::visibleMatterWhere(Ctx::member()))->get(['id', 'title', 'createdById', 'responsibleId'])
-            : collect();
-        $byId = $matters->keyBy('id');
-        $visibleIds = $byId->keys()->all();
-        $where = static function ($w) use ($scope, $visibleIds) {
-            $scope($w);
-            $w->whereHas('targets', static fn ($t) => $t->whereIn('matterId', $visibleIds));
-        };
-        $offset = Pagination::decodeCursor($q['cursor'] ?? null);
-        $rows = ProcessMonitoring::query()->where($where)
-            ->with(['targets' => static fn ($t) => $t->whereIn('matterId', $visibleIds)])
-            ->orderByDesc('enabledAt')->orderByDesc('id')->offset($offset)->limit($q['limit'] + 1)->get()->all();
-        $total = ProcessMonitoring::query()->where($where)->count();
-        $page = Pagination::toPage($rows, $offset, $q['limit'], $total);
-        $member = Ctx::member();
-
-        return [...$page, 'items' => array_map(static function (ProcessMonitoring $row) use ($byId, $member) {
-            $targets = $row->targets;
-            $matter = $byId[$targets[0]->matterId];
-            $signaled = $row->signalAt && (! $row->lastCompleteAt || $row->signalAt->gt($row->lastCompleteAt));
-            $queued = $signaled && (! $row->lastAttemptAt || $row->signalAt->gt($row->lastAttemptAt));
-            $status = match (true) {
-                (bool) $row->suspended => 'SUSPENDED',
-                $queued => 'QUEUED',
-                $signaled => 'RUNNING',
-                Js::truthy($row->lastError) && ! MonitoringSchedule::isDeferralMessage($row->lastError) => 'FAILED',
-                $row->initialized && $targets->every(static fn ($item) => $item->initialized) => 'LINKED',
-                default => 'PENDING',
-            };
-            $cnjFormatted = Validators::formatCnj($row->cnjNumber);
-
-            return [
-                'id' => 'monitoring:'.$row->id,
-                'mode' => 'LINK',
-                'status' => $status === 'FAILED' ? 'FAILED' : ($queued || $status === 'PENDING' ? 'QUEUED' : ($status === 'RUNNING' ? 'RUNNING' : 'LINKED')),
-                'monitoringStatus' => $status,
-                'canRetry' => ! $row->suspended && $targets->contains(static fn ($item) => isset($byId[$item->matterId]) && Permissions::canEditRecord($member, $byId[$item->matterId])),
-                'cnjNumber' => $row->cnjNumber,
-                'cnjFormatted' => $cnjFormatted,
-                'oabNumber' => null,
-                'oabUf' => null,
-                'court' => null,
-                'sourceLabel' => Js::truthy($row->lastSource) ? 'Monitoramento · '.str_replace(',', ', ', $row->lastSource) : 'Monitoramento automático',
-                'matterId' => $matter->id,
-                'matterTitle' => $matter->title,
-                'createdAt' => $row->enabledAt,
-                'lastSyncAt' => $row->lastCompleteAt,
-                'nextAttemptAt' => $row->nextAttemptAt,
-                'errorMessage' => $row->lastError,
-                'resultCount' => $targets->count(),
-                'importableCount' => 0,
-                'resultNextCursor' => null,
-                'result' => $targets->values()->map(static fn ($target, $index) => [
-                    'resultIndex' => $index,
-                    'cnjNumber' => $row->cnjNumber,
-                    'cnjFormatted' => $cnjFormatted,
-                    'title' => $byId[$target->matterId]->title ?? $matter->title,
-                    'importedMatterId' => $target->matterId,
-                    'importedMatterTitle' => $byId[$target->matterId]->title ?? null,
-                    'parties' => [],
-                ])->all(),
-            ];
-        }, $page['items'])];
-    }
-
-    /** @param array{code: ?string, name: ?string}|Court|null $court */
-    private function sourceLabel(LawsuitMonitor $row, mixed $court): string
-    {
-        $courtName = $court?->code ?? $court?->name ?? null;
-        if ($row->mode === 'CNJ') {
-            return 'Automática pelo número';
-        }
-        if ($row->mode === 'OAB_BATCH') {
-            return Js::truthy($courtName) ? "DJEN · $courtName" : 'DJEN · Todos os tribunais';
-        }
-        if ($row->mode === 'COURT_SELECTION') {
-            return Js::truthy($courtName) ? "$courtName · somente este tribunal" : 'Tribunal escolhido';
-        }
-        try {
-            $modality = Js::truthy($row->modalityId) ? $this->searchApi->modalityById($row->modalityId) : null;
-        } catch (Throwable) {
-            $modality = null;
-        }
-        if (! $modality) {
-            return 'Fonte específica';
-        }
-
-        return $modality['group'] === 'NACIONAL' ? $modality['label'] : $modality['group'].' · '.$modality['label'];
-    }
-
-    public function list(array $q): array
-    {
-        $id = $q['id'] ?? null;
-        $mode = $q['mode'] ?? null;
-        $status = $q['status'] ?? null;
-        if ($mode === 'LINKS' || ($id !== null && str_starts_with($id, 'monitoring:'))) {
-            return $this->monitoringList([...$q, 'id' => $id !== null ? (string) preg_replace('/^monitoring:/', '', $id) : null]);
-        }
-        $offset = Pagination::decodeCursor($q['cursor'] ?? null);
-        $where = static function ($w) use ($mode, $status, $q, $id) {
-            if ($mode === 'INDIVIDUAL' || $mode === 'BATCH') {
-                $w->whereIn('mode', Schemas::lawsuitSearchGroupModes($mode));
-            } elseif ($mode) {
-                $w->where('mode', $mode);
-            }
-            if ($status === 'PAUSED') {
-                $w->whereNotNull('pausedAt');
-            } elseif ($status) {
-                $w->whereNull('pausedAt');
-            }
-            if ($status === 'PENDING') {
-                $w->whereIn('status', SearchAttempt::PENDING);
-            } elseif ($status === 'LINKED') {
-                $w->whereIn('status', ['LINKED', 'ACTIVE']);
-            } elseif ($status && $status !== 'PAUSED') {
-                $w->where('status', $status);
-            }
-            if (Js::truthy($q['q'] ?? null)) {
-                $digits = Validators::onlyDigits($q['q']);
-                $oab = mb_strtoupper((string) preg_replace('/[.\s\/-]/', '', $q['q']), 'UTF-8');
-                $w->where(static function ($or) use ($digits, $oab) {
-                    if ($digits !== '') {
-                        $or->orWhere('cnjNumber', 'like', '%'.Db::likeEscape($digits).'%');
-                    }
-                    $or->orWhere('oabNumber', 'like', '%'.Db::likeEscape($oab).'%');
-                });
-            }
-            if ($id !== null) {
-                $w->where('id', $id);
-            }
-        };
-        $rows = LawsuitMonitor::query()->where($where)->orderByDesc('createdAt')->orderByDesc('id')->offset($offset)->limit($q['limit'] + 1)->get()->all();
-        $total = LawsuitMonitor::query()->where($where)->count();
-        $page = Pagination::toPage($rows, $offset, $q['limit'], $total);
-        $includeResults = ! empty($q['includeResults']);
-        $parsed = array_map(static fn (LawsuitMonitor $row) => ['row' => $row, 'results' => CourtLink::monitorResults($row->result)], $page['items']);
-        $courtIds = array_values(array_unique(array_filter(array_map(static fn ($r) => $r->courtId, $page['items']))));
-        $courtBy = $courtIds !== [] ? Court::admin()->whereIn('id', $courtIds)->get(['id', 'code', 'name'])->keyBy('id') : collect();
-        $matterIds = [];
-        foreach ($parsed as ['row' => $row, 'results' => $results]) {
-            if (Js::truthy($row->matterId)) {
-                $matterIds[$row->matterId] = true;
-            }
-            if ($includeResults) {
-                foreach ($results as $item) {
-                    if (Js::truthy($item['importedMatterId'] ?? null)) {
-                        $matterIds[$item['importedMatterId']] = true;
-                    }
-                }
-            }
-        }
-        $matterBy = $matterIds !== []
-            ? Matter::query()->whereIn('id', array_keys($matterIds))->where(ActivityUtils::visibleMatterWhere(Ctx::member()))->pluck('title', 'id')
-            : collect();
-        $resultOffset = Pagination::decodeCursor($q['resultCursor'] ?? null);
-        $resultPage = in_array($q['resultLimit'] ?? 0, self::RESULT_PAGE_SIZES, true) ? $q['resultLimit'] : self::RESULT_PAGE;
-        $member = Ctx::member();
-
-        return [...$page, 'items' => array_map(function ($entry) use ($courtBy, $matterBy, $includeResults, $resultOffset, $resultPage, $member) {
-            ['row' => $row, 'results' => $results] = $entry;
-            $fields = $row->toArray();
-            unset($fields['providerSearchId'], $fields['result'], $fields['parameters']);
-            $court = Js::truthy($row->courtId) ? ($courtBy[$row->courtId] ?? null) : null;
-            $imported = static fn ($item) => Js::truthy($item['importedMatterId'] ?? null);
-            $isCnj = Js::truthy($row->cnjNumber) && preg_match('/^\d{20}$/D', $row->cnjNumber);
-            $hasMatter = Js::truthy($row->matterId) && isset($matterBy[$row->matterId]);
-
-            return [
-                ...$fields,
-                'status' => $row->pausedAt ? 'PAUSED' : ($row->status === 'ACTIVE' ? 'LINKED' : $row->status),
-                'canManage' => Permissions::canDeleteRecord($member, ['createdById' => $row->createdById ?? '']),
-                'canPause' => ! $row->pausedAt && (SearchAttempt::isPending($row->status) || $row->autoImportPending),
-                'canResume' => (bool) $row->pausedAt,
-                'cnjFormatted' => $isCnj ? Validators::formatCnj($row->cnjNumber) : $row->cnjNumber,
-                'court' => Js::truthy($row->courtId) ? ['id' => $row->courtId, 'code' => $court?->code, 'name' => $court?->name] : null,
-                'sourceLabel' => $this->sourceLabel($row, $court),
-                'matterId' => $hasMatter ? $row->matterId : null,
-                'matterTitle' => $hasMatter ? $matterBy[$row->matterId] : null,
-                'resultCount' => count($results),
-                'importedCount' => count(array_filter($results, $imported)),
-                'importFailedCount' => count(array_filter($results, static fn ($item) => Js::truthy($item['importError'] ?? null))),
-                'importableCount' => count(array_filter($results, static fn ($item) => ! $imported($item))),
-                'resultNextCursor' => $includeResults ? Pagination::toPage(array_slice($results, $resultOffset, $resultPage + 1), $resultOffset, $resultPage, count($results))['nextCursor'] : null,
-                'result' => $includeResults ? array_map(static function ($item, $index) use ($resultOffset, $matterBy) {
-                    unset($item['movements']);
-                    $mid = $item['importedMatterId'] ?? null;
-                    $visible = Js::truthy($mid) && isset($matterBy[$mid]);
-                    // Resultados gravados antes da normalização também aparecem com o juízo no formato do app.
-                    $court = CourtNames::normalizeMatter([$item['courtBranch'] ?? null, $item['courtForum'] ?? null], [
-                        'actionType' => $item['actionType'] ?? null,
-                        'cnjNumber' => $item['cnjNumber'] ?? null,
-                        'courtCode' => $item['courtCode'] ?? null,
-                        'instance' => $item['instance'] ?? null,
-                    ]);
-
-                    return [...$item, 'courtCode' => CourtCodes::normalize(is_string($item['courtCode'] ?? null) ? $item['courtCode'] : null), 'courtBranch' => $court ?? '', 'courtForum' => '', 'resultIndex' => $resultOffset + $index, 'cnjFormatted' => Validators::formatCnj($item['cnjNumber']), 'importedMatterId' => $visible ? $mid : null, 'importedMatterTitle' => $visible ? $matterBy[$mid] : null];
-                }, array_slice($results, $resultOffset, $resultPage), array_keys(array_slice($results, $resultOffset, $resultPage))) : [],
-            ];
-        }, $parsed)];
     }
 
     public function startWelcomeOab(array $input): array
@@ -350,27 +142,6 @@ class MonitorsService
         if (User::admin()->where('id', $userId)->where('welcomeOabPending', true)->update(['welcomeOabPending' => false]) > 0) {
             $this->audit->log(['action' => 'user.welcomeOab.decline', 'entity' => 'User', 'entityId' => $userId]);
         }
-    }
-
-    public function welcomeOabStatus(): ?array
-    {
-        $row = LawsuitMonitor::query()->where('autoImport', true)->where('createdById', Ctx::userId())->orderByDesc('createdAt')->first();
-        if (! $row) {
-            return null;
-        }
-        $results = CourtLink::monitorResults($row->result);
-        $imported = count(array_filter($results, static fn ($i) => Js::truthy($i['importedMatterId'] ?? null)));
-        $matterIds = array_values(array_unique(array_filter(array_map(static fn ($i) => $i['importedMatterId'] ?? null, $results), Js::truthy(...))));
-        // O suspenso pela cota não conta: está fora das vagas do plano.
-        $monitored = $matterIds === [] ? 0 : Matter::query()->whereIn('id', $matterIds)->whereNull('deletedAt')->where('isMonitored', true)
-            ->where(static fn ($w) => $w->whereNull('monitorStatus')->orWhere('monitorStatus', '<>', 'SUSPENDED'))->count();
-
-        return [
-            'id' => $row->id, 'status' => $row->pausedAt ? 'PAUSED' : $row->status, 'pending' => ! $row->pausedAt && $row->autoImportPending,
-            'found' => count($results), 'imported' => $imported, 'monitored' => $monitored,
-            'monitoringFull' => $monitored < $imported && $this->limits->monitoringQuotaView()['available'] === 0,
-            'failed' => count(array_filter($results, static fn ($i) => Js::truthy($i['importError'] ?? null))), 'errorMessage' => $row->errorMessage,
-        ];
     }
 
     /** Mescla sob lock para preservar os IDs importados por outro worker e manter índices estáveis. */
@@ -760,18 +531,8 @@ class MonitorsService
                 return $data;
             })->all(),
             'creditsUsed' => 0,
-            'credits' => $this->credits(),
+            'credits' => $this->queries->credits(),
         ];
-    }
-
-    public function detail(string $id, ?string $resultCursor = null, int|float|null $resultLimit = null): array
-    {
-        $page = $this->list(['id' => $id, 'limit' => 1, 'includeResults' => true, 'resultCursor' => $resultCursor, 'resultLimit' => $resultLimit]);
-        if ($page['items'] === []) {
-            throw Errors::notFound('Busca não encontrada.');
-        }
-
-        return $page['items'][0];
     }
 
     public function recoverSearches(): array
@@ -815,7 +576,7 @@ class MonitorsService
             return $this->resume($id);
         }
         if (SearchAttempt::isPending($row->status)) {
-            return $this->detail($id);
+            return $this->queries->detail($id);
         }
         if ($row->status !== 'FAILED') {
             throw Errors::conflict('SEARCH_ALREADY_FINISHED', 'Esta busca já foi concluída.');
@@ -834,7 +595,7 @@ class MonitorsService
         });
         $this->attempt->enqueueSearch($next->id, $next->searchAttempt);
 
-        return $this->detail($id);
+        return $this->queries->detail($id);
     }
 
     private function lockSearch(string $id): LawsuitMonitor
@@ -866,7 +627,7 @@ class MonitorsService
             $this->audit->log(['action' => 'lawsuitMonitor.pause', 'entity' => 'LawsuitMonitor', 'entityId' => $id], 'pgsql');
         });
 
-        return $this->detail($id);
+        return $this->queries->detail($id);
     }
 
     public function resume(string $id): array
@@ -894,7 +655,7 @@ class MonitorsService
             }
         }
 
-        return $this->detail($id);
+        return $this->queries->detail($id);
     }
 
     private function retryMonitoring(string $id): array
@@ -916,7 +677,7 @@ class MonitorsService
             throw Errors::planLimit('O monitoramento está suspenso pela cota. Libere uma vaga antes de tentar novamente.');
         }
         if ($row->signalAt && (! $row->lastCompleteAt || $row->signalAt->gt($row->lastCompleteAt))) {
-            return $this->detail('monitoring:'.$id);
+            return $this->queries->detail('monitoring:'.$id);
         }
         $now = Carbon::now();
         Db::tx(function () use ($id, $tenantId, $row, $now) {
@@ -929,7 +690,7 @@ class MonitorsService
             $this->audit->log(['action' => 'monitoring.retry', 'entity' => 'ProcessMonitoring', 'entityId' => $id], 'pgsql');
         });
 
-        return $this->detail('monitoring:'.$id);
+        return $this->queries->detail('monitoring:'.$id);
     }
 
     public function jobSearch(array $data, JobHandle $job): array
