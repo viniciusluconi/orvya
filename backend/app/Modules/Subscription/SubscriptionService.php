@@ -41,8 +41,6 @@ class SubscriptionService
 {
     public const BILLING_DEFAULTS = ['firstDueDays' => 1, 'minProrationValue' => 5, 'trialFallbackPlanCode' => null, 'sendInvoiceEmails' => true, 'asaasNotifyPayer' => false, 'fine' => 2, 'interest' => 1];
 
-    private const TENANT_COLUMNS = 'tenant:id,name,status,document,email,trialEndsAt,deletedAt,suspendedReason';
-
     /** Tentativas de pagamento com cartão por escritório ([máximo, janela em segundos]): barra testes de cartões sem atrapalhar quem erra a digitação. */
     private const CARD_ATTEMPTS = [[5, 900], [20, 86400]];
 
@@ -57,6 +55,7 @@ class SubscriptionService
         private CouponsService $coupons,
         private SubscriptionLock $lock,
         private SubscriptionQuota $quota,
+        private SubscriptionLookup $lookup,
     ) {}
 
     private function asaas(): AsaasService
@@ -102,40 +101,17 @@ class SubscriptionService
     /** @return array{firstDueDays: int|float, minProrationValue: int|float, trialFallbackPlanCode: ?string, sendInvoiceEmails: bool, asaasNotifyPayer: bool, fine: int|float, interest: int|float} */
     public function billingGeneral(): array
     {
-        $saved = $this->settings->get('billing.general', []);
-
-        return array_merge(self::BILLING_DEFAULTS, is_array($saved) ? $saved : []);
+        return $this->lookup->billingGeneral();
     }
 
     public function load(string $tenantId): Subscription
     {
-        $s = Subscription::admin()->with(['plan.prices', self::TENANT_COLUMNS])->where('tenantId', $tenantId)->first();
-        if (! $s) {
-            throw Errors::notFound('Assinatura não encontrada.', 'SUBSCRIPTION_NOT_FOUND');
-        }
-
-        return $s;
+        return $this->lookup->load($tenantId);
     }
 
     public function loadById(string $id): Subscription
     {
-        $tenantId = Subscription::admin()->where('id', $id)->value('tenantId');
-        if (! $tenantId) {
-            throw Errors::notFound('Assinatura não encontrada.', 'SUBSCRIPTION_NOT_FOUND');
-        }
-
-        return $this->load($tenantId);
-    }
-
-    /** @param array{requirePublic?: bool, allowArchivedId?: ?string} $opts */
-    private function plan(string $code, array $opts = []): Plan
-    {
-        $p = Plan::admin()->with('prices')->where('code', $code)->first();
-        if (! $p || (! $p->isActive && $p->id !== ($opts['allowArchivedId'] ?? null)) || (! empty($opts['requirePublic']) && ! $p->isPublic)) {
-            throw Errors::field('planCode', 'Selecione um plano.');
-        }
-
-        return $p;
+        return $this->lookup->loadById($id);
     }
 
     /** @return array<string, mixed> */
@@ -177,7 +153,7 @@ class SubscriptionService
     public function current(?string $tenantId = null): array
     {
         $tenantId ??= Ctx::tenantId();
-        $s = $this->load($tenantId);
+        $s = $this->lookup->load($tenantId);
         $t = Tenant::admin()->findOrFail($tenantId);
         $summary = $this->limits->summary($tenantId);
         $mode = $this->asaas()->platformConfig()['mode'];
@@ -343,7 +319,7 @@ class SubscriptionService
     /** @param array<string, mixed> $customer */
     private function ensureCustomer(mixed $gw, Subscription $s, array $customer): string
     {
-        $bg = $this->billingGeneral();
+        $bg = $this->lookup->billingGeneral();
         $payload = $this->customerPayload($customer, $s->tenantId, (bool) $bg['asaasNotifyPayer']);
         // Cliente gravado em outro ambiente (ex.: `sim_cus_…` depois de conectar a chave real) ou removido no Asaas:
         // cria outro na conta atual em vez de travar a contratação com "Registro não encontrado".
@@ -369,7 +345,7 @@ class SubscriptionService
      */
     private function createRemoteSubscription(mixed $gw, Subscription $s, Plan $plan, string $cycle, string $billingType, string $customerId, float $value, ?string $nextDueDate = null): array
     {
-        $bg = $this->billingGeneral();
+        $bg = $this->lookup->billingGeneral();
         $due = $nextDueDate ?? B::addDaysIso(B::todaySP(), $bg['firstDueDays']);
         $remote = B::arr($gw->findSubscriptionByExternalReference("sub:{$s->id}"));
         if (! $remote && in_array($s->asaasStatus ?? '', ['ISSUING', 'VERIFYING'], true)) {
@@ -455,19 +431,19 @@ class SubscriptionService
     public function previewCheckout(array $input, ?string $tenantId = null, string $actor = 'TENANT'): array
     {
         $tenantId ??= Ctx::tenantId();
-        $s = $this->load($tenantId);
+        $s = $this->lookup->load($tenantId);
         if ($s->tenant->deletedAt) {
             throw Errors::notFound('Escritório não encontrado.');
         }
         $cycle = $input['cycle'];
-        $plan = $this->plan($input['planCode'], ['requirePublic' => $actor === 'TENANT', 'allowArchivedId' => $actor === 'ADMIN' && $s->status === 'PENDING_PAYMENT' ? $s->planId : null]);
+        $plan = $this->lookup->plan($input['planCode'], ['requirePublic' => $actor === 'TENANT', 'allowArchivedId' => $actor === 'ADMIN' && $s->status === 'PENDING_PAYMENT' ? $s->planId : null]);
         $basePrice = $s->status === 'PENDING_PAYMENT' && $s->planId === $plan->id && $s->cycle === $cycle ? B::subscriptionValue($s, $s->plan) : $this->checkoutPrice($s, $plan, $cycle);
         if ($basePrice === null) {
             throw Errors::field('cycle', 'Este plano não está disponível neste ciclo.');
         }
         $applied = $this->couponQuote($input['couponCode'] ?? null, $s, $plan, $cycle, $basePrice);
         $price = $applied['finalValue'] ?? $basePrice;
-        $config = $this->billingGeneral();
+        $config = $this->lookup->billingGeneral();
         $mode = $this->asaas()->platformConfig()['mode'];
         $row = $plan->prices->firstWhere('cycle', $cycle);
         if (! $row) {
@@ -501,7 +477,7 @@ class SubscriptionService
         $tenantId ??= Ctx::tenantId();
 
         return $this->lock->withLock($tenantId, function () use ($input, $tenantId, $actor) {
-            $s = $this->load($tenantId);
+            $s = $this->lookup->load($tenantId);
             $cycle = $input['cycle'];
             $customer = $input['customer'];
             if ($s->tenant->deletedAt) {
@@ -510,7 +486,7 @@ class SubscriptionService
             if ($s->tenant->status === 'SUSPENDED' && Js::truthy($s->tenant->suspendedReason) && ! in_array($s->tenant->suspendedReason, ['DELINQUENCY', 'TRIAL_EXPIRED', 'PAYMENT_REQUIRED'], true)) {
                 throw Errors::conflict('TENANT_SUSPENDED', 'O escritório está suspenso administrativamente. Fale com o suporte antes de contratar um plano.');
             }
-            $plan = $this->plan($input['planCode'], ['requirePublic' => $actor === 'TENANT', 'allowArchivedId' => $actor === 'ADMIN' && $s->status === 'PENDING_PAYMENT' ? $s->planId : null]);
+            $plan = $this->lookup->plan($input['planCode'], ['requirePublic' => $actor === 'TENANT', 'allowArchivedId' => $actor === 'ADMIN' && $s->status === 'PENDING_PAYMENT' ? $s->planId : null]);
             // Retoma a mesma contratação depois de timeout/reenvio, sem criar outra assinatura ou cobrança.
             if ($s->status === 'PENDING_PAYMENT') {
                 if ($s->planId !== $plan->id || $s->cycle !== $cycle) {
@@ -530,7 +506,7 @@ class SubscriptionService
                     }
                     $first = PlatformInvoice::admin()->where('subscriptionId', $s->id)->where('kind', 'SUBSCRIPTION')->whereIn('status', B::OPEN_STATUSES)->orderBy('dueDate')->first();
 
-                    return ['subscription' => $this->subscriptionView($this->load($tenantId)), 'invoice' => self::invoiceSummary($first), 'simulated' => $gw->mode === 'SIMULATED'];
+                    return ['subscription' => $this->subscriptionView($this->lookup->load($tenantId)), 'invoice' => self::invoiceSummary($first), 'simulated' => $gw->mode === 'SIMULATED'];
                 }
             }
             if (in_array($s->status, ['ACTIVE', 'PAST_DUE', 'SUSPENDED'], true) && ! $s->isComplimentary && Js::truthy($s->asaasSubscriptionId)) {
@@ -575,7 +551,7 @@ class SubscriptionService
                     $this->audit->log(['action' => 'subscription.checkout', 'entity' => 'Subscription', 'entityId' => $s->id, 'tenantId' => $tenantId, 'before' => $before, 'after' => ['planCode' => $plan->code, 'cycle' => $cycle, 'value' => 0]]);
                 });
 
-                return ['subscription' => $this->subscriptionView($this->load($tenantId)), 'invoice' => null, 'simulated' => $this->asaas()->platformConfig()['mode'] === 'SIMULATED'];
+                return ['subscription' => $this->subscriptionView($this->lookup->load($tenantId)), 'invoice' => null, 'simulated' => $this->asaas()->platformConfig()['mode'] === 'SIMULATED'];
             }
 
             $gw = $this->asaas()->platform();
@@ -610,7 +586,7 @@ class SubscriptionService
                     $this->lifecycle->transition($tenantId, 'SUSPENDED', 'CHECKOUT_PENDING', ['suspendedReason' => 'PAYMENT_REQUIRED']);
                 }
             });
-            ['remote' => $remote, 'first' => $first] = $this->createRemoteSubscription($gw, $this->load($tenantId), $plan, $cycle, $billingType, $customerId, $price);
+            ['remote' => $remote, 'first' => $first] = $this->createRemoteSubscription($gw, $this->lookup->load($tenantId), $plan, $cycle, $billingType, $customerId, $price);
             Db::adminTx(function () use ($s, $plan, $cycle, $billingType, $remote, $customPrice, $price, $tenantId, $before, $input, $applied) {
                 SubscriptionRows::saveSub($s->id, [
                     'planId' => $plan->id, 'cycle' => $cycle, 'billingType' => $billingType, 'asaasSubscriptionId' => $remote['id'], 'asaasStatus' => $remote['status'] ?? 'ACTIVE',
@@ -628,7 +604,7 @@ class SubscriptionService
                 PlatformInvoice::admin()->where('id', $first->id)->where('tenantId', $tenantId)->update(['origin' => json_encode($origin, JSON_UNESCAPED_SLASHES)]);
             }
 
-            return ['subscription' => $this->subscriptionView($this->load($tenantId)), 'invoice' => self::invoiceSummary($first), 'simulated' => $gw->mode === 'SIMULATED'];
+            return ['subscription' => $this->subscriptionView($this->lookup->load($tenantId)), 'invoice' => self::invoiceSummary($first), 'simulated' => $gw->mode === 'SIMULATED'];
         });
     }
 
@@ -646,7 +622,7 @@ class SubscriptionService
         }
         SubscriptionRows::saveSub($s->id, ['asaasSubscriptionId' => $remote['id'], 'asaasStatus' => $remote['status'] ?? null]);
 
-        return $this->load($s->tenantId);
+        return $this->lookup->load($s->tenantId);
     }
 
     /**
@@ -656,7 +632,7 @@ class SubscriptionService
     public function abandonCheckout(string $tenantId, string $actor): array
     {
         return $this->lock->withLock($tenantId, function () use ($tenantId, $actor) {
-            $s = $this->load($tenantId);
+            $s = $this->lookup->load($tenantId);
             if ($s->status !== 'PENDING_PAYMENT') {
                 throw Errors::conflict('NO_PENDING_CHECKOUT', 'Não há contratação aguardando pagamento.');
             }
@@ -729,7 +705,7 @@ class SubscriptionService
                 ]);
             });
 
-            return $this->subscriptionView($this->load($tenantId));
+            return $this->subscriptionView($this->lookup->load($tenantId));
         });
     }
 
@@ -785,7 +761,7 @@ class SubscriptionService
             if (! in_array($inv->status, ['PENDING', 'OVERDUE'], true) || ! Js::truthy($inv->asaasPaymentId)) {
                 throw Errors::conflict('INVOICE_NOT_PAYABLE', 'Esta fatura não está disponível para um novo pagamento.');
             }
-            $s = $this->load($tenantId);
+            $s = $this->lookup->load($tenantId);
             $gw = $this->asaas()->platform($inv->asaasPaymentId);
             $verifyKey = "card:verify:{$inv->id}";
             if (Redis::connection()->get($verifyKey)) {
@@ -838,7 +814,7 @@ class SubscriptionService
                 Redis::connection()->set($verifyKey, '1', 'EX', self::CARD_VERIFY_TTL);
             }
 
-            return $settled ?? ['outcome' => 'PENDING', 'invoice' => self::invoiceView(PlatformInvoice::admin()->findOrFail($inv->id)), 'subscription' => $this->subscriptionView($this->load($tenantId))];
+            return $settled ?? ['outcome' => 'PENDING', 'invoice' => self::invoiceView(PlatformInvoice::admin()->findOrFail($inv->id)), 'subscription' => $this->subscriptionView($this->lookup->load($tenantId))];
         });
     }
 
@@ -895,7 +871,7 @@ class SubscriptionService
         return [
             'outcome' => $outcome,
             'invoice' => self::invoiceView(PlatformInvoice::admin()->findOrFail($inv->id)),
-            'subscription' => $this->subscriptionView($this->load($s->tenantId)),
+            'subscription' => $this->subscriptionView($this->lookup->load($s->tenantId)),
         ];
     }
 
@@ -945,12 +921,12 @@ class SubscriptionService
      */
     private function preparePlanChange(string $tenantId, array $input, string $actor): array
     {
-        $s = $this->load($tenantId);
+        $s = $this->lookup->load($tenantId);
         if ($s->tenant->deletedAt) {
             throw Errors::notFound('Escritório não encontrado.');
         }
         $cycle = $input['cycle'];
-        $plan = $this->plan($input['planCode'], ['requirePublic' => $actor === 'TENANT']);
+        $plan = $this->lookup->plan($input['planCode'], ['requirePublic' => $actor === 'TENANT']);
         if ($s->status === 'CANCELED') {
             throw Errors::conflict('SUBSCRIPTION_CANCELED', 'A assinatura está cancelada. Contrate um novo plano.');
         }
@@ -1007,7 +983,7 @@ class SubscriptionService
             if (! Js::truthy($s->asaasCustomerId)) {
                 throw Errors::conflict('NO_ASAAS_CUSTOMER', 'A assinatura não possui cliente de cobrança. Revise o cadastro antes de alterar o plano.');
             }
-            if ($charge < $this->billingGeneral()['minProrationValue']) {
+            if ($charge < $this->lookup->billingGeneral()['minProrationValue']) {
                 $charge = 0.0;
             }
         }
@@ -1070,7 +1046,7 @@ class SubscriptionService
                     $this->audit->log(['action' => $auditAction, 'entity' => 'Subscription', 'entityId' => $s->id, 'tenantId' => $tenantId, 'before' => $before, 'after' => ['pendingPlan' => $plan->code, 'pendingCycle' => $cycle, 'at' => $at, 'when' => $when]]);
                 });
 
-                return ['subscription' => $this->subscriptionView($this->load($tenantId)), 'prorationInvoice' => null, 'scheduled' => true, 'effectiveAt' => $at];
+                return ['subscription' => $this->subscriptionView($this->lookup->load($tenantId)), 'prorationInvoice' => null, 'scheduled' => true, 'effectiveAt' => $at];
             }
 
             $prorationInvoice = null;
@@ -1115,7 +1091,7 @@ class SubscriptionService
             $this->quota->syncMonitoringQuota($tenantId);
 
             return [
-                'subscription' => $this->subscriptionView($this->load($tenantId)),
+                'subscription' => $this->subscriptionView($this->lookup->load($tenantId)),
                 'prorationInvoice' => $prorationInvoice ? self::invoiceView($prorationInvoice) : null, 'scheduled' => false, 'effectiveAt' => $now,
             ];
         });
@@ -1178,7 +1154,7 @@ class SubscriptionService
     public function cancelScheduledChange(string $tenantId): array
     {
         return $this->lock->withLock($tenantId, function () use ($tenantId) {
-            $s = $this->load($tenantId);
+            $s = $this->lookup->load($tenantId);
             if (! Js::truthy($s->pendingPlanId) && ! Js::truthy($s->pendingCycle)) {
                 throw Errors::notFound('Não há mudança agendada.');
             }
@@ -1194,7 +1170,7 @@ class SubscriptionService
                 $this->audit->log(['action' => 'subscription.scheduled.cancel', 'entity' => 'Subscription', 'entityId' => $s->id, 'tenantId' => $tenantId, 'before' => ['pendingPlanId' => $s->pendingPlanId, 'pendingCycle' => $s->pendingCycle]]);
             });
 
-            return $this->subscriptionView($this->load($tenantId));
+            return $this->subscriptionView($this->lookup->load($tenantId));
         });
     }
 
@@ -1206,7 +1182,7 @@ class SubscriptionService
     public function cancel(string $tenantId, array $input, ?string $expectedVersion = null): array
     {
         return $this->lock->withLock($tenantId, function () use ($tenantId, $input, $expectedVersion) {
-            $s = $this->load($tenantId);
+            $s = $this->lookup->load($tenantId);
             if (Js::truthy($expectedVersion) && SubscriptionRows::iso($s->updatedAt) !== $expectedVersion) {
                 throw Errors::conflict('PREVIEW_CHANGED', 'A assinatura mudou. Confira uma nova prévia antes de confirmar.');
             }
@@ -1238,14 +1214,14 @@ class SubscriptionService
                     $this->audit->log(['action' => 'subscription.cancel', 'entity' => 'Subscription', 'entityId' => $s->id, 'tenantId' => $tenantId, 'before' => ['status' => $s->status], 'after' => ['when' => 'PERIOD_END', 'cancelAt' => $cancelAt], 'reason' => $reason]);
                 });
                 if ($cancelAt->lte(Carbon::now())) {
-                    $this->cancelNow($this->load($tenantId), $reason, $gw, false);
+                    $this->cancelNow($this->lookup->load($tenantId), $reason, $gw, false);
                 }
 
-                return $this->subscriptionView($this->load($tenantId));
+                return $this->subscriptionView($this->lookup->load($tenantId));
             }
             $this->cancelNow($s, $reason, $gw);
 
-            return $this->subscriptionView($this->load($tenantId));
+            return $this->subscriptionView($this->lookup->load($tenantId));
         });
     }
 
@@ -1312,9 +1288,9 @@ class SubscriptionService
     /** Efetiva um cancelamento agendado (cancelAt atingido) ou da régua. */
     public function applyCancellation(string $subscriptionId, string $reason): void
     {
-        $s = $this->loadById($subscriptionId);
+        $s = $this->lookup->loadById($subscriptionId);
         $this->lock->withLock($s->tenantId, function () use ($s, $reason) {
-            $current = $this->load($s->tenantId);
+            $current = $this->lookup->load($s->tenantId);
             if ($current->status === 'CANCELED') {
                 return;
             }
@@ -1326,7 +1302,7 @@ class SubscriptionService
     public function undoCancel(string $tenantId, ?string $expectedVersion = null): array
     {
         return $this->lock->withLock($tenantId, function () use ($tenantId, $expectedVersion) {
-            $s = $this->load($tenantId);
+            $s = $this->lookup->load($tenantId);
             if (Js::truthy($expectedVersion) && SubscriptionRows::iso($s->updatedAt) !== $expectedVersion) {
                 throw Errors::conflict('PREVIEW_CHANGED', 'A assinatura mudou. Confira uma nova prévia antes de confirmar.');
             }
@@ -1354,7 +1330,7 @@ class SubscriptionService
                 $this->audit->log(['action' => 'subscription.cancel.undo', 'entity' => 'Subscription', 'entityId' => $s->id, 'tenantId' => $tenantId, 'before' => ['cancelAt' => $s->cancelAt]]);
             });
 
-            return $this->subscriptionView($this->load($tenantId));
+            return $this->subscriptionView($this->lookup->load($tenantId));
         });
     }
 
@@ -1366,8 +1342,8 @@ class SubscriptionService
     public function reactivate(string $tenantId, array $input): array
     {
         return $this->lock->withLock($tenantId, function () use ($tenantId, $input) {
-            $s = $this->load($tenantId);
-            $plan = Js::truthy($input['planCode'] ?? null) ? $this->plan($input['planCode']) : $s->plan;
+            $s = $this->lookup->load($tenantId);
+            $plan = Js::truthy($input['planCode'] ?? null) ? $this->lookup->plan($input['planCode']) : $s->plan;
             $cycle = $input['cycle'] ?? $s->cycle;
             $samePlan = $s->planId === $plan->id && $cycle === $s->cycle;
             $price = $samePlan ? B::subscriptionValue($s, $s->plan) : B::planPrice($plan, $cycle);
@@ -1412,7 +1388,7 @@ class SubscriptionService
                 ]);
             });
 
-            return $this->subscriptionView($this->load($tenantId));
+            return $this->subscriptionView($this->lookup->load($tenantId));
         });
     }
 
@@ -1421,7 +1397,7 @@ class SubscriptionService
         return $this->lock->withLock($tenantId, function () use ($tenantId, $preferred, $expectedVersion) {
             $billingType = Schemas::planBillingType($preferred);
             $remoteType = B::hostedBillingType($billingType);
-            $s = $this->load($tenantId);
+            $s = $this->lookup->load($tenantId);
             if (Js::truthy($expectedVersion) && SubscriptionRows::iso($s->updatedAt) !== $expectedVersion) {
                 throw Errors::conflict('PREVIEW_CHANGED', 'A assinatura mudou. Confira uma nova prévia antes de confirmar.');
             }
@@ -1443,14 +1419,14 @@ class SubscriptionService
                 $this->audit->log(['action' => 'subscription.billingType', 'entity' => 'Subscription', 'entityId' => $s->id, 'tenantId' => $tenantId, 'before' => ['billingType' => $s->billingType], 'after' => ['billingType' => $billingType]]);
             });
 
-            return $this->subscriptionView($this->load($tenantId));
+            return $this->subscriptionView($this->lookup->load($tenantId));
         });
     }
 
     /** Sincroniza status remoto da assinatura (Super Admin). */
     public function sync(string $tenantId, bool $recoverCheckout = true): array
     {
-        $s = $this->load($tenantId);
+        $s = $this->lookup->load($tenantId);
         if (! Js::truthy($s->asaasSubscriptionId) && $s->status === 'PENDING_PAYMENT') {
             if ($recoverCheckout) {
                 return $this->retryCheckout($tenantId)['subscription'];
@@ -1458,7 +1434,7 @@ class SubscriptionService
             // Uma resposta perdida pode ter deixado a assinatura já criada no provedor.
             // A conciliação só procura a referência existente; nunca repete a emissão.
             $s = $this->lock->withLock($tenantId, function () use ($tenantId) {
-                $fresh = $this->load($tenantId);
+                $fresh = $this->lookup->load($tenantId);
                 if (Js::truthy($fresh->asaasSubscriptionId) || $fresh->status !== 'PENDING_PAYMENT') {
                     return $fresh;
                 }
@@ -1491,7 +1467,7 @@ class SubscriptionService
         SubscriptionRows::saveSub($s->id, ['asaasStatus' => $remote ? (! empty($remote['deleted']) ? 'INACTIVE' : ($remote['status'] ?? null)) : 'INACTIVE', 'lastSyncedAt' => Carbon::now()]);
         $this->audit->log(['action' => 'subscription.sync', 'entity' => 'Subscription', 'entityId' => $s->id, 'tenantId' => $tenantId, 'after' => ['remoteStatus' => $remote['status'] ?? null, 'payments' => count($payments)]]);
 
-        return $this->subscriptionView($this->load($tenantId));
+        return $this->subscriptionView($this->lookup->load($tenantId));
     }
 
     /** @param array<string, mixed> $input */
@@ -1517,7 +1493,7 @@ class SubscriptionService
 
     public function retryCheckout(string $tenantId): array
     {
-        $s = $this->load($tenantId);
+        $s = $this->lookup->load($tenantId);
         if ($s->status !== 'PENDING_PAYMENT') {
             throw Errors::conflict('NO_PENDING_CHECKOUT', 'Não há contratação pendente para retomar.');
         }
@@ -1537,7 +1513,7 @@ class SubscriptionService
     public function scheduleReprice(string $tenantId, string $planId, ?array $prices = null, ?string $runId = null, ?int $expectedVersion = null): bool
     {
         return $this->lock->withLock($tenantId, function () use ($tenantId, $planId, $prices, $runId, $expectedVersion) {
-            $s = $this->load($tenantId);
+            $s = $this->lookup->load($tenantId);
             if ($runId && AuditLog::admin()->where('action', 'subscription.reprice.schedule')->where('entityId', $s->id)->whereRaw('"after"->>\'runId\' = ?', [$runId])->exists()) {
                 return true;
             }
@@ -1578,7 +1554,7 @@ class SubscriptionService
         foreach ($due as $row) {
             try {
                 $this->lock->withLock($row->tenantId, function () use ($row, $now, &$changed) {
-                    $full = $this->load($row->tenantId);
+                    $full = $this->lookup->load($row->tenantId);
                     if (! $full->pendingChangeAt || $full->pendingChangeAt->gt($now) || $full->status === 'CANCELED' || $full->cancelAt) {
                         return;
                     }
@@ -1631,7 +1607,7 @@ class SubscriptionService
      */
     public function expireTrials(): array
     {
-        $bg = $this->billingGeneral();
+        $bg = $this->lookup->billingGeneral();
         $fallback = Js::truthy($bg['trialFallbackPlanCode']) ? Plan::admin()->with('prices')->where('code', $bg['trialFallbackPlanCode'])->first() : null;
         $freeFallback = (bool) $fallback?->isActive && B::planPrice($fallback, 'MONTHLY') === 0.0;
         $cutoff = Carbon::now();
