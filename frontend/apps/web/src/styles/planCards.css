@@ -93,7 +93,7 @@
   letter-spacing: 0.03em;
   text-transform: uppercase;
   white-space: nowrap;
-  color: #fff;
+  color: var(--identity-primary-foreground);
 }
 .plan-previous {
   color: var(--muted-foreground);
@@ -219,7 +219,7 @@
 .plan-card.plan-current .plan-action :is([data-slot='button'], a, button) {
   border-color: var(--primary);
   background: var(--primary);
-  color: #fff;
+  color: var(--identity-primary-foreground);
 }
 .plan-card .plan-action :is([data-slot='button'], a, button):hover:not([aria-disabled='true'], :disabled) {
   background: color-mix(in srgb, var(--primary) 8%, var(--card));
@@ -229,7 +229,7 @@
   .plan-action
   :is([data-slot='button'], a, button):hover:not([aria-disabled='true'], :disabled) {
   background: var(--primary-text);
-  color: #fff;
+  color: var(--identity-primary-foreground);
 }
 .plan-card .plan-action :is([data-slot='button'], a, button):is([aria-disabled='true'], :disabled) {
   border-color: var(--border);

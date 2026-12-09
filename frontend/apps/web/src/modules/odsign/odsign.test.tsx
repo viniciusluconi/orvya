@@ -848,17 +848,20 @@ describe('ODSign › Configurar envelope', () => {
       'Assine: contrato.pdf',
     );
     fireEvent.change(screen.getByRole('textbox', { name: /Nome/ }), { target: { value: 'Maria Souza' } });
+    // O envelope começa em WhatsApp com documento pessoal: aqui o cenário é o convite por e-mail com o código por SMS.
+    fireEvent.change(screen.getByRole('combobox', { name: 'Forma de envio' }), {
+      target: { value: 'email' },
+    });
     fireEvent.change(screen.getByRole('textbox', { name: 'E-mail' }), {
       target: { value: 'maria@exemplo.com.br' },
     });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Forma de autenticação' }), {
-      target: { value: 'sms' },
-    });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Documento pessoal' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Código por SMS' }));
     fireEvent.click(send);
-    expect(await screen.findByText('Informe o celular que recebe o token.')).toBeTruthy();
+    expect(await screen.findByText('Informe o celular que recebe o código.')).toBeTruthy();
     expect(upload).not.toHaveBeenCalled();
 
-    fireEvent.change(screen.getByRole('textbox', { name: /Celular que recebe o token/ }), {
+    fireEvent.change(screen.getByRole('textbox', { name: /Celular que recebe o código por SMS/ }), {
       target: { value: '11987654321' },
     });
     fireEvent.click(send);
@@ -878,7 +881,7 @@ describe('ODSign › Configurar envelope', () => {
           type: 'signer',
           channel: 'email',
           phone: '11987654321',
-          authMethod: 'sms',
+          authMethods: ['sms'],
           requireTaxId: true,
         },
       ],
@@ -901,6 +904,10 @@ describe('ODSign › Configurar envelope', () => {
     });
     await screen.findByText('contrato.pdf');
     fireEvent.change(screen.getByRole('textbox', { name: /Nome/ }), { target: { value: 'Maria Souza' } });
+    // Com o convite por e-mail, o e-mail continua obrigatório.
+    fireEvent.change(screen.getByRole('combobox', { name: 'Forma de envio' }), {
+      target: { value: 'email' },
+    });
     fireEvent.click(send);
     expect(await screen.findByText('Informe um e-mail válido.')).toBeTruthy();
     expect(upload).not.toHaveBeenCalled();
@@ -926,33 +933,35 @@ describe('ODSign › Configurar envelope', () => {
     ]);
   });
 
-  it('token por e-mail só aparece com a forma de envio E-mail; com WhatsApp, o e-mail fica opcional', async () => {
+  it('código por e-mail só aparece com a forma de envio E-mail; com WhatsApp, o e-mail fica opcional', async () => {
     vi.spyOn(api, 'get').mockImplementation(async () => connection() as never);
     renderAt('/app/odsign/new', [{ path: '/app/odsign/new', element: <EnvelopeComposePage /> }]);
     const channel = await screen.findByRole('combobox', { name: 'Forma de envio' });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Forma de autenticação' }), {
-      target: { value: 'email' },
-    });
+    // O envelope começa em WhatsApp: o código por e-mail exige o convite por e-mail e não entra na lista.
+    expect(screen.queryByRole('checkbox', { name: 'Código por e-mail' })).toBeNull();
+    fireEvent.change(channel, { target: { value: 'email' } });
+    const byEmail = screen.getByRole('checkbox', { name: 'Código por e-mail' });
+    fireEvent.click(byEmail);
+    expect(byEmail.getAttribute('data-state')).toBe('checked');
+    // Ao voltar para o WhatsApp, a forma sai da lista e deixa de estar escolhida.
     fireEvent.change(channel, { target: { value: 'whatsapp' } });
-    const method = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Forma de autenticação' });
-    expect(method.value).toBe('signature');
-    expect(
-      screen.getByRole<HTMLOptionElement>('option', { name: 'Token por e-mail (só com envio por e-mail)' })
-        .disabled,
-    ).toBe(true);
+    expect(screen.queryByRole('checkbox', { name: 'Código por e-mail' })).toBeNull();
     expect(screen.getByRole('textbox', { name: 'Celular com DDD' })).toBeTruthy();
     expect(screen.getByText('Opcional com envio por WhatsApp ou SMS.')).toBeTruthy();
     expect(screen.getByRole('textbox', { name: 'E-mail' }).getAttribute('aria-required')).toBeNull();
+    // As demais formas continuam à escolha, em Autenticação padrão e Autenticação avançada.
     for (const label of [
       'Link pessoal',
-      'Assinatura manuscrita',
-      'Token por SMS',
-      'Token pelo WhatsApp',
+      'Assinatura na tela',
+      'Código por SMS',
+      'Código pelo WhatsApp',
       'Documento pessoal',
       'Selfie com documento',
     ]) {
-      expect(screen.getByRole('option', { name: label })).toBeTruthy();
+      expect(screen.getByRole('checkbox', { name: label }), label).toBeTruthy();
     }
+    for (const title of ['Autenticação padrão', 'Autenticação avançada'])
+      expect(screen.getByText(title)).toBeTruthy();
   });
 });
 
@@ -983,16 +992,24 @@ describe('ODSign › Plano no Configurar envelope', () => {
     const option = (select: string, name: string) =>
       within(screen.getByRole('combobox', { name: select })).getByRole<HTMLOptionElement>('option', { name });
     const outside = (label: string) => `${label} (indisponível no plano Starter do ODSign)`;
+    // A forma de envio escolhida fica com o nome simples (o select fechado mostra o rótulo inteiro); o motivo vem
+    // embaixo. O envelope começa em WhatsApp, então o cenário do plano se vê a partir do convite por e-mail.
+    fireEvent.change(screen.getByRole('combobox', { name: 'Forma de envio' }), {
+      target: { value: 'email' },
+    });
     for (const label of ['WhatsApp', 'SMS'])
       expect(option('Forma de envio', outside(label)).disabled, label).toBe(true);
-    for (const label of ['Token por SMS', 'Token pelo WhatsApp', 'Selfie com documento'])
-      expect(option('Forma de autenticação', outside(label)).disabled, label).toBe(true);
     expect(option('Forma de envio', 'E-mail').disabled).toBe(false);
-    for (const label of ['Link pessoal', 'Documento pessoal'])
-      expect(option('Forma de autenticação', label).disabled, label).toBe(false);
-    // Documentos pedidos dependem da funcionalidade no plano.
-    fireEvent.click(screen.getByRole('button', { name: 'Mais opções' }));
-    expect(await screen.findByText(/Indisponível no plano Starter do ODSign\./)).toBeTruthy();
+    // As formas de autenticação fora do plano não entram na lista de caixas; as do plano continuam à escolha.
+    for (const label of ['Código por SMS', 'Código pelo WhatsApp', 'Selfie com documento'])
+      expect(screen.queryByRole('checkbox', { name: label }), label).toBeNull();
+    for (const label of ['Link pessoal', 'Assinatura na tela', 'Código por e-mail', 'Documento pessoal'])
+      expect(screen.getByRole('checkbox', { name: label }), label).toBeTruthy();
+    // Documentos pedidos dependem da funcionalidade no plano; as opções do destinatário ficam sempre à vista.
+    expect(
+      await screen.findByText(/Pedir documentos a quem assina faz parte do plano acima do Starter do ODSign\./),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Solicitar documentos em arquivo' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Ver o plano' }).getAttribute('href')).toBe(
       'https://app.odsign.test/settings/plan',
     );
@@ -1003,6 +1020,9 @@ describe('ODSign › Plano no Configurar envelope', () => {
     );
     renderAt('/app/odsign/new', [{ path: '/app/odsign/new', element: <EnvelopeComposePage /> }]);
     expect(await screen.findByText('Plano Starter do ODSign: 3 de 5 envelopes no mês.')).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Forma de envio' }), {
+      target: { value: 'email' },
+    });
     expect(option('Forma de envio', outside('WhatsApp')).disabled).toBe(true);
     expect(screen.queryByRole('link', { name: /Ver o plano/ })).toBeNull();
   });
@@ -1064,11 +1084,9 @@ describe('ODSign › Plano no Configurar envelope', () => {
       throw new Error(path);
     });
     renderAt('/app/odsign/new', [{ path: '/app/odsign/new', element: <EnvelopeComposePage /> }]);
-    expect(
-      await screen.findByText(
-        'PDF, imagens (JPG ou PNG) · até 25 MB por arquivo e 10 documentos por envelope',
-      ),
-    ).toBeTruthy();
+    // A linha com os tipos e os limites saiu da tela em afd8f35; o que o plano aceita segue conferido pelo `accept`
+    // do campo de arquivo e pela recusa explicada, abaixo.
+    await screen.findByRole('button', { name: 'Escolher dos documentos do Orvya' });
     const input = document.querySelector<HTMLInputElement>('input[type=file]')!;
     expect(input.accept).toBe('.pdf,.jpg,.jpeg,.png');
     fireEvent.change(input, { target: { files: [new File(['PK'], 'contrato.docx')] } });

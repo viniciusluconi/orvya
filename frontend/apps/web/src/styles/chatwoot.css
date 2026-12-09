@@ -193,7 +193,7 @@
 /* Pesquisa do cabeçalho (`outline`): a barra fica branca em todos os estados, como a da Central de Ajuda — só a borda a
    marca. O fundo de 4 % que os campos recebem acima deixava a barra cinza sobre o cabeçalho branco (09/12/2026). */
 [data-slot='search-box'][data-appearance='outline'] [data-field-frame] {
-  background-color: #fff;
+  background-color: var(--identity-primary-foreground);
 }
 :root.dark [data-slot='search-box'][data-appearance='outline'] [data-field-frame] {
   background-color: var(--background);
