@@ -53,9 +53,7 @@ use App\Modules\Tenants\PlanLimitsService;
 use Closure;
 use Collator;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB as Database;
 use Throwable;
 
 /** Processos: CRUD, lista com filtros e visibilidade, partes, instâncias, apensos, ações em lote e exclusão. */
@@ -71,19 +69,6 @@ class MattersService
         private CourtDataProvider $court,
         private PushService $push,
     ) {}
-
-    private static function bumpVersion(): mixed
-    {
-        return Database::raw('"version" + 1');
-    }
-
-    /** `matter.update` do Prisma: registro inexistente responde 404. @param array<string, mixed> $data */
-    private function updateMatter(string $id, array $data): void
-    {
-        if (Matter::query()->where('id', $id)->update($data) === 0) {
-            throw (new ModelNotFoundException)->setModel(Matter::class, [$id]);
-        }
-    }
 
     /** Disponibilidade do módulo no plano do escritório. */
     private function featureOn(string $key, string $tenantId): bool
@@ -538,7 +523,7 @@ class MattersService
         $this->validateRefs($b);
         Db::tx(function () use ($id, $b, $current) {
             $updated = Matter::query()->where('id', $id)->where('version', $current->version)->whereNull('deletedAt')
-                ->update($this->columns($b) + ['type' => $b['type'], 'version' => self::bumpVersion()]);
+                ->update($this->columns($b) + ['type' => $b['type'], 'version' => MatterRows::bumpVersion()]);
             if ($updated === 0) {
                 throw MattersUtil::VERSION_CONFLICT();
             }
@@ -577,7 +562,7 @@ class MattersService
             if ($status === 'CLOSED') {
                 $this->limits->deactivateMonitoring($id);
             }
-            $this->updateMatter($id, ['status' => $status, 'closedAt' => $status === 'CLOSED' ? Carbon::now() : null, 'version' => self::bumpVersion()]);
+            MatterRows::updateMatter($id, ['status' => $status, 'closedAt' => $status === 'CLOSED' ? Carbon::now() : null, 'version' => MatterRows::bumpVersion()]);
         });
         $this->audit->log(['action' => $status === 'CLOSED' ? 'matter.close' : 'matter.reopen', 'entity' => 'Matter', 'entityId' => $id, 'before' => ['status' => $m->status], 'after' => ['status' => $status]]);
         // Honorários "% no êxito" com alerta ao encerrar: avisa o responsável.
@@ -595,7 +580,7 @@ class MattersService
     {
         // A marca vale para o escritório inteiro: segue a mesma regra de edição do processo.
         $this->getEditable($id);
-        $this->updateMatter($id, ['isImportant' => $important]);
+        MatterRows::updateMatter($id, ['isImportant' => $important]);
 
         return ['id' => $id, 'isImportant' => $important];
     }
@@ -603,7 +588,7 @@ class MattersService
     public function setHonoraryBanner(string $id, bool $dismissed): array
     {
         $this->getVisible($id);
-        $this->updateMatter($id, ['honoraryBannerDismissed' => $dismissed]);
+        MatterRows::updateMatter($id, ['honoraryBannerDismissed' => $dismissed]);
         if ($dismissed) {
             $this->audit->log(['action' => 'matter.honorary_banner.dismiss', 'entity' => 'Matter', 'entityId' => $id]);
         }
@@ -878,7 +863,7 @@ class MattersService
             Matter::query()->where('parentMatterId', $id)->update(['parentMatterId' => null]);
             Honorary::query()->where('matterId', $id)->whereNull('deletedAt')->update(['deletedAt' => $now]);
             Expense::query()->where('matterId', $id)->whereNull('deletedAt')->update(['deletedAt' => $now]);
-            $this->updateMatter($id, ['deletedAt' => $now, 'parentMatterId' => null, 'isMonitored' => false, 'version' => self::bumpVersion()]);
+            MatterRows::updateMatter($id, ['deletedAt' => $now, 'parentMatterId' => null, 'isMonitored' => false, 'version' => MatterRows::bumpVersion()]);
 
             return count($legal);
         });
@@ -964,7 +949,7 @@ class MattersService
             }
             $hasMain = MatterParty::query()->where('matterId', $id)->where('isMainClient', true)->count() > 0;
             $this->writeParties($id, [['isMainClient' => $p['isClient'] && ($p['isMainClient'] || ! $hasMain)] + $p]);
-            $this->updateMatter($id, ['version' => self::bumpVersion()]);
+            MatterRows::updateMatter($id, ['version' => MatterRows::bumpVersion()]);
         });
 
         return $this->listParties($id);
@@ -991,7 +976,7 @@ class MattersService
             }
             $this->writeParties($id, [$p], $partyId, $existing->pole);
             $this->ensureClient($id);
-            $this->updateMatter($id, ['version' => self::bumpVersion()]);
+            MatterRows::updateMatter($id, ['version' => MatterRows::bumpVersion()]);
         });
 
         return $this->listParties($id);
@@ -1010,7 +995,7 @@ class MattersService
         Db::tx(function () use ($id, $partyId) {
             MatterParty::query()->where('id', $partyId)->delete();
             $this->ensureClient($id);
-            $this->updateMatter($id, ['version' => self::bumpVersion()]);
+            MatterRows::updateMatter($id, ['version' => MatterRows::bumpVersion()]);
         });
 
         return $this->listParties($id);
@@ -1044,7 +1029,7 @@ class MattersService
             }
             $cursor = Matter::query()->where('id', $cursor)->first(['parentMatterId'])?->parentMatterId;
         }
-        $this->updateMatter($childId, ['parentMatterId' => $parentId]);
+        MatterRows::updateMatter($childId, ['parentMatterId' => $parentId]);
         $this->audit->log(['action' => 'matter.attach', 'entity' => 'Matter', 'entityId' => $childId, 'after' => ['parentMatterId' => $parentId]]);
 
         return $this->get($parentId);
@@ -1056,7 +1041,7 @@ class MattersService
         if (! Js::truthy($m->parentMatterId)) {
             throw Errors::rule('MATTER_NOT_ATTACHED', 'Este processo não está apensado a outro.');
         }
-        $this->updateMatter($id, ['parentMatterId' => null]);
+        MatterRows::updateMatter($id, ['parentMatterId' => null]);
         $this->audit->log(['action' => 'matter.detach', 'entity' => 'Matter', 'entityId' => $id, 'before' => ['parentMatterId' => $m->parentMatterId]]);
 
         return $this->get($id);
@@ -1167,7 +1152,7 @@ class MattersService
         if ($m->type !== 'LAWSUIT') {
             throw Errors::rule('MATTER_NOT_LAWSUIT', 'Somente processos judiciais possuem instância.');
         }
-        $this->updateMatter($id, ['instance' => $instance, 'version' => self::bumpVersion()]);
+        MatterRows::updateMatter($id, ['instance' => $instance, 'version' => MatterRows::bumpVersion()]);
 
         return $this->get($id);
     }
@@ -1224,7 +1209,7 @@ class MattersService
             $tenantId = Ctx::tenantId();
             $this->limits->deactivateMonitoring($id);
             MatterInstance::query()->where('tenantId', $tenantId)->where('matterId', $id)->update(['isMonitored' => false]);
-            Matter::query()->where('id', $id)->where('tenantId', $tenantId)->update(['isMonitored' => false, 'monitorStatus' => null, 'version' => self::bumpVersion()]);
+            Matter::query()->where('id', $id)->where('tenantId', $tenantId)->update(['isMonitored' => false, 'monitorStatus' => null, 'version' => MatterRows::bumpVersion()]);
             $this->audit->log(['action' => 'matter.unlink_court', 'entity' => 'Matter', 'entityId' => $id], 'pgsql');
         });
 
@@ -1243,7 +1228,7 @@ class MattersService
     public function refreshLastMovement(string $matterId): void
     {
         $last = Movement::query()->where('matterId', $matterId)->max('occurredAt');
-        $this->updateMatter($matterId, ['lastMovementAt' => $last]);
+        MatterRows::updateMatter($matterId, ['lastMovementAt' => $last]);
     }
 
     // ------------------------------------------------------------------ ações em lote (assíncronas)
@@ -1395,7 +1380,7 @@ class MattersService
                 break;
             case 'CHANGE_RESPONSIBLE':
                 $this->getEditable($id);
-                $this->updateMatter($id, ['responsibleId' => $p['responsibleId'], 'responsibleTeamId' => null, 'version' => self::bumpVersion()]);
+                MatterRows::updateMatter($id, ['responsibleId' => $p['responsibleId'], 'responsibleTeamId' => null, 'version' => MatterRows::bumpVersion()]);
                 break;
             case 'CHANGE_CLIENT':
                 $this->getEditable($id);
@@ -1405,7 +1390,7 @@ class MattersService
                     MatterParty::query()->where('matterId', $id)->where('contactId', $p['clientId'])->delete();
                     MatterParty::query()->create(['tenantId' => Ctx::tenantId(), 'matterId' => $id, 'contactId' => $p['clientId'], 'roleId' => $p['roleId'] ?? $main?->roleId, 'isClient' => true, 'isMainClient' => true]);
                     Contact::query()->where('id', $p['clientId'])->where('isClient', false)->update(['isClient' => true]);
-                    $this->updateMatter($id, ['version' => self::bumpVersion()]);
+                    MatterRows::updateMatter($id, ['version' => MatterRows::bumpVersion()]);
                 });
                 break;
             case 'CREATE_MONITORS':
