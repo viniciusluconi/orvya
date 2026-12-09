@@ -56,6 +56,7 @@ class SubscriptionService
         private SubscriptionQuota $quota,
         private SubscriptionLookup $lookup,
         private SubscriptionViews $views,
+        private PlatformInvoiceWrites $invoices,
     ) {}
 
     private function asaas(): AsaasService
@@ -205,38 +206,7 @@ class SubscriptionService
      */
     public function upsertInvoiceFromPayment(Subscription|array $sub, array $p, ?string $kind = null, ?string $description = null): PlatformInvoice
     {
-        $kind ??= 'SUBSCRIPTION';
-        $subId = B::g($sub, 'id');
-        $subTenant = B::g($sub, 'tenantId');
-        $net = $p['netValue'] ?? null;
-        $data = [
-            'value' => B::fixed2($p['value'] ?? null),
-            'netValue' => $net !== null ? B::fixed2($net) : null,
-            'dueDate' => B::dateOf((string) $p['dueDate']),
-            'billingType' => $p['billingType'] ?? null,
-            'invoiceUrl' => $p['invoiceUrl'] ?? null,
-            'bankSlipUrl' => $p['bankSlipUrl'] ?? null,
-        ];
-        $ref = (string) ($p['externalReference'] ?? '');
-        $existing = PlatformInvoice::admin()->where('asaasPaymentId', $p['id'])->first()
-            ?? (str_starts_with($ref, 'inv:') ? PlatformInvoice::admin()->find(substr($ref, 4)) : null);
-        if ($existing) {
-            if ($existing->subscriptionId !== $subId || $existing->tenantId !== $subTenant) {
-                throw Errors::conflict('INVOICE_OWNER_MISMATCH', 'A cobrança pertence a outra assinatura.');
-            }
-            if (B::isPaid($existing->status)) {
-                return $existing;
-            }
-            $slipChanged = B::fixed2($existing->value) !== $data['value'] || B::ms($existing->dueDate) !== B::ms($data['dueDate']) || $existing->asaasPaymentId !== $p['id'];
-            $existing->update($data + ['asaasPaymentId' => $p['id']] + ($slipChanged ? ['identificationField' => null] : []));
-
-            return $existing;
-        }
-
-        return PlatformInvoice::admin()->create($data + [
-            'subscriptionId' => $subId, 'tenantId' => $subTenant, 'kind' => $kind, 'cycle' => $kind === 'SUBSCRIPTION' ? B::g($sub, 'cycle') : null,
-            'description' => $description ?? ($p['description'] ?? null), 'asaasPaymentId' => $p['id'], 'status' => 'PENDING',
-        ]);
+        return $this->invoices->upsertInvoiceFromPayment($sub, $p, $kind, $description);
     }
 
     /** @param array<string, mixed> $c @return array<string, mixed> */
@@ -330,7 +300,7 @@ class SubscriptionService
         }
         $first = null;
         foreach ($payments as $p) {
-            $inv = $this->upsertInvoiceFromPayment(['id' => $s->id, 'tenantId' => $s->tenantId, 'cycle' => $cycle], $p, 'SUBSCRIPTION', SubscriptionRows::description($plan, $cycle));
+            $inv = $this->invoices->upsertInvoiceFromPayment(['id' => $s->id, 'tenantId' => $s->tenantId, 'cycle' => $cycle], $p, 'SUBSCRIPTION', SubscriptionRows::description($plan, $cycle));
             if (($p['status'] ?? null) !== 'PENDING') {
                 $this->applyRemotePayment($p);
             }
@@ -446,7 +416,7 @@ class SubscriptionService
                         throw Errors::conflict('BILLING_ENVIRONMENT_MISMATCH', 'Esta contratação foi emitida em outro ambiente de cobrança e não pode ser retomada. Desista dela e contrate o plano de novo.');
                     }
                     foreach (B::arrList($gw->subscriptionPayments($s->asaasSubscriptionId)) as $p) {
-                        $this->upsertInvoiceFromPayment($s, $p);
+                        $this->invoices->upsertInvoiceFromPayment($s, $p);
                         if (($p['status'] ?? null) !== 'PENDING') {
                             $this->applyRemotePayment($p);
                         }
@@ -728,7 +698,7 @@ class SubscriptionService
             }
             if (! in_array($inv->billingType, ['UNDEFINED', 'CREDIT_CARD', null], true)) {
                 // Fatura emitida para PIX ou boleto: passa a aceitar qualquer forma antes do cartão. A assinatura não muda.
-                $inv = $this->upsertInvoiceFromPayment($s, B::arr($gw->updatePayment($inv->asaasPaymentId, ['billingType' => 'UNDEFINED'])) ?? []);
+                $inv = $this->invoices->upsertInvoiceFromPayment($s, B::arr($gw->updatePayment($inv->asaasPaymentId, ['billingType' => 'UNDEFINED'])) ?? []);
             }
             try {
                 $p = B::arr($gw->payWithCreditCard($inv->asaasPaymentId, self::cardPayload($input, $s)));
@@ -1012,7 +982,7 @@ class SubscriptionService
                             'customer' => $s->asaasCustomerId, 'billingType' => B::hostedBillingType($s->billingType), 'value' => $charge, 'dueDate' => B::isoOf($inv->dueDate),
                             'description' => $inv->description, 'externalReference' => "inv:{$inv->id}",
                         ]));
-                    $prorationInvoice = $this->upsertInvoiceFromPayment($s, $p, 'PRORATION', $inv->description);
+                    $prorationInvoice = $this->invoices->upsertInvoiceFromPayment($s, $p, 'PRORATION', $inv->description);
                 }
                 if ($s->cycle === 'MONTHLY' && $cycle === 'YEARLY') {
                     $end = B::addCycle(B::dateOf(B::todaySP()), 'YEARLY');
@@ -1092,7 +1062,7 @@ class SubscriptionService
                 $open->update(['status' => 'CANCELED', 'canceledAt' => Carbon::now(), 'updatedAt' => Carbon::now()]);
             } else {
                 $updated = B::arr($gw->updatePayment($p['id'], ['value' => $value, 'billingType' => $billingType, 'description' => SubscriptionRows::description($plan, $cycle)]));
-                $this->upsertInvoiceFromPayment(['id' => $s->id, 'tenantId' => $s->tenantId, 'cycle' => $cycle], $updated);
+                $this->invoices->upsertInvoiceFromPayment(['id' => $s->id, 'tenantId' => $s->tenantId, 'cycle' => $cycle], $updated);
                 $open->update(['cycle' => $cycle, 'updatedAt' => Carbon::now()]);
             }
         }
@@ -1181,7 +1151,7 @@ class SubscriptionService
             if (! $remote) {
                 throw Errors::conflict('ISSUANCE_VERIFYING', 'Há cobrança em verificação. Confira a emissão antes de cancelar a assinatura.');
             }
-            $this->upsertInvoiceFromPayment($s, $remote, $inv->kind, $inv->description);
+            $this->invoices->upsertInvoiceFromPayment($s, $remote, $inv->kind, $inv->description);
             if (B::isPaid($remote['status'] ?? null)) {
                 $this->applyRemotePayment($remote);
             }
@@ -1211,7 +1181,7 @@ class SubscriptionService
                     continue;
                 }
                 if (! $cancelDebts && $remote && empty($remote['deleted']) && strcmp((string) $remote['dueDate'], $limit) < 0) {
-                    $this->upsertInvoiceFromPayment($s, $remote);
+                    $this->invoices->upsertInvoiceFromPayment($s, $remote);
 
                     continue;
                 }
@@ -1356,7 +1326,7 @@ class SubscriptionService
             foreach ($open as $inv) {
                 if (Js::truthy($inv->asaasPaymentId)) {
                     $payment = B::arr($gw->updatePayment($inv->asaasPaymentId, ['billingType' => $remoteType]));
-                    $this->upsertInvoiceFromPayment($s, $payment);
+                    $this->invoices->upsertInvoiceFromPayment($s, $payment);
                     Redis::connection()->del("asaas:pix:{$inv->asaasPaymentId}");
                 }
             }
@@ -1408,7 +1378,7 @@ class SubscriptionService
             }
         }
         foreach ($payments as $p) {
-            $this->upsertInvoiceFromPayment($s, $p, 'SUBSCRIPTION', SubscriptionRows::description($s->plan, $s->cycle));
+            $this->invoices->upsertInvoiceFromPayment($s, $p, 'SUBSCRIPTION', SubscriptionRows::description($s->plan, $s->cycle));
             $this->applyRemotePayment($p);
         }
         SubscriptionRows::saveSub($s->id, ['asaasStatus' => $remote ? (! empty($remote['deleted']) ? 'INACTIVE' : ($remote['status'] ?? null)) : 'INACTIVE', 'lastSyncedAt' => Carbon::now()]);
