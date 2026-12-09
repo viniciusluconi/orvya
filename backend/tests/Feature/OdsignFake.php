@@ -468,13 +468,17 @@ final class OdsignFake
         }
         $recipients = [];
         for ($i = 0; isset($f["recipients[$i][name]"]); $i++) {
-            $method = $f["recipients[$i][auth_method]"] ?? null;
+            // Várias formas por pessoa (`auth_methods[]`, aceito pelo ODSign desde 28/11): a lista vem na ordem das
+            // etapas e `auth_method` traz a primeira; com uma só forma, o ODSign não manda a lista.
+            $methods = self::list($f, "recipients[$i][auth_methods][]");
+            $method = $methods[0] ?? null;
             $recipients[] = [
                 'id' => $this->nextRecipient++, 'type' => $f["recipients[$i][type]"] ?? 'signer', 'type_label' => 'Assinatura obrigatória',
                 'name' => $f["recipients[$i][name]"], 'email' => $f["recipients[$i][email]"] ?? null, 'routing_order' => (int) ($f["recipients[$i][routing_order]"] ?? ($i + 1)),
                 'status' => 'created', 'status_label' => 'Aguardando a vez', 'phone' => isset($f["recipients[$i][phone]"]) ? '55'.preg_replace('/\D/', '', $f["recipients[$i][phone]"]) : null,
                 'channel' => $f["recipients[$i][channel]"] ?? 'email', 'whatsapp_auth' => ($f["recipients[$i][whatsapp_auth]"] ?? '0') === '1', 'sms_auth' => ($f["recipients[$i][sms_auth]"] ?? '0') === '1',
-                'auth_method' => $method, 'auth_label' => $method, 'require_tax_id' => ($f["recipients[$i][require_tax_id]"] ?? '0') === '1', 'tax_id' => null,
+                'auth_method' => $method, 'auth_methods' => count($methods) > 1 ? $methods : null, 'auth_label' => $method,
+                'require_tax_id' => ($f["recipients[$i][require_tax_id]"] ?? '0') === '1', 'tax_id' => null,
                 'sign_as' => self::list($f, "recipients[$i][sign_as][]"), 'sign_as_label' => $f["recipients[$i][sign_as_label]"] ?? null,
                 'initials' => ($f["recipients[$i][initials]"] ?? '0') === '1', 'attachment_requests' => self::attachmentRequests($f, $i),
                 'sent_at' => null, 'delivered_at' => null, 'signed_at' => null, 'declined_at' => null, 'decline_reason' => null,

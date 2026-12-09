@@ -102,7 +102,7 @@ class OdsignTest extends TestCase
             'send' => true,
             'documents' => ['upload:0'],
             'recipients' => [
-                ['name' => 'Maria Souza', 'email' => 'maria@exemplo.com.br', 'type' => 'signer', 'channel' => 'whatsapp', 'phone' => '11987654321', 'authMethod' => 'whatsapp', 'requireTaxId' => true],
+                ['name' => 'Maria Souza', 'email' => 'maria@exemplo.com.br', 'type' => 'signer', 'channel' => 'whatsapp', 'phone' => '11987654321', 'authMethods' => ['whatsapp'], 'requireTaxId' => true],
                 ['name' => 'João Lima', 'email' => 'joao@exemplo.com.br', 'type' => 'cc', 'channel' => 'email'],
             ],
         ], $overrides);
@@ -376,13 +376,14 @@ class OdsignTest extends TestCase
         $payload['recipients'][1]['routingOrder'] = 2;
         $res = $this->create($o['client'], $payload)->assertCreated()
             ->assertJsonPath('status', 'sent')->assertJsonPath('origin', 'ORVYA')->assertJsonPath('contact.id', $contact->id)
-            ->assertJsonPath('signingOrder', true)->assertJsonPath('recipients.0.authMethod', 'whatsapp')->assertJsonPath('actions.resend', true);
+            ->assertJsonPath('signingOrder', true)->assertJsonPath('recipients.0.authMethod', 'whatsapp')
+            ->assertJsonPath('recipients.0.authMethods', [])->assertJsonPath('actions.resend', true);
         $sent = $this->fake->last('POST', '/envelopes');
         $this->assertSame([
             'subject' => $payload['subject'], 'message' => 'Olá! Segue o contrato para assinatura.', 'signing_order' => '1',
             'recipients[0][name]' => 'Maria Souza', 'recipients[0][email]' => 'maria@exemplo.com.br', 'recipients[0][type]' => 'signer',
             'recipients[0][channel]' => 'whatsapp', 'recipients[0][phone]' => '11987654321', 'recipients[0][routing_order]' => '1',
-            'recipients[0][auth_method]' => 'whatsapp', 'recipients[0][require_tax_id]' => '1',
+            'recipients[0][auth_methods][]' => 'whatsapp', 'recipients[0][require_tax_id]' => '1',
             'recipients[1][name]' => 'João Lima', 'recipients[1][email]' => 'joao@exemplo.com.br', 'recipients[1][type]' => 'cc',
             'recipients[1][channel]' => 'email', 'recipients[1][routing_order]' => '2', 'send' => '1',
         ], $sent['fields']);
@@ -402,16 +403,20 @@ class OdsignTest extends TestCase
     {
         $o = $this->connected();
         $cases = [
-            ['recipients.0.phone', ['name' => 'Ana', 'email' => 'ana@x.com.br', 'channel' => 'email', 'authMethod' => 'sms']],
-            ['recipients.0.authMethod', ['name' => 'Ana', 'email' => 'ana@x.com.br', 'channel' => 'sms', 'phone' => '11987654321', 'authMethod' => 'email']],
-            ['recipients.0.authMethod', ['name' => 'Ana', 'email' => 'ana@x.com.br', 'channel' => 'email']],
-            ['recipients.0.phone', ['name' => 'Ana', 'email' => 'ana@x.com.br', 'channel' => 'whatsapp', 'authMethod' => 'link']],
-            ['recipients.0.phone', ['name' => 'Ana', 'email' => 'ana@x.com.br', 'channel' => 'sms', 'phone' => '123', 'authMethod' => 'link']],
-            ['recipients.0.email', ['name' => 'Ana', 'email' => 'ana', 'channel' => 'email', 'authMethod' => 'link']],
+            ['recipients.0.phone', ['name' => 'Ana', 'email' => 'ana@x.com.br', 'channel' => 'email', 'authMethods' => ['sms']]],
+            ['recipients.0.authMethods', ['name' => 'Ana', 'email' => 'ana@x.com.br', 'channel' => 'sms', 'phone' => '11987654321', 'authMethods' => ['email']]],
+            ['recipients.0.authMethods', ['name' => 'Ana', 'email' => 'ana@x.com.br', 'channel' => 'email']],
+            // O link pessoal vale sozinho e só há um código por pessoa (as regras do ODSign em `Recipient::normalizeAuth`).
+            ['recipients.0.authMethods', ['name' => 'Ana', 'email' => 'ana@x.com.br', 'channel' => 'email', 'authMethods' => ['link', 'signature']]],
+            ['recipients.0.authMethods', ['name' => 'Ana', 'email' => 'ana@x.com.br', 'channel' => 'email', 'phone' => '11987654321', 'authMethods' => ['email', 'sms']]],
+            ['recipients.0.authMethods.0', ['name' => 'Ana', 'email' => 'ana@x.com.br', 'channel' => 'email', 'authMethods' => ['impressao-digital']]],
+            ['recipients.0.phone', ['name' => 'Ana', 'email' => 'ana@x.com.br', 'channel' => 'whatsapp', 'authMethods' => ['link']]],
+            ['recipients.0.phone', ['name' => 'Ana', 'email' => 'ana@x.com.br', 'channel' => 'sms', 'phone' => '123', 'authMethods' => ['link']]],
+            ['recipients.0.email', ['name' => 'Ana', 'email' => 'ana', 'channel' => 'email', 'authMethods' => ['link']]],
             // O e-mail é obrigatório com envio por e-mail; com WhatsApp ou SMS é opcional, mas, se vier, precisa ser válido.
-            ['recipients.0.email', ['name' => 'Ana', 'channel' => 'email', 'authMethod' => 'link']],
-            ['recipients.0.email', ['name' => 'Ana', 'email' => '  ', 'channel' => 'email', 'authMethod' => 'link']],
-            ['recipients.0.email', ['name' => 'Ana', 'email' => 'ana', 'channel' => 'whatsapp', 'phone' => '11987654321', 'authMethod' => 'link']],
+            ['recipients.0.email', ['name' => 'Ana', 'channel' => 'email', 'authMethods' => ['link']]],
+            ['recipients.0.email', ['name' => 'Ana', 'email' => '  ', 'channel' => 'email', 'authMethods' => ['link']]],
+            ['recipients.0.email', ['name' => 'Ana', 'email' => 'ana', 'channel' => 'whatsapp', 'phone' => '11987654321', 'authMethods' => ['link']]],
         ];
         $before = count($this->fake->requests);
         foreach ($cases as [$path, $recipient]) {
@@ -422,19 +427,31 @@ class OdsignTest extends TestCase
 
         // Todas as formas aceitas pela API, inclusive o documento pessoal e a selfie; cópia e visualização não levam forma.
         $methods = ['link', 'signature', 'email', 'sms', 'whatsapp', 'document', 'selfie'];
-        $recipients = array_map(static fn ($m, $i) => ['name' => "Pessoa $i", 'email' => "p$i@x.com.br", 'channel' => 'email', 'phone' => in_array($m, ['sms', 'whatsapp'], true) ? '+351912345678' : null, 'authMethod' => $m], $methods, array_keys($methods));
-        $recipients[] = ['name' => 'Visualizador', 'email' => 'v@x.com.br', 'type' => 'viewer', 'channel' => 'email', 'authMethod' => 'link'];
+        $recipients = array_map(static fn ($m, $i) => ['name' => "Pessoa $i", 'email' => "p$i@x.com.br", 'channel' => 'email', 'phone' => in_array($m, ['sms', 'whatsapp'], true) ? '+351912345678' : null, 'authMethods' => [$m]], $methods, array_keys($methods));
+        $recipients[] = ['name' => 'Visualizador', 'email' => 'v@x.com.br', 'type' => 'viewer', 'channel' => 'email', 'authMethods' => ['link']];
         $this->create($o['client'], $this->envelopePayload(['recipients' => $recipients]))->assertCreated();
         $fields = $this->fake->last('POST', '/envelopes')['fields'];
         foreach ($methods as $i => $m) {
-            $this->assertSame($m, $fields["recipients[$i][auth_method]"]);
+            $this->assertSame($m, $fields["recipients[$i][auth_methods][]"]);
         }
         $this->assertSame('+351912345678', $fields['recipients[3][phone]']);
 
+        // Várias formas na mesma pessoa: seguem na ordem das etapas do ODSign (desenhar, documento, selfie e o código
+        // por último), e não na ordem em que foram escolhidas; o detalhe devolve a lista inteira.
+        $res = $this->create($o['client'], $this->envelopePayload(['recipients' => [
+            ['name' => 'Ana', 'email' => 'ana@x.com.br', 'channel' => 'email', 'authMethods' => ['email', 'selfie', 'signature']],
+        ]]))->assertCreated();
+        $multi = $this->fake->last('POST', '/envelopes')['fields'];
+        $this->assertSame(['signature', 'selfie', 'email'], [
+            $multi['recipients[0][auth_methods][]'], $multi['recipients[0][auth_methods][]#1'], $multi['recipients[0][auth_methods][]#2'],
+        ]);
+        $o['client']->get('/odsign/envelopes/'.$res->json('id'))->assertOk()
+            ->assertJsonPath('recipients.0.authMethods', ['signature', 'selfie', 'email']);
+
         // Com o celular, o ODSign também manda o convite pelo WhatsApp: só segue quando a forma de envio ou de autenticação o usa.
-        $this->create($o['client'], $this->envelopePayload(['recipients' => [['name' => 'Ana', 'email' => 'ana@x.com.br', 'channel' => 'email', 'phone' => '123', 'authMethod' => 'link']]]))->assertCreated();
+        $this->create($o['client'], $this->envelopePayload(['recipients' => [['name' => 'Ana', 'email' => 'ana@x.com.br', 'channel' => 'email', 'phone' => '123', 'authMethods' => ['link']]]]))->assertCreated();
         $this->assertArrayNotHasKey('recipients[0][phone]', $this->fake->last('POST', '/envelopes')['fields']);
-        $this->assertArrayNotHasKey('recipients[7][auth_method]', $fields);
+        $this->assertArrayNotHasKey('recipients[7][auth_methods][]', $fields);
 
         // Sem forma de autenticação, o signatário assina pelos campos posicionados (precisa de um campo de assinatura).
         $this->create($o['client'], $this->envelopePayload(['recipients' => [['name' => 'Ana', 'email' => 'ana@x.com.br', 'channel' => 'email']], 'fields' => [
@@ -452,7 +469,7 @@ class OdsignTest extends TestCase
     {
         $o = $this->connected();
         $payload = $this->envelopePayload(['recipients' => [
-            ['name' => 'Maria Souza', 'email' => ' ', 'type' => 'signer', 'channel' => 'whatsapp', 'phone' => '11987654321', 'authMethod' => 'whatsapp'],
+            ['name' => 'Maria Souza', 'email' => ' ', 'type' => 'signer', 'channel' => 'whatsapp', 'phone' => '11987654321', 'authMethods' => ['whatsapp']],
             ['name' => 'João Lima', 'type' => 'cc', 'channel' => 'sms', 'phone' => '11912345678'],
         ]]);
 
@@ -902,7 +919,7 @@ class OdsignTest extends TestCase
     public function test_papel_rubrica_e_documentos_pedidos_seguem_para_o_odsign_e_voltam_no_detalhe(): void
     {
         $o = $this->connected();
-        $signer = ['type' => 'signer', 'channel' => 'email', 'authMethod' => 'link'];
+        $signer = ['type' => 'signer', 'channel' => 'email', 'authMethods' => ['link']];
         $payload = $this->envelopePayload(['recipients' => [
             ['name' => 'Maria Souza', 'email' => 'maria@exemplo.com.br', 'signAs' => ['contractor', 'surety'], 'initials' => true, 'attachmentRequests' => [
                 ['name' => 'RG ou CNH', 'help' => 'Frente e verso', 'required' => true], ['name' => 'Comprovante de residência', 'required' => false],
