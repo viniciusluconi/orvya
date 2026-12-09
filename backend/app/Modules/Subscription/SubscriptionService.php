@@ -56,6 +56,7 @@ class SubscriptionService
         private TenantLifecycleService $lifecycle,
         private CouponsService $coupons,
         private SubscriptionLock $lock,
+        private SubscriptionQuota $quota,
     ) {}
 
     private function asaas(): AsaasService
@@ -1111,23 +1112,13 @@ class SubscriptionService
                     'after' => ['planCode' => $plan->code, 'cycle' => $cycle, 'when' => $when, 'proration' => $prorationInvoice ? B::money2($prorationInvoice->value) : null, 'deltaMrr' => B::round2($newMonthly - $curMonthly)],
                 ]);
             });
-            $this->syncMonitoringQuota($tenantId);
+            $this->quota->syncMonitoringQuota($tenantId);
 
             return [
                 'subscription' => $this->subscriptionView($this->load($tenantId)),
                 'prorationInvoice' => $prorationInvoice ? self::invoiceView($prorationInvoice) : null, 'scheduled' => false, 'effectiveAt' => $now,
             ];
         });
-    }
-
-    /** Aplica o limite de monitoramentos do plano vigente (suspende excedentes ou retoma vagas). Falha não desfaz a troca: a cota é reconciliada de novo nos ciclos de monitoramento. */
-    private function syncMonitoringQuota(string $tenantId): void
-    {
-        try {
-            $this->limits->monitoringQuota($tenantId);
-        } catch (Throwable $e) {
-            Log::warning("Cota de monitoramento de $tenantId será reconciliada depois: ".$e->getMessage());
-        }
     }
 
     /** Altera a recorrência aberta e somente as cobranças da próxima renovação. */
@@ -1614,7 +1605,7 @@ class SubscriptionService
                             'after' => ['planCode' => $plan->code, 'cycle' => $cycle, 'when' => 'SCHEDULED', 'deltaMrr' => B::round2(($cycle === 'YEARLY' ? $value / 12 : $value) - B::monthlyValue($full, $full->plan))],
                         ]));
                     });
-                    $this->syncMonitoringQuota($full->tenantId);
+                    $this->quota->syncMonitoringQuota($full->tenantId);
                     $changed++;
                 });
             } catch (Throwable $e) {
@@ -1720,7 +1711,7 @@ class SubscriptionService
             try {
                 Tenant::admin()->findOrFail($t->id)->update(['customLimits' => $kept !== [] ? $kept : null]);
                 $this->audit->log(['action' => 'tenant.limits.expire', 'entity' => 'Tenant', 'entityId' => $t->id, 'tenantId' => $t->id, 'before' => Js::obj($cl), 'after' => Js::obj($kept)]);
-                $this->syncMonitoringQuota($t->id);
+                $this->quota->syncMonitoringQuota($t->id);
                 $n++;
             } catch (Throwable $e) {
                 $failed++;
