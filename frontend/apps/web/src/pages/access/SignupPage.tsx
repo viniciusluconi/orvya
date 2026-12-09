@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react';
+import {
+  forwardRef,
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type FormEvent,
+  type SetStateAction,
+} from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -7,9 +15,7 @@ import {
   mobilePhoneDigits,
   mobilePhoneSchema,
   SIGNUP_PROCESS_VOLUME_LABELS,
-  SIGNUP_SOURCE_LABELS,
   type SignupProcessVolume,
-  type SignupSource,
 } from '@orvya/shared';
 import {
   Banner,
@@ -18,7 +24,6 @@ import {
   Field,
   MaskedInput,
   PasswordInput,
-  Select,
   Spinner,
   TextInput,
 } from '@orvya/ui';
@@ -52,39 +57,43 @@ import {
 } from './accessData';
 
 type Offer = AccessSettings['offer'];
-type HowHeard = { source: SignupSource | ''; other: string };
 /** O que a pessoa já respondeu: volta preenchido quando ela anda para trás ou recomeça com outro e-mail. */
 type Draft = {
   name: string;
   email: string;
   volume: SignupProcessVolume | '';
   phone: string;
-  howHeard: HowHeard;
   password: string;
 };
-type Problems = Partial<Record<'name' | 'email' | 'phone' | 'other' | 'password' | 'form', string>>;
+type Problems = Partial<Record<'name' | 'email' | 'phone' | 'password' | 'form', string>>;
 
 const EMPTY_DRAFT: Draft = {
   name: '',
   email: '',
   volume: '',
   phone: '',
-  howHeard: { source: '', other: '' },
   password: '',
 };
 const VOLUME_OPTIONS = (Object.keys(SIGNUP_PROCESS_VOLUME_LABELS) as SignupProcessVolume[]).map((value) => ({
   value,
   label: SIGNUP_PROCESS_VOLUME_LABELS[value],
 }));
-const SOURCE_OPTIONS = (Object.keys(SIGNUP_SOURCE_LABELS) as SignupSource[]).map((value) => ({
-  value,
-  label: SIGNUP_SOURCE_LABELS[value],
-}));
 /** Recusa do e-mail de uma conta que já existe (AuthService::SIGNUP_EXISTS). */
 const existingAccount = (message?: string) => !!message?.startsWith('Este e-mail já possui cadastro');
-/** "Como conheceu o Orvya?" é opcional: sem resposta, não vai. */
-const attribution = ({ source, other }: HowHeard) =>
-  source ? { sources: [source], other: source === 'OTHER' ? other.trim() : '' } : undefined;
+/**
+ * Celular do cadastro, opcional: só vai quando a pessoa digitou algo. A chave é omitida (nunca '' nem null), porque o
+ * schema da API valida o formato de quem envia o campo.
+ */
+const phonePayload = (phone: string) => {
+  const digits = mobilePhoneDigits(phone);
+  return digits ? { phone: digits } : {};
+};
+/** Confere o celular só quando preenchido; devolve a mensagem do schema ou nada. */
+const phoneProblem = (phone: string) => {
+  if (!mobilePhoneDigits(phone)) return undefined;
+  const parsed = mobilePhoneSchema.safeParse(phone);
+  return parsed.success ? undefined : (parsed.error.issues[0]?.message ?? 'Informe um celular válido.');
+};
 
 const signInAside = (
   <>
@@ -93,10 +102,10 @@ const signInAside = (
 );
 
 /**
- * Criar conta, no fluxo das telas públicas do Astrea: nome e e-mail, o tamanho da carteira de processos (um clique), o
- * celular e a senha, com a barra de andamento no topo do cartão. Ao enviar, um aguarde cobre a tela; o escritório só é
- * criado depois do código enviado por e-mail, e a pessoa segue para a configuração inicial (`/boas-vindas`). Pelo Google,
- * o e-mail já vem confirmado: nome, carteira e celular, sem senha nem código.
+ * Criar conta: nome e e-mail (com o celular opcional), o tamanho da carteira de processos (um clique) e a senha, com a
+ * barra de andamento no topo do cartão. Ao enviar, um aguarde cobre a tela; o escritório só é criado depois do código
+ * enviado por e-mail, e a pessoa segue para a configuração inicial (`/boas-vindas`). Pelo Google e pela Apple, o e-mail
+ * já vem confirmado: nome (com o celular opcional) e carteira, sem senha nem código.
  */
 export function SignupPage() {
   // Origem do acesso (UTM, clique de anúncio, convênio), lida da URL na chegada e enviada no cadastro.
@@ -191,7 +200,7 @@ function EmailSignup({
   setDraft: Dispatch<SetStateAction<Draft>>;
   onPending: (value: PendingSignup) => void;
 }) {
-  const [step, setStep] = useState<'identity' | 'volume' | 'phone' | 'password'>('identity');
+  const [step, setStep] = useState<'identity' | 'volume' | 'password'>('identity');
   const [existing, setExisting] = useState(false);
   const [problems, setProblems] = useState<Problems>({});
   const [sending, setSending] = useState(false);
@@ -213,9 +222,8 @@ function EmailSignup({
       const challenge = await api.post<PendingSignup>('/auth/signup', {
         name: draft.name.trim(),
         email: draft.email,
-        phone: mobilePhoneDigits(draft.phone),
         password: draft.password,
-        attribution: attribution(draft.howHeard),
+        ...phonePayload(draft.phone),
         ...(draft.volume ? { processVolume: draft.volume } : {}),
         ...(hasOrigin(origin) ? { origin } : {}),
       });
@@ -223,12 +231,9 @@ function EmailSignup({
     } catch (error) {
       const fields = error instanceof ApiError && error.code === 'VALIDATION_ERROR' ? error.fieldErrors : {};
       if (existingAccount(fields.email)) setExisting(true);
-      else if (fields.email || fields.name) {
+      else if (fields.email || fields.name || fields.phone) {
         setStep('identity');
-        setProblems({ email: fields.email, name: fields.name });
-      } else if (fields.phone || fields['attribution.other']) {
-        setStep('phone');
-        setProblems({ phone: fields.phone, other: fields['attribution.other'] });
+        setProblems({ email: fields.email, name: fields.name, phone: fields.phone });
       } else
         setProblems({ password: fields.password, form: fields.password ? undefined : errorMessage(error) });
     } finally {
@@ -250,8 +255,8 @@ function EmailSignup({
     );
   }
   const progress = {
-    step: { identity: 1, volume: 2, phone: 3, password: 4 }[step],
-    total: 5,
+    step: { identity: 1, volume: 2, password: 3 }[step],
+    total: 4,
     label: 'Andamento do cadastro',
   };
   if (step === 'identity') {
@@ -277,21 +282,8 @@ function EmailSignup({
         onBack={() => go('identity')}
         onPick={(volume) => {
           patch({ volume });
-          go('phone');
+          go('password');
         }}
-      />
-    );
-  }
-  if (step === 'phone') {
-    return (
-      <PhoneStep
-        progress={progress}
-        draft={draft}
-        patch={patch}
-        problems={problems}
-        setProblems={setProblems}
-        onBack={() => go('volume')}
-        onNext={() => go('password')}
       />
     );
   }
@@ -336,7 +328,7 @@ function EmailSignup({
           </Field>
           <PasswordTips value={draft.password} />
           {problems.form && <Banner tone="danger">{problems.form}</Banner>}
-          <AccessActions onBack={() => go('phone')} backDisabled={sending}>
+          <AccessActions onBack={() => go('volume')} backDisabled={sending}>
             <Button type="submit" size="lg" loading={sending}>
               {offer?.trialEnabled ? 'Começar meu teste grátis' : 'Criar minha conta'}
             </Button>
@@ -354,7 +346,11 @@ function EmailSignup({
 
 type StepProgress = { step: number; total: number; label: string };
 
-/** 1: nome e e-mail (ou o Google, ou a Apple). A API confere o e-mail só no envio, na última etapa. */
+/**
+ * 1: nome, e-mail e o celular opcional (ou o Google, ou a Apple). O celular fica aqui, e não em etapa própria: o
+ * preenchimento automático do navegador traz os três de uma vez e o cadastro segue sem ele. A API confere o e-mail só
+ * no envio, na última etapa.
+ */
 function IdentityStep({
   offer,
   google,
@@ -379,6 +375,7 @@ function IdentityStep({
   const navigate = useNavigate();
   const nameInput = useRef<HTMLInputElement>(null);
   const emailInput = useRef<HTMLInputElement>(null);
+  const phoneInput = useRef<HTMLInputElement>(null);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const name =
@@ -393,9 +390,10 @@ function IdentityStep({
       : draft.email.trim()
         ? 'Confira o e-mail digitado.'
         : 'Informe o e-mail que você vai usar.';
-    if (name || email) {
-      setProblems({ name, email });
-      (name ? nameInput : emailInput).current?.focus();
+    const phone = phoneProblem(draft.phone);
+    if (name || email || phone) {
+      setProblems({ name, email, phone });
+      (name ? nameInput : email ? emailInput : phoneInput).current?.focus();
       return;
     }
     if (parsed.success) patch({ email: parsed.data });
@@ -438,6 +436,15 @@ function IdentityStep({
               }}
             />
           </Field>
+          <PhoneField
+            ref={phoneInput}
+            value={draft.phone}
+            error={problems.phone}
+            onChange={(phone) => {
+              patch({ phone });
+              setProblems((current) => ({ ...current, phone: undefined }));
+            }}
+          />
           <Button type="submit" size="lg" block>
             Continuar
           </Button>
@@ -472,17 +479,29 @@ function IdentityStep({
   );
 }
 
-/** 2: tamanho da carteira de processos, num clique. */
+/**
+ * 2: tamanho da carteira de processos, num clique. Pelo Google e pela Apple é a última etapa, a que cria a conta: aí o
+ * cartão também leva o aviso legal, o lembrete do teste (`creates`) e o aguarde do envio (`sending`).
+ */
 function VolumeStep({
   progress,
   value,
   onBack,
   onPick,
+  creates,
+  sending,
+  offer,
+  problem,
 }: {
   progress: StepProgress;
   value: SignupProcessVolume | '';
   onBack: () => void;
   onPick: (value: SignupProcessVolume) => void;
+  /** A escolha cria a conta (Google e Apple): o cartão ganha o aviso legal e o lembrete do teste. */
+  creates?: boolean;
+  sending?: boolean;
+  offer?: Offer;
+  problem?: string;
 }) {
   return (
     <AccessPage brand="login" size="wide" aside={signInAside}>
@@ -494,136 +513,52 @@ function VolumeStep({
           label="Tamanho da carteira de processos"
           options={VOLUME_OPTIONS}
           value={value}
+          disabled={sending}
           onPick={onPick}
         />
-        <AccessActions onBack={onBack} />
+        {problem && <Banner tone="danger">{problem}</Banner>}
+        <AccessActions onBack={onBack} backDisabled={sending} />
+        {creates && (
+          <div className="flex flex-col gap-2">
+            <TrialNote offer={offer} />
+            <SignupConsent action="Ao escolher o tamanho da carteira" />
+          </div>
+        )}
       </AccessCard>
+      {sending && <ProcessingOverlay label="Um momento, estamos preparando a sua conta…" />}
     </AccessPage>
   );
 }
 
-/** Celular com DDD (obrigatório, sem confirmação) e "Como conheceu o Orvya?" (opcional). */
-function PhoneFields({
-  draft,
-  patch,
-  problems,
-  setProblems,
-  disabled,
-}: {
-  draft: { phone: string; howHeard: HowHeard };
-  patch: (value: { phone?: string; howHeard?: HowHeard }) => void;
-  problems: Problems;
-  setProblems: Dispatch<SetStateAction<Problems>>;
-  disabled?: boolean;
-}) {
+/**
+ * Celular opcional do cadastro, ao lado do nome e do e-mail: sem etapa própria (12/2026) e sem confirmação. Em branco,
+ * a chave nem vai no envio; preenchido, vale o formato de celular com DDD.
+ */
+const PhoneField = forwardRef<
+  HTMLInputElement,
+  { value: string; error?: string; disabled?: boolean; onChange: (value: string) => void }
+>(function PhoneField({ value, error, disabled, onChange }, ref) {
   return (
-    <>
-      <Field htmlFor="signup-phone" label="Celular com DDD" required error={problems.phone}>
-        <MaskedInput
-          id="signup-phone"
-          mask="phone"
-          type="tel"
-          autoComplete="tel-national"
-          autoFocus
-          placeholder="(00) 00000-0000"
-          value={draft.phone}
-          disabled={disabled}
-          onChange={(phone) => {
-            patch({ phone });
-            setProblems((current) => ({ ...current, phone: undefined }));
-          }}
-        />
-      </Field>
-      <Field htmlFor="signup-source" label="Como conheceu o Orvya?" hint="Opcional.">
-        <Select
-          id="signup-source"
-          value={draft.howHeard.source}
-          disabled={disabled}
-          placeholder="Escolha uma opção"
-          options={SOURCE_OPTIONS}
-          onChange={(event) =>
-            patch({ howHeard: { ...draft.howHeard, source: event.target.value as SignupSource | '' } })
-          }
-        />
-      </Field>
-      {draft.howHeard.source === 'OTHER' && (
-        <Field htmlFor="signup-source-other" label="Conte como foi" required error={problems.other}>
-          <TextInput
-            id="signup-source-other"
-            maxLength={300}
-            value={draft.howHeard.other}
-            disabled={disabled}
-            onChange={(event) => {
-              patch({ howHeard: { ...draft.howHeard, other: event.target.value } });
-              setProblems((current) => ({ ...current, other: undefined }));
-            }}
-          />
-        </Field>
-      )}
-    </>
+    <Field
+      htmlFor="signup-phone"
+      label="Celular com DDD"
+      hint="Opcional. Para falar com você sobre a sua conta; você pode informar depois."
+      error={error}
+    >
+      <MaskedInput
+        ref={ref}
+        id="signup-phone"
+        mask="phone"
+        type="tel"
+        autoComplete="tel-national"
+        placeholder="(00) 00000-0000"
+        value={value}
+        disabled={disabled}
+        onChange={onChange}
+      />
+    </Field>
   );
-}
-
-/** Confere o celular e o "Outros" antes de seguir; devolve os problemas ou nada. */
-function checkPhone(draft: { phone: string; howHeard: HowHeard }): Problems | null {
-  const phone = mobilePhoneSchema.safeParse(draft.phone);
-  const other =
-    draft.howHeard.source === 'OTHER' && draft.howHeard.other.trim().length < 2
-      ? 'Conte como conheceu o Orvya.'
-      : undefined;
-  if (phone.success && !other) return null;
-  return { phone: phone.success ? undefined : phone.error.issues[0]?.message, other };
-}
-
-/** 3: celular. */
-function PhoneStep({
-  progress,
-  draft,
-  patch,
-  problems,
-  setProblems,
-  onBack,
-  onNext,
-}: {
-  progress: StepProgress;
-  draft: Draft;
-  patch: (value: Partial<Draft>) => void;
-  problems: Problems;
-  setProblems: Dispatch<SetStateAction<Problems>>;
-  onBack: () => void;
-  onNext: () => void;
-}) {
-  return (
-    <AccessPage brand="login" size="wide" aside={signInAside}>
-      <AccessCard progress={progress} labelledBy="signup-title">
-        <AccessHeading id="signup-title" title="Qual é o seu celular?">
-          Sem propaganda: usamos só para falar com você sobre a sua conta.
-        </AccessHeading>
-        <form
-          noValidate
-          className="flex flex-col gap-5"
-          aria-labelledby="signup-title"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const found = checkPhone(draft);
-            if (found) {
-              setProblems(found);
-              return;
-            }
-            onNext();
-          }}
-        >
-          <PhoneFields draft={draft} patch={patch} problems={problems} setProblems={setProblems} />
-          <AccessActions onBack={onBack}>
-            <Button type="submit" size="lg">
-              Continuar
-            </Button>
-          </AccessActions>
-        </form>
-      </AccessCard>
-    </AccessPage>
-  );
-}
+});
 
 /** E-mail de uma conta que já existe: entrar, recuperar a senha ou usar outro e-mail. */
 function ExistingAccount({ email, onOtherEmail }: { email: string; onOtherEmail: () => void }) {
@@ -832,7 +767,7 @@ const PROVIDERS = {
 
 /**
  * Pelo Google (`/signup?google=1`) ou pela Apple (`/signup?apple=1`): identidade e e-mail confirmados pelo provedor.
- * Nome, carteira de processos e celular, e a conta é criada direto na última etapa, sem senha nem código.
+ * Nome confirmado (com o celular opcional) e carteira de processos, que já cria a conta, sem senha nem código.
  */
 function ProviderSignup({
   provider,
@@ -852,16 +787,16 @@ function ProviderSignup({
   });
   const navigate = useNavigate();
   const refresh = useRefreshMe();
-  const [step, setStep] = useState<'identity' | 'volume' | 'phone'>('identity');
+  const [step, setStep] = useState<'identity' | 'volume'>('identity');
   const [draft, setDraft] = useState<{
     name: string;
     volume: SignupProcessVolume | '';
     phone: string;
-    howHeard: HowHeard;
-  }>({ name: '', volume: '', phone: '', howHeard: { source: '', other: '' } });
+  }>({ name: '', volume: '', phone: '' });
   const [problems, setProblems] = useState<Problems>({});
   const [sending, setSending] = useState(false);
   const lock = useRef(false);
+  const phoneInput = useRef<HTMLInputElement>(null);
   const patch = (value: Partial<typeof draft>) => setDraft((current) => ({ ...current, ...value }));
   const go = (next: typeof step) => {
     setProblems({});
@@ -893,7 +828,7 @@ function ProviderSignup({
     );
   }
 
-  const send = async () => {
+  const send = async (volume: SignupProcessVolume | '') => {
     if (lock.current) return;
     lock.current = true;
     setSending(true);
@@ -903,24 +838,18 @@ function ProviderSignup({
       const origin = currentOrigin();
       await api.post<{ redirectTo: string }>(`/auth/${provider}/signup`, {
         name: draft.name.trim(),
-        phone: mobilePhoneDigits(draft.phone),
-        attribution: attribution(draft.howHeard),
-        ...(draft.volume ? { processVolume: draft.volume } : {}),
+        ...phonePayload(draft.phone),
+        ...(volume ? { processVolume: volume } : {}),
         ...(hasOrigin(origin) ? { origin } : {}),
       });
       await refresh();
       navigate(welcomePath(), { replace: true });
     } catch (error) {
       const fields = error instanceof ApiError && error.code === 'VALIDATION_ERROR' ? error.fieldErrors : {};
-      if (fields.name) {
+      if (fields.name || fields.phone) {
         setStep('identity');
-        setProblems({ name: fields.name });
-      } else
-        setProblems({
-          phone: fields.phone,
-          other: fields['attribution.other'],
-          form: fields.phone || fields['attribution.other'] ? undefined : errorMessage(error),
-        });
+        setProblems({ name: fields.name, phone: fields.phone });
+      } else setProblems({ form: errorMessage(error) });
     } finally {
       lock.current = false;
       setSending(false);
@@ -928,8 +857,8 @@ function ProviderSignup({
   };
 
   const progress = {
-    step: { identity: 1, volume: 2, phone: 3 }[step],
-    total: 3,
+    step: { identity: 1, volume: 2 }[step],
+    total: 2,
     label: 'Andamento do cadastro',
   };
   if (step === 'volume')
@@ -937,57 +866,17 @@ function ProviderSignup({
       <VolumeStep
         progress={progress}
         value={draft.volume}
+        creates
+        sending={sending}
+        offer={offer}
+        problem={problems.form}
         onBack={() => go('identity')}
         onPick={(volume) => {
           patch({ volume });
-          go('phone');
+          void send(volume);
         }}
       />
     );
-  if (step === 'phone') {
-    return (
-      <AccessPage brand="login" size="wide" aside={signInAside}>
-        <AccessCard progress={progress} labelledBy="signup-title">
-          <AccessHeading id="signup-title" title="Qual é o seu celular?">
-            Sem propaganda: usamos só para falar com você sobre a sua conta.
-          </AccessHeading>
-          <form
-            noValidate
-            className="flex flex-col gap-5"
-            aria-labelledby="signup-title"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const found = checkPhone(draft);
-              if (found) {
-                setProblems(found);
-                return;
-              }
-              void send();
-            }}
-          >
-            <PhoneFields
-              draft={draft}
-              patch={patch}
-              problems={problems}
-              setProblems={setProblems}
-              disabled={sending}
-            />
-            {problems.form && <Banner tone="danger">{problems.form}</Banner>}
-            <AccessActions onBack={() => go('volume')} backDisabled={sending}>
-              <Button type="submit" size="lg" loading={sending}>
-                {offer?.trialEnabled ? 'Começar meu teste grátis' : 'Criar minha conta'}
-              </Button>
-            </AccessActions>
-          </form>
-          <div className="flex flex-col gap-2">
-            <TrialNote offer={offer} />
-            <SignupConsent action="Ao criar a conta" />
-          </div>
-        </AccessCard>
-        {sending && <ProcessingOverlay label="Um momento, estamos preparando a sua conta…" />}
-      </AccessPage>
-    );
-  }
   return (
     <AccessPage brand="login" size="wide" aside={signInAside}>
       <AccessCard progress={progress} labelledBy="signup-title">
@@ -1009,6 +898,12 @@ function ProviderSignup({
               });
               return;
             }
+            const phone = phoneProblem(draft.phone);
+            if (phone) {
+              setProblems({ phone });
+              phoneInput.current?.focus();
+              return;
+            }
             go('volume');
           }}
         >
@@ -1026,6 +921,15 @@ function ProviderSignup({
               }}
             />
           </Field>
+          <PhoneField
+            ref={phoneInput}
+            value={draft.phone}
+            error={problems.phone}
+            onChange={(phone) => {
+              patch({ phone });
+              setProblems({});
+            }}
+          />
           <Button type="submit" size="lg" block>
             Continuar
           </Button>

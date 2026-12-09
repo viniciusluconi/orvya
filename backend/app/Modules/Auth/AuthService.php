@@ -78,8 +78,6 @@ class AuthService
 
     private const SIGNUP_EXISTS = 'Este e-mail já possui cadastro. Entre com sua senha.';
 
-    private const PHONE_REQUIRED = 'Informe seu celular.';
-
     /** Recusa única do código da recuperação: inexistente, usado, vencido, bloqueado ou errado respondem igual. */
     private const RESET_CODE_INVALID = 'Código inválido ou expirado. Confira os seis dígitos ou solicite um novo código.';
 
@@ -831,9 +829,6 @@ class AuthService
     public function signup(Request $req, array $input): array
     {
         $this->assertSignupOpen($req);
-        if (! Js::truthy($input['phone'] ?? null)) {
-            throw Errors::field('phone', self::PHONE_REQUIRED);
-        }
         $existing = User::admin()->where('email', $input['email'])->first();
         if ($existing && ! $this->isUnclaimedInvitee($existing)) {
             throw Errors::field('email', self::SIGNUP_EXISTS);
@@ -848,7 +843,7 @@ class AuthService
         $user = [
             'email' => $input['email'],
             'name' => $input['name'],
-            'phone' => $input['phone'],
+            'phone' => $input['phone'] ?? null,
             'passwordHash' => $passwordHash,
             'passwordChangedAt' => Js::isoFromMs(Js::now()),
             'signupSources' => $sources,
@@ -913,8 +908,9 @@ class AuthService
     }
 
     /**
-     * Nenhuma identidade ou sessão é criada antes da confirmação do código, que sai por e-mail. O celular informado no
-     * cadastro é obrigatório, mas não é confirmado (a confirmação por SMS foi removida em 11/2026).
+     * Nenhuma identidade ou sessão é criada antes da confirmação do código, que sai por e-mail. O celular é opcional
+     * desde 12/2026 (a etapa própria saiu do cadastro) e, quando informado, não é confirmado (a confirmação por SMS foi
+     * removida em 11/2026).
      *
      * @param  array{officeName: string, user: array<string, mixed>}  $input
      * @return array{token: string, email: string, phone: ?string, expiresAt: Carbon, resendAt: Carbon}
