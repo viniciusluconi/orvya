@@ -30,8 +30,9 @@ jobs:
       - name: Ambiente local de teste (.env com segredos descartáveis)
         run: bash scripts/orvya.sh env
       # O checks-engine usa a imagem do engine, construída só pelo serviço engine (pull_policy: never).
+      # O checks-postgres tem build próprio (pgvector) e não existe em registro nenhum: entra aqui também.
       - name: Imagens de verificações e do engine
-        run: docker compose --profile checks build checks engine
+        run: docker compose --profile checks build checks engine checks-postgres
       - name: Pacote com os arquivos do repositório
         run: git ls-files -z --cached --others --exclude-standard | tar --null -T - -cf "$RUNNER_TEMP/repo.tar"
       - name: Verificações

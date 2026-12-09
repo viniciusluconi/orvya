@@ -1,5 +1,16 @@
 # Histórico de versões
 
+## [2.5.0] — 09/12/2026
+
+- Captain: o assistente do escritório passa a ser o Captain, com o Copilot no painel — pergunta sobre prazos, processos, publicações, contatos, andamentos, cálculos e financeiro, sempre dentro do que cada pessoa pode ver
+- Captain: base de conhecimento do escritório — documentos, arquivos e páginas viram perguntas e respostas que a equipe revisa e aprova antes de o Captain usar; a página acompanhada é relida sozinha
+- Captain: cenários por assunto, para orientar a resposta nas situações que se repetem
+- Captain: assistentes com instruções, diretrizes de resposta e limites, um deles o padrão do escritório
+- Captain: ferramentas próprias e servidores de ferramentas do escritório, aprovados um a um pelo administrador; nada que altere dados acontece sem a confirmação de quem está na tela
+- Captain: Playground para o administrador experimentar as ferramentas antes de liberar para a equipe
+- Super Admin: Captain com uma configuração só, consumo por escritório e teto de respostas por mês
+- Saem a escolha de motor, a conexão por contas e o esforço por escritório: a configuração é uma só, feita pelo Super Admin
+
 ## [2.4.0] — 08/12/2026
 
 - Suporte: o chat do app e do Super Admin passa a ser o do Chatwoot, com o usuário já identificado

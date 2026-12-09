@@ -491,7 +491,12 @@ services:
 
   checks-postgres:
     profiles: [checks]
-    image: postgres:16-alpine
+    # A mesma imagem do Postgres da instalação, com pgvector: as migrations do Captain criam a extensão
+    # `vector`, e sem ela os testes do backend não chegam a rodar.
+    image: orvya-php/postgres:${APP_VERSION:-2.0.0}
+    build:
+      context: .
+      dockerfile: infra/docker/postgres.Dockerfile
     restart: unless-stopped
     environment:
       POSTGRES_USER: orvya
