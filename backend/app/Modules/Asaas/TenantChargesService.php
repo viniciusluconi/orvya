@@ -9,7 +9,6 @@ use App\Core\Services\EngineClient;
 use App\Core\Support\Js;
 use App\Models\Contact;
 use App\Models\FinancialAccount;
-use App\Modules\Charges\ChargeGatewayUtils;
 use App\Modules\Charges\ChargeProviderRegistry;
 use App\Modules\Charges\ProviderChargeMirrorService;
 use Illuminate\Support\Str;
@@ -38,6 +37,7 @@ class TenantChargesService
         private TenantChargeBoletos $boletos,
         private TenantChargeContacts $contacts,
         private TenantChargeInvoices $invoices,
+        private TenantChargeMirrorOps $mirrorOps,
     ) {}
 
     /** Versão do cache da aba por conta: incrementar invalida as consultas em cache (escritas e notificações). */
@@ -238,12 +238,7 @@ class TenantChargesService
      */
     public function syncStatus(string $accountId): array
     {
-        [$account, $gw] = $this->accounts->credentialed($accountId);
-        if (! $this->mirror->supports($account) || ! ChargeGatewayUtils::hasMirror($gw)) {
-            return ['supported' => false, 'syncedAt' => null, 'from' => null, 'external' => 0];
-        }
-
-        return array_merge(['supported' => true], $this->mirror->status($account));
+        return $this->mirrorOps->syncStatus($accountId);
     }
 
     /**
@@ -253,15 +248,7 @@ class TenantChargesService
      */
     public function sync(string $accountId): array
     {
-        [$account, $gw] = $this->accounts->credentialed($accountId);
-        if (! $this->mirror->supports($account) || ! ChargeGatewayUtils::hasMirror($gw)) {
-            throw new AppError(422, 'CHARGE_UNSUPPORTED', 'A sincronização não está disponível nas cobranças do '.TenantChargeFormat::label($gw).'.');
-        }
-        $r = $this->mirror->sync($account, ProviderChargeMirrorService::FULL_SYNC_DAYS);
-        $this->audit->log(['action' => 'financial.charge.sync', 'entity' => 'FinancialAccount', 'entityId' => $account->id, 'after' => ['listed' => $r['listed'] ?? null, 'written' => $r['written'] ?? null]]);
-        $fresh = FinancialAccount::query()->where('id', $account->id)->first();
-
-        return array_merge(['supported' => true], $r, $this->mirror->status($fresh ?? $account));
+        return $this->mirrorOps->sync($accountId);
     }
 
     /**
@@ -271,18 +258,7 @@ class TenantChargesService
      */
     public function linkEntry(string $id, array $input): array
     {
-        [$account, $gw] = $this->accounts->credentialed($input['accountId']);
-        $p = $this->rules->payment($gw, $id);
-        if (Js::truthy($p['externalReference'] ?? null)) {
-            throw Errors::conflict('CHARGE_ALREADY_LINKED', 'Esta cobrança já pertence a um registro do Orvya.');
-        }
-        if (! TenantChargeFormat::isEditable($p['status'] ?? null) && ! TenantChargeFormat::isPaid($p['status'] ?? null)) {
-            throw Errors::conflict('CHARGE_NOT_EDITABLE', 'Somente cobranças em aberto, vencidas ou pagas podem ser vinculadas.');
-        }
-        $charge = $this->tenantAsaas->adoptCharge($input['entryId'], $account, $gw, $p);
-        $this->cache->invalidate($account->id);
-
-        return $charge;
+        return $this->mirrorOps->linkEntry($id, $input);
     }
 
     // ------------------------------------------------------------------ vínculo com o cadastro de contatos
