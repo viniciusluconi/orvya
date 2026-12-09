@@ -16,10 +16,7 @@ use App\Core\Support\Js;
 use App\Models\Court;
 use App\Models\LawsuitMonitor;
 use App\Models\Matter;
-use App\Models\Membership;
 use App\Models\ProcessMonitoring;
-use App\Models\Tenant;
-use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Alerts\AlertsService;
 use App\Modules\Matters\CourtDataProvider;
@@ -69,6 +66,7 @@ class MonitorsService
         private MonitoringScheduler $scheduler,
         private MonitoringCollector $collector,
         private ResultImports $imports,
+        private AutoImport $autoImport,
     ) {}
 
     public function credits(): array
@@ -99,41 +97,13 @@ class MonitorsService
 
     public function startWelcomeOab(array $input): array
     {
-        $tenantId = Ctx::tenantId();
-        $userId = Ctx::userId();
-        $row = Db::adminTx(function () use ($input, $tenantId, $userId) {
-            Db::admin()->select('SELECT id FROM "User" WHERE id = ? FOR UPDATE', [$userId]);
-            $user = User::admin()->findOrFail($userId);
-            if (! $user->welcomeOabPending) {
-                $previous = LawsuitMonitor::admin()->where('tenantId', $tenantId)->where('createdById', $userId)->where('autoImport', true)->orderByDesc('createdAt')->first();
-                if ($previous) {
-                    return $previous;
-                }
-                throw Errors::conflict('WELCOME_COMPLETED', 'A etapa de boas-vindas já foi concluída. Faça outra busca em Buscar processos.');
-            }
-            $row = LawsuitMonitor::admin()->create([
-                'tenantId' => $tenantId, 'createdById' => $userId, 'mode' => 'OAB_BATCH', 'modalityId' => 'djen.oab',
-                'parameters' => ['numero' => $input['oabNumber'], 'uf' => $input['oabUf']],
-                'oabNumber' => $input['oabNumber'], 'oabUf' => $input['oabUf'], 'status' => 'QUEUED', 'result' => [],
-                'autoImport' => true, 'autoImportPending' => true,
-            ]);
-            User::admin()->where('id', $userId)->update(['welcomeOabPending' => false]);
-            $this->audit->log(['action' => 'lawsuitMonitor.welcome', 'entity' => 'LawsuitMonitor', 'entityId' => $row->id, 'after' => $input]);
-
-            return $row;
-        });
-        $this->attempt->enqueueSearch($row->id, $row->searchAttempt);
-
-        return ['id' => $row->id];
+        return $this->autoImport->startWelcomeOab($input);
     }
 
     /** A pessoa não tem OAB (ou não quer informar agora nem depois): o lembrete das boas-vindas não volta. */
     public function declineWelcomeOab(): void
     {
-        $userId = Ctx::userId();
-        if (User::admin()->where('id', $userId)->where('welcomeOabPending', true)->update(['welcomeOabPending' => false]) > 0) {
-            $this->audit->log(['action' => 'user.welcomeOab.decline', 'entity' => 'User', 'entityId' => $userId]);
-        }
+        $this->autoImport->declineWelcomeOab();
     }
 
     /** Mescla sob lock para preservar os IDs importados por outro worker e manter índices estáveis. */
@@ -191,186 +161,19 @@ class MonitorsService
         });
     }
 
-    /** @param list<string>|null $candidates */
-    private function enqueueAutoImports(LawsuitMonitor $row, ?array $candidates = null): void
-    {
-        if (! LawsuitMonitor::query()->where('id', $row->id)->where('searchAttempt', $row->searchAttempt)->whereNull('pausedAt')->exists()) {
-            return;
-        }
-        foreach (CourtLink::monitorResults($row->result) as $index => $item) {
-            if (! AutoImport::awaitsImport($item) || ($candidates !== null && ! in_array($item['cnjNumber'], $candidates, true))) {
-                continue;
-            }
-            try {
-                $jobId = "monitor-auto-{$row->id}-{$row->searchAttempt}-$index";
-                $existing = $this->jobs->find($jobId);
-                if ($existing && in_array($existing['state'] ?? null, ['failed', 'completed'], true)) {
-                    $this->jobs->forget($jobId);
-                }
-                $this->jobs->enqueue('monitors.auto-import', ['id' => $row->id, 'index' => $index, 'attempt' => $row->searchAttempt], [
-                    'jobId' => $jobId, 'attempts' => 5, 'backoff' => ['type' => 'exponential', 'delay' => 10000],
-                ]);
-            } catch (Throwable) {
-                Log::warning("Importação da busca {$row->id} aguarda recuperação da fila.");
-            }
-        }
-    }
-
     public function recoverAutoImports(): mixed
     {
-        // Escritório suspenso ou com teste vencido fica fora, com a pendência guardada para a reativação.
-        $pending = static fn ($q) => $q->where('autoImport', true)->where('autoImportPending', true)->whereNull('pausedAt');
-        $offices = LawsuitMonitor::admin()->where($pending)->distinct()->pluck('tenantId')->all();
-        if ($offices === []) {
-            return null;
-        }
-        $now = Carbon::now();
-        $usable = Tenant::admin()->whereIn('id', $offices)->whereNull('deletedAt')->where(static function ($w) use ($now) {
-            $w->where('status', 'ACTIVE')->orWhere(static fn ($t) => $t->where('status', 'TRIAL')->where(static fn ($e) => $e->whereNull('trialEndsAt')->orWhere('trialEndsAt', '>', $now)));
-        })->pluck('id')->all();
-        // Sem a função no plano, o job só seria pulado e recriado a cada minuto: a pendência espera a função voltar.
-        $usable = array_values(array_filter($usable, static fn (string $id) => FeatureAccess::enabled('lawsuitSearch', $id)));
-        $rows = LawsuitMonitor::admin()->where($pending)->whereIn('tenantId', $usable)->orderBy('updatedAt')->limit(100)->get();
-        foreach ($rows as $row) {
-            try {
-                $creator = Js::truthy($row->createdById) ? Membership::admin()->where('tenantId', $row->tenantId)->where('userId', $row->createdById)->where('status', 'ACTIVE')->where('isCustomerPortal', false)
-                    ->whereHas('user', static fn ($u) => $u->where('isActive', true))->first(['userId']) : null;
-                // Sem quem criou, `runAsJobUser` recusaria o job: o cron o recriaria a cada minuto.
-                if (! $creator) {
-                    $this->closeAutoImport($row->id, $row->tenantId);
-
-                    continue;
-                }
-                Ctx::runAsTenant($row->tenantId, function () use ($row) {
-                    $this->enqueueAutoImports($row);
-                    $this->settleAutoImport($row->id);
-                }, ['userId' => $row->createdById]);
-            } catch (Throwable $e) {
-                Log::error("monitors.auto-import.recover {$row->id}: ".$e->getMessage());
-            }
-        }
-
-        return null;
-    }
-
-    private function closeAutoImport(string $id, string $tenantId): void
-    {
-        Ctx::runAsTenant($tenantId, fn () => Db::tx(function () use ($id, $tenantId) {
-            $this->locks->lockRow('LawsuitMonitor', $id, $tenantId);
-            $row = LawsuitMonitor::query()->where('id', $id)->where('tenantId', $tenantId)->where('autoImport', true)->where('autoImportPending', true)->whereNull('pausedAt')->first();
-            if (! $row) {
-                return;
-            }
-            $results = CourtLink::monitorResults($row->result);
-            foreach ($results as &$item) {
-                if (AutoImport::awaitsImport($item)) {
-                    $item['importError'] = 'Quem criou esta busca não tem mais acesso ao escritório.';
-                }
-            }
-            unset($item);
-            $row->update(['result' => $results, 'autoImportPending' => false]);
-        }));
+        return $this->autoImport->recoverAutoImports();
     }
 
     public function retryAutoImports(string $id): array
     {
-        $row = Db::tx(function () use ($id) {
-            $tenantId = Ctx::tenantId();
-            $this->locks->lockRow('LawsuitMonitor', $id, $tenantId);
-            $current = LawsuitMonitor::query()->where('id', $id)->where('tenantId', $tenantId)->where('autoImport', true)->where('createdById', Ctx::userId())->first();
-            if (! $current) {
-                throw Errors::notFound('Busca não encontrada.');
-            }
-            if ($current->pausedAt) {
-                throw Errors::conflict('SEARCH_PAUSED', 'Retome a busca antes de adicionar os processos pendentes.');
-            }
-            $results = CourtLink::monitorResults($current->result);
-            $missing = false;
-            foreach ($results as &$item) {
-                if (! Js::truthy($item['importedMatterId'] ?? null)) {
-                    unset($item['importError']);
-                    $missing = $missing || ! Js::truthy($item['stale'] ?? null);
-                }
-            }
-            unset($item);
-            $current->update(['result' => $results, 'autoImportPending' => $missing]);
-            $this->audit->log(['action' => 'lawsuitMonitor.autoImport.retry', 'entity' => 'LawsuitMonitor', 'entityId' => $id], 'pgsql');
-
-            return $current;
-        });
-        $this->enqueueAutoImports($row);
-
-        return ['queued' => true];
-    }
-
-    private function settleAutoImport(string $id): void
-    {
-        Db::tx(function () use ($id) {
-            $tenantId = Ctx::tenantId();
-            $this->locks->lockRow('LawsuitMonitor', $id, $tenantId);
-            $row = LawsuitMonitor::query()->where('id', $id)->where('tenantId', $tenantId)->where('autoImport', true)->whereNull('pausedAt')->first();
-            if (! $row) {
-                return;
-            }
-            $results = CourtLink::monitorResults($row->result);
-            $pending = SearchAttempt::isPending($row->status) || AutoImport::hasOpen($results);
-            $row->update(['autoImportPending' => $pending]);
-            AutoImport::importSettled($tenantId, $results, $pending);
-        });
+        return $this->autoImport->retryAutoImports($id);
     }
 
     public function jobAutoImport(array $data, JobHandle $job): mixed
     {
-        return $this->matters->runAsJobUser($data, $job, fn () => $this->runAutoImport($data, $job));
-    }
-
-    private function runAutoImport(array $data, JobHandle $job): array
-    {
-        if (! FeatureAccess::enabled('lawsuitSearch', Ctx::tenantId())) {
-            return ['skipped' => true];
-        }
-
-        $attempt = $data['attempt'] ?? 0;
-        $row = LawsuitMonitor::query()->where('id', $data['id'])->where('autoImport', true)->whereNull('pausedAt')->where('searchAttempt', $attempt)->first();
-        if (! $row) {
-            return ['skipped' => true];
-        }
-        $item = CourtLink::monitorResults($row->result)[$data['index']] ?? null;
-        if (! $item || ! AutoImport::awaitsImport($item)) {
-            return ['skipped' => true];
-        }
-        try {
-            // Dentro do try: perda de permissão também precisa registrar `importError` e encerrar a pendência.
-            if (! Permissions::can(Ctx::member(), 'records.create')) {
-                throw Errors::forbidden();
-            }
-
-            return $this->imports->importResult($data['id'], $data['index'], false, true, $row->searchAttempt);
-        } catch (Throwable $error) {
-            if ($error instanceof AppError && $error->errorCode === 'MONITOR_ALREADY_IMPORTED') {
-                return ['skipped' => true];
-            }
-            if (! $this->attempt->searchIsActive($row->id, $row->searchAttempt)) {
-                return ['skipped' => true];
-            }
-            if ($job->attemptsMade + 1 < $job->maxAttempts) {
-                throw $error;
-            }
-            Db::tx(function () use ($row, $data, $error) {
-                $tenantId = Ctx::tenantId();
-                $this->locks->lockRow('LawsuitMonitor', $row->id, $tenantId);
-                $latest = LawsuitMonitor::query()->where('id', $row->id)->where('tenantId', $tenantId)->whereNull('pausedAt')->where('searchAttempt', $row->searchAttempt)->first();
-                if (! $latest) {
-                    return;
-                }
-                $results = CourtLink::monitorResults($latest->result);
-                if (isset($results[$data['index']]) && ! Js::truthy($results[$data['index']]['importedMatterId'] ?? null)) {
-                    $results[$data['index']]['importError'] = $error instanceof AppError ? $error->getMessage() : 'Não foi possível adicionar este processo.';
-                }
-                $latest->update(['result' => $results, 'autoImportPending' => SearchAttempt::isPending($latest->status) || AutoImport::hasOpen($results)]);
-            });
-            throw $error;
-        }
+        return $this->autoImport->jobAutoImport($data, $job);
     }
 
     public function create(array $b, ?string $key = null): array
@@ -494,7 +297,7 @@ class MonitorsService
                 $this->attempt->enqueueSearch($row->id, $row->searchAttempt);
             }
             if ($row->autoImportPending) {
-                $this->enqueueAutoImports($row);
+                $this->autoImport->enqueueAutoImports($row);
             }
         }
 
@@ -570,7 +373,7 @@ class MonitorsService
                     throw $stopped();
                 }
                 if ($row->autoImport) {
-                    $this->enqueueAutoImports($saved, array_map(static fn ($item) => $item['cnjNumber'], $items));
+                    $this->autoImport->enqueueAutoImports($saved, array_map(static fn ($item) => $item['cnjNumber'], $items));
                 }
             },
             'onAccepted' => function (string $searchId) use ($active, $stopped) {
@@ -606,7 +409,7 @@ class MonitorsService
                 'status' => 'FAILED', 'creditsUsed' => 0, 'errorCode' => $terminal ? "TERMINAL_$code" : $code, 'errorMessage' => $failure->getMessage(), 'finishedAt' => Carbon::now(),
             ]);
             if ($row->autoImport) {
-                $this->settleAutoImport($id);
+                $this->autoImport->settleAutoImport($id);
             }
             if ($failed) {
                 $this->notifyFinished($row, 'Busca de processos não concluída', $failure->getMessage());
@@ -617,7 +420,7 @@ class MonitorsService
         $eligible = $row->autoImport ? array_values(array_filter($result, static fn ($item) => CourtDataUtils::hasRegistrablePoles($item['parties'] ?? []))) : $result;
         $saved = $this->persistSearchResults($id, $attempt, $eligible, true);
         if ($saved?->autoImport) {
-            $this->enqueueAutoImports($saved);
+            $this->autoImport->enqueueAutoImports($saved);
         }
         if ($saved) {
             $count = count(CourtLink::monitorResults($saved->result));
