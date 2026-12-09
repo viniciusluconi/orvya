@@ -41,6 +41,7 @@ class TenantChargesService
         private ProviderChargeMirrorService $mirror,
         private EngineClient $engine,
         private TenantChargeCache $cache,
+        private TenantChargeAccount $accounts,
     ) {}
 
     /** Versão do cache da aba por conta: incrementar invalida as consultas em cache (escritas e notificações). */
@@ -50,20 +51,6 @@ class TenantChargesService
     }
 
     // ------------------------------------------------------------------ conta e cache
-
-    /** @return array{0: FinancialAccount, 1: object} */
-    private function credentialed(string $accountId): array
-    {
-        $account = FinancialAccount::query()->where('id', $accountId)->first();
-        if (! $account) {
-            throw Errors::notFound('Conta não encontrada.');
-        }
-        if (! $account->chargeEnabled) {
-            throw Errors::rule('ACCOUNT_NOT_CREDENTIALED', 'Credencie esta conta para emitir cobranças em Financeiro › Configurações › Contas.');
-        }
-
-        return [$account, $this->charges->forAccount($account)];
-    }
 
     /**
      * Efí: espelho local (ProviderCharge), sincronizado quando muda; Asaas: consulta ao provedor com cache de 60 s.
@@ -311,7 +298,7 @@ class TenantChargesService
     /** @return array<string, mixed> */
     public function summary(array $q): array
     {
-        [$account, $gw] = $this->credentialed($q['accountId']);
+        [$account, $gw] = $this->accounts->credentialed($q['accountId']);
         $billingType = $q['billingType'] ?? null;
         $all = array_filter($this->payments($account, $gw, $q), static fn ($p) => ! Js::truthy($billingType) || ($p['billingType'] ?? null) === $billingType);
         $groups = [];
@@ -351,7 +338,7 @@ class TenantChargesService
     /** @return array{rows: list<array<string, mixed>>, existing: int} */
     private function rows(array $q): array
     {
-        [$account, $gw] = $this->credentialed($q['accountId']);
+        [$account, $gw] = $this->accounts->credentialed($q['accountId']);
         $all = $this->payments($account, $gw, $q);
         $cus = $this->customers($account, $gw, array_values(array_unique(array_map(static fn ($p) => $p['customer'] ?? '', $all))));
         $inv = $this->invoices($account, $gw, Js::truthy($q['fresh'] ?? null));
@@ -510,7 +497,7 @@ class TenantChargesService
     /** @return array<string, mixed> */
     public function create(array $input): array
     {
-        [$account, $gw] = $this->credentialed($input['accountId']);
+        [$account, $gw] = $this->accounts->credentialed($input['accountId']);
         if (! $account->isActive) {
             throw Errors::field('accountId', 'Conta inativa');
         }
@@ -557,7 +544,7 @@ class TenantChargesService
     /** @return array<string, mixed> */
     public function update(string $id, array $input): array
     {
-        [$account, $gw] = $this->credentialed($input['accountId']);
+        [$account, $gw] = $this->accounts->credentialed($input['accountId']);
         $p = $this->payment($gw, $id);
         if (TenantChargeFormat::originOf($p)) {
             throw Errors::rule('CHARGE_LINKED', 'Esta cobrança foi gerada por um lançamento ou fatura do Orvya. Altere-a pelo registro de origem.');
@@ -619,7 +606,7 @@ class TenantChargesService
 
     public function remove(string $id, string $accountId): void
     {
-        [$account, $gw] = $this->credentialed($accountId);
+        [$account, $gw] = $this->accounts->credentialed($accountId);
         try {
             if (str_starts_with($id, 'carnet:')) {
                 $this->cancelCarnetOf($account, $gw, substr($id, 7));
@@ -635,7 +622,7 @@ class TenantChargesService
     /** @return array{removed: int, failed: list<array{id: string, message: string}>} */
     public function removeMany(string $accountId, array $ids): array
     {
-        [$account, $gw] = $this->credentialed($accountId);
+        [$account, $gw] = $this->accounts->credentialed($accountId);
         $failed = [];
         $removed = 0;
         foreach (array_values(array_unique($ids)) as $id) {
@@ -660,7 +647,7 @@ class TenantChargesService
     /** @return array<string, mixed> */
     public function invoice(string $id, string $accountId): array
     {
-        [$account, $gw] = $this->credentialed($accountId);
+        [$account, $gw] = $this->accounts->credentialed($accountId);
         $this->requireInvoices($gw);
         $p = $this->payment($gw, $id);
         try {
@@ -688,7 +675,7 @@ class TenantChargesService
     /** @return array<string, mixed> */
     public function issueInvoice(string $id, array $input): array
     {
-        [$account, $gw] = $this->credentialed($input['accountId']);
+        [$account, $gw] = $this->accounts->credentialed($input['accountId']);
         $this->requireInvoices($gw);
         $p = $this->payment($gw, $id);
         if (in_array($p['status'] ?? null, ['REFUNDED', 'REFUND_REQUESTED', 'REFUND_IN_PROGRESS'], true)) {
@@ -732,7 +719,7 @@ class TenantChargesService
     /** @return list<array<string, mixed>> */
     public function municipalServices(string $accountId, string $q): array
     {
-        [, $gw] = $this->credentialed($accountId);
+        [, $gw] = $this->accounts->credentialed($accountId);
         $this->requireInvoices($gw);
         try {
             return $gw->municipalServices($q);
@@ -750,7 +737,7 @@ class TenantChargesService
      */
     public function syncStatus(string $accountId): array
     {
-        [$account, $gw] = $this->credentialed($accountId);
+        [$account, $gw] = $this->accounts->credentialed($accountId);
         if (! $this->mirror->supports($account) || ! ChargeGatewayUtils::hasMirror($gw)) {
             return ['supported' => false, 'syncedAt' => null, 'from' => null, 'external' => 0];
         }
@@ -765,7 +752,7 @@ class TenantChargesService
      */
     public function sync(string $accountId): array
     {
-        [$account, $gw] = $this->credentialed($accountId);
+        [$account, $gw] = $this->accounts->credentialed($accountId);
         if (! $this->mirror->supports($account) || ! ChargeGatewayUtils::hasMirror($gw)) {
             throw new AppError(422, 'CHARGE_UNSUPPORTED', 'A sincronização não está disponível nas cobranças do '.TenantChargeFormat::label($gw).'.');
         }
@@ -783,7 +770,7 @@ class TenantChargesService
      */
     public function linkEntry(string $id, array $input): array
     {
-        [$account, $gw] = $this->credentialed($input['accountId']);
+        [$account, $gw] = $this->accounts->credentialed($input['accountId']);
         $p = $this->payment($gw, $id);
         if (Js::truthy($p['externalReference'] ?? null)) {
             throw Errors::conflict('CHARGE_ALREADY_LINKED', 'Esta cobrança já pertence a um registro do Orvya.');
@@ -862,7 +849,7 @@ class TenantChargesService
      */
     public function contactCandidates(string $id, string $accountId): array
     {
-        [$account, $gw] = $this->credentialed($accountId);
+        [$account, $gw] = $this->accounts->credentialed($accountId);
         $t = $this->chargeTarget($account, $gw, $id);
         $linked = Js::truthy($t['contactId']) ? Contact::query()->where('id', $t['contactId'])->whereNull('deletedAt')->first(['id', 'name']) : null;
         $candidates = $t['payer']['document'] !== null ? $this->contactsWithDocument($t['payer']['document']) : [];
@@ -873,7 +860,7 @@ class TenantChargesService
     /** @return array{contact: array{id: string, name: string}, linked: int} */
     public function linkContact(string $id, array $input): array
     {
-        [$account, $gw] = $this->credentialed($input['accountId']);
+        [$account, $gw] = $this->accounts->credentialed($input['accountId']);
         $contact = Contact::query()->where('id', $input['contactId'])->whereNull('deletedAt')->first(['id', 'name']);
         if (! $contact) {
             throw Errors::field('contactId', 'Contato não encontrado.');
@@ -890,7 +877,7 @@ class TenantChargesService
      */
     public function createContact(string $id, string $accountId): array
     {
-        [$account, $gw] = $this->credentialed($accountId);
+        [$account, $gw] = $this->accounts->credentialed($accountId);
         $t = $this->chargeTarget($account, $gw, $id);
         ['name' => $name, 'document' => $document, 'email' => $email] = $t['payer'];
         if (! Js::truthy($name)) {
@@ -1006,7 +993,7 @@ class TenantChargesService
      */
     public function detail(string $id, string $accountId): array
     {
-        [$account, $gw] = $this->credentialed($accountId);
+        [$account, $gw] = $this->accounts->credentialed($accountId);
         $d = $this->withDetails($gw)->chargeDetail($id);
         if (! $d || (Js::truthy($d['payment']['deleted'] ?? null) && ($d['history'] ?? []) === [])) {
             throw Errors::notFound('Cobrança não encontrada no provedor da conta.');
@@ -1023,7 +1010,7 @@ class TenantChargesService
      */
     public function carnet(string $carnetId, string $accountId): array
     {
-        [$account, $gw] = $this->credentialed($accountId);
+        [$account, $gw] = $this->accounts->credentialed($accountId);
         $c = $this->withDetails($gw)->carnetDetail($carnetId);
         if (! $c) {
             throw Errors::notFound('Carnê não encontrado no provedor da conta.');
@@ -1055,7 +1042,7 @@ class TenantChargesService
      */
     public function settle(string $id, string $accountId): array
     {
-        [$account, $gw] = $this->credentialed($accountId);
+        [$account, $gw] = $this->accounts->credentialed($accountId);
         $p = $this->payment($gw, $id);
         if (! TenantChargeFormat::isEditable($p['status'] ?? null)) {
             throw Errors::conflict('CHARGE_NOT_EDITABLE', 'Somente cobranças aguardando pagamento ou vencidas podem ser marcadas como pagas.');
@@ -1078,7 +1065,7 @@ class TenantChargesService
      */
     public function changeDueDate(string $id, array $input): array
     {
-        [$account, $gw] = $this->credentialed($input['accountId']);
+        [$account, $gw] = $this->accounts->credentialed($input['accountId']);
         $p = $this->payment($gw, $id);
         if (! TenantChargeFormat::isEditable($p['status'] ?? null)) {
             throw Errors::conflict('CHARGE_NOT_EDITABLE', 'Somente cobranças aguardando pagamento ou vencidas podem ter o vencimento alterado.');
@@ -1116,7 +1103,7 @@ class TenantChargesService
     /** @return array<string, mixed> */
     public function cancelCarnet(string $carnetId, string $accountId): array
     {
-        [$account, $gw] = $this->credentialed($accountId);
+        [$account, $gw] = $this->accounts->credentialed($accountId);
         try {
             $this->cancelCarnetOf($account, $gw, $carnetId);
         } finally {
@@ -1134,7 +1121,7 @@ class TenantChargesService
      */
     public function addNote(array $target, array $input): array
     {
-        [$account, $gw] = $this->credentialed($input['accountId']);
+        [$account, $gw] = $this->accounts->credentialed($input['accountId']);
         $this->withDetails($gw)->addNote($target, $input['description']);
         $this->audit->log(['action' => 'financial.charge.note', 'entity' => 'Charge', 'entityId' => isset($target['carnetId']) ? "carnet:{$target['carnetId']}" : $target['chargeId'], 'after' => ['accountId' => $account->id]]);
 
@@ -1149,7 +1136,7 @@ class TenantChargesService
      */
     public function resend(array $target, array $input): array
     {
-        [, $gw] = $this->credentialed($input['accountId']);
+        [, $gw] = $this->accounts->credentialed($input['accountId']);
         $this->withDetails($gw)->resend($target, $input['email']);
         $this->audit->log(['action' => 'financial.charge.resend', 'entity' => 'Charge', 'entityId' => isset($target['carnetId']) ? "carnet:{$target['carnetId']}" : $target['chargeId'], 'after' => ['email' => $input['email']]]);
 
@@ -1165,7 +1152,7 @@ class TenantChargesService
      */
     public function boletos(string $accountId, array $ids): array
     {
-        [$account, $gw] = $this->credentialed($accountId);
+        [$account, $gw] = $this->accounts->credentialed($accountId);
         $items = [];
         $failed = [];
         $simulated = $account->chargeEnvironment === 'SIMULATED';
