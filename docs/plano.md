@@ -49,6 +49,9 @@ O inventário, a tabela de equivalência, o modelo de dados novo e a ordem de ex
 | 10  | Verificação e aplicação na instalação                            | **Feito** — pint, phpstan, typecheck, lint de tokens, prettier e build passam, e as suítes rodaram: 1540 testes no backend e 902 no frontend, todos passando (ver §6.10 da migração) |
 | 11  | Documentação e resumo final                                      | **Feito**                                                                                                                                                                            |
 
+No ar em produção (app.orvya.net) desde a versão 2.5.0, publicada em 09/12/2026 a partir do commit
+`67154c57` — ver `captain-migracao.md` §6.11.
+
 ## O que quem cuida da plataforma precisa preencher
 
 - **Super Admin › Captain › Configurações › Chave de API do Claude.** Sem ela o Captain fica

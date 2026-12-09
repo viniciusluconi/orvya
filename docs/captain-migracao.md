@@ -747,10 +747,32 @@ número de erros nos próprios testes.
 - `FeatureAccess::enabled` só considera desligada a função que vem **explicitamente `false`**:
   `setPlanFunctions($id, [])` liga tudo; para desligar, `['calculations' => false]`.
 - O guarda de endereço público (`assertPublicHttpUrl`) resolve DNS de verdade: os testes de
-  ferramenta própria usam `example.com`, que resolve, e o `Http::fake` intercepta a chamada.
+  ferramenta própria usam um nome de teste que resolve sem DNS (ver 6.11), e o `Http::fake`
+  intercepta a chamada.
 
 **Resultado:** 72 testes e 652 asserções do Captain no backend, e 17 testes do Captain no frontend,
 todos passando, além de Pint, larastan, typecheck e lint-hex limpos nos arquivos mexidos.
+
+### 6.11 O CI, e a publicação da 2.5.0 (09/12/2026)
+
+Rodar a suíte aqui não bastou: o contêiner das verificações do CI é outro ambiente, e duas coisas
+só apareceram lá.
+
+| O que falhou no CI                                                                                  | Causa                                                                                                                                | O que foi feito                                                                                                                                                                                                                                              |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `captain_pgvector_extension`: `extension "vector" is not available`                                 | o `checks-postgres` do compose usava a imagem oficial `postgres:16-alpine`, e o pgvector é compilado na imagem própria da instalação | o `checks-postgres` passou a usar `orvya-php/postgres:${APP_VERSION}` com o mesmo `build:`, e o passo de imagens do CI constrói esse serviço junto                                                                                                           |
+| 6 testes das ferramentas do Captain: «o endereço desta ferramenta não é um endereço público válido» | o guarda contra SSRF resolve o nome antes de chamar, e o contêiner do CI não tem DNS: `example.com` não resolvia                     | os testes usam `ferramenta.teste`, resolvido pelo `/etc/hosts` do contêiner (`extra_hosts` no serviço `checks` e no `app` do override de desenvolvimento) para 203.0.113.10, faixa reservada para documentação (RFC 5737); a chamada em si continua simulada |
+
+O guarda recusa IP literal de propósito, então um endereço numérico não serve no teste; e deixar o
+teste depender de DNS de verdade o torna frágil em qualquer ambiente fechado.
+
+**A publicação:** 2.5.0 no ar em app.orvya.net às 04:57 UTC de 09/12/2026, a partir do commit
+`67154c57`. O agente de versão recria todos os contêineres, então a imagem nova do Postgres (com
+pgvector) e o serviço `embeddings` subiram na mesma troca; o `ai-login`, que saiu do compose, foi
+removido como órfão. O `readyz` não depende do serviço de embeddings, de propósito: a primeira
+subida baixa o modelo e a publicação não pode ficar presa nisso. A chave do Claude já estava
+guardada em Super Admin › Captain (a migration preserva o `apiKeyEnc`); o único dado perdido na
+produção foi o vínculo com o ChatGPT de um escritório, previsto pela decisão de ter um motor só.
 
 ## 7. Itens sem equivalente direto, e a solução adotada
 
