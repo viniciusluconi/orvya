@@ -20,7 +20,6 @@ use App\Models\Contact;
 use App\Models\Court;
 use App\Models\LawsuitMonitor;
 use App\Models\Matter;
-use App\Models\MatterInstance;
 use App\Models\MatterParty;
 use App\Models\Membership;
 use App\Models\MonitoringTarget;
@@ -37,6 +36,7 @@ use App\Modules\Matters\CourtDataProvider;
 use App\Modules\Matters\CourtDataUtils;
 use App\Modules\Matters\CourtLink;
 use App\Modules\Matters\MattersService;
+use App\Modules\Monitors\Monitoring\MonitoringCollector;
 use App\Modules\Monitors\Monitoring\MonitoringScheduler;
 use App\Modules\Monitors\Monitoring\MovementAlerts;
 use App\Modules\Monitors\Search\OabRerun;
@@ -78,6 +78,7 @@ class MonitorsService
         private OabRerun $oabRerun,
         private SearchPlanner $planner,
         private MonitoringScheduler $scheduler,
+        private MonitoringCollector $collector,
     ) {}
 
     public function credits(): array
@@ -1036,268 +1037,7 @@ class MonitorsService
 
     public function jobCollect(array $data): array
     {
-        return $this->collectMonitoring($data['id']);
-    }
-
-    private static function usableOffice(?Tenant $tenant): bool
-    {
-        return $tenant !== null && ! ($tenant->status === 'TRIAL' && $tenant->trialEndsAt && $tenant->trialEndsAt->lt(Carbon::now()));
-    }
-
-    /** A fila limita a concorrência; o banco revalida escritório, prazo e geração no consumo. */
-    private function collectMonitoring(string $id): array
-    {
-        $tenantId = Ctx::tenantId();
-        $tenant = Tenant::admin()->where('id', $tenantId)->whereNull('deletedAt')->whereIn('status', ['ACTIVE', 'TRIAL'])->first(['id', 'status', 'trialEndsAt']);
-        if (! self::usableOffice($tenant) || ! FeatureAccess::enabled('lawsuitSearch', $tenantId)) {
-            return ['skipped' => true];
-        }
-        $row = ProcessMonitoring::query()->where('id', $id)->where('requested', true)->where('suspended', false)->where('nextAttemptAt', '<=', Carbon::now())->first();
-        if (! $row) {
-            return ['skipped' => true];
-        }
-        $startedAt = Carbon::now();
-        $afterCommit = [];
-        $movementsAdded = 0;
-        $outcome = 'SKIPPED';
-        $claimed = ProcessMonitoring::admin()->where('id', $row->id)->where('tenantId', $tenantId)->where('generation', $row->generation)->where('requested', true)->where('suspended', false)->where('nextAttemptAt', $row->nextAttemptAt)
-            ->update(['generation' => Database::raw('"generation" + 1'), 'lastAttemptAt' => $startedAt, 'nextAttemptAt' => Carbon::now()->addMilliseconds(15 * 60000)]);
-        if (! $claimed) {
-            return ['skipped' => true];
-        }
-        // Fence: uma tarefa retomada pela fila nunca finaliza por cima de outra coleta.
-        $generation = $row->generation + 1;
-        try {
-            $links = MonitoringTarget::query()->where('monitoringId', $row->id)->get();
-            $matters = Matter::query()->whereIn('id', $links->pluck('matterId')->all())->whereNull('deletedAt')->where('status', 'ACTIVE')->get(['id', 'instance', 'courtId'])->keyBy('id');
-            $instances = MatterInstance::query()->whereIn('id', $links->pluck('instanceId')->filter()->values()->all())->get(['id', 'instance', 'courtId'])->keyBy('id');
-            $courtIds = $matters->concat($instances->values())->pluck('courtId')->filter()->values()->all();
-            $byCourt = Court::admin()->whereIn('id', $courtIds)->pluck('code', 'id');
-            $routes = [];
-            foreach ($links as $link) {
-                if (! isset($matters[$link->matterId])) {
-                    continue;
-                }
-                $record = $link->instanceId ? ($instances[$link->instanceId] ?? null) : $matters[$link->matterId];
-                if (! $record) {
-                    continue;
-                }
-                $grade = $record->instance === 'SECOND' ? 'G2' : (in_array($record->instance ?? '', ['SUPERIOR', 'SUPREME'], true) ? 'SUP' : null);
-                $courtCode = $link->instanceId || $grade ? ($record->courtId ? ($byCourt[$record->courtId] ?? null) : null) : null;
-                $key = ($courtCode ?? '').':'.($grade ?? 'AUTO');
-                $routes[$key] ??= (object) ['courtCode' => $courtCode, 'grade' => $grade, 'targets' => [], 'moves' => [], 'snapshot' => null, 'snapshotCourtId' => null];
-                $routes[$key]->targets[] = $link;
-            }
-            if ($routes === []) {
-                throw new \RuntimeException('Monitoramento sem destino elegível.');
-            }
-            $byTarget = [];
-            foreach ($routes as $route) {
-                $initial = ! $row->initialized || (bool) array_filter($route->targets, static fn ($target) => ! $target->initialized);
-                $options = ['automatic' => true];
-                if ($route->grade !== null) {
-                    $options['grade'] = $route->grade;
-                }
-                if ($initial) {
-                    $options['onSnapshot'] = static function (array $value) use ($route) {
-                        $route->snapshot = $value;
-                    };
-                }
-                $route->moves = $this->court->fetchMovements($row->cnjNumber, $route->courtCode, $initial ? null : $row->lastCompleteAt, $options);
-                if ($route->snapshot) {
-                    $route->snapshotCourtId = CourtLink::resolveResultCourt($route->snapshot['courtCode'] ?? null, null)?->id;
-                }
-                foreach ($route->targets as $target) {
-                    $byTarget[$target->id] = $route;
-                }
-            }
-            // OutboundMessage é restrito ao papel administrativo: alerta, e-mail e watermark no mesmo commit.
-            $movementsAdded = Db::adminTx(function () use ($row, $tenantId, $generation, $routes, $byTarget, $startedAt, &$afterCommit, &$outcome) {
-                $this->locks->advisoryLock($tenantId.':monitoring-quota', 'admin');
-                // A lista diária não usa o lock de cota; o lock da linha impede perder sinais recebidos entre a leitura e o watermark.
-                $this->locks->lockRow('ProcessMonitoring', $row->id, $tenantId, 'admin');
-                $current = ProcessMonitoring::admin()->where('id', $row->id)->where('tenantId', $tenantId)->where('requested', true)->where('suspended', false)->where('generation', $generation)->first();
-                $office = Tenant::admin()->where('id', $tenantId)->whereNull('deletedAt')->whereIn('status', ['ACTIVE', 'TRIAL'])->first();
-                if (! $current || ! self::usableOffice($office)) {
-                    return 0;
-                }
-                $targets = MonitoringTarget::admin()->where('tenantId', $tenantId)->where('monitoringId', $row->id)->orderBy('matterId')->get();
-                $notices = [];
-                $isProvisional = static fn (array $moves) => (bool) array_filter($moves, static fn ($m) => Js::truthy($m['provisional'] ?? null));
-                $provisional = false;
-                foreach ($routes as $route) {
-                    $provisional = $provisional || $isProvisional($route->moves);
-                }
-                $added = 0;
-                foreach ($targets as $target) {
-                    $route = $byTarget[$target->id] ?? null;
-                    if (! $route) {
-                        continue;
-                    }
-                    $targetProvisional = $isProvisional($route->moves);
-                    $matter = Matter::admin()->where('id', $target->matterId)->where('tenantId', $tenantId)->whereNull('deletedAt')->where('status', 'ACTIVE')->first();
-                    if (! $matter) {
-                        continue;
-                    }
-                    // Só o que é anterior ao último andamento conhecido é carga histórica.
-                    $knownQuery = Movement::admin()->where('tenantId', $tenantId)->where('matterId', $matter->id)->where('source', 'AUTOMATIC');
-                    $target->instanceId ? $knownQuery->where('instanceId', $target->instanceId) : $knownQuery->whereNull('instanceId');
-                    $knownAt = $target->initialized ? null : $knownQuery->max('occurredAt');
-                    $known = $knownAt ? Carbon::parse($knownAt, 'UTC') : null;
-                    $fresh = AutomaticMovements::persistCourtMovements($tenantId, $matter->id, $route->moves, $target->instanceId, 'admin');
-                    $added += count($fresh);
-                    if (! $targetProvisional) {
-                        MonitoringTarget::admin()->where('id', $target->id)->where('tenantId', $tenantId)->update(['initialized' => true]);
-                    }
-                    if (! $target->instanceId) {
-                        $snapshot = $route->snapshot;
-                        $update = ['monitorStatus' => $targetProvisional ? 'PENDING' : 'LINKED'];
-                        if (! $matter->courtId && $route->snapshotCourtId) {
-                            $update['courtId'] = $route->snapshotCourtId;
-                        }
-                        foreach (['actionType', 'subject'] as $field) {
-                            if (! Js::truthy($matter->{$field}) && Js::truthy($snapshot[$field] ?? null)) {
-                                $update[$field] = $snapshot[$field];
-                            }
-                        }
-                        // Processo sem juízo recebe o da coleta no formato do app, num campo só.
-                        if (! Js::truthy($matter->courtDivision) && ! Js::truthy($matter->courtBranch) && ! Js::truthy($matter->courtForum)) {
-                            $court = CourtNames::normalizeMatter([$snapshot['courtBranch'] ?? null, $snapshot['courtForum'] ?? null], [
-                                'actionType' => Js::truthy($matter->actionType) ? $matter->actionType : ($snapshot['actionType'] ?? null),
-                                'cnjNumber' => $matter->cnjNumber,
-                                'courtCode' => $snapshot['courtCode'] ?? null,
-                                'instance' => $matter->instance,
-                            ]);
-                            if ($court !== null) {
-                                $update['courtDivision'] = $court;
-                            }
-                        }
-                        if (! $matter->distributedAt && Js::truthy($snapshot['distributedAt'] ?? null)) {
-                            $update['distributedAt'] = Carbon::parse($snapshot['distributedAt'].'T00:00:00Z')->utc();
-                        }
-                        Matter::admin()->where('id', $matter->id)->where('tenantId', $tenantId)->update($update);
-                    }
-                    $news = $target->initialized ? $fresh : ($known ? MovementAlerts::freshSinceKnown($fresh, $known) : []);
-                    if ($news !== []) {
-                        $notices[$matter->id] ??= ['matter' => $matter, 'fresh' => []];
-                        array_push($notices[$matter->id]['fresh'], ...$news);
-                    }
-                }
-                // Alerta, e-mail e watermark no mesmo commit. A carga histórica não gera avisos.
-                foreach ($notices as $notice) {
-                    $fresh = $notice['fresh'];
-                    usort($fresh, static fn ($a, $b) => Carbon::parse($b['occurredAt'])->getTimestampMs() <=> Carbon::parse($a['occurredAt'])->getTimestampMs());
-                    $this->movements->notifyMovementsInTransaction($tenantId, ['matter' => $notice['matter'], 'count' => count($fresh), 'body' => MovementAlerts::movementNoticeBody($fresh), 'movementIds' => array_column($fresh, 'id')], $afterCommit);
-                }
-                $pendingSignal = $current->signalAt && $current->signalAt->gt($startedAt) ? $current->signalAt : null;
-                $sources = [];
-                foreach ($routes as $route) {
-                    $last = $route->moves !== [] ? $route->moves[count($route->moves) - 1] : null;
-                    $source = $route->snapshot['provenance']['source'] ?? ($last['source'] ?? null);
-                    if ($source !== null) {
-                        $sources[$source] = true;
-                    }
-                }
-                $sourceList = implode(',', array_keys($sources));
-                ProcessMonitoring::admin()->where('id', $row->id)->where('tenantId', $tenantId)->update([
-                    'initialized' => $current->initialized || ! $provisional,
-                    'lastCompleteAt' => $provisional ? $row->lastCompleteAt : $startedAt,
-                    'lastError' => null,
-                    'lastSource' => $sourceList !== '' ? $sourceList : $current->lastSource,
-                    'signalAt' => $pendingSignal,
-                    'nextAttemptAt' => $pendingSignal ?? Carbon::now()->addMilliseconds($provisional ? 30 * 60000 : 6 * 3600000),
-                ]);
-                $outcome = $provisional ? 'PROVISIONAL' : 'COMPLETED';
-
-                return $added;
-            });
-            // Falhas de fila/SSE não desfazem andamentos nem alertas persistidos; mail.sweep recupera a outbox.
-            foreach ($afterCommit as $publish) {
-                try {
-                    $publish();
-                } catch (Throwable) {
-                    // indicação em tempo real é opcional
-                }
-            }
-        } catch (Throwable $error) {
-            // Segredo de justiça: nenhuma consulta pública mostra o processo. Desliga a busca automática em
-            // vez de repetir para sempre (gastava a cota do JUS.BR e atrasava a carteira inteira).
-            if ($error instanceof AppError && $error->errorCode === 'SEARCH_SEALED') {
-                $this->disableSealedMonitoring($row->id, $tenantId);
-
-                return ['monitors' => 1, 'movementsAdded' => 0, 'outcome' => 'SEALED_DISABLED'];
-            }
-            $sourceCode = $error instanceof AppError && is_string($error->details['code'] ?? null) ? '/'.$error->details['code'] : '';
-            $retryAt = MonitoringSchedule::monitoringRetryAt($error);
-            $deferred = MonitoringSchedule::isMonitoringDeferral($error);
-            if (! $deferred) {
-                $retryAt = MonitoringSchedule::failureStreakRetryAt($retryAt, $row->lastError, $row->lastCompleteAt, $row->enabledAt);
-            }
-            Log::warning("Coleta {$row->id} do escritório $tenantId ".($deferred ? 'adiada' : 'falhou').' ('.($error instanceof AppError ? $error->errorCode : 'INTERNAL')."$sourceCode); nova tentativa em ".$retryAt->toISOString().'.');
-            Db::tx(function () use ($row, $tenantId, $generation, $error, $retryAt, $startedAt, $deferred) {
-                $this->locks->advisoryLock($tenantId.':monitoring-quota');
-                $changed = ProcessMonitoring::query()->where('id', $row->id)->where('tenantId', $tenantId)->where('requested', true)->where('suspended', false)->where('generation', $generation)
-                    ->update(['lastError' => $error instanceof AppError ? $error->getMessage() : 'A fonte não concluiu a coleta.', 'nextAttemptAt' => $retryAt]);
-                if ($changed) {
-                    ProcessMonitoring::query()->where('id', $row->id)->where('tenantId', $tenantId)->where('generation', $generation)->where('signalAt', '<=', $startedAt)->update(['signalAt' => null]);
-                    $target = 'FROM "MonitoringTarget" t WHERE t."monitoringId"=? AND t."tenantId"=? AND t."instanceId" IS NULL AND m.id=t."matterId" AND m."tenantId"=t."tenantId" AND m."deletedAt" IS NULL';
-                    if (! $deferred) {
-                        Db::app()->update('UPDATE "Matter" m SET "monitorStatus"=\'FAILED\' '.$target, [$row->id, $tenantId]);
-                    } elseif (! Js::truthy($row->lastError) || MonitoringSchedule::isDeferralMessage($row->lastError)) {
-                        // Um adiamento depois de outro adiamento (ou de um sucesso) desfaz o "FAILED" gravado pela versão anterior.
-                        Db::app()->update('UPDATE "Matter" m SET "monitorStatus"=CASE WHEN t.initialized THEN \'LINKED\' ELSE \'PENDING\' END '.$target.' AND m."monitorStatus"=\'FAILED\'', [$row->id, $tenantId]);
-                    }
-                }
-            });
-
-            return ['monitors' => 1, 'movementsAdded' => 0, 'outcome' => $deferred ? 'DEFERRED' : 'FAILED', 'retryAt' => $retryAt->format('Y-m-d\TH:i:s.v\Z')];
-        }
-
-        return ['monitors' => 1, 'movementsAdded' => $movementsAdded, 'outcome' => $outcome];
-    }
-
-    /**
-     * Desliga o monitoramento dos processos (e instâncias) ligados a esta coleta, como o "desvincular" do
-     * processo, marca o segredo de justiça e avisa o responsável. Quem tiver acesso religa no processo.
-     */
-    private function disableSealedMonitoring(string $monitoringId, string $tenantId): void
-    {
-        $matters = [];
-        Db::tx(function () use ($monitoringId, $tenantId, &$matters) {
-            $targets = MonitoringTarget::query()->where('tenantId', $tenantId)->where('monitoringId', $monitoringId)->get(['matterId', 'instanceId']);
-            foreach ($targets as $target) {
-                $this->limits->deactivateMonitoring($target->matterId, $target->instanceId);
-                if ($target->instanceId) {
-                    MatterInstance::query()->where('tenantId', $tenantId)->where('id', $target->instanceId)->update(['isMonitored' => false]);
-
-                    continue;
-                }
-                Matter::query()->where('id', $target->matterId)->where('tenantId', $tenantId)
-                    ->update(['isMonitored' => false, 'monitorStatus' => null, 'judicialSecrecy' => true, 'version' => Database::raw('"version" + 1')]);
-                $matters[$target->matterId] = true;
-            }
-            $this->limits->reconcileMonitoring($tenantId);
-            $this->audit->log(['action' => 'monitoring.sealed_disabled', 'entity' => 'ProcessMonitoring', 'entityId' => $monitoringId, 'after' => ['matterIds' => array_keys($matters)]], 'pgsql');
-        });
-        Log::info("Coleta $monitoringId do escritório $tenantId desligada: processo em segredo de justiça.");
-        foreach (array_keys($matters) as $matterId) {
-            $matter = Matter::query()->where('id', $matterId)->where('tenantId', $tenantId)->first(['id', 'title', 'cnjNumber', 'responsibleId', 'createdById']);
-            $userId = $matter?->responsibleId ?: $matter?->createdById;
-            if (! $matter || ! $userId) {
-                continue;
-            }
-            try {
-                $this->alerts->notify($userId, [
-                    'tenantId' => $tenantId,
-                    'category' => 'LAWSUIT',
-                    'title' => 'Monitoramento desligado: processo em segredo de justiça',
-                    'body' => trim(($matter->title ?: '').' '.($matter->cnjNumber ? "({$matter->cnjNumber})" : '')).'. As consultas públicas não mostram processos em segredo de justiça, então a busca automática foi desligada.',
-                    'link' => "/app/matters/{$matter->id}",
-                ]);
-            } catch (Throwable) {
-                // o aviso é opcional; o desligamento já foi gravado
-            }
-        }
+        return $this->collector->jobCollect($data);
     }
 
     /** Recuperação (CLI monitoring:recover-alerts): avisa andamentos automáticos que ficaram sem alerta. Repetir não duplica. */
