@@ -35,19 +35,19 @@ O inventário, a tabela de equivalência, o modelo de dados novo e a ordem de ex
 
 ## Andamento
 
-| #   | Etapa                                                            | Situação                                                                                                                               |
-| --- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Inventário e documento de migração                               | **Feito**                                                                                                                              |
-| 2   | Motor único (chave de API da Anthropic)                          | **Feito** — ver `captain-migracao.md` §6.1                                                                                             |
-| 3   | pgvector e container de embeddings                               | **Feito** — ver `captain-migracao.md` §6.2                                                                                             |
-| 4   | Base de conhecimento (assistentes, documentos, FAQs, cenários)   | **Feito** — ver `captain-migracao.md` §6.4                                                                                             |
-| 5   | Ferramentas, execução retomável e Playground                     | **Feito** — ver `captain-migracao.md` §6.5                                                                                             |
-| 6   | Painel admin e recursos do plano Captain                         | **Feito** — ver `captain-migracao.md` §6.6                                                                                             |
-| 7   | Telas do Captain e do Copilot no app do escritório               | **Feito** — ver `captain-migracao.md` §6.7                                                                                             |
-| 8   | Nome antigo removido do código (`grep -ri` do nome antigo vazio) | **Feito** — ver `captain-migracao.md` §6.8                                                                                             |
-| 9   | Ícones, rosto e layout do Chatwoot                               | **Feito** — ver `captain-migracao.md` §6.9                                                                                             |
-| 10  | Verificação e aplicação na instalação                            | Parcial — pint, phpstan, typecheck, lint de tokens, prettier e build passam; **os testes automatizados não foram executados** (ver §8) |
-| 11  | Documentação e resumo final                                      | **Feito**                                                                                                                              |
+| #   | Etapa                                                            | Situação                                                                                                                                                                             |
+| --- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | Inventário e documento de migração                               | **Feito**                                                                                                                                                                            |
+| 2   | Motor único (chave de API da Anthropic)                          | **Feito** — ver `captain-migracao.md` §6.1                                                                                                                                           |
+| 3   | pgvector e container de embeddings                               | **Feito** — ver `captain-migracao.md` §6.2                                                                                                                                           |
+| 4   | Base de conhecimento (assistentes, documentos, FAQs, cenários)   | **Feito** — ver `captain-migracao.md` §6.4                                                                                                                                           |
+| 5   | Ferramentas, execução retomável e Playground                     | **Feito** — ver `captain-migracao.md` §6.5                                                                                                                                           |
+| 6   | Painel admin e recursos do plano Captain                         | **Feito** — ver `captain-migracao.md` §6.6                                                                                                                                           |
+| 7   | Telas do Captain e do Copilot no app do escritório               | **Feito** — ver `captain-migracao.md` §6.7                                                                                                                                           |
+| 8   | Nome antigo removido do código (`grep -ri` do nome antigo vazio) | **Feito** — ver `captain-migracao.md` §6.8                                                                                                                                           |
+| 9   | Ícones, rosto e layout do Chatwoot                               | **Feito** — ver `captain-migracao.md` §6.9                                                                                                                                           |
+| 10  | Verificação e aplicação na instalação                            | **Feito** — pint, phpstan, typecheck, lint de tokens, prettier e build passam, e as suítes rodaram: 1540 testes no backend e 902 no frontend, todos passando (ver §6.10 da migração) |
+| 11  | Documentação e resumo final                                      | **Feito**                                                                                                                                                                            |
 
 ## O que quem cuida da plataforma precisa preencher
 
