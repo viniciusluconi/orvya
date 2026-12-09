@@ -17,7 +17,11 @@ export const mobilePhoneDigits = (value: string) => {
   const d = (value ?? '').replace(/\D/g, '').replace(/^0+/, '');
   return d.length > 11 && d.startsWith('55') ? d.slice(2) : d;
 };
-/** Celular com DDD, com ou sem máscara; sai só com os 11 dígitos. Obrigatório no cadastro, sem confirmação. */
+/**
+ * Celular com DDD, com ou sem máscara; sai só com os 11 dígitos.
+ * Opcional no cadastro desde 12/2026: quem digita tem o formato validado, quem deixa em branco omite a chave do
+ * payload. Obrigatório onde o número é o próprio assunto do formulário (perfil, lembrete do celular).
+ */
 export const mobilePhoneSchema = z
   .string({ error: 'Informe seu celular.' })
   .trim()
