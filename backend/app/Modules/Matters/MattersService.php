@@ -4,16 +4,7 @@ namespace App\Modules\Matters;
 
 use App\Core\Context\MemberCtx;
 use App\Core\Jobs\JobHandle;
-use App\Core\Jobs\JobsService;
-use App\Core\Services\AuditService;
-use App\Core\Services\EventsService;
-use App\Core\Shared\Matters;
-use App\Core\Shared\Permissions;
-use App\Models\Contact;
 use App\Models\Matter;
-use App\Models\Team;
-use App\Modules\Alerts\PushService;
-use App\Modules\Tenants\PlanLimitsService;
 use Closure;
 
 /** Processos: CRUD, lista com filtros e visibilidade, partes, instâncias, apensos, ações em lote e exclusão. */
@@ -22,12 +13,6 @@ class MattersService
     public const BULK_JOB = 'matters.bulk';
 
     public function __construct(
-        private AuditService $audit,
-        private JobsService $jobs,
-        private EventsService $events,
-        private PlanLimitsService $limits,
-        private CourtDataProvider $court,
-        private PushService $push,
         private MatterAccess $access,
         private MatterLookup $lookups,
         private MatterAlerts $alerts,
