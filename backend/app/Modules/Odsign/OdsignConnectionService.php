@@ -374,6 +374,8 @@ class OdsignConnectionService
             'account' => $c && $c->odsignAccountName ? ['id' => $c->odsignAccountId, 'name' => $c->odsignAccountName] : null,
             'plan' => $plan ? ['fetchedAt' => $plan['fetchedAt'] ?? null] + $plan : null,
             'reason' => $c && ! $connected && $c->status !== 'DISCONNECTED' ? $c->lastError : null,
+            // Conta criada junto com o cadastro do escritório: PENDING, EMAIL_TAKEN ou FAILED (null quando não houve).
+            'provision' => OdsignProvisioningService::view($c),
         ];
         if (! $admin || ! $c) {
             return $base;

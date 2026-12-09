@@ -50,14 +50,23 @@ final class OdsignCatalog
 
     public const CHANNEL_LABEL = ['email' => 'E-mail', 'whatsapp' => 'WhatsApp', 'sms' => 'SMS'];
 
-    /** Formas de autenticação de quem assina (`auth_method`), na ordem do app. */
+    /** Formas de autenticação de quem assina (`auth_methods[]`), na ordem do app. */
     public const AUTH_METHODS = ['link', 'signature', 'email', 'sms', 'whatsapp', 'document', 'selfie'];
 
     public const AUTH_METHOD_LABEL = [
-        'link' => 'Link pessoal', 'signature' => 'Assinatura manuscrita', 'email' => 'Token por e-mail',
-        'sms' => 'Token por SMS', 'whatsapp' => 'Token pelo WhatsApp', 'document' => 'Documento pessoal',
+        'link' => 'Link pessoal', 'signature' => 'Assinatura na tela', 'email' => 'Código por e-mail',
+        'sms' => 'Código por SMS', 'whatsapp' => 'Código pelo WhatsApp', 'document' => 'Documento pessoal',
         'selfie' => 'Selfie com documento',
     ];
+
+    /**
+     * Ordem das etapas quando a pessoa tem várias formas (a mesma do ODSign, `Recipient::AUTH_ORDER`): desenhar,
+     * fotografar o documento, a selfie e, por último, o código, que conclui. O link pessoal vale sozinho.
+     */
+    public const AUTH_ORDER = ['signature', 'document', 'selfie', 'email', 'sms', 'whatsapp', 'link'];
+
+    /** Formas com código de 6 dígitos na hora de assinar: só uma por pessoa. */
+    public const TOKEN_AUTH_METHODS = ['email', 'sms', 'whatsapp'];
 
     /** Tokens enviados ao celular: exigem o `phone`. */
     public const PHONE_AUTH_METHODS = ['sms', 'whatsapp'];

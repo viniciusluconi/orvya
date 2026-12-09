@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Http;
 
 /**
  * Pontos do servidor de autorização do ODSign chamados pelo Orvya, servidor a servidor: troca do código, renovação
- * (refresh token rotativo) e revogação (RFC 7009). O aplicativo se autentica por HTTP Basic (client_secret_basic,
+ * (refresh token rotativo), revogação (RFC 7009) e a criação da conta junto com o cadastro do escritório (provision). O aplicativo se autentica por HTTP Basic (client_secret_basic,
  * com o form-urlencoded do RFC 6749 §2.3.1). Tokens, código e verificador nunca vão para log nem para mensagem de erro.
  */
 final class OdsignOAuthClient
@@ -43,6 +43,44 @@ final class OdsignOAuthClient
     public function refresh(string $refreshToken): array
     {
         return $this->token(['grant_type' => 'refresh_token', 'refresh_token' => $refreshToken]);
+    }
+
+    /**
+     * `POST /oauth/provision`: cria a conta no ODSign com os dados do cadastro do escritório e devolve os tokens da
+     * conexão, sem a janela de consentimento. Só o aplicativo Orvya tem essa permissão no ODSign (`can_provision`).
+     *
+     * @param  array{email: string, name: string, company?: ?string, external_id: string}  $input
+     * @return array{access_token: string, refresh_token: string, provisioned?: string, ...}
+     *
+     * @throws AppError ODSIGN_ACCOUNT_EXISTS (409: o e-mail já tem conta no ODSign, com o motivo em `details`),
+     *                  ODSIGN_PROVISION_FORBIDDEN (o aplicativo não cria contas), ODSIGN_INVALID_CLIENT ou
+     *                  ODSIGN_UNAVAILABLE
+     */
+    public function provision(array $input): array
+    {
+        $response = $this->post(OdsignPlatform::url('provision'), array_filter([
+            'email' => $input['email'],
+            'name' => $input['name'],
+            'company' => $input['company'] ?? null,
+            'external_id' => $input['external_id'],
+            'scope' => implode(' ', OdsignPlatform::SCOPES),
+        ], static fn ($v) => $v !== null && $v !== ''));
+        $json = $response->json();
+        if ($response->successful() && is_array($json) && is_string($json['access_token'] ?? null) && is_string($json['refresh_token'] ?? null)) {
+            return $json;
+        }
+        $error = is_array($json) && is_string($json['error'] ?? null) ? $json['error'] : null;
+        $description = is_array($json) && is_string($json['error_description'] ?? null) ? $json['error_description'] : null;
+        if ($response->status() === 409 && $error === 'account_exists') {
+            throw new AppError(409, 'ODSIGN_ACCOUNT_EXISTS', $description ?? 'Este e-mail já tem uma conta no ODSign.', [
+                'reason' => is_array($json) && is_string($json['reason'] ?? null) ? $json['reason'] : 'consent',
+            ]);
+        }
+        if ($error === 'unauthorized_client') {
+            throw new AppError(502, 'ODSIGN_PROVISION_FORBIDDEN', 'O ODSign não autoriza o aplicativo Orvya a criar contas.');
+        }
+
+        throw self::error($response);
     }
 
     /** Revoga a conexão no ODSign. Devolve false se o ODSign não respondeu ou recusou (a desconexão local segue). */

@@ -79,7 +79,7 @@ export const CHANNELS: { value: Channel; label: string }[] = [
 
 export const CHANNEL_ICON: Record<Channel, IconName> = {
   email: 'envelope',
-  whatsapp: 'comment-lines',
+  whatsapp: 'whatsapp',
   sms: 'sms',
 };
 
@@ -89,20 +89,20 @@ export const AUTH_METHODS: { value: AuthMethod; label: string; hint: string }[] 
     label: 'Link pessoal',
     hint: 'A pessoa abre o link que recebeu, clica em Assinar e confirma.',
   },
-  { value: 'signature', label: 'Assinatura manuscrita', hint: 'A pessoa desenha a assinatura na tela.' },
+  { value: 'signature', label: 'Assinatura na tela', hint: 'A pessoa desenha a assinatura na tela.' },
   {
     value: 'email',
-    label: 'Token por e-mail',
+    label: 'Código por e-mail',
     hint: 'A pessoa confirma com um código de 6 dígitos enviado por e-mail.',
   },
   {
     value: 'sms',
-    label: 'Token por SMS',
+    label: 'Código por SMS',
     hint: 'A pessoa confirma com um código de 6 dígitos enviado por SMS.',
   },
   {
     value: 'whatsapp',
-    label: 'Token pelo WhatsApp',
+    label: 'Código pelo WhatsApp',
     hint: 'A pessoa confirma com um código de 6 dígitos enviado pelo WhatsApp.',
   },
   {
@@ -122,10 +122,43 @@ export const AUTH_METHOD_ICON: Record<AuthMethod, IconName> = {
   signature: 'signature',
   email: 'envelope-circle-check',
   sms: 'sms',
-  whatsapp: 'comment-lines',
+  whatsapp: 'whatsapp',
   document: 'id-card',
   selfie: 'camera',
 };
+
+/**
+ * Várias formas de autenticação por pessoa, as mesmas regras do ODSign (`Recipient::normalizeAuth`): a lista fica na
+ * ordem das etapas — desenhar, fotografar o documento, a selfie e, por último, o código, que conclui. O link pessoal
+ * vale sozinho (marcá-lo desmarca as outras, e marcar outra o desmarca) e só há um código por pessoa.
+ */
+export const AUTH_ORDER: AuthMethod[] = [
+  'signature',
+  'document',
+  'selfie',
+  'email',
+  'sms',
+  'whatsapp',
+  'link',
+];
+
+/** Formas com código de 6 dígitos na hora de assinar: só uma por pessoa. */
+export const TOKEN_AUTH: AuthMethod[] = ['email', 'sms', 'whatsapp'];
+
+/** Coluna "Autenticação avançada" da lista; as demais ficam em "Autenticação padrão". */
+export const ADVANCED_AUTH: AuthMethod[] = ['document', 'selfie'];
+
+/** Marca ou desmarca uma forma e devolve a lista já nas regras do ODSign. */
+export function toggleAuth(list: AuthMethod[], method: AuthMethod, on: boolean): AuthMethod[] {
+  let next = list.filter((m) => m !== method);
+  if (on) {
+    if (method === 'link') next = [];
+    else next = next.filter((m) => m !== 'link');
+    if (TOKEN_AUTH.includes(method)) next = next.filter((m) => !TOKEN_AUTH.includes(m));
+    next.push(method);
+  }
+  return AUTH_ORDER.filter((m) => next.includes(m));
+}
 
 export const authMethod = (value: AuthMethod | null | undefined) =>
   AUTH_METHODS.find((m) => m.value === value);
@@ -191,13 +224,17 @@ export const SOURCE_LABEL: Record<string, string> = {
 export function phoneNeeded(r: {
   type: RecipientType;
   channel: Channel;
-  authMethod: AuthMethod | '';
+  authMethods: AuthMethod[];
   whatsappAuth: boolean;
   smsAuth: boolean;
 }) {
   return (
     r.channel !== 'email' ||
-    (signs(r.type) && (r.authMethod === 'sms' || r.authMethod === 'whatsapp' || r.whatsappAuth || r.smsAuth))
+    (signs(r.type) &&
+      (r.authMethods.includes('sms') ||
+        r.authMethods.includes('whatsapp') ||
+        r.whatsappAuth ||
+        r.smsAuth))
   );
 }
 
@@ -256,6 +293,13 @@ export const SIGN_AS: { value: string; label: string; action?: boolean }[] = [
 ];
 export const MAX_SIGN_AS = 3;
 export const SIGN_AS_ACTIONS = SIGN_AS.filter((r) => r.action).map((r) => r.value);
+
+/**
+ * Campo Papel da tela Preparar do ODSign: um só campo com "Assinar" (sem papel), as qualificações, as ações e, no fim,
+ * quem não assina — que antes era o campo "Função no envelope" à parte.
+ */
+export const ROLE_CC = 'type:cc';
+export const ROLE_VIEWER = 'type:viewer';
 
 /** Documentos pedidos a quem assina: sugestões da tela Preparar do ODSign e o limite por pessoa. */
 export const ATTACHMENT_SUGGESTIONS = [

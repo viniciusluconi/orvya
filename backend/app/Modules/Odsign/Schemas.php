@@ -27,7 +27,7 @@ final class Schemas
         $signs = in_array($r['type'] ?? 'signer', OdsignCatalog::SIGNER_TYPES, true);
 
         return ($r['channel'] ?? 'email') !== 'email'
-            || ($signs && (in_array($r['authMethod'] ?? null, OdsignCatalog::PHONE_AUTH_METHODS, true) || ! empty($r['whatsappAuth']) || ! empty($r['smsAuth'])));
+            || ($signs && (array_intersect($r['authMethods'] ?? [], OdsignCatalog::PHONE_AUTH_METHODS) !== [] || ! empty($r['whatsappAuth']) || ! empty($r['smsAuth'])));
     }
 
     /** Celular com DDD (`11987654321`) ou com `+` e o código do país. */
@@ -88,8 +88,12 @@ final class Schemas
             'routingOrder' => Z::coerceNumber()->int()->gte(1, 'A ordem começa em 1.')->lte(50)->optional()->nullable(),
             'channel' => Z::enum(OdsignCatalog::CHANNELS, 'Escolha a forma de envio.')->default('email'),
             'phone' => Z::string()->trim()->max(30)->optional()->nullable()->transform(static fn ($v) => Js::truthy($v) ? $v : null),
-            'authMethod' => Z::enum(OdsignCatalog::AUTH_METHODS, 'Escolha a forma de autenticação.')->optional()->nullable(),
+            // Formas de autenticação de quem assina: o ODSign aceita várias por pessoa (`auth_methods[]`), na ordem
+            // das etapas — desenhar, documento, selfie e, por último, o código.
+            'authMethods' => Z::array(Z::enum(OdsignCatalog::AUTH_METHODS, 'Forma de autenticação inválida.'))->max(count(OdsignCatalog::AUTH_METHODS))->default([]),
             'requireTaxId' => Z::boolean()->default(false),
+            // "Adicionar aos contatos": quem ainda não está na agenda do ODSign entra nela no envio.
+            'saveContact' => Z::boolean()->default(false),
             'whatsappAuth' => Z::boolean()->default(false),
             'smsAuth' => Z::boolean()->default(false),
             // Papel na assinatura (`sign_as`, até 3; "Outro" com o rótulo), rubrica em todas as páginas e documentos
@@ -155,16 +159,23 @@ final class Schemas
                 if (! $signs) {
                     continue;
                 }
-                $method = $r['authMethod'] ?? null;
+                $methods = $r['authMethods'] ?? [];
                 $hasSignatureField = (bool) array_filter($v['fields'], static fn ($f) => $f['recipientIndex'] === $i && $f['type'] === 'signature');
-                if ($method === null && ! $hasSignatureField) {
-                    $ctx->addIssue(['path' => ['recipients', $i, 'authMethod'], 'message' => 'Escolha a forma de autenticação.']);
+                if ($methods === [] && ! $hasSignatureField) {
+                    $ctx->addIssue(['path' => ['recipients', $i, 'authMethods'], 'message' => 'Escolha a forma de autenticação.']);
                 }
-                if ($method === 'email' && $r['channel'] !== 'email') {
-                    $ctx->addIssue(['path' => ['recipients', $i, 'authMethod'], 'message' => 'O token por e-mail exige o e-mail como forma de envio.']);
+                if (in_array('email', $methods, true) && $r['channel'] !== 'email') {
+                    $ctx->addIssue(['path' => ['recipients', $i, 'authMethods'], 'message' => 'O código por e-mail exige o e-mail como forma de envio.']);
                 }
-                if (in_array($method, OdsignCatalog::PHONE_AUTH_METHODS, true) && $phone === null) {
-                    $ctx->addIssue(['path' => ['recipients', $i, 'phone'], 'message' => 'Informe o celular que recebe o token.']);
+                // O link pessoal vale sozinho e só há um código por pessoa (as regras do ODSign).
+                if (count($methods) > 1 && in_array('link', $methods, true)) {
+                    $ctx->addIssue(['path' => ['recipients', $i, 'authMethods'], 'message' => 'O link pessoal não se combina com outras formas.']);
+                }
+                if (count(array_intersect($methods, OdsignCatalog::TOKEN_AUTH_METHODS)) > 1) {
+                    $ctx->addIssue(['path' => ['recipients', $i, 'authMethods'], 'message' => 'Escolha só um código: por e-mail, por SMS ou pelo WhatsApp.']);
+                }
+                if (array_intersect($methods, OdsignCatalog::PHONE_AUTH_METHODS) !== [] && $phone === null) {
+                    $ctx->addIssue(['path' => ['recipients', $i, 'phone'], 'message' => 'Informe o celular que recebe o código.']);
                 }
                 if (($r['whatsappAuth'] || $r['smsAuth']) && $phone === null) {
                     $ctx->addIssue(['path' => ['recipients', $i, 'phone'], 'message' => 'Informe o celular que recebe o código para abrir o documento.']);

@@ -57,6 +57,7 @@ return [
         'authorize_path' => '/oauth/authorize',
         'token_path' => '/oauth/token',
         'revoke_path' => '/oauth/revoke',
+        'provision_path' => '/oauth/provision',
         'oauth' => [
             'client_id' => env('ODSIGN_OAUTH_CLIENT_ID') ?: null,
             'client_secret' => env('ODSIGN_OAUTH_CLIENT_SECRET') ?: null,

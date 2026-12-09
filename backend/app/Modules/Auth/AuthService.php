@@ -35,6 +35,7 @@ use App\Models\User;
 use App\Models\UserPreference;
 use App\Modules\Marketing\AttributionService;
 use App\Modules\Marketing\MarketingEvents;
+use App\Modules\Odsign\OdsignProvisioningService;
 use App\Modules\Plans\CommercialOffer;
 use App\Modules\Subscription\BillingUtil;
 use App\Modules\Tenants\PlanLimitsService;
@@ -1075,6 +1076,7 @@ class AuthService
         $this->applyToCtx($result);
         if (empty($result['repeated'])) {
             $this->audit->log(['action' => 'tenant.signup', 'entity' => 'Tenant', 'entityId' => $result['tenantId'], 'after' => ['emailVerified' => true] + ($result['google'] ? ['provider' => 'GOOGLE'] : [])]);
+            app(OdsignProvisioningService::class)->enqueue($result['tenantId'], $result['userId']);
         }
 
         return ['redirectTo' => $result['redirectTo']];
@@ -1138,6 +1140,7 @@ class AuthService
         $writeCookie();
         $this->applyToCtx($result);
         $this->audit->log(['action' => 'tenant.signup', 'entity' => 'Tenant', 'entityId' => $result['tenantId'], 'after' => ['emailVerified' => true, 'provider' => $provider]]);
+        app(OdsignProvisioningService::class)->enqueue($result['tenantId'], $result['userId']);
 
         return ['redirectTo' => $result['redirectTo']];
     }
@@ -1177,6 +1180,7 @@ class AuthService
             if ($fallback && BillingUtil::isPermanentlyFreePlan($fallback)) {
                 $tenant = $this->tenants->create(['name' => $input['officeName'], 'planCode' => $fallback->code, 'trial' => false, 'owner' => ['userId' => $user->id]]);
                 $this->recordOrigin($tenant->id, $user->id, $input, false);
+                app(OdsignProvisioningService::class)->prepare($tenant->id, $user->id);
 
                 return ['user' => $user, 'tenant' => $tenant, 'trial' => false];
             }
@@ -1184,6 +1188,8 @@ class AuthService
         // Sem oferta gratuita, a avaliação desativada deixa o escritório aguardando a contratação de um plano.
         $tenant = $this->tenants->create(['name' => $input['officeName'], 'planCode' => $planCode, 'trial' => true] + ($evaluationEnabled ? [] : ['trialDays' => 0]) + ['owner' => ['userId' => $user->id]]);
         $this->recordOrigin($tenant->id, $user->id, $input, $evaluationEnabled);
+        // Assinaturas eletrônicas: a conta ODSign do escritório é criada logo depois do commit (enqueueOdsign).
+        app(OdsignProvisioningService::class)->prepare($tenant->id, $user->id);
 
         return ['user' => $user, 'tenant' => $tenant, 'trial' => $evaluationEnabled];
     }

@@ -592,6 +592,8 @@ class OdsignEnvelopesService
                     'id' => $r['id'] ?? null, 'type' => $type, 'typeLabel' => $r['type_label'] ?? (OdsignCatalog::RECIPIENT_TYPE_LABEL[$type] ?? $type),
                     'roleName' => $r['role_name'] ?? null, 'name' => (string) ($r['name'] ?? ''), 'email' => $r['email'] ?? null, 'phone' => $r['phone'] ?? null,
                     'channel' => $r['channel'] ?? null, 'authMethod' => $r['auth_method'] ?? null,
+                    // Todas as formas, quando há mais de uma (o ODSign só manda a lista nesse caso).
+                    'authMethods' => array_values(array_intersect(OdsignCatalog::AUTH_ORDER, is_array($r['auth_methods'] ?? null) ? $r['auth_methods'] : [])),
                     'authLabel' => $r['auth_label'] ?? (isset($r['auth_method']) ? (OdsignCatalog::AUTH_METHOD_LABEL[$r['auth_method']] ?? $r['auth_method']) : null),
                     'requireTaxId' => $r['require_tax_id'] ?? null, 'taxId' => $r['tax_id'] ?? null, 'hasAccessCode' => (bool) ($r['has_access_code'] ?? false),
                     'whatsappAuth' => (bool) ($r['whatsapp_auth'] ?? false), 'smsAuth' => (bool) ($r['sms_auth'] ?? false), 'privateMessage' => $r['private_message'] ?? null,
@@ -806,12 +808,19 @@ class OdsignEnvelopesService
             $add("{$p}[type]", $r['type']);
             $add("{$p}[channel]", $r['channel']);
             $add("{$p}[phone]", Schemas::phoneNeeded($r) ? ($r['phone'] ?? null) : null);
+            // "Adicionar aos contatos": quem ainda não está na agenda do ODSign entra nela no envio.
+            if (! empty($r['saveContact'])) {
+                $add("{$p}[save_contact]", true);
+            }
             if ($input['signingOrder']) {
                 $add("{$p}[routing_order]", $r['routingOrder'] ?? ($i + 1));
             }
             if ($signs) {
                 $signAs = array_values($r['signAs'] ?? []);
-                $add("{$p}[auth_method]", $r['authMethod'] ?? null);
+                // Várias formas de autenticação por pessoa, na ordem das etapas do ODSign.
+                foreach (array_values(array_intersect(OdsignCatalog::AUTH_ORDER, $r['authMethods'] ?? [])) as $method) {
+                    $add("{$p}[auth_methods][]", $method);
+                }
                 // Testemunha sempre informa o CPF (regra do ODSign, que também a aplica).
                 $add("{$p}[require_tax_id]", (bool) $r['requireTaxId'] || in_array('witness', $signAs, true));
                 foreach ($signAs as $code) {

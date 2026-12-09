@@ -98,9 +98,11 @@ export const newRecipient = (patch: Partial<RecipientDraft> = {}): RecipientDraf
   email: '',
   type: 'signer',
   routingOrder: null,
-  channel: 'email',
+  // WhatsApp é a forma de envio padrão do escritório; o e-mail fica como complemento.
+  channel: 'whatsapp',
   phone: '',
-  authMethod: 'signature',
+  // Documento pessoal é a autenticação padrão do escritório.
+  authMethods: ['document'],
   requireTaxId: true,
   whatsappAuth: false,
   smsAuth: false,
@@ -109,6 +111,7 @@ export const newRecipient = (patch: Partial<RecipientDraft> = {}): RecipientDraf
   initials: false,
   attachmentRequests: [],
   contactId: null,
+  saveContact: true,
   ...patch,
 });
 
@@ -458,7 +461,9 @@ export default function EnvelopeComposePage() {
               routingOrder: e.signingOrder ? r.routingOrder : null,
               channel: r.channel ?? 'email',
               phone,
-              authMethod: signs(r.type) ? (r.authMethod ?? 'signature') : '',
+              authMethods: signs(r.type)
+                ? (r.authMethods?.length ? r.authMethods : r.authMethod ? [r.authMethod] : ['document'])
+                : [],
               requireTaxId: r.requireTaxId ?? true,
               whatsappAuth: r.whatsappAuth,
               smsAuth: r.smsAuth,
@@ -563,6 +568,7 @@ export default function EnvelopeComposePage() {
       <NotConnected
         canManage={!!connection.data?.canManage}
         available={connection.data?.oauthAvailable !== false}
+        provision={connection.data?.provision}
       />
     );
   }
@@ -625,12 +631,25 @@ export default function EnvelopeComposePage() {
     );
   };
 
+  /** "Incluir-me" só aparece disponível enquanto a pessoa não está entre os destinatários. */
+  const myEmail = (me.user.email ?? '').trim().toLowerCase();
+  const includesMe = !!myEmail && recipients.some((r) => r.email.trim().toLowerCase() === myEmail);
+
   const toggleSoleSigner = (checked: boolean) => {
     touch();
     setSoleSigner(checked);
     if (checked) {
       setSigningOrder(false);
-      setRecipients([newRecipient({ name: me.user.name, email: me.user.email, authMethod: 'signature' })]);
+      setRecipients([
+        // De quem está na tela o Orvya só conhece o e-mail: esse destinatário começa pelo e-mail.
+        newRecipient({
+          name: me.user.name,
+          email: me.user.email,
+          channel: 'email',
+          authMethods: ['document'],
+          saveContact: false,
+        }),
+      ]);
     }
   };
 
@@ -647,18 +666,19 @@ export default function EnvelopeComposePage() {
       const email = r.email.trim();
       if (email ? !EMAIL.test(email) : r.channel === 'email') out[`${p}.email`] = 'Informe um e-mail válido.';
       const phone = phoneNeeded(r) ? r.phone.trim() : '';
-      const tokenByPhone = r.authMethod === 'sms' || r.authMethod === 'whatsapp';
+      const tokenByPhone = r.authMethods.includes('sms') || r.authMethods.includes('whatsapp');
       if (phone && !phoneValid(phone)) out[`${p}.phone`] = 'Informe um celular válido com DDD.';
       else if (!phone && r.channel !== 'email') out[`${p}.phone`] = 'Informe o celular com DDD.';
       if (signs(r.type)) {
         const hasSignatureField = fields.some((f) => f.recipientIndex === i && f.type === 'signature');
-        if (!r.authMethod && !hasSignatureField) out[`${p}.authMethod`] = 'Escolha a forma de autenticação.';
-        if (r.authMethod === 'email' && r.channel !== 'email')
-          out[`${p}.authMethod`] = 'O token por e-mail exige o e-mail como forma de envio.';
+        if (!r.authMethods.length && !hasSignatureField)
+          out[`${p}.authMethods`] = 'Escolha a forma de autenticação.';
+        if (r.authMethods.includes('email') && r.channel !== 'email')
+          out[`${p}.authMethods`] = 'O código por e-mail exige o e-mail como forma de envio.';
         if (!phone && (tokenByPhone || r.whatsappAuth || r.smsAuth) && !out[`${p}.phone`])
           out[`${p}.phone`] = tokenByPhone
-            ? 'Informe o celular que recebe o token.'
-            : 'Informe o celular que recebe o código.';
+            ? 'Informe o celular que recebe o código.'
+            : 'Informe o celular que recebe o código para abrir o documento.';
         // Papel, rubrica e documentos pedidos: as regras da tela Preparar do ODSign.
         if (r.signAs.includes('other') && !r.signAsLabel.trim()) out[`${p}.signAsLabel`] = 'Informe o papel.';
         const names = r.attachmentRequests.map((a) => a.name.trim().toLowerCase());
@@ -700,8 +720,9 @@ export default function EnvelopeComposePage() {
         channel: r.channel,
         phone: phoneNeeded(r) ? r.phone.trim() || null : null,
         routingOrder: signingOrder ? (r.routingOrder ?? i + 1) : null,
-        authMethod: signs(r.type) && r.authMethod ? r.authMethod : null,
+        authMethods: signs(r.type) ? r.authMethods : [],
         requireTaxId: signs(r.type) && (r.requireTaxId || r.signAs.includes('witness')),
+        saveContact: r.saveContact && !r.contactId,
         whatsappAuth: signs(r.type) && r.whatsappAuth,
         smsAuth: signs(r.type) && r.smsAuth,
         signAs: signs(r.type) ? r.signAs.filter(Boolean) : [],
@@ -770,30 +791,6 @@ export default function EnvelopeComposePage() {
       <PageHeader
         title="Configurar envelope"
         back={<BackLink to="/app/odsign" label="Assinaturas eletrônicas" />}
-        actions={
-          <>
-            <Button variant="cancel" onClick={() => void draft.close(() => navigate('/app/odsign'))}>
-              Cancelar
-            </Button>
-            <Button
-              variant="outline"
-              icon={<Icon name="envelope-open" />}
-              loading={submitting === 'draft'}
-              disabled={!!submitting || perms.readOnly}
-              onClick={() => void submit(false)}
-            >
-              Salvar rascunho
-            </Button>
-            <Button
-              type="submit"
-              icon={<Icon name="paper-plane" />}
-              loading={submitting === 'send'}
-              disabled={!!submitting || perms.readOnly}
-            >
-              Enviar para assinatura
-            </Button>
-          </>
-        }
       />
       <div className="mx-auto flex w-full max-w-[1000px] flex-col gap-6">
         <FormErrorSummary errors={errors} />
@@ -827,10 +824,7 @@ export default function EnvelopeComposePage() {
               label="Arraste os arquivos aqui ou clique para carregar"
               buttonLabel="Carregar"
             />
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="m-0 text-xs text-muted-foreground">
-                {rules.label} · até {rules.maxMb} MB por arquivo e {rules.maxFiles} documentos por envelope
-              </p>
+            <div className="flex flex-wrap items-center justify-end gap-2">
               <Button
                 variant="link"
                 size="sm"
@@ -976,6 +970,27 @@ export default function EnvelopeComposePage() {
             >
               Adicionar destinatário
             </Button>
+            {/* "Incluir-me" da tela Preparar do ODSign: entra como mais um signatário, com o nome e o e-mail da conta. */}
+            <Button
+              variant="outline"
+              icon={<Icon name="user-check" />}
+              disabled={soleSigner || recipients.length >= 50 || includesMe}
+              onClick={() => {
+                touch();
+                setRecipients([
+                  ...recipients,
+                  newRecipient({
+                    name: me.user.name,
+                    email: me.user.email,
+                    channel: 'email',
+                    saveContact: false,
+                    routingOrder: signingOrder ? recipients.length + 1 : null,
+                  }),
+                ]);
+              }}
+            >
+              Incluir-me
+            </Button>
             <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
               <Icon name="clock" size="xs" aria-hidden />
               Lembretes e validade seguem os padrões da conta no ODSign.
@@ -1077,7 +1092,11 @@ export default function EnvelopeComposePage() {
           />
         </FormSection>
 
+        {/* As ações ficam só no fim do formulário, como nas demais telas do app. */}
         <div className="flex flex-wrap justify-end gap-2 pb-6">
+          <Button variant="cancel" onClick={() => void draft.close(() => navigate('/app/odsign'))}>
+            Cancelar
+          </Button>
           <Button
             variant="outline"
             icon={<Icon name="envelope-open" />}

@@ -2534,6 +2534,13 @@ model OdsignConnection {
   plan                 Json?
   /// ACTIVE, RECONNECT_REQUIRED, ACCOUNT_INACTIVE, REVOKED ou DISCONNECTED.
   status               String    @default("ACTIVE")
+  /// Conta ODSign criada junto com o cadastro do escritório (POST /oauth/provision): PENDING (na fila), DONE (criada
+  /// ou vinculada), EMAIL_TAKEN (o e-mail já tem conta no ODSign: conectar pelo consentimento) ou FAILED. Nulo nas
+  /// conexões feitas pelo botão Conectar com ODSign.
+  provisionStatus      String?
+  /// Motivo vindo do ODSign no EMAIL_TAKEN (consent, role, plano, suspensa, bloqueado, celular ou conta).
+  provisionReason      String?
+  provisionedAt        DateTime?
   accountTotal         Int?
   /// Arquiva o PDF assinado nos documentos do Orvya quando o envelope vinculado é concluído.
   autoArchive          Boolean   @default(true)

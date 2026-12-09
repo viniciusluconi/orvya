@@ -22,6 +22,9 @@ use App\Core\Database\Model;
  * @property string|null $odsignUserRole
  * @property mixed|null $plan
  * @property string $status
+ * @property string|null $provisionStatus
+ * @property string|null $provisionReason
+ * @property \Illuminate\Support\Carbon|null $provisionedAt
  * @property int|null $accountTotal
  * @property bool $autoArchive
  * @property \Illuminate\Support\Carbon|null $lastCheckedAt
@@ -53,6 +56,7 @@ class OdsignConnection extends Model
         'accessTokenExpiresAt' => 'datetime',
         'scopes' => JsonValue::class,
         'plan' => JsonValue::class,
+        'provisionedAt' => 'datetime',
         'accountTotal' => 'integer',
         'autoArchive' => 'boolean',
         'lastCheckedAt' => 'datetime',

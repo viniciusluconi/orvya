@@ -86,6 +86,11 @@ export interface OdsignConnection {
   plan: OdsignPlan | null;
   /** Por que a conexão parou (reconectar, conta parada, desfeita no ODSign). */
   reason: string | null;
+  /**
+   * Conta ODSign criada junto com o cadastro do escritório: PENDING (sendo preparada), EMAIL_TAKEN (o e-mail já tem
+   * conta no ODSign e a pessoa conecta pelo consentimento) ou FAILED. Null nas conexões feitas pelo botão Conectar.
+   */
+  provision?: { status: 'PENDING' | 'EMAIL_TAKEN' | 'FAILED'; reason: string | null; message: string | null } | null;
   /** Só para administradores. */
   connectedAs?: { name: string; email: string | null; role: string | null; roleLabel: string | null } | null;
   connectedBy?: { id: string; name: string } | null;
@@ -165,6 +170,8 @@ export interface EnvelopeRecipient {
   phone: string | null;
   channel: Channel | null;
   authMethod: AuthMethod | null;
+  /** Todas as formas de autenticação, na ordem das etapas; só vem quando há mais de uma. */
+  authMethods?: AuthMethod[] | null;
   authLabel: string | null;
   requireTaxId: boolean | null;
   taxId: string | null;
@@ -282,7 +289,8 @@ export interface RecipientDraft {
   routingOrder: number | null;
   channel: Channel;
   phone: string;
-  authMethod: AuthMethod | '';
+  /** Formas de autenticação de quem assina, na ordem das etapas (o ODSign aceita várias por pessoa). */
+  authMethods: AuthMethod[];
   requireTaxId: boolean;
   whatsappAuth: boolean;
   smsAuth: boolean;
@@ -292,6 +300,8 @@ export interface RecipientDraft {
   initials: boolean;
   attachmentRequests: AttachmentRequestDraft[];
   contactId: string | null;
+  /** "Adicionar aos contatos": quem ainda não está na agenda do ODSign entra nela no envio. */
+  saveContact: boolean;
 }
 
 export interface AttachmentRequestDraft {
@@ -333,6 +343,8 @@ export function useOdsignConnection(enabled = true, refresh = false) {
       api.get<OdsignConnection>('/odsign/connection', refresh ? { atualizar: '1' } : undefined, { signal }),
     enabled,
     staleTime: 60_000,
+    // Conta ODSign sendo criada pelo cadastro: a tela espera e abre sozinha quando a conexão chega.
+    refetchInterval: (q) => (q.state.data?.provision?.status === 'PENDING' ? 5_000 : false),
   });
 }
 

@@ -231,7 +231,22 @@ export function OdsignSettings() {
         <div className="flex min-w-0 flex-1 flex-col gap-6">
           <Card title="Conta ODSign" icon={<OdsignSymbol className="size-6" />} action={status}>
             <FormStack>
-              {!c.status && (
+              {/* Conta criada junto com o cadastro do escritório: sendo preparada, ou o e-mail já tinha conta no ODSign. */}
+              {c.provision && (
+                <Banner
+                  tone={c.provision.status === 'PENDING' ? 'info' : 'warning'}
+                  title={
+                    c.provision.status === 'PENDING'
+                      ? 'Preparando a conta de assinaturas do escritório'
+                      : c.provision.status === 'EMAIL_TAKEN'
+                        ? 'Este e-mail já tem conta no ODSign'
+                        : 'A conta de assinaturas não foi criada automaticamente'
+                  }
+                >
+                  {c.provision.message}
+                </Banner>
+              )}
+              {!c.status && c.provision?.status !== 'PENDING' && (
                 <div className="flex justify-center py-2">
                   <OdsignConnectCta start={start} busy={connect.busy} available={c.oauthAvailable} />
                 </div>

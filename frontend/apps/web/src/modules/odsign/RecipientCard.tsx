@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import {
   Autocomplete,
+  Badge,
   Button,
   Checkbox,
   Chip,
@@ -9,6 +10,8 @@ import {
   Icon,
   IconButton,
   MaskedInput,
+  Modal,
+  ModalActions,
   Popover,
   Select,
   TextInput,
@@ -25,17 +28,15 @@ import {
   type RecipientDraft,
   type RecipientType,
 } from './api';
+import { AuthMethods } from './AuthMethods';
 import {
   ATTACHMENT_SUGGESTIONS,
-  AUTH_METHOD_ICON,
-  AUTH_METHODS,
-  authMethod,
   CHANNEL_ICON,
   CHANNELS,
   MAX_ATTACHMENT_REQUESTS,
   MAX_SIGN_AS,
-  RECIPIENT_COLORS,
-  RECIPIENT_TYPES,
+  ROLE_CC,
+  ROLE_VIEWER,
   SIGN_AS,
   SIGN_AS_ACTIONS,
   signs,
@@ -98,37 +99,31 @@ function ContactFill({ onPick }: { onPick: (c: ContactDetail) => void }) {
 
 const MOBILE = ['MOBILE_BUSINESS', 'MOBILE_PERSONAL', 'WHATSAPP'];
 
+/** Assinatura presencial: mantida no campo Papel só para não perder a escolha de um envelope copiado. */
+const ROLE_IN_PERSON = 'type:in_person_signer';
+
 let attachmentSeq = 0;
 
 /**
- * "Mais opções" de quem assina, como na tela Preparar do ODSign: papel (até 3 qualificações, ou uma ação), rubrica em
- * todas as páginas e documentos pedidos (com a funcionalidade no plano do ODSign).
+ * "Solicitar documentos em arquivo", como na tela Preparar do ODSign: os documentos (RG, comprovante…) que a pessoa
+ * envia antes de assinar, pedidos numa janela para não alongar o cartão do destinatário.
  */
-function MoreOptions({
+function AttachmentsModal({
+  open,
+  onClose,
   index,
   value,
   onChange,
   errors,
-  plan,
 }: {
+  open: boolean;
+  onClose: () => void;
   index: number;
   value: RecipientDraft;
   onChange: (patch: Partial<RecipientDraft>) => void;
   errors: Record<string, string>;
-  plan: OdsignPlan | null;
 }) {
   const e = (field: string) => errors[`recipients.${index}.${field}`];
-  const action = value.signAs.some((code) => SIGN_AS_ACTIONS.includes(code));
-  const roles = value.signAs.length ? value.signAs : [''];
-  const setRole = (at: number, code: string) => {
-    const next = [...value.signAs];
-    if (!code) next.splice(at, 1);
-    else next[at] = code;
-    // Uma ação (aprovar, homologar, acusar recebimento) fica sozinha.
-    const clean = SIGN_AS_ACTIONS.includes(code) ? [code] : next.filter((c, i) => c && next.indexOf(c) === i);
-    onChange({ signAs: clean, ...(clean.includes('witness') ? { requireTaxId: true } : {}) });
-  };
-  const attachmentsAllowed = plan?.features?.signer_attachments !== false;
   const requests = value.attachmentRequests;
   const addRequest = (name = '') =>
     onChange({
@@ -139,155 +134,82 @@ function MoreOptions({
   const unused = ATTACHMENT_SUGGESTIONS.filter(
     (sg) => !requests.some((a) => a.name.trim().toLowerCase() === sg.toLowerCase()),
   );
-  const summary = [
-    value.signAs.length ? `${value.signAs.length} ${value.signAs.length === 1 ? 'papel' : 'papéis'}` : null,
-    value.initials ? 'rubrica' : null,
-    requests.length
-      ? `${requests.length} ${requests.length === 1 ? 'documento pedido' : 'documentos pedidos'}`
-      : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-
   return (
-    <Disclosure title={summary ? `Mais opções (${summary})` : 'Mais opções'} className="text-sm">
-      <div className="flex flex-col gap-4 pt-2">
-        <Field
-          label="Papel"
-          error={e('signAs')}
-          hint={
-            value.signAs.includes('witness')
-              ? 'Testemunha sempre informa o CPF antes de assinar.'
-              : 'Até 3 papéis. Aprovar, Homologar e Acusar recebimento ficam sozinhos.'
-          }
-        >
-          <div className="flex flex-col gap-2">
-            {roles.map((code, at) => (
-              <Select
-                key={at}
-                aria-label={at === 0 ? 'Papel' : `Papel ${at + 1}`}
-                value={code}
-                onChange={(ev) => setRole(at, ev.target.value)}
-                options={[
-                  { value: '', label: at === 0 ? 'Assinar' : 'Tirar este papel' },
-                  ...SIGN_AS.filter(
-                    (r) => (at === 0 || !r.action) && (r.value === code || !value.signAs.includes(r.value)),
-                  ).map((r) => ({ value: r.value, label: r.label })),
-                ]}
-              />
-            ))}
-            {!action && value.signAs.length > 0 && value.signAs.length < MAX_SIGN_AS && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="self-start"
-                icon={<Icon name="plus" />}
-                onClick={() => onChange({ signAs: [...value.signAs, ''] })}
-              >
-                Outro papel
-              </Button>
-            )}
-          </div>
-        </Field>
-        {value.signAs.includes('other') && (
-          <Field label="Nome do papel" required error={e('signAsLabel')}>
-            <TextInput
-              value={value.signAsLabel}
-              maxLength={60}
-              placeholder="Ex.: Inventariante"
-              onChange={(ev) => onChange({ signAsLabel: ev.target.value })}
-            />
-          </Field>
+    <Modal
+      open={open}
+      onClose={onClose}
+      size="wide"
+      title="Solicitar documentos em arquivo"
+      description={`A pessoa envia os documentos (PDF, JPG ou PNG) antes de assinar. Até ${MAX_ATTACHMENT_REQUESTS} por destinatário.`}
+      footer={<ModalActions onCancel={onClose} confirmLabel="Concluir" onConfirm={onClose} />}
+    >
+      <div className="flex flex-col gap-3">
+        {e('attachmentRequests') && (
+          <p role="alert" className="m-0 text-sm text-destructive">
+            {e('attachmentRequests')}
+          </p>
         )}
-        <Checkbox
-          checked={value.initials}
-          onCheckedChange={(c) => onChange({ initials: c === true })}
-          label="Rubricar todas as páginas"
-        />
-        <div className="flex flex-col gap-2">
-          <p className="m-0 font-semibold">Documentos pedidos</p>
-          {!attachmentsAllowed ? (
-            <p className="m-0 text-muted-foreground">
-              Indisponível no plano {plan?.plan.name ?? ''} do ODSign.
-              {requests.length ? ' Os pedidos que vieram da cópia saem no envio.' : ''}{' '}
-              {plan?.links.plan && <OdsignAppLink url={plan.links.plan}>Ver o plano</OdsignAppLink>}
-            </p>
-          ) : (
-            <>
-              <p className="m-0 text-muted-foreground">
-                A pessoa envia os documentos (PDF, JPG ou PNG) antes de assinar.
-              </p>
-              {e('attachmentRequests') && <p className="m-0 text-destructive">{e('attachmentRequests')}</p>}
-              {requests.length < MAX_ATTACHMENT_REQUESTS && unused.length > 0 && (
-                <div className="flex flex-wrap gap-1.5" aria-label="Sugestões de documentos">
-                  {unused.map((sg) => (
-                    <Button
-                      key={sg}
-                      variant="outline"
-                      size="sm"
-                      icon={<Icon name="plus" />}
-                      onClick={() => addRequest(sg)}
-                    >
-                      {sg}
-                    </Button>
-                  ))}
-                </div>
-              )}
-              {requests.map((a, at) => (
-                <div key={a.key} className="flex flex-col gap-2 rounded-md border border-border p-3">
-                  <div className="flex flex-wrap items-end gap-3">
-                    <Field
-                      label="Nome do documento"
-                      required
-                      error={e(`attachmentRequests.${at}.name`)}
-                      className="min-w-[12rem] flex-1"
-                    >
-                      <TextInput
-                        value={a.name}
-                        maxLength={80}
-                        placeholder="Ex.: Comprovante de residência"
-                        onChange={(ev) => setRequest(at, { name: ev.target.value })}
-                      />
-                    </Field>
-                    <Checkbox
-                      checked={a.required}
-                      onCheckedChange={(c) => setRequest(at, { required: c === true })}
-                      label="Obrigatório"
-                    />
-                    <IconButton
-                      label={`Tirar ${a.name || 'este documento'}`}
-                      variant="ghost"
-                      size="icon-xs"
-                      onClick={() => onChange({ attachmentRequests: requests.filter((_, i) => i !== at) })}
-                    >
-                      <Icon name="trash-alt" />
-                    </IconButton>
-                  </div>
-                  <TextInput
-                    aria-label="Instrução para a pessoa"
-                    value={a.help}
-                    maxLength={200}
-                    placeholder="Instrução (opcional). Ex.: dos últimos 3 meses"
-                    onChange={(ev) => setRequest(at, { help: ev.target.value })}
-                  />
-                </div>
-              ))}
-              {requests.length < MAX_ATTACHMENT_REQUESTS && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="max-w-full self-start max-sm:h-auto max-sm:min-h-(--control-h-md) max-sm:py-1.5 max-sm:whitespace-normal"
-                  icon={<Icon name="paperclip" />}
-                  onClick={() => addRequest()}
-                >
-                  {requests.length ? 'Outro documento' : 'Pedir documentos (RG, comprovante…)'}
-                </Button>
-              )}
-            </>
-          )}
-        </div>
+        {requests.length < MAX_ATTACHMENT_REQUESTS && unused.length > 0 && (
+          <div className="flex flex-wrap gap-1.5" aria-label="Sugestões de documentos">
+            {unused.map((sg) => (
+              <Button
+                key={sg}
+                variant="outline"
+                size="sm"
+                icon={<Icon name="plus" />}
+                onClick={() => addRequest(sg)}
+              >
+                {sg}
+              </Button>
+            ))}
+          </div>
+        )}
+        {requests.map((a, at) => (
+          <div key={a.key} className="flex flex-col gap-2 rounded-md border border-border p-3">
+            <div className="flex flex-wrap items-end gap-3">
+              <Field
+                label="Nome do documento"
+                required
+                error={e(`attachmentRequests.${at}.name`)}
+                className="min-w-[12rem] flex-1"
+              >
+                <TextInput
+                  value={a.name}
+                  maxLength={80}
+                  placeholder="Ex.: Comprovante de residência"
+                  onChange={(ev) => setRequest(at, { name: ev.target.value })}
+                />
+              </Field>
+              <Checkbox
+                checked={a.required}
+                onCheckedChange={(c) => setRequest(at, { required: c === true })}
+                label="Obrigatório"
+              />
+              <IconButton
+                label={`Tirar ${a.name || 'este documento'}`}
+                variant="ghost"
+                size="icon-xs"
+                onClick={() => onChange({ attachmentRequests: requests.filter((_, i) => i !== at) })}
+              >
+                <Icon name="trash-alt" />
+              </IconButton>
+            </div>
+            <TextInput
+              aria-label="Instrução para a pessoa"
+              value={a.help}
+              maxLength={200}
+              placeholder="Instrução (opcional). Ex.: dos últimos 3 meses"
+              onChange={(ev) => setRequest(at, { help: ev.target.value })}
+            />
+          </div>
+        ))}
+        {requests.length < MAX_ATTACHMENT_REQUESTS && (
+          <Button variant="outline" size="sm" className="self-start" icon={<Icon name="paperclip" />} onClick={() => addRequest()}>
+            {requests.length ? 'Outro documento' : 'Pedir um documento'}
+          </Button>
+        )}
       </div>
-    </Disclosure>
+    </Modal>
   );
 }
 
@@ -324,18 +246,27 @@ export function RecipientCard({
   plan?: OdsignPlan | null;
 }) {
   const e = (field: string) => errors[`recipients.${index}.${field}`];
+  const authLabelId = useId();
+  const [docsOpen, setDocsOpen] = useState(false);
   const signer = signs(value.type);
-  const method = authMethod(value.authMethod || null);
-  const tokenByPhone = value.authMethod === 'sms' || value.authMethod === 'whatsapp';
-  const needsPhoneField = value.channel === 'email' && (tokenByPhone || value.whatsappAuth || value.smsAuth);
-  const phoneLabel = tokenByPhone ? 'Celular que recebe o token' : 'Celular que recebe o código';
-  const color = RECIPIENT_COLORS[index % RECIPIENT_COLORS.length];
+  const tokenByPhone = value.authMethods.includes('sms') || value.authMethods.includes('whatsapp');
+  const needsPhoneField =
+    signer && value.channel === 'email' && (tokenByPhone || value.whatsappAuth || value.smsAuth);
+  const phoneLabel = value.authMethods.includes('sms')
+    ? 'Celular que recebe o código por SMS'
+    : value.authMethods.includes('whatsapp')
+      ? 'Celular que recebe o código pelo WhatsApp'
+      : 'Celular que recebe o código para abrir';
+  const attachmentsAllowed = plan?.features?.signer_attachments !== false;
   // A pontuação nacional é só visual; o + explícito continua junto dos dígitos no rascunho do envelope.
   const setPhone = (phone: string) => onChange({ phone: phone.replace(/[()\s-]/g, '') });
   const setChannel = (next: Channel) =>
     onChange({
       channel: next,
-      ...(next !== 'email' && value.authMethod === 'email' ? { authMethod: 'signature' } : {}),
+      // O código por e-mail exige o convite por e-mail: sai da lista ao trocar a forma de envio.
+      ...(next !== 'email' && value.authMethods.includes('email')
+        ? { authMethods: value.authMethods.filter((m) => m !== 'email') }
+        : {}),
     });
   const fill = (c: ContactDetail) => {
     const email = c.emails?.[0]?.address ?? '';
@@ -347,17 +278,48 @@ export function RecipientCard({
     );
   };
 
+  /**
+   * Campo Papel da tela Preparar do ODSign: um só campo com "Assinar" (sem papel), as qualificações, as ações e, no
+   * fim, quem não assina — que antes era o campo "Função no envelope" à parte.
+   */
+  const roles = signer && value.signAs.length ? value.signAs : [''];
+  const action = value.signAs.some((code) => SIGN_AS_ACTIONS.includes(code));
+  const firstRole =
+    value.type === 'cc'
+      ? ROLE_CC
+      : value.type === 'viewer'
+        ? ROLE_VIEWER
+        : value.type === 'in_person_signer'
+          ? ROLE_IN_PERSON
+          : value.signAs[0] || '';
+  const asSigner = (type: RecipientType): Partial<RecipientDraft> => ({
+    type,
+    // Quem passa a assinar começa com o documento pessoal, o padrão do escritório.
+    ...(value.authMethods.length ? {} : { authMethods: ['document' as AuthMethod] }),
+  });
+  const setRole = (at: number, code: string) => {
+    if (at === 0) {
+      if (code === ROLE_CC) return onChange({ type: 'cc', signAs: [], authMethods: [] });
+      if (code === ROLE_VIEWER) return onChange({ type: 'viewer', signAs: [], authMethods: [] });
+      if (code === ROLE_IN_PERSON) return onChange({ ...asSigner('in_person_signer'), signAs: [] });
+    }
+    const next = [...value.signAs];
+    if (!code) next.splice(at, 1);
+    else next[at] = code;
+    // Uma ação (aprovar, homologar, acusar recebimento) fica sozinha.
+    const clean = SIGN_AS_ACTIONS.includes(code) ? [code] : next.filter((c, i) => c && next.indexOf(c) === i);
+    onChange({
+      ...asSigner('signer'),
+      signAs: clean,
+      ...(clean.includes('witness') ? { requireTaxId: true } : {}),
+    });
+  };
+
   return (
     <section
       aria-label={`Destinatário ${index + 1}${value.name ? `: ${value.name}` : ''}`}
-      className="relative flex flex-col gap-4 rounded-lg border border-border bg-card py-5 pr-5 pl-6"
+      className="relative flex flex-col gap-4 rounded-lg border border-border bg-card p-5"
     >
-      {/* A faixa acompanha o raio da superfície (10 px, rounded-lg), sem sobrar no canto. */}
-      <span
-        aria-hidden
-        className="absolute inset-y-0 left-0 w-1.5 rounded-l-lg"
-        style={{ background: color }}
-      />
       {onRemove && (
         <IconButton
           label={`Remover destinatário ${index + 1}`}
@@ -369,58 +331,37 @@ export function RecipientCard({
           <Icon name="times" />
         </IconButton>
       )}
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_220px] md:items-start">
-        <div className="flex min-w-0 gap-3">
-          {signingOrder && (
-            <Field label="Ordem" className="w-20 shrink-0" error={e('routingOrder')}>
+
+      {/* Dados de quem recebe à esquerda; as formas de autenticação à direita, como na tela Preparar do ODSign. */}
+      <div className="grid grid-cols-1 gap-x-8 gap-y-4 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-4">
+          <div className="flex min-w-0 gap-3">
+            {signingOrder && (
+              <Field label="Ordem" className="w-20 shrink-0" error={e('routingOrder')}>
+                <TextInput
+                  type="number"
+                  min={1}
+                  max={50}
+                  inputMode="numeric"
+                  value={value.routingOrder ?? index + 1}
+                  onChange={(ev) =>
+                    onChange({ routingOrder: ev.target.value ? Number(ev.target.value) : null })
+                  }
+                />
+              </Field>
+            )}
+            <Field label="Nome" required error={e('name')} className="min-w-0 flex-1">
               <TextInput
-                type="number"
-                min={1}
-                max={50}
-                inputMode="numeric"
-                value={value.routingOrder ?? index + 1}
-                onChange={(ev) =>
-                  onChange({ routingOrder: ev.target.value ? Number(ev.target.value) : null })
-                }
+                value={value.name}
+                maxLength={150}
+                autoComplete="off"
+                disabled={locked}
+                onChange={(ev) => onChange({ name: ev.target.value })}
+                trailingActions={locked ? undefined : <ContactFill onPick={fill} />}
               />
             </Field>
-          )}
-          <Field label="Nome" required error={e('name')} className="min-w-0 flex-1">
-            <TextInput
-              value={value.name}
-              maxLength={150}
-              autoComplete="off"
-              disabled={locked}
-              onChange={(ev) => onChange({ name: ev.target.value })}
-              trailingActions={locked ? undefined : <ContactFill onPick={fill} />}
-            />
-          </Field>
-        </div>
-        <Field label="Função no envelope" className="md:pt-0">
-          <Select
-            value={value.type}
-            disabled={locked}
-            onChange={(ev) => {
-              const type = ev.target.value as RecipientType;
-              // Quem passa a assinar começa com a assinatura manuscrita, o padrão do ODSign.
-              onChange({
-                type,
-                ...(signs(type) && !value.authMethod ? { authMethod: 'signature' as const } : {}),
-              });
-            }}
-            options={RECIPIENT_TYPES.map((t) => ({ value: t.value, label: t.label }))}
-          />
-        </Field>
-      </div>
-      {/* A explicação só para as funções diferentes da padrão (quem assina pelo link). */}
-      {value.type !== 'signer' && (
-        <p className="-mt-2 mb-0 text-xs text-muted-foreground">
-          {RECIPIENT_TYPES.find((t) => t.value === value.type)?.hint}
-        </p>
-      )}
+          </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-3">
           <Field label="Forma de envio" required error={value.channel === 'email' ? e('email') : e('phone')}>
             <div className="grid min-w-0 gap-2 sm:grid-cols-[10rem_minmax(0,1fr)]">
               <Select
@@ -475,41 +416,105 @@ export function RecipientCard({
             </Field>
           )}
           {value.channel !== 'email' && (
-            <p className="m-0 text-xs text-muted-foreground">
+            <p className="m-0 -mt-2 text-xs text-muted-foreground">
               Usa a cota de mensagens do plano. Para outro país, comece com + e o código do país.
             </p>
           )}
           <PlanReason plan={plan} kind="channels" value={value.channel} />
+
+          <Field
+            label="Papel"
+            error={e('signAs')}
+            hint={
+              value.signAs.includes('witness')
+                ? 'Testemunha sempre informa o CPF antes de assinar.'
+                : 'Como a pessoa participa. Aparece para quem assina e na trilha de assinaturas.'
+            }
+          >
+            <div className="flex flex-col gap-2">
+              {roles.map((code, at) => (
+                <Select
+                  key={at}
+                  aria-label={at === 0 ? 'Papel' : `Papel ${at + 1}`}
+                  value={at === 0 ? firstRole : code}
+                  disabled={locked && at === 0}
+                  onChange={(ev) => setRole(at, ev.target.value)}
+                  options={
+                    at === 0
+                      ? [
+                          { value: '', label: 'Assinar' },
+                          ...SIGN_AS.map((r) => ({ value: r.value, label: r.label })),
+                          ...(value.type === 'in_person_signer'
+                            ? [{ value: ROLE_IN_PERSON, label: 'Assinar presencialmente' }]
+                            : []),
+                          { value: ROLE_CC, label: 'Só recebe uma cópia' },
+                          { value: ROLE_VIEWER, label: 'Só visualiza' },
+                        ]
+                      : [
+                          { value: '', label: 'Tirar este papel' },
+                          ...SIGN_AS.filter(
+                            (r) => !r.action && (r.value === code || !value.signAs.includes(r.value)),
+                          ).map((r) => ({ value: r.value, label: r.label })),
+                        ]
+                  }
+                />
+              ))}
+              {signer && value.signAs.includes('other') && (
+                <TextInput
+                  aria-label="Qual papel?"
+                  value={value.signAsLabel}
+                  maxLength={60}
+                  placeholder="Qual papel? Ex.: Inventariante"
+                  invalid={!!e('signAsLabel')}
+                  onChange={(ev) => onChange({ signAsLabel: ev.target.value })}
+                />
+              )}
+              {signer && !action && value.signAs.length > 0 && value.signAs.length < MAX_SIGN_AS && (
+                <Button
+                  variant="link"
+                  size="sm"
+                  className="h-auto self-start"
+                  icon={<Icon name="plus" />}
+                  onClick={() => onChange({ signAs: [...value.signAs, ''] })}
+                >
+                  Adicionar papel
+                </Button>
+              )}
+              {e('signAsLabel') && (
+                <p role="alert" className="m-0 text-sm text-destructive">
+                  {e('signAsLabel')}
+                </p>
+              )}
+            </div>
+          </Field>
         </div>
 
-        {signer ? (
-          <div className="flex min-w-0 flex-col gap-3">
-            <Field label="Forma de autenticação" required error={e('authMethod')} hint={method?.hint}>
-              <Select
-                leadingIcon={value.authMethod && <Icon name={AUTH_METHOD_ICON[value.authMethod]} />}
-                value={value.authMethod || 'signature'}
-                onChange={(ev) => onChange({ authMethod: ev.target.value as AuthMethod | '' })}
-                options={AUTH_METHODS.map((m) => {
-                  const a = planAvailability(plan, 'auth_methods', m.value);
-                  const emailOnly = m.value === 'email' && value.channel !== 'email';
-                  return {
-                    value: m.value,
-                    label: emailOnly
-                      ? `${m.label} (só com envio por e-mail)`
-                      : m.value === value.authMethod
-                        ? m.label
-                        : planLabel(m.label, a?.available, plan?.plan.name),
-                    disabled: emailOnly || (a?.available === false && m.value !== value.authMethod),
-                  };
-                })}
-              />
-            </Field>
-            <PlanReason plan={plan} kind="auth_methods" value={value.authMethod} />
+        {signer && (
+          <div className="flex min-w-0 flex-col gap-2">
+            <span id={authLabelId} className="text-sm font-medium leading-snug text-foreground">
+              Forma de autenticação
+              <span className="ml-0.5 text-destructive" aria-hidden>
+                *
+              </span>
+            </span>
+            <AuthMethods
+              value={value.authMethods}
+              onChange={(authMethods) => onChange({ authMethods })}
+              channel={value.channel}
+              plan={plan}
+              labelledBy={authLabelId}
+            />
+            {e('authMethods') && (
+              <p role="alert" className="m-0 text-sm text-destructive">
+                {e('authMethods')}
+              </p>
+            )}
             {needsPhoneField && (
               <Field
                 label={phoneLabel}
                 required
                 error={e('phone')}
+                className="mt-1 max-w-sm"
                 hint="Com DDD; para outro país, comece com + e o código do país."
               >
                 <MaskedInput
@@ -521,19 +526,14 @@ export function RecipientCard({
                 />
               </Field>
             )}
-            <Checkbox
-              checked={value.requireTaxId || value.signAs.includes('witness')}
-              disabled={value.signAs.includes('witness')}
-              onCheckedChange={(checked) => onChange({ requireTaxId: checked === true })}
-              label="Pedir o CPF ou o CNPJ antes de assinar"
-            />
           </div>
-        ) : null}
+        )}
       </div>
 
-      {value.contactId && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          {/* A etiqueta removível do design system, com o "x" nomeado pela ação. */}
+      {/* Opções de cada destinatário, sempre à vista (antes ficavam em "Mais opções"). */}
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        {value.contactId ? (
+          // A etiqueta removível do design system, com o "x" nomeado pela ação.
           <Chip
             icon={<Icon name="user" aria-hidden />}
             onRemove={onUnlinkContact}
@@ -541,14 +541,62 @@ export function RecipientCard({
           >
             {`Contato do Orvya: ${contactName ?? 'vinculado'}`}
           </Chip>
-        </div>
+        ) : (
+          !locked && (
+            <Checkbox
+              checked={value.saveContact}
+              onCheckedChange={(c) => onChange({ saveContact: c === true })}
+              label="Adicionar aos contatos"
+            />
+          )
+        )}
+        {signer && (
+          <>
+            <Checkbox
+              checked={value.requireTaxId || value.signAs.includes('witness')}
+              disabled={value.signAs.includes('witness')}
+              onCheckedChange={(c) => onChange({ requireTaxId: c === true })}
+              label="Pedir CPF/CNPJ"
+            />
+            <Checkbox
+              checked={value.initials}
+              onCheckedChange={(c) => onChange({ initials: c === true })}
+              label="Rubricar todas as páginas"
+            />
+            {attachmentsAllowed || value.attachmentRequests.length ? (
+              <Button
+                variant="outline"
+                size="sm"
+                icon={<Icon name="file-alt" />}
+                onClick={() => setDocsOpen(true)}
+              >
+                Solicitar documentos em arquivo
+              </Button>
+            ) : (
+              <p className="m-0 text-xs text-warning-soft-foreground">
+                Pedir documentos a quem assina faz parte do plano{' '}
+                {plan?.plan.name ? `acima do ${plan.plan.name}` : 'superior'} do ODSign.{' '}
+                {plan?.links.plan && <OdsignAppLink url={plan.links.plan}>Ver o plano</OdsignAppLink>}
+              </p>
+            )}
+          </>
+        )}
+      </div>
+      {signer && value.attachmentRequests.length > 0 && (
+        <ul aria-label="Documentos pedidos" className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+          {value.attachmentRequests.map((a) => (
+            <li key={a.key} className="min-w-0">
+              <Badge>{a.required ? a.name : `${a.name} (opcional)`}</Badge>
+            </li>
+          ))}
+        </ul>
       )}
-      {signer && <MoreOptions index={index} value={value} onChange={onChange} errors={errors} plan={plan} />}
+
       {signer && (
         <Disclosure title="Código para abrir o documento (opção antiga)" className="text-sm">
           <div className="flex flex-col gap-2 pt-2">
             <p className="m-0 text-xs text-muted-foreground">
-              Prefira o token por SMS ou pelo WhatsApp em Forma de autenticação.
+              Prefira o código por SMS ou pelo WhatsApp em Forma de autenticação.
             </p>
             <Checkbox
               checked={value.smsAuth}
@@ -563,6 +611,15 @@ export function RecipientCard({
           </div>
         </Disclosure>
       )}
+
+      <AttachmentsModal
+        open={docsOpen}
+        onClose={() => setDocsOpen(false)}
+        index={index}
+        value={value}
+        onChange={onChange}
+        errors={errors}
+      />
     </section>
   );
 }

@@ -1,5 +1,22 @@
 # Histórico de versões
 
+## [2.5.2] — 09/12/2026
+
+- Assinaturas eletrônicas: ao configurar o envelope, cada destinatário passa a ser preenchido como na tela Preparar do ODSign — dados de quem recebe à esquerda, formas de autenticação à direita
+- Assinaturas eletrônicas: a mesma pessoa pode ter mais de uma forma de autenticação (assinatura na tela, documento, selfie e um código), em caixas de seleção separadas em Autenticação padrão e Autenticação avançada
+- Assinaturas eletrônicas: "Função no envelope" e "Papel" viram um campo só — Assinar, as qualificações, as ações ou só receber uma cópia
+- Assinaturas eletrônicas: pedir CPF/CNPJ, rubricar todas as páginas e solicitar documentos em arquivo saem de "Mais opções" e ficam sempre à vista; os documentos pedidos são escolhidos numa janela
+- Assinaturas eletrônicas: "Adicionar aos contatos" guarda quem recebe na agenda do ODSign, e "Incluir-me" entra como mais um signatário
+- Assinaturas eletrônicas: o envelope já começa com WhatsApp como forma de envio e documento pessoal como autenticação
+- Assinaturas eletrônicas: as formas de autenticação que a conta não tem saem da lista, em vez de aparecerem desativadas
+- Assinaturas eletrônicas: tela mais limpa — Cancelar, Salvar rascunho e Enviar ficam só no fim do formulário, sem a faixa colorida dos destinatários nem a linha de formatos aceitos
+
+## [2.5.1] — 09/12/2026
+
+- Assinaturas eletrônicas: todo escritório cadastrado a partir de agora já nasce com a conta do ODSign criada, com os mesmos dados do cadastro, e a área abre pronta para enviar envelopes — sem conectar nada à mão
+- Assinaturas eletrônicas: enquanto a conta está sendo preparada, a tela avisa e abre sozinha quando fica pronta
+- Assinaturas eletrônicas: se o e-mail do cadastro já tinha conta no ODSign, a tela explica o caso e o vínculo fica a um clique, pela janela do ODSign (quem é dono da conta autoriza)
+
 ## [2.5.0] — 09/12/2026
 
 - Captain: o assistente do escritório passa a ser o Captain, com o Copilot no painel — pergunta sobre prazos, processos, publicações, contatos, andamentos, cálculos e financeiro, sempre dentro do que cada pessoa pode ver

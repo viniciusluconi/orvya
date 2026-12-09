@@ -248,6 +248,7 @@ export default function EnvelopesPage() {
       <NotConnected
         canManage={!!connection.data?.canManage}
         available={connection.data?.oauthAvailable !== false}
+        provision={connection.data?.provision}
       />
     );
 
