@@ -74,7 +74,7 @@ class CaptainToolsTest extends TestCase
         $consulta = $t['client']->post("/captain/tools/assistants/$assistantId/custom", [
             'title' => 'Consultar saldo',
             'description' => 'Saldo do cliente no sistema do escritório.',
-            'endpointUrl' => 'https://example.com/saldo/{{ cpf }}',
+            'endpointUrl' => 'https://ferramenta.teste/saldo/{{ cpf }}',
             'httpMethod' => 'GET',
             'params' => [['name' => 'cpf', 'description' => 'CPF do cliente', 'required' => true]],
         ])->assertStatus(201);
@@ -83,7 +83,7 @@ class CaptainToolsTest extends TestCase
 
         $alteracao = $t['client']->post("/captain/tools/assistants/$assistantId/custom", [
             'title' => 'Abrir chamado',
-            'endpointUrl' => 'https://example.com/chamados/{{ assunto }}',
+            'endpointUrl' => 'https://ferramenta.teste/chamados/{{ assunto }}',
             'httpMethod' => 'POST',
             'params' => [['name' => 'assunto']],
         ])->assertStatus(201);
@@ -96,7 +96,7 @@ class CaptainToolsTest extends TestCase
 
         $r = $t['client']->post("/captain/tools/assistants/$assistantId/custom", [
             'title' => 'Consultar protocolo',
-            'endpointUrl' => 'https://example.com/protocolo/{{ numero }}',
+            'endpointUrl' => 'https://ferramenta.teste/protocolo/{{ numero }}',
             'httpMethod' => 'GET',
             'authType' => 'bearer',
             'secret' => 'segredo-do-escritorio',
@@ -115,21 +115,21 @@ class CaptainToolsTest extends TestCase
 
         $t['client']->post("/captain/tools/assistants/$assistantId/custom", [
             'title' => 'Sem segredo',
-            'endpointUrl' => 'https://example.com/x/{{ a }}',
+            'endpointUrl' => 'https://ferramenta.teste/x/{{ a }}',
             'authType' => 'bearer',
             'params' => [['name' => 'a']],
         ])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'secret');
 
         $t['client']->post("/captain/tools/assistants/$assistantId/custom", [
             'title' => 'Sem https',
-            'endpointUrl' => 'http://example.com/x/{{ a }}',
+            'endpointUrl' => 'http://ferramenta.teste/x/{{ a }}',
             'params' => [['name' => 'a']],
         ])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'endpointUrl');
 
         // O placeholder que não é parâmetro declarado também é recusado, no mesmo campo.
         $t['client']->post("/captain/tools/assistants/$assistantId/custom", [
             'title' => 'Sem parâmetro',
-            'endpointUrl' => 'https://example.com/x/{{ a }}',
+            'endpointUrl' => 'https://ferramenta.teste/x/{{ a }}',
         ])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'endpointUrl');
     }
 
@@ -139,7 +139,7 @@ class CaptainToolsTest extends TestCase
         $lawyer = $this->addMember($t['tenant']->id, 'SUPERVISED_LAWYER');
 
         $lawyer['client']->get("/captain/tools/assistants/$assistantId/custom")->assertStatus(403);
-        $lawyer['client']->post("/captain/tools/assistants/$assistantId/mcp", ['name' => 'X', 'url' => 'https://example.com/mcp'])->assertStatus(403);
+        $lawyer['client']->post("/captain/tools/assistants/$assistantId/mcp", ['name' => 'X', 'url' => 'https://ferramenta.teste/mcp'])->assertStatus(403);
         $lawyer['client']->post('/captain/playground', ['message' => 'oi'])->assertStatus(403);
     }
 
@@ -148,19 +148,19 @@ class CaptainToolsTest extends TestCase
         [$t, $assistantId] = $this->office();
         $tool = $t['client']->post("/captain/tools/assistants/$assistantId/custom", [
             'title' => 'Consultar saldo',
-            'endpointUrl' => 'https://example.com/saldo/{{ cpf }}',
+            'endpointUrl' => 'https://ferramenta.teste/saldo/{{ cpf }}',
             'httpMethod' => 'GET',
             'params' => [['name' => 'cpf', 'required' => true]],
         ])->json();
 
-        Http::fake(['example.com/*' => Http::response(['saldo' => '1.200,00'], 200)]);
+        Http::fake(['ferramenta.teste/*' => Http::response(['saldo' => '1.200,00'], 200)]);
         $this->llm->script[] = ['tools' => [[$tool['slug'], ['cpf' => '12345678900']]], 'text' => 'O saldo é R$ 1.200,00.'];
 
         $r = $t['client']->post('/captain/playground', ['message' => 'Qual o saldo do CPF 12345678900?', 'assistantId' => $assistantId])->assertOk();
         $this->assertSame('DONE', $r->json('status'));
         $this->assertSame([], $r->json('pending'));
         $this->assertSame(['ok' => true, 'resposta' => ['saldo' => '1.200,00']], $this->llm->toolResults[0]['result']);
-        Http::assertSent(static fn ($request) => $request->url() === 'https://example.com/saldo/12345678900');
+        Http::assertSent(static fn ($request) => $request->url() === 'https://ferramenta.teste/saldo/12345678900');
     }
 
     // ---------- A confirmação explícita ----------
@@ -170,7 +170,7 @@ class CaptainToolsTest extends TestCase
         [$t, $assistantId] = $this->office();
         $tool = $t['client']->post("/captain/tools/assistants/$assistantId/custom", [
             'title' => 'Abrir chamado',
-            'endpointUrl' => 'https://example.com/chamados/{{ assunto }}',
+            'endpointUrl' => 'https://ferramenta.teste/chamados/{{ assunto }}',
             'httpMethod' => 'POST',
             'params' => [['name' => 'assunto']],
         ])->json();
@@ -196,7 +196,7 @@ class CaptainToolsTest extends TestCase
         [$t, $assistantId] = $this->office();
         $tool = $t['client']->post("/captain/tools/assistants/$assistantId/custom", [
             'title' => 'Abrir chamado',
-            'endpointUrl' => 'https://example.com/chamados/{{ assunto }}',
+            'endpointUrl' => 'https://ferramenta.teste/chamados/{{ assunto }}',
             'httpMethod' => 'POST',
             'params' => [['name' => 'assunto']],
         ])->json();
@@ -206,7 +206,7 @@ class CaptainToolsTest extends TestCase
         $paused = $t['client']->post('/captain/playground', ['message' => 'Abra um chamado.', 'assistantId' => $assistantId])->assertOk();
         $callId = $paused->json('pending.0.callId');
 
-        Http::fake(['example.com/*' => Http::response(['numero' => 4210], 201)]);
+        Http::fake(['ferramenta.teste/*' => Http::response(['numero' => 4210], 201)]);
         $r = $t['client']->post('/captain/runs/'.$paused->json('runId').'/resume', [
             'decisions' => [['callId' => $callId, 'approved' => true]],
         ])->assertOk();
@@ -230,7 +230,7 @@ class CaptainToolsTest extends TestCase
         [$t, $assistantId] = $this->office();
         $tool = $t['client']->post("/captain/tools/assistants/$assistantId/custom", [
             'title' => 'Abrir chamado',
-            'endpointUrl' => 'https://example.com/chamados/{{ assunto }}',
+            'endpointUrl' => 'https://ferramenta.teste/chamados/{{ assunto }}',
             'httpMethod' => 'POST',
             'params' => [['name' => 'assunto']],
         ])->json();
@@ -255,7 +255,7 @@ class CaptainToolsTest extends TestCase
         [$t, $assistantId] = $this->office();
         $tool = $t['client']->post("/captain/tools/assistants/$assistantId/custom", [
             'title' => 'Abrir chamado',
-            'endpointUrl' => 'https://example.com/chamados/{{ a }}',
+            'endpointUrl' => 'https://ferramenta.teste/chamados/{{ a }}',
             'httpMethod' => 'POST',
             'params' => [['name' => 'a']],
         ])->json();
@@ -274,7 +274,7 @@ class CaptainToolsTest extends TestCase
         [$t, $assistantId] = $this->office();
         $tool = $t['client']->post("/captain/tools/assistants/$assistantId/custom", [
             'title' => 'Abrir chamado',
-            'endpointUrl' => 'https://example.com/chamados/{{ a }}',
+            'endpointUrl' => 'https://ferramenta.teste/chamados/{{ a }}',
             'httpMethod' => 'POST',
             'params' => [['name' => 'a']],
         ])->json();
@@ -296,7 +296,7 @@ class CaptainToolsTest extends TestCase
         [$t, $assistantId] = $this->office();
         $tool = $t['client']->post("/captain/tools/assistants/$assistantId/custom", [
             'title' => 'Abrir chamado',
-            'endpointUrl' => 'https://example.com/chamados/{{ a }}',
+            'endpointUrl' => 'https://ferramenta.teste/chamados/{{ a }}',
             'httpMethod' => 'POST',
             'params' => [['name' => 'a']],
         ])->json();
@@ -321,14 +321,14 @@ class CaptainToolsTest extends TestCase
     /** @return array<string, mixed> o servidor criado, já com as ferramentas lidas */
     private function connectServer(array $t, string $assistantId, array $tools): array
     {
-        Http::fake(['example.com/*' => Http::sequence()
+        Http::fake(['ferramenta.teste/*' => Http::sequence()
             ->push(['jsonrpc' => '2.0', 'id' => 1, 'result' => ['protocolVersion' => '2025-06-18', 'serverInfo' => ['name' => 'Exemplo']]], 200, ['Mcp-Session-Id' => 'sessao-1'])
             ->push(['jsonrpc' => '2.0', 'id' => 2, 'result' => ['tools' => $tools]], 200),
         ]);
 
         return $t['client']->post("/captain/tools/assistants/$assistantId/mcp", [
             'name' => 'Exemplo',
-            'url' => 'https://example.com/mcp',
+            'url' => 'https://ferramenta.teste/mcp',
         ])->assertStatus(201)->json();
     }
 
@@ -368,7 +368,7 @@ class CaptainToolsTest extends TestCase
         }
 
         // A de consulta roda na hora.
-        Http::fake(['example.com/*' => Http::sequence()
+        Http::fake(['ferramenta.teste/*' => Http::sequence()
             ->push(['jsonrpc' => '2.0', 'id' => 1, 'result' => ['protocolVersion' => '2025-06-18']], 200)
             ->push(['jsonrpc' => '2.0', 'id' => 2, 'result' => ['content' => [['type' => 'text', 'text' => 'Maria Souza']]]], 200),
         ]);
@@ -390,7 +390,7 @@ class CaptainToolsTest extends TestCase
 
         // Uma fila só para as duas conversas (ligar e reler): um segundo `Http::fake` não substituiria o primeiro, e a
         // fila esgotada faria a releitura falhar em vez de trazer a lista nova.
-        Http::fake(['example.com/*' => Http::sequence()
+        Http::fake(['ferramenta.teste/*' => Http::sequence()
             ->push(['jsonrpc' => '2.0', 'id' => 1, 'result' => ['protocolVersion' => '2025-06-18', 'serverInfo' => ['name' => 'Exemplo']]], 200, ['Mcp-Session-Id' => 'sessao-1'])
             ->push(['jsonrpc' => '2.0', 'id' => 2, 'result' => ['tools' => [
                 ['name' => 'buscar_cliente', 'description' => 'Busca um cliente.', 'inputSchema' => ['type' => 'object'], 'annotations' => ['readOnlyHint' => true]],
@@ -404,7 +404,7 @@ class CaptainToolsTest extends TestCase
 
         $server = $t['client']->post("/captain/tools/assistants/$assistantId/mcp", [
             'name' => 'Exemplo',
-            'url' => 'https://example.com/mcp',
+            'url' => 'https://ferramenta.teste/mcp',
         ])->assertStatus(201)->json();
         $tool = CaptainMcpTool::query()->where('mcpServerId', $server['id'])->firstOrFail();
         $t['client']->patch('/captain/tools/mcp/tools/'.$tool->id, ['approved' => true])->assertOk();
@@ -420,11 +420,11 @@ class CaptainToolsTest extends TestCase
     public function test_credencial_recusada_pelo_servidor_aparece_na_tela(): void
     {
         [$t, $assistantId] = $this->office();
-        Http::fake(['example.com/*' => Http::response(['error' => 'unauthorized'], 401)]);
+        Http::fake(['ferramenta.teste/*' => Http::response(['error' => 'unauthorized'], 401)]);
 
         $server = $t['client']->post("/captain/tools/assistants/$assistantId/mcp", [
             'name' => 'Exemplo',
-            'url' => 'https://example.com/mcp',
+            'url' => 'https://ferramenta.teste/mcp',
             'authType' => 'token',
             'token' => 'token-do-escritorio',
         ])->assertStatus(201)->json();

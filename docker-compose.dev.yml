@@ -10,6 +10,9 @@ services:
   setup:
     volumes: *backend-volumes
   app:
+    # O mesmo nome de teste que o contêiner das verificações resolve: os testes das ferramentas do Captain
+    # rodam aqui no desenvolvimento, e o guarda contra SSRF resolve o nome antes de chamar.
+    extra_hosts: ['ferramenta.teste:203.0.113.10']
     volumes:
       - ./backend:/var/www/html
       - backend-vendor:/var/www/html/vendor

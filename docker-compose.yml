@@ -413,6 +413,10 @@ services:
   #   docker compose --profile checks run --rm -v /tmp/repo.tar:/tmp/repo.tar:ro checks /tmp/repo.tar backend-tests
   checks:
     profiles: [checks]
+    # Os testes das ferramentas do Captain batem num endereço público de verdade (o guarda contra SSRF
+    # resolve o nome antes de chamar), e o contêiner não tem DNS: este nome de teste resolve pelo
+    # /etc/hosts, numa faixa reservada para documentação (RFC 5737), e a chamada em si é simulada.
+    extra_hosts: ['ferramenta.teste:203.0.113.10']
     build:
       context: .
       dockerfile: infra/docker/backend.Dockerfile
