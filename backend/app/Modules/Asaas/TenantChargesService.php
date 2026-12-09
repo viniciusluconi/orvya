@@ -2,17 +2,11 @@
 
 namespace App\Modules\Asaas;
 
-use App\Core\Errors\AppError;
-use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Services\EngineClient;
-use App\Core\Support\Js;
 use App\Models\Contact;
-use App\Models\FinancialAccount;
 use App\Modules\Charges\ChargeProviderRegistry;
 use App\Modules\Charges\ProviderChargeMirrorService;
-use Illuminate\Support\Str;
-use Throwable;
 
 /**
  * Cobranças avulsas do escritório (Financeiro › Cobranças): espelho das cobranças no provedor credenciado na conta
@@ -39,6 +33,7 @@ class TenantChargesService
         private TenantChargeInvoices $invoices,
         private TenantChargeMirrorOps $mirrorOps,
         private TenantChargeCarnets $carnets,
+        private TenantChargeWrites $writes,
     ) {}
 
     /** Versão do cache da aba por conta: incrementar invalida as consultas em cache (escritas e notificações). */
@@ -75,139 +70,24 @@ class TenantChargesService
     /** @return array<string, mixed> */
     public function create(array $input): array
     {
-        [$account, $gw] = $this->accounts->credentialed($input['accountId']);
-        if (! $account->isActive) {
-            throw Errors::field('accountId', 'Conta inativa');
-        }
-        if (strcmp($input['dueDate'], TenantChargeFormat::todaySP()) < 0) {
-            throw Errors::field('dueDate', 'A data de vencimento deve ser hoje ou futura.');
-        }
-        $contact = Contact::query()->where('id', $input['contactId'])->whereNull('deletedAt')->first();
-        if (! $contact) {
-            throw Errors::field('contactId', 'Cliente não encontrado.');
-        }
-        $this->rules->requireSupported($gw, $input);
-        ['customer' => $customer, 'payer' => $payer] = $this->tenantAsaas->customerFor($account, $gw, $contact);
-        $value = Js::number($input['value']);
-        $externalReference = 'charge:'.Str::uuid();
-        $payment = $gw->createPayment(array_merge(
-            ['customer' => $customer, 'payer' => $payer, 'billingType' => $input['billingType'], 'dueDate' => $input['dueDate']],
-            ($input['description'] ?? null) !== null ? ['description' => $input['description']] : [],
-            ['externalReference' => $externalReference, 'postalService' => $input['postalService']],
-            $this->rules->adjustments($input),
-            $input['installmentCount'] > 1 ? ['installmentCount' => $input['installmentCount'], 'totalValue' => $value] : ['value' => $value],
-        ));
-        $this->cache->invalidate($account->id);
-        $this->audit->log([
-            'action' => 'financial.charge.create',
-            'entity' => 'Charge',
-            'entityId' => $payment['id'],
-            'after' => ['accountId' => $account->id, 'contactId' => $contact->id, 'billingType' => $input['billingType'], 'value' => $value, 'dueDate' => $input['dueDate'], 'installmentCount' => $input['installmentCount'], 'externalReference' => $externalReference],
-        ]);
-        $cus = [$customer => ['name' => $contact->name, 'email' => $contact->emails[0]['address'] ?? null, 'contactId' => $contact->id]];
-
-        return $this->views->view($payment, $cus, []);
+        return $this->writes->create($input);
     }
 
     /** @return array<string, mixed> */
     public function update(string $id, array $input): array
     {
-        [$account, $gw] = $this->accounts->credentialed($input['accountId']);
-        $p = $this->rules->payment($gw, $id);
-        if (TenantChargeFormat::originOf($p)) {
-            throw Errors::rule('CHARGE_LINKED', 'Esta cobrança foi gerada por um lançamento ou fatura do Orvya. Altere-a pelo registro de origem.');
-        }
-        if (! TenantChargeFormat::isEditable($p['status'] ?? null)) {
-            throw Errors::conflict('CHARGE_NOT_EDITABLE', 'Somente cobranças aguardando pagamento ou vencidas podem ser alteradas.');
-        }
-        if (strcmp($input['dueDate'], TenantChargeFormat::todaySP()) < 0 && $input['dueDate'] !== ($p['dueDate'] ?? null)) {
-            throw Errors::field('dueDate', 'A data de vencimento deve ser hoje ou futura.');
-        }
-        $this->rules->requireEditable($gw, $p, $input);
-        // Provedores que só alteram o vencimento (Efí) recebem a data apenas quando ela muda.
-        $fullUpdate = in_array('value', $gw->capabilities['editableFields'], true);
-        $updated = $gw->updatePayment($id, array_merge(
-            ['billingType' => $input['billingType'], 'value' => Js::number($input['value'])],
-            $fullUpdate || $input['dueDate'] !== ($p['dueDate'] ?? null) ? ['dueDate' => $input['dueDate']] : [],
-            ['description' => $input['description'] ?? '', 'postalService' => $input['postalService']],
-            $this->rules->adjustments($input),
-        ));
-        $this->cache->invalidate($account->id);
-        $this->audit->log([
-            'action' => 'financial.charge.update',
-            'entity' => 'Charge',
-            'entityId' => $id,
-            'before' => ['value' => $p['value'] ?? null, 'dueDate' => $p['dueDate'] ?? null, 'billingType' => $p['billingType'] ?? null, 'description' => $p['description'] ?? null],
-            'after' => ['value' => Js::number($input['value']), 'dueDate' => $input['dueDate'], 'billingType' => $input['billingType'], 'description' => $input['description'] ?? null],
-        ]);
-        $cus = $this->data->customers($account, $gw, [$updated['customer'] ?? '']);
-        $inv = $this->data->invoices($account, $gw, false);
-
-        return $this->views->view($updated, $cus, $inv);
-    }
-
-    private function removeOne(FinancialAccount $account, object $gw, string $id): void
-    {
-        $p = $this->rules->payment($gw, $id);
-        if (TenantChargeFormat::isPaid($p['status'] ?? null)) {
-            throw Errors::conflict('CHARGE_ALREADY_PAID', 'A cobrança já foi paga e não pode ser removida.');
-        }
-        if (! TenantChargeFormat::isEditable($p['status'] ?? null)) {
-            throw Errors::conflict('CHARGE_NOT_REMOVABLE', 'Somente cobranças aguardando pagamento ou vencidas podem ser removidas.');
-        }
-        $origin = TenantChargeFormat::originOf($p);
-        // Cobrança de lançamento/fatura: o cancelamento também atualiza o registro de origem.
-        if ($origin) {
-            try {
-                $this->tenantAsaas->cancelCharge($origin['kind'], $origin['id']);
-            } catch (AppError $e) {
-                if ($e->status !== 404) {
-                    throw $e;
-                }
-                $gw->deletePayment($id);
-            }
-        } else {
-            $gw->deletePayment($id);
-        }
-        $this->audit->log(['action' => 'financial.charge.remove', 'entity' => 'Charge', 'entityId' => $id, 'before' => ['accountId' => $account->id, 'value' => $p['value'] ?? null, 'dueDate' => $p['dueDate'] ?? null, 'status' => $p['status'] ?? null, 'origin' => $origin['kind'] ?? null]]);
+        return $this->writes->update($id, $input);
     }
 
     public function remove(string $id, string $accountId): void
     {
-        [$account, $gw] = $this->accounts->credentialed($accountId);
-        try {
-            if (str_starts_with($id, 'carnet:')) {
-                $this->carnets->cancelCarnetOf($account, $gw, substr($id, 7));
-
-                return;
-            }
-            $this->removeOne($account, $gw, $id);
-        } finally {
-            $this->cache->invalidate($account->id);
-        }
+        $this->writes->remove($id, $accountId);
     }
 
     /** @return array{removed: int, failed: list<array{id: string, message: string}>} */
     public function removeMany(string $accountId, array $ids): array
     {
-        [$account, $gw] = $this->accounts->credentialed($accountId);
-        $failed = [];
-        $removed = 0;
-        foreach (array_values(array_unique($ids)) as $id) {
-            try {
-                if (str_starts_with($id, 'carnet:')) {
-                    $this->carnets->cancelCarnetOf($account, $gw, substr($id, 7));
-                } else {
-                    $this->removeOne($account, $gw, $id);
-                }
-                $removed++;
-            } catch (Throwable $e) {
-                $failed[] = ['id' => $id, 'message' => $e->getMessage()];
-            }
-        }
-        $this->cache->invalidate($account->id);
-
-        return ['removed' => $removed, 'failed' => $failed];
+        return $this->writes->removeMany($accountId, $ids);
     }
 
     // ------------------------------------------------------------------ nota fiscal (NFS-e)
