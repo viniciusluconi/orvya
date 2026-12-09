@@ -34,20 +34,19 @@ use Throwable;
  */
 class TenantChargesService
 {
-    private const CACHE_TTL = 60;
-
     public function __construct(
         private ChargeProviderRegistry $charges,
         private TenantAsaasService $tenantAsaas,
         private AuditService $audit,
         private ProviderChargeMirrorService $mirror,
         private EngineClient $engine,
+        private TenantChargeCache $cache,
     ) {}
 
     /** Versão do cache da aba por conta: incrementar invalida as consultas em cache (escritas e notificações). */
     public static function chargesCacheVersionKey(string $accountId): string
     {
-        return "asaas:charges:v:$accountId";
+        return TenantChargeCache::chargesCacheVersionKey($accountId);
     }
 
     // ------------------------------------------------------------------ conta e cache
@@ -64,29 +63,6 @@ class TenantChargesService
         }
 
         return [$account, $this->charges->forAccount($account)];
-    }
-
-    private function invalidate(string $accountId): void
-    {
-        Redis::connection()->incr(self::chargesCacheVersionKey($accountId));
-    }
-
-    private function cached(string $accountId, string $name, bool $fresh, callable $load): mixed
-    {
-        $redis = Redis::connection();
-        $version = $redis->get(self::chargesCacheVersionKey($accountId));
-        $version = $version === false || $version === null ? '0' : (string) $version;
-        $key = "asaas:charges:$accountId:$version:$name";
-        if (! $fresh) {
-            $hit = $redis->get($key);
-            if (Js::truthy($hit)) {
-                return json_decode((string) $hit, true);
-            }
-        }
-        $value = $load();
-        $redis->setex($key, self::CACHE_TTL, (string) json_encode($value, TenantChargeFormat::JSON));
-
-        return $value;
     }
 
     /**
@@ -108,7 +84,7 @@ class TenantChargesService
         } else {
             $from = $q['from'] ?? null;
             $to = $q['to'] ?? null;
-            $all = $this->cached($account->id, 'payments:'.($from ?? '').':'.($to ?? ''), Js::truthy($q['fresh'] ?? null), static fn () => array_values(array_filter($gw->listPayments(['dueFrom' => $from, 'dueTo' => $to]), $notDeleted)));
+            $all = $this->cache->cached($account->id, 'payments:'.($from ?? '').':'.($to ?? ''), Js::truthy($q['fresh'] ?? null), static fn () => array_values(array_filter($gw->listPayments(['dueFrom' => $from, 'dueTo' => $to]), $notDeleted)));
         }
         $source = $q['source'] ?? null;
 
@@ -122,7 +98,7 @@ class TenantChargesService
      */
     private function invoices(FinancialAccount $account, object $gw, bool $fresh): array
     {
-        return $this->cached($account->id, 'invoices', $fresh, static function () use ($account, $gw) {
+        return $this->cache->cached($account->id, 'invoices', $fresh, static function () use ($account, $gw) {
             try {
                 $all = $gw->listInvoices([]);
             } catch (Throwable $e) {
@@ -556,7 +532,7 @@ class TenantChargesService
             $this->adjustments($input),
             $input['installmentCount'] > 1 ? ['installmentCount' => $input['installmentCount'], 'totalValue' => $value] : ['value' => $value],
         ));
-        $this->invalidate($account->id);
+        $this->cache->invalidate($account->id);
         $this->audit->log([
             'action' => 'financial.charge.create',
             'entity' => 'Charge',
@@ -601,7 +577,7 @@ class TenantChargesService
             ['description' => $input['description'] ?? '', 'postalService' => $input['postalService']],
             $this->adjustments($input),
         ));
-        $this->invalidate($account->id);
+        $this->cache->invalidate($account->id);
         $this->audit->log([
             'action' => 'financial.charge.update',
             'entity' => 'Charge',
@@ -652,7 +628,7 @@ class TenantChargesService
             }
             $this->removeOne($account, $gw, $id);
         } finally {
-            $this->invalidate($account->id);
+            $this->cache->invalidate($account->id);
         }
     }
 
@@ -674,7 +650,7 @@ class TenantChargesService
                 $failed[] = ['id' => $id, 'message' => $e->getMessage()];
             }
         }
-        $this->invalidate($account->id);
+        $this->cache->invalidate($account->id);
 
         return ['removed' => $removed, 'failed' => $failed];
     }
@@ -747,7 +723,7 @@ class TenantChargesService
             'municipalServiceName' => $input['municipalServiceName'],
             'taxes' => $input['taxes'],
         ]);
-        $this->invalidate($account->id);
+        $this->cache->invalidate($account->id);
         $this->audit->log(['action' => 'financial.charge.invoice', 'entity' => 'Charge', 'entityId' => $id, 'after' => ['invoiceId' => $invoice['id'], 'status' => $invoice['status'] ?? null, 'value' => Js::number($input['value']), 'effectiveDate' => $input['effectiveDate']]]);
 
         return ['id' => $invoice['id'], 'status' => $invoice['status'] ?? null, 'number' => $invoice['number'] ?? null, 'pdfUrl' => $invoice['pdfUrl'] ?? null];
@@ -816,7 +792,7 @@ class TenantChargesService
             throw Errors::conflict('CHARGE_NOT_EDITABLE', 'Somente cobranças em aberto, vencidas ou pagas podem ser vinculadas.');
         }
         $charge = $this->tenantAsaas->adoptCharge($input['entryId'], $account, $gw, $p);
-        $this->invalidate($account->id);
+        $this->cache->invalidate($account->id);
 
         return $charge;
     }
@@ -962,7 +938,7 @@ class TenantChargesService
             $this->rememberCustomer($account, $provider, (string) $t['customerId'], $contact->id);
             $linked = count(array_filter($this->payments($account, $gw, []), static fn ($p) => ($p['customer'] ?? null) === $t['customerId']));
         }
-        $this->invalidate($account->id);
+        $this->cache->invalidate($account->id);
         $this->audit->log(['action' => 'financial.charge.contact', 'entity' => 'FinancialAccount', 'entityId' => $account->id, 'before' => ['chargeId' => $id, 'contactId' => $t['contactId']], 'after' => ['contactId' => $contact->id, 'linked' => $linked]]);
 
         return ['contact' => ['id' => $contact->id, 'name' => $contact->name], 'linked' => $linked];
@@ -1089,7 +1065,7 @@ class TenantChargesService
         if ($after) {
             $this->tenantAsaas->ingestRemoteState($account, $gw->provider, $after, ['eventId' => "settle_$id"]);
         }
-        $this->invalidate($account->id);
+        $this->cache->invalidate($account->id);
         $this->audit->log(['action' => 'financial.charge.settle', 'entity' => 'Charge', 'entityId' => $id, 'before' => ['status' => $p['status'] ?? null], 'after' => ['status' => $after['status'] ?? null]]);
 
         return $this->detail($id, $accountId);
@@ -1111,7 +1087,7 @@ class TenantChargesService
             throw Errors::field('dueDate', 'O novo vencimento deve ser posterior a hoje.');
         }
         $gw->updatePayment($id, ['dueDate' => $input['dueDate']]);
-        $this->invalidate($account->id);
+        $this->cache->invalidate($account->id);
         $this->audit->log(['action' => 'financial.charge.dueDate', 'entity' => 'Charge', 'entityId' => $id, 'before' => ['dueDate' => $p['dueDate'] ?? null], 'after' => ['dueDate' => $input['dueDate']]]);
 
         return $this->detail($id, $input['accountId']);
@@ -1144,7 +1120,7 @@ class TenantChargesService
         try {
             $this->cancelCarnetOf($account, $gw, $carnetId);
         } finally {
-            $this->invalidate($account->id);
+            $this->cache->invalidate($account->id);
         }
 
         return $this->carnet($carnetId, $accountId);
