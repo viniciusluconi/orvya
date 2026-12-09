@@ -77,14 +77,43 @@ vi.mock('./NewsCards', () => ({
   ),
 }));
 
+/** Desfaz a troca do `matchMedia` feita por `telaEstreita`. */
+let restoreMatchMedia: (() => void) | null = null;
+
 afterEach(() => {
   cleanup();
+  restoreMatchMedia?.();
+  restoreMatchMedia = null;
   oab.visible = false;
   oab.later.mockReset();
   news.items = [];
   news.dismiss.mockClear();
   Object.assign(auth, { status: 'TRIAL', subscriptionStatus: 'TRIAL', daysLeft: 12, canManage: true });
 });
+
+/**
+ * Tela estreita (abaixo de 1280 px), onde o card do fim do menu mostra o teste grátis: desde 09/12/2026 o aviso do
+ * teste mora na barra superior e `useOfficePlanNotice` esconde o card do teste onde o cabeçalho o cabe. O
+ * `src/test/setup.ts` simula desktop — toda consulta `min-width` casa —, então os casos do card do teste trocam o
+ * `matchMedia` por este. `semAnimacao` liga o "prefers-reduced-motion", para a saída do card dispensado não esperar os
+ * 500 ms da transição.
+ */
+function telaEstreita(semAnimacao = false) {
+  const previous = window.matchMedia;
+  restoreMatchMedia = () => {
+    window.matchMedia = previous;
+  };
+  window.matchMedia = ((query: string) => ({
+    matches: query.includes('prefers-reduced-motion') ? semAnimacao : false,
+    media: query,
+    onchange: null,
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+}
 
 const renderAt = (ui: ReactElement, path = '/app/workspace') =>
   render(
@@ -172,6 +201,7 @@ it('no card do Chatwoot: título na cor do tom, complemento em cinza e "Contrata
 });
 
 it('na pilha, as Novidades vêm na frente, depois o lembrete da OAB e o teste grátis por último; o clique na borda troca com o da frente', () => {
+  telaEstreita();
   oab.visible = true;
   news.items = [{ id: 'n1', title: 'Nova agenda', dismissible: true }];
   renderAt(<OfficeNotices />);
@@ -195,6 +225,7 @@ it('na pilha, as Novidades vêm na frente, depois o lembrete da OAB e o teste gr
 });
 
 it('a seta embaixo alterna os cards em sequência: o da frente vai para o fundo e os outros avançam', () => {
+  telaEstreita();
   oab.visible = true;
   news.items = [{ id: 'n1', title: 'Nova agenda', dismissible: true }];
   renderAt(<OfficeNotices />);
@@ -226,25 +257,19 @@ it('a assinatura que pede ação fica na frente das Novidades', () => {
 });
 
 it('"Dispensar tudo" tira as Novidades e o lembrete da OAB, e o teste grátis fica', async () => {
-  const media = window.matchMedia;
-  // Sem animação (quem pede menos movimento), a saída não espera os 500 ms.
-  window.matchMedia = vi.fn().mockReturnValue({ matches: true }) as unknown as typeof window.matchMedia;
-  try {
-    oab.visible = true;
-    news.items = [{ id: 'n1', title: 'Nova agenda', dismissible: true }];
-    renderAt(<OfficeNotices />);
-    fireEvent.click(screen.getByRole('button', { name: 'Dispensar tudo' }));
-    expect(document.querySelector<HTMLElement>('[data-slot="news-card"]')!.dataset.leaving).toBe('true');
-    expect(document.querySelector<HTMLElement>('[data-slot="welcome-oab-reminder"]')!.dataset.leaving).toBe(
-      'true',
-    );
-    // O teste grátis vem para a frente enquanto os outros saem.
-    expect(card()!.dataset.deck).toBe('front');
-    await waitFor(() => expect(news.dismiss).toHaveBeenCalledWith('n1'));
-    expect(oab.later).toHaveBeenCalled();
-  } finally {
-    window.matchMedia = media;
-  }
+  telaEstreita(true);
+  oab.visible = true;
+  news.items = [{ id: 'n1', title: 'Nova agenda', dismissible: true }];
+  renderAt(<OfficeNotices />);
+  fireEvent.click(screen.getByRole('button', { name: 'Dispensar tudo' }));
+  expect(document.querySelector<HTMLElement>('[data-slot="news-card"]')!.dataset.leaving).toBe('true');
+  expect(document.querySelector<HTMLElement>('[data-slot="welcome-oab-reminder"]')!.dataset.leaving).toBe(
+    'true',
+  );
+  // O teste grátis vem para a frente enquanto os outros saem.
+  expect(card()!.dataset.deck).toBe('front');
+  await waitFor(() => expect(news.dismiss).toHaveBeenCalledWith('n1'));
+  expect(oab.later).toHaveBeenCalled();
 });
 
 it('no teste, mostra os dias a toda a equipe e o Contratar só a quem gerencia o plano, fora da contratação', () => {
@@ -350,6 +375,11 @@ it('desenha o aviso com o ícone de atenção, a ação levando ao plano e o íc
 });
 
 it('usa o escritório atual e some quando a assinatura está ativa', () => {
+  // No desktop o teste grátis fica na barra superior, e não no card do fim do menu (09/12/2026).
+  renderAt(<OfficePlanCard />);
+  expect(card()).toBeNull();
+  cleanup();
+  telaEstreita();
   renderAt(<OfficePlanCard />);
   expect(screen.getByRole('link', { name: 'Contratar' }).getAttribute('href')).toBe('/app/plan');
   cleanup();
