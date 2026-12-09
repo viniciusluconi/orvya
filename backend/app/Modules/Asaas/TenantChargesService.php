@@ -43,6 +43,7 @@ class TenantChargesService
         private TenantChargeCache $cache,
         private TenantChargeAccount $accounts,
         private TenantChargeViews $views,
+        private TenantChargeRules $rules,
     ) {}
 
     /** Versão do cache da aba por conta: incrementar invalida as consultas em cache (escritas e notificações). */
@@ -308,70 +309,6 @@ class TenantChargesService
 
     // ------------------------------------------------------------------ emissão, edição e remoção
 
-    /** @return array{fine: array<string, mixed>, interest: array<string, mixed>, discount: array<string, mixed>} */
-    private function adjustments(array $input): array
-    {
-        return [
-            'interest' => ['value' => $input['interestPct']],
-            'fine' => ['value' => $input['fine']['value'], 'type' => $input['fine']['type']],
-            'discount' => ['value' => $input['discount']['value'], 'type' => $input['discount']['type'], 'dueDateLimitDays' => $input['discount']['dueDateLimitDays']],
-        ];
-    }
-
-    /** Recursos que o provedor da conta não oferece são recusados antes de qualquer chamada. */
-    private function requireSupported(object $gw, array $input): void
-    {
-        $c = $gw->capabilities;
-        $label = TenantChargeFormat::label($gw);
-        if (! in_array($input['billingType'], $c['billingTypes'], true)) {
-            throw Errors::field('billingType', "Forma de pagamento não disponível nas cobranças do $label.");
-        }
-        if ($input['installmentCount'] > 1 && ! Js::truthy($c['installments'])) {
-            throw Errors::field('installmentCount', "O parcelamento não está disponível nas cobranças do $label.");
-        }
-        if ($input['installmentCount'] > 1 && Js::truthy($c['installmentBillingTypes']) && ! in_array($input['billingType'], $c['installmentBillingTypes'], true)) {
-            $types = implode(' ou ', array_map(static fn ($t) => isset(Schemas::CHARGE_BILLING_TYPE_LABEL[$t]) ? mb_strtolower(Schemas::CHARGE_BILLING_TYPE_LABEL[$t]) : $t, $c['installmentBillingTypes']));
-            throw Errors::field('installmentCount', "No $label, o parcelamento é feito pelo $types.");
-        }
-        if ($input['billingType'] === 'CARNET' && $input['discount']['value'] > 0) {
-            throw Errors::field('discount', 'O carnê não aceita desconto.');
-        }
-        if ($input['fine']['type'] === 'FIXED' && $input['fine']['value'] > 0 && ! Js::truthy($c['fixedFine'])) {
-            throw Errors::field('fine', "No $label, a multa é somente percentual.");
-        }
-        if ($input['postalService'] && ! Js::truthy($c['postalService'])) {
-            throw Errors::field('postalService', "O envio pelos Correios não está disponível no $label.");
-        }
-    }
-
-    /** Alterações fora dos campos editáveis do provedor (na Efí, só o vencimento) são recusadas. */
-    private function requireEditable(object $gw, array $p, array $input): void
-    {
-        $allowed = $gw->capabilities['editableFields'];
-        $changed = [
-            'value' => TenantChargeFormat::cents(Js::number($input['value'])) !== TenantChargeFormat::cents(Js::number($p['value'] ?? 0)),
-            'billingType' => $input['billingType'] !== ($p['billingType'] ?? null),
-            'description' => ($input['description'] ?? '') !== ($p['description'] ?? ''),
-            'postalService' => Js::truthy($input['postalService']) !== Js::truthy($p['postalService'] ?? null),
-        ];
-        $blocked = [];
-        foreach ($changed as $field => $diff) {
-            if ($diff && ! in_array($field, $allowed, true)) {
-                $blocked[] = $field;
-            }
-        }
-        if ($blocked !== []) {
-            throw new AppError(422, 'CHARGE_UNSUPPORTED', 'No '.TenantChargeFormat::label($gw).', só é possível alterar o vencimento de uma cobrança emitida.', ['fields' => $blocked]);
-        }
-    }
-
-    private function requireInvoices(object $gw): void
-    {
-        if (! Js::truthy($gw->capabilities['invoices'] ?? null)) {
-            throw new AppError(422, 'CHARGE_UNSUPPORTED', 'A nota fiscal (NFS-e) não está disponível nas cobranças do '.TenantChargeFormat::label($gw).'.');
-        }
-    }
-
     /** @return array<string, mixed> */
     public function create(array $input): array
     {
@@ -386,7 +323,7 @@ class TenantChargesService
         if (! $contact) {
             throw Errors::field('contactId', 'Cliente não encontrado.');
         }
-        $this->requireSupported($gw, $input);
+        $this->rules->requireSupported($gw, $input);
         ['customer' => $customer, 'payer' => $payer] = $this->tenantAsaas->customerFor($account, $gw, $contact);
         $value = Js::number($input['value']);
         $externalReference = 'charge:'.Str::uuid();
@@ -394,7 +331,7 @@ class TenantChargesService
             ['customer' => $customer, 'payer' => $payer, 'billingType' => $input['billingType'], 'dueDate' => $input['dueDate']],
             ($input['description'] ?? null) !== null ? ['description' => $input['description']] : [],
             ['externalReference' => $externalReference, 'postalService' => $input['postalService']],
-            $this->adjustments($input),
+            $this->rules->adjustments($input),
             $input['installmentCount'] > 1 ? ['installmentCount' => $input['installmentCount'], 'totalValue' => $value] : ['value' => $value],
         ));
         $this->cache->invalidate($account->id);
@@ -409,21 +346,11 @@ class TenantChargesService
         return $this->views->view($payment, $cus, []);
     }
 
-    private function payment(object $gw, string $id): array
-    {
-        $p = $gw->getPayment($id);
-        if (! $p || Js::truthy($p['deleted'] ?? null)) {
-            throw Errors::notFound('Cobrança não encontrada no provedor da conta.');
-        }
-
-        return $p;
-    }
-
     /** @return array<string, mixed> */
     public function update(string $id, array $input): array
     {
         [$account, $gw] = $this->accounts->credentialed($input['accountId']);
-        $p = $this->payment($gw, $id);
+        $p = $this->rules->payment($gw, $id);
         if (TenantChargeFormat::originOf($p)) {
             throw Errors::rule('CHARGE_LINKED', 'Esta cobrança foi gerada por um lançamento ou fatura do Orvya. Altere-a pelo registro de origem.');
         }
@@ -433,14 +360,14 @@ class TenantChargesService
         if (strcmp($input['dueDate'], TenantChargeFormat::todaySP()) < 0 && $input['dueDate'] !== ($p['dueDate'] ?? null)) {
             throw Errors::field('dueDate', 'A data de vencimento deve ser hoje ou futura.');
         }
-        $this->requireEditable($gw, $p, $input);
+        $this->rules->requireEditable($gw, $p, $input);
         // Provedores que só alteram o vencimento (Efí) recebem a data apenas quando ela muda.
         $fullUpdate = in_array('value', $gw->capabilities['editableFields'], true);
         $updated = $gw->updatePayment($id, array_merge(
             ['billingType' => $input['billingType'], 'value' => Js::number($input['value'])],
             $fullUpdate || $input['dueDate'] !== ($p['dueDate'] ?? null) ? ['dueDate' => $input['dueDate']] : [],
             ['description' => $input['description'] ?? '', 'postalService' => $input['postalService']],
-            $this->adjustments($input),
+            $this->rules->adjustments($input),
         ));
         $this->cache->invalidate($account->id);
         $this->audit->log([
@@ -458,7 +385,7 @@ class TenantChargesService
 
     private function removeOne(FinancialAccount $account, object $gw, string $id): void
     {
-        $p = $this->payment($gw, $id);
+        $p = $this->rules->payment($gw, $id);
         if (TenantChargeFormat::isPaid($p['status'] ?? null)) {
             throw Errors::conflict('CHARGE_ALREADY_PAID', 'A cobrança já foi paga e não pode ser removida.');
         }
@@ -526,8 +453,8 @@ class TenantChargesService
     public function invoice(string $id, string $accountId): array
     {
         [$account, $gw] = $this->accounts->credentialed($accountId);
-        $this->requireInvoices($gw);
-        $p = $this->payment($gw, $id);
+        $this->rules->requireInvoices($gw);
+        $p = $this->rules->payment($gw, $id);
         try {
             $list = $gw->listInvoices(['payment' => $id]);
         } catch (Throwable $e) {
@@ -554,8 +481,8 @@ class TenantChargesService
     public function issueInvoice(string $id, array $input): array
     {
         [$account, $gw] = $this->accounts->credentialed($input['accountId']);
-        $this->requireInvoices($gw);
-        $p = $this->payment($gw, $id);
+        $this->rules->requireInvoices($gw);
+        $p = $this->rules->payment($gw, $id);
         if (in_array($p['status'] ?? null, ['REFUNDED', 'REFUND_REQUESTED', 'REFUND_IN_PROGRESS'], true)) {
             throw Errors::conflict('CHARGE_REFUNDED', 'Cobranças estornadas não podem receber nota fiscal.');
         }
@@ -598,7 +525,7 @@ class TenantChargesService
     public function municipalServices(string $accountId, string $q): array
     {
         [, $gw] = $this->accounts->credentialed($accountId);
-        $this->requireInvoices($gw);
+        $this->rules->requireInvoices($gw);
         try {
             return $gw->municipalServices($q);
         } catch (Throwable $e) {
@@ -649,7 +576,7 @@ class TenantChargesService
     public function linkEntry(string $id, array $input): array
     {
         [$account, $gw] = $this->accounts->credentialed($input['accountId']);
-        $p = $this->payment($gw, $id);
+        $p = $this->rules->payment($gw, $id);
         if (Js::truthy($p['externalReference'] ?? null)) {
             throw Errors::conflict('CHARGE_ALREADY_LINKED', 'Esta cobrança já pertence a um registro do Orvya.');
         }
@@ -688,7 +615,7 @@ class TenantChargesService
                 'payer' => ['name' => $row->payerName ?? ($payer['name'] ?? null), 'document' => $document !== '' ? $document : null, 'email' => $payer['email'] ?? null],
             ];
         }
-        $p = $this->payment($gw, $id);
+        $p = $this->rules->payment($gw, $id);
         $customerId = Js::truthy($p['customer'] ?? null) ? (string) $p['customer'] : null;
         if ($customerId === null) {
             throw Errors::rule('CHARGE_WITHOUT_CUSTOMER', 'A cobrança não tem cliente no '.TenantChargeFormat::label($gw).'.');
@@ -855,15 +782,6 @@ class TenantChargesService
 
     // ------------------------------------------------------------------ detalhe e ações do painel do provedor (Efí)
 
-    private function withDetails(object $gw): object
-    {
-        if (! ChargeGatewayUtils::hasDetails($gw)) {
-            throw new AppError(422, 'CHARGE_UNSUPPORTED', 'O detalhamento não está disponível nas cobranças do '.TenantChargeFormat::label($gw).'.');
-        }
-
-        return $gw;
-    }
-
     /**
      * Boleto, link ou parcela de carnê: dados da cobrança e do cliente, histórico, itens e links do provedor.
      *
@@ -872,7 +790,7 @@ class TenantChargesService
     public function detail(string $id, string $accountId): array
     {
         [$account, $gw] = $this->accounts->credentialed($accountId);
-        $d = $this->withDetails($gw)->chargeDetail($id);
+        $d = $this->rules->withDetails($gw)->chargeDetail($id);
         if (! $d || (Js::truthy($d['payment']['deleted'] ?? null) && ($d['history'] ?? []) === [])) {
             throw Errors::notFound('Cobrança não encontrada no provedor da conta.');
         }
@@ -889,7 +807,7 @@ class TenantChargesService
     public function carnet(string $carnetId, string $accountId): array
     {
         [$account, $gw] = $this->accounts->credentialed($accountId);
-        $c = $this->withDetails($gw)->carnetDetail($carnetId);
+        $c = $this->rules->withDetails($gw)->carnetDetail($carnetId);
         if (! $c) {
             throw Errors::notFound('Carnê não encontrado no provedor da conta.');
         }
@@ -921,11 +839,11 @@ class TenantChargesService
     public function settle(string $id, string $accountId): array
     {
         [$account, $gw] = $this->accounts->credentialed($accountId);
-        $p = $this->payment($gw, $id);
+        $p = $this->rules->payment($gw, $id);
         if (! TenantChargeFormat::isEditable($p['status'] ?? null)) {
             throw Errors::conflict('CHARGE_NOT_EDITABLE', 'Somente cobranças aguardando pagamento ou vencidas podem ser marcadas como pagas.');
         }
-        $this->withDetails($gw)->settle($id);
+        $this->rules->withDetails($gw)->settle($id);
         $after = $gw->getPayment($id);
         if ($after) {
             $this->tenantAsaas->ingestRemoteState($account, $gw->provider, $after, ['eventId' => "settle_$id"]);
@@ -944,7 +862,7 @@ class TenantChargesService
     public function changeDueDate(string $id, array $input): array
     {
         [$account, $gw] = $this->accounts->credentialed($input['accountId']);
-        $p = $this->payment($gw, $id);
+        $p = $this->rules->payment($gw, $id);
         if (! TenantChargeFormat::isEditable($p['status'] ?? null)) {
             throw Errors::conflict('CHARGE_NOT_EDITABLE', 'Somente cobranças aguardando pagamento ou vencidas podem ter o vencimento alterado.');
         }
@@ -960,7 +878,7 @@ class TenantChargesService
 
     private function cancelCarnetOf(FinancialAccount $account, object $gw, string $carnetId): void
     {
-        $c = $this->withDetails($gw)->carnetDetail($carnetId);
+        $c = $this->rules->withDetails($gw)->carnetDetail($carnetId);
         if (! $c) {
             throw Errors::notFound('Carnê não encontrado no provedor da conta.');
         }
@@ -1000,7 +918,7 @@ class TenantChargesService
     public function addNote(array $target, array $input): array
     {
         [$account, $gw] = $this->accounts->credentialed($input['accountId']);
-        $this->withDetails($gw)->addNote($target, $input['description']);
+        $this->rules->withDetails($gw)->addNote($target, $input['description']);
         $this->audit->log(['action' => 'financial.charge.note', 'entity' => 'Charge', 'entityId' => isset($target['carnetId']) ? "carnet:{$target['carnetId']}" : $target['chargeId'], 'after' => ['accountId' => $account->id]]);
 
         return isset($target['carnetId']) ? $this->carnet($target['carnetId'], $input['accountId']) : $this->detail($target['chargeId'], $input['accountId']);
@@ -1015,7 +933,7 @@ class TenantChargesService
     public function resend(array $target, array $input): array
     {
         [, $gw] = $this->accounts->credentialed($input['accountId']);
-        $this->withDetails($gw)->resend($target, $input['email']);
+        $this->rules->withDetails($gw)->resend($target, $input['email']);
         $this->audit->log(['action' => 'financial.charge.resend', 'entity' => 'Charge', 'entityId' => isset($target['carnetId']) ? "carnet:{$target['carnetId']}" : $target['chargeId'], 'after' => ['email' => $input['email']]]);
 
         return ['sent' => true];
