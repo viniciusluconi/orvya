@@ -4,7 +4,6 @@ namespace App\Modules\Subscription;
 
 use App\Core\Context\Ctx;
 use App\Core\Database\Db;
-use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Services\SettingsService;
@@ -51,6 +50,7 @@ class SubscriptionService
         private CheckoutAbandon $abandon,
         private Checkout $checkoutFlow,
         private PlanChange $planChange,
+        private SubscriptionCancellation $cancellation,
     ) {}
 
     /** @return array<string, mixed> */
@@ -201,25 +201,7 @@ class SubscriptionService
 
     public function cancelScheduledChange(string $tenantId): array
     {
-        return $this->lock->withLock($tenantId, function () use ($tenantId) {
-            $s = $this->lookup->load($tenantId);
-            if (! Js::truthy($s->pendingPlanId) && ! Js::truthy($s->pendingCycle)) {
-                throw Errors::notFound('Não há mudança agendada.');
-            }
-            if (PlatformInvoice::admin()->where('subscriptionId', $s->id)->where('kind', 'SUBSCRIPTION')->whereIn('status', B::PAID_STATUSES)
-                ->where('dueDate', '>=', $s->pendingChangeAt ?? $s->currentPeriodEnd ?? Carbon::now())->count()) {
-                throw Errors::conflict('RENEWAL_PAID', 'A renovação desta mudança já foi paga. A mudança será aplicada na data informada.');
-            }
-            if (Js::truthy($s->asaasSubscriptionId) && ! $s->isComplimentary) {
-                $this->gateway->updateRemoteValue($this->gateway->asaas()->platform(), $s, B::subscriptionValue($s, $s->plan), $s->cycle, $s->plan, B::isoOf($s->pendingChangeAt ?? $s->currentPeriodEnd) ?? B::todaySP());
-            }
-            Db::adminTx(function () use ($s, $tenantId) {
-                SubscriptionRows::saveSub($s->id, SubscriptionRows::PENDING_CLEAR);
-                $this->audit->log(['action' => 'subscription.scheduled.cancel', 'entity' => 'Subscription', 'entityId' => $s->id, 'tenantId' => $tenantId, 'before' => ['pendingPlanId' => $s->pendingPlanId, 'pendingCycle' => $s->pendingCycle]]);
-            });
-
-            return $this->views->subscriptionView($this->lookup->load($tenantId));
-        });
+        return $this->cancellation->cancelScheduledChange($tenantId);
     }
 
     /**
@@ -229,157 +211,19 @@ class SubscriptionService
      */
     public function cancel(string $tenantId, array $input, ?string $expectedVersion = null): array
     {
-        return $this->lock->withLock($tenantId, function () use ($tenantId, $input, $expectedVersion) {
-            $s = $this->lookup->load($tenantId);
-            if (Js::truthy($expectedVersion) && SubscriptionRows::iso($s->updatedAt) !== $expectedVersion) {
-                throw Errors::conflict('PREVIEW_CHANGED', 'A assinatura mudou. Confira uma nova prévia antes de confirmar.');
-            }
-            if ($s->status === 'CANCELED') {
-                throw Errors::conflict('ALREADY_CANCELED', 'A assinatura já está cancelada.');
-            }
-            $gw = Js::truthy($s->asaasSubscriptionId) || in_array($s->asaasStatus ?? '', ['ISSUING', 'VERIFYING'], true) ? $this->gateway->asaas()->platform() : null;
-            if ($gw) {
-                $s = $this->gateway->recoverIssuingSubscription($s, $gw);
-            }
-            $reason = mb_substr(implode(' — ', array_filter([$input['reason'] ?? null, $input['detail'] ?? null], [Js::class, 'truthy'])), 0, 1000);
-            if (($input['when'] ?? null) === 'PERIOD_END') {
-                $now = Carbon::now();
-                $cancelAt = $s->status === 'PENDING_PAYMENT' ? $now
-                    : ($s->currentPeriodEnd && $s->currentPeriodEnd->gt($now) ? $s->currentPeriodEnd
-                        : ($s->status === 'TRIAL' && $s->tenant->trialEndsAt && $s->tenant->trialEndsAt->gt($now) ? $s->tenant->trialEndsAt : $now));
-                // Assinatura de outro ambiente não existe nesta conta: o cancelamento segue só no Orvya.
-                if (SubscriptionGateway::inEnvironment($gw, $s->asaasSubscriptionId)) {
-                    $gw->updateSubscription($s->asaasSubscriptionId, ['status' => 'INACTIVE']);
-                    foreach (B::arrList($gw->subscriptionPayments($s->asaasSubscriptionId)) as $p) {
-                        if (empty($p['deleted']) && strcmp((string) $p['dueDate'], B::isoOf($cancelAt)) >= 0 && in_array($p['status'] ?? null, ['PENDING', 'OVERDUE'], true)) {
-                            $gw->deletePayment($p['id']);
-                            PlatformInvoice::admin()->where('asaasPaymentId', $p['id'])->whereIn('status', ['PENDING', 'OVERDUE'])->update(['status' => 'CANCELED', 'canceledAt' => Carbon::now(), 'updatedAt' => Carbon::now()]);
-                        }
-                    }
-                }
-                Db::adminTx(function () use ($s, $cancelAt, $reason, $tenantId) {
-                    SubscriptionRows::saveSub($s->id, ['cancelAt' => $cancelAt, 'cancelReason' => $reason, 'asaasStatus' => Js::truthy($s->asaasSubscriptionId) ? 'INACTIVE' : $s->asaasStatus, 'lastAsaasOpAt' => Carbon::now()] + SubscriptionRows::PENDING_CLEAR);
-                    $this->audit->log(['action' => 'subscription.cancel', 'entity' => 'Subscription', 'entityId' => $s->id, 'tenantId' => $tenantId, 'before' => ['status' => $s->status], 'after' => ['when' => 'PERIOD_END', 'cancelAt' => $cancelAt], 'reason' => $reason]);
-                });
-                if ($cancelAt->lte(Carbon::now())) {
-                    $this->cancelNow($this->lookup->load($tenantId), $reason, $gw, false);
-                }
-
-                return $this->views->subscriptionView($this->lookup->load($tenantId));
-            }
-            $this->cancelNow($s, $reason, $gw);
-
-            return $this->views->subscriptionView($this->lookup->load($tenantId));
-        });
-    }
-
-    private function cancelNow(Subscription $s, string $reason, mixed $gw, bool $cancelDebts = true): void
-    {
-        $platform = fn () => $gw ?? $this->gateway->asaas()->platform();
-        $uncertain = PlatformInvoice::admin()->where('subscriptionId', $s->id)->whereIn('status', B::OPEN_STATUSES)->whereNull('asaasPaymentId')->whereNotNull('externalReference')->get();
-        foreach ($uncertain as $inv) {
-            $remote = B::arr($platform()->findPaymentByExternalReference($inv->externalReference));
-            if (! $remote) {
-                throw Errors::conflict('ISSUANCE_VERIFYING', 'Há cobrança em verificação. Confira a emissão antes de cancelar a assinatura.');
-            }
-            $this->invoices->upsertInvoiceFromPayment($s, $remote, $inv->kind, $inv->description);
-            if (B::isPaid($remote['status'] ?? null)) {
-                $this->gateway->applyRemotePayment($remote);
-            }
-        }
-        $limit = B::isoOf($s->cancelAt) ?? B::todaySP();
-        // Assinatura e cobranças de outro ambiente (`sim_…` × real) não existem nesta conta: só o registro local é cancelado.
-        if (SubscriptionGateway::inEnvironment($gw, $s->asaasSubscriptionId)) {
-            foreach (B::arrList($gw->subscriptionPayments($s->asaasSubscriptionId)) as $p) {
-                if (empty($p['deleted']) && in_array($p['status'] ?? null, ['PENDING', 'OVERDUE'], true) && ($cancelDebts || strcmp((string) $p['dueDate'], $limit) >= 0)) {
-                    $gw->deletePayment($p['id']);
-                    PlatformInvoice::admin()->where('asaasPaymentId', $p['id'])->update(['status' => 'CANCELED', 'canceledAt' => Carbon::now(), 'updatedAt' => Carbon::now()]);
-                }
-            }
-            $gw->deleteSubscription($s->asaasSubscriptionId);
-        }
-        $openQuery = PlatformInvoice::admin()->where('subscriptionId', $s->id)->whereIn('status', ['PENDING', 'OVERDUE', 'AWAITING_RISK_ANALYSIS']);
-        if (! $cancelDebts) {
-            $openQuery->where('dueDate', '>=', B::dateOf($limit));
-        }
-        $open = $openQuery->get();
-        foreach ($open as $inv) {
-            if (Js::truthy($inv->asaasPaymentId) && SubscriptionGateway::inEnvironment($platform(), $inv->asaasPaymentId)) {
-                $remote = B::arr($platform()->getPayment($inv->asaasPaymentId));
-                if ($remote && B::isPaid($remote['status'] ?? null)) {
-                    $this->gateway->applyRemotePayment($remote);
-
-                    continue;
-                }
-                if (! $cancelDebts && $remote && empty($remote['deleted']) && strcmp((string) $remote['dueDate'], $limit) < 0) {
-                    $this->invoices->upsertInvoiceFromPayment($s, $remote);
-
-                    continue;
-                }
-                $platform()->deletePayment($inv->asaasPaymentId);
-            }
-            PlatformInvoice::admin()->findOrFail($inv->id)->update(['status' => 'CANCELED', 'canceledAt' => Carbon::now()]);
-        }
-        Db::adminTx(function () use ($s, $reason, $open) {
-            SubscriptionRows::saveSub($s->id, [
-                'status' => 'CANCELED', 'canceledAt' => Carbon::now(), 'cancelAt' => null, 'cancelReason' => $reason,
-                'asaasStatus' => Js::truthy($s->asaasSubscriptionId) ? 'INACTIVE' : null, 'lastAsaasOpAt' => Carbon::now(),
-            ] + SubscriptionRows::PENDING_CLEAR);
-            $this->lifecycle->transition($s->tenantId, 'CANCELED', 'SUBSCRIPTION_CANCELED', ['reason' => $reason, 'strict' => false]);
-            $this->audit->log([
-                'action' => 'subscription.cancel', 'entity' => 'Subscription', 'entityId' => $s->id, 'tenantId' => $s->tenantId, 'before' => ['status' => $s->status],
-                'after' => ['when' => 'NOW', 'status' => 'CANCELED', 'invoicesCanceled' => $open->count()], 'reason' => $reason,
-            ]);
-        });
+        return $this->cancellation->cancel($tenantId, $input, $expectedVersion);
     }
 
     /** Efetiva um cancelamento agendado (cancelAt atingido) ou da régua. */
     public function applyCancellation(string $subscriptionId, string $reason): void
     {
-        $s = $this->lookup->loadById($subscriptionId);
-        $this->lock->withLock($s->tenantId, function () use ($s, $reason) {
-            $current = $this->lookup->load($s->tenantId);
-            if ($current->status === 'CANCELED') {
-                return;
-            }
-            $this->cancelNow($current, $reason, Js::truthy($current->asaasSubscriptionId) ? $this->gateway->asaas()->platform() : null, ! $current->cancelAt);
-        });
+        $this->cancellation->applyCancellation($subscriptionId, $reason);
     }
 
     /** Desfaz o cancelamento agendado (REATIVAR antes de cancelAt). */
     public function undoCancel(string $tenantId, ?string $expectedVersion = null): array
     {
-        return $this->lock->withLock($tenantId, function () use ($tenantId, $expectedVersion) {
-            $s = $this->lookup->load($tenantId);
-            if (Js::truthy($expectedVersion) && SubscriptionRows::iso($s->updatedAt) !== $expectedVersion) {
-                throw Errors::conflict('PREVIEW_CHANGED', 'A assinatura mudou. Confira uma nova prévia antes de confirmar.');
-            }
-            if ($s->status === 'CANCELED') {
-                throw Errors::conflict('CANCEL_ALREADY_EFFECTIVE', 'O cancelamento já foi efetivado. Contrate novamente um plano.');
-            }
-            if (! $s->cancelAt) {
-                throw Errors::conflict('NOT_SCHEDULED', 'Não há cancelamento agendado.');
-            }
-            if ($s->cancelAt->lte(Carbon::now())) {
-                throw Errors::conflict('CANCEL_ALREADY_EFFECTIVE', 'A data do cancelamento já foi atingida. Aguarde a conclusão para solicitar uma nova contratação.');
-            }
-            if (Js::truthy($s->asaasSubscriptionId)) {
-                $gw = $this->gateway->asaas()->platform();
-                try {
-                    $gw->updateSubscription($s->asaasSubscriptionId, ['status' => 'ACTIVE', 'billingType' => B::hostedBillingType($s->billingType), 'nextDueDate' => B::isoOf($s->currentPeriodEnd) ?? B::addDaysIso(B::todaySP(), 1)]);
-                } catch (AppError $e) {
-                    throw $e;
-                } catch (Throwable $e) {
-                    throw Errors::upstream($e->getMessage());
-                }
-            }
-            Db::adminTx(function () use ($s, $tenantId) {
-                SubscriptionRows::saveSub($s->id, ['cancelAt' => null, 'cancelReason' => null, 'asaasStatus' => Js::truthy($s->asaasSubscriptionId) ? 'ACTIVE' : $s->asaasStatus, 'lastAsaasOpAt' => Carbon::now()]);
-                $this->audit->log(['action' => 'subscription.cancel.undo', 'entity' => 'Subscription', 'entityId' => $s->id, 'tenantId' => $tenantId, 'before' => ['cancelAt' => $s->cancelAt]]);
-            });
-
-            return $this->views->subscriptionView($this->lookup->load($tenantId));
-        });
+        return $this->cancellation->undoCancel($tenantId, $expectedVersion);
     }
 
     /**
@@ -619,7 +463,7 @@ class SubscriptionService
         $toCancel = Subscription::admin()->where('cancelAt', '<=', $now)->where('status', '!=', 'CANCELED')->get(['id', 'cancelReason']);
         foreach ($toCancel as $row) {
             try {
-                $this->applyCancellation($row->id, $row->cancelReason ?? 'Cancelamento ao fim do período');
+                $this->cancellation->applyCancellation($row->id, $row->cancelReason ?? 'Cancelamento ao fim do período');
                 $canceled++;
             } catch (Throwable $e) {
                 Log::error("cancel {$row->id}: ".$e->getMessage());
