@@ -43,7 +43,6 @@ use App\Modules\Matters\AutomaticMovements;
 use App\Modules\Matters\CourtDataProvider;
 use App\Modules\Matters\CourtDataUtils;
 use App\Modules\Matters\CourtLink;
-use App\Modules\Matters\EngineCourtDataProvider;
 use App\Modules\Matters\MattersService;
 use App\Modules\Publications\PublicationLink;
 use App\Modules\SearchApi\ModalityParameters;
@@ -72,8 +71,6 @@ class MonitorsService
 
     private const RESULT_PAGE_SIZES = [30, 60, 100];
 
-    private const PENDING = Schemas::LAWSUIT_MONITOR_PENDING_STATUSES;
-
     private const MOVEMENTS_RETRY_LATER = ['SEARCH_SOURCE_UNAVAILABLE', 'RATE_LIMITED', 'UPSTREAM_ERROR', 'SEARCH_NOT_CONFIGURED', 'JUSBR_QUOTA', 'COURT_CAPACITY', 'SEARCH_SEALED', 'PROCESS_DAILY_LIMIT'];
 
     public function __construct(
@@ -85,20 +82,8 @@ class MonitorsService
         private SearchApiService $searchApi,
         private MattersService $matters,
         private MonitorLocks $locks,
+        private SearchAttempt $attempt,
     ) {}
-
-    private static function isPending(string $status): bool
-    {
-        return in_array($status, self::PENDING, true);
-    }
-
-    /** O provedor real confere a busca no banco a cada etapa; o fictício chama a função. */
-    private function activeCheck(string $id, int $attempt): mixed
-    {
-        return $this->court instanceof EngineCourtDataProvider
-            ? ['lawsuitMonitorId' => $id, 'attempt' => $attempt]
-            : fn () => $this->assertSearchActive($id, $attempt);
-    }
 
     /** @param list<array<string, mixed>> $fresh @return list<array<string, mixed>> */
     public static function freshSinceKnown(array $fresh, Carbon $known): array
@@ -250,7 +235,7 @@ class MonitorsService
                 $w->whereNull('pausedAt');
             }
             if ($status === 'PENDING') {
-                $w->whereIn('status', self::PENDING);
+                $w->whereIn('status', SearchAttempt::PENDING);
             } elseif ($status === 'LINKED') {
                 $w->whereIn('status', ['LINKED', 'ACTIVE']);
             } elseif ($status && $status !== 'PAUSED') {
@@ -310,7 +295,7 @@ class MonitorsService
                 ...$fields,
                 'status' => $row->pausedAt ? 'PAUSED' : ($row->status === 'ACTIVE' ? 'LINKED' : $row->status),
                 'canManage' => Permissions::canDeleteRecord($member, ['createdById' => $row->createdById ?? '']),
-                'canPause' => ! $row->pausedAt && (self::isPending($row->status) || $row->autoImportPending),
+                'canPause' => ! $row->pausedAt && (SearchAttempt::isPending($row->status) || $row->autoImportPending),
                 'canResume' => (bool) $row->pausedAt,
                 'cnjFormatted' => $isCnj ? Validators::formatCnj($row->cnjNumber) : $row->cnjNumber,
                 'court' => Js::truthy($row->courtId) ? ['id' => $row->courtId, 'code' => $court?->code, 'name' => $court?->name] : null,
@@ -365,7 +350,7 @@ class MonitorsService
 
             return $row;
         });
-        $this->enqueueSearch($row->id, $row->searchAttempt);
+        $this->attempt->enqueueSearch($row->id, $row->searchAttempt);
 
         return ['id' => $row->id];
     }
@@ -577,7 +562,7 @@ class MonitorsService
                 return;
             }
             $results = CourtLink::monitorResults($row->result);
-            $pending = self::isPending($row->status) || self::hasOpen($results);
+            $pending = SearchAttempt::isPending($row->status) || self::hasOpen($results);
             $row->update(['autoImportPending' => $pending]);
             self::importSettled($tenantId, $results, $pending);
         });
@@ -654,7 +639,7 @@ class MonitorsService
             if ($error instanceof AppError && $error->errorCode === 'MONITOR_ALREADY_IMPORTED') {
                 return ['skipped' => true];
             }
-            if (! $this->searchIsActive($row->id, $row->searchAttempt)) {
+            if (! $this->attempt->searchIsActive($row->id, $row->searchAttempt)) {
                 return ['skipped' => true];
             }
             if ($job->attemptsMade + 1 < $job->maxAttempts) {
@@ -671,7 +656,7 @@ class MonitorsService
                 if (isset($results[$data['index']]) && ! Js::truthy($results[$data['index']]['importedMatterId'] ?? null)) {
                     $results[$data['index']]['importError'] = $error instanceof AppError ? $error->getMessage() : 'Não foi possível adicionar este processo.';
                 }
-                $latest->update(['result' => $results, 'autoImportPending' => self::isPending($latest->status) || self::hasOpen($results)]);
+                $latest->update(['result' => $results, 'autoImportPending' => SearchAttempt::isPending($latest->status) || self::hasOpen($results)]);
             });
             throw $error;
         }
@@ -776,7 +761,7 @@ class MonitorsService
             throw Errors::conflict('REQUEST_RESOURCE_REMOVED', 'Uma busca desta solicitação foi removida. Consulte os resultados antes de iniciar outra.');
         }
         foreach ($created as $row) {
-            $this->enqueueSearch($row->id, $row->searchAttempt);
+            $this->attempt->enqueueSearch($row->id, $row->searchAttempt);
         }
 
         return [
@@ -801,33 +786,21 @@ class MonitorsService
         return $page['items'][0];
     }
 
-    private function enqueueSearch(string $id, int $attempt): void
-    {
-        try {
-            if (! $this->searchIsActive($id, $attempt)) {
-                return;
-            }
-            $this->jobs->enqueue('monitors.search', ['id' => $id, 'attempt' => $attempt], ['jobId' => "monitor-search-$id-$attempt", 'attempts' => 5, 'backoff' => ['type' => 'exponential', 'delay' => 10000]]);
-        } catch (Throwable) {
-            Log::warning("Busca $id aguarda recuperação da fila.");
-        }
-    }
-
     public function recoverSearches(): array
     {
-        $rows = LawsuitMonitor::admin()->whereIn('status', self::PENDING)->whereNull('pausedAt')->where('updatedAt', '<', Carbon::now()->subMilliseconds(60000))
+        $rows = LawsuitMonitor::admin()->whereIn('status', SearchAttempt::PENDING)->whereNull('pausedAt')->where('updatedAt', '<', Carbon::now()->subMilliseconds(60000))
             ->orderBy('updatedAt')->limit(100)->get(['id', 'tenantId', 'searchAttempt', 'createdById']);
         foreach ($rows as $row) {
             Ctx::runAsTenant($row->tenantId, function () use ($row) {
                 try {
                     $job = $this->jobs->status("monitor-search-{$row->id}-{$row->searchAttempt}");
                     if ($job && in_array($job['state'], ['failed', 'completed'], true)) {
-                        LawsuitMonitor::query()->where('id', $row->id)->where('searchAttempt', $row->searchAttempt)->whereNull('pausedAt')->whereIn('status', self::PENDING)->update([
+                        LawsuitMonitor::query()->where('id', $row->id)->where('searchAttempt', $row->searchAttempt)->whereNull('pausedAt')->whereIn('status', SearchAttempt::PENDING)->update([
                             'status' => 'FAILED', 'creditsUsed' => 0, 'errorCode' => 'SEARCH_INTERRUPTED',
                             'errorMessage' => 'A consulta foi interrompida. Tente novamente para retomar o acompanhamento.', 'finishedAt' => Carbon::now(),
                         ]);
                     } else {
-                        $this->enqueueSearch($row->id, $row->searchAttempt);
+                        $this->attempt->enqueueSearch($row->id, $row->searchAttempt);
                     }
                 } catch (Throwable) {
                     Log::warning("Recuperação da busca {$row->id} aguarda a fila.");
@@ -853,7 +826,7 @@ class MonitorsService
         if ($row->pausedAt) {
             return $this->resume($id);
         }
-        if (self::isPending($row->status)) {
+        if (SearchAttempt::isPending($row->status)) {
             return $this->detail($id);
         }
         if ($row->status !== 'FAILED') {
@@ -871,7 +844,7 @@ class MonitorsService
 
             return LawsuitMonitor::query()->where('id', $id)->where('tenantId', $row->tenantId)->firstOrFail();
         });
-        $this->enqueueSearch($next->id, $next->searchAttempt);
+        $this->attempt->enqueueSearch($next->id, $next->searchAttempt);
 
         return $this->detail($id);
     }
@@ -898,7 +871,7 @@ class MonitorsService
             if ($row->pausedAt) {
                 return;
             }
-            if (! self::isPending($row->status) && ! $row->autoImportPending) {
+            if (! SearchAttempt::isPending($row->status) && ! $row->autoImportPending) {
                 throw Errors::conflict('SEARCH_ALREADY_FINISHED', 'Esta busca já foi concluída.');
             }
             LawsuitMonitor::query()->where('id', $id)->update(['pausedAt' => Carbon::now(), 'searchAttempt' => Database::raw('"searchAttempt" + 1')]);
@@ -916,7 +889,7 @@ class MonitorsService
                 return null;
             }
             $data = ['pausedAt' => null];
-            if (self::isPending($current->status)) {
+            if (SearchAttempt::isPending($current->status)) {
                 $data += ['status' => 'QUEUED', 'startedAt' => null, 'finishedAt' => null];
             }
             $current->update($data);
@@ -925,8 +898,8 @@ class MonitorsService
             return $current;
         });
         if ($row) {
-            if (self::isPending($row->status)) {
-                $this->enqueueSearch($row->id, $row->searchAttempt);
+            if (SearchAttempt::isPending($row->status)) {
+                $this->attempt->enqueueSearch($row->id, $row->searchAttempt);
             }
             if ($row->autoImportPending) {
                 $this->enqueueAutoImports($row);
@@ -934,18 +907,6 @@ class MonitorsService
         }
 
         return $this->detail($id);
-    }
-
-    private function searchIsActive(string $id, int $attempt): bool
-    {
-        return LawsuitMonitor::query()->where('id', $id)->where('searchAttempt', $attempt)->whereNull('pausedAt')->exists();
-    }
-
-    private function assertSearchActive(string $id, int $attempt): void
-    {
-        if (! $this->searchIsActive($id, $attempt)) {
-            throw Errors::conflict('SEARCH_STOPPED', 'A execução desta busca foi pausada ou removida.');
-        }
     }
 
     private function retryMonitoring(string $id): array
@@ -995,11 +956,11 @@ class MonitorsService
         }
 
         $active = static fn ($q) => $q->where('id', $id)->where('searchAttempt', $attempt)->whereNull('pausedAt');
-        $row = LawsuitMonitor::query()->where($active)->whereIn('status', self::PENDING)->first();
+        $row = LawsuitMonitor::query()->where($active)->whereIn('status', SearchAttempt::PENDING)->first();
         if (! $row) {
             return ['skipped' => true];
         }
-        if (! LawsuitMonitor::query()->where($active)->whereIn('status', self::PENDING)->update(['status' => 'RUNNING', 'startedAt' => $row->startedAt ?? Carbon::now()])) {
+        if (! LawsuitMonitor::query()->where($active)->whereIn('status', SearchAttempt::PENDING)->update(['status' => 'RUNNING', 'startedAt' => $row->startedAt ?? Carbon::now()])) {
             return ['skipped' => true];
         }
         $stopped = static fn () => Errors::conflict('SEARCH_STOPPED', 'A execução desta busca foi pausada ou removida.');
@@ -1009,7 +970,7 @@ class MonitorsService
             'parameters' => Js::obj($row->parameters ?? []),
             'idempotencyKey' => "orvya:monitor:$id:$attempt",
             'resumeSearchId' => $row->providerSearchId,
-            'assertActive' => $this->activeCheck($id, $attempt),
+            'assertActive' => $this->attempt->activeCheck($id, $attempt),
             'onResults' => function (array $items) use ($id, $attempt, $row, $stopped) {
                 $eligible = $row->autoImport ? array_values(array_filter($items, static fn ($item) => CourtDataUtils::hasRegistrablePoles($item['parties'] ?? []))) : $items;
                 $saved = $this->persistSearchResults($id, $attempt, $eligible);
@@ -1038,7 +999,7 @@ class MonitorsService
                 $result = $this->court->searchByOab($row->oabNumber, $row->oabUf, $court?->code, null, $options);
             }
         } catch (Throwable $error) {
-            if (! $this->searchIsActive($id, $attempt)) {
+            if (! $this->attempt->searchIsActive($id, $attempt)) {
                 return ['skipped' => true];
             }
             $appError = $error instanceof AppError ? $error : null;
@@ -1102,7 +1063,7 @@ class MonitorsService
         if ($expectedAttempt !== null && $mon->searchAttempt !== $expectedAttempt) {
             throw Errors::conflict('SEARCH_STOPPED', 'A execução desta busca foi alterada.');
         }
-        if (self::isPending($mon->status) && ! ($automatic && $mon->autoImport)) {
+        if (SearchAttempt::isPending($mon->status) && ! ($automatic && $mon->autoImport)) {
             throw Errors::conflict('SEARCH_PENDING', 'A busca ainda está em andamento.');
         }
         $results = CourtLink::monitorResults($mon->result);
@@ -1222,7 +1183,7 @@ class MonitorsService
             $allImported = ! array_filter($next, static fn ($r) => ! Js::truthy($r['importedMatterId'] ?? null));
             $update = ['result' => JsonValue::encode($next), 'lastSyncAt' => Carbon::now()];
             if ($mon->autoImport) {
-                $update['autoImportPending'] = self::isPending($latest->status) || self::hasOpen($next);
+                $update['autoImportPending'] = SearchAttempt::isPending($latest->status) || self::hasOpen($next);
                 self::importSettled($tenantId, $next, $update['autoImportPending']);
             }
             if ((! $mon->autoImport || ! in_array($latest->status, ['QUEUED', 'RUNNING', 'FAILED'], true)) && (count($results) === 1 || $allImported)) {
@@ -1313,7 +1274,7 @@ class MonitorsService
         if ($mon->pausedAt) {
             throw Errors::conflict('SEARCH_PAUSED', 'Retome a busca antes de importar os resultados.');
         }
-        if (self::isPending($mon->status)) {
+        if (SearchAttempt::isPending($mon->status)) {
             throw Errors::conflict('SEARCH_PENDING', 'A busca ainda está em andamento.');
         }
         $results = CourtLink::monitorResults($mon->result);
@@ -1360,7 +1321,7 @@ class MonitorsService
         $monitorOn = ($data['monitor'] ?? false) === true;
         foreach ($indexes as $n => $index) {
             try {
-                $this->assertSearchActive($id, $mon->searchAttempt);
+                $this->attempt->assertSearchActive($id, $mon->searchAttempt);
                 $imported = $this->importResult($id, $index, $monitorOn, false, $mon->searchAttempt);
                 $done++;
                 if ($imported['movementsPending']) {
@@ -1370,7 +1331,7 @@ class MonitorsService
                     $unmonitored++;
                 }
             } catch (Throwable $error) {
-                if (! $this->searchIsActive($id, $mon->searchAttempt)) {
+                if (! $this->attempt->searchIsActive($id, $mon->searchAttempt)) {
                     return ['total' => $total, 'done' => $done, 'failed' => count($errors), 'errors' => $errors, 'pendingMovements' => $pendingMovements, 'unmonitored' => $unmonitored, 'interrupted' => true];
                 }
                 if ($error instanceof AppError && $error->errorCode === 'MONITOR_ALREADY_IMPORTED') {
@@ -1390,7 +1351,7 @@ class MonitorsService
             }
         }
         $final = ['total' => $total, 'done' => $done, 'failed' => count($errors), 'errors' => $errors, 'pendingMovements' => $pendingMovements, 'unmonitored' => $unmonitored];
-        if (! $this->searchIsActive($id, $mon->searchAttempt)) {
+        if (! $this->attempt->searchIsActive($id, $mon->searchAttempt)) {
             return [...$final, 'interrupted' => true];
         }
         $body = "$done de $total processo(s) importado(s)".($errors ? '; '.count($errors).' não puderam ser importados' : '').($unmonitored ? "; $unmonitored sem monitoramento por falta de vagas" : '').'.';
@@ -1913,7 +1874,7 @@ class MonitorsService
                     $court = Js::truthy($row->courtId) ? Court::admin()->find($row->courtId) : null;
                     $startedAt = Carbon::now();
                     $fresh = $this->court->searchByOab($row->oabNumber, $row->oabUf, $court?->code, $row->lastSyncAt, [
-                        'idempotencyKey' => "orvya:rerun:{$row->id}:{$row->searchAttempt}", 'assertActive' => $this->activeCheck($row->id, $row->searchAttempt),
+                        'idempotencyKey' => "orvya:rerun:{$row->id}:{$row->searchAttempt}", 'assertActive' => $this->attempt->activeCheck($row->id, $row->searchAttempt),
                     ]);
 
                     // Relê sob bloqueio: importações concluídas durante a consulta não podem perder o vínculo gravado.
