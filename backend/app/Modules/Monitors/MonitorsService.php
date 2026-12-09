@@ -84,21 +84,12 @@ class MonitorsService
         private CourtDataProvider $court,
         private SearchApiService $searchApi,
         private MattersService $matters,
+        private MonitorLocks $locks,
     ) {}
 
     private static function isPending(string $status): bool
     {
         return in_array($status, self::PENDING, true);
-    }
-
-    private function lockRow(string $table, string $id, string $tenantId, string $connection = 'pgsql'): void
-    {
-        Database::connection($connection)->select("SELECT id FROM \"$table\" WHERE id = ? AND \"tenantId\" = ? FOR UPDATE", [$id, $tenantId]);
-    }
-
-    private function advisoryLock(string $key, string $connection = 'pgsql'): void
-    {
-        Database::connection($connection)->statement('SELECT pg_advisory_xact_lock(hashtextextended(?,0))', [$key]);
     }
 
     /** O provedor real confere a busca no banco a cada etapa; o fictício chama a função. */
@@ -414,7 +405,7 @@ class MonitorsService
     {
         return Db::tx(function () use ($id, $attempt, $incoming, $finished) {
             $tenantId = Ctx::tenantId();
-            $this->lockRow('LawsuitMonitor', $id, $tenantId);
+            $this->locks->lockRow('LawsuitMonitor', $id, $tenantId);
             $row = LawsuitMonitor::query()->where('id', $id)->where('tenantId', $tenantId)->where('searchAttempt', $attempt)->whereNull('pausedAt')->where('status', 'RUNNING')->first();
             if (! $row) {
                 return null;
@@ -529,7 +520,7 @@ class MonitorsService
     private function closeAutoImport(string $id, string $tenantId): void
     {
         Ctx::runAsTenant($tenantId, fn () => Db::tx(function () use ($id, $tenantId) {
-            $this->lockRow('LawsuitMonitor', $id, $tenantId);
+            $this->locks->lockRow('LawsuitMonitor', $id, $tenantId);
             $row = LawsuitMonitor::query()->where('id', $id)->where('tenantId', $tenantId)->where('autoImport', true)->where('autoImportPending', true)->whereNull('pausedAt')->first();
             if (! $row) {
                 return;
@@ -549,7 +540,7 @@ class MonitorsService
     {
         $row = Db::tx(function () use ($id) {
             $tenantId = Ctx::tenantId();
-            $this->lockRow('LawsuitMonitor', $id, $tenantId);
+            $this->locks->lockRow('LawsuitMonitor', $id, $tenantId);
             $current = LawsuitMonitor::query()->where('id', $id)->where('tenantId', $tenantId)->where('autoImport', true)->where('createdById', Ctx::userId())->first();
             if (! $current) {
                 throw Errors::notFound('Busca não encontrada.');
@@ -580,7 +571,7 @@ class MonitorsService
     {
         Db::tx(function () use ($id) {
             $tenantId = Ctx::tenantId();
-            $this->lockRow('LawsuitMonitor', $id, $tenantId);
+            $this->locks->lockRow('LawsuitMonitor', $id, $tenantId);
             $row = LawsuitMonitor::query()->where('id', $id)->where('tenantId', $tenantId)->where('autoImport', true)->whereNull('pausedAt')->first();
             if (! $row) {
                 return;
@@ -671,7 +662,7 @@ class MonitorsService
             }
             Db::tx(function () use ($row, $data, $error) {
                 $tenantId = Ctx::tenantId();
-                $this->lockRow('LawsuitMonitor', $row->id, $tenantId);
+                $this->locks->lockRow('LawsuitMonitor', $row->id, $tenantId);
                 $latest = LawsuitMonitor::query()->where('id', $row->id)->where('tenantId', $tenantId)->whereNull('pausedAt')->where('searchAttempt', $row->searchAttempt)->first();
                 if (! $latest) {
                     return;
@@ -888,7 +879,7 @@ class MonitorsService
     private function lockSearch(string $id): LawsuitMonitor
     {
         $tenantId = Ctx::tenantId();
-        $this->lockRow('LawsuitMonitor', $id, $tenantId);
+        $this->locks->lockRow('LawsuitMonitor', $id, $tenantId);
         $row = LawsuitMonitor::query()->where('id', $id)->where('tenantId', $tenantId)->first();
         if (! $row) {
             throw Errors::notFound('Busca não encontrada.');
@@ -980,7 +971,7 @@ class MonitorsService
         }
         $now = Carbon::now();
         Db::tx(function () use ($id, $tenantId, $row, $now) {
-            $this->advisoryLock($tenantId.':monitoring-quota');
+            $this->locks->advisoryLock($tenantId.':monitoring-quota');
             $changed = ProcessMonitoring::query()->where('id', $id)->where('tenantId', $tenantId)->where('requested', true)->where('suspended', false)->where('generation', $row->generation)->where('signalAt', $row->signalAt)
                 ->update(['generation' => Database::raw('"generation" + 1'), 'signalAt' => $now, 'nextAttemptAt' => $now]);
             if (! $changed) {
@@ -1174,9 +1165,9 @@ class MonitorsService
             if ($monitorRequested || $monitorCreated) {
                 $this->limits->reconcileMonitoring($tenantId);
             }
-            $this->advisoryLock($tenantId.':import:'.$item['cnjNumber']);
+            $this->locks->advisoryLock($tenantId.':import:'.$item['cnjNumber']);
             // O JSON de resultados é regravado inteiro: importações de outros itens da mesma busca esperam esta.
-            $this->lockRow('LawsuitMonitor', $mon->id, $tenantId);
+            $this->locks->lockRow('LawsuitMonitor', $mon->id, $tenantId);
             $latest = LawsuitMonitor::query()->where('id', $mon->id)->where('tenantId', $tenantId)->first();
             if (! $latest) {
                 throw Errors::notFound('Busca não encontrada.');
@@ -1479,7 +1470,7 @@ class MonitorsService
                     return;
                 }
                 Db::tx(function () use ($tenant, $ready, $deferred, $now, $resetAt, &$result) {
-                    $this->advisoryLock($tenant->id.':monitoring-quota');
+                    $this->locks->advisoryLock($tenant->id.':monitoring-quota');
                     // Não incrementa a geração: um worker que ganhou a corrida continua autorizado a finalizar.
                     $scheduled = $ready !== [] ? ProcessMonitoring::query()->where('tenantId', $tenant->id)->whereIn('id', $ready)->where('requested', true)->where('suspended', false)->update(['signalAt' => $now, 'nextAttemptAt' => $now]) : 0;
                     if ($deferred !== []) {
@@ -1627,9 +1618,9 @@ class MonitorsService
             }
             // OutboundMessage é restrito ao papel administrativo: alerta, e-mail e watermark no mesmo commit.
             $movementsAdded = Db::adminTx(function () use ($row, $tenantId, $generation, $routes, $byTarget, $startedAt, &$afterCommit, &$outcome) {
-                $this->advisoryLock($tenantId.':monitoring-quota', 'admin');
+                $this->locks->advisoryLock($tenantId.':monitoring-quota', 'admin');
                 // A lista diária não usa o lock de cota; o lock da linha impede perder sinais recebidos entre a leitura e o watermark.
-                $this->lockRow('ProcessMonitoring', $row->id, $tenantId, 'admin');
+                $this->locks->lockRow('ProcessMonitoring', $row->id, $tenantId, 'admin');
                 $current = ProcessMonitoring::admin()->where('id', $row->id)->where('tenantId', $tenantId)->where('requested', true)->where('suspended', false)->where('generation', $generation)->first();
                 $office = Tenant::admin()->where('id', $tenantId)->whereNull('deletedAt')->whereIn('status', ['ACTIVE', 'TRIAL'])->first();
                 if (! $current || ! self::usableOffice($office)) {
@@ -1749,7 +1740,7 @@ class MonitorsService
             }
             Log::warning("Coleta {$row->id} do escritório $tenantId ".($deferred ? 'adiada' : 'falhou').' ('.($error instanceof AppError ? $error->errorCode : 'INTERNAL')."$sourceCode); nova tentativa em ".$retryAt->toISOString().'.');
             Db::tx(function () use ($row, $tenantId, $generation, $error, $retryAt, $startedAt, $deferred) {
-                $this->advisoryLock($tenantId.':monitoring-quota');
+                $this->locks->advisoryLock($tenantId.':monitoring-quota');
                 $changed = ProcessMonitoring::query()->where('id', $row->id)->where('tenantId', $tenantId)->where('requested', true)->where('suspended', false)->where('generation', $generation)
                     ->update(['lastError' => $error instanceof AppError ? $error->getMessage() : 'A fonte não concluiu a coleta.', 'nextAttemptAt' => $retryAt]);
                 if ($changed) {
@@ -1927,7 +1918,7 @@ class MonitorsService
 
                     // Relê sob bloqueio: importações concluídas durante a consulta não podem perder o vínculo gravado.
                     return Db::tx(function () use ($row, $fresh, $startedAt) {
-                        $this->lockRow('LawsuitMonitor', $row->id, $row->tenantId);
+                        $this->locks->lockRow('LawsuitMonitor', $row->id, $row->tenantId);
                         $current = LawsuitMonitor::query()->where('id', $row->id)->where('tenantId', $row->tenantId)->first();
                         if (! $current || $current->pausedAt || $current->searchAttempt !== $row->searchAttempt) {
                             return [];
