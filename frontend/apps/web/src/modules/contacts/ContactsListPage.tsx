@@ -398,9 +398,9 @@ export default function ContactsListPage() {
                   <span className="inline-flex">
                     <EntityIcon size="sm" active={r.isClient}>
                       {r.kind === 'PERSON' ? (
-                        <Icon name="user" className="size-3!" />
+                        <Icon name="user" className="size-3.5!" />
                       ) : (
-                        <Icon name="building" className="size-3!" />
+                        <Icon name="building" className="size-3.5!" />
                       )}
                     </EntityIcon>
                     <span className="sr-only">
