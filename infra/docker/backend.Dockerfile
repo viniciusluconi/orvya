@@ -1,6 +1,6 @@
 # Backend Laravel do Orvya: a mesma imagem atende PHP-FPM, Horizon, Scheduler e comandos de preparação.
 # Contexto de build: raiz de orvya-php/.
-FROM php:8.4-fpm-bookworm AS php-base
+FROM php:8.4-fpm-bookworm@sha256:54ce0ded7582385bf6b522aff920d2eff5ec60da9476d8c52ce6aa69c9c5c7cb AS php-base
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
@@ -17,7 +17,7 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends postgresql-client-18 \
  && rm -rf /var/lib/apt/lists/* /tmp/pear
 
-COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+COPY --from=composer:2@sha256:faffbcaa22e8687143d4d26d474105f78a9ab13cd2835e3292b52d2768d75e50 /usr/bin/composer /usr/local/bin/composer
 COPY infra/php/php.ini /usr/local/etc/php/conf.d/zz-orvya.ini
 COPY infra/php/www.conf /usr/local/etc/php-fpm.d/www.conf
 COPY infra/php/sse.conf /usr/local/etc/php-fpm.d/sse.conf
