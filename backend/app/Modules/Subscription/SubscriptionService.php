@@ -17,10 +17,7 @@ use App\Models\Plan;
 use App\Models\PlatformInvoice;
 use App\Models\Subscription;
 use App\Models\Tenant;
-use App\Modules\Asaas\AsaasGateway;
 use App\Modules\Asaas\AsaasService;
-use App\Modules\Asaas\TenantAsaasService;
-use App\Modules\Asaas\WebhooksService;
 use App\Modules\Coupons\CouponsService;
 use App\Modules\Subscription\BillingUtil as B;
 use App\Modules\Tenants\PlanLimitsService;
@@ -57,17 +54,8 @@ class SubscriptionService
         private SubscriptionLookup $lookup,
         private SubscriptionViews $views,
         private PlatformInvoiceWrites $invoices,
+        private SubscriptionGateway $gateway,
     ) {}
-
-    private function asaas(): AsaasService
-    {
-        return app(AsaasService::class);
-    }
-
-    private function webhooks(): WebhooksService
-    {
-        return app(WebhooksService::class);
-    }
 
     /** @return array<string, mixed> */
     public static function invoiceView(PlatformInvoice $i, ?string $mode = null, mixed $tenant = null): array
@@ -104,7 +92,7 @@ class SubscriptionService
         $s = $this->lookup->load($tenantId);
         $t = Tenant::admin()->findOrFail($tenantId);
         $summary = $this->limits->summary($tenantId);
-        $mode = $this->asaas()->platformConfig()['mode'];
+        $mode = $this->gateway->asaas()->platformConfig()['mode'];
         $open = PlatformInvoice::admin()->where('tenantId', $tenantId)->whereIn('status', B::OPEN_STATUSES)->orderBy('dueDate')->get();
         $daysLeft = $t->trialEndsAt ? max(0, (int) ceil(($t->trialEndsAt->getTimestampMs() - Js::now()) / 86400000)) : null;
         $overdue = $open->firstWhere('status', 'OVERDUE');
@@ -135,7 +123,7 @@ class SubscriptionService
     public function invoices(?string $tenantId = null): array
     {
         $tenantId ??= Ctx::tenantId();
-        $mode = $this->asaas()->platformConfig()['mode'];
+        $mode = $this->gateway->asaas()->platformConfig()['mode'];
 
         return PlatformInvoice::admin()->where('tenantId', $tenantId)->orderBy('dueDate', 'desc')->orderBy('createdAt', 'desc')->limit(200)->get()
             ->map(static fn (PlatformInvoice $i) => SubscriptionViews::invoiceView($i, $mode))->all();
@@ -164,7 +152,7 @@ class SubscriptionService
             $redis->del($cacheKey);
         }
         // Fatura de outro ambiente (`sim_…` × real): 409 claro, em vez de um PIX fictício ou de "indisponível".
-        $pix = B::arr($this->asaas()->platform($inv->asaasPaymentId)->pixQrCode($inv->asaasPaymentId));
+        $pix = B::arr($this->gateway->asaas()->platform($inv->asaasPaymentId)->pixQrCode($inv->asaasPaymentId));
         if (! $pix) {
             throw Errors::upstream('PIX indisponível para esta fatura.');
         }
@@ -185,16 +173,6 @@ class SubscriptionService
     public function withLock(string $tenantId, callable $fn): mixed
     {
         return $this->lock->withLock($tenantId, $fn);
-    }
-
-    /** @param array<string, mixed> $p */
-    private function applyRemotePayment(array $p): void
-    {
-        $this->webhooks()->ingest(['scope' => 'PLATFORM', 'provider' => 'ASAAS_RECONCILE', 'payload' => TenantAsaasService::simulatedPayload('PAYMENT_UPDATED', $p, 'evt_sub_sync')], ['inline' => 'await']);
-        $status = ! empty($p['deleted']) ? 'CANCELED' : B::mapRemoteStatus($p['status'] ?? null);
-        if ($status && $status !== 'PENDING') {
-            $this->webhooks()->ingest(['scope' => 'PLATFORM', 'provider' => 'ASAAS_RECONCILE', 'payload' => TenantAsaasService::simulatedPayload(B::eventForStatus($status), $p, 'evt_sub_sync')], ['inline' => 'await']);
-        }
     }
 
     /**
@@ -225,12 +203,6 @@ class SubscriptionService
             'externalReference' => $tenantId,
             'notificationDisabled' => ! $notify,
         ];
-    }
-
-    /** O id (assinatura ou cobrança) existe na conta do gateway: `sim_…` só no simulado; os demais, só com a chave real. */
-    private static function inEnvironment(?AsaasGateway $gw, ?string $id): bool
-    {
-        return $gw !== null && Js::truthy($id) && AsaasService::sameEnvironment($gw, (string) $id);
     }
 
     /** @param array<string, mixed> $customer */
@@ -302,7 +274,7 @@ class SubscriptionService
         foreach ($payments as $p) {
             $inv = $this->invoices->upsertInvoiceFromPayment(['id' => $s->id, 'tenantId' => $s->tenantId, 'cycle' => $cycle], $p, 'SUBSCRIPTION', SubscriptionRows::description($plan, $cycle));
             if (($p['status'] ?? null) !== 'PENDING') {
-                $this->applyRemotePayment($p);
+                $this->gateway->applyRemotePayment($p);
             }
             if (! $first && B::isOpen($inv->status)) {
                 $first = $inv;
@@ -361,7 +333,7 @@ class SubscriptionService
         $applied = $this->couponQuote($input['couponCode'] ?? null, $s, $plan, $cycle, $basePrice);
         $price = $applied['finalValue'] ?? $basePrice;
         $config = $this->lookup->billingGeneral();
-        $mode = $this->asaas()->platformConfig()['mode'];
+        $mode = $this->gateway->asaas()->platformConfig()['mode'];
         $row = $plan->prices->firstWhere('cycle', $cycle);
         if (! $row) {
             // Preço negociado num ciclo sem linha no catálogo: o subtotal de tabela não existe. No original, 500
@@ -410,7 +382,7 @@ class SubscriptionService
                     throw Errors::conflict('CHECKOUT_PENDING', 'Há uma contratação aguardando pagamento. Acesse sua assinatura para pagar ou cancelar antes de escolher outro plano.');
                 }
                 if (Js::truthy($s->asaasSubscriptionId)) {
-                    $gw = $this->asaas()->platform();
+                    $gw = $this->gateway->asaas()->platform();
                     if (! AsaasService::sameEnvironment($gw, $s->asaasSubscriptionId)) {
                         // Emitida em outro ambiente (ex.: `sim_sub_…` antes da chave real): não existe nesta conta do Asaas.
                         throw Errors::conflict('BILLING_ENVIRONMENT_MISMATCH', 'Esta contratação foi emitida em outro ambiente de cobrança e não pode ser retomada. Desista dela e contrate o plano de novo.');
@@ -418,7 +390,7 @@ class SubscriptionService
                     foreach (B::arrList($gw->subscriptionPayments($s->asaasSubscriptionId)) as $p) {
                         $this->invoices->upsertInvoiceFromPayment($s, $p);
                         if (($p['status'] ?? null) !== 'PENDING') {
-                            $this->applyRemotePayment($p);
+                            $this->gateway->applyRemotePayment($p);
                         }
                     }
                     $first = PlatformInvoice::admin()->where('subscriptionId', $s->id)->where('kind', 'SUBSCRIPTION')->whereIn('status', B::OPEN_STATUSES)->orderBy('dueDate')->first();
@@ -468,10 +440,10 @@ class SubscriptionService
                     $this->audit->log(['action' => 'subscription.checkout', 'entity' => 'Subscription', 'entityId' => $s->id, 'tenantId' => $tenantId, 'before' => $before, 'after' => ['planCode' => $plan->code, 'cycle' => $cycle, 'value' => 0]]);
                 });
 
-                return ['subscription' => $this->views->subscriptionView($this->lookup->load($tenantId)), 'invoice' => null, 'simulated' => $this->asaas()->platformConfig()['mode'] === 'SIMULATED'];
+                return ['subscription' => $this->views->subscriptionView($this->lookup->load($tenantId)), 'invoice' => null, 'simulated' => $this->gateway->asaas()->platformConfig()['mode'] === 'SIMULATED'];
             }
 
-            $gw = $this->asaas()->platform();
+            $gw = $this->gateway->asaas()->platform();
             $customerId = $this->ensureCustomer($gw, $s, $customer);
             if (Js::truthy($s->asaasSubscriptionId)) {
                 $gw->deleteSubscription($s->asaasSubscriptionId);
@@ -556,16 +528,16 @@ class SubscriptionService
             $local = PlatformInvoice::admin()->where('subscriptionId', $s->id)->whereIn('status', B::OPEN_STATUSES)->get();
             $needsRemote = Js::truthy($s->asaasSubscriptionId) || in_array($s->asaasStatus ?? '', ['ISSUING', 'VERIFYING'], true)
                 || $local->contains(static fn ($i) => Js::truthy($i->asaasPaymentId) || Js::truthy($i->externalReference));
-            $gw = $needsRemote ? $this->asaas()->platform() : null;
+            $gw = $needsRemote ? $this->gateway->asaas()->platform() : null;
             if ($gw) {
                 $s = $this->recoverIssuingSubscription($s, $gw);
             }
             // Registros de outro ambiente (`sim_…` × real) não existem nesta conta: nada a consultar ou remover no provedor.
-            $here = static fn (?string $id) => self::inEnvironment($gw, $id);
+            $here = static fn (?string $id) => SubscriptionGateway::inEnvironment($gw, $id);
             $remote = $here($s->asaasSubscriptionId) ? B::arrList($gw->subscriptionPayments($s->asaasSubscriptionId)) : [];
             foreach ($remote as $p) {
                 if (B::isPaid($p['status'] ?? null)) {
-                    $this->applyRemotePayment($p);
+                    $this->gateway->applyRemotePayment($p);
                     throw Errors::conflict('CHECKOUT_PAID', 'O pagamento desta contratação já foi confirmado. Atualize a página para ver o plano ativo.');
                 }
             }
@@ -642,7 +614,7 @@ class SubscriptionService
         $identificationField = $inv->identificationField;
         if (! Js::truthy($identificationField)) {
             // Só no ambiente da cobrança: o simulado inventaria uma linha para a cobrança real, e ela ficaria gravada.
-            $identificationField = B::arr($this->asaas()->platform($inv->asaasPaymentId)->identificationField($inv->asaasPaymentId))['identificationField'] ?? null;
+            $identificationField = B::arr($this->gateway->asaas()->platform($inv->asaasPaymentId)->identificationField($inv->asaasPaymentId))['identificationField'] ?? null;
             if (! Js::truthy($identificationField)) {
                 throw Errors::upstream('A linha digitável ainda não está disponível. Use o boleto em PDF ou tente novamente em instantes.');
             }
@@ -679,7 +651,7 @@ class SubscriptionService
                 throw Errors::conflict('INVOICE_NOT_PAYABLE', 'Esta fatura não está disponível para um novo pagamento.');
             }
             $s = $this->lookup->load($tenantId);
-            $gw = $this->asaas()->platform($inv->asaasPaymentId);
+            $gw = $this->gateway->asaas()->platform($inv->asaasPaymentId);
             $verifyKey = "card:verify:{$inv->id}";
             if (Redis::connection()->get($verifyKey)) {
                 // A tentativa anterior ficou sem resposta conclusiva: só o estado atual da cobrança diz se ela foi paga.
@@ -781,7 +753,7 @@ class SubscriptionService
         if ($outcome !== 'PENDING') {
             // Final, bandeira e eventual token do cartão ficam no Asaas: o evento interno leva só a cobrança.
             unset($p['creditCard'], $p['creditCardToken']);
-            $this->applyRemotePayment($p);
+            $this->gateway->applyRemotePayment($p);
             $this->auditCard($inv, $outcome === 'PAID' ? 'APPROVED' : 'ANALYSIS');
         }
 
@@ -956,7 +928,7 @@ class SubscriptionService
             if ($when === 'NEXT_RENEWAL') {
                 $at = $s->currentPeriodEnd ?? Carbon::now();
                 if (Js::truthy($s->asaasSubscriptionId) && ! $s->isComplimentary) {
-                    $this->updateRemoteValue($this->asaas()->platform(), $s, $newPrice, $cycle, $plan, B::isoOf($at));
+                    $this->updateRemoteValue($this->gateway->asaas()->platform(), $s, $newPrice, $cycle, $plan, B::isoOf($at));
                 }
                 Db::adminTx(function () use ($s, $plan, $cycle, $at, $newPrice, $customPrice, $auditAction, $tenantId, $before, $when) {
                     SubscriptionRows::saveSub($s->id, ['pendingPlanId' => $plan->id, 'pendingCycle' => $cycle, 'pendingChangeAt' => $at, 'pendingPrice' => B::fixed2($newPrice), 'pendingCustomPrice' => $customPrice]);
@@ -969,7 +941,7 @@ class SubscriptionService
             $prorationInvoice = null;
             $periodData = [];
             if ($paid && $when === 'NOW_PRORATA') {
-                $gw = $this->asaas()->platform();
+                $gw = $this->gateway->asaas()->platform();
                 $charge = (float) Js::number($quote['prorationAmount']);
                 if ($charge > 0 && Js::truthy($s->asaasCustomerId)) {
                     $inv = PlatformInvoice::upsertOne(['id' => $operationId], [
@@ -992,7 +964,7 @@ class SubscriptionService
                     $this->updateRemoteValue($gw, $s, $newPrice, $cycle, $plan);
                 }
             } elseif (Js::truthy($s->asaasSubscriptionId) && ! $s->isComplimentary) {
-                $this->updateRemoteValue($this->asaas()->platform(), $s, $newPrice, $cycle, $plan);
+                $this->updateRemoteValue($this->gateway->asaas()->platform(), $s, $newPrice, $cycle, $plan);
             }
 
             Db::adminTx(function () use ($s, $plan, $cycle, $newPrice, $customPrice, $periodData, $auditAction, $tenantId, $before, $when, $prorationInvoice, $newMonthly, $curMonthly) {
@@ -1080,7 +1052,7 @@ class SubscriptionService
                 throw Errors::conflict('RENEWAL_PAID', 'A renovação desta mudança já foi paga. A mudança será aplicada na data informada.');
             }
             if (Js::truthy($s->asaasSubscriptionId) && ! $s->isComplimentary) {
-                $this->updateRemoteValue($this->asaas()->platform(), $s, B::subscriptionValue($s, $s->plan), $s->cycle, $s->plan, B::isoOf($s->pendingChangeAt ?? $s->currentPeriodEnd) ?? B::todaySP());
+                $this->updateRemoteValue($this->gateway->asaas()->platform(), $s, B::subscriptionValue($s, $s->plan), $s->cycle, $s->plan, B::isoOf($s->pendingChangeAt ?? $s->currentPeriodEnd) ?? B::todaySP());
             }
             Db::adminTx(function () use ($s, $tenantId) {
                 SubscriptionRows::saveSub($s->id, SubscriptionRows::PENDING_CLEAR);
@@ -1106,7 +1078,7 @@ class SubscriptionService
             if ($s->status === 'CANCELED') {
                 throw Errors::conflict('ALREADY_CANCELED', 'A assinatura já está cancelada.');
             }
-            $gw = Js::truthy($s->asaasSubscriptionId) || in_array($s->asaasStatus ?? '', ['ISSUING', 'VERIFYING'], true) ? $this->asaas()->platform() : null;
+            $gw = Js::truthy($s->asaasSubscriptionId) || in_array($s->asaasStatus ?? '', ['ISSUING', 'VERIFYING'], true) ? $this->gateway->asaas()->platform() : null;
             if ($gw) {
                 $s = $this->recoverIssuingSubscription($s, $gw);
             }
@@ -1117,7 +1089,7 @@ class SubscriptionService
                     : ($s->currentPeriodEnd && $s->currentPeriodEnd->gt($now) ? $s->currentPeriodEnd
                         : ($s->status === 'TRIAL' && $s->tenant->trialEndsAt && $s->tenant->trialEndsAt->gt($now) ? $s->tenant->trialEndsAt : $now));
                 // Assinatura de outro ambiente não existe nesta conta: o cancelamento segue só no Orvya.
-                if (self::inEnvironment($gw, $s->asaasSubscriptionId)) {
+                if (SubscriptionGateway::inEnvironment($gw, $s->asaasSubscriptionId)) {
                     $gw->updateSubscription($s->asaasSubscriptionId, ['status' => 'INACTIVE']);
                     foreach (B::arrList($gw->subscriptionPayments($s->asaasSubscriptionId)) as $p) {
                         if (empty($p['deleted']) && strcmp((string) $p['dueDate'], B::isoOf($cancelAt)) >= 0 && in_array($p['status'] ?? null, ['PENDING', 'OVERDUE'], true)) {
@@ -1144,7 +1116,7 @@ class SubscriptionService
 
     private function cancelNow(Subscription $s, string $reason, mixed $gw, bool $cancelDebts = true): void
     {
-        $platform = fn () => $gw ?? $this->asaas()->platform();
+        $platform = fn () => $gw ?? $this->gateway->asaas()->platform();
         $uncertain = PlatformInvoice::admin()->where('subscriptionId', $s->id)->whereIn('status', B::OPEN_STATUSES)->whereNull('asaasPaymentId')->whereNotNull('externalReference')->get();
         foreach ($uncertain as $inv) {
             $remote = B::arr($platform()->findPaymentByExternalReference($inv->externalReference));
@@ -1153,12 +1125,12 @@ class SubscriptionService
             }
             $this->invoices->upsertInvoiceFromPayment($s, $remote, $inv->kind, $inv->description);
             if (B::isPaid($remote['status'] ?? null)) {
-                $this->applyRemotePayment($remote);
+                $this->gateway->applyRemotePayment($remote);
             }
         }
         $limit = B::isoOf($s->cancelAt) ?? B::todaySP();
         // Assinatura e cobranças de outro ambiente (`sim_…` × real) não existem nesta conta: só o registro local é cancelado.
-        if (self::inEnvironment($gw, $s->asaasSubscriptionId)) {
+        if (SubscriptionGateway::inEnvironment($gw, $s->asaasSubscriptionId)) {
             foreach (B::arrList($gw->subscriptionPayments($s->asaasSubscriptionId)) as $p) {
                 if (empty($p['deleted']) && in_array($p['status'] ?? null, ['PENDING', 'OVERDUE'], true) && ($cancelDebts || strcmp((string) $p['dueDate'], $limit) >= 0)) {
                     $gw->deletePayment($p['id']);
@@ -1173,10 +1145,10 @@ class SubscriptionService
         }
         $open = $openQuery->get();
         foreach ($open as $inv) {
-            if (Js::truthy($inv->asaasPaymentId) && self::inEnvironment($platform(), $inv->asaasPaymentId)) {
+            if (Js::truthy($inv->asaasPaymentId) && SubscriptionGateway::inEnvironment($platform(), $inv->asaasPaymentId)) {
                 $remote = B::arr($platform()->getPayment($inv->asaasPaymentId));
                 if ($remote && B::isPaid($remote['status'] ?? null)) {
-                    $this->applyRemotePayment($remote);
+                    $this->gateway->applyRemotePayment($remote);
 
                     continue;
                 }
@@ -1211,7 +1183,7 @@ class SubscriptionService
             if ($current->status === 'CANCELED') {
                 return;
             }
-            $this->cancelNow($current, $reason, Js::truthy($current->asaasSubscriptionId) ? $this->asaas()->platform() : null, ! $current->cancelAt);
+            $this->cancelNow($current, $reason, Js::truthy($current->asaasSubscriptionId) ? $this->gateway->asaas()->platform() : null, ! $current->cancelAt);
         });
     }
 
@@ -1233,7 +1205,7 @@ class SubscriptionService
                 throw Errors::conflict('CANCEL_ALREADY_EFFECTIVE', 'A data do cancelamento já foi atingida. Aguarde a conclusão para solicitar uma nova contratação.');
             }
             if (Js::truthy($s->asaasSubscriptionId)) {
-                $gw = $this->asaas()->platform();
+                $gw = $this->gateway->asaas()->platform();
                 try {
                     $gw->updateSubscription($s->asaasSubscriptionId, ['status' => 'ACTIVE', 'billingType' => B::hostedBillingType($s->billingType), 'nextDueDate' => B::isoOf($s->currentPeriodEnd) ?? B::addDaysIso(B::todaySP(), 1)]);
                 } catch (AppError $e) {
@@ -1274,7 +1246,7 @@ class SubscriptionService
                 $status = 'ACTIVE';
                 $customer = is_array($s->billingCustomer) ? $s->billingCustomer : null;
                 if (! $s->isComplimentary && $price > 0 && Js::truthy($customer['cpfCnpj'] ?? null)) {
-                    $gw = $this->asaas()->platform();
+                    $gw = $this->gateway->asaas()->platform();
                     $customerId = $this->ensureCustomer($gw, $s, $customer);
                     SubscriptionRows::saveSub($s->id, ['asaasCustomerId' => $customerId]);
                     $asaasSubscriptionId = $this->createRemoteSubscription($gw, $s, $plan, $cycle, Schemas::planBillingType($s->billingType), $customerId, $price)['remote']['id'];
@@ -1283,7 +1255,7 @@ class SubscriptionService
                 }
             } elseif (in_array($s->status, ['SUSPENDED', 'PAST_DUE'], true)) {
                 if (! $samePlan && Js::truthy($s->asaasSubscriptionId) && ! $s->isComplimentary) {
-                    $this->updateRemoteValue($this->asaas()->platform(), $s, $price, $cycle, $plan);
+                    $this->updateRemoteValue($this->gateway->asaas()->platform(), $s, $price, $cycle, $plan);
                 }
                 $status = 'ACTIVE';
             }
@@ -1318,7 +1290,7 @@ class SubscriptionService
             if (Js::truthy($expectedVersion) && SubscriptionRows::iso($s->updatedAt) !== $expectedVersion) {
                 throw Errors::conflict('PREVIEW_CHANGED', 'A assinatura mudou. Confira uma nova prévia antes de confirmar.');
             }
-            $gw = $this->asaas()->platform();
+            $gw = $this->gateway->asaas()->platform();
             if (Js::truthy($s->asaasSubscriptionId)) {
                 $gw->updateSubscription($s->asaasSubscriptionId, ['billingType' => $remoteType, 'updatePendingPayments' => false]);
             }
@@ -1359,14 +1331,14 @@ class SubscriptionService
                     throw Errors::conflict('CHECKOUT_RECOVERY_REQUIRED', 'A contratação pendente exige uma nova confirmação para retomada.');
                 }
 
-                return $this->recoverIssuingSubscription($fresh, $this->asaas()->platform());
+                return $this->recoverIssuingSubscription($fresh, $this->gateway->asaas()->platform());
             });
         }
         if (! Js::truthy($s->asaasSubscriptionId)) {
             return $this->views->subscriptionView($s);
         }
         // Assinatura de outro ambiente: 409 BILLING_ENVIRONMENT_MISMATCH em vez do 404 do Asaas.
-        $gw = $this->asaas()->platform($s->asaasSubscriptionId);
+        $gw = $this->gateway->asaas()->platform($s->asaasSubscriptionId);
         $remote = B::arr($gw->getSubscription($s->asaasSubscriptionId));
         if (Js::truthy($remote['customer'] ?? null) && Js::truthy($s->asaasCustomerId) && $remote['customer'] !== $s->asaasCustomerId) {
             throw Errors::conflict('SUBSCRIPTION_SCOPE_MISMATCH', 'O provedor devolveu uma assinatura de outra conta.');
@@ -1379,7 +1351,7 @@ class SubscriptionService
         }
         foreach ($payments as $p) {
             $this->invoices->upsertInvoiceFromPayment($s, $p, 'SUBSCRIPTION', SubscriptionRows::description($s->plan, $s->cycle));
-            $this->applyRemotePayment($p);
+            $this->gateway->applyRemotePayment($p);
         }
         SubscriptionRows::saveSub($s->id, ['asaasStatus' => $remote ? (! empty($remote['deleted']) ? 'INACTIVE' : ($remote['status'] ?? null)) : 'INACTIVE', 'lastSyncedAt' => Carbon::now()]);
         $this->audit->log(['action' => 'subscription.sync', 'entity' => 'Subscription', 'entityId' => $s->id, 'tenantId' => $tenantId, 'after' => ['remoteStatus' => $remote['status'] ?? null, 'payments' => count($payments)]]);
@@ -1450,7 +1422,7 @@ class SubscriptionService
             }
             $at = $s->currentPeriodEnd ?? Carbon::now();
             if (Js::truthy($s->asaasSubscriptionId)) {
-                $this->updateRemoteValue($this->asaas()->platform(), $s, $value, $s->cycle, $s->plan, B::isoOf($at));
+                $this->updateRemoteValue($this->gateway->asaas()->platform(), $s, $value, $s->cycle, $s->plan, B::isoOf($at));
             }
             Db::adminTx(function () use ($s, $planId, $at, $value, $runId, $tenantId) {
                 SubscriptionRows::saveSub($s->id, ['pendingPlanId' => $planId, 'pendingCycle' => $s->cycle, 'pendingChangeAt' => $at, 'pendingPrice' => B::fixed2($value), 'pendingCustomPrice' => null]);
@@ -1485,7 +1457,7 @@ class SubscriptionService
                         throw Errors::conflict('PLAN_CYCLE_UNAVAILABLE', 'O ciclo da mudança agendada não está disponível.');
                     }
                     if (Js::truthy($full->asaasSubscriptionId) && ! $full->isComplimentary) {
-                        $this->updateRemoteValue($this->asaas()->platform(), $full, $value, $cycle, $plan, B::isoOf($full->pendingChangeAt));
+                        $this->updateRemoteValue($this->gateway->asaas()->platform(), $full, $value, $cycle, $plan, B::isoOf($full->pendingChangeAt));
                     }
                     Db::adminTx(function () use ($full, $plan, $cycle, $value) {
                         SubscriptionRows::saveSub($full->id, [
