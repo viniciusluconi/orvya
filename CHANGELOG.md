@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [2.5.3] — 09/12/2026
+
+- Cadastro: o celular passa a ser opcional, por e-mail, pelo Google e pela Apple; o cadastro por e-mail fica em quatro etapas e sai a pergunta "Como conheceu o Orvya?"
+- Menu: quem está sem celular na conta vê um lembrete no fim do menu, que abre o perfil para informar o número ou pode ser dispensado por 30 dias
+- Planos: o checkout já vem preenchido com o celular do cadastro
+- Pesquisa do cabeçalho: o texto dos resultados volta ao peso normal
+- Bastidores: assinaturas, cobranças, processos e buscas reorganizados por dentro, sem mudança no uso
+
 ## [2.5.2] — 09/12/2026
 
 - Assinaturas eletrônicas: ao configurar o envelope, cada destinatário passa a ser preenchido como na tela Preparar do ODSign — dados de quem recebe à esquerda, formas de autenticação à direita
