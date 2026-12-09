@@ -185,8 +185,9 @@ export default function PlanPage() {
           </Link>
         </Button>
       ) : (
-        <Button block variant="outline" disabled>
-          Plano atual
+        // O selo no alto do card já diz que é o plano contratado (09/12/2026): aqui fica a ação útil, as faturas.
+        <Button block variant="outline" asChild>
+          <a href="#plan-invoices">Ver faturas</a>
         </Button>
       );
     if (pending)
@@ -263,7 +264,8 @@ export default function PlanPage() {
           }
           action={
             canManage && current?.status === 'TRIAL' && !current.isComplimentary && !current.cancelAt ? (
-              <Button variant="outline" size="sm" onClick={() => setCancelOpen(true)}>
+              // Vermelho de ação destrutiva (09/12/2026; antes, contornado), como o "Limpar toda a conta".
+              <Button variant="destructive" size="sm" onClick={() => setCancelOpen(true)}>
                 Cancelar teste
               </Button>
             ) : undefined

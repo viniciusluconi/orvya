@@ -1,0 +1,312 @@
+/*
+ * Cards de planos no desenho da vitrine (09/12/2026): moldura azul-clara, nome grande com o traço da marca embaixo,
+ * selo verde do desconto, preço, a pílula "Economize", a lista entre separadores tracejados, a faixa do app e a ação.
+ * O card em destaque — no app, o plano contratado — ganha a borda azul, o degradê e o selo no alto da moldura.
+ * Medidas em `rem` e nomes de classe próprios (em vez de utilitários) para a comparação com a vitrine ser linha a
+ * linha. As cores saem dos tokens, para o modo escuro seguir junto.
+ */
+.plan-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  /* Respiro para o selo do card em destaque, que sobe acima da moldura. */
+  padding-top: 14px;
+}
+.plan-card {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  border: 1px solid color-mix(in srgb, var(--primary) 22%, var(--card));
+  border-radius: 14px;
+  background: var(--card);
+  padding: 1.5rem 1.35rem 1.35rem;
+}
+/* Plano contratado: a moldura em destaque da vitrine, com o degradê que clareia até o branco. */
+.plan-card.plan-current {
+  border: 1.5px solid var(--primary);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--primary) 10%, var(--card)) 0%,
+    var(--card) 58%
+  );
+}
+.plan-flag {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  translate: -50% -50%;
+  border-radius: 999px;
+  background: var(--primary-text);
+  padding: 0.3rem 0.85rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--card);
+}
+.plan-title h3 {
+  margin: 0;
+  font-family: inherit;
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  color: var(--foreground);
+}
+.plan-card.plan-current .plan-title h3 {
+  color: var(--primary);
+}
+/* O traço da marca sob o nome. */
+.plan-title::after {
+  content: '';
+  display: block;
+  width: 34px;
+  height: 3px;
+  margin-top: 0.6rem;
+  border-radius: 2px;
+  background: var(--primary);
+}
+.plan-audience {
+  min-height: 3.8em;
+  margin: 0.7rem 0 1.1rem;
+  color: var(--muted-foreground);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+.plan-offer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+  margin-bottom: 0.4rem;
+}
+.plan-discount {
+  display: inline-block;
+  border-radius: 999px;
+  background: var(--identity-success);
+  padding: 0.3rem 0.7rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #fff;
+}
+.plan-previous {
+  color: var(--muted-foreground);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+.plan-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1em;
+}
+.plan-price strong {
+  font-family: inherit;
+  font-size: clamp(1.6rem, 2.2vw, 2.1rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground);
+}
+.plan-price span {
+  color: var(--muted-foreground);
+  font-size: 0.82rem;
+}
+/* "Economize R$ 285,60/ano": pílula de largura inteira com o check verde, logo abaixo do preço. */
+.plan-saving {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0.65rem 0 0;
+  border: 1px solid color-mix(in srgb, var(--identity-success) 30%, var(--card));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--identity-success) 6%, var(--card));
+  padding: 0.42rem 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--success-soft-foreground);
+}
+.plan-saving :is(svg, [data-symbol]) {
+  flex: none;
+  color: var(--identity-success);
+}
+.plan-total {
+  margin: 0.6rem 0 0;
+  color: var(--muted-foreground);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+.plan-benefit {
+  margin: 0.4rem 0 0;
+  color: var(--muted-foreground);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+.plan-limits {
+  display: grid;
+  gap: 0.55rem;
+  margin: 1.15rem 0;
+  border-top: 1px dashed var(--border);
+  border-bottom: 1px dashed var(--border);
+  padding: 1.1rem 0;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  list-style: none;
+}
+.plan-limits li {
+  margin: 0;
+}
+.plan-limits :is(svg, [data-symbol]) {
+  display: inline-block;
+  margin-inline-end: 0.4em;
+  vertical-align: -0.12em;
+  color: var(--primary);
+}
+/* A faixa do app, destacada do resto da lista como na vitrine. */
+.plan-mobile {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--muted);
+  padding: 0.55rem 0.7rem;
+  font-size: 0.82rem;
+  line-height: 1.3;
+}
+.plan-mobile :is(svg, [data-symbol]) {
+  flex: none;
+  color: var(--primary);
+}
+.plan-addons {
+  margin: 0 0 0.8rem;
+  color: var(--muted-foreground);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+/*
+ * Ação do card: contornada em azul, e sólida no plano em destaque. O seletor passa pela `.plan-action` de propósito:
+ * sem ela, o cinza que o chatwoot.css dá aos botões contornados vence por vir depois.
+ */
+.plan-card .plan-action :is([data-slot='button'], a, button) {
+  display: inline-flex;
+  width: 100%;
+  min-height: 46px;
+  height: auto;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--card));
+  border-radius: 10px;
+  background: var(--card);
+  padding: 0.8rem 1.2rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  color: var(--primary-text);
+  white-space: nowrap;
+}
+.plan-card.plan-current .plan-action :is([data-slot='button'], a, button) {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #fff;
+}
+.plan-card .plan-action :is([data-slot='button'], a, button):hover:not([aria-disabled='true'], :disabled) {
+  background: color-mix(in srgb, var(--primary) 8%, var(--card));
+  opacity: 1;
+}
+.plan-card.plan-current
+  .plan-action
+  :is([data-slot='button'], a, button):hover:not([aria-disabled='true'], :disabled) {
+  background: var(--primary-text);
+  color: #fff;
+}
+.plan-card .plan-action :is([data-slot='button'], a, button):is([aria-disabled='true'], :disabled) {
+  border-color: var(--border);
+  background: var(--card);
+  color: var(--muted-foreground);
+  opacity: 0.7;
+}
+.plan-checkout {
+  margin-top: 0.7rem;
+  text-align: center;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+.plan-checkout a {
+  color: var(--muted-foreground);
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+}
+/* Sem oferta, sem economia, sem complemento: a faixa some e, no subgrid, a linha fica sem altura. */
+.plan-card :is(.plan-offer, .plan-total, .plan-benefit, .plan-addons, .plan-saving):empty {
+  display: none;
+}
+/* Faixas na mesma altura em todos os cards: cada card ocupa as onze linhas da grade. */
+@supports (grid-template-rows: subgrid) {
+  @media (width >= 581px) {
+    .plan-card {
+      display: grid;
+      grid-row: span 11;
+      grid-template-rows: subgrid;
+      row-gap: 0;
+    }
+    .plan-title {
+      grid-row: 1;
+    }
+    .plan-audience {
+      grid-row: 2;
+    }
+    .plan-offer {
+      grid-row: 3;
+      align-self: end;
+    }
+    .plan-price {
+      grid-row: 4;
+    }
+    .plan-saving {
+      grid-row: 5;
+    }
+    .plan-total {
+      grid-row: 6;
+    }
+    .plan-benefit {
+      grid-row: 7;
+    }
+    .plan-limits {
+      grid-row: 8;
+    }
+    .plan-mobile {
+      grid-row: 9;
+    }
+    .plan-action {
+      grid-row: 10;
+    }
+    .plan-checkout {
+      grid-row: 11;
+    }
+  }
+}
+@media (width <= 1080px) {
+  .plan-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .plan-audience {
+    min-height: 0;
+  }
+}
+@media (width <= 580px) {
+  .plan-grid {
+    grid-template-columns: 1fr;
+  }
+}

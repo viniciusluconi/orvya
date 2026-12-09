@@ -35,12 +35,12 @@ afterEach(() => {
 });
 it('exibe o percentual correto ao alternar entre os ciclos', () => {
   const view = render(<PlanCards plans={[plan]} cycle="YEARLY" />, { wrapper });
-  expect(screen.getByText('Economize 50%')).toBeTruthy();
-  expect(screen.getByText(/714,00 de economia por ano/)).toBeTruthy();
+  expect(screen.getByText('50% de desconto')).toBeTruthy();
+  expect(screen.getByText(/Economia de R\$ 714,00 sobre/)).toBeTruthy();
   view.rerender(<PlanCards plans={[plan]} cycle="MONTHLY" />);
-  expect(screen.getByText('Economize 20%')).toBeTruthy();
-  expect(screen.getByText(/23,80 de economia por mês/)).toBeTruthy();
-  expect(screen.queryByText('Economize 50%')).toBeNull();
+  expect(screen.getByText('20% de desconto')).toBeTruthy();
+  expect(screen.getByText(/Economia de R\$ 23,80 sobre/)).toBeTruthy();
+  expect(screen.queryByText('50% de desconto')).toBeNull();
 });
 it('mostra o armazenamento ilimitado, sem cota em GB', () => {
   render(<PlanCards plans={[plan]} cycle="MONTHLY" />, { wrapper });
@@ -49,17 +49,16 @@ it('mostra o armazenamento ilimitado, sem cota em GB', () => {
 });
 it('encerra a oferta em uma vitrine já aberta e preserva o selo do plano atual', () => {
   vi.setSystemTime(new Date('2027-03-01T02:59:59Z'));
-  const view = render(
-    <PlanCards plans={[plan]} cycle="YEARLY" currentCode="ESSENCIAL" currentCycle="YEARLY" />,
-    { wrapper },
-  );
-  expect(view.container.querySelector('[data-plan-savings]')).not.toBeNull();
+  render(<PlanCards plans={[plan]} cycle="YEARLY" currentCode="ESSENCIAL" currentCycle="YEARLY" />, {
+    wrapper,
+  });
+  expect(screen.getByText(/de desconto$/)).toBeTruthy();
   expect(screen.getByText(/^De/)).toBeTruthy();
   act(() => {
     vi.advanceTimersByTime(1000);
   });
-  expect(screen.queryByText(/Economize/)).toBeNull();
-  expect(view.container.querySelector('[data-plan-savings]')).toBeNull();
+  expect(screen.queryByText(/de desconto$/)).toBeNull();
+  expect(screen.queryByText(/Economia de/)).toBeNull();
   expect(screen.queryByText(/^De/)).toBeNull();
   expect(screen.getByText('Plano atual')).toBeTruthy();
 });

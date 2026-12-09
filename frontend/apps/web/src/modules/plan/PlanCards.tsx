@@ -4,16 +4,15 @@ import {
   promotionDeadline,
 } from '../../../../../packages/ui/promotions/plan-offer.mjs';
 import { usePlanPriceVersion } from './usePlanPriceVersion';
-import { Card as PlanCard, CardContent, CardFooter, CardHeader } from '@orvya/ui/shadcn/card';
 import type { ReactNode } from 'react';
-import { Badge, Icon } from '@orvya/ui';
+import { Icon } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { siteUrl } from '@/lib/siteLinks';
 import { ADDON_LABEL, PLAN_FUNCTIONS, formatBRL, planIncludes } from '@orvya/shared';
 
 // Cards de planos ("Escolha o seu plano" — doc 01 §3.21 / doc 05 §4.5). Usado no app e na pré-visualização do Super Admin.
 
-/** Grade de cards (planos e complementos). */
+/** Grade dos cards de complementos (os de plano usam a `.plan-grid` do site, em styles/planCards.css). */
 export const planCardsGrid =
   'grid grid-cols-[repeat(auto-fit,minmax(min(270px,100%),1fr))] items-stretch gap-5';
 /** Preço em destaque (número grande, em font-heading); o `<small>` interno traz a unidade, no corpo do texto. */
@@ -52,22 +51,34 @@ export function discountView(plan: PlanCardData, cycle: Cycle, now?: number) {
 
 export { promotionDeadline };
 
-export function limitLines(p: PlanCardData): string[] {
-  const lines = [
-    `${p.maxUsers} ${p.maxUsers === 1 ? 'usuário' : 'usuários'}`,
-    'Armazenamento ilimitado',
+/**
+ * Limites do plano com o número separado do texto: no site ele vem em negrito dentro da linha, e é assim que os cards
+ * mostram. `limitLines` segue devolvendo a frase inteira, para o resumo do checkout.
+ */
+export function limitItems(p: PlanCardData): { value?: string; text: string }[] {
+  // A mesma lista da vitrine, na mesma ordem e com as mesmas palavras (09/12/2026).
+  return [
+    { value: String(p.maxUsers), text: p.maxUsers === 1 ? 'usuário' : 'usuários' },
+    { text: 'Processos cadastrados ilimitado' },
     ...(p.features?.lawsuitSearch === false
       ? []
-      : [`${p.monitoredLawsuits.toLocaleString('pt-BR')} processos monitorados`]),
+      : [{ value: p.monitoredLawsuits.toLocaleString('pt-BR'), text: 'processos monitorados' }]),
     ...(p.features?.publications === false
       ? []
       : [
           p.publicationNames
-            ? `${p.publicationNames} ${p.publicationNames === 1 ? 'nome' : 'nomes'} para publicações`
-            : 'Sem busca de publicações',
+            ? {
+                value: String(p.publicationNames),
+                text: p.publicationNames === 1 ? 'nome no DJEN' : 'nomes no DJEN',
+              }
+            : { text: 'Sem busca de publicações' },
         ]),
+    { text: 'Armazenamento ilimitado' },
   ];
-  return lines;
+}
+
+export function limitLines(p: PlanCardData): string[] {
+  return limitItems(p).map((item) => (item.value ? `${item.value} ${item.text}` : item.text));
 }
 
 const functionLabels = new Set(PLAN_FUNCTIONS.map((fn) => fn.label.toLocaleLowerCase('pt-BR')));
@@ -97,6 +108,7 @@ export function IncludedFunctions({ plan }: { plan: PlanCardData }) {
       Ver funções no site
     </a>
   );
+
 }
 
 export function PlanCards({
@@ -113,105 +125,102 @@ export function PlanCards({
   renderAction?: (p: PlanCardData) => ReactNode;
 }) {
   usePlanPriceVersion(plans);
-  // A linha de selo só existe se algum card tiver selo (plano atual ou destaque), para manter os cards alinhados.
-  const anyBadge = plans.some((p) => currentCode === p.code && (!currentCycle || currentCycle === cycle));
   return (
-    <div className={planCardsGrid}>
+    <div className="plan-grid">
       {plans.map((p) => {
         const pv = priceView(p, cycle);
+        const dv = discountView(p, cycle);
         const free = pv.available && pv.total === 0;
         const current = currentCode === p.code && (!currentCycle || currentCycle === cycle);
+        // No anual, a economia é contra 12 mensalidades normais (a conta da vitrine); no mensal, a da promoção.
+        const saving = cycle === 'YEARLY' ? dv.savings : pv.savings;
         return (
-          <article key={p.id} aria-label={`Plano ${p.name}`} className="min-w-0">
-            <PlanCard
-              className={cn(
-                'h-full gap-5 transition-shadow motion-reduce:transition-none',
-                current && 'ring-2 ring-primary/50',
+          <article
+            key={p.id}
+            aria-label={`Plano ${p.name}`}
+            className={cn('plan-card', current && 'plan-current')}
+          >
+            {current && <span className="plan-flag">Plano atual</span>}
+            <div className="plan-title">
+              <h3>{p.name}</h3>
+            </div>
+            <p className="plan-audience">
+              {p.audience || 'Para organizar a rotina do seu escritório.'}
+            </p>
+            <div className="plan-offer">
+              {dv.percent > 0 && (
+                <span className="plan-discount">{dv.percent.toLocaleString('pt-BR')}% de desconto</span>
               )}
-            >
-              <CardHeader className="gap-3">
-                {anyBadge && (
-                  <div className="flex min-h-6 flex-wrap items-center gap-2">
-                    {current ? (
-                      <Badge tone="neutral">
-                        <Icon name="check-circle" />
-                        Plano atual
-                      </Badge>
-                    ) : null}
-                  </div>
-                )}
-                <div>
-                  <h3 className="m-0 font-heading text-xl">{p.name}</h3>
-                  <p className="mt-1 min-h-10 text-sm leading-5 text-muted-foreground">
-                    {p.audience || 'Para organizar a rotina do seu escritório.'}
-                  </p>
-                </div>
-                <div className="min-h-24">
-                  {pv.promotion && (
-                    <span className="block text-xs text-muted-foreground">
-                      De <s>{formatBRL(pv.originalPerMonth)}/mês</s> por
-                    </span>
-                  )}
-                  <div className={planPrice}>
-                    {!pv.available ? (
-                      <small>Indisponível neste ciclo</small>
-                    ) : free ? (
-                      'Gratuito'
-                    ) : (
-                      <>
-                        {formatBRL(pv.perMonth)}
-                        <small>/mês</small>
-                      </>
-                    )}
-                  </div>
-                  {pv.available && !free && (
-                    <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                      {cycle === 'YEARLY' ? `${formatBRL(pv.total)} cobrados por ano` : 'Cobrança mensal'}
-                    </p>
-                  )}
-                  {pv.savings > 0 && (
-                    <div className="mt-4 flex flex-col gap-1 border-t pt-4" data-plan-savings>
-                      <strong className="text-xl font-semibold leading-tight text-primary-text">
-                        Economize {pv.percent.toLocaleString('pt-BR')}%
-                      </strong>
-                      <span className="text-xs">
-                        {formatBRL(pv.savings)} de economia por {cycle === 'YEARLY' ? 'ano' : 'mês'}
-                      </span>
-                    </div>
-                  )}
-                  {pv.promotion && (
-                    <p className="mt-3 text-xs text-muted-foreground">
-                      {promotionDeadline(p.prices[cycle], p.offer?.timezone)}
-                    </p>
-                  )}
-                </div>
-              </CardHeader>
-              <CardContent className="flex flex-1 flex-col gap-5">
-                <div className="border-t pt-5">
-                  <p className="mb-3 text-xs font-normal text-muted-foreground">Incluído no plano</p>
-                  <ul className="m-0 flex list-none flex-col gap-3 p-0 text-sm">
-                    {planSummaryLines(p).map((line, i) => (
-                      <li key={`${i}-${line}`} className="flex items-start gap-2.5 leading-5">
-                        <Icon
-                          name="check"
-                          size="sm"
-                          aria-hidden
-                          className="mt-0.5 shrink-0 text-primary-text"
-                        />
-                        <span>{line}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  <IncludedFunctions plan={p} />
-                </div>
-                {p.addons.length > 0 && (
-                  <p className="mt-auto border-t pt-4 text-xs leading-5 text-muted-foreground">
-                    Complementos disponíveis: {p.addons.map((a) => ADDON_LABEL[a.type] ?? a.type).join(', ')}.
-                  </p>
-                )}
-              </CardContent>
-              {renderAction && <CardFooter className="mt-auto block">{renderAction(p)}</CardFooter>}
-            </PlanCard>
+              {pv.available && !free && dv.referencePerMonth > pv.perMonth && (
+                <span className="plan-previous">
+                  De <s>{formatBRL(dv.referencePerMonth)}/mês</s>
+                </span>
+              )}
+            </div>
+            <div className="plan-price">
+              {!pv.available ? (
+                <span className="plan-previous">Indisponível neste ciclo</span>
+              ) : (
+                <>
+                  <strong>{free ? 'Gratuito' : formatBRL(pv.perMonth)}</strong>
+                  {!free && <span>/mês</span>}
+                </>
+              )}
+            </div>
+            <p className="plan-saving">
+              {pv.available && !free && saving > 0 && (
+                <>
+                  <Icon name="check-circle" size="xs" aria-hidden />
+                  Economize {formatBRL(saving)}/{cycle === 'YEARLY' ? 'ano' : 'mês'}
+                </>
+              )}
+            </p>
+            <p className="plan-total">
+              {pv.available &&
+                !free &&
+                (cycle === 'YEARLY'
+                  ? `${formatBRL(pv.total)} em uma cobrança anual`
+                  : `${formatBRL(pv.total)} cobrados por mês`)}
+            </p>
+            <p className="plan-benefit">
+              {pv.promotion && promotionDeadline(p.prices[cycle], p.offer?.timezone)}
+            </p>
+            <ul className="plan-limits">
+              {limitItems(p).map((item) => (
+                <li key={item.text}>
+                  <Icon name="check" size="xs" aria-hidden />
+                  {item.value && <strong>{item.value}</strong>}
+                  {item.value ? ` ${item.text}` : item.text}
+                </li>
+              ))}
+              {planSummaryLines(p)
+                .slice(limitItems(p).length)
+                .map((line, i) => (
+                  <li key={`${i}-${line}`}>
+                    <Icon name="check" size="xs" aria-hidden />
+                    {line}
+                  </li>
+                ))}
+            </ul>
+            {/*
+             * A faixa do app, que na vitrine leva os selos da App Store e da Play Store. Aqui vai o celular do catálogo
+             * do app: os selos de lá são Font Awesome Pro, e o app não carrega esse pacote.
+             */}
+            <p className="plan-mobile">
+              <Icon name="mobile" size="xs" aria-hidden />
+              App iOS e Android incluso
+            </p>
+            <p className="plan-addons">
+              {p.addons.length > 0 &&
+                `Complementos disponíveis: ${p.addons.map((a) => ADDON_LABEL[a.type] ?? a.type).join(', ')}.`}
+            </p>
+            <div className="plan-action">{renderAction?.(p)}</div>
+            {/* Mesma posição do "Contratar com minha conta" da vitrine: um link de texto fechando o card. */}
+            <div className="plan-checkout">
+              <a href={siteUrl('/planos#comparar')} target="_blank" rel="noopener noreferrer">
+                Ver funções no site
+              </a>
+            </div>
           </article>
         );
       })}
