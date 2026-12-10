@@ -11,6 +11,7 @@ use Anthropic\Core\Exceptions\RateLimitException;
 use Anthropic\Lib\Streaming\MessageAccumulator;
 use Anthropic\Messages\RawContentBlockDeltaEvent;
 use Anthropic\Messages\RawContentBlockStartEvent;
+use Anthropic\Messages\ServerToolUseBlock;
 use Anthropic\Messages\TextDelta;
 use Anthropic\Messages\ToolUseBlock;
 use App\Modules\Captain\Tools\ToolApprovalRequired;
@@ -30,10 +31,21 @@ use Throwable;
  * ferramentas reenvia instruções, ferramentas e histórico; com o cache, a volta seguinte lê esse começo por 1/20 do
  * preço da entrada (e a primeira volta da próxima pergunta também, se vier em até 5 minutos). A Anthropic não conta
  * esses tokens em `input_tokens`: eles voltam à parte, em `cacheReadTokens` e `cacheWriteTokens`.
+ *
+ * Ferramentas da própria Anthropic (a pesquisa na web do chat) vêm com `server`, a definição pronta, e rodam do lado
+ * dela: a resposta traz `server_tool_use` e o resultado, sem passar por `$execute`. Se o ciclo do servidor parar no
+ * meio (`pause_turn`), a resposta volta inteira para o histórico e o pedido segue, com o mesmo `container` da filtragem
+ * dos resultados. As páginas citadas na resposta viram a lista "Fontes" no fim do texto.
+ *
+ * Uma ferramenta pode devolver um arquivo para o modelo ler (`__anexo`, o PDF de um documento): ele vai como bloco de
+ * documento dentro do `tool_result`, junto com os outros dados em texto.
  */
 class OfficeLlmClient implements OfficeLlm
 {
-    private const MAX_TURNS = 8;
+    private const MAX_TURNS = 10;
+
+    /** Páginas citadas listadas no fim da resposta. */
+    private const MAX_SOURCES = 8;
 
     /** @param array<string, mixed> $requestOptions opções do SDK (os testes passam um `transporter` falso) */
     public function __construct(private array $requestOptions = []) {}
@@ -85,6 +97,62 @@ class OfficeLlmClient implements OfficeLlm
     private static function encodeResult(mixed $result): string
     {
         return is_string($result) ? $result : (string) json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
+    /**
+     * Conteúdo do `tool_result`: o texto, ou os dados em texto e o arquivo (`__anexo`) como bloco de documento.
+     *
+     * @return string|list<array<string, mixed>>
+     */
+    private static function resultContent(mixed $result): string|array
+    {
+        $file = is_array($result) && is_array($result['__anexo'] ?? null) ? $result['__anexo'] : null;
+        if ($file === null) {
+            return self::encodeResult($result);
+        }
+        unset($result['__anexo']);
+
+        return [
+            ['type' => 'text', 'text' => self::encodeResult($result)],
+            ['type' => 'document', 'source' => ['type' => 'base64', 'media_type' => (string) $file['mime'], 'data' => (string) $file['data']], 'title' => mb_substr((string) $file['name'], 0, 200)],
+        ];
+    }
+
+    /**
+     * Páginas citadas nos blocos de texto (pesquisa e leitura na web), sem repetir o endereço.
+     *
+     * @param  list<mixed>  $content
+     * @param  array<string, string>  $sources  endereço => título
+     */
+    private static function collectSources(array $content, array &$sources): void
+    {
+        foreach ($content as $b) {
+            if (! is_array($b) || ($b['type'] ?? null) !== 'text' || ! is_array($b['citations'] ?? null)) {
+                continue;
+            }
+            foreach ($b['citations'] as $c) {
+                $url = is_array($c) ? (string) ($c['url'] ?? '') : '';
+                if ($url !== '' && preg_match('#^https://#i', $url) && ! isset($sources[$url]) && count($sources) < self::MAX_SOURCES) {
+                    $title = trim((string) ($c['title'] ?? ''));
+                    $sources[$url] = $title !== '' ? $title : (string) parse_url($url, PHP_URL_HOST);
+                }
+            }
+        }
+    }
+
+    /** @param array<string, string> $sources */
+    private static function sourcesText(array $sources): string
+    {
+        if ($sources === []) {
+            return '';
+        }
+        $links = [];
+        foreach ($sources as $url => $title) {
+            $label = str_replace(['[', ']', "\n"], ['(', ')', ' '], mb_substr($title, 0, 120));
+            $links[] = '- ['.$label.']('.str_replace([' ', ')'], ['%20', '%29'], $url).')';
+        }
+
+        return "**Fontes:**\n".implode("\n", $links);
     }
 
     /**
@@ -141,7 +209,7 @@ class OfficeLlmClient implements OfficeLlm
     public function run(string $apiKey, string $model, string $system, array $messages, array $tools = [], ?callable $execute = null, int $maxTokens = 4000, ?callable $onEvent = null, ?string $effort = null): array
     {
         $client = new Client(apiKey: $apiKey, requestOptions: $this->requestOptions !== [] ? $this->requestOptions : null);
-        $params = array_map(static fn (array $t) => ['name' => $t['name'], 'description' => $t['description'], 'input_schema' => $t['schema']], $tools);
+        $params = array_map(static fn (array $t) => $t['server'] ?? ['name' => $t['name'], 'description' => $t['description'], 'input_schema' => $t['schema']], $tools);
         $msgs = array_map(static fn (array $m) => ['role' => $m['role'], 'content' => self::content($m)], $messages);
         $used = [];
         $in = 0;
@@ -149,6 +217,23 @@ class OfficeLlmClient implements OfficeLlm
         $cacheRead = 0;
         $cacheWrite = 0;
         $shown = '';
+        $container = null;
+        /** @var array<string, string> $sources */
+        $sources = [];
+        $finish = function (string $text) use (&$sources, &$shown, $onEvent): string {
+            $list = self::sourcesText($sources);
+            if ($list === '') {
+                return $text;
+            }
+            if ($onEvent !== null) {
+                $onEvent('text', ['text' => ($shown !== '' ? "\n\n" : '').$list]);
+                $shown .= ($shown !== '' ? "\n\n" : '').$list;
+
+                return trim($shown);
+            }
+
+            return trim($text !== '' ? $text."\n\n".$list : $list);
+        };
         for ($turn = 0; $turn < self::MAX_TURNS; $turn++) {
             $args = ['maxTokens' => $maxTokens, 'messages' => $msgs, 'model' => $model, 'system' => $system, 'thinking' => ['type' => 'adaptive'], 'cacheControl' => ['type' => 'ephemeral']];
             if ($effort !== null) {
@@ -156,6 +241,9 @@ class OfficeLlmClient implements OfficeLlm
             }
             if ($params !== []) {
                 $args['tools'] = $params;
+            }
+            if ($container !== null) {
+                $args['container'] = $container;
             }
             $stopped = false;
             if ($onEvent === null) {
@@ -179,12 +267,22 @@ class OfficeLlmClient implements OfficeLlm
             $cacheRead += (int) ($res['usage']['cache_read_input_tokens'] ?? 0);
             $cacheWrite += (int) ($res['usage']['cache_creation_input_tokens'] ?? 0);
             $content = is_array($res['content'] ?? null) ? $res['content'] : [];
+            if (is_string($res['container']['id'] ?? null)) {
+                $container = $res['container']['id'];
+            }
+            self::collectSources($content, $sources);
             $text = implode('', array_map(static fn ($b) => is_array($b) && ($b['type'] ?? null) === 'text' ? (string) ($b['text'] ?? '') : '', $content));
             if ($onEvent !== null && trim($text) !== '') {
                 $shown .= ($shown !== '' ? "\n\n" : '').trim($text);
             }
             if ($stopped) {
                 return ['text' => trim($shown), 'tools' => $used, 'inputTokens' => $in, 'outputTokens' => $out, 'cacheReadTokens' => $cacheRead, 'cacheWriteTokens' => $cacheWrite, 'stopped' => true];
+            }
+            // O ciclo das ferramentas da Anthropic parou no meio: a resposta volta como está e o pedido segue de onde parou.
+            if (($res['stop_reason'] ?? null) === 'pause_turn' && $content !== []) {
+                $msgs[] = ['role' => 'assistant', 'content' => $content];
+
+                continue;
             }
             $calls = array_values(array_filter($content, static fn ($b) => is_array($b) && ($b['type'] ?? null) === 'tool_use'));
             if (($res['stop_reason'] ?? null) !== 'tool_use' || $calls === [] || $execute === null) {
@@ -196,7 +294,7 @@ class OfficeLlmClient implements OfficeLlm
                     }
                 }
 
-                return ['text' => $onEvent !== null ? trim($shown) : trim($text), 'tools' => $used, 'inputTokens' => $in, 'outputTokens' => $out, 'cacheReadTokens' => $cacheRead, 'cacheWriteTokens' => $cacheWrite];
+                return ['text' => $finish($onEvent !== null ? trim($shown) : trim($text)), 'tools' => $used, 'inputTokens' => $in, 'outputTokens' => $out, 'cacheReadTokens' => $cacheRead, 'cacheWriteTokens' => $cacheWrite];
             }
             $msgs[] = ['role' => 'assistant', 'content' => $content];
             $results = [];
@@ -205,8 +303,7 @@ class OfficeLlmClient implements OfficeLlm
                 $used[] = (string) $c['name'];
                 $input = is_array($c['input'] ?? null) ? $c['input'] : [];
                 try {
-                    $result = self::encodeResult($execute((string) $c['name'], $input));
-                    $results[] = ['type' => 'tool_result', 'tool_use_id' => $c['id'], 'content' => $result];
+                    $results[] = ['type' => 'tool_result', 'tool_use_id' => $c['id'], 'content' => self::resultContent($execute((string) $c['name'], $input))];
                 } catch (ToolApprovalRequired $needsApproval) {
                     $pending[] = ['id' => (string) $c['id'], 'name' => (string) $c['name'], 'input' => $input, 'summary' => $needsApproval->summary, 'detail' => $needsApproval->detail];
                 } catch (Throwable $t) {
@@ -254,6 +351,9 @@ class OfficeLlmClient implements OfficeLlm
                     $signal = $onEvent('text', ['text' => $chunk]);
                 } elseif ($event instanceof RawContentBlockStartEvent && $event->contentBlock instanceof ToolUseBlock) {
                     $signal = $onEvent('tool', ['name' => $event->contentBlock->name]);
+                } elseif ($event instanceof RawContentBlockStartEvent && $event->contentBlock instanceof ServerToolUseBlock) {
+                    // Roda na Anthropic: não haverá chamada a `$execute` para fechar a etapa.
+                    $signal = $onEvent('tool', ['name' => (string) $event->contentBlock->name, 'server' => true]);
                 }
                 if ($signal === false) {
                     $stopped = true;

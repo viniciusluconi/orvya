@@ -2898,6 +2898,25 @@ model CaptainResponse {
 
 /// Cenário do assistente: uma situação reconhecível ("cliente pede andamento do processo") com a instrução de como
 /// conduzi-la. Entra no prompt do Captain quando está ligado. RLS por escritório.
+/// Triagem do Captain de uma publicação: automática quando ela chega ou pedida na página. Uma por publicação.
+model CaptainPublicationTriage {
+  id            String   @id @default(cuid())
+  tenantId      String
+  publicationId String   @unique
+  status        String
+  automatic     Boolean  @default(false)
+  urgency       String?
+  result        Json?
+  notes         Json     @default("[]")
+  model         String?
+  error         String?
+  createdById   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([tenantId, urgency])
+}
+
 model CaptainScenario {
   id          String  @id @default(cuid())
   tenantId    String

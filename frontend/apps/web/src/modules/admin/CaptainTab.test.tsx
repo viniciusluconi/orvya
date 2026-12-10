@@ -17,7 +17,15 @@ afterEach(() => {
 const ACCOUNT: CaptainAccountView = {
   available: true,
   ready: true,
-  features: { editor: true, publications: true, matters: true, copilot: false, knowledge: true },
+  features: {
+    editor: true,
+    publications: true,
+    matters: true,
+    copilot: false,
+    knowledge: true,
+    research: true,
+    triage: true,
+  },
   members: 'ALL',
   monthlyActionLimit: null,
   usage: { month: '2026-12', actions: 12, includedActions: 100, extraActions: 0, extraActionCents: 20 },

@@ -32,7 +32,15 @@ const STATUS = {
   available: true,
   ready: true,
   canUse: true,
-  features: { editor: true, publications: true, matters: true, copilot: true, knowledge: true },
+  features: {
+    editor: true,
+    publications: true,
+    matters: true,
+    copilot: true,
+    knowledge: true,
+    research: true,
+    triage: true,
+  },
   reason: null,
 };
 const CONFIG = {

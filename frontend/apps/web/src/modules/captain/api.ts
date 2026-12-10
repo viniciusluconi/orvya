@@ -2,7 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import type { PublicationSuggestion } from '@orvya/shared';
 import { api } from '@/lib/api';
 
-export type CaptainFeature = 'editor' | 'publications' | 'matters' | 'copilot' | 'knowledge';
+export type CaptainFeature =
+  'editor' | 'publications' | 'matters' | 'copilot' | 'knowledge' | 'research' | 'triage';
 
 export interface CaptainStatus {
   available: boolean;
@@ -60,6 +61,19 @@ export interface CaptainTaskResponse<T> {
   result: T;
   notes: string[];
   model: string;
+  /** Publicação: feita sozinha quando chegou (triagem automática) ou pelo botão, e quando. */
+  automatic?: boolean;
+  at?: string;
+}
+
+/** Resumo da triagem guardada de uma publicação, para a lista (`GET /captain/publications/triage?ids=`). */
+export interface PublicationTriageItem {
+  urgency: 'ALTA' | 'MEDIA' | 'BAIXA';
+  actLabel: string;
+  actDescription: string;
+  summary: string;
+  deadline: { title: string; dueDate: string } | null;
+  automatic: boolean;
 }
 
 export const LEVEL_LABEL = { ALTA: 'Alta', MEDIA: 'Média', BAIXA: 'Baixa' } as const;
@@ -83,4 +97,28 @@ export function useCaptainFeature(feature: CaptainFeature) {
   const s = q.data;
   const visible = !!s?.available && !!s.features?.[feature];
   return { visible, usable: visible && !!s?.ready && !!s?.canUse, reason: s?.reason ?? null, status: s };
+}
+
+/**
+ * Triagem guardada das publicações de uma página da lista (automática ou do botão), sem gastar resposta. Volta vazia
+ * quando o Captain não está ligado para publicações.
+ */
+export function usePublicationTriage(ids: string[]) {
+  const f = useCaptainFeature('publications');
+  const key = ids.join(',');
+  const q = useQuery({
+    queryKey: ['captain', 'publication-triage', key],
+    queryFn: ({ signal }) =>
+      api.get<{ items: Record<string, PublicationTriageItem> }>(
+        `/captain/publications/triage?ids=${encodeURIComponent(key)}`,
+        undefined,
+        { signal },
+      ),
+    enabled: f.visible && ids.length > 0,
+    staleTime: 60_000,
+    // A triagem automática chega alguns minutos depois da publicação: a lista aberta se atualiza sozinha.
+    refetchInterval: 2 * 60_000,
+    retry: false,
+  });
+  return q.data?.items ?? {};
 }

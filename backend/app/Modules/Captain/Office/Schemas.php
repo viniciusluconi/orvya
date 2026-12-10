@@ -19,6 +19,8 @@ final class Schemas
                 'matters' => Z::boolean()->optional(),
                 'copilot' => Z::boolean()->optional(),
                 'knowledge' => Z::boolean()->optional(),
+                'research' => Z::boolean()->optional(),
+                'triage' => Z::boolean()->optional(),
             ])->optional(),
             'members' => Z::enum(['ALL', 'ADMINS'], 'Opção inválida.')->optional(),
             'monthlyActionLimit' => Z::coerceNumber()->int()->min(1, 'Use pelo menos 1 ação.')->max(1_000_000)->optional()->nullable(),

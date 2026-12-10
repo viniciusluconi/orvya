@@ -35,6 +35,8 @@ import { date, dateTime } from '@/lib/format';
 import { BulkPublicationActivities } from './BulkPublicationActivities';
 import { ImportModal } from './ImportModal';
 import { publicationText } from './publicationText';
+import { CaptainMark } from '@/modules/captain/icons';
+import { LEVEL_LABEL, usePublicationTriage, type PublicationTriageItem } from '@/modules/captain/api';
 import type { Publication, PublicationCounts } from './types';
 
 type Status = 'RECEIVED' | 'ASSIGNED' | 'REJECTED';
@@ -230,6 +232,7 @@ export default function PublicationsPage() {
   const items = list.data?.items ?? [];
   const pageIds = items.map((p) => p.id);
   const pageChecked = pageIds.length > 0 && pageIds.every((id) => selected.includes(id));
+  const triage = usePublicationTriage(pageIds);
 
   return (
     <>
@@ -361,6 +364,7 @@ export default function PublicationsPage() {
                     <PublicationListItem
                       key={p.id}
                       p={p}
+                      triage={triage[p.id]}
                       selection={
                         selectable
                           ? {
@@ -408,13 +412,18 @@ export default function PublicationsPage() {
   );
 }
 
+const URGENCY_TONE = { ALTA: 'danger', MEDIA: 'warning', BAIXA: 'neutral' } as const;
+
 function PublicationListItem({
   p,
+  triage,
   selection,
   href,
   onOpen,
 }: {
   p: Publication;
+  /** Triagem do Captain (automática ou do botão), quando houver. */
+  triage?: PublicationTriageItem;
   selection?: { checked: boolean; disabled: boolean; onChange: (checked: boolean) => void };
   /** Página da publicação, com a aba, a busca e o período da lista para a navegação entre publicações. */
   href: string;
@@ -473,6 +482,11 @@ function PublicationListItem({
                 )}
               </span>
             )}
+            {triage && p.status === 'RECEIVED' && (
+              <Badge tone={URGENCY_TONE[triage.urgency]}>
+                Urgência {LEVEL_LABEL[triage.urgency].toLowerCase()}
+              </Badge>
+            )}
             {/* As recebidas não levam selo de situação; concluídas e dispensadas, sim. */}
             {p.status !== 'RECEIVED' && (
               <Badge tone={p.status === 'ASSIGNED' ? 'success' : 'neutral'}>
@@ -490,6 +504,21 @@ function PublicationListItem({
             </IconButton>
           </div>
         </div>
+        {triage && (triage.actDescription || triage.actLabel || triage.summary) && (
+          <p className="m-0 flex min-w-0 items-start gap-1.5 text-sm leading-[1.5]">
+            <CaptainMark size={14} className="captain-mark mt-[3px] shrink-0" />
+            <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">
+              <span className="font-medium">{triage.actDescription || triage.actLabel}</span>
+              {triage.deadline && (
+                <>
+                  {' · prazo sugerido até '}
+                  <span className="font-semibold text-primary">{date(triage.deadline.dueDate)}</span>
+                </>
+              )}
+              {triage.summary && <span className="text-muted-foreground"> — {triage.summary}</span>}
+            </span>
+          </p>
+        )}
         <p className="m-0 line-clamp-2 text-sm leading-[1.5] [overflow-wrap:anywhere] text-muted-foreground">
           {content
             ? !long

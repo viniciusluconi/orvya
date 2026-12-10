@@ -23,11 +23,18 @@ use Illuminate\Support\Facades\Log;
  */
 class OfficeAccountService
 {
-    public const FEATURES = ['editor', 'publications', 'matters', 'copilot', 'knowledge'];
+    /**
+     * `research`: a pesquisa em sites oficiais no chat. `triage`: a triagem automática das publicações que chegam
+     * ({@see OfficeTriage}), que usa só a franquia do plano.
+     */
+    public const FEATURES = ['editor', 'publications', 'matters', 'copilot', 'knowledge', 'research', 'triage'];
 
     public const FEATURE_KIND = ['editor' => 'EDITOR', 'publications' => 'PUBLICATIONS', 'matters' => 'MATTERS', 'copilot' => 'COPILOT', 'knowledge' => 'KNOWLEDGE'];
 
     public const TZ = 'America/Sao_Paulo';
+
+    /** Parte da franquia do plano que a triagem automática pode usar: o resto fica para quem pergunta. */
+    public const TRIAGE_SHARE = 0.8;
 
     public function __construct(
         private OfficePolicy $policy,
@@ -42,7 +49,15 @@ class OfficeAccountService
             ?? CaptainAccount::query()->create(['tenantId' => Ctx::tenantId(), 'features' => []]);
     }
 
-    /** @return array{editor: bool, publications: bool, matters: bool, copilot: bool, knowledge: bool} */
+    /** A funcionalidade está ligada nas preferências do escritório do contexto? (Sem preferências salvas, todas estão.) */
+    public static function featureOn(string $feature): bool
+    {
+        $a = CaptainAccount::query()->first();
+
+        return $a === null || self::features($a)[$feature];
+    }
+
+    /** @return array{editor: bool, publications: bool, matters: bool, copilot: bool, knowledge: bool, research: bool, triage: bool} */
     public static function features(CaptainAccount $a): array
     {
         $f = is_array($a->features) ? $a->features : [];
@@ -51,7 +66,7 @@ class OfficeAccountService
             $out[$k] = ($f[$k] ?? true) !== false;
         }
 
-        /** @var array{editor: bool, publications: bool, matters: bool, copilot: bool, knowledge: bool} $out */
+        /** @var array{editor: bool, publications: bool, matters: bool, copilot: bool, knowledge: bool, research: bool, triage: bool} $out */
         return $out;
     }
 
@@ -140,19 +155,45 @@ class OfficeAccountService
         return $this->view();
     }
 
-    /** Pode usar a funcionalidade agora? Lança o motivo quando não. */
-    public function assertCanUse(string $feature): CaptainAccount
+    /**
+     * Quantas respostas a triagem automática ainda pode usar neste mês: até {@see TRIAGE_SHARE} da franquia do plano,
+     * dentro do teto do escritório, e nunca resposta extra cobrada.
+     */
+    public function triageRoom(CaptainAccount $a): int
+    {
+        $tenantId = $a->tenantId;
+        $used = self::monthActions($tenantId);
+        $cap = (int) floor($this->policy->forPlan(OfficePolicy::planOf($tenantId))['includedActions'] * self::TRIAGE_SHARE);
+        if ($a->monthlyActionLimit !== null) {
+            $cap = min($cap, $a->monthlyActionLimit);
+        }
+
+        return max(0, $cap - $used);
+    }
+
+    /**
+     * Pode usar a funcionalidade agora? Lança o motivo quando não. `$system`: o Captain trabalhando sozinho (a triagem
+     * automática), sem pessoa: não confere quem usa e fica dentro de {@see triageRoom()}.
+     */
+    public function assertCanUse(string $feature, bool $system = false): CaptainAccount
     {
         $tenantId = Ctx::tenantId();
         if (! $this->policy->availableFor($tenantId)) {
             throw Errors::rule('CAPTAIN_UNAVAILABLE', 'O Captain não está disponível no plano do escritório.');
         }
         $a = $this->account();
-        if ($a->members === 'ADMINS' && ! Ctx::member()->isAdmin) {
+        if (! $system && $a->members === 'ADMINS' && ! Ctx::member()->isAdmin) {
             throw Errors::forbidden('Só os administradores do escritório usam o Captain.');
         }
-        if (! self::features($a)[$feature]) {
+        if (! self::features($a)[$feature] || ($system && ! self::features($a)['triage'])) {
             throw Errors::rule('CAPTAIN_FEATURE_OFF', 'Esta funcionalidade do Captain está desligada em Configurações › Captain.');
+        }
+        if ($system) {
+            if ($this->triageRoom($a) < 1) {
+                throw Errors::planLimit('A triagem automática usou a parte da franquia do mês reservada a ela.');
+            }
+
+            return $a;
         }
         $used = self::monthActions($tenantId);
         if ($a->monthlyActionLimit !== null && $used >= $a->monthlyActionLimit) {
@@ -181,9 +222,9 @@ class OfficeAccountService
      * @param  list<array{name: string, description: string, schema: array<string, mixed>}>  $tools
      * @return array{text: string, tools: list<string>, model: string, stopped: bool, inputTokens: int, outputTokens: int, paused?: bool, transcript?: list<array<string, mixed>>, results?: list<array<string, mixed>>, pending?: list<array<string, mixed>>}
      */
-    public function run(string $feature, string $task, string $system, array $messages, array $tools = [], ?callable $execute = null, int $maxTokens = 4000, ?callable $onEvent = null): array
+    public function run(string $feature, string $task, string $system, array $messages, array $tools = [], ?callable $execute = null, int $maxTokens = 4000, ?callable $onEvent = null, bool $automatic = false): array
     {
-        $a = $this->assertCanUse($feature);
+        $a = $this->assertCanUse($feature, $automatic);
         $model = $this->policy->model();
         try {
             $key = $this->platform->apiKey() ?? throw Errors::rule('CAPTAIN_NOT_READY', 'O Captain está indisponível no momento. Tente mais tarde.');

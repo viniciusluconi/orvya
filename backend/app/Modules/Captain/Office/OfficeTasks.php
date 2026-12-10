@@ -8,11 +8,15 @@ use App\Core\Errors\Errors;
 use App\Core\Services\FeatureAccess;
 use App\Core\Shared\Dates;
 use App\Core\Shared\Permissions;
+use App\Models\CaptainPublicationTriage;
+use App\Models\Matter;
 use App\Models\Publication;
 use App\Models\Tenant;
 use App\Modules\Matters\MattersService;
 use App\Modules\Publications\PublicationRules;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Tarefas do Captain no app do escritório: o botão Captain nos textos (corrigir, melhorar, mais formal, linguagem
@@ -22,6 +26,9 @@ use Illuminate\Support\Carbon;
  * Publicação e processo respondem em JSON, lido com tolerância: o vencimento do prazo é calculado aqui, com os
  * feriados do escritório; o modelo só diz quantos dias e como contar. Sugestões saem no formato de
  * `GET /publications/:id/suggestions`, para a tela criar a atividade.
+ *
+ * A análise da publicação fica guardada ("CaptainPublicationTriage"): feita pelo botão ou sozinha quando a publicação
+ * chega ({@see autoTriage()}, chamada por {@see OfficeTriage}). A página e a lista leem a guardada sem gastar resposta.
  */
 class OfficeTasks
 {
@@ -136,30 +143,186 @@ class OfficeTasks
         return is_string($v) && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $v, $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? $v : null;
     }
 
-    /** Resumo, providência e prazo sugerido de uma publicação. */
-    public function publication(string $id): array
+    /** Confere o acesso da pessoa à publicação e devolve a publicação. */
+    private function visiblePublication(string $id): Publication
     {
-        $tenantId = Ctx::tenantId();
-        FeatureAccess::require('publications', $tenantId);
+        FeatureAccess::require('publications', Ctx::tenantId());
         if (! Permissions::can(Ctx::member(), 'publications.access')) {
             throw Errors::forbidden();
         }
         $p = Publication::query()->where('id', $id)->where('status', '!=', 'EXCLUDED')->first() ?? throw Errors::notFound('Publicação não encontrada.');
         OfficeContext::guard($p->matterId);
-        $notes = [];
-        $lines = [OfficeContext::today(), ...OfficeContext::publicationLines($p, $notes)];
+
+        return $p;
+    }
+
+    /** Resumo, providência e prazo sugerido de uma publicação, pedidos pela pessoa (e guardados). */
+    public function publication(string $id): array
+    {
+        $p = $this->visiblePublication($id);
+        $matter = null;
         if ($p->matterId) {
             try {
-                $m = $this->matters->getVisible($p->matterId);
-                $lines = [...$lines, '<processo>', ...OfficeContext::matterLines($m, false), '</processo>'];
+                $matter = $this->matters->getVisible($p->matterId);
             } catch (AppError) {
                 // Processo que a pessoa não vê: a análise segue só com a publicação.
             }
         }
-        $r = $this->account->run('publications', 'publication', self::COMMON."\n\n".self::PUBLICATION, [['role' => 'user', 'content' => implode("\n", $lines)]], maxTokens: 8000);
-        $d = self::json($r['text']);
+        $out = $this->analyze($p, $matter, false);
+        $this->store($p, 'OK', $out, false);
+
+        return $out + ['automatic' => false, 'at' => Carbon::now()->toISOString()];
+    }
+
+    /**
+     * A análise guardada da publicação, sem chamar o modelo; `null` quando ainda não há.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function storedPublication(string $id): ?array
+    {
+        $p = $this->visiblePublication($id);
+        $t = CaptainPublicationTriage::query()->where('publicationId', $p->id)->where('status', 'OK')->first();
+        if ($t === null || ! is_array($t->result)) {
+            return null;
+        }
+
+        return ['result' => $t->result, 'notes' => is_array($t->notes) ? $t->notes : [], 'model' => (string) $t->model, 'automatic' => $t->automatic, 'at' => $t->updatedAt->toISOString()];
+    }
+
+    /**
+     * O resumo da triagem guardada de cada publicação da lista (urgência, ato, resumo e o vencimento sugerido), para
+     * as publicações que a pessoa vê. Publicação sem triagem fica de fora.
+     *
+     * @param  list<string>  $ids
+     * @return array<string, array<string, mixed>>
+     */
+    public function triageList(array $ids): array
+    {
+        FeatureAccess::require('publications', Ctx::tenantId());
+        if (! Permissions::can(Ctx::member(), 'publications.access') || $ids === []) {
+            return [];
+        }
+        $rows = CaptainPublicationTriage::query()->whereIn('publicationId', array_slice(array_values(array_unique($ids)), 0, 200))->where('status', 'OK')
+            ->whereNotIn('publicationId', static fn ($q) => $q->select('p.id')->from('Publication as p')->join('Matter as m', 'm.id', '=', 'p.matterId')->where('m.judicialSecrecy', true))
+            ->get(['publicationId', 'urgency', 'result', 'automatic']);
+        $out = [];
+        foreach ($rows as $t) {
+            $r = is_array($t->result) ? $t->result : [];
+            $deadline = null;
+            foreach (is_array($r['suggestions'] ?? null) ? $r['suggestions'] : [] as $sug) {
+                if (is_array($sug) && ($sug['type'] ?? null) === 'DEADLINE' && is_string($sug['dueDate'] ?? null)) {
+                    $deadline = ['title' => (string) ($sug['title'] ?? ''), 'dueDate' => $sug['dueDate']];
+                    break;
+                }
+            }
+            $out[$t->publicationId] = [
+                'urgency' => $t->urgency ?? 'MEDIA',
+                'actLabel' => (string) ($r['actLabel'] ?? ''),
+                'actDescription' => (string) ($r['actDescription'] ?? ''),
+                'summary' => mb_substr((string) ($r['summary'] ?? ''), 0, 400),
+                'deadline' => $deadline,
+                'automatic' => $t->automatic,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Triagem automática de uma publicação que chegou (sem pessoa, no job de {@see OfficeTriage}): a mesma análise do
+     * botão, dentro da parte da franquia reservada a ela. Segredo de justiça e publicação sem texto ficam como SKIPPED;
+     * falha do modelo fica como FAILED e não é refeita sozinha. Sem franquia ou com a funcionalidade desligada, nada é
+     * gravado e a publicação pode entrar numa volta seguinte.
+     *
+     * @return string a situação gravada, ou o motivo de não ter feito
+     */
+    public function autoTriage(Publication $p): string
+    {
+        if (CaptainPublicationTriage::query()->where('publicationId', $p->id)->exists()) {
+            return 'JA_FEITA';
+        }
+        if (! FeatureAccess::enabled('publications', Ctx::tenantId())) {
+            return 'SEM_PUBLICACOES';
+        }
+        $matter = $p->matterId ? Matter::query()->whereNull('deletedAt')->find($p->matterId) : null;
+        if ($matter?->judicialSecrecy) {
+            $this->store($p, 'SKIPPED', ['notes' => [OfficeContext::SECRECY]], true);
+
+            return 'SKIPPED';
+        }
+        if (trim(PublicationRules::stripHtml($p->content)) === '') {
+            $this->store($p, 'SKIPPED', ['notes' => ['Publicação sem texto.']], true);
+
+            return 'SKIPPED';
+        }
+        try {
+            $out = $this->analyze($p, $matter, true);
+        } catch (AppError $e) {
+            // Sem franquia, desligada, Captain fora do ar ou Anthropic instável: nada gravado, a próxima volta tenta de
+            // novo (a resposta que falhou não conta na franquia).
+            if (in_array($e->errorCode, ['PLAN_LIMIT_REACHED', 'CAPTAIN_FEATURE_OFF', 'CAPTAIN_UNAVAILABLE', 'CAPTAIN_NOT_READY', 'RATE_LIMITED'], true) || $e->status === 429 || $e->status === 402 || $e->status >= 500) {
+                return 'ADIADA';
+            }
+            $this->store($p, 'FAILED', ['error' => $e->getMessage()], true);
+
+            return 'FAILED';
+        } catch (Throwable $e) {
+            Log::warning('Captain: a triagem automática da publicação falhou', ['publicationId' => $p->id, 'erro' => $e->getMessage()]);
+            $this->store($p, 'FAILED', ['error' => 'Falha inesperada na análise.'], true);
+
+            return 'FAILED';
+        }
+        $this->store($p, 'OK', $out, true);
+
+        return 'OK';
+    }
+
+    /**
+     * Lê a publicação (e o processo, quando vier) e devolve a análise. `$automatic`: a triagem sem pessoa.
+     *
+     * @return array{result: array<string, mixed>, notes: list<string>, model: string}
+     */
+    private function analyze(Publication $p, ?Matter $matter, bool $automatic): array
+    {
+        $notes = [];
+        $lines = [OfficeContext::today(), ...OfficeContext::publicationLines($p, $notes)];
+        if ($matter !== null) {
+            $lines = [...$lines, '<processo>', ...OfficeContext::matterLines($matter, false), '</processo>'];
+        }
+        $r = $this->account->run('publications', $automatic ? 'publication:auto' : 'publication', self::COMMON."\n\n".self::PUBLICATION, [['role' => 'user', 'content' => implode("\n", $lines)]], maxTokens: 8000, automatic: $automatic);
+        try {
+            $d = self::json($r['text']);
+        } catch (AppError $e) {
+            // A resposta já contou na franquia: na triagem automática, vira falha gravada, sem nova tentativa sozinha.
+            if ($automatic) {
+                throw new \RuntimeException($e->getMessage());
+            }
+            throw $e;
+        }
 
         return ['result' => $this->publicationResult($p, $d), 'notes' => $notes, 'model' => $r['model']];
+    }
+
+    /**
+     * Grava (ou substitui) a triagem da publicação.
+     *
+     * @param  array<string, mixed>  $out
+     */
+    private function store(Publication $p, string $status, array $out, bool $automatic): void
+    {
+        $result = is_array($out['result'] ?? null) ? $out['result'] : null;
+        CaptainPublicationTriage::query()->updateOrCreate(['publicationId' => $p->id], [
+            'tenantId' => $p->tenantId,
+            'status' => $status,
+            'automatic' => $automatic,
+            'urgency' => $result['urgency'] ?? null,
+            'result' => $result,
+            'notes' => is_array($out['notes'] ?? null) ? array_values($out['notes']) : [],
+            'model' => isset($out['model']) ? mb_substr((string) $out['model'], 0, 80) : null,
+            'error' => isset($out['error']) ? mb_substr((string) $out['error'], 0, 500) : null,
+            'createdById' => $automatic ? null : Ctx::userId(),
+        ]);
     }
 
     /**

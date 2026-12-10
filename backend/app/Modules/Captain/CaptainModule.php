@@ -9,6 +9,7 @@ use App\Modules\Captain\Knowledge\Embeddings;
 use App\Modules\Captain\Knowledge\ResponseService;
 use App\Modules\Captain\Office\OfficeLlm;
 use App\Modules\Captain\Office\OfficeLlmClient;
+use App\Modules\Captain\Office\OfficeTriage;
 use Illuminate\Support\ServiceProvider;
 
 /**
@@ -17,7 +18,8 @@ use Illuminate\Support\ServiceProvider;
  * próprio servidor. Os testes trocam os dois por `FakeOfficeLlm` e `FakeEmbeddings`.
  *
  * Os jobs da base de conhecimento: a leitura de um documento (que gera as FAQs), a releitura diária das páginas
- * acompanhadas e a regravação dos vetores que ficaram para trás quando o serviço de embeddings estava fora do ar.
+ * acompanhadas e a regravação dos vetores que ficaram para trás quando o serviço de embeddings estava fora do ar. E a
+ * triagem automática das publicações que chegam, a cada 5 minutos ({@see OfficeTriage}).
  */
 class CaptainModule extends ServiceProvider
 {
@@ -37,5 +39,8 @@ class CaptainModule extends ServiceProvider
         $jobs->register(DocumentService::JOB, static fn (array $d) => $documents()->index($d), ['timeout' => 900]);
         $jobs->register(DocumentService::REEMBED_JOB, static fn () => ['gravados' => $responses()->reembedMissing()]);
         $jobs->cron(DocumentService::SYNC_JOB, '23 4 * * *', static fn () => $documents()->syncDue());
+        $triage = fn (): OfficeTriage => $this->app->make(OfficeTriage::class);
+        $jobs->register(OfficeTriage::JOB, static fn (array $d) => $triage()->run($d), ['timeout' => 180]);
+        $jobs->cron(OfficeTriage::CRON, '*/5 * * * *', static fn () => $triage()->due());
     }
 }
