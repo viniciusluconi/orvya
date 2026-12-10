@@ -15,7 +15,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Skeleton } from '@orvya/ui/shadcn/skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@orvya/ui/shadcn/tooltip';
 
-const SIDEBAR_WIDTH = '255px';
+const SIDEBAR_WIDTH = '230px';
 const SIDEBAR_WIDTH_MOBILE = '18rem';
 // Menu recuado: 72 px (token --size-sidebar-w-collapsed), com alvos de 48 × 36 px e 12 px de respiro em cada lado.
 const SIDEBAR_WIDTH_ICON = 'var(--size-sidebar-w-collapsed, 4.5rem)';

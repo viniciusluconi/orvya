@@ -104,7 +104,7 @@ test('o catálogo exporta as dimensões do design system para controles e barra 
     [flat['control-h-sm'], flat['control-h-md'], flat['control-h-lg']],
     ['31px', '38px', '40px'],
   );
-  assert.equal(flat['size-sidebar-w'], '255px');
+  assert.equal(flat['size-sidebar-w'], '230px');
   assert.deepEqual(
     [flat['size-search-box-w'], flat['size-search-header-rest-w'], flat['size-search-header-w']],
     ['300px', '280px', '480px'],
