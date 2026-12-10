@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## [2.5.9] — 10/12/2026
+
+- Suporte: o chat do app e do Super Admin passa a ser o do atende.orvya.net (Libredesk), no lugar do Chatwoot
+- Atividades: as listagens ficam com um recuo lateral menor
+
 ## [2.5.8] — 10/12/2026
 
 - Console Admin: o "Painel Super Admin" passa a se chamar "Console Admin" no menu de perfil, na marca, no título da aba e nos rótulos de acessibilidade
