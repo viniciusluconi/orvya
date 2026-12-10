@@ -15,7 +15,7 @@ import {
   userPath,
 } from './paths';
 
-// Rotas do painel Super Admin, relativas a /superadmin.
+// Rotas do Console Admin, relativas a /superadmin.
 const P = {
   Dashboard: lazy(() => import('./pages/DashboardPage')),
   Accounts: lazy(() => import('./pages/accounts/AccountsPage')),

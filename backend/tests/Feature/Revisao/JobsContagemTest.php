@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Redis;
 use Tests\TestCase;
 
 /**
- * O painel do Super Admin conta os jobs por estado a cada abertura, e a fila retém até 14 dias de registros. A contagem
+ * O Console Admin conta os jobs por estado a cada abertura, e a fila retém até 14 dias de registros. A contagem
  * percorre os registros em lotes (SCAN e MGET), sem guardar a lista; `records` filtra pelo estado e, com limite, para de
  * ler assim que junta o bastante (o reprocessamento de falhas usa só os primeiros 1.000). Antes, `counts` e o
  * reprocessamento montavam a lista de todos os registros: com a fila cheia, passavam de 300 MB e o processo morria no

@@ -114,7 +114,7 @@ return [
             'processors' => [PsrLogMessageProcessor::class],
         ],
 
-        // Últimos erros no Redis para o Painel do Super Admin (App\Core\Logging\RecentErrors).
+        // Últimos erros no Redis para o Console Admin (App\Core\Logging\RecentErrors).
         'recent' => [
             'driver' => 'monolog',
             'level' => 'error',

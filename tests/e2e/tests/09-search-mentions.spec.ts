@@ -12,7 +12,7 @@ test('navegação e avatar seguem os atalhos vigentes do menu e do cabeçalho', 
   await expect(nav.getByRole('link', { name: 'Área de trabalho', exact: true })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Área de trabalho', exact: true }).locator('[data-slot="icon"]')).toHaveAttribute('data-icon', 'desktop');
   await expect(nav.getByRole('link', { name: 'Criação de peças', exact: true })).toHaveCount(0);
-  await expect(nav.getByRole('link', { name: 'Painel Super Admin', exact: true })).toHaveCount(0);
+  await expect(nav.getByRole('link', { name: 'Console Admin', exact: true })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: /^(Workflows|Alertas|Administração|Suporte|Business)/i })).toHaveCount(0);
   // Configurações ficam no menu lateral; Business Intelligence fica na Agenda.
   for (const name of ['Business intelligence', 'Administração', 'Configurações']) await expect(header.getByRole('button', { name, exact: true })).toHaveCount(0);

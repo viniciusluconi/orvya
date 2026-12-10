@@ -123,7 +123,7 @@ for (const kind of ['office', 'admin'] as const) {
       });
       await page.setViewportSize({ width, height: 900 });
       await page.goto(kind === 'office' ? '/app/contacts' : '/superadmin/accounts');
-      const nav = page.getByRole('navigation', { name: kind === 'office' ? 'Menu principal' : 'Menu do Super Admin', exact: true });
+      const nav = page.getByRole('navigation', { name: kind === 'office' ? 'Menu principal' : 'Menu do Console Admin', exact: true });
       if (width < 1024) await page.getByRole('button', { name: 'Abrir menu', exact: true }).click();
       await expect(nav).toBeVisible();
       if (width < 768) {

@@ -18,6 +18,7 @@ import {
   CheckIcon,
   ChevronDownIcon,
   CreditCardIcon,
+  Inbox,
   SearchIcon,
   SupportIcon,
   LockIcon,
@@ -88,6 +89,9 @@ import { ShellProfileButton } from './ShellUser';
 import { OfficeNotices, TrialHeaderNotice } from './PlanCard';
 import { APP_NAV_ICONS } from './navIcons';
 import { CompletionPromptProvider } from '../modules/activities/ActivityCompletion';
+
+/** Atendimento da plataforma (Libredesk), no menu de perfil dos Super Admins. */
+const ATENDE_URL = 'https://atende.orvya.net';
 
 const ActivityOverlayHost = lazy(() => import('../modules/activities/ActivityOverlay'));
 const EntryOverlayHost = lazy(() => import('../modules/financial/EntryOverlay'));
@@ -166,16 +170,8 @@ function SearchMonitorButton({ className }: { className?: string }) {
     <IconButton
       asChild
       label="Monitor de buscas"
-      aria-label={
-        activity ? `Monitor de buscas · ${SEARCH_ACTIVITY[activity].label}` : 'Monitor de buscas'
-      }
-      className={cn(
-        'relative',
-        HEADER_ICON_LOOK,
-        HEADER_ICON_GLYPH,
-        here && 'bg-action-hover',
-        className,
-      )}
+      aria-label={activity ? `Monitor de buscas · ${SEARCH_ACTIVITY[activity].label}` : 'Monitor de buscas'}
+      className={cn('relative', HEADER_ICON_LOOK, HEADER_ICON_GLYPH, here && 'bg-action-hover', className)}
     >
       <NavLink
         to="/app/lawsuit-search/results"
@@ -183,9 +179,7 @@ function SearchMonitorButton({ className }: { className?: string }) {
         className="no-underline"
       >
         <Icon name={APP_NAV_ICONS.searches} aria-hidden />
-        {activity && (
-          <ActivityDot state={activity} className="absolute! top-1.5 right-1.5 ring-background" />
-        )}
+        {activity && <ActivityDot state={activity} className="absolute! top-1.5 right-1.5 ring-background" />}
       </NavLink>
     </IconButton>
   );
@@ -591,7 +585,14 @@ function Header() {
             {me.user.platformRole !== 'NONE' && !me.impersonation && (
               <DropdownMenuItem onSelect={() => navigate('/superadmin')}>
                 <ShieldIcon />
-                Painel Super Admin
+                Console Admin
+              </DropdownMenuItem>
+            )}
+            {/* Atendimento da plataforma (Libredesk), só para Super Admin: abre em outra aba. */}
+            {me.user.platformRole === 'SUPER_ADMIN' && !me.impersonation && (
+              <DropdownMenuItem onSelect={() => window.open(ATENDE_URL, '_blank', 'noopener,noreferrer')}>
+                <Inbox />
+                atende.orvya.net
               </DropdownMenuItem>
             )}
             {me.memberships.length > 1 && (

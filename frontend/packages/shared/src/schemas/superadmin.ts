@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { partialObject, cpfCnpj, email, money } from './common';
 
-// Schemas Zod do painel Super Admin (doc 05 §4 e §7.2).
+// Schemas Zod do Console Admin (doc 05 §4 e §7.2).
 
 const optText = (max: number) =>
   z

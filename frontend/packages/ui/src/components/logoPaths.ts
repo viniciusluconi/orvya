@@ -13,7 +13,7 @@ export const SYMBOL_VIEWBOX = '0 0 2139.01 2165.67';
 export const SYMBOL_PATHS = LOGO_PATHS.slice(1);
 
 /**
- * Logo do Painel SuperAdmin: logotipo + selo SUPERADMIN (altura x do logotipo, cantos de raio 20% da altura e texto
+ * Logo do Console Admin: logotipo + selo SUPERADMIN (altura x do logotipo, cantos de raio 20% da altura e texto
  * vazado, que deixa o fundo aparecer). Fonte: Identidade visual › Arquivos da marca › superadmin.
  */
 export const SUPERADMIN_VIEWBOX = '0 0 21279.35 3020.24';

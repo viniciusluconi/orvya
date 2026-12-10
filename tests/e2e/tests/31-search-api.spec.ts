@@ -17,7 +17,7 @@ const csrfOf = async (page: Page) => (await page.context().cookies()).find((c) =
 
 /** As consultas judiciais seguem acessíveis pelo menu: Integrações e, na lista, o item Buscas judiciais. */
 async function expectSearchApiLink(page: Page) {
-  const nav = page.getByRole('navigation', { name: 'Menu do Super Admin', exact: true });
+  const nav = page.getByRole('navigation', { name: 'Menu do Console Admin', exact: true });
   await nav.getByRole('link', { name: 'Integrações', exact: true }).click();
   await expect(page).toHaveURL(/\/superadmin\/integrations$/);
   await page.getByRole('link', { name: /^Buscas judiciais/ }).click();

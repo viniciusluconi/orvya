@@ -34,7 +34,7 @@ test.afterAll(async () => {
 test('dez destinos no menu, numa lista única, sem o grupo recolhido de operação técnica', async () => {
   await page.goto('/superadmin');
   await expect(page.getByRole('heading', { level: 1, name: 'Painel' })).toBeVisible();
-  const nav = page.getByRole('navigation', { name: 'Menu do Super Admin' });
+  const nav = page.getByRole('navigation', { name: 'Menu do Console Admin' });
   for (const name of MENU) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
   await expect(nav.locator('[data-slot="sidebar-menu-button"]')).toHaveCount(MENU.length);
   // A operação técnica deixou de ser um grupo recolhível, e o menu não tem títulos de seção entre os destinos.
@@ -133,7 +133,7 @@ test('perfil comercial tem início útil e recebe bloqueio real ao acessar a ope
     const commercial = await limited.newPage();
     await commercial.goto('/superadmin');
     await expect(commercial.getByRole('heading', { level: 1, name: 'Painel' })).toBeVisible();
-    const nav = commercial.getByRole('navigation', { name: 'Menu do Super Admin' });
+    const nav = commercial.getByRole('navigation', { name: 'Menu do Console Admin' });
     for (const name of ['Painel', 'Contas e usuários', 'Planos', 'Cobranças']) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
     // Operação técnica e plataforma (funcionalidades, integrações, revisões, atividades e configurações) ficam fora do menu.
     for (const name of ['Atendimento', 'Funcionalidades', 'Integrações', 'Repositório', 'Atividades', 'Configurações']) await expect(nav.getByRole('link', { name, exact: true })).toHaveCount(0);
