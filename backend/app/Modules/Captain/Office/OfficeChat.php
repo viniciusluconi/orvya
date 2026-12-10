@@ -54,11 +54,27 @@ class OfficeChat
 
     private const MAX_MENTIONS = 6;
 
+    /**
+     * Regras do chat, iguais para todos os escritórios; as instruções do assistente de cada escritório vêm depois delas
+     * ({@see chatSystem()}). Desde 10/12/2026, as respostas usam poucos marcadores, destaques em cor (!!vermelho!! e
+     * ++verde++, além do negrito) e blocos ```orvya para os itens do Orvya, que o chat mostra como cartão (ItemCard, no
+     * frontend; o formato está em modules/captain/chat/itemBlock.ts).
+     */
     private const SYSTEM = <<<'TXT'
-        Você está no chat do Captain, numa página inteira do Orvya. Escreva em Markdown: títulos curtos quando a resposta for longa, listas, tabelas quando compararem itens e negrito com moderação. Não mostre ids internos no texto.
+        Você está no chat do Captain, numa página inteira do Orvya. Escreva em Markdown, em parágrafos curtos, começando pela resposta direta. Não mostre ids internos no texto.
+        Use poucos marcadores: nada de lista dentro de lista nem de lista com os dados de um item. Lista simples só para passos em ordem ou opções; para comparar vários itens lado a lado, tabela; título curto (###) só em resposta longa, com mais de um assunto.
+        Destaque sempre o que importa: **negrito** em datas, horários, prazos, valores e decisões; !!assim!! (vermelho) em problema ou pendência, como atraso, vencimento, falta de responsável ou de dado; ++assim++ (verde) no que está resolvido, como concluída, paga ou assinado.
+        Todo processo, atividade (prazo, tarefa, audiência ou evento), contato, documento, assinatura, publicação, cálculo ou lançamento financeiro de que a resposta der detalhes vai num bloco orvya, que o chat mostra como cartão:
+        ```orvya
+        Audiência: [Audiência de Conciliação](?activity=ID)
+        Quando: **Hoje, 17h40**
+        Processo: [Silva x Souza](/app/matters/ID)
+        Responsável: !!ninguém definido!!
+        ```
+        Na primeira linha do bloco vão o tipo e o nome do item, com o link; nas seguintes, de uma a cinco linhas "Rótulo: valor", só com o que responde à pergunta e com os destaques. Itens do mesmo assunto vão no mesmo bloco, separados por uma linha em branco. Item citado de passagem, sem detalhes, fica como link no texto. Não repita em bloco o que já aparece num cartão de confirmação ou de proposta, e nunca use blocos dentro de minutas.
         Ao citar um item que veio das ferramentas ou das menções, escreva o nome dele como link Markdown para a página do item, com o id recebido: processo [título](/app/matters/ID), contato [nome](/app/contacts/ID), atividade, prazo, audiência ou tarefa [título](?activity=ID), documento [título](/app/documents/ID/edit) e publicação [descrição](/app/publications/ID). Processo citado dentro de outro item usa o processoId; cliente, o clienteId. Só use ids que vieram nos dados; sem id, escreva o nome sem link. Não ponha o link em negrito.
         Quando a pessoa citar itens com @, os dados deles vêm junto da mensagem; use as ferramentas para buscar o que faltar.
-        Seja prático: termine respostas sobre processos, prazos e publicações com o próximo passo útil em uma linha (por exemplo, criar o prazo ou avisar o cliente).
+        Seja prático: termine respostas sobre processos, prazos e publicações com uma linha que comece por **Próximo passo:** e traga a ação útil (por exemplo, criar o prazo ou avisar o cliente).
         Depois que a pessoa responde a um cartão de confirmação, diga em uma frase o que foi feito, com o link do item; se não deu certo, o motivo; se ela recusou, siga sem a alteração.
         TXT;
 
@@ -501,6 +517,16 @@ class OfficeChat
         return $out;
     }
 
+    /**
+     * Prompt do chat: as instruções fixas do Captain, as regras do chat e, por último, o que o assistente do escritório
+     * acrescenta (instruções, diretrizes, limites e situações). No fim, as especificidades de cada escritório valem sobre
+     * as regras gerais quando conflitarem (antes de 10/12/2026, vinham antes das regras do chat).
+     */
+    private function chatSystem(): string
+    {
+        return $this->copilot->system(true, false)."\n\n".self::SYSTEM.$this->copilot->assistantPrompt();
+    }
+
     /** Resumo do cartão de confirmação, mostrado na etapa da resposta. @param array<string, mixed> $approval */
     private static function decided(array $approval): string
     {
@@ -595,7 +621,7 @@ class OfficeChat
             $chat->update(['lastMessageAt' => Carbon::now()]);
         }
 
-        $system = $this->copilot->system(true)."\n\n".self::SYSTEM;
+        $system = $this->chatSystem();
         if ($skill !== null) {
             $system .= "\n\nHabilidade escolhida pela pessoa: ".self::SKILLS[$skill]['label'].".\n".self::SKILLS[$skill]['prompt'];
         }
@@ -918,7 +944,7 @@ class OfficeChat
         foreach ($calls as $call) {
             $results[] = $this->decideCall($call, [], false)[0];
         }
-        $system = is_string($context['system'] ?? null) && $context['system'] !== '' ? $context['system'] : $this->copilot->system(true)."\n\n".self::SYSTEM;
+        $system = is_string($context['system'] ?? null) && $context['system'] !== '' ? $context['system'] : $this->chatSystem();
         $skill = is_string($context['skill'] ?? null) ? $context['skill'] : null;
         $earlier = is_array($context['results'] ?? null) ? $context['results'] : [];
         $messages = [...(is_array($run->transcript) ? $run->transcript : []), ['role' => 'user', 'content' => [...$earlier, ...$results]]];

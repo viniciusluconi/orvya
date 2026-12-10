@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Banner, Button, COPY_DONE_MS, Icon, copyText, useToast } from '@orvya/ui';
 import type { IconName } from '@orvya/ui/icons';
@@ -55,6 +55,8 @@ import {
 import { attachmentIcon, formatSize } from './attachments';
 import { mentionIcon, skillIcon } from './Composer';
 import { markdownToHtml, markdownToText } from './markdown';
+import { CAPTAIN_PLUGINS, CAPTAIN_REHYPE, CARD_ROWS } from './ItemCard';
+import { TONE } from './itemBlock';
 
 const ACTIVITY_ICON: Record<ActivityKind, IconName> = {
   DEADLINE: 'calendar-check',
@@ -233,8 +235,105 @@ const APPROVAL_END: Record<Exclude<ChatApproval['state'], 'requested' | 'done' |
 };
 
 /**
- * Alteração que o Captain quer fazer (Confirmation do AI Elements): o que muda (antes → depois), o aviso e os botões.
- * Nada é gravado sem o "Pode fazer"; depois da decisão, o cartão mostra como terminou, com o link do item.
+ * Copiar e refazer, abaixo das respostas (10/12/2026): ícones de 12 px em botões de 24 px colados, sem fundo em repouso
+ * nem no hover (`no-fill` tira o cinza dos botões só de ícone); o hover só escurece o ícone.
+ */
+const MESSAGE_ACTION =
+  'no-fill size-6! text-muted-foreground hover:bg-transparent! hover:text-foreground aria-expanded:bg-transparent!';
+
+type ChangePiece = { text: string; changed: boolean };
+
+/** Destaque do que mudou no valor novo: o azul dos destaques dos cartões de item. */
+const CHANGED = TONE.primary;
+
+/**
+ * O valor novo em trechos, com o que mudou em relação ao antigo marcado: comparação palavra a palavra (maior
+ * subsequência comum). O espaço entre duas palavras alteradas entra no destaque; sem valor antigo, tudo é novo.
+ */
+function changePieces(before: string, after: string): ChangePiece[] {
+  const split = (value: string) => value.split(/(\s+)/).filter(Boolean);
+  const old = split(before);
+  const now = split(after);
+  if (!old.length || old.length * now.length > 200_000) return [{ text: after, changed: true }];
+  const lcs = Array.from({ length: old.length + 1 }, () => new Uint16Array(now.length + 1));
+  for (let i = old.length - 1; i >= 0; i--)
+    for (let j = now.length - 1; j >= 0; j--)
+      lcs[i][j] = old[i] === now[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+  const changed: boolean[] = [];
+  for (let i = 0, j = 0; j < now.length;) {
+    if (i < old.length && old[i] === now[j]) {
+      changed.push(false);
+      i++;
+      j++;
+    } else if (i < old.length && lcs[i + 1][j] >= lcs[i][j + 1]) i++;
+    else {
+      changed.push(true);
+      j++;
+    }
+  }
+  const pieces: ChangePiece[] = [];
+  now.forEach((text, k) => {
+    const space = /^\s+$/.test(text);
+    const mark = space ? !text.includes('\n') && !!changed[k - 1] && !!changed[k + 1] : changed[k];
+    const last = pieces[pieces.length - 1];
+    if (last && last.changed === mark) last.text += text;
+    else pieces.push({ text, changed: mark });
+  });
+  return pieces;
+}
+
+/** Os trechos divididos nas linhas do texto. */
+function pieceLines(pieces: ChangePiece[]): ChangePiece[][] {
+  const lines: ChangePiece[][] = [[]];
+  for (const piece of pieces)
+    piece.text.split('\n').forEach((part, n) => {
+      if (n > 0) lines.push([]);
+      if (part) lines[lines.length - 1].push({ text: part, changed: piece.changed });
+    });
+  return lines;
+}
+
+/**
+ * Valor de uma linha do cartão de alteração, sem o "antes → depois" (10/12/2026): só o valor novo, com o que mudou em
+ * negrito e azul. Em textos de mais de três linhas (observações), só as linhas alteradas, com "…" no lugar das outras.
+ * Sem valor antigo (criar, excluir), o valor como veio, em até três linhas; apagado, "Em branco".
+ */
+function ChangeValue({ before, after }: { before: string | null; after: string | null }) {
+  const empty = (value: string | null) => !value || value === '—';
+  if (before === null) return <span className="line-clamp-3 whitespace-pre-line">{after ?? '—'}</span>;
+  if (empty(after)) return <span className={CHANGED}>Em branco</span>;
+  const lines = pieceLines(changePieces(empty(before) ? '' : before, after!));
+  const touched = lines.map((line) => line.some((piece) => piece.changed));
+  const shown = lines.length > 3 && touched.some(Boolean) ? touched : lines.map(() => true);
+  return (
+    <>
+      {lines.map((line, n) =>
+        shown[n] ? (
+          <span key={n} className="block min-h-[1lh]">
+            {line.map((piece, k) =>
+              piece.changed ? (
+                <strong key={k} className={CHANGED}>
+                  {piece.text}
+                </strong>
+              ) : (
+                <Fragment key={k}>{piece.text}</Fragment>
+              ),
+            )}
+          </span>
+        ) : shown[n - 1] || n === 0 ? (
+          <span key={n} aria-hidden className="block text-muted-foreground">
+            …
+          </span>
+        ) : null,
+      )}
+    </>
+  );
+}
+
+/**
+ * Alteração que o Captain quer fazer (Confirmation do AI Elements): cada campo com o valor novo e o que mudou em
+ * destaque (ChangeValue), o aviso e os botões. Nada é gravado sem o "Pode fazer"; depois da decisão, o cartão mostra
+ * como terminou, com o link do item.
  */
 function ApprovalCard({
   name,
@@ -270,40 +369,38 @@ function ApprovalCard({
       state={state}
       role="group"
       aria-label={`${a.title}${a.item ? `: ${a.item}` : ''}`}
-      className={cn('gap-2.5 px-3 py-2.5', a.state === 'requested' && a.danger && 'border-danger/40')}
+      // Cartão compacto (10/12/2026): fundo do cartão e borda cinza no lugar do azul do alerta, cabeçalho numa linha,
+      // só o valor novo de cada campo e botões pequenos à esquerda.
+      className={cn(
+        'gap-1.5 rounded-xl bg-card px-3 py-2 text-[13px] [--alert-border:var(--border)]',
+        a.state === 'requested' &&
+          a.danger &&
+          '[--alert-border:color-mix(in_srgb,var(--danger)_40%,transparent)]',
+      )}
     >
-      <div className="flex min-w-0 items-start gap-2.5">
-        <span className={cn(CARD_ICON, a.danger && 'text-danger')} aria-hidden>
-          <Icon name={approvalIcon(name)} size="sm" />
-        </span>
-        <ConfirmationTitle className="block min-w-0 flex-1 text-left">
-          <span className="block text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-            {a.title}
-          </span>
+      <div className="flex min-w-0 items-center gap-1.5">
+        <Icon
+          name={approvalIcon(name)}
+          aria-hidden
+          className={cn('size-3.5! shrink-0', a.danger ? 'text-danger' : 'captain-mark')}
+        />
+        <ConfirmationTitle className="block min-w-0 flex-1 truncate text-left text-[13px]">
+          <span className="text-muted-foreground">{a.title}</span>
           {a.item && (
-            <span className="block truncate text-[13px] font-medium text-foreground" title={a.item}>
+            <span className="font-medium text-foreground" title={a.item}>
+              {' · '}
               {a.item}
             </span>
           )}
         </ConfirmationTitle>
       </div>
       {a.changes.length > 0 && (
-        <dl className="m-0 grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-3 gap-y-1 text-xs">
+        <dl className={CARD_ROWS}>
           {a.changes.map((c, n) => (
             <div key={n} className="contents">
               <dt className="text-muted-foreground">{c.label}</dt>
-              <dd className="m-0 min-w-0 [overflow-wrap:anywhere] whitespace-pre-line text-foreground">
-                {c.before !== null && (
-                  <>
-                    <span className="text-muted-foreground line-through">{c.before}</span>
-                    <Icon
-                      name="arrow-right"
-                      aria-hidden
-                      className="mx-1 inline size-2.5! text-muted-foreground"
-                    />
-                  </>
-                )}
-                {c.after ?? '—'}
+              <dd className="m-0 min-w-0 [overflow-wrap:anywhere] text-foreground">
+                <ChangeValue before={c.before} after={c.after} />
               </dd>
             </div>
           ))}
@@ -321,7 +418,7 @@ function ApprovalCard({
         </p>
       )}
       {waiting && !sending && (
-        <p className="m-0 text-right text-xs text-muted-foreground">
+        <p className="m-0 text-xs text-muted-foreground">
           {choice ? 'Vai ser feita' : 'Não vai ser feita'} · responda as outras para seguir.{' '}
           <button
             type="button"
@@ -333,22 +430,27 @@ function ApprovalCard({
         </p>
       )}
       {!waiting && (
-        <ConfirmationActions>
-          <ConfirmationAction size="sm" variant="outline" disabled={disabled} onClick={() => onChoose(false)}>
-            Não fazer
-          </ConfirmationAction>
+        <ConfirmationActions className="mt-0.5 justify-start self-start">
           <ConfirmationAction
-            size="sm"
+            size="xs"
             variant={a.danger ? 'destructive' : 'default'}
             disabled={disabled}
             onClick={() => onChoose(true)}
           >
             {a.danger ? 'Pode excluir' : 'Pode fazer'}
           </ConfirmationAction>
+          <ConfirmationAction
+            size="xs"
+            variant="secondary"
+            disabled={disabled}
+            onClick={() => onChoose(false)}
+          >
+            Não fazer
+          </ConfirmationAction>
         </ConfirmationActions>
       )}
       {waiting && sending && (
-        <p className="m-0 flex items-center justify-end gap-1.5 text-xs text-muted-foreground">
+        <p className="m-0 flex items-center gap-1.5 text-xs text-muted-foreground">
           <Icon name="spinner-third" aria-hidden className="size-3! animate-spin" />
           {choice ? 'Gravando…' : 'Avisando o Captain…'}
         </p>
@@ -442,6 +544,8 @@ export function AssistantMessage({
               mode={live ? 'streaming' : 'static'}
               isAnimating={live && n === parts.length - 1}
               caret="block"
+              plugins={CAPTAIN_PLUGINS}
+              rehypePlugins={CAPTAIN_REHYPE}
             >
               {segment.text}
             </MessageResponse>
@@ -486,20 +590,30 @@ export function AssistantMessage({
       {actions && (
         <MessageActions
           className={cn(
-            '-ml-1.5 transition-opacity',
+            '-ml-1.5 gap-0 transition-opacity',
             // Nas respostas anteriores, as ações aparecem ao passar o mouse ou com o foco (no toque, sempre).
             !last &&
               'opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100',
           )}
         >
           {text && (
-            <MessageAction tooltip="Copiar resposta" onClick={() => void copy()}>
-              <Icon name={copied ? 'check' : 'copy'} className="size-3.5" aria-hidden />
+            <MessageAction
+              tooltip="Copiar resposta"
+              size="icon-xs"
+              className={MESSAGE_ACTION}
+              onClick={() => void copy()}
+            >
+              <Icon name={copied ? 'check' : 'copy'} className="size-3!" aria-hidden />
             </MessageAction>
           )}
           {last && regenerate && (
-            <MessageAction tooltip="Refazer a resposta" onClick={regenerate}>
-              <Icon name="sync-alt" className="size-3.5" aria-hidden />
+            <MessageAction
+              tooltip="Refazer a resposta"
+              size="icon-xs"
+              className={MESSAGE_ACTION}
+              onClick={regenerate}
+            >
+              <Icon name="sync-alt" className="size-3!" aria-hidden />
             </MessageAction>
           )}
         </MessageActions>

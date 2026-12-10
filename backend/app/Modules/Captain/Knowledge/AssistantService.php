@@ -236,26 +236,33 @@ class AssistantService
     }
 
     /**
-     * O que o assistente acrescenta às instruções do Captain: as instruções próprias, as diretrizes de resposta, os
-     * limites e os cenários ligados. Vai para o fim do prompt, depois das instruções fixas.
+     * O que o assistente acrescenta às instruções do Captain: a base de conhecimento, quando ela tem resposta aprovada
+     * (`$knowledge`), e o que o escritório escreveu (instruções próprias, diretrizes de resposta, limites e cenários
+     * ligados), que vale sempre (desde 10/12/2026; antes, só entrava com a base). Vai para o fim do prompt, depois das
+     * instruções fixas e, no chat, das regras do chat. Vazio quando não há nada a acrescentar.
      */
-    public function promptText(CaptainAssistant $a): string
+    public function promptText(CaptainAssistant $a, bool $knowledge = true): string
     {
-        $lines = ['## Base de conhecimento do escritório'];
-        $lines[] = 'O escritório mantém uma base de conhecimento («'.$a->name.'»). Para dúvida sobre procedimento interno, orientação ao cliente ou assunto que não esteja nos processos, nas atividades nem no financeiro, consulte buscar_na_base antes de responder. Se a base não tiver a resposta, diga que não encontrou.';
-        if (trim($a->description) !== '') {
-            $lines[] = 'O que ela cobre: '.trim($a->description);
+        $lines = [];
+        if ($knowledge) {
+            $lines[] = '## Base de conhecimento do escritório';
+            $lines[] = 'O escritório mantém uma base de conhecimento («'.$a->name.'»). Para dúvida sobre procedimento interno, orientação ao cliente ou assunto que não esteja nos processos, nas atividades nem no financeiro, consulte buscar_na_base antes de responder. Se a base não tiver a resposta, diga que não encontrou.';
+            if (trim((string) $a->description) !== '') {
+                $lines[] = 'O que ela cobre: '.trim((string) $a->description);
+            }
         }
-        if (trim($a->instructions) !== '') {
-            $lines[] = "\n### Instruções do escritório\n".trim($a->instructions);
+
+        $own = [];
+        if (trim((string) $a->instructions) !== '') {
+            $own[] = "\n### Instruções\n".trim((string) $a->instructions);
         }
         $guidelines = self::texts($a->responseGuidelines);
         if ($guidelines !== []) {
-            $lines[] = "\n### Como responder\n".self::bullets($guidelines);
+            $own[] = "\n### Como responder\n".self::bullets($guidelines);
         }
         $guardrails = self::texts($a->guardrails);
         if ($guardrails !== []) {
-            $lines[] = "\n### Limites (não faça)\n".self::bullets($guardrails);
+            $own[] = "\n### Limites (não faça)\n".self::bullets($guardrails);
         }
         $scenarios = CaptainScenario::query()->where('assistantId', $a->id)->where('enabled', true)->orderBy('title')->get();
         if ($scenarios->isNotEmpty()) {
@@ -264,7 +271,15 @@ class AssistantService
 
                 return '- **'.$s->title.'**'.$description.': '.trim($s->instruction);
             })->all();
-            $lines[] = "\n### Situações conhecidas\n".implode("\n", $parts);
+            $own[] = "\n### Situações conhecidas\n".implode("\n", $parts);
+        }
+        if ($own !== []) {
+            if ($lines !== []) {
+                $lines[] = '';
+            }
+            $lines[] = '## Orientações do escritório («'.$a->name.'»)';
+            $lines[] = 'Escritas pelo próprio escritório: siga-as sempre. Em tom e formato, valem sobre as regras gerais acima; não dispensam as regras sobre dados, ferramentas e confirmações.';
+            array_push($lines, ...$own);
         }
 
         return implode("\n", $lines);

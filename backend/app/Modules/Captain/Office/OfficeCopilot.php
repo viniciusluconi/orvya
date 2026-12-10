@@ -76,6 +76,9 @@ class OfficeCopilot
     /** @var array<string, list<array{id: string, name: string}>>|null Tabela de títulos do escritório por tipo, lida uma vez por pedido. */
     private ?array $titleCatalog = null;
 
+    /** O assistente padrão do escritório, ligado, lido uma vez por pedido; `false` enquanto não foi lido. */
+    private CaptainAssistant|false|null $officeAssistant = false;
+
     /** O assistente da base com FAQ aprovada, lido uma vez por pedido; `false` enquanto não foi lido. */
     private CaptainAssistant|false|null $knowledgeAssistant = false;
 
@@ -148,17 +151,30 @@ class OfficeCopilot
      */
     /**
      * Instruções do Copilot com a data de hoje (em português) e quem pergunta. `$writes`: o chat, onde o Captain também
-     * altera o sistema, com a confirmação da pessoa em cada alteração.
+     * altera o sistema, com a confirmação da pessoa em cada alteração. Com `$assistant`, termina com o que o assistente
+     * do escritório acrescenta ({@see assistantPrompt()}); o chat pede sem ele e o põe depois das próprias regras.
      */
-    public function system(bool $writes = false): string
+    public function system(bool $writes = false, bool $assistant = true): string
     {
         $now = Carbon::now(OfficeContext::TZ);
         $weekday = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'][(int) $now->format('w')];
 
         $text = self::SYSTEM."\n".($writes ? self::WRITES : self::PROPOSALS)."\n\nHoje é ".$now->format('d/m/Y')." ($weekday). Quem pergunta: ".(Ctx::get()->userName ?? 'um membro da equipe').'.';
-        $assistant = $this->knowledgeAssistant();
 
-        return $assistant !== null ? $text."\n\n".$this->assistants->promptText($assistant) : $text;
+        return $assistant ? $text.$this->assistantPrompt() : $text;
+    }
+
+    /**
+     * O que o assistente do escritório acrescenta ao fim do prompt, com a linha em branco antes; vazio sem assistente ou
+     * sem nada escrito. As instruções, diretrizes, limites e situações que o escritório escreveu valem sempre (desde
+     * 10/12/2026; antes, só quando a base tinha resposta aprovada); a busca na base, só com resposta aprovada.
+     */
+    public function assistantPrompt(): string
+    {
+        $assistant = $this->officeAssistant();
+        $text = $assistant !== null ? $this->assistants->promptText($assistant, $this->knowledgeAssistant() !== null) : '';
+
+        return $text !== '' ? "\n\n".$text : '';
     }
 
     public function ask(string $message, array $history = []): array
@@ -326,13 +342,23 @@ class OfficeCopilot
             ->pluck('grandTotalDisplay', 'calculationId')->all();
     }
 
+    /** O assistente padrão do escritório, ligado: o que ele escreveu entra no prompt mesmo sem base de conhecimento. */
+    private function officeAssistant(): ?CaptainAssistant
+    {
+        if ($this->officeAssistant !== false) {
+            return $this->officeAssistant;
+        }
+
+        return $this->officeAssistant = CaptainAssistant::query()->where('isDefault', true)->where('enabled', true)->first();
+    }
+
     /** O assistente padrão do escritório, se a base de conhecimento tem alguma FAQ aprovada para encontrar. */
     private function knowledgeAssistant(): ?CaptainAssistant
     {
         if ($this->knowledgeAssistant !== false) {
             return $this->knowledgeAssistant;
         }
-        $assistant = CaptainAssistant::query()->where('isDefault', true)->where('enabled', true)->first();
+        $assistant = $this->officeAssistant();
         $hasResponses = $assistant !== null && CaptainResponse::query()
             ->where('assistantId', $assistant->id)->where('status', 'APPROVED')->whereNotNull('embedding')->exists();
 

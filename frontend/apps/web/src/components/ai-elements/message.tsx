@@ -17,7 +17,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Link } from 'react-router-dom';
-import { Streamdown, type ExtraProps, type StreamdownTranslations } from 'streamdown';
+import { Streamdown, defaultRehypePlugins, type ExtraProps, type StreamdownTranslations } from 'streamdown';
 import { Icon, type IconName } from '@orvya/ui';
 import { Button } from '@orvya/ui/shadcn/button';
 import { ButtonGroup, ButtonGroupText } from '@orvya/ui/shadcn/button-group';
@@ -345,6 +345,15 @@ function ResponseImage({ alt }: ComponentProps<'img'> & ExtraProps) {
 
 const RESPONSE_COMPONENTS = { a: ResponseLink, img: ResponseImage };
 
+/**
+ * Plugins do HTML das respostas: os do Streamdown menos o harden (10/12/2026). Sem `defaultOrigin`, ele barrava os links
+ * de atividade (`?activity=ID`) e escrevia "[blocked]" ao lado do nome; quem filtra os destinos é o ResponseLink
+ * (responseHref), e as imagens nunca são baixadas (ResponseImage). O sanitize continua.
+ */
+export const RESPONSE_REHYPE = Object.entries(defaultRehypePlugins)
+  .filter(([name]) => name !== 'harden')
+  .map(([, plugin]) => plugin);
+
 export type MessageResponseProps = ComponentProps<typeof Streamdown>;
 
 export const MessageResponse = memo(
@@ -355,6 +364,7 @@ export const MessageResponse = memo(
       translations={translations ? { ...RESPONSE_TRANSLATIONS, ...translations } : RESPONSE_TRANSLATIONS}
       linkSafety={{ enabled: false }}
       lineNumbers={false}
+      rehypePlugins={RESPONSE_REHYPE}
       {...props}
     />
   ),

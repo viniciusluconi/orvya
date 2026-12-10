@@ -7,6 +7,8 @@
  * metade, que chega em trechos durante a resposta: marcação sem fechamento aparece como texto.
  */
 
+import { ITEM_LANGUAGE, itemBlockText, stripTones } from './itemBlock';
+
 export type Inline =
   | { t: 'text'; v: string }
   | { t: 'strong' | 'em' | 'del'; c: Inline[] }
@@ -399,7 +401,13 @@ export function markdownToText(text: string): string {
   const inline = (nodes: Inline[]): string =>
     nodes
       .map((node) =>
-        node.t === 'text' || node.t === 'code' ? node.v : node.t === 'br' ? '\n' : inline(node.c),
+        node.t === 'text'
+          ? stripTones(node.v)
+          : node.t === 'code'
+            ? node.v
+            : node.t === 'br'
+              ? '\n'
+              : inline(node.c),
       )
       .join('');
   const block = (b: Block, depth = 0): string => {
@@ -418,7 +426,8 @@ export function markdownToText(text: string): string {
       case 'quote':
         return b.c.map((child) => block(child, depth)).join('\n\n');
       case 'code':
-        return b.v;
+        // Bloco de item das respostas do Captain: "Tipo: nome" e as linhas "Rótulo: valor", sem marcação.
+        return b.lang === ITEM_LANGUAGE ? itemBlockText(b.v) : b.v;
       case 'hr':
         return '———';
       case 'table':
