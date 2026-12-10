@@ -89,7 +89,8 @@ it('restringe o uso aos administradores', async () => {
 });
 
 it('salva e limpa o teto de respostas do mês', async () => {
-  open();
+  // O teto fica em Acesso desde que as configurações do Captain ganharam o menu lateral (10/12/2026).
+  open({}, '/app/config/captain/access');
   const field = await screen.findByLabelText('Teto de respostas por mês');
   const put = vi.spyOn(api, 'put').mockResolvedValue({ ...ACCOUNT, monthlyActionLimit: 300 } as never);
   fireEvent.change(field, { target: { value: '300' } });

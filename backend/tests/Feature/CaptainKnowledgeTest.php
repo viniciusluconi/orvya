@@ -419,7 +419,8 @@ class CaptainKnowledgeTest extends TestCase
      * Em teste separado porque o Copilot guarda, dentro da requisição, se há base a consultar; o PHPUnit reaproveita a
      * instância do controller entre as requisições de um mesmo teste, e em produção cada requisição começa do zero.
      */
-    public function test_sem_faq_aprovada_o_copilot_nao_oferece_a_base_nem_as_instrucoes(): void
+    /** Desde 10/12/2026, o que o escritório escreveu no assistente vale mesmo sem a base; a busca na base, não. */
+    public function test_sem_faq_aprovada_o_copilot_segue_as_instrucoes_mas_nao_oferece_a_base(): void
     {
         $this->enable();
         $t = $this->createTenantWithOwner();
@@ -431,7 +432,8 @@ class CaptainKnowledgeTest extends TestCase
         $this->llm->script = [['text' => 'Pronto.']];
         $t['client']->post('/captain/copilot', ['message' => 'bom dia'])->assertOk();
         $this->assertNotContains('buscar_na_base', $this->llm->calls[0]['tools']);
-        $this->assertStringNotContainsString('Chame o cliente pelo primeiro nome.', $this->llm->calls[0]['system']);
+        $this->assertStringContainsString('Chame o cliente pelo primeiro nome.', $this->llm->calls[0]['system']);
+        $this->assertStringNotContainsString('buscar_na_base', $this->llm->calls[0]['system']);
     }
 
     public function test_o_copilot_consulta_a_base_e_recebe_as_respostas_aprovadas(): void

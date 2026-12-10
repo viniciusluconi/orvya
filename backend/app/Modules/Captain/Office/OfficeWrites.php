@@ -167,7 +167,7 @@ class OfficeWrites
      *
      * @param  array<string, mixed>  $in
      * @return array<string, mixed> `card` (título, item, linhas do que muda, aviso) e `input` (o que `apply` grava), ou
-     *     `erro` com o motivo, para o Captain corrigir o pedido
+     *                              `erro` com o motivo, para o Captain corrigir o pedido
      */
     public function prepare(string $name, array $in): array
     {

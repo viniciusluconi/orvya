@@ -56,9 +56,9 @@ export function CaptainEmblem({ size = 56 }: { size?: number }) {
             <stop offset="1" className="captain-emblem-to" />
           </linearGradient>
           <linearGradient id={`${id}-sheen`} x1="0" y1="0" x2="1" y2="0.35">
-            <stop offset="0.3" stopColor="#fff" stopOpacity="0" />
-            <stop offset="0.5" stopColor="#fff" stopOpacity="0.5" />
-            <stop offset="0.7" stopColor="#fff" stopOpacity="0" />
+            <stop offset="0.3" className="captain-emblem-sheen-stop" stopOpacity="0" />
+            <stop offset="0.5" className="captain-emblem-sheen-stop" stopOpacity="0.5" />
+            <stop offset="0.7" className="captain-emblem-sheen-stop" stopOpacity="0" />
           </linearGradient>
           <clipPath id={`${id}-clip`}>
             <path d={EYE_LEFT} />

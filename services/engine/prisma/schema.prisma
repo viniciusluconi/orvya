@@ -1151,6 +1151,9 @@ model Activity {
   sourceMovementId    String?
   completedAt         DateTime?
   completedById       String?
+  /// Quem alterou as observações por último, e quando.
+  descriptionUpdatedAt   DateTime?
+  descriptionUpdatedById String?
   /// Resultado ao concluir ou motivo ao cancelar (opcionais); limpo ao reabrir.
   completionResult    String?
   version             Int                   @default(1)

@@ -89,13 +89,14 @@
     var(--identity-captain-600) 0.98turn,
     transparent 1turn
   );
+  /* Máscara do anel de 1 px: só a opacidade conta, a cor não aparece. */
   -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
+    linear-gradient(black 0 0) content-box,
+    linear-gradient(black 0 0);
   -webkit-mask-composite: xor;
   mask:
-    linear-gradient(#000 0 0) content-box exclude,
-    linear-gradient(#000 0 0);
+    linear-gradient(black 0 0) content-box exclude,
+    linear-gradient(black 0 0);
   opacity: 0;
   pointer-events: none;
 }
@@ -132,11 +133,11 @@
    - sem brilho em volta (retirado a pedido do dono). Para quem prefere menos movimento, só o degradê, parado. */
 :root {
   --captain-grad-from: var(--identity-captain-600);
-  --captain-grad-to: #8b5cf6;
+  --captain-grad-to: var(--identity-captain-violet);
 }
 :root.dark {
   --captain-grad-from: var(--identity-captain-400);
-  --captain-grad-to: #a78bfa;
+  --captain-grad-to: var(--identity-captain-violet-dark);
 }
 .captain-emblem {
   position: relative;
@@ -155,6 +156,10 @@
   transform-origin: center;
   animation: captain-emblem-pulse 5s ease-in-out infinite;
 }
+/* A faixa de luz é branca nos dois temas. */
+.captain-emblem-sheen-stop {
+  stop-color: var(--color-white);
+}
 .captain-emblem-sheen {
   animation: captain-emblem-sheen 5s linear infinite;
 }
@@ -172,13 +177,14 @@
     var(--captain-grad-to) 0.97turn,
     transparent 1turn
   );
+  /* Máscara do anel de 1 px: só a opacidade conta, a cor não aparece. */
   -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
+    linear-gradient(black 0 0) content-box,
+    linear-gradient(black 0 0);
   -webkit-mask-composite: xor;
   mask:
-    linear-gradient(#000 0 0) content-box exclude,
-    linear-gradient(#000 0 0);
+    linear-gradient(black 0 0) content-box exclude,
+    linear-gradient(black 0 0);
   opacity: 0;
   pointer-events: none;
   animation: captain-trace-loop 5s linear infinite;

@@ -975,12 +975,15 @@ class ActivitiesTest extends TestCase
         $c->patch("/activities/$id/quick", ['responsibleId' => $colleagueUser->id]);
         $canceled = $colleague->upload("/activities/$id/cancel", 'files', 'ata', 'Despacho.txt', ['result' => '  Audiência redesignada.  ']);
         $canceled->assertStatus(200);
-        $this->assertSame(['CANCELED', 'Audiência redesignada.', null], [$canceled->json('status'), $canceled->json('completionResult'), $canceled->json('completedAt')]);
+        $this->assertSame(['CANCELED', 'Audiência redesignada.'], [$canceled->json('status'), $canceled->json('completionResult')]);
+        // Desde 10/12/2026, o cancelamento registra quando foi feito (as listas e a janela mostram "Cancelada" com quem
+        // registrou e quando); os relatórios de concluídas filtram pela situação, então o cancelamento não conta neles.
+        $this->assertNotNull($canceled->json('completedAt'));
         $this->assertSame('Despacho.txt', $canceled->json('attachments.0.fileName'));
         $this->assertStringContainsString('Motivo: Audiência redesignada.', $c->get("/activities/$id/history")->getContent());
         $c->post("/activities/$id/cancel", ['result' => str_repeat('x', 5001)])->assertStatus(422);
         $reopened = $c->post("/activities/$id/reopen");
-        $this->assertSame(['OPEN', null], [$reopened->json('status'), $reopened->json('completionResult')]);
+        $this->assertSame(['OPEN', null, null], [$reopened->json('status'), $reopened->json('completionResult'), $reopened->json('completedAt')]);
     }
 
     public function test_nega_envio_e_exclusao_a_quem_so_pode_concluir(): void

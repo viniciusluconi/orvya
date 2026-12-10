@@ -375,7 +375,7 @@ function ApprovalCard({
         'gap-1.5 rounded-xl bg-card px-3 py-2 text-[13px] [--alert-border:var(--border)]',
         a.state === 'requested' &&
           a.danger &&
-          '[--alert-border:color-mix(in_srgb,var(--danger)_40%,transparent)]',
+          '[--alert-border:color-mix(in_srgb,var(--identity-danger)_40%,transparent)]',
       )}
     >
       <div className="flex min-w-0 items-center gap-1.5">
