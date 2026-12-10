@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [2.5.8] — 10/12/2026
+
+- Console Admin: o "Painel Super Admin" passa a se chamar "Console Admin" no menu de perfil, na marca, no título da aba e nos rótulos de acessibilidade
+- Menu de perfil: Super Admins veem o item "atende.orvya.net", que abre o atendimento em uma nova aba
+- Console Admin › Equipe: novas permissões "Acesso ao Libredesk" e "Função Libredesk"; quem tem acesso vira agente no atende.orvya.net, com a função escolhida
+- Libredesk: a sincronização roda a cada mudança e confere tudo a cada 10 minutos; quem perde o acesso ou o papel de Super Admin tem o agente desativado, sem exclusão, e os times e a disponibilidade do agente são preservados
+
 ## [2.5.7] — 10/12/2026
 
 - Assinatura digital: a área do ODSign passa a se chamar "Assinatura digital" no menu, nos títulos, na trilha e nas notificações
