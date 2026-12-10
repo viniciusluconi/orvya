@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Badge, Banner, Button, Card } from '@orvya/ui';
+import { Shimmer } from '@/components/ai-elements/shimmer';
 import { CaptainMark } from '@/modules/captain/icons';
 import { api, errorMessage } from '@/lib/api';
 import { date, dateTime } from '@/lib/format';
@@ -140,6 +141,11 @@ export function PublicationCaptainCard({
     >
       <div className="flex flex-col gap-3 [overflow-wrap:anywhere]">
         {t.error && <Banner tone="danger">{t.error}</Banner>}
+        {t.busy && r && (
+          <Shimmer as="p" className="text-sm">
+            Refazendo com os dados mais recentes…
+          </Shimmer>
+        )}
         {!r && (
           <div className="flex flex-wrap items-center gap-3">
             <Button
@@ -150,11 +156,17 @@ export function PublicationCaptainCard({
             >
               Resumir e sugerir prazo
             </Button>
-            <span className="text-sm text-muted-foreground">
-              {t.feature.usable
-                ? 'Resumo, providência e prazo sugerido, para você conferir.'
-                : t.feature.reason}
-            </span>
+            {t.busy ? (
+              <Shimmer as="span" className="text-sm">
+                Lendo a publicação e conferindo o prazo…
+              </Shimmer>
+            ) : (
+              <span className="text-sm text-muted-foreground">
+                {t.feature.usable
+                  ? 'Resumo, providência e prazo sugerido, para você conferir.'
+                  : t.feature.reason}
+              </span>
+            )}
           </div>
         )}
         {r && t.data && (
@@ -241,6 +253,11 @@ export function MatterCaptainCard({
     >
       <div className="flex flex-col gap-3 [overflow-wrap:anywhere]">
         {t.error && <Banner tone="danger">{t.error}</Banner>}
+        {t.busy && r && (
+          <Shimmer as="p" className="text-sm">
+            Refazendo com os dados mais recentes…
+          </Shimmer>
+        )}
         {secret ? (
           <p className="m-0 text-sm text-muted-foreground">
             Processo em segredo de justiça: o Captain fica desligado para ele.
@@ -255,11 +272,17 @@ export function MatterCaptainCard({
             >
               Resumir processo
             </Button>
-            <span className="text-sm text-muted-foreground">
-              {t.feature.usable
-                ? 'Situação, linha do tempo e próximos passos, a partir dos andamentos e publicações.'
-                : t.feature.reason}
-            </span>
+            {t.busy ? (
+              <Shimmer as="span" className="text-sm">
+                Lendo os andamentos e as publicações…
+              </Shimmer>
+            ) : (
+              <span className="text-sm text-muted-foreground">
+                {t.feature.usable
+                  ? 'Situação, linha do tempo e próximos passos, a partir dos andamentos e publicações.'
+                  : t.feature.reason}
+              </span>
+            )}
           </div>
         ) : (
           t.data && (

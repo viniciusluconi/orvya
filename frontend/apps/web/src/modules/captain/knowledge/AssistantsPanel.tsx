@@ -2,7 +2,6 @@ import { useState } from 'react';
 import {
   Badge,
   Button,
-  Card,
   EmptyState,
   Field,
   FormModal,
@@ -79,87 +78,85 @@ export default function AssistantsPanel({ items, limit }: { items: Assistant[]; 
 
   return (
     <>
-      <Card
-        flush
-        title="Assistentes"
-        meta={`${items.length} de ${limit}`}
-        action={
+      {/* Sem moldura nem título: o menu lateral e o cabeçalho da página já dizem onde se está. */}
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-sm text-muted-foreground">
+            {items.length} de {limit}
+          </span>
           <Button disabled={items.length >= limit} onClick={() => setDraft({ ...EMPTY })}>
             Novo assistente
           </Button>
-        }
-      >
-        <div className="px-4 pb-4">
-          <CardList
-            label="Assistentes do escritório"
-            empty={<EmptyState compact illustration="team" title="Nenhum assistente ainda" />}
-          >
-            {items.map((a) => (
-              <KnowledgeCard
-                key={a.id}
-                title={
-                  <span className="flex items-center gap-2">
-                    <CaptainMark size={16} />
-                    {a.name}
-                    {a.isDefault && <Badge tone="info">Padrão</Badge>}
-                    {!a.enabled && <Badge tone="neutral">Desligado</Badge>}
-                  </span>
-                }
-                onOpen={() => setDraft(draftOf(a))}
-                menuLabel={`Ações de ${a.name}`}
-                menu={[
-                  {
-                    label: 'Tornar padrão',
-                    disabled: a.isDefault || !a.enabled,
-                    onClick: () =>
-                      void save(
-                        () => knowledgeApi.setDefaultAssistant(a.id),
-                        `«${a.name}» é o assistente padrão.`,
-                        [ASSISTANTS_KEY],
-                      ),
-                  },
-                  { label: 'Editar', onClick: () => setDraft(draftOf(a)) },
-                  {
-                    label: 'Excluir',
-                    danger: true,
-                    disabled: a.isDefault,
-                    onClick: () => setRemoving(a),
-                  },
-                ]}
-                body={
-                  a.description ? (
-                    <span className="text-sm text-muted-foreground">{a.description}</span>
-                  ) : undefined
-                }
-                meta={
-                  <>
-                    <CardMeta icon="file-alt">
-                      {a.documents === 1 ? '1 documento' : `${a.documents} documentos`}
-                    </CardMeta>
-                    <CardMeta icon="question-circle">
-                      {a.approvedResponses === 1
-                        ? '1 pergunta no ar'
-                        : `${a.approvedResponses} perguntas no ar`}
-                      {a.pendingResponses > 0 ? ` · ${a.pendingResponses} a revisar` : ''}
-                    </CardMeta>
-                    <Switch
-                      checked={a.enabled}
-                      onChange={(v) =>
-                        void save(
-                          () => knowledgeApi.updateAssistant(a.id, { enabled: v }),
-                          v ? 'Assistente ligado.' : 'Assistente desligado.',
-                          [ASSISTANTS_KEY],
-                        )
-                      }
-                      label={a.enabled ? 'Ligado' : 'Desligado'}
-                    />
-                  </>
-                }
-              />
-            ))}
-          </CardList>
         </div>
-      </Card>
+        <CardList
+          label="Assistentes do escritório"
+          empty={<EmptyState compact illustration="team" title="Nenhum assistente ainda" />}
+        >
+          {items.map((a) => (
+            <KnowledgeCard
+              key={a.id}
+              title={
+                <span className="flex items-center gap-2">
+                  <CaptainMark size={16} />
+                  {a.name}
+                  {a.isDefault && <Badge tone="info">Padrão</Badge>}
+                  {!a.enabled && <Badge tone="neutral">Desligado</Badge>}
+                </span>
+              }
+              onOpen={() => setDraft(draftOf(a))}
+              menuLabel={`Ações de ${a.name}`}
+              menu={[
+                {
+                  label: 'Tornar padrão',
+                  disabled: a.isDefault || !a.enabled,
+                  onClick: () =>
+                    void save(
+                      () => knowledgeApi.setDefaultAssistant(a.id),
+                      `«${a.name}» é o assistente padrão.`,
+                      [ASSISTANTS_KEY],
+                    ),
+                },
+                { label: 'Editar', onClick: () => setDraft(draftOf(a)) },
+                {
+                  label: 'Excluir',
+                  danger: true,
+                  disabled: a.isDefault,
+                  onClick: () => setRemoving(a),
+                },
+              ]}
+              body={
+                a.description ? (
+                  <span className="text-sm text-muted-foreground">{a.description}</span>
+                ) : undefined
+              }
+              meta={
+                <>
+                  <CardMeta icon="file-alt">
+                    {a.documents === 1 ? '1 documento' : `${a.documents} documentos`}
+                  </CardMeta>
+                  <CardMeta icon="question-circle">
+                    {a.approvedResponses === 1
+                      ? '1 pergunta no ar'
+                      : `${a.approvedResponses} perguntas no ar`}
+                    {a.pendingResponses > 0 ? ` · ${a.pendingResponses} a revisar` : ''}
+                  </CardMeta>
+                  <Switch
+                    checked={a.enabled}
+                    onChange={(v) =>
+                      void save(
+                        () => knowledgeApi.updateAssistant(a.id, { enabled: v }),
+                        v ? 'Assistente ligado.' : 'Assistente desligado.',
+                        [ASSISTANTS_KEY],
+                      )
+                    }
+                    label={a.enabled ? 'Ligado' : 'Desligado'}
+                  />
+                </>
+              }
+            />
+          ))}
+        </CardList>
+      </div>
 
       <FormModal
         open={draft !== null}

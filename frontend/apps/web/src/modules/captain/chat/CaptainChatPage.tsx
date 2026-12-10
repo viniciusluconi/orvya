@@ -1,5 +1,4 @@
 import {
-  forwardRef,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -18,6 +17,7 @@ import {
   EmptyState,
   Icon,
   IconButton,
+  Modal,
   SearchBox,
   Skeleton,
   isAbortError,
@@ -28,31 +28,57 @@ import {
 import { cn } from '@orvya/ui/lib/utils';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { useMe, usePerms } from '@/lib/auth';
-import { CaptainFace } from '@/modules/captain/avatar';
+import {
+  Conversation,
+  ConversationContent,
+  ConversationEmptyState,
+  ConversationScrollButton,
+  type ConversationContext,
+} from '@/components/ai-elements/conversation';
+import { Suggestion, Suggestions as SuggestionRow } from '@/components/ai-elements/suggestion';
+import { HEADER_ICON_LOOK } from '@/layouts/headerIconButton';
 import { CaptainMark } from '@/modules/captain/icons';
+import { CAPTAIN_CONFIG_SECTIONS, captainConfigHref } from '@/modules/captain/configLinks';
 import { useCaptainFeature, useCaptainStatus } from '../api';
 import type { CaptainChatPrefill } from '../CaptainChatButton';
 import {
   CHAT_KEYS,
   MENTION_META,
   streamChat,
+  streamDecision,
   useChat,
   useChatConfig,
   useChats,
   type ChatMessage,
-  type ChatPart,
   type ChatSkill,
   type ChatSummary,
   type MentionType,
   type SendBody,
+  type StreamHandlers,
 } from './api';
 import { Composer, type ComposerHandle, type ComposerSubmit } from './Composer';
-import { useCaptainAvatarState } from './avatarState';
 import { attachmentBody } from './attachments';
 import { AssistantMessage, UserMessage } from './MessageView';
 
 /** Mensagens do Captain montadas na tela (ainda chegando, ou interrompidas antes de o servidor mandar a versão gravada). */
 const LOCAL_ASSISTANT = 'captain-local-';
+
+type RunRequest =
+  | { kind: 'send'; body: SendBody }
+  | { kind: 'decide'; messageId: string; decisions: { callId: string; approved: boolean }[] };
+
+/** Cartões de confirmação ainda sem resposta passam a "sem confirmação" (a pessoa seguiu a conversa). */
+function skipApprovals(m: ChatMessage): ChatMessage {
+  if (!m.parts.some((p) => p.type === 'tool' && p.approval?.state === 'requested')) return m;
+  return {
+    ...m,
+    parts: m.parts.map((p) =>
+      p.type === 'tool' && p.approval?.state === 'requested'
+        ? { ...p, summary: 'Não confirmada', approval: { ...p.approval, state: 'skipped' } }
+        : p,
+    ),
+  };
+}
 /** Sugestões da conversa vazia, na ordem: as do dia a dia primeiro. */
 const SUGGESTED = ['agenda', 'publicacoes', 'resumo', 'minuta', 'prazo', 'cliente'];
 /** Habilidades que funcionam sem texto nem item: a sugestão já envia. */
@@ -139,14 +165,14 @@ export default function CaptainChatPage() {
   const [renaming, setRenaming] = useState<{ id: string; at: 'list' | 'header' } | null>(null);
   const chats = useChats(search);
 
-  const scroller = useRef<HTMLDivElement>(null);
-  const stick = useRef(true);
-  const [showJump, setShowJump] = useState(false);
+  // A conversa acompanha o fim enquanto a resposta chega e para quando a pessoa sobe para ler (Conversation do AI
+  // Elements); `view` recomeça a rolagem a cada troca de conversa.
+  const conversation = useRef<ConversationContext>(null);
+  const [view, setView] = useState(0);
 
   const skills = useMemo(() => config.data?.skills ?? [], [config.data]);
   /** Conversa nova, ainda sem mensagens: saudação, sugestões e o composer no centro da tela. */
   const empty = !chatId && thread.messages.length === 0;
-  const [typing, setTyping] = useState(false);
   const mentionTypes = useMemo<MentionType[]>(() => config.data?.mentionTypes ?? [], [config.data]);
 
   // ---------- conversa em curso ----------
@@ -217,7 +243,7 @@ export default function CaptainChatPage() {
     if ((chatId ?? null) === threadRef.current.id) return;
     stop();
     pendingText.current = '';
-    stick.current = true;
+    setView((v) => v + 1);
     setRenaming(null);
     setThread(() => ({ id: chatId ?? null, chat: null, messages: [] }));
     setShowHistory(false);
@@ -247,106 +273,138 @@ export default function CaptainChatPage() {
     setRestoreValue(null);
   }, [restoreValue]);
 
-  const run = async (body: SendBody, optimistic: ChatMessage | null, restore?: ComposerSubmit) => {
+  /**
+   * Manda a pergunta (`send`) ou a resposta da pessoa aos cartões de confirmação de uma resposta (`decide`) e lê o que
+   * o Captain responde. Na decisão, a mesma resposta continua: as partes já na tela mantêm a posição.
+   */
+  const run = async (request: RunRequest, optimistic: ChatMessage | null, restore?: ComposerSubmit) => {
     stop();
     const controller = new AbortController();
     stream.current = controller;
     toolIndex.current = new Map();
     pendingText.current = '';
-    stick.current = true;
+    void conversation.current?.scrollToBottom();
     setBusy(true);
     setAnnounce('O Captain está respondendo…');
-    streamingId.current = `${LOCAL_ASSISTANT}${Date.now()}`;
-    const assistant: ChatMessage = {
-      id: streamingId.current,
-      role: 'ASSISTANT',
-      content: '',
-      parts: [],
-      mentions: [],
-      skill: null,
-      proposals: [],
-      status: 'STREAMING',
-      error: null,
-      createdAt: new Date().toISOString(),
-    };
-    setThread((t) => ({ ...t, messages: [...t.messages, ...(optimistic ? [optimistic] : []), assistant] }));
+    const body = request.kind === 'send' ? request.body : null;
+    const previous =
+      request.kind === 'decide'
+        ? threadRef.current.messages.find((m) => m.id === request.messageId)
+        : undefined;
+    if (request.kind === 'decide') {
+      if (!previous) {
+        stream.current = null;
+        setBusy(false);
+        return;
+      }
+      streamingId.current = previous.id;
+      previous.parts.forEach((_, i) => toolIndex.current.set(i, i));
+      patchAssistant((m) => ({ ...m, status: 'STREAMING', error: null }));
+    } else {
+      streamingId.current = `${LOCAL_ASSISTANT}${Date.now()}`;
+      const assistant: ChatMessage = {
+        id: streamingId.current,
+        role: 'ASSISTANT',
+        content: '',
+        parts: [],
+        mentions: [],
+        skill: null,
+        proposals: [],
+        status: 'STREAMING',
+        error: null,
+        createdAt: new Date().toISOString(),
+      };
+      // Seguir a conversa descarta as confirmações sem resposta (o servidor faz o mesmo): nada delas é gravado.
+      setThread((t) => ({
+        ...t,
+        messages: [...t.messages.map(skipApprovals), ...(optimistic ? [optimistic] : []), assistant],
+      }));
+    }
     let started = false;
     let finished = false;
     try {
-      await streamChat(
-        body,
-        {
-          onStart: ({ chat, message }) => {
-            started = true;
-            setThread((t) => ({
-              ...t,
-              id: chat?.id ?? t.id,
-              chat: chat ?? t.chat,
-              // A miniatura local das imagens continua na mensagem gravada (o servidor não devolve o arquivo).
-              messages: optimistic
-                ? t.messages.map((m) =>
-                    m.id === optimistic.id
-                      ? {
-                          ...message,
-                          parts: message.parts.map((p, i) =>
-                            p.type === 'attachment' && optimistic.parts[i]?.type === 'attachment'
-                              ? {
-                                  ...p,
-                                  preview:
-                                    (optimistic.parts[i] as { preview?: string | null }).preview ?? null,
-                                }
-                              : p,
-                          ),
-                        }
-                      : m,
-                  )
-                : t.messages,
-            }));
-            if (chat && !body.chatId) navigate(`/app/captain/${chat.id}`, { replace: true });
-            void qc.invalidateQueries({ queryKey: CHAT_KEYS.lists });
-          },
-          onText: (text) => {
-            pendingText.current += text;
-            if (!frame.current) frame.current = requestAnimationFrame(flushText);
-          },
-          onTool: (e) => {
-            flushText();
-            patchAssistant((m) => {
-              const parts = [
-                ...m.parts,
-                { type: 'tool' as const, name: e.name, label: e.label, summary: null },
-              ];
-              toolIndex.current.set(e.index, parts.length - 1);
-              return { ...m, parts };
-            });
-          },
-          onToolDone: (e) => {
-            flushText();
-            patchAssistant((m) => {
-              const at = toolIndex.current.get(e.index);
-              const part = at === undefined ? undefined : m.parts[at];
-              if (at === undefined || part?.type !== 'tool') return m;
-              const parts = [...m.parts];
-              parts[at] = { ...part, summary: e.summary };
-              return { ...m, parts };
-            });
-          },
-          onProposal: (proposal) => patchAssistant((m) => ({ ...m, proposals: [...m.proposals, proposal] })),
-          onDone: ({ message, chat }) => {
-            finished = true;
-            flushText();
-            replaceAssistant(message);
-            if (chat) setThread((t) => ({ ...t, chat }));
-          },
-          onError: ({ message, assistant: saved }) => {
-            finished = true;
-            flushText();
-            if (saved) replaceAssistant(saved);
-            else patchAssistant((m) => ({ ...m, status: 'FAILED', error: message }));
-          },
+      const handlers: StreamHandlers = {
+        onStart: ({ chat, message }) => {
+          started = true;
+          setThread((t) => ({
+            ...t,
+            id: chat?.id ?? t.id,
+            chat: chat ?? t.chat,
+            // A miniatura local das imagens continua na mensagem gravada (o servidor não devolve o arquivo).
+            messages: optimistic
+              ? t.messages.map((m) =>
+                  m.id === optimistic.id
+                    ? {
+                        ...message,
+                        parts: message.parts.map((p, i) =>
+                          p.type === 'attachment' && optimistic.parts[i]?.type === 'attachment'
+                            ? {
+                                ...p,
+                                preview: (optimistic.parts[i] as { preview?: string | null }).preview ?? null,
+                              }
+                            : p,
+                        ),
+                      }
+                    : m,
+                )
+              : t.messages,
+          }));
+          if (chat && body && !body.chatId) navigate(`/app/captain/${chat.id}`, { replace: true });
+          void qc.invalidateQueries({ queryKey: CHAT_KEYS.lists });
         },
-        controller.signal,
-      );
+        onText: (text) => {
+          pendingText.current += text;
+          if (!frame.current) frame.current = requestAnimationFrame(flushText);
+        },
+        onTool: (e) => {
+          flushText();
+          patchAssistant((m) => {
+            const parts = [
+              ...m.parts,
+              { type: 'tool' as const, name: e.name, label: e.label, summary: null },
+            ];
+            toolIndex.current.set(e.index, parts.length - 1);
+            return { ...m, parts };
+          });
+        },
+        onToolDone: (e) => {
+          flushText();
+          patchAssistant((m) => {
+            const at = toolIndex.current.get(e.index);
+            const part = at === undefined ? undefined : m.parts[at];
+            if (at === undefined || part?.type !== 'tool') return m;
+            const parts = [...m.parts];
+            parts[at] = { ...part, summary: e.summary };
+            return { ...m, parts };
+          });
+        },
+        onProposal: (proposal) => patchAssistant((m) => ({ ...m, proposals: [...m.proposals, proposal] })),
+        onApproval: (e) => {
+          flushText();
+          patchAssistant((m) => {
+            const at = toolIndex.current.get(e.index);
+            const part = at === undefined ? undefined : m.parts[at];
+            if (at === undefined || part?.type !== 'tool') return m;
+            const parts = [...m.parts];
+            parts[at] = { ...part, summary: e.summary, approval: e.approval };
+            return { ...m, parts };
+          });
+        },
+        onDone: ({ message, chat }) => {
+          finished = true;
+          flushText();
+          replaceAssistant(message);
+          if (chat) setThread((t) => ({ ...t, chat }));
+        },
+        onError: ({ message, assistant: saved }) => {
+          finished = true;
+          flushText();
+          if (saved) replaceAssistant(saved);
+          else patchAssistant((m) => ({ ...m, status: 'FAILED', error: message }));
+        },
+      };
+      if (request.kind === 'send') await streamChat(request.body, handlers, controller.signal);
+      else await streamDecision(request.messageId, request.decisions, handlers, controller.signal);
       if (!finished) {
         flushText();
         patchAssistant((m) => ({
@@ -361,6 +419,12 @@ export default function CaptainChatPage() {
       if (isAbortError(e)) {
         patchAssistant((m) => ({ ...m, status: 'STOPPED' }));
         scheduleSync();
+      } else if (previous && e instanceof ApiError) {
+        // A decisão não foi aceita (já respondida, expirada, Captain indisponível): a resposta volta como estava e a
+        // conversa é relida, para os cartões mostrarem a situação gravada.
+        patchAssistant(() => previous);
+        toast.error(errorMessage(e));
+        scheduleSync(0);
       } else if (!started && e instanceof ApiError) {
         // Nada começou (Captain indisponível, teto do mês, muitas perguntas seguidas): a pergunta volta para a caixa.
         setThread((t) => ({
@@ -369,7 +433,7 @@ export default function CaptainChatPage() {
         }));
         if (restore) setRestoreValue(restore);
         toast.error(errorMessage(e));
-        if (body.regenerate) scheduleSync(0);
+        if (body?.regenerate) scheduleSync(0);
       } else {
         patchAssistant((m) => ({
           ...m,
@@ -427,15 +491,24 @@ export default function CaptainChatPage() {
     }
     void run(
       {
-        chatId: threadRef.current.id,
-        content: value.content,
-        mentions: value.mentions.map(({ type, id }) => ({ type, id })),
-        skill: value.skill?.id ?? null,
-        ...(attachments.length ? { attachments } : {}),
+        kind: 'send',
+        body: {
+          chatId: threadRef.current.id,
+          content: value.content,
+          mentions: value.mentions.map(({ type, id }) => ({ type, id })),
+          skill: value.skill?.id ?? null,
+          ...(attachments.length ? { attachments } : {}),
+        },
       },
       optimistic,
       value,
     );
+  };
+
+  /** A pessoa respondeu aos cartões de confirmação de uma resposta: grava o que ela autorizou e a resposta continua. */
+  const decide = (messageId: string, decisions: { callId: string; approved: boolean }[]) => {
+    if (busy || !decisions.length) return;
+    void run({ kind: 'decide', messageId, decisions }, null);
   };
 
   const regenerate = () => {
@@ -445,7 +518,7 @@ export default function CaptainChatPage() {
       ...t,
       messages: t.messages.at(-1)?.role === 'ASSISTANT' ? t.messages.slice(0, -1) : t.messages,
     }));
-    void run({ chatId: id, regenerate: true }, null);
+    void run({ kind: 'send', body: { chatId: id, regenerate: true } }, null);
   };
 
   const suggest = (skill: ChatSkill) => {
@@ -468,33 +541,6 @@ export default function CaptainChatPage() {
     });
     navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
   }, [config.data, prefill, skills, feature.visible, navigate, location.pathname, location.search]);
-
-  // O histórico recebe o foco ao abrir, para quem usa teclado não precisar procurar onde a tela mudou.
-  const history = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (showHistory) history.current?.querySelector<HTMLElement>('[data-new-chat]')?.focus();
-  }, [showHistory]);
-
-  // ---------- rolagem ----------
-
-  const onScroll = () => {
-    const el = scroller.current;
-    if (!el) return;
-    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 96;
-    stick.current = atBottom;
-    setShowJump(!atBottom);
-  };
-  useLayoutEffect(() => {
-    const el = scroller.current;
-    if (el && stick.current) el.scrollTop = el.scrollHeight;
-  }, [thread.messages]);
-  const jump = () => {
-    const el = scroller.current;
-    if (!el) return;
-    stick.current = true;
-    setShowJump(false);
-    el.scrollTo?.({ top: el.scrollHeight, behavior: 'smooth' });
-  };
 
   // ---------- transição entre a conversa nova e a conversa em curso ----------
 
@@ -578,31 +624,6 @@ export default function CaptainChatPage() {
     },
   ];
 
-  // O rosto do Captain acima do composer, como no Copilot do Chatwoot: ele procura, trabalha, pensa, digita junto,
-  // comemora a resposta pronta e dorme parado. A consulta em curso é a que ainda não tem resumo.
-  const tail = thread.messages.at(-1);
-  const live = tail?.role === 'ASSISTANT' && tail.status === 'STREAMING' ? tail : null;
-  const runningTool =
-    live?.parts.filter((p): p is Extract<ChatPart, { type: 'tool' }> => p.type === 'tool').at(-1) ?? null;
-  const avatar = useCaptainAvatarState({
-    working: busy,
-    step: runningTool === null ? null : { name: runningTool.name, failed: false },
-    typing,
-    finished:
-      busy || tail?.role !== 'ASSISTANT' || tail.status === 'STREAMING'
-        ? null
-        : tail.status === 'FAILED'
-          ? 'failed'
-          : 'ok',
-  });
-  /** A frase ao lado do avatar: repete o que a consulta em curso está fazendo, ou que ele está pensando. */
-  const avatarStatus =
-    runningTool !== null && runningTool.summary === null
-      ? `${runningTool.label}…`
-      : avatar.state === 'thinking'
-        ? 'Pensando…'
-        : '';
-
   // ---------- tela ----------
 
   if (status.isPending)
@@ -681,76 +702,128 @@ export default function CaptainChatPage() {
       {/* `min-h-0`: sem ele o flex não deixa a coluna encolher abaixo do conteúdo, a lista de mensagens cresce em vez
           de rolar e o composer sai da área visível (corrigido em 09/12/2026). */}
       <section className="relative flex min-h-0 min-w-0 flex-1 flex-col" aria-label="Conversa">
-        {/* O cabeçalho do painel do Copilot no Chatwoot: o nome com o selo «Beta» à esquerda e, à direita, o histórico
-            e o novo chat (`SidebarActionsHeader` + `copilotButtons` em `Copilot.vue`). O menu da conversa aberta fica
-            junto, porque é por ele que se renomeia e exclui. */}
-        <header className="flex h-12 shrink-0 items-center gap-1 border-b border-border px-3">
-          <h1 className="m-0 flex min-w-0 flex-1 items-center gap-2 px-1 text-base font-medium">
+        {/* Cabeçalho todo à esquerda: Captain (Beta) | buscar nas conversas, novo chat | título da conversa e o menu dela
+            (é por ele que se renomeia e exclui). As conversas guardadas abrem num modal, sem tirar a conversa da tela. */}
+        {/* `data-app-header`: os botões só de ícone ficam como os do cabeçalho do app, sem fundo em repouso e com o cinza
+            só no hover e com o menu aberto (global.css). */}
+        <header
+          data-app-header=""
+          className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3"
+        >
+          <h1 className="m-0 flex shrink-0 items-center gap-2 px-1 text-base font-medium">
             <CaptainMark size={18} />
             <span className="captain-text">Captain</span>
             <Badge tone="info">Beta</Badge>
-            {!showHistory && title && (
-              <>
-                <span aria-hidden className="h-3.5 w-px shrink-0 bg-border" />
-                {thread.chat && renaming?.at === 'header' && renaming.id === thread.chat.id ? (
-                  // Renomear pelo menu da conversa: o campo fica no lugar do título, aqui no cabeçalho.
-                  <span className="min-w-0 flex-1">
-                    <RenameInput
-                      initial={thread.chat.title}
-                      onCancel={() => setRenaming(null)}
-                      onSave={(value) => {
-                        setRenaming(null);
-                        if (thread.chat && value !== thread.chat.title)
-                          void updateChat(thread.chat, { title: value });
-                      }}
-                    />
-                  </span>
-                ) : (
-                  <span className="min-w-0 truncate text-sm font-normal text-muted-foreground">{title}</span>
-                )}
-              </>
-            )}
           </h1>
-          <IconButton
-            size="icon-sm"
-            label={showHistory ? 'Voltar para a conversa' : 'Conversas guardadas'}
-            aria-pressed={showHistory}
-            onClick={() => setShowHistory((open) => !open)}
-          >
-            <Icon name={showHistory ? 'times' : 'history'} size="md" aria-hidden />
-          </IconButton>
-          <IconButton size="icon-sm" label="Novo chat" onClick={newChat}>
-            <Icon name="pen-to-square" size="md" aria-hidden />
-          </IconButton>
-          {thread.chat && !showHistory && (
+          {/* Atalho para as páginas de Configurações › Captain (só administradores, que são quem as abre). */}
+          {perms.can('admin.access') && (
             <Dropdown
-              align="end"
+              align="start"
               trigger={(p) => (
-                <IconButton {...p} size="icon-sm" label="Opções da conversa">
-                  <Icon name="ellipsis-h" size="md" aria-hidden />
-                </IconButton>
+                <button
+                  {...p}
+                  type="button"
+                  aria-label="Configurações do Captain"
+                  title="Configurações do Captain"
+                  className="-ml-2 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0 text-primary transition-colors hover:bg-action-hover focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none aria-expanded:bg-action-hover"
+                >
+                  <Icon name="angle-down" className="size-3.5" aria-hidden />
+                </button>
               )}
-              items={chatMenu(thread.chat, 'header')}
+              items={CAPTAIN_CONFIG_SECTIONS.map((item) => ({
+                label: item.label,
+                icon: <Icon name={item.icon} size="sm" aria-hidden />,
+                onClick: () => navigate(captainConfigHref(item.key)),
+              }))}
             />
+          )}
+          <div className="flex shrink-0 items-center gap-1">
+            {/* O mesmo botão dos ícones do cabeçalho do app (Monitor de buscas, sino): sem fundo, círculo cinza no hover. */}
+            <IconButton
+              label="Buscar nas conversas"
+              aria-haspopup="dialog"
+              onClick={() => setShowHistory(true)}
+              className={HEADER_ICON_LOOK}
+            >
+              <Icon name="search" aria-hidden />
+            </IconButton>
+            <IconButton label="Novo chat" onClick={newChat} className={HEADER_ICON_LOOK}>
+              <Icon name="plus" aria-hidden />
+            </IconButton>
+          </div>
+          {title && (
+            <>
+              <span aria-hidden className="mr-1.5 h-5 w-px shrink-0 bg-border" />
+              {thread.chat && renaming?.at === 'header' && renaming.id === thread.chat.id ? (
+                // Renomear (pelo lápis ao lado do título ou pelo menu da conversa): a edição é no próprio texto do título,
+                // com a mesma letra e só um sublinhado indicando o campo.
+                <RenameInput
+                  initial={thread.chat.title}
+                  onCancel={() => setRenaming(null)}
+                  onSave={(value) => {
+                    setRenaming(null);
+                    if (thread.chat && value !== thread.chat.title)
+                      void updateChat(thread.chat, { title: value });
+                  }}
+                  className="h-7 max-w-md min-w-24 rounded-none border-0 border-b border-primary bg-transparent px-0 text-sm font-medium text-foreground outline-none [field-sizing:content]"
+                />
+              ) : (
+                <>
+                  <p className="m-0 min-w-0 truncate text-sm font-medium text-foreground">{title}</p>
+                  {thread.chat && (
+                    <button
+                      type="button"
+                      aria-label="Renomear conversa"
+                      title="Renomear conversa"
+                      onClick={() => thread.chat && setRenaming({ id: thread.chat.id, at: 'header' })}
+                      className="-ml-1.5 inline-flex size-5 shrink-0 items-center justify-center rounded-sm border-0 bg-transparent p-0 text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none"
+                    >
+                      <Icon name="edit" className="size-3" aria-hidden />
+                    </button>
+                  )}
+                </>
+              )}
+            </>
+          )}
+          {/* O menu da conversa aberta fica na outra ponta do cabeçalho. */}
+          {thread.chat && (
+            <div className="ml-auto shrink-0">
+              <Dropdown
+                align="end"
+                trigger={(p) => (
+                  <IconButton {...p} size="icon-sm" variant="ghost" label="Opções da conversa">
+                    <Icon name="ellipsis-h" size="md" aria-hidden />
+                  </IconButton>
+                )}
+                items={chatMenu(thread.chat, 'header')}
+              />
+            </div>
           )}
         </header>
 
-        {!feature.usable && feature.reason && (
-          <Banner tone="warning" className="m-3 mb-0" title="O Captain não pode responder agora">
-            {feature.reason}
-          </Banner>
-        )}
-
-        {showHistory ? (
+        <Modal
+          open={showHistory}
+          onClose={() => setShowHistory(false)}
+          title="Conversas guardadas"
+          size="medium"
+          headerActions={
+            <button
+              type="button"
+              data-new-chat
+              onClick={newChat}
+              className="captain-link inline-flex items-center gap-1 rounded-full border-0 bg-transparent px-2 py-1 text-xs"
+            >
+              <Icon name="plus" className="size-3.5" aria-hidden /> Novo chat
+            </button>
+          }
+        >
           <HistoryView
-            ref={history}
             chats={chats}
             groups={groups}
             search={search}
             chatId={chatId}
             renaming={renaming}
             onSearch={setSearch}
-            onNewChat={newChat}
             onOpen={() => setShowHistory(false)}
             onRename={setRenaming}
             onSaveTitle={(chat, value) => {
@@ -759,18 +832,20 @@ export default function CaptainChatPage() {
             }}
             menu={(chat) => chatMenu(chat, 'list')}
           />
-        ) : empty ? (
-          // A saudação do Copilot do Chatwoot (`CopilotEmptyState.vue`): o rosto no alto, com o título e a explicação
-          // centrados embaixo dele, e as sugestões empurradas para junto do composer.
+        </Modal>
+
+        {!feature.usable && feature.reason && (
+          <Banner tone="warning" className="m-3 mb-0" title="O Captain não pode responder agora">
+            {feature.reason}
+          </Banner>
+        )}
+
+        {empty ? (
+          // A conversa vazia (ConversationEmptyState do AI Elements): a marca do Captain com o título e a explicação no
+          // meio da área, e as sugestões junto do composer.
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-6">
-            <div className="mx-auto flex w-full max-w-3xl flex-col items-center gap-4 py-4 text-center motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300">
-              <CaptainFace
-                size={96}
-                state={avatar.state}
-                label={`Captain, ${avatar.state}`}
-                entrance
-                onPoke={avatar.poke}
-              />
+            <ConversationEmptyState className="mx-auto max-w-3xl gap-4 py-4 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300">
+              <CaptainMark size={56} />
               <div className="flex flex-col gap-1">
                 <h2 className="m-0 text-base leading-8 font-medium">
                   Comece a usar o Captain{first ? `, ${first}` : ''}
@@ -780,11 +855,16 @@ export default function CaptainChatPage() {
                   Captain está aqui para adiantar o seu trabalho.
                 </p>
               </div>
-            </div>
+            </ConversationEmptyState>
           </div>
         ) : (
-          <div ref={scroller} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto">
-            <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-5 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300">
+          <Conversation
+            key={`${view}${loadingChat ? '-carregando' : ''}`}
+            contextRef={conversation}
+            initial="instant"
+            className="min-h-0"
+          >
+            <ConversationContent className="mx-auto w-full max-w-3xl gap-6 px-4 py-5 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300">
               {loadingChat &&
                 [0, 1].map((n) => (
                   <div key={n} className="flex flex-col gap-3">
@@ -827,52 +907,21 @@ export default function CaptainChatPage() {
                     message={message}
                     last={n === lastIndex}
                     onRegenerate={!busy && feature.usable ? regenerate : undefined}
+                    onDecide={!busy && feature.usable ? (d) => decide(message.id, d) : undefined}
                   />
                 ),
               )}
-            </div>
-          </div>
+            </ConversationContent>
+            <ConversationScrollButton className="z-10 bg-card shadow-md" />
+          </Conversation>
         )}
-        {showJump && !empty && !showHistory && (
-          <IconButton
-            size="icon-sm"
-            variant="outline"
-            label="Ir para o fim da conversa"
-            className="absolute bottom-28 left-1/2 z-10 -translate-x-1/2 rounded-full bg-card shadow-md"
-            onClick={jump}
-          >
-            <Icon name="arrow-down" size="sm" aria-hidden />
-          </IconButton>
-        )}
-        {!missing && !showHistory && (
+        {!missing && (
           <div
             ref={dock}
-            className={cn(
-              'relative mx-auto w-full shrink-0 px-4 pb-2.5',
-              empty ? 'max-w-2xl' : 'max-w-3xl',
-            )}
+            className={cn('relative mx-auto w-full shrink-0 px-4 pb-2.5', empty ? 'max-w-2xl' : 'max-w-3xl')}
           >
-            {!empty && (
-              // A partir de 1280 px o Captain sai da coluna do texto e fica na faixa livre à esquerda, na altura do
-              // composer: a conversa usa todo o espaço até ele (09/12/2026). Em telas estreitas, onde não há essa
-              // faixa, ele continua numa linha acima do composer, com a frase ao lado.
-              <div className="mb-2 flex items-center gap-3 px-1 xl:absolute xl:right-full xl:bottom-16 xl:mb-0 xl:w-28 xl:flex-col xl:items-center xl:gap-1 xl:px-0 2xl:w-40">
-                <CaptainFace
-                  size={64}
-                  state={avatar.state}
-                  label={`Captain, ${avatar.state}`}
-                  onPoke={avatar.poke}
-                />
-                <span
-                  role="status"
-                  className="min-w-0 truncate text-sm text-muted-foreground xl:overflow-visible xl:text-center xl:whitespace-normal"
-                >
-                  {avatarStatus}
-                </span>
-              </div>
-            )}
             <Suggestions skills={suggestions} show={empty && feature.usable} onPick={suggest} />
-            <Composer ref={composer} hero={empty} autoFocus onTypingChange={setTyping} {...composerProps} />
+            <Composer ref={composer} hero={empty} autoFocus {...composerProps} />
             {!empty && (
               <p className="m-0 mt-1.5 text-center text-[11px] text-muted-foreground">
                 O Captain pode errar. Confira prazos, datas e dados importantes antes de usar.
@@ -909,23 +958,15 @@ function Suggestions({
       )}
     >
       <div className="min-h-0 overflow-hidden">
-        {/* Pílulas como as do Chatwoot (`CopilotPromptPills.vue`): fundo suave, sem borda e sem ícone, alinhadas à
-            esquerda e quebrando em duas linhas quando a sugestão é longa. O respiro de 4 px deixa o anel de foco
+        {/* As sugestões do AI Elements: pílulas numa linha que rola de lado. O respiro de 4 px deixa o anel de foco
             aparecer inteiro dentro do recorte. */}
-        <ul aria-label="Sugestões" className="m-0 flex list-none flex-wrap gap-2 p-1">
+        <SuggestionRow role="list" aria-label="Sugestões" className="p-1">
           {skills.map((skill) => (
-            <li key={skill.id}>
-              <button
-                type="button"
-                title={skill.description}
-                onClick={() => onPick(skill)}
-                className="inline-flex min-h-8 items-center rounded-full bg-muted px-3 py-1.5 text-start text-sm text-muted-foreground transition-colors hover:bg-action-hover hover:text-foreground"
-              >
-                {skill.label}
-              </button>
-            </li>
+            <div key={skill.id} role="listitem">
+              <Suggestion suggestion={skill.label} title={skill.description} onClick={() => onPick(skill)} />
+            </div>
           ))}
-        </ul>
+        </SuggestionRow>
       </div>
     </div>
   );
@@ -935,10 +976,13 @@ function RenameInput({
   initial,
   onSave,
   onCancel,
+  className,
 }: {
   initial: string;
   onSave: (value: string) => void;
   onCancel: () => void;
+  /** Aparência do campo; o padrão é o campo com borda da lista de conversas. */
+  className?: string;
 }) {
   const [value, setValue] = useState(initial);
   const done = useRef(false);
@@ -970,124 +1014,117 @@ function RenameInput({
           finish(false);
         }
       }}
-      className="h-9 w-full rounded-md border border-(--captain-line) bg-background px-2 text-sm outline-none focus:shadow-[0_0_0_3px_var(--captain-glow)]"
+      className={
+        className ??
+        'h-9 w-full rounded-md border border-(--captain-line) bg-background px-2 text-sm outline-none focus:shadow-[0_0_0_3px_var(--captain-glow)]'
+      }
     />
   );
 }
 
 /**
- * As conversas guardadas, no lugar da conversa — é assim que o painel do Copilot do Chatwoot mostra o histórico
- * (`Copilot.vue`, `showHistory`): um título, o atalho para começar outra, e a lista. A busca, os grupos por data e o
- * menu de cada conversa são do Orvya e continuam aqui.
+ * As conversas guardadas, dentro do modal do botão de busca do cabeçalho (o título e o atalho Novo chat ficam no
+ * cabeçalho do modal): a busca, os grupos por data e o menu de cada conversa.
  */
-const HistoryView = forwardRef<
-  HTMLDivElement,
-  {
-    chats: ReturnType<typeof useChats>;
-    groups: { label: string; chats: ChatSummary[] }[];
-    search: string;
-    chatId: string | undefined;
-    renaming: { id: string; at: 'list' | 'header' } | null;
-    onSearch: (value: string) => void;
-    onNewChat: () => void;
-    onOpen: () => void;
-    onRename: (value: { id: string; at: 'list' | 'header' } | null) => void;
-    onSaveTitle: (chat: ChatSummary, value: string) => void;
-    menu: (chat: ChatSummary) => MenuItem[];
-  }
->(function HistoryView(
-  { chats, groups, search, chatId, renaming, onSearch, onNewChat, onOpen, onRename, onSaveTitle, menu },
-  ref,
-) {
+function HistoryView({
+  chats,
+  groups,
+  search,
+  chatId,
+  renaming,
+  onSearch,
+  onOpen,
+  onRename,
+  onSaveTitle,
+  menu,
+}: {
+  chats: ReturnType<typeof useChats>;
+  groups: { label: string; chats: ChatSummary[] }[];
+  search: string;
+  chatId: string | undefined;
+  renaming: { id: string; at: 'list' | 'header' } | null;
+  onSearch: (value: string) => void;
+  onOpen: () => void;
+  onRename: (value: { id: string; at: 'list' | 'header' } | null) => void;
+  onSaveTitle: (chat: ChatSummary, value: string) => void;
+  menu: (chat: ChatSummary) => MenuItem[];
+}) {
   return (
-    <div ref={ref} className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
-      <div className="mx-auto w-full max-w-3xl">
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="m-0 text-sm font-medium">Conversas guardadas</h2>
-          <button
-            type="button"
-            data-new-chat
-            onClick={onNewChat}
-            className="captain-link rounded-full border-0 bg-transparent px-2 py-1 text-xs"
-          >
-            Novo chat
-          </button>
-        </div>
-        <SearchBox
-          value={search}
-          onCommit={onSearch}
-          commitDelay={250}
-          inputLabel="Buscar nas conversas"
-          placeholder="Buscar nas conversas…"
-          className="mb-3 w-full [&_[data-slot=input-group]]:rounded-full"
-        />
-        {chats.isPending && <Skeleton height={32} count={5} />}
-        {chats.error && <p className="m-0 px-1 text-sm text-destructive">{errorMessage(chats.error)}</p>}
-        {chats.data && !chats.data.length && (
-          <p className="m-0 px-1 py-4 text-sm text-muted-foreground">
-            {search
-              ? `Nenhuma conversa com “${search}”.`
-              : 'Suas conversas com o Captain aparecem aqui. Só você as vê.'}
-          </p>
-        )}
-        <nav aria-label="Histórico de conversas">
-          {groups.map((group) => (
-            <section key={group.label} aria-label={group.label} className="mt-4 first:mt-0">
-              <h3 className="m-0 px-3 pb-1.5 text-sm font-normal text-muted-foreground">{group.label}</h3>
-              <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
-                {group.chats.map((chat) => (
-                  <li key={chat.id} className="group/chat relative">
-                    {renaming?.at === 'list' && renaming.id === chat.id ? (
-                      <RenameInput
-                        initial={chat.title}
-                        onCancel={() => onRename(null)}
-                        onSave={(value) => onSaveTitle(chat, value)}
-                      />
-                    ) : (
-                      <>
-                        <NavLink
-                          to={`/app/captain/${chat.id}`}
-                          onClick={onOpen}
-                          className={cn(
-                            'flex items-center gap-2 rounded-lg py-2 pr-9 pl-3 text-sm text-foreground no-underline transition-colors hover:bg-action-hover',
-                            chat.id === chatId && 'bg-accent font-medium text-accent-foreground',
-                          )}
-                        >
-                          <span className="min-w-0 flex-1 truncate">{chat.title}</span>
-                          {chat.pinned && (
-                            <Icon
-                              name="pin"
-                              size="xs"
-                              aria-label="Fixada"
-                              className="shrink-0 text-muted-foreground transition-opacity group-hover/chat:opacity-0"
-                            />
-                          )}
-                        </NavLink>
-                        <span className="absolute top-1/2 right-1 -translate-y-1/2 opacity-0 transition-opacity group-hover/chat:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100 max-md:opacity-100">
-                          <Dropdown
-                            align="end"
-                            trigger={(p) => (
-                              <IconButton
-                                {...p}
-                                size="icon-xs"
-                                variant="ghost"
-                                label={`Opções da conversa ${chat.title}`}
-                              >
-                                <Icon name="ellipsis-h" size="sm" aria-hidden />
-                              </IconButton>
-                            )}
-                            items={menu(chat)}
+    <div>
+      <SearchBox
+        value={search}
+        onCommit={onSearch}
+        commitDelay={250}
+        inputLabel="Buscar nas conversas"
+        placeholder="Buscar nas conversas…"
+        className="mb-3 w-full [&_[data-slot=input-group]]:rounded-full"
+      />
+      {chats.isPending && <Skeleton height={32} count={5} />}
+      {chats.error && <p className="m-0 px-1 text-sm text-destructive">{errorMessage(chats.error)}</p>}
+      {chats.data && !chats.data.length && (
+        <p className="m-0 px-1 py-4 text-sm text-muted-foreground">
+          {search
+            ? `Nenhuma conversa com “${search}”.`
+            : 'Suas conversas com o Captain aparecem aqui. Só você as vê.'}
+        </p>
+      )}
+      <nav aria-label="Histórico de conversas">
+        {groups.map((group) => (
+          <section key={group.label} aria-label={group.label} className="mt-4 first:mt-0">
+            <h3 className="m-0 px-3 pb-1.5 text-sm font-normal text-muted-foreground">{group.label}</h3>
+            <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+              {group.chats.map((chat) => (
+                <li key={chat.id} className="group/chat relative">
+                  {renaming?.at === 'list' && renaming.id === chat.id ? (
+                    <RenameInput
+                      initial={chat.title}
+                      onCancel={() => onRename(null)}
+                      onSave={(value) => onSaveTitle(chat, value)}
+                    />
+                  ) : (
+                    <>
+                      <NavLink
+                        to={`/app/captain/${chat.id}`}
+                        onClick={onOpen}
+                        className={cn(
+                          'flex items-center gap-2 rounded-lg py-2 pr-9 pl-3 text-sm text-foreground no-underline transition-colors hover:bg-action-hover',
+                          chat.id === chatId && 'bg-accent font-medium text-accent-foreground',
+                        )}
+                      >
+                        <span className="min-w-0 flex-1 truncate">{chat.title}</span>
+                        {chat.pinned && (
+                          <Icon
+                            name="pin"
+                            size="xs"
+                            aria-label="Fixada"
+                            className="shrink-0 text-muted-foreground transition-opacity group-hover/chat:opacity-0"
                           />
-                        </span>
-                      </>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
-        </nav>
-      </div>
+                        )}
+                      </NavLink>
+                      <span className="absolute top-1/2 right-1 -translate-y-1/2 opacity-0 transition-opacity group-hover/chat:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100 max-md:opacity-100">
+                        <Dropdown
+                          align="end"
+                          trigger={(p) => (
+                            <IconButton
+                              {...p}
+                              size="icon-xs"
+                              variant="ghost"
+                              label={`Opções da conversa ${chat.title}`}
+                            >
+                              <Icon name="ellipsis-h" size="sm" aria-hidden />
+                            </IconButton>
+                          )}
+                          items={menu(chat)}
+                        />
+                      </span>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </nav>
     </div>
   );
-});
+}

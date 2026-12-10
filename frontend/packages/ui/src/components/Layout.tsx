@@ -1379,7 +1379,7 @@ export function Pagination({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="h-7 w-auto min-w-6 px-1 text-sm! font-normal! text-muted-foreground tabular-nums hover:text-foreground aria-[current=page]:cursor-default aria-[current=page]:font-semibold! aria-[current=page]:text-primary! aria-[current=page]:no-underline"
+                    className="h-7 w-auto min-w-6 px-1 text-sm! font-normal! text-muted-foreground tabular-nums hover:text-foreground aria-[current=page]:cursor-default aria-[current=page]:font-semibold! aria-[current=page]:text-foreground! aria-[current=page]:no-underline"
                     aria-label={`Página ${n}`}
                     aria-current={n === page ? 'page' : undefined}
                     onClick={(e) => n !== page && go(n, e.currentTarget)}

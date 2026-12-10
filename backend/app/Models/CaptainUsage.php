@@ -16,6 +16,8 @@ use App\Core\Database\Model;
  * @property string $status
  * @property int $inputTokens
  * @property int $outputTokens
+ * @property int $cacheReadTokens
+ * @property int $cacheWriteTokens
  * @property string|null $error
  * @property \Illuminate\Support\Carbon $createdAt
  */
@@ -34,6 +36,8 @@ class CaptainUsage extends Model
     protected $casts = [
         'inputTokens' => 'integer',
         'outputTokens' => 'integer',
+        'cacheReadTokens' => 'integer',
+        'cacheWriteTokens' => 'integer',
         'createdAt' => 'datetime',
     ];
 }

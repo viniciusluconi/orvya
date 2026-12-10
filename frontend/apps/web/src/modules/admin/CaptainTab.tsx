@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Banner,
@@ -7,12 +8,16 @@ import {
   Checkbox,
   Field,
   FormStack,
+  Icon,
   ProgressBar,
   Skeleton,
   Switch,
   TextInput,
   useToast,
 } from '@orvya/ui';
+import { ChevronDownIcon } from '@orvya/ui/icons';
+import { cn } from '@orvya/ui/lib/utils';
+import { sidebarNavigationItemClass } from '@orvya/ui/shadcn/sidebar';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import {
@@ -21,6 +26,13 @@ import {
   type CaptainFeature,
   type CaptainUsageView,
 } from '@/modules/captain/api';
+import {
+  CAPTAIN_CONFIG_SECTIONS,
+  KNOWLEDGE_SECTIONS,
+  captainConfigHref,
+  type CaptainConfigSection,
+  type KnowledgeSection,
+} from '@/modules/captain/configLinks';
 
 // A base de conhecimento é uma área por si: carrega só quando o escritório a tem ligada.
 const KnowledgePage = lazy(() => import('@/modules/captain/knowledge/KnowledgePage'));
@@ -61,11 +73,100 @@ const FEATURE_USAGE: Record<string, string> = {
 
 const brl = (cents: number) => (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
+// O mesmo item do menu principal (AppShell): 38 px de altura, ícone de 16 px, fundo cinza no hover e na página atual.
+const NAV_ITEM = cn(
+  sidebarNavigationItemClass,
+  'h-9.5 cursor-pointer border-0 bg-transparent px-3 no-underline',
+);
+// Subitens: menores, com a linha vertical à esquerda (o desenho próprio do menu do Captain, mantido a pedido do dono).
+const NAV_SUB_ITEM =
+  'flex h-7 w-full items-center rounded-lg px-2.5 text-left text-[13px] text-muted-foreground no-underline transition-colors outline-none hover:bg-action-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30 aria-[current=page]:bg-action-hover aria-[current=page]:font-medium aria-[current=page]:text-foreground';
+
 /**
- * Configurações › Captain: o que o Captain faz no escritório, quem pode usar, o teto de respostas do mês e o uso. É
- * tela de administrador.
+ * Menu lateral do Captain: Funcionalidades, Utilização, Uso e consumo e Assistente do escritório, que abre os subitens
+ * da base de conhecimento (assistentes, documentos, perguntas, cenários e ferramentas).
+ */
+function CaptainNav({ section, sub }: { section: CaptainConfigSection; sub: KnowledgeSection | null }) {
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(section === 'assistant');
+  useEffect(() => {
+    if (section === 'assistant') setOpen(true);
+  }, [section]);
+  return (
+    // A coluna da navegação secundária (SecondarySidebar): fundo e divisória do menu principal, na largura dele.
+    <nav
+      aria-label="Configurações do Captain"
+      className="min-w-0 shrink-0 bg-sidebar px-2 pt-1 pb-1 text-sidebar-foreground lg:w-(--size-sidebar-w) lg:self-stretch lg:border-r lg:border-sidebar-border lg:pb-4"
+    >
+      <ul className="m-0 flex list-none flex-col gap-px p-0">
+        {CAPTAIN_CONFIG_SECTIONS.map((item) =>
+          item.key === 'assistant' ? (
+            <li key={item.key}>
+              <button
+                type="button"
+                aria-expanded={open}
+                aria-controls="captain-nav-assistant"
+                className={NAV_ITEM}
+                onClick={() => {
+                  if (section !== 'assistant') {
+                    setOpen(true);
+                    navigate(captainConfigHref('assistant', 'assistants'));
+                  } else setOpen((v) => !v);
+                }}
+              >
+                <Icon name={item.icon} aria-hidden />
+                <span className="min-w-0 flex-1 truncate text-sm">{item.label}</span>
+                <ChevronDownIcon
+                  aria-hidden
+                  className={cn('ml-auto size-4! shrink-0 transition-transform', !open && '-rotate-90')}
+                />
+              </button>
+              {open && (
+                <ul
+                  id="captain-nav-assistant"
+                  className="m-0 mt-0.5 ml-[1.1rem] flex list-none flex-col gap-0.5 border-0 border-l border-solid border-border p-0 pl-2"
+                >
+                  {KNOWLEDGE_SECTIONS.map((s) => (
+                    <li key={s.key}>
+                      <Link
+                        to={captainConfigHref('assistant', s.key)}
+                        aria-current={section === 'assistant' && sub === s.key ? 'page' : undefined}
+                        className={NAV_SUB_ITEM}
+                      >
+                        <span className="min-w-0 truncate">{s.label}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ) : (
+            <li key={item.key}>
+              <Link
+                to={captainConfigHref(item.key)}
+                aria-current={section === item.key ? 'page' : undefined}
+                className={NAV_ITEM}
+              >
+                <Icon name={item.icon} aria-hidden />
+                <span className="min-w-0 truncate text-sm">{item.label}</span>
+              </Link>
+            </li>
+          ),
+        )}
+      </ul>
+    </nav>
+  );
+}
+
+/**
+ * Configurações › Captain: um menu lateral com uma página para cada parte — o que o Captain faz no escritório, quem pode
+ * usar e o teto de respostas, o uso do mês e o assistente do escritório (a base de conhecimento). É tela de
+ * administrador.
  */
 export default function CaptainTab() {
+  const path = (useParams()['*'] ?? '').split('/').filter(Boolean);
+  const section = CAPTAIN_CONFIG_SECTIONS.find((s) => s.key === path[0])?.key ?? null;
+  const sub = KNOWLEDGE_SECTIONS.find((s) => s.key === path[1])?.key ?? null;
   const toast = useToast();
   const qc = useQueryClient();
   const q = useQuery({
@@ -96,6 +197,10 @@ export default function CaptainTab() {
     }
   };
 
+  if (!section) return <Navigate to={captainConfigHref('features')} replace />;
+  if (section === 'assistant' && !sub)
+    return <Navigate to={captainConfigHref('assistant', 'assistants')} replace />;
+  if (section !== 'assistant' && path.length > 1) return <Navigate to={captainConfigHref(section)} replace />;
   if (q.isLoading) return <Skeleton height={140} count={2} />;
   if (q.isError || !a)
     return (
@@ -115,192 +220,212 @@ export default function CaptainTab() {
 
   const u = a.usage;
   return (
-    <div className="flex flex-col gap-5">
-      {!a.ready && (
-        <Banner tone="warning">
-          O Captain está indisponível no momento. A equipe do Orvya já foi avisada.
-        </Banner>
-      )}
-      {/* Configuração e uso lado a lado: o que o Captain faz, quem usa e até quanto, e o que já foi usado no mês. */}
-      <div className="grid items-start gap-5 lg:grid-cols-3">
-        <Card className="captain-card" title="Funcionalidades">
-          <FormStack>
-            {FEATURES.map((f) => (
-              <div key={f.key}>
-                <Switch
-                  checked={a.features[f.key]}
-                  onChange={(v) =>
-                    void save(
-                      { features: { [f.key]: v } },
-                      v ? `${f.label}: ligado.` : `${f.label}: desligado.`,
-                    )
-                  }
-                  label={f.label}
-                />
-                <p className="m-0 ml-12 text-xs text-muted-foreground">{f.hint}</p>
-              </div>
-            ))}
-            <p className="m-0 text-xs text-muted-foreground">
-              Processos em segredo de justiça ficam sempre de fora.
-            </p>
-          </FormStack>
-        </Card>
-        <Card title="Quem usa e teto">
-          <FormStack>
-            <div className="flex flex-col gap-1.5">
-              <span className="text-sm font-medium">Quem pode usar o Captain</span>
-              {/* Dois checkboxes que se excluem: um dos dois fica sempre marcado. */}
-              <div
-                className="flex flex-wrap gap-x-6 gap-y-2"
-                role="group"
-                aria-label="Quem pode usar o Captain"
-              >
-                <Checkbox
-                  id="captain-members-all"
-                  label="Toda a equipe"
-                  checked={a.members === 'ALL'}
-                  onCheckedChange={(v) => {
-                    if (v === true && a.members !== 'ALL')
-                      void save({ members: 'ALL' }, 'Toda a equipe pode usar o Captain.');
-                  }}
-                />
-                <Checkbox
-                  id="captain-members-admins"
-                  label="Só administradores"
-                  checked={a.members === 'ADMINS'}
-                  onCheckedChange={(v) => {
-                    if (v === true && a.members !== 'ADMINS')
-                      void save({ members: 'ADMINS' }, 'Só os administradores usam o Captain.');
-                  }}
-                />
-              </div>
-              <p className="m-0 text-xs text-muted-foreground">
-                Mudar estas opções e ver o uso é sempre só para administradores.
-              </p>
-            </div>
-            <Field label="Teto de respostas por mês" htmlFor="captain-limit">
-              <div className="flex items-center gap-2">
-                <TextInput
-                  id="captain-limit"
-                  inputMode="numeric"
-                  className="w-28"
-                  placeholder="Sem teto"
-                  value={limit}
-                  onChange={(e) => setLimit(e.target.value.replace(/\D/g, ''))}
-                />
-                <span className="text-sm text-muted-foreground">respostas</span>
-                <Button
-                  variant="outline"
-                  className="ml-auto"
-                  loading={saving}
-                  disabled={limit === (a.monthlyActionLimit ? String(a.monthlyActionLimit) : '')}
-                  onClick={() =>
-                    void save({ monthlyActionLimit: limit ? Number(limit) : null }, 'Teto salvo.')
-                  }
-                >
-                  Salvar
-                </Button>
-              </div>
-            </Field>
-            <p className="mb-0 -mt-2 text-[12px] text-muted-foreground">
-              Em branco: vale só a franquia do plano.
-            </p>
-          </FormStack>
-        </Card>
-        <Card title={`Uso de ${u.month.slice(5)}/${u.month.slice(0, 4)}`}>
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1.5">
-              <p className="m-0 text-xs text-muted-foreground">Respostas no mês</p>
-              <p className="m-0 text-2xl font-semibold">
-                {u.actions}
-                <span className="text-sm font-normal text-muted-foreground">
-                  {' '}
-                  de {u.includedActions} incluídas
-                </span>
-              </p>
-              <ProgressBar
-                label="Franquia do mês usada"
-                value={
-                  u.includedActions > 0 ? Math.min(100, Math.round((u.actions / u.includedActions) * 100)) : 0
-                }
-                tone={u.actions >= u.includedActions ? 'warning' : 'success'}
-              />
-            </div>
-            {a.monthlyActionLimit ? (
-              <div className="flex flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:gap-0">
+      <CaptainNav section={section} sub={sub} />
+      <div className="flex min-w-0 flex-1 flex-col gap-5 lg:pl-6">
+        {!a.ready && (
+          <Banner tone="warning">
+            O Captain está indisponível no momento. A equipe do Orvya já foi avisada.
+          </Banner>
+        )}
+        {section === 'features' && (
+          <div className="max-w-2xl">
+            <Card className="captain-card" title="Funcionalidades">
+              <FormStack>
+                {FEATURES.map((f) => (
+                  <div key={f.key}>
+                    <Switch
+                      checked={a.features[f.key]}
+                      onChange={(v) =>
+                        void save(
+                          { features: { [f.key]: v } },
+                          v ? `${f.label}: ligado.` : `${f.label}: desligado.`,
+                        )
+                      }
+                      label={f.label}
+                    />
+                    <p className="m-0 ml-12 text-xs text-muted-foreground">{f.hint}</p>
+                  </div>
+                ))}
                 <p className="m-0 text-xs text-muted-foreground">
-                  Teto do escritório: {a.monthlyActionLimit}
+                  Processos em segredo de justiça ficam sempre de fora.
                 </p>
-                <ProgressBar
-                  label="Teto do escritório usado"
-                  value={Math.min(100, Math.round((u.actions / a.monthlyActionLimit) * 100))}
-                  tone={u.actions >= a.monthlyActionLimit ? 'danger' : 'primary'}
-                />
-              </div>
-            ) : null}
-            {u.extraActions > 0 && (
-              <dl className="m-0 grid grid-cols-[1fr_auto] gap-x-3 text-sm">
-                <dt className="text-muted-foreground">Extras na fatura</dt>
-                <dd className="m-0 text-right font-medium">
-                  {u.extraActions}
-                  {u.extraActionCents > 0 ? (
-                    <span className="font-normal text-muted-foreground">
-                      {' '}
-                      · {brl(u.extraActions * u.extraActionCents)}
-                    </span>
-                  ) : null}
-                </dd>
-              </dl>
-            )}
-            {usage.data && (
-              <>
-                <div className="border-t border-border pt-3 text-sm">
-                  <p className="m-0 mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                    Por funcionalidade
-                  </p>
-                  <ul className="m-0 list-none space-y-0.5 p-0">
-                    {Object.entries(FEATURE_USAGE).map(([k, label]) => (
-                      <li key={k} className="flex justify-between">
-                        <span>{label}</span>
-                        <span className="tabular-nums">
-                          {usage.data.byFeature[k as keyof CaptainUsageView['byFeature']] ?? 0}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <div className="border-t border-border pt-3 text-sm">
-                  <p className="m-0 mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                    Por pessoa
-                  </p>
-                  {usage.data.byUser.length ? (
-                    <ul className="m-0 list-none space-y-0.5 p-0">
-                      {usage.data.byUser.map((p) => (
-                        <li key={p.userId} className="flex justify-between gap-2">
-                          <span className="truncate">{p.name}</span>
-                          <span className="tabular-nums">{p.actions}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="m-0 text-muted-foreground">Ninguém usou o Captain neste mês.</p>
-                  )}
-                  {usage.data.failed > 0 && (
-                    <p className="m-0 mt-2 text-xs text-muted-foreground">
-                      {usage.data.failed} pedido(s) falharam e não contam.
-                    </p>
-                  )}
-                </div>
-              </>
-            )}
+              </FormStack>
+            </Card>
           </div>
-        </Card>
+        )}
+        {section === 'access' && (
+          <div className="max-w-2xl">
+            <Card title="Utilização">
+              <FormStack>
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-sm font-medium">Quem pode usar o Captain</span>
+                  {/* Dois checkboxes que se excluem: um dos dois fica sempre marcado. */}
+                  <div
+                    className="flex flex-wrap gap-x-6 gap-y-2"
+                    role="group"
+                    aria-label="Quem pode usar o Captain"
+                  >
+                    <Checkbox
+                      id="captain-members-all"
+                      label="Toda a equipe"
+                      checked={a.members === 'ALL'}
+                      onCheckedChange={(v) => {
+                        if (v === true && a.members !== 'ALL')
+                          void save({ members: 'ALL' }, 'Toda a equipe pode usar o Captain.');
+                      }}
+                    />
+                    <Checkbox
+                      id="captain-members-admins"
+                      label="Só administradores"
+                      checked={a.members === 'ADMINS'}
+                      onCheckedChange={(v) => {
+                        if (v === true && a.members !== 'ADMINS')
+                          void save({ members: 'ADMINS' }, 'Só os administradores usam o Captain.');
+                      }}
+                    />
+                  </div>
+                  <p className="m-0 text-xs text-muted-foreground">
+                    Mudar estas opções e ver o uso é sempre só para administradores.
+                  </p>
+                </div>
+                <Field label="Teto de respostas por mês" htmlFor="captain-limit">
+                  <div className="flex items-center gap-2">
+                    <TextInput
+                      id="captain-limit"
+                      inputMode="numeric"
+                      className="w-28"
+                      placeholder="Sem teto"
+                      value={limit}
+                      onChange={(e) => setLimit(e.target.value.replace(/\D/g, ''))}
+                    />
+                    <span className="text-sm text-muted-foreground">respostas</span>
+                    <Button
+                      variant="outline"
+                      className="ml-auto"
+                      loading={saving}
+                      disabled={limit === (a.monthlyActionLimit ? String(a.monthlyActionLimit) : '')}
+                      onClick={() =>
+                        void save({ monthlyActionLimit: limit ? Number(limit) : null }, 'Teto salvo.')
+                      }
+                    >
+                      Salvar
+                    </Button>
+                  </div>
+                </Field>
+                <p className="mb-0 -mt-2 text-[12px] text-muted-foreground">
+                  Em branco: vale só a franquia do plano.
+                </p>
+              </FormStack>
+            </Card>
+          </div>
+        )}
+        {section === 'usage' && (
+          <div className="max-w-2xl">
+            <Card title="Uso e consumo" meta={`${u.month.slice(5)}/${u.month.slice(0, 4)}`}>
+              <div className="flex flex-col gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <p className="m-0 text-xs text-muted-foreground">Respostas no mês</p>
+                  <p className="m-0 text-2xl font-semibold">
+                    {u.actions}
+                    <span className="text-sm font-normal text-muted-foreground">
+                      {' '}
+                      de {u.includedActions} incluídas
+                    </span>
+                  </p>
+                  <ProgressBar
+                    label="Franquia do mês usada"
+                    value={
+                      u.includedActions > 0
+                        ? Math.min(100, Math.round((u.actions / u.includedActions) * 100))
+                        : 0
+                    }
+                    tone={u.actions >= u.includedActions ? 'warning' : 'success'}
+                  />
+                </div>
+                {a.monthlyActionLimit ? (
+                  <div className="flex flex-col gap-1.5">
+                    <p className="m-0 text-xs text-muted-foreground">
+                      Teto do escritório: {a.monthlyActionLimit}
+                    </p>
+                    <ProgressBar
+                      label="Teto do escritório usado"
+                      value={Math.min(100, Math.round((u.actions / a.monthlyActionLimit) * 100))}
+                      tone={u.actions >= a.monthlyActionLimit ? 'danger' : 'primary'}
+                    />
+                  </div>
+                ) : null}
+                {u.extraActions > 0 && (
+                  <dl className="m-0 grid grid-cols-[1fr_auto] gap-x-3 text-sm">
+                    <dt className="text-muted-foreground">Extras na fatura</dt>
+                    <dd className="m-0 text-right font-medium">
+                      {u.extraActions}
+                      {u.extraActionCents > 0 ? (
+                        <span className="font-normal text-muted-foreground">
+                          {' '}
+                          · {brl(u.extraActions * u.extraActionCents)}
+                        </span>
+                      ) : null}
+                    </dd>
+                  </dl>
+                )}
+                {usage.data && (
+                  <>
+                    <div className="border-t border-border pt-3 text-sm">
+                      <p className="m-0 mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                        Por funcionalidade
+                      </p>
+                      <ul className="m-0 list-none space-y-0.5 p-0">
+                        {Object.entries(FEATURE_USAGE).map(([k, label]) => (
+                          <li key={k} className="flex justify-between">
+                            <span>{label}</span>
+                            <span className="tabular-nums">
+                              {usage.data.byFeature[k as keyof CaptainUsageView['byFeature']] ?? 0}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div className="border-t border-border pt-3 text-sm">
+                      <p className="m-0 mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                        Por pessoa
+                      </p>
+                      {usage.data.byUser.length ? (
+                        <ul className="m-0 list-none space-y-0.5 p-0">
+                          {usage.data.byUser.map((p) => (
+                            <li key={p.userId} className="flex justify-between gap-2">
+                              <span className="truncate">{p.name}</span>
+                              <span className="tabular-nums">{p.actions}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="m-0 text-muted-foreground">Ninguém usou o Captain neste mês.</p>
+                      )}
+                      {usage.data.failed > 0 && (
+                        <p className="m-0 mt-2 text-xs text-muted-foreground">
+                          {usage.data.failed} pedido(s) falharam e não contam.
+                        </p>
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
+            </Card>
+          </div>
+        )}
+        {section === 'assistant' &&
+          (a.features.knowledge ? (
+            <Suspense fallback={<Skeleton height={240} />}>
+              <KnowledgePage section={sub ?? 'assistants'} />
+            </Suspense>
+          ) : (
+            <Banner tone="info">
+              O assistente do escritório usa a Base de conhecimento, que está desligada. Ligue em{' '}
+              <Link to={captainConfigHref('features')}>Funcionalidades</Link>.
+            </Banner>
+          ))}
       </div>
-      {a.features.knowledge && (
-        <Suspense fallback={<Skeleton height={240} />}>
-          <KnowledgePage />
-        </Suspense>
-      )}
     </div>
   );
 }

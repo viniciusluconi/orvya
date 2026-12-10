@@ -59,7 +59,7 @@ class ActivitiesService
     private const COPY_FIELDS = [
         'type', 'title', 'titleItemId', 'description', 'priority', 'allDay', 'location', 'modality', 'meetingUrl', 'alertAmount', 'alertUnit',
         'externalEmails', 'responsibleId', 'responsibleTeamId', 'createdById', 'taskListId', 'matterId', 'restrictedMatterId', 'consultationId',
-        'recurrenceRule', 'recurrenceUntil',
+        'recurrenceRule', 'recurrenceUntil', 'descriptionUpdatedAt', 'descriptionUpdatedById',
     ];
 
     /** Campos acompanhados no Histórico de alterações, na ordem do texto. */
@@ -96,7 +96,8 @@ class ActivitiesService
         return [
             'participants:activityId,userId',
             'responsibleTeam:id,name',
-            'matter:id,title,type,cnjNumber',
+            // O juízo vai para a terceira linha das listas (Área de trabalho, Agenda) e para o detalhe.
+            'matter:id,title,type,cnjNumber,courtDivision',
             'consultation:id,subject',
         ];
     }
@@ -345,6 +346,29 @@ class ActivitiesService
             'sourcePublicationId' => $a['sourcePublicationId'] ?? null,
             'sourceMovementId' => $a['sourceMovementId'] ?? null,
         ];
+    }
+
+    /**
+     * Quem alterou as observações e quando, mostrado ao lado delas nas listas e na atividade. Só muda quando o texto
+     * muda; observações apagadas ficam sem autor.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private static function stampDescription(array $data, ?Activity $before): array
+    {
+        if (! array_key_exists('description', $data)) {
+            return $data;
+        }
+        $text = trim((string) $data['description']);
+        if ($before !== null && $text === trim((string) $before->description)) {
+            return $data;
+        }
+        if ($text === '') {
+            return $data + ['descriptionUpdatedAt' => null, 'descriptionUpdatedById' => null];
+        }
+
+        return $data + ['descriptionUpdatedAt' => Carbon::now(), 'descriptionUpdatedById' => Ctx::get()->userId];
     }
 
     /**
@@ -651,7 +675,7 @@ class ActivitiesService
             $input['description'] = $titleItem->defaultDescription;
         }
         $this->assertRefs($m, $input);
-        $data = $this->dataOf($input['type'], $input);
+        $data = self::stampDescription($this->dataOf($input['type'], $input), null);
         /** @var Activity $created */
         $created = $this->saveHearingSuggestion($input['type'], $input, null, function () use ($data, $input, $m) {
             return Db::tx(function () use ($data, $input, $m) {
@@ -721,7 +745,7 @@ class ActivitiesService
     public function createRecord(array $b): array
     {
         $m = Ctx::member();
-        $data = $this->recordData($m, $b);
+        $data = self::stampDescription($this->recordData($m, $b), null);
         $created = Activity::query()->create($data + ['tenantId' => Ctx::tenantId(), 'type' => 'RECORD', 'status' => 'OPEN', 'createdById' => $m->userId]);
         $this->history($created->id, $this->actorName().' criou o registro.');
 
@@ -739,7 +763,7 @@ class ActivitiesService
         if (! Permissions::canEditActivity($m, $this->ref($a))) {
             throw Errors::forbidden();
         }
-        $data = $this->recordData($m, $b, $a);
+        $data = self::stampDescription($this->recordData($m, $b, $a), $a);
         Activity::query()->where('id', $a->id)->update($data + ['version' => Database::raw('"version" + 1')]);
         $this->history($a->id, $this->actorName().' editou o registro.');
 
@@ -864,7 +888,7 @@ class ActivitiesService
             $patch['titleItemId'] = $merged['titleItemId'];
         }
         $this->assertRefs($m, $merged, $changed);
-        $data = $this->dataOf($a->type, $merged);
+        $data = self::stampDescription($this->dataOf($a->type, $merged), $a);
         $extra = [];
         foreach (['startAt', 'dueDate', 'alertAmount', 'alertUnit'] as $k) {
             if ($changed($k)) {
@@ -1037,6 +1061,7 @@ class ActivitiesService
             if ($next?->getTimestampMs() !== $previous?->getTimestampMs()) {
                 $data['alertSentAt'] = null;
             }
+            $data = self::stampDescription($data, $f);
             Db::tx(function () use ($f, $data, $patch) {
                 Activity::query()->where('id', $f->id)->update(self::forUpdate($data));
                 if (array_key_exists('participantIds', $patch)) {
@@ -1147,10 +1172,12 @@ class ActivitiesService
             $data['sourceMovementId'] = $sourceMovementId;
         }
         $result = $opts['result'] ?? null;
-        if ($status === 'DONE') {
+        // Concluída ou cancelada: quem encerrou e quando (aparece ao lado do resultado ou do motivo). Os relatórios de
+        // concluídas filtram pela situação, então o cancelamento não entra neles.
+        if ($status === 'DONE' || $status === 'CANCELED') {
             $data += ['completedAt' => Carbon::now(), 'completedById' => $m->userId, 'completionResult' => $result];
         } else {
-            $data += ['completedAt' => null, 'completedById' => null, 'completionResult' => $status === 'CANCELED' ? $result : null];
+            $data += ['completedAt' => null, 'completedById' => null, 'completionResult' => null];
         }
         // Conclusões simultâneas: só a que muda o estado registra histórico e notifica.
         $count = Activity::query()->where('id', $a->id)->where('version', $a->version)->where('status', $a->status)->update($data);

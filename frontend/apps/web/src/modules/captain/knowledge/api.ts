@@ -108,25 +108,6 @@ export interface McpTool {
   enabled: boolean;
 }
 
-/** Uma ação que o Captain quer fazer e que só roda depois de a pessoa confirmar na tela. */
-export interface PendingCall {
-  callId: string;
-  name: string;
-  title: string;
-  kind: 'BUILTIN' | 'CUSTOM' | 'MCP';
-  summary: string;
-  arguments: Record<string, unknown>;
-}
-
-export interface RunResult {
-  runId: string;
-  status: 'RUNNING' | 'AWAITING_APPROVAL' | 'DONE' | 'FAILED' | 'STOPPED';
-  text: string;
-  tools: string[];
-  proposals: unknown[];
-  pending: PendingCall[];
-}
-
 const BASE = '/captain/knowledge';
 
 const TOOLS = '/captain/tools';
@@ -218,9 +199,4 @@ export const knowledgeApi = {
   setMcpToolApproval: (id: string, body: Record<string, unknown>) =>
     api.patch<McpTool>(`${TOOLS}/mcp/tools/${id}`, body),
   removeMcpServer: (id: string) => api.del<void>(`${TOOLS}/mcp/${id}`),
-
-  play: (body: Record<string, unknown>) => api.post<RunResult>('/captain/playground', body),
-  resumeRun: (id: string, decisions: { callId: string; approved: boolean }[]) =>
-    api.post<RunResult>(`/captain/runs/${id}/resume`, { decisions }),
-  cancelRun: (id: string) => api.post<unknown>(`/captain/runs/${id}/cancel`, {}),
 };

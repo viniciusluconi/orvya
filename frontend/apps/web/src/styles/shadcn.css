@@ -13,6 +13,9 @@
 
 /* Componentes shadcn e composições do design system ficam em packages/ui. */
 @source '../../../../packages/ui/src';
+/* O Streamdown (respostas do Captain, AI Elements › MessageResponse) traz as classes dele no pacote: o cursor da resposta
+   chegando, as tabelas e os blocos de código. */
+@source '../../node_modules/streamdown/dist/*.js';
 
 /* As superfícies invertidas recebem também as variantes dark: dos seus controles. */
 @custom-variant dark (&:is(.dark *:not(:where([data-inverse-theme] *)), :where(:root:not(.dark)) [data-inverse-theme] *));

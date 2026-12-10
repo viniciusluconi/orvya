@@ -37,11 +37,21 @@ export interface Activity {
   completedAt: string | null;
   completedById?: string | null;
   completionResult?: string | null;
+  /** Quem alterou as observações por último, e quando. */
+  descriptionUpdatedAt?: string | null;
+  descriptionUpdatedById?: string | null;
   version: number;
   createdAt: string;
   updatedAt: string;
   overdue: boolean;
-  matter: { id: string; title: string; type: 'LAWSUIT' | 'CASE'; cnjNumber: string | null } | null;
+  matter: {
+    id: string;
+    title: string;
+    type: 'LAWSUIT' | 'CASE';
+    cnjNumber: string | null;
+    /** Juízo (vara, órgão julgador). */
+    courtDivision?: string | null;
+  } | null;
   consultation: { id: string; subject: string } | null;
   permissions?: Perms;
 }

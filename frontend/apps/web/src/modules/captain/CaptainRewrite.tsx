@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button, Dropdown, Modal, Textarea, useToast } from '@orvya/ui';
 import { CaptainMark } from '@/modules/captain/icons';
+import { Shimmer } from '@/components/ai-elements/shimmer';
 import { api, errorMessage } from '@/lib/api';
 import { useCaptainFeature } from './api';
 
@@ -94,7 +95,15 @@ export function CaptainRewriteButton({
             disabled={disabled || busy}
             title={feature.usable ? 'Reescrever com o Captain' : (feature.reason ?? undefined)}
           >
-            <CaptainMark size={14} /> <span className="captain-text">Captain</span>
+            {busy ? (
+              <Shimmer as="span" className="text-sm">
+                Reescrevendo…
+              </Shimmer>
+            ) : (
+              <>
+                <CaptainMark size={14} /> <span className="captain-text">Captain</span>
+              </>
+            )}
           </Button>
         )}
       />

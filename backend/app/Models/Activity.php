@@ -44,6 +44,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $sourceMovementId
  * @property \Illuminate\Support\Carbon|null $completedAt
  * @property string|null $completedById
+ * @property \Illuminate\Support\Carbon|null $descriptionUpdatedAt
+ * @property string|null $descriptionUpdatedById
  * @property string|null $completionResult
  * @property int $version
  * @property \Illuminate\Support\Carbon $createdAt
@@ -74,6 +76,7 @@ class Activity extends Model
         'externalEmails' => PgArray::class,
         'recurrenceUntil' => 'datetime',
         'completedAt' => 'datetime',
+        'descriptionUpdatedAt' => 'datetime',
         'version' => 'integer',
         'createdAt' => 'datetime',
         'updatedAt' => 'datetime',

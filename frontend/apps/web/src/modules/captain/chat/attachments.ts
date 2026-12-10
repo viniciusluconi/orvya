@@ -1,8 +1,8 @@
 import type { IconName } from '@orvya/ui/icons';
 
 /**
- * Anexos do chat do Captain (colados da área de transferência ou escolhidos no "+"): os mesmos tipos e limites do servidor
- * (OfficeChatAttachments), conferidos antes de enviar para a pessoa saber na hora o que não vai.
+ * Anexos do chat do Captain (colados, arrastados ou escolhidos no "+"): os mesmos tipos e limites do servidor
+ * (OfficeChatAttachments), conferidos antes de entrarem na caixa para a pessoa saber na hora o que não vai.
  */
 export const MAX_ATTACHMENTS = 4;
 
@@ -43,7 +43,7 @@ export interface ComposerAttachment {
   name: string;
   type: string;
   size: number;
-  /** Miniatura das imagens (URL do objeto, liberada ao tirar o anexo ou enviar). */
+  /** Miniatura das imagens (URL do objeto), para a mensagem na tela até o servidor responder. */
   preview: string | null;
 }
 
@@ -75,22 +75,25 @@ function nameFor(file: File, type: string) {
 }
 
 /**
- * Junta os arquivos novos aos que já estão na caixa. Devolve a lista e, se algum ficou de fora, o motivo do primeiro.
+ * Confere os arquivos novos diante dos que já estão na caixa (quantos são e quanto pesam juntos). Devolve os aceitos, com
+ * o tipo conferido no próprio arquivo (o .md sem tipo vira text/markdown) e nome para o print colado ("image.png"), e, se
+ * algum ficou de fora, o motivo do primeiro.
  */
-export function addAttachments(
-  current: ComposerAttachment[],
+export function checkAttachments(
+  current: readonly { size: number }[],
   files: File[],
-): { list: ComposerAttachment[]; error: string | null } {
-  const list = [...current];
+): { files: File[]; error: string | null } {
+  const accepted: File[] = [];
   let error: string | null = null;
-  let total = list.reduce((sum, a) => sum + a.size, 0);
+  let count = current.length;
+  let total = current.reduce((sum, a) => sum + a.size, 0);
   for (const file of files) {
     const type = attachmentType(file);
     if (!type) {
       error ??= `«${file.name || 'arquivo'}»: o Captain lê imagens (PNG, JPEG, WebP, GIF), PDF e arquivos de texto.`;
       continue;
     }
-    if (list.length >= MAX_ATTACHMENTS) {
+    if (count >= MAX_ATTACHMENTS) {
       error ??= `Anexe até ${MAX_ATTACHMENTS} arquivos por mensagem.`;
       break;
     }
@@ -103,23 +106,34 @@ export function addAttachments(
       continue;
     }
     total += file.size;
-    list.push({
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      file,
-      name: nameFor(file, type),
-      type,
-      size: file.size,
-      preview:
-        IMAGE_TYPES.includes(type) && typeof URL.createObjectURL === 'function'
-          ? URL.createObjectURL(file)
-          : null,
-    });
+    count += 1;
+    const name = nameFor(file, type);
+    accepted.push(
+      name === file.name && type === file.type
+        ? file
+        : new File([file], name, { type, lastModified: file.lastModified }),
+    );
   }
-  return { list, error };
+  return { files: accepted, error };
 }
 
-export function releaseAttachment(a: ComposerAttachment) {
-  if (a.preview && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(a.preview);
+/**
+ * O anexo como segue para a conversa: o arquivo, o tipo conferido e uma miniatura própria das imagens (a da caixa é
+ * liberada quando ela limpa; esta fica com a mensagem).
+ */
+export function toComposerAttachment(file: File, id: string): ComposerAttachment {
+  const type = attachmentType(file) ?? file.type;
+  return {
+    id,
+    file,
+    name: file.name,
+    type,
+    size: file.size,
+    preview:
+      IMAGE_TYPES.includes(type) && typeof URL.createObjectURL === 'function'
+        ? URL.createObjectURL(file)
+        : null,
+  };
 }
 
 /** Conteúdo em base64, para o corpo da mensagem. */

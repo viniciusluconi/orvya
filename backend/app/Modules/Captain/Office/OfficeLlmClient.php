@@ -25,6 +25,11 @@ use Throwable;
  * (senão o texto sairia repetido).
  *
  * Com `$onEvent` (o chat do Copilot), a resposta vai por streaming (`createStream` e o `MessageAccumulator` do SDK).
+ *
+ * Cache do prompt: o `cacheControl` de topo põe o ponto de cache no último bloco do pedido. Cada volta do ciclo de
+ * ferramentas reenvia instruções, ferramentas e histórico; com o cache, a volta seguinte lê esse começo por 1/20 do
+ * preço da entrada (e a primeira volta da próxima pergunta também, se vier em até 5 minutos). A Anthropic não conta
+ * esses tokens em `input_tokens`: eles voltam à parte, em `cacheReadTokens` e `cacheWriteTokens`.
  */
 class OfficeLlmClient implements OfficeLlm
 {
@@ -141,9 +146,11 @@ class OfficeLlmClient implements OfficeLlm
         $used = [];
         $in = 0;
         $out = 0;
+        $cacheRead = 0;
+        $cacheWrite = 0;
         $shown = '';
         for ($turn = 0; $turn < self::MAX_TURNS; $turn++) {
-            $args = ['maxTokens' => $maxTokens, 'messages' => $msgs, 'model' => $model, 'system' => $system, 'thinking' => ['type' => 'adaptive']];
+            $args = ['maxTokens' => $maxTokens, 'messages' => $msgs, 'model' => $model, 'system' => $system, 'thinking' => ['type' => 'adaptive'], 'cacheControl' => ['type' => 'ephemeral']];
             if ($effort !== null) {
                 $args['outputConfig'] = ['effort' => $effort];
             }
@@ -169,13 +176,15 @@ class OfficeLlmClient implements OfficeLlm
             }
             $in += (int) ($res['usage']['input_tokens'] ?? 0);
             $out += (int) ($res['usage']['output_tokens'] ?? 0);
+            $cacheRead += (int) ($res['usage']['cache_read_input_tokens'] ?? 0);
+            $cacheWrite += (int) ($res['usage']['cache_creation_input_tokens'] ?? 0);
             $content = is_array($res['content'] ?? null) ? $res['content'] : [];
             $text = implode('', array_map(static fn ($b) => is_array($b) && ($b['type'] ?? null) === 'text' ? (string) ($b['text'] ?? '') : '', $content));
             if ($onEvent !== null && trim($text) !== '') {
                 $shown .= ($shown !== '' ? "\n\n" : '').trim($text);
             }
             if ($stopped) {
-                return ['text' => trim($shown), 'tools' => $used, 'inputTokens' => $in, 'outputTokens' => $out, 'stopped' => true];
+                return ['text' => trim($shown), 'tools' => $used, 'inputTokens' => $in, 'outputTokens' => $out, 'cacheReadTokens' => $cacheRead, 'cacheWriteTokens' => $cacheWrite, 'stopped' => true];
             }
             $calls = array_values(array_filter($content, static fn ($b) => is_array($b) && ($b['type'] ?? null) === 'tool_use'));
             if (($res['stop_reason'] ?? null) !== 'tool_use' || $calls === [] || $execute === null) {
@@ -187,7 +196,7 @@ class OfficeLlmClient implements OfficeLlm
                     }
                 }
 
-                return ['text' => $onEvent !== null ? trim($shown) : trim($text), 'tools' => $used, 'inputTokens' => $in, 'outputTokens' => $out];
+                return ['text' => $onEvent !== null ? trim($shown) : trim($text), 'tools' => $used, 'inputTokens' => $in, 'outputTokens' => $out, 'cacheReadTokens' => $cacheRead, 'cacheWriteTokens' => $cacheWrite];
             }
             $msgs[] = ['role' => 'assistant', 'content' => $content];
             $results = [];
@@ -209,7 +218,7 @@ class OfficeLlmClient implements OfficeLlm
             // pessoa decidir — e é por isso que os resultados já calculados vão junto, em vez de serem refeitos.
             if ($pending !== []) {
                 return [
-                    'text' => trim($onEvent !== null ? $shown : $text), 'tools' => $used, 'inputTokens' => $in, 'outputTokens' => $out,
+                    'text' => trim($onEvent !== null ? $shown : $text), 'tools' => $used, 'inputTokens' => $in, 'outputTokens' => $out, 'cacheReadTokens' => $cacheRead, 'cacheWriteTokens' => $cacheWrite,
                     'paused' => true, 'transcript' => $msgs, 'results' => $results, 'pending' => $pending,
                 ];
             }

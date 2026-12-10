@@ -14,7 +14,7 @@ import { useLocation } from 'react-router-dom';
 import { useQuickAdd } from '@/app/quickAdd';
 import { api, errorMessage } from '@/lib/api';
 import { useMe, usePerms } from '@/lib/auth';
-import { dateTime } from '@/lib/format';
+import { addDaysIso, dateTime, todayIso } from '@/lib/format';
 import { useMembers } from '@/lib/lookups';
 import { ResponsibleEditor, ScheduleButton } from './ActivityOverlay';
 import { activityPermissions } from './ActivityBulk';
@@ -32,6 +32,7 @@ import { ResponsibleAvatar } from './ResponsibleAvatar';
 import { ActivityResult } from './ActivityResult';
 import { ActivityCompletionButton } from './ActivityCompletionButton';
 import { cn } from '@orvya/ui/lib/utils';
+import { formatCnj } from '@orvya/shared';
 
 const textSmBold = 'text-sm font-normal text-muted-foreground max-md:col-start-2';
 type Completion = {
@@ -45,6 +46,42 @@ const pause = (milliseconds: number) => new Promise<void>((resolve) => setTimeou
 
 /** Linhas compartilhadas pela Área de trabalho, pela Agenda em lista e pelas atividades dos processos. */
 /** `plain` (Área de trabalho): data em peso regular, sem caixa alta. */
+const MONTHS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+
+/** Hoje e amanhã por extenso ("Hoje, 10 Dez 2026"); as outras datas como vieram (dd/mm/aaaa). */
+function dayText(day: string) {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(day);
+  if (!m) return day;
+  const iso = `${m[3]}-${m[2]}-${m[1]}`;
+  const today = todayIso();
+  const prefix = iso === today ? 'Hoje' : iso === addDaysIso(today, 1) ? 'Amanhã' : null;
+  return prefix ? `${prefix}, ${Number(m[1])} ${MONTHS[Number(m[2]) - 1]} ${m[3]}` : day;
+}
+
+/** Data e hora da linha, cada uma com o seu ícone pequeno (calendário e relógio), uma embaixo da outra. */
+function WhenCell({ label }: { label: string }) {
+  if (!label) return <>Sem data</>;
+  const [rawDay, ...rest] = label.split(' ');
+  const day = dayText(rawDay);
+  const hour = rest.join(' ');
+  const line = 'inline-flex items-center gap-1 whitespace-nowrap';
+  const icon = 'size-3! shrink-0 opacity-80';
+  return (
+    <span className="inline-flex flex-col">
+      <span className={line}>
+        <Icon name="calendar-alt" aria-hidden className={icon} />
+        {day}
+      </span>
+      {hour && (
+        <span className={line}>
+          <Icon name="clock" aria-hidden className={icon} />
+          {hour}
+        </span>
+      )}
+    </span>
+  );
+}
+
 export function ActivityList({
   items,
   onOpen,
@@ -165,14 +202,15 @@ export function ActivityList({
           completion ? ({ '--completion-row-height': `${completion.height}px` } as CSSProperties) : undefined
         }
         className={cn(
-          'group/row grid min-h-[var(--size-table-row-h)] grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 border-b border-border px-[var(--space-4)] py-3 focus-within:bg-list-hover hover:bg-list-hover md:grid-cols-[auto_minmax(0,1fr)_100px_11rem] md:gap-2 md:py-2 min-[1101px]:grid-cols-[auto_minmax(0,1fr)_130px_11rem]',
+          'group/row grid min-h-[var(--size-table-row-h)] grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 border-b border-border px-[var(--space-4)] py-3 focus-within:bg-list-hover hover:bg-list-hover md:grid-cols-[auto_minmax(0,1fr)_180px_11rem] md:gap-2 md:py-2 min-[1101px]:grid-cols-[auto_minmax(0,1fr)_190px_11rem]',
           completion && 'activity-completing',
           reopening && 'activity-reopening',
           completion?.phase === 'leaving' && 'activity-leaving',
           !completion && returningActivities.has(a.id) && 'activity-returning',
         )}
       >
-        <div className="flex items-center gap-1 max-md:self-start">
+        {/* Puxa o círculo 6 px para a esquerda: o fundo do hover continua dentro do recuo da linha. */}
+        <div className="-ml-1.5 flex items-center gap-1 max-md:self-start">
           {isRecord ? (
             <span className="inline-flex size-7 items-center justify-center text-muted-foreground">
               <Icon name="file-alt" size="md" aria-hidden />
@@ -224,14 +262,26 @@ export function ActivityList({
                 Registrado por {name(a.createdById)} em {dateTime(a.createdAt).replace(', ', ' às ')}
               </div>
             )}
+            {/* Partes (o título do processo); abaixo, em 12 px, o número do processo (sem link) e o juízo. */}
             {a.matter && (
-              <div className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+              <div className="flex min-w-0 items-center gap-2 text-sm text-secondary-foreground">
                 <span className="overflow-hidden text-ellipsis whitespace-nowrap">{a.matter.title}</span>
+              </div>
+            )}
+            {(a.matter?.cnjNumber || a.matter?.courtDivision) && (
+              <div className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+                <span className="overflow-hidden text-ellipsis whitespace-nowrap">
+                  {[a.matter.cnjNumber ? formatCnj(a.matter.cnjNumber) : null, a.matter.courtDivision]
+                    .filter(Boolean)
+                    .join(' - ')}
+                </span>
               </div>
             )}
           </div>
         </div>
-        <span className={cn(meta, late && 'font-normal text-destructive')}>{whenLabel(a) || 'Sem data'}</span>
+        <span className={cn(meta, late && 'font-normal text-destructive')}>
+          <WhenCell label={whenLabel(a)} />
+        </span>
         <div className="flex min-w-0 flex-wrap items-center justify-end gap-1 max-md:col-start-2 max-md:justify-start">
           {perm.canEdit && (
             <div className={rowActionsClass}>

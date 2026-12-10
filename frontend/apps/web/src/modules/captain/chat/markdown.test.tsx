@@ -1,8 +1,8 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, describe, expect, it } from 'vitest';
-import { Markdown, markdownToHtml, markdownToText, parseInline, safeHref } from './markdown';
+import { MessageResponse } from '@/components/ai-elements/message';
+import { markdownToHtml, markdownToText, parseInline, safeHref } from './markdown';
 
 afterEach(cleanup);
 
@@ -71,22 +71,25 @@ describe('Markdown das respostas do Captain', () => {
     expect(parseInline('5 * 3 * 2')).toEqual([{ t: 'text', v: '5 * 3 * 2' }]);
   });
 
-  it('desenha em React: link interno pelo roteador, externo em nova aba e tabela', () => {
+  it('na tela (MessageResponse): link interno pelo roteador, externo em nova aba, tabela e imagem sem baixar', () => {
     render(
       <MemoryRouter>
-        <FeedbackProvider>
-          <Markdown
-            text={
-              'Veja [o processo](/app/matters/m1) e https://orvya.net/ajuda.\n\n| Prazo | Dia |\n|---|---|\n| Contestação | 23/03 |'
-            }
-          />
-        </FeedbackProvider>
+        <MessageResponse mode="static">
+          {
+            'Veja [o processo](/app/matters/m1), [a ajuda](https://orvya.net/ajuda) e [isto](javascript:alert(1)).\n\n![gráfico](https://example.test/x.png)\n\n| Prazo | Dia |\n|---|---|\n| Contestação | 23/03 |'
+          }
+        </MessageResponse>
       </MemoryRouter>,
     );
     expect(screen.getByRole('link', { name: 'o processo' }).getAttribute('href')).toBe('/app/matters/m1');
-    const external = screen.getByRole('link', { name: 'https://orvya.net/ajuda' });
+    const external = screen.getByRole('link', { name: 'a ajuda' });
     expect(external.getAttribute('target')).toBe('_blank');
     expect(external.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(screen.queryByRole('link', { name: 'isto' })).toBeNull();
+    expect(screen.getByText('isto')).toBeTruthy();
+    // Imagem de uma resposta nunca é baixada (levaria dados para fora): fica o texto alternativo.
+    expect(document.querySelector('img')).toBeNull();
+    expect(screen.getByText('[gráfico]')).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: 'Prazo' })).toBeTruthy();
     expect(screen.getByRole('cell', { name: 'Contestação' })).toBeTruthy();
   });

@@ -26,8 +26,7 @@ window.matchMedia ??= ((query: string) => ({
   dispatchEvent: () => false,
 })) as unknown as typeof window.matchMedia;
 
-// O jsdom também não desenha: `getContext` só registra um erro e devolve `undefined`. O rosto do Captain pergunta por
-// WebGL2 antes de baixar o pacote do avatar, então sem isto cada render enche a saída de ruído. Devolver `null` é o
-// que um navegador sem WebGL2 faz, e é o caminho que a tela já trata (cai na marca parada).
+// O jsdom também não desenha: `getContext` só registra um erro e devolve `undefined`, e cada consulta enche a saída de
+// ruído. Devolver `null` é o que um navegador sem suporte a canvas faz.
 HTMLCanvasElement.prototype.getContext = (() =>
   null) as unknown as typeof HTMLCanvasElement.prototype.getContext;

@@ -127,4 +127,13 @@ class OfficeController extends Controller
 
         return $this->chat->send($this->body(Schemas::chatMessage()));
     }
+
+    /** Resposta da pessoa aos cartões de confirmação de uma mensagem do Captain; a resposta continua em eventos (SSE). */
+    #[HttpCode(200)]
+    public function decideChat(string $id)
+    {
+        $this->limit();
+
+        return $this->chat->decide($id, $this->body(Schemas::chatDecision()));
+    }
 }

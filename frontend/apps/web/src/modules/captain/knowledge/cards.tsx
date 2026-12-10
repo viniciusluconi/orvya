@@ -62,7 +62,7 @@ export function KnowledgeCard({
               type="button"
               id={titleId}
               onClick={onOpen}
-              className="m-0 min-w-0 border-0 bg-transparent p-0 text-left text-base text-foreground underline-offset-2 hover:underline focus-visible:underline"
+              className="m-0 min-w-0 border-0 bg-transparent p-0 text-left text-base text-foreground cursor-pointer rounded-sm focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none"
             >
               {title}
             </button>

@@ -6,6 +6,7 @@ use App\Core\Context\Ctx;
 use App\Core\Database\Db;
 use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
+use App\Core\Services\AuditService;
 use App\Core\Services\FeatureAccess;
 use App\Core\Shared\Permissions;
 use App\Core\Shared\Validators;
@@ -13,11 +14,14 @@ use App\Core\Support\Js;
 use App\Models\Activity;
 use App\Models\CaptainChat;
 use App\Models\CaptainChatMessage;
+use App\Models\CaptainRun;
+use App\Models\CaptainToolCall;
 use App\Models\Contact;
 use App\Models\Document;
 use App\Models\Matter;
 use App\Models\Publication;
 use App\Modules\Activities\ActivityUtils;
+use App\Modules\Captain\Tools\ToolApprovalRequired;
 use App\Modules\Publications\PublicationRules;
 use Closure;
 use Illuminate\Support\Carbon;
@@ -29,12 +33,17 @@ use Throwable;
  * (processo, contato, atividade, documento, publicação), habilidades escolhidas com / e a resposta em tempo real.
  *
  * O Captain responde com as ferramentas do {@see OfficeCopilot} (as permissões de quem pergunta, sem os processos em
- * segredo de justiça) e só propõe: atividades e minutas viram cartões que a pessoa confere e salva. Cada resposta é uma
- * ação do Captain (funcionalidade Copilot), contada e cobrada como as demais.
+ * segredo de justiça): consulta, propõe atividades e minutas como cartões que a pessoa confere e salva e, quando ela pede,
+ * cria, edita e exclui atividades, processos e contatos ({@see OfficeWrites}). Cada alteração para a resposta num cartão
+ * de confirmação, com o que muda; a execução fica guardada (CaptainRun, uma CaptainToolCall por alteração) e só segue,
+ * gravando o que a pessoa autorizou, quando ela responde (`decide`). Seguir a conversa sem responder, ou deixar passar
+ * 24 horas, descarta o pedido sem gravar nada. Cada volta ao modelo é uma ação do Captain (funcionalidade Copilot),
+ * contada e cobrada como as demais.
  *
  * A resposta vai por eventos (SSE) no corpo do POST: `start` (mensagem da pessoa e a conversa), `text` (trecho),
- * `tool` e `tool_done` (consulta às ferramentas, com o resumo), `proposal`, e `done` ou `error` no fim. Se a pessoa
- * interrompe (fecha a conexão), a resposta fica guardada até ali, como interrompida.
+ * `tool` e `tool_done` (consulta às ferramentas, com o resumo), `proposal`, `approval` (cartão de confirmação pedido ou
+ * decidido), e `done` ou `error` no fim. Se a pessoa interrompe (fecha a conexão), a resposta fica guardada até ali,
+ * como interrompida.
  */
 class OfficeChat
 {
@@ -46,10 +55,20 @@ class OfficeChat
     private const MAX_MENTIONS = 6;
 
     private const SYSTEM = <<<'TXT'
-        Você está no chat do Captain, numa página inteira do Orvya. Escreva em Markdown: títulos curtos quando a resposta for longa, listas, tabelas quando compararem itens e negrito com moderação. Não mostre ids internos.
+        Você está no chat do Captain, numa página inteira do Orvya. Escreva em Markdown: títulos curtos quando a resposta for longa, listas, tabelas quando compararem itens e negrito com moderação. Não mostre ids internos no texto.
+        Ao citar um item que veio das ferramentas ou das menções, escreva o nome dele como link Markdown para a página do item, com o id recebido: processo [título](/app/matters/ID), contato [nome](/app/contacts/ID), atividade, prazo, audiência ou tarefa [título](?activity=ID), documento [título](/app/documents/ID/edit) e publicação [descrição](/app/publications/ID). Processo citado dentro de outro item usa o processoId; cliente, o clienteId. Só use ids que vieram nos dados; sem id, escreva o nome sem link. Não ponha o link em negrito.
         Quando a pessoa citar itens com @, os dados deles vêm junto da mensagem; use as ferramentas para buscar o que faltar.
         Seja prático: termine respostas sobre processos, prazos e publicações com o próximo passo útil em uma linha (por exemplo, criar o prazo ou avisar o cliente).
+        Depois que a pessoa responde a um cartão de confirmação, diga em uma frase o que foi feito, com o link do item; se não deu certo, o motivo; se ela recusou, siga sem a alteração.
         TXT;
+
+    private const HEADERS = ['Content-Type' => 'text/event-stream; charset=utf-8', 'Cache-Control' => 'no-cache, no-transform', 'X-Accel-Buffering' => 'no'];
+
+    /** Horas para a pessoa responder a um cartão de confirmação; depois, nada é gravado. */
+    private const APPROVAL_HOURS = 24;
+
+    /** Resultado para o Captain quando a pessoa recusa uma alteração. */
+    private const DENIED = 'A pessoa não autorizou esta alteração. Nada foi gravado. Siga sem ela, diga isso na resposta e não insista.';
 
     /** Rótulo da consulta mostrada enquanto o Captain usa cada ferramenta. */
     public const TOOL_LABELS = [
@@ -132,7 +151,24 @@ class OfficeChat
     /** Para os testes: diz se a pessoa fechou a conexão (padrão: connection_aborted). */
     public static ?Closure $aborted = null;
 
-    public function __construct(private OfficeAccountService $account, private OfficeCopilot $copilot, private OfficeChatAttachments $attachments) {}
+    public function __construct(
+        private OfficeAccountService $account,
+        private OfficeCopilot $copilot,
+        private OfficeChatAttachments $attachments,
+        private OfficeWrites $writes,
+        private AuditService $audit,
+    ) {}
+
+    /** Ferramentas do chat: as consultas e propostas do Copilot e as alterações com confirmação. */
+    private function tools(): array
+    {
+        return [...$this->copilot->tools(), ...$this->writes->tools()];
+    }
+
+    private static function label(string $name): string
+    {
+        return self::TOOL_LABELS[$name] ?? OfficeWrites::LABELS[$name] ?? 'Consultando o Orvya';
+    }
 
     private static function needs(?string $module): bool
     {
@@ -407,7 +443,8 @@ class OfficeChat
             ->orderByDesc('createdAt')->orderByDesc('id')->limit(self::HISTORY)->get()->reverse()->values();
         $out = [];
         foreach ($rows as $m) {
-            if ($m->role === 'ASSISTANT' && ($m->status === 'FAILED' || trim($m->content) === '')) {
+            $changes = $m->role === 'ASSISTANT' ? self::changes($m->parts) : [];
+            if ($m->role === 'ASSISTANT' && $changes === [] && ($m->status === 'FAILED' || trim($m->content) === '')) {
                 continue;
             }
             $content = $m->content;
@@ -428,11 +465,53 @@ class OfficeChat
                 if ($proposals !== []) {
                     $content .= "\n\n[Propostas mostradas: ".implode('; ', array_map(static fn ($p) => ($p['type'] === 'DOCUMENT' ? 'minuta' : (OfficeCopilot::ACTIVITY_TYPES[$p['type']] ?? $p['type'])).' «'.($p['title'] ?? '').'»', $proposals)).']';
                 }
+                if ($changes !== []) {
+                    $content .= "\n\n[Alterações pedidas nesta resposta: ".implode('; ', $changes).']';
+                }
             }
             $out[] = ['role' => $m->role === 'USER' ? 'user' : 'assistant', 'content' => mb_substr($content, 0, 12000)];
         }
 
         return $out;
+    }
+
+    /**
+     * Alterações pedidas numa resposta, para o histórico do modelo: o cartão, o item e como terminou.
+     *
+     * @return list<string>
+     */
+    private static function changes(mixed $parts): array
+    {
+        $out = [];
+        foreach (is_array($parts) ? $parts : [] as $p) {
+            $a = is_array($p) && is_array($p['approval'] ?? null) ? $p['approval'] : null;
+            if ($a === null) {
+                continue;
+            }
+            $item = is_string($a['item'] ?? null) && $a['item'] !== '' ? ' «'.$a['item'].'»' : '';
+            $out[] = ($a['title'] ?? 'Alteração').$item.': '.match ($a['state'] ?? null) {
+                'done' => 'feito'.(is_string($a['result']['href'] ?? null) ? ' ('.$a['result']['href'].')' : ''),
+                'failed' => 'não deu certo ('.mb_substr((string) ($a['error'] ?? ''), 0, 200).')',
+                'denied' => 'a pessoa recusou; nada foi gravado',
+                'skipped', 'expired' => 'ficou sem confirmação; nada foi gravado',
+                default => 'aguardando a confirmação',
+            };
+        }
+
+        return $out;
+    }
+
+    /** Resumo do cartão de confirmação, mostrado na etapa da resposta. @param array<string, mixed> $approval */
+    private static function decided(array $approval): string
+    {
+        return match ($approval['state'] ?? null) {
+            'done' => 'Feito',
+            'failed' => 'Não deu certo',
+            'denied' => 'Você recusou',
+            'expired' => 'Confirmação expirada',
+            'skipped' => 'Não confirmada',
+            default => 'Aguardando a sua confirmação',
+        };
     }
 
     /** Resumo do resultado de uma ferramenta, mostrado na etapa da resposta. */
@@ -479,6 +558,9 @@ class OfficeChat
             throw Errors::field('skill', 'Habilidade indisponível.');
         }
         $chat = Js::truthy($in['chatId'] ?? null) ? self::find((string) $in['chatId']) : null;
+        if ($chat !== null) {
+            $this->skipPending($chat->id);
+        }
         $regenerate = ($in['regenerate'] ?? false) === true;
         if ($regenerate) {
             if ($chat === null) {
@@ -513,7 +595,7 @@ class OfficeChat
             $chat->update(['lastMessageAt' => Carbon::now()]);
         }
 
-        $system = $this->copilot->system()."\n\n".self::SYSTEM;
+        $system = $this->copilot->system(true)."\n\n".self::SYSTEM;
         if ($skill !== null) {
             $system .= "\n\nHabilidade escolhida pela pessoa: ".self::SKILLS[$skill]['label'].".\n".self::SKILLS[$skill]['prompt'];
         }
@@ -531,15 +613,19 @@ class OfficeChat
         $ctx = Ctx::get();
         $userView = self::messageView($user);
         $chatId = $chat->id;
-        $headers = ['Content-Type' => 'text/event-stream; charset=utf-8', 'Cache-Control' => 'no-cache, no-transform', 'X-Accel-Buffering' => 'no'];
 
         return new StreamedResponse(function () use ($ctx, $system, $messages, $userView, $chatId, $skill) {
             Ctx::run($ctx, fn () => $this->stream($chatId, $system, $messages, $userView, $skill));
-        }, 200, $headers);
+        }, 200, self::HEADERS);
     }
 
-    /** @param list<array{role: string, content: string}> $messages */
-    private function stream(string $chatId, string $system, array $messages, array $userView, ?string $skill): void
+    /**
+     * Prepara a saída de eventos: sem buffer e sem limite de tempo, até o fim mesmo se a pessoa fechar a página (a
+     * resposta fica guardada). Devolve quem emite cada evento e quem diz se a conexão caiu.
+     *
+     * @return array{0: Closure, 1: Closure}
+     */
+    private function open(): array
     {
         $live = ! app()->runningUnitTests();
         if ($live) {
@@ -549,38 +635,64 @@ class OfficeChat
                 ob_end_flush();
             }
         }
-        $aborted = self::$aborted ?? static fn () => connection_aborted() === 1;
         $emit = static function (string $event, array $data) use ($live): void {
             echo self::frame($event, $data);
             if ($live) {
                 flush();
             }
         };
+
+        return [$emit, self::$aborted ?? static fn () => connection_aborted() === 1];
+    }
+
+    /** @param list<array<string, mixed>> $messages */
+    private function stream(string $chatId, string $system, array $messages, array $userView, ?string $skill): void
+    {
+        [$emit, $aborted] = $this->open();
         $chat = CaptainChat::query()->find($chatId);
         $emit('start', ['chat' => $chat ? self::chatView($chat) : null, 'message' => $userView]);
+        $state = ['parts' => [], 'text' => '', 'proposals' => []];
+        $out = $this->respond($state, $system, $messages, $skill, $emit, $aborted);
+        $run = $out['paused'] !== null ? $this->pause($state, $chatId, $system, $skill, $out['paused']) : null;
+        $message = CaptainChatMessage::query()->create(['tenantId' => Ctx::tenantId(), 'chatId' => $chatId, 'role' => 'ASSISTANT', ...self::columns($state, $out)]);
+        $run?->update(['context' => ['messageId' => $message->id] + (is_array($run->context) ? $run->context : [])]);
+        $chat?->update(['lastMessageAt' => Carbon::now()]);
+        $this->finish($emit, $message, $chat, $out);
+    }
 
-        $parts = [];
-        $text = '';
-        $pending = [];
-        $proposals = [];
+    /**
+     * Roda o Captain sobre o estado da mensagem (partes, texto e propostas: vazio numa resposta nova; o já guardado quando
+     * a pessoa responde a um cartão de confirmação) e vai mandando a resposta em eventos. Uma ferramenta de alteração
+     * não grava: monta o cartão e a resposta para ali (`paused`), até a pessoa decidir.
+     *
+     * @param  array{parts: list<array<string, mixed>>, text: string, proposals: list<array<string, mixed>>}  $state
+     * @param  list<array<string, mixed>>  $messages
+     * @return array{status: string, error: ?string, code: ?string, model: ?string, paused: ?array<string, mixed>}
+     */
+    private function respond(array &$state, string $system, array $messages, ?string $skill, Closure $emit, Closure $aborted): array
+    {
+        $queue = [];
+        $asked = [];
+        $produced = '';
         $stopped = false;
-        $onEvent = function (string $type, array $data) use (&$parts, &$text, &$pending, &$stopped, $emit, $aborted) {
+        $onEvent = function (string $type, array $data) use (&$state, &$queue, &$produced, &$stopped, $emit, $aborted) {
             if ($type === 'text') {
                 $chunk = (string) ($data['text'] ?? '');
-                $last = array_key_last($parts);
-                if ($last !== null && $parts[$last]['type'] === 'text') {
-                    $parts[$last]['text'] .= $chunk;
+                $last = array_key_last($state['parts']);
+                if ($last !== null && $state['parts'][$last]['type'] === 'text') {
+                    $state['parts'][$last]['text'] .= $chunk;
                 } else {
                     $chunk = ltrim($chunk, "\n");
-                    $parts[] = ['type' => 'text', 'text' => $chunk];
+                    $state['parts'][] = ['type' => 'text', 'text' => $chunk];
                 }
-                $text .= ($last !== null && $parts[$last]['type'] !== 'text' && $text !== '' ? "\n\n" : '').$chunk;
+                $state['text'] .= ($last !== null && $state['parts'][$last]['type'] !== 'text' && $state['text'] !== '' ? "\n\n" : '').$chunk;
+                $produced .= $chunk;
                 $emit('text', ['text' => $chunk]);
             } elseif ($type === 'tool') {
                 $name = (string) ($data['name'] ?? '');
-                $parts[] = ['type' => 'tool', 'name' => $name, 'label' => self::TOOL_LABELS[$name] ?? 'Consultando o Orvya', 'summary' => null];
-                $pending[] = array_key_last($parts);
-                $emit('tool', ['index' => array_key_last($parts), 'name' => $name, 'label' => self::TOOL_LABELS[$name] ?? 'Consultando o Orvya']);
+                $state['parts'][] = ['type' => 'tool', 'name' => $name, 'label' => self::label($name), 'summary' => null];
+                $queue[] = array_key_last($state['parts']);
+                $emit('tool', ['index' => array_key_last($state['parts']), 'name' => $name, 'label' => self::label($name)]);
             }
             if ($aborted()) {
                 $stopped = true;
@@ -590,18 +702,33 @@ class OfficeChat
 
             return null;
         };
-        $execute = function (string $name, array $input) use (&$parts, &$pending, &$proposals, $emit) {
-            $index = array_shift($pending);
+        $execute = function (string $name, array $input) use (&$state, &$queue, &$asked, $emit) {
+            $index = array_shift($queue);
             if ($index === null) {
-                $parts[] = ['type' => 'tool', 'name' => $name, 'label' => self::TOOL_LABELS[$name] ?? 'Consultando o Orvya', 'summary' => null];
-                $index = array_key_last($parts);
-                $emit('tool', ['index' => $index, 'name' => $name, 'label' => $parts[$index]['label']]);
+                $state['parts'][] = ['type' => 'tool', 'name' => $name, 'label' => self::label($name), 'summary' => null];
+                $index = array_key_last($state['parts']);
+                $emit('tool', ['index' => $index, 'name' => $name, 'label' => $state['parts'][$index]['label']]);
             }
-            $before = count($proposals);
-            $result = $this->copilot->execute($name, $input, $proposals);
-            $parts[$index]['summary'] = mb_substr(self::summary($name, $result), 0, 160);
-            $emit('tool_done', ['index' => $index, 'summary' => $parts[$index]['summary']]);
-            foreach (array_slice($proposals, $before) as $p) {
+            if (OfficeWrites::handles($name)) {
+                $prepared = $this->writes->prepare($name, $input);
+                if (! isset($prepared['card'])) {
+                    $state['parts'][$index]['summary'] = mb_substr(self::summary($name, $prepared), 0, 160);
+                    $emit('tool_done', ['index' => $index, 'summary' => $state['parts'][$index]['summary']]);
+
+                    return $prepared;
+                }
+                $state['parts'][$index]['summary'] = self::decided([]);
+                $state['parts'][$index]['approval'] = ['state' => 'requested', ...$prepared['card']];
+                $asked[] = $index;
+                $emit('approval', ['index' => $index, 'summary' => $state['parts'][$index]['summary'], 'approval' => $state['parts'][$index]['approval']]);
+
+                throw new ToolApprovalRequired((string) $prepared['card']['title'], ['tool' => $name, 'kind' => 'BUILTIN', 'title' => $prepared['card']['title'], 'input' => $prepared['input']]);
+            }
+            $before = count($state['proposals']);
+            $result = $this->copilot->execute($name, $input, $state['proposals']);
+            $state['parts'][$index]['summary'] = mb_substr(self::summary($name, $result), 0, 160);
+            $emit('tool_done', ['index' => $index, 'summary' => $state['parts'][$index]['summary']]);
+            foreach (array_slice($state['proposals'], $before) as $p) {
                 $emit('proposal', ['proposal' => $p]);
             }
 
@@ -612,15 +739,22 @@ class OfficeChat
         $error = null;
         $code = null;
         $model = null;
+        $paused = null;
         try {
-            $r = $this->account->run('copilot', 'chat'.($skill !== null ? ':'.$skill : ''), $system, $messages, $this->copilot->tools(), $execute, 8000, $onEvent);
+            $r = $this->account->run('copilot', 'chat'.($skill !== null ? ':'.$skill : ''), $system, $messages, $this->tools(), $execute, 8000, $onEvent);
             $model = $r['model'];
             if ($r['stopped'] || $stopped) {
                 $status = 'STOPPED';
+            } elseif (($r['paused'] ?? false) === true) {
+                $paused = [
+                    'transcript' => $r['transcript'] ?? [], 'results' => $r['results'] ?? [], 'pending' => $r['pending'] ?? [], 'asked' => $asked,
+                    'inputTokens' => (int) $r['inputTokens'], 'outputTokens' => (int) $r['outputTokens'],
+                ];
             }
-            if (trim($text) === '' && trim($r['text']) !== '' && $status === 'OK') {
+            if (trim($produced) === '' && trim($r['text']) !== '' && $status === 'OK' && $paused === null) {
                 $text = trim($r['text']);
-                $parts[] = ['type' => 'text', 'text' => $text];
+                $state['parts'][] = ['type' => 'text', 'text' => $text];
+                $state['text'] = trim($state['text'] !== '' ? $state['text']."\n\n".$text : $text);
                 $emit('text', ['text' => $text]);
             }
         } catch (AppError $e) {
@@ -632,15 +766,236 @@ class OfficeChat
             $status = 'FAILED';
             $error = 'O Captain não conseguiu responder agora. Tente de novo.';
         }
-        $message = CaptainChatMessage::query()->create([
-            'tenantId' => Ctx::tenantId(), 'chatId' => $chatId, 'role' => 'ASSISTANT', 'content' => trim($text), 'parts' => array_values(array_filter($parts, static fn ($p) => $p['type'] !== 'text' || trim($p['text']) !== '')),
-            'proposals' => $proposals, 'status' => $status, 'error' => $error !== null ? mb_substr($error, 0, 500) : null, 'model' => $model !== null ? mb_substr($model, 0, 80) : null,
-        ]);
-        $chat?->update(['lastMessageAt' => Carbon::now()]);
-        if ($status === 'FAILED') {
-            $emit('error', ['message' => $error, 'code' => $code, 'assistant' => self::messageView($message)]);
+        // Cartão pedido numa resposta que não parou à espera (interrompida ou com erro): fica sem confirmação e nada é gravado.
+        if ($paused === null) {
+            foreach ($asked as $index) {
+                $state['parts'][$index]['approval']['state'] = 'skipped';
+                $state['parts'][$index]['summary'] = self::decided($state['parts'][$index]['approval']);
+            }
+        }
+
+        return ['status' => $status, 'error' => $error, 'code' => $code, 'model' => $model, 'paused' => $paused];
+    }
+
+    /**
+     * Guarda a resposta parada à espera da pessoa: a conversa com o modelo até ali (para seguir de onde parou), os
+     * resultados que já saíram e uma chamada por alteração pedida. Cada cartão ganha a execução e a chamada dele.
+     *
+     * @param  array{parts: list<array<string, mixed>>, text: string, proposals: list<array<string, mixed>>}  $state
+     * @param  array<string, mixed>  $paused
+     */
+    private function pause(array &$state, string $chatId, string $system, ?string $skill, array $paused, ?CaptainRun $run = null): CaptainRun
+    {
+        $context = ['system' => $system, 'skill' => $skill, 'results' => $paused['results']];
+        if ($run === null) {
+            $run = CaptainRun::query()->create([
+                'tenantId' => Ctx::tenantId(), 'userId' => Ctx::userId(), 'chatId' => $chatId, 'kind' => 'CHAT', 'status' => 'AWAITING_APPROVAL',
+                'context' => $context, 'transcript' => $paused['transcript'], 'inputTokens' => $paused['inputTokens'], 'outputTokens' => $paused['outputTokens'], 'modelCalls' => 1,
+            ]);
+        } else {
+            $run->update([
+                'status' => 'AWAITING_APPROVAL', 'context' => $context + (is_array($run->context) ? $run->context : []), 'transcript' => $paused['transcript'],
+                'inputTokens' => $run->inputTokens + $paused['inputTokens'], 'outputTokens' => $run->outputTokens + $paused['outputTokens'], 'modelCalls' => $run->modelCalls + 1,
+            ]);
+        }
+        foreach ($paused['pending'] as $k => $call) {
+            $detail = is_array($call['detail'] ?? null) ? $call['detail'] : [];
+            CaptainToolCall::query()->create([
+                'tenantId' => Ctx::tenantId(), 'runId' => $run->id, 'callId' => (string) $call['id'], 'name' => (string) $call['name'], 'kind' => 'BUILTIN',
+                'status' => 'PENDING_APPROVAL', 'arguments' => is_array($detail['input'] ?? null) ? $detail['input'] : [],
+            ]);
+            $index = $paused['asked'][$k] ?? null;
+            if ($index !== null && isset($state['parts'][$index]['approval'])) {
+                $state['parts'][$index]['approval'] += ['runId' => $run->id, 'callId' => (string) $call['id']];
+            }
+        }
+        $this->audit->log(['action' => 'captain.chat.awaiting', 'entity' => 'CaptainRun', 'entityId' => $run->id, 'after' => ['pending' => array_column($paused['pending'], 'name')]]);
+
+        return $run;
+    }
+
+    /**
+     * Colunas da resposta guardada.
+     *
+     * @param  array{parts: list<array<string, mixed>>, text: string, proposals: list<array<string, mixed>>}  $state
+     * @param  array{status: string, error: ?string, model: ?string}  $out
+     * @return array<string, mixed>
+     */
+    private static function columns(array $state, array $out): array
+    {
+        return [
+            'content' => trim($state['text']),
+            'parts' => array_values(array_filter($state['parts'], static fn ($p) => $p['type'] !== 'text' || trim($p['text']) !== '')),
+            'proposals' => $state['proposals'],
+            'status' => $out['status'],
+            'error' => $out['error'] !== null ? mb_substr($out['error'], 0, 500) : null,
+            'model' => $out['model'] !== null ? mb_substr($out['model'], 0, 80) : null,
+        ];
+    }
+
+    /** @param array{status: string, error: ?string, code: ?string} $out */
+    private function finish(Closure $emit, CaptainChatMessage $message, ?CaptainChat $chat, array $out): void
+    {
+        if ($out['status'] === 'FAILED') {
+            $emit('error', ['message' => $out['error'], 'code' => $out['code'], 'assistant' => self::messageView($message)]);
         } else {
             $emit('done', ['message' => self::messageView($message), 'chat' => $chat ? self::chatView($chat->fresh() ?? $chat) : null]);
         }
+    }
+
+    /**
+     * A pessoa respondeu aos cartões de confirmação de uma resposta. O que ela autorizou é gravado (pelos serviços da
+     * tela), o Captain recebe o resultado de cada alteração e a mesma resposta continua em eventos, como em `send`.
+     * Alteração sem decisão conta como recusada.
+     *
+     * @param  array{decisions?: list<array{callId: string, approved: bool}>}  $in
+     */
+    public function decide(string $messageId, array $in): StreamedResponse
+    {
+        $this->account->assertCanUse('copilot');
+        $message = CaptainChatMessage::query()->where('id', $messageId)->where('role', 'ASSISTANT')
+            ->whereIn('chatId', self::chatQuery()->select('id'))->first() ?? throw Errors::notFound('Mensagem não encontrada.');
+        $runId = null;
+        foreach (is_array($message->parts) ? $message->parts : [] as $p) {
+            if (is_array($p) && ($p['approval']['state'] ?? null) === 'requested' && is_string($p['approval']['runId'] ?? null)) {
+                $runId = $p['approval']['runId'];
+                break;
+            }
+        }
+        $run = $runId !== null ? CaptainRun::query()->where('id', $runId)->where('chatId', $message->chatId)->where('userId', Ctx::userId())->first() : null;
+        if ($run === null || $run->status !== 'AWAITING_APPROVAL') {
+            throw Errors::rule('CAPTAIN_NOTHING_PENDING', 'Esta confirmação já foi respondida ou não vale mais.');
+        }
+        if ($run->updatedAt !== null && $run->updatedAt->lt(Carbon::now()->subHours(self::APPROVAL_HOURS))) {
+            $this->closeRun($run, 'expired');
+
+            throw Errors::rule('CAPTAIN_APPROVAL_EXPIRED', 'A confirmação expirou e nada foi gravado. Peça de novo ao Captain.');
+        }
+        // Só um pedido segue: um segundo clique (ou outra aba) não grava duas vezes.
+        if (CaptainRun::query()->where('id', $run->id)->where('status', 'AWAITING_APPROVAL')->update(['status' => 'RUNNING']) === 0) {
+            throw Errors::rule('CAPTAIN_NOTHING_PENDING', 'Esta confirmação já foi respondida ou não vale mais.');
+        }
+        $run->refresh();
+        $decisions = [];
+        foreach ($in['decisions'] ?? [] as $d) {
+            $decisions[(string) $d['callId']] = ($d['approved'] ?? false) === true;
+        }
+        $ctx = Ctx::get();
+
+        return new StreamedResponse(function () use ($ctx, $run, $message, $decisions) {
+            Ctx::run($ctx, fn () => $this->resume($run, $message, $decisions));
+        }, 200, self::HEADERS);
+    }
+
+    /** @param array<string, bool> $decisions */
+    private function resume(CaptainRun $run, CaptainChatMessage $message, array $decisions): void
+    {
+        [$emit, $aborted] = $this->open();
+        $context = is_array($run->context) ? $run->context : [];
+        $state = [
+            'parts' => is_array($message->parts) ? array_values($message->parts) : [],
+            'text' => (string) $message->content,
+            'proposals' => is_array($message->proposals) ? $message->proposals : [],
+        ];
+        $calls = CaptainToolCall::query()->where('runId', $run->id)->where('status', 'PENDING_APPROVAL')->get()->keyBy('callId');
+        $results = [];
+        foreach ($state['parts'] as $i => $part) {
+            $approval = is_array($part['approval'] ?? null) ? $part['approval'] : null;
+            $call = $approval !== null && ($approval['runId'] ?? null) === $run->id && ($approval['state'] ?? null) === 'requested'
+                ? $calls->get((string) ($approval['callId'] ?? ''))
+                : null;
+            if ($call === null) {
+                continue;
+            }
+            [$result, $decided] = $this->decideCall($call, $approval, $decisions[$call->callId] ?? false);
+            $results[] = $result;
+            $state['parts'][$i]['approval'] = $decided;
+            $state['parts'][$i]['summary'] = self::decided($decided);
+            $emit('approval', ['index' => $i, 'summary' => $state['parts'][$i]['summary'], 'approval' => $decided]);
+            $calls->forget($call->callId);
+        }
+        // Chamada sem cartão não deveria existir; fica recusada, porque a Messages API exige um resultado para cada pedido.
+        foreach ($calls as $call) {
+            $results[] = $this->decideCall($call, [], false)[0];
+        }
+        $system = is_string($context['system'] ?? null) && $context['system'] !== '' ? $context['system'] : $this->copilot->system(true)."\n\n".self::SYSTEM;
+        $skill = is_string($context['skill'] ?? null) ? $context['skill'] : null;
+        $earlier = is_array($context['results'] ?? null) ? $context['results'] : [];
+        $messages = [...(is_array($run->transcript) ? $run->transcript : []), ['role' => 'user', 'content' => [...$earlier, ...$results]]];
+        $out = $this->respond($state, $system, $messages, $skill, $emit, $aborted);
+        if ($out['paused'] !== null) {
+            $this->pause($state, $message->chatId, $system, $skill, $out['paused'], $run);
+        } else {
+            $run->update([
+                'status' => $out['status'] === 'FAILED' ? 'FAILED' : 'DONE', 'transcript' => [], 'finishedAt' => Carbon::now(),
+                'error' => $out['error'] !== null ? mb_substr($out['error'], 0, 500) : null, 'modelCalls' => $run->modelCalls + 1,
+            ]);
+        }
+        $columns = self::columns($state, $out);
+        if ($columns['model'] === null) {
+            unset($columns['model']);
+        }
+        $message->update($columns);
+        $chat = CaptainChat::query()->find($message->chatId);
+        $chat?->update(['lastMessageAt' => Carbon::now()]);
+        $this->finish($emit, $message, $chat, $out);
+    }
+
+    /**
+     * Grava (ou recusa) uma alteração pendente. Devolve o resultado para o Captain e o cartão atualizado.
+     *
+     * @param  array<string, mixed>  $approval
+     * @return array{0: array<string, mixed>, 1: array<string, mixed>}
+     */
+    private function decideCall(CaptainToolCall $call, array $approval, bool $approved): array
+    {
+        if (! $approved) {
+            $call->update(['status' => 'REJECTED']);
+            $this->audit->log(['action' => 'captain.chat.reject', 'entity' => 'CaptainToolCall', 'entityId' => $call->id, 'after' => ['name' => $call->name]]);
+
+            return [['type' => 'tool_result', 'tool_use_id' => $call->callId, 'content' => self::DENIED], ['state' => 'denied'] + $approval];
+        }
+        $call->update(['status' => 'APPROVED', 'approvedById' => Ctx::userId(), 'approvedAt' => Carbon::now()]);
+        $this->audit->log(['action' => 'captain.chat.approve', 'entity' => 'CaptainToolCall', 'entityId' => $call->id, 'after' => ['name' => $call->name]]);
+        $result = $this->writes->apply($call->name, is_array($call->arguments) ? $call->arguments : []);
+        $failed = isset($result['erro']);
+        $call->update(['status' => $failed ? 'FAILED' : 'DONE', 'result' => $result, 'error' => $failed ? mb_substr((string) $result['erro'], 0, 500) : null]);
+        $decided = $failed
+            ? ['state' => 'failed', 'error' => (string) $result['erro']] + $approval
+            : ['state' => 'done', 'result' => ['label' => isset($result['titulo']) ? (string) $result['titulo'] : null, 'href' => isset($result['link']) ? (string) $result['link'] : null]] + $approval;
+
+        return [
+            ['type' => 'tool_result', 'tool_use_id' => $call->callId, 'content' => (string) json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), ...($failed ? ['is_error' => true] : [])],
+            $decided,
+        ];
+    }
+
+    /** Confirmações que ficaram sem resposta quando a pessoa segue a conversa: nada é gravado. */
+    private function skipPending(string $chatId): void
+    {
+        foreach (CaptainRun::query()->where('chatId', $chatId)->where('kind', 'CHAT')->where('status', 'AWAITING_APPROVAL')->get() as $run) {
+            $this->closeRun($run, 'skipped');
+        }
+    }
+
+    /** Encerra uma confirmação sem resposta (`skipped` ou `expired`): nada é gravado e os cartões ficam assim. */
+    private function closeRun(CaptainRun $run, string $state): void
+    {
+        $run->update(['status' => 'STOPPED', 'transcript' => [], 'finishedAt' => Carbon::now()]);
+        CaptainToolCall::query()->where('runId', $run->id)->where('status', 'PENDING_APPROVAL')->update(['status' => 'REJECTED']);
+        $messageId = is_array($run->context) ? ($run->context['messageId'] ?? null) : null;
+        $message = is_string($messageId) ? CaptainChatMessage::query()->find($messageId) : null;
+        if ($message === null || ! is_array($message->parts)) {
+            return;
+        }
+        $message->update(['parts' => array_map(static function ($p) use ($run, $state) {
+            if (! is_array($p) || ! is_array($p['approval'] ?? null) || ($p['approval']['runId'] ?? null) !== $run->id || ($p['approval']['state'] ?? null) !== 'requested') {
+                return $p;
+            }
+            $p['approval']['state'] = $state;
+            $p['summary'] = self::decided($p['approval']);
+
+            return $p;
+        }, $message->parts)]);
     }
 }

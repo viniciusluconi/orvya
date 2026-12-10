@@ -37,9 +37,31 @@ export interface ChatSummary {
   createdAt: string | null;
 }
 
+/** Situação do cartão de confirmação de uma alteração pedida pelo Captain. */
+export type ApprovalState = 'requested' | 'done' | 'failed' | 'denied' | 'skipped' | 'expired';
+
+/** Cartão de confirmação: o que a alteração muda e, depois da decisão, como terminou. Nada é gravado sem o OK. */
+export interface ChatApproval {
+  state: ApprovalState;
+  runId?: string;
+  callId?: string;
+  /** "Criar prazo", "Editar contato", "Excluir processo". */
+  title: string;
+  /** O item alterado (título da atividade, nome do contato, título do processo). */
+  item?: string | null;
+  /** Linhas do que muda; `before` só existe na edição. */
+  changes: { label: string; before: string | null; after: string | null }[];
+  warning?: string | null;
+  /** Exclusão: o botão de confirmar fica em vermelho. */
+  danger?: boolean;
+  /** Depois de feita: o item e o link para ele (ausente quando ele não existe mais). */
+  result?: { label: string | null; href: string | null };
+  error?: string | null;
+}
+
 export type ChatPart =
   | { type: 'text'; text: string }
-  | { type: 'tool'; name: string; label: string; summary: string | null }
+  | { type: 'tool'; name: string; label: string; summary: string | null; approval?: ChatApproval }
   /** Arquivo anexado pela pessoa (só nas mensagens dela). `preview` só existe na tela, antes de o servidor responder. */
   | { type: 'attachment'; name: string; mime: string; size: number; preview?: string | null };
 
@@ -142,6 +164,8 @@ export interface StreamHandlers {
   onTool?: (e: { index: number; name: string; label: string }) => void;
   onToolDone?: (e: { index: number; summary: string }) => void;
   onProposal?: (proposal: ChatProposal) => void;
+  /** Cartão de confirmação pedido, ou decidido depois da resposta da pessoa. */
+  onApproval?: (e: { index: number; summary: string; approval: ChatApproval }) => void;
   onDone?: (e: { message: ChatMessage; chat: ChatSummary | null }) => void;
   onError?: (e: { message: string; code?: string | null; assistant?: ChatMessage }) => void;
 }
@@ -178,6 +202,9 @@ export function dispatchFrame(frame: string, h: StreamHandlers) {
     case 'proposal':
       h.onProposal?.((payload as { proposal: ChatProposal }).proposal);
       break;
+    case 'approval':
+      h.onApproval?.(p);
+      break;
     case 'done':
       h.onDone?.(p);
       break;
@@ -196,7 +223,24 @@ export async function streamChat(
   handlers: StreamHandlers,
   signal?: AbortSignal,
 ): Promise<void> {
-  const res = await api.response('POST', '/captain/chat/messages', body, {
+  await readStream('/captain/chat/messages', body, handlers, signal);
+}
+
+/**
+ * Responde aos cartões de confirmação de uma resposta do Captain: grava o que a pessoa autorizou e a mesma resposta
+ * continua em eventos, como em `streamChat`.
+ */
+export async function streamDecision(
+  messageId: string,
+  decisions: { callId: string; approved: boolean }[],
+  handlers: StreamHandlers,
+  signal?: AbortSignal,
+): Promise<void> {
+  await readStream(`/captain/chat/messages/${messageId}/decide`, { decisions }, handlers, signal);
+}
+
+async function readStream(path: string, body: unknown, handlers: StreamHandlers, signal?: AbortSignal) {
+  const res = await api.response('POST', path, body, {
     signal,
     headers: { Accept: 'text/event-stream' },
   });

@@ -1147,21 +1147,10 @@ function ListView({ items, onOpen }: { items: Activity[]; onOpen: (id: string) =
   if (!items.length)
     return <EmptyState compact filtered illustration="calendar" title="Nenhuma atividade encontrada" />;
   const pageItems = items.slice((page - 1) * pageSize, page * pageSize);
-  const groups = new Map<string, Activity[]>();
-  for (const a of pageItems)
-    groups.set(a.dueDate ?? 'sem-data', [...(groups.get(a.dueDate ?? 'sem-data') ?? []), a]);
   return (
     <div className="flex flex-col [&_.transition-opacity_[class~='group/avatar']]:border-2 [&_.transition-opacity_[class~='group/avatar']]:border-background [&_.transition-opacity_[class~='group/avatar']]:font-normal [&_.size-8_[data-slot=avatar-fallback]]:text-xs!">
-      {[...groups.entries()].map(([day, list]) => (
-        <section key={day}>
-          {/* Separador de dia no desenho do cabeçalho das listas (09/12/2026): caixa alta de 12 px no cinza do texto
-              secundário, com a linha abaixo que o accordion usa — sem ser um accordion, o grupo não recolhe. */}
-          <h3 className="m-0 border-b border-border pt-4 pb-2.5 text-xs font-semibold tracking-[0.04em] text-muted-foreground uppercase">
-            {day === 'sem-data' ? 'Sem data' : `${DOW[dow(day)]}, ${longDate(day)}`}
-          </h3>
-          <ActivityList plain embedded items={list} onOpen={onOpen} />
-        </section>
-      ))}
+      {/* Uma lista só, sem os separadores de dia (10/12/2026): a data já aparece em cada linha. */}
+      <ActivityList plain embedded items={pageItems} onOpen={onOpen} />
       <Pagination
         page={page}
         pageSize={pageSize}

@@ -66,7 +66,7 @@ import {
   type CompletionInput,
 } from './ActivityCompletion';
 import { ActivityDescriptionEditor, useActivityNotes } from './ActivityDescriptionEditor';
-import { ActivityResult } from './ActivityResult';
+import { ActivityResult, authorSignature } from './ActivityResult';
 import { ActivityReminderButton } from './ActivityReminderButton';
 
 // Data, responsável e prioridade sem moldura nem fundo, alinhados ao rótulo; nos editáveis, o hover só escurece o texto
@@ -250,6 +250,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
               </Link>
             </Meta>
           )}
+          {matter?.courtDivision && <Meta label="Juízo">{matter.courtDivision}</Meta>}
           {matter?.cnjNumber && matter.title && <Meta label="Partes">{matter.title}</Meta>}
           {a.consultation && (
             <Meta label="Atendimento">
@@ -310,7 +311,11 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
             </Meta>
           )}
         </dl>
-        <ActivityDescriptionEditor notes={notes} canEdit={p.canEdit} />
+        <ActivityDescriptionEditor
+          notes={notes}
+          canEdit={p.canEdit}
+          signature={authorSignature(a.descriptionUpdatedById, a.descriptionUpdatedAt, name)}
+        />
         <ActivityResult activity={a} block />
         {/* Só os anexos, no mesmo campo do formulário de edição (desde 29/11/2026, no lugar das abas). */}
         <Field label="Anexos">

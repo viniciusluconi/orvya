@@ -61,31 +61,53 @@ export function useActivityNotes(
   return { value: draft ?? current, setValue: setDraft, dirty, saving, save };
 }
 
-/** Campo "Observações" igual ao do formulário de edição; sem permissão, só o texto (quando houver). */
-export function ActivityDescriptionEditor({ notes, canEdit }: { notes: ActivityNotes; canEdit: boolean }) {
+/**
+ * Campo "Observações" igual ao do formulário de edição; sem permissão, só o texto (quando houver). `signature`: quem
+ * alterou por último e quando, "(Nome às dd/mm/aaaa hh:mm)", como no resultado.
+ */
+export function ActivityDescriptionEditor({
+  notes,
+  canEdit,
+  signature,
+}: {
+  notes: ActivityNotes;
+  canEdit: boolean;
+  signature?: string;
+}) {
   if (!canEdit)
     return notes.value ? (
       <div className={blockClass}>
         <span className="mb-1 block font-medium text-foreground">Observações</span>
         {notes.value}
+        {signature && <span className="text-xs text-muted-foreground"> {signature}</span>}
       </div>
     ) : null;
   return (
     <Field label="Observações" htmlFor="activity-notes">
-      <Textarea
-        id="activity-notes"
-        placeholder="Digite as observações"
-        maxLength={10000}
-        value={notes.value}
-        readOnly={notes.saving}
-        onChange={(e) => notes.setValue(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-            e.preventDefault();
-            void notes.save();
-          }
-        }}
-      />
+      {/* O quadro é a moldura do campo: o texto e, no fim, quem alterou e quando, como no Resultado. */}
+      <div
+        data-field-frame=""
+        className="flex flex-col rounded-control-md border border-input bg-background px-2.5 py-2 text-sm"
+      >
+        <Textarea
+          id="activity-notes"
+          placeholder="Digite as observações"
+          maxLength={10000}
+          value={notes.value}
+          readOnly={notes.saving}
+          className="min-h-16 rounded-none border-0 bg-transparent p-0 focus-visible:ring-0"
+          onChange={(e) => notes.setValue(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+              e.preventDefault();
+              void notes.save();
+            }
+          }}
+        />
+        {signature && notes.value && !notes.dirty && (
+          <span className="text-xs text-muted-foreground">{signature}</span>
+        )}
+      </div>
     </Field>
   );
 }

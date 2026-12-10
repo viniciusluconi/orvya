@@ -102,7 +102,7 @@ it('identifica a atividade cancelada e reabre pelo mesmo fluxo das concluídas',
   expect(screen.getByText('Cancelada')).toBeTruthy();
   const reopen = screen.getByRole('button', { name: 'Reabrir tarefa' });
   expect(
-    reopen.querySelector('[data-activity-completion="CANCELED"]')?.classList.contains('bg-destructive'),
+    reopen.querySelector('[data-activity-completion="CANCELED"]')?.classList.contains('bg-border'),
   ).toBe(true);
   fireEvent.click(reopen);
   expect(post).not.toHaveBeenCalled();

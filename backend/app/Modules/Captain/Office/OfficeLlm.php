@@ -19,7 +19,7 @@ interface OfficeLlm
      * @param  (callable(string, array<string, mixed>): mixed)|null  $execute  executa a ferramenta e devolve o resultado (serializado em JSON)
      * @param  (callable(string, array<string, mixed>): (bool|null))|null  $onEvent  resposta em tempo real: `text` ({text}) a cada
      *                                                                               trecho e `tool` ({name}) quando o modelo começa a pedir uma ferramenta; devolver false interrompe
-     * @return array{text: string, tools: list<string>, inputTokens: int, outputTokens: int, stopped?: bool, paused?: bool, transcript?: list<array<string, mixed>>, results?: list<array<string, mixed>>, pending?: list<array<string, mixed>>}
+     * @return array{text: string, tools: list<string>, inputTokens: int, outputTokens: int, cacheReadTokens?: int, cacheWriteTokens?: int, stopped?: bool, paused?: bool, transcript?: list<array<string, mixed>>, results?: list<array<string, mixed>>, pending?: list<array<string, mixed>>}
      *
      * Com `$onEvent`, o texto devolvido junta o de todas as voltas do ciclo de ferramentas (o que a pessoa viu chegar);
      * sem ele, só o da última. Interrompida, a resposta volta com o que chegou até ali e `stopped`.

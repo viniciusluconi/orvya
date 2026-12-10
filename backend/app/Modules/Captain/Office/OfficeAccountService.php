@@ -189,7 +189,7 @@ class OfficeAccountService
             $key = $this->platform->apiKey() ?? throw Errors::rule('CAPTAIN_NOT_READY', 'O Captain está indisponível no momento. Tente mais tarde.');
             $r = $this->llm->run($key, $model, $system, $messages, $tools, $execute, $maxTokens, $onEvent, $this->policy->effort());
         } catch (OfficeLlmException $e) {
-            $this->record($a, $feature, $task, $model, 'FAILED', 0, 0, $e->getMessage());
+            $this->record($a, $feature, $task, $model, 'FAILED', 0, 0, error: $e->getMessage());
             if ($e->kind === 'AUTH') {
                 Log::error('Captain: a Anthropic recusou a chave de API da plataforma', ['mensagem' => $e->getMessage()]);
                 $this->platform->recordFailure($e->getMessage());
@@ -197,7 +197,7 @@ class OfficeAccountService
             }
             throw $e->kind === 'LIMIT' ? Errors::rateLimited($e->getMessage()) : Errors::upstream($e->getMessage());
         }
-        $this->record($a, $feature, $task, $model, 'OK', $r['inputTokens'], $r['outputTokens']);
+        $this->record($a, $feature, $task, $model, 'OK', $r['inputTokens'], $r['outputTokens'], (int) ($r['cacheReadTokens'] ?? 0), (int) ($r['cacheWriteTokens'] ?? 0));
         $this->platform->clearFailure();
         $out = [
             'text' => $r['text'], 'tools' => $r['tools'], 'model' => $model, 'stopped' => (bool) ($r['stopped'] ?? false),
@@ -215,11 +215,12 @@ class OfficeAccountService
         return $out;
     }
 
-    private function record(CaptainAccount $a, string $feature, string $task, string $model, string $status, int $in, int $out, ?string $error = null): void
+    private function record(CaptainAccount $a, string $feature, string $task, string $model, string $status, int $in, int $out, int $cacheRead = 0, int $cacheWrite = 0, ?string $error = null): void
     {
         CaptainUsage::query()->create([
             'tenantId' => $a->tenantId, 'userId' => Ctx::userId(), 'feature' => self::FEATURE_KIND[$feature],
             'task' => mb_substr($task, 0, 60), 'model' => mb_substr($model, 0, 80), 'status' => $status, 'inputTokens' => $in, 'outputTokens' => $out,
+            'cacheReadTokens' => $cacheRead, 'cacheWriteTokens' => $cacheWrite,
             'error' => $error !== null ? mb_substr($error, 0, 500) : null,
         ]);
     }

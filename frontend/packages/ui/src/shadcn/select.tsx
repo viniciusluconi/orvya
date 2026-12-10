@@ -16,6 +16,11 @@ export function Select({
   return <Root {...props} />;
 }
 
+/** O valor escolhido dentro do SelectTrigger (o texto do item, ou o `placeholder` sem escolha). */
+export function SelectValue(props: ComponentProps<typeof Primitive.Value>) {
+  return <Primitive.Value data-slot="select-value" {...props} />;
+}
+
 export function SelectTrigger({
   children,
   className,

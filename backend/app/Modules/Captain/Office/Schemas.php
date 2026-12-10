@@ -69,6 +69,17 @@ final class Schemas
         ]);
     }
 
+    /** Decisão sobre cada alteração pedida pelo Captain numa resposta (o cartão de confirmação). */
+    public static function chatDecision(): Schema
+    {
+        return Z::object([
+            'decisions' => Z::array(Z::object([
+                'callId' => Z::string()->trim()->min(1)->max(120),
+                'approved' => Z::boolean(),
+            ]))->min(1, 'Informe a decisão de cada alteração.')->max(20),
+        ]);
+    }
+
     public static function chatUpdate(): Schema
     {
         return Z::object([

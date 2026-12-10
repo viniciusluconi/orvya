@@ -5,15 +5,24 @@ import type { Activity } from './api';
 
 type ResultActivity = Pick<Activity, 'status' | 'completionResult' | 'completedAt' | 'completedById'>;
 
-/** "(Nome às dd/mm/aaaa hh:mm)": quem concluiu e quando; omite o que não for conhecido. */
+/** "(Nome às dd/mm/aaaa hh:mm)": quem escreveu e quando; omite o que não for conhecido. */
+export function authorSignature(
+  userId: string | null | undefined,
+  at: string | null | undefined,
+  name: (id?: string | null) => string,
+) {
+  const who = userId ? name(userId) : '—';
+  const when = at ? dateTime(at).replace(', ', ' ') : '';
+  const parts = [who !== '—' ? who : '', when].filter(Boolean);
+  return parts.length ? `(${parts.join(' às ')})` : '';
+}
+
+/** Quem concluiu (ou cancelou) e quando. */
 export function completionSignature(
   activity: Pick<ResultActivity, 'completedAt' | 'completedById'>,
   name: (id?: string | null) => string,
 ) {
-  const who = activity.completedById ? name(activity.completedById) : '—';
-  const when = activity.completedAt ? dateTime(activity.completedAt).replace(', ', ' ') : '';
-  const parts = [who !== '—' ? who : '', when].filter(Boolean);
-  return parts.length ? `(${parts.join(' às ')})` : '';
+  return authorSignature(activity.completedById, activity.completedAt, name);
 }
 
 /** Resultado (concluída) ou motivo (cancelada): texto simples que só aparece enquanto a atividade está encerrada. */
@@ -42,7 +51,7 @@ export function ActivityResult({
     >
       <span className={cn('font-medium', block && 'mb-1 block')}>{block ? label : `${label}: `}</span>
       {result}
-      {signature && <span className="text-muted-foreground"> {signature}</span>}
+      {signature && <span className="text-xs text-muted-foreground"> {signature}</span>}
     </div>
   );
 }

@@ -36,6 +36,7 @@ Route::prefix('captain')->group(function () {
     Route::get('chat/config', [O::class, 'chatConfig']);
     Route::get('chat/mentions', [O::class, 'mentions']);
     Route::post('chat/messages', [O::class, 'sendChat']);
+    Route::post('chat/messages/{id}/decide', [O::class, 'decideChat']);
     Route::get('chats', [O::class, 'chats']);
     Route::get('chats/{id}', [O::class, 'chat']);
     Route::patch('chats/{id}', [O::class, 'updateChat']);

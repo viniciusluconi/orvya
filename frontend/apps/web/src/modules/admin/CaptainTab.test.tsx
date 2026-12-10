@@ -23,7 +23,7 @@ const ACCOUNT: CaptainAccountView = {
   usage: { month: '2026-12', actions: 12, includedActions: 100, extraActions: 0, extraActionCents: 20 },
 };
 
-function open(account: Partial<CaptainAccountView> = {}) {
+function open(account: Partial<CaptainAccountView> = {}, path = '/app/config/captain') {
   vi.spyOn(api, 'get').mockImplementation(async (path: string) => {
     if (path === '/captain/usage')
       return {
@@ -38,9 +38,10 @@ function open(account: Partial<CaptainAccountView> = {}) {
   clients.push(client);
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/app/config/captain']}>
+      <MemoryRouter initialEntries={[path]}>
         <FeedbackProvider>
           <Routes>
+            <Route path="/app/config/:tab" element={<CaptainTab />} />
             <Route path="/app/config/:tab/*" element={<CaptainTab />} />
           </Routes>
         </FeedbackProvider>
@@ -49,17 +50,26 @@ function open(account: Partial<CaptainAccountView> = {}) {
   );
 }
 
-it('mostra as funcionalidades, quem usa e o uso do mês, sem falar de chave nem de provedor', async () => {
+it('abre nas funcionalidades, com o menu lateral, sem falar de chave nem de provedor', async () => {
   open();
   expect(await screen.findByText('Botão Captain nos textos')).toBeTruthy();
   expect(screen.getByText('Captain')).toBeTruthy();
-  // «Base de conhecimento» é o nome da funcionalidade e também o do uso do mês: a dica distingue a linha.
   expect(screen.getByText(/O Captain aprende com os documentos do escritório/)).toBeTruthy();
-  expect(screen.getByText('Toda a equipe')).toBeTruthy();
-  expect(screen.getByText(/de 100 incluídas/)).toBeTruthy();
-  expect(await screen.findByText('Ana Souza')).toBeTruthy();
+  const nav = screen.getByRole('navigation', { name: 'Configurações do Captain' });
+  for (const label of ['Funcionalidades', 'Utilização', 'Uso e consumo', 'Assistente do escritório'])
+    expect(nav.textContent).toContain(label);
+  expect(screen.queryByText('Toda a equipe')).toBeNull();
   expect(screen.queryByText(/chave/i)).toBeNull();
   expect(screen.queryByText(/ChatGPT|Claude|Anthropic/)).toBeNull();
+});
+
+it('mostra quem usa em Utilização e o uso do mês em Uso e consumo', async () => {
+  open({}, '/app/config/captain/access');
+  expect(await screen.findByText('Toda a equipe')).toBeTruthy();
+  cleanup();
+  open({}, '/app/config/captain/usage');
+  expect(await screen.findByText(/de 100 incluídas/)).toBeTruthy();
+  expect(await screen.findByText('Ana Souza')).toBeTruthy();
 });
 
 it('liga uma funcionalidade desligada', async () => {
@@ -72,7 +82,7 @@ it('liga uma funcionalidade desligada', async () => {
 });
 
 it('restringe o uso aos administradores', async () => {
-  open();
+  open({}, '/app/config/captain/access');
   const put = vi.spyOn(api, 'put').mockResolvedValue({ ...ACCOUNT, members: 'ADMINS' } as never);
   fireEvent.click(await screen.findByLabelText('Só administradores'));
   await waitFor(() => expect(put).toHaveBeenCalledWith('/captain/account', { members: 'ADMINS' }));

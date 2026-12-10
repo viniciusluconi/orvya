@@ -3,10 +3,12 @@ import type { ActivityStatus } from '@orvya/shared';
 import { RowActionButton } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 
+// Concluídas e canceladas com aspecto de desativado (10/12/2026): círculo cheio no cinza claro das bordas. O botão segue
+// clicável, para reabrir e marcar como não concluída.
 const statusColors = {
   OPEN: 'border-muted-foreground bg-transparent',
-  DONE: 'border-success bg-success',
-  CANCELED: 'border-destructive bg-destructive',
+  DONE: 'border-border bg-border',
+  CANCELED: 'border-border bg-border',
 } satisfies Record<ActivityStatus, string>;
 
 /** Círculo de concluir das listagens de atividades: sem fundo em repouso (`no-fill`); o hover é o das ações da lista (`[data-row-action]`, styles/global.css). */

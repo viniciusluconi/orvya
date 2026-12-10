@@ -1,7 +1,9 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Banner, Dropdown, IconButton, Icon, Skeleton, Tabs } from '@orvya/ui';
+import { Banner, Dropdown, IconButton, Icon, Skeleton } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
+import { captainConfigHref, type KnowledgeSection } from '@/modules/captain/configLinks';
 import { CaptainMark } from '@/modules/captain/icons';
 import { ASSISTANTS_KEY, knowledgeApi } from './api';
 
@@ -10,25 +12,12 @@ const DocumentsPanel = lazy(() => import('./DocumentsPanel'));
 const ResponsesPanel = lazy(() => import('./ResponsesPanel'));
 const ScenariosPanel = lazy(() => import('./ScenariosPanel'));
 const ToolsPanel = lazy(() => import('./ToolsPanel'));
-const PlaygroundPanel = lazy(() => import('./PlaygroundPanel'));
-
-const SECTIONS = [
-  { key: 'assistants', label: 'Assistentes' },
-  { key: 'documents', label: 'Documentos' },
-  { key: 'responses', label: 'Perguntas' },
-  { key: 'scenarios', label: 'Cenários' },
-  { key: 'tools', label: 'Ferramentas' },
-  { key: 'playground', label: 'Playground' },
-] as const;
-
-type Section = (typeof SECTIONS)[number]['key'];
 
 /**
- * Configurações › Captain › Base de conhecimento: os assistentes do escritório e tudo o que eles sabem — documentos,
- * perguntas revisadas, cenários, ferramentas — mais o Playground para experimentar antes de a equipe usar.
+ * Configurações › Captain › Assistente do escritório: os assistentes e tudo o que eles sabem — documentos, perguntas
+ * revisadas, cenários e ferramentas. Cada parte é um subitem do menu lateral (`section` vem da rota).
  */
-export default function KnowledgePage() {
-  const [section, setSection] = useState<Section>('assistants');
+export default function KnowledgePage({ section }: { section: KnowledgeSection }) {
   const [assistantId, setAssistantId] = useState<string | null>(null);
   const q = useQuery({
     queryKey: ASSISTANTS_KEY,
@@ -55,17 +44,10 @@ export default function KnowledgePage() {
     );
 
   const assistant = items.find((a) => a.id === assistantId) ?? null;
-  const counts = {
-    documents: assistant?.documents ?? 0,
-    responses: assistant?.pendingResponses ?? 0,
-  };
-
-  const sectionLabel = SECTIONS.find((item) => item.key === section)?.label ?? '';
 
   return (
     <div className="flex flex-col gap-5">
-      {/* O cabeçalho do Chatwoot: o assistente em que se está trabalhando, com a seta para trocar, um traço e o nome da
-          seção (`components-next/captain/PageLayout.vue`). */}
+      {/* O assistente em que se está trabalhando, com a seta para trocar; a seção fica marcada no menu lateral. */}
       {assistant !== null && (
         <div className="flex flex-wrap items-center gap-3">
           <span className="flex items-center gap-2 text-xl font-medium">
@@ -86,31 +68,13 @@ export default function KnowledgePage() {
               )}
             />
           )}
-          <span aria-hidden className="h-4 w-0.5 rounded-full bg-border" />
-          <span className="text-xl font-medium text-muted-foreground">{sectionLabel}</span>
         </div>
       )}
 
-      <Tabs
-        value={section}
-        onChange={setSection}
-        ariaLabel="Base de conhecimento do Captain"
-        items={SECTIONS.map((item) => ({
-          ...item,
-          count:
-            item.key === 'assistants'
-              ? items.length
-              : item.key === 'documents'
-                ? counts.documents
-                : item.key === 'responses'
-                  ? counts.responses
-                  : undefined,
-        }))}
-      />
-
       {section !== 'assistants' && assistant === null && (
         <Banner tone="info">
-          Crie um assistente em «Assistentes» para começar a montar a base de conhecimento.
+          Crie um assistente em <Link to={captainConfigHref('assistant', 'assistants')}>Assistentes</Link>{' '}
+          para começar a montar a base de conhecimento.
         </Banner>
       )}
 
@@ -122,7 +86,6 @@ export default function KnowledgePage() {
             {section === 'responses' && <ResponsesPanel assistantId={assistant.id} />}
             {section === 'scenarios' && <ScenariosPanel assistantId={assistant.id} />}
             {section === 'tools' && <ToolsPanel assistantId={assistant.id} />}
-            {section === 'playground' && <PlaygroundPanel assistantId={assistant.id} />}
           </>
         )}
       </Suspense>

@@ -3,27 +3,46 @@ import {
   useEffect,
   useId,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
-  type ClipboardEvent,
   type DragEvent,
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { Dropdown, Icon, IconButton, Tooltip, useToast } from '@orvya/ui';
+import { Icon, useToast } from '@orvya/ui';
 import type { IconName } from '@orvya/ui/icons';
+import { DropdownMenuSeparator } from '@orvya/ui/shadcn/dropdown-menu';
 import { cn } from '@orvya/ui/lib/utils';
+import {
+  PromptInput,
+  PromptInputActionAddAttachments,
+  PromptInputActionMenu,
+  PromptInputActionMenuContent,
+  PromptInputActionMenuItem,
+  PromptInputActionMenuTrigger,
+  PromptInputAttachment,
+  PromptInputAttachments,
+  PromptInputBody,
+  PromptInputHeader,
+  PromptInputProvider,
+  PromptInputSubmit,
+  PromptInputTextarea,
+  PromptInputTools,
+  usePromptInputController,
+  type PromptInputFileFilter,
+  type PromptInputMessage,
+} from '@/components/ai-elements/prompt-input';
 import { APP_NAV_ICONS } from '@/layouts/navIcons';
 import { errorMessage } from '@/lib/api';
 import { MENTION_META, searchMentions, type ChatMention, type ChatSkill, type MentionType } from './api';
 import {
   ATTACHMENT_ACCEPT,
   MAX_ATTACHMENTS,
-  addAttachments,
   attachmentIcon,
-  formatSize,
-  releaseAttachment,
+  checkAttachments,
+  toComposerAttachment,
   type ComposerAttachment,
 } from './attachments';
 
@@ -61,6 +80,15 @@ export const mentionIcon = (type: MentionType): IconName => MENTION_ICON[type] ?
 const MENTION_TRIGGER = /(?:^|\s)@((?:[^\s@]+(?: [^\s@]+){0,4} ?)?)$/u;
 const SKILL_TRIGGER = /(?:^|\s)\/([\p{L}\p{N}-]{0,30})$/u;
 const MAX_MENTIONS = 6;
+/** Dicas do campo vazio, uma por vez, a cada 5 s, nesta ordem. */
+const HINTS = [
+  'Pergunte qualquer coisa...',
+  'Digite @ para selecionar processos, pessoas, atividades...',
+  'Digite / para usar uma habilidade',
+];
+const HINT_MS = 5000;
+/** Tempo do esmaecer entre uma dica e a seguinte. */
+const HINT_FADE_MS = 250;
 
 const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
@@ -103,40 +131,50 @@ interface ComposerProps {
   onSubmit: (value: ComposerSubmit) => void;
   onStop: () => void;
   onNewChat?: () => void;
-  /** Avisa quando o campo passa a ter (ou deixa de ter) texto: é o que faz o Captain digitar junto. */
-  onTypingChange?: (typing: boolean) => void;
 }
 
 /**
- * Caixa de mensagem do chat do Captain: o texto cresce com o conteúdo; "@" cita um item do escritório (processo,
- * contato, atividade, documento ou publicação, buscados no servidor com as permissões de quem pergunta) e "/" escolhe uma
- * habilidade (instruções prontas para uma tarefa do dia a dia). Os itens e a habilidade viram selos acima do texto e
- * seguem para o servidor como ids, conferidos lá. Enter envia, Shift+Enter quebra a linha; com a lista aberta, as setas
- * escolhem, Enter ou Tab confirmam e Escape fecha.
+ * Caixa de mensagem do chat do Captain, no Prompt Input do AI Elements (components/ai-elements/prompt-input.tsx): o texto
+ * cresce com o conteúdo; "@" cita um item do escritório (processo, contato, atividade, documento ou publicação, buscados
+ * no servidor com as permissões de quem pergunta) e "/" escolhe uma habilidade (instruções prontas para uma tarefa do dia
+ * a dia). Os itens e a habilidade viram selos acima do texto e seguem para o servidor como ids, conferidos lá; os anexos
+ * (colados, arrastados ou do "+") são conferidos ao entrar, com os tipos e limites do servidor. Enter envia, Shift+Enter
+ * quebra a linha; com a lista aberta, as setas escolhem, Enter ou Tab confirmam e Escape fecha.
  */
-export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Composer(
-  {
-    skills,
-    mentionTypes,
-    usable,
-    unusableReason,
-    busy,
-    autoFocus,
-    hero,
-    onSubmit,
-    onStop,
-    onNewChat,
-    onTypingChange,
-  },
+export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Composer(props, ref) {
+  const toast = useToast();
+  // Recria a cada render: a caixa lê sempre a versão atual (o `usable` de agora).
+  const filterFiles: PromptInputFileFilter = (incoming, current) => {
+    if (!props.usable) return [];
+    const { files, error } = checkAttachments(
+      current.map((f) => ({ size: f.file?.size ?? 0 })),
+      incoming,
+    );
+    if (error) toast.error(error);
+    return files;
+  };
+  return (
+    <PromptInputProvider filterFiles={filterFiles}>
+      <ComposerBox ref={ref} {...props} />
+    </PromptInputProvider>
+  );
+});
+
+const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerBox(
+  { skills, mentionTypes, usable, unusableReason, busy, autoFocus, hero, onSubmit, onStop, onNewChat },
   ref,
 ) {
-  const [text, setText] = useState('');
+  const { textInput, attachments } = usePromptInputController();
+  const text = textInput.value;
+  const setText = textInput.setInput;
+  const files = attachments.files;
   const [mentions, setMentions] = useState<ChatMention[]>([]);
   const [skill, setSkill] = useState<ChatSkill | null>(null);
-  const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
   const [dragging, setDragging] = useState(false);
-  const fileInput = useRef<HTMLInputElement>(null);
-  const toast = useToast();
+  /** Texto que não cabe na linha única: a caixa abre, com o campo na largura toda e os botões embaixo. */
+  const [expanded, setExpanded] = useState(false);
+  /** Largura da caixa: ao mudar (janela, painel), o texto pode passar a caber ou não na linha. */
+  const [boxWidth, setBoxWidth] = useState(0);
   const [picker, setPicker] = useState<Picker | null>(null);
   const [mentionType, setMentionType] = useState<MentionType | null>(null);
   const [active, setActive] = useState(0);
@@ -153,25 +191,78 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   const dismissed = useRef<number | null>(null);
   /** "@" posto pelo próprio composer (habilidade que pede um item): o Escape com a busca vazia o retira. */
   const autoAt = useRef<number | null>(null);
+  /** Escolha feita no menu "+": ao fechar, o foco vai para o campo (e não volta ao botão). */
+  const menuChose = useRef(false);
   const listId = useId();
   const optionId = (n: number) => `${listId}-o${n}`;
 
-  // Altura do campo acompanha o texto (até o limite do CSS, depois rola).
   useEffect(() => {
+    const el = root.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) => setBoxWidth(Math.round(entry.contentRect.width)));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // A caixa começa numa linha: + | campo | enviar (captain.css). Quando o texto não cabe nela (quebra de linha ou texto
+  // mais largo que o campo), ela abre: o campo passa a ocupar a largura toda e os botões descem. Só volta à linha única
+  // quando o campo esvazia, para não pular a cada letra apagada. A altura do campo acompanha o texto até o limite do
+  // CSS, depois rola. Vazio, o campo fica numa linha mesmo com um placeholder comprido (o `field-sizing` do Prompt Input
+  // mediria o placeholder inteiro). Roda antes da pintura: a troca de formato não pisca.
+  useLayoutEffect(() => {
     const el = input.current;
     if (!el) return;
+    const style = getComputedStyle(el);
+    const px = (value: string) => parseFloat(value) || 0;
+    const line = px(style.lineHeight) || px(style.fontSize) * 1.5;
+    const oneLine = Math.max(line + px(style.paddingTop) + px(style.paddingBottom), px(style.minHeight));
+    if (!text) {
+      el.style.height = `${oneLine}px`;
+      if (expanded) setExpanded(false);
+      return;
+    }
     el.style.height = 'auto';
+    if (!expanded && (text.includes('\n') || el.scrollHeight > oneLine + 1)) {
+      // O efeito roda de novo com a caixa aberta e acerta a altura na largura nova.
+      setExpanded(true);
+      return;
+    }
     el.style.height = `${el.scrollHeight}px`;
-  }, [text, hero]);
+  }, [text, hero, expanded, boxWidth]);
 
   useEffect(() => {
     if (autoFocus) input.current?.focus({ preventScroll: true });
   }, [autoFocus]);
 
-  const typing = text.trim() !== '';
+  // Dicas do campo vazio: a cada 5 s a atual esmaece, troca e volta.
+  const rotating = usable && !skill && !text;
+  const hintsId = useId();
+  const [hint, setHint] = useState(0);
+  const [hintShown, setHintShown] = useState(true);
   useEffect(() => {
-    onTypingChange?.(typing);
-  }, [typing, onTypingChange]);
+    if (!rotating) return;
+    let swap: ReturnType<typeof setTimeout> | undefined;
+    const timer = setInterval(() => {
+      setHintShown(false);
+      swap = setTimeout(() => {
+        setHint((n) => (n + 1) % HINTS.length);
+        setHintShown(true);
+      }, HINT_FADE_MS);
+    }, HINT_MS);
+    return () => {
+      clearInterval(timer);
+      clearTimeout(swap);
+      setHintShown(true);
+    };
+  }, [rotating]);
+
+  // Arquivo novo na caixa (do "+", colado ou arrastado): o foco volta para o texto.
+  const fileCount = files.length;
+  const lastFileCount = useRef(fileCount);
+  useEffect(() => {
+    if (fileCount > lastFileCount.current) input.current?.focus({ preventScroll: true });
+    lastFileCount.current = fileCount;
+  }, [fileCount]);
 
   /** Lê o gatilho no texto antes do cursor. */
   const detect = (value: string, caret: number) => {
@@ -297,7 +388,6 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     dismissed.current = null;
     setPicker({ kind, query: '', start: at - 1, end: at });
     setActive(0);
-    // Foco já agora (o menu "+" vê o campo focado e não devolve o foco ao botão); o cursor, depois do novo texto.
     input.current?.focus({ preventScroll: true });
     requestAnimationFrame(() => input.current?.setSelectionRange(at, at));
     return at - 1;
@@ -345,47 +435,23 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     setPicker(null);
   };
 
-  const addFiles = (files: File[]) => {
-    if (!files.length || !usable) return;
-    const { list, error } = addAttachments(attachments, files);
-    setAttachments(list);
-    if (error) toast.error(error);
-    input.current?.focus({ preventScroll: true });
-  };
-  const removeAttachment = (a: ComposerAttachment) => {
-    releaseAttachment(a);
-    setAttachments((list) => list.filter((x) => x.id !== a.id));
-  };
-  // Colar (Ctrl+V): prints e arquivos copiados viram anexos. Texto colado junto (planilha, página) continua sendo texto.
-  const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
-    const files = Array.from(e.clipboardData?.files ?? []);
-    if (!files.length) return;
-    const pasted = e.clipboardData.getData('text/plain').trim();
-    if (pasted && !files.some((f) => f.name === pasted)) return;
-    e.preventDefault();
-    addFiles(files);
-  };
   const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
-  const onDragOver = (e: DragEvent<HTMLDivElement>) => {
-    if (!hasFiles(e) || !usable) return;
-    e.preventDefault();
-    setDragging(true);
-  };
-  const onDrop = (e: DragEvent<HTMLDivElement>) => {
-    setDragging(false);
-    if (!hasFiles(e)) return;
-    e.preventDefault();
-    addFiles(Array.from(e.dataTransfer.files));
-  };
 
-  const canSend = usable && !busy && (!!text.trim() || !!skill || attachments.length > 0);
-  const submit = () => {
-    if (!canSend) return;
-    onSubmit({ content: text.trim(), mentions, skill, attachments });
-    setText('');
+  const canSend = usable && !busy && (!!text.trim() || !!skill || files.length > 0);
+  /** O envio do Prompt Input (Enter ou o botão): devolve `false` quando não envia, e a caixa fica como está. */
+  const submit = (message: PromptInputMessage) => {
+    if (!canSend) return false;
+    const stamp = Date.now();
+    onSubmit({
+      content: message.text.trim(),
+      mentions,
+      skill,
+      attachments: message.files.flatMap((f, n) =>
+        f.file ? [toComposerAttachment(f.file, `${stamp}-${n}`)] : [],
+      ),
+    });
     setMentions([]);
     setSkill(null);
-    setAttachments([]);
     setPicker(null);
     setMentionType(null);
     dismissed.current = null;
@@ -412,7 +478,8 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       setText(value.content);
       setMentions(value.mentions);
       setSkill(value.skill);
-      setAttachments(value.attachments ?? []);
+      attachments.clear();
+      if (value.attachments?.length) attachments.add(value.attachments.map((a) => a.file));
     },
     prefill: ({ text: value, skill: s, mention }) => {
       const base = value ?? text;
@@ -438,6 +505,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     },
   }));
 
+  // Roda antes do teclado do Prompt Input: o que for usado aqui (lista aberta, selos) não chega a ele.
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.nativeEvent.isComposing) return;
     if (picker) {
@@ -466,25 +534,23 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
         return;
       }
     }
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === 'Backspace' && !text && input.current?.selectionStart === 0 && (mentions.length || skill)) {
+      // Campo vazio: o Backspace tira o último selo (o item citado e, depois, a habilidade); os anexos, só depois.
       e.preventDefault();
-      submit();
-      return;
-    }
-    if (e.key === 'Backspace' && !text && input.current?.selectionStart === 0) {
-      // Campo vazio: o Backspace tira o último selo (o item citado e, depois, a habilidade).
       if (mentions.length) setMentions((list) => list.slice(0, -1));
-      else if (skill) setSkill(null);
+      else setSkill(null);
     }
   };
 
+  // Sem habilidade e com o Captain disponível, o campo vazio mostra as dicas que se alternam (o placeholder nativo não
+  // tem transição, então elas ficam num texto sobreposto ao campo). Com habilidade, vale a pergunta dela; indisponível, o
+  // motivo.
   const placeholder = !usable
     ? (unusableReason ?? 'O Captain não está disponível agora.')
     : skill
       ? skill.placeholder
-      : hero
-        ? 'Pergunte ao Captain… use @ para citar um processo, contato ou documento e / para as habilidades'
-        : 'Responda ou peça outra coisa… (@ cita, / habilidades)';
+      : // Vazio, não `undefined`: sem placeholder o Prompt Input poria o dele por baixo das dicas.
+        '';
 
   let optionIndex = -1;
   const option = (content: ReactNode, value: ChatMention | ChatSkill, key: string) => {
@@ -515,21 +581,23 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   };
 
   const typeTabs: (MentionType | null)[] = [null, ...mentionTypes];
+  const menuItem = (run: () => void) => () => {
+    menuChose.current = true;
+    run();
+  };
 
   return (
-    <div ref={root} className="relative">
-      <input
-        ref={fileInput}
-        type="file"
-        multiple
-        hidden
-        accept={ATTACHMENT_ACCEPT}
-        aria-label="Anexar imagem ou arquivo"
-        onChange={(e) => {
-          addFiles(Array.from(e.target.files ?? []));
-          e.target.value = '';
-        }}
-      />
+    <div
+      ref={root}
+      className="relative"
+      onDragOver={(e) => {
+        if (hasFiles(e) && usable) setDragging(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+      }}
+      onDrop={() => setDragging(false)}
+    >
       {picker && (
         <div className="absolute inset-x-0 bottom-full z-30 mb-2 overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-lg">
           {picker.kind === 'mention' && (
@@ -647,208 +715,156 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
               </li>
             )}
           </ul>
-          <p className="m-0 hidden border-t border-border px-2.5 py-1 text-[10px] text-muted-foreground sm:block">
-            <kbd className="font-sans">↑</kbd> <kbd className="font-sans">↓</kbd> navegar ·{' '}
-            <kbd className="font-sans">Enter</kbd> escolher · <kbd className="font-sans">Esc</kbd> fechar
-          </p>
         </div>
       )}
 
-      <div
-        className={cn(
-          // O foco é da moldura inteira, nos cantos e na cor do Captain (captain.css), e não do campo de texto.
-          // A caixa do `CopilotInput.vue` do Chatwoot: fundo suave, borda fina e canto médio, sem sombra.
-          'captain-composer flex flex-col rounded-lg border border-border bg-muted/50',
-          dragging && 'border-dashed border-primary',
-        )}
-        onDragOver={onDragOver}
-        onDragLeave={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
-        }}
-        onDrop={onDrop}
+      {/* A moldura (o InputGroup do Prompt Input) leva o foco e o arrastar na cor do Captain, e a grade da linha única
+          (data-composer-area) vem de captain.css. */}
+      <PromptInput
+        accept={ATTACHMENT_ACCEPT}
+        multiple
+        onSubmit={submit}
+        className="captain-composer"
+        data-dragging={dragging || undefined}
+        data-expanded={expanded || undefined}
       >
-        {attachments.length > 0 && (
-          <ul
-            className="m-0 flex list-none flex-wrap gap-1.5 px-3 pt-2.5 pb-0"
-            aria-label="Arquivos anexados"
-          >
-            {attachments.map((a) => (
-              <li key={a.id} className="group relative" title={`${a.name} · ${formatSize(a.size)}`}>
-                {a.preview ? (
-                  <img
-                    src={a.preview}
-                    alt={a.name}
-                    className="block size-12 rounded-lg border border-border object-cover"
+        {(files.length > 0 || skill || mentions.length > 0) && (
+          <PromptInputHeader data-composer-area="header" className="gap-1.5 px-3 pt-2.5 pb-0">
+            <PromptInputAttachments role="list" aria-label="Arquivos anexados" className="gap-1.5 p-0">
+              {(file) => (
+                <PromptInputAttachment role="listitem" data={file} icon={attachmentIcon(file.mediaType)} />
+              )}
+            </PromptInputAttachments>
+            {(skill || mentions.length > 0) && (
+              <div className="flex flex-wrap gap-1.5" aria-label="Itens da mensagem">
+                {skill && (
+                  <Chip
+                    icon={skillIcon(skill.id)}
+                    label={`/${skill.label}`}
+                    tone="captain"
+                    onRemove={() => setSkill(null)}
+                    removeLabel={`Tirar a habilidade ${skill.label}`}
                   />
-                ) : (
-                  <span className="flex h-12 max-w-52 items-center gap-2 rounded-lg border border-border bg-muted py-1 pr-6 pl-2 text-xs">
-                    <Icon
-                      name={attachmentIcon(a.type)}
-                      size="sm"
-                      aria-hidden
-                      className="shrink-0 text-muted-foreground"
-                    />
-                    <span className="min-w-0">
-                      <span className="block truncate font-medium">{a.name}</span>
-                      <span className="block text-[11px] text-muted-foreground">{formatSize(a.size)}</span>
-                    </span>
-                  </span>
                 )}
-                <button
-                  type="button"
-                  aria-label={`Tirar ${a.name}`}
-                  onClick={() => removeAttachment(a)}
-                  className="absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-sm hover:text-foreground"
-                >
-                  <Icon name="times" size="xs" aria-hidden />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {(skill || mentions.length > 0) && (
-          <div className="flex flex-wrap gap-1.5 px-3 pt-2.5" aria-label="Itens da mensagem">
-            {skill && (
-              <Chip
-                icon={skillIcon(skill.id)}
-                label={`/${skill.label}`}
-                tone="captain"
-                onRemove={() => setSkill(null)}
-                removeLabel={`Tirar a habilidade ${skill.label}`}
-              />
+                {mentions.map((m) => (
+                  <Chip
+                    key={`${m.type}:${m.id}`}
+                    icon={mentionIcon(m.type)}
+                    label={m.label}
+                    title={`${MENTION_META[m.type].label}${m.sublabel ? ` · ${m.sublabel}` : ''}`}
+                    onRemove={() => setMentions((list) => list.filter((x) => x !== m))}
+                    removeLabel={`Tirar ${m.label}`}
+                  />
+                ))}
+              </div>
             )}
-            {mentions.map((m) => (
-              <Chip
-                key={`${m.type}:${m.id}`}
-                icon={mentionIcon(m.type)}
-                label={m.label}
-                title={`${MENTION_META[m.type].label}${m.sublabel ? ` · ${m.sublabel}` : ''}`}
-                onRemove={() => setMentions((list) => list.filter((x) => x !== m))}
-                removeLabel={`Tirar ${m.label}`}
-              />
-            ))}
-          </div>
+          </PromptInputHeader>
         )}
-        <textarea
-          ref={input}
-          rows={1}
-          value={text}
-          aria-label="Mensagem para o Captain"
-          aria-autocomplete="list"
-          aria-controls={picker ? listId : undefined}
-          aria-activedescendant={picker && options.length ? optionId(activeIndex) : undefined}
-          placeholder={placeholder}
-          disabled={!usable}
-          maxLength={8000}
-          onChange={(e) => {
-            setText(e.target.value);
-            detect(e.target.value, e.target.selectionStart ?? e.target.value.length);
-          }}
-          onSelect={(e) => {
-            const el = e.currentTarget;
-            if (el.selectionStart === el.selectionEnd) detect(el.value, el.selectionStart);
-          }}
-          onBlur={(e) => {
-            if (!root.current?.contains(e.relatedTarget as Node | null)) setPicker(null);
-          }}
-          onKeyDown={onKeyDown}
-          onPaste={onPaste}
-          className={cn(
-            'w-full resize-none border-0 bg-transparent px-3.5 text-[13px] leading-normal outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed',
-            hero ? 'min-h-11 max-h-60 pt-2.5 pb-1' : 'min-h-10 max-h-60 pt-2.5 pb-1',
-          )}
-        />
-        <div className="flex items-center gap-0.5 px-1.5 pb-1.5">
-          {/* Sem fundo em repouso; o cinza claro aparece no hover e com o menu aberto (05/12/2026). */}
-          <Dropdown
-            trigger={(p) => (
-              <IconButton
-                {...p}
-                size="icon-xs"
-                label="Mais opções"
-                disabled={!usable}
-                className="no-fill rounded-control-md transition-colors duration-150 enabled:hover:bg-secondary aria-expanded:bg-secondary"
-              >
-                <Icon name="plus" size="sm" aria-hidden />
-              </IconButton>
+        <PromptInputBody>
+          <PromptInputTextarea
+            ref={input}
+            rows={1}
+            aria-label="Mensagem para o Captain"
+            aria-autocomplete="list"
+            aria-controls={picker ? listId : undefined}
+            aria-activedescendant={picker && options.length ? optionId(activeIndex) : undefined}
+            placeholder={placeholder}
+            aria-describedby={rotating ? hintsId : undefined}
+            disabled={!usable}
+            maxLength={8000}
+            onChange={(e) => detect(e.target.value, e.target.selectionStart ?? e.target.value.length)}
+            onSelect={(e) => {
+              const el = e.currentTarget;
+              if (el.selectionStart === el.selectionEnd) detect(el.value, el.selectionStart);
+            }}
+            onBlur={(e) => {
+              if (!root.current?.contains(e.relatedTarget as Node | null)) setPicker(null);
+            }}
+            onKeyDown={onKeyDown}
+            data-composer-area="input"
+            className={cn(
+              'max-h-60 text-[13px] leading-normal disabled:cursor-not-allowed',
+              expanded
+                ? 'min-h-10 px-3.5 pt-3 pb-1'
+                : cn('overflow-hidden pr-2 pl-1', hero ? 'min-h-12 py-3.5' : 'min-h-11 py-3'),
             )}
-            items={[
-              {
-                label: 'Anexar imagem ou arquivo',
-                icon: <Icon name="paperclip" size="sm" aria-hidden />,
-                onClick: () => fileInput.current?.click(),
-                disabled: attachments.length >= MAX_ATTACHMENTS,
-              },
-              {
-                label: 'Usar uma habilidade',
-                icon: <Icon name="sparkles" size="sm" aria-hidden />,
-                onClick: () => insertTrigger('skill'),
-                disabled: !!skill,
-              },
-              {
-                label: 'Citar um item do Orvya',
-                icon: <Icon name={APP_NAV_ICONS.matters} size="sm" aria-hidden />,
-                onClick: () => openMentionFor(null),
-                disabled: mentions.length >= MAX_MENTIONS,
-              },
-              ...(onNewChat
-                ? [
-                    { separator: true },
-                    {
-                      label: 'Nova conversa',
-                      icon: <Icon name="pen-to-square" size="sm" aria-hidden />,
-                      onClick: onNewChat,
-                    },
-                  ]
-                : []),
-            ]}
           />
-          <Tooltip content="Citar processo, contato, atividade, documento ou publicação">
-            <button
-              type="button"
-              disabled={!usable}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => openMentionFor(null)}
-              className="hidden h-7 items-center gap-1 rounded-full px-2 text-xs text-muted-foreground transition-colors duration-150 enabled:hover:text-foreground disabled:opacity-50 sm:flex"
+          {rotating && (
+            <span
+              aria-hidden
+              data-composer-area="input"
+              className={cn(
+                'pointer-events-none flex min-w-0 items-center self-stretch pr-2 pl-1 text-[13px] leading-normal text-muted-foreground transition-opacity ease-out motion-reduce:transition-none',
+                hintShown ? 'opacity-100' : 'opacity-0',
+              )}
+              style={{ transitionDuration: `${HINT_FADE_MS}ms` }}
             >
-              <span className="font-semibold">@</span> Citar
-            </button>
-          </Tooltip>
-          <Tooltip content="Habilidades: resumir processo, calcular prazo, redigir minuta…">
-            <button
-              type="button"
-              disabled={!usable || !!skill}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => insertTrigger('skill')}
-              className="hidden h-7 items-center gap-1 rounded-full px-2 text-xs text-muted-foreground transition-colors duration-150 enabled:hover:text-foreground disabled:opacity-50 sm:flex"
-            >
-              <span className="font-semibold">/</span> Habilidades
-            </button>
-          </Tooltip>
-          <span className="ml-auto flex items-center gap-2">
-            {busy ? (
-              <IconButton
-                size="icon-xs"
-                label="Parar a resposta"
-                className="no-fill text-muted-foreground hover:text-primary"
-                onClick={onStop}
-              >
-                <Icon name="square" size="sm" aria-hidden className="[&_svg]:fill-current" />
-              </IconButton>
-            ) : (
-              <IconButton
-                size="icon-xs"
-                label="Enviar"
-                className="no-fill text-muted-foreground enabled:hover:text-primary"
-                disabled={!canSend}
-                onClick={submit}
-              >
-                <Icon name="arrow-up" size="sm" aria-hidden />
-              </IconButton>
-            )}
+              <span className="truncate">{HINTS[hint]}</span>
+            </span>
+          )}
+          <span id={hintsId} className="sr-only">
+            {HINTS.join(' ')}
           </span>
+        </PromptInputBody>
+        <PromptInputTools
+          data-composer-area="tools"
+          className={cn('px-1.5', expanded ? 'h-10' : hero ? 'h-12' : 'h-11')}
+        >
+          <PromptInputActionMenu>
+            <PromptInputActionMenuTrigger
+              aria-label="Mais opções"
+              title="Mais opções"
+              size="icon-xs"
+              disabled={!usable}
+              className="aria-expanded:bg-secondary enabled:hover:bg-secondary"
+            />
+            <PromptInputActionMenuContent
+              onCloseAutoFocus={(e) => {
+                if (!menuChose.current) return;
+                menuChose.current = false;
+                e.preventDefault();
+                input.current?.focus({ preventScroll: true });
+              }}
+            >
+              <PromptInputActionAddAttachments
+                disabled={files.length >= MAX_ATTACHMENTS}
+                onSelect={() => (menuChose.current = true)}
+              />
+              <PromptInputActionMenuItem disabled={!!skill} onSelect={menuItem(() => insertTrigger('skill'))}>
+                <Icon name="sparkles" className="size-4" aria-hidden /> Usar uma habilidade
+              </PromptInputActionMenuItem>
+              <PromptInputActionMenuItem
+                disabled={mentions.length >= MAX_MENTIONS}
+                onSelect={menuItem(() => openMentionFor(null))}
+              >
+                <Icon name={APP_NAV_ICONS.matters} className="size-4" aria-hidden /> Citar um item do Orvya
+              </PromptInputActionMenuItem>
+              {onNewChat && (
+                <>
+                  <DropdownMenuSeparator />
+                  <PromptInputActionMenuItem onSelect={onNewChat}>
+                    <Icon name="pen-to-square" className="size-4" aria-hidden /> Nova conversa
+                  </PromptInputActionMenuItem>
+                </>
+              )}
+            </PromptInputActionMenuContent>
+          </PromptInputActionMenu>
+        </PromptInputTools>
+        <div
+          data-composer-area="submit"
+          className={cn('flex items-center px-1.5', expanded ? 'h-10' : hero ? 'h-12' : 'h-11')}
+        >
+          {/* Neutro, com o ícone no cinza escuro do texto (o tamanho de ícone do InputGroup o deixaria no cinza claro). */}
+          <PromptInputSubmit
+            status={busy ? 'streaming' : 'ready'}
+            onStop={onStop}
+            disabled={!canSend}
+            size="icon-xs"
+            variant="secondary"
+            className="rounded-full text-foreground hover:text-foreground"
+          />
         </div>
-      </div>
+      </PromptInput>
     </div>
   );
 });
@@ -873,7 +889,7 @@ function Chip({
       title={title}
       className={cn(
         'inline-flex max-w-full items-center gap-1.5 rounded-full border py-0.5 pr-1 pl-2 text-xs',
-        tone === 'captain' ? 'captain-chip font-medium' : 'border-border bg-muted',
+        tone === 'captain' ? 'captain-chip font-medium' : 'border-border bg-muted text-foreground',
       )}
     >
       <Icon name={icon} size="xs" aria-hidden />
