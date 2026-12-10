@@ -110,6 +110,14 @@ return [
     // do token de acesso, em hexadecimal. Em branco, as rotas não existem (404).
     'atende_tools_token_hash' => env('ATENDE_TOOLS_TOKEN_HASH') ?: null,
 
+    // Super Admins como agentes do atende.orvya.net (Libredesk), pelo LibredeskSyncService: endereço do Libredesk e a chave
+    // de API de um agente de lá com permissão de gerenciar usuários (`users:manage`), no formato "chave:segredo". Sem os
+    // dois, a sincronização fica desligada e a Equipe Superadmin não mostra as opções do Libredesk.
+    'libredesk' => [
+        'url' => rtrim((string) env('LIBREDESK_URL'), '/') ?: null,
+        'api_key' => env('LIBREDESK_API_KEY') ?: null,
+    ],
+
     // Notificações push do app do iPhone (APNs, autenticação por token). `key_p8`: conteúdo do .p8 (PEM) ou o mesmo em
     // base64. Sem `key_id` ou `key_p8`, o envio fica desligado (App\Modules\Alerts\ApnsClient::configured).
     'fcm' => ['project' => env('FCM_PROJECT_ID'), 'email' => env('FCM_CLIENT_EMAIL'), 'private_key' => env('FCM_PRIVATE_KEY')],

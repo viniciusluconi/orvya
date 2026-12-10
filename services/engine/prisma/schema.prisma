@@ -69,6 +69,8 @@ model User {
   platformAreas           PlatformArea[]  @default([CLIENTS, BILLING, PLATFORM, OPERATIONS])
   platformRoleGrantedAt   DateTime?
   platformRoleGrantedById String?
+  libredeskAccess         Boolean         @default(false)
+  libredeskRole           String?
   isActive                Boolean         @default(true)
   failedLoginCount        Int             @default(0)
   lockedUntil             DateTime?

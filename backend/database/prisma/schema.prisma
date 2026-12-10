@@ -69,6 +69,9 @@ model User {
   platformAreas           PlatformArea[]  @default([CLIENTS, BILLING, PLATFORM, OPERATIONS])
   platformRoleGrantedAt   DateTime?
   platformRoleGrantedById String?
+  /// "Acesso ao Libredesk" e "Função Libredesk" da Equipe Superadmin (só para SUPER_ADMIN ativo). Ver LibredeskAgent.
+  libredeskAccess         Boolean         @default(false)
+  libredeskRole           String?
   isActive                Boolean         @default(true)
   failedLoginCount        Int             @default(0)
   lockedUntil             DateTime?
@@ -3028,4 +3031,21 @@ model CaptainToolCall {
 
   @@unique([runId, callId])
   @@index([tenantId, status])
+}
+
+/// Agente do atende.orvya.net (Libredesk) criado ou adotado pelo Orvya para um Super Admin (LibredeskSyncService).
+/// `userId` vira nulo quando o usuário é excluído: o agente ainda é desativado lá antes de o vínculo sumir. O Orvya só
+/// mexe nos agentes que estão aqui. Tabela de plataforma, só para o orvya_admin.
+model LibredeskAgent {
+  id        String    @id @default(cuid())
+  userId    String?   @unique
+  /// Id do agente no Libredesk; nulo enquanto a criação não deu certo.
+  agentId   Int?      @unique
+  email     String
+  role      String?
+  enabled   Boolean   @default(false)
+  syncedAt  DateTime?
+  lastError String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 }

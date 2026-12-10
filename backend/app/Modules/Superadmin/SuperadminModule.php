@@ -6,6 +6,7 @@ use App\Core\Database\DatabaseRuntime;
 use App\Core\Errors\Errors;
 use App\Core\Jobs\JobHandle;
 use App\Core\Jobs\JobsService;
+use App\Modules\Superadmin\Libredesk\LibredeskSyncService;
 use Illuminate\Queue\Events\Looping;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
@@ -38,6 +39,11 @@ class SuperadminModule extends ServiceProvider
         $jobs->register(PlatformConfigService::STORAGE_COPY_JOB, static function (array $d, JobHandle $job) {
             app(PlatformConfigService::class)->copyStorage($job->id);
         }, JobsService::LONG);
+
+        // Super Admins como agentes do Libredesk: logo depois de cada mudança na Equipe e numa conferência a cada 10 minutos.
+        $jobs->register(LibredeskSyncService::JOB, static fn (array $d) => app(LibredeskSyncService::class)
+            ->run(is_string($d['userId'] ?? null) ? $d['userId'] : null));
+        $jobs->cron(LibredeskSyncService::CRON, LibredeskSyncService::CRON_PATTERN, static fn () => app(LibredeskSyncService::class)->reconcile());
 
         Event::listen(Looping::class, static fn () => app(DatabaseRuntime::class)->workerLoop());
     }

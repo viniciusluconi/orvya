@@ -61,9 +61,21 @@ const admins = (areas: PlatformArea[] = [...PLATFORM_AREAS]) => [
   },
 ];
 
-function renderPage(rows = admins()) {
+const NO_LIBREDESK = { configured: false, roles: [], defaultRole: 'Agent', error: null };
+const LIBREDESK = { configured: true, roles: ['Agent', 'Admin'], defaultRole: 'Agent', error: null };
+const ld = (status: string, access: boolean, role: string | null = null, error: string | null = null) => ({
+  access,
+  role,
+  status,
+  agentId: access ? 12 : null,
+  error,
+  syncedAt: null,
+});
+
+function renderPage(rows: unknown[] = admins(), libredesk: unknown = NO_LIBREDESK) {
   vi.spyOn(api, 'get').mockImplementation(async (path) => {
     if (path === '/superadmin/admins') return rows as never;
+    if (path === '/superadmin/libredesk') return libredesk as never;
     if (path === '/superadmin/audit-logs') return { data: [], page: 1, pageSize: 20, total: 4 } as never;
     throw new Error(`GET inesperado: ${path}`);
   });
@@ -192,5 +204,59 @@ describe('Equipe Superadmin', () => {
     // A página é só a equipe: sem indicadores, ela não consulta o histórico de atividades.
     expect(api.get).not.toHaveBeenCalledWith('/superadmin/audit-logs', expect.anything(), expect.anything());
     expect(screen.queryByRole('region', { name: 'Indicadores' })).toBeNull();
+  });
+
+  it('sem a integração do Libredesk, não mostra coluna nem botão', async () => {
+    renderPage();
+    await screen.findByText('root@example.test');
+    expect(screen.queryByRole('columnheader', { name: 'Libredesk' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Libredesk' })).toBeNull();
+  });
+
+  it('mostra a situação no Libredesk e concede acesso ao administrador padrão com a função escolhida', async () => {
+    const put = vi.spyOn(api, 'put').mockResolvedValue({});
+    const [root, other] = admins();
+    renderPage(
+      [
+        { ...root, libredesk: ld('OFF', false) },
+        { ...other, libredesk: ld('ERROR', true, 'Admin', 'O Libredesk recusou a chave de API.') },
+      ],
+      LIBREDESK,
+    );
+    const otherRow = (await screen.findByText('other@example.test')).closest('tr')!;
+    expect(within(otherRow).getByText('Erro')).toBeTruthy();
+    expect(within(otherRow).getByText('Admin')).toBeTruthy();
+    const rootRow = screen.getByText('root@example.test').closest('tr')!;
+    expect(within(rootRow).getByText('Sem acesso')).toBeTruthy();
+    // O padrão não tem Permissões, mas tem Libredesk.
+    expect(within(rootRow).queryByRole('button', { name: 'Permissões' })).toBeNull();
+    fireEvent.click(within(rootRow).getByRole('button', { name: 'Libredesk' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Libredesk · Criado na instalação' });
+    const role = within(dialog).getByRole('combobox', { name: 'Função Libredesk' }) as HTMLSelectElement;
+    expect(role.disabled).toBe(true);
+    expect((within(dialog).getByRole('button', { name: 'Salvar' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Acesso ao Libredesk' }));
+    fireEvent.change(role, { target: { value: 'Admin' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+    await waitFor(() =>
+      expect(put).toHaveBeenCalledExactlyOnceWith('/superadmin/admins/root/libredesk', {
+        access: true,
+        role: 'Admin',
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Libredesk · Criado na instalação' })).toBeNull(),
+    );
+  });
+
+  it('a falha da última sincronização aparece no formulário do Libredesk', async () => {
+    const [, other] = admins();
+    renderPage(
+      [{ ...other, libredesk: ld('ERROR', true, 'Admin', 'O Libredesk não respondeu.') }],
+      LIBREDESK,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Libredesk' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Libredesk · Outro administrador' });
+    expect(within(dialog).getByText('Última sincronização falhou: O Libredesk não respondeu.')).toBeTruthy();
   });
 });

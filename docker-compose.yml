@@ -67,6 +67,9 @@ x-php-env: &php-env
   # Servidor MCP do atendimento, para o assistente do Chatwoot: SHA-256 do token. Em branco, fica desligado.
   SUPPORT_MCP_TOKEN_HASH: ${SUPPORT_MCP_TOKEN_HASH:-}
   ATENDE_TOOLS_TOKEN_HASH: ${ATENDE_TOOLS_TOKEN_HASH:-}
+  # Super Admins como agentes do Libredesk (atende.orvya.net): em branco, a sincronização fica desligada.
+  LIBREDESK_URL: ${LIBREDESK_URL:-}
+  LIBREDESK_API_KEY: ${LIBREDESK_API_KEY:-}
   # Captain: a chave de API do Claude. Em branco, vale a que estiver salva em Super Admin › Captain › Configurações.
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
   # Embeddings da base de conhecimento do Captain: o serviço `embeddings` deste compose.

@@ -11,9 +11,9 @@ use PHPUnit\Framework\TestCase;
  */
 class SchemasPrismaTest extends TestCase
 {
-    /** Models que o engine não lê: a integração com o ODSign, o Captain, os aparelhos do push e o e-mail. */
+    /** Models que o engine não lê: a integração com o ODSign, o Captain, os aparelhos do push, o e-mail e o Libredesk. */
     private const ENGINE_OMITS = [
-        'OdsignConnection', 'OdsignOauthAttempt', 'OdsignEnvelope',
+        'OdsignConnection', 'OdsignOauthAttempt', 'OdsignEnvelope', 'LibredeskAgent',
         'PushDevice', 'EmailSuppression', 'EmailInbound', 'CaptainAccount', 'CaptainUsage',
         'CaptainChat', 'CaptainChatMessage',
         'CaptainAssistant', 'CaptainDocument', 'CaptainResponse', 'CaptainScenario',

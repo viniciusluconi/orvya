@@ -63,6 +63,8 @@ Route::prefix('superadmin')->group(function () {
     Route::post('admins', [U::class, 'grant']);
     Route::patch('admins/{userId}', [U::class, 'setRole']);
     Route::delete('admins/{userId}', [U::class, 'revokeRole']);
+    Route::get('libredesk', [U::class, 'libredeskOptions']);
+    Route::put('admins/{userId}/libredesk', [U::class, 'setLibredesk']);
 
     Route::get('options/evaluation-policy', [P::class, 'evaluationPolicy']);
     Route::get('options/plans', [P::class, 'planOptions']);

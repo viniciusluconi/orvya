@@ -8,12 +8,13 @@ use App\Core\Http\Attributes\RequirePlatformAreas;
 use App\Core\Http\Controller;
 use App\Core\Http\Http;
 use App\Core\Shared\Schemas\Common;
+use App\Modules\Superadmin\Libredesk\LibredeskSyncService;
 
 /** Usuários globais e Super Admins (superadmin.controller.ts). */
 #[RequirePlatformAreas('CLIENTS')]
 class UsersAdminController extends Controller
 {
-    public function __construct(private UsersAdminService $u, private UserDevicesService $devices) {}
+    public function __construct(private UsersAdminService $u, private UserDevicesService $devices, private LibredeskSyncService $libredesk) {}
 
     private function q(): array
     {
@@ -137,5 +138,21 @@ class UsersAdminController extends Controller
     public function revokeRole(string $userId)
     {
         $this->u->revoke($userId);
+    }
+
+    /** Se a integração com o Libredesk está ligada e as funções que existem lá, para a Equipe Superadmin. */
+    #[RequirePlatform('platform.read')]
+    public function libredeskOptions()
+    {
+        return $this->libredesk->options();
+    }
+
+    #[RequirePlatform('platform.superadmins.manage')]
+    public function setLibredesk(string $userId)
+    {
+        $b = $this->body(Schemas::adminLibredesk());
+        $this->libredesk->setAccess($userId, (bool) $b['access'], $b['role'] ?? null);
+
+        return collect($this->u->admins())->firstWhere('id', $userId);
     }
 }

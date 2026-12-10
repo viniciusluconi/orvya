@@ -244,7 +244,16 @@ final class Schemas
             'email' => Common::email(), 'name' => self::optText(120),
             'role' => Z::enum(['SUPER_ADMIN', 'SUPPORT'])->default('SUPER_ADMIN'),
             'platformAreas' => self::platformAreas()->default(Permissions::PLATFORM_AREAS),
+            // Só vale para Super Admin (LibredeskSyncService).
+            'libredeskAccess' => Z::boolean()->optional(),
+            'libredeskRole' => Z::string()->trim()->max(60, 'Máximo de 60 caracteres.')->optional()->nullable(),
         ]);
+    }
+
+    /** "Acesso ao Libredesk" e "Função Libredesk" de um membro da Equipe Superadmin. */
+    public static function adminLibredesk(): Schema
+    {
+        return Z::object(['access' => Z::boolean(), 'role' => self::optText(60)]);
     }
 
     public static function adminRole(): Schema

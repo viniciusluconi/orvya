@@ -21,6 +21,7 @@ use App\Core\Support\PasswordResetIssue;
 use App\Core\Support\UserDeletion;
 use App\Models\AuditLog;
 use App\Models\InstallationState;
+use App\Models\LibredeskAgent;
 use App\Models\Membership;
 use App\Models\PasswordResetToken;
 use App\Models\Session;
@@ -29,6 +30,7 @@ use App\Models\User;
 use App\Models\UserPreference;
 use App\Modules\Auth\AuthService;
 use App\Modules\Subscription\TenantLifecycleService;
+use App\Modules\Superadmin\Libredesk\LibredeskSyncService;
 use Illuminate\Support\Carbon;
 use Throwable;
 
@@ -46,6 +48,20 @@ class UsersAdminService
     private static function lastSA(): AppError
     {
         return Errors::conflict('LAST_SUPER_ADMIN', 'Não é possível remover o último Super Admin.');
+    }
+
+    private function libredesk(): LibredeskSyncService
+    {
+        return app(LibredeskSyncService::class);
+    }
+
+    /** Depois do commit: o agente do Libredesk acompanha a mudança, se o usuário tem ou já teve acesso a ele. */
+    private function syncLibredesk(string $userId): void
+    {
+        $l = $this->libredesk();
+        if ($l->configured() && (User::admin()->where('id', $userId)->where('libredeskAccess', true)->exists() || LibredeskAgent::admin()->where('userId', $userId)->exists())) {
+            $l->enqueue($userId);
+        }
     }
 
     private function where(array $q)
@@ -214,6 +230,7 @@ class UsersAdminService
             $action = $active === false && $wasActive ? 'user.deactivate' : ($active === true && ! $wasActive ? 'user.reactivate' : 'user.update');
             $this->audit->log(['action' => $action, 'entity' => 'User', 'entityId' => $id, 'tenantId' => null, 'before' => $before, 'after' => Js::obj($input)]);
         });
+        $this->syncLibredesk($id);
         if (Js::truthy($email) && $email !== $previousEmail) {
             foreach ([$previousEmail, $email] as $to) {
                 $this->mail->send(['to' => $to, 'template' => 'user.email.changed', 'subject' => 'Seu e-mail de acesso foi alterado — Orvya', 'html' => MailTemplates::mailTemplate('user.email.changed', 'E-mail de acesso alterado', '<p>Olá, '.MailTemplates::escapeHtml($u->name).'.</p><p>Um administrador alterou o endereço de e-mail usado para acessar sua conta no Orvya.</p><p>Enviamos este aviso ao endereço anterior e ao novo endereço cadastrado para que você possa verificar a alteração.</p><p>Se reconhece esta operação, utilize o novo endereço na próxima vez que entrar.</p>', ['label' => 'Acessar minha conta', 'url' => config('orvya.app_url').'/login'])]);
@@ -244,6 +261,10 @@ class UsersAdminService
             return UserDeletion::deleteWithinTransaction($user, $this->audit, 'user.delete');
         });
         app(AppleIdService::class)->revokeEncrypted($appleToken);
+        // O vínculo ficou sem usuário: a sincronização completa desativa o agente no Libredesk.
+        if (LibredeskAgent::admin()->whereNull('userId')->exists()) {
+            $this->libredesk()->enqueue();
+        }
         if ($photoKey) {
             try {
                 $this->storage->remove($photoKey);
@@ -358,14 +379,16 @@ class UsersAdminService
         // Prisma ordena o enum pela posição declarada (NONE, SUPPORT, SUPER_ADMIN); desc coloca SUPER_ADMIN primeiro.
         $users = User::admin()->where('platformRole', '!=', 'NONE')->orderBy('platformRole', 'desc')->orderBy('name', 'asc')->get();
         $grantors = User::admin()->whereIn('id', $users->pluck('platformRoleGrantedById')->filter()->all())->get(['id', 'name'])->keyBy('id');
+        $links = LibredeskSyncService::links($users->pluck('id')->all());
 
-        return $users->map(static function ($u) use ($first, $grantors) {
+        return $users->map(static function ($u) use ($first, $grantors, $links) {
             $g = $u->platformRoleGrantedById ? $grantors->get($u->platformRoleGrantedById) : null;
 
             return [
                 'id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'platformRole' => $u->platformRole, 'isPrimary' => $first === $u->id,
                 'platformAreas' => $first === $u->id ? Permissions::PLATFORM_AREAS : $u->platformAreas, 'isActive' => $u->isActive, 'lastLoginAt' => $u->lastLoginAt,
                 'grantedAt' => $u->platformRoleGrantedAt, 'grantedBy' => $g ? ['id' => $g->id, 'name' => $g->name] : null,
+                'libredesk' => LibredeskSyncService::view($u, $links[$u->id] ?? null),
             ];
         })->values()->all();
     }
@@ -400,6 +423,16 @@ class UsersAdminService
         if ($u && $u->platformRole !== 'NONE') {
             throw Errors::conflict('ALREADY_HAS_ROLE', 'Este usuário já possui papel de plataforma.');
         }
+        $libredesk = ! empty($input['libredeskAccess']) && $input['role'] === 'SUPER_ADMIN';
+        $libredeskRole = Js::truthy($input['libredeskRole'] ?? null) ? trim((string) $input['libredeskRole']) : null;
+        if ($libredesk) {
+            if (! $this->libredesk()->configured()) {
+                throw new AppError(503, 'LIBREDESK_NOT_CONFIGURED', 'A integração com o Libredesk não está configurada (LIBREDESK_URL e LIBREDESK_API_KEY).');
+            }
+            if ($libredeskRole !== null) {
+                $this->libredesk()->assertRoleExists($libredeskRole);
+            }
+        }
         $inviteLink = null;
         if (! $u) {
             if (! Js::truthy($input['name'] ?? null)) {
@@ -419,11 +452,13 @@ class UsersAdminService
         }
         $me = Ctx::get();
         $areas = $input['platformAreas'] ?? Permissions::PLATFORM_AREAS;
-        Db::adminTx(function () use ($u, $input, $areas, $me) {
+        Db::adminTx(function () use ($u, $input, $areas, $me, $libredesk, $libredeskRole) {
             $before = ['platformRole' => $u->platformRole, 'platformAreas' => $u->platformAreas];
-            $u->update(['platformRole' => $input['role'], 'platformAreas' => $areas, 'platformRoleGrantedAt' => Carbon::now(), 'platformRoleGrantedById' => $me->userId]);
-            $this->audit->log(['action' => 'superadmin.grant', 'entity' => 'User', 'entityId' => $u->id, 'tenantId' => null, 'before' => $before, 'after' => ['platformRole' => $input['role'], 'platformAreas' => $areas]]);
+            $after = ['platformRole' => $input['role'], 'platformAreas' => $areas] + ($libredesk ? ['libredeskAccess' => true, 'libredeskRole' => $libredeskRole] : []);
+            $u->update($after + ['platformRoleGrantedAt' => Carbon::now(), 'platformRoleGrantedById' => $me->userId]);
+            $this->audit->log(['action' => 'superadmin.grant', 'entity' => 'User', 'entityId' => $u->id, 'tenantId' => null, 'before' => $before, 'after' => $after]);
         });
+        $this->syncLibredesk($u->id);
         if ($inviteLink) {
             $this->mail->send(['to' => $u->email, 'template' => 'superadmin.invite', 'subject' => 'Convite para administrar a plataforma — Orvya', 'html' => MailTemplates::mailTemplate('superadmin.invite', 'Seu acesso à administração', '<p>Olá, '.MailTemplates::escapeHtml($u->name).'.</p><p>Um administrador concedeu a você acesso ao painel de administração do Orvya. Defina sua senha para começar.</p><p>O link é válido por <strong>7 dias</strong> e pode ser usado uma única vez. Se expirar, solicite um novo convite ao administrador.</p><p>Esse acesso permite operações administrativas conforme as permissões concedidas. Use uma senha exclusiva e mantenha suas credenciais protegidas.</p>', ['label' => 'Definir minha senha', 'url' => $inviteLink])]);
         }
@@ -461,6 +496,7 @@ class UsersAdminService
             $u->update(['platformRole' => $role, 'platformAreas' => $platformAreas]);
             $this->audit->log(['action' => 'superadmin.update', 'entity' => 'User', 'entityId' => $userId, 'tenantId' => null, 'before' => $before, 'after' => ['platformRole' => $role, 'platformAreas' => $platformAreas]]);
         });
+        $this->syncLibredesk($userId);
         $this->notifyAll('Papel de plataforma alterado — Orvya', (Ctx::get()->userName ?? 'Um Super Admin')." alterou o papel de {$u->name} para ".Schemas::PLATFORM_ROLE_LABEL[$role].'.');
 
         return $this->adminView($userId);
@@ -479,10 +515,12 @@ class UsersAdminService
             if ($u->platformRole === 'SUPER_ADMIN') {
                 $this->assertNotLastSuperAdmin($userId);
             }
-            $u->update(['platformRole' => 'NONE', 'platformAreas' => [], 'platformRoleGrantedAt' => null, 'platformRoleGrantedById' => null]);
+            // Sem papel de plataforma, sem Libredesk: um novo acesso de plataforma não devolve o agente sozinho.
+            $u->update(['platformRole' => 'NONE', 'platformAreas' => [], 'platformRoleGrantedAt' => null, 'platformRoleGrantedById' => null, 'libredeskAccess' => false]);
             Session::admin()->where('userId', $userId)->whereNull('revokedAt')->update(['revokedAt' => Carbon::now()]);
             $this->audit->log(['action' => 'superadmin.revoke', 'entity' => 'User', 'entityId' => $userId, 'tenantId' => null, 'before' => $before, 'after' => ['platformRole' => 'NONE', 'platformAreas' => []]]);
         });
+        $this->syncLibredesk($userId);
         $this->notifyAll('Acesso de plataforma removido — Orvya', (Ctx::get()->userName ?? 'Um Super Admin')." removeu o acesso de plataforma de {$u->name} ({$u->email}).");
     }
 }
