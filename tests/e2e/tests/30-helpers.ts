@@ -270,7 +270,7 @@ export async function activateInvited(sa: Api, browser: Browser, who: { tenantId
 export const itemsOf = (b: any): any[] => b?.items ?? b?.data ?? (Array.isArray(b) ? b : []);
 
 /**
- * Aba de uma página do painel Super Admin: as `Tabs` do design system (as mesmas do aplicativo), numa lista de abas com
+ * Aba de uma página do Console Admin: as `Tabs` do design system (as mesmas do aplicativo), numa lista de abas com
  * o nome da página (ou da seção, como "Seções do escritório"), que alternam `?tab=`; a aba atual tem
  * `aria-selected="true"`.
  */

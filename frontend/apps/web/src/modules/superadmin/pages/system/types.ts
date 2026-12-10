@@ -1,4 +1,4 @@
-/** Sistema no Painel do Super Admin (GET /superadmin/system e afins). */
+/** Sistema no Console Admin (GET /superadmin/system e afins). */
 
 export interface Resources {
   cpu: { percent: number | null; cores: number | null; load: number[] | null };

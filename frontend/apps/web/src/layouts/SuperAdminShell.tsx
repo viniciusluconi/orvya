@@ -134,7 +134,7 @@ function SectionLinks({ section, onNavigate }: { section: AdminSectionNav; onNav
   );
 }
 
-/** Marca: o símbolo, "Orvya" com a versão em uso e "Super Admin" embaixo. */
+/** Marca: o símbolo, "Orvya" com a versão em uso e "Console Admin" embaixo. */
 function Brand({ home }: { home: string }) {
   const me = useMe();
   return (
@@ -147,7 +147,7 @@ function Brand({ home }: { home: string }) {
           <Link
             to={home}
             className="text-sm font-medium text-foreground no-underline"
-            aria-label="Painel Super Admin"
+            aria-label="Console Admin"
           >
             Orvya
           </Link>
@@ -157,7 +157,7 @@ function Brand({ home }: { home: string }) {
             </span>
           )}
         </div>
-        <div className="text-xs leading-4 text-(--sa-faint)">Super Admin</div>
+        <div className="text-xs leading-4 text-(--sa-faint)">Console Admin</div>
       </div>
     </div>
   );
@@ -429,7 +429,7 @@ function SuperAdminLayout({ section }: { section: AdminSectionNav | null }) {
       {/* Menu lateral, a partir de 1024 px. */}
       <aside
         id="admin-navigation"
-        aria-label="Menu do Super Admin"
+        aria-label="Menu do Console Admin"
         className="hidden border-0 border-r border-solid border-border bg-(--sa-sidebar) lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-52 lg:shrink-0 lg:flex-col"
       >
         <div className="shrink-0 px-4">

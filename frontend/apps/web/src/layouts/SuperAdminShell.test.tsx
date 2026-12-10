@@ -69,8 +69,8 @@ function renderShell(path = '/superadmin') {
   );
 }
 
-// O menu lateral é a região "Menu do Super Admin" (marca, busca, destinos e conta); o cabeçalho do celular fica fora dela.
-const menu = () => within(screen.getByRole('complementary', { name: 'Menu do Super Admin' }));
+// O menu lateral é a região "Menu do Console Admin" (marca, busca, destinos e conta); o cabeçalho do celular fica fora dela.
+const menu = () => within(screen.getByRole('complementary', { name: 'Menu do Console Admin' }));
 const DESTINATIONS = [
   'Painel',
   'Contas e usuários',
@@ -96,7 +96,7 @@ const REMOVED = [
   'Revisões por IA',
 ];
 
-describe('menu do Super Admin', () => {
+describe('menu do Console Admin', () => {
   it('mostra apenas as páginas da área liberada', () => {
     auth.areas = ['BILLING'];
     renderShell();

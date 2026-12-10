@@ -11,7 +11,7 @@ use Illuminate\Queue\Events\Looping;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
-/** Jobs, crons e presença dos workers do painel Super Admin. */
+/** Jobs, crons e presença dos workers do Console Admin. */
 class SuperadminModule extends ServiceProvider
 {
     public function register(): void

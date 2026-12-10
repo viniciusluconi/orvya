@@ -18,7 +18,7 @@ use App\Modules\Superadmin\OverviewService;
 use Illuminate\Support\Facades\Artisan;
 
 /**
- * Sistema no Painel do Super Admin (área Operação): uso do servidor ao vivo, ações predefinidas (sem terminal),
+ * Sistema no Console Admin (área Operação): uso do servidor ao vivo, ações predefinidas (sem terminal),
  * últimos erros, troca de versão com histórico e os detalhes da VPS (nome do host e DNS). Ler exige
  * platform.ops.read; agir, platform.ops.write.
  */

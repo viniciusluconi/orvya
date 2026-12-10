@@ -222,7 +222,7 @@ export function LogoSymbol({
 }
 
 /**
- * Logo do Painel SuperAdmin (logo original + selo SUPERADMIN), que diferencia o painel interno do produto usado pelo
+ * Logo do Console Admin (logo original + selo SUPERADMIN), que diferencia o painel interno do produto usado pelo
  * escritório. Barra superior clara: horizontal em cor (`theme`); barra lateral escura:
  * empilhada em azul primário com selo em Céu. Mínimos: horizontal com 32 px de altura e
  * empilhada com 120 px de largura.
@@ -254,7 +254,7 @@ export function SuperAdminLogo({
     <svg
       viewBox={stacked ? SUPERADMIN_STACKED_VIEWBOX : SUPERADMIN_VIEWBOX}
       role="img"
-      aria-label="Orvya SuperAdmin"
+      aria-label="Orvya Console Admin"
       {...size}
       style={{ display: 'block', maxWidth: '100%', height: 'auto' }}
     >

@@ -24,7 +24,7 @@ const combinations = PLATFORM_AREAS.reduce<PlatformArea[][]>(
   [[]],
 );
 
-describe('menu do Super Admin', () => {
+describe('menu do Console Admin', () => {
   it('tem os destinos do painel, na ordem combinada', () => {
     expect(ADMIN_NAV.map((entry) => entry.label)).toEqual([
       'Painel',

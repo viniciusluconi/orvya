@@ -18,7 +18,7 @@ const errors: string[] = [];
 const tab = (page: Page, section: string, name: RegExp | string) => pageTab(page, section, name);
 
 /** Menu lateral (a partir de 1024 px): marca, busca, destinos e conta. Não há barra superior nessa largura. */
-const sideMenu = (page: Page) => page.getByRole('complementary', { name: 'Menu do Super Admin' });
+const sideMenu = (page: Page) => page.getByRole('complementary', { name: 'Menu do Console Admin' });
 
 function watch(page: Page) {
   page.on('pageerror', (e) => errors.push(`${page.url()}: ${e.message}`));

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import * as fs from 'node:fs';
 import { addSuiteMember, as, BASE, createTenant, deleteTenant, inTenant, itemsOf, NEW_PW, pageTab, pickSection, U, uid } from './30-helpers';
 
-// SA — Painel Super Admin (doc 05 §8 e §9.2): guarda 404, painel, contas (busca/filtro/CSV/criação/suspensão/reativação),
+// SA — Console Admin (doc 05 §8 e §9.2): guarda 404, painel, contas (busca/filtro/CSV/criação/suspensão/reativação),
 // impersonação somente leitura, exclusão com digitação do nome, planos, exceção de funcionalidade por escritório,
 // atividades e regra do último Super Admin.
 test.describe.configure({ mode: 'serial' });

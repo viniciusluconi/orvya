@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { as, BASE, expectNoHScroll, U } from './30-helpers';
 
 // Responsivo (375px e 768px) e acessibilidade (axe: nenhuma violação "critical") — login, Área de trabalho,
-// administração do escritório e Painel do Super Admin.
+// administração do escritório e Console Admin.
 
 const VIEWPORTS = [
   { width: 375, height: 812 },
@@ -48,7 +48,7 @@ for (const vp of VIEWPORTS) {
       await expect(s.page.getByRole('heading', { level: 1, name: 'Painel' })).toBeVisible();
       await s.page.waitForLoadState('networkidle');
       await expectNoHScroll(s.page);
-      await expectDrawer(s.page, 'Menu do Super Admin');
+      await expectDrawer(s.page, 'Menu do Console Admin');
       await s.ctx.close();
     });
   });

@@ -24,9 +24,9 @@ installFocusIntent();
 
 const queryClient = createAppQueryClient();
 
-/** Título fixo da aba, com o nome escrito como na marca: `Orvya` no aplicativo e `Orvya SuperAdmin` no painel. */
+/** Título fixo da aba, com o nome escrito como na marca: `Orvya` no aplicativo e `Orvya Console Admin` no Console Admin. */
 function updateDocumentTitle() {
-  const title = window.location.pathname.startsWith('/superadmin') ? 'Orvya SuperAdmin' : 'Orvya';
+  const title = window.location.pathname.startsWith('/superadmin') ? 'Orvya Console Admin' : 'Orvya';
   if (document.title !== title) document.title = title;
 }
 

@@ -6,7 +6,7 @@ import { ADMIN_NAV } from './superAdminNav';
 
 afterEach(cleanup);
 
-/** Símbolo de cada destino do menu do Super Admin, como ele aparece na tela. */
+/** Símbolo de cada destino do menu do Console Admin, como ele aparece na tela. */
 function adminSymbols() {
   const { container, unmount } = render(
     <>

@@ -446,7 +446,7 @@ class JobsService
     }
 
     /**
-     * Conta por estado sem guardar os registros: o painel do Super Admin consulta isto a cada abertura, e a fila retém
+     * Conta por estado sem guardar os registros: o Console Admin consulta isto a cada abertura, e a fila retém
      * até 14 dias de jobs (com os dados de cada um). Guardar a lista inteira só para contar pesava centenas de MB.
      *
      * @return array{waiting: int, active: int, completed: int, failed: int, delayed: int}
