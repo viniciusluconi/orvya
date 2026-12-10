@@ -63,8 +63,10 @@ export const ConversationEmptyState = ({
 
 export type ConversationScrollButtonProps = ComponentProps<typeof Button>;
 
+/** Sem `children`, só a seta; com eles (ex.: a seta e "Ir para o fim"), o botão mostra o que vier. */
 export const ConversationScrollButton = ({
   className,
+  children,
   'aria-label': label = 'Ir para o fim da conversa',
   ...props
 }: ConversationScrollButtonProps) => {
@@ -86,7 +88,7 @@ export const ConversationScrollButton = ({
         title={label}
         {...props}
       >
-        <Icon name="arrow-down" className="size-4" />
+        {children ?? <Icon name="arrow-down" className="size-4" />}
       </Button>
     )
   );

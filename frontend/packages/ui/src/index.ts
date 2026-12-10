@@ -34,4 +34,4 @@ export { useDraftGuard, draftRegistry } from './components/drafts';
 export { FormErrorSummary } from './components/FormErrorSummary';
 
 export { ICON_PATHS } from './icon-paths';
-export { ICON_SIZES, type IconSize } from './icons';
+export { ICON_SIZES, IconSetProvider, type IconSet, type IconSize } from './icons';

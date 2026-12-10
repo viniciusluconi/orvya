@@ -57,6 +57,8 @@ import { mentionIcon, skillIcon } from './Composer';
 import { markdownToHtml, markdownToText } from './markdown';
 import { CAPTAIN_PLUGINS, CAPTAIN_REHYPE, CARD_ROWS } from './ItemCard';
 import { TONE } from './itemBlock';
+import { CaptainEmblem, CaptainMark } from '../icons';
+import { SLOW_AFTER_MS, formatElapsed, timeOf, type Progress } from './progress';
 
 const ACTIVITY_ICON: Record<ActivityKind, IconName> = {
   DEADLINE: 'calendar-check',
@@ -85,8 +87,8 @@ function useCopy(text: string, message: string) {
 }
 
 /**
- * Mensagem de quem pergunta (Message do AI Elements): balão à direita com a habilidade, os itens citados (que abrem a
- * página do item) e o texto; os anexos ficam acima do balão.
+ * Mensagem de quem pergunta (Message do AI Elements): balão cinza à direita, com até 80% da largura, com a habilidade,
+ * os itens citados (que abrem a página do item) e o texto; os anexos ficam acima do balão.
  */
 export function UserMessage({ message, skills }: { message: ChatMessage; skills: ChatSkill[] }) {
   const skill = message.skill ? skills.find((s) => s.id === message.skill) : null;
@@ -95,7 +97,7 @@ export function UserMessage({ message, skills }: { message: ChatMessage; skills:
     (p): p is Extract<ChatPart, { type: 'attachment' }> => p.type === 'attachment',
   );
   return (
-    <Message from="user" data-role="user">
+    <Message from="user" data-role="user" className="max-w-full">
       {files.length > 0 && (
         <MessageAttachments role="list" aria-label="Arquivos anexados">
           {files.map((f, n) => (
@@ -111,7 +113,11 @@ export function UserMessage({ message, skills }: { message: ChatMessage; skills:
         </MessageAttachments>
       )}
       {(hasChips || message.content) && (
-        <MessageContent>
+        <MessageContent
+          data-slot="user-bubble"
+          title={timeOf(message.createdAt) || undefined}
+          className="max-w-[min(80%,42rem)] text-[13.5px] leading-relaxed group-[.is-user]:px-3.5 group-[.is-user]:py-2.5"
+        >
           {hasChips && (
             <div className="flex flex-wrap gap-1.5">
               {message.skill && (
@@ -489,11 +495,17 @@ function ApprovalCard({
 export function AssistantMessage({
   message,
   last,
+  progress,
+  onStop,
   onRegenerate,
   onDecide,
 }: {
   message: ChatMessage;
   last: boolean;
+  /** Etapas da resposta em curso (só enquanto ela chega). */
+  progress?: Progress | null;
+  /** Para a resposta em curso (o botão Parar do progresso). */
+  onStop?: () => void;
   onRegenerate?: () => void;
   /** Resposta aos cartões de confirmação; ausente enquanto outra resposta está em curso. */
   onDecide?: (decisions: { callId: string; approved: boolean }[]) => void;
@@ -520,7 +532,10 @@ export function AssistantMessage({
   };
   // Resposta que já gravou alguma coisa não é refeita: refazer repetiria a alteração.
   const regenerate = approvals.some((a) => a.state === 'done') ? undefined : onRegenerate;
-  const thinking = live && parts.length === 0;
+  // Enquanto a resposta chega, as consultas aparecem como etapas do progresso; terminada, voltam a ser o bloco recolhido.
+  const shown = live && progress ? parts.filter((p) => p.kind !== 'tools') : parts;
+  const thinking = live && !progress && parts.length === 0;
+  const time = timeOf(message.createdAt);
   const text =
     message.content ||
     message.parts
@@ -530,19 +545,34 @@ export function AssistantMessage({
   const [copied, copy] = useCopy(markdownToText(text), 'Resposta copiada.');
   const actions = !live && message.status !== 'FAILED' && (!!text || (last && !!regenerate));
   return (
-    <Message from="assistant" data-role="assistant" aria-busy={live || undefined} className="max-w-full">
-      <MessageContent className="w-full overflow-visible">
+    <Message
+      from="assistant"
+      data-role="assistant"
+      aria-busy={live || undefined}
+      className="max-w-full gap-1.5"
+    >
+      {/* Resposta larga, com a marca e o horário em cima. */}
+      <p className="m-0 flex items-center gap-1.5 text-xs text-muted-foreground">
+        <CaptainMark size={14} />
+        <span className="font-medium text-foreground">Captain</span>
+        {time && (
+          <time dateTime={message.createdAt ?? undefined} className="tabular-nums">
+            {time}
+          </time>
+        )}
+      </p>
+      <MessageContent className="w-full overflow-visible text-[13.5px] leading-relaxed">
         {thinking && (
           <Shimmer as="p" className="text-sm">
             Pensando…
           </Shimmer>
         )}
-        {parts.map((segment, n) =>
+        {shown.map((segment, n) =>
           segment.kind === 'text' ? (
             <MessageResponse
               key={n}
               mode={live ? 'streaming' : 'static'}
-              isAnimating={live && n === parts.length - 1}
+              isAnimating={live && n === shown.length - 1}
               caret="block"
               plugins={CAPTAIN_PLUGINS}
               rehypePlugins={CAPTAIN_REHYPE}
@@ -570,6 +600,7 @@ export function AssistantMessage({
             ))}
           </div>
         )}
+        {live && progress && <CaptainProgress progress={progress} onStop={onStop} />}
         {message.status === 'STOPPED' && (
           <p className="m-0 text-xs text-muted-foreground">Resposta interrompida.</p>
         )}
@@ -619,6 +650,82 @@ export function AssistantMessage({
         </MessageActions>
       )}
     </Message>
+  );
+}
+
+/**
+ * Progresso da resposta em curso: o emblema trabalhando, as etapas com o tempo de cada uma ("Lendo o processo 2 s →
+ * Conferindo prazos 3 s → Escrevendo", até três; as anteriores viram "…"), o tempo total e o botão Parar sempre à
+ * vista. Passados 15 s, avisa que está demorando e lembra que dá para parar.
+ */
+function CaptainProgress({ progress, onStop }: { progress: Progress; onStop?: () => void }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const elapsed = Math.max(0, now - progress.startedAt);
+  const slow = elapsed >= SLOW_AFTER_MS;
+  // As três últimas etapas; as anteriores viram "…" (o nome delas fica na dica).
+  const visible = progress.steps.slice(-3);
+  const hidden = progress.steps.slice(0, -3);
+  return (
+    <div
+      data-captain-progress=""
+      className="flex flex-col gap-2 rounded-xl border border-(--captain-line) bg-card px-3 py-2"
+    >
+      <div className="flex min-w-0 items-center gap-2.5">
+        <CaptainEmblem size={22} working />
+        <ol className="captain-steps flex-1" aria-label="Etapas da resposta">
+          {hidden.length > 0 && (
+            <li className="captain-step" title={hidden.map((step) => step.label).join(' → ')}>
+              …
+            </li>
+          )}
+          {visible.map((step, n) => {
+            const active = step.endedAt === null;
+            const spent = (step.endedAt ?? now) - step.startedAt;
+            return (
+              <Fragment key={`${step.label}-${hidden.length + n}`}>
+                {(n > 0 || hidden.length > 0) && (
+                  <li aria-hidden className="inline-flex">
+                    <Icon name="arrow-right" className="size-3! opacity-60" />
+                  </li>
+                )}
+                <li
+                  className="captain-step"
+                  data-state={active ? 'active' : 'done'}
+                  aria-current={active ? 'step' : undefined}
+                >
+                  {active ? (
+                    <Shimmer as="span" className="text-[12.5px]">
+                      {step.label}
+                    </Shimmer>
+                  ) : (
+                    <span>{step.label}</span>
+                  )}
+                  {spent >= 1000 && <span className="captain-step-time">{formatElapsed(spent)}</span>}
+                </li>
+              </Fragment>
+            );
+          })}
+        </ol>
+        <span className="shrink-0 text-xs text-muted-foreground tabular-nums" aria-label="Tempo da resposta">
+          {formatElapsed(elapsed)}
+        </span>
+        {onStop && (
+          <Button size="xs" variant="outline" className="shrink-0" onClick={onStop}>
+            Parar
+          </Button>
+        )}
+      </div>
+      {slow && (
+        <p className="m-0 flex items-start gap-1.5 text-xs text-muted-foreground" role="status">
+          <Icon name="clock" aria-hidden className="mt-px size-3.5! shrink-0" />
+          Está levando um pouco mais que o normal. Você pode esperar ou parar e pedir de outro jeito.
+        </p>
+      )}
+    </div>
   );
 }
 

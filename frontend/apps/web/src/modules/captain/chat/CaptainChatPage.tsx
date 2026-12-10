@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -17,6 +18,8 @@ import {
   EmptyState,
   Icon,
   IconButton,
+  IconSetProvider,
+  type IconSet,
   Modal,
   SearchBox,
   Skeleton,
@@ -59,6 +62,11 @@ import {
 import { Composer, type ComposerHandle, type ComposerSubmit } from './Composer';
 import { attachmentBody } from './attachments';
 import { AssistantMessage, UserMessage } from './MessageView';
+import { WRITING, advance, dayLabel, phaseOf, startProgress, type Progress } from './progress';
+import { CAPTAIN_SYMBOLS, CAPTAIN_SYMBOL_VIEWBOX } from './symbols';
+
+/** Os ícones do chat no Material Symbols, peso 600 (symbols.ts); os que faltam lá seguem o catálogo do app. */
+const CHAT_ICONS: IconSet = { viewBox: CAPTAIN_SYMBOL_VIEWBOX, paths: CAPTAIN_SYMBOLS };
 
 /** Mensagens do Captain montadas na tela (ainda chegando, ou interrompidas antes de o servidor mandar a versão gravada). */
 const LOCAL_ASSISTANT = 'captain-local-';
@@ -155,6 +163,22 @@ export default function CaptainChatPage() {
   const frame = useRef(0);
   const toolIndex = useRef(new Map<number, number>());
   const syncTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** Etapas da resposta em curso (progress.ts), mostradas no fim dela com o tempo de cada uma. */
+  const progressRef = useRef<Progress | null>(null);
+  const [progress, setProgressState] = useState<Progress | null>(null);
+  const setProgress = useCallback((next: Progress | null) => {
+    progressRef.current = next;
+    setProgressState(next);
+  }, []);
+  const step = useCallback(
+    (label: string) => {
+      const current = progressRef.current;
+      if (!current) return;
+      const next = advance(current, label);
+      if (next !== current) setProgress(next);
+    },
+    [setProgress],
+  );
 
   // Como no painel do Copilot do Chatwoot, o histórico não fica sempre à vista: ele toma o lugar da conversa quando a
   // pessoa pede, e sai assim que ela abre uma conversa (`components-next/copilot/Copilot.vue`).
@@ -286,6 +310,15 @@ export default function CaptainChatPage() {
     void conversation.current?.scrollToBottom();
     setBusy(true);
     setAnnounce('O Captain está respondendo…');
+    setProgress(
+      startProgress(
+        request.kind === 'send'
+          ? 'Entendendo o pedido'
+          : request.decisions.some((d) => d.approved)
+            ? 'Gravando o que você autorizou'
+            : 'Retomando a resposta',
+      ),
+    );
     const body = request.kind === 'send' ? request.body : null;
     const previous =
       request.kind === 'decide'
@@ -295,6 +328,7 @@ export default function CaptainChatPage() {
       if (!previous) {
         stream.current = null;
         setBusy(false);
+        setProgress(null);
         return;
       }
       streamingId.current = previous.id;
@@ -353,11 +387,13 @@ export default function CaptainChatPage() {
           void qc.invalidateQueries({ queryKey: CHAT_KEYS.lists });
         },
         onText: (text) => {
+          step(WRITING);
           pendingText.current += text;
           if (!frame.current) frame.current = requestAnimationFrame(flushText);
         },
         onTool: (e) => {
           flushText();
+          step(phaseOf(e.name, e.label));
           patchAssistant((m) => {
             const parts = [
               ...m.parts,
@@ -445,6 +481,7 @@ export default function CaptainChatPage() {
     } finally {
       if (stream.current === controller) stream.current = null;
       setBusy(!!stream.current);
+      if (!stream.current) setProgress(null);
       if (!stream.current) setAnnounce(finished ? 'Resposta do Captain pronta.' : '');
       void qc.invalidateQueries({ queryKey: CHAT_KEYS.lists });
       const id = threadRef.current.id;
@@ -691,256 +728,278 @@ export default function CaptainChatPage() {
   return (
     // Escape fecha o histórico ou para a resposta em qualquer ponto da página (o composer, os menus e o renomear
     // tratam o deles antes).
-    <div
-      data-full-bleed
-      onKeyDown={onPageKeyDown}
-      className="relative flex h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset))] min-h-[480px] w-full flex-col overflow-hidden"
-    >
-      <p className="sr-only" role="status">
-        {announce}
-      </p>
-      {/* `min-h-0`: sem ele o flex não deixa a coluna encolher abaixo do conteúdo, a lista de mensagens cresce em vez
+    <IconSetProvider value={CHAT_ICONS}>
+      <div
+        data-full-bleed
+        onKeyDown={onPageKeyDown}
+        className="captain-chat relative flex h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset))] min-h-[480px] w-full flex-col overflow-hidden"
+      >
+        <p className="sr-only" role="status">
+          {announce}
+        </p>
+        {/* `min-h-0`: sem ele o flex não deixa a coluna encolher abaixo do conteúdo, a lista de mensagens cresce em vez
           de rolar e o composer sai da área visível (corrigido em 09/12/2026). */}
-      <section className="relative flex min-h-0 min-w-0 flex-1 flex-col" aria-label="Conversa">
-        {/* Cabeçalho todo à esquerda: Captain (Beta) | buscar nas conversas, novo chat | título da conversa e o menu dela
+        <section className="relative flex min-h-0 min-w-0 flex-1 flex-col" aria-label="Conversa">
+          {/* Cabeçalho todo à esquerda: Captain (Beta) | buscar nas conversas, novo chat | título da conversa e o menu dela
             (é por ele que se renomeia e exclui). As conversas guardadas abrem num modal, sem tirar a conversa da tela. */}
-        {/* `data-app-header`: os botões só de ícone ficam como os do cabeçalho do app, sem fundo em repouso e com o cinza
+          {/* `data-app-header`: os botões só de ícone ficam como os do cabeçalho do app, sem fundo em repouso e com o cinza
             só no hover e com o menu aberto (global.css). */}
-        <header
-          data-app-header=""
-          className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3"
-        >
-          {/* Logo, Beta e a seta formam um botão só (10/12/2026): o cinza do hover e do menu aberto cobre os três. A lista
+          <header
+            data-app-header=""
+            className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3"
+          >
+            {/* Logo, Beta e a seta formam um botão só (10/12/2026): o cinza do hover e do menu aberto cobre os três. A lista
               leva às páginas de Configurações › Captain, só para administradores, que são quem as abre. */}
-          <h1 className="m-0 flex shrink-0 items-center text-base font-medium">
-            {perms.can('admin.access') ? (
-              <Dropdown
-                align="start"
-                trigger={(p) => (
-                  <button
-                    {...p}
-                    type="button"
-                    title="Configurações do Captain"
-                    // Sem fundo no hover e com a lista aberta: o nome do Captain é que brilha (.captain-shine, captain.css).
-                    className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-md border-0 bg-transparent px-2 font-[inherit] text-[length:inherit] text-inherit focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none"
-                  >
-                    <CaptainMark size={18} />
-                    <span className="captain-text captain-shine">Captain</span>
-                    <Badge tone="info">Beta</Badge>
-                    <Icon name="angle-down" className="size-3.5 text-primary" aria-hidden />
-                    <span className="sr-only">Configurações do Captain</span>
-                  </button>
-                )}
-                items={CAPTAIN_CONFIG_SECTIONS.map((item) => ({
-                  label: item.label,
-                  icon: <Icon name={item.icon} size="sm" aria-hidden />,
-                  onClick: () => navigate(captainConfigHref(item.key)),
-                }))}
-              />
-            ) : (
-              <span className="inline-flex items-center gap-2 px-1">
-                <CaptainMark size={18} />
-                <span className="captain-text">Captain</span>
-                <Badge tone="info">Beta</Badge>
-              </span>
-            )}
-          </h1>
-          <div className="flex shrink-0 items-center gap-1">
-            {/* O mesmo botão dos ícones do cabeçalho do app (Monitor de buscas, sino): sem fundo, círculo cinza no hover. */}
-            <IconButton
-              label="Buscar nas conversas"
-              aria-haspopup="dialog"
-              onClick={() => setShowHistory(true)}
-              className={HEADER_ICON_LOOK}
-            >
-              <Icon name="search" aria-hidden />
-            </IconButton>
-            <IconButton label="Novo chat" onClick={newChat} className={HEADER_ICON_LOOK}>
-              <Icon name="plus" aria-hidden />
-            </IconButton>
-          </div>
-          {title && (
-            <>
-              <span aria-hidden className="mr-1.5 h-5 w-px shrink-0 bg-border" />
-              {thread.chat && renaming?.at === 'header' && renaming.id === thread.chat.id ? (
-                // Renomear (pelo lápis ao lado do título ou pelo menu da conversa): a edição é no próprio texto do título,
-                // com a mesma letra e só um sublinhado indicando o campo.
-                <RenameInput
-                  initial={thread.chat.title}
-                  onCancel={() => setRenaming(null)}
-                  onSave={(value) => {
-                    setRenaming(null);
-                    if (thread.chat && value !== thread.chat.title)
-                      void updateChat(thread.chat, { title: value });
-                  }}
-                  className="h-7 max-w-md min-w-24 rounded-none border-0 border-b border-primary bg-transparent px-0 text-sm font-medium text-foreground outline-none [field-sizing:content]"
-                />
-              ) : (
-                <>
-                  <p className="m-0 min-w-0 truncate text-sm font-medium text-foreground">{title}</p>
-                  {thread.chat && (
+            <h1 className="m-0 flex shrink-0 items-center text-base font-medium">
+              {perms.can('admin.access') ? (
+                <Dropdown
+                  align="start"
+                  trigger={(p) => (
                     <button
+                      {...p}
                       type="button"
-                      aria-label="Renomear conversa"
-                      title="Renomear conversa"
-                      onClick={() => thread.chat && setRenaming({ id: thread.chat.id, at: 'header' })}
-                      className="-ml-1.5 inline-flex size-5 shrink-0 items-center justify-center rounded-sm border-0 bg-transparent p-0 text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none"
+                      title="Configurações do Captain"
+                      // Sem fundo no hover e com a lista aberta: o nome do Captain é que brilha (.captain-shine, captain.css).
+                      className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-md border-0 bg-transparent px-2 font-[inherit] text-[length:inherit] text-inherit focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none"
                     >
-                      <Icon name="edit" className="size-3" aria-hidden />
+                      <CaptainMark size={18} />
+                      <span className="captain-text captain-shine">Captain</span>
+                      <Badge tone="info">Beta</Badge>
+                      <Icon name="angle-down" className="size-3.5 text-primary" aria-hidden />
+                      <span className="sr-only">Configurações do Captain</span>
                     </button>
                   )}
-                </>
+                  items={CAPTAIN_CONFIG_SECTIONS.map((item) => ({
+                    label: item.label,
+                    icon: <Icon name={item.icon} size="sm" aria-hidden />,
+                    onClick: () => navigate(captainConfigHref(item.key)),
+                  }))}
+                />
+              ) : (
+                <span className="inline-flex items-center gap-2 px-1">
+                  <CaptainMark size={18} />
+                  <span className="captain-text">Captain</span>
+                  <Badge tone="info">Beta</Badge>
+                </span>
               )}
-            </>
-          )}
-          {/* O menu da conversa aberta fica na outra ponta do cabeçalho. */}
-          {thread.chat && (
-            <div className="ml-auto shrink-0">
-              <Dropdown
-                align="end"
-                trigger={(p) => (
-                  <IconButton {...p} size="icon-sm" variant="ghost" label="Opções da conversa">
-                    <Icon name="ellipsis-h" size="md" aria-hidden />
-                  </IconButton>
+            </h1>
+            <div className="flex shrink-0 items-center gap-1">
+              {/* O mesmo botão dos ícones do cabeçalho do app (Monitor de buscas, sino): sem fundo, círculo cinza no hover. */}
+              <IconButton
+                label="Buscar nas conversas"
+                aria-haspopup="dialog"
+                onClick={() => setShowHistory(true)}
+                className={HEADER_ICON_LOOK}
+              >
+                <Icon name="search" aria-hidden />
+              </IconButton>
+              <IconButton label="Novo chat" onClick={newChat} className={HEADER_ICON_LOOK}>
+                <Icon name="plus" aria-hidden />
+              </IconButton>
+            </div>
+            {title && (
+              <>
+                <span aria-hidden className="mr-1.5 h-5 w-px shrink-0 bg-border" />
+                {thread.chat && renaming?.at === 'header' && renaming.id === thread.chat.id ? (
+                  // Renomear (pelo lápis ao lado do título ou pelo menu da conversa): a edição é no próprio texto do título,
+                  // com a mesma letra e só um sublinhado indicando o campo.
+                  <RenameInput
+                    initial={thread.chat.title}
+                    onCancel={() => setRenaming(null)}
+                    onSave={(value) => {
+                      setRenaming(null);
+                      if (thread.chat && value !== thread.chat.title)
+                        void updateChat(thread.chat, { title: value });
+                    }}
+                    className="h-7 max-w-md min-w-24 rounded-none border-0 border-b border-primary bg-transparent px-0 text-sm font-medium text-foreground outline-none [field-sizing:content]"
+                  />
+                ) : (
+                  <>
+                    <p className="m-0 min-w-0 truncate text-sm font-medium text-foreground">{title}</p>
+                    {thread.chat && (
+                      <button
+                        type="button"
+                        aria-label="Renomear conversa"
+                        title="Renomear conversa"
+                        onClick={() => thread.chat && setRenaming({ id: thread.chat.id, at: 'header' })}
+                        className="-ml-1.5 inline-flex size-5 shrink-0 items-center justify-center rounded-sm border-0 bg-transparent p-0 text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none"
+                      >
+                        <Icon name="edit" className="size-3" aria-hidden />
+                      </button>
+                    )}
+                  </>
                 )}
-                items={chatMenu(thread.chat, 'header')}
-              />
+              </>
+            )}
+            {/* O menu da conversa aberta fica na outra ponta do cabeçalho. */}
+            {thread.chat && (
+              <div className="ml-auto shrink-0">
+                <Dropdown
+                  align="end"
+                  trigger={(p) => (
+                    <IconButton {...p} size="icon-sm" variant="ghost" label="Opções da conversa">
+                      <Icon name="ellipsis-h" size="md" aria-hidden />
+                    </IconButton>
+                  )}
+                  items={chatMenu(thread.chat, 'header')}
+                />
+              </div>
+            )}
+          </header>
+
+          <Modal
+            open={showHistory}
+            onClose={() => setShowHistory(false)}
+            title="Conversas guardadas"
+            size="medium"
+            headerActions={
+              <button
+                type="button"
+                data-new-chat
+                onClick={newChat}
+                className="captain-link inline-flex items-center gap-1 rounded-full border-0 bg-transparent px-2 py-1 text-xs"
+              >
+                <Icon name="plus" className="size-3.5" aria-hidden /> Novo chat
+              </button>
+            }
+          >
+            <HistoryView
+              chats={chats}
+              groups={groups}
+              search={search}
+              chatId={chatId}
+              renaming={renaming}
+              onSearch={setSearch}
+              onOpen={() => setShowHistory(false)}
+              onRename={setRenaming}
+              onSaveTitle={(chat, value) => {
+                setRenaming(null);
+                if (value !== chat.title) void updateChat(chat, { title: value });
+              }}
+              menu={(chat) => chatMenu(chat, 'list')}
+            />
+          </Modal>
+
+          {!feature.usable && feature.reason && (
+            <Banner tone="warning" className="m-3 mb-0" title="O Captain não pode responder agora">
+              {feature.reason}
+            </Banner>
+          )}
+
+          {empty ? (
+            // A conversa vazia (ConversationEmptyState do AI Elements): a marca do Captain com o título e a explicação no
+            // meio da área, e as sugestões junto do composer.
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-6">
+              <ConversationEmptyState className="mx-auto max-w-3xl gap-4 py-4 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300">
+                <CaptainEmblem size={56} />
+                <div className="flex flex-col gap-1">
+                  <h2 className="m-0 text-base leading-8 font-medium">
+                    Comece a usar o Captain{first ? `, ${first}` : ''}
+                  </h2>
+                  <p className="m-0 text-sm leading-6 text-muted-foreground">
+                    Precisa de um resumo do processo, quer conferir os prazos da semana ou redigir uma minuta?
+                    O Captain está aqui para adiantar o seu trabalho.
+                  </p>
+                </div>
+              </ConversationEmptyState>
+            </div>
+          ) : (
+            <Conversation
+              key={`${view}${loadingChat ? '-carregando' : ''}`}
+              contextRef={conversation}
+              initial="instant"
+              className="min-h-0"
+            >
+              {/* A conversa e o composer ocupam 3/4 da área do chat menos 120 px (10/12/2026; antes, até 768 px), sem ficar
+                mais estreitos que os 768 px de antes; no celular, a largura toda. */}
+              <ConversationContent className="mx-auto w-[max(calc(75%_-_120px),min(100%,48rem))] gap-6 px-4 py-5 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300">
+                {loadingChat &&
+                  [0, 1].map((n) => (
+                    <div key={n} className="flex flex-col gap-3">
+                      <div className="ml-auto w-2/3">
+                        <Skeleton height={36} />
+                      </div>
+                      <Skeleton height={80} />
+                    </div>
+                  ))}
+                {missing && (
+                  <EmptyState
+                    compact
+                    title="Conversa não encontrada"
+                    description="Ela pode ter sido excluída. As conversas com o Captain são só de quem as começou."
+                    action={<Button onClick={newChat}>Começar uma conversa</Button>}
+                  />
+                )}
+                {!missing &&
+                  detail.error &&
+                  !(detail.error instanceof ApiError && detail.error.status === 404) &&
+                  thread.messages.length === 0 && (
+                    <Banner
+                      tone="danger"
+                      title="Não foi possível abrir a conversa."
+                      action={
+                        <Button size="sm" variant="outline" onClick={() => void detail.refetch()}>
+                          Tentar de novo
+                        </Button>
+                      }
+                    >
+                      {errorMessage(detail.error)}
+                    </Banner>
+                  )}
+                {thread.messages.map((message, n) => {
+                  // Separador de dia (Hoje, Ontem, 8 de dezembro) antes da primeira fala de cada dia.
+                  const day = dayLabel(message.createdAt);
+                  const previousDay = n > 0 ? dayLabel(thread.messages[n - 1].createdAt) : null;
+                  const live = message.status === 'STREAMING';
+                  return (
+                    <Fragment key={message.id}>
+                      {day && day !== previousDay && (
+                        <div role="separator" aria-label={day} className="captain-day">
+                          {day}
+                        </div>
+                      )}
+                      {message.role === 'USER' ? (
+                        <UserMessage message={message} skills={skills} />
+                      ) : (
+                        <AssistantMessage
+                          message={message}
+                          last={n === lastIndex}
+                          progress={live ? progress : null}
+                          onStop={live ? stop : undefined}
+                          onRegenerate={!busy && feature.usable ? regenerate : undefined}
+                          onDecide={!busy && feature.usable ? (d) => decide(message.id, d) : undefined}
+                        />
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </ConversationContent>
+              {/* Pílula flutuante com o texto, como os demais botões com texto do app (sem ícone). */}
+              <ConversationScrollButton
+                size="sm"
+                className="z-10 rounded-full border-border bg-card px-4 text-foreground shadow-md hover:bg-muted"
+              >
+                Ir para o fim
+              </ConversationScrollButton>
+            </Conversation>
+          )}
+          {!missing && (
+            <div
+              ref={dock}
+              className="relative mx-auto w-[max(calc(75%_-_120px),min(100%,48rem))] shrink-0 px-4 pb-2.5"
+            >
+              <Suggestions skills={suggestions} show={empty && feature.usable} onPick={suggest} />
+              <Composer ref={composer} hero={empty} autoFocus {...composerProps} />
+              {!empty && (
+                <p className="m-0 mt-1.5 text-center text-[11px] text-muted-foreground">
+                  O Captain pode errar. Confira prazos, datas e dados importantes antes de usar.
+                </p>
+              )}
             </div>
           )}
-        </header>
-
-        <Modal
-          open={showHistory}
-          onClose={() => setShowHistory(false)}
-          title="Conversas guardadas"
-          size="medium"
-          headerActions={
-            <button
-              type="button"
-              data-new-chat
-              onClick={newChat}
-              className="captain-link inline-flex items-center gap-1 rounded-full border-0 bg-transparent px-2 py-1 text-xs"
-            >
-              <Icon name="plus" className="size-3.5" aria-hidden /> Novo chat
-            </button>
-          }
-        >
-          <HistoryView
-            chats={chats}
-            groups={groups}
-            search={search}
-            chatId={chatId}
-            renaming={renaming}
-            onSearch={setSearch}
-            onOpen={() => setShowHistory(false)}
-            onRename={setRenaming}
-            onSaveTitle={(chat, value) => {
-              setRenaming(null);
-              if (value !== chat.title) void updateChat(chat, { title: value });
-            }}
-            menu={(chat) => chatMenu(chat, 'list')}
-          />
-        </Modal>
-
-        {!feature.usable && feature.reason && (
-          <Banner tone="warning" className="m-3 mb-0" title="O Captain não pode responder agora">
-            {feature.reason}
-          </Banner>
-        )}
-
-        {empty ? (
-          // A conversa vazia (ConversationEmptyState do AI Elements): a marca do Captain com o título e a explicação no
-          // meio da área, e as sugestões junto do composer.
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-6">
-            <ConversationEmptyState className="mx-auto max-w-3xl gap-4 py-4 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300">
-              <CaptainEmblem size={56} />
-              <div className="flex flex-col gap-1">
-                <h2 className="m-0 text-base leading-8 font-medium">
-                  Comece a usar o Captain{first ? `, ${first}` : ''}
-                </h2>
-                <p className="m-0 text-sm leading-6 text-muted-foreground">
-                  Precisa de um resumo do processo, quer conferir os prazos da semana ou redigir uma minuta? O
-                  Captain está aqui para adiantar o seu trabalho.
-                </p>
-              </div>
-            </ConversationEmptyState>
-          </div>
-        ) : (
-          <Conversation
-            key={`${view}${loadingChat ? '-carregando' : ''}`}
-            contextRef={conversation}
-            initial="instant"
-            className="min-h-0"
-          >
-            {/* A conversa e o composer ocupam 3/4 da área do chat menos 120 px (10/12/2026; antes, até 768 px), sem ficar
-                mais estreitos que os 768 px de antes; no celular, a largura toda. */}
-            <ConversationContent className="mx-auto w-[max(calc(75%_-_120px),min(100%,48rem))] gap-6 px-4 py-5 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300">
-              {loadingChat &&
-                [0, 1].map((n) => (
-                  <div key={n} className="flex flex-col gap-3">
-                    <div className="ml-auto w-2/3">
-                      <Skeleton height={36} />
-                    </div>
-                    <Skeleton height={80} />
-                  </div>
-                ))}
-              {missing && (
-                <EmptyState
-                  compact
-                  title="Conversa não encontrada"
-                  description="Ela pode ter sido excluída. As conversas com o Captain são só de quem as começou."
-                  action={<Button onClick={newChat}>Começar uma conversa</Button>}
-                />
-              )}
-              {!missing &&
-                detail.error &&
-                !(detail.error instanceof ApiError && detail.error.status === 404) &&
-                thread.messages.length === 0 && (
-                  <Banner
-                    tone="danger"
-                    title="Não foi possível abrir a conversa."
-                    action={
-                      <Button size="sm" variant="outline" onClick={() => void detail.refetch()}>
-                        Tentar de novo
-                      </Button>
-                    }
-                  >
-                    {errorMessage(detail.error)}
-                  </Banner>
-                )}
-              {thread.messages.map((message, n) =>
-                message.role === 'USER' ? (
-                  <UserMessage key={message.id} message={message} skills={skills} />
-                ) : (
-                  <AssistantMessage
-                    key={message.id}
-                    message={message}
-                    last={n === lastIndex}
-                    onRegenerate={!busy && feature.usable ? regenerate : undefined}
-                    onDecide={!busy && feature.usable ? (d) => decide(message.id, d) : undefined}
-                  />
-                ),
-              )}
-            </ConversationContent>
-            <ConversationScrollButton className="z-10 bg-card shadow-md" />
-          </Conversation>
-        )}
-        {!missing && (
-          <div
-            ref={dock}
-            className="relative mx-auto w-[max(calc(75%_-_120px),min(100%,48rem))] shrink-0 px-4 pb-2.5"
-          >
-            <Suggestions skills={suggestions} show={empty && feature.usable} onPick={suggest} />
-            <Composer ref={composer} hero={empty} autoFocus {...composerProps} />
-            {!empty && (
-              <p className="m-0 mt-1.5 text-center text-[11px] text-muted-foreground">
-                O Captain pode errar. Confira prazos, datas e dados importantes antes de usar.
-              </p>
-            )}
-          </div>
-        )}
-      </section>
-    </div>
+        </section>
+      </div>
+    </IconSetProvider>
   );
 }
 

@@ -1,4 +1,4 @@
-import { forwardRef, type CSSProperties, type HTMLAttributes } from 'react';
+import { createContext, forwardRef, useContext, type CSSProperties, type HTMLAttributes } from 'react';
 import { cn } from './lib/utils';
 import { ICON_PATHS, type IconName } from './icon-paths';
 export type { IconName } from './icon-paths';
@@ -22,6 +22,18 @@ export interface AppIconProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'chi
   size?: IconSize | '100%';
 }
 
+/**
+ * Outro desenho para parte dos ícones, numa área da tela (ex.: o chat do Captain, no Material Symbols): `paths` traz o
+ * `d` de cada nome trocado, preenchido, na moldura `viewBox`; os nomes que faltam seguem o catálogo. Menus e modais
+ * abertos de dentro da área também recebem a troca (o portal mantém o contexto do React).
+ */
+export interface IconSet {
+  viewBox: string;
+  paths: Partial<Record<IconName, string>>;
+}
+const IconSetContext = createContext<IconSet | null>(null);
+export const IconSetProvider = IconSetContext.Provider;
+
 const warned = new Set<string>();
 function warnOnce(message: string) {
   if (warned.has(message)) return;
@@ -36,10 +48,13 @@ export const SymbolIcon = forwardRef<HTMLSpanElement, AppIconProps & { name: Ico
   { name, size, className, style, ...props },
   ref,
 ) {
+  const set = useContext(IconSetContext);
   const known = Object.hasOwn(ICON_PATHS, name);
   if (!known) warnOnce(`Ícone não cadastrado: ${name}`);
   const symbol: IconName = known ? name : 'question-circle';
-  const entry: { viewBox: string; d: string; stroke?: true } = ICON_PATHS[symbol];
+  const swapped = set?.paths[symbol];
+  const entry: { viewBox: string; d: string; stroke?: true } =
+    set && swapped ? { viewBox: set.viewBox, d: swapped } : ICON_PATHS[symbol];
   const { viewBox, d } = entry;
   // Lucide: traço de 2 na grade de 24, pontas e junções redondas; marcas (WhatsApp) seguem preenchidas.
   const drawing = entry.stroke

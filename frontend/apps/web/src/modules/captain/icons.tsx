@@ -42,13 +42,17 @@ export function CaptainMark({
  * Emblema do Captain no centro da conversa vazia (10/12/2026): a marca em degradê azul → roxo e, a cada 5 s, o efeito do
  * Captain, com o rastro que dá duas voltas por fora da cabeça, um pulso e uma faixa de luz que atravessa a marca; nos
  * intervalos, os olhos piscam. Tudo em CSS (`.captain-emblem*`, styles/captain.css), começando junto, e parado para quem
- * prefere menos movimento.
+ * prefere menos movimento. `working`: enquanto o Captain responde, o efeito se repete a cada 2 s, sem a pausa.
  */
-export function CaptainEmblem({ size = 56 }: { size?: number }) {
+export function CaptainEmblem({ size = 56, working = false }: { size?: number; working?: boolean }) {
   // O id do React vira referência `url(#…)`: só letras, números, `_` e `-`.
   const id = `captain-emblem-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   return (
-    <span className="captain-emblem" style={{ width: size, height: size }}>
+    <span
+      className="captain-emblem"
+      data-working={working || undefined}
+      style={{ width: size, height: size }}
+    >
       <svg viewBox="0 0 556 556" width={size} height={size} aria-hidden className="captain-emblem-mark">
         <defs>
           <linearGradient id={`${id}-fill`} x1="0" y1="0" x2="1" y2="1">

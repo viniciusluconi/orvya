@@ -458,3 +458,119 @@
   font-size: inherit;
   line-height: inherit;
 }
+
+/*
+ * Chat do Captain (/app/captain, `.captain-chat` na raiz da página), desde 10/12/2026: índigo no lugar do azul do app,
+ * a Plus Jakarta Sans (styles/fonts/plus-jakarta-sans.css) e nenhum peso acima de 500, nem nos títulos e negritos das
+ * respostas. Os ícones são os do Material Symbols no peso 600 (modules/captain/chat/symbols.ts, pelo IconSetProvider).
+ * As variáveis do azul primário são trocadas aqui: botões, links, foco e o composer seguem o índigo sem mudar os
+ * componentes. Os menus e modais abertos do chat vão para fora da página (portal): ficam com a letra e as cores do app,
+ * e só os ícones seguem o Material (o contexto do React atravessa o portal).
+ */
+.captain-chat {
+  --primary: var(--identity-captain-600);
+  --primary-foreground: var(--identity-primary-foreground);
+  --primary-action: var(--identity-captain-600);
+  --primary-hover: var(--identity-captain-700);
+  --primary-active: var(--identity-captain-800);
+  --primary-text: var(--identity-captain-600);
+  --primary-text-hover: var(--identity-captain-800);
+  --primary-soft: var(--identity-captain-50);
+  --primary-soft-foreground: var(--identity-captain-700);
+  --primary-soft-border: var(--identity-captain-200);
+  --button-primary: var(--identity-captain-600);
+  --button-primary-hover: var(--identity-captain-700);
+  --button-primary-active: var(--identity-captain-800);
+  --ring: var(--identity-captain-500);
+  --font-sans: 'Plus Jakarta Sans', var(--identity-font-family);
+  --font-heading: var(--font-sans);
+  font-family: var(--font-sans);
+  font-feature-settings: normal;
+}
+:root.dark .captain-chat {
+  --primary: var(--identity-captain-300);
+  --primary-foreground: var(--identity-captain-950);
+  --primary-action: var(--identity-captain-300);
+  --primary-hover: var(--identity-captain-200);
+  --primary-active: var(--identity-captain-100);
+  --primary-text: var(--identity-captain-300);
+  --primary-text-hover: var(--identity-captain-200);
+  --primary-soft: color-mix(in srgb, var(--identity-captain-500) 16%, var(--card));
+  --primary-soft-foreground: var(--identity-captain-200);
+  --primary-soft-border: color-mix(in srgb, var(--identity-captain-400) 32%, var(--border));
+  --button-primary: var(--identity-captain-500);
+  --button-primary-hover: var(--identity-captain-400);
+  --button-primary-active: var(--identity-captain-300);
+  --ring: var(--identity-captain-400);
+}
+/* Teto de 500: os utilitários de peso, os títulos e os negritos do Markdown. */
+.captain-chat
+  :is(strong, b, th, h1, h2, h3, h4, h5, h6, .font-semibold, .font-bold, .font-extrabold, .font-black) {
+  font-weight: 500;
+}
+/* A marca no lugar do degradê do nome: no chat, o nome "Captain" fica no índigo, com o peso do teto. */
+.captain-chat .captain-text {
+  font-weight: 500;
+}
+
+/* Pergunta de quem usa: balão cinza à direita, até 80% da largura. */
+.captain-chat .is-user [data-slot='user-bubble'] {
+  border-radius: 1.125rem 1.125rem 0.375rem 1.125rem;
+  background-color: var(--secondary);
+}
+
+/* Separador de dia entre as falas (Hoje, Ontem, 8 de dezembro). */
+.captain-day {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.captain-day::before,
+.captain-day::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background-color: var(--border);
+}
+
+/* Progresso da resposta (CaptainProgress, MessageView): as etapas numa linha, "Lendo o processo 2 s → Conferindo prazos
+   3 s → Escrevendo 4 s", quebrando quando não cabem; a etapa em curso fica no texto escuro, com o brilho. */
+.captain-steps {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  line-height: 1.25rem;
+  color: var(--muted-foreground);
+}
+.captain-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  white-space: nowrap;
+}
+.captain-step[data-state='active'] {
+  color: var(--foreground);
+}
+.captain-step-time {
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+}
+/* Emblema trabalhando: o efeito do Captain sem a pausa de 5 s (rastro, pulso e faixa de luz a cada 2 s). */
+.captain-emblem[data-working] .captain-emblem-mark {
+  animation-duration: 2s;
+}
+.captain-emblem[data-working] .captain-emblem-sheen {
+  animation-duration: 2s;
+}
+.captain-emblem[data-working]::after {
+  animation-duration: 2s;
+}
