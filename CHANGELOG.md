@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## [2.5.7] — 10/12/2026
+
+- Assinatura digital: a área do ODSign passa a se chamar "Assinatura digital" no menu, nos títulos, na trilha e nas notificações
+- Assinatura digital: o item do menu e o card da Área de trabalho usam a marca do ODSign
+- Documentos: em Gerar documento, o formato é escolhido pelos ícones do Word e do PDF, os mesmos da lista de documentos
+
 ## [2.5.6] — 10/12/2026
 
 - Menu lateral mais estreito: 230 px de largura no app e no Super Admin
