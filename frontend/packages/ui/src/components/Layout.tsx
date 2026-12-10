@@ -102,7 +102,7 @@ export function TabContent<K extends string>({
           aria-hidden
           className={cn(
             'flex shrink-0',
-            sidebar ? '[&_:is(svg,[data-symbol])]:size-5' : '[&_:is(svg,[data-symbol])]:size-4.5',
+            sidebar ? '[&_:is(svg,[data-symbol])]:size-4!' : '[&_:is(svg,[data-symbol])]:size-4.5',
           )}
         >
           {item.icon}

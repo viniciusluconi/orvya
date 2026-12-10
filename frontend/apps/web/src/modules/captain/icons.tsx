@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 // A marca oficial do Captain, como no Chatwoot: o glifo `woot:captain` (`theme/icons.js`, grade 556 × 556), a cabeça
 // com os dois olhos. É a mesma de public/brand/captain.svg, public/brand/integrations/captain.png e do ícone `captain`
 // do catálogo (packages/ui/src/icon-paths.ts). Este arquivo entra em todas as páginas (o botão do Captain no cabeçalho).
@@ -33,5 +35,54 @@ export function CaptainMark({
       <path d={EYE_RIGHT} />
       <path fillRule="evenodd" clipRule="evenodd" d={HEAD} />
     </svg>
+  );
+}
+
+/**
+ * Emblema do Captain no centro da conversa vazia (10/12/2026): a marca em degradê azul → roxo e, a cada 5 s, o efeito do
+ * Captain, com o rastro que dá duas voltas por fora da cabeça, um pulso e uma faixa de luz que atravessa a marca; nos
+ * intervalos, os olhos piscam. Tudo em CSS (`.captain-emblem*`, styles/captain.css), começando junto, e parado para quem
+ * prefere menos movimento.
+ */
+export function CaptainEmblem({ size = 56 }: { size?: number }) {
+  // O id do React vira referência `url(#…)`: só letras, números, `_` e `-`.
+  const id = `captain-emblem-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  return (
+    <span className="captain-emblem" style={{ width: size, height: size }}>
+      <svg viewBox="0 0 556 556" width={size} height={size} aria-hidden className="captain-emblem-mark">
+        <defs>
+          <linearGradient id={`${id}-fill`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" className="captain-emblem-from" />
+            <stop offset="1" className="captain-emblem-to" />
+          </linearGradient>
+          <linearGradient id={`${id}-sheen`} x1="0" y1="0" x2="1" y2="0.35">
+            <stop offset="0.3" stopColor="#fff" stopOpacity="0" />
+            <stop offset="0.5" stopColor="#fff" stopOpacity="0.5" />
+            <stop offset="0.7" stopColor="#fff" stopOpacity="0" />
+          </linearGradient>
+          <clipPath id={`${id}-clip`}>
+            <path d={EYE_LEFT} />
+            <path d={EYE_RIGHT} />
+            <path fillRule="evenodd" clipRule="evenodd" d={HEAD} />
+          </clipPath>
+        </defs>
+        <g fill={`url(#${id}-fill)`}>
+          <path className="captain-emblem-eye" d={EYE_LEFT} />
+          <path className="captain-emblem-eye" d={EYE_RIGHT} />
+          <path fillRule="evenodd" clipRule="evenodd" d={HEAD} />
+        </g>
+        {/* A faixa de luz começa fora da marca, à esquerda, e a atravessa recortada no desenho dela. */}
+        <g clipPath={`url(#${id}-clip)`}>
+          <rect
+            className="captain-emblem-sheen"
+            x="-556"
+            y="0"
+            width="556"
+            height="556"
+            fill={`url(#${id}-sheen)`}
+          />
+        </g>
+      </svg>
+    </span>
   );
 }

@@ -261,6 +261,23 @@ const SETTING_TABS = [
 ];
 type PlanOption = { value: string; label: string; free?: boolean };
 
+/** Ícone de cada bloco no menu lateral secundário (10/12/2026). */
+const BLOCK_ICONS: Record<string, IconName> = {
+  signup: 'building',
+  'oab-search': 'search',
+  contact: 'envelope',
+  videos: 'play-circle',
+  notices: 'bullhorn',
+  news: 'newspaper',
+  'billing.general': 'credit-card',
+  'billing.reconcile': 'check-double',
+  'billing.webhookIps': 'webhooks-logo',
+  'panel-access': 'lock',
+  login: 'key',
+  retention: 'database',
+  maintenance: 'wrench',
+};
+
 interface SettingBlock {
   slug: string;
   label: string;
@@ -328,7 +345,11 @@ function SettingSections({
   return (
     <SectionLayout
       label={`Blocos de ${group.label}`}
-      items={blocks.map(({ slug, label }) => ({ key: slug, label }))}
+      items={blocks.map(({ slug, label }) => ({
+        key: slug,
+        label,
+        icon: BLOCK_ICONS[slug] && <Icon name={BLOCK_ICONS[slug]} />,
+      }))}
       value={section}
       onChange={setSection}
     >

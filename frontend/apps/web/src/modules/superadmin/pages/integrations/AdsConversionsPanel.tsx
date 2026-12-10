@@ -10,6 +10,7 @@ import {
   Field,
   FormRow,
   PasswordInput,
+  Icon,
   RadioGroup,
   Segmented,
   Select,
@@ -332,13 +333,19 @@ export function AdsConversionsPanel() {
       value={section}
       onChange={setSection}
       items={[
-        { key: 'overview', label: 'Visão geral' },
-        ...destinations.map((d) => ({ key: d.key, label: d.name, trailing: dot(d.on) })),
+        { key: 'overview', label: 'Visão geral', icon: <Icon name="chart-bar" /> },
+        ...destinations.map((d) => ({
+          key: d.key,
+          label: d.name,
+          icon: <Icon name="bullseye-pointer" />,
+          trailing: dot(d.on),
+        })),
         ...(perms.canClients
           ? [
               {
                 key: 'queue' as const,
                 label: 'Fila de envios',
+                icon: <Icon name="paper-plane" />,
                 trailing: summary?.failedLastWeek ? (
                   <Badge tone="danger">{summary.failedLastWeek}</Badge>
                 ) : undefined,

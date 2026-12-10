@@ -782,11 +782,13 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
             }}
             onKeyDown={onKeyDown}
             data-composer-area="input"
+            // Caixa 4 px mais baixa (10/12/2026): 44 px na conversa vazia, 40 px na conversa e a fileira dos botões em 36 px
+            // quando o texto abre a caixa.
             className={cn(
               'max-h-60 text-[13px] leading-normal disabled:cursor-not-allowed',
               expanded
-                ? 'min-h-10 px-3.5 pt-3 pb-1'
-                : cn('overflow-hidden pr-2 pl-1', hero ? 'min-h-12 py-3.5' : 'min-h-11 py-3'),
+                ? 'min-h-10 px-3.5 pt-2.5 pb-1'
+                : cn('overflow-hidden pr-2 pl-1', hero ? 'min-h-11 py-3' : 'min-h-10 py-2.5'),
             )}
           />
           {rotating && (
@@ -808,7 +810,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
         </PromptInputBody>
         <PromptInputTools
           data-composer-area="tools"
-          className={cn('px-1.5', expanded ? 'h-10' : hero ? 'h-12' : 'h-11')}
+          className={cn('px-1.5', expanded ? 'h-9' : hero ? 'h-11' : 'h-10')}
         >
           <PromptInputActionMenu>
             <PromptInputActionMenuTrigger
@@ -852,7 +854,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
         </PromptInputTools>
         <div
           data-composer-area="submit"
-          className={cn('flex items-center px-1.5', expanded ? 'h-10' : hero ? 'h-12' : 'h-11')}
+          className={cn('flex items-center px-1.5', expanded ? 'h-9' : hero ? 'h-11' : 'h-10')}
         >
           {/* Neutro, com o ícone no cinza escuro do texto (o tamanho de ícone do InputGroup o deixaria no cinza claro). */}
           <PromptInputSubmit

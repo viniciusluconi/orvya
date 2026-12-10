@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Field, Textarea, useDraftGuard, useToast } from '@orvya/ui';
+import { cn } from '@orvya/ui/lib/utils';
 import { api, errorMessage } from '@/lib/api';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { invalidateActivities, type ActivityDetail } from './api';
@@ -82,6 +83,7 @@ export function ActivityDescriptionEditor({
         {signature && <span className="text-xs text-muted-foreground"> {signature}</span>}
       </div>
     ) : null;
+  const showSignature = !!signature && !!notes.value && !notes.dirty;
   return (
     <Field label="Observações" htmlFor="activity-notes">
       {/* O quadro é a moldura do campo: o texto e, no fim, quem alterou e quando, como no Resultado. */}
@@ -95,7 +97,11 @@ export function ActivityDescriptionEditor({
           maxLength={10000}
           value={notes.value}
           readOnly={notes.saving}
-          className="min-h-16 rounded-none border-0 bg-transparent p-0 focus-visible:ring-0"
+          // Com a assinatura, o campo acompanha o texto: ela fica logo abaixo da última linha, sem espaço em branco.
+          className={cn(
+            'rounded-none border-0 bg-transparent p-0 focus-visible:ring-0',
+            showSignature ? 'min-h-0' : 'min-h-16',
+          )}
           onChange={(e) => notes.setValue(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
@@ -104,9 +110,7 @@ export function ActivityDescriptionEditor({
             }
           }}
         />
-        {signature && notes.value && !notes.dirty && (
-          <span className="text-xs text-muted-foreground">{signature}</span>
-        )}
+        {showSignature && <span className="text-xs text-muted-foreground">{signature}</span>}
       </div>
     </Field>
   );

@@ -1,8 +1,7 @@
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { HEADER_ICON_BUTTON, HEADER_ICON_GLYPH, HEADER_ICON_LOOK } from './headerIconButton';
-import { CAPTAIN_CHAT_PATH, CaptainHeaderButton } from '@/modules/captain/CaptainChatButton';
+import { CAPTAIN_CHAT_PATH } from '@/modules/captain/CaptainChatButton';
 import { useCaptainFeature } from '@/modules/captain/api';
-import { CaptainMark } from '@/modules/captain/icons';
 import { AddActionButton } from '@/components/AddButton';
 import { sessionContext } from '@/lib/sessionContext';
 import { siteUrl } from '@/lib/siteLinks';
@@ -70,6 +69,7 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
+  SidebarSeparator,
 } from '@orvya/ui/shadcn/sidebar';
 import { HeaderSearch, useMobileHeaderSearch } from '@/components/HeaderSearch';
 import { useAlertCounts } from '@/modules/alerts/useAlertCounts';
@@ -112,6 +112,8 @@ interface NavItem {
   exclude?: string;
   /** Caminho que destaca o item (padrão: o de `to`, sem a consulta). */
   match?: string | string[];
+  /** Classes somadas às do rótulo (ex.: o degradê do Captain). */
+  labelClassName?: string;
   /** Classes somadas às do botão (ex.: as cores da marca no item do ODSign). */
   className?: string;
 }
@@ -199,6 +201,7 @@ function MainNavigation() {
   });
   const odsignEnabled = useOdsignEnabled();
   const odsignCounts = useFolderCounts(odsignEnabled);
+  const captainChat = useCaptainFeature('copilot');
   // Assinatura digital (pela conta ODSign do escritório), logo abaixo da Área de trabalho, com o ícone e as cores dos
   // demais itens. O contador são os envelopes concluídos, recusados, anulados ou expirados que a pessoa ainda não abriu
   // (some ao abrir cada um); uma API anterior não envia `unseen`, e então segue "Ação necessária" (à espera do usuário do
@@ -343,7 +346,7 @@ function MainNavigation() {
           <NavLink to={i.to} aria-current={isActive(i) ? 'page' : 'false'}>
             {i.icon}
             {/* Sem flex-1: o sinal das buscas fica logo depois do rótulo; o contador vai para a direita do item (ml-auto). */}
-            <span className="min-w-0 truncate text-sm">{i.label}</span>
+            <span className={cn('min-w-0 truncate text-sm', i.labelClassName)}>{i.label}</span>
             <ShellNavCount count={i.count} label={i.countLabel ?? 'a tratar'} />
           </NavLink>
         </SidebarMenuButton>
@@ -354,6 +357,22 @@ function MainNavigation() {
       <SidebarGroup className="px-2 py-0">
         {/* 1 px entre os itens (desde 09/12/2026; antes, 2 px). */}
         <SidebarMenu className="gap-px">{[...items, ...secondary].map(render)}</SidebarMenu>
+        {/* Captain, o chat de IA, depois de uma divisória abaixo de Configurações (10/12/2026; antes, um botão no
+            cabeçalho). Some quando o Captain não está disponível ou o chat está desligado no escritório. */}
+        {captainChat.visible && (
+          <>
+            <SidebarSeparator className="mx-3 my-2 data-horizontal:w-auto" />
+            <SidebarMenu className="gap-px">
+              {render({
+                to: CAPTAIN_CHAT_PATH,
+                label: 'Experimente o Captain',
+                icon: <Icon name="captain" className="captain-mark" />,
+                labelClassName: 'captain-text captain-shine',
+                className: 'captain-nav-item',
+              })}
+            </SidebarMenu>
+          </>
+        )}
       </SidebarGroup>
     </ShellSidebar>
   );
@@ -387,7 +406,6 @@ function Header() {
   const signOut = useSignOut();
   const confirm = useConfirm();
   const mobileSearch = useMobileHeaderSearch();
-  const captainChat = useCaptainFeature('copilot');
   const switchTenant = async (tenantId: string) => {
     if (!(await draftRegistry.requestExit(confirm))) return;
     const id = toast.loading('Trocando de escritório…');
@@ -478,7 +496,6 @@ function Header() {
           <SearchIcon />
         </IconButton>
         <ThemeToggle className="max-md:hidden" />
-        <CaptainHeaderButton className="mx-1.5 max-md:hidden" />
         <SearchMonitorButton />
         <IconButton
           ref={bell}
@@ -543,12 +560,6 @@ function Header() {
                   <BellIcon />
                   Notificações {unread > 0 && <Counter value={unread} />}
                 </DropdownMenuItem>
-                {captainChat.visible && (
-                  <DropdownMenuItem onSelect={() => navigate(CAPTAIN_CHAT_PATH)}>
-                    <CaptainMark size={16} />
-                    Perguntar ao Captain
-                  </DropdownMenuItem>
-                )}
                 <DropdownMenuSeparator />
               </>
             )}

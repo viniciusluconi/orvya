@@ -37,7 +37,7 @@ import {
 } from '@/components/ai-elements/conversation';
 import { Suggestion, Suggestions as SuggestionRow } from '@/components/ai-elements/suggestion';
 import { HEADER_ICON_LOOK } from '@/layouts/headerIconButton';
-import { CaptainMark } from '@/modules/captain/icons';
+import { CaptainEmblem, CaptainMark } from '@/modules/captain/icons';
 import { CAPTAIN_CONFIG_SECTIONS, captainConfigHref } from '@/modules/captain/configLinks';
 import { useCaptainFeature, useCaptainStatus } from '../api';
 import type { CaptainChatPrefill } from '../CaptainChatButton';
@@ -710,33 +710,41 @@ export default function CaptainChatPage() {
           data-app-header=""
           className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3"
         >
-          <h1 className="m-0 flex shrink-0 items-center gap-2 px-1 text-base font-medium">
-            <CaptainMark size={18} />
-            <span className="captain-text">Captain</span>
-            <Badge tone="info">Beta</Badge>
+          {/* Logo, Beta e a seta formam um botão só (10/12/2026): o cinza do hover e do menu aberto cobre os três. A lista
+              leva às páginas de Configurações › Captain, só para administradores, que são quem as abre. */}
+          <h1 className="m-0 flex shrink-0 items-center text-base font-medium">
+            {perms.can('admin.access') ? (
+              <Dropdown
+                align="start"
+                trigger={(p) => (
+                  <button
+                    {...p}
+                    type="button"
+                    title="Configurações do Captain"
+                    // Sem fundo no hover e com a lista aberta: o nome do Captain é que brilha (.captain-shine, captain.css).
+                    className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-md border-0 bg-transparent px-2 font-[inherit] text-[length:inherit] text-inherit focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none"
+                  >
+                    <CaptainMark size={18} />
+                    <span className="captain-text captain-shine">Captain</span>
+                    <Badge tone="info">Beta</Badge>
+                    <Icon name="angle-down" className="size-3.5 text-primary" aria-hidden />
+                    <span className="sr-only">Configurações do Captain</span>
+                  </button>
+                )}
+                items={CAPTAIN_CONFIG_SECTIONS.map((item) => ({
+                  label: item.label,
+                  icon: <Icon name={item.icon} size="sm" aria-hidden />,
+                  onClick: () => navigate(captainConfigHref(item.key)),
+                }))}
+              />
+            ) : (
+              <span className="inline-flex items-center gap-2 px-1">
+                <CaptainMark size={18} />
+                <span className="captain-text">Captain</span>
+                <Badge tone="info">Beta</Badge>
+              </span>
+            )}
           </h1>
-          {/* Atalho para as páginas de Configurações › Captain (só administradores, que são quem as abre). */}
-          {perms.can('admin.access') && (
-            <Dropdown
-              align="start"
-              trigger={(p) => (
-                <button
-                  {...p}
-                  type="button"
-                  aria-label="Configurações do Captain"
-                  title="Configurações do Captain"
-                  className="-ml-2 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0 text-primary transition-colors hover:bg-action-hover focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none aria-expanded:bg-action-hover"
-                >
-                  <Icon name="angle-down" className="size-3.5" aria-hidden />
-                </button>
-              )}
-              items={CAPTAIN_CONFIG_SECTIONS.map((item) => ({
-                label: item.label,
-                icon: <Icon name={item.icon} size="sm" aria-hidden />,
-                onClick: () => navigate(captainConfigHref(item.key)),
-              }))}
-            />
-          )}
           <div className="flex shrink-0 items-center gap-1">
             {/* O mesmo botão dos ícones do cabeçalho do app (Monitor de buscas, sino): sem fundo, círculo cinza no hover. */}
             <IconButton
@@ -845,7 +853,7 @@ export default function CaptainChatPage() {
           // meio da área, e as sugestões junto do composer.
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-6">
             <ConversationEmptyState className="mx-auto max-w-3xl gap-4 py-4 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300">
-              <CaptainMark size={56} />
+              <CaptainEmblem size={56} />
               <div className="flex flex-col gap-1">
                 <h2 className="m-0 text-base leading-8 font-medium">
                   Comece a usar o Captain{first ? `, ${first}` : ''}
@@ -864,7 +872,9 @@ export default function CaptainChatPage() {
             initial="instant"
             className="min-h-0"
           >
-            <ConversationContent className="mx-auto w-full max-w-3xl gap-6 px-4 py-5 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300">
+            {/* A conversa e o composer ocupam 3/4 da área do chat menos 120 px (10/12/2026; antes, até 768 px), sem ficar
+                mais estreitos que os 768 px de antes; no celular, a largura toda. */}
+            <ConversationContent className="mx-auto w-[max(calc(75%_-_120px),min(100%,48rem))] gap-6 px-4 py-5 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300">
               {loadingChat &&
                 [0, 1].map((n) => (
                   <div key={n} className="flex flex-col gap-3">
@@ -918,7 +928,7 @@ export default function CaptainChatPage() {
         {!missing && (
           <div
             ref={dock}
-            className={cn('relative mx-auto w-full shrink-0 px-4 pb-2.5', empty ? 'max-w-2xl' : 'max-w-3xl')}
+            className="relative mx-auto w-[max(calc(75%_-_120px),min(100%,48rem))] shrink-0 px-4 pb-2.5"
           >
             <Suggestions skills={suggestions} show={empty && feature.usable} onPick={suggest} />
             <Composer ref={composer} hero={empty} autoFocus {...composerProps} />

@@ -206,7 +206,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
     const dateLabel = whenLabel(a) || 'Sem data';
     const dateBadge = (
       <Badge
-        className={cn(fieldBadgeClass, a.overdue && 'text-destructive-soft-foreground')}
+        className={cn(fieldBadgeClass, 'bg-transparent', a.overdue && 'text-destructive')}
         wrap
         tone={a.overdue ? 'danger' : 'neutral'}
       >
@@ -534,7 +534,8 @@ export function ScheduleButton({
           <Icon name="calendar-alt" />
         </RowActionButton>
       ) : (
-        <Badge className={fieldBadgeClass} wrap asChild>
+        // Data e hora sem o fundo do selo (10/12/2026), como os outros campos da janela.
+        <Badge className={cn(fieldBadgeClass, 'bg-transparent')} wrap asChild>
           <button
             ref={ref}
             type="button"

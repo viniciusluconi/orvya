@@ -51,6 +51,231 @@
   );
 }
 
+/* Nome do Captain nos atalhos (item do menu lateral, botão do chat), 10/12/2026: mais apagado em repouso; no hover, no
+   item atual e com a lista aberta, o degradê acende e ganha um brilho em volta, sem fundo. */
+.captain-shine {
+  opacity: 0.85;
+  transition:
+    opacity 0.2s ease,
+    filter 0.2s ease;
+}
+:is(a, button):is(:hover, :focus-visible, [aria-current='page'], [aria-expanded='true'], [data-active='true'])
+  .captain-shine {
+  opacity: 1;
+  filter: brightness(1.12) drop-shadow(0 0 6px var(--captain-glow));
+}
+/* O item do Captain é a única exceção do menu lateral: sem o fundo do hover e do item atual (o seletor repetido vence a
+   regra do item ativo em global.css e as classes do Tailwind). */
+.captain-nav-item.captain-nav-item.captain-nav-item {
+  background-color: transparent;
+}
+/* Rastro fino (1 px) no degradê do Captain que dá uma volta completa pelas bordas do item a cada hover e termina sem
+   borda (10/12/2026). O rastro é um conic-gradient girando (`--captain-trace`), recortado para a moldura pela máscara. */
+@property --captain-trace {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+.captain-nav-item.captain-nav-item::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--captain-trace),
+    transparent 0turn 0.72turn,
+    var(--identity-captain-400) 0.86turn,
+    var(--identity-captain-600) 0.98turn,
+    transparent 1turn
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  opacity: 0;
+  pointer-events: none;
+}
+.captain-nav-item.captain-nav-item:hover::after {
+  animation: captain-trace 1.4s linear both;
+}
+@keyframes captain-trace {
+  0% {
+    --captain-trace: 0deg;
+    opacity: 0;
+  }
+  8%,
+  82% {
+    opacity: 1;
+  }
+  100% {
+    --captain-trace: 360deg;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .captain-nav-item.captain-nav-item:hover::after {
+    animation: none;
+  }
+}
+
+/* Emblema do Captain no centro da conversa vazia (CaptainEmblem, 10/12/2026): a marca em degradê azul → roxo e, a cada
+   5 s, o efeito do Captain, com tudo começando junto:
+   - 0–44%: o rastro dá duas voltas por fora da cabeça (1,1 s cada, com a aceleração nos lados do item do menu);
+   - 0–50%: o emblema pulsa (cresce 7% enquanto o rastro circula e volta);
+   - 28–46%: uma faixa de luz atravessa a marca;
+   - nos intervalos, os olhos piscam: num ciclo de 15 s (três efeitos), uma piscada, uma piscada dupla e outra piscada,
+     sempre com o rastro parado, para não ficar mecânico;
+   - sem brilho em volta (retirado a pedido do dono). Para quem prefere menos movimento, só o degradê, parado. */
+:root {
+  --captain-grad-from: var(--identity-captain-600);
+  --captain-grad-to: #8b5cf6;
+}
+:root.dark {
+  --captain-grad-from: var(--identity-captain-400);
+  --captain-grad-to: #a78bfa;
+}
+.captain-emblem {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.captain-emblem-from {
+  stop-color: var(--captain-grad-from);
+}
+.captain-emblem-to {
+  stop-color: var(--captain-grad-to);
+}
+.captain-emblem-mark {
+  display: block;
+  overflow: visible;
+  transform-origin: center;
+  animation: captain-emblem-pulse 5s ease-in-out infinite;
+}
+.captain-emblem-sheen {
+  animation: captain-emblem-sheen 5s linear infinite;
+}
+/* O rastro acompanha a cabeça (no glifo de 556, de x 12 a 544 e de y 55 a 498), com 3 px de folga e os cantos dela. */
+.captain-emblem::after {
+  content: '';
+  position: absolute;
+  inset: calc(9.9% - 3px) calc(2.2% - 3px) calc(10.4% - 3px);
+  padding: 1.5px;
+  border-radius: 30% / 34%;
+  background: conic-gradient(
+    from var(--captain-trace),
+    transparent 0turn 0.62turn,
+    var(--captain-grad-from) 0.8turn,
+    var(--captain-grad-to) 0.97turn,
+    transparent 1turn
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  opacity: 0;
+  pointer-events: none;
+  animation: captain-trace-loop 5s linear infinite;
+}
+@keyframes captain-trace-loop {
+  0% {
+    --captain-trace: 0deg;
+    opacity: 0;
+  }
+  2%,
+  40% {
+    opacity: 1;
+  }
+  44% {
+    --captain-trace: 720deg;
+    opacity: 0;
+  }
+  100% {
+    --captain-trace: 720deg;
+    opacity: 0;
+  }
+}
+@keyframes captain-emblem-pulse {
+  0%,
+  50%,
+  100% {
+    transform: scale(1);
+  }
+  10%,
+  36% {
+    transform: scale(1.07);
+  }
+}
+/* Piscadas de ~0,2 s (fecha em 70 ms, fica fechado 40 ms e abre em 100 ms) aos 3,1 s, 8,2 s e 8,55 s (dupla) e 13,6 s
+   do ciclo de 15 s: sempre no intervalo entre um efeito e outro. */
+.captain-emblem-eye {
+  transform-box: fill-box;
+  transform-origin: 50% 60%;
+  animation: captain-emblem-blink 15s ease-in-out infinite;
+}
+@keyframes captain-emblem-blink {
+  0%,
+  20.667%,
+  22.067%,
+  54.667%,
+  56.067%,
+  57%,
+  58.4%,
+  90.667%,
+  92.067%,
+  100% {
+    transform: scaleY(1);
+  }
+  21.133%,
+  21.4%,
+  55.133%,
+  55.4%,
+  57.467%,
+  57.733%,
+  91.133%,
+  91.4% {
+    transform: scaleY(0.12);
+  }
+}
+@keyframes captain-emblem-sheen {
+  0%,
+  28% {
+    transform: translateX(0);
+  }
+  46%,
+  100% {
+    transform: translateX(1112px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .captain-emblem-mark,
+  .captain-emblem-eye,
+  .captain-emblem-sheen,
+  .captain-emblem::after {
+    animation: none;
+  }
+}
+
+/* A marca do Captain é larga e baixa: com 18 px (os demais ícones do menu têm 16 px, global.css) fica com o mesmo peso
+   visual deles. */
+.captain-nav-item.captain-nav-item > .app-icon:first-child {
+  width: 18px !important;
+  height: 18px !important;
+  /* 1 px a menos de cada lado: o ícone cresce sem tirar o texto do alinhamento com os outros itens. */
+  margin-inline: -1px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .captain-shine {
+    transition: none;
+  }
+}
+
 /* O anel do Card é box-shadow do Tailwind (ring-1 ring-border): troca só a cor. A faixa fica atrás do conteúdo. */
 .captain-card {
   --tw-ring-color: var(--captain-line);

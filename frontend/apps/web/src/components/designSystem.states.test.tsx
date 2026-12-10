@@ -669,8 +669,8 @@ describe('estruturas de lista e navegação secundária', () => {
     const office = nav.getByRole('button', { name: /^Escritório/ });
     const security = nav.getByRole('button', { name: /^Segurança/ });
     expect(office.getAttribute('aria-current')).toBe('true');
-    // Mesmo item do menu principal (40 px), sem ícone, mesmo quando a seção informa um (desde 28/11/2026).
-    expect(office.querySelector('[data-symbol="building"]')).toBeNull();
+    // Mesmo item do menu principal (40 px), com o ícone que a seção informa (de volta em 10/12/2026).
+    expect(office.querySelector('[data-symbol="building"]')).not.toBeNull();
     expect(office.classList.contains('h-10')).toBe(true);
     expect(office.classList.contains('hover:bg-sidebar-accent')).toBe(true);
     // A seção atual ganha o fundo do hover pelo aria-current, sem mudar o peso do rótulo.
