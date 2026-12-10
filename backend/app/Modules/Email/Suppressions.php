@@ -19,7 +19,7 @@ final class Suppressions
     public const SOFT_WINDOW_DAYS = 7;
 
     /** Modelos que saem mesmo para endereço bloqueado. */
-    public const BYPASS_TEMPLATES = ['password.reset', 'signup-verification', 'login-code', 'user.email.changed', 'smtp.test', 'phone.changed', 'account.deletion.requested'];
+    public const BYPASS_TEMPLATES = ['password.reset', 'signup-verification', 'login-code', 'user.email.changed', 'smtp.test', 'phone.changed', 'account.deletion.requested', 'support.verification'];
 
     public static function normalize(string $email): string
     {

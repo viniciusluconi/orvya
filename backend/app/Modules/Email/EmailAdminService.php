@@ -223,7 +223,7 @@ final class EmailAdminService
             'alert.movement' => 'Andamentos', 'alert.task' => 'Tarefas', 'alert.calendar' => 'Agenda', 'alert.other' => 'Outros avisos',
             'alert.publication' => 'Publicações', 'alerts.dailyDigest' => 'Compromissos do dia', 'alerts.dailyReport' => 'Relatório do dia',
             'ops.alert' => 'Alertas de operação', 'signup-verification' => 'Código de cadastro',
-            'login-code' => 'Código de acesso', 'password.reset' => 'Redefinição de senha', 'tenant.deleted' => 'Escritório excluído',
+            'login-code' => 'Código de acesso', 'support.verification' => 'Código do atendimento', 'password.reset' => 'Redefinição de senha', 'tenant.deleted' => 'Escritório excluído',
             'trial-expired' => 'Fim do período de teste', 'membership.invite' => 'Convite para o escritório', 'portal.invite' => 'Convite para o portal',
             'superadmin.invite' => 'Convite para o Super Admin', 'superadmin.change' => 'Alteração no Super Admin', 'invoice-resend' => 'Reenvio de fatura',
             'export.done' => 'Exportação concluída', 'smtp.test' => 'Teste de envio', 'user.email.changed' => 'Troca de e-mail', 'account.deleted' => 'Conta excluída',

@@ -106,6 +106,10 @@ return [
     // acesso, em hexadecimal. Em branco, o servidor não existe (404).
     'support_mcp_token_hash' => env('SUPPORT_MCP_TOKEN_HASH') ?: null,
 
+    // Ferramentas do assistente do atende.orvya.net (POST /api/v1/atende/ferramentas/{nome}), chamadas pelo Libredesk: SHA-256
+    // do token de acesso, em hexadecimal. Em branco, as rotas não existem (404).
+    'atende_tools_token_hash' => env('ATENDE_TOOLS_TOKEN_HASH') ?: null,
+
     // Notificações push do app do iPhone (APNs, autenticação por token). `key_p8`: conteúdo do .p8 (PEM) ou o mesmo em
     // base64. Sem `key_id` ou `key_p8`, o envio fica desligado (App\Modules\Alerts\ApnsClient::configured).
     'fcm' => ['project' => env('FCM_PROJECT_ID'), 'email' => env('FCM_CLIENT_EMAIL'), 'private_key' => env('FCM_PRIVATE_KEY')],
