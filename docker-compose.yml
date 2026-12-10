@@ -61,9 +61,8 @@ x-php-env: &php-env
   # GitHub (Super Admin › Repositório): em branco, vale o token salvo no painel.
   GITHUB_TOKEN: ${GITHUB_TOKEN:-}
   # Chat do suporte no app, pelo Chatwoot: em branco, o app fica sem chat.
-  SUPPORT_CHATWOOT_URL: ${SUPPORT_CHATWOOT_URL:-}
-  SUPPORT_CHATWOOT_WEBSITE_TOKEN: ${SUPPORT_CHATWOOT_WEBSITE_TOKEN:-}
-  SUPPORT_CHATWOOT_HMAC_TOKEN: ${SUPPORT_CHATWOOT_HMAC_TOKEN:-}
+  SUPPORT_LIBREDESK_INBOX_ID: ${SUPPORT_LIBREDESK_INBOX_ID:-}
+  SUPPORT_LIBREDESK_SECRET: ${SUPPORT_LIBREDESK_SECRET:-}
   # Servidor MCP do atendimento, para o assistente do Chatwoot: SHA-256 do token. Em branco, fica desligado.
   SUPPORT_MCP_TOKEN_HASH: ${SUPPORT_MCP_TOKEN_HASH:-}
   ATENDE_TOOLS_TOKEN_HASH: ${ATENDE_TOOLS_TOKEN_HASH:-}

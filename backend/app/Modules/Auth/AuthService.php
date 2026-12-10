@@ -436,9 +436,9 @@ class AuthService
             'preferences' => $preferences,
             // A versão em execução, e não a gravada no banco: publicações feitas fora do Super Admin não atualizam o registro.
             'appVersion' => config('orvya.app_version'),
-            // Chat do suporte (Chatwoot): no app dos escritórios e no Super Admin (desde 04/12/2026),
-            // na própria sessão — nunca no portal do cliente nem em impersonação.
-            'supportChat' => ($session?->kind ?? 'APP') === 'APP' && ! $c->impersonatedBy ? SupportChat::for($user->id) : null,
+            // Chat do suporte (Libredesk desde 10/12/2026; antes o Chatwoot): no app dos escritórios e no Super Admin
+            // (desde 04/12/2026), na própria sessão — nunca no portal do cliente nem em impersonação.
+            'supportChat' => ($session?->kind ?? 'APP') === 'APP' && ! $c->impersonatedBy ? SupportChat::for($user) : null,
         ];
     }
 

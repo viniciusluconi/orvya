@@ -1,46 +1,48 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import { chatwootChat, type ChatwootIdentity } from './chatwootChat';
+import { libredeskChat, type LibredeskIdentity } from './libredeskChat';
 
-// Chat do suporte dentro do app dos escritórios e do Super Admin: com `supportChat` no /auth/me, o app carrega o chat do
-// Chatwoot (lib/chatwootChat.ts), com o botão flutuante, e identifica o usuário com o HMAC calculado pelo servidor.
-// "Conversar com o suporte" (menu do perfil e página Suporte) também abre a janela.
+// Chat do suporte dentro do app dos escritórios e do Super Admin: com `supportChat` no /auth/me, o app carrega o widget
+// do Libredesk (lib/libredeskChat.ts, desde 10/12/2026; antes o Chatwoot), com o botão flutuante, e identifica o usuário
+// com o JWT assinado pelo servidor, quando ele vem. "Conversar com o suporte" (menu do perfil e página Suporte) também
+// abre a janela.
 
 let active: string | null = null;
 let unread = 0;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
-function onMessage(event: Event) {
-  if (!chatwootChat.isUnread(event)) return;
-  unread += 1;
+/** Respostas da equipe ainda não lidas, como o próprio widget conta (zera ao abrir a janela). */
+function onUnread(count: number) {
+  if (count === unread) return;
+  unread = count;
   emit();
 }
 
-async function start(
-  chat: ChatwootIdentity,
-  user: { name: string; email: string },
-  key: string,
-  isCancelled: () => boolean,
-) {
-  if (active && active !== key) resetActive();
-  await chatwootChat.load(chat);
-  if (isCancelled()) return;
-  chatwootChat.identify(chat, user);
+async function start(chat: LibredeskIdentity, key: string, isCancelled: () => boolean) {
+  if (active === key) return;
+  if (active) resetActive();
+  await libredeskChat.load(chat, onUnread);
+  if (isCancelled()) {
+    libredeskChat.reset();
+    return;
+  }
   active = key;
   emit();
 }
 
 function resetActive() {
-  chatwootChat.reset();
+  libredeskChat.reset();
   active = null;
+  unread = 0;
 }
 
 /** Liga o chat para o usuário da sessão (ou desliga, sem `chat`). */
 export function useSupportChat(
-  chat: ChatwootIdentity | null | undefined,
+  chat: LibredeskIdentity | null | undefined,
   user: { name: string; email: string } | undefined,
 ) {
-  const key = chat ? `${chat.websiteToken}:${chat.identifier}` : null;
+  // O JWT muda a cada /auth/me (data de emissão): a chave usa o usuário, e não o token, para não recriar o widget.
+  const key = chat && user ? `${chat.baseUrl}:${chat.inboxId}:${chat.userJwt ? user.email : ''}` : null;
   useEffect(() => {
     if (!chat || !user) {
       if (active) {
@@ -50,20 +52,17 @@ export function useSupportChat(
       return;
     }
     let cancelled = false;
-    void start(chat, user, key!, () => cancelled).catch(() => undefined);
-    window.addEventListener('chatwoot:on-message', onMessage);
+    void start(chat, key!, () => cancelled).catch(() => undefined);
     return () => {
       cancelled = true;
-      window.removeEventListener('chatwoot:on-message', onMessage);
     };
-    // A chave resume o websiteToken, o usuário e o HMAC.
-  }, [key, user?.name, user?.email]);
+    // A chave resume o endereço, a caixa e o usuário.
+  }, [key]);
   // Saiu do app (logout ou troca de conta): o próximo usuário do navegador não vê a conversa deste.
   useEffect(
     () => () => {
       if (!active) return;
       resetActive();
-      unread = 0;
       emit();
     },
     [],
@@ -75,7 +74,7 @@ export const supportChat = {
   open: () => {
     unread = 0;
     emit();
-    chatwootChat.open();
+    libredeskChat.open();
   },
 };
 

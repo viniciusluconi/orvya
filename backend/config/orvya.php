@@ -94,12 +94,14 @@ return [
         'web_client_id' => env('APPLE_SIGNIN_WEB_CLIENT_ID') ?: null,
     ],
 
-    // Chat do suporte no app, pelo Chatwoot: endereço, token do site e token do HMAC da caixa (Chatwoot › Caixas de
-    // entrada › Configuração). Sem os três, o app fica sem chat.
-    'support_chatwoot' => [
-        'url' => rtrim((string) env('SUPPORT_CHATWOOT_URL'), '/') ?: null,
-        'website_token' => env('SUPPORT_CHATWOOT_WEBSITE_TOKEN') ?: null,
-        'hmac_token' => env('SUPPORT_CHATWOOT_HMAC_TOKEN') ?: null,
+    // Chat do suporte no app, pelo widget do Libredesk (desde 10/12/2026; antes o Chatwoot): o endereço é o mesmo
+    // LIBREDESK_URL da sincronização dos Super Admins (`libredesk.url`, abaixo) e o id é o da caixa de chat ao vivo; sem os
+    // dois, o app fica sem chat. O segredo da caixa (Libredesk › Caixas de entrada › Segurança) é opcional: com ele o app
+    // identifica o usuário por JWT; sem ele, o chat abre como visitante.
+    'support_libredesk' => [
+        'url' => rtrim((string) env('LIBREDESK_URL'), '/') ?: null,
+        'inbox_id' => env('SUPPORT_LIBREDESK_INBOX_ID') ?: null,
+        'secret' => env('SUPPORT_LIBREDESK_SECRET') ?: null,
     ],
 
     // Servidor MCP do atendimento (POST /api/v1/mcp/atendimento), usado pelo assistente do Chatwoot: SHA-256 do token de
