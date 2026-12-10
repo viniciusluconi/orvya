@@ -171,7 +171,7 @@ class OdsignProvisioningService
     }
 
     /**
-     * Situação da criação automática para a tela de Assinaturas eletrônicas, ou null quando não houve (conexão feita
+     * Situação da criação automática para a tela de Assinatura digital, ou null quando não houve (conexão feita
      * pelo botão Conectar com ODSign).
      *
      * @return array{status: string, reason: ?string, message: ?string}|null

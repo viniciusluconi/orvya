@@ -121,7 +121,7 @@ function EnvelopeName({ e }: { e: EnvelopeItem }) {
 }
 
 /**
- * Assinaturas eletrônicas: o espelho da conta ODSign do escritório numa lista só, sem as pastas do app do ODSign. A
+ * Assinatura digital: o espelho da conta ODSign do escritório numa lista só, sem as pastas do app do ODSign. A
  * página abre sempre em todos os envelopes; a busca e um botão de filtros (situação, enviados por mim e processo)
  * recortam a lista. O contato não entra no filtro: a aba Assinaturas do contato e a busca pelos destinatários cobrem.
  * A situação vai no endereço (`?situacao=`, e o `?pasta=` dos links antigos), para os atalhos da Área de trabalho;
@@ -272,7 +272,7 @@ export default function EnvelopesPage() {
   return (
     <>
       <PageHeader
-        title="Assinaturas eletrônicas"
+        title="Assinatura digital"
         actions={
           <>
             {/* Só ícone, como os botões do cabeçalho do app (IconButton padrão: redondo, sem fundo e com o fundo de

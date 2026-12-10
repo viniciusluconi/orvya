@@ -10,7 +10,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('card Assinaturas eletrônicas', () => {
+describe('card Assinatura digital', () => {
   it('a semana começa no domingo, como a agenda', () => {
     expect(weekStartIso('2026-11-12')).toBe('2026-11-08');
     expect(weekStartIso('2026-11-08')).toBe('2026-11-08');

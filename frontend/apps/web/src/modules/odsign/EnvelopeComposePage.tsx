@@ -561,7 +561,7 @@ export default function EnvelopeComposePage() {
   if (!connection.data?.connected) {
     return connection.data?.status ? (
       <>
-        <BackLink to="/app/odsign" label="Assinaturas eletrônicas" />
+        <BackLink to="/app/odsign" label="Assinatura digital" />
         <ConnectionBanner connection={connection.data} />
       </>
     ) : (
@@ -790,7 +790,7 @@ export default function EnvelopeComposePage() {
     >
       <PageHeader
         title="Configurar envelope"
-        back={<BackLink to="/app/odsign" label="Assinaturas eletrônicas" />}
+        back={<BackLink to="/app/odsign" label="Assinatura digital" />}
       />
       <div className="mx-auto flex w-full max-w-[1000px] flex-col gap-6">
         <FormErrorSummary errors={errors} />

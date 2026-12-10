@@ -1184,7 +1184,7 @@ class AuthService
         // Sem oferta gratuita, a avaliação desativada deixa o escritório aguardando a contratação de um plano.
         $tenant = $this->tenants->create(['name' => $input['officeName'], 'planCode' => $planCode, 'trial' => true] + ($evaluationEnabled ? [] : ['trialDays' => 0]) + ['owner' => ['userId' => $user->id]]);
         $this->recordOrigin($tenant->id, $user->id, $input, $evaluationEnabled);
-        // Assinaturas eletrônicas: a conta ODSign do escritório é criada logo depois do commit (enqueueOdsign).
+        // Assinatura digital: a conta ODSign do escritório é criada logo depois do commit (enqueueOdsign).
         app(OdsignProvisioningService::class)->prepare($tenant->id, $user->id);
 
         return ['user' => $user, 'tenant' => $tenant, 'trial' => $evaluationEnabled];

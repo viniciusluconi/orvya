@@ -20,7 +20,7 @@ final class Unsubscribe
     public const LABELS = [
         'movements' => 'Andamentos', 'events' => 'Eventos da agenda', 'hearings' => 'Audiências', 'deadlines' => 'Prazos',
         'publications' => 'Publicações', 'financial' => 'Financeiro', 'billPaid' => 'Pagamentos de boletos',
-        'odsign' => 'Assinaturas eletrônicas (ODSign)', 'overdueTasks' => 'Tarefas atrasadas', 'tasks' => 'Tarefas delegadas',
+        'odsign' => 'Assinatura digital (ODSign)', 'overdueTasks' => 'Tarefas atrasadas', 'tasks' => 'Tarefas delegadas',
     ];
 
     /** Avisos que o rodapé desliga juntos, como na tela (Eventos da agenda reúne eventos, audiências e prazos). */

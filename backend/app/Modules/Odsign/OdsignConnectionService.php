@@ -71,7 +71,7 @@ class OdsignConnectionService
     {
         $c = $this->connection();
         if (! $c || $c->status === 'DISCONNECTED') {
-            throw Errors::conflict('ODSIGN_NOT_CONNECTED', 'O escritório ainda não conectou uma conta ODSign. Um administrador conecta em Assinaturas eletrônicas, com o botão Conectar com ODSign.');
+            throw Errors::conflict('ODSIGN_NOT_CONNECTED', 'O escritório ainda não conectou uma conta ODSign. Um administrador conecta em Assinatura digital, com o botão Conectar com ODSign.');
         }
         if (! in_array($c->status, self::LIVE, true) || ! $c->refreshTokenEnc) {
             throw self::reconnectError($c);

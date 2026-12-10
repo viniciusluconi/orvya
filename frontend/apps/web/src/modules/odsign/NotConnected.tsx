@@ -5,7 +5,7 @@ import { OdsignConnectCta } from './ConnectButton';
 import { useOdsignConnect } from './useOdsignConnect';
 
 /**
- * Assinaturas eletrônicas sem conta conectada (lista, Configurar envelope e Configurações): o administrador conecta
+ * Assinatura digital sem conta conectada (lista, Configurar envelope e Configurações): o administrador conecta
  * com o botão Conectar com ODSign (ou cria a conta no ODSign pela mesma janela); os demais sabem a quem pedir.
  *
  * Escritório cadastrado a partir de 09/12/2026: a conta ODSign é criada junto com o cadastro e esta tela só aparece
@@ -26,7 +26,7 @@ export function NotConnected({
   if (provision?.status === 'PENDING') {
     return (
       <>
-        <PageHeader title="Assinaturas eletrônicas" />
+        <PageHeader title="Assinatura digital" />
         <EmptyState
           illustration="integrations"
           title="Preparando as assinaturas eletrônicas"
@@ -44,7 +44,7 @@ export function NotConnected({
   const cannotConnect = takenByEmail && (provision?.reason === 'role' || provision?.reason === 'conta');
   return (
     <>
-      <PageHeader title="Assinaturas eletrônicas" />
+      <PageHeader title="Assinatura digital" />
       <EmptyState
         illustration="integrations"
         title={takenByEmail ? 'Conecte sua conta ODSign' : 'Conecte a conta ODSign do escritório'}

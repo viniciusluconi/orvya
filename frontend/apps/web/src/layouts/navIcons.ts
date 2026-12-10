@@ -3,7 +3,8 @@ import type { IconName } from '@orvya/ui';
 /**
  * Ícones do menu principal do escritório, todos regulares (contorno) e sem repetir o desenho de outro destino nem o de
  * outra função no menu do Super Admin. Atendimentos é a pessoa falando (o registro das conversas com os clientes).
- * Assinaturas eletrônicas (pela conta ODSign do escritório) usa um ícone comum, como os demais itens.
+ * Assinatura digital (pela conta ODSign do escritório) usa a marca do ODSign no mesmo traço dos demais (desde 10/12/2026;
+ * antes o `file-signature`).
  */
 export const APP_NAV_ICONS = {
   workspace: 'computer',
@@ -21,5 +22,5 @@ export const APP_NAV_ICONS = {
   searches: 'cast',
   reports: 'analytics',
   settings: 'cog',
-  signatures: 'file-signature',
+  signatures: 'odsign',
 } as const satisfies Record<string, IconName>;

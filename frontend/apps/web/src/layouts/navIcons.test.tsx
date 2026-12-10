@@ -45,7 +45,7 @@ describe('ícones do menu lateral', () => {
     expect(new Set(admin).size).toBe(admin.length);
     // Só as configurações têm o mesmo desenho nos dois menus: são a mesma função (a Área de trabalho usa a lista).
     expect(app.filter((symbol) => admin.includes(symbol)).sort()).toEqual(['cog']);
-    expect(APP_NAV_ICONS.signatures).toBe('file-signature');
+    expect(APP_NAV_ICONS.signatures).toBe('odsign');
     expect(APP_NAV_ICONS.consultations).toBe('user-sound');
   });
 });

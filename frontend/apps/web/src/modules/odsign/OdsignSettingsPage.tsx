@@ -47,7 +47,7 @@ export default function OdsignSettingsPage() {
     <>
       <PageHeader
         title="Configurações do ODSign"
-        back={<BackLink to="/app/odsign" label="Assinaturas eletrônicas" />}
+        back={<BackLink to="/app/odsign" label="Assinatura digital" />}
       />
       <OdsignSettings />
     </>

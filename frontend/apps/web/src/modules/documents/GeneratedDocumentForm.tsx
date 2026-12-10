@@ -22,6 +22,7 @@ import { useFormErrors } from '@/lib/forms';
 import { suggest } from '@/lib/lookups';
 import type { QuickAddProps } from '@/app/quickAdd';
 import { ErrorCard } from '@/components/ErrorCard';
+import { FileTypeIcon } from '@/components/FileTypeIcon';
 import { linkIds, useContextLinks } from '../billing/shared';
 import type { DocumentItem, DocumentTemplate } from './types';
 
@@ -234,8 +235,20 @@ export default function GeneratedDocumentForm({ context, onClose }: QuickAddProp
                     value={format}
                     onChange={setFormat}
                     options={[
-                      { value: 'DOCX', label: 'Word (.docx)' },
-                      { value: 'PDF', label: 'PDF', disabled: !pdfEnabled },
+                      // Os mesmos ícones do Word e do PDF da lista de documentos.
+                      {
+                        value: 'DOCX',
+                        label: 'Word (.docx)',
+                        icon: <FileTypeIcon fileName="documento.docx" />,
+                        iconOnly: true,
+                      },
+                      {
+                        value: 'PDF',
+                        label: 'PDF',
+                        icon: <FileTypeIcon fileName="documento.pdf" />,
+                        iconOnly: true,
+                        disabled: !pdfEnabled,
+                      },
                     ]}
                   />
                 </Field>

@@ -383,7 +383,8 @@ export function RadioGroup<V extends string>({
   name?: string;
   value: V | null | undefined;
   onChange: (v: V) => void;
-  options: readonly (Option<V> & { icon?: ReactNode; description?: string })[];
+  /** `iconOnly`: mostra só o ícone; o rótulo segue para leitores de tela e na dica ao passar o mouse. */
+  options: readonly (Option<V> & { icon?: ReactNode; iconOnly?: boolean; description?: string })[];
   /** Opções com mais contexto (ex.: forma de pagamento), empilhadas no celular. */
   variant?: 'plain' | 'cards';
   vertical?: boolean;
@@ -418,6 +419,7 @@ export function RadioGroup<V extends string>({
           <Label
             key={o.value}
             htmlFor={id}
+            title={o.icon && o.iconOnly ? o.label : undefined}
             className={cn(
               'flex min-w-0 gap-2 font-normal',
               off ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
@@ -443,7 +445,7 @@ export function RadioGroup<V extends string>({
                     {o.icon}
                   </span>
                 )}
-                {o.label}
+                {o.icon && o.iconOnly ? <span className="sr-only">{o.label}</span> : o.label}
               </span>
               {o.description && (
                 <span id={`${id}-hint`} className="mt-1 block text-xs leading-snug text-muted-foreground">

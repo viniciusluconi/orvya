@@ -402,7 +402,7 @@ const PREFS: Pref[] = [
   // Vem ligada: todos recebem os envelopes do escritório, inclusive os enviados por outra pessoa ou direto no ODSign.
   {
     key: 'odsign',
-    label: 'Assinaturas eletrônicas (ODSign)',
+    label: 'Assinatura digital (ODSign)',
     hint: 'Envelopes concluídos, recusados, anulados ou expirados, de todo o escritório.',
     ...toggle('odsign'),
   },

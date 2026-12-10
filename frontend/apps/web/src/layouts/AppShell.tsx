@@ -205,14 +205,14 @@ function MainNavigation() {
   });
   const odsignEnabled = useOdsignEnabled();
   const odsignCounts = useFolderCounts(odsignEnabled);
-  // Assinaturas eletrônicas (pela conta ODSign do escritório), logo abaixo da Área de trabalho, com o ícone e as cores dos
+  // Assinatura digital (pela conta ODSign do escritório), logo abaixo da Área de trabalho, com o ícone e as cores dos
   // demais itens. O contador são os envelopes concluídos, recusados, anulados ou expirados que a pessoa ainda não abriu
   // (some ao abrir cada um); uma API anterior não envia `unseen`, e então segue "Ação necessária" (à espera do usuário do
   // token).
   const odsignUnseen = odsignCounts.data?.unseen;
   const odsign: NavItem = {
     to: '/app/odsign',
-    label: 'Assinaturas eletrônicas',
+    label: 'Assinatura digital',
     icon: <Icon name={APP_NAV_ICONS.signatures} />,
     hidden: !odsignEnabled,
     ...(odsignUnseen === undefined

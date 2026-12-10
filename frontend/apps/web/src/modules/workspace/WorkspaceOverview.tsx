@@ -120,7 +120,7 @@ export function WorkspaceOverview({ children }: { children?: ReactNode }) {
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       api.get<WorkspaceCalendar>('/workspace/calendar', { month }, { signal }),
   });
-  // Assinaturas eletrônicas (ODSign), quando o módulo está ligado para o escritório.
+  // Assinatura digital (ODSign), quando o módulo está ligado para o escritório.
   const odsign = useOdsignEnabled();
   const envelopeCounts = useFolderCounts(odsign);
   const completed = useCompletedEnvelopes(odsign);
@@ -197,7 +197,7 @@ export function WorkspaceOverview({ children }: { children?: ReactNode }) {
             </SummaryBlock>
             {odsign && (
               // Rótulos curtos como os dos cards ao lado: com "Envelopes" em cada linha, quebravam em telas de 1366 a 1536 px.
-              <SummaryBlock title="Assinaturas eletrônicas" icon={APP_NAV_ICONS.signatures}>
+              <SummaryBlock title="Assinatura digital" icon={APP_NAV_ICONS.signatures}>
                 <MetricCard
                   loading={envelopeCounts.isLoading}
                   label="Em curso"

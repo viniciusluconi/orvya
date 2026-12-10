@@ -30,7 +30,7 @@ const SECTIONS: Record<string, string> = {
   plan: 'Plano e uso',
   workflows: 'Workflows',
   integrations: 'Integrações',
-  odsign: 'Assinaturas eletrônicas',
+  odsign: 'Assinatura digital',
 };
 const PAGES: Record<string, string> = {
   'workspace/lists': 'Gerenciar listas',
@@ -176,7 +176,7 @@ export function NavigationBreadcrumb() {
     add(`/app/${section}`, sectionTitle);
   const entitySections = ['contacts', 'matters', 'consultations', 'calculos', 'workflows', 'publications'];
   const second = parts.slice(0, 2).join('/');
-  // Os detalhes do envelope ficam direto sob Assinaturas eletrônicas: /app/odsign/envelopes só redireciona para a lista.
+  // Os detalhes do envelope ficam direto sob Assinatura digital: /app/odsign/envelopes só redireciona para a lista.
   const skipSecond = second === 'odsign/envelopes';
   if (parts.length > 1) {
     if (PAGES[second]) add(`/app/${second}`, PAGES[second]);
