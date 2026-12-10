@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## [2.5.6] — 10/12/2026
+
+- Menu lateral mais estreito: 230 px de largura no app e no Super Admin
+
 ## [2.5.5] — 10/12/2026
 
 - Atendimento: os assistentes de IA do atende.orvya.net, no chat do site e no WhatsApp, resolvem pedidos de conta, acesso, escritório e cobrança direto no Orvya, sempre na conta de quem confirmou a identidade com um código enviado ao e-mail de acesso
