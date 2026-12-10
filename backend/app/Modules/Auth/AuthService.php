@@ -38,6 +38,7 @@ use App\Modules\Marketing\MarketingEvents;
 use App\Modules\Odsign\OdsignProvisioningService;
 use App\Modules\Plans\CommercialOffer;
 use App\Modules\Subscription\BillingUtil;
+use App\Modules\Superadmin\Libredesk\LibredeskSyncService;
 use App\Modules\Tenants\PlanLimitsService;
 use App\Modules\Tenants\TenantProvisioningService;
 use App\Modules\Tenants\TenantsService;
@@ -234,6 +235,7 @@ class AuthService
             $upgraded = User::admin()->where('id', $user->id)->where('passwordHash', $user->passwordHash)->update(['passwordHash' => $passwordHash]);
             if ($upgraded) {
                 $user->passwordHash = $passwordHash;
+                LibredeskSyncService::passwordChanged($user->id);
             } else {
                 // Outra requisição regravou o hash antes: confere a senha contra o hash vigente para não recusar o login certo.
                 $stored = (string) User::admin()->where('id', $user->id)->value('passwordHash');
@@ -624,6 +626,7 @@ class AuthService
             Session::admin()->where('userId', $user->id)->whereNull('revokedAt')->update(['revokedAt' => $now]);
             $this->rotateIcalToken($user->id);
         });
+        LibredeskSyncService::passwordChanged($user->id);
         // Quem comprovou o e-mail não fica preso à trava do próprio IP.
         $this->clearLoginAttempts($req, $user->email);
         Ctx::get()->userId = $user->id;
@@ -761,6 +764,7 @@ class AuthService
             $this->rotateIcalToken($user->id);
         });
         $this->audit->log(['action' => 'auth.password.change', 'entity' => 'User', 'entityId' => $user->id]);
+        LibredeskSyncService::passwordChanged($user->id);
     }
 
     /**

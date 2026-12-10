@@ -23,6 +23,10 @@ use Throwable;
  * - Quem deixa de cumprir isso (perdeu o acesso, o papel ou foi desativado) tem o agente desativado, nunca excluído:
  *   as conversas continuam com o histórico e o acesso volta sem duplicar o agente. Usuário excluído: o agente é
  *   desativado e o vínculo some.
+ * - A senha é a mesma do Orvya: vai o hash que o Orvya guarda (argon2id, ou bcrypt de conta antiga), que o Libredesk
+ *   do Orvya grava como está. Sem e-mail de boas-vindas. A senha só vai de novo quando muda no Orvya, conferida pela
+ *   impressão digital em "LibredeskAgent". Trocar a senha no Libredesk vale até a próxima troca no Orvya. Conta sem
+ *   hash utilizável recebe o e-mail de boas-vindas do Libredesk para definir a senha.
  * - As equipes e a disponibilidade são do Libredesk: a sincronização as preserva. A função e o nome são do Orvya: uma
  *   mudança feita lá volta para a do Orvya na próxima rodada.
  * - Só os agentes em "LibredeskAgent" são tocados, e nunca o dono da chave de API.
@@ -57,6 +61,26 @@ class LibredeskSyncService
     public static function eligible(?User $user): bool
     {
         return $user !== null && $user->platformRole === 'SUPER_ADMIN' && $user->isActive && $user->libredeskAccess;
+    }
+
+    /** Depois de a senha mudar no Orvya: leva a nova ao Libredesk agora, sem esperar a reconciliação. */
+    public static function passwordChanged(string $userId): void
+    {
+        try {
+            if (User::admin()->where('id', $userId)->where('libredeskAccess', true)->exists()) {
+                app(self::class)->enqueue($userId);
+            }
+        } catch (Throwable $e) {
+            Log::warning('[Libredesk] Troca de senha não enfileirada: '.$e->getMessage());
+        }
+    }
+
+    /** O hash de senha do usuário, se for um que o Libredesk confere (argon2id ou bcrypt). */
+    public static function passwordHash(User $user): ?string
+    {
+        $hash = (string) $user->passwordHash;
+
+        return preg_match('/^\$(argon2id\$v=19\$|2[aby]\$)/', $hash) === 1 ? $hash : null;
     }
 
     /** Depois do commit da mudança no painel. Nunca interrompe a operação: a reconciliação cobre a fila fora do ar. */
@@ -141,6 +165,8 @@ class LibredeskSyncService
         $role = Js::truthy($user->libredeskRole) ? (string) $user->libredeskRole : self::DEFAULT_ROLE;
         $link ??= LibredeskAgent::admin()->create(['userId' => $user->id, 'email' => $user->email, 'role' => $role, 'enabled' => false]);
         [$first, $last] = self::splitName($user->name);
+        $hash = self::passwordHash($user);
+        $fingerprint = $hash !== null ? hash('sha256', $hash) : null;
         try {
             $agent = $link->agentId ? $client->agent($link->agentId) : null;
             $action = null;
@@ -155,20 +181,23 @@ class LibredeskSyncService
             if ($agent) {
                 $this->assertNotSelf($client, (int) $agent['id']);
             }
+            $password = $hash !== null && $fingerprint !== $link->passwordFingerprint ? ['password_hash' => $hash] : [];
             if (! $agent) {
                 $agent = $client->createAgent([
                     'first_name' => $first, 'last_name' => $last, 'email' => $user->email, 'roles' => [$role], 'teams' => [],
-                    'enabled' => true, 'availability_status' => 'offline', 'send_welcome_email' => true,
-                ]);
-            } elseif (! self::matches($agent, $first, $last, $user->email, $role, true)) {
+                    'enabled' => true, 'availability_status' => 'offline', 'send_welcome_email' => $hash === null,
+                ] + ($hash !== null ? ['password_hash' => $hash] : []));
+                $password = $hash !== null ? ['password_hash' => $hash] : [];
+            } elseif ($password || ! self::matches($agent, $first, $last, $user->email, $role, true)) {
                 $agent = $client->updateAgent((int) $agent['id'], self::body($agent, [
                     'first_name' => $first, 'last_name' => $last, 'email' => $user->email, 'roles' => [$role], 'enabled' => true,
-                ]));
+                ] + $password));
                 $action ??= 'update';
             }
-            $link->update(['agentId' => (int) $agent['id'], 'email' => $user->email, 'role' => $role, 'enabled' => true, 'syncedAt' => Carbon::now(), 'lastError' => null]);
+            $link->update(['agentId' => (int) $agent['id'], 'email' => $user->email, 'role' => $role, 'enabled' => true, 'syncedAt' => Carbon::now(), 'lastError' => null]
+                + ($password ? ['passwordFingerprint' => $fingerprint] : []));
             if ($action !== null) {
-                $this->audit->log(['action' => "libredesk.agent.$action", 'entity' => 'User', 'entityId' => $user->id, 'tenantId' => null, 'after' => ['agentId' => (int) $agent['id'], 'role' => $role]]);
+                $this->audit->log(['action' => "libredesk.agent.$action", 'entity' => 'User', 'entityId' => $user->id, 'tenantId' => null, 'after' => ['agentId' => (int) $agent['id'], 'role' => $role, 'password' => (bool) $password]]);
             }
         } catch (Throwable $e) {
             $this->fail($link, $e);

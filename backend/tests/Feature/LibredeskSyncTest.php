@@ -134,7 +134,9 @@ class LibredeskSyncTest extends TestCase
         $this->assertSame('POST', $create['method']);
         $this->assertSame(['Admin'], $create['body']['roles']);
         $this->assertSame($target['email'], $create['body']['email']);
-        $this->assertTrue($create['body']['send_welcome_email']);
+        // A senha é a do Orvya: vai o hash, sem e-mail de boas-vindas.
+        $this->assertFalse($create['body']['send_welcome_email']);
+        $this->assertSame(User::admin()->find($id)->passwordHash, $create['body']['password_hash']);
         $agentId = LibredeskAgent::admin()->where('userId', $id)->value('agentId');
         $this->assertSame('ACTIVE', $this->row($admin, $id)['libredesk']['status']);
 
@@ -153,6 +155,65 @@ class LibredeskSyncTest extends TestCase
         $this->calls = [];
         $this->sync($id);
         $this->assertSame([], $this->writes());
+    }
+
+    public function test_senha_do_orvya_vai_de_novo_so_quando_muda(): void
+    {
+        $admin = $this->createSuperAdmin();
+        $target = $this->createSuperAdmin();
+        $id = $target['user']->id;
+        $admin['client']->put("/superadmin/admins/$id/libredesk", ['access' => true]);
+        $this->sync($id);
+        $agentId = LibredeskAgent::admin()->where('userId', $id)->value('agentId');
+
+        // Mesma senha: nada a escrever, nem a senha.
+        $this->calls = [];
+        $this->sync($id);
+        $this->assertSame([], $this->writes());
+
+        // Senha trocada no Orvya: o PUT leva o hash novo e preserva o resto.
+        $this->agents[$agentId]['teams'] = [['id' => 9, 'name' => 'Suporte']];
+        $novo = password_hash('outra-senha', PASSWORD_ARGON2ID, ['memory_cost' => 1024, 'time_cost' => 1, 'threads' => 1]);
+        User::admin()->where('id', $id)->update(['passwordHash' => $novo]);
+        $this->calls = [];
+        $this->sync($id);
+        [$update] = $this->writes();
+        $this->assertSame(['PUT', "/api/v1/agents/$agentId"], [$update['method'], $update['path']]);
+        $this->assertSame($novo, $update['body']['password_hash']);
+        $this->assertSame(['Suporte'], $update['body']['teams']);
+        $this->assertSame(hash('sha256', $novo), LibredeskAgent::admin()->where('userId', $id)->value('passwordFingerprint'));
+
+        // Outra mudança (nome) sem troca de senha: o PUT não leva a senha.
+        User::admin()->where('id', $id)->update(['name' => 'Nome Novo']);
+        $this->calls = [];
+        $this->sync($id);
+        [$rename] = $this->writes();
+        $this->assertArrayNotHasKey('password_hash', $rename['body']);
+    }
+
+    public function test_conta_sem_hash_utilizavel_recebe_o_email_de_boas_vindas(): void
+    {
+        $admin = $this->createSuperAdmin();
+        $target = $this->createSuperAdmin();
+        User::admin()->where('id', $target['user']->id)->update(['passwordHash' => 'sem-hash']);
+        $admin['client']->put("/superadmin/admins/{$target['user']->id}/libredesk", ['access' => true]);
+        $this->sync($target['user']->id);
+        [$create] = $this->writes();
+        $this->assertTrue($create['body']['send_welcome_email']);
+        $this->assertArrayNotHasKey('password_hash', $create['body']);
+    }
+
+    public function test_troca_de_senha_enfileira_a_sincronizacao_de_quem_tem_acesso(): void
+    {
+        $with = $this->createSuperAdmin();
+        $without = $this->createSuperAdmin();
+        User::admin()->where('id', $with['user']->id)->update(['libredeskAccess' => true]);
+        $mine = static fn (string $userId) => count(array_filter(app(JobsService::class)->records(),
+            static fn ($j) => ($j['name'] ?? '') === LibredeskSyncService::JOB && (($j['data']['userId'] ?? $j['payload']['userId'] ?? null) === $userId)));
+        LibredeskSyncService::passwordChanged($without['user']->id);
+        $this->assertSame(0, $mine($without['user']->id));
+        LibredeskSyncService::passwordChanged($with['user']->id);
+        $this->assertSame(1, $mine($with['user']->id));
     }
 
     public function test_perder_o_papel_desativa_sem_excluir_e_voltar_reaproveita_o_agente(): void

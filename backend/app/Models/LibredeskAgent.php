@@ -15,6 +15,7 @@ use App\Core\Database\Model;
  * @property bool $enabled
  * @property \Illuminate\Support\Carbon|null $syncedAt
  * @property string|null $lastError
+ * @property string|null $passwordFingerprint
  * @property \Illuminate\Support\Carbon $createdAt
  * @property \Illuminate\Support\Carbon $updatedAt
  */
