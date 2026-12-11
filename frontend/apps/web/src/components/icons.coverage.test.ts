@@ -135,8 +135,10 @@ function collect() {
     used.set(name, (used.get(name) ?? new Set()).add(where));
   };
   for (const [file, text] of Object.entries(sources)) {
-    // O catálogo gerado é a definição, não um consumidor: os valores do mapa são traçados SVG.
-    if (file.endsWith('/packages/ui/src/icon-paths.ts')) continue;
+    // Os catálogos gerados são definições, não consumidores: os valores dos mapas são traçados SVG (o do app e o
+    // dos desenhos do chat do Captain, de apps/web/scripts/captain-symbols.mjs).
+    if (file.endsWith('/packages/ui/src/icon-paths.ts') || file.endsWith('/modules/captain/chat/symbols.ts'))
+      continue;
     if (!/\bIcon\b|\bIconName\b/.test(text)) continue;
     const source = ts.createSourceFile(
       file,
