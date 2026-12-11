@@ -2,14 +2,17 @@
 
 namespace Tests\Feature;
 
+use App\Core\Jobs\JobsService;
 use App\Core\Services\SettingsService;
 use App\Models\Activity;
+use App\Models\Alert;
 use App\Models\CaptainAccount;
 use App\Models\CaptainUsage;
 use App\Models\GlobalSetting;
 use App\Models\Matter;
 use App\Models\PlatformInvoice;
 use App\Models\Publication;
+use App\Models\PublicationSearch;
 use App\Models\Subscription;
 use App\Modules\Captain\CaptainSettings;
 use App\Modules\Captain\Office\FakeOfficeLlm;
@@ -18,6 +21,7 @@ use App\Modules\Captain\Office\OfficeLlm;
 use App\Modules\Captain\Office\OfficeLlmClient;
 use App\Modules\Captain\Office\OfficeLlmException;
 use App\Modules\Captain\Office\OfficePolicy;
+use App\Modules\Captain\Office\OfficeTriage;
 use App\Modules\Subscription\BillingUtil as B;
 use GuzzleHttp\Psr7\Response as PsrResponse;
 use Illuminate\Support\Carbon;
@@ -202,6 +206,41 @@ class CaptainOfficeTest extends TestCase
         $c = $this->addMember($t['tenant']->id, 'COLLABORATOR');
         $c['client']->post("/captain/tasks/publications/{$pub->id}", [])->assertStatus(403);
         $this->assertCount(1, $this->llm->calls);
+    }
+
+    public function test_triagem_automatica_urgente_avisa_quem_recebe_as_publicacoes_sem_o_conteudo(): void
+    {
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        $tenantId = $t['tenant']->id;
+        PublicationSearch::admin()->create([
+            'tenantId' => $tenantId, 'personKind' => 'PF', 'name' => 'Ana Ribeiro Prado', 'homonymRisk' => false, 'oabNumber' => '123456', 'oabUf' => 'SP',
+            'scope' => 'ALL', 'states' => [], 'recipientIds' => [$t['user']->id], 'isActive' => true, 'activeFrom' => Carbon::now()->subDay(),
+        ]);
+        $json = static fn (string $urgency) => "```json\n".json_encode(['resumo' => 'Intimação para pagar em 5 dias.', 'ato' => 'INTIMACAO', 'atoDescricao' => 'Intimação para pagamento',
+            'providencia' => 'Pagar ou impugnar.', 'prazo' => ['existe' => true, 'dias' => 5, 'contagem' => 'UTEIS', 'finalidade' => 'Pagamento', 'fundamento' => 'art. 523'],
+            'audiencia' => ['existe' => false], 'tarefa' => ['existe' => false], 'urgencia' => $urgency, 'pontosDeAtencao' => [], 'confianca' => 'ALTA'])."\n```";
+        $publication = fn (string $content) => Publication::admin()->create(['tenantId' => $tenantId, 'source' => 'IMPORT', 'publishedAt' => Carbon::now()->subHours(2),
+            'content' => $content, 'cnjNumber' => '0001234-56.2026.8.26.0100', 'status' => 'RECEIVED']);
+        $run = static fn (Publication $p) => app(JobsService::class)->runNow(OfficeTriage::JOB, ['publicationId' => $p->id, '__tenantId' => $tenantId]);
+
+        $urgent = $publication('Fica a parte executada intimada para pagar o débito em 5 dias.');
+        $this->llm->script = [['text' => $json('ALTA')]];
+        $this->assertSame(['situacao' => 'OK', 'avisados' => 1], $run($urgent));
+        $alert = Alert::admin()->where('tenantId', $tenantId)->where('userId', $t['user']->id)->sole();
+        $this->assertSame('PUBLICATION', $alert->category);
+        $this->assertSame('Publicação urgente', $alert->title);
+        $this->assertSame("/app/publications/{$urgent->id}", $alert->link);
+        $this->assertTrue((bool) $alert->important);
+        // O push aparece na tela bloqueada: só o número do processo, nem o texto nem o resumo.
+        $this->assertStringContainsString('0001234-56.2026.8.26.0100', (string) $alert->body);
+        $this->assertStringNotContainsString('intimada', (string) $alert->body);
+        $this->assertStringNotContainsString('Intimação', (string) $alert->body);
+
+        // Urgência média: a triagem fica guardada, sem aviso.
+        $this->llm->script = [['text' => $json('MEDIA')]];
+        $this->assertSame(['situacao' => 'OK', 'avisados' => 0], $run($publication('Vista ao autor para manifestação.')));
+        $this->assertSame(1, Alert::admin()->where('tenantId', $tenantId)->count());
     }
 
     public function test_resumo_do_processo_e_resposta_fora_do_formato(): void
