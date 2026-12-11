@@ -17,7 +17,7 @@ class SchemasPrismaTest extends TestCase
         'PushDevice', 'EmailSuppression', 'EmailInbound', 'CaptainAccount', 'CaptainUsage',
         'CaptainChat', 'CaptainChatMessage',
         'CaptainAssistant', 'CaptainDocument', 'CaptainResponse', 'CaptainScenario',
-        'CaptainCustomTool', 'CaptainMcpServer', 'CaptainMcpTool', 'CaptainRun', 'CaptainToolCall',
+        'CaptainCustomTool', 'CaptainMcpServer', 'CaptainMcpTool', 'CaptainRun', 'CaptainToolCall', 'CaptainPublicationTriage',
     ];
 
     /** @return array<string, list<string>> linhas de cada model e enum, sem comentários e com os espaços normalizados */

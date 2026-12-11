@@ -51,11 +51,21 @@ const FEATURES: { key: CaptainFeature; label: string; hint: string }[] = [
     label: 'Publicações',
     hint: 'Resumo, providência e prazo sugerido com os feriados do escritório.',
   },
+  {
+    key: 'triage',
+    label: 'Triagem automática das publicações',
+    hint: 'Cada publicação que chega é lida sozinha: urgência, resumo e prazo calculado, para conferir. Usa até 80% das respostas do plano no mês, nunca respostas extras.',
+  },
   { key: 'matters', label: 'Processos', hint: 'Resumo, situação atual, linha do tempo e próximos passos.' },
   {
     key: 'copilot',
     label: 'Captain',
     hint: 'Perguntar ao Captain sobre prazos, processos, publicações, clientes e financeiro.',
+  },
+  {
+    key: 'research',
+    label: 'Pesquisa em fontes oficiais',
+    hint: 'No chat, o Captain pesquisa jurisprudência e leis em sites de tribunais, do governo e do Legislativo, com o link de cada fonte.',
   },
   {
     key: 'knowledge',

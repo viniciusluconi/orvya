@@ -17,9 +17,10 @@ export const APP_NAV_ICONS = {
   calculations: 'calculator',
   documents: 'file-alt',
   publications: 'bullhorn',
-  // Monitor de buscas: o `cast`, de transmissão (desde 09/12/2026; antes o wifi do monitoramento do processo, e
-  // binóculos até 29/11/2026). Os avisos de movimentação do processo seguem este mesmo ícone (alerts/alertIcons.ts).
-  searches: 'cast',
+  // Monitor de buscas: o `monitor-cloud` (desde 11/12/2026; antes o `cast` de transmissão, o wifi do monitoramento do
+  // processo e binóculos até 29/11/2026). Os avisos de movimentação do processo seguem este mesmo ícone
+  // (alerts/alertIcons.ts).
+  searches: 'monitor-cloud',
   reports: 'analytics',
   settings: 'cog',
   signatures: 'odsign',

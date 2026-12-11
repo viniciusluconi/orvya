@@ -93,7 +93,11 @@ class OfficeChat
         'ver_atividade' => 'Lendo a atividade', 'buscar_documentos' => 'Buscando documentos', 'ver_documento' => 'Lendo o documento',
         'listar_publicacoes' => 'Consultando publicações', 'ver_publicacao' => 'Lendo a publicação', 'resumo_financeiro' => 'Consultando o financeiro',
         'calcular_prazo' => 'Calculando o prazo', 'propor_atividade' => 'Preparando a atividade', 'propor_documento' => 'Redigindo a minuta',
+        'web_search' => 'Pesquisando em fontes oficiais', 'web_fetch' => 'Lendo a fonte oficial',
     ];
+
+    /** Resumo da etapa das ferramentas que rodam na Anthropic (não passam por `$execute`). */
+    private const SERVER_TOOL_DONE = ['web_search' => 'Pesquisa feita em sites oficiais', 'web_fetch' => 'Página oficial lida'];
 
     /**
      * Habilidades do / : o rótulo, o grupo, a descrição, o tipo de item que ela pede (@), a dica do campo e as instruções
@@ -132,10 +136,15 @@ class OfficeChat
             'mention' => 'matter', 'placeholder' => 'Cite o processo ou a publicação com @', 'needs' => null,
             'prompt' => 'Escreva uma mensagem curta para o cliente, em linguagem simples e sem juridiquês, explicando a novidade do processo ou da publicação citada, o que muda para ele e o próximo passo. Tom cordial e profissional, pronta para colar no WhatsApp (sem tabelas nem títulos).',
         ],
+        'pesquisa' => [
+            'label' => 'Pesquisar jurisprudência e lei', 'group' => 'Redação', 'description' => 'Decisões, súmulas e leis em sites oficiais, com o link de cada fonte.',
+            'mention' => null, 'placeholder' => 'Ex.: STJ sobre dano moral por negativação indevida', 'needs' => 'research',
+            'prompt' => 'Pesquise o tema em sites oficiais com web_search (STF, STJ, TST e tribunais estaduais e federais para decisões; Planalto e LexML para leis). Entregue: 1) a resposta curta; 2) os precedentes ou dispositivos encontrados, cada um com tribunal, número, relator e data quando a página trouxer, e o que decide em uma frase; 3) o que não encontrou ou precisa conferir. Não cite nada que não tenha vindo da pesquisa.',
+        ],
         'minuta' => [
             'label' => 'Redigir minuta', 'group' => 'Redação', 'description' => 'Petição simples, notificação, procuração, contrato ou parecer, pronta para revisar.',
             'mention' => 'matter', 'placeholder' => 'Diga o documento e cite o processo ou o cliente com @', 'needs' => null,
-            'prompt' => 'Redija a minuta pedida com a estrutura formal brasileira (endereçamento, qualificação com os dados de ver_contato e ver_processo, fatos, fundamentos, pedidos e fecho). Marque com [colchetes] o que a pessoa precisa completar e com [conferir] qualquer artigo, súmula ou valor de que não tenha certeza. Não invente jurisprudência nem fatos. Entregue o texto com propor_documento e, na resposta, só o que revisar.',
+            'prompt' => 'Redija a minuta pedida com a estrutura formal brasileira (endereçamento, qualificação com os dados de ver_contato e ver_processo, fatos, fundamentos, pedidos e fecho). Marque com [colchetes] o que a pessoa precisa completar. Para fundamentar, se a pesquisa em sites oficiais estiver disponível (web_search), use-a e cite só o que encontrou; o resto vai com [conferir]. Não invente jurisprudência nem fatos. Entregue o texto com propor_documento e, na resposta, só o que revisar.',
         ],
         'email' => [
             'label' => 'Escrever e-mail', 'group' => 'Redação', 'description' => 'E-mail profissional com assunto, para cliente, colega ou cartório.',
@@ -176,10 +185,13 @@ class OfficeChat
         private OfficeRouter $router,
     ) {}
 
-    /** Ferramentas do chat: as consultas e propostas do Copilot e as alterações com confirmação. */
+    /**
+     * Ferramentas do chat: as consultas e propostas do Copilot, as alterações com confirmação e a pesquisa em fontes
+     * oficiais (só aqui: roda na Anthropic e cita as páginas, o que as tarefas e o Playground não mostram).
+     */
     private function tools(): array
     {
-        return [...$this->copilot->tools(), ...$this->writes->tools()];
+        return [...$this->copilot->tools(), ...$this->writes->tools(), ...$this->copilot->researchTools()];
     }
 
     private static function label(string $name): string
@@ -194,6 +206,7 @@ class OfficeChat
         return match ($module) {
             'publications' => Permissions::can($member, 'publications.access') && FeatureAccess::enabled('publications', Ctx::tenantId()),
             'financial' => $member->canAccessFinancial && FeatureAccess::enabled('financial', Ctx::tenantId()),
+            'research' => OfficeAccountService::featureOn('research'),
             default => true,
         };
     }
@@ -525,7 +538,7 @@ class OfficeChat
      */
     private function chatSystem(): string
     {
-        return $this->copilot->system(true, false)."\n\n".self::SYSTEM.$this->copilot->assistantPrompt();
+        return $this->copilot->system(true, false)."\n\n".self::SYSTEM.$this->copilot->researchPrompt().$this->copilot->assistantPrompt();
     }
 
     /** Resumo do cartão de confirmação, mostrado na etapa da resposta. @param array<string, mixed> $approval */
@@ -758,9 +771,15 @@ class OfficeChat
                 $emit('text', ['text' => $chunk]);
             } elseif ($type === 'tool') {
                 $name = (string) ($data['name'] ?? '');
-                $state['parts'][] = ['type' => 'tool', 'name' => $name, 'label' => self::label($name), 'summary' => null];
-                $queue[] = array_key_last($state['parts']);
-                $emit('tool', ['index' => array_key_last($state['parts']), 'name' => $name, 'label' => self::label($name)]);
+                $server = ($data['server'] ?? false) === true;
+                $state['parts'][] = ['type' => 'tool', 'name' => $name, 'label' => self::label($name), 'summary' => $server ? (self::SERVER_TOOL_DONE[$name] ?? 'Consulta feita') : null];
+                $index = array_key_last($state['parts']);
+                $emit('tool', ['index' => $index, 'name' => $name, 'label' => self::label($name)]);
+                if ($server) {
+                    $emit('tool_done', ['index' => $index, 'summary' => $state['parts'][$index]['summary']]);
+                } else {
+                    $queue[] = $index;
+                }
             }
             if ($aborted()) {
                 $stopped = true;

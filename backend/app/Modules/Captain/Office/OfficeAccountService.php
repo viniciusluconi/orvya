@@ -25,7 +25,11 @@ use Throwable;
  */
 class OfficeAccountService
 {
-    public const FEATURES = ['editor', 'publications', 'matters', 'copilot', 'knowledge'];
+    /**
+     * `research`: a pesquisa em sites oficiais no chat. `triage`: a triagem automática das publicações que chegam
+     * ({@see OfficeTriage}), que usa só a franquia do plano.
+     */
+    public const FEATURES = ['editor', 'publications', 'matters', 'copilot', 'knowledge', 'research', 'triage'];
 
     public const FEATURE_KIND = ['editor' => 'EDITOR', 'publications' => 'PUBLICATIONS', 'matters' => 'MATTERS', 'copilot' => 'COPILOT', 'knowledge' => 'KNOWLEDGE'];
 
@@ -40,6 +44,9 @@ class OfficeAccountService
     /** Não cobra: a continuação de uma resposta depois de "Pode fazer". O custo fica registrado. */
     public const CHARGE_NONE = 'none';
 
+    /** Parte dos créditos do mês que a triagem automática pode usar: o resto fica para quem pergunta. */
+    public const TRIAGE_SHARE = 0.8;
+
     public function __construct(
         private OfficePolicy $policy,
         private OfficeLlm $llm,
@@ -53,7 +60,15 @@ class OfficeAccountService
             ?? CaptainAccount::query()->create(['tenantId' => Ctx::tenantId(), 'features' => []]);
     }
 
-    /** @return array{editor: bool, publications: bool, matters: bool, copilot: bool, knowledge: bool} */
+    /** A funcionalidade está ligada nas preferências do escritório do contexto? (Sem preferências salvas, todas estão.) */
+    public static function featureOn(string $feature): bool
+    {
+        $a = CaptainAccount::query()->first();
+
+        return $a === null || self::features($a)[$feature];
+    }
+
+    /** @return array{editor: bool, publications: bool, matters: bool, copilot: bool, knowledge: bool, research: bool, triage: bool} */
     public static function features(CaptainAccount $a): array
     {
         $f = is_array($a->features) ? $a->features : [];
@@ -62,7 +77,7 @@ class OfficeAccountService
             $out[$k] = ($f[$k] ?? true) !== false;
         }
 
-        /** @var array{editor: bool, publications: bool, matters: bool, copilot: bool, knowledge: bool} $out */
+        /** @var array{editor: bool, publications: bool, matters: bool, copilot: bool, knowledge: bool, research: bool, triage: bool} $out */
         return $out;
     }
 
@@ -188,21 +203,52 @@ class OfficeAccountService
     }
 
     /**
-     * Pode usar a funcionalidade agora? Lança o motivo quando não. `$credits = false` deixa passar sem saldo: a
-     * continuação depois de "Pode fazer" não cobra de novo.
+     * Quantas publicações a triagem automática ainda pode ler neste mês: o que sobra de {@see TRIAGE_SHARE} dos
+     * créditos do mês (o resto fica para quem pergunta), dividido pelo mínimo cobrado por pergunta. O gasto de todo o
+     * escritório conta, como contava na franquia em respostas.
      */
-    public function assertCanUse(string $feature, bool $credits = true): CaptainAccount
+    public function triageRoom(CaptainAccount $a): int
+    {
+        return $this->triageRoomFor($a->tenantId, $a);
+    }
+
+    /** O mesmo, para um escritório fora do contexto atual (a varredura das publicações), com ou sem preferências salvas. */
+    public function triageRoomFor(string $tenantId, ?CaptainAccount $a = null): int
+    {
+        $total = $this->policy->forPlan(OfficePolicy::planOf($tenantId))['credits'];
+        if ($a?->monthlyCreditLimit !== null) {
+            $total = min($total, $a->monthlyCreditLimit);
+        }
+        $room = $total * self::TRIAGE_SHARE - self::monthCredits($tenantId);
+        $each = max(0.001, $this->policy->credit()['minPerQuestion']);
+
+        return max(0, (int) floor($room / $each));
+    }
+
+    /**
+     * Pode usar a funcionalidade agora? Lança o motivo quando não. `$credits = false` deixa passar sem saldo: a
+     * continuação depois de "Pode fazer" não cobra de novo. `$system`: o Captain trabalhando sozinho (a triagem
+     * automática), sem pessoa: não confere quem usa e fica dentro de {@see triageRoom()}.
+     */
+    public function assertCanUse(string $feature, bool $credits = true, bool $system = false): CaptainAccount
     {
         $tenantId = Ctx::tenantId();
         if (! $this->policy->availableFor($tenantId)) {
             throw Errors::rule('CAPTAIN_UNAVAILABLE', 'O Captain não está disponível no plano do escritório.');
         }
         $a = $this->account();
-        if ($a->members === 'ADMINS' && ! Ctx::member()->isAdmin) {
+        if (! $system && $a->members === 'ADMINS' && ! Ctx::member()->isAdmin) {
             throw Errors::forbidden('Só os administradores do escritório usam o Captain.');
         }
-        if (! self::features($a)[$feature]) {
+        if (! self::features($a)[$feature] || ($system && ! self::features($a)['triage'])) {
             throw Errors::rule('CAPTAIN_FEATURE_OFF', 'Esta funcionalidade do Captain está desligada em Configurações › Captain.');
+        }
+        if ($system) {
+            if ($this->triageRoom($a) < 1) {
+                throw Errors::planLimit('A triagem automática usou a parte dos créditos do mês reservada a ela.');
+            }
+
+            return $a;
         }
         if ($credits && $this->balance($tenantId, $a)['blocked']) {
             throw Errors::planLimit(self::blockedMessage());
@@ -228,9 +274,9 @@ class OfficeAccountService
      * @param  list<array{name: string, description: string, schema: array<string, mixed>}>  $tools
      * @return array{text: string, tools: list<string>, model: string, route: string, credits: float, stopped: bool, inputTokens: int, outputTokens: int, paused?: bool, transcript?: list<array<string, mixed>>, results?: list<array<string, mixed>>, pending?: list<array<string, mixed>>}
      */
-    public function run(string $feature, string $task, string $system, array $messages, array $tools = [], ?callable $execute = null, int $maxTokens = 4000, ?callable $onEvent = null, string $route = OfficePolicy::STANDARD, string $charge = self::CHARGE_QUESTION): array
+    public function run(string $feature, string $task, string $system, array $messages, array $tools = [], ?callable $execute = null, int $maxTokens = 4000, ?callable $onEvent = null, string $route = OfficePolicy::STANDARD, string $charge = self::CHARGE_QUESTION, bool $automatic = false): array
     {
-        $a = $this->assertCanUse($feature, $charge !== self::CHARGE_NONE);
+        $a = $this->assertCanUse($feature, $charge !== self::CHARGE_NONE, $automatic);
         $key = $this->platform->apiKey() ?? throw Errors::rule('CAPTAIN_NOT_READY', 'O Captain está indisponível no momento. Tente mais tarde.');
         $emitted = false;
         $listener = $onEvent === null ? null : static function (string $type, array $data) use ($onEvent, &$emitted) {
@@ -328,7 +374,8 @@ class OfficeAccountService
     private function record(CaptainAccount $a, string $feature, string $task, string $model, string $route, string $status, int $in = 0, int $out = 0, int $cacheRead = 0, int $cacheWrite = 0, float $cost = 0.0, float $credits = 0.0, ?string $error = null): void
     {
         CaptainUsage::query()->create([
-            'tenantId' => $a->tenantId, 'userId' => Ctx::userId(), 'feature' => self::FEATURE_KIND[$feature],
+            // Sem pessoa na triagem automática: o uso fica sem autor.
+            'tenantId' => $a->tenantId, 'userId' => Ctx::get()->userId, 'feature' => self::FEATURE_KIND[$feature],
             'task' => mb_substr($task, 0, 60), 'model' => mb_substr($model, 0, 80), 'route' => OfficePolicy::ROUTE_CODE[$route] ?? null,
             'status' => $status, 'inputTokens' => $in, 'outputTokens' => $out, 'cacheReadTokens' => $cacheRead, 'cacheWriteTokens' => $cacheWrite,
             'costUsd' => number_format($cost, 6, '.', ''), 'credits' => number_format($credits, 3, '.', ''),

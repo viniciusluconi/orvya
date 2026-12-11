@@ -138,6 +138,7 @@ const SYMBOLS = {
   'minus-square': 'square-minus',
   'money-bill': 'banknote',
   mobile: 'smartphone',
+  'monitor-cloud': 'monitor-cloud',
   'monitor-heart-rate': 'activity',
   moon: 'moon',
   'network-wired': 'network',

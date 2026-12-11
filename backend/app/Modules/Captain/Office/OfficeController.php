@@ -68,6 +68,20 @@ class OfficeController extends Controller
         return $this->tasks->publication($id);
     }
 
+    /** A triagem guardada de uma publicação (`null` enquanto não houver). */
+    public function triage(string $id)
+    {
+        return ['triage' => $this->tasks->storedPublication($id)];
+    }
+
+    /** A triagem guardada das publicações de uma lista: `?ids=a,b,c`. */
+    public function triageList()
+    {
+        $ids = array_values(array_filter(explode(',', (string) request()->query('ids', '')), static fn (string $id) => preg_match('/^[A-Za-z0-9_-]{1,80}$/', $id) === 1));
+
+        return ['items' => (object) $this->tasks->triageList($ids)];
+    }
+
     #[HttpCode(200)]
     public function matter(string $id)
     {

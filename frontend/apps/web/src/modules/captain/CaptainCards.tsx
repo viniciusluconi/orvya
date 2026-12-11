@@ -50,24 +50,38 @@ function Footer({ data }: { data: CaptainTaskResponse<unknown> }) {
           ))}
         </ul>
       )}
-      <p className="m-0 text-xs text-muted-foreground">Gerado pelo Captain. Confira antes de usar.</p>
+      <p className="m-0 text-xs text-muted-foreground">
+        {data.automatic
+          ? `Triagem automática do Captain${data.at ? `, ${dateTime(data.at)}` : ''}. Confira antes de usar.`
+          : 'Gerado pelo Captain. Confira antes de usar.'}
+      </p>
     </>
   );
 }
 
 /**
  * Pedido de uma tarefa do Captain (publicação ou processo): o resultado fica na sessão (cache do React Query) e só
- * é pedido de novo no "Refazer". Cada pedido conta uma ação do Captain.
+ * é pedido de novo no "Refazer". Cada pedido conta uma ação do Captain. Com `storedPath` (a publicação), a análise já
+ * guardada — automática ou de um pedido anterior — é lida ao abrir, sem gastar resposta.
  */
-function useCaptainTask<T>(feature: CaptainFeature, path: string, key: readonly unknown[]) {
+function useCaptainTask<T>(
+  feature: CaptainFeature,
+  path: string,
+  key: readonly unknown[],
+  storedPath?: string,
+) {
   const qc = useQueryClient();
   const f = useCaptainFeature(feature);
   const cached = useQuery({
     queryKey: key,
-    queryFn: () => null as CaptainTaskResponse<T> | null,
-    enabled: false,
+    queryFn: async () =>
+      storedPath
+        ? (await api.get<{ triage: CaptainTaskResponse<T> | null }>(storedPath)).triage
+        : (null as CaptainTaskResponse<T> | null),
+    enabled: !!storedPath && f.visible,
     staleTime: Infinity,
     gcTime: 30 * 60_000,
+    retry: false,
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -82,7 +96,7 @@ function useCaptainTask<T>(feature: CaptainFeature, path: string, key: readonly 
       setBusy(false);
     }
   };
-  return { feature: f, data: cached.data ?? null, busy, error, run };
+  return { feature: f, data: cached.data ?? null, loading: cached.isLoading, busy, error, run };
 }
 
 /**
@@ -105,6 +119,7 @@ export function PublicationCaptainCard({
     'publications',
     `/captain/tasks/publications/${publicationId}`,
     ['captain', 'publication', publicationId],
+    `/captain/publications/${publicationId}/triage`,
   );
   if (!t.feature.visible) return null;
   const r = t.data?.result;
@@ -146,7 +161,12 @@ export function PublicationCaptainCard({
             Refazendo com os dados mais recentes…
           </Shimmer>
         )}
-        {!r && (
+        {!r && t.loading && (
+          <Shimmer as="p" className="text-sm">
+            Procurando a triagem desta publicação…
+          </Shimmer>
+        )}
+        {!r && !t.loading && (
           <div className="flex flex-wrap items-center gap-3">
             <Button
               loading={t.busy}

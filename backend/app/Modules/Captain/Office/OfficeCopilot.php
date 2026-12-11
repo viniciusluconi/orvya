@@ -2,9 +2,12 @@
 
 namespace App\Modules\Captain\Office;
 
+use Anthropic\Messages\WebFetchTool20260318;
+use Anthropic\Messages\WebSearchTool20260318;
 use App\Core\Context\Ctx;
 use App\Core\Errors\AppError;
 use App\Core\Services\FeatureAccess;
+use App\Core\Services\StorageService;
 use App\Core\Shared\Dates;
 use App\Core\Shared\Permissions;
 use App\Core\Shared\Validators;
@@ -30,6 +33,8 @@ use App\Modules\Matters\MattersService;
 use App\Modules\Publications\PublicationRules;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
+use Throwable;
+use ZipArchive;
 
 /**
  * "Perguntar ao Captain" no app do escritório: um Copilot sobre processos, prazos, publicações, contatos e
@@ -65,6 +70,28 @@ class OfficeCopilot
     /** No chat, as ferramentas de alteração ({@see OfficeWrites}) gravam depois do OK da pessoa no cartão. */
     private const WRITES = 'Quando a pessoa pedir para criar, alterar, concluir, reabrir, cancelar ou excluir uma atividade, um processo ou um contato, use as ferramentas criar_atividade, editar_atividade, mudar_situacao_atividade, excluir_atividade, criar_processo, editar_processo, excluir_processo, criar_contato, editar_contato e excluir_contato. Antes, consulte o item para ter o id e os dados atuais. Cada chamada mostra à pessoa um cartão com o que vai mudar, e nada é gravado sem o OK dela: chame a ferramenta direto, sem pedir confirmação em texto, e só diga que foi feito depois do resultado. Se ela recusar, não insista. Não altere nada que ela não pediu. Para sugerir prazo, tarefa, audiência ou evento que ela não pediu (como na triagem de publicações), use propor_atividade; para uma minuta, peça ou documento redigido, use propor_documento.';
 
+    /**
+     * Onde a pesquisa do chat procura e lê: tribunais e conselhos (jus.br), governo e Diário Oficial (gov.br, com o
+     * Planalto e o LexML), Legislativo (leg.br), Ministério Público (mp.br) e a OAB. Os subdomínios entram juntos.
+     */
+    public const RESEARCH_DOMAINS = ['jus.br', 'gov.br', 'leg.br', 'mp.br', 'oab.org.br'];
+
+    /** Pesquisas e páginas lidas por pergunta: cada pesquisa custa à parte na Anthropic. */
+    private const RESEARCH_SEARCHES = 5;
+
+    private const RESEARCH_FETCHES = 3;
+
+    private const RESEARCH = 'Para jurisprudência, súmula, tema repetitivo, lei, artigo ou resolução, pesquise com web_search (e leia a página com web_fetch quando o trecho não bastar). A pesquisa só alcança sites oficiais: tribunais (jus.br), governo e Diário Oficial (gov.br), Legislativo (leg.br), Ministério Público (mp.br) e OAB. Cite só o que encontrou, com tribunal, número do processo ou da súmula, relator e data quando a página trouxer, e diga quando não encontrou. Nunca cite de memória: o que não veio da pesquisa ou dos dados do Orvya vai marcado com [conferir]. A lista de fontes é acrescentada sozinha ao fim da resposta: não a repita.';
+
+    /** Arquivo enviado que o Captain lê: até 10 MB e, no PDF, até 100 páginas (o teto da Anthropic por documento). */
+    private const FILE_MAX_BYTES = 10 * 1024 * 1024;
+
+    private const PDF_MAX_PAGES = 100;
+
+    private const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
+    private const TEXT_TYPES = ['text/plain', 'text/markdown', 'text/csv', 'text/html', 'application/json', 'application/xml', 'text/xml', 'application/rtf', 'text/rtf'];
+
     public const ACTIVITY_TYPES = ['DEADLINE' => 'prazo', 'TASK' => 'tarefa', 'HEARING' => 'audiência', 'EVENT' => 'evento'];
 
     /** Títulos de cada tipo listados em propor_atividade; com mais, a ferramenta devolve os mais parecidos quando a IA erra. */
@@ -87,6 +114,7 @@ class OfficeCopilot
         private MattersService $matters,
         private AssistantService $assistants,
         private KnowledgeSearch $knowledge,
+        private StorageService $storage,
     ) {}
 
     /** @return list<array{name: string, description: string, schema: array<string, mixed>}> */
@@ -110,7 +138,7 @@ class OfficeCopilot
             ])],
             ['name' => 'ver_atividade', 'description' => 'Detalhes de uma atividade (prazo, tarefa, audiência ou evento) pelo id: data, situação, descrição, local ou link, processo e responsável.', 'schema' => $obj(['id' => ['type' => 'string']], ['id'])],
             ['name' => 'buscar_documentos', 'description' => 'Busca documentos do escritório pelo título, opcionalmente de um processo. Devolve até 15, com o id.', 'schema' => $obj(['termo' => ['type' => 'string'], 'processoId' => ['type' => 'string']])],
-            ['name' => 'ver_documento', 'description' => 'Texto de um documento redigido no Orvya (documento padrão), pelo id. De arquivos enviados (PDF, Word), só os dados do arquivo.', 'schema' => $obj(['id' => ['type' => 'string']], ['id'])],
+            ['name' => 'ver_documento', 'description' => 'Conteúdo de um documento do escritório pelo id: o texto do documento redigido no Orvya ou o arquivo enviado (PDF, inclusive digitalizado, Word .docx ou texto), para ler, resumir ou usar como base. Arquivo acima de 10 MB, PDF com mais de 100 páginas e Word antigo (.doc) voltam só com os dados do arquivo.', 'schema' => $obj(['id' => ['type' => 'string']], ['id'])],
             ['name' => 'buscar_andamentos', 'description' => 'Busca os andamentos (movimentações) dos processos que a pessoa vê, pelo texto do andamento, por processo e por período (AAAA-MM-DD). Use para "o que andou no processo X", "teve despacho esta semana" ou para achar o andamento que originou um prazo. Devolve até 30, do mais recente para o mais antigo.', 'schema' => $obj([
                 'termo' => ['type' => 'string', 'description' => 'Texto a procurar no andamento'], 'processoId' => ['type' => 'string'], 'de' => ['type' => 'string'], 'ate' => ['type' => 'string'],
             ])],
@@ -146,9 +174,30 @@ class OfficeCopilot
     }
 
     /**
-     * @param  list<array{role: string, content: string}>  $history
-     * @return array{text: string, tools: list<string>, proposals: list<array<string, mixed>>}
+     * A pesquisa em fontes oficiais do chat: as ferramentas de busca e de leitura da própria Anthropic, presas aos
+     * domínios de {@see RESEARCH_DOMAINS}. Desligada em Configurações › Captain, não aparece.
+     *
+     * @return list<array{name: string, description: string, schema: array<string, mixed>, server: object}>
      */
+    public function researchTools(): array
+    {
+        if (! OfficeAccountService::featureOn('research')) {
+            return [];
+        }
+        $where = ['country' => 'BR', 'timezone' => OfficeContext::TZ, 'type' => 'approximate'];
+
+        return [
+            ['name' => 'web_search', 'description' => 'Pesquisa em sites oficiais.', 'schema' => [], 'server' => WebSearchTool20260318::with(allowedDomains: self::RESEARCH_DOMAINS, maxUses: self::RESEARCH_SEARCHES, userLocation: $where)],
+            ['name' => 'web_fetch', 'description' => 'Leitura de página oficial.', 'schema' => [], 'server' => WebFetchTool20260318::with(allowedDomains: self::RESEARCH_DOMAINS, citations: ['enabled' => true], maxContentTokens: 30000, maxUses: self::RESEARCH_FETCHES)],
+        ];
+    }
+
+    /** O que o chat diz sobre a pesquisa, com a linha em branco antes; vazio quando ela está desligada. */
+    public function researchPrompt(): string
+    {
+        return OfficeAccountService::featureOn('research') ? "\n\n".self::RESEARCH : '';
+    }
+
     /**
      * Instruções do Copilot com a data de hoje (em português) e quem pergunta. `$writes`: o chat, onde o Captain também
      * altera o sistema, com a confirmação da pessoa em cada alteração. Com `$assistant`, termina com o que o assistente
@@ -684,7 +733,94 @@ class OfficeCopilot
             return $base + ['texto' => mb_substr($text, 0, 15000), 'cortado' => mb_strlen($text) > 15000];
         }
 
-        return $base + ['arquivo' => $d->fileName, 'aviso' => $d->kind === 'LINK' ? 'É um link externo: o Captain não abre o endereço.' : 'É um arquivo enviado: o Captain não lê o conteúdo de arquivos.'];
+        if ($d->kind === 'LINK') {
+            return $base + ['link' => $d->url, 'aviso' => 'É um link externo: o Captain não abre o endereço.'];
+        }
+
+        return $base + $this->fileContent($d);
+    }
+
+    /**
+     * O conteúdo de um arquivo enviado: PDF vai inteiro ao modelo (`__anexo`, lido como documento, inclusive o
+     * digitalizado), Word .docx e texto viram texto aqui. Fora disso, ou acima dos tetos, só os dados do arquivo.
+     *
+     * @return array<string, mixed>
+     */
+    private function fileContent(Document $d): array
+    {
+        $info = ['arquivo' => $d->fileName, 'tipoDoArquivo' => $d->mimeType];
+        $size = (int) $d->sizeBytes;
+        $mime = strtolower((string) $d->mimeType);
+        $name = strtolower((string) $d->fileName);
+        $isPdf = $mime === 'application/pdf' || str_ends_with($name, '.pdf');
+        $isDocx = $mime === self::DOCX_TYPE || str_ends_with($name, '.docx');
+        $isText = in_array($mime, self::TEXT_TYPES, true) || (bool) preg_match('/\.(txt|md|csv|html?|json|xml|rtf)$/', $name);
+        if (! Js::truthy($d->storageKey) || (! $isPdf && ! $isDocx && ! $isText)) {
+            return $info + ['aviso' => 'O Captain lê PDF, Word (.docx) e texto. Este tipo de arquivo ele não abre.'];
+        }
+        if ($size > self::FILE_MAX_BYTES) {
+            return $info + ['aviso' => 'Arquivo acima de 10 MB: o Captain não o lê inteiro. Peça à pessoa o trecho que interessa.'];
+        }
+        try {
+            $bytes = $this->storage->getBuffer((string) $d->storageKey);
+        } catch (Throwable) {
+            return $info + ['aviso' => 'Não foi possível abrir o arquivo agora.'];
+        }
+        if (strlen($bytes) > self::FILE_MAX_BYTES) {
+            return $info + ['aviso' => 'Arquivo acima de 10 MB: o Captain não o lê inteiro. Peça à pessoa o trecho que interessa.'];
+        }
+        if ($isPdf) {
+            if (! str_starts_with($bytes, '%PDF')) {
+                return $info + ['aviso' => 'O arquivo não é um PDF válido.'];
+            }
+            $pages = (int) preg_match_all('#/Type\s*/Page(?![a-zA-Z])#', $bytes);
+            if ($pages > self::PDF_MAX_PAGES) {
+                return $info + ['paginas' => $pages, 'aviso' => 'PDF com mais de 100 páginas: o Captain não o lê inteiro. Peça à pessoa as páginas que interessam.'];
+            }
+
+            return $info + ['conteudo' => 'O PDF segue anexo a este resultado.', '__anexo' => ['name' => (string) ($d->fileName ?: $d->description), 'mime' => 'application/pdf', 'data' => base64_encode($bytes)]];
+        }
+        $text = $isDocx ? self::docxText($bytes) : self::plainText($bytes, $mime === 'text/html' || (bool) preg_match('/\.html?$/', $name));
+        if ($text === null || trim($text) === '') {
+            return $info + ['aviso' => 'Não foi encontrado texto neste arquivo.'];
+        }
+
+        return $info + ['texto' => mb_substr($text, 0, 60000), 'cortado' => mb_strlen($text) > 60000];
+    }
+
+    /** Texto de um Word .docx: os parágrafos de `word/document.xml`, um por linha, com as tabelas linha a linha. */
+    public static function docxText(string $bytes): ?string
+    {
+        $path = tempnam(sys_get_temp_dir(), 'captain-docx');
+        if ($path === false) {
+            return null;
+        }
+        try {
+            file_put_contents($path, $bytes);
+            $zip = new ZipArchive;
+            if ($zip->open($path) !== true) {
+                return null;
+            }
+            $xml = $zip->getFromName('word/document.xml');
+            $zip->close();
+        } finally {
+            @unlink($path);
+        }
+        if (! is_string($xml) || $xml === '') {
+            return null;
+        }
+        $xml = (string) preg_replace(['#<w:tab[^>]*/>#', '#<w:br[^>]*/>#', '#</w:p>#', '#</w:tc>#'], ["\t", "\n", "\n", "\t"], $xml);
+        $text = html_entity_decode(strip_tags($xml), ENT_QUOTES | ENT_XML1, 'UTF-8');
+        $text = (string) preg_replace("/[ \t]+\n/", "\n", $text);
+
+        return trim((string) preg_replace("/\n{3,}/", "\n\n", $text));
+    }
+
+    private static function plainText(string $bytes, bool $html): string
+    {
+        $text = mb_convert_encoding($bytes, 'UTF-8', mb_check_encoding($bytes, 'UTF-8') ? 'UTF-8' : 'Windows-1252');
+
+        return trim($html ? PublicationRules::stripHtml($text) : $text);
     }
 
     /** @return array<string, mixed> */
