@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## [2.5.10] — 10/12/2026
+
+- Monitor de buscas: o ícone na barra superior passa a ser um monitor com nuvem, no lugar do ícone de transmissão
+- Avisos de movimentação do processo: seguem o mesmo ícone novo
+
 ## [2.5.9] — 10/12/2026
 
 - Suporte: o chat do app e do Super Admin passa a ser o do atende.orvya.net (Libredesk), no lugar do Chatwoot
