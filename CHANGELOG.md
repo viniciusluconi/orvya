@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [2.6.0] — 11/12/2026
+
+- Captain: o chat escolhe o modelo pelo pedido — análise profunda (o botão ao lado do + ou "/analisar"), minuta, audiência, resumo de processo, PDF anexado, documento citado e conversa longa vão para o modelo forte; no resto, um modelo leve confere se o padrão dá conta
+- Captain: as conversas novas ganham título automático
+- Console Admin › Captain: em vez de um modelo só, quatro rotas (Padrão, Forte, Leve e Reserva), com os preços de cada modelo e a conversão do custo em créditos
+- Captain: o consumo do escritório passa a ser medido em créditos, e o teto mensal também; o teto antigo em respostas não tem conversão e volta vazio
+- Captain: a triagem automática de publicações usa até 80% dos créditos do mês, para sobrar crédito a quem pergunta
+
 ## [2.5.10] — 10/12/2026
 
 - Monitor de buscas: o ícone na barra superior passa a ser um monitor com nuvem, no lugar do ícone de transmissão
