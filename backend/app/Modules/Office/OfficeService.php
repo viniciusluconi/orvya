@@ -33,6 +33,7 @@ use App\Models\Publication;
 use App\Models\Session;
 use App\Models\Tenant;
 use App\Models\Transfer;
+use App\Modules\Captain\LegalBase\OfficeProfile;
 use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -42,7 +43,7 @@ use Throwable;
 /** Administração do escritório: dados, faturamento, uso do plano, manutenção e segurança. */
 class OfficeService
 {
-    private const OFFICE_FIELDS = ['id', 'name', 'document', 'oabNumber', 'ccm', 'email', 'phone', 'website', 'address', 'practiceAreas', 'deadlineRecessSuspension', 'timezone', 'status', 'createdAt'];
+    private const OFFICE_FIELDS = ['id', 'name', 'document', 'oabNumber', 'ccm', 'email', 'phone', 'website', 'address', 'practiceAreas', 'deadlineRecessSuspension', 'legalName', 'piecesCity', 'legalProfile', 'timezone', 'status', 'createdAt'];
 
     public function __construct(
         private AuditService $audit,
@@ -139,6 +140,30 @@ class OfficeService
                 'address' => Js::truthy($input['address'] ?? null) ? $input['address'] : null,
                 'practiceAreas' => $input['practiceAreas'],
             ] + (array_key_exists('deadlineRecessSuspension', $input) ? ['deadlineRecessSuspension' => (bool) $input['deadlineRecessSuspension']] : []));
+            $after = Tenant::admin()->where('id', $tenantId)->firstOrFail(self::OFFICE_FIELDS);
+            $this->audit->log(['action' => 'office.update', 'entity' => 'Tenant', 'entityId' => $after->id, 'before' => $before, 'after' => $after]);
+
+            return $after;
+        });
+    }
+
+    /**
+     * Peças e assinaturas: razão social, cidade das peças, signatários, regra de assinatura, preposto padrão e conta
+     * para alvará, que a base jurídica do Captain usa (bloco 0.1). Só deste escritório.
+     *
+     * @param  array{legalName?: string|null, piecesCity?: string|null, legalProfile: array<string, mixed>}  $input
+     */
+    public function updateLegal(array $input): Tenant
+    {
+        $before = $this->get();
+
+        return Db::adminTx(function () use ($input, $before) {
+            $tenantId = Ctx::tenantId();
+            Tenant::admin()->findOrFail($tenantId)->update([
+                'legalName' => $input['legalName'] ?? null,
+                'piecesCity' => $input['piecesCity'] ?? null,
+                'legalProfile' => OfficeProfile::legalProfile($input['legalProfile']),
+            ]);
             $after = Tenant::admin()->where('id', $tenantId)->firstOrFail(self::OFFICE_FIELDS);
             $this->audit->log(['action' => 'office.update', 'entity' => 'Tenant', 'entityId' => $after->id, 'before' => $before, 'after' => $after]);
 

@@ -21,6 +21,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $sizeBytes
  * @property string|null $templateId
  * @property string|null $contentHtml
+ * @property string|null $origin
+ * @property bool $allowFields
  * @property string|null $matterId
  * @property string|null $restrictedMatterId
  * @property string|null $consultationId
@@ -46,6 +48,7 @@ class Document extends Model
 
     protected $casts = [
         'sizeBytes' => BigIntString::class,
+        'allowFields' => 'boolean',
         'shareWithClient' => 'boolean',
         'createdAt' => 'datetime',
         'updatedAt' => 'datetime',

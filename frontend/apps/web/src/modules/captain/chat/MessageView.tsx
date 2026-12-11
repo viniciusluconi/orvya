@@ -836,6 +836,9 @@ function DocumentCard({ proposal: p }: { proposal: DocumentProposal }) {
         contentHtml: markdownToHtml(p.content),
         matterId: p.matterId ?? undefined,
         contactId: p.contactId ?? undefined,
+        // A minuta do Captain só sai em DOCX/PDF limpa, salvo o modelo em branco pedido expressamente.
+        origin: 'CAPTAIN',
+        blankTemplate: p.blankTemplate === true,
       });
       setSaved(doc.id);
       toast.success('Minuta salva nos documentos.', {

@@ -29,6 +29,8 @@ use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Captain\Knowledge\AssistantService;
 use App\Modules\Captain\Knowledge\KnowledgeSearch;
+use App\Modules\Captain\LegalBase\LegalBaseService;
+use App\Modules\Documents\CleanDocument;
 use App\Modules\Matters\MattersService;
 use App\Modules\Publications\PublicationRules;
 use Illuminate\Support\Carbon;
@@ -81,7 +83,7 @@ class OfficeCopilot
 
     private const RESEARCH_FETCHES = 3;
 
-    private const RESEARCH = 'Para jurisprudência, súmula, tema repetitivo, lei, artigo ou resolução, pesquise com web_search (e leia a página com web_fetch quando o trecho não bastar). A pesquisa só alcança sites oficiais: tribunais (jus.br), governo e Diário Oficial (gov.br), Legislativo (leg.br), Ministério Público (mp.br) e OAB. Cite só o que encontrou, com tribunal, número do processo ou da súmula, relator e data quando a página trouxer, e diga quando não encontrou. Nunca cite de memória: o que não veio da pesquisa ou dos dados do Orvya vai marcado com [conferir]. A lista de fontes é acrescentada sozinha ao fim da resposta: não a repita.';
+    private const RESEARCH = 'Para jurisprudência, súmula, tema repetitivo, lei, artigo ou resolução, pesquise com web_search (e leia a página com web_fetch quando o trecho não bastar). A pesquisa só alcança sites oficiais: tribunais (jus.br), governo e Diário Oficial (gov.br), Legislativo (leg.br), Ministério Público (mp.br) e OAB. Cite só o que encontrou, com tribunal, número do processo ou da súmula, relator e data quando a página trouxer, e diga quando não encontrou. Nunca cite de memória: na resposta do chat, diga o que não veio da pesquisa nem dos dados do Orvya e precisa ser conferido; dentro de minuta ou peça, o que não foi confirmado não entra e não leva marcação de conferência. A lista de fontes é acrescentada sozinha ao fim da resposta: não a repita.';
 
     /** Arquivo enviado que o Captain lê: até 10 MB e, no PDF, até 100 páginas (o teto da Anthropic por documento). */
     private const FILE_MAX_BYTES = 10 * 1024 * 1024;
@@ -115,6 +117,7 @@ class OfficeCopilot
         private AssistantService $assistants,
         private KnowledgeSearch $knowledge,
         private StorageService $storage,
+        private LegalBaseService $legal,
     ) {}
 
     /** @return list<array{name: string, description: string, schema: array<string, mixed>}> */
@@ -145,12 +148,13 @@ class OfficeCopilot
             ['name' => 'calcular_prazo', 'description' => 'Calcula o vencimento de um prazo processual com os feriados nacionais e do escritório (CPC, arts. 219, 220 e 224). marco: "disponibilizacao" (data em que saiu no Diário, a publicação é o dia útil seguinte) ou "publicacao" (data da publicação, intimação ou ciência; padrão).', 'schema' => $obj([
                 'data' => ['type' => 'string', 'description' => 'AAAA-MM-DD'], 'dias' => ['type' => 'integer'], 'diasUteis' => ['type' => 'boolean', 'description' => 'Padrão: true'], 'marco' => ['type' => 'string', 'enum' => ['disponibilizacao', 'publicacao']],
             ], ['data', 'dias'])],
-            ['name' => 'propor_atividade', 'description' => 'Propõe criar um prazo, tarefa, audiência ou evento. Não cria: a pessoa confere no formulário e salva. O título vem da tabela de títulos do escritório: use o nome exato de um dos cadastrados para o tipo, o que melhor descreve o pedido, sem acrescentar palavras. O que for específico do caso (assunto, parte, peça, documento) vai na descrição.'.$this->titleListing(), 'schema' => $obj([
+            ['name' => 'propor_atividade', 'description' => 'Propõe criar um prazo, tarefa, audiência ou evento. Não cria: a pessoa confere no formulário e salva. O título vem da tabela de títulos do escritório: use o nome exato de um dos cadastrados para o tipo, o que melhor descreve o pedido, sem acrescentar palavras. O que for específico do caso (assunto, parte, peça, documento) vai na descrição. Os títulos cadastrados estão nas instruções, em «Títulos de atividade do escritório».', 'schema' => $obj([
                 'tipo' => ['type' => 'string', 'enum' => ['DEADLINE', 'TASK', 'HEARING', 'EVENT']], 'titulo' => ['type' => 'string', 'description' => 'Nome exato de um título cadastrado para o tipo'], 'data' => ['type' => 'string', 'description' => 'AAAA-MM-DD (vencimento do prazo ou dia do compromisso)'],
                 'hora' => ['type' => 'string', 'description' => 'HH:MM, para audiência e evento'], 'processoId' => ['type' => 'string'], 'descricao' => ['type' => 'string'],
             ], ['tipo', 'titulo', 'data'])],
-            ['name' => 'propor_documento', 'description' => 'Mostra uma minuta ou documento redigido como cartão, para a pessoa revisar, copiar ou salvar nos documentos do Orvya. Escreva o conteúdo completo em Markdown. Não repita o conteúdo na resposta.', 'schema' => $obj([
+            ['name' => 'propor_documento', 'description' => 'Mostra uma minuta ou documento redigido como cartão, para a pessoa revisar, copiar ou salvar nos documentos do Orvya. Escreva o conteúdo completo em Markdown, limpo e pronto para protocolo: sem colchetes de pendência, campos, variáveis, "XX", notas nem ressalvas (o Orvya recusa e devolve o que corrigir). Não repita o conteúdo na resposta.', 'schema' => $obj([
                 'titulo' => ['type' => 'string'], 'conteudo' => ['type' => 'string', 'description' => 'Texto completo em Markdown'], 'processoId' => ['type' => 'string'], 'contatoId' => ['type' => 'string'],
+                'modeloEmBranco' => ['type' => 'boolean', 'description' => 'true só quando a pessoa pediu expressamente um modelo em branco, com campos a preencher'],
             ], ['titulo', 'conteudo'])],
         ];
         if (Permissions::can($member, 'publications.access') && FeatureAccess::enabled('publications', $tenantId)) {
@@ -168,6 +172,11 @@ class OfficeCopilot
         // por processo. A ferramenta só aparece quando há FAQ aprovada para encontrar.
         if ($this->knowledgeAssistant() !== null) {
             $tools[] = ['name' => 'buscar_na_base', 'description' => 'Procura na base de conhecimento do escritório (os documentos e as orientações que o escritório cadastrou) o que responde a uma pergunta. Use para dúvida sobre como o escritório faz as coisas, procedimento interno, orientação ao cliente ou assunto que não esteja nos processos, nas atividades nem no financeiro.', 'schema' => $obj(['pergunta' => ['type' => 'string', 'description' => 'A pergunta, com as palavras de quem perguntou']], ['pergunta'])];
+        }
+
+        // A base jurídica do assistente é da plataforma, comum a todos os escritórios, sem dado de cliente.
+        if ($this->legal->active() !== null) {
+            $tools[] = ['name' => 'buscar_base_juridica', 'description' => 'Procura na base jurídica do assistente (método, matriz de decisão, prazos, estilo, estrutura das peças, minutas-base, roteiros, lei aplicável, pesquisa, padrão do documento, comunicação com clientes e checklists) os trechos sobre um assunto que não veio com a pergunta. Use antes de redigir uma peça cujo modelo-base ou roteiro você não tem em mãos.', 'schema' => $obj(['consulta' => ['type' => 'string', 'description' => 'Instituto, peça, situação ou dispositivo, em poucas palavras']], ['consulta'])];
         }
 
         return $tools;
@@ -205,12 +214,33 @@ class OfficeCopilot
      */
     public function system(bool $writes = false, bool $assistant = true): string
     {
+        $text = $this->rules($writes)."\n\n".$this->today().$this->titlesPrompt();
+
+        return $assistant ? $text.$this->assistantPrompt() : $text;
+    }
+
+    /** As regras do Copilot, iguais para todos os escritórios: a parte do prompt que fica no cache. */
+    public function rules(bool $writes = false): string
+    {
+        return self::SYSTEM."\n".($writes ? self::WRITES : self::PROPOSALS);
+    }
+
+    /** A data de hoje (em português) e quem pergunta. */
+    public function today(): string
+    {
         $now = Carbon::now(OfficeContext::TZ);
         $weekday = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'][(int) $now->format('w')];
 
-        $text = self::SYSTEM."\n".($writes ? self::WRITES : self::PROPOSALS)."\n\nHoje é ".$now->format('d/m/Y')." ($weekday). Quem pergunta: ".(Ctx::get()->userName ?? 'um membro da equipe').'.';
+        return 'Hoje é '.$now->format('d/m/Y')." ($weekday). Quem pergunta: ".(Ctx::get()->userName ?? 'um membro da equipe').'.';
+    }
 
-        return $assistant ? $text.$this->assistantPrompt() : $text;
+    /**
+     * Os títulos de atividade do escritório, com a linha em branco antes. Ficam no prompt, e não na descrição de
+     * propor_atividade, para as ferramentas serem iguais em todos os escritórios e o cache da parte fixa valer para todos.
+     */
+    public function titlesPrompt(): string
+    {
+        return "\n\n## Títulos de atividade do escritório (para propor_atividade)".$this->titleListing();
     }
 
     /**
@@ -230,7 +260,7 @@ class OfficeCopilot
     {
         $proposals = [];
         $messages = [...array_slice($history, -12), ['role' => 'user', 'content' => $message]];
-        $system = $this->system();
+        $system = $this->legal->compose($this->rules(), $this->today().$this->titlesPrompt().$this->assistantPrompt(), $message);
         $r = $this->account->run('copilot', 'ask', $system, $messages, $this->tools(), function (string $name, array $input) use (&$proposals) {
             return $this->execute($name, $input, $proposals);
         }, 4000);
@@ -274,12 +304,13 @@ class OfficeCopilot
             'ver_publicacao' => $this->publication($str('id')),
             'resumo_financeiro' => $this->finance($str('mes')),
             'buscar_na_base' => $this->searchKnowledge($str('pergunta')),
+            'buscar_base_juridica' => $this->legal->toolResult($str('consulta')),
             'buscar_andamentos' => $this->movements($str('termo'), $str('processoId'), $str('de'), $str('ate')),
             'listar_calculos' => $this->calculations($str('termo'), $str('processoId')),
             'ver_calculo' => $this->calculation($str('id')),
             'calcular_prazo' => $this->deadline($str('data'), is_numeric($in['dias'] ?? null) ? (int) $in['dias'] : 0, ($in['diasUteis'] ?? true) !== false, $str('marco')),
             'propor_atividade' => $this->propose($str('tipo'), $str('titulo'), $str('data'), $str('hora'), $str('processoId'), $str('descricao'), $proposals),
-            'propor_documento' => $this->proposeDocument($str('titulo'), is_string($in['conteudo'] ?? null) ? $in['conteudo'] : '', $str('processoId'), $str('contatoId'), $proposals),
+            'propor_documento' => $this->proposeDocument($str('titulo'), is_string($in['conteudo'] ?? null) ? $in['conteudo'] : '', $str('processoId'), $str('contatoId'), $proposals, ($in['modeloEmBranco'] ?? false) === true),
             default => ['erro' => 'Ferramenta desconhecida.'],
         };
     }
@@ -994,11 +1025,21 @@ class OfficeCopilot
      * @param  list<array<string, mixed>>  $proposals
      * @return array<string, mixed>
      */
-    private function proposeDocument(string $title, string $content, string $matterId, string $contactId, array &$proposals): array
+    private function proposeDocument(string $title, string $content, string $matterId, string $contactId, array &$proposals, bool $blank = false): array
     {
         $content = trim($content);
         if ($title === '' || $content === '') {
             return ['erro' => 'Informe o título e o conteúdo.'];
+        }
+        // Documento limpo (base jurídica, Partes 1.2 e 11.4): a minuta com pendência volta para ser corrigida.
+        if (! $blank) {
+            $problems = CleanDocument::problems($content);
+            if ($problems !== []) {
+                return [
+                    'erro' => 'A minuta não foi mostrada: tem pendências que não podem ir para um documento pronto para protocolo. Se falta dado essencial, pergunte à pessoa no chat (até 3 perguntas) e não proponha a minuta ainda; se o dado é acessório, reescreva o trecho sem depender dele. Não troque o colchete por texto inventado.',
+                    'pendencias' => $problems,
+                ];
+            }
         }
         $matter = null;
         if ($matterId !== '') {
@@ -1009,7 +1050,7 @@ class OfficeCopilot
         }
         $contact = $contactId !== '' ? Contact::query()->whereNull('deletedAt')->find($contactId, ['id', 'name']) : null;
         $proposals[] = [
-            'type' => 'DOCUMENT', 'title' => mb_substr($title, 0, 200), 'content' => mb_substr($content, 0, 60000),
+            'type' => 'DOCUMENT', 'title' => mb_substr($title, 0, 200), 'content' => mb_substr($content, 0, 60000), 'blankTemplate' => $blank,
             'matterId' => $matter?->id, 'matterTitle' => $matter?->title, 'contactId' => $contact?->id, 'contactName' => $contact?->name,
         ];
 

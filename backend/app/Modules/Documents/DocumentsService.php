@@ -19,6 +19,7 @@ use App\Models\Document;
 use App\Models\DocumentTemplate;
 use App\Models\Matter;
 use App\Models\Membership;
+use App\Models\Tenant;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Tenants\PlanLimitsService;
 use Closure;
@@ -345,6 +346,8 @@ class DocumentsService
             'kind' => 'STANDARD',
             'description' => $input['description'],
             'contentHtml' => Sanitize::cleanHtml($input['contentHtml']),
+            'origin' => ($input['origin'] ?? null) === 'CAPTAIN' ? 'CAPTAIN' : null,
+            'allowFields' => ($input['blankTemplate'] ?? false) === true,
             'matterId' => $input['matterId'] ?? null,
             'consultationId' => $input['consultationId'] ?? null,
             'contactId' => $input['contactId'] ?? null,
@@ -530,7 +533,9 @@ class DocumentsService
             return new RedirectResponse(Files::encodeUrl($document->url ?? '/'), 302);
         }
         if ($document->kind === 'STANDARD' && ! Js::truthy($document->storageKey)) {
-            return Http::sendFile($this->engine->htmlToPdf($document->contentHtml ?? '', $document->description), self::fileBase($document->description).'.pdf', Http::PDF);
+            self::assertClean($document);
+
+            return Http::sendFile($this->engine->htmlToPdf($document->contentHtml ?? '', ''), self::fileBase($document->description).'.pdf', Http::PDF);
         }
         if (! Js::truthy($document->storageKey)) {
             throw Errors::notFound('Arquivo não encontrado.');
@@ -557,11 +562,30 @@ class DocumentsService
 
             return $this->send($document);
         }
+        self::assertClean($document);
         $name = self::fileBase($document->description);
         if ($format === 'docx') {
-            return Http::sendFile($this->engine->htmlToDocx($document->contentHtml ?? '', $document->description), "$name.docx", Http::DOCX);
+            return Http::sendFile(CleanDocument::cleanDocx($this->engine->htmlToDocx($document->contentHtml ?? '', ''), self::officeName()), "$name.docx", Http::DOCX);
         }
 
-        return Http::sendFile($this->engine->htmlToPdf($document->contentHtml ?? '', $document->description), "$name.pdf", Http::PDF);
+        return Http::sendFile($this->engine->htmlToPdf($document->contentHtml ?? '', ''), "$name.pdf", Http::PDF);
+    }
+
+    /**
+     * Minuta do Captain e documento feito de modelo só saem em DOCX/PDF limpos (base jurídica, Partes 1.2 e 11.4),
+     * salvo o modelo em branco pedido expressamente.
+     */
+    private static function assertClean(Document $document): void
+    {
+        if ($document->allowFields || ($document->origin !== 'CAPTAIN' && ! Js::truthy($document->templateId))) {
+            return;
+        }
+        CleanDocument::assertClean(CleanDocument::htmlText($document->contentHtml ?? ''));
+    }
+
+    /** Nome do escritório, autor dos arquivos gerados. */
+    public static function officeName(): string
+    {
+        return (string) (Tenant::admin()->whereKey(Ctx::tenantId())->value('name') ?? '');
     }
 }

@@ -43,6 +43,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property \Illuminate\Support\Carbon|null $purgedAt
  * @property string|null $logoKey
  * @property bool $deadlineRecessSuspension
+ * @property string|null $legalName
+ * @property string|null $piecesCity
+ * @property mixed|null $legalProfile
  */
 class Tenant extends Model
 {
@@ -69,6 +72,7 @@ class Tenant extends Model
         'purgeScheduledAt' => 'datetime',
         'purgedAt' => 'datetime',
         'deadlineRecessSuspension' => 'boolean',
+        'legalProfile' => JsonValue::class,
     ];
 
     public function debtCalculations(): HasMany

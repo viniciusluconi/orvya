@@ -14,6 +14,8 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM orvya_app
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO orvya_admin;
 -- tabelas de plataforma: o papel de runtime do escritório só lê o necessário
 REVOKE INSERT, UPDATE, DELETE ON "Plan", "PlanPrice", "PlanAddon", "FeatureFlag", "GlobalSetting", "Court", "EconomicIndexValue", "InstallationState" FROM orvya_app;
+-- Base jurídica do assistente (Captain): comum a todos os escritórios, o runtime só lê; o Super Admin grava.
+REVOKE INSERT, UPDATE, DELETE ON "LegalKnowledgeVersion", "LegalKnowledgeSection" FROM orvya_app;
 REVOKE ALL ON "ReconciliationRun", "ReconciliationItem", "PlatformMetricSnapshot", "WebhookEvent" FROM orvya_app;
 -- Identidade, autenticação, auditoria e cobrança de plataforma usam caminhos administrativos
 -- autorizados. Não são dados globais públicos e não devem ser acessíveis pelo pool de escritório.
@@ -711,7 +713,7 @@ DECLARE item record;
 BEGIN
   FOR item IN SELECT c.relname FROM pg_class c
     WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r','p','v','m','f') AND NOT c.relrowsecurity
-      AND c.relname <> ALL (ARRAY['Plan','PlanPrice','PlanAddon','Court','EconomicIndexValue','IndexSource','MonetaryIndex','MonetaryIndexDependency','MonetaryIndexValue','CurrencyReform'])
+      AND c.relname <> ALL (ARRAY['Plan','PlanPrice','PlanAddon','Court','EconomicIndexValue','IndexSource','MonetaryIndex','MonetaryIndexDependency','MonetaryIndexValue','CurrencyReform','LegalKnowledgeVersion','LegalKnowledgeSection'])
   LOOP
     EXECUTE format('REVOKE ALL ON public.%I FROM orvya_app', item.relname);
   END LOOP;

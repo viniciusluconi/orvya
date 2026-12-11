@@ -12,6 +12,7 @@ use App\Models\CaptainPublicationTriage;
 use App\Models\Matter;
 use App\Models\Publication;
 use App\Models\Tenant;
+use App\Modules\Captain\LegalBase\LegalBaseService;
 use App\Modules\Matters\MattersService;
 use App\Modules\Publications\PublicationRules;
 use Illuminate\Support\Carbon;
@@ -92,7 +93,10 @@ class OfficeTasks
         {"resumo":"","situacaoAtual":"","linhaDoTempo":[{"data":"AAAA-MM-DD","evento":""}],"proximosPassos":[],"pontosDeAtencao":[]}
         TXT;
 
-    public function __construct(private OfficeAccountService $account, private MattersService $matters) {}
+    /** Na triagem com a base jurídica: as regras e o formato da tarefa valem sobre a base. */
+    private const PUBLICATION_WITH_BASE = 'Esta tarefa é a análise da publicação descrita no início: siga as regras e o formato de resposta de lá (só o objeto JSON), que prevalecem sobre a base jurídica. Use a base jurídica como conhecimento sobre atos, prazos e providências.';
+
+    public function __construct(private OfficeAccountService $account, private MattersService $matters, private LegalBaseService $legal) {}
 
     /** @return array{text: string} */
     public function rewrite(string $operation, string $text): array
@@ -294,7 +298,9 @@ class OfficeTasks
         if ($matter !== null) {
             $lines = [...$lines, '<processo>', ...OfficeContext::matterLines($matter, false), '</processo>'];
         }
-        $r = $this->account->run('publications', $automatic ? 'publication:auto' : 'publication', self::COMMON."\n\n".self::PUBLICATION, [['role' => 'user', 'content' => implode("\n", $lines)]], maxTokens: 8000, route: $automatic ? OfficePolicy::PUBLICATIONS : OfficePolicy::STANDARD, automatic: $automatic);
+        // A base jurídica entra com o núcleo e poucos trechos (orçamento da triagem no Super Admin), achados pelo texto.
+        $system = $this->legal->compose(self::COMMON."\n\n".self::PUBLICATION, self::PUBLICATION_WITH_BASE, mb_substr((string) $p->content, 0, 3000), LegalBaseService::TRIAGE, ['4.1']);
+        $r = $this->account->run('publications', $automatic ? 'publication:auto' : 'publication', $system, [['role' => 'user', 'content' => implode("\n", $lines)]], maxTokens: 8000, route: $automatic ? OfficePolicy::PUBLICATIONS : OfficePolicy::STANDARD, automatic: $automatic);
         try {
             $d = self::json($r['text']);
         } catch (AppError $e) {

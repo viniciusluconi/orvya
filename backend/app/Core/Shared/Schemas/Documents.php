@@ -119,7 +119,12 @@ class Documents
     /** Documento HTML em revisão; não compartilha automaticamente com clientes. */
     public static function documentDraft(): Schema
     {
-        return self::documentFileFields()->extend(['contentHtml' => Z::string()->min(1, 'Informe o conteúdo')->max(2000000)]);
+        // `origin` = CAPTAIN quando a minuta vem do Captain; `blankTemplate` só quando a pessoa pediu um modelo em branco.
+        return self::documentFileFields()->extend([
+            'contentHtml' => Z::string()->min(1, 'Informe o conteúdo')->max(2000000),
+            'origin' => Z::enum(['CAPTAIN'])->optional()->nullable(),
+            'blankTemplate' => Z::boolean()->optional(),
+        ]);
     }
 
     public static function documentLink(): Schema
@@ -223,6 +228,8 @@ class Documents
             'responsibleId' => Z::string()->min(1, 'Escolha o responsável'),
             'format' => Z::enum(['DOCX', 'PDF'])->default('DOCX'),
             'customValues' => Z::record(Z::string()->max(60), Z::string()->max(2000))->default([]),
+            // Modelo em branco pedido expressamente: gera mesmo com campos a preencher.
+            'blankTemplate' => Z::boolean()->default(false),
         ]);
     }
 

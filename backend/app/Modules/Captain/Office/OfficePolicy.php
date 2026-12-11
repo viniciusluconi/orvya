@@ -19,6 +19,7 @@ use App\Models\Subscription;
  * - `credit`: como o custo vira crédito: `valueCents` (o valor interno de 1 crédito, em centavos de real),
  *   `marginPct` (a margem de segurança sobre o custo), `usdBrl` (o câmbio) e `minPerQuestion` (o mínimo cobrado por
  *   pergunta).
+ * - `legalBase`: quanto da base jurídica do assistente vai em cada pergunta, em tokens ({@see legalBase()}).
  * - `plans`: por plano, se libera o Captain, quantos créditos dá por mês e quantos documentos e assistentes a base de
  *   conhecimento aceita. Plano sem entrada usa os padrões (`defaultCredits`, `defaultDocuments`, `defaultAssistants`) e
  *   fica liberado. Acabados os créditos, o Captain para até o mês seguinte.
@@ -75,6 +76,17 @@ class OfficePolicy
 
     /** @var array{valueCents: int, marginPct: int, usdBrl: float, minPerQuestion: float} */
     public const DEFAULT_CREDIT = ['valueCents' => 10, 'marginPct' => 30, 'usdBrl' => 5.5, 'minPerQuestion' => 1.0];
+
+    /**
+     * Base jurídica do assistente: tokens de trechos por pergunta (`budget`), na análise profunda (`deepBudget`) e na
+     * triagem de publicações (`triageBudget`); `deepFull` manda a base inteira, com cache, na análise profunda.
+     *
+     * @var array{budget: int, deepBudget: int, deepFull: bool, triageBudget: int}
+     */
+    public const DEFAULT_LEGAL_BASE = ['budget' => 6000, 'deepBudget' => 24000, 'deepFull' => false, 'triageBudget' => 2000];
+
+    /** Teto de cada orçamento de trechos, em tokens. */
+    public const LEGAL_BASE_MAX = 120000;
 
     public const DEFAULT_CREDITS = 500;
 
@@ -152,12 +164,36 @@ class OfficePolicy
         ];
     }
 
-    /** Custo de uma chamada em dólares: os tokens de cada tipo vezes o preço do modelo. */
-    public function cost(string $model, int $input, int $output, int $cacheRead = 0, int $cacheWrite = 0): float
+    /**
+     * Custo de uma chamada em dólares: os tokens de cada tipo vezes o preço do modelo. `$cacheWrite1h` é a parte de
+     * `$cacheWrite` gravada com validade de 1 hora (a base jurídica), que a Anthropic cobra pelo dobro da entrada em vez
+     * do preço normal de gravação.
+     */
+    public function cost(string $model, int $input, int $output, int $cacheRead = 0, int $cacheWrite = 0, int $cacheWrite1h = 0): float
     {
         $p = $this->price($model);
+        $hour = min(max(0, $cacheWrite1h), $cacheWrite);
 
-        return ($input * $p['input'] + $output * $p['output'] + $cacheRead * $p['cacheRead'] + $cacheWrite * $p['cacheWrite']) / 1_000_000;
+        return ($input * $p['input'] + $output * $p['output'] + $cacheRead * $p['cacheRead'] + ($cacheWrite - $hour) * $p['cacheWrite'] + $hour * 2 * $p['input']) / 1_000_000;
+    }
+
+    /** @return array{budget: int, deepBudget: int, deepFull: bool, triageBudget: int} */
+    public function legalBase(): array
+    {
+        $c = is_array($this->raw()['legalBase'] ?? null) ? $this->raw()['legalBase'] : [];
+        $int = static fn (string $k) => max(0, min(self::LEGAL_BASE_MAX, (int) ($c[$k] ?? self::DEFAULT_LEGAL_BASE[$k])));
+
+        return ['budget' => $int('budget'), 'deepBudget' => $int('deepBudget'), 'deepFull' => (bool) ($c['deepFull'] ?? false), 'triageBudget' => $int('triageBudget')];
+    }
+
+    /**
+     * @param  array{budget?: int, deepBudget?: int, deepFull?: bool, triageBudget?: int}  $input
+     */
+    public function saveLegalBase(array $input, ?string $by): void
+    {
+        $raw = $this->raw();
+        $raw['legalBase'] = [...$this->legalBase(), ...array_intersect_key($input, self::DEFAULT_LEGAL_BASE)];
+        $this->settings->set(self::KEY, $raw, $by);
     }
 
     /**

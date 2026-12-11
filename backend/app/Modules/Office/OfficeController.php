@@ -33,6 +33,13 @@ class OfficeController extends Controller
         return $this->office->view();
     }
 
+    public function updateLegal()
+    {
+        $this->office->updateLegal($this->body(Schemas::officeLegal()));
+
+        return $this->office->view();
+    }
+
     // ---- Logotipo (${Logo_escritório} dos modelos) ----
 
     #[HttpCode(200)]

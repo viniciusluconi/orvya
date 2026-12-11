@@ -315,15 +315,25 @@ class TemplatesService
             $title = $template->title;
         }
         $pdf = $input['format'] === 'PDF';
+        // Documento limpo (base jurídica do Captain, Partes 1.2 e 11.4): sem campos nem pendências, salvo o modelo em
+        // branco pedido expressamente. Metadados do arquivo limpos, com o escritório como autor.
+        $blank = ($input['blankTemplate'] ?? false) === true;
+        $author = DocumentsService::officeName();
         if (Js::truthy($template->storageKey)) {
             $source = $this->docx($template->storageKey);
-            $buffer = $this->engine->fillDocx($source, $values, $this->officeLogo());
+            $buffer = CleanDocument::cleanDocx($this->engine->fillDocx($source, $values, $this->officeLogo()), $author);
+            if (! $blank) {
+                CleanDocument::assertClean(CleanDocument::docxText($buffer));
+            }
             if ($pdf) {
                 $buffer = $this->engine->docxToPdf($buffer);
             }
         } else {
             $html = $this->renderHtml($template->contentHtml, $context);
-            $buffer = $pdf ? $this->engine->htmlToPdf($html, $title) : $this->engine->htmlToDocx($html, $title);
+            if (! $blank) {
+                CleanDocument::assertClean(CleanDocument::htmlText($html));
+            }
+            $buffer = $pdf ? $this->engine->htmlToPdf($html, '') : CleanDocument::cleanDocx($this->engine->htmlToDocx($html, ''), $author);
         }
         $base = preg_replace('/[\\\\\/:*?"<>|]/u', '_', (string) preg_replace('/\.(docx|pdf)$/iDu', '', $title));
 

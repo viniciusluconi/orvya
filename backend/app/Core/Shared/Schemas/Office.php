@@ -3,6 +3,7 @@
 namespace App\Core\Shared\Schemas;
 
 use App\Core\Shared\Enums;
+use App\Core\Shared\Validators;
 use App\Core\Support\Js;
 use App\Core\Validation\Schema;
 use App\Core\Validation\Z;
@@ -64,6 +65,38 @@ class Office
             'practiceAreas' => Z::array(Z::string()->trim()->min(1))->max(30)->default([]),
             // Suspensão de 20/12 a 20/01 (CPC, art. 220) nas sugestões de prazo; ausente, fica como está.
             'deadlineRecessSuspension' => Z::boolean()->optional(),
+        ]);
+    }
+
+    /** Configurações › Escritório › Peças e assinaturas: os dados que a base jurídica do Captain usa nas peças. */
+    public static function officeLegal(): Schema
+    {
+        return Z::object([
+            'legalName' => Common::optStr(),
+            'piecesCity' => Common::optStr(),
+            'legalProfile' => self::legalProfile(),
+        ]);
+    }
+
+    /** Signatários, regra de assinatura, preposto padrão e conta para alvará (bloco 0.1 da base jurídica do Captain). */
+    public static function legalProfile(): Schema
+    {
+        $text = static fn (int $max) => Z::string()->trim()->max($max, 'Texto muito longo')->default('');
+
+        return Z::object([
+            'signers' => Z::array(Z::object([
+                'name' => Z::string('Obrigatório')->trim()->min(2, 'Informe o nome')->max(200, 'Texto muito longo'),
+                'oab' => $text(60),
+                'signs' => Z::enum(['ALL', 'WHEN_INDICATED'])->default('ALL'),
+            ]))->max(10, 'No máximo 10 signatários')->default([]),
+            'signatureRule' => $text(300),
+            'proxyLetterSigner' => $text(200),
+            'defaultProxy' => Z::object(['name' => $text(200), 'cpf' => Z::string()->trim()->default('')
+                ->refine(static fn ($v) => $v === '' || Validators::isValidCpfCnpj($v), 'CPF inválido.')])->default([]),
+            'payoutAccount' => Z::object([
+                'bank' => $text(120), 'agency' => $text(30), 'account' => $text(40), 'beneficiary' => $text(200),
+                'document' => Z::string()->trim()->default('')->refine(static fn ($v) => $v === '' || Validators::isValidCpfCnpj($v), 'CPF/CNPJ inválido.'),
+            ])->default([]),
         ]);
     }
 

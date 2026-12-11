@@ -167,6 +167,33 @@ function CaptainNav({ section, sub }: { section: CaptainConfigSection; sub: Know
   );
 }
 
+/** A base jurídica do assistente, comum a todos os escritórios: só a versão e a data. */
+function LegalBaseCard() {
+  const q = useQuery({
+    queryKey: ['captain', 'legal-base'],
+    queryFn: ({ signal }) =>
+      api.get<{ legalBase: { version: number; label: string | null; baseDate: string } | null }>(
+        '/captain/legal-base',
+        undefined,
+        { signal },
+      ),
+  });
+  const b = q.data?.legalBase;
+  if (!b) return null;
+  return (
+    <Card className="mt-5" title="Base jurídica do assistente">
+      <p className="m-0 text-sm">
+        O Captain redige e analisa peças seguindo a base jurídica do assistente, versão {b.version}, de{' '}
+        {b.baseDate}. As instruções, diretrizes e limites do assistente do escritório valem mais que ela.
+      </p>
+      <p className="mb-0 text-xs text-muted-foreground">
+        Os dados usados nas peças (razão social, signatários, preposto e conta para alvará) ficam em
+        Configurações › Escritório › Peças e assinaturas.
+      </p>
+    </Card>
+  );
+}
+
 /**
  * Configurações › Captain: um menu lateral com uma página para cada parte — o que o Captain faz no escritório, quem pode
  * usar e o teto de créditos, os créditos do mês e o assistente do escritório (a base de conhecimento). É tela de
@@ -261,6 +288,7 @@ export default function CaptainTab() {
                 </p>
               </FormStack>
             </Card>
+            <LegalBaseCard />
           </div>
         )}
         {section === 'access' && (

@@ -88,6 +88,8 @@ export interface DocumentProposal {
   matterTitle: string | null;
   contactId: string | null;
   contactName: string | null;
+  /** Modelo em branco pedido expressamente: pode ter campos a preencher. Respostas antigas não trazem o campo. */
+  blankTemplate?: boolean;
 }
 
 export type ChatProposal = ActivityProposal | DocumentProposal;

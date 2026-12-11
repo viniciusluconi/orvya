@@ -125,6 +125,8 @@ export const generatedDocumentSchema = z.object({
   responsibleId: z.string().min(1, 'Escolha o responsável'),
   format: z.enum(['DOCX', 'PDF']).default('DOCX'),
   customValues: z.record(z.string().max(60), z.string().max(2000)).default({}),
+  // Modelo em branco pedido expressamente: gera mesmo com campos a preencher (sem isso, o servidor exige o documento limpo).
+  blankTemplate: z.boolean().default(false),
 });
 export const documentBatchSchema = z
   .object({

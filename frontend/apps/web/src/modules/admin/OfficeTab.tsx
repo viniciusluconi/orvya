@@ -29,6 +29,7 @@ import type { z } from 'zod';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
 import { applyApiErrors, fieldError, onInvalid } from '@/lib/forms';
+import { OfficeLegalCard, type LegalProfile } from './OfficeLegalCard';
 
 interface Office {
   id: string;
@@ -55,6 +56,10 @@ interface Office {
   hasLogo?: boolean;
   /** Suspensão de 20/12 a 20/01 (CPC, art. 220) nas sugestões de prazo. Uma API anterior não envia o campo. */
   deadlineRecessSuspension?: boolean;
+  /** Peças e assinaturas (base jurídica do Captain). Uma API anterior não envia os campos. */
+  legalName?: string | null;
+  piecesCity?: string | null;
+  legalProfile?: Partial<LegalProfile> | null;
 }
 const addressText = (a: Office['address']) =>
   a && a.street
@@ -271,6 +276,12 @@ export default function OfficeTab() {
         </div>
       </div>
       {/* Na largura de "Dados do escritório": a coluna vazia ocupa o lugar do logotipo a partir de 1280 px. */}
+      {o && 'legalProfile' in o && (
+        <div className="flex flex-col gap-5 xl:flex-row xl:items-start">
+          <OfficeLegalCard office={o} />
+          <div aria-hidden className="hidden xl:block xl:w-80 xl:shrink-0" />
+        </div>
+      )}
       <div className="flex flex-col gap-5 xl:flex-row xl:items-start">
         <Card wrapperClassName="xl:flex-1" title="Zona de perigo">
           <div className="flex items-center justify-between gap-5 border-b border-border py-3 first:pt-0 last:border-b-0 last:pb-0 max-[900px]:flex-col max-[900px]:items-start [&_p]:mt-0.5 [&_p]:mb-0 [&_p]:text-sm [&_p]:text-muted-foreground">

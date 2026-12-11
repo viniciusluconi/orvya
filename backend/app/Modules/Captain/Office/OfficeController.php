@@ -7,6 +7,7 @@ use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\RequireOffice;
 use App\Core\Http\Controller;
 use App\Core\Services\RateLimitService;
+use App\Modules\Captain\LegalBase\LegalBaseService;
 
 /**
  * Captain no app do escritório. A situação e as ações (editor, publicação, processo, Copilot e o chat) valem para a
@@ -21,6 +22,7 @@ class OfficeController extends Controller
         private OfficeCopilot $copilot,
         private OfficeChat $chat,
         private RateLimitService $rate,
+        private LegalBaseService $legal,
     ) {}
 
     public function status()
@@ -38,6 +40,14 @@ class OfficeController extends Controller
     public function save()
     {
         return $this->account->save($this->body(Schemas::account()));
+    }
+
+    /** A base jurídica do assistente, para o escritório: só a versão e a data, sem nomes técnicos. */
+    public function legalBase()
+    {
+        $v = $this->legal->active();
+
+        return ['legalBase' => $v === null ? null : ['version' => $v->version, 'label' => $v->label, 'baseDate' => LegalBaseService::dateOf($v)]];
     }
 
     #[RequireOffice('admin.access')]

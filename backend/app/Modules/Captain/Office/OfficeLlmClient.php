@@ -9,9 +9,11 @@ use Anthropic\Core\Exceptions\AuthenticationException;
 use Anthropic\Core\Exceptions\PermissionDeniedException;
 use Anthropic\Core\Exceptions\RateLimitException;
 use Anthropic\Lib\Streaming\MessageAccumulator;
+use Anthropic\Messages\CacheControlEphemeral;
 use Anthropic\Messages\RawContentBlockDeltaEvent;
 use Anthropic\Messages\RawContentBlockStartEvent;
 use Anthropic\Messages\ServerToolUseBlock;
+use Anthropic\Messages\TextBlockParam;
 use Anthropic\Messages\TextDelta;
 use Anthropic\Messages\ToolUseBlock;
 use App\Modules\Captain\Tools\ToolApprovalRequired;
@@ -37,11 +39,19 @@ use Throwable;
  * meio (`pause_turn`), a resposta volta inteira para o histórico e o pedido segue, com o mesmo `container` da filtragem
  * dos resultados. As páginas citadas na resposta viram a lista "Fontes" no fim do texto.
  *
+ * Prompt em partes: o texto do sistema pode vir dividido por {@see CACHE_BREAK}. Cada parte antes da última vira um
+ * bloco com cache de 1 hora (a parte fixa com o núcleo da base jurídica, igual para todos os escritórios); a última
+ * fica com o cache normal do pedido. A gravação de 1 hora custa o dobro da entrada e volta à parte, em
+ * `cacheWrite1hTokens`, para o custo sair certo.
+ *
  * Uma ferramenta pode devolver um arquivo para o modelo ler (`__anexo`, o PDF de um documento): ele vai como bloco de
  * documento dentro do `tool_result`, junto com os outros dados em texto.
  */
 class OfficeLlmClient implements OfficeLlm
 {
+    /** Separa as partes do prompt do sistema; as anteriores à última ganham cache de 1 hora. */
+    public const CACHE_BREAK = "\n\n<!-- captain:cache -->\n\n";
+
     private const MAX_TURNS = 10;
 
     /** Páginas citadas listadas no fim da resposta. */
@@ -206,9 +216,32 @@ class OfficeLlmClient implements OfficeLlm
         };
     }
 
+    /**
+     * O prompt do sistema para a Messages API: o texto puro, ou os blocos de {@see CACHE_BREAK}, com cache de 1 hora em
+     * todos menos o último. Partes vazias saem.
+     *
+     * @return string|list<TextBlockParam>
+     */
+    public static function systemBlocks(string $system): string|array
+    {
+        if (! str_contains($system, self::CACHE_BREAK)) {
+            return $system;
+        }
+        $parts = array_values(array_filter(explode(self::CACHE_BREAK, $system), static fn (string $p) => trim($p) !== ''));
+        $last = count($parts) - 1;
+        $blocks = [];
+        foreach ($parts as $i => $text) {
+            $blocks[] = $i < $last ? TextBlockParam::with(text: $text, cacheControl: CacheControlEphemeral::with(ttl: '1h')) : TextBlockParam::with(text: $text);
+        }
+
+        return $blocks;
+    }
+
     public function run(string $apiKey, string $model, string $system, array $messages, array $tools = [], ?callable $execute = null, int $maxTokens = 4000, ?callable $onEvent = null, ?string $effort = null): array
     {
         $client = new Client(apiKey: $apiKey, requestOptions: $this->requestOptions !== [] ? $this->requestOptions : null);
+        $systemParam = self::systemBlocks($system);
+        $cacheWrite1h = 0;
         $params = array_map(static fn (array $t) => $t['server'] ?? ['name' => $t['name'], 'description' => $t['description'], 'input_schema' => $t['schema']], $tools);
         $msgs = array_map(static fn (array $m) => ['role' => $m['role'], 'content' => self::content($m)], $messages);
         $used = [];
@@ -235,7 +268,7 @@ class OfficeLlmClient implements OfficeLlm
             return trim($text !== '' ? $text."\n\n".$list : $list);
         };
         for ($turn = 0; $turn < self::MAX_TURNS; $turn++) {
-            $args = ['maxTokens' => $maxTokens, 'messages' => $msgs, 'model' => $model, 'system' => $system, 'thinking' => ['type' => 'adaptive'], 'cacheControl' => ['type' => 'ephemeral']];
+            $args = ['maxTokens' => $maxTokens, 'messages' => $msgs, 'model' => $model, 'system' => $systemParam, 'thinking' => ['type' => 'adaptive'], 'cacheControl' => ['type' => 'ephemeral']];
             if ($effort !== null) {
                 $args['outputConfig'] = ['effort' => $effort];
             }
@@ -266,6 +299,7 @@ class OfficeLlmClient implements OfficeLlm
             $out += (int) ($res['usage']['output_tokens'] ?? 0);
             $cacheRead += (int) ($res['usage']['cache_read_input_tokens'] ?? 0);
             $cacheWrite += (int) ($res['usage']['cache_creation_input_tokens'] ?? 0);
+            $cacheWrite1h += (int) ($res['usage']['cache_creation']['ephemeral_1h_input_tokens'] ?? 0);
             $content = is_array($res['content'] ?? null) ? $res['content'] : [];
             if (is_string($res['container']['id'] ?? null)) {
                 $container = $res['container']['id'];
@@ -276,7 +310,7 @@ class OfficeLlmClient implements OfficeLlm
                 $shown .= ($shown !== '' ? "\n\n" : '').trim($text);
             }
             if ($stopped) {
-                return ['text' => trim($shown), 'tools' => $used, 'inputTokens' => $in, 'outputTokens' => $out, 'cacheReadTokens' => $cacheRead, 'cacheWriteTokens' => $cacheWrite, 'stopped' => true];
+                return ['text' => trim($shown), 'tools' => $used, 'inputTokens' => $in, 'outputTokens' => $out, 'cacheReadTokens' => $cacheRead, 'cacheWriteTokens' => $cacheWrite, 'cacheWrite1hTokens' => $cacheWrite1h, 'stopped' => true];
             }
             // O ciclo das ferramentas da Anthropic parou no meio: a resposta volta como está e o pedido segue de onde parou.
             if (($res['stop_reason'] ?? null) === 'pause_turn' && $content !== []) {
@@ -294,7 +328,7 @@ class OfficeLlmClient implements OfficeLlm
                     }
                 }
 
-                return ['text' => $finish($onEvent !== null ? trim($shown) : trim($text)), 'tools' => $used, 'inputTokens' => $in, 'outputTokens' => $out, 'cacheReadTokens' => $cacheRead, 'cacheWriteTokens' => $cacheWrite];
+                return ['text' => $finish($onEvent !== null ? trim($shown) : trim($text)), 'tools' => $used, 'inputTokens' => $in, 'outputTokens' => $out, 'cacheReadTokens' => $cacheRead, 'cacheWriteTokens' => $cacheWrite, 'cacheWrite1hTokens' => $cacheWrite1h];
             }
             $msgs[] = ['role' => 'assistant', 'content' => $content];
             $results = [];
@@ -315,7 +349,7 @@ class OfficeLlmClient implements OfficeLlm
             // pessoa decidir — e é por isso que os resultados já calculados vão junto, em vez de serem refeitos.
             if ($pending !== []) {
                 return [
-                    'text' => trim($onEvent !== null ? $shown : $text), 'tools' => $used, 'inputTokens' => $in, 'outputTokens' => $out, 'cacheReadTokens' => $cacheRead, 'cacheWriteTokens' => $cacheWrite,
+                    'text' => trim($onEvent !== null ? $shown : $text), 'tools' => $used, 'inputTokens' => $in, 'outputTokens' => $out, 'cacheReadTokens' => $cacheRead, 'cacheWriteTokens' => $cacheWrite, 'cacheWrite1hTokens' => $cacheWrite1h,
                     'paused' => true, 'transcript' => $msgs, 'results' => $results, 'pending' => $pending,
                 ];
             }

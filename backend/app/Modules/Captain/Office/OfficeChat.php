@@ -21,6 +21,7 @@ use App\Models\Document;
 use App\Models\Matter;
 use App\Models\Publication;
 use App\Modules\Activities\ActivityUtils;
+use App\Modules\Captain\LegalBase\LegalBaseService;
 use App\Modules\Captain\Tools\ToolApprovalRequired;
 use App\Modules\Publications\PublicationRules;
 use Closure;
@@ -92,7 +93,7 @@ class OfficeChat
         'buscar_contatos' => 'Buscando contatos', 'ver_contato' => 'Lendo a ficha do contato', 'buscar_atividades' => 'Buscando atividades',
         'ver_atividade' => 'Lendo a atividade', 'buscar_documentos' => 'Buscando documentos', 'ver_documento' => 'Lendo o documento',
         'listar_publicacoes' => 'Consultando publicações', 'ver_publicacao' => 'Lendo a publicação', 'resumo_financeiro' => 'Consultando o financeiro',
-        'calcular_prazo' => 'Calculando o prazo', 'propor_atividade' => 'Preparando a atividade', 'propor_documento' => 'Redigindo a minuta',
+        'calcular_prazo' => 'Calculando o prazo', 'propor_atividade' => 'Preparando a atividade', 'propor_documento' => 'Redigindo a minuta', 'buscar_base_juridica' => 'Consultando a base jurídica',
         'web_search' => 'Pesquisando em fontes oficiais', 'web_fetch' => 'Lendo a fonte oficial',
     ];
 
@@ -144,7 +145,7 @@ class OfficeChat
         'minuta' => [
             'label' => 'Redigir minuta', 'group' => 'Redação', 'description' => 'Petição simples, notificação, procuração, contrato ou parecer, pronta para revisar.',
             'mention' => 'matter', 'placeholder' => 'Diga o documento e cite o processo ou o cliente com @', 'needs' => null,
-            'prompt' => 'Redija a minuta pedida com a estrutura formal brasileira (endereçamento, qualificação com os dados de ver_contato e ver_processo, fatos, fundamentos, pedidos e fecho). Marque com [colchetes] o que a pessoa precisa completar. Para fundamentar, se a pesquisa em sites oficiais estiver disponível (web_search), use-a e cite só o que encontrou; o resto vai com [conferir]. Não invente jurisprudência nem fatos. Entregue o texto com propor_documento e, na resposta, só o que revisar.',
+            'prompt' => 'Redija a minuta pedida seguindo a base jurídica do assistente: providência e modelo (Partes 3 e 7), estilo e estrutura (Partes 5 e 6), com a qualificação vinda de ver_contato e ver_processo e os dados do escritório. Se faltar dado essencial (que muda a peça ou o pedido), pergunte no chat antes, em até 3 perguntas objetivas, e só depois redija; dado acessório, redija sem ele e diga o que ficou de fora. A minuta sai limpa, pronta para protocolo: sem colchetes, campos, variáveis, "XX", notas ou ressalvas. Para fundamentar, se a pesquisa em sites oficiais estiver disponível (web_search), use-a e cite só o que confirmou; o que não confirmar fica fora da peça e vai na resposta como sugestão de pesquisa. Não invente jurisprudência nem fatos. Entregue o texto com propor_documento e, na resposta, o prazo, o que anexar, os dados assumidos e os riscos.',
         ],
         'email' => [
             'label' => 'Escrever e-mail', 'group' => 'Redação', 'description' => 'E-mail profissional com assunto, para cliente, colega ou cartório.',
@@ -173,6 +174,22 @@ class OfficeChat
         ],
     ];
 
+    /**
+     * Seções da base jurídica que entram primeiro (dentro do orçamento) em cada habilidade, antes das achadas pela busca.
+     *
+     * @var array<string, list<string>>
+     */
+    private const LEGAL_PINS = [
+        'prazo' => ['4.1', '4.2', '4.4'],
+        'publicacoes' => ['4.1', '4.2', '2.10'],
+        'minuta' => ['5.3', '6.1', '6.11', '6.12'],
+        'revisar' => ['2.9', '5.2', '5.3', 'Anexo C'],
+        'explicar' => ['12.1', '12.2', '12.4'],
+        'cliente' => ['12.1', '12.2'],
+        'pesquisa' => ['10.1', '10.2', '10.3', '10.6'],
+        'resumo' => ['2.3', 'Anexo A'],
+    ];
+
     /** Para os testes: diz se a pessoa fechou a conexão (padrão: connection_aborted). */
     public static ?Closure $aborted = null;
 
@@ -183,6 +200,7 @@ class OfficeChat
         private OfficeWrites $writes,
         private AuditService $audit,
         private OfficeRouter $router,
+        private LegalBaseService $legal,
     ) {}
 
     /**
@@ -536,9 +554,16 @@ class OfficeChat
      * acrescenta (instruções, diretrizes, limites e situações). No fim, as especificidades de cada escritório valem sobre
      * as regras gerais quando conflitarem (antes de 10/12/2026, vinham antes das regras do chat).
      */
-    private function chatSystem(): string
+    private function chatSystem(string $question = '', ?string $skill = null, bool $deep = false): string
     {
-        return $this->copilot->system(true, false)."\n\n".self::SYSTEM.$this->copilot->researchPrompt().$this->copilot->assistantPrompt();
+        // Parte fixa (com cache, igual para todos os escritórios): regras do Copilot e do chat e a pesquisa. Parte que muda:
+        // data, quem pergunta, títulos e orientações do escritório. A base jurídica entra entre as duas.
+        $stable = $this->copilot->rules(true)."\n\n".self::SYSTEM.$this->copilot->researchPrompt();
+        $dynamic = $this->copilot->today().$this->copilot->titlesPrompt().$this->copilot->assistantPrompt();
+        $query = trim($question.' '.($skill !== null ? self::SKILLS[$skill]['label'] : ''));
+        $pinned = [...($deep ? ['2.12', '2.4'] : []), ...(self::LEGAL_PINS[$skill ?? ''] ?? [])];
+
+        return $this->legal->compose($stable, $dynamic, $query, $deep ? LegalBaseService::DEEP : LegalBaseService::STANDARD, $pinned);
     }
 
     /** Resumo do cartão de confirmação, mostrado na etapa da resposta. @param array<string, mixed> $approval */
@@ -641,7 +666,7 @@ class OfficeChat
             $chat->update(['lastMessageAt' => Carbon::now()]);
         }
 
-        $system = $this->chatSystem();
+        $system = $this->chatSystem($user->content, $skill, $deep);
         if ($skill !== null) {
             $system .= "\n\nHabilidade escolhida pela pessoa: ".self::SKILLS[$skill]['label'].".\n".self::SKILLS[$skill]['prompt'];
         }

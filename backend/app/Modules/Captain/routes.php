@@ -2,6 +2,7 @@
 
 use App\Modules\Captain\CaptainController as C;
 use App\Modules\Captain\Knowledge\KnowledgeController as K;
+use App\Modules\Captain\LegalBase\LegalBaseController as LB;
 use App\Modules\Captain\Office\OfficeAdminController as OA;
 use App\Modules\Captain\Office\OfficeController as O;
 use App\Modules\Captain\Tools\ToolsController as T;
@@ -21,12 +22,25 @@ Route::prefix('superadmin/captain/offices')->group(function () {
     Route::get('', [OA::class, 'offices']);
 });
 
+// Super Admin › Captain › Base jurídica: versões da base comum a todos os escritórios, envio, ativação e orçamentos.
+Route::prefix('superadmin/captain/legal-base')->group(function () {
+    Route::get('', [LB::class, 'view']);
+    Route::post('preview', [LB::class, 'preview']);
+    Route::post('versions', [LB::class, 'upload']);
+    Route::post('rollback', [LB::class, 'rollback']);
+    Route::put('settings', [LB::class, 'saveSettings']);
+    Route::get('versions/{id}/sections', [LB::class, 'sections']);
+    Route::post('versions/{id}/activate', [LB::class, 'activate']);
+    Route::get('sections/{id}', [LB::class, 'section']);
+});
+
 // Captain no app do escritório: situação, preferências (administradores), tarefas, Copilot e o chat.
 Route::prefix('captain')->group(function () {
     Route::get('status', [O::class, 'status']);
     Route::get('account', [O::class, 'view']);
     Route::put('account', [O::class, 'save']);
     Route::get('usage', [O::class, 'usage']);
+    Route::get('legal-base', [O::class, 'legalBase']);
     Route::post('tasks/rewrite', [O::class, 'rewrite']);
     Route::post('tasks/publications/{id}', [O::class, 'publication']);
     Route::post('tasks/matters/{id}', [O::class, 'matter']);

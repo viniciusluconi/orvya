@@ -369,6 +369,10 @@ model Tenant {
   purgedAt           DateTime?
   logoKey            String?
   deadlineRecessSuspension Boolean          @default(true)
+  /// Razão social, cidade das peças e o perfil jurídico (signatários, assinatura, preposto e conta para alvará) que a base jurídica do Captain usa.
+  legalName          String?
+  piecesCity         String?
+  legalProfile       Json?
   memberships        Membership[]
   subscription       Subscription?
   couponRedemptions  CouponRedemption[]
@@ -1290,6 +1294,10 @@ model Document {
   sizeBytes          BigInt?
   templateId         String?
   contentHtml        String?
+  /// 'CAPTAIN' na minuta salva do Captain: gerar DOCX/PDF exige o documento limpo (salvo `allowFields`).
+  origin             String?
+  /// Modelo em branco pedido expressamente: pode sair com campos a preencher.
+  allowFields        Boolean             @default(false)
   matterId           String?
   /// Processo restrito excluído do qual o item foi desvinculado: só quem via o processo vê o item.
   restrictedMatterId String?
@@ -3083,4 +3091,46 @@ model LibredeskAgent {
   passwordFingerprint String?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
+}
+
+/// Base jurídica do assistente (Captain): uma versão por arquivo .md enviado; só uma ativa.
+model LegalKnowledgeVersion {
+  id             String                  @id @default(cuid())
+  version        Int                     @unique
+  label          String?
+  baseDate       DateTime                @db.Date
+  isActive       Boolean                 @default(false)
+  fileName       String
+  sha256         String
+  source         String
+  sectionCount   Int                     @default(0)
+  verifyCount    Int                     @default(0)
+  verifySections Int                     @default(0)
+  tokens         Int                     @default(0)
+  coreTokens     Int                     @default(0)
+  warnings       Json                    @default("[]")
+  createdById    String?
+  activatedAt    DateTime?
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
+  sections       LegalKnowledgeSection[]
+}
+
+/// Trecho da base jurídica: um por título "##" do arquivo, com a busca textual em português.
+model LegalKnowledgeSection {
+  id          String                   @id @default(cuid())
+  versionId   String
+  position    Int
+  partNumber  String
+  partTitle   String
+  number      String
+  title       String
+  content     String
+  verifyCount Int                      @default(0)
+  isCore      Boolean                  @default(false)
+  tokens      Int                      @default(0)
+  search      Unsupported("tsvector")?
+  version     LegalKnowledgeVersion    @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@unique([versionId, position])
 }

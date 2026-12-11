@@ -309,7 +309,7 @@ class OfficeAccountService
         $out = (int) $r['outputTokens'];
         $cacheRead = (int) ($r['cacheReadTokens'] ?? 0);
         $cacheWrite = (int) ($r['cacheWriteTokens'] ?? 0);
-        $cost = $this->policy->cost($target['model'], $in, $out, $cacheRead, $cacheWrite);
+        $cost = $this->policy->cost($target['model'], $in, $out, $cacheRead, $cacheWrite, (int) ($r['cacheWrite1hTokens'] ?? 0));
         $credits = $charge === self::CHARGE_NONE ? 0.0 : $this->policy->credits($cost, $charge === self::CHARGE_QUESTION);
         $this->record($a, $feature, $task, $target['model'], $route, 'OK', $in, $out, $cacheRead, $cacheWrite, $cost, $credits);
         $this->platform->clearFailure();
@@ -349,7 +349,7 @@ class OfficeAccountService
 
                 return null;
             }
-            $cost = $this->policy->cost($target['model'], (int) $r['inputTokens'], (int) $r['outputTokens'], (int) ($r['cacheReadTokens'] ?? 0), (int) ($r['cacheWriteTokens'] ?? 0));
+            $cost = $this->policy->cost($target['model'], (int) $r['inputTokens'], (int) $r['outputTokens'], (int) ($r['cacheReadTokens'] ?? 0), (int) ($r['cacheWriteTokens'] ?? 0), (int) ($r['cacheWrite1hTokens'] ?? 0));
             $this->record($a, 'copilot', $task, $target['model'], OfficePolicy::LIGHT, 'OK', (int) $r['inputTokens'], (int) $r['outputTokens'], (int) ($r['cacheReadTokens'] ?? 0), (int) ($r['cacheWriteTokens'] ?? 0), $cost, $this->policy->credits($cost, false));
 
             return trim($r['text']);
