@@ -5,7 +5,11 @@ namespace App\Modules\Captain\Office;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\FeatureAccess;
 use App\Models\CaptainAccount;
+use App\Models\CaptainPublicationTriage;
+use App\Models\Matter;
 use App\Models\Publication;
+use App\Models\PublicationSearch;
+use App\Modules\Alerts\AlertsService;
 use App\Modules\Captain\CaptainSettings;
 use Illuminate\Support\Carbon;
 
@@ -18,6 +22,10 @@ use Illuminate\Support\Carbon;
  *
  * Só entra escritório com o Captain liberado no plano, as funcionalidades Publicações e Triagem automática ligadas em
  * Configurações › Captain e espaço na parte da franquia reservada à triagem ({@see OfficeAccountService::triageRoom()}).
+ *
+ * Desde 11/12/2026, a triagem automática que marca urgência ALTA gera uma notificação (categoria Publicações, com push
+ * nos apps) para os destinatários da pesquisa da publicação ({@see urgentNotice()}). O texto não traz o conteúdo da
+ * publicação nem o resumo, porque o push aparece na tela bloqueada: só o número do processo e o link.
  */
 class OfficeTriage
 {
@@ -39,6 +47,7 @@ class OfficeTriage
         private CaptainSettings $platform,
         private OfficeAccountService $account,
         private OfficeTasks $tasks,
+        private AlertsService $alerts,
     ) {}
 
     /** Uma volta do cron: enfileira a triagem das publicações novas dos escritórios que a usam. */
@@ -102,6 +111,41 @@ class OfficeTriage
             return ['situacao' => 'FORA'];
         }
 
-        return ['situacao' => $this->tasks->autoTriage($p)];
+        $status = $this->tasks->autoTriage($p);
+        $notified = $status === 'OK' ? $this->urgentNotice($p) : 0;
+
+        return ['situacao' => $status, 'avisados' => $notified];
+    }
+
+    /**
+     * Aviso da publicação que a triagem automática marcou como urgente (ALTA), para quem recebe as publicações: os
+     * destinatários da pesquisa que a trouxe ou, sem pesquisa (importada), os de todas as pesquisas ativas, como no aviso
+     * de publicações recebidas. Sem destinatário, ninguém é avisado. Respeita a preferência "Publicações" de cada pessoa
+     * (Meu perfil › Notificações) e não traz o conteúdo nem o resumo, só o número do processo.
+     */
+    private function urgentNotice(Publication $p): int
+    {
+        $t = CaptainPublicationTriage::query()->where('publicationId', $p->id)->where('status', 'OK')->first(['urgency']);
+        if ($t?->urgency !== 'ALTA') {
+            return 0;
+        }
+        $search = $p->searchId ? PublicationSearch::query()->where('id', $p->searchId)->first(['recipientIds']) : null;
+        $recipients = $search?->recipientIds
+            ?? PublicationSearch::query()->where('isActive', true)->get(['recipientIds'])->flatMap(static fn ($s) => $s->recipientIds)->all();
+        $recipients = array_values(array_unique(array_filter($recipients, static fn ($id) => is_string($id) && $id !== '')));
+        if ($recipients === []) {
+            return 0;
+        }
+        $cnj = $p->cnjNumber ?: ($p->matterId ? Matter::query()->where('id', $p->matterId)->value('cnjNumber') : null);
+
+        return $this->alerts->notify($recipients, [
+            'tenantId' => $p->tenantId,
+            'category' => 'PUBLICATION',
+            'prefKey' => 'publications',
+            'important' => true,
+            'title' => 'Publicação urgente',
+            'body' => $cnj ? "Processo $cnj. Abra o Orvya para ver o prazo sugerido pelo Captain." : 'Abra o Orvya para ver o prazo sugerido pelo Captain.',
+            'link' => "/app/publications/{$p->id}",
+        ]);
     }
 }
