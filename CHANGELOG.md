@@ -1,5 +1,23 @@
 # Histórico de versões
 
+## [2.7.1] — 11/12/2026
+
+- Captain: a análise das publicações segue regras de prazo explícitas — só o prazo do cliente do escritório, 5 dias úteis quando o texto não diz o prazo (CPC, art. 218, § 3º), recurso só contra decisão desfavorável ao cliente e dias corridos para validade e suspensão
+- Captain: a urgência da publicação passa a ser calculada pelo sistema (prazo de até 5 dias ou audiência nos próximos 10 dias), e a análise não traz mais urgência nem confiança do modelo
+
+## [2.7.0] — 11/12/2026
+
+- Publicações: abas Intimação e Publicação, pelo tipo da comunicação do DJEN; Recebidas, Concluídas e Dispensadas passam para um menu lateral, com as contagens
+- Publicações: a captura passa a gravar o tipo da comunicação; as já recebidas que o texto indica como intimação ficam na aba Intimação
+- Publicações: cada publicação num bloco, com os botões Concluir, Dispensar e Não é do escritório; o processo aparece como texto
+- Publicações: sem processo vinculado, "Buscar e vincular processo" procura o processo pelo número nos tribunais, cadastra e vincula a publicação
+- Publicações: "Atividade sugerida", no roxo do Captain, abre o Adicionar atividades com o prazo sugerido pelo Captain
+- Publicações: a leitura do Captain fica num bloco roxo abaixo do texto; saem os selos de urgência e confiança e o botão Refazer
+- Captain: botão flutuante com o histórico de conversas (com busca) no lugar da lupa do cabeçalho, com um aviso ao abrir o chat
+- Captain: sugestões em pílulas centralizadas, "+ Novo chat" como link, Análise profunda ao lado do enviar e saldo de créditos no roxo do Captain
+- Console Admin › Captain: nova rota de modelo Publicações, só para a análise automática das publicações que chegam; até ser salva, segue a Padrão
+- Menus secundários com o mesmo contador do menu principal, e dicas laterais com a seta presa ao balão
+
 ## [2.6.0] — 11/12/2026
 
 - Captain: o chat escolhe o modelo pelo pedido — análise profunda (o botão ao lado do + ou "/analisar"), minuta, audiência, resumo de processo, PDF anexado, documento citado e conversa longa vão para o modelo forte; no resto, um modelo leve confere se o padrão dá conta
