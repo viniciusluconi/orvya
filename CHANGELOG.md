@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## [2.8.0] — 11/12/2026
+
+- Captain: base jurídica do assistente, comum a todos os escritórios e versionada; o Captain redige e analisa peças seguindo a base, com as orientações de cada escritório acima dela
+- Captain: o núcleo da base vai em toda pergunta com cache de 1 hora, e os demais trechos são escolhidos pela busca textual dentro de um limite de tokens (maior na análise profunda); nova consulta buscar_base_juridica
+- Captain: minuta com colchetes, campos, variáveis, "XX", notas ou ressalvas é recusada e corrigida antes de aparecer; a pendência vai para o chat
+- Documentos: a minuta do Captain e o documento feito de modelo só são gerados em DOCX ou PDF quando estão limpos, salvo o modelo em branco; os arquivos saem sem título, assunto e comentários, com o escritório como autor
+- Configurações › Escritório: novo cartão Peças e assinaturas (razão social, cidade das peças, signatários, regra de assinatura, preposto padrão e conta para alvará)
+- Super Admin › Captain: nova aba Base jurídica, com versão ativa, envio e pré-visualização de nova versão, ativação, volta para a anterior e limites de tokens
+
 ## [2.7.1] — 11/12/2026
 
 - Captain: a análise das publicações segue regras de prazo explícitas — só o prazo do cliente do escritório, 5 dias úteis quando o texto não diz o prazo (CPC, art. 218, § 3º), recurso só contra decisão desfavorável ao cliente e dias corridos para validade e suspensão
