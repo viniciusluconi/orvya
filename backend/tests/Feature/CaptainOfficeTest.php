@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Core\Context\Ctx;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\SettingsService;
 use App\Models\Activity;
@@ -222,7 +223,8 @@ class CaptainOfficeTest extends TestCase
             'audiencia' => ['existe' => false], 'tarefa' => ['existe' => false], 'urgencia' => $urgency, 'pontosDeAtencao' => [], 'confianca' => 'ALTA'])."\n```";
         $publication = fn (string $content) => Publication::admin()->create(['tenantId' => $tenantId, 'source' => 'IMPORT', 'publishedAt' => Carbon::now()->subHours(2),
             'content' => $content, 'cnjNumber' => '0001234-56.2026.8.26.0100', 'status' => 'RECEIVED']);
-        $run = static fn (Publication $p) => app(JobsService::class)->runNow(OfficeTriage::JOB, ['publicationId' => $p->id, '__tenantId' => $tenantId]);
+        // Como o executor da fila: o job roda no contexto do escritório da publicação.
+        $run = static fn (Publication $p) => Ctx::runAsTenant($tenantId, static fn () => app(JobsService::class)->runNow(OfficeTriage::JOB, ['publicationId' => $p->id, '__tenantId' => $tenantId]));
 
         $urgent = $publication('Fica a parte executada intimada para pagar o débito em 5 dias.');
         $this->llm->script = [['text' => $json('ALTA')]];
