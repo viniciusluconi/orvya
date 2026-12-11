@@ -259,7 +259,8 @@ class OfficeAccountService
     private function record(CaptainAccount $a, string $feature, string $task, string $model, string $status, int $in, int $out, int $cacheRead = 0, int $cacheWrite = 0, ?string $error = null): void
     {
         CaptainUsage::query()->create([
-            'tenantId' => $a->tenantId, 'userId' => Ctx::userId(), 'feature' => self::FEATURE_KIND[$feature],
+            // Sem pessoa na triagem automática: o uso fica sem autor.
+            'tenantId' => $a->tenantId, 'userId' => Ctx::get()->userId, 'feature' => self::FEATURE_KIND[$feature],
             'task' => mb_substr($task, 0, 60), 'model' => mb_substr($model, 0, 80), 'status' => $status, 'inputTokens' => $in, 'outputTokens' => $out,
             'cacheReadTokens' => $cacheRead, 'cacheWriteTokens' => $cacheWrite,
             'error' => $error !== null ? mb_substr($error, 0, 500) : null,
